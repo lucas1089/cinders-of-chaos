@@ -90,7 +90,7 @@ jobs:
 
       - name: Install Lua 5.3 and LuaJIT
         # python3-numpy: tests that drive a map writer (base_towns_patch_test, base_world_names_patch_test) pass the map write guard (O512)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.3 luajit python3-numpy
+        run: bash tools/ci/apt_install.sh lua5.3 luajit python3-numpy
 
       - name: Server unit tests (mocked engine API)
         run: |
@@ -146,7 +146,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Lua 5.3 and LuaJIT
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.3 luajit
+        run: bash tools/ci/apt_install.sh lua5.3 luajit
 
       - name: Install numpy and Pillow, and the pinned Pillow and numpy of the art checks
         # its own step so the scoped steps below (O799) find them; class effect strips and spec match the generator;
@@ -154,14 +154,14 @@ jobs:
         # (gen_class_fx.py docstring)
         run: |
           # system packages: python3 -I does not see pip's user site
-          sudo apt-get install -y -qq python3-numpy python3-pil
+          bash tools/ci/apt_install.sh python3-numpy python3-pil
           python3 -m venv /tmp/fxenv
           /tmp/fxenv/bin/pip install --quiet pillow==12.3.0 numpy==2.5.3
 
       - name: 'UI tour compare (UI revamp, tools/ci/ui_compare.py on synthetic PNGs: pairs by name, side by side at one scale, contact sheet, the H.264 slideshow under 10 MB)'
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq --no-install-recommends ffmpeg
+          bash tools/ci/apt_install.sh --no-install-recommends ffmpeg
           /tmp/fxenv/bin/python -I tools/ci/ui_compare_test.py
 
       - name: Outfit layer composer (compose_outfit.py on synthetic things, import round trip), outfit anchors
@@ -744,7 +744,7 @@ jobs:
       - name: "Sprite pair key on the login server (C++ on Crypto++; header from server src-patch 0098, O827)"
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq libcrypto++-dev
+          bash tools/ci/apt_install.sh libcrypto++-dev
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaospairkey\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
             server/src-patches/0098-sprite-pair-key.patch > "$d/chaospairkey.h"
@@ -756,7 +756,7 @@ jobs:
       - name: "Game login with a one-time Google / Discord token (C++ on Crypto++; header from server src-patch 0099, O903)"
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq libcrypto++-dev
+          bash tools/ci/apt_install.sh libcrypto++-dev
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaosoauthlogin\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
             server/src-patches/0099-oauth-login-token.patch > "$d/chaosoauthlogin.h"
@@ -775,7 +775,7 @@ jobs:
       - name: Packet compression round trip (C++ and zlib; header from server src-patch 0069)
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq zlib1g-dev
+          bash tools/ci/apt_install.sh zlib1g-dev
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/chaospacketcompress\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
             server/src-patches/0069-packet-compression.patch > "$d/chaospacketcompress.h"
@@ -954,7 +954,7 @@ jobs:
       - name: Client pack vectors (C++, OpenSSL, zlib; header from base patch 0102, same bytes as pack_client.py)
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq zlib1g-dev
+          bash tools/ci/apt_install.sh zlib1g-dev
           d=$(mktemp -d)
           awk '/^--- a\/src\/framework\/util\/chaospack\.h/{p=1} p&&/^--- a\//&&!/chaospack\.h/{p=0} p' \
             client/base-patches/0102-client-encrypted-pack.patch > "$d/h.patch"
@@ -967,7 +967,7 @@ jobs:
       - name: Encrypted update blobs (C++, OpenSSL, PhysFS; header from base patch 0103, same bytes as update_crypt.py)
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq libphysfs-dev zlib1g-dev
+          bash tools/ci/apt_install.sh libphysfs-dev zlib1g-dev
           d=$(mktemp -d)
           awk '/^--- a\/src\/framework\/util\/chaospack\.h/{p=1} p&&/^--- a\//&&!/chaospack\.h/{p=0} p' \
             client/base-patches/0102-client-encrypted-pack.patch > "$d/h.patch"
@@ -1537,7 +1537,7 @@ jobs:
       - name: Fuzz harnesses on their seed corpus (ASan + UBSan; PROXY protocol, client guard, login limit; netfuzz.py on a stand-in server)
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq libcrypto++-dev libfmt-dev
+          bash tools/ci/apt_install.sh libcrypto++-dev libfmt-dev
           python3 -I server/tools/fuzz/gen_corpus.py --check
           server/tools/fuzz/build_fuzz.sh "$(mktemp -d)" --run
           python3 -I server/tools/netfuzz_test.py
@@ -1595,7 +1595,7 @@ jobs:
 
       - name: Install Lua 5.3 and LuaJIT
         # python3-numpy: brush_from_sample_test reads synthetic OTBM samples with tools/map/otbm.py (O741)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.3 luajit python3-numpy
+        run: bash tools/ci/apt_install.sh lua5.3 luajit python3-numpy
 
       - uses: actions/checkout@v4
 
@@ -2470,7 +2470,7 @@ jobs:
       - name: 'Client pack ZIP past 2 GiB opens in the system PhysFS (O900: Zip64 members read back; the header agreement that PhysFS 3.0.2 of the Linux client needs is held by pack_client_test.py, the runner has a newer PhysFS)'
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq libphysfs-dev
+          bash tools/ci/apt_install.sh libphysfs-dev
           d=$(mktemp -d)
           python3 -I client/tools/pack_client_test.py --physfs-sample "$d/z64.zip"
           g++ -std=c++17 -Wall -Wextra client/tools/pack_physfs_test.cpp -lphysfs -o "$d/pack_physfs_test"
@@ -2479,7 +2479,7 @@ jobs:
       - name: 'Sprite pair volumes beside the client pack (O901, base patch 0240): the volume list header test (also under ASan / UBSan), the volumes mounted from disk in the system PhysFS behind the pack mounted from memory, the patch shape and an apply on a tree of its own context'
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq libphysfs-dev
+          bash tools/ci/apt_install.sh libphysfs-dev
           d=$(mktemp -d)
           awk '/^\+\+\+ b\/src\/framework\/util\/chaosthings\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' client/base-patches/0240-things-volumes-from-disk.patch > "$d/chaosthings.h"
           g++ -std=c++17 -Wall -Wextra -I "$d" client/tools/chaosthings_test.cpp -o "$d/t"
@@ -2494,7 +2494,7 @@ jobs:
       - name: 'Sprite pair files of an in-game update on disk (O901 follow-up, base patch 0245): the header test of the update ZIP writer, list and cache check (also under ASan / UBSan), the written ZIP mounted from disk in the system PhysFS in front of another archive, the patch shape and an apply on a tree of its own context'
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq libphysfs-dev
+          bash tools/ci/apt_install.sh libphysfs-dev
           d=$(mktemp -d)
           awk '$0 == "+++ b/src/framework/util/chaosthingsupdate.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' client/base-patches/0245-update-things-on-disk.patch > "$d/chaosthingsupdate.h"
           g++ -std=c++17 -Wall -Wextra -DCHAOS_WITH_PHYSFS -I "$d" client/tools/chaosthingsupdate_test.cpp -lphysfs -o "$d/t"
@@ -2507,7 +2507,7 @@ jobs:
       - name: 'Encrypted sprite pair in the volumes (O904): the pair files of encrypt_pair.py stored in the chaos_things_NN.pack volumes, mounted from disk in the system PhysFS and read through the Reader of base patch 0223 with 0227 and 0248 applied (format 2 zlib chunks of O961 and format 1; whole and random reads, a wrong key, two threads, resident memory flat while 96 MB are read; also under ASan / UBSan)'
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq libphysfs-dev
+          bash tools/ci/apt_install.sh libphysfs-dev
           d=$(mktemp -d)
           mkdir -p "$d/src/client"
           awk '/^\+\+\+ b\/src\/client\/chaospairkey\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' client/base-patches/0223-server-held-pair-key.patch > "$d/src/client/chaospairkey.h"
@@ -2576,7 +2576,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: |
           # system numpy: place reads maps with tools/map/otbm.py (python3 -I does not see pip's user site)
-          sudo apt-get install -y -qq python3-numpy
+          bash tools/ci/apt_install.sh python3-numpy
           python3 -I server/tools/area_planner_test.py
           python3 -I server/tools/area_plan_buildings_test.py   # parametric buildings (O515): prefabs, layouts, door sides, the village example, QA
           python3 -I server/tools/area_plan_water_test.py   # rivers, lakes, bridges and fords (O739): plan rules, the river example, chokepoints
@@ -2615,7 +2615,7 @@ jobs:
       - name: Map editor scripts (O381; our generator and plans in the editor's Lua 5.1) and the editor download checks
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq lua5.1
+          bash tools/ci/apt_install.sh lua5.1
           # the editor runs Lua 5.1: every file of the script pack parses there, and the entry scripts run there
           for f in server/tools/editor_scripts/*.lua server/tools/areaplan_build.lua server/data/scripts/chaos/areagen_core.lua \
               server/data/scripts/chaos/areagen_config.lua server/data/scripts/chaos/rift_config.lua \
@@ -3250,7 +3250,7 @@ jobs:
       - name: Client shaders compile (glslangValidator; GLSL 1.10 and ES 1.00; files and base patch programs)
         if: env.CI_ALL == 'true'
         run: |
-          sudo apt-get install -y -qq glslang-tools
+          bash tools/ci/apt_install.sh glslang-tools
           python3 -I client/tools/check_shaders.py --require-glslang
 
       - name: Base opcode handlers accept only a JSON object (patch_base_json_guards.py, synthetic copies)
@@ -3523,7 +3523,7 @@ jobs:
         if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
         run: |
           if ! php -r 'exit(extension_loaded("pdo_sqlite") && extension_loaded("mbstring") ? 0 : 1);' 2>/dev/null; then
-            sudo apt-get install -y -qq php-cli php-sqlite3 php-mbstring
+            bash tools/ci/apt_install.sh php-cli php-sqlite3 php-mbstring
           fi
           php --version | head -1
 
@@ -3585,7 +3585,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Lua 5.3 and LuaJIT
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.3 luajit python3-numpy
+        run: bash tools/ci/apt_install.sh lua5.3 luajit python3-numpy
 
       - name: Weapon damage per second across styles (weapon_sim.py; the generated weapon_balance_config.lua) and melee items for every melee class
         run: |
@@ -3678,14 +3678,14 @@ jobs:
         run: |
           python3 -I server/tools/audit_hunt_bands_test.py
           # system numpy: patch_hunt_gates.py reads the map with tools/map/otbm.py (python3 -I does not see pip's user site)
-          sudo apt-get install -y -qq python3-numpy
+          bash tools/ci/apt_install.sh python3-numpy
           python3 -I server/tools/patch_hunt_gates_test.py
       - name: "Hunt audit rules on synthetic data (audit_hunts.py, monsters, density, size of every hunt; the installed map is audited by hand, docs/HUNT_AUDIT.md; O337)"
         run: python3 -I server/tools/audit_hunts_test.py
       - name: "Map tile audit and house audit on a synthetic map (audit_map_tiles.py, audit_houses.py, the house fixer fix_houses.py, the house item store check house_store_check.py with a fake database (O953), the shared tile rules against the Lua originals; every planned area passes the audit, audit_map_plans.py; the installed map is audited by hand; O511, O513, O742)"
         run: |
           # system numpy and luajit: the audits read maps with tools/map/otbm.py, the plans compile through the Lua generator
-          sudo apt-get install -y -qq luajit python3-numpy
+          bash tools/ci/apt_install.sh luajit python3-numpy
           python3 -I server/tools/audit_map_tiles_test.py
           python3 -I server/tools/audit_houses_test.py
           python3 -I server/tools/fix_houses_test.py
@@ -3695,14 +3695,14 @@ jobs:
           python3 -I server/tools/audit_plan_look.py --check
       - name: Hunt annexes (the five annex plans compile, asymmetric, the rows of hunt_annexes.json; the portal step on a synthetic map; the spawn fills; O337)
         run: |
-          sudo apt-get install -y -qq luajit python3-numpy
+          bash tools/ci/apt_install.sh luajit python3-numpy
           python3 -I server/tools/hunt_annexes_test.py
           python3 -I server/tools/patch_hunt_annexes_test.py
           python3 -I server/tools/patch_waystone_trim_test.py
           python3 -I server/tools/gen_spawn_expand_test.py
       - name: Quest hall showcase (patch_quest_showcase.py on a synthetic map, quest_showcase.json rows; O361)
         run: |
-          sudo apt-get install -y -qq python3-numpy
+          bash tools/ci/apt_install.sh python3-numpy
           python3 -I server/tools/patch_quest_showcase_test.py
 
       - name: Pack kills per hour within the band of the level median, late packs die in at most 3x a base hunt pack, class damage from class_dps_model.py (pack_model.py --check; boss_balance_config.lua packBand, pace_config.lua scaled.health; O444)
