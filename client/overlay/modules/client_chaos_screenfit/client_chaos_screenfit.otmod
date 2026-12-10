@@ -1,9 +1,9 @@
 Module
   name: client_chaos_screenfit
-  description: A window taller or wider than the screen scrolls instead of being cut off - drag it or turn the mouse wheel; it opens with its title in view (O313, every window, phone and desktop); a window with no valid position opens centred in the game screen (O572), clear of the HUD where room allows; a window taller than the screen is made lower by its lists so its bottom buttons show; a window that opens is raised above the others
+  description: A window taller or wider than the screen scrolls instead of being cut off - drag it or turn the mouse wheel; it opens with its title in view (O313, every window, phone and desktop); a window with no valid position opens centred in the game screen (O572), clear of the HUD where room allows; a window taller than the screen is made lower by its lists so its bottom buttons show; a window that opens is raised above the others; a window of the share list opens as a share of the game screen, between its designed size and 1.5 times it, its lists taking the room (O952, Options > Interface > Window size)
   author: Cinders of Chaos
   sandboxed: true
-  scripts: [ screenfit_logic, centre_logic, fit_logic, screenfit ]
+  scripts: [ screenfit_logic, centre_logic, fit_logic, share_logic, screenfit ]
   autoload: true
   autoload-priority: 5
   @onLoad: init()

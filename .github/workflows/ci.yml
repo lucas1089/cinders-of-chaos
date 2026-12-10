@@ -1388,6 +1388,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/debufficons_patch_test.py
 
+      - name: Window size option (base patch 0247, O952)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/windowsize_patch_test.py
+
       - name: Map atmosphere values and light map (C++; headers from base patches 0237 and 0238, O895)
         if: env.CI_ALL == 'true'
         run: |
