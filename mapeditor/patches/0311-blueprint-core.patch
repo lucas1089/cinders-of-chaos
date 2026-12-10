@@ -1,0 +1,945 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Building blueprints: core
+
+A pure core for O957, no Qt:
+
+- editor/core/cindersblueprint.h: building blueprints of the town
+  builder (patch 0220): depot, temple, shop, house and park drawn as a
+  grid (ground and items by layer, protection zone, solid, the door on
+  the edge, temple and NPC marks), kept as JSON beside the map
+  (<map>.blueprints/<kind>.json). Read and write, validation in English
+  and pt-BR (inside the footprint, the door on the edge, every walkable
+  cell reached from the door, a closed outline, layers and ids, the
+  kind's needs), quarter turns with the items turned, the built-in
+  layouts as blueprints, and a library put into a town plan: its depots,
+  temples and shops, its houses (real houses with house tiles, door and
+  entry) and one park on its grass. A placement that cuts the way or
+  does not fit its lot is taken back with a note.
+
+Tested by mapeditor/tools/blueprint_core_test.cpp.
+---
+
+diff --git a/editor/core/cindersblueprint.h b/editor/core/cindersblueprint.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersblueprint.h
+@@ -0,0 +1,917 @@
++// Cinders of Chaos (O957): building blueprints of the town builder (O937). A blueprint is a small grid drawn in the
++// editor's blueprint dialog: a kind (depot, temple, shop, house or park), a footprint, the door on its edge and, per
++// cell, a ground and items by layer, the protection zone flag and a "solid" flag. It is saved as JSON beside the map
++// (<map>.blueprints/<kind>.json) and the town builder lays it in place of its built-in layout of that kind.
++// This core reads and writes the JSON, validates a blueprint (inside the footprint, the door on the edge, every
++// walkable cell reached from the door, a closed outline, the kind's needs), turns it by quarter turns with the items
++// turned too, makes the built-in layouts as blueprints to start from, and puts a library of blueprints into a town
++// plan: the depots, temples and shops of the plan, its houses (real houses with their house tiles, door and entry)
++// and one park on its grass. A placement that cuts the way is taken back. Pure C++17, no Qt; English and pt-BR texts.
++#pragma once
++
++#include "cindersjson.h"
++#include "cindersreach.h"
++#include "cinderstown.h"
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_blueprint {
++
++namespace ctw = cinders_town;
++namespace cr = cinders_reach;
++namespace hp = cinders_houseprompt;
++namespace cj = cinders_json;
++
++using Label = cinders_tile::Label;
++
++enum class Kind : int { Depot = 0, Temple, Shop, House, Park };
++constexpr int kKinds = 5;
++constexpr int kMinSide = 3;
++constexpr int kMaxSide = 48;
++constexpr int kMaxLayer = 15;
++constexpr int kVersion = 1;
++
++inline const char *kindKey(Kind k)
++{
++    static const char *keys[kKinds] = {"depot", "temple", "shop", "house", "park"};
++    return keys[static_cast<int>(k)];
++}
++
++inline Label kindLabel(Kind k)
++{
++    static const Label l[kKinds] = {{"Depot", "Depósito"}, {"Temple", "Templo"}, {"Shop", "Loja"}, {"House", "Casa"}, {"Park", "Parque"}};
++    return l[static_cast<int>(k)];
++}
++
++inline bool kindOf(const std::string &key, Kind &out)
++{
++    for (int k = 0; k < kKinds; ++k)
++        if (key == kindKey(static_cast<Kind>(k))) {
++            out = static_cast<Kind>(k);
++            return true;
++        }
++    return false;
++}
++
++inline Label menuLabel() { return {"Building blueprints...", "Plantas de prédios..."}; }
++inline std::string dirSuffix() { return ".blueprints"; }
++inline std::string fileName(Kind k) { return std::string(kindKey(k)) + ".json"; }
++
++struct Item {
++    int id = 0;
++    int layer = 1; // 1 the lowest item over the ground
++};
++
++struct Cell {
++    int ground = 0;
++    std::vector<Item> items; // by layer
++    bool pz = false;
++    bool solid = false; // blocks the way whatever its items are
++    bool empty() const { return ground == 0 && items.empty() && !pz && !solid; }
++};
++
++enum MarkKind : int { MarkTemple = 0, MarkNpc = 1 };
++
++struct Mark {
++    int kind = MarkNpc;
++    int x = 0, y = 0;
++};
++
++struct Blueprint {
++    int version = kVersion;
++    Kind kind = Kind::House;
++    std::string name;
++    int w = 0, h = 0;
++    int doorX = 0, doorY = 0;
++    std::vector<Cell> cells; // row order, w * h
++    std::vector<Mark> marks;
++
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    Cell &at(int x, int y) { return cells[static_cast<size_t>(y) * w + x]; }
++    const Cell &at(int x, int y) const { return cells[static_cast<size_t>(y) * w + x]; }
++};
++
++// the items of a cell in layer order (the stack the editor lays over the ground)
++inline std::vector<int> stackOf(const Cell &c)
++{
++    std::vector<Item> s = c.items;
++    std::stable_sort(s.begin(), s.end(), [](const Item &a, const Item &b) { return a.layer < b.layer; });
++    std::vector<int> out;
++    for (const Item &i : s) out.push_back(i.id);
++    return out;
++}
++
++// put an item on a layer of a cell: the item on that layer is replaced; id 0 clears the layer
++inline void setItem(Cell &c, int layer, int id)
++{
++    c.items.erase(std::remove_if(c.items.begin(), c.items.end(), [&](const Item &i) { return i.layer == layer; }), c.items.end());
++    if (id > 0) c.items.push_back({id, layer});
++    std::stable_sort(c.items.begin(), c.items.end(), [](const Item &a, const Item &b) { return a.layer < b.layer; });
++}
++
++inline Blueprint blank(Kind kind, int w, int h)
++{
++    Blueprint b;
++    b.kind = kind;
++    b.w = std::clamp(w, kMinSide, kMaxSide);
++    b.h = std::clamp(h, kMinSide, kMaxSide);
++    b.cells.assign(static_cast<size_t>(b.w) * b.h, Cell());
++    b.doorX = b.w / 2;
++    b.doorY = b.h - 1;
++    b.name = kindLabel(kind).en;
++    return b;
++}
++
++// the side of the door: 's', 'n', 'e' or 'w' (a corner counts as its row; 0 when the door is off the edge)
++inline char doorSide(const Blueprint &b)
++{
++    if (!b.in(b.doorX, b.doorY)) return 0;
++    if (b.doorY == b.h - 1) return 's';
++    if (b.doorY == 0) return 'n';
++    if (b.doorX == b.w - 1) return 'e';
++    if (b.doorX == 0) return 'w';
++    return 0;
++}
++
++// ---------------------------------------------------------------- JSON
++
++inline std::string toJson(const Blueprint &b)
++{
++    cj::Value root = cj::Value::object();
++    root.set("version", cj::Value::number(kVersion));
++    root.set("kind", cj::Value::string(kindKey(b.kind)));
++    root.set("name", cj::Value::string(b.name));
++    root.set("w", cj::Value::number(b.w));
++    root.set("h", cj::Value::number(b.h));
++    cj::Value door = cj::Value::object();
++    door.set("x", cj::Value::number(b.doorX));
++    door.set("y", cj::Value::number(b.doorY));
++    root.set("door", door);
++    cj::Value cells = cj::Value::array();
++    for (int y = 0; y < b.h; ++y)
++        for (int x = 0; x < b.w; ++x) {
++            const Cell &c = b.at(x, y);
++            if (c.empty()) continue;
++            cj::Value v = cj::Value::object();
++            v.set("x", cj::Value::number(x));
++            v.set("y", cj::Value::number(y));
++            if (c.ground > 0) v.set("ground", cj::Value::number(c.ground));
++            if (!c.items.empty()) {
++                cj::Value items = cj::Value::array();
++                std::vector<Item> s = c.items;
++                std::stable_sort(s.begin(), s.end(), [](const Item &a, const Item &q) { return a.layer < q.layer; });
++                for (const Item &i : s) {
++                    cj::Value iv = cj::Value::object();
++                    iv.set("id", cj::Value::number(i.id));
++                    iv.set("layer", cj::Value::number(i.layer));
++                    items.push(iv);
++                }
++                v.set("items", items);
++            }
++            if (c.pz) v.set("pz", cj::Value::boolean(true));
++            if (c.solid) v.set("solid", cj::Value::boolean(true));
++            cells.push(v);
++        }
++    root.set("cells", cells);
++    cj::Value marks = cj::Value::array();
++    for (const Mark &m : b.marks) {
++        cj::Value v = cj::Value::object();
++        v.set("kind", cj::Value::string(m.kind == MarkTemple ? "temple" : "npc"));
++        v.set("x", cj::Value::number(m.x));
++        v.set("y", cj::Value::number(m.y));
++        marks.push(v);
++    }
++    root.set("marks", marks);
++    return cj::dump(root, 1) + "\n";
++}
++
++// read a blueprint; false with the reason (English / pt-BR) when the text is no blueprint. A cell or a mark off the
++// footprint is kept as read so that validate() names it.
++inline bool fromJson(const std::string &text, Blueprint &out, std::string &errEn, std::string &errPt)
++{
++    cj::Value root;
++    std::string perr;
++    if (!cj::parse(text, root, &perr) || !root.isObject()) {
++        errEn = "not a JSON object" + (perr.empty() ? std::string() : ": " + perr);
++        errPt = "não é um objeto JSON" + (perr.empty() ? std::string() : ": " + perr);
++        return false;
++    }
++    Blueprint b;
++    b.version = root.intOr("version", 0);
++    if (b.version != kVersion) {
++        errEn = "unknown blueprint version " + std::to_string(b.version);
++        errPt = "versão de planta desconhecida " + std::to_string(b.version);
++        return false;
++    }
++    if (!kindOf(root.stringOr("kind", ""), b.kind)) {
++        errEn = "unknown kind \"" + root.stringOr("kind", "") + "\"";
++        errPt = "tipo desconhecido \"" + root.stringOr("kind", "") + "\"";
++        return false;
++    }
++    b.name = root.stringOr("name", kindLabel(b.kind).en);
++    b.w = root.intOr("w", 0);
++    b.h = root.intOr("h", 0);
++    if (b.w < kMinSide || b.h < kMinSide || b.w > kMaxSide || b.h > kMaxSide) {
++        errEn = "the size must be " + std::to_string(kMinSide) + " to " + std::to_string(kMaxSide) + " a side";
++        errPt = "o tamanho deve ser de " + std::to_string(kMinSide) + " a " + std::to_string(kMaxSide) + " por lado";
++        return false;
++    }
++    b.cells.assign(static_cast<size_t>(b.w) * b.h, Cell());
++    if (const cj::Value *d = root.get("door")) {
++        b.doorX = d->intOr("x", -1);
++        b.doorY = d->intOr("y", -1);
++    } else {
++        b.doorX = b.doorY = -1;
++    }
++    struct Off {
++        int x, y;
++        Cell c;
++    };
++    std::vector<Off> off;
++    std::vector<uint8_t> seen(b.cells.size(), 0);
++    bool dup = false;
++    if (const cj::Value *cells = root.get("cells"))
++        for (const cj::Value &v : cells->arr) {
++            Cell c;
++            c.ground = v.intOr("ground", 0);
++            c.pz = v.boolOr("pz", false);
++            c.solid = v.boolOr("solid", false);
++            if (const cj::Value *items = v.get("items"))
++                for (const cj::Value &iv : items->arr) c.items.push_back({iv.intOr("id", 0), iv.intOr("layer", 0)});
++            const int x = v.intOr("x", -1), y = v.intOr("y", -1);
++            if (!b.in(x, y)) {
++                off.push_back({x, y, c});
++                continue;
++            }
++            const size_t i = static_cast<size_t>(y) * b.w + x;
++            if (seen[i]) dup = true;
++            seen[i] = 1;
++            b.cells[i] = c;
++        }
++    if (dup) {
++        errEn = "a cell is listed twice";
++        errPt = "uma célula aparece duas vezes";
++        return false;
++    }
++    if (!off.empty()) {
++        errEn = "cell " + std::to_string(off.front().x) + "," + std::to_string(off.front().y) + " is outside the footprint";
++        errPt = "a célula " + std::to_string(off.front().x) + "," + std::to_string(off.front().y) + " está fora da planta";
++        return false;
++    }
++    if (const cj::Value *marks = root.get("marks"))
++        for (const cj::Value &v : marks->arr) {
++            Mark m;
++            m.kind = v.stringOr("kind", "npc") == "temple" ? MarkTemple : MarkNpc;
++            m.x = v.intOr("x", -1);
++            m.y = v.intOr("y", -1);
++            b.marks.push_back(m);
++        }
++    out = std::move(b);
++    return true;
++}
++
++// ---------------------------------------------------------------- items: blocking and turning
++
++using Blocks = std::function<bool(int id)>;
++using Turn = std::function<int(int id)>; // the id of an item turned a quarter clockwise (the id itself when it does not turn)
++
++// the town kit's blocking items (the editor asks items.otb instead)
++inline Blocks kitBlocks(const ctw::Kit &k = ctw::Kit())
++{
++    std::vector<int> ids = {k.wallH, k.wallV, k.wallCorner, k.wallPole, k.counterH, k.counterV, k.altar, k.pillar, k.statue};
++    for (int i = 0; i < 4; ++i) {
++        ids.push_back(k.shelf[i]);
++        ids.push_back(k.locker[i]);
++        ids.push_back(k.bench[i]);
++    }
++    std::sort(ids.begin(), ids.end());
++    return [ids](int id) { return std::binary_search(ids.begin(), ids.end(), id); };
++}
++
++// the town kit's turning pairs: a run h <-> v, a facing s -> w -> n -> e -> s
++inline Turn kitTurn(const ctw::Kit &k = ctw::Kit())
++{
++    std::map<int, int> t;
++    auto pair = [&](int a, int b) {
++        t[a] = b;
++        t[b] = a;
++    };
++    pair(k.wallH, k.wallV);
++    pair(k.doorH, k.doorV);
++    pair(k.counterH, k.counterV);
++    pair(k.torchH, k.torchV);
++    for (const int *f : {k.shelf, k.locker, k.bench})
++        for (int i = 0; i < 4; ++i) t[f[i]] = f[(i + 1) % 4];
++    return [t](int id) {
++        const auto it = t.find(id);
++        return it == t.end() ? id : it->second;
++    };
++}
++
++inline bool walkable(const Cell &c, const Blocks &blocks)
++{
++    if (c.ground <= 0 || c.solid) return false;
++    for (const Item &i : c.items)
++        if (blocks && blocks(i.id)) return false;
++    return true;
++}
++
++// a quarter turn clockwise: (x, y) -> (h - 1 - y, x); the door and the marks turn with the cells
++inline Blueprint turnOnce(const Blueprint &b, const Turn &turn)
++{
++    Blueprint r = b;
++    r.w = b.h;
++    r.h = b.w;
++    r.cells.assign(static_cast<size_t>(r.w) * r.h, Cell());
++    for (int y = 0; y < b.h; ++y)
++        for (int x = 0; x < b.w; ++x) {
++            Cell c = b.at(x, y);
++            for (Item &i : c.items) i.id = turn ? turn(i.id) : i.id;
++            r.at(b.h - 1 - y, x) = c;
++        }
++    r.doorX = b.h - 1 - b.doorY;
++    r.doorY = b.doorX;
++    for (Mark &m : r.marks) {
++        const int mx = m.x;
++        m.x = b.h - 1 - m.y;
++        m.y = mx;
++    }
++    return r;
++}
++
++inline Blueprint rotate(const Blueprint &b, int quarters, const Turn &turn)
++{
++    Blueprint r = b;
++    for (int i = 0; i < ((quarters % 4) + 4) % 4; ++i) r = turnOnce(r, turn);
++    return r;
++}
++
++inline int sideIndex(char s) { return s == 'w' ? 1 : s == 'n' ? 2 : s == 'e' ? 3 : 0; }
++
++// turned so that the door is on the given side
++inline Blueprint facing(const Blueprint &b, char side, const Turn &turn)
++{
++    const char now = doorSide(b);
++    if (!now) return b;
++    return rotate(b, (sideIndex(side) - sideIndex(now) + 4) % 4, turn);
++}
++
++// ---------------------------------------------------------------- validation
++
++struct Problem {
++    bool error = true;
++    std::string code;
++    std::string en, pt;
++    int x = -1, y = -1;
++};
++
++struct Report {
++    bool ok = false; // no error (warnings may stay)
++    int walkable = 0, reached = 0, errors = 0, warnings = 0;
++    std::vector<Problem> problems;
++    std::vector<uint8_t> reachedCells; // 1 per cell reached from the door
++};
++
++namespace detail {
++
++inline void add(Report &r, bool error, const std::string &code, const std::string &en, const std::string &pt, int x = -1, int y = -1)
++{
++    r.problems.push_back({error, code, en, pt, x, y});
++    (error ? r.errors : r.warnings) += 1;
++}
++
++inline std::string at(int x, int y) { return " (" + std::to_string(x) + "," + std::to_string(y) + ")"; }
++
++inline bool holds(const Blueprint &b, const int *ids, int n)
++{
++    for (const Cell &c : b.cells)
++        for (const Item &i : c.items)
++            for (int k = 0; k < n; ++k)
++                if (i.id == ids[k]) return true;
++    return false;
++}
++
++} // namespace detail
++
++// the walkable cells of a blueprint and the ones reached from its door (the reach core of O850)
++inline cr::Report reachOf(const Blueprint &b, const Blocks &blocks)
++{
++    cr::Grid g(b.w, b.h);
++    for (int y = 0; y < b.h; ++y)
++        for (int x = 0; x < b.w; ++x) g.set(x, y, walkable(b.at(x, y), blocks) ? cr::Walkable : cr::Blocked);
++    cr::Options o;
++    o.hasStart = true;
++    o.start = {b.doorX, b.doorY};
++    o.maxListed = 8;
++    return cr::analyze(g, o);
++}
++
++inline Report validate(const Blueprint &b, const Blocks &blocks, const ctw::Kit &kit = ctw::Kit())
++{
++    Report r;
++    using detail::add;
++    using detail::at;
++    if (b.w < kMinSide || b.h < kMinSide || b.w > kMaxSide || b.h > kMaxSide || b.cells.size() != static_cast<size_t>(b.w) * b.h) {
++        add(r, true, "size", "the size must be 3 to 48 a side", "o tamanho deve ser de 3 a 48 por lado");
++        return r;
++    }
++    const bool park = b.kind == Kind::Park;
++    // items and layers
++    for (int y = 0; y < b.h; ++y)
++        for (int x = 0; x < b.w; ++x) {
++            const Cell &c = b.at(x, y);
++            if (c.ground < 0 || c.ground > 65535) add(r, true, "ground", "a ground id must be 1 to 65535" + at(x, y), "o id de piso deve ser de 1 a 65535" + at(x, y), x, y);
++            std::vector<int> layers;
++            for (const Item &i : c.items) {
++                if (i.id < 1 || i.id > 65535) add(r, true, "item", "an item id must be 1 to 65535" + at(x, y), "o id de item deve ser de 1 a 65535" + at(x, y), x, y);
++                if (i.layer < 1 || i.layer > kMaxLayer) add(r, true, "layer", "a layer must be 1 to 15" + at(x, y), "a camada deve ser de 1 a 15" + at(x, y), x, y);
++                layers.push_back(i.layer);
++            }
++            std::sort(layers.begin(), layers.end());
++            if (std::adjacent_find(layers.begin(), layers.end()) != layers.end())
++                add(r, true, "layer-twice", "two items on one layer" + at(x, y), "dois itens na mesma camada" + at(x, y), x, y);
++            if (c.ground == 0 && !c.items.empty())
++                add(r, false, "no-ground", "items without a ground" + at(x, y), "itens sem piso" + at(x, y), x, y);
++        }
++    // the door
++    const char side = doorSide(b);
++    const bool corner = (b.doorX == 0 || b.doorX == b.w - 1) && (b.doorY == 0 || b.doorY == b.h - 1);
++    if (!b.in(b.doorX, b.doorY)) {
++        add(r, true, "door-outside", "the door is outside the footprint", "a porta está fora da planta");
++        return r;
++    }
++    if (!side || corner) {
++        add(r, true, "door-edge", "the door must be on the edge, not on a corner" + at(b.doorX, b.doorY),
++            "a porta deve ficar na borda, fora dos cantos" + at(b.doorX, b.doorY), b.doorX, b.doorY);
++        return r;
++    }
++    if (!walkable(b.at(b.doorX, b.doorY), blocks)) {
++        add(r, true, "door-blocked", "the door cell must have a ground and not block" + at(b.doorX, b.doorY),
++            "a célula da porta precisa de piso e não pode bloquear" + at(b.doorX, b.doorY), b.doorX, b.doorY);
++        return r;
++    }
++    if (!park && b.at(b.doorX, b.doorY).items.empty())
++        add(r, b.kind == Kind::House, "door-item", "the door cell holds no door item" + at(b.doorX, b.doorY),
++            "a célula da porta não tem item de porta" + at(b.doorX, b.doorY), b.doorX, b.doorY);
++    // every walkable cell reached from the door
++    const cr::Report rep = reachOf(b, blocks);
++    r.walkable = rep.walkable;
++    r.reached = rep.reachedCount;
++    r.reachedCells = rep.reached;
++    if (rep.reachedCount < rep.walkable) {
++        const int n = rep.walkable - rep.reachedCount;
++        int fx = -1, fy = -1;
++        for (int y = 0; y < b.h && fx < 0; ++y)
++            for (int x = 0; x < b.w; ++x)
++                if (walkable(b.at(x, y), blocks) && !rep.isReached(x, y)) {
++                    fx = x;
++                    fy = y;
++                    break;
++                }
++        add(r, true, "unreached", std::to_string(n) + " walkable cells cannot be reached from the door" + at(fx, fy),
++            std::to_string(n) + " células andáveis não são alcançadas da porta" + at(fx, fy), fx, fy);
++    }
++    if (rep.walkable < 2) add(r, true, "no-room", "no walkable room behind the door", "nenhum espaço andável atrás da porta");
++    // a closed outline: the edge is walled but for the door (a house must be closed; a park is open)
++    if (!park) {
++        int gaps = 0, gx = -1, gy = -1;
++        for (int y = 0; y < b.h; ++y)
++            for (int x = 0; x < b.w; ++x) {
++                const bool edge = x == 0 || y == 0 || x == b.w - 1 || y == b.h - 1;
++                if (!edge || (x == b.doorX && y == b.doorY)) continue;
++                const Cell &c = b.at(x, y);
++                const bool shut = !c.empty() && !walkable(c, blocks);
++                if (!shut && !c.empty()) {
++                    if (gx < 0) {
++                        gx = x;
++                        gy = y;
++                    }
++                    ++gaps;
++                }
++            }
++        if (gaps > 0)
++            add(r, b.kind == Kind::House, "open-outline", std::to_string(gaps) + " walkable cells on the edge besides the door" + at(gx, gy),
++                std::to_string(gaps) + " células andáveis na borda além da porta" + at(gx, gy), gx, gy);
++    }
++    // marks
++    for (const Mark &m : b.marks) {
++        if (!b.in(m.x, m.y) || !walkable(b.at(m.x, m.y), blocks))
++            add(r, true, "mark", "a mark must stand on a walkable cell" + at(m.x, m.y), "uma marca deve ficar numa célula andável" + at(m.x, m.y), m.x, m.y);
++    }
++    // the kind's needs
++    auto hasMark = [&](int kind) { return std::any_of(b.marks.begin(), b.marks.end(), [&](const Mark &m) { return m.kind == kind; }); };
++    if (b.kind == Kind::Depot && !detail::holds(b, kit.locker, 4))
++        add(r, false, "no-locker", "a depot without a locker", "um depósito sem armário");
++    if (b.kind == Kind::Temple && !hasMark(MarkTemple))
++        add(r, false, "no-temple-mark", "a temple without the temple position mark", "um templo sem a marca da posição do templo");
++    if (b.kind == Kind::Shop && !hasMark(MarkNpc))
++        add(r, false, "no-npc-mark", "a shop without an NPC spot mark", "uma loja sem a marca do lugar do NPC");
++    r.ok = r.errors == 0;
++    return r;
++}
++
++// ---------------------------------------------------------------- built-in layouts as blueprints
++
++// the town builder's own depot, temple or shop room as a blueprint (door south); a house of the house maker; a park
++// of grass with a cross of paths and benches. The start of the dialog's "Built-in" button.
++inline Blueprint builtIn(Kind kind, int w, int h, uint32_t seed = 1, const ctw::Kit &kit = ctw::Kit())
++{
++    Blueprint b = blank(kind, w, h);
++    if (kind == Kind::Park) {
++        const int cx = b.w / 2, cy = b.h / 2;
++        for (int y = 0; y < b.h; ++y)
++            for (int x = 0; x < b.w; ++x) {
++                Cell &c = b.at(x, y);
++                const bool path = x == cx || y == cy;
++                c.ground = path ? kit.street : kit.grass;
++            }
++        // benches face the paths, a statue in the middle of each quarter when there is room
++        if (cx >= 2 && cy >= 2) {
++            setItem(b.at(cx - 1, cy - 1), 1, kit.bench[0]);
++            setItem(b.at(cx + 1, cy + 1), 1, kit.bench[2]);
++        }
++        if (cx >= 4 && cy >= 4) {
++            setItem(b.at(cx / 2, cy / 2), 1, kit.statue);
++            setItem(b.at(cx + (b.w - cx) / 2, cy + (b.h - cy) / 2), 1, kit.statue);
++        }
++        b.doorX = cx;
++        b.doorY = b.h - 1;
++        return b;
++    }
++    ctw::Plan p;
++    if (kind == Kind::House) {
++        hp::HousePrompt q;
++        q.house = true;
++        q.count = 1;
++        q.floors = 1;
++        q.roof = false;
++        q.size = 0;
++        int bw = 0, bh = 0;
++        hp::sizeOf(q, bw, bh);
++        bw = std::clamp(w, std::max(kMinSide, bw), kMaxSide);
++        bh = std::clamp(h, std::max(kMinSide, bh), kMaxSide);
++        hp::Plan hpl = hp::planHouse(q, bw, bh, kit.house, seed, [](int, int) { return true; });
++        b = blank(kind, bw, bh);
++        if (!hpl.ok || hpl.storeys.empty()) return b;
++        const hp::Storey &s = hpl.storeys.front();
++        for (int y = 0; y < bh; ++y)
++            for (int x = 0; x < bw; ++x) {
++                const hp::Cell &hc = s.cells[static_cast<size_t>(y) * bw + x];
++                if (!hc.set) continue;
++                Cell &c = b.at(x, y);
++                c.ground = hc.keepGround ? kit.grass : hc.ground;
++                int layer = 1;
++                for (int id : hc.items) setItem(c, layer++, id);
++            }
++        b.doorX = hpl.door.x;
++        b.doorY = hpl.door.y;
++        return b;
++    }
++    ctw::Options o;
++    o.kind = kind == Kind::Depot ? ctw::Kind::Depot : kind == Kind::Temple ? ctw::Kind::Temple : ctw::Kind::Shop;
++    o.seed = seed;
++    o.door = 's';
++    const auto m = ctw::minSize(o.kind);
++    b = blank(kind, std::max(m.first, w), std::max(m.second, h));
++    p = ctw::build(b.w, b.h, o, kit);
++    if (!p.ok) return b;
++    for (int y = 0; y < b.h; ++y)
++        for (int x = 0; x < b.w; ++x) {
++            const ctw::Stack s = ctw::itemsOf(p, x, y, kit);
++            Cell &c = b.at(x, y);
++            c.ground = s.ground;
++            int layer = 1;
++            for (int id : s.items) setItem(c, layer++, id);
++            c.pz = p.at(x, y).pz;
++        }
++    for (const ctw::Building &bd : p.buildings) {
++        b.doorX = bd.door.x;
++        b.doorY = bd.door.y;
++        break;
++    }
++    for (const ctw::Mark &mk : p.marks)
++        if (mk.kind != ctw::MarkEntry) b.marks.push_back({mk.kind == ctw::MarkTemple ? MarkTemple : MarkNpc, mk.at.x, mk.at.y});
++    return b;
++}
++
++// ---------------------------------------------------------------- the library in a town plan
++
++struct Library {
++    std::array<bool, kKinds> has{};
++    std::array<Blueprint, kKinds> bp{};
++    void put(const Blueprint &b)
++    {
++        has[static_cast<size_t>(b.kind)] = true;
++        bp[static_cast<size_t>(b.kind)] = b;
++    }
++    const Blueprint *get(Kind k) const { return has[static_cast<size_t>(k)] ? &bp[static_cast<size_t>(k)] : nullptr; }
++    bool empty() const { return std::none_of(has.begin(), has.end(), [](bool v) { return v; }); }
++};
++
++enum Mode : uint8_t { FromTown = 0, FromBlueprint = 1, Untouched = 2 };
++
++// what the editor lays per cell after apply(): the town's own stack, the blueprint's stack, or nothing
++struct Overlay {
++    int w = 0, h = 0;
++    std::vector<uint8_t> mode;
++    std::vector<ctw::Stack> stacks;
++    std::vector<uint8_t> pz;
++    int buildings = 0, houses = 0, parks = 0, refused = 0;
++    std::vector<std::string> notes; // English, then pt-BR after " / "
++
++    uint8_t at(int x, int y) const { return mode[static_cast<size_t>(y) * w + x]; }
++    const ctw::Stack &stack(int x, int y) const { return stacks[static_cast<size_t>(y) * w + x]; }
++    bool pzAt(int x, int y) const { return pz[static_cast<size_t>(y) * w + x] != 0; }
++};
++
++namespace detail {
++
++inline Kind ofTown(ctw::Kind k) { return k == ctw::Kind::Depot ? Kind::Depot : k == ctw::Kind::Temple ? Kind::Temple : Kind::Shop; }
++
++struct Saved {
++    std::vector<ctw::Cell> cells;
++    std::vector<ctw::Mark> marks;
++    Overlay ov;
++    ctw::Pt start;
++};
++
++inline Saved save(const ctw::Plan &p, const Overlay &ov) { return {p.cells, p.marks, ov, p.start}; }
++inline void restore(ctw::Plan &p, Overlay &ov, const Saved &s)
++{
++    p.cells = s.cells;
++    p.marks = s.marks;
++    p.start = s.start;
++    ov = s.ov;
++}
++
++inline bool allReached(const ctw::Plan &p)
++{
++    const cr::Report rep = ctw::reachReport(p);
++    return rep.walkable > 0 && rep.reachedCount == rep.walkable;
++}
++
++// stamp a turned blueprint at (ox, oy) of the plan: its cells become blueprint stacks, the plan's roles follow
++// (walkable cells Floor, blocking cells Wall) so the town's reach check sees them; empty cells take fill
++inline void stamp(ctw::Plan &p, Overlay &ov, const Blueprint &b, int ox, int oy, const Blocks &blocks, uint8_t fill, bool houseIdx)
++{
++    for (int y = 0; y < b.h; ++y)
++        for (int x = 0; x < b.w; ++x) {
++            const int px = ox + x, py = oy + y;
++            if (!p.in(px, py)) continue;
++            const Cell &c = b.at(x, y);
++            const size_t i = static_cast<size_t>(py) * p.w + px;
++            ctw::Cell &pc = p.at(px, py);
++            if (c.empty()) {
++                pc = ctw::Cell();
++                pc.role = fill;
++                ov.mode[i] = fill == ctw::Keep ? Untouched : FromTown;
++                continue;
++            }
++            const int keepHouse = houseIdx ? pc.house : -1;
++            pc = ctw::Cell();
++            pc.house = keepHouse;
++            pc.role = walkable(c, blocks) ? ctw::Floor : ctw::Wall;
++            ov.mode[i] = FromBlueprint;
++            ov.stacks[i] = {c.ground, stackOf(c)};
++            ov.pz[i] = c.pz ? 1 : 0;
++        }
++    for (const Mark &m : b.marks) {
++        ctw::Mark tm;
++        tm.kind = m.kind == MarkTemple ? ctw::MarkTemple : ctw::MarkNpc;
++        tm.at = {ox + m.x, oy + m.y};
++        tm.en = m.kind == MarkTemple ? "temple position (" + b.name + ")" : "NPC spot (" + b.name + ")";
++        tm.pt = m.kind == MarkTemple ? "posição do templo (" + b.name + ")" : "lugar do NPC (" + b.name + ")";
++        p.marks.push_back(tm);
++    }
++}
++
++inline void note(Overlay &ov, const std::string &en, const std::string &pt) { ov.notes.push_back(en + " / " + pt); }
++
++// a depot, temple or shop of the plan laid from the blueprint: turned to the building's door side, its door on the
++// building's door (moved along the wall when the footprint would leave the box), the rest of the box the outside's ground
++inline bool building(ctw::Plan &p, Overlay &ov, const ctw::Building &bd, const Blueprint &src, const Blocks &blocks, const Turn &turn)
++{
++    const Blueprint b = facing(src, bd.side, turn);
++    const std::string kind = kindLabel(src.kind).en, kindPt = kindLabel(src.kind).pt;
++    if (b.w > bd.w || b.h > bd.h) {
++        note(ov, "the " + kind + " blueprint (" + std::to_string(b.w) + " x " + std::to_string(b.h) + ") is larger than its lot ("
++                     + std::to_string(bd.w) + " x " + std::to_string(bd.h) + "): the built-in layout stays",
++             "a planta de " + kindPt + " (" + std::to_string(b.w) + " x " + std::to_string(b.h) + ") é maior que o lote ("
++                 + std::to_string(bd.w) + " x " + std::to_string(bd.h) + "): fica o layout padrão");
++        return false;
++    }
++    int ox = bd.door.x - b.doorX, oy = bd.door.y - b.doorY;
++    ox = std::clamp(ox, bd.x, bd.x + bd.w - b.w);
++    oy = std::clamp(oy, bd.y, bd.y + bd.h - b.h);
++    const Saved s = save(p, ov);
++    const bool oneRoom = bd.x == 0 && bd.y == 0 && bd.w == p.w && bd.h == p.h;
++    const uint8_t outside = p.in(bd.outside.x, bd.outside.y) ? p.role(bd.outside.x, bd.outside.y) : static_cast<uint8_t>(ctw::Keep);
++    const uint8_t fill = ctw::walkable(outside) && outside != ctw::Floor && outside != ctw::Door ? outside : static_cast<uint8_t>(ctw::Keep);
++    // the old marks of the box go; the box is cleared to the fill
++    p.marks.erase(std::remove_if(p.marks.begin(), p.marks.end(),
++                                 [&](const ctw::Mark &m) { return m.at.x >= bd.x && m.at.y >= bd.y && m.at.x < bd.x + bd.w && m.at.y < bd.y + bd.h; }),
++                  p.marks.end());
++    for (int y = bd.y; y < bd.y + bd.h; ++y)
++        for (int x = bd.x; x < bd.x + bd.w; ++x) {
++            ctw::Cell &c = p.at(x, y);
++            c = ctw::Cell();
++            c.role = fill;
++            ov.mode[static_cast<size_t>(y) * p.w + x] = fill == ctw::Keep ? Untouched : FromTown;
++        }
++    stamp(p, ov, b, ox, oy, blocks, fill, false);
++    if (oneRoom) p.start = {ox + b.doorX, oy + b.doorY};
++    if (!allReached(p)) {
++        restore(p, ov, s);
++        note(ov, "the " + kind + " blueprint cuts the way at " + std::to_string(ox) + "," + std::to_string(oy) + ": the built-in layout stays",
++             "a planta de " + kindPt + " corta o caminho em " + std::to_string(ox) + "," + std::to_string(oy) + ": fica o layout padrão");
++        ++ov.refused;
++        return false;
++    }
++    ++ov.buildings;
++    return true;
++}
++
++// a house of the plan made again from the blueprint: one storey on the house's lot, the door where the house had it
++inline bool house(ctw::Plan &p, Overlay &ov, int index, const Blueprint &src, const Blocks &blocks, const Turn &turn)
++{
++    hp::Plan &old = p.houses[static_cast<size_t>(index)];
++    const Blueprint b = facing(src, old.doorSide, turn);
++    if (b.w > old.w || b.h > old.h) {
++        if (index == 0)
++            note(ov, "the house blueprint (" + std::to_string(b.w) + " x " + std::to_string(b.h) + ") is larger than a house lot ("
++                         + std::to_string(old.w) + " x " + std::to_string(old.h) + "): the built-in houses stay",
++                 "a planta de casa (" + std::to_string(b.w) + " x " + std::to_string(b.h) + ") é maior que o lote ("
++                     + std::to_string(old.w) + " x " + std::to_string(old.h) + "): ficam as casas padrão");
++        return false;
++    }
++    const hp::Plan keep = old;
++    int ox = std::clamp(old.door.x - b.doorX, 0, old.w - b.w), oy = std::clamp(old.door.y - b.doorY, 0, old.h - b.h);
++    hp::Plan hpl;
++    hpl.ok = true;
++    hpl.x = old.x + ox;
++    hpl.y = old.y + oy;
++    hpl.w = b.w;
++    hpl.h = b.h;
++    hpl.doorSide = doorSide(b);
++    hpl.made = old.made;
++    if (!src.name.empty()) hpl.made.name = src.name + " " + std::to_string(index + 1);
++    hp::Storey st;
++    st.dz = 0;
++    st.cells.assign(static_cast<size_t>(b.w) * b.h, hp::Cell());
++    int tiles = 0;
++    for (int y = 0; y < b.h; ++y)
++        for (int x = 0; x < b.w; ++x) {
++            const Cell &c = b.at(x, y);
++            if (c.empty()) continue;
++            hp::Cell &hc = st.cells[static_cast<size_t>(y) * b.w + x];
++            hc.set = true;
++            hc.ground = c.ground;
++            hc.items = stackOf(c);
++            const bool walk = walkable(c, blocks);
++            const bool isDoor = x == b.doorX && y == b.doorY;
++            hc.role = isDoor ? hp::RoleDoor : walk ? hp::RoleFloor : hp::RoleWall;
++            hc.houseTile = walk;
++            if (walk) {
++                hpl.houseTiles.push_back({x, y, 0});
++                ++tiles;
++            }
++        }
++    hpl.storeys.push_back(std::move(st));
++    hpl.door = {b.doorX, b.doorY, 0};
++    const int sx = doorSide(b) == 's' ? 0 : doorSide(b) == 'e' ? 1 : doorSide(b) == 'w' ? -1 : 0;
++    const int sy = doorSide(b) == 's' ? 1 : doorSide(b) == 'n' ? -1 : 0;
++    hpl.entry = {b.doorX + sx, b.doorY + sy, 0};
++    hpl.sqm = tiles;
++    // the old lot gives back its cells; the new one takes the house index
++    const Saved s = save(p, ov);
++    for (int y = 0; y < p.h; ++y)
++        for (int x = 0; x < p.w; ++x)
++            if (p.at(x, y).house == index) p.at(x, y).house = -1;
++    for (int y = 0; y < b.h; ++y)
++        for (int x = 0; x < b.w; ++x)
++            if (hpl.storeys.front().cells[static_cast<size_t>(y) * b.w + x].set && p.in(hpl.x + x, hpl.y + y)) p.at(hpl.x + x, hpl.y + y).house = index;
++    old = hpl;
++    if (!allReached(p)) {
++        restore(p, ov, s);
++        p.houses[static_cast<size_t>(index)] = keep;
++        ++ov.refused;
++        return false;
++    }
++    ++ov.houses;
++    return true;
++}
++
++// one park on the plan's grass: the first lot (from a seeded start) where the whole footprint is free grass and the
++// door's outside is a walkable town tile
++inline bool park(ctw::Plan &p, Overlay &ov, const Blueprint &src, const Blocks &blocks, const Turn &turn, uint32_t seed)
++{
++    const char sides[4] = {'s', 'e', 'n', 'w'};
++    const int start = static_cast<int>(seed % 4u);
++    for (int t = 0; t < 4; ++t) {
++        const Blueprint b = facing(src, sides[(start + t) % 4], turn);
++        const char side = doorSide(b);
++        const int dx = side == 'e' ? 1 : side == 'w' ? -1 : 0, dy = side == 's' ? 1 : side == 'n' ? -1 : 0;
++        for (int oy = 0; oy + b.h <= p.h; ++oy)
++            for (int ox = 0; ox + b.w <= p.w; ++ox) {
++                bool free = true;
++                for (int y = -1; y <= b.h && free; ++y)
++                    for (int x = -1; x <= b.w && free; ++x) {
++                        const int px = ox + x, py = oy + y;
++                        const bool inside = x >= 0 && y >= 0 && x < b.w && y < b.h;
++                        if (!p.in(px, py)) {
++                            free = !inside;
++                            continue;
++                        }
++                        const ctw::Cell &c = p.at(px, py);
++                        // the footprint is free grass; its ring stays walkable (the way round the park)
++                        free = inside ? c.role == ctw::Grass && c.house < 0 : ctw::walkable(c.role) && c.house < 0;
++                    }
++                if (!free) continue;
++                const int ex = ox + b.doorX + dx, ey = oy + b.doorY + dy;
++                if (!p.in(ex, ey) || !ctw::walkable(p.role(ex, ey))) continue;
++                const bool marked = std::any_of(p.marks.begin(), p.marks.end(), [&](const ctw::Mark &m) {
++                    return m.at.x >= ox && m.at.y >= oy && m.at.x < ox + b.w && m.at.y < oy + b.h;
++                });
++                if (marked) continue;
++                const Saved s = save(p, ov);
++                stamp(p, ov, b, ox, oy, blocks, ctw::Grass, false);
++                if (allReached(p)) {
++                    ++ov.parks;
++                    return true;
++                }
++                restore(p, ov, s);
++            }
++    }
++    note(ov, "no free grass lot fits the park blueprint", "nenhum lote de grama livre cabe a planta de parque");
++    return false;
++}
++
++} // namespace detail
++
++// the library put into a finished town plan (ctw::build): the plan's cells, marks and houses change, the overlay
++// says what the editor lays per cell. A blueprint that does not validate is not used.
++inline Overlay apply(ctw::Plan &p, const Library &lib, const Blocks &blocks, const Turn &turn, uint32_t seed = 1)
++{
++    Overlay ov;
++    ov.w = p.w;
++    ov.h = p.h;
++    ov.mode.assign(p.cells.size(), FromTown);
++    ov.stacks.assign(p.cells.size(), ctw::Stack());
++    ov.pz.assign(p.cells.size(), 0);
++    if (!p.ok || lib.empty()) return ov;
++    std::array<bool, kKinds> usable{};
++    for (int k = 0; k < kKinds; ++k) {
++        const Blueprint *b = lib.get(static_cast<Kind>(k));
++        if (!b) continue;
++        const Report r = validate(*b, blocks);
++        usable[static_cast<size_t>(k)] = r.ok;
++        if (!r.ok) {
++            for (const Problem &q : r.problems)
++                if (q.error) {
++                    detail::note(ov, "the " + std::string(kindLabel(b->kind).en) + " blueprint is not used: " + q.en,
++                                 "a planta de " + std::string(kindLabel(b->kind).pt) + " não é usada: " + q.pt);
++                    break;
++                }
++            ++ov.refused;
++        }
++    }
++    for (const ctw::Building &bd : p.buildings) {
++        const Kind k = detail::ofTown(bd.kind);
++        if (bd.kind != ctw::Kind::Depot && bd.kind != ctw::Kind::Temple && bd.kind != ctw::Kind::Shop) continue;
++        if (!usable[static_cast<size_t>(k)]) continue;
++        detail::building(p, ov, bd, *lib.get(k), blocks, turn);
++    }
++    if (usable[static_cast<size_t>(Kind::House)]) {
++        int refused = 0;
++        for (int i = 0; i < static_cast<int>(p.houses.size()); ++i)
++            if (!detail::house(p, ov, i, *lib.get(Kind::House), blocks, turn)) ++refused;
++        if (refused > 0 && ov.houses > 0)
++            detail::note(ov, std::to_string(refused) + " houses keep the built-in layout",
++                         std::to_string(refused) + " casas mantêm o layout padrão");
++    }
++    const bool hasGrass = p.kind == ctw::Kind::Capital || p.kind == ctw::Kind::Trade || p.kind == ctw::Kind::Grid || p.kind == ctw::Kind::District;
++    if (usable[static_cast<size_t>(Kind::Park)] && hasGrass) detail::park(p, ov, *lib.get(Kind::Park), blocks, turn, seed);
++    // the plan's counts follow
++    const cr::Report rep = ctw::reachReport(p);
++    p.walkable = rep.walkable;
++    p.reached = rep.reachedCount;
++    return ov;
++}
++
++// "2 buildings, 6 houses and 1 park from blueprints"
++inline std::string summary(const Overlay &ov, bool pt)
++{
++    const std::string n1 = std::to_string(ov.buildings), n2 = std::to_string(ov.houses), n3 = std::to_string(ov.parks);
++    std::string s = pt ? n1 + " prédios, " + n2 + " casas e " + n3 + " parques das plantas" : n1 + " buildings, " + n2 + " houses and " + n3 + " parks from blueprints";
++    if (ov.refused > 0) s += pt ? ", " + std::to_string(ov.refused) + " recusados" : ", " + std::to_string(ov.refused) + " refused";
++    return s;
++}
++
++} // namespace cinders_blueprint
