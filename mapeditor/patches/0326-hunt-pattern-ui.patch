@@ -1,8 +1,8 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index fa2ee36..ee5287e 100644
+index c9c30a1..109d9c1 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -250,6 +250,7 @@ add_executable(DewralMapEditor
+@@ -252,6 +252,7 @@ add_executable(DewralMapEditor
      editor/map/mapview_cinderswaterfall.cpp
      editor/map/mapview_cinderssmartborder.cpp
      editor/map/mapview_cinderserosion.cpp
@@ -10,7 +10,7 @@ index fa2ee36..ee5287e 100644
      editor/map/mapview_cindersbackups.cpp
      editor/map/mapview_cindersmapimport.cpp
      editor/map/mapview_cindersautolearn.cpp
-@@ -349,6 +350,7 @@ add_executable(DewralMapEditor
+@@ -351,6 +352,7 @@ add_executable(DewralMapEditor
      editor/core/cinderssmartborder.h
      editor/core/cindersoptborder.h
      editor/core/cinderserosion.h
@@ -19,18 +19,18 @@ index fa2ee36..ee5287e 100644
      editor/core/cindersholefill.h
      editor/core/cinderstown.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
-index 688a74c..8deca6c 100644
+index 9bfe584..ac0b694 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
-@@ -123,6 +123,7 @@ set(DME_QML_FILES
-     editor/qml/dialogs/CindersTownDialog.qml
+@@ -124,6 +124,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersBlueprintDialog.qml
      editor/qml/dialogs/CindersQuestDialog.qml
      editor/qml/dialogs/CindersWaterfallDialog.qml
 +    editor/qml/dialogs/CindersHuntPatternDialog.qml
      editor/qml/dialogs/CindersOptBorderDialog.qml
      editor/qml/dialogs/CindersSmartBorderDialog.qml
      editor/qml/dialogs/CindersBackupsDialog.qml
-@@ -259,6 +260,7 @@ set(DME_QML_FILES
+@@ -260,6 +261,7 @@ set(DME_QML_FILES
      editor/qml/tools/CindersDoodadGridDialogTool.qml
      editor/qml/tools/CindersPlateauDialogTool.qml
      editor/qml/tools/CindersSmoothDialogTool.qml
@@ -39,10 +39,10 @@ index 688a74c..8deca6c 100644
      editor/qml/tools/CindersSmartBorderDialogTool.qml
      editor/qml/tools/CindersTownDialogTool.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
-index f5b87ed..74ed175 100644
+index 6e814b6..a236882 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
-@@ -198,6 +198,7 @@ inline const std::vector<Row> &rows()
+@@ -200,6 +200,7 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "generate_in_zone", "tools_hunts", "Generate in hunt zone", "Gerar na zona de caça"},
          {Kind::Item, "extract_hunts", "tools_hunts", "Extract hunt to template...", "Extrair hunt para modelo..."},
          {Kind::Item, "fill_hunts", "tools_hunts", "Fill all hunts with monsters", "Preencher todas as hunts com monstros"},
@@ -51,7 +51,7 @@ index f5b87ed..74ed175 100644
          {Kind::Item, "test_hunt_preview", "tools_hunts", "Test hunt in preview", "Testar hunt na prévia"},
          {Kind::Item, "quest_lore", "tools_hunts", "Quest and lore...", "Missão e lore..."},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
-index e009a52..abe2186 100644
+index d829280..ed748d4 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
 @@ -99,6 +99,7 @@ const Command commands[] = {
@@ -61,12 +61,12 @@ index e009a52..abe2186 100644
 +    {"hunt_layout_pattern", "Hunt Layout Pattern", "Tools", "", "editor"},
      {"optional_border_picker", "Optional Border Picker", "Tools", "", "editor"},
      {"smart_auto_border", "Smart Auto Border", "Tools", "", "editor"},
-     {"generate_with_mountain", "Generate with mountain", "Tools", "", "editor"},
+     {"landmark_structure", "Landmark structure", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
-index 801f1c4..aefaaea 100644
+index 165c394..cb07a90 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1586,6 +1586,11 @@ public:
+@@ -1599,6 +1599,11 @@ public:
      // eaten side for Bordered
      Q_INVOKABLE QVariantMap cindersErosionTexts() const;
      Q_INVOKABLE QVariantMap cindersOrganizeErosion(const QVariantMap &options);
@@ -260,18 +260,18 @@ index 0000000..c1d385f
 +    cindersDropMarks("huntpattern");
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
-index 00b40eb..d8984e8 100644
+index 4b3119b..796a107 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
-@@ -439,6 +439,7 @@ DmeWindow {
-         cindersTownDialog: cindersTownDialog
+@@ -440,6 +440,7 @@ DmeWindow {
+         cindersBlueprintDialog: cindersBlueprintDialog
          cindersQuestDialog: cindersQuestDialog
          cindersWaterfallDialog: cindersWaterfallDialog
 +        cindersHuntPatternDialog: cindersHuntPatternDialog
          cindersOptBorderDialog: cindersOptBorderDialog
          cindersSmartBorderDialog: cindersSmartBorderDialog
          cindersBackupsDialog: cindersBackupsDialog
-@@ -2289,6 +2290,20 @@ DmeWindow {
+@@ -2304,6 +2305,20 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment()})
          onLoadFailed: message => app.showToast(message)
      }
@@ -293,18 +293,18 @@ index 00b40eb..d8984e8 100644
      QtObject {
          id: cindersConceptSave
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
-index f35445f..9de44ca 100644
+index ed0bf34..3c18e0f 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
-@@ -93,6 +93,7 @@ DmeMenuBar {
-     property var cindersTownDialog // O937
+@@ -94,6 +94,7 @@ DmeMenuBar {
+     property var cindersBlueprintDialog // O957
      property var cindersQuestDialog // O941
      property var cindersWaterfallDialog // O943
 +    property var cindersHuntPatternDialog // O958
      property var cindersOptBorderDialog // O958
      property var cindersSmartBorderDialog // O958
      property var cindersBackupsDialog // O956
-@@ -1179,6 +1180,15 @@ DmeMenuBar {
+@@ -1196,6 +1197,15 @@ DmeMenuBar {
                  enabled: Backend.otbmReader.loaded && menuBar.mapView !== null && menuBar.mapView !== undefined
                  onTriggered: menuBar.mapView.cindersVariantTest()
              }

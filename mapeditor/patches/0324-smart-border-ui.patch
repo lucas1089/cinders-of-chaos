@@ -1,16 +1,16 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index d429266..658657b 100644
+index bbacd69..61e0587 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -248,6 +248,7 @@ add_executable(DewralMapEditor
-     editor/map/mapview_cinderstown.cpp
+@@ -250,6 +250,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersblueprint_p.h
      editor/map/mapview_cindersquest.cpp
      editor/map/mapview_cinderswaterfall.cpp
 +    editor/map/mapview_cinderssmartborder.cpp
      editor/map/mapview_cindersbackups.cpp
      editor/map/mapview_cindersmapimport.cpp
      editor/map/mapview_cindersautolearn.cpp
-@@ -344,6 +345,8 @@ add_executable(DewralMapEditor
+@@ -346,6 +347,8 @@ add_executable(DewralMapEditor
      editor/core/cindersnoteboard.h
      editor/core/cindershighlight.h
      editor/core/cindersbundle.h
@@ -20,11 +20,11 @@ index d429266..658657b 100644
      editor/core/cindersholefill.h
      editor/core/cinderstown.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
-index 87437a7..688a74c 100644
+index dbc7bbd..9bfe584 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
-@@ -123,6 +123,8 @@ set(DME_QML_FILES
-     editor/qml/dialogs/CindersTownDialog.qml
+@@ -124,6 +124,8 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersBlueprintDialog.qml
      editor/qml/dialogs/CindersQuestDialog.qml
      editor/qml/dialogs/CindersWaterfallDialog.qml
 +    editor/qml/dialogs/CindersOptBorderDialog.qml
@@ -32,20 +32,20 @@ index 87437a7..688a74c 100644
      editor/qml/dialogs/CindersBackupsDialog.qml
      editor/qml/dialogs/CindersMapImportDialog.qml
      editor/qml/dialogs/CindersAutoLearnDialog.qml
-@@ -257,6 +259,8 @@ set(DME_QML_FILES
+@@ -258,6 +260,8 @@ set(DME_QML_FILES
      editor/qml/tools/CindersDoodadGridDialogTool.qml
      editor/qml/tools/CindersPlateauDialogTool.qml
      editor/qml/tools/CindersSmoothDialogTool.qml
 +    editor/qml/tools/CindersOptBorderDialogTool.qml
 +    editor/qml/tools/CindersSmartBorderDialogTool.qml
      editor/qml/tools/CindersTownDialogTool.qml
+     editor/qml/tools/CindersBlueprintDialogTool.qml
      editor/qml/tools/CindersQuestDialogTool.qml
-     editor/qml/tools/CindersWaterfallDialogTool.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
-index bb0810e..f5b87ed 100644
+index 6962938..6e814b6 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
-@@ -233,6 +233,8 @@ inline const std::vector<Row> &rows()
+@@ -235,6 +235,8 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "generate_with_mountain", "tools_generate", "Generate with mountain", "Gerar com montanha"},
          {Kind::Item, "mirror_painting", "tools_brushes", "Symmetry Painting", "Pintura simétrica"},
          {Kind::Item, "smooth_ground_edges", "tools_brushes", "Smooth Ground Edges...", "Suavizar bordas do chão..."},
@@ -55,7 +55,7 @@ index bb0810e..f5b87ed 100644
          {Kind::Item, "light_area", "tools_brushes", "Light this area...", "Iluminar esta área..."},
          {Kind::Sep, "", "tools_brushes", "", ""},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
-index 63a58ab..e009a52 100644
+index 78d97a3..d829280 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
 @@ -99,6 +99,8 @@ const Command commands[] = {
@@ -64,11 +64,11 @@ index 63a58ab..e009a52 100644
      {"waterfall_tool", "Waterfall", "Tools", "", "editor"},
 +    {"optional_border_picker", "Optional Border Picker", "Tools", "", "editor"},
 +    {"smart_auto_border", "Smart Auto Border", "Tools", "", "editor"},
+     {"landmark_structure", "Landmark structure", "Tools", "", "editor"},
+     {"building_blueprints", "Building blueprints", "Tools", "", "editor"},
      {"generate_with_mountain", "Generate with mountain", "Tools", "", "editor"},
-     {"design_borders", "Design Borders without Ground", "Tools", "Shift+B", "editor"},
-     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
-index d9f7963..6bce9bb 100644
+index 19c949b..2b8e91a 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
 @@ -1171,6 +1171,19 @@ public:
@@ -438,11 +438,11 @@ index 0000000..f6e5450
 +    return result;
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
-index 2563e72..00b40eb 100644
+index e77d6ac..4b3119b 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
-@@ -439,6 +439,8 @@ DmeWindow {
-         cindersTownDialog: cindersTownDialog
+@@ -440,6 +440,8 @@ DmeWindow {
+         cindersBlueprintDialog: cindersBlueprintDialog
          cindersQuestDialog: cindersQuestDialog
          cindersWaterfallDialog: cindersWaterfallDialog
 +        cindersOptBorderDialog: cindersOptBorderDialog
@@ -450,7 +450,7 @@ index 2563e72..00b40eb 100644
          cindersBackupsDialog: cindersBackupsDialog
          cindersMapImportDialog: cindersMapImportDialog
          cindersAutoLearnDialog: cindersAutoLearnDialog
-@@ -2259,6 +2261,34 @@ DmeWindow {
+@@ -2274,6 +2276,34 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment(), prefs: cindersBackupPrefs})
          onLoadFailed: message => app.showToast(message)
      }
@@ -486,11 +486,11 @@ index 2563e72..00b40eb 100644
      QtObject {
          id: cindersConceptSave
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
-index 0dec856..f35445f 100644
+index bc2196d..ed0bf34 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
-@@ -93,6 +93,8 @@ DmeMenuBar {
-     property var cindersTownDialog // O937
+@@ -94,6 +94,8 @@ DmeMenuBar {
+     property var cindersBlueprintDialog // O957
      property var cindersQuestDialog // O941
      property var cindersWaterfallDialog // O943
 +    property var cindersOptBorderDialog // O958
@@ -498,7 +498,7 @@ index 0dec856..f35445f 100644
      property var cindersBackupsDialog // O956
      property var cindersMapImportDialog // O956
      property var cindersAutoLearnDialog // O956
-@@ -1430,6 +1432,23 @@ DmeMenuBar {
+@@ -1447,6 +1449,23 @@ DmeMenuBar {
                           && menuBar.cindersSmoothDialog !== null && menuBar.cindersSmoothDialog !== undefined
                  onTriggered: menuBar.cindersSmoothDialog.open()
              }

@@ -1,30 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Cinders of Chaos <noreply@cindersofchaos.com>
-Date: Thu, 10 Dec 2026 12:00:00 +0000
-Subject: [PATCH 1/1] Landmark structures and building blueprints: UI
-
-The UI of the O957 cores (patches 0310 and 0311):
-
-- Tools > Generate > "Landmark structure..." opens the town builder
-  dialog of patch 0222 on its Landmark page: shape, theme, walls, floor,
-  aisle and yard brushes, main door side, ruin share, props, torches and
-  stairs. Preview shows the plan as coloured marks over the selection's
-  box; Build lays it in one undo step with the stairs ground one floor up.
-- Tools > Generate > "Building blueprints..." opens a grid editor of the
-  depot, temple, shop, house and park blueprints: an item id or the
-  palette's item, a layer and a tool (paint item or ground, erase, clear,
-  door, PZ, solid, marks). Every edit is validated; Save writes
-  <map>.blueprints/<kind>.json; Built-in, From selection, Turn and Use
-  built-in.
-- The town builder reads the map's blueprints in place of its built-in
-  layouts ("Use the map's building blueprints", on by default).
-- Menu rows, hotkey ids and command palette entries in English and pt-BR.
----
-
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d429266..bbacd69 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -246,6 +246,8 @@
+@@ -246,6 +246,8 @@ add_executable(DewralMapEditor
      editor/map/mapview_cinderslayout.cpp
      editor/map/mapview_cindersholefill.cpp
      editor/map/mapview_cinderstown.cpp
@@ -32,8 +10,8 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
 +    editor/map/mapview_cindersblueprint_p.h
      editor/map/mapview_cindersquest.cpp
      editor/map/mapview_cinderswaterfall.cpp
-     editor/map/mapview_cindersartisan.cpp
-@@ -341,6 +343,8 @@
+     editor/map/mapview_cindersbackups.cpp
+@@ -347,6 +349,8 @@ add_executable(DewralMapEditor
      editor/core/cinderslayout.h
      editor/core/cindersholefill.h
      editor/core/cinderstown.h
@@ -43,52 +21,56 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/core/cindersquestgen.h
      editor/core/cinderswaterfall.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 87437a7..dbc7bbd 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
-@@ -121,6 +121,7 @@
+@@ -121,6 +121,7 @@ set(DME_QML_FILES
      editor/qml/dialogs/CindersPlateauDialog.qml
      editor/qml/dialogs/CindersSmoothDialog.qml
      editor/qml/dialogs/CindersTownDialog.qml
 +    editor/qml/dialogs/CindersBlueprintDialog.qml
      editor/qml/dialogs/CindersQuestDialog.qml
      editor/qml/dialogs/CindersWaterfallDialog.qml
-     editor/qml/dialogs/CindersConceptSaveDialog.qml
-@@ -255,6 +256,7 @@
+     editor/qml/dialogs/CindersBackupsDialog.qml
+@@ -258,6 +259,7 @@ set(DME_QML_FILES
      editor/qml/tools/CindersPlateauDialogTool.qml
      editor/qml/tools/CindersSmoothDialogTool.qml
      editor/qml/tools/CindersTownDialogTool.qml
 +    editor/qml/tools/CindersBlueprintDialogTool.qml
      editor/qml/tools/CindersQuestDialogTool.qml
      editor/qml/tools/CindersWaterfallDialogTool.qml
-     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersBackupsDialogTool.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index bb0810e..6962938 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
-@@ -189,6 +189,8 @@
+@@ -189,6 +189,8 @@ inline const std::vector<Row> &rows()
          {Kind::Sep, "", "tools_generate", "", ""},
          {Kind::Item, "scenario_panel", "tools_generate", "Scenario Panel...", "Painel de cenário..."},
          {Kind::Item, "cave_hunt", "tools_generate", "Cave hunt...", "Caverna..."},
 +        {Kind::Item, "landmark_structure", "tools_generate", "Landmark structure...", "Estrutura marcante..."},
 +        {Kind::Item, "building_blueprints", "tools_generate", "Building blueprints...", "Plantas de prédios..."},
+         {Kind::Item, "import_map_here", "tools_generate", "Import map into this map...", "Importar mapa neste mapa..."},
  
          // Tools > Hunts
-         {Kind::Item, "hunt_zones", "tools_hunts", "Hunt zones", "Zonas de hunt"},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 63a58ab..78d97a3 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
-@@ -99,6 +99,8 @@
+@@ -99,6 +99,8 @@ const Command commands[] = {
      {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
      {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
      {"waterfall_tool", "Waterfall", "Tools", "", "editor"},
 +    {"landmark_structure", "Landmark structure", "Tools", "", "editor"},
 +    {"building_blueprints", "Building blueprints", "Tools", "", "editor"},
+     {"generate_with_mountain", "Generate with mountain", "Tools", "", "editor"},
+     {"design_borders", "Design Borders without Ground", "Tools", "Shift+B", "editor"},
      {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
-     {"smooth_ground_edges", "Smooth Ground Edges", "Tools", "", "editor"},
-     {"light_area", "Light This Area", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index d9f7963..19c949b 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1522,6 +1522,19 @@
+@@ -1553,6 +1553,19 @@ public:
      Q_INVOKABLE QVariantMap cindersTownPreview(const QVariantMap &form);
      Q_INVOKABLE QVariantMap cindersTownConfirm();
      Q_INVOKABLE void cindersTownCancel();
@@ -110,6 +92,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      Q_INVOKABLE QVariantMap cindersQuestTexts() const;
 diff --git a/editor/map/mapview_cindersblueprint.cpp b/editor/map/mapview_cindersblueprint.cpp
 new file mode 100644
+index 0000000..788f47c
 --- /dev/null
 +++ b/editor/map/mapview_cindersblueprint.cpp
 @@ -0,0 +1,317 @@
@@ -432,6 +415,7 @@ new file mode 100644
 +}
 diff --git a/editor/map/mapview_cindersblueprint_p.h b/editor/map/mapview_cindersblueprint_p.h
 new file mode 100644
+index 0000000..fb0f5bf
 --- /dev/null
 +++ b/editor/map/mapview_cindersblueprint_p.h
 @@ -0,0 +1,23 @@
@@ -459,6 +443,7 @@ new file mode 100644
 +
 +} // namespace cinders_blueprint_ui
 diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown.cpp
+index df5dbbb..1ead594 100644
 --- a/editor/map/mapview_cinderstown.cpp
 +++ b/editor/map/mapview_cinderstown.cpp
 @@ -9,11 +9,18 @@
@@ -472,9 +457,8 @@ diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown
  #include "mapview.h"
  #include "mapview_p.h"
  #include "mapview_cinders_p.h"
--
 +#include "mapview_cindersblueprint_p.h"
-+
+ 
 +#include "cindersblueprint.h"
  #include "cindersdungeon.h"
 +#include "cinderslandmark.h"
@@ -490,7 +474,7 @@ diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown
  
  namespace {
  
-@@ -35,6 +44,7 @@
+@@ -35,6 +44,7 @@ constexpr uint32_t kPzFlag = 0x1u; // the protection zone bit of a tile's flags
  struct TownRun {
      bool ready = false;
      bool dungeon = false;
@@ -498,7 +482,7 @@ diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown
      int x0 = 0, y0 = 0, z = 7;
      uint32_t seed = 1;
      bool setTemple = false;
-@@ -42,6 +52,9 @@
+@@ -42,6 +52,9 @@ struct TownRun {
      ctw::Kit townKit;
      cdg::Plan dun;
      cdg::Kit dunKit;
@@ -508,7 +492,7 @@ diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown
  };
  
  std::map<const MapView *, TownRun> &townRuns()
-@@ -82,6 +95,26 @@
+@@ -82,6 +95,26 @@ uint32_t dungeonMark(uint8_t kind)
      }
  }
  
@@ -535,7 +519,7 @@ diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown
  QString both(const std::string &en, const std::string &pt) { return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")"); }
  
  } // namespace
-@@ -116,13 +149,47 @@
+@@ -116,13 +149,47 @@ QVariantMap MapView::cindersTownTexts() const
              {QStringLiteral("townMax"), ctw::kMaxSide}};
  }
  
@@ -585,7 +569,7 @@ diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown
      auto fail = [&](const QString &why) {
          run.ready = false;
          cindersDropMarks("town");
-@@ -181,6 +248,42 @@
+@@ -181,6 +248,42 @@ QVariantMap MapView::cindersTownPreview(const QVariantMap &form)
          for (const std::string &n : p.notes) log += QStringLiteral("; ") + QString::fromStdString(n);
          run.dun = std::move(p);
          run.dunKit = cdg::Kit();
@@ -628,7 +612,7 @@ diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown
      } else {
          if (kept > 0)
              return fail(QStringLiteral("%1 tiles of the box are locked or house tiles; a town builder lays the whole box "
-@@ -202,18 +305,39 @@
+@@ -202,18 +305,39 @@ QVariantMap MapView::cindersTownPreview(const QVariantMap &form)
          kit.house = cindersHouseKit();
          ctw::Plan p = ctw::build(w, h, o, kit);
          if (!p.ok) return fail(both(p.errEn, p.errPt) + QStringLiteral("."));
@@ -669,7 +653,7 @@ diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown
      run.x0 = x0;
      run.y0 = y0;
      run.z = z;
-@@ -231,7 +355,7 @@
+@@ -231,7 +355,7 @@ QVariantMap MapView::cindersTownConfirm()
  {
      QVariantMap result{{QStringLiteral("success"), false}};
      TownRun &run = townRuns()[this];
@@ -678,7 +662,7 @@ diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown
      if (!run.ready || !m_otbm || !m_otbm->isLoaded()) {
          result.insert(QStringLiteral("error"), title + QStringLiteral(": no preview to build (nada para construir)."));
          return result;
-@@ -311,20 +435,52 @@
+@@ -311,20 +435,52 @@ QVariantMap MapView::cindersTownConfirm()
                  const bool hasGround = arrival && std::any_of(arrival->items.begin(), arrival->items.end(), [](const OtbmMapItem &it) { return it.is_ground; });
                  if (!hasGround && !locks.locked(rx, ry, up)) layTile(rx, ry, up, ground(run.dunKit.floor, rx, ry), {});
              }
@@ -735,7 +719,7 @@ diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown
                          if (const OtbmTile *tile = m_otbm->tileAt(mx, my, z))
                              for (int index = static_cast<int>(tile->items.size()) - 1; index >= 0; --index)
                                  if (std::find(std::begin(run.townKit.locker), std::end(run.townKit.locker),
-@@ -407,7 +563,7 @@
+@@ -407,7 +563,7 @@ QVariantMap MapView::cindersTownConfirm()
      // the notes of the marks (temple position, NPC spots, market) with the same undo step
      std::vector<int> wrote;
      const QString colour = QString::fromStdString(cinders_notes::palette().front());
@@ -744,7 +728,7 @@ diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown
          for (const ctw::Mark &m : run.town.marks) {
              const QVariantMap r = cindersNoteAdd(QString::fromStdString(m.en) + QStringLiteral(" / ") + QString::fromStdString(m.pt), colour,
                                                   run.x0 + m.at.x, run.y0 + m.at.y, z);
-@@ -415,21 +571,21 @@
+@@ -415,21 +571,21 @@ QVariantMap MapView::cindersTownConfirm()
          }
      cindersNoteUndoRecord(wrote);
      // the temple position on the first town: asked for, and outside the undo step
@@ -769,26 +753,26 @@ diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown
          log += QStringLiteral(", %1 houses (%2 house tiles), %3 PZ tiles, %4 depot ids").arg(housesMade).arg(houseTiles).arg(pzTiles).arg(depotIds);
      if (!wrote.empty()) log += QStringLiteral(", %1 notes").arg(wrote.size());
      if (skipped > 0) log += QStringLiteral(", %1 locked tiles skipped").arg(skipped);
-@@ -449,5 +605,5 @@
+@@ -449,5 +605,5 @@ void MapView::cindersTownCancel()
      const bool was = run.ready;
      run.ready = false;
      cindersDropMarks("town");
 -    if (was) setCindersStatus(QStringLiteral("Town builder / dungeon styles: cancelled (cancelado)."));
--}
 +    if (was) setCindersStatus(QStringLiteral("Town builder / dungeon styles / landmark: cancelled (cancelado)."));
-+}
+ }
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 2563e72..e77d6ac 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
-@@ -437,6 +437,7 @@
+@@ -437,6 +437,7 @@ DmeWindow {
          cindersLightFillDialog: cindersLightFillDialog
          cindersSmoothDialog: cindersSmoothDialog
          cindersTownDialog: cindersTownDialog
 +        cindersBlueprintDialog: cindersBlueprintDialog
          cindersQuestDialog: cindersQuestDialog
          cindersWaterfallDialog: cindersWaterfallDialog
-         cindersVarietyDialog: cindersVarietyDialog
-@@ -2163,13 +2164,27 @@
+         cindersBackupsDialog: cindersBackupsDialog
+@@ -2180,7 +2181,7 @@ DmeWindow {
          id: cindersTownDialog
          function open(mode) {
              if (!cindersTownLoader.ensureLoaded()) return false;
@@ -797,11 +781,10 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
          }
      }
      LazyToolHost {
-         id: cindersTownLoader
-         toolSource: Qt.resolvedUrl("tools/CindersTownDialogTool.qml")
+@@ -2189,6 +2190,20 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment(), host: cindersTownLoader})
-+        onLoadFailed: message => app.showToast(message)
-+    }
+         onLoadFailed: message => app.showToast(message)
+     }
 +    // Cinders of Chaos (O957): Tools > Generate > Building blueprints... (<map>.blueprints/<kind>.json)
 +    QtObject {
 +        id: cindersBlueprintDialog
@@ -814,21 +797,24 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
 +        id: cindersBlueprintLoader
 +        toolSource: Qt.resolvedUrl("tools/CindersBlueprintDialogTool.qml")
 +        initialProperties: ({environment: toolEnvironment(), host: cindersBlueprintLoader})
-         onLoadFailed: message => app.showToast(message)
-     }
++        onLoadFailed: message => app.showToast(message)
++    }
      // Cinders of Chaos (O941): Tools > Hunts > Quest and lore... for the selection's box or a hunt zone
+     QtObject {
+         id: cindersQuestDialog
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 0dec856..bc2196d 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
-@@ -91,6 +91,7 @@
+@@ -91,6 +91,7 @@ DmeMenuBar {
      property var cindersLightFillDialog
      property var cindersSmoothDialog
      property var cindersTownDialog // O937
 +    property var cindersBlueprintDialog // O957
      property var cindersQuestDialog // O941
      property var cindersWaterfallDialog // O943
-     property var cindersVarietyDialog
-@@ -1080,6 +1081,22 @@
+     property var cindersBackupsDialog // O956
+@@ -1104,6 +1105,22 @@ DmeMenuBar {
                  enabled: Backend.otbmReader.loaded && menuBar.cindersTownDialog !== null && menuBar.cindersTownDialog !== undefined
                  onTriggered: menuBar.cindersTownDialog.open("dungeon")
              }
@@ -853,6 +839,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
              title: menuBar.mt("tools_hunts")
 diff --git a/editor/qml/dialogs/CindersBlueprintDialog.qml b/editor/qml/dialogs/CindersBlueprintDialog.qml
 new file mode 100644
+index 0000000..a78285c
 --- /dev/null
 +++ b/editor/qml/dialogs/CindersBlueprintDialog.qml
 @@ -0,0 +1,302 @@
@@ -1159,9 +1146,10 @@ new file mode 100644
 +    }
 +}
 diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/CindersTownDialog.qml
+index ac21068..7e6ba75 100644
 --- a/editor/qml/dialogs/CindersTownDialog.qml
 +++ b/editor/qml/dialogs/CindersTownDialog.qml
-@@ -7,6 +7,8 @@
+@@ -7,6 +7,8 @@ import "../style"
  // Cinders of Chaos (O937): Tools > Generate > "Town builder..." and "Dungeon styles..." for the selection's box
  // (editor/core/cinderstown.h, editor/core/cindersdungeon.h). Preview shows the plan as coloured marks; Build lays it in
  // one undo step; Cancel drops the marks. Town builders need a box with no locked or house tile; dungeons keep them.
@@ -1170,16 +1158,15 @@ diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/Cinde
  DmeDialog {
      id: dialog
      required property var mapCtrl
-@@ -15,10 +17,13 @@
+@@ -15,10 +17,13 @@ DmeDialog {
      property bool previewed: false
      readonly property var texts: mapCtrl.cindersTownTexts()
      readonly property bool dungeon: saved.mode === "dungeon"
--
--    title: (dungeon ? texts.dungeon : texts.town).replace(/\.\.\./g, "")
 +    readonly property bool landmark: saved.mode === "landmark"
 +    readonly property var landmarkTexts: mapCtrl.cindersLandmarkTexts()
 +    property var groundNames: [""]
-+
+ 
+-    title: (dungeon ? texts.dungeon : texts.town).replace(/\.\.\./g, "")
 +    title: (dungeon ? texts.dungeon : landmark ? landmarkTexts.menu : texts.town).replace(/\.\.\./g, "")
      width: 480
 -    height: dungeon ? 470 : 520
@@ -1187,7 +1174,7 @@ diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/Cinde
      movable: true
      modal: false
      dim: false
-@@ -47,10 +52,22 @@
+@@ -47,10 +52,22 @@ DmeDialog {
          property bool doors: true
          property bool treasure: true
          property bool exitStairs: true
@@ -1211,7 +1198,7 @@ diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/Cinde
          previewed = false;
          logText = "";
          open();
-@@ -64,7 +81,10 @@
+@@ -64,7 +81,10 @@ DmeDialog {
              door: ["n", "e", "s", "w"][saved.doorSide], pz: saved.pz, lockers: saved.lockers, booths: saved.booths,
              houses: saved.houses, furnished: saved.furnished, floors: saved.floors, street: saved.street, block: saved.block,
              setTemple: saved.setTemple, minRoom: saved.minRoom, maxRoom: saved.maxRoom, fill: saved.fill,
@@ -1223,11 +1210,10 @@ diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/Cinde
          };
      }
  
-@@ -82,6 +102,17 @@
-     }
+@@ -83,6 +103,17 @@ DmeDialog {
  
      onClosed: mapCtrl.cindersTownCancel()
-+
+ 
 +    component Choice: Row {
 +        id: choice
 +        property string label: ""
@@ -1238,10 +1224,11 @@ diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/Cinde
 +        Text { width: 120; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: choice.label }
 +        DmeComboBox { width: 320; model: choice.model; currentIndex: choice.current; onActivated: i => choice.picked(i) }
 +    }
- 
++
      component Field: Row {
          id: field
-@@ -109,6 +140,7 @@
+         property string label: ""
+@@ -109,6 +140,7 @@ DmeDialog {
          padding: 12
  
          Row {
@@ -1249,7 +1236,7 @@ diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/Cinde
              spacing: 8
              Text { width: 120; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: dialog.dungeon ? "Style (Estilo)" : "Kind (Tipo)" }
              DmeComboBox {
-@@ -128,9 +160,63 @@
+@@ -128,9 +160,63 @@ DmeDialog {
              }
          }
  
@@ -1314,7 +1301,7 @@ diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/Cinde
              spacing: 6
              Row {
                  spacing: 8
-@@ -149,6 +235,7 @@
+@@ -149,6 +235,7 @@ DmeDialog {
                  DmeCheckBox { text: "Furnished (Mobiliadas)"; checked: saved.furnished; onClicked: saved.furnished = !saved.furnished }
              }
              DmeCheckBox { text: "Set the temple position on the town (Definir posição do templo)"; checked: saved.setTemple; onClicked: saved.setTemple = !saved.setTemple }
@@ -1322,7 +1309,7 @@ diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/Cinde
          }
  
          // the dungeon styles
-@@ -174,6 +261,8 @@
+@@ -174,6 +261,8 @@ DmeDialog {
              font.pixelSize: 10
              text: dialog.dungeon
                    ? "Locked and house tiles stay; the rest of the box becomes rock with the dungeon cut in it. The stairs ground goes one floor up. (Pisos travados e de casa ficam.)"
@@ -1333,6 +1320,7 @@ diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/Cinde
          Row {
 diff --git a/editor/qml/tools/CindersBlueprintDialogTool.qml b/editor/qml/tools/CindersBlueprintDialogTool.qml
 new file mode 100644
+index 0000000..ab1349f
 --- /dev/null
 +++ b/editor/qml/tools/CindersBlueprintDialogTool.qml
 @@ -0,0 +1,12 @@
