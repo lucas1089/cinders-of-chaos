@@ -36,6 +36,12 @@
 #                   Elementalist", "Showcase Deadeye" and "Showcase Illusionist" (group 6, level 1000, mana and health of a hunter, the Illusionist half hurt so that a heal
 #                   lands), stand in the rat cave and the TEST ONLY pack helper (server/tools/spell_showcase.lua) keeps six monsters round whichever one is online.
 #                   WORK/spell-CLASS.env (mode 600, one per class: CHAOS_LIVE_*, CHAOS_SPELLTOUR_CLASS, CHAOS_CLIENT_KEY) is what tools/ci/spells_video.sh needs
+#   UL_TESTER_RUN=N  (--serve-only) the live tester run of .github/workflows/live-testers.yml (server/README.md "Live tester run in CI"): N tester bots (1 to 20) made by
+#                   server/tools/testers.py setup in this run's database (levels UL_TESTER_LEVELS, default 150,500,1000,1800 in turn; classes UL_TESTER_CLASSES, default auto),
+#                   the TEST ONLY tester helper installed, the closed switch on, the guard key file the bots read. WORK/testers.env (mode 600) holds what
+#                   tools/ci/live_testers.sh needs, the database login of the run included
+#   UL_SWITCH_ON    `all` or KEY,KEY: the systems that ship OFF (tools/ci/live_switches.py SWITCHES: Realm War, Soul Album, Rarity Forge, ...) are switched ON in this run's
+#                   server copy only, before tfs starts; WORK/switches.txt lists what went on. Unset: the shipped switches
 #
 # Modes (O433, the player on the same server: .github/workflows/unity-prototype.yml, unity/README.md "Player on a live server (CI)"):
 #   (none)          the run above: Core.LiveCheck plays, reports, summary, the server goes down at the end
@@ -263,7 +269,7 @@ install_chaos() {
 # install_tester_helper: the TEST ONLY helper of the tester bots into data/scripts, as chaos-ctl.sh testers start does, only when the group `tester` runs. It acts for a character
 # named "Tester Xxx" with the storage 7102900 = 1 and for no other (tester_helper_core.lua H.eligible), and it is never part of install_all.py.
 install_tester_helper() {
-  case ",$GROUPS_TO_RUN," in *,tester,*) ;; *) [ "${UL_LOOT_TESTER:-0}" = 1 ] || [ "${UL_PINNACLE_PARTY:-0}" = 1 ] || return 0 ;; esac
+  case ",$GROUPS_TO_RUN," in *,tester,*) ;; *) [ "${UL_LOOT_TESTER:-0}" = 1 ] || [ "${UL_PINNACLE_PARTY:-0}" = 1 ] || [ -n "${UL_TESTER_RUN:-}" ] || return 0 ;; esac
   [ -f "$REPO/server/tools/tester_helper.lua" ] && [ -f "$REPO/server/tools/tester_helper_core.lua" ] || die "server/tools/tester_helper.lua is missing"
   cp "$REPO/server/tools/tester_helper.lua" "$SERVER/data/scripts/zz_tester_helper.lua"
   cp "$REPO/server/tools/tester_helper_core.lua" "$SERVER/data/scripts/zz_tester_helper_core.lua"
@@ -286,6 +292,14 @@ install_spell_showcase() {
   cp "$REPO/server/tools/spell_showcase.lua" "$SERVER/data/scripts/zz_spell_showcase.lua"
   cp "$REPO/server/tools/spell_showcase_core.lua" "$SERVER/data/scripts/zz_spell_showcase_core.lua"
   echo "   spell ranks ON in this run's server only; pack helper installed (TEST ONLY: data/scripts/zz_spell_showcase*.lua)"
+}
+
+# install_switches: the live tester run (UL_SWITCH_ON=all | KEY,...): the systems that ship OFF go ON in this run's copy of their config only (tools/ci/live_switches.py
+# apply refuses a folder inside a git checkout), before tfs starts. WORK/switches.txt keeps its lines for the report.
+install_switches() {
+  [ -n "${UL_SWITCH_ON:-}" ] || return 0
+  python3 -I "$REPO/tools/ci/live_switches.py" apply "$SERVER" --only "$UL_SWITCH_ON" > "$WORK/switches.txt" || { cat "$WORK/switches.txt"; die "live_switches.py apply failed"; }
+  sed 's/^/   /' "$WORK/switches.txt"
 }
 
 # ---------------------------------------------------------------------------------------------------- 4. engine
@@ -604,6 +618,47 @@ PY
   echo "   party: $names (state $state, env $WORK/party.env)"
 }
 
+# setup_tester_run: the bots of the live tester run (UL_TESTER_RUN=N), made by server/tools/testers.py setup in this run's private database the way setup_pinnacle_party
+# makes the party: the closed switch, the guard key file the testers read (never an argument), stock SHA-1 passwords (the server re-hashes at the first login) and
+# WORK/testers.env for tools/ci/live_testers.sh. Nothing secret is printed.
+setup_tester_run() {
+  local n=$UL_TESTER_RUN levels=${UL_TESTER_LEVELS:-150,500,1000,1800} classes=${UL_TESTER_CLASSES:-auto} state="$WORK/testers" keyfile="$RUN/tester-key"
+  if ! [[ "$n" =~ ^[0-9]+$ ]] || [ "$n" -lt 1 ] || [ "$n" -gt 20 ]; then die "UL_TESTER_RUN must be a number from 1 to 20"; fi
+  [[ "$levels" =~ ^[0-9]+(,[0-9]+)*$ ]] || die "UL_TESTER_LEVELS: levels separated by commas"
+  log "live tester run: $n testers (levels $levels), the closed switch, the key file"
+  printf 'on\n' > "$SERVER/data/chaos_testers_closed"
+  (umask 077; printf '%s\n' "$GUARD_KEY" > "$keyfile")
+  export CHAOS_DB_HOST=127.0.0.1 CHAOS_DB_PORT="$DB_PORT" CHAOS_DB_USER=chaos CHAOS_DB_PASS="$DBPASS" CHAOS_DB_NAME=chaos
+  python3 -I "$REPO/server/tools/testers.py" setup --count "$n" --levels "$levels" --classes "$classes" --server-dir "$SERVER" --state "$state" --town 1 | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || die "testers.py setup failed"
+  python3 -I - "$state/state.json" <<'PY' | dbq chaos
+import json, sys
+for b in json.load(open(sys.argv[1]))['bots']:
+    assert all(c.isalnum() or c in '-_' for c in b['password']) and all(c.isalnum() for c in b['account'])
+    print("UPDATE accounts SET password = SHA1('%s') WHERE name = '%s';" % (b['password'], b['account']))
+PY
+  (
+    umask 077
+    {
+      printf 'export TESTERS_COUNT=%q\n' "$n"
+      printf 'export TESTERS_STATE=%q\n' "$state"
+      printf 'export TESTERS_KEY_FILE=%q\n' "$keyfile"
+      printf 'export TESTERS_SERVER_DIR=%q\n' "$SERVER"
+      printf 'export TESTERS_TFS_LOG=%q\n' "$WORK/tfs.log"
+      printf 'export TESTERS_SWITCHES=%q\n' "$WORK/switches.txt"
+      printf 'export TESTERS_HOST=%q\n' 127.0.0.1
+      printf 'export TESTERS_PORT=%q\n' "$LOGIN_PORT"
+      printf 'export CHAOS_DB_HOST=%q\n' 127.0.0.1
+      printf 'export CHAOS_DB_PORT=%q\n' "$DB_PORT"
+      printf 'export CHAOS_DB_USER=%q\n' chaos
+      printf 'export CHAOS_DB_PASS=%q\n' "$DBPASS"
+      printf 'export CHAOS_DB_NAME=%q\n' chaos
+    } > "$WORK/testers.env"
+  )
+  chmod 600 "$WORK/testers.env"
+  echo "   testers: $n (state $state, env $WORK/testers.env)"
+}
+
 # live_run GROUP IDENTITY SCENARIOS [extra Core.LiveCheck arguments]  (characters made by new_chars first)
 live_run() {
   local group=$1 identity=$2 scenarios=$3; shift 3
@@ -716,6 +771,7 @@ serve_clients() {
   done
   if [ "${UL_PINNACLE_PARTY:-0}" = 1 ]; then setup_pinnacle_party; fi   # O689
   if [ "${UL_SPELL_SHOWCASE:-0}" = 1 ]; then setup_spell_showcase; fi   # O692
+  if [ -n "${UL_TESTER_RUN:-}" ]; then setup_tester_run; fi   # the live tester run (live-testers.yml)
 }
 
 # ---------------------------------------------------------------------------------------------------- 7. summary
@@ -810,6 +866,7 @@ fi
 
 install_tester_helper
 install_spell_showcase
+install_switches
 start_tfs; mark "tfs start"
 
 if [ "$MODE" = serve ]; then

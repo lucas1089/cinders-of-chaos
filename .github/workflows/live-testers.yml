@@ -1,0 +1,173 @@
+# Live tester run (server/README.md "Live tester run in CI"): the tester bots of server/tools/testers.py play every system on a real server of this commit, the
+# rows that were built and tested but never run on a live server. The server is tools/ci/unity_live_check.sh --serve-only (the base server and map of
+# windows-assets, install_all.py of this commit, a private MariaDB, the engine of the newest winpkg release) with UL_TESTER_RUN: N tester characters made by
+# testers.py setup, the TEST ONLY tester helper, closed test mode on. tools/ci/live_testers.sh runs the bots in guided mode (O820: one checklist of every system
+# split among the bots, OK / FAIL / SKIP per row) or with their system checks, then writes the artifact `live-testers`:
+#   live-testers-report.md / .json   every row (or check) with its result and reason, FAIL first, the rows no bot can test yet, the server errors counted
+#   server-errors.txt                every Lua error and traceback of the server console, each once with its count
+#   server-console-tail.txt          the last 300 console lines (a line with a sensitive word dropped)
+#   testers-report.txt, activity-log.txt, testers-console.txt, botlive/*.json   the bots' own report, activity log, console and last live files (O727)
+# Every file has the guard key, the database login and the bots' accounts and passwords cut (tools/ci/boss_video_report.py redact).
+#
+# switch_on: the systems that ship OFF (tools/ci/live_switches.py SWITCHES: Realm War, Soul Album, Rarity Forge, trophies, Ember Atlas, Ember Pacts, Ashen
+# Rite, Altar of Embers, Self-Found race) are switched ON in the run's server copy only, before tfs starts; the repository keeps them off.
+#
+# The job fails only when the set-up fails (assets, install, server, bots could not run); FAIL rows are the findings, read in the report.
+# MANUAL ONLY (workflow_dispatch). About 25 minutes of set-up, then the minutes given. No secret is used: the guard key is made in the run (openssl rand) and masked.
+name: Live testers
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "guided: the checklist of every system (O820); checks: each bot's system checks (tester_checks.py)"
+        required: false
+        type: choice
+        default: guided
+        options:
+          - guided
+          - checks
+      only:
+        description: "Optional comma list: guided rows or areas, or check names (empty: all)"
+        required: false
+        default: ""
+      bots:
+        description: "Tester bots (1 to 20)"
+        required: false
+        default: "4"
+      minutes:
+        description: "Wall minutes the bots play (5 to 300); a guided run ends sooner when every row has its verdict"
+        required: false
+        default: "120"
+      levels:
+        description: "Levels of the bots, in turn (the guided rows above a level go to a bot that has it)"
+        required: false
+        default: "150,500,1000,1800"
+      switch_on:
+        description: "Switch ON in the run copy only the systems that ship OFF (tools/ci/live_switches.py)"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-testers-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  live:
+    name: Tester bots on a live server
+    runs-on: ubuntu-24.04  # the private MariaDB of tools/ci/unity_live_check.sh does not install on the 26.04 image (MariaDB 11.8)
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      LT_MODE: ${{ inputs.mode }}
+      LT_ONLY: ${{ inputs.only }}
+      LT_BOTS: ${{ inputs.bots }}
+      LT_MINUTES: ${{ inputs.minutes }}
+      LT_LEVELS: ${{ inputs.levels }}
+      LT_SWITCH: ${{ inputs.switch_on }}
+    steps:
+      - name: Check the inputs
+        run: |
+          case "$LT_MODE" in
+            guided | checks) ;;
+            *)
+              echo "::error::mode must be guided or checks"
+              exit 1
+              ;;
+          esac
+          if ! [[ "$LT_BOTS" =~ ^[0-9]+$ ]] || [ "$LT_BOTS" -lt 1 ] || [ "$LT_BOTS" -gt 20 ]; then
+            echo "::error::bots must be a number from 1 to 20"
+            exit 1
+          fi
+          if ! [[ "$LT_MINUTES" =~ ^[0-9]+$ ]] || [ "$LT_MINUTES" -lt 5 ] || [ "$LT_MINUTES" -gt 300 ]; then
+            echo "::error::minutes must be a number from 5 to 300"
+            exit 1
+          fi
+          if ! [[ "$LT_LEVELS" =~ ^[0-9]+(,[0-9]+)*$ ]]; then
+            echo "::error::levels must be numbers separated by commas"
+            exit 1
+          fi
+          if [ -n "$LT_ONLY" ] && ! [[ "$LT_ONLY" =~ ^[A-Za-z0-9_\ ,-]+$ ]]; then
+            echo "::error::only must be names of rows, areas or checks separated by commas"
+            exit 1
+          fi
+
+      - name: Check out Cinders of Chaos
+        uses: actions/checkout@v4
+        with:
+          path: chaos
+
+      - name: Check out the assets
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets
+          sparse-checkout: |
+            server
+            world
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      - name: Install the tools
+        run: |
+          sudo apt-get update -qq
+          # the private database of the run; numpy and luajit: install step contentareas and the Lua readers of the bots
+          sudo apt-get install -y -qq mariadb-server mariadb-client python3-numpy luajit lua5.3
+          # the system service is not used; a profile for /usr/sbin/mariadbd would keep the private data folder out
+          sudo systemctl stop mariadb || true
+          sudo apparmor_parser -R /etc/apparmor.d/usr.sbin.mariadbd 2>/dev/null || true
+
+      - name: Make the guard key of the run
+        run: |
+          key=$(openssl rand -hex 32)
+          echo "::add-mask::$key"
+          echo "UL_GUARD_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Start the server with the tester bots
+        env:
+          UL_ASSETS: ${{ github.workspace }}/assets
+          UL_WORK: ${{ runner.temp }}/ul
+          UL_IDENTITIES: chaos
+          # the pair of windows-assets, so the steps held by the client pair run as on the shipped server
+          UL_CLIENT_PAIR: assets
+        run: |
+          mkdir -p "$UL_WORK"
+          if [ "$LT_SWITCH" = true ]; then
+            export UL_SWITCH_ON=all
+          fi
+          UL_TESTER_RUN="$LT_BOTS" UL_TESTER_LEVELS="$LT_LEVELS" bash chaos/tools/ci/unity_live_check.sh --serve-only
+          test -f "$UL_WORK/testers.env"
+          # the account and the password of the main character are not shown in any log
+          ( . "$UL_WORK/client-chaos.env" && echo "::add-mask::$CHAOS_LIVE_ACCOUNT" && echo "::add-mask::$CHAOS_LIVE_PASSWORD" )
+
+      - name: Run the tester bots
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          mkdir -p "$RUNNER_TEMP/live-testers"
+          bash chaos/tools/ci/live_testers.sh "$UL_WORK/testers.env" "$RUNNER_TEMP/live-testers"
+
+      - name: Stop the server
+        if: always()
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: bash chaos/tools/ci/unity_live_check.sh --stop
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-testers
+          # the report (Markdown and JSON), the server errors and console tail, the bots' report, activity log, console and live files: secrets cut.
+          # Never the work folder, key.pem, config.lua, state.json or the database
+          path: |
+            ${{ runner.temp }}/live-testers/*.md
+            ${{ runner.temp }}/live-testers/*.json
+            ${{ runner.temp }}/live-testers/*.txt
+            ${{ runner.temp }}/live-testers/botlive/*.json
+          if-no-files-found: warn
+          retention-days: 14

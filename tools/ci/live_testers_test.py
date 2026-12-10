@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""Tests of the live tester run in CI (server/README.md "Live tester run in CI"): tools/ci/live_switches.py (every config that ships off is named, the
+switch on a run copy, the refusal inside a git checkout), tools/ci/live_testers_report.py (error groups, the report from a fake state, the secrets cut),
+tools/ci/live_testers.sh run with a fake testers.py, and the rules of .github/workflows/live-testers.yml. Standard library only.
+
+  python3 -I tools/ci/live_testers_test.py
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+
+import live_switches as LS  # noqa: E402
+import live_testers_report as LR  # noqa: E402
+
+KEY = 'ab' * 32
+DBPASS = 'dbpass0123456789'
+ACCOUNT = 'tstbot0123456789'
+PASSWORD = 'pw-secret-of-the-bot'
+
+
+class Switches(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def server(self):
+        folder = os.path.join(self.tmp, 'server', LS.CHAOS)
+        os.makedirs(folder)
+        for name, _ in LS.SWITCHES.values():
+            shutil.copy(os.path.join(REPO, 'server', LS.CHAOS, name), folder)
+        return os.path.join(self.tmp, 'server')
+
+    def test_repository_is_named_whole(self):
+        self.assertEqual(LS.check(REPO), [])
+
+    def test_every_switch_ships_off_in_the_repository(self):
+        off = set(LS.configs_off(REPO))
+        for key, (name, _) in LS.SWITCHES.items():
+            self.assertIn(name, off, '%s: %s is not off in the repository (move it out of SWITCHES)' % (key, name))
+
+    def test_a_new_off_config_must_be_named(self):
+        fake = os.path.join(self.tmp, 'repo')
+        folder = os.path.join(fake, 'server', LS.CHAOS)
+        os.makedirs(folder)
+        for name, _ in list(LS.SWITCHES.values()) + list(LS.KEEP_OFF.values()):
+            shutil.copy(os.path.join(REPO, 'server', LS.CHAOS, name), folder)
+        with open(os.path.join(folder, 'brandnew_config.lua'), 'w') as f:
+            f.write('return {\n\tenabled = false,\n\tx = 1,\n}\n')
+        with open(os.path.join(folder, 'nested_config.lua'), 'w') as f:
+            f.write('return {\n\tpart = {\n\t\tenabled = false,\n\t},\n}\n')
+        problems = LS.check(fake)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertIn('brandnew_config.lua', problems[0])
+
+    def test_apply_on_a_run_copy(self):
+        server = self.server()
+        res = LS.apply(server, LS.chosen('all'))
+        self.assertEqual({s for _, s, _ in res}, {'on'})
+        realm = read(os.path.join(server, LS.CHAOS, 'realmwar_config.lua'))
+        self.assertIn('\tenabled = true, -- OWNER', realm)
+        again = LS.apply(server, ['realmwar', 'trophies'])
+        self.assertEqual([s for _, s, _ in again], ['already', 'already'])
+        # only the switch line changed
+        before = read(os.path.join(REPO, 'server', LS.CHAOS, 'trophies_config.lua'))
+        after = read(os.path.join(server, LS.CHAOS, 'trophies_config.lua'))
+        self.assertEqual(after, before.replace('\tenabled = false,', '\tenabled = true,', 1))
+        self.assertEqual(sum(1 for a, b in zip(before.splitlines(), after.splitlines()) if a != b), 1)
+
+    def test_cli(self):
+        server = self.server()
+        os.remove(os.path.join(server, LS.CHAOS, 'altar_config.lua'))
+        p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'live_switches.py'), 'apply', server, '--only', 'altar,bargain'],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1)
+        self.assertIn('MISSING altar altar_config.lua', p.stdout)
+        self.assertIn('on bargain bargain_config.lua', p.stdout)
+        p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'live_switches.py'), 'apply', server, '--only', 'bazaar'],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn('kept-off', p.stderr)
+
+    def test_refuses_the_repository(self):
+        p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'live_switches.py'), 'apply', os.path.join(REPO, 'server')],
+                           capture_output=True, text=True)
+        self.assertEqual(p.returncode, 2)
+        self.assertIn('git checkout', p.stderr)
+        self.assertEqual(LS.check(REPO), [])   # nothing switched
+
+    def test_chosen(self):
+        self.assertEqual(LS.chosen(''), sorted(LS.SWITCHES))
+        self.assertEqual(LS.chosen(' realmwar , soulalbum'), ['realmwar', 'soulalbum'])
+        with self.assertRaises(ValueError):
+            LS.chosen('realmwar,nosuch')
+
+
+CONSOLE = """[2026-12-10 10:00:00] Server online
+Lua Script Error: [Scripts Interface]
+data/scripts/chaos/realmwar.lua:callback
+data/scripts/chaos/realmwar.lua:120: attempt to index a nil value (local 'zone')
+stack traceback:
+	[C]: in function '__index'
+	data/scripts/chaos/realmwar.lua:120: in function <data/scripts/chaos/realmwar.lua:110>
+player 1234 at 31672,32233,7
+Lua Script Error: [Scripts Interface]
+data/scripts/chaos/realmwar.lua:callback
+data/scripts/chaos/realmwar.lua:120: attempt to index a nil value (local 'zone')
+stack traceback:
+	[C]: in function '__index'
+	data/scripts/chaos/realmwar.lua:120: in function <data/scripts/chaos/realmwar.lua:110>
+mysql login chaos / %s from 127.0.0.1
+guard key %s
+[Error - Soulalbum] page 7 has no family
+done
+""" % (DBPASS, KEY)
+
+
+def read(path):
+    with open(path, encoding='utf-8') as f:
+        return f.read()
+
+
+def fake_state(root, guided=True):
+    state = os.path.join(root, 'state')
+    os.makedirs(os.path.join(state, 'runs'))
+    with open(os.path.join(state, 'state.json'), 'w') as f:
+        json.dump({'bots': [{'account': ACCOUNT, 'password': PASSWORD, 'name': 'Tester Aka'}]}, f)
+    run = {'started': '2026-12-10 10:00:00', 'ended': '2026-12-10 11:00:00', 'logins': 4, 'deaths': 1}
+    if guided:
+        run['guided'] = {'plan': {'Tester Aka': ['a', 'b', 'c']}, 'notest': [{'area': 'economy', 'key': 'bazaar', 'reason': 'website only'}],
+                         'rows': [{'area': 'combat', 'key': 'a', 'bot': 'Tester Aka', 'result': 'ok', 'seconds': 10, 'reason': 'hit', 'tries': 1},
+                                  {'area': 'endgame', 'key': 'b', 'bot': 'Tester Aka', 'result': 'fail', 'seconds': 40,
+                                   'reason': 'no answer from %s' % ACCOUNT, 'tries': 2},
+                                  {'area': 'social', 'key': 'c', 'bot': 'Tester Aka', 'result': 'skip', 'seconds': 0, 'reason': 'closed mode off', 'tries': 0}]}
+    else:
+        run['checks'] = [{'check': 'pets', 'bot': 'Tester Aka', 'class': 'Mystic', 'status': 'PASS', 'detail': 'ok'},
+                         {'check': 'rift', 'bot': 'Tester Aka', 'class': 'Mystic', 'status': 'FAIL', 'detail': 'no key'}]
+    with open(os.path.join(state, 'run.json'), 'w') as f:
+        json.dump(run, f)
+    with open(os.path.join(state, 'runs', 'run-20261210-100000.log'), 'w') as f:
+        f.write('10:00:01 Tester Aka (L150 Mystic) LOGIN    account %s password %s\n' % (ACCOUNT, PASSWORD))
+    with open(os.path.join(state, 'runs', 'run-20261210-100000-report.txt'), 'w') as f:
+        f.write('== Guided run (O820)\n  key %s\n' % KEY)
+    return state
+
+
+class Report(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.secrets = os.path.join(self.tmp, 'secrets.txt')
+        with open(self.secrets, 'w') as f:
+            f.write('%s\n%s\n' % (KEY, DBPASS))
+
+    def test_error_groups(self):
+        groups = LR.error_groups(CONSOLE)
+        self.assertEqual(len(groups), 2, groups)
+        self.assertEqual(groups[0]['count'], 2)
+        self.assertTrue(any('stack traceback:' in l for l in groups[0]['lines']))
+        self.assertTrue(any("in function '__index'" in l for l in groups[0]['lines']))
+        self.assertFalse(any('player 1234' in l for l in groups[0]['lines']))
+        self.assertIn('[Error - Soulalbum]', groups[1]['lines'][0])
+        self.assertEqual(LR.error_groups('all quiet\n'), [])
+
+    def build(self, guided=True, switches=True):
+        state = fake_state(self.tmp, guided)
+        log = os.path.join(self.tmp, 'tfs.log')
+        with open(log, 'w') as f:
+            f.write(CONSOLE)
+        snap = os.path.join(self.tmp, 'snap')
+        os.makedirs(snap)
+        with open(os.path.join(snap, 'Tester Aka.json'), 'w') as f:
+            json.dump({'name': 'Tester Aka', 'log': ['logged in as %s' % ACCOUNT]}, f)
+        sw = os.path.join(self.tmp, 'switches.txt')
+        with open(sw, 'w') as f:
+            f.write('on realmwar realmwar_config.lua\nalready on trophies trophies_config.lua\n' if switches else '')
+        out = os.path.join(self.tmp, 'out')
+        rc = LR.build(state, 'guided' if guided else 'checks', self.secrets, out, log, snap, sw, '60')
+        return rc, out
+
+    def all_text(self, out):
+        text = ''
+        for base, _, files in os.walk(out):
+            for n in files:
+                text += read(os.path.join(base, n))
+        return text
+
+    def test_guided_report(self):
+        rc, out = self.build()
+        self.assertEqual(rc, 0)
+        for n in ('live-testers-report.md', 'live-testers-report.json', 'server-errors.txt', 'server-console-tail.txt', 'testers-report.txt',
+                  'activity-log.txt', os.path.join('botlive', 'Tester Aka.json')):
+            self.assertTrue(os.path.isfile(os.path.join(out, n)), n)
+        md = read(os.path.join(out, 'live-testers-report.md'))
+        self.assertIn('OK 1, FAIL 1, SKIP 1, no test yet 1', md)
+        self.assertLess(md.index('| FAIL | endgame | b |'), md.index('| SKIP | social | c |'))
+        self.assertLess(md.index('| SKIP | social | c |'), md.index('| OK | combat | a |'))
+        self.assertIn('realmwar, trophies', md)
+        self.assertIn('2 different error(s), 3 in all', md)
+        data = json.loads(read(os.path.join(out, 'live-testers-report.json')))
+        self.assertEqual(data['guided']['totals']['fail'], 1)
+        self.assertEqual(data['switched_on'], ['realmwar', 'trophies'])
+        self.assertEqual(len(data['server_errors']), 2)
+        json.loads(read(os.path.join(out, 'botlive', 'Tester Aka.json')))
+        text = self.all_text(out)
+        for secret in (KEY, DBPASS, ACCOUNT, PASSWORD):
+            self.assertNotIn(secret, text)
+        self.assertNotIn('127.0.0.1', read(os.path.join(out, 'server-errors.txt')) + read(os.path.join(out, 'server-console-tail.txt')))
+
+    def test_checks_report(self):
+        rc, out = self.build(guided=False, switches=False)
+        self.assertEqual(rc, 0)
+        md = read(os.path.join(out, 'live-testers-report.md'))
+        self.assertIn('FAIL 1, PASS 1', md)
+        self.assertLess(md.index('| FAIL | rift |'), md.index('| PASS | pets |'))
+        self.assertIn('none (the shipped switches)', md)
+
+    def test_no_run(self):
+        state = os.path.join(self.tmp, 'empty')
+        os.makedirs(state)
+        out = os.path.join(self.tmp, 'out')
+        self.assertEqual(LR.build(state, 'guided', self.secrets, out), 1)
+        self.assertIn('No guided section', read(os.path.join(out, 'live-testers-report.md')))
+
+
+FAKE_TESTERS = r'''
+import json, os, sys
+args = sys.argv[1:]
+def opt(k):
+    return args[args.index(k) + 1] if k in args else ''
+if os.environ.get('FAKE_RC'):
+    print('refused: no key file')
+    sys.exit(int(os.environ['FAKE_RC']))
+state, live = opt('--state'), opt('--live-dir')
+assert '--closed' in args and opt('--count') == '2' and opt('--minutes') == '5', args
+mode = 'guided' if '--guided' in args else 'checks'
+assert opt('--only') == os.environ.get('WANT_ONLY', ''), args
+os.makedirs(os.path.join(state, 'runs'), exist_ok=True)
+os.makedirs(live, exist_ok=True)
+json.dump({'name': 'Tester Aka', 'goal': 'guided'}, open(os.path.join(live, 'Tester Aka.json'), 'w'))
+run = {'started': 'now', 'logins': 2}
+if mode == 'guided':
+    run['guided'] = {'plan': {'Tester Aka': ['a']}, 'notest': [], 'rows': [{'area': 'combat', 'key': 'a', 'bot': 'Tester Aka', 'result': 'fail', 'reason': 'x'}]}
+else:
+    run['checks'] = [{'check': 'pets', 'bot': 'Tester Aka', 'class': 'Mystic', 'status': 'FAIL', 'detail': 'y'}]
+json.dump(run, open(os.path.join(state, 'run.json'), 'w'))
+open(os.path.join(state, 'runs', 'run-1.log'), 'w').write('db %s\n' % os.environ.get('CHAOS_DB_PASS'))
+print('run over')
+'''
+
+
+class Script(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp)
+        if not shutil.which('timeout'):
+            self.skipTest('no timeout command')
+        self.fake = os.path.join(self.tmp, 'fake_testers.py')
+        with open(self.fake, 'w') as f:
+            f.write(FAKE_TESTERS)
+        server = os.path.join(self.tmp, 'server')
+        os.makedirs(os.path.join(server, 'data'))
+        state = os.path.join(self.tmp, 'state')
+        os.makedirs(state)
+        with open(os.path.join(state, 'state.json'), 'w') as f:
+            json.dump({'bots': []}, f)
+        key = os.path.join(self.tmp, 'key')
+        with open(key, 'w') as f:
+            f.write(KEY + '\n')
+        with open(os.path.join(self.tmp, 'tfs.log'), 'w') as f:
+            f.write('Lua Script Error: x\ndata/scripts/chaos/a.lua:1: attempt to call a nil value\n')
+        self.env = os.path.join(self.tmp, 'testers.env')
+        with open(self.env, 'w') as f:
+            for k, v in (('TESTERS_COUNT', '2'), ('TESTERS_STATE', state), ('TESTERS_KEY_FILE', key), ('TESTERS_SERVER_DIR', server),
+                         ('TESTERS_TFS_LOG', os.path.join(self.tmp, 'tfs.log')), ('TESTERS_SWITCHES', os.path.join(self.tmp, 'none.txt')),
+                         ('CHAOS_DB_PASS', DBPASS)):
+                f.write("export %s='%s'\n" % (k, v))
+
+    def run_script(self, **env):
+        e = dict(os.environ, LT_TESTERS=self.fake, LT_MINUTES='5')
+        e.pop('GITHUB_STEP_SUMMARY', None)
+        e.update(env)
+        out = os.path.join(self.tmp, 'out')
+        p = subprocess.run(['bash', os.path.join(HERE, 'live_testers.sh'), self.env, out], capture_output=True, text=True, env=e, timeout=300)
+        return p, out
+
+    def test_guided_run(self):
+        p, out = self.run_script(LT_ONLY='combat,economy', WANT_ONLY='combat,economy')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        md = read(os.path.join(out, 'live-testers-report.md'))
+        self.assertIn('FAIL 1', md)
+        self.assertIn('1 different error(s)', md)
+        self.assertNotIn(DBPASS, read(os.path.join(out, 'activity-log.txt')))
+        self.assertTrue(os.path.isfile(os.path.join(out, 'testers-console.txt')))
+
+    def test_checks_run(self):
+        p, out = self.run_script(LT_MODE='checks')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn('| FAIL | pets |', read(os.path.join(out, 'live-testers-report.md')))
+
+    def test_bots_could_not_run(self):
+        p, _ = self.run_script(FAKE_RC='3')
+        self.assertEqual(p.returncode, 1)
+        self.assertIn('exit 3', p.stdout)
+
+    def test_refusals(self):
+        for env in ({'LT_MODE': 'free'}, {'LT_MINUTES': '2'}, {'LT_ONLY': 'a;rm -rf /'}):
+            p, _ = self.run_script(**env)
+            self.assertEqual(p.returncode, 2, env)
+
+
+class Workflow(unittest.TestCase):
+    def test_manual_and_secret_free(self):
+        text = read(os.path.join(REPO, '.github', 'workflows', 'live-testers.yml'))
+        on = text.split('\non:', 1)[1].split('\npermissions:', 1)[0]
+        self.assertIn('workflow_dispatch:', on)
+        for trigger in ('push:', 'pull_request', 'schedule:', 'workflow_run'):
+            self.assertNotIn(trigger, on)
+        self.assertNotIn('secrets.', text)
+        self.assertIn('unity_live_check.sh --serve-only', text)
+        self.assertIn('live_testers.sh', text)
+        self.assertIn('unity_live_check.sh --stop', text)
+        self.assertIn('::add-mask::$key', text)
+        for word in ('state.json', 'key.pem'):
+            upload = text.split('Upload the report', 1)[1]
+            self.assertNotIn('/' + word, upload)
+
+    def test_server_script_wiring(self):
+        text = read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh'))
+        self.assertIn('setup_tester_run()', text)
+        self.assertIn('install_switches\nstart_tfs', text)
+        self.assertIn('[ -n "${UL_TESTER_RUN:-}" ] || return 0', text)
+
+
+if __name__ == '__main__':
+    unittest.main()

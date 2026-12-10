@@ -12016,6 +12016,41 @@ the testers themselves, so a pair row there may take a bot outside the hub.
 Not run on the live server yet: no server was at hand for this change. Unverified until the first run: the real walks to every row, the
 pairing of the module steps, the time limits against real rows, the opcode answers, and the walking of a guided run with closed mode on.
 
+### Live tester run in CI
+
+The tester bots play every system on a real server of a commit in CI, so the rows that were built and tested but never run on a live server
+get their first live verdict. Manual workflow `.github/workflows/live-testers.yml` (Actions > Live testers > Run workflow). The orchestrator
+or the owner dispatches it; nothing on the VPS changes.
+
+**Inputs.** `mode` guided (the checklist of "Guided tester run (O820)") or checks (each bot's `tester_checks.py` checks); `only` an
+optional comma list of guided rows or areas (`tester_guided.select_rows`, `testers.py run --guided --only`) or of check names; `bots` 1 to
+20 (default 4); `minutes` 5 to 300 (default 120; a guided run ends sooner when every row has its verdict); `levels` the bots' levels in
+turn (default 150,500,1000,1800, so every level gate of `tester_checks.LEVEL_GATES` has a bot); `switch_on` (default
+on): the systems that ship OFF go ON in the run's server copy only.
+
+**The server.** `tools/ci/unity_live_check.sh --serve-only` as the boss video uses it: the base server and map of `windows-assets`,
+`install_all.py` of the commit with the client pair of the assets (`UL_CLIENT_PAIR=assets`), a private MariaDB, the engine of the newest
+winpkg release, a guard key made in the run and masked. `UL_TESTER_RUN=N` makes the bots by `testers.py setup` (`UL_TESTER_LEVELS`,
+`UL_TESTER_CLASSES`), installs the TEST ONLY helper, puts the closed switch on and writes `WORK/testers.env` (mode 600). `UL_SWITCH_ON=all`
+runs `tools/ci/live_switches.py apply` on the run's server before tfs starts.
+
+**The switches.** `tools/ci/live_switches.py` names every config whose top-level switch is `enabled = false,`: in `SWITCHES` (Ashen Rite,
+Soul Album, Rarity Forge, boss trophies, Ember Atlas, Ember Pacts, Altar of Embers, Realm War, Self-Found race) or in `KEEP_OFF` with the
+reason (the bazaar lives on the website, Play Integrity needs Google, beta mode lifts the limits the run should see). `check` fails when a
+new off config is in neither list. `apply` refuses a folder inside a git checkout: the repository keeps its switches. Realm War goes on
+without its Frontier map swap (step `realmfrontier` runs only with `--only`).
+
+**The run.** `tools/ci/live_testers.sh` runs `testers.py run --closed --guided` (or `--checks`) with the scenario table, copies the bots'
+live files every 20 s (they go when the run ends), and `tools/ci/live_testers_report.py` writes the artifact `live-testers`:
+`live-testers-report.md` and `.json` (every row OK / FAIL / SKIP with its reason, FAIL first, the no-test rows, the switches, the server
+errors counted; also the job summary), `server-errors.txt` (every Lua error and traceback of the console, each once with its count),
+`server-console-tail.txt`, `testers-report.txt`, `activity-log.txt`, `testers-console.txt` and `botlive/*.json`. Every file has the guard
+key, the database password and the bots' accounts and passwords cut (`boss_video_report.redact`).
+
+**Pass or fail.** The job fails only on a set-up failure (assets, install, server, the bots could not run, no `run.json`). FAIL rows are
+the findings: read them in the report and fix them in the code. Tests: `tools/ci/live_testers_test.py` (the switches, the report from a
+fake state, the script with a fake `testers.py`, the workflow rules) and `tools/ci/live_switches.py check` in `ci.yml`.
+
 ### Tester report fixes (O823)
 
 From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their
