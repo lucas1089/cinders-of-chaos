@@ -1,45 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Cinders of Chaos <noreply@cindersofchaos.com>
-Date: Thu, 10 Dec 2026 12:00:00 +0000
-Subject: [PATCH 1/1] Import a map into this map
-
-Tools > Generate > "Import map into this map..." (O956; also in the
-command palette, English and pt-BR) opens a dialog: an .otbm (read once
-with its .spawn.xml and .house.xml, again only when the file changes),
-an X / Y / Z offset ("At the selection" puts its north-west corner on
-the first selected tile and its highest floor on the floor shown) and
-a mode: only empty tiles, replace where the import has content, or add
-on top. Preview marks the imported tiles of the floor shown as a ghost
-(cyan written, amber on top, grey left out, red locked) and follows the
-floor. Import writes the tiles in one undo step: items with their
-attributes (teleport destinations moved by the offset), flags, zones,
-spawns and creatures, house tiles under new house ids; region locks of
-patch 0091 refuse their tiles. Houses and towns are added through the
-map's lists (a town of the same name is reused, else added with its
-temple moved; house names made unique, rent and entry kept) and stay
-after an undo. The rules are the core of patch 0302
-(editor/core/cindersmapimport.h); this patch is the Qt side
-(editor/map/mapview_cindersmapimport.cpp).
----
- CMakeLists.txt                                  |   2 +
- cmake/QmlFiles.cmake                            |   2 +
- editor/core/cindersmenus.h                      |   1 +
- editor/core/hotkeysettings.cpp                  |   1 +
- editor/map/mapview.h                            |  12 +
- editor/map/mapview_cindersmapimport.cpp         | 404 ++++++++++++++++++++++++
- editor/qml/EditorScene.qml                      |  15 +
- editor/qml/components/MainMenuBar.qml           |   9 +
- editor/qml/dialogs/CindersMapImportDialog.qml   | 218 +++++++++++++
- editor/qml/tools/CindersMapImportDialogTool.qml |  10 +
- 10 files changed, 674 insertions(+)
- create mode 100644 editor/map/mapview_cindersmapimport.cpp
- create mode 100644 editor/qml/dialogs/CindersMapImportDialog.qml
- create mode 100644 editor/qml/tools/CindersMapImportDialogTool.qml
-
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index bd86020..eb8189a 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -248,6 +248,7 @@
+@@ -248,6 +248,7 @@ add_executable(DewralMapEditor
      editor/map/mapview_cinderstown.cpp
      editor/map/mapview_cindersquest.cpp
      editor/map/mapview_cinderswaterfall.cpp
@@ -47,7 +10,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/map/mapview_cindersautolearn.cpp
      editor/map/mapview_cindersartisan.cpp
      editor/map/mapview_cindersorganize.cpp
-@@ -345,6 +346,7 @@
+@@ -348,6 +349,7 @@ add_executable(DewralMapEditor
      editor/core/cindersdungeon.h
      editor/core/cindersquestgen.h
      editor/core/cinderswaterfall.h
@@ -56,9 +19,10 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/core/cindersartisan.h
      editor/core/cindersorganize.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 59c819a..ddfeb7b 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
-@@ -123,6 +123,7 @@
+@@ -123,6 +123,7 @@ set(DME_QML_FILES
      editor/qml/dialogs/CindersTownDialog.qml
      editor/qml/dialogs/CindersQuestDialog.qml
      editor/qml/dialogs/CindersWaterfallDialog.qml
@@ -66,7 +30,7 @@ diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
      editor/qml/dialogs/CindersAutoLearnDialog.qml
      editor/qml/dialogs/CindersConceptSaveDialog.qml
      editor/qml/dialogs/CindersOrganizeDialog.qml
-@@ -258,6 +259,7 @@
+@@ -258,6 +259,7 @@ set(DME_QML_FILES
      editor/qml/tools/CindersTownDialogTool.qml
      editor/qml/tools/CindersQuestDialogTool.qml
      editor/qml/tools/CindersWaterfallDialogTool.qml
@@ -75,9 +39,10 @@ diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
      editor/qml/tools/CindersConceptSaveDialogTool.qml
      editor/qml/tools/CindersOrganizeDialogTool.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index 29f3648..37f047b 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
-@@ -189,6 +189,7 @@
+@@ -189,6 +189,7 @@ inline const std::vector<Row> &rows()
          {Kind::Sep, "", "tools_generate", "", ""},
          {Kind::Item, "scenario_panel", "tools_generate", "Scenario Panel...", "Painel de cenário..."},
          {Kind::Item, "cave_hunt", "tools_generate", "Cave hunt...", "Caverna..."},
@@ -86,10 +51,11 @@ diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
          // Tools > Hunts
          {Kind::Item, "hunt_zones", "tools_hunts", "Hunt zones", "Zonas de hunt"},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index dfbb6ca..746ff40 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
-@@ -115,6 +115,7 @@
-     {"plan_hunt_route", "Plan Hunt Route", "Tools", "", "editor"},
+@@ -118,6 +118,7 @@ const Command commands[] = {
+     {"test_hunt_preview", "Test Hunt in Preview", "Tools", "", "editor"},
      {"quest_lore", "Quest and Lore", "Tools", "", "editor"},
      {"check_towns", "Check Towns", "Tools", "", "editor"},
 +    {"import_map_here", "Import Map into This Map", "Tools", "", "editor"},
@@ -97,9 +63,10 @@ diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
      {"cinders_measure", "Measure", "Tools", "", "editor"},
      {"cinders_empty_only", "Place only on empty tiles", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 773af6d..62965d0 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -65,6 +65,9 @@
+@@ -65,6 +65,9 @@ namespace cinders_highlight { struct Dot; struct Rule; struct Table; } // O936
  namespace cinders_beforeafter { struct Box; }
  struct CindersRuleState;
  struct CindersEditSave;
@@ -109,7 +76,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
  struct CindersLinkAreas;
  struct CindersTeleRoomInput;
  struct CindersConceptRun;
-@@ -1178,6 +1181,12 @@
+@@ -1178,6 +1181,12 @@ public:
      Q_INVOKABLE QVariantMap cindersAutoLearnRun(const QVariantMap &options);
      Q_INVOKABLE bool cindersAutoLearnOverlay(bool on);
      Q_INVOKABLE bool cindersAutoLearnGo(int index);
@@ -122,8 +89,8 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Auto brush grid (O938, mapview_cindersdoodadgrid.cpp, editor/core/cindersdoodadgrid.h): the last auto brush
      // scan as a sortable table with accept / reject per row and item weights edited in place
      Q_INVOKABLE QVariantMap cindersDoodadGridTexts(const QString &lang) const;
-@@ -2281,6 +2290,9 @@
-     void cindersVariantStep(quint64 generation);
+@@ -2299,6 +2308,9 @@ private:
+     void cindersVariantTestStop();
      void cindersSetMarks(const std::string &name, int x0, int y0, int z, int w, int h, std::vector<uint32_t> argb);
      void cindersDropMarks(const std::string &name);
 +    // Import map into this map (O956, mapview_cindersmapimport.cpp): the imported map read once, the ghost of a plan
@@ -134,6 +101,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      void cindersHeatMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
 diff --git a/editor/map/mapview_cindersmapimport.cpp b/editor/map/mapview_cindersmapimport.cpp
 new file mode 100644
+index 0000000..cc5fdeb
 --- /dev/null
 +++ b/editor/map/mapview_cindersmapimport.cpp
 @@ -0,0 +1,404 @@
@@ -542,9 +510,10 @@ new file mode 100644
 +    sources().remove(this);
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index ecb49cf..7717353 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
-@@ -439,6 +439,7 @@
+@@ -439,6 +439,7 @@ DmeWindow {
          cindersTownDialog: cindersTownDialog
          cindersQuestDialog: cindersQuestDialog
          cindersWaterfallDialog: cindersWaterfallDialog
@@ -552,7 +521,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
          cindersAutoLearnDialog: cindersAutoLearnDialog
          cindersVarietyDialog: cindersVarietyDialog
          cindersGenHereDialog: cindersGenHereDialog
-@@ -2225,6 +2226,20 @@
+@@ -2225,6 +2226,20 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment(), scenario: scenarioDialog, town: cindersTownDialog})
          onLoadFailed: message => app.showToast(message)
      }
@@ -574,9 +543,10 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
      QtObject {
          id: cindersConceptSave
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 2e6047d..0616a08 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
-@@ -93,6 +93,7 @@
+@@ -93,6 +93,7 @@ DmeMenuBar {
      property var cindersTownDialog // O937
      property var cindersQuestDialog // O941
      property var cindersWaterfallDialog // O943
@@ -584,9 +554,9 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
      property var cindersAutoLearnDialog // O956
      property var cindersVarietyDialog
      property var cindersGenHereDialog
-@@ -1066,6 +1067,14 @@
-                 enabled: Backend.otbmReader.loaded && menuBar.cindersCaveDialog !== null && menuBar.cindersCaveDialog !== undefined
-                 onTriggered: menuBar.cindersCaveDialog.open()
+@@ -1079,6 +1080,14 @@ DmeMenuBar {
+                     if (checked) menuBar.scenarioDialog.open();
+                 }
              }
 +            // Cinders of Chaos (O956: another .otbm laid into this map at an offset, with a ghost preview, in one undo step)
 +            Action {
@@ -601,6 +571,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
                  id: hotkeyAction_cinders_town_builder
 diff --git a/editor/qml/dialogs/CindersMapImportDialog.qml b/editor/qml/dialogs/CindersMapImportDialog.qml
 new file mode 100644
+index 0000000..3ece75d
 --- /dev/null
 +++ b/editor/qml/dialogs/CindersMapImportDialog.qml
 @@ -0,0 +1,218 @@
@@ -824,6 +795,7 @@ new file mode 100644
 +}
 diff --git a/editor/qml/tools/CindersMapImportDialogTool.qml b/editor/qml/tools/CindersMapImportDialogTool.qml
 new file mode 100644
+index 0000000..a9e2213
 --- /dev/null
 +++ b/editor/qml/tools/CindersMapImportDialogTool.qml
 @@ -0,0 +1,10 @@

@@ -1,46 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Cinders of Chaos <noreply@cindersofchaos.com>
-Date: Thu, 10 Dec 2026 12:00:00 +0000
-Subject: [PATCH 1/1] Backup history
-
-Tools > Check > "Backup history..." (O956; also in the command
-palette, English and pt-BR). Restore points of the open map go to
-<map>.backups/ next to its .otbm, written by the editor's recovery
-writer on a worker thread (the map, its spawn and house files): a
-timed point every N minutes while the map has edits since the last one
-(EditorScene checks once a minute), a point on every save by hand, one
-by hand and one right before a restore. The folder keeps at most N
-points and N megabytes, the oldest go first, the newest stays;
-index.tsv keeps the tiles changed since the point before. The window
-lists the points newest first (time, reason, tiles changed, size),
-holds the settings, Compare marks the tiles of the selection's box
-(else the view) that differ from the map now with "N tiles changed" of
-the Before / After core (patch 0193), Restore writes every tile of the
-map (or of the view only) that differs from the point in one undo step
-after a confirm; region locks of patch 0091 keep their tiles. Houses
-and towns are not restored. The rules are the core of patch 0304
-(editor/core/cindersbackups.h); this patch is the Qt side
-(editor/map/mapview_cindersbackups.cpp).
----
- CMakeLists.txt                                |   2 +
- cmake/QmlFiles.cmake                          |   2 +
- editor/core/cindersmenus.h                    |   1 +
- editor/core/hotkeysettings.cpp                |   1 +
- editor/map/mapview.h                          |  15 +
- editor/map/mapview_cindersbackups.cpp         | 437 ++++++++++++++++++++++++++
- editor/qml/EditorScene.qml                    |  36 +++
- editor/qml/components/MainMenuBar.qml         |   9 +
- editor/qml/dialogs/CindersBackupsDialog.qml   | 255 +++++++++++++++
- editor/qml/tools/CindersBackupsDialogTool.qml |  10 +
- 10 files changed, 768 insertions(+)
- create mode 100644 editor/map/mapview_cindersbackups.cpp
- create mode 100644 editor/qml/dialogs/CindersBackupsDialog.qml
- create mode 100644 editor/qml/tools/CindersBackupsDialogTool.qml
-
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index eb8189a..d429266 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -248,6 +248,7 @@
+@@ -248,6 +248,7 @@ add_executable(DewralMapEditor
      editor/map/mapview_cinderstown.cpp
      editor/map/mapview_cindersquest.cpp
      editor/map/mapview_cinderswaterfall.cpp
@@ -48,7 +10,7 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/map/mapview_cindersmapimport.cpp
      editor/map/mapview_cindersautolearn.cpp
      editor/map/mapview_cindersartisan.cpp
-@@ -346,6 +347,7 @@
+@@ -349,6 +350,7 @@ add_executable(DewralMapEditor
      editor/core/cindersdungeon.h
      editor/core/cindersquestgen.h
      editor/core/cinderswaterfall.h
@@ -57,9 +19,10 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/core/cindersautolearn.h
      editor/core/cindersartisan.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index ddfeb7b..87437a7 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
-@@ -123,6 +123,7 @@
+@@ -123,6 +123,7 @@ set(DME_QML_FILES
      editor/qml/dialogs/CindersTownDialog.qml
      editor/qml/dialogs/CindersQuestDialog.qml
      editor/qml/dialogs/CindersWaterfallDialog.qml
@@ -67,7 +30,7 @@ diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
      editor/qml/dialogs/CindersMapImportDialog.qml
      editor/qml/dialogs/CindersAutoLearnDialog.qml
      editor/qml/dialogs/CindersConceptSaveDialog.qml
-@@ -259,6 +260,7 @@
+@@ -259,6 +260,7 @@ set(DME_QML_FILES
      editor/qml/tools/CindersTownDialogTool.qml
      editor/qml/tools/CindersQuestDialogTool.qml
      editor/qml/tools/CindersWaterfallDialogTool.qml
@@ -76,9 +39,10 @@ diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
      editor/qml/tools/CindersAutoLearnDialogTool.qml
      editor/qml/tools/CindersConceptSaveDialogTool.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index 37f047b..bb0810e 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
-@@ -264,6 +264,7 @@
+@@ -267,6 +267,7 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "compare_map_file", "tools_check", "Compare with another map file", "Comparar com outro mapa"},
          {Kind::Item, "portal_graph", "tools_check", "Teleports and stairs graph", "Grafo de teleports e escadas"},
          {Kind::Item, "check_towns", "tools_check", "Check towns", "Verificar cidades"},
@@ -87,10 +51,11 @@ diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
          // Tools > Settings
          {Kind::Item, "hint_chips", "tools_settings", "Show hint chips", "Mostrar dicas do mouse"},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 746ff40..63a58ab 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
-@@ -115,6 +115,7 @@
-     {"plan_hunt_route", "Plan Hunt Route", "Tools", "", "editor"},
+@@ -118,6 +118,7 @@ const Command commands[] = {
+     {"test_hunt_preview", "Test Hunt in Preview", "Tools", "", "editor"},
      {"quest_lore", "Quest and Lore", "Tools", "", "editor"},
      {"check_towns", "Check Towns", "Tools", "", "editor"},
 +    {"backup_history", "Backup History", "Tools", "", "editor"},
@@ -98,9 +63,10 @@ diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
      {"auto_learn", "Learn Map Structure", "Tools", "", "editor"},
      {"cinders_measure", "Measure", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 62965d0..d9f7963 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1187,6 +1187,17 @@
+@@ -1187,6 +1187,17 @@ public:
      Q_INVOKABLE QVariantMap cindersMapImportHere(const QVariantMap &options);
      Q_INVOKABLE QVariantMap cindersMapImportRun(const QVariantMap &options);
      Q_INVOKABLE void cindersMapImportClear();
@@ -118,7 +84,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Auto brush grid (O938, mapview_cindersdoodadgrid.cpp, editor/core/cindersdoodadgrid.h): the last auto brush
      // scan as a sortable table with accept / reject per row and item weights edited in place
      Q_INVOKABLE QVariantMap cindersDoodadGridTexts(const QString &lang) const;
-@@ -1707,6 +1718,8 @@
+@@ -1719,6 +1730,8 @@ signals:
      void cindersRoadChanged();
      void cindersViewChanged();
      void cindersMarksChanged();
@@ -127,7 +93,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      void cindersWaterChanged();
      void cindersLinkChanged();
      void cindersZonesUpdated();
-@@ -2293,6 +2306,8 @@
+@@ -2311,6 +2324,8 @@ private:
      // Import map into this map (O956, mapview_cindersmapimport.cpp): the imported map read once, the ghost of a plan
      QString cindersMapImportLoad(const QString &path, bool pt);
      void cindersMapImportGhost(const cinders_mapimport::Plan &plan);
@@ -138,6 +104,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      void cindersHeatMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
 diff --git a/editor/map/mapview_cindersbackups.cpp b/editor/map/mapview_cindersbackups.cpp
 new file mode 100644
+index 0000000..170bcab
 --- /dev/null
 +++ b/editor/map/mapview_cindersbackups.cpp
 @@ -0,0 +1,437 @@
@@ -579,9 +546,10 @@ new file mode 100644
 +
 +void MapView::cindersBackupClearMarks() { cindersDropMarks("backupdiff"); }
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 7717353..2563e72 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
-@@ -439,6 +439,7 @@
+@@ -439,6 +439,7 @@ DmeWindow {
          cindersTownDialog: cindersTownDialog
          cindersQuestDialog: cindersQuestDialog
          cindersWaterfallDialog: cindersWaterfallDialog
@@ -589,7 +557,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
          cindersMapImportDialog: cindersMapImportDialog
          cindersAutoLearnDialog: cindersAutoLearnDialog
          cindersVarietyDialog: cindersVarietyDialog
-@@ -812,6 +813,7 @@
+@@ -812,6 +813,7 @@ DmeWindow {
              workspace.mapView.cindersNotesFollowMap(true);
              workspace.mapView.cindersLocksFollowMap(true);
              workspace.mapView.cindersCoopMapLoaded();
@@ -597,7 +565,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
          }
          function onFilePathChanged() {
              workspace.mapView.cindersZonesFollowMap(false);
-@@ -822,6 +824,9 @@
+@@ -822,6 +824,9 @@ DmeWindow {
          function onActivitySave(automatic, success) {
              if (!automatic && success)
                  workspace.mapView.cindersZonesSaveIfChanged();
@@ -607,7 +575,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
          }
      }
      readonly property real cindersMapLeft80: baseMapLeft+(previewDocked && prefs.ingamePreviewDockSide==="left" ? previewDockWidth+6 : 0)
-@@ -2240,6 +2245,20 @@
+@@ -2240,6 +2245,20 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment()})
          onLoadFailed: message => app.showToast(message)
      }
@@ -628,7 +596,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
      // Cinders of Chaos (O881): the selection saved as a concept (grounds, decoration, walls and their proportions)
      QtObject {
          id: cindersConceptSave
-@@ -2577,6 +2596,23 @@
+@@ -2577,6 +2596,23 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment()})
          onLoadFailed: message => app.showToast(message)
      }
@@ -653,9 +621,10 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
      Settings {
          id: cindersTownCheckPrefs
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 0616a08..0dec856 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
-@@ -93,6 +93,7 @@
+@@ -93,6 +93,7 @@ DmeMenuBar {
      property var cindersTownDialog // O937
      property var cindersQuestDialog // O941
      property var cindersWaterfallDialog // O943
@@ -663,7 +632,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
      property var cindersMapImportDialog // O956
      property var cindersAutoLearnDialog // O956
      property var cindersVarietyDialog
-@@ -1640,6 +1641,14 @@
+@@ -1669,6 +1670,14 @@ DmeMenuBar {
                  enabled: Backend.otbmReader.loaded && menuBar.cindersTownCheckDialog !== null && menuBar.cindersTownCheckDialog !== undefined
                  onTriggered: menuBar.cindersTownCheckDialog.open()
              }
@@ -680,6 +649,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
              title: menuBar.mt("tools_settings")
 diff --git a/editor/qml/dialogs/CindersBackupsDialog.qml b/editor/qml/dialogs/CindersBackupsDialog.qml
 new file mode 100644
+index 0000000..c105e5c
 --- /dev/null
 +++ b/editor/qml/dialogs/CindersBackupsDialog.qml
 @@ -0,0 +1,255 @@
@@ -940,6 +910,7 @@ new file mode 100644
 +}
 diff --git a/editor/qml/tools/CindersBackupsDialogTool.qml b/editor/qml/tools/CindersBackupsDialogTool.qml
 new file mode 100644
+index 0000000..de866cb
 --- /dev/null
 +++ b/editor/qml/tools/CindersBackupsDialogTool.qml
 @@ -0,0 +1,10 @@
