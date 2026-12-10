@@ -10034,7 +10034,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Checks run here**: `slim_pair.py check` 0 problems (61,819 things, every slot the same record bytes); `check_pair.py` exit 0,
   the same report as pair 118 but for the unused-record line; the 70 live-pair job steps against it: 65 pass; the 4 table checks
   (outfit anchors, info lifts, wing and head centres, foot marks) differ only in the dat md5 line their tables carry
-  (regenerated with , every row equal: they get rewritten when  moves to 119), and the website sprite
+  (regenerated with `--out`, every row equal: they get rewritten when `PAIR_ASSETS` moves to 119), and the website sprite
   images pass in a fresh folder (the step failed here only on an old output folder).
 - **Download**: the plain shipped pair shrinks by 311.5 MB (the shards and the encrypted pair hold the records as they are;
   encrypt_pair.py does not compress). windows-assets archive (tar | xz -9): 234,930,860 bytes for pair 118, 212,399,384 for
