@@ -7268,6 +7268,38 @@ it, every hub window at 1280 x 720 above the hotbar when it was made lower; `cen
 slack, the ornament inset, the top of the screen for a window taller than it, `C.hides` and `C.coversPanel`;
 `fit_logic_test.lua` the room above the hotbar; `game_howitworks/howcore_test.lua` and `howitworks_test.lua` the card aside.
 
+**Third review of the UI tour** (2026-12-10, stills of `ui-tour` at 1280 x 720 and 960 x 540). Checked by the tests only:
+no built client binary was at hand for a real run.
+- **Wide windows over the plate.** Pets, Transmog, Cosmetics (`wardrobeWindow` 960 x 640), the Forge, Salvage, the Recipe
+  Cube (`craftingWindow` 960 x 600), Market (900 x 600), the Tower (960 x 600), Item Finder, Professions (820 x 580) and
+  Help (960 x 620) were made as tall as the room under the menu bar (about 545 rows). A window wider than the room
+  between the plate and the minimap (264..921 at 1280 x 720) and that tall fits nowhere clear of the plate, so the
+  cheapest place covered the plate's bars and level badge. Now `F.clearTop(width, rootWidth, plate, minimap)` names the
+  plate's bottom for such a window and `F.targets` tries the room between the plate and the hotbar first (5th argument,
+  `F.CLEAR_MIN` 460 rows); `C.openPosition` opens a window so made between them (`clearTop`). The top of that room is the
+  hotbar or a globe, whichever stands higher. `screenfit.lua` exports `hudRects(extra)` (the HUD pieces with weights and
+  ids) for other modules. The Ember Atlas got its own list (`F.PARTS`, as the Rift Atlas). Left over the plate's lower edge,
+  their fixed rows cannot give enough (named `UNDER_PLATE_NO` in the test): Professions (four profession rows and the
+  gather list), Loot Filter, Spell Supports, Community, Dungeons, Rift Atlas. A window 960 wide still covers about 35 px of
+  the minimap's left edge (no place beside it).
+- **How it works card.** It stood against the screen edge over the minimap, Next Goals and the chat, half behind the window
+  it explains, its title cut. `HowCore.cardPlace` (pure) chooses: a column or band beside the window free of the HUD
+  (`hudRects` plus `goalsTracker` and `gameBottomPanel`), first at full size, then smaller (at least 240 x 160); else a
+  small card over the window's own bottom right corner; else beside it where it covers the least weighted HUD. Never over
+  the window, never off the screen. The card is placed by the window the "?" belongs to (a row climbs to it), takes the
+  short title and hides its check box when narrow, is raised once more after the event that opened it and again when the
+  window it explains takes the focus. Its background is `surface.base` (`#161310`), opacity 1.
+- **Connection label over the portrait** (phone). The base client's "Low lag (N ms)" label: `game_chaoshud` finds it by its
+  text (`LagSpot.isLagText`, any language: "(N ms)" at the end), never inside a window, and every 3 s while online moves
+  it (or its small box) right of the plate, level with its top, else with its bottom, else under it, the first spot clear
+  of the HUD (`lagspot.lua`, `lagspot_test.lua`). A label clear of the HUD is left where it is.
+**Tests.** `fit_logic_test.lua` (`F.clearTop`, the room under the plate), `centre_logic_test.lua` (`clearTop`),
+`screenfit_centre_test.lua` (the plate 12,12 248 x 84 and a 355 x 195 minimap as in the stills, every hub window too
+wide for the room beside the plate fitted between the plate and the hotbar, the eight windows above at 1280 x 720 clear
+of the plate and hotbar and, when they can, the minimap; Boss Spawns under the plate), `howcore_test.lua` (5392 checks:
+the stills' cases at both sizes and a sweep of sizes and places), `howitworks_test.lua` (corner card, a row's "?", the HUD
+asked of screenfit, full size beside), `game_chaoshud/lagspot_test.lua`.
+
 **Dungeons on a short screen** (`game_dungeons`). The window is 960 x 700; at 960 x 540 and at 1280 x 720 its queue bar
 and Join ran under the screen edge. `DungeonsView.layoutFor(rootHeight, barBottom)` picks the largest of three layouts
 that fits under the menu bar with the 4 px margins: `full` (700, the `.otui` as written), `medium` (670: banner 52, no

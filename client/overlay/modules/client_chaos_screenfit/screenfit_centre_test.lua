@@ -458,13 +458,15 @@ local function setup(w, h, isOnline)
   root = setmetatable({ x = 0, y = 0, w = w, h = h, visible = true, class = 'UIWidget', children = {} }, Widget)
   root.onGeometryChange = hook
   bar = setmetatable({ x = math.floor((w - 588) / 2), y = 0, w = 588, h = BAR_H, visible = true, class = 'UIWidget', parent = root }, Widget)
-  hudPortrait = setmetatable({ x = 0, y = 0, w = 248, h = 84, visible = true, class = 'UIWidget', parent = root }, Widget)
-  hotbar = setmetatable({ x = math.floor((w - 740) / 2), y = h - 110, w = 740, h = 110, visible = true, class = 'UIWidget',
+  -- the character plate and the minimap where the client draws them (UI tour stills 2026-12-10: plate 12,12 248 x 84,
+  -- "Map View" 355 x 195 at the top right)
+  hudPortrait = setmetatable({ x = 12, y = 12, w = 248, h = 84, visible = true, class = 'UIWidget', parent = root }, Widget)
+  hotbar = setmetatable({ x = math.floor((w - 740) / 2), y = h - 120, w = 740, h = 120, visible = true, class = 'UIWidget',
     parent = root }, Widget)
   -- the minimap ("Map View") top right, the globes in the hotbar's end caps, standing out above it
-  minimap = setmetatable({ x = w - 330, y = 0, w = 330, h = 180, visible = true, class = 'UIMiniWindow', parent = root }, Widget)
-  healthOrb = setmetatable({ x = hotbar.x - 40, y = h - 140, w = 120, h = 140, visible = true, class = 'UIWidget', parent = root }, Widget)
-  manaOrb = setmetatable({ x = hotbar.x + 740 - 80, y = h - 140, w = 120, h = 140, visible = true, class = 'UIWidget', parent = root }, Widget)
+  minimap = setmetatable({ x = w - 355, y = 0, w = 355, h = 195, visible = true, class = 'UIMiniWindow', parent = root }, Widget)
+  healthOrb = setmetatable({ x = hotbar.x - 40, y = h - 125, w = 120, h = 125, visible = true, class = 'UIWidget', parent = root }, Widget)
+  manaOrb = setmetatable({ x = hotbar.x + 740 - 80, y = h - 125, w = 120, h = 125, visible = true, class = 'UIWidget', parent = root }, Widget)
 end
 
 local function hudRects()
@@ -504,10 +506,10 @@ local function resizeTo(w, h, isOnline, windows)
   ROOT_W, ROOT_H = w, h
   root.w, root.h = w, h
   bar.x = math.floor((w - 588) / 2)
-  hotbar.x, hotbar.y = math.floor((w - 740) / 2), h - 110
-  minimap.x = w - 330
-  healthOrb.x, healthOrb.y = hotbar.x - 40, h - 140
-  manaOrb.x, manaOrb.y = hotbar.x + 740 - 80, h - 140
+  hotbar.x, hotbar.y = math.floor((w - 740) / 2), h - 120
+  minimap.x = w - 355
+  healthOrb.x, healthOrb.y = hotbar.x - 40, h - 125
+  manaOrb.x, manaOrb.y = hotbar.x + 740 - 80, h - 125
   online = isOnline
   for _, win in ipairs(windows or {}) do layout(win) if win.relayout then win:relayout() end end
   if hook then hook(root) end
@@ -582,6 +584,24 @@ local OWN_LAYOUT = {
   end,
 }
 
+-- windows too wide to stand beside the plate whose fixed rows cannot give the rows to fit under it at 1280 x 720 (about
+-- 490 rows between the plate and the globes): the fit of the room under the bar is kept and they cover the plate's lower
+-- edge. professions: four profession rows of 64 px and the gather list would keep under a row; lootfilter: its two
+-- filter cards; supports: the rune box and socket panel at their floor; community: the Brazier's week list has no
+-- scroll; dungeons: its own layouts (DungeonsView.layoutFor); riftatlas: the node card and totals at their floor. An
+-- entry goes when its window fits.
+local UNDER_PLATE_NO = { professionsWindow = true, lootFilterWindow = true, supportsWindow = true, communityWindow = true,
+  dungeonsWindow = true, riftAtlasWindow = true }
+
+-- the top of the hotbar or of a globe standing out above it (screenfit.lua screenInfo hudTop)
+local function hudTop() return math.min(hotbar.y, healthOrb.y, manaOrb.y) end
+
+local function overlapOf(a, b)
+  local ox = math.min(a.x + a.width, b.x + b.width) - math.max(a.x, b.x)
+  local oy = math.min(a.y + a.height, b.y + b.height) - math.max(a.y, b.y)
+  return (ox > 0 and oy > 0) and ox * oy or 0
+end
+
 -- windows that the style places on purpose (an anchor other than centerIn); they must still never sit at the top left
 local function check(spec, rw, rh, isOnline)
   setup(rw, rh, isOnline)
@@ -637,13 +657,21 @@ local function check(spec, rw, rh, isOnline)
     eq(#cut, 0, tag .. ': nothing under the bottom edge (' .. table.concat(cut, ',') .. ')')
     -- the room a window keeps: above the hotbar while that room is a desktop's (F.CLEAR_MIN), else under the bar
     local room = rh - BAR_H
-    local clear = hudOn and (hotbar.y - BAR_H) or nil
+    local clear = hudOn and (hudTop() - BAR_H) or nil
     if clear and clear - 2 * WindowFitLogic.MARGIN >= WindowFitLogic.CLEAR_MIN then room = clear end
+    -- a window too wide to stand beside the character plate keeps under it (F.clearTop; UI tour 2026-12-10: Pets,
+    -- Market, the Tower covered the plate's bars)
+    local ct = hudOn and WindowFitLogic.clearTop(r.width, rw, hudPortrait:getRect(), minimap:getRect())
+    local under = ct and (hudTop() - ct) or nil
+    if under and under - 2 * WindowFitLogic.MARGIN >= WindowFitLogic.CLEAR_MIN and under < room then room = under end
     if spec.height + 2 * WindowFitLogic.MARGIN <= room then
       eq(r.height, spec.height, tag .. ': a window that fits keeps its height')
+    elseif w.chaosFit and under and room == under and not UNDER_PLATE_NO[spec.id] then
+      eq(r.y >= ct and r.y + r.height <= hudTop(), true, tag .. ': fitted between the plate and the hotbar (' .. r.y .. '..' .. (r.y + r.height) .. ') ' .. tostring(w.chaosFitTried and w.chaosFitTried[under - 2 * WindowFitLogic.MARGIN]))
+      eq(overlapOf(r, hudPortrait:getRect()), 0, tag .. ': clear of the plate')
     elseif w.chaosFit and clear and room == clear then
       -- made lower to clear the hotbar (UI tour 2026-12-10: Atlas and Dungeons covered hotbar slots at 1280 x 720)
-      eq(r.y + r.height <= hotbar.y, true, tag .. ': fitted above the hotbar (' .. (r.y + r.height) .. ')')
+      eq(r.y + r.height <= hudTop(), true, tag .. ': fitted above the hotbar (' .. (r.y + r.height) .. ')')
     end
   end
   return w
@@ -741,8 +769,11 @@ eq(refresh and refresh.y + refresh.h <= boss.y + boss.h, true, 'Boss Spawns: Ref
 eq(refresh and refresh.h, 24, 'Boss Spawns: Refresh keeps its size')
 -- the screen grows: the height comes back
 resizeTo(1280, 720, true, { boss })
-eq(boss.h, 560, 'Boss Spawns: its height back at 1280 x 720')
-eq(boss.chaosFit, nil, 'Boss Spawns: no fit kept')
+-- 700 wide: no room beside the plate (264..921), so it is made as low as the room between the plate and the hotbar
+local bossUnder = 720 - 125 - (12 + 84) - 2 * WindowFitLogic.MARGIN
+eq(boss.h, bossUnder, 'Boss Spawns: at 1280 x 720 as low as the room under the plate')
+eq(boss.chaosFit ~= nil and boss.chaosFit.fitted, bossUnder, 'Boss Spawns: the fit under the plate kept')
+eq(overlapOf(boss:getRect(), hudPortrait:getRect()), 0, 'Boss Spawns: clear of the plate at 1280 x 720 (' .. boss.y .. ')')
 -- lower again
 resizeTo(960, 540, true, { boss })
 eq(boss.h < 560, true, 'Boss Spawns: lower again at 960 x 540')
@@ -768,9 +799,9 @@ hide(probe)
 setup(1280, 720, false)
 probe.parent = root
 show(probe)
-local clear720 = 720 - 110 - BAR_H - 2 * WindowFitLogic.MARGIN
-eq(probe.h, clear720, 'fixed list: at 1280 x 720 as tall as the room above the hotbar')
-eq(probe.y + probe.h <= 720 - 110, true, 'fixed list: clear of the hotbar at 1280 x 720')
+local clear720 = 720 - 125 - BAR_H - 2 * WindowFitLogic.MARGIN
+eq(probe.h, clear720, 'fixed list: at 1280 x 720 as tall as the room above the hotbar and its globes')
+eq(probe.y + probe.h <= 720 - 125, true, 'fixed list: clear of the hotbar at 1280 x 720')
 eq(ok.y + ok.h <= probe.y + probe.h, true, 'fixed list: the button inside the frame at 1280 x 720')
 
 -- a window of fixed rows with nothing to give: kept as it is (the scroll rule), never cut
@@ -789,11 +820,6 @@ eq(stack.chaosFit, nil, 'fixed rows: no fit')
 eq(#cutWidgets(stack), 0, 'fixed rows: nothing cut inside the window')
 
 -- ---------------------------------------------------------------- the UI tour of 2026-12-10 (regressions)
-local function overlapOf(a, b)
-  local ox = math.min(a.x + a.width, b.x + b.width) - math.max(a.x, b.x)
-  local oy = math.min(a.y + a.height, b.y + b.height) - math.max(a.y, b.y)
-  return (ox > 0 and oy > 0) and ox * oy or 0
-end
 -- a widget inside a window shown or hidden by its module (a tab page): the engine relays out and tells the widget
 local function setShown(win, c, v)
   c.visible = v
@@ -844,6 +870,27 @@ local hunt = newWindow({ id = 'huntLike', width = 640, height = 520, anchors = {
 show(hunt)
 for _, h in ipairs({ minimap, manaOrb, healthOrb, hudPortrait, hotbar }) do
   eq(overlapOf(hunt:getRect(), h:getRect()), 0, 'room between the HUD: clear of ' .. tostring(h.class) .. ' at ' .. h.x .. ',' .. h.y)
+end
+
+-- the windows the second review of the UI tour saw over the plate's lower half, its level badge and bars at 1280 x 720
+-- (Pets, Transmog and Cosmetics share the wardrobe; the Forge, Salvage and the Recipe Cube the crafting window) and the
+-- help pages over the portrait: made as low as the room between the plate and the hotbar, opened under the plate; a
+-- window that can stand beside the minimap keeps clear of it too
+hudOn = true
+for _, id in ipairs({ 'wardrobeWindow', 'craftingWindow', 'chaosMarketWindow', 'infinityTowerWindow', 'itemFinderWindow',
+    'helpWindow', 'pvpWindow' }) do
+  local spec = specOf(id)
+  eq(spec ~= nil, true, id .. ' is a hub window')
+  if spec then
+    local w = check(spec, 1280, 720, true)
+    local r = w:getRect()
+    eq(overlapOf(r, hudPortrait:getRect()), 0, id .. ': clear of the plate at 1280 x 720 (' .. r.x .. ',' .. r.y .. ' ' .. r.width .. 'x' .. r.height .. ')')
+    eq(r.y + r.height <= hudTop(), true, id .. ': clear of the hotbar at 1280 x 720')
+    if r.width <= minimap.x - 2 * C.GAP then
+      eq(overlapOf(r, minimap:getRect()), 0, id .. ": clear of the minimap at 1280 x 720 (" .. r.x .. "," .. r.y .. " " .. r.width .. "x" .. r.height .. " placed " .. tostring(w.chaosPlaced) .. ")")
+    end
+    hide(w)
+  end
 end
 
 -- a tab page shown after the fit: the window is judged again (Siege, Achievements and the Collection Log ran their other

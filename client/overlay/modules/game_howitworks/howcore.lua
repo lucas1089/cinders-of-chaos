@@ -86,41 +86,182 @@ function C.cardFit(px, pw, cardW, cover)
   return math.max(px, x), width
 end
 
--- The card beside the window it explains (UI tour review 2026-12-08: centred, the first-open card covered the window it
--- was about, and a window raised after it hid the card). target and parent: {x, y, width, height}; cover: the width of
--- the side dock at the parent's right (0 when closed). Right of the window when the card fits there, else left of it,
--- the top level with the window's top and kept inside the parent; nil when it fits on neither side (the caller centres it).
+-- Where the card stands (UI tour 2026-12-10, second review: beside the window the card often stood half behind it, over
+-- the minimap, the Next Goals tracker or the chat, its title cut). target, parent: {x, y, width, height}; cover: the side
+-- dock's width at the parent's right (0 when closed); hud: the HUD rects to keep clear, each with an optional weight
+-- (client_chaos_screenfit hudRects: the menu bar, portrait, hotbar, globes, minimap; for the card also the tracker and the
+-- chat). The card never covers the window it explains and stays whole on the screen:
+--  1. a column right or left of the window, or a band below or above it, on HUD-free room only; the card narrows to
+--     C.MIN_SIDE there (its rows wrap) and gets lower to C.MIN_H (its list scrolls). Best by the card's area, then right,
+--     left, below, above, then nearest the window's top or right edge;
+--  2. the same with the smaller C.MIN_SIDE2 x C.MIN_H2 (a short screen);
+--  3. no such room: a small card over the window's own bottom right corner (C.CORNER_SHARE of the window, at least
+--     C.MIN_SIDE2 x C.MIN_H2), rather than over the HUD;
+--  4. a window too small for that: beside it where it covers the least HUD (weighed, per pixel of the card), as large
+--     as the room there allows (at least C.MIN_SIDE2 x C.MIN_H2); never over the window.
+-- No window: centred (mode 'centre'). Returns {x, y, width, height, mode = 'right' | 'left' | 'below' | 'above' |
+-- 'corner' | 'hud' (step 4, with side) | 'centre'}, or nil without a parent.
 C.BESIDE_GAP = 8
-function C.cardBeside(target, cardW, cardH, parent, cover)
-  if type(target) ~= 'table' or type(parent) ~= 'table' then return nil end
-  cardW, cardH, cover = tonumber(cardW) or 0, tonumber(cardH) or 0, tonumber(cover) or 0
-  local right = parent.x + parent.width - math.max(0, cover)
-  local x
-  if target.x + target.width + C.BESIDE_GAP + cardW <= right then
-    x = target.x + target.width + C.BESIDE_GAP
-  elseif target.x - C.BESIDE_GAP - cardW >= parent.x then
-    x = target.x - C.BESIDE_GAP - cardW
-  else
-    return nil
-  end
-  local y = math.max(parent.y, math.min(target.y, parent.y + parent.height - cardH))
-  return x, y
+C.MIN_SIDE, C.MIN_H = 300, 220
+C.MIN_SIDE2, C.MIN_H2 = 240, 160
+C.HUD_GAP = 4
+C.CORNER_PAD = 12
+C.CORNER_SHARE_W = 0.45
+C.CORNER_SHARE_H = 0.6
+
+local function rectOk(r)
+  return type(r) == 'table' and tonumber(r.x) and tonumber(r.y) and tonumber(r.width) and tonumber(r.height)
+    and r.width > 0 and r.height > 0
 end
 
--- No room beside the window (a wide window, a short screen): the card on the side with more room, against the parent's
--- edge there, so it covers the least of the window (UI tour 2026-12-10: centred, the card covered the window it explained
--- in about 30 of the stills). Same arguments as cardBeside; nil only without a window or parent.
-function C.cardAside(target, cardW, cardH, parent, cover)
-  if type(target) ~= 'table' or type(parent) ~= 'table' then return nil end
-  cardW, cardH, cover = tonumber(cardW) or 0, tonumber(cardH) or 0, tonumber(cover) or 0
-  local right = parent.x + parent.width - math.max(0, cover)
-  local roomRight = right - (target.x + target.width)
-  local roomLeft = target.x - parent.x
-  local x
-  if roomRight >= roomLeft then x = right - cardW else x = parent.x end
-  x = math.max(parent.x, math.min(x, parent.x + parent.width - cardW))
-  local y = math.max(parent.y, math.min(target.y, parent.y + parent.height - cardH))
-  return x, y
+-- the free intervals of [lo, hi] once the blocked ones ({a, b}) are taken out
+function C.freeSpans(lo, hi, blocks)
+  table.sort(blocks, function(p, q) return p[1] < q[1] end)
+  local out, at = {}, lo
+  for _, b in ipairs(blocks) do
+    if b[1] > at then out[#out + 1] = { at, math.min(b[1], hi) } end
+    if b[2] > at then at = b[2] end
+    if at >= hi then break end
+  end
+  if at < hi then out[#out + 1] = { at, hi } end
+  local keep = {}
+  for _, s in ipairs(out) do if s[2] > s[1] then keep[#keep + 1] = s end end
+  return keep
+end
+
+-- the weighed HUD area a rect covers
+function C.hudCover(r, hud)
+  local sum = 0
+  for _, o in ipairs(type(hud) == 'table' and hud or {}) do
+    if rectOk(o) then
+      local ox = math.min(r.x + r.width, o.x + o.width) - math.max(r.x, o.x)
+      local oy = math.min(r.y + r.height, o.y + o.height) - math.max(r.y, o.y)
+      if ox > 0 and oy > 0 then sum = sum + ox * oy * (tonumber(o.weight) or 1) end
+    end
+  end
+  return sum
+end
+
+local ORDER = { right = 1, left = 2, below = 3, above = 4 }
+
+function C.cardPlace(target, cardW, cardH, parent, cover, hud)
+  if not rectOk(parent) then return nil end
+  cardW, cardH, cover = tonumber(cardW) or 0, tonumber(cardH) or 0, math.max(0, tonumber(cover) or 0)
+  local px, py = parent.x, parent.y
+  local pr, pb = parent.x + parent.width - cover, parent.y + parent.height
+  if pr - px < C.MIN_SIDE then pr = parent.x + parent.width end   -- a dock that leaves no card room: not counted
+  cardW, cardH = math.min(cardW, pr - px), math.min(cardH, pb - py)
+  local list = {}
+  for _, o in ipairs(type(hud) == 'table' and hud or {}) do if rectOk(o) then list[#list + 1] = o end end
+  if not rectOk(target) then
+    return { x = px + math.floor((pr - px - cardW) / 2), y = py + math.max(0, math.floor((pb - py - cardH) / 2)),
+      width = cardW, height = cardH, mode = 'centre' }
+  end
+  local tx, ty, tr, tb = target.x, target.y, target.x + target.width, target.y + target.height
+  local G, HG = C.BESIDE_GAP, C.HUD_GAP
+
+  local function search(minW, minH)
+    minW, minH = math.min(minW, cardW), math.min(minH, cardH)
+    local cands = {}
+    local function add(x, y, w, h, mode, dist)
+      cands[#cands + 1] = { x = x, y = y, width = w, height = h, mode = mode, dist = dist, area = w * h }
+    end
+    -- a column [x1, x2] beside the window: its HUD-free heights
+    local function column(x1, x2, mode)
+      local avail = x2 - x1
+      if avail < minW then return end
+      local w = math.min(cardW, avail)
+      local near = mode == 'right' and x1 or x2 - w
+      local far = mode == 'right' and x2 - w or x1
+      for _, x in ipairs({ near, far }) do
+        local blocks = {}
+        for _, o in ipairs(list) do
+          if o.x < x + w + HG and o.x + o.width + HG > x then blocks[#blocks + 1] = { o.y - HG, o.y + o.height + HG } end
+        end
+        for _, s in ipairs(C.freeSpans(py, pb, blocks)) do
+          if s[2] - s[1] >= minH then
+            local h = math.min(cardH, s[2] - s[1])
+            local y = math.max(s[1], math.min(ty, s[2] - h))
+            add(x, y, w, h, mode, math.abs(y - ty) + math.abs(x - near))
+          end
+        end
+      end
+    end
+    -- a band [y1, y2] above or below the window: its HUD-free widths
+    local function band(y1, y2, mode)
+      if y2 - y1 < minH then return end
+      local h = math.min(cardH, y2 - y1)
+      local y = mode == 'below' and y1 or y2 - h
+      local blocks = {}
+      for _, o in ipairs(list) do
+        if o.y < y + h + HG and o.y + o.height + HG > y then blocks[#blocks + 1] = { o.x - HG, o.x + o.width + HG } end
+      end
+      for _, s in ipairs(C.freeSpans(px, pr, blocks)) do
+        if s[2] - s[1] >= minW then
+          local w = math.min(cardW, s[2] - s[1])
+          local x = math.max(s[1], math.min(tr - w, s[2] - w))
+          add(x, y, w, h, mode, math.abs(x + w - tr))
+        end
+      end
+    end
+    column(tr + G, pr, 'right')
+    column(px, tx - G, 'left')
+    band(tb + G, pb, 'below')
+    band(py, ty - G, 'above')
+    local best
+    for _, c in ipairs(cands) do
+      if not best or c.area > best.area
+          or (c.area == best.area and (ORDER[c.mode] < ORDER[best.mode]
+            or (c.mode == best.mode and c.dist < best.dist))) then
+        best = c
+      end
+    end
+    return best and { x = best.x, y = best.y, width = best.width, height = best.height, mode = best.mode } or nil
+  end
+
+  local found = search(C.MIN_SIDE, C.MIN_H) or search(C.MIN_SIDE2, C.MIN_H2)
+  if found then return found end
+  -- no free room: a small card over the window's own bottom right corner, whole on the screen (rather than over the HUD)
+  local P2 = 2 * C.CORNER_PAD
+  local w = math.min(cardW, target.width - P2, math.max(C.MIN_SIDE2, math.floor(target.width * C.CORNER_SHARE_W)))
+  local h = math.min(cardH, target.height - P2, math.max(C.MIN_H2, math.floor(target.height * C.CORNER_SHARE_H)))
+  if w >= math.min(C.MIN_SIDE2, cardW) and h >= math.min(C.MIN_H2, cardH) then
+    local x = math.max(px, math.min(math.min(tr, pr) - w - C.CORNER_PAD, pr - w))
+    local y = math.max(py, math.min(math.min(tb, pb) - h - C.CORNER_PAD, pb - h))
+    return { x = x, y = y, width = w, height = h, mode = 'corner' }
+  end
+  -- a small window with no free room round it: beside it where the least HUD is covered, the card at its own size
+  local best
+  -- the card as large as the room on that side allows (at least C.MIN_SIDE2 x C.MIN_H2)
+  local function try(x, y, w, h, mode)
+    if w < math.min(C.MIN_SIDE2, cardW) or h < math.min(C.MIN_H2, cardH) then return end
+    x = math.max(px, math.min(x, pr - w))
+    y = math.max(py, math.min(y, pb - h))
+    local r = { x = x, y = y, width = w, height = h, mode = 'hud', side = mode }
+    local ox = math.min(x + w, tr) - math.max(x, tx)
+    local oy = math.min(y + h, tb) - math.max(y, ty)
+    if ox > 0 and oy > 0 then return end
+    r.cost = C.hudCover(r, list) / (w * h)
+    if not best or r.cost < best.cost or (r.cost == best.cost and w * h > best.width * best.height) then best = r end
+  end
+  local rw, lw = math.min(cardW, pr - tr - G), math.min(cardW, tx - G - px)
+  local bh, ah = math.min(cardH, pb - tb - G), math.min(cardH, ty - G - py)
+  for _, y in ipairs({ ty, tb - cardH, py, pb - cardH }) do
+    try(tr + G, y, rw, cardH, 'right')
+    try(tx - G - lw, y, lw, cardH, 'left')
+  end
+  for _, x in ipairs({ tr - cardW, tx, px, pr - cardW }) do
+    try(x, tb + G, cardW, bh, 'below')
+    try(x, ty - G - ah, cardW, ah, 'above')
+  end
+  if best then
+    best.cost = nil
+    return best
+  end
+  -- nothing beside it at all (a window as large as the screen): centred over it
+  w, h = math.min(cardW, pr - px), math.min(cardH, pb - py)
+  return { x = px + math.floor((pr - px - w) / 2), y = py + math.floor((pb - py - h) / 2), width = w, height = h,
+    mode = 'corner' }
 end
 
 function C.cardX(px, pw, cardW, cover)

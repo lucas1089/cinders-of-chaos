@@ -38,6 +38,9 @@ HowTopic < ChaosKitRow
 ChaosKitWindow
   id: howWindow
   size: 520 440
+  // fully opaque (surface.base of ChaosKit): nothing of the window or HUD behind it shows through (UI tour 2026-12-10)
+  background-color: #161310
+  opacity: 1
   !text: tr('How it works')
   @onEscape: modules.game_howitworks.hide()
 

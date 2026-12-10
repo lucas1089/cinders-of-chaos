@@ -149,5 +149,18 @@ eq(C.hides({ x = 0, y = 0, width = 0, height = 0 }, helpR), false, 'no size: kep
 eq(C.coversPanel(helpR, { x = 900, y = 300, width = 260, height = 232 }), true, 'the DPS meter under Help')
 eq(C.coversPanel(helpR, { x = 1100, y = 300, width = 160, height = 232 }), false, 'a panel only touched at its edge')
 
+-- made lower to stand under the character plate: it opens between the plate and the hotbar (clearTop), not at the bar
+do
+  local plateR = { x = 12, y = 12, width = 248, height = 84, weight = 3 }
+  local p = C.openPosition({ pos = { x = 0, y = 0 }, size = { width = 960, height = 491 }, replace = true,
+    root = { x = 0, y = 0, width = 1280, height = 720 }, barBottom = 52, clearBottom = 591, clearTop = 100,
+    obstacles = { plateR, { x = 92, y = 600, width = 740, height = 120, weight = 2 } } })
+  eq(p and p.y, 100, 'under the plate: its top at clearTop')
+  eq(p and p.y + 491 <= 591, true, 'under the plate: above the hotbar')
+  local q = C.openPosition({ pos = { x = 0, y = 0 }, size = { width = 960, height = 530 }, replace = true,
+    root = { x = 0, y = 0, width = 1280, height = 720 }, barBottom = 52, clearBottom = 591, clearTop = 100, obstacles = {} })
+  eq(q and q.y < 100, true, 'too tall for the room under the plate: clearTop is not used')
+end
+
 if fails > 0 then error(fails .. ' failure(s)') end
 print('centre_logic_test: OK')
