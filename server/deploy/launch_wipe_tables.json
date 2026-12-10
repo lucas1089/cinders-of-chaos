@@ -64,6 +64,10 @@
    "action": "keep",
    "reason": "staff audit record"
   },
+  "chaos_aniversario_gifts": {
+   "action": "wipe",
+   "reason": "Cinders Anniversary gifts claimed per day in the beta (aniversario.lua creates it at runtime)"
+  },
   "chaos_antibot_holds": {
    "action": "keep",
    "reason": "moderation hold on an account, not progress; staff clear it",
@@ -302,6 +306,10 @@
   "chaos_creator_uses": {
    "action": "keep",
    "reason": "creator program: codes, applications, supporters and the share owed on paid orders"
+  },
+  "chaos_currency_migration": {
+   "action": "wipe",
+   "reason": "currency merge bookkeeping of beta characters; it runs again for new ones (currency_merge.lua creates it)"
   },
   "chaos_daily_account": {
    "action": "wipe",

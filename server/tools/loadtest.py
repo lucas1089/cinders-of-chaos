@@ -97,6 +97,12 @@ the server's CPU (% of one core) and memory (RSS) every second and the three bus
 loop, is the busiest; Linux /proc); with --server-log the lines of the probe server/tools/loadtest_probe.lua (TEST
 ONLY) that the server printed during the run: the game loop lag (and the p95 of each 5 s when the probe prints
 lag_p95_ms).
+Game tick (O950): the probe's lag is how late a 50 ms timer runs, so it is the game tick's delay. The report gives the
+tick p99 and max at full load from the probe's lag_p99_ms and lag_max_ms: the median and the worst p99 of the 5 s
+windows, and the worst single delay. The run's own p99 is not known from 5 s windows; the worst window p99 bounds it
+from above. Without --server-log, or with no probe lines, a proxy stands in, and the report says so: the time from a
+bot's step to the next packet the server sends that bot ("step answer"). It holds the network and the bot's own
+loop too, and another packet may arrive first, so it is a rough stand-in, not the tick.
 """
 import asyncio
 import base64
@@ -267,6 +273,7 @@ class Bot:
         self.name = bot_name(index)
         self.args, self.n, self.stats = args, n_rsa, stats
         self.source = None
+        self.step_at = None  # when the step waiting for its answer went out (the tick proxy, O950)
         if args.host.startswith('127.') and not args.no_source_ips:
             self.source = '127.0.%d.%d' % (1 + index // 250, 1 + index % 250 + 1)
         self.conn = None
@@ -462,11 +469,23 @@ class Bot:
                 self.alive = False
                 st['in_game'] -= 1
 
+    def step_sent(self):
+        """a step went out: the next packet from the server is its answer (the tick proxy, O950)"""
+        if getattr(self, 'step_at', None) is None:
+            self.step_at = time.monotonic()
+
+    def got_packet(self, now=None):
+        if getattr(self, 'step_at', None) is not None:
+            now = time.monotonic() if now is None else now
+            self.stats.setdefault('answer_ms', []).append((self.step_at, 1000.0 * (now - self.step_at)))
+            self.step_at = None
+
     async def drain(self):
         last = None
         try:
             while True:
                 last = await self.conn.read_message()
+                self.got_packet()
                 if self.guard_wait:
                     if time.monotonic() > self.guard_wait:
                         self.guard_wait = 0
@@ -532,6 +551,7 @@ class Bot:
                     if lure['steps'] <= 0:
                         lure['steps'], lure['dir'] = a.pull[0], random.choice((0x65, 0x66, 0x67, 0x68))
                     self.conn.send(bytes([lure['dir'] if random.random() < 0.75 else random.choice((0x65, 0x66, 0x67, 0x68))]))
+                    self.step_sent()
                     self.stats['walks'] += 1
                     lure['steps'] -= 1
                     if lure['steps'] <= 0:
@@ -539,6 +559,7 @@ class Bot:
                 next_walk = now + a.walk * (0.75 + random.random() * 0.5)
             elif now >= next_walk and a.walk > 0:
                 self.conn.send(bytes([random.choice((0x65, 0x66, 0x67, 0x68))]))
+                self.step_sent()
                 self.stats['walks'] += 1
                 next_walk = now + a.walk * (0.75 + random.random() * 0.5)
             if now >= next_say:
@@ -1003,17 +1024,56 @@ def spread(values):
 
 
 def probe_lines(path, start, end):
+    """[(t, players, lag avg, lag max, lag p95 or None, lag p99 or None)] of the probe lines between two unix times"""
     out = []
     try:
         with open(path, errors='replace') as f:
             for line in f:
                 m = re.search(r'\[loadtest-probe\] t=(\d+) players=(\d+) lag_avg_ms=([\d.]+) lag_max_ms=(\d+)'
-                              r'(?: samples=\d+)?(?: lag_p95_ms=(\d+))?', line)
+                              r'(?: samples=\d+)?(?: lag_p95_ms=(\d+))?(?: lag_p99_ms=(\d+))?', line)
                 if m and start <= int(m.group(1)) <= end:
                     out.append((int(m.group(1)), int(m.group(2)), float(m.group(3)), int(m.group(4)),
-                                int(m.group(5)) if m.group(5) else None))
+                                int(m.group(5)) if m.group(5) else None, int(m.group(6)) if m.group(6) else None))
     except OSError:
         pass
+    return out
+
+
+def tick_from_probe(loaded):
+    """the game tick at full load from the probe lines (O950): {'reports', 'p99_median', 'p99_worst', 'max'}; the
+    p99s are None when the probe printed none (an old probe copy); None when there are no lines"""
+    if not loaded:
+        return None
+    p99s = [l[5] for l in loaded if len(l) > 5 and l[5] is not None]
+    return {'reports': len(loaded), 'p99_median': pct(p99s, 50) if p99s else None,
+            'p99_worst': max(p99s) if p99s else None, 'max': max(l[3] for l in loaded)}
+
+
+def tick_from_answers(samples, start, end):
+    """the proxy of the game tick (O950): {'answers', 'p50', 'p99', 'max'} of the step answer times (ms) whose step was
+    sent between start and end (monotonic seconds); None with no answers"""
+    ms = [v for t, v in samples if start <= t <= end]
+    if not ms:
+        return None
+    return {'answers': len(ms), 'p50': pct(ms, 50), 'p99': pct(ms, 99), 'max': max(ms)}
+
+
+def tick_lines(probe, proxy):
+    """the report lines of the game tick: the probe's when it has p99s, else the proxy's with what it is"""
+    out = []
+    if probe and probe['p99_median'] is not None:
+        out.append('  game tick at full load (probe, %d reports): p99 median %d ms, worst 5 s p99 %d ms, max %d ms'
+                   % (probe['reports'], probe['p99_median'], probe['p99_worst'], probe['max']))
+        return out
+    if probe:
+        out.append('  game tick at full load (probe, %d reports): max %d ms; no p99 (the probe copy is old: copy '
+                   'server/tools/loadtest_probe.lua again)' % (probe['reports'], probe['max']))
+    if proxy:
+        out.append('  game tick PROXY (no probe p99): step to the next server packet, %d answers: p50 %.0f ms, '
+                   'p99 %.0f ms, max %.0f ms' % (proxy['answers'], proxy['p50'], proxy['p99'], proxy['max']))
+        out.append('    a stand-in, not the tick: it holds the network and the bot loop, and another packet may come first')
+    elif not probe:
+        out.append('  game tick: no probe lines and no step answers (nothing measured)')
     return out
 
 
@@ -1125,6 +1185,7 @@ def report(args, s, sampler, baseline, ramp_end, until, wall0, wall1):
             print('  server %-14s CPU avg %5.1f%%  p95 %5.1f%%  max %5.1f%% of one core; RSS avg %.0f MB, max %.0f MB'
                   % (label, statistics.mean(cpu), pct(cpu, 95), max(cpu), statistics.mean(rss), max(rss)))
             print('    busiest threads: ' + ', '.join('%s avg %.1f%% p95 %.1f%%' % t for t in thread_summary(rows)))
+    loaded = []
     if args.server_log:
         idle = probe_lines(args.server_log, int(wall0) - 60, int(wall0))
         lines = probe_lines(args.server_log, int(wall0), int(wall1) + 1)
@@ -1143,6 +1204,8 @@ def report(args, s, sampler, baseline, ramp_end, until, wall0, wall1):
         if not idle and not loaded:
             print('  no [loadtest-probe] lines in %s (copy server/tools/loadtest_probe.lua into data/scripts and restart)'
                   % args.server_log)
+    for line in tick_lines(tick_from_probe(loaded), tick_from_answers(s.get('answer_ms', []), ramp_end + 5, until)):
+        print(line)
 
 
 # ------------------------------------------------------------------------------------------------ database setup

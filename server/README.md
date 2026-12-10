@@ -5986,6 +5986,18 @@ Plans the fixes of the audit that need no judgement and lists the rest for a hum
 - **Admin app button (O758, owner 2026-11-24 "Corretor de casas: pode fazer").** Android admin app: Comandos > Ações rápidas > Mapa e conteúdo > card "Casas do mapa", buttons "Ver correções de casas" (the dry run) and "Corrigir casas" (the write, behind a confirm dialog). Desktop admin app: Ajustes do jogo > Mapa, the same two actions. Both run `chaos-ctl.sh house-fix [--write]`. No flag: `fix_houses.py SERVER_DIR --dry-run` of the server's repo (`CHAOS_REPO`) prints the plan, nothing is written and the server keeps running. `--write`: `systemctl stop` (the engine saves), a copy of the world map as `<map>.otbm.house-fix-YYYYmmdd-HHMMSS` (the map of `config.lua` `mapName`, else the one `.otbm` of `data/world`), `fix_houses.py --write` (through `map_write_guard.py`), the new map gets the owner and mode of the copy, `systemctl start` whatever the fixer said, then `house_fix=written|nothing|refused`, `map=`, `backup=`, `server=started|start-failed` and the fixer's lines. Refuses a missing repo or tool, a folder with no world map and any other argument; exit 1 on a refusal of the fixer (the map unchanged) or a failed start. Fallback over ssh: `chaos-ctl.sh house-fix`, then `chaos-ctl.sh house-fix --write`. Tests: `deploy/chaos_ctl_test.py` `test_house_fix` (a stub fixer and systemctl: no stop in the dry run, stop / copy / fixer / start in order, the copy holds the old map, a refusal and a failed start, the refusals), `android/.../HouseFixInfoTest.java` (the result in Portuguese; javac line in ci.yml). Not run on the live map yet.
 - **Tests.** `tools/fix_houses_test.py`: six synthetic houses (clean, `PZ_ADD`, `PVP_CLEAR` on a tile whose position byte needs escaping and on an inline ground tile, both, `NO_DOOR`, a known flag fault). Plan 5 tiles (2 `PZ_ADD`, 3 `PVP_CLEAR`), 1 for a human, 1 known left. Dry run writes nothing. A guard refusal when a far item changes, and one when a tile is not the bytes meant. `--out` and `--write` give the same bytes, the audit then has only the human and known findings, a second run plans nothing. In CI (`checks` job).
 
+### House item store check (O950) (`tools/house_store_check.py`, `chaos-ctl.sh house-store-check`)
+
+The engine keeps the items lying in houses in `tile_store`: one row per house tile, the house id and a blob of the tile position and its items. After a map swap a row can point at a house that is gone, a tile that is no house tile now, or a tile of another house. The engine then drops those items at its start, and the first save deletes the row. The items are lost and nobody is told.
+
+- **Report.** Read only. Each orphan row gets a kind: `HOUSE_GONE`, `TILE_GONE`, `OTHER_HOUSE` or `UNREADABLE`. The line names the house, the owner, the tile and the item count. The counts go to `data/chaos_house_store_check.json`. Exit 0 clean, 1 orphans or a refusal, 3 setup or database error.
+- **When.** After a new map is in place and before the first start on it.
+- **Rescue.** `--rescue` plans moving each orphan row's items into the owner's mailbox (`player_inboxitems`). A pickupable item moves with its contents. A fixed item stays and only its contents move. Furniture that can be moved but not picked up keeps the whole row for a person. A row with an unknown item, an unread blob or no owner stays too.
+- **Write.** `--rescue --write` is refused while the server runs or anyone is online. One transaction: per row the DELETE of exactly that row first, then its items inserted only when the DELETE took the row. A failure rolls everything back. The tool reads the mailbox rows back and prints how many landed. A second run finds nothing.
+- **Button.** Admin app: Comandos > Ações rápidas > Mapa e conteúdo > card "Itens das casas": "Ver itens das casas", "Plano de resgate", and under Mais "Resgatar itens" with a confirm. Desktop app: Ajustes do jogo > Mapa. Shell fallback: `chaos-ctl.sh house-store-check [--rescue [--write]]`. With `--write` the command stops the server only when it runs, and starts it again only then.
+- **Launch check.** `launch-check` check `house_store`: WARN when the check never ran, when the map is newer than the last run, or with orphans; FAIL on an unreadable status file.
+- **Tests.** `tools/house_store_check_test.py`: the blob reader on built blobs, every kind, the rescue plan and the rows that stay, the script, the dry run, the write and its idempotent second run, a row gone in a race, the refusals, a rollback, a synthetic OTBM. `deploy/chaos_ctl_test.py` `test_house_store_check`, `deploy/launch_check_test.py`, `android/.../HouseStoreInfoTest.java`. Not run on the live database yet.
+
 ### Spawn data from the loaded map (O765) (`chaos-ctl.sh spawn-data`)
 
 The docs asked the owner to rerun `gen_bounty_pool.py`, `gen_bestiary_spawns.py` and `gen_poi.py` on the server after a
@@ -14154,6 +14166,12 @@ counted as 1.5-2 bots. The knee here is 450-500 bots (dispatcher 83-96%); on the
   measure the beta weekend (the probe lag, the slow task log for an hour at the peak).
 - **Launch: 400** (the `prod_config.py` default). Raise to 500 after a week whose peak hour kept the timer lag under
   70 ms on average and the slow task log (`slowTaskLogMs = 100`) under a few tasks a minute; lower to 300 if it did not.
+
+### Game tick p99 and max under load (O950)
+
+`loadtest.py run` reports the game tick at full load. The source is the probe `tools/loadtest_probe.lua` (TEST ONLY): it times a 50 ms timer, so its lag is the tick's delay. It prints `lag_p95_ms` and `lag_p99_ms` of each 5 s window. The report line: `game tick at full load (probe, N reports): p99 median .. ms, worst 5 s p99 .. ms, max .. ms`. The run's own p99 is not known from 5 s windows; the worst window p99 bounds it from above. The slow task log (`slowTaskLogMs`) lists only tasks over its limit, so it gives no p99.
+- **Proxy.** Without `--server-log`, or with no probe lines, the bots measure the time from a step to the next packet the server sends them. The report prints it as `game tick PROXY` with a line that says it is a stand-in: it holds the network and the bot's own loop, and another packet may arrive first.
+- **Tests.** `tools/loadtest_test.py`: the probe lines with p99, the median, worst and max, the proxy window, the line choice, the step answer of a bot.
 
 ## Load test with area classes (`tools/loadtest.py --classes`, 2026-10-14)
 
@@ -38693,6 +38711,10 @@ the password only in a temporary 0600 option file). Run it with `python3 -I`.
 - **Tests:** `deploy/launch_wipe_test.py` (policy coverage, validator, SQL text, every refusal, server detection, the mysql
   call, dry run, execute, idempotence, rollback, verify; a fake runner, no database). Rehearsed once on a real MariaDB
   with a dump of a small installed server (counts in ROADMAP O438).
+
+### Every table is created and named (O950) (`tools/ci/check_sql_tables.py`)
+
+A CI check. Every `chaos_*` table that server Lua, the server tools or the website PHP touch must have a CREATE TABLE in the repository, and a row in `launch_wipe_tables.json`. A table made at runtime from a config name counts through its system's files. Exceptions need a reason in `ALLOWED` of the script; it is empty. It found two runtime tables the wipe policy did not name: `chaos_aniversario_gifts` and `chaos_currency_migration`. Both are wipe now, so the launch wipe no longer stops on them. `launch_wipe_test.py` reads the same scan. Test: `tools/ci/check_sql_tables_test.py`.
 
 ## Launch date (O463) (`data/scripts/chaos/launch_config.lua`, `launch_core.lua`, `tests/launch_test.lua`)
 
