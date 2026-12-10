@@ -1,43 +1,5 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Cinders of Chaos <noreply@cindersofchaos.com>
-Date: Thu, 10 Dec 2026 12:00:00 +0000
-Subject: [PATCH 1/1] Smart auto border and optional border picker
-
-Tools > Brushes > Smart Auto Border... (O958): the selected grounds
-of the floor shown get soft inward blends between natural grounds only
-(cinderssmartborder.h). Water, ice and town floors keep their borders;
-the kind of each ground brush can be set in the panel (kept in the
-settings). Preview marks the tiles whose borders change; Apply replaces
-their managed border items with the planned pieces in one undo step.
-House tiles, doors and locked tiles stay.
-
-Tools > Brushes > Optional Border Picker... (cindersoptborder.h): the
-mountain and gravel sets the brushes use, drawn on a 7 x 7 island with
-their item pictures; a click sets a slot to the item id asked (the
-current brush item by default); Save keeps the set as the optional
-border of a ground brush through the editor's brush store.
----
- CMakeLists.txt                                    |   3 +
- cmake/QmlFiles.cmake                              |   4 +
- editor/core/cindersmenus.h                        |   2 +
- editor/core/hotkeysettings.cpp                    |   2 +
- editor/map/mapview.h                              |  13 +++
- editor/map/mapview_cinders_p.h                    |   2 +
- editor/map/mapview_cinderssmartborder.cpp         | 327 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
- editor/qml/EditorScene.qml                        |  30 ++++++
- editor/qml/components/MainMenuBar.qml             |  19 ++++
- editor/qml/dialogs/CindersOptBorderDialog.qml     | 225 ++++++++++++++++++++++++++++++++++++++++++
- editor/qml/dialogs/CindersSmartBorderDialog.qml   | 136 ++++++++++++++++++++++++++
- editor/qml/tools/CindersOptBorderDialogTool.qml   |  10 ++
- editor/qml/tools/CindersSmartBorderDialogTool.qml |  10 ++
- 13 files changed, 783 insertions(+)
- create mode 100644 editor/map/mapview_cinderssmartborder.cpp
- create mode 100644 editor/qml/dialogs/CindersOptBorderDialog.qml
- create mode 100644 editor/qml/dialogs/CindersSmartBorderDialog.qml
- create mode 100644 editor/qml/tools/CindersOptBorderDialogTool.qml
- create mode 100644 editor/qml/tools/CindersSmartBorderDialogTool.qml
-
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d429266..658657b 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -248,6 +248,7 @@ add_executable(DewralMapEditor
@@ -45,19 +7,20 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/map/mapview_cindersquest.cpp
      editor/map/mapview_cinderswaterfall.cpp
 +    editor/map/mapview_cinderssmartborder.cpp
-     editor/map/mapview_cindersartisan.cpp
-     editor/map/mapview_cindersorganize.cpp
-     editor/map/mapview_cindersvariety.cpp
+     editor/map/mapview_cindersbackups.cpp
+     editor/map/mapview_cindersmapimport.cpp
+     editor/map/mapview_cindersautolearn.cpp
 @@ -344,6 +345,8 @@ add_executable(DewralMapEditor
-     editor/core/cindersdungeon.h
-     editor/core/cindersquestgen.h
-     editor/core/cinderswaterfall.h
+     editor/core/cindersnoteboard.h
+     editor/core/cindershighlight.h
+     editor/core/cindersbundle.h
 +    editor/core/cinderssmartborder.h
 +    editor/core/cindersoptborder.h
-     editor/core/cindersartisan.h
-     editor/core/cindersorganize.h
-     editor/core/cindersvariety.h
+     editor/core/cinderslayout.h
+     editor/core/cindersholefill.h
+     editor/core/cinderstown.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 87437a7..688a74c 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
 @@ -123,6 +123,8 @@ set(DME_QML_FILES
@@ -66,23 +29,24 @@ diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
      editor/qml/dialogs/CindersWaterfallDialog.qml
 +    editor/qml/dialogs/CindersOptBorderDialog.qml
 +    editor/qml/dialogs/CindersSmartBorderDialog.qml
-     editor/qml/dialogs/CindersConceptSaveDialog.qml
-     editor/qml/dialogs/CindersOrganizeDialog.qml
-     editor/qml/dialogs/CindersBrushReplaceDialog.qml
+     editor/qml/dialogs/CindersBackupsDialog.qml
+     editor/qml/dialogs/CindersMapImportDialog.qml
+     editor/qml/dialogs/CindersAutoLearnDialog.qml
 @@ -257,6 +259,8 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersDoodadGridDialogTool.qml
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
++    editor/qml/tools/CindersOptBorderDialogTool.qml
++    editor/qml/tools/CindersSmartBorderDialogTool.qml
      editor/qml/tools/CindersTownDialogTool.qml
      editor/qml/tools/CindersQuestDialogTool.qml
      editor/qml/tools/CindersWaterfallDialogTool.qml
-+    editor/qml/tools/CindersOptBorderDialogTool.qml
-+    editor/qml/tools/CindersSmartBorderDialogTool.qml
-     editor/qml/tools/CindersConceptSaveDialogTool.qml
-     editor/qml/tools/CindersOrganizeDialogTool.qml
-     editor/qml/tools/CindersBrushReplaceDialogTool.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index bb0810e..f5b87ed 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
-@@ -229,6 +229,8 @@ inline const std::vector<Row> &rows()
-         {Kind::Item, "waterfall_tool", "tools_brushes", "Waterfall...", "Cachoeira..."},
+@@ -233,6 +233,8 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "generate_with_mountain", "tools_generate", "Generate with mountain", "Gerar com montanha"},
          {Kind::Item, "mirror_painting", "tools_brushes", "Symmetry Painting", "Pintura simétrica"},
          {Kind::Item, "smooth_ground_edges", "tools_brushes", "Smooth Ground Edges...", "Suavizar bordas do chão..."},
 +        {Kind::Item, "smart_auto_border", "tools_brushes", "Smart Auto Border...", "Borda automática inteligente..."},
@@ -91,6 +55,7 @@ diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
          {Kind::Item, "light_area", "tools_brushes", "Light this area...", "Iluminar esta área..."},
          {Kind::Sep, "", "tools_brushes", "", ""},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 63a58ab..e009a52 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
 @@ -99,6 +99,8 @@ const Command commands[] = {
@@ -99,16 +64,17 @@ diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
      {"waterfall_tool", "Waterfall", "Tools", "", "editor"},
 +    {"optional_border_picker", "Optional Border Picker", "Tools", "", "editor"},
 +    {"smart_auto_border", "Smart Auto Border", "Tools", "", "editor"},
+     {"generate_with_mountain", "Generate with mountain", "Tools", "", "editor"},
+     {"design_borders", "Design Borders without Ground", "Tools", "Shift+B", "editor"},
      {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
-     {"smooth_ground_edges", "Smooth Ground Edges", "Tools", "", "editor"},
-     {"light_area", "Light This Area", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index d9f7963..6bce9bb 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
 @@ -1171,6 +1171,19 @@ public:
-     // floors from the selected lip tile at the top of a cliff, laid in one undo step
-     Q_INVOKABLE QVariantMap cindersWaterfallTexts(const QString &lang) const;
-     Q_INVOKABLE QVariantMap cindersWaterfallRun(const QVariantMap &options);
+     Q_INVOKABLE QVariantMap cindersFloorSwapTexts(const QString &lang) const;
+     Q_INVOKABLE QVariantMap cindersFloorSwapRun(const QVariantMap &options);
+     // Cinders of Chaos (O943): the Waterfall tool (editor/core/cinderswaterfall.h): a set of client pair 116 and 1-4
 +    // Cinders of Chaos (O958, mapview_cinderssmartborder.cpp): Smart Auto Border (soft inward blends between natural
 +    // grounds only, water, ice and town floors keep theirs; editor/core/cinderssmartborder.h) and the Optional Border
 +    // Picker (the mountain and gravel sets of the brushes on a small island, 12 pieces set by click;
@@ -122,10 +88,11 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
 +    Q_INVOKABLE QVariantList cindersOptBorderPreview() const;
 +    Q_INVOKABLE QVariantList cindersOptBorderOf(const QString &brush) const;
 +    Q_INVOKABLE QVariantMap cindersOptBorderSave(const QString &brush, const QVariantList &pieces);
-     // Auto brush grid (O938, mapview_cindersdoodadgrid.cpp, editor/core/cindersdoodadgrid.h): the last auto brush
-     // scan as a sortable table with accept / reject per row and item weights edited in place
-     Q_INVOKABLE QVariantMap cindersDoodadGridTexts(const QString &lang) const;
+     // floors from the selected lip tile at the top of a cliff, laid in one undo step
+     Q_INVOKABLE QVariantMap cindersWaterfallTexts(const QString &lang) const;
+     Q_INVOKABLE QVariantMap cindersWaterfallRun(const QVariantMap &options);
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 8febce2..3af1700 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
 @@ -103,6 +103,8 @@
@@ -139,6 +106,7 @@ diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
  #undef CINDERS_QT_SLOTS_PUSHED
 diff --git a/editor/map/mapview_cinderssmartborder.cpp b/editor/map/mapview_cinderssmartborder.cpp
 new file mode 100644
+index 0000000..f6e5450
 --- /dev/null
 +++ b/editor/map/mapview_cinderssmartborder.cpp
 @@ -0,0 +1,327 @@
@@ -470,6 +438,7 @@ new file mode 100644
 +    return result;
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 2563e72..00b40eb 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
 @@ -439,6 +439,8 @@ DmeWindow {
@@ -478,11 +447,11 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
          cindersWaterfallDialog: cindersWaterfallDialog
 +        cindersOptBorderDialog: cindersOptBorderDialog
 +        cindersSmartBorderDialog: cindersSmartBorderDialog
-         cindersVarietyDialog: cindersVarietyDialog
-         cindersGenHereDialog: cindersGenHereDialog
-         cindersTeleRoomDialog: cindersTeleRoomDialog
-@@ -2200,6 +2202,34 @@ DmeWindow {
-         initialProperties: ({environment: toolEnvironment()})
+         cindersBackupsDialog: cindersBackupsDialog
+         cindersMapImportDialog: cindersMapImportDialog
+         cindersAutoLearnDialog: cindersAutoLearnDialog
+@@ -2259,6 +2261,34 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment(), prefs: cindersBackupPrefs})
          onLoadFailed: message => app.showToast(message)
      }
 +    // Cinders of Chaos (O958): soft inward blends between natural grounds only; water, ice and town floors keep their borders
@@ -517,6 +486,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
      QtObject {
          id: cindersConceptSave
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 0dec856..f35445f 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
 @@ -93,6 +93,8 @@ DmeMenuBar {
@@ -525,10 +495,10 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
      property var cindersWaterfallDialog // O943
 +    property var cindersOptBorderDialog // O958
 +    property var cindersSmartBorderDialog // O958
-     property var cindersVarietyDialog
-     property var cindersGenHereDialog
-     property var cindersTeleRoomDialog
-@@ -1390,6 +1392,23 @@ DmeMenuBar {
+     property var cindersBackupsDialog // O956
+     property var cindersMapImportDialog // O956
+     property var cindersAutoLearnDialog // O956
+@@ -1430,6 +1432,23 @@ DmeMenuBar {
                           && menuBar.cindersSmoothDialog !== null && menuBar.cindersSmoothDialog !== undefined
                  onTriggered: menuBar.cindersSmoothDialog.open()
              }
@@ -554,6 +524,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
                  id: hotkeyAction_thin_decoration
 diff --git a/editor/qml/dialogs/CindersOptBorderDialog.qml b/editor/qml/dialogs/CindersOptBorderDialog.qml
 new file mode 100644
+index 0000000..d4e9722
 --- /dev/null
 +++ b/editor/qml/dialogs/CindersOptBorderDialog.qml
 @@ -0,0 +1,225 @@
@@ -784,6 +755,7 @@ new file mode 100644
 +}
 diff --git a/editor/qml/dialogs/CindersSmartBorderDialog.qml b/editor/qml/dialogs/CindersSmartBorderDialog.qml
 new file mode 100644
+index 0000000..cfd54d1
 --- /dev/null
 +++ b/editor/qml/dialogs/CindersSmartBorderDialog.qml
 @@ -0,0 +1,136 @@
@@ -925,6 +897,7 @@ new file mode 100644
 +}
 diff --git a/editor/qml/tools/CindersOptBorderDialogTool.qml b/editor/qml/tools/CindersOptBorderDialogTool.qml
 new file mode 100644
+index 0000000..14e8074
 --- /dev/null
 +++ b/editor/qml/tools/CindersOptBorderDialogTool.qml
 @@ -0,0 +1,10 @@
@@ -940,6 +913,7 @@ new file mode 100644
 +}
 diff --git a/editor/qml/tools/CindersSmartBorderDialogTool.qml b/editor/qml/tools/CindersSmartBorderDialogTool.qml
 new file mode 100644
+index 0000000..4e9ed89
 --- /dev/null
 +++ b/editor/qml/tools/CindersSmartBorderDialogTool.qml
 @@ -0,0 +1,10 @@

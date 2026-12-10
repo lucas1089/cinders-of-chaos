@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index d429266..dae7eca 100644
+index 7c2766d..49d5d33 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -247,6 +247,7 @@ add_executable(DewralMapEditor
@@ -8,9 +8,9 @@ index d429266..dae7eca 100644
      editor/map/mapview_cindersquest.cpp
 +    editor/map/mapview_cindersai.cpp
      editor/map/mapview_cinderswaterfall.cpp
-     editor/map/mapview_cindersbackups.cpp
-     editor/map/mapview_cindersmapimport.cpp
-@@ -349,6 +350,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderssmartborder.cpp
+     editor/map/mapview_cinderserosion.cpp
+@@ -358,6 +359,7 @@ add_executable(DewralMapEditor
      editor/core/cinderstown.h
      editor/core/cindersdungeon.h
      editor/core/cindersquestgen.h
@@ -19,20 +19,20 @@ index d429266..dae7eca 100644
      editor/core/cindersbackups.h
      editor/core/cindersmapimport.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
-index 87437a7..1d2ef8a 100644
+index 0de691f..5940b94 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
-@@ -122,6 +122,8 @@ set(DME_QML_FILES
+@@ -123,6 +123,8 @@ set(DME_QML_FILES
      editor/qml/dialogs/CindersSmoothDialog.qml
      editor/qml/dialogs/CindersTownDialog.qml
      editor/qml/dialogs/CindersQuestDialog.qml
 +    editor/qml/dialogs/CindersAiDialog.qml
 +    editor/qml/dialogs/CindersAiRunner.qml
      editor/qml/dialogs/CindersWaterfallDialog.qml
-     editor/qml/dialogs/CindersBackupsDialog.qml
-     editor/qml/dialogs/CindersMapImportDialog.qml
-@@ -259,6 +261,7 @@ set(DME_QML_FILES
-     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/dialogs/CindersHuntPatternDialog.qml
+     editor/qml/dialogs/CindersOptBorderDialog.qml
+@@ -266,6 +268,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSmartBorderDialogTool.qml
      editor/qml/tools/CindersTownDialogTool.qml
      editor/qml/tools/CindersQuestDialogTool.qml
 +    editor/qml/tools/CindersAiDialogTool.qml
@@ -40,20 +40,33 @@ index 87437a7..1d2ef8a 100644
      editor/qml/tools/CindersBackupsDialogTool.qml
      editor/qml/tools/CindersMapImportDialogTool.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
-index bb0810e..5ff80e2 100644
+index 74ed175..c5c92d1 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
-@@ -189,6 +189,9 @@ inline const std::vector<Row> &rows()
+@@ -189,7 +189,11 @@ inline const std::vector<Row> &rows()
          {Kind::Sep, "", "tools_generate", "", ""},
          {Kind::Item, "scenario_panel", "tools_generate", "Scenario Panel...", "Painel de cenário..."},
          {Kind::Item, "cave_hunt", "tools_generate", "Cave hunt...", "Caverna..."},
-+        // O960: the AI helpers, optional and off by default (Tools > Settings > AI helpers...)
++        {Kind::Item, "generate_with_mountain", "tools_generate", "Generate with mountain", "Gerar com montanha"},
+         {Kind::Item, "import_map_here", "tools_generate", "Import map into this map...", "Importar mapa neste mapa..."},
 +        {Kind::Item, "ai_reformulate", "tools_generate", "Reformulate prompt with AI...", "Reformular prompt com IA..."},
 +        {Kind::Item, "ai_plan", "tools_generate", "Plan from text with AI...", "Plano a partir de texto com IA..."},
-         {Kind::Item, "import_map_here", "tools_generate", "Import map into this map...", "Importar mapa neste mapa..."},
++        // O960: the AI helpers, optional and off by default (Tools > Settings > AI helpers...)
  
          // Tools > Hunts
-@@ -225,6 +228,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "hunt_zones", "tools_hunts", "Hunt zones", "Zonas de hunt"},
+@@ -198,9 +202,9 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "generate_in_zone", "tools_hunts", "Generate in hunt zone", "Gerar na zona de caça"},
+         {Kind::Item, "extract_hunts", "tools_hunts", "Extract hunt to template...", "Extrair hunt para modelo..."},
+         {Kind::Item, "fill_hunts", "tools_hunts", "Fill all hunts with monsters", "Preencher todas as hunts com monstros"},
+-        {Kind::Item, "hunt_layout_pattern", "tools_hunts", "Hunt Layout Pattern...", "Padrão de layout de hunt..."},
+         {Kind::Item, "plan_hunt_route", "tools_hunts", "Plan hunt route", "Planejar rota da hunt"},
+         {Kind::Item, "test_hunt_preview", "tools_hunts", "Test hunt in preview", "Testar hunt na prévia"},
++        {Kind::Item, "hunt_layout_pattern", "tools_hunts", "Hunt Layout Pattern...", "Padrão de layout de hunt..."},
+         {Kind::Item, "quest_lore", "tools_hunts", "Quest and lore...", "Missão e lore..."},
+         {Kind::Sep, "", "tools_hunts", "", ""},
+         {Kind::Item, "edit_spawns_selection", "tools_hunts", "Edit Spawns in Selection...", "Editar spawns na seleção..."},
+@@ -226,12 +230,12 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "fill_selection_example", "tools_learn", "Fill selection by example", "Preencher seleção pelo exemplo"},
          {Kind::Item, "auto_brushes", "tools_learn", "Auto brushes", "Brushes automáticos"},
          {Kind::Item, "auto_brush_grid", "tools_learn", "Auto brush grid...", "Grade de brushes automáticos..."},
@@ -61,7 +74,13 @@ index bb0810e..5ff80e2 100644
  
          // Tools > Brushes
          {Kind::Item, "water_brush", "tools_brushes", "River Brush", "Pincel de rio"},
-@@ -274,6 +278,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "raise_plateau", "tools_brushes", "Raise as Plateau...", "Elevar como platô..."},
+         {Kind::Item, "waterfall_tool", "tools_brushes", "Waterfall...", "Cachoeira..."},
+-        {Kind::Item, "generate_with_mountain", "tools_generate", "Generate with mountain", "Gerar com montanha"},
+         {Kind::Item, "mirror_painting", "tools_brushes", "Symmetry Painting", "Pintura simétrica"},
+         {Kind::Item, "smooth_ground_edges", "tools_brushes", "Smooth Ground Edges...", "Suavizar bordas do chão..."},
+         {Kind::Item, "smart_auto_border", "tools_brushes", "Smart Auto Border...", "Borda automática inteligente..."},
+@@ -277,6 +281,7 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "item_names_pt", "tools_settings", "Item names in pt-BR", "Nomes dos itens em português"},
          {Kind::Item, "done_sound", "tools_settings", "Sound when done", "Som ao terminar"},
          {Kind::Item, "zone_grid", "tools_settings", "Show the grid while generating", "Mostrar a grade ao gerar"},
@@ -70,10 +89,10 @@ index bb0810e..5ff80e2 100644
          {Kind::Menu, "menu_language", "tools_settings", "Menu language", "Idioma dos menus"},
          {Kind::Item, "menu_lang_en", "menu_language", "English", "English"},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
-index 63a58ab..45bf92c 100644
+index abe2186..dd9d17c 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
-@@ -117,6 +117,10 @@ const Command commands[] = {
+@@ -120,6 +120,10 @@ const Command commands[] = {
      {"plan_hunt_route", "Plan Hunt Route", "Tools", "", "editor"},
      {"test_hunt_preview", "Test Hunt in Preview", "Tools", "", "editor"},
      {"quest_lore", "Quest and Lore", "Tools", "", "editor"},
@@ -85,10 +104,10 @@ index 63a58ab..45bf92c 100644
      {"backup_history", "Backup History", "Tools", "", "editor"},
      {"import_map_here", "Import Map into This Map", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
-index d9f7963..9969346 100644
+index 29913d6..e74ab66 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1559,6 +1559,20 @@ public:
+@@ -1572,6 +1572,20 @@ public:
      Q_INVOKABLE QVariantMap cindersQuestPreview(const QVariantMap &form);
      Q_INVOKABLE QVariantMap cindersQuestConfirm();
      Q_INVOKABLE void cindersQuestCancel();
@@ -110,7 +129,7 @@ index d9f7963..9969346 100644
      // 1 Beautiful, 2 Mountain; one undo step, bordered again
      Q_INVOKABLE QVariantMap cindersArtisanBorders(int mode, int seed);
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
-index 8febce2..a5427e8 100644
+index a92b078..4a39989 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
 @@ -102,6 +102,7 @@
@@ -119,8 +138,8 @@ index 8febce2..a5427e8 100644
  #include "cindersquestgen.h"
 +#include "cindersai.h"
  #include "cinderslintfix.h"
- #ifdef CINDERS_QT_SLOTS_PUSHED
- #pragma pop_macro("slots")
+ #include "cinderssmartborder.h"
+ #include "cindersoptborder.h"
 diff --git a/editor/map/mapview_cindersai.cpp b/editor/map/mapview_cindersai.cpp
 new file mode 100644
 index 0000000..800ac27
@@ -862,7 +881,7 @@ index a7e53f9..fb947bb 100644
 +    return result;
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
-index 2563e72..e1fb871 100644
+index d8984e8..7898872 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
 @@ -438,6 +438,7 @@ DmeWindow {
@@ -871,9 +890,9 @@ index 2563e72..e1fb871 100644
          cindersQuestDialog: cindersQuestDialog
 +        cindersAiDialog: cindersAiDialog
          cindersWaterfallDialog: cindersWaterfallDialog
-         cindersBackupsDialog: cindersBackupsDialog
-         cindersMapImportDialog: cindersMapImportDialog
-@@ -2203,6 +2204,21 @@ DmeWindow {
+         cindersHuntPatternDialog: cindersHuntPatternDialog
+         cindersOptBorderDialog: cindersOptBorderDialog
+@@ -2206,6 +2207,21 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment(), host: cindersQuestLoader})
          onLoadFailed: message => app.showToast(message)
      }
@@ -896,7 +915,7 @@ index 2563e72..e1fb871 100644
      QtObject {
          id: cindersWaterfallDialog
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
-index 0dec856..8e8dc93 100644
+index 9de44ca..dd0abec 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
 @@ -92,6 +92,7 @@ DmeMenuBar {
@@ -905,9 +924,9 @@ index 0dec856..8e8dc93 100644
      property var cindersQuestDialog // O941
 +    property var cindersAiDialog // O960
      property var cindersWaterfallDialog // O943
-     property var cindersBackupsDialog // O956
-     property var cindersMapImportDialog // O956
-@@ -1089,6 +1090,21 @@ DmeMenuBar {
+     property var cindersHuntPatternDialog // O958
+     property var cindersOptBorderDialog // O958
+@@ -1092,6 +1093,21 @@ DmeMenuBar {
                  enabled: Backend.otbmReader.loaded && menuBar.cindersMapImportDialog !== null && menuBar.cindersMapImportDialog !== undefined
                  onTriggered: menuBar.cindersMapImportDialog.open()
              }
@@ -929,7 +948,7 @@ index 0dec856..8e8dc93 100644
              // Cinders of Chaos (O937): town structures and dungeon styles for the selection's box
              Action {
                  id: hotkeyAction_cinders_town_builder
-@@ -1382,6 +1398,14 @@ DmeMenuBar {
+@@ -1394,6 +1410,14 @@ DmeMenuBar {
                  enabled: menuBar.cindersDoodadGridDialog !== null && menuBar.cindersDoodadGridDialog !== undefined
                  onTriggered: menuBar.cindersDoodadGridDialog.open()
              }
@@ -944,7 +963,7 @@ index 0dec856..8e8dc93 100644
          }
          DmeMenu {
              title: menuBar.mt("tools_brushes")
-@@ -1706,6 +1730,14 @@ DmeMenuBar {
+@@ -1735,6 +1759,14 @@ DmeMenuBar {
                  checked: cindersMoreSettings.progressGrid
                  onTriggered: cindersMoreSettings.progressGrid = !cindersMoreSettings.progressGrid
              }

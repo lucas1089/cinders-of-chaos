@@ -1,32 +1,5 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Cinders of Chaos <noreply@cindersofchaos.com>
-Date: Thu, 10 Dec 2026 12:00:00 +0000
-Subject: [PATCH 1/1] Hunt layout pattern
-
-Tools > Hunts > Hunt Layout Pattern... (O958, cindershuntpattern.h):
-the selection laid out as a hunt corridor, a natural cluster or a
-tactical route with pockets and cover. Walkable cells take the floor
-ground, wall cells the wall ground (none keeps them), cover cells the
-cover item. Preview marks every cell by its role; Apply lays it in one
-undo step and keeps the spawn spots marked for the spawn tools.
----
- CMakeLists.txt                                    |   2 +
- cmake/QmlFiles.cmake                              |   2 +
- editor/core/cindersmenus.h                        |   1 +
- editor/core/hotkeysettings.cpp                    |   1 +
- editor/map/mapview.h                              |   5 ++
- editor/map/mapview_cinders_p.h                    |   1 +
- editor/map/mapview_cindershuntpattern.cpp         | 163 +++++++++++++++++++++++++++++++++++++++++++++++++++
- editor/qml/EditorScene.qml                        |  15 +++++
- editor/qml/components/MainMenuBar.qml             |  10 ++++
- editor/qml/dialogs/CindersHuntPatternDialog.qml   | 195 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
- editor/qml/tools/CindersHuntPatternDialogTool.qml |  10 ++++
- 11 files changed, 405 insertions(+)
- create mode 100644 editor/map/mapview_cindershuntpattern.cpp
- create mode 100644 editor/qml/dialogs/CindersHuntPatternDialog.qml
- create mode 100644 editor/qml/tools/CindersHuntPatternDialogTool.qml
-
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index fa2ee36..ee5287e 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -250,6 +250,7 @@ add_executable(DewralMapEditor
@@ -34,18 +7,19 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/map/mapview_cinderssmartborder.cpp
      editor/map/mapview_cinderserosion.cpp
 +    editor/map/mapview_cindershuntpattern.cpp
-     editor/map/mapview_cindersartisan.cpp
-     editor/map/mapview_cindersorganize.cpp
-     editor/map/mapview_cindersvariety.cpp
+     editor/map/mapview_cindersbackups.cpp
+     editor/map/mapview_cindersmapimport.cpp
+     editor/map/mapview_cindersautolearn.cpp
 @@ -349,6 +350,7 @@ add_executable(DewralMapEditor
      editor/core/cinderssmartborder.h
      editor/core/cindersoptborder.h
      editor/core/cinderserosion.h
 +    editor/core/cindershuntpattern.h
-     editor/core/cindersartisan.h
-     editor/core/cindersorganize.h
-     editor/core/cindersvariety.h
+     editor/core/cinderslayout.h
+     editor/core/cindersholefill.h
+     editor/core/cinderstown.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 688a74c..8deca6c 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
 @@ -123,6 +123,7 @@ set(DME_QML_FILES
@@ -55,27 +29,29 @@ diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
 +    editor/qml/dialogs/CindersHuntPatternDialog.qml
      editor/qml/dialogs/CindersOptBorderDialog.qml
      editor/qml/dialogs/CindersSmartBorderDialog.qml
-     editor/qml/dialogs/CindersConceptSaveDialog.qml
+     editor/qml/dialogs/CindersBackupsDialog.qml
 @@ -259,6 +260,7 @@ set(DME_QML_FILES
-     editor/qml/tools/CindersTownDialogTool.qml
-     editor/qml/tools/CindersQuestDialogTool.qml
-     editor/qml/tools/CindersWaterfallDialogTool.qml
+     editor/qml/tools/CindersDoodadGridDialogTool.qml
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
 +    editor/qml/tools/CindersHuntPatternDialogTool.qml
      editor/qml/tools/CindersOptBorderDialogTool.qml
      editor/qml/tools/CindersSmartBorderDialogTool.qml
-     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersTownDialogTool.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index f5b87ed..74ed175 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
 @@ -198,6 +198,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "generate_in_zone", "tools_hunts", "Generate in hunt zone", "Gerar na zona de caça"},
          {Kind::Item, "extract_hunts", "tools_hunts", "Extract hunt to template...", "Extrair hunt para modelo..."},
          {Kind::Item, "fill_hunts", "tools_hunts", "Fill all hunts with monsters", "Preencher todas as hunts com monstros"},
-         {Kind::Item, "plan_hunt_route", "tools_hunts", "Plan hunt route", "Planejar rota da hunt"},
 +        {Kind::Item, "hunt_layout_pattern", "tools_hunts", "Hunt Layout Pattern...", "Padrão de layout de hunt..."},
+         {Kind::Item, "plan_hunt_route", "tools_hunts", "Plan hunt route", "Planejar rota da hunt"},
+         {Kind::Item, "test_hunt_preview", "tools_hunts", "Test hunt in preview", "Testar hunt na prévia"},
          {Kind::Item, "quest_lore", "tools_hunts", "Quest and lore...", "Missão e lore..."},
-         {Kind::Sep, "", "tools_hunts", "", ""},
-         {Kind::Item, "edit_spawns_selection", "tools_hunts", "Edit Spawns in Selection...", "Editar spawns na seleção..."},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index e009a52..abe2186 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
 @@ -99,6 +99,7 @@ const Command commands[] = {
@@ -85,11 +61,12 @@ diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
 +    {"hunt_layout_pattern", "Hunt Layout Pattern", "Tools", "", "editor"},
      {"optional_border_picker", "Optional Border Picker", "Tools", "", "editor"},
      {"smart_auto_border", "Smart Auto Border", "Tools", "", "editor"},
-     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+     {"generate_with_mountain", "Generate with mountain", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 801f1c4..aefaaea 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1555,6 +1555,11 @@ public:
+@@ -1586,6 +1586,11 @@ public:
      // eaten side for Bordered
      Q_INVOKABLE QVariantMap cindersErosionTexts() const;
      Q_INVOKABLE QVariantMap cindersOrganizeErosion(const QVariantMap &options);
@@ -102,6 +79,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // selected grounds and decoration swapped for other variants of their brush, borders kept, one undo step
      Q_INVOKABLE QVariantMap cindersVarietyPass(const QVariantMap &options);
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index cc53771..ec5f7b6 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
 @@ -106,6 +106,7 @@
@@ -114,6 +92,7 @@ diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
  #undef CINDERS_QT_SLOTS_PUSHED
 diff --git a/editor/map/mapview_cindershuntpattern.cpp b/editor/map/mapview_cindershuntpattern.cpp
 new file mode 100644
+index 0000000..c1d385f
 --- /dev/null
 +++ b/editor/map/mapview_cindershuntpattern.cpp
 @@ -0,0 +1,163 @@
@@ -281,6 +260,7 @@ new file mode 100644
 +    cindersDropMarks("huntpattern");
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 00b40eb..d8984e8 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
 @@ -439,6 +439,7 @@ DmeWindow {
@@ -290,8 +270,8 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
 +        cindersHuntPatternDialog: cindersHuntPatternDialog
          cindersOptBorderDialog: cindersOptBorderDialog
          cindersSmartBorderDialog: cindersSmartBorderDialog
-         cindersVarietyDialog: cindersVarietyDialog
-@@ -2230,6 +2231,20 @@ DmeWindow {
+         cindersBackupsDialog: cindersBackupsDialog
+@@ -2289,6 +2290,20 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment()})
          onLoadFailed: message => app.showToast(message)
      }
@@ -313,6 +293,7 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
      QtObject {
          id: cindersConceptSave
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index f35445f..9de44ca 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
 @@ -93,6 +93,7 @@ DmeMenuBar {
@@ -322,10 +303,10 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
 +    property var cindersHuntPatternDialog // O958
      property var cindersOptBorderDialog // O958
      property var cindersSmartBorderDialog // O958
-     property var cindersVarietyDialog
-@@ -1147,6 +1148,15 @@ DmeMenuBar {
-                 enabled: Backend.otbmReader.loaded && menuBar.cindersHuntRouteDialog !== null && menuBar.cindersHuntRouteDialog !== undefined
-                 onTriggered: menuBar.cindersHuntRouteDialog.open()
+     property var cindersBackupsDialog // O956
+@@ -1179,6 +1180,15 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded && menuBar.mapView !== null && menuBar.mapView !== undefined
+                 onTriggered: menuBar.mapView.cindersVariantTest()
              }
 +            // Cinders of Chaos (O958): the selection laid out as a hunt corridor, a natural cluster or a tactical route with pockets and cover
 +            Action {
@@ -341,6 +322,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
                  id: hotkeyAction_quest_lore
 diff --git a/editor/qml/dialogs/CindersHuntPatternDialog.qml b/editor/qml/dialogs/CindersHuntPatternDialog.qml
 new file mode 100644
+index 0000000..5a6161f
 --- /dev/null
 +++ b/editor/qml/dialogs/CindersHuntPatternDialog.qml
 @@ -0,0 +1,195 @@
@@ -541,6 +523,7 @@ new file mode 100644
 +}
 diff --git a/editor/qml/tools/CindersHuntPatternDialogTool.qml b/editor/qml/tools/CindersHuntPatternDialogTool.qml
 new file mode 100644
+index 0000000..68743b6
 --- /dev/null
 +++ b/editor/qml/tools/CindersHuntPatternDialogTool.qml
 @@ -0,0 +1,10 @@

@@ -1,31 +1,5 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Cinders of Chaos <noreply@cindersofchaos.com>
-Date: Thu, 10 Dec 2026 12:00:00 +0000
-Subject: [PATCH 1/1] Placement profiles and the mix brush
-
-O958: the palette item menu gets "Placement profile..." (density,
-cluster, noise, anchor, rotation, spacing, weight), kept with the
-palette settings and handed to the map view (cindersplacement.h).
-Ctrl+Click on two or more Doodad cells arms the scatter brush with them
-as a mix. A scatter dab whose set holds an item with a profile places
-by the profiles: anchors read the ground brush names round the
-footprint, turns go through the item's rotate chain. A set with no
-profile keeps the plain scatter of patch 0026.
----
- CMakeLists.txt                                  |   2 +
- cmake/QmlFiles.cmake                            |   1 +
- editor/map/mapview.h                            |  11 ++++
- editor/map/mapview_cinders_p.h                  |   1 +
- editor/map/mapview_cindersplacement.cpp         | 214 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
- editor/map/mapview_cindersstamps.cpp            |   2 +
- editor/qml/PalettePanel.qml                     |  27 ++++++++
- editor/qml/components/CindersPlacementPopup.qml | 110 +++++++++++++++++++++++++++++++++
- editor/qml/components/DoodadPaletteGrid.qml     |   4 ++
- 9 files changed, 372 insertions(+)
- create mode 100644 editor/map/mapview_cindersplacement.cpp
- create mode 100644 editor/qml/components/CindersPlacementPopup.qml
-
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index ee5287e..7c2766d 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -251,6 +251,7 @@ add_executable(DewralMapEditor
@@ -33,18 +7,19 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
      editor/map/mapview_cinderserosion.cpp
      editor/map/mapview_cindershuntpattern.cpp
 +    editor/map/mapview_cindersplacement.cpp
-     editor/map/mapview_cindersartisan.cpp
-     editor/map/mapview_cindersorganize.cpp
-     editor/map/mapview_cindersvariety.cpp
+     editor/map/mapview_cindersbackups.cpp
+     editor/map/mapview_cindersmapimport.cpp
+     editor/map/mapview_cindersautolearn.cpp
 @@ -351,6 +352,7 @@ add_executable(DewralMapEditor
      editor/core/cindersoptborder.h
      editor/core/cinderserosion.h
      editor/core/cindershuntpattern.h
 +    editor/core/cindersplacement.h
-     editor/core/cindersartisan.h
-     editor/core/cindersorganize.h
-     editor/core/cindersvariety.h
+     editor/core/cinderslayout.h
+     editor/core/cindersholefill.h
+     editor/core/cinderstown.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 8deca6c..0de691f 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
 @@ -110,6 +110,7 @@ set(DME_QML_FILES
@@ -56,9 +31,10 @@ diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
      editor/qml/components/CindersHoleFillBar.qml
      editor/qml/components/CindersConceptPopup.qml
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index aefaaea..29913d6 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1560,6 +1560,13 @@ public:
+@@ -1591,6 +1591,13 @@ public:
      Q_INVOKABLE QVariantMap cindersHuntPatternTexts() const;
      Q_INVOKABLE QVariantMap cindersHuntPattern(const QVariantMap &options);
      Q_INVOKABLE void cindersClearHuntPattern();
@@ -72,7 +48,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // Cinders of Chaos: "Variety pass (Passada de variedade)" (editor/core/cindersvariety.h): a seeded share of the
      // selected grounds and decoration swapped for other variants of their brush, borders kept, one undo step
      Q_INVOKABLE QVariantMap cindersVarietyPass(const QVariantMap &options);
-@@ -2117,6 +2124,10 @@ private:
+@@ -2160,6 +2167,10 @@ private:
      void paintStampAt(int cx, int cy);
      bool scatterApplies() const;
      void paintScatterAt(int cx, int cy);
@@ -84,6 +60,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      // O836 follow-up: the sprites of the variant the next click places at the hover tile, cached by stamp, seed state
      // and tile; with withStatus (the GUI thread, on a hover move) the status line names the variant, its turn and mirror;
 diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index ec5f7b6..a92b078 100644
 --- a/editor/map/mapview_cinders_p.h
 +++ b/editor/map/mapview_cinders_p.h
 @@ -107,6 +107,7 @@
@@ -96,6 +73,7 @@ diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
  #undef CINDERS_QT_SLOTS_PUSHED
 diff --git a/editor/map/mapview_cindersplacement.cpp b/editor/map/mapview_cindersplacement.cpp
 new file mode 100644
+index 0000000..68b21af
 --- /dev/null
 +++ b/editor/map/mapview_cindersplacement.cpp
 @@ -0,0 +1,214 @@
@@ -314,6 +292,7 @@ new file mode 100644
 +    return true;
 +}
 diff --git a/editor/map/mapview_cindersstamps.cpp b/editor/map/mapview_cindersstamps.cpp
+index c8a1907..f350789 100644
 --- a/editor/map/mapview_cindersstamps.cpp
 +++ b/editor/map/mapview_cindersstamps.cpp
 @@ -383,6 +383,8 @@ void MapView::paintScatterAt(int cx, int cy)
@@ -326,6 +305,7 @@ diff --git a/editor/map/mapview_cindersstamps.cpp b/editor/map/mapview_cindersst
      if (!plan.ok() || plan.placed.empty()) return;
  
 diff --git a/editor/qml/PalettePanel.qml b/editor/qml/PalettePanel.qml
+index ff0d9a6..446a09f 100644
 --- a/editor/qml/PalettePanel.qml
 +++ b/editor/qml/PalettePanel.qml
 @@ -315,6 +315,20 @@ Rectangle {
@@ -378,6 +358,7 @@ diff --git a/editor/qml/PalettePanel.qml b/editor/qml/PalettePanel.qml
              enabled: palItemMenu.sid > 0
 diff --git a/editor/qml/components/CindersPlacementPopup.qml b/editor/qml/components/CindersPlacementPopup.qml
 new file mode 100644
+index 0000000..63dcc7f
 --- /dev/null
 +++ b/editor/qml/components/CindersPlacementPopup.qml
 @@ -0,0 +1,110 @@
@@ -492,6 +473,7 @@ new file mode 100644
 +    }
 +}
 diff --git a/editor/qml/components/DoodadPaletteGrid.qml b/editor/qml/components/DoodadPaletteGrid.qml
+index 79065aa..573d1bc 100644
 --- a/editor/qml/components/DoodadPaletteGrid.qml
 +++ b/editor/qml/components/DoodadPaletteGrid.qml
 @@ -25,6 +25,8 @@ Item {
