@@ -1,0 +1,29 @@
+diff --git a/editor/qml/components/CindersRoomLibraryPanel.qml b/editor/qml/components/CindersRoomLibraryPanel.qml
+index dfa5cf8..ab1c596 100644
+--- a/editor/qml/components/CindersRoomLibraryPanel.qml
++++ b/editor/qml/components/CindersRoomLibraryPanel.qml
+@@ -359,7 +359,8 @@ Rectangle {
+                 }
+             }
+             Text {
+-                anchors.verticalCenter: parent.verticalCenter
++                height: 24
++                verticalAlignment: Text.AlignVCenter
+                 text: panel.turns * 90 + "°"
+                 color: "#8b949e"
+                 font.pixelSize: 10
+diff --git a/editor/qml/style/DmeCheckBox.qml b/editor/qml/style/DmeCheckBox.qml
+index e864b32..5e9452d 100644
+--- a/editor/qml/style/DmeCheckBox.qml
++++ b/editor/qml/style/DmeCheckBox.qml
+@@ -10,6 +10,10 @@ Item {
+     signal clicked
+     property bool checked: false
+     property string text: ""
++    // Cinders of Chaos: the tooltips of our panels read `hovered` as on a stock CheckBox ("hovered is not defined" before)
++    readonly property bool hovered: hoverWatch.hovered
++
++    HoverHandler { id: hoverWatch }
+ 
+     implicitWidth: controlLoader.item ? controlLoader.item.implicitWidth : 14
+     implicitHeight: controlLoader.item ? controlLoader.item.implicitHeight : 14
