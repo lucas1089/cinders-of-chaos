@@ -2106,6 +2106,22 @@ jobs:
             "$d/t.asan"
           done
 
+
+      - name: Map editor batch E (O955; the cores cut from mapeditor patches 0290-0292 with 0017, 0040, 0054, 0061, 0064, 0075, 0079, 0146 and 0178)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0017-scenario-panel:cindersscenario.h 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0054-auto-brushes-core:cindersautodoodad.h 0061-reach-overlay:cindersreach.h 0064-plateau-raise:cindersplateau.h 0075-safe-spots:cinderssafespot.h 0079-hunt-route:cindershuntroute.h 0146-mountain-core:cindersmountain.h 0178-border-design-core:cindersborderdesign.h 0290-generate-mountain-core:cindersgenmountain.h 0291-hunt-test-core:cindershunttest.h 0292-border-paint-core:cindersborderpaint.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in genmountain hunttest borderpaint; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

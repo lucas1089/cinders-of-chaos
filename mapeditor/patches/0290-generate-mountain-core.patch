@@ -1,0 +1,284 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Generate with mountain core
+
+Generate with mountain, the rules (O955). editor/core/cindersgenmountain.h
+lifts a scenario or full hunt result one floor onto a mountain: the area
+shrunk by a margin (2) is the top, the mountain core of patch 0146 lays the
+rock face, the lip and the ramps by the plateau rule, the houses of a plain
+prompt stay on the ground with one ring round them, the floors above of a
+full hunt go one further up and are cut where no top holds them, and spawns
+move with their tiles (moveDz). Refusals (no floor above, too small, masks
+that do not match) leave the result as it was. Texts in English and pt-BR.
+Tested by mapeditor/tools/genmountain_core_test.cpp; the Qt side is 0293.
+---
+ editor/core/cindersgenmountain.h | 261 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 261 insertions(+)
+
+diff --git a/editor/core/cindersgenmountain.h b/editor/core/cindersgenmountain.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersgenmountain.h
+@@ -0,0 +1,261 @@
++#ifndef CINDERSGENMOUNTAIN_H
++#define CINDERSGENMOUNTAIN_H
++
++// Generate with mountain (Cinders of Chaos, O955, patch 0290): a scenario or a full hunt made by the scenario panel
++// (cindersscenario.h, O824; cindershunt.h, O845) is lifted one floor onto a mountain before it is shown or written.
++// The panel's "With mountain" tick, or Ctrl held on Generate / Preview / Generate Nx, asks for it.
++//
++//  - the footprint: the cells of the area's own floor (dz 0) that hold the area, less the cells the caller keeps on
++//    the ground (the houses of a plain prompt), shrunk by `margin` tiles (Chebyshev) so a ring of the generated
++//    ground stays round the foot
++//  - the mountain: the mountain brush of O883 (cinders_mountain::lay, patch 0146) over the footprint: with ramps it
++//    is the plateau rule of 0064 (stone stairs 3687 / 3688, every walkable top tile reached), with none a mountain to
++//    look at; the cliff faces of pair 83 when the caller passes them
++//  - floor dz 0: the footprint becomes the rock face (its decoration goes up with it), the foot ring takes the foot
++//    pieces under the generated decoration, the stairs and their landing are cleared
++//  - floor dz -1 (new): the generated ground and decoration on the walkable top, the lip and its pieces on the rim
++//  - the result's floors above (a full hunt's plateaus, dz < 0) go one floor further up, each cell kept only where
++//    the new top holds it (the rest is cut and counted); the floors below (caves, dz > 0) stay
++//  - moveDz(): where a spawn or a creature of the area goes: up with the top, up one with an upper floor, or
++//    dropped when its tile became rock or a blocking foot piece
++// Nothing is changed when the mountain is refused (no floor above, too small after the margin, no top ground):
++// raise() works on a copy and swaps it in at the end. The editor writes the lifted result in the same undo step as
++// the area (applyScenario). The same result, mask and options give the same tiles.
++//
++// Header only, plain C++17 on cindersmountain.h (0146), cindersplateau.h (0064) and cindersscenario.h (0017); no Qt.
++// Tested by mapeditor/tools/genmountain_core_test.cpp.
++
++#include "cindersmountain.h"
++#include "cindersscenario.h"
++
++#include <algorithm>
++#include <climits>
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace cinders_genmountain {
++
++namespace cs = cinders_scenario;
++namespace mt = cinders_mountain;
++namespace cp = cinders_plateau;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline Label checkLabel() { return {"With mountain", "Com montanha"}; }
++inline Label menuLabel() { return {"Generate with mountain", "Gerar com montanha"}; }
++inline Label hint()
++{
++    return {"Ctrl+Click Generate also lifts the area one floor onto a mountain.",
++            "Ctrl+Clique em Gerar também ergue a área um andar sobre uma montanha."};
++}
++
++constexpr int kDrop = INT_MIN; // moveDz(): the thing has no tile left
++constexpr int kMinFootprint = 16;
++
++struct Options {
++    int margin = 2;    // 1-8: tiles of generated ground kept round the foot
++    mt::Options mountain; // rock, ramps (default 1 here), foot / lip sets, cliff faces, seed
++    Options() { mountain.ramps = 1; }
++};
++
++struct Lift {
++    bool ok = false;
++    bool ramped = false;
++    int w = 0, h = 0;
++    int footprint = 0;   // cells of the rock face
++    int topWalkable = 0; // walkable cells on the new top
++    int lifted = 0;      // cells written on the new floor dz -1
++    int cut = 0;         // cells of the floors above dropped (no top under them)
++    int movedDecor = 0;  // decoration pieces that went up with the top
++    int droppedDecor = 0; // decoration pieces on the face, the lip or the stairs, gone
++    std::vector<uint8_t> top;   // 1: a walkable top cell (dz 0 things there go to dz -1)
++    std::vector<uint8_t> block; // 1: dz 0 became rock or a blocking foot piece
++    std::vector<uint8_t> upper; // 1: a cell of a floor above that is kept
++    std::vector<std::string> notes;
++
++    // the new dz of a thing (a spawn, a creature) at (x, y) of floor dz; kDrop when its tile is gone
++    int moveDz(int x, int y, int dz) const
++    {
++        if (!ok) return dz;
++        if (x < 0 || y < 0 || x >= w || y >= h) return dz;
++        const size_t i = static_cast<size_t>(y) * w + x;
++        if (dz > 0) return dz;
++        if (dz < 0) return upper[i] ? dz - 1 : kDrop;
++        if (top[i]) return -1;
++        if (block[i]) return kDrop;
++        return 0;
++    }
++
++    std::string summary(bool pt) const
++    {
++        if (!ok) return pt ? "montanha recusada" : "mountain refused";
++        const std::string f = std::to_string(footprint), t = std::to_string(topWalkable);
++        if (pt)
++            return "com montanha: rocha de " + f + " pisos, " + t + " andáveis em cima, " + (ramped ? "com rampa" : "sem rampa")
++                   + (cut > 0 ? ", " + std::to_string(cut) + " pisos dos andares de cima cortados" : std::string());
++        return "with mountain: rock of " + f + " tiles, " + t + " walkable on top, " + (ramped ? "with a ramp" : "no ramp")
++               + (cut > 0 ? ", " + std::to_string(cut) + " tiles of the floors above cut" : std::string());
++    }
++};
++
++namespace detail {
++
++inline bool putId(std::vector<uint16_t> &dst, int id)
++{
++    if (id <= 0 || id > 65535) return false;
++    dst.push_back(static_cast<uint16_t>(id));
++    return true;
++}
++
++// the footprint: in the area, not kept on the ground, every cell within `margin` (Chebyshev) also in it
++inline std::vector<uint8_t> footprint(const std::vector<uint8_t> &in, int w, int h, int margin)
++{
++    std::vector<uint8_t> out(in.size(), 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            bool all = true;
++            for (int dy = -margin; dy <= margin && all; ++dy)
++                for (int dx = -margin; dx <= margin && all; ++dx) {
++                    const int nx = x + dx, ny = y + dy;
++                    all = nx >= 0 && ny >= 0 && nx < w && ny < h && in[static_cast<size_t>(ny) * w + nx];
++                }
++            out[static_cast<size_t>(y) * w + x] = all ? 1 : 0;
++        }
++    return out;
++}
++
++} // namespace detail
++
++// lifts `r` onto a mountain in place; `keep` (w x h or empty): cells that stay on the ground (houses); `walk` (w x h
++// or empty): walkable cells of dz 0 (empty: a cell of the area with no item); zArea: the map floor of dz 0 (-1: not
++// checked). On refusal `r` is unchanged and the notes say why.
++inline Lift raise(cs::Result &r, const std::vector<uint8_t> &keep, const std::vector<uint8_t> &walk, int zArea, const Options &opt)
++{
++    Lift L;
++    L.w = r.width;
++    L.h = r.height;
++    const int w = r.width, h = r.height;
++    const size_t n = static_cast<size_t>(std::max(0, w)) * std::max(0, h);
++    auto refuse = [&](const std::string &why) {
++        L.ok = false;
++        L.notes.push_back(why);
++        return L;
++    };
++    if (!r.ok || n == 0) return refuse("no area to lift");
++    if ((!keep.empty() && keep.size() != n) || (!walk.empty() && walk.size() != n)) return refuse("the masks do not match the area");
++    int f0 = -1, minDz = 0;
++    for (size_t k = 0; k < r.floors.size(); ++k) {
++        if (r.floors[k].cells.size() != n) return refuse("a floor does not match the area");
++        if (r.floors[k].dz == 0) f0 = static_cast<int>(k);
++        minDz = std::min(minDz, r.floors[k].dz);
++    }
++    if (f0 < 0) return refuse("the area has no floor of its own");
++    if (zArea >= 0 && zArea + minDz - 1 < 0)
++        return refuse("floor " + std::to_string(zArea) + " has no room above for the mountain (" + std::to_string(1 - minDz) + " floors)");
++    const int margin = std::clamp(opt.margin, 1, 8);
++    const cs::Floor &base = r.floors[static_cast<size_t>(f0)];
++    std::vector<uint8_t> area(n, 0), floorWalk(n, 0);
++    std::vector<int> ground(n, 0);
++    for (size_t i = 0; i < n; ++i) {
++        const cs::Cell &c = base.cells[i];
++        area[i] = c.kind >= 0 && (keep.empty() || !keep[i]) ? 1 : 0;
++        floorWalk[i] = walk.empty() ? (c.kind >= 0 && c.items.empty()) : walk[i];
++        ground[i] = c.kind >= 0 ? c.ground : 0;
++    }
++    std::vector<uint8_t> mask = detail::footprint(area, w, h, margin);
++    int count = 0;
++    for (uint8_t v : mask) count += v;
++    if (count < kMinFootprint)
++        return refuse("the area is too small for a mountain: " + std::to_string(count) + " tiles after a margin of " + std::to_string(margin)
++                      + " (at least " + std::to_string(kMinFootprint) + ")");
++    mt::Options mo = opt.mountain;
++    mo.top = 0; // the generated ground goes up
++    const mt::Result mr = mt::lay(mask, w, h, floorWalk, ground, mo);
++    if (!mr.ok) {
++        for (const std::string &s : mr.notes) L.notes.push_back(s);
++        return refuse("the mountain brush refused the area");
++    }
++    for (const std::string &s : mr.notes) L.notes.push_back(s);
++    L.ramped = mr.ramped;
++
++    // everything below on a copy, swapped in at the end
++    cs::Result out = r;
++    cs::Floor &f = out.floors[static_cast<size_t>(f0)];
++    cs::Floor up;
++    up.dz = -1;
++    up.cells.assign(n, cs::Cell());
++    L.top.assign(n, 0);
++    L.block.assign(n, 0);
++    L.upper.assign(n, 0);
++    for (size_t i = 0; i < n; ++i) {
++        const cs::Cell orig = base.cells[i];
++        const cp::TileOut &b = mr.tiles.below.cells[i];
++        const cp::TileOut &t = mr.tiles.top.cells[i];
++        if (orig.kind < 0) continue; // outside the area: never written
++        if (b.set) {
++            cs::Cell &c = f.cells[i];
++            if (b.ground > 0 && b.ground <= 65535) c.ground = static_cast<uint16_t>(b.ground);
++            const bool clear = b.clearItems || b.role == cp::RoleFace || b.role == cp::RoleStairs || b.role == cp::RoleLanding
++                               || b.role == cp::RoleNotchSide;
++            std::vector<uint16_t> items;
++            for (int id : b.items) detail::putId(items, id);
++            if (!clear) items.insert(items.end(), orig.items.begin(), orig.items.end());
++            else if (!(t.set && t.walk && t.role == cp::RoleTop)) L.droppedDecor += static_cast<int>(orig.items.size());
++            c.items = std::move(items);
++            if (b.role == cp::RoleFace) ++L.footprint;
++            if (!b.walk) L.block[i] = 1;
++        }
++        if (t.set) {
++            cs::Cell &c = up.cells[i];
++            c.kind = orig.kind;
++            c.path = false;
++            c.ground = t.ground > 0 && t.ground <= 65535 ? static_cast<uint16_t>(t.ground) : orig.ground;
++            for (int id : t.items) detail::putId(c.items, id);
++            if (t.role == cp::RoleTop && t.walk) {
++                c.items.insert(c.items.end(), orig.items.begin(), orig.items.end());
++                L.movedDecor += static_cast<int>(orig.items.size());
++                L.top[i] = 1;
++                ++L.topWalkable;
++            }
++            if (c.ground == 0) {
++                c = cs::Cell();
++                continue;
++            }
++            ++L.lifted;
++        }
++    }
++    // the floors above go one further up, kept over the new top only
++    for (cs::Floor &fl : out.floors) {
++        if (fl.dz >= 0) continue;
++        fl.dz -= 1;
++        for (size_t i = 0; i < n; ++i) {
++            if (fl.cells[i].kind < 0) continue;
++            if (up.cells[i].kind >= 0) {
++                L.upper[i] = 1;
++                continue;
++            }
++            fl.cells[i] = cs::Cell();
++            ++L.cut;
++        }
++    }
++    out.floors.push_back(std::move(up));
++    std::stable_sort(out.floors.begin(), out.floors.end(), [](const cs::Floor &a, const cs::Floor &b) {
++        // dz 0 first (the panel and the variations read floors.front()), then up, then down
++        auto rank = [](int dz) { return dz == 0 ? 0 : (dz < 0 ? 1 - dz : 100 + dz); };
++        return rank(a.dz) < rank(b.dz);
++    });
++    out.tiles += L.lifted - L.cut;
++    L.ok = true;
++    out.log.push_back(L.summary(false) + " (" + L.summary(true) + ")");
++    for (const std::string &s : L.notes) out.log.push_back("mountain: " + s);
++    r = std::move(out);
++    return L;
++}
++
++} // namespace cinders_genmountain
++
++#endif

@@ -307,6 +307,12 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0283 context-menu-rule-tools | The rule tools on the short right-click menu: auto rules, learn sample, fill by example, furnish room, map errors (O839). | None (feature) | n/a |
 | 0284 stamp-preview | The stamp brush shows the next stamp under the cursor with the click's seed (O836). | None (feature) | n/a |
 | 0285 palette-tags-reorder-doodad-cards | User tags of palette items, drag to reorder My Palettes, card and badges on the Doodad grid (O825). | None (feature) | n/a |
+| 0290 generate-mountain-core | Core of Generate with mountain: a scenario or full hunt result lifted one floor onto a mountain by the 0146 core, houses kept on the ground, floors above moved up, spawns moved with their tiles (O955). | None (new header) | n/a |
+| 0291 hunt-test-core | Core of Test hunt in preview: entrance, reach (0061), spawn density, a route and exp an hour (0079), stuck spawns and safe spots (0075), report lines in English and pt-BR (O955). | None (new header) | n/a |
+| 0292 border-paint-core | Core of Design borders without ground: the Border Design pieces (0178) round a region, outer, inner (inverted slots) or both, weighted variants by position, replace of earlier pieces (O955). | None (new header) | n/a |
+| 0293 generate-mountain | The scenario panel's "With mountain" box, Ctrl held on Generate, Tools > Generate > Generate with mountain; the lifted result in the same undo step (O955). | None (feature) | n/a |
+| 0294 hunt-test-preview | "Test" on the V1..Vn bar and Tools > Hunts > Test hunt in preview: report, marks and a walking marker over the preview, nothing written (O955). | None (feature) | n/a |
+| 0295 border-paint | Tools > Brushes > Design borders without ground, Shift+B: the Border Design grid in a paint mode, side, replace, Lay on selection, one undo step (O955). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1536,7 +1542,7 @@ and built our own way; no code of that editor was read. Nothing here calls an ou
 | 8 | Seed on the version, floors badge, +4, dashed outline | missing | done (0189) |
 | 9 | Selection size "29 x 21 SQM" | missing | done (0190) |
 | 10 | Hover label "ID 4608 · deep water", NPC names | name in the status bar (0180), NPC names (0060) | hover label done (0190) |
-| 11 | Border design, New ground / New wall, palette tabs, scenario button, Ctrl+Click generate with mountain | have all but Ctrl+Click (0178, upstream, 0017) | Ctrl+Click not built |
+| 11 | Border design, New ground / New wall, palette tabs, scenario button, Ctrl+Click generate with mountain | have all but Ctrl+Click (0178, upstream, 0017) | Ctrl+Click done (0290, 0293; "Batch E (O955)") |
 | 12 | Background map load with a progress card and Cancel | have (upstream loading overlay) | no change |
 
 **Cores (0188).** `editor/core/cindersvariants.h`: the seeds of 1-16 versions (V1 keeps the panel's seed, +4 goes on
@@ -2108,6 +2114,64 @@ stack of each height, the anchor, the refusals with their first place, locks, th
 `check_patches.sh` applies 0001-0271 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the new row.
 `mapview_cinderswaterfall.cpp` passes `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmllint`
 finds no error in the dialog. **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
+
+## Batch E (O955)
+
+Six patches, 0290-0295: three cores and their Qt sides. Every entry is in the command palette in English and pt-BR.
+
+**Generate with mountain (0290, 0293).** The scenario panel has a "With mountain (Com montanha)" box. Ctrl held on
+Generate, Preview or Generate Nx does the same for one run. Tools > Generate > "Generate with mountain" ticks the box
+and opens the panel. The result of a scenario prompt or a full hunt is lifted one floor before it is kept:
+
+- the area shrunk by a margin of 2 is the top, one floor up; the mountain core of 0146 lays the rock face, the lip
+  and one ramp by the plateau rule, with the cliff pieces of pair 83 when items.otb has them;
+- the walkable top carries the area's decoration; the face and the foot keep the ground floor's;
+- the houses of a plain prompt stay on the ground with one ring round them;
+- the floors above of a full hunt go one further up and are cut where no top holds them; spawns move with their
+  tiles or are dropped;
+- no floor above, an area under 16 tiles after the margin or masks that do not match: the result stays as it was and
+  the log says why.
+
+The preview, the variations and Apply / Confirm show and write the lifted result as any other, so the mountain is in
+the same undo step as the area. Options: `mountainMargin`, `mountainRamps`, `mountainCliff` (stone, earth, none).
+This closes row 11 of "Editor ideas from a video (O902)".
+
+**Test a hunt before Confirm (0291, 0294).** The V1..Vn bar has a "Test (Testar)" button. Tools > Hunts > "Test hunt
+in preview" runs it on any preview shown. A simulated player walks the floor in view of the shown version:
+
+- the entrance: the walkable edge nearest the south middle, else stairs or a ladder, else the first walkable tile;
+- reach from it by the reach core of 0061, over the area's own cells; the tiles round the area come from the map;
+- spawn density per 100 reached tiles: sparse under 2, crowded over 12;
+- a loop of the spawns on the way and an exp-an-hour guess by the hunt route core of 0079; the hunt table has no
+  exp or health, so a monster's numbers are guessed from its level (health 25 + 12 x level, exp 3 x level);
+- stuck spawns and safe spots by the core of 0075.
+
+Five report lines show under the bar, pt-BR on hover, and in the panel's log. The last line is "Ready to confirm." or
+what to look at first. Marks go on the map: entrance green, pockets red, stuck spawns orange, safe spots yellow,
+spawns off the way purple. A marker then walks the route. Nothing is written. The marks go when another version is
+shown, on Confirm, on Discard and when the preview is cleared. A version now keeps its own spawns.
+
+**Design borders without ground (0292, 0295).** Tools > Brushes > "Design borders without ground", Shift+B, opens the
+Border Design grid of New Ground (O884) in a paint mode. Fill the 12 slots, pick a side and press "Lay on selection":
+
+- Both, Outer only ("Só por fora") or Inner only ("Só por dentro"); inner pieces take the inverted slot of the design;
+- the pieces go round the selection of the floor in view as decoration; the grounds stay;
+- variants are picked by weight and map position, so a run gives the same pieces each time;
+- "Replace earlier manual borders" takes the design's earlier pieces off first, so a second run changes nothing;
+- region locks and "Place only on empty tiles" are kept and counted; one undo step.
+
+**Code.** `cindersgenmountain.h` (`raise`, `Lift`), `cindershunttest.h` (`run`, `lines`, `markColour`, `guess`),
+`cindersborderpaint.h` (`plan`, `sideFrom`). Qt side: `mapview_cindersgenmountain.cpp` (`cindersLiftOnMountain`,
+`cindersCtrlHeld`), `mapview_cindershunttest.cpp` (`cindersVariantTest`, signal `cindersHuntTested`),
+`mapview_cindersborderpaint.cpp` (`cindersDesignBorders`); ScenarioDialog, CindersVariantBar and
+CindersBorderDesignDialog; three rows in `cindersmenus.h`, three hotkey rows, three menuBar labels.
+
+**Checked here.** `genmountain_core_test.cpp`, `hunttest_core_test.cpp` and `borderpaint_core_test.cpp` pass with
+`-Werror` on the headers cut from the patches, also under the sanitizers (CI step "Map editor batch E (O955)").
+`check_patches.sh` applies 0001-0295 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the three rows and
+their order. The three new `.cpp` files and the changed `mapview_scenario.cpp` and `mapview_cindersvariants.cpp` pass
+`g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmlformat` parses the changed QML. **Not checked:**
+no full or Windows build, the QML not loaded, not run on a map.
 
 ## Left items of O825, O836 and O839
 

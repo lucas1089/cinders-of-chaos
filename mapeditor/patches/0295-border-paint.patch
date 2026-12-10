@@ -1,0 +1,369 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Design borders without ground
+
+Design borders without ground (O955). Tools > Brushes > "Design borders
+without ground" (Shift+B, English and pt-BR, also in the command palette) opens the
+Border Design grid of New Ground in a paint mode: the 12 slots, a side
+(Both, Outer only, Inner only), "Replace earlier manual borders" and "Lay on
+selection". The pieces go round the selection of the floor in view as
+decoration by the core of 0292; the grounds stay. Region locks and "Place
+only on empty tiles" are kept and counted; one undo step
+(editor/map/mapview_cindersborderpaint.cpp).
+---
+ CMakeLists.txt                                   |   2 +
+ editor/core/cindersmenus.h                       |   1 +
+ editor/core/hotkeysettings.cpp                   |   1 +
+ editor/map/mapview.h                             |   4 +
+ editor/map/mapview_cindersborderpaint.cpp        | 150 +++++++++++++++++++++++
+ editor/qml/components/MainMenuBar.qml            |   8 ++
+ editor/qml/dialogs/CindersBorderDesignDialog.qml |  46 +++++--
+ 7 files changed, 204 insertions(+), 8 deletions(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -261,6 +261,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersvariants.cpp
+     editor/map/mapview_cindersgenmountain.cpp
+     editor/map/mapview_cindershunttest.cpp
++    editor/map/mapview_cindersborderpaint.cpp
+     editor/map/mapview_cinderstilecard.cpp
+     editor/map/mapview_cindersscenewords.cpp
+     editor/map/mapview_cindersshape.cpp
+@@ -362,6 +363,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersvariants.h
+     editor/core/cindersgenmountain.h
+     editor/core/cindershunttest.h
++    editor/core/cindersborderpaint.h
+     editor/core/cinderstilecard.h
+     editor/core/cindersconceptstore.h
+     editor/core/cindershouseprompt.h
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -236,6 +236,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Sep, "", "tools_brushes", "", ""},
+         {Kind::Item, "new_ground", "tools_brushes", "New Ground...", "Novo chão..."},
+         {Kind::Item, "new_wall", "tools_brushes", "New Wall...", "Nova parede..."},
++        {Kind::Item, "design_borders", "tools_brushes", "Design borders without ground", "Desenhar bordas sem chão"},
+         {Kind::Item, "hang_wall_pieces", "tools_brushes", "Hang wall pieces...", "Pendurar nas paredes..."},
+         {Kind::Sep, "", "tools_brushes", "", ""},
+         {Kind::Item, "cinders_empty_only", "tools_brushes", "Place only on empty tiles", "Só em tiles vazios"},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -100,6 +100,7 @@ const Command commands[] = {
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
+     {"waterfall_tool", "Waterfall", "Tools", "", "editor"},
+     {"generate_with_mountain", "Generate with mountain", "Tools", "", "editor"},
++    {"design_borders", "Design Borders without Ground", "Tools", "Shift+B", "editor"},
+     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+     {"smooth_ground_edges", "Smooth Ground Edges", "Tools", "", "editor"},
+     {"light_area", "Light This Area", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1239,6 +1239,10 @@ public:
+     Q_INVOKABLE QVariantMap cindersCaveApply(const QVariantMap &patch, int x, int y, int z);
+     Q_INVOKABLE QVariantMap cindersBorderGrid() const;
+     Q_INVOKABLE QVariantList cindersBorderInvert(const QVariantList &slots) const;
++    // Cinders of Chaos (O955, editor/core/cindersborderpaint.h): Design borders without ground (Shift+B). The design's
++    // pieces go round the selection as decoration, outer, inner (the inverted slots) or both; the grounds stay
++    Q_INVOKABLE QVariantMap cindersBorderPaintTexts() const;
++    Q_INVOKABLE QVariantMap cindersDesignBorders(const QVariantMap &opts);
+     Q_INVOKABLE QVariantMap cindersNewGround(const QVariantMap &form, bool save);
+     Q_INVOKABLE QVariantMap cindersNewWall(const QVariantMap &form, bool save);
+     // O884 follow-up (mapview_cindersfollow.cpp, patch 0185): the done sound (Tools > "Done sound"), View > "Live
+diff --git a/editor/map/mapview_cindersborderpaint.cpp b/editor/map/mapview_cindersborderpaint.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersborderpaint.cpp
+@@ -0,0 +1,150 @@
++// Cinders of Chaos (O955): Design borders without ground (editor/core/cindersborderpaint.h). Tools > Brushes > Design
++// borders without ground, Shift+B, opens the Border Design grid of New Ground (O884) in its paint mode: the 12 slots, a
++// side (both, outer only, inner only) and "Replace earlier manual borders". "Lay on selection" puts the pieces round the
++// selection of the floor in view as decoration, the grounds stay as they are; inner pieces take the inverted slot of
++// the design. Earlier pieces of the same design come off first when Replace is on, so a second run changes nothing.
++// Locked tiles (region locks, O853) and the "only on empty tiles" rule are kept and counted. One undo step.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindersborderpaint.h"
++
++#include <algorithm>
++
++namespace bp = cinders_borderpaint;
++namespace clk = cinders_locks;
++
++namespace {
++
++constexpr int kPaintSide = 256; // the box round the selection, both ways
++
++QString both(const cinders_tile::Label &l)
++{
++    return QString::fromUtf8(l.en) + QStringLiteral(" (") + QString::fromUtf8(l.pt) + QLatin1Char(')');
++}
++
++std::vector<cinders_autodoodad::Variant> slotVariants(const QVariant &list)
++{
++    std::vector<cinders_autodoodad::Variant> out;
++    for (const QVariant &v : list.toList()) {
++        const QVariantMap m = v.toMap();
++        cinders_autodoodad::Variant x;
++        x.id = m.value(QStringLiteral("id")).toInt();
++        x.weight = std::max(0, m.value(QStringLiteral("chance"), 1).toInt());
++        if (x.id > 0) out.push_back(x);
++    }
++    return out;
++}
++
++} // namespace
++
++QVariantMap MapView::cindersBorderPaintTexts() const
++{
++    return {{QStringLiteral("menu"), both(bp::menuLabel())},     {QStringLiteral("side"), both(bp::sideLabel())},
++            {QStringLiteral("both"), both(bp::bothLabel())},     {QStringLiteral("outer"), both(bp::outerLabel())},
++            {QStringLiteral("inner"), both(bp::innerLabel())},   {QStringLiteral("replace"), both(bp::replaceLabel())},
++            {QStringLiteral("lay"), both(bp::layLabel())},       {QStringLiteral("hint"), both(bp::hint())}};
++}
++
++// opts: slots [13 lists of {id, chance}], side ("both" | "outer" | "inner"), replace (true), seed (1)
++QVariantMap MapView::cindersDesignBorders(const QVariantMap &opts)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("Load a map first (abra um mapa)."));
++    const int z = m_navigationController.floor();
++    int sx0 = 0, sy0 = 0, sx1 = 0, sy1 = 0;
++    if (!cindersSelectionBox(z, sx0, sy0, sx1, sy1))
++        return fail(QStringLiteral("Design borders: select the area on the floor in view first (selecione a área antes)."));
++    const int x0 = std::max(0, sx0 - 1), y0 = std::max(0, sy0 - 1);
++    const int x1 = std::min(65535, sx1 + 1), y1 = std::min(65535, sy1 + 1);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kPaintSide || h > kPaintSide)
++        return fail(QStringLiteral("Design borders: the selection spans more than %1 tiles (seleção grande demais).").arg(kPaintSide - 2));
++
++    bp::Options o;
++    o.side = bp::sideFrom(opts.value(QStringLiteral("side"), QStringLiteral("both")).toString().toStdString());
++    o.replace = opts.value(QStringLiteral("replace"), true).toBool();
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, opts.value(QStringLiteral("seed"), 1).toLongLong()));
++    const QVariantList rows = opts.value(QStringLiteral("slots")).toList();
++    for (int s = 1; s < 13 && s < rows.size(); ++s) o.pieces[static_cast<size_t>(s)] = slotVariants(rows[s]);
++
++    bp::Input in;
++    in.w = w;
++    in.h = h;
++    in.x0 = x0;
++    in.y0 = y0;
++    const size_t n = static_cast<size_t>(w) * h;
++    in.region.assign(n, 0);
++    in.locked.assign(n, 0);
++    in.items.assign(n, {});
++    CindersRuleState &st = cindersState();
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const clk::Index locks(st.locks);
++        for (int y = y0; y <= y1; ++y)
++            for (int x = x0; x <= x1; ++x) {
++                const size_t i = static_cast<size_t>(y - y0) * w + (x - x0);
++                in.region[i] = m_selectionController.selected().contains(selKey(x, y, z)) ? 1 : 0;
++                in.locked[i] = locks.locked(x, y, z) ? 1 : 0;
++                if (const OtbmTile *tile = m_otbm->tileAt(x, y, z))
++                    for (size_t k = 0; k < tile->items.size(); ++k)
++                        if (!(k == 0 && (tile->items[k].is_ground || itemCategory(tile->items[k].server_id) == 0)))
++                            in.items[i].push_back(tile->items[k].server_id);
++            }
++    }
++    const bp::Plan p = bp::plan(in, o);
++    QStringList notes;
++    for (const std::string &s : p.notes) notes << QString::fromStdString(s);
++    if (!p.ok)
++        return fail(QStringLiteral("Design borders: %1 (%2) %3")
++                        .arg(QString::fromStdString(p.summary(false)), QString::fromStdString(p.summary(true)), notes.join(QStringLiteral("; "))));
++
++    int changed = 0, kept = 0;
++    {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        cindersKeptBegin();
++        for (const bp::CellPlan &c : p.cells) {
++            const int mx = x0 + c.x, my = y0 + c.y;
++            if (!cindersMayWrite(mx, my, z, 1)) {
++                ++kept;
++                continue;
++            }
++            for (const int id : c.remove) {
++                const OtbmTile *tile = m_otbm->tileAt(mx, my, z);
++                for (int k = tile ? static_cast<int>(tile->items.size()) - 1 : -1; k >= 0; --k)
++                    if (static_cast<int>(tile->items[static_cast<size_t>(k)].server_id) == id) {
++                        m_otbm->removeItemAt(mx, my, z, k);
++                        break;
++                    }
++            }
++            for (const int id : c.add)
++                if (id > 0) placeItemOnFloor(mx, my, z, id);
++            onTileEdited(mx, my, z);
++            ++changed;
++        }
++        cindersEndEdit(save, {});
++        refreshAfterEdit(0);
++    }
++    emit contentUpdated();
++    update();
++    const QString log = QStringLiteral("Design borders: %1 (%2), %3 tiles changed%4. Ctrl+Z undoes.")
++                            .arg(QString::fromStdString(p.summary(false)), QString::fromStdString(p.summary(true)))
++                            .arg(changed)
++                            .arg(notes.isEmpty() ? QString() : QStringLiteral(". Notes: ") + notes.join(QStringLiteral("; ")))
++                        + cindersKeptLine();
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("changed"), changed);
++    result.insert(QStringLiteral("laid"), p.laid);
++    result.insert(QStringLiteral("removed"), p.removed);
++    result.insert(QStringLiteral("locked"), p.locked + kept);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -1440,6 +1440,14 @@ DmeMenuBar {
+                 enabled: menuBar.cindersBorderDesignDialog !== null && menuBar.cindersBorderDesignDialog !== undefined
+                 onTriggered: menuBar.cindersBorderDesignDialog.openMode("wall")
+             }
++            // Cinders of Chaos (O955): the Border Design grid in its paint mode, the pieces laid round the selection
++            Action {
++                id: hotkeyAction_design_borders
++                shortcut: menuBar.commandShortcut("design_borders")
++                text: menuBar.mt("design_borders")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersBorderDesignDialog !== null && menuBar.cindersBorderDesignDialog !== undefined
++                onTriggered: menuBar.cindersBorderDesignDialog.openMode("paint")
++            }
+             // Cinders of Chaos (O884): a decor kit's hangables on the walls of the selected room, one undo step
+             Action {
+                 text: menuBar.mt("hang_wall_pieces")
+diff --git a/editor/qml/dialogs/CindersBorderDesignDialog.qml b/editor/qml/dialogs/CindersBorderDesignDialog.qml
+--- a/editor/qml/dialogs/CindersBorderDesignDialog.qml
++++ b/editor/qml/dialogs/CindersBorderDesignDialog.qml
+@@ -9,18 +9,22 @@ import "../style"
+ // ("4526, 4527:3" = id 4527 three times as often). "Inverted" turns the border inside out (the pieces swap to the
+ // other side and the block is saved as the inner border). New Wall: the horizontal, vertical, corner and pole pieces.
+ // Check lists what is wrong; Save writes the brush into brushes.json through the brush store.
++// O955: the paint mode (Design borders, Shift+B) keeps only the grid: a side (both, outer only, inner only), "Replace
++// earlier manual borders" and "Lay on selection", which puts the pieces round the selection with no ground.
+ DmeDialog {
+     id: dialog
+     required property var mapCtrl
+     property var appCtrl: null
+-    property string mode: "ground" // or "wall"
++    property string mode: "ground" // or "wall", or "paint" (O955)
++    property string paintSide: "both"
++    property var paintTexts: ({})
+     property var grid: ({cells: [], inverted: "Inverted"})
+     property var slotText: ["", "", "", "", "", "", "", "", "", "", "", "", ""]
+     property bool inverted: false
+     property var problems: []
+     property string message: ""
+ 
+-    title: mode === "ground" ? mapCtrl.cindersRuleLabel("newGround") : mapCtrl.cindersRuleLabel("newWall")
++    title: mode === "paint" ? (paintTexts.menu || "Design borders") : mode === "ground" ? mapCtrl.cindersRuleLabel("newGround") : mapCtrl.cindersRuleLabel("newWall")
+     width: 620
+     height: 600
+     movable: true
+@@ -53,8 +57,16 @@ DmeDialog {
+         message = r.success ? (save ? "Saved (Salvo)." : "No problem (Sem problemas).") : (r.error || "");
+         if (r.success && save && appCtrl) appCtrl.showToast(message);
+     }
++    // O955: lay the grid's pieces round the selection, grounds kept
++    function paint() {
++        const r = mapCtrl.cindersDesignBorders({slots: slotText.map(t => ids(t)), side: paintSide, replace: paintReplace.checked, seed: 1});
++        problems = [];
++        message = r.success ? (r.log || "") : (r.error || "");
++        if (r.success && appCtrl) appCtrl.showToast(r.log || "");
++    }
+     function openMode(which) {
+         mode = which || "ground";
++        paintTexts = mapCtrl.cindersBorderPaintTexts();
+         grid = mapCtrl.cindersBorderGrid();
+         problems = [];
+         message = "";
+@@ -69,24 +81,27 @@ DmeDialog {
+             spacing: 6
+             DmeButton { text: dialog.mapCtrl.cindersRuleLabel("newGround"); onClicked: dialog.mode = "ground" }
+             DmeButton { text: dialog.mapCtrl.cindersRuleLabel("newWall"); onClicked: dialog.mode = "wall" }
++            DmeButton { text: dialog.paintTexts.menu || "Design borders"; onClicked: dialog.mode = "paint" }
+         }
+         Column {
+-            visible: dialog.mode === "ground"
++            visible: dialog.mode === "ground" || dialog.mode === "paint"
+             spacing: 4
+             Row {
++                visible: dialog.mode === "ground"
+                 spacing: 6
+                 DmeTextField { id: groundName; width: 200; placeholderText: "Name (Nome)" }
+                 DmeTextField { id: groundItems; width: 230; placeholderText: "Ground ids: 4526, 4527:3 (Chão)" }
+                 DmeSpinBox { id: zorder; from: 0; to: 100000; value: 0; width: 120 }
+             }
+             Row {
++                visible: dialog.mode === "ground"
+                 spacing: 6
+                 CheckBox { id: withBorder; checked: true; text: "With a border (Com borda)" }
+                 DmeTextField { id: borderKey; width: 220; enabled: withBorder.checked; placeholderText: "Border name (Nome da borda)" }
+             }
+-            Text { text: dialog.mapCtrl.cindersRuleLabel("borderDesign"); color: "#c9d1d9"; visible: withBorder.checked }
++            Text { text: dialog.mapCtrl.cindersRuleLabel("borderDesign"); color: "#c9d1d9"; visible: withBorder.checked || dialog.mode === "paint" }
+             Grid {
+-                visible: withBorder.checked
++                visible: withBorder.checked || dialog.mode === "paint"
+                 columns: 5
+                 rows: 4
+                 spacing: 4
+@@ -120,7 +135,7 @@ DmeDialog {
+                 }
+             }
+             Row {
+-                visible: withBorder.checked
++                visible: withBorder.checked || dialog.mode === "paint"
+                 spacing: 6
+                 DmeButton {
+                     text: (dialog.grid.inverted || "Inverted") + (dialog.inverted ? " ✓" : "")
+@@ -132,6 +147,21 @@ DmeDialog {
+                 }
+             }
+         }
++        // O955: the paint mode's side, replace and Lay on selection
++        Column {
++            visible: dialog.mode === "paint"
++            spacing: 4
++            Text { text: dialog.paintTexts.hint || ""; color: "#8b949e"; width: 590; wrapMode: Text.WordWrap }
++            Row {
++                spacing: 6
++                Text { anchors.verticalCenter: parent.verticalCenter; text: dialog.paintTexts.side || "Side"; color: "#c9d1d9" }
++                RadioButton { text: dialog.paintTexts.both || "Both"; checked: dialog.paintSide === "both"; onClicked: dialog.paintSide = "both" }
++                RadioButton { text: dialog.paintTexts.outer || "Outer only"; checked: dialog.paintSide === "outer"; onClicked: dialog.paintSide = "outer" }
++                RadioButton { text: dialog.paintTexts.inner || "Inner only"; checked: dialog.paintSide === "inner"; onClicked: dialog.paintSide = "inner" }
++            }
++            CheckBox { id: paintReplace; checked: true; text: dialog.paintTexts.replace || "Replace earlier manual borders" }
++            DmeButton { objectName: "cindersBorderPaintLay"; variant: "primary"; text: dialog.paintTexts.lay || "Lay on selection"; onClicked: dialog.paint() }
++        }
+         Grid {
+             visible: dialog.mode === "wall"
+             columns: 2
+@@ -155,8 +185,8 @@ DmeDialog {
+         }
+         Row {
+             spacing: 6
+-            DmeButton { text: "Check (Verificar)"; onClicked: dialog.run(false) }
+-            DmeButton { text: "Save (Salvar)"; variant: "primary"; onClicked: dialog.run(true) }
++            DmeButton { visible: dialog.mode !== "paint"; text: "Check (Verificar)"; onClicked: dialog.run(false) }
++            DmeButton { visible: dialog.mode !== "paint"; text: "Save (Salvar)"; variant: "primary"; onClicked: dialog.run(true) }
+             DmeButton { text: "Close"; onClicked: dialog.close() }
+         }
+     }
