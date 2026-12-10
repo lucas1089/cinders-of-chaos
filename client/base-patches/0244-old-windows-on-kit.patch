@@ -907,7 +907,7 @@
 -          anchors.top: prev.top
 -          anchors.right: parent.right
 -          margin-right: 1
-+          anchors.verticalCenter: prev.verticalCenter
++          anchors.verticalCenter: showCompleted.verticalCenter
 +          anchors.right: questContent.right
            !text: tr('0')
 -          font: $var-cip-font
@@ -951,7 +951,7 @@
 -          anchors.top: prev.top
 -          anchors.right: parent.right
 -          margin-right: 1
-+          anchors.verticalCenter: prev.verticalCenter
++          anchors.verticalCenter: showHidden.verticalCenter
 +          anchors.right: questContent.right
            !text: tr('0')
 -          font: $var-cip-font

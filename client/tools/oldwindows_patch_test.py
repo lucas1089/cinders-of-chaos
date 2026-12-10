@@ -13,6 +13,9 @@ Checks on the patch text:
     quest line, openJournal opens game_goals' Journal on the Main Quest after the log hides (its input lock goes),
   * bugreport.lua: the chosen category is the kit row's on state, nothing painted by a $var colour,
   * every tr() key the new windows read has its pt-BR entry,
+  * no anchor cycle in the three new .otui files, nor in the Quest Log with game_chaosdock's column anchors on it (the
+    engine aborts the layout of a widget that waits on itself through its anchors, on any axis: completQuestsValue
+    once centred on prev = completQuestsLabel, whose right side sat on completQuestsValue.left),
 then runs kitColor and openJournal, cut from the patch, in LuaJIT (or Lua 5.3) against fakes. The kit rules of the
 windows (tokens, styles, one kit X, one primary) are held by gen_ui_kit_test.py test_oldwindows_tokens.
 With BASE_TREE=<client source root with 0001-0243 applied> it also applies the patch there and parses the three Lua files.
@@ -195,6 +198,111 @@ check("goals.openJournal('mainquest')" in ql_add, "openJournal opens the Journal
 br_new = '\n'.join(side(secs['modules/game_bugreport/bugreport.lua'], ' +'))
 check('widget:setOn(widget:isFocused())' in br_new, 'bugreport.lua: the chosen category is the row on state')
 check('$var-textlist' not in br_new, 'bugreport.lua: no $var colour painted')
+
+# ---- anchor cycles: UIAnchorLayout lays out first every sibling a widget is anchored to (any edge, any axis; the parent
+# is not waited on) and aborts with "anchor dependency cycle detected" when that chain comes back to the widget
+ANCHOR = re.compile(r'anchors\.(top|bottom|left|right|verticalCenter|horizontalCenter|fill|centerIn):\s*(\w+)')
+
+
+def widget_tree(lines):
+    """the widget tree of an .otui by indentation: node = {'id', 'anchors': {edge: target id}, 'kids': [node]}"""
+    root = {'id': None, 'anchors': {}, 'kids': [], 'ind': -1}
+    stack = [root]
+    for l in lines:
+        st = l.strip()
+        if not st or st.startswith('//'):
+            continue
+        ind = len(l) - len(l.lstrip())
+        while stack[-1]['ind'] >= ind:
+            stack.pop()
+        if re.match(r'^[A-Z]\w*(\s*<\s*\w+)?\s*$', st):  # a widget (or a style) line
+            node = {'id': None, 'anchors': {}, 'kids': [], 'ind': ind}
+            stack[-1]['kids'].append(node)
+            stack.append(node)
+            continue
+        if re.match(r'^[$@!]?[\w.-]+:\s*\|?\s*$', st):  # a state or script block ($mobile:, @onSetup: |)
+            stack.append({'id': None, 'anchors': {}, 'kids': [], 'ind': ind, 'state': True})
+            continue
+        owner = stack[-1]
+        if owner.get('state'):
+            continue
+        m = re.match(r'id:\s*(\w+)$', st)
+        if m:
+            owner['id'] = m.group(1)
+        m = ANCHOR.match(st)
+        if m:
+            owner['anchors'][m.group(1)] = m.group(2)
+    return root
+
+
+def anchor_cycles(root, extra=None):
+    """the anchor cycles among the siblings of every widget; extra = {id: {edge: target id or None}} over the anchors"""
+    found = []
+
+    def walk(node):
+        kids = node['kids']
+        deps = {}
+        for i, k in enumerate(kids):
+            anchors = dict(k['anchors'])
+            for edge, tgt in ((extra or {}).get(k['id']) or {}).items():
+                if tgt is None:
+                    anchors.pop(edge, None)
+                else:
+                    anchors[edge] = tgt
+            ds = set()
+            for tgt in anchors.values():
+                if tgt == 'prev':
+                    if i > 0:
+                        ds.add(i - 1)
+                elif tgt == 'next':
+                    if i + 1 < len(kids):
+                        ds.add(i + 1)
+                elif tgt != 'parent':
+                    ds |= {j for j, o in enumerate(kids) if o['id'] == tgt}
+            deps[i] = ds
+        state = {}
+
+        def visit(i, path):
+            if state.get(i) == 1:
+                cyc = path[path.index(i):] + [i]
+                found.append([kids[j]['id'] or '#%d' % j for j in cyc])
+                return
+            if state.get(i) == 2:
+                return
+            state[i] = 1
+            for j in sorted(deps[i]):
+                visit(j, path + [i])
+            state[i] = 2
+        for i in range(len(kids)):
+            visit(i, [])
+        for k in kids:
+            walk(k)
+    walk(root)
+    return found
+
+
+for f in FILES:
+    if f.endswith('.otui'):
+        cyc = anchor_cycles(widget_tree(side(secs[f], ' +')))
+        check(not cyc, '%s has no anchor cycle: %r' % (f, cyc))
+# the side dock's column anchors over the Quest Log (game_chaosdock/chaosdockcolumn.lua, the col edges of its rules)
+dock = read(os.path.join(CLIENT, 'overlay', 'modules', 'game_chaosdock', 'chaosdockcolumn.lua'))
+qblock = dock[dock.index("['Quest Log']"):]
+qblock = qblock[:qblock.index('\n  } },\n')]
+extra = {}
+for m in re.finditer(r"\{ id = '(\w+)', col = \{([^}]*)\}", qblock):
+    for e in re.finditer(r"\b(top|bottom|left|right) = (?:'(\w+)\.\w+'|false)", m.group(2)):
+        extra.setdefault(m.group(1), {})[e.group(1)] = e.group(2)
+check(len(extra) >= 5, 'dock column anchors of the Quest Log found: %r' % sorted(extra))
+qnew = side(secs['mods/game_questlog/questlog.otui'], ' +')
+cyc = anchor_cycles(widget_tree(qnew), extra)
+check(not cyc, 'questlog.otui in the dock column has no anchor cycle: %r' % cyc)
+# the check itself: the first 0244 form (each count value centred on prev, its label) is found
+bad = [l.replace('showCompleted.verticalCenter', 'prev.verticalCenter').replace('showHidden.verticalCenter',
+                                                                                  'prev.verticalCenter') for l in qnew]
+bad_cyc = anchor_cycles(widget_tree(bad))
+check(any('completQuestsValue' in c for c in bad_cyc) and any('hiddenQuestsValue' in c for c in bad_cyc),
+      'the cycle check finds the old cycles: %r' % bad_cyc)
 
 # ---- pt-BR of every tr() key the new windows read
 ptbr = read(os.path.join(CLIENT, 'overlay', 'modules', 'client_chaos_locale', 'pt_br.lua'))
