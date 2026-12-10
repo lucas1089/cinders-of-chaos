@@ -103,7 +103,8 @@ LeaderboardRow < UIWidget
     color: #e3c04f
     phantom: false
 
-// a place of the podium: the place in its rank colour, the name, the guild (leaderboard.lua showPodium)
+// a place of the podium: the place in its rank colour, the name, the guild; an open place says so (leaderboard.lua
+// showPodium, classpick.lua ClassPick.podiumCard)
 LeaderboardPodiumCard < ChaosKitCard
   width: 196
   height: 46
@@ -146,6 +147,20 @@ LeaderboardPodiumCard < ChaosKitCard
     font: verdana-9px-rounded
     color: #9b8c77
     phantom: true
+
+  // an open place (no row for it yet this week): one muted line in the middle instead of a bare "-" at the top (UI tour)
+  UILabel
+    id: openPlace
+    height: 16
+    anchors.left: place.right
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 6
+    text-align: left
+    font: verdana-11px-rounded
+    color: #9b8c77
+    phantom: true
+    visible: false
 
 // the Class dropdown: drawn as a kit combo box (input well and chevron); the list is LeaderboardClassPopup, a tree that
 // the base combo box cannot draw (header rows, indented ascended classes, tree connectors)

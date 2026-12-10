@@ -89,6 +89,14 @@ eq(pod[1].name, 'X', 'the server podium on any page') eq(pod[2], nil, 'one place
 eq(ClassPick.podium(nil, top, 2)[1], nil, 'page 2 without a podium: none')
 eq(ClassPick.podium({ 5, { name = 'Y' } }, nil, 1)[1].name, 'Y', 'a podium entry that is no table is left out')
 
+-- a podium card: an open place says so, a row shows its name and guild
+eq(ClassPick.podiumCard(nil).empty, true, 'no row: an open place')
+eq(ClassPick.podiumCard(nil).text, 'No one yet', 'the open place text')
+eq(ClassPick.podiumCard({ name = '' }).empty, true, 'a row without a name: open')
+local card = ClassPick.podiumCard({ name = 'A', guild = 'Ash' })
+eq(card.empty, false, 'a row') eq(card.name, 'A', 'its name') eq(card.guild, 'Ash', 'its guild')
+eq(ClassPick.podiumCard({ name = 'A', guild = '' }).guild, nil, 'no guild')
+
 eq(ClassPick.findName(top, ' c '), 3, 'a name in any case, trimmed')
 eq(ClassPick.findName({ { name = 'Abel' }, { name = 'Ab' } }, 'ab'), 2, 'the exact name before a longer one')
 eq(ClassPick.findName(top, 'z'), nil, 'not in the rows')

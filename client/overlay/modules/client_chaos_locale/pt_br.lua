@@ -1349,6 +1349,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Top guild of last week: %s"] = "Melhor guild da semana passada: %s",
   ["You: %s. This week: %s GXP%s."] = "Você: %s. Esta semana: %s GXP%s.",
   [", rank %d of the guilds"] = ", posição %d entre as guilds",
+  ["No one yet"] = "Ninguém ainda",
   ["No guild"] = "Sem guild",
   -- game_guild/guild.otui
   ["Guild"] = "Guild",
@@ -1888,7 +1889,8 @@ ChaosLocaleStrings['pt-BR'] = {
   ["1 floor down"] = "1 andar abaixo",
   ["%d floors down"] = "%d andares abaixo",
   -- game_mapoverlay/mapoverlay.lua
-  ["Panned - Centre button or Home to return"] = "Deslocado - botão Centralizar ou Home para voltar",
+  ["Panned - Centre button or Home to return"] = "Deslocado - Centralizar ou Home volta",
+  ["Shift+wheel: zoom  Ctrl+wheel: opacity"] = "Shift+roda: zoom  Ctrl+roda: opacidade",
   ["Shift+wheel: zoom  Ctrl+wheel: opacity  Shift+mid-drag: pan"] = "Shift+roda: zoom  Ctrl+roda: opacidade  Shift+arrastar com o meio: mover",
   ["No key set. Options > Hotkeys > \"Minimap: Map Overlay\"."] = "Nenhuma tecla definida. Options > Hotkeys > \"Minimap: Map Overlay\".",
   ["Key: %s (change it in Options > Hotkeys > Minimap). While open: Shift+wheel or +/- zoom, Ctrl+wheel opacity, Shift+middle-drag or Shift+arrows pan, Home centres (with chat on: Ctrl+Home and Ctrl+Shift+arrows). Plain clicks and the wheel reach the game map."] = "Tecla: %s (mude em Options > Hotkeys > Minimap). Com a janela aberta: Shift+roda ou +/- para zoom, Ctrl+roda para opacidade, Shift+arrastar com o botão do meio ou Shift+setas para mover, Home centraliza (com o chat ligado: Ctrl+Home e Ctrl+Shift+setas). Cliques e a roda sem tecla vão para o mapa do jogo.",
@@ -2721,6 +2723,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Sells everything in your Loot Bag (bags inside it too). Once every 30 seconds."] = "Vende tudo na sua Loot Bag (inclusive as bolsas dentro dela). Uma vez a cada 30 segundos.",
   ["Last sale: none yet."] = "Última venda: nenhuma ainda.",
   ["Sell items of these rarities"] = "Vender itens destas raridades",
+  ["Also sell my list's items as they drop"] = "Vender também os itens da lista ao caírem",
   ["Also sell the items of my list as they drop from my kills"] = "Vender também os itens da minha lista quando caírem dos meus abates",
   ["Add"] = "Adicionar",
   ["Clear"] = "Limpar",
@@ -3345,7 +3348,6 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Search the wardrobe"] = "Procurar no guarda-roupa",
   -- game_transmog/transmogview.lua
   ["Cannot change its look"] = "Não pode mudar de aparência",
-  ["%s, own look"] = "%s, aparência própria",
   ["  -  remove: free"] = "  -  remover: grátis",
   -- game_unveil/unveil.otui
   ["Unveil"] = "Unveil",

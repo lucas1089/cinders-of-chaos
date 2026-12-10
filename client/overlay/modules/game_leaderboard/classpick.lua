@@ -180,6 +180,20 @@ function ClassPick.podium(podium, rows, page)
   return out
 end
 
+-- what a podium card shows: { name, guild } of its row, or { empty = true, text = ClassPick.OPEN_PLACE } when the place
+-- has nobody yet (the UI tour showed a bare "1 -", "2 -", "3 -" on a new week). guild is nil when the row has none
+-- (leaderboard.lua writes "No guild"). The texts go through tr() where they are shown.
+ClassPick.OPEN_PLACE = 'No one yet'
+
+function ClassPick.podiumCard(r)
+  if type(r) ~= 'table' or r.name == nil or tostring(r.name) == '' then
+    return { empty = true, text = ClassPick.OPEN_PLACE }
+  end
+  local guild = r.guild
+  if guild ~= nil and tostring(guild) == '' then guild = nil end
+  return { empty = false, name = r.name, guild = guild }
+end
+
 -- the row of a list whose name is name (any case, trimmed), else the first that starts with it; returns its index
 function ClassPick.findName(rows, name)
   if type(name) ~= 'string' then return nil end

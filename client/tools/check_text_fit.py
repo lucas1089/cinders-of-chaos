@@ -10,6 +10,8 @@ Checked now:
   OPTION_LABELS table of base patch 0056 but the four top entries, and its pt-BR text (client_chaos_locale/pt_br.lua).
   The "Layout options" entry game_hotbar adds under the last menu entry (hotbar_options.lua): same font and width.
   The four top entries (Controls, Interface, Graphics, Misc.) keep $var-cip-font, a stock sheet not in the repo.
+  UI_TEXTS: texts the UI tour stills showed cut (Auto Seller check box, map overlay strip, Info & Services field
+  placeholder, leaderboard open podium place) against their room; help_rows: the Help search rows' route beside a title.
 
 Usage: python3 client/tools/check_text_fit.py   (Pillow; exit 1 when a text does not fit)
 """
@@ -215,6 +217,71 @@ def trainer_panel(tr):
     return problems
 
 
+TEXT_FONT = 'verdana-11px-rounded'   # ChaosKitLabel, ChaosKitCheckBox, ChaosKitTextEdit
+CAPTION_FONT = 'verdana-9px-rounded'  # ChaosKitCaption on a desktop (verdana-11px-rounded on a phone)
+# Texts the UI tour (960 x 540 and 1280 x 720 stills) showed cut, made shorter: (where, font, English key, text room px).
+UI_TEXTS = (
+    # game_pouches autoseller.otui corpseCheck: the 780 px Loot window, 756 inside, half less 4 is the card, its
+    # padding 8 each side, the box 24 before the text: 334 (the phone window is 900 wide); the sentence is the tooltip
+    ('Auto Seller check box', TEXT_FONT, "Also sell my list's items as they drop", 334),
+    # game_mapoverlay MapOverlayStrip status: 300 px strip less the margins 6 + 4 (desktop caption font) ...
+    ('map overlay strip hint', CAPTION_FONT, 'Shift+wheel: zoom  Ctrl+wheel: opacity', 290),
+    ('map overlay strip panned', CAPTION_FONT, 'Panned - Centre button or Home to return', 290),
+    # ... and the 356 px phone strip in the phone caption font
+    ('map overlay strip hint (phone)', TEXT_FONT, 'Shift+wheel: zoom  Ctrl+wheel: opacity', 346),
+    ('map overlay strip panned (phone)', TEXT_FONT, 'Panned - Centre button or Home to return', 346),
+    # game_chaosinfo text fields: 60 px at the least (chaosinfo.lua fieldWidth), the input's padding 4 each side
+    ('Info & Services field placeholder', TEXT_FONT, 'Name', 52),
+    # game_leaderboard podium card: 196 wide, padding 8 each side, the place 26, margin 6
+    ('leaderboard open podium place', TEXT_FONT, 'No one yet', 148),
+)
+
+
+def ui_texts(tr):
+    """the texts of UI_TEXTS fit their room, English and pt-BR"""
+    problems = []
+    fonts = {}
+    for where, font, key, room in UI_TEXTS:
+        measure = fonts.setdefault(font, load_font(font))
+        for lang in ('en', 'pt-BR'):
+            text = key if lang == 'en' else tr.get(key)
+            if text is None:
+                problems.append('%s: no pt-BR text for "%s"' % (where, key))
+                continue
+            if measure(text) > room:
+                problems.append('%s: "%s" is %d px in %s, the room is %d' % (where, text, measure(text), lang, room))
+    return problems
+
+
+HELP_DATA = os.path.join(CLIENT, 'overlay', 'modules', 'game_helpsearch', 'helpsearch_data.lua')
+HELP_ROW = 690       # a HelpResult row on a phone: 940 px window, 24 padding, the 180 px rail, gap, scroll bar, margins
+HELP_GAP = 16        # margins of the title (10) and between title and where (6)
+
+
+def help_rows(tr):
+    """the Help search rows (game_helpsearch): `where` is as wide as its text (it had a fixed 220 px that cut the start of
+    "Level 10+  |  Character > Passive Tree"); the widest where, with the highest level, beside the longest title, fits
+    the row, English and pt-BR"""
+    problems = []
+    data = open(HELP_DATA, encoding='utf-8').read()
+    menus = re.findall(r'menu = "([^"]*)"', data)
+    levels = [int(v) for v in re.findall(r'level = (\d+)', data)]
+    titles = re.findall(r'title = \{en = "([^"]*)", pt = "([^"]*)"\}', data)
+    if not menus or not levels or not titles:
+        return ['help rows: no menu, level or title found in helpsearch_data.lua']
+    measure = load_font(TEXT_FONT)
+    for lang in ('en', 'pt-BR'):
+        lvl = 'Level %d+' if lang == 'en' else tr.get('Level %d+')
+        if lvl is None:
+            problems.append('help rows: no pt-BR text for "Level %d+"')
+            continue
+        where = max(measure((lvl % max(levels)) + '  |  ' + m) for m in menus)
+        title = max(measure(t[0] if lang == 'en' else t[1]) for t in titles)
+        if where + HELP_GAP + title > HELP_ROW:
+            problems.append('help rows: where %d + title %d px in %s, the row has %d' % (where, title, lang, HELP_ROW))
+    return problems
+
+
 def check():
     problems = []
     patched = subentry_font_in_patches()
@@ -258,6 +325,8 @@ def check():
     problems += forge_tabs(tr)
     problems += bag_panel(tr)
     problems += trainer_panel(tr)
+    problems += ui_texts(tr)
+    problems += help_rows(tr)
     return problems, widest, room
 
 

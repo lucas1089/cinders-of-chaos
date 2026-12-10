@@ -295,7 +295,9 @@ local function updateStrip()
     status:setColor(kit('accent', kit('accent', '#ec8233')))
   else
     msgText = nil
-    setStripText(status, tr('Shift+wheel: zoom  Ctrl+wheel: opacity  Shift+mid-drag: pan'))
+    -- the short hint fits the 300 px strip (UI tour: the whole line was cut at "Shift+mi"); the strip's tooltip has
+    -- every control, pan too (mapoverlay.otui; check_text_fit.py ui_texts holds the width)
+    setStripText(status, tr('Shift+wheel: zoom  Ctrl+wheel: opacity'))
     status:setColor(kit('text.muted', kit('text.muted', '#9b8c77')))
   end
 end

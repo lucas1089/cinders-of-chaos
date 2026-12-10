@@ -10661,6 +10661,33 @@ Workflow for a change: run `ui-tour.yml` on main (before) and again on the branc
 download both artifacts, then `python3 -I tools/ci/ui_compare.py ui-tour-before ui-tour-after compare/`.
 
 
+### Cut texts and missing close X of the tour stills (2026-12-10)
+
+The 960 x 540 and 1280 x 720 stills of a real Linux client showed these; each is fixed at its cause.
+
+- **Auto Seller** (`game_pouches` `autoseller.otui`): the check box sentence was cut at "...from my ki" in the card's 334 px
+  text room of the 780 px Loot window. The box reads "Also sell my list's items as they drop" (pt-BR "Vender também os
+  itens da lista ao caírem"); the whole sentence is its tooltip.
+- **Map overlay strip** (`game_mapoverlay`): the hint line of the 300 px strip was cut at "Shift+mi". It reads
+  "Shift+wheel: zoom  Ctrl+wheel: opacity"; the strip's tooltip names every control, pan too. The pt-BR "Panned" line
+  was shortened the same way ("Deslocado - Centralizar ou Home volta").
+- **Help search** (`game_helpsearch`): `where` had a fixed 220 px and, right-aligned, lost its start ("rel 10+ |
+  Character > Passive Tree"). It is as wide as its text now (`text-horizontal-auto-resize`), the title takes the rest.
+- **Report Player** (`game_antibot`) and **Report a Bug** (`game_bugreport`, base patch 0244): the title's X socket was
+  empty. Both have the kit X (`ChaosKitCloseButton`) besides Cancel and Escape (`gen_ui_kit_test.py`
+  `BATCH9_FORM_DIALOGS`, `test_oldwindows_tokens`).
+- **House page** (`game_chaosinfo`): the Buyer field showed its hint as placeholder, cut ("The character that ...").
+  A text field has a short `placeholder` ("Name") now and keeps the hint as its tooltip (`chaosinfoview_test.lua`).
+- **Transmog equipment rail** (`game_transmog`): "Wands and Rods, own look" was cut. The sub-line is the kind alone
+  while the item shows its own look (the detail says so), "Look: X" otherwise; name and sub-line are cut with "..." to
+  the rail by `ChaosTheme.fitText` (`client_chaos_theme`: `ChaosTheme.elide`, never inside a UTF-8 letter, cut again
+  when the width changes; `chaos_theme_test.lua`), the row's tooltip has both lines whole.
+- **Leaderboard podium** (`game_leaderboard`): an open place showed a bare "1 -". It shows its place in the muted colour
+  and one line "No one yet" ("Ninguém ainda") in the middle (`ClassPick.podiumCard`, `classpick_test.lua`).
+- **Rule:** `client/tools/check_text_fit.py` `UI_TEXTS` measures the shortened texts in their bitmap font against their
+  room, English and pt-BR; `help_rows` holds the widest Help route (highest level, longest menu path) beside the longest
+  title inside the phone row.
+
 ## Right panel edge button (2026-12-08)
 
 Owner 2026-12-08: "coloque um botão no lado direito pra mostrar a barra quando ela estiver escondida", "faça a barra

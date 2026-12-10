@@ -207,6 +207,63 @@ function ChaosTheme.applyFont(widget, role)
   return name ~= nil
 end
 
+-- Text cut to its widget (UI tour, Wardrobe Transmog: "Shields and Spellboo" ended at the rail's edge). elide: the text,
+-- or the most of it that fits `room` px with "..." after it; measure(text) is the pixel width in the widget's font.
+function ChaosTheme.elide(text, room, measure)
+  text = tostring(text or '')
+  room = tonumber(room) or 0
+  if measure(text) <= room then return text end
+  local dots = '...'
+  if measure(dots) > room then return '' end
+  for n = #text - 1, 1, -1 do
+    local b = text:byte(n + 1)
+    if not b or b < 0x80 or b >= 0xC0 then -- never cut inside a UTF-8 letter (pt-BR accents)
+      local cut = text:sub(1, n):gsub('[%s,;:%-]+$', '')
+      if cut ~= '' and measure(cut .. dots) <= room then return cut .. dots end
+    end
+  end
+  return dots
+end
+
+-- fitText: the widget shows `text`, cut with "..." when it is wider than the widget's text room, and cut again when the
+-- widget's width changes; the whole text goes to the tooltip of tipWidget (the widget itself by default; a phantom label
+-- passes its row) while it is cut. The width comes from the widget's font (g_fonts), else from the widget's own
+-- getTextSize. Returns the text shown.
+function ChaosTheme.fitText(widget, text, tipWidget)
+  if not widget then return nil end
+  widget.chaosFitText = tostring(text or '')
+  widget.chaosFitTip = tipWidget or widget
+  local function apply(w)
+    local full = w.chaosFitText or ''
+    local room = w:getWidth()
+    if w.getPaddingLeft then room = room - w:getPaddingLeft() - w:getPaddingRight() end
+    local off = w.getTextOffset and w:getTextOffset()
+    if type(off) == 'table' then room = room - (tonumber(off.x) or 0) end
+    local measure
+    local font = g_fonts and g_fonts.getFont and w.getFont and g_fonts.getFont(w:getFont()) or nil
+    if font and font.calculateTextRectSize then
+      measure = function(t) return font:calculateTextRectSize(t).width end
+    elseif w.getTextSize then
+      measure = function(t) w:setText(t) return w:getTextSize().width end
+    end
+    local shown = full
+    if measure and room > 0 then shown = ChaosTheme.elide(full, room, measure) end
+    w:setText(shown)
+    local tip = w.chaosFitTip
+    if tip and tip.setTooltip then tip:setTooltip(shown ~= full and full or '') end
+    return shown
+  end
+  if not widget.chaosFitHooked then
+    widget.chaosFitHooked = true
+    local before = widget.onGeometryChange
+    widget.onGeometryChange = function(self, old, new)
+      if before then before(self, old, new) end
+      if not old or not new or old.width ~= new.width then apply(self) end
+    end
+  end
+  return apply(widget)
+end
+
 -- the trial body font: true (13 px), a font name of its choices, or false / nil (off, the default). Saved in
 -- g_settings; the Codex uses it from the next page it shows.
 function ChaosTheme.setBodyFont(choice)

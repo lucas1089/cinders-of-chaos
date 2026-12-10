@@ -145,7 +145,10 @@ AutoSellerPanel < UIWidget
       anchors.left: parent.left
       anchors.right: parent.right
       margin-top: 6
-      !text: tr('Also sell the items of my list as they drop from my kills')
+      // the short text fits the card's 334 px text room of the 780 px Loot window (UI tour: the whole sentence was cut
+      // at "...from my ki"); the sentence is the tooltip. check_text_fit.py ui_texts holds the width, en and pt-BR.
+      !text: tr("Also sell my list's items as they drop")
+      !tooltip: tr('Also sell the items of my list as they drop from my kills')
 
     ChaosKitTextEdit
       id: itemEdit

@@ -200,7 +200,7 @@ local function buildRows(page)
         e:setHeight(line:getHeight())
         e:setMaxLength(60)
         if row.hint then e:setTooltip(tr(row.hint)) end
-        if e.setPlaceholder and row.hint then e:setPlaceholder(tr(row.hint)) end
+        if e.setPlaceholder and row.placeholder then e:setPlaceholder(tr(row.placeholder)) end
         fields[row.edit] = e
         used = used + (used > 0 and ROW_SPACING or 0) + fieldWidth
       elseif row.combo then
