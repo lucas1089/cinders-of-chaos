@@ -9905,6 +9905,11 @@ class GuidedIO(CheckIO):
             await bot.walk_to_place(row['place'], self.clock)
             if (bot.helper.pop('walk', None) or {}).get('fallback'):
                 fb = 1
+        prep = row.get('prep')
+        if prep == 'bag':   # live run 2026-12-10: the container tidy peek names an open container: the backpack as container 0
+            await bot.open_bag(await bot.keep_report() or {})
+        elif prep == 'hunt':   # the monster bar's query names a monster in view: a fresh `!tester info` after the short hunt (helper v59 `monster`)
+            await bot.helper_says('info', 'info', TX.HELPER_WAIT)
         key = runner.system_of(name)
         c = runner.cov(bot, key)
         ok0, ref0, tried0 = c['ok'], c['refused'], c['tried']

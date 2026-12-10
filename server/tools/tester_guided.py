@@ -78,6 +78,8 @@ LIMIT_ROW = {
     'closed_battleground_match': (600, 'PVP_BUDGET bg 200 s and the call of 10 testers'),
     'closed_spell_ranks': (900, 'a hunt long enough for SP against the model\'s pace'),
     'closed_spell_use': (900, 'a real hunt with the signature cast'),
+    'closed_spell_formgain': (720, 'six Form variants (FORM_VARIANTS) of FORM_CASTS casts each at the spell\'s own cooldown with the rotation paused, the fresh '
+                                   'mobs and Forms of each variant (about 75 s a variant), the walk to the hunt (150 s)'),
     'closed_spell_seal_pinnacle': (1200, 'the death of a real pinnacle boss'),
     'grouprun': (1500, 'a dungeon or raid run of tester_groupcontent: the content\'s own budget (raid 1200 s) and the walk'),
     'hunt_short': (420, 'the walk to the hunt of its level and a short hunt (SHORT_HUNT)'),
@@ -269,7 +271,18 @@ OPCODE_STATE = {
     'rift': 'answers query only inside a running rift (rift.lua sendHud); the row runs no rift (rift_walk does)',
     'npcTravel': 'answers travel with a text line or a cancel message, never on the opcode (npc_travel.lua)',
     'trainerMeter': 'watch and reset answer only while the bot trains on a dummy (trainer_meter.lua session); dummy_train does that',
+    # live run 2026-12-10: four more windows that answer only in a state the row does not make
+    'altar': 'pick answers only an offer of a lit altar the bot stepped on (altar.lua X.pending; the season mechanic, altar_config.lua enabled = false)',
+    'ashRite': 'deepen, claim, pedlar and buy answer only inside a running Ashen Rite or with its pedlar near (ashrite.lua; ashrite_config.lua enabled = false)',
+    'sessionRecap': 'hello answers only once a login and only with a stored hunt session of an earlier login (2 min or more, away 60 s or more: '
+                    'session_recap_config.lua minSeconds, minAwaySeconds)',
 }
+# live run 2026-12-10: the level a window answers from; a bot under it gets a SKIP with the level, not "no answer" ({opcode name: level}; the
+# test holds each to its config)
+OPCODE_LEVEL = {'waystoneAtlas': 1100}   # waystone_atlas_config.lua minLevel: below it nothing answers (O368)
+# live run 2026-12-10: what a row does before its requests ({opcode name: step}): 'bag' opens the backpack as container 0 (the peek names an
+# open container), 'hunt' a short hunt first and a fresh `!tester info` (the query names a monster in view: tester_scenarios.py "$monster")
+OPCODE_PREP = {'containerTidy': 'bag', 'monsterbar': 'hunt'}
 # O840: the actions a row sends in place of a random pick: the one that always answers (cards.lua answers sync with the cards; seen, toggle
 # and open push only when the deck changed)
 OPCODE_ACTS = {'cardDeck': ('sync',)}
@@ -295,12 +308,15 @@ def opcode_rows(table):
         acts = [a for a in e['actions'] if a not in (e.get('skip') or [])]
         out.append(row('op_' + name, A_UI, 'opens the %s window (opcode %s) and sends %s' % (name, e.get('opcode'), ', '.join(acts[:4]) or 'its actions'),
                        'the server answers an action (the coverage ok count of %s moves)' % ((e.get('systems') or [name])[0]),
-                       ('opcode', name), systems=tuple(e.get('systems') or (name,))))
+                       ('opcode', name), systems=tuple(e.get('systems') or (name,)), level=OPCODE_LEVEL.get(name, 0),
+                       hunt=OPCODE_PREP.get(name) == 'hunt'))
         out[-1]['place'] = scenario_place(table, name)
         if name in OPCODE_ACTS:
             out[-1]['acts'] = tuple(a for a in OPCODE_ACTS[name] if a in e['actions'])
         if name in OPCODE_STATE:
             out[-1]['quiet'] = OPCODE_STATE[name]
+        if name in OPCODE_PREP:
+            out[-1]['prep'] = OPCODE_PREP[name]
     return out
 
 

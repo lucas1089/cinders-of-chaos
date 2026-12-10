@@ -392,6 +392,16 @@ cap.on_answer(b2, ops_['groundLoot']['opcode'], {'action': 'tiles', 'data': {'t'
 cap.run_step(b2, ('op', ops_['groundLoot']['opcode'], 'tip'), {}, snd, None, None)
 eq(sent2[-1][1], {'action': 'tip', 'data': {'p': {'x': 100, 'y': 201, 'z': 7}, 's': 1, 'id': 2160, 'c': 3}},
    'tip: an item of a pile the look was answered with')
+# live run 2026-12-10: the monster bar's query names a monster in view (helper v59 `info.monster`), the container tidy peek the backpack (container 0)
+n_before = len(sent2)
+cap.run_step(b2, ('op', ops_['monsterbar']['opcode'], 'query'), {}, snd, None, None)
+eq(len(sent2), n_before, 'monster bar query: no monster in view, nothing sent, nothing counted')
+b2.helper['info'] = {'cid': 0x10000003, 'monster': 0x40000012}
+cap.run_step(b2, ('op', ops_['monsterbar']['opcode'], 'query'), {}, snd, None, None)
+eq(sent2[-1][1], {'action': 'query', 'data': {'cid': 0x40000012}}, 'monster bar query: the nearest monster, not a tester')
+cap.run_step(b2, ('op', ops_['containerTidy']['opcode'], 'peek'), {}, snd, None, None)
+eq(sent2[-1][1], {'action': 'peek', 'data': {'cid': 0}}, 'container tidy peek: the backpack as container 0')
+ok('skip' in ops_['altar']['silent'], 'altar skip answers nothing by design')
 cap.run_step(b2, ('op', ops_['veiled']['opcode'], 'choose'), {}, snd, None, None)
 cap.on_answer(b2, ops_['veiled']['opcode'], {'action': 'result', 'data': {'ok': False, 'text': 'The item moved'}})
 eq(b2.results.d['coverage']['veiled']['refused'], 0, 'veiled: the expected refusal is not counted refused')

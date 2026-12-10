@@ -6156,6 +6156,12 @@ class LootExplosion(unittest.TestCase):
         self.assertEqual((r.status, 'stayed in the bag' in r.detail), (TX.FAIL, True))
         self.assertIn('BUG loot_explosion', r.bug_line())
 
+    def test_what_the_loot_filter_keeps_stays_in_the_bag(self):   # O869, live run 2026-12-10: the gold and the potions of the test bag stay
+        r = self.go(self.io(mid={'bagItems': 4, 'loose': 2, 'mine': 2}, run={'items': 6, 'expected': 6, 'stays': 4}))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        r = self.go(self.io(mid={'bagItems': 5, 'loose': 1, 'mine': 1}, run={'items': 6, 'expected': 6, 'stays': 4}))
+        self.assertEqual((r.status, 'the loot filter keeps 4' in r.detail), (TX.FAIL, True))
+
     def test_nothing_on_the_ground_is_a_bug(self):
         r = self.go(self.io(mid={'loose': 0, 'mine': 0}))
         self.assertEqual((r.status, 'did not land' in r.detail), (TX.FAIL, True))
@@ -8677,6 +8683,37 @@ class FlayAndAngle(unittest.TestCase):
         self.assertEqual(r.status, TX.SKIP, r.detail)
         self.assertIn('the tool weighs 9.00 oz', r.detail)
         self.assertEqual(io.bought, [])
+
+    def test_a_full_backpack_gets_a_place_before_the_rod(self):   # live run 2026-12-10: the drops were refused, the broker sold nothing
+        full = {'used': 20, 'size': 20, 'gold': 5000, 'pos': {'x': 1, 'y': 1, 'z': 7}, 'rows': [{'i': 3, 'cid': 9, 'k': 'junk', 'w': 10}]}
+        io = ToolIO(helper={'gather state': [fstate(tools=False, water=True, corpse=False), fstate(water=True, d=1, corpse=False),
+                                             fstate(water=True, d=1, corpse=False), fstate(water=True, d=1, corpse=False, tries=11)],
+                            'bag': [full, full, dict(full, used=12)], 'bag wipe': {'wiped': 8, 'topped': 0}})
+        io.shop_items = [{'id': 2580, 'name': 'fishing rod', 'buy': 150}]
+
+        async def no_drop(row, report):
+            return False
+        io.drop = no_drop
+        r = self.angle(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('bag wipe', io.cmds, 'the TEST ONLY wipe when the bot could not drop')
+        self.assertTrue(any('bag wipe' in f for f in r.fallbacks), 'and it is a counted fallback')
+        self.assertEqual(io.bought, [2580])
+
+    def test_a_refused_sale_is_no_lost_tool(self):
+        io = ToolIO(helper={'gather state': fstate(tools=False, water=True, corpse=False), 'bag': {'used': 3, 'size': 20, 'gold': 100, 'rows': []}})
+        io.shop_items = [{'id': 2580, 'name': 'fishing rod', 'buy': 150}]
+
+        async def refused(item_id, amount=1):
+            io.bought.append(item_id)
+            return ['You do not have enough money.']
+        io.buy = refused
+        r = self.angle(io)
+        self.assertEqual((r.status, 'did not sell' in r.detail), (TX.SKIP, True), r.detail)
+        io = ToolIO(helper={'gather state': [fstate(tools=False, water=True, corpse=False), fstate(tools=False, water=True, corpse=False, bank=750)]})
+        io.shop_items = [{'id': 2580, 'name': 'fishing rod', 'buy': 150}]
+        r = self.angle(io)
+        self.assertEqual((r.status, 'gold moved' in r.detail), (TX.FAIL, True), 'paid and no rod: a bug')
 
     def test_the_flay_skips(self):
         self.assertEqual(self.flay(ToolIO()).status, TX.SKIP)
@@ -14071,6 +14108,13 @@ class SpellUpgradesLive(unittest.TestCase):
         self.assertEqual((TX.seal_count(None), TX.seal_count(7), TX.seal_count([1, 2, 3]), TX.seal_count({'waystone': 1, 'rift': 2})), (None, 7, 6, 3))
 
     def test_awaken_check_flow(self):
+        self.awaken_flow(False)
+
+    def test_awaken_check_flow_under_the_form_level(self):   # live run 2026-12-10: the window's pick answered why=level, every step said forms
+        r = self.awaken_flow(True)
+        self.assertTrue(any('spellup pick' in f and 'level' in f for f in r.fallbacks), r.fallbacks)
+
+    def awaken_flow(self, gate):
         st = {'rank': 0, 'f1': 0, 'f2': 0, 'seals': 0, 'slots': [0, 0, 0], 'rank2': 0}
         io = FakeIO()
         costs = (92, 156, 229)
@@ -14089,12 +14133,18 @@ class SpellUpgradesLive(unittest.TestCase):
                 return {'seals': st['seals']}
             if command == 'spellup log':
                 return {'log': [[200, 30, 1.18, 0, 0, 0, 9, 1.1, 30, 5000, 500]]}
+            if command.startswith('spellup pick'):
+                sid = int(command.split()[2])
+                st.setdefault('picks', set()).update({(sid, 1), (sid, 2)})
+                return {'picked': [sid, 20, 1, 1]}
             return {'cleared': True}
 
         async def request(opname, action, data, expect, timeout):
             io.asked.append((opname, action, data))
             sid = data['spell']
             if action == 'pick':
+                if gate:
+                    return {'data': {'ok': False, 'why': 'level', 'need': 40}}
                 st.setdefault('picks', set()).add((sid, data['tier']))
                 return {'data': {'ok': True, 'why': 'first'}}
             if sid not in (200, 201):
@@ -14126,6 +14176,7 @@ class SpellUpgradesLive(unittest.TestCase):
         self.assertEqual(awakes[0], {'spell': 200})
         self.assertIn({'spell': 200, 'slot': 11}, awakes)
         self.assertIn({'spell': 200, 'slot': 1}, awakes)
+        return r
 
     def test_awaken_check_skips(self):
         io = FakeIO(answers={'spellup state': self.state(on=False)})
@@ -14324,6 +14375,29 @@ class SpellUpgradesLive8b(unittest.TestCase):
         st, text = TX.spell_formgain_verdict([{'spell': 'Bolt', 'variants': [base, {'label': 'I-1', 'casts': 6, 'ran': 6, 'row': row}]}])
         self.assertEqual(st, TX.PASS, text)
         self.assertIn('outside the plan', text)
+
+    def test_formgain_pauses_the_rotation_for_the_whole_variant(self):   # live run 2026-12-10: the rotation took the cooldown, two tries ran out
+        io = FakeIO(answers={'spellup state': {'on': True}, 'spellup forms': {'forms': [[200, 'Bolt', 0, ['A']], [201, 'Doom', 0, ['B']]]},
+                             'spellup mana': lambda me: me.mana_paused.append(me.paused) or {'mana': 1}})
+        io.cast_paused, io.paused, io.mana_paused = [], False, []
+        io.class_spells = lambda: [{'name': 'Bolt', 'words': 'exori bolt'}, {'name': 'Doom', 'words': 'exori doom'}]
+        io.rotation_names = lambda: []
+        io.ready_in = lambda name, words: 0.0 if words == 'exori bolt' else None   # Doom: not among the bot's own spells at its level
+
+        def pause(name, on):
+            io.paused = on
+        io.pause_rotation = pause
+
+        async def cast(name, words):
+            io.cast_paused.append((words, io.paused))
+            return True
+        io.cast_words_of = cast
+        run(TX.check_closed_spell_formgain(io, 'Tester Aaa', 'Mystic', 1000))
+        self.assertEqual(len(io.cast_paused), TX.FORM_CASTS * len(TX.FORM_VARIANTS))
+        self.assertTrue(all(w == 'exori bolt' and p for w, p in io.cast_paused), 'only the castable spell, the rotation paused at every cast')
+        self.assertTrue(io.mana_paused and all(io.mana_paused), 'paused between the casts too (the wait and the mana top-up)')
+        self.assertFalse(io.paused, 'the rotation runs again after the check')
+        self.assertIn('closed_spell_formgain', __import__('tester_guided').LIMIT_ROW)
 
     # ---- the wire state
     def wire(self, **over):

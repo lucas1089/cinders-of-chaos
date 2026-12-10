@@ -145,7 +145,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 58
+HELPER_VERSION = 59
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -220,6 +220,20 @@ local function info(player)
 			data.potions["everfull_" .. e.key] = it and it:getClientId() or 0
 		end
 	end
+	-- live run 2026-12-10 (v59): the nearest monster in view, the id the monster bar's query names (game_monsterbar asks for its target)
+	local here, best, bestD = player:getPosition(), nil, nil
+	local okS, seen = pcall(Game.getSpectators, here, false, false, 7, 7, 5, 5)
+	for _, c in ipairs(okS and seen or {}) do
+		local okM, isM = pcall(function() return c:isMonster() and not c:getMaster() end)
+		if okM and isM then
+			local cp = c:getPosition()
+			local d = math.max(math.abs(cp.x - here.x), math.abs(cp.y - here.y))
+			if cp.z == here.z and (not bestD or d < bestD) then
+				best, bestD = c:getId(), d
+			end
+		end
+	end
+	data.monster = best
 	tell(player, "info", data)
 end
 
