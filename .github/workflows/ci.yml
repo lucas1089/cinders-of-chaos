@@ -1589,7 +1589,7 @@ jobs:
       CI_ALL: ${{ github.event_name != 'pull_request' || needs.scope.outputs.checks_all == 'true' }}
       CI_AREAS: ${{ needs.scope.outputs.areas }}
     runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
-    timeout-minutes: 40
+    timeout-minutes: 55  # 31 min on a usual runner; a slow one took 39 and was cut at 40 (2026-12-10)
     steps:
       - uses: actions/checkout@v4
 
