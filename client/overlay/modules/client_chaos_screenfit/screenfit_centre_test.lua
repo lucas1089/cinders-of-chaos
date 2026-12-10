@@ -518,18 +518,61 @@ local function cutWidgets(w)
   return out
 end
 
--- windows that no fit can make low enough at 960 x 540: what would have to give is not one widget the rule can lower
-local TOO_TALL = {
-  -- 700 tall: the dungeon cards of the rail (168 px, a horizontal list), the banner and the six difficulty tiles are
-  -- made smaller only by its $mobile style rules, which a desktop window does not read; game_dungeons needs a short
-  -- screen layout of its own
-  dungeonsWindow = true,
+-- windows that no fit can make low enough at 960 x 540: what would have to give is not one widget the rule can lower.
+-- Empty: game_dungeons (700 tall) was here until it got a short screen layout of its own (OWN_LAYOUT below).
+local TOO_TALL = {}
+
+-- windows that lay themselves out for a short screen from their module's Lua before they show (the general fit cannot
+-- reach the sizes their $mobile rules give, which a desktop window does not read). Each entry returns the window's width
+-- and height for the screen and a function that sets the module's sizes on the fake tree, from the module's pure rules.
+local function findNode(n, id)
+  for _, c in ipairs(n.children) do
+    if c.id == id then return c end
+    local f = findNode(c, id)
+    if f then return f end
+  end
+end
+local OWN_LAYOUT = {
+  -- game_dungeons: DungeonsView.layoutFor picks full / medium / short by the room under the menu bar (dungeons.lua
+  -- fitScreen, on show and on a resize); windowOps and tileOps are what it sets
+  dungeonsWindow = function(rw, rh)
+    if not DungeonsView then dofile(MOD .. 'game_dungeons/dungeonsview.lua') end
+    local V = DungeonsView
+    local key = V.layoutFor(rh, BAR_H)
+    return V.LAYOUTS[key].width, V.LAYOUTS[key].window, function(w)
+      for _, op in ipairs(V.windowOps(key)) do
+        local n = findNode(w, op.id)
+        eq(n ~= nil, true, 'dungeons layout: ' .. op.id .. ' is in the window')
+        if n then
+          if op.height then n.fixedH = op.height end
+          if op.marginTop then n.margin.top = op.marginTop end
+          if op.marginBottom then n.margin.bottom = op.marginBottom end
+          if op.visible ~= nil then n.visible = op.visible end
+        end
+      end
+      local tiles = V.tileOps(key)
+      for _, tile in ipairs(findNode(w, 'difficulties').children) do
+        tile.fixedH = tiles.height
+        local icon = tile.children[1]
+        icon.fixedH, icon.visible, icon.margin.top = tiles.icon.height, tiles.icon.visible, tiles.icon.marginTop
+      end
+    end
+  end,
 }
 
 -- windows that the style places on purpose (an anchor other than centerIn); they must still never sit at the top left
 local function check(spec, rw, rh, isOnline)
   setup(rw, rh, isOnline)
+  local own
+  if OWN_LAYOUT[spec.id] then
+    local width, height, apply = OWN_LAYOUT[spec.id](rw, rh)
+    local copy = {}
+    for k, v in pairs(spec) do copy[k] = v end
+    copy.width, copy.height = width, height
+    spec, own = copy, apply
+  end
   local w = newWindow(spec)
+  if own then own(w) end
   show(w)
   local r = w:getRect()
   local tag = spec.module .. '/' .. tostring(spec.id) .. ' at ' .. rw .. 'x' .. rh

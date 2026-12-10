@@ -59,6 +59,22 @@ local function cell(parent, text, width, color, align)
   return c
 end
 
+-- every row of the limits table inside its box: rows of 20, lower (down to 16) when the window fit of a short screen
+-- lowered the box (PactView.limitRowHeight)
+local LIMIT_SPACING = 1 -- pact.otui limits layout spacing
+local function fitLimitRows()
+  if not window then return end
+  local list = window.limits
+  local rows = list:getChildren()
+  local rowH, cellH = V.limitRowHeight(list:getHeight(), #rows, LIMIT_SPACING)
+  for _, row in ipairs(rows) do
+    if row:getHeight() ~= rowH then row:setHeight(rowH) end
+    for _, c in ipairs(row:getChildren()) do
+      if c:getHeight() ~= cellH then c:setHeight(cellH) end
+    end
+  end
+end
+
 local function fillLimits()
   local head = window.limitsHead
   head:destroyChildren()
@@ -78,6 +94,7 @@ local function fillLimits()
       cell(row, t, COLS[i], color, i == 1 and AlignLeft or nil)
     end
   end
+  fitLimitRows()
 end
 
 local function fillMarks()
@@ -260,6 +277,8 @@ function init()
   if ok and ui then
     window = ui
     pcall(function() modules.game_howitworks.attach(window, 'pact') end) -- game_howitworks: the ? button
+    -- the window fit of a short screen lowers the limits box (client_chaos_screenfit F.PARTS): the rows follow it
+    window.limits.onGeometryChange = safe('limitRows', function() fitLimitRows() end)
     window:hide()
   else
     g_logger.warning('[pact] window not loaded: ' .. tostring(ui))

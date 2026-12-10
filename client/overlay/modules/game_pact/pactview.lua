@@ -167,3 +167,25 @@ function V.perkWidth(rowWidth, spacing)
   return math.max(186, math.floor(free))
 end
 
+
+-- the rows of the limits table in its box (UI tour: seven rows of 20 did not fit the box of 124, the last one, Character
+-- slots, was cut at every screen size). The box is as tall as seven rows of V.LIMIT_ROW; on a short screen the window
+-- fit (client_chaos_screenfit F.PARTS) lowers it, and the rows go down to V.LIMIT_ROW_MIN (the phone's size) so each
+-- still shows. Returns the row height and the cell height for `count` rows with `spacing` px between them.
+V.LIMIT_ROW, V.LIMIT_ROW_MIN, V.LIMIT_CELL = 20, 16, 18
+function V.limitsHeight(count, rowHeight, spacing)
+  count = math.max(0, math.floor(tonumber(count) or 0))
+  if count == 0 then return 0 end
+  return count * (tonumber(rowHeight) or V.LIMIT_ROW) + (count - 1) * (tonumber(spacing) or 0)
+end
+
+function V.limitRowHeight(boxHeight, count, spacing)
+  count = math.max(0, math.floor(tonumber(count) or 0))
+  spacing = tonumber(spacing) or 0
+  local row = V.LIMIT_ROW
+  if count > 0 then
+    local fit = math.floor(((tonumber(boxHeight) or 0) - (count - 1) * spacing) / count)
+    row = math.max(V.LIMIT_ROW_MIN, math.min(V.LIMIT_ROW, fit))
+  end
+  return row, math.min(V.LIMIT_CELL, row)
+end

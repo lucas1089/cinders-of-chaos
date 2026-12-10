@@ -41,6 +41,8 @@ local ART_CLIP = { x = 408, y = 0, width = 148, height = 100 } -- DungeonCardArt
 local ART_CLIP_MOBILE = { x = 423, y = 19, width = 120, height = 62 }
 local railWidthBuilt = nil -- the rail width the cards were fitted to (a new width fits them again)
 local sideTab = 1
+local layoutKey = 'full' -- DungeonsView.LAYOUTS: the sizes the window has now (a short screen: smaller ones)
+local rootHooked = nil -- the root widget whose resize picks the layout again
 
 local function isMobileUI()
   return g_app ~= nil and g_app.isMobile ~= nil and g_app.isMobile() and true or false
@@ -165,6 +167,12 @@ function create()
   setMobilePage(1)
   showSideTab(1)
   hookRailWheel()
+  layoutKey = 'full'
+  local root = g_ui.getRootWidget and g_ui.getRootWidget() or nil
+  if root then
+    connect(root, { onGeometryChange = onRootResize })
+    rootHooked = root
+  end
 
   killCounter = g_ui.loadUI("killcounter", modules.game_interface.getMapPanel())
   killCounter:hide()
@@ -212,8 +220,13 @@ function destroy()
     timeLeftEvent = nil
     timeLeft = 0
 
+    if rootHooked then
+      pcall(disconnect, rootHooked, { onGeometryChange = onRootResize })
+      rootHooked = nil
+    end
     window:destroy()
     window = nil
+    layoutKey = 'full'
   end
 
   if killCounter then
@@ -345,7 +358,7 @@ local function refreshCard(id)
   local info = Dungeons[id]
   local party = card:getChildById('party')
   local partyReq = info and info.req and info.req.party or nil
-  if partyReq ~= nil and not isMobileUI() then
+  if partyReq ~= nil and not isMobileUI() and DungeonsView.cardOps(layoutKey).partyLine then
     party:setText(tr('Party:') .. ' ' .. tostring(partyReq))
     party:setVisible(true)
   else
@@ -422,22 +435,35 @@ function rebuildRail()
   cards = {}
   local mobile = isMobileUI()
   local fullWidth = mobile and 128 or 156
+  -- a short screen: smaller cards (DungeonsView.cardOps; the phone has its $mobile rules)
+  local sizes = not mobile and layoutKey ~= 'full' and DungeonsView.cardOps(layoutKey) or nil
+  local artFull = mobile and ART_CLIP_MOBILE or (sizes and sizes.artClip) or ART_CLIP
   local groups = groupsNow()
   local counts = {}
   for i, group in ipairs(groups) do counts[i] = #group.items end
   -- every group in view when the cards nearly fit (DungeonsView.fitCardWidth): the art cut to the narrower card
   local cardWidth = DungeonsView.fitCardWidth(rail:getWidth(), counts, CARD_GAP, GROUP_GAP, fullWidth)
-  local clip = cardWidth ~= fullWidth and DungeonsView.artClip(mobile and ART_CLIP_MOBILE or ART_CLIP, cardWidth) or nil
+  local clip = cardWidth ~= fullWidth and DungeonsView.artClip(artFull, cardWidth) or (sizes and artFull) or nil
   railWidthBuilt = rail:getWidth()
   for _, group in ipairs(groups) do
     local box = g_ui.createWidget('DungeonGroup', rail)
     box:setWidth(DungeonsView.groupWidth(#group.items, cardWidth, CARD_GAP))
     box:getChildById('heading'):setText(group.title)
     local row = box:getChildById('row')
+    if sizes then
+      box:setHeight(sizes.group)
+      row:setMarginTop(sizes.rowMargin)
+    end
     for _, entry in ipairs(group.items) do
       local card = g_ui.createWidget('DungeonCard', row)
       card:setId('dungeon' .. entry.id)
       cards[entry.id] = card
+      if sizes then
+        card:setHeight(sizes.card)
+        card:getChildById('art'):setHeight(sizes.art)
+        card:getChildById('scrim'):setHeight(sizes.scrim)
+        card:getChildById('boss'):setSize({ width = sizes.boss, height = sizes.boss })
+      end
       fillCard(card, entry, group.key)
       if clip then -- after fillCard: its picture is set first
         card:setWidth(cardWidth)
@@ -456,6 +482,60 @@ function rebuildRail()
   markSelected(selectedDungeonId)
   local bar = ui('dungeonsRailScroll')
   if bar and bar.setValue then bar:setValue(0) end
+end
+
+-- ---------------------------------------------------------------- short screens (DungeonsView.LAYOUTS)
+-- the sizes of a layout on the window's widgets; `full` puts the .otui sizes back
+local function applyLayout(key)
+  if not window then return end
+  for _, op in ipairs(DungeonsView.windowOps(key)) do
+    local w = ui(op.id)
+    if w then
+      if op.height then w:setHeight(op.height) end
+      if op.marginTop then w:setMarginTop(op.marginTop) end
+      if op.marginBottom then w:setMarginBottom(op.marginBottom) end
+      if op.visible ~= nil then w:setVisible(op.visible) end
+      if op.imageClip then w:setImageClip(op.imageClip) end
+    end
+  end
+  local tiles = DungeonsView.tileOps(key)
+  local box = ui('difficulties')
+  for _, tile in ipairs(box and box:getChildren() or {}) do
+    tile:setHeight(tiles.height)
+    local icon = tile:getChildByIndex(1) -- DifficultyIcon: the info text hangs under it
+    if icon then
+      icon:setVisible(tiles.icon.visible)
+      icon:setHeight(tiles.icon.height)
+      icon:setMarginTop(tiles.icon.marginTop)
+    end
+  end
+  window:setHeight(DungeonsView.LAYOUTS[key].window)
+  window:setWidth(DungeonsView.LAYOUTS[key].width)
+  layoutKey = key
+  local rail = ui('dungeonsRail')
+  if rail and rail:getChildCount() > 0 then rebuildRail() end
+  refreshAllCards()
+end
+
+-- the layout the screen has room for: the window's parent (the root) less the menu bar. A phone keeps its $mobile rules.
+function fitScreen()
+  if not window or isMobileUI() then return end
+  local root = window:getParent() or (g_ui.getRootWidget and g_ui.getRootWidget())
+  if not root then return end
+  local barBottom
+  local ok, bar = pcall(function() return root:recursiveGetChildById('chaosMenuBar') end)
+  if ok and bar and bar:isVisible() then
+    local r = bar:getRect()
+    barBottom = r.y + r.height
+  end
+  local key = DungeonsView.layoutFor(root:getHeight(), barBottom)
+  if key ~= layoutKey then applyLayout(key) end
+end
+
+-- the screen changed size: a window that shows takes the layout of the new height now (before client_chaos_screenfit
+-- fits and places it again on its queued event); a hidden one when it opens
+function onRootResize()
+  if window and window:isVisible() then fitScreen() end
 end
 
 -- the filter chips: All and every group that has a card (hidden when there is only one group)
@@ -1270,6 +1350,8 @@ function show()
   if id and id ~= selectedDungeonId and Dungeons[id] then
     selectDungeon(id)
   end
+  -- a short screen: the smaller sizes before it shows, so the window fit finds it whole (DungeonsView.layoutFor)
+  fitScreen()
   refreshAllCards()
   refreshQueueStatus()
   window:show()

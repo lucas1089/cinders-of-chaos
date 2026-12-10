@@ -78,4 +78,40 @@ eq(V.shelfRows({ shelf = { { key = 'x', marks = 1 } } })[1].monthly, false, 'a f
 eq(V.perkWidth(608, 4), 608 - 274 - 16, 'a 640 px window: the perk column grows')
 eq(V.perkWidth(0, 4), 186, 'not laid out yet: the old width')
 eq(V.perkWidth(400, 4), 186, 'never under 186')
+-- the limits table shows every row (UI tour: seven rows of 20 in a box of 124 cut the last one at every screen size)
+local here = (arg and arg[0] and arg[0]:match('^(.*[/\\])') or '')
+local function readAll(path) local f = io.open(path, 'rb') if not f then return nil end local s = f:read('*a') f:close() return s end
+local cfg = readAll(here .. '../../../../server/data/scripts/chaos/pact_config.lua')
+local rows = 7
+if cfg then
+  local order = cfg:match('order%s*=%s*(%b{})')
+  rows = 0
+  for _ in order:gmatch('"[%w_]+"') do rows = rows + 1 end
+end
+eq(rows >= 7, true, 'the server sends a row per limit (' .. rows .. ')')
+local otui = readAll(here .. 'pact.otui')
+local block = otui:match('\n  UIWidget\n    id: limits\n(.-)\n\n  ChaosKitLabelMuted')
+local box = tonumber(block:match('\n    height: (%d+)'))
+local spacing = tonumber(block:match('spacing: (%d+)'))
+local mobileBox = tonumber(block:match('%$mobile:%s*\n%s*height: (%d+)'))
+eq(box >= V.limitsHeight(rows, V.LIMIT_ROW, spacing), true, 'the box holds every row of 20 (' .. box .. ')')
+eq(mobileBox >= V.limitsHeight(rows, V.LIMIT_ROW_MIN, spacing), true, 'the phone box holds every row of 16 (' .. mobileBox .. ')')
+eq(V.limitsHeight(7, 20, 1), 146, 'seven rows of 20 and six gaps')
+eq(V.limitsHeight(0, 20, 1), 0, 'no rows')
+-- rows in their box: 20 when there is room, lower down to 16, never under it
+local rh, ch = V.limitRowHeight(146, 7, 1)
+eq(rh, 20, 'room: rows of 20') eq(ch, 18, 'cells of 18')
+rh, ch = V.limitRowHeight(118, 7, 1)
+eq(rh, 16, 'a lowered box: rows of 16') eq(ch, 16, 'cells of 16')
+eq(V.limitsHeight(7, rh, 1) <= 118, true, 'every row inside the lowered box')
+eq((V.limitRowHeight(130, 7, 1)), 17, 'in between: as tall as the box allows')
+eq((V.limitRowHeight(60, 7, 1)), 16, 'never under 16')
+eq((V.limitRowHeight(146, 3, 1)), 20, 'few rows: never over 20')
+eq((V.limitRowHeight(nil, 7, 1)), 16, 'no size yet: the floor')
+-- the window fit (client_chaos_screenfit F.PARTS) lowers the box no further than seven rows of the floor
+dofile(here .. '../client_chaos_screenfit/fit_logic.lua')
+local partHeight
+for _, e in ipairs(WindowFitLogic.PARTS.pactWindow) do if e.id == 'limits' then partHeight = e.height end end
+eq(partHeight ~= nil, true, 'the fit lists the limits box')
+eq(partHeight >= V.limitsHeight(rows, V.LIMIT_ROW_MIN, spacing), true, 'the fitted box holds every row of 16')
 print('pactview_test: ' .. n .. ' checks OK')

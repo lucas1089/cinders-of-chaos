@@ -109,10 +109,11 @@ F.PARTS = {
   orbExchangeWindow = { { id = 'tradesFrame', height = 50 } },
   -- the rune box and the socket panel are fixed; the spell list on the left stretches
   supportsWindow = { { id = 'details', height = 248 }, { id = 'runesFrame', height = 56 } },
-  -- the plates, the month line and the shelf as on a phone; the limits table keeps its rows; the build list stretches
-  -- and keeps most of one row (it scrolls)
+  -- the plates, the month line and the shelf as on a phone; the limits table keeps every row, lowered to rows of 16 as on
+  -- a phone (seven rows and their spacing; game_pact PactView.limitRowHeight); the build list stretches and keeps most
+  -- of one row (it scrolls)
   pactWindow = {
-    { id = 'limitsPlate', height = 16 }, { id = 'marksPlate', height = 16 }, { id = 'monthLine', height = 16 },
+    { id = 'limitsPlate', height = 16 }, { id = 'limits', height = 118 }, { id = 'marksPlate', height = 16 }, { id = 'monthLine', height = 16 },
     { id = 'shelf', height = 52 }, { id = 'shelfScroll', height = 52 }, { id = 'buildsPlate', height = 16 },
     { id = 'builds', floor = 30 }, { id = 'buildsScroll', floor = 30 },
   },

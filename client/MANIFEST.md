@@ -7214,11 +7214,10 @@ that shows may end further under the bottom than before, no part under 48 px (or
 did not meet may meet. A try that fails is undone. Fixed controls keep their size. When the screen grows the window and
 its parts get their heights back. A module that sets its own height takes over. The phone keeps its `$mobile` rules.
 **Own lists** (`F.PARTS`, heights from the `$mobile` rules): Orb Exchange (`tradesFrame` 50), Spell Supports (`details`
-248, `runesFrame` 56), Pact (the plates and `monthLine` 16, the shelf 52, the build list down to 30), Rift Atlas
-(`pointsPlate` 30, `nodePanel` 150, the totals list down to 40).
-**Not fitted.** Dungeons (700): its cards, banner and difficulty tiles get small only by `$mobile` style rules.
-`game_dungeons` needs a short screen layout of its own (named in `TOO_TALL` of the test; its title stays on the screen).
-Seen while fitting: the Pact limits table (seven rows of 20 in 124 px) cuts its last rows at any size.
+248, `runesFrame` 56), Pact (the plates and `monthLine` 16, the limits table 118, the shelf 52, the build list down to
+30), Rift Atlas (`pointsPlate` 30, `nodePanel` 150, the totals list down to 40).
+**Own layout.** Dungeons (700): its cards, banner and difficulty tiles got small only by `$mobile` style rules, so no fit
+reached it. `game_dungeons` now lays itself out for the screen (below). `TOO_TALL` of the test is empty.
 **Placement.** A window centred on the root by its style, one with no valid position, and one the fit made lower is placed
 by `C.freePosition` (`centre_logic.lua`): centred in the map panel (else the screen), then moved to the candidate that
 covers least of the menu bar, the portrait and the hotbar (`chaosMenuBar`, `chaosHud`, `chaosHotbar`), nearest the centre
@@ -7229,9 +7228,26 @@ they are: the DPS meter panel is a child of the map panel (a HUD, under every ro
 and VIP list are mini windows of the side panels.
 **Tests.** `fit_logic_test.lua` (targets, shares, verify, floors, the list rows). `screenfit_centre_test.lua` now lays out
 every hub window from its `.otui` tree (style chain, anchors, margins, padding, box layouts, scroll areas) on the fake
-engine: at 960 x 540 every window but Dungeons shows its whole frame and nothing under its bottom; a window that fits
-keeps its height; Boss Spawns step by step and back to its height at 1280 x 720; a synthetic list window and a window of
+engine: at 960 x 540 every window shows its whole frame and nothing under its bottom (Dungeons with the sizes its own
+layout sets, `OWN_LAYOUT` of the test); a window that fits keeps its height; Boss Spawns step by step and back to its height at 1280 x 720; a synthetic list window and a window of
 fixed rows; the HUD rects; the raise. `centre_logic_test.lua` has the free spot cases. Not run in a real client.
+
+**Dungeons on a short screen** (`game_dungeons`). The window is 960 x 700; at 960 x 540 and at 1280 x 720 its queue bar
+and Join ran under the screen edge. `DungeonsView.layoutFor(rootHeight, barBottom)` picks the largest of three layouts
+that fits under the menu bar with the 4 px margins: `full` (700, the `.otui` as written), `medium` (670: banner 52, no
+"Difficulty" heading; 1280 x 720) and `short` (940 x 492: the rail 124 with cards 156 x 104, a 50 px slice of the
+picture, the phone's card fade 28 and boss 44, no party line; banner 40, no header chips, tiles 88 without the icon and
+the text under the name, 4 px margins, the phone's 40 px queue bar; 960 x 540). `dungeons.lua` `fitScreen` sets it from
+Lua (`windowOps`, `tileOps`, `cardOps`) before the window shows and on a resize of the root while it shows (before the
+screenfit hook's queued fit); going back to `full` puts the `.otui` sizes back. The card rail is rebuilt with the
+layout's card size, so `fitCardWidth` and `artClip` work on the smaller slice as before. A phone keeps its `$mobile`
+rules. Tests: `dungeonsview_test.lua` (the choice, `full` against the `.otui`, every card line and tile text inside its
+box), `dungeons_widgets_test.lua` (540, 720 and 900 tall on the fake engine), `screenfit_centre_test.lua`.
+
+**Pact limits table** (`game_pact`). Seven rows of 20 (`pact_config.lua` order) did not fit the 124 px box: Character
+slots was cut at every screen size. The box is 146 (phone 118, rows of 16). When the window fit of a short screen lowers
+it (`F.PARTS` 118), `pact.lua` sets the rows to what the box holds, 20 down to 16, cells 18 down to 16
+(`PactView.limitRowHeight`). `pactview_test.lua` reads the row count from the server config and the box from the `.otui`.
 
 ### Close X (O572)
 
