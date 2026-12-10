@@ -10943,3 +10943,21 @@ Defects seen in the UI tour stills (1280 x 720 and 960 x 540 of a real Linux cli
 - **game_codex:** the filter combo boxes share the bar by their longest option (`CodexView.filterWidths`, test); "Any item level" ran
   under the chevron.
 - **game_collectionlog:** the pity count is 52 px (66 on `$mobile`), the label of the row its tooltip.
+
+### Second run of the tour stills (2026-12-10, 960 x 540)
+
+- **game_helper:** `client_chaos_screenfit` makes the window 480 high under the menu bar, and the Healing tab lost its
+  Auto haste row under the status line (the tabs were fixed panels that filled the content). The six tab panels sit in a
+  scroll area now (`contentScroll` with `contentScrollBar`); `fitTab` in `helper.lua` makes the shown tab as tall as its
+  rows (laid out from a height of 1, so a part that fills the tab holds no old height) and shows the bar only when the tab
+  is taller than its view. Rules in `helper_layout.lua` (`helper_layout_test.lua`, which also holds the tab panels inside
+  the scroll area). The Support panel (`game_helpersupport`) stacks its status line and buttons under the rows.
+- **game_embercache:** the milestone box was 174 px for three rows of 66 + 6: the third row ran under "Daily Sparks this
+  week". The box is 206 (230 on `$mobile`), rows 4 px apart; `cacheview_test.lua` reads both from `embercache.otui`.
+- **game_charms:** the Cells list is a scroll list with its bar (`unlocksScroll`), like Totals; at 960 x 540 the last unlock
+  line ran past the frame. `charmsview_test.lua` holds both lists as scroll lists.
+- **Window ornaments (`client_chaos_theme`):** a window placed flush with a screen edge (DAT Offset Studio on the right of
+  a 960 x 540 screen) had its corner gems cut. A corner piece sticks out only as far as the screen allows
+  (`ChaosTheme.ornamentOverhang`, `chaos_theme_test.lua`); the window keeps its place.
+- **game_passivetree:** a wrapped Info & Bonuses line grows a frame after the list set its scroll range, so the last line
+  was half cut. Each line lays the list out again when its height changes (`calculateStats`).
