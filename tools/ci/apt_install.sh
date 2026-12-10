@@ -21,4 +21,6 @@ for i in 1 2 3 4; do
   sleep 20
 done
 echo "apt: could not install $*" >&2
+grep -h '^\(deb\|URIs\|Suites\|Components\)' /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null >&2 || true
+apt-cache policy "$@" >&2 || true
 exit 1

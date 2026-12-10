@@ -30,7 +30,7 @@ concurrency:
 jobs:
   scope:
     name: CI scope (the jobs a pull request needs, O799)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
     timeout-minutes: 5
     outputs:
       full: ${{ steps.scope.outputs.full }}
@@ -83,7 +83,7 @@ jobs:
     name: Server and client unit tests (Lua 5.3 and LuaJIT, parallel)
     needs: scope
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.server_tests == 'true') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -140,7 +140,7 @@ jobs:
     env:
       CI_ALL: ${{ github.event_name != 'pull_request' || needs.scope.outputs.art_all == 'true' }}
       CI_AREAS: ${{ needs.scope.outputs.areas }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -675,7 +675,7 @@ jobs:
     env:
       CI_ALL: ${{ github.event_name != 'pull_request' || needs.scope.outputs.native_all == 'true' }}
       CI_AREAS: ${{ needs.scope.outputs.areas }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -1588,7 +1588,7 @@ jobs:
     env:
       CI_ALL: ${{ github.event_name != 'pull_request' || needs.scope.outputs.checks_all == 'true' }}
       CI_AREAS: ${{ needs.scope.outputs.areas }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -3633,7 +3633,7 @@ jobs:
     name: Balance models and server audits (spell upgrades, rotations, coverage, map and hunt audits)
     needs: scope
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.models == 'true') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -3934,7 +3934,7 @@ jobs:
     if: >-
       ${{ !cancelled() && (github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository && needs.scope.outputs.live_pair == 'true')) }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
     timeout-minutes: 20  # 5-9 min before O769; the stipple check and the redrawn O735 forms pushed it past 10
     steps:
       - uses: actions/checkout@v4
