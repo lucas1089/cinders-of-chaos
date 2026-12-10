@@ -3435,6 +3435,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/sprites/prune_pair_test.py
 
+      - name: Pair slimming (O954, slim_pair.py on a synthetic pair; orphan and duplicate records out, every thing drawn the same)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/sprites/slim_pair_test.py
+
       - name: Restored art items (O879, restore_art_items.py on a synthetic pair; the 502 ids, keep rows and sums)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/sprites/restore_art_items_test.py
