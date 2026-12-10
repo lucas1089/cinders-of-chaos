@@ -2392,6 +2392,13 @@ jobs:
           python3 -I tools/ci/boss_video_test.py
           shellcheck tools/ci/boss_video.sh
 
+      - name: 'Live tester run (manual workflow live-testers.yml: the systems that ship off named and switched in a run copy only, the report and its secret cuts, the script with a fake testers.py, the workflow rules; shellcheck)'
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I tools/ci/live_switches.py check
+          python3 -I tools/ci/live_testers_test.py
+          shellcheck tools/ci/live_testers.sh
+
       - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks; the sprite pair volumes of --split-things, O901; the encrypted pair in the volumes and --require-pair, O904)'
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/pack_client_test.py
