@@ -34,6 +34,14 @@ L.MIN_W, L.MIN_H = 100, 60 -- a smaller widget that shows is not a window (label
 -- Inventory may raise while its window stays hidden
 L.IGNORE = { howWindow = true, chaosTopBar = true, topBarHub = true, hubWindow = true, notificationPanel = true }
 
+-- HUD pieces some entries show instead of a window: smaller than L.MIN_W x L.MIN_H, yet the entry's picture. The entry
+-- text -> the widget id. The empty Task Tracker is a title and one hint row, 54 px high (UI tour seventh review
+-- 2026-12-10: "showed no window" though the tracker was on the screen)
+L.HUD = {
+  ['Task Tracker'] = 'bestiaryTracker',
+  ['Goal Tracker'] = 'goalsTracker',
+}
+
 -- the stable NAME of every card of client_chaos_topbar/topbar_tree.lua: the module that registers it, with the entry when one
 -- module has more than one card. uitourlogic_test.lua fails when a card of the tree has no NAME here.
 L.NAMES = {
@@ -267,6 +275,20 @@ function L.treeLine(view, st)
     tostring(st.builds or '?'), tostring(st.lastBuildMs or '?'), tostring(st.layers or '?'))
 end
 
+-- why the screen fit (client_chaos_screenfit) did not make a window of the picture lower: one line of its tries
+-- (w.chaosFitTried: target height -> reason), lowest target first; nil when it has none. The 960 x 540 stills showed some
+-- windows over the character plate with no word why (UI tour seventh review 2026-12-10)
+function L.fitLine(view, name, id, tried)
+  if type(tried) ~= 'table' then return nil end
+  local keys = {}
+  for k in pairs(tried) do if tonumber(k) then keys[#keys + 1] = tonumber(k) end end
+  if #keys == 0 then return nil end
+  table.sort(keys)
+  local parts = {}
+  for _, k in ipairs(keys) do parts[#parts + 1] = ('%d: %s'):format(k, tostring(tried[k])) end
+  return ('fit %s/%s %s: %s'):format(tostring(view and view.id or '?'), tostring(name), tostring(id), table.concat(parts, ' | '))
+end
+
 -- the reverse of stillLine (the script's sed rule, kept equal by the test): view, name, width, height or nil
 function L.parseStill(line)
   local view, name, w, h = tostring(line):match('uitour: still ([a-z]+)/([a-z0-9_]+) ([0-9]+)x([0-9]+)')
@@ -275,22 +297,30 @@ function L.parseStill(line)
 end
 
 -- a visible widget counts as a window when it is large enough and not ignored. w = {id, width, height}
-function L.isWindowLike(w)
+-- keep: a set of ids that count whatever their size (the HUD piece of the entry, L.hudSet)
+function L.isWindowLike(w, keep)
   if type(w) ~= 'table' or L.IGNORE[w.id] then return false end
+  if keep and keep[w.id] and (w.width or 0) > 0 and (w.height or 0) > 0 then return true end
   return (w.width or 0) >= L.MIN_W and (w.height or 0) >= L.MIN_H
+end
+
+-- the keep set of an entry for L.diff: its HUD piece, or nil
+function L.hudSet(text)
+  local id = L.HUD[text]
+  return id and { [id] = true } or nil
 end
 
 -- what changed between two snapshots of the visible widgets: {key -> {id, width, height, parent = key of the parent}}. added
 -- and removed hold only the outermost changed windows (a window that shows brings its children with it: the window is the
--- one named, not a panel inside it)
-function L.diff(before, after)
+-- one named, not a panel inside it). keep: ids that count at any size (L.hudSet)
+function L.diff(before, after, keep)
   local function outer(set, other)
     local keys = {}
     for k, w in pairs(set) do
-      if not other[k] and L.isWindowLike(w) then
+      if not other[k] and L.isWindowLike(w, keep) then
         local inner, p, guard = false, w.parent, 0
         while p and set[p] and guard < 64 do
-          if not other[p] and L.isWindowLike(set[p]) then inner = true break end
+          if not other[p] and L.isWindowLike(set[p], keep) then inner = true break end
           p, guard = set[p].parent, guard + 1
         end
         if not inner then keys[#keys + 1] = k end

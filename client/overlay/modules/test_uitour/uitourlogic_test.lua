@@ -106,6 +106,20 @@ local d3 = L.diff(before, small)
 check(#d3.added == 1 and d3.added[1] == 'r/s/w', 'a window inside a new small holder is still found')
 check(#L.diff(before, before).added == 0, 'nothing changed')
 check(not L.isWindowLike({id = 'notificationPanel', width = 300, height = 200}), 'a toast is no window (Inventory showed only one)')
+-- a HUD piece of an entry counts at any size (seventh review: the empty Task Tracker is 210 x 54)
+local hud = {r = before.r, ['r/a'] = before['r/a'], ['r/t'] = wd('bestiaryTracker', 'r', 210, 54)}
+check(#L.diff(before, hud).added == 0, 'a small HUD piece is no window by default')
+local dh = L.diff(before, hud, L.hudSet('Task Tracker'))
+check(#dh.added == 1 and dh.added[1] == 'r/t', 'the Task Tracker HUD counts for its own entry')
+check(L.hudSet('Bank') == nil, 'an entry with no HUD piece has no keep set')
+for text, id in pairs(L.HUD) do
+  check(L.NAMES[text] ~= nil and type(id) == 'string' and id ~= '', 'HUD piece of a named card: ' .. text)
+end
+
+-- the screen fit's tries of a pictured window, lowest target first
+check(L.fitLine({id = 'mobile'}, 'game_riftatlas__rift_atlas', 'riftAtlasWindow', {[494] = 'squeezed: a', [436] = 'under the bottom: b'})
+  == 'fit mobile/game_riftatlas__rift_atlas riftAtlasWindow: 436: under the bottom: b | 494: squeezed: a', 'fit line')
+check(L.fitLine({id = 'mobile'}, 'x', 'w', nil) == nil and L.fitLine({id = 'mobile'}, 'x', 'w', {}) == nil, 'no fit line without tries')
 
 -- timing: the script has time to grab, the watchdog is above the worst tour
 check(L.HOLD_MS >= 1500, 'the window stays long enough for the screen grab')

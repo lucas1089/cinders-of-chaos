@@ -121,6 +121,9 @@ bag.width, bag.height = 178, 400
 widget('UIButton', 'closeButton', bag)
 -- the battle module builds its main window as BattleWindow_1 (BattleClass:configure), the style's battleWindow replaced
 local battle = widget('UIMiniWindow', 'BattleWindow_1', container)
+-- the stock party list (game_party_list) sets PartyWindow on its window, closed until its entry opens it
+local partyWin = widget('UIMiniWindow', 'PartyWindow', container)
+partyWin.visible = false
 local bagDocked = {} -- the calls of game_bagpanel.setDocked (its title bar and tab row: BagPanelCore.dockChrome)
 local bagShown = 0   -- the calls of game_bagpanel.showWindow (the dock turned off)
 
@@ -413,6 +416,13 @@ battle.chaosDockLifted = nil
 battle:setParent(container)
 battle:show(); runEvents()
 eq(battle.visible, false, 'closed by the player: back to the column rule')
+
+-- Party (UI tour seventh review 2026-12-10): the same rule for the stock party list, closed at the start
+eq(D.route('Party'), false, 'party closed in the column: the entry opens it')
+partyWin:show(); runEvents()
+eq(partyWin.visible, true, 'party: asked for, shown'); eq(partyWin.parent, gameRoot, 'party lifted out of the column')
+eq(D.route('Party'), true, 'party: a second press'); runEvents()
+eq(partyWin.visible, false, 'party closed')
 
 -- Skills (V31): open but hidden by the column, the dock takes it without running its entry (which would close it)
 local ranBefore = #ran

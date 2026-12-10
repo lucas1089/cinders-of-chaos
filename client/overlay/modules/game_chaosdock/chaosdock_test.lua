@@ -138,6 +138,8 @@ eq(L.entryHas(L.columnEntry('Battle List'), 'BattleWindow_1'), true, 'Battle Lis
 eq(L.entryHas(L.columnEntry('Battle List'), 'battleWindow'), true, 'Battle List: the style id too')
 eq(L.entryHas(L.columnEntry('Battle List'), 'BattleWindow_2'), false, 'a second battle window is not the entry\'s')
 eq(L.entryHas(L.columnEntry('VIP List'), 'vipWindow'), true, 'VIP')
+eq(L.entryHas(L.columnEntry('Party'), 'PartyWindow'), true, 'Party: the id the stock party list sets (seventh review)')
+eq(L.entryHas(L.columnEntry('Party'), 'partyWindow'), true, 'Party: the style id too')
 eq(L.entryHas(nil, 'vipWindow'), false, 'no entry')
 eq(L.columnEntry('Inventory'), nil, 'a tab entry is no column entry')
 for text in pairs(L.COLUMN_ENTRIES) do eq(L.tabOf(text), nil, text .. ': no tab of its own') end

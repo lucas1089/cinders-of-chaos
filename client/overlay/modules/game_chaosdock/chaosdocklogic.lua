@@ -276,6 +276,9 @@ end
 L.COLUMN_ENTRIES = {
   ['Battle List'] = { 'BattleWindow_1', 'battleWindow' },
   ['VIP List'] = { 'vipWindow' },
+  -- the stock party list (game_party_list) sets PartyWindow on its window, its style says partyWindow (UI tour seventh
+  -- review 2026-12-10: Party showed nothing, the column hid it at once)
+  ['Party'] = { 'PartyWindow', 'partyWindow' },
 }
 
 function L.columnEntry(text)

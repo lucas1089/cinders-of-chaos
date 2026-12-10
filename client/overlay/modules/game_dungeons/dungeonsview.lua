@@ -66,6 +66,22 @@ function V.fit(text, maxW, measure)
   return cut
 end
 
+-- the fonts a card name tries in turn: the card's own, then the kit's caption size (ChaosKit fonts.caption). The card
+-- keeps its height (V.LAYOUTS): a smaller letter, never a second line
+V.TITLE_FONTS = { 'verdana-11px-rounded', 'verdana-9px-rounded' }
+
+-- a card name in its room: the first font of V.TITLE_FONTS that shows it whole, else the last one with the name cut
+-- ('..', V.fit). measure(text, font) -> width in pixels. Returns the text and the font. Before: the name was fitted to
+-- the full card and the card narrowed after it, so "Master of the Eleme" was cut at the card edge (UI tour 2026-12-10)
+function V.fitTitle(text, maxW, measure)
+  text = tostring(text or '')
+  for _, font in ipairs(V.TITLE_FONTS) do
+    if measure(text, font) <= maxW then return text, font end
+  end
+  local last = V.TITLE_FONTS[#V.TITLE_FONTS]
+  return V.fit(text, maxW, function(t) return measure(t, last) end), last
+end
+
 function V.panelText(d, health)
   d = clampDifficulty(d)
   local m, b = V.healthOf(health, d)
