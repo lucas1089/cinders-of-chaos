@@ -9797,7 +9797,19 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 118 (O948; 2026-12-09, not built yet; `PAIR_ASSETS` stays 116)
+## Pair 118 (O948; 2026-12-09, built here; `PAIR_ASSETS` 118; windows-assets 4a2779ca (owner 2026-12-09 "Pode subir o par 118"))
+- **md5**: dat 6a6ebef621124bd0413543f3cb7a004a, spr 5a7724dd85787c282d89f44132b924ab. Built from pair 117 (below):
+  782 records appended (1828017 -> 1828799), every old thing unchanged.
+- **Archive**: the pair 116 recipe (`tar ... --mtime='2026-12-09 00:00:00' | xz -9 -T2`, `split -b 99614720 -d -a 2`):
+  234,930,860 bytes, sha256 4dbcdbd32b0118336e81d68d2528c1138da730296c31917a1e36fbe305c5510d. Parts `part00`
+  8a96e24116179ca090127e25367d046c31396072bc5648daf54adc7bc0aa6229, `part01`
+  cb485d6e61f39a133992189f461e91ad2ea0779e12028ad35adae449d05b86e1, `part02` (35,701,420 bytes)
+  e84d575d9c9d586f0fff57ddbbf971b6f59a96c240efca4779248b4409e6d567; they unpack to the md5s above. windows-assets commit
+  4a2779ca (parent 25e65b25): the three parts and `SHA256SUMS.parts` only.
+- **Pair tables** regenerated on it (outfit anchors, info lifts, wing and head centres, foot marks); `check_content.py`
+  PAIR_NAME 'pair 118', PAIR_OUTFITS 3765; `audit_idle_looks.py --write-idle` gives the hand rows 3764-3765 unchanged. Every step
+  of the live-pair job run here on it. Unity's InfoLiftData.cs not regenerated (Unity paused, owner 2026-12-09).
+- **Not seen in a client yet.** Owner steps: a client package (encrypted pair), Gravar 118, server update.
 - **What it holds**: pair 117 (O947, not built yet) + two hunt monster outfits by `client/tools/sprites/gen_banana_monsters.py`
   (owner 2026-12-09 "Coloca o Crimson Lich e o Stormguard no jogo"): 3764 the Crimson Lich, 3765 the Stormguard. 3x3, four
   directions, idle 4 of 300 ms and walk 8 of 100 ms, hard alpha, the O585 standing point.
@@ -9819,7 +9831,9 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Test** `gen_banana_monsters_test.py` (the committed table, sums, words, pictures, monsters and map, the art pass, each rule with
   a failing case, build / live on a synthetic pair, refusals; fx venv).
 
-## Pair 117 (O947; 2026-12-09, not built yet; `PAIR_ASSETS` stays 116)
+## Pair 117 (O947; 2026-12-09, built here; never on windows-assets: pair 118 holds it)
+- **md5**: dat 1f4fd72d4ad5268f591ed6d2386baef1, spr fcf30bf5921fbf5f54f30915378a261d (2570 records appended, 1825447 -> 1828017;
+  `fix_monster_craft.py live` on it: 7 fixed outfits, 0 problems).
 - **What it holds**: pair 116 (dat 59831a9010a978fd54b47bff5b4ad217) with seven of our own monster outfits rewritten in place
   by `client/tools/sprites/fix_monster_craft.py` (owner 2026-12-09 "Pode arrumar"): Rimehide Mauler 3734, Gazer Spectre 3577,
   Paladin's Apparition 3561, Ice Lich 3755, Lizard Magistrate 3752, Lord of the Pit 3760, Chaos Angel 3761. No new id.
