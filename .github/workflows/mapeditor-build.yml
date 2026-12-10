@@ -545,9 +545,13 @@ jobs:
           7z x -y -omesa mesa.7z > /dev/null
           for d in art/mapeditor-windows-x64 art/mapeditor-baseline-windows-x64; do
             cp mesa/x64/opengl32.dll "$d/"
+            # Qt loads opengl32.dll from the system folder only; its software fallback opengl32sw.dll is read from the
+            # program's folder, so Mesa goes there under that name too (2026-12-10: "Failed to load opengl32sw", no window)
+            cp mesa/x64/opengl32.dll "$d/opengl32sw.dll"
             for f in libgallium_wgl.dll libglapi.dll; do if [ -f "mesa/x64/$f" ]; then cp "mesa/x64/$f" "$d/"; fi; done
           done
           echo "QSG_RHI_BACKEND=opengl" >> "$GITHUB_ENV"
+          echo "QT_OPENGL=software" >> "$GITHUB_ENV"
           echo "GALLIUM_DRIVER=llvmpipe" >> "$GITHUB_ENV"
           echo "PROFILE_GRAPHICS=OpenGL, Mesa $v llvmpipe" >> "$GITHUB_ENV"
 
