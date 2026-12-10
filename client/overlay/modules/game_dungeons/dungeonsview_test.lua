@@ -203,6 +203,15 @@ eq(V.fit('Rootmaw', 142, w6), 'Rootmaw', 'a short name stays whole')
 eq(V.fit('Master of the Elements', 120, w6), 'Master of the Elem..', 'a long name ends in ..')
 eq(V.fit('Master of the Elements', 120, w6):len() * 6 <= 120, true, 'the cut name fits')
 eq(V.fit('Master of', 40, w6), 'Mast..', 'cut inside a word')
+-- the card name takes the smaller font before it is cut (UI tour 2026-12-10: "Master of the Eleme" at the card edge)
+local wf = function(t, font) return #t * (font == V.TITLE_FONTS[1] and 6 or 5) end
+local t1, f1 = V.fitTitle('Rootmaw', 120, wf)
+eq(t1 == 'Rootmaw' and f1 == V.TITLE_FONTS[1], true, 'a short name: whole, the card font')
+local t2, f2 = V.fitTitle('Master of the Elements', 120, wf)
+eq(t2 == 'Master of the Elements' and f2 == V.TITLE_FONTS[2], true, 'a long name: whole in the smaller font')
+local t3, f3 = V.fitTitle('Master of the Elements and the Void', 120, wf)
+eq(f3 == V.TITLE_FONTS[#V.TITLE_FONTS] and t3:sub(-2) == '..' and #t3 * 5 <= 120, true, 'too long even so: cut in the smaller font')
+eq(#V.TITLE_FONTS >= 2 and V.TITLE_FONTS[1] == 'verdana-11px-rounded', true, 'the card font first')
 
 -- the difficulty tile: the engine moves only the top-left corner of the text by text-offset, so a centred text with
 -- offset -56 moved 28 px and sat on the icon (seen in a client 2026-11-25); the name is drawn from the top

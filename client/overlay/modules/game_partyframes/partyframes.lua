@@ -437,8 +437,17 @@ local function say(text)
   if tm and type(tm.displayStatusMessage) == 'function' then pcall(tm.displayStatusMessage, text) end
 end
 
--- menu entry: shows / hides the frames (they only show while the character is in a party, so say what happened)
+-- menu entry: shows / hides the frames (they only show while the character is in a party, so say what happened). Out of
+-- a party the frames draw nothing, so the entry opens the settings window (Show frames, size, invite) and turns the frames
+-- on; a second press closes it (UI tour seventh review 2026-12-10: the card showed nothing a player could see)
 function toggle()
+  if not PartyMath.inParty(state) then
+    local open = alive(settingsWindow) and settingsWindow:isVisible()
+    if not open and not settings.shown then setOption('shown', true) end
+    toggleSettings()
+    if not open then say(tr('Party frames on: they show while you are in a party.')) end
+    return
+  end
   setOption('shown', not settings.shown)
   syncSettingsWindow()
   if settings.shown then

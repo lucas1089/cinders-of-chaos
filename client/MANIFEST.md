@@ -11155,3 +11155,31 @@ nil on a phone, so a phone keeps the style and its `$mobile` rules).
 - **game_craftcube:** Combine was lit over an empty cube. It is off until the server's preview calls the cube's items
   ready, and off again whenever the slots, the recipe or the element change (`CraftCubeView.canCombine`,
   `craftcubeview_test.lua`).
+
+### Seventh run of the tour stills (2026-12-10)
+
+- **Party (game_party_list):** the card showed nothing. The stock party list is a window of the right column, which the
+  side dock hides while it is on. `Party` is a column entry of `game_chaosdock` now (`ChaosDockLogic.COLUMN_ENTRIES`, ids
+  `PartyWindow` and `partyWindow`): a press lifts the list out of the column, shown even with no party (its empty
+  window); a second press closes it (`chaosdock_test.lua`, `chaosdock_engine_test.lua`).
+- **Party Frames (game_partyframes):** out of a party the frames draw nothing, so the card only printed a status line.
+  Out of a party it opens the frames' settings window now (Show frames, size, invite) and turns the frames on; a second
+  press closes it. In a party it shows or hides the frames as before.
+- **Task Tracker (game_bestiary):** the empty tracker (title and one hint row) is 210 x 54, under the tour's window size,
+  so the tour said "showed no window". The tour knows the HUD pieces of such entries now (`ChaosUiTourLogic.HUD`:
+  Task Tracker `bestiaryTracker`, Goal Tracker `goalsTracker`; `L.hudSet`, `L.diff(before, after, keep)`). Inventory and
+  Skills were found by the menu route as designed (their windows live in the dock).
+- **test_uitour:** a pictured window that `client_chaos_screenfit` did not make lower gets a line of its tries
+  (`uitour: fit VIEW/NAME ID: target: reason | ...`, `L.fitLine`), so a window over the character plate says why.
+- **game_dungeons:** a long name was cut at the card edge ("Master of the Eleme"). The name was fitted to the full card
+  and the card narrowed after it. The card takes its width first now, and the name tries the smaller kit caption font
+  before it is cut with `..` (`DungeonsView.fitTitle`, `DungeonsView.TITLE_FONTS`; `dungeonsview_test.lua`,
+  `dungeons_widgets_test.lua`). The card keeps its height (`DungeonsView.LAYOUTS`).
+- **960 x 540 windows over the character plate (not changed):** Store, Help, Wardrobe (Transmog, Portal Style) already
+  open under the plate (y 102, the room from the plate to the screen's bottom). The others keep the room under the menu
+  bar, as measured on the fake engine of `screenfit_centre_test.lua`: Rift Atlas (640 high, 204 rows to give; the node
+  card, the completion grid and the totals of the right column do not fit in 436 rows), Orb Exchange (600 high; with its
+  own parts the Buy button meets the form hint; the price stats need their six lines), Infinity Tower (600 high; the
+  season panel and the rewards podium need about 390 of the 336 rows left between the title and the buttons; its layout
+  is `PLATE_960_NO`), Community (720 wide, 24 px more than the room right of the plate; 600 high with a week list that
+  does not scroll). A compact layout of those would cut content.
