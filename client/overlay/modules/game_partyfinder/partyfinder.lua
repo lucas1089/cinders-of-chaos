@@ -644,7 +644,9 @@ function terminate()
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
   stopTick()
   hideToast()
-  if badgeWidget then badgeWidget:destroy() badgeWidget = nil end
+  -- the badge lives on a hub menu button: the menu may have destroyed it with the button first (UI tour 2026-12-10)
+  if badgeWidget and not badgeWidget:isDestroyed() then badgeWidget:destroy() end
+  badgeWidget = nil
   if window then window:destroy() window = nil end
   live, data, srv, handlers, tabs, pages, hooks = {}, nil, nil, {}, {}, {}, {}
 end
