@@ -307,6 +307,18 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0283 context-menu-rule-tools | The rule tools on the short right-click menu: auto rules, learn sample, fill by example, furnish room, map errors (O839). | None (feature) | n/a |
 | 0284 stamp-preview | The stamp brush shows the next stamp under the cursor with the click's seed (O836). | None (feature) | n/a |
 | 0285 palette-tags-reorder-doodad-cards | User tags of palette items, drag to reorder My Palettes, card and badges on the Doodad grid (O825). | None (feature) | n/a |
+| 0290 generate-mountain-core | Core of Generate with mountain: a scenario or full hunt result lifted one floor onto a mountain by the 0146 core, houses kept on the ground, floors above moved up, spawns moved with their tiles (O955). | None (new header) | n/a |
+| 0291 hunt-test-core | Core of Test hunt in preview: entrance, reach (0061), spawn density, a route and exp an hour (0079), stuck spawns and safe spots (0075), report lines in English and pt-BR (O955). | None (new header) | n/a |
+| 0292 border-paint-core | Core of Design borders without ground: the Border Design pieces (0178) round a region, outer, inner (inverted slots) or both, weighted variants by position, replace of earlier pieces (O955). | None (new header) | n/a |
+| 0293 generate-mountain | The scenario panel's "With mountain" box, Ctrl held on Generate, Tools > Generate > Generate with mountain; the lifted result in the same undo step (O955). | None (feature) | n/a |
+| 0294 hunt-test-preview | "Test" on the V1..Vn bar and Tools > Hunts > Test hunt in preview: report, marks and a walking marker over the preview, nothing written (O955). | None (feature) | n/a |
+| 0295 border-paint | Tools > Brushes > Design borders without ground, Shift+B: the Border Design grid in a paint mode, side, replace, Lay on selection, one undo step (O955). | None (feature) | n/a |
+| 0340 ai-helpers-core | Core of the optional AI helpers, no Qt and no network: requests of plain text, the key masked, HTTP errors, answers held to the word table, a plan set to the box and its refusals, the validator's output, sign and book texts, region names (O960). | None (new header) | n/a |
+| 0341 ai-helpers | Tools > Settings > "AI helpers..." (key, model name, timeout in the user's own settings, off by default), Reformulate prompt / Plan from text / Name regions with AI, "Reformulate (AI)" in the scenario panel, Generate here takes a checked plan (O960). | None (feature) | n/a |
+| 0342 quest-lore-ai-texts | Quest and lore: "AI texts" puts pt-BR (and English) sign and book texts in the preview (O960). | None (feature) | n/a |
+| 0310 landmark-core | Core of the landmark structures, no Qt: `cinderslandmark.h`, twelve named buildings with size, seed, door side, theme, wall set, props, torches, stairs and ruin share; every walkable tile reached from the main door (O957). | None (new header) | n/a |
+| 0311 blueprint-core | Core of the building blueprints, no Qt: `cindersblueprint.h`, JSON beside the map, validation, quarter turns, the built-in layouts as blueprints, a library put into a town plan (O957). | None (new header) | n/a |
+| 0312 landmark-blueprint-ui | Tools > Generate > "Landmark structure..." (the town builder dialog's Landmark page) and "Building blueprints..." (a grid editor); the town builder reads `<map>.blueprints/` (O957). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -1536,7 +1548,7 @@ and built our own way; no code of that editor was read. Nothing here calls an ou
 | 8 | Seed on the version, floors badge, +4, dashed outline | missing | done (0189) |
 | 9 | Selection size "29 x 21 SQM" | missing | done (0190) |
 | 10 | Hover label "ID 4608 · deep water", NPC names | name in the status bar (0180), NPC names (0060) | hover label done (0190) |
-| 11 | Border design, New ground / New wall, palette tabs, scenario button, Ctrl+Click generate with mountain | have all but Ctrl+Click (0178, upstream, 0017) | Ctrl+Click not built |
+| 11 | Border design, New ground / New wall, palette tabs, scenario button, Ctrl+Click generate with mountain | have all but Ctrl+Click (0178, upstream, 0017) | Ctrl+Click done (0290, 0293; "Batch E (O955)") |
 | 12 | Background map load with a progress card and Cancel | have (upstream loading overlay) | no change |
 
 **Cores (0188).** `editor/core/cindersvariants.h`: the seeds of 1-16 versions (V1 keeps the panel's seed, +4 goes on
@@ -2075,6 +2087,65 @@ lua5.3. `check_patches.sh` applies 0001-0261 on the pin; `menu_groups_patch_test
 row. `mapview_cindersquest.cpp` passes `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmllint`
 finds no error in the dialog. **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
 
+## AI helpers (O960)
+
+Three patches, 0340-0342. Four helpers that ask a language model for words. **All are optional and off by default.**
+The offline rules stay the default, and they judge every answer before it reaches the map. The service is the Claude
+API (the Messages endpoint over HTTPS).
+
+**Settings.** Tools > Settings > "AI helpers..." ("Ajudantes de IA..."): on / off, the API key, the model name and the
+timeout (10-600 s, 90 by default). The user types the key and the model name; no model name is filled in or written
+anywhere in the editor. Both are kept in the user's own editor settings on that computer (QSettings group
+`cindersAi`, plain text, like the other settings), never in the map, the editor's files or this repository. "Clear"
+removes the key. With the helpers off, or no key, or no model name, every helper says so and where to set it.
+
+**What goes out.** Text only: never a map picture, a sprite, a map file or purchased art. Each kind of request is
+shown before it is sent the first time: the address, the headers with the key masked (`****` and its last four
+characters) and the whole body. "Show requests again" shows every kind once more.
+
+- **Reformulate (A1, row 18 of the gap report).** Tools > Generate > "Reformulate prompt with AI..." and the scenario
+  panel's "Reformulate (AI)" beside its offline Reformulate. The sentence and the panel's word table go out (concepts,
+  joiners, stop words, hunt, recipe and theme words, monster names). The answer's first line is kept, and every word the
+  table and the panel's own word classes do not know is dropped and listed; a number stays only after a level word.
+  When nothing known is left, the sentence stays as typed. "Revert to original" (the panel's Original) puts the
+  sentence back.
+- **Plan from text (A2).** Tools > Generate > "Plan from text with AI...". A paragraph, the planner's
+  `areaplan/schema.json`, an example plan, the biomes of Generate here and the selection's box (24 x 24 to 200 x 200,
+  one floor) go out. The answer's JSON object is read; a plan with no name, biome, zones or entry, an unknown biome or
+  an item id is refused with the reasons. The schema, id, size, floors (1-2), level band, seed and origin are set to the
+  box and listed. Then `area_planner.py validate PLAN --json` and `area_planner.py stats PLAN` (the compile's QA) run
+  beside `world_gen.py`, as Generate here finds them. Only a plan that passes both is offered: "Generate here with this
+  plan" runs Generate here (0101-0105) with the plan in place of its own (form field `planJson`).
+- **Sign and book texts (A3).** Quest and lore (O941) gets "AI texts" when the helpers are on. After a Preview, the
+  quest's title, tone, steps and the names of its monsters, items and NPCs go out (never a position). pt-BR texts (and
+  English, unless the text language is Portuguese) come back for the sign and the book, made plain, refused with
+  markup, braces or a link, cut on a character to 120 / 700 bytes a language. They replace the word table texts of the
+  preview in its language mix; Build lays them. A new Preview makes the word table texts again.
+- **Region names (A4).** Tools > Learn and auto > "Name regions with AI...". The hunt zones go out as a plain list:
+  kind, size, floors, level band, theme, monster names with counts, ground names (no position). A name in English and
+  pt-BR (2-40 bytes of letters, spaces, hyphens, apostrophes) and a prompt held to the word table come back per zone.
+  Ticked names are laid as the zones' names (pt-BR or English); the prompts can be copied. The region list is a plain
+  type of the core (`cinders_ai::Region`), so structural regions of a later Auto Learn can use it too.
+
+**Code.** `editor/core/cindersai.h` (0340, pure, no Qt, no network; on the JSON reader of 0040),
+`editor/map/mapview_cindersai.cpp` (`cindersAiSettings / SetSettings / Prepare / Send / Poll / Cancel / Apply`;
+QNetworkAccessManager with the transfer timeout; the planner runs in a temporary folder), `CindersAiDialog.qml`
+(settings, reformulate, plan, regions), `CindersAiRunner.qml` (show, send, poll, cancel for any dialog), the scenario
+panel button and the Generate here `planJson` field (0341), the Quest and lore button and `cindersQuestAiInput /
+cindersQuestAiApply` (0342 and 0341). Menu rows `ai_reformulate`, `ai_plan`, `ai_region_names`, `ai_settings` with
+their hotkey commands; the command palette finds them in English and pt-BR.
+
+**Checked here.** `ai_core_test.cpp` passes with `-Werror` and the sanitizers on the headers cut from 0040 and 0340
+(CI step "Map editor AI helpers (O960)"), with canned answers and no network: settings errors (off, no key, a key or a
+model with a space), the masked key, the body (one user message of plain text, the model typed, no sampling field, no
+picture, no key), the shown request, HTTP errors 401 / 404 / 429 / 500 / 529, a refusal, a cut-off and an empty answer,
+the timeout text, the word table check, the plan read and set to the box with its refusals and the validator's output,
+the lore texts cut and refused, the region names and prompts. `check_patches.sh` applies 0001-0285 and 0340-0342 on
+the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the four rows and `menus_core_test.cpp` passes on the
+patched core. `mapview_cindersai.cpp`, `mapview_cindersquest.cpp` and `mapview_cindersgenhere.cpp` pass
+`g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; the QML parses with `qmlformat`. **Not checked:** no
+full or Windows build, the QML not loaded, never sent to the API.
+
 ## Waterfall tool (O943)
 
 Two patches, 0270-0271. Tools > Brushes > "Waterfall..." ("Cachoeira...") is also in the command palette in English
@@ -2108,6 +2179,137 @@ stack of each height, the anchor, the refusals with their first place, locks, th
 `check_patches.sh` applies 0001-0271 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the new row.
 `mapview_cinderswaterfall.cpp` passes `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmllint`
 finds no error in the dialog. **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
+
+## Batch E (O955)
+
+Six patches, 0290-0295: three cores and their Qt sides. Every entry is in the command palette in English and pt-BR.
+
+**Generate with mountain (0290, 0293).** The scenario panel has a "With mountain (Com montanha)" box. Ctrl held on
+Generate, Preview or Generate Nx does the same for one run. Tools > Generate > "Generate with mountain" ticks the box
+and opens the panel. The result of a scenario prompt or a full hunt is lifted one floor before it is kept:
+
+- the area shrunk by a margin of 2 is the top, one floor up; the mountain core of 0146 lays the rock face, the lip
+  and one ramp by the plateau rule, with the cliff pieces of pair 83 when items.otb has them;
+- the walkable top carries the area's decoration; the face and the foot keep the ground floor's;
+- the houses of a plain prompt stay on the ground with one ring round them;
+- the floors above of a full hunt go one further up and are cut where no top holds them; spawns move with their
+  tiles or are dropped;
+- no floor above, an area under 16 tiles after the margin or masks that do not match: the result stays as it was and
+  the log says why.
+
+The preview, the variations and Apply / Confirm show and write the lifted result as any other, so the mountain is in
+the same undo step as the area. Options: `mountainMargin`, `mountainRamps`, `mountainCliff` (stone, earth, none).
+This closes row 11 of "Editor ideas from a video (O902)".
+
+**Test a hunt before Confirm (0291, 0294).** The V1..Vn bar has a "Test (Testar)" button. Tools > Hunts > "Test hunt
+in preview" runs it on any preview shown. A simulated player walks the floor in view of the shown version:
+
+- the entrance: the walkable edge nearest the south middle, else stairs or a ladder, else the first walkable tile;
+- reach from it by the reach core of 0061, over the area's own cells; the tiles round the area come from the map;
+- spawn density per 100 reached tiles: sparse under 2, crowded over 12;
+- a loop of the spawns on the way and an exp-an-hour guess by the hunt route core of 0079; the hunt table has no
+  exp or health, so a monster's numbers are guessed from its level (health 25 + 12 x level, exp 3 x level);
+- stuck spawns and safe spots by the core of 0075.
+
+Five report lines show under the bar, pt-BR on hover, and in the panel's log. The last line is "Ready to confirm." or
+what to look at first. Marks go on the map: entrance green, pockets red, stuck spawns orange, safe spots yellow,
+spawns off the way purple. A marker then walks the route. Nothing is written. The marks go when another version is
+shown, on Confirm, on Discard and when the preview is cleared. A version now keeps its own spawns.
+
+**Design borders without ground (0292, 0295).** Tools > Brushes > "Design borders without ground", Shift+B, opens the
+Border Design grid of New Ground (O884) in a paint mode. Fill the 12 slots, pick a side and press "Lay on selection":
+
+- Both, Outer only ("Só por fora") or Inner only ("Só por dentro"); inner pieces take the inverted slot of the design;
+- the pieces go round the selection of the floor in view as decoration; the grounds stay;
+- variants are picked by weight and map position, so a run gives the same pieces each time;
+- "Replace earlier manual borders" takes the design's earlier pieces off first, so a second run changes nothing;
+- region locks and "Place only on empty tiles" are kept and counted; one undo step.
+
+**Code.** `cindersgenmountain.h` (`raise`, `Lift`), `cindershunttest.h` (`run`, `lines`, `markColour`, `guess`),
+`cindersborderpaint.h` (`plan`, `sideFrom`). Qt side: `mapview_cindersgenmountain.cpp` (`cindersLiftOnMountain`,
+`cindersCtrlHeld`), `mapview_cindershunttest.cpp` (`cindersVariantTest`, signal `cindersHuntTested`),
+`mapview_cindersborderpaint.cpp` (`cindersDesignBorders`); ScenarioDialog, CindersVariantBar and
+CindersBorderDesignDialog; three rows in `cindersmenus.h`, three hotkey rows, three menuBar labels.
+
+**Checked here.** `genmountain_core_test.cpp`, `hunttest_core_test.cpp` and `borderpaint_core_test.cpp` pass with
+`-Werror` on the headers cut from the patches, also under the sanitizers (CI step "Map editor batch E (O955)").
+`check_patches.sh` applies 0001-0295 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the three rows and
+their order. The three new `.cpp` files and the changed `mapview_scenario.cpp` and `mapview_cindersvariants.cpp` pass
+`g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmlformat` parses the changed QML. **Not checked:**
+no full or Windows build, the QML not loaded, not run on a map.
+## Batch I (O959)
+
+Three patches, 0330-0332, eleven rows of the gap report. Every new entry is in the menus in groups, the command
+palette and the hotkey list, with its English and pt-BR label. Most of them open one dialog,
+`CindersBatchIDialog.qml`, on their own page.
+
+**Hunt presets (#23).** Tools > Learn and auto > "Hunt presets..." (Tools > Hunts holds 18 entries). Select a hunt you like on any map and learn it: the
+walkable share, grounds, walls and decoration by share, monsters and spawns per 100 walkable tiles and a guessed
+biome. No position is kept. Presets are files of the user's settings folder; a pack of them can be shared. "Use"
+hands the preset to the spawn fill of patch 0062 on the selection. `cindershuntpreset.h`.
+
+**Story tour (#26).** Tools > Learn and auto > "Story tour of the regions...". An animated pass over the map's regions: the camera
+follows a trail from region to region, each box lights up with its label and confidence. It reads
+`<map>.regions.json`, the regions the structural Auto Learn (patches 0300-0309, another batch) writes. Any list of
+regions in that form works too. Without the file the page says so. `cindersstory.h`.
+
+**Replay, random theme, screen shake (#34).** View > View polish > "Replay last creation" plays the creation effect
+of the last reveal again. The theme list gains "Random": each reveal picks a theme other than the last one. A
+shake slider (0 off, the default) shakes the view a little at the end of a reveal. `cindersviewfx.h` grows in
+0331.
+
+**Unmapped families as draft brushes (#36).** Tools > Learn and auto > "Unmapped item families...". Reads the
+`look_groups.csv` of `group_by_look.py` (O838), keeps the items no brush or palette uses, and writes draft brushes in
+the brushes.json form to `cinders/drafts/unmapped_brushes.json`: a ground brush when every item is a ground, else a
+doodad brush. Nothing is merged by itself. `cindersunmapped.h`.
+
+**Load spawn file (#52).** Tools > Hunts > "Load spawns from XML...". Reads a server spawn XML and merges it into the
+map's spawns, moved by an offset, in one undo step. Never over a creature already there; a tile off the map, with
+no ground or locked (0091) refuses its creature; an unknown name is refused unless kept. Counts and the first
+refusals go to the log. `cindersspawnload.h`.
+
+**Map health score (#68).** Tools > Check > "Map health score...". One score of 0-100 and one per category (tiles, houses,
+reach, spawns, items, links) from the counts of Check before saving and the audit codes. Weighted per 1000 tiles;
+the total stays at most 10 points over the worst category. `cindershealth.h`.
+
+**Play vision box and torch check (#73).** View > Light > "Play view and torch check...". The box of tiles a player sees round the
+mouse (15 x 11, the kept 18 x 14, our zoomed-out 21 x 15, or custom), the rest dimmed. The torch check shades the
+box by the map's lights plus a carried light (torch, light spells) and counts the dark walkable tiles.
+`cindersplayview.h`.
+
+**Wind brush (#75).** Tools > Brushes > "Wind brush". A click marks the top item of a tile as swaying, Ctrl+Click
+takes the mark off or marks it still. The marks live in `<map>.notes.json` under `"wind"`; the notes writer carries
+the key. The View polish sway of 0240 reads them first, then its rule by name. `cinderswindmark.h`.
+
+**Guided tours (#79).** Tools > Settings > "Guided tours...". Three tours: "Your first forest", "Your first hunt",
+"Your first city". A card names the next step; "Show me" opens the command palette with the tool's words; a step
+ticks itself when the editor sees it done. Progress is kept in the settings. `cinderstour.h`.
+
+**Co-op watch link (#81).** In the Co-op panel the host can turn on a watch token. Whoever joins with
+`cinders-coop://HOST:PORT/watch/TOKEN` is read-only for the whole session. The token goes through the password
+challenge of 0250, never over the wire. Moderation by the host: mute for 10 minutes, kick, ban a name for the
+session, chat off for watchers, slow mode 1-300 s. LAN or the owner's own server only; nothing is published.
+`cinderscoopwatch.h`; `cinderscoop.h` grows in 0331.
+
+**Music playlist (#83).** Tools > Settings > "Background music...". The user's own sound files (.ogg .mp3 .wav .flac .m4a
+.opus); no music ships. Shuffle, repeat off / all / one, volume, a fade between tracks; the list is kept in the
+settings. Playback needs Qt Multimedia: CMake links it when it is found (`CINDERS_HAVE_MULTIMEDIA`), else the page
+keeps the list and says playback is not built in. `cindersplaylist.h`.
+
+**Code.** 0330: the ten headers above, plain C++17 on `cindersjson.h`, no Qt. 0331: `cindersviewfx.h` (replay,
+random theme, shake, the wind mark in the sway) and `cinderscoop.h` (watch token, link join, moderation). 0332:
+`mapview_cindersbatchi.cpp`, edits of `mapview_scenario.cpp`, `mapview_cindersviewfx.cpp`,
+`mapview_cindersnotes.cpp`, `mapview_input.cpp`, `mapview_cinderscoop.cpp`, `CindersBatchIDialog.qml` and its tool
+host, the View polish and Co-op panels, menu rows in `cindersmenus.h`, hotkey rows, CMake.
+
+**Checked here.** `health`, `spawnload`, `unmapped`, `huntpreset`, `story`, `playview`, `tour`, `playlist`,
+`coopwatch`, `windmark` and `viewfx2` core tests pass with `-Werror` and under the sanitizers on the headers cut from
+0040, 0240, 0250 and 0330 with the 0331 parts applied; `coop_core_test.cpp` and `viewfx_core_test.cpp` still pass on
+the grown headers (CI step "Map editor batch I (O959)"). `check_patches.sh` applies 0001-0285 and 0330-0332 on the
+pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the rows. The new and changed `.cpp` files pass
+`g++ -fsyntax-only` against the Qt 6 headers of a Linux machine (without Qt Multimedia); `qmllint` finds no syntax
+error in the QML. **Not checked:** no full or Windows build, the Multimedia branch not compiled, the QML not
+loaded, not run on a map. Patches 0290-0329 of other batches may touch the same CMake, menu and QML context.
 
 ## Left items of O825, O836 and O839
 
@@ -2155,6 +2357,141 @@ sanitizers (CI step "Map editor left items of O825, O836 and O839"). `check_patc
 Every changed C++ file passes `g++ -std=c++20 -fsyntax-only -Wall -Wextra` against the Qt 6 headers of a Linux
 machine; every changed QML file parses with `qmlformat`. `menus_core_test` and `menu_groups_patch_test.py` pass (no
 menu-bar row changed). **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
+
+## Batch F (O956)
+
+Six patches, 0300-0305: three header cores (0300, 0302, 0304, no Qt) and their editor side (0301, 0303, 0305). Each
+entry is one row of `cindersmenus.h` and one hotkey row, so the command palette finds it in English and pt-BR.
+
+**Learn map structure (0300-0301).** Tools > Learn and auto > "Learn map structure..." ("Aprender estrutura do
+mapa..."). The whole map is read once: the ground kind of every tile by its items.xml name, houses, the protection
+zone, town temples (a tile within 3 of one), walls, trees and mountain pieces by name, and every monster with its level
+from the scenario monster table. `cindersautolearn.h` classes each 32 x 32 chunk of each floor by the chunk rules of
+the world learner (`server/tools/world_learn.py`, O854: the same features as shares of the ground tiles, the same rules
+in the same order, first match) and the hunt rule of the auto-analyze (0172, O884): a chunk with at least N monsters
+(default 3) that is no city is a hunt, its level band by the same percentiles. The structure is city (city, house
+block, temple), hunt, cave (anything under floor 7) or biome; void chunks (under 5 % ground) are left out. The
+confidence is 0.55 when the weakest share just meets its threshold and 1 at twice it, 0.35-0.65 for the fallback
+rules, 0.45 + 0.05 a monster for a hunt, lowered for a chunk with few ground tiles. Joined chunks of one floor with
+the same structure (and class, for caves and biomes) are one region; its confidence is the mean weighted by ground
+tiles. Each region has a scenario prompt in both languages: "forest hunt dragon level 65", "caça floresta dragon
+nível 65", "cave with water", "swamp", "open trade town". The window lists the regions (filter by structure); Go
+there selects the region's chunks (at most 256 a side round its middle) and centres on it; Open in generator opens
+the scenario panel with the prompt (`scenarioDialog.openWith`, the panel's new `promptOnOpen`), or the town builder
+(0222) for a city. The overlay colours the chunks of the floor shown (city amber, hunt red, cave purple, biome
+green), stronger where the rule is surer, and follows the floor; at most 1024 tiles a side round the view. Nothing
+on the map changes.
+
+**Import a map into this map (0302-0303).** Tools > Generate > "Import map into this map..." ("Importar mapa neste
+mapa..."). Pick an .otbm (read once with its .spawn.xml and .house.xml, again only when the file changes; the open
+map itself is refused), an X / Y / Z offset ("At the selection" puts its north-west corner on the first selected tile
+of the floor shown and its highest floor with items on the floor shown) and a mode: only empty tiles, replace where
+the import has content, or add the imported items on top (an imported ground is left out where the map has one).
+Preview marks the imported tiles of the floor shown as a ghost: cyan written, amber on top, grey left out (the tile
+has items), red locked. Import writes the tiles in one undo step: items with their attributes, teleport
+destinations moved by the offset (one off the map cleared), flags, zones, spawns and creatures (the map's stay in
+empty-only and on-top), house tiles under new house ids after the map's highest. Tiles off the map and tiles of the
+0091 region locks are left out and counted. Houses and towns: a town of the same name (case and spaces ignored) is
+the map's own, else a town is added with its temple moved; a house keeps rent and entry (moved; an entry off the map
+is dropped) and its name, made unique in its town with " (2)". They go into the map's house and town lists, which
+are not part of the undo step: an undo takes the tiles back, the added houses and towns stay (the log says so).
+Spawns and houses can each be turned off. The guildhall flag of an imported house is not kept (the editor has no
+setter for it).
+
+**Backup history (0304-0305).** Tools > Check > "Backup history..." ("Histórico de backups..."). Restore points of
+the open map go to `<map>.backups/` next to its .otbm: `20261210-143005_save.otbm` with its `.spawn.xml` and
+`.house.xml`, written by the editor's recovery writer on a worker thread. Reasons: timed (every N minutes while the
+map has edits since the last point; EditorScene checks once a minute), save (every save by hand), manual, restore
+(the map as it is, written right before a restore, so a restore can be taken back from the list). The folder keeps
+at most N points (default 20) and N MB (default 512); the oldest go first, the newest stays. `index.tsv` keeps the
+tiles changed since the point before (the reader's changed tile count, by edit step: a tile changed in two steps
+counts twice). Settings live in the window (category `cindersBackups`). The list shows time, reason, tiles changed
+and size, newest first. Compare reads a point and marks the tiles of the selection's box (else the view, at most 160
+a side) that differ from the map now, with "N tiles changed" from the Before / After core (0193). Restore (whole map,
+or the view only) asks first, writes the point first, then writes every tile that differs from the point (a hash of
+each tile's blob) as the point has it and clears the tiles the point does not have, in one undo step; tiles of a
+region lock stay and are counted. Houses and towns are not restored, only tiles. Delete removes a point's files, Open
+folder opens the folder. A map with no file yet has no points.
+
+**Code.** 0300 `cindersautolearn.h`; 0301 `mapview_cindersautolearn.cpp` (`cindersAutoLearnTexts / Run / Overlay /
+Go`), `CindersAutoLearnDialog.qml`, `ScenarioDialog.qml` `promptOnOpen`. 0302 `cindersmapimport.h`; 0303
+`mapview_cindersmapimport.cpp` (`cindersMapImportTexts / Here / Run / Clear`), `CindersMapImportDialog.qml`. 0304
+`cindersbackups.h`; 0305 `mapview_cindersbackups.cpp` (`cindersBackupTexts / Reset / List / Make / Tick / Compare /
+Restore / Delete`, signal `cindersBackupsChanged`), `CindersBackupsDialog.qml`, the prefs, timer and save hook in
+`EditorScene.qml`.
+
+**Checked here.** `autolearn_core_test.cpp`, `mapimport_core_test.cpp` and `backups_core_test.cpp` pass with
+`-Werror` on the headers cut from 0040, 0073, 0077, 0172, 0193, 0300, 0302 and 0304, also under the sanitizers (CI
+step "Map editor batch F (O956)"). `check_patches.sh` applies 0001-0305 on the pin. `menus_core_test` and
+`menu_groups_patch_test.py` (also with `SRC_TREE`) pass. The three new C++ files pass `g++ -std=c++20 -fsyntax-only
+-Wall -Wextra` against the Qt 6 headers of a Linux machine; every changed QML file parses with `qmlformat`. **Not
+checked:** no full or Windows build, the QML not loaded, not run on a map.
+## Batch G (O957)
+
+Three patches, 0310-0312. 0310 and 0311 add two header cores, no Qt, no editor file changed. 0312 wires them.
+Built from the gap report's ideas in our own words; no code of another editor.
+
+**Landmark structures (0310, 0312).** Tools > Generate > "Landmark structure..." (Estrutura marcante...) opens the
+town builder dialog of 0222 on its Landmark page. Select a box on the floor first. Twelve shapes:
+
+| Shape | What it lays |
+|---|---|
+| Cross cathedral | Nave with a round apse and a transept; an aisle to the altar, pillars, benches facing the altar, statues |
+| Round arena | Oval wall, a ring corridor, tiers of benches facing the sand, a barrier with gates, braziers |
+| Royal citadel | Curtain wall round a grass bailey, four corner towers with stairs up, a keep with a throne |
+| Cloister court | Walled walk round a courtyard, an arcade of pillars, a fountain with benches |
+| Arch and colonnade | Paved avenue with no outer wall, pillar rows, a solid arch with a passage, a monument |
+| Arcane observatory | Square hall with shelves, a round tower in the middle with its stairs up |
+| Ritual hall | Octagon with an eight-pointed star floor, pillars on its tips, the altar and braziers |
+| Frost citadel | The citadel in ice, ice blocks in the bailey |
+| Volcanic forge | Hall cut by a lava channel with a bridge, forges and work stones, a store room |
+| Desert temple | Walled sand court, a paved way between obelisks to a pillared sanctum and its shrine |
+| Ruined castle | The citadel with wall gaps, rubble and a fallen tower (ruin share 0-60 %) |
+| Undead crypt | Hall of sarcophagi and skull pillars, burial chambers on both sides |
+
+Options: seed, main door side, theme (grounds of our brushes) or the shape's own, walls (the area planner's stone,
+ruin and dark stone brushes) or the theme's, floor, aisle and yard brushes by name (our ground brushes), props,
+torches, stairs and the ruin share. Every walkable tile is reached from the main door (reach core of 0061).
+Stairs follow the area planner's stair brush: stone stairs north, the stairs ground one floor up, a floor for the
+arrival when that tile has none. A door stands only in a wall between two walkable tiles. Preview shows the plan as marks; Build lays it in
+one undo step; tiles outside the shape stay. A box with a locked or house tile is refused.
+The same seed gives the same plan.
+
+**Building blueprints (0311, 0312).** Tools > Generate > "Building blueprints..." (Plantas de prédios...) is a grid
+editor of the town builder's depot, temple, shop, house and park. Pick an item by id or take the palette's item,
+pick a layer (1-15) and a tool: paint item, paint ground, erase layer, clear cell, door, protection zone, solid,
+temple mark, NPC mark, remove mark. Hover a cell for its ground and items by name. Every edit is validated:
+
+- errors: the door off the edge or on a corner, a blocked door, a cell outside the footprint, two items on one
+  layer, a layer outside 1-15, an id outside 1-65535, walkable cells the door does not reach, a mark off a walkable
+  cell, a house door with no door item, a house with a hole in its outline;
+- warnings: an open outline of a depot, temple or shop, a depot with no locker, a temple with no temple mark, a
+  shop with no NPC mark, items with no ground.
+
+Save writes `<map>.blueprints/<kind>.json` (a map with no file yet is refused). "Built-in" starts from the town
+builder's own layout, "From selection" takes the selection on this floor (the door is the first edge cell with a door
+item), "Turn" turns it a quarter clockwise with its items (the town kit's pairs, else items.otb's rotate-to), "Use
+built-in" removes the file.
+
+The town builder reads the folder when "Use the map's building blueprints" is ticked (on by default). A depot,
+temple or shop blueprint replaces the room of that kind, turned to its door side, its door on the room's door. A house
+blueprint makes every house again: house tiles, door, entry and the blueprint's name. A park blueprint goes once on
+free grass of a capital, trade town, street grid or district. A blueprint that does not validate is not used; one
+larger than its lot, or one that cuts the way of the town, is taken back and the log says why.
+
+JSON (version 1):
+
+```
+{"version": 1, "kind": "shop", "name": "Corner shop", "w": 7, "h": 6, "door": {"x": 3, "y": 5},
+ "cells": [{"x": 3, "y": 1, "ground": 406, "items": [{"id": 1617, "layer": 1}], "pz": true}],
+ "marks": [{"kind": "npc", "x": 3, "y": 2}]}
+```
+
+Tests: `landmark_core_test.cpp` (every shape at five sizes, four door sides and six seeds: reach, closed outline,
+doors, wall pieces, torches, the stair rule, determinism, the shape traits) and `blueprint_core_test.cpp` (JSON,
+validation, turns, the built-in layouts, the library in one-room kinds and in towns of every kind, determinism).
+CI step "Map editor landmark structures and building blueprints (O957)". `check_patches.sh` applies 0001-0312 on the
+pin; `menu_groups_patch_test.py` holds the two new menu rows. Not built on Windows yet.
 
 ## UI polish (unslop)
 
@@ -2277,6 +2614,60 @@ the box, not two chosen points. The menu's language switch covers our menu only.
 **Checked here.** The series applies on the pinned upstream (`check_patches.sh`, 0001-0125). The five core tests pass
 with `-Werror` and the sanitizers. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and `qmlformat`
 parses every changed QML file. Not built on Windows yet; not tried on a map yet.
+
+## Batch H (O958)
+
+Eight patches, 0320-0327: four pure cores, then their UI. Rows 8, 9, 14 and 30-33 of the editor gap report, written
+from the ideas only. Every new menu entry is also in the command palette in English and pt-BR.
+
+**Smart Auto Border** (Tools > Brushes, "Borda automática inteligente..."; 0320, 0324). Select grounds on the floor
+shown. Each ground brush is natural, water, ice or a town floor by the words of its name, English or pt-BR; the panel
+lists the brushes and sets a kind by hand, kept in the settings. Border pieces go only between two natural grounds,
+laid by the area planner's border rule as soft inward blends. A cell beside water, ice or a town floor keeps the
+borders it has; each skip can be turned off. Preview marks the tiles whose borders change. Apply swaps their managed
+border items for the planned pieces in one undo step. House tiles, doors and locked tiles stay.
+
+**Optional Border Picker** (Tools > Brushes, "Escolher borda opcional..."; 0320, 0324). Lists every mountain or
+gravel set the brushes use: each optional border in use, and the outer border of a brush whose name says mountain,
+rock, cliff, gravel, pebble or stone. Equal sets are one choice, with the brushes that use it. The picked set is
+drawn with its item pictures on a 7 x 7 island, each of the 12 pieces where the editor lays it. A click sets a slot
+to the item id below, the current brush item by default; 0 empties it. Save keeps the set as the optional border of
+the chosen ground brush through the editor's own brush store; its items and borders stay.
+
+**Erosion patterns** (Auto-organize panel of 0124; 0321, 0325). Two more patterns: Erosion and Bordered erosion.
+The edge band of one ground, the most common one by default, is eaten by seeded noise. The chance falls from the
+edge inward over the band, every eaten cell stays joined to the edge and lone specks go. An eaten cell takes the
+ground across the nearest edge, or the one asked. Bordered erosion lays a ring of a second ground, 1 or 2 tiles wide,
+on the eaten side. Variation draws a new seed. Apply lays the grounds and borders them again in one undo step.
+
+**Hunt Layout Pattern** (Tools > Hunts, "Padrão de layout de hunt..."; 0322, 0326). The selection becomes a hunt
+corridor (one winding way of 2-5 tiles, spawn spots along it), a natural cluster (2-12 caves joined by passages) or a
+tactical route (a way with side pockets and cover beside it). Walkable cells take the floor ground, wall cells the
+wall ground (none keeps them), cover cells the cover item. Every walkable cell is reached from the entry. Preview
+colours each cell by its role; after Apply the spawn spots stay marked for Fill spawns until the panel closes.
+
+**Placement profiles and mix** (palette; 0323, 0327). The palette item menu has "Placement profile..." ("Perfil de
+colocação..."): density, cluster size, noise scale and amount, an anchor near a mountain, near water or in the open
+with its reach, rotation fixed, auto (a random quarter turn) or facing away from the anchor, spacing and the weight in
+a mix. The profiles are kept with the palette settings as JSON. Ctrl+Click on two or more Doodad cells arms the
+scatter brush with them as a mix. A dab whose set holds an item with a profile places by the profiles: each tile
+picks its item by weight, clusters grow round seeded centres, the anchor reads the ground brush names round the
+footprint, turns go through the item's rotate chain. A set with no profile keeps the plain scatter of 0026. The mix
+covers raw items; a prefab doodad keeps its own brush.
+
+**Code.** Cores: `cinderssmartborder.h`, `cindersoptborder.h` (0320), `cinderserosion.h` (0321),
+`cindershuntpattern.h` (0322), `cindersplacement.h` (0323). UI: `mapview_cinderssmartborder.cpp`,
+`CindersSmartBorderDialog.qml`, `CindersOptBorderDialog.qml` (0324); `mapview_cinderserosion.cpp` and the Organize
+dialog (0325); `mapview_cindershuntpattern.cpp`, `CindersHuntPatternDialog.qml` (0326);
+`mapview_cindersplacement.cpp`, `CindersPlacementPopup.qml`, the palette menu and grid, the scatter dab (0327). Three
+rows in `cindersmenus.h` with their menuBar labels and hotkey rows.
+
+**Checked here.** `smartborder`, `optborder`, `erosion`, `huntpattern` and `placement_core_test.cpp` pass with
+`-Werror` on the headers cut from 0040 and 0320-0323, also under the sanitizers (CI step "Map editor batch H
+(O958)"). `check_patches.sh` applies 0001-0327 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the new
+rows; `menus_core_test.cpp` passes on the patched menu core. The new and changed C++ files pass `g++ -fsyntax-only
+-Wall -Wextra` against the Qt 6 headers of a Linux machine; the QML files parse with `qmlformat`. **Not checked:** no
+full or Windows build, the QML not loaded, not run on a map.
 
 ## Findings without a patch yet
 

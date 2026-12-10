@@ -22,6 +22,8 @@
 --   # Title of the week                  first "# " line
 --   Date: 2026-10-08                     optional; else the date in the file name; else none
 --   Kind: news                           optional: an announcement, not patch notes (the launcher feed's News)
+--   Tag: event | Build: 47 | Image: x.jpg   optional card fields of the game launcher (O552; the website's feed reads
+--                                        them); skipped here, never shown as intro text
 --   Free text before the first section   the intro
 --   ## New | ## Changes | ## Fixes | ## Balance    sections (other names are kept as "other")
 --   - a bullet (or "* ")                 indent by 2+ spaces for a sub-bullet; "- **Lead.** text" gives the bullet a
@@ -143,6 +145,9 @@ function PN.parse(text, id)
 			item = nil
 		elseif not section and body:lower():match("^kind%s*:%s*news%s*$") then
 			note.kind = "news" -- an announcement (the launcher shows it under News); the window shows it as any note
+		elseif not section and (body:lower():match("^tag%s*:%s*%S+%s*$") or body:lower():match("^build%s*:%s*%S+%s*$")
+				or body:lower():match("^image%s*:%s*%S+%s*$")) then
+			-- O552: the launcher card's tag, build and picture (the Discord bot's `imagem`): for the website's feed only
 		elseif not section and not note.date and body:lower():match("^date%s*:") then
 			local d = trim(body:match(":(.*)$"))
 			if isDate(d) then

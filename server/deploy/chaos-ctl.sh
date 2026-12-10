@@ -275,6 +275,18 @@
 #                               house_fix=dry-run|written|nothing|refused, map=, backup= (--write), server=started|start-failed
 #                               (--write); then the fixer's own lines. Exit 1 when the fixer refused (the map is unchanged) or
 #                               the server did not start again
+#   house-store-check [--rescue [--write]]
+#                               the house item store check (O953, server/README.md "House item store check (O953)"):
+#                               server/tools/house_store_check.py of the repo on the server folder and the database of the
+#                               env file. No flag: the rows of tile_store whose house or house tile the installed map no
+#                               longer has (HOUSE_GONE, TILE_GONE, OTHER_HOUSE, UNREADABLE) with house, owner and item
+#                               counts; read only, the server keeps running. --rescue: the plan of moving those items to
+#                               the owner's mailbox, nothing written. --rescue --write: stops the server when it runs, moves
+#                               them in one transaction (each row deleted only together with its items placed), starts the
+#                               server again when it was running. key=value lines first: house_store=clean|orphans|
+#                               rescue-plan|rescued|refused, rows=, orphans=, orphan_items=, owners=, rescue_rows= (--rescue),
+#                               server=started|start-failed|left-stopped (--write); then one ORPHAN line per row. Exit 1 only
+#                               on a refusal or a failed start. Run it after a new map is in place and before the first start
 #   realmwar-swap [--write]     the weekly Frontier swap of the Realm War (O864; server/README.md "Realm War (O864)"):
 #                               server/tools/install_realm_frontier.py of the repo with --swap on SERVER/data. Refused
 #                               (realmwar_swap=off, exit 1) unless SERVER/data/scripts/chaos/realmwar_config.lua says
@@ -1134,7 +1146,7 @@ BOTLOG=$(setting CHAOS_BOT_LOG /var/log/chaos/discord-bot.log)
 BOTPY=$(setting CHAOS_BOT_PYTHON python3)
 BOTUNIT=chaos-discordbot
 BOT_REQUIRED="DISCORD_TOKEN ANTHROPIC_API_KEY DISCORD_OWNER_ID DISCORD_BUGS_CHANNEL_ID DISCORD_PATCH_CHANNEL_ID"
-BOT_KEYS="$BOT_REQUIRED DISCORD_GUILD_ID DISCORD_ADMIN_ROLE_ID DISCORD_BOT_MODEL DISCORD_BOT_PATCH_AUTO"
+BOT_KEYS="$BOT_REQUIRED DISCORD_GUILD_ID DISCORD_ADMIN_ROLE_ID DISCORD_BOT_MODEL DISCORD_BOT_PATCH_AUTO DISCORD_BOT_SITE_URL"
 BOTSYNC=chaos-discordbot-sync
 # whether KEY has a non-empty value in the bot's env file (the value is never printed)
 bot_has() { grep -q -- "^$1=[^[:space:]]" "$BOTENV" 2>/dev/null; }
@@ -1149,6 +1161,7 @@ bot_value_ok() {
     ANTHROPIC_API_KEY) [[ $2 =~ ^sk-ant-[A-Za-z0-9_-]{20,300}$ ]] ;;
     DISCORD_BOT_MODEL) [[ $2 =~ ^[A-Za-z0-9._-]{3,60}$ ]] ;;
     DISCORD_BOT_PATCH_AUTO) [[ $2 =~ ^(preview|publish|off)$ ]] ;;
+    DISCORD_BOT_SITE_URL) [ ${#2} -le 200 ] && [[ $2 =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$ ]] ;;
     *) [[ $2 =~ ^[0-9]{5,25}$ ]] ;;
   esac
 }
@@ -1161,12 +1174,16 @@ bot_unit_text() {
 bot_sync_text() {
   sed -e "s#/opt/chaos/discord-bot#$BOTDIR#g; s#/var/lib/chaos/discord-bot#$BOTDATA#g; s#/opt/chaos/repo#$REPO#g" \
       -e "s#/opt/chaos/server/data#$SERVER/data#g; s#/var/log/chaos#$(dirname "$BOTLOG")#g" \
+      -e "s#/var/www/chaos#$(setting CHAOS_SITE_DIR /var/www/chaos)#g" \
       "$REPO/server/deploy/$BOTSYNC.$1"
 }
 # changes.json and the patch note copy, now (the timer does it every 5 minutes); prints its lines
 bot_sync_now() {
-  local sd=()
+  local sd=() bsite
   [ -d "$SERVER/data" ] && sd=(--server-data "$SERVER/data")
+  # O552: the launcher pictures of the patch notes into the site's assets/launcher (when the site is installed)
+  bsite=$(setting CHAOS_SITE_DIR /var/www/chaos)
+  [ -d "$bsite/plugins/chaos/assets" ] && sd+=(--site-launcher "$bsite/plugins/chaos/assets/launcher")
   python3 -I "$BOTDIR/app/changes_export.py" sync --repo "$REPO" --data "$BOTDATA" "${sd[@]}"
 }
 
@@ -4076,6 +4093,50 @@ PY
     if [ "$hsrv" != started ] && [ "$hrc" -eq 0 ]; then hrc=1; fi
     exit "$hrc"
     ;;
+  house-store-check)
+    # O953: the house item store (tile_store) against the installed map. Read only unless --rescue --write; the rescue needs
+    # the server stopped (the engine keeps houses and mailboxes in memory), so this stops it and starts it again only when
+    # it was running before (a map swap in progress stays stopped).
+    hsrescue=0
+    hswrite=0
+    for a in "$@"; do
+      case $a in
+        --rescue) hsrescue=1 ;;
+        --write) hswrite=1 ;;
+        *) die "house-store-check [--rescue [--write]]" ;;
+      esac
+    done
+    [ "$hswrite" -eq 0 ] || [ "$hsrescue" -eq 1 ] || die "house-store-check: --write goes with --rescue"
+    [ -d "$REPO" ] || die "no repo $REPO (CHAOS_REPO)"
+    hstool="$REPO/server/tools/house_store_check.py"
+    [ -f "$hstool" ] || die "no $hstool (CHAOS_REPO): update the server's repo first (update-apply)"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    hsargs=("$SERVER" --env-file "$ENVFILE")
+    [ "$hsrescue" -eq 0 ] || hsargs+=(--rescue)
+    hswas=""
+    if [ "$hswrite" -eq 1 ]; then
+      hsargs+=(--write)
+      need_unit
+      hswas=$(systemctl is-active "$UNIT" 2>/dev/null || true)
+      if [ "$hswas" = active ] || [ "$hswas" = activating ]; then
+        systemctl stop "$UNIT" || die "house-store-check: the server did not stop; nothing changed"
+      fi
+    fi
+    hsrc=0
+    hsout=$(python3 -I "$hstool" "${hsargs[@]}" 2>&1) || hsrc=$?
+    printf '%s\n' "$hsout"
+    if [ "$hswrite" -eq 1 ]; then
+      if [ "$hswas" = active ] || [ "$hswas" = activating ]; then
+        if systemctl start "$UNIT"; then echo "server=started"; else echo "server=start-failed"; exit 1; fi
+      else
+        echo "server=left-stopped"
+      fi
+    fi
+    if printf '%s\n' "$hsout" | grep -q '^house_store=refused'; then exit 1; fi
+    printf '%s\n' "$hsout" | grep -q '^house_store=' || exit 1
+    [ "$hsrc" -le 1 ] || exit 1
+    exit 0
+    ;;
   realmwar-swap)
     # O864: the Realm War Frontier zones follow their owners. The server writes data/chaos_realmwar_frontier.json at the
     # week turn (only while realmwar_config.lua says enabled = true); this swaps the zones whose owner changed. The map
@@ -4941,6 +5002,8 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         if [ -f "$BOTDATA/bugs.sqlite3" ]; then echo "db_bytes=$(stat -c %s "$BOTDATA/bugs.sqlite3" 2>/dev/null)"; else echo "db_bytes=0"; fi
         bauto=$(sed -n 's/^DISCORD_BOT_PATCH_AUTO=\(preview\|publish\|off\)[[:space:]]*$/\1/p' "$BOTENV" 2>/dev/null | head -n 1)
         echo "patch_auto=${bauto:-publish}"
+        bsite=$(sed -n 's#^DISCORD_BOT_SITE_URL=\(https://[A-Za-z0-9._~/:-]\{1,200\}\)[[:space:]]*$#\1#p' "$BOTENV" 2>/dev/null | head -n 1)
+        echo "site_url=$bsite"
         echo "sync_timer=$(systemctl is-active "$BOTSYNC.timer" 2>/dev/null | head -n 1 || true)"
         if [ -f "$BOTDATA/changes.json" ]; then echo "changes_file=$(date -u -r "$BOTDATA/changes.json" '+%F %H:%M UTC' 2>/dev/null)"; else echo "changes_file=missing"; fi
         echo "@log"
@@ -4998,6 +5061,22 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
           echo "settings file: created $BOTENV (mode 600)"
         fi
         chmod 0600 "$BOTENV"
+        # O951: the patch notes post links the site's news page and shows its logo; the address comes from the site
+        # settings once (CHAOS_SITE_URL of CHAOS_SITE_ENV, https, not the example placeholder); discord-bot set changes it
+        if ! bot_has DISCORD_BOT_SITE_URL; then
+          bsite=$(sed -n 's/^CHAOS_SITE_URL=\([^ #]*\).*/\1/p' "$(setting CHAOS_SITE_ENV /etc/chaos/site.env)" 2>/dev/null | tail -n 1)
+          bsite=${bsite%$'\r'}
+          bsite=${bsite%/}
+          if [ -n "$bsite" ] && [[ $bsite != *example.org* ]] && bot_value_ok DISCORD_BOT_SITE_URL "$bsite"; then
+            breal=$(readlink -m -- "$BOTENV")
+            if ! { { grep -v -- '^DISCORD_BOT_SITE_URL=' "$breal" || true; printf 'DISCORD_BOT_SITE_URL=%s\n' "$bsite"; } > "$breal.new" \
+                   && chmod 0600 "$breal.new" && mv -f -- "$breal.new" "$breal"; }; then
+              die "cannot write $BOTENV"
+            fi
+            bchanged=1
+            echo "site link: $bsite (from the site settings; the patch notes post links its news page)"
+          fi
+        fi
         btmp=$(mktemp) || die "mktemp failed"
         bot_unit_text > "$btmp" || { rm -f "$btmp"; die "cannot build the unit"; }
         if ! cmp -s "$btmp" "$SYSD/$BOTUNIT.service"; then

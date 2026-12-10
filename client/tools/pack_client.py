@@ -94,8 +94,9 @@ VOLUME_HARD_MAX = (1 << 31) - 1  # the engine refuses a listed size of 2 GiB or 
 MAX_VOLUMES = 99
 
 # O904: the pair files of encrypt_pair.py (O827) under data/things/: magic and version of their 64 byte header
+# (version 2: the zlib chunks of O961, client base patch 0248)
 PAIR_MAGIC = b"CHPR"
-PAIR_VERSION = 1
+PAIR_VERSIONS = (1, 2)
 PAIR_SUFFIXES = (".dat", ".spr")
 
 
@@ -307,7 +308,7 @@ def header_mismatches(zip_bytes):
 def pair_files(entries):
     """O904: the sprite pair files among (arc, path) entries: every .dat and .spr under data/things/ (the shards of
     0048 included). Returns (encrypted [(arc, pair number)], plain [arc]). A file is encrypted when its first bytes are
-    a pair file header of version 1 (encrypt_pair.py); anything else is plain."""
+    a pair file header of version 1 or 2 (encrypt_pair.py); anything else is plain."""
     enc, plain = [], []
     for arc, src in entries:
         if not arc.startswith(THINGS_PREFIX) or not arc.lower().endswith(PAIR_SUFFIXES):
@@ -317,7 +318,7 @@ def pair_files(entries):
         else:
             with open(src, "rb") as fh:
                 head = fh.read(12)
-        if len(head) == 12 and head[:4] == PAIR_MAGIC and head[4] == PAIR_VERSION:
+        if len(head) == 12 and head[:4] == PAIR_MAGIC and head[4] in PAIR_VERSIONS:
             enc.append((arc, struct.unpack("<I", head[8:12])[0]))
         else:
             plain.append(arc)

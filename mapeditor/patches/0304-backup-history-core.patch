@@ -1,0 +1,405 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Backup history: core
+
+A pure core for O956 item "Backup history", no Qt:
+
+- editor/core/cindersbackups.h: restore points in <map>.backups/
+  (timed, on save, by hand, before a restore), their names and the
+  index of changed tiles, the list newest first, the prune by count
+  and by size (the newest point always kept), when a timed point is
+  due, the compare of a box through the before / after core (patch
+  0193, O913) and the plan of a restore (tiles to write and to clear,
+  locked tiles refused); texts in English and pt-BR.
+
+Tested by mapeditor/tools/backups_core_test.cpp.
+---
+ editor/core/cindersbackups.h | 379 +++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 379 insertions(+)
+ create mode 100644 editor/core/cindersbackups.h
+
+diff --git a/editor/core/cindersbackups.h b/editor/core/cindersbackups.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersbackups.h
+@@ -0,0 +1,379 @@
++// Cinders of Chaos: "Backup history" of the map editor (O956, patch 0304).
++// Restore points of the open map in <map>.backups/ next to the .otbm:
++//  - a point is a copy of the map written by the editor's recovery writer: <stamp>_<reason>.otbm with its
++//    <stamp>_<reason>.spawn.xml and .house.xml; stamp YYYYMMDD-HHMMSS (local time), reason timed, save, manual or
++//    restore (the point taken right before a restore, so a restore can itself be undone from the list)
++//  - timed points every `minutes` while the map has edits since the last point; a point on every save
++//  - caps: at most `keep` points and `maxMb` megabytes in the folder; the oldest go first, the newest is never removed
++//  - the list: newest first, time, reason, size and the tiles changed since the point before it (the edit steps'
++//    tiles the editor counted, a tile changed in two steps counts twice); index.tsv in the folder keeps the counts
++//  - compare: a box of the point against the map now through the Before / After core (patch 0193, O913), "N tiles
++//    changed" from the map compare core
++//  - restore: every tile of the map (or of a box) that differs from the point is written as the point has it, in one
++//    undo step; a tile a region lock holds (patch 0091) stays and is counted
++// No Qt here: mapeditor/tools/backups_core_test.cpp tests it.
++#ifndef CINDERS_BACKUPS_H
++#define CINDERS_BACKUPS_H
++
++#include "cindersbeforeafter.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <sstream>
++#include <string>
++#include <tuple>
++#include <vector>
++
++namespace cinders_backups {
++
++namespace cba = cinders_beforeafter;
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline Label menuLabel() { return {"Backup history...", "Histórico de backups..."}; }
++
++enum class Reason { Timed, Save, Manual, Restore, Unknown };
++inline const char *reasonKey(Reason r)
++{
++    static const char *k[5] = {"timed", "save", "manual", "restore", "unknown"};
++    return k[static_cast<int>(r)];
++}
++inline Reason reasonOf(const std::string &k)
++{
++    for (int i = 0; i < 4; ++i)
++        if (k == reasonKey(static_cast<Reason>(i))) return static_cast<Reason>(i);
++    return Reason::Unknown;
++}
++inline Label reasonLabel(Reason r)
++{
++    static const Label l[5] = {{"timed", "por tempo"}, {"on save", "ao salvar"}, {"by hand", "manual"}, {"before a restore", "antes de restaurar"},
++                               {"?", "?"}};
++    return l[static_cast<int>(r)];
++}
++
++struct Settings {
++    bool enabled = true;
++    bool onSave = true;
++    int minutes = 10;   // 1..240
++    int keep = 20;      // 1..500
++    int maxMb = 512;    // 16..65536
++};
++inline Settings clampSettings(Settings s)
++{
++    s.minutes = std::clamp(s.minutes, 1, 240);
++    s.keep = std::clamp(s.keep, 1, 500);
++    s.maxMb = std::clamp(s.maxMb, 16, 65536);
++    return s;
++}
++
++// ------------------------------------------------------------------ names
++
++struct Stamp {
++    int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
++    bool valid() const
++    {
++        return year >= 1970 && year <= 9999 && month >= 1 && month <= 12 && day >= 1 && day <= 31 && hour >= 0 && hour <= 23 && minute >= 0
++               && minute <= 59 && second >= 0 && second <= 60;
++    }
++    // seconds of a plain count (no time zones), only to order and to space points
++    int64_t order() const
++    {
++        return ((((static_cast<int64_t>(year) * 12 + month) * 31 + day) * 24 + hour) * 60 + minute) * 60 + second;
++    }
++};
++
++inline std::string two(int v) { return (v < 10 ? "0" : "") + std::to_string(v); }
++
++inline std::string stampText(const Stamp &s)
++{
++    return std::to_string(s.year) + two(s.month) + two(s.day) + "-" + two(s.hour) + two(s.minute) + two(s.second);
++}
++
++// "20261210-143005_save" (no extension); a second point in the same second gets "_2", "_3" ...
++inline std::string baseName(const Stamp &s, Reason r, int n = 1)
++{
++    return stampText(s) + "_" + reasonKey(r) + (n > 1 ? "_" + std::to_string(n) : "");
++}
++
++// reads "20261210-143005_save[_2].otbm" (or without .otbm); false for any other name
++inline bool parseName(const std::string &name, Stamp &s, Reason &r, std::string *base = nullptr)
++{
++    std::string b = name;
++    const std::string ext = ".otbm";
++    if (b.size() > ext.size() && b.compare(b.size() - ext.size(), ext.size(), ext) == 0) b.resize(b.size() - ext.size());
++    if (b.size() < 17 || b[8] != '-' || b[15] != '_') return false;
++    for (int i : {0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14})
++        if (b[static_cast<size_t>(i)] < '0' || b[static_cast<size_t>(i)] > '9') return false;
++    auto num = [&](int at, int len) { return std::stoi(b.substr(static_cast<size_t>(at), static_cast<size_t>(len))); };
++    s = Stamp{num(0, 4), num(4, 2), num(6, 2), num(9, 2), num(11, 2), num(13, 2)};
++    if (!s.valid()) return false;
++    std::string rest = b.substr(16);
++    const size_t us = rest.find('_');
++    if (us != std::string::npos) {
++        const std::string n = rest.substr(us + 1);
++        if (n.empty() || n.find_first_not_of("0123456789") != std::string::npos) return false;
++        rest.resize(us);
++    }
++    r = reasonOf(rest);
++    if (r == Reason::Unknown) return false;
++    if (base) *base = b;
++    return true;
++}
++
++// "2026-12-10 14:30:05"
++inline std::string timeText(const Stamp &s)
++{
++    return std::to_string(s.year) + "-" + two(s.month) + "-" + two(s.day) + " " + two(s.hour) + ":" + two(s.minute) + ":" + two(s.second);
++}
++
++// ------------------------------------------------------------------ the list
++
++struct FileEntry {
++    std::string name;   // file name in the folder
++    int64_t bytes = 0;
++};
++
++struct Point {
++    std::string base;   // "20261210-143005_save"
++    Stamp stamp;
++    Reason reason = Reason::Unknown;
++    int64_t bytes = 0;  // the .otbm and its two XML files
++    int64_t changed = -1; // tiles changed since the point before it; -1 unknown
++    std::vector<std::string> files;
++};
++
++// index.tsv: "base<TAB>changed" a line
++inline std::map<std::string, int64_t> parseIndex(const std::string &text)
++{
++    std::map<std::string, int64_t> out;
++    std::istringstream in(text);
++    std::string line;
++    while (std::getline(in, line)) {
++        if (!line.empty() && line.back() == '\r') line.pop_back();
++        const size_t tab = line.find('\t');
++        if (tab == std::string::npos || tab == 0) continue;
++        const std::string n = line.substr(tab + 1);
++        if (n.empty() || n.find_first_not_of("0123456789") != std::string::npos || n.size() > 15) continue;
++        out[line.substr(0, tab)] = std::stoll(n);
++    }
++    return out;
++}
++inline std::string writeIndex(const std::vector<Point> &points)
++{
++    std::string s;
++    std::vector<Point> sorted = points;
++    std::sort(sorted.begin(), sorted.end(), [](const Point &a, const Point &b) { return a.base < b.base; });
++    for (const Point &p : sorted)
++        if (p.changed >= 0) s += p.base + "\t" + std::to_string(p.changed) + "\n";
++    return s;
++}
++
++// the points of a folder, newest first: each .otbm with a name of ours, its XML files of the same base added
++inline std::vector<Point> listPoints(const std::vector<FileEntry> &files, const std::map<std::string, int64_t> &index)
++{
++    std::map<std::string, Point> byBase;
++    for (const FileEntry &f : files) {
++        Stamp s;
++        Reason r;
++        std::string base;
++        if (f.name.size() > 5 && f.name.compare(f.name.size() - 5, 5, ".otbm") == 0 && parseName(f.name, s, r, &base)) {
++            Point &p = byBase[base];
++            p.base = base;
++            p.stamp = s;
++            p.reason = r;
++        }
++    }
++    for (const FileEntry &f : files)
++        for (auto &kv : byBase) {
++            const std::string &b = kv.first;
++            if (f.name == b + ".otbm" || f.name == b + ".spawn.xml" || f.name == b + ".house.xml") {
++                kv.second.bytes += f.bytes;
++                kv.second.files.push_back(f.name);
++            }
++        }
++    std::vector<Point> out;
++    for (auto &kv : byBase) {
++        auto it = index.find(kv.first);
++        if (it != index.end()) kv.second.changed = it->second;
++        std::sort(kv.second.files.begin(), kv.second.files.end());
++        out.push_back(kv.second);
++    }
++    std::sort(out.begin(), out.end(), [](const Point &a, const Point &b) {
++        if (a.stamp.order() != b.stamp.order()) return a.stamp.order() > b.stamp.order();
++        return a.base > b.base;
++    });
++    return out;
++}
++
++// the bases to remove so the folder holds at most `keep` points and maxMb megabytes; the oldest first, the newest
++// point never
++inline std::vector<std::string> prune(const std::vector<Point> &newestFirst, const Settings &settings)
++{
++    const Settings s = clampSettings(settings);
++    std::vector<std::string> drop;
++    int64_t total = 0;
++    for (const Point &p : newestFirst) total += p.bytes;
++    int count = static_cast<int>(newestFirst.size());
++    const int64_t cap = static_cast<int64_t>(s.maxMb) * 1024 * 1024;
++    for (size_t i = newestFirst.size(); i-- > 1;) {
++        if (count <= s.keep && total <= cap) break;
++        drop.push_back(newestFirst[i].base);
++        total -= newestFirst[i].bytes;
++        --count;
++    }
++    return drop;
++}
++
++// is a timed point due? now and last are Stamp::order() values; last < 0: none yet this session
++inline bool timedDue(int64_t now, int64_t last, int64_t editsSinceLast, const Settings &settings)
++{
++    const Settings s = clampSettings(settings);
++    if (!s.enabled || editsSinceLast <= 0) return false;
++    return last < 0 || now - last >= static_cast<int64_t>(s.minutes) * 60;
++}
++
++// the first free base name for a stamp and reason among the points there are
++inline std::string freeBase(const std::vector<Point> &points, const Stamp &s, Reason r)
++{
++    for (int n = 1;; ++n) {
++        const std::string b = baseName(s, r, n);
++        bool taken = false;
++        for (const Point &p : points) taken = taken || p.base == b;
++        if (!taken) return b;
++    }
++}
++
++// ------------------------------------------------------------------ compare and restore
++
++// the tiles changed in a box between a point and now (Before / After core)
++inline cba::Count compareBox(const std::vector<cinders_mapdiff::TileRec> &point, const std::vector<cinders_mapdiff::TileRec> &now,
++                             const cba::Box &box)
++{
++    const cba::Snapshot snap = cba::take(cba::Source::Snapshot, box, point);
++    return cba::changedTiles(snap, now, box);
++}
++
++// a tile by its place and a hash of everything on it (items with their attributes, flags, house, spawn, creature)
++struct TileHash {
++    int x = 0, y = 0, z = 0;
++    uint64_t hash = 0;
++};
++
++struct RestorePlan {
++    std::vector<TileHash> write;  // places to write as the point has them
++    std::vector<TileHash> clear;  // places the point has no tile: cleared
++    int locked = 0;
++    int same = 0;
++};
++
++// point and now in any order, tiles with nothing on them left out; inBox may be empty (the whole map); locked may be empty
++inline RestorePlan restorePlan(std::vector<TileHash> point, std::vector<TileHash> now, const std::function<bool(int, int, int)> &locked = {},
++                               const std::function<bool(int, int, int)> &inBox = {})
++{
++    auto key = [](const TileHash &t) { return std::make_tuple(t.z, t.y, t.x); };
++    auto less = [&](const TileHash &a, const TileHash &b) { return key(a) < key(b); };
++    std::sort(point.begin(), point.end(), less);
++    std::sort(now.begin(), now.end(), less);
++    RestorePlan rp;
++    auto take = [&](const TileHash &t, bool write) {
++        if (inBox && !inBox(t.x, t.y, t.z)) return;
++        if (locked && locked(t.x, t.y, t.z)) {
++            ++rp.locked;
++            return;
++        }
++        (write ? rp.write : rp.clear).push_back(t);
++    };
++    size_t i = 0, j = 0;
++    while (i < point.size() || j < now.size()) {
++        if (j >= now.size() || (i < point.size() && less(point[i], now[j]))) {
++            take(point[i++], true);
++        } else if (i >= point.size() || less(now[j], point[i])) {
++            take(now[j++], false);
++        } else {
++            if (point[i].hash != now[j].hash) take(point[i], true);
++            else if (!inBox || inBox(point[i].x, point[i].y, point[i].z)) ++rp.same;
++            ++i;
++            ++j;
++        }
++    }
++    return rp;
++}
++
++// FNV-1a of a byte string (the editor hashes a tile's blob)
++inline uint64_t fnv(const std::string &bytes)
++{
++    uint64_t h = 1469598103934665603ULL;
++    for (unsigned char c : bytes) {
++        h ^= c;
++        h *= 1099511628211ULL;
++    }
++    return h ? h : 1;
++}
++
++// ------------------------------------------------------------------ texts
++
++inline std::string sizeText(int64_t bytes)
++{
++    if (bytes < 1024 * 1024) return std::to_string((bytes + 1023) / 1024) + " KB";
++    const int64_t tenths = (bytes * 10 + 512 * 1024) / (1024 * 1024);
++    return std::to_string(tenths / 10) + "." + std::to_string(tenths % 10) + " MB";
++}
++
++// "2026-12-10 14:30:05, on save, 120 tiles changed, 3.2 MB"
++inline std::string rowText(const Point &p, bool pt)
++{
++    const Label r = reasonLabel(p.reason);
++    std::string ch;
++    if (p.changed < 0) ch = pt ? "mudanças ?" : "changes ?";
++    else if (pt) ch = std::to_string(p.changed) + (p.changed == 1 ? " tile mudou" : " tiles mudaram");
++    else ch = std::to_string(p.changed) + (p.changed == 1 ? " tile changed" : " tiles changed");
++    return timeText(p.stamp) + ", " + (pt ? r.pt : r.en) + ", " + ch + ", " + sizeText(p.bytes);
++}
++
++inline std::string restoreReport(const RestorePlan &rp, bool applied, bool pt)
++{
++    const std::string w = std::to_string(rp.write.size()), c = std::to_string(rp.clear.size()), l = std::to_string(rp.locked);
++    if (pt)
++        return std::string(applied ? "Restaurado: " : "Restaurar: ") + w + " tiles escritos, " + c + " apagados, " + l + " travados mantidos.";
++    return std::string(applied ? "Restored: " : "Restore: ") + w + " tiles written, " + c + " cleared, " + l + " locked kept.";
++}
++
++inline std::string word(const std::string &key, bool pt)
++{
++    static const std::map<std::string, Label> w = {
++        {"title", {"Backup history", "Histórico de backups"}},
++        {"now", {"Make a point now", "Criar ponto agora"}},
++        {"enabled", {"Timed points", "Pontos por tempo"}},
++        {"onSave", {"A point on every save", "Um ponto a cada salvamento"}},
++        {"minutes", {"Every (minutes)", "A cada (minutos)"}},
++        {"keep", {"Keep at most", "Manter no máximo"}},
++        {"maxMb", {"Folder size cap (MB)", "Limite da pasta (MB)"}},
++        {"compare", {"Compare (view)", "Comparar (vista)"}},
++        {"restore", {"Restore", "Restaurar"}},
++        {"restoreBox", {"Restore the view only", "Restaurar só a vista"}},
++        {"open", {"Open folder", "Abrir pasta"}},
++        {"delete", {"Delete", "Excluir"}},
++        {"close", {"Close", "Fechar"}},
++        {"empty", {"No restore point yet.", "Nenhum ponto de restauração ainda."}},
++        {"noFile", {"Save the map once: the points go next to its file.", "Salve o mapa uma vez: os pontos ficam ao lado do arquivo."}},
++        {"confirm",
++         {"Restore writes the point's tiles over the map in one undo step (a point of the map as it is now is made first).",
++          "Restaurar escreve os tiles do ponto sobre o mapa em um passo de desfazer (antes é criado um ponto do mapa como está agora)."}},
++        {"help",
++         {"Points are copies of the map in <map>.backups/ next to the .otbm. The count is the tiles changed since the point before it, by edit "
++          "step. Houses and towns are not restored, only tiles.",
++          "Os pontos são cópias do mapa em <mapa>.backups/ ao lado do .otbm. A contagem são os tiles mudados desde o ponto anterior, por passo "
++          "de edição. Casas e cidades não são restauradas, só tiles."}},
++    };
++    auto it = w.find(key);
++    if (it == w.end()) return key;
++    return pt ? it->second.pt : it->second.en;
++}
++
++} // namespace cinders_backups
++
++#endif

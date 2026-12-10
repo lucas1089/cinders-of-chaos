@@ -1,0 +1,929 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index bbacd69..61e0587 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -250,6 +250,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersblueprint_p.h
+     editor/map/mapview_cindersquest.cpp
+     editor/map/mapview_cinderswaterfall.cpp
++    editor/map/mapview_cinderssmartborder.cpp
+     editor/map/mapview_cindersbackups.cpp
+     editor/map/mapview_cindersmapimport.cpp
+     editor/map/mapview_cindersautolearn.cpp
+@@ -346,6 +347,8 @@ add_executable(DewralMapEditor
+     editor/core/cindersnoteboard.h
+     editor/core/cindershighlight.h
+     editor/core/cindersbundle.h
++    editor/core/cinderssmartborder.h
++    editor/core/cindersoptborder.h
+     editor/core/cinderslayout.h
+     editor/core/cindersholefill.h
+     editor/core/cinderstown.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index dbc7bbd..9bfe584 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -124,6 +124,8 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersBlueprintDialog.qml
+     editor/qml/dialogs/CindersQuestDialog.qml
+     editor/qml/dialogs/CindersWaterfallDialog.qml
++    editor/qml/dialogs/CindersOptBorderDialog.qml
++    editor/qml/dialogs/CindersSmartBorderDialog.qml
+     editor/qml/dialogs/CindersBackupsDialog.qml
+     editor/qml/dialogs/CindersMapImportDialog.qml
+     editor/qml/dialogs/CindersAutoLearnDialog.qml
+@@ -258,6 +260,8 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersDoodadGridDialogTool.qml
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
++    editor/qml/tools/CindersOptBorderDialogTool.qml
++    editor/qml/tools/CindersSmartBorderDialogTool.qml
+     editor/qml/tools/CindersTownDialogTool.qml
+     editor/qml/tools/CindersBlueprintDialogTool.qml
+     editor/qml/tools/CindersQuestDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index 6962938..6e814b6 100644
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -235,6 +235,8 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "generate_with_mountain", "tools_generate", "Generate with mountain", "Gerar com montanha"},
+         {Kind::Item, "mirror_painting", "tools_brushes", "Symmetry Painting", "Pintura simétrica"},
+         {Kind::Item, "smooth_ground_edges", "tools_brushes", "Smooth Ground Edges...", "Suavizar bordas do chão..."},
++        {Kind::Item, "smart_auto_border", "tools_brushes", "Smart Auto Border...", "Borda automática inteligente..."},
++        {Kind::Item, "optional_border_picker", "tools_brushes", "Optional Border Picker...", "Escolher borda opcional..."},
+         {Kind::Item, "thin_decoration", "tools_brushes", "Thin Decoration...", "Rarear decoração..."},
+         {Kind::Item, "light_area", "tools_brushes", "Light this area...", "Iluminar esta área..."},
+         {Kind::Sep, "", "tools_brushes", "", ""},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 78d97a3..d829280 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -99,6 +99,8 @@ const Command commands[] = {
+     {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
+     {"waterfall_tool", "Waterfall", "Tools", "", "editor"},
++    {"optional_border_picker", "Optional Border Picker", "Tools", "", "editor"},
++    {"smart_auto_border", "Smart Auto Border", "Tools", "", "editor"},
+     {"landmark_structure", "Landmark structure", "Tools", "", "editor"},
+     {"building_blueprints", "Building blueprints", "Tools", "", "editor"},
+     {"generate_with_mountain", "Generate with mountain", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 19c949b..2b8e91a 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1171,6 +1171,19 @@ public:
+     Q_INVOKABLE QVariantMap cindersFloorSwapTexts(const QString &lang) const;
+     Q_INVOKABLE QVariantMap cindersFloorSwapRun(const QVariantMap &options);
+     // Cinders of Chaos (O943): the Waterfall tool (editor/core/cinderswaterfall.h): a set of client pair 116 and 1-4
++    // Cinders of Chaos (O958, mapview_cinderssmartborder.cpp): Smart Auto Border (soft inward blends between natural
++    // grounds only, water, ice and town floors keep theirs; editor/core/cinderssmartborder.h) and the Optional Border
++    // Picker (the mountain and gravel sets of the brushes on a small island, 12 pieces set by click;
++    // editor/core/cindersoptborder.h)
++    Q_INVOKABLE QVariantMap cindersSmartBorderTexts() const;
++    Q_INVOKABLE QVariantList cindersSmartBorderGrounds();
++    Q_INVOKABLE void cindersSmartBorderSetKind(const QString &brush, int kind);
++    Q_INVOKABLE QVariantMap cindersSmartBorder(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearSmartBorder();
++    Q_INVOKABLE QVariantList cindersOptBorderChoices();
++    Q_INVOKABLE QVariantList cindersOptBorderPreview() const;
++    Q_INVOKABLE QVariantList cindersOptBorderOf(const QString &brush) const;
++    Q_INVOKABLE QVariantMap cindersOptBorderSave(const QString &brush, const QVariantList &pieces);
+     // floors from the selected lip tile at the top of a cliff, laid in one undo step
+     Q_INVOKABLE QVariantMap cindersWaterfallTexts(const QString &lang) const;
+     Q_INVOKABLE QVariantMap cindersWaterfallRun(const QVariantMap &options);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 8febce2..3af1700 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -103,6 +103,8 @@
+ #include "cinderssearch.h"
+ #include "cindersquestgen.h"
+ #include "cinderslintfix.h"
++#include "cinderssmartborder.h"
++#include "cindersoptborder.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cinderssmartborder.cpp b/editor/map/mapview_cinderssmartborder.cpp
+new file mode 100644
+index 0000000..f6e5450
+--- /dev/null
++++ b/editor/map/mapview_cinderssmartborder.cpp
+@@ -0,0 +1,327 @@
++// Cinders of Chaos (O958): Tools > Brushes > Smart Auto Border... and Optional Border Picker...
++//
++// Smart Auto Border (editor/core/cinderssmartborder.h): the selected grounds of the floor shown are read by their
++// ground brush, with a ring of one tile round them as context. The core lays soft inward blends between natural
++// grounds only: a pair with water, ice or a town floor keeps the borders it has. The kind of a ground comes from its
++// brush name; the mapper can set it per brush (kept in the settings). Preview marks the tiles whose borders change;
++// Apply replaces their managed border items with the planned pieces in one undo step. House tiles, tiles with a door
++// and tiles a region lock holds stay.
++//
++// Optional Border Picker (editor/core/cindersoptborder.h): every mountain or gravel set the brushes use, drawn on a
++// small island by the border rule, each of its 12 pieces set by a click, saved as the optional border of a brush
++// through the editor's own brush store.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <QSet>
++#include <QSettings>
++#include <algorithm>
++#include <memory>
++
++namespace csb = cinders_smartborder;
++namespace cob = cinders_optborder;
++namespace clk = cinders_locks;
++
++namespace {
++
++constexpr int kSmartSide = 512;
++constexpr uint32_t kRewrite = 0x9044d07au;
++const char *kOverrideKey = "cindersSmartBorder/kinds";
++
++std::map<std::string, csb::Kind> savedKinds()
++{
++    std::map<std::string, csb::Kind> out;
++    const QJsonObject o = QJsonDocument::fromJson(QSettings().value(QString::fromUtf8(kOverrideKey)).toByteArray()).object();
++    for (auto it = o.begin(); it != o.end(); ++it) {
++        const int k = it.value().toInt(-1);
++        if (k >= 0 && k <= 3) out[it.key().toStdString()] = static_cast<csb::Kind>(k);
++    }
++    return out;
++}
++
++cob::Slots slotsOf(const QVariantList &tiles)
++{
++    cob::Slots s{};
++    for (int i = 1; i < 13 && i < tiles.size(); ++i) {
++        const QVariantList variants = tiles.at(i).toList();
++        if (!variants.isEmpty()) s[static_cast<size_t>(i)] = std::max(0, variants.first().toMap().value(QStringLiteral("id")).toInt());
++    }
++    return s;
++}
++
++QVariantList piecesOf(const cob::Slots &s)
++{
++    QVariantList out;
++    for (int i = 0; i < 13; ++i) out.append(s[static_cast<size_t>(i)]);
++    return out;
++}
++
++} // namespace
++
++QVariantMap MapView::cindersSmartBorderTexts() const
++{
++    QVariantList kinds;
++    for (int k = 0; k <= 3; ++k)
++        kinds.append(QStringLiteral("%1 (%2)").arg(QString::fromUtf8(csb::kindName(static_cast<csb::Kind>(k), false)),
++                                                    QString::fromUtf8(csb::kindName(static_cast<csb::Kind>(k), true))));
++    return {{QStringLiteral("title"), cindersBoth(csb::menuLabel()).replace(QStringLiteral("..."), QString())},
++            {QStringLiteral("picker"), cindersBoth(cob::menuLabel()).replace(QStringLiteral("..."), QString())},
++            {QStringLiteral("kinds"), kinds}};
++}
++
++// [{name, kind, auto}]: every ground brush, the kind the smart border reads for it and whether it comes from the name
++QVariantList MapView::cindersSmartBorderGrounds()
++{
++    QVariantList out;
++    QString error;
++    if (!cindersLoadGrounds(&error)) return out;
++    const auto kinds = savedKinds();
++    for (const auto &g : cindersState().grounds.grounds) {
++        const auto it = kinds.find(g.name);
++        const csb::Kind k = it != kinds.end() ? it->second : csb::kindOfName(g.name);
++        out.append(QVariantMap{{QStringLiteral("name"), QString::fromStdString(g.name)},
++                               {QStringLiteral("kind"), static_cast<int>(k)},
++                               {QStringLiteral("auto"), it == kinds.end()}});
++    }
++    return out;
++}
++
++// kind 0-3 sets the brush's kind, -1 gives it back to its name
++void MapView::cindersSmartBorderSetKind(const QString &brush, int kind)
++{
++    QSettings s;
++    QJsonObject o = QJsonDocument::fromJson(s.value(QString::fromUtf8(kOverrideKey)).toByteArray()).object();
++    if (kind < 0 || kind > 3) o.remove(brush);
++    else o.insert(brush, kind);
++    s.setValue(QString::fromUtf8(kOverrideKey), QJsonDocument(o).toJson(QJsonDocument::Compact));
++}
++
++// options: preview, skipWater, skipIce, skipTown. {success, error, log, changed, pieces}
++QVariantMap MapView::cindersSmartBorder(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString title = cindersBoth(csb::menuLabel()).replace(QStringLiteral("..."), QString());
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(title + QStringLiteral(": ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("load a map first (abra um mapa)."));
++    QString error;
++    if (!cindersLoadGrounds(&error)) return fail(error);
++    const int z = m_navigationController.floor();
++    int sx0, sy0, sx1, sy1;
++    if (!cindersSelectionBox(z, sx0, sy0, sx1, sy1)) return fail(QStringLiteral("select the grounds of this floor first (selecione os chãos)."));
++    const int x0 = std::max(0, sx0 - 1), y0 = std::max(0, sy0 - 1);
++    const int x1 = std::min(65535, sx1 + 1), y1 = std::min(65535, sy1 + 1);
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kSmartSide || h > kSmartSide) return fail(QStringLiteral("at most %1 x %1 tiles (no máximo).").arg(kSmartSide - 2));
++    CindersRuleState &st = cindersState();
++    const BrushStore *store = m_brushController.store();
++    std::shared_ptr<const clk::Index> locks;
++    if (clk::countOn(st.locks) > 0) locks = std::make_shared<const clk::Index>(st.locks);
++    csb::Input in;
++    in.w = w;
++    in.h = h;
++    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
++    in.cells.assign(n, -1);
++    in.mask.assign(n, 0);
++    in.fixed.assign(n, 0);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            const size_t i = static_cast<size_t>(tile.y - y0) * w + (tile.x - x0);
++            if (!tile.items.empty() && itemCategory(tile.items[0].server_id) == 0) in.cells[i] = st.grounds.ofId(tile.items[0].server_id);
++            in.mask[i] = m_selectionController.selected().contains(selKey(tile.x, tile.y, z)) ? 1 : 0;
++            bool fixed = tile.is_house || (locks && locks->locked(tile.x, tile.y, z));
++            for (const OtbmMapItem &item : tile.items)
++                if ((store && store->isDoorItem(item.server_id))
++                    || (m_otb && m_otb->groupForServerId(item.server_id) == static_cast<int>(OtbItemGroup::Door)))
++                    fixed = true;
++            in.fixed[i] = fixed ? 1 : 0;
++        });
++    }
++    csb::Options o;
++    o.skipWater = options.value(QStringLiteral("skipWater"), true).toBool();
++    o.skipIce = options.value(QStringLiteral("skipIce"), true).toBool();
++    o.skipTown = options.value(QStringLiteral("skipTown"), true).toBool();
++    o.overrides = savedKinds();
++    const bool preview = options.value(QStringLiteral("preview")).toBool();
++    const csb::Result r = csb::plan(st.grounds, in, o);
++    if (!r.ok()) return fail(QString::fromStdString(r.error));
++
++    int laid = 0, tiles = 0;
++    if (preview) {
++        std::vector<uint32_t> argb(n, 0);
++        for (size_t i = 0; i < n; ++i)
++            if (r.rewrite[i]) argb[i] = kRewrite;
++        cindersSetMarks("smartborder", x0, y0, z, w, h, std::move(argb));
++    } else {
++        cindersDropMarks("smartborder");
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const size_t i = static_cast<size_t>(y) * w + x;
++                if (!r.rewrite[i]) continue;
++                const int tx = x0 + x, ty = y0 + y;
++                bool any = false;
++                // the managed border items go, top first; the ground and everything else stay
++                for (bool again = true; again;) {
++                    again = false;
++                    const OtbmTile *t = m_otbm->tileAt(tx, ty, z);
++                    if (!t) break;
++                    for (int k = static_cast<int>(t->items.size()) - 1; k >= 1; --k)
++                        if (store && store->isManagedBorderItem(t->items[static_cast<size_t>(k)].server_id)
++                            && m_otbm->removeItemAt(tx, ty, z, k)) {
++                            any = again = true;
++                            break;
++                        }
++                }
++                for (int id : r.borders[i]) {
++                    if (id <= 0) continue;
++                    placeItemOnFloor(tx, ty, z, id);
++                    ++laid;
++                    any = true;
++                }
++                if (any) {
++                    onTileEdited(tx, ty, z);
++                    ++tiles;
++                }
++            }
++        cindersEndEdit(save, QSet<quint64>());
++    }
++    if (!preview && tiles > 0) {
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    const QString log = QString::fromStdString(csb::summary(r, false)) + QStringLiteral(" / ")
++                        + QString::fromStdString(csb::summary(r, true))
++                        + (preview || tiles == 0 ? QString() : QStringLiteral(" Ctrl+Z undoes."));
++    setCindersStatus(title + QStringLiteral(": ") + log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("changed"), preview ? r.cellsRewritten : tiles);
++    result.insert(QStringLiteral("pieces"), preview ? r.pieces : laid);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearSmartBorder()
++{
++    cindersDropMarks("smartborder");
++}
++
++// [{label, kind, from, usedBy, filled, missing, pieces[13]}]: the mountain and gravel sets worth offering
++QVariantList MapView::cindersOptBorderChoices()
++{
++    QVariantList out;
++    const BrushStore *store = m_brushController.store();
++    if (!store || !store->hasData()) return out;
++    std::vector<cob::Source> sources;
++    for (const QString &name : store->groundBrushNames()) {
++        const QVariantMap d = store->groundBrushEdit(name);
++        cob::Source s;
++        s.brush = name.toStdString();
++        s.optional = slotsOf(d.value(QStringLiteral("optionalTiles")).toList());
++        const QVariantList blocks = d.value(QStringLiteral("borders")).toList();
++        for (const QVariant &b : blocks) {
++            const QVariantMap block = b.toMap();
++            if (block.value(QStringLiteral("align")).toString() != QStringLiteral("outer")) continue;
++            s.outer = slotsOf(block.value(QStringLiteral("tiles")).toList());
++            break;
++        }
++        sources.push_back(std::move(s));
++    }
++    for (const cob::Choice &c : cob::choices(sources)) {
++        QStringList used;
++        for (const std::string &u : c.usedBy) used << QString::fromStdString(u);
++        QVariantList missing;
++        for (int m : cob::missing(c.pieces)) missing.append(m);
++        out.append(QVariantMap{{QStringLiteral("label"), QStringLiteral("%1 / %2: %3")
++                                                             .arg(QString::fromUtf8(cob::kindName(c.kind, false)),
++                                                                  QString::fromUtf8(cob::kindName(c.kind, true)),
++                                                                  QString::fromStdString(c.from))},
++                               {QStringLiteral("kind"), static_cast<int>(c.kind)},
++                               {QStringLiteral("from"), QString::fromStdString(c.from)},
++                               {QStringLiteral("usedBy"), used},
++                               {QStringLiteral("filled"), c.filled},
++                               {QStringLiteral("missing"), missing},
++                               {QStringLiteral("pieces"), piecesOf(c.pieces)}});
++    }
++    return out;
++}
++
++// [{x, y, island, slot, slotName}]: the 7 x 7 picker island; slot is the first piece the rule lays there (0 = none)
++QVariantList MapView::cindersOptBorderPreview() const
++{
++    QVariantList out;
++    for (const cob::PreviewCell &c : cob::preview()) {
++        const int slot = c.laid.empty() ? 0 : c.laid.front();
++        out.append(QVariantMap{{QStringLiteral("x"), c.x},
++                               {QStringLiteral("y"), c.y},
++                               {QStringLiteral("island"), c.island},
++                               {QStringLiteral("slot"), slot},
++                               {QStringLiteral("slotName"), QStringLiteral("%1 (%2)")
++                                                                .arg(QString::fromUtf8(cob::slotName(slot, false)),
++                                                                     QString::fromUtf8(cob::slotName(slot, true)))}});
++    }
++    return out;
++}
++
++// the brush's own optional border as 13 ids (slot 0 unused)
++QVariantList MapView::cindersOptBorderOf(const QString &brush) const
++{
++    const BrushStore *store = m_brushController.store();
++    if (!store || !store->hasData()) return piecesOf(cob::Slots{});
++    return piecesOf(slotsOf(store->groundBrushEdit(brush).value(QStringLiteral("optionalTiles")).toList()));
++}
++
++// pieces: 13 ids (slot 0 unused, 0 = empty). Saves them as the optional border of the brush; its ground items and
++// border blocks stay as they are. {success, error, log, missing}
++QVariantMap MapView::cindersOptBorderSave(const QString &brush, const QVariantList &pieces)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString title = cindersBoth(cob::menuLabel()).replace(QStringLiteral("..."), QString());
++    BrushStore *store = m_brushController.store();
++    if (!store || !store->hasData() || !store->groundBrushNames().contains(brush)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("pick a ground brush first (escolha um pincel de chão)."));
++        return result;
++    }
++    cob::Slots s{};
++    for (int i = 1; i < 13 && i < pieces.size(); ++i)
++        if (!cob::setPiece(s, i, pieces.at(i).toInt())) {
++            result.insert(QStringLiteral("error"), QStringLiteral("piece %1 is not an item id (não é um id).").arg(i));
++            return result;
++        }
++    const QVariantMap d = store->groundBrushEdit(brush);
++    QVariantList optional;
++    for (int i = 0; i < 13; ++i) {
++        QVariantList variants;
++        if (s[static_cast<size_t>(i)] > 0)
++            variants.append(QVariantMap{{QStringLiteral("id"), s[static_cast<size_t>(i)]}, {QStringLiteral("chance"), 100}});
++        optional.append(QVariant::fromValue(variants));
++    }
++    if (!store->saveGroundBrush(brush, d.value(QStringLiteral("zorder")).toInt(), d.value(QStringLiteral("items")).toList(),
++                                d.value(QStringLiteral("borders")).toList(), optional, brush)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("the brush store refused the brush (recusado)."));
++        return result;
++    }
++    cindersState().groundsLoaded = false;
++    const std::vector<int> miss = cob::missing(s);
++    QVariantList missing;
++    for (int m : miss) missing.append(m);
++    const QString log = QStringLiteral("%1: %2, %3 of 12 pieces (peças)%4.")
++                            .arg(title, brush)
++                            .arg(12 - static_cast<int>(miss.size()))
++                            .arg(miss.empty() ? QString() : QStringLiteral(", empty slots stay empty (vazios ficam vazios)"));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("missing"), missing);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index e77d6ac..4b3119b 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -440,6 +440,8 @@ DmeWindow {
+         cindersBlueprintDialog: cindersBlueprintDialog
+         cindersQuestDialog: cindersQuestDialog
+         cindersWaterfallDialog: cindersWaterfallDialog
++        cindersOptBorderDialog: cindersOptBorderDialog
++        cindersSmartBorderDialog: cindersSmartBorderDialog
+         cindersBackupsDialog: cindersBackupsDialog
+         cindersMapImportDialog: cindersMapImportDialog
+         cindersAutoLearnDialog: cindersAutoLearnDialog
+@@ -2274,6 +2276,34 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment(), prefs: cindersBackupPrefs})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O958): soft inward blends between natural grounds only; water, ice and town floors keep their borders
++    QtObject {
++        id: cindersSmartBorderDialog
++        function open() {
++            if (!cindersSmartBorderLoader.ensureLoaded()) return false;
++            cindersSmartBorderLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersSmartBorderLoader
++        toolSource: Qt.resolvedUrl("tools/CindersSmartBorderDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
++    // Cinders of Chaos (O958): the mountain or gravel optional border of a brush, its 12 pieces picked on a small island
++    QtObject {
++        id: cindersOptBorderDialog
++        function open() {
++            if (!cindersOptBorderLoader.ensureLoaded()) return false;
++            cindersOptBorderLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersOptBorderLoader
++        toolSource: Qt.resolvedUrl("tools/CindersOptBorderDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O881): the selection saved as a concept (grounds, decoration, walls and their proportions)
+     QtObject {
+         id: cindersConceptSave
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index bc2196d..ed0bf34 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -94,6 +94,8 @@ DmeMenuBar {
+     property var cindersBlueprintDialog // O957
+     property var cindersQuestDialog // O941
+     property var cindersWaterfallDialog // O943
++    property var cindersOptBorderDialog // O958
++    property var cindersSmartBorderDialog // O958
+     property var cindersBackupsDialog // O956
+     property var cindersMapImportDialog // O956
+     property var cindersAutoLearnDialog // O956
+@@ -1447,6 +1449,23 @@ DmeMenuBar {
+                          && menuBar.cindersSmoothDialog !== null && menuBar.cindersSmoothDialog !== undefined
+                 onTriggered: menuBar.cindersSmoothDialog.open()
+             }
++            // Cinders of Chaos (O958): soft inward blends between natural grounds only; water, ice and town floors keep their borders
++            Action {
++                id: hotkeyAction_smart_auto_border
++                shortcut: menuBar.commandShortcut("smart_auto_border")
++                text: menuBar.mt("smart_auto_border")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                         && menuBar.cindersSmartBorderDialog !== null && menuBar.cindersSmartBorderDialog !== undefined
++                onTriggered: menuBar.cindersSmartBorderDialog.open()
++            }
++            // Cinders of Chaos (O958): the mountain or gravel optional border of a brush, its 12 pieces picked on a small island
++            Action {
++                id: hotkeyAction_optional_border_picker
++                shortcut: menuBar.commandShortcut("optional_border_picker")
++                text: menuBar.mt("optional_border_picker")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersOptBorderDialog !== null && menuBar.cindersOptBorderDialog !== undefined
++                onTriggered: menuBar.cindersOptBorderDialog.open()
++            }
+             // Cinders of Chaos: the selection's decoration brought to a density, taking away or adding
+             Action {
+                 id: hotkeyAction_thin_decoration
+diff --git a/editor/qml/dialogs/CindersOptBorderDialog.qml b/editor/qml/dialogs/CindersOptBorderDialog.qml
+new file mode 100644
+index 0000000..d4e9722
+--- /dev/null
++++ b/editor/qml/dialogs/CindersOptBorderDialog.qml
+@@ -0,0 +1,225 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O958): Tools > Brushes > Optional Border Picker... (editor/core/cindersoptborder.h). Every
++// mountain and gravel set the brushes use is offered; the picked set is drawn on a small island by the border rule, so
++// each of its 12 pieces shows where the editor lays it. A click on a piece sets it to the item id below (the current
++// brush item by default); Save keeps the set as the optional border of the chosen ground brush.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property string logText: ""
++    property var words: ({})
++    property var choices: []
++    property var brushes: []
++    property var cells: []
++    property var pieces: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
++    property int choice: -1
++    property int pickId: 0
++
++    title: words.picker || "Optional Border Picker"
++    width: 520
++    height: 600
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersOptBorder"
++        property string brush: ""
++    }
++
++    function imageFor(sid) {
++        if (sid <= 0)
++            return "";
++        const row = Backend.otbReader.rowForServerId(sid);
++        if (row < 0)
++            return "";
++        const cid = Backend.otbReader.detailsAt(row).clientId;
++        return cid > 0 ? "image://paletteitem/" + cid + "/" + Backend.sprReader.itemImagesRevision : "";
++    }
++    function missingText() {
++        const out = [];
++        for (let i = 1; i <= 12; ++i)
++            if (!(pieces[i] > 0))
++                out.push(i);
++        return out.length === 0 ? "All 12 pieces set (Todas as 12 peças)." : "Empty slots (Vazios): " + out.join(", ");
++    }
++    function refresh() {
++        words = mapCtrl.cindersSmartBorderTexts();
++        choices = mapCtrl.cindersOptBorderChoices();
++        brushes = mapCtrl.cindersSmartBorderGrounds().map(g => g.name);
++        cells = mapCtrl.cindersOptBorderPreview();
++        pickId = mapCtrl.brushServerId;
++        if (brushes.indexOf(saved.brush) < 0)
++            saved.brush = brushes.length > 0 ? brushes[0] : "";
++        loadBrush();
++    }
++    function loadBrush() {
++        pieces = saved.brush !== "" ? mapCtrl.cindersOptBorderOf(saved.brush) : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
++        choice = -1;
++    }
++    function pick(i) {
++        choice = i;
++        if (i >= 0 && i < choices.length)
++            pieces = choices[i].pieces.slice();
++    }
++    function setSlot(slot) {
++        if (slot < 1 || slot > 12)
++            return;
++        const p = pieces.slice();
++        p[slot] = pickId;
++        pieces = p;
++    }
++
++    onOpened: refresh()
++
++    contentItem: Column {
++        spacing: 8
++        padding: 12
++
++        Row {
++            spacing: 8
++            Text { width: 140; anchors.verticalCenter: parent.verticalCenter; text: "Set (Conjunto)"; color: "#c9d1d9" }
++            DmeComboBox {
++                width: 340
++                model: dialog.choices.map(c => c.label + "  " + c.filled + "/12")
++                currentIndex: dialog.choice
++                onActivated: i => dialog.pick(i)
++            }
++        }
++        Row {
++            spacing: 8
++            Text { width: 140; anchors.verticalCenter: parent.verticalCenter; text: "Ground brush (Pincel)"; color: "#c9d1d9" }
++            DmeComboBox {
++                width: 250
++                model: dialog.brushes
++                currentIndex: Math.max(0, dialog.brushes.indexOf(saved.brush))
++                onActivated: i => {
++                    saved.brush = dialog.brushes[i];
++                    dialog.loadBrush();
++                }
++            }
++            DmeButton {
++                text: "Its own (O dele)"
++                onClicked: dialog.loadBrush()
++            }
++        }
++        Text {
++            width: 490
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 11
++            text: dialog.choice >= 0 && dialog.choice < dialog.choices.length && dialog.choices[dialog.choice].usedBy.length > 0
++                  ? "Used by (Usado por): " + dialog.choices[dialog.choice].usedBy.join(", ") : ""
++        }
++        Row {
++            spacing: 12
++            // the 7 x 7 island: the optional ground in the middle, its 12 pieces round it where the rule lays them
++            Grid {
++                columns: 7
++                spacing: 1
++                Repeater {
++                    model: dialog.cells
++                    delegate: Rectangle {
++                        required property var modelData
++                        width: 34
++                        height: 34
++                        color: modelData.island ? "#3a3f2a" : "#161b22"
++                        border.width: modelData.slot > 0 ? 1 : 0
++                        border.color: area.containsMouse ? "#f0a030" : "#30363d"
++                        Image {
++                            anchors.fill: parent
++                            fillMode: Image.PreserveAspectFit
++                            smooth: false
++                            source: dialog.imageFor(modelData.slot > 0 ? dialog.pieces[modelData.slot] : 0)
++                        }
++                        Text {
++                            anchors.right: parent.right
++                            anchors.bottom: parent.bottom
++                            anchors.margins: 1
++                            visible: modelData.slot > 0
++                            text: modelData.slot
++                            color: "#8b949e"
++                            font.pixelSize: 8
++                        }
++                        MouseArea {
++                            id: area
++                            anchors.fill: parent
++                            hoverEnabled: true
++                            enabled: modelData.slot > 0
++                            onClicked: dialog.setSlot(modelData.slot)
++                        }
++                        ToolTip.visible: area.containsMouse && modelData.slot > 0
++                        ToolTip.text: modelData.slotName + ": " + (dialog.pieces[modelData.slot] || 0)
++                    }
++                }
++            }
++            Column {
++                spacing: 6
++                Text { text: "Item id for a click (Id do clique)"; color: "#c9d1d9"; width: 230; wrapMode: Text.WordWrap }
++                DmeSpinBox {
++                    width: 120
++                    from: 0
++                    to: 65535
++                    value: dialog.pickId
++                    onValueModified: dialog.pickId = value
++                }
++                Image {
++                    width: 32
++                    height: 32
++                    smooth: false
++                    source: dialog.imageFor(dialog.pickId)
++                }
++                DmeButton {
++                    text: "Use brush item (Item do pincel)"
++                    onClicked: dialog.pickId = dialog.mapCtrl.brushServerId
++                }
++                Text {
++                    width: 230
++                    wrapMode: Text.WordWrap
++                    color: "#8b949e"
++                    font.pixelSize: 11
++                    text: "0 empties a slot (0 esvazia)."
++                }
++            }
++        }
++        Text {
++            width: 490
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.missingText()
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                objectName: "cindersOptBorderSave"
++                text: "Save to brush (Salvar)"
++                enabled: dialog.brushes.length > 0
++                onClicked: {
++                    const r = dialog.mapCtrl.cindersOptBorderSave(saved.brush, dialog.pieces);
++                    dialog.logText = r.success ? r.log : "Error: " + r.error;
++                    if (dialog.appCtrl)
++                        dialog.appCtrl.showToast(dialog.logText);
++                    if (r.success)
++                        dialog.choices = dialog.mapCtrl.cindersOptBorderChoices();
++                }
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 490
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/dialogs/CindersSmartBorderDialog.qml b/editor/qml/dialogs/CindersSmartBorderDialog.qml
+new file mode 100644
+index 0000000..cfd54d1
+--- /dev/null
++++ b/editor/qml/dialogs/CindersSmartBorderDialog.qml
+@@ -0,0 +1,136 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O958): Tools > Brushes > Smart Auto Border... (editor/core/cinderssmartborder.h). The selected
++// grounds get soft inward blends between natural grounds only; a pair with water, ice or a town floor keeps the
++// borders it has. The kind of each ground brush comes from its name and can be set here. Preview marks the tiles
++// whose borders change; Apply lays them in one undo step.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property string logText: ""
++    property var words: ({})
++    property var grounds: []
++
++    title: words.title || "Smart Auto Border"
++    width: 500
++    height: 560
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersSmartBorder"
++        property bool skipWater: true
++        property bool skipIce: true
++        property bool skipTown: true
++    }
++
++    function refresh() {
++        words = mapCtrl.cindersSmartBorderTexts();
++        grounds = mapCtrl.cindersSmartBorderGrounds();
++    }
++    function run(preview) {
++        const r = mapCtrl.cindersSmartBorder({
++            preview: preview,
++            skipWater: saved.skipWater,
++            skipIce: saved.skipIce,
++            skipTown: saved.skipTown
++        });
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && (!r.success || !preview))
++            appCtrl.showToast(r.success ? r.changed + " tiles changed" : logText);
++    }
++
++    onOpened: refresh()
++    onClosed: mapCtrl.cindersClearSmartBorder()
++
++    component Check: DmeCheckBox {
++        property string key: ""
++        checked: saved[key]
++        onClicked: saved[key] = !saved[key]
++    }
++
++    contentItem: Column {
++        spacing: 8
++        padding: 12
++
++        Check { key: "skipWater"; text: "Skip water and liquids (Pular água e líquidos)" }
++        Check { key: "skipIce"; text: "Skip ice and snow (Pular gelo e neve)" }
++        Check { key: "skipTown"; text: "Skip town floors (Pular pisos de cidade)" }
++        Text {
++            width: 470
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 11
++            text: "The kind of each ground brush (Tipo de cada pincel de chão). Set one when its name misleads; Auto gives it back to the name."
++        }
++        ListView {
++            id: list
++            width: 470
++            height: 250
++            clip: true
++            model: dialog.grounds
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Row {
++                required property var modelData
++                spacing: 8
++                height: 30
++                Text {
++                    width: 230
++                    anchors.verticalCenter: parent.verticalCenter
++                    elide: Text.ElideRight
++                    text: modelData.name + (modelData.auto ? "" : " *")
++                    color: "#c9d1d9"
++                }
++                DmeComboBox {
++                    width: 180
++                    model: (dialog.words.kinds || []).concat(["Auto"])
++                    currentIndex: modelData.kind
++                    onActivated: i => {
++                        dialog.mapCtrl.cindersSmartBorderSetKind(modelData.name, i < 4 ? i : -1);
++                        dialog.grounds = dialog.mapCtrl.cindersSmartBorderGrounds();
++                    }
++                }
++            }
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                text: "Preview (Prévia)"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(true)
++            }
++            DmeButton {
++                objectName: "cindersSmartBorderApply"
++                text: "Apply (Aplicar)"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(false)
++            }
++            DmeButton {
++                text: "Clear preview"
++                onClicked: dialog.mapCtrl.cindersClearSmartBorder()
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 470
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersOptBorderDialogTool.qml b/editor/qml/tools/CindersOptBorderDialogTool.qml
+new file mode 100644
+index 0000000..14e8074
+--- /dev/null
++++ b/editor/qml/tools/CindersOptBorderDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersOptBorderDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++}
+diff --git a/editor/qml/tools/CindersSmartBorderDialogTool.qml b/editor/qml/tools/CindersSmartBorderDialogTool.qml
+new file mode 100644
+index 0000000..4e9ed89
+--- /dev/null
++++ b/editor/qml/tools/CindersSmartBorderDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersSmartBorderDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++}

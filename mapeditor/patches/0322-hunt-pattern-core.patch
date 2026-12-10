@@ -1,0 +1,491 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Hunt layout patterns: core
+
+A pure core for O958, no Qt:
+
+- editor/core/cindershuntpattern.h: three hunt layouts in a box. A hunt
+  corridor (one winding way of 2-5 tiles with spawn spots along it), a
+  natural cluster (2-12 caves joined by passages) and a tactical route
+  (a way with side pockets and cover beside it). Every walkable cell is
+  reached from the entry, cover never closes the way, the mask and the
+  fixed cells hold, the same seed gives the same plan. Labels and the
+  report in English and pt-BR.
+
+Tested by mapeditor/tools/huntpattern_core_test.cpp.
+---
+ editor/core/cindershuntpattern.h | 465 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 465 insertions(+)
+ create mode 100644 editor/core/cindershuntpattern.h
+
+diff --git a/editor/core/cindershuntpattern.h b/editor/core/cindershuntpattern.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindershuntpattern.h
+@@ -0,0 +1,465 @@
++#ifndef CINDERSHUNTPATTERN_H
++#define CINDERSHUNTPATTERN_H
++
++// Hunt layout patterns of the map editor (Cinders of Chaos, O958). They grow the hunt tools (the hunt route of 0079,
++// cindershuntroute.h, reads a hunt; the full hunt of 0052 cuts one into a mountain) with three layouts laid into the
++// box of a selection:
++//  - Corridor: one bending corridor of `width` tiles from an entry side to the opposite side, small alcoves on
++//    alternate sides, spawn spots every few tiles along it
++//  - Natural cluster: `clusters` rounded caves of about `radius` tiles spread over the box, joined by short winding
++//    passages along a tree of the nearest caves, a spawn spot in the middle of each cave
++//  - Tactical route: a main route with side pockets (rooms of `pocketSize` joined by a one tile neck) on alternate
++//    sides for pulls, and cover (blocking pieces on the route) that breaks the line of sight but never the way
++// Every walkable cell of a layout is joined to the entry (4-joined), cover never cuts the way, cells outside the
++// mask and fixed cells stay as they are. The same box, options and seed give the same layout.
++// The editor lays the floor ground on Floor / Pocket / Spawn / Entry / Exit cells, the wall ground (rock) on Wall
++// cells, a cover piece on Cover cells, and lists the spawn spots for the spawn fill.
++//
++// Header only, plain C++17 on cinderstilecore.h: no Qt. Tested by mapeditor/tools/huntpattern_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_huntpattern {
++
++namespace ct = cinders_tile;
++
++enum class Pattern { Corridor = 0, Cluster = 1, Tactical = 2 };
++enum class Axis { Auto = 0, Horizontal = 1, Vertical = 2 };
++
++enum Cell : uint8_t { Keep = 0, Wall = 1, Floor = 2, Cover = 3, Pocket = 4, Spawn = 5, Entry = 6, Exit = 7 };
++
++inline bool walkable(uint8_t c) { return c == Floor || c == Pocket || c == Spawn || c == Entry || c == Exit; }
++
++struct Options {
++    Pattern pattern = Pattern::Corridor;
++    Axis axis = Axis::Auto;
++    int width = 3;          // corridor and route width, 2 .. 5
++    int clusters = 5;       // Natural cluster: 2 .. 12 caves
++    int radius = 4;         // Natural cluster: 2 .. 8 tiles
++    int pockets = 4;        // Tactical: 0 .. 12 side pockets
++    int pocketSize = 3;     // Tactical: 2 .. 5 tiles a side
++    double cover = 0.12;    // Tactical: share of the route's side cells with cover, 0 .. 0.3
++    int spawnEvery = 7;     // Corridor: tiles between spawn spots, 4 .. 16
++    uint32_t seed = 1;
++};
++
++struct Pt {
++    int x = -1, y = -1;
++    bool operator==(const Pt &o) const { return x == o.x && y == o.y; }
++};
++
++struct Input {
++    int w = 0, h = 0;
++    std::vector<uint8_t> mask;  // empty: every cell of the box
++    std::vector<uint8_t> fixed; // empty: none
++};
++
++struct Plan {
++    int w = 0, h = 0;
++    std::vector<uint8_t> cells; // Cell per cell
++    std::vector<Pt> spawns;
++    Pt entry, exit;
++    int floor = 0, walls = 0, cover = 0, pockets = 0;
++    std::string error;
++    bool ok() const { return error.empty(); }
++    uint8_t at(int x, int y) const { return cells[static_cast<size_t>(y * w + x)]; }
++};
++
++namespace detail {
++
++inline const int DX[4] = {1, -1, 0, 0};
++inline const int DY[4] = {0, 0, 1, -1};
++
++struct Grid {
++    int w, h;
++    std::vector<uint8_t> &c;
++    const std::vector<uint8_t> &mask, &fixed;
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    size_t idx(int x, int y) const { return static_cast<size_t>(y * w + x); }
++    bool free(int x, int y) const
++    {
++        if (!in(x, y)) return false;
++        const size_t i = idx(x, y);
++        return (mask.empty() || mask[i]) && (fixed.empty() || !fixed[i]);
++    }
++    void carve(int x, int y, uint8_t v = Floor)
++    {
++        if (!free(x, y)) return;
++        uint8_t &t = c[idx(x, y)];
++        if (t == Wall || (t == Floor && v != Floor)) t = v;
++    }
++    void disc(double cx, double cy, double r, uint8_t v = Floor)
++    {
++        const int x0 = static_cast<int>(std::floor(cx - r)), x1 = static_cast<int>(std::ceil(cx + r));
++        const int y0 = static_cast<int>(std::floor(cy - r)), y1 = static_cast<int>(std::ceil(cy + r));
++        for (int y = y0; y <= y1; ++y)
++            for (int x = x0; x <= x1; ++x)
++                if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r + 0.25) carve(x, y, v);
++    }
++};
++
++inline bool horizontal(const Input &in, Axis a) { return a == Axis::Horizontal || (a == Axis::Auto && in.w >= in.h); }
++
++// a centre line across the box along the axis: one point a column (horizontal) or row, wavy by seeded noise
++inline std::vector<std::pair<double, double>> guide(int w, int h, bool hor, int margin, uint32_t seed, double swing)
++{
++    std::vector<std::pair<double, double>> out;
++    const int len = hor ? w : h, across = hor ? h : w;
++    const double mid = (across - 1) / 2.0;
++    const double room = std::max(0.0, (across - 1) / 2.0 - margin);
++    for (int t = 0; t < len; ++t) {
++        const double n = ct::fractal(seed, 0x47554944u, t, 0.0, std::max(4.0, len / 3.0)) - 0.5;
++        const double off = std::max(-room, std::min(room, n * 2.4 * room * swing));
++        out.push_back(hor ? std::make_pair(static_cast<double>(t), mid + off) : std::make_pair(mid + off, static_cast<double>(t)));
++    }
++    return out;
++}
++
++// cells joined to `from` over walkable cells
++inline std::vector<uint8_t> reach(const Plan &p, Pt from)
++{
++    std::vector<uint8_t> seen(p.cells.size(), 0);
++    if (from.x < 0 || !walkable(p.at(from.x, from.y))) return seen;
++    std::vector<int> q{from.y * p.w + from.x};
++    seen[static_cast<size_t>(q[0])] = 1;
++    for (size_t head = 0; head < q.size(); ++head) {
++        const int c = q[head], x = c % p.w, y = c / p.w;
++        for (int k = 0; k < 4; ++k) {
++            const int nx = x + DX[k], ny = y + DY[k];
++            if (nx < 0 || ny < 0 || nx >= p.w || ny >= p.h) continue;
++            const size_t o = static_cast<size_t>(ny * p.w + nx);
++            if (seen[o] || !walkable(p.cells[o])) continue;
++            seen[o] = 1;
++            q.push_back(static_cast<int>(o));
++        }
++    }
++    return seen;
++}
++
++// a winding passage of width 2 from a to b (an L of two legs, the corner by the seed)
++inline void passage(Grid &g, Pt a, Pt b, uint32_t seed, int salt)
++{
++    const bool xFirst = ct::unit(seed, a.x + b.x, a.y + b.y, 0x50415353u + static_cast<uint32_t>(salt)) < 0.5;
++    const Pt corner = xFirst ? Pt{b.x, a.y} : Pt{a.x, b.y};
++    auto leg = [&](Pt s, Pt e) {
++        int x = s.x, y = s.y;
++        while (true) {
++            g.carve(x, y);
++            g.carve(x + 1, y);
++            g.carve(x, y + 1);
++            if (x == e.x && y == e.y) break;
++            if (x != e.x) x += e.x > x ? 1 : -1;
++            else y += e.y > y ? 1 : -1;
++        }
++    };
++    leg(a, corner);
++    leg(corner, b);
++}
++
++// the walkable cell of the mask nearest to an edge point along the axis
++inline Pt endOn(const Plan &p, bool hor, bool first)
++{
++    const int len = hor ? p.w : p.h, across = hor ? p.h : p.w;
++    for (int s = 0; s < len; ++s) {
++        const int t = first ? s : len - 1 - s;
++        Pt best;
++        double bestD = 1e9;
++        for (int a = 0; a < across; ++a) {
++            const int x = hor ? t : a, y = hor ? a : t;
++            if (!walkable(p.at(x, y))) continue;
++            const double d = std::abs(a - (across - 1) / 2.0);
++            if (d < bestD) {
++                bestD = d;
++                best = {x, y};
++            }
++        }
++        if (best.x >= 0) return best;
++    }
++    return {};
++}
++
++} // namespace detail
++
++inline Plan layout(const Input &in, const Options &opt)
++{
++    Plan p;
++    p.w = in.w;
++    p.h = in.h;
++    const size_t n = static_cast<size_t>(std::max(0, in.w) * std::max(0, in.h));
++    if (in.w < 6 || in.h < 6) {
++        p.error = "the box is smaller than 6 x 6";
++        return p;
++    }
++    if ((!in.mask.empty() && in.mask.size() != n) || (!in.fixed.empty() && in.fixed.size() != n)) {
++        p.error = "the mask does not match the box";
++        return p;
++    }
++    p.cells.assign(n, Keep);
++    for (size_t i = 0; i < n; ++i)
++        if ((in.mask.empty() || in.mask[i]) && (in.fixed.empty() || !in.fixed[i])) p.cells[i] = Wall;
++    detail::Grid g{in.w, in.h, p.cells, in.mask, in.fixed};
++    const bool hor = detail::horizontal(in, opt.axis);
++    const int width = std::max(2, std::min(5, opt.width));
++    const uint32_t seed = opt.seed;
++
++    if (opt.pattern == Pattern::Cluster) {
++        const int count = std::max(2, std::min(12, opt.clusters));
++        const int radius = std::max(2, std::min(8, opt.radius));
++        // cave centres: the best of a few seeded candidates each, as far as can be from the caves before
++        std::vector<Pt> centres;
++        const int margin = std::min(radius, std::min(in.w, in.h) / 2 - 1);
++        for (int k = 0; k < count; ++k) {
++            Pt best;
++            double bestScore = -1;
++            for (int t = 0; t < 12; ++t) {
++                const int x = margin + static_cast<int>(ct::unit(seed, k, t, 0x43454e58u) * std::max(1, in.w - 2 * margin));
++                const int y = margin + static_cast<int>(ct::unit(seed, k, t, 0x43454e59u) * std::max(1, in.h - 2 * margin));
++                if (!g.free(x, y)) continue;
++                double d = 1e9;
++                for (const Pt &c : centres) d = std::min(d, std::hypot(c.x - x, c.y - y));
++                if (d > bestScore) {
++                    bestScore = d;
++                    best = {x, y};
++                }
++            }
++            if (best.x >= 0 && (centres.empty() || bestScore >= 2)) centres.push_back(best);
++        }
++        if (centres.size() < 2) {
++            p.error = "no room for two caves";
++            return p;
++        }
++        for (size_t k = 0; k < centres.size(); ++k) {
++            const Pt c = centres[k];
++            // a rounded cave: a disc with a seeded wobble of its edge
++            const int r = radius;
++            for (int y = c.y - r - 1; y <= c.y + r + 1; ++y)
++                for (int x = c.x - r - 1; x <= c.x + r + 1; ++x) {
++                    const double d = std::hypot(x - c.x, y - c.y);
++                    const double wob = (ct::fractal(seed, 0x57424c45u + static_cast<uint32_t>(k), x, y, 3.0) - 0.5) * 2.0;
++                    if (d <= r + wob) g.carve(x, y);
++                }
++        }
++        // a tree of the nearest caves (Prim), each link a passage
++        std::vector<uint8_t> inTree(centres.size(), 0);
++        inTree[0] = 1;
++        for (size_t added = 1; added < centres.size(); ++added) {
++            double best = 1e18;
++            size_t a = 0, b = 0;
++            for (size_t i = 0; i < centres.size(); ++i)
++                if (inTree[i])
++                    for (size_t j = 0; j < centres.size(); ++j)
++                        if (!inTree[j]) {
++                            const double d = std::hypot(centres[i].x - centres[j].x, centres[i].y - centres[j].y);
++                            if (d < best) {
++                                best = d;
++                                a = i;
++                                b = j;
++                            }
++                        }
++            inTree[b] = 1;
++            detail::passage(g, centres[a], centres[b], seed, static_cast<int>(added));
++        }
++        for (const Pt &c : centres)
++            if (g.free(c.x, c.y)) {
++                p.cells[g.idx(c.x, c.y)] = Spawn;
++                p.spawns.push_back(c);
++            }
++    } else {
++        // Corridor and Tactical: a route along a wavy guide
++        const int len = hor ? in.w : in.h;
++        const auto line = detail::guide(in.w, in.h, hor, width / 2 + 1, seed, opt.pattern == Pattern::Corridor ? 0.75 : 0.6);
++        for (const auto &pt : line) {
++            const int cx = static_cast<int>(std::lround(pt.first)), cy = static_cast<int>(std::lround(pt.second));
++            for (int a = -(width - 1) / 2; a <= width / 2; ++a) g.carve(hor ? cx : cx + a, hor ? cy + a : cy);
++        }
++        // join neighbouring columns (rows) where the guide jumps more than the width
++        for (size_t t = 1; t < line.size(); ++t) {
++            const Pt a{static_cast<int>(std::lround(line[t - 1].first)), static_cast<int>(std::lround(line[t - 1].second))};
++            const Pt b{static_cast<int>(std::lround(line[t].first)), static_cast<int>(std::lround(line[t].second))};
++            const int from = hor ? std::min(a.y, b.y) : std::min(a.x, b.x), to = hor ? std::max(a.y, b.y) : std::max(a.x, b.x);
++            for (int s = from; s <= to; ++s) g.carve(hor ? b.x : s, hor ? s : b.y);
++        }
++        auto sideCell = [&](int t, int side, int out) -> Pt {
++            const auto &pt = line[static_cast<size_t>(t)];
++            const int cx = static_cast<int>(std::lround(pt.first)), cy = static_cast<int>(std::lround(pt.second));
++            const int edge = side < 0 ? -(width - 1) / 2 - out : width / 2 + out;
++            return hor ? Pt{cx, cy + edge} : Pt{cx + edge, cy};
++        };
++        if (opt.pattern == Pattern::Corridor) {
++            const int every = std::max(4, std::min(16, opt.spawnEvery));
++            int side = ct::unit(seed, 1, 2, 0x414c4356u) < 0.5 ? -1 : 1;
++            for (int t = every / 2 + 2; t < len - 2; t += every) {
++                // an alcove of 2 x 2 on one side, the spawn spot on the route beside it
++                for (int o = 1; o <= 2; ++o)
++                    for (int s = 0; s <= 1; ++s) {
++                        const Pt c = sideCell(std::min(len - 1, t + s), side, o);
++                        g.carve(c.x, c.y);
++                    }
++                const auto &pt = line[static_cast<size_t>(t)];
++                const Pt sp{static_cast<int>(std::lround(pt.first)), static_cast<int>(std::lround(pt.second))};
++                if (g.free(sp.x, sp.y) && p.at(sp.x, sp.y) == Floor) {
++                    p.cells[g.idx(sp.x, sp.y)] = Spawn;
++                    p.spawns.push_back(sp);
++                }
++                side = -side;
++            }
++        } else {
++            // side pockets, evenly spaced, alternate sides, a one tile neck
++            const int count = std::max(0, std::min(12, opt.pockets));
++            const int size = std::max(2, std::min(5, opt.pocketSize));
++            int side = ct::unit(seed, 3, 4, 0x504f434bu) < 0.5 ? -1 : 1;
++            for (int k = 0; k < count; ++k) {
++                const int t = (k + 1) * len / (count + 1);
++                if (t < 1 || t >= len - 1) continue;
++                const Pt neck = sideCell(t, side, 1);
++                if (!g.free(neck.x, neck.y)) {
++                    side = -side;
++                    continue;
++                }
++                bool fits = true;
++                std::vector<Pt> room;
++                for (int a = 0; a < size && fits; ++a)
++                    for (int b = -(size - 1) / 2; b <= size / 2; ++b) {
++                        const Pt c = hor ? Pt{neck.x + b, neck.y + side * (1 + a)} : Pt{neck.x + side * (1 + a), neck.y + b};
++                        if (!g.free(c.x, c.y)) {
++                            fits = false;
++                            break;
++                        }
++                        room.push_back(c);
++                    }
++                if (fits) {
++                    g.carve(neck.x, neck.y, Pocket);
++                    for (const Pt &c : room) g.carve(c.x, c.y, Pocket);
++                    const Pt mid = room[room.size() / 2];
++                    p.cells[g.idx(mid.x, mid.y)] = Spawn;
++                    p.spawns.push_back(mid);
++                    ++p.pockets;
++                }
++                side = -side;
++            }
++        }
++    }
++    p.entry = detail::endOn(p, hor, true);
++    p.exit = detail::endOn(p, hor, false);
++    if (p.entry.x < 0 || p.exit.x < 0 || p.entry == p.exit) {
++        p.error = "the layout does not cross the box";
++        return p;
++    }
++    // what the entry does not reach goes back to wall (a cave the mask cut off)
++    {
++        const std::vector<uint8_t> seen = detail::reach(p, p.entry);
++        for (size_t i = 0; i < n; ++i)
++            if (walkable(p.cells[i]) && !seen[i]) p.cells[i] = Wall;
++        p.spawns.erase(std::remove_if(p.spawns.begin(), p.spawns.end(),
++                                      [&](const Pt &s) { return p.at(s.x, s.y) != Spawn; }),
++                       p.spawns.end());
++    }
++    p.cells[static_cast<size_t>(p.entry.y * p.w + p.entry.x)] = Entry;
++    p.cells[static_cast<size_t>(p.exit.y * p.w + p.exit.x)] = Exit;
++    if (!detail::reach(p, p.entry)[static_cast<size_t>(p.exit.y * p.w + p.exit.x)]) {
++        p.error = "the layout does not cross the box";
++        return p;
++    }
++
++    // cover on the route: a floor cell beside a wall, never one whose loss splits the way
++    if (opt.pattern == Pattern::Tactical) {
++        const double share = std::max(0.0, std::min(0.3, opt.cover));
++        std::vector<int> cand;
++        for (int y = 0; y < p.h; ++y)
++            for (int x = 0; x < p.w; ++x) {
++                if (p.at(x, y) != Floor) continue;
++                int walls = 0;
++                for (int k = 0; k < 4; ++k) {
++                    const int nx = x + detail::DX[k], ny = y + detail::DY[k];
++                    if (!g.in(nx, ny) || p.at(nx, ny) == Wall) ++walls;
++                }
++                if (walls == 1) cand.push_back(y * p.w + x);
++            }
++        std::sort(cand.begin(), cand.end(), [&](int a, int b) {
++            const uint32_t ha = ct::hash4(seed, a % p.w, a / p.w, 0x434f5652u), hb = ct::hash4(seed, b % p.w, b / p.w, 0x434f5652u);
++            return ha != hb ? ha < hb : a < b;
++        });
++        const int want = static_cast<int>(std::lround(share * static_cast<double>(cand.size())));
++        int walkableCount = 0;
++        for (uint8_t c : p.cells) walkableCount += walkable(c) ? 1 : 0;
++        for (int c : cand) {
++            if (p.cover >= want) break;
++            const int x = c % p.w, y = c / p.w;
++            // no cover touching other cover (8 neighbours): one piece, not a wall
++            bool near = false;
++            for (int dy = -1; dy <= 1 && !near; ++dy)
++                for (int dx = -1; dx <= 1; ++dx)
++                    if (g.in(x + dx, y + dy) && p.at(x + dx, y + dy) == Cover) near = true;
++            if (near) continue;
++            p.cells[static_cast<size_t>(c)] = Cover;
++            const std::vector<uint8_t> seen = detail::reach(p, p.entry);
++            int got = 0;
++            for (size_t i = 0; i < n; ++i) got += seen[i] ? 1 : 0;
++            if (got != walkableCount - 1) {
++                p.cells[static_cast<size_t>(c)] = Floor;
++                continue;
++            }
++            --walkableCount;
++            ++p.cover;
++        }
++    }
++    for (uint8_t c : p.cells) {
++        if (walkable(c)) ++p.floor;
++        else if (c == Wall) ++p.walls;
++    }
++    return p;
++}
++
++// every walkable cell joined to the entry
++inline bool allJoined(const Plan &p)
++{
++    if (!p.ok()) return false;
++    const std::vector<uint8_t> seen = detail::reach(p, p.entry);
++    for (size_t i = 0; i < p.cells.size(); ++i)
++        if (walkable(p.cells[i]) && !seen[i]) return false;
++    return true;
++}
++
++// ------------------------------------------------------------------ texts
++
++inline ct::Label menuLabel() { return {"Hunt Layout Pattern...", "Padrão de layout de hunt..."}; }
++
++inline ct::Label patternLabel(Pattern p)
++{
++    switch (p) {
++    case Pattern::Cluster: return {"Natural cluster", "Grupo natural"};
++    case Pattern::Tactical: return {"Tactical route with pockets and cover", "Rota tática com bolsões e cobertura"};
++    default: return {"Hunt corridor", "Corredor de hunt"};
++    }
++}
++
++inline std::string summary(const Plan &p, Pattern pat, bool pt)
++{
++    const ct::Label name = patternLabel(pat);
++    std::string s = pt ? name.pt : name.en;
++    if (!p.ok()) {
++        if (p.error == "the box is smaller than 6 x 6")
++            return s + (pt ? ": a seleção é menor que 6 x 6." : ": the selection is smaller than 6 x 6.");
++        if (p.error == "no room for two caves") return s + (pt ? ": não cabem duas cavernas." : ": no room for two caves.");
++        if (p.error == "the layout does not cross the box")
++            return s + (pt ? ": o layout não atravessa a seleção." : ": the layout does not cross the selection.");
++        return s + ": " + p.error;
++    }
++    s += ": " + std::to_string(p.floor) + (pt ? " piso(s) andáveis, " : " walkable tile(s), ") + std::to_string(p.spawns.size()) +
++         (pt ? " ponto(s) de spawn" : " spawn spot(s)");
++    if (pat == Pattern::Tactical)
++        s += ", " + std::to_string(p.pockets) + (pt ? " bolsão(ões), " : " pocket(s), ") + std::to_string(p.cover) +
++             (pt ? " cobertura(s)" : " cover piece(s)");
++    return s + ".";
++}
++
++} // namespace cinders_huntpattern
++
++#endif

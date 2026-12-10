@@ -1,0 +1,926 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index eb8189a..d429266 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -248,6 +248,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderstown.cpp
+     editor/map/mapview_cindersquest.cpp
+     editor/map/mapview_cinderswaterfall.cpp
++    editor/map/mapview_cindersbackups.cpp
+     editor/map/mapview_cindersmapimport.cpp
+     editor/map/mapview_cindersautolearn.cpp
+     editor/map/mapview_cindersartisan.cpp
+@@ -349,6 +350,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersdungeon.h
+     editor/core/cindersquestgen.h
+     editor/core/cinderswaterfall.h
++    editor/core/cindersbackups.h
+     editor/core/cindersmapimport.h
+     editor/core/cindersautolearn.h
+     editor/core/cindersartisan.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index ddfeb7b..87437a7 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -123,6 +123,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersTownDialog.qml
+     editor/qml/dialogs/CindersQuestDialog.qml
+     editor/qml/dialogs/CindersWaterfallDialog.qml
++    editor/qml/dialogs/CindersBackupsDialog.qml
+     editor/qml/dialogs/CindersMapImportDialog.qml
+     editor/qml/dialogs/CindersAutoLearnDialog.qml
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+@@ -259,6 +260,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersTownDialogTool.qml
+     editor/qml/tools/CindersQuestDialogTool.qml
+     editor/qml/tools/CindersWaterfallDialogTool.qml
++    editor/qml/tools/CindersBackupsDialogTool.qml
+     editor/qml/tools/CindersMapImportDialogTool.qml
+     editor/qml/tools/CindersAutoLearnDialogTool.qml
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index 37f047b..bb0810e 100644
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -267,6 +267,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "compare_map_file", "tools_check", "Compare with another map file", "Comparar com outro mapa"},
+         {Kind::Item, "portal_graph", "tools_check", "Teleports and stairs graph", "Grafo de teleports e escadas"},
+         {Kind::Item, "check_towns", "tools_check", "Check towns", "Verificar cidades"},
++        {Kind::Item, "backup_history", "tools_check", "Backup history...", "Histórico de backups..."},
+ 
+         // Tools > Settings
+         {Kind::Item, "hint_chips", "tools_settings", "Show hint chips", "Mostrar dicas do mouse"},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 746ff40..63a58ab 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -118,6 +118,7 @@ const Command commands[] = {
+     {"test_hunt_preview", "Test Hunt in Preview", "Tools", "", "editor"},
+     {"quest_lore", "Quest and Lore", "Tools", "", "editor"},
+     {"check_towns", "Check Towns", "Tools", "", "editor"},
++    {"backup_history", "Backup History", "Tools", "", "editor"},
+     {"import_map_here", "Import Map into This Map", "Tools", "", "editor"},
+     {"auto_learn", "Learn Map Structure", "Tools", "", "editor"},
+     {"cinders_measure", "Measure", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 62965d0..d9f7963 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1187,6 +1187,17 @@ public:
+     Q_INVOKABLE QVariantMap cindersMapImportHere(const QVariantMap &options);
+     Q_INVOKABLE QVariantMap cindersMapImportRun(const QVariantMap &options);
+     Q_INVOKABLE void cindersMapImportClear();
++    // Cinders of Chaos (O956): Backup history (editor/core/cindersbackups.h): restore points in <map>.backups/ (timed,
++    // on save, by hand, before a restore), the list, compare a box, restore in one undo step
++    Q_INVOKABLE QVariantMap cindersBackupTexts(const QString &lang) const;
++    Q_INVOKABLE void cindersBackupReset();
++    Q_INVOKABLE QVariantMap cindersBackupList(const QString &lang);
++    Q_INVOKABLE QVariantMap cindersBackupMake(const QVariantMap &options);
++    Q_INVOKABLE bool cindersBackupTick(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersBackupCompare(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersBackupRestore(const QVariantMap &options);
++    Q_INVOKABLE bool cindersBackupDelete(const QString &base);
++    Q_INVOKABLE void cindersBackupClearMarks();
+     // Auto brush grid (O938, mapview_cindersdoodadgrid.cpp, editor/core/cindersdoodadgrid.h): the last auto brush
+     // scan as a sortable table with accept / reject per row and item weights edited in place
+     Q_INVOKABLE QVariantMap cindersDoodadGridTexts(const QString &lang) const;
+@@ -1719,6 +1730,8 @@ signals:
+     void cindersRoadChanged();
+     void cindersViewChanged();
+     void cindersMarksChanged();
++    // Cinders of Chaos (O956): a restore point was written or removed
++    void cindersBackupsChanged();
+     void cindersWaterChanged();
+     void cindersLinkChanged();
+     void cindersZonesUpdated();
+@@ -2311,6 +2324,8 @@ private:
+     // Import map into this map (O956, mapview_cindersmapimport.cpp): the imported map read once, the ghost of a plan
+     QString cindersMapImportLoad(const QString &path, bool pt);
+     void cindersMapImportGhost(const cinders_mapimport::Plan &plan);
++    // Backup history (O956, mapview_cindersbackups.cpp): a point read for Compare and Restore
++    QString cindersBackupRead(const QString &base);
+     void cindersSpawnRegion(int z, int x0, int y0, int w, int h, bool selectedOnly, std::vector<uint8_t> &walkable,
+                             std::vector<uint8_t> &blocked, std::vector<std::pair<int, int>> *creatures) const;
+     void cindersHeatMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+diff --git a/editor/map/mapview_cindersbackups.cpp b/editor/map/mapview_cindersbackups.cpp
+new file mode 100644
+index 0000000..170bcab
+--- /dev/null
++++ b/editor/map/mapview_cindersbackups.cpp
+@@ -0,0 +1,437 @@
++// Cinders of Chaos (O956): Tools > Check > "Backup history..." (editor/core/cindersbackups.h).
++//
++// Restore points of the open map in <map>.backups/ next to its .otbm, written by the editor's recovery writer (the map
++// as it is in memory, with its spawn and house files) on a worker thread: a timed point every N minutes while the map
++// has edits since the last one (EditorScene calls cindersBackupTick once a minute), a point on every save by hand
++// (EditorScene hears activitySave), one by hand, and one right before a restore. The folder keeps at most `keep` points
++// and `maxMb` megabytes, the oldest go first, the newest stays. index.tsv keeps for each point the tiles changed since
++// the point before it (the edit steps' tiles the reader counted). The window lists the points newest first; Compare
++// reads a point and marks the tiles of the selection's box (else the view, at most 160 a side) that differ from the
++// map now, with "N tiles changed" from the Before / After core (patch 0193); Restore writes every tile of the map (or
++// of the view only) that differs from the point as the point has it, in one undo step; a tile a region lock holds
++// (patch 0091) stays and is counted. Houses and towns are not restored, only tiles.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindersbackups.h"
++
++#include <QDateTime>
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QFutureWatcher>
++#include <QHash>
++#include <QPointer>
++#include <QUrl>
++#include <QtConcurrent>
++#include <map>
++#include <memory>
++#include <vector>
++
++namespace cbk = cinders_backups;
++namespace cba = cinders_beforeafter;
++namespace cmd = cinders_mapdiff;
++namespace clk = cinders_locks;
++
++namespace {
++
++bool ptLang(const QString &lang) { return lang == QLatin1String("pt-BR"); }
++
++QString q8(const std::string &s) { return QString::fromStdString(s); }
++
++struct BackupState {
++    QString mapPath;            // the map the counts below belong to
++    int64_t lastOrder = -1;     // Stamp::order() of the last point of this session
++    qint64 countAtLast = 0;     // the reader's changed tile count at the last point
++    bool running = false;       // a point is being written
++    QString pointBase;          // the point read last (Compare, Restore)
++    std::shared_ptr<OtbmReader> point;
++};
++QHash<const void *, BackupState> &states()
++{
++    static QHash<const void *, BackupState> s;
++    return s;
++}
++
++cbk::Stamp stampOf(const QDateTime &t)
++{
++    const QDate d = t.date();
++    const QTime h = t.time();
++    return {d.year(), d.month(), d.day(), h.hour(), h.minute(), h.second()};
++}
++
++QString folderOf(const QString &mapPath)
++{
++    const QFileInfo info(mapPath);
++    return info.dir().filePath(info.completeBaseName() + QStringLiteral(".backups"));
++}
++
++std::vector<cbk::FileEntry> filesIn(const QString &folder)
++{
++    std::vector<cbk::FileEntry> out;
++    for (const QFileInfo &fi : QDir(folder).entryInfoList(QDir::Files, QDir::Name)) out.push_back({fi.fileName().toStdString(), fi.size()});
++    return out;
++}
++
++std::map<std::string, int64_t> readIndex(const QString &folder)
++{
++    QFile f(QDir(folder).filePath(QStringLiteral("index.tsv")));
++    if (!f.open(QIODevice::ReadOnly)) return {};
++    return cbk::parseIndex(f.readAll().toStdString());
++}
++
++// the index entry of a new point, then the folder held to its caps
++void indexAndPrune(const QString &folder, const std::string &base, int64_t changed, const cbk::Settings &settings)
++{
++    std::map<std::string, int64_t> index = readIndex(folder);
++    if (changed >= 0) index[base] = changed;
++    std::vector<cbk::Point> points = cbk::listPoints(filesIn(folder), index);
++    for (const std::string &drop : cbk::prune(points, settings))
++        for (const cbk::Point &p : points)
++            if (p.base == drop)
++                for (const std::string &f : p.files) QFile::remove(QDir(folder).filePath(q8(f)));
++    points = cbk::listPoints(filesIn(folder), index);
++    QFile f(QDir(folder).filePath(QStringLiteral("index.tsv")));
++    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) f.write(QByteArray::fromStdString(cbk::writeIndex(points)));
++}
++
++cbk::Settings settingsOf(const QVariantMap &o)
++{
++    cbk::Settings s;
++    s.enabled = o.value(QStringLiteral("enabled"), s.enabled).toBool();
++    s.onSave = o.value(QStringLiteral("onSave"), s.onSave).toBool();
++    s.minutes = o.value(QStringLiteral("minutes"), s.minutes).toInt();
++    s.keep = o.value(QStringLiteral("keep"), s.keep).toInt();
++    s.maxMb = o.value(QStringLiteral("maxMb"), s.maxMb).toInt();
++    return cbk::clampSettings(s);
++}
++
++bool emptyTile(const OtbmTile &t)
++{
++    return t.items.empty() && t.flags == 0 && t.zone_ids.empty() && !t.is_house && t.spawn_radius <= 0 && t.creature_name.isEmpty();
++}
++
++std::vector<cbk::TileHash> hashes(const OtbmReader &map)
++{
++    std::vector<cbk::TileHash> out;
++    out.reserve(map.tiles().size());
++    for (const OtbmTile &t : map.tiles()) {
++        if (emptyTile(t)) continue;
++        out.push_back({t.x, t.y, t.z, cbk::fnv(map.cindersTileBlob(t.x, t.y, t.z).toStdString())});
++    }
++    return out;
++}
++
++bool sameRec(const cmd::TileRec &a, const cmd::TileRec &b)
++{
++    return a.ground == b.ground && a.items == b.items && a.house == b.house && a.flags == b.flags;
++}
++
++} // namespace
++
++QVariantMap MapView::cindersBackupTexts(const QString &lang) const
++{
++    const bool pt = ptLang(lang);
++    QVariantMap words;
++    for (const char *k : {"title", "now", "enabled", "onSave", "minutes", "keep", "maxMb", "compare", "restore", "restoreBox", "open", "delete",
++                          "close", "empty", "noFile", "confirm", "help"})
++        words.insert(QString::fromLatin1(k), q8(cbk::word(k, pt)));
++    return words;
++}
++
++// the counts of the map just loaded: no point yet this session, the edits counted from here
++void MapView::cindersBackupReset()
++{
++    BackupState &st = states()[this];
++    st.mapPath = m_otbm ? m_otbm->filePath() : QString();
++    st.lastOrder = -1;
++    st.countAtLast = m_otbm ? m_otbm->changedTileCount() : 0;
++    st.point.reset();
++    st.pointBase.clear();
++}
++
++// {success, error, folder, rows: [{base, text, reason, changed}], log}
++QVariantMap MapView::cindersBackupList(const QString &lang)
++{
++    const bool pt = ptLang(lang);
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded() || m_otbm->filePath().isEmpty()) {
++        result.insert(QStringLiteral("error"), q8(cbk::word("noFile", pt)));
++        return result;
++    }
++    const QString folder = folderOf(m_otbm->filePath());
++    QVariantList rows;
++    for (const cbk::Point &p : cbk::listPoints(filesIn(folder), readIndex(folder)))
++        rows << QVariantMap{{QStringLiteral("base"), q8(p.base)},
++                            {QStringLiteral("text"), q8(cbk::rowText(p, pt))},
++                            {QStringLiteral("reason"), QString::fromLatin1(cbk::reasonKey(p.reason))},
++                            {QStringLiteral("changed"), static_cast<qint64>(p.changed)}};
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("folder"), QUrl::fromLocalFile(folder).toString());
++    result.insert(QStringLiteral("rows"), rows);
++    result.insert(QStringLiteral("running"), states()[this].running);
++    result.insert(QStringLiteral("log"), rows.isEmpty() ? q8(cbk::word("empty", pt)) : QString());
++    return result;
++}
++
++// writes a point: options reason ("timed", "save", "manual", "restore"), keep, maxMb, sync (wait for it: the point
++// before a restore). {success, error, started, base}
++QVariantMap MapView::cindersBackupMake(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    if (!m_otbm || !m_otbm->isLoaded() || m_otbm->filePath().isEmpty()) {
++        result.insert(QStringLiteral("error"), q8(cbk::word("noFile", pt)));
++        return result;
++    }
++    BackupState &st = states()[this];
++    if (st.mapPath != m_otbm->filePath()) cindersBackupReset();
++    const bool sync = options.value(QStringLiteral("sync")).toBool();
++    if (st.running && !sync) {
++        result.insert(QStringLiteral("error"), pt ? QStringLiteral("Um ponto já está sendo gravado.") : QStringLiteral("A point is being written."));
++        return result;
++    }
++    const cbk::Reason reason = cbk::reasonOf(options.value(QStringLiteral("reason"), QStringLiteral("manual")).toString().toStdString());
++    const cbk::Settings settings = settingsOf(options);
++    const QString folder = folderOf(m_otbm->filePath());
++    if (!QDir().mkpath(folder)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Cannot create %1").arg(folder));
++        return result;
++    }
++    const cbk::Stamp stamp = stampOf(QDateTime::currentDateTime());
++    const std::string base = cbk::freeBase(cbk::listPoints(filesIn(folder), {}), stamp, reason == cbk::Reason::Unknown ? cbk::Reason::Manual : reason);
++    const QString path = QDir(folder).filePath(q8(base) + QStringLiteral(".otbm"));
++    const qint64 count = m_otbm->changedTileCount();
++    const int64_t changed = std::max<qint64>(0, count - st.countAtLast);
++    std::shared_ptr<OtbmReader::RecoverySnapshot> snapshot;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        snapshot = m_otbm->createRecoverySnapshot();
++    }
++    st.lastOrder = stamp.order();
++    st.countAtLast = count;
++    if (sync) {
++        const QString error = OtbmReader::writeRecoverySnapshot(snapshot, path);
++        if (!error.isEmpty()) {
++            result.insert(QStringLiteral("error"), error);
++            return result;
++        }
++        indexAndPrune(folder, base, changed, settings);
++        emit cindersBackupsChanged();
++    } else {
++        st.running = true;
++        auto *watcher = new QFutureWatcher<QString>(this);
++        QPointer<MapView> self(this);
++        connect(watcher, &QFutureWatcher<QString>::finished, this, [self, watcher, folder, base, changed, settings] {
++            const QString error = watcher->result();
++            watcher->deleteLater();
++            if (!self) return;
++            states()[self.data()].running = false;
++            if (error.isEmpty()) indexAndPrune(folder, base, changed, settings);
++            else self->setCindersStatus(QStringLiteral("Backup: %1").arg(error));
++            emit self->cindersBackupsChanged();
++        });
++        watcher->setFuture(QtConcurrent::run([snapshot, path] { return OtbmReader::writeRecoverySnapshot(snapshot, path); }));
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("started"), true);
++    result.insert(QStringLiteral("base"), q8(base));
++    return result;
++}
++
++// once a minute from EditorScene: a timed point when one is due. options: enabled, minutes, keep, maxMb
++bool MapView::cindersBackupTick(const QVariantMap &options)
++{
++    if (!m_otbm || !m_otbm->isLoaded() || m_otbm->filePath().isEmpty()) return false;
++    BackupState &st = states()[this];
++    if (st.mapPath != m_otbm->filePath()) cindersBackupReset();
++    if (st.running) return false;
++    const int64_t now = stampOf(QDateTime::currentDateTime()).order();
++    const int64_t edits = m_otbm->changedTileCount() - st.countAtLast;
++    // the first point of a session waits the interval from the load, not from nothing
++    if (st.lastOrder < 0) st.lastOrder = now;
++    if (!cbk::timedDue(now, st.lastOrder, edits, settingsOf(options))) return false;
++    QVariantMap o = options;
++    o.insert(QStringLiteral("reason"), QStringLiteral("timed"));
++    return cindersBackupMake(o).value(QStringLiteral("success")).toBool();
++}
++
++// the point of a base read (kept until another base or another map); "" or the error
++QString MapView::cindersBackupRead(const QString &base)
++{
++    BackupState &st = states()[this];
++    if (st.point && st.pointBase == base && st.mapPath == m_otbm->filePath()) return QString();
++    const QString path = QDir(folderOf(m_otbm->filePath())).filePath(base + QStringLiteral(".otbm"));
++    if (!QFileInfo::exists(path)) return QStringLiteral("No file %1").arg(path);
++    auto reader = std::make_shared<OtbmReader>();
++    if (m_otb) reader->setItemTypes(m_otb->otbmItemTypes());
++    if (!reader->loadFileDetached(path, {}, {})) return QStringLiteral("Cannot read %1: %2").arg(path, reader->errorString());
++    st.point = reader;
++    st.pointBase = base;
++    return QString();
++}
++
++// options: base, lang. The selection's box on the floor shown, else the view (at most 160 a side), against the map now;
++// the changed tiles marked. {success, error, changed, log}
++QVariantMap MapView::cindersBackupCompare(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded() || m_otbm->filePath().isEmpty()) {
++        result.insert(QStringLiteral("error"), q8(cbk::word("noFile", pt)));
++        return result;
++    }
++    const QString error = cindersBackupRead(options.value(QStringLiteral("base")).toString());
++    if (!error.isEmpty()) {
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    const QVariantMap bm = cindersBeforeAfterBox(true).value(QStringLiteral("box")).toMap();
++    const cba::Box b = cba::fit(bm.value(QStringLiteral("x0")).toInt(), bm.value(QStringLiteral("y0")).toInt(), bm.value(QStringLiteral("x1")).toInt(),
++                                bm.value(QStringLiteral("y1")).toInt(), bm.value(QStringLiteral("z"), 7).toInt());
++    std::vector<cmd::TileRec> before, now;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        before = cindersBoxRecords(*states()[this].point, b);
++        now = cindersBoxRecords(*m_otbm, b);
++    }
++    const cba::Count c = cbk::compareBox(before, now, b);
++    // the marks: a tile whose record differs, or that only one side has
++    std::map<std::pair<int, int>, const cmd::TileRec *> was;
++    for (const cmd::TileRec &r : before) was[{r.x, r.y}] = &r;
++    std::vector<uint32_t> argb(static_cast<size_t>(b.w()) * static_cast<size_t>(b.h()), 0);
++    auto mark = [&](int x, int y) { argb[static_cast<size_t>(y - b.y0) * static_cast<size_t>(b.w()) + static_cast<size_t>(x - b.x0)] = 0xa0f0a020; };
++    for (const cmd::TileRec &r : now) {
++        auto it = was.find({r.x, r.y});
++        if (it == was.end()) mark(r.x, r.y);
++        else {
++            if (!sameRec(*it->second, r)) mark(r.x, r.y);
++            was.erase(it);
++        }
++    }
++    for (const auto &kv : was) mark(kv.first.first, kv.first.second);
++    cindersSetMarks("backupdiff", b.x0, b.y0, b.z, b.w(), b.h(), std::move(argb));
++    const QString log = q8(cba::infoLine(b, c.changed, pt));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("changed"), c.changed);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// options: base, view (bool: only the visible area of the floor shown), apply (false = count only), keep, maxMb, lang.
++// {success, error, applied, written, cleared, locked, log}
++QVariantMap MapView::cindersBackupRestore(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        result.insert(QStringLiteral("log"), why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded() || m_otbm->filePath().isEmpty()) return fail(q8(cbk::word("noFile", pt)));
++    const QString base = options.value(QStringLiteral("base")).toString();
++    const QString error = cindersBackupRead(base);
++    if (!error.isEmpty()) return fail(error);
++    const bool apply = options.value(QStringLiteral("apply")).toBool();
++    std::function<bool(int, int, int)> inBox;
++    if (options.value(QStringLiteral("view")).toBool()) {
++        const qreal ts = std::max(1, m_navigationController.tileSize());
++        const int z = m_navigationController.floor();
++        const int x0 = static_cast<int>(m_navigationController.originX()), y0 = static_cast<int>(m_navigationController.originY());
++        const int x1 = static_cast<int>(m_navigationController.originX() + width() / ts);
++        const int y1 = static_cast<int>(m_navigationController.originY() + height() / ts);
++        inBox = [=](int x, int y, int zz) { return zz == z && x >= x0 && x <= x1 && y >= y0 && y <= y1; };
++    }
++    std::shared_ptr<OtbmReader> point = states()[this].point;
++    cbk::RestorePlan rp;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        std::function<bool(int, int, int)> locked;
++        const CindersRuleState *st = m_cindersState.get();
++        if (st && clk::countOn(st->locks) > 0) {
++            auto index = std::make_shared<const clk::Index>(st->locks);
++            locked = [index](int x, int y, int z) { return index->locked(x, y, z); };
++        }
++        rp = cbk::restorePlan(hashes(*point), hashes(*m_otbm), locked, inBox);
++    }
++    if (apply && (!rp.write.empty() || !rp.clear.empty())) {
++        // the map as it is now becomes a point first, so the restore can be taken back from the list too
++        QVariantMap o = options;
++        o.insert(QStringLiteral("reason"), QStringLiteral("restore"));
++        o.insert(QStringLiteral("sync"), true);
++        const QVariantMap made = cindersBackupMake(o);
++        if (!made.value(QStringLiteral("success")).toBool()) return fail(made.value(QStringLiteral("error")).toString());
++        {
++            std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++            beginEditBatch();
++            m_otbm->beginUndoGroup();
++            auto clear = [this](int x, int y, int z) {
++                while (m_otbm->removeTopItem(x, y, z)) {
++                }
++                m_otbm->clearHouseTileAt(x, y, z);
++                m_otbm->setTileFlags(x, y, z, 0);
++                m_otbm->setTileZoneIds(x, y, z, TileZoneIds());
++                m_otbm->clearCreatureAt(x, y, z);
++                m_otbm->clearSpawnAt(x, y, z);
++            };
++            for (const cbk::TileHash &t : rp.clear) {
++                clear(t.x, t.y, t.z);
++                onTileEdited(t.x, t.y, t.z);
++            }
++            for (const cbk::TileHash &t : rp.write) {
++                const OtbmTile *s = point->tileAt(t.x, t.y, t.z);
++                if (!s) continue;
++                clear(t.x, t.y, t.z);
++                for (size_t k = 0; k < s->items.size(); ++k)
++                    m_otbm->placeItem(t.x, t.y, t.z, s->items[k], static_cast<int>(k), false, s->items[k].is_ground);
++                if (s->is_house) m_otbm->setHouseTileAt(t.x, t.y, t.z, s->house_id);
++                m_otbm->setTileFlags(t.x, t.y, t.z, s->flags);
++                m_otbm->setTileZoneIds(t.x, t.y, t.z, s->zone_ids);
++                if (!s->creature_name.isEmpty())
++                    m_otbm->setCreatureAt(t.x, t.y, t.z, s->creature_name.value(), s->creature_spawntime, s->creature_is_npc, s->creature_direction);
++                if (s->spawn_radius > 0) m_otbm->setSpawnAt(t.x, t.y, t.z, s->spawn_radius);
++                onTileEdited(t.x, t.y, t.z);
++            }
++            m_otbm->endUndoGroup();
++            endEditBatch();
++            invalidateSpawnIndex();
++            ++m_metadataOverlayVersion;
++        }
++        cindersDropMarks("backupdiff");
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    const bool applied = apply && (!rp.write.empty() || !rp.clear.empty());
++    const QString log = q8(cbk::restoreReport(rp, applied, pt));
++    if (apply) setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("applied"), applied);
++    result.insert(QStringLiteral("written"), static_cast<int>(rp.write.size()));
++    result.insert(QStringLiteral("cleared"), static_cast<int>(rp.clear.size()));
++    result.insert(QStringLiteral("locked"), rp.locked);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the files of a point removed (the point read last let go when it is the one)
++bool MapView::cindersBackupDelete(const QString &base)
++{
++    if (!m_otbm || m_otbm->filePath().isEmpty()) return false;
++    const QString folder = folderOf(m_otbm->filePath());
++    bool any = false;
++    for (const cbk::Point &p : cbk::listPoints(filesIn(folder), {}))
++        if (q8(p.base) == base)
++            for (const std::string &f : p.files) any = QFile::remove(QDir(folder).filePath(q8(f))) || any;
++    BackupState &st = states()[this];
++    if (st.pointBase == base) {
++        st.point.reset();
++        st.pointBase.clear();
++    }
++    indexAndPrune(folder, std::string(), -1, cbk::Settings{true, true, 10, 500, 65536});
++    emit cindersBackupsChanged();
++    return any;
++}
++
++void MapView::cindersBackupClearMarks() { cindersDropMarks("backupdiff"); }
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 7717353..2563e72 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -439,6 +439,7 @@ DmeWindow {
+         cindersTownDialog: cindersTownDialog
+         cindersQuestDialog: cindersQuestDialog
+         cindersWaterfallDialog: cindersWaterfallDialog
++        cindersBackupsDialog: cindersBackupsDialog
+         cindersMapImportDialog: cindersMapImportDialog
+         cindersAutoLearnDialog: cindersAutoLearnDialog
+         cindersVarietyDialog: cindersVarietyDialog
+@@ -812,6 +813,7 @@ DmeWindow {
+             workspace.mapView.cindersNotesFollowMap(true);
+             workspace.mapView.cindersLocksFollowMap(true);
+             workspace.mapView.cindersCoopMapLoaded();
++            workspace.mapView.cindersBackupReset();
+         }
+         function onFilePathChanged() {
+             workspace.mapView.cindersZonesFollowMap(false);
+@@ -822,6 +824,9 @@ DmeWindow {
+         function onActivitySave(automatic, success) {
+             if (!automatic && success)
+                 workspace.mapView.cindersZonesSaveIfChanged();
++            // Cinders of Chaos (O956): a restore point on every save by hand
++            if (!automatic && success && cindersBackupPrefs.enabled && cindersBackupPrefs.onSave)
++                workspace.mapView.cindersBackupMake({reason: "save", keep: cindersBackupPrefs.keep, maxMb: cindersBackupPrefs.maxMb});
+         }
+     }
+     readonly property real cindersMapLeft80: baseMapLeft+(previewDocked && prefs.ingamePreviewDockSide==="left" ? previewDockWidth+6 : 0)
+@@ -2240,6 +2245,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O956: restore points in <map>.backups/, compared and restored in one undo step)
++    QtObject {
++        id: cindersBackupsDialog
++        function open() {
++            if (!cindersBackupsLoader.ensureLoaded()) return false;
++            cindersBackupsLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersBackupsLoader
++        toolSource: Qt.resolvedUrl("tools/CindersBackupsDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment(), prefs: cindersBackupPrefs})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O881): the selection saved as a concept (grounds, decoration, walls and their proportions)
+     QtObject {
+         id: cindersConceptSave
+@@ -2577,6 +2596,23 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O956): the restore points of Backup history (<map>.backups/), timed ones checked once a minute
++    Settings {
++        id: cindersBackupPrefs
++        category: "cindersBackups"
++        property bool enabled: true
++        property bool onSave: true
++        property int minutes: 10
++        property int keep: 20
++        property int maxMb: 512
++    }
++    Timer {
++        interval: 60000
++        repeat: true
++        running: cindersBackupPrefs.enabled && Backend.otbmReader.loaded
++        onTriggered: workspace.mapView.cindersBackupTick({enabled: cindersBackupPrefs.enabled, minutes: cindersBackupPrefs.minutes,
++                                                          keep: cindersBackupPrefs.keep, maxMb: cindersBackupPrefs.maxMb})
++    }
+     // Cinders of Chaos: the readiness of every town of the map with a score
+     Settings {
+         id: cindersTownCheckPrefs
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 0616a08..0dec856 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -93,6 +93,7 @@ DmeMenuBar {
+     property var cindersTownDialog // O937
+     property var cindersQuestDialog // O941
+     property var cindersWaterfallDialog // O943
++    property var cindersBackupsDialog // O956
+     property var cindersMapImportDialog // O956
+     property var cindersAutoLearnDialog // O956
+     property var cindersVarietyDialog
+@@ -1669,6 +1670,14 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded && menuBar.cindersTownCheckDialog !== null && menuBar.cindersTownCheckDialog !== undefined
+                 onTriggered: menuBar.cindersTownCheckDialog.open()
+             }
++            // Cinders of Chaos (O956: restore points in <map>.backups/, compared and restored in one undo step)
++            Action {
++                id: hotkeyAction_backup_history
++                shortcut: menuBar.commandShortcut("backup_history")
++                text: menuBar.mt("backup_history")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersBackupsDialog !== null && menuBar.cindersBackupsDialog !== undefined
++                onTriggered: menuBar.cindersBackupsDialog.open()
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("tools_settings")
+diff --git a/editor/qml/dialogs/CindersBackupsDialog.qml b/editor/qml/dialogs/CindersBackupsDialog.qml
+new file mode 100644
+index 0000000..c105e5c
+--- /dev/null
++++ b/editor/qml/dialogs/CindersBackupsDialog.qml
+@@ -0,0 +1,255 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O956): Tools > Check > "Backup history...". The restore points of the open map in <map>.backups/
++// (editor/core/cindersbackups.h), newest first with time, reason, tiles changed and size; the settings of the timed
++// points and the point on save (EditorScene writes them, these are its prefs); Compare marks the tiles of the
++// selection's box (else the view) that differ from the map now; Restore writes the point's tiles over the map (or the
++// view only) in one undo step after a confirm, a point of the map as it is first.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    required property var prefs
++    property var appCtrl: null
++    property var words: ({})
++    property var rows: []
++    property string folder: ""
++    property string selected: ""
++    property bool restoreView: false
++    property string logText: ""
++
++    title: dialog.words.title || "Backup history"
++    width: 600
++    height: 540
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: lang
++        category: "cindersContextMenu"
++        property string lang: "en"
++    }
++
++    function options() {
++        return {enabled: prefs.enabled, onSave: prefs.onSave, minutes: prefs.minutes, keep: prefs.keep, maxMb: prefs.maxMb, lang: lang.lang};
++    }
++    function refresh() {
++        const r = mapCtrl.cindersBackupList(lang.lang);
++        dialog.rows = r.success ? r.rows : [];
++        dialog.folder = r.success ? r.folder : "";
++        if (!r.success)
++            dialog.logText = r.error || "";
++        else if (r.log)
++            dialog.logText = r.log;
++        if (dialog.rows.findIndex(p => p.base === dialog.selected) < 0)
++            dialog.selected = dialog.rows.length > 0 ? dialog.rows[0].base : "";
++    }
++    function makeNow() {
++        const o = dialog.options();
++        o.reason = "manual";
++        const r = mapCtrl.cindersBackupMake(o);
++        dialog.logText = r.success ? r.base : (r.error || "");
++    }
++    function compare() {
++        const r = mapCtrl.cindersBackupCompare({base: dialog.selected, lang: lang.lang});
++        dialog.logText = r.log || r.error || "";
++    }
++    function askRestore(view) {
++        const o = dialog.options();
++        o.base = dialog.selected;
++        o.view = view;
++        o.apply = false;
++        const r = mapCtrl.cindersBackupRestore(o);
++        if (!r.success) {
++            dialog.logText = r.error || "";
++            return;
++        }
++        dialog.restoreView = view;
++        confirm.message = (dialog.words.confirm || "") + "\n\n" + r.log;
++        confirm.open();
++    }
++    function restore() {
++        const o = dialog.options();
++        o.base = dialog.selected;
++        o.view = dialog.restoreView;
++        o.apply = true;
++        const r = mapCtrl.cindersBackupRestore(o);
++        dialog.logText = r.log || r.error || "";
++        if (dialog.appCtrl)
++            dialog.appCtrl.showToast(dialog.logText);
++        dialog.refresh();
++    }
++
++    onOpened: {
++        dialog.words = mapCtrl.cindersBackupTexts(lang.lang);
++        dialog.refresh();
++    }
++    onClosed: mapCtrl.cindersBackupClearMarks()
++
++    Connections {
++        target: dialog.mapCtrl
++        function onCindersBackupsChanged() {
++            if (dialog.visible)
++                dialog.refresh();
++        }
++    }
++
++    DmeConfirmDialog {
++        id: confirm
++        title: dialog.words.restore || "Restore"
++        onAccepted: dialog.restore()
++    }
++
++    contentItem: Column {
++        spacing: 8
++        padding: 12
++
++        Row {
++            spacing: 12
++            DmeCheckBox {
++                text: dialog.words.enabled || "Timed points"
++                checked: dialog.prefs.enabled
++                onClicked: dialog.prefs.enabled = !dialog.prefs.enabled
++            }
++            DmeCheckBox {
++                text: dialog.words.onSave || "A point on every save"
++                checked: dialog.prefs.onSave
++                onClicked: dialog.prefs.onSave = !dialog.prefs.onSave
++            }
++        }
++        Row {
++            spacing: 6
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                color: "#c9d1d9"
++                text: dialog.words.minutes || "Every (minutes)"
++            }
++            DmeSpinBox {
++                width: 70
++                from: 1
++                to: 240
++                value: dialog.prefs.minutes
++                onValueModified: dialog.prefs.minutes = value
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                color: "#c9d1d9"
++                text: dialog.words.keep || "Keep at most"
++            }
++            DmeSpinBox {
++                width: 70
++                from: 1
++                to: 500
++                value: dialog.prefs.keep
++                onValueModified: dialog.prefs.keep = value
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                color: "#c9d1d9"
++                text: dialog.words.maxMb || "Folder size cap (MB)"
++            }
++            DmeSpinBox {
++                width: 90
++                from: 16
++                to: 65536
++                value: dialog.prefs.maxMb
++                onValueModified: dialog.prefs.maxMb = value
++            }
++        }
++        ListView {
++            id: list
++            width: dialog.width - 48
++            height: dialog.height - 250
++            clip: true
++            model: dialog.rows
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: item
++                required property var modelData
++                required property int index
++                width: list.width
++                height: 22
++                color: dialog.selected === modelData.base ? "#1f6feb44" : (index % 2 ? "#161b22" : "transparent")
++                Text {
++                    x: 6
++                    anchors.verticalCenter: parent.verticalCenter
++                    width: parent.width - 12
++                    elide: Text.ElideRight
++                    color: item.modelData.reason === "restore" ? "#f0a020" : "#c9d1d9"
++                    font.pixelSize: 11
++                    text: item.modelData.text
++                }
++                MouseArea {
++                    anchors.fill: parent
++                    onClicked: dialog.selected = item.modelData.base
++                    onDoubleClicked: {
++                        dialog.selected = item.modelData.base;
++                        dialog.compare();
++                    }
++                }
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                objectName: "cindersBackupNow"
++                text: dialog.words.now || "Make a point now"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.makeNow()
++            }
++            DmeButton {
++                text: dialog.words.compare || "Compare (view)"
++                enabled: dialog.selected !== ""
++                onClicked: dialog.compare()
++            }
++            DmeButton {
++                objectName: "cindersBackupRestore"
++                text: dialog.words.restore || "Restore"
++                enabled: dialog.selected !== ""
++                onClicked: dialog.askRestore(false)
++            }
++            DmeButton {
++                text: dialog.words.restoreBox || "Restore the view only"
++                enabled: dialog.selected !== ""
++                onClicked: dialog.askRestore(true)
++            }
++        }
++        Row {
++            spacing: 6
++            DmeButton {
++                text: dialog.words["delete"] || "Delete"
++                enabled: dialog.selected !== ""
++                onClicked: {
++                    dialog.mapCtrl.cindersBackupDelete(dialog.selected);
++                    dialog.refresh();
++                }
++            }
++            DmeButton {
++                text: dialog.words.open || "Open folder"
++                enabled: dialog.folder !== ""
++                onClicked: Qt.openUrlExternally(dialog.folder)
++            }
++            DmeButton {
++                text: dialog.words.close || "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: dialog.width - 48
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: dialog.words.help || ""
++        }
++        Text {
++            width: dialog.width - 48
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersBackupsDialogTool.qml b/editor/qml/tools/CindersBackupsDialogTool.qml
+new file mode 100644
+index 0000000..de866cb
+--- /dev/null
++++ b/editor/qml/tools/CindersBackupsDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersBackupsDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++}

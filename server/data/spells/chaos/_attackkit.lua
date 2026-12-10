@@ -211,6 +211,19 @@ local function shot(player, spec, toPos)
 	end
 end
 
+-- C4: spec.tileFx names an effect the caster's class may send on every tile of the shape (ChaosSpell.classFx, data/lib/
+-- chaos_class_fx.lua swaps: the Ninja's smoke on each tile of Smoke Bomb). Nothing for a class without a swap, with the
+-- switch off or outside a cast; a cosmetic skin of the spell wins (the tiles stay plain).
+local function tileBurst(origin, spec, dir)
+	local cls = spec.tileFx and ChaosSpell.classFx and ChaosSpell.classFx(spec.tileFx)
+	if not cls or not Vfx or (ChaosSpell.skinned and spec.fx and ChaosSpell.skinned("fx", spec.fx)) then
+		return
+	end
+	for _, t in ipairs(K.tiles(spec, origin, dir, false)) do
+		Vfx(Position(t[1], t[2], origin.z), cls)
+	end
+end
+
 local function burst(pos, spec, dir, fxOnly)
 	local fallback = const(DEFAULT_HIT[spec.ctype])
 	if spec.fx then
@@ -344,6 +357,7 @@ function A.cast(key, creature, variant)
 		local lo, hi = A.values(player, spec, chiScale)
 		burst(pos, spec, nil)
 		burst2(pos, spec)
+		tileBurst(pos, spec)
 		for _, c in ipairs(victims(player, spec, pos, nil, true)) do
 			A.hit(player, c, spec, lo, hi, effect)
 		end

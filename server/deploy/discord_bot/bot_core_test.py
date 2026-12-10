@@ -6,13 +6,14 @@ cleaning of pings, images picked for Claude, the classification parsing (repairs
 a new bug, a duplicate (count, same author counted once, severity raised, critical alert), status changes (allowed and
 refused, duplicate merge, fixed_at, reopening), the list order, export, the daily summary and when it is due, patch
 notes (parsing, the site files in the format of patchnotes_core.lua, never overwriting, embeds within the Discord
-limits, hand-written notes) and the copy of new notes.
+limits, hand-written notes), the copy of new notes and the launcher picture of a patch (O552).
 
 usage: python3 -I server/deploy/discord_bot/bot_core_test.py
 """
 import datetime
 import json
 import os
+import subprocess
 import sys
 import tempfile
 
@@ -343,20 +344,126 @@ def test_patch_notes():
         check(core.sync_new_notes(os.path.join(tmp, 'none'), dst) == [], 'no source folder')
 
 
+def post_within_limits(messages, what):
+    """Every Discord limit of a post (O951)."""
+    for m in messages:
+        es = m['embeds']
+        check(1 <= len(es) <= 10, '%s: 1-10 embeds a message (%d)' % (what, len(es)))
+        size = sum(core.embed_size(e) for e in es)
+        check(size <= 6000, '%s: at most 6000 characters a message (%d)' % (what, size))
+        check(len(m['content']) <= 2000, '%s: content' % what)
+        for e in es:
+            check(len(e.get('title', '')) <= 256 and len(e.get('description', '')) <= 4096
+                  and len(e.get('fields', [])) <= 25 and len((e.get('footer') or {}).get('text', '')) <= 2048,
+                  '%s: embed limits' % what)
+
+
 def test_embeds():
     p = core.parse_patch(json.dumps(NOTES_JSON))['pt']
-    e = core.render_embeds(p, '0.9.3', '2026-10-29')
-    check(len(e) == 1 and e[0]['title'] == 'Patch 0.9.3: Cinzas e correções' and e[0]['description'] == 'Uma semana calma.', 'embed head')
-    names = [f['name'] for f in e[0]['fields']]
-    check(names == ['Novidades', 'Correções'] and '**Novo chefe.** O Guardião' in e[0]['fields'][0]['value'], 'embed fields')
-    check(e[0]['footer']['text'] == '2026-10-29', 'embed footer')
-    big = dict(p, fixes=[{'lead': 'L%d' % i, 'text': 'x' * 390} for i in range(30)], new=[{'lead': '', 'text': 'y' * 390}] * 30)
-    es = core.render_embeds(big, '', '2026-10-29')
-    check(len(es) >= 2, 'long notes split into several embeds: %d' % len(es))
-    for em in es:
-        total = len(em.get('title', '')) + len(em.get('description', '')) + sum(len(f['name']) + len(f['value']) for f in em['fields'])
-        check(total <= 6000 and len(em['fields']) <= 25 and all(len(f['value']) <= 1024 for f in em['fields']), 'embed within limits: %d' % total)
-    check(es[0]['title'] == 'Cinzas e correções', 'no version, plain title')
+    post = core.render_post(p, '0.9.3', '2026-10-29')
+    check(len(post) == 1 and post[0]['content'] == '', 'one message')
+    e = post[0]['embeds']
+    check(e[0]['title'] == 'Patch 0.9.3: Cinzas e correções' and 'Uma semana calma.' in e[0]['description'], 'head card')
+    check(e[0]['color'] == core.POST_COLORS['head'] and 'url' not in e[0] and 'thumbnail' not in e[0], 'no site: no link')
+    check([x['title'] for x in e[1:]] == ['✦ Novidades', '✓ Correções'], 'a card per section: %r' % [x['title'] for x in e])
+    check(e[1]['color'] == core.POST_COLORS['new'] and e[2]['color'] == core.POST_COLORS['fixes'], 'section colours')
+    check(len(set(core.POST_COLORS.values())) == 5, 'five different colours')
+    check('• **Novo chefe.** O Guardião acordou.' in e[1]['description'], 'bold lead')
+    check(e[-1]['footer']['text'] == '29/10/2026' and 'footer' not in e[0], 'date in the last card')
+    check('Destaques' not in e[0]['description'], 'one lead only: no Destaques line')
+    check(core.render_embeds(p, '0.9.3', '2026-10-29') == e, 'render_embeds is every embed of the post')
+    check(core.render_post(p, '', '2026-10-29')[0]['embeds'][0]['title'] == 'Cinzas e correções', 'no version, plain title')
+
+    # the site link and the logo
+    e = core.render_post(p, '1.0', '2026-10-29', 'https://www.cinders.example/')[0]['embeds']
+    check(e[0]['url'] == 'https://www.cinders.example/page?plugin=chaos&p=news', 'title links to the news page')
+    check(e[0]['thumbnail']['url'].endswith('/layouts/chaos/assets/img/android-chrome-512x512.png'), 'logo')
+    check('(https://www.cinders.example/page?plugin=chaos&p=news)' in e[0]['description'], 'link in the head card')
+    for bad in ('http://x.org', 'https://x.org/a b', 'javascript:x', 'https://x.org/"><', ''):
+        check(core.site_links(bad) == ('', ''), 'no link from %r' % bad)
+
+    # highlights, counts, the buff / nerf marks
+    rich = dict(p, new=[{'lead': 'Rito Estreito', 'text': 'a'}, {'lead': 'Rito Ecoante', 'text': 'b'},
+                        {'lead': '', 'text': 'sem destaque'}, {'lead': 'Joias', 'text': 'c'}, {'lead': 'Quarto', 'text': 'd'}],
+                balance=[{'lead': 'Chefes', 'text': 'Malgrath 4.121.000 (era 3.475.000), Vhoss 3,5 s (era 4 s).'},
+                         {'lead': '', 'text': 'Flurry dá 2 de velocidade de ataque (era 3) e 15% (era 15%).'}])
+    e = core.render_post(rich, '', '2026-12-09')[0]['embeds']
+    check('**Destaques:** **Rito Estreito** · **Rito Ecoante** · **Joias**' in e[0]['description'], 'three highlights')
+    check('✦ Novidades 5' in e[0]['description'] and '± Equilíbrio 2' in e[0]['description'], 'counts per section')
+    bal = [x for x in e if x['title'] == '± Equilíbrio'][0]['description']
+    check('Malgrath 3.475.000 → **4.121.000** ▲' in bal and 'Vhoss 4 s → **3,5 s** ▼' in bal, 'marks: %s' % bal)
+    check('dá 3 → **2** ▼ de velocidade de ataque' in bal and '15% (era 15%)' in bal, 'gap words, equal kept: %s' % bal)
+    check('▲ subiu' in e[-1]['footer']['text'], 'legend when a mark is shown')
+    check([x['title'] for x in e[1:]] == ['✦ Novidades', '± Equilíbrio', '✓ Correções'], 'order new, changes, balance, fixes')
+    check(core.mark_changes('custa 1,500 (was 2,000)')[0] == 'custa 2,000 → **1,500** ▼', 'English thousands')
+    check(core.mark_changes('nível 230 (era 225)')[1:] == (1, 0), 'counts up')
+    check(core.mark_changes('ver (era 3)')[0] == 'ver (era 3)', 'no number before: unchanged')
+    check(core._num('0.25') == 0.25 and core._num('1.500') == 1500 and core._num('1,5') == 1.5
+          and core._num('4.121.000') == 4121000 and core._num('1.2.') is None, 'numbers')
+    check(core.short_text('Uma. ' + 'x ' * 200).startswith('Uma. …'), 'cut at a sentence')
+    check(len(core.short_text('y' * 50 + ' ' + 'z' * 500)) <= core.BULLET_MAX, 'one long sentence cut at a word')
+
+    # long notes: several cards and messages, never over a limit
+    big = dict(p, fixes=[{'lead': 'L%d' % i, 'text': ('Frase número %d. ' % i) * 30} for i in range(30)],
+               new=[{'lead': '', 'text': 'y' * 390}] * 30, changes=[{'lead': 'C', 'text': 'z ' * 190}] * 30,
+               balance=[{'lead': 'B%d' % i, 'text': 'dano 10 (era 9). ' * 20} for i in range(30)])
+    post = core.render_post(big, '9.9', '2026-10-29', 'https://www.cinders.example')
+    check(len(post) >= 2, 'long notes in several messages: %d' % len(post))
+    post_within_limits(post, 'long post')
+    titles = [x['title'] for m in post for x in m['embeds']]
+    check(titles[0].startswith('Patch 9.9') and titles.count('✓ Correções') == 1, 'head first, one fixes card: %r' % titles)
+    many = dict(p, intro='i' * 600, new=[{'lead': 'L%d' % i, 'text': 'Uma frase. ' * 22} for i in range(400)])  # past the 30 a section
+    post = core.render_post(many, 'v' * 300, '2026-10-29')
+    post_within_limits(post, 'many cards')
+    check(sum(len(m['embeds']) for m in post) >= 11 and len(post) >= 3, 'over 10 cards split: %r' % [len(m['embeds']) for m in post])
+    check(post[-1]['embeds'][-1].get('footer'), 'footer on the last card')
+    check(len(post[0]['embeds'][0]['title']) <= 256, 'long title capped')
+    check(all(core._chunks(['a' * 5000], 3900)[0] == 'a' * 3900 for _ in [0]), 'a line over the budget is cut')
+
+    # plain text when embeds are not allowed
+    texts = core.render_plain(big, '9.9', '2026-10-29', 'https://www.cinders.example')
+    check(len(texts) >= 2 and all(len(t) <= 2000 for t in texts), 'plain text in pieces of at most 2000')
+    joined = '\n'.join(texts)
+    check(joined.startswith('## Patch 9.9') and '### ✓ Correções' in joined and '### ± Equilíbrio' in joined, 'plain headings')
+    check('<https://www.cinders.example/page?plugin=chaos&p=news>' in joined, 'link without preview')
+    check('9 → **10** ▲' in joined, 'plain marks')
+    one = core.render_plain(p, '', '2026-10-29')
+    check(len(one) == 1 and one[0].endswith('-# 29/10/2026'), 'short plain post: %r' % one)
+
+    # the site files read back for the preview (patch_preview.py)
+    md = core.render_site_md(p, '2026-10-29', 'pt')
+    back = core.parse_site_md(md)
+    check(back['title'] == p['title'] and back['intro'] == p['intro'] and back['new'] == p['new']
+          and back['fixes'] == p['fixes'], 'site file round trip')
+    hand = ('# T\nDate: 2026-12-09\nKind: news\n\nPrimeiro parágrafo\ncontinua.\n\nSegundo.\n\n## Balanceamento\n\n'
+            '- **Boss.** Vida 5 (era 4),\n  em grupo também.\n- Outro item.\n\n## Outra coisa\n\n- ignorado\n')
+    h = core.parse_site_md(hand)
+    check(h['intro'] == 'Primeiro parágrafo continua.' and h['balance'][0] == {'lead': 'Boss', 'text': 'Vida 5 (era 4), em grupo também.'}
+          and h['balance'][1]['text'] == 'Outro item.' and h['new'] == [], 'wrapped bullets, unknown section left out: %r' % h)
+    pv = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'patch_preview.py')
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ('2026-12-09.pt-br.md', '2026-12-09-2.pt-br.md', '2026-11-30.pt-br.md', '2026-12-10.md'):
+            with open(os.path.join(tmp, name), 'w', encoding='utf-8') as f:
+                f.write(hand)
+        sys.path.insert(0, os.path.dirname(pv))
+        import patch_preview
+        check(os.path.basename(patch_preview.newest_note(tmp)) == '2026-12-09-2.pt-br.md', 'newest pt note')
+        check(os.path.basename(patch_preview.newest_note(tmp, 'en')) == '2026-12-10.md', 'newest en note')
+        out = subprocess.run([sys.executable, '-I', pv, os.path.join(tmp, '2026-12-09.pt-br.md'), '--json',
+                              '--site-url', 'https://www.cinders.example'], capture_output=True, text=True)
+        msgs = json.loads(out.stdout)
+        check(out.returncode == 0 and msgs[0]['embeds'][0]['title'] == 'T', 'preview --json')
+        post_within_limits(msgs, 'preview')
+        out = subprocess.run([sys.executable, '-I', pv, os.path.join(tmp, '2026-12-09.pt-br.md')], capture_output=True, text=True)
+        check(out.returncode == 0 and '4 → **5** ▲' in out.stdout and '[#B48CFF] ± Equilíbrio' in out.stdout, 'preview sketch')
+        out = subprocess.run([sys.executable, '-I', pv, os.path.join(tmp, 'none.md')], capture_output=True, text=True)
+        check(out.returncode == 2, 'no file: exit 2')
+
+    # the setting
+    cfg = core.load_config(dict(GOOD, DISCORD_BOT_SITE_URL='https://www.cinders.example/'))
+    check(cfg.site_url == 'https://www.cinders.example', 'site url read')
+    check(core.load_config(GOOD).site_url == '', 'site url optional')
+    check(raises(lambda: core.load_config(dict(GOOD, DISCORD_BOT_SITE_URL='http://x.org')), 'SITE_URL'), 'https only')
 
 
 def test_forum():
@@ -547,10 +654,111 @@ def test_outbox():
     check(core.split_message('') == [], 'nothing to send')
 
 
+JPEG = b'\xff\xd8\xff\xe0' + b'\x00' * 20 + b'\xff\xd9'
+
+
+def test_launcher_image():
+    """O552: the launcher picture of a patch: the attachment check, the cover fit, the re-encode (real Pillow when it
+    is installed, else those cases are skipped), the Image: line of the site files and the copy to the site."""
+    check(core.check_launcher_attachment('card.png', 'image/png', 1000) is None, 'png taken')
+    check(core.check_launcher_attachment('card.JPG', None, 1000) is None, 'jpeg by name taken')
+    check(core.check_launcher_attachment('card', 'image/webp', 1000) is None, 'webp by type taken')
+    check('PNG, JPEG ou WebP' in (core.check_launcher_attachment('a.gif', 'image/gif', 1000) or ''), 'gif refused')
+    check('PNG, JPEG ou WebP' in (core.check_launcher_attachment('a.txt', 'text/plain', 10) or ''), 'text refused')
+    check('vazia' in (core.check_launcher_attachment('a.png', 'image/png', 0) or ''), 'empty refused')
+    check('10 MB' in (core.check_launcher_attachment('a.png', 'image/png', 10_000_001) or ''), 'too big refused')
+
+    check(core.cover_box(872, 400) == (872, 400, (0, 0, 872, 400)), 'cover: same size')
+    sw, sh, box = core.cover_box(3000, 1000)
+    check(sh == 400 and box[2] - box[0] == 872 and box[3] - box[1] == 400 and box[0] == (sw - 872) // 2,
+          'cover: wide picture fits the height, middle kept: %s' % ((sw, sh, box),))
+    sw, sh, box = core.cover_box(400, 1600)
+    check(sw == 872 and box[1] == (sh - 400) // 2 and box[3] - box[1] == 400, 'cover: tall picture fits the width')
+    check(raises(lambda: core.cover_box(0, 10), 'tamanho'), 'cover: no size refused')
+
+    check(core.is_jpeg(JPEG) and not core.is_jpeg(b'\x89PNG\r\n') and not core.is_jpeg('x'), 'is_jpeg')
+    check(core.launcher_image_text(None) == '' and core.launcher_image_text(b'x' * 123_400) ==
+          'Imagem do launcher: 872x400, 124 KB.', 'preview line')
+    check(raises(lambda: core.encode_launcher_image(b''), 'vazia'), 'encode: empty refused')
+
+    try:
+        import io
+        import PIL
+        import PIL.Image
+        import PIL.ImageOps  # noqa: F401
+    except ImportError:
+        PIL = None
+        print('bot_core_test: Pillow not installed, the re-encode cases are skipped')
+    if PIL is not None:
+        def png(w, h, mode='RGBA', colour=(200, 40, 10, 0)):
+            buf = io.BytesIO()
+            PIL.Image.new(mode, (w, h), colour[:len(mode)]).save(buf, 'PNG')
+            return buf.getvalue()
+        out = core.encode_launcher_image(png(1000, 300), PIL)
+        img = PIL.Image.open(io.BytesIO(out))
+        check(core.is_jpeg(out) and img.format == 'JPEG' and img.size == (872, 400), 'encode: 872x400 JPEG')
+        r, g, b = img.convert('RGB').getpixel((436, 200))
+        check(r < 40 and g < 40 and b < 40, 'encode: a transparent part becomes the dark iron: %s' % ((r, g, b),))
+        import random
+        rnd = random.Random(5)
+        noisy = PIL.Image.frombytes('RGB', (1600, 900), bytes(rnd.getrandbits(8) for _ in range(1600 * 900 * 3)))
+        buf = io.BytesIO()
+        noisy.save(buf, 'PNG')
+        out = core.encode_launcher_image(buf.getvalue(), PIL)
+        check(len(out) <= core.LAUNCHER_IMAGE_MAX_BYTES and PIL.Image.open(io.BytesIO(out)).size == (872, 400),
+              'encode: noise under 300 KB: %d' % len(out))
+        gif = io.BytesIO()
+        PIL.Image.new('P', (20, 20)).save(gif, 'GIF')
+        check(raises(lambda: core.encode_launcher_image(gif.getvalue(), PIL), 'PNG, JPEG ou WebP'), 'encode: gif refused')
+        check(raises(lambda: core.encode_launcher_image(b'not a picture', PIL), 'ler a imagem'), 'encode: garbage refused')
+
+    p = core.parse_patch(json.dumps(NOTES_JSON))
+    md = core.render_site_md(p['pt'], '2026-12-10', 'pt', '2026-12-10.jpg')
+    check(md.splitlines()[1:4] == ['Date: 2026-12-10', 'Image: 2026-12-10.jpg', ''], 'Image line after Date')
+    check(raises(lambda: core.render_site_md(p['pt'], '2026-12-10', 'pt', '../x.jpg'), 'imagem'), 'bad image name')
+    with tempfile.TemporaryDirectory() as tmp:
+        d = os.path.join(tmp, 'notes')
+        check(raises(lambda: core.write_site_files(d, '2026-12-10', p['pt'], p['en'], b'not jpeg'), 'imagem'),
+              'not a JPEG refused')
+        n1 = core.write_site_files(d, '2026-12-10', p['pt'], p['en'], JPEG)
+        check(n1 == '2026-12-10' and open(os.path.join(d, n1 + '.jpg'), 'rb').read() == JPEG, 'picture written')
+        for suffix in ('.md', '.pt-br.md'):
+            check('Image: 2026-12-10.jpg' in open(os.path.join(d, n1 + suffix), encoding='utf-8').read(),
+                  'both notes name it ' + suffix)
+        os.remove(os.path.join(d, n1 + '.md'))
+        os.remove(os.path.join(d, n1 + '.pt-br.md'))
+        n2 = core.write_site_files(d, '2026-12-10', p['pt'], p['en'])
+        check(n2 == '2026-12-10-2', 'a picture alone keeps its id: %s' % n2)
+        check('Image:' not in open(os.path.join(d, n2 + '.md'), encoding='utf-8').read(), 'no picture, no Image line')
+
+        open(os.path.join(d, 'fake.jpg'), 'wb').write(b'\x89PNG not a jpeg')
+        open(os.path.join(d, 'big.jpg'), 'wb').write(JPEG[:-2] + b'\x00' * core.LAUNCHER_IMAGE_MAX_BYTES + b'\xff\xd9')
+        os.symlink(os.path.join(d, n1 + '.jpg'), os.path.join(d, 'link.jpg'))
+        site = os.path.join(tmp, 'site', 'launcher')
+        names = core.sync_new_notes(d, site, suffixes=('.jpg',))
+        check(names == ['2026-12-10.jpg'], 'only real small JPEGs copied, no symlink: %s' % names)
+        check(oct(os.stat(os.path.join(site, names[0])).st_mode & 0o777) == '0o644', 'picture mode 644')
+        check(core.sync_new_notes(d, site, suffixes=('.jpg',)) == [], 'second copy: nothing')
+        check('2026-12-10.jpg' not in core.sync_new_notes(d, os.path.join(tmp, 'game')), 'the game copy takes no picture')
+
+        import changes_export
+        data = os.path.join(tmp, 'data')
+        os.makedirs(os.path.join(data, 'patchnotes'))
+        open(os.path.join(data, 'patchnotes', 'a.jpg'), 'wb').write(JPEG)
+        os.makedirs(os.path.join(tmp, 'www', 'assets'))
+        dest = os.path.join(tmp, 'www', 'assets', 'launcher')
+        check(changes_export.sync_pictures(data, dest) == ['a.jpg'], 'sync_pictures copies')
+        check(oct(os.stat(dest).st_mode & 0o777) == '0o755', 'site folder made 755')
+        open(os.path.join(dest, 'b.jpg'), 'wb').write(b'keep')
+        open(os.path.join(data, 'patchnotes', 'b.jpg'), 'wb').write(JPEG)
+        check(changes_export.sync_pictures(data, dest) == [] and open(os.path.join(dest, 'b.jpg'), 'rb').read() == b'keep',
+              'sync_pictures never overwrites')
+
+
 def main():
     for t in (test_config, test_auth_and_limit, test_clean, test_images, test_prompt_and_parse, test_new_and_duplicate,
               test_status, test_lists_and_views, test_daily, test_patch_notes, test_embeds, test_forum,
-              test_channel_check, test_changes, test_outbox):
+              test_channel_check, test_changes, test_outbox, test_launcher_image):
         t()
     print('bot_core_test: %s' % ('ok' if not failures else '%d failure(s)' % failures))
     return 1 if failures else 0

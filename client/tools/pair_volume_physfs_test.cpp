@@ -1,15 +1,17 @@
 // The encrypted sprite pair inside the volumes beside the client pack (O904): the pair files of encrypt_pair.py (O827,
 // CHPR, 64 KB AES-256-GCM chunks) stored in the chaos_things_NN.pack volumes of pack_client.py build --split-things
 // (O901), mounted from disk in the system PhysFS the way base patch 0240 does, and read through the engine's Reader
-// (src/client/chaospairkey.h of base patch 0223 with 0227 applied) over a PhysFS handle, with the same seek and read
+// (src/client/chaospairkey.h of 0223 with 0227 and 0248 applied) over a PhysFS handle, with the same seek and read
 // callback as chaospairglue::open. Checks: every pair file comes from a volume on disk and opens with the throwaway key
 // of the sample, a whole read in odd-sized steps and random reads equal the plain bytes, a wrong key is refused, two
 // threads share a Reader (the sprite shard workers of 0048), and the resident memory does not grow with the bytes read
 // (the volumes stay on disk; a Reader keeps four 64 KB chunks). Prints the decrypt speed per 64 KB chunk.
+// O961 (base patch 0248): the sample is format 2 by default (zlib chunks, mixed random and sprite-like bytes, so raw
+// and deflated chunks are both read); --pair-sample DIR MB 1 writes the O827 format 1 files. DIR/format.txt names it.
 // Built in CI (ci.yml "Encrypted sprite pair in the volumes"):
 //   d=$(mktemp -d); python3 -I client/tools/pack_client_test.py --pair-sample "$d/s"
-//   cut src/client/chaospairkey.h out of 0223 and apply 0227 to it, cut chaosthings.h out of 0240 (into $d)
-//   g++ -std=c++17 -O2 -I "$d" client/tools/pair_volume_physfs_test.cpp -lphysfs -lcrypto -pthread -o "$d/t"
+//   cut src/client/chaospairkey.h out of 0223 and apply 0227 and 0248 to it, cut chaosthings.h out of 0240 (into $d)
+//   g++ -std=c++17 -O2 -I "$d" client/tools/pair_volume_physfs_test.cpp -lphysfs -lcrypto -lz -pthread -o "$d/t"
 //   "$d/t" "$d/s"
 // Under ASan the allocator's quarantine grows the process, so the sanitizer build passes --no-rss (and
 // ASAN_OPTIONS=detect_leaks=0: PhysFS 3.0.2 itself leaks 128 bytes in PHYSFS_mountMemory).
@@ -147,9 +149,15 @@ int main(int argc, char** argv)
                 arcs.push_back(line);
     }
     check(arcs.size() >= 3, "the sample has pair files");
+    int format = 1; // a sample of before O961 has no format.txt
+    {
+        std::ifstream in(dir / "format.txt");
+        if (in)
+            in >> format;
+    }
 
     const long rssStart = maxRssKb();
-    uint64_t plainRead = 0, chunks = 0;
+    uint64_t plainRead = 0, chunks = 0, stored = 0;
     double decryptSeconds = 0;
     std::mt19937_64 rnd(904);
     for (const auto& arc : arcs) {
@@ -164,6 +172,8 @@ int main(int argc, char** argv)
         check(r->plainSize() == plainSize, arc + ": plain size from the header");
         check(r->header().pair == 106 && r->header().releaseId == ((uint64_t(904) << 32) | 1),
               arc + ": pair and release id");
+        check(r->header().version == format, arc + ": format " + std::to_string(format) + " (format.txt)");
+        stored += r->storedSize();
         std::ifstream plain(plainPath, std::ios::binary);
 
         // the whole file in odd steps (every chunk border crossed), timed
@@ -241,10 +251,12 @@ int main(int argc, char** argv)
     }
     const double perChunkUs = chunks ? decryptSeconds * 1e6 / static_cast<double>(chunks) : 0;
     std::printf("encrypted pair in volumes, PhysFS %d.%d.%d: ok (%zu volumes, %llu MB on disk, %zu pair files, "
+                "format %d: chunks stored in %.3f of the plaintext, "
                 "%llu MB decrypted in %.2f s = %.0f MB/s, %.1f us per 64 KB chunk with the read; peak RSS %ld MB, "
                 "+%ld KB while reading)\n",
                 int(v.major), int(v.minor), int(v.patch), volumes.size(),
-                static_cast<unsigned long long>(volumeBytes >> 20), arcs.size(),
+                static_cast<unsigned long long>(volumeBytes >> 20), arcs.size(), format,
+                plainRead ? static_cast<double>(stored) / static_cast<double>(plainRead) : 0.0,
                 static_cast<unsigned long long>(plainRead >> 20), decryptSeconds,
                 decryptSeconds > 0 ? static_cast<double>(plainRead >> 20) / decryptSeconds : 0.0, perChunkUs,
                 rssEnd / 1024, growthKb);

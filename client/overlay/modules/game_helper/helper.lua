@@ -79,6 +79,8 @@ local frozenUntil = 0
 local errorsSeen = {}
 local lastLevel, lastVocation = nil, nil
 local noticeAt = {}
+local statusHoldUntil = 0      -- a potion square's message stays on the status line until then
+local refreshSquareCounts = function() end -- set by the potion squares below
 local sellState, followState, allyState = Sell.newState(), Follow.newState(), Ally.newState()
 
 local function now() return g_clock.millis() end
@@ -549,32 +551,6 @@ local function spellOptions(kind, currentId)
   return o
 end
 
-local function potionKey(row)
-  local id = tonumber(row.id) or 0
-  if id == 0 then return 0 end
-  if Pot.isBoth(id) then return id .. ':' .. (tonumber(row.priority) == 2 and 2 or 1) end
-  return tostring(id)
-end
-
-local function potionOptions(current)
-  local o = { { text = tr('(empty)'), data = 0 } }
-  local seen = {}
-  for _, e in ipairs(Pot.options() or {}) do
-    local text = tr(e.name)
-    if Pot.isBoth(e.potion.id) then
-      text = e.kind == 'mana' and tr('%s (mana)', text) or tr('%s (health)', text)
-    end
-    o[#o + 1] = { text = text, data = e.key }
-    seen[e.key] = true
-  end
-  if current ~= 0 and not seen[current] then
-    local id = tonumber(tostring(current):match('^(%d+)'))
-    local info = id and Pot.info(id)
-    o[#o + 1] = { text = info and tr(info.name) or tostring(current), data = current }
-  end
-  return Pot.sortOptions(o) -- alphabetical by the shown name, (empty) first; rows keep their key
-end
-
 local function potionUnit(row)
   local kind = Pot.rowKind(row)
   if kind == 'mana' then return tr('of mana') end
@@ -675,6 +651,156 @@ local function changed()
   if ChaosBotHud and ChaosBotHud.applyBotHudConfig then pcall(ChaosBotHud.applyBotHudConfig, helperConfig.botHud) end
 end
 
+-- ---------------------------------------------------------------- the potion squares (helper_potionslot.lua)
+-- One kit item square per potion rule (owner 2026-12-10: no long list of potions). A potion dragged from the backpack onto
+-- the square, or a click on the square and then a click on a potion (the pick mode, like "Use with": the target cursor,
+-- the helper hidden meanwhile, Escape or a right click cancels: ChaosItemPicker), sets the rule; a right click on the
+-- square clears it. The rule keeps its saved keys (id, percent, priority).
+local Slot = ChaosHelperPotionSlot
+local picker = Slot.newPicker()
+local pickGrabber = nil
+
+local function holdStatus(text)
+  if helper and W.statusLine then W.statusLine:setText(text) end
+  statusHoldUntil = now() + 3000
+end
+
+local function squareMessage(text, failure)
+  holdStatus(text)
+  local tm = modules.game_textmessage
+  if not tm then return end
+  if failure and tm.displayFailureMessage then tm.displayFailureMessage(text)
+  elseif tm.displayStatusMessage then tm.displayStatusMessage(text) end
+end
+
+local function potionName(id)
+  local info = Pot.info(id)
+  return info and tr(info.name) or tostring(id)
+end
+
+-- the square, the count and the health / mana label or the spirit button of rule i
+local function showSquare(i)
+  local r = ui.potion[i]
+  local p = helperConfig.potions[i]
+  if not r or not p then return end
+  local player = me()
+  local id = tonumber(p.id) or 0
+  local v = Slot.view(p, id > 0 and player and player:getInventoryCount(id, 0) or 0)
+  local tip = tr('Drag a potion here, or click here and then on a potion in your backpack. Right click: clear.')
+  if v.empty then
+    r.slot:setItemId(0)
+    r.plus:setVisible(true)
+    r.count:setText('')
+    r.slot:setTooltip(tip)
+  else
+    r.slot:setItemId(v.id)
+    if r.slot.setShowCount then r.slot:setShowCount(false) end
+    r.plus:setVisible(false)
+    r.count:setText(tostring(v.count))
+    r.slot:setTooltip(tr('%s: %d carried', potionName(v.id), v.count) .. '\n' .. tip)
+  end
+  local unit = potionUnit(p)
+  r.unit:setText(unit)
+  r.unit:setVisible(not v.spirit)
+  r.side:setText(unit)
+  r.side:setVisible(v.spirit == true)
+end
+
+refreshSquareCounts = function()
+  if not helper or not helper:isVisible() or currentTab ~= 'healingMenu' then return end
+  for i = 1, #ui.potion do showSquare(i) end
+end
+
+local function setSquare(i, id, priority)
+  local p = helperConfig.potions[i]
+  if not p then return end
+  p.id, p.priority = id, priority
+  showSquare(i)
+  changed()
+end
+
+local function refusal(why)
+  return tr(why == 'notPotion' and Slot.TEXT.notPotion or Slot.TEXT.noItem)
+end
+
+-- an item put on square i (a drop): set, or a short refusal
+local function putOnSquare(i, itemId)
+  local got, why = Slot.accept(itemId, helperConfig.potions[i])
+  if not got then
+    squareMessage(refusal(why), true)
+    return false
+  end
+  setSquare(i, got.id, got.priority)
+  squareMessage(tr(Slot.TEXT.set, potionName(got.id)))
+  return true
+end
+
+-- the item a widget holds (an inventory slot, a container slot, an item being dragged)
+local function itemOfWidget(w)
+  if not w then return nil end
+  local item = w.currentDragThing or (w.getItem and w:getItem())
+  if item and item.isItem and item:isItem() then return item end
+  return nil
+end
+
+local function endPick()
+  if pickGrabber then
+    local g = pickGrabber
+    pickGrabber = nil
+    if ChaosItemPicker then ChaosItemPicker.finish(g) else g_mouse.popCursor('target') end
+    g.onMouseRelease = nil
+    if g.ungrabMouse then g:ungrabMouse() end
+    g:destroy()
+  end
+  if helper and not helper:isVisible() and g_game.isOnline() then
+    helper:show(true)
+    helper:raise()
+  end
+end
+
+-- the click that ends the pick: the item under the mouse, if any (a cancel by ChaosItemPicker comes with a position off
+-- the screen, so nothing is under it)
+local function onPickRelease(_, mousePos, button)
+  local item = nil
+  if button ~= MouseRightButton then
+    local clicked = g_ui.getRootWidget():recursiveGetChildByPos(mousePos, false)
+    item = itemOfWidget(clicked)
+  end
+  local quiet = (ChaosItemPicker and ChaosItemPicker.cancelling) or button == MouseRightButton
+  local res = Slot.release(picker, item and item:getId() or nil, helperConfig.potions)
+  endPick()
+  if not res then return true end
+  if res.action == 'set' then
+    setSquare(res.index, res.id, res.priority)
+    squareMessage(tr(Slot.TEXT.set, potionName(res.id)))
+  elseif res.action == 'refused' then
+    squareMessage(refusal(res.reason), true)
+  elseif not quiet then
+    squareMessage(tr(Slot.TEXT.noItem), true)
+  end
+  return true
+end
+
+local function cancelPick()
+  if not Slot.isPicking(picker) then return end
+  Slot.cancel(picker)
+  endPick()
+end
+
+local function startPick(i)
+  cancelPick()
+  Slot.begin(picker, i)
+  pickGrabber = g_ui.createWidget('UIWidget', g_ui.getRootWidget())
+  pickGrabber:setVisible(false)
+  pickGrabber:setFocusable(false)
+  pickGrabber.onMouseRelease = onPickRelease
+  pickGrabber:grabMouse()
+  if ChaosItemPicker then ChaosItemPicker.begin(pickGrabber) else g_mouse.pushCursor('target') end
+  if helper then helper:hide() end
+  squareMessage(tr(Slot.TEXT.picking))
+end
+H.cancelPotionPick = cancelPick
+
 -- one row builders ---------------------------------------------------
 local function stack(parent, style, count, idPrefix)
   local rows, prev = {}, nil
@@ -710,18 +836,47 @@ local function buildRows()
     ui.heal[i] = r
   end
 
-  local potions = stack(W.potionRows, 'ChaosHelperPotionRow', Cfg.POTION_ROWS, 'potionRow')
-  for i, row in ipairs(potions) do
-    local r = { row = row, potion = row:getChildById('potion'), percent = row:getChildById('percent'),
-      unit = row:getChildById('unit') }
-    r.potion.onOptionChange = function(_, _, data)
-      if building then return end
-      local id, prio = tostring(data):match('^(%d+):?(%d*)$')
-      helperConfig.potions[i].id = tonumber(id) or 0
-      helperConfig.potions[i].priority = tonumber(prio) or 0
-      r.unit:setText(potionUnit(helperConfig.potions[i]))
+  -- the potion rules: three squares side by side (ChaosHelperPotionCell)
+  local prevCell = nil
+  for i = 1, Cfg.POTION_ROWS do
+    local cell = g_ui.createWidget('ChaosHelperPotionCell', W.potionRows)
+    cell:setId('potionCell' .. i)
+    cell:addAnchor(AnchorTop, 'parent', AnchorTop)
+    if prevCell then cell:addAnchor(AnchorLeft, prevCell:getId(), AnchorRight)
+    else cell:addAnchor(AnchorLeft, 'parent', AnchorLeft) end
+    prevCell = cell
+    local r = { row = cell, slot = cell:getChildById('slot'), percent = cell:getChildById('percent'),
+      unit = cell:getChildById('unit'), side = cell:getChildById('side') }
+    r.plus = r.slot:getChildById('plus')
+    r.count = r.slot:getChildById('count')
+    r.slot:setId('potionSlot' .. i)
+    r.slot.onDrop = function(_, dragged)
+      local item = itemOfWidget(dragged)
+      if not item then return false end
+      putOnSquare(i, item:getId())
+      return true
+    end
+    r.slot.onMouseRelease = function(self, mousePos, button)
+      if not self:containsPoint(mousePos) then return false end
+      if button == MouseRightButton then
+        if (tonumber(helperConfig.potions[i].id) or 0) > 0 then
+          setSquare(i, 0, 0)
+          squareMessage(tr(Slot.TEXT.cleared))
+        end
+        return true
+      end
+      if button == MouseLeftButton then
+        startPick(i)
+        return true
+      end
+      return false
+    end
+    r.side.onClick = function()
+      Slot.toggleKind(helperConfig.potions[i])
+      showSquare(i)
       changed()
     end
+    r.percent:setTooltip(tr('Drunk at or below this percent'))
     r.percent.onOptionChange = function(_, _, data)
       if building then return end
       helperConfig.potions[i].percent = tonumber(data) or 50
@@ -981,11 +1136,8 @@ local function refreshHealing()
     setIcon(r.icon, s.id)
   end
   for i, r in ipairs(ui.potion) do
-    local p = helperConfig.potions[i]
-    local key = potionKey(p)
-    setOptions(r.potion, potionOptions(key), key)
-    setOptions(r.percent, pcts, p.percent)
-    r.unit:setText(potionUnit(p))
+    setOptions(r.percent, pcts, helperConfig.potions[i].percent)
+    showSquare(i)
   end
   local t, tr_ = helperConfig.training[1], ui.training
   setOptions(tr_.spell, spellOptions('training', t.id), t.id)
@@ -1054,7 +1206,8 @@ H.MagicShooter = { rebuildCache = function() lastRun.shooter = 0 end }
 -- 1 first, so a part that fills the tab (the Support box) does not hold the old height; then every row that shows counts.
 -- The Healing tab's sizes by the view's height (helper_layout.lua L.healStack). A desktop window of 960 x 540 does not
 -- take the $mobile rules of helper.otui (a phone's), so the sizes are chosen here: the compact stack when the full one
--- does not fit, so Auto haste shows without scrolling. The potion hint becomes the Potions heading's tooltip.
+-- does not fit, so Auto haste shows without scrolling. The potion hint becomes the Potions heading's tooltip. The potion
+-- squares are one row of cells (helper_layout.lua `cells`).
 local healCompact = nil
 local function applyHealSizes(view)
   local stackDef, compact = Layout.healStack(view)
@@ -1067,7 +1220,12 @@ local function applyHealSizes(view)
   for _, e in ipairs(stackDef) do
     local w = helper:recursiveGetChildById(e.id)
     if w then
-      if e.rowHeight then
+      if e.cells then
+        -- the potion squares: one row of cells (a phone's kit slot is 44)
+        local h = Layout.cellRowHeight(e, g_app and g_app.isMobile and g_app.isMobile())
+        for _, r in ipairs(rowsOf[e.id] or {}) do if r.row then r.row:setHeight(h) end end
+        w:setHeight(h * (e.rows or 1))
+      elseif e.rowHeight then
         for _, r in ipairs(rowsOf[e.id] or {}) do if r.row then r.row:setHeight(e.rowHeight) end end
         w:setHeight(Layout.entryHeight(e, #(rowsOf[e.id] or {}) > 0 and #rowsOf[e.id] or nil))
       else
@@ -1079,7 +1237,7 @@ local function applyHealSizes(view)
   end
   local potionTitle = helper:recursiveGetChildById('potionTitle')
   if potionTitle then
-    potionTitle:setTooltip(compact and tr('Health potions go first. The Everfull flasks are never used up.') or '')
+    potionTitle:setTooltip(compact and tr('Drag a potion onto a square, or click the square and then the potion. Health potions go first.') or '')
   end
 end
 
@@ -1135,6 +1293,7 @@ end
 
 local function updateStatus()
   if not helper or not helper:isVisible() then return end
+  if now() < statusHoldUntil then return end -- a potion square's message stays a moment
   local reason = status.reason
   local text
   if reason == 'helperoff' then text = tr('The helper is off')
@@ -1930,7 +2089,10 @@ local function tick()
     end
   end
   if due('hud') and ChaosBotHud and ChaosBotHud.refreshBotHud then pcall(ChaosBotHud.refreshBotHud) end
-  if due('status') then updateStatus() end
+  if due('status') then
+    updateStatus()
+    refreshSquareCounts()
+  end
 end
 
 -- ---------------------------------------------------------------- game events
@@ -2019,6 +2181,7 @@ local function online()
 end
 
 local function offline()
+  cancelPick() -- a potion pick in progress ends with the session
   stopCycle()
   if loaded then flushSettings() end
   endSession()
@@ -2176,6 +2339,7 @@ function terminate()
   if A then A.unwatch('game_helper') end
   if loaded then flushSettings() end
   endSession()
+  cancelPick()
   if helper then
     helper:destroy()
     helper = nil

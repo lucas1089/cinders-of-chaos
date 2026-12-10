@@ -49,6 +49,7 @@ sell, buy potions and open the depot on a trip, die and go on from the temple. M
 O804-O818 module, the journey's walk, a helper probe, a window per opcode of --scenarios) split by area; each walks its rows one after the other,
 a failed row is tried once more, then FAIL with the reason; a closed row with closed mode off is SKIP. The report's "Guided run (O820)" has a line
 per row (FAIL first) and the totals OK / FAIL / SKIP / no test yet. With --closed; not with --journey, --keystones, --checks or --video.
+--only KEY,AREA keeps just those rows (tester_guided.select_rows; the live tester run in CI, tools/ci/live_testers.sh).
 --closed (O582, tester_closed.py; the switch data/chaos_testers_closed must be on): closed test mode. Two tester guilds are made
 before the bots log in; the bots then run the closed checks (arena, battleground, the Marches, guild war, market, the bazaar
 lock, the guards the server runs) among themselves, never with a player, and play the raid like a party of people (walk, fight, loot,
@@ -9946,7 +9947,11 @@ def guided_setup(a, bots, results, clock):
         except (OSError, ValueError) as e:
             print('guided run: no scenario table (%s): the opcode rows are left out' % e, flush=True)
     rows = TGD.build_checklist(table, TX.LEVEL_GATES, TX.CLOSED_KEYS)
-    plan = TGD.assign(rows, [{'name': b.name, 'cls': b.cls, 'level': b.level} for b in bots])
+    if getattr(a, 'only', ''):   # --only KEY,AREA: just those rows (the live tester run in CI)
+        rows, unknown = TGD.select_rows(rows, a.only)
+        if unknown:
+            print('guided run: --only names no row or area: %s' % ', '.join(unknown), flush=True)
+    plan =TGD.assign(rows, [{'name': b.name, 'cls': b.cls, 'level': b.level} for b in bots])
     hub = GUIDED['hub'] = TGD.GuidedHub([b.name for b in bots])
     st = results.d['guided'] = TGD.new_state(rows, plan, table)
     runs = []

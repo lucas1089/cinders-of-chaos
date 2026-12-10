@@ -152,7 +152,9 @@ function Widget:destroyChildren() for i = #self.kids, 1, -1 do self.kids[i]:dest
 function Widget:getParent() return self.parent end
 function Widget:setText(t) self.text = t end
 function Widget:getText() return self.text end
-function Widget:getTextSize() return { width = #self.text * 6, height = 12 } end
+-- the card fonts: 6 px a character, 5 in the smaller name font (DungeonsView.TITLE_FONTS)
+function Widget:setFont(f) self.font = f end
+function Widget:getTextSize() return { width = #self.text * (self.font == 'verdana-9px-rounded' and 5 or 6), height = 12 } end
 function Widget:setVisible(v) self.visible = v and true or false end
 function Widget:isVisible() return self.visible end
 function Widget:show() self.visible = true end
@@ -207,7 +209,6 @@ end
 function Widget:isFocused() return self.focused end
 function Widget:clearData() self.rows = {} end
 function Widget:addRow(cols, height, color) self.rows[#self.rows + 1] = { cols = cols, height = height, color = color } end
-function Widget:getTextSize() return { width = #self.text * 6, height = 12 } end
 
 local function find(w, id) return w:recursiveGetChildById(id) end
 local function fire(w, ev, ...) return w[ev](w, ...) end
@@ -359,6 +360,22 @@ eq(groupsOnRail(), 'Levels 1-499=1,2 | Levels 500-999=3,4,5 | Levels 1000+=6,7,8
 local card2 = find(window, 'dungeon2')
 eq(card2:getChildById('title').text, 'Master of the Elements', 'a name that fits stays whole')
 eq(card2:getChildById('title').tooltip, 'Master of the Elements', 'the card name is its tooltip')
+eq(card2:getChildById('title').font, 'verdana-11px-rounded', 'a name that fits keeps the card font')
+-- a narrower rail narrows the cards: the name is fitted to the narrow card, in the smaller font, whole (UI tour
+-- 2026-12-10: "Master of the Eleme" cut at the card edge, fitted to the full card before it narrowed)
+do
+  local railW = rail.width
+  rail.width = 900
+  opcode('list', shuffled)
+  local c2 = find(window, 'dungeon2')
+  local t2 = c2:getChildById('title')
+  eq(c2:getWidth() < 156, true, 'a narrower card on a narrower rail')
+  eq(t2.text, 'Master of the Elements', 'the name whole on the narrow card')
+  eq(t2.font, 'verdana-9px-rounded', 'in the smaller font')
+  eq(#t2.text * 5 <= c2:getWidth() - 14, true, 'inside the card')
+  rail.width = railW
+  opcode('list', shuffled)
+end
 eq(rail.kids[1].width, 2 * (156 + 8), 'a group is as wide as its cards')
 eq(rail.kids[3].width, 4 * (156 + 8), 'a group of four')
 local chips = find(window, 'filters')

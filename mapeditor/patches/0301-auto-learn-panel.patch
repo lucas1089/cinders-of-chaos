@@ -1,0 +1,653 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d5824b5..bd86020 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -248,6 +248,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderstown.cpp
+     editor/map/mapview_cindersquest.cpp
+     editor/map/mapview_cinderswaterfall.cpp
++    editor/map/mapview_cindersautolearn.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+     editor/map/mapview_cindersvariety.cpp
+@@ -347,6 +348,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersdungeon.h
+     editor/core/cindersquestgen.h
+     editor/core/cinderswaterfall.h
++    editor/core/cindersautolearn.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+     editor/core/cindersvariety.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index bc3bdd4..59c819a 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -123,6 +123,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersTownDialog.qml
+     editor/qml/dialogs/CindersQuestDialog.qml
+     editor/qml/dialogs/CindersWaterfallDialog.qml
++    editor/qml/dialogs/CindersAutoLearnDialog.qml
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+     editor/qml/dialogs/CindersOrganizeDialog.qml
+     editor/qml/dialogs/CindersBrushReplaceDialog.qml
+@@ -257,6 +258,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersTownDialogTool.qml
+     editor/qml/tools/CindersQuestDialogTool.qml
+     editor/qml/tools/CindersWaterfallDialogTool.qml
++    editor/qml/tools/CindersAutoLearnDialogTool.qml
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersOrganizeDialogTool.qml
+     editor/qml/tools/CindersBrushReplaceDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index 42effba..29f3648 100644
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -211,6 +211,7 @@ inline const std::vector<Row> &rows()
+ 
+         // Tools > Learn and auto
+         {Kind::Item, "learn_from_map", "tools_learn", "Learn from Map...", "Aprender do mapa..."},
++        {Kind::Item, "auto_learn", "tools_learn", "Learn map structure...", "Aprender estrutura do mapa..."},
+         {Kind::Item, "auto_complete_selection", "tools_learn", "Auto-complete Selection", "Auto-completar seleção"},
+         {Kind::Item, "auto_organize_selection", "tools_learn", "Auto-organize Selection", "Auto-organizar seleção"},
+         {Kind::Sep, "", "tools_learn", "", ""},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 605c4be..dfbb6ca 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -118,6 +118,7 @@ const Command commands[] = {
+     {"test_hunt_preview", "Test Hunt in Preview", "Tools", "", "editor"},
+     {"quest_lore", "Quest and Lore", "Tools", "", "editor"},
+     {"check_towns", "Check Towns", "Tools", "", "editor"},
++    {"auto_learn", "Learn Map Structure", "Tools", "", "editor"},
+     {"cinders_measure", "Measure", "Tools", "", "editor"},
+     {"cinders_empty_only", "Place only on empty tiles", "Tools", "", "editor"},
+     {"check_before_saving", "Check Before Saving", "File", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index ac8f810..773af6d 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1171,6 +1171,13 @@ public:
+     // floors from the selected lip tile at the top of a cliff, laid in one undo step
+     Q_INVOKABLE QVariantMap cindersWaterfallTexts(const QString &lang) const;
+     Q_INVOKABLE QVariantMap cindersWaterfallRun(const QVariantMap &options);
++    // Cinders of Chaos (O956): Learn map structure (editor/core/cindersautolearn.h): every 32 x 32 chunk of every floor
++    // classed as city, hunt, cave or biome with a confidence, joined into regions with a scenario prompt; the overlay
++    // of the floor shown, a region's box selected
++    Q_INVOKABLE QVariantMap cindersAutoLearnTexts(const QString &lang) const;
++    Q_INVOKABLE QVariantMap cindersAutoLearnRun(const QVariantMap &options);
++    Q_INVOKABLE bool cindersAutoLearnOverlay(bool on);
++    Q_INVOKABLE bool cindersAutoLearnGo(int index);
+     // Auto brush grid (O938, mapview_cindersdoodadgrid.cpp, editor/core/cindersdoodadgrid.h): the last auto brush
+     // scan as a sortable table with accept / reject per row and item weights edited in place
+     Q_INVOKABLE QVariantMap cindersDoodadGridTexts(const QString &lang) const;
+diff --git a/editor/map/mapview_cindersautolearn.cpp b/editor/map/mapview_cindersautolearn.cpp
+new file mode 100644
+index 0000000..b49e28d
+--- /dev/null
++++ b/editor/map/mapview_cindersautolearn.cpp
+@@ -0,0 +1,236 @@
++// Cinders of Chaos (O956): Tools > Learn and auto > "Learn map structure..." (editor/core/cindersautolearn.h).
++//
++// Every tile of the open map is read once: the ground kind by its items.xml name, the house and protection zone flags,
++// the town temples (a tile within 3 of one), walls, trees and mountain pieces by their names, and every monster with
++// its level from the scenario monster table. The core classes each 32 x 32 chunk of each floor by the chunk rules of
++// our world learner (O854) and the hunt rule of the auto-analyze (O884) and joins the chunks into regions: city, hunt,
++// cave or biome, each with a confidence and a scenario prompt in English and pt-BR. The window lists them; "Go there"
++// selects a region's box and centres on it, "Open in generator" fills the scenario panel with the prompt (a city opens
++// the town builder). The overlay marks the chunks of the floor shown, coloured by structure, stronger when surer.
++// Nothing on the map changes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindersautolearn.h"
++
++#include <QHash>
++#include <cstdlib>
++#include <unordered_map>
++
++namespace cal = cinders_autolearn;
++
++namespace {
++
++bool ptLang(const QString &lang) { return lang == QLatin1String("pt-BR"); }
++
++QString q8(const std::string &s) { return QString::fromStdString(s); }
++
++// the last result of each view, until the next run
++QHash<const void *, cal::Result> &learned()
++{
++    static QHash<const void *, cal::Result> rows;
++    return rows;
++}
++
++const char *kindKey(cal::Kind k)
++{
++    static const char *keys[5] = {"city", "hunt", "cave", "biome", "void"};
++    return keys[static_cast<int>(k)];
++}
++
++constexpr int kOverlayMax = 1024; // tiles a side of the overlay box around the view
++
++} // namespace
++
++QVariantMap MapView::cindersAutoLearnTexts(const QString &lang) const
++{
++    const bool pt = ptLang(lang);
++    QVariantMap words;
++    for (const char *k : {"title", "scan", "overlay", "open", "go", "prompt", "filter", "all", "close", "empty", "help"})
++        words.insert(QString::fromLatin1(k), q8(cal::word(k, pt)));
++    words.insert(QStringLiteral("huntMin"), pt ? QStringLiteral("Monstros por caça") : QStringLiteral("Monsters a hunt"));
++    QVariantList kinds;
++    for (int k = 0; k < 4; ++k) {
++        const cal::Kind kind = static_cast<cal::Kind>(k);
++        const auto l = cal::kindLabel(kind);
++        kinds << QVariantMap{{QStringLiteral("key"), QString::fromLatin1(kindKey(kind))},
++                             {QStringLiteral("text"), QString::fromUtf8(pt ? l.pt : l.en)},
++                             {QStringLiteral("colour"), QStringLiteral("#%1").arg(cal::kindRgb(kind), 6, 16, QLatin1Char('0'))}};
++    }
++    words.insert(QStringLiteral("kinds"), kinds);
++    return words;
++}
++
++// options: lang, huntMin (monsters a hunt chunk holds, 1..50), overlay (bool). {success, error, rows, summary, log}
++QVariantMap MapView::cindersAutoLearnRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString title = q8(pt ? cal::menuLabel().pt : cal::menuLabel().en);
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), title + (pt ? QStringLiteral(": abra um mapa primeiro.") : QStringLiteral(": load a map first.")));
++        return result;
++    }
++    std::map<std::string, int> levels;
++    if (loadScenarioTable() && m_huntTable)
++        for (const auto &m : m_huntTable->menu) levels[m.name] = m.level;
++    cal::Options o;
++    o.huntMin = std::clamp(options.value(QStringLiteral("huntMin"), o.huntMin).toInt(), 1, 50);
++
++    cal::Accum acc;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        struct Temple {
++            int x, y, z;
++        };
++        std::vector<Temple> temples;
++        for (const OtbmTown &t : m_otbm->towns()) temples.push_back({t.temple_x, t.temple_y, t.temple_z});
++        // what an item id is, read once a run: ground kind, wall, tree, mountain piece
++        struct Facts {
++            cal::Ground ground = cal::Ground::Plain;
++            bool wall = false, tree = false, mountain = false;
++        };
++        std::unordered_map<uint16_t, Facts> facts;
++        auto factsOf = [&](uint16_t id) -> const Facts & {
++            auto it = facts.find(id);
++            if (it != facts.end()) return it->second;
++            Facts f;
++            const std::string name = m_otb ? m_otb->nameForServerId(id).toStdString() : std::string();
++            const bool blocks = m_otb && m_otb->isUnpassableForServerId(id);
++            f.ground = cal::groundKind(name, blocks);
++            f.wall = cal::isWall(name);
++            f.tree = cal::isTree(name);
++            f.mountain = cal::isMountainWall(name);
++            return facts.emplace(id, f).first->second;
++        };
++        for (const OtbmTile &tile : m_otbm->tiles()) {
++            cal::Tile t;
++            t.x = tile.x;
++            t.y = tile.y;
++            t.z = tile.z;
++            bool first = true;
++            for (const OtbmMapItem &mi : tile.items) {
++                const Facts &f = factsOf(mi.server_id);
++                if (first && (mi.is_ground || itemCategory(mi.server_id) == 0)) {
++                    t.ground = true;
++                    t.kind = f.ground;
++                } else {
++                    t.wall = t.wall || f.wall;
++                    t.tree = t.tree || f.tree;
++                    t.mountainWall = t.mountainWall || f.mountain;
++                }
++                first = false;
++            }
++            t.house = tile.is_house;
++            t.pz = (tile.flags & 1u) != 0;
++            for (const Temple &tp : temples)
++                if (tp.z == t.z && std::abs(tp.x - t.x) <= 3 && std::abs(tp.y - t.y) <= 3) t.temple = true;
++            acc.add(t);
++            if (!tile.creature_name.isEmpty() && !tile.creature_is_npc) {
++                cal::Monster m;
++                m.x = tile.x;
++                m.y = tile.y;
++                m.z = tile.z;
++                m.name = QString(tile.creature_name).toStdString();
++                auto lv = levels.find(m.name);
++                m.level = lv == levels.end() ? 0 : lv->second;
++                acc.add(m);
++            }
++        }
++    }
++    cal::Result &res = learned()[this];
++    res = cal::learn(acc, o);
++    QVariantList rows;
++    for (size_t i = 0; i < res.regions.size(); ++i) {
++        const cal::Region &r = res.regions[i];
++        const auto cl = cal::clsLabel(r.cls);
++        rows << QVariantMap{{QStringLiteral("index"), static_cast<int>(i)},
++                            {QStringLiteral("kind"), QString::fromLatin1(kindKey(r.kind))},
++                            {QStringLiteral("cls"), QString::fromUtf8(pt ? cl.pt : cl.en)},
++                            {QStringLiteral("z"), r.z},
++                            {QStringLiteral("x0"), r.x0},
++                            {QStringLiteral("y0"), r.y0},
++                            {QStringLiteral("x1"), r.x1},
++                            {QStringLiteral("y1"), r.y1},
++                            {QStringLiteral("conf"), q8(cal::percent(r.conf))},
++                            {QStringLiteral("colour"), QStringLiteral("#%1").arg(cal::kindRgb(r.kind), 6, 16, QLatin1Char('0'))},
++                            {QStringLiteral("text"), q8(cal::rowText(r, pt))},
++                            {QStringLiteral("prompt"), q8(pt ? r.promptPt : r.promptEn)},
++                            {QStringLiteral("town"), r.town}};
++    }
++    if (options.value(QStringLiteral("overlay"), true).toBool()) cindersAutoLearnOverlay(true);
++    const QString summary = q8(cal::summary(res, pt));
++    setCindersStatus(summary);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("rows"), rows);
++    result.insert(QStringLiteral("summary"), summary);
++    result.insert(QStringLiteral("log"), rows.isEmpty() ? q8(cal::word("empty", pt)) : summary);
++    return result;
++}
++
++// the overlay of the last run on the floor shown, a box of at most 1024 tiles a side round the view; off: dropped
++bool MapView::cindersAutoLearnOverlay(bool on)
++{
++    if (!on || !learned().contains(this)) {
++        cindersDropMarks("autolearn");
++        return false;
++    }
++    const cal::Result &res = learned()[this];
++    const int z = m_navigationController.floor();
++    int x0 = 1 << 30, y0 = 1 << 30, x1 = -1, y1 = -1;
++    for (const auto &kv : res.verdicts) {
++        if (cal::keyZ(kv.first) != z || kv.second.kind == cal::Kind::Void) continue;
++        x0 = std::min(x0, cal::keyX(kv.first) * cal::kChunk);
++        y0 = std::min(y0, cal::keyY(kv.first) * cal::kChunk);
++        x1 = std::max(x1, cal::keyX(kv.first) * cal::kChunk + cal::kChunk - 1);
++        y1 = std::max(y1, cal::keyY(kv.first) * cal::kChunk + cal::kChunk - 1);
++    }
++    if (x1 < x0) {
++        cindersDropMarks("autolearn");
++        return false;
++    }
++    const qreal ts = std::max(1, m_navigationController.tileSize());
++    const int cx = static_cast<int>(m_navigationController.originX() + width() / ts / 2);
++    const int cy = static_cast<int>(m_navigationController.originY() + height() / ts / 2);
++    if (x1 - x0 + 1 > kOverlayMax) {
++        x0 = std::clamp(cx - kOverlayMax / 2, x0, x1 - kOverlayMax + 1);
++        x1 = x0 + kOverlayMax - 1;
++    }
++    if (y1 - y0 + 1 > kOverlayMax) {
++        y0 = std::clamp(cy - kOverlayMax / 2, y0, y1 - kOverlayMax + 1);
++        y1 = y0 + kOverlayMax - 1;
++    }
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    std::vector<uint32_t> argb(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) argb[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)] = cal::overlayColour(res, x0 + x, y0 + y, z);
++    cindersSetMarks("autolearn", x0, y0, z, w, h, std::move(argb));
++    return true;
++}
++
++// selects the region's box (its tiles that exist, at most 256 a side round its middle) and centres on it
++bool MapView::cindersAutoLearnGo(int index)
++{
++    if (!m_otbm || !learned().contains(this)) return false;
++    const cal::Result &res = learned()[this];
++    if (index < 0 || index >= static_cast<int>(res.regions.size())) return false;
++    const cal::Region r = res.regions[static_cast<size_t>(index)];
++    const int mx = (r.x0 + r.x1) / 2, my = (r.y0 + r.y1) / 2;
++    const int x0 = std::max(r.x0, mx - 128), x1 = std::min(r.x1, mx + 127);
++    const int y0 = std::max(r.y0, my - 128), y1 = std::min(r.y1, my + 127);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_selectionController.selected().clear();
++        m_selectionController.entities.clear();
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, r.z, [&](const OtbmTile &t) {
++            const uint64_t key = cal::chunkKey(t.x / cal::kChunk, t.y / cal::kChunk, t.z);
++            if (std::binary_search(r.keys.begin(), r.keys.end(), key)) m_selectionController.selected().insert(selKey(t.x, t.y, t.z));
++        });
++    }
++    notifySelectionChanged();
++    centerOnPosition(mx, my, r.z);
++    if (m_cindersState && m_cindersState->marks.count("autolearn")) cindersAutoLearnOverlay(true);
++    emit contentUpdated();
++    update();
++    return true;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 3f6f63e..ecb49cf 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -439,6 +439,7 @@ DmeWindow {
+         cindersTownDialog: cindersTownDialog
+         cindersQuestDialog: cindersQuestDialog
+         cindersWaterfallDialog: cindersWaterfallDialog
++        cindersAutoLearnDialog: cindersAutoLearnDialog
+         cindersVarietyDialog: cindersVarietyDialog
+         cindersGenHereDialog: cindersGenHereDialog
+         cindersTeleRoomDialog: cindersTeleRoomDialog
+@@ -1997,6 +1998,16 @@ DmeWindow {
+             scenarioLoader.item["learnOnOpen"] = true;
+             scenarioLoader.item["open"]();
+         }
++        // Cinders of Chaos (O956): Auto learn's "Open in generator", the panel opens with a prompt
++        function openWith(prompt) {
++            if (!scenarioLoader.ensureLoaded()) return false;
++            if (scenarioLoader.item["visible"]) {
++                scenarioLoader.item["setPrompt"](prompt);
++                return true;
++            }
++            scenarioLoader.item["promptOnOpen"] = prompt;
++            scenarioLoader.item["open"]();
++        }
+     }
+     LazyToolHost {
+         id: scenarioLoader
+@@ -2200,6 +2211,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O956: every chunk of the map classed as city, hunt, cave or biome, with a prompt per region)
++    QtObject {
++        id: cindersAutoLearnDialog
++        function open() {
++            if (!cindersAutoLearnLoader.ensureLoaded()) return false;
++            cindersAutoLearnLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersAutoLearnLoader
++        toolSource: Qt.resolvedUrl("tools/CindersAutoLearnDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment(), scenario: scenarioDialog, town: cindersTownDialog})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O881): the selection saved as a concept (grounds, decoration, walls and their proportions)
+     QtObject {
+         id: cindersConceptSave
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 54fc775..2e6047d 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -93,6 +93,7 @@ DmeMenuBar {
+     property var cindersTownDialog // O937
+     property var cindersQuestDialog // O941
+     property var cindersWaterfallDialog // O943
++    property var cindersAutoLearnDialog // O956
+     property var cindersVarietyDialog
+     property var cindersGenHereDialog
+     property var cindersTeleRoomDialog
+@@ -1247,6 +1248,14 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
+                 onTriggered: menuBar.scenarioDialog.openLearn()
+             }
++            // Cinders of Chaos (O956: every chunk of the map classed as city, hunt, cave or biome, with a prompt per region)
++            Action {
++                id: hotkeyAction_auto_learn
++                shortcut: menuBar.commandShortcut("auto_learn")
++                text: menuBar.mt("auto_learn")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersAutoLearnDialog !== null && menuBar.cindersAutoLearnDialog !== undefined
++                onTriggered: menuBar.cindersAutoLearnDialog.open()
++            }
+             Action {
+                 id: hotkeyAction_auto_complete_selection
+                 shortcut: menuBar.commandShortcut("auto_complete_selection")
+diff --git a/editor/qml/dialogs/CindersAutoLearnDialog.qml b/editor/qml/dialogs/CindersAutoLearnDialog.qml
+new file mode 100644
+index 0000000..7e889f4
+--- /dev/null
++++ b/editor/qml/dialogs/CindersAutoLearnDialog.qml
+@@ -0,0 +1,206 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O956): Tools > Learn and auto > "Learn map structure...". Learn reads the whole map: every
++// 32 x 32 chunk of every floor is classed as city, hunt, cave or biome with a confidence (editor/core/cindersautolearn.h)
++// and the chunks are joined into regions. A row: Go there selects the region and centres on it, Open in generator
++// fills the scenario panel with the suggested prompt (a city opens the town builder). The overlay marks the chunks of
++// the floor shown. Nothing on the map changes.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var scenario: null
++    property var town: null
++    property var words: ({})
++    property var rows: []
++    property string kindFilter: ""
++    property string logText: ""
++
++    title: dialog.words.title || "Learn map structure"
++    width: 640
++    height: 560
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: lang
++        category: "cindersContextMenu"
++        property string lang: "en"
++    }
++    Settings {
++        id: prefs
++        category: "cindersAutoLearn"
++        property int huntMin: 3
++        property bool overlay: true
++    }
++
++    function run() {
++        const r = mapCtrl.cindersAutoLearnRun({lang: lang.lang, huntMin: huntSpin.value, overlay: prefs.overlay});
++        dialog.rows = r.success ? r.rows : [];
++        dialog.logText = r.success ? r.log : (r.error || "");
++        if (!r.success && dialog.appCtrl)
++            dialog.appCtrl.showToast(dialog.logText);
++    }
++    function shown() {
++        return dialog.kindFilter === "" ? dialog.rows : dialog.rows.filter(r => r.kind === dialog.kindFilter);
++    }
++    function openGenerator(row) {
++        if (row.town) {
++            if (dialog.town)
++                dialog.town.open("town");
++        } else if (dialog.scenario) {
++            dialog.scenario.openWith(row.prompt);
++        }
++    }
++
++    onOpened: dialog.words = mapCtrl.cindersAutoLearnTexts(lang.lang)
++    onClosed: mapCtrl.cindersAutoLearnOverlay(false)
++
++    Connections {
++        target: dialog.mapCtrl
++        function onFloorChanged() {
++            if (dialog.visible && prefs.overlay && dialog.rows.length > 0)
++                dialog.mapCtrl.cindersAutoLearnOverlay(true);
++        }
++    }
++
++    contentItem: Column {
++        spacing: 8
++        padding: 12
++
++        Row {
++            spacing: 8
++            DmeButton {
++                objectName: "cindersAutoLearnRun"
++                text: dialog.words.scan || "Learn the map"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.run()
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                color: "#c9d1d9"
++                text: dialog.words.huntMin || "Monsters a hunt"
++            }
++            DmeSpinBox {
++                id: huntSpin
++                width: 70
++                from: 1
++                to: 50
++                value: prefs.huntMin
++                onValueModified: prefs.huntMin = value
++            }
++            DmeCheckBox {
++                text: dialog.words.overlay || "Show on the map"
++                checked: prefs.overlay
++                onClicked: {
++                    prefs.overlay = !prefs.overlay;
++                    dialog.mapCtrl.cindersAutoLearnOverlay(prefs.overlay && dialog.rows.length > 0);
++                }
++            }
++        }
++        Row {
++            spacing: 6
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                color: "#c9d1d9"
++                text: dialog.words.filter || "Show"
++            }
++            DmeButton {
++                text: (dialog.kindFilter === "" ? "● " : "") + (dialog.words.all || "All")
++                onClicked: dialog.kindFilter = ""
++            }
++            Repeater {
++                model: dialog.words.kinds || []
++                DmeButton {
++                    required property var modelData
++                    text: (dialog.kindFilter === modelData.key ? "● " : "") + modelData.text
++                    onClicked: dialog.kindFilter = modelData.key
++                }
++            }
++        }
++        ListView {
++            id: list
++            width: dialog.width - 48
++            height: dialog.height - 210
++            clip: true
++            model: dialog.shown()
++            ScrollBar.vertical: ScrollBar {}
++            delegate: Rectangle {
++                id: item
++                required property var modelData
++                required property int index
++                width: list.width
++                height: 46
++                color: index % 2 ? "#161b22" : "transparent"
++                Rectangle {
++                    x: 2
++                    y: 4
++                    width: 4
++                    height: parent.height - 8
++                    color: item.modelData.colour
++                }
++                Column {
++                    x: 12
++                    y: 3
++                    width: parent.width - 200
++                    spacing: 2
++                    Text {
++                        width: parent.width
++                        elide: Text.ElideRight
++                        color: "#c9d1d9"
++                        font.pixelSize: 11
++                        text: item.modelData.text
++                    }
++                    Text {
++                        width: parent.width
++                        elide: Text.ElideRight
++                        color: "#8b949e"
++                        font.pixelSize: 10
++                        text: (dialog.words.prompt || "Suggested prompt") + ": " + item.modelData.prompt + "   (" + item.modelData.x0 + ", "
++                              + item.modelData.y0 + ") - (" + item.modelData.x1 + ", " + item.modelData.y1 + ")"
++                    }
++                }
++                Row {
++                    anchors.right: parent.right
++                    anchors.rightMargin: 4
++                    anchors.verticalCenter: parent.verticalCenter
++                    spacing: 4
++                    DmeButton {
++                        text: dialog.words.go || "Go there"
++                        onClicked: dialog.mapCtrl.cindersAutoLearnGo(item.modelData.index)
++                    }
++                    DmeButton {
++                        text: dialog.words.open || "Open in generator"
++                        onClicked: dialog.openGenerator(item.modelData)
++                    }
++                }
++            }
++        }
++        Text {
++            width: dialog.width - 48
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: dialog.words.help || ""
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                text: dialog.words.close || "Close"
++                onClicked: dialog.close()
++            }
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                width: dialog.width - 140
++                elide: Text.ElideRight
++                color: "#c9d1d9"
++                text: dialog.logText
++            }
++        }
++    }
++}
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+index a940178..69fdebe 100644
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -19,6 +19,8 @@ DmeDialog {
+     property real progress: 0
+     // Cinders of Chaos (O824): Tools > Learn from Map... opens the panel and learns at once
+     property bool learnOnOpen: false
++    // Cinders of Chaos (O956): Auto learn's "Open in generator" opens the panel with this prompt
++    property string promptOnOpen: ""
+ 
+     CindersLearnReviewPopup {
+         id: learnReview
+@@ -340,6 +342,10 @@ DmeDialog {
+         chips = mapCtrl.cindersScenarioChips();
+         variantTexts = mapCtrl.cindersVariantTexts();
+         promptField.text = saved.prompt;
++        if (promptOnOpen !== "") {
++            promptField.text = promptOnOpen;
++            promptOnOpen = "";
++        }
+         updateWords();
+         updateConcepts();
+         if (learnOnOpen) {
+diff --git a/editor/qml/tools/CindersAutoLearnDialogTool.qml b/editor/qml/tools/CindersAutoLearnDialogTool.qml
+new file mode 100644
+index 0000000..a7a3d1d
+--- /dev/null
++++ b/editor/qml/tools/CindersAutoLearnDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersAutoLearnDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++}

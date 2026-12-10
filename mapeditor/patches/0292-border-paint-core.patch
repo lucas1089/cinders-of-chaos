@@ -1,0 +1,223 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Design borders without ground core
+
+Design borders without ground, the rules (O955). editor/core/cindersborderpaint.h
+plans the pieces of a Border Design (0178) round a region as decoration:
+outer only (the ring outside, by the border rule of 0040), inner only (the
+region's own edge, each slot turned by the inverted rule of 0178) or both.
+Variants are picked by weight and map position, so a run is the same each
+time; "Replace earlier manual borders" takes the design's earlier pieces off
+first and a second run changes nothing. Locked cells and empty slots are
+counted. Tested by mapeditor/tools/borderpaint_core_test.cpp; the Qt side is
+0295.
+---
+ editor/core/cindersborderpaint.h | 200 +++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 200 insertions(+)
+
+diff --git a/editor/core/cindersborderpaint.h b/editor/core/cindersborderpaint.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersborderpaint.h
+@@ -0,0 +1,200 @@
++#ifndef CINDERSBORDERPAINT_H
++#define CINDERSBORDERPAINT_H
++
++// Design borders without ground (Cinders of Chaos, O955, patch 0292). The Border Design of O884 (patch 0178) draws a
++// border set on its 12-slot grid; "Design borders without ground", Shift+B, lays that set as decoration round the
++// selected region and leaves every ground as it is: a ring of stones on grass, a moss edge round a path, a carpet
++// edge round a room.
++//
++//  - side: Both, Outer only or Inner only
++//      Outer: the cells outside the region that touch it take the pieces the region would get as a ground of its
++//             own (cinders_tile::borderPieces with the region as the higher ground, the editor's 12 pieces)
++//      Inner: the cells of the region along its edge take them, the outside seen as the higher ground and each slot
++//             turned to the other side (cinders_borderdesign::invertedSlot): the border lies inside the region
++//      Both:  the two
++//  - replace: the pieces of this design that lie in the box (the region and its ring) are taken off first, so a
++//    second stroke draws the border of the new shape, not a second one over the first ("replace manual borders when
++//    painting"); without it a piece already on a cell is not laid again
++//  - a slot with several items picks one by its weights, seeded by the map position, so the same stroke gives the
++//    same pieces; a slot with no item lays nothing there (counted in `missing`)
++//  - locked cells (region locks of 0091, the paint mask of 0206: the editor passes them) are left alone and counted
++// The plan says, cell by cell, the items to take off and to add; the editor writes it in one undo step.
++//
++// Header only, plain C++17 on cindersborderdesign.h (0178); no Qt. Tested by mapeditor/tools/borderpaint_core_test.cpp.
++
++#include "cindersborderdesign.h"
++
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_borderpaint {
++
++namespace cbd = cinders_borderdesign;
++namespace ca = cinders_autodoodad;
++
++inline cinders_tile::Label menuLabel() { return {"Design borders without ground", "Desenhar bordas sem chão"}; }
++inline cinders_tile::Label sideLabel() { return {"Side", "Lado"}; }
++inline cinders_tile::Label bothLabel() { return {"Both", "Ambos"}; }
++inline cinders_tile::Label outerLabel() { return {"Outer only", "Só por fora"}; }
++inline cinders_tile::Label innerLabel() { return {"Inner only", "Só por dentro"}; }
++inline cinders_tile::Label replaceLabel() { return {"Replace earlier manual borders", "Trocar bordas manuais anteriores"}; }
++inline cinders_tile::Label layLabel() { return {"Lay on selection", "Aplicar na seleção"}; }
++inline cinders_tile::Label hint()
++{
++    return {"Lays the designed border round the selection as decoration; the grounds stay.",
++            "Põe a borda desenhada em volta da seleção como decoração; os chãos ficam."};
++}
++
++enum class Side { Both = 0, Outer = 1, Inner = 2 };
++
++inline Side sideFrom(const std::string &s)
++{
++    if (s == "outer") return Side::Outer;
++    if (s == "inner") return Side::Inner;
++    return Side::Both;
++}
++
++struct Input {
++    int w = 0, h = 0;                       // the box: the region's bounding box and one ring round it
++    int x0 = 0, y0 = 0;                     // its map position (the seed of the variant picks)
++    std::vector<uint8_t> region;            // 1 = selected
++    std::vector<uint8_t> locked;            // 1 = not to be touched (empty: none)
++    std::vector<std::vector<int>> items;    // the items on each cell now (empty: unknown, nothing replaced)
++};
++
++struct Options {
++    Side side = Side::Both;
++    bool replace = true;
++    uint32_t seed = 1;
++    std::array<std::vector<ca::Variant>, 13> pieces{}; // the design (slot 0 unused)
++};
++
++struct CellPlan {
++    int x = 0, y = 0;           // in the box
++    std::vector<int> remove;    // items to take off
++    std::vector<int> add;       // items to lay, bottom first
++};
++
++struct Plan {
++    bool ok = false;
++    std::vector<CellPlan> cells; // row order, only cells that change
++    int laid = 0, removed = 0, locked = 0, missing = 0, kept = 0;
++    std::vector<std::string> notes;
++
++    std::string summary(bool pt) const
++    {
++        if (!ok) return pt ? "bordas recusadas" : "borders refused";
++        auto n = [](int v) { return std::to_string(v); };
++        if (pt)
++            return n(laid) + " peças postas, " + n(removed) + " tiradas, " + n(locked) + " pisos travados, " + n(missing)
++                   + " sem peça no desenho";
++        return n(laid) + " pieces laid, " + n(removed) + " taken off, " + n(locked) + " locked tiles, " + n(missing)
++               + " with no piece in the design";
++    }
++};
++
++// the item of a slot at a map position (weights; 0 when the slot is empty)
++inline int pick(const std::vector<ca::Variant> &v, uint32_t seed, int x, int y, int slot)
++{
++    int total = 0;
++    for (const ca::Variant &c : v) total += std::max(0, c.weight);
++    if (v.empty()) return 0;
++    if (total <= 0) return v.front().id;
++    const int roll = static_cast<int>(cinders_tile::hash4(seed, x, y, static_cast<uint32_t>(slot)) % static_cast<uint32_t>(total));
++    int acc = 0;
++    for (const ca::Variant &c : v) {
++        acc += std::max(0, c.weight);
++        if (roll < acc) return c.id;
++    }
++    return v.back().id;
++}
++
++inline Plan plan(const Input &in, const Options &o)
++{
++    Plan p;
++    const int w = in.w, h = in.h;
++    const size_t n = static_cast<size_t>(std::max(0, w)) * std::max(0, h);
++    if (n == 0 || in.region.size() != n || (!in.locked.empty() && in.locked.size() != n) || (!in.items.empty() && in.items.size() != n)) {
++        p.notes.push_back("the masks do not match the box");
++        return p;
++    }
++    std::set<int> design;
++    for (int s = 1; s < 13; ++s)
++        for (const ca::Variant &v : o.pieces[static_cast<size_t>(s)])
++            if (v.id > 0) design.insert(v.id);
++    if (design.empty()) {
++        p.notes.push_back("the design has no piece: fill the Border Design grid first");
++        return p;
++    }
++    int regionCells = 0;
++    for (uint8_t v : in.region) regionCells += v ? 1 : 0;
++    if (regionCells == 0) {
++        p.notes.push_back("nothing selected");
++        return p;
++    }
++    auto inR = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h && in.region[static_cast<size_t>(y) * w + x] != 0; };
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const size_t i = static_cast<size_t>(y) * w + x;
++            const bool region = inR(x, y);
++            // the pieces this cell takes: higher(dx, dy) says where the "ground" of the border is
++            std::vector<int> want;
++            auto take = [&](auto higher, bool turn) {
++                auto is = [&](int dx, int dy) { return higher(x + dx, y + dy); };
++                for (const std::string &piece :
++                     cinders_tile::borderPieces(is(0, -1), is(1, 0), is(0, 1), is(-1, 0), is(1, -1), is(-1, -1), is(1, 1), is(-1, 1))) {
++                    const int s = cinders_tile::borderSlot(piece);
++                    if (s > 0) want.push_back(turn ? cbd::invertedSlot(s) : s);
++                }
++            };
++            if (!region && o.side != Side::Inner) take(inR, false);
++            if (region && o.side != Side::Outer) take([&](int ax, int ay) { return !inR(ax, ay); }, true);
++            const std::vector<int> &now = in.items.empty() ? std::vector<int>() : in.items[i];
++            std::vector<int> remove;
++            if (o.replace)
++                for (int id : now)
++                    if (design.count(id)) remove.push_back(id);
++            std::vector<int> add;
++            for (int s : want) {
++                const int id = pick(o.pieces[static_cast<size_t>(s)], o.seed, in.x0 + x, in.y0 + y, s);
++                if (id <= 0) {
++                    ++p.missing;
++                    continue;
++                }
++                const bool there = !o.replace && std::find(now.begin(), now.end(), id) != now.end();
++                if (there || std::find(add.begin(), add.end(), id) != add.end()) {
++                    ++p.kept;
++                    continue;
++                }
++                add.push_back(id);
++            }
++            // a piece taken off and laid again in the same place is no change
++            if (o.replace) {
++                std::vector<int> r2 = remove, a2 = add;
++                std::sort(r2.begin(), r2.end());
++                std::sort(a2.begin(), a2.end());
++                if (r2 == a2 && !r2.empty()) {
++                    p.kept += static_cast<int>(a2.size());
++                    continue;
++                }
++            }
++            if (remove.empty() && add.empty()) continue;
++            if (!in.locked.empty() && in.locked[i]) {
++                ++p.locked;
++                continue;
++            }
++            p.laid += static_cast<int>(add.size());
++            p.removed += static_cast<int>(remove.size());
++            p.cells.push_back({x, y, std::move(remove), std::move(add)});
++        }
++    p.ok = true;
++    return p;
++}
++
++} // namespace cinders_borderpaint
++
++#endif

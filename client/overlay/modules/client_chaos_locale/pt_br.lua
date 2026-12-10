@@ -4649,6 +4649,15 @@ ChaosLocaleStrings['pt-BR'] = {
   ["at or below"] = "em ou abaixo de",
   ["of health"] = "da vida",
   ["of mana"] = "da mana",
+  ["Click a potion in your backpack"] = "Clique numa poção da mochila",
+  ["Only potions go in this square"] = "Só poções cabem neste quadrado",
+  ["No potion picked"] = "Nenhuma poção escolhida",
+  ["Potion set: %s"] = "Poção escolhida: %s",
+  ["Potion square cleared"] = "Quadrado de poção limpo",
+  ["Drag a potion here, or click here and then on a potion in your backpack. Right click: clear."] = "Arraste uma poção para cá, ou clique aqui e depois numa poção da mochila. Clique direito: limpar.",
+  ["Drag a potion onto a square, or click the square and then the potion. Health potions go first."] = "Arraste uma poção para um quadrado, ou clique no quadrado e depois na poção. Poções de vida vêm primeiro.",
+  ["Spirit potion: click to switch between health and mana"] = "Poção de espírito: clique para trocar entre vida e mana",
+  ["Drunk at or below this percent"] = "Bebida em ou abaixo desta porcentagem",
   ["Exercise Sword"] = "Espada de Exercício",
   ["Exercise Fist Weapon"] = "Arma de Punho de Exercício",
   ["Exercise Club"] = "Clava de Exercício",
@@ -8717,5 +8726,10 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Soaked"] = "Encharcado",
   ["Debuff icons under monster bars"] = "Ícones de debuffs sob as barras dos monstros",
   ["Small icons under the health bar of a monster show the burns, poisons, bleeds, slows,\nstuns and other debuffs on it, with a thin line for the time left. Yours are bright,\nthose of other players are dim. Up to six a monster."] = "Ícones pequenos sob a barra de vida de um monstro mostram as queimaduras, venenos, sangramentos,\nlentidões, atordoamentos e outros debuffs nele, com uma linha fina para o tempo restante. Os seus são\nclaros, os de outros jogadores são apagados. Até seis por monstro.",
+  -- base patch 0247 (O952): Options > Interface "Window size" (client_chaos_screenfit applies it)
+  ["Window size"] = "Tamanho das janelas",
+  ["Automatic (share of the screen)"] = "Automático (% da tela)",
+  ["Fixed size"] = "Fixo",
+  ["Automatic: the bigger windows (lists, logs, the market, the shop, the help) open as a share of\nthe game screen, never smaller than their normal size and at most half again as big; the lists\nshow more rows. Text and icons keep their size (that is the interface scale). Fixed: every\nwindow opens at its normal size."] = "Automático: as janelas maiores (listas, registros, o mercado, a loja, a ajuda) abrem como uma parte\nda tela do jogo, nunca menores que o tamanho normal e no máximo uma vez e meia maiores; as listas\nmostram mais linhas. Textos e ícones mantêm o tamanho (isso é a escala da interface). Fixo: toda\njanela abre no tamanho normal.",
 }
 return ChaosLocaleStrings['pt-BR']

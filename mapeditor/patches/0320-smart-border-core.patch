@@ -1,0 +1,502 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Smart auto border and optional border picker: cores
+
+Two pure cores for O958, no Qt:
+
+- editor/core/cinderssmartborder.h: soft inward blends only. Each ground
+  brush is natural, water, ice or a town floor by the words of its name
+  (English and pt-BR), or by the kind the mapper set. Border pieces are
+  laid only between two natural grounds, by the border rule of the area
+  planner; a cell beside a skipped kind keeps the borders it has. Mask,
+  fixed cells, counts per kind and the report in English and pt-BR.
+- editor/core/cindersoptborder.h: the sets worth offering as the
+  optional border of a brush (each optional border in use, the outer
+  border of a mountain or gravel brush; same pieces = one choice), a
+  7 x 7 plus-shaped island that shows all 12 slots where the editor lays
+  them, a piece set per slot, the empty slots, slot names EN / pt-BR.
+
+Tested by mapeditor/tools/smartborder_core_test.cpp and
+optborder_core_test.cpp.
+---
+ editor/core/cindersoptborder.h   | 231 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/core/cinderssmartborder.h | 233 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 464 insertions(+)
+ create mode 100644 editor/core/cindersoptborder.h
+ create mode 100644 editor/core/cinderssmartborder.h
+
+diff --git a/editor/core/cindersoptborder.h b/editor/core/cindersoptborder.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersoptborder.h
+@@ -0,0 +1,231 @@
++#ifndef CINDERSOPTBORDER_H
++#define CINDERSOPTBORDER_H
++
++// Visual picker of the optional border of a ground brush (Cinders of Chaos, O958).
++//
++// A ground brush can carry an optional border: the mountain or gravel edge the optional border tool lays round it.
++// The editor hands in, per ground brush, the 12 pieces of its optional border and of its first outer border (slot 0
++// unused, 0 = no piece, the first id of a slot with variants). This core:
++//  - choices(): every distinct set worth offering: each optional border in use, and the outer border of a brush whose
++//    name says mountain, rock, cliff, gravel, pebble or stone; same pieces = one choice, with every brush that uses it;
++//    mountain first, then gravel, then the rest, each by name
++//  - preview(): a 7 x 7 plus-shaped island laid out by the border rule of the area planner (cinders_tile::borderPieces),
++//    so the picker draws every one of the 12 slots where the editor puts it: outer corners, sides and inner corners
++//  - setPiece() / missing(): configure the pieces of the picked set one slot at a time, and say which slots are empty
++// The editor saves the picked set as the brush's optional border through its own brush store (saveGroundBrush).
++//
++// Header only, plain C++17 on cinderstilecore.h: no Qt. Tested by mapeditor/tools/optborder_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <array>
++#include <cctype>
++#include <string>
++#include <vector>
++
++namespace cinders_optborder {
++
++namespace ct = cinders_tile;
++
++using Slots = std::array<int, 13>;
++
++enum class Kind { Mountain = 0, Gravel = 1, Other = 2 };
++
++struct Source {
++    std::string brush;
++    Slots optional{}; // its optional border, all 0 = none
++    Slots outer{};    // its first outer border, all 0 = none
++};
++
++struct Choice {
++    std::string from;                // the brush it is named after
++    bool fromOptional = true;        // an optional border in use (else the outer border of a mountain or gravel brush)
++    Kind kind = Kind::Other;
++    Slots pieces{};
++    std::vector<std::string> usedBy; // brushes that have it as their optional border
++    int filled = 0;                  // slots with a piece, of 12
++};
++
++namespace detail {
++
++inline std::string lower(const std::string &s)
++{
++    std::string out;
++    for (char c : s) out += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    return out;
++}
++
++inline bool hasWord(const std::string &name, std::initializer_list<const char *> ws)
++{
++    const std::string l = lower(name);
++    for (const char *w : ws) {
++        const std::string k(w);
++        size_t at = l.find(k);
++        while (at != std::string::npos) {
++            const bool before = at == 0 || !std::isalpha(static_cast<unsigned char>(l[at - 1]));
++            const size_t end = at + k.size();
++            const bool after = end >= l.size() || !std::isalpha(static_cast<unsigned char>(l[end])) || l[end] == 's';
++            if (before && after) return true;
++            at = l.find(k, at + 1);
++        }
++    }
++    return false;
++}
++
++inline int count(const Slots &s)
++{
++    int n = 0;
++    for (size_t i = 1; i < s.size(); ++i) n += s[i] > 0 ? 1 : 0;
++    return n;
++}
++
++} // namespace detail
++
++inline Kind kindOfName(const std::string &name)
++{
++    if (detail::hasWord(name, {"mountain", "rock", "cliff", "montanha", "rocha", "penhasco"})) return Kind::Mountain;
++    if (detail::hasWord(name, {"gravel", "pebble", "stone", "cascalho", "pedra", "seixo"})) return Kind::Gravel;
++    return Kind::Other;
++}
++
++inline bool empty(const Slots &s) { return detail::count(s) == 0; }
++
++inline std::vector<Choice> choices(const std::vector<Source> &sources)
++{
++    std::vector<Choice> out;
++    auto add = [&](const std::string &brush, const Slots &s, bool optional) {
++        if (empty(s)) return;
++        for (Choice &c : out)
++            if (c.pieces == s) {
++                if (optional) {
++                    if (std::find(c.usedBy.begin(), c.usedBy.end(), brush) == c.usedBy.end()) c.usedBy.push_back(brush);
++                    if (!c.fromOptional) {
++                        c.fromOptional = true;
++                        c.from = brush;
++                        if (kindOfName(brush) != Kind::Other) c.kind = kindOfName(brush);
++                    }
++                } else if (c.kind == Kind::Other) {
++                    c.kind = kindOfName(brush); // the set is the edge of a mountain or gravel brush: named by it
++                }
++                return;
++            }
++        Choice c;
++        c.from = brush;
++        c.fromOptional = optional;
++        c.kind = kindOfName(brush);
++        c.pieces = s;
++        c.filled = detail::count(s);
++        if (optional) c.usedBy.push_back(brush);
++        out.push_back(c);
++    };
++    for (const Source &s : sources) add(s.brush, s.optional, true);
++    for (const Source &s : sources)
++        if (kindOfName(s.brush) != Kind::Other) add(s.brush, s.outer, false);
++    for (Choice &c : out) std::sort(c.usedBy.begin(), c.usedBy.end());
++    std::stable_sort(out.begin(), out.end(), [](const Choice &a, const Choice &b) {
++        if (a.kind != b.kind) return static_cast<int>(a.kind) < static_cast<int>(b.kind);
++        if (a.from != b.from) return a.from < b.from;
++        return a.fromOptional && !b.fromOptional;
++    });
++    return out;
++}
++
++// the index of the choice with these pieces, -1 if none
++inline int indexOf(const std::vector<Choice> &list, const Slots &s)
++{
++    if (empty(s)) return -1;
++    for (size_t i = 0; i < list.size(); ++i)
++        if (list[i].pieces == s) return static_cast<int>(i);
++    return -1;
++}
++
++struct PreviewCell {
++    int x = 0, y = 0;
++    bool island = false;    // the optional ground itself
++    std::vector<int> laid;   // the border slots laid on this cell (1..12), in the rule's order
++};
++
++constexpr int kPreview = 7;
++
++// a 7 x 7 plus-shaped island: every outer corner, side and inner corner of the border rule shows once or more
++inline bool inIsland(int x, int y)
++{
++    return (x >= 2 && x <= 4 && y >= 1 && y <= 5) || (x >= 1 && x <= 5 && y >= 2 && y <= 4);
++}
++
++inline std::vector<PreviewCell> preview()
++{
++    std::vector<PreviewCell> out;
++    for (int y = 0; y < kPreview; ++y)
++        for (int x = 0; x < kPreview; ++x) {
++            PreviewCell c;
++            c.x = x;
++            c.y = y;
++            c.island = inIsland(x, y);
++            if (!c.island) {
++                auto is = [&](int dx, int dy) { return inIsland(x + dx, y + dy); };
++                for (const std::string &p :
++                     ct::borderPieces(is(0, -1), is(1, 0), is(0, 1), is(-1, 0), is(1, -1), is(-1, -1), is(1, 1), is(-1, 1)))
++                    c.laid.push_back(ct::borderSlot(p));
++            }
++            out.push_back(c);
++        }
++    return out;
++}
++
++// the 12 slots each with the preview cell that shows it first (x, y), -1 when the preview does not show it
++inline std::array<std::pair<int, int>, 13> slotCells()
++{
++    std::array<std::pair<int, int>, 13> out;
++    out.fill({-1, -1});
++    for (const PreviewCell &c : preview())
++        for (int s : c.laid)
++            if (s >= 1 && s <= 12 && out[static_cast<size_t>(s)].first < 0) out[static_cast<size_t>(s)] = {c.x, c.y};
++    return out;
++}
++
++// the pieces with one slot changed; a slot outside 1..12 or an id outside 0..65535 is refused (the pieces stay)
++inline bool setPiece(Slots &s, int slot, int id)
++{
++    if (slot < 1 || slot > 12 || id < 0 || id > 65535) return false;
++    s[static_cast<size_t>(slot)] = id;
++    return true;
++}
++
++inline std::vector<int> missing(const Slots &s)
++{
++    std::vector<int> out;
++    for (int i = 1; i <= 12; ++i)
++        if (s[static_cast<size_t>(i)] <= 0) out.push_back(i);
++    return out;
++}
++
++// ------------------------------------------------------------------ texts
++
++inline const char *slotName(int slot, bool pt)
++{
++    static const char *en[13] = {"", "North", "East", "South", "West", "Outer corner NW", "Outer corner NE",
++                                 "Outer corner SW", "Outer corner SE", "Inner corner NW", "Inner corner NE",
++                                 "Inner corner SE", "Inner corner SW"};
++    static const char *ptb[13] = {"", "Norte", "Leste", "Sul", "Oeste", "Canto externo NO", "Canto externo NE",
++                                  "Canto externo SO", "Canto externo SE", "Canto interno NO", "Canto interno NE",
++                                  "Canto interno SE", "Canto interno SO"};
++    if (slot < 1 || slot > 12) return "";
++    return pt ? ptb[slot] : en[slot];
++}
++
++inline const char *kindName(Kind k, bool pt)
++{
++    switch (k) {
++    case Kind::Mountain: return pt ? "Montanha" : "Mountain";
++    case Kind::Gravel: return pt ? "Cascalho" : "Gravel";
++    default: return pt ? "Outra" : "Other";
++    }
++}
++
++inline ct::Label menuLabel() { return {"Optional Border Picker...", "Escolher borda opcional..."}; }
++
++} // namespace cinders_optborder
++
++#endif
+diff --git a/editor/core/cinderssmartborder.h b/editor/core/cinderssmartborder.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderssmartborder.h
+@@ -0,0 +1,233 @@
++#ifndef CINDERSSMARTBORDER_H
++#define CINDERSSMARTBORDER_H
++
++// Smart auto border of the map editor (Cinders of Chaos, O958): one switch that borders a selection with soft blends
++// only.
++//
++// The editor hands in its ground brushes (cinders_tile::GroundTable, z order and outer border set of each), a grid of
++// ground indexes, the mask (the selection) and the fixed cells (region locks, house tiles). Each ground brush has a
++// kind from the words of its name (or an override the mapper set):
++//  - natural: grass, earth, sand, snow, moss, gravel and the rest: these blend
++//  - water: water, sea, river, lake, swamp water, lava, slime and other liquids
++//  - ice: ice, icy, frozen, glacier
++//  - town: floors, cobble, paving, street, marble, bricks, planks, parquet, carpet, tiles, flagstones
++// The plan lays a border piece only where two natural grounds meet (the higher z order blends over the lower one, as
++// grass over earth), only on cells of the mask (the blend goes inward: the ring outside the selection never changes)
++// and never on a fixed cell. A cell beside water, ice or a town floor keeps the border it has: a shore or a hand-laid
++// edge is not torn up. The plan says, per cell, whether the editor rewrites its managed border items with the plan's
++// pieces or keeps them, and counts the pairs it skipped by kind.
++//
++// Header only, plain C++17 on cinderstilecore.h: no Qt. Tested by mapeditor/tools/smartborder_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_smartborder {
++
++namespace ct = cinders_tile;
++
++enum class Kind { Natural = 0, Water = 1, Ice = 2, Town = 3 };
++
++namespace detail {
++
++inline std::vector<std::string> words(const std::string &name)
++{
++    std::vector<std::string> out;
++    std::string cur;
++    for (char ch : name) {
++        const unsigned char c = static_cast<unsigned char>(ch);
++        if (std::isalnum(c)) {
++            cur += static_cast<char>(std::tolower(c));
++        } else if (!cur.empty()) {
++            out.push_back(cur);
++            cur.clear();
++        }
++    }
++    if (!cur.empty()) out.push_back(cur);
++    return out;
++}
++
++inline bool anyOf(const std::vector<std::string> &ws, std::initializer_list<const char *> list)
++{
++    for (const std::string &w : ws)
++        for (const char *k : list)
++            if (w == k) return true;
++    return false;
++}
++
++} // namespace detail
++
++// the kind of a ground brush from the words of its name (English and Portuguese words)
++inline Kind kindOfName(const std::string &name)
++{
++    const std::vector<std::string> ws = detail::words(name);
++    if (detail::anyOf(ws, {"ice", "icy", "frozen", "glacier", "gelo", "gelada", "congelado", "geleira"})) return Kind::Ice;
++    if (detail::anyOf(ws, {"water", "sea", "ocean", "river", "lake", "pond", "shallow", "waterfall", "lava", "magma",
++                           "slime", "tar", "acid", "agua", "mar", "rio", "lago"}))
++        return Kind::Water;
++    if (detail::anyOf(ws, {"floor", "floors", "cobble", "cobblestone", "cobblestones", "paving", "pavement", "street",
++                           "marble", "brick", "bricks", "plank", "planks", "parquet", "carpet", "tile", "tiles",
++                           "flagstone", "flagstones", "mosaic", "town", "piso", "calcada", "tijolo", "tapete", "marmore"}))
++        return Kind::Town;
++    return Kind::Natural;
++}
++
++struct Options {
++    bool skipWater = true;
++    bool skipIce = true;
++    bool skipTown = true;
++    std::map<std::string, Kind> overrides; // ground brush name -> kind the mapper set
++    uint32_t seed = 1;                     // only for the border piece pick when a slot has variants (none today)
++};
++
++struct Input {
++    int w = 0, h = 0;
++    std::vector<int> cells;      // w * h: ground index into the table, -1 = no ground
++    std::vector<uint8_t> mask;   // empty: every cell
++    std::vector<uint8_t> fixed;  // empty: none
++};
++
++struct Result {
++    int w = 0, h = 0;
++    std::vector<std::vector<int>> borders; // the border piece ids the plan lays per cell, lowest z order first
++    std::vector<uint8_t> rewrite;          // 1: the editor replaces the cell's managed border items with `borders`
++    int cellsRewritten = 0;
++    int pieces = 0;
++    int skippedWater = 0, skippedIce = 0, skippedTown = 0; // ground pairs left as they are, by kind
++    int keptCells = 0;     // mask cells beside a skipped kind, borders kept
++    std::string error;
++    bool ok() const { return error.empty(); }
++};
++
++inline Kind kindOf(const ct::GroundTable &table, int g, const Options &o)
++{
++    if (g < 0 || g >= static_cast<int>(table.grounds.size())) return Kind::Natural;
++    const std::string &name = table.grounds[static_cast<size_t>(g)].name;
++    const auto it = o.overrides.find(name);
++    return it != o.overrides.end() ? it->second : kindOfName(name);
++}
++
++inline bool skipped(Kind k, const Options &o)
++{
++    return (k == Kind::Water && o.skipWater) || (k == Kind::Ice && o.skipIce) || (k == Kind::Town && o.skipTown);
++}
++
++inline Result plan(const ct::GroundTable &table, const Input &in, const Options &o)
++{
++    Result r;
++    r.w = in.w;
++    r.h = in.h;
++    const size_t n = static_cast<size_t>(std::max(0, in.w) * std::max(0, in.h));
++    if (in.w <= 0 || in.h <= 0 || in.cells.size() != n) {
++        r.error = "the grid does not match its size";
++        return r;
++    }
++    if ((!in.mask.empty() && in.mask.size() != n) || (!in.fixed.empty() && in.fixed.size() != n)) {
++        r.error = "the mask does not match the grid";
++        return r;
++    }
++    r.borders.assign(n, {});
++    r.rewrite.assign(n, 0);
++    const int ng = static_cast<int>(table.grounds.size());
++    std::vector<Kind> kinds(static_cast<size_t>(ng));
++    for (int g = 0; g < ng; ++g) kinds[static_cast<size_t>(g)] = kindOf(table, g, o);
++    auto at = [&](int x, int y) -> int {
++        if (x < 0 || y < 0 || x >= in.w || y >= in.h) return -1;
++        const int g = in.cells[static_cast<size_t>(y * in.w + x)];
++        return g >= 0 && g < ng ? g : -1;
++    };
++    // a skipped pair is counted per mask cell and kind
++    for (int y = 0; y < in.h; ++y)
++        for (int x = 0; x < in.w; ++x) {
++            const size_t i = static_cast<size_t>(y * in.w + x);
++            if (!in.mask.empty() && !in.mask[i]) continue;
++            if (!in.fixed.empty() && in.fixed[i]) continue;
++            const int g = at(x, y);
++            if (g < 0) continue;
++            const Kind kg = kinds[static_cast<size_t>(g)];
++            const int z = table.grounds[static_cast<size_t>(g)].zorder;
++            bool keep = false;
++            std::vector<int> higher;
++            std::vector<Kind> skippedKinds;
++            for (int dy = -1; dy <= 1; ++dy)
++                for (int dx = -1; dx <= 1; ++dx) {
++                    if (!dx && !dy) continue;
++                    const int og = at(x + dx, y + dy);
++                    if (og < 0 || og == g) continue;
++                    const Kind ko = kinds[static_cast<size_t>(og)];
++                    if (skipped(ko, o) || skipped(kg, o)) {
++                        keep = true;
++                        const Kind which = skipped(ko, o) ? ko : kg;
++                        if (std::find(skippedKinds.begin(), skippedKinds.end(), which) == skippedKinds.end())
++                            skippedKinds.push_back(which);
++                        continue;
++                    }
++                    const ct::GroundDef &od = table.grounds[static_cast<size_t>(og)];
++                    if (od.zorder > z && !od.border.empty() && std::find(higher.begin(), higher.end(), og) == higher.end())
++                        higher.push_back(og);
++                }
++            for (Kind k : skippedKinds) {
++                if (k == Kind::Water) ++r.skippedWater;
++                else if (k == Kind::Ice) ++r.skippedIce;
++                else ++r.skippedTown;
++            }
++            if (keep) {
++                ++r.keptCells;
++                continue;
++            }
++            if (skipped(kg, o)) continue; // a lone water, ice or town cell: nothing to blend
++            std::sort(higher.begin(), higher.end(), [&](int a, int b) {
++                const int za = table.grounds[static_cast<size_t>(a)].zorder, zb = table.grounds[static_cast<size_t>(b)].zorder;
++                return za != zb ? za < zb : a < b;
++            });
++            for (int og : higher) {
++                auto is = [&](int dx, int dy) { return at(x + dx, y + dy) == og; };
++                for (const std::string &piece :
++                     ct::borderPieces(is(0, -1), is(1, 0), is(0, 1), is(-1, 0), is(1, -1), is(-1, -1), is(1, 1), is(-1, 1))) {
++                    const int id = table.grounds[static_cast<size_t>(og)].slots[static_cast<size_t>(ct::borderSlot(piece))];
++                    if (id > 0) r.borders[i].push_back(id);
++                }
++            }
++            r.rewrite[i] = 1;
++            ++r.cellsRewritten;
++            r.pieces += static_cast<int>(r.borders[i].size());
++        }
++    return r;
++}
++
++// ------------------------------------------------------------------ texts
++
++inline const char *kindName(Kind k, bool pt)
++{
++    switch (k) {
++    case Kind::Water: return pt ? "Água e líquidos" : "Water and liquids";
++    case Kind::Ice: return pt ? "Gelo" : "Ice";
++    case Kind::Town: return pt ? "Piso de cidade" : "Town floor";
++    default: return pt ? "Natural" : "Natural";
++    }
++}
++
++inline ct::Label menuLabel() { return {"Smart Auto Border...", "Borda automática inteligente..."}; }
++
++inline std::string summary(const Result &r, bool pt)
++{
++    if (!r.ok()) return (pt ? "Borda inteligente: " : "Smart border: ") + r.error;
++    std::string s = pt ? "Borda inteligente: " : "Smart border: ";
++    s += std::to_string(r.pieces) + (pt ? " peça(s) em " : " piece(s) on ") + std::to_string(r.cellsRewritten) +
++         (pt ? " piso(s)" : " tile(s)");
++    if (r.keptCells > 0)
++        s += pt ? "; " + std::to_string(r.keptCells) + " piso(s) junto a água, gelo ou piso de cidade mantidos"
++                : "; " + std::to_string(r.keptCells) + " tile(s) beside water, ice or a town floor kept";
++    s += ".";
++    return s;
++}
++
++} // namespace cinders_smartborder
++
++#endif

@@ -25,7 +25,7 @@ eq(h, 0, 'no numbers') eq(bar, false, 'no numbers: no bar')
 -- the Healing tab of helper.otui at 960 x 540 (UI tour 2026-12-10): the window made 480 high leaves a view of about 328;
 -- the rows stacked as the style stacks them must all be inside the tab, and the tab scrolls
 local stack = {
-  { 'healTitle', 18, 0 }, { 'healRows', 108, 0 }, { 'potionTitle', 18, 6 }, { 'potionRows', 84, 0 },
+  { 'healTitle', 18, 0 }, { 'healRows', 108, 0 }, { 'potionTitle', 18, 6 }, { 'potionRows', 40, 0 },
   { 'potionHint', 16, 0 }, { 'trainingTitle', 18, 6 }, { 'trainingRow', 36, 0 }, { 'hasteTitle', 18, 4 },
   { 'hasteRow', 36, 0 },
 }
@@ -57,12 +57,12 @@ for _, id in ipairs({ 'healingPanel', 'magicShooterPanel', 'runesPanel', 'allies
 end
 
 -- the compact Healing stack (UI tour 2026-12-10: a desktop of 960 x 540 does not take $mobile, the view is about 330)
-eq(L.stackHeight(L.HEAL_FULL), 376, 'full Healing stack')
+eq(L.stackHeight(L.HEAL_FULL), 332, 'full Healing stack (one row of potion squares: 44 lower than the three lists)')
 eq(L.stackHeight(L.HEAL_COMPACT) <= 330, true, 'compact Healing stack fits a view of 330')
 local s, c = L.healStack(330)
 eq(c and s == L.HEAL_COMPACT, true, 'view 330 takes the compact stack')
-s, c = L.healStack(376)
-eq((not c) and s == L.HEAL_FULL, true, 'view 376 keeps the full stack')
+s, c = L.healStack(332)
+eq((not c) and s == L.HEAL_FULL, true, 'view 332 keeps the full stack')
 s, c = L.healStack(nil)
 eq((not c) and s == L.HEAL_FULL, true, 'no view keeps the full stack')
 local ids = {}
@@ -80,7 +80,21 @@ for _, e in ipairs(L.HEAL_FULL) do
 end
 eq(src:find('ChaosHelperHeading < ChaosKitLabelSecondary\n  height: 18', 1, true) ~= nil, true, 'heading 18 in the style')
 eq(src:find('ChaosHelperHealRow < UIWidget\n  height: 36', 1, true) ~= nil, true, 'heal row 36 in the style')
-eq(src:find('ChaosHelperPotionRow < UIWidget\n  height: 28', 1, true) ~= nil, true, 'potion row 28 in the style')
+eq(src:find('ChaosHelperPotionRow < UIWidget\n  height: 28', 1, true) ~= nil, true, 'rune heal row 28 in the style')
+eq(src:find('ChaosHelperPotionCell < UIWidget\n  width: 196\n  height: 40', 1, true) ~= nil, true, 'potion square cell 40 in the style')
+
+-- the potion squares: one row of three cells, never three rows; the kit slot (36, 44 on a phone) fits
+local pe = nil
+for _, e in ipairs(L.HEAL_FULL) do if e.id == 'potionRows' then pe = e end end
+eq(L.entryHeight(pe, 3), 40, 'three potion rules are one row')
+eq(L.entryHeight(pe, nil), 40, 'one row without a count')
+eq(L.cellRowHeight(pe, false), 40, 'desktop cell row')
+eq(L.cellRowHeight(pe, true) >= 44, true, 'phone cell row holds the 44 slot')
+for _, e in ipairs(L.HEAL_COMPACT) do
+  if e.id == 'potionRows' then eq(e.rowHeight >= 36, true, 'compact cell row holds the 36 slot') end
+end
+eq(L.stackHeight(L.HEAL_COMPACT) < 330 - 40, true, 'compact stack shorter than before')
+eq(L.entryHeight({ rows = 3, rowHeight = 36 }, 2), 72, 'a row panel still counts its rows')
 
 if fails > 0 then print('helper_layout_test: ' .. fails .. ' failure(s)') os.exit(1) end
 print('helper_layout_test: ok')

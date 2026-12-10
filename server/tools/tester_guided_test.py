@@ -301,6 +301,27 @@ class Split(unittest.TestCase):
         self.assertEqual(G.assign(checklist(), []), {})
 
 
+class Select(unittest.TestCase):
+    """--only of a guided run (the live tester run in CI): rows by key or by area, the unknown names told"""
+
+    def test_empty_keeps_every_row(self):
+        rows = checklist()
+        kept, unknown = G.select_rows(rows, '')
+        self.assertEqual(len(kept), len(rows))
+        self.assertEqual(unknown, [])
+
+    def test_by_key_and_by_area(self):
+        rows = checklist()
+        key = G.runnable(rows)[0]['key']
+        kept, unknown = G.select_rows(rows, key + ', economy ,nosuchrow')
+        self.assertIn(key, [r['key'] for r in kept])
+        self.assertTrue(any(r['area'] == 'economy' for r in kept))
+        self.assertTrue(all(r['key'] == key or r['area'] == 'economy' for r in kept))
+        self.assertEqual(unknown, ['nosuchrow'])
+        plan = G.assign(kept, bots())
+        self.assertEqual(sum(len(v) for v in plan.values()), len(G.runnable(kept)))
+
+
 class Runner(unittest.TestCase):
     def go(self, rows, io, hub=None):
         g = G.GuidedRun('Tester B0', rows, hub, seed=1)

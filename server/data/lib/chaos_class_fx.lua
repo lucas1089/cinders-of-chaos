@@ -84,6 +84,8 @@ C.swaps = {
 	ninja = {
 		[240] = {shade_vanish = "ninja_vanish", shade_appear = "ninja_vanish"}, -- Shadow Step
 		[73] = {whirlwind = "ninja_vanish"},            -- Blade Flurry (an ink slash through the spin)
+		[241] = {smoke_tile = "ninja_smoke"},            -- Smoke Bomb (each tile of the cloud: attack_kit_config.lua
+		                                                 -- tileFx; the centre keeps the effects pass's grey smoke)
 	},
 	samurai = {
 		[243] = {shield_bubble = "samurai_parry"},       -- Counter Stance
@@ -109,6 +111,7 @@ C.swaps = {
 		[191] = {healing_bloom = "templar_mend"},        -- Vow of Mending
 	},
 	inquisitor = {
+		[139] = {aura_burst_gold = "inquisitor_zeal"},   -- Zealot's Wrath (the ring of holy flames round the caster)
 	},
 	sentinel = {
 		[252] = {dawn_aegis = "sentinel_aegis"},         -- Aegis of Faith
@@ -116,9 +119,12 @@ C.swaps = {
 	},
 }
 
--- effects drawn for the snares and vigils (art in the pair, sent by nothing yet: their scripts send stock effects).
--- C.send(pos, name, fallback) is the call for them once the switch is on.
-C.unwired = {"ninja_smoke", "inquisitor_zeal", "snare_jaws", "snare_blast", "vigil_wrath", "vigil_iron", "vigil_haste", "vigil_clarity"}
+-- effects sent outside the swaps (C4, 2026-12-10), for every class that casts the spell, by C.send:
+-- snare_jaws when a Snare Trap goes off, snare_blast when a Seeker Mine bursts (_snares.lua burst, both after the
+-- element's own area effect), vigil_<key> when a vigil is switched on (_vigils.lua, the banner in place of the stock
+-- green sparkle; the pair 27 vigil look still follows). Every drawn effect is sent now: nothing left unwired.
+C.sent = {"snare_jaws", "snare_blast", "vigil_wrath", "vigil_iron", "vigil_haste", "vigil_clarity"}
+C.unwired = {}
 
 -- the class effect for a class key, spell id and effect name, or nil (pure: no switch, no ids)
 function C.pick(classKey, spellId, name)
@@ -135,19 +141,41 @@ function C.pick(classKey, spellId, name)
 	return base and base[spellId] and base[spellId][name] or nil
 end
 
--- the switch on and the ids known (chaos_class_fx_ids.lua loaded once into ChaosVfx)
+-- the class ids file (chaos_class_fx_ids.lua) read into C.ids. It shares four names with the pair 27 ids
+-- (vigil_wrath, vigil_iron, vigil_haste, vigil_clarity: the pair 27 vigil looks _vigils.lua sends by name), so the file
+-- is read into a table of its own and only the names ChaosVfx does not hold yet are merged; C.send reads C.ids, so the
+-- banner is the class one whichever ids file was loaded first. true when the ids are known.
+function C.loadIds()
+	if C.ids then
+		return true
+	end
+	if not ChaosVfx then
+		pcall(dofile, "data/lib/chaos_vfx.lua")
+	end
+	local shared = ChaosVfx or {}
+	local own = {}
+	ChaosVfx = own -- the file merges into ChaosVfx (and loads chaos_vfx.lua only when ChaosVfx is nil)
+	local ok = pcall(dofile, "data/lib/chaos_class_fx_ids.lua")
+	ChaosVfx = shared
+	if not ok or not own.warrior_quake then
+		return false
+	end
+	C.ids = own
+	for name, e in pairs(own) do
+		if shared[name] == nil then
+			shared[name] = e
+		end
+	end
+	return true
+end
+
+-- the switch on and the ids known (chaos_class_fx_ids.lua loaded once, C.loadIds)
 function C.live()
 	if not C.PAIR22_FX then
 		return false
 	end
 	if C.loaded == nil then
-		C.loaded = false
-		if ChaosVfx and ChaosVfx.warrior_quake then
-			C.loaded = true
-		else
-			local ok = pcall(dofile, "data/lib/chaos_class_fx_ids.lua")
-			C.loaded = ok and ChaosVfx ~= nil and ChaosVfx.warrior_quake ~= nil
-		end
+		C.loaded = C.loadIds() and ChaosVfx ~= nil and ChaosVfx.warrior_quake ~= nil
 	end
 	return C.loaded
 end
@@ -164,9 +192,12 @@ function C.swapFor(pid, spellId, name)
 	return alt and ChaosVfx and ChaosVfx[alt] and alt or nil
 end
 
--- send a class effect at its offset tile; the stock `fallback` when the switch is off or the name is unknown
+-- send a class effect at its offset tile (the class ids, C.ids); the stock `fallback` when the switch is off or the
+-- name is unknown
 function C.send(pos, name, fallback)
-	if C.live() and Vfx and Vfx(pos, name) then
+	local e = C.live() and C.ids and type(name) == "string" and C.ids[name]
+	if e and pos and Position then
+		Position(pos.x + e.dx, pos.y + e.dy, pos.z):sendMagicEffect(e.id)
 		return true
 	end
 	if fallback and pos then

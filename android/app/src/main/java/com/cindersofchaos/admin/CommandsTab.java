@@ -274,6 +274,7 @@ final class CommandsTab {
         buildSiteClient();
         buildMapInbox();
         buildHouseFix();
+        buildHouseStore();
         buildSpawnData();
         buildRealmSwap();
         buildReloadFile();
@@ -924,6 +925,8 @@ final class CommandsTab {
         keys.put("DISCORD_BUGS_CHANNEL_ID", "Id do canal de bugs");
         keys.put("DISCORD_PATCH_CHANNEL_ID", "Id do canal de patch notes");
         keys.put("DISCORD_GUILD_ID", "Id do servidor (comandos aparecem na hora)");
+        // O951: link e logo dos patch notes; Instalar já copia do ajuste do site, aqui só para trocar
+        keys.put("DISCORD_BOT_SITE_URL", "Endereço do site (https, link e logo dos patch notes)");
         final List<View> setup = new ArrayList<>(); // O798: install and the values go behind Mais
         setup.add(install);
         for (Map.Entry<String, String> e : keys.entrySet()) {
@@ -931,7 +934,9 @@ final class CommandsTab {
             final boolean secret = key.equals("DISCORD_TOKEN") || key.equals("ANTHROPIC_API_KEY");
             TextInputLayout f = ui.field(e.getValue(), "Cole o valor. Vazio + Salvar remove.", "",
                     secret ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
-                            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS : InputType.TYPE_CLASS_NUMBER);
+                            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                            : key.equals("DISCORD_BOT_SITE_URL") ? InputType.TYPE_CLASS_TEXT
+                            | InputType.TYPE_TEXT_VARIATION_URI : InputType.TYPE_CLASS_NUMBER);
             final android.widget.EditText pe = f.getEditText();
             if (pe != null && secret) {
                 final String skey = "discordbot-" + key;
@@ -2361,6 +2366,43 @@ final class CommandsTab {
             HouseFixInfo.Result r = HouseFixInfo.parse(f.raw);
             Friendly shown = r == null ? f
                     : new Friendly(f.ok, f.ok ? what + ": feito" : what + ": não foi", HouseFixInfo.summary(r), f.raw);
+            result.show(what, shown);
+            a.snack(what + ": " + (f.ok ? "feito" : f.title), f.ok);
+        });
+    }
+
+    // O953: the house item store (tile_store) against the installed map (chaos-ctl.sh house-store-check): the rows a map
+    // swap left without a house tile, read only; the rescue plan; the rescue into the owners' mailboxes (server stopped)
+    private void buildHouseStore() {
+        MaterialCardView c = ui.titledCard("Itens das casas");
+        LinearLayout b = Ui.body(c);
+        MaterialButton check = ui.secondary("Ver itens das casas", 0);
+        check.setOnClickListener(v -> houseStore("Ver itens das casas", HouseStoreInfo.CHECK, 600));
+        MaterialButton plan = ui.secondary("Plano de resgate", 0);
+        plan.setOnClickListener(v -> houseStore("Plano de resgate", HouseStoreInfo.PLAN, 600));
+        b.addView(ui.evenRow(check, plan));
+        MaterialButton rescue = ui.primary("Resgatar itens", 0);
+        rescue.setOnClickListener(v -> a.confirm("Resgatar os itens das casas?", "Se o servidor estiver ligado, ele para (os "
+                + "jogadores caem, tudo é salvo). Os itens das linhas órfãs vão para a caixa de correio do dono numa "
+                + "transação só: cada linha só sai junto com os itens colocados. Móveis e casas sem dono ficam para uma "
+                + "pessoa. O servidor liga de novo se estava ligado. Veja antes em Plano de resgate.", "Resgatar", true,
+                () -> houseStore("Resgatar itens", HouseStoreInfo.RESCUE, 900)));
+        b.addView(rescue, ui.gap(4));
+        b.addView(ui.help("Depois de trocar o mapa e ANTES de ligar o servidor nele: o servidor apaga na primeira gravação os "
+                + "itens de casas e tiles que o mapa não tem mais, sem avisar ninguém. Ver itens das casas só lê."), ui.gap(8));
+        add(c, 0).more(rescue);
+    }
+
+    private void houseStore(String what, String args, int timeout) {
+        if (!a.store.configured()) {
+            a.snack("Configure o servidor na aba Config.", false);
+            return;
+        }
+        result.running(what);
+        a.ctlAction(args, timeout, f -> {
+            HouseStoreInfo.Result r = HouseStoreInfo.parse(f.raw);
+            Friendly shown = r == null ? f
+                    : new Friendly(f.ok, f.ok ? what + ": feito" : what + ": não foi", HouseStoreInfo.summary(r), f.raw);
             result.show(what, shown);
             a.snack(what + ": " + (f.ok ? "feito" : f.title), f.ok);
         });

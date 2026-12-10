@@ -27,13 +27,14 @@ import encrypt_pair as E  # noqa: E402
 def read_file(path):
     with open(path, "rb") as f:
         head = f.read(E.HEADER_LEN)
-    if head[:4] != E.MAGIC:
-        return {"file": os.path.basename(path), "encrypted": False}
-    h = E.parse_header(head)
+        if head[:4] != E.MAGIC:
+            return {"file": os.path.basename(path), "encrypted": False}
+        h = E.parse_header(head)
+        want = E.stored_file_size(f, h)  # format 2 (O961): the size its chunk table implies
     rid = h["release_id"]
     return {"file": os.path.basename(path), "encrypted": True, "pair": h["pair"], "release_id": rid,
             "build": rid >> 32, "run": rid & 0xFFFFFFFF, "test_key": bool(h["flags"] & E.FLAG_TEST),
-            "size_ok": os.path.getsize(path) == E.encrypted_size(h["plain_len"], h["chunk"])}
+            "format": h["version"], "size_ok": os.path.getsize(path) == want}
 
 
 def line(r):

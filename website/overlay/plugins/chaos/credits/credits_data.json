@@ -1465,15 +1465,15 @@
      "name": "Anthropic Python SDK and the Claude API",
      "author": "Anthropic",
      "licence": "MIT (the SDK); the API is a paid service under Anthropic's terms",
-     "use": "Ember, the Help channel assistant, and the Discord bot for bug reports and patch notes (both installed on the server by the owner, not shipped in the packages)",
+     "use": "Ember, the Help channel assistant, and the Discord bot for bug reports and patch notes (both installed on the server by the owner, not shipped in the packages); the optional AI helpers of the map editor (O960), called over HTTPS only with the key and model name a user types in, off by default",
      "source": "https://github.com/anthropics/anthropic-sdk-python"
     },
     {
-     "name": "discord.py, aiohttp and tzdata (Python packages)",
-     "author": "Rapptz and the discord.py contributors; the aiohttp contributors; the tzdata maintainers",
-     "licence": "MIT (discord.py); Apache-2.0 (aiohttp, tzdata); their other pinned dependencies in server/deploy/discord_bot/requirements.txt each under a permissive licence",
-     "use": "the Discord bot for bug reports and patch notes (installed on the server by the owner, not shipped in the packages)",
-     "source": "https://github.com/Rapptz/discord.py"
+     "name": "discord.py, aiohttp, tzdata and Pillow (Python packages)",
+     "author": "Rapptz and the discord.py contributors; the aiohttp contributors; the tzdata maintainers; Jeffrey A. Clark and the Pillow contributors",
+     "licence": "MIT (discord.py); Apache-2.0 (aiohttp, tzdata); MIT-CMU (Pillow); their other pinned dependencies in server/deploy/discord_bot/requirements.txt each under a permissive licence",
+     "use": "the Discord bot for bug reports and patch notes, Pillow for the launcher picture of a patch (installed on the server by the owner, not shipped in the packages)",
+     "source": "https://github.com/Rapptz/discord.py and https://github.com/python-pillow/Pillow"
     },
     {
      "name": "serde_json, serde_core, itoa, memchr, zmij (Rust crates) and the Rust standard library",

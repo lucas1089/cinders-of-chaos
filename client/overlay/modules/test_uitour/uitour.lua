@@ -193,17 +193,24 @@ local function tourEntry(view, item, done, viaMenu)
     return later(L.GAP_MS, done)
   end
   local how = viaMenu and 'menu' or 'entry'
+  local keep = L.hudSet(item.text)
   waitFor(function()
-    local d = L.diff(before, snapshot())
+    local d = L.diff(before, snapshot(), keep)
     if #d.added > 0 or #d.removed > 0 then return d end
     return false
   end, L.OPEN_WAIT_MS, function()
     -- give a list a moment to fill, then read the change again (the window may have brought more with it)
     later(L.DRAW_MS, function()
       local now = snapshot()
-      local d = L.diff(before, now)
+      local d = L.diff(before, now, keep)
       if #d.added > 0 then
         still(view, item.name, ('%s "%s" shows %s'):format(how, item.text, ids(d.added, now)))
+        for _, k in ipairs(d.added) do
+          local w = now[k].widget
+          local ok, tried = pcall(function() return w and w.chaosFitTried end)
+          local line = ok and L.fitLine(view, item.name, now[k].id, tried)
+          if line then log(line) end
+        end
         later(L.HOLD_MS, function()
           pcall(run, item.text)
           later(L.CLOSE_MS, function()

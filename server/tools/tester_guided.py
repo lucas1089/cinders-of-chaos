@@ -370,6 +370,18 @@ def runnable(rows):
     return [r for r in rows if r['via'][0] != 'none']
 
 
+def select_rows(rows, only):
+    """--only a,b of a guided run (the live tester run in CI, server/README.md "Live tester run in CI"): the rows whose key or area is named,
+    the "no test yet" rows of those areas too; an empty `only` keeps every row. A name that matches no row is returned in the second value"""
+    names = [n.strip() for n in str(only or '').split(',') if n.strip()]
+    if not names:
+        return list(rows), []
+    want = set(names)
+    kept = [r for r in rows if r['key'] in want or r['area'] in want]
+    seen = {r['key'] for r in rows} | {r['area'] for r in rows}
+    return kept, [n for n in names if n not in seen]
+
+
 # ------------------------------------------------------------------------------------------------ the split
 def assign(rows, bots):
     """bots: [{'name', 'cls', 'level'}] in the run's order -> {name: [rows]}. The runnable rows, in area order, are cut into len(bots) slices

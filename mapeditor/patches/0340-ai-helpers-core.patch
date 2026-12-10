@@ -1,0 +1,937 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 10 Dec 2026 10:00:00 +0000
+Subject: [PATCH 1/1] AI helpers core
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The pure core of the map editor's AI helpers (O960), editor/core/
+cindersai.h, no Qt and no network, on the JSON reader of patch 0040.
+Four optional helpers ask a language model (the Claude API, the Messages
+endpoint over HTTPS) for words only; they are off by default and the
+offline rules stay the default and judge every answer:
+
+- reformulate: the user's sentence and the scenario panel's word table
+  go out; the prompt that comes back keeps only the words the table
+  knows (a number only after a level word), the dropped words are
+  listed;
+- plan from text: a paragraph, the area planner's schema, an example
+  plan, the biomes and the selection's box go out; readPlan() takes the
+  JSON object out of the answer, refuses one without a name, biome,
+  zones or entry, with an unknown biome or with an item id, and sets the
+  schema, id, size, floors, level band, seed and origin to the box;
+  readValidation() reads the planner's own validator;
+- lore texts: the outline of a Quest and lore preview goes out; pt-BR
+  (and English) sign and book texts come back, made plain, refused with
+  markup, braces or a link, cut on a character to the sign and book
+  sizes; loreText() lays them in the preview's language mix;
+- region names: a plain list of regions (kind, size, floors, level band,
+  monster and ground names, never a position) goes out; a name in
+  English and pt-BR and a prompt held to the word table come back per
+  region asked.
+
+The request body is one user message of plain text: never a picture.
+The key and the model name are the user's (settingsErrors() names the
+place to set them; maskKey() hides the key in what is shown);
+requestShown() is the request as the user sees it before the first send
+of a kind. readResponse() turns HTTP errors, a refusal, a cut-off answer
+and an empty one into clear EN / pt-BR texts. No model name is written
+anywhere in the core.
+
+Tested by mapeditor/tools/ai_core_test.cpp with canned answers.
+---
+ editor/core/cindersai.h | 885 ++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 885 insertions(+)
+
+diff --git a/editor/core/cindersai.h b/editor/core/cindersai.h
+new file mode 100644
+index 0000000..b8f9720
+--- /dev/null
++++ b/editor/core/cindersai.h
+@@ -0,0 +1,885 @@
++#ifndef CINDERSAI_H
++#define CINDERSAI_H
++
++// The AI helpers of the map editor (Cinders of Chaos, O960): the pure core, no Qt, no network.
++//
++// Four optional helpers ask a language model (the Claude API, the Messages endpoint over HTTPS) for words only. They
++// are off by default; the offline rules stay the default and stay the judge of every answer:
++//  - A1 reformulate: the owner's sentence and the scenario panel's word table go out, a prompt comes back; every word
++//    the table does not know is dropped (keepKnown), and the dialog keeps the sentence typed (Revert to original);
++//  - A2 plan from text: a paragraph, the plan schema of server/tools/areaplan and the selection's box go out, an area
++//    plan comes back; readPlan() takes the JSON object out, refuses what is not a plan, sets the box's size, origin and
++//    level band, and the editor then runs the planner's own validator (readValidation) and the compile's QA before the
++//    plan is offered to Generate here;
++//  - A3 lore texts: the quest outline of the Quest and lore tool (O941) goes out, pt-BR (and English) sign and book
++//    texts come back, cut to the sign and book sizes, with no markup and no link (readLore);
++//  - A4 region names: a plain list of regions (kind, size, monsters, grounds) goes out, a name in English and pt-BR and
++//    a suggested scenario prompt per region come back, the prompt held to the word table like A1 (readRegions).
++//
++// What is sent is text only: a request body never holds a picture, a sprite or a map file (requestBody() writes one
++// user message of plain text). The key and the model name are the user's, typed in Tools > Settings > AI helpers and
++// kept in the user's own settings; nothing here names a model. requestShown() is what the dialog shows before a kind
++// of request is sent the first time: the address, the headers with the key masked, and the body.
++//
++// Header only, C++17, on the JSON reader of patch 0040 (cindersjson.h). Tested by mapeditor/tools/ai_core_test.cpp with
++// canned answers.
++
++#include "cindersjson.h"
++
++#include <algorithm>
++#include <cstdint>
++#include <functional>
++#include <set>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_ai {
++
++namespace cj = cinders_json;
++
++constexpr const char *kEndpoint = "https://api.anthropic.com/v1/messages";
++constexpr const char *kApiVersion = "2026-10-21";
++constexpr int kDefaultTimeoutS = 90;
++constexpr int kMinTimeoutS = 10;
++constexpr int kMaxTimeoutS = 600;
++constexpr size_t kMaxSentence = 600;     // bytes of the owner's sentence or paragraph (A1, A2)
++constexpr size_t kMaxParagraph = 2000;
++constexpr size_t kMaxPromptWords = 40;   // words of a prompt kept (A1, A4)
++constexpr size_t kMaxAnswer = 400000;    // bytes of an answer read
++constexpr size_t kMaxRegions = 40;       // regions of one request (A4)
++constexpr size_t kSignBytes = 120;       // A3: a sign's text per language, so both fit a sign (255 bytes)
++constexpr size_t kBookBytes = 700;       // A3: a book's text per language, so both fit a book (1500 bytes)
++constexpr size_t kNameBytes = 40;        // A4: a region name
++
++struct Message {
++    std::string en, pt;
++};
++
++// ------------------------------------------------------------------ settings
++
++struct Settings {
++    bool enabled = false;      // the helpers are off until the user turns them on
++    std::string key;           // the user's API key (never written to a log or a file of the repository)
++    std::string model;         // the model name the user types; none is kept here
++    int timeoutS = kDefaultTimeoutS;
++};
++
++inline int clampTimeout(int s) { return std::clamp(s <= 0 ? kDefaultTimeoutS : s, kMinTimeoutS, kMaxTimeoutS); }
++
++inline bool modelNameOk(const std::string &m)
++{
++    if (m.empty() || m.size() > 100) return false;
++    for (unsigned char c : m)
++        if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_'
++              || c == ':' || c == '@' || c == '/'))
++            return false;
++    return true;
++}
++
++inline bool keyOk(const std::string &k)
++{
++    if (k.empty() || k.size() > 512) return false;
++    for (unsigned char c : k)
++        if (c <= 0x20 || c >= 0x7f) return false;
++    return true;
++}
++
++// why a request cannot go out; empty when it can
++inline std::vector<Message> settingsErrors(const Settings &s)
++{
++    std::vector<Message> out;
++    if (!s.enabled)
++        out.push_back({"The AI helpers are off. Turn them on in Tools > Settings > AI helpers...",
++                       "Os ajudantes de IA estão desligados. Ligue em Ferramentas > Preferências > Ajudantes de IA..."});
++    if (s.key.empty())
++        out.push_back({"No API key is set. Type your key in Tools > Settings > AI helpers... (it stays in your own settings).",
++                       "Nenhuma chave de API. Digite a sua em Ferramentas > Preferências > Ajudantes de IA... (fica só nas suas preferências)."});
++    else if (!keyOk(s.key))
++        out.push_back({"The API key has a space or a character a key cannot have.", "A chave de API tem espaço ou um caractere inválido."});
++    if (s.model.empty())
++        out.push_back({"No model name is set. Type the model name of your account in Tools > Settings > AI helpers...",
++                       "Nenhum nome de modelo. Digite o nome do modelo da sua conta em Ferramentas > Preferências > Ajudantes de IA..."});
++    else if (!modelNameOk(s.model))
++        out.push_back({"The model name may hold only letters, digits and . - _ : @ /.", "O nome do modelo só pode ter letras, números e . - _ : @ /."});
++    return out;
++}
++
++// the key as the dialog shows it: its last four characters only
++inline std::string maskKey(const std::string &key)
++{
++    if (key.empty()) return "(none)";
++    if (key.size() <= 8) return "****";
++    return "****" + key.substr(key.size() - 4);
++}
++
++// ------------------------------------------------------------------ requests
++
++enum class Kind { Reformulate, Plan, Lore, Regions };
++
++inline const char *kindKey(Kind k)
++{
++    switch (k) {
++    case Kind::Reformulate: return "reformulate";
++    case Kind::Plan: return "plan";
++    case Kind::Lore: return "lore";
++    case Kind::Regions: return "regions";
++    }
++    return "reformulate";
++}
++
++inline bool kindFromKey(const std::string &s, Kind &out)
++{
++    for (Kind k : {Kind::Reformulate, Kind::Plan, Kind::Lore, Kind::Regions})
++        if (s == kindKey(k)) {
++            out = k;
++            return true;
++        }
++    return false;
++}
++
++inline Message kindLabel(Kind k)
++{
++    switch (k) {
++    case Kind::Reformulate: return {"Reformulate prompt (AI)", "Reformular prompt (IA)"};
++    case Kind::Plan: return {"Plan from text (AI)", "Plano a partir de texto (IA)"};
++    case Kind::Lore: return {"Sign and book texts (AI)", "Textos de placa e livro (IA)"};
++    case Kind::Regions: return {"Name regions (AI)", "Nomear regiões (IA)"};
++    }
++    return {"", ""};
++}
++
++inline Message menuLabel() { return {"AI helpers", "Ajudantes de IA"}; }
++
++struct Request {
++    Kind kind = Kind::Reformulate;
++    std::string system;  // the rules of the answer
++    std::string user;    // the words of this request
++    int maxTokens = 1024;
++};
++
++// the body of POST /v1/messages: the model, the token cap, the rules and one user message of plain text
++inline std::string requestBody(const Request &r, const std::string &model, int indent = 0)
++{
++    cj::Value body = cj::Value::object();
++    body.set("model", cj::Value::string(model));
++    body.set("max_tokens", cj::Value::number(r.maxTokens));
++    body.set("system", cj::Value::string(r.system));
++    cj::Value msg = cj::Value::object();
++    msg.set("role", cj::Value::string("user"));
++    msg.set("content", cj::Value::string(r.user));
++    cj::Value msgs = cj::Value::array();
++    msgs.push(msg);
++    body.set("messages", msgs);
++    return cj::dump(body, indent);
++}
++
++// the request headers; the key goes only here
++inline std::vector<std::pair<std::string, std::string>> headers(const Settings &s)
++{
++    return {{"x-api-key", s.key}, {"anthropic-version", kApiVersion}, {"content-type", "application/json"}};
++}
++
++// what the dialog shows before a kind of request is sent the first time: the key masked
++inline std::string requestShown(const Request &r, const Settings &s)
++{
++    std::string out = std::string("POST ") + kEndpoint + "\n";
++    for (const auto &h : headers(s)) out += h.first + ": " + (h.first == "x-api-key" ? maskKey(h.second) : h.second) + "\n";
++    out += "\n" + requestBody(r, s.model.empty() ? std::string("(model name not set)") : s.model, 2) + "\n";
++    return out;
++}
++
++// ------------------------------------------------------------------ answers
++
++struct Answer {
++    bool ok = false;
++    std::string text;      // the text blocks joined
++    std::string stop;      // stop_reason
++    Message error;
++};
++
++inline std::string trim(const std::string &s)
++{
++    size_t a = 0, b = s.size();
++    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\n' || s[a] == '\r')) ++a;
++    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\n' || s[b - 1] == '\r')) --b;
++    return s.substr(a, b - a);
++}
++
++// a network failure as the dialog says it
++inline Message networkError(bool timedOut, const std::string &detail, int timeoutS)
++{
++    if (timedOut)
++        return {"No answer within " + std::to_string(timeoutS) + " s (timeout). Try again or raise the time in the AI settings.",
++                "Sem resposta em " + std::to_string(timeoutS) + " s (tempo esgotado). Tente de novo ou aumente o tempo nas preferências de IA."};
++    return {"The request did not reach the service: " + detail, "O pedido não chegou ao serviço: " + detail};
++}
++
++// an HTTP answer of the Messages endpoint: the text, or a clear error
++inline Answer readResponse(int status, const std::string &body)
++{
++    Answer a;
++    if (body.size() > kMaxAnswer) {
++        a.error = {"The answer is too long to read.", "A resposta é longa demais."};
++        return a;
++    }
++    cj::Value v;
++    const bool parsed = cj::parse(body, v) && v.isObject();
++    std::string detail;
++    if (parsed && v.stringOr("type", "") == "error")
++        if (const cj::Value *e = v.get("error")) detail = e->stringOr("message", e->stringOr("type", ""));
++    if (status != 200 || (parsed && v.stringOr("type", "") == "error")) {
++        const std::string tail = detail.empty() ? std::string() : " (" + detail + ")";
++        if (status == 401)
++            a.error = {"The service refused the API key" + tail + ". Check it in the AI settings.",
++                       "O serviço recusou a chave de API" + tail + ". Confira nas preferências de IA."};
++        else if (status == 403)
++            a.error = {"The key may not use this" + tail + ".", "A chave não tem permissão para isto" + tail + "."};
++        else if (status == 404)
++            a.error = {"Not found: is the model name right?" + tail, "Não encontrado: o nome do modelo está certo?" + tail};
++        else if (status == 400)
++            a.error = {"The service refused the request" + tail + ".", "O serviço recusou o pedido" + tail + "."};
++        else if (status == 429)
++            a.error = {"Too many requests or no credit left" + tail + ". Wait and try again.",
++                       "Pedidos demais ou sem crédito" + tail + ". Espere e tente de novo."};
++        else if (status == 529 || status == 503)
++            a.error = {"The service is busy" + tail + ". Try again later.", "O serviço está ocupado" + tail + ". Tente mais tarde."};
++        else
++            a.error = {"The service answered HTTP " + std::to_string(status) + tail + ".",
++                       "O serviço respondeu HTTP " + std::to_string(status) + tail + "."};
++        return a;
++    }
++    if (!parsed) {
++        a.error = {"The service answered something that is not JSON.", "O serviço respondeu algo que não é JSON."};
++        return a;
++    }
++    a.stop = v.stringOr("stop_reason", "");
++    if (const cj::Value *content = v.get("content"))
++        if (content->isArray())
++            for (const cj::Value &block : content->arr)
++                if (block.isObject() && block.stringOr("type", "") == "text") a.text += block.stringOr("text", "");
++    if (a.stop == "refusal") {
++        a.error = {"The model declined this request.", "O modelo recusou este pedido."};
++        return a;
++    }
++    if (a.stop == "max_tokens") {
++        a.error = {"The answer was cut off at the token cap.", "A resposta foi cortada no limite de tokens."};
++        return a;
++    }
++    if (trim(a.text).empty()) {
++        a.error = {"The answer holds no text.", "A resposta não tem texto."};
++        return a;
++    }
++    a.ok = true;
++    return a;
++}
++
++// the first JSON object of a text (```json fences and words round it left out), strings and escapes respected
++inline std::string extractObject(const std::string &text)
++{
++    const size_t start = text.find('{');
++    if (start == std::string::npos) return std::string();
++    int depth = 0;
++    bool inString = false, escaped = false;
++    for (size_t i = start; i < text.size(); ++i) {
++        const char c = text[i];
++        if (inString) {
++            if (escaped) escaped = false;
++            else if (c == '\\') escaped = true;
++            else if (c == '"') inString = false;
++            continue;
++        }
++        if (c == '"') inString = true;
++        else if (c == '{') ++depth;
++        else if (c == '}' && --depth == 0) return text.substr(start, i - start + 1);
++    }
++    return std::string();
++}
++
++// ------------------------------------------------------------------ words (A1, A4)
++
++// lower case, the Latin-1 letters of UTF-8 folded to ASCII, as the scenario panel reads a prompt (cindersscenario.h)
++inline std::string normalise(const std::string &text)
++{
++    std::string out;
++    out.reserve(text.size());
++    for (size_t i = 0; i < text.size(); ++i) {
++        const unsigned char c = static_cast<unsigned char>(text[i]);
++        if (c == 0xC3 && i + 1 < text.size()) {
++            const unsigned char d = static_cast<unsigned char>(text[i + 1]) | 0x20;
++            ++i;
++            char base = 0;
++            if (d >= 0xA0 && d <= 0xA5) base = 'a';
++            else if (d == 0xA7) base = 'c';
++            else if (d >= 0xA8 && d <= 0xAB) base = 'e';
++            else if (d >= 0xAC && d <= 0xAF) base = 'i';
++            else if (d == 0xB1) base = 'n';
++            else if ((d >= 0xB2 && d <= 0xB6) || d == 0xB8) base = 'o';
++            else if (d >= 0xB9 && d <= 0xBC) base = 'u';
++            else if (d == 0xBD || d == 0xBF) base = 'y';
++            if (base) out.push_back(base);
++            continue;
++        }
++        if (c >= 'A' && c <= 'Z') out.push_back(static_cast<char>(c - 'A' + 'a'));
++        else out.push_back(static_cast<char>(c));
++    }
++    return out;
++}
++
++// the words of a text: letters and digits; ',' '+' '&' ';' stand alone (the panel's joiners)
++inline std::vector<std::string> tokens(const std::string &text)
++{
++    const std::string s = normalise(text);
++    std::vector<std::string> out;
++    std::string cur;
++    auto flush = [&]() {
++        if (!cur.empty()) out.push_back(cur);
++        cur.clear();
++    };
++    for (char ch : s) {
++        const unsigned char c = static_cast<unsigned char>(ch);
++        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c >= 0x80) cur.push_back(ch);
++        else {
++            flush();
++            if (ch == ',' || ch == '+' || ch == '&' || ch == ';') out.push_back(std::string(1, ch));
++        }
++    }
++    flush();
++    return out;
++}
++
++inline bool isJoinerMark(const std::string &t) { return t == "," || t == "+" || t == "&" || t == ";"; }
++
++inline bool isNumber(const std::string &t)
++{
++    return !t.empty() && t.size() <= 4 && t.find_first_not_of("0123456789") == std::string::npos;
++}
++
++// the word table the model is given and that judges its answer
++struct Vocabulary {
++    std::set<std::string> words;      // every word of the table, as tokens()
++    std::set<std::string> levelWords; // "level", "nivel": a number right after one is kept
++    void add(const std::string &text)
++    {
++        for (const std::string &t : tokens(text))
++            if (!isJoinerMark(t) && !isNumber(t)) words.insert(t);
++    }
++    void addLevel(const std::string &text)
++    {
++        for (const std::string &t : tokens(text))
++            if (!isJoinerMark(t)) {
++                words.insert(t);
++                levelWords.insert(t);
++            }
++    }
++    bool knows(const std::string &t) const { return words.count(t) > 0; }
++};
++
++struct Kept {
++    bool ok = false;
++    std::string prompt;               // the known words, joined as the panel writes a prompt
++    std::vector<std::string> dropped; // the words the table does not know, once each, in order
++    Message error;
++};
++
++// the answer held to the table: its first line, every word the table does not know dropped (a number only right after
++// a level word); `known` may add the editor's own judgement (the panel's word classes of the whole prompt)
++inline Kept keepKnown(const std::string &answer, const Vocabulary &v, const std::function<bool(const std::string &)> &known = nullptr)
++{
++    Kept k;
++    std::string line;
++    for (size_t p = 0; p < answer.size();) {
++        const size_t e = answer.find('\n', p);
++        line = trim(answer.substr(p, e == std::string::npos ? std::string::npos : e - p));
++        if (!line.empty()) break;
++        if (e == std::string::npos) break;
++        p = e + 1;
++    }
++    // a "Prompt:" label before the words is not a word of the prompt
++    const std::string low = normalise(line);
++    for (const char *label : {"prompt:", "reformulated prompt:", "prompt reformulado:"})
++        if (low.compare(0, std::string(label).size(), label) == 0) {
++            line = line.substr(std::string(label).size());
++            break;
++        }
++    std::vector<std::string> out;
++    std::set<std::string> seenDrop;
++    size_t words = 0;
++    for (const std::string &t : tokens(line)) {
++        if (isJoinerMark(t)) {
++            if (!out.empty() && !isJoinerMark(out.back())) out.push_back(t);
++            continue;
++        }
++        bool keep = v.knows(t) || (known && known(t));
++        if (!keep && isNumber(t) && !out.empty() && v.levelWords.count(out.back())) keep = true;
++        if (keep) {
++            if (words >= kMaxPromptWords) break;
++            out.push_back(t);
++            ++words;
++        } else if (seenDrop.insert(t).second) {
++            k.dropped.push_back(t);
++        }
++    }
++    while (!out.empty() && isJoinerMark(out.back())) out.pop_back();
++    for (const std::string &t : out) {
++        if (t == "," || t == ";") k.prompt += t;
++        else k.prompt += (k.prompt.empty() ? "" : " ") + t;
++    }
++    if (words == 0) {
++        k.error = {"No word of the answer is in the word table; the prompt is kept as typed.",
++                   "Nenhuma palavra da resposta está na tabela; o prompt fica como foi digitado."};
++        return k;
++    }
++    k.ok = true;
++    return k;
++}
++
++inline std::string vocabularyText(const Vocabulary &v)
++{
++    std::string out;
++    for (const std::string &w : v.words) out += (out.empty() ? "" : " ") + w;
++    return out;
++}
++
++// A1: the sentence and the table; the answer is one line of the table's words
++inline Request reformulateRequest(const std::string &sentence, const Vocabulary &v)
++{
++    Request r;
++    r.kind = Kind::Reformulate;
++    r.maxTokens = 400;
++    r.system =
++        "You turn a map maker's sentence into a short prompt for an offline map generator. The generator knows only the "
++        "words of its word table. Answer with one line: the prompt, nothing else. Use only words of the table, in lower "
++        "case, at most 30 words. Put the base ground first, then what lies on it, joined with \"with\" or commas. A "
++        "level band is written as a level word and a number (\"level 300\"). Keep the language of the sentence "
++        "(English or Brazilian Portuguese) where the table has the word. Leave out what the table cannot say.";
++    r.user = "Word table:\n" + vocabularyText(v) + "\n\nSentence:\n" + sentence.substr(0, kMaxSentence);
++    return r;
++}
++
++// ------------------------------------------------------------------ A2: plan from text
++
++struct PlanBox {
++    int width = 0, height = 0;   // the selection's box
++    int z = 7;
++    int originX = 0, originY = 0;
++    int levelLo = 1, levelHi = 50;
++    int floorsMax = 2;
++};
++
++// A2: the paragraph, the schema, an example plan, the biomes and the box
++inline Request planRequest(const std::string &paragraph, const std::string &schemaText, const std::string &exampleText,
++                           const std::vector<std::string> &biomes, const PlanBox &b)
++{
++    Request r;
++    r.kind = Kind::Plan;
++    r.maxTokens = 16000;
++    r.system =
++        "You write one area plan for an offline area planner. Answer with one JSON object that follows the schema "
++        "(\"schema\": \"chaos-area-plan/1\"), nothing else: no code fence, no words before or after. A plan names zones, "
++        "paths, connections, an entry, an exit and where monsters, chests and NPCs go; it never holds an item id, a "
++        "position on a world map or a picture. Use only the biomes listed. The size, origin, floors and level band "
++        "given below are fixed. Keep zone ids short, lower case, with underscores.";
++    std::string biomeList;
++    for (const std::string &s : biomes) biomeList += (biomeList.empty() ? "" : ", ") + s;
++    r.user = "Schema (JSON Schema):\n" + schemaText + "\n\n";
++    if (!exampleText.empty()) r.user += "An example plan:\n" + exampleText + "\n\n";
++    r.user += "Biomes: " + biomeList + "\n";
++    r.user += "Fixed: size [" + std::to_string(b.width) + ", " + std::to_string(b.height) + "], origin {\"x\": " +
++              std::to_string(b.originX) + ", \"y\": " + std::to_string(b.originY) + ", \"z\": " + std::to_string(b.z) +
++              "}, floors 1 to " + std::to_string(b.floorsMax) + ", level [" + std::to_string(b.levelLo) + ", " +
++              std::to_string(b.levelHi) + "].\n\n";
++    r.user += "The area:\n" + paragraph.substr(0, kMaxParagraph);
++    return r;
++}
++
++struct PlanCheck {
++    bool ok = false;
++    std::string json;                  // the plan as offered (pretty, the fixed fields set)
++    std::string id;
++    std::string biome;
++    int floors = 1;
++    std::vector<Message> refusals;     // why it is not offered
++    std::vector<Message> notes;        // what was set to the box
++};
++
++// a plan id Generate here takes: a lower case letter first, then letters, digits and "_", 3 to 40 bytes
++inline std::string safeId(const std::string &s)
++{
++    std::string out;
++    for (unsigned char c : normalise(s)) {
++        if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) out.push_back(static_cast<char>(c));
++        else if ((c == '_' || c == '-' || c == ' ') && !out.empty() && out.back() != '_') out.push_back('_');
++        if (out.size() >= 40) break;
++    }
++    while (!out.empty() && out.back() == '_') out.pop_back();
++    if (out.empty() || (out[0] >= '0' && out[0] <= '9') || out.size() < 3) out = "ai_" + out;
++    if (out == "ai_") out = "ai_plan";
++    if (out.size() > 40) out.resize(40);
++    while (out.back() == '_') out.pop_back();
++    return out;
++}
++
++namespace detail {
++
++inline bool itemIdKey(const std::string &key)
++{
++    std::string k;
++    for (unsigned char c : key)
++        if (c != '_' && c != '-') k.push_back(static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c));
++    return k == "itemid" || k == "serverid" || k == "clientid" || k == "itemids" || k == "lookid" || k == "spriteid";
++}
++
++inline void findItemIds(const cj::Value &v, const std::string &path, std::vector<std::string> &out)
++{
++    if (v.isObject())
++        for (const auto &kv : v.obj) {
++            if (itemIdKey(kv.first)) out.push_back(path + "." + kv.first);
++            findItemIds(kv.second, path + "." + kv.first, out);
++        }
++    else if (v.isArray())
++        for (size_t i = 0; i < v.arr.size(); ++i) findItemIds(v.arr[i], path + "[" + std::to_string(i) + "]", out);
++}
++
++} // namespace detail
++
++// A2: the model's plan, taken out of the answer and set to the box; the planner's validator runs after this
++inline PlanCheck readPlan(const std::string &answer, const PlanBox &b, const std::vector<std::string> &biomes)
++{
++    PlanCheck c;
++    const std::string text = extractObject(answer);
++    cj::Value v;
++    std::string err;
++    if (text.empty() || !cj::parse(text, v, &err) || !v.isObject()) {
++        c.refusals.push_back({"The answer holds no JSON plan" + (err.empty() ? std::string() : " (" + err + ")") + ".",
++                              "A resposta não tem um plano JSON" + (err.empty() ? std::string() : " (" + err + ")") + "."});
++        return c;
++    }
++    if (b.width < 8 || b.height < 8)
++        c.refusals.push_back({"The selection's box is under 8 x 8 tiles.", "A caixa da seleção tem menos de 8 x 8 pisos."});
++    // the fields a plan must have
++    for (const char *key : {"name", "biome", "zones", "entry"})
++        if (!v.has(key)) c.refusals.push_back({std::string("The plan has no \"") + key + "\".", std::string("O plano não tem \"") + key + "\"."});
++    c.biome = v.stringOr("biome", "");
++    if (v.has("biome") && std::find(biomes.begin(), biomes.end(), c.biome) == biomes.end())
++        c.refusals.push_back({"Unknown biome \"" + c.biome + "\".", "Bioma desconhecido \"" + c.biome + "\"."});
++    const cj::Value *zones = v.get("zones");
++    if (zones && (!zones->isArray() || zones->arr.empty()))
++        c.refusals.push_back({"The plan has no zone.", "O plano não tem zona."});
++    else if (zones)
++        for (const cj::Value &z : zones->arr)
++            if (!z.isObject() || !z.get("id") || !z.get("id")->isString()) {
++                c.refusals.push_back({"A zone has no id.", "Uma zona não tem id."});
++                break;
++            }
++    std::vector<std::string> ids;
++    detail::findItemIds(v, "plan", ids);
++    for (const std::string &p : ids)
++        c.refusals.push_back({"A plan holds no item id: " + p + ".", "Um plano não tem id de item: " + p + "."});
++
++    // the fixed fields: the schema, the box's size and origin, the floors and the level band
++    auto note = [&](const std::string &en, const std::string &pt) { c.notes.push_back({en, pt}); };
++    if (v.stringOr("schema", "") != "chaos-area-plan/1") note("schema set to chaos-area-plan/1", "schema posto em chaos-area-plan/1");
++    v.set("schema", cj::Value::string("chaos-area-plan/1"));
++    c.id = safeId(v.stringOr("id", v.stringOr("name", "ai_plan")));
++    if (v.stringOr("id", "") != c.id) note("id set to " + c.id, "id posto em " + c.id);
++    v.set("id", cj::Value::string(c.id));
++    if (!v.get("name") || !v.get("name")->isString() || trim(v.stringOr("name", "")).empty()) v.set("name", cj::Value::string(c.id));
++    const cj::Value *size = v.get("size");
++    if (!size || !size->isArray() || size->arr.size() != 2 || size->arr[0].asInt() != b.width || size->arr[1].asInt() != b.height)
++        note("size set to the selection's " + std::to_string(b.width) + " x " + std::to_string(b.height),
++             "tamanho posto no da seleção " + std::to_string(b.width) + " x " + std::to_string(b.height));
++    v.set("size", cj::pair(b.width, b.height));
++    c.floors = std::clamp(v.intOr("floors", 1), 1, std::max(1, b.floorsMax));
++    if (v.intOr("floors", 1) != c.floors) note("floors set to " + std::to_string(c.floors), "andares postos em " + std::to_string(c.floors));
++    v.set("floors", cj::Value::number(c.floors));
++    const cj::Value *level = v.get("level");
++    if (!level || !level->isArray() || level->arr.size() != 2 || level->arr[0].asInt() != b.levelLo || level->arr[1].asInt() != b.levelHi)
++        note("level set to " + std::to_string(b.levelLo) + "-" + std::to_string(b.levelHi),
++             "nível posto em " + std::to_string(b.levelLo) + "-" + std::to_string(b.levelHi));
++    v.set("level", cj::pair(b.levelLo, b.levelHi));
++    if (!v.get("seed") || !v.get("seed")->isNumber()) v.set("seed", cj::Value::number(1));
++    cj::Value origin = cj::Value::object();
++    origin.set("x", cj::Value::number(b.originX));
++    origin.set("y", cj::Value::number(b.originY));
++    origin.set("z", cj::Value::number(b.z));
++    v.set("origin", origin);
++    c.json = cj::dump(v, 2) + "\n";
++    c.ok = c.refusals.empty();
++    return c;
++}
++
++struct Issue {
++    std::string level, path, message, hint;
++};
++
++struct Validation {
++    bool read = false;
++    std::vector<Issue> errors, warnings;
++};
++
++// the output of `area_planner.py validate PLAN --json`: a list of {level, path, message, hint}
++inline Validation readValidation(const std::string &output)
++{
++    Validation r;
++    const size_t start = output.find('[');
++    cj::Value v;
++    if (start == std::string::npos || !cj::parse(output.substr(start), v) || !v.isArray()) return r;
++    r.read = true;
++    for (const cj::Value &i : v.arr) {
++        if (!i.isObject()) continue;
++        Issue is{i.stringOr("level", ""), i.stringOr("path", ""), i.stringOr("message", ""), i.stringOr("hint", "")};
++        (is.level == "ERROR" ? r.errors : r.warnings).push_back(is);
++    }
++    return r;
++}
++
++inline std::string issueText(const Issue &i)
++{
++    return i.level + " " + i.path + ": " + i.message + (i.hint.empty() ? std::string() : " Fix: " + i.hint);
++}
++
++// ------------------------------------------------------------------ A3: sign and book texts
++
++struct LoreInput {
++    std::string titleEn, titlePt;
++    std::string tone;
++    std::vector<std::string> steps;    // "kill: Ghoul (12)", "reach: the old well"
++    std::vector<std::string> monsters, items, npcs;
++    bool english = false;              // the dialog writes English too
++};
++
++inline std::string listText(const std::vector<std::string> &l, size_t most = 30)
++{
++    std::string out;
++    for (size_t i = 0; i < l.size() && i < most; ++i) out += (out.empty() ? "" : ", ") + l[i];
++    return out.empty() ? "(none)" : out;
++}
++
++inline Request loreRequest(const LoreInput &in)
++{
++    Request r;
++    r.kind = Kind::Lore;
++    r.maxTokens = 2000;
++    r.system =
++        "You write the text of a sign and of a book for a quest of a dark fantasy game. Answer with one JSON object, "
++        "nothing else, with the keys \"sign_pt\" and \"book_pt\" in Brazilian Portuguese" +
++        std::string(in.english ? " and \"sign_en\" and \"book_en\" in English" : "") +
++        ". A sign has at most " + std::to_string(kSignBytes) + " bytes, a book at most " + std::to_string(kBookBytes) +
++        " bytes. Plain text only: no markup, no braces, no links. Name only the monsters, items, characters and places "
++        "given; do not invent rewards or numbers.";
++    r.user = "Quest: " + in.titleEn + " / " + in.titlePt + "\nTone: " + (in.tone.empty() ? "(none)" : in.tone) + "\nSteps:\n";
++    for (const std::string &s : in.steps) r.user += "- " + s + "\n";
++    r.user += "Monsters: " + listText(in.monsters) + "\nItems: " + listText(in.items) + "\nCharacters: " + listText(in.npcs) + "\n";
++    return r;
++}
++
++// a UTF-8 text cut at `max` bytes, at the last space when there is one, never inside a character
++inline std::string cutText(const std::string &s, size_t max)
++{
++    if (s.size() <= max) return s;
++    size_t n = max;
++    while (n > 0 && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) --n;
++    const size_t space = s.rfind(' ', n);
++    if (space != std::string::npos && space > max / 2) n = space;
++    return trim(s.substr(0, n));
++}
++
++struct Lore {
++    bool ok = false;
++    std::string signPt, bookPt, signEn, bookEn;
++    std::vector<Message> refusals;
++    std::vector<Message> notes;
++};
++
++namespace detail {
++
++// a text of the model made plain: control characters out (new lines kept, three or more become two), trimmed; false
++// when it holds markup, braces or a link
++inline bool plainText(const std::string &in, std::string &out)
++{
++    out.clear();
++    int newlines = 0;
++    for (unsigned char c : in) {
++        if (c == '\r') continue;
++        if (c == '\n') {
++            if (++newlines <= 2) out.push_back('\n');
++            continue;
++        }
++        newlines = 0;
++        if (c < 0x20 || c == 0x7f) {
++            if (c == '\t') out.push_back(' ');
++            continue;
++        }
++        out.push_back(static_cast<char>(c));
++    }
++    out = trim(out);
++    const std::string low = normalise(out);
++    for (const char *bad : {"<", ">", "{", "}", "`", "http:", "https:", "www."})
++        if (low.find(bad) != std::string::npos) return false;
++    return true;
++}
++
++} // namespace detail
++
++inline Lore readLore(const std::string &answer, bool english)
++{
++    Lore l;
++    cj::Value v;
++    const std::string text = extractObject(answer);
++    if (text.empty() || !cj::parse(text, v) || !v.isObject()) {
++        l.refusals.push_back({"The answer holds no JSON object with the texts.", "A resposta não tem um objeto JSON com os textos."});
++        return l;
++    }
++    auto take = [&](const char *key, size_t max, std::string &out, bool needed) {
++        const cj::Value *x = v.get(key);
++        if (!x || !x->isString() || trim(x->str).empty()) {
++            if (needed) l.refusals.push_back({std::string("No \"") + key + "\" text.", std::string("Sem o texto \"") + key + "\"."});
++            return;
++        }
++        std::string plain;
++        if (!detail::plainText(x->str, plain)) {
++            l.refusals.push_back({std::string("\"") + key + "\" holds markup, braces or a link.",
++                                  std::string("\"") + key + "\" tem marcação, chaves ou um link."});
++            return;
++        }
++        out = cutText(plain, max);
++        if (out.size() < plain.size())
++            l.notes.push_back({std::string("\"") + key + "\" cut to " + std::to_string(max) + " bytes",
++                               std::string("\"") + key + "\" cortado em " + std::to_string(max) + " bytes"});
++    };
++    take("sign_pt", kSignBytes, l.signPt, true);
++    take("book_pt", kBookBytes, l.bookPt, true);
++    take("sign_en", kSignBytes, l.signEn, english);
++    take("book_en", kBookBytes, l.bookEn, english);
++    l.ok = l.refusals.empty();
++    return l;
++}
++
++// the text laid on the item for the dialog's language: "en", "pt" or both (English, a blank line, pt-BR)
++inline std::string loreText(const std::string &en, const std::string &pt, const std::string &lang, size_t max)
++{
++    std::string t;
++    if (lang == "en") t = en.empty() ? pt : en;
++    else if (lang == "pt") t = pt;
++    else t = en.empty() ? pt : en + "\n\n" + pt;
++    return cutText(t, max);
++}
++
++// ------------------------------------------------------------------ A4: region names
++
++// a region as a plain list row: what structural learning or the hunt zones found (no position is sent, only sizes)
++struct Region {
++    int id = 0;
++    std::string kind;                                   // "hunt", "city", "cave", "biome", ...
++    std::string name;                                   // its name now, may be empty
++    int width = 0, height = 0, floors = 1;
++    int levelLo = 0, levelHi = 0;
++    std::vector<std::pair<std::string, int>> monsters;  // name, count
++    std::vector<std::pair<std::string, int>> grounds;   // name, tiles
++    std::string theme;
++};
++
++inline Request regionsRequest(const std::vector<Region> &regions, const Vocabulary &v)
++{
++    Request r;
++    r.kind = Kind::Regions;
++    r.maxTokens = 4000;
++    r.system =
++        "You name regions of a dark fantasy game map and write a short prompt for each one for an offline map "
++        "generator. Answer with one JSON object, nothing else: {\"regions\": [{\"id\": N, \"name_en\": \"...\", "
++        "\"name_pt\": \"...\", \"prompt\": \"...\"}]}, one row per region given. A name has at most " +
++        std::to_string(kNameBytes) + " bytes of letters, spaces, hyphens and apostrophes. The prompt uses only words "
++        "of the word table, at most 30.";
++    r.user = "Word table:\n" + vocabularyText(v) + "\n\nRegions:\n";
++    for (size_t i = 0; i < regions.size() && i < kMaxRegions; ++i) {
++        const Region &g = regions[i];
++        r.user += "- id " + std::to_string(g.id) + ", " + (g.kind.empty() ? "region" : g.kind) + ", " + std::to_string(g.width) + " x " +
++                  std::to_string(g.height) + " tiles, " + std::to_string(g.floors) + " floor(s)";
++        if (g.levelHi > 0) r.user += ", level " + std::to_string(g.levelLo) + "-" + std::to_string(g.levelHi);
++        if (!g.theme.empty()) r.user += ", theme " + g.theme;
++        if (!g.name.empty()) r.user += ", named now \"" + g.name + "\"";
++        std::vector<std::string> mons, grounds;
++        for (const auto &m : g.monsters) mons.push_back(m.first + " " + std::to_string(m.second));
++        for (const auto &x : g.grounds) grounds.push_back(x.first);
++        r.user += "; monsters: " + listText(mons, 8) + "; grounds: " + listText(grounds, 6) + "\n";
++    }
++    return r;
++}
++
++struct RegionName {
++    int id = 0;
++    std::string en, pt, prompt;
++    std::vector<std::string> dropped;
++};
++
++struct RegionNames {
++    bool ok = false;
++    std::vector<RegionName> names;      // in the order of the regions given
++    std::vector<int> missing;           // regions with no usable row
++    std::vector<Message> refusals;
++};
++
++// a region name: letters (any language), spaces, hyphens and apostrophes, 2 to kNameBytes bytes
++inline bool nameOk(const std::string &s)
++{
++    if (s.size() < 2 || s.size() > kNameBytes) return false;
++    bool letter = false;
++    for (unsigned char c : s) {
++        if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c >= 0x80) letter = true;
++        else if (!(c == ' ' || c == '-' || c == '\'')) return false;
++    }
++    return letter;
++}
++
++inline RegionNames readRegions(const std::string &answer, const std::vector<Region> &regions, const Vocabulary &v,
++                               const std::function<bool(const std::string &)> &known = nullptr)
++{
++    RegionNames out;
++    cj::Value root;
++    const std::string text = extractObject(answer);
++    if (text.empty() || !cj::parse(text, root) || !root.isObject() || !root.get("regions") || !root.get("regions")->isArray()) {
++        out.refusals.push_back({"The answer holds no \"regions\" list.", "A resposta não tem a lista \"regions\"."});
++        return out;
++    }
++    std::vector<int> asked;
++    for (size_t i = 0; i < regions.size() && i < kMaxRegions; ++i) asked.push_back(regions[i].id);
++    std::set<int> done;
++    for (const cj::Value &row : root.get("regions")->arr) {
++        if (!row.isObject() || !row.get("id") || !row.get("id")->isNumber()) continue;
++        const int id = row.get("id")->asInt();
++        if (std::find(asked.begin(), asked.end(), id) == asked.end()) {
++            out.refusals.push_back({"Region " + std::to_string(id) + " was not asked; left out.",
++                                    "A região " + std::to_string(id) + " não foi pedida; ficou de fora."});
++            continue;
++        }
++        if (done.count(id)) continue;
++        RegionName n;
++        n.id = id;
++        n.en = trim(row.stringOr("name_en", ""));
++        n.pt = trim(row.stringOr("name_pt", ""));
++        if (!nameOk(n.en) || !nameOk(n.pt)) {
++            out.refusals.push_back({"Region " + std::to_string(id) + ": a name is empty, too long or has digits or marks.",
++                                    "Região " + std::to_string(id) + ": um nome está vazio, longo demais ou tem números ou sinais."});
++            continue;
++        }
++        const Kept k = keepKnown(row.stringOr("prompt", ""), v, known);
++        n.prompt = k.ok ? k.prompt : std::string();
++        n.dropped = k.dropped;
++        done.insert(id);
++        out.names.push_back(n);
++    }
++    std::vector<RegionName> ordered;
++    for (int id : asked) {
++        const auto it = std::find_if(out.names.begin(), out.names.end(), [&](const RegionName &n) { return n.id == id; });
++        if (it == out.names.end()) out.missing.push_back(id);
++        else ordered.push_back(*it);
++    }
++    out.names = ordered;
++    out.ok = !out.names.empty();
++    return out;
++}
++
++} // namespace cinders_ai
++
++#endif

@@ -500,7 +500,9 @@ function C.sanitize(c)
   for _, e in ipairs(c.spells) do
     if e.percent == 0 then e.percent = 80 end
   end
+  local Slot = rawget(_G, 'ChaosHelperPotionSlot') -- the potion squares (helper_potionslot.lua): older saved forms
   c.potions = rowsOf(c.potions, C.POTION_ROWS, function(e)
+    if Slot and type(e) == 'table' then Slot.migrate(e) end
     local r = row(e, 0, 50)
     if r.percent == 0 then r.percent = 50 end
     r.priority = int(r.priority, 0, 2, 0)

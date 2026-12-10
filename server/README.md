@@ -3649,6 +3649,9 @@ effect. Rules in `passivetree_core.lua` (pure), numbers in `passivetree_config.l
 - **Nodes 669-672 (O251, changed in O273)**: four nodes in own groups 105-108 on a side branch of Mercy of Embers (358). They gave
   Everfull flask charges; the flasks never empty now, so they give vitality and spirit (669 and 671 +1 spirit, 670 +1 vitality,
   672 "Bottomless Flasks" +2 vitality and +2 spirit). The class lanes never touch them (a dead-end branch). See "Potions".
+  Icons (2026-12-10): four flask cells of the tree atlas of their own (669 blue flask A4.10, 670 red flask A8.2, 671 pale flask
+  A9.16, 672 the flask in a ring A8.1; the notable shared Healing Hands' cell before), held by
+  `client/tools/gen_keystone_icons.py --check` (FLASKS, NOTABLES; no cell shared with another icon a node wears).
 - **Mastery nodes 665-668** (one per class section, above its third line node; any class of the line may take it): 1
   point like every node; 3 or 4 effects of ordinary tree stats, about one notable each (no new combat code). The effect
   is picked while the node is planned (free, changeable until Apply). Changing the effect of a saved mastery
@@ -5986,6 +5989,18 @@ Plans the fixes of the audit that need no judgement and lists the rest for a hum
 - **Admin app button (O758, owner 2026-11-24 "Corretor de casas: pode fazer").** Android admin app: Comandos > Ações rápidas > Mapa e conteúdo > card "Casas do mapa", buttons "Ver correções de casas" (the dry run) and "Corrigir casas" (the write, behind a confirm dialog). Desktop admin app: Ajustes do jogo > Mapa, the same two actions. Both run `chaos-ctl.sh house-fix [--write]`. No flag: `fix_houses.py SERVER_DIR --dry-run` of the server's repo (`CHAOS_REPO`) prints the plan, nothing is written and the server keeps running. `--write`: `systemctl stop` (the engine saves), a copy of the world map as `<map>.otbm.house-fix-YYYYmmdd-HHMMSS` (the map of `config.lua` `mapName`, else the one `.otbm` of `data/world`), `fix_houses.py --write` (through `map_write_guard.py`), the new map gets the owner and mode of the copy, `systemctl start` whatever the fixer said, then `house_fix=written|nothing|refused`, `map=`, `backup=`, `server=started|start-failed` and the fixer's lines. Refuses a missing repo or tool, a folder with no world map and any other argument; exit 1 on a refusal of the fixer (the map unchanged) or a failed start. Fallback over ssh: `chaos-ctl.sh house-fix`, then `chaos-ctl.sh house-fix --write`. Tests: `deploy/chaos_ctl_test.py` `test_house_fix` (a stub fixer and systemctl: no stop in the dry run, stop / copy / fixer / start in order, the copy holds the old map, a refusal and a failed start, the refusals), `android/.../HouseFixInfoTest.java` (the result in Portuguese; javac line in ci.yml). Not run on the live map yet.
 - **Tests.** `tools/fix_houses_test.py`: six synthetic houses (clean, `PZ_ADD`, `PVP_CLEAR` on a tile whose position byte needs escaping and on an inline ground tile, both, `NO_DOOR`, a known flag fault). Plan 5 tiles (2 `PZ_ADD`, 3 `PVP_CLEAR`), 1 for a human, 1 known left. Dry run writes nothing. A guard refusal when a far item changes, and one when a tile is not the bytes meant. `--out` and `--write` give the same bytes, the audit then has only the human and known findings, a second run plans nothing. In CI (`checks` job).
 
+### House item store check (O953) (`tools/house_store_check.py`, `chaos-ctl.sh house-store-check`)
+
+The engine keeps the items lying in houses in `tile_store`: one row per house tile, the house id and a blob of the tile position and its items. After a map swap a row can point at a house that is gone, a tile that is no house tile now, or a tile of another house. The engine then drops those items at its start, and the first save deletes the row. The items are lost and nobody is told.
+
+- **Report.** Read only. Each orphan row gets a kind: `HOUSE_GONE`, `TILE_GONE`, `OTHER_HOUSE` or `UNREADABLE`. The line names the house, the owner, the tile and the item count. The counts go to `data/chaos_house_store_check.json`. Exit 0 clean, 1 orphans or a refusal, 3 setup or database error.
+- **When.** After a new map is in place and before the first start on it.
+- **Rescue.** `--rescue` plans moving each orphan row's items into the owner's mailbox (`player_inboxitems`). A pickupable item moves with its contents. A fixed item stays and only its contents move. Furniture that can be moved but not picked up keeps the whole row for a person. A row with an unknown item, an unread blob or no owner stays too.
+- **Write.** `--rescue --write` is refused while the server runs or anyone is online. One transaction: per row the DELETE of exactly that row first, then its items inserted only when the DELETE took the row. A failure rolls everything back. The tool reads the mailbox rows back and prints how many landed. A second run finds nothing.
+- **Button.** Admin app: Comandos > Ações rápidas > Mapa e conteúdo > card "Itens das casas": "Ver itens das casas", "Plano de resgate", and under Mais "Resgatar itens" with a confirm. Desktop app: Ajustes do jogo > Mapa. Shell fallback: `chaos-ctl.sh house-store-check [--rescue [--write]]`. With `--write` the command stops the server only when it runs, and starts it again only then.
+- **Launch check.** `launch-check` check `house_store`: WARN when the check never ran, when the map is newer than the last run, or with orphans; FAIL on an unreadable status file.
+- **Tests.** `tools/house_store_check_test.py`: the blob reader on built blobs, every kind, the rescue plan and the rows that stay, the script, the dry run, the write and its idempotent second run, a row gone in a race, the refusals, a rollback, a synthetic OTBM. `deploy/chaos_ctl_test.py` `test_house_store_check`, `deploy/launch_check_test.py`, `android/.../HouseStoreInfoTest.java`. Not run on the live database yet.
+
 ### Spawn data from the loaded map (O765) (`chaos-ctl.sh spawn-data`)
 
 The docs asked the owner to rerun `gen_bounty_pool.py`, `gen_bestiary_spawns.py` and `gen_poi.py` on the server after a
@@ -8017,7 +8032,7 @@ Owner request 2026-10-16: "Remove the potion flasks and make the first pots infi
     charge functions of `potions_core.lua` and `chaos_potions.lua`, the "Charges: x/y" look line, the drink and refill messages,
     the passive tree hooks of `passivetree_effects.lua`, and `flask` in `potions_config.lua`. Storage 7102482 .. 7102485 is retired
     (README "Storage keys"); a value a character still has is never read and does no harm.
-  - **The tree nodes 669-672** (O251) gave charges. They keep their place, name and art ("Bottomless Flasks" is still the notable) and
+  - **The tree nodes 669-672** (O251) gave charges. They keep their place and name ("Bottomless Flasks" is still the notable; own flask icons since 2026-12-10) and
     now give vitality and spirit: 669 and 671 +1 spirit, 670 +1 vitality, 672 +2 vitality and +2 spirit. Points already spent stay
     valid. The stats `flaskMaxCharges` and `flaskChargeGain` no longer exist (config, texts, pt-BR).
   - **`ready` of the held message** (opcode 116) is always true now; the client still reads it, so an older server that says false
@@ -12016,6 +12031,41 @@ the testers themselves, so a pair row there may take a bot outside the hub.
 Not run on the live server yet: no server was at hand for this change. Unverified until the first run: the real walks to every row, the
 pairing of the module steps, the time limits against real rows, the opcode answers, and the walking of a guided run with closed mode on.
 
+### Live tester run in CI
+
+The tester bots play every system on a real server of a commit in CI, so the rows that were built and tested but never run on a live server
+get their first live verdict. Manual workflow `.github/workflows/live-testers.yml` (Actions > Live testers > Run workflow). The orchestrator
+or the owner dispatches it; nothing on the VPS changes.
+
+**Inputs.** `mode` guided (the checklist of "Guided tester run (O820)") or checks (each bot's `tester_checks.py` checks); `only` an
+optional comma list of guided rows or areas (`tester_guided.select_rows`, `testers.py run --guided --only`) or of check names; `bots` 1 to
+20 (default 4); `minutes` 5 to 300 (default 120; a guided run ends sooner when every row has its verdict); `levels` the bots' levels in
+turn (default 150,500,1000,1800, so every level gate of `tester_checks.LEVEL_GATES` has a bot); `switch_on` (default
+on): the systems that ship OFF go ON in the run's server copy only.
+
+**The server.** `tools/ci/unity_live_check.sh --serve-only` as the boss video uses it: the base server and map of `windows-assets`,
+`install_all.py` of the commit with the client pair of the assets (`UL_CLIENT_PAIR=assets`), a private MariaDB, the engine of the newest
+winpkg release, a guard key made in the run and masked. `UL_TESTER_RUN=N` makes the bots by `testers.py setup` (`UL_TESTER_LEVELS`,
+`UL_TESTER_CLASSES`), installs the TEST ONLY helper, puts the closed switch on and writes `WORK/testers.env` (mode 600). `UL_SWITCH_ON=all`
+runs `tools/ci/live_switches.py apply` on the run's server before tfs starts.
+
+**The switches.** `tools/ci/live_switches.py` names every config whose top-level switch is `enabled = false,`: in `SWITCHES` (Ashen Rite,
+Soul Album, Rarity Forge, boss trophies, Ember Atlas, Ember Pacts, Altar of Embers, Realm War, Self-Found race) or in `KEEP_OFF` with the
+reason (the bazaar lives on the website, Play Integrity needs Google, beta mode lifts the limits the run should see). `check` fails when a
+new off config is in neither list. `apply` refuses a folder inside a git checkout: the repository keeps its switches. Realm War goes on
+without its Frontier map swap (step `realmfrontier` runs only with `--only`).
+
+**The run.** `tools/ci/live_testers.sh` runs `testers.py run --closed --guided` (or `--checks`) with the scenario table, copies the bots'
+live files every 20 s (they go when the run ends), and `tools/ci/live_testers_report.py` writes the artifact `live-testers`:
+`live-testers-report.md` and `.json` (every row OK / FAIL / SKIP with its reason, FAIL first, the no-test rows, the switches, the server
+errors counted; also the job summary), `server-errors.txt` (every Lua error and traceback of the console, each once with its count),
+`server-console-tail.txt`, `testers-report.txt`, `activity-log.txt`, `testers-console.txt` and `botlive/*.json`. Every file has the guard
+key, the database password and the bots' accounts and passwords cut (`boss_video_report.redact`).
+
+**Pass or fail.** The job fails only on a set-up failure (assets, install, server, the bots could not run, no `run.json`). FAIL rows are
+the findings: read them in the report and fix them in the code. Tests: `tools/ci/live_testers_test.py` (the switches, the report from a
+fake state, the script with a fake `testers.py`, the workflow rules) and `tools/ci/live_switches.py check` in `ci.yml`.
+
 ### Tester report fixes (O823)
 
 From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their
@@ -14119,6 +14169,12 @@ counted as 1.5-2 bots. The knee here is 450-500 bots (dispatcher 83-96%); on the
   measure the beta weekend (the probe lag, the slow task log for an hour at the peak).
 - **Launch: 400** (the `prod_config.py` default). Raise to 500 after a week whose peak hour kept the timer lag under
   70 ms on average and the slow task log (`slowTaskLogMs = 100`) under a few tasks a minute; lower to 300 if it did not.
+
+### Game tick p99 and max under load (O953)
+
+`loadtest.py run` reports the game tick at full load. The source is the probe `tools/loadtest_probe.lua` (TEST ONLY): it times a 50 ms timer, so its lag is the tick's delay. It prints `lag_p95_ms` and `lag_p99_ms` of each 5 s window. The report line: `game tick at full load (probe, N reports): p99 median .. ms, worst 5 s p99 .. ms, max .. ms`. The run's own p99 is not known from 5 s windows; the worst window p99 bounds it from above. The slow task log (`slowTaskLogMs`) lists only tasks over its limit, so it gives no p99.
+- **Proxy.** Without `--server-log`, or with no probe lines, the bots measure the time from a step to the next packet the server sends them. The report prints it as `game tick PROXY` with a line that says it is a stand-in: it holds the network and the bot's own loop, and another packet may arrive first.
+- **Tests.** `tools/loadtest_test.py`: the probe lines with p99, the median, worst and max, the proxy window, the line choice, the step answer of a bot.
 
 ## Load test with area classes (`tools/loadtest.py --classes`, 2026-10-14)
 
@@ -25675,15 +25731,22 @@ art); looks per effect: `data/spells/README_FX.md` "Class signature effects".
   beast_spirit. Mystic line: Purifying Wellspring mystic_mend (each healed ally), Hall of Mirrors illusion_mirror
   (each clone), Umbral Stride illusion_shatter; Elementalist: Falling Pyre elementalist_glyph; Illusionist: Mirror
   Mend mystic_mend (the mirror heal). Thief line:
-  Shadow Veil and Shadow Mend thief_vanish; Ninja: Shadow Step ninja_vanish, Smoke Bomb ninja_smoke (each tile);
+  Shadow Veil and Shadow Mend thief_vanish; Ninja: Shadow Step ninja_vanish, Smoke Bomb ninja_smoke (each tile of the cloud: the kit spell's
+  `tileFx = "smoke_tile"` in `attack_kit_config.lua`, sent by `_attackkit.lua` `tileBurst`; the centre keeps the
+  effects pass's grey smoke ball, O457);
   Samurai: Counter Stance samurai_parry, Bushido Focus samurai_focus. Necromancer line: Withering Curse necro_curse;
   Lich: Soul Rot lich_rot (the Bone Lord keeps its own bone effects 586-592). Monk line: Whirling Heel monk_heel;
   Shadowfist: Pressure Points shadowfist_mark; Iron Sage: Chi Ward ironsage_ward. Templar line: Vow of Mending
-  templar_mend; Inquisitor: Zealotry inquisitor_zeal; Sentinel: Aegis of Faith sentinel_aegis, Lay on Hands
+  templar_mend; Inquisitor: Zealot's Wrath (id 139) inquisitor_zeal in place of its gold aura burst; Sentinel: Aegis of Faith sentinel_aegis, Lay on Hands
   templar_mend. Banner Call and Soulward (every class) keep the shared effects.
-- Snares and vigils: snare_jaws, snare_blast, vigil_wrath, vigil_iron, vigil_haste, vigil_clarity are in the pair
-  (`ChaosClassFx.unwired`) but not sent yet: `_snares.lua` and `_vigils.lua` send stock effects. To wire them, those
-  scripts call `ChaosClassFx.send(pos, name, stockFallback)` (the stock effect while the switch is off).
+- Snares and vigils (wired 2026-12-10): `ChaosClassFx.send(pos, name, stockFallback)` sends them for every class
+  that casts the spell (`C.sent`; `C.unwired` is empty). `_snares.lua` burst: snare_jaws when a Snare Trap goes off,
+  snare_blast when a Seeker Mine bursts, both after the element's own area effect. `_vigils.lua`: vigil_wrath,
+  vigil_iron, vigil_haste or vigil_clarity when the vigil is switched on, in place of the stock green sparkle (the
+  pair 27 vigil look still follows); switch off: the stock effects as before. The four vigil names are also pair 27
+  names (748-751, sent by `_vigils.lua` through ChaosPack27Fx): `C.loadIds()` reads `chaos_class_fx_ids.lua` into a
+  table of its own (`C.ids`) and merges only the names `ChaosVfx` lacks, so both looks stay right whichever ids file
+  loads first (`chaos_fx_pass.lua` loads the class ids through it). Their tags: `spell_fx_elements.csv` rows 611-627.
 - Pair switch: `C.PAIR22_FX` in `chaos_class_fx.lua`, **on** (2026-10-12; things_custom22 on windows-assets, 13e289c7).
   Off, `chaos_class_fx_ids.lua` is never loaded and every spell sends what it sent before. Flip step, after the
   owner approves the push and the Windows package is rebuilt from the branch: set the line to true (and flip the
@@ -25691,7 +25754,9 @@ art); looks per effect: `data/spells/README_FX.md` "Class signature effects".
   set it back to false; a client on things_custom21 would only log "invalid effect id" and show nothing in their place.
 - Tests: `tests/class_fx_test.lua` (vocations equal `Chaos.classes.ids`; every swap is a spell the class may cast,
   a name its script sends, an effect in the spec and the ids; line inheritance; switch off: nothing changes; on: the
-  hooks send the class effect at its offset, a skin wins, the default outside a cast, `Fx` only for 0,0 effects).
+  hooks send the class effect at its offset, a skin wins, the default outside a cast, `Fx` only for 0,0 effects;
+  nothing unwired, the C.sent names in their scripts, the vigil name clash); `tests/snares_test.lua` and
+  `tests/vigils_test.lua` (the sent ids), `tests/attack_kit_test.lua` (Smoke Bomb's tiles).
 - Skyfall Cleave fix, 2026-10-13. Its swap name `ground_slam` was only the combat's `COMBAT_PARAM_EFFECT`. That id is
   fixed when the script loads, outside any cast, so no class effect was sent. The cast now sends it on the slammed
   spot, unless a skin is chosen. The test checks that every swapped name is also asked during the cast.
@@ -35380,6 +35445,30 @@ behind" reason, plus a few pt-BR texts end to end. The `REASONS` table lists eac
 reach a player through `tx` (with the patterns it skips on purpose); a new sentence there without a pt-BR key fails the
 test. The `translate` and `Chaos.tx` units (template match, short keys, no entry) are tested there too.
 
+### Look text and monster voices in pt-BR (ROADMAP 147)
+- **Look text** (`look_i18n.lua`, `look_i18n_core.lua`): the engine's own phrases of the look text, for a pt-BR player
+  only, with no engine patch. The text is built in Lua ("You see " plus `getDescription`, then the Chaos look lines), so an
+  `EventCallback` `onLook` at priority 200 (after every Chaos look line and `itemdesc_i18n.lua` at 130) rewrites the
+  fixed phrases: "You see" / "You see yourself", the weight line (decimal comma), the wield line ("It can only be
+  wielded properly by ... of level N or higher"), the rune line, charges ("that has N charges left") and duration ("that
+  will expire in ... ", "brand-new"), the element, protection and skill words inside the attribute brackets (Atk / Def /
+  Arm / Vol stay), "(Key:N)", the player lines ("(Level N)", "He / She is a ...", "has no vocation", party, guild), the
+  house door lines, "Nothing is written on it", "You are too far away to read it", "It is empty". The same text from the
+  battle list and the trade window (`onLookInBattleList`, `onLookInTrade`, registered under a pcall for a base without
+  them). Names of items, monsters, players, classes, guilds and houses stay; what a player wrote ("You read: ...") is
+  never touched; the staff lines (Item ID, Position) stay English; a phrase no rule knows stays English. The rules are
+  written from the engine's phrases as this fork's base prints them; a phrase worded otherwise in the installed engine
+  stays English, nothing breaks. `tests/look_i18n_test.lua` (server loop).
+- **Monster voices**: the engine picks a voice from the monster file and says the same English line to everyone near;
+  a line per listener would need a src-patch. The client shows monster speech in Lua, so a pt-BR client swaps the line:
+  `client/overlay/modules/game_monstervoices` (client/MANIFEST.md "Monster voices in pt-BR (ROADMAP 147)"). The pt-BR
+  lines are in `data/monster/monster_voices_pt.tsv` (English, a tab, pt-BR; a sound or a made-up tongue is written
+  twice), one row for every voice of the Chaos monster files (XML `<voice sentence>`, Lua `monster.voices`);
+  `tools/gen_monster_voices.py` writes the client table `game_monstervoices/voices_data.lua` and `--check` (CI) fails on a
+  voice without a row, a row no monster says, or a stale table (`--missing` prints the rows to fill in). A new or changed
+  voice in a Chaos monster file needs its row. The stock monsters of the base server are not in the repository: their
+  voices stay English.
+
 ## Smart loot (`smartloot.lua`, `smartloot_core.lua`, `smartloot_config.lua`)
 
 Owner goal (2026-10-15): drops should feel relevant. A gear drop that nobody near the corpse can wear (a wand in a Warrior
@@ -37719,6 +37808,24 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
   `patchnotes_core.lua`) into `DISCORD_BOT_DATA_DIR/patchnotes`, never over an existing id. The bot has no write access to the game, so
   `chaos-ctl.sh discord-bot patchnotes` copies the new files into `SERVER/data/patchnotes` (the game lists it every 60 s at most).
   Commit them to `server/data/patchnotes` as well, or the next install does not have them.
+- **The post in the channel (O951).** Owner 2026-12-10: "Nos Patch Notes do Discord, faça uma apresentação legal e mais fácil
+  visualmente de ver o que mudou." `bot_core.render_post` makes a head card (title "Patch V: title", linked to the site's news page
+  `/page?plugin=chaos&p=news`; "Destaques": the first 2-3 leads of new, then balance, changes, fixes; the first paragraph of the
+  intro; a count per section; "Notas completas no site ↗"; the site's 512 px icon as thumbnail) and one card per section in its own
+  colour of the client kit tokens: ✦ Novidades (warning #e3c04f), ↻ Mudanças (info #5c93d9), ± Equilíbrio (tint.veiled #b48cff),
+  ✓ Correções (success #5fb35a), head accent #ec8233. A bullet is `• **Lead.** text`, cut to whole sentences of at most 240
+  characters (` …`; the full text is on the site). Every "N (era M)" / "N (was M)", with up to five words between, becomes
+  "M → **N** ▲" or "▼" (the arrow is the number's direction, not good or bad; the legend "▲ subiu ▼ desceu" goes in the footer);
+  pt-BR and English number forms (4.121.000, 1,5, 4,121,000) are read. Discord limits: a section card holds at most 3900
+  characters (more: "(cont.)" cards), a message at most 10 embeds and 5800 counted characters, so a long post goes out in several
+  messages; titles under 256. Without Insert links in the channel the bot posts `render_plain` (## and ### headings, the same
+  bullets, the link in `<...>`, pieces of at most 1950 characters, embeds suppressed). The previews of `/patch gerar`, `/patch
+  escrever` and the automatic DM show the first message whole. `DISCORD_BOT_SITE_URL` (https, optional) gives the link and the logo;
+  `discord-bot install` copies `CHAOS_SITE_URL` of the site settings into it once (not the example.org placeholder); `discord-bot
+  set DISCORD_BOT_SITE_URL` changes it (admin app: Bot do Discord > Mais > Endereço do site; desktop: Guardar ajuste). Preview
+  without Discord: `python3 -I server/deploy/discord_bot/patch_preview.py [FILE] [--version V] [--site-url URL] [--json | --plain]`
+  (the newest `server/data/patchnotes/*.pt-br.md` by default, `bot_core.parse_site_md`). Tests: `test_embeds` in `bot_core_test.py`
+  (limits at every split, marks, highlights, plain text, the preview script), `test_discord_bot` in `chaos_ctl_test.py`.
 - **Game changes (O385).** The bot cannot read the checkout, so `chaos-discordbot-sync.service` (root, oneshot, `chaos-discordbot-sync.timer`
   every 5 min; installed and started by `discord-bot install`) runs `discord_bot/changes_export.py sync`: `CHAOS_BOT_DATA/changes.json`
   (mode 640, owner of the data dir) from `git log --no-merges` of `CHAOS_REPO`, rewritten only when HEAD moved. It reuses
@@ -38625,6 +38732,10 @@ the password only in a temporary 0600 option file). Run it with `python3 -I`.
 - **Tests:** `deploy/launch_wipe_test.py` (policy coverage, validator, SQL text, every refusal, server detection, the mysql
   call, dry run, execute, idempotence, rollback, verify; a fake runner, no database). Rehearsed once on a real MariaDB
   with a dump of a small installed server (counts in ROADMAP O438).
+
+### Every table is created and named (O953) (`tools/ci/check_sql_tables.py`)
+
+A CI check. Every `chaos_*` table that server Lua, the server tools or the website PHP touch must have a CREATE TABLE in the repository, and a row in `launch_wipe_tables.json`. A table made at runtime from a config name counts through its system's files. Exceptions need a reason in `ALLOWED` of the script; it is empty. It found two runtime tables the wipe policy did not name: `chaos_aniversario_gifts` and `chaos_currency_migration`. Both are wipe now, so the launch wipe no longer stops on them. `launch_wipe_test.py` reads the same scan. Test: `tools/ci/check_sql_tables_test.py`.
 
 ## Launch date (O463) (`data/scripts/chaos/launch_config.lua`, `launch_core.lua`, `tests/launch_test.lua`)
 
@@ -43434,6 +43545,12 @@ one file is plain, mixed or of another pair. The client reads them on demand thr
 engine patch; client/BASE.md "Client packs", "The encrypted pair in the volumes (O904)"). The launcher downloads the same
 2.04 GB either way (it serves the volumes raw); only the release zips grow, by about 1.5 GB, since ciphertext does not
 compress. Without a key the build works as before, with a readable pair.
+
+Since O961 (client base patch 0248) `encrypt_pair.py` writes pair file format 2: each 64 KB chunk is deflated with zlib
+before it is encrypted, so the encrypted spr is about 0.34 GB instead of 1.64 GB, in the download and the zips alike.
+The server side does not change: src-patch 0098 sends the key, never reads the pair. The exe and the pair come from one
+package (an exe without 0248 refuses format 2; `--format 1` writes the old file). client/MANIFEST.md "Compressed pair
+chunks (O961)".
 
 **Passos do dono (pt-BR).** Ligar a criptografia das sprites numa release:
 1. Na sua máquina (não na VPS): `python3 -I client/tools/encrypt_pair.py keygen pair_N.key`, com N o par do client

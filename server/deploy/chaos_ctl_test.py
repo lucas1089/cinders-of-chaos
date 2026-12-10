@@ -726,6 +726,7 @@ def main():
     test_timezone()
     test_launch_check()
     test_house_fix()
+    test_house_store_check()
     test_realmwar_swap()
     test_spawn_data()
     test_auto_update()
@@ -3846,6 +3847,9 @@ exit 0
               + server + '/data' in sunit and 'ReadWritePaths=%s -%s/data/patchnotes %s' % (data, server, os.path.dirname(blog))
               in sunit and 'append:%s/discord-bot-sync.log' % os.path.dirname(blog) in sunit
               and '/opt/chaos' not in sunit and '/var/lib/chaos' not in sunit, 'the sync unit gets the paths: ' + sunit)
+        check(' --site-launcher ' in sunit and '/plugins/chaos/assets/launcher' in sunit
+              and '/plugins/chaos/assets' in sunit.split('ReadWritePaths=')[1].splitlines()[0],
+              'the sync unit copies the launcher pictures to the site (O552): ' + sunit)
         check(os.path.exists(os.path.join(sysd, 'chaos-discordbot-sync.timer'))
               and 'systemctl enable --now chaos-discordbot-sync.timer' in c, 'the sync timer is installed and started')
         check(os.path.exists(os.path.join(botdir, 'app', 'changes_export.py')), 'install copies changes_export.py')
@@ -3944,6 +3948,25 @@ exit 0
                   and kvs(run('status')).get('patch_auto') == v, 'DISCORD_BOT_PATCH_AUTO ' + v)
         for bad in ('auto', 'Publish', 'publish now', 'on'):
             check(run('set', 'DISCORD_BOT_PATCH_AUTO', stdin=bad + '\n').returncode != 0, 'DISCORD_BOT_PATCH_AUTO refuses ' + bad)
+        # O951: the site address of the patch notes post, filled from the site settings by install, set by hand too
+        check(kvs(run('status')).get('site_url') == '', 'no site url yet')
+        senv = os.path.join(tmp, 'site.env')
+        with open(senv, 'w') as f:
+            f.write('CHAOS_SITE_URL=https://www.example.org   # PLACEHOLDER\n')
+        r = run('install', extra={'CHAOS_SITE_ENV': senv})
+        check(r.returncode == 0 and '\nDISCORD_BOT_SITE_URL=' not in '\n' + open(envf).read(), 'the placeholder is not copied: %r %r' % (r.stdout[-300:] + r.stderr[-300:], open(envf).read()[-300:]))
+        with open(senv, 'w') as f:
+            f.write('CHAOS_SITE_URL=https://www.cinders.example/\n')
+        r = run('install', extra={'CHAOS_SITE_ENV': senv})
+        check(r.returncode == 0 and 'site link: https://www.cinders.example' in r.stdout
+              and kvs(run('status')).get('site_url') == 'https://www.cinders.example', 'install copies the site url: ' + r.stdout)
+        check(oct(os.stat(envf).st_mode & 0o777) == '0o600' and 'DISCORD_TOKEN=' in open(envf).read(), 'env file kept, mode 600')
+        r = run('install', extra={'CHAOS_SITE_ENV': senv})
+        check('site link' not in r.stdout and ('\n' + open(envf).read()).count('\nDISCORD_BOT_SITE_URL=') == 1, 'copied once: %r %r' % (r.stdout[-300:] + r.stderr[-300:], open(envf).read()[-300:]))
+        check(run('set', 'DISCORD_BOT_SITE_URL', stdin='https://jogo.cinders.example\n').returncode == 0
+              and kvs(run('status')).get('site_url') == 'https://jogo.cinders.example', 'set the site url')
+        for bad in ('http://x.org', 'https://x.org/a b', 'https://x.org/?a=1', 'ftp://x'):
+            check(run('set', 'DISCORD_BOT_SITE_URL', stdin=bad + '\n').returncode != 0, 'DISCORD_BOT_SITE_URL refuses ' + bad)
         k = kvs(run('status'))
         check(k.get('changes_file', 'missing') != 'missing' and 'sync_timer' in k, 'status: changes file and sync timer')
         r = run('stop')
@@ -4509,6 +4532,9 @@ def test_launch_check():
             'clientGuardAllowDevKey = false\n')
         for n in ('2031-03-14.md', '2031-03-14.pt-br.md'):
             put(os.path.join(server, 'data', 'patchnotes', n), 'x\n')
+        # a clean house item store check of this server (O953: launch_check.py check house_store)
+        put(os.path.join(server, 'data', 'chaos_house_store_check.json'),
+            '{"time": %d, "rows": 3, "orphans": 0, "orphanItems": 0}\n' % int(time.time()))
         dump = os.path.join(bdir, 'db', 'chaos-db-x-1.sql.gz')
         put(dump, '')
         env_file = os.path.join(tmp, 'chaos.env')
@@ -4557,9 +4583,9 @@ def test_launch_check():
         before = snapshot()
         r = run('launch-check', '--max-players', '400')
         s = st(r)
-        check(r.returncode == 0 and len(s) == 17 and set(s.values()) == {'OK'},
-              'launch-check: a good installation, 17 OK, exit 0: ' + r.stdout + r.stderr)
-        check(r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 17 OK', 'launch-check: the summary line: ' + r.stdout)
+        check(r.returncode == 0 and len(s) == 18 and set(s.values()) == {'OK'},
+              'launch-check: a good installation, 18 OK, exit 0: ' + r.stdout + r.stderr)
+        check(r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 18 OK', 'launch-check: the summary line: ' + r.stdout)
         check(snapshot() == before, 'launch-check changes nothing on disk')
         c = calls()
         check('SELECT COUNT(*) FROM players' in c and 'FROM chaos_shop_coins WHERE coins > 0' in c
@@ -4580,7 +4606,7 @@ def test_launch_check():
         except ValueError:
             d = {}
             check(False, 'launch-check --json: valid JSON: ' + r.stdout)
-        check(r.returncode == 0 and r.stdout.count('\n') == 1 and d.get('ok') is True and d.get('okCount') == 17
+        check(r.returncode == 0 and r.stdout.count('\n') == 1 and d.get('ok') is True and d.get('okCount') == 18
               and d.get('fail') == 0 and d.get('launch') == '2031-03-14 18:00', 'launch-check --json: one line: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', '--launch', '2031-04-04 18:00')
         s = st(r)
@@ -4591,9 +4617,9 @@ def test_launch_check():
         put(os.path.join(cfg, 'launch_config.lua'), 'return {\n\tlaunch = "open"\n}\n')
         r = run('launch-check', '--max-players', '400')
         s = st(r)
-        check(r.returncode == 0 and len(s) == 17 and s.get('launch_date') == 'WARN' and 'no launch date is set' in r.stdout
+        check(r.returncode == 0 and len(s) == 18 and s.get('launch_date') == 'WARN' and 'no launch date is set' in r.stdout
               and [k for k, v in s.items() if v == 'WARN'] == ['launch_date']
-              and r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 16 OK',
+              and r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 17 OK',
               'launch-check: open, one WARN that says no launch date is set, exit 0: ' + r.stdout)
         r = run('launch-check', '--json', '--max-players', '400')
         try:
@@ -4630,7 +4656,7 @@ def test_launch_check():
         check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'beta_testers (no-table)' in r.stdout,
               'launch-check: a missing table fails only that count: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_DB_FAIL': '1'})
-        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 17,
+        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 18,
               'launch-check: the database down: FAIL, no crash, every other check ran: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_GIT_DIRTY': '1'})
         check(r.returncode == 0 and st(r).get('checkout') == 'WARN' and 'dirty' in r.stdout,
@@ -4850,6 +4876,125 @@ if '--write' in sys.argv:
 else:
     print('map: would add 0 tile(s), replace 420 (dry run: --write writes)')
 """
+
+
+HOUSE_STORE = r"""#!/usr/bin/env python3
+# stub of server/tools/house_store_check.py: records its arguments, prints like the real one
+import os
+import sys
+stub = os.environ['STUB']
+with open(os.path.join(stub, 'calls'), 'a') as f:
+    f.write('house_store_check ' + ' '.join(sys.argv[1:]) + '\n')
+mode = os.environ.get('STUB_HS', 'orphans')
+if mode == 'refuse':
+    print('house_store=refused')
+    print('reason=database error: no route')
+    sys.exit(3)
+if mode == 'clean':
+    print('house_store=clean\nrows=7\norphans=0\norphan_items=0\nowners=0')
+    sys.exit(0)
+state = 'rescued' if '--write' in sys.argv else ('rescue-plan' if '--rescue' in sys.argv else 'orphans')
+print('house_store=%s\nrows=10\norphans=2\norphan_items=4\nowners=1' % state)
+print('ORPHAN TILE_GONE house=1 "A" owner=Kael(10) tile=150,150,7 items=3 (top=1): no tile at the position.')
+if '--rescue' in sys.argv:
+    print('rescue_rows=1\nrescue_items=3')
+sys.exit(1)
+"""
+
+
+def test_house_store_check():
+    """chaos-ctl.sh house-store-check [--rescue [--write]] (O953): the house item store check with a stub tool and
+    systemctl. The report and the plan never stop the server; --rescue --write stops it, runs the tool and starts it again
+    when it ran; a refusal is exit 1, orphans are not; bad arguments run nothing."""
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        repo = os.path.join(tmp, 'repo')
+        server = os.path.join(tmp, 'server')
+        tools = os.path.join(repo, 'server', 'tools')
+        for d in (stub, tools, server):
+            os.makedirs(d)
+        p = os.path.join(stub, 'systemctl')
+        with open(p, 'w') as f:
+            f.write(SYSTEMCTL.replace('exit 0\n', '[ -n "${STUB_STARTFAIL:-}" ] && [ "$1" = start ] && exit 1\nexit 0\n').replace('  is-active*)', '  is-active*) [ -n "${STUB_STOPPED:-}" ] && { echo inactive; exit 3; }\n   '))
+        os.chmod(p, 0o755)
+        with open(os.path.join(tools, 'house_store_check.py'), 'w') as f:
+            f.write(HOUSE_STORE)
+        envfile = os.path.join(tmp, 'chaos.env')
+        with open(envfile, 'w') as f:
+            f.write('CHAOS_DB_NAME=chaos\n')
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
+                   CHAOS_SERVER_DIR=server, CHAOS_ENV=envfile, CHAOS_REPO=repo,
+                   CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'), CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'),
+                   CHAOS_LOG=os.path.join(tmp, 'no.log'))
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR', 'STUB_HS', 'STUB_NOUNIT', 'STUB_STARTFAIL',
+                  'STUB_STOPPED'):
+            env.pop(k, None)
+
+        def run(*args, extra=None):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=dict(env, **(extra or {})), capture_output=True,
+                                  text=True, timeout=60)
+
+        def calls():
+            c = os.path.join(stub, 'calls')
+            return open(c).read() if os.path.exists(c) else ''
+
+        def reset():
+            c = os.path.join(stub, 'calls')
+            if os.path.exists(c):
+                os.unlink(c)
+
+        def kv(r):
+            return dict(line.split('=', 1) for line in r.stdout.splitlines() if '=' in line and ' ' not in line.split('=', 1)[0])
+
+        r = run('house-store-check')
+        k = kv(r)
+        c = calls()
+        check(r.returncode == 0 and k.get('house_store') == 'orphans' and k.get('orphans') == '2' and 'ORPHAN TILE_GONE' in r.stdout,
+              'house-store-check: the report, orphans are exit 0: ' + r.stdout + r.stderr)
+        check('house_store_check %s --env-file %s\n' % (server, envfile) in c and 'systemctl stop' not in c
+              and 'systemctl start' not in c, 'house-store-check: the tool on the server folder and the env file, the server '
+              'untouched: ' + c)
+        reset()
+        r = run('house-store-check', '--rescue')
+        c = calls()
+        check(r.returncode == 0 and kv(r).get('house_store') == 'rescue-plan' and kv(r).get('rescue_rows') == '1'
+              and '--rescue' in c and '--write' not in c and 'systemctl stop' not in c,
+              'house-store-check --rescue: the plan, nothing stopped: ' + r.stdout + c)
+        reset()
+        r = run('house-store-check', extra={'STUB_HS': 'clean'})
+        check(r.returncode == 0 and kv(r).get('house_store') == 'clean', 'house-store-check: clean: ' + r.stdout)
+        r = run('house-store-check', extra={'STUB_HS': 'refuse'})
+        check(r.returncode == 1 and kv(r).get('house_store') == 'refused', 'house-store-check: a refusal is exit 1: ' + r.stdout)
+        reset()
+
+        # --rescue --write: stop, the tool, start
+        r = run('house-store-check', '--rescue', '--write')
+        k = kv(r)
+        lines = calls().splitlines()
+        stop = next((i for i, x in enumerate(lines) if x.startswith('systemctl stop')), -1)
+        tool = next((i for i, x in enumerate(lines) if x.startswith('house_store_check')), -1)
+        start = next((i for i, x in enumerate(lines) if x.startswith('systemctl start')), -1)
+        check(r.returncode == 0 and k.get('house_store') == 'rescued' and k.get('server') == 'started',
+              'house-store-check --rescue --write: rescued, the server started: ' + r.stdout + r.stderr)
+        check(0 <= stop < tool < start and '--rescue --write' in lines[tool],
+              'house-store-check --rescue --write: stop, the tool with --rescue --write, then start: %r' % lines)
+        reset()
+        r = run('house-store-check', '--rescue', '--write', extra={'STUB_STOPPED': '1'})
+        c = calls()
+        check(r.returncode == 0 and kv(r).get('server') == 'left-stopped' and 'systemctl stop' not in c
+              and 'systemctl start' not in c, 'house-store-check --rescue --write: a stopped server stays stopped: ' + r.stdout + c)
+        reset()
+        r = run('house-store-check', '--rescue', '--write', extra={'STUB_STARTFAIL': '1'})
+        check(r.returncode == 1 and kv(r).get('server') == 'start-failed', 'house-store-check: a failed start is exit 1: ' + r.stdout)
+        reset()
+        r = run('house-store-check', '--rescue', '--write', extra={'STUB_NOUNIT': '1'})
+        check(r.returncode == 5 and 'house_store_check' not in calls(), 'house-store-check --rescue --write: no unit, nothing run')
+        reset()
+
+        for bad in (('house-store-check', 'x'), ('house-store-check', '--write'), ('house-store-check', '--rescue', '--yes'),
+                    ('house-store-check', '$(id)')):
+            check(run(*bad).returncode != 0, 'house-store-check refuses %r' % (bad,))
+        check(calls() == '', 'house-store-check: a refused call runs nothing')
 
 
 def test_realmwar_swap():

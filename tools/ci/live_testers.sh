@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# The live tester run in CI (.github/workflows/live-testers.yml, server/README.md "Live tester run in CI"): the tester bots of server/tools/testers.py play
+# the guided checklist of every system (O820, --guided) or their system checks (--checks) on the server that tools/ci/unity_live_check.sh --serve-only
+# brought up with UL_TESTER_RUN=N (closed test mode, the TEST ONLY helper, the bots' characters and WORK/testers.env), then the artifact is written by
+# tools/ci/live_testers_report.py: every row OK / FAIL / SKIP with its reason (Markdown and JSON), the server's Lua errors and tracebacks, the console
+# tail, the testers' report and activity log and the last snapshot of the bots' live files, all with the secrets cut.
+#
+# usage: tools/ci/live_testers.sh TESTERS_ENV OUT_DIR
+#   TESTERS_ENV  WORK/testers.env of unity_live_check.sh --serve-only (mode 600: the state folder, the key file, the database login of the run)
+#   OUT_DIR      the artifact folder
+#   LT_MODE      guided (default) | checks
+#   LT_ONLY      optional comma list: guided rows or areas (tester_guided.select_rows), or check names (tester_checks.py)
+#   LT_MINUTES   wall minutes of the bots (default 60, 5 to 300); a guided run ends sooner when every row has its verdict
+#   LT_TESTERS   the testers.py to run (tools/ci/live_testers_test.py runs this script with a fake one)
+#
+# FAIL rows are the findings, not an error: the exit code is 1 only when the bots could not run (testers.py refused or stopped with an error, no run.json).
+set -euo pipefail
+
+ENVF=${1:?testers env file}
+OUT=${2:?out dir}
+MODE=${LT_MODE:-guided}
+ONLY=${LT_ONLY:-}
+MINUTES=${LT_MINUTES:-60}
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+TESTERS=${LT_TESTERS:-$REPO/server/tools/testers.py}
+REPORTER="$REPO/tools/ci/live_testers_report.py"
+
+[ -f "$ENVF" ] || { echo "no env file $ENVF" >&2; exit 2; }
+[ -f "$TESTERS" ] || { echo "no testers script $TESTERS" >&2; exit 2; }
+case "$MODE" in
+  guided | checks) ;;
+  *)
+    echo "LT_MODE must be guided or checks" >&2
+    exit 2
+    ;;
+esac
+if ! [[ "$MINUTES" =~ ^[0-9]+$ ]] || [ "$MINUTES" -lt 5 ] || [ "$MINUTES" -gt 300 ]; then
+  echo "LT_MINUTES must be a number from 5 to 300" >&2
+  exit 2
+fi
+if [ -n "$ONLY" ] && ! [[ "$ONLY" =~ ^[A-Za-z0-9_\ ,-]+$ ]]; then
+  echo "LT_ONLY: names of rows, areas or checks separated by commas" >&2
+  exit 2
+fi
+mkdir -p "$OUT"
+OUT=$(cd "$OUT" && pwd)
+WORK=$(mktemp -d)
+SECRETS="$WORK/secrets.txt"
+SNAP="$WORK/botlive"
+SNAPPID=""
+
+envvalue() {
+  # shellcheck disable=SC1090
+  ( . "$ENVF" && printf '%s' "${!1:-}" )
+}
+STATE=$(envvalue TESTERS_STATE)
+SERVER=$(envvalue TESTERS_SERVER_DIR)
+KEYFILE=$(envvalue TESTERS_KEY_FILE)
+TFS_LOG=$(envvalue TESTERS_TFS_LOG)
+SWITCHES=$(envvalue TESTERS_SWITCHES)
+COUNT=$(envvalue TESTERS_COUNT)
+if [ -z "$STATE" ] || [ -z "$SERVER" ] || [ -z "$KEYFILE" ] || [ -z "$COUNT" ]; then
+  echo "the env file names no state folder, server, key file or count" >&2
+  exit 2
+fi
+LIVE="$SERVER/data/chaos_botlive"
+
+# the values a log must not show: the guard key and the database password (the bots' accounts and passwords come from state.json)
+(
+  umask 077
+  {
+    cat "$KEYFILE" 2> /dev/null || true
+    echo
+    envvalue CHAOS_DB_PASS
+    echo
+  } > "$SECRETS"
+)
+
+# shellcheck disable=SC2317,SC2329 # run by the trap
+cleanup() {
+  if [ -n "$SNAPPID" ]; then kill "$SNAPPID" 2> /dev/null || true; fi
+  rm -rf "$WORK"
+}
+trap cleanup EXIT
+
+# the bots' live files go when the run ends (O727): a copy every 20 s keeps the last state for the artifact
+(
+  while :; do
+    if [ -d "$LIVE" ] && [ -n "$(find "$LIVE" -maxdepth 1 -name '*.json' -print -quit 2> /dev/null)" ]; then
+      rm -rf "$SNAP.new"
+      mkdir -p "$SNAP.new"
+      find "$LIVE" -maxdepth 1 -name '*.json' -exec cp -t "$SNAP.new" {} + 2> /dev/null || true
+      rm -rf "$SNAP"
+      mv "$SNAP.new" "$SNAP"
+    fi
+    sleep 20 &
+    wait "$!"   # a TERM ends the wait at once
+  done
+) > /dev/null 2>&1 &
+SNAPPID=$!
+
+args=(run --key-file "$KEYFILE" --server-dir "$SERVER" --state "$STATE" --count "$COUNT" --minutes "$MINUTES" --live-dir "$LIVE"
+  --scenarios "$REPO/server/tools/tester_scenarios.json" --closed)
+if [ "$MODE" = guided ]; then
+  args+=(--guided)
+else
+  args+=(--checks)
+fi
+if [ -n "$TFS_LOG" ]; then args+=(--log "$TFS_LOG"); fi
+if [ -n "$ONLY" ]; then args+=(--only "${ONLY// /}"); fi
+
+echo "== tester bots: $MODE, $COUNT bots, $MINUTES min${ONLY:+, only $ONLY}"
+rc=0
+(
+  set -a
+  # shellcheck disable=SC1090
+  . "$ENVF"
+  set +a
+  # SIGTERM at the end of the minutes and ten more: the bots log out and write their report (testers.py stops on the signal)
+  exec timeout --signal=TERM --kill-after=120 "$(((MINUTES + 10) * 60))" python3 -I "$TESTERS" "${args[@]}"
+) > "$WORK/testers.out" 2>&1 || rc=$?
+python3 -I "$REPO/tools/ci/boss_video_report.py" redact --in "$WORK/testers.out" --secrets-file "$SECRETS" --state-json "$STATE/state.json" \
+  --out "$OUT/testers-console.txt" || true
+tail -n 40 "$OUT/testers-console.txt" || true
+kill "$SNAPPID" 2> /dev/null || true
+wait "$SNAPPID" 2> /dev/null || true
+SNAPPID=""
+
+brc=0
+python3 -I "$REPORTER" build --state "$STATE" --mode "$MODE" --secrets-file "$SECRETS" --out "$OUT" --tfs-log "$TFS_LOG" --live-snapshot "$SNAP" \
+  --switches "$SWITCHES" --minutes "$MINUTES" || brc=$?
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "$OUT/live-testers-report.md" ]; then cat "$OUT/live-testers-report.md" >> "$GITHUB_STEP_SUMMARY"; fi
+head -n 12 "$OUT/live-testers-report.md" 2> /dev/null || true
+
+if [ "$rc" = 124 ]; then
+  echo "::warning::the bots were stopped at the time limit; the report holds what they got through"
+  rc=0
+fi
+if [ "$rc" != 0 ]; then
+  echo "::error::testers.py ended with exit $rc (the bots could not run: testers-console.txt)"
+  exit 1
+fi
+if [ "$brc" != 0 ]; then
+  echo "::error::no run.json: the bots did not run"
+  exit 1
+fi
+echo "== report: $OUT/live-testers-report.md"

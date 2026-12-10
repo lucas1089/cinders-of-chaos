@@ -322,6 +322,15 @@ advance(400)
 eq(#dealt, 0, "not armed yet")
 advance(400)
 check(#dealt == 2, "armed: the burst hits the target and the one 2 sqm away (" .. #dealt .. ")")
+-- C4: the class effect of the trap (data/lib/chaos_class_fx.lua snare_jaws, 3x3: the target + 1, 1) after the fire area
+local function effectsOf(id)
+	local out = {}
+	for _, e in ipairs(effects) do if e.e == id then out[#out + 1] = e end end
+	return out
+end
+local jaws = effectsOf(ChaosClassFx.ids.snare_jaws.id)
+check(#jaws == 1 and jaws[1].pos.x == 104 and jaws[1].pos.y == 101, "the trap's iron jaws once, at its offset tile")
+eq(#effectsOf(ChaosClassFx.ids.snare_blast.id), 0, "no mine burst for a trap")
 for _, d in ipairs(dealt) do
 	check(d.target ~= far:getId(), "not the one 3 sqm away")
 	check(d.type == COMBAT_FIREDAMAGE and d.min == tmin and d.origin == ORIGIN_SPELL, "fire, the trap's hit")
@@ -449,6 +458,8 @@ advance(400)
 check(G.detonate(ninja), "Detonate Mines")
 advance(2000)
 eq(#dealt, 10, "ten mines went off, one hit each")
+eq(#effectsOf(ChaosClassFx.ids.snare_blast.id), 10, "C4: each mine bursts with the class effect snare_blast")
+eq(#effectsOf(ChaosClassFx.ids.snare_jaws.id), 0, "no jaws for a mine")
 local poisons = 0
 for _, a in ipairs(added) do if a.cond.type == CONDITION_POISON then poisons = poisons + 1 end end
 eq(poisons, 10, "earth poisons")

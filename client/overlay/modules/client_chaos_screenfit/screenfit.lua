@@ -15,10 +15,15 @@
 --  * (UI tour 2026-12-10) the minimap and the globes are HUD too; a window first tries to fit above the hotbar; a window
 --    over an older one it mostly covers closes it; a panel of the game screen opened under a root window closes that
 --    window; a tab page shown in a window made lower fits it again (centre_logic.lua C.hides, C.coversPanel).
+--  * (O952) a window of the share list (share_logic.lua S.SHARES) opens as a share of the game screen, between its
+--    designed size and 1.5 times it, inside the room the fit rule keeps; its lists take the room, an axis where no list
+--    grows keeps its size. Before the fit and the placing, so their rules still hold. Options > Interface "Window size"
+--    (base patch 0247): automatic (default) or fixed. A size set by anyone else (a resize border, the module) is kept.
 -- One hook on UIWindow and one on UIWidget's visibility, no edit of the windows themselves. A window that fits behaves as before. Rules in screenfit_logic.lua.
 local L = ScreenFitLogic
 local C = WindowCentreLogic
 local F = WindowFitLogic
+local S = WindowShareLogic
 
 local base = {}
 local mine = {}
@@ -409,6 +414,137 @@ local function fitHeight(w, force)
   return changed
 end
 
+-- ---------------------------------------------------------------- a window sized by a share of the screen (O952)
+-- Options > Interface "Window size" (base patch 0247, key windowSize): read when first needed (client_settings loads
+-- after this module), then told by onOption
+local shareMode = nil
+local function windowSizeMode()
+  if shareMode == nil then
+    local cs = modules and modules.client_settings
+    if cs and cs.getOption then
+      local ok, v = pcall(cs.getOption, 'windowSize')
+      if ok then shareMode = S.mode(v) end
+    end
+  end
+  return shareMode or S.AUTO
+end
+
+-- a window the player sizes by hand (a resize border, game_chaoslayout restores its size): its size is the player's
+local function handSized(w)
+  for _, c in ipairs(w:getChildren()) do
+    if c:getClassName() == 'UIResizeBorder' then return true end
+  end
+  return false
+end
+
+local function setSize(w, s)
+  if w:getWidth() ~= s.width then w:setWidth(s.width) end
+  if w:getHeight() ~= s.height then w:setHeight(s.height) end
+end
+
+-- the size the share asks for: the room of a width is the first height the fit rule would make the window (F.targets)
+local function shareTarget(w, rec, share)
+  local root = g_ui.getRootWidget()
+  if not root or windowSizeMode() ~= S.AUTO then return rec.designed end
+  local info = screenInfo()
+  local rw, rh = root:getWidth(), root:getHeight()
+  return S.size(rec.designed, share, { width = rw, height = rh, roomHeight = function(width)
+    local ct = info and F.clearTop(width, rw, info.plate, info.minimap)
+    local t = F.targets(1e9, rh, info and info.barBottom, info and info.hudTop, ct)
+    return t[1]
+  end })
+end
+
+-- a window grown past the screen's right or bottom edge from a place of its own (a saved place, a drag) comes back in
+local function keepOnScreen(w)
+  local root = g_ui.getRootWidget()
+  if not root then return end
+  local r = w:getRect()
+  local x = math.max(0, math.min(r.x, root:getWidth() - r.width - S.MARGIN))
+  local y = math.max(0, math.min(r.y, root:getHeight() - r.height - S.MARGIN))
+  if x ~= r.x or y ~= r.y then
+    w:breakAnchors()
+    w:setPosition({ x = x, y = y })
+  end
+end
+
+-- the window at the share of the screen (share_logic.lua). Returns true when its size changed. w.chaosShare = {
+-- designed = the size it had at its first opening, applied = the grown size or nil, off = true once anyone else set
+-- its size, why = why the last growth was not kept (read by the tests) }.
+local function shareSize(w)
+  if fitting or not alive(w) or not topLevel(w) or isMobile() or KEEP_PLACE[w:getId()] then return false end
+  local share = S.shareOf(w:getId())
+  if not share then return false end
+  local rec = w.chaosShare
+  if rec and rec.off then return false end
+  local now = { width = w:getWidth(), height = w:getHeight() }
+  if now.width <= 0 or now.height <= 0 then return false end   -- before its first layout
+  if not rec then
+    if handSized(w) then
+      w.chaosShare = { off = true }
+      return false
+    end
+    rec = { designed = now }
+    w.chaosShare = rec
+  elseif not S.ours(now, { designed = rec.designed, applied = rec.applied, fitted = w.chaosFit and w.chaosFit.fitted }) then
+    rec.off = true
+    return false
+  end
+  local want = shareTarget(w, rec, share)
+  local d = rec.designed
+  if want.width == d.width and want.height == d.height then
+    if not rec.applied then return false end   -- as before: the designed size, the fit rule's height kept
+  elseif rec.applied and want.width == rec.applied.width and want.height == rec.applied.height
+      and now.width == want.width and now.height == want.height then
+    fitting = true
+    keepOnScreen(w)   -- the same size at a place of its own
+    fitting = false
+    return false
+  end
+  fitting = true
+  restoreFit(w)
+  setSize(w, d)
+  rec.applied, rec.why = nil, nil
+  if want.width ~= d.width or want.height ~= d.height then
+    settle(w)
+    local before = collect(w)
+    local winBefore = rectOf(w)
+    setSize(w, want)
+    settle(w)
+    local after = collect(w)
+    local final = d
+    if sameWidgets(before, after) then
+      -- an axis where no list took the room keeps its designed size
+      local g = S.grows(before, after, want.width - d.width, want.height - d.height)
+      final = { width = g.width and want.width or d.width, height = g.height and want.height or d.height }
+      if not g.width and not g.height then rec.why = 'no list grows with the window' end
+    else
+      rec.why = 'the widgets changed'
+    end
+    if final.width ~= want.width or final.height ~= want.height then
+      setSize(w, final)
+      settle(w)
+      after = collect(w)
+    end
+    if final.width ~= d.width or final.height ~= d.height then
+      local ok, why = false, 'the widgets changed'
+      if sameWidgets(before, after) then ok, why = S.verify(before, after, winBefore, rectOf(w)) end
+      if ok then
+        rec.applied = final
+      else
+        rec.why = why
+        setSize(w, d)
+        settle(w)
+      end
+    end
+    if rec.applied then keepOnScreen(w) end
+  end
+  fitting = false
+  local changed = w:getWidth() ~= now.width or w:getHeight() ~= now.height
+  if changed then w.chaosShareMoved = true end
+  return changed
+end
+
 -- the corner ornaments of a window that stand out of its frame (client_chaos_theme: &chaosOrnate, &chaosOrnInset): the
 -- window is placed with room for them (placed flush to the edge, game_offsets lost them at 960 x 540; where no room is
 -- left, ChaosTheme.ornamentOverhang draws them in)
@@ -424,21 +560,25 @@ local function centreNow(w)
   w.chaosCentreQueued = nil
   if fitting or not alive(w) or w.chaosCentreDone or KEEP_PLACE[w:getId()] then return end
   if not w:isVisible() or not topLevel(w) or isMobile() then return end
+  local shared = shareSize(w)
   local refit = fitHeight(w)
+  if w.chaosShareMoved then shared, w.chaosShareMoved = true, nil end
   if w.chaosMoved then return end
   local info = screenInfo()
   if not info then return end
   local r = w:getRect()
   info.pos, info.size = { x = r.x, y = r.y }, { width = r.width, height = r.height }
-  info.replace = refit or w.chaosPlaced == true
+  info.replace = refit or shared or w.chaosPlaced == true
   info.inset = ornInset(w)
   -- made lower to clear the hotbar: it stays above it (else it was placed over the hotbar to spare the portrait)
+  -- (O952) grown by the share to the room above the hotbar: the same
   local st = w.chaosFit
-  if st and info.hudTop and st.fitted <= info.hudTop - (info.barBottom or info.root.y) - 2 * F.MARGIN then
+  local held = st and st.fitted or (w.chaosShare and w.chaosShare.applied and r.height)
+  if held and info.hudTop and held <= info.hudTop - (info.barBottom or info.root.y) - 2 * F.MARGIN then
     info.clearBottom = info.hudTop - F.MARGIN
     -- made lower to stand under the character plate: it opens under it (F.clearTop)
     local ct = F.clearTop(r.width, info.root.width, info.plate, info.minimap)
-    if ct and st.fitted <= info.hudTop - ct - 2 * F.MARGIN then info.clearTop = ct + F.MARGIN end
+    if ct and held <= info.hudTop - ct - 2 * F.MARGIN then info.clearTop = ct + F.MARGIN end
   end
   if not info.clearBottom then
     -- too wide to stand beside the plate, low enough to keep under it: from under the plate to the screen's bottom
@@ -612,6 +752,7 @@ local function hook_onVisibilityChange(self, visible)
   if visible and alive(self) and not topLevel(self) then widgetShown(self) end
   if visible then
     if alive(self) and topLevel(self) then
+      shareSize(self)
       fitHeight(self)
       -- opened from the menu while another window is open: on top of it, not behind (the focus raised it only when
       -- the module asked for the focus); the toasts stay above it
@@ -703,6 +844,20 @@ local function uninstall()
   if rootHooked and disconnect then pcall(disconnect, rootHooked, { onGeometryChange = onRootGeometry }) end
   rootHooked = nil
   installed = false
+end
+
+-- Options > Interface "Window size" (base patch 0247): 1 automatic, 2 fixed. The open windows take it at once.
+function onOption(name, value)
+  if name ~= 'windowSize' then return end
+  shareMode = S.mode(value)
+  if not installed then return end
+  local root = g_ui.getRootWidget()
+  for _, w in ipairs(root and root:getChildren() or {}) do
+    if alive(w) and w:getClassName() == 'UIWindow' and w:isVisible() and w.chaosShare then
+      w.chaosCentreDone = nil
+      centreNow(w)
+    end
+  end
 end
 
 function init()

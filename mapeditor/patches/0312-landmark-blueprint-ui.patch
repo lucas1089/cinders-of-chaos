@@ -1,0 +1,1338 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index d429266..bbacd69 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -246,6 +246,8 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderslayout.cpp
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cinderstown.cpp
++    editor/map/mapview_cindersblueprint.cpp
++    editor/map/mapview_cindersblueprint_p.h
+     editor/map/mapview_cindersquest.cpp
+     editor/map/mapview_cinderswaterfall.cpp
+     editor/map/mapview_cindersbackups.cpp
+@@ -347,6 +349,8 @@ add_executable(DewralMapEditor
+     editor/core/cinderslayout.h
+     editor/core/cindersholefill.h
+     editor/core/cinderstown.h
++    editor/core/cinderslandmark.h
++    editor/core/cindersblueprint.h
+     editor/core/cindersdungeon.h
+     editor/core/cindersquestgen.h
+     editor/core/cinderswaterfall.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 87437a7..dbc7bbd 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -121,6 +121,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersPlateauDialog.qml
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersTownDialog.qml
++    editor/qml/dialogs/CindersBlueprintDialog.qml
+     editor/qml/dialogs/CindersQuestDialog.qml
+     editor/qml/dialogs/CindersWaterfallDialog.qml
+     editor/qml/dialogs/CindersBackupsDialog.qml
+@@ -258,6 +259,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersPlateauDialogTool.qml
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersTownDialogTool.qml
++    editor/qml/tools/CindersBlueprintDialogTool.qml
+     editor/qml/tools/CindersQuestDialogTool.qml
+     editor/qml/tools/CindersWaterfallDialogTool.qml
+     editor/qml/tools/CindersBackupsDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index bb0810e..6962938 100644
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -189,6 +189,8 @@ inline const std::vector<Row> &rows()
+         {Kind::Sep, "", "tools_generate", "", ""},
+         {Kind::Item, "scenario_panel", "tools_generate", "Scenario Panel...", "Painel de cenário..."},
+         {Kind::Item, "cave_hunt", "tools_generate", "Cave hunt...", "Caverna..."},
++        {Kind::Item, "landmark_structure", "tools_generate", "Landmark structure...", "Estrutura marcante..."},
++        {Kind::Item, "building_blueprints", "tools_generate", "Building blueprints...", "Plantas de prédios..."},
+         {Kind::Item, "import_map_here", "tools_generate", "Import map into this map...", "Importar mapa neste mapa..."},
+ 
+         // Tools > Hunts
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index 63a58ab..78d97a3 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -99,6 +99,8 @@ const Command commands[] = {
+     {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
+     {"waterfall_tool", "Waterfall", "Tools", "", "editor"},
++    {"landmark_structure", "Landmark structure", "Tools", "", "editor"},
++    {"building_blueprints", "Building blueprints", "Tools", "", "editor"},
+     {"generate_with_mountain", "Generate with mountain", "Tools", "", "editor"},
+     {"design_borders", "Design Borders without Ground", "Tools", "Shift+B", "editor"},
+     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index d9f7963..19c949b 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1553,6 +1553,19 @@ public:
+     Q_INVOKABLE QVariantMap cindersTownPreview(const QVariantMap &form);
+     Q_INVOKABLE QVariantMap cindersTownConfirm();
+     Q_INVOKABLE void cindersTownCancel();
++    // Cinders of Chaos (O957): Landmark structures (editor/core/cinderslandmark.h) in the town builder dialog, laid by
++    // cindersTownConfirm(); building blueprints (editor/core/cindersblueprint.h) kept as <map>.blueprints/<kind>.json
++    // and read by the town builder in place of its built-in layouts
++    Q_INVOKABLE QVariantMap cindersLandmarkTexts() const;
++    Q_INVOKABLE QVariantMap cindersBlueprintTexts() const;
++    Q_INVOKABLE QVariantMap cindersBlueprintLoad(const QString &kind);
++    Q_INVOKABLE QVariantMap cindersBlueprintValidate(const QString &json);
++    Q_INVOKABLE QVariantMap cindersBlueprintSave(const QString &json);
++    Q_INVOKABLE QVariantMap cindersBlueprintDelete(const QString &kind);
++    Q_INVOKABLE QString cindersBlueprintBuiltIn(const QString &kind, int w, int h, int seed);
++    Q_INVOKABLE QString cindersBlueprintRotate(const QString &json, int quarters);
++    Q_INVOKABLE QVariantMap cindersBlueprintFromSelection(const QString &kind);
++    Q_INVOKABLE QString cindersBlueprintItemName(int id) const;
+     // Cinders of Chaos (O941): Quest and lore (editor/core/cindersquestgen.h) for the selection's box or a hunt zone: a
+     // preview of the outline first, then the sign, the book and the notes in one undo step and <map>.quests/<key>.lua
+     Q_INVOKABLE QVariantMap cindersQuestTexts() const;
+diff --git a/editor/map/mapview_cindersblueprint.cpp b/editor/map/mapview_cindersblueprint.cpp
+new file mode 100644
+index 0000000..788f47c
+--- /dev/null
++++ b/editor/map/mapview_cindersblueprint.cpp
+@@ -0,0 +1,317 @@
++// Cinders of Chaos (O957): Tools > Generate > "Building blueprints...": a grid editor of the town builder's depot,
++// temple, shop, house and park blueprints (editor/core/cindersblueprint.h). The dialog keeps the blueprint as JSON text;
++// these calls read it from and write it to <map>.blueprints/<kind>.json, validate it (door on the edge, every walkable
++// cell reached from the door, inside the footprint, a closed outline), turn it, start it from the built-in layout or
++// from the selection on this floor, and name its items. The town builder reads the folder (mapview_cinderstown.cpp).
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "mapview_cindersblueprint_p.h"
++
++#include "otbreader.h"
++
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QSaveFile>
++#include <QVariantList>
++#include <algorithm>
++
++namespace bpc = cinders_blueprint;
++
++namespace cinders_blueprint_ui {
++
++QString folder(const QString &mapPath)
++{
++    if (mapPath.isEmpty()) return QString();
++    const QFileInfo info(mapPath);
++    return info.dir().filePath(info.completeBaseName() + QString::fromStdString(bpc::dirSuffix()));
++}
++
++bpc::Blocks blocks(const OtbReader *otb)
++{
++    if (!otb) return bpc::kitBlocks();
++    return [otb](int id) { return otb->isUnpassableForServerId(id) || otb->blocksPathForServerId(id); };
++}
++
++bpc::Turn turn(const OtbReader *otb)
++{
++    const bpc::Turn kit = bpc::kitTurn();
++    return [otb, kit](int id) {
++        const int k = kit(id);
++        if (k != id || !otb) return k;
++        const int r = otb->rotateToForServerId(id);
++        return r > 0 ? r : id;
++    };
++}
++
++bpc::Library load(const QString &mapPath, QStringList *notes)
++{
++    bpc::Library lib;
++    const QString dir = folder(mapPath);
++    if (dir.isEmpty()) return lib;
++    for (int k = 0; k < bpc::kKinds; ++k) {
++        const bpc::Kind kind = static_cast<bpc::Kind>(k);
++        QFile f(QDir(dir).filePath(QString::fromStdString(bpc::fileName(kind))));
++        if (!f.exists()) continue;
++        if (!f.open(QIODevice::ReadOnly)) {
++            if (notes) notes->append(QStringLiteral("%1 does not open (não abre)").arg(f.fileName()));
++            continue;
++        }
++        bpc::Blueprint b;
++        std::string en, pt;
++        if (!bpc::fromJson(f.readAll().toStdString(), b, en, pt) || b.kind != kind) {
++            if (notes) notes->append(QStringLiteral("%1: %2 (%3)").arg(QFileInfo(f.fileName()).fileName(), QString::fromStdString(en), QString::fromStdString(pt)));
++            continue;
++        }
++        lib.put(b);
++    }
++    return lib;
++}
++
++} // namespace cinders_blueprint_ui
++
++namespace {
++
++namespace bui = cinders_blueprint_ui;
++
++bool kindOf(const QString &key, bpc::Kind &out) { return bpc::kindOf(key.toStdString(), out); }
++
++QVariantMap reportMap(const bpc::Report &r)
++{
++    QVariantList problems;
++    for (const bpc::Problem &p : r.problems)
++        problems.push_back(QVariantMap{{QStringLiteral("error"), p.error},
++                                       {QStringLiteral("code"), QString::fromStdString(p.code)},
++                                       {QStringLiteral("text"), QString::fromStdString(p.en) + QStringLiteral(" (") + QString::fromStdString(p.pt) + QStringLiteral(")")},
++                                       {QStringLiteral("x"), p.x},
++                                       {QStringLiteral("y"), p.y}});
++    QVariantList reached;
++    for (uint8_t v : r.reachedCells) reached.push_back(v != 0);
++    return {{QStringLiteral("ok"), r.ok},
++            {QStringLiteral("errors"), r.errors},
++            {QStringLiteral("warnings"), r.warnings},
++            {QStringLiteral("walkable"), r.walkable},
++            {QStringLiteral("reached"), r.reached},
++            {QStringLiteral("reachedCells"), reached},
++            {QStringLiteral("problems"), problems}};
++}
++
++} // namespace
++
++// {menu, kinds: [{key, en, pt}], folder, minSide, maxSide, maxLayer, exists: {kind: bool}}
++QVariantMap MapView::cindersBlueprintTexts() const
++{
++    QVariantList kinds;
++    QVariantMap exists;
++    const QString dir = bui::folder(m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString());
++    for (int k = 0; k < bpc::kKinds; ++k) {
++        const bpc::Kind kind = static_cast<bpc::Kind>(k);
++        const auto l = bpc::kindLabel(kind);
++        const QString key = QString::fromLatin1(bpc::kindKey(kind));
++        kinds.push_back(QVariantMap{{QStringLiteral("key"), key}, {QStringLiteral("en"), QString::fromUtf8(l.en)}, {QStringLiteral("pt"), QString::fromUtf8(l.pt)}});
++        exists.insert(key, !dir.isEmpty() && QFileInfo::exists(QDir(dir).filePath(QString::fromStdString(bpc::fileName(kind)))));
++    }
++    return {{QStringLiteral("menu"), cindersBoth(bpc::menuLabel())},
++            {QStringLiteral("kinds"), kinds},
++            {QStringLiteral("folder"), dir},
++            {QStringLiteral("exists"), exists},
++            {QStringLiteral("minSide"), bpc::kMinSide},
++            {QStringLiteral("maxSide"), bpc::kMaxSide},
++            {QStringLiteral("maxLayer"), bpc::kMaxLayer}};
++}
++
++// the saved blueprint of a kind, else the built-in layout: {success, exists, json, path, error}
++QVariantMap MapView::cindersBlueprintLoad(const QString &kindKey)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    bpc::Kind kind;
++    if (!kindOf(kindKey, kind)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("unknown kind (tipo desconhecido)"));
++        return result;
++    }
++    const QString dir = bui::folder(m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString());
++    const QString path = dir.isEmpty() ? QString() : QDir(dir).filePath(QString::fromStdString(bpc::fileName(kind)));
++    result.insert(QStringLiteral("path"), path);
++    QFile f(path);
++    if (!path.isEmpty() && f.exists() && f.open(QIODevice::ReadOnly)) {
++        bpc::Blueprint b;
++        std::string en, pt;
++        if (bpc::fromJson(f.readAll().toStdString(), b, en, pt) && b.kind == kind) {
++            result.insert(QStringLiteral("success"), true);
++            result.insert(QStringLiteral("exists"), true);
++            result.insert(QStringLiteral("json"), QString::fromStdString(bpc::toJson(b)));
++            return result;
++        }
++        result.insert(QStringLiteral("error"), QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")"));
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("exists"), false);
++    result.insert(QStringLiteral("json"), cindersBlueprintBuiltIn(kindKey, 11, 9, 1));
++    return result;
++}
++
++QVariantMap MapView::cindersBlueprintValidate(const QString &json)
++{
++    bpc::Blueprint b;
++    std::string en, pt;
++    if (!bpc::fromJson(json.toStdString(), b, en, pt)) {
++        return {{QStringLiteral("ok"), false},
++                {QStringLiteral("errors"), 1},
++                {QStringLiteral("warnings"), 0},
++                {QStringLiteral("problems"), QVariantList{QVariantMap{{QStringLiteral("error"), true},
++                                                                     {QStringLiteral("code"), QStringLiteral("json")},
++                                                                     {QStringLiteral("text"), QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")")},
++                                                                     {QStringLiteral("x"), -1},
++                                                                     {QStringLiteral("y"), -1}}}}};
++    }
++    return reportMap(bpc::validate(b, bui::blocks(m_otb)));
++}
++
++// written when it has no error (warnings stay): {success, path, log, report}
++QVariantMap MapView::cindersBlueprintSave(const QString &json)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString title = cindersBoth(bpc::menuLabel());
++    bpc::Blueprint b;
++    std::string en, pt;
++    if (!bpc::fromJson(json.toStdString(), b, en, pt)) {
++        result.insert(QStringLiteral("error"), QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")"));
++        return result;
++    }
++    const bpc::Report r = bpc::validate(b, bui::blocks(m_otb));
++    result.insert(QStringLiteral("report"), reportMap(r));
++    if (!r.ok) {
++        for (const bpc::Problem &p : r.problems)
++            if (p.error) {
++                result.insert(QStringLiteral("error"), QString::fromStdString(p.en) + QStringLiteral(" (") + QString::fromStdString(p.pt) + QStringLiteral(")"));
++                break;
++            }
++        return result;
++    }
++    const QString dir = bui::folder(m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString());
++    if (dir.isEmpty() || !QDir().mkpath(dir)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("save the map first: the blueprints go beside it (salve o mapa primeiro)"));
++        return result;
++    }
++    const QString path = QDir(dir).filePath(QString::fromStdString(bpc::fileName(b.kind)));
++    QSaveFile f(path);
++    if (!f.open(QIODevice::WriteOnly) || f.write(QByteArray::fromStdString(bpc::toJson(b))) < 0 || !f.commit()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("%1 cannot be written (não pode ser gravado)").arg(path));
++        return result;
++    }
++    const QString log = title + QStringLiteral(": %1 saved, %2 x %3, %4 of %5 walkable cells reached, %6 warnings (salvo)")
++                                    .arg(QFileInfo(path).fileName())
++                                    .arg(b.w)
++                                    .arg(b.h)
++                                    .arg(r.reached)
++                                    .arg(r.walkable)
++                                    .arg(r.warnings);
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("path"), path);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++QVariantMap MapView::cindersBlueprintDelete(const QString &kindKey)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    bpc::Kind kind;
++    const QString dir = bui::folder(m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString());
++    if (!kindOf(kindKey, kind) || dir.isEmpty()) return result;
++    const QString path = QDir(dir).filePath(QString::fromStdString(bpc::fileName(kind)));
++    if (QFile::exists(path) && !QFile::remove(path)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("%1 cannot be removed (não pode ser removido)").arg(path));
++        return result;
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), QStringLiteral("%1: the built-in layout is back (o layout padrão volta)").arg(cindersBoth(bpc::kindLabel(kind))));
++    return result;
++}
++
++QString MapView::cindersBlueprintBuiltIn(const QString &kindKey, int w, int h, int seed)
++{
++    bpc::Kind kind;
++    if (!kindOf(kindKey, kind)) kind = bpc::Kind::House;
++    cinders_town::Kit kit;
++    kit.house = cindersHouseKit();
++    return QString::fromStdString(bpc::toJson(bpc::builtIn(kind, w, h, static_cast<uint32_t>(std::max(1, seed)), kit)));
++}
++
++QString MapView::cindersBlueprintRotate(const QString &json, int quarters)
++{
++    bpc::Blueprint b;
++    std::string en, pt;
++    if (!bpc::fromJson(json.toStdString(), b, en, pt)) return json;
++    return QString::fromStdString(bpc::toJson(bpc::rotate(b, quarters, bui::turn(m_otb))));
++}
++
++// the selection's box on this floor as a blueprint of the kind: the first ground of a tile, its other items by layer,
++// the protection zone flag; the door is the first walkable edge cell (not a corner) that holds a door item, else the
++// middle of the south edge. {success, json, error}
++QVariantMap MapView::cindersBlueprintFromSelection(const QString &kindKey)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    bpc::Kind kind;
++    if (!kindOf(kindKey, kind) || !m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), QStringLiteral("Load a map first (abra um mapa)."));
++        return result;
++    }
++    const int z = m_navigationController.floor();
++    int x0, y0, x1, y1;
++    if (!cindersSelectionBox(z, x0, y0, x1, y1)) {
++        result.insert(QStringLiteral("error"), QStringLiteral("select the building on this floor first (selecione o prédio neste andar)."));
++        return result;
++    }
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w < bpc::kMinSide || h < bpc::kMinSide || w > bpc::kMaxSide || h > bpc::kMaxSide) {
++        result.insert(QStringLiteral("error"), QStringLiteral("the selection is %1 x %2; a blueprint is 3 to 48 a side (a planta tem de 3 a 48 por lado).").arg(w).arg(h));
++        return result;
++    }
++    bpc::Blueprint b = bpc::blank(kind, w, h);
++    const bpc::Blocks blocks = bui::blocks(m_otb);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const OtbmTile *tile = m_otbm->tileAt(x0 + x, y0 + y, z);
++                if (!tile) continue;
++                bpc::Cell &c = b.at(x, y);
++                int layer = 1;
++                for (const OtbmMapItem &it : tile->items) {
++                    if (it.is_ground && c.ground == 0) {
++                        c.ground = static_cast<int>(it.server_id);
++                        continue;
++                    }
++                    if (layer <= bpc::kMaxLayer) bpc::setItem(c, layer++, static_cast<int>(it.server_id));
++                }
++                c.pz = (m_otbm->tileFlags(x0 + x, y0 + y, z) & 0x1u) != 0;
++            }
++    }
++    bool found = false;
++    for (int y = 0; y < h && !found; ++y)
++        for (int x = 0; x < w && !found; ++x) {
++            const bool edge = x == 0 || y == 0 || x == w - 1 || y == h - 1;
++            const bool corner = (x == 0 || x == w - 1) && (y == 0 || y == h - 1);
++            if (!edge || corner || !bpc::walkable(b.at(x, y), blocks)) continue;
++            for (const bpc::Item &it : b.at(x, y).items)
++                if (m_otb && m_otb->typeForServerId(it.id) == QStringLiteral("door")) {
++                    b.doorX = x;
++                    b.doorY = y;
++                    found = true;
++                    break;
++                }
++        }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("json"), QString::fromStdString(bpc::toJson(b)));
++    result.insert(QStringLiteral("log"), QStringLiteral("%1 x %2 taken from the selection%3 (tirado da seleção)").arg(w).arg(h).arg(found ? QString() : QStringLiteral("; no door item on the edge, the door is the south middle")));
++    return result;
++}
++
++QString MapView::cindersBlueprintItemName(int id) const
++{
++    if (id <= 0) return QString();
++    const QString name = m_otb ? m_otb->nameForServerId(id) : QString();
++    return name.isEmpty() ? QStringLiteral("#%1").arg(id) : QStringLiteral("%1 #%2").arg(name).arg(id);
++}
+diff --git a/editor/map/mapview_cindersblueprint_p.h b/editor/map/mapview_cindersblueprint_p.h
+new file mode 100644
+index 0000000..fb0f5bf
+--- /dev/null
++++ b/editor/map/mapview_cindersblueprint_p.h
+@@ -0,0 +1,23 @@
++// Cinders of Chaos (O957): the blueprint library beside the map (<map>.blueprints/<kind>.json) and the item rules of
++// items.otb for editor/core/cindersblueprint.h, shared by the blueprint dialog and the town builder.
++#pragma once
++
++#include "cindersblueprint.h"
++
++#include <QString>
++#include <QStringList>
++
++class OtbReader;
++
++namespace cinders_blueprint_ui {
++
++// the folder of the blueprints of a map ("" when the map has no file yet)
++QString folder(const QString &mapPath);
++// an item blocks the way: items.otb when loaded, else the town kit's walls and furniture
++cinders_blueprint::Blocks blocks(const OtbReader *otb);
++// an item turned a quarter clockwise: the town kit's pairs, else items.otb's rotate-to
++cinders_blueprint::Turn turn(const OtbReader *otb);
++// the blueprints of the map's folder; a file that does not read is named in notes
++cinders_blueprint::Library load(const QString &mapPath, QStringList *notes);
++
++} // namespace cinders_blueprint_ui
+diff --git a/editor/map/mapview_cinderstown.cpp b/editor/map/mapview_cinderstown.cpp
+index df5dbbb..1ead594 100644
+--- a/editor/map/mapview_cinderstown.cpp
++++ b/editor/map/mapview_cinderstown.cpp
+@@ -9,11 +9,18 @@
+ // chambers, drunkard-walk catacombs, hybrid rooms and caves. Locked and house tiles stay as they are; the rest of the
+ // box becomes rock with the dungeon cut in it. Every walkable tile is reached from the entrance; the stairs follow the
+ // area planner's stair brush, with the stairs ground one floor up.
++// Landmark structures (O957, editor/core/cinderslandmark.h): named buildings (cathedral, arena, citadel, cloister,
++// colonnade, observatory, ritual hall, frost citadel, forge, desert temple, ruined castle, crypt) laid the same way,
++// their stairs by the same rule. Building blueprints (O957, editor/core/cindersblueprint.h) of <map>.blueprints take
++// the place of the town builder's own depot, temple, shop, house and park layouts when the dialog asks for them.
+ #include "mapview.h"
+ #include "mapview_p.h"
+ #include "mapview_cinders_p.h"
++#include "mapview_cindersblueprint_p.h"
+ 
++#include "cindersblueprint.h"
+ #include "cindersdungeon.h"
++#include "cinderslandmark.h"
+ #include "cinderstown.h"
+ 
+ #include <QSet>
+@@ -26,6 +33,8 @@
+ namespace ctw = cinders_town;
+ namespace cdg = cinders_dungeon;
+ namespace hp = cinders_houseprompt;
++namespace clm = cinders_landmark;
++namespace cbp = cinders_blueprint;
+ 
+ namespace {
+ 
+@@ -35,6 +44,7 @@ constexpr uint32_t kPzFlag = 0x1u; // the protection zone bit of a tile's flags
+ struct TownRun {
+     bool ready = false;
+     bool dungeon = false;
++    bool landmark = false;
+     int x0 = 0, y0 = 0, z = 7;
+     uint32_t seed = 1;
+     bool setTemple = false;
+@@ -42,6 +52,9 @@ struct TownRun {
+     ctw::Kit townKit;
+     cdg::Plan dun;
+     cdg::Kit dunKit;
++    clm::Plan lmk;
++    clm::Kit lmKit;
++    cbp::Overlay blueprints; // the town's cells laid from blueprints (empty: none)
+ };
+ 
+ std::map<const MapView *, TownRun> &townRuns()
+@@ -82,6 +95,26 @@ uint32_t dungeonMark(uint8_t kind)
+     }
+ }
+ 
++uint32_t landmarkMark(uint8_t role)
++{
++    switch (role) {
++    case clm::Keep: return 0;
++    case clm::Floor: return 0x70d0d0d0u;
++    case clm::Accent: return 0x70e0c060u;
++    case clm::Yard: return 0x5040a040u;
++    case clm::Wall: return 0x90505050u;
++    case clm::Door:
++    case clm::Opening: return 0xa0ff9020u;
++    case clm::Stairs: return 0xb040ff60u;
++    case clm::Pool: return 0x904060ffu;
++    case clm::Rubble: return 0x70a08060u;
++    case clm::Altar:
++    case clm::Statue:
++    case clm::Throne: return 0xb0ffe030u;
++    default: return 0x9080c0ffu; // pillars, benches, shelves, braziers, props
++    }
++}
++
+ QString both(const std::string &en, const std::string &pt) { return QString::fromStdString(en) + QStringLiteral(" (") + QString::fromStdString(pt) + QStringLiteral(")"); }
+ 
+ } // namespace
+@@ -116,13 +149,47 @@ QVariantMap MapView::cindersTownTexts() const
+             {QStringLiteral("townMax"), ctw::kMaxSide}};
+ }
+ 
+-// form: mode ("town" | "dungeon"), seed, and the options of the kind or style. {success, error, log, tiles}
++// the words of the landmark page: shapes with their least size, themes, wall sets (English and pt-BR)
++QVariantMap MapView::cindersLandmarkTexts() const
++{
++    QVariantList shapes, themes, walls;
++    for (int s = 0; s < clm::kShapes; ++s) {
++        const clm::Shape shape = static_cast<clm::Shape>(s);
++        const auto l = clm::shapeLabel(shape);
++        const auto m = clm::minSize(shape);
++        shapes.push_back(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(clm::shapeKey(shape))},
++                                     {QStringLiteral("en"), QString::fromUtf8(l.en)},
++                                     {QStringLiteral("pt"), QString::fromUtf8(l.pt)},
++                                     {QStringLiteral("minW"), m.first},
++                                     {QStringLiteral("minH"), m.second}});
++    }
++    for (int t = 0; t < clm::kThemes; ++t) {
++        const clm::Theme th = clm::theme(t);
++        themes.push_back(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(th.key)},
++                                     {QStringLiteral("en"), QString::fromUtf8(th.label.en)},
++                                     {QStringLiteral("pt"), QString::fromUtf8(th.label.pt)}});
++    }
++    for (int w = 0; w < clm::kWallSets; ++w) {
++        const clm::WallSet ws = clm::wallSet(w);
++        walls.push_back(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(ws.key)},
++                                    {QStringLiteral("en"), QString::fromUtf8(ws.label.en)},
++                                    {QStringLiteral("pt"), QString::fromUtf8(ws.label.pt)}});
++    }
++    return {{QStringLiteral("menu"), cindersBoth(clm::menuLabel())},
++            {QStringLiteral("shapes"), shapes},
++            {QStringLiteral("themes"), themes},
++            {QStringLiteral("walls"), walls},
++            {QStringLiteral("maxSide"), clm::kMaxSide}};
++}
++
++// form: mode ("town" | "dungeon" | "landmark"), seed, and the options of the kind, style or shape. {success, error, log, tiles}
+ QVariantMap MapView::cindersTownPreview(const QVariantMap &form)
+ {
+     QVariantMap result{{QStringLiteral("success"), false}};
+     TownRun &run = townRuns()[this];
+     const bool dungeon = form.value(QStringLiteral("mode")).toString() == QStringLiteral("dungeon");
+-    const QString title = dungeon ? cindersBoth(cdg::menuLabel()) : cindersBoth(ctw::menuLabel());
++    const bool landmark = form.value(QStringLiteral("mode")).toString() == QStringLiteral("landmark");
++    const QString title = dungeon ? cindersBoth(cdg::menuLabel()) : landmark ? cindersBoth(clm::menuLabel()) : cindersBoth(ctw::menuLabel());
+     auto fail = [&](const QString &why) {
+         run.ready = false;
+         cindersDropMarks("town");
+@@ -181,6 +248,42 @@ QVariantMap MapView::cindersTownPreview(const QVariantMap &form)
+         for (const std::string &n : p.notes) log += QStringLiteral("; ") + QString::fromStdString(n);
+         run.dun = std::move(p);
+         run.dunKit = cdg::Kit();
++    } else if (landmark) {
++        if (kept > 0)
++            return fail(QStringLiteral("%1 tiles of the box are locked or house tiles; a landmark lays the whole box "
++                                       "(%1 pisos da área estão travados ou são de casa).").arg(kept));
++        clm::Options o;
++        o.shape = static_cast<clm::Shape>(std::clamp(form.value(QStringLiteral("shape"), 0).toInt(), 0, clm::kShapes - 1));
++        o.seed = seed;
++        const QString door = form.value(QStringLiteral("door"), QStringLiteral("s")).toString();
++        o.door = door.isEmpty() ? 's' : door.at(0).toLatin1();
++        o.theme = std::clamp(form.value(QStringLiteral("theme"), -1).toInt(), -1, clm::kThemes - 1);
++        o.wallSet = std::clamp(form.value(QStringLiteral("wallSet"), -1).toInt(), -1, clm::kWallSets - 1);
++        o.props = form.value(QStringLiteral("props"), true).toBool();
++        o.torches = form.value(QStringLiteral("torches"), true).toBool();
++        o.stairs = form.value(QStringLiteral("stairs"), true).toBool();
++        o.ruin = std::clamp(form.value(QStringLiteral("ruin"), 30).toInt(), 0, 60);
++        clm::Plan p = clm::build(w, h, o);
++        if (!p.ok) return fail(both(p.errEn, p.errPt) + QStringLiteral("."));
++        clm::Kit kit = clm::kitOf(p);
++        // a ground brush of ours by name in place of the theme's floor, accent or yard
++        auto brush = [&](const char *key, int &id) {
++            const QString name = form.value(QString::fromLatin1(key)).toString();
++            if (name.isEmpty() || !st.groundsLoaded) return;
++            const int g = st.grounds.find(name.toStdString());
++            if (g >= 0 && st.grounds.grounds[static_cast<size_t>(g)].lookId() > 0) id = st.grounds.grounds[static_cast<size_t>(g)].lookId();
++        };
++        brush("floorBrush", kit.theme.floor);
++        brush("accentBrush", kit.theme.accent);
++        brush("yardBrush", kit.theme.yard);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) argb[static_cast<size_t>(y) * w + x] = landmarkMark(p.at(x, y).role);
++        tiles = p.walkable;
++        log = title + QStringLiteral(" preview: ") + QString::fromStdString(clm::summary(p, false)) + QStringLiteral(" (")
++              + QString::fromStdString(clm::summary(p, true)) + QStringLiteral(")");
++        for (const std::string &n : p.notes) log += QStringLiteral("; ") + QString::fromStdString(n);
++        run.lmk = std::move(p);
++        run.lmKit = kit;
+     } else {
+         if (kept > 0)
+             return fail(QStringLiteral("%1 tiles of the box are locked or house tiles; a town builder lays the whole box "
+@@ -202,18 +305,39 @@ QVariantMap MapView::cindersTownPreview(const QVariantMap &form)
+         kit.house = cindersHouseKit();
+         ctw::Plan p = ctw::build(w, h, o, kit);
+         if (!p.ok) return fail(both(p.errEn, p.errPt) + QStringLiteral("."));
++        // the map's blueprints in place of the built-in layouts (O957)
++        run.blueprints = cbp::Overlay();
++        QStringList bpNotes;
++        if (form.value(QStringLiteral("blueprints"), true).toBool()) {
++            const cbp::Library lib = cinders_blueprint_ui::load(m_otbm->filePath(), &bpNotes);
++            if (!lib.empty()) {
++                run.blueprints = cbp::apply(p, lib, cinders_blueprint_ui::blocks(m_otb), cinders_blueprint_ui::turn(m_otb), seed);
++                for (const std::string &n : run.blueprints.notes) bpNotes << QString::fromStdString(n);
++            }
++        }
++        const bool hasBp = !run.blueprints.mode.empty();
+         for (int y = 0; y < h; ++y)
+-            for (int x = 0; x < w; ++x) argb[static_cast<size_t>(y) * w + x] = p.at(x, y).house >= 0 ? 0x9040a0ffu : townMark(p.at(x, y).role);
++            for (int x = 0; x < w; ++x) {
++                uint32_t c = p.at(x, y).house >= 0 ? 0x9040a0ffu : townMark(p.at(x, y).role);
++                if (hasBp && run.blueprints.at(x, y) == cbp::FromBlueprint && p.at(x, y).house < 0) c = 0x90c060ffu;
++                if (hasBp && run.blueprints.at(x, y) == cbp::Untouched) c = 0;
++                argb[static_cast<size_t>(y) * w + x] = c;
++            }
+         tiles = p.walkable;
+         log = title + QStringLiteral(" preview: ") + QString::fromStdString(ctw::summary(p, false)) + QStringLiteral(" (")
+               + QString::fromStdString(ctw::summary(p, true)) + QStringLiteral(")");
+         for (const std::string &n : p.notes) log += QStringLiteral("; ") + QString::fromStdString(n);
++        if (hasBp)
++            log += QStringLiteral("; ") + QString::fromStdString(cbp::summary(run.blueprints, false)) + QStringLiteral(" (")
++                   + QString::fromStdString(cbp::summary(run.blueprints, true)) + QStringLiteral(")");
++        for (const QString &n : bpNotes) log += QStringLiteral("; ") + n;
+         run.town = std::move(p);
+         run.townKit = kit;
+         run.setTemple = form.value(QStringLiteral("setTemple"), false).toBool();
+     }
+     cindersSetMarks("town", x0, y0, z, w, h, std::move(argb));
+     run.dungeon = dungeon;
++    run.landmark = landmark;
+     run.x0 = x0;
+     run.y0 = y0;
+     run.z = z;
+@@ -231,7 +355,7 @@ QVariantMap MapView::cindersTownConfirm()
+ {
+     QVariantMap result{{QStringLiteral("success"), false}};
+     TownRun &run = townRuns()[this];
+-    const QString title = run.dungeon ? cindersBoth(cdg::menuLabel()) : cindersBoth(ctw::menuLabel());
++    const QString title = run.dungeon ? cindersBoth(cdg::menuLabel()) : run.landmark ? cindersBoth(clm::menuLabel()) : cindersBoth(ctw::menuLabel());
+     if (!run.ready || !m_otbm || !m_otbm->isLoaded()) {
+         result.insert(QStringLiteral("error"), title + QStringLiteral(": no preview to build (nada para construir)."));
+         return result;
+@@ -311,20 +435,52 @@ QVariantMap MapView::cindersTownConfirm()
+                 const bool hasGround = arrival && std::any_of(arrival->items.begin(), arrival->items.end(), [](const OtbmMapItem &it) { return it.is_ground; });
+                 if (!hasGround && !locks.locked(rx, ry, up)) layTile(rx, ry, up, ground(run.dunKit.floor, rx, ry), {});
+             }
++        } else if (run.landmark) {
++            const clm::Plan &p = run.lmk;
++            for (int y = 0; y < p.h; ++y)
++                for (int x = 0; x < p.w; ++x) {
++                    if (p.at(x, y).role == clm::Keep) continue;
++                    const int mx = run.x0 + x, my = run.y0 + y;
++                    const clm::Stack s = clm::itemsOf(p, x, y, run.lmKit);
++                    if (layTile(mx, my, z, ground(s.ground, mx, my), s.items)) borderAt.insert(posKey(mx, my));
++                }
++            // the stairs ground one floor up and a floor for its arrival when that tile has no ground
++            for (const clm::Exit &e : p.exits) {
++                const int up = z - 1;
++                if (up < 0) {
++                    extra << QStringLiteral("no floor above for the stairs (sem andar acima)");
++                    break;
++                }
++                const int ax = run.x0 + e.above.x, ay = run.y0 + e.above.y;
++                if (locks.locked(ax, ay, up)) {
++                    ++skipped;
++                    continue;
++                }
++                layTile(ax, ay, up, run.lmKit.theme.stairsTop, {});
++                const int rx = run.x0 + e.arrival.x, ry = run.y0 + e.arrival.y;
++                const OtbmTile *arrival = m_otbm->tileAt(rx, ry, up);
++                const bool hasGround = arrival && std::any_of(arrival->items.begin(), arrival->items.end(), [](const OtbmMapItem &it) { return it.is_ground; });
++                if (!hasGround && !locks.locked(rx, ry, up)) layTile(rx, ry, up, ground(run.lmKit.theme.floor, rx, ry), {});
++            }
+         } else {
+             const ctw::Plan &p = run.town;
++            const cbp::Overlay &ov = run.blueprints;
++            const bool hasBp = !ov.mode.empty();
+             for (int y = 0; y < p.h; ++y)
+                 for (int x = 0; x < p.w; ++x) {
+                     const int mx = run.x0 + x, my = run.y0 + y;
+-                    const ctw::Stack s = ctw::itemsOf(p, x, y, run.townKit);
+-                    if (!layTile(mx, my, z, ground(s.ground, mx, my), s.items)) continue;
++                    const uint8_t mode = hasBp ? ov.at(x, y) : static_cast<uint8_t>(cbp::FromTown);
++                    if (mode == cbp::Untouched) continue;
++                    // a blueprint's ground is laid as drawn; the town's takes a variant of its brush
++                    const ctw::Stack s = mode == cbp::FromBlueprint ? ov.stack(x, y) : ctw::itemsOf(p, x, y, run.townKit);
++                    if (!layTile(mx, my, z, mode == cbp::FromBlueprint ? s.ground : ground(s.ground, mx, my), s.items)) continue;
+                     borderAt.insert(posKey(mx, my));
+                     const ctw::Cell &c = p.at(x, y);
+-                    if (c.pz) {
++                    if (mode == cbp::FromBlueprint ? ov.pzAt(x, y) : c.pz) {
+                         const uint32_t cur = m_otbm->tileFlags(mx, my, z);
+                         if (m_otbm->setTileFlags(mx, my, z, cur | kPzFlag)) ++pzTiles;
+                     }
+-                    if (c.role == ctw::Locker && depotId > 0)
++                    if ((c.role == ctw::Locker || mode == cbp::FromBlueprint) && depotId > 0)
+                         if (const OtbmTile *tile = m_otbm->tileAt(mx, my, z))
+                             for (int index = static_cast<int>(tile->items.size()) - 1; index >= 0; --index)
+                                 if (std::find(std::begin(run.townKit.locker), std::end(run.townKit.locker),
+@@ -407,7 +563,7 @@ QVariantMap MapView::cindersTownConfirm()
+     // the notes of the marks (temple position, NPC spots, market) with the same undo step
+     std::vector<int> wrote;
+     const QString colour = QString::fromStdString(cinders_notes::palette().front());
+-    if (!run.dungeon)
++    if (!run.dungeon && !run.landmark)
+         for (const ctw::Mark &m : run.town.marks) {
+             const QVariantMap r = cindersNoteAdd(QString::fromStdString(m.en) + QStringLiteral(" / ") + QString::fromStdString(m.pt), colour,
+                                                  run.x0 + m.at.x, run.y0 + m.at.y, z);
+@@ -415,21 +571,21 @@ QVariantMap MapView::cindersTownConfirm()
+         }
+     cindersNoteUndoRecord(wrote);
+     // the temple position on the first town: asked for, and outside the undo step
+-    if (!run.dungeon && run.setTemple && depotId > 0)
++    if (!run.dungeon && !run.landmark && run.setTemple && depotId > 0)
+         for (const ctw::Mark &m : run.town.marks)
+             if (m.kind == ctw::MarkTemple) {
+                 m_otbm->setTownTemple(depotId, run.x0 + m.at.x, run.y0 + m.at.y, z);
+                 extra << QStringLiteral("temple position set on town %1, not undone by Ctrl+Z (posição do templo definida, fora do Ctrl+Z)").arg(depotId);
+                 break;
+             }
+-    if (!run.dungeon && depotId == 0 && run.town.lockers > 0)
++    if (!run.dungeon && !run.landmark && depotId == 0 && run.town.lockers > 0)
+         extra << QStringLiteral("the map has no town: lockers have no depot id (o mapa não tem cidade: armários sem id de depósito)");
+     run.ready = false;
+     refreshAfterEdit(0);
+     emit contentUpdated();
+     update();
+     QString log = title + QStringLiteral(": %1 tiles laid").arg(laid);
+-    if (!run.dungeon)
++    if (!run.dungeon && !run.landmark)
+         log += QStringLiteral(", %1 houses (%2 house tiles), %3 PZ tiles, %4 depot ids").arg(housesMade).arg(houseTiles).arg(pzTiles).arg(depotIds);
+     if (!wrote.empty()) log += QStringLiteral(", %1 notes").arg(wrote.size());
+     if (skipped > 0) log += QStringLiteral(", %1 locked tiles skipped").arg(skipped);
+@@ -449,5 +605,5 @@ void MapView::cindersTownCancel()
+     const bool was = run.ready;
+     run.ready = false;
+     cindersDropMarks("town");
+-    if (was) setCindersStatus(QStringLiteral("Town builder / dungeon styles: cancelled (cancelado)."));
++    if (was) setCindersStatus(QStringLiteral("Town builder / dungeon styles / landmark: cancelled (cancelado)."));
+ }
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 2563e72..e77d6ac 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -437,6 +437,7 @@ DmeWindow {
+         cindersLightFillDialog: cindersLightFillDialog
+         cindersSmoothDialog: cindersSmoothDialog
+         cindersTownDialog: cindersTownDialog
++        cindersBlueprintDialog: cindersBlueprintDialog
+         cindersQuestDialog: cindersQuestDialog
+         cindersWaterfallDialog: cindersWaterfallDialog
+         cindersBackupsDialog: cindersBackupsDialog
+@@ -2180,7 +2181,7 @@ DmeWindow {
+         id: cindersTownDialog
+         function open(mode) {
+             if (!cindersTownLoader.ensureLoaded()) return false;
+-            cindersTownLoader.item["openMode"](mode === "dungeon" ? "dungeon" : "town");
++            cindersTownLoader.item["openMode"](mode === "dungeon" || mode === "landmark" ? mode : "town");
+         }
+     }
+     LazyToolHost {
+@@ -2189,6 +2190,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment(), host: cindersTownLoader})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O957): Tools > Generate > Building blueprints... (<map>.blueprints/<kind>.json)
++    QtObject {
++        id: cindersBlueprintDialog
++        function open() {
++            if (!cindersBlueprintLoader.ensureLoaded()) return false;
++            cindersBlueprintLoader.item["openEditor"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersBlueprintLoader
++        toolSource: Qt.resolvedUrl("tools/CindersBlueprintDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment(), host: cindersBlueprintLoader})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O941): Tools > Hunts > Quest and lore... for the selection's box or a hunt zone
+     QtObject {
+         id: cindersQuestDialog
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 0dec856..bc2196d 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -91,6 +91,7 @@ DmeMenuBar {
+     property var cindersLightFillDialog
+     property var cindersSmoothDialog
+     property var cindersTownDialog // O937
++    property var cindersBlueprintDialog // O957
+     property var cindersQuestDialog // O941
+     property var cindersWaterfallDialog // O943
+     property var cindersBackupsDialog // O956
+@@ -1104,6 +1105,22 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded && menuBar.cindersTownDialog !== null && menuBar.cindersTownDialog !== undefined
+                 onTriggered: menuBar.cindersTownDialog.open("dungeon")
+             }
++            // Cinders of Chaos (O957): landmark structures (the town builder dialog's Landmark page) and the
++            // building blueprints the town builder reads
++            Action {
++                id: hotkeyAction_landmark_structure
++                shortcut: menuBar.commandShortcut("landmark_structure")
++                text: menuBar.mt("landmark_structure")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersTownDialog !== null && menuBar.cindersTownDialog !== undefined
++                onTriggered: menuBar.cindersTownDialog.open("landmark")
++            }
++            Action {
++                id: hotkeyAction_building_blueprints
++                shortcut: menuBar.commandShortcut("building_blueprints")
++                text: menuBar.mt("building_blueprints")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersBlueprintDialog !== null && menuBar.cindersBlueprintDialog !== undefined
++                onTriggered: menuBar.cindersBlueprintDialog.open()
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("tools_hunts")
+diff --git a/editor/qml/dialogs/CindersBlueprintDialog.qml b/editor/qml/dialogs/CindersBlueprintDialog.qml
+new file mode 100644
+index 0000000..a78285c
+--- /dev/null
++++ b/editor/qml/dialogs/CindersBlueprintDialog.qml
+@@ -0,0 +1,302 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O957): Tools > Generate > "Building blueprints..." (editor/core/cindersblueprint.h). A grid editor of
++// the town builder's depot, temple, shop, house and park blueprints: pick an item (its id, or the palette's item),
++// a layer and a tool, and click the cells. Every edit is validated (door on the edge, every walkable cell reached from
++// the door, inside the footprint, a closed outline); Save writes <map>.blueprints/<kind>.json, which the town builder
++// reads in place of its built-in layout. "Built-in" starts from that layout, "From selection" from the map.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var bp: null
++    property var report: ({ok: false, problems: [], reachedCells: []})
++    property string logText: ""
++    property string hoverText: ""
++    property int revision: 0
++    readonly property var texts: mapCtrl.cindersBlueprintTexts()
++    readonly property int cellSize: bp ? Math.max(8, Math.min(28, Math.floor(440 / Math.max(bp.w, bp.h)))) : 20
++
++    title: texts.menu.replace(/\.\.\./g, "")
++    width: 520
++    height: 760
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersBlueprint"
++        property int kind: 3
++        property int itemId: 0
++        property int layer: 1
++        property int tool: 0
++    }
++
++    readonly property var tools: ["Paint item (Pintar item)", "Paint ground (Pintar piso)", "Erase layer (Apagar camada)",
++        "Clear cell (Limpar célula)", "Door (Porta)", "Protection zone (PZ)", "Solid (Sólido)",
++        "Temple mark (Marca do templo)", "NPC mark (Marca do NPC)", "Remove mark (Remover marca)"]
++
++    function kindKey() { return texts.kinds[saved.kind].key; }
++
++    function cellAt(x, y) {
++        for (let i = 0; i < bp.cells.length; ++i)
++            if (bp.cells[i].x === x && bp.cells[i].y === y) return bp.cells[i];
++        return null;
++    }
++
++    function ensureCell(x, y) {
++        let c = cellAt(x, y);
++        if (!c) {
++            c = {x: x, y: y, ground: 0, items: []};
++            bp.cells.push(c);
++        }
++        return c;
++    }
++
++    function setJson(json) {
++        bp = JSON.parse(json);
++        if (!bp.cells) bp.cells = [];
++        if (!bp.marks) bp.marks = [];
++        changed();
++    }
++
++    function json() { return JSON.stringify(bp); }
++
++    function changed() {
++        report = mapCtrl.cindersBlueprintValidate(json());
++        revision++;
++    }
++
++    function load() {
++        const r = mapCtrl.cindersBlueprintLoad(kindKey());
++        if (!r.success) { logText = "Error: " + r.error; return; }
++        setJson(r.json);
++        logText = r.exists ? "Loaded " + r.path + " (carregado)" : "No saved blueprint: the built-in layout (sem planta salva: layout padrão)"
++                  + (r.error ? " - " + r.error : "");
++    }
++
++    function openEditor() {
++        load();
++        open();
++    }
++
++    function resize(w, h) {
++        bp.w = w;
++        bp.h = h;
++        bp.cells = bp.cells.filter(c => c.x < w && c.y < h);
++        bp.marks = bp.marks.filter(m => m.x < w && m.y < h);
++        bp.door.x = Math.min(bp.door.x, w - 1);
++        bp.door.y = Math.min(bp.door.y, h - 1);
++        changed();
++    }
++
++    function clickCell(x, y) {
++        const t = saved.tool;
++        let c = ensureCell(x, y);
++        if (t === 0 && saved.itemId > 0) {
++            c.items = c.items.filter(i => i.layer !== saved.layer);
++            c.items.push({id: saved.itemId, layer: saved.layer});
++            c.items.sort((a, b) => a.layer - b.layer);
++        } else if (t === 1 && saved.itemId > 0) {
++            c.ground = saved.itemId;
++        } else if (t === 2) {
++            c.items = c.items.filter(i => i.layer !== saved.layer);
++        } else if (t === 3) {
++            bp.cells = bp.cells.filter(q => !(q.x === x && q.y === y));
++            bp.marks = bp.marks.filter(m => !(m.x === x && m.y === y));
++        } else if (t === 4) {
++            bp.door = {x: x, y: y};
++        } else if (t === 5) {
++            c.pz = !c.pz;
++        } else if (t === 6) {
++            c.solid = !c.solid;
++        } else if (t === 7 || t === 8) {
++            bp.marks = bp.marks.filter(m => !(m.x === x && m.y === y));
++            bp.marks.push({kind: t === 7 ? "temple" : "npc", x: x, y: y});
++        } else if (t === 9) {
++            bp.marks = bp.marks.filter(m => !(m.x === x && m.y === y));
++        }
++        changed();
++    }
++
++    function describe(x, y) {
++        const c = cellAt(x, y);
++        let s = x + "," + y;
++        if (bp.door.x === x && bp.door.y === y) s += "  door (porta)";
++        if (!c) return s + "  empty (vazia)";
++        if (c.ground > 0) s += "  ground (piso): " + mapCtrl.cindersBlueprintItemName(c.ground);
++        for (const i of c.items) s += "  L" + i.layer + ": " + mapCtrl.cindersBlueprintItemName(i.id);
++        if (c.pz) s += "  PZ";
++        if (c.solid) s += "  solid (sólido)";
++        for (const m of bp.marks) if (m.x === x && m.y === y) s += "  " + m.kind + " mark (marca)";
++        return s;
++    }
++
++    function cellColour(x, y) {
++        const c = cellAt(x, y);
++        if (bp.door.x === x && bp.door.y === y) return "#d08020";
++        if (!c || c.ground === 0) return "#20252b";
++        const i = y * bp.w + x;
++        const walk = report.reachedCells && report.reachedCells.length > i;
++        if (walk && report.reachedCells[i]) return "#3f6f45";
++        return c.items.length > 0 || c.solid ? "#5a5f66" : "#7a3a3a";
++    }
++
++    contentItem: Column {
++        spacing: 6
++        padding: 12
++
++        Row {
++            spacing: 8
++            Text { width: 90; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Kind (Tipo)" }
++            DmeComboBox {
++                width: 200
++                model: dialog.texts.kinds.map(r => r.en + " (" + r.pt + ")" + (dialog.texts.exists[r.key] ? " *" : ""))
++                currentIndex: saved.kind
++                onActivated: index => { saved.kind = index; dialog.load(); }
++            }
++            DmeButton { text: "Built-in"; onClicked: { dialog.setJson(dialog.mapCtrl.cindersBlueprintBuiltIn(dialog.kindKey(), dialog.bp.w, dialog.bp.h, 1)); dialog.logText = "Built-in layout (layout padrão)"; } }
++            DmeButton {
++                text: "From selection"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: {
++                    const r = dialog.mapCtrl.cindersBlueprintFromSelection(dialog.kindKey());
++                    if (r.success) { dialog.setJson(r.json); dialog.logText = r.log; } else dialog.logText = "Error: " + r.error;
++                }
++            }
++        }
++        Row {
++            spacing: 8
++            Text { width: 90; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Name (Nome)" }
++            TextField {
++                width: 200
++                text: dialog.bp ? dialog.bp.name : ""
++                onEditingFinished: if (dialog.bp) { dialog.bp.name = text; dialog.changed(); }
++            }
++            Text { anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "W x H" }
++            DmeSpinBox { width: 70; from: dialog.texts.minSide; to: dialog.texts.maxSide; value: dialog.bp ? dialog.bp.w : 3; onValueModified: dialog.resize(value, dialog.bp.h) }
++            DmeSpinBox { width: 70; from: dialog.texts.minSide; to: dialog.texts.maxSide; value: dialog.bp ? dialog.bp.h : 3; onValueModified: dialog.resize(dialog.bp.w, value) }
++        }
++        Row {
++            spacing: 8
++            Text { width: 90; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Tool (Ferramenta)" }
++            DmeComboBox { width: 260; model: dialog.tools; currentIndex: saved.tool; onActivated: index => saved.tool = index }
++            Text { anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Layer (Camada)" }
++            DmeSpinBox { width: 64; from: 1; to: dialog.texts.maxLayer; value: saved.layer; onValueModified: saved.layer = value }
++        }
++        Row {
++            spacing: 8
++            Text { width: 90; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Item id" }
++            DmeSpinBox { width: 100; from: 0; to: 65535; value: saved.itemId; onValueModified: saved.itemId = value }
++            DmeButton {
++                text: "Palette item"
++                onClicked: if (dialog.mapCtrl.brushServerId > 0) saved.itemId = dialog.mapCtrl.brushServerId
++            }
++            Text {
++                width: 200
++                anchors.verticalCenter: parent.verticalCenter
++                elide: Text.ElideRight
++                color: "#8b949e"
++                text: saved.itemId > 0 ? dialog.mapCtrl.cindersBlueprintItemName(saved.itemId) : "(no item)"
++            }
++        }
++
++        // the grid: door orange, reached walkable cells green, walkable cells out of reach red, blocking cells grey
++        Rectangle {
++            width: 480
++            height: dialog.bp ? Math.min(460, dialog.cellSize * dialog.bp.h + 2) : 0
++            color: "#11161c"
++            clip: true
++            Grid {
++                x: 1
++                y: 1
++                columns: dialog.bp ? dialog.bp.w : 1
++                spacing: 0
++                Repeater {
++                    model: dialog.bp ? dialog.bp.w * dialog.bp.h + 0 * dialog.revision : 0
++                    delegate: Rectangle {
++                        required property int index
++                        readonly property int cx: index % dialog.bp.w
++                        readonly property int cy: Math.floor(index / dialog.bp.w)
++                        width: dialog.cellSize
++                        height: dialog.cellSize
++                        color: dialog.revision >= 0 ? dialog.cellColour(cx, cy) : "black"
++                        border.width: 1
++                        border.color: {
++                            const c = dialog.revision >= 0 ? dialog.cellAt(cx, cy) : null;
++                            return c && c.pz ? "#4aa3ff" : "#11161c";
++                        }
++                        Text {
++                            anchors.centerIn: parent
++                            font.pixelSize: Math.max(7, dialog.cellSize / 2.4)
++                            color: "#f0f0f0"
++                            text: {
++                                if (dialog.revision < 0) return "";
++                                for (const m of dialog.bp.marks) if (m.x === cx && m.y === cy) return m.kind === "temple" ? "T" : "N";
++                                const c = dialog.cellAt(cx, cy);
++                                return c && c.items.length > 0 ? String(c.items.length) : "";
++                            }
++                        }
++                        MouseArea {
++                            anchors.fill: parent
++                            hoverEnabled: true
++                            onEntered: dialog.hoverText = dialog.describe(cx, cy)
++                            onClicked: { dialog.clickCell(cx, cy); dialog.hoverText = dialog.describe(cx, cy); }
++                        }
++                    }
++                }
++            }
++        }
++        Text {
++            width: 480
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: dialog.hoverText
++        }
++        Text {
++            width: 480
++            wrapMode: Text.WordWrap
++            color: dialog.report.ok ? "#7ee787" : "#ff7b72"
++            text: (dialog.report.ok ? "Valid" : "Not valid (inválida)") + ": " + (dialog.report.reached || 0) + " of " + (dialog.report.walkable || 0)
++                  + " walkable cells reached from the door, " + (dialog.report.errors || 0) + " errors, " + (dialog.report.warnings || 0) + " warnings"
++                  + dialog.report.problems.map(p => "\n" + (p.error ? "Error: " : "Warning: ") + p.text).join("")
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                text: "Turn"
++                enabled: dialog.bp !== null
++                onClicked: dialog.setJson(dialog.mapCtrl.cindersBlueprintRotate(dialog.json(), 1))
++            }
++            DmeButton {
++                text: "Save"
++                enabled: Backend.otbmReader.loaded && dialog.report.ok
++                onClicked: {
++                    const r = dialog.mapCtrl.cindersBlueprintSave(dialog.json());
++                    dialog.logText = r.success ? r.log : "Error: " + r.error;
++                    if (dialog.appCtrl) dialog.appCtrl.showToast(dialog.logText);
++                }
++            }
++            DmeButton {
++                text: "Use built-in"
++                onClicked: {
++                    const r = dialog.mapCtrl.cindersBlueprintDelete(dialog.kindKey());
++                    dialog.logText = r.success ? r.log : "Error: " + r.error;
++                }
++            }
++            DmeButton { text: "Close"; onClicked: dialog.close() }
++        }
++        Text {
++            width: 480
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText + (dialog.texts.folder ? "\nFolder (Pasta): " + dialog.texts.folder : "")
++        }
++    }
++}
+diff --git a/editor/qml/dialogs/CindersTownDialog.qml b/editor/qml/dialogs/CindersTownDialog.qml
+index ac21068..7e6ba75 100644
+--- a/editor/qml/dialogs/CindersTownDialog.qml
++++ b/editor/qml/dialogs/CindersTownDialog.qml
+@@ -7,6 +7,8 @@ import "../style"
+ // Cinders of Chaos (O937): Tools > Generate > "Town builder..." and "Dungeon styles..." for the selection's box
+ // (editor/core/cinderstown.h, editor/core/cindersdungeon.h). Preview shows the plan as coloured marks; Build lays it in
+ // one undo step; Cancel drops the marks. Town builders need a box with no locked or house tile; dungeons keep them.
++// O957: the Landmark page (editor/core/cinderslandmark.h) and the map's building blueprints in place of the built-in
++// depot, temple, shop, house and park layouts (editor/core/cindersblueprint.h, Tools > Generate > Building blueprints...).
+ DmeDialog {
+     id: dialog
+     required property var mapCtrl
+@@ -15,10 +17,13 @@ DmeDialog {
+     property bool previewed: false
+     readonly property var texts: mapCtrl.cindersTownTexts()
+     readonly property bool dungeon: saved.mode === "dungeon"
++    readonly property bool landmark: saved.mode === "landmark"
++    readonly property var landmarkTexts: mapCtrl.cindersLandmarkTexts()
++    property var groundNames: [""]
+ 
+-    title: (dungeon ? texts.dungeon : texts.town).replace(/\.\.\./g, "")
++    title: (dungeon ? texts.dungeon : landmark ? landmarkTexts.menu : texts.town).replace(/\.\.\./g, "")
+     width: 480
+-    height: dungeon ? 470 : 520
++    height: dungeon ? 470 : landmark ? 560 : 545
+     movable: true
+     modal: false
+     dim: false
+@@ -47,10 +52,22 @@ DmeDialog {
+         property bool doors: true
+         property bool treasure: true
+         property bool exitStairs: true
++        property bool blueprints: true
++        property int shape: 0
++        property int theme: 0
++        property int wallSet: 0
++        property string floorBrush: ""
++        property string accentBrush: ""
++        property string yardBrush: ""
++        property bool props: true
++        property bool torches: true
++        property bool stairs: true
++        property int ruin: 30
+     }
+ 
+     function openMode(mode) {
+-        saved.mode = mode === "dungeon" ? "dungeon" : "town";
++        saved.mode = mode === "dungeon" || mode === "landmark" ? mode : "town";
++        if (saved.mode === "landmark") groundNames = mapCtrl.cindersOrganizeGrounds();
+         previewed = false;
+         logText = "";
+         open();
+@@ -64,7 +81,10 @@ DmeDialog {
+             door: ["n", "e", "s", "w"][saved.doorSide], pz: saved.pz, lockers: saved.lockers, booths: saved.booths,
+             houses: saved.houses, furnished: saved.furnished, floors: saved.floors, street: saved.street, block: saved.block,
+             setTemple: saved.setTemple, minRoom: saved.minRoom, maxRoom: saved.maxRoom, fill: saved.fill,
+-            open: saved.openShare, doors: saved.doors, treasure: saved.treasure, exit: saved.exitStairs
++            open: saved.openShare, doors: saved.doors, treasure: saved.treasure, exit: saved.exitStairs,
++            blueprints: saved.blueprints, shape: saved.shape, theme: saved.theme - 1, wallSet: saved.wallSet - 1,
++            floorBrush: saved.floorBrush, accentBrush: saved.accentBrush, yardBrush: saved.yardBrush,
++            props: saved.props, torches: saved.torches, stairs: saved.stairs, ruin: saved.ruin
+         };
+     }
+ 
+@@ -83,6 +103,17 @@ DmeDialog {
+ 
+     onClosed: mapCtrl.cindersTownCancel()
+ 
++    component Choice: Row {
++        id: choice
++        property string label: ""
++        property var model: []
++        property int current: 0
++        signal picked(int value)
++        spacing: 8
++        Text { width: 120; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: choice.label }
++        DmeComboBox { width: 320; model: choice.model; currentIndex: choice.current; onActivated: i => choice.picked(i) }
++    }
++
+     component Field: Row {
+         id: field
+         property string label: ""
+@@ -109,6 +140,7 @@ DmeDialog {
+         padding: 12
+ 
+         Row {
++            visible: !dialog.landmark
+             spacing: 8
+             Text { width: 120; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: dialog.dungeon ? "Style (Estilo)" : "Kind (Tipo)" }
+             DmeComboBox {
+@@ -128,9 +160,63 @@ DmeDialog {
+             }
+         }
+ 
++        // the landmark structures
++        Column {
++            visible: dialog.landmark
++            spacing: 6
++            Choice {
++                label: "Shape (Forma)"
++                model: dialog.landmarkTexts.shapes.map(r => dialog.both(r) + "  " + r.minW + " x " + r.minH + "+")
++                current: saved.shape
++                onPicked: i => { saved.shape = i; dialog.previewed = false; }
++            }
++            Choice {
++                label: "Theme (Tema)"
++                model: ["Shape's own (Da forma)"].concat(dialog.landmarkTexts.themes.map(r => dialog.both(r)))
++                current: saved.theme
++                onPicked: i => saved.theme = i
++            }
++            Choice {
++                label: "Walls (Paredes)"
++                model: ["Theme's (Do tema)"].concat(dialog.landmarkTexts.walls.map(r => dialog.both(r)))
++                current: saved.wallSet
++                onPicked: i => saved.wallSet = i
++            }
++            Choice {
++                label: "Floor (Piso)"
++                model: dialog.groundNames.map(n => n === "" ? "Theme's (Do tema)" : n)
++                current: Math.max(0, dialog.groundNames.indexOf(saved.floorBrush))
++                onPicked: i => saved.floorBrush = dialog.groundNames[i]
++            }
++            Choice {
++                label: "Aisle (Corredor)"
++                model: dialog.groundNames.map(n => n === "" ? "Theme's (Do tema)" : n)
++                current: Math.max(0, dialog.groundNames.indexOf(saved.accentBrush))
++                onPicked: i => saved.accentBrush = dialog.groundNames[i]
++            }
++            Choice {
++                label: "Yard (Pátio)"
++                model: dialog.groundNames.map(n => n === "" ? "Theme's (Do tema)" : n)
++                current: Math.max(0, dialog.groundNames.indexOf(saved.yardBrush))
++                onPicked: i => saved.yardBrush = dialog.groundNames[i]
++            }
++            Row {
++                spacing: 8
++                Text { width: 250; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Main door side (Lado da porta)" }
++                DmeComboBox { width: 100; model: ["N", "E", "S", "W"]; currentIndex: saved.doorSide; onActivated: index => saved.doorSide = index }
++            }
++            Field { label: "Ruin share %, ruined castle (Ruína)"; from: 0; to: 60; value: saved.ruin; onEdited: v => saved.ruin = v }
++            Row {
++                spacing: 12
++                DmeCheckBox { text: "Props (Objetos)"; checked: saved.props; onClicked: saved.props = !saved.props }
++                DmeCheckBox { text: "Torches (Tochas)"; checked: saved.torches; onClicked: saved.torches = !saved.torches }
++                DmeCheckBox { text: "Stairs (Escadas)"; checked: saved.stairs; onClicked: saved.stairs = !saved.stairs }
++            }
++        }
++
+         // the town builders
+         Column {
+-            visible: !dialog.dungeon
++            visible: !dialog.dungeon && !dialog.landmark
+             spacing: 6
+             Row {
+                 spacing: 8
+@@ -149,6 +235,7 @@ DmeDialog {
+                 DmeCheckBox { text: "Furnished (Mobiliadas)"; checked: saved.furnished; onClicked: saved.furnished = !saved.furnished }
+             }
+             DmeCheckBox { text: "Set the temple position on the town (Definir posição do templo)"; checked: saved.setTemple; onClicked: saved.setTemple = !saved.setTemple }
++            DmeCheckBox { text: "Use the map's building blueprints (Usar as plantas do mapa)"; checked: saved.blueprints; onClicked: saved.blueprints = !saved.blueprints }
+         }
+ 
+         // the dungeon styles
+@@ -174,6 +261,8 @@ DmeDialog {
+             font.pixelSize: 10
+             text: dialog.dungeon
+                   ? "Locked and house tiles stay; the rest of the box becomes rock with the dungeon cut in it. The stairs ground goes one floor up. (Pisos travados e de casa ficam.)"
++                  : dialog.landmark
++                  ? "The structure is laid in the box; tiles outside its shape stay. Every walkable tile is reached from the main door; the stairs ground goes one floor up. (Todo piso andável é alcançado da porta.)"
+                   : "The whole box is laid again: no tile may be locked or a house tile. Houses are real houses with doors and beds. (A área inteira é refeita.)"
+         }
+         Row {
+diff --git a/editor/qml/tools/CindersBlueprintDialogTool.qml b/editor/qml/tools/CindersBlueprintDialogTool.qml
+new file mode 100644
+index 0000000..ab1349f
+--- /dev/null
++++ b/editor/qml/tools/CindersBlueprintDialogTool.qml
+@@ -0,0 +1,12 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersBlueprintDialog {
++    required property var environment
++    property var host: null
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => { if (host) host.active = false; })
++}

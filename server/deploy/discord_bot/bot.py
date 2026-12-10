@@ -36,12 +36,14 @@ LIST_CHOICES = [app_commands.Choice(name='Abertos', value='abertos'),
 class PatchSession:
     """Notes waiting for Publicar / Editar / Cancelar. seen_shas: the commits of the changes file the notes were made
     from (marked as covered at Publicar; None: no file). auto: the automatic preview DM'd to the owner (its buttons
-    survive a restart: meta 'auto_pending', message_id)."""
+    survive a restart: meta 'auto_pending', message_id). image: the launcher picture of /patch gerar or /patch
+    escrever `imagem` (JPEG bytes of core.encode_launcher_image, O552) or None; the automatic patch has none."""
 
     def __init__(self, version, date, pt, en, bug_ids, seen_shas=None, newest_sha='', summary='', auto=False):
         self.version, self.date, self.pt, self.en, self.bug_ids = version, date, pt, en, bug_ids
         self.seen_shas, self.newest_sha, self.summary, self.auto = seen_shas, newest_sha, summary, auto
         self.message_id = None
+        self.image = None
 
     def to_dict(self):
         return {'version': self.version, 'date': self.date, 'pt': self.pt, 'en': self.en, 'bug_ids': self.bug_ids,
@@ -53,15 +55,26 @@ class PatchSession:
                    d['summary'], auto=True)
 
 
+SITE_URL = ''  # O951: DISCORD_BOT_SITE_URL (main sets it): the news page link and the logo of the post
+
+
+def post_of(session):
+    """The post's messages (core.render_post): each {'content', 'embeds'} within Discord's limits."""
+    return core.render_post(session.pt, session.version, session.date, SITE_URL)
+
+
 def embeds_of(session):
-    return [discord.Embed.from_dict(e) for e in core.render_embeds(session.pt, session.version, session.date)]
+    """The first message of the post as discord.Embed objects (the preview shows it)."""
+    return [discord.Embed.from_dict(e) for e in post_of(session)[0]['embeds']]
 
 
 def preview_text(session, channel_id):
-    n = len(core.render_embeds(session.pt, session.version, session.date))
+    n = len(post_of(session))
     s = 'Prévia do patch. Vai para <#%d>. Bugs corrigidos incluídos: %d.' % (channel_id, len(session.bug_ids))
     if session.summary:
         s += ' ' + session.summary
+    if session.image:
+        s += ' ' + core.launcher_image_text(session.image)
     if n > 1:
         s += ' A prévia mostra a primeira de %d mensagens.' % n
     return s
@@ -98,7 +111,7 @@ class EditModal(discord.ui.Modal):
         if self.session.auto:
             self.bot.save_auto_pending(self.session)
         await interaction.response.edit_message(content=preview_text(self.session, self.bot.cfg.patch_channel_id),
-                                                embeds=embeds_of(self.session)[:1], view=self.view_)
+                                                embeds=embeds_of(self.session), view=self.view_)
 
 
 class PatchView(discord.ui.View):
@@ -145,10 +158,20 @@ class PatchView(discord.ui.View):
         await interaction.response.edit_message(content='Cancelado. Nada foi publicado.', embeds=[], view=None)
 
 
-class WriteModal(EditModal):
-    """/patch escrever: the same fields, empty."""
+async def read_launcher_image(attachment):
+    """The `imagem` attachment -> the launcher picture (JPEG bytes); raises core.BotError with the reason."""
+    why = core.check_launcher_attachment(attachment.filename, attachment.content_type, attachment.size)
+    if why:
+        raise core.BotError(why)
+    data = await attachment.read()
+    return await asyncio.to_thread(core.encode_launcher_image, data)
 
-    def __init__(self, bot, version):
+
+class WriteModal(EditModal):
+    """/patch escrever: the same fields, empty. attachment: the `imagem` of the command, read at submit."""
+
+    def __init__(self, bot, version, attachment=None):
+        self.attachment = attachment
         export = core.load_changes(bot.cfg.changes_path)
         # a hand-written patch also covers the game's changes up to now (the next /patch gerar starts after them)
         session = PatchSession(version, core.note_date(bot.now_local()), None, None, [],
@@ -162,9 +185,19 @@ class WriteModal(EditModal):
         except core.BotError as e:
             await interaction.response.send_message('Não deu: %s.' % e, ephemeral=True)
             return
+        await interaction.response.defer(ephemeral=True)
+        if self.attachment is not None:
+            try:
+                self.session.image = await read_launcher_image(self.attachment)
+            except core.BotError as e:
+                await interaction.followup.send('A imagem não entrou: %s. O texto segue sem ela.' % e, ephemeral=True)
+            except Exception as e:
+                log.error('launcher image: %s', type(e).__name__)
+                await interaction.followup.send('A imagem não entrou (%s). O texto segue sem ela.' % type(e).__name__,
+                                                ephemeral=True)
         view = PatchView(self.bot, self.session)
-        await interaction.response.send_message(preview_text(self.session, self.bot.cfg.patch_channel_id),
-                                                embeds=embeds_of(self.session)[:1], view=view, ephemeral=True)
+        await interaction.followup.send(preview_text(self.session, self.bot.cfg.patch_channel_id),
+                                        embeds=embeds_of(self.session), view=view, ephemeral=True)
 
 
 class BugBot(discord.Client):
@@ -402,16 +435,31 @@ class BugBot(discord.Client):
     # ---- patch notes
     async def publish(self, s):
         ch = self.get_channel(self.cfg.patch_channel_id) or await self.fetch_channel(self.cfg.patch_channel_id)
-        for e in core.render_embeds(s.pt, s.version, s.date):
-            await ch.send(embed=discord.Embed.from_dict(e), allowed_mentions=NO_PINGS)
+        try:
+            can_embed = ch.permissions_for(ch.guild.me).embed_links
+        except Exception:
+            can_embed = True
+        if can_embed:
+            for i, m in enumerate(post_of(s)):
+                embeds = [discord.Embed.from_dict(e) for e in m['embeds']]
+                if i == 0 and s.image and embeds:  # the launcher picture under the first card too (O552)
+                    embeds[0].set_image(url='attachment://patch.jpg')
+                    await ch.send(embeds=embeds, file=discord.File(io.BytesIO(s.image), filename='patch.jpg'),
+                                  allowed_mentions=NO_PINGS)
+                else:
+                    await ch.send(embeds=embeds, allowed_mentions=NO_PINGS)
+        else:  # no Insert links in the channel: the same post as plain text (O951)
+            log.warning('patch channel: no embed_links permission, posting plain text')
+            for text in core.render_plain(s.pt, s.version, s.date, SITE_URL):
+                await ch.send(text, allowed_mentions=NO_PINGS, suppress_embeds=True)
         note = ''
         nid = ''
         try:
             if s.en is None:
                 s.en = await self.claude.translate_patch(s.pt)
-            nid = core.write_site_files(self.cfg.patchnotes_dir, s.date, s.pt, s.en)
-            note = (' Arquivos do site: %s.md e %s.pt-br.md (o jogo recebe em até 5 minutos; na hora: Levar patch '
-                    'notes ao jogo).' % (nid, nid))
+            nid = core.write_site_files(self.cfg.patchnotes_dir, s.date, s.pt, s.en, s.image)
+            note = (' Arquivos do site: %s.md e %s.pt-br.md%s (o jogo recebe em até 5 minutos; na hora: Levar patch '
+                    'notes ao jogo).' % (nid, nid, ', imagem do launcher %s.jpg' % nid if s.image else ''))
         except Exception as e:
             log.error('site files not written: %s', type(e).__name__)
             note = ' Os arquivos do site NÃO foram gravados (%s).' % type(e).__name__
@@ -508,7 +556,7 @@ class BugBot(discord.Client):
         user = await self.fetch_user(self.cfg.owner_id)
         view = PatchView(self, s, persistent=True)
         text = 'Patch automático depois da atualização do servidor. ' + preview_text(s, self.cfg.patch_channel_id)
-        m = await user.send(text, embeds=embeds_of(s)[:1], view=view, allowed_mentions=NO_PINGS)
+        m = await user.send(text, embeds=embeds_of(s), view=view, allowed_mentions=NO_PINGS)
         s.message_id = m.id
         self.save_auto_pending(s)
         log.info('auto patch: preview %s sent to the owner (%d changes)', version, used)
@@ -610,12 +658,15 @@ def register_commands(bot):
             await fail(interaction, e)
 
     @patch.command(name='gerar', description='Escreve patch notes a partir dos bugs corrigidos')
-    @app_commands.describe(versao='Versão ou nome do patch (ex.: 0.9.3)', extras='Outras mudanças para incluir (texto livre)')
-    async def gerar(interaction: discord.Interaction, versao: str, extras: str = ''):
+    @app_commands.describe(versao='Versão ou nome do patch (ex.: 0.9.3)', extras='Outras mudanças para incluir (texto livre)',
+                           imagem='Imagem do card no launcher (PNG, JPEG ou WebP; vira 872x400)')
+    async def gerar(interaction: discord.Interaction, versao: str, extras: str = '',
+                    imagem: discord.Attachment = None):
         if not await bot.guard(interaction):
             return
         try:
             await interaction.response.defer(ephemeral=True)
+            image = await read_launcher_image(imagem) if imagem is not None else None
             fixed = store.fixed_unpatched()
             export, changes, since, block, used, left = bot.changes_for_patch()
             if not fixed and not extras.strip() and not changes:
@@ -629,17 +680,23 @@ def register_commands(bot):
                                                 ephemeral=True)
                 return
             s = bot.session_from(core.clean_line(versao, 40), notes, fixed, export, since, used, left)
-            await interaction.followup.send(preview_text(s, bot.cfg.patch_channel_id), embeds=embeds_of(s)[:1],
+            s.image = image
+            await interaction.followup.send(preview_text(s, bot.cfg.patch_channel_id), embeds=embeds_of(s),
                                             view=PatchView(bot, s), ephemeral=True)
         except Exception as e:
             await fail(interaction, e)
 
     @patch.command(name='escrever', description='Escreve patch notes à mão, com prévia')
-    @app_commands.describe(versao='Versão ou nome do patch (opcional)')
-    async def escrever(interaction: discord.Interaction, versao: str = ''):
+    @app_commands.describe(versao='Versão ou nome do patch (opcional)',
+                           imagem='Imagem do card no launcher (PNG, JPEG ou WebP; vira 872x400)')
+    async def escrever(interaction: discord.Interaction, versao: str = '', imagem: discord.Attachment = None):
         if not await bot.guard(interaction):
             return
-        await interaction.response.send_modal(WriteModal(bot, core.clean_line(versao, 40)))
+        why = core.check_launcher_attachment(imagem.filename, imagem.content_type, imagem.size) if imagem else None
+        if why:  # refused before the form, so nothing typed is lost
+            await interaction.response.send_message('A imagem não serve: %s.' % why, ephemeral=True)
+            return
+        await interaction.response.send_modal(WriteModal(bot, core.clean_line(versao, 40), imagem))
 
     bot.tree.add_command(bugs)
     bot.tree.add_command(patch)
@@ -652,6 +709,8 @@ def main():
     except core.BotError as e:
         print('chaosbot: configuração incompleta: %s' % e, file=sys.stderr)
         return 2
+    global SITE_URL
+    SITE_URL = cfg.site_url
     import anthropic
     store = core.Store(cfg.db_path)
     claude = ClaudeClient(anthropic.AsyncAnthropic(api_key=cfg.api_key), cfg.model, cfg.fallbacks)

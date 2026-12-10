@@ -1,0 +1,83 @@
+# Chaos: the window size option (O952; client/BASE.md "0247"; mods/client_settings/classes/dataset.lua,
+# options/interface.otui; after 0001-0246). Lua and OTUI only, no engine code: the overlay module client_chaos_screenfit
+# opens the windows of its share list (share_logic.lua S.SHARES) as a share of the game screen, between their designed
+# size and 1.5 times it, their lists taking the room (client/MANIFEST.md "Windows sized by screen share (O952)").
+#  * dataset.lua: `windowSize` (1 automatic, the default; 2 fixed); its apply tells client_chaos_screenfit
+#    (`onOption('windowSize', value)`), which sizes the open windows again at once.
+#  * options/interface.otui: a row with a label "Window size" and a combo box "Automatic (share of the screen)" /
+#    "Fixed size" right after the quest guide row of 0232, before the reset button; pt-BR in client_chaos_locale. The
+#    test client/tools/windowsize_patch_test.py reads it.
+# Without the patch the option counts as automatic (the module's default). Not run in a client; goes live with the next
+# client build.
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2444,6 +2444,17 @@
+     end,
+   },
+ 
++  -- Chaos 0247 (O952): the size of the windows (overlay module client_chaos_screenfit): 1 a share of the game screen
++  -- between the designed size and 1.5 times it, 2 the designed size
++  windowSize = {
++    value = 1,
++    apply = function(value)
++      local m = modules.client_chaos_screenfit
++      if m and m.onOption then m.onOption('windowSize', value) end
++      return true
++    end,
++  },
++
+   -- Chaos (base patch 0154): show every entry of the top menu, not only the unlocked systems (client_chaos_topbar)
+   showWholeMenu = {
+     value = false,
+--- a/mods/client_settings/options/interface.otui
++++ b/mods/client_settings/options/interface.otui
+@@ -955,6 +955,49 @@
+           local value = modules.client_settings.getOption('questGuideAlways')
+           self:setChecked(value == true)
+ 
++    FlatPanel
++      // Chaos (base patch 0247, overlay module client_chaos_screenfit, O952): the size of the windows
++      size: 505 30
++      anchors.top: prev.bottom
++      anchors.right: parent.right
++      anchors.left: parent.left
++      margin-top: 5
++      margin-left: 4
++      margin-right: 4
++
++      Label
++        id: windowSizeLabel
++        !text: tr('Window size')
++        font: $var-cip-font
++        color: $var-text-cip-color
++        text-auto-resize: true
++        anchors.left: parent.left
++        anchors.verticalCenter: parent.verticalCenter
++        margin-left: 8
++
++      ComboBox
++        id: windowSize
++        size: 220 18
++        anchors.right: parent.right
++        anchors.verticalCenter: parent.verticalCenter
++        margin-right: 24
++        color: $var-text-cip-color
++        @onSetup: |
++          self:addOption(tr('Automatic (share of the screen)'), 1, true)
++          self:addOption(tr('Fixed size'), 2, true)
++          local value = modules.client_settings.getOption('windowSize')
++          self:setCurrentIndex(math.max(1, math.min(2, tonumber(value) or 1)), true)
++        @onOptionChange: |
++          modules.client_settings.setTempOption(self:getId(), self.currentIndex)
++
++      UIWidget
++        size: 12 12
++        anchors.right: parent.right
++        anchors.verticalCenter: parent.verticalCenter
++        margin-right: 5
++        image-source: /images/skin/show-gui-help-grey
++        !tooltip: tr('Automatic: the bigger windows (lists, logs, the market, the shop, the help) open as a share of\nthe game screen, never smaller than their normal size and at most half again as big; the lists\nshow more rows. Text and icons keep their size (that is the interface scale). Fixed: every\nwindow opens at its normal size.')
++
+     Button
+       id: resetButton
+       size: 43 20

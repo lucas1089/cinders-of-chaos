@@ -29,6 +29,9 @@ Checks (name: FAIL / WARN rule), server/README.md "Launch check (O440)":
   patch_notes     data/patchnotes/LAUNCHDATE.md and .pt-br.md: WARN when missing; OK "not checked" while no launch date is set
   database        counts only: players, accounts, accounts with coins, players_online, chaos_beta_testers: WARN when
                   there are players or coins (expected before the wipe, not after it)
+  house_store     the last chaos-ctl.sh house-store-check (data/chaos_house_store_check.json, O953): WARN when it never ran,
+                  when the world map is newer than that run, or when rows of tile_store point at houses or tiles the map no
+                  longer has; FAIL when the file does not read
   backup          newest file of the backup folder: FAIL when none, WARN when 24 hours old or more
   checkout        git checkout the server was installed from: WARN when dirty or not on main
 
@@ -620,6 +623,49 @@ def check_backup(folder, now, max_hours=BACKUP_MAX_HOURS):
     return ok(name, 'the newest backup is %.1f hours old.' % max(hours, 0.0))
 
 
+HOUSE_STORE_FILE = 'chaos_house_store_check.json'   # written by server/tools/house_store_check.py (O953)
+
+
+def world_map(server):
+    """the world map of the server folder: config.lua mapName under data/world, else the one .otbm there, else None"""
+    world = os.path.join(server, 'data', 'world')
+    text = read_text(os.path.join(server, 'config.lua')) or ''
+    m = re.search(r'^\s*mapName\s*=\s*"([^"]+)"', text, re.M)
+    if m and os.path.isfile(os.path.join(world, m.group(1) + '.otbm')):
+        return os.path.join(world, m.group(1) + '.otbm')
+    try:
+        maps = sorted(n for n in os.listdir(world) if n.endswith('.otbm'))
+    except OSError:
+        return None
+    return os.path.join(world, maps[0]) if len(maps) == 1 else None
+
+
+def check_house_store(server):
+    """O953: the last house_store_check.py run. WARN when it never ran, when the map is newer than the run, or when rows of
+    the house item store point at houses or tiles the map no longer has; FAIL only when the status file does not read."""
+    name = 'house_store'
+    path = os.path.join(server, 'data', HOUSE_STORE_FILE)
+    if not os.path.exists(path):
+        return warn(name, 'the house item store was never checked against this map. Run chaos-ctl.sh house-store-check.')
+    try:
+        with open(path, encoding='utf-8') as f:
+            st = json.load(f)
+        t, orphans, items = int(st['time']), int(st['orphans']), int(st.get('orphanItems', 0))
+    except (OSError, ValueError, KeyError, TypeError):
+        return fail(name, 'cannot read %s' % path)
+    mp = world_map(server)
+    try:
+        newer = mp is not None and os.path.getmtime(mp) > t
+    except OSError:
+        newer = False
+    if newer:
+        return warn(name, 'the map changed after the last house item store check. Run chaos-ctl.sh house-store-check.')
+    if orphans:
+        return warn(name, '%d row(s) of the house item store (%d item(s)) point at houses or tiles the map no longer has: '
+                    'chaos-ctl.sh house-store-check --rescue before the first start.' % (orphans, items))
+    return ok(name, 'every row of the house item store is on a house tile of the map.')
+
+
 def git_facts(repo, run):
     """{branch, commit, dirty, on_main, describe} of the checkout, or None. run(args) -> (code, stdout)."""
     g = ['git', '-C', repo, '-c', 'safe.directory=' + repo]
@@ -713,6 +759,7 @@ def run_all(opts, facts, now, zone_info=None, runner=None):
     res.append(check_client_guard(config_text, env_text, key_file_ok))
     res.append(check_patch_notes(opts.server, launch))
     res.append(check_database(facts['db']))
+    res.append(check_house_store(opts.server))
     res.append(check_backup(opts.backup_dir, now))
     res.append(check_checkout(git_facts(opts.repo, runner or git_runner) if opts.repo else None, opts.repo))
     return res

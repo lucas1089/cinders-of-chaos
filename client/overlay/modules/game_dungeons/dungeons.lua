@@ -333,9 +333,17 @@ local function fillCard(card, entry, groupKey)
   card:getChildById('group'):setText(chipText(DungeonsView.groupTag(groupKey)))
   -- a long name ends in '..' inside the card instead of being cut at its edge (seen in a client 2026-11-25:
   -- "Master of the Element"); the whole name is the tooltip
+  -- the name of a narrow card takes the smaller font before it is cut (DungeonsView.fitTitle); the caller sets the card's
+  -- width first, so the name is fitted to the card it is drawn on
   local title = card:getChildById('title')
   local full = entry.title or ''
-  title:setText(DungeonsView.fit(full, card:getWidth() - 14, function(t) title:setText(t) return title:getTextSize().width end))
+  local text, font = DungeonsView.fitTitle(full, card:getWidth() - 14, function(t, f)
+    title:setFont(f)
+    title:setText(t)
+    return title:getTextSize().width
+  end)
+  title:setFont(font)
+  title:setText(text)
   title:setTooltip(full)
   card:getChildById('level'):setText(DungeonsView.levelText(entry.level))
   card.dungeonId = entry.id
@@ -465,9 +473,9 @@ function rebuildRail()
         card:getChildById('scrim'):setHeight(sizes.scrim)
         card:getChildById('boss'):setSize({ width = sizes.boss, height = sizes.boss })
       end
+      if clip then card:setWidth(cardWidth) end -- before fillCard: the name is fitted to this width
       fillCard(card, entry, group.key)
       if clip then -- after fillCard: its picture is set first
-        card:setWidth(cardWidth)
         local art = card:getChildById('art')
         if art then art:setImageClip(clip) end
       end

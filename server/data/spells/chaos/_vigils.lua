@@ -30,6 +30,10 @@ end
 if not ChaosArchetypesCore then
 	pcall(dofile, "data/scripts/chaos/archetypes_core.lua")
 end
+-- C4: the vigil's banner (data/lib/chaos_class_fx.lua vigil_<key>, switch ChaosClassFx.PAIR22_FX) when it starts
+if not ChaosClassFx then
+	pcall(dofile, "data/lib/chaos_class_fx.lua")
+end
 local V = ChaosVigilsCore
 
 -- the player's mods: keystones from the archetype flag storage, the worn uniques
@@ -57,7 +61,13 @@ function W.toggle(creature, key)
 	end
 	player:setStorageValue(storage, new)
 	player:sendTextMessage(MESSAGE_INFO_DESCR or MESSAGE_STATUS_SMALL or 1, V.toggleText(key, not was, total, mods, Chaos.lang and Chaos.lang(player)))
-	player:getPosition():sendMagicEffect(was and (CONST_ME_POFF or 3) or (CONST_ME_MAGIC_GREEN or CONST_ME_POFF or 3))
+	local green = CONST_ME_MAGIC_GREEN or CONST_ME_POFF or 3
+	local CF = ChaosClassFx
+	if was then
+		player:getPosition():sendMagicEffect(CONST_ME_POFF or 3)
+	elseif not (CF and CF.send and pcall(CF.send, player:getPosition(), "vigil_" .. key, green)) then
+		player:getPosition():sendMagicEffect(green) -- C.send sends the banner, or the green sparkle itself when it is off
+	end
 	local P27 = ChaosPack27Fx -- pair 27 (data/lib/chaos_pack27_fx.lua, off): the vigil's look when it starts
 	if not was and P27 and P27.PAIR27_FX and P27.send then
 		pcall(P27.send, player:getPosition(), "vigil_" .. key)

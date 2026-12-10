@@ -1,0 +1,351 @@
+# Chaos: the sprite pair in zlib chunks, format version 2 of the pair file (O961; client/BASE.md "0248";
+# src/client/chaospairkey.h of base patches 0223 and 0227; after 0001-0247).
+#  * Each 64 KB plaintext chunk is compressed with zlib (level 6) before AES-256-GCM, stored raw when that is not
+#    shorter. Pair 118: zlib 6 keeps 0.209 of sampled chunks, so the shipped spr falls from about 1.64 GB to 0.34 GB.
+#  * A chunk table after the header: one u32 per chunk (stored length, bit 31 deflated), authenticated by a tag of its
+#    own (AES-GCM of no bytes, nonce index 2^64 - 1, additional data header || table) that open() checks before any
+#    chunk; each chunk's additional data also ends with its entry. Reader keeps the entries and the chunk offsets, so a
+#    sprite still costs one chunk read, decrypt and inflate (uncompress2 into the chunk's exact length).
+#  * The compressed plaintext is wiped like a decrypted chunk; the file key stays masked (0227); the release id of 0227
+#    stays in header bytes 56..63. Version 1 files open as before; parseHeader accepts 1 and 2 (chaospairglue::pairOf).
+#  * encryptV2() writes the same layout as client/tools/encrypt_pair.py --format 2 (the default) for the tests.
+# Needs zlib, which the client already links (0102). An exe without this patch refuses a version 2 pair file, so the
+# pair and the exe ship together (windows-package.yml builds both from one commit).
+# Test: client/tools/chaospairkey_test.cpp section 9 (ci.yml cuts the header from 0223, applies 0227 and this patch);
+# patch shape: client/tools/pair_chunks_patch_test.py.
+diff -ru a/src/client/chaospairkey.h b/src/client/chaospairkey.h
+--- a/src/client/chaospairkey.h
++++ b/src/client/chaospairkey.h
+@@ -42,6 +42,21 @@
+ //     additional data, so it cannot be changed without the key.
+ // Decoded sprites still live as images and GPU textures while they are drawn: that is the exposure left.
+ //
++// Base patch 0248 (O961) adds format version 2, what encrypt_pair.py writes by default; version 1 files still open.
++// Each plaintext chunk is compressed with zlib (level 6) before AES-GCM and stored raw when that is not shorter, so the
++// pair on disk falls to about a fifth (pair 118: zlib 6 keeps 0.209 of sampled 64 KB chunks, 1.64 GB -> 0.34 GB):
++//   table     (after the header) = one u32 entry per chunk: stored length (bits 0..30) | bit 31 when deflated (a raw
++//                                  entry holds exactly the chunk's plaintext length, a deflated one less, never 0)
++//   table tag (16 bytes after it) = AES-256-GCM(file key, nonce u64le(2^64 - 1) || 4 zero bytes, additional data
++//                                  header || table) of no bytes; open() checks it before any chunk
++//   chunk i   = AES-256-GCM(file key, nonce u64le(i) || 4 zero bytes, additional data header || u64le(i) || u8 last ||
++//               u32le(entry i)) of the stored bytes, then its tag; it starts after the table tag and the stored bytes
++//               and tags of the chunks before it (Reader keeps the offsets: 8 bytes a chunk, 200 KB for the whole pair)
++//   file size = 64 + 4 n + 16 + sum(stored) + 16 n
++// A deflated chunk is inflated (zlib uncompress2, the library the client already links) only after its tag checked,
++// into the slot of its exact plaintext length; one that does not inflate to that length is refused. The compressed
++// plaintext is wiped like a decrypted chunk. Random access stays one chunk a read.
++//
+ // Header only, so chaospairkey_test.cpp builds it on its own against OpenSSL.
+ #pragma once
+ 
+@@ -62,6 +77,8 @@
+ #include <openssl/hmac.h>
+ #include <openssl/rand.h>
+ 
++#include <zlib.h> // base patch 0248 (O961): the zlib chunks of format 2
++
+ #include <chrono>
+ 
+ #if defined(_WIN32)
+@@ -79,6 +96,11 @@
+ 
+ constexpr char MAGIC[4] = { 'C', 'H', 'P', 'R' };
+ constexpr uint8_t VERSION = 1;
++constexpr uint8_t VERSION_2 = 2;                // base patch 0248 (O961): zlib chunks and a chunk table
++constexpr uint32_t ENTRY_DEFLATED = 0x80000000u;
++constexpr uint32_t ENTRY_LEN_MASK = 0x7FFFFFFFu;
++constexpr uint64_t TABLE_NONCE_INDEX = UINT64_MAX; // the table tag's nonce: no chunk index reaches it
++constexpr int ZLIB_LEVEL = 6;
+ constexpr size_t HEADER_LEN = 64;
+ constexpr size_t TAG_LEN = 16;
+ constexpr size_t KEY_LEN = 32;
+@@ -223,6 +245,7 @@
+ // ---------------------------------------------------------------------------------------------- the pair file format
+ struct Header
+ {
++    uint8_t version = 1; // 1 (O827) or 2 (base patch 0248, O961: zlib chunks)
+     uint8_t flags = 0;
+     uint32_t pair = 0;
+     uint32_t chunk = 0;
+@@ -237,7 +260,7 @@
+ 
+ inline uint64_t chunkCount(uint64_t plainLen, uint32_t chunk) { return chunk ? (plainLen + chunk - 1) / chunk : 0; }
+ 
+-// the size on disk of a pair file holding plainLen bytes
++// the size on disk of a version 1 pair file holding plainLen bytes (a version 2 file's size follows its chunk table)
+ inline uint64_t encryptedSize(uint64_t plainLen, uint32_t chunk)
+ {
+     return HEADER_LEN + plainLen + TAG_LEN * chunkCount(plainLen, chunk);
+@@ -247,8 +270,9 @@
+ 
+ inline bool parseHeader(const unsigned char* h, Header& out)
+ {
+-    if (std::memcmp(h, MAGIC, 4) != 0 || h[4] != VERSION || h[6] != 0 || h[7] != 0)
++    if (std::memcmp(h, MAGIC, 4) != 0 || (h[4] != VERSION && h[4] != VERSION_2) || h[6] != 0 || h[7] != 0)
+         return false;
++    out.version = h[4]; // base patch 0248: version 2 as well
+     out.releaseId = getU64(h + 56); // base patch 0227: was reserved (zero) before
+     out.flags = h[5];
+     out.pair = getU32(h + 8);
+@@ -288,6 +312,21 @@
+     return aad;
+ }
+ 
++// version 2 (base patch 0248): the chunk's table entry closes its additional data
++inline std::string chunkAad(const std::string& header, uint64_t index, bool last, uint32_t entry)
++{
++    std::string aad = chunkAad(header, index, last);
++    putU32(aad, entry);
++    return aad;
++}
++
++// version 2: a raw entry holds the plaintext length, a deflated one is shorter and not empty
++inline bool entryOk(uint32_t entry, size_t plainLen)
++{
++    const uint32_t stored = entry & ENTRY_LEN_MASK;
++    return (entry & ENTRY_DEFLATED) ? stored > 0 && stored < plainLen : stored == plainLen;
++}
++
+ inline std::string chunkNonce(uint64_t index)
+ {
+     std::string n;
+@@ -393,6 +432,66 @@
+     return ok;
+ }
+ 
++// Version 2 of a whole pair file in memory (base patch 0248, O961; tests): each chunk deflated with zlib level 6 when
++// that is shorter, the chunk table and its tag after the header. encrypt_pair.py writes the same layout (its bytes
++// match when both use one zlib build; the vector of chaospairkey_test.cpp section 9 is the Python tool's file).
++inline bool encryptV2(const std::string& pairKey, uint32_t pair, uint32_t chunk, const std::string& fileId,
++                      bool testKey, const std::string& plain, std::string& out, uint64_t releaseId = 0)
++{
++    std::string v1;
++    if (!encrypt(pairKey, pair, chunk, fileId, testKey, plain.substr(0, 1), v1, releaseId))
++        return false; // the same argument checks; only its header fields are reused below
++    std::string h = v1.substr(0, HEADER_LEN);
++    h[4] = static_cast<char>(VERSION_2);
++    for (int k = 0; k < 8; ++k)
++        h[16 + k] = static_cast<char>((static_cast<uint64_t>(plain.size()) >> (8 * k)) & 0xFF);
++    std::string fileKey = hkdfSha256(pairKey, fileId, infoChunk(), KEY_LEN);
++    if (fileKey.size() != KEY_LEN)
++        return false;
++    const uint64_t n = chunkCount(plain.size(), chunk);
++    std::string table, body;
++    bool ok = true;
++    for (uint64_t i = 0; i < n && ok; ++i) {
++        const size_t at = static_cast<size_t>(i * chunk);
++        const size_t len = std::min<size_t>(chunk, plain.size() - at);
++        uLongf packedLen = compressBound(static_cast<uLong>(len));
++        std::string packed(packedLen, '\0');
++        ok = compress2(reinterpret_cast<Bytef*>(&packed[0]), &packedLen,
++                       reinterpret_cast<const Bytef*>(plain.data() + at), static_cast<uLong>(len), ZLIB_LEVEL) == Z_OK;
++        if (!ok)
++            break;
++        std::string stored;
++        uint32_t entry;
++        if (packedLen < len) {
++            stored = packed.substr(0, packedLen);
++            entry = static_cast<uint32_t>(packedLen) | ENTRY_DEFLATED;
++        } else {
++            stored = plain.substr(at, len);
++            entry = static_cast<uint32_t>(len);
++        }
++        putU32(table, entry);
++        std::string ct(stored.size(), '\0');
++        unsigned char tag[TAG_LEN];
++        ok = gcm(true, fileKey, chunkNonce(i), chunkAad(h, i, i + 1 == n, entry),
++                 reinterpret_cast<const unsigned char*>(stored.data()), stored.size(),
++                 reinterpret_cast<unsigned char*>(&ct[0]), tag);
++        body += ct;
++        body.append(reinterpret_cast<const char*>(tag), TAG_LEN);
++        cleanse(stored);
++        cleanse(packed);
++    }
++    unsigned char tableTag[TAG_LEN];
++    ok = ok && gcm(true, fileKey, chunkNonce(TABLE_NONCE_INDEX), h + table, nullptr, 0, nullptr, tableTag);
++    cleanse(fileKey);
++    out.clear();
++    if (!ok)
++        return false;
++    out = h + table;
++    out.append(reinterpret_cast<const char*>(tableTag), TAG_LEN);
++    out += body;
++    return true;
++}
++
+ // A locked scratch slot of KeyStore's page for a key that is put together only for one call (base patch 0227); falls
+ // back to a stack buffer when every slot is in use. Wiped when it goes out of scope. Defined after KeyStore.
+ unsigned char* scratchAcquire();
+@@ -460,8 +559,13 @@
+         if (!m_pread(0, h, HEADER_LEN))
+             return fail("cannot read the header");
+         if (!parseHeader(h, m_header))
+-            return fail("not a pair file of version 1");
+-        if (encryptedSize(m_header.plainLen, m_header.chunk) != m_fileSize)
++            return fail("not a pair file of version 1 or 2");
++        m_chunks = chunkCount(m_header.plainLen, m_header.chunk);
++        if (m_header.version == VERSION && encryptedSize(m_header.plainLen, m_header.chunk) != m_fileSize)
++            return fail("the file size does not match its header (cut or padded)");
++        // version 2 (base patch 0248): at least the table, its tag and a tag a chunk; the exact size after the table
++        if (m_header.version == VERSION_2 && (m_chunks > (m_fileSize - HEADER_LEN - TAG_LEN) / (4 + TAG_LEN) ||
++                                              HEADER_LEN + TAG_LEN + m_chunks * (4 + TAG_LEN) > m_fileSize))
+             return fail("the file size does not match its header (cut or padded)");
+         if (!pairKey)
+             return fail("no pair key");
+@@ -473,6 +577,10 @@
+             cleanse(fileKey);
+             return fail("key derivation failed");
+         }
++        if (m_header.version == VERSION_2 && !openTable(reinterpret_cast<const unsigned char*>(fileKey.data()))) {
++            cleanse(fileKey);
++            return false; // openTable said why
++        }
+         if (RAND_bytes(m_keyMask, KEY_LEN) != 1) {
+             cleanse(fileKey);
+             return fail("no random mask for the file key");
+@@ -480,13 +588,23 @@
+         for (size_t i = 0; i < KEY_LEN; ++i)
+             m_keyMasked[i] = static_cast<unsigned char>(fileKey[i]) ^ m_keyMask[i];
+         cleanse(fileKey);
+-        m_chunks = chunkCount(m_header.plainLen, m_header.chunk);
+         m_open = true;
+         return true;
+     }
+ 
+     const Header& header() const { return m_header; }
+     uint64_t plainSize() const { return m_header.plainLen; }
++    // base patch 0248: the bytes the chunks take on disk without their tags (version 1: the plaintext length)
++    uint64_t storedSize() const
++    {
++        std::lock_guard<std::mutex> lock(m_lock);
++        if (m_header.version != VERSION_2)
++            return m_header.plainLen;
++        uint64_t n = 0;
++        for (uint32_t e : m_entries)
++            n += e & ENTRY_LEN_MASK;
++        return n;
++    }
+     uint64_t fileSize() const { return m_fileSize; }
+     std::string error() const
+     {
+@@ -575,6 +693,7 @@
+             OPENSSL_cleanse(m_keyMasked.get(), KEY_LEN);
+         for (auto& s : m_slots)
+             wipeSlot(s);
++        wipePacked();
+         m_open = false;
+     }
+ 
+@@ -611,6 +730,45 @@
+         s.index = UINT64_MAX;
+     }
+ 
++    // version 2 (base patch 0248): reads the chunk table and its tag, checks the tag with the file key, every entry
++    // and the file size it implies, and keeps the entries and the chunk offsets. Called by open() under the lock.
++    bool openTable(const unsigned char* fileKey)
++    {
++        const size_t tableLen = static_cast<size_t>(m_chunks) * 4;
++        std::vector<unsigned char> raw(tableLen + TAG_LEN);
++        if (!m_pread(HEADER_LEN, raw.data(), raw.size()))
++            return fail("cannot read the chunk table");
++        const std::string table(reinterpret_cast<const char*>(raw.data()), tableLen);
++        if (!gcm(false, fileKey, chunkNonce(TABLE_NONCE_INDEX), m_header.raw + table, nullptr, 0, nullptr,
++                 raw.data() + tableLen))
++            return fail("the chunk table does not authenticate (corrupt or changed file)");
++        m_entries.assign(static_cast<size_t>(m_chunks), 0);
++        m_offsets.assign(static_cast<size_t>(m_chunks), 0);
++        uint64_t at = HEADER_LEN + tableLen + TAG_LEN;
++        for (uint64_t i = 0; i < m_chunks; ++i) {
++            const uint32_t e = getU32(raw.data() + 4 * i);
++            const size_t len = static_cast<size_t>(std::min<uint64_t>(m_header.chunk, m_header.plainLen - i * m_header.chunk));
++            if (!entryOk(e, len))
++                return fail("chunk " + std::to_string(i) + ": bad table entry");
++            m_entries[static_cast<size_t>(i)] = e;
++            m_offsets[static_cast<size_t>(i)] = at;
++            at += (e & ENTRY_LEN_MASK) + TAG_LEN;
++        }
++        if (at != m_fileSize)
++            return fail("the file size does not match its chunk table (cut or padded)");
++        return true;
++    }
++
++    // the compressed plaintext of the last deflated chunk: wiped as soon as it is inflated
++    void wipePacked()
++    {
++        if (m_packed.capacity() > 0) {
++            m_packed.resize(m_packed.capacity());
++            OPENSSL_cleanse(m_packed.data(), m_packed.size());
++        }
++        m_packed.clear();
++    }
++
+     bool fail(const std::string& why)
+     {
+         m_error = why;
+@@ -637,27 +795,51 @@
+         }
+         const bool last = index + 1 == m_chunks;
+         const size_t len = static_cast<size_t>(std::min<uint64_t>(m_header.chunk, m_header.plainLen - index * m_header.chunk));
+-        const uint64_t at = HEADER_LEN + index * (static_cast<uint64_t>(m_header.chunk) + TAG_LEN);
+-        m_buffer.resize(len + TAG_LEN);
++        // version 1: chunk i at a fixed place, as long as its plaintext; version 2 (base patch 0248): from the table
++        const bool v2 = m_header.version == VERSION_2;
++        const uint32_t entry = v2 ? m_entries[static_cast<size_t>(index)] : 0;
++        const bool deflated = (entry & ENTRY_DEFLATED) != 0;
++        const size_t stored = v2 ? static_cast<size_t>(entry & ENTRY_LEN_MASK) : len;
++        const uint64_t at = v2 ? m_offsets[static_cast<size_t>(index)]
++                               : HEADER_LEN + index * (static_cast<uint64_t>(m_header.chunk) + TAG_LEN);
++        m_buffer.resize(stored + TAG_LEN);
+         wipeSlot(*victim);
+         victim->data.resize(len);
+-        if (!m_pread(at, m_buffer.data(), len + TAG_LEN)) {
++        if (!m_pread(at, m_buffer.data(), stored + TAG_LEN)) {
+             m_error = "cannot read chunk " + std::to_string(index);
+             return nullptr;
+         }
++        if (deflated)
++            m_packed.resize(stored);
++        unsigned char* plainOut = deflated ? m_packed.data() : victim->data.data();
+         bool ok;
+         {
+             KeyScratch key; // the file key put together only for this call, in a locked slot, wiped on leaving
+             for (size_t i = 0; i < KEY_LEN; ++i)
+                 key.data()[i] = m_keyMasked[i] ^ m_keyMask[i];
+-            ok = gcm(false, key.data(), chunkNonce(index), chunkAad(m_header.raw, index, last), m_buffer.data(), len,
+-                     victim->data.data(), m_buffer.data() + len);
++            ok = gcm(false, key.data(), chunkNonce(index),
++                     v2 ? chunkAad(m_header.raw, index, last, entry) : chunkAad(m_header.raw, index, last),
++                     m_buffer.data(), stored, plainOut, m_buffer.data() + stored);
+         }
+         if (!ok) {
+             wipeSlot(*victim);
++            wipePacked();
+             m_error = "chunk " + std::to_string(index) + " does not authenticate (corrupt or changed file)";
+             return nullptr;
+         }
++        if (deflated) {
++            // inflated only after the tag checked, into exactly the chunk's length; a stream that is longer, shorter
++            // or has bytes after its end is refused
++            uLongf outLen = static_cast<uLongf>(len);
++            uLong inLen = static_cast<uLong>(stored);
++            const int z = uncompress2(victim->data.data(), &outLen, m_packed.data(), &inLen);
++            wipePacked();
++            if (z != Z_OK || outLen != len || inLen != stored) {
++                wipeSlot(*victim);
++                m_error = "chunk " + std::to_string(index) + " does not inflate to its length";
++                return nullptr;
++            }
++        }
+         victim->index = index;
+         victim->used = m_clock;
+         victim->lastMs = now;
+@@ -674,6 +856,9 @@
+     uint64_t m_clock = 0;
+     std::array<Slot, CACHE_SLOTS> m_slots;
+     std::vector<unsigned char> m_buffer; // ciphertext only
++    std::vector<uint32_t> m_entries;     // version 2 (base patch 0248): the chunk table
++    std::vector<uint64_t> m_offsets;     // version 2: where each chunk starts
++    std::vector<unsigned char> m_packed; // version 2: a deflated chunk between its decrypt and its inflate (wiped)
+     std::string m_error;
+     mutable std::mutex m_lock;
+ };

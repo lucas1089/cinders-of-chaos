@@ -17,7 +17,8 @@ as the small ones.
  * START (class section start nodes 625, 635, 645, 655): classstart_<line>.png, 150x150, written next to the sheet:
    the root start node's medallion (PSGroupBackground95.png) scaled down, the class icon set into its centre.
  * NOTABLES (notable and mastery frames: the 27 path notables, the class section notables, 619-623, the masteries
-   665-668, and since O449 the notables of the Warrior, Ranger and Mystic sections 674-702): no new image; treedata/icons.lua clips them from skills.png like the small nodes. --check verifies those
+   665-668, and since O449 the notables of the Warrior, Ranger and Mystic sections 674-702, and Bottomless Flasks 672)
+   and FLASKS (the small nodes 669-671 of the flask branch, O251): no new image; treedata/icons.lua clips them from skills.png like the small nodes. --check verifies those
    clips and the keystone cells; --lua prints the entries.
 Each icon is used once, and none of them is used by a small node. Deterministic. Needs Pillow."""
 import os, re, sys
@@ -168,11 +169,18 @@ NOTABLES = [  # (icon key, node, atlas cell)
     ('ntRotrootVenom', 449, 'A7.24'), ('ntGravecoldWhisper', 468, 'B14.1'), ('ntDrownedLungs', 487, 'A2.9'),
     ('ntHoarfrostMantle', 507, 'B23.25'), ('ntBloodwardCommunion', 526, 'B1.29'), ('ntLitanyOfAsh', 545, 'A6.16'),
     ('ntBloodthirstRite', 563, 'B29.0'), ('ntVoidglassFocus', 583, 'B2.4'), ('ntBlackTide', 603, 'B7.30'),
+    # the notable of the flask branch (O251; it shared Healing Hands' A2.31 before): the flask in a ring
+    ('ntBottomlessFlasks', 672, 'A8.1'),
+]
+
+FLASKS = [  # (icon key, node, atlas cell): the small nodes of the flask branch 669-671 (O251), flask cells of the
+    # atlas no other icon uses, so the branch reads as flasks before the notable
+    ('flaskSpirit', 669, 'A4.10'), ('flaskVitality', 670, 'A8.2'), ('flaskSpiritDeep', 671, 'A9.16'),
 ]
 
 
 def all_cells():
-    return [c for _, c in KEYSTONES] + [c for _, c in START] + [c for _, _, c in NOTABLES]
+    return [c for _, c in KEYSTONES] + [c for _, c in START] + [c for _, _, c in NOTABLES + FLASKS]
 
 
 def crop(atlas, name):
@@ -207,19 +215,36 @@ def start_image(atlas, name):
 
 def lua_entries():
     return ['\t\t%s = {x = %d, y = %d, w = %d, h = %d}, -- node %d, atlas cell %s' % ((key,) + cell(c) + (node, c))
-            for key, node, c in NOTABLES]
+            for key, node, c in NOTABLES + FLASKS]
 
 
 def check(icons_lua):
     """icons.lua must clip every notable key as NOTABLES says and put every keystone at its cell of the sheet."""
     text = open(icons_lua, encoding='utf-8').read()
     errors = []
-    for key, node, c in NOTABLES:
+    for key, node, c in NOTABLES + FLASKS:
         m = re.search(r'\b%s = \{([^}]*)\}' % key, text)
         want = dict(zip('xywh', cell(c)))
         got = dict((k, int(v)) for k, v in re.findall(r'\b([xywh]) = (\d+)', m.group(1))) if m else None
         if got != want:
             errors.append('%s (node %d): icons.lua has %s, the atlas cell %s is %s' % (key, node, got, c, want))
+    # no other skills.png clip of icons.lua that a node of treedata/nodes.lua (next to icons.lua) wears may use the
+    # same cell: the flask notable shared Healing Hands' cell until O251's art was done
+    nodes_lua = os.path.join(os.path.dirname(os.path.abspath(icons_lua)), 'nodes.lua')
+    worn = set(re.findall(r'\bicon = "(\w+)"', open(nodes_lua, encoding='utf-8').read())) \
+        if os.path.exists(nodes_lua) else None
+    clips = {}
+    for key, body in re.findall(r'\b(\w+) = \{([^{}]*)\}', text):
+        if 'file' in body or (worn is not None and key not in worn):
+            continue
+        d = dict((k, int(v)) for k, v in re.findall(r'\b([xy]) = (\d+)', body))
+        if 'x' in d and 'y' in d:
+            clips.setdefault((d['x'], d['y']), []).append(key)
+    for key, node, c in NOTABLES + FLASKS:
+        x, y = cell(c)[:2]
+        others = [k for k in clips.get((x, y), []) if k != key]
+        if others:
+            errors.append('%s (node %d): atlas cell %s is also clipped by %s' % (key, node, c, ', '.join(others)))
     for key, image in REUSED.items():
         m = re.search(r'\b%s = \{([^}]*)\}' % key, text)
         if not m or '/images/passivetree/%s"' % image not in m.group(1):
@@ -242,7 +267,8 @@ def main(argv):
         errors = check(argv[1])
         for e in errors:
             print(e)
-        print('%d keystone and %d notable icons checked, %d errors' % (len(KEYSTONES), len(NOTABLES), len(errors)))
+        print('%d keystone, %d notable and %d flask icons checked, %d errors' % (len(KEYSTONES), len(NOTABLES), len(FLASKS),
+                                                                              len(errors)))
         return 1 if errors else 0
     out = argv[0]
     atlas = Image.open(ATLAS).convert('RGBA')

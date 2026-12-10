@@ -12,6 +12,7 @@ local MOD = dir .. '../'
 dofile(dir .. 'screenfit_logic.lua')
 dofile(dir .. 'centre_logic.lua')
 dofile(dir .. 'fit_logic.lua')
+dofile(dir .. 'share_logic.lua')
 local C = WindowCentreLogic
 
 local fails, checks = 0, 0
@@ -249,6 +250,18 @@ function Widget:raise() self.raised = (self.raised or 0) + 1 end
 function Widget:setPosition(p)
   local old = self:getRect()
   self.x, self.y = p.x, p.y
+  if self.relayout then self:relayout() end
+  if self.onGeometryChange then self:onGeometryChange(old, self:getRect()) end
+end
+function Widget:setWidth(v)
+  if self.node then
+    self.node.fixedW = v
+    self.win:relayout()
+    return
+  end
+  local old = self:getRect()
+  self.w = v
+  if self.anchored then self:place() end
   if self.relayout then self:relayout() end
   if self.onGeometryChange then self:onGeometryChange(old, self:getRect()) end
 end
@@ -672,6 +685,9 @@ local function check(spec, rw, rh, isOnline)
       eq(r.height, plateDown, tag .. ': made as low as the room under the plate')
       eq(r.y >= ct, true, tag .. ': under the plate (' .. r.y .. ')')
       eq(overlapOf(r, hudPortrait:getRect()), 0, tag .. ': clear of the plate')
+    elseif spec.height + 2 * WindowFitLogic.MARGIN <= room and w.chaosShare and w.chaosShare.applied then
+      -- (O952) grown by its share of the screen, inside the room
+      eq(r.height >= spec.height and r.height + 2 * WindowFitLogic.MARGIN <= room, true, tag .. ': grown by its share inside the room (' .. r.height .. ')')
     elseif spec.height + 2 * WindowFitLogic.MARGIN <= room then
       eq(r.height, spec.height, tag .. ': a window that fits keeps its height')
     elseif w.chaosFit and under and room == under and not UNDER_PLATE_NO[spec.id] then
@@ -1185,6 +1201,150 @@ tracker.visible = true
 tracker:onVisibilityChange(true)
 flush()
 eq(quest.visible, false, 'a panel opened under a window comes to the front: the window closes')
+
+-- ---------------------------------------------------------------- windows sized by a share of the screen (O952)
+-- every window of the share list on its real .otui tree: at the share of the screen, between its designed size and
+-- 1.5 times it, inside the room the fit rule keeps, a list grown with the window on each axis that grew, nothing cut and
+-- no siblings that meet; Options > Interface "Window size" fixed gives the designed size back
+local S = WindowShareLogic
+for id in pairs(S.SHARES) do eq(specOf(id) ~= nil, true, 'share list: ' .. id .. ' is a hub window') end
+for id in pairs(S.EXCLUDED) do eq(specOf(id) ~= nil, true, 'share exclusions: ' .. id .. ' is a hub window') end
+for id in pairs(S.SHARES) do eq(S.EXCLUDED[id], nil, 'share list: ' .. id .. ' is not also excluded') end
+
+local function scrollAreas(n, out)
+  out = out or {}
+  for _, c in ipairs(n.children or {}) do
+    if c.class == 'UIScrollArea' then out[#out + 1] = c else scrollAreas(c, out) end
+  end
+  return out
+end
+
+local function siblingsMeet(n)
+  for _, kids in ipairs({ n.children or {} }) do
+    for i = 1, #kids do
+      for j = i + 1, #kids do
+        local a, b = kids[i], kids[j]
+        if a.visible and b.visible and a.w > 0 and a.h > 0 and b.w > 0 and b.h > 0 then
+          local ox = math.min(a.x + a.w, b.x + b.w) - math.max(a.x, b.x)
+          local oy = math.min(a.y + a.h, b.y + b.h) - math.max(a.y, b.y)
+          if ox > 0 and oy > 1 then return tostring(a.id or a.class) .. ' / ' .. tostring(b.id or b.class) end
+        end
+      end
+    end
+  end
+  for _, c in ipairs(n.children or {}) do
+    if c.class ~= 'UIScrollArea' then
+      local m = siblingsMeet(c)
+      if m then return m end
+    end
+  end
+  return nil
+end
+
+local grownAt = {}
+for _, size in ipairs({ { 1920, 1080 }, { 2560, 1440 }, { 1280, 720 }, { 960, 540 } }) do
+  local rw, rh = size[1], size[2]
+  for id in pairs(S.SHARES) do
+    local spec = specOf(id)
+    if spec then
+      onOption('windowSize', 1)
+      setup(rw, rh, true)
+      local w = newWindow(spec)
+      -- the designed tree, to know which pairs already meet by design
+      w.visible = true
+      layout(w)
+      w:relayout()
+      local metBefore = siblingsMeet(w)
+      local listsBefore = {}
+      for _, a in ipairs(scrollAreas(w)) do listsBefore[a] = { w = a.w, h = a.h } end
+      w.visible = false
+      show(w)
+      local tag = id .. ' at ' .. rw .. 'x' .. rh
+      local r = w:getRect()
+      local share = S.shareOf(id)
+      eq(r.width >= spec.width and r.width <= math.floor(spec.width * S.MAX), true, tag .. ': width between designed and 1.5x (' .. r.width .. ')')
+      eq(r.height <= math.floor(spec.height * S.MAX), true, tag .. ': no taller than 1.5x (' .. r.height .. ')')
+      if w.chaosShare and w.chaosShare.applied then
+        eq(r.height >= spec.height, true, tag .. ': grown, never lower than designed (' .. r.height .. ')')
+      end
+      eq(r.x >= 0 and r.y >= 0 and r.x + r.width <= rw and r.y + r.height <= rh, true, tag .. ': the whole frame on the screen')
+      local cut = cutWidgets(w)
+      eq(#cut, 0, tag .. ': nothing under the bottom edge (' .. table.concat(cut, ',') .. ')')
+      if not metBefore then eq(siblingsMeet(w), nil, tag .. ': no siblings meet') end
+      eq(r.width <= math.max(spec.width, math.floor(rw * share.width)), true, tag .. ': no wider than its share')
+      eq(r.height <= math.max(spec.height, math.floor(rh * share.height)), true, tag .. ': no taller than its share')
+      local dw, dh = r.width - spec.width, r.height - spec.height
+      if w.chaosShare and w.chaosShare.applied then
+        grownAt[rw] = (grownAt[rw] or 0) + 1
+        local gw, gh = false, false
+        for a, b in pairs(listsBefore) do
+          if a.visible ~= false then
+            if a.w - b.w >= dw * S.GROW_MIN then gw = true end
+            if a.h - b.h >= dh * S.GROW_MIN then gh = true end
+          end
+        end
+        if dw > 0 then eq(gw, true, tag .. ': a list takes the extra width') end
+        if dh > 0 then eq(gh, true, tag .. ': a list takes the extra height') end
+        -- clear of the character plate's bars and the hotbar when it was grown to the room between them
+        eq(overlapOf(r, hudPortrait:getRect()), 0, tag .. ': clear of the plate (' .. r.x .. ',' .. r.y .. ')')
+        eq(r.y + r.height <= hudTop(), true, tag .. ': clear of the hotbar')
+      end
+      if rw == 960 then eq(dw == 0 and dh <= 0, true, tag .. ': a small screen keeps the designed size or lower') end
+      -- fixed: the designed size back at once, and on the next opening
+      onOption('windowSize', 2)
+      eq(w:getWidth(), spec.width, tag .. ': fixed gives the width back')
+      if rh >= 720 then eq(w:getHeight() <= spec.height, true, tag .. ': fixed gives the height back') end
+      onOption('windowSize', 1)
+      eq(w:getWidth(), r.width, tag .. ': automatic again')
+    end
+  end
+end
+local nShares = 0
+for _ in pairs(S.SHARES) do nShares = nShares + 1 end
+eq((grownAt[1920] or 0) >= nShares - 2, true, 'most share windows grow at 1920 x 1080 (' .. tostring(grownAt[1920]) .. ' of ' .. nShares .. ')')
+eq((grownAt[960] or 0), 0, 'none grows at 960 x 540')
+
+-- a size someone else set (the player through a resize border, a module that sets its own size) is kept
+setup(1920, 1080, true)
+onOption('windowSize', 1)
+local hw = newWindow(specOf('huntWindow'))
+show(hw)
+eq(hw.chaosShare and hw.chaosShare.applied ~= nil, true, 'the Hunt window grows at 1920 x 1080')
+hide(hw)
+hw:setHeight(610)
+show(hw)
+eq(hw:getHeight(), 610, 'a height set by the module while hidden is kept')
+eq(hw.chaosShare.off, true, 'and the window leaves the share rule')
+hide(hw)
+show(hw)
+eq(hw:getHeight(), 610, 'kept on the next opening too')
+-- the player moved it: the size still follows the share, the place stays the player's
+local lw = newWindow(specOf('leaderboardWindow'))
+show(lw)
+local grown = lw:getRect()
+hide(lw)
+lw.chaosMoved = true
+lw.anchored = false
+lw:setPosition({ x = 1700, y = 900 })
+show(lw)
+eq(lw:getWidth(), grown.width, 'a moved window keeps its share width')
+eq(lw.x + lw.w <= 1920 and lw.y + lw.h <= 1080, true, 'and comes back onto the screen when it grew past the edge')
+-- the screen grows while it is open: it grows with it; it shrinks: the designed size and the fit rule again
+setup(1280, 720, true)
+local gw = newWindow(specOf('guildWindow'))
+show(gw)
+local small = gw:getRect()
+resizeTo(1920, 1080, true, { gw })
+eq(gw:getWidth() > small.width, true, 'a larger screen: it grows (' .. small.width .. ' -> ' .. gw:getWidth() .. ')')
+resizeTo(960, 540, true, { gw })
+eq(gw:getWidth(), specOf('guildWindow').width, 'a small screen: the designed width')
+eq(gw.y + gw.h <= 540, true, 'and the fit rule keeps it on the screen')
+-- an excluded window keeps its size
+setup(1920, 1080, true)
+local ew = newWindow(specOf('craftingWindow'))
+show(ew)
+eq(ew:getWidth() == specOf('craftingWindow').width and ew.chaosShare == nil, true, 'an excluded window keeps its designed size')
+onOption('windowSize', 1)
 
 -- a phone: no centring, the $mobile rules lay windows out
 g_app = { isMobile = function() return true end }

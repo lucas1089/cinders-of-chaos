@@ -33,12 +33,32 @@ Comandos. Só você e quem tem o cargo de admin, se você definir um, conseguem 
 | `/bugs status id novo_status [duplicado_de] [nota]` | Muda o status: aberto, confirmado, em andamento, corrigido, não é bug, duplicado |
 | `/bugs exportar [incluir_fechados]` | Baixa um arquivo Markdown |
 | `/bugs resumo` | O Claude sugere prioridades e bugs que provavelmente têm a mesma causa |
-| `/patch gerar versao [extras]` | Escreve os patch notes com as mudanças do jogo desde o último patch, os bugs corrigidos e os extras. Mostra a prévia com Publicar, Editar e Cancelar |
-| `/patch escrever [versao]` | Abre um formulário para escrever à mão, com prévia |
+| `/patch gerar versao [extras] [imagem]` | Escreve os patch notes com as mudanças do jogo desde o último patch, os bugs corrigidos e os extras. Mostra a prévia com Publicar, Editar e Cancelar. `imagem` é a figura do card no launcher (veja "A imagem do launcher") |
+| `/patch escrever [versao] [imagem]` | Abre um formulário para escrever à mão, com prévia. `imagem` como no `/patch gerar` |
 
 Regras de status. Um bug corrigido só volta para aberto ou confirmado. Duplicado pede o número do bug original, e os relatos vão para ele. Um bug entra em um `/patch gerar` uma vez só.
 
 No formulário do patch, escreva um item por linha. `Destaque :: texto` dá um destaque em negrito ao item.
+
+### Como o post aparece no canal (O951)
+
+Cada patch vira um cartão de abertura e um cartão por seção, cada um com a sua cor:
+
+- **Abertura** (laranja): o título com a versão, uma linha **Destaques** com os 2 ou 3 itens maiores, o primeiro parágrafo da
+  introdução, quantos itens cada seção tem e o link **Notas completas no site**, com o logo do jogo ao lado.
+- **✦ Novidades** (dourado), **↻ Mudanças** (azul), **± Equilíbrio** (lilás) e **✓ Correções** (verde): um item por linha, o
+  destaque em negrito. Um item longo mostra as primeiras frases e termina em "…"; o texto inteiro está no site.
+- Números escritos "4.121.000 (era 3.475.000)" aparecem como "3.475.000 → **4.121.000** ▲". ▲ é número que subiu, ▼ que desceu.
+- Um patch grande sai em várias mensagens seguidas, sempre dentro dos limites do Discord.
+- Sem a permissão Inserir Links no canal, o bot posta o mesmo conteúdo como texto simples.
+
+O link e o logo vêm do endereço do site. **Instalar ou atualizar** copia o endereço do ajuste do site (`CHAOS_SITE_URL`) uma vez.
+Para trocar: app Android, Comandos > Ações rápidas > Discord e pagamentos > Bot do Discord > Mais > **Endereço do site**, Salvar
+(precisa do APK novo: Config > Atualização do app). No desktop: Bot do Discord > Guardar ajuste, `DISCORD_BOT_SITE_URL`. Pelo
+terminal, só se o app não puder: `echo https://seusite | sudo $CTL discord-bot set DISCORD_BOT_SITE_URL`.
+
+Para ver o post sem o Discord, no repositório: `python3 -I server/deploy/discord_bot/patch_preview.py` (o patch note mais novo de
+`server/data/patchnotes`; `--json` mostra o que vai para o Discord, `--plain` o texto simples).
 
 ## 1. Criar o app no Discord
 
@@ -161,6 +181,19 @@ O Claude escreve as duas versões juntas. Se você edita ou escreve à mão, ele
 O timer leva os arquivos novos para `data/patchnotes` do servidor em até 5 minutos. Nada é sobrescrito. O jogo lista essa pasta a cada minuto no máximo. Para levar agora: **Levar patch notes ao jogo** no app, ou `sudo $CTL discord-bot patchnotes`. Esse botão também atualiza as mudanças do jogo na hora. Depois copie os arquivos para `server/data/patchnotes` no repositório e faça o commit. Se um update trocar a pasta do servidor, o timer copia de novo os que faltarem.
 
 **Estado** mostra `patch_auto`, `sync_timer` e a hora do `changes_file`.
+
+### A imagem do launcher
+
+O `/patch gerar` e o `/patch escrever` aceitam um anexo opcional `imagem`. Ele vira a figura do patch no card de notícias do launcher.
+
+- Aceita PNG, JPEG ou WebP de até 10 MB. GIF não entra: o card mostra uma figura parada.
+- O bot nunca guarda o arquivo como veio. Ele refaz a figura em 872x400, cortando as bordas e mantendo o meio, sem metadados. Uma parte transparente fica no fundo escuro do launcher. Sai um JPEG de qualidade 82, ou menor até ficar abaixo de 300 KB.
+- A prévia diz o tamanho final. O embed publicado mostra a figura.
+- A figura fica ao lado das notas como `AAAA-MM-DD.jpg`, e as duas notas ganham a linha `Image: AAAA-MM-DD.jpg`. O jogo ignora essa linha.
+- O timer copia a figura para `plugins/chaos/assets/launcher/` do site, onde o feed do launcher a encontra. Nada é sobrescrito. **Levar patch notes ao jogo** também copia na hora.
+- Se a figura não puder ser lida, o bot avisa e o patch segue sem ela.
+- Precisa do Pillow no ambiente do bot. Bot instalado antes de 2026-12-10? Toque uma vez em **Instalar ou atualizar** para ganhar o Pillow e a cópia para o site.
+- Sem imagem, o launcher usa a arte padrão da tag do patch.
 
 ## 6. Dados e privacidade
 

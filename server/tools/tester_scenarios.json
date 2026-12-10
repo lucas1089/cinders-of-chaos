@@ -11,7 +11,7 @@
   "closed": 15,
   "opcode": 97,
   "out": 27,
-  "passive": 132,
+  "passive": 133,
   "place": 15,
   "staff": 23
  },
@@ -17883,6 +17883,15 @@
     "loadouts"
    ],
    "talkactions": []
+  },
+  "look_i18n": {
+   "files": [
+    "look_i18n.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "loot_explosion": {
    "files": [

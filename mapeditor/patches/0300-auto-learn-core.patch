@@ -1,0 +1,582 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Structural auto learn: core
+
+A pure core for O956 item "Structural auto learn", no Qt:
+
+- editor/core/cindersautolearn.h: every 32 x 32 chunk of every floor
+  is read into counts (ground kinds by the item name, houses,
+  protection zone, temples, walls, trees, mountains, monsters with
+  their levels) and classed by the chunk rules of our world learner
+  (server/tools/world_learn.py, O854), first match; a hunt is a chunk
+  with monsters by the rule of the auto-analyze core (patch 0172,
+  O884). Each chunk gets a structure (city, hunt, cave, biome) and a
+  confidence; joined chunks of one structure are a region with a
+  suggested scenario prompt in English and pt-BR, an overlay colour
+  per tile and the row and summary texts.
+
+Tested by mapeditor/tools/autolearn_core_test.cpp.
+---
+ editor/core/cindersautolearn.h | 553 +++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 553 insertions(+)
+ create mode 100644 editor/core/cindersautolearn.h
+
+diff --git a/editor/core/cindersautolearn.h b/editor/core/cindersautolearn.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersautolearn.h
+@@ -0,0 +1,553 @@
++// Cinders of Chaos: "Learn map structure" of the map editor (O956, patch 0300).
++// Reads the open map chunk by chunk (32 x 32 tiles a floor) and says what each part is: a city, a hunt, a cave or a
++// biome (forest, plain, water, swamp, lava, mountain, road), with a confidence. Joined chunks of one kind become the
++// rows of a list, each with a scenario prompt in English and pt-BR the scenario panel can take ("Open in generator").
++// Nothing on the map changes.
++//  - the region class of a chunk is the one of the world learner (server/tools/world_learn.py, O854, CHUNK_RULES):
++//    the same ground kinds by the items.xml name, the same features (house, protection zone, temple, wall, tree,
++//    mountain, built, road, lava, water, wet, sewer, swamp) as shares of the chunk's ground tiles, the same rules in the
++//    same order, first match
++//  - a hunt is a chunk with at least `huntMin` monsters (NPCs left out) that is not a city: the monster rule of the
++//    auto-analyze of patch 0172 (O884), its level band by the same percentiles (cinders_autoanalyze::band)
++//  - the structure: city (city, house block, temple), hunt, cave (any class under floor 7), biome (the rest above it);
++//    void chunks (under 5 % ground) are left out
++//  - confidence 0..1: a rule with thresholds is 0.55 when its weakest share just meets its threshold and 1 at twice
++//    it; the fallback rules (cave under floor 7, plain) 0.35 + 0.3 x ground share; a hunt 0.45 + 0.05 a monster;
++//    then x (0.7 + 0.3 x min(1, 2 x ground share)), so a chunk with few ground tiles is less sure
++//  - a region: chunks of one floor joined by their sides with the same structure (and the same class for caves and
++//    biomes); its confidence is the mean of its chunks weighted by their ground tiles
++// No Qt here: mapeditor/tools/autolearn_core_test.cpp tests it.
++#ifndef CINDERS_AUTOLEARN_H
++#define CINDERS_AUTOLEARN_H
++
++#include "cindersautoanalyze.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cmath>
++#include <cstdint>
++#include <initializer_list>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_autolearn {
++
++constexpr int kChunk = 32;
++constexpr int kSurface = 7;
++
++inline cinders_tile::Label menuLabel() { return {"Learn map structure...", "Aprender estrutura do mapa..."}; }
++
++// ------------------------------------------------------------------ ground kinds and item words
++
++enum class Ground { None, Plain, Cave, Road, Built, WaterDeep, WaterShallow, Lava, Swamp, Sewer, Mountain };
++
++namespace detail {
++
++inline std::vector<std::string> words(const std::string &name)
++{
++    std::vector<std::string> out;
++    std::string w;
++    for (char c : name) {
++        const unsigned char u = static_cast<unsigned char>(c);
++        if (std::isalnum(u)) w += static_cast<char>(std::tolower(u));
++        else if (!w.empty()) {
++            out.push_back(w);
++            w.clear();
++        }
++    }
++    if (!w.empty()) out.push_back(w);
++    return out;
++}
++
++inline bool hasWord(const std::vector<std::string> &ws, std::initializer_list<const char *> list)
++{
++    for (const std::string &w : ws)
++        for (const char *l : list)
++            if (w == l) return true;
++    return false;
++}
++
++inline bool hasPhrase(const std::vector<std::string> &ws, const char *a, const char *b)
++{
++    for (size_t i = 0; i + 1 < ws.size(); ++i)
++        if (ws[i] == a && ws[i + 1] == b) return true;
++    return false;
++}
++
++inline bool hasPrefix(const std::vector<std::string> &ws, const char *p)
++{
++    const std::string s(p);
++    for (const std::string &w : ws)
++        if (w.compare(0, s.size(), s) == 0) return true;
++    return false;
++}
++
++} // namespace detail
++
++// the ground kind by the items.xml name, first match (world_learn.py GROUND_NAME_RULES); water blocks when deep
++inline Ground groundKind(const std::string &name, bool blocks)
++{
++    const auto ws = detail::words(name);
++    using detail::hasWord;
++    if (ws.empty()) return Ground::Plain;
++    if (hasWord(ws, {"lava", "magma"})) return Ground::Lava;
++    if (detail::hasPrefix(ws, "sewer") || detail::hasPrefix(ws, "drain")) return Ground::Sewer;
++    if (hasWord(ws, {"swamp", "bog", "marsh", "mud", "slime"})) return Ground::Swamp;
++    if (hasWord(ws, {"water", "sea", "ocean", "lake", "river"})) return blocks ? Ground::WaterDeep : Ground::WaterShallow;
++    if (hasWord(ws, {"mountain", "cliff"}) || detail::hasPhrase(ws, "rock", "face")) return Ground::Mountain;
++    if (hasWord(ws, {"road", "street", "cobble", "cobbles", "cobblestone", "cobblestones", "paving", "pavement", "path"})) return Ground::Road;
++    if (hasWord(ws, {"cave", "muddy", "earth", "rocky"}) || detail::hasPhrase(ws, "rock", "soil")) return Ground::Cave;
++    if (hasWord(ws, {"floor", "tile", "tiles", "marble", "wooden", "wood", "plank", "planks", "parquet", "carpet", "flagstone",
++                     "flagstones", "brick", "bricks"}))
++        return Ground::Built;
++    return Ground::Plain;
++}
++
++inline bool isTree(const std::string &name)
++{
++    return detail::hasWord(detail::words(name), {"tree", "trees", "palm", "pine", "fir", "oak", "willow", "birch", "cypress", "conifer"});
++}
++inline bool isMountainWall(const std::string &name)
++{
++    const auto ws = detail::words(name);
++    return detail::hasWord(ws, {"mountain", "cliff", "rock", "rocks"}) || detail::hasPhrase(ws, "rock", "face");
++}
++inline bool isWall(const std::string &name)
++{
++    return detail::hasWord(detail::words(name), {"wall", "walls", "railing", "fence", "pillar", "column", "archway"});
++}
++
++// ------------------------------------------------------------------ chunks
++
++enum class Cls { City, HouseBlock, Temple, Road, Forest, Plain, WaterShallow, WaterDeep, Swamp, Sewer, Lava, Mountain, Cave, Dungeon, Void };
++constexpr int kClsCount = 15;
++inline const char *clsKey(Cls c)
++{
++    static const char *k[kClsCount] = {"city", "house_block", "temple", "road", "forest", "plain", "water_shallow", "water_deep",
++                                       "swamp", "sewer", "lava", "mountain", "cave", "dungeon", "void"};
++    return k[static_cast<int>(c)];
++}
++inline cinders_tile::Label clsLabel(Cls c)
++{
++    static const cinders_tile::Label l[kClsCount] = {
++        {"city", "cidade"},       {"house block", "quadra de casas"}, {"temple", "templo"},     {"road", "estrada"},
++        {"forest", "floresta"},   {"plain", "planície"},             {"shallow water", "água rasa"},
++        {"deep water", "água funda"}, {"swamp", "pântano"},          {"sewer", "esgoto"},       {"lava", "lava"},
++        {"mountain", "montanha"}, {"cave", "caverna"},               {"dungeon", "masmorra"},   {"void", "vazio"}};
++    return l[static_cast<int>(c)];
++}
++
++enum class Kind { City, Hunt, Cave, Biome, Void };
++inline cinders_tile::Label kindLabel(Kind k)
++{
++    static const cinders_tile::Label l[5] = {{"City", "Cidade"}, {"Hunt", "Caça"}, {"Cave", "Caverna"}, {"Biome", "Bioma"}, {"Void", "Vazio"}};
++    return l[static_cast<int>(k)];
++}
++// the overlay colour of a structure (RGB; the alpha comes from the confidence in overlayColour)
++inline uint32_t kindRgb(Kind k)
++{
++    static const uint32_t c[5] = {0xe3b341, 0xf85149, 0xa371f7, 0x3fb950, 0x6e7681};
++    return c[static_cast<int>(k)];
++}
++
++// one tile as the editor reads it
++struct Tile {
++    int x = 0, y = 0, z = 7;
++    bool ground = false;     // the first item is a ground
++    Ground kind = Ground::None;
++    bool house = false;
++    bool pz = false;         // the protection zone flag
++    bool temple = false;     // within 3 tiles of a town's temple
++    bool wall = false;
++    bool tree = false;
++    bool mountainWall = false;
++};
++
++struct Monster {
++    int x = 0, y = 0, z = 7;
++    std::string name;
++    int level = 0;           // 0: unknown
++};
++
++enum Feat { FHouse, FPz, FTemple, FWall, FTree, FMountain, FBuilt, FRoad, FLava, FWater, FWaterDeep, FWaterShallow, FWet, FSewer, FSwamp, FCount };
++
++struct ChunkCounts {
++    int n = 0;                // ground tiles
++    int f[FCount] = {};
++    int monsters = 0;
++    std::map<std::string, int> names;
++    std::vector<int> levels;
++};
++
++inline uint64_t chunkKey(int cx, int cy, int z)
++{
++    return (static_cast<uint64_t>(static_cast<uint32_t>(z) & 0xff) << 40) | (static_cast<uint64_t>(static_cast<uint32_t>(cy) & 0xfffff) << 20)
++           | (static_cast<uint64_t>(static_cast<uint32_t>(cx) & 0xfffff));
++}
++inline int keyX(uint64_t k) { return static_cast<int>(k & 0xfffff); }
++inline int keyY(uint64_t k) { return static_cast<int>((k >> 20) & 0xfffff); }
++inline int keyZ(uint64_t k) { return static_cast<int>((k >> 40) & 0xff); }
++
++// the counts of every chunk, filled tile by tile and monster by monster
++struct Accum {
++    std::map<uint64_t, ChunkCounts> chunks;
++
++    void add(const Tile &t)
++    {
++        ChunkCounts &c = chunks[chunkKey(t.x / kChunk, t.y / kChunk, t.z)];
++        if (!t.ground) return; // the world learner counts ground tiles only
++        ++c.n;
++        const Ground g = t.kind;
++        const bool f[FCount] = {t.house,
++                                t.pz && !t.house,
++                                t.temple,
++                                t.wall,
++                                t.tree,
++                                g == Ground::Mountain || t.mountainWall,
++                                g == Ground::Built,
++                                g == Ground::Road,
++                                g == Ground::Lava,
++                                g == Ground::WaterDeep || g == Ground::WaterShallow,
++                                g == Ground::WaterDeep,
++                                g == Ground::WaterShallow,
++                                g == Ground::Swamp || g == Ground::Sewer || g == Ground::WaterShallow,
++                                g == Ground::Sewer,
++                                g == Ground::Swamp};
++        for (int i = 0; i < FCount; ++i) c.f[i] += f[i] ? 1 : 0;
++    }
++    void add(const Monster &m)
++    {
++        ChunkCounts &c = chunks[chunkKey(m.x / kChunk, m.y / kChunk, m.z)];
++        ++c.monsters;
++        ++c.names[m.name];
++        c.levels.push_back(m.level);
++    }
++};
++
++// the rules of world_learn.py CHUNK_RULES, first match. floors: 0 any, 1 surface (z <= 7), 2 under (z > 7)
++struct Rule {
++    Cls cls;
++    int floors;
++    std::vector<std::pair<int, double>> mins; // feature and share
++    double maxArea;                          // < 0: none
++};
++inline const std::vector<Rule> &rules()
++{
++    static const std::vector<Rule> r = {
++        {Cls::Void, 0, {}, 0.05},
++        {Cls::Temple, 0, {{FTemple, 0.02}}, -1},
++        {Cls::HouseBlock, 0, {{FHouse, 0.30}}, -1},
++        {Cls::City, 1, {{FHouse, 0.05}}, -1},
++        {Cls::City, 1, {{FPz, 0.25}}, -1},
++        {Cls::Lava, 0, {{FLava, 0.20}}, -1},
++        {Cls::WaterDeep, 0, {{FWaterDeep, 0.50}}, -1},
++        {Cls::Sewer, 2, {{FSewer, 0.05}}, -1},
++        {Cls::Sewer, 2, {{FWet, 0.10}, {FBuilt, 0.20}}, -1},
++        {Cls::Swamp, 0, {{FSwamp, 0.20}}, -1},
++        {Cls::WaterShallow, 0, {{FWaterShallow, 0.30}}, -1},
++        {Cls::Mountain, 0, {{FMountain, 0.35}}, -1},
++        {Cls::Road, 1, {{FRoad, 0.15}}, -1},
++        {Cls::Forest, 1, {{FTree, 0.08}}, -1},
++        {Cls::Dungeon, 0, {{FBuilt, 0.30}, {FWall, 0.08}}, -1},
++        {Cls::Dungeon, 2, {{FBuilt, 0.40}}, -1},
++        {Cls::Cave, 2, {}, -1},
++        {Cls::Plain, 0, {}, -1},
++    };
++    return r;
++}
++
++struct Verdict {
++    Cls cls = Cls::Void;
++    Kind kind = Kind::Void;
++    double conf = 0;
++};
++
++struct Options {
++    int huntMin = 3; // monsters a chunk holds to count as a hunt
++};
++
++inline Kind kindOf(Cls c, int z)
++{
++    if (c == Cls::Void) return Kind::Void;
++    if (c == Cls::City || c == Cls::HouseBlock || c == Cls::Temple) return Kind::City;
++    return z > kSurface ? Kind::Cave : Kind::Biome;
++}
++
++inline Verdict classify(const ChunkCounts &c, int z, const Options &o = {})
++{
++    Verdict v;
++    const double area = static_cast<double>(c.n) / (kChunk * kChunk);
++    auto share = [&](int feat) { return c.n > 0 ? static_cast<double>(c.f[feat]) / c.n : 0.0; };
++    for (const Rule &r : rules()) {
++        if (r.floors == 1 && z > kSurface) continue;
++        if (r.floors == 2 && z <= kSurface) continue;
++        bool ok = true;
++        double weakest = 1e9;
++        for (const auto &m : r.mins) {
++            const double s = share(m.first);
++            if (s < m.second) {
++                ok = false;
++                break;
++            }
++            weakest = std::min(weakest, s / m.second);
++        }
++        if (!ok || (r.maxArea >= 0 && area >= r.maxArea)) continue;
++        v.cls = r.cls;
++        if (r.cls == Cls::Void) v.conf = 1.0 - 0.45 * area / r.maxArea;
++        else if (r.mins.empty()) v.conf = 0.35 + 0.3 * std::min(1.0, area);
++        else v.conf = 0.55 + 0.45 * std::min(1.0, weakest - 1.0);
++        break;
++    }
++    v.kind = kindOf(v.cls, z);
++    if (v.kind != Kind::Void && v.kind != Kind::City && c.monsters >= std::max(1, o.huntMin)) {
++        v.kind = Kind::Hunt;
++        v.conf = std::min(1.0, 0.45 + 0.05 * c.monsters);
++    }
++    if (v.kind != Kind::Void) v.conf *= 0.7 + 0.3 * std::min(1.0, 2.0 * area);
++    v.conf = std::clamp(v.conf, 0.0, 1.0);
++    return v;
++}
++
++// ------------------------------------------------------------------ regions
++
++struct Region {
++    Kind kind = Kind::Biome;
++    Cls cls = Cls::Plain;     // the class most of its ground tiles have
++    int z = 7;
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0; // tile box of its chunks
++    int chunks = 0;
++    int groundTiles = 0;
++    double conf = 0;
++    int monsters = 0;
++    std::vector<std::pair<std::string, int>> topMonsters; // most first, at most 3
++    bool levelKnown = false;
++    int levelLo = 0, levelHi = 0;
++    std::string promptEn, promptPt;
++    bool town = false;        // the generator is the town builder (cities), else the scenario panel
++    std::vector<uint64_t> keys; // its chunks
++};
++
++struct Result {
++    std::vector<Region> regions;
++    std::map<uint64_t, Verdict> verdicts;
++    int chunks = 0;           // chunks read (void ones included)
++    int counts[5] = {0, 0, 0, 0, 0}; // regions by kind
++};
++
++// the scenario word of a class (cinders_scenarios.json concepts)
++inline cinders_tile::Label scenarioWord(Cls c)
++{
++    switch (c) {
++    case Cls::Forest: return {"forest", "floresta"};
++    case Cls::WaterShallow:
++    case Cls::WaterDeep: return {"water", "água"};
++    case Cls::Swamp: return {"swamp", "pântano"};
++    case Cls::Lava: return {"lava", "lava"};
++    case Cls::Mountain: return {"mountain", "montanha"};
++    case Cls::Road: return {"road", "estrada"};
++    case Cls::Dungeon: return {"ruins", "ruínas"};
++    case Cls::Cave:
++    case Cls::Sewer: return {"cave", "caverna"};
++    default: return {"grass", "grama"};
++    }
++}
++
++inline void writePrompt(Region &r)
++{
++    const cinders_tile::Label w = scenarioWord(r.cls);
++    const std::string en = w.en, pt = w.pt;
++    switch (r.kind) {
++    case Kind::City:
++        r.town = true;
++        r.promptEn = r.cls == Cls::Temple ? "temple" : "open trade town";
++        r.promptPt = r.cls == Cls::Temple ? "templo" : "cidade comercial aberta";
++        return;
++    case Kind::Hunt: {
++        std::string mon;
++        for (char ch : (r.topMonsters.empty() ? std::string() : r.topMonsters.front().first))
++            mon += static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
++        const std::string lvl = r.levelKnown ? std::to_string((r.levelLo + r.levelHi) / 2) : std::string();
++        r.promptEn = en + " hunt" + (mon.empty() ? "" : " " + mon) + (lvl.empty() ? "" : " level " + lvl);
++        r.promptPt = "caça " + pt + (mon.empty() ? "" : " " + mon) + (lvl.empty() ? "" : " nível " + lvl);
++        return;
++    }
++    case Kind::Cave:
++        if (r.cls == Cls::Cave || r.cls == Cls::Sewer) {
++            r.promptEn = "cave";
++            r.promptPt = "caverna";
++        } else {
++            r.promptEn = "cave with " + en;
++            r.promptPt = "caverna com " + pt;
++        }
++        return;
++    default:
++        r.promptEn = en;
++        r.promptPt = pt;
++    }
++}
++
++inline Result learn(const Accum &acc, const Options &o = {})
++{
++    Result res;
++    for (const auto &kv : acc.chunks) {
++        res.verdicts[kv.first] = classify(kv.second, keyZ(kv.first), o);
++        ++res.chunks;
++    }
++    std::map<uint64_t, int> seen;
++    for (const auto &kv : res.verdicts) {
++        if (kv.second.kind == Kind::Void || seen.count(kv.first)) continue;
++        const Verdict &start = kv.second;
++        const bool sameCls = start.kind == Kind::Cave || start.kind == Kind::Biome;
++        Region r;
++        r.kind = start.kind;
++        r.z = keyZ(kv.first);
++        std::vector<uint64_t> stack{kv.first};
++        seen[kv.first] = 1;
++        std::map<int, int> clsGround;
++        std::map<std::string, int> names;
++        std::vector<int> levels;
++        double confSum = 0, weight = 0;
++        r.x0 = r.y0 = 1 << 30;
++        r.x1 = r.y1 = -1;
++        while (!stack.empty()) {
++            const uint64_t k = stack.back();
++            stack.pop_back();
++            r.keys.push_back(k);
++            const Verdict &v = res.verdicts.at(k);
++            const ChunkCounts &c = acc.chunks.at(k);
++            ++r.chunks;
++            r.groundTiles += c.n;
++            clsGround[static_cast<int>(v.cls)] += std::max(1, c.n);
++            confSum += v.conf * std::max(1, c.n);
++            weight += std::max(1, c.n);
++            r.monsters += c.monsters;
++            for (const auto &nm : c.names) names[nm.first] += nm.second;
++            levels.insert(levels.end(), c.levels.begin(), c.levels.end());
++            const int cx = keyX(k), cy = keyY(k);
++            r.x0 = std::min(r.x0, cx * kChunk);
++            r.y0 = std::min(r.y0, cy * kChunk);
++            r.x1 = std::max(r.x1, cx * kChunk + kChunk - 1);
++            r.y1 = std::max(r.y1, cy * kChunk + kChunk - 1);
++            const int nb[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
++            for (const auto &d : nb) {
++                if (cx + d[0] < 0 || cy + d[1] < 0) continue;
++                const uint64_t nk = chunkKey(cx + d[0], cy + d[1], r.z);
++                auto it = res.verdicts.find(nk);
++                if (it == res.verdicts.end() || seen.count(nk) || it->second.kind != start.kind) continue;
++                if (sameCls && it->second.cls != start.cls) continue;
++                seen[nk] = 1;
++                stack.push_back(nk);
++            }
++        }
++        std::sort(r.keys.begin(), r.keys.end());
++        int best = -1, bestN = -1;
++        for (const auto &cg : clsGround)
++            if (cg.second > bestN) {
++                best = cg.first;
++                bestN = cg.second;
++            }
++        r.cls = static_cast<Cls>(best);
++        r.conf = weight > 0 ? confSum / weight : 0;
++        std::vector<std::pair<std::string, int>> top(names.begin(), names.end());
++        std::sort(top.begin(), top.end(), [](const auto &a, const auto &b) { return a.second != b.second ? a.second > b.second : a.first < b.first; });
++        if (top.size() > 3) top.resize(3);
++        r.topMonsters = top;
++        r.levelKnown = cinders_autoanalyze::band(levels, r.levelLo, r.levelHi);
++        writePrompt(r);
++        ++res.counts[static_cast<int>(r.kind)];
++        res.regions.push_back(std::move(r));
++    }
++    // cities, hunts, caves, biomes; the larger first; then by place
++    std::sort(res.regions.begin(), res.regions.end(), [](const Region &a, const Region &b) {
++        if (a.kind != b.kind) return static_cast<int>(a.kind) < static_cast<int>(b.kind);
++        if (a.chunks != b.chunks) return a.chunks > b.chunks;
++        if (a.z != b.z) return a.z < b.z;
++        if (a.y0 != b.y0) return a.y0 < b.y0;
++        return a.x0 < b.x0;
++    });
++    return res;
++}
++
++// ------------------------------------------------------------------ overlay and texts
++
++// the overlay colour of a tile (ARGB, 0 for none): an outline where the next chunk is of another structure or class,
++// a light fill every 4th tile on the diagonal; alpha 0x30..0xb0 by the confidence
++inline uint32_t overlayColour(const Result &res, int x, int y, int z)
++{
++    const int cx = x / kChunk, cy = y / kChunk;
++    auto it = res.verdicts.find(chunkKey(cx, cy, z));
++    if (it == res.verdicts.end() || it->second.kind == Kind::Void) return 0;
++    const Verdict &v = it->second;
++    const int lx = x - cx * kChunk, ly = y - cy * kChunk;
++    auto other = [&](int ox, int oy) {
++        if (cx + ox < 0 || cy + oy < 0) return true;
++        auto n = res.verdicts.find(chunkKey(cx + ox, cy + oy, z));
++        return n == res.verdicts.end() || n->second.kind != v.kind || n->second.cls != v.cls;
++    };
++    const bool edge = (lx == 0 && other(-1, 0)) || (lx == kChunk - 1 && other(1, 0)) || (ly == 0 && other(0, -1))
++                      || (ly == kChunk - 1 && other(0, 1));
++    const bool fill = ((lx + ly) % 4) == 0;
++    if (!edge && !fill) return 0;
++    const uint32_t a = static_cast<uint32_t>(0x30 + std::lround(0x70 * v.conf)) + (edge ? 0x10u : 0u);
++    return (std::min<uint32_t>(a, 0xff) << 24) | kindRgb(v.kind);
++}
++
++inline std::string percent(double conf) { return std::to_string(static_cast<int>(std::lround(conf * 100))) + "%"; }
++
++// "Hunt, forest, floor 7, 2 chunks, 68%: Dragon x8, Dragon Lord x1 (level 50-80)"
++inline std::string rowText(const Region &r, bool pt)
++{
++    const cinders_tile::Label k = kindLabel(r.kind), c = clsLabel(r.cls);
++    std::string s = std::string(pt ? k.pt : k.en) + ", " + (pt ? c.pt : c.en) + (pt ? ", andar " : ", floor ") + std::to_string(r.z) + ", "
++                    + std::to_string(r.chunks) + (pt ? (r.chunks == 1 ? " bloco" : " blocos") : (r.chunks == 1 ? " chunk" : " chunks")) + ", "
++                    + percent(r.conf);
++    for (size_t i = 0; i < r.topMonsters.size(); ++i)
++        s += (i == 0 ? ": " : ", ") + r.topMonsters[i].first + " x" + std::to_string(r.topMonsters[i].second);
++    if (r.levelKnown) s += (pt ? " (nível " : " (level ") + std::to_string(r.levelLo) + "-" + std::to_string(r.levelHi) + ")";
++    return s;
++}
++
++// "Auto learn: 412 chunks, 2 cities, 5 hunts, 3 caves, 9 biomes."
++inline std::string summary(const Result &res, bool pt)
++{
++    auto n = [&](Kind k, const char *one, const char *many) {
++        const int c = res.counts[static_cast<int>(k)];
++        return std::to_string(c) + " " + (c == 1 ? one : many);
++    };
++    if (pt)
++        return "Aprendizado automático: " + std::to_string(res.chunks) + " blocos, " + n(Kind::City, "cidade", "cidades") + ", "
++               + n(Kind::Hunt, "caça", "caças") + ", " + n(Kind::Cave, "caverna", "cavernas") + ", " + n(Kind::Biome, "bioma", "biomas") + ".";
++    return "Auto learn: " + std::to_string(res.chunks) + " chunks, " + n(Kind::City, "city", "cities") + ", " + n(Kind::Hunt, "hunt", "hunts")
++           + ", " + n(Kind::Cave, "cave", "caves") + ", " + n(Kind::Biome, "biome", "biomes") + ".";
++}
++
++inline std::string word(const std::string &key, bool pt)
++{
++    static const std::map<std::string, cinders_tile::Label> w = {
++        {"title", {"Learn map structure", "Aprender estrutura do mapa"}},
++        {"scan", {"Learn the map", "Aprender o mapa"}},
++        {"overlay", {"Show on the map", "Mostrar no mapa"}},
++        {"open", {"Open in generator", "Abrir no gerador"}},
++        {"go", {"Go there", "Ir até lá"}},
++        {"prompt", {"Suggested prompt", "Prompt sugerido"}},
++        {"filter", {"Show", "Mostrar"}},
++        {"all", {"All", "Todos"}},
++        {"close", {"Close", "Fechar"}},
++        {"empty", {"No region found: the map holds no ground.", "Nenhuma região: o mapa não tem chão."}},
++        {"help",
++         {"Each 32 x 32 chunk of each floor is read: ground kinds by item name, houses, protection zone, temples, walls, trees and monsters. "
++          "Joined chunks of one kind are a row; the percent is how sure the rule is. The overlay shows the floor shown. Nothing on the map "
++          "changes.",
++          "Cada bloco de 32 x 32 de cada andar é lido: tipos de chão pelo nome do item, casas, zona de proteção, templos, paredes, árvores e "
++          "monstros. Blocos vizinhos do mesmo tipo são uma linha; a porcentagem diz quão segura é a regra. A camada mostra o andar exibido. "
++          "Nada muda no mapa."}},
++    };
++    auto it = w.find(key);
++    if (it == w.end()) return key;
++    return pt ? it->second.pt : it->second.en;
++}
++
++} // namespace cinders_autolearn
++
++#endif

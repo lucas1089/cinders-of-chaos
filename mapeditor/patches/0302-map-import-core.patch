@@ -1,0 +1,409 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Import a map into this map: core
+
+A pure core for O956 item "Import a map into this map", no Qt:
+
+- editor/core/cindersmapimport.h: the plan of an import at an X / Y / Z
+  offset in three modes (only empty tiles, replace, add on top), region
+  locks of patch 0091 refused and counted, tiles off the map left out;
+  the houses and towns of the imported map remapped (new house ids
+  after the highest of this map, towns matched by name, else added
+  with the temple moved by the offset); the ghost preview colours and
+  the report in English and pt-BR.
+
+Tested by mapeditor/tools/mapimport_core_test.cpp.
+---
+ editor/core/cindersmapimport.h | 383 +++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 383 insertions(+)
+ create mode 100644 editor/core/cindersmapimport.h
+
+diff --git a/editor/core/cindersmapimport.h b/editor/core/cindersmapimport.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersmapimport.h
+@@ -0,0 +1,383 @@
++// Cinders of Chaos: "Import map into this map" of the map editor (O956, patch 0302).
++// Another .otbm is laid into the open map at an X / Y / Z offset, its spawns and houses with it:
++//  - three modes: EmptyOnly (a tile is written only where the map has no item there), Replace (where the imported map
++//    has content its tile replaces the map's), AddOnTop (the imported items go on top of the map's; an imported ground
++//    is left out where the map has one, so the map's ground stays and is counted)
++//  - a tile out of the map after the offset (x, y 0..65535, z 0..15) is left out and counted; a tile a region lock
++//    holds (patch 0091) is left out and counted; an imported tile with nothing on it is not a tile to write
++//  - spawns and creatures are tile data here: in EmptyOnly and AddOnTop the map's spawn or creature stays where it has
++//    one (counted), in Replace the imported one wins
++//  - houses: every imported house that keeps at least one tile gets a new id after the map's highest, so no house of the
++//    map changes; its town is the map's town of the same name (case and spaces ignored), else a new town is added with
++//    the temple moved by the offset; the entry moves by the offset (an entry out of the map is dropped and counted); a
++//    name the town has already gets " (2)", " (3)" ...
++//  - teleport destinations inside the imported items move by the offset; one that falls out of the map is cleared
++//  - the preview: per tile the action and a colour for the overlay (ghost): cyan written, amber on top, grey left out
++//    for content, red locked
++// No Qt here: mapeditor/tools/mapimport_core_test.cpp tests it; the editor writes the plan in one undo step.
++#ifndef CINDERS_MAPIMPORT_H
++#define CINDERS_MAPIMPORT_H
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <functional>
++#include <map>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_mapimport {
++
++enum class Mode { EmptyOnly, Replace, AddOnTop };
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++inline Label menuLabel() { return {"Import map into this map...", "Importar mapa neste mapa..."}; }
++inline Label modeLabel(Mode m)
++{
++    static const Label l[3] = {{"Only empty tiles", "Só tiles vazios"},
++                               {"Replace where the import has content", "Substituir onde o importado tem conteúdo"},
++                               {"Add items on top", "Adicionar itens por cima"}};
++    return l[static_cast<int>(m)];
++}
++
++struct Offset {
++    int dx = 0, dy = 0, dz = 0;
++};
++
++inline bool validOffset(const Offset &o) { return o.dx >= -65535 && o.dx <= 65535 && o.dy >= -65535 && o.dy <= 65535 && o.dz >= -15 && o.dz <= 15; }
++
++// a position moved by the offset; false when it leaves the map
++inline bool shift(int x, int y, int z, const Offset &o, int &ox, int &oy, int &oz)
++{
++    ox = x + o.dx;
++    oy = y + o.dy;
++    oz = z + o.dz;
++    return ox >= 0 && ox <= 65535 && oy >= 0 && oy <= 65535 && oz >= 0 && oz <= 15;
++}
++
++// what a tile holds, as the plan needs it (of the imported map and of the open map)
++struct TileSum {
++    int x = 0, y = 0, z = 0;
++    bool ground = false;   // its first item is a ground
++    int items = 0;         // items, the ground included
++    int spawnRadius = 0;
++    bool creature = false;
++    uint32_t house = 0;    // 0: no house
++    uint32_t flags = 0;
++
++    bool hasContent() const { return items > 0 || spawnRadius > 0 || creature || house != 0 || flags != 0; }
++};
++
++enum class Act { Write, AddTop, SkipOut, SkipLocked, SkipOccupied, SkipEmpty };
++
++struct TileAct {
++    int src = 0;               // index into the imported tiles
++    int x = 0, y = 0, z = 0;   // where it goes
++    Act act = Act::SkipEmpty;
++    bool dropGround = false;   // AddOnTop over a ground: the imported ground is left out
++    bool keepSpawn = false;    // the map's spawn stays
++    bool keepCreature = false; // the map's creature stays
++    bool keepHouse = false;    // the map's house tile stays
++};
++
++struct Counts {
++    int written = 0, onTop = 0, out = 0, locked = 0, occupied = 0, empty = 0;
++    int groundsKept = 0, spawnsKept = 0, creaturesKept = 0, spawns = 0, creatures = 0;
++};
++
++struct Plan {
++    std::vector<TileAct> acts;   // one per imported tile, in their order
++    Counts counts;
++    std::set<uint32_t> housesUsed; // imported house ids that keep a tile
++    std::string error;           // English, "" when fine
++};
++
++using Lookup = std::function<const TileSum *(int x, int y, int z)>; // the open map's tile there, or nullptr
++using Locked = std::function<bool(int x, int y, int z)>;
++
++inline Plan plan(const std::vector<TileSum> &imported, const Offset &off, Mode mode, const Lookup &current, const Locked &locked = {})
++{
++    Plan p;
++    if (!validOffset(off)) {
++        p.error = "The offset is out of range (X and Y -65535..65535, Z -15..15).";
++        return p;
++    }
++    p.acts.reserve(imported.size());
++    for (size_t i = 0; i < imported.size(); ++i) {
++        const TileSum &t = imported[i];
++        TileAct a;
++        a.src = static_cast<int>(i);
++        if (!t.hasContent()) {
++            a.act = Act::SkipEmpty;
++            ++p.counts.empty;
++        } else if (!shift(t.x, t.y, t.z, off, a.x, a.y, a.z)) {
++            a.act = Act::SkipOut;
++            ++p.counts.out;
++        } else if (locked && locked(a.x, a.y, a.z)) {
++            a.act = Act::SkipLocked;
++            ++p.counts.locked;
++        } else {
++            const TileSum *c = current ? current(a.x, a.y, a.z) : nullptr;
++            const bool busy = c && c->items > 0;
++            if (mode == Mode::EmptyOnly && busy) {
++                a.act = Act::SkipOccupied;
++                ++p.counts.occupied;
++            } else if (mode == Mode::AddOnTop && busy) {
++                a.act = Act::AddTop;
++                a.dropGround = t.ground && c->ground;
++                a.keepSpawn = c->spawnRadius > 0 && t.spawnRadius > 0;
++                a.keepCreature = c->creature && t.creature;
++                a.keepHouse = c->house != 0;
++                ++p.counts.onTop;
++                if (a.dropGround) ++p.counts.groundsKept;
++            } else {
++                a.act = Act::Write;
++                // a tile with no item but a spawn or a creature of the map: EmptyOnly keeps them
++                if (mode == Mode::EmptyOnly && c) {
++                    a.keepSpawn = c->spawnRadius > 0 && t.spawnRadius > 0;
++                    a.keepCreature = c->creature && t.creature;
++                }
++                ++p.counts.written;
++            }
++            if (a.act == Act::Write || a.act == Act::AddTop) {
++                if (a.keepSpawn) ++p.counts.spawnsKept;
++                else if (t.spawnRadius > 0) ++p.counts.spawns;
++                if (a.keepCreature) ++p.counts.creaturesKept;
++                else if (t.creature) ++p.counts.creatures;
++                if (t.house != 0 && !a.keepHouse) p.housesUsed.insert(t.house);
++            }
++        }
++        p.acts.push_back(a);
++    }
++    return p;
++}
++
++// ------------------------------------------------------------------ houses and towns
++
++struct Town {
++    uint32_t id = 0;
++    std::string name;
++    int tx = 0, ty = 0, tz = 7;
++};
++struct House {
++    uint32_t id = 0;
++    std::string name;
++    uint32_t town = 0;
++    int rent = 0;
++    bool guildhall = false;
++    int ex = 0, ey = 0, ez = 0;
++    bool hasEntry = false;
++};
++
++struct TownMap {
++    uint32_t from = 0;
++    uint32_t to = 0;       // the map's town, or the new id
++    bool added = false;    // a new town of the map
++    Town town;             // the town as added (name, temple moved)
++};
++struct HouseMap {
++    uint32_t from = 0;
++    House house;           // as it goes into the map: new id, the map's town, entry moved, name made unique
++    bool entryDropped = false;
++};
++
++struct HousePlan {
++    std::vector<TownMap> towns;
++    std::vector<HouseMap> houses;
++    int entriesDropped = 0;
++};
++
++inline std::string nameKey(const std::string &s)
++{
++    std::string out;
++    for (char c : s) {
++        const unsigned char u = static_cast<unsigned char>(c);
++        if (std::isspace(u)) continue;
++        out += static_cast<char>(std::tolower(u));
++    }
++    return out;
++}
++
++// importTowns / importHouses: of the imported map; used: imported house ids that keep a tile (Plan::housesUsed)
++inline HousePlan planHouses(const std::vector<Town> &mapTowns, const std::vector<House> &mapHouses, const std::vector<Town> &importTowns,
++                            const std::vector<House> &importHouses, const std::set<uint32_t> &used, const Offset &off)
++{
++    HousePlan hp;
++    uint32_t nextTown = 1, nextHouse = 1;
++    std::map<std::string, uint32_t> townByName;
++    for (const Town &t : mapTowns) {
++        nextTown = std::max(nextTown, t.id + 1);
++        townByName.emplace(nameKey(t.name), t.id);
++    }
++    std::map<uint32_t, std::set<std::string>> namesInTown;
++    for (const House &h : mapHouses) {
++        nextHouse = std::max(nextHouse, h.id + 1);
++        namesInTown[h.town].insert(nameKey(h.name));
++    }
++    std::map<uint32_t, const Town *> importTownById;
++    for (const Town &t : importTowns) importTownById[t.id] = &t;
++    std::map<uint32_t, uint32_t> townTo;
++    auto mapTown = [&](uint32_t from) -> uint32_t {
++        auto done = townTo.find(from);
++        if (done != townTo.end()) return done->second;
++        TownMap tm;
++        tm.from = from;
++        auto it = importTownById.find(from);
++        if (it == importTownById.end()) {
++            // a house of a town the import does not name keeps the town id only when the map has it
++            bool known = false;
++            for (const Town &t : mapTowns) known = known || t.id == from;
++            tm.to = known ? from : 0;
++        } else {
++            auto byName = townByName.find(nameKey(it->second->name));
++            if (byName != townByName.end()) {
++                tm.to = byName->second;
++            } else {
++                tm.added = true;
++                tm.to = nextTown++;
++                tm.town = *it->second;
++                tm.town.id = tm.to;
++                int x, y, z;
++                if (shift(tm.town.tx, tm.town.ty, tm.town.tz, off, x, y, z)) {
++                    tm.town.tx = x;
++                    tm.town.ty = y;
++                    tm.town.tz = z;
++                }
++                townByName.emplace(nameKey(tm.town.name), tm.to);
++            }
++        }
++        townTo[from] = tm.to;
++        hp.towns.push_back(tm);
++        return tm.to;
++    };
++    std::vector<House> sorted = importHouses;
++    std::sort(sorted.begin(), sorted.end(), [](const House &a, const House &b) { return a.id < b.id; });
++    for (const House &h : sorted) {
++        if (!used.count(h.id)) continue;
++        HouseMap hm;
++        hm.from = h.id;
++        hm.house = h;
++        hm.house.id = nextHouse++;
++        hm.house.town = mapTown(h.town);
++        std::set<std::string> &taken = namesInTown[hm.house.town];
++        std::string name = h.name;
++        for (int n = 2; taken.count(nameKey(name)); ++n) name = h.name + " (" + std::to_string(n) + ")";
++        taken.insert(nameKey(name));
++        hm.house.name = name;
++        if (h.hasEntry) {
++            int x, y, z;
++            if (shift(h.ex, h.ey, h.ez, off, x, y, z)) {
++                hm.house.ex = x;
++                hm.house.ey = y;
++                hm.house.ez = z;
++            } else {
++                hm.house.hasEntry = false;
++                hm.entryDropped = true;
++                ++hp.entriesDropped;
++            }
++        }
++        hp.houses.push_back(hm);
++    }
++    return hp;
++}
++
++// the new house id of an imported one (0: none, the tile is no house tile)
++inline uint32_t houseTo(const HousePlan &hp, uint32_t from)
++{
++    for (const HouseMap &h : hp.houses)
++        if (h.from == from) return h.house.id;
++    return 0;
++}
++
++// ------------------------------------------------------------------ preview and texts
++
++inline uint32_t previewColour(Act a)
++{
++    switch (a) {
++    case Act::Write: return 0x9039c5cf;
++    case Act::AddTop: return 0x90e3b341;
++    case Act::SkipOccupied: return 0x606e7681;
++    case Act::SkipLocked: return 0xa0f85149;
++    default: return 0;
++    }
++}
++
++struct Bounds {
++    int x0 = 0, y0 = 0, x1 = -1, y1 = -1, z0 = 15, z1 = 0;
++    bool valid() const { return x1 >= x0 && y1 >= y0; }
++};
++// the box the plan's tiles land in (those that land on the map)
++inline Bounds bounds(const Plan &p)
++{
++    Bounds b;
++    b.x0 = b.y0 = 65536;
++    for (const TileAct &a : p.acts) {
++        if (a.act == Act::SkipOut || a.act == Act::SkipEmpty) continue;
++        b.x0 = std::min(b.x0, a.x);
++        b.y0 = std::min(b.y0, a.y);
++        b.x1 = std::max(b.x1, a.x);
++        b.y1 = std::max(b.y1, a.y);
++        b.z0 = std::min(b.z0, a.z);
++        b.z1 = std::max(b.z1, a.z);
++    }
++    return b;
++}
++
++inline std::string report(const Plan &p, const HousePlan &hp, bool applied, bool pt)
++{
++    const Counts &c = p.counts;
++    int townsAdded = 0;
++    for (const TownMap &t : hp.towns) townsAdded += t.added ? 1 : 0;
++    auto n = [](int v) { return std::to_string(v); };
++    std::string s;
++    if (pt) {
++        s = std::string(applied ? "Importado: " : "Prévia: ") + n(c.written) + " tiles escritos, " + n(c.onTop) + " por cima, " + n(c.occupied)
++            + " ocupados deixados, " + n(c.locked) + " travados, " + n(c.out) + " fora do mapa; " + n(c.spawns) + " spawns, " + n(c.creatures)
++            + " criaturas, " + n(static_cast<int>(hp.houses.size())) + " casas, " + n(townsAdded) + " cidades novas.";
++        if (c.groundsKept) s += " " + n(c.groundsKept) + " chãos do mapa mantidos.";
++        if (c.spawnsKept || c.creaturesKept) s += " Mantidos do mapa: " + n(c.spawnsKept) + " spawns, " + n(c.creaturesKept) + " criaturas.";
++        if (hp.entriesDropped) s += " " + n(hp.entriesDropped) + " entradas de casa fora do mapa.";
++    } else {
++        s = std::string(applied ? "Imported: " : "Preview: ") + n(c.written) + " tiles written, " + n(c.onTop) + " on top, " + n(c.occupied)
++            + " occupied left, " + n(c.locked) + " locked, " + n(c.out) + " off the map; " + n(c.spawns) + " spawns, " + n(c.creatures)
++            + " creatures, " + n(static_cast<int>(hp.houses.size())) + " houses, " + n(townsAdded) + " new towns.";
++        if (c.groundsKept) s += " " + n(c.groundsKept) + " grounds of the map kept.";
++        if (c.spawnsKept || c.creaturesKept) s += " Kept of the map: " + n(c.spawnsKept) + " spawns, " + n(c.creaturesKept) + " creatures.";
++        if (hp.entriesDropped) s += " " + n(hp.entriesDropped) + " house entries off the map.";
++    }
++    return s;
++}
++
++inline std::string word(const std::string &key, bool pt)
++{
++    static const std::map<std::string, Label> w = {
++        {"title", {"Import map into this map", "Importar mapa neste mapa"}},
++        {"file", {"Map file", "Arquivo do mapa"}},
++        {"browse", {"Choose...", "Escolher..."}},
++        {"offset", {"Offset X / Y / Z", "Deslocamento X / Y / Z"}},
++        {"here", {"At the selection", "Na seleção"}},
++        {"mode", {"Mode", "Modo"}},
++        {"preview", {"Preview", "Prévia"}},
++        {"apply", {"Import", "Importar"}},
++        {"clear", {"Clear preview", "Limpar prévia"}},
++        {"close", {"Close", "Fechar"}},
++        {"spawns", {"Spawns and creatures", "Spawns e criaturas"}},
++        {"houses", {"Houses and towns", "Casas e cidades"}},
++        {"help",
++         {"The preview marks each floor of the import on the map: cyan written, amber on top, grey left out (the tile has items), red "
++          "locked. Import writes the tiles in one undo step; the houses and towns it adds stay after an undo.",
++          "A prévia marca cada andar do importado no mapa: ciano escrito, âmbar por cima, cinza deixado (o tile tem itens), vermelho "
++          "travado. Importar escreve os tiles em um passo de desfazer; as casas e cidades que ele adiciona ficam depois de desfazer."}},
++    };
++    auto it = w.find(key);
++    if (it == w.end()) return key;
++    return pt ? it->second.pt : it->second.en;
++}
++
++} // namespace cinders_mapimport
++
++#endif

@@ -97,6 +97,7 @@ for attrs, body in xml:gmatch("<instant ([^>]*)>(.-)</instant>") do
 	spells[id] = {script = attrs:match('script="chaos/([^"]+)"'), vocs = vocs}
 end
 local used = {}
+local kitCfg = readFile("data/scripts/chaos/attack_kit_config.lua") or ""
 for key, bySpell in pairs(C.swaps) do
 	ok(C.lineOf[key] ~= nil, "swaps for a known class " .. key)
 	for id, map in pairs(bySpell) do
@@ -105,6 +106,11 @@ for key, bySpell in pairs(C.swaps) do
 		if sp then
 			ok(sp.vocs[key] == true, key .. " may cast spell " .. id)
 			local s = readFile("data/spells/chaos/" .. sp.script) or ""
+			-- an attack kit spell: its effect names are its block of attack_kit_config.lua (fx, vfx, tileFx)
+			local kitKey = s:match("AttackKit%.cast%('([%w_]+)'")
+			if kitKey then
+				s = s .. "\n" .. (kitCfg:match("\n\t\t" .. kitKey .. " = {(.-)\n\t\t},") or "")
+			end
 			-- a combat's COMBAT_PARAM_EFFECT is set when the script loads, outside any cast: no swap reaches it, so the
 			-- name must also be asked during the cast (Skyfall Cleave sent no class effect, found in a live client)
 			local runtime = {}
@@ -127,8 +133,23 @@ for _, name in ipairs(C.unwired) do
 	ok(spec[name] ~= nil, name .. " is drawn")
 	used[name] = true
 end
+eq(#C.unwired, 0, "C4: every drawn class effect is sent (C.unwired empty)")
+-- the effects sent by C.send (the snares and vigils): each name is drawn and its script asks for it
+local sentBy = {snare_jaws = {"_snares.lua", '"snare_jaws"'}, snare_blast = {"_snares.lua", '"snare_blast"'},
+	vigil_wrath = {"_vigils.lua", '"vigil_" .. key'}, vigil_iron = {"_vigils.lua", '"vigil_" .. key'},
+	vigil_haste = {"_vigils.lua", '"vigil_" .. key'}, vigil_clarity = {"_vigils.lua", '"vigil_" .. key'}}
+for _, name in ipairs(C.sent) do
+	ok(spec[name] ~= nil, name .. " is drawn")
+	local by = sentBy[name]
+	ok(by ~= nil, name .. ": its script is known to the test")
+	if by then
+		local s = readFile("data/spells/chaos/" .. by[1]) or ""
+		ok(s:find(by[2], 1, true) ~= nil and s:find("ChaosClassFx", 1, true) ~= nil, by[1] .. " sends " .. name)
+	end
+	used[name] = true
+end
 for name in pairs(spec) do
-	ok(used[name], name .. " is used by a swap or listed unwired")
+	ok(used[name], name .. " is used by a swap, sent by C.send or listed unwired")
 end
 
 -- pick: the line's swaps, the class's own first
@@ -205,10 +226,16 @@ if ChaosVfx.aura_burst_violet then
 	eq(effects[#effects].id, ChaosVfx.aura_burst_violet.id, "the skin wins")
 end
 ChaosCosmetics = nil
+-- the shared names: four class effects are also pair 27 names (the vigil looks); ChaosVfx keeps the pair 27 ones
+-- whichever ids file comes first, C.send reads the class ids
+dofile("data/lib/chaos_pack27_fx_ids.lua")
+eq(ChaosVfx.vigil_wrath.id, 748, "ChaosVfx.vigil_wrath is the pair 27 look")
+eq(C.ids.vigil_wrath.id, 624, "C.ids.vigil_wrath is the class banner")
 -- C.send for the snares and vigils
 local before = #effects
 eq(C.send(P, "vigil_wrath", 3), true, "send: on and known")
-eq(effects[#effects].id, ChaosVfx.vigil_wrath.id, "the vigil banner")
+eq(effects[#effects].id, 624, "the vigil banner, not the pair 27 look")
+eq(effects[#effects].x, P.x + 1, "at its offset tile")
 C.PAIR22_FX = false
 eq(C.send(P, "vigil_wrath", 3), false, "send: off")
 eq(effects[#effects].id, 3, "the stock fallback")
