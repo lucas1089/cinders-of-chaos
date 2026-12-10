@@ -54,6 +54,12 @@ def source_tables():
     block = text[start:text.index('\n}', start)]
     names |= set(re.findall(r'"(chaos_[a-z0-9_]+)"', block))
     names |= set(re.findall(r'^Chaos\.tables\.\w+ = "(chaos_[a-z0-9_]+)"', text, re.M))
+    # the tables a system creates from a name constant (CREATE TABLE `" .. cfg.table .. "`): the scanner of
+    # tools/ci/check_sql_tables.py (O953)
+    sys.path.insert(0, os.path.join(REPO, 'tools', 'ci'))
+    import check_sql_tables as cst  # noqa: E402
+    created, _refs = cst.scan(cst.iter_files(REPO))
+    names |= created
     return names
 
 

@@ -2189,6 +2189,12 @@ jobs:
           python3 -I tools/ci/check_addhealth.py
           python3 -I tools/ci/check_addhealth_test.py
 
+      - name: Every chaos_* table the code touches is created and named by the launch wipe policy (O953)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I tools/ci/check_sql_tables.py
+          python3 -I tools/ci/check_sql_tables_test.py
+
       - name: No gold loop between NPC shops (an NPC asks at least what any NPC pays, by item id, O821)
         if: env.CI_ALL == 'true'
         run: |
@@ -3297,6 +3303,8 @@ jobs:
           java -cp /tmp/appjava com.cindersofchaos.admin.TestersCountedInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/HouseFixInfo.java android/app/src/test/java/com/cindersofchaos/admin/HouseFixInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.HouseFixInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/HouseStoreInfo.java android/app/src/test/java/com/cindersofchaos/admin/HouseStoreInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.HouseStoreInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/AutoUpdateInfo.java android/app/src/test/java/com/cindersofchaos/admin/AutoUpdateInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.AutoUpdateInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/SpawnDataInfo.java android/app/src/main/java/com/cindersofchaos/admin/StaffInfo.java android/app/src/test/java/com/cindersofchaos/admin/SpawnDataInfoTest.java
@@ -3620,13 +3628,14 @@ jobs:
           python3 -I server/tools/patch_hunt_gates_test.py
       - name: "Hunt audit rules on synthetic data (audit_hunts.py, monsters, density, size of every hunt; the installed map is audited by hand, docs/HUNT_AUDIT.md; O337)"
         run: python3 -I server/tools/audit_hunts_test.py
-      - name: "Map tile audit and house audit on a synthetic map (audit_map_tiles.py, audit_houses.py, the house fixer fix_houses.py, the shared tile rules against the Lua originals; every planned area passes the audit, audit_map_plans.py; the installed map is audited by hand; O511, O513, O742)"
+      - name: "Map tile audit and house audit on a synthetic map (audit_map_tiles.py, audit_houses.py, the house fixer fix_houses.py, the house item store check house_store_check.py with a fake database (O953), the shared tile rules against the Lua originals; every planned area passes the audit, audit_map_plans.py; the installed map is audited by hand; O511, O513, O742)"
         run: |
           # system numpy and luajit: the audits read maps with tools/map/otbm.py, the plans compile through the Lua generator
           sudo apt-get install -y -qq luajit python3-numpy
           python3 -I server/tools/audit_map_tiles_test.py
           python3 -I server/tools/audit_houses_test.py
           python3 -I server/tools/fix_houses_test.py
+          python3 -I server/tools/house_store_check_test.py
           python3 -I server/tools/audit_map_plans.py --check --quiet
           python3 -I server/tools/audit_plan_look_test.py
           python3 -I server/tools/audit_plan_look.py --check

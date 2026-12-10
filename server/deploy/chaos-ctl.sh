@@ -275,6 +275,18 @@
 #                               house_fix=dry-run|written|nothing|refused, map=, backup= (--write), server=started|start-failed
 #                               (--write); then the fixer's own lines. Exit 1 when the fixer refused (the map is unchanged) or
 #                               the server did not start again
+#   house-store-check [--rescue [--write]]
+#                               the house item store check (O953, server/README.md "House item store check (O953)"):
+#                               server/tools/house_store_check.py of the repo on the server folder and the database of the
+#                               env file. No flag: the rows of tile_store whose house or house tile the installed map no
+#                               longer has (HOUSE_GONE, TILE_GONE, OTHER_HOUSE, UNREADABLE) with house, owner and item
+#                               counts; read only, the server keeps running. --rescue: the plan of moving those items to
+#                               the owner's mailbox, nothing written. --rescue --write: stops the server when it runs, moves
+#                               them in one transaction (each row deleted only together with its items placed), starts the
+#                               server again when it was running. key=value lines first: house_store=clean|orphans|
+#                               rescue-plan|rescued|refused, rows=, orphans=, orphan_items=, owners=, rescue_rows= (--rescue),
+#                               server=started|start-failed|left-stopped (--write); then one ORPHAN line per row. Exit 1 only
+#                               on a refusal or a failed start. Run it after a new map is in place and before the first start
 #   realmwar-swap [--write]     the weekly Frontier swap of the Realm War (O864; server/README.md "Realm War (O864)"):
 #                               server/tools/install_realm_frontier.py of the repo with --swap on SERVER/data. Refused
 #                               (realmwar_swap=off, exit 1) unless SERVER/data/scripts/chaos/realmwar_config.lua says
@@ -4080,6 +4092,50 @@ PY
     printf '%s\n' "$hout"
     if [ "$hsrv" != started ] && [ "$hrc" -eq 0 ]; then hrc=1; fi
     exit "$hrc"
+    ;;
+  house-store-check)
+    # O953: the house item store (tile_store) against the installed map. Read only unless --rescue --write; the rescue needs
+    # the server stopped (the engine keeps houses and mailboxes in memory), so this stops it and starts it again only when
+    # it was running before (a map swap in progress stays stopped).
+    hsrescue=0
+    hswrite=0
+    for a in "$@"; do
+      case $a in
+        --rescue) hsrescue=1 ;;
+        --write) hswrite=1 ;;
+        *) die "house-store-check [--rescue [--write]]" ;;
+      esac
+    done
+    [ "$hswrite" -eq 0 ] || [ "$hsrescue" -eq 1 ] || die "house-store-check: --write goes with --rescue"
+    [ -d "$REPO" ] || die "no repo $REPO (CHAOS_REPO)"
+    hstool="$REPO/server/tools/house_store_check.py"
+    [ -f "$hstool" ] || die "no $hstool (CHAOS_REPO): update the server's repo first (update-apply)"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    hsargs=("$SERVER" --env-file "$ENVFILE")
+    [ "$hsrescue" -eq 0 ] || hsargs+=(--rescue)
+    hswas=""
+    if [ "$hswrite" -eq 1 ]; then
+      hsargs+=(--write)
+      need_unit
+      hswas=$(systemctl is-active "$UNIT" 2>/dev/null || true)
+      if [ "$hswas" = active ] || [ "$hswas" = activating ]; then
+        systemctl stop "$UNIT" || die "house-store-check: the server did not stop; nothing changed"
+      fi
+    fi
+    hsrc=0
+    hsout=$(python3 -I "$hstool" "${hsargs[@]}" 2>&1) || hsrc=$?
+    printf '%s\n' "$hsout"
+    if [ "$hswrite" -eq 1 ]; then
+      if [ "$hswas" = active ] || [ "$hswas" = activating ]; then
+        if systemctl start "$UNIT"; then echo "server=started"; else echo "server=start-failed"; exit 1; fi
+      else
+        echo "server=left-stopped"
+      fi
+    fi
+    if printf '%s\n' "$hsout" | grep -q '^house_store=refused'; then exit 1; fi
+    printf '%s\n' "$hsout" | grep -q '^house_store=' || exit 1
+    [ "$hsrc" -le 1 ] || exit 1
+    exit 0
     ;;
   realmwar-swap)
     # O864: the Realm War Frontier zones follow their owners. The server writes data/chaos_realmwar_frontier.json at the

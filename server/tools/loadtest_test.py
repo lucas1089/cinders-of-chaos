@@ -323,8 +323,54 @@ with _tempfile.NamedTemporaryFile('w', suffix='.log', delete=False) as f:
     f.write('[loadtest-probe] t=100 players=5 lag_avg_ms=51.2 lag_max_ms=90 samples=80\n'
             '[loadtest-probe] t=105 players=5 lag_avg_ms=52.0 lag_max_ms=120 samples=80 lag_p95_ms=70 monsters=9 npcs=1\n'
             '[loadtest-probe] t=999 players=5 lag_avg_ms=52.0 lag_max_ms=120 samples=80\n')
-eq(lt.probe_lines(f.name, 100, 200), [(100, 5, 51.2, 90, None), (105, 5, 52.0, 120, 70)], 'probe lines, p95 when printed')
+eq(lt.probe_lines(f.name, 100, 200), [(100, 5, 51.2, 90, None, None), (105, 5, 52.0, 120, 70, None)],
+   'probe lines, p95 when printed')
 os.unlink(f.name)
+
+# ---------------------------------------------------------------- game tick p99 and max (O953)
+with _tempfile.NamedTemporaryFile('w', suffix='.log', delete=False) as f:
+    f.write('[loadtest-probe] t=200 players=30 lag_avg_ms=3.1 lag_max_ms=40 samples=99 lag_p95_ms=9 lag_p99_ms=31\n'
+            '[loadtest-probe] t=205 players=30 lag_avg_ms=4.0 lag_max_ms=260 samples=99 lag_p95_ms=12 lag_p99_ms=180\n'
+            '[loadtest-probe] t=210 players=30 lag_avg_ms=2.0 lag_max_ms=25 samples=99 lag_p95_ms=6 lag_p99_ms=20\n')
+probe = lt.probe_lines(f.name, 200, 210)
+os.unlink(f.name)
+eq([l[5] for l in probe], [31, 180, 20], 'the p99 of each window read')
+tick = lt.tick_from_probe(probe)
+eq(tick, {'reports': 3, 'p99_median': 31, 'p99_worst': 180, 'max': 260}, 'tick p99 median, worst and max')
+eq(lt.tick_from_probe([]), None, 'no probe lines: no probe tick')
+old = lt.tick_from_probe([(1, 30, 3.0, 70, 9, None)])
+eq((old['p99_median'], old['max']), (None, 70), 'an old probe copy: max only')
+lines = lt.tick_lines(tick, {'answers': 5, 'p50': 1, 'p99': 2, 'max': 3})
+eq(len(lines), 1, 'the probe wins over the proxy')
+eq('p99 median 31 ms, worst 5 s p99 180 ms, max 260 ms' in lines[0], True, 'the probe line')
+samples = [(10.0, 5.0), (11.0, 7.0), (12.0, 400.0), (50.0, 900.0), (2.0, 800.0)]
+proxy = lt.tick_from_answers(samples, 5.0, 20.0)
+eq(proxy, {'answers': 3, 'p50': 7.0, 'p99': 400.0, 'max': 400.0}, 'proxy: only the steps of the full load window')
+eq(lt.tick_from_answers(samples, 100, 200), None, 'no answers in the window')
+lines = lt.tick_lines(None, proxy)
+eq(lines[0].startswith('  game tick PROXY'), True, 'no probe: the proxy, named so')
+eq('stand-in' in lines[1], True, 'the proxy says what it is')
+lines = lt.tick_lines(old, proxy)
+eq(('max 70 ms' in lines[0], 'PROXY' in lines[1]), (True, True), 'an old probe: its max, then the proxy p99')
+eq(lt.tick_lines(None, None), ['  game tick: no probe lines and no step answers (nothing measured)'], 'nothing measured')
+st = {}
+tb = lt.Bot(2, lt.parse(['run']), lt.OT_RSA_N, st)
+tb.got_packet(now=5.0)
+eq(st.get('answer_ms'), None, 'a packet with no step waiting counts nothing')
+tb.step_sent()
+t_sent = tb.step_at
+tb.step_sent()
+eq(tb.step_at, t_sent, 'a second step waits on the first answer')
+tb.got_packet(now=t_sent + 0.25)
+eq((len(st['answer_ms']), round(st['answer_ms'][0][1])), (1, 250), 'the answer time in ms')
+tb.got_packet(now=t_sent + 1)
+eq(len(st['answer_ms']), 1, 'only the first packet answers')
+bare = lt.Bot.__new__(lt.Bot)
+bare.stats = {}
+bare.got_packet()
+eq(bare.stats, {}, 'a bot made without __init__ still reads packets')
+probe_src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'loadtest_probe.lua')).read()
+eq('lag_p99_ms=%d' in probe_src and 'lag_p95_ms=%d' in probe_src, True, 'the probe prints p95 and p99')
 
 # ---------------------------------------------------------------- load bots and tester bots never overlap
 import tester_core as _tc  # noqa: E402

@@ -56,6 +56,7 @@ final class FoldInfo {
             {"Detecção de bots", "testers"},
             {"Mapas pedidos", "mapa"},
             {"Casas do mapa", "mapa"},
+            {"Itens das casas", "mapa"},
             {"Dados de spawn", "mapa"},
             {"Guerra dos Reinos", "mapa"},
             {"Par do cliente", "cliente"},
