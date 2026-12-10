@@ -10084,7 +10084,8 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 119 (slim, prepared) (O954; 2026-12-10, built here; not on windows-assets, `PAIR_ASSETS` stays 118)
+## Pair 119 (slim) (O954; 2026-12-10, built here; `PAIR_ASSETS` 119; windows-assets fd8ad4a2 (owner 2026-12-10 "Sim, sobe o 119"))
+- **Archive**: the pair 118 recipe (`tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-10 00:00:00Z' --format=gnu | xz -9 -T2`, `split -b 99614720 -d -a 2`): 212,399,384 bytes, sha256 a9bc3029e185035d7d2dcc3cc62b4550d3be06b9292bb4ec9ec0be47a1557f42; parts 00 d5bc0919..., 01 cc8e6baf..., 02 93a70264...; windows-assets commit fd8ad4a2 (parent 4a2779ca): the three parts and `SHA256SUMS.parts` only. Pair tables: only the dat md5 line moves (rows equal); `check_content.py` PAIR_NAME 'pair 119'. Owner steps: a client package (encrypted pair), Gravar 119.
 - **Ask** (owner 2026-12-10, pt-BR): "veja se a gente está usando tudo dele. Se não tiver, tire as coisas que a gente não
   estiver usando para dar uma diminuída nele."
 - **Tool** `client/tools/sprites/slim_pair.py` (`plan DAT SPR`, `build DAT SPR OUT`, `check OLD.dat OLD.spr NEW.dat NEW.spr`,
