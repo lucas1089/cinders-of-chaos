@@ -1,0 +1,2457 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Batch I tools in the editor
+
+The cores of patches 0330 and 0331 in the editor (O959). One panel,
+CindersBatchIDialog.qml, opens on the page of each menu entry; the menu
+rows are in English and pt-BR and in the command palette:
+
+- Tools > Check > "Map health score...": the score, a line a category
+  with what fixing it gains, the worst codes.
+- Tools > Hunts > "Load spawns from XML...": a spawn file at an offset,
+  preview, then one undo step; refusals listed.
+- Tools > Hunts > "Hunt presets...": learn a preset from the selection
+  (files in the app's config folder), preview or use it as a spawn fill
+  of the selection, delete.
+- Tools > Learn and auto > "Unmapped item families...": scan a
+  look_groups.csv, tick families, write draft brushes to
+  cinders/drafts/unmapped_brushes.json.
+- Tools > Learn and auto > "Story tour of the regions...": the regions
+  of <map>.regions.json visited with a box on the map and a caption.
+- View > Light > "Play view and torch check...": the box a player sees
+  round the selected tile, the dark tiles shaded, with a carried light.
+- Tools > Brushes > "Wind brush": a click marks the top item of a tile
+  as swaying, Ctrl+Click as still, a second click takes the mark away,
+  Esc ends; the marks go into <map>.notes.json under "wind" (the notes
+  writer keeps them) and the wind sway reads them.
+- View > View polish > "Replay last creation", a Random theme and a
+  screen shake strength in the View polish settings.
+- Tools > Settings > "Guided tours..." and "Background music..." (the
+  music plays when the build has Qt Multimedia, found as an optional
+  package; without it the list is kept and playback is off).
+- File > Co-op: "Make a watch link" when hosting (the link, copy,
+  slow mode, chat off, mute 10 min, kick, ban for each watcher) and a
+  watch link field when joining. The link names the host's own address:
+  for its network or its own server, nothing goes through an outside
+  service.
+---
+ CMakeLists.txt                                   |  17 ++
+ cmake/QmlFiles.cmake                             |   2 +
+ editor/core/cindersmenus.h                       |  10 +
+ editor/core/hotkeysettings.cpp                   |  10 +
+ editor/map/mapview.h                             |  35 +++
+ editor/map/mapview_cindersbatchi.cpp             | 945 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/map/mapview_cinderscoop.cpp               |  88 +++++-
+ editor/map/mapview_cindersnotes.cpp              |   4 +-
+ editor/map/mapview_cindersviewfx.cpp             |  13 +-
+ editor/map/mapview_input.cpp                     |   8 +
+ editor/map/mapview_scenario.cpp                  |  45 ++-
+ editor/qml/EditorScene.qml                       |  16 ++
+ editor/qml/components/CindersCoopPanel.qml       |  93 ++++++-
+ editor/qml/components/CindersViewPolishPanel.qml |  19 ++
+ editor/qml/components/MainMenuBar.qml            | 140 ++++++++++
+ editor/qml/components/MapWorkspace.qml           |   6 +
+ editor/qml/controllers/AppSettings.qml           |   1 +
+ editor/qml/dialogs/CindersBatchIDialog.qml       | 475 ++++++++++++++++++++++++++++++++
+ editor/qml/tools/CindersBatchIDialogTool.qml     |  10 +
+ 19 files changed, 1927 insertions(+), 10 deletions(-)
+ create mode 100644 editor/map/mapview_cindersbatchi.cpp
+ create mode 100644 editor/qml/dialogs/CindersBatchIDialog.qml
+ create mode 100644 editor/qml/tools/CindersBatchIDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -37,6 +37,8 @@
+ set(CMAKE_AUTOUIC ON)
+ 
+ find_package(Qt6 6.10 COMPONENTS Core Gui Qml Quick ShaderTools Network Widgets Concurrent Sql REQUIRED)
++# Cinders of Chaos (O959): the background music of the editor plays when Qt Multimedia is there (optional)
++find_package(Qt6 QUIET COMPONENTS Multimedia)
+ if(NOT TARGET Qt6::GuiPrivate)
+     find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+ endif()
+@@ -248,6 +250,7 @@
+     editor/map/mapview_cinderstown.cpp
+     editor/map/mapview_cindersquest.cpp
+     editor/map/mapview_cinderswaterfall.cpp
++    editor/map/mapview_cindersbatchi.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+     editor/map/mapview_cindersvariety.cpp
+@@ -344,6 +347,16 @@
+     editor/core/cindersdungeon.h
+     editor/core/cindersquestgen.h
+     editor/core/cinderswaterfall.h
++    editor/core/cindershealth.h
++    editor/core/cindersspawnload.h
++    editor/core/cindersunmapped.h
++    editor/core/cindershuntpreset.h
++    editor/core/cindersstory.h
++    editor/core/cindersplayview.h
++    editor/core/cinderstour.h
++    editor/core/cindersplaylist.h
++    editor/core/cinderscoopwatch.h
++    editor/core/cinderswindmark.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+     editor/core/cindersvariety.h
+@@ -513,6 +526,10 @@
+         Qt6::Network
+         Qt6::Concurrent
+ )
++if(TARGET Qt6::Multimedia)
++    target_link_libraries(DewralMapEditor PRIVATE Qt6::Multimedia)
++    target_compile_definitions(DewralMapEditor PRIVATE CINDERS_HAVE_MULTIMEDIA)
++endif()
+ 
+ include(CTest)
+ if(BUILD_TESTING)
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -123,6 +123,7 @@
+     editor/qml/dialogs/CindersTownDialog.qml
+     editor/qml/dialogs/CindersQuestDialog.qml
+     editor/qml/dialogs/CindersWaterfallDialog.qml
++    editor/qml/dialogs/CindersBatchIDialog.qml
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+     editor/qml/dialogs/CindersOrganizeDialog.qml
+     editor/qml/dialogs/CindersBrushReplaceDialog.qml
+@@ -257,6 +258,7 @@
+     editor/qml/tools/CindersTownDialogTool.qml
+     editor/qml/tools/CindersQuestDialogTool.qml
+     editor/qml/tools/CindersWaterfallDialogTool.qml
++    editor/qml/tools/CindersBatchIDialogTool.qml
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersOrganizeDialogTool.qml
+     editor/qml/tools/CindersBrushReplaceDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -104,6 +104,7 @@
+         {Kind::Item, "light_style_number", "light_strength_style", "Number only", "Só o número"},
+         {Kind::Sep, "", "view_light", "", ""},
+         {Kind::Item, "light_coverage", "view_light", "Show light coverage", "Mostrar cobertura de luz"},
++        {Kind::Item, "play_view", "view_light", "Play view and torch check...", "Visão do jogador e tocha..."},
+         {Kind::Menu, "light_coverage_target", "view_light", "Light coverage target", "Alvo de luz"},
+         {Kind::Item, "light_target_20", "light_coverage_target", "20 %", "20 %"},
+         {Kind::Item, "light_target_35", "light_coverage_target", "35 %", "35 %"},
+@@ -157,6 +158,7 @@
+         {Kind::Item, "cinders_frame_time", "view_polish", "Frame time overlay", "Tempo de quadro na tela"},
+         {Kind::Sep, "", "view_polish", "", ""},
+         {Kind::Item, "cinders_view_polish", "view_polish", "View polish settings...", "Ajustes do acabamento..."},
++        {Kind::Item, "replay_last_creation", "view_polish", "Replay last creation", "Repetir a última criação"},
+ 
+         // View > Status
+         {Kind::Item, "show_fps", "view_status", "Show FPS", "Mostrar FPS"},
+@@ -207,6 +209,8 @@
+         {Kind::Item, "auto_first_spawn", "tools_hunts", "Auto first spawn", "Spawn automático"},
+         {Kind::Item, "check_reach", "tools_hunts", "Check Reach...", "Verificar alcance..."},
+         {Kind::Item, "safe_spots", "tools_hunts", "Find safe spots and stuck spawns", "Achar safe spots e spawns presos"},
++        {Kind::Item, "load_spawns", "tools_hunts", "Load spawns from XML...", "Carregar spawns de XML..."},
++        {Kind::Item, "hunt_presets", "tools_hunts", "Hunt presets...", "Presets de hunt..."},
+ 
+         // Tools > Learn and auto
+         {Kind::Item, "learn_from_map", "tools_learn", "Learn from Map...", "Aprender do mapa..."},
+@@ -222,6 +226,8 @@
+         {Kind::Item, "fill_selection_example", "tools_learn", "Fill selection by example", "Preencher seleção pelo exemplo"},
+         {Kind::Item, "auto_brushes", "tools_learn", "Auto brushes", "Brushes automáticos"},
+         {Kind::Item, "auto_brush_grid", "tools_learn", "Auto brush grid...", "Grade de brushes automáticos..."},
++        {Kind::Item, "unmapped_families", "tools_learn", "Unmapped item families...", "Famílias de itens sem brush..."},
++        {Kind::Item, "story_tour", "tools_learn", "Story tour of the regions...", "Tour das regiões..."},
+ 
+         // Tools > Brushes
+         {Kind::Item, "water_brush", "tools_brushes", "River Brush", "Pincel de rio"},
+@@ -239,6 +245,7 @@
+         {Kind::Item, "cinders_empty_only", "tools_brushes", "Place only on empty tiles", "Só em tiles vazios"},
+         {Kind::Item, "borderize_on_paste", "tools_brushes", "Borderize on paste", "Bordas ao colar"},
+         {Kind::Item, "borderize_visible", "tools_brushes", "Borderize visible area", "Bordas na área visível"},
++        {Kind::Item, "wind_brush", "tools_brushes", "Wind brush", "Pincel de vento"},
+ 
+         // Tools > Selection
+         {Kind::Item, "cinders_fill_enclosed", "tools_selection", "Fill enclosed area", "Preencher área fechada"},
+@@ -262,12 +269,15 @@
+         {Kind::Item, "compare_map_file", "tools_check", "Compare with another map file", "Comparar com outro mapa"},
+         {Kind::Item, "portal_graph", "tools_check", "Teleports and stairs graph", "Grafo de teleports e escadas"},
+         {Kind::Item, "check_towns", "tools_check", "Check towns", "Verificar cidades"},
++        {Kind::Item, "map_health", "tools_check", "Map health score...", "Nota de saúde do mapa..."},
+ 
+         // Tools > Settings
+         {Kind::Item, "hint_chips", "tools_settings", "Show hint chips", "Mostrar dicas do mouse"},
+         {Kind::Item, "item_names_pt", "tools_settings", "Item names in pt-BR", "Nomes dos itens em português"},
+         {Kind::Item, "done_sound", "tools_settings", "Sound when done", "Som ao terminar"},
+         {Kind::Item, "zone_grid", "tools_settings", "Show the grid while generating", "Mostrar a grade ao gerar"},
++        {Kind::Item, "guided_tours", "tools_settings", "Guided tours...", "Tours guiados..."},
++        {Kind::Item, "music_playlist", "tools_settings", "Background music...", "Música de fundo..."},
+         {Kind::Sep, "", "tools_settings", "", ""},
+         {Kind::Menu, "menu_language", "tools_settings", "Menu language", "Idioma dos menus"},
+         {Kind::Item, "menu_lang_en", "menu_language", "English", "English"},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -99,6 +99,16 @@
+     {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
+     {"waterfall_tool", "Waterfall", "Tools", "", "editor"},
++    {"map_health", "Map Health Score", "Tools", "", "editor"},
++    {"load_spawns", "Load Spawns from XML", "Tools", "", "editor"},
++    {"hunt_presets", "Hunt Presets", "Tools", "", "editor"},
++    {"unmapped_families", "Unmapped Item Families", "Tools", "", "editor"},
++    {"story_tour", "Story Tour of the Regions", "Tools", "", "editor"},
++    {"play_view", "Play View and Torch Check", "Tools", "", "editor"},
++    {"wind_brush", "Wind Brush", "Tools", "", "editor"},
++    {"replay_last_creation", "Replay Last Creation", "Tools", "", "editor"},
++    {"guided_tours", "Guided Tours", "Tools", "", "editor"},
++    {"music_playlist", "Background Music", "Tools", "", "editor"},
+     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+     {"smooth_ground_edges", "Smooth Ground Edges", "Tools", "", "editor"},
+     {"light_area", "Light This Area", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -64,6 +64,7 @@
+ namespace cinders_highlight { struct Dot; struct Rule; struct Table; } // O936
+ namespace cinders_beforeafter { struct Box; }
+ struct CindersRuleState;
++struct CindersBatchI; // O959, mapview_cindersbatchi.cpp
+ struct CindersEditSave;
+ struct CindersLinkAreas;
+ struct CindersTeleRoomInput;
+@@ -121,6 +122,8 @@
+     Q_PROPERTY(bool cindersWindSway READ cindersWindSway WRITE setCindersWindSway NOTIFY cindersViewChanged)
+     Q_PROPERTY(int cindersWindStrength READ cindersWindStrength WRITE setCindersWindStrength NOTIFY cindersViewChanged)
+     Q_PROPERTY(QString cindersRevealTheme READ cindersRevealTheme WRITE setCindersRevealTheme NOTIFY cindersViewChanged)
++    // Cinders of Chaos (O959): the screen shake at the end of a reveal, 0 (off) to 100
++    Q_PROPERTY(int cindersShakeStrength READ cindersShakeStrength WRITE setCindersShakeStrength NOTIFY cindersViewChanged)
+     Q_PROPERTY(bool cindersCreatureNames READ cindersCreatureNames WRITE setCindersCreatureNames NOTIFY cindersViewChanged)
+     // Cinders of Chaos (O902): the tile card on hover (1), item labels on the ground (2), the selection's size (4)
+     Q_PROPERTY(int cindersTileInfo READ cindersTileInfo WRITE setCindersTileInfo NOTIFY cindersViewChanged)
+@@ -599,6 +602,8 @@
+     int cindersWindStrength() const { return m_cindersWindStrength; }
+     void setCindersWindStrength(int strength);
+     QString cindersRevealTheme() const { return m_cindersRevealTheme; }
++    int cindersShakeStrength() const;
++    void setCindersShakeStrength(int strength);
+     void setCindersRevealTheme(const QString &key);
+     Q_INVOKABLE QString cindersViewFxText(const QString &key, const QString &lang) const;
+     // the family of a tile's ground for the particle layer (0 none, then cinders_viewfx::Family)
+@@ -1171,6 +1176,22 @@
+     // floors from the selected lip tile at the top of a cliff, laid in one undo step
+     Q_INVOKABLE QVariantMap cindersWaterfallTexts(const QString &lang) const;
+     Q_INVOKABLE QVariantMap cindersWaterfallRun(const QVariantMap &options);
++    // Cinders of Chaos (O959): batch I (mapview_cindersbatchi.cpp; cores of patch 0330): map health, load spawns,
++    // unmapped families, hunt presets, story tour, play view, wind brush, replay last creation, guided tours, music
++    Q_INVOKABLE QVariantMap cindersBatchITexts(const QString &page, const QString &lang) const;
++    Q_INVOKABLE QVariantMap cindersHealthRun(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersSpawnLoadRun(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersUnmappedRun(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersHuntPresetRun(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersStoryRun(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersPlayViewRun(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersWindBrushRun(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersRevealReplay(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersTourRun(const QVariantMap &options);
++    Q_INVOKABLE void cindersTourOpened(const QString &key);
++    Q_INVOKABLE QVariantMap cindersMusicRun(const QVariantMap &options);
++    // the co-op watch link (O959, mapview_cinderscoop.cpp): a token for read-only watchers and their moderation
++    Q_INVOKABLE QVariantMap cindersCoopWatch(const QVariantMap &options);
+     // Auto brush grid (O938, mapview_cindersdoodadgrid.cpp, editor/core/cindersdoodadgrid.h): the last auto brush
+     // scan as a sortable table with accept / reject per row and item weights edited in place
+     Q_INVOKABLE QVariantMap cindersDoodadGridTexts(const QString &lang) const;
+@@ -2177,6 +2198,7 @@
+     bool m_cindersBorderizePastePt = false;
+     void cindersBorderizePaste(int px, int py);
+     std::shared_ptr<CindersRuleState> m_cindersState;
++    std::shared_ptr<CindersBatchI> m_cindersBatchI; // O959
+     bool m_autoRulesWhilePainting = false;
+     QString m_cindersStatus;
+     bool m_cindersStrokeBox = false;
+@@ -2308,6 +2330,19 @@
+     bool cindersZonePress(QMouseEvent *event);
+     bool cindersMeasurePress(QMouseEvent *event);
+     bool cindersMeasureKey(QKeyEvent *event);
++    // O959 (mapview_cindersbatchi.cpp)
++    CindersBatchI &cindersBatchI();
++    QPointF cindersViewCentre() const;
++    int cindersWindMark(int x, int y, int z, int id) const;
++    void cindersWindLoad();
++    bool cindersWindSave();
++    std::string cindersWindCarry(const QString &notesPath, const std::string &fresh) const;
++    bool cindersWindPress(QMouseEvent *event);
++    bool cindersWindKey(QKeyEvent *event);
++    void cindersRememberReveal(int x0, int y0, int w, int h, int z, int waves, int theme, uint32_t seed);
++    int cindersPickRevealTheme();
++    void cindersShake();
++    void cindersReplayReveal(int x0, int y0, int w, int h, int z, int waves, int theme, uint32_t seed);
+     void cindersMeasureRun();
+     bool cindersRoomLoad(const QString &file, QString &error);
+     QString cindersRoomsDir() const;
+diff --git a/editor/map/mapview_cindersbatchi.cpp b/editor/map/mapview_cindersbatchi.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersbatchi.cpp
+@@ -0,0 +1,945 @@
++// Cinders of Chaos (O959): batch I of the editor tools. The rules live in the cores of patch 0330 (editor/core/
++// cindershealth.h, cindersspawnload.h, cindersunmapped.h, cindershuntpreset.h, cindersstory.h, cindersplayview.h,
++// cinderstour.h, cindersplaylist.h, cinderswindmark.h) and the grown cindersviewfx.h / cinderscoop.h of patch 0331;
++// this file only reads the map, calls them and hands the answers to the Batch I panel (CindersBatchIDialog.qml).
++//
++//  - Map health: one 0-100 score from Check before saving (0074, 0075) and the audit scan (0205), by category.
++//  - Load spawns: a spawn XML file laid onto the map in one undo step, at an offset; a creature never goes on a tile
++//    that has one, a duplicate of the file is refused, both counted.
++//  - Unmapped families: the look groups of the local look tool (look_groups.csv) minus every item a brush uses,
++//    written as draft brushes to cinders/drafts/unmapped_brushes.json.
++//  - Hunt presets: the selection of a reference map learned as a preset (shares only, no position) in the app's
++//    config folder; Use fills the selection with spawns of the preset's monsters at its density.
++//  - Story tour: the regions of <map>.regions.json (Auto Learn writes it) visited one by one with a box and a caption.
++//  - Play view: the box a player sees round the selected tile and the dark tiles with a carried light.
++//  - Wind brush: Ctrl+Click marks an item as still, a click as swaying; the marks go into <map>.notes.json under
++//    "wind" and the wind sway of 0240 reads them.
++//  - Replay last creation and screen shake: the last reveal of the scenario panel played again.
++//  - Guided tours: three tours whose steps tick when the editor sees the step done.
++//  - Music: a playlist of the user's own sound files (nothing ships), played when the build has Qt Multimedia.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindershealth.h"
++#include "cindershuntpreset.h"
++#include "cinderslightfill.h"
++#include "cindersplaylist.h"
++#include "cindersplayview.h"
++#include "cindersspawnload.h"
++#include "cindersstory.h"
++#include "cinderstour.h"
++#include "cindersunmapped.h"
++#include "cindersviewfx.h"
++#include "cinderswindmark.h"
++
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QRandomGenerator>
++#include <QSaveFile>
++#include <QSettings>
++#include <QStandardPaths>
++#include <QPointer>
++#include <QTimer>
++#include <QUrl>
++#ifdef CINDERS_HAVE_MULTIMEDIA
++#include <QAudioOutput>
++#include <QMediaPlayer>
++#endif
++
++#include <algorithm>
++#include <cmath>
++#include <functional>
++#include <memory>
++#include <mutex>
++#include <set>
++
++namespace chl = cinders_health;
++namespace csl = cinders_spawnload;
++namespace cum = cinders_unmapped;
++namespace chp = cinders_huntpreset;
++namespace cst = cinders_story;
++namespace cpv = cinders_playview;
++namespace ctr = cinders_tour;
++namespace cpl = cinders_playlist;
++namespace cwm = cinders_windmark;
++namespace cvf = cinders_viewfx;
++
++struct CindersBatchI {
++    mutable std::mutex windMutex; // the chunk builder reads the marks from its threads
++    cwm::Marks wind;
++    QString windMap;              // the map the marks belong to
++    bool windBrush = false;
++    // story tour
++    std::vector<cst::Region> regions;
++    std::vector<int> order;
++    cst::Plan plan;
++    double startX = 0, startY = 0;
++    int startZ = 7;
++    // replay and shake
++    cvf::RevealMemory reveal;
++    int shakeStrength = 0;
++    int shakeMs = -1;
++    uint32_t shakeSeed = 0;
++    QPoint shakeBase;
++    // tours
++    ctr::State tour;
++    std::set<std::string> opened;
++    // music
++    cpl::Playlist playlist;
++#ifdef CINDERS_HAVE_MULTIMEDIA
++    QMediaPlayer *player = nullptr;
++    QAudioOutput *output = nullptr;
++#endif
++};
++
++namespace {
++
++bool ptLang(const QString &lang) { return lang.startsWith(QStringLiteral("pt"), Qt::CaseInsensitive); }
++QString q8(const std::string &s) { return QString::fromStdString(s); }
++
++template <typename List> QVariantMap textsOf(const List &list, bool pt)
++{
++    QVariantMap out;
++    for (const auto &kv : list) out.insert(QString::fromLatin1(kv.first), q8(pt ? kv.second.pt : kv.second.en));
++    return out;
++}
++
++QString configFolder(const QString &sub)
++{
++    QDir dir(QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation));
++    dir.mkpath(sub);
++    return dir.filePath(sub);
++}
++
++QString sidecar(const QString &mapPath, const QString &suffix)
++{
++    const QFileInfo info(mapPath);
++    return info.dir().filePath(info.completeBaseName() + suffix);
++}
++
++QString readText(const QString &path, bool *ok = nullptr)
++{
++    QFile f(path);
++    const bool good = f.open(QIODevice::ReadOnly);
++    if (ok) *ok = good;
++    return good ? QString::fromUtf8(f.readAll()) : QString();
++}
++
++bool writeText(const QString &path, const std::string &text)
++{
++    QSaveFile f(path);
++    return f.open(QIODevice::WriteOnly) && f.write(QByteArray::fromStdString(text)) >= 0 && f.commit();
++}
++
++uint32_t freshSeed() { return QRandomGenerator::global()->generate(); }
++
++} // namespace
++
++// the tile at the middle of the view (x, y), on the floor shown
++QPointF MapView::cindersViewCentre() const
++{
++    const double ts = std::max(1, m_navigationController.tileSize());
++    return QPointF(m_navigationController.originX() + width() / (2.0 * ts), m_navigationController.originY() + height() / (2.0 * ts));
++}
++
++CindersBatchI &MapView::cindersBatchI()
++{
++    if (!m_cindersBatchI) m_cindersBatchI = std::make_shared<CindersBatchI>();
++    return *m_cindersBatchI;
++}
++
++QVariantMap MapView::cindersBatchITexts(const QString &page, const QString &lang) const
++{
++    const bool pt = ptLang(lang);
++    const std::string p = page.toStdString();
++    if (p == "health") return textsOf(chl::texts(), pt);
++    if (p == "spawnload") return textsOf(csl::texts(), pt);
++    if (p == "unmapped") return textsOf(cum::texts(), pt);
++    if (p == "huntpreset") return textsOf(chp::texts(), pt);
++    if (p == "story") return textsOf(cst::texts(), pt);
++    if (p == "playview") return textsOf(cpv::texts(), pt);
++    if (p == "tour") return textsOf(ctr::texts(), pt);
++    if (p == "music") return textsOf(cpl::texts(), pt);
++    if (p == "wind") return textsOf(cwm::texts(), pt);
++    QVariantMap out;
++    for (const char *k : {"replay_last", "nothing_to_replay", "shake", "shake_strength", "theme_random"})
++        out.insert(QString::fromLatin1(k), q8(cvf::text(k, pt ? "pt-BR" : "en")));
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ map health
++
++// options: lang. The findings of Check before saving and of the audit scan of the whole map, weighed by category.
++QVariantMap MapView::cindersHealthRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), q8(chl::text("no_map", pt)));
++        return result;
++    }
++    std::vector<chl::Count> counts;
++    const QVariantMap pre = cindersPresaveCheck();
++    for (const QVariant &v : pre.value(QStringLiteral("rows")).toList()) {
++        const QVariantMap row = v.toMap();
++        const std::string code = row.value(QStringLiteral("code")).toString().toStdString();
++        const bool safe = code.rfind("SPAWN_", 0) == 0 || code == "SAFE_SPOT" || code == "PILLAR";
++        counts.push_back({safe ? chl::Source::SafeSpots : chl::Source::Presave, code,
++                          static_cast<long>(row.value(QStringLiteral("count")).toLongLong())});
++    }
++    const QVariantMap audit = cindersAuditScan(QVariantMap{{QStringLiteral("scope"), QStringLiteral("map")}});
++    for (const QVariant &v : audit.value(QStringLiteral("codes")).toList()) {
++        const QVariantMap row = v.toMap();
++        counts.push_back({chl::Source::Audit, row.value(QStringLiteral("code")).toString().toStdString(),
++                          static_cast<long>(row.value(QStringLiteral("count")).toLongLong())});
++    }
++    const long tiles = static_cast<long>(m_otbm->tiles().size());
++    const chl::Report rep = chl::score(tiles, counts);
++    QVariantList cats;
++    for (const chl::CategoryScore &c : rep.categories)
++        cats.append(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(chl::categoryKey(c.category))},
++                                {QStringLiteral("text"), q8(chl::categoryLine(c, pt))},
++                                {QStringLiteral("score"), c.score},
++                                {QStringLiteral("colour"), QString::fromLatin1(chl::gradeColour(c.score))},
++                                {QStringLiteral("gain"), chl::gainIfFixed(tiles, counts, c.category)}});
++    QVariantList worst;
++    for (size_t i = 0; i < rep.worst.size() && i < 8; ++i)
++        worst.append(QVariantMap{{QStringLiteral("code"), q8(rep.worst[i].code)},
++                                 {QStringLiteral("count"), static_cast<qint64>(rep.worst[i].count)}});
++    const QString head = q8(chl::headline(rep, pt));
++    setCindersStatus(head);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("score"), rep.score);
++    result.insert(QStringLiteral("grade"), q8(chl::pick(chl::gradeLabel(rep.score), pt)));
++    result.insert(QStringLiteral("colour"), QString::fromLatin1(chl::gradeColour(rep.score)));
++    result.insert(QStringLiteral("headline"), head);
++    result.insert(QStringLiteral("categories"), cats);
++    result.insert(QStringLiteral("worst"), worst);
++    return result;
++}
++
++// ------------------------------------------------------------------------------------------------ load spawns
++
++// options: path, dx, dy, dz, npcs, keepUnknown, apply, lang. {success, error, log, spawns, creatures, refused, refusals}
++QVariantMap MapView::cindersSpawnLoadRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        result.insert(QStringLiteral("log"), why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(q8(csl::text("no_map", pt)));
++    QString path = options.value(QStringLiteral("path")).toString();
++    if (path.startsWith(QStringLiteral("file:"))) path = QUrl(path).toLocalFile();
++    bool ok = false;
++    const QString text = readText(path, &ok);
++    if (!ok) return fail(q8(csl::text("cannot_read", pt)) + QStringLiteral(" ") + path);
++    const csl::File file = csl::parse(text.toStdString());
++    if (!file.ok) return fail(q8(file.error));
++    csl::Options o;
++    o.dx = options.value(QStringLiteral("dx")).toInt();
++    o.dy = options.value(QStringLiteral("dy")).toInt();
++    o.dz = options.value(QStringLiteral("dz")).toInt();
++    o.npcs = options.value(QStringLiteral("npcs"), true).toBool();
++    o.keepUnknown = options.value(QStringLiteral("keepUnknown")).toBool();
++    const bool apply = options.value(QStringLiteral("apply")).toBool();
++
++    int spawns = 0, creatures = 0;
++    csl::Plan plan;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        const OtbmReader *map = m_otbm;
++        csl::MapView view;
++        view.occupied = [map](int x, int y, int z) {
++            const OtbmTile *t = map->tileAt(x, y, z);
++            return t && !t->creature_name.isEmpty();
++        };
++        view.hasGround = [map](int x, int y, int z) {
++            const OtbmTile *t = map->tileAt(x, y, z);
++            return t && !t->items.empty();
++        };
++        view.spawnRadius = [map](int x, int y, int z) {
++            const OtbmTile *t = map->tileAt(x, y, z);
++            return t ? t->spawn_radius : 0;
++        };
++        view.locked = [this](int x, int y, int z) { return !cindersMayWrite(x, y, z, 2); };
++        if (const CreatureStore *cs = m_creatureStore)
++            view.known = [cs](const std::string &name, bool) { return cs->byName(QString::fromStdString(name)) != nullptr; };
++        plan = csl::plan(file, view, o);
++        if (apply && (!plan.spawns.empty() || !plan.creatures.empty())) {
++            cindersKeptBegin();
++            m_otbm->beginUndoGroup();
++            for (const csl::PlacedSpawn &s : plan.spawns)
++                if (m_otbm->setSpawnAt(s.x, s.y, s.z, s.radius)) {
++                    ++spawns;
++                    onTileEdited(s.x, s.y, s.z);
++                }
++            for (const csl::PlacedCreature &c : plan.creatures)
++                if (m_otbm->setCreatureAt(c.x, c.y, c.z, q8(c.name), c.spawnTime, c.npc, c.direction)) {
++                    ++creatures;
++                    onTileEdited(c.x, c.y, c.z);
++                }
++            m_otbm->endUndoGroup();
++            invalidateSpawnIndex();
++            flushEditedChunksLocked();
++        }
++    }
++    if (spawns + creatures > 0) {
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    }
++    QVariantList refusals;
++    for (const csl::Refusal &r : plan.listed)
++        refusals.append(QStringLiteral("%1 %2, %3, %4: %5")
++                            .arg(q8(r.name)).arg(r.x).arg(r.y).arg(r.z).arg(q8(csl::pick(csl::whyLabel(r.why), pt))));
++    const QString log = q8(csl::summary(plan, file, pt));
++    if (apply) setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    result.insert(QStringLiteral("spawns"), apply ? spawns : static_cast<int>(plan.spawns.size()));
++    result.insert(QStringLiteral("creatures"), apply ? creatures : static_cast<int>(plan.creatures.size()));
++    result.insert(QStringLiteral("refused"), static_cast<qint64>(plan.refused()));
++    result.insert(QStringLiteral("refusals"), refusals);
++    return result;
++}
++
++// ------------------------------------------------------------------------------------------------ unmapped families
++
++// options: csv (look_groups.csv of the local look tool), singles, take (group ids to write as drafts; none: scan
++// only), lang. {success, error, summary, groups [{group, name, ground, items}], written, path}
++QVariantMap MapView::cindersUnmappedRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    QString path = options.value(QStringLiteral("csv")).toString();
++    if (path.startsWith(QStringLiteral("file:"))) path = QUrl(path).toLocalFile();
++    bool ok = false;
++    const QString text = readText(path, &ok);
++    if (!ok) {
++        result.insert(QStringLiteral("error"), q8(cum::text("no_csv", pt)) + QStringLiteral(" ") + path);
++        return result;
++    }
++    long skipped = 0;
++    const std::vector<cum::CsvRow> rows = cum::readLookGroupsCsv(text.toStdString(), &skipped);
++    std::set<int> used, grounds;
++    const BrushStore *bs = m_brushController.store();
++    for (const cum::CsvRow &r : rows) {
++        const int id = r.serverId;
++        if (bs && (bs->isGroundBrushItem(id) || bs->isWallBrushItem(id) || bs->isDoorItem(id) || bs->isDoodadBrushItem(id)
++                   || bs->isCarpetBrushItem(id) || bs->isTableBrushItem(id) || bs->isManagedBorderItem(id)
++                   || bs->isOptionalBorderItem(id)))
++            used.insert(id);
++        if (m_otb && m_otb->isClientGroundForServerId(static_cast<quint16>(id))) grounds.insert(id);
++    }
++    std::vector<cum::Look> looks;
++    const std::vector<cum::Group> groups = cum::groupsFromCsv(rows, used, grounds, looks);
++    const std::vector<cum::Draft> all = cum::drafts(looks, groups, options.value(QStringLiteral("singles")).toBool() ? 1 : 2);
++    QVariantList list;
++    for (const cum::Draft &d : all)
++        list.append(QVariantMap{{QStringLiteral("group"), d.group},
++                                {QStringLiteral("name"), q8(d.name)},
++                                {QStringLiteral("ground"), d.ground},
++                                {QStringLiteral("items"), static_cast<int>(d.ids.size())},
++                                {QStringLiteral("look"), d.lookId}});
++    long free = 0;
++    for (const cum::Look &l : looks) free += l.skip ? 0 : 1;
++    QString summary = q8(cum::text("summary", pt)).arg(free).arg(all.size());
++    const QVariantList take = options.value(QStringLiteral("take")).toList();
++    if (!take.isEmpty()) {
++        std::set<int> ids;
++        for (const QVariant &v : take) ids.insert(v.toInt());
++        std::vector<cum::Draft> taken;
++        for (const cum::Draft &d : all)
++            if (ids.count(d.group)) taken.push_back(d);
++        QDir dir(cindersDataFile(QStringLiteral("drafts")));
++        dir.mkpath(QStringLiteral("."));
++        const QString out = dir.filePath(QStringLiteral("unmapped_brushes.json"));
++        if (!writeText(out, cinders_json::dump(cum::brushesJson(taken), 2) + "\n")) {
++            result.insert(QStringLiteral("error"), QStringLiteral("%1 %2").arg(q8(cum::text("cannot_write", pt)), out));
++            return result;
++        }
++        result.insert(QStringLiteral("written"), static_cast<int>(taken.size()));
++        result.insert(QStringLiteral("path"), out);
++        summary += QStringLiteral(" ") + q8(cum::text("written", pt)).arg(taken.size()).arg(out);
++        setCindersStatus(summary);
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("summary"), summary);
++    result.insert(QStringLiteral("groups"), list);
++    result.insert(QStringLiteral("skipped"), static_cast<qint64>(skipped));
++    return result;
++}
++
++// ------------------------------------------------------------------------------------------------ hunt presets
++
++// options: action ("list", "learn", "delete", "use"), name, lang. Presets are files of the app's config folder
++// (hunt_presets/<name>.json): shares and rates only, never a position of the reference map.
++QVariantMap MapView::cindersHuntPresetRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    const QString action = options.value(QStringLiteral("action"), QStringLiteral("list")).toString();
++    const std::string name = options.value(QStringLiteral("name")).toString().toStdString();
++    const QDir dir(configFolder(QStringLiteral("hunt_presets")));
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        return result;
++    };
++    auto load = [&](const std::string &n, chp::Preset &p) {
++        std::string why;
++        return chp::fromJson(readText(dir.filePath(q8(chp::fileName(n)))).toStdString(), p, &why);
++    };
++
++    if (action == QLatin1String("learn")) {
++        if (!m_otbm || !m_otbm->isLoaded()) return fail(q8(chp::text("no_map", pt)));
++        const std::string clean = chp::cleanName(name);
++        if (clean.empty()) return fail(q8(chp::text("no_name", pt)));
++        std::vector<chp::Tile> tiles;
++        {
++            std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++            const BrushStore *bs = m_brushController.store();
++            const int z = m_navigationController.floor();
++            int x0, y0, x1, y1;
++            if (!cindersSelectionBox(z, x0, y0, x1, y1)) return fail(q8(chp::text("no_selection", pt)));
++            std::vector<uint8_t> walk, blocked;
++            const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++            cindersSpawnRegion(z, x0, y0, w, h, true, walk, blocked, nullptr);
++            for (int y = y0; y <= y1; ++y)
++                for (int x = x0; x <= x1; ++x) {
++                    const OtbmTile *t = m_otbm->tileAt(x, y, z);
++                    if (!t || t->items.empty()) continue;
++                    chp::Tile tile;
++                    tile.walkable = walk[static_cast<size_t>(y - y0) * static_cast<size_t>(w) + static_cast<size_t>(x - x0)] != 0;
++                    for (size_t i = 0; i < t->items.size(); ++i) {
++                        const int id = t->items[i].server_id;
++                        if (i == 0 && (t->items[i].is_ground || (m_otb && m_otb->isClientGroundForServerId(t->items[i].server_id)))) {
++                            tile.ground = id;
++                            tile.groundName = m_otb ? m_otb->nameForServerId(t->items[i].server_id).toStdString() : std::string();
++                        } else if (bs && (bs->isWallBrushItem(id) || bs->isDoorItem(id))) {
++                            tile.wall = true;
++                        } else if (!bs || (!bs->isManagedBorderItem(id) && !bs->isOptionalBorderItem(id))) {
++                            tile.decor.push_back(id);
++                        }
++                    }
++                    if (!t->creature_name.isEmpty() && !t->creature_is_npc) tile.creature = t->creature_name.value().toStdString();
++                    tile.spawnRadius = t->spawn_radius;
++                    tiles.push_back(std::move(tile));
++                }
++        }
++        chp::Preset p;
++        std::string why;
++        if (!chp::learn(tiles, p, &why)) return fail(q8(why));
++        p.name = clean;
++        p.source = m_otbm->filePath().isEmpty() ? std::string() : QFileInfo(m_otbm->filePath()).fileName().toStdString();
++        if (!writeText(dir.filePath(q8(chp::fileName(clean))), chp::toJson(p))) return fail(q8(chp::text("cannot_write", pt)));
++        setCindersStatus(q8(chp::listLine(p, pt)));
++    } else if (action == QLatin1String("delete")) {
++        QFile::remove(dir.filePath(q8(chp::fileName(name))));
++    } else if (action == QLatin1String("use")) {
++        chp::Preset p;
++        if (!load(name, p)) return fail(q8(chp::text("cannot_read", pt)));
++        QVariantList monsters;
++        for (const chp::MonsterRate &m : p.monsters) monsters.append(QVariantMap{{QStringLiteral("name"), q8(m.name)}});
++        if (monsters.isEmpty()) return fail(q8(chp::text("no_monsters", pt)));
++        QVariantMap fill{{QStringLiteral("monsters"), monsters},
++                         {QStringLiteral("density"), std::clamp(p.monstersPer100, 0.1, 30.0)},
++                         {QStringLiteral("radius"), std::clamp(static_cast<int>(std::lround(p.meanRadius)), 1, 10)},
++                         {QStringLiteral("preview"), options.value(QStringLiteral("preview")).toBool()},
++                         {QStringLiteral("seed"), static_cast<int>(freshSeed() & 0x7fffffff)}};
++        return cindersSpawnFill(fill);
++    }
++    QVariantList list;
++    for (const QString &f : dir.entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name)) {
++        chp::Preset p;
++        std::string why;
++        if (!chp::fromJson(readText(dir.filePath(f)).toStdString(), p, &why)) continue;
++        list.append(QVariantMap{{QStringLiteral("name"), q8(p.name)}, {QStringLiteral("text"), q8(chp::listLine(p, pt))}});
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("presets"), list);
++    return result;
++}
++
++// ------------------------------------------------------------------------------------------------ story tour
++
++// options: action ("load": the regions of <map>.regions.json, "frame" with t in ms, "stop"), minConfidence, lang
++QVariantMap MapView::cindersStoryRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    const QString action = options.value(QStringLiteral("action"), QStringLiteral("load")).toString();
++    CindersBatchI &st = cindersBatchI();
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (action == QLatin1String("stop")) {
++        cindersDropMarks("story");
++        result.insert(QStringLiteral("success"), true);
++        return result;
++    }
++    if (action == QLatin1String("load")) {
++        if (!m_otbm || !m_otbm->isLoaded() || m_otbm->filePath().isEmpty()) {
++            result.insert(QStringLiteral("error"), q8(cst::text("no_map", pt)));
++            return result;
++        }
++        const QString file = sidecar(m_otbm->filePath(), QStringLiteral(".regions.json"));
++        const cst::ReadResult rr = cst::readRegions(readText(file).toStdString());
++        if (!rr.ok || rr.regions.empty()) {
++            result.insert(QStringLiteral("error"), q8(cst::text("no_regions", pt)) + QStringLiteral(" ") + file);
++            return result;
++        }
++        st.regions = rr.regions;
++        const QPointF c = cindersViewCentre();
++        st.startX = c.x();
++        st.startY = c.y();
++        st.startZ = m_navigationController.floor();
++        st.order = cst::order(st.regions, st.startX, st.startY, st.startZ,
++                              options.value(QStringLiteral("minConfidence"), 0.0).toDouble());
++        st.plan = cst::plan(st.regions, st.order, st.startX, st.startY);
++        QVariantList list;
++        for (int i : st.order) list.append(q8(cst::caption(st.regions[static_cast<size_t>(i)], pt)));
++        result.insert(QStringLiteral("success"), true);
++        result.insert(QStringLiteral("regions"), list);
++        result.insert(QStringLiteral("skipped"), static_cast<qint64>(rr.skipped));
++        return result;
++    }
++    const cst::Frame f = cst::frame(st.regions, st.plan, options.value(QStringLiteral("t")).toInt(), st.startX, st.startY, st.startZ);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("done"), f.done);
++    if (f.done) {
++        cindersDropMarks("story");
++        return result;
++    }
++    centerOnPosition(static_cast<int>(std::lround(f.camX)), static_cast<int>(std::lround(f.camY)), f.camZ);
++    if (f.region >= 0) {
++        const cst::Region &g = st.regions[static_cast<size_t>(f.region)];
++        const int w = g.x1 - g.x0 + 1, h = g.y1 - g.y0 + 1;
++        if (w > 0 && h > 0 && w <= 1024 && h <= 1024) {
++            const uint32_t a = static_cast<uint32_t>(std::lround(std::clamp(f.boxAlpha, 0.0, 1.0) * 160.0));
++            std::vector<uint32_t> argb(static_cast<size_t>(w) * static_cast<size_t>(h), 0u);
++            for (int y = 0; y < h; ++y)
++                for (int x = 0; x < w; ++x)
++                    if (x == 0 || y == 0 || x == w - 1 || y == h - 1) argb[static_cast<size_t>(y) * w + x] = (a << 24) | 0xffd27au;
++            cindersSetMarks("story", g.x0, g.y0, g.z, w, h, std::move(argb));
++        }
++        result.insert(QStringLiteral("caption"), q8(cst::caption(g, pt)));
++    }
++    result.insert(QStringLiteral("labelAlpha"), f.labelAlpha);
++    return result;
++}
++
++// ------------------------------------------------------------------------------------------------ play view
++
++// options: vision ("client", "aware", "wide", "custom"), customX, customY, carried ("none", "torch", ...), ambient,
++// show (false drops the layer), lang. The centre: the selected tile of the floor shown, else the view's centre.
++QVariantMap MapView::cindersPlayViewRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!options.value(QStringLiteral("show"), true).toBool()) {
++        cindersDropMarks("playview");
++        result.insert(QStringLiteral("success"), true);
++        return result;
++    }
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), q8(cpv::text("no_map", pt)));
++        return result;
++    }
++    const cpv::Vision vision = cpv::visionFromKey(options.value(QStringLiteral("vision")).toString().toStdString());
++    const int cx7 = options.value(QStringLiteral("customX"), 7).toInt(), cy5 = options.value(QStringLiteral("customY"), 5).toInt();
++    const cpv::Carried carried = cpv::carriedFromKey(options.value(QStringLiteral("carried")).toString().toStdString());
++    const double ambient = std::clamp(options.value(QStringLiteral("ambient"), 0.0).toDouble(), 0.0, 255.0);
++    const int z = m_navigationController.floor();
++    const QPointF centre = cindersViewCentre();
++    int px = static_cast<int>(centre.x()), py = static_cast<int>(centre.y());
++    int x0, y0, x1, y1;
++    if (cindersSelectionBox(z, x0, y0, x1, y1)) {
++        px = x0;
++        py = y0;
++    }
++    const cpv::Box box = cpv::box(px, py, vision, cx7, cy5);
++    std::vector<cpv::Light> lights;
++    std::vector<uint8_t> walk, blocked;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (const cinders_lightfill::Light &l : cindersLightsIn(box.x0 - 12, box.y0 - 12, box.x1 + 12, box.y1 + 12, z, 0, 0))
++            lights.push_back({static_cast<int>(l.x), static_cast<int>(l.y), static_cast<int>(std::lround(l.radius))});
++        cindersSpawnRegion(z, box.x0, box.y0, box.width(), box.height(), false, walk, blocked, nullptr);
++    }
++    const int bw = box.width();
++    const cpv::Check c = cpv::check(box, px, py, carried, lights, ambient, [&](int x, int y) {
++        const size_t i = static_cast<size_t>(y - box.y0) * static_cast<size_t>(bw) + static_cast<size_t>(x - box.x0);
++        return i < walk.size() && walk[i] != 0;
++    });
++    std::vector<uint32_t> argb(c.shade.size(), 0u);
++    for (size_t i = 0; i < c.shade.size(); ++i) {
++        const int x = static_cast<int>(i % static_cast<size_t>(bw)), y = static_cast<int>(i / static_cast<size_t>(bw));
++        const bool edge = x == 0 || y == 0 || x == bw - 1 || y == box.height() - 1;
++        const uint32_t a = static_cast<uint32_t>(std::lround(c.shade[i] * 150.0));
++        argb[i] = edge ? 0xc0ffffffu : (a << 24);
++    }
++    cindersSetMarks("playview", box.x0, box.y0, z, bw, box.height(), std::move(argb));
++    const QString log = q8(cpv::text("result", pt)).arg(q8(cpv::sizeText(vision, cx7, cy5))).arg(c.dark).arg(c.walkable)
++                            .arg(std::lround(c.darkShare() * 100.0));
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("log"), log);
++    result.insert(QStringLiteral("dark"), static_cast<qint64>(c.dark));
++    result.insert(QStringLiteral("walkable"), static_cast<qint64>(c.walkable));
++    return result;
++}
++
++// ------------------------------------------------------------------------------------------------ wind brush
++
++int MapView::cindersWindMark(int x, int y, int z, int id) const
++{
++    if (!m_cindersBatchI) return 0;
++    std::lock_guard<std::mutex> lock(m_cindersBatchI->windMutex);
++    return m_cindersBatchI->wind.at(x, y, z, id);
++}
++
++void MapView::cindersWindLoad()
++{
++    CindersBatchI &st = cindersBatchI();
++    const QString mapPath = m_otbm && m_otbm->isLoaded() ? m_otbm->filePath() : QString();
++    if (st.windMap == mapPath) return;
++    long skipped = 0;
++    cwm::Marks marks = mapPath.isEmpty() ? cwm::Marks() : cwm::readMarks(readText(sidecar(mapPath, QStringLiteral(".notes.json"))).toStdString(), &skipped);
++    std::lock_guard<std::mutex> lock(st.windMutex);
++    st.wind = std::move(marks);
++    st.windMap = mapPath;
++}
++
++bool MapView::cindersWindSave()
++{
++    CindersBatchI &st = cindersBatchI();
++    if (st.windMap.isEmpty()) return false;
++    const QString path = sidecar(st.windMap, QStringLiteral(".notes.json"));
++    std::string text;
++    {
++        std::lock_guard<std::mutex> lock(st.windMutex);
++        text = cwm::writeMarks(readText(path).toStdString(), st.wind);
++    }
++    return writeText(path, text);
++}
++
++// the notes writer (0084 / 0210) keeps the "wind" key of the file it replaces
++std::string MapView::cindersWindCarry(const QString &notesPath, const std::string &fresh) const
++{
++    return cwm::carry(readText(notesPath).toStdString(), fresh);
++}
++
++// a click of the map with the wind brush on: the top item of the tile that is not ground sways (Ctrl: stays still);
++// a second click with the same mark takes it away
++bool MapView::cindersWindPress(QMouseEvent *event)
++{
++    if (!m_cindersBatchI || !m_cindersBatchI->windBrush || event->button() != Qt::LeftButton || !m_otbm) return false;
++    cindersWindLoad();
++    const QPoint tile = tileAtScreen(event->position());
++    const int z = m_navigationController.floor();
++    const OtbmTile *t = m_otbm->tileAt(tile.x(), tile.y(), z);
++    if (!t) return true;
++    std::vector<int> ids;
++    std::vector<bool> ground;
++    for (const OtbmMapItem &item : t->items) {
++        ids.push_back(item.server_id);
++        ground.push_back(item.is_ground || (m_otb && m_otb->isClientGroundForServerId(item.server_id)));
++    }
++    const int id = cwm::pickItem(ids, ground);
++    if (id <= 0) return true;
++    CindersBatchI &st = *m_cindersBatchI;
++    const int automatic = cindersSwayKind(static_cast<quint16>(id), nullptr, false);
++    {
++        std::lock_guard<std::mutex> lock(st.windMutex);
++        const int now = cwm::clickResult(st.wind.at(tile.x(), tile.y(), z, id), automatic != 0,
++                                         event->modifiers().testFlag(Qt::ControlModifier));
++        st.wind.set(tile.x(), tile.y(), z, id, now);
++    }
++    cindersWindSave();
++    onTileEdited(tile.x(), tile.y(), z);
++    flushEditedChunksLocked();
++    update();
++    return true;
++}
++
++bool MapView::cindersWindKey(QKeyEvent *event)
++{
++    if (!m_cindersBatchI || !m_cindersBatchI->windBrush || event->key() != Qt::Key_Escape) return false;
++    m_cindersBatchI->windBrush = false;
++    setCindersStatus(QString());
++    return true;
++}
++
++// options: action ("on", "off", "clear", "state"), lang
++QVariantMap MapView::cindersWindBrushRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    const QString action = options.value(QStringLiteral("action"), QStringLiteral("state")).toString();
++    CindersBatchI &st = cindersBatchI();
++    cindersWindLoad();
++    if (action == QLatin1String("on")) {
++        st.windBrush = true;
++        if (!m_cindersWindSway) setCindersWindSway(true);
++        setCindersStatus(q8(cwm::text("on", pt)));
++    } else if (action == QLatin1String("off")) {
++        st.windBrush = false;
++    } else if (action == QLatin1String("clear")) {
++        {
++            std::lock_guard<std::mutex> lock(st.windMutex);
++            st.wind.clear();
++        }
++        cindersWindSave();
++        refreshAfterEdit(0);
++    }
++    size_t marks = 0;
++    {
++        std::lock_guard<std::mutex> lock(st.windMutex);
++        marks = st.wind.size();
++    }
++    return QVariantMap{{QStringLiteral("success"), true}, {QStringLiteral("on"), st.windBrush},
++                       {QStringLiteral("marks"), static_cast<qint64>(marks)},
++                       {QStringLiteral("log"), q8(cwm::text("count", pt)).arg(marks)}};
++}
++
++// ------------------------------------------------------------------------------------------------ replay and shake
++
++void MapView::cindersRememberReveal(int x0, int y0, int w, int h, int z, int waves, int theme, uint32_t seed)
++{
++    cvf::Reveal r;
++    r.x0 = x0;
++    r.y0 = y0;
++    r.w = w;
++    r.h = h;
++    r.z = z;
++    r.waves = waves;
++    r.theme = static_cast<cvf::Theme>(theme);
++    r.seed = seed;
++    cindersBatchI().reveal.remember(r);
++}
++
++// the theme of the next reveal: the chosen one, or with Random one other than the last
++int MapView::cindersPickRevealTheme()
++{
++    const CindersBatchI &st = cindersBatchI();
++    const cvf::Theme last = st.reveal.has() ? st.reveal.lastTheme() : cvf::Theme::Sparkle;
++    return static_cast<int>(cvf::pickTheme(m_cindersRevealTheme.toStdString(), freshSeed(), last));
++}
++
++void MapView::setCindersShakeStrength(int strength)
++{
++    strength = std::clamp(strength, 0, 100);
++    if (cindersBatchI().shakeStrength == strength) return;
++    cindersBatchI().shakeStrength = strength;
++    emit cindersViewChanged();
++}
++
++int MapView::cindersShakeStrength() const { return m_cindersBatchI ? m_cindersBatchI->shakeStrength : 0; }
++
++// the shake at the end of a reveal: the view moves a few pixels and comes back, kShakeMs long
++void MapView::cindersShake()
++{
++    CindersBatchI &st = cindersBatchI();
++    if (st.shakeStrength <= 0 || st.shakeMs >= 0) return;
++    st.shakeMs = 0;
++    st.shakeSeed = freshSeed();
++    st.shakeBase = QPoint(0, 0);
++    auto step = std::make_shared<std::function<void()>>();
++    QPointer<MapView> self(this);
++    *step = [self, step]() {
++        if (!self || !self->m_cindersBatchI) return;
++        CindersBatchI &s = *self->m_cindersBatchI;
++        const auto off = cvf::shakeOffset(s.shakeMs, s.shakeStrength, s.shakeSeed);
++        const double ts = std::max(1, self->m_navigationController.tileSize());
++        self->m_navigationController.originX() += (off.first - s.shakeBase.x()) / ts;
++        self->m_navigationController.originY() += (off.second - s.shakeBase.y()) / ts;
++        self->update();
++        s.shakeBase = QPoint(off.first, off.second);
++        if (s.shakeMs >= cvf::kShakeMs) {
++            s.shakeMs = -1;
++            return;
++        }
++        s.shakeMs += cvf::kShakeStepMs;
++        QTimer::singleShot(cvf::kShakeStepMs, self, *step);
++    };
++    (*step)();
++}
++
++// Replay last creation: the tiles of the last reveal come in again by waves (nothing on the map changes)
++QVariantMap MapView::cindersRevealReplay(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    cvf::Reveal r;
++    if (!cindersBatchI().reveal.replay(m_cindersRevealTheme.toStdString(), freshSeed(), r)) {
++        const QString why = q8(cvf::text("nothing_to_replay", pt ? "pt-BR" : "en"));
++        setCindersStatus(why);
++        return QVariantMap{{QStringLiteral("success"), false}, {QStringLiteral("error"), why}};
++    }
++    cindersReplayReveal(r.x0, r.y0, r.w, r.h, r.z, r.waves, static_cast<int>(r.theme), r.seed);
++    return QVariantMap{{QStringLiteral("success"), true}};
++}
++
++// ------------------------------------------------------------------------------------------------ guided tours
++
++namespace {
++
++QVariantMap tourState(const ctr::State &s, bool pt)
++{
++    QVariantMap out{{QStringLiteral("tour"), s.tour}, {QStringLiteral("step"), s.step}, {QStringLiteral("done"), s.done}};
++    if (s.tour < 0 || s.tour >= static_cast<int>(ctr::tours().size())) return out;
++    const ctr::Tour &t = ctr::tours()[static_cast<size_t>(s.tour)];
++    out.insert(QStringLiteral("title"), q8(ctr::pick(t.title, pt)));
++    out.insert(QStringLiteral("counter"), q8(ctr::stepCounter(s, pt)));
++    if (!s.done && s.step >= 0 && s.step < static_cast<int>(t.steps.size())) {
++        const ctr::Step &st = t.steps[static_cast<size_t>(s.step)];
++        out.insert(QStringLiteral("stepTitle"), q8(ctr::pick(st.title, pt)));
++        out.insert(QStringLiteral("body"), q8(ctr::pick(st.body, pt)));
++        out.insert(QStringLiteral("find"), q8(ctr::pick(st.find, pt)));
++        out.insert(QStringLiteral("manual"), st.check == ctr::Check::Next);
++    }
++    return out;
++}
++
++} // namespace
++
++// a command key the user triggered (the tours' "Opened" steps); the menu actions call it
++void MapView::cindersTourOpened(const QString &key)
++{
++    if (m_cindersBatchI) m_cindersBatchI->opened.insert(key.toStdString());
++}
++
++// options: action ("list", "start", "next", "back", "update", "stop"), tour (key), selection (tiles selected),
++// edits (tiles changed since the map opened), lang
++QVariantMap MapView::cindersTourRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    const QString action = options.value(QStringLiteral("action"), QStringLiteral("list")).toString();
++    CindersBatchI &st = cindersBatchI();
++    QSettings settings;
++    std::map<std::string, int> progress = ctr::parseProgress(settings.value(QStringLiteral("cinders/tours")).toString().toStdString());
++    ctr::Facts now;
++    now.mapLoaded = m_otbm && m_otbm->isLoaded();
++    now.selection = options.value(QStringLiteral("selection")).toLongLong();
++    now.tilesChanged = options.value(QStringLiteral("edits")).toLongLong();
++    now.opened = st.opened;
++    if (now.mapLoaded) {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (const OtbmTile &t : m_otbm->tiles()) now.spawns += t.spawn_radius > 0 ? 1 : 0;
++        now.houses = m_otbm->housesList().size();
++    }
++    if (action == QLatin1String("start")) {
++        const int index = ctr::tourIndex(options.value(QStringLiteral("tour")).toString().toStdString());
++        if (index >= 0) {
++            const auto it = progress.find(ctr::tours()[static_cast<size_t>(index)].key);
++            st.tour = ctr::start(index, it == progress.end() ? 0 : it->second, now);
++        }
++    } else if (action == QLatin1String("next")) {
++        ctr::next(st.tour, now);
++    } else if (action == QLatin1String("back")) {
++        ctr::back(st.tour, now);
++    } else if (action == QLatin1String("update")) {
++        ctr::update(st.tour, now);
++    } else if (action == QLatin1String("stop")) {
++        st.tour = ctr::State();
++    }
++    if (st.tour.tour >= 0) {
++        ctr::record(progress, st.tour);
++        settings.setValue(QStringLiteral("cinders/tours"), q8(ctr::progressText(progress)));
++    }
++    QVariantList list;
++    for (const ctr::Tour &t : ctr::tours()) {
++        const auto it = progress.find(t.key);
++        list.append(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(t.key)},
++                                {QStringLiteral("title"), q8(ctr::pick(t.title, pt))},
++                                {QStringLiteral("blurb"), q8(ctr::pick(t.blurb, pt))},
++                                {QStringLiteral("steps"), static_cast<int>(t.steps.size())},
++                                {QStringLiteral("reached"), it == progress.end() ? 0 : it->second}});
++    }
++    QVariantMap out = tourState(st.tour, pt);
++    out.insert(QStringLiteral("success"), true);
++    out.insert(QStringLiteral("tours"), list);
++    return out;
++}
++
++// ------------------------------------------------------------------------------------------------ music
++
++// options: action ("state", "add" with paths, "remove" with index, "play" with index, "next", "previous", "stop",
++// "shuffle" with on, "repeat" with mode, "volume" with value, "clear"), lang. The list is kept in the settings as JSON.
++QVariantMap MapView::cindersMusicRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    const QString action = options.value(QStringLiteral("action"), QStringLiteral("state")).toString();
++    CindersBatchI &st = cindersBatchI();
++    QSettings settings;
++    static bool loaded = false;
++    if (!loaded) {
++        loaded = true;
++        int dropped = 0;
++        st.playlist.fromJson(settings.value(QStringLiteral("cinders/playlist")).toString().toStdString(),
++                             [](const std::string &p) { return QFileInfo::exists(q8(p)); }, &dropped);
++    }
++    int play = -2; // -2 nothing, -1 stop, else the track
++    if (action == QLatin1String("add")) {
++        std::vector<std::string> paths;
++        for (const QVariant &v : options.value(QStringLiteral("paths")).toList()) {
++            QString p = v.toString();
++            if (p.startsWith(QStringLiteral("file:"))) p = QUrl(p).toLocalFile();
++            paths.push_back(p.toStdString());
++        }
++        st.playlist.add(paths);
++    } else if (action == QLatin1String("remove")) {
++        st.playlist.remove(options.value(QStringLiteral("index")).toInt());
++    } else if (action == QLatin1String("clear")) {
++        st.playlist.clear();
++        play = -1;
++    } else if (action == QLatin1String("play")) {
++        play = st.playlist.jump(options.value(QStringLiteral("index")).toInt());
++    } else if (action == QLatin1String("next") || action == QLatin1String("ended")) {
++        play = st.playlist.next(action == QLatin1String("ended"));
++    } else if (action == QLatin1String("previous")) {
++        play = st.playlist.previous();
++    } else if (action == QLatin1String("stop")) {
++        play = -1;
++    } else if (action == QLatin1String("shuffle")) {
++        st.playlist.setShuffle(options.value(QStringLiteral("on")).toBool(), freshSeed());
++    } else if (action == QLatin1String("repeat")) {
++        st.playlist.setRepeat(static_cast<cpl::Repeat>(std::clamp(options.value(QStringLiteral("mode")).toInt(), 0, 2)));
++    } else if (action == QLatin1String("volume")) {
++        st.playlist.setVolume(options.value(QStringLiteral("value")).toInt());
++    }
++    settings.setValue(QStringLiteral("cinders/playlist"), q8(st.playlist.toJson()));
++    bool playing = false;
++#ifdef CINDERS_HAVE_MULTIMEDIA
++    if (!st.player) {
++        st.player = new QMediaPlayer(this);
++        st.output = new QAudioOutput(this);
++        st.player->setAudioOutput(st.output);
++        connect(st.player, &QMediaPlayer::mediaStatusChanged, this, [this](QMediaPlayer::MediaStatus s) {
++            if (s == QMediaPlayer::EndOfMedia) cindersMusicRun(QVariantMap{{QStringLiteral("action"), QStringLiteral("ended")}});
++        });
++    }
++    st.output->setVolume(static_cast<float>(st.playlist.volume()) / 100.0f);
++    if (play == -1) {
++        st.player->stop();
++    } else if (play >= 0) {
++        st.player->setSource(QUrl::fromLocalFile(q8(st.playlist.tracks()[static_cast<size_t>(play)])));
++        st.player->play();
++    }
++    playing = st.player->playbackState() == QMediaPlayer::PlayingState;
++    const bool can = true;
++#else
++    const bool can = false;
++    (void)play;
++#endif
++    QVariantList tracks;
++    for (const std::string &p : st.playlist.tracks()) tracks.append(q8(cpl::title(p)));
++    return QVariantMap{{QStringLiteral("success"), true},
++                       {QStringLiteral("tracks"), tracks},
++                       {QStringLiteral("current"), st.playlist.current()},
++                       {QStringLiteral("shuffle"), st.playlist.shuffle()},
++                       {QStringLiteral("repeat"), static_cast<int>(st.playlist.repeat())},
++                       {QStringLiteral("volume"), st.playlist.volume()},
++                       {QStringLiteral("playing"), playing},
++                       {QStringLiteral("canPlay"), can},
++                       {QStringLiteral("note"), can ? QString() : q8(cpl::text("no_player", pt))}};
++}
+diff --git a/editor/map/mapview_cinderscoop.cpp b/editor/map/mapview_cinderscoop.cpp
+--- a/editor/map/mapview_cinderscoop.cpp
++++ b/editor/map/mapview_cinderscoop.cpp
+@@ -83,6 +83,7 @@
+     QVariantList chat;
+     QString line;
+     QString note; // the last thing that happened, under the line
++    std::string watchToken; // O959: the watch link's token ("" none)
+     std::vector<QMetaObject::Connection> links;
+     std::optional<QTemporaryDir> mapDir;
+ };
+@@ -213,12 +214,20 @@
+     const int port = options.value(QStringLiteral("port"), static_cast<int>(cco::kDefaultPort)).toInt();
+     if (port < 1024 || port > 65535) return fail("badConfig");
+     cfg.port = static_cast<uint16_t>(port);
++    // O959: a watch link, a fresh token the host hands out (read-only watchers beside maxUsers)
++    if (options.value(QStringLiteral("watch")).toBool()) {
++        uint8_t bytes[cinders_coopwatch::kTokenLength];
++        randomFill(bytes, sizeof bytes);
++        cfg.watchToken = cinders_coopwatch::makeToken(std::string(reinterpret_cast<const char *>(bytes), sizeof bytes));
++        cfg.maxWatchers = std::clamp(options.value(QStringLiteral("maxWatchers"), 8).toInt(), 0, cinders_coopwatch::kMaxWatchers);
++    }
+     if (!cco::validHostConfig(cfg)) return fail("badConfig");
+ 
+     auto st = std::make_shared<CindersCoopState>();
+     st->pt = pt;
+     st->hosting = true;
+     st->port = port;
++    st->watchToken = cfg.watchToken;
+     st->reader = m_otbm;
+     st->server = new QTcpServer(this);
+     if (!st->server->listen(QHostAddress::Any, static_cast<quint16>(port))) {
+@@ -279,12 +288,22 @@
+         return result;
+     };
+     if (cindersCoopActive()) return fail("leave");
+-    const QString address = options.value(QStringLiteral("address")).toString().trimmed();
+-    const int port = options.value(QStringLiteral("port"), static_cast<int>(cco::kDefaultPort)).toInt();
++    QString address = options.value(QStringLiteral("address")).toString().trimmed();
++    int port = options.value(QStringLiteral("port"), static_cast<int>(cco::kDefaultPort)).toInt();
+     cco::ClientConfig cfg;
+     cfg.name = options.value(QStringLiteral("name")).toString().toStdString();
+     cfg.password = options.value(QStringLiteral("password")).toString().toStdString();
+     cfg.readOnly = options.value(QStringLiteral("readOnly")).toBool();
++    // O959: a watch link (cinders-coop://host:port/watch/TOKEN) joins read-only with its token
++    const QString linkText = options.value(QStringLiteral("link")).toString().trimmed();
++    if (!linkText.isEmpty()) {
++        const cinders_coopwatch::Link l = cinders_coopwatch::parseLink(linkText.toStdString());
++        if (!l.ok) return fail("badConfig");
++        address = QString::fromStdString(l.host);
++        port = l.port;
++        cfg.password = l.token;
++        cfg.readOnly = true;
++    }
+     std::string clean = cfg.name;
+     if (address.isEmpty() || port < 1 || port > 65535 || !cco::cleanName(clean) || cfg.password.size() > cco::kMaxPassword)
+         return fail("badConfig");
+@@ -763,6 +782,71 @@
+     return true;
+ }
+ 
++// Cinders of Chaos (O959): the watch link of a hosted session (editor/core/cinderscoopwatch.h). Whoever joins with
++// the link's token sees the map and the chat read-only; the host mutes (10 minutes), kicks, bans by name, sets a slow
++// mode or turns the watchers' chat off. The link is for the host's own network or server only: it names the address
++// the host gives, nothing goes through any outside service.
++// options: action ("state", "mute", "unmute", "kick", "ban", "unban", "slow" with seconds, "chat" with off), user,
++// name, address (the address to put in the link; default the first LAN address), lang
++QVariantMap MapView::cindersCoopWatch(const QVariantMap &options)
++{
++    namespace cwt = cinders_coopwatch;
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    CindersCoopState *st = m_cindersCoop.get();
++    if (!st || !st->host || !st->host->watchOn()) {
++        result.insert(QStringLiteral("error"), QString::fromStdString(cwt::text("no_watch", pt)));
++        return result;
++    }
++    const QString action = options.value(QStringLiteral("action"), QStringLiteral("state")).toString();
++    const uint32_t user = static_cast<uint32_t>(std::max(0, options.value(QStringLiteral("user")).toInt()));
++    cwt::Moderation &mod = st->host->moderation();
++    if (action == QLatin1String("mute")) {
++        mod.mute(user, nowMs());
++    } else if (action == QLatin1String("unmute")) {
++        mod.unmute(user);
++    } else if (action == QLatin1String("kick") && user > 1) {
++        cindersCoopRun(st->host->kick(user, false));
++    } else if (action == QLatin1String("ban") && user > 1) {
++        cindersCoopRun(st->host->ban(user));
++    } else if (action == QLatin1String("unban")) {
++        mod.unbanName(options.value(QStringLiteral("name")).toString().toStdString());
++    } else if (action == QLatin1String("slow")) {
++        mod.setSlowSeconds(options.value(QStringLiteral("seconds")).toInt());
++    } else if (action == QLatin1String("chat")) {
++        mod.setChatOff(options.value(QStringLiteral("off")).toBool());
++    }
++    QString address = options.value(QStringLiteral("address")).toString().trimmed();
++    if (address.isEmpty()) {
++        for (const QHostAddress &a : QNetworkInterface::allAddresses())
++            if (a.protocol() == QAbstractSocket::IPv4Protocol && !a.isLoopback()) {
++                address = a.toString();
++                break;
++            }
++    }
++    QVariantList watchers;
++    for (const auto &kv : st->host->users()) {
++        if (!mod.watcher(kv.first)) continue;
++        const qint64 muted = mod.mutedFor(kv.first, nowMs());
++        watchers.append(QVariantMap{{QStringLiteral("id"), static_cast<int>(kv.first)},
++                                    {QStringLiteral("name"), QString::fromStdString(kv.second.name)},
++                                    {QStringLiteral("mutedS"), static_cast<int>((muted + 999) / 1000)}});
++    }
++    QVariantList banned;
++    for (const std::string &n : mod.bannedNames()) banned.append(QString::fromStdString(n));
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("link"), address.isEmpty() ? QString()
++                                          : QString::fromStdString(cwt::link(address.toStdString(), st->port, st->watchToken)));
++    result.insert(QStringLiteral("watchers"), watchers);
++    result.insert(QStringLiteral("banned"), banned);
++    result.insert(QStringLiteral("slow"), mod.slowSeconds());
++    result.insert(QStringLiteral("chatOff"), mod.chatOff());
++    QVariantMap words;
++    for (const auto &kv : cwt::texts()) words.insert(QString::fromLatin1(kv.first), QString::fromStdString(pt ? kv.second.pt : kv.second.en));
++    result.insert(QStringLiteral("words"), words);
++    return result;
++}
++
+ bool MapView::cindersCoopKick(int user)
+ {
+     CindersCoopState *st = m_cindersCoop.get();
+diff --git a/editor/map/mapview_cindersnotes.cpp b/editor/map/mapview_cindersnotes.cpp
+--- a/editor/map/mapview_cindersnotes.cpp
++++ b/editor/map/mapview_cindersnotes.cpp
+@@ -122,7 +122,9 @@
+         return true;
+     }
+     QSaveFile file(target);
+-    if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(cnb::toJson(st.notes))) < 0 || !file.commit()) {
++    // O959: the wind brush's marks ("wind") of the file stay in it
++    const std::string text = cindersWindCarry(target, cnb::toJson(st.notes));
++    if (!file.open(QIODevice::WriteOnly) || file.write(QByteArray::fromStdString(text)) < 0 || !file.commit()) {
+         st.notesDirty = true;
+         setCindersStatus(QStringLiteral("Notes: cannot write %1.").arg(target));
+         return false;
+diff --git a/editor/map/mapview_cindersviewfx.cpp b/editor/map/mapview_cindersviewfx.cpp
+--- a/editor/map/mapview_cindersviewfx.cpp
++++ b/editor/map/mapview_cindersviewfx.cpp
+@@ -53,7 +53,9 @@
+ 
+ void MapView::setCindersRevealTheme(const QString &key)
+ {
+-    const QString k = QString::fromLatin1(cvf::themeKey(cvf::themeFromKey(key.toStdString())));
++    // O959: "random" is kept as it is (cindersPickRevealTheme() draws a theme for each creation)
++    const QString k = cvf::isRandomKey(key.toStdString()) ? QStringLiteral("random")
++                                                         : QString::fromLatin1(cvf::themeKey(cvf::themeFromKey(key.toStdString())));
+     if (m_cindersRevealTheme == k) return;
+     m_cindersRevealTheme = k;
+     emit cindersViewChanged();
+@@ -72,6 +74,8 @@
+         out.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(key)},
+                                {QStringLiteral("text"), QString::fromStdString(cvf::text("theme_" + key, lang.toStdString()))}});
+     }
++    out.append(QVariantMap{{QStringLiteral("key"), QStringLiteral("random")}, // O959
++                           {QStringLiteral("text"), QString::fromStdString(cvf::text("theme_random", lang.toStdString()))}});
+     return out;
+ }
+ 
+@@ -102,7 +106,9 @@
+                                    int hh, int h) const
+ {
+     if (!m_cindersWindSway || !tile || isGround) return 0;
+-    const auto kind = static_cast<cvf::Sway>(cindersSwayKind(item.server_id, ci, isGround));
++    // O959: the wind brush's mark of this item on this tile says yes or no before the rule by name
++    const auto kind = cvf::marked(static_cast<cvf::Sway>(cindersSwayKind(item.server_id, ci, isGround)),
++                                  cindersWindMark(tile->x, tile->y, tile->z, item.server_id));
+     if (kind == cvf::Sway::None) return 0;
+     return cvf::cellOffset(kind, m_cindersWindStrength, tile->x, tile->y, m_cindersSwayStep, hh, h);
+ }
+@@ -120,7 +126,8 @@
+                 if (isGround) continue;
+                 const int clientId = m_otb->clientIdForServerId(item.server_id);
+                 const ClientItem *ci = clientId > 0 ? m_dat->itemByClientId(static_cast<uint16_t>(clientId)) : nullptr;
+-                if (cindersSwayKind(item.server_id, ci, false) != static_cast<int>(cvf::Sway::None)) {
++                if (cvf::marked(static_cast<cvf::Sway>(cindersSwayKind(item.server_id, ci, false)),
++                                cindersWindMark(tile->x, tile->y, tile->z, item.server_id)) != cvf::Sway::None) {
+                     sways = true;
+                     break;
+                 }
+diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+--- a/editor/map/mapview_input.cpp
++++ b/editor/map/mapview_input.cpp
+@@ -361,6 +361,10 @@
+     }
+ 
+     // Cinders of Chaos: while Measure is on, a left click picks A or B, a right click ends it
++    if (cindersWindPress(event)) { // O959: the wind brush
++        event->accept();
++        return;
++    }
+     if (cindersMeasurePress(event)) {
+         event->accept();
+         return;
+@@ -943,6 +947,10 @@
+     if (m_cindersWandTool && event->key() == Qt::Key_Escape) { setCindersWandTool(false); event->accept(); return; } // Cinders of Chaos (O913)
+     if (cindersWaterKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter lays the river, Esc drops its points
+     if (cindersZoneKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter closes a hunt zone polygon, Esc drops it
++    if (cindersWindKey(event)) { // O959: Esc ends the wind brush
++        event->accept();
++        return;
++    }
+     if (cindersMeasureKey(event)) { event->accept(); return; } // Cinders of Chaos: Esc ends Measure
+     if (cindersLinkKey(event)) { event->accept(); return; } // Cinders of Chaos: Esc ends the pick of teleport B (O852)
+     if (m_generationPaintMode && event->key()==Qt::Key_Escape) {m_generationPaintMode=0;m_generationDrawing=false;emit generationMaskChanged();emit generationBrushStopped();event->accept();return;}
+diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+--- a/editor/map/mapview_scenario.cpp
++++ b/editor/map/mapview_scenario.cpp
+@@ -846,7 +846,8 @@
+     const bool staged = huntSpawns && m_huntStages.size() == r.floors.size();
+     m_huntPhases.clear();
+     // O939: the creation effect theme (View > View polish settings); Sparkle is the reveal of before
+-    const cvf::Theme theme = cvf::themeFromKey(m_cindersRevealTheme.toStdString());
++    // O959: Random picks a theme other than the last one
++    const cvf::Theme theme = static_cast<cvf::Theme>(cindersPickRevealTheme());
+     const bool sparkle = cvf::sparkles(theme);
+     const bool rise = theme == cvf::Theme::Rise;
+     m_scenarioRevealStepMs = cvf::stepMs(theme, staged ? kHuntRevealStepMs : kRevealStepMs);
+@@ -1114,6 +1115,8 @@
+         for (size_t i = 0; i < on.size(); ++i) on[i] = r.floors.front().cells[i].kind >= 0 ? 1 : 0;
+         cindersGridArea(m_scenarioX, m_scenarioY, m_scenarioZ, w, h, on);
+         cindersGridProgress(0);
++        // O959: kept for View polish > "Replay last creation"
++        if (!staged) cindersRememberReveal(m_scenarioX, m_scenarioY, w, h, m_scenarioZ, kRevealWaves, static_cast<int>(theme), m_scenarioSeed);
+         m_scenarioReveal = std::move(reveal);
+         m_scenarioRevealIndex = 0;
+         if (!m_huntPhases.isEmpty()) emit scenarioPhase(m_huntPhases.front(), 0, m_huntPhases.size() + 1);
+@@ -1121,7 +1124,10 @@
+     } else if (staged) {
+         emit scenarioPhase(QString::fromLatin1(ch::stageText(ch::StageCount)), 1, 1);
+     }
+-    if (!reveal_on) cindersDoneChime();
++    if (!reveal_on) {
++        cindersDoneChime();
++        if (animate) cindersShake(); // O959
++    }
+     emit contentUpdated();
+     update();
+ 
+@@ -1167,6 +1173,40 @@
+     return result;
+ }
+ 
++// Cinders of Chaos (O959): View > View polish > "Replay last creation". The tiles of the last reveal show empty, then
++// come back wave by wave in the theme asked (Random: one other than the last); nothing on the map changes.
++void MapView::cindersReplayReveal(int x0, int y0, int w, int h, int z, int waves, int themeIndex, uint32_t seed)
++{
++    if (!m_otbm || w <= 0 || h <= 0 || waves <= 1 || static_cast<long>(w) * h > kRevealTileLimit) return;
++    const cvf::Theme theme = static_cast<cvf::Theme>(themeIndex);
++    std::vector<QVariantList> reveal(static_cast<size_t>(waves), QVariantList());
++    const bool sparkle = cvf::sparkles(theme);
++    const bool rise = theme == cvf::Theme::Rise;
++    const qint64 now = m_effectClock.elapsed();
++    m_scenarioRevealStepMs = cvf::stepMs(theme, kRevealStepMs);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                if (!m_otbm->tileAt(x0 + x, y0 + y, z)) continue;
++                const int wave = cvf::wave(theme, x, y, w, h, waves, seed, cs::waveOf(x, y, w, h, waves, seed));
++                if (sparkle || rise) m_activeEffects.push_back({x0 + x, y0 + y, z, now + static_cast<qint64>(wave) * m_scenarioRevealStepMs, rise});
++                if (wave == 0) continue;
++                reveal[static_cast<size_t>(wave)].append(QVariantMap{{QStringLiteral("x"), x0 + x},
++                                                                     {QStringLiteral("y"), y0 + y},
++                                                                     {QStringLiteral("z"), z},
++                                                                     {QStringLiteral("items"), QVariantList()}});
++            }
++    }
++    m_scenarioX = x0;
++    m_scenarioY = y0;
++    m_scenarioZ = z;
++    m_huntPhases.clear();
++    m_scenarioReveal = std::move(reveal);
++    m_scenarioRevealIndex = 0;
++    scenarioRevealStep();
++}
++
+ void MapView::scenarioRevealStep()
+ {
+     // wave k shows: the new tiles of waves 0..k, the old tiles of the rest (a Lua preview over the map)
+@@ -1184,6 +1224,7 @@
+         m_scenarioReveal.clear();
+         clearLuaPreview();
+         cindersDoneChime();
++        cindersShake(); // O959: the screen shake of View polish
+         if (!m_huntPhases.isEmpty()) {
+             emit scenarioPhase(QString::fromLatin1(ch::stageText(ch::StageCount)), total, total);
+             m_huntPhases.clear();
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -439,6 +439,7 @@
+         cindersTownDialog: cindersTownDialog
+         cindersQuestDialog: cindersQuestDialog
+         cindersWaterfallDialog: cindersWaterfallDialog
++        cindersBatchIDialog: cindersBatchIDialog
+         cindersVarietyDialog: cindersVarietyDialog
+         cindersGenHereDialog: cindersGenHereDialog
+         cindersTeleRoomDialog: cindersTeleRoomDialog
+@@ -2200,6 +2201,21 @@
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O959): the Batch I panel (health, spawns from XML, families, hunt presets, story tour, play
++    // view, wind brush, guided tours, music); each menu entry opens it on its page
++    QtObject {
++        id: cindersBatchIDialog
++        function openPage(page) {
++            if (!cindersBatchILoader.ensureLoaded()) return false;
++            cindersBatchILoader.item["openPage"](page);
++        }
++    }
++    LazyToolHost {
++        id: cindersBatchILoader
++        toolSource: Qt.resolvedUrl("tools/CindersBatchIDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O881): the selection saved as a concept (grounds, decoration, walls and their proportions)
+     QtObject {
+         id: cindersConceptSave
+diff --git a/editor/qml/components/CindersCoopPanel.qml b/editor/qml/components/CindersCoopPanel.qml
+--- a/editor/qml/components/CindersCoopPanel.qml
++++ b/editor/qml/components/CindersCoopPanel.qml
+@@ -19,6 +19,7 @@
+     property string error: ""
+     property int recentUser: 0
+     property var recent: []
++    property var watch: ({}) // O959: the watch link and its watchers (host only)
+     readonly property bool active: mapCtrl.cindersCoopActive
+     readonly property bool isHost: coop.role === "host"
+     readonly property bool pt: menuLang.lang === "pt-BR"
+@@ -39,8 +40,12 @@
+         texts = mapCtrl.cindersCoopTexts(menuLang.lang);
+         refresh();
+     }
++    function watchCall(action, extra) {
++        watch = mapCtrl.cindersCoopWatch(Object.assign({action: action, lang: menuLang.lang}, extra || {}));
++    }
+     function refresh() {
+         coop = mapCtrl.cindersCoopState();
++        if (isHost) watchCall("state");
+         if (recentUser > 0)
+             recent = mapCtrl.cindersCoopRecent(recentUser);
+         chatList.positionViewAtEnd();
+@@ -54,9 +59,9 @@
+         error = "";
+         const r = prefs.mode === "join"
+             ? mapCtrl.cindersCoopJoin({address: addressField.text, port: Number(portField.text), password: passwordField.text,
+-                                       name: nameField.text, readOnly: readOnlyBox.checked, lang: menuLang.lang})
++                                       name: nameField.text, readOnly: readOnlyBox.checked, link: watchLinkJoin.text, lang: menuLang.lang})
+             : mapCtrl.cindersCoopHost({port: Number(portField.text), password: passwordField.text,
+-                                       maxUsers: Number(maxField.text), name: nameField.text, lang: menuLang.lang});
++                                       maxUsers: Number(maxField.text), name: nameField.text, watch: watchBox.checked, lang: menuLang.lang});
+         passwordField.text = "";
+         if (!r.success) {
+             error = r.error;
+@@ -197,6 +202,20 @@
+                     selectByMouse: true
+                 }
+             }
++            // Cinders of Chaos (O959): host with a watch link; or join as a watcher with one
++            DmeCheckBox {
++                id: watchBox
++                visible: panel.prefs.mode !== "join"
++                text: panel.pt ? "Criar link de assistir (só leitura)" : "Make a watch link (read-only)"
++            }
++            TextField {
++                id: watchLinkJoin
++                objectName: "cindersCoopWatchJoin"
++                visible: panel.prefs.mode === "join"
++                width: 260
++                placeholderText: "cinders-coop://host:port/watch/TOKEN"
++                selectByMouse: true
++            }
+             DmeCheckBox {
+                 id: readOnlyBox
+                 visible: panel.prefs.mode === "join"
+@@ -253,6 +272,76 @@
+                 }
+             }
+             Text { text: panel.w("users"); color: "#e6edf3"; font.bold: true }
++            // Cinders of Chaos (O959): the watch link of a hosted session (read-only watchers and their moderation)
++            Column {
++                id: watchBlock
++                width: parent.width
++                spacing: 4
++                visible: panel.isHost && !!panel.watch.success
++                Text { text: panel.watch.words ? panel.watch.words.watchLink : ""; color: "#e6edf3" }
++                Row {
++                    spacing: 6
++                    TextField {
++                        id: watchLinkField
++                        objectName: "cindersCoopWatchLink"
++                        width: 260
++                        readOnly: true
++                        selectByMouse: true
++                        text: panel.watch.link || ""
++                    }
++                    DmeButton {
++                        text: panel.watch.words ? panel.watch.words.copyLink : ""
++                        onClicked: {
++                            watchLinkField.selectAll();
++                            watchLinkField.copy();
++                        }
++                    }
++                }
++                Text {
++                    width: parent.width
++                    wrapMode: Text.WordWrap
++                    color: "#8b949e"
++                    font.pixelSize: 11
++                    text: panel.watch.words ? panel.watch.words.lanOnly : ""
++                }
++                Row {
++                    spacing: 6
++                    Text { text: panel.watch.words ? panel.watch.words.slowMode : ""; color: "#c9d1d9"; anchors.verticalCenter: parent.verticalCenter }
++                    DmeSpinBox {
++                        width: 80
++                        from: 0
++                        to: 300
++                        value: panel.watch.slow || 0
++                        onValueModified: panel.watchCall("slow", {seconds: value})
++                    }
++                    DmeCheckBox {
++                        text: panel.watch.words ? panel.watch.words.chatOff : ""
++                        checked: !!panel.watch.chatOff
++                        onClicked: panel.watchCall("chat", {off: checked})
++                    }
++                }
++                Repeater {
++                    model: panel.watch.watchers || []
++                    Row {
++                        id: watcherRow
++                        required property var modelData
++                        spacing: 6
++                        Text {
++                            width: 120
++                            elide: Text.ElideRight
++                            color: "#c9d1d9"
++                            text: watcherRow.modelData.name + (watcherRow.modelData.mutedS > 0 ? " (" + Math.ceil(watcherRow.modelData.mutedS / 60) + " min)" : "")
++                            anchors.verticalCenter: parent.verticalCenter
++                        }
++                        DmeButton {
++                            text: watcherRow.modelData.mutedS > 0 ? panel.watch.words.unmute : panel.watch.words.mute
++                            onClicked: panel.watchCall(watcherRow.modelData.mutedS > 0 ? "unmute" : "mute", {user: watcherRow.modelData.id})
++                        }
++                        DmeButton { text: panel.watch.words.kick; onClicked: panel.watchCall("kick", {user: watcherRow.modelData.id}) }
++                        DmeButton { text: panel.watch.words.ban; onClicked: panel.watchCall("ban", {user: watcherRow.modelData.id}) }
++                    }
++                }
++            }
+             ListView {
+                 id: userList
+                 width: parent.width
+diff --git a/editor/qml/components/CindersViewPolishPanel.qml b/editor/qml/components/CindersViewPolishPanel.qml
+--- a/editor/qml/components/CindersViewPolishPanel.qml
++++ b/editor/qml/components/CindersViewPolishPanel.qml
+@@ -136,6 +136,25 @@
+                 }
+             }
+         }
++        // Cinders of Chaos (O959): play the last creation again, and the screen shake at its end
++        DmeButton {
++            objectName: "cindersReplayLast"
++            text: panel.t("replay_last")
++            enabled: !!panel.mapCtrl
++            onClicked: panel.mapCtrl.cindersRevealReplay({lang: lang.lang})
++        }
++        Row {
++            spacing: 8
++            Text { width: 112; text: panel.t("shake_strength"); color: "#8b949e"; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight }
++            PolishSlider {
++                objectName: "cindersShakeStrength"
++                width: column.width - 160
++                height: 24
++                value: panel.settings.cindersShakeStrength
++                onMoved: panel.settings.cindersShakeStrength = Math.round(value)
++            }
++            Text { width: 32; text: panel.settings.cindersShakeStrength + "%"; color: "#e6edf3"; anchors.verticalCenter: parent.verticalCenter }
++        }
+ 
+         DmeCheckBox {
+             objectName: "cindersFrameTime"
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -93,6 +93,7 @@
+     property var cindersTownDialog // O937
+     property var cindersQuestDialog // O941
+     property var cindersWaterfallDialog // O943
++    property var cindersBatchIDialog // O959
+     property var cindersVarietyDialog
+     property var cindersGenHereDialog
+     property var cindersTeleRoomDialog
+@@ -1218,6 +1219,28 @@
+                 enabled: menuBar.cindersSafeSpotPrefs !== null && menuBar.cindersSafeSpotPrefs !== undefined
+                 onTriggered: menuBar.cindersSafeSpotPrefs.shown = !menuBar.cindersSafeSpotPrefs.shown
+             }
++            // Cinders of Chaos (O959): a spawn XML file laid onto the map (duplicates and taken tiles refused)
++            Action {
++                id: hotkeyAction_load_spawns
++                shortcut: menuBar.commandShortcut("load_spawns")
++                text: menuBar.mt("load_spawns")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersBatchIDialog !== null && menuBar.cindersBatchIDialog !== undefined
++                onTriggered: {
++                    menuBar.mapView.cindersTourOpened("load_spawns");
++                    menuBar.cindersBatchIDialog.openPage("spawnload");
++                }
++            }
++            // Cinders of Chaos (O959): hunt presets learned from the selection of a reference map
++            Action {
++                id: hotkeyAction_hunt_presets
++                shortcut: menuBar.commandShortcut("hunt_presets")
++                text: menuBar.mt("hunt_presets")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersBatchIDialog !== null && menuBar.cindersBatchIDialog !== undefined
++                onTriggered: {
++                    menuBar.mapView.cindersTourOpened("hunt_presets");
++                    menuBar.cindersBatchIDialog.openPage("huntpreset");
++                }
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("tools_learn")
+@@ -1342,6 +1365,28 @@
+                 enabled: menuBar.cindersDoodadGridDialog !== null && menuBar.cindersDoodadGridDialog !== undefined
+                 onTriggered: menuBar.cindersDoodadGridDialog.open()
+             }
++            // Cinders of Chaos (O959): item families no brush uses, as draft brushes
++            Action {
++                id: hotkeyAction_unmapped_families
++                shortcut: menuBar.commandShortcut("unmapped_families")
++                text: menuBar.mt("unmapped_families")
++                enabled: menuBar.cindersBatchIDialog !== null && menuBar.cindersBatchIDialog !== undefined
++                onTriggered: {
++                    menuBar.mapView.cindersTourOpened("unmapped_families");
++                    menuBar.cindersBatchIDialog.openPage("unmapped");
++                }
++            }
++            // Cinders of Chaos (O959): the regions of Auto Learn visited one by one
++            Action {
++                id: hotkeyAction_story_tour
++                shortcut: menuBar.commandShortcut("story_tour")
++                text: menuBar.mt("story_tour")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersBatchIDialog !== null && menuBar.cindersBatchIDialog !== undefined
++                onTriggered: {
++                    menuBar.mapView.cindersTourOpened("story_tour");
++                    menuBar.cindersBatchIDialog.openPage("story");
++                }
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("tools_brushes")
+@@ -1459,6 +1504,17 @@
+                     menuBar.appController.showToast(r.success ? r.log : r.error);
+                 }
+             }
++            // Cinders of Chaos (O959): mark items that sway in the wind or stay still (Ctrl+Click)
++            Action {
++                id: hotkeyAction_wind_brush
++                shortcut: menuBar.commandShortcut("wind_brush")
++                text: menuBar.mt("wind_brush")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersBatchIDialog !== null && menuBar.cindersBatchIDialog !== undefined
++                onTriggered: {
++                    menuBar.mapView.cindersTourOpened("wind_brush");
++                    menuBar.cindersBatchIDialog.openPage("wind");
++                }
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("tools_selection")
+@@ -1622,6 +1678,17 @@
+                 enabled: Backend.otbmReader.loaded && menuBar.cindersTownCheckDialog !== null && menuBar.cindersTownCheckDialog !== undefined
+                 onTriggered: menuBar.cindersTownCheckDialog.open()
+             }
++            // Cinders of Chaos (O959): one 0-100 health score of the map by category
++            Action {
++                id: hotkeyAction_map_health
++                shortcut: menuBar.commandShortcut("map_health")
++                text: menuBar.mt("map_health")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersBatchIDialog !== null && menuBar.cindersBatchIDialog !== undefined
++                onTriggered: {
++                    menuBar.mapView.cindersTourOpened("map_health");
++                    menuBar.cindersBatchIDialog.openPage("health");
++                }
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("tools_settings")
+@@ -1650,6 +1717,28 @@
+                 checked: cindersMoreSettings.progressGrid
+                 onTriggered: cindersMoreSettings.progressGrid = !cindersMoreSettings.progressGrid
+             }
++            // Cinders of Chaos (O959): three guided tours: forest, hunt, city
++            Action {
++                id: hotkeyAction_guided_tours
++                shortcut: menuBar.commandShortcut("guided_tours")
++                text: menuBar.mt("guided_tours")
++                enabled: menuBar.cindersBatchIDialog !== null && menuBar.cindersBatchIDialog !== undefined
++                onTriggered: {
++                    menuBar.mapView.cindersTourOpened("guided_tours");
++                    menuBar.cindersBatchIDialog.openPage("tour");
++                }
++            }
++            // Cinders of Chaos (O959): background music from the user's own files
++            Action {
++                id: hotkeyAction_music_playlist
++                shortcut: menuBar.commandShortcut("music_playlist")
++                text: menuBar.mt("music_playlist")
++                enabled: menuBar.cindersBatchIDialog !== null && menuBar.cindersBatchIDialog !== undefined
++                onTriggered: {
++                    menuBar.mapView.cindersTourOpened("music_playlist");
++                    menuBar.cindersBatchIDialog.openPage("music");
++                }
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: menuBar.mt("menu_language")
+@@ -1964,6 +2053,17 @@
+                 checked: cindersViewSettings.lightCoverage
+                 onTriggered: cindersViewSettings.lightCoverage = !cindersViewSettings.lightCoverage
+             }
++            // Cinders of Chaos (O959): what a player sees round a tile, and the dark tiles with a torch
++            Action {
++                id: hotkeyAction_play_view
++                shortcut: menuBar.commandShortcut("play_view")
++                text: menuBar.mt("play_view")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersBatchIDialog !== null && menuBar.cindersBatchIDialog !== undefined
++                onTriggered: {
++                    menuBar.mapView.cindersTourOpened("play_view");
++                    menuBar.cindersBatchIDialog.openPage("playview");
++                }
++            }
+             DmeMenu {
+                 title: menuBar.mt("light_coverage_target")
+                 DmeMenuItem {
+@@ -2398,6 +2498,17 @@
+                 text: menuBar.mt("cinders_view_polish")
+                 onTriggered: menuBar.settings.cindersViewPolishPanel = true
+             }
++            // Cinders of Chaos (O959): the last reveal of the scenario panel again (nothing on the map changes)
++            Action {
++                id: hotkeyAction_replay_last_creation
++                shortcut: menuBar.commandShortcut("replay_last_creation")
++                text: menuBar.mt("replay_last_creation")
++                enabled: Backend.otbmReader.loaded
++                onTriggered: {
++                    const r = menuBar.mapView.cindersRevealReplay({lang: cindersMenuLang.lang});
++                    if (!r.success) menuBar.appController.showToast(r.error);
++                }
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("view_status")
+@@ -2442,4 +2553,33 @@
+         }
+     }
+ 
++    // Cinders of Chaos (O959): the guided tours tick an "open this tool" step when its command runs
++    Connections {
++        target: hotkeyAction_scenario_panel
++        function onTriggered() { menuBar.mapView.cindersTourOpened("scenario_panel"); }
++    }
++    Connections {
++        target: hotkeyAction_smooth_ground_edges
++        function onTriggered() { menuBar.mapView.cindersTourOpened("smooth_ground_edges"); }
++    }
++    Connections {
++        target: hotkeyAction_thin_decoration
++        function onTriggered() { menuBar.mapView.cindersTourOpened("thin_decoration"); }
++    }
++    Connections {
++        target: hotkeyAction_check_reach
++        function onTriggered() { menuBar.mapView.cindersTourOpened("check_reach"); }
++    }
++    Connections {
++        target: hotkeyAction_safe_spots
++        function onTriggered() { menuBar.mapView.cindersTourOpened("safe_spots"); }
++    }
++    Connections {
++        target: hotkeyAction_plan_hunt_route
++        function onTriggered() { menuBar.mapView.cindersTourOpened("plan_hunt_route"); }
++    }
++    Connections {
++        target: hotkeyAction_check_towns
++        function onTriggered() { menuBar.mapView.cindersTourOpened("check_towns"); }
++    }
+ }
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -390,6 +390,12 @@
+             property: "cindersRevealTheme"
+             value: workspace.settings.cindersRevealTheme
+         }
++        // Cinders of Chaos (O959): the screen shake of View polish
++        Binding {
++            target: workspace.mapView
++            property: "cindersShakeStrength"
++            value: workspace.settings.cindersShakeStrength
++        }
+         CindersGroundParticles {
+             id: cindersGroundParticles
+             objectName: "cindersGroundParticles"
+diff --git a/editor/qml/controllers/AppSettings.qml b/editor/qml/controllers/AppSettings.qml
+--- a/editor/qml/controllers/AppSettings.qml
++++ b/editor/qml/controllers/AppSettings.qml
+@@ -20,6 +20,7 @@
+     property bool cindersGroundParticles: false
+     property int cindersParticleDensity: 50
+     property string cindersRevealTheme: "sparkle"
++    property int cindersShakeStrength: 0 // O959: the screen shake at the end of a reveal, 0 off
+     property bool cindersFrameTime: false
+     property bool cindersViewPolishPanel: false
+     property string clientFolder: ""
+diff --git a/editor/qml/dialogs/CindersBatchIDialog.qml b/editor/qml/dialogs/CindersBatchIDialog.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/dialogs/CindersBatchIDialog.qml
+@@ -0,0 +1,475 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O959): the Batch I panel. Each menu entry opens it on its page; the rules are the cores of patch
++// 0330 behind MapView (mapview_cindersbatchi.cpp). Pages: health, spawnload, unmapped, huntpreset, story, playview,
++// wind, tour, music. Words come from the cores in the menu language (English or pt-BR).
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property string page: "health"
++    property var words: ({})
++    property var result: ({})
++    property string logText: ""
++    property int edits: 0
++    // story tour
++    property int storyT: 0
++    property string caption: ""
++    // unmapped and hunt presets
++    property string csvPath: ""
++    property string spawnPath: ""
++    property var picked: ({})
++
++    title: dialog.words.title || dialog.page
++    width: 560
++    height: 460
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: lang
++        category: "cindersContextMenu"
++        property string lang: "en"
++    }
++
++    function w(key, fallback) { return dialog.words[key] || fallback; }
++
++    function openPage(p) {
++        dialog.page = p;
++        dialog.words = mapCtrl.cindersBatchITexts(p, lang.lang);
++        dialog.result = ({});
++        dialog.logText = "";
++        dialog.open();
++        if (p === "health") dialog.runHealth();
++        else if (p === "huntpreset") dialog.result = mapCtrl.cindersHuntPresetRun({action: "list", lang: lang.lang});
++        else if (p === "tour") dialog.result = mapCtrl.cindersTourRun({action: "list", lang: lang.lang});
++        else if (p === "music") dialog.result = mapCtrl.cindersMusicRun({action: "state", lang: lang.lang});
++        else if (p === "wind") dialog.result = mapCtrl.cindersWindBrushRun({action: "state", lang: lang.lang});
++    }
++
++    function show(r) {
++        dialog.result = r;
++        dialog.logText = r.log || r.summary || r.headline || r.error || "";
++        if (dialog.appCtrl && r.error) dialog.appCtrl.showToast(r.error);
++    }
++
++    function runHealth() { dialog.show(mapCtrl.cindersHealthRun({lang: lang.lang})); }
++    function tourCall(action, key) {
++        dialog.result = mapCtrl.cindersTourRun({action: action, tour: key || "", selection: mapCtrl.selectionCount,
++                                                edits: dialog.edits, lang: lang.lang});
++    }
++
++    onClosed: {
++        storyTimer.stop();
++        mapCtrl.cindersStoryRun({action: "stop"});
++        if (dialog.page === "wind") mapCtrl.cindersWindBrushRun({action: "off"});
++    }
++
++    Connections {
++        target: dialog.mapCtrl
++        function onContentUpdated() { dialog.edits += 1; }
++    }
++
++    // the story tour: one frame every 33 ms until the plan ends
++    Timer {
++        id: storyTimer
++        interval: 33
++        repeat: true
++        onTriggered: {
++            dialog.storyT += interval;
++            const f = mapCtrl.cindersStoryRun({action: "frame", t: dialog.storyT, lang: lang.lang});
++            dialog.caption = f.caption || "";
++            if (f.done) stop();
++        }
++    }
++    // the guided tours tick by themselves when the editor sees a step done
++    Timer {
++        interval: 1000
++        repeat: true
++        running: dialog.visible && dialog.page === "tour" && dialog.result.tour >= 0 && !dialog.result.done
++        onTriggered: dialog.tourCall("update")
++    }
++
++    FileDialog {
++        id: spawnFile
++        title: dialog.w("file", "Spawn file")
++        fileMode: FileDialog.OpenFile
++        nameFilters: ["Spawn XML (*.xml)", "All files (*)"]
++        onAccepted: dialog.spawnPath = selectedFile.toString()
++    }
++    FileDialog {
++        id: csvFile
++        title: dialog.w("csv", "look_groups.csv")
++        fileMode: FileDialog.OpenFile
++        nameFilters: ["CSV (*.csv)", "All files (*)"]
++        onAccepted: dialog.csvPath = selectedFile.toString()
++    }
++    FileDialog {
++        id: musicFiles
++        title: dialog.w("add", "Add files...")
++        fileMode: FileDialog.OpenFiles
++        nameFilters: ["Sound (*.mp3 *.ogg *.wav *.flac *.m4a *.opus)", "All files (*)"]
++        onAccepted: dialog.result = mapCtrl.cindersMusicRun({action: "add", paths: selectedFiles.map(u => u.toString()), lang: lang.lang})
++    }
++
++    contentItem: Flickable {
++        contentHeight: body.height + 24
++        clip: true
++        Column {
++            id: body
++            x: 12
++            y: 12
++            width: dialog.width - 48
++            spacing: 8
++
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                color: "#8b949e"
++                font.pixelSize: 11
++                text: dialog.w("help", "")
++                visible: text.length > 0
++            }
++
++            // ------------------------------------------------------------------------------------------ health
++            Column {
++                visible: dialog.page === "health"
++                spacing: 6
++                width: parent.width
++                Text {
++                    color: dialog.result.colour || "#e6edf3"
++                    font.pixelSize: 28
++                    text: dialog.result.score !== undefined ? dialog.result.score + " / 100  " + (dialog.result.grade || "") : ""
++                }
++                Repeater {
++                    model: dialog.result.categories || []
++                    Row {
++                        required property var modelData
++                        spacing: 8
++                        Rectangle { width: 10; height: 10; radius: 5; color: modelData.colour; anchors.verticalCenter: parent.verticalCenter }
++                        Text { color: "#c9d1d9"; text: modelData.text + (modelData.gain > 0 ? "  (+" + modelData.gain + ")" : "") }
++                    }
++                }
++                Text { color: "#8b949e"; text: dialog.w("worst", "Worst"); visible: (dialog.result.worst || []).length > 0 }
++                Repeater {
++                    model: dialog.result.worst || []
++                    Text { required property var modelData; color: "#c9d1d9"; text: "  " + modelData.code + ": " + modelData.count }
++                }
++                DmeButton { text: dialog.w("run", "Score again"); onClicked: dialog.runHealth() }
++            }
++
++            // ------------------------------------------------------------------------------------------ load spawns
++            Column {
++                visible: dialog.page === "spawnload"
++                spacing: 6
++                width: parent.width
++                Row {
++                    spacing: 8
++                    DmeButton { text: dialog.w("file", "Spawn file..."); onClicked: spawnFile.open() }
++                    Text { width: 360; elide: Text.ElideLeft; color: "#c9d1d9"; text: dialog.spawnPath; anchors.verticalCenter: parent.verticalCenter }
++                }
++                Row {
++                    spacing: 6
++                    Text { color: "#c9d1d9"; text: dialog.w("offset", "Offset x, y, z"); anchors.verticalCenter: parent.verticalCenter }
++                    DmeSpinBox { id: dxBox; width: 90; from: -65535; to: 65535; value: 0 }
++                    DmeSpinBox { id: dyBox; width: 90; from: -65535; to: 65535; value: 0 }
++                    DmeSpinBox { id: dzBox; width: 60; from: -15; to: 15; value: 0 }
++                }
++                DmeCheckBox { id: npcBox; text: dialog.w("npcs", "NPCs too"); checked: true }
++                Row {
++                    spacing: 8
++                    function call(apply) {
++                        dialog.show(mapCtrl.cindersSpawnLoadRun({path: dialog.spawnPath, dx: dxBox.value, dy: dyBox.value, dz: dzBox.value,
++                                                                 npcs: npcBox.checked, apply: apply, lang: lang.lang}));
++                    }
++                    DmeButton { text: dialog.w("preview", "Preview"); enabled: dialog.spawnPath.length > 0; onClicked: parent.call(false) }
++                    DmeButton { text: dialog.w("apply", "Load"); enabled: dialog.spawnPath.length > 0; onClicked: parent.call(true) }
++                }
++                Repeater {
++                    model: dialog.result.refusals || []
++                    Text { required property var modelData; color: "#d29922"; font.pixelSize: 11; text: modelData }
++                }
++            }
++
++            // ------------------------------------------------------------------------------------------ unmapped
++            Column {
++                visible: dialog.page === "unmapped"
++                spacing: 6
++                width: parent.width
++                Row {
++                    spacing: 8
++                    DmeButton { text: dialog.w("csv", "look_groups.csv..."); onClicked: csvFile.open() }
++                    Text { width: 300; elide: Text.ElideLeft; color: "#c9d1d9"; text: dialog.csvPath; anchors.verticalCenter: parent.verticalCenter }
++                }
++                DmeCheckBox { id: singlesBox; text: dialog.w("singles", "Also single items") }
++                Row {
++                    spacing: 8
++                    DmeButton {
++                        text: dialog.w("scan", "Scan")
++                        enabled: dialog.csvPath.length > 0
++                        onClicked: {
++                            dialog.picked = ({});
++                            dialog.show(mapCtrl.cindersUnmappedRun({csv: dialog.csvPath, singles: singlesBox.checked, lang: lang.lang}));
++                        }
++                    }
++                    DmeButton {
++                        text: dialog.w("take", "Make draft brushes")
++                        enabled: Object.keys(dialog.picked).length > 0
++                        onClicked: dialog.show(mapCtrl.cindersUnmappedRun({csv: dialog.csvPath, singles: singlesBox.checked,
++                                                                          take: Object.keys(dialog.picked).map(k => Number(k)), lang: lang.lang}))
++                    }
++                }
++                Repeater {
++                    model: dialog.result.groups || []
++                    DmeCheckBox {
++                        required property var modelData
++                        text: modelData.name + " (" + modelData.items + ", " + (modelData.ground ? dialog.w("ground", "ground") : dialog.w("doodad", "doodad")) + ")"
++                        checked: !!dialog.picked[modelData.group]
++                        onClicked: {
++                            const p = Object.assign({}, dialog.picked);
++                            if (p[modelData.group]) delete p[modelData.group]; else p[modelData.group] = true;
++                            dialog.picked = p;
++                        }
++                    }
++                }
++            }
++
++            // ------------------------------------------------------------------------------------------ hunt presets
++            Column {
++                visible: dialog.page === "huntpreset"
++                spacing: 6
++                width: parent.width
++                Row {
++                    spacing: 8
++                    DmeTextField { id: presetName; width: 220; placeholderText: dialog.w("name", "Name") }
++                    DmeButton {
++                        text: dialog.w("learn", "Learn from selection")
++                        onClicked: dialog.show(mapCtrl.cindersHuntPresetRun({action: "learn", name: presetName.text, lang: lang.lang}))
++                    }
++                }
++                Repeater {
++                    model: dialog.result.presets || []
++                    Row {
++                        required property var modelData
++                        spacing: 6
++                        Text { width: 300; elide: Text.ElideRight; color: "#c9d1d9"; text: modelData.text; anchors.verticalCenter: parent.verticalCenter }
++                        DmeButton {
++                            text: dialog.w("preview", "Preview")
++                            onClicked: dialog.logText = mapCtrl.cindersHuntPresetRun({action: "use", name: modelData.name, preview: true, lang: lang.lang}).log || ""
++                        }
++                        DmeButton {
++                            text: dialog.w("use", "Use")
++                            onClicked: dialog.logText = mapCtrl.cindersHuntPresetRun({action: "use", name: modelData.name, lang: lang.lang}).log || ""
++                        }
++                        DmeButton {
++                            text: dialog.w("delete", "Delete")
++                            onClicked: dialog.result = mapCtrl.cindersHuntPresetRun({action: "delete", name: modelData.name, lang: lang.lang})
++                        }
++                    }
++                }
++            }
++
++            // ------------------------------------------------------------------------------------------ story tour
++            Column {
++                visible: dialog.page === "story"
++                spacing: 6
++                width: parent.width
++                Row {
++                    spacing: 8
++                    DmeButton {
++                        text: dialog.w("play", "Play")
++                        onClicked: {
++                            const r = mapCtrl.cindersStoryRun({action: "load", lang: lang.lang});
++                            dialog.show(r);
++                            if (r.success) {
++                                dialog.storyT = 0;
++                                storyTimer.start();
++                            }
++                        }
++                    }
++                    DmeButton {
++                        text: dialog.w("stop", "Stop")
++                        onClicked: {
++                            storyTimer.stop();
++                            mapCtrl.cindersStoryRun({action: "stop"});
++                        }
++                    }
++                }
++                Text { color: "#ffd27a"; font.pixelSize: 16; text: dialog.caption }
++                Repeater {
++                    model: dialog.result.regions || []
++                    Text { required property var modelData; color: "#8b949e"; font.pixelSize: 11; text: modelData }
++                }
++            }
++
++            // ------------------------------------------------------------------------------------------ play view
++            Column {
++                visible: dialog.page === "playview"
++                spacing: 6
++                width: parent.width
++                property string vision: "client"
++                property string carried: "torch"
++                function call(show) {
++                    dialog.show(mapCtrl.cindersPlayViewRun({vision: vision, carried: carried, customX: cxBox.value, customY: cyBox.value,
++                                                            ambient: ambientBox.value, show: show, lang: lang.lang}));
++                }
++                Flow {
++                    width: parent.width
++                    spacing: 4
++                    Text { color: "#c9d1d9"; text: dialog.w("vision", "Vision") }
++                    Repeater {
++                        model: ["client", "aware", "wide", "custom"]
++                        DmeButton {
++                            required property var modelData
++                            text: (parent.parent.vision === modelData ? "● " : "") + dialog.w("vision_" + modelData, modelData)
++                            onClicked: { parent.parent.vision = modelData; parent.parent.call(true); }
++                        }
++                    }
++                }
++                Row {
++                    spacing: 6
++                    DmeSpinBox { id: cxBox; width: 70; from: 1; to: 30; value: 7 }
++                    DmeSpinBox { id: cyBox; width: 70; from: 1; to: 30; value: 5 }
++                    Text { color: "#c9d1d9"; text: dialog.w("ambient", "Ambient"); anchors.verticalCenter: parent.verticalCenter }
++                    DmeSpinBox { id: ambientBox; width: 80; from: 0; to: 255; value: 0 }
++                }
++                Flow {
++                    width: parent.width
++                    spacing: 4
++                    Text { color: "#c9d1d9"; text: dialog.w("torch", "Carried light") }
++                    Repeater {
++                        model: ["none", "torch", "small", "medium", "large"]
++                        DmeButton {
++                            required property var modelData
++                            text: (parent.parent.carried === modelData ? "● " : "") + dialog.w("carried_" + modelData, modelData)
++                            onClicked: { parent.parent.carried = modelData; parent.parent.call(true); }
++                        }
++                    }
++                }
++                Row {
++                    spacing: 8
++                    DmeButton { text: dialog.w("show", "Show"); onClicked: parent.parent.call(true) }
++                    DmeButton { text: dialog.w("hide", "Hide"); onClicked: parent.parent.call(false) }
++                }
++            }
++
++            // ------------------------------------------------------------------------------------------ wind brush
++            Column {
++                visible: dialog.page === "wind"
++                spacing: 6
++                width: parent.width
++                Text { color: "#c9d1d9"; width: parent.width; wrapMode: Text.WordWrap; text: dialog.w("brush", "Wind brush") }
++                Row {
++                    spacing: 8
++                    DmeButton {
++                        text: (dialog.result.on ? "● " : "") + dialog.w("on", "On")
++                        onClicked: dialog.show(mapCtrl.cindersWindBrushRun({action: dialog.result.on ? "off" : "on", lang: lang.lang}))
++                    }
++                    DmeButton {
++                        text: dialog.w("cleared", "Clear marks")
++                        onClicked: dialog.show(mapCtrl.cindersWindBrushRun({action: "clear", lang: lang.lang}))
++                    }
++                }
++            }
++
++            // ------------------------------------------------------------------------------------------ guided tours
++            Column {
++                visible: dialog.page === "tour"
++                spacing: 6
++                width: parent.width
++                Repeater {
++                    model: dialog.result.tour >= 0 ? [] : (dialog.result.tours || [])
++                    Row {
++                        required property var modelData
++                        spacing: 8
++                        Text {
++                            width: 360
++                            wrapMode: Text.WordWrap
++                            color: "#c9d1d9"
++                            text: modelData.title + " (" + modelData.reached + "/" + modelData.steps + ")\n" + modelData.blurb
++                        }
++                        DmeButton {
++                            text: modelData.reached > 0 && modelData.reached < modelData.steps ? dialog.w("resume", "Resume") : dialog.w("start", "Start")
++                            onClicked: dialog.tourCall("start", modelData.key)
++                        }
++                    }
++                }
++                Column {
++                    visible: dialog.result.tour >= 0
++                    spacing: 6
++                    width: parent.width
++                    Text { color: "#e6edf3"; font.pixelSize: 15; text: (dialog.result.title || "") + "  " + (dialog.result.counter || "") }
++                    Text { color: "#ffd27a"; text: dialog.result.done ? dialog.w("finished", "Done") : (dialog.result.stepTitle || "") }
++                    Text { width: parent.width; wrapMode: Text.WordWrap; color: "#c9d1d9"; text: dialog.result.body || "" }
++                    Text { color: "#8b949e"; font.pixelSize: 11; text: dialog.result.find ? "Ctrl+Shift+P: " + dialog.result.find : "" }
++                    Row {
++                        spacing: 8
++                        DmeButton { text: dialog.w("back", "Back"); onClicked: dialog.tourCall("back") }
++                        DmeButton { text: dialog.w("next", "Next"); enabled: !dialog.result.done; onClicked: dialog.tourCall("next") }
++                        DmeButton { text: dialog.w("quit", "Quit"); onClicked: dialog.tourCall("stop") }
++                    }
++                }
++            }
++
++            // ------------------------------------------------------------------------------------------ music
++            Column {
++                visible: dialog.page === "music"
++                spacing: 6
++                width: parent.width
++                function call(action, extra) {
++                    dialog.result = mapCtrl.cindersMusicRun(Object.assign({action: action, lang: lang.lang}, extra || {}));
++                }
++                Text { visible: !!dialog.result.note; width: parent.width; wrapMode: Text.WordWrap; color: "#d29922"; text: dialog.result.note || "" }
++                Row {
++                    spacing: 6
++                    DmeButton { text: dialog.w("add", "Add files..."); onClicked: musicFiles.open() }
++                    DmeButton { text: dialog.w("previous", "Previous"); onClicked: parent.parent.call("previous") }
++                    DmeButton { text: dialog.result.playing ? dialog.w("pause", "Pause") : dialog.w("play", "Play"); onClicked: parent.parent.call(dialog.result.playing ? "stop" : "play", {index: Math.max(0, dialog.result.current)}) }
++                    DmeButton { text: dialog.w("next", "Next"); onClicked: parent.parent.call("next") }
++                }
++                Row {
++                    spacing: 6
++                    DmeCheckBox { text: dialog.w("shuffle", "Shuffle"); checked: !!dialog.result.shuffle; onClicked: parent.parent.call("shuffle", {on: checked}) }
++                    DmeButton {
++                        text: [dialog.w("repeat_off", "Repeat off"), dialog.w("repeat_all", "Repeat all"), dialog.w("repeat_one", "Repeat one")][dialog.result.repeat || 0]
++                        onClicked: parent.parent.call("repeat", {mode: ((dialog.result.repeat || 0) + 1) % 3})
++                    }
++                    Text { color: "#c9d1d9"; text: dialog.w("volume", "Volume"); anchors.verticalCenter: parent.verticalCenter }
++                    DmeSpinBox { width: 80; from: 0; to: 100; value: dialog.result.volume || 0; onValueModified: parent.parent.call("volume", {value: value}) }
++                    DmeButton { text: dialog.w("clear", "Clear"); onClicked: parent.parent.call("clear") }
++                }
++                Text { visible: (dialog.result.tracks || []).length === 0; color: "#8b949e"; text: dialog.w("empty", "No tracks") }
++                Repeater {
++                    model: dialog.result.tracks || []
++                    Row {
++                        required property var modelData
++                        required property int index
++                        spacing: 6
++                        Text {
++                            width: 380
++                            elide: Text.ElideRight
++                            color: index === dialog.result.current ? "#3fb950" : "#c9d1d9"
++                            text: (index === dialog.result.current ? "▶ " : "") + modelData
++                            MouseArea { anchors.fill: parent; onDoubleClicked: dialog.result = mapCtrl.cindersMusicRun({action: "play", index: index, lang: lang.lang}) }
++                        }
++                        DmeButton { text: dialog.w("remove", "Remove"); onClicked: dialog.result = mapCtrl.cindersMusicRun({action: "remove", index: index, lang: lang.lang}) }
++                    }
++                }
++            }
++
++            Text {
++                width: parent.width
++                wrapMode: Text.WordWrap
++                color: "#c9d1d9"
++                text: dialog.logText
++            }
++            DmeButton { text: dialog.w("close", "Close"); onClicked: dialog.close() }
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersBatchIDialogTool.qml b/editor/qml/tools/CindersBatchIDialogTool.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/tools/CindersBatchIDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersBatchIDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++}

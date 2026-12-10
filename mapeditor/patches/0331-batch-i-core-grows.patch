@@ -1,0 +1,306 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Batch I grows of the view polish and co-op cores
+
+Two cores of earlier patches grow for batch I (O959):
+
+- cindersviewfx.h (patch 0240): marked() lets a wind brush mark say yes
+  or no before the rule by name; a Random reveal theme that never draws
+  the last one (pickTheme); RevealMemory keeps the last reveal for
+  "Replay last creation"; shakeOffset() for a short screen shake at the
+  end of a reveal, fading out, 0 when the strength is 0.
+- cinderscoop.h (patch 0250): a host may hand out a watch token beside
+  its password. Whoever answers the challenge with the token joins
+  read-only as a watcher (counted apart from the editors, a watcher
+  stays read-only); a banned name is refused; a watcher's chat line
+  goes out only when the moderation allows it (muted, slow mode, chat
+  off). Nothing changes for a host without a token.
+---
+ editor/core/cinderscoop.h   | 62 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++------
+ editor/core/cindersviewfx.h | 85 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 141 insertions(+), 6 deletions(-)
+
+diff --git a/editor/core/cinderscoop.h b/editor/core/cinderscoop.h
+--- a/editor/core/cinderscoop.h
++++ b/editor/core/cinderscoop.h
+@@ -29,6 +29,9 @@
+ // close that address for a minute.
+ //
+ // Texts in English and pt-BR (the right-click menu's language, QSettings cindersContextMenu/lang): text(key, pt).
++// Watch link and moderation (O959, patch 0331, cinderscoopwatch.h): a second password, the watch token, joins as a
++// watcher (read-only for the session, apart from the editors' user limit); the host mutes, bans a name, turns chat
++// off for watchers and sets a slow mode; a held chat line does not go out.
+ // Test: mapeditor/tools/coop_core_test.cpp (also a loopback run over real TCP sockets).
+ 
+ #include <algorithm>
+@@ -47,6 +50,8 @@
+ #include <utility>
+ #include <vector>
+ 
++#include "cinderscoopwatch.h"
++
+ namespace cinders_coop {
+ 
+ constexpr uint8_t kVersion = 1;
+@@ -785,13 +790,17 @@
+     int maxUsers = 8;     // the host included, 2..kMaxUsersLimit
+     uint16_t port = kDefaultPort;
+     uint32_t iterations = kIterations;
++    std::string watchToken; // O959: "" no watch link; else whoever answers with it joins as a watcher
++    int maxWatchers = 8;    // O959: watchers beside maxUsers, 0..cinders_coopwatch::kMaxWatchers
+ };
+ 
+ inline bool validHostConfig(const HostConfig &c)
+ {
+     std::string n = c.name;
+     return c.port >= 1024 && c.maxUsers >= 2 && c.maxUsers <= kMaxUsersLimit && c.password.size() <= kMaxPassword
+-           && cleanName(n) && c.iterations >= 1;
++           && cleanName(n) && c.iterations >= 1 && c.watchToken.size() <= kMaxPassword
++           && (c.watchToken.empty() || c.watchToken != c.password) && c.maxWatchers >= 0
++           && c.maxWatchers <= cinders_coopwatch::kMaxWatchers;
+ }
+ 
+ class Host {
+@@ -802,6 +811,10 @@
+         cleanName(n);
+         m_salt = randomBytes(m_rnd, 16);
+         m_key = pbkdf2(m_cfg.password, m_salt, m_cfg.iterations);
++        if (!m_cfg.watchToken.empty()) { // O959: the watch token, checked like the password
++            m_watchKey = pbkdf2(m_cfg.watchToken, m_salt, m_cfg.iterations);
++            m_hasWatch = true;
++        }
+         User me;
+         me.id = 1;
+         me.name = n.empty() ? std::string("Host") : n;
+@@ -935,6 +948,7 @@
+         Step s;
+         auto it = m_users.find(user);
+         if (it == m_users.end() || user == 1 || it->second.readOnly == readOnly) return s;
++        if (!readOnly && m_mod.watcher(user)) return s; // O959: a watcher stays read-only
+         it->second.readOnly = readOnly;
+         Writer w;
+         w.u32(user);
+@@ -944,6 +958,20 @@
+         return s;
+     }
+ 
++    // O959: the watch link's moderation (cinderscoopwatch.h): mute, chat off, slow mode, banned names
++    cinders_coopwatch::Moderation &moderation() { return m_mod; }
++    const cinders_coopwatch::Moderation &moderation() const { return m_mod; }
++    bool watchOn() const { return m_hasWatch; }
++    bool watcher(uint32_t user) const { return m_mod.watcher(user); }
++    // kicks the user, bans the address (as kick does) and the name the user joined with
++    Step ban(uint32_t user)
++    {
++        const auto it = m_joinNames.find(user);
++        if (user <= 1 || it == m_joinNames.end() || !m_users.count(user)) return Step();
++        m_mod.banName(it->second);
++        return kick(user, true);
++    }
++
+     // the host's region locks that are on (patch 0091): they hold for every user
+     Step setMapLocks(const std::vector<Box> &boxes)
+     {
+@@ -1089,22 +1117,29 @@
+             if (f.type != Type::Auth) return fault(conn, Refusal::Protocol);
+             const std::string proof = r.raw(32);
+             if (!r.done()) return fault(conn, Refusal::Protocol);
+-            if (!sameBytes(proof, clientProof(m_key, c.hostNonce, c.clientNonce, c.name))) {
++            const bool editor = sameBytes(proof, clientProof(m_key, c.hostNonce, c.clientNonce, c.name));
++            const bool watching = !editor && m_hasWatch && sameBytes(proof, clientProof(m_watchKey, c.hostNonce, c.clientNonce, c.name));
++            if (!editor && !watching) {
+                 m_fails[c.addr].push_back(nowMs);
+                 return refuse(conn, Refusal::BadPassword);
+             }
+-            if (static_cast<int>(m_users.size()) >= m_cfg.maxUsers) return refuse(conn, Refusal::Full);
++            if (m_mod.bannedName(c.name)) return refuse(conn, Refusal::Banned);
++            if (watching ? watcherCount() >= m_cfg.maxWatchers || static_cast<int>(m_users.size()) >= kMaxUsersLimit
++                         : static_cast<int>(m_users.size()) - watcherCount() >= m_cfg.maxUsers)
++                return refuse(conn, Refusal::Full);
+             User u;
+             u.id = m_nextUser++;
+             u.name = uniqueName(c.name);
+             u.colour = colourOf(u.id);
+-            u.readOnly = c.wantReadOnly;
++            u.readOnly = c.wantReadOnly || watching;
+             m_users[u.id] = u;
++            m_joinNames[u.id] = c.name;
++            if (watching) m_mod.addWatcher(u.id);
+             c.user = u.id;
+             c.state = ConnState::WaitMap;
+             Step s;
+             Writer w;
+-            w.raw(hostProof(m_key, c.hostNonce, c.clientNonce));
++            w.raw(hostProof(watching ? m_watchKey : m_key, c.hostNonce, c.clientNonce));
+             w.u32(u.id);
+             w.u64(m_seq);
+             w.u16(static_cast<uint16_t>(m_users.size()));
+@@ -1148,7 +1183,8 @@
+             if (!r.done()) return fault(conn, Refusal::Protocol);
+             const std::string t = cleanChat(raw);
+             Step s;
+-            if (!t.empty()) chat(s, c.user, t, nowMs);
++            // O959: a muted user, a watcher with chat off or a line inside the slow mode's wait is held
++            if (!t.empty() && m_mod.chatVerdict(c.user, nowMs).verdict == cinders_coopwatch::Verdict::Allow) chat(s, c.user, t, nowMs);
+             return s;
+         }
+         case Type::LockAsk: {
+@@ -1288,6 +1324,8 @@
+         if (user <= 1 || found == m_users.end()) return s;
+         const std::string name = found->second.name;
+         m_users.erase(found);
++        m_mod.forget(user); // O959
++        m_joinNames.erase(user);
+         const size_t before = m_locks.size();
+         m_locks.erase(std::remove_if(m_locks.begin(), m_locks.end(), [user](const Lock &l) { return l.owner == user; }), m_locks.end());
+         Writer w;
+@@ -1339,6 +1377,14 @@
+         s.event({EventKind::LocksChanged});
+     }
+ 
++    int watcherCount() const
++    {
++        int n = 0;
++        for (const auto &kv : m_users)
++            if (m_mod.watcher(kv.first)) ++n;
++        return n;
++    }
++
+     HostConfig m_cfg;
+     Random m_rnd;
+     TileRead m_read;
+@@ -1348,6 +1394,10 @@
+     std::map<uint32_t, User> m_users;
+     std::vector<Lock> m_locks;
+     std::set<std::string> m_banned;
++    Digest m_watchKey{};
++    bool m_hasWatch = false;
++    cinders_coopwatch::Moderation m_mod;
++    std::map<uint32_t, std::string> m_joinNames;
+     std::map<std::string, std::deque<int64_t>> m_fails;
+     History m_history;
+     uint64_t m_seq = 0;
+diff --git a/editor/core/cindersviewfx.h b/editor/core/cindersviewfx.h
+--- a/editor/core/cindersviewfx.h
++++ b/editor/core/cindersviewfx.h
+@@ -13,6 +13,10 @@
+ //    tiles in a scattered order with no sparkle; Rise goes from the south edge up with the sparkle rising into
+ //    place; Sweep goes from west to east.
+ //  - Frame time: the frames of the map view, the mean time between them, FPS and the worst frame of the last second.
++//  - (O959, patch 0331) Wind marks: marked() lets the marks of the wind brush (cinderswindmark.h) say yes or no to the
++//    rule by name. Creation effects: "Random" picks a theme per creation by the seed (never the last one twice),
++//    RevealMemory keeps the last reveal so View polish > "Replay last creation" plays it again, and shakeOffset()
++//    gives a short screen shake at the end of a reveal (off by default).
+ //  - texts(): the words of the View > View polish menu and of its panel, English and pt-BR.
+ // Plain C++17, no Qt. Test: mapeditor/tools/viewfx_core_test.cpp.
+ #ifndef CINDERS_VIEWFX_H
+@@ -24,6 +28,7 @@
+ #include <cstdio>
+ #include <deque>
+ #include <string>
++#include <utility>
+ #include <vector>
+ 
+ namespace cinders_viewfx {
+@@ -146,6 +151,15 @@
+     return static_cast<int>(std::lround(full / 3.0));
+ }
+ 
++// the rule by name, or the wind brush's mark of the item on its tile (cinderswindmark.h: 1 sways, 2 still, 0 none);
++// a marked item with no kind by name sways as a tree
++inline Sway marked(Sway automatic, int mark)
++{
++    if (mark == 1) return automatic == Sway::None ? Sway::Tree : automatic;
++    if (mark == 2) return Sway::None;
++    return automatic;
++}
++
+ // ---------------------------------------------------------------- ground particles
+ 
+ enum class Family : uint8_t { None = 0, Grass = 1, Sand = 2, Lava = 3, Snow = 4 };
+@@ -377,6 +391,72 @@
+     return static_cast<int>(std::lround(kRisePx * static_cast<double>(frames - 1 - frame) / (frames - 1)));
+ }
+ 
++// ---------------------------------------------------------------- creation effects: random, replay, shake (O959)
++
++// the key of the Random choice of the panel; themeFromKey() never returns it (an old setting stays Sparkle)
++inline bool isRandomKey(const std::string &key) { return lower(key) == "random"; }
++
++// the theme of one creation: the chosen one, or with Random a theme by the seed that is not `last`
++inline Theme pickTheme(const std::string &key, uint32_t seed, Theme last)
++{
++    if (!isRandomKey(key)) return themeFromKey(key);
++    const std::vector<Theme> all = themes();
++    std::vector<Theme> pool;
++    for (Theme t : all)
++        if (t != last) pool.push_back(t);
++    return pool[mix(seed ^ 0x7a3du) % pool.size()];
++}
++
++// the last reveal of the scenario panel, to play it again
++struct Reveal {
++    int x0 = 0, y0 = 0, w = 0, h = 0, z = 7;
++    int waves = 0;
++    Theme theme = Theme::Sparkle;
++    uint32_t seed = 0;
++};
++
++class RevealMemory {
++public:
++    void remember(const Reveal &r)
++    {
++        if (r.w <= 0 || r.h <= 0 || r.waves <= 0) return;
++        m_last = r;
++        m_has = true;
++    }
++    bool has() const { return m_has; }
++    Theme lastTheme() const { return m_last.theme; }
++    // the reveal to play again; with Random a new theme (not the one it had), with a chosen theme that theme
++    bool replay(const std::string &key, uint32_t seed, Reveal &out) const
++    {
++        if (!m_has) return false;
++        out = m_last;
++        out.theme = pickTheme(key, seed, m_last.theme);
++        return true;
++    }
++    void clear() { m_has = false; }
++
++private:
++    Reveal m_last;
++    bool m_has = false;
++};
++
++constexpr int kShakeMs = 280;   // the shake at the end of a reveal
++constexpr int kShakeMaxPx = 6;  // at strength 100
++constexpr int kShakeStepMs = 16;
++
++// the offset of the map view `ms` into a shake of kShakeMs, strength 0..100 (0: none); it fades out and is 0 after
++inline std::pair<int, int> shakeOffset(int ms, int strength, uint32_t seed)
++{
++    strength = std::clamp(strength, 0, 100);
++    if (strength == 0 || ms < 0 || ms >= kShakeMs) return {0, 0};
++    const double left = 1.0 - static_cast<double>(ms) / kShakeMs;
++    const double amp = kShakeMaxPx * strength / 100.0 * left * left;
++    const uint32_t step = static_cast<uint32_t>(ms / kShakeStepMs);
++    const double ux = (mix(seed ^ (step * 0x9e3779b1u)) % 2001u) / 1000.0 - 1.0;
++    const double uy = (mix(seed ^ (step * 0x85ebca77u) ^ 0x51u) % 2001u) / 1000.0 - 1.0;
++    return {static_cast<int>(std::lround(amp * ux)), static_cast<int>(std::lround(amp * uy))};
++}
++
+ // ---------------------------------------------------------------- frame time
+ 
+ struct FrameReport {
+@@ -466,6 +546,11 @@
+         {"theme_fade", "Fade", "Esmaecer"},
+         {"theme_rise", "Rise", "Subir"},
+         {"theme_sweep", "Sweep", "Varrer"},
++        {"theme_random", "Random", "Aleatório"},
++        {"replay_last", "Replay last creation", "Repetir a última criação"},
++        {"nothing_to_replay", "Nothing created yet in this session", "Nada criado ainda nesta sessão"},
++        {"shake", "Screen shake", "Tremor da tela"},
++        {"shake_strength", "Shake strength", "Força do tremor"},
+         {"frame_time", "Frame time overlay", "Tempo de quadro na tela"},
+         {"visual_only", "Only the view changes, never the map.", "Só a vista muda, nunca o mapa."},
+         {"close", "Close", "Fechar"},

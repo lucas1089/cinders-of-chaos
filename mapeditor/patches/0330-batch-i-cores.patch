@@ -1,0 +1,3302 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Batch I rule cores
+
+Ten new headers of editor/core for batch I (O959), each with no Qt and
+a test of its own in mapeditor/tools:
+
+- cindershealth.h: one 0-100 map health score from the codes of Check
+  before saving, the safe spot check and the audit scan, weighed by
+  category (tiles, houses, reach, spawns, items, links), the grade,
+  the worst codes and what fixing a category would gain.
+- cindersspawnload.h: a spawn XML file read without an XML library and
+  planned onto the map at an offset: a creature never goes on a tile
+  that has one, a duplicate inside the file is refused, off map, no
+  ground, locked and unknown names counted, a spawn already centred on
+  a tile keeps the larger radius.
+- cindersunmapped.h: the look groups of the local look tool
+  (look_groups.csv) minus every item a brush uses, as draft ground or
+  doodad brushes in the brushes.json format.
+- cindershuntpreset.h: a hunt preset learned from a selection of a
+  reference map (ground, decoration and monster shares, densities, the
+  biome by ground names; never a position) and its JSON.
+- cindersstory.h: the regions of <map>.regions.json (written by Auto
+  Learn) visited one by one: order, camera legs, eased frames, box and
+  caption alpha.
+- cindersplayview.h: the box a player sees round a tile (client, aware,
+  wide, custom) and the dark walkable tiles with a carried light.
+- cinderstour.h: three guided tours (forest, hunt, city) whose steps
+  tick when the editor sees them done; progress text.
+- cindersplaylist.h: a playlist of the user's own sound files (no music
+  ships): shuffle without repeats, repeat modes, volume, fade, JSON.
+- cinderscoopwatch.h: the co-op watch link (cinders-coop://host:port/
+  watch/TOKEN), its token and the moderation of watchers: mute for 10
+  minutes, ban by name, slow mode, chat off.
+- cinderswindmark.h: marks of the wind brush (an item on a tile sways
+  or stays still) kept under "wind" in <map>.notes.json.
+---
+ editor/core/cinderscoopwatch.h  | 264 ++++++++++++++++++++++++++++++++++++++++++++++
+ editor/core/cindershealth.h     | 306 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/core/cindershuntpreset.h | 439 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/core/cindersplaylist.h   | 308 +++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/core/cindersplayview.h   | 215 +++++++++++++++++++++++++++++++++++++
+ editor/core/cindersspawnload.h  | 461 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/core/cindersstory.h      | 313 ++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/core/cinderstour.h       | 282 +++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/core/cindersunmapped.h   | 398 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/core/cinderswindmark.h   | 206 ++++++++++++++++++++++++++++++++++++
+ 10 files changed, 3192 insertions(+)
+ create mode 100644 editor/core/cinderscoopwatch.h
+ create mode 100644 editor/core/cindershealth.h
+ create mode 100644 editor/core/cindershuntpreset.h
+ create mode 100644 editor/core/cindersplaylist.h
+ create mode 100644 editor/core/cindersplayview.h
+ create mode 100644 editor/core/cindersspawnload.h
+ create mode 100644 editor/core/cindersstory.h
+ create mode 100644 editor/core/cinderstour.h
+ create mode 100644 editor/core/cindersunmapped.h
+ create mode 100644 editor/core/cinderswindmark.h
+
+diff --git a/editor/core/cinderscoopwatch.h b/editor/core/cinderscoopwatch.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderscoopwatch.h
+@@ -0,0 +1,264 @@
++// Watch link and moderation of live co-op mapping (Cinders of Chaos, O959 #81, patch 0330), on top of the co-op core
++// of patch 0250 (cinderscoop.h; patch 0331 makes its Host use this header).
++//
++//  - The host may set a second password, the watch token. Whoever joins with it is a watcher: read-only for the whole
++//    session (the host cannot lift it), never sends an edit or a lock, sees the map, the cursors and the chat. The
++//    token is checked like the password (the challenge of 0250: the token never goes over the wire), so a plain
++//    client of 0250 joins with it unchanged. makeToken() gives 16 letters and digits from random bytes, without the
++//    letters people mix up (0 O 1 I L).
++//  - The watch link: cinders-coop://HOST:PORT/watch/TOKEN (link() / parseLink()). It works on the LAN or on a server the
++//    owner runs (a VPS); no outside service is asked anything, nothing is published.
++//  - Moderation, kept by the host: mute a user for kMuteMs (10 minutes), unmute; ban a name for the session (the
++//    address is banned by the kick of 0250; the name too, so a new address does not help); chat off for watchers;
++//    slow mode: one line every N seconds (1..300) for everyone but the host. chatVerdict() says whether a line goes
++//    out, and why not; the host's own lines always go.
++//
++// Header only, plain C++17, no Qt, no sockets. Tested by mapeditor/tools/coopwatch_core_test.cpp (also a session of
++// the 0250 core with a watcher).
++#ifndef CINDERS_COOPWATCH_H
++#define CINDERS_COOPWATCH_H
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <cstdlib>
++#include <map>
++#include <set>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_coopwatch {
++
++constexpr int64_t kMuteMs = 10 * 60 * 1000;
++constexpr int kMaxSlowSeconds = 300;
++constexpr size_t kTokenLength = 16;
++constexpr int kMaxWatchers = 16;
++
++inline const char *tokenAlphabet() { return "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; } // 31 signs, no 0 O 1 I L
++
++// 16 signs from 16 random bytes (a byte past 247 would skew the share, so each byte is cut to 0..247 first)
++inline std::string makeToken(const std::string &randomBytes)
++{
++    const std::string a = tokenAlphabet();
++    std::string out;
++    for (size_t i = 0; i < randomBytes.size() && out.size() < kTokenLength; ++i) {
++        const unsigned b = static_cast<unsigned char>(randomBytes[i]);
++        if (b >= 248) continue; // 248 = 31 x 8
++        out += a[b % a.size()];
++    }
++    return out;
++}
++
++inline bool validToken(const std::string &t)
++{
++    if (t.size() != kTokenLength) return false;
++    const std::string a = tokenAlphabet();
++    for (char c : t)
++        if (a.find(c) == std::string::npos) return false;
++    return true;
++}
++
++// a token typed by hand: case and spaces do not count
++inline std::string cleanToken(const std::string &t)
++{
++    std::string out;
++    for (char c : t)
++        if (!std::isspace(static_cast<unsigned char>(c)) && c != '-') out += static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
++    return out;
++}
++
++inline std::string link(const std::string &host, int port, const std::string &token)
++{
++    const bool v6 = host.find(':') != std::string::npos;
++    return "cinders-coop://" + (v6 ? "[" + host + "]" : host) + ":" + std::to_string(port) + "/watch/" + token;
++}
++
++struct Link {
++    bool ok = false;
++    std::string host;
++    int port = 0;
++    std::string token;
++};
++
++inline Link parseLink(const std::string &text)
++{
++    Link l;
++    std::string s = text;
++    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
++    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
++    const std::string scheme = "cinders-coop://";
++    if (s.compare(0, scheme.size(), scheme) != 0) return l;
++    s = s.substr(scheme.size());
++    const size_t path = s.find("/watch/");
++    if (path == std::string::npos) return l;
++    std::string hp = s.substr(0, path);
++    l.token = cleanToken(s.substr(path + 7));
++    size_t colon;
++    if (!hp.empty() && hp[0] == '[') {
++        const size_t close = hp.find(']');
++        if (close == std::string::npos || close + 1 >= hp.size() || hp[close + 1] != ':') return l;
++        l.host = hp.substr(1, close - 1);
++        colon = close + 1;
++    } else {
++        colon = hp.rfind(':');
++        if (colon == std::string::npos) return l;
++        l.host = hp.substr(0, colon);
++    }
++    const std::string ps = hp.substr(colon + 1);
++    char *end = nullptr;
++    const long port = std::strtol(ps.c_str(), &end, 10);
++    if (ps.empty() || *end || port < 1024 || port > 65535 || l.host.empty() || l.host.size() > 253) return l;
++    for (char c : l.host)
++        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '-' || c == ':' || c == '%')) return l;
++    l.port = static_cast<int>(port);
++    l.ok = validToken(l.token);
++    return l;
++}
++
++enum class Verdict { Allow = 0, Muted = 1, Slow = 2, ChatOff = 3 };
++
++struct ChatCheck {
++    Verdict verdict = Verdict::Allow;
++    int64_t waitMs = 0; // Muted / Slow: how long until a line goes out
++};
++
++inline std::string lowerName(const std::string &n)
++{
++    std::string out;
++    for (char c : n) out += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    return out;
++}
++
++class Moderation {
++public:
++    // users
++    void addWatcher(uint32_t user) { m_watchers.insert(user); }
++    bool watcher(uint32_t user) const { return m_watchers.count(user) > 0; }
++    size_t watchers() const { return m_watchers.size(); }
++    void forget(uint32_t user)
++    {
++        m_watchers.erase(user);
++        m_muted.erase(user);
++        m_last.erase(user);
++    }
++
++    // mute for kMuteMs (again: the ten minutes start over); never the host (user 1)
++    bool mute(uint32_t user, int64_t nowMs)
++    {
++        if (user <= 1) return false;
++        m_muted[user] = nowMs + kMuteMs;
++        return true;
++    }
++    bool unmute(uint32_t user) { return m_muted.erase(user) > 0; }
++    int64_t mutedFor(uint32_t user, int64_t nowMs) const
++    {
++        const auto it = m_muted.find(user);
++        return it == m_muted.end() || it->second <= nowMs ? 0 : it->second - nowMs;
++    }
++
++    // names banned for the session (any letter case)
++    bool banName(const std::string &name)
++    {
++        if (name.empty()) return false;
++        return m_bannedNames.insert(lowerName(name)).second;
++    }
++    bool unbanName(const std::string &name) { return m_bannedNames.erase(lowerName(name)) > 0; }
++    bool bannedName(const std::string &name) const { return m_bannedNames.count(lowerName(name)) > 0; }
++    const std::set<std::string> &bannedNames() const { return m_bannedNames; }
++
++    void setChatOff(bool off) { m_chatOff = off; }
++    bool chatOff() const { return m_chatOff; }
++    void setSlowSeconds(int s) { m_slowMs = int64_t(std::clamp(s, 0, kMaxSlowSeconds)) * 1000; }
++    int slowSeconds() const { return static_cast<int>(m_slowMs / 1000); }
++
++    // whether a chat line of `user` goes out now; a line that goes out starts the slow mode's wait
++    ChatCheck chatVerdict(uint32_t user, int64_t nowMs)
++    {
++        ChatCheck c;
++        if (user == 1) return c;
++        if (const int64_t m = mutedFor(user, nowMs)) {
++            c.verdict = Verdict::Muted;
++            c.waitMs = m;
++            return c;
++        }
++        if (m_chatOff && watcher(user)) {
++            c.verdict = Verdict::ChatOff;
++            return c;
++        }
++        if (m_slowMs > 0) {
++            const auto it = m_last.find(user);
++            if (it != m_last.end() && nowMs - it->second < m_slowMs) {
++                c.verdict = Verdict::Slow;
++                c.waitMs = m_slowMs - (nowMs - it->second);
++                return c;
++            }
++        }
++        m_last[user] = nowMs;
++        return c;
++    }
++
++private:
++    std::set<uint32_t> m_watchers;
++    std::map<uint32_t, int64_t> m_muted;
++    std::map<uint32_t, int64_t> m_last;
++    std::set<std::string> m_bannedNames;
++    bool m_chatOff = false;
++    int64_t m_slowMs = 0;
++};
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline std::string verdictText(const ChatCheck &c, bool pt)
++{
++    const std::string secs = std::to_string((c.waitMs + 999) / 1000);
++    switch (c.verdict) {
++    case Verdict::Allow: return std::string();
++    case Verdict::Muted: return pt ? "Silenciado: mais " + secs + " s" : "Muted: " + secs + " s left";
++    case Verdict::Slow: return pt ? "Modo lento: espere " + secs + " s" : "Slow mode: wait " + secs + " s";
++    case Verdict::ChatOff: return pt ? "O chat está desligado para quem assiste" : "Chat is off for watchers";
++    }
++    return std::string();
++}
++
++inline const std::vector<std::pair<const char *, Label>> &texts()
++{
++    static const std::vector<std::pair<const char *, Label>> t = {
++        {"watchToken", {"Watch token (read-only link)", "Token de assistir (link só leitura)"}},
++        {"newToken", {"New token", "Novo token"}},
++        {"copyLink", {"Copy watch link", "Copiar link de assistir"}},
++        {"watchJoin", {"Watch a session...", "Assistir a uma sessão..."}},
++        {"watchLink", {"Watch link", "Link de assistir"}},
++        {"badLink", {"That is no watch link (cinders-coop://host:port/watch/TOKEN)",
++                     "Isso não é um link de assistir (cinders-coop://host:porta/watch/TOKEN)"}},
++        {"watcherTag", {"watching", "assistindo"}},
++        {"mute", {"Mute 10 min", "Silenciar 10 min"}},
++        {"unmute", {"Unmute", "Tirar silêncio"}},
++        {"ban", {"Ban", "Banir"}},
++        {"slowMode", {"Slow mode (seconds, 0 off)", "Modo lento (segundos, 0 desliga)"}},
++        {"chatOff", {"Chat off for watchers", "Chat desligado para quem assiste"}},
++        {"lanOnly", {"The link works on your network or on your own server; nothing is published.",
++                     "O link funciona na sua rede ou no seu próprio servidor; nada é publicado."}},
++        {"muted", {"%1 muted for 10 minutes", "%1 silenciado por 10 minutos"}},
++        {"banned", {"%1 banned from this session", "%1 banido desta sessão"}},
++        {"no_watch", {"Host a session with a watch link first.", "Hospede primeiro uma sessão com link de assistir."}},
++        {"makeWatch", {"Make a watch link", "Criar link de assistir"}},
++        {"kick", {"Kick", "Expulsar"}},
++        {"watchers", {"Watchers", "Quem assiste"}},
++    };
++    return t;
++}
++
++inline std::string text(const std::string &key, bool pt)
++{
++    for (const auto &kv : texts())
++        if (key == kv.first) return pt ? kv.second.pt : kv.second.en;
++    return key;
++}
++
++} // namespace cinders_coopwatch
++
++#endif
+diff --git a/editor/core/cindershealth.h b/editor/core/cindershealth.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindershealth.h
+@@ -0,0 +1,306 @@
++// Map health score of the map editor (Cinders of Chaos, O959 #68, patch 0330): one number of 0-100 for the whole map,
++// and one per category, from the counts the checks already give: the Map errors rules (cindersmaplint.h, codes such
++// as NO_GROUND or DOOR_UNREACHABLE), Check before saving (cinderspresave.h: POCKET_LARGE, DENSITY_SPARSE, ...), the
++// audit fixes (cindersauditfix.h: PZ creatures, items with no look, islands, leftovers, teleports to nowhere) and the
++// safe spots and stuck spawns (cinderssafespot.h).
++//
++//  - Every code belongs to one category (tiles, houses, reach, spawns, items, links) with a weight: 5 for what breaks
++//    the map in play, 2 for what a player notices, 0.5 for a hint. An unknown code counts in its own source's category
++//    with weight 1 (a newer check counts before this table knows it).
++//  - The penalty of a category is the weighted count per 1000 tiles of the map (at least 1000 tiles: a small map is
++//    not judged harder for one fault). Its score is 100 / (1 + penalty / kScale), rounded: no finding is 100, one
++//    weight-5 finding on 1000 tiles is 80, and it never reaches 0.
++//  - The map's score is the mean of the category scores by their weights, held at most 10 points over the worst
++//    category, so one broken category is not hidden by five clean ones.
++//  - A grade names the band: 90 healthy, 75 good, 50 needs work, below poor. The worst codes are listed first (the
++//    weighted count, then the code), so the panel shows what to fix for the most points.
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/health_core_test.cpp.
++#ifndef CINDERS_HEALTH_H
++#define CINDERS_HEALTH_H
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_health {
++
++enum class Category { Tiles = 0, Houses = 1, Reach = 2, Spawns = 3, Items = 4, Links = 5 };
++constexpr int kCategories = 6;
++constexpr double kScale = 20.0;     // the penalty at which a category scores 50 (4 weight-5 findings a 1000 tiles)
++constexpr long kMinTiles = 1000;
++constexpr int kOverWorst = 10;      // the map's score is at most this over the worst category
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline std::string pick(const Label &l, bool pt) { return pt ? l.pt : l.en; }
++
++inline const std::array<Category, kCategories> &categories()
++{
++    static const std::array<Category, kCategories> all = {Category::Tiles, Category::Houses, Category::Reach,
++                                                          Category::Spawns, Category::Items, Category::Links};
++    return all;
++}
++
++inline const char *categoryKey(Category c)
++{
++    switch (c) {
++    case Category::Tiles: return "tiles";
++    case Category::Houses: return "houses";
++    case Category::Reach: return "reach";
++    case Category::Spawns: return "spawns";
++    case Category::Items: return "items";
++    case Category::Links: return "links";
++    }
++    return "tiles";
++}
++
++inline Label categoryLabel(Category c)
++{
++    switch (c) {
++    case Category::Tiles: return {"Tiles", "Pisos"};
++    case Category::Houses: return {"Houses", "Casas"};
++    case Category::Reach: return {"Reach", "Alcance"};
++    case Category::Spawns: return {"Spawns", "Spawns"};
++    case Category::Items: return {"Items", "Itens"};
++    case Category::Links: return {"Teleports and stairs", "Teleports e escadas"};
++    }
++    return {"", ""};
++}
++
++// how much a category weighs in the map's score
++inline double categoryWeight(Category c)
++{
++    switch (c) {
++    case Category::Tiles: return 3.0;
++    case Category::Reach: return 3.0;
++    case Category::Links: return 2.0;
++    case Category::Houses: return 1.5;
++    case Category::Spawns: return 1.5;
++    case Category::Items: return 1.0;
++    }
++    return 1.0;
++}
++
++// where the counts come from; an unknown code falls back to its source's category
++enum class Source { Lint = 0, Presave = 1, Audit = 2, SafeSpots = 3 };
++
++struct CodeRule {
++    const char *code;
++    Category category;
++    double weight;
++};
++
++inline const std::vector<CodeRule> &rules()
++{
++    static const std::vector<CodeRule> r = {
++        // Map errors: tiles (cindersmaplint.h)
++        {"NO_GROUND", Category::Tiles, 5}, {"GROUND_NOT_FIRST", Category::Tiles, 2}, {"DUP_ITEM", Category::Tiles, 0.5},
++        {"UNKNOWN_ID", Category::Items, 5}, {"ORPHAN_BORDER", Category::Tiles, 0.5}, {"WALL_MISMATCH", Category::Tiles, 2},
++        {"BLOCKED_DOOR", Category::Links, 5}, {"BLOCKED_ON_SPECIAL", Category::Links, 2},
++        {"BLOCKED_TELEPORT", Category::Links, 5}, {"ROOF_NO_SUPPORT", Category::Tiles, 0.5},
++        {"TOO_MANY_ITEMS", Category::Items, 2},
++        // Map errors: houses
++        {"MULTI_FLOOR", Category::Houses, 2}, {"NO_DOOR", Category::Houses, 5}, {"DOOR_UNREACHABLE", Category::Houses, 5},
++        {"ENTRY_BLOCKED", Category::Houses, 5}, {"HOUSE_FLAGS", Category::Houses, 2}, {"SIZE", Category::Houses, 0.5},
++        {"ROOF_SHARE", Category::Houses, 0.5},
++        // Check before saving (cinderspresave.h); HOUSES repeats the house rows above and is not counted again
++        {"POCKET_LARGE", Category::Reach, 5}, {"POCKET", Category::Reach, 2}, {"POCKET_SMALL", Category::Reach, 0.5},
++        {"DENSITY_PACKED", Category::Spawns, 2}, {"DENSITY_SPARSE", Category::Spawns, 2},
++        {"ZONE_EMPTY", Category::Spawns, 0.5}, {"HOUSES", Category::Houses, 0}, {"UNNAMED", Category::Items, 0.5},
++        {"ITEMS_NO_GROUND", Category::Tiles, 5}, {"BAD_INPUT", Category::Tiles, 0},
++        // audit fixes (cindersauditfix.h)
++        {"AUDIT_PZ_CREATURE", Category::Spawns, 2}, {"AUDIT_NO_LOOK", Category::Items, 5},
++        {"AUDIT_ISLAND", Category::Reach, 2}, {"AUDIT_LEFTOVER", Category::Items, 0.5},
++        {"AUDIT_BAD_TELEPORT", Category::Links, 5},
++        // safe spots and stuck spawns (rows of Check before saving, cindersfollowup.h of 0089)
++        {"SPAWN_BLOCKED", Category::Spawns, 5}, {"SPAWN_STUCK", Category::Spawns, 2}, {"SAFE_SPOT", Category::Spawns, 0.5},
++        {"PILLAR", Category::Spawns, 0}, {"SPAWN_CAMP", Category::Spawns, 0.5},
++    };
++    return r;
++}
++
++inline Category sourceCategory(Source s)
++{
++    switch (s) {
++    case Source::Lint: return Category::Tiles;
++    case Source::Presave: return Category::Tiles;
++    case Source::Audit: return Category::Items;
++    case Source::SafeSpots: return Category::Spawns;
++    }
++    return Category::Tiles;
++}
++
++// the category and weight of a code; `known` false for a code the table does not name
++inline CodeRule ruleOf(const std::string &code, Source s, bool *known = nullptr)
++{
++    for (const CodeRule &r : rules())
++        if (code == r.code) {
++            if (known) *known = true;
++            return r;
++        }
++    if (known) *known = false;
++    return {"", sourceCategory(s), 1.0};
++}
++
++struct Count {
++    Source source = Source::Lint;
++    std::string code;
++    long count = 0;
++};
++
++struct CodeLine {
++    std::string code;
++    Category category = Category::Tiles;
++    long count = 0;
++    double weighted = 0;
++    bool known = true;
++};
++
++struct CategoryScore {
++    Category category = Category::Tiles;
++    long findings = 0;
++    double penalty = 0;
++    int score = 100;
++};
++
++struct Report {
++    long tiles = 0;
++    int score = 100;
++    std::array<CategoryScore, kCategories> categories{};
++    std::vector<CodeLine> worst; // the codes with a weight, the heaviest first
++    int worstCategory = 0;       // index into categories
++};
++
++inline int scoreOf(double penalty)
++{
++    if (penalty <= 0) return 100;
++    return static_cast<int>(std::lround(100.0 / (1.0 + penalty / kScale)));
++}
++
++// the counts of one run of the checks; the same code from two counts adds up (a lint run on two floors)
++inline Report score(long tiles, const std::vector<Count> &counts)
++{
++    Report r;
++    r.tiles = std::max(0L, tiles);
++    const double per = std::max(r.tiles, kMinTiles) / 1000.0;
++    std::map<std::string, CodeLine> lines;
++    for (const Count &c : counts) {
++        if (c.count <= 0 || c.code.empty()) continue;
++        bool known = true;
++        const CodeRule rule = ruleOf(c.code, c.source, &known);
++        CodeLine &l = lines[c.code];
++        l.code = c.code;
++        l.category = rule.category;
++        l.known = known;
++        l.count += c.count;
++        l.weighted += rule.weight * static_cast<double>(c.count);
++    }
++    for (size_t i = 0; i < r.categories.size(); ++i) r.categories[i].category = categories()[i];
++    for (const auto &kv : lines) {
++        CategoryScore &cs = r.categories[static_cast<size_t>(kv.second.category)];
++        cs.findings += kv.second.count;
++        cs.penalty += kv.second.weighted / per;
++        if (kv.second.weighted > 0) r.worst.push_back(kv.second);
++    }
++    std::sort(r.worst.begin(), r.worst.end(), [](const CodeLine &a, const CodeLine &b) {
++        if (a.weighted != b.weighted) return a.weighted > b.weighted;
++        return a.code < b.code;
++    });
++    double sum = 0, weights = 0;
++    int worst = 101;
++    for (size_t i = 0; i < r.categories.size(); ++i) {
++        CategoryScore &cs = r.categories[i];
++        cs.score = scoreOf(cs.penalty);
++        sum += cs.score * categoryWeight(cs.category);
++        weights += categoryWeight(cs.category);
++        if (cs.score < worst) {
++            worst = cs.score;
++            r.worstCategory = static_cast<int>(i);
++        }
++    }
++    const int mean = static_cast<int>(std::lround(sum / weights));
++    r.score = std::clamp(std::min(mean, worst + kOverWorst), 0, 100);
++    return r;
++}
++
++inline Label gradeLabel(int score)
++{
++    if (score >= 90) return {"Healthy", "Saudável"};
++    if (score >= 75) return {"Good", "Bom"};
++    if (score >= 50) return {"Needs work", "Precisa de ajustes"};
++    return {"Poor", "Ruim"};
++}
++
++// "#2ea043" green, "#d29922" amber, "#db6d28" orange, "#f85149" red: the colour of a score's band
++inline const char *gradeColour(int score)
++{
++    if (score >= 90) return "#2ea043";
++    if (score >= 75) return "#d29922";
++    if (score >= 50) return "#db6d28";
++    return "#f85149";
++}
++
++// "Map health 86 / 100 · Good" / "Saúde do mapa 86 / 100 · Bom"
++inline std::string headline(const Report &r, bool pt)
++{
++    return std::string(pt ? "Saúde do mapa " : "Map health ") + std::to_string(r.score) + " / 100 \xC2\xB7 " +
++           pick(gradeLabel(r.score), pt);
++}
++
++// one line a category: "Reach  62  (3 findings)" / "Alcance  62  (3 achados)"
++inline std::string categoryLine(const CategoryScore &c, bool pt)
++{
++    return pick(categoryLabel(c.category), pt) + "  " + std::to_string(c.score) + "  (" + std::to_string(c.findings) +
++           (pt ? (c.findings == 1 ? " achado)" : " achados)") : (c.findings == 1 ? " finding)" : " findings)"));
++}
++
++// the points a category would give back if all its findings were fixed (the map's score with it at 100)
++inline int gainIfFixed(long tiles, const std::vector<Count> &counts, Category c)
++{
++    std::vector<Count> rest;
++    for (const Count &k : counts) {
++        bool known = true;
++        if (ruleOf(k.code, k.source, &known).category != c) rest.push_back(k);
++    }
++    return score(tiles, rest).score - score(tiles, counts).score;
++}
++
++inline const std::vector<std::pair<const char *, Label>> &texts()
++{
++    static const std::vector<std::pair<const char *, Label>> t = {
++        {"title", {"Map health", "Saúde do mapa"}},
++        {"run", {"Check again", "Verificar de novo"}},
++        {"category", {"Category", "Categoria"}},
++        {"score", {"Score", "Nota"}},
++        {"findings", {"Findings", "Achados"}},
++        {"worst", {"Fix first", "Corrigir primeiro"}},
++        {"gain", {"+%1 if fixed", "+%1 se corrigir"}},
++        {"help", {"One number from Map errors, Check before saving, the audit fixes and the safe spots. Fixing the top "
++                  "rows gives the most points.",
++                  "Um número a partir de Erros do mapa, Verificar antes de salvar, as correções da auditoria e os safe "
++                  "spots. Corrigir as primeiras linhas dá mais pontos."}},
++        {"noMap", {"Open a map first", "Abra um mapa primeiro"}},
++        {"close", {"Close", "Fechar"}},
++        {"no_map", {"Load a map first.", "Abra um mapa primeiro."}},
++    };
++    return t;
++}
++
++inline std::string text(const std::string &key, bool pt)
++{
++    for (const auto &kv : texts())
++        if (key == kv.first) return pick(kv.second, pt);
++    return key;
++}
++
++} // namespace cinders_health
++
++#endif
+diff --git a/editor/core/cindershuntpreset.h b/editor/core/cindershuntpreset.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindershuntpreset.h
+@@ -0,0 +1,439 @@
++// Hunt presets learned from a reference map (Cinders of Chaos, O959 #23, patch 0330). Open any map, select a hunt you
++// like, Tools > Learn and auto > "Hunt preset from selection...": the selection's essence is kept as a preset, and
++// Generate here (patch 0101) and the full hunt of the scenario panel (patch 0052) can start from it.
++//
++//  - learn(): the shares and densities of the selected tiles, never a position (the O743 style learner's and the O881
++//    concept's rule): the walkable share, the ground ids by share (top kTopGrounds), the wall share, the decoration
++//    ids by share and their density per 100 walkable tiles (top kTopDecor), the monsters by name with their count per
++//    100 walkable tiles, the spawns per 100 walkable tiles and their mean radius, and a biome guessed from the ground
++//    names (forest, desert, snow, lava, swamp, cave, sky, city, else "mixed"). Under kMinWalkable walkable tiles the
++//    selection is refused: too little to learn from.
++//  - toJson() / fromJson(): one preset ({"version": 1, "kind": "hunt_preset", ...}); a pack of presets to share
++//    (packToJson / packFromJson: {"version": 1, "kind": "hunt_preset_pack", "presets": [...]}). Reading clamps every
++//    share to 0..1 and every density to its range and refuses a preset with no name or no ground.
++//  - generateOptions(): the preset as the words Generate here reads (biome, density 0..100 from the monster density,
++//    monsters by weight, decoration ids by weight, ground ids by weight, the wall share).
++//  - Presets live in the user's folder (<app data>/hunt_presets/<name>.json), so one learned on one map serves every
++//    map; fileName() makes a safe file name of a preset name.
++//
++// Header only, plain C++17 on cindersjson.h, no Qt. Tested by mapeditor/tools/huntpreset_core_test.cpp.
++#ifndef CINDERS_HUNTPRESET_H
++#define CINDERS_HUNTPRESET_H
++
++#include "cindersjson.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cmath>
++#include <cstdio>
++#include <map>
++#include <set>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_huntpreset {
++
++namespace J = cinders_json;
++
++constexpr long kMinWalkable = 40;
++constexpr size_t kTopGrounds = 8;
++constexpr size_t kTopDecor = 16;
++constexpr size_t kTopMonsters = 12;
++constexpr size_t kMaxName = 48;
++constexpr double kMaxDensity = 100.0; // per 100 walkable tiles
++
++struct Tile {
++    int ground = 0;               // server id of the ground, 0 for none
++    std::string groundName;
++    bool walkable = false;
++    bool wall = false;
++    std::vector<int> decor;       // the other items (not borders, not walls)
++    std::string creature;         // a monster on the tile ("" none; NPCs are left out by the Qt side)
++    int spawnRadius = 0;          // a spawn centred here
++};
++
++struct Share {
++    int id = 0;
++    double share = 0;
++};
++
++struct MonsterRate {
++    std::string name;
++    double per100 = 0;
++};
++
++struct Preset {
++    std::string name;
++    std::string source;     // the reference map's file name, for the list ("" when unknown)
++    std::string conceptName;   // an O881 concept saved with it ("" none)
++    std::string biome = "mixed";
++    long tiles = 0, walkable = 0;
++    double walkableShare = 0, wallShare = 0;
++    double decorPer100 = 0, spawnsPer100 = 0, monstersPer100 = 0, meanRadius = 0;
++    std::vector<Share> grounds, decor;
++    std::vector<MonsterRate> monsters;
++};
++
++inline std::string lower(std::string s)
++{
++    for (char &c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    return s;
++}
++
++inline bool hasAny(const std::string &name, std::initializer_list<const char *> ws)
++{
++    const std::string n = " " + lower(name) + " ";
++    std::string padded;
++    for (char c : n) padded += std::isalpha(static_cast<unsigned char>(c)) ? c : ' ';
++    for (const char *w : ws)
++        if (padded.find(std::string(" ") + w + " ") != std::string::npos) return true;
++    return false;
++}
++
++// the biome of one ground name, "" when no word says it
++inline std::string biomeOf(const std::string &groundName)
++{
++    if (hasAny(groundName, {"lava", "magma", "ember", "embers", "ash", "cinder"})) return "lava";
++    if (hasAny(groundName, {"snow", "ice", "frost", "frozen", "glacier"})) return "snow";
++    if (hasAny(groundName, {"sand", "desert", "dune"})) return "desert";
++    if (hasAny(groundName, {"swamp", "bog", "mud", "marsh", "slime"})) return "swamp";
++    if (hasAny(groundName, {"cloud", "sky", "heaven", "marble"})) return "sky";
++    if (hasAny(groundName, {"cobble", "cobblestone", "street", "pavement", "tiles", "parquet", "carpet", "wooden"})) return "city";
++    if (hasAny(groundName, {"cave", "rock", "stone", "earth", "gravel", "dirt"})) return "cave";
++    if (hasAny(groundName, {"grass", "moss", "forest", "leaf", "leaves", "meadow", "jungle"})) return "forest";
++    return "";
++}
++
++template <typename K>
++std::vector<std::pair<K, long>> ranked(const std::map<K, long> &m)
++{
++    std::vector<std::pair<K, long>> v(m.begin(), m.end());
++    std::stable_sort(v.begin(), v.end(), [](const std::pair<K, long> &a, const std::pair<K, long> &b) { return a.second > b.second; });
++    return v;
++}
++
++inline double round4(double v) { return std::round(v * 10000.0) / 10000.0; }
++
++// false (and `error`) when the selection is too small
++inline bool learn(const std::vector<Tile> &tiles, Preset &p, std::string *error = nullptr)
++{
++    std::map<int, long> grounds, decor;
++    std::map<std::string, long> monsters, biomes;
++    long walkable = 0, walls = 0, decorCount = 0, spawns = 0, radius = 0, withGround = 0, creatures = 0;
++    for (const Tile &t : tiles) {
++        if (t.ground > 0) {
++            ++grounds[t.ground];
++            ++withGround;
++            const std::string b = biomeOf(t.groundName);
++            if (!b.empty()) ++biomes[b];
++        }
++        if (t.walkable) ++walkable;
++        if (t.wall) ++walls;
++        for (int id : t.decor)
++            if (id > 0) {
++                ++decor[id];
++                ++decorCount;
++            }
++        if (!t.creature.empty()) {
++            ++monsters[t.creature];
++            ++creatures;
++        }
++        if (t.spawnRadius > 0) {
++            ++spawns;
++            radius += t.spawnRadius;
++        }
++    }
++    if (walkable < kMinWalkable) {
++        if (error) *error = "too few walkable tiles (" + std::to_string(walkable) + ", at least " + std::to_string(kMinWalkable) + ")";
++        return false;
++    }
++    p.tiles = static_cast<long>(tiles.size());
++    p.walkable = walkable;
++    p.walkableShare = round4(double(walkable) / p.tiles);
++    p.wallShare = round4(double(walls) / p.tiles);
++    const double per = walkable / 100.0;
++    p.decorPer100 = round4(std::min(kMaxDensity, decorCount / per));
++    p.spawnsPer100 = round4(std::min(kMaxDensity, spawns / per));
++    p.monstersPer100 = round4(std::min(kMaxDensity, creatures / per));
++    p.meanRadius = spawns > 0 ? round4(double(radius) / spawns) : 0;
++    p.grounds.clear();
++    for (const auto &kv : ranked(grounds)) {
++        if (p.grounds.size() >= kTopGrounds) break;
++        p.grounds.push_back({kv.first, round4(double(kv.second) / std::max(1L, withGround))});
++    }
++    p.decor.clear();
++    for (const auto &kv : ranked(decor)) {
++        if (p.decor.size() >= kTopDecor) break;
++        p.decor.push_back({kv.first, round4(double(kv.second) / std::max(1L, decorCount))});
++    }
++    p.monsters.clear();
++    for (const auto &kv : ranked(monsters)) {
++        if (p.monsters.size() >= kTopMonsters) break;
++        p.monsters.push_back({kv.first, round4(kv.second / per)});
++    }
++    const auto b = ranked(biomes);
++    // the biome of at least a third of the grounds, else mixed
++    p.biome = !b.empty() && b.front().second * 3 >= withGround ? b.front().first : std::string("mixed");
++    return true;
++}
++
++// ------------------------------------------------------------------ names and files
++
++// letters, digits, spaces, '-' and '_' kept; trimmed; at most kMaxName bytes; "" when nothing is left
++inline std::string cleanName(const std::string &name)
++{
++    std::string out;
++    for (char c : name) {
++        const unsigned char u = static_cast<unsigned char>(c);
++        if (std::isalnum(u) || c == ' ' || c == '-' || c == '_' || u >= 0x80) out += c;
++    }
++    while (!out.empty() && out.front() == ' ') out.erase(out.begin());
++    while (!out.empty() && out.back() == ' ') out.pop_back();
++    if (out.size() > kMaxName) {
++        out.resize(kMaxName);
++        while (!out.empty() && (static_cast<unsigned char>(out.back()) & 0xC0) == 0x80) out.pop_back();
++        if (!out.empty() && static_cast<unsigned char>(out.back()) >= 0xC0) out.pop_back();
++    }
++    return out;
++}
++
++// "Dark Swamp 2" -> "dark_swamp_2.json"; ASCII letters and digits only
++inline std::string fileName(const std::string &name)
++{
++    std::string out;
++    for (char c : lower(cleanName(name))) {
++        if (std::isalnum(static_cast<unsigned char>(c)) && static_cast<unsigned char>(c) < 0x80) out += c;
++        else if (!out.empty() && out.back() != '_') out += '_';
++    }
++    while (!out.empty() && out.back() == '_') out.pop_back();
++    return (out.empty() ? std::string("preset") : out) + ".json";
++}
++
++// ------------------------------------------------------------------ JSON
++
++inline J::Value sharesJson(const std::vector<Share> &v)
++{
++    J::Value a = J::Value::array();
++    for (const Share &s : v) a.push(J::pair(s.id, s.share));
++    return a;
++}
++
++inline J::Value presetValue(const Preset &p)
++{
++    J::Value o = J::Value::object();
++    o.set("version", J::Value::number(1));
++    o.set("kind", J::Value::string("hunt_preset"));
++    o.set("name", J::Value::string(p.name));
++    o.set("source", J::Value::string(p.source));
++    o.set("concept", J::Value::string(p.conceptName));
++    o.set("biome", J::Value::string(p.biome));
++    o.set("tiles", J::Value::number(p.tiles));
++    o.set("walkable", J::Value::number(p.walkable));
++    o.set("walkable_share", J::Value::number(p.walkableShare));
++    o.set("wall_share", J::Value::number(p.wallShare));
++    o.set("decor_per100", J::Value::number(p.decorPer100));
++    o.set("spawns_per100", J::Value::number(p.spawnsPer100));
++    o.set("monsters_per100", J::Value::number(p.monstersPer100));
++    o.set("mean_radius", J::Value::number(p.meanRadius));
++    o.set("grounds", sharesJson(p.grounds));
++    o.set("decor", sharesJson(p.decor));
++    J::Value m = J::Value::array();
++    for (const MonsterRate &r : p.monsters) {
++        J::Value e = J::Value::object();
++        e.set("name", J::Value::string(r.name));
++        e.set("per100", J::Value::number(r.per100));
++        m.push(e);
++    }
++    o.set("monsters", m);
++    return o;
++}
++
++inline std::string toJson(const Preset &p) { return J::dump(presetValue(p), 2) + "\n"; }
++
++inline double clampNum(const J::Value &o, const char *key, double lo, double hi)
++{
++    const double v = o.numberOr(key, 0);
++    if (!std::isfinite(v)) return lo;
++    return std::clamp(v, lo, hi);
++}
++
++inline std::vector<Share> sharesOf(const J::Value *a, size_t cap)
++{
++    std::vector<Share> out;
++    if (!a || !a->isArray()) return out;
++    for (const J::Value &e : a->arr) {
++        if (!e.isArray() || e.arr.size() != 2 || !e.arr[0].isNumber() || !e.arr[1].isNumber()) continue;
++        const double id = e.arr[0].num;
++        if (id < 1 || id > 65535 || id != std::floor(id)) continue;
++        if (out.size() >= cap) break;
++        out.push_back({static_cast<int>(id), std::clamp(std::isfinite(e.arr[1].num) ? e.arr[1].num : 0.0, 0.0, 1.0)});
++    }
++    return out;
++}
++
++inline bool presetFrom(const J::Value &o, Preset &p, std::string *error)
++{
++    if (!o.isObject() || o.stringOr("kind", "") != "hunt_preset") {
++        if (error) *error = "not a hunt preset";
++        return false;
++    }
++    p = Preset();
++    p.name = cleanName(o.stringOr("name", ""));
++    p.source = o.stringOr("source", "").substr(0, 260);
++    p.conceptName = cleanName(o.stringOr("concept", ""));
++    const std::string b = o.stringOr("biome", "mixed");
++    static const std::set<std::string> biomes = {"forest", "desert", "snow", "lava", "swamp", "cave", "sky", "city", "mixed"};
++    p.biome = biomes.count(b) ? b : "mixed";
++    p.tiles = static_cast<long>(clampNum(o, "tiles", 0, 1e9));
++    p.walkable = static_cast<long>(clampNum(o, "walkable", 0, 1e9));
++    p.walkableShare = clampNum(o, "walkable_share", 0, 1);
++    p.wallShare = clampNum(o, "wall_share", 0, 1);
++    p.decorPer100 = clampNum(o, "decor_per100", 0, kMaxDensity);
++    p.spawnsPer100 = clampNum(o, "spawns_per100", 0, kMaxDensity);
++    p.monstersPer100 = clampNum(o, "monsters_per100", 0, kMaxDensity);
++    p.meanRadius = clampNum(o, "mean_radius", 0, 50);
++    p.grounds = sharesOf(o.get("grounds"), kTopGrounds);
++    p.decor = sharesOf(o.get("decor"), kTopDecor);
++    if (const J::Value *m = o.get("monsters"))
++        if (m->isArray())
++            for (const J::Value &e : m->arr) {
++                if (!e.isObject() || p.monsters.size() >= kTopMonsters) continue;
++                const std::string n = e.stringOr("name", "").substr(0, 64);
++                if (n.empty()) continue;
++                p.monsters.push_back({n, clampNum(e, "per100", 0, kMaxDensity)});
++            }
++    if (p.name.empty() || p.grounds.empty()) {
++        if (error) *error = p.name.empty() ? "a preset with no name" : "a preset with no ground";
++        return false;
++    }
++    return true;
++}
++
++inline bool fromJson(const std::string &text, Preset &p, std::string *error = nullptr)
++{
++    J::Value root;
++    if (!J::parse(text, root, error)) return false;
++    return presetFrom(root, p, error);
++}
++
++inline std::string packToJson(const std::vector<Preset> &list)
++{
++    J::Value root = J::Value::object();
++    root.set("version", J::Value::number(1));
++    root.set("kind", J::Value::string("hunt_preset_pack"));
++    J::Value a = J::Value::array();
++    for (const Preset &p : list) a.push(presetValue(p));
++    root.set("presets", a);
++    return J::dump(root, 2) + "\n";
++}
++
++// the good presets of a pack; `skipped` counts the bad ones; names repeated get " 2", " 3"
++inline std::vector<Preset> packFromJson(const std::string &text, long *skipped = nullptr, std::string *error = nullptr)
++{
++    std::vector<Preset> out;
++    long bad = 0;
++    J::Value root;
++    if (!J::parse(text, root, error)) return out;
++    const J::Value *a = root.isObject() && root.stringOr("kind", "") == "hunt_preset_pack" ? root.get("presets") : nullptr;
++    if (!a || !a->isArray()) {
++        if (error) *error = "not a hunt preset pack";
++        return out;
++    }
++    std::set<std::string> names;
++    for (const J::Value &o : a->arr) {
++        Preset p;
++        if (!presetFrom(o, p, nullptr)) {
++            ++bad;
++            continue;
++        }
++        const std::string base = p.name;
++        for (int k = 2; names.count(lower(p.name)); ++k) p.name = cleanName(base + " " + std::to_string(k));
++        names.insert(lower(p.name));
++        out.push_back(p);
++    }
++    if (skipped) *skipped = bad;
++    return out;
++}
++
++// ------------------------------------------------------------------ to Generate here
++
++struct GenerateOptions {
++    std::string biome;
++    int density = 50;                                // 0..100: monster density, 10 monsters a 100 tiles is 100
++    std::vector<std::pair<std::string, int>> monsters; // name, weight 1..100
++    std::vector<std::pair<int, int>> grounds, decor;   // id, weight 1..100
++    int decorDensity = 50;                           // 0..100: 20 items a 100 walkable tiles is 100
++    int wallPercent = 0;
++};
++
++inline int weight(double share) { return std::clamp(static_cast<int>(std::lround(share * 100.0)), 1, 100); }
++
++inline GenerateOptions generateOptions(const Preset &p)
++{
++    GenerateOptions g;
++    g.biome = p.biome;
++    g.density = std::clamp(static_cast<int>(std::lround(p.monstersPer100 * 10.0)), 0, 100);
++    g.decorDensity = std::clamp(static_cast<int>(std::lround(p.decorPer100 * 5.0)), 0, 100);
++    g.wallPercent = std::clamp(static_cast<int>(std::lround(p.wallShare * 100.0)), 0, 100);
++    double total = 0;
++    for (const MonsterRate &m : p.monsters) total += m.per100;
++    for (const MonsterRate &m : p.monsters) g.monsters.push_back({m.name, weight(total > 0 ? m.per100 / total : 0)});
++    for (const Share &s : p.grounds) g.grounds.push_back({s.id, weight(s.share)});
++    for (const Share &s : p.decor) g.decor.push_back({s.id, weight(s.share)});
++    return g;
++}
++
++// "Dark swamp · swamp · 3 monsters · 6.2 a 100 tiles" for the list
++inline std::string listLine(const Preset &p, bool pt)
++{
++    char buf[32];
++    std::snprintf(buf, sizeof buf, "%.1f", p.monstersPer100);
++    std::string d(buf);
++    if (pt) std::replace(d.begin(), d.end(), '.', ',');
++    return p.name + " \xC2\xB7 " + p.biome + " \xC2\xB7 " + std::to_string(p.monsters.size()) + (pt ? " monstros \xC2\xB7 " : " monsters \xC2\xB7 ") +
++           d + (pt ? " a cada 100 tiles" : " a 100 tiles");
++}
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline const std::vector<std::pair<const char *, Label>> &texts()
++{
++    static const std::vector<std::pair<const char *, Label>> t = {
++        {"title", {"Hunt presets", "Presets de hunt"}},
++        {"name", {"Preset name", "Nome do preset"}},
++        {"learn", {"Learn from selection", "Aprender da seleção"}},
++        {"use", {"Use in Generate here", "Usar no Gerar aqui"}},
++        {"delete", {"Delete", "Apagar"}},
++        {"exportPack", {"Export pack...", "Exportar pacote..."}},
++        {"importPack", {"Import pack...", "Importar pacote..."}},
++        {"help", {"Select a hunt of any map you like. Only shares and densities are kept, never a position or a copy of "
++                  "the tiles.",
++                  "Selecione uma hunt de qualquer mapa que você goste. Só proporções e densidades ficam guardadas, nunca "
++                  "uma posição nem uma cópia dos tiles."}},
++        {"tooSmall", {"Select a hunt of at least 40 walkable tiles", "Selecione uma hunt de pelo menos 40 tiles andáveis"}},
++        {"close", {"Close", "Fechar"}},
++        {"no_map", {"Load a map first.", "Abra um mapa primeiro."}},
++        {"no_name", {"Enter a name for the preset.", "Digite um nome para o preset."}},
++        {"no_selection", {"Select the hunt of the reference map on this floor first.", "Selecione primeiro a hunt do mapa de referência neste andar."}},
++        {"cannot_write", {"Cannot write the preset file.", "Não foi possível gravar o arquivo do preset."}},
++        {"cannot_read", {"Cannot read the preset file.", "Não foi possível ler o arquivo do preset."}},
++        {"no_monsters", {"The preset has no monsters.", "O preset não tem monstros."}},
++        {"preview", {"Preview", "Prévia"}},
++    };
++    return t;
++}
++
++inline std::string text(const std::string &key, bool pt)
++{
++    for (const auto &kv : texts())
++        if (key == kv.first) return pt ? kv.second.pt : kv.second.en;
++    return key;
++}
++
++} // namespace cinders_huntpreset
++
++#endif
+diff --git a/editor/core/cindersplaylist.h b/editor/core/cindersplaylist.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersplaylist.h
+@@ -0,0 +1,308 @@
++// Music while mapping (Cinders of Chaos, O959 #83, patch 0330): a playlist of the user's own sound files, played in the
++// background of the map editor. No music ships with the editor; the user picks files or a folder on the computer.
++//
++//  - add(): only files with a sound extension the player reads (.ogg .mp3 .wav .flac .m4a .opus), each once (the same
++//    path in another letter case on Windows counts once), at most kMaxTracks.
++//  - Order: in list order, or shuffled by a seed (the order of every track once before one repeats); repeat off, all
++//    or one. next() / previous() give the track to play, -1 at the end with repeat off.
++//  - Volume 0..100; a fade of kFadeMs between tracks so a change of song is not a jump.
++//  - The list and the settings are one JSON text in the settings (toJson / fromJson); a path that is gone is dropped
++//    when the list is read (the Qt side asks `exists`).
++//
++// Header only, plain C++17 on cindersjson.h, no Qt. Tested by mapeditor/tools/playlist_core_test.cpp.
++#ifndef CINDERS_PLAYLIST_H
++#define CINDERS_PLAYLIST_H
++
++#include "cindersjson.h"
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <functional>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_playlist {
++
++namespace J = cinders_json;
++
++constexpr size_t kMaxTracks = 2000;
++constexpr int kFadeMs = 1200;
++
++enum class Repeat { Off = 0, All = 1, One = 2 };
++
++inline std::string lower(std::string s)
++{
++    for (char &c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    return s;
++}
++
++inline bool soundFile(const std::string &path)
++{
++    static const char *ext[] = {".ogg", ".mp3", ".wav", ".flac", ".m4a", ".opus"};
++    const std::string p = lower(path);
++    for (const char *e : ext) {
++        const std::string s(e);
++        if (p.size() > s.size() && p.compare(p.size() - s.size(), s.size(), s) == 0) return true;
++    }
++    return false;
++}
++
++// the name shown: the file name without its folder and extension
++inline std::string title(const std::string &path)
++{
++    const size_t slash = path.find_last_of("/\\");
++    std::string n = slash == std::string::npos ? path : path.substr(slash + 1);
++    const size_t dot = n.find_last_of('.');
++    if (dot != std::string::npos && dot > 0) n = n.substr(0, dot);
++    return n;
++}
++
++class Playlist {
++public:
++    // the number added; skips what is no sound file, a repeat, or past the limit
++    int add(const std::vector<std::string> &paths)
++    {
++        int n = 0;
++        for (const std::string &p : paths) {
++            if (p.empty() || !soundFile(p) || m_tracks.size() >= kMaxTracks || has(p)) continue;
++            m_tracks.push_back(p);
++            ++n;
++        }
++        if (n > 0) reorder();
++        return n;
++    }
++    bool has(const std::string &path) const
++    {
++        const std::string k = key(path);
++        for (const std::string &t : m_tracks)
++            if (key(t) == k) return true;
++        return false;
++    }
++    bool remove(int index)
++    {
++        if (index < 0 || index >= static_cast<int>(m_tracks.size())) return false;
++        const std::string playing = current() >= 0 ? m_tracks[static_cast<size_t>(current())] : std::string();
++        m_tracks.erase(m_tracks.begin() + index);
++        reorder();
++        m_pos = -1;
++        if (!playing.empty())
++            for (size_t i = 0; i < m_order.size(); ++i)
++                if (m_tracks[static_cast<size_t>(m_order[i])] == playing) m_pos = static_cast<int>(i);
++        return true;
++    }
++    // moves a track from one place to another of the list (drag to reorder)
++    bool move(int from, int to)
++    {
++        const int n = static_cast<int>(m_tracks.size());
++        if (from < 0 || from >= n || to < 0 || to >= n || from == to) return false;
++        const std::string playing = current() >= 0 ? m_tracks[static_cast<size_t>(current())] : std::string();
++        const std::string t = m_tracks[static_cast<size_t>(from)];
++        m_tracks.erase(m_tracks.begin() + from);
++        m_tracks.insert(m_tracks.begin() + to, t);
++        reorder();
++        m_pos = -1;
++        if (!playing.empty())
++            for (size_t i = 0; i < m_order.size(); ++i)
++                if (m_tracks[static_cast<size_t>(m_order[i])] == playing) m_pos = static_cast<int>(i);
++        return true;
++    }
++    void clear()
++    {
++        m_tracks.clear();
++        m_order.clear();
++        m_pos = -1;
++    }
++
++    void setShuffle(bool on, uint32_t seed)
++    {
++        m_shuffle = on;
++        m_seed = seed ? seed : 1;
++        const int playing = current();
++        reorder();
++        m_pos = -1;
++        for (size_t i = 0; i < m_order.size(); ++i)
++            if (m_order[i] == playing) m_pos = static_cast<int>(i);
++    }
++    void setRepeat(Repeat r) { m_repeat = r; }
++    void setVolume(int v) { m_volume = std::clamp(v, 0, 100); }
++
++    // the track to play next, -1 when the list is done (repeat off) or empty; `ended`: the song ran out by itself
++    // (repeat one plays it again), else the user pressed next (repeat one moves on)
++    int next(bool ended = false)
++    {
++        if (m_order.empty()) return -1;
++        if (ended && m_repeat == Repeat::One && m_pos >= 0) return current();
++        if (m_pos + 1 >= static_cast<int>(m_order.size())) {
++            if (m_repeat == Repeat::Off && m_pos >= 0) {
++                m_pos = -1;
++                return -1;
++            }
++            m_pos = 0;
++            if (m_shuffle) {
++                ++m_round; // a new shuffle for the next round, the last song not first again
++                const int last = m_order.back();
++                reorder();
++                if (m_order.size() > 1 && m_order.front() == last) std::swap(m_order[0], m_order[1]);
++            }
++            return current();
++        }
++        ++m_pos;
++        return current();
++    }
++    int previous()
++    {
++        if (m_order.empty()) return -1;
++        m_pos = m_pos <= 0 ? (m_repeat == Repeat::Off ? 0 : static_cast<int>(m_order.size()) - 1) : m_pos - 1;
++        return current();
++    }
++    // plays this track of the list now
++    int jump(int index)
++    {
++        for (size_t i = 0; i < m_order.size(); ++i)
++            if (m_order[i] == index) {
++                m_pos = static_cast<int>(i);
++                return index;
++            }
++        return -1;
++    }
++
++    int current() const { return m_pos >= 0 && m_pos < static_cast<int>(m_order.size()) ? m_order[static_cast<size_t>(m_pos)] : -1; }
++    const std::vector<std::string> &tracks() const { return m_tracks; }
++    const std::vector<int> &order() const { return m_order; }
++    bool shuffle() const { return m_shuffle; }
++    Repeat repeat() const { return m_repeat; }
++    int volume() const { return m_volume; }
++
++    std::string toJson() const
++    {
++        J::Value o = J::Value::object();
++        o.set("version", J::Value::number(1));
++        J::Value a = J::Value::array();
++        for (const std::string &t : m_tracks) a.push(J::Value::string(t));
++        o.set("tracks", a);
++        o.set("shuffle", J::Value::boolean(m_shuffle));
++        o.set("seed", J::Value::number(m_seed));
++        o.set("repeat", J::Value::number(static_cast<int>(m_repeat)));
++        o.set("volume", J::Value::number(m_volume));
++        return J::dump(o);
++    }
++    // false for a text that is no playlist; `exists` drops the files that are gone (nullptr: keep all); the count of
++    // dropped files in `dropped`
++    bool fromJson(const std::string &text, const std::function<bool(const std::string &)> &exists = nullptr, int *dropped = nullptr)
++    {
++        J::Value o;
++        if (!J::parse(text, o, nullptr) || !o.isObject()) return false;
++        const J::Value *a = o.get("tracks");
++        if (!a || !a->isArray()) return false;
++        clear();
++        int gone = 0;
++        std::vector<std::string> paths;
++        for (const J::Value &v : a->arr)
++            if (v.isString()) {
++                if (exists && !exists(v.str)) {
++                    ++gone;
++                    continue;
++                }
++                paths.push_back(v.str);
++            }
++        m_shuffle = o.boolOr("shuffle", false);
++        const double seed = o.numberOr("seed", 1);
++        m_seed = seed >= 1 && seed <= 4294967295.0 ? static_cast<uint32_t>(seed) : 1u;
++        const int r = o.intOr("repeat", 1);
++        m_repeat = r == 0 ? Repeat::Off : (r == 2 ? Repeat::One : Repeat::All);
++        m_volume = std::clamp(o.intOr("volume", 40), 0, 100);
++        add(paths);
++        if (dropped) *dropped = gone;
++        return true;
++    }
++
++private:
++    static std::string key(const std::string &p)
++    {
++        std::string k = lower(p);
++        std::replace(k.begin(), k.end(), '\\', '/');
++        return k;
++    }
++    static uint32_t mix(uint32_t h)
++    {
++        h ^= h >> 16;
++        h *= 0x7feb352du;
++        h ^= h >> 15;
++        h *= 0x846ca68bu;
++        h ^= h >> 16;
++        return h;
++    }
++    void reorder()
++    {
++        m_order.resize(m_tracks.size());
++        for (size_t i = 0; i < m_order.size(); ++i) m_order[i] = static_cast<int>(i);
++        if (!m_shuffle) return;
++        uint32_t s = mix(m_seed ^ mix(m_round * 0x9e3779b1u));
++        for (size_t i = m_order.size(); i > 1; --i) {
++            s = mix(s + 0x6d2b79f5u);
++            std::swap(m_order[i - 1], m_order[s % i]);
++        }
++    }
++
++    std::vector<std::string> m_tracks;
++    std::vector<int> m_order;
++    int m_pos = -1;
++    bool m_shuffle = false;
++    uint32_t m_seed = 1;
++    uint32_t m_round = 0;
++    Repeat m_repeat = Repeat::All;
++    int m_volume = 40;
++};
++
++// the gain of the outgoing (a) and incoming (b) track `ms` into a fade of kFadeMs, at volume 0..100
++inline void fade(int ms, int volume, double &a, double &b)
++{
++    const double u = std::clamp(static_cast<double>(ms) / kFadeMs, 0.0, 1.0);
++    const double v = std::clamp(volume, 0, 100) / 100.0;
++    a = v * (1.0 - u);
++    b = v * u;
++}
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline const std::vector<std::pair<const char *, Label>> &texts()
++{
++    static const std::vector<std::pair<const char *, Label>> t = {
++        {"title", {"Music while mapping", "Música enquanto mapeia"}},
++        {"addFiles", {"Add files...", "Adicionar arquivos..."}},
++        {"addFolder", {"Add folder...", "Adicionar pasta..."}},
++        {"play", {"Play", "Tocar"}},
++        {"pause", {"Pause", "Pausar"}},
++        {"next", {"Next", "Próxima"}},
++        {"previous", {"Previous", "Anterior"}},
++        {"shuffle", {"Shuffle", "Aleatório"}},
++        {"repeat_off", {"Repeat off", "Sem repetir"}},
++        {"repeat_all", {"Repeat all", "Repetir todas"}},
++        {"repeat_one", {"Repeat one", "Repetir uma"}},
++        {"volume", {"Volume", "Volume"}},
++        {"remove", {"Remove", "Remover"}},
++        {"clear", {"Clear the list", "Limpar a lista"}},
++        {"help", {"Your own sound files only; the editor ships no music.", "Só seus próprios arquivos de som; o editor não traz música."}},
++        {"empty", {"No songs yet: add files or a folder.", "Nenhuma música ainda: adicione arquivos ou uma pasta."}},
++        {"close", {"Close", "Fechar"}},
++        {"no_player", {"This build has no Qt Multimedia: the list is kept, playback is off.", "Esta versão não tem Qt Multimedia: a lista fica salva, sem tocar."}},
++        {"add", {"Add files...", "Adicionar arquivos..."}},
++    };
++    return t;
++}
++
++inline std::string text(const std::string &key, bool pt)
++{
++    for (const auto &kv : texts())
++        if (key == kv.first) return pt ? kv.second.pt : kv.second.en;
++    return key;
++}
++
++} // namespace cinders_playlist
++
++#endif
+diff --git a/editor/core/cindersplayview.h b/editor/core/cindersplayview.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersplayview.h
+@@ -0,0 +1,215 @@
++// Play vision box and carried light of the map editor (Cinders of Chaos, O959 #73, patch 0330). View > View polish >
++// "Play vision box" draws, round the tile under the mouse (or the walker of the in-game preview), the box of tiles the
++// game client shows a player, and dims what is outside it; "Torch light check" shades the tiles in that box by the
++// light a player would have there: the map's lights plus a light the player carries.
++//
++//  - Vision presets: the game client's view (15 x 11 tiles: 7 each side across, 5 up and down), the tiles the client
++//    keeps in memory (18 x 14: 8 left, 9 right, 6 up, 7 down), our client zoomed out (21 x 15) and a custom box
++//    (1..30 each side). box() gives the corners for a centre, clamped to the map.
++//  - Light: the same guide rule as Fill dark corners (cinderslightfill.h): a light of level L gives
++//    L x (1 - distance / L) at a tile, never below 0, the distance between tile centres, walls do not stop it; a tile
++//    has the most any light gives it, at least the ambient. The carried presets: none, torch (level 7), small, medium
++//    and large light spell (6, 8, 9). check() counts the walkable tiles of the box under the dark level and gives a
++//    shade 0..1 a tile for the overlay (0 lit, 1 dark).
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/playview_core_test.cpp.
++#ifndef CINDERS_PLAYVIEW_H
++#define CINDERS_PLAYVIEW_H
++
++#include <algorithm>
++#include <cmath>
++#include <functional>
++#include <string>
++#include <vector>
++
++namespace cinders_playview {
++
++enum class Vision { Client = 0, Aware = 1, Wide = 2, Custom = 3 };
++constexpr int kMaxCustom = 30;
++
++struct Reach {
++    int left, right, up, down;
++};
++
++inline Reach reachOf(Vision v, int customX = 7, int customY = 5)
++{
++    switch (v) {
++    case Vision::Client: return {7, 7, 5, 5};
++    case Vision::Aware: return {8, 9, 6, 7};
++    case Vision::Wide: return {10, 10, 7, 7};
++    case Vision::Custom: {
++        const int x = std::clamp(customX, 1, kMaxCustom), y = std::clamp(customY, 1, kMaxCustom);
++        return {x, x, y, y};
++    }
++    }
++    return {7, 7, 5, 5};
++}
++
++inline const char *visionKey(Vision v)
++{
++    switch (v) {
++    case Vision::Client: return "client";
++    case Vision::Aware: return "aware";
++    case Vision::Wide: return "wide";
++    case Vision::Custom: return "custom";
++    }
++    return "client";
++}
++
++inline Vision visionFromKey(const std::string &k)
++{
++    if (k == "aware") return Vision::Aware;
++    if (k == "wide") return Vision::Wide;
++    if (k == "custom") return Vision::Custom;
++    return Vision::Client;
++}
++
++struct Box {
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
++    int width() const { return x1 - x0 + 1; }
++    int height() const { return y1 - y0 + 1; }
++    bool contains(int x, int y) const { return x >= x0 && x <= x1 && y >= y0 && y <= y1; }
++};
++
++inline Box box(int cx, int cy, Vision v, int customX = 7, int customY = 5)
++{
++    const Reach r = reachOf(v, customX, customY);
++    Box b;
++    b.x0 = std::max(0, cx - r.left);
++    b.x1 = std::min(65535, cx + r.right);
++    b.y0 = std::max(0, cy - r.up);
++    b.y1 = std::min(65535, cy + r.down);
++    return b;
++}
++
++// "15 x 11 tiles" / "15 x 11 tiles" of a preset (custom: its numbers)
++inline std::string sizeText(Vision v, int customX = 7, int customY = 5)
++{
++    const Reach r = reachOf(v, customX, customY);
++    return std::to_string(r.left + r.right + 1) + " x " + std::to_string(r.up + r.down + 1);
++}
++
++// ------------------------------------------------------------------ light
++
++enum class Carried { None = 0, Torch = 1, SpellSmall = 2, SpellMedium = 3, SpellLarge = 4 };
++
++inline int carriedLevel(Carried c)
++{
++    switch (c) {
++    case Carried::None: return 0;
++    case Carried::Torch: return 7;
++    case Carried::SpellSmall: return 6;
++    case Carried::SpellMedium: return 8;
++    case Carried::SpellLarge: return 9;
++    }
++    return 0;
++}
++
++inline const char *carriedKey(Carried c)
++{
++    switch (c) {
++    case Carried::None: return "none";
++    case Carried::Torch: return "torch";
++    case Carried::SpellSmall: return "small";
++    case Carried::SpellMedium: return "medium";
++    case Carried::SpellLarge: return "large";
++    }
++    return "none";
++}
++
++inline Carried carriedFromKey(const std::string &k)
++{
++    if (k == "torch") return Carried::Torch;
++    if (k == "small") return Carried::SpellSmall;
++    if (k == "medium") return Carried::SpellMedium;
++    if (k == "large") return Carried::SpellLarge;
++    return Carried::None;
++}
++
++struct Light {
++    int x = 0, y = 0, level = 0;
++};
++
++// the light one light gives a tile
++inline double lightAt(const Light &l, int x, int y)
++{
++    if (l.level <= 0) return 0;
++    const double d = std::hypot(double(x - l.x), double(y - l.y));
++    return std::max(0.0, l.level * (1.0 - d / l.level));
++}
++
++struct Check {
++    Box box;
++    long walkable = 0;
++    long dark = 0;                  // walkable tiles under the dark level
++    std::vector<float> shade;       // box width x height, row by row: 0 lit .. 1 dark
++    double darkShare() const { return walkable > 0 ? double(dark) / walkable : 0.0; }
++};
++
++// `darkLevel`: a tile with less light than this is dark (2 by default: the client shows a dim tile, but barely)
++inline Check check(const Box &b, int px, int py, Carried carried, const std::vector<Light> &mapLights, double ambient,
++                   const std::function<bool(int, int)> &walkable, double darkLevel = 2.0)
++{
++    Check c;
++    c.box = b;
++    c.shade.assign(static_cast<size_t>(b.width()) * static_cast<size_t>(b.height()), 0.0f);
++    std::vector<Light> lights;
++    const int reach = 12;
++    for (const Light &l : mapLights)
++        if (l.level > 0 && l.x >= b.x0 - reach && l.x <= b.x1 + reach && l.y >= b.y0 - reach && l.y <= b.y1 + reach) lights.push_back(l);
++    if (carriedLevel(carried) > 0) lights.push_back({px, py, carriedLevel(carried)});
++    const double top = std::max(darkLevel, 1e-6);
++    for (int y = b.y0; y <= b.y1; ++y)
++        for (int x = b.x0; x <= b.x1; ++x) {
++            double v = std::max(0.0, ambient);
++            for (const Light &l : lights) v = std::max(v, lightAt(l, x, y));
++            const size_t i = static_cast<size_t>(y - b.y0) * static_cast<size_t>(b.width()) + static_cast<size_t>(x - b.x0);
++            c.shade[i] = static_cast<float>(std::clamp(1.0 - v / (top * 2.0), 0.0, 1.0));
++            if (walkable && walkable(x, y)) {
++                ++c.walkable;
++                if (v < darkLevel) ++c.dark;
++            }
++        }
++    return c;
++}
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline const std::vector<std::pair<const char *, Label>> &texts()
++{
++    static const std::vector<std::pair<const char *, Label>> t = {
++        {"vision", {"Play vision box", "Caixa de visão do jogo"}},
++        {"vision_client", {"Game client", "Cliente do jogo"}},
++        {"vision_aware", {"Kept in memory", "Guardado na memória"}},
++        {"vision_wide", {"Zoomed out", "Afastado"}},
++        {"vision_custom", {"Custom", "Personalizado"}},
++        {"torch", {"Torch light check", "Teste de luz da tocha"}},
++        {"carried_none", {"No light", "Sem luz"}},
++        {"carried_torch", {"Torch", "Tocha"}},
++        {"carried_small", {"Small light spell", "Magia de luz pequena"}},
++        {"carried_medium", {"Medium light spell", "Magia de luz média"}},
++        {"carried_large", {"Large light spell", "Magia de luz grande"}},
++        {"dark", {"%1 of %2 walkable tiles in view are dark", "%1 de %2 tiles andáveis na visão estão escuros"}},
++        {"ambient", {"Ambient light", "Luz ambiente"}},
++        {"title", {"Play view", "Visão do jogador"}},
++        {"no_map", {"Load a map first.", "Abra um mapa primeiro."}},
++        {"show", {"Show", "Mostrar"}},
++        {"hide", {"Hide", "Esconder"}},
++        {"result", {"%1 view: %2 of %3 walkable tiles dark (%4%).", "Visão %1: %2 de %3 tiles andáveis escuros (%4%)."}},
++    };
++    return t;
++}
++
++inline std::string text(const std::string &key, bool pt)
++{
++    for (const auto &kv : texts())
++        if (key == kv.first) return pt ? kv.second.pt : kv.second.en;
++    return key;
++}
++
++} // namespace cinders_playview
++
++#endif
+diff --git a/editor/core/cindersspawnload.h b/editor/core/cindersspawnload.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersspawnload.h
+@@ -0,0 +1,461 @@
++// Load a spawn file onto the map open in the map editor (Cinders of Chaos, O959 #52, patch 0330): File > "Load spawn
++// file..." reads a server spawn XML (<spawns><spawn centerx centery centerz radius><monster|npc name x y z
++// spawntime direction/></spawn></spawns>, the creature x / y an offset from the centre) and merges it into the spawns
++// and creatures already on the map, never over them.
++//
++//  - parse(): a small reader of that format only: the XML declaration and comments are skipped, attributes in single or
++//    double quotes, the five named entities and &#N; / &#xN; are read, anything else (a missing number, a number out of
++//    range, an empty name) skips that entry and is counted; the file as a whole fails only when it has no <spawns>.
++//  - plan(): the spawns moved by an offset (dx, dy, dz), each creature to its tile. A creature is refused when that
++//    tile already holds a creature of the map (`occupied`), or an earlier creature of the same file (one creature a
++//    tile, the editor's rule), when the tile is off the map or has no ground (`hasGround`), or is locked (patch 0091,
++//    `locked`). A creature whose name the editor does not know (`known`) is refused unless keepUnknown. A spawn centre
++//    on a tile that already has a spawn joins it (the larger radius); a centre that has no creature left is dropped.
++//  - The plan is applied by the Qt side in one undo step; the counts and the first refusals go to the log.
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/spawnload_core_test.cpp.
++#ifndef CINDERS_SPAWNLOAD_H
++#define CINDERS_SPAWNLOAD_H
++
++#include <algorithm>
++#include <cctype>
++#include <cstdint>
++#include <cstdlib>
++#include <functional>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_spawnload {
++
++constexpr int kMaxRadius = 50;
++constexpr long kMaxCreatures = 200000;
++constexpr int kMaxSpawnTime = 86400; // seconds
++constexpr size_t kMaxName = 64;
++constexpr size_t kListed = 20;       // refusals listed in the log (the counts stay whole)
++
++struct Creature {
++    std::string name;
++    int dx = 0, dy = 0, z = 7; // offset from the centre as the file has it, the creature's floor
++    int spawnTime = 60;
++    int direction = 2;         // 0 north, 1 east, 2 south, 3 west
++    bool npc = false;
++};
++
++struct Spawn {
++    int x = 0, y = 0, z = 7;
++    int radius = 1;
++    std::vector<Creature> creatures;
++};
++
++struct File {
++    bool ok = false;
++    std::string error;
++    std::vector<Spawn> spawns;
++    long skipped = 0; // entries left out for a bad field
++};
++
++// --------------------------------------------------------------------------------------------- the reader
++
++namespace detail {
++
++inline void decodeEntities(std::string &s)
++{
++    std::string out;
++    out.reserve(s.size());
++    for (size_t i = 0; i < s.size(); ++i) {
++        if (s[i] != '&') {
++            out += s[i];
++            continue;
++        }
++        const size_t semi = s.find(';', i);
++        if (semi == std::string::npos || semi - i > 10) {
++            out += s[i];
++            continue;
++        }
++        const std::string e = s.substr(i + 1, semi - i - 1);
++        long code = -1;
++        if (e == "amp") code = '&';
++        else if (e == "lt") code = '<';
++        else if (e == "gt") code = '>';
++        else if (e == "quot") code = '"';
++        else if (e == "apos") code = '\'';
++        else if (e.size() > 2 && e[0] == '#' && (e[1] == 'x' || e[1] == 'X')) code = std::strtol(e.c_str() + 2, nullptr, 16);
++        else if (e.size() > 1 && e[0] == '#') code = std::strtol(e.c_str() + 1, nullptr, 10);
++        if (code <= 0 || code > 0x10FFFF) {
++            out += s[i];
++            continue;
++        }
++        if (code < 0x80) out += static_cast<char>(code);
++        else if (code < 0x800) {
++            out += static_cast<char>(0xC0 | (code >> 6));
++            out += static_cast<char>(0x80 | (code & 0x3F));
++        } else if (code < 0x10000) {
++            out += static_cast<char>(0xE0 | (code >> 12));
++            out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
++            out += static_cast<char>(0x80 | (code & 0x3F));
++        } else {
++            out += static_cast<char>(0xF0 | (code >> 18));
++            out += static_cast<char>(0x80 | ((code >> 12) & 0x3F));
++            out += static_cast<char>(0x80 | ((code >> 6) & 0x3F));
++            out += static_cast<char>(0x80 | (code & 0x3F));
++        }
++        i = semi;
++    }
++    s.swap(out);
++}
++
++struct Tag {
++    std::string name;        // lower case; "/spawn" for a closing tag
++    std::vector<std::pair<std::string, std::string>> attrs;
++    bool selfClosing = false;
++    std::string attr(const std::string &k, bool *has = nullptr) const
++    {
++        for (const auto &kv : attrs)
++            if (kv.first == k) {
++                if (has) *has = true;
++                return kv.second;
++            }
++        if (has) *has = false;
++        return std::string();
++    }
++};
++
++inline std::string lower(std::string s)
++{
++    for (char &c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++    return s;
++}
++
++// the tags of a text in order; false on a tag that never closes
++inline bool tags(const std::string &t, std::vector<Tag> &out)
++{
++    size_t i = 0;
++    while ((i = t.find('<', i)) != std::string::npos) {
++        if (t.compare(i, 4, "<!--") == 0) {
++            const size_t e = t.find("-->", i + 4);
++            if (e == std::string::npos) return false;
++            i = e + 3;
++            continue;
++        }
++        if (t.compare(i, 2, "<?") == 0 || t.compare(i, 2, "<!") == 0) {
++            const size_t e = t.find('>', i);
++            if (e == std::string::npos) return false;
++            i = e + 1;
++            continue;
++        }
++        size_t p = i + 1;
++        Tag tag;
++        while (p < t.size() && !std::isspace(static_cast<unsigned char>(t[p])) && t[p] != '>' && t[p] != '/') ++p;
++        if (p < t.size() && t[p] == '/' && p == i + 1) { // a closing tag
++            ++p;
++            while (p < t.size() && t[p] != '>') ++p;
++            if (p >= t.size()) return false;
++            std::string n = t.substr(i + 2, p - i - 2);
++            while (!n.empty() && std::isspace(static_cast<unsigned char>(n.back()))) n.pop_back();
++            tag.name = "/" + lower(n);
++            out.push_back(tag);
++            i = p + 1;
++            continue;
++        }
++        tag.name = lower(t.substr(i + 1, p - i - 1));
++        for (;;) {
++            while (p < t.size() && std::isspace(static_cast<unsigned char>(t[p]))) ++p;
++            if (p >= t.size()) return false;
++            if (t[p] == '>') {
++                ++p;
++                break;
++            }
++            if (t[p] == '/') {
++                if (p + 1 < t.size() && t[p + 1] == '>') {
++                    tag.selfClosing = true;
++                    p += 2;
++                    break;
++                }
++                return false;
++            }
++            const size_t k0 = p;
++            while (p < t.size() && t[p] != '=' && t[p] != '>' && !std::isspace(static_cast<unsigned char>(t[p]))) ++p;
++            const std::string key = lower(t.substr(k0, p - k0));
++            while (p < t.size() && std::isspace(static_cast<unsigned char>(t[p]))) ++p;
++            if (p >= t.size() || t[p] != '=') {
++                tag.attrs.push_back({key, std::string()}); // a bare attribute
++                continue;
++            }
++            ++p;
++            while (p < t.size() && std::isspace(static_cast<unsigned char>(t[p]))) ++p;
++            if (p >= t.size() || (t[p] != '"' && t[p] != '\'')) return false;
++            const char q = t[p++];
++            const size_t e = t.find(q, p);
++            if (e == std::string::npos) return false;
++            std::string v = t.substr(p, e - p);
++            decodeEntities(v);
++            tag.attrs.push_back({key, v});
++            p = e + 1;
++        }
++        out.push_back(tag);
++        i = p;
++    }
++    return true;
++}
++
++// a whole number in [lo, hi]; false for anything else (an empty field, a fraction, letters)
++inline bool whole(const std::string &s, long lo, long hi, int &out)
++{
++    if (s.empty() || s.size() > 12) return false;
++    char *end = nullptr;
++    const long v = std::strtol(s.c_str(), &end, 10);
++    while (end && *end && std::isspace(static_cast<unsigned char>(*end))) ++end;
++    if (!end || *end != '\0' || v < lo || v > hi) return false;
++    out = static_cast<int>(v);
++    return true;
++}
++
++inline std::string cleanName(std::string n)
++{
++    std::string out;
++    for (char c : n)
++        if (static_cast<unsigned char>(c) >= 0x20) out += c;
++    const size_t a = out.find_first_not_of(' ');
++    if (a == std::string::npos) return std::string();
++    out = out.substr(a, out.find_last_not_of(' ') - a + 1);
++    return out.size() > kMaxName ? std::string() : out;
++}
++
++} // namespace detail
++
++inline File parse(const std::string &text)
++{
++    File f;
++    std::vector<detail::Tag> tags;
++    if (!detail::tags(text, tags)) {
++        f.error = "the file has a tag that never closes";
++        return f;
++    }
++    bool root = false, inSpawn = false;
++    for (const detail::Tag &t : tags) {
++        if (t.name == "spawns") {
++            root = true;
++            continue;
++        }
++        if (t.name == "spawn") {
++            inSpawn = false;
++            Spawn s;
++            if (!detail::whole(t.attr("centerx"), 0, 65535, s.x) || !detail::whole(t.attr("centery"), 0, 65535, s.y)
++                || !detail::whole(t.attr("centerz"), 0, 15, s.z) || !detail::whole(t.attr("radius"), 1, kMaxRadius, s.radius)) {
++                ++f.skipped;
++                continue;
++            }
++            f.spawns.push_back(s);
++            inSpawn = !t.selfClosing;
++            continue;
++        }
++        if (t.name == "/spawn") {
++            inSpawn = false;
++            continue;
++        }
++        if ((t.name == "monster" || t.name == "npc") && inSpawn) {
++            Creature c;
++            c.npc = t.name == "npc";
++            c.name = detail::cleanName(t.attr("name"));
++            bool hasZ = false, hasTime = false, hasDir = false;
++            const std::string zs = t.attr("z", &hasZ), ts = t.attr("spawntime", &hasTime), ds = t.attr("direction", &hasDir);
++            c.z = f.spawns.back().z;
++            if (c.name.empty() || !detail::whole(t.attr("x"), -kMaxRadius, kMaxRadius, c.dx)
++                || !detail::whole(t.attr("y"), -kMaxRadius, kMaxRadius, c.dy) || (hasZ && !detail::whole(zs, 0, 15, c.z))
++                || (hasTime && !detail::whole(ts, 1, kMaxSpawnTime, c.spawnTime))
++                || (hasDir && !detail::whole(ds, 0, 3, c.direction))) {
++                ++f.skipped;
++                continue;
++            }
++            f.spawns.back().creatures.push_back(c);
++            continue;
++        }
++        if (t.name == "monster" || t.name == "npc") ++f.skipped; // outside a spawn
++    }
++    if (!root) {
++        f.error = "no <spawns> in the file";
++        return f;
++    }
++    f.ok = true;
++    return f;
++}
++
++// --------------------------------------------------------------------------------------------- the merge
++
++struct MapView {
++    std::function<bool(int, int, int)> occupied;  // a creature of the map stands there
++    std::function<bool(int, int, int)> hasGround; // the tile exists and has a ground
++    std::function<bool(int, int, int)> locked;    // a region lock (patch 0091) holds the tile
++    std::function<int(int, int, int)> spawnRadius; // the radius of a spawn already centred there, 0 for none
++    std::function<bool(const std::string &, bool)> known; // the editor knows this monster / NPC
++};
++
++struct Options {
++    int dx = 0, dy = 0, dz = 0;
++    bool keepUnknown = false;
++    bool npcs = true; // NPCs too
++};
++
++enum class Why { Occupied = 0, DuplicateInFile = 1, OffMap = 2, NoGround = 3, Locked = 4, Unknown = 5, NpcOff = 6 };
++constexpr int kWhys = 7;
++
++struct PlacedSpawn {
++    int x = 0, y = 0, z = 7, radius = 1;
++    bool joins = false; // the tile has a spawn already: the larger radius is kept
++};
++
++struct PlacedCreature {
++    std::string name;
++    int x = 0, y = 0, z = 7, spawnTime = 60, direction = 2;
++    bool npc = false;
++};
++
++struct Refusal {
++    Why why = Why::Occupied;
++    std::string name;
++    int x = 0, y = 0, z = 0;
++};
++
++struct Plan {
++    std::vector<PlacedSpawn> spawns;
++    std::vector<PlacedCreature> creatures;
++    long read = 0;                 // creatures in the file
++    long refusedBy[kWhys] = {0, 0, 0, 0, 0, 0, 0};
++    long spawnsDropped = 0;        // centres with no creature left (or off the map)
++    long spawnsJoined = 0;
++    std::vector<Refusal> listed;   // the first kListed refusals
++    long refused() const
++    {
++        long n = 0;
++        for (long v : refusedBy) n += v;
++        return n;
++    }
++};
++
++inline bool onMap(long x, long y, long z) { return x >= 0 && x <= 65535 && y >= 0 && y <= 65535 && z >= 0 && z <= 15; }
++
++inline Plan plan(const File &f, const MapView &m, const Options &o)
++{
++    Plan p;
++    std::set<uint64_t> taken;
++    auto key = [](int x, int y, int z) { return (uint64_t(uint32_t(z)) << 32) | (uint64_t(uint32_t(y)) << 16) | uint32_t(x); };
++    auto refuse = [&](Why w, const std::string &n, long x, long y, long z) {
++        ++p.refusedBy[static_cast<int>(w)];
++        if (p.listed.size() < kListed) p.listed.push_back({w, n, static_cast<int>(x), static_cast<int>(y), static_cast<int>(z)});
++    };
++    for (const Spawn &s : f.spawns) {
++        const long cx = long(s.x) + o.dx, cy = long(s.y) + o.dy, cz = long(s.z) + o.dz;
++        size_t placed = 0;
++        for (const Creature &c : s.creatures) {
++            if (p.read >= kMaxCreatures) break;
++            ++p.read;
++            const long x = cx + c.dx, y = cy + c.dy, z = long(c.z) + o.dz;
++            if (c.npc && !o.npcs) { refuse(Why::NpcOff, c.name, x, y, z); continue; }
++            if (!onMap(x, y, z)) { refuse(Why::OffMap, c.name, x, y, z); continue; }
++            const int ix = int(x), iy = int(y), iz = int(z);
++            if (m.locked && m.locked(ix, iy, iz)) { refuse(Why::Locked, c.name, x, y, z); continue; }
++            if (m.hasGround && !m.hasGround(ix, iy, iz)) { refuse(Why::NoGround, c.name, x, y, z); continue; }
++            if (m.occupied && m.occupied(ix, iy, iz)) { refuse(Why::Occupied, c.name, x, y, z); continue; }
++            if (taken.count(key(ix, iy, iz))) { refuse(Why::DuplicateInFile, c.name, x, y, z); continue; }
++            if (m.known && !m.known(c.name, c.npc) && !o.keepUnknown) { refuse(Why::Unknown, c.name, x, y, z); continue; }
++            taken.insert(key(ix, iy, iz));
++            p.creatures.push_back({c.name, ix, iy, iz, c.spawnTime, c.direction, c.npc});
++            ++placed;
++        }
++        if (placed == 0 || !onMap(cx, cy, cz)) {
++            ++p.spawnsDropped;
++            continue;
++        }
++        PlacedSpawn ps{int(cx), int(cy), int(cz), s.radius, false};
++        const int had = m.spawnRadius ? m.spawnRadius(ps.x, ps.y, ps.z) : 0;
++        if (had > 0) {
++            ps.joins = true;
++            ps.radius = std::max(had, s.radius);
++            ++p.spawnsJoined;
++        }
++        p.spawns.push_back(ps);
++    }
++    return p;
++}
++
++// --------------------------------------------------------------------------------------------- words
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline std::string pick(const Label &l, bool pt) { return pt ? l.pt : l.en; }
++
++inline Label whyLabel(Why w)
++{
++    switch (w) {
++    case Why::Occupied: return {"a creature of the map is there", "já há uma criatura do mapa ali"};
++    case Why::DuplicateInFile: return {"the file puts two creatures on that tile", "o arquivo põe duas criaturas nesse tile"};
++    case Why::OffMap: return {"off the map", "fora do mapa"};
++    case Why::NoGround: return {"no ground there", "sem chão ali"};
++    case Why::Locked: return {"locked region", "região travada"};
++    case Why::Unknown: return {"unknown creature", "criatura desconhecida"};
++    case Why::NpcOff: return {"NPCs left out", "NPCs deixados de fora"};
++    }
++    return {"", ""};
++}
++
++// "Placed 41 creatures in 9 spawns (2 joined spawns of the map); refused 3: ..." in one or two lines
++inline std::string summary(const Plan &p, const File &f, bool pt)
++{
++    std::string s = pt ? "Lidas " + std::to_string(p.read) + " criaturas; colocadas " + std::to_string(p.creatures.size()) +
++                             " em " + std::to_string(p.spawns.size()) + " spawns"
++                       : "Read " + std::to_string(p.read) + " creatures; placed " + std::to_string(p.creatures.size()) +
++                             " in " + std::to_string(p.spawns.size()) + " spawns";
++    if (p.spawnsJoined > 0)
++        s += pt ? " (" + std::to_string(p.spawnsJoined) + " juntaram-se a spawns do mapa)"
++                : " (" + std::to_string(p.spawnsJoined) + " joined spawns of the map)";
++    s += ".";
++    if (p.refused() > 0) {
++        s += pt ? " Recusadas " + std::to_string(p.refused()) + ":" : " Refused " + std::to_string(p.refused()) + ":";
++        bool first = true;
++        for (int i = 0; i < kWhys; ++i) {
++            if (p.refusedBy[i] == 0) continue;
++            s += std::string(first ? " " : ", ") + std::to_string(p.refusedBy[i]) + " " + pick(whyLabel(static_cast<Why>(i)), pt);
++            first = false;
++        }
++        s += ".";
++    }
++    if (f.skipped > 0)
++        s += pt ? " " + std::to_string(f.skipped) + " entradas com campos ruins ignoradas."
++                : " " + std::to_string(f.skipped) + " entries with bad fields skipped.";
++    return s;
++}
++
++inline const std::vector<std::pair<const char *, Label>> &texts()
++{
++    static const std::vector<std::pair<const char *, Label>> t = {
++        {"title", {"Load spawn file", "Carregar arquivo de spawns"}},
++        {"file", {"Spawn file...", "Arquivo de spawns..."}},
++        {"offset", {"Offset X / Y / Z", "Deslocamento X / Y / Z"}},
++        {"keepUnknown", {"Keep unknown creatures", "Manter criaturas desconhecidas"}},
++        {"npcs", {"NPCs too", "NPCs também"}},
++        {"preview", {"Preview", "Prévia"}},
++        {"apply", {"Merge into the map", "Juntar ao mapa"}},
++        {"help", {"Creatures go only to free tiles with ground: a tile that already holds a creature keeps it. One undo step.",
++                  "As criaturas vão só para tiles livres com chão: um tile que já tem criatura fica com ela. Um passo de desfazer."}},
++        {"noFile", {"Pick a spawn file first", "Escolha um arquivo de spawns primeiro"}},
++        {"close", {"Close", "Fechar"}},
++        {"no_map", {"Load a map first.", "Abra um mapa primeiro."}},
++        {"cannot_read", {"Cannot read the file", "Não foi possível ler o arquivo"}},
++    };
++    return t;
++}
++
++inline std::string text(const std::string &key, bool pt)
++{
++    for (const auto &kv : texts())
++        if (key == kv.first) return pick(kv.second, pt);
++    return key;
++}
++
++} // namespace cinders_spawnload
++
++#endif
+diff --git a/editor/core/cindersstory.h b/editor/core/cindersstory.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersstory.h
+@@ -0,0 +1,313 @@
++// Storytelling overlay of the map editor (Cinders of Chaos, O959 #26, patch 0330): after a map is learned, an animated
++// pass over its regions. A trail runs from region to region, the camera follows it, each region's box lights up and
++// its label shows ("Hollow crypt · cave · 82 %") with the item that best stands for it; then the next one.
++//
++//  - The regions are a plain list of this header's own (Region), so any learner can feed it: readRegions() takes
++//    {"regions": [{"label", "kind", "box": [x0, y0, x1, y1], "z", "confidence", "sprite"}]} or that array alone. The
++//    structural Auto Learn (patches 0300-0309) hands its regions in this form; the hunt zones of patch 0073 and the
++//    auto-analyze of patch 0172 can be shown the same way. Bad entries are skipped and counted.
++//  - order(): regions under the least confidence are left out; the pass starts on the floor shown at the region
++//    nearest the view's centre, goes to the nearest region next (centre to centre, floors after the floor shown in
++//    order), at most kMaxRegions. The same list and start give the same order.
++//  - Timeline: a move of kMsPerTile a tile (kMinMoveMs .. kMaxMoveMs) with an ease in and out, a hold of kHoldMs; the
++//    box fades in over the move's last kFadeMs, the label in over kFadeMs of the hold and out over its last kFadeMs.
++//    frame(t) gives the camera's tile, the region, the box and label alpha and the trail so far (the centres passed and
++//    the point the trail has reached). Esc stops it; nothing on the map changes.
++//
++// Header only, plain C++17 on cindersjson.h, no Qt. Tested by mapeditor/tools/story_core_test.cpp.
++#ifndef CINDERS_STORY_H
++#define CINDERS_STORY_H
++
++#include "cindersjson.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_story {
++
++namespace J = cinders_json;
++
++constexpr size_t kMaxRegions = 64;
++constexpr int kMsPerTile = 12;
++constexpr int kMinMoveMs = 400;
++constexpr int kMaxMoveMs = 1600;
++constexpr int kHoldMs = 1800;
++constexpr int kFadeMs = 300;
++constexpr size_t kMaxLabel = 60;
++
++struct Region {
++    std::string label;
++    std::string kind;         // city, cave, hunt, biome, sewer, ... (shown as it is when not one of ours)
++    int x0 = 0, y0 = 0, x1 = 0, y1 = 0, z = 7;
++    double confidence = 1.0;  // 0..1
++    int sprite = 0;           // server id of an item that stands for the region, 0 for none
++    double cx() const { return (x0 + x1) / 2.0; }
++    double cy() const { return (y0 + y1) / 2.0; }
++};
++
++struct ReadResult {
++    std::vector<Region> regions;
++    long skipped = 0;
++    bool ok = false;
++    std::string error;
++};
++
++inline bool wholeIn(const J::Value &v, double lo, double hi, int &out)
++{
++    if (!v.isNumber() || !std::isfinite(v.num) || v.num != std::floor(v.num) || v.num < lo || v.num > hi) return false;
++    out = static_cast<int>(v.num);
++    return true;
++}
++
++inline std::string cleanText(const std::string &s, size_t max)
++{
++    std::string out;
++    for (char c : s)
++        if (static_cast<unsigned char>(c) >= 0x20) out += c;
++    if (out.size() > max) {
++        out.resize(max);
++        while (!out.empty() && (static_cast<unsigned char>(out.back()) & 0xC0) == 0x80) out.pop_back();
++        if (!out.empty() && static_cast<unsigned char>(out.back()) >= 0xC0) out.pop_back();
++    }
++    return out;
++}
++
++inline ReadResult readRegions(const std::string &text)
++{
++    ReadResult r;
++    J::Value root;
++    if (!J::parse(text, root, &r.error)) return r;
++    const J::Value *list = root.isArray() ? &root : (root.isObject() ? root.get("regions") : nullptr);
++    if (!list || !list->isArray()) {
++        r.error = "no \"regions\" list";
++        return r;
++    }
++    for (const J::Value &o : list->arr) {
++        Region g;
++        const J::Value *box = o.isObject() ? o.get("box") : nullptr;
++        if (!box || !box->isArray() || box->arr.size() != 4 || !wholeIn(box->arr[0], 0, 65535, g.x0)
++            || !wholeIn(box->arr[1], 0, 65535, g.y0) || !wholeIn(box->arr[2], 0, 65535, g.x1)
++            || !wholeIn(box->arr[3], 0, 65535, g.y1) || g.x0 > g.x1 || g.y0 > g.y1) {
++            ++r.skipped;
++            continue;
++        }
++        const J::Value *z = o.get("z");
++        if (z && !wholeIn(*z, 0, 15, g.z)) {
++            ++r.skipped;
++            continue;
++        }
++        g.label = cleanText(o.stringOr("label", ""), kMaxLabel);
++        g.kind = cleanText(o.stringOr("kind", ""), 24);
++        const double c = o.numberOr("confidence", 1.0);
++        g.confidence = std::isfinite(c) ? std::clamp(c, 0.0, 1.0) : 0.0;
++        const J::Value *s = o.get("sprite");
++        if (s && !wholeIn(*s, 0, 65535, g.sprite)) g.sprite = 0;
++        if (g.label.empty()) g.label = g.kind.empty() ? "?" : g.kind;
++        r.regions.push_back(g);
++    }
++    r.ok = true;
++    return r;
++}
++
++// the regions in the order of the pass (indexes into `all`)
++inline std::vector<int> order(const std::vector<Region> &all, double startX, double startY, int startZ, double minConfidence = 0.0)
++{
++    std::vector<int> left;
++    for (size_t i = 0; i < all.size(); ++i)
++        if (all[i].confidence >= minConfidence) left.push_back(static_cast<int>(i));
++    // floors: the floor shown first, then the others in order 0..15
++    auto floorRank = [startZ](int z) { return z == startZ ? -1 : z; };
++    std::vector<int> out;
++    double x = startX, y = startY;
++    while (!left.empty() && out.size() < kMaxRegions) {
++        int best = -1;
++        size_t bestAt = 0;
++        double bestD = 0;
++        for (size_t k = 0; k < left.size(); ++k) {
++            const Region &g = all[static_cast<size_t>(left[k])];
++            const double d = std::hypot(g.cx() - x, g.cy() - y);
++            if (best >= 0) {
++                const Region &b = all[static_cast<size_t>(best)];
++                const int fr = floorRank(g.z), fb = floorRank(b.z);
++                if (fr > fb) continue;
++                if (fr == fb) {
++                    if (d > bestD + 1e-9) continue;
++                    if (std::fabs(d - bestD) <= 1e-9 && (g.label > b.label || (g.label == b.label && left[k] > best))) continue;
++                }
++            }
++            best = left[k];
++            bestAt = k;
++            bestD = d;
++        }
++        out.push_back(best);
++        x = all[static_cast<size_t>(best)].cx();
++        y = all[static_cast<size_t>(best)].cy();
++        left.erase(left.begin() + static_cast<long>(bestAt));
++    }
++    return out;
++}
++
++struct Leg {
++    int region = 0;
++    double fromX = 0, fromY = 0;
++    int start = 0, move = 0, hold = 0; // ms
++};
++
++struct Plan {
++    std::vector<Leg> legs;
++    int total = 0; // ms
++};
++
++inline int moveMs(double tiles) { return std::clamp(static_cast<int>(std::lround(tiles * kMsPerTile)), kMinMoveMs, kMaxMoveMs); }
++
++inline Plan plan(const std::vector<Region> &all, const std::vector<int> &ord, double startX, double startY)
++{
++    Plan p;
++    double x = startX, y = startY;
++    int t = 0;
++    for (int i : ord) {
++        const Region &g = all[static_cast<size_t>(i)];
++        Leg l;
++        l.region = i;
++        l.fromX = x;
++        l.fromY = y;
++        l.start = t;
++        l.move = moveMs(std::hypot(g.cx() - x, g.cy() - y));
++        l.hold = kHoldMs;
++        t += l.move + l.hold;
++        p.legs.push_back(l);
++        x = g.cx();
++        y = g.cy();
++    }
++    p.total = t;
++    return p;
++}
++
++inline double ease(double u)
++{
++    u = std::clamp(u, 0.0, 1.0);
++    return u * u * (3.0 - 2.0 * u);
++}
++
++struct Frame {
++    bool done = true;
++    int leg = -1;          // index into the plan's legs
++    int region = -1;       // index into the regions
++    double camX = 0, camY = 0;
++    int camZ = 7;
++    double boxAlpha = 0;   // 0..1
++    double labelAlpha = 0; // 0..1
++    std::vector<std::pair<double, double>> trail; // the centres passed and the point reached, in order
++};
++
++inline Frame frame(const std::vector<Region> &all, const Plan &p, int t, double startX, double startY, int startZ)
++{
++    Frame f;
++    f.camX = startX;
++    f.camY = startY;
++    f.camZ = startZ;
++    if (p.legs.empty() || t < 0) {
++        f.done = p.legs.empty();
++        return f;
++    }
++    f.trail.push_back({startX, startY});
++    for (size_t k = 0; k < p.legs.size(); ++k) {
++        const Leg &l = p.legs[k];
++        const Region &g = all[static_cast<size_t>(l.region)];
++        if (t >= l.start + l.move + l.hold && k + 1 < p.legs.size()) {
++            f.trail.push_back({g.cx(), g.cy()});
++            continue;
++        }
++        if (t >= p.total) {
++            f.trail.push_back({g.cx(), g.cy()});
++            f.camX = g.cx();
++            f.camY = g.cy();
++            f.camZ = g.z;
++            f.done = true;
++            return f;
++        }
++        f.done = false;
++        f.leg = static_cast<int>(k);
++        f.region = l.region;
++        const int in = t - l.start;
++        if (in < l.move) {
++            const double u = ease(static_cast<double>(in) / l.move);
++            f.camX = l.fromX + (g.cx() - l.fromX) * u;
++            f.camY = l.fromY + (g.cy() - l.fromY) * u;
++            f.camZ = in * 2 < l.move ? (k == 0 ? startZ : all[static_cast<size_t>(p.legs[k - 1].region)].z) : g.z;
++            f.boxAlpha = std::clamp(static_cast<double>(in - (l.move - kFadeMs)) / kFadeMs, 0.0, 1.0);
++            f.labelAlpha = 0;
++        } else {
++            const int h = in - l.move;
++            f.camX = g.cx();
++            f.camY = g.cy();
++            f.camZ = g.z;
++            f.boxAlpha = 1.0;
++            const double fadeIn = static_cast<double>(h) / kFadeMs, fadeOut = static_cast<double>(l.hold - h) / kFadeMs;
++            f.labelAlpha = std::clamp(std::min(fadeIn, fadeOut), 0.0, 1.0);
++        }
++        f.trail.push_back({f.camX, f.camY});
++        return f;
++    }
++    return f;
++}
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline Label kindLabel(const std::string &kind)
++{
++    static const std::vector<std::pair<const char *, Label>> k = {
++        {"city", {"city", "cidade"}}, {"cave", {"cave", "caverna"}}, {"hunt", {"hunt", "hunt"}},
++        {"biome", {"biome", "bioma"}}, {"sewer", {"sewer", "esgoto"}}, {"temple", {"temple", "templo"}},
++        {"house", {"house", "casa"}}, {"water", {"water", "água"}}, {"mountain", {"mountain", "montanha"}},
++        {"dungeon", {"dungeon", "masmorra"}}, {"forest", {"forest", "floresta"}}, {"road", {"road", "estrada"}},
++    };
++    for (const auto &kv : k)
++        if (kind == kv.first) return kv.second;
++    return {nullptr, nullptr};
++}
++
++// "Hollow crypt · cave · 82 %"; no kind or a confidence of 1: left out
++inline std::string caption(const Region &g, bool pt)
++{
++    std::string s = g.label;
++    if (!g.kind.empty() && g.kind != g.label) {
++        const Label l = kindLabel(g.kind);
++        s += " \xC2\xB7 " + (l.en ? std::string(pt ? l.pt : l.en) : g.kind);
++    }
++    if (g.confidence < 0.995) s += " \xC2\xB7 " + std::to_string(static_cast<int>(std::lround(g.confidence * 100))) + " %";
++    return s;
++}
++
++inline const std::vector<std::pair<const char *, Label>> &texts()
++{
++    static const std::vector<std::pair<const char *, Label>> t = {
++        {"title", {"Story of the map", "História do mapa"}},
++        {"play", {"Play the story", "Mostrar a história"}},
++        {"stop", {"Esc stops the story", "Esc para a história"}},
++        {"none", {"Nothing learned yet: run Learn from Map or Auto-analyze first",
++                  "Nada aprendido ainda: rode Aprender do mapa ou Analisar mapa antes"}},
++        {"count", {"%1 regions", "%1 regiões"}},
++        {"no_map", {"Open a saved map first.", "Abra primeiro um mapa salvo."}},
++        {"no_regions", {"No regions yet: run Auto Learn first. File:", "Ainda sem regiões: rode o Auto Learn primeiro. Arquivo:"}},
++    };
++    return t;
++}
++
++inline std::string text(const std::string &key, bool pt)
++{
++    for (const auto &kv : texts())
++        if (key == kv.first) return pt ? kv.second.pt : kv.second.en;
++    return key;
++}
++
++} // namespace cinders_story
++
++#endif
+diff --git a/editor/core/cinderstour.h b/editor/core/cinderstour.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderstour.h
+@@ -0,0 +1,282 @@
++// Guided tours of the map editor (Cinders of Chaos, O959 #79, patch 0330): three short tours in the editor itself,
++// "Your first forest", "Your first hunt" and "Your first city". A small card in a corner of the map says what to do
++// next; "Show me" opens the command palette with the words of the tool to use; the step ticks itself off when the
++// editor sees it done (a map open, a selection, a tool opened, tiles changed, spawns placed, a house made), or with
++// Next when the step only explains.
++//
++//  - A step's check is read against the facts at the step's start (tiles changed since then, not since the map opened),
++//    so going back and forth never ticks a step that was not done.
++//  - Progress is kept as one short text in the settings ("forest:3;hunt:done"), read back by parseProgress(); a tour
++//    starts again where it was left.
++//
++// Header only, plain C++17, no Qt. Tested by mapeditor/tools/tour_core_test.cpp.
++#ifndef CINDERS_TOUR_H
++#define CINDERS_TOUR_H
++
++#include <algorithm>
++#include <cstdlib>
++#include <map>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_tour {
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline std::string pick(const Label &l, bool pt) { return pt ? l.pt : l.en; }
++
++enum class Check { Next = 0, MapLoaded, Selection, Opened, TilesChanged, Spawns, Houses };
++
++struct Step {
++    Label title, body;
++    Label find;                     // words for the command palette ("" none)
++    Check check = Check::Next;
++    long amount = 0;                // Selection, TilesChanged, Spawns, Houses: at least this many
++    std::vector<std::string> keys;  // Opened: any of these command keys (menu rows of cindersmenus.h and tool keys)
++};
++
++struct Tour {
++    const char *key;
++    Label title, blurb;
++    std::vector<Step> steps;
++};
++
++inline const std::vector<Tour> &tours()
++{
++    static const std::vector<Tour> t = {
++        {"forest", {"Your first forest", "Sua primeira floresta"},
++         {"A green area with a river, in five steps.", "Uma área verde com um rio, em cinco passos."},
++         {
++             {{"Open a map", "Abra um mapa"}, {"Open a map or start a new one (File).", "Abra um mapa ou crie um novo (Arquivo)."},
++              {"", ""}, Check::MapLoaded, 0, {}},
++             {{"Select an area", "Selecione uma área"},
++              {"Drag a box of about 20 x 20 tiles on an empty part of the map.", "Arraste uma caixa de uns 20 x 20 tiles numa parte vazia do mapa."},
++              {"", ""}, Check::Selection, 100, {}},
++             {{"Describe it", "Descreva"},
++              {"Open the scenario panel and type: forest with a river.", "Abra o painel de cenário e digite: floresta com rio."},
++              {"Scenario panel", "Painel de cenário"}, Check::Opened, 0, {"scenario_panel"}},
++             {{"Generate", "Gere"},
++              {"Press Generate, pick the variation you like and confirm it.", "Clique em Gerar, escolha a variação de que gostar e confirme."},
++              {"", ""}, Check::TilesChanged, 50, {}},
++             {{"Finish the edges", "Acabe as bordas"},
++              {"Smooth the ground edges or thin the decoration where it is too busy.", "Suavize as bordas do chão ou rareie a decoração onde estiver cheia demais."},
++              {"Smooth ground edges", "Suavizar bordas do chão"}, Check::Opened, 0, {"smooth_ground_edges", "thin_decoration"}},
++         }},
++        {"hunt", {"Your first hunt", "Sua primeira hunt"},
++         {"A cave hunt with monsters and a route.", "Uma hunt de caverna com monstros e uma rota."},
++         {
++             {{"Open a map", "Abra um mapa"}, {"Open the map the hunt goes in.", "Abra o mapa em que a hunt vai ficar."},
++              {"", ""}, Check::MapLoaded, 0, {}},
++             {{"Select the place", "Selecione o lugar"},
++              {"Select a box of about 30 x 30 tiles where the hunt goes.", "Selecione uma caixa de uns 30 x 30 tiles onde a hunt vai ficar."},
++              {"", ""}, Check::Selection, 400, {}},
++             {{"Make the cave", "Faça a caverna"},
++              {"Use Cave hunt or Generate here and confirm a layout.", "Use Hunt de caverna ou Gerar aqui e confirme um layout."},
++              {"Cave hunt", "Hunt de caverna"}, Check::TilesChanged, 200, {}},
++             {{"Add monsters", "Ponha monstros"},
++              {"Fill the selection with spawns for the hunt's level.", "Preencha a seleção com spawns para o nível da hunt."},
++              {"Fill with spawns", "Preencher com spawns"}, Check::Spawns, 3, {}},
++             {{"Check it", "Confira"},
++              {"Check reach: every tile a player should walk to must be reached.", "Verifique o alcance: todo tile em que o jogador deve andar precisa ser alcançado."},
++              {"Check reach", "Verificar alcance"}, Check::Opened, 0, {"check_reach", "safe_spots"}},
++             {{"Plan the route", "Planeje a rota"},
++              {"Plan the hunt route to see the loop and the experience an hour.", "Planeje a rota da hunt para ver o circuito e a experiência por hora."},
++              {"Plan hunt route", "Planejar rota da hunt"}, Check::Opened, 0, {"plan_hunt_route"}},
++         }},
++        {"city", {"Your first city", "Sua primeira cidade"},
++         {"A small town with a house and a health check.", "Uma cidade pequena com uma casa e uma verificação de saúde."},
++         {
++             {{"Open a map", "Abra um mapa"}, {"Open the map the city goes in.", "Abra o mapa em que a cidade vai ficar."},
++              {"", ""}, Check::MapLoaded, 0, {}},
++             {{"Select the land", "Selecione o terreno"},
++              {"Select a box of about 40 x 40 tiles.", "Selecione uma caixa de uns 40 x 40 tiles."},
++              {"", ""}, Check::Selection, 900, {}},
++             {{"Build the town", "Construa a cidade"},
++              {"Use the town builder: streets, a depot, a temple and shops.", "Use o construtor de cidades: ruas, depósito, templo e lojas."},
++              {"Town builder", "Construtor de cidade"}, Check::TilesChanged, 300, {}},
++             {{"Make a house", "Faça uma casa"},
++              {"Select a building's floor and make it a house.", "Selecione o piso de um prédio e transforme em casa."},
++              {"Make house", "Criar casa"}, Check::Houses, 1, {}},
++             {{"Check the town", "Verifique a cidade"},
++              {"Check towns: temple position, depot and the way in.", "Verificar cidades: posição do templo, depósito e a entrada."},
++              {"Check towns", "Verificar cidades"}, Check::Opened, 0, {"check_towns"}},
++             {{"Health score", "Nota de saúde"},
++              {"Open Map health and fix the top row for the most points.", "Abra Saúde do mapa e corrija a primeira linha para ganhar mais pontos."},
++              {"Map health", "Saúde do mapa"}, Check::Opened, 0, {"map_health"}},
++         }},
++    };
++    return t;
++}
++
++inline int tourIndex(const std::string &key)
++{
++    for (size_t i = 0; i < tours().size(); ++i)
++        if (key == tours()[i].key) return static_cast<int>(i);
++    return -1;
++}
++
++struct Facts {
++    bool mapLoaded = false;
++    long selection = 0;       // tiles selected
++    long tilesChanged = 0;    // since the map opened (the undo stack's count of changed tiles)
++    long spawns = 0;          // spawns on the map
++    long houses = 0;          // houses on the map
++    std::set<std::string> opened; // command keys triggered since the map opened
++};
++
++struct State {
++    int tour = -1;
++    int step = 0;
++    bool done = false;
++    Facts base;               // the facts when the step started
++};
++
++inline State start(int tour, int step, const Facts &now)
++{
++    State s;
++    if (tour < 0 || tour >= static_cast<int>(tours().size())) return s;
++    s.tour = tour;
++    s.step = std::clamp(step, 0, static_cast<int>(tours()[static_cast<size_t>(tour)].steps.size()) - 1);
++    s.base = now;
++    return s;
++}
++
++// whether the current step is done by the facts (a Next step never is: the button ticks it)
++inline bool met(const State &s, const Facts &now)
++{
++    if (s.tour < 0 || s.done) return false;
++    const Step &st = tours()[static_cast<size_t>(s.tour)].steps[static_cast<size_t>(s.step)];
++    switch (st.check) {
++    case Check::Next: return false;
++    case Check::MapLoaded: return now.mapLoaded;
++    case Check::Selection: return now.mapLoaded && now.selection >= st.amount;
++    case Check::Opened:
++        for (const std::string &k : st.keys)
++            if (now.opened.count(k) && !s.base.opened.count(k)) return true;
++        return false;
++    case Check::TilesChanged: return now.tilesChanged - s.base.tilesChanged >= st.amount;
++    case Check::Spawns: return now.spawns - s.base.spawns >= st.amount;
++    case Check::Houses: return now.houses - s.base.houses >= st.amount;
++    }
++    return false;
++}
++
++// to the next step (or done after the last); the new step's facts start now
++inline void next(State &s, const Facts &now)
++{
++    if (s.tour < 0 || s.done) return;
++    const int n = static_cast<int>(tours()[static_cast<size_t>(s.tour)].steps.size());
++    if (s.step + 1 >= n) {
++        s.done = true;
++        return;
++    }
++    ++s.step;
++    s.base = now;
++}
++
++inline void back(State &s, const Facts &now)
++{
++    if (s.tour < 0) return;
++    s.done = false;
++    s.step = std::max(0, s.step - 1);
++    s.base = now;
++    // a step that only needs the map (or a selection) open is met again at once; going back is to read it again
++}
++
++// a tick of the editor: moves on while the current step is met (a step met at its start moves on too, once);
++// true when the step changed
++inline bool update(State &s, const Facts &now)
++{
++    bool moved = false;
++    for (int guard = 0; guard < 16 && met(s, now); ++guard) {
++        next(s, now);
++        moved = true;
++    }
++    return moved;
++}
++
++// ------------------------------------------------------------------ progress text "forest:3;hunt:done"
++
++inline std::map<std::string, int> parseProgress(const std::string &text)
++{
++    std::map<std::string, int> out; // step, or -1 for done
++    size_t i = 0;
++    while (i < text.size()) {
++        size_t e = text.find(';', i);
++        if (e == std::string::npos) e = text.size();
++        const std::string part = text.substr(i, e - i);
++        i = e + 1;
++        const size_t c = part.find(':');
++        if (c == std::string::npos) continue;
++        const std::string key = part.substr(0, c), v = part.substr(c + 1);
++        const int t = tourIndex(key);
++        if (t < 0) continue;
++        if (v == "done") {
++            out[key] = -1;
++            continue;
++        }
++        char *end = nullptr;
++        const long n = std::strtol(v.c_str(), &end, 10);
++        if (v.empty() || *end || n < 0 || n >= static_cast<long>(tours()[static_cast<size_t>(t)].steps.size())) continue;
++        out[key] = static_cast<int>(n);
++    }
++    return out;
++}
++
++inline std::string progressText(const std::map<std::string, int> &p)
++{
++    std::string out;
++    for (const Tour &t : tours()) {
++        const auto it = p.find(t.key);
++        if (it == p.end()) continue;
++        out += (out.empty() ? "" : ";") + std::string(t.key) + ":" + (it->second < 0 ? std::string("done") : std::to_string(it->second));
++    }
++    return out;
++}
++
++inline void record(std::map<std::string, int> &p, const State &s)
++{
++    if (s.tour < 0) return;
++    p[tours()[static_cast<size_t>(s.tour)].key] = s.done ? -1 : s.step;
++}
++
++// "Step 2 of 5" / "Passo 2 de 5"
++inline std::string stepCounter(const State &s, bool pt)
++{
++    if (s.tour < 0) return std::string();
++    const size_t n = tours()[static_cast<size_t>(s.tour)].steps.size();
++    if (s.done) return pt ? "Concluído" : "Done";
++    return (pt ? "Passo " : "Step ") + std::to_string(s.step + 1) + (pt ? " de " : " of ") + std::to_string(n);
++}
++
++inline const std::vector<std::pair<const char *, Label>> &texts()
++{
++    static const std::vector<std::pair<const char *, Label>> t = {
++        {"title", {"Guided tours", "Tours guiados"}},
++        {"start", {"Start", "Começar"}},
++        {"resume", {"Resume", "Continuar"}},
++        {"restart", {"Start over", "Recomeçar"}},
++        {"next", {"Next", "Próximo"}},
++        {"back", {"Back", "Voltar"}},
++        {"showMe", {"Show me", "Mostrar"}},
++        {"quit", {"Leave the tour", "Sair do tour"}},
++        {"finished", {"Well done. The tour is complete.", "Muito bem. O tour está completo."}},
++        {"close", {"Close", "Fechar"}},
++    };
++    return t;
++}
++
++inline std::string text(const std::string &key, bool pt)
++{
++    for (const auto &kv : texts())
++        if (key == kv.first) return pick(kv.second, pt);
++    return key;
++}
++
++} // namespace cinders_tour
++
++#endif
+diff --git a/editor/core/cindersunmapped.h b/editor/core/cindersunmapped.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindersunmapped.h
+@@ -0,0 +1,398 @@
++// Unmapped item families of the map editor (Cinders of Chaos, O959 #36, patch 0330): the items of the client data that
++// no brush and no palette uses, grouped by how they look, offered as draft brushes.
++//
++//  - The looks are the O838 look facts (mapeditor/tools/group_by_look.py): per item an exact key (the drawn picture's
++//    digest), a 128-bit perceptual hash, a 64-bin colour histogram and the footprint in tiles. The panel reads them
++//    from that tool's look_groups.csv (group, size, client id, server id, name, footprint, bits, hist: the groups made
++//    there) with readLookGroupsCsv(), or the Qt side hands in the facts and group() runs the same leader rule: items in
++//    id order, an item joins the first group whose leader has the same footprint, is within kGroupBits of the hash and
++//    kGroupHist of the histogram, else it leads a new group. The same items give the same groups.
++//  - unmapped(): only items that are in no brush and on no palette (the `used` set), not a creature corpse or a
++//    container the editor never paints (`skip`), and that have a look.
++//  - draft(): a group of 2+ items, or one item alone when singles are asked, becomes a draft brush of the editor's
++//    brushes.json: a ground brush when every item is a ground (all items at an equal weight), else a doodad brush
++//    (singles at an equal weight). Its name is the words the items' names share ("Stone Pillar" from "stone pillar" and
++//    "broken stone pillar"), else the leader's name, else "Family N". Nothing is written until the user takes a
++//    draft; then the Qt side gives it to BrushStore like the auto brushes of patch 0054.
++//
++// Header only, plain C++17 on cindersjson.h, no Qt. Tested by mapeditor/tools/unmapped_core_test.cpp.
++#ifndef CINDERS_UNMAPPED_H
++#define CINDERS_UNMAPPED_H
++
++#include "cindersjson.h"
++
++#include <algorithm>
++#include <array>
++#include <cctype>
++#include <cmath>
++#include <cstdint>
++#include <cstdlib>
++#include <map>
++#include <set>
++#include <string>
++#include <vector>
++
++namespace cinders_unmapped {
++
++namespace J = cinders_json;
++
++constexpr int kGroupBits = 24;      // group_by_look.py --group-bits
++constexpr double kGroupHist = 0.30; // group_by_look.py --group-hist
++constexpr size_t kMaxGroupItems = 64; // items of one draft (a huge flat group is cut, the rest stays listed)
++
++struct Look {
++    int serverId = 0;
++    int clientId = 0;
++    std::string name;
++    int w = 1, h = 1;                // footprint in tiles
++    std::string exactKey;            // the picture's digest; "" for an empty look
++    uint64_t hashHi = 0, hashLo = 0; // the 128-bit perceptual hash
++    std::array<float, 64> hist{};    // colour histogram, sums to 1
++    bool ground = false;
++    bool skip = false;               // never offered (a corpse, a container, a creature look)
++};
++
++struct Group {
++    int id = 0;                  // 1.. in order of the leader's id
++    std::vector<int> members;    // indexes into the looks, leader first
++    int leader() const { return members.empty() ? -1 : members.front(); }
++};
++
++inline int popcount64(uint64_t v)
++{
++    int n = 0;
++    while (v) {
++        v &= v - 1;
++        ++n;
++    }
++    return n;
++}
++
++inline int bits(const Look &a, const Look &b) { return popcount64(a.hashHi ^ b.hashHi) + popcount64(a.hashLo ^ b.hashLo); }
++
++inline double histDistance(const Look &a, const Look &b)
++{
++    double s = 0;
++    for (size_t i = 0; i < a.hist.size(); ++i) s += std::fabs(static_cast<double>(a.hist[i]) - b.hist[i]);
++    return s / 2.0;
++}
++
++// the looks no brush or palette uses, with a look and not skipped, in server id order
++inline std::vector<Look> unmapped(const std::vector<Look> &all, const std::set<int> &used)
++{
++    std::vector<Look> out;
++    for (const Look &l : all)
++        if (!l.skip && !l.exactKey.empty() && l.serverId > 0 && !used.count(l.serverId)) out.push_back(l);
++    std::sort(out.begin(), out.end(), [](const Look &a, const Look &b) { return a.serverId < b.serverId; });
++    out.erase(std::unique(out.begin(), out.end(), [](const Look &a, const Look &b) { return a.serverId == b.serverId; }), out.end());
++    return out;
++}
++
++// the leader rule of group_by_look.py on looks in server id order; an exact twin always joins its first copy's group
++inline std::vector<Group> group(const std::vector<Look> &looks, int maxBits = kGroupBits, double maxHist = kGroupHist)
++{
++    std::vector<Group> groups;
++    std::map<std::string, size_t> byKey;
++    for (size_t i = 0; i < looks.size(); ++i) {
++        const Look &l = looks[i];
++        const auto twin = byKey.find(l.exactKey);
++        if (twin != byKey.end()) {
++            groups[twin->second].members.push_back(static_cast<int>(i));
++            continue;
++        }
++        bool joined = false;
++        for (size_t g = 0; g < groups.size(); ++g) {
++            const Look &lead = looks[static_cast<size_t>(groups[g].leader())];
++            if (lead.w != l.w || lead.h != l.h) continue;
++            if (bits(lead, l) > maxBits || histDistance(lead, l) > maxHist) continue;
++            groups[g].members.push_back(static_cast<int>(i));
++            byKey[l.exactKey] = g;
++            joined = true;
++            break;
++        }
++        if (joined) continue;
++        Group g;
++        g.id = static_cast<int>(groups.size()) + 1;
++        g.members.push_back(static_cast<int>(i));
++        byKey[l.exactKey] = groups.size();
++        groups.push_back(g);
++    }
++    return groups;
++}
++
++// ------------------------------------------------------------------ look_groups.csv of the O838 tool
++
++struct CsvRow {
++    int group = 0, clientId = 0, serverId = 0;
++    std::string name, footprint;
++};
++
++inline std::vector<std::string> csvFields(const std::string &line)
++{
++    std::vector<std::string> out(1);
++    bool quoted = false;
++    for (size_t i = 0; i < line.size(); ++i) {
++        const char c = line[i];
++        if (quoted) {
++            if (c == '"' && i + 1 < line.size() && line[i + 1] == '"') {
++                out.back() += '"';
++                ++i;
++            } else if (c == '"') quoted = false;
++            else out.back() += c;
++        } else if (c == '"') quoted = true;
++        else if (c == ',') out.emplace_back();
++        else if (c != '\r') out.back() += c;
++    }
++    return out;
++}
++
++// the rows of look_groups.csv (header: group,size,client id,server id,name,footprint,bits,hist); rows with a bad
++// number are skipped and counted
++inline std::vector<CsvRow> readLookGroupsCsv(const std::string &text, long *skipped = nullptr)
++{
++    std::vector<CsvRow> rows;
++    long bad = 0;
++    size_t start = 0;
++    bool header = true;
++    while (start <= text.size()) {
++        size_t end = text.find('\n', start);
++        if (end == std::string::npos) end = text.size();
++        const std::string line = text.substr(start, end - start);
++        start = end + 1;
++        if (line.empty() || line == "\r") {
++            if (end == text.size()) break;
++            continue;
++        }
++        const std::vector<std::string> f = csvFields(line);
++        if (header) {
++            header = false;
++            if (!f.empty() && f[0] == "group") continue;
++        }
++        if (f.size() < 6) {
++            ++bad;
++            continue;
++        }
++        CsvRow r;
++        char *e1 = nullptr, *e2 = nullptr, *e3 = nullptr;
++        r.group = static_cast<int>(std::strtol(f[0].c_str(), &e1, 10));
++        r.clientId = static_cast<int>(std::strtol(f[2].c_str(), &e2, 10));
++        r.serverId = static_cast<int>(std::strtol(f[3].c_str(), &e3, 10));
++        if (f[0].empty() || f[3].empty() || *e1 || *e3 || r.group <= 0 || r.serverId <= 0) {
++            ++bad;
++            continue;
++        }
++        r.name = f[4];
++        r.footprint = f[5];
++        rows.push_back(r);
++        if (end == text.size()) break;
++    }
++    if (skipped) *skipped = bad;
++    return rows;
++}
++
++// groups from csv rows, keeping only the unmapped items (a group falls apart when brushes use some of its items);
++// `looks` gets one entry per kept row (name and footprint from the csv)
++inline std::vector<Group> groupsFromCsv(const std::vector<CsvRow> &rows, const std::set<int> &used,
++                                        const std::set<int> &grounds, std::vector<Look> &looks)
++{
++    looks.clear();
++    std::map<int, Group> byId;
++    std::set<int> seen;
++    for (const CsvRow &r : rows) {
++        if (used.count(r.serverId) || !seen.insert(r.serverId).second) continue;
++        Look l;
++        l.serverId = r.serverId;
++        l.clientId = r.clientId;
++        l.name = r.name;
++        const size_t x = r.footprint.find('x');
++        if (x != std::string::npos) {
++            l.w = std::max(1, std::atoi(r.footprint.substr(0, x).c_str()));
++            l.h = std::max(1, std::atoi(r.footprint.substr(x + 1).c_str()));
++        }
++        l.exactKey = "csv";
++        l.ground = grounds.count(r.serverId) > 0;
++        byId[r.group].members.push_back(static_cast<int>(looks.size()));
++        looks.push_back(l);
++    }
++    std::vector<Group> out;
++    for (auto &kv : byId) {
++        kv.second.id = static_cast<int>(out.size()) + 1;
++        out.push_back(kv.second);
++    }
++    return out;
++}
++
++// ------------------------------------------------------------------ drafts
++
++inline std::vector<std::string> words(const std::string &name)
++{
++    std::vector<std::string> out;
++    std::string cur;
++    for (char c : name) {
++        if (std::isalpha(static_cast<unsigned char>(c))) cur += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
++        else if (!cur.empty()) {
++            out.push_back(cur);
++            cur.clear();
++        }
++    }
++    if (!cur.empty()) out.push_back(cur);
++    return out;
++}
++
++// the words every named item of the group shares, in the order of the leader's name, each with a capital letter
++inline std::string familyName(const std::vector<Look> &looks, const Group &g)
++{
++    std::vector<std::string> lead;
++    std::vector<std::set<std::string>> others;
++    for (int m : g.members) {
++        const std::vector<std::string> w = words(looks[static_cast<size_t>(m)].name);
++        if (w.empty()) continue;
++        if (lead.empty()) lead = w;
++        else others.emplace_back(w.begin(), w.end());
++    }
++    std::string out;
++    for (const std::string &w : lead) {
++        if (w.size() < 2 || w == "the" || w == "of" || w == "a" || w == "an") continue;
++        bool all = true;
++        for (const auto &o : others)
++            if (!o.count(w)) all = false;
++        if (!all) continue;
++        std::string cap = w;
++        cap[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(cap[0])));
++        if (out.find(cap) != std::string::npos) continue;
++        out += (out.empty() ? "" : " ") + cap;
++    }
++    if (out.empty() && !lead.empty()) {
++        for (const std::string &w : lead) {
++            std::string cap = w;
++            cap[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(cap[0])));
++            out += (out.empty() ? "" : " ") + cap;
++        }
++    }
++    return out.empty() ? "Family " + std::to_string(g.id) : out;
++}
++
++struct Draft {
++    int group = 0;
++    std::string name;    // "Unmapped: " + family name
++    bool ground = false; // a ground brush, else a doodad brush
++    std::vector<int> ids;
++    int lookId = 0;
++    J::Value value;      // the brushes.json entry
++};
++
++inline J::Value weightedIds(const std::vector<int> &ids)
++{
++    J::Value a = J::Value::array();
++    for (int id : ids) a.push(J::pair(id, 1));
++    return a;
++}
++
++inline Draft draft(const std::vector<Look> &looks, const Group &g)
++{
++    Draft d;
++    d.group = g.id;
++    d.name = "Unmapped: " + familyName(looks, g);
++    bool allGround = !g.members.empty();
++    for (int m : g.members) {
++        const Look &l = looks[static_cast<size_t>(m)];
++        if (!l.ground) allGround = false;
++        if (d.ids.size() < kMaxGroupItems) d.ids.push_back(l.serverId);
++    }
++    d.ground = allGround;
++    d.lookId = d.ids.empty() ? 0 : d.ids.front();
++    J::Value v = J::Value::object();
++    if (d.ground) {
++        v.set("borders", J::Value::array());
++        v.set("friends", J::Value::array());
++        v.set("hate_friends", J::Value::boolean(false));
++        v.set("items", weightedIds(d.ids));
++        v.set("lookid", J::Value::number(d.lookId));
++        v.set("optional", J::Value::string(""));
++        v.set("solo_optional", J::Value::boolean(false));
++        v.set("zorder", J::Value::number(0));
++    } else {
++        v.set("lookid", J::Value::number(d.lookId));
++        J::Value alt = J::Value::object();
++        alt.set("singles", weightedIds(d.ids));
++        alt.set("composites", J::Value::array());
++        J::Value alts = J::Value::array();
++        alts.push(alt);
++        v.set("alternates", alts);
++    }
++    d.value = v;
++    return d;
++}
++
++// drafts of every group of at least minSize items, the biggest first, then by group id
++inline std::vector<Draft> drafts(const std::vector<Look> &looks, const std::vector<Group> &groups, size_t minSize = 2)
++{
++    std::vector<const Group *> keep;
++    for (const Group &g : groups)
++        if (g.members.size() >= std::max<size_t>(1, minSize)) keep.push_back(&g);
++    std::stable_sort(keep.begin(), keep.end(), [](const Group *a, const Group *b) {
++        if (a->members.size() != b->members.size()) return a->members.size() > b->members.size();
++        return a->id < b->id;
++    });
++    std::vector<Draft> out;
++    for (const Group *g : keep) out.push_back(draft(looks, *g));
++    return out;
++}
++
++// {"grounds": {name: ...}, "doodads": {name: ...}} of the drafts taken, names made unique with " 2", " 3"
++inline J::Value brushesJson(const std::vector<Draft> &taken)
++{
++    J::Value grounds = J::Value::object(), doodads = J::Value::object();
++    std::set<std::string> names;
++    for (const Draft &d : taken) {
++        std::string n = d.name;
++        for (int k = 2; names.count(n); ++k) n = d.name + " " + std::to_string(k);
++        names.insert(n);
++        (d.ground ? grounds : doodads).set(n, d.value);
++    }
++    J::Value root = J::Value::object();
++    root.set("grounds", grounds);
++    root.set("doodads", doodads);
++    return root;
++}
++
++// ------------------------------------------------------------------ words
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline const std::vector<std::pair<const char *, Label>> &texts()
++{
++    static const std::vector<std::pair<const char *, Label>> t = {
++        {"title", {"Unmapped item families", "Famílias de itens sem brush"}},
++        {"csv", {"Look groups file (look_groups.csv)...", "Arquivo de grupos por aparência (look_groups.csv)..."}},
++        {"scan", {"Scan", "Analisar"}},
++        {"singles", {"Also single items", "Também itens sozinhos"}},
++        {"take", {"Make draft brushes", "Criar brushes de rascunho"}},
++        {"ground", {"ground", "chão"}},
++        {"doodad", {"doodad", "doodad"}},
++        {"summary", {"%1 items no brush or palette uses, %2 families", "%1 itens que nenhum brush ou paleta usa, %2 famílias"}},
++        {"help", {"Groups come from the look groups of the local look tool. Drafts open in the brush editor; nothing is "
++                  "saved until you save there.",
++                  "Os grupos vêm dos grupos por aparência da ferramenta local. Os rascunhos abrem no editor de brushes; "
++                  "nada é salvo até você salvar lá."}},
++        {"close", {"Close", "Fechar"}},
++        {"no_csv", {"Cannot read the look groups file", "Não foi possível ler o arquivo de grupos"}},
++        {"cannot_write", {"Cannot write", "Não foi possível gravar"}},
++        {"written", {"%1 draft brushes written to %2.", "%1 brushes de rascunho gravados em %2."}},
++    };
++    return t;
++}
++
++inline std::string text(const std::string &key, bool pt)
++{
++    for (const auto &kv : texts())
++        if (key == kv.first) return pt ? kv.second.pt : kv.second.en;
++    return key;
++}
++
++} // namespace cinders_unmapped
++
++#endif
+diff --git a/editor/core/cinderswindmark.h b/editor/core/cinderswindmark.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderswindmark.h
+@@ -0,0 +1,206 @@
++// Wind marking brush of the map editor (Cinders of Chaos, O959 #75, patch 0330): the user says which items sway in the
++// wind of View polish (patch 0240) and which stand still, item by item on the map.
++//
++//  - Tools > Brushes > "Wind marks": a click on a tile marks its top item that is no ground as swaying; Ctrl+Click
++//    takes a mark off, and on an item that sways by its name (cinders_viewfx::classify) with no mark it marks it still.
++//    The mark is for that item id on that tile; the same item elsewhere keeps its own rule.
++//  - The marks live in the map's notes file (<map>.notes.json, patch 0084) under "wind": [{"x", "y", "z", "id",
++//    "sway"}], next to the notes: the notes reader of 0084 / 0210 skips the key, and carry() puts it back when the
++//    notes are written again. readMarks() skips a bad entry and counts it.
++//  - The wind sway reads mark(): 1 sways, 2 still, 0 the rule by name (cinders_viewfx::marked).
++//
++// Header only, plain C++17 on cindersjson.h, no Qt. Tested by mapeditor/tools/windmark_core_test.cpp.
++#ifndef CINDERS_WINDMARK_H
++#define CINDERS_WINDMARK_H
++
++#include "cindersjson.h"
++
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_windmark {
++
++namespace J = cinders_json;
++
++constexpr size_t kMaxMarks = 100000;
++enum Mark : int { None = 0, Sway = 1, Still = 2 };
++
++inline uint64_t key(int x, int y, int z, int id)
++{
++    return (uint64_t(uint16_t(id)) << 36) | (uint64_t(uint32_t(z) & 0xF) << 32) | (uint64_t(uint16_t(y)) << 16) | uint16_t(x);
++}
++
++inline bool validPos(int x, int y, int z) { return x >= 0 && x <= 65535 && y >= 0 && y <= 65535 && z >= 0 && z <= 15; }
++
++class Marks {
++public:
++    int at(int x, int y, int z, int id) const
++    {
++        if (m_marks.empty()) return None;
++        const auto it = m_marks.find(key(x, y, z, id));
++        return it == m_marks.end() ? None : it->second;
++    }
++    // false for a bad position or id, a full list, or no change
++    bool set(int x, int y, int z, int id, int mark)
++    {
++        if (!validPos(x, y, z) || id <= 0 || id > 65535) return false;
++        const uint64_t k = key(x, y, z, id);
++        if (mark == None) return m_marks.erase(k) > 0;
++        if (mark != Sway && mark != Still) return false;
++        const auto it = m_marks.find(k);
++        if (it != m_marks.end()) {
++            if (it->second == mark) return false;
++            it->second = mark;
++            return true;
++        }
++        if (m_marks.size() >= kMaxMarks) return false;
++        m_marks[k] = mark;
++        return true;
++    }
++    size_t size() const { return m_marks.size(); }
++    bool empty() const { return m_marks.empty(); }
++    void clear() { m_marks.clear(); }
++    // the marks in key order: x, y, z, id, mark
++    struct Entry {
++        int x, y, z, id, mark;
++    };
++    std::vector<Entry> entries() const
++    {
++        std::vector<Entry> out;
++        for (const auto &kv : m_marks)
++            out.push_back({int(kv.first & 0xFFFF), int((kv.first >> 16) & 0xFFFF), int((kv.first >> 32) & 0xF),
++                           int((kv.first >> 36) & 0xFFFF), kv.second});
++        return out;
++    }
++
++private:
++    std::map<uint64_t, int> m_marks;
++};
++
++// what a click of the brush makes of a tile's item: `swaysByName` the rule of 0240 for it, `ctrl` Ctrl held
++inline int clickResult(int current, bool swaysByName, bool ctrl)
++{
++    if (!ctrl) return Sway;
++    if (current != None) return None;
++    return swaysByName ? Still : None;
++}
++
++// the item a click marks: the top item of the tile that is no ground (the list bottom to top), -1 for none
++inline int pickItem(const std::vector<int> &ids, const std::vector<bool> &isGround)
++{
++    for (size_t i = ids.size(); i-- > 0;)
++        if (i >= isGround.size() || !isGround[i]) return static_cast<int>(i);
++    return -1;
++}
++
++inline J::Value marksValue(const Marks &m)
++{
++    J::Value a = J::Value::array();
++    for (const Marks::Entry &e : m.entries()) {
++        J::Value o = J::Value::object();
++        o.set("x", J::Value::number(e.x));
++        o.set("y", J::Value::number(e.y));
++        o.set("z", J::Value::number(e.z));
++        o.set("id", J::Value::number(e.id));
++        o.set("sway", J::Value::boolean(e.mark == Sway));
++        a.push(o);
++    }
++    return a;
++}
++
++inline bool whole(const J::Value &o, const char *k, int lo, int hi, int &out)
++{
++    const J::Value *v = o.get(k);
++    if (!v || !v->isNumber() || !std::isfinite(v->num) || v->num != std::floor(v->num) || v->num < lo || v->num > hi) return false;
++    out = static_cast<int>(v->num);
++    return true;
++}
++
++// the marks of a notes file's text; a file with no "wind" key has none; `skipped` counts bad entries
++inline Marks readMarks(const std::string &notesText, long *skipped = nullptr)
++{
++    Marks m;
++    long bad = 0;
++    J::Value root;
++    if (J::parse(notesText, root, nullptr) && root.isObject())
++        if (const J::Value *a = root.get("wind"))
++            if (a->isArray())
++                for (const J::Value &o : a->arr) {
++                    int x = 0, y = 0, z = 0, id = 0;
++                    const J::Value *s = o.isObject() ? o.get("sway") : nullptr;
++                    if (!o.isObject() || !whole(o, "x", 0, 65535, x) || !whole(o, "y", 0, 65535, y) || !whole(o, "z", 0, 15, z)
++                        || !whole(o, "id", 1, 65535, id) || !s || !s->isBool() || !m.set(x, y, z, id, s->b ? Sway : Still)) {
++                        ++bad;
++                        continue;
++                    }
++                }
++    if (skipped) *skipped = bad;
++    return m;
++}
++
++// the notes file's text with these marks under "wind" (an empty list takes the key away); every other key is kept as
++// it was. A text that is no JSON object (a new file) becomes {"version": 2, "notes": [], "wind": [...]}.
++inline std::string writeMarks(const std::string &notesText, const Marks &m)
++{
++    J::Value root;
++    if (!J::parse(notesText, root, nullptr) || !root.isObject()) {
++        root = J::Value::object();
++        root.set("version", J::Value::number(2));
++        root.set("notes", J::Value::array());
++    }
++    std::vector<std::pair<std::string, J::Value>> kept;
++    for (auto &kv : root.obj)
++        if (kv.first != "wind") kept.push_back(kv);
++    root.obj = kept;
++    if (!m.empty()) root.set("wind", marksValue(m));
++    return J::dump(root, 2) + "\n";
++}
++
++// the notes writer's fresh text with the "wind" key of the file before (the notes of 0084 / 0210 do not know it)
++inline std::string carry(const std::string &before, const std::string &fresh)
++{
++    J::Value old;
++    if (!J::parse(before, old, nullptr) || !old.isObject() || !old.get("wind")) return fresh;
++    J::Value now;
++    if (!J::parse(fresh, now, nullptr) || !now.isObject()) return fresh;
++    std::vector<std::pair<std::string, J::Value>> kept;
++    for (auto &kv : now.obj)
++        if (kv.first != "wind") kept.push_back(kv);
++    now.obj = kept;
++    now.set("wind", *old.get("wind"));
++    return J::dump(now, 2) + "\n";
++}
++
++struct Label {
++    const char *en;
++    const char *pt;
++};
++
++inline const std::vector<std::pair<const char *, Label>> &texts()
++{
++    static const std::vector<std::pair<const char *, Label>> t = {
++        {"brush", {"Wind marks", "Marcas de vento"}},
++        {"on", {"Wind marks: click marks an item that sways, Ctrl+Click erases",
++                "Marcas de vento: clique marca um item que balança, Ctrl+Clique apaga"}},
++        {"marked", {"Sways in the wind", "Balança no vento"}},
++        {"still", {"Stands still", "Fica parado"}},
++        {"cleared", {"Mark taken off", "Marca retirada"}},
++        {"nothing", {"No item to mark here", "Nenhum item para marcar aqui"}},
++        {"count", {"%1 wind marks", "%1 marcas de vento"}},
++    };
++    return t;
++}
++
++inline std::string text(const std::string &key, bool pt)
++{
++    for (const auto &kv : texts())
++        if (key == kv.first) return pt ? kv.second.pt : kv.second.en;
++    return key;
++}
++
++} // namespace cinders_windmark
++
++#endif
