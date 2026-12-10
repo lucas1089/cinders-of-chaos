@@ -144,13 +144,13 @@ function ChaosTheme.ornamentOverhang(rect, root, inset)
 end
 
 -- The height a window can have on this screen before client_chaos_screenfit makes it lower (its WindowFitLogic.targets:
--- MARGIN 4, CLEAR_MIN 480): between the menu bar and the hotbar when that keeps 480 rows (1280 x 720), else from the
+-- MARGIN 4, CLEAR_MIN 460): between the menu bar and the hotbar when that keeps 480 rows (1280 x 720), else from the
 -- menu bar to the screen bottom (960 x 540: 476). A desktop window of 960 x 540 does not take the $mobile rules (those
 -- are a phone's, g_app.isMobile), so a module that has a compact layout picks it by this number (UI tour 2026-12-10:
 -- the fixes written as $mobile rules never showed in the 960 x 540 stills). rootH the screen height, barBottom the menu
 -- bar's bottom edge, hudTop the hotbar's top edge (nil when there is none).
 ChaosTheme.ROOM_MARGIN = 4
-ChaosTheme.ROOM_CLEAR_MIN = 480
+ChaosTheme.ROOM_CLEAR_MIN = 460
 function ChaosTheme.windowRoom(rootH, barBottom, hudTop)
   local function num(v) return type(v) == 'number' and v == v and v ~= math.huge and v ~= -math.huge end
   if not num(rootH) or rootH <= 0 then return nil end

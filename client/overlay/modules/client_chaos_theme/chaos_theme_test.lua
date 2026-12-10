@@ -149,7 +149,7 @@ o = ChaosTheme.ornamentOverhang(nil, screen, 8)
 eq(o.right, 8, 'no rect: the style inset')
 
 -- the room a window has before client_chaos_screenfit makes it lower (its WindowFitLogic.targets, held equal here)
-eq(ChaosTheme.windowRoom(540, 56, 470), 476, '960 x 540: menu bar to the bottom (the hotbar room is under 480)')
+eq(ChaosTheme.windowRoom(540, 56, 470), 476, '960 x 540: menu bar to the bottom (the hotbar room is under 460)')
 eq(ChaosTheme.windowRoom(720, 56, 620), 556, '1280 x 720: menu bar to the hotbar')
 eq(ChaosTheme.windowRoom(720, 56, nil), 656, 'no hotbar: menu bar to the bottom')
 eq(ChaosTheme.windowRoom(540, nil, nil), 532, 'no menu bar: the whole screen less the margins')
