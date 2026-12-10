@@ -109,10 +109,20 @@ function V.build(state)
   state = tbl(state)
   local got, need, bonusNeed = int(state.got), int(state.need), int(state.bonusNeed)
   local chest, bonus = tbl(state.chest), tbl(state.bonus)
-  -- the head counts towards the next goal: the chest, then the bonus roll ("5 of 3" read as an error)
-  local goal = (got >= need and bonusNeed > 0) and bonusNeed or need
+  -- the head counts the activities the character has (state.open, the rows that are not locked) and names the next
+  -- goal: the chest, then the bonus roll. "0 of 4 done" over six rows read as an error (the 4 is the chest's need).
+  local open = int(state.open)
+  if open < 1 then open = math.max(need, bonusNeed, 1) end
+  local head
+  if got < need then
+    head = { '%d of %d activities done, the chest opens at %d', got, open, need }
+  elseif bonusNeed > 0 and got < bonusNeed then
+    head = { '%d of %d activities done, the bonus roll at %d', got, open, bonusNeed }
+  else
+    head = { '%d of %d activities done this week', got, open }
+  end
   local v = {
-    head = { '%d of %d activities done this week', got, math.max(goal, 1) },
+    head = head,
     ends = { 'The week ends in %s', V.plain(V.left(state.endsIn)) },
     rows = V.rows(state),
     chests = { 'Chests opened so far: %d', int(state.chests) },

@@ -425,7 +425,8 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Max tier reached"] = "Tier máximo alcançado",
   ["%d / %d XP to tier %d"] = "%d / %d XP para o tier %d",
   -- game_bestiary/bestiary.lua
-  ["Known %d / %d   Completed %d (%s)   Points %d   Rank: %s"] = "Conhecidos %d / %d   Completos %d (%s)   Pontos %d   Rank: %s",
+  ["Known %d / %d, %d completed (%s)"] = "Conhecidos %d / %d, %d completos (%s)",
+  ["Points %d   Rank: %s"] = "Pontos %d   Rank: %s",
   ["Bestiary points: %d from stages, %d from kill tasks."] = "Pontos de bestiário: %d dos estágios, %d das kill tasks.",
   ["Rank bonus: +%s experience from every monster."] = "Bônus do rank: +%s de experiência de todo monstro.",
   ["Next rank: %s at %d points."] = "Próximo rank: %s com %d pontos.",
@@ -3908,6 +3909,7 @@ ChaosLocaleStrings['pt-BR'] = {
   -- game_candlemarks while merged into Conquest Tokens (O871 phase 2, candlemarksview.lua TOKEN; "%d Conquest Tokens" is above)
   ["%d Conquest Tokens (paused)"] = "%d Conquest Tokens (pausado)",
   ["%d Conquest Tokens, next in %d min"] = "%d Conquest Tokens, próximos em %d min",
+  ["%d Tokens"] = "%d Tokens",
   ["Staff characters do not earn tokens for time online."] = "Personagens da equipe não ganham tokens por tempo online.",
   ["Your character is below the level that earns tokens for time online."] = "Seu personagem está abaixo do nível que ganha tokens por tempo online.",
   ["2 Conquest Tokens for every 30 minutes online, for this character. Click to open the shop."] = "2 Conquest Tokens a cada 30 minutos online, para este personagem. Clique para abrir a loja.",
@@ -5507,6 +5509,8 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Fight a world boss or an invasion."] = "Lute contra um chefe mundial ou uma invasão.",
   ["Finish a bounty contract."] = "Conclua um contrato de recompensa.",
   ["%d of %d activities done this week"] = "%d de %d atividades feitas nesta semana",
+  ["%d of %d activities done, the chest opens at %d"] = "%d de %d atividades feitas, o baú abre com %d",
+  ["%d of %d activities done, the bonus roll at %d"] = "%d de %d atividades feitas, o sorteio bônus com %d",
   ["Chests opened so far: %d"] = "Baús abertos até agora: %d",
   ["The chest is open: this week's reward is yours."] = "O baú está aberto: a recompensa desta semana é sua.",
   ["The chest opens at %d of %d activities."] = "O baú abre com %d de %d atividades.",

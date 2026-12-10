@@ -60,6 +60,7 @@ local function render()
     row.status:setText(text(t.status))
     row.status:setColor(t.color)
     row.reward:setText(text(t.reward))
+    row:setTooltip(text(t.reward))
   end
   window.sparks:setText(text(v.sparks))
   window.today:setText(text(v.today))

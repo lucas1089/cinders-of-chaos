@@ -31,19 +31,25 @@ local state = {
   bonus = { given = 0, lo = 800000, hi = 1200000 },
 }
 local v = V.build(state)
-eq(P(v.head), '2 of 3 activities done this week', 'head'); eq(P(v.ends), 'The week ends in 3 days', 'ends')
+eq(P(v.head), '2 of 5 activities done, the chest opens at 3', 'head: of the open activities, the chest goal named'); eq(P(v.ends), 'The week ends in 3 days', 'ends')
 eq(#v.rows, 4, 'rows'); eq(P(v.rows[1].status), 'Done', 'done'); eq(v.rows[1].color, V.DONE, 'done colour')
 eq(P(v.rows[2].status), 'Not yet', 'open'); eq(P(v.rows[3].status), 'Unlocks at level 1100', 'locked'); eq(v.rows[3].color, V.LOCKED, 'locked colour')
 eq(P(v.rows[4].name), 'weird', 'unknown activity named by its key')
 eq(P(v.chest), 'The chest opens at 3 of 5 activities.', 'chest line'); eq(P(v.reward), '1.5M gold, 4x Orb of Upheaval', 'reward line')
 eq(P(v.bonus), 'All 5 activities add a bonus roll: 800k to 1.2M gold or orbs.', 'bonus line'); eq(P(v.chests), 'Chests opened so far: 4', 'chests')
 state.got = 4
-eq(P(V.build(state).head), '4 of 5 activities done this week', 'past the chest: the head counts to the bonus roll')
+eq(P(V.build(state).head), '4 of 5 activities done, the bonus roll at 5', 'past the chest: the head names the bonus roll')
+state.got = 5
+eq(P(V.build(state).head), '5 of 5 activities done this week', 'all done')
+state.got = 4
 state.chest.given, state.bonus.given = 1, 1
 v = V.build(state)
 eq(v.chestColor, V.DONE, 'chest given'); eq(P(v.bonus), 'Bonus roll taken this week.', 'bonus given')
 state.bonusNeed = 0
 eq(V.build(state).bonusColor, V.LOCKED, 'no bonus at this level')
+-- the window of the UI tour: six open, four open the chest (weeklychest_config.lua need = 4)
+eq(P(V.build({ got = 0, need = 4, bonusNeed = 6, open = 6 }).head), '0 of 6 activities done, the chest opens at 4', 'six listed, four needed')
+eq(P(V.build({ got = 4, need = 4, bonusNeed = 0, open = 4 }).head), '4 of 4 activities done this week', 'no bonus roll at the level')
 -- junk never breaks it
 local j = V.build(nil)
 eq(#j.rows, 0, 'no state: no rows'); eq(P(j.head), '0 of 1 activities done this week', 'no state head')

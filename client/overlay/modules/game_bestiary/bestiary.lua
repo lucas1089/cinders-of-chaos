@@ -95,8 +95,10 @@ end
 local function updateHeader()
   if not window or not summary then return end
   local rank = type(summary.rank) == 'table' and summary.rank or {}
-  window.summaryLabel:setText(tr('Known %d / %d   Completed %d (%s)   Points %d   Rank: %s', num(summary.known),
-    num(summary.total), num(summary.completed), V.pctText(summary.percent), num(summary.points), tostring(rank.name or '')))
+  -- two lines right of the tabs: with the Nemesis and Album tabs one line ran left under the tabs
+  window.summaryLabel:setText(tr('Known %d / %d, %d completed (%s)', num(summary.known), num(summary.total),
+    num(summary.completed), V.pctText(summary.percent)) .. '\n' .. tr('Points %d   Rank: %s', num(summary.points),
+    tostring(rank.name or '')))
   local tip = tr('Bestiary points: %d from stages, %d from kill tasks.', num(summary.stagePoints), num(summary.taskPoints))
   if num(rank.exp) > 0 then
     tip = tip .. '\n' .. tr('Rank bonus: +%s experience from every monster.', V.pctText(rank.exp))

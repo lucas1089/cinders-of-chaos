@@ -139,5 +139,32 @@ eq(unique.name, 'Soulreaper', 'unique entry')
 eq(#V.list(D.tabs[5], 'soulreaper', { level = '130' }, D.shared), 1, 'unique by level')
 eq(#V.list(D.tabs[5], 'soulreaper', { level = '110' }, D.shared), 0, 'unique above the level')
 
+-- ---------------------------------------------------------------- filter widths (UI tour 2026-12-10)
+do
+  local mods
+  for _, tb in ipairs(D.tabs) do
+    for _, f in ipairs(tb.filters or {}) do if f.key == 'ilvl' then mods = tb end end
+  end
+  local w = V.filterWidths(mods.filters, 470, 6)
+  local sum = 0
+  for i, f in ipairs(mods.filters) do
+    sum = sum + w[i]
+    if f.key == 'ilvl' then
+      eq(w[i] >= V.FILTER_PAD + V.FILTER_CHAR * #'Item level 130 (T8)', true, 'the item level combo holds its longest option')
+    end
+  end
+  eq(sum + 6 * (#mods.filters - 1) <= 470, true, 'the combos fit the bar')
+  eq(w[1] < w[#mods.filters], true, 'a short filter takes less than the item level one')
+  local narrow = V.filterWidths(mods.filters, 300, 6)
+  sum = 0
+  for i = 1, #narrow do sum = sum + narrow[i] end
+  eq(sum + 6 * (#narrow - 1), 300, 'a narrow bar is shared out exactly')
+  local wide = V.filterWidths({ { options = { { '', 'Any' } } } }, 900, 6)
+  eq(wide[1], V.FILTER_MAX, 'never wider than the cap')
+  eq(#V.filterWidths({}, 400, 6), 0, 'no filters')
+  local pt = V.filterWidths({ { options = { { '', 'Qualquer nível' } } } }, 900, 6, function(s) return s end)
+  eq(pt[1] >= V.FILTER_PAD + V.FILTER_CHAR * 14, true, 'letters, not bytes')
+end
+
 print(string.format('codexview_test: %d checks, %d failed', n, fails))
 if fails > 0 then os.exit(1) end

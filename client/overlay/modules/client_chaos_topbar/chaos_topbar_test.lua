@@ -165,6 +165,13 @@ for _, k in ipairs(panel.kids) do if k.style == 'ChaosMenuButton' then eq(k.visi
 -- the kept API
 local avail = ChaosTopBar.available()
 eq(type(avail.system), 'table', 'available() still lists the categories')
+-- the sprite offset editor is a staff tool (UI tour 2026-12-10): never an entry of the players' System category
+for _, t in ipairs(avail.system) do eq(t ~= 'DAT Offset Studio', true, 'DAT Offset Studio is not a System entry') end
+local staffTab
+for _, hub in ipairs(ChaosTopBarTree.HUBS) do for _, tab in ipairs(hub.tabs) do
+  for _, c in ipairs(tab.cards) do if c == 'DAT Offset Studio' then staffTab = tab.id end end
+end end
+eq(staffTab, 'staff', 'its card sits on the Staff tab (admin entries only for staff)')
 eq(ChaosTopBar.open('system'), true, 'open(category) opens the hub of the category'); eq(ChaosTopBarHub.openId(), 'system', 'the System hub')
 ChaosTopBarHub.close()
 eq(ChaosTopBar.open('admin'), true, 'the admin id maps to the System hub'); ChaosTopBarHub.close()

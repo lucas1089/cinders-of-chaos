@@ -62,8 +62,10 @@ local function drawCounter()
     return
   end
   local c = V.counter(hud, now() - hudAt)
-  counter:setText(text(V.counterText(c)))
-  counter:setTooltip(text(V.counterTooltip(c)))
+  counter:setText(text(V.counterShort(c)))
+  local tips = {}
+  for _, part in ipairs(V.counterTips(c)) do tips[#tips + 1] = text(part) end
+  counter:setTooltip(table.concat(tips, '\n'))
   counter:setColor(c.earning and V.COLORS.gold or V.COLORS.dim)
   counter:show()
 end
@@ -75,7 +77,13 @@ local function placeCounter()
   if not parent then return end
   counter = g_ui.createWidget('CandlemarkCounter', parent)
   local bar = parent:getChildById('chaosMenuBar')
-  if bar then
+  local mobile = g_app and g_app.isMobile and g_app.isMobile() == true
+  if bar and mobile then
+    -- a phone: the minimap covers the space right of the bar, so the counter sits under the bar's left end
+    counter:addAnchor(AnchorTop, 'chaosMenuBar', AnchorBottom)
+    counter:addAnchor(AnchorLeft, 'chaosMenuBar', AnchorLeft)
+    counter:setMarginTop(4)
+  elseif bar then
     counter:addAnchor(AnchorLeft, 'chaosMenuBar', AnchorRight)
     counter:addAnchor(AnchorVerticalCenter, 'chaosMenuBar', AnchorVerticalCenter)
     counter:setMarginLeft(6)

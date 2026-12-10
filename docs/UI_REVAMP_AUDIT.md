@@ -266,7 +266,7 @@ Sizes are logical pixels. `fill` means anchored to its parent, `auto` means size
 | Performance (`chaosPerfWindow`) | client_chaos_perf | System > Developer > Performance; Ctrl+Alt+F9 | 380x330 | no | ChaosWindow |
 | Credits (`creditsWindow`) | client_chaos_credits | System > Support > Credits | 620x560 | yes | ChaosMainWindow |
 | Administration (`adminWindow`) | game_admin | System > Staff; Ctrl+Shift+F12 | 900x620 | yes | ChaosWindow; AdminCategoryButton, own ChaosButton override |
-| Console, DAT Offset Studio | client_terminal (stub), base game_offsets | System > Developer | base | base | base |
+| Console, DAT Offset Studio | client_terminal (stub), base game_offsets | System > Developer (Console); System > Staff, staff only (DAT Offset Studio, 2026-12-10) | base | base | base |
 | Look and feel | client_chaos_theme skin menu, game_chaosuiscale, client_chaos_uifade | Options > Interface / Graphics | n/a | n/a | Lua only |
 
 ### 1.12 Look and style
