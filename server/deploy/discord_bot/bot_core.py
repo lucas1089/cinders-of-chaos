@@ -76,6 +76,7 @@ class Config:
         self.per_user_hour = kw.get('per_user_hour', 20)
         self.daily_hour = kw.get('daily_hour', 9)
         self.patch_auto = kw.get('patch_auto', 'publish')
+        self.site_url = kw.get('site_url', '')  # O951: the news page link and the logo of the patch notes post
 
     @property
     def db_path(self):
@@ -122,8 +123,12 @@ def load_config(env):
     if auto not in PATCH_AUTO_MODES:
         raise BotError('DISCORD_BOT_PATCH_AUTO deve ser preview, publish ou off')
 
+    site = str(env.get('DISCORD_BOT_SITE_URL', '')).strip().rstrip('/')
+    if site and not site_links(site)[0]:
+        raise BotError('DISCORD_BOT_SITE_URL deve ser o endereço https do site (ex.: https://www.seusite.com.br)')
+
     return Config(
-        patch_auto=auto,
+        patch_auto=auto, site_url=site,
         token=env['DISCORD_TOKEN'].strip(), api_key=env['ANTHROPIC_API_KEY'].strip(),
         owner_id=num('DISCORD_OWNER_ID'), bugs_channel_id=num('DISCORD_BUGS_CHANNEL_ID'),
         patch_channel_id=num('DISCORD_PATCH_CHANNEL_ID'), guild_id=num('DISCORD_GUILD_ID'),
@@ -1135,45 +1140,292 @@ def launcher_image_text(image):
 
 EMBED_COLOR = 0xC8963C
 
+# ---------------------------------------------------------------- the patch notes post (O951)
+# Owner 2026-12-10: "Nos Patch Notes do Discord, faça uma apresentação legal e mais fácil visualmente de ver o que
+# mudou." The post is a head card (title with the version, Destaques, intro, counts, the news page link, the logo) and
+# one card per section in its own colour (the client kit tokens, client_chaos_theme/kit_tokens.lua), section order new,
+# changes, balance, fixes. Numbers written "N (era M)" become "M → **N** ▲/▼". Discord limits: 10 embeds and 6000
+# characters a message, 4096 a description, 256 a title, 2048 a footer; a longer post goes out in several messages.
+# Without the Insert links permission the same post goes out as plain text messages of at most 2000 characters.
+POST_COLORS = {'head': 0xEC8233,      # accent
+               'new': 0xE3C04F,       # warning (gold)
+               'changes': 0x5C93D9,   # info
+               'balance': 0xB48CFF,   # tint.veiled
+               'fixes': 0x5FB35A}     # success
+POST_ORDER = ('new', 'changes', 'balance', 'fixes')
+POST_ICONS = {'new': '✦', 'changes': '↻', 'balance': '±', 'fixes': '✓'}
+POST_HEADINGS = {
+    'pt': {'new': 'Novidades', 'changes': 'Mudanças', 'balance': 'Equilíbrio', 'fixes': 'Correções'},
+    'en': {'new': 'New', 'changes': 'Changes', 'balance': 'Balance', 'fixes': 'Fixes'},
+}
+POST_WORDS = {
+    'pt': {'highlights': 'Destaques', 'full': 'Notas completas no site', 'more': 'cont.', 'patch': 'Patch',
+           'legend': '▲ subiu  ▼ desceu'},
+    'en': {'highlights': 'Highlights', 'full': 'Full notes on the site', 'more': 'cont.', 'patch': 'Patch',
+           'legend': '▲ went up  ▼ went down'},
+}
+NEWS_PATH = '/page?plugin=chaos&p=news'
+LOGO_PATH = '/layouts/chaos/assets/img/android-chrome-512x512.png'
+LIMIT_EMBEDS = 10
+LIMIT_MESSAGE = 6000
+LIMIT_DESC = 4096
+LIMIT_TITLE = 256
+LIMIT_FOOTER = 2048
+LIMIT_CONTENT = 2000
+DESC_BUDGET = 3900           # a section card's description (room under 4096)
+MESSAGE_BUDGET = 5800        # the characters of one message's embeds (room under 6000)
+BULLET_MAX = 240             # a bullet in Discord: whole sentences up to this, the full text is on the site
+HIGHLIGHTS_MAX = 3
 
-def render_embeds(notes, version, date):
-    """Discord embeds (as dicts) for the notes: field values stay within 1024 characters, an embed within 6000, a
-    message carries at most 10 embeds. Returns a list of embed dicts."""
-    head = {'title': clean_line('Patch %s: %s' % (version, notes['title']) if version else notes['title'], 250),
-            'color': EMBED_COLOR}
-    desc = notes['intro']
-    fields = []
-    for s in SECTIONS:
-        if not notes[s]:
+
+def site_links(site_url):
+    """(news page, logo) of the site's public https address, ('', '') without one."""
+    u = str(site_url or '').strip().rstrip('/')
+    if len(u) > 200 or not re.fullmatch(r'https://[A-Za-z0-9.-]+(:\d{1,5})?(/[A-Za-z0-9._~/-]*)?', u):
+        return '', ''
+    return u + NEWS_PATH, u + LOGO_PATH
+
+
+def _num(s):
+    """A number as the notes write it (4.121.000, 1,5, 4,121,000, 0.25) -> float, or None."""
+    s = s.strip()
+    if not re.fullmatch(r'\d[\d.,]*', s) or s[-1] in '.,':
+        return None
+    if '.' in s and ',' in s:
+        dec = '.' if s.rfind('.') > s.rfind(',') else ','
+        s = s.replace(',' if dec == '.' else '.', '').replace(',', '.')
+    else:
+        sep = '.' if '.' in s else (',' if ',' in s else '')
+        if sep and re.fullmatch(r'\d{1,3}(\%s\d{3})+' % sep, s):
+            s = s.replace(sep, '')
+        else:
+            s = s.replace(',', '.')
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+_WAS = re.compile(r'(?<![\w.,])(?P<new>\d(?:[\d.,]*\d)?)(?P<unit>\s?(?:%|s\b|x\b))?'
+                  r'(?P<gap>(?:\s+[^\s\d()]+){0,5}?)\s*\((?:era|eram|was|were)\s+'
+                  r'(?P<old>\d(?:[\d.,]*\d)?)(?P<ounit>\s?(?:%|s\b|x\b))?\)')
+
+
+def mark_changes(text):
+    """'4.121.000 (era 3.475.000)' -> '3.475.000 → **4.121.000** ▲' (▼ when the number went down; kept as it is when
+    equal or not a number). Up to five words between the number and '(era M)' stay after it: 'dá 2 de destreza (era 1)'
+    -> 'dá 1 → **2** ▲ de destreza'. Returns (text, ups, downs)."""
+    counts = [0, 0]
+
+    def one(m):
+        new, old = _num(m.group('new')), _num(m.group('old'))
+        if new is None or old is None or new == old:
+            return m.group(0)
+        unit = m.group('unit') or ''
+        ounit = m.group('ounit') or unit
+        up = new > old
+        counts[0 if up else 1] += 1
+        return '%s%s → **%s%s** %s%s' % (m.group('old'), ounit, m.group('new'), unit, '▲' if up else '▼',
+                                         m.group('gap') or '')
+
+    out = _WAS.sub(one, text)
+    return out, counts[0], counts[1]
+
+
+def short_text(text, limit=BULLET_MAX):
+    """Whole sentences up to `limit` characters; one longer sentence is cut at a word with '…'."""
+    text = re.sub(r'\s+', ' ', str(text)).strip()
+    if len(text) <= limit:
+        return text
+    cut = ''
+    for m in re.finditer(r'[.!?](?=\s|$)', text):
+        if m.end() > limit:
+            break
+        cut = text[:m.end()]
+    if cut:
+        return cut + ' …'
+    words = text[:limit - 2].rsplit(' ', 1)[0]
+    return words.rstrip(',;:') + ' …'
+
+
+def bullet_line(b):
+    """One bullet of a section card: '• **Lead.** text', every 'N (era M)' marked ▲ / ▼."""
+    text, _, _ = mark_changes(short_text(b['text']))
+    lead = b['lead'].rstrip('.') if b['lead'] else ''
+    return '• ' + ('**%s.** ' % lead if lead else '') + text
+
+
+def highlights(notes, n=HIGHLIGHTS_MAX):
+    """The 2-3 biggest items: the leads of 'new' first, then of 'balance', 'changes' and 'fixes' (bullets with no lead
+    are left out: they are details)."""
+    out = []
+    for s in ('new', 'balance', 'changes', 'fixes'):
+        for b in notes.get(s) or []:
+            lead = b['lead'].rstrip('.').strip()
+            if lead and lead not in out:
+                out.append(lead)
+            if len(out) >= n:
+                return out
+    return out
+
+
+def post_title(notes, version, lang='pt'):
+    t = ('%s %s: %s' % (POST_WORDS[lang]['patch'], version, notes['title'])) if version else notes['title']
+    return clean_line(t, LIMIT_TITLE - 6)
+
+
+def _chunks(lines, budget):
+    """lines joined into pieces of at most budget characters (a line longer than budget is cut)."""
+    out, cur = [], ''
+    for line in lines:
+        line = line[:budget]
+        if cur and len(cur) + 1 + len(line) > budget:
+            out.append(cur)
+            cur = line
+        else:
+            cur = cur + '\n' + line if cur else line
+    if cur:
+        out.append(cur)
+    return out
+
+
+def embed_size(e):
+    """The characters Discord counts toward the 6000 of a message."""
+    n = len(e.get('title', '')) + len(e.get('description', ''))
+    n += len((e.get('footer') or {}).get('text', '')) + len((e.get('author') or {}).get('name', ''))
+    n += sum(len(f['name']) + len(f['value']) for f in e.get('fields', []))
+    return n
+
+
+def date_label(date):
+    """'2026-12-09' -> '09/12/2026' (anything else as it came)."""
+    m = re.fullmatch(r'(\d{4})-(\d{2})-(\d{2})(?:-\d+)?', str(date or ''))
+    return '%s/%s/%s' % (m.group(3), m.group(2), m.group(1)) if m else clean_line(date, 40)
+
+
+def render_post(notes, version, date, site_url='', lang='pt'):
+    """The patch notes post for the patch notes channel: a list of messages, each {'content': '', 'embeds': [..]}
+    within Discord's limits (10 embeds, 6000 characters a message). The first embed is the head card."""
+    words = POST_WORDS[lang]
+    news, logo = site_links(site_url)
+    desc = []
+    hl = highlights(notes)
+    if len(hl) >= 2:
+        desc.append('**%s:** %s' % (words['highlights'], ' · '.join('**%s**' % h for h in hl)))
+    if notes.get('intro'):
+        desc.append(short_text(notes['intro'], 700))
+    counts = ['%s %s %d' % (POST_ICONS[s], POST_HEADINGS[lang][s], len(notes[s])) for s in POST_ORDER if notes.get(s)]
+    if counts:
+        desc.append('`' + '  ·  '.join(counts) + '`')
+    if news:
+        desc.append('[%s ↗](%s)' % (words['full'], news))
+    head = {'title': post_title(notes, version, lang), 'color': POST_COLORS['head']}
+    if desc:
+        head['description'] = '\n\n'.join(desc)[:LIMIT_DESC]
+    if news:
+        head['url'] = news
+    if logo:
+        head['thumbnail'] = {'url': logo}
+    cards = [head]
+    marked = False
+    for s in POST_ORDER:
+        if not notes.get(s):
             continue
-        chunk, size, part = [], 0, 0
-        for b in notes[s]:
-            line = '• ' + ('**%s.** ' % b['lead'].rstrip('.') if b['lead'] else '') + b['text']
-            line = line[:900]
-            if size + len(line) + 1 > 1000 and chunk:
-                fields.append({'name': HEADINGS['pt'][s] + (' (cont.)' if part else ''), 'value': '\n'.join(chunk),
-                               'inline': False})
-                chunk, size, part = [], 0, part + 1
-            chunk.append(line)
-            size += len(line) + 1
-        if chunk:
-            fields.append({'name': HEADINGS['pt'][s] + (' (cont.)' if part else ''), 'value': '\n'.join(chunk),
-                           'inline': False})
-    embeds, cur, total = [], dict(head, description=desc), len(head['title']) + len(desc)
-    cur['fields'] = []
-    for f in fields:
-        cost = len(f['name']) + len(f['value'])
-        if total + cost > 5500 or len(cur['fields']) >= 20:
-            embeds.append(cur)
-            cur, total = {'color': EMBED_COLOR, 'fields': []}, 0
-        cur['fields'].append(f)
-        total += cost
-    embeds.append(cur)
-    embeds = embeds[:10]
-    embeds[-1]['footer'] = {'text': date}
-    if not embeds[0].get('description'):
-        embeds[0].pop('description', None)
-    return embeds
+        lines = [bullet_line(b) for b in notes[s]]
+        marked = marked or any('▲' in ln or '▼' in ln for ln in lines)
+        name = '%s %s' % (POST_ICONS[s], POST_HEADINGS[lang][s])
+        for i, part in enumerate(_chunks(lines, DESC_BUDGET)):
+            cards.append({'title': name + (' (%s)' % words['more'] if i else ''), 'color': POST_COLORS[s],
+                          'description': part})
+    foot = date_label(date)
+    if marked:
+        foot += '  ·  ' + words['legend']
+    cards[-1]['footer'] = {'text': foot[:LIMIT_FOOTER]}
+    messages, cur, size = [], [], 0
+    for e in cards:
+        n = embed_size(e)
+        if cur and (len(cur) >= LIMIT_EMBEDS or size + n > MESSAGE_BUDGET):
+            messages.append({'content': '', 'embeds': cur})
+            cur, size = [], 0
+        cur.append(e)
+        size += n
+    messages.append({'content': '', 'embeds': cur})
+    return messages
+
+
+def render_plain(notes, version, date, site_url='', lang='pt'):
+    """The same post as plain text messages (no embeds: the bot lacks Insert links in the channel), each at most 2000
+    characters. The link is in <...> so Discord shows no preview card."""
+    words = POST_WORDS[lang]
+    news, _ = site_links(site_url)
+    out = ['## ' + post_title(notes, version, lang)]
+    hl = highlights(notes)
+    if len(hl) >= 2:
+        out.append('**%s:** %s' % (words['highlights'], ' · '.join('**%s**' % h for h in hl)))
+    if notes.get('intro'):
+        out.append(short_text(notes['intro'], 700))
+    for s in POST_ORDER:
+        if not notes.get(s):
+            continue
+        out.append('')
+        out.append('### %s %s' % (POST_ICONS[s], POST_HEADINGS[lang][s]))
+        out += [bullet_line(b) for b in notes[s]]
+    out.append('')
+    tail = '-# ' + date_label(date)
+    if news:
+        tail += '  ·  %s: <%s>' % (words['full'], news)
+    out.append(tail)
+    return split_message('\n'.join(out), limit=LIMIT_CONTENT - 50)
+
+
+def render_embeds(notes, version, date, site_url=''):
+    """Every embed of the post, in order (render_post without the message split)."""
+    return [e for m in render_post(notes, version, date, site_url) for e in m['embeds']]
+
+
+def parse_site_md(text):
+    """The notes of a data/patchnotes file (render_site_md's format, also the hand-written ones with wrapped bullet
+    lines and a 'Kind:' line), for the post preview (patch_preview.py). The intro is its first paragraph."""
+    names = {}
+    for table in (HEADINGS, POST_HEADINGS):
+        for lg in table:
+            for s, h in table[lg].items():
+                names[h.lower()] = s
+    n = {'title': '', 'intro': ''}
+    for s in SECTIONS:
+        n[s] = []
+    sec, intro, cur, in_sections = None, [], None, False
+    for raw in str(text).splitlines():
+        line = raw.rstrip()
+        if line.startswith('# ') and not n['title']:
+            n['title'] = line[2:].strip()
+            continue
+        if not in_sections and re.match(r'^(Date|Kind):', line):
+            continue
+        if line.startswith('## '):
+            in_sections = True
+            sec, cur = names.get(line[3:].strip().lower()), None
+            continue
+        if not in_sections:
+            intro.append(line)
+            continue
+        if sec is None:
+            continue
+        m = re.match(r'^\s*[-*]\s+(.*)$', line)
+        if m:
+            body = m.group(1)
+            lm = re.match(r'^\*\*(.+?)\*\*\s*(.*)$', body)
+            cur = {'lead': lm.group(1).rstrip('.') if lm else '', 'text': lm.group(2) if lm else body}
+            n[sec].append(cur)
+        elif line.strip() and cur is not None:
+            cur['text'] += ' ' + line.strip()
+        else:
+            cur = None
+    paras = [p for p in '\n'.join(intro).strip().split('\n\n') if p.strip()]
+    n['intro'] = paras[0].replace('\n', ' ').strip() if paras else ''
+    for s in SECTIONS:
+        n[s] = _bullets(n[s])
+    return normalize_notes_lang(n)
 
 
 def note_date(now_dt):

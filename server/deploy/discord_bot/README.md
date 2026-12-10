@@ -40,6 +40,26 @@ Regras de status. Um bug corrigido só volta para aberto ou confirmado. Duplicad
 
 No formulário do patch, escreva um item por linha. `Destaque :: texto` dá um destaque em negrito ao item.
 
+### Como o post aparece no canal (O951)
+
+Cada patch vira um cartão de abertura e um cartão por seção, cada um com a sua cor:
+
+- **Abertura** (laranja): o título com a versão, uma linha **Destaques** com os 2 ou 3 itens maiores, o primeiro parágrafo da
+  introdução, quantos itens cada seção tem e o link **Notas completas no site**, com o logo do jogo ao lado.
+- **✦ Novidades** (dourado), **↻ Mudanças** (azul), **± Equilíbrio** (lilás) e **✓ Correções** (verde): um item por linha, o
+  destaque em negrito. Um item longo mostra as primeiras frases e termina em "…"; o texto inteiro está no site.
+- Números escritos "4.121.000 (era 3.475.000)" aparecem como "3.475.000 → **4.121.000** ▲". ▲ é número que subiu, ▼ que desceu.
+- Um patch grande sai em várias mensagens seguidas, sempre dentro dos limites do Discord.
+- Sem a permissão Inserir Links no canal, o bot posta o mesmo conteúdo como texto simples.
+
+O link e o logo vêm do endereço do site. **Instalar ou atualizar** copia o endereço do ajuste do site (`CHAOS_SITE_URL`) uma vez.
+Para trocar: app Android, Comandos > Ações rápidas > Discord e pagamentos > Bot do Discord > Mais > **Endereço do site**, Salvar
+(precisa do APK novo: Config > Atualização do app). No desktop: Bot do Discord > Guardar ajuste, `DISCORD_BOT_SITE_URL`. Pelo
+terminal, só se o app não puder: `echo https://seusite | sudo $CTL discord-bot set DISCORD_BOT_SITE_URL`.
+
+Para ver o post sem o Discord, no repositório: `python3 -I server/deploy/discord_bot/patch_preview.py` (o patch note mais novo de
+`server/data/patchnotes`; `--json` mostra o que vai para o Discord, `--plain` o texto simples).
+
 ## 1. Criar o app no Discord
 
 1. Abra https://discord.com/developers/applications e clique em **New Application**. Dê um nome, por exemplo "Cinders Bugs".

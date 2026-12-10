@@ -1134,7 +1134,7 @@ BOTLOG=$(setting CHAOS_BOT_LOG /var/log/chaos/discord-bot.log)
 BOTPY=$(setting CHAOS_BOT_PYTHON python3)
 BOTUNIT=chaos-discordbot
 BOT_REQUIRED="DISCORD_TOKEN ANTHROPIC_API_KEY DISCORD_OWNER_ID DISCORD_BUGS_CHANNEL_ID DISCORD_PATCH_CHANNEL_ID"
-BOT_KEYS="$BOT_REQUIRED DISCORD_GUILD_ID DISCORD_ADMIN_ROLE_ID DISCORD_BOT_MODEL DISCORD_BOT_PATCH_AUTO"
+BOT_KEYS="$BOT_REQUIRED DISCORD_GUILD_ID DISCORD_ADMIN_ROLE_ID DISCORD_BOT_MODEL DISCORD_BOT_PATCH_AUTO DISCORD_BOT_SITE_URL"
 BOTSYNC=chaos-discordbot-sync
 # whether KEY has a non-empty value in the bot's env file (the value is never printed)
 bot_has() { grep -q -- "^$1=[^[:space:]]" "$BOTENV" 2>/dev/null; }
@@ -1149,6 +1149,7 @@ bot_value_ok() {
     ANTHROPIC_API_KEY) [[ $2 =~ ^sk-ant-[A-Za-z0-9_-]{20,300}$ ]] ;;
     DISCORD_BOT_MODEL) [[ $2 =~ ^[A-Za-z0-9._-]{3,60}$ ]] ;;
     DISCORD_BOT_PATCH_AUTO) [[ $2 =~ ^(preview|publish|off)$ ]] ;;
+    DISCORD_BOT_SITE_URL) [ ${#2} -le 200 ] && [[ $2 =~ ^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$ ]] ;;
     *) [[ $2 =~ ^[0-9]{5,25}$ ]] ;;
   esac
 }
@@ -4945,6 +4946,8 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         if [ -f "$BOTDATA/bugs.sqlite3" ]; then echo "db_bytes=$(stat -c %s "$BOTDATA/bugs.sqlite3" 2>/dev/null)"; else echo "db_bytes=0"; fi
         bauto=$(sed -n 's/^DISCORD_BOT_PATCH_AUTO=\(preview\|publish\|off\)[[:space:]]*$/\1/p' "$BOTENV" 2>/dev/null | head -n 1)
         echo "patch_auto=${bauto:-publish}"
+        bsite=$(sed -n 's#^DISCORD_BOT_SITE_URL=\(https://[A-Za-z0-9._~/:-]\{1,200\}\)[[:space:]]*$#\1#p' "$BOTENV" 2>/dev/null | head -n 1)
+        echo "site_url=$bsite"
         echo "sync_timer=$(systemctl is-active "$BOTSYNC.timer" 2>/dev/null | head -n 1 || true)"
         if [ -f "$BOTDATA/changes.json" ]; then echo "changes_file=$(date -u -r "$BOTDATA/changes.json" '+%F %H:%M UTC' 2>/dev/null)"; else echo "changes_file=missing"; fi
         echo "@log"
@@ -5002,6 +5005,20 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
           echo "settings file: created $BOTENV (mode 600)"
         fi
         chmod 0600 "$BOTENV"
+        # O951: the patch notes post links the site's news page and shows its logo; the address comes from the site
+        # settings once (CHAOS_SITE_URL of CHAOS_SITE_ENV, https, not the example placeholder); discord-bot set changes it
+        if ! bot_has DISCORD_BOT_SITE_URL; then
+          bsite=$(sed -n 's/^CHAOS_SITE_URL=\([^ #]*\).*/\1/p' "$(setting CHAOS_SITE_ENV /etc/chaos/site.env)" 2>/dev/null | tail -n 1)
+          bsite=${bsite%$'\r'}
+          bsite=${bsite%/}
+          if [ -n "$bsite" ] && [[ $bsite != *example.org* ]] && bot_value_ok DISCORD_BOT_SITE_URL "$bsite"; then
+            breal=$(readlink -m -- "$BOTENV")
+            { grep -v -- '^DISCORD_BOT_SITE_URL=' "$breal" || true; printf 'DISCORD_BOT_SITE_URL=%s\n' "$bsite"; } > "$breal.new" \
+              && chmod 0600 "$breal.new" && mv -f -- "$breal.new" "$breal" || die "cannot write $BOTENV"
+            bchanged=1
+            echo "site link: $bsite (from the site settings; the patch notes post links its news page)"
+          fi
+        fi
         btmp=$(mktemp) || die "mktemp failed"
         bot_unit_text > "$btmp" || { rm -f "$btmp"; die "cannot build the unit"; }
         if ! cmp -s "$btmp" "$SYSD/$BOTUNIT.service"; then
