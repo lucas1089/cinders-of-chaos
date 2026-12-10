@@ -4176,8 +4176,14 @@ jobs:
 
       - name: Dungeon banners render from the live pair (gen_dungeon_banners.py --check with the pair)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq luajit
+          # the apt mirror can answer an update with nothing (2026-12-10: "Unable to locate package luajit"): try three times
+          for i in 1 2 3; do
+            if sudo apt-get update -qq; then
+              if sudo apt-get install -y -qq luajit; then break; fi
+            fi
+            sleep 15
+          done
+          command -v luajit
           /tmp/fxenv/bin/python -I chaos/client/tools/gen_dungeon_banners.py --check \
               --dat "$RUNNER_TEMP/pair/Tibia.dat" --spr "$RUNNER_TEMP/pair/Tibia.spr"
 
