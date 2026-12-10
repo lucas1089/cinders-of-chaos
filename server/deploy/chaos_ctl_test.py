@@ -3944,6 +3944,25 @@ exit 0
                   and kvs(run('status')).get('patch_auto') == v, 'DISCORD_BOT_PATCH_AUTO ' + v)
         for bad in ('auto', 'Publish', 'publish now', 'on'):
             check(run('set', 'DISCORD_BOT_PATCH_AUTO', stdin=bad + '\n').returncode != 0, 'DISCORD_BOT_PATCH_AUTO refuses ' + bad)
+        # O950: the site address of the patch notes post, filled from the site settings by install, set by hand too
+        check(kvs(run('status')).get('site_url') == '', 'no site url yet')
+        senv = os.path.join(tmp, 'site.env')
+        with open(senv, 'w') as f:
+            f.write('CHAOS_SITE_URL=https://www.example.org   # PLACEHOLDER\n')
+        r = run('install', extra={'CHAOS_SITE_ENV': senv})
+        check(r.returncode == 0 and '\nDISCORD_BOT_SITE_URL=' not in '\n' + open(envf).read(), 'the placeholder is not copied: %r %r' % (r.stdout[-300:] + r.stderr[-300:], open(envf).read()[-300:]))
+        with open(senv, 'w') as f:
+            f.write('CHAOS_SITE_URL=https://www.cinders.example/\n')
+        r = run('install', extra={'CHAOS_SITE_ENV': senv})
+        check(r.returncode == 0 and 'site link: https://www.cinders.example' in r.stdout
+              and kvs(run('status')).get('site_url') == 'https://www.cinders.example', 'install copies the site url: ' + r.stdout)
+        check(oct(os.stat(envf).st_mode & 0o777) == '0o600' and 'DISCORD_TOKEN=' in open(envf).read(), 'env file kept, mode 600')
+        r = run('install', extra={'CHAOS_SITE_ENV': senv})
+        check('site link' not in r.stdout and ('\n' + open(envf).read()).count('\nDISCORD_BOT_SITE_URL=') == 1, 'copied once: %r %r' % (r.stdout[-300:] + r.stderr[-300:], open(envf).read()[-300:]))
+        check(run('set', 'DISCORD_BOT_SITE_URL', stdin='https://jogo.cinders.example\n').returncode == 0
+              and kvs(run('status')).get('site_url') == 'https://jogo.cinders.example', 'set the site url')
+        for bad in ('http://x.org', 'https://x.org/a b', 'https://x.org/?a=1', 'ftp://x'):
+            check(run('set', 'DISCORD_BOT_SITE_URL', stdin=bad + '\n').returncode != 0, 'DISCORD_BOT_SITE_URL refuses ' + bad)
         k = kvs(run('status'))
         check(k.get('changes_file', 'missing') != 'missing' and 'sync_timer' in k, 'status: changes file and sync timer')
         r = run('stop')

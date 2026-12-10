@@ -924,6 +924,8 @@ final class CommandsTab {
         keys.put("DISCORD_BUGS_CHANNEL_ID", "Id do canal de bugs");
         keys.put("DISCORD_PATCH_CHANNEL_ID", "Id do canal de patch notes");
         keys.put("DISCORD_GUILD_ID", "Id do servidor (comandos aparecem na hora)");
+        // O950: link e logo dos patch notes; Instalar já copia do ajuste do site, aqui só para trocar
+        keys.put("DISCORD_BOT_SITE_URL", "Endereço do site (https, link e logo dos patch notes)");
         final List<View> setup = new ArrayList<>(); // O798: install and the values go behind Mais
         setup.add(install);
         for (Map.Entry<String, String> e : keys.entrySet()) {
@@ -931,7 +933,9 @@ final class CommandsTab {
             final boolean secret = key.equals("DISCORD_TOKEN") || key.equals("ANTHROPIC_API_KEY");
             TextInputLayout f = ui.field(e.getValue(), "Cole o valor. Vazio + Salvar remove.", "",
                     secret ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
-                            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS : InputType.TYPE_CLASS_NUMBER);
+                            | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                            : key.equals("DISCORD_BOT_SITE_URL") ? InputType.TYPE_CLASS_TEXT
+                            | InputType.TYPE_TEXT_VARIATION_URI : InputType.TYPE_CLASS_NUMBER);
             final android.widget.EditText pe = f.getEditText();
             if (pe != null && secret) {
                 final String skey = "discordbot-" + key;

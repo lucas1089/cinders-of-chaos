@@ -53,12 +53,21 @@ class PatchSession:
                    d['summary'], auto=True)
 
 
+SITE_URL = ''  # O950: DISCORD_BOT_SITE_URL (main sets it): the news page link and the logo of the post
+
+
+def post_of(session):
+    """The post's messages (core.render_post): each {'content', 'embeds'} within Discord's limits."""
+    return core.render_post(session.pt, session.version, session.date, SITE_URL)
+
+
 def embeds_of(session):
-    return [discord.Embed.from_dict(e) for e in core.render_embeds(session.pt, session.version, session.date)]
+    """The first message of the post as discord.Embed objects (the preview shows it)."""
+    return [discord.Embed.from_dict(e) for e in post_of(session)[0]['embeds']]
 
 
 def preview_text(session, channel_id):
-    n = len(core.render_embeds(session.pt, session.version, session.date))
+    n = len(post_of(session))
     s = 'Prévia do patch. Vai para <#%d>. Bugs corrigidos incluídos: %d.' % (channel_id, len(session.bug_ids))
     if session.summary:
         s += ' ' + session.summary
@@ -98,7 +107,7 @@ class EditModal(discord.ui.Modal):
         if self.session.auto:
             self.bot.save_auto_pending(self.session)
         await interaction.response.edit_message(content=preview_text(self.session, self.bot.cfg.patch_channel_id),
-                                                embeds=embeds_of(self.session)[:1], view=self.view_)
+                                                embeds=embeds_of(self.session), view=self.view_)
 
 
 class PatchView(discord.ui.View):
@@ -164,7 +173,7 @@ class WriteModal(EditModal):
             return
         view = PatchView(self.bot, self.session)
         await interaction.response.send_message(preview_text(self.session, self.bot.cfg.patch_channel_id),
-                                                embeds=embeds_of(self.session)[:1], view=view, ephemeral=True)
+                                                embeds=embeds_of(self.session), view=view, ephemeral=True)
 
 
 class BugBot(discord.Client):
@@ -402,8 +411,17 @@ class BugBot(discord.Client):
     # ---- patch notes
     async def publish(self, s):
         ch = self.get_channel(self.cfg.patch_channel_id) or await self.fetch_channel(self.cfg.patch_channel_id)
-        for e in core.render_embeds(s.pt, s.version, s.date):
-            await ch.send(embed=discord.Embed.from_dict(e), allowed_mentions=NO_PINGS)
+        try:
+            can_embed = ch.permissions_for(ch.guild.me).embed_links
+        except Exception:
+            can_embed = True
+        if can_embed:
+            for m in post_of(s):
+                await ch.send(embeds=[discord.Embed.from_dict(e) for e in m['embeds']], allowed_mentions=NO_PINGS)
+        else:  # no Insert links in the channel: the same post as plain text (O950)
+            log.warning('patch channel: no embed_links permission, posting plain text')
+            for text in core.render_plain(s.pt, s.version, s.date, SITE_URL):
+                await ch.send(text, allowed_mentions=NO_PINGS, suppress_embeds=True)
         note = ''
         nid = ''
         try:
@@ -508,7 +526,7 @@ class BugBot(discord.Client):
         user = await self.fetch_user(self.cfg.owner_id)
         view = PatchView(self, s, persistent=True)
         text = 'Patch automático depois da atualização do servidor. ' + preview_text(s, self.cfg.patch_channel_id)
-        m = await user.send(text, embeds=embeds_of(s)[:1], view=view, allowed_mentions=NO_PINGS)
+        m = await user.send(text, embeds=embeds_of(s), view=view, allowed_mentions=NO_PINGS)
         s.message_id = m.id
         self.save_auto_pending(s)
         log.info('auto patch: preview %s sent to the owner (%d changes)', version, used)
@@ -629,7 +647,7 @@ def register_commands(bot):
                                                 ephemeral=True)
                 return
             s = bot.session_from(core.clean_line(versao, 40), notes, fixed, export, since, used, left)
-            await interaction.followup.send(preview_text(s, bot.cfg.patch_channel_id), embeds=embeds_of(s)[:1],
+            await interaction.followup.send(preview_text(s, bot.cfg.patch_channel_id), embeds=embeds_of(s),
                                             view=PatchView(bot, s), ephemeral=True)
         except Exception as e:
             await fail(interaction, e)
@@ -652,6 +670,8 @@ def main():
     except core.BotError as e:
         print('chaosbot: configuração incompleta: %s' % e, file=sys.stderr)
         return 2
+    global SITE_URL
+    SITE_URL = cfg.site_url
     import anthropic
     store = core.Store(cfg.db_path)
     claude = ClaudeClient(anthropic.AsyncAnthropic(api_key=cfg.api_key), cfg.model, cfg.fallbacks)

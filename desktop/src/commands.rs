@@ -316,6 +316,7 @@ const BOT_SET_P: &[Param] = &[
             "DISCORD_ADMIN_ROLE_ID",
             "DISCORD_BOT_MODEL",
             "DISCORD_BOT_PATCH_AUTO",
+            "DISCORD_BOT_SITE_URL",
         ],
     ),
     secret("value", "Valor (vazio remove)"),

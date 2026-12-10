@@ -37778,6 +37778,24 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
   `patchnotes_core.lua`) into `DISCORD_BOT_DATA_DIR/patchnotes`, never over an existing id. The bot has no write access to the game, so
   `chaos-ctl.sh discord-bot patchnotes` copies the new files into `SERVER/data/patchnotes` (the game lists it every 60 s at most).
   Commit them to `server/data/patchnotes` as well, or the next install does not have them.
+- **The post in the channel (O950).** Owner 2026-12-10: "Nos Patch Notes do Discord, faça uma apresentação legal e mais fácil
+  visualmente de ver o que mudou." `bot_core.render_post` makes a head card (title "Patch V: title", linked to the site's news page
+  `/page?plugin=chaos&p=news`; "Destaques": the first 2-3 leads of new, then balance, changes, fixes; the first paragraph of the
+  intro; a count per section; "Notas completas no site ↗"; the site's 512 px icon as thumbnail) and one card per section in its own
+  colour of the client kit tokens: ✦ Novidades (warning #e3c04f), ↻ Mudanças (info #5c93d9), ± Equilíbrio (tint.veiled #b48cff),
+  ✓ Correções (success #5fb35a), head accent #ec8233. A bullet is `• **Lead.** text`, cut to whole sentences of at most 240
+  characters (` …`; the full text is on the site). Every "N (era M)" / "N (was M)", with up to five words between, becomes
+  "M → **N** ▲" or "▼" (the arrow is the number's direction, not good or bad; the legend "▲ subiu ▼ desceu" goes in the footer);
+  pt-BR and English number forms (4.121.000, 1,5, 4,121,000) are read. Discord limits: a section card holds at most 3900
+  characters (more: "(cont.)" cards), a message at most 10 embeds and 5800 counted characters, so a long post goes out in several
+  messages; titles under 256. Without Insert links in the channel the bot posts `render_plain` (## and ### headings, the same
+  bullets, the link in `<...>`, pieces of at most 1950 characters, embeds suppressed). The previews of `/patch gerar`, `/patch
+  escrever` and the automatic DM show the first message whole. `DISCORD_BOT_SITE_URL` (https, optional) gives the link and the logo;
+  `discord-bot install` copies `CHAOS_SITE_URL` of the site settings into it once (not the example.org placeholder); `discord-bot
+  set DISCORD_BOT_SITE_URL` changes it (admin app: Bot do Discord > Mais > Endereço do site; desktop: Guardar ajuste). Preview
+  without Discord: `python3 -I server/deploy/discord_bot/patch_preview.py [FILE] [--version V] [--site-url URL] [--json | --plain]`
+  (the newest `server/data/patchnotes/*.pt-br.md` by default, `bot_core.parse_site_md`). Tests: `test_embeds` in `bot_core_test.py`
+  (limits at every split, marks, highlights, plain text, the preview script), `test_discord_bot` in `chaos_ctl_test.py`.
 - **Game changes (O385).** The bot cannot read the checkout, so `chaos-discordbot-sync.service` (root, oneshot, `chaos-discordbot-sync.timer`
   every 5 min; installed and started by `discord-bot install`) runs `discord_bot/changes_export.py sync`: `CHAOS_BOT_DATA/changes.json`
   (mode 640, owner of the data dir) from `git log --no-merges` of `CHAOS_REPO`, rewritten only when HEAD moved. It reuses

@@ -347,7 +347,9 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   virtualenv com as versões fixas e o `chaos-discordbot.service`; Salvar grava um valor em `/etc/chaos/discord-bot.env` (modo
   600): o token e a chave da API vão pela entrada do comando, nunca na linha de comando nem em log, e o app não os mostra de
   volta. Iniciar recusa com `config-missing` e os nomes que faltam. Levar patch notes ao jogo copia os arquivos novos para
-  `data/patchnotes`. Passo a passo para o dono: `server/deploy/discord_bot/README.md`. O app precisa ser recompilado para ter o cartão.
+  `data/patchnotes`. O campo Endereço do site (O950, `discord-bot set DISCORD_BOT_SITE_URL`) dá o link e o logo do post dos patch
+  notes; Instalar já copia do ajuste do site, o campo é só para trocar (precisa de um APK novo: Config > Atualização do app).
+  Passo a passo para o dono: `server/deploy/discord_bot/README.md`. O app precisa ser recompilado para ter o cartão.
 - **Pagamentos (doações)** (`pay-status`, `pay-set NOME`, `pay-test`, `pay-enable`, `pay-disable`, O413; aba Comandos >
   Ações rápidas > Discord e pagamentos > cartão Pagamentos (doações); no desktop, VPS e manutenção > Pagamentos (doações)): um campo por chave
   com Salvar (Access Token e assinatura do Mercado Pago, Client ID, Secret e Webhook ID do PayPal, endereço do site,
