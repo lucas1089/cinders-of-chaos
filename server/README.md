@@ -43546,6 +43546,12 @@ engine patch; client/BASE.md "Client packs", "The encrypted pair in the volumes 
 2.04 GB either way (it serves the volumes raw); only the release zips grow, by about 1.5 GB, since ciphertext does not
 compress. Without a key the build works as before, with a readable pair.
 
+Since O961 (client base patch 0248) `encrypt_pair.py` writes pair file format 2: each 64 KB chunk is deflated with zlib
+before it is encrypted, so the encrypted spr is about 0.34 GB instead of 1.64 GB, in the download and the zips alike.
+The server side does not change: src-patch 0098 sends the key, never reads the pair. The exe and the pair come from one
+package (an exe without 0248 refuses format 2; `--format 1` writes the old file). client/MANIFEST.md "Compressed pair
+chunks (O961)".
+
 **Passos do dono (pt-BR).** Ligar a criptografia das sprites numa release:
 1. Na sua máquina (não na VPS): `python3 -I client/tools/encrypt_pair.py keygen pair_N.key`, com N o par do client
    (`python3 -I server/tools/client_pair.py assets`). Guarde uma cópia fora da VPS e fora do repositório.

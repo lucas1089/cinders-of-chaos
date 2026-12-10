@@ -11309,3 +11309,29 @@ nil on a phone, so a phone keeps the style and its `$mobile` rules).
   season panel and the rewards podium need about 390 of the 336 rows left between the title and the buttons; its layout
   is `PLATE_960_NO`), Community (720 wide, 24 px more than the room right of the plate; 600 high with a week list that
   does not scroll). A compact layout of those would cut content.
+## Compressed pair chunks (O961)
+
+Owner 2026-12-10. The encrypted sprite pair (O827, read from the volumes since O904) is stored in pair file **format 2**:
+each 64 KB plaintext chunk is compressed with zlib level 6 before AES-256-GCM and kept raw when that is not shorter. A
+sample of random 64 KB chunks of pair 118 deflates to 0.209 at zlib 6, so the shipped spr falls from about 1.64 GB to
+about 0.34 GB, in the volumes, the launcher download and the release zips.
+
+- **Format** (`client/tools/encrypt_pair.py` docstring, `src/client/chaospairkey.h` of base patch `0248`): the 64-byte
+  header of O827 with version 2 (the release id of O828 stays in bytes 56..63); a chunk table, one u32 per chunk
+  (stored length in bits 0..30, bit 31 when deflated); a 16-byte table tag (AES-GCM of no bytes, nonce index 2^64 - 1,
+  additional data header || table); then each chunk's stored bytes and tag, its additional data the version 1 one plus
+  its table entry. A changed byte, length, flag or tag is refused at open or at that chunk's read.
+- **Tool:** `encrypt` and `encrypt-dir` write format 2 by default; `--format 1` writes the O827 file for an exe without
+  `0248`. `decrypt`, `verify`, `fingerprint` and `info` (which prints the format and the stored share) read both.
+  `pack_client.py --require-pair` and `pair_watermark.py read` take both.
+- **Client:** base patch `0248` teaches the `Reader` format 2: the table checked at open, one chunk read, decrypted and
+  inflated (`uncompress2` into its exact length) per read, four chunks cached as before, the compressed plaintext wiped.
+  Format 1 still opens. The exe and the pair must come from the same package: an exe without `0248` refuses a format 2
+  pair.
+- **Measured** here (synthetic only: no real pair on this machine): a 32 MB sample of 40% random and 60% sprite-like
+  64 KB blocks, stored in 0.374 of its plaintext (11 MB in 3 volumes), read through PhysFS 3.0.2 at about 735 MB/s with
+  the inflate (85 microseconds a 64 KB chunk with the read), peak RSS 8 MB.
+- **Tests:** `encrypt_pair_test.py`, `client/tools/chaospairkey_test.cpp` section 9, `pair_volume_physfs_test.cpp`
+  (format 2 and format 1 samples), `pair_chunks_patch_test.py`, `pack_client_test.py`, `pair_watermark_test.py`.
+- **Status:** done in code and tests; the next client package ships it. Not built into a client, not run on Windows or
+  Android.

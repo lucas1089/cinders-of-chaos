@@ -1233,7 +1233,7 @@ jobs:
           "$d/chaoswebsocket_test"
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaoswebsocket_test.cpp -o "$d/chaoswebsocket_asan"
           "$d/chaoswebsocket_asan"
-      - name: "Sprite pair key, chunked pair files and the login wrap (C++; header from base patch 0223 with 0227 applied, O827 / O828)"
+      - name: "Sprite pair key, chunked pair files and the login wrap (C++; header from base patch 0223 with 0227 and 0248 applied, O827 / O828 / O961)"
         if: env.CI_ALL == 'true'
         run: |
           d=$(mktemp -d)
@@ -1242,10 +1242,13 @@ jobs:
             client/base-patches/0223-server-held-pair-key.patch > "$d/src/client/chaospairkey.h"
           # O828: the key masked at rest, the release id, the chunk wipe (base patch 0227 changes only this header)
           patch -d "$d" -p1 --fuzz=0 -i "$PWD/client/base-patches/0227-pair-key-masked.patch"
-          g++ -std=c++17 -O1 -Wall -Wextra -I "$d/src/client" client/tools/chaospairkey_test.cpp -lcrypto -pthread -o "$d/chaospairkey_test"
+          # O961: format 2, zlib chunks and a chunk table (base patch 0248 changes only this header)
+          patch -d "$d" -p1 --fuzz=0 -i "$PWD/client/base-patches/0248-pair-chunk-compression.patch"
+          g++ -std=c++17 -O1 -Wall -Wextra -I "$d/src/client" client/tools/chaospairkey_test.cpp -lcrypto -lz -pthread -o "$d/chaospairkey_test"
           "$d/chaospairkey_test"
-          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d/src/client" client/tools/chaospairkey_test.cpp -lcrypto -pthread -o "$d/chaospairkey_asan"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d/src/client" client/tools/chaospairkey_test.cpp -lcrypto -lz -pthread -o "$d/chaospairkey_asan"
           "$d/chaospairkey_asan"
+          python3 -I client/tools/pair_chunks_patch_test.py
 
       - name: "Raising the cost of a memory dump: anti-debug verdict, process lock plan, patches 0225-0229 (C++ headers from base patches 0225 / 0226, O828)"
         if: env.CI_ALL == 'true'
@@ -2488,7 +2491,7 @@ jobs:
           python3 -I client/tools/update_things_patch_test.py
           rm -rf "$d"
 
-      - name: 'Encrypted sprite pair in the volumes (O904): the pair files of encrypt_pair.py stored in the chaos_things_NN.pack volumes, mounted from disk in the system PhysFS and read through the Reader of base patch 0223 with 0227 applied (whole and random reads, a wrong key, two threads, resident memory flat while 96 MB are read; also under ASan / UBSan)'
+      - name: 'Encrypted sprite pair in the volumes (O904): the pair files of encrypt_pair.py stored in the chaos_things_NN.pack volumes, mounted from disk in the system PhysFS and read through the Reader of base patch 0223 with 0227 and 0248 applied (format 2 zlib chunks of O961 and format 1; whole and random reads, a wrong key, two threads, resident memory flat while 96 MB are read; also under ASan / UBSan)'
         if: env.CI_ALL == 'true'
         run: |
           sudo apt-get install -y -qq libphysfs-dev
@@ -2496,11 +2499,14 @@ jobs:
           mkdir -p "$d/src/client"
           awk '/^\+\+\+ b\/src\/client\/chaospairkey\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' client/base-patches/0223-server-held-pair-key.patch > "$d/src/client/chaospairkey.h"
           patch -d "$d" -p1 --fuzz=0 -i "$PWD/client/base-patches/0227-pair-key-masked.patch"
+          patch -d "$d" -p1 --fuzz=0 -i "$PWD/client/base-patches/0248-pair-chunk-compression.patch"
           awk '/^\+\+\+ b\/src\/framework\/util\/chaosthings\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' client/base-patches/0240-things-volumes-from-disk.patch > "$d/src/client/chaosthings.h"
           python3 -I client/tools/pack_client_test.py --pair-sample "$d/s" 96
-          g++ -std=c++17 -O2 -Wall -Wextra -I "$d/src/client" client/tools/pair_volume_physfs_test.cpp -lphysfs -lcrypto -pthread -o "$d/t"
+          python3 -I client/tools/pack_client_test.py --pair-sample "$d/s1" 16 1
+          g++ -std=c++17 -O2 -Wall -Wextra -I "$d/src/client" client/tools/pair_volume_physfs_test.cpp -lphysfs -lcrypto -lz -pthread -o "$d/t"
           "$d/t" "$d/s"
-          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d/src/client" client/tools/pair_volume_physfs_test.cpp -lphysfs -lcrypto -pthread -o "$d/ta"
+          "$d/t" "$d/s1"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d/src/client" client/tools/pair_volume_physfs_test.cpp -lphysfs -lcrypto -lz -pthread -o "$d/ta"
           ASAN_OPTIONS=detect_leaks=0 "$d/ta" "$d/s" --no-rss
           rm -rf "$d"
 
@@ -2512,7 +2518,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/sprites/spr_shards_test.py
 
-      - name: Sprite pair encryption tool (O827; format vectors shared with base patch 0223 and src-patch 0098, encrypt-dir on synthetic shards)
+      - name: Sprite pair encryption tool (O827, O961 format 2; format vectors shared with base patches 0223 / 0248 and src-patch 0098, encrypt-dir on synthetic shards)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/encrypt_pair_test.py
 
