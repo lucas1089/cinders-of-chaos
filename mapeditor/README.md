@@ -2243,7 +2243,7 @@ Three patches, 0330-0332, eleven rows of the gap report. Every new entry is in t
 palette and the hotkey list, with its English and pt-BR label. Most of them open one dialog,
 `CindersBatchIDialog.qml`, on their own page.
 
-**Hunt presets (#23).** Tools > Hunts > "Hunt presets...". Select a hunt you like on any map and learn it: the
+**Hunt presets (#23).** Tools > Learn and auto > "Hunt presets..." (Tools > Hunts holds 18 entries). Select a hunt you like on any map and learn it: the
 walkable share, grounds, walls and decoration by share, monsters and spawns per 100 walkable tiles and a guessed
 biome. No position is kept. Presets are files of the user's settings folder; a pack of them can be shared. "Use"
 hands the preset to the spawn fill of patch 0062 on the selection. `cindershuntpreset.h`.

@@ -180,6 +180,8 @@ class MenuGroupsPatch(unittest.TestCase):
                 rows += [r for r in core_rows(added) if r[0] != 'Sep' and r[1] not in moved]
             if QML in parts:
                 labels.update(re.findall(r'menuBar\.mt\("(\w+)"\)', '\n'.join(parts[QML][1])))
+                # a label a later patch moves to another menu is removed there and added again: count it once
+                labels.subtract(re.findall(r'menuBar\.mt\("(\w+)"\)', '\n'.join(parts[QML][0])))
         keys = [r[1] for r in rows]
         base = {k for kind, k, *_ in self.rows}
         self.assertEqual(len(keys), len(set(keys)), 'keys unique')

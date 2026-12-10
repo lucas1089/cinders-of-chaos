@@ -1,69 +1,8 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Cinders of Chaos <noreply@cindersofchaos.com>
-Date: Thu, 10 Dec 2026 12:00:00 +0000
-Subject: [PATCH 1/1] Batch I tools in the editor
-
-The cores of patches 0330 and 0331 in the editor (O959). One panel,
-CindersBatchIDialog.qml, opens on the page of each menu entry; the menu
-rows are in English and pt-BR and in the command palette:
-
-- Tools > Check > "Map health score...": the score, a line a category
-  with what fixing it gains, the worst codes.
-- Tools > Hunts > "Load spawns from XML...": a spawn file at an offset,
-  preview, then one undo step; refusals listed.
-- Tools > Hunts > "Hunt presets...": learn a preset from the selection
-  (files in the app's config folder), preview or use it as a spawn fill
-  of the selection, delete.
-- Tools > Learn and auto > "Unmapped item families...": scan a
-  look_groups.csv, tick families, write draft brushes to
-  cinders/drafts/unmapped_brushes.json.
-- Tools > Learn and auto > "Story tour of the regions...": the regions
-  of <map>.regions.json visited with a box on the map and a caption.
-- View > Light > "Play view and torch check...": the box a player sees
-  round the selected tile, the dark tiles shaded, with a carried light.
-- Tools > Brushes > "Wind brush": a click marks the top item of a tile
-  as swaying, Ctrl+Click as still, a second click takes the mark away,
-  Esc ends; the marks go into <map>.notes.json under "wind" (the notes
-  writer keeps them) and the wind sway reads them.
-- View > View polish > "Replay last creation", a Random theme and a
-  screen shake strength in the View polish settings.
-- Tools > Settings > "Guided tours..." and "Background music..." (the
-  music plays when the build has Qt Multimedia, found as an optional
-  package; without it the list is kept and playback is off).
-- File > Co-op: "Make a watch link" when hosting (the link, copy,
-  slow mode, chat off, mute 10 min, kick, ban for each watcher) and a
-  watch link field when joining. The link names the host's own address:
-  for its network or its own server, nothing goes through an outside
-  service.
----
- CMakeLists.txt                                   |  17 ++
- cmake/QmlFiles.cmake                             |   2 +
- editor/core/cindersmenus.h                       |  10 +
- editor/core/hotkeysettings.cpp                   |  10 +
- editor/map/mapview.h                             |  35 +++
- editor/map/mapview_cindersbatchi.cpp             | 945 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
- editor/map/mapview_cinderscoop.cpp               |  88 +++++-
- editor/map/mapview_cindersnotes.cpp              |   4 +-
- editor/map/mapview_cindersviewfx.cpp             |  13 +-
- editor/map/mapview_input.cpp                     |   8 +
- editor/map/mapview_scenario.cpp                  |  45 ++-
- editor/qml/EditorScene.qml                       |  16 ++
- editor/qml/components/CindersCoopPanel.qml       |  93 ++++++-
- editor/qml/components/CindersViewPolishPanel.qml |  19 ++
- editor/qml/components/MainMenuBar.qml            | 140 ++++++++++
- editor/qml/components/MapWorkspace.qml           |   6 +
- editor/qml/controllers/AppSettings.qml           |   1 +
- editor/qml/dialogs/CindersBatchIDialog.qml       | 475 ++++++++++++++++++++++++++++++++
- editor/qml/tools/CindersBatchIDialogTool.qml     |  10 +
- 19 files changed, 1927 insertions(+), 10 deletions(-)
- create mode 100644 editor/map/mapview_cindersbatchi.cpp
- create mode 100644 editor/qml/dialogs/CindersBatchIDialog.qml
- create mode 100644 editor/qml/tools/CindersBatchIDialogTool.qml
-
 diff --git a/CMakeLists.txt b/CMakeLists.txt
+index f29b02b..e897d4b 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
-@@ -37,6 +37,8 @@
+@@ -37,6 +37,8 @@ set(CMAKE_AUTORCC ON)
  set(CMAKE_AUTOUIC ON)
  
  find_package(Qt6 6.10 COMPONENTS Core Gui Qml Quick ShaderTools Network Widgets Concurrent Sql REQUIRED)
@@ -72,18 +11,18 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  if(NOT TARGET Qt6::GuiPrivate)
      find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
  endif()
-@@ -248,6 +250,7 @@
+@@ -248,6 +250,7 @@ add_executable(DewralMapEditor
      editor/map/mapview_cinderstown.cpp
+     editor/map/mapview_cindersblueprint.cpp
+     editor/map/mapview_cindersblueprint_p.h
++    editor/map/mapview_cindersbatchi.cpp
      editor/map/mapview_cindersquest.cpp
      editor/map/mapview_cinderswaterfall.cpp
-+    editor/map/mapview_cindersbatchi.cpp
-     editor/map/mapview_cindersartisan.cpp
-     editor/map/mapview_cindersorganize.cpp
-     editor/map/mapview_cindersvariety.cpp
-@@ -344,6 +347,16 @@
-     editor/core/cindersdungeon.h
-     editor/core/cindersquestgen.h
-     editor/core/cinderswaterfall.h
+     editor/map/mapview_cinderssmartborder.cpp
+@@ -344,6 +347,16 @@ add_executable(DewralMapEditor
+     editor/core/cindersauditfix.h
+     editor/core/cinderslintfix.h
+     editor/core/cinderspaintmask.h
 +    editor/core/cindershealth.h
 +    editor/core/cindersspawnload.h
 +    editor/core/cindersunmapped.h
@@ -94,10 +33,10 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
 +    editor/core/cindersplaylist.h
 +    editor/core/cinderscoopwatch.h
 +    editor/core/cinderswindmark.h
-     editor/core/cindersartisan.h
-     editor/core/cindersorganize.h
-     editor/core/cindersvariety.h
-@@ -513,6 +526,10 @@
+     editor/core/cinderscoop.h
+     editor/core/cindersbeforeafter.h
+     editor/core/cinderssearch.h
+@@ -538,6 +551,10 @@ target_link_libraries(DewralMapEditor
          Qt6::Network
          Qt6::Concurrent
  )
@@ -109,28 +48,30 @@ diff --git a/CMakeLists.txt b/CMakeLists.txt
  include(CTest)
  if(BUILD_TESTING)
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 5009c28..50354a5 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
-@@ -123,6 +123,7 @@
+@@ -123,6 +123,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSmoothDialog.qml
      editor/qml/dialogs/CindersTownDialog.qml
+     editor/qml/dialogs/CindersBlueprintDialog.qml
++    editor/qml/dialogs/CindersBatchIDialog.qml
      editor/qml/dialogs/CindersQuestDialog.qml
      editor/qml/dialogs/CindersWaterfallDialog.qml
-+    editor/qml/dialogs/CindersBatchIDialog.qml
-     editor/qml/dialogs/CindersConceptSaveDialog.qml
-     editor/qml/dialogs/CindersOrganizeDialog.qml
-     editor/qml/dialogs/CindersBrushReplaceDialog.qml
-@@ -257,6 +258,7 @@
-     editor/qml/tools/CindersTownDialogTool.qml
-     editor/qml/tools/CindersQuestDialogTool.qml
-     editor/qml/tools/CindersWaterfallDialogTool.qml
+     editor/qml/dialogs/CindersHuntPatternDialog.qml
+@@ -257,6 +258,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSpawnEditDialogTool.qml
+     editor/qml/tools/CindersSpawnFillDialogTool.qml
+     editor/qml/tools/CindersSpawnGroupDialogTool.qml
 +    editor/qml/tools/CindersBatchIDialogTool.qml
-     editor/qml/tools/CindersConceptSaveDialogTool.qml
-     editor/qml/tools/CindersOrganizeDialogTool.qml
-     editor/qml/tools/CindersBrushReplaceDialogTool.qml
+     editor/qml/tools/CindersCreatureEditorDialogTool.qml
+     editor/qml/tools/CindersFloorSwapDialogTool.qml
+     editor/qml/tools/CindersDoodadGridDialogTool.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index a236882..0b57b55 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
-@@ -104,6 +104,7 @@
+@@ -104,6 +104,7 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "light_style_number", "light_strength_style", "Number only", "Só o número"},
          {Kind::Sep, "", "view_light", "", ""},
          {Kind::Item, "light_coverage", "view_light", "Show light coverage", "Mostrar cobertura de luz"},
@@ -138,7 +79,7 @@ diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
          {Kind::Menu, "light_coverage_target", "view_light", "Light coverage target", "Alvo de luz"},
          {Kind::Item, "light_target_20", "light_coverage_target", "20 %", "20 %"},
          {Kind::Item, "light_target_35", "light_coverage_target", "35 %", "35 %"},
-@@ -157,6 +158,7 @@
+@@ -157,6 +158,7 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "cinders_frame_time", "view_polish", "Frame time overlay", "Tempo de quadro na tela"},
          {Kind::Sep, "", "view_polish", "", ""},
          {Kind::Item, "cinders_view_polish", "view_polish", "View polish settings...", "Ajustes do acabamento..."},
@@ -146,7 +87,7 @@ diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
  
          // View > Status
          {Kind::Item, "show_fps", "view_status", "Show FPS", "Mostrar FPS"},
-@@ -207,6 +209,8 @@
+@@ -212,6 +214,8 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "auto_first_spawn", "tools_hunts", "Auto first spawn", "Spawn automático"},
          {Kind::Item, "check_reach", "tools_hunts", "Check Reach...", "Verificar alcance..."},
          {Kind::Item, "safe_spots", "tools_hunts", "Find safe spots and stuck spawns", "Achar safe spots e spawns presos"},
@@ -155,7 +96,7 @@ diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
  
          // Tools > Learn and auto
          {Kind::Item, "learn_from_map", "tools_learn", "Learn from Map...", "Aprender do mapa..."},
-@@ -222,6 +226,8 @@
+@@ -228,6 +232,8 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "fill_selection_example", "tools_learn", "Fill selection by example", "Preencher seleção pelo exemplo"},
          {Kind::Item, "auto_brushes", "tools_learn", "Auto brushes", "Brushes automáticos"},
          {Kind::Item, "auto_brush_grid", "tools_learn", "Auto brush grid...", "Grade de brushes automáticos..."},
@@ -164,7 +105,7 @@ diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
  
          // Tools > Brushes
          {Kind::Item, "water_brush", "tools_brushes", "River Brush", "Pincel de rio"},
-@@ -239,6 +245,7 @@
+@@ -249,6 +255,7 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "cinders_empty_only", "tools_brushes", "Place only on empty tiles", "Só em tiles vazios"},
          {Kind::Item, "borderize_on_paste", "tools_brushes", "Borderize on paste", "Bordas ao colar"},
          {Kind::Item, "borderize_visible", "tools_brushes", "Borderize visible area", "Bordas na área visível"},
@@ -172,10 +113,10 @@ diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
  
          // Tools > Selection
          {Kind::Item, "cinders_fill_enclosed", "tools_selection", "Fill enclosed area", "Preencher área fechada"},
-@@ -262,12 +269,15 @@
-         {Kind::Item, "compare_map_file", "tools_check", "Compare with another map file", "Comparar com outro mapa"},
+@@ -273,12 +280,15 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "portal_graph", "tools_check", "Teleports and stairs graph", "Grafo de teleports e escadas"},
          {Kind::Item, "check_towns", "tools_check", "Check towns", "Verificar cidades"},
+         {Kind::Item, "backup_history", "tools_check", "Backup history...", "Histórico de backups..."},
 +        {Kind::Item, "map_health", "tools_check", "Map health score...", "Nota de saúde do mapa..."},
  
          // Tools > Settings
@@ -189,9 +130,10 @@ diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
          {Kind::Menu, "menu_language", "tools_settings", "Menu language", "Idioma dos menus"},
          {Kind::Item, "menu_lang_en", "menu_language", "English", "English"},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index ed748d4..8b707c0 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
-@@ -99,6 +99,16 @@
+@@ -99,6 +99,16 @@ const Command commands[] = {
      {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
      {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
      {"waterfall_tool", "Waterfall", "Tools", "", "editor"},
@@ -205,21 +147,22 @@ diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
 +    {"replay_last_creation", "Replay Last Creation", "Tools", "", "editor"},
 +    {"guided_tours", "Guided Tours", "Tools", "", "editor"},
 +    {"music_playlist", "Background Music", "Tools", "", "editor"},
-     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
-     {"smooth_ground_edges", "Smooth Ground Edges", "Tools", "", "editor"},
-     {"light_area", "Light This Area", "Tools", "", "editor"},
+     {"hunt_layout_pattern", "Hunt Layout Pattern", "Tools", "", "editor"},
+     {"optional_border_picker", "Optional Border Picker", "Tools", "", "editor"},
+     {"smart_auto_border", "Smart Auto Border", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 71e46be..2f6534c 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -64,6 +64,7 @@
+@@ -64,6 +64,7 @@ namespace cinders_mapdiff { struct TileRec; }
  namespace cinders_highlight { struct Dot; struct Rule; struct Table; } // O936
  namespace cinders_beforeafter { struct Box; }
  struct CindersRuleState;
 +struct CindersBatchI; // O959, mapview_cindersbatchi.cpp
  struct CindersEditSave;
- struct CindersLinkAreas;
- struct CindersTeleRoomInput;
-@@ -121,6 +122,8 @@
+ namespace cinders_mapimport {
+ struct Plan;
+@@ -124,6 +125,8 @@ class MapView : public QQuickItem
      Q_PROPERTY(bool cindersWindSway READ cindersWindSway WRITE setCindersWindSway NOTIFY cindersViewChanged)
      Q_PROPERTY(int cindersWindStrength READ cindersWindStrength WRITE setCindersWindStrength NOTIFY cindersViewChanged)
      Q_PROPERTY(QString cindersRevealTheme READ cindersRevealTheme WRITE setCindersRevealTheme NOTIFY cindersViewChanged)
@@ -228,7 +171,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      Q_PROPERTY(bool cindersCreatureNames READ cindersCreatureNames WRITE setCindersCreatureNames NOTIFY cindersViewChanged)
      // Cinders of Chaos (O902): the tile card on hover (1), item labels on the ground (2), the selection's size (4)
      Q_PROPERTY(int cindersTileInfo READ cindersTileInfo WRITE setCindersTileInfo NOTIFY cindersViewChanged)
-@@ -599,6 +602,8 @@
+@@ -602,6 +605,8 @@ public:
      int cindersWindStrength() const { return m_cindersWindStrength; }
      void setCindersWindStrength(int strength);
      QString cindersRevealTheme() const { return m_cindersRevealTheme; }
@@ -237,10 +180,10 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      void setCindersRevealTheme(const QString &key);
      Q_INVOKABLE QString cindersViewFxText(const QString &key, const QString &lang) const;
      // the family of a tile's ground for the particle layer (0 none, then cinders_viewfx::Family)
-@@ -1171,6 +1176,22 @@
-     // floors from the selected lip tile at the top of a cliff, laid in one undo step
-     Q_INVOKABLE QVariantMap cindersWaterfallTexts(const QString &lang) const;
-     Q_INVOKABLE QVariantMap cindersWaterfallRun(const QVariantMap &options);
+@@ -1174,6 +1179,22 @@ public:
+     // Cinders of Chaos (O958, mapview_cinderssmartborder.cpp): Smart Auto Border (soft inward blends between natural
+     // grounds only, water, ice and town floors keep theirs; editor/core/cinderssmartborder.h) and the Optional Border
+     // Picker (the mountain and gravel sets of the brushes on a small island, 12 pieces set by click;
 +    // Cinders of Chaos (O959): batch I (mapview_cindersbatchi.cpp; cores of patch 0330): map health, load spawns,
 +    // unmapped families, hunt presets, story tour, play view, wind brush, replay last creation, guided tours, music
 +    Q_INVOKABLE QVariantMap cindersBatchITexts(const QString &page, const QString &lang) const;
@@ -257,10 +200,10 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
 +    Q_INVOKABLE QVariantMap cindersMusicRun(const QVariantMap &options);
 +    // the co-op watch link (O959, mapview_cinderscoop.cpp): a token for read-only watchers and their moderation
 +    Q_INVOKABLE QVariantMap cindersCoopWatch(const QVariantMap &options);
-     // Auto brush grid (O938, mapview_cindersdoodadgrid.cpp, editor/core/cindersdoodadgrid.h): the last auto brush
-     // scan as a sortable table with accept / reject per row and item weights edited in place
-     Q_INVOKABLE QVariantMap cindersDoodadGridTexts(const QString &lang) const;
-@@ -2177,6 +2198,7 @@
+     // editor/core/cindersoptborder.h)
+     Q_INVOKABLE QVariantMap cindersSmartBorderTexts() const;
+     Q_INVOKABLE QVariantList cindersSmartBorderGrounds();
+@@ -2267,6 +2288,7 @@ private:
      bool m_cindersBorderizePastePt = false;
      void cindersBorderizePaste(int px, int py);
      std::shared_ptr<CindersRuleState> m_cindersState;
@@ -268,7 +211,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      bool m_autoRulesWhilePainting = false;
      QString m_cindersStatus;
      bool m_cindersStrokeBox = false;
-@@ -2308,6 +2330,19 @@
+@@ -2407,6 +2429,19 @@ private:
      bool cindersZonePress(QMouseEvent *event);
      bool cindersMeasurePress(QMouseEvent *event);
      bool cindersMeasureKey(QKeyEvent *event);
@@ -290,6 +233,7 @@ diff --git a/editor/map/mapview.h b/editor/map/mapview.h
      QString cindersRoomsDir() const;
 diff --git a/editor/map/mapview_cindersbatchi.cpp b/editor/map/mapview_cindersbatchi.cpp
 new file mode 100644
+index 0000000..14c5b0a
 --- /dev/null
 +++ b/editor/map/mapview_cindersbatchi.cpp
 @@ -0,0 +1,945 @@
@@ -1239,9 +1183,10 @@ new file mode 100644
 +                       {QStringLiteral("note"), can ? QString() : q8(cpl::text("no_player", pt))}};
 +}
 diff --git a/editor/map/mapview_cinderscoop.cpp b/editor/map/mapview_cinderscoop.cpp
+index a09a6f7..2b2599a 100644
 --- a/editor/map/mapview_cinderscoop.cpp
 +++ b/editor/map/mapview_cinderscoop.cpp
-@@ -83,6 +83,7 @@
+@@ -83,6 +83,7 @@ struct CindersCoopState {
      QVariantList chat;
      QString line;
      QString note; // the last thing that happened, under the line
@@ -1249,7 +1194,7 @@ diff --git a/editor/map/mapview_cinderscoop.cpp b/editor/map/mapview_cinderscoop
      std::vector<QMetaObject::Connection> links;
      std::optional<QTemporaryDir> mapDir;
  };
-@@ -213,12 +214,20 @@
+@@ -213,12 +214,20 @@ QVariantMap MapView::cindersCoopHost(const QVariantMap &options)
      const int port = options.value(QStringLiteral("port"), static_cast<int>(cco::kDefaultPort)).toInt();
      if (port < 1024 || port > 65535) return fail("badConfig");
      cfg.port = static_cast<uint16_t>(port);
@@ -1270,7 +1215,7 @@ diff --git a/editor/map/mapview_cinderscoop.cpp b/editor/map/mapview_cinderscoop
      st->reader = m_otbm;
      st->server = new QTcpServer(this);
      if (!st->server->listen(QHostAddress::Any, static_cast<quint16>(port))) {
-@@ -279,12 +288,22 @@
+@@ -279,12 +288,22 @@ QVariantMap MapView::cindersCoopJoin(const QVariantMap &options)
          return result;
      };
      if (cindersCoopActive()) return fail("leave");
@@ -1295,7 +1240,7 @@ diff --git a/editor/map/mapview_cinderscoop.cpp b/editor/map/mapview_cinderscoop
      std::string clean = cfg.name;
      if (address.isEmpty() || port < 1 || port > 65535 || !cco::cleanName(clean) || cfg.password.size() > cco::kMaxPassword)
          return fail("badConfig");
-@@ -763,6 +782,71 @@
+@@ -763,6 +782,71 @@ bool MapView::cindersCoopSend(const QString &text)
      return true;
  }
  
@@ -1368,9 +1313,10 @@ diff --git a/editor/map/mapview_cinderscoop.cpp b/editor/map/mapview_cinderscoop
  {
      CindersCoopState *st = m_cindersCoop.get();
 diff --git a/editor/map/mapview_cindersnotes.cpp b/editor/map/mapview_cindersnotes.cpp
+index ab375b0..8e460e4 100644
 --- a/editor/map/mapview_cindersnotes.cpp
 +++ b/editor/map/mapview_cindersnotes.cpp
-@@ -122,7 +122,9 @@
+@@ -122,7 +122,9 @@ bool MapView::cindersNotesWrite()
          return true;
      }
      QSaveFile file(target);
@@ -1382,9 +1328,10 @@ diff --git a/editor/map/mapview_cindersnotes.cpp b/editor/map/mapview_cindersnot
          setCindersStatus(QStringLiteral("Notes: cannot write %1.").arg(target));
          return false;
 diff --git a/editor/map/mapview_cindersviewfx.cpp b/editor/map/mapview_cindersviewfx.cpp
+index 3463009..cbbd606 100644
 --- a/editor/map/mapview_cindersviewfx.cpp
 +++ b/editor/map/mapview_cindersviewfx.cpp
-@@ -53,7 +53,9 @@
+@@ -53,7 +53,9 @@ void MapView::setCindersWindStrength(int strength)
  
  void MapView::setCindersRevealTheme(const QString &key)
  {
@@ -1395,7 +1342,7 @@ diff --git a/editor/map/mapview_cindersviewfx.cpp b/editor/map/mapview_cindersvi
      if (m_cindersRevealTheme == k) return;
      m_cindersRevealTheme = k;
      emit cindersViewChanged();
-@@ -72,6 +74,8 @@
+@@ -72,6 +74,8 @@ QVariantList MapView::cindersRevealThemes(const QString &lang) const
          out.append(QVariantMap{{QStringLiteral("key"), QString::fromStdString(key)},
                                 {QStringLiteral("text"), QString::fromStdString(cvf::text("theme_" + key, lang.toStdString()))}});
      }
@@ -1404,7 +1351,7 @@ diff --git a/editor/map/mapview_cindersviewfx.cpp b/editor/map/mapview_cindersvi
      return out;
  }
  
-@@ -102,7 +106,9 @@
+@@ -102,7 +106,9 @@ int MapView::cindersSwayCellOffset(const OtbmTile *tile, const OtbmMapItem &item
                                     int hh, int h) const
  {
      if (!m_cindersWindSway || !tile || isGround) return 0;
@@ -1415,7 +1362,7 @@ diff --git a/editor/map/mapview_cindersviewfx.cpp b/editor/map/mapview_cindersvi
      if (kind == cvf::Sway::None) return 0;
      return cvf::cellOffset(kind, m_cindersWindStrength, tile->x, tile->y, m_cindersSwayStep, hh, h);
  }
-@@ -120,7 +126,8 @@
+@@ -120,7 +126,8 @@ void MapView::cindersTrackSwayChunk(int z, quint64 key)
                  if (isGround) continue;
                  const int clientId = m_otb->clientIdForServerId(item.server_id);
                  const ClientItem *ci = clientId > 0 ? m_dat->itemByClientId(static_cast<uint16_t>(clientId)) : nullptr;
@@ -1426,9 +1373,10 @@ diff --git a/editor/map/mapview_cindersviewfx.cpp b/editor/map/mapview_cindersvi
                      break;
                  }
 diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
+index 944c7bc..10dcffc 100644
 --- a/editor/map/mapview_input.cpp
 +++ b/editor/map/mapview_input.cpp
-@@ -361,6 +361,10 @@
+@@ -361,6 +361,10 @@ void MapView::mousePressEvent(QMouseEvent *event)
      }
  
      // Cinders of Chaos: while Measure is on, a left click picks A or B, a right click ends it
@@ -1439,7 +1387,7 @@ diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
      if (cindersMeasurePress(event)) {
          event->accept();
          return;
-@@ -943,6 +947,10 @@
+@@ -943,6 +947,10 @@ void MapView::keyPressEvent(QKeyEvent *event)
      if (m_cindersWandTool && event->key() == Qt::Key_Escape) { setCindersWandTool(false); event->accept(); return; } // Cinders of Chaos (O913)
      if (cindersWaterKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter lays the river, Esc drops its points
      if (cindersZoneKey(event)) { event->accept(); return; } // Cinders of Chaos: Enter closes a hunt zone polygon, Esc drops it
@@ -1451,9 +1399,10 @@ diff --git a/editor/map/mapview_input.cpp b/editor/map/mapview_input.cpp
      if (cindersLinkKey(event)) { event->accept(); return; } // Cinders of Chaos: Esc ends the pick of teleport B (O852)
      if (m_generationPaintMode && event->key()==Qt::Key_Escape) {m_generationPaintMode=0;m_generationDrawing=false;emit generationMaskChanged();emit generationBrushStopped();event->accept();return;}
 diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+index 2edd777..a42ac37 100644
 --- a/editor/map/mapview_scenario.cpp
 +++ b/editor/map/mapview_scenario.cpp
-@@ -846,7 +846,8 @@
+@@ -856,7 +856,8 @@ QVariantMap MapView::applyScenario(bool animate)
      const bool staged = huntSpawns && m_huntStages.size() == r.floors.size();
      m_huntPhases.clear();
      // O939: the creation effect theme (View > View polish settings); Sparkle is the reveal of before
@@ -1463,7 +1412,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
      const bool sparkle = cvf::sparkles(theme);
      const bool rise = theme == cvf::Theme::Rise;
      m_scenarioRevealStepMs = cvf::stepMs(theme, staged ? kHuntRevealStepMs : kRevealStepMs);
-@@ -1114,6 +1115,8 @@
+@@ -1124,6 +1125,8 @@ QVariantMap MapView::applyScenario(bool animate)
          for (size_t i = 0; i < on.size(); ++i) on[i] = r.floors.front().cells[i].kind >= 0 ? 1 : 0;
          cindersGridArea(m_scenarioX, m_scenarioY, m_scenarioZ, w, h, on);
          cindersGridProgress(0);
@@ -1472,7 +1421,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
          m_scenarioReveal = std::move(reveal);
          m_scenarioRevealIndex = 0;
          if (!m_huntPhases.isEmpty()) emit scenarioPhase(m_huntPhases.front(), 0, m_huntPhases.size() + 1);
-@@ -1121,7 +1124,10 @@
+@@ -1131,7 +1134,10 @@ QVariantMap MapView::applyScenario(bool animate)
      } else if (staged) {
          emit scenarioPhase(QString::fromLatin1(ch::stageText(ch::StageCount)), 1, 1);
      }
@@ -1484,7 +1433,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
      emit contentUpdated();
      update();
  
-@@ -1167,6 +1173,40 @@
+@@ -1177,6 +1183,40 @@ QVariantMap MapView::applyScenario(bool animate)
      return result;
  }
  
@@ -1525,7 +1474,7 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
  void MapView::scenarioRevealStep()
  {
      // wave k shows: the new tiles of waves 0..k, the old tiles of the rest (a Lua preview over the map)
-@@ -1184,6 +1224,7 @@
+@@ -1194,6 +1234,7 @@ void MapView::scenarioRevealStep()
          m_scenarioReveal.clear();
          clearLuaPreview();
          cindersDoneChime();
@@ -1534,17 +1483,18 @@ diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
              emit scenarioPhase(QString::fromLatin1(ch::stageText(ch::StageCount)), total, total);
              m_huntPhases.clear();
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 796a107..38b38bf 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
-@@ -439,6 +439,7 @@
+@@ -439,6 +439,7 @@ DmeWindow {
          cindersTownDialog: cindersTownDialog
+         cindersBlueprintDialog: cindersBlueprintDialog
          cindersQuestDialog: cindersQuestDialog
-         cindersWaterfallDialog: cindersWaterfallDialog
 +        cindersBatchIDialog: cindersBatchIDialog
-         cindersVarietyDialog: cindersVarietyDialog
-         cindersGenHereDialog: cindersGenHereDialog
-         cindersTeleRoomDialog: cindersTeleRoomDialog
-@@ -2200,6 +2201,21 @@
+         cindersWaterfallDialog: cindersWaterfallDialog
+         cindersHuntPatternDialog: cindersHuntPatternDialog
+         cindersOptBorderDialog: cindersOptBorderDialog
+@@ -2319,6 +2320,21 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment()})
          onLoadFailed: message => app.showToast(message)
      }
@@ -1567,9 +1517,10 @@ diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
      QtObject {
          id: cindersConceptSave
 diff --git a/editor/qml/components/CindersCoopPanel.qml b/editor/qml/components/CindersCoopPanel.qml
+index bd4f9fa..7511cbb 100644
 --- a/editor/qml/components/CindersCoopPanel.qml
 +++ b/editor/qml/components/CindersCoopPanel.qml
-@@ -19,6 +19,7 @@
+@@ -19,6 +19,7 @@ Rectangle {
      property string error: ""
      property int recentUser: 0
      property var recent: []
@@ -1577,7 +1528,7 @@ diff --git a/editor/qml/components/CindersCoopPanel.qml b/editor/qml/components/
      readonly property bool active: mapCtrl.cindersCoopActive
      readonly property bool isHost: coop.role === "host"
      readonly property bool pt: menuLang.lang === "pt-BR"
-@@ -39,8 +40,12 @@
+@@ -39,8 +40,12 @@ Rectangle {
          texts = mapCtrl.cindersCoopTexts(menuLang.lang);
          refresh();
      }
@@ -1590,7 +1541,7 @@ diff --git a/editor/qml/components/CindersCoopPanel.qml b/editor/qml/components/
          if (recentUser > 0)
              recent = mapCtrl.cindersCoopRecent(recentUser);
          chatList.positionViewAtEnd();
-@@ -54,9 +59,9 @@
+@@ -54,9 +59,9 @@ Rectangle {
          error = "";
          const r = prefs.mode === "join"
              ? mapCtrl.cindersCoopJoin({address: addressField.text, port: Number(portField.text), password: passwordField.text,
@@ -1602,7 +1553,7 @@ diff --git a/editor/qml/components/CindersCoopPanel.qml b/editor/qml/components/
          passwordField.text = "";
          if (!r.success) {
              error = r.error;
-@@ -197,6 +202,20 @@
+@@ -197,6 +202,20 @@ Rectangle {
                      selectByMouse: true
                  }
              }
@@ -1623,7 +1574,7 @@ diff --git a/editor/qml/components/CindersCoopPanel.qml b/editor/qml/components/
              DmeCheckBox {
                  id: readOnlyBox
                  visible: panel.prefs.mode === "join"
-@@ -253,6 +272,76 @@
+@@ -253,6 +272,76 @@ Rectangle {
                  }
              }
              Text { text: panel.w("users"); color: "#e6edf3"; font.bold: true }
@@ -1701,9 +1652,10 @@ diff --git a/editor/qml/components/CindersCoopPanel.qml b/editor/qml/components/
                  id: userList
                  width: parent.width
 diff --git a/editor/qml/components/CindersViewPolishPanel.qml b/editor/qml/components/CindersViewPolishPanel.qml
+index f9c914d..1cbfe13 100644
 --- a/editor/qml/components/CindersViewPolishPanel.qml
 +++ b/editor/qml/components/CindersViewPolishPanel.qml
-@@ -136,6 +136,25 @@
+@@ -136,6 +136,25 @@ Rectangle {
                  }
              }
          }
@@ -1730,17 +1682,18 @@ diff --git a/editor/qml/components/CindersViewPolishPanel.qml b/editor/qml/compo
          DmeCheckBox {
              objectName: "cindersFrameTime"
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 3c18e0f..2618a9d 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
-@@ -93,6 +93,7 @@
+@@ -93,6 +93,7 @@ DmeMenuBar {
      property var cindersTownDialog // O937
+     property var cindersBlueprintDialog // O957
      property var cindersQuestDialog // O941
-     property var cindersWaterfallDialog // O943
 +    property var cindersBatchIDialog // O959
-     property var cindersVarietyDialog
-     property var cindersGenHereDialog
-     property var cindersTeleRoomDialog
-@@ -1218,6 +1219,28 @@
+     property var cindersWaterfallDialog // O943
+     property var cindersHuntPatternDialog // O958
+     property var cindersOptBorderDialog // O958
+@@ -1279,6 +1280,28 @@ DmeMenuBar {
                  enabled: menuBar.cindersSafeSpotPrefs !== null && menuBar.cindersSafeSpotPrefs !== undefined
                  onTriggered: menuBar.cindersSafeSpotPrefs.shown = !menuBar.cindersSafeSpotPrefs.shown
              }
@@ -1769,7 +1722,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
          }
          DmeMenu {
              title: menuBar.mt("tools_learn")
-@@ -1342,6 +1365,28 @@
+@@ -1411,6 +1434,28 @@ DmeMenuBar {
                  enabled: menuBar.cindersDoodadGridDialog !== null && menuBar.cindersDoodadGridDialog !== undefined
                  onTriggered: menuBar.cindersDoodadGridDialog.open()
              }
@@ -1798,7 +1751,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
          }
          DmeMenu {
              title: menuBar.mt("tools_brushes")
-@@ -1459,6 +1504,17 @@
+@@ -1553,6 +1598,17 @@ DmeMenuBar {
                      menuBar.appController.showToast(r.success ? r.log : r.error);
                  }
              }
@@ -1816,9 +1769,9 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
          }
          DmeMenu {
              title: menuBar.mt("tools_selection")
-@@ -1622,6 +1678,17 @@
-                 enabled: Backend.otbmReader.loaded && menuBar.cindersTownCheckDialog !== null && menuBar.cindersTownCheckDialog !== undefined
-                 onTriggered: menuBar.cindersTownCheckDialog.open()
+@@ -1724,6 +1780,17 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded && menuBar.cindersBackupsDialog !== null && menuBar.cindersBackupsDialog !== undefined
+                 onTriggered: menuBar.cindersBackupsDialog.open()
              }
 +            // Cinders of Chaos (O959): one 0-100 health score of the map by category
 +            Action {
@@ -1834,7 +1787,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
          }
          DmeMenu {
              title: menuBar.mt("tools_settings")
-@@ -1650,6 +1717,28 @@
+@@ -1752,6 +1819,28 @@ DmeMenuBar {
                  checked: cindersMoreSettings.progressGrid
                  onTriggered: cindersMoreSettings.progressGrid = !cindersMoreSettings.progressGrid
              }
@@ -1863,7 +1816,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
              MenuSeparator {}
              DmeMenu {
                  title: menuBar.mt("menu_language")
-@@ -1964,6 +2053,17 @@
+@@ -2066,6 +2155,17 @@ DmeMenuBar {
                  checked: cindersViewSettings.lightCoverage
                  onTriggered: cindersViewSettings.lightCoverage = !cindersViewSettings.lightCoverage
              }
@@ -1881,7 +1834,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
              DmeMenu {
                  title: menuBar.mt("light_coverage_target")
                  DmeMenuItem {
-@@ -2398,6 +2498,17 @@
+@@ -2500,6 +2600,17 @@ DmeMenuBar {
                  text: menuBar.mt("cinders_view_polish")
                  onTriggered: menuBar.settings.cindersViewPolishPanel = true
              }
@@ -1899,7 +1852,7 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
          }
          DmeMenu {
              title: menuBar.mt("view_status")
-@@ -2442,4 +2553,33 @@
+@@ -2544,4 +2655,33 @@ DmeMenuBar {
          }
      }
  
@@ -1934,9 +1887,10 @@ diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainM
 +    }
  }
 diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 48e5d2b..2e7af99 100644
 --- a/editor/qml/components/MapWorkspace.qml
 +++ b/editor/qml/components/MapWorkspace.qml
-@@ -390,6 +390,12 @@
+@@ -390,6 +390,12 @@ Item {
              property: "cindersRevealTheme"
              value: workspace.settings.cindersRevealTheme
          }
@@ -1950,9 +1904,10 @@ diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapW
              id: cindersGroundParticles
              objectName: "cindersGroundParticles"
 diff --git a/editor/qml/controllers/AppSettings.qml b/editor/qml/controllers/AppSettings.qml
+index a47dc2c..20bc755 100644
 --- a/editor/qml/controllers/AppSettings.qml
 +++ b/editor/qml/controllers/AppSettings.qml
-@@ -20,6 +20,7 @@
+@@ -20,6 +20,7 @@ Settings {
      property bool cindersGroundParticles: false
      property int cindersParticleDensity: 50
      property string cindersRevealTheme: "sparkle"
@@ -1962,6 +1917,7 @@ diff --git a/editor/qml/controllers/AppSettings.qml b/editor/qml/controllers/App
      property string clientFolder: ""
 diff --git a/editor/qml/dialogs/CindersBatchIDialog.qml b/editor/qml/dialogs/CindersBatchIDialog.qml
 new file mode 100644
+index 0000000..61a49b2
 --- /dev/null
 +++ b/editor/qml/dialogs/CindersBatchIDialog.qml
 @@ -0,0 +1,475 @@
@@ -2442,6 +2398,7 @@ new file mode 100644
 +}
 diff --git a/editor/qml/tools/CindersBatchIDialogTool.qml b/editor/qml/tools/CindersBatchIDialogTool.qml
 new file mode 100644
+index 0000000..901a728
 --- /dev/null
 +++ b/editor/qml/tools/CindersBatchIDialogTool.qml
 @@ -0,0 +1,10 @@
