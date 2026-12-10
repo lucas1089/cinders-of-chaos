@@ -5069,8 +5069,10 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
           bsite=${bsite%/}
           if [ -n "$bsite" ] && [[ $bsite != *example.org* ]] && bot_value_ok DISCORD_BOT_SITE_URL "$bsite"; then
             breal=$(readlink -m -- "$BOTENV")
-            { grep -v -- '^DISCORD_BOT_SITE_URL=' "$breal" || true; printf 'DISCORD_BOT_SITE_URL=%s\n' "$bsite"; } > "$breal.new" \
-              && chmod 0600 "$breal.new" && mv -f -- "$breal.new" "$breal" || die "cannot write $BOTENV"
+            if ! { { grep -v -- '^DISCORD_BOT_SITE_URL=' "$breal" || true; printf 'DISCORD_BOT_SITE_URL=%s\n' "$bsite"; } > "$breal.new" \
+                   && chmod 0600 "$breal.new" && mv -f -- "$breal.new" "$breal"; }; then
+              die "cannot write $BOTENV"
+            fi
             bchanged=1
             echo "site link: $bsite (from the site settings; the patch notes post links its news page)"
           fi
