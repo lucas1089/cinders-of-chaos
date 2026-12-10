@@ -1,0 +1,597 @@
+diff --git a/editor/core/cinderswindmark.h b/editor/core/cinderswindmark.h
+index f05c2f0..6e77dad 100644
+--- a/editor/core/cinderswindmark.h
++++ b/editor/core/cinderswindmark.h
+@@ -190,6 +190,11 @@ inline const std::vector<std::pair<const char *, Label>> &texts()
+         {"cleared", {"Mark taken off", "Marca retirada"}},
+         {"nothing", {"No item to mark here", "Nenhum item para marcar aqui"}},
+         {"count", {"%1 wind marks", "%1 marcas de vento"}},
++        // the panel's title and buttons (Tools > Brushes > Wind brush...): "on" and "cleared" are status lines
++        {"title", {"Wind brush", "Pincel de vento"}},
++        {"turn_on", {"Turn marking on", "Ligar marcação"}},
++        {"turn_off", {"Turn marking off", "Desligar marcação"}},
++        {"clear_all", {"Clear all marks", "Limpar todas as marcas"}},
+     };
+     return t;
+ }
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 92c370e..1ab185d 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -2512,6 +2512,8 @@ DmeWindow {
+             if (!cindersBorderDesignLoader.ensureLoaded()) return false;
+             cindersBorderDesignLoader.item["openMode"](which || "ground");
+         }
++        // Tools > Brushes > New Ground... / New Wall... / Design borders without ground call openMode
++        function openMode(which) { return open(which); }
+     }
+     LazyToolHost {
+         id: cindersBorderDesignLoader
+@@ -2562,6 +2564,8 @@ DmeWindow {
+             if (!cindersLinkLoader.ensureLoaded()) return false;
+             cindersLinkLoader.item["openLink"](x, y);
+         }
++        // Tools > Selection > Floor links... calls openStairs
++        function openStairs(x, y) { return open(x, y); }
+     }
+     LazyToolHost {
+         id: cindersLinkLoader
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index a041209..083719a 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -1080,7 +1080,7 @@ DmeMenuBar {
+                 shortcut: menuBar.commandShortcut("generate_with_mountain")
+                 text: menuBar.mt("generate_with_mountain")
+                 checkable: true
+-                checked: menuBar.scenarioDialog ? menuBar.scenarioDialog.withMountain : false
++                checked: menuBar.scenarioDialog ? !!menuBar.scenarioDialog.withMountain : false
+                 enabled: Backend.otbmReader.loaded && menuBar.scenarioDialog !== null && menuBar.scenarioDialog !== undefined
+                 onTriggered: {
+                     menuBar.scenarioDialog.withMountain = checked;
+diff --git a/editor/qml/components/PaletteBrushSizeSelector.qml b/editor/qml/components/PaletteBrushSizeSelector.qml
+index 4e3d16a..9ed3d58 100644
+--- a/editor/qml/components/PaletteBrushSizeSelector.qml
++++ b/editor/qml/components/PaletteBrushSizeSelector.qml
+@@ -377,7 +377,7 @@ Item {
+         }
+         Text {
+             visible: scatterCheck.checked
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: root.scatterText("density") + " %"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -394,7 +394,7 @@ Item {
+         }
+         Text {
+             visible: scatterCheck.checked
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: root.scatterText("spacing")
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -433,7 +433,7 @@ Item {
+         }
+         Text {
+             visible: roadCheck.checked
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "Width"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -537,7 +537,7 @@ Item {
+         }
+         Text {
+             visible: root.shapeState.tool === 1
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "Size"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -550,7 +550,7 @@ Item {
+         }
+         Text {
+             visible: root.shapeState.tool === 1
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: root.shapeLabels.ramps || "Ramps (0: none)"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -611,7 +611,7 @@ Item {
+         }
+         Text {
+             visible: root.shapeState.tool === 2
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: root.shapeState.hasStart ? "Click the end (clique o fim)" : "Click the start (clique o início)"
+             color: "#e3b341"
+         }
+@@ -651,7 +651,7 @@ Item {
+         }
+         Text {
+             visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "Width"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -669,7 +669,7 @@ Item {
+         }
+         Text {
+             visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "Meander x10"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -696,7 +696,7 @@ Item {
+         }
+         Text {
+             visible: waterRow.on && root.mapCtrl.cindersWaterTool === 2
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "Roughness %"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -714,7 +714,7 @@ Item {
+         }
+         Text {
+             visible: waterRow.on && root.mapCtrl.cindersWaterTool === 2
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "Islands"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -732,7 +732,7 @@ Item {
+         }
+         Text {
+             visible: waterRow.on && root.mapCtrl.cindersWaterTool === 2
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "Radius"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -750,7 +750,7 @@ Item {
+         }
+         Text {
+             visible: waterRow.on
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "Seed"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -768,7 +768,7 @@ Item {
+         }
+         Text {
+             visible: waterRow.on
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "Water"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -784,7 +784,7 @@ Item {
+         }
+         Text {
+             visible: waterRow.on
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "Deep"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -800,7 +800,7 @@ Item {
+         }
+         Text {
+             visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "Bridge, east-west item"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -818,7 +818,7 @@ Item {
+         }
+         Text {
+             visible: waterRow.on && root.mapCtrl.cindersWaterTool === 1
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "north-south item"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -885,7 +885,7 @@ Item {
+         }
+         Text {
+             visible: mirrorCheck.checked
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: root.mirrorAvailable ? "centre " + root.mapCtrl.cindersMirrorGuide.x2 / 2 + ", " + root.mapCtrl.cindersMirrorGuide.y2 / 2 : ""
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -909,7 +909,7 @@ Item {
+         }
+         Text {
+             visible: belowCheck.checked
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "X"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+@@ -926,7 +926,7 @@ Item {
+         }
+         Text {
+             visible: belowCheck.checked
+-            anchors.verticalCenter: parent.verticalCenter
++            height: 24; verticalAlignment: Text.AlignVCenter  // no anchors inside a Flow
+             text: "Y"
+             color: root.fluentUi ? Colors.c("heading") : "#ddd"
+         }
+diff --git a/editor/qml/dialogs/CindersAiDialog.qml b/editor/qml/dialogs/CindersAiDialog.qml
+index f035f30..207355d 100644
+--- a/editor/qml/dialogs/CindersAiDialog.qml
++++ b/editor/qml/dialogs/CindersAiDialog.qml
+@@ -324,7 +324,9 @@ DmeDialog {
+                 checked: saved.spawns
+                 onClicked: saved.spawns = !saved.spawns
+             }
+-            Row {
++            // a Flow: the three buttons are wider than the 590 px page and wrap instead of running off the dialog
++            Flow {
++                width: 590
+                 spacing: 8
+                 DmeButton {
+                     objectName: "cindersAiPlan"
+diff --git a/editor/qml/dialogs/CindersBatchIDialog.qml b/editor/qml/dialogs/CindersBatchIDialog.qml
+index 61a49b2..65cd21f 100644
+--- a/editor/qml/dialogs/CindersBatchIDialog.qml
++++ b/editor/qml/dialogs/CindersBatchIDialog.qml
+@@ -14,7 +14,7 @@ DmeDialog {
+     property var appCtrl: null
+     property string page: "health"
+     property var words: ({})
+-    property var result: ({})
++    property var pageResult: ({})
+     property string logText: ""
+     property int edits: 0
+     // story tour
+@@ -43,25 +43,25 @@ DmeDialog {
+     function openPage(p) {
+         dialog.page = p;
+         dialog.words = mapCtrl.cindersBatchITexts(p, lang.lang);
+-        dialog.result = ({});
++        dialog.pageResult = ({});
+         dialog.logText = "";
+         dialog.open();
+         if (p === "health") dialog.runHealth();
+-        else if (p === "huntpreset") dialog.result = mapCtrl.cindersHuntPresetRun({action: "list", lang: lang.lang});
+-        else if (p === "tour") dialog.result = mapCtrl.cindersTourRun({action: "list", lang: lang.lang});
+-        else if (p === "music") dialog.result = mapCtrl.cindersMusicRun({action: "state", lang: lang.lang});
+-        else if (p === "wind") dialog.result = mapCtrl.cindersWindBrushRun({action: "state", lang: lang.lang});
++        else if (p === "huntpreset") dialog.pageResult = mapCtrl.cindersHuntPresetRun({action: "list", lang: lang.lang});
++        else if (p === "tour") dialog.pageResult = mapCtrl.cindersTourRun({action: "list", lang: lang.lang});
++        else if (p === "music") dialog.pageResult = mapCtrl.cindersMusicRun({action: "state", lang: lang.lang});
++        else if (p === "wind") dialog.pageResult = mapCtrl.cindersWindBrushRun({action: "state", lang: lang.lang});
+     }
+ 
+     function show(r) {
+-        dialog.result = r;
++        dialog.pageResult = r;
+         dialog.logText = r.log || r.summary || r.headline || r.error || "";
+         if (dialog.appCtrl && r.error) dialog.appCtrl.showToast(r.error);
+     }
+ 
+     function runHealth() { dialog.show(mapCtrl.cindersHealthRun({lang: lang.lang})); }
+     function tourCall(action, key) {
+-        dialog.result = mapCtrl.cindersTourRun({action: action, tour: key || "", selection: mapCtrl.selectionCount,
++        dialog.pageResult = mapCtrl.cindersTourRun({action: action, tour: key || "", selection: mapCtrl.selectionCount,
+                                                 edits: dialog.edits, lang: lang.lang});
+     }
+ 
+@@ -92,7 +92,7 @@ DmeDialog {
+     Timer {
+         interval: 1000
+         repeat: true
+-        running: dialog.visible && dialog.page === "tour" && dialog.result.tour >= 0 && !dialog.result.done
++        running: dialog.visible && dialog.page === "tour" && dialog.pageResult.tour >= 0 && !dialog.pageResult.done
+         onTriggered: dialog.tourCall("update")
+     }
+ 
+@@ -115,7 +115,7 @@ DmeDialog {
+         title: dialog.w("add", "Add files...")
+         fileMode: FileDialog.OpenFiles
+         nameFilters: ["Sound (*.mp3 *.ogg *.wav *.flac *.m4a *.opus)", "All files (*)"]
+-        onAccepted: dialog.result = mapCtrl.cindersMusicRun({action: "add", paths: selectedFiles.map(u => u.toString()), lang: lang.lang})
++        onAccepted: dialog.pageResult = mapCtrl.cindersMusicRun({action: "add", paths: selectedFiles.map(u => u.toString()), lang: lang.lang})
+     }
+ 
+     contentItem: Flickable {
+@@ -143,12 +143,12 @@ DmeDialog {
+                 spacing: 6
+                 width: parent.width
+                 Text {
+-                    color: dialog.result.colour || "#e6edf3"
++                    color: dialog.pageResult.colour || "#e6edf3"
+                     font.pixelSize: 28
+-                    text: dialog.result.score !== undefined ? dialog.result.score + " / 100  " + (dialog.result.grade || "") : ""
++                    text: dialog.pageResult.score !== undefined ? dialog.pageResult.score + " / 100  " + (dialog.pageResult.grade || "") : ""
+                 }
+                 Repeater {
+-                    model: dialog.result.categories || []
++                    model: dialog.pageResult.categories || []
+                     Row {
+                         required property var modelData
+                         spacing: 8
+@@ -156,9 +156,9 @@ DmeDialog {
+                         Text { color: "#c9d1d9"; text: modelData.text + (modelData.gain > 0 ? "  (+" + modelData.gain + ")" : "") }
+                     }
+                 }
+-                Text { color: "#8b949e"; text: dialog.w("worst", "Worst"); visible: (dialog.result.worst || []).length > 0 }
++                Text { color: "#8b949e"; text: dialog.w("worst", "Worst"); visible: (dialog.pageResult.worst || []).length > 0 }
+                 Repeater {
+-                    model: dialog.result.worst || []
++                    model: dialog.pageResult.worst || []
+                     Text { required property var modelData; color: "#c9d1d9"; text: "  " + modelData.code + ": " + modelData.count }
+                 }
+                 DmeButton { text: dialog.w("run", "Score again"); onClicked: dialog.runHealth() }
+@@ -192,7 +192,7 @@ DmeDialog {
+                     DmeButton { text: dialog.w("apply", "Load"); enabled: dialog.spawnPath.length > 0; onClicked: parent.call(true) }
+                 }
+                 Repeater {
+-                    model: dialog.result.refusals || []
++                    model: dialog.pageResult.refusals || []
+                     Text { required property var modelData; color: "#d29922"; font.pixelSize: 11; text: modelData }
+                 }
+             }
+@@ -226,7 +226,7 @@ DmeDialog {
+                     }
+                 }
+                 Repeater {
+-                    model: dialog.result.groups || []
++                    model: dialog.pageResult.groups || []
+                     DmeCheckBox {
+                         required property var modelData
+                         text: modelData.name + " (" + modelData.items + ", " + (modelData.ground ? dialog.w("ground", "ground") : dialog.w("doodad", "doodad")) + ")"
+@@ -254,7 +254,7 @@ DmeDialog {
+                     }
+                 }
+                 Repeater {
+-                    model: dialog.result.presets || []
++                    model: dialog.pageResult.presets || []
+                     Row {
+                         required property var modelData
+                         spacing: 6
+@@ -269,7 +269,7 @@ DmeDialog {
+                         }
+                         DmeButton {
+                             text: dialog.w("delete", "Delete")
+-                            onClicked: dialog.result = mapCtrl.cindersHuntPresetRun({action: "delete", name: modelData.name, lang: lang.lang})
++                            onClicked: dialog.pageResult = mapCtrl.cindersHuntPresetRun({action: "delete", name: modelData.name, lang: lang.lang})
+                         }
+                     }
+                 }
+@@ -303,7 +303,7 @@ DmeDialog {
+                 }
+                 Text { color: "#ffd27a"; font.pixelSize: 16; text: dialog.caption }
+                 Repeater {
+-                    model: dialog.result.regions || []
++                    model: dialog.pageResult.regions || []
+                     Text { required property var modelData; color: "#8b949e"; font.pixelSize: 11; text: modelData }
+                 }
+             }
+@@ -368,11 +368,11 @@ DmeDialog {
+                 Row {
+                     spacing: 8
+                     DmeButton {
+-                        text: (dialog.result.on ? "● " : "") + dialog.w("on", "On")
+-                        onClicked: dialog.show(mapCtrl.cindersWindBrushRun({action: dialog.result.on ? "off" : "on", lang: lang.lang}))
++                        text: dialog.pageResult.on ? "● " + dialog.w("turn_off", "Turn marking off") : dialog.w("turn_on", "Turn marking on")
++                        onClicked: dialog.show(mapCtrl.cindersWindBrushRun({action: dialog.pageResult.on ? "off" : "on", lang: lang.lang}))
+                     }
+                     DmeButton {
+-                        text: dialog.w("cleared", "Clear marks")
++                        text: dialog.w("clear_all", "Clear all marks")
+                         onClicked: dialog.show(mapCtrl.cindersWindBrushRun({action: "clear", lang: lang.lang}))
+                     }
+                 }
+@@ -384,7 +384,7 @@ DmeDialog {
+                 spacing: 6
+                 width: parent.width
+                 Repeater {
+-                    model: dialog.result.tour >= 0 ? [] : (dialog.result.tours || [])
++                    model: dialog.pageResult.tour >= 0 ? [] : (dialog.pageResult.tours || [])
+                     Row {
+                         required property var modelData
+                         spacing: 8
+@@ -401,17 +401,17 @@ DmeDialog {
+                     }
+                 }
+                 Column {
+-                    visible: dialog.result.tour >= 0
++                    visible: dialog.pageResult.tour >= 0
+                     spacing: 6
+                     width: parent.width
+-                    Text { color: "#e6edf3"; font.pixelSize: 15; text: (dialog.result.title || "") + "  " + (dialog.result.counter || "") }
+-                    Text { color: "#ffd27a"; text: dialog.result.done ? dialog.w("finished", "Done") : (dialog.result.stepTitle || "") }
+-                    Text { width: parent.width; wrapMode: Text.WordWrap; color: "#c9d1d9"; text: dialog.result.body || "" }
+-                    Text { color: "#8b949e"; font.pixelSize: 11; text: dialog.result.find ? "Ctrl+Shift+P: " + dialog.result.find : "" }
++                    Text { color: "#e6edf3"; font.pixelSize: 15; text: (dialog.pageResult.title || "") + "  " + (dialog.pageResult.counter || "") }
++                    Text { color: "#ffd27a"; text: dialog.pageResult.done ? dialog.w("finished", "Done") : (dialog.pageResult.stepTitle || "") }
++                    Text { width: parent.width; wrapMode: Text.WordWrap; color: "#c9d1d9"; text: dialog.pageResult.body || "" }
++                    Text { color: "#8b949e"; font.pixelSize: 11; text: dialog.pageResult.find ? "Ctrl+Shift+P: " + dialog.pageResult.find : "" }
+                     Row {
+                         spacing: 8
+                         DmeButton { text: dialog.w("back", "Back"); onClicked: dialog.tourCall("back") }
+-                        DmeButton { text: dialog.w("next", "Next"); enabled: !dialog.result.done; onClicked: dialog.tourCall("next") }
++                        DmeButton { text: dialog.w("next", "Next"); enabled: !dialog.pageResult.done; onClicked: dialog.tourCall("next") }
+                         DmeButton { text: dialog.w("quit", "Quit"); onClicked: dialog.tourCall("stop") }
+                     }
+                 }
+@@ -423,30 +423,30 @@ DmeDialog {
+                 spacing: 6
+                 width: parent.width
+                 function call(action, extra) {
+-                    dialog.result = mapCtrl.cindersMusicRun(Object.assign({action: action, lang: lang.lang}, extra || {}));
++                    dialog.pageResult = mapCtrl.cindersMusicRun(Object.assign({action: action, lang: lang.lang}, extra || {}));
+                 }
+-                Text { visible: !!dialog.result.note; width: parent.width; wrapMode: Text.WordWrap; color: "#d29922"; text: dialog.result.note || "" }
++                Text { visible: !!dialog.pageResult.note; width: parent.width; wrapMode: Text.WordWrap; color: "#d29922"; text: dialog.pageResult.note || "" }
+                 Row {
+                     spacing: 6
+                     DmeButton { text: dialog.w("add", "Add files..."); onClicked: musicFiles.open() }
+                     DmeButton { text: dialog.w("previous", "Previous"); onClicked: parent.parent.call("previous") }
+-                    DmeButton { text: dialog.result.playing ? dialog.w("pause", "Pause") : dialog.w("play", "Play"); onClicked: parent.parent.call(dialog.result.playing ? "stop" : "play", {index: Math.max(0, dialog.result.current)}) }
++                    DmeButton { text: dialog.pageResult.playing ? dialog.w("pause", "Pause") : dialog.w("play", "Play"); onClicked: parent.parent.call(dialog.pageResult.playing ? "stop" : "play", {index: Math.max(0, dialog.pageResult.current)}) }
+                     DmeButton { text: dialog.w("next", "Next"); onClicked: parent.parent.call("next") }
+                 }
+                 Row {
+                     spacing: 6
+-                    DmeCheckBox { text: dialog.w("shuffle", "Shuffle"); checked: !!dialog.result.shuffle; onClicked: parent.parent.call("shuffle", {on: checked}) }
++                    DmeCheckBox { text: dialog.w("shuffle", "Shuffle"); checked: !!dialog.pageResult.shuffle; onClicked: parent.parent.call("shuffle", {on: checked}) }
+                     DmeButton {
+-                        text: [dialog.w("repeat_off", "Repeat off"), dialog.w("repeat_all", "Repeat all"), dialog.w("repeat_one", "Repeat one")][dialog.result.repeat || 0]
+-                        onClicked: parent.parent.call("repeat", {mode: ((dialog.result.repeat || 0) + 1) % 3})
++                        text: [dialog.w("repeat_off", "Repeat off"), dialog.w("repeat_all", "Repeat all"), dialog.w("repeat_one", "Repeat one")][dialog.pageResult.repeat || 0]
++                        onClicked: parent.parent.call("repeat", {mode: ((dialog.pageResult.repeat || 0) + 1) % 3})
+                     }
+                     Text { color: "#c9d1d9"; text: dialog.w("volume", "Volume"); anchors.verticalCenter: parent.verticalCenter }
+-                    DmeSpinBox { width: 80; from: 0; to: 100; value: dialog.result.volume || 0; onValueModified: parent.parent.call("volume", {value: value}) }
++                    DmeSpinBox { width: 80; from: 0; to: 100; value: dialog.pageResult.volume || 0; onValueModified: parent.parent.call("volume", {value: value}) }
+                     DmeButton { text: dialog.w("clear", "Clear"); onClicked: parent.parent.call("clear") }
+                 }
+-                Text { visible: (dialog.result.tracks || []).length === 0; color: "#8b949e"; text: dialog.w("empty", "No tracks") }
++                Text { visible: (dialog.pageResult.tracks || []).length === 0; color: "#8b949e"; text: dialog.w("empty", "No tracks") }
+                 Repeater {
+-                    model: dialog.result.tracks || []
++                    model: dialog.pageResult.tracks || []
+                     Row {
+                         required property var modelData
+                         required property int index
+@@ -454,11 +454,11 @@ DmeDialog {
+                         Text {
+                             width: 380
+                             elide: Text.ElideRight
+-                            color: index === dialog.result.current ? "#3fb950" : "#c9d1d9"
+-                            text: (index === dialog.result.current ? "▶ " : "") + modelData
+-                            MouseArea { anchors.fill: parent; onDoubleClicked: dialog.result = mapCtrl.cindersMusicRun({action: "play", index: index, lang: lang.lang}) }
++                            color: index === dialog.pageResult.current ? "#3fb950" : "#c9d1d9"
++                            text: (index === dialog.pageResult.current ? "▶ " : "") + modelData
++                            MouseArea { anchors.fill: parent; onDoubleClicked: dialog.pageResult = mapCtrl.cindersMusicRun({action: "play", index: index, lang: lang.lang}) }
+                         }
+-                        DmeButton { text: dialog.w("remove", "Remove"); onClicked: dialog.result = mapCtrl.cindersMusicRun({action: "remove", index: index, lang: lang.lang}) }
++                        DmeButton { text: dialog.w("remove", "Remove"); onClicked: dialog.pageResult = mapCtrl.cindersMusicRun({action: "remove", index: index, lang: lang.lang}) }
+                     }
+                 }
+             }
+diff --git a/editor/qml/dialogs/CindersBlueprintDialog.qml b/editor/qml/dialogs/CindersBlueprintDialog.qml
+index a78285c..f592123 100644
+--- a/editor/qml/dialogs/CindersBlueprintDialog.qml
++++ b/editor/qml/dialogs/CindersBlueprintDialog.qml
+@@ -62,6 +62,8 @@ DmeDialog {
+         bp = JSON.parse(json);
+         if (!bp.cells) bp.cells = [];
+         if (!bp.marks) bp.marks = [];
++        // the core leaves "items" out of a cell with none; the grid and the cell editor read c.items.length
++        for (const c of bp.cells) if (!c.items) c.items = [];
+         changed();
+     }
+ 
+diff --git a/editor/qml/dialogs/CindersCaveDialog.qml b/editor/qml/dialogs/CindersCaveDialog.qml
+index e9c4570..8fd1f36 100644
+--- a/editor/qml/dialogs/CindersCaveDialog.qml
++++ b/editor/qml/dialogs/CindersCaveDialog.qml
+@@ -132,11 +132,11 @@ DmeDialog {
+                 Repeater {
+                     model: dialog.presets
+                     DmeButton {
+-                        text: modelData.name
++                        // room for the preset's icon left of the name (DmeButton has no leftPadding)
++                        text: "      " + modelData.name
+                         ToolTip.visible: hovered
+                         ToolTip.text: modelData.icon
+                         // the preset's 12 x 12 icon, drawn from its text rows
+-                        leftPadding: 22
+                         Canvas {
+                             x: 4; y: (parent.height - 12) / 2; width: 12; height: 12
+                             property var rows: modelData.iconRows
+diff --git a/editor/qml/dialogs/CindersSketchDialog.qml b/editor/qml/dialogs/CindersSketchDialog.qml
+index be5ffb5..949de56 100644
+--- a/editor/qml/dialogs/CindersSketchDialog.qml
++++ b/editor/qml/dialogs/CindersSketchDialog.qml
+@@ -274,7 +274,7 @@ DmeDialog {
+                         }
+                     }
+                     Text {
+-                        visible: dialog.lastResult && dialog.lastResult.unknown && dialog.lastResult.unknown.length > 0
++                        visible: !!(dialog.lastResult && dialog.lastResult.unknown && dialog.lastResult.unknown.length > 0)
+                         text: "Unknown colours (left empty):"
+                         color: "#f85149"
+                         font.pixelSize: 11
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+index 706cb77..e8ea823 100644
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -1056,7 +1056,9 @@ DmeDialog {
+                 Text {
+                     text: "Layers (camadas):"
+                     color: "#c9d1d9"
+-                    anchors.verticalCenter: parent.verticalCenter
++                    // no anchors inside a Flow ("Flow will not function"): a row's height, centred text
++                    height: 24
++                    verticalAlignment: Text.AlignVCenter
+                 }
+                 Repeater {
+                     model: dialog.layerLabels
+@@ -1081,7 +1083,8 @@ DmeDialog {
+                     text: dialog.lastResult && dialog.lastResult.layerSummary ? dialog.lastResult.layerSummary : ""
+                     color: "#e3b341"
+                     font.pixelSize: 11
+-                    anchors.verticalCenter: parent.verticalCenter
++                    height: 24
++                    verticalAlignment: Text.AlignVCenter
+                 }
+             }
+ 
+diff --git a/editor/qml/style/DmeButton.qml b/editor/qml/style/DmeButton.qml
+index 8c89b6e..b0834d7 100644
+--- a/editor/qml/style/DmeButton.qml
++++ b/editor/qml/style/DmeButton.qml
+@@ -11,6 +11,12 @@ Item {
+     property string text: ""
+     property bool checked: false
+     property string variant: "default"
++    // Cinders of Chaos: our panels read `hovered` and set `hoverEnabled` as on a stock Button
++    // ("Cannot assign to non-existent property hoverEnabled" made whole panels unavailable)
++    property bool hoverEnabled: true
++    readonly property bool hovered: hoverWatch.hovered
++
++    HoverHandler { id: hoverWatch; enabled: root.hoverEnabled }
+ 
+     implicitWidth: controlLoader.item ? controlLoader.item.implicitWidth : 60
+     implicitHeight: controlLoader.item ? controlLoader.item.implicitHeight : 24
+diff --git a/editor/qml/style/DmeCheckBox.qml b/editor/qml/style/DmeCheckBox.qml
+index 5e9452d..1e5de37 100644
+--- a/editor/qml/style/DmeCheckBox.qml
++++ b/editor/qml/style/DmeCheckBox.qml
+@@ -11,9 +11,10 @@ Item {
+     property bool checked: false
+     property string text: ""
+     // Cinders of Chaos: the tooltips of our panels read `hovered` as on a stock CheckBox ("hovered is not defined" before)
++    property bool hoverEnabled: true
+     readonly property bool hovered: hoverWatch.hovered
+ 
+-    HoverHandler { id: hoverWatch }
++    HoverHandler { id: hoverWatch; enabled: root.hoverEnabled }
+ 
+     implicitWidth: controlLoader.item ? controlLoader.item.implicitWidth : 14
+     implicitHeight: controlLoader.item ? controlLoader.item.implicitHeight : 14
+diff --git a/editor/qml/style/DmeMenu.qml b/editor/qml/style/DmeMenu.qml
+index 3231724..3faa078 100644
+--- a/editor/qml/style/DmeMenu.qml
++++ b/editor/qml/style/DmeMenu.qml
+@@ -13,7 +13,7 @@ Menu {
+     readonly property bool classicLayout: Backend.uiTheme.style === "classic"
+                                           || Backend.uiTheme.style === "windows-classic"
+     readonly property real widestEntry: {
+-        if (!tibiaTheme) return 0;
++        // every theme: a submenu as wide as its longest label, never cut at 160 px
+         let widest = 0;
+         for (let index = 0; index < count; ++index) {
+             const entry = itemAt(index);
