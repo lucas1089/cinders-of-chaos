@@ -10084,6 +10084,49 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 119 (slim, prepared) (O954; 2026-12-10, built here; not on windows-assets, `PAIR_ASSETS` stays 118)
+- **Ask** (owner 2026-12-10, pt-BR): "veja se a gente está usando tudo dele. Se não tiver, tire as coisas que a gente não
+  estiver usando para dar uma diminuída nele."
+- **Tool** `client/tools/sprites/slim_pair.py` (`plan DAT SPR`, `build DAT SPR OUT`, `check OLD.dat OLD.spr NEW.dat NEW.spr`,
+  optional `--retire CSV`; test `slim_pair_test.py`, pure Python). Same header, same thing ids, the dat byte for byte the
+  same outside the sprite arrays; sprite ids are not renumbered (the spr keeps 1,828,799 ids, a dropped record is an empty
+  slot), so importers still append at count + 1.
+- **Pair 118 measured**: dat 16,635,725 bytes: items 48,383 (100..48482), outfits 3,765, effects 9,308, missiles 363
+  (12,370 items, 735 outfits, 3,450 effects and 2 missiles draw nothing already). spr 2,043,595,702 bytes: 1,828,799 ids,
+  1,826,166 records (1,941.9 MB), 2,633 empty slots, address table 7.0 MB, no two ids on one offset, no record without a
+  coloured pixel, no coloured pixel with alpha 0 (re-encoding the pixel runs would save 2.4 MB: not done). Records by user:
+  effects 715.4 MB, outfits 660.4 MB, items 232.4 MB, missiles 22.1 MB (after the cut).
+- **Cut** (no thing draws differently):
+
+  | category | records | bytes |
+  |---|---:|---:|
+  | (a) orphan records, no thing points at them (redrawn-in-place art, old imports) | 222,288 | 255,886,864 (244.0 MB) |
+  | (b) duplicate records (byte for byte, colour key included); the slots point at the lowest id | 132,240 | 70,705,976 (67.4 MB) |
+  | (c) empty records | 0 | 0 |
+  | (d) unused things retired | 0 | 0 |
+  | **saved** | 354,528 | **326,592,840 (311.5 MB, 16.0 %)** |
+
+- **Usage, (d)**: nothing retired. Items: 237 items with art are not in the installed server's items.otb (3.3 MB), 64 of them
+  the O942 waterfalls whose step came after that install; the other 173 (1.4 MB) are not worth the risk. Outfits: every look
+  type 1..3765 is named somewhere (monster files, outfits / mounts / wings / auras xml, cosmetics configs, art tables), so
+  none is proven unused. Effects: chosen by id and by catalog name across many tables, none proven unused. A `--retire`
+  list (prune_pair.py's CSV form) blanks things later without moving an id.
+- **Result**: dat 16,635,725 bytes (same size, sprite slots only) md5 2e68acf95b7b3810d7226dfad335b11e; spr 1,717,002,862
+  bytes md5 3872fdfae01635e4eff8f8cc93a13ca3, 1,471,638 records. Built at `/var/tmp/p119slim` on the build machine.
+- **Checks run here**: `slim_pair.py check` 0 problems (61,819 things, every slot the same record bytes); `check_pair.py` exit 0,
+  the same report as pair 118 but for the unused-record line; the 70 live-pair job steps against it: 65 pass; the 4 table checks
+  (outfit anchors, info lifts, wing and head centres, foot marks) differ only in the dat md5 line their tables carry
+  (regenerated with `--out`, every row equal: they get rewritten when `PAIR_ASSETS` moves to 119), and the website sprite
+  images pass in a fresh folder (the step failed here only on an old output folder).
+- **Download**: the plain shipped pair shrinks by 311.5 MB (the shards and the encrypted pair hold the records as they are;
+  encrypt_pair.py does not compress). windows-assets archive (tar | xz -9): 234,930,860 bytes for pair 118, 212,399,384 for
+  the slim pair (-22.5 MB, 9.6 %: xz already found most of the copies). Bigger lever, not done: the encrypted pair's 64 KB chunks do not compress; zlib per chunk before AES-GCM
+  (a new CHPR version in encrypt_pair.py and base patch 0223's reader) would take the shipped spr from 1,637.5 MB to about
+  342 MB (zlib level 6 ratio 0.209 measured on 3,000 random chunks of the slim spr).
+- **Owner steps**: approve the push to windows-assets (archive as pair 118's recipe), then `PAIR_ASSETS` 119, a client
+  package, Gravar 119. A later import starts from this pair; `check_pair.py --old` of pair 118 against it reports the
+  dropped records as changed (expected, once).
+
 ## Pair 118 (O948; 2026-12-09, built here; `PAIR_ASSETS` 118; windows-assets 4a2779ca (owner 2026-12-09 "Pode subir o par 118"))
 - **md5**: dat 6a6ebef621124bd0413543f3cb7a004a, spr 5a7724dd85787c282d89f44132b924ab. Built from pair 117 (below):
   782 records appended (1828017 -> 1828799), every old thing unchanged.
