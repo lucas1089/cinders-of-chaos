@@ -1,0 +1,3 @@
+{
+  "install": "sudo DEBIAN_FRONTEND=noninteractive apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends lua5.3 luajit lua5.1 shellcheck glslang-tools ffmpeg libphysfs-dev libcrypto++-dev libfmt-dev zlib1g-dev php-cli php-sqlite3 php-mbstring python3-numpy python3-pil && python3 -m pip install --quiet --no-input pillow==12.3.0 numpy==2.5.3 && rustup target add x86_64-pc-windows-gnu && for d in crates/selfupdate desktop launcher server/services/wsbridge-rs server/services/clientservices-rs; do (cd \"$d\" && cargo fetch --locked); done && (cd launcher && cargo fetch --locked --target x86_64-pc-windows-gnu)"
+}
