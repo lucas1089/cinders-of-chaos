@@ -154,7 +154,7 @@ dofile(base .. 'game_helperrotation/helpersave.lua')
 dofile(base .. 'game_helperrotation/rotation.lua')
 dofile(base .. 'game_helpertimers/helpertimers.lua')
 dofile(base .. 'game_helperrotation/potiongate.lua')
-for _, f in ipairs({ 'helper_cycle', 'helper_spells', 'helper_potions', 'helper_runes', 'helper_sell', 'helper_ally',
+for _, f in ipairs({ 'helper_cycle', 'helper_spells', 'helper_potions', 'helper_potionslot', 'helper_runes', 'helper_sell', 'helper_ally',
   'helper_follow', 'helper_config', 'helper_logic', 'helper_layout' }) do
   dofile(dir .. f .. '.lua')
 end
@@ -465,6 +465,55 @@ local icon = registry['spellButton0']
 eq(icon ~= nil, true, 'the heal icon has the id the spell list drops on')
 onDropSpell(icon, 'exura vita')
 eq(helperConfig.spells[1].id, 1, 'the dropped spell is set')
+
+-- the potion squares (owner 2026-12-10): a drop of a potion sets the rule, a drop of anything else is refused, a click
+-- and a click on a potion in the backpack sets it, a right click clears it (the mock shares one slot widget: the last)
+do
+  MouseLeftButton, MouseRightButton = MouseLeftButton or 1, MouseRightButton or 2
+  local pushed, popped = 0, 0
+  g_mouse = g_mouse or { pushCursor = function() pushed = pushed + 1 end, popCursor = function() popped = popped + 1 end }
+  local failures = {}
+  modules.game_textmessage.displayFailureMessage = function(t) failures[#failures + 1] = t end
+  local slot = registry['potionSlot3']
+  eq(slot ~= nil, true, 'the potion square has its id')
+  local function itemWidget(id)
+    local item = { isItem = function() return true end, getId = function() return id end }
+    return { getItem = function() return item end }
+  end
+  helperConfig.potions[3] = { id = 268, percent = 40, priority = 0 }
+  eq(slot.onDrop(slot, itemWidget(7642)), true, 'a potion drop is taken')
+  eq(helperConfig.potions[3].id, 7642, 'the dropped spirit potion is set')
+  eq(helperConfig.potions[3].priority, 2, 'over a mana potion: its mana side')
+  eq(helperConfig.potions[3].percent, 40, 'the percent stays')
+  slot.onDrop(slot, itemWidget(2160))
+  eq(helperConfig.potions[3].id, 7642, 'gold is refused')
+  eq(#failures, 1, 'the refusal says why')
+  rawset(slot, 'containsPoint', function() return true end)
+  slot.onMouseRelease(slot, { x = 1, y = 1 }, MouseRightButton)
+  eq(helperConfig.potions[3].id, 0, 'a right click clears the square')
+  -- the pick: a click on the square, then a click on a potion in the backpack
+  local grabber = nil
+  local oldCreate, oldRoot = g_ui.createWidget, g_ui.getRootWidget
+  g_ui.createWidget = function(style, parent)
+    local w = oldCreate(style, parent)
+    if style == 'UIWidget' then grabber = w end
+    return w
+  end
+  slot.onMouseRelease(slot, { x = 1, y = 1 }, MouseLeftButton)
+  eq(grabber ~= nil and rawget(grabber, 'onMouseRelease') ~= nil, true, 'the pick waits for the next click')
+  g_ui.getRootWidget = function()
+    return { recursiveGetChildByPos = function() return itemWidget(238) end }
+  end
+  grabber.onMouseRelease(grabber, { x = 5, y = 5 }, MouseLeftButton)
+  eq(helperConfig.potions[3].id, 238, 'the clicked potion is set')
+  -- a second pick cancelled by a right click: nothing changes, no failure text
+  slot.onMouseRelease(slot, { x = 1, y = 1 }, MouseLeftButton)
+  local n = #failures
+  grabber.onMouseRelease(grabber, { x = 5, y = 5 }, MouseRightButton)
+  eq(helperConfig.potions[3].id, 238, 'a right click cancels the pick')
+  eq(#failures, n, 'a cancel is quiet')
+  g_ui.createWidget, g_ui.getRootWidget = oldCreate, oldRoot
+end
 
 -- a death keeps the settings
 startHandlers.onDeath()

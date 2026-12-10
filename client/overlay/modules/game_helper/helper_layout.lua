@@ -32,12 +32,14 @@ end
 -- The Healing tab on a short view. A desktop window of 960 x 540 does not take the $mobile rules (those are a phone's,
 -- g_app.isMobile), so the scroll fix alone left Auto haste under the fold. helper.lua picks these sizes by the view's
 -- height: L.HEAL_COMPACT when the full stack does not fit. The potion hint goes into the Potions heading's tooltip.
--- Each entry: id, height, margin top; a row panel also names its row count and the height of each row.
+-- Each entry: id, height, margin top; a row panel also names its row count and the height of each row. The potion rules
+-- are one row of three item squares side by side (`cells`, owner 2026-12-10: a square to drag the potion onto instead
+-- of the long list of potions), so their panel is one row high whatever the number of rules.
 L.HEAL_FULL = {
   { id = 'healTitle', height = 18, top = 0 },
   { id = 'healRows', top = 0, rows = 3, rowHeight = 36 },
   { id = 'potionTitle', height = 18, top = 6 },
-  { id = 'potionRows', top = 0, rows = 3, rowHeight = 28 },
+  { id = 'potionRows', top = 0, rows = 1, rowHeight = 40, cells = 3 },
   { id = 'potionHint', height = 16, top = 0 },
   { id = 'trainingTitle', height = 18, top = 6 },
   { id = 'trainingRow', height = 36, top = 0 },
@@ -48,7 +50,7 @@ L.HEAL_COMPACT = {
   { id = 'healTitle', height = 16, top = 0 },
   { id = 'healRows', top = 0, rows = 3, rowHeight = 34 },
   { id = 'potionTitle', height = 16, top = 2 },
-  { id = 'potionRows', top = 0, rows = 3, rowHeight = 26 },
+  { id = 'potionRows', top = 0, rows = 1, rowHeight = 38, cells = 3 },
   { id = 'potionHint', height = 0, top = 0, hidden = true },
   { id = 'trainingTitle', height = 16, top = 2 },
   { id = 'trainingRow', height = 34, top = 0 },
@@ -56,10 +58,10 @@ L.HEAL_COMPACT = {
   { id = 'hasteRow', height = 34, top = 0 },
 }
 
--- the height of one entry (a row panel: its rows)
+-- the height of one entry (a row panel: its rows; a row of cells: one row, whatever `rows` says)
 function L.entryHeight(e, rows)
   if e.hidden then return 0 end
-  if e.rowHeight then return (num(rows) and rows or e.rows) * e.rowHeight end
+  if e.rowHeight then return ((num(rows) and not e.cells) and rows or e.rows) * e.rowHeight end
   return e.height or 0
 end
 
@@ -74,4 +76,11 @@ end
 function L.healStack(view)
   if num(view) and view > 0 and view < L.stackHeight(L.HEAL_FULL) then return L.HEAL_COMPACT, true end
   return L.HEAL_FULL, false
+end
+
+-- the potion squares' row on a phone: the item slot is 44 there (its $mobile rule), the combos 32
+L.MOBILE_CELL_ROW = 48
+function L.cellRowHeight(e, mobile)
+  if mobile and e.cells then return math.max(e.rowHeight or 0, L.MOBILE_CELL_ROW) end
+  return e.rowHeight
 end

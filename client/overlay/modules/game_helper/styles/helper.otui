@@ -62,7 +62,7 @@ ChaosHelperHealRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 6
 
-// one potion: the potion, the percent of health or mana it is drunk at
+// one healing rune of the Runes tab (the potion rules are ChaosHelperPotionCell): the rune, the percent it is used at
 ChaosHelperPotionRow < UIWidget
   height: 28
 
@@ -96,6 +96,63 @@ ChaosHelperPotionRow < UIWidget
     margin-left: 6
     text-auto-resize: true
     color: #9b8c77
+
+// one potion rule (owner 2026-12-10): a kit item square to drag a potion onto (or click, then click a potion), the percent
+// it is drunk at and what it heals; a spirit potion shows a button that switches health / mana in place of the label.
+// helper.lua sets the item, the count and the texts; three cells side by side in potionRows.
+ChaosHelperPotionCell < UIWidget
+  width: 196
+  height: 40
+
+  ChaosKitSlot
+    id: slot
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    virtual: true
+
+    ChaosKitLabelMuted
+      id: plus
+      anchors.fill: parent
+      text-align: center
+      font: verdana-11px-rounded
+      phantom: true
+      text: +
+
+    ChaosKitCaption
+      id: count
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin-right: 2
+      text-auto-resize: true
+      color: #f0e4d0
+      phantom: true
+
+  ChaosKitComboBox
+    id: percent
+    width: 58
+    height: 22
+    anchors.left: slot.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 6
+
+  ChaosKitLabel
+    id: unit
+    anchors.left: percent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 5
+    text-auto-resize: true
+    color: #9b8c77
+
+  ChaosKitButton
+    id: side
+    width: 76
+    height: 22
+    anchors.left: percent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 5
+    visible: false
+    padding: 0 4 0 4
+    !tooltip: tr('Spirit potion: click to switch between health and mana')
 
 // mana training and Auto Haste: a switch, an icon, a spell and one more setting
 ChaosHelperSupportRow < UIWidget
@@ -414,14 +471,14 @@ ChaosHelperWindow < ChaosKitMainWindow
           anchors.top: potionTitle.bottom
           anchors.left: parent.left
           anchors.right: parent.right
-          height: 84
+          height: 40
 
         ChaosHelperHint
           id: potionHint
           anchors.top: potionRows.bottom
           anchors.left: parent.left
           anchors.right: parent.right
-          !text: tr('Health potions go first. The Everfull flasks are never used up.')
+          !text: tr('Drag a potion onto a square, or click the square and then the potion. Health potions go first.')
 
         ChaosHelperHeading
           id: trainingTitle
