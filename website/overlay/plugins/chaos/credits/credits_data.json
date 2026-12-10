@@ -1465,7 +1465,7 @@
      "name": "Anthropic Python SDK and the Claude API",
      "author": "Anthropic",
      "licence": "MIT (the SDK); the API is a paid service under Anthropic's terms",
-     "use": "Ember, the Help channel assistant, and the Discord bot for bug reports and patch notes (both installed on the server by the owner, not shipped in the packages)",
+     "use": "Ember, the Help channel assistant, and the Discord bot for bug reports and patch notes (both installed on the server by the owner, not shipped in the packages); the optional AI helpers of the map editor (O960), called over HTTPS only with the key and model name a user types in, off by default",
      "source": "https://github.com/anthropics/anthropic-sdk-python"
     },
     {

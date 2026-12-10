@@ -307,6 +307,9 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0283 context-menu-rule-tools | The rule tools on the short right-click menu: auto rules, learn sample, fill by example, furnish room, map errors (O839). | None (feature) | n/a |
 | 0284 stamp-preview | The stamp brush shows the next stamp under the cursor with the click's seed (O836). | None (feature) | n/a |
 | 0285 palette-tags-reorder-doodad-cards | User tags of palette items, drag to reorder My Palettes, card and badges on the Doodad grid (O825). | None (feature) | n/a |
+| 0340 ai-helpers-core | Core of the optional AI helpers, no Qt and no network: requests of plain text, the key masked, HTTP errors, answers held to the word table, a plan set to the box and its refusals, the validator's output, sign and book texts, region names (O960). | None (new header) | n/a |
+| 0341 ai-helpers | Tools > Settings > "AI helpers..." (key, model name, timeout in the user's own settings, off by default), Reformulate prompt / Plan from text / Name regions with AI, "Reformulate (AI)" in the scenario panel, Generate here takes a checked plan (O960). | None (feature) | n/a |
+| 0342 quest-lore-ai-texts | Quest and lore: "AI texts" puts pt-BR (and English) sign and book texts in the preview (O960). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -2074,6 +2077,65 @@ only walks, three and four tiles, only monsters, none, a faulty zone and a polyg
 lua5.3. `check_patches.sh` applies 0001-0261 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the new
 row. `mapview_cindersquest.cpp` passes `g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; `qmllint`
 finds no error in the dialog. **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
+
+## AI helpers (O960)
+
+Three patches, 0340-0342. Four helpers that ask a language model for words. **All are optional and off by default.**
+The offline rules stay the default, and they judge every answer before it reaches the map. The service is the Claude
+API (the Messages endpoint over HTTPS).
+
+**Settings.** Tools > Settings > "AI helpers..." ("Ajudantes de IA..."): on / off, the API key, the model name and the
+timeout (10-600 s, 90 by default). The user types the key and the model name; no model name is filled in or written
+anywhere in the editor. Both are kept in the user's own editor settings on that computer (QSettings group
+`cindersAi`, plain text, like the other settings), never in the map, the editor's files or this repository. "Clear"
+removes the key. With the helpers off, or no key, or no model name, every helper says so and where to set it.
+
+**What goes out.** Text only: never a map picture, a sprite, a map file or purchased art. Each kind of request is
+shown before it is sent the first time: the address, the headers with the key masked (`****` and its last four
+characters) and the whole body. "Show requests again" shows every kind once more.
+
+- **Reformulate (A1, row 18 of the gap report).** Tools > Generate > "Reformulate prompt with AI..." and the scenario
+  panel's "Reformulate (AI)" beside its offline Reformulate. The sentence and the panel's word table go out (concepts,
+  joiners, stop words, hunt, recipe and theme words, monster names). The answer's first line is kept, and every word the
+  table and the panel's own word classes do not know is dropped and listed; a number stays only after a level word.
+  When nothing known is left, the sentence stays as typed. "Revert to original" (the panel's Original) puts the
+  sentence back.
+- **Plan from text (A2).** Tools > Generate > "Plan from text with AI...". A paragraph, the planner's
+  `areaplan/schema.json`, an example plan, the biomes of Generate here and the selection's box (24 x 24 to 200 x 200,
+  one floor) go out. The answer's JSON object is read; a plan with no name, biome, zones or entry, an unknown biome or
+  an item id is refused with the reasons. The schema, id, size, floors (1-2), level band, seed and origin are set to the
+  box and listed. Then `area_planner.py validate PLAN --json` and `area_planner.py stats PLAN` (the compile's QA) run
+  beside `world_gen.py`, as Generate here finds them. Only a plan that passes both is offered: "Generate here with this
+  plan" runs Generate here (0101-0105) with the plan in place of its own (form field `planJson`).
+- **Sign and book texts (A3).** Quest and lore (O941) gets "AI texts" when the helpers are on. After a Preview, the
+  quest's title, tone, steps and the names of its monsters, items and NPCs go out (never a position). pt-BR texts (and
+  English, unless the text language is Portuguese) come back for the sign and the book, made plain, refused with
+  markup, braces or a link, cut on a character to 120 / 700 bytes a language. They replace the word table texts of the
+  preview in its language mix; Build lays them. A new Preview makes the word table texts again.
+- **Region names (A4).** Tools > Learn and auto > "Name regions with AI...". The hunt zones go out as a plain list:
+  kind, size, floors, level band, theme, monster names with counts, ground names (no position). A name in English and
+  pt-BR (2-40 bytes of letters, spaces, hyphens, apostrophes) and a prompt held to the word table come back per zone.
+  Ticked names are laid as the zones' names (pt-BR or English); the prompts can be copied. The region list is a plain
+  type of the core (`cinders_ai::Region`), so structural regions of a later Auto Learn can use it too.
+
+**Code.** `editor/core/cindersai.h` (0340, pure, no Qt, no network; on the JSON reader of 0040),
+`editor/map/mapview_cindersai.cpp` (`cindersAiSettings / SetSettings / Prepare / Send / Poll / Cancel / Apply`;
+QNetworkAccessManager with the transfer timeout; the planner runs in a temporary folder), `CindersAiDialog.qml`
+(settings, reformulate, plan, regions), `CindersAiRunner.qml` (show, send, poll, cancel for any dialog), the scenario
+panel button and the Generate here `planJson` field (0341), the Quest and lore button and `cindersQuestAiInput /
+cindersQuestAiApply` (0342 and 0341). Menu rows `ai_reformulate`, `ai_plan`, `ai_region_names`, `ai_settings` with
+their hotkey commands; the command palette finds them in English and pt-BR.
+
+**Checked here.** `ai_core_test.cpp` passes with `-Werror` and the sanitizers on the headers cut from 0040 and 0340
+(CI step "Map editor AI helpers (O960)"), with canned answers and no network: settings errors (off, no key, a key or a
+model with a space), the masked key, the body (one user message of plain text, the model typed, no sampling field, no
+picture, no key), the shown request, HTTP errors 401 / 404 / 429 / 500 / 529, a refusal, a cut-off and an empty answer,
+the timeout text, the word table check, the plan read and set to the box with its refusals and the validator's output,
+the lore texts cut and refused, the region names and prompts. `check_patches.sh` applies 0001-0285 and 0340-0342 on
+the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the four rows and `menus_core_test.cpp` passes on the
+patched core. `mapview_cindersai.cpp`, `mapview_cindersquest.cpp` and `mapview_cindersgenhere.cpp` pass
+`g++ -fsyntax-only` against the Qt 6 headers of a Linux machine; the QML parses with `qmlformat`. **Not checked:** no
+full or Windows build, the QML not loaded, never sent to the API.
 
 ## Waterfall tool (O943)
 

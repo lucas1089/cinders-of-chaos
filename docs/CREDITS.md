@@ -1119,7 +1119,7 @@ three steps of each ground class): the same way, one Freesound recording each wh
 - **Anthropic Python SDK and the Claude API**
   - Author: Anthropic
   - Licence: MIT (the SDK); the API is a paid service under Anthropic's terms
-  - Used for: Ember, the Help channel assistant, and the Discord bot for bug reports and patch notes (both installed on the server by the owner, not shipped in the packages)
+  - Used for: Ember, the Help channel assistant, and the Discord bot for bug reports and patch notes (both installed on the server by the owner, not shipped in the packages); the optional AI helpers of the map editor (O960), called over HTTPS only with the key and model name a user types in, off by default
   - Source: https://github.com/anthropics/anthropic-sdk-python
 - **discord.py, aiohttp and tzdata (Python packages)**
   - Author: Rapptz and the discord.py contributors; the aiohttp contributors; the tzdata maintainers
