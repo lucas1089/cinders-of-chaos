@@ -1,0 +1,701 @@
+diff --git a/editor/map/mapview.cpp b/editor/map/mapview.cpp
+index 8d5b4de..5483f9f 100644
+--- a/editor/map/mapview.cpp
++++ b/editor/map/mapview.cpp
+@@ -134,7 +134,14 @@ void MapView::animTick()
+ {
+     // Serialize with chunk construction: the worker must use the same phase
+     // clock as the dependency index that is about to be invalidated.
+-    std::lock_guard<std::recursive_mutex> dataLock(m_dataMutex);
++    // a scan on a worker thread (the map health score) may hold the data for seconds: the frame is skipped, never
++    // waited for on the GUI thread (Wine test 2026-12-10)
++    std::unique_lock<std::recursive_mutex> dataLock(m_dataMutex, std::defer_lock);
++    if (m_cindersHealthLast && !m_cindersHealthLast->done.load(std::memory_order_acquire)) {
++        if (!dataLock.try_lock()) return;
++    } else {
++        dataLock.lock();
++    }
+     const int frame = static_cast<int>(m_effectClock.elapsed() / 16);
+     if (frame == m_animFrame) return;
+     m_animFrame = frame;
+@@ -986,7 +993,9 @@ void MapView::onMapLoaded()
+         m_viewPositionReady = false;
+         centerOnContent();
+     } else if (!m_viewPositionReady) {
+-        if (!restoreViewPosition()) centerOnContent();
++        // Wine test 2026-12-10: the full map opened at 24342,23908,7, where it is empty (the middle of the floor's
++        // bounds); the start is the first town's temple, a remembered view only when tiles lie under it
++        if (!restoreViewPosition() || !cindersViewHasTiles()) cindersCenterOnStart();
+         m_viewPositionReady = true;
+     }
+     emit contentUpdated(); update();
+@@ -1014,6 +1023,72 @@ void MapView::centerOnContent()
+     emit contentUpdated(); update();
+ }
+ 
++bool MapView::cindersViewHasTiles() const
++{
++    if (!m_otbm || !m_otbm->isLoaded()) return false;
++    const int ts = std::max(1, m_navigationController.tileSize());
++    const int w = width() > 0 ? static_cast<int>(width() / ts) + 1 : 32;
++    const int h = height() > 0 ? static_cast<int>(height() / ts) + 1 : 24;
++    const int x0 = static_cast<int>(std::floor(m_navigationController.originX()));
++    const int y0 = static_cast<int>(std::floor(m_navigationController.originY()));
++    bool found = false;
++    m_otbm->forEachTileInRegion(std::max(0, x0), std::max(0, y0), std::max(0, x0 + w), std::max(0, y0 + h),
++                                m_navigationController.floor(), [&found](const OtbmTile &) { found = true; });
++    return found;
++}
++
++void MapView::cindersCenterOnStart()
++{
++    if (!m_otbm || !m_otbm->isLoaded()) { centerOnContent(); return; }
++    // the first town with a temple position
++    for (const OtbmTown &town : m_otbm->towns()) {
++        if (town.temple_x == 0 && town.temple_y == 0) continue;
++        centerOnTile(town.temple_x, town.temple_y, town.temple_z);
++        return;
++    }
++    // else the floor of the view when it holds tiles, or the floor with the most tiles
++    const MapFloorTileIndex &index = m_chunkStore.tiles();
++    auto countOf = [&index](int z) {
++        qsizetype n = 0;
++        const auto it = index.constFind(z);
++        if (it == index.constEnd()) return n;
++        for (auto chunk = it->cbegin(); chunk != it->cend(); ++chunk) n += static_cast<qsizetype>(chunk.value().size());
++        return n;
++    };
++    int z = m_navigationController.floor();
++    if (countOf(z) == 0) {
++        qsizetype best = 0;
++        for (int f = 0; f <= 15; ++f) {
++            const qsizetype n = countOf(f);
++            if (n > best) { best = n; z = f; }
++        }
++        if (best == 0) { centerOnContent(); return; }
++    }
++    // the tile of that floor nearest the middle of its bounds
++    const auto it = index.constFind(z);
++    long long minX = LLONG_MAX, minY = LLONG_MAX, maxX = LLONG_MIN, maxY = LLONG_MIN;
++    for (auto chunk = it->cbegin(); chunk != it->cend(); ++chunk)
++        for (const OtbmTile *tile : chunk.value()) {
++            minX = std::min<long long>(minX, tile->x); maxX = std::max<long long>(maxX, tile->x);
++            minY = std::min<long long>(minY, tile->y); maxY = std::max<long long>(maxY, tile->y);
++        }
++    const long long cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
++    const OtbmTile *nearest = nullptr;
++    long long bestDistance = LLONG_MAX;
++    for (auto chunk = it->cbegin(); chunk != it->cend(); ++chunk)
++        for (const OtbmTile *tile : chunk.value()) {
++            const long long dx = tile->x - cx, dy = tile->y - cy;
++            const long long d = dx * dx + dy * dy;
++            if (d < bestDistance || (d == bestDistance && nearest
++                    && (tile->y < nearest->y || (tile->y == nearest->y && tile->x < nearest->x)))) {
++                bestDistance = d;
++                nearest = tile;
++            }
++        }
++    if (!nearest) { centerOnContent(); return; }
++    centerOnTile(nearest->x, nearest->y, z);
++}
++
+ void MapView::centerOnTile(int x, int y, int z)
+ {
+     if (z >= 0 && z <= 15 && z != m_navigationController.floor()) setFloor(z);
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 3e9fed4..3de4d2f 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -26,6 +26,7 @@
+ #include <map>
+ #include <tuple>
+ #include <utility>
++#include <thread>
+ 
+ #include "otbmreader.h"
+ #include "otbreader.h"
+@@ -1183,6 +1184,11 @@ public:
+     // unmapped families, hunt presets, story tour, play view, wind brush, replay last creation, guided tours, music
+     Q_INVOKABLE QVariantMap cindersBatchITexts(const QString &page, const QString &lang) const;
+     Q_INVOKABLE QVariantMap cindersHealthRun(const QVariantMap &options);
++    // Wine test 2026-12-10: the map health score on a worker thread (the same result as cindersHealthRun), its progress
++    // by cindersHealthProgress and the result by cindersHealthFinished; cancel drops the run
++    Q_INVOKABLE QVariantMap cindersHealthStart(const QVariantMap &options);
++    Q_INVOKABLE void cindersHealthCancel();
++    Q_INVOKABLE bool cindersHealthBusy() const;
+     Q_INVOKABLE QVariantMap cindersSpawnLoadRun(const QVariantMap &options);
+     Q_INVOKABLE QVariantMap cindersUnmappedRun(const QVariantMap &options);
+     Q_INVOKABLE QVariantMap cindersHuntPresetRun(const QVariantMap &options);
+@@ -1893,6 +1899,9 @@ signals:
+     // the Map search (O933): its progress now and then, and the rows when it ends (cindersSearchRows)
+     void cindersSearchProgress(int percent, const QString &text);
+     void cindersSearchFinished(const QVariantMap &rows);
++    // the map health score on its worker thread (Wine test 2026-12-10)
++    void cindersHealthProgress(int percent, const QString &text);
++    void cindersHealthFinished(const QVariantMap &result);
+     void contextMenuRequested(qreal x, qreal y);
+     void propertiesRequested();
+ 
+@@ -1920,6 +1929,22 @@ private:
+     void saveViewPosition();
+     bool restoreViewPosition();
+     bool m_viewPositionReady = false;
++    // Wine test 2026-12-10: a map opens on the first town's temple, else on the tile nearest the middle of a floor that
++    // holds tiles; a remembered view is kept only when tiles lie under it
++    bool cindersViewHasTiles() const;
++    void cindersCenterOnStart();
++    // the map health worker (Wine test 2026-12-10): one run at a time, joined when the view goes
++    struct CindersHealthJob {
++        std::atomic<bool> cancel{false};
++        std::atomic<int> progress{0};
++        std::atomic<bool> done{false};
++        quint64 run = 0;
++    };
++    std::shared_ptr<CindersHealthJob> m_cindersHealthJob;
++    std::shared_ptr<CindersHealthJob> m_cindersHealthLast;
++    std::unique_ptr<std::thread> m_cindersHealthThread;
++    quint64 m_cindersHealthRun = 0;
++    void cindersHealthJoin();
+ 
+     QVariantMap m_hotkeyBindings;
+     bool m_commandHotkeysEnabled = true;
+diff --git a/editor/map/mapview_cindersbatchi.cpp b/editor/map/mapview_cindersbatchi.cpp
+index 14c5b0a..7fb9b8d 100644
+--- a/editor/map/mapview_cindersbatchi.cpp
++++ b/editor/map/mapview_cindersbatchi.cpp
+@@ -53,6 +53,7 @@
+ #include <memory>
+ #include <mutex>
+ #include <set>
++#include <thread>
+ 
+ namespace chl = cinders_health;
+ namespace csl = cinders_spawnload;
+@@ -171,16 +172,13 @@ QVariantMap MapView::cindersBatchITexts(const QString &page, const QString &lang
+ // ------------------------------------------------------------------------------------------------ map health
+ 
+ // options: lang. The findings of Check before saving and of the audit scan of the whole map, weighed by category.
+-QVariantMap MapView::cindersHealthRun(const QVariantMap &options)
++namespace {
++
++// the score of the two scans (Check before saving, the audit scan) over a map of `tiles` tiles; the same answer on the
++// GUI thread and on the health worker (Wine test 2026-12-10)
++QVariantMap healthResult(const QVariantMap &pre, const QVariantMap &audit, long tiles, bool pt)
+ {
+-    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
+-    QVariantMap result{{QStringLiteral("success"), false}};
+-    if (!m_otbm || !m_otbm->isLoaded()) {
+-        result.insert(QStringLiteral("error"), q8(chl::text("no_map", pt)));
+-        return result;
+-    }
+     std::vector<chl::Count> counts;
+-    const QVariantMap pre = cindersPresaveCheck();
+     for (const QVariant &v : pre.value(QStringLiteral("rows")).toList()) {
+         const QVariantMap row = v.toMap();
+         const std::string code = row.value(QStringLiteral("code")).toString().toStdString();
+@@ -188,13 +186,11 @@ QVariantMap MapView::cindersHealthRun(const QVariantMap &options)
+         counts.push_back({safe ? chl::Source::SafeSpots : chl::Source::Presave, code,
+                           static_cast<long>(row.value(QStringLiteral("count")).toLongLong())});
+     }
+-    const QVariantMap audit = cindersAuditScan(QVariantMap{{QStringLiteral("scope"), QStringLiteral("map")}});
+     for (const QVariant &v : audit.value(QStringLiteral("codes")).toList()) {
+         const QVariantMap row = v.toMap();
+         counts.push_back({chl::Source::Audit, row.value(QStringLiteral("code")).toString().toStdString(),
+                           static_cast<long>(row.value(QStringLiteral("count")).toLongLong())});
+     }
+-    const long tiles = static_cast<long>(m_otbm->tiles().size());
+     const chl::Report rep = chl::score(tiles, counts);
+     QVariantList cats;
+     for (const chl::CategoryScore &c : rep.categories)
+@@ -207,18 +203,139 @@ QVariantMap MapView::cindersHealthRun(const QVariantMap &options)
+     for (size_t i = 0; i < rep.worst.size() && i < 8; ++i)
+         worst.append(QVariantMap{{QStringLiteral("code"), q8(rep.worst[i].code)},
+                                  {QStringLiteral("count"), static_cast<qint64>(rep.worst[i].count)}});
+-    const QString head = q8(chl::headline(rep, pt));
+-    setCindersStatus(head);
+-    result.insert(QStringLiteral("success"), true);
++    QVariantMap result{{QStringLiteral("success"), true}};
+     result.insert(QStringLiteral("score"), rep.score);
+     result.insert(QStringLiteral("grade"), q8(chl::pick(chl::gradeLabel(rep.score), pt)));
+     result.insert(QStringLiteral("colour"), QString::fromLatin1(chl::gradeColour(rep.score)));
+-    result.insert(QStringLiteral("headline"), head);
++    result.insert(QStringLiteral("headline"), q8(chl::headline(rep, pt)));
+     result.insert(QStringLiteral("categories"), cats);
+     result.insert(QStringLiteral("worst"), worst);
+     return result;
+ }
+ 
++QString healthStepText(int step, bool pt)
++{
++    switch (step) {
++    case 0: return pt ? QStringLiteral("Verificando antes de salvar…") : QStringLiteral("Checking before saving…");
++    case 1: return pt ? QStringLiteral("Auditando o mapa…") : QStringLiteral("Auditing the map…");
++    case 2: return pt ? QStringLiteral("Calculando a nota…") : QStringLiteral("Scoring…");
++    default: return pt ? QStringLiteral("Pronto.") : QStringLiteral("Done.");
++    }
++}
++
++} // namespace
++
++QVariantMap MapView::cindersHealthRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), q8(chl::text("no_map", pt)));
++        return result;
++    }
++    const QVariantMap pre = cindersPresaveCheck();
++    const QVariantMap audit = cindersAuditScan(QVariantMap{{QStringLiteral("scope"), QStringLiteral("map")}});
++    const long tiles = static_cast<long>(m_otbm->tiles().size());
++    result = healthResult(pre, audit, tiles, pt);
++    setCindersStatus(result.value(QStringLiteral("headline")).toString());
++    return result;
++}
++
++// Wine test 2026-12-10: the score took about 30 s of a frozen window on the full map. The same two scans run on a
++// worker thread; the window keeps drawing, the dialog shows the step and can cancel (the run is dropped at the next
++// step and its answer never shown). {success, error}; the answer comes by cindersHealthFinished.
++QVariantMap MapView::cindersHealthStart(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    if (!m_otbm || !m_otbm->isLoaded()) {
++        result.insert(QStringLiteral("error"), q8(chl::text("no_map", pt)));
++        return result;
++    }
++    if (cindersHealthBusy()) {
++        result.insert(QStringLiteral("error"), pt ? QStringLiteral("A nota já está sendo calculada.") : QStringLiteral("The score is already running."));
++        return result;
++    }
++    if (m_cindersHealthLast && !m_cindersHealthLast->done.load(std::memory_order_acquire)) {
++        // a cancelled run still ends its step: never wait for it on the GUI thread
++        result.insert(QStringLiteral("error"), pt ? QStringLiteral("A nota anterior ainda está parando; tente de novo em instantes.")
++                                                  : QStringLiteral("The last score is still stopping; try again in a moment."));
++        return result;
++    }
++    cindersHealthJoin(); // the thread of a finished run
++    // what the scans create on first use is made here, on the GUI thread, before the worker reads it
++    QString groundsError;
++    cindersLoadGrounds(&groundsError);
++    cindersState();
++    cindersAudit();
++
++    auto job = std::make_shared<CindersHealthJob>();
++    job->run = ++m_cindersHealthRun;
++    m_cindersHealthJob = job;
++    m_cindersHealthLast = job;
++    QPointer<MapView> guard(this);
++    auto report = [guard, job, pt](int percent, int step) {
++        job->progress.store(percent, std::memory_order_relaxed);
++        QMetaObject::invokeMethod(guard, [guard, job, percent, step, pt]() {
++            if (!guard || guard->m_cindersHealthJob != job) return;
++            emit guard->cindersHealthProgress(percent, healthStepText(step, pt));
++        }, Qt::QueuedConnection);
++    };
++    // the view outlives the thread: the destructor and the next start join it
++    m_cindersHealthThread = std::make_unique<std::thread>([this, guard, job, pt, report]() {
++        QVariantMap out;
++        bool cancelled = false;
++        report(5, 0);
++        const QVariantMap pre = cindersPresaveCheck();
++        if (job->cancel.load(std::memory_order_relaxed)) cancelled = true;
++        QVariantMap audit;
++        if (!cancelled) {
++            report(50, 1);
++            audit = cindersAuditScan(QVariantMap{{QStringLiteral("scope"), QStringLiteral("map")}});
++            if (job->cancel.load(std::memory_order_relaxed)) cancelled = true;
++        }
++        if (!cancelled) {
++            report(95, 2);
++            long tiles = 0;
++            {
++                std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++                tiles = m_otbm && m_otbm->isLoaded() ? static_cast<long>(m_otbm->tiles().size()) : 0;
++            }
++            out = healthResult(pre, audit, tiles, pt);
++        }
++        QMetaObject::invokeMethod(guard, [guard, job, out, cancelled]() {
++            if (!guard || guard->m_cindersHealthJob != job) return;
++            guard->m_cindersHealthJob.reset();
++            if (cancelled) return;
++            guard->setCindersStatus(out.value(QStringLiteral("headline")).toString());
++            emit guard->cindersHealthFinished(out);
++        }, Qt::QueuedConnection);
++        job->done.store(true, std::memory_order_release);
++    });
++    emit cindersHealthProgress(0, healthStepText(0, pt));
++    result.insert(QStringLiteral("success"), true);
++    return result;
++}
++
++void MapView::cindersHealthCancel()
++{
++    if (!m_cindersHealthJob) return;
++    m_cindersHealthJob->cancel.store(true, std::memory_order_relaxed);
++    m_cindersHealthJob.reset(); // the dialog is free at once; the thread ends at its next step
++}
++
++bool MapView::cindersHealthBusy() const
++{
++    return m_cindersHealthJob != nullptr;
++}
++
++void MapView::cindersHealthJoin()
++{
++    if (m_cindersHealthLast) m_cindersHealthLast->cancel.store(true, std::memory_order_relaxed);
++    if (m_cindersHealthThread && m_cindersHealthThread->joinable()) m_cindersHealthThread->join();
++    m_cindersHealthThread.reset();
++}
++
+ // ------------------------------------------------------------------------------------------------ load spawns
+ 
+ // options: path, dx, dy, dz, npcs, keepUnknown, apply, lang. {success, error, log, spawns, creatures, refused, refusals}
+diff --git a/editor/map/mapview_cindersrules.cpp b/editor/map/mapview_cindersrules.cpp
+index ec1d276..99f3aa5 100644
+--- a/editor/map/mapview_cindersrules.cpp
++++ b/editor/map/mapview_cindersrules.cpp
+@@ -7,8 +7,10 @@
+ #include "mapview_p.h"
+ #include "mapview_cinders_p.h"
+ 
++#include <QPointer>
+ #include <QSet>
+ #include <QSettings>
++#include <QThread>
+ #include <algorithm>
+ #include <map>
+ #include <vector>
+@@ -145,6 +147,13 @@ QString MapView::cindersRuleLabel(const QString &key) const
+ 
+ void MapView::setCindersStatus(const QString &text)
+ {
++    // a scan on a worker thread (the map health score, Wine test 2026-12-10) hands its line to the GUI thread: the
++    // status is a property QML binds to
++    if (QThread::currentThread() != thread()) {
++        QPointer<MapView> guard(this);
++        QMetaObject::invokeMethod(this, [guard, text]() { if (guard) guard->setCindersStatus(text); }, Qt::QueuedConnection);
++        return;
++    }
+     if (m_cindersStatus == text) return;
+     m_cindersStatus = text;
+     emit cindersStatusChanged();
+diff --git a/editor/map/mapview_edit.cpp b/editor/map/mapview_edit.cpp
+index 8da842a..c2ae03a 100644
+--- a/editor/map/mapview_edit.cpp
++++ b/editor/map/mapview_edit.cpp
+@@ -344,6 +344,7 @@ void MapView::refreshUndoRedoTilesLocked()
+ 
+ MapView::~MapView()
+ {
++    cindersHealthJoin(); // the map health worker reads this view (Wine test 2026-12-10)
+     m_queryCancel.store(true, std::memory_order_relaxed);
+     if (m_queryFuture.isRunning()) m_queryFuture.waitForFinished();
+     m_terrainLearningCancel.store(true, std::memory_order_relaxed);
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 1ab185d..f3fd48b 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -68,8 +68,10 @@ DmeWindow {
+     }
+     // Present the editor maximized when leaving the startup screen.
+     visibility: app.started ? Window.Maximized : Window.Hidden
+-    width: 1000
+-    height: 680
++    // Cinders of Chaos (Wine test 2026-12-10): 1000 x 680 cut the larger dialogs when the window opens unmaximized;
++    // 1400 x 900, held inside the screen's free area
++    width: Math.max(minimumWidth, Math.min(1400, Screen.desktopAvailableWidth > 0 ? Screen.desktopAvailableWidth - 40 : 1400))
++    height: Math.max(minimumHeight, Math.min(900, Screen.desktopAvailableHeight > 0 ? Screen.desktopAvailableHeight - 40 : 900))
+     minimumWidth: 720
+     minimumHeight: 480
+     title: "Cinders Map Editor  -  " + (Backend.otbmReader.filePath !== "" ? Backend.fileTools.fileName(Backend.otbmReader.filePath) : "(no map)") + (Backend.otbmReader.dirty ? "  *" : "")
+@@ -830,8 +832,9 @@ DmeWindow {
+         function onActivitySave(automatic, success) {
+             if (!automatic && success)
+                 workspace.mapView.cindersZonesSaveIfChanged();
+-            // Cinders of Chaos (O956): a restore point on every save by hand
+-            if (!automatic && success && cindersBackupPrefs.enabled && cindersBackupPrefs.onSave)
++            // Cinders of Chaos (O956): a restore point on every save by hand; not on the save of Quit (Wine test
++            // 2026-12-10: that point wrote the whole map again in the background and the process waited for it)
++            if (!automatic && success && cindersBackupPrefs.enabled && cindersBackupPrefs.onSave && !app.appClosing)
+                 workspace.mapView.cindersBackupMake({reason: "save", keep: cindersBackupPrefs.keep, maxMb: cindersBackupPrefs.maxMb});
+         }
+     }
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 083719a..9f29fd9 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -1026,6 +1026,9 @@ DmeMenuBar {
+             DmeMenuItem {
+                 text: menuBar.mt("tile_map_generator")
+                 visible: Backend.tileMapGen.available
++                // Cinders of Chaos (Wine test 2026-12-10): a hidden entry kept its row, an empty line between
++                // "Procedural brush" and "Custom Map Generator" when the generator is not installed
++                height: visible ? implicitHeight : 0
+                 enabled: Backend.otbReader.loaded && Backend.otbmReader.loaded
+                 onTriggered: menuBar.tileMapGenDialog.open()
+             }
+diff --git a/editor/qml/controllers/AppController.qml b/editor/qml/controllers/AppController.qml
+index 461e713..2937d00 100644
+--- a/editor/qml/controllers/AppController.qml
++++ b/editor/qml/controllers/AppController.qml
+@@ -26,6 +26,7 @@ Item {
+     function afterPresentedFrame(token) { documents.afterPresentedFrame(token); }
+     property alias savedToast: documents.savedToast
+     property alias appCloseAllowed: documents.appCloseAllowed
++    readonly property bool appClosing: documents.appClosing
+     property alias appCloseSaveAsPending: documents.appCloseSaveAsPending
+     property alias recoveringSession: documents.recoveringSession
+ 
+diff --git a/editor/qml/controllers/DocumentController.qml b/editor/qml/controllers/DocumentController.qml
+index 1b67bf5..2278657 100644
+--- a/editor/qml/controllers/DocumentController.qml
++++ b/editor/qml/controllers/DocumentController.qml
+@@ -34,6 +34,9 @@ Item {
+     property var activeRecovery: null
+ 
+     property bool appCloseAllowed: false
++    // Cinders of Chaos (Wine test 2026-12-10): true from "save all and quit" to the end (a save of it skips the restore
++    // point of O956), false again when the quit is given up
++    property bool appClosing: false
+     property var appCloseSaveQueue: []
+     property bool appCloseSaveAsPending: false
+ 
+@@ -414,11 +417,16 @@ Item {
+     }
+ 
+     function finishAppClose() {
++        appClosing = true;
+         appCloseAllowed = true;
+         appWindow.close();
++        // Cinders of Chaos (Wine test 2026-12-10): the process was still there 15 s after Quit; a hidden or second
++        // window (the in-game preview) no longer keeps it alive once the editor window is closed
++        Qt.callLater(Qt.quit);
+     }
+ 
+     function abortSaveAllAndClose(message) {
++        appClosing = false;
+         appCloseSaveQueue = [];
+         appCloseSaveAsPending = false;
+         if (message && message.length > 0)
+@@ -427,6 +435,7 @@ Item {
+ 
+     function beginSaveAllAndClose() {
+         if (saving) return;
++        appClosing = true;
+         appCloseSaveQueue = dirtyTabIndices();
+         saveNextAndClose();
+     }
+diff --git a/editor/qml/dialogs/CindersBatchIDialog.qml b/editor/qml/dialogs/CindersBatchIDialog.qml
+index 65cd21f..5461f6c 100644
+--- a/editor/qml/dialogs/CindersBatchIDialog.qml
++++ b/editor/qml/dialogs/CindersBatchIDialog.qml
+@@ -26,8 +26,8 @@ DmeDialog {
+     property var picked: ({})
+ 
+     title: dialog.words.title || dialog.page
+-    width: 560
+-    height: 460
++    width: Math.min(560, fitWidth)
++    height: Math.min(460, fitHeight)
+     movable: true
+     modal: false
+     dim: false
+@@ -59,13 +59,34 @@ DmeDialog {
+         if (dialog.appCtrl && r.error) dialog.appCtrl.showToast(r.error);
+     }
+ 
+-    function runHealth() { dialog.show(mapCtrl.cindersHealthRun({lang: lang.lang})); }
++    // Wine test 2026-12-10: the score runs on a worker thread (about 30 s on the full map froze the window before);
++    // the page shows its step and a Cancel button, the answer comes by cindersHealthFinished
++    property bool healthRunning: false
++    property int healthPercent: 0
++    property string healthStep: ""
++    function runHealth() {
++        if (dialog.healthRunning || mapCtrl.cindersHealthBusy()) return;
++        dialog.pageResult = ({});
++        dialog.healthPercent = 0;
++        dialog.healthStep = "";
++        const r = mapCtrl.cindersHealthStart({lang: lang.lang});
++        dialog.healthRunning = r.success === true;
++        if (!r.success) dialog.show(r);
++    }
++    function cancelHealth() {
++        if (!dialog.healthRunning) return;
++        mapCtrl.cindersHealthCancel();
++        dialog.healthRunning = false;
++        dialog.healthStep = "";
++        dialog.logText = lang.lang.startsWith("pt") ? "Nota cancelada." : "Score cancelled.";
++    }
+     function tourCall(action, key) {
+         dialog.pageResult = mapCtrl.cindersTourRun({action: action, tour: key || "", selection: mapCtrl.selectionCount,
+                                                 edits: dialog.edits, lang: lang.lang});
+     }
+ 
+     onClosed: {
++        dialog.cancelHealth();
+         storyTimer.stop();
+         mapCtrl.cindersStoryRun({action: "stop"});
+         if (dialog.page === "wind") mapCtrl.cindersWindBrushRun({action: "off"});
+@@ -74,6 +95,17 @@ DmeDialog {
+     Connections {
+         target: dialog.mapCtrl
+         function onContentUpdated() { dialog.edits += 1; }
++        function onCindersHealthProgress(percent, text) {
++            if (!dialog.healthRunning) return;
++            dialog.healthPercent = percent;
++            dialog.healthStep = text;
++        }
++        function onCindersHealthFinished(result) {
++            if (!dialog.healthRunning) return;
++            dialog.healthRunning = false;
++            dialog.healthStep = "";
++            if (dialog.page === "health") dialog.show(result);
++        }
+     }
+ 
+     // the story tour: one frame every 33 ms until the plan ends
+@@ -120,12 +152,17 @@ DmeDialog {
+ 
+     contentItem: Flickable {
+         contentHeight: body.height + 24
++        // a row wider than a small window scrolls sideways (Wine test 2026-12-10)
++        contentWidth: Math.max(body.width, body.childrenRect.width) + 24
++        flickableDirection: Flickable.AutoFlickIfNeeded
+         clip: true
++        ScrollBar.vertical: ScrollBar {}
++        ScrollBar.horizontal: ScrollBar {}
+         Column {
+             id: body
+             x: 12
+             y: 12
+-            width: dialog.width - 48
++            width: Math.max(320, dialog.width - 48)
+             spacing: 8
+ 
+             Text {
+@@ -161,7 +198,19 @@ DmeDialog {
+                     model: dialog.pageResult.worst || []
+                     Text { required property var modelData; color: "#c9d1d9"; text: "  " + modelData.code + ": " + modelData.count }
+                 }
+-                DmeButton { text: dialog.w("run", "Score again"); onClicked: dialog.runHealth() }
++                Row {
++                    spacing: 8
++                    visible: dialog.healthRunning
++                    Rectangle {
++                        width: 200; height: 8; radius: 4
++                        anchors.verticalCenter: parent.verticalCenter
++                        color: "#30363d"
++                        Rectangle { width: parent.width * Math.max(0, Math.min(100, dialog.healthPercent)) / 100; height: parent.height; radius: 4; color: "#58a6ff" }
++                    }
++                    Text { color: "#c9d1d9"; text: dialog.healthStep; anchors.verticalCenter: parent.verticalCenter }
++                    DmeButton { text: lang.lang.startsWith("pt") ? "Cancelar" : "Cancel"; onClicked: dialog.cancelHealth() }
++                }
++                DmeButton { text: dialog.w("run", "Score again"); enabled: !dialog.healthRunning; onClicked: dialog.runHealth() }
+             }
+ 
+             // ------------------------------------------------------------------------------------------ load spawns
+@@ -181,7 +230,7 @@ DmeDialog {
+                     DmeSpinBox { id: dyBox; width: 90; from: -65535; to: 65535; value: 0 }
+                     DmeSpinBox { id: dzBox; width: 60; from: -15; to: 15; value: 0 }
+                 }
+-                DmeCheckBox { id: npcBox; text: dialog.w("npcs", "NPCs too"); checked: true }
++                DmeCheckBox { id: npcBox; text: dialog.w("npcs", "NPCs too"); checked: true; onClicked: checked = !checked }
+                 Row {
+                     spacing: 8
+                     function call(apply) {
+@@ -207,7 +256,7 @@ DmeDialog {
+                     DmeButton { text: dialog.w("csv", "look_groups.csv..."); onClicked: csvFile.open() }
+                     Text { width: 300; elide: Text.ElideLeft; color: "#c9d1d9"; text: dialog.csvPath; anchors.verticalCenter: parent.verticalCenter }
+                 }
+-                DmeCheckBox { id: singlesBox; text: dialog.w("singles", "Also single items") }
++                DmeCheckBox { id: singlesBox; text: dialog.w("singles", "Also single items"); onClicked: checked = !checked }
+                 Row {
+                     spacing: 8
+                     DmeButton {
+diff --git a/editor/qml/dialogs/CindersCaveDialog.qml b/editor/qml/dialogs/CindersCaveDialog.qml
+index 8fd1f36..b189154 100644
+--- a/editor/qml/dialogs/CindersCaveDialog.qml
++++ b/editor/qml/dialogs/CindersCaveDialog.qml
+@@ -26,8 +26,8 @@ DmeDialog {
+     property bool generated: false
+ 
+     title: mapCtrl.cindersRuleLabel("caveHunt")
+-    width: 600
+-    height: 640
++    width: Math.min(600, fitWidth)
++    height: Math.min(640, fitHeight)
+     movable: true
+     modal: false
+     dim: false
+@@ -229,11 +229,11 @@ DmeDialog {
+                 visible: dialog.generated
+                 Repeater {
+                     model: dialog.layers
+-                    CheckBox {
++                    DmeCheckBox {
+                         required property var modelData
+                         text: modelData.label
+                         checked: (dialog.ticked & modelData.bits) !== 0
+-                        onToggled: dialog.ticked = checked ? (dialog.ticked | modelData.bits) : (dialog.ticked & ~modelData.bits)
++                        onClicked: dialog.ticked = checked ? (dialog.ticked & ~modelData.bits) : (dialog.ticked | modelData.bits)
+                     }
+                 }
+                 DmeButton {
+@@ -243,16 +243,18 @@ DmeDialog {
+                     onClicked: dialog.regenerate()
+                 }
+             }
+-            CheckBox {
++            // Wine test 2026-12-10: the stock CheckBox drew a large white box with dark text on the dark dialog; the
++            // themed box of the editor (its clicked flips the setting, checked follows it)
++            DmeCheckBox {
+                 objectName: "cindersCaveInSelection"
+                 text: "Only in the selection (Só na seleção)"
+                 checked: saved.inSelection
+-                onToggled: saved.inSelection = checked
++                onClicked: saved.inSelection = !checked
+             }
+-            CheckBox {
++            DmeCheckBox {
+                 text: dialog.mapCtrl.cindersRuleLabel("doneSound")
+                 checked: sound.generationSound
+-                onToggled: sound.generationSound = checked
++                onClicked: sound.generationSound = !checked
+             }
+             Text {
+                 width: 570
+diff --git a/editor/qml/style/DmeDialog.qml b/editor/qml/style/DmeDialog.qml
+index 9e3eb8c..e1da89e 100644
+--- a/editor/qml/style/DmeDialog.qml
++++ b/editor/qml/style/DmeDialog.qml
+@@ -19,6 +19,10 @@ Dialog {
+     closePolicy: Popup.CloseOnEscape
+     padding: modernTheme ? 16 : 12
+     background: DmeDialogBackground {}
++    // Cinders of Chaos (Wine test 2026-12-10): the room of the window for a dialog, 12 px on each side; a dialog asks
++    // Math.min(its size, fitWidth / fitHeight) and scrolls its content, so it never runs past the window's edges
++    readonly property real fitWidth: Overlay.overlay ? Math.max(240, Overlay.overlay.width - 24) : 100000
++    readonly property real fitHeight: Overlay.overlay ? Math.max(200, Overlay.overlay.height - 24) : 100000
+ 
+     onOpened: {
+         if (root.movable && !root.floatingPositionInitialized) {
+diff --git a/libs/otformats/otbmreader.cpp b/libs/otformats/otbmreader.cpp
+index 405c204..cb41311 100644
+--- a/libs/otformats/otbmreader.cpp
++++ b/libs/otformats/otbmreader.cpp
+@@ -805,10 +805,14 @@ bool OtbmReader::adoptLoadedState(OtbmReader &source)
+     swap(m_filePath, source.m_filePath);
+ 
+     swap(m_errorString, source.m_errorString);
++    // Cinders of Chaos (Wine test 2026-12-10): mapChanged marks the document dirty; a map just read keeps the state it
++    // was read with (clean), so the title has no "*" and closing asks nothing before any edit
++    const bool adoptedDirty = m_dirty;
+     emit errorChanged();
+     emit filePathChanged();
+     emit dirtyChanged();
+     emit mapChanged();
++    setDirty(adoptedDirty);
+     reportLoadingProgress(78, QStringLiteral("Map data loaded..."));
+     emit loadedChanged();
+     return true;

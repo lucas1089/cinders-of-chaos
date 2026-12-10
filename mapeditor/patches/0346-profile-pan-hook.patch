@@ -1,0 +1,102 @@
+diff --git a/editor/main.cpp b/editor/main.cpp
+index f169f06..762b319 100644
+--- a/editor/main.cpp
++++ b/editor/main.cpp
+@@ -7,6 +7,7 @@
+ #include <QIcon>
+ #include <QQmlApplicationEngine>
+ #include <QQuickWindow>
++#include <QWindow>
+ #include <QSettings>
+ #include <QSurfaceFormat>
+ #include <QTimer>
+@@ -87,6 +88,23 @@ struct PanOptions {
+     int lowerFloors = -1;
+ };
+ 
++// Wine test 2026-12-10: --profile-pan never logged map_pan_complete. The root object is the Main.qml shell, the map
++// view lives in the editor window its Loader makes; the view is asked of the editor scene (profileMapView), then
++// searched under the root and under every window's content.
++MapView *profileFindView(QObject *root)
++{
++    if (!root) return nullptr;
++    QVariant value;
++    if (QMetaObject::invokeMethod(root, "profileMapView", Q_RETURN_ARG(QVariant, value)))
++        if (auto *view = qobject_cast<MapView *>(value.value<QObject *>())) return view;
++    if (auto *view = root->findChild<MapView *>()) return view;
++    for (QWindow *window : QGuiApplication::topLevelWindows())
++        if (auto *quick = qobject_cast<QQuickWindow *>(window))
++            if (quick->contentItem())
++                if (auto *view = quick->contentItem()->findChild<MapView *>()) return view;
++    return nullptr;
++}
++
+ void profileMapPan(QObject *root, MapView *view, const PanOptions &options,
+                    std::function<void(int)> done)
+ {
+@@ -312,9 +330,12 @@ int main(int argc, char *argv[])
+                     || args.contains(QStringLiteral("--profile-scroll"))
+                     || args.contains(QStringLiteral("--profile-pan"))) {
+                 auto remaining = std::make_shared<int>(repeats);
+-                if (auto *view = root->findChild<MapView *>())
+-                    QObject::connect(view, &MapView::initialViewReady, &app,
+-                        [&app, &backend, root, path, folder, version, remaining, args] {
++                auto panRunning = std::make_shared<bool>(false);
++                MapView *hookView = profileFindView(root);
++                if (!hookView) LoadProfile::record(QStringLiteral("profile_hook_no_view"));
++                if (hookView)
++                    QObject::connect(hookView, &MapView::initialViewReady, &app,
++                        [&app, &backend, root, path, folder, version, remaining, args, panRunning] {
+                         if (--*remaining > 0) {
+                             QTimer::singleShot(0, root, [root, path, folder, version] {
+                                 LoadProfile::record(QStringLiteral("repeat_map_begin"));
+@@ -322,7 +343,8 @@ int main(int argc, char *argv[])
+                                     Q_ARG(QVariant, folder), Q_ARG(QVariant, version));
+                             });
+                         } else if (args.contains(QStringLiteral("--profile-pan"))) {
+-                            QTimer::singleShot(0, root, [&app, &backend, root, args] {
++                            *panRunning = true;
++                            QTimer::singleShot(0, root, [&app, &backend, root, args, panRunning] {
+                                 auto option = [&args](const QString &name) {
+                                     const int index = args.indexOf(name);
+                                     return index >= 0 && index + 1 < args.size() ? args[index + 1] : QString();
+@@ -342,8 +364,9 @@ int main(int argc, char *argv[])
+                                 options.lowerFloors = number(QStringLiteral("--profile-lower-floors"), -1);
+                                 const bool exitAfter = args.contains(QStringLiteral("--profile-exit"));
+                                 const bool scroll = args.contains(QStringLiteral("--profile-scroll"));
+-                                profileMapPan(root, root->findChild<MapView *>(), options,
+-                                    [&app, &backend, root, exitAfter, scroll](int code) {
++                                profileMapPan(root, profileFindView(root), options,
++                                    [&app, &backend, root, exitAfter, scroll, panRunning](int code) {
++                                        *panRunning = false;
+                                         if (scroll) profilePalette(root, &backend, &app, exitAfter);
+                                         else if (exitAfter) app.exit(code);
+                                     });
+@@ -362,7 +385,13 @@ int main(int argc, char *argv[])
+                 bool timeoutValid = false;
+                 const int timeoutSeconds = option(QStringLiteral("--profile-timeout")).toInt(&timeoutValid);
+                 const int timeoutMs = timeoutValid && timeoutSeconds > 0 ? qMin(timeoutSeconds, 3600) * 1000 : 60000;
+-                if (args.contains(QStringLiteral("--profile-exit"))) QTimer::singleShot(timeoutMs, &app, [&app] {
++                // the readiness timeout counts from the start: a pan that began in time ends on its own clock (it
++                // exits when done), so a slow map load no longer cuts it short (Wine test 2026-12-10)
++                if (args.contains(QStringLiteral("--profile-exit"))) QTimer::singleShot(timeoutMs, &app, [&app, panRunning] {
++                    if (*panRunning) {
++                        LoadProfile::record(QStringLiteral("readiness_timeout_pan_running"));
++                        return;
++                    }
+                     LoadProfile::record(QStringLiteral("readiness_timeout"));
+                     app.exit(2);
+                 });
+diff --git a/editor/qml/Main.qml b/editor/qml/Main.qml
+index 5d4a54e..81d5f4d 100644
+--- a/editor/qml/Main.qml
++++ b/editor/qml/Main.qml
+@@ -43,6 +43,8 @@ Item {
+     }
+     // Diagnostic callers explicitly request the editor before attaching probes.
+     function prepareProfileEditor() { return prepareEditor(true); }
++    // the map view of the editor scene for the profile hooks of main.cpp (the shell is not its window)
++    function profileMapView() { return editor.item ? editor.item.profileMapView : null; }
+     function profileOpen(path, folder, version) {
+         const paths = Object.assign({}, session.profiles.clientPaths);
+         paths[String(version)] = folder;
