@@ -25710,15 +25710,22 @@ art); looks per effect: `data/spells/README_FX.md` "Class signature effects".
   beast_spirit. Mystic line: Purifying Wellspring mystic_mend (each healed ally), Hall of Mirrors illusion_mirror
   (each clone), Umbral Stride illusion_shatter; Elementalist: Falling Pyre elementalist_glyph; Illusionist: Mirror
   Mend mystic_mend (the mirror heal). Thief line:
-  Shadow Veil and Shadow Mend thief_vanish; Ninja: Shadow Step ninja_vanish, Smoke Bomb ninja_smoke (each tile);
+  Shadow Veil and Shadow Mend thief_vanish; Ninja: Shadow Step ninja_vanish, Smoke Bomb ninja_smoke (each tile of the cloud: the kit spell's
+  `tileFx = "smoke_tile"` in `attack_kit_config.lua`, sent by `_attackkit.lua` `tileBurst`; the centre keeps the
+  effects pass's grey smoke ball, O457);
   Samurai: Counter Stance samurai_parry, Bushido Focus samurai_focus. Necromancer line: Withering Curse necro_curse;
   Lich: Soul Rot lich_rot (the Bone Lord keeps its own bone effects 586-592). Monk line: Whirling Heel monk_heel;
   Shadowfist: Pressure Points shadowfist_mark; Iron Sage: Chi Ward ironsage_ward. Templar line: Vow of Mending
-  templar_mend; Inquisitor: Zealotry inquisitor_zeal; Sentinel: Aegis of Faith sentinel_aegis, Lay on Hands
+  templar_mend; Inquisitor: Zealot's Wrath (id 139) inquisitor_zeal in place of its gold aura burst; Sentinel: Aegis of Faith sentinel_aegis, Lay on Hands
   templar_mend. Banner Call and Soulward (every class) keep the shared effects.
-- Snares and vigils: snare_jaws, snare_blast, vigil_wrath, vigil_iron, vigil_haste, vigil_clarity are in the pair
-  (`ChaosClassFx.unwired`) but not sent yet: `_snares.lua` and `_vigils.lua` send stock effects. To wire them, those
-  scripts call `ChaosClassFx.send(pos, name, stockFallback)` (the stock effect while the switch is off).
+- Snares and vigils (wired 2026-12-10): `ChaosClassFx.send(pos, name, stockFallback)` sends them for every class
+  that casts the spell (`C.sent`; `C.unwired` is empty). `_snares.lua` burst: snare_jaws when a Snare Trap goes off,
+  snare_blast when a Seeker Mine bursts, both after the element's own area effect. `_vigils.lua`: vigil_wrath,
+  vigil_iron, vigil_haste or vigil_clarity when the vigil is switched on, in place of the stock green sparkle (the
+  pair 27 vigil look still follows); switch off: the stock effects as before. The four vigil names are also pair 27
+  names (748-751, sent by `_vigils.lua` through ChaosPack27Fx): `C.loadIds()` reads `chaos_class_fx_ids.lua` into a
+  table of its own (`C.ids`) and merges only the names `ChaosVfx` lacks, so both looks stay right whichever ids file
+  loads first (`chaos_fx_pass.lua` loads the class ids through it). Their tags: `spell_fx_elements.csv` rows 611-627.
 - Pair switch: `C.PAIR22_FX` in `chaos_class_fx.lua`, **on** (2026-10-12; things_custom22 on windows-assets, 13e289c7).
   Off, `chaos_class_fx_ids.lua` is never loaded and every spell sends what it sent before. Flip step, after the
   owner approves the push and the Windows package is rebuilt from the branch: set the line to true (and flip the
@@ -25726,7 +25733,9 @@ art); looks per effect: `data/spells/README_FX.md` "Class signature effects".
   set it back to false; a client on things_custom21 would only log "invalid effect id" and show nothing in their place.
 - Tests: `tests/class_fx_test.lua` (vocations equal `Chaos.classes.ids`; every swap is a spell the class may cast,
   a name its script sends, an effect in the spec and the ids; line inheritance; switch off: nothing changes; on: the
-  hooks send the class effect at its offset, a skin wins, the default outside a cast, `Fx` only for 0,0 effects).
+  hooks send the class effect at its offset, a skin wins, the default outside a cast, `Fx` only for 0,0 effects;
+  nothing unwired, the C.sent names in their scripts, the vigil name clash); `tests/snares_test.lua` and
+  `tests/vigils_test.lua` (the sent ids), `tests/attack_kit_test.lua` (Smoke Bomb's tiles).
 - Skyfall Cleave fix, 2026-10-13. Its swap name `ground_slam` was only the combat's `COMBAT_PARAM_EFFECT`. That id is
   fixed when the script loads, outside any cast, so no class effect was sent. The cast now sends it on the slammed
   spot, unless a skin is chosen. The test checks that every swapped name is also asked during the cast.

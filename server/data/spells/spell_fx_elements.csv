@@ -42,8 +42,16 @@ id,name,element
 584,bone_burst,death
 585,bone_aura,death
 586,necro_spear_hit,physical
+611,ninja_smoke,any
 615,lich_rot,death
 616,monk_heel,physical
+620,inquisitor_zeal,holy
+622,snare_jaws,any
+623,snare_blast,any
+624,vigil_wrath,any
+625,vigil_iron,any
+626,vigil_haste,any
+627,vigil_clarity,any
 633,tick_curse,death
 638,big_shock_fire_7,fire
 639,big_shock_frost_7,ice

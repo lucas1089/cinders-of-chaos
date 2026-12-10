@@ -1269,6 +1269,8 @@ Nothing is written for it by hand:
   `Build: 47` and `Image: raid.jpg` (before the first section, like `Kind:`). The feed adds `tag`, `build` and `image` to that item when
   the value is valid (`chaos_lf_card_fields`: five tag words, up to 8 digits, a plain jpg or png file name, which becomes
   `<site>/plugins/chaos/assets/launcher/<file>`); an item without them has none of the keys and the launcher shows its default art.
+  The Discord bot's `/patch gerar` and `/patch escrever` take an optional `imagem`: the bot writes `Image: <id>.jpg` (872x400 JPEG, under
+  300 KB) and its sync copies the picture into that folder (server/deploy/discord_bot/README.md "A imagem do launcher").
 - **Shape** (`format` 1): `{"format":1,"generated":<unix>,"en":{"news":[{id,date,title,text,url}],"changelog":[{id,date,title,lines,url}]},"pt-BR":{...}}`.
   Plain text only (BBCode, HTML and control characters are removed); links are absolute `https://` addresses or empty.
 - **Limits and cache.** 6 news and 6 changelog entries (24 notes read), titles 80, news text 560 and lines 200 characters, the file at

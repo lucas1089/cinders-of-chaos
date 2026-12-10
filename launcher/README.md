@@ -244,7 +244,8 @@ news of the site (ZnoteX news, the front page's) and the changelog, which is the
 - **Card fields (O552).** Optional per item: `tag` (`update`, `news`, `event`, `maintenance`, `notice`; anything else is `news`, a changelog
   entry without one is `update`), `build` (digits, shown as "Build N") and `image` (an https address). The site writes them from the
   header lines `Tag:`, `Build:` and `Image:` of a patch note (a plain file name under `assets/launcher/` of the site, jpg or png), see
-  website/README.md "Launcher feed". Not done: an image attached in the Discord bot's `/patch` command.
+  website/README.md "Launcher feed". The Discord bot's `/patch` command takes an optional `imagem` and writes that line and the picture
+  (872x400 JPEG under 300 KB, copied to the site's `assets/launcher/`; server/deploy/discord_bot/README.md "A imagem do launcher").
 - **Language.** The same pick as the rest of the window (`CINDERS_LANG`, `LC_ALL`, `LANG`; pt-BR when none).
   The feed has one block per language; a missing block falls back to the other one.
 

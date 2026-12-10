@@ -3,7 +3,8 @@
 # which puts the real paths in. Every 5 minutes (chaos-discordbot-sync.timer), two idempotent jobs:
 #   - the game's changes for the patch notes: /var/lib/chaos/discord-bot/changes.json from the git history of the
 #     repository checkout, only when its HEAD moved (the bot cannot read the checkout from its sandbox);
-#   - the patch notes the bot published: copied into the game's data/patchnotes when missing (never overwritten).
+#   - the patch notes the bot published: copied into the game's data/patchnotes when missing (never overwritten);
+#   - their launcher pictures (O552, <id>.jpg): copied into the site's plugins/chaos/assets/launcher when missing.
 # Root, because it reads the checkout and writes files for two users; it changes nothing else.
 
 [Unit]
@@ -11,7 +12,7 @@ Description=Cinders of Chaos Discord bot: game changes and patch note files
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 -I /opt/chaos/discord-bot/app/changes_export.py sync --repo /opt/chaos/repo --data /var/lib/chaos/discord-bot --server-data /opt/chaos/server/data
+ExecStart=/usr/bin/python3 -I /opt/chaos/discord-bot/app/changes_export.py sync --repo /opt/chaos/repo --data /var/lib/chaos/discord-bot --server-data /opt/chaos/server/data --site-launcher /var/www/chaos/plugins/chaos/assets/launcher
 TimeoutStartSec=120
 Nice=10
 StandardOutput=append:/var/log/chaos/discord-bot-sync.log
@@ -21,7 +22,7 @@ PrivateTmp=true
 PrivateDevices=true
 PrivateNetwork=true
 ProtectSystem=strict
-ReadWritePaths=/var/lib/chaos/discord-bot -/opt/chaos/server/data/patchnotes /var/log/chaos
+ReadWritePaths=/var/lib/chaos/discord-bot -/opt/chaos/server/data/patchnotes /var/log/chaos -/var/www/chaos/plugins/chaos/assets
 ProtectHome=read-only
 ProtectKernelTunables=true
 ProtectKernelModules=true

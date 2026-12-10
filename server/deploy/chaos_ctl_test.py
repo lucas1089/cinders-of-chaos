@@ -3846,6 +3846,9 @@ exit 0
               + server + '/data' in sunit and 'ReadWritePaths=%s -%s/data/patchnotes %s' % (data, server, os.path.dirname(blog))
               in sunit and 'append:%s/discord-bot-sync.log' % os.path.dirname(blog) in sunit
               and '/opt/chaos' not in sunit and '/var/lib/chaos' not in sunit, 'the sync unit gets the paths: ' + sunit)
+        check(' --site-launcher ' in sunit and '/plugins/chaos/assets/launcher' in sunit
+              and '/plugins/chaos/assets' in sunit.split('ReadWritePaths=')[1].splitlines()[0],
+              'the sync unit copies the launcher pictures to the site (O552): ' + sunit)
         check(os.path.exists(os.path.join(sysd, 'chaos-discordbot-sync.timer'))
               and 'systemctl enable --now chaos-discordbot-sync.timer' in c, 'the sync timer is installed and started')
         check(os.path.exists(os.path.join(botdir, 'app', 'changes_export.py')), 'install copies changes_export.py')
