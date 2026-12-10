@@ -1,0 +1,23 @@
+diff --git a/editor/main.cpp b/editor/main.cpp
+index 80d76b7..f169f06 100644
+--- a/editor/main.cpp
++++ b/editor/main.cpp
+@@ -91,7 +91,17 @@ void profileMapPan(QObject *root, MapView *view, const PanOptions &options,
+                    std::function<void(int)> done)
+ {
+     auto *window = qobject_cast<QQuickWindow *>(root);
+-    if (!window || !view) { done(3); return; }
++    // the window of the map view when the root object is not the window itself (2026-12-10: every pan run ended
++    // "exit 3" right after "Map ready" on the CI runner), and the view searched under the window's content too
++    if (!view && window && window->contentItem())
++        view = window->contentItem()->findChild<MapView *>();
++    if (!window && view)
++        window = view->window();
++    if (!window || !view) {
++        LoadProfile::record(!window ? QStringLiteral("pan_no_window") : QStringLiteral("pan_no_view"));
++        done(3);
++        return;
++    }
+     // Measure the renderer, not the FPS limit of the settings (default 60).
+     for (MapRhiView *rhiView : root->findChildren<MapRhiView *>())
+         if (!rhiView->previewWindow()) rhiView->setMaxFps(0);
