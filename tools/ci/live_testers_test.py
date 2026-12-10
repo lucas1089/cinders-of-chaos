@@ -241,6 +241,8 @@ if os.environ.get('FAKE_RC'):
     sys.exit(int(os.environ['FAKE_RC']))
 state, live = opt('--state'), opt('--live-dir')
 assert '--closed' in args and opt('--count') == '2' and opt('--minutes') == '5', args
+# the login server of the run, never the default 7171 (2026-12-10: every login refused)
+assert opt('--host') == '127.0.0.1' and opt('--port') == '17171', args
 mode = 'guided' if '--guided' in args else 'checks'
 assert opt('--only') == os.environ.get('WANT_ONLY', ''), args
 os.makedirs(os.path.join(state, 'runs'), exist_ok=True)
@@ -281,7 +283,7 @@ class Script(unittest.TestCase):
         with open(self.env, 'w') as f:
             for k, v in (('TESTERS_COUNT', '2'), ('TESTERS_STATE', state), ('TESTERS_KEY_FILE', key), ('TESTERS_SERVER_DIR', server),
                          ('TESTERS_TFS_LOG', os.path.join(self.tmp, 'tfs.log')), ('TESTERS_SWITCHES', os.path.join(self.tmp, 'none.txt')),
-                         ('CHAOS_DB_PASS', DBPASS)):
+                         ('TESTERS_HOST', '127.0.0.1'), ('TESTERS_PORT', '17171'), ('CHAOS_DB_PASS', DBPASS)):
                 f.write("export %s='%s'\n" % (k, v))
 
     def run_script(self, **env):

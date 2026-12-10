@@ -59,6 +59,8 @@ KEYFILE=$(envvalue TESTERS_KEY_FILE)
 TFS_LOG=$(envvalue TESTERS_TFS_LOG)
 SWITCHES=$(envvalue TESTERS_SWITCHES)
 COUNT=$(envvalue TESTERS_COUNT)
+HOST=$(envvalue TESTERS_HOST)
+PORT=$(envvalue TESTERS_PORT)
 if [ -z "$STATE" ] || [ -z "$SERVER" ] || [ -z "$KEYFILE" ] || [ -z "$COUNT" ]; then
   echo "the env file names no state folder, server, key file or count" >&2
   exit 2
@@ -107,6 +109,9 @@ else
   args+=(--checks)
 fi
 if [ -n "$TFS_LOG" ]; then args+=(--log "$TFS_LOG"); fi
+# the login server of the run (unity_live_check.sh puts it on 17171): without this the bots knock on 7171 and every login is refused
+if [ -n "$HOST" ]; then args+=(--host "$HOST"); fi
+if [ -n "$PORT" ]; then args+=(--port "$PORT"); fi
 if [ -n "$ONLY" ]; then args+=(--only "${ONLY// /}"); fi
 
 echo "== tester bots: $MODE, $COUNT bots, $MINUTES min${ONLY:+, only $ONLY}"
@@ -142,6 +147,10 @@ if [ "$rc" != 0 ]; then
 fi
 if [ "$brc" != 0 ]; then
   echo "::error::no run.json: the bots did not run"
+  exit 1
+fi
+if grep -q 'run over: 0 logins' "$WORK/testers.out" 2> /dev/null; then
+  echo "::error::no bot logged in (testers-console.txt and activity-log.txt say why): the report has no row that ran"
   exit 1
 fi
 echo "== report: $OUT/live-testers-report.md"
