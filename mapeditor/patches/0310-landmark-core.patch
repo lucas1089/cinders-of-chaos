@@ -1,0 +1,1374 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Landmark structures: core
+
+A pure core for O957, no Qt:
+
+- editor/core/cinderslandmark.h: twelve named landmark structures for the
+  town builder dialog: cross cathedral, round arena, royal citadel with
+  towers, cloister court, triumphal arch and colonnade, arcane
+  observatory, star octagon ritual hall, frost citadel, volcanic forge,
+  desert temple, ruined castle and undead crypt. Size, seed, main door
+  side, theme (grounds of our brushes) and wall set (the area planner's
+  wall brushes), props, torches, stairs by the area planner's stair rule
+  (the stairs ground one floor up) and the ruin share. Every walkable tile
+  is reached from the main door (reach core of patch 0061); the same seed
+  gives the same plan; English and pt-BR labels and summaries.
+
+Tested by mapeditor/tools/landmark_core_test.cpp.
+---
+
+diff --git a/editor/core/cinderslandmark.h b/editor/core/cinderslandmark.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderslandmark.h
+@@ -0,0 +1,1348 @@
++#ifndef CINDERSLANDMARK_H
++#define CINDERSLANDMARK_H
++
++// Landmark structures of the map editor (Cinders of Chaos, O957): one named building laid out inside the selected
++// box, shown as a preview first and confirmed in one undo step (the Landmark mode of the town builder dialog, patch
++// 0222). Twelve shapes:
++//
++//  - Cross cathedral: a nave with a round apse at the back and a transept across it; an aisle down the nave to the
++//    altar, pillars and benches facing the altar, statues at the transept ends.
++//  - Round arena: an oval wall, a ring corridor, tiers of benches facing the sand, a barrier round the sand with gates
++//    on the long axis and gaps through the tiers on both axes.
++//  - Royal citadel: a curtain wall round a grass bailey, four round towers on its corners (a door into the bailey
++//    each), a keep at the back with a throne at the end of a carpet.
++//  - Cloister: a walled square walk round a courtyard; the courtyard edge an arcade of pillars and openings, a
++//    fountain in the middle with benches round it.
++//  - Triumphal arch and colonnade: a paved avenue with no outer wall, a pillar row on each side and a solid arch
++//    across its front with a passage through it; a monument at the far end.
++//  - Arcane observatory: a square hall with shelves and a round tower in the middle (its door facing the entrance).
++//  - Star ritual hall: an octagon with an eight-pointed star in the floor, pillars on the star's tips, the altar in
++//    the middle and braziers round it.
++//  - Frost citadel: the citadel in ice, with ice blocks in the bailey and ice pillars by the keep.
++//  - Volcanic forge: a hall cut by a lava channel with a bridge, forges (braziers) and work stones along the back
++//    wall and a store room in a corner.
++//  - Desert temple: a walled sand court with a paved way between obelisks to a pillared sanctum and its inner shrine.
++//  - Ruined castle: the citadel with gaps in its walls, a tower fallen, rubble inside.
++//  - Undead crypt: a hall of sarcophagi and skull pillars with burial chambers on both sides.
++//
++// The shapes are drawn as regions (rasterised rectangles, ovals and octagons) in a frame with the entrance on the
++// south. A region's walls are its cells that touch a lower region or the outside on any of the 8 sides, so two rooms
++// share one wall and no walkable tile of a room touches another room's even across a corner (closed against diagonal
++// steps). Doors go where a straight wall run has one room on each side; the main door where the outline meets the
++// outside nearest the middle of the front. Props are placed one by one and taken back when they would cut the way.
++// The whole plan is then turned to the door side asked (n, e, s, w); the stairs (optional) follow the area planner's
++// stair rule in the turned frame: stairs up north on floor with a wall north of them and a clear landing south, the
++// stairs ground one floor up on the same spot and the arrival north of it; torches hang on north and west walls.
++// Every walkable tile of the plan is reached from the inside of the main door (checked by the reach core of patch
++// 0061, cindersreach.h, the stairs as links), or the plan is refused, never laid. The box outside the building stays
++// as it is (role Keep). The same box, options and seed give the same plan.
++//
++// itemsOf() turns a cell into its ground and items by a Theme (stock ids of our decor kits, the area planner's wall
++// brushes, the grounds of cinders_brushes.json); the dialog may swap the floor, accent and yard grounds for ground
++// brushes and the walls for another wall set.
++//
++// Header only, plain C++17 on cindersreach.h and cinderstilecore.h; no Qt. Test: mapeditor/tools/landmark_core_test.cpp.
++
++#include "cindersreach.h"
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <string>
++#include <utility>
++#include <vector>
++
++namespace cinders_landmark {
++
++namespace cr = cinders_reach;
++using Label = cinders_tile::Label;
++
++enum class Shape : int {
++    Cathedral = 0,
++    Arena,
++    Citadel,
++    Cloister,
++    Colonnade,
++    Observatory,
++    RitualHall,
++    FrostCitadel,
++    Forge,
++    DesertTemple,
++    RuinedCastle,
++    Crypt
++};
++constexpr int kShapes = 12;
++constexpr int kMaxSide = 128;
++
++inline const char *shapeKey(Shape s)
++{
++    static const char *keys[kShapes] = {"cathedral", "arena",  "citadel",       "cloister",       "colonnade", "observatory",
++                                        "ritual_hall", "frost_citadel", "forge", "desert_temple", "ruined_castle", "crypt"};
++    return keys[static_cast<int>(s)];
++}
++
++inline Label shapeLabel(Shape s)
++{
++    switch (s) {
++    case Shape::Cathedral: return {"Cross cathedral", "Catedral em cruz"};
++    case Shape::Arena: return {"Round arena", "Arena redonda"};
++    case Shape::Citadel: return {"Royal citadel", "Cidadela real"};
++    case Shape::Cloister: return {"Cloister", "Claustro"};
++    case Shape::Colonnade: return {"Triumphal arch and colonnade", "Arco do triunfo e colunata"};
++    case Shape::Observatory: return {"Arcane observatory", "Observatório arcano"};
++    case Shape::RitualHall: return {"Star ritual hall", "Salão ritual da estrela"};
++    case Shape::FrostCitadel: return {"Frost citadel", "Cidadela de gelo"};
++    case Shape::Forge: return {"Volcanic forge", "Forja vulcânica"};
++    case Shape::DesertTemple: return {"Desert temple", "Templo do deserto"};
++    case Shape::RuinedCastle: return {"Ruined castle", "Castelo em ruínas"};
++    default: return {"Undead crypt", "Cripta dos mortos-vivos"};
++    }
++}
++
++// the smallest building of a shape: width along the front, depth from the front (the door side) to the back
++inline std::pair<int, int> minSize(Shape s)
++{
++    switch (s) {
++    case Shape::Cathedral: return {15, 21};
++    case Shape::Arena: return {21, 21};
++    case Shape::Citadel:
++    case Shape::FrostCitadel:
++    case Shape::RuinedCastle: return {25, 25};
++    case Shape::Cloister: return {17, 17};
++    case Shape::Colonnade: return {9, 21};
++    case Shape::Observatory: return {15, 15};
++    case Shape::RitualHall: return {15, 15};
++    case Shape::Forge: return {15, 13};
++    case Shape::DesertTemple: return {17, 21};
++    default: return {15, 15};
++    }
++}
++
++inline Label menuLabel() { return {"Landmark structure...", "Estrutura marcante..."}; }
++
++// ---------------------------------------------------------------------------------------------------- themes
++
++struct WallSet {
++    const char *key;
++    Label label;
++    int h, v, corner, pole;
++};
++constexpr int kWallSets = 3;
++
++// the area planner's wall brushes (areaplan_build.lua materials: st_stone; areagen_config.lua walls ruin, darkstone)
++inline WallSet wallSet(int i)
++{
++    switch (std::clamp(i, 0, kWallSets - 1)) {
++    case 1: return {"ruin", {"Ruined stone wall", "Muro de pedra em ruína"}, 3362, 3361, 3365, 3363};
++    case 2: return {"darkstone", {"Dark stone wall", "Muro de pedra escura"}, 25201, 25200, 25204, 25202};
++    default: return {"stone", {"Stone wall", "Muro de pedra"}, 1050, 1049, 1053, 1051};
++    }
++}
++
++struct Theme {
++    const char *key = "stone";
++    Label label{"Stone", "Pedra"};
++    int floor = 406, accent = 36391, yard = 36339; // indoor floor, aisle / sand / star floor, outdoor ground
++    int wallSet = 0;
++    int doorH = 1213, doorV = 1210;                // wood doors (closed) of areaplan_build.lua
++    int pillar = 1515, altar = 17247, statue = 1443, brazier = 1481;
++    int pool = 4608;                               // the liquid of a fountain or a channel (blocks)
++    int prop = 7481;                               // a blocking work or burial piece
++    int rubble = 1308;                             // walkable debris
++    int throne = 7277;
++    int bench[4] = {1662, 1663, 1664, 1665};       // s, w, n, e (building_families.json bench)
++    int shelf[4] = {6368, 6369, 6370, 6371};       // s, w, n, e (building_families.json shelf)
++    int torchH = 2059, torchV = 2061;              // decor kit torch_h / torch_v
++    int stairsNorth = 3687, stairsTop = 411;       // the area planner's stair brush
++};
++constexpr int kThemes = 7;
++
++inline Theme theme(int i)
++{
++    Theme t;
++    switch (std::clamp(i, 0, kThemes - 1)) {
++    case 1:
++        t.key = "arena";
++        t.label = {"Arena sand", "Areia de arena"};
++        t.floor = 3152;   // flagstone family of areagen_config.lua
++        t.accent = 36430; // cinders fine sand
++        t.statue = 1448;
++        t.brazier = 1484;
++        break;
++    case 2:
++        t.key = "frost";
++        t.label = {"Frost", "Gelo"};
++        t.floor = 407;    // marble family
++        t.accent = 36443; // cinders fresh snow
++        t.yard = 36443;
++        t.pillar = 6741;  // decor kit ice_pillar
++        t.statue = 1450;
++        t.prop = 6708;    // decor kit ice_blocks
++        break;
++    case 3:
++        t.key = "volcanic";
++        t.label = {"Volcanic", "Vulcânico"};
++        t.floor = 9068;  // rockfloor family
++        t.accent = 5815; // cracks family
++        t.yard = 351;    // cave family
++        t.wallSet = 2;
++        t.pillar = 1514; // decor kit stone_pillars
++        t.statue = 1452; // decor kit gargoyles
++        t.brazier = 1484;
++        t.pool = 598;    // lava family
++        t.prop = 11534;  // decor kit sulphur_stones
++        t.rubble = 1311;
++        break;
++    case 4:
++        t.key = "desert";
++        t.label = {"Desert", "Deserto"};
++        t.floor = 407;
++        t.accent = 3152;  // a paved way
++        t.yard = 36430;   // cinders fine sand
++        t.pillar = 10198; // decor kit limestone_pillar
++        t.statue = 1448;
++        t.prop = 9419;    // decor kit boulders
++        break;
++    case 5:
++        t.key = "ruin";
++        t.label = {"Ruin", "Ruína"};
++        t.floor = 3152;
++        t.accent = 351;
++        t.wallSet = 1;
++        t.pillar = 3766; // decor kit broken_pillars
++        t.statue = 1450;
++        t.prop = 5619;   // decor kit rubble (blocks)
++        break;
++    case 6:
++        t.key = "crypt";
++        t.label = {"Crypt", "Cripta"};
++        t.floor = 10766; // slate family
++        t.accent = 3152;
++        t.yard = 351;
++        t.wallSet = 2;
++        t.pillar = 7058; // decor kit skull_pillar
++        t.statue = 1452;
++        t.brazier = 1484;
++        t.prop = 7361;   // decor kit sarcophagi
++        t.rubble = 1311;
++        break;
++    default: break;
++    }
++    return t;
++}
++
++// the theme a shape takes when none is asked
++inline int defaultTheme(Shape s)
++{
++    switch (s) {
++    case Shape::Arena: return 1;
++    case Shape::FrostCitadel: return 2;
++    case Shape::Forge: return 3;
++    case Shape::DesertTemple: return 4;
++    case Shape::RuinedCastle: return 5;
++    case Shape::RitualHall:
++    case Shape::Crypt: return 6;
++    default: return 0;
++    }
++}
++
++// ---------------------------------------------------------------------------------------------------- the plan
++
++enum Role : uint8_t {
++    Keep = 0, // outside the building: the map stays as it is
++    Floor,    // indoor floor
++    Accent,   // aisle, carpet, sand, the star, a paved way
++    Yard,     // outdoor ground inside the walls (bailey, court)
++    Wall,
++    Door,
++    Opening, // a gap with no door (a gate, an arch passage, an arcade bay)
++    Pillar,
++    Altar,
++    Statue,
++    Bench,
++    Shelf,
++    Brazier,
++    Pool,   // liquid (blocks)
++    Rubble, // walkable debris
++    Prop,   // a blocking piece of the theme
++    Throne, // walkable
++    Stairs, // stairs up north: a way out of the floor
++    RoleCount
++};
++
++inline bool walkable(uint8_t r)
++{
++    return r == Floor || r == Accent || r == Yard || r == Door || r == Opening || r == Rubble || r == Throne;
++}
++inline bool groundRole(uint8_t r) { return r == Floor || r == Accent || r == Yard; }
++
++enum Piece : uint8_t { NoPiece = 0, PieceH, PieceV, PieceCorner, PiecePole };
++
++struct Cell {
++    uint8_t role = Keep;
++    uint8_t under = Floor; // the ground under a piece (Floor, Accent or Yard)
++    char dir = 0;          // n / e / s / w: the way a bench or shelf faces; h / v: a door's run
++    uint8_t piece = 0;     // a wall's piece
++    bool torch = false;
++    int region = 0;        // 0 outside, 1.. the rooms of the shape
++};
++
++struct Pt {
++    int x = 0, y = 0;
++    bool operator==(const Pt &o) const { return x == o.x && y == o.y; }
++};
++
++struct Exit {
++    Pt stairs, landing; // the stairs tile and the clear tile south of it, on this floor
++    Pt above, arrival;  // one floor up: the stairs ground (same x, y) and the arrival north of it
++};
++
++struct Options {
++    Shape shape = Shape::Cathedral;
++    uint32_t seed = 1;
++    char door = 's';    // the side of the main door
++    int theme = -1;     // -1: the shape's own
++    int wallSet = -1;   // -1: the theme's
++    bool props = true;  // pillars, benches, statues, braziers, altars and the rest
++    bool torches = true;
++    bool stairs = true; // stairs up by the stair rule (towers of a citadel, the tower of the observatory, ...)
++    int ruin = 30;      // ruined castle: wall gaps and rubble, 0-60 %
++};
++
++struct Plan {
++    bool ok = false;
++    Shape shape = Shape::Cathedral;
++    int theme = 0, wallSet = 0;
++    int w = 0, h = 0;
++    char door = 's';
++    std::vector<Cell> cells;
++    Pt start;          // inside the main door
++    Pt mainDoor;       // the main door (or the first tile of the passage of an open shape)
++    std::vector<Exit> exits;
++    int regions = 0;
++    int walkable = 0, reached = 0, doors = 0, openings = 0, pillars = 0, benches = 0, props = 0, torches = 0;
++    int rubble = 0, removed = 0; // removed: props taken back because they cut the way
++    std::string errEn, errPt;
++    std::vector<std::string> notes; // English, then pt-BR after " / "
++
++    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < w && y < h; }
++    Cell &at(int x, int y) { return cells[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)]; }
++    const Cell &at(int x, int y) const { return cells[static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)]; }
++    uint8_t role(int x, int y) const { return in(x, y) ? at(x, y).role : static_cast<uint8_t>(Keep); }
++    int region(int x, int y) const { return in(x, y) ? at(x, y).region : 0; }
++};
++
++namespace detail {
++
++inline uint32_t mix(uint32_t a, uint32_t b)
++{
++    uint32_t h = a * 0x9e3779b1u ^ (b + 0x7f4a7c15u + (a << 6) + (a >> 2));
++    h ^= h >> 16;
++    h *= 0x85ebca6bu;
++    h ^= h >> 13;
++    h *= 0xc2b2ae35u;
++    h ^= h >> 16;
++    return h;
++}
++inline uint32_t hash3(uint32_t seed, int x, int y, uint32_t salt)
++{
++    return mix(mix(seed ^ salt, static_cast<uint32_t>(x) * 73856093u), static_cast<uint32_t>(y) * 19349663u);
++}
++// a seeded int in lo..hi
++inline int pick(uint32_t seed, uint32_t salt, int lo, int hi)
++{
++    if (hi <= lo) return lo;
++    return lo + static_cast<int>(mix(seed, salt) % static_cast<uint32_t>(hi - lo + 1));
++}
++inline int oddDown(int v) { return v % 2 == 0 ? v - 1 : v; }
++
++inline void fail(Plan &p, const std::string &en, const std::string &pt)
++{
++    p.ok = false;
++    if (p.errEn.empty()) {
++        p.errEn = en;
++        p.errPt = pt;
++    }
++}
++inline void note(Plan &p, const std::string &en, const std::string &pt) { p.notes.push_back(en + " / " + pt); }
++
++const int DX4[4] = {0, 1, 0, -1}, DY4[4] = {-1, 0, 1, 0}; // N E S W
++
++// ---- regions
++
++struct RegionDef {
++    uint8_t floor = Floor;
++    bool walled = true;
++};
++
++struct Builder {
++    Plan &p;
++    uint32_t seed;
++    std::vector<RegionDef> defs{RegionDef()}; // index 0: the outside
++    explicit Builder(Plan &plan, uint32_t s) : p(plan), seed(s) {}
++
++    int region(uint8_t floor, bool walled = true)
++    {
++        defs.push_back(RegionDef{floor, walled});
++        return static_cast<int>(defs.size()) - 1;
++    }
++    void paint(int x, int y, int r)
++    {
++        if (p.in(x, y)) p.at(x, y).region = r;
++    }
++    void rect(int r, int x0, int y0, int x1, int y1)
++    {
++        for (int y = std::max(0, y0); y <= std::min(p.h - 1, y1); ++y)
++            for (int x = std::max(0, x0); x <= std::min(p.w - 1, x1); ++x) paint(x, y, r);
++    }
++    // the cells whose centres lie inside the oval of centre (cx, cy) and half-axes (rx, ry)
++    void oval(int r, double cx, double cy, double rx, double ry)
++    {
++        for (int y = 0; y < p.h; ++y)
++            for (int x = 0; x < p.w; ++x) {
++                const double dx = (x - cx) / rx, dy = (y - cy) / ry;
++                if (dx * dx + dy * dy <= 1.0 + 1e-9) paint(x, y, r);
++            }
++    }
++    // a rectangle with its corners cut by `cut` tiles (an octagon)
++    void octagon(int r, int x0, int y0, int x1, int y1, int cut)
++    {
++        for (int y = y0; y <= y1; ++y)
++            for (int x = x0; x <= x1; ++x) {
++                const int dx = std::min(x - x0, x1 - x), dy = std::min(y - y0, y1 - y);
++                if (dx + dy >= cut) paint(x, y, r);
++            }
++    }
++    // walls: a cell of a walled region touching a lower region or the outside (8 sides, off the box too)
++    void walls()
++    {
++        for (int y = 0; y < p.h; ++y)
++            for (int x = 0; x < p.w; ++x) {
++                Cell &c = p.at(x, y);
++                if (c.region <= 0) {
++                    c.role = Keep;
++                    continue;
++                }
++                const RegionDef &d = defs[static_cast<size_t>(c.region)];
++                c.under = d.floor;
++                bool edge = false;
++                if (d.walled)
++                    for (int dy = -1; dy <= 1 && !edge; ++dy)
++                        for (int dx = -1; dx <= 1 && !edge; ++dx) {
++                            if (!dx && !dy) continue;
++                            if (!p.in(x + dx, y + dy) || p.at(x + dx, y + dy).region < c.region) edge = true;
++                        }
++                c.role = edge ? static_cast<uint8_t>(Wall) : d.floor;
++            }
++        p.regions = static_cast<int>(defs.size()) - 1;
++    }
++    bool walkOf(int x, int y, int r) const { return p.in(x, y) && p.at(x, y).region == r && walkable(p.at(x, y).role); }
++    bool wallAt(int x, int y) const { return p.in(x, y) && p.at(x, y).role == Wall; }
++
++    // a door (or an opening) in a straight wall run between a walkable tile of region a and one of region b, nearest
++    // the target; with `loose` the run need not be straight (the last resort)
++    bool join(int a, int b, int tx, int ty, uint8_t role = Door, bool loose = false)
++    {
++        long best = -1;
++        int bx = -1, by = -1;
++        char bdir = 'h';
++        for (int y = 0; y < p.h; ++y)
++            for (int x = 0; x < p.w; ++x) {
++                if (p.at(x, y).role != Wall) continue;
++                char dir = 0;
++                if (((walkOf(x, y - 1, a) && walkOf(x, y + 1, b)) || (walkOf(x, y - 1, b) && walkOf(x, y + 1, a)))
++                    && (loose || (wallAt(x - 1, y) && wallAt(x + 1, y))))
++                    dir = 'h';
++                else if (((walkOf(x - 1, y, a) && walkOf(x + 1, y, b)) || (walkOf(x - 1, y, b) && walkOf(x + 1, y, a)))
++                         && (loose || (wallAt(x, y - 1) && wallAt(x, y + 1))))
++                    dir = 'v';
++                if (!dir) continue;
++                const long d = static_cast<long>(x - tx) * (x - tx) + static_cast<long>(y - ty) * (y - ty);
++                if (best < 0 || d < best) {
++                    best = d;
++                    bx = x;
++                    by = y;
++                    bdir = dir;
++                }
++            }
++        if (best < 0) return loose ? false : join(a, b, tx, ty, role, true);
++        Cell &c = p.at(bx, by);
++        c.role = role;
++        c.dir = bdir;
++        return true;
++    }
++
++    // the main door on the front (south) outline nearest the target column: a straight wall with the outside south
++    // of it and a walkable tile of region r north of it
++    bool entrance(int r, int tx)
++    {
++        int best = -1, bx = -1, by = -1;
++        for (int y = p.h - 1; y >= 0; --y)
++            for (int x = 0; x < p.w; ++x) {
++                if (p.at(x, y).role != Wall) continue;
++                const bool outside = !p.in(x, y + 1) || p.at(x, y + 1).region == 0;
++                if (!outside || !walkOf(x, y - 1, r) || !wallAt(x - 1, y) || !wallAt(x + 1, y)) continue;
++                const int d = std::abs(x - tx) * 1000 + (p.h - 1 - y);
++                if (best < 0 || d < best) {
++                    best = d;
++                    bx = x;
++                    by = y;
++                }
++            }
++        if (best < 0) return false;
++        Cell &c = p.at(bx, by);
++        c.role = Door;
++        c.dir = 'h';
++        p.mainDoor = {bx, by};
++        p.start = {bx, by - 1};
++        return true;
++    }
++
++    // every walkable tile joined to the start (the stairs are passed round, never walked through)
++    bool connected() const
++    {
++        if (!p.in(p.start.x, p.start.y) || !walkable(p.role(p.start.x, p.start.y))) return false;
++        int total = 0;
++        for (const Cell &c : p.cells) total += walkable(c.role) ? 1 : 0;
++        std::vector<uint8_t> seen(p.cells.size(), 0);
++        std::vector<int> q{p.start.y * p.w + p.start.x};
++        seen[static_cast<size_t>(q[0])] = 1;
++        for (size_t k = 0; k < q.size(); ++k) {
++            const int x = q[k] % p.w, y = q[k] / p.w;
++            for (int d = 0; d < 4; ++d) {
++                const int nx = x + DX4[d], ny = y + DY4[d];
++                if (!p.in(nx, ny) || !walkable(p.at(nx, ny).role)) continue;
++                const size_t i = static_cast<size_t>(ny) * static_cast<size_t>(p.w) + static_cast<size_t>(nx);
++                if (seen[i]) continue;
++                seen[i] = 1;
++                q.push_back(static_cast<int>(i));
++            }
++        }
++        return static_cast<int>(q.size()) == total;
++    }
++
++    // a piece on a ground tile; taken back when it cuts the way
++    bool piece(int x, int y, uint8_t role, char dir = 0)
++    {
++        if (!p.in(x, y) || !groundRole(p.at(x, y).role)) return false;
++        if (p.start == Pt{x, y}) return false;
++        // never right in front of a door or an opening
++        for (int d = 0; d < 4; ++d) {
++            const uint8_t n = p.role(x + DX4[d], y + DY4[d]);
++            if (n == Door || n == Opening) return false;
++        }
++        Cell &c = p.at(x, y);
++        const uint8_t was = c.role;
++        c.under = was;
++        c.role = role;
++        c.dir = dir;
++        if (!walkable(role) && !connected()) {
++            c.role = was;
++            c.dir = 0;
++            ++p.removed;
++            return false;
++        }
++        return true;
++    }
++};
++
++// ---- the shapes (frame: entrance on the south)
++
++inline void cathedral(Builder &b, const Options &o)
++{
++    Plan &p = b.p;
++    const int W = p.w, H = p.h;
++    const int nw = std::clamp(oddDown(W * 2 / 5), 5, oddDown(W - 4));
++    const int cx = W / 2;
++    const int nx0 = cx - nw / 2, nx1 = cx + nw / 2;
++    const int ar = nw / 2 + 1; // apse depth
++    const int tt = std::clamp(oddDown(H / 5), 5, 9);
++    const int ty0 = std::clamp(ar + 2 + pick(b.seed, 11, 0, std::max(0, H / 8)), ar + 2, std::max(ar + 2, H - tt - 8));
++    const int ty1 = ty0 + tt - 1;
++    const int r = b.region(Floor);
++    b.rect(r, nx0, ar, nx1, H - 1);
++    b.oval(r, cx, ar, nw / 2.0 + 0.5, ar);
++    b.rect(r, 0, ty0, W - 1, ty1);
++    b.walls();
++    if (!b.entrance(r, cx)) return;
++    // the aisle from the door to the altar
++    int top = -1;
++    for (int y = 0; y < H && top < 0; ++y)
++        if (groundRole(p.role(cx, y))) top = y;
++    for (int y = top; y < p.mainDoor.y; ++y)
++        if (groundRole(p.role(cx, y))) p.at(cx, y).role = Accent;
++    if (!o.props) return;
++    b.piece(cx, top, Altar);
++    b.piece(cx - 2, top + 1, Brazier);
++    b.piece(cx + 2, top + 1, Brazier);
++    // pillars along the nave and benches between them and the aisle, facing the altar
++    for (int y = ty1 + 2; y <= H - 4; y += 3) {
++        if (nw >= 9) {
++            b.piece(nx0 + 2, y, Pillar);
++            b.piece(nx1 - 2, y, Pillar);
++        }
++    }
++    const int bl = nw >= 9 ? nx0 + 3 : nx0 + 1, br = nw >= 9 ? nx1 - 3 : nx1 - 1;
++    for (int y = ty1 + 2; y <= H - 4; y += 2)
++        for (int x = bl; x <= br; ++x)
++            if (std::abs(x - cx) >= 1 && p.role(x, y) == Floor) b.piece(x, y, Bench, 'n');
++    b.piece(1, (ty0 + ty1) / 2, Statue);
++    b.piece(W - 2, (ty0 + ty1) / 2, Statue);
++}
++
++inline void arena(Builder &b, const Options &o)
++{
++    Plan &p = b.p;
++    const int W = p.w, H = p.h;
++    const double cx = (W - 1) / 2.0, cy = (H - 1) / 2.0;
++    const int r1 = b.region(Floor);
++    b.oval(r1, cx, cy, W / 2.0, H / 2.0);
++    // the depth of each cell from the outside (8 sides; a cell on the box edge has depth 1)
++    std::vector<int> depth(p.cells.size(), 0);
++    // a breadth-first walk by levels: the outside first (depth 0), then the cells on the box edge (depth 1)
++    std::vector<int> q, edge;
++    for (int y = 0; y < H; ++y)
++        for (int x = 0; x < W; ++x) {
++            const size_t i = static_cast<size_t>(y) * static_cast<size_t>(W) + static_cast<size_t>(x);
++            if (p.at(x, y).region == 0) {
++                q.push_back(static_cast<int>(i));
++            } else if (x == 0 || y == 0 || x == W - 1 || y == H - 1) {
++                depth[i] = 1;
++                edge.push_back(static_cast<int>(i));
++            }
++        }
++    q.insert(q.end(), edge.begin(), edge.end());
++    for (size_t k = 0; k < q.size(); ++k) {
++        const int x = q[k] % W, y = q[k] / W;
++        const int dv = depth[static_cast<size_t>(q[k])];
++        for (int dy = -1; dy <= 1; ++dy)
++            for (int dx = -1; dx <= 1; ++dx) {
++                const int nx = x + dx, ny = y + dy;
++                if (!p.in(nx, ny) || p.at(nx, ny).region == 0) continue;
++                const size_t i = static_cast<size_t>(ny) * static_cast<size_t>(W) + static_cast<size_t>(nx);
++                if (depth[i] != 0) continue;
++                depth[i] = dv + 1;
++                q.push_back(static_cast<int>(i));
++            }
++    }
++    const int tiers = std::clamp((std::min(W, H) / 2 - 7) / 2, 1, 4);
++    const int r2 = b.region(Accent);
++    for (int y = 0; y < H; ++y)
++        for (int x = 0; x < W; ++x)
++            if (depth[static_cast<size_t>(y) * static_cast<size_t>(W) + static_cast<size_t>(x)] >= 3 + tiers) b.paint(x, y, r2);
++    b.walls();
++    const int icx = W / 2, icy = H / 2;
++    if (!b.entrance(r1, icx)) return;
++    // tiers of benches facing the sand, with gaps through them on both axes
++    for (int y = 0; y < H; ++y)
++        for (int x = 0; x < W; ++x) {
++            const int dv = depth[static_cast<size_t>(y) * static_cast<size_t>(W) + static_cast<size_t>(x)];
++            if (dv < 3 || dv > 2 + tiers || p.at(x, y).role != Floor) continue;
++            if (std::abs(x - icx) <= 1 || std::abs(y - icy) <= 1) continue; // a gap
++            const double dx = x - cx, dy = y - cy;
++            const char dir = std::fabs(dx) * H > std::fabs(dy) * W ? (dx > 0 ? 'w' : 'e') : (dy > 0 ? 'n' : 's');
++            Cell &c = p.at(x, y);
++            c.under = Floor;
++            c.role = Bench;
++            c.dir = dir;
++        }
++    // gates through the barrier on the long axis
++    if (W >= H) {
++        b.join(r1, r2, 0, icy, Opening);
++        b.join(r1, r2, W - 1, icy, Opening);
++    } else {
++        b.join(r1, r2, icx, H - 1, Opening);
++        b.join(r1, r2, icx, 0, Opening);
++    }
++    if (!o.props) return;
++    // braziers on the sand's four diagonals and a statue at the back of the corridor
++    int minX = W, maxX = -1, minY = H, maxY = -1;
++    for (int y = 0; y < H; ++y)
++        for (int x = 0; x < W; ++x)
++            if (p.at(x, y).region == r2 && p.at(x, y).role == Accent) {
++                minX = std::min(minX, x);
++                maxX = std::max(maxX, x);
++                minY = std::min(minY, y);
++                maxY = std::max(maxY, y);
++            }
++    if (maxX - minX >= 6 && maxY - minY >= 6) {
++        const int ix = (maxX - minX) / 4, iy = (maxY - minY) / 4;
++        b.piece(minX + ix, minY + iy, Brazier);
++        b.piece(maxX - ix, minY + iy, Brazier);
++        b.piece(minX + ix, maxY - iy, Brazier);
++        b.piece(maxX - ix, maxY - iy, Brazier);
++    }
++    for (int y = 0; y < H; ++y)
++        if (depth[static_cast<size_t>(y) * static_cast<size_t>(W) + static_cast<size_t>(icx)] == 2) {
++            b.piece(icx, y, Statue);
++            break;
++        }
++}
++
++// the citadel and its frost and ruined kinds
++inline void citadel(Builder &b, const Options &o, int kind /* 0 royal, 1 frost, 2 ruined */)
++{
++    Plan &p = b.p;
++    const int W = p.w, H = p.h;
++    const int cx = W / 2;
++    // the tower radius, then the keep between the tower rows with a lane of two tiles round it; a smaller tower when
++    // the keep would not fit
++    int rt = std::clamp(std::min(W, H) / 9 + pick(b.seed, 21, 0, 1), 3, 6);
++    int kh = 0;
++    for (;; --rt) {
++        const int top = 2 * rt + 4, limit = H - 2 - 2 * rt - 3;
++        kh = std::min(std::clamp((H - 2 * rt) / 3, 5, 14), limit - top + 1);
++        if (kh >= 5 || rt == 3) break;
++    }
++    if (kh < 5) {
++        fail(p, "the citadel's keep does not fit between its towers", "a torre de menagem não cabe entre as torres");
++        return;
++    }
++    const int bailey = b.region(Yard);
++    b.rect(bailey, rt, rt, W - 1 - rt, H - 1 - rt);
++    const int fallen = kind == 2 && o.ruin >= 20 ? pick(b.seed, 23, 0, 3) : -1;
++    // the towers' centres one tile inside the curtain's corners, so a straight wall run joins each to the bailey
++    const Pt corners[4] = {{rt + 1, rt + 1}, {W - 2 - rt, rt + 1}, {rt + 1, H - 2 - rt}, {W - 2 - rt, H - 2 - rt}};
++    int towers[4] = {0, 0, 0, 0};
++    for (int k = 0; k < 4; ++k) {
++        if (k == fallen) continue;
++        towers[k] = b.region(Floor);
++        b.oval(towers[k], corners[k].x, corners[k].y, rt + 0.45, rt + 0.45);
++    }
++    const int kw = std::clamp(oddDown((W - 2 * rt) / 3), 7, std::max(7, oddDown(W - 2 * rt - 8)));
++    const int kx0 = cx - kw / 2, ky0 = 2 * rt + 4;
++    const int keep = b.region(Floor);
++    b.rect(keep, kx0, ky0, kx0 + kw - 1, ky0 + kh - 1);
++    b.walls();
++    if (!b.entrance(bailey, cx)) return;
++    for (int k = 0; k < 4; ++k)
++        if (towers[k]) b.join(bailey, towers[k], cx, H / 2);
++    const int keepBottom = ky0 + kh - 1;
++    b.join(bailey, keep, cx, keepBottom);
++    // the ruin: gaps in the outer walls and rubble inside, never next to the main door
++    if (kind == 2) {
++        const int share = std::clamp(o.ruin, 0, 60);
++        for (int y = 0; y < H; ++y)
++            for (int x = 0; x < W; ++x) {
++                Cell &c = p.at(x, y);
++                if (c.role != Wall || std::abs(x - p.mainDoor.x) + std::abs(y - p.mainDoor.y) <= 2) continue;
++                bool outer = false;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx)
++                        if ((dx || dy) && (!p.in(x + dx, y + dy) || p.at(x + dx, y + dy).region == 0)) outer = true;
++                if (!outer || static_cast<int>(hash3(b.seed, x, y, 0x5151u) % 100u) >= share * 2 / 5) continue;
++                // a gap only where it does not open a room's corner: one walkable side, the outside on the other
++                bool walkSide = false;
++                for (int d = 0; d < 4; ++d)
++                    if (walkable(p.role(x + DX4[d], y + DY4[d]))) walkSide = true;
++                if (!walkSide) continue;
++                c.under = c.region == bailey ? Yard : Floor;
++                c.role = Rubble;
++                ++p.rubble;
++            }
++    }
++    if (!o.props) return;
++    // the keep: a carpet from its door to the throne, braziers and statues
++    for (int y = ky0 + 1; y < keepBottom; ++y)
++        if (groundRole(p.role(cx, y))) p.at(cx, y).role = Accent;
++    b.piece(cx, ky0 + 1, Throne);
++    b.piece(cx - 2, ky0 + 1, Brazier);
++    b.piece(cx + 2, ky0 + 1, Brazier);
++    for (int y = ky0 + 3; y <= keepBottom - 2; y += 3) {
++        b.piece(kx0 + 2, y, kind == 1 ? Pillar : Statue);
++        b.piece(kx0 + kw - 3, y, kind == 1 ? Pillar : Statue);
++    }
++    // the towers: a brazier each
++    for (int k = 0; k < 4; ++k)
++        if (towers[k]) b.piece(corners[k].x, corners[k].y, Brazier);
++    // the bailey: a well in a citadel, ice blocks in the frost one, rubble in the ruin
++    if (kind == 0) {
++        b.piece(cx - 4, H - 1 - rt - 4, Pool);
++    } else {
++        const int share = kind == 1 ? 4 : std::clamp(o.ruin, 0, 60) / 6;
++        for (int y = 0; y < H; ++y)
++            for (int x = 0; x < W; ++x) {
++                const Cell &c = p.at(x, y);
++                if (!groundRole(c.role) || std::abs(x - cx) <= 1) continue;
++                const int roll = static_cast<int>(hash3(b.seed, x, y, 0x77u) % 100u);
++                if (roll >= share) continue;
++                if (kind == 1) {
++                    if (c.region == bailey) b.piece(x, y, Prop);
++                } else if (roll % 2 == 0) {
++                    b.piece(x, y, Prop);
++                } else {
++                    Cell &m = p.at(x, y);
++                    m.under = m.role;
++                    m.role = Rubble;
++                    ++p.rubble;
++                }
++            }
++    }
++}
++
++inline void cloister(Builder &b, const Options &o)
++{
++    Plan &p = b.p;
++    const int W = p.w, H = p.h;
++    const int g = std::clamp(std::min(W, H) / 4 + pick(b.seed, 31, 0, 1), 3, 7);
++    const int walk = b.region(Floor);
++    b.rect(walk, 0, 0, W - 1, H - 1);
++    const int court = b.region(Yard);
++    b.rect(court, g, g, W - 1 - g, H - 1 - g);
++    b.walls();
++    if (!b.entrance(walk, W / 2)) return;
++    // the court's wall becomes an arcade: pillars on the corners and every other tile, bays between
++    for (int y = g; y <= H - 1 - g; ++y)
++        for (int x = g; x <= W - 1 - g; ++x) {
++            Cell &c = p.at(x, y);
++            if (c.region != court || c.role != Wall) continue;
++            const bool corner = (x == g || x == W - 1 - g) && (y == g || y == H - 1 - g);
++            const int along = (y == g || y == H - 1 - g) ? x - g : y - g;
++            c.under = Floor;
++            if (corner || along % 2 == 0) {
++                c.role = Pillar;
++                ++p.pillars;
++            } else {
++                c.role = Opening;
++                c.dir = (y == g || y == H - 1 - g) ? 'h' : 'v';
++            }
++        }
++    if (!o.props) return;
++    const int cx = W / 2, cy = H / 2;
++    b.piece(cx, cy, Pool);
++    b.piece(cx, cy - 2, Bench, 's');
++    b.piece(cx, cy + 2, Bench, 'n');
++    b.piece(cx - 2, cy, Bench, 'e');
++    b.piece(cx + 2, cy, Bench, 'w');
++    b.piece(cx, 1, Altar);
++    b.piece(1, 1, Statue);
++    b.piece(W - 2, 1, Statue);
++}
++
++inline void colonnade(Builder &b, const Options &o)
++{
++    Plan &p = b.p;
++    const int W = p.w, H = p.h;
++    const int ad = 3; // the arch's depth
++    const int avenue = b.region(Accent, false);
++    b.rect(avenue, 0, 0, W - 1, H - 1);
++    b.walls();
++    const int cx = W / 2;
++    const int pw = W >= 11 ? 1 : 0; // passage half width
++    for (int y = H - ad; y < H; ++y)
++        for (int x = 0; x < W; ++x) {
++            Cell &c = p.at(x, y);
++            c.under = Accent;
++            if (std::abs(x - cx) <= pw) {
++                c.role = Opening;
++                c.dir = 'v';
++            } else {
++                c.role = Wall;
++            }
++        }
++    p.mainDoor = {cx, H - 1};
++    p.start = {cx, H - 1};
++    if (!o.props) return;
++    for (int y = 1; y <= H - ad - 2; y += 2) {
++        b.piece(1, y, Pillar);
++        b.piece(W - 2, y, Pillar);
++    }
++    for (int y = 2; y <= H - ad - 3; y += 6) {
++        b.piece(2, y, Brazier);
++        b.piece(W - 3, y, Brazier);
++    }
++    b.piece(cx, 1, Statue);
++}
++
++inline void observatory(Builder &b, const Options &o)
++{
++    Plan &p = b.p;
++    const int W = p.w, H = p.h;
++    const int hall = b.region(Floor);
++    b.rect(hall, 0, 0, W - 1, H - 1);
++    const int tr = std::clamp(std::min(W, H) / 4, 3, 9);
++    const int cx = W / 2, cy = H / 2 - 1;
++    const int tower = b.region(Accent);
++    b.oval(tower, cx, cy, tr + 0.45, tr + 0.45);
++    b.walls();
++    if (!b.entrance(hall, cx)) return;
++    b.join(hall, tower, cx, H - 1);
++    if (!o.props) return;
++    for (int x = 2; x <= W - 3; ++x)
++        if (x % 2 == 0 && p.role(x, 1) == Floor) b.piece(x, 1, Shelf, 's');
++    b.piece(1, H - 2, Brazier);
++    b.piece(W - 2, H - 2, Brazier);
++    b.piece(cx, cy, Statue); // the instrument
++}
++
++// an eight-pointed star of two squares: one on the axes, one turned by 45 degrees
++inline bool inStar(int x, int y, double cx, double cy, double s)
++{
++    const double dx = std::fabs(x - cx), dy = std::fabs(y - cy);
++    return (dx <= s * 0.62 && dy <= s * 0.62) || (dx + dy <= s * 0.88);
++}
++
++inline void ritualHall(Builder &b, const Options &o)
++{
++    Plan &p = b.p;
++    const int W = p.w, H = p.h;
++    const int r = b.region(Floor);
++    b.octagon(r, 0, 0, W - 1, H - 1, std::min(W, H) * 3 / 10);
++    b.walls();
++    const int cx = W / 2, cy = H / 2;
++    if (!b.entrance(r, cx)) return;
++    const double s = std::min(W, H) / 2.0 - 3.0;
++    for (int y = 0; y < H; ++y)
++        for (int x = 0; x < W; ++x)
++            if (p.at(x, y).role == Floor && inStar(x, y, cx, cy, s)) p.at(x, y).role = Accent;
++    if (!o.props) return;
++    b.piece(cx, cy, Altar);
++    // pillars on the star's eight tips
++    const int a = static_cast<int>(std::floor(s * 0.88)), c = static_cast<int>(std::floor(s * 0.62));
++    const Pt tips[8] = {{cx, cy - a}, {cx + a, cy}, {cx, cy + a}, {cx - a, cy}, {cx - c, cy - c}, {cx + c, cy - c}, {cx + c, cy + c}, {cx - c, cy + c}};
++    for (const Pt &t : tips) b.piece(t.x, t.y, Pillar);
++    b.piece(cx - 2, cy, Brazier);
++    b.piece(cx + 2, cy, Brazier);
++    b.piece(cx, cy - 2, Brazier);
++}
++
++inline void forge(Builder &b, const Options &o)
++{
++    Plan &p = b.p;
++    const int W = p.w, H = p.h;
++    const int hall = b.region(Floor);
++    b.rect(hall, 0, 0, W - 1, H - 1);
++    // a store room in a back corner
++    const int sw = std::clamp(W / 4, 4, 8), sh = std::clamp(H / 3, 4, 7);
++    const bool left = pick(b.seed, 41, 0, 1) == 0;
++    const int store = b.region(Floor);
++    if (left) b.rect(store, 0, 0, sw - 1, sh - 1);
++    else b.rect(store, W - sw, 0, W - 1, sh - 1);
++    b.walls();
++    const int cx = W / 2;
++    if (!b.entrance(hall, cx)) return;
++    b.join(hall, store, left ? sw : W - 1 - sw, sh / 2);
++    // the lava channel across the hall with a bridge of three tiles
++    const int ly = std::clamp(H / 2 + pick(b.seed, 43, 0, 1), sh + 1, H - 4);
++    const int bx = std::clamp(cx + pick(b.seed, 45, -2, 2), 2, W - 3);
++    for (int y = ly; y <= ly + (H >= 17 ? 1 : 0); ++y)
++        for (int x = 1; x <= W - 2; ++x) {
++            Cell &c = p.at(x, y);
++            if (c.role != Floor || std::abs(x - bx) <= 1) continue;
++            c.under = Floor;
++            c.role = Pool;
++        }
++    for (int y = ly; y <= ly + (H >= 17 ? 1 : 0); ++y)
++        for (int x = bx - 1; x <= bx + 1; ++x)
++            if (p.role(x, y) == Floor) p.at(x, y).role = Accent;
++    if (!b.connected()) { // the channel cut the hall: drop it
++        for (Cell &c : p.cells)
++            if (c.role == Pool) c.role = Floor;
++        note(p, "the lava channel left out (it cut the hall)", "o canal de lava ficou de fora (cortava o salão)");
++    }
++    if (!o.props) return;
++    for (int x = 2; x <= W - 3; x += 2) {
++        if (p.at(x, 1).region != hall) continue;
++        b.piece(x, 1, (x / 2) % 2 == 0 ? Brazier : Prop);
++    }
++    if (left) b.piece(1, 1, Prop);
++    else b.piece(W - 2, 1, Prop);
++    b.piece(1, H - 2, Statue);
++    b.piece(W - 2, H - 2, Statue);
++}
++
++inline void desertTemple(Builder &b, const Options &o)
++{
++    Plan &p = b.p;
++    const int W = p.w, H = p.h;
++    const int court = b.region(Yard);
++    b.rect(court, 0, 0, W - 1, H - 1);
++    const int sx0 = 3, sx1 = W - 4, sy0 = 2, sy1 = std::max(sy0 + 9, H * 11 / 20);
++    const int sanctum = b.region(Floor);
++    b.rect(sanctum, sx0, sy0, sx1, sy1);
++    const int cx = W / 2;
++    const int hw = std::clamp((sx1 - sx0) / 4, 2, 4);
++    const int shrine = b.region(Floor);
++    b.rect(shrine, cx - hw, sy0, cx + hw, sy0 + std::clamp((sy1 - sy0) / 3, 3, 6));
++    b.walls();
++    if (!b.entrance(court, cx)) return;
++    b.join(court, sanctum, cx, sy1);
++    b.join(sanctum, shrine, cx, sy1);
++    // the paved way from the gate to the sanctum
++    for (int y = sy1 + 1; y < p.mainDoor.y; ++y)
++        if (groundRole(p.role(cx, y))) p.at(cx, y).role = Accent;
++    if (!o.props) return;
++    for (int y = sy1 + 2; y <= H - 3; y += 3) {
++        b.piece(cx - 2, y, Statue); // obelisks
++        b.piece(cx + 2, y, Statue);
++    }
++    const int shrineTop = sy0 + 1;
++    b.piece(cx, shrineTop, Altar);
++    for (int y = shrineTop + std::clamp((sy1 - sy0) / 3, 3, 6) + 1; y <= sy1 - 2; y += 2) {
++        b.piece(sx0 + 2, y, Pillar);
++        b.piece(sx1 - 2, y, Pillar);
++    }
++    b.piece(sx0 + 1, sy1 - 1, Brazier);
++    b.piece(sx1 - 1, sy1 - 1, Brazier);
++    b.piece(1, 1, Prop);
++    b.piece(W - 2, 1, Prop);
++}
++
++inline void crypt(Builder &b, const Options &o)
++{
++    Plan &p = b.p;
++    const int W = p.w, H = p.h;
++    const int hall = b.region(Floor);
++    b.rect(hall, 0, 0, W - 1, H - 1);
++    const int cw = std::clamp(W / 4, 4, 7), ch = std::clamp(H / 4, 4, 7);
++    std::vector<std::pair<int, Pt>> chambers;
++    for (int y0 = 2; y0 + ch - 1 <= H - 5; y0 += ch + 1) {
++        const int l = b.region(Floor), r = b.region(Floor);
++        b.rect(l, 0, y0, cw - 1, y0 + ch - 1);
++        b.rect(r, W - cw, y0, W - 1, y0 + ch - 1);
++        chambers.push_back({l, {cw, y0 + ch / 2}});
++        chambers.push_back({r, {W - 1 - cw, y0 + ch / 2}});
++    }
++    b.walls();
++    const int cx = W / 2;
++    if (!b.entrance(hall, cx)) return;
++    for (const auto &c : chambers) b.join(hall, c.first, c.second.x, c.second.y);
++    if (!o.props) return;
++    b.piece(cx, 1, Altar);
++    b.piece(cx - 2, 1, Brazier);
++    b.piece(cx + 2, 1, Brazier);
++    // sarcophagi in pairs either side of the aisle, skull pillars between
++    const int hx0 = cw + 1, hx1 = W - 2 - cw;
++    for (int y = 3; y <= H - 4; y += 3) {
++        if (cx - 2 >= hx0) b.piece(cx - 2, y, Prop);
++        if (cx + 2 <= hx1) b.piece(cx + 2, y, Prop);
++        if (hx1 - hx0 >= 8) {
++            b.piece(hx0 + 1, y + 1, Pillar);
++            b.piece(hx1 - 1, y + 1, Pillar);
++        }
++    }
++    // one sarcophagus at the back of each chamber
++    for (const auto &c : chambers) {
++        const bool west = c.second.x < cx;
++        b.piece(west ? 1 : W - 2, c.second.y, Prop);
++    }
++}
++
++// ---- after the frame: turning, stairs, torches, pieces
++
++inline char turnDir(char d)
++{
++    switch (d) {
++    case 'n': return 'e';
++    case 'e': return 's';
++    case 's': return 'w';
++    case 'w': return 'n';
++    case 'h': return 'v';
++    case 'v': return 'h';
++    default: return d;
++    }
++}
++
++// one quarter turn clockwise: (x, y) of a w x h plan -> (h - 1 - y, x) of an h x w plan
++inline void turn(Plan &p)
++{
++    std::vector<Cell> out(p.cells.size());
++    const int nw = p.h, nh = p.w;
++    for (int y = 0; y < p.h; ++y)
++        for (int x = 0; x < p.w; ++x) {
++            Cell c = p.at(x, y);
++            c.dir = turnDir(c.dir);
++            const int nx = p.h - 1 - y, ny = x;
++            out[static_cast<size_t>(ny) * static_cast<size_t>(nw) + static_cast<size_t>(nx)] = c;
++        }
++    auto tp = [&](Pt q) { return Pt{p.h - 1 - q.y, q.x}; };
++    p.start = tp(p.start);
++    p.mainDoor = tp(p.mainDoor);
++    p.cells = std::move(out);
++    p.w = nw;
++    p.h = nh;
++}
++
++inline int turnsFor(char side) { return side == 'w' ? 1 : side == 'n' ? 2 : side == 'e' ? 3 : 0; }
++
++// a stairs spot by the stair rule: floor (not a door), a wall north, a walkable landing south that is no door, no
++// door or opening beside it; taking the tile does not cut the way
++inline bool stairsFits(Builder &b, int x, int y)
++{
++    Plan &p = b.p;
++    if (!p.in(x, y - 1) || !p.in(x, y + 1)) return false;
++    const Cell &c = p.at(x, y);
++    if (c.role != Floor && c.role != Accent) return false;
++    if (p.role(x, y - 1) != Wall) return false;
++    const uint8_t s = p.role(x, y + 1);
++    if (!walkable(s) || s == Door || s == Opening) return false;
++    if (p.start == Pt{x, y}) return false;
++    for (int d = 0; d < 4; ++d) { // never in a doorway's way
++        const uint8_t n = p.role(x + DX4[d], y + DY4[d]);
++        if (n == Door || n == Opening) return false;
++    }
++    Cell &m = p.at(x, y);
++    const uint8_t was = m.role;
++    m.under = was;
++    m.role = Stairs;
++    const bool ok = b.connected();
++    if (!ok) m.role = was;
++    return ok;
++}
++
++// the regions that take stairs, the farthest from the door first
++inline void placeStairs(Builder &b, Shape shape)
++{
++    Plan &p = b.p;
++    std::vector<int> want;
++    const bool towers = shape == Shape::Citadel || shape == Shape::FrostCitadel || shape == Shape::RuinedCastle;
++    if (towers) {
++        // the regions with the round towers: 2..5 (bailey 1, keep last)
++        for (int r = 2; r < p.regions; ++r) want.push_back(r);
++    } else if (shape == Shape::Observatory) {
++        want.push_back(2);
++    } else {
++        want.push_back(0); // anywhere
++    }
++    for (int r : want) {
++        // walk the candidates from the farthest down until one fits
++        std::vector<std::pair<int, int>> cands;
++        for (int y = 0; y < p.h; ++y)
++            for (int x = 0; x < p.w; ++x) {
++                if (r != 0 && p.at(x, y).region != r) continue;
++                const Cell &c = p.at(x, y);
++                if ((c.role == Floor || c.role == Accent) && p.role(x, y - 1) == Wall)
++                    cands.push_back({-(std::abs(x - p.start.x) + std::abs(y - p.start.y)), y * p.w + x});
++            }
++        std::sort(cands.begin(), cands.end());
++        bool placed = false;
++        for (const auto &cd : cands) {
++            const int x = cd.second % p.w, y = cd.second / p.w;
++            if (!stairsFits(b, x, y)) continue;
++            p.exits.push_back(Exit{{x, y}, {x, y + 1}, {x, y}, {x, y - 1}});
++            placed = true;
++            break;
++        }
++        if (!placed) continue;
++        if (!towers) break;
++    }
++    if (p.exits.empty()) note(p, "no tile fits the stairs (a wall north, a clear landing south)", "nenhum piso serve para a escada (parede ao norte, patamar livre ao sul)");
++}
++
++} // namespace detail
++
++// the wall pieces by the wall rule (doors and openings are gaps); torches hang on straight pieces only
++inline void finishPieces(Plan &p)
++{
++    for (int y = 0; y < p.h; ++y)
++        for (int x = 0; x < p.w; ++x) {
++            Cell &c = p.at(x, y);
++            if (c.role != Wall) {
++                c.piece = NoPiece;
++                c.torch = false;
++                continue;
++            }
++            const std::string k = cinders_tile::wallPiece(p.role(x, y - 1) == Wall, p.role(x + 1, y) == Wall,
++                                                          p.role(x, y + 1) == Wall, p.role(x - 1, y) == Wall);
++            c.piece = k == "horizontal" ? PieceH : k == "vertical" ? PieceV : k == "corner" ? PieceCorner : PiecePole;
++            if (c.torch && c.piece != PieceH && c.piece != PieceV) c.torch = false;
++        }
++}
++
++// the reach grid: walkable roles walk, stairs are links, the rest blocks
++inline cr::Grid walkGrid(const Plan &p)
++{
++    cr::Grid g(p.w, p.h);
++    for (int y = 0; y < p.h; ++y)
++        for (int x = 0; x < p.w; ++x) {
++            const uint8_t r = p.at(x, y).role;
++            g.set(x, y, walkable(r) ? cr::Walkable : r == Stairs ? cr::Link : cr::Blocked);
++        }
++    return g;
++}
++
++inline cr::Report reachReport(const Plan &p)
++{
++    cr::Options o;
++    o.hasStart = true;
++    o.start = {p.start.x, p.start.y};
++    o.maxListed = 16;
++    return cr::analyze(walkGrid(p), o);
++}
++
++// the plan of a shape on a box of w x h (plan coordinates 0..w-1, 0..h-1)
++inline Plan build(int w, int h, const Options &opt)
++{
++    Plan p;
++    Options o = opt;
++    if (o.door != 'n' && o.door != 'e' && o.door != 'w') o.door = 's';
++    p.shape = o.shape;
++    p.door = o.door;
++    p.theme = o.theme >= 0 && o.theme < kThemes ? o.theme : defaultTheme(o.shape);
++    p.wallSet = o.wallSet >= 0 && o.wallSet < kWallSets ? o.wallSet : theme(p.theme).wallSet;
++    p.ok = true;
++    const int turns = detail::turnsFor(o.door);
++    // the frame: the front along x, the depth along y
++    const int fw = turns % 2 == 0 ? w : h, fh = turns % 2 == 0 ? h : w;
++    const auto m = minSize(o.shape);
++    const Label sl = shapeLabel(o.shape);
++    if (fw < m.first || fh < m.second) {
++        const int nw = turns % 2 == 0 ? m.first : m.second, nh = turns % 2 == 0 ? m.second : m.first;
++        p.w = w;
++        p.h = h;
++        detail::fail(p, "the box is " + std::to_string(w) + " x " + std::to_string(h) + "; a " + sl.en + " with this door side needs at least "
++                            + std::to_string(nw) + " x " + std::to_string(nh),
++                     "a área tem " + std::to_string(w) + " x " + std::to_string(h) + "; " + sl.pt + " com este lado da porta precisa de no mínimo "
++                         + std::to_string(nw) + " x " + std::to_string(nh));
++        return p;
++    }
++    if (w > kMaxSide || h > kMaxSide) {
++        p.w = w;
++        p.h = h;
++        detail::fail(p, "the box is larger than " + std::to_string(kMaxSide) + " x " + std::to_string(kMaxSide),
++                     "a área é maior que " + std::to_string(kMaxSide) + " x " + std::to_string(kMaxSide));
++        return p;
++    }
++    p.w = fw;
++    p.h = fh;
++    p.cells.assign(static_cast<size_t>(fw) * static_cast<size_t>(fh), Cell());
++    p.start = {-1, -1};
++    detail::Builder b(p, detail::mix(o.seed, 0x1a2d0957u + static_cast<uint32_t>(o.shape)));
++    switch (o.shape) {
++    case Shape::Cathedral: detail::cathedral(b, o); break;
++    case Shape::Arena: detail::arena(b, o); break;
++    case Shape::Citadel: detail::citadel(b, o, 0); break;
++    case Shape::FrostCitadel: detail::citadel(b, o, 1); break;
++    case Shape::RuinedCastle: detail::citadel(b, o, 2); break;
++    case Shape::Cloister: detail::cloister(b, o); break;
++    case Shape::Colonnade: detail::colonnade(b, o); break;
++    case Shape::Observatory: detail::observatory(b, o); break;
++    case Shape::RitualHall: detail::ritualHall(b, o); break;
++    case Shape::Forge: detail::forge(b, o); break;
++    case Shape::DesertTemple: detail::desertTemple(b, o); break;
++    case Shape::Crypt: detail::crypt(b, o); break;
++    }
++    if (!p.in(p.start.x, p.start.y)) {
++        detail::fail(p, "no place for the main door on the front", "nenhum lugar para a porta principal na frente");
++        return p;
++    }
++    for (int k = 0; k < turns; ++k) detail::turn(p);
++    if (o.stairs) detail::placeStairs(b, o.shape);
++    finishPieces(p);
++    // torches on the inside of north and west walls (a horizontal piece over a floor, a vertical one left of a floor)
++    if (o.torches) {
++        int along = 0;
++        for (int y = 0; y < p.h; ++y)
++            for (int x = 0; x < p.w; ++x) {
++                Cell &c = p.at(x, y);
++                if (c.role != Wall) continue;
++                const bool h = c.piece == PieceH && groundRole(p.role(x, y + 1)) && p.at(x, y + 1).role != Yard;
++                const bool v = c.piece == PieceV && groundRole(p.role(x + 1, y)) && p.at(x + 1, y).role != Yard;
++                if (!h && !v) continue;
++                if (++along % 4 != 2) continue;
++                c.torch = true;
++            }
++    }
++    // counts
++    for (const Cell &c : p.cells) {
++        p.doors += c.role == Door ? 1 : 0;
++        p.openings += c.role == Opening ? 1 : 0;
++        p.benches += c.role == Bench ? 1 : 0;
++        p.props += (c.role == Altar || c.role == Statue || c.role == Shelf || c.role == Brazier || c.role == Pool || c.role == Prop || c.role == Throne) ? 1 : 0;
++        p.torches += c.torch ? 1 : 0;
++    }
++    p.pillars = 0;
++    for (const Cell &c : p.cells) p.pillars += c.role == Pillar ? 1 : 0;
++    const cr::Report rep = reachReport(p);
++    p.walkable = rep.walkable;
++    p.reached = rep.reachedCount;
++    if (rep.walkable == 0 || rep.reachedCount != rep.walkable) {
++        detail::fail(p, "the plan leaves " + std::to_string(p.walkable - p.reached) + " walkable tiles out of reach",
++                     "o plano deixa " + std::to_string(p.walkable - p.reached) + " pisos andáveis fora de alcance");
++        return p;
++    }
++    return p;
++}
++
++struct Stack {
++    int ground = 0;
++    std::vector<int> items;
++};
++
++// the ground and the items of a cell; floor, accent and yard ids of 0 take the theme's
++struct Kit {
++    Theme theme;
++    WallSet walls = wallSet(0);
++};
++
++inline Kit kitOf(const Plan &p)
++{
++    Kit k;
++    k.theme = theme(p.theme);
++    k.walls = wallSet(p.wallSet);
++    return k;
++}
++
++inline Stack itemsOf(const Plan &p, int x, int y, const Kit &k)
++{
++    Stack s;
++    const Cell &c = p.at(x, y);
++    const Theme &t = k.theme;
++    auto groundOf = [&](uint8_t r) { return r == Accent ? t.accent : r == Yard ? t.yard : t.floor; };
++    auto di = [&](char d) { return d == 's' ? 0 : d == 'w' ? 1 : d == 'n' ? 2 : 3; };
++    switch (c.role) {
++    case Keep: break;
++    case Floor:
++    case Accent:
++    case Yard: s.ground = groundOf(c.role); break;
++    case Wall:
++        s.ground = groundOf(c.under == Yard ? Yard : Floor);
++        s.items.push_back(c.piece == PieceH ? k.walls.h : c.piece == PieceV ? k.walls.v : c.piece == PieceCorner ? k.walls.corner : k.walls.pole);
++        if (c.torch) s.items.push_back(c.piece == PieceH ? t.torchH : t.torchV);
++        break;
++    case Door:
++        s.ground = t.floor;
++        s.items.push_back(c.dir == 'v' ? t.doorV : t.doorH);
++        break;
++    case Opening: s.ground = groundOf(c.under); break;
++    case Pillar: s.ground = groundOf(c.under); s.items.push_back(t.pillar); break;
++    case Altar: s.ground = groundOf(c.under); s.items.push_back(t.altar); break;
++    case Statue: s.ground = groundOf(c.under); s.items.push_back(t.statue); break;
++    case Bench: s.ground = groundOf(c.under); s.items.push_back(t.bench[di(c.dir)]); break;
++    case Shelf: s.ground = groundOf(c.under); s.items.push_back(t.shelf[di(c.dir)]); break;
++    case Brazier: s.ground = groundOf(c.under); s.items.push_back(t.brazier); break;
++    case Pool: s.ground = t.pool; break;
++    case Rubble:
++        s.ground = groundOf(c.under);
++        if (t.rubble > 0) s.items.push_back(t.rubble);
++        break;
++    case Prop: s.ground = groundOf(c.under); s.items.push_back(t.prop); break;
++    case Throne: s.ground = groundOf(c.under); s.items.push_back(t.throne); break;
++    case Stairs: s.ground = groundOf(c.under); s.items.push_back(t.stairsNorth); break;
++    default: break;
++    }
++    return s;
++}
++
++// the counts in one line
++inline std::string summary(const Plan &p, bool pt)
++{
++    if (!p.ok) return pt ? p.errPt : p.errEn;
++    auto n = [](int v) { return std::to_string(v); };
++    const Label l = shapeLabel(p.shape);
++    const Label tl = theme(p.theme).label;
++    if (pt)
++        return std::string(l.pt) + " (" + tl.pt + ") " + n(p.w) + " x " + n(p.h) + ": " + n(p.regions) + " salas, " + n(p.doors) + " portas, "
++               + n(p.openings) + " passagens, " + n(p.pillars) + " pilares, " + n(p.benches) + " bancos, " + n(p.props) + " peças, "
++               + n(p.torches) + " tochas, " + n(static_cast<int>(p.exits.size())) + " escadas, " + n(p.reached) + " de " + n(p.walkable)
++               + " pisos andáveis alcançados";
++    return std::string(l.en) + " (" + tl.en + ") " + n(p.w) + " x " + n(p.h) + ": " + n(p.regions) + " rooms, " + n(p.doors) + " doors, "
++           + n(p.openings) + " openings, " + n(p.pillars) + " pillars, " + n(p.benches) + " benches, " + n(p.props) + " pieces, "
++           + n(p.torches) + " torches, " + n(static_cast<int>(p.exits.size())) + " stairs, " + n(p.reached) + " of " + n(p.walkable)
++           + " walkable tiles reached";
++}
++
++} // namespace cinders_landmark
++
++#endif

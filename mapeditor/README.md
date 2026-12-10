@@ -316,6 +316,9 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0340 ai-helpers-core | Core of the optional AI helpers, no Qt and no network: requests of plain text, the key masked, HTTP errors, answers held to the word table, a plan set to the box and its refusals, the validator's output, sign and book texts, region names (O960). | None (new header) | n/a |
 | 0341 ai-helpers | Tools > Settings > "AI helpers..." (key, model name, timeout in the user's own settings, off by default), Reformulate prompt / Plan from text / Name regions with AI, "Reformulate (AI)" in the scenario panel, Generate here takes a checked plan (O960). | None (feature) | n/a |
 | 0342 quest-lore-ai-texts | Quest and lore: "AI texts" puts pt-BR (and English) sign and book texts in the preview (O960). | None (feature) | n/a |
+| 0310 landmark-core | Core of the landmark structures, no Qt: `cinderslandmark.h`, twelve named buildings with size, seed, door side, theme, wall set, props, torches, stairs and ruin share; every walkable tile reached from the main door (O957). | None (new header) | n/a |
+| 0311 blueprint-core | Core of the building blueprints, no Qt: `cindersblueprint.h`, JSON beside the map, validation, quarter turns, the built-in layouts as blueprints, a library put into a town plan (O957). | None (new header) | n/a |
+| 0312 landmark-blueprint-ui | Tools > Generate > "Landmark structure..." (the town builder dialog's Landmark page) and "Building blueprints..." (a grid editor); the town builder reads `<map>.blueprints/` (O957). | None (feature) | n/a |
 
 All forty-one apply on the pin (`check_patches.sh`, and `patch -p1 --fuzz=0` in order on an export of the pin,
 2026-12-02). 0040-0046 (O837) add new header files only and change no editor file. 0047-0051 (O839) wire them into
@@ -2350,6 +2353,72 @@ step "Map editor batch F (O956)"). `check_patches.sh` applies 0001-0305 on the p
 `menu_groups_patch_test.py` (also with `SRC_TREE`) pass. The three new C++ files pass `g++ -std=c++20 -fsyntax-only
 -Wall -Wextra` against the Qt 6 headers of a Linux machine; every changed QML file parses with `qmlformat`. **Not
 checked:** no full or Windows build, the QML not loaded, not run on a map.
+## Batch G (O957)
+
+Three patches, 0310-0312. 0310 and 0311 add two header cores, no Qt, no editor file changed. 0312 wires them.
+Built from the gap report's ideas in our own words; no code of another editor.
+
+**Landmark structures (0310, 0312).** Tools > Generate > "Landmark structure..." (Estrutura marcante...) opens the
+town builder dialog of 0222 on its Landmark page. Select a box on the floor first. Twelve shapes:
+
+| Shape | What it lays |
+|---|---|
+| Cross cathedral | Nave with a round apse and a transept; an aisle to the altar, pillars, benches facing the altar, statues |
+| Round arena | Oval wall, a ring corridor, tiers of benches facing the sand, a barrier with gates, braziers |
+| Royal citadel | Curtain wall round a grass bailey, four corner towers with stairs up, a keep with a throne |
+| Cloister court | Walled walk round a courtyard, an arcade of pillars, a fountain with benches |
+| Arch and colonnade | Paved avenue with no outer wall, pillar rows, a solid arch with a passage, a monument |
+| Arcane observatory | Square hall with shelves, a round tower in the middle with its stairs up |
+| Ritual hall | Octagon with an eight-pointed star floor, pillars on its tips, the altar and braziers |
+| Frost citadel | The citadel in ice, ice blocks in the bailey |
+| Volcanic forge | Hall cut by a lava channel with a bridge, forges and work stones, a store room |
+| Desert temple | Walled sand court, a paved way between obelisks to a pillared sanctum and its shrine |
+| Ruined castle | The citadel with wall gaps, rubble and a fallen tower (ruin share 0-60 %) |
+| Undead crypt | Hall of sarcophagi and skull pillars, burial chambers on both sides |
+
+Options: seed, main door side, theme (grounds of our brushes) or the shape's own, walls (the area planner's stone,
+ruin and dark stone brushes) or the theme's, floor, aisle and yard brushes by name (our ground brushes), props,
+torches, stairs and the ruin share. Every walkable tile is reached from the main door (reach core of 0061).
+Stairs follow the area planner's stair brush: stone stairs north, the stairs ground one floor up, a floor for the
+arrival when that tile has none. A door stands only in a wall between two walkable tiles. Preview shows the plan as marks; Build lays it in
+one undo step; tiles outside the shape stay. A box with a locked or house tile is refused.
+The same seed gives the same plan.
+
+**Building blueprints (0311, 0312).** Tools > Generate > "Building blueprints..." (Plantas de prédios...) is a grid
+editor of the town builder's depot, temple, shop, house and park. Pick an item by id or take the palette's item,
+pick a layer (1-15) and a tool: paint item, paint ground, erase layer, clear cell, door, protection zone, solid,
+temple mark, NPC mark, remove mark. Hover a cell for its ground and items by name. Every edit is validated:
+
+- errors: the door off the edge or on a corner, a blocked door, a cell outside the footprint, two items on one
+  layer, a layer outside 1-15, an id outside 1-65535, walkable cells the door does not reach, a mark off a walkable
+  cell, a house door with no door item, a house with a hole in its outline;
+- warnings: an open outline of a depot, temple or shop, a depot with no locker, a temple with no temple mark, a
+  shop with no NPC mark, items with no ground.
+
+Save writes `<map>.blueprints/<kind>.json` (a map with no file yet is refused). "Built-in" starts from the town
+builder's own layout, "From selection" takes the selection on this floor (the door is the first edge cell with a door
+item), "Turn" turns it a quarter clockwise with its items (the town kit's pairs, else items.otb's rotate-to), "Use
+built-in" removes the file.
+
+The town builder reads the folder when "Use the map's building blueprints" is ticked (on by default). A depot,
+temple or shop blueprint replaces the room of that kind, turned to its door side, its door on the room's door. A house
+blueprint makes every house again: house tiles, door, entry and the blueprint's name. A park blueprint goes once on
+free grass of a capital, trade town, street grid or district. A blueprint that does not validate is not used; one
+larger than its lot, or one that cuts the way of the town, is taken back and the log says why.
+
+JSON (version 1):
+
+```
+{"version": 1, "kind": "shop", "name": "Corner shop", "w": 7, "h": 6, "door": {"x": 3, "y": 5},
+ "cells": [{"x": 3, "y": 1, "ground": 406, "items": [{"id": 1617, "layer": 1}], "pz": true}],
+ "marks": [{"kind": "npc", "x": 3, "y": 2}]}
+```
+
+Tests: `landmark_core_test.cpp` (every shape at five sizes, four door sides and six seeds: reach, closed outline,
+doors, wall pieces, torches, the stair rule, determinism, the shape traits) and `blueprint_core_test.cpp` (JSON,
+validation, turns, the built-in layouts, the library in one-room kinds and in towns of every kind, determinism).
+CI step "Map editor landmark structures and building blueprints (O957)". `check_patches.sh` applies 0001-0312 on the
+pin; `menu_groups_patch_test.py` holds the two new menu rows. Not built on Windows yet.
 
 ## UI polish (unslop)
 
