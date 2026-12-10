@@ -171,7 +171,9 @@ function Widget:setColor(c) self.color = c end
 function Widget:setWidth(w) self.width = w end
 function Widget:getWidth() return self.width or 156 end -- a DungeonCard is 156 wide (dungeons.otui)
 function Widget:setHeight(h) self.height = h end
-function Widget:setMarginTop() end
+function Widget:setMarginTop(m) self.marginTop = m end
+function Widget:setImageClip(c) self.clip = c end
+function Widget:setSize(sz) self.width, self.height = sz.width, sz.height end
 function Widget:addAnchor(edge, target, to)
   self.anchors = self.anchors or {}
   self.anchors[#self.anchors + 1] = { edge, target, to }
@@ -528,6 +530,68 @@ opcode('open')
 eq(button.on, true, 'the entry tile lights the button')
 toggle()
 eq(window.visible, false, 'toggle closes the window')
+
+-- ---------------------------------------------------------------- a short screen (DungeonsView.LAYOUTS)
+-- the root of the screen with the menu bar: 960 x 540 picks the short layout when the window opens
+local screen = new('root', nil)
+screen.height = 540
+local menuBar = new('bar', screen)
+menuBar.id = 'chaosMenuBar'
+menuBar.rect = { x = 186, y = 0, width = 588, height = 38 }
+g_ui.getRootWidget = function() return screen end
+eq(window.visible, false, 'closed before the short screen')
+onRootResize()
+eq(window.height, nil, 'a closed window is not laid out on a resize')
+show()
+eq(window.height, 492, 'short screen: the window is 492 tall')
+eq(window.width, 940, 'and 940 wide, its frame inside the 960 screen')
+eq(find(window, 'dungeonsRail').height, 124, 'the rail is lower')
+eq(find(window, 'banner').height, 40, 'the banner is lower')
+eq(find(window, 'banner').clip.height, 40, 'and shows a 40 px slice of the picture')
+eq(find(window, 'bannerScrim').height, 40, 'its fade as tall as the banner')
+eq(find(window, 'chips').visible, false, 'no header chips')
+eq(find(window, 'difficultiesHeading').visible, false, 'no Difficulty heading')
+eq(find(window, 'queueBar').height, 40, 'the queue bar of a phone')
+for i = 1, 6 do
+  local tile = diffs:getChildByIndex(i)
+  eq(tile.height, 88, 'tile ' .. i .. ' is 88 tall')
+  eq(tile:getChildByIndex(1).visible, false, 'tile ' .. i .. ' hides its icon')
+  eq(tile:getChildByIndex(1).height, 0, 'and the text moves up under the name')
+end
+eq(card(6).height, 104, 'smaller cards')
+eq(card(6):getChildById('art').height, 50, 'a lower picture')
+eq(card(6):getChildById('art').clip.height, 50, 'a 50 px slice of it, not squeezed')
+eq(card(6):getChildById('boss').height, 44, 'the phone boss size')
+eq(rail.kids[1].height, 124, 'the group as tall as the rail')
+eq(card(6).checked, true, 'the chosen card stays chosen')
+click(card(1))
+eq(card(1):getChildById('party').visible, false, 'no party line on a short card')
+-- every line of a short card inside it: art 4 + 50, title 3 + 14, level and queue 2 + 12 each
+eq(4 + 50 + 3 + 14 + 2 * (2 + 12) <= 104 - 2, true, 'the card lines fit its frame')
+-- the screen grows to 720: the medium layout (lower banner, no heading); to 900: the .otui sizes
+screen.height = 720
+onRootResize()
+eq(window.height, 670, '720 tall: the window is 670')
+eq(find(window, 'banner').height, 52, 'medium banner')
+eq(find(window, 'chips').visible, true, 'the header chips are back')
+eq(find(window, 'difficultiesHeading').visible, false, 'no Difficulty heading')
+eq(diffs:getChildByIndex(1).height, 136, 'tiles of 136')
+eq(diffs:getChildByIndex(1):getChildByIndex(1).visible, true, 'with their icon')
+eq(card(1).height, 168, 'full cards')
+eq(card(1):getChildById('party').visible, true, 'the party line is back')
+screen.height = 900
+onRootResize()
+eq(window.height, 700, 'a tall screen: 700 as written')
+eq(window.width, 960, 'and 960 wide')
+eq(find(window, 'banner').height, 64, 'the banner as written')
+eq(find(window, 'banner').clip.y, 18, 'its slice as written')
+eq(find(window, 'difficultiesHeading').visible, true, 'the heading is back')
+eq(find(window, 'difficultiesHeading').height, 16, 'at its height')
+eq(find(window, 'dungeonsRail').height, 190, 'the rail as written')
+eq(find(window, 'queueBar').height, 46, 'the queue bar as written')
+eq(#logged, 0, 'no error logged: ' .. tostring(logged[1]))
+toggle()
+g_ui.getRootWidget = nil
 
 -- ---------------------------------------------------------------- the kill counter
 opcode('start', { boss = 'Ossivane', left = 120, duration = 900000, need = 85, objectives = { 'No deaths', 'Fast' } })

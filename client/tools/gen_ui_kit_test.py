@@ -864,7 +864,9 @@ BATCH9_PAGES = ['modules/game_groupqueue/groupqueue.otui', 'modules/game_guildwa
 # Refresh, the pager and Close)
 BATCH9_CLOSE_BAR = ('modules/game_leaderboard/leaderboard.otui',)
 # small dialogs: Cancel (or the safe answer) closes them, no kit X
-BATCH9_DIALOGS = ['modules/game_community/brazier.otui', 'modules/game_antibot/antibot.otui']
+BATCH9_DIALOGS = ['modules/game_community/brazier.otui']
+# a form dialog (Report Player): Cancel and the kit X in the title's socket (the UI tour showed the socket empty)
+BATCH9_FORM_DIALOGS = ['modules/game_antibot/antibot.otui']
 
 
 def test_batch9_tokens():
@@ -905,6 +907,10 @@ def test_batch9_tokens():
         text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
         check('ChaosKitDialog' in text and 'ChaosKitCloseButton' not in text and "tr('Cancel')" in text,
               '%s is a small kit dialog that Cancel closes, no X' % rel)
+    for rel in BATCH9_FORM_DIALOGS:
+        text = open(os.path.join(base, *rel.split('/')), encoding='utf-8').read()
+        check('ChaosKitDialog' in text and text.count('ChaosKitCloseButton') == 1 and "tr('Cancel')" in text,
+              '%s is a kit form dialog that Cancel and the kit X close' % rel)
     pf = open(os.path.join(base, 'modules', 'game_partyframes', 'partyframes.otui'), encoding='utf-8').read()
     check('PartyInviteWindow < ChaosKitDialog' in pf, 'the party invite is a kit dialog')
     check(pf.count('ChaosKitCloseButton') <= 1, 'partyframes.otui: one X at most (the settings window)')
@@ -1346,7 +1352,7 @@ def test_batch14_tokens():
 # Loot Splitter of the base tree move onto the kit; their files are in the patch only, so the new side of it is read
 OLDWIN_PATCH = os.path.join(ROOT, 'client', 'base-patches', '0244-old-windows-on-kit.patch')
 OLDWIN_X = ('mods/game_questlog/questlog.otui', 'mods/game_lootsplitter/lootsplitter.otui',
-            'mods/game_lootsplitter/advanced.otui')
+            'mods/game_lootsplitter/advanced.otui', 'modules/game_bugreport/bugreport.otui')
 OLDWIN_IDS = (('modules/game_bugreport/bugreport.otui', 'sendButton'), ('modules/game_bugreport/bugreport.otui', 'bugTextEdit'),
               ('mods/game_questlog/questlog.otui', 'questLogWindow'), ('mods/game_questlog/questlog.otui', 'journalButton'),
               ('mods/game_lootsplitter/lootsplitter.otui', 'lootSplitter'),
@@ -1397,7 +1403,8 @@ def test_oldwindows_tokens():
     for rel in OLDWIN_X:
         check(files.get(rel, '').count('ChaosKitCloseButton') == 1, '0244 %s has one kit X' % rel)
     bug = files.get('modules/game_bugreport/bugreport.otui', '')
-    check('ChaosKitCloseButton' not in bug and '< ChaosKitDialog' in bug, '0244 bug report is a kit dialog (Cancel, no X)')
+    # a kit dialog with Cancel and the kit X in the title's socket (the UI tour showed the socket empty)
+    check('< ChaosKitDialog' in bug and "tr('Cancel')" in bug, '0244 bug report is a kit dialog with Cancel and the kit X')
     for rel, wid in OLDWIN_IDS:
         check(re.search(r'^\s*id: %s$' % wid, files.get(rel, ''), re.M) is not None, '0244 %s keeps the id %s' % (rel, wid))
     for rel, text in files.items():

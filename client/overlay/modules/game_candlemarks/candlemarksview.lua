@@ -56,14 +56,14 @@ end
 
 -- the texts that name the coin: Candlemarks, or Conquest Tokens while merged (O871)
 local COIN = {
-  paused = '%d Candlemarks (paused)', next = '%d Candlemarks, next in %d min',
+  paused = '%d Candlemarks (paused)', next = '%d Candlemarks, next in %d min', short = '%d Candlemarks',
   staff = 'Staff characters do not earn Candlemarks.', level = 'Your character is below the level that earns Candlemarks.',
   tip = 'One Candlemark for every 30 minutes online, for your account. Click to open the shop.',
   poor = 'Not enough Candlemarks', price = '%d Candlemarks', balance = 'Your account has %d Candlemarks',
   due = 'Next Candlemark in %d min',
 }
 local TOKEN = {
-  paused = '%d Conquest Tokens (paused)', next = '%d Conquest Tokens, next in %d min',
+  paused = '%d Conquest Tokens (paused)', next = '%d Conquest Tokens, next in %d min', short = '%d Tokens',
   staff = 'Staff characters do not earn tokens for time online.',
   level = 'Your character is below the level that earns tokens for time online.',
   tip = '2 Conquest Tokens for every 30 minutes online, for this character. Click to open the shop.',
@@ -102,6 +102,17 @@ function V.counterTooltip(c)
     return { why or 'Not earning right now. Your progress is kept.' }
   end
   return { w.tip }
+end
+
+-- the text on the bar: the balance alone ("16 Tokens"), the long line and the reason in the tooltip. The long line
+-- ("16 Conquest Tokens, next in 25 min") ran under the minimap at 1280 x 720 (UI tour 2026-12-10).
+function V.counterShort(c)
+  return { words(c.merged).short, c.balance }
+end
+
+-- the tooltip of the bar's counter: the long line, then the reason or the tip (lists of tr() parts)
+function V.counterTips(c)
+  return { V.counterText(c), V.counterTooltip(c) }
 end
 
 -- the window's offers, checked: {key, name, boss, desc, price, weekly, used, level, cid, kind, canBuy, why}

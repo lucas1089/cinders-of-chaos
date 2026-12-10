@@ -262,11 +262,11 @@ local function buildFilters()
   values[tab.id] = values[tab.id] or {}
   local n = #tab.filters
   if n == 0 then return end
-  local width = math.min(150, math.floor((bar:getWidth() - 6 * (n - 1)) / n))
+  local widths = CodexView.filterWidths(tab.filters, bar:getWidth(), 6, CodexText.t)
   updating = true
-  for _, f in ipairs(tab.filters) do
+  for i, f in ipairs(tab.filters) do
     local combo = g_ui.createWidget('ChaosKitComboBox', bar)
-    combo:setWidth(width)
+    combo:setWidth(widths[i])
     combo:setTooltip(tipText(CodexText.t(f.label)))
     local current = 1
     for i, o in ipairs(f.options) do

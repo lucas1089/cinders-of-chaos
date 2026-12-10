@@ -359,733 +359,765 @@ ChaosHelperWindow < ChaosKitMainWindow
     margin-top: 8
     margin-bottom: 6
 
-    // ------------------------------------------------------------ Healing
-    ChaosKitPanel
-      id: healingPanel
-      anchors.fill: parent
+    // a screen of 960 x 540 makes the window lower (client_chaos_screenfit): the tab scrolls instead of hiding its last
+    // rows under the status line. helper.lua sizes the shown tab to its content (HelperLayout.tabHeight) and shows the
+    // bar only when the tab is taller than the view.
+    ChaosKitScrollBar
+      id: contentScrollBar
+      anchors.top: parent.top
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      step: 28
+      pixels-scroll: true
       visible: false
 
-      ChaosHelperHeading
-        id: healTitle
+    ScrollablePanel
+      id: contentScroll
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      vertical-scrollbar: contentScrollBar
+
+      // ------------------------------------------------------------ Healing
+      ChaosKitPanel
+        id: healingPanel
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        !text: tr('Healing spells')
+        visible: false
 
-      Panel
-        id: healRows
-        anchors.top: healTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 108
-
-      ChaosHelperHeading
-        id: potionTitle
-        anchors.top: healRows.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 6
-        !text: tr('Potions')
-
-      Panel
-        id: potionRows
-        anchors.top: potionTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 84
-
-      ChaosHelperHint
-        id: potionHint
-        anchors.top: potionRows.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        !text: tr('Health potions go first. The Everfull flasks are never used up.')
-
-      ChaosHelperHeading
-        id: trainingTitle
-        anchors.top: potionHint.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 6
-        !text: tr('Mana training')
-
-      ChaosHelperSupportRow
-        id: trainingRow
-        anchors.top: trainingTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-
-      ChaosHelperHeading
-        id: hasteTitle
-        anchors.top: trainingRow.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 4
-        !text: tr('Auto haste')
-
-      ChaosHelperSupportRow
-        id: hasteRow
-        anchors.top: hasteTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-
-    // ------------------------------------------------------------ Combat
-    ChaosKitPanel
-      id: magicShooterPanel
-      anchors.fill: parent
-      visible: false
-
-      // the first row (26 px) is left free: Auto turn, Undo and Auto rotation go there (game_helperrotation)
-      Panel
-        id: presetsSection
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 28
-        height: 24
-
-        ChaosKitLabel
-          id: presetsLabel
+        ChaosHelperHeading
+          id: healTitle
+          anchors.top: parent.top
           anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          text-auto-resize: true
-          !text: tr('Preset:')
-
-        ChaosKitButton
-          id: renameButton
-          size: 70 22
           anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
-          !text: tr('Rename')
+          !text: tr('Healing spells')
 
-      Panel
-        id: presetRow
-        anchors.top: presetsSection.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 2
-        height: 26
-
-        ChaosKitComboBox
-          id: presetCombo
-          width: 170
-          height: 22
+        Panel
+          id: healRows
+          anchors.top: healTitle.bottom
           anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-
-        ChaosKitButton
-          id: newPresetButton
-          size: 64 22
-          anchors.left: presetCombo.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 6
-          !text: tr('New')
-
-        ChaosKitButton
-          id: duplicateButton
-          size: 80 22
-          anchors.left: newPresetButton.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 4
-          !text: tr('Duplicate')
-
-        ChaosKitButton
-          id: deleteButton
-          size: 64 22
-          anchors.left: duplicateButton.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 4
-          !text: tr('Delete')
-
-      Panel
-        id: slotHeading
-        anchors.top: presetRow.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 4
-        height: 16
-
-        ChaosHelperHint
-          anchors.left: parent.left
-          anchors.top: parent.top
-          margin-left: 40
-          width: 170
-          !text: tr('Spell')
-
-        ChaosHelperHint
-          anchors.left: parent.left
-          anchors.top: parent.top
-          margin-left: 216
-          width: 62
-          !text: tr('Mana')
-          !tooltip: tr('The spell is cast while your mana is at or above this percent')
-
-        ChaosHelperHint
-          anchors.left: parent.left
-          anchors.top: parent.top
-          margin-left: 280
-          width: 62
-          !text: tr('Monsters')
-          !tooltip: tr('The least number of monsters the spell must hit')
-
-      Panel
-        id: slotRows
-        anchors.top: slotHeading.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 216
-
-      ChaosKitSeparator
-        id: targetSeparator
-        anchors.top: slotRows.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 4
-
-      Panel
-        id: enableButtons
-        anchors.top: targetSeparator.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 6
-        height: 24
-
-        ChaosKitCheckBox
-          id: enableMagicShooter
-          width: 150
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          !text: tr('Magic shooter')
-          !tooltip: tr('Cast the spells above by themselves while you fight')
-
-        ChaosKitCheckBox
-          id: enableAutoTarget
-          width: 120
-          anchors.left: enableMagicShooter.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 10
-          !text: tr('Auto target')
-          !tooltip: tr('Pick and attack monsters by itself')
-
-        ChaosKitComboBox
-          id: autoTargetMode
-          width: 190
-          height: 22
           anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
+          height: 108
 
-      Panel
-        id: targetOptions
-        anchors.top: enableButtons.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 2
-        height: 24
-
-        ChaosKitCheckBox
-          id: priorityTargets
-          width: 230
+        ChaosHelperHeading
+          id: potionTitle
+          anchors.top: healRows.bottom
           anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          !text: tr('Priority targets first')
-          !tooltip: tr('Loot goblins, bosses and special monsters are attacked first')
+          anchors.right: parent.right
+          margin-top: 6
+          !text: tr('Potions')
 
-        ChaosKitCheckBox
-          id: onlyReachable
-          width: 230
-          anchors.left: priorityTargets.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 10
-          !text: tr('Only reachable monsters')
-          !tooltip: tr('Skip monsters you cannot get to')
+        Panel
+          id: potionRows
+          anchors.top: potionTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 84
 
-    // ------------------------------------------------------------ Runes
-    ChaosKitPanel
-      id: runesPanel
-      anchors.fill: parent
-      visible: false
+        ChaosHelperHint
+          id: potionHint
+          anchors.top: potionRows.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          !text: tr('Health potions go first. The Everfull flasks are never used up.')
 
-      ChaosHelperHeading
-        id: runeHealTitle
+        ChaosHelperHeading
+          id: trainingTitle
+          anchors.top: potionHint.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 6
+          !text: tr('Mana training')
+
+        ChaosHelperSupportRow
+          id: trainingRow
+          anchors.top: trainingTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+
+        ChaosHelperHeading
+          id: hasteTitle
+          anchors.top: trainingRow.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 4
+          !text: tr('Auto haste')
+
+        ChaosHelperSupportRow
+          id: hasteRow
+          anchors.top: hasteTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+
+      // ------------------------------------------------------------ Combat
+      ChaosKitPanel
+        id: magicShooterPanel
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        !text: tr('Healing runes on yourself')
+        visible: false
 
-      Panel
-        id: runeHealRows
-        anchors.top: runeHealTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 56
-
-      ChaosHelperHint
-        id: runeHealHint
-        anchors.top: runeHealRows.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        !text: tr('Runes are taken from your backpacks. Health runes go on the healing timer.')
-
-      ChaosHelperHeading
-        id: runeAttackTitle
-        anchors.top: runeHealHint.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 10
-        !text: tr('Attack runes on the target (this preset)')
-
-      Panel
-        id: runeHeading
-        anchors.top: runeAttackTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 16
-
-        ChaosHelperHint
-          anchors.left: parent.left
+        // the first row (26 px) is left free: Auto turn, Undo and Auto rotation go there (game_helperrotation)
+        Panel
+          id: presetsSection
           anchors.top: parent.top
-          width: 230
-          !text: tr('Rune')
-
-        ChaosHelperHint
           anchors.left: parent.left
-          anchors.top: parent.top
-          margin-left: 240
-          width: 60
-          !text: tr('Monsters')
-          !tooltip: tr('The least number of monsters the rune must hit')
+          anchors.right: parent.right
+          margin-top: 28
+          height: 24
 
-        ChaosHelperHint
+          ChaosKitLabel
+            id: presetsLabel
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            text-auto-resize: true
+            !text: tr('Preset:')
+
+          ChaosKitButton
+            id: renameButton
+            size: 70 22
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            !text: tr('Rename')
+
+        Panel
+          id: presetRow
+          anchors.top: presetsSection.bottom
           anchors.left: parent.left
-          anchors.top: parent.top
-          margin-left: 302
-          width: 84
-          !text: tr('Target from')
-          !tooltip: tr('The rune is used while the target has at least this percent of health')
+          anchors.right: parent.right
+          margin-top: 2
+          height: 26
 
-        ChaosHelperHint
+          ChaosKitComboBox
+            id: presetCombo
+            width: 170
+            height: 22
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+
+          ChaosKitButton
+            id: newPresetButton
+            size: 64 22
+            anchors.left: presetCombo.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 6
+            !text: tr('New')
+
+          ChaosKitButton
+            id: duplicateButton
+            size: 80 22
+            anchors.left: newPresetButton.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 4
+            !text: tr('Duplicate')
+
+          ChaosKitButton
+            id: deleteButton
+            size: 64 22
+            anchors.left: duplicateButton.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 4
+            !text: tr('Delete')
+
+        Panel
+          id: slotHeading
+          anchors.top: presetRow.bottom
           anchors.left: parent.left
-          anchors.top: parent.top
-          margin-left: 390
-          width: 84
-          !text: tr('Target to')
-          !tooltip: tr('The rune is used while the target has at most this percent of health (Any: no limit)')
+          anchors.right: parent.right
+          margin-top: 4
+          height: 16
 
-      Panel
-        id: runeAttackRows
-        anchors.top: runeHeading.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 90
+          ChaosHelperHint
+            anchors.left: parent.left
+            anchors.top: parent.top
+            margin-left: 40
+            width: 170
+            !text: tr('Spell')
 
-      ChaosHelperHint
-        id: runeAttackHint
-        anchors.top: runeAttackRows.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        !text: tr('Attack runes are used while Magic shooter is on. Only damage runes are listed.')
+          ChaosHelperHint
+            anchors.left: parent.left
+            anchors.top: parent.top
+            margin-left: 216
+            width: 62
+            !text: tr('Mana')
+            !tooltip: tr('The spell is cast while your mana is at or above this percent')
 
-    // ------------------------------------------------------------ Allies
-    ChaosKitPanel
-      id: alliesPanel
-      anchors.fill: parent
-      visible: false
+          ChaosHelperHint
+            anchors.left: parent.left
+            anchors.top: parent.top
+            margin-left: 280
+            width: 62
+            !text: tr('Monsters')
+            !tooltip: tr('The least number of monsters the spell must hit')
 
-      ChaosHelperHeading
-        id: alliesTitle
+        Panel
+          id: slotRows
+          anchors.top: slotHeading.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 216
+
+        ChaosKitSeparator
+          id: targetSeparator
+          anchors.top: slotRows.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 4
+
+        Panel
+          id: enableButtons
+          anchors.top: targetSeparator.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 6
+          height: 24
+
+          ChaosKitCheckBox
+            id: enableMagicShooter
+            width: 150
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            !text: tr('Magic shooter')
+            !tooltip: tr('Cast the spells above by themselves while you fight')
+
+          ChaosKitCheckBox
+            id: enableAutoTarget
+            width: 120
+            anchors.left: enableMagicShooter.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 10
+            !text: tr('Auto target')
+            !tooltip: tr('Pick and attack monsters by itself')
+
+          ChaosKitComboBox
+            id: autoTargetMode
+            width: 190
+            height: 22
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+
+        Panel
+          id: targetOptions
+          anchors.top: enableButtons.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 2
+          height: 24
+
+          ChaosKitCheckBox
+            id: priorityTargets
+            width: 230
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            !text: tr('Priority targets first')
+            !tooltip: tr('Loot goblins, bosses and special monsters are attacked first')
+
+          ChaosKitCheckBox
+            id: onlyReachable
+            width: 230
+            anchors.left: priorityTargets.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 10
+            !text: tr('Only reachable monsters')
+            !tooltip: tr('Skip monsters you cannot get to')
+
+      // ------------------------------------------------------------ Runes
+      ChaosKitPanel
+        id: runesPanel
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        !text: tr('Heal party and friends')
+        visible: false
 
-      Panel
-        id: partyRow
-        anchors.top: alliesTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 28
-
-        ChaosKitCheckBox
-          id: partyEnable
-          width: 220
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          !text: tr('Heal party members')
-          !tooltip: tr('Heal the members of your party who are in view')
-
-        ChaosKitLabel
-          id: partyLabel
-          anchors.left: partyEnable.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 10
-          text-auto-resize: true
-          !text: tr('Health at or below')
-
-        ChaosKitComboBox
-          id: partyPercent
-          width: 64
-          height: 22
-          anchors.left: partyLabel.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 6
-
-      Panel
-        id: friendsRow
-        anchors.top: partyRow.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 28
-
-        ChaosKitCheckBox
-          id: friendsEnable
-          width: 220
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          !text: tr('Heal friends by name')
-          !tooltip: tr('Heal the players named below when they are in view')
-
-        ChaosKitLabel
-          id: friendsLabel
-          anchors.left: friendsEnable.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 10
-          text-auto-resize: true
-          !text: tr('Health at or below')
-
-        ChaosKitComboBox
-          id: friendsPercent
-          width: 64
-          height: 22
-          anchors.left: friendsLabel.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 6
-
-      Panel
-        id: friendNames
-        anchors.top: friendsRow.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 54
-
-        ChaosKitTextEdit
-          id: friendName1
-          width: 190
+        ChaosHelperHeading
+          id: runeHealTitle
           anchors.top: parent.top
           anchors.left: parent.left
-          margin-top: 2
-          max-length: 29
+          anchors.right: parent.right
+          !text: tr('Healing runes on yourself')
 
-        ChaosKitTextEdit
-          id: friendName2
-          width: 190
-          anchors.top: parent.top
-          anchors.left: friendName1.right
-          margin-top: 2
-          margin-left: 8
-          max-length: 29
-
-        ChaosKitTextEdit
-          id: friendName3
-          width: 190
-          anchors.top: parent.top
-          anchors.left: friendName2.right
-          margin-top: 2
-          margin-left: 8
-          max-length: 29
-
-        ChaosKitTextEdit
-          id: friendName4
-          width: 190
-          anchors.top: friendName1.bottom
+        Panel
+          id: runeHealRows
+          anchors.top: runeHealTitle.bottom
           anchors.left: parent.left
+          anchors.right: parent.right
+          height: 56
+
+        ChaosHelperHint
+          id: runeHealHint
+          anchors.top: runeHealRows.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          !text: tr('Runes are taken from your backpacks. Health runes go on the healing timer.')
+
+        ChaosHelperHeading
+          id: runeAttackTitle
+          anchors.top: runeHealHint.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 10
+          !text: tr('Attack runes on the target (this preset)')
+
+        Panel
+          id: runeHeading
+          anchors.top: runeAttackTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 16
+
+          ChaosHelperHint
+            anchors.left: parent.left
+            anchors.top: parent.top
+            width: 230
+            !text: tr('Rune')
+
+          ChaosHelperHint
+            anchors.left: parent.left
+            anchors.top: parent.top
+            margin-left: 240
+            width: 60
+            !text: tr('Monsters')
+            !tooltip: tr('The least number of monsters the rune must hit')
+
+          ChaosHelperHint
+            anchors.left: parent.left
+            anchors.top: parent.top
+            margin-left: 302
+            width: 84
+            !text: tr('Target from')
+            !tooltip: tr('The rune is used while the target has at least this percent of health')
+
+          ChaosHelperHint
+            anchors.left: parent.left
+            anchors.top: parent.top
+            margin-left: 390
+            width: 84
+            !text: tr('Target to')
+            !tooltip: tr('The rune is used while the target has at most this percent of health (Any: no limit)')
+
+        Panel
+          id: runeAttackRows
+          anchors.top: runeHeading.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 90
+
+        ChaosHelperHint
+          id: runeAttackHint
+          anchors.top: runeAttackRows.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          !text: tr('Attack runes are used while Magic shooter is on. Only damage runes are listed.')
+
+      // ------------------------------------------------------------ Allies
+      ChaosKitPanel
+        id: alliesPanel
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        visible: false
+
+        ChaosHelperHeading
+          id: alliesTitle
+          anchors.top: parent.top
+          anchors.left: parent.left
+          anchors.right: parent.right
+          !text: tr('Heal party and friends')
+
+        Panel
+          id: partyRow
+          anchors.top: alliesTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 28
+
+          ChaosKitCheckBox
+            id: partyEnable
+            width: 220
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            !text: tr('Heal party members')
+            !tooltip: tr('Heal the members of your party who are in view')
+
+          ChaosKitLabel
+            id: partyLabel
+            anchors.left: partyEnable.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 10
+            text-auto-resize: true
+            !text: tr('Health at or below')
+
+          ChaosKitComboBox
+            id: partyPercent
+            width: 64
+            height: 22
+            anchors.left: partyLabel.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 6
+
+        Panel
+          id: friendsRow
+          anchors.top: partyRow.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 28
+
+          ChaosKitCheckBox
+            id: friendsEnable
+            width: 220
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            !text: tr('Heal friends by name')
+            !tooltip: tr('Heal the players named below when they are in view')
+
+          ChaosKitLabel
+            id: friendsLabel
+            anchors.left: friendsEnable.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 10
+            text-auto-resize: true
+            !text: tr('Health at or below')
+
+          ChaosKitComboBox
+            id: friendsPercent
+            width: 64
+            height: 22
+            anchors.left: friendsLabel.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 6
+
+        Panel
+          id: friendNames
+          anchors.top: friendsRow.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 54
+
+          ChaosKitTextEdit
+            id: friendName1
+            width: 190
+            anchors.top: parent.top
+            anchors.left: parent.left
+            margin-top: 2
+            max-length: 29
+
+          ChaosKitTextEdit
+            id: friendName2
+            width: 190
+            anchors.top: parent.top
+            anchors.left: friendName1.right
+            margin-top: 2
+            margin-left: 8
+            max-length: 29
+
+          ChaosKitTextEdit
+            id: friendName3
+            width: 190
+            anchors.top: parent.top
+            anchors.left: friendName2.right
+            margin-top: 2
+            margin-left: 8
+            max-length: 29
+
+          ChaosKitTextEdit
+            id: friendName4
+            width: 190
+            anchors.top: friendName1.bottom
+            anchors.left: parent.left
+            margin-top: 6
+            max-length: 29
+
+          ChaosKitTextEdit
+            id: friendName5
+            width: 190
+            anchors.top: friendName1.bottom
+            anchors.left: friendName4.right
+            margin-top: 6
+            margin-left: 8
+            max-length: 29
+
+        ChaosHelperHeading
+          id: allySpellTitle
+          anchors.top: friendNames.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 4
+          !text: tr('Heal spell for one player')
+
+        ChaosHelperPickRow
+          id: allySpellRow
+          anchors.top: allySpellTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+
+        ChaosHelperHeading
+          id: allyGroupTitle
+          anchors.top: allySpellRow.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          !text: tr('Heal spell for a group')
+
+        ChaosHelperPickRow
+          id: allyGroupRow
+          anchors.top: allyGroupTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+
+        ChaosHelperHeading
+          id: allyRuneTitle
+          anchors.top: allyGroupRow.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          !text: tr('Heal rune for one player')
+
+        ChaosHelperPickRow
+          id: allyRuneRow
+          anchors.top: allyRuneTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+
+        ChaosHelperHint
+          id: allyHint
+          anchors.top: allyRuneRow.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          !text: tr('Your own heals come first. Only players in view and in line of sight are healed.')
+
+        ChaosHelperHeading
+          id: followTitle
+          anchors.top: allyHint.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
           margin-top: 6
-          max-length: 29
-
-        ChaosKitTextEdit
-          id: friendName5
-          width: 190
-          anchors.top: friendName1.bottom
-          anchors.left: friendName4.right
-          margin-top: 6
-          margin-left: 8
-          max-length: 29
-
-      ChaosHelperHeading
-        id: allySpellTitle
-        anchors.top: friendNames.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 4
-        !text: tr('Heal spell for one player')
-
-      ChaosHelperPickRow
-        id: allySpellRow
-        anchors.top: allySpellTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-
-      ChaosHelperHeading
-        id: allyGroupTitle
-        anchors.top: allySpellRow.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        !text: tr('Heal spell for a group')
-
-      ChaosHelperPickRow
-        id: allyGroupRow
-        anchors.top: allyGroupTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-
-      ChaosHelperHeading
-        id: allyRuneTitle
-        anchors.top: allyGroupRow.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        !text: tr('Heal rune for one player')
-
-      ChaosHelperPickRow
-        id: allyRuneRow
-        anchors.top: allyRuneTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-
-      ChaosHelperHint
-        id: allyHint
-        anchors.top: allyRuneRow.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        !text: tr('Your own heals come first. Only players in view and in line of sight are healed.')
-
-      ChaosHelperHeading
-        id: followTitle
-        anchors.top: allyHint.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 6
-        !text: tr('Follow')
-
-      Panel
-        id: followRow
-        anchors.top: followTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 28
-
-        ChaosKitCheckBox
-          id: followEnable
-          width: 130
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
           !text: tr('Follow')
-          !tooltip: tr('Walk after a friend or the party leader. Stops in a protection zone and when the leader leaves your screen')
 
-        ChaosKitComboBox
-          id: followMode
-          width: 170
-          height: 22
-          anchors.left: followEnable.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 8
-
-        ChaosKitTextEdit
-          id: followName
-          anchors.left: followMode.right
-          anchors.right: followDistanceLabel.left
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 8
-          margin-right: 10
-          max-length: 29
-
-        // anchored to the right edge so the distance box stays inside the window (owner 2026-10-27)
-        ChaosKitComboBox
-          id: followDistance
-          width: 56
-          height: 22
+        Panel
+          id: followRow
+          anchors.top: followTitle.bottom
+          anchors.left: parent.left
           anchors.right: parent.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-right: 4
+          height: 28
 
-        ChaosKitLabel
-          id: followDistanceLabel
-          anchors.right: followDistance.left
-          anchors.verticalCenter: parent.verticalCenter
-          margin-right: 6
-          text-auto-resize: true
-          !text: tr('Distance')
+          ChaosKitCheckBox
+            id: followEnable
+            width: 130
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            !text: tr('Follow')
+            !tooltip: tr('Walk after a friend or the party leader. Stops in a protection zone and when the leader leaves your screen')
 
-    // ------------------------------------------------------------ Support (game_helpersupport builds its panel here)
-    Panel
-      id: supportHost
-      anchors.fill: parent
-      visible: false
+          ChaosKitComboBox
+            id: followMode
+            width: 170
+            height: 22
+            anchors.left: followEnable.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 8
 
-    // ------------------------------------------------------------ Tools
-    ChaosKitPanel
-      id: toolsPanelContainer
-      anchors.fill: parent
-      visible: false
+          ChaosKitTextEdit
+            id: followName
+            anchors.left: followMode.right
+            anchors.right: followDistanceLabel.left
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 8
+            margin-right: 10
+            max-length: 29
 
-      ChaosKitCheckBox
-        id: autoEat
+          // anchored to the right edge so the distance box stays inside the window (owner 2026-10-27)
+          ChaosKitComboBox
+            id: followDistance
+            width: 56
+            height: 22
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-right: 4
+
+          ChaosKitLabel
+            id: followDistanceLabel
+            anchors.right: followDistance.left
+            anchors.verticalCenter: parent.verticalCenter
+            margin-right: 6
+            text-auto-resize: true
+            !text: tr('Distance')
+
+      // ------------------------------------------------------------ Support (game_helpersupport builds its panel here)
+      Panel
+        id: supportHost
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        !text: tr('Eat food automatically')
-        !tooltip: tr('Eat the food in your backpack when you are hungry')
+        visible: false
 
-      ChaosHelperHeading
-        id: exerciseTitle
-        anchors.top: autoEat.bottom
+      // ------------------------------------------------------------ Tools
+      ChaosKitPanel
+        id: toolsPanelContainer
+        anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-top: 12
-        !text: tr('Exercise training')
-
-      Panel
-        id: exerciseRow
-        anchors.top: exerciseTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 30
+        visible: false
 
         ChaosKitCheckBox
-          id: exerciseEnable
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          !tooltip: tr('Use the exercise weapon on a training dummy next to you, again and again')
-
-        ChaosKitComboBox
-          id: exerciseWeapon
-          width: 240
-          height: 22
-          anchors.left: exerciseEnable.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 8
-
-      ChaosHelperHeading
-        id: sellTitle
-        anchors.top: exerciseRow.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 12
-        !text: tr('Auto sell')
-
-      Panel
-        id: sellRow
-        anchors.top: sellTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 30
-
-        ChaosKitCheckBox
-          id: sellEnable
-          width: 250
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          !text: tr('Sell the Loot Bag by itself')
-          !tooltip: tr('Ask the Auto Seller to sell your Loot Bag. Needs the Auto Seller from the store. Locked items, unique items and items you wear are never sold')
-
-        ChaosKitComboBox
-          id: sellMinutes
-          width: 150
-          height: 22
-          anchors.left: sellEnable.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 8
-
-      Panel
-        id: sellCapRow
-        anchors.top: sellRow.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 30
-
-        ChaosKitCheckBox
-          id: sellBelowCap
-          width: 250
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          !text: tr('Also when free capacity is low')
-          !tooltip: tr('Sell as soon as your free capacity is at or below the number, without waiting for the timer')
-
-        ChaosKitComboBox
-          id: sellCapacity
-          width: 150
-          height: 22
-          anchors.left: sellBelowCap.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 8
-
-      ChaosHelperHeading
-        id: hudTitle
-        anchors.top: sellCapRow.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 12
-        !text: tr('Bot HUD')
-
-      Panel
-        id: hudRow
-        anchors.top: hudTitle.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 30
-
-        ChaosKitCheckBox
-          id: hudEnable
-          width: 170
-          anchors.left: parent.left
-          anchors.verticalCenter: parent.verticalCenter
-          !text: tr('Show the Bot HUD')
-          !tooltip: tr('A small panel at the top of the game map that shows what the helper is doing')
-
-        ChaosKitComboBox
-          id: hudSize
-          width: 110
-          height: 22
-          anchors.left: hudEnable.right
-          anchors.verticalCenter: parent.verticalCenter
-          margin-left: 10
-
-      Panel
-        id: hudSections
-        anchors.top: hudRow.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 56
-
-        ChaosKitCheckBox
-          id: hudTargeting
-          width: 220
+          id: autoEat
           anchors.top: parent.top
           anchors.left: parent.left
-          !text: tr('Combat and targeting')
+          anchors.right: parent.right
+          !text: tr('Eat food automatically')
+          !tooltip: tr('Eat the food in your backpack when you are hungry')
 
-        ChaosKitCheckBox
-          id: hudHaste
-          width: 220
-          anchors.top: parent.top
-          anchors.left: hudTargeting.right
-          margin-left: 10
-          !text: tr('Haste and training')
-
-        ChaosKitCheckBox
-          id: hudHealing
-          width: 220
-          anchors.top: hudTargeting.bottom
+        ChaosHelperHeading
+          id: exerciseTitle
+          anchors.top: autoEat.bottom
           anchors.left: parent.left
-          margin-top: 6
-          !text: tr('Healing and potions')
+          anchors.right: parent.right
+          margin-top: 12
+          !text: tr('Exercise training')
 
-        ChaosKitCheckBox
-          id: hudPlayer
-          width: 220
-          anchors.top: hudTargeting.bottom
-          anchors.left: hudHealing.right
-          margin-top: 6
-          margin-left: 10
-          !text: tr('Player')
+        Panel
+          id: exerciseRow
+          anchors.top: exerciseTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 30
+
+          ChaosKitCheckBox
+            id: exerciseEnable
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            !tooltip: tr('Use the exercise weapon on a training dummy next to you, again and again')
+
+          ChaosKitComboBox
+            id: exerciseWeapon
+            width: 240
+            height: 22
+            anchors.left: exerciseEnable.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 8
+
+        ChaosHelperHeading
+          id: sellTitle
+          anchors.top: exerciseRow.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 12
+          !text: tr('Auto sell')
+
+        Panel
+          id: sellRow
+          anchors.top: sellTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 30
+
+          ChaosKitCheckBox
+            id: sellEnable
+            width: 250
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            !text: tr('Sell the Loot Bag by itself')
+            !tooltip: tr('Ask the Auto Seller to sell your Loot Bag. Needs the Auto Seller from the store. Locked items, unique items and items you wear are never sold')
+
+          ChaosKitComboBox
+            id: sellMinutes
+            width: 150
+            height: 22
+            anchors.left: sellEnable.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 8
+
+        Panel
+          id: sellCapRow
+          anchors.top: sellRow.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 30
+
+          ChaosKitCheckBox
+            id: sellBelowCap
+            width: 250
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            !text: tr('Also when free capacity is low')
+            !tooltip: tr('Sell as soon as your free capacity is at or below the number, without waiting for the timer')
+
+          ChaosKitComboBox
+            id: sellCapacity
+            width: 150
+            height: 22
+            anchors.left: sellBelowCap.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 8
+
+        ChaosHelperHeading
+          id: hudTitle
+          anchors.top: sellCapRow.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 12
+          !text: tr('Bot HUD')
+
+        Panel
+          id: hudRow
+          anchors.top: hudTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 30
+
+          ChaosKitCheckBox
+            id: hudEnable
+            width: 170
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            !text: tr('Show the Bot HUD')
+            !tooltip: tr('A small panel at the top of the game map that shows what the helper is doing')
+
+          ChaosKitComboBox
+            id: hudSize
+            width: 110
+            height: 22
+            anchors.left: hudEnable.right
+            anchors.verticalCenter: parent.verticalCenter
+            margin-left: 10
+
+        Panel
+          id: hudSections
+          anchors.top: hudRow.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          height: 56
+
+          ChaosKitCheckBox
+            id: hudTargeting
+            width: 220
+            anchors.top: parent.top
+            anchors.left: parent.left
+            !text: tr('Combat and targeting')
+
+          ChaosKitCheckBox
+            id: hudHaste
+            width: 220
+            anchors.top: parent.top
+            anchors.left: hudTargeting.right
+            margin-left: 10
+            !text: tr('Haste and training')
+
+          ChaosKitCheckBox
+            id: hudHealing
+            width: 220
+            anchors.top: hudTargeting.bottom
+            anchors.left: parent.left
+            margin-top: 6
+            !text: tr('Healing and potions')
+
+          ChaosKitCheckBox
+            id: hudPlayer
+            width: 220
+            anchors.top: hudTargeting.bottom
+            anchors.left: hudHealing.right
+            margin-top: 6
+            margin-left: 10
+            !text: tr('Player')
 
   Panel
     id: bottomRow

@@ -22,6 +22,16 @@ MQStepRow < ChaosKitCard
   phantom: false
   focusable: false
 
+  // the step's state: a kit glyph (mainquest.lua, GoalsView.mqStepMark); hidden on an epilogue card
+  UIWidget
+    id: mark
+    size: 16 16
+    anchors.top: parent.top
+    anchors.left: parent.left
+    margin-top: -1
+    visible: false
+    phantom: true
+
   ChaosKitLabel
     id: title
     anchors.top: parent.top

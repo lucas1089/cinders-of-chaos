@@ -310,6 +310,34 @@ local function layoutToolbar(bar)
 	end
 end
 
+-- the Zoom - / Zoom + pair between the search bar and the plan bar, else above them (TreeToolbar.zoomPlace)
+local ZOOM_GAP, ZOOM_PAD, ZOOM_BOTTOM = 8, 8, 16
+local function layoutZoom()
+	local less, plus = window:getChildById("zoomLess"), window:getChildById("zoomPlus")
+	local search, plan = window:getChildById("searchBar"), window:getChildById("planBar")
+	if not less or not plus or not search or not plan then
+		return
+	end
+	local wx = window:getX()
+	local centre = math.floor(window:getWidth() / 2)
+	local place = TreeToolbar.zoomPlace(centre, search:getX() - wx + search:getWidth(), plan:getX() - wx, less:getWidth(),
+		ZOOM_GAP, ZOOM_PAD)
+	local marginRight = ZOOM_GAP / 2 + place.shift
+	if less:getMarginRight() ~= marginRight then
+		less:setMarginRight(marginRight)
+	end
+	if plus:getMarginLeft() ~= ZOOM_GAP / 2 - place.shift then
+		plus:setMarginLeft(ZOOM_GAP / 2 - place.shift)
+	end
+	local bottom = ZOOM_BOTTOM
+	if place.raise then
+		bottom = plan:getMarginBottom() + math.max(plan:getHeight(), search:getHeight()) + ZOOM_PAD
+	end
+	if less:getMarginBottom() ~= bottom then
+		less:setMarginBottom(bottom)
+	end
+end
+
 -- called on every layout update of the window and the toolbar: changes only what differs, so it settles at once
 function layoutTreeToolbar()
 	local bar = window and window:getChildById("toolbar")
@@ -317,6 +345,7 @@ function layoutTreeToolbar()
 		return
 	end
 	toolbarBusy = true
+	pcall(layoutZoom)
 	local ok, err = pcall(layoutToolbar, bar)
 	toolbarBusy = false
 	if not ok then
@@ -442,6 +471,7 @@ function create()
 	headerFit = nil
 	connect(window, {onGeometryChange = layoutTreeToolbar, onLayoutUpdate = layoutTreeToolbar})
 	connect(window.toolbar, {onLayoutUpdate = layoutTreeToolbar})
+	connect(window, {onGeometryChange = function() if fitStats then fitStats() end end})
 	setTreePointsText()
 
 	view = window:recursiveGetChildById("view")
@@ -1901,7 +1931,40 @@ function onDragMove(widget, mousePos, mouseMoved)
 	return
 end
 
--- Info & Bonuses folds down to its button and opens again at the height it had
+-- Info & Bonuses as tall as its lines, up to the search bar (TreeToolbar.statsHeight). The style's 300 (240 under
+-- $mobile) cut the last line at both tour sizes; a desktop of 960 x 540 does not take $mobile, so it is sized here.
+local STATS_MIN_HEIGHT, STATS_GAP = 120, 8
+function fitStats()
+	if not window or window:isDestroyed() then
+		return
+	end
+	local stats = window:recursiveGetChildById("stats")
+	if not stats or stats.folded then
+		return
+	end
+	local labels = stats:recursiveGetChildById("labels")
+	local search = window:getChildById("searchBar")
+	if not labels or not search then
+		return
+	end
+	local content, n = 0, 0
+	for _, child in ipairs(labels:getChildren()) do
+		if child:isVisible() then
+			content = content + child:getHeight() + child:getMarginTop() + child:getMarginBottom()
+			n = n + 1
+		end
+	end
+	if n > 1 then
+		content = content + 2 * (n - 1) -- the list's spacing (passivetree.otui labels layout)
+	end
+	local chrome = stats:getHeight() - labels:getHeight()
+	local h = TreeToolbar.statsHeight(content, chrome, stats:getY(), search:getY(), STATS_GAP, STATS_MIN_HEIGHT)
+	if h > 0 and h ~= stats:getHeight() then
+		stats:setHeight(h)
+	end
+end
+
+-- Info & Bonuses folds down to its button and opens again, sized to its lines
 function toggleStats()
 	local stats = window:recursiveGetChildById("stats")
 	local button = stats:getChildById("statsToggle")
@@ -1910,6 +1973,7 @@ function toggleStats()
 		stats:setHeight(stats.folded)
 		stats.folded = nil
 		list:setVisible(true)
+		fitStats()
 	else
 		stats.folded = stats:getHeight()
 		list:setVisible(false)
@@ -2032,6 +2096,12 @@ function calculateStats()
 
 		label:setText(v)
 	end
+	-- a tree with no node yet: a line under the heading, not an empty section (1280 x 720 review)
+	if next(bonusText) == nil then
+		label = g_ui.createWidget("InfoLabel", labels)
+		label:setText(tr("None yet: take a node of the tree to get its bonus."))
+		label:setColor("#9b8c77") -- text.muted
+	end
 
 	-- the planner's nodes (planner.lua): what Apply would add
 	local plannedIds = plannerIds and plannerIds() or {}
@@ -2078,6 +2148,20 @@ function calculateStats()
 			label:setColor(line.color)
 		end
 	end
+
+	-- a wrapped line grows to its lines a frame later (the engine wraps on the label's geometry event), after the list
+	-- laid out its rows and set its scroll range: the last line was half cut at the bottom (UI tour 2026-12-10). Each
+	-- line lays the list out again when its height changes, so the rows move down and the range reaches the last line.
+	for _, child in ipairs(labels:getChildren()) do
+		child.onGeometryChange = function(self, oldRect, newRect)
+			if oldRect and newRect and oldRect.height == newRect.height then return end
+			local parent = self:getParent()
+			if parent and not parent:isDestroyed() then parent:updateLayout() end
+			fitStats()
+		end
+	end
+	labels:updateLayout()
+	fitStats()
 
 	return
 end

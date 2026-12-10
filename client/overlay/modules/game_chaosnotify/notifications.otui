@@ -30,11 +30,14 @@ ChaosNotifyTitle < UILabel
   height: 18
   phantom: true
 
+// clipped to its height: a text past the toast's cap (ChaosNotifyView.MAX_HEIGHT, the whole text in the tooltip)
+// never draws over the timer bar
 ChaosNotifyText < UILabel
   font: verdana-11px-rounded
   color: #f0e4d0
   text-align: left
   text-wrap: true
+  clipping: true
   phantom: true
 
 // close X: the kit close icon (24, phone 32)

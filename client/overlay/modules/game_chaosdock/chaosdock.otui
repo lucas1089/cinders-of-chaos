@@ -59,9 +59,13 @@ ChaosDockPanel < UIWidget
   anchors.top: parent.top
   anchors.bottom: parent.bottom
   anchors.right: parent.right
+  // the kit window's slices (chaos_kit.otui ChaosKitWindow): corner sockets 41 px wide stay whole; a 3 px side border
+  // tiled the top row's sockets and title plaque across the header, over the title (UI tour still: "Skills", "Inventory")
   image-source: /images/chaos/kit/window
-  image-border: 3
-  image-border-top: 31
+  image-border-left: 41
+  image-border-right: 41
+  image-border-top: 34
+  image-border-bottom: 22
   // 4 each side (chaosdocklogic.lua L.PAD): the kit frame is 3 px, so no frame line runs under a hosted window (owner 2026-11-24)
   padding: 4 4 4 4
   focusable: false
@@ -70,7 +74,10 @@ ChaosDockPanel < UIWidget
 
   $mobile:
     image-source: /images/chaos/kit/window_mobile
-    image-border-top: 39
+    image-border-left: 49
+    image-border-right: 49
+    image-border-top: 42
+    image-border-bottom: 22
     padding: 4 8 8 8
 
   ChaosKitHeading
@@ -81,13 +88,15 @@ ChaosDockPanel < UIWidget
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: closeX.left
+    // clear of the top left socket of the frame: the kit window's title offset (45; 53 on a phone) less the padding
     margin-top: 0
-    margin-left: 4
+    margin-left: 41
     margin-right: 4
     height: 24
 
     $mobile:
       height: 32
+      margin-left: 45
 
   ChaosKitCloseButton
     id: closeX

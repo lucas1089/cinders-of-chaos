@@ -2,12 +2,15 @@
 # "faça a correção das janelas antigas também"; docs/UI_DESIGN_SYSTEM.md, client/BASE.md "0244"). Every id the modules,
 # the engine, game_analyser and the side dock read stays, and so do the functions and the key; only the Close buttons
 # the kit X replaces went (questlog closeButton, the two Loot Splitter cancel buttons). Lua: kit colours and states only,
-# plus the Quest Log's empty state and openJournal.
-#  - Bug report (modules/game_bugreport): a kit dialog like Report Player (Cancel left, Send primary right, Escape, no X);
+# plus the Quest Log's empty state, openJournal and its fit to a low screen.
+#  - Bug report (modules/game_bugreport): a kit dialog like Report Player (Cancel left, Send primary right, Escape, and the
+#    kit X in the title's socket: the UI tour showed that socket empty);
 #    the four categories are kit rows that all show (the old list cut the fourth); the chosen one is the row's on state.
 #  - Quest Log (mods/game_questlog): a kit window with the kit X (the Close button went), kit wells, rows, combo box,
 #    input and check boxes, row text in kit tokens; fixed sizes kept for game_chaosdock's column rules. An empty log
 #    says the game's quests live in the Journal and its button opens the Journal on the Main Quest (game_goals).
+#    A screen lower than the window (a desktop of 960 x 540) gets the window lower, by its tall lists, so the Quest
+#    Tracker button stays on the screen; the .otui sizes stay for a screen as tall as the window.
 #  - Loot Splitter (mods/game_lootsplitter): a kit window with the kit X (no crest over the title, no Close button), the
 #    result in a kit well, kit buttons, Copy primary; the advanced options are kit cards in a kit window.
 # The three .otmod files list client_chaos_theme (the kit styles). The Quest Tracker mini window is unchanged.
@@ -21,19 +24,22 @@
 +    - client_chaos_theme
 --- a/modules/game_bugreport/bugreport.otui
 +++ b/modules/game_bugreport/bugreport.otui
-@@ -1,125 +1,122 @@
+@@ -1,125 +1,125 @@
 -BugReportWindow < NewMainWindow
 -  !text: tr('Reporting')
 -  size: 300 318
 +// Bug report dialog on the ChaosKit (base patch 0244, owner 2026-12-08 "faça a correção das janelas antigas também"):
-+// a kit dialog like Report Player: Cancel left, Send primary right, Escape cancels, no X. The four categories are kit
-+// rows in a kit panel, all four in view (the old list cut the fourth). Every id the module and the engine use is kept.
++// a kit dialog like Report Player: Cancel left, Send primary right, Escape and the kit X cancel. The four categories are
++// kit rows in a kit panel, all four in view (the old list cut the fourth). Every id the module and the engine use is kept.
 +BugReportWindow < ChaosKitDialog
 +  !text: tr('Report a Bug')
 +  size: 400 368
    @onEscape: self:hide()
 +  $mobile:
 +    size: 480 468
++
++  ChaosKitCloseButton
++    @onClick: hide()
  
    Panel
      id: contentPanel
@@ -1102,7 +1108,7 @@
    height: 20
 --- a/mods/game_questlog/questlog.lua
 +++ b/mods/game_questlog/questlog.lua
-@@ -12,6 +12,12 @@
+@@ -12,6 +12,48 @@
  local filterWidget = nil
  local trackerButton = nil
  
@@ -1112,10 +1118,53 @@
 +	return kit and kit.color(name) or (name == 'text.primary' and '#f0e4d0' or '#b5a68e')
 +end
 +
++-- base patch 0244: a screen lower than the window (a desktop of 960 x 540: the window is 560 tall there) gets the window
++-- lower by what is missing plus 8 px of room, so the Quest Tracker button at its foot stays on the screen. The two side
++-- panels and the three tall lists (quest lines, mission text) give the rows; the sort, search, check boxes and buttons keep
++-- their size. At most FIT_MAX_SHRINK: on a smaller screen the rest scrolls (client_chaos_screenfit). A screen as tall as the
++-- window keeps every size of the .otui (the desktop at 1280 x 720, a phone by its $mobile rules).
++local FIT_ROOM = 8
++local FIT_MAX_SHRINK = 160
++local FIT_PARTS = { 'questLines', 'missionsPanel', 'questContent', 'missionContent' }
++local fitBase = nil
++
++function fitShrink(windowHeight, screenHeight)
++	if not windowHeight or not screenHeight or screenHeight <= 0 then return 0 end
++	local over = windowHeight + FIT_ROOM - screenHeight
++	if over <= 0 then return 0 end
++	return math.min(over, FIT_MAX_SHRINK)
++end
++
++-- only while the window is on the root: in the side dock (game_chaosdock) the column rules size the parts
++local function fitScreen()
++	local root = g_ui.getRootWidget()
++	if not questlog or not root or questlog:getParent() ~= root then return end
++	if not fitBase then
++		fitBase = { window = questlog:getHeight() }
++		for _, id in ipairs(FIT_PARTS) do
++			local part = questlog:recursiveGetChildById(id)
++			if part then fitBase[id] = part:getHeight() end
++		end
++	end
++	local shrink = fitShrink(fitBase.window, root:getHeight())
++	questlog:setHeight(fitBase.window - shrink)
++	for _, id in ipairs(FIT_PARTS) do
++		local part = questlog:recursiveGetChildById(id)
++		if part and fitBase[id] then part:setHeight(fitBase[id] - shrink) end
++	end
++end
++
  function init()
  	questlog = g_ui.displayUI('questlog')
  	trackerWindow = g_ui.createWidget('QuestTracker', m_interface.getRightPanel())
-@@ -101,6 +107,15 @@
+@@ -95,12 +137,22 @@
+ 
+ function show()
+ 	filterWidget:setCurrentIndex(1, true)
++	fitScreen()
+ 	questlog:show()
+ 	questlog:focus()
+ 	updateQuestList()
  	g_client.setInputLockWidget(questlog)
  end
  
@@ -1131,7 +1180,7 @@
  function hide()
  	if questlog then
  		questlog:hide()
-@@ -186,7 +201,6 @@
+@@ -186,7 +238,6 @@
  		local replaced = string.gsub(name, "%(completed%)", "")
  
  		widget:setActionId(k)
@@ -1139,7 +1188,7 @@
  		widget:recursiveGetChildById("noteText"):setText(replaced)
  		widget:recursiveGetChildById("completeIcon"):setVisible(completed)
  
-@@ -258,7 +272,6 @@
+@@ -258,7 +309,6 @@
  		local widget = g_ui.createWidget("QuestLabel", questList)
  
  		widget:setActionId(k)
@@ -1147,7 +1196,7 @@
  		widget:recursiveGetChildById("noteText"):setText(data.name)
  
  		widget.questId = data.id
-@@ -284,7 +297,13 @@
+@@ -284,7 +334,13 @@
  		questlog:recursiveGetChildById("missionDesc"):setText("")
  		missionList:destroyChildren()
  		trackerButton:setChecked(false, true)
@@ -1162,7 +1211,7 @@
  	end
  
  	questlog:recursiveGetChildById("completQuestsValue"):setText(completedCount)
-@@ -438,17 +457,15 @@
+@@ -438,17 +494,15 @@
  
  function onQuestListFocus(selected, oldFocus)
  	if oldFocus then
@@ -1182,7 +1231,7 @@
  
  		g_game.doThing(false)
  		g_game.requestQuestLine(selected.questId)
-@@ -462,13 +479,11 @@
+@@ -462,13 +516,11 @@
  
  function onMissionListFocus(selected, oldFocus)
  	if oldFocus then

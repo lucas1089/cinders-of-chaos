@@ -337,8 +337,13 @@ ChaosCharSelectScreen < UIWidget
       anchors.horizontalCenter: parent.horizontalCenter
       margin-bottom: 8
       text-auto-resize: true
-      color: #9b8c77
-      font: verdana-9px-rounded
+      // a dark plate under the words: the living scene behind is busy (UI tour 2026-12-10, the grey line was lost on it)
+      color: #f0e4d0
+      background-color: #0c0a08
+      border-width: 1
+      border-color: #2f2821
+      padding: 3 10 3 10
+      font: verdana-11px-rounded
       !text: tr('Double-click a card or press Enter to play. Arrow keys choose, Escape goes back.')
       phantom: true
 

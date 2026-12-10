@@ -28,13 +28,15 @@ function V.gold(n)
   return lnum((sign .. digits))
 end
 
--- the line under an equipment slot
+-- the line under an equipment slot: the kind alone while the item shows its own look (the detail says so; the UI tour cut
+-- "Shields and Spellbooks, own look" at the rail's edge), else the look it wears. transmog.lua cuts it to the rail with
+-- the whole text in the row's tooltip (ChaosTheme.fitText).
 function V.slotSub(row)
   local item = row and row.item
   if not item then return tr('Empty') end
   if not item.kind then return tr('Cannot change its look') end
   if item.look then return tr('Look: %s', tostring(item.look.name)) end
-  return tr('%s, own look', (item.kindName or item.kind))
+  return tostring(item.kindName or item.kind)
 end
 
 -- the slot to select: the wanted one if it has an item, else the first slot whose item can change its look

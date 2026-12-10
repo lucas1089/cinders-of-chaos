@@ -6,6 +6,6 @@ Module
   autoload: true
   autoload-priority: 900
   dependencies: [ game_interface, game_hudmove ]
-  scripts: [ hudmath, hudbars_logic, chaoshud ]
+  scripts: [ hudmath, hudbars_logic, lagspot, chaoshud ]
   @onLoad: init()
   @onUnload: terminate()

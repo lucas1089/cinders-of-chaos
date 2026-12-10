@@ -44,6 +44,7 @@ local SPLASH = true                    -- "Press any key to start" before the pa
 
 local root, bg, enterGame
 local logo, logoHot, glowW, emberLayer, sparkLayer, pressW, splashW, spinner
+local pressShade        -- a soft dark pool under the splash words, the status line and the spinner (readable on the scene)
 local medL, medR
 local verLabel, statusLabel, statusDot, serverCaption, sceneLink, langLink
 local view = { cx = 0, cy = 0, sx = 1, sy = 1 }   -- crop of title.png and its scale on screen
@@ -193,6 +194,10 @@ local function relayout()
   place(pressW, px, py, pw, ph)
   local d = math.max(16, math.floor(SPIN_D * ART_K * view.sx))
   place(spinner, artX(SPIN_X) - math.floor(d / 2), artY(SPIN_Y) - math.floor(d / 2), d, d)
+  -- the pool reaches from above the bar to below the spinner, wider than the bar (its edges fade out)
+  local shadeBottom = artY(SPIN_Y) + math.floor(d / 2) + math.floor(ph * 0.6)
+  local shadeTop = py - math.floor(ph * 0.9)
+  place(pressShade, px - math.floor(pw * 0.25), shadeTop, math.floor(pw * 1.5), math.max(ph, shadeBottom - shadeTop))
 
   -- the sign-in panel at the bottom centre, under the logo
   placePanel(math.max(0, panelTop))
@@ -519,11 +524,12 @@ local function layoutCorners()
     moveToBackground(sel, bg)
     sel:breakAnchors()
     sel:addAnchor(AnchorLeft, 'parent', AnchorLeft)
-    sel:addAnchor(AnchorTop, 'parent', AnchorTop)
+    -- centred on the caption, not a top margin: the base style's `$on: margin-top: 0` (entergame.otui) runs again when
+    -- the panel is switched on and took the margin back, so the box sat cut at the screen's top edge (UI tour 2026-12-10)
+    sel:addAnchor(AnchorVerticalCenter, 'chaosServerCaption', AnchorVerticalCenter)
     -- right of the caption, whatever its length ("Servidor" is wider than "Server")
     local capW = serverCaption:getTextSize().width
     sel:setMarginLeft(math.max(62, 14 + capW + 8))
-    sel:setMarginTop(10)
     sel:setWidth(150)
     sel:setHeight(22)
   end
@@ -558,12 +564,14 @@ placeStatus = function()
   statusLabel:breakAnchors()
   if state.splash then
     statusLabel:setText(statusLabel.chaosText and upperText(statusLabel.chaosText) or '')
+    statusLabel:setColor('#f0e4d0') -- text.primary on the dark pool under the bar (the scene behind is busy)
     statusLabel:addAnchor(AnchorHorizontalCenter, 'parent', AnchorHorizontalCenter)
     statusLabel:addAnchor(AnchorTop, 'parent', AnchorTop)
     statusLabel:setMarginLeft(artX(688) - math.floor(bg:getWidth() / 2))
     statusLabel:setMarginTop(artY(STATUS_Y) - 7)
   else
     statusLabel:setText(statusLabel.chaosText or '')
+    statusLabel:setColor('#b5a68e') -- text.secondary
     statusLabel:addAnchor(AnchorLeft, 'parent', AnchorLeft)
     statusLabel:addAnchor(AnchorTop, 'parent', AnchorTop)
     statusLabel:setMarginLeft(28)
@@ -706,6 +714,12 @@ local function createBackgroundLayers()
     sparks[i] = { w = sp, x = -50, y = -50, vx = 0, vy = 0, age = 0, life = math.random() * 2 }
   end
 
+  -- under the bar (created first, so it draws below the words, the status line and the spinner)
+  pressShade = newWidget('UIWidget', bg, 'chaosPressShade')
+  pressShade:setImageSource(IMG .. 'scene_logo_shade')
+  pressShade:setImageSmooth(true)
+  pressShade:setPhantom(true)
+  pressShade:setVisible(false)
   pressW = newWidget('ChaosLoginPress', bg, 'chaosPressKey')
   -- the words are an image (serif lettering); a translated text shows on the plate as a label instead
   local pressText = tr('Press any key to start')
@@ -936,7 +950,8 @@ local function tick()
     end
   end
   if state.splash and alive(pressW) then
-    local o = 0.62 + 0.38 * math.sin(clock * 2.4)
+    -- a gentle pulse that never goes dim: the words stay readable over the living scene (UI tour 2026-12-10)
+    local o = 0.88 + 0.12 * math.sin(clock * 2.4)
     pressW:getChildById('words'):setOpacity(o)
     pressW:getChildById('text'):setOpacity(o)
   end
@@ -978,6 +993,7 @@ local function endSplash()
     splashW = nil
   end
   if alive(pressW) then pressW:setVisible(false) end
+  if alive(pressShade) then pressShade:setVisible(false) end
   if alive(spinner) then spinner:setVisible(false) end
 end
 
@@ -997,6 +1013,7 @@ end
 local function startSplash()
   state.splash = true
   pressW:setVisible(true)
+  if alive(pressShade) then pressShade:setVisible(true) end
   splashW = newWidget('UIWidget', bg, 'chaosSplashKeys')
   splashW:fill('parent')
   splashW:setPhantom(true)
@@ -1108,7 +1125,7 @@ function terminate()
     if alive(m[1]) and alive(m[2]) then m[1]:setParent(m[2]) end
   end
   if LoginScene then try(LoginScene.destroy) end
-  for _, w in ipairs({ medL, medR, logo, glowW, emberLayer, sparkLayer, pressW, spinner, splashW,
+  for _, w in ipairs({ medL, medR, logo, glowW, emberLayer, sparkLayer, pressShade, pressW, spinner, splashW,
                        verLabel, statusLabel, statusDot, serverCaption, sceneLink, langLink }) do
     if alive(w) then w:destroy() end
   end

@@ -14,6 +14,7 @@ PetRow < ChaosKitRow
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     size: 40 40
+    fixed-creature-size: true
     phantom: true
 
   ChaosKitLabel

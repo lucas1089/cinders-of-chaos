@@ -58,7 +58,7 @@ CollectionRow < UIWidget
 
 CollectionPityRow < UIWidget
   height: 36
-  phantom: true
+  phantom: false
 
   ChaosKitLabel
     id: label
@@ -68,13 +68,18 @@ CollectionPityRow < UIWidget
     height: 16
     text-align: left
 
+  // the count is at most "961 / 961": 52 px, so a label like "Pinnacle: Malgrath unique" keeps its last letters (it
+  // was cut by a 70 px count, UI tour 2026-12-10); the whole label is also the row's tooltip (collectionlog.lua)
   ChaosKitCaption
     id: value
     anchors.top: parent.top
     anchors.right: parent.right
-    width: 70
+    margin-left: 4
+    width: 52
     height: 16
     text-align: right
+    $mobile:
+      width: 66
 
   ChaosKitProgressBar
     id: bar
@@ -185,17 +190,30 @@ CollectionLogPanel < UIWidget
       text-align: topLeft
       !text: tr('Every try without the drop raises its chance. The last one is sure.')
 
-    UIWidget
+    // a scroll area (UI tour 2026-12-10): the plain box ran past the card at 960 x 540, so the Rewards window could not
+    // be made lower (client_chaos_screenfit judges every shown child but a scroll area's rows) and ran off the screen
+    UIScrollArea
       id: pityList
       anchors.top: pityHint.bottom
       anchors.left: parent.left
-      anchors.right: parent.right
+      anchors.right: pityScroll.left
       anchors.bottom: parent.bottom
       margin-top: 6
-      phantom: true
+      margin-right: 2
+      vertical-scrollbar: pityScroll
+      auto-focus: none
       layout:
         type: verticalBox
         spacing: 6
+
+    ChaosKitScrollBar
+      id: pityScroll
+      anchors.top: pityHint.bottom
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin-top: 6
+      step: 42
+      pixels-scroll: true
 
     ChaosKitCaption
       id: emptyPity

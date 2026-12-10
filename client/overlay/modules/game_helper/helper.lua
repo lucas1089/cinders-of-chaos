@@ -28,6 +28,7 @@ local Spl = ChaosHelperSpells
 local Info = ChaosHelperSpellInfo
 local Pot = ChaosHelperPotions
 local Runes = ChaosHelperRunes
+local Layout = HelperLayout
 local Sell = ChaosHelperSell
 local Follow = ChaosHelperFollow
 local Ally = ChaosHelperAlly
@@ -1048,8 +1049,75 @@ onLoadHelperData = H.reloadUi
 magicShooter = { updateRulesList = function() H.refreshShooter() end, closeConditionSettings = function() end }
 H.MagicShooter = { rebuildCache = function() lastRun.shooter = 0 end }
 
+-- the shown tab as tall as its content inside the content scroll area (helper_layout.lua): on a screen of 960 x 540 the
+-- window is made lower and the last rows (Auto haste) went under the status line. The tab is laid out from a height of
+-- 1 first, so a part that fills the tab (the Support box) does not hold the old height; then every row that shows counts.
+-- The Healing tab's sizes by the view's height (helper_layout.lua L.healStack). A desktop window of 960 x 540 does not
+-- take the $mobile rules of helper.otui (a phone's), so the sizes are chosen here: the compact stack when the full one
+-- does not fit, so Auto haste shows without scrolling. The potion hint becomes the Potions heading's tooltip.
+local healCompact = nil
+local function applyHealSizes(view)
+  local stackDef, compact = Layout.healStack(view)
+  if compact == healCompact then return end
+  healCompact = compact
+  local rowsOf = {
+    healRows = ui.heal or {},
+    potionRows = ui.potion or {},
+  }
+  for _, e in ipairs(stackDef) do
+    local w = helper:recursiveGetChildById(e.id)
+    if w then
+      if e.rowHeight then
+        for _, r in ipairs(rowsOf[e.id] or {}) do if r.row then r.row:setHeight(e.rowHeight) end end
+        w:setHeight(Layout.entryHeight(e, #(rowsOf[e.id] or {}) > 0 and #rowsOf[e.id] or nil))
+      else
+        w:setHeight(e.height)
+      end
+      w:setMarginTop(e.top or 0)
+      if e.id == 'potionHint' then w:setVisible(not e.hidden) end
+    end
+  end
+  local potionTitle = helper:recursiveGetChildById('potionTitle')
+  if potionTitle then
+    potionTitle:setTooltip(compact and tr('Health potions go first. The Everfull flasks are never used up.') or '')
+  end
+end
+
+local function fitTab()
+  if not helper then return end
+  local scroll = helper:recursiveGetChildById('contentScroll')
+  local bar = helper:recursiveGetChildById('contentScrollBar')
+  local panel = helper:recursiveGetChildById(TAB_PANELS[currentTab] or 'healingPanel')
+  if not scroll or not panel then return end
+  if (TAB_PANELS[currentTab] or 'healingPanel') == 'healingPanel' then applyHealSizes(scroll:getHeight()) end
+  panel:setHeight(1)
+  local bottoms = {}
+  local function walk(w)
+    for _, c in ipairs(w:getChildren() or {}) do
+      if (c.isExplicitlyVisible and c:isExplicitlyVisible()) or (not c.isExplicitlyVisible and c:isVisible()) then
+        local r = c:getRect()
+        local mb = c.getMarginBottom and c:getMarginBottom() or 0
+        if r and (r.height or 0) > 0 then bottoms[#bottoms + 1] = r.y + r.height + mb end
+        walk(c)
+      end
+    end
+  end
+  walk(panel)
+  local pad = panel.getPaddingBottom and panel:getPaddingBottom() or Layout.PAD
+  local content = Layout.contentHeight(panel:getY(), bottoms, math.max(pad, Layout.PAD))
+  local h, showBar = Layout.tabHeight(content, scroll:getHeight())
+  panel:setHeight(h)
+  if bar then
+    bar:setVisible(showBar)
+    scroll:setMarginRight(showBar and bar:getWidth() + 4 or 0)
+    if not showBar then bar:setValue(0) end
+  end
+end
+
 local function showTab(id)
   if not TAB_PANELS[id] then id = 'healingMenu' end
+  local bar = helper and helper:recursiveGetChildById('contentScrollBar')
+  if bar and id ~= currentTab then bar:setValue(0) end
   currentTab = id
   for tab, panel in pairs(TAB_PANELS) do
     local button = helper:recursiveGetChildById(tab)
@@ -1062,6 +1130,7 @@ local function showTab(id)
   if id == 'supportMenu' and ChaosHelperSupportUI and ChaosHelperSupportUI.rebuild then
     pcall(ChaosHelperSupportUI.rebuild)
   end
+  fitTab()
 end
 
 local function updateStatus()
@@ -1209,6 +1278,7 @@ end
 
 local function buildWindow()
   g_ui.importStyle('styles/helper')
+  healCompact = nil
   helper = g_ui.createWidget('ChaosHelperWindow', g_ui.getRootWidget())
   helper:hide()
   local ids = { 'healRows', 'potionRows', 'slotRows', 'trainingRow', 'hasteRow', 'presetCombo', 'newPresetButton',
@@ -1229,6 +1299,9 @@ local function buildWindow()
   for _, tab in ipairs(TAB_ORDER) do
     helper:recursiveGetChildById(tab).onClick = function() showTab(tab) end
   end
+  -- the window made lower or taller (client_chaos_screenfit): the shown tab follows its view
+  local scroll = helper:recursiveGetChildById('contentScroll')
+  if scroll then scroll.onGeometryChange = function() fitTab() end end
 
   W.helperEnabled.onCheckChange = function(_, checked)
     if building then return end

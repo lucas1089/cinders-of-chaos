@@ -77,5 +77,26 @@ eq(V.shortDesc('Stars fall over your kills. Complete Exploration & Social.'), 'S
 eq(V.shortDesc('A sigil.'), 'A sigil.', 'nothing to cut'); eq(V.shortDesc(nil), '')
 eq(V.kindName('lootbeam'), 'Loot label accent'); eq(V.kindName('nope'), 'Cosmetic')
 
+-- the recent line drops names from the end until it fits, never a cut name
+local rec = { { name = 'Chronicler', points = 10 }, { name = 'The Long Dusk', points = 50 }, { name = 'Forged in the Cinders', points = 25 } }
+local line, tip = V.recentLine(rec)
+eq(line, 'Recent: Chronicler (+10),  The Long Dusk (+50),  Forged in the Cinders (+25)', 'all fit')
+eq(tip, line, 'tooltip: the whole list')
+line = V.recentLine(rec, function(t) return #t <= 60 end)
+eq(line, 'Recent: Chronicler (+10),  The Long Dusk (+50),  +1 more', 'the last name left out')
+line = V.recentLine(rec, function() return false end)
+eq(line, 'Recent: Chronicler (+10),  +2 more', 'at least one name')
+line, tip = V.recentLine({})
+eq(line, 'Recent: nothing yet. Level up, hunt tiered monsters, seal rifts...', 'none yet'); eq(tip, '', 'no tooltip')
+
+-- UI tour 2026-12-10: the categories scroll, so the Rewards window can be made lower at 960 x 540
+do
+  local f = io.open(dir .. 'achievements.otui', 'r')
+  local src = f and f:read('*a') or ''
+  if f then f:close() end
+  eq(src:find('UIScrollArea\n    id: categoryPanel', 1, true) ~= nil, true, 'the categories are a scroll area')
+  eq(src:find('vertical-scrollbar: categoryScroll', 1, true) ~= nil, true, 'with their scroll bar')
+end
+
 if fails > 0 then print(fails .. ' failure(s)'); os.exit(1) end
 print('achievementsview_test: OK')

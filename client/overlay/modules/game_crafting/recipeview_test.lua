@@ -39,7 +39,9 @@ eq(V.have(ember, sv), 2200, 'Ember Shards from the row')
 eq(V.currency(rune, sv), 'rune shards', 'rune shard plural')
 eq(V.currency(ember, sv), 'Ember Shards', 'the server item name')
 eq(V.costText(rune, sv), '25 shards', 'rune cost')
-eq(V.costText(ember, sv), '1,000 Ember Shards', 'shard cost')
+eq(V.costText(ember, sv), '1k Ember Shards', 'shard cost, short so the cell holds it')
+eq(V.shortCount(1000), '1k', 'whole thousand') eq(V.shortCount(12000), '12k', 'twelve thousand')
+eq(V.shortCount(1500), '1,500', 'not a whole thousand') eq(V.shortCount(250), '250', 'under a thousand')
 
 -- one click 1, Ctrl as many as paid for, at most maxCombine
 eq(V.combineCount(V.have(ember, sv), ember.cost, sv.maxCombine, false), 1, 'a click makes one')

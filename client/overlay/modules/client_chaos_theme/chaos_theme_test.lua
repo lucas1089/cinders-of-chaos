@@ -109,4 +109,60 @@ eq(button.hidden, false, 'skin button shown')
 eq(button.text, 'Forge and Embers', 'skin button names the choice')
 eq(ChaosTheme.fixSkinButton({ recursiveGetChildById = function() return nil end }), false, 'no options window yet')
 
+-- text cut to its widget (UI tour: the Transmog rail cut "Shields and Spellbooks" with no sign): 6 px a byte
+local px = function(t) return #t * 6 end
+eq(ChaosTheme.elide('Wands and Rods', 200, px), 'Wands and Rods', 'fits: whole')
+eq(ChaosTheme.elide('Shields and Spellbooks', 120, px), 'Shields and Spell...', 'cut with dots')
+eq(px(ChaosTheme.elide('Shields and Spellbooks', 120, px)) <= 120, true, 'the cut fits')
+eq(ChaosTheme.elide('Wands and Rods, own look', 108, px), 'Wands and Rods...', 'no comma before the dots')
+eq(ChaosTheme.elide('abc', 12, px), '', 'no room for the dots')
+eq(ChaosTheme.elide('Escudos e Livros de Feitiço', 162, px):find('\195...', 1, true), nil, 'never inside a UTF-8 letter')
+-- fitText on a fake label of a fixed width: the tooltip has the whole text only while it is cut, a wider label shows it all
+local label = { w = 120, text = '' }
+function label:getWidth() return self.w end
+function label:getPaddingLeft() return 0 end
+function label:getPaddingRight() return 0 end
+function label:setText(t) self.text = t end
+function label:getTextSize() return { width = #self.text * 6 } end
+local row = { tip = 'old' }
+function row:setTooltip(t) self.tip = t end
+eq(ChaosTheme.fitText(label, 'Shields and Spellbooks', row), 'Shields and Spell...', 'fitText cuts')
+eq(row.tip, 'Shields and Spellbooks', 'the row tooltip has the whole text')
+label.w = 300
+label.onGeometryChange(label, { width = 120 }, { width = 300 })
+eq(label.text, 'Shields and Spellbooks', 'wider: the whole text')
+eq(row.tip, '', 'no tooltip when nothing is cut')
+
+-- corner ornaments stay on the screen: DAT Offset Studio (560 wide, inset 11) placed flush with the right edge of a
+-- 960 x 540 screen had its right corner gems cut (UI tour 2026-12-10)
+local screen = { x = 0, y = 0, width = 960, height = 540 }
+local o = ChaosTheme.ornamentOverhang({ x = 400, y = 55, width = 560, height = 480 }, screen, 11)
+eq(o.right, 0, 'flush right: no overhang on the right')
+eq(o.left, 11, 'room on the left: full overhang')
+eq(o.top, 11, 'room above: full overhang')
+eq(o.bottom, 5, 'five pixels to the bottom edge: five of overhang')
+o = ChaosTheme.ornamentOverhang({ x = 200, y = 100, width = 300, height = 200 }, screen, 8)
+eq(o.left + o.right + o.top + o.bottom, 32, 'in the middle: the full inset on every side')
+o = ChaosTheme.ornamentOverhang({ x = -5, y = 0, width = 300, height = 200 }, screen, 8)
+eq(o.left, 0, 'past the edge: none') eq(o.top, 0, 'on the top edge: none')
+o = ChaosTheme.ornamentOverhang(nil, screen, 8)
+eq(o.right, 8, 'no rect: the style inset')
+
+-- the room a window has before client_chaos_screenfit makes it lower (its WindowFitLogic.targets, held equal here)
+eq(ChaosTheme.windowRoom(540, 56, 470), 476, '960 x 540: menu bar to the bottom (the hotbar room is under 460)')
+eq(ChaosTheme.windowRoom(720, 56, 620), 556, '1280 x 720: menu bar to the hotbar')
+eq(ChaosTheme.windowRoom(720, 56, nil), 656, 'no hotbar: menu bar to the bottom')
+eq(ChaosTheme.windowRoom(540, nil, nil), 532, 'no menu bar: the whole screen less the margins')
+eq(ChaosTheme.windowRoom(nil, 56, 470), nil, 'no screen')
+do
+  dofile(here .. "../client_chaos_screenfit/fit_logic.lua")
+  eq(ChaosTheme.ROOM_MARGIN, WindowFitLogic.MARGIN, 'margin held to the screen fit')
+  eq(ChaosTheme.ROOM_CLEAR_MIN, WindowFitLogic.CLEAR_MIN, 'hotbar room held to the screen fit')
+  for _, s in ipairs({ { 540, 56, 470 }, { 720, 56, 620 }, { 720, 56, nil }, { 600, 56, 560 } }) do
+    local room = ChaosTheme.windowRoom(s[1], s[2], s[3])
+    eq(#WindowFitLogic.targets(room, s[1], s[2], s[3]), 0, 'a window of the room is not made lower ' .. s[1])
+    eq(WindowFitLogic.targets(room + 1, s[1], s[2], s[3])[1], room, 'one more row is made lower to the room ' .. s[1])
+  end
+end
+
 print('chaos_theme_test: ' .. n .. ' checks ok')

@@ -7,6 +7,24 @@ T.ELLIPSIS = '...'
 
 -- n buttons of one width in a row of `total` pixels: `side` free at both ends, `gap` between two buttons, at most `max`
 -- wide (then the row is centred). Returns {width, left}: left is the first button's offset from the row's left edge.
+-- The Zoom - / Zoom + pair at the bottom between the search bar and the plan bar (passivetree.lua layoutTreeZoom):
+-- centre = the window centre, left = the search bar's right edge, right = the plan bar's left edge (window x), w = a
+-- button, gap = between the two, pad = kept clear of each bar. Returns {shift, raise}: shift moves the pair left of the
+-- centre (px, negative = right) so it sits in the room between the bars; raise = no room there, the pair goes above
+-- them (at 960 x 540 the plan bar covered the edge of Zoom +, UI tour).
+function T.zoomPlace(centre, left, right, w, gap, pad)
+  centre, left, right = tonumber(centre) or 0, tonumber(left) or 0, tonumber(right) or 0
+  w, gap, pad = tonumber(w) or 0, tonumber(gap) or 0, tonumber(pad) or 0
+  local half = w + gap / 2
+  local lo, hi = left + pad, right - pad
+  if centre - half >= lo and centre + half <= hi then return {shift = 0, raise = false} end
+  if hi - lo >= 2 * half then
+    local mid = math.floor((lo + hi) / 2)
+    return {shift = centre - mid, raise = false}
+  end
+  return {shift = 0, raise = true}
+end
+
 function T.row(total, n, gap, side, max)
   total, n, gap, side = tonumber(total) or 0, tonumber(n) or 0, tonumber(gap) or 0, tonumber(side) or 0
   if n <= 0 then
@@ -72,6 +90,20 @@ function T.budget(data, tr)
     tip = tip .. '\n' .. tr('Points past the cap so far: %d (in the Paragon window).', over)
   end
   return {text = tr('Tree %d/%d', total, cap), tooltip = tip, full = total >= cap}
+end
+
+-- The Info & Bonuses panel as tall as its lines (UI tour 2026-12-10: its last line was cut at both 1280 x 720 and
+-- 960 x 540; a desktop of 960 x 540 does not take the $mobile height, so the size is set from Lua). content = the lines'
+-- height, chrome = the panel's height less its list's (padding, margin, the fold button), top = the panel's top,
+-- limit = the search bar's top, gap = kept clear of it, minH = never lower. Returns the panel's height: its content when
+-- that fits above the search bar, else the room there (the list scrolls).
+function T.statsHeight(content, chrome, top, limit, gap, minH)
+  content, chrome = math.max(0, tonumber(content) or 0), math.max(0, tonumber(chrome) or 0)
+  top, limit, gap, minH = tonumber(top) or 0, tonumber(limit) or 0, tonumber(gap) or 0, tonumber(minH) or 0
+  local room = limit - gap - top
+  local want = math.ceil(content + chrome)
+  if room < minH then room = minH end
+  return math.max(minH, math.min(want, room))
 end
 
 return T

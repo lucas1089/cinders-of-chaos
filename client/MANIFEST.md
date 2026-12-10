@@ -87,7 +87,7 @@ Android client (O313) and Unity client (O433, `unity/`): on hold since 2026-12-0
 | game_visualfx | none (client only) | base patch 0126 (`Creature:flashHit`, `Creature.setSoftShadow`, `UIMap.setShake`), base patch 0127 (`g_map.setSpellLight*`, spell colour light), base patch 0132 (`g_app.setMapBloom`), base patch 0134 (`AnimatedText.setSoftMotion`), base patch 0136 (target and hover outline options), base patch 0138 (`sceneFade` option), base patch 0139 (`Creature.setDeathFade`, `deathFade` option), base patch 0142 (`Creature.setHitTint`, `hitFlash` apply), base patch 0146 (`Creature.setSmoothBars`, `smoothBars` option), base patch 0147 (`Missile.setTrails`, `Missile.addArcId`, `missileTrails` option), base patch 0194 (`Missile.addBakedTrailId`: missiles with a baked trail get no ghost copies; missiles animate in the engine), base patch 0153 (`g_shaders.setMapGrade`, `u_Params` / `u_Params2` of the map shader; without it the grade stays plain), base patch 0152 (`g_map.setGlowEffects`, `g_map.addGlowEffect`, additive spell effects on the `spellLight` option), base patch 0100 (`g_map.onImpactText` names the creature and the type of a damage number), base patch 0161 (`ChaosCooldownPulse.onEnd` hook in the action bar's `removeCooldown`, `cooldownPulse` option; without it no slot pulses); without 0126 the flash, shake and shadow do nothing and the grade (a map shader only) still works | Dark-fantasy look of the map, one switch per effect in Options > Graphics (all on): a creature that takes damage flashes white (red when it is the player) for 80 ms (110 ms on a critical hit), a big hit the player takes shakes the picture, creatures get a soft shadow, the map gets a vignette and a light colour grade, an optional soft glow around very bright light only (`bloom`, base patch `0132`, off by default) softer floating numbers (`numberMotion`, base patch `0134`, on) a short fade from black on a floor change or a teleport (`sceneFade`, base patch `0138`, on) a soft fade-out of a creature that dies (`deathFade`, base patch `0139`, on) and, with the same `hitFlash` switch, a soft white tint on a creature whose health percent falls (`Creature.setHitTint`, base patch `0142`). See "Visual effects (O203)". Option values are read from the settings once and kept (`L.newOptionCache`, O235): the options' apply (`onOption`) refreshes an entry, game start clears them, so a hit or a mouse move makes no settings call. with the grade on, a gentle colour mood by area that eases over 2 s (`grademood_logic.lua`, O234, base patch `0153`). On Android the first start switches off 8 heavy options once (`VisualFxLogic.MOBILE_OFF`, O313), and a second round (`MOBILE_ROUNDS`, flag `chaosMobileDefaults2`) HD Sprite Upscaling (`hdmodeBox`). Pure logic `visualfx_logic.lua`, `scenefade_logic.lua` and `grademood_logic.lua`, tested by `visualfx_test.lua`, `scenefade_test.lua` and `grademood_test.lua`. Hit stop (O872, base patch `0230`, option `hitStop` with `hitStopIntensity`): a critical hit of the local player holds the target's picture (base patch `0231`, else its flash), pops its draw scale and nudges the camera; a kill of the player holds the dying sprite 30-60 ms before its death plays (`onKillStop`, called by `game_killdissolve`); visuals only, no game call (`hitstop_logic.lua`, `hitstop_test.lua`). See "Combat feel (O872)". Not run in a client Also the map atmosphere by biome (O895, `atmos_logic.lua`, base patches 0237-0239, option `atmosphere`; see "Map atmosphere (O895)"). |
 | game_chaosuiscale | none (client only) | base patch 0129 (`uiScale` option and line in Options > Interface, nearest filter for a whole scale); without it `g_app.scale` still works but the picture is soft; base patch 0179 (Android: a screen under 960 x 540 gets a factor below 1.0, `phoneFactor`) | Interface scale for 1440p and 4K screens: 100 / 200 / 300 % (Options > Interface, saved per computer, applied at once). A step the window is too small for is lowered (200 % from about 2048x1152, 300 % from 3072x1728) and comes back when the window grows. Windows and Linux (`UiScaleLogic.osScales`): their windows map the mouse through the scale (Linux since base patch 0212), so elsewhere the module leaves 100 %. A phone gets the highest whole step that leaves 960x540 interface pixels (a 1080-pixel-high phone: 200 %, about 1170x540) instead of the base phone zoom of 300 %, which left 780x360 and cut the login panel and the windows. On a phone the Back key (Escape) closes the options window too. See "Interface scale (O207)". Pure logic `uiscale_logic.lua`, tested by `uiscale_test.lua`. Seen in a client (2026-11-26, V20, Linux, Xvfb 2560x1440): 200 % did nothing until base patch 0212; then windows and text twice as large and a real click on a scaled button lands on it |
 | client_chaos_uifade | none (client only) | base patch 0141 (`uiFade` option and checkbox in Options > Graphics); without it the effect stays on (the default) | Short fades on main windows and dialogs, from one hook on the `UIWindow` class. See "Window fade (O223)". Pure logic `uifade_logic.lua`, tested by `uifade_test.lua` and, on a mocked widget API, `uifade_widget_test.lua`. Seen in a client (2026-11-26) after three fixes |
-| client_chaos_screenfit | none (client only) | none | A window taller or wider than the screen scrolls instead of being cut off (O313): it opens with its title in view, a drag on any empty part moves it until its far edge reaches the screen edge, the mouse wheel scrolls it too. One hook on `UIWindow` (onDragMove, onMouseWheel, onVisibilityChange, onGeometryChange), installed at autoload priority 5 and copied onto the windows made before it, because a widget takes its class methods when it is made. Only windows on the root, not mini windows. A window that fits behaves as before. Pure rules `screenfit_logic.lua`, tested by `screenfit_test.lua`. Checked here in the desktop client at 1200x480: the options window opens at the top, scrolls by wheel and drag; not run on a phone. O572: the same hook also centres a window with no valid position (see "Windows open centred (O572)"), `centre_logic.lua` tested by `centre_logic_test.lua` and `screenfit_centre_test.lua` |
+| client_chaos_screenfit | none (client only) | none | A window taller or wider than the screen scrolls instead of being cut off (O313): it opens with its title in view, a drag on any empty part moves it until its far edge reaches the screen edge, the mouse wheel scrolls it too. One hook on `UIWindow` (onDragMove, onMouseWheel, onVisibilityChange, onGeometryChange) and one on `UIWidget.onVisibilityChange` (tab pages, panels; 2026-12-10), installed at autoload priority 5 and copied onto the windows made before it, because a widget takes its class methods when it is made. Only windows on the root, not mini windows. A window that fits behaves as before. Pure rules `screenfit_logic.lua`, tested by `screenfit_test.lua`. Checked here in the desktop client at 1200x480: the options window opens at the top, scrolls by wheel and drag; not run on a phone. O572: the same hook also centres a window with no valid position (see "Windows open centred (O572)"), `centre_logic.lua` tested by `centre_logic_test.lua` and `screenfit_centre_test.lua`. 2026-12-10: a window taller than the screen is made lower by its lists (`fit_logic.lua`, own lists in `F.PARTS`), opens clear of the menu bar, portrait and hotbar, and is raised when shown (see "Windows fit a 960 x 540 screen") |
 | client_chaos_perf | none (client only) | none (`g_stats`, `g_app.getGraphicsFps` / `getProcessingFps`, `g_clock.realMicros` used when the engine has them) | Performance overlay (O376): System > Developer > Performance or Ctrl+Alt+F9 (PC and phone). Live: FPS, frame time (avg from FPS, worst = longest main loop stall), Lua memory, loaded modules (Chaos ones by author), creatures on screen, open windows. Record 60 s writes `chaos-perf-<time>.csv` and `.txt` to the write folder; Copy summary puts the text on the clipboard. Lua time per module by wrapping `scheduleEvent` / `cycleEvent` / `addEvent` and the extended opcode registers. See "How to measure performance (O376)". Pure part `perf_core.lua`, tested by `perf_core_test.lua`. Not run in a client UI revamp batch 13: a kit window with one kit X (the bottom Close and the profile box went); `ChaosPerf.profileOn` / `setProfile` / `status` / `setListener` serve the Performance page of the Settings window, which holds the profile option and a second Record / Copy. Keys unchanged. |
 | client_chaos_options | reads the base `client_settings` (`optionsWindow`, `loadedWindows`, `openOptions`, `closeOptions`, `onClickOptionButton`) and `ChaosRmlForm.collect`; hosts the pages of `client_chaos_access`, `game_chaossound`, `game_damagescatter`, `game_buffbar`, `game_hotbar`; reads `ChaosPerf` | none (no base patch: the base Options pages are mirrored, not moved) | UI revamp batch 13 (audit H4): one Settings window (`settingsWindow`, 880 x 600, 920 x 524 on phones) with a side rail: Client (General, Graphics, Interface, Hotkeys) and Game (Sound, Accessibility, Damage Numbers, Buff Bar, Layout, Performance). General, Graphics and Interface mirror the base Options pages from `loadedWindows` (`optionsmirror.lua`: a label before a select, range or input is one row, groups become kit cards); every control drives the base widget's own setter, so the saved keys, defaults and meanings stay the base ones; a part the mirror cannot draw (a list, tabs) gets a row "Open the classic window". Hotkeys links the base hotkey pages and the hotkey window (classic). The base `openOptions` is hooked in the module table (as client_chaos_rmloptions did; that module stays out while this one hooks); a hotkey redirect still opens the classic window. Host API `settingsPage(key)`, `registerPage`, `unregisterPage`, `isSettingsOpen`, `openSettings(key)`, `closeSettings()`, `rail(key)`, `toggle()`, `openHotkeys()`, `openClassic(id)`. Performance is drawn here through the ChaosPerf API (client_chaos_perf loads at priority 110 and cannot depend on this module). Tests `optionsmirror_test.lua`. Not run in a client. |
 | client_chaos_phonetest | none (client only) | none | Emulator play test of the Android client (O313, `android-client.yml` input `smoke_play`). Only with the marker file `phonetest_run` in the write folder, which `client/android/tools/smoke_play.sh` writes through `run-as` (debug APKs only): logs in with the account the marker names, enters with the first character, walks 8 steps, opens and closes 20 main windows (size against the screen), places an NPC (`/s`, default Loot Buyer) and opens its trade, places a monster (`/m`, default Rat) and kills it, opens the corpse, says a line. Each step logs `phonetest: <step> ok|fail`, `phonetest: shot <name>` asks the script for a screenshot. Without the marker it does nothing. Pure part `phonetest_core.lua`, tested by `phonetest_core_test.lua` |
@@ -870,7 +870,7 @@ The whole interface is redrawn as iron, gold trim, blood-red and arcane-blue gem
 - **Battle List rows** (UI revamp batch 3): `data/styles/10-creaturebuttons.otui` is the base `CreatureButton` with the same ids and anchors, the kit body font and `text.primary`, 24 px rows (32 on phones, a 26 px look) and the mana bar in `element.manadrain`; the base module `game_battle` is not edited.
 - **Buttons**: `data/styles/10-buttons.otui` points `Button` at `chaos/skin/button`: border 5, normal/hover with an ember glow/pressed/disabled. `ui/buttons`, `ui/button`, the tab sheets, `ui/menubox` (popup menus), `ui/textedit`, the inner panel frames, the map frame, `ui/window` (mini windows), the item, inventory and action bar slots (stock silhouettes kept) and the top bars are redrawn in place, at the same size and layout. Scroll bars, check boxes, the mini window buttons, combo boxes, the console sheet, `common_buttons/*` and the arrows are "relit". Their layout comes from the stock image, and their pixels are remapped to iron/bronze/gold. Mini window titles are gold (`data/styles/30-miniwindow.otui`). Tooltips are a dark gold-rimmed plate (`client_chaos_theme` wraps `g_tooltip.display*`).
 - **Move up / Move down / Remove** (`10-buttons.otui` `MoveUpButton`, `MoveDownButton`, `RemoveButton`; the helper's rule rows and timer rows): 18 px Chaos buttons (the skin's `button_normal` / `hover` / `pressed` / `disabled` frame) with a white arrow tinted by state (`chaos/rule_arrow_up` / `_down`, `tools/gen_rule_arrows.py`, `--check`) or a red X; they were bare green and red arrows (beta 2026-10-20). The arrow was drawn in the frame's top-left corner (`icon-size` is an icon rect at 0 0 in this engine; owner 2026-10-22): without it the arrow is centred, and base patch 0107 keeps the Remove button at the style's 18 x 18 (the rows had set 17). Not yet seen in a client.
-- **Top menu bar**: `client_chaos_topbar` uses the skin button and a framed bar (`chaos/skin/menubar`). The stock top strip of `client_topmenu` (Join Discord link, console, DAT Offset Studio, options and exit icons) is kept hidden on the login screen and in game; its buttons are entries of the menu instead. On the login screen the bar shows only the entries marked `offline` (System: Options, Join Discord, Console, DAT Offset Studio, Exit). In game, Unjustified Points (Hunt) was added, since its stock button sat on the hidden bars. Weapon Proficiency has no entry (removed 2026-10-20 at the owner's request; `game_proficiencycatalog` stays); the stock Blessings window has none: the server does not answer the base blessings request on 10.98, so it stays empty. Prey and Task Hunt have no entry either (2026-10-16): the base `game_prey` needs the `GamePrey` feature, off on 10.98 (no prey on the server), so it never opened, and its hotkey is gone (base patch `0058`); the base Task Hunt window (bounty tasks, preferred list, talisman, weekly tasks, task shop) never got data from the 10.98 server and showed placeholders, so `tools/assemble_client.sh` leaves it out. The task systems are Hunt > Kill Tasks and Task Tracker (`game_bestiary`) and Adventure > Bounty Board (`game_bounty`). The invite link is `ChaosTopBar.COMMUNITY_URL` in `chaos_topbar.lua` (empty for now: the entry then says the link is not available yet). Icons `topbutton_community/console/exit/proficiency/pvp` come from `tools/gen_theme_art.py icons`. Phones (O401, O404, owner 2026-11-04): bar 52 px high, buttons 40 px with 30 px icons and `chaos-subtitle-16px` (`$mobile` in `topbar.otui`; 16 px more width per button in `chaos_topbar.lua`); a category opens `ChaosMobileMenu` (`UIPopupScrollMenu`, 32 px rows in `chaos-heading-14px`, 22 px icons, height fitted to the screen, scroll bar).
+- **Top menu bar**: `client_chaos_topbar` uses the skin button and a framed bar (`chaos/skin/menubar`). The stock top strip of `client_topmenu` (Join Discord link, console, DAT Offset Studio, options and exit icons) is kept hidden on the login screen and in game; its buttons are entries of the menu instead. On the login screen the bar shows only the entries marked `offline` (System: Options, Join Discord, Console, Exit). DAT Offset Studio (base `game_offsets`, a sprite offset editor with a raw dat path) is an Admin entry since the UI tour of 2026-12-10: the Staff tab of the System hub, staff only, in game. In game, Unjustified Points (Hunt) was added, since its stock button sat on the hidden bars. Weapon Proficiency has no entry (removed 2026-10-20 at the owner's request; `game_proficiencycatalog` stays); the stock Blessings window has none: the server does not answer the base blessings request on 10.98, so it stays empty. Prey and Task Hunt have no entry either (2026-10-16): the base `game_prey` needs the `GamePrey` feature, off on 10.98 (no prey on the server), so it never opened, and its hotkey is gone (base patch `0058`); the base Task Hunt window (bounty tasks, preferred list, talisman, weekly tasks, task shop) never got data from the 10.98 server and showed placeholders, so `tools/assemble_client.sh` leaves it out. The task systems are Hunt > Kill Tasks and Task Tracker (`game_bestiary`) and Adventure > Bounty Board (`game_bounty`). The invite link is `ChaosTopBar.COMMUNITY_URL` in `chaos_topbar.lua` (empty for now: the entry then says the link is not available yet). Icons `topbutton_community/console/exit/proficiency/pvp` come from `tools/gen_theme_art.py icons`. Phones (O401, O404, owner 2026-11-04): bar 52 px high, buttons 40 px with 30 px icons and `chaos-subtitle-16px` (`$mobile` in `topbar.otui`; 16 px more width per button in `chaos_topbar.lua`); a category opens `ChaosMobileMenu` (`UIPopupScrollMenu`, 32 px rows in `chaos-heading-14px`, 22 px icons, height fitted to the screen, scroll bar).
 - **Top menu order**: every drop-down and its "More" sub-menu in alphabetical order of the shown, translated text (accents folded, so pt-BR sorts too), "More >" last; groups between separators stay groups; hotkey labels stay with their entry (`client_chaos_topbar/topbarlogic.lua`, `topbarlogic_test.lua`; owner request 2026-10-16).
 - **Sub-menus of the top menu** ("More"): open beside their entry on a click or a hover, and the drop-down stays open (live test winpkg-35: "More" closed the drop-down and its entries came up as a separate popup). The engine keeps one popup menu at a time, so the sub-menu is a plain widget in the `PopupMenu` style; the drop-down keeps the mouse grab and passes the sub-menu's clicks on; a press outside both, Escape or an entry closes both.
 - **Item tooltips** (`game_itemtooltip`): a request names the hovered item (`cid`, and `n` for a stack) and an answer for another item is dropped and asked again (`L.tipMatches`; live test winpkg-35: a Rope showed "Cheese 62" after the backpack's items shifted); the sources line names a monster once; items with charges show "Charges: n of max" or "Charges: unlimited" (`L.chargesText`, server `T.chargeInfo`). "Where to find" shows only on items that can be picked up or moved, never on ground, borders or walls (`game_itemfinder` `L.menuThing`).
@@ -927,7 +927,7 @@ The login background can be a piece of our own world instead of the artwork: a r
   stepping/standing for a time, and the tile it is on (while stepping, the one it steps to, as on the map);
   `loginscene.lua` moves the widgets on a 25 ms timer of its own (only the walkers, only while the scene shows), faces
   the walk direction, shows the walking frames while stepping and the idle frames while standing (the floating ones
-  always drift), starts them at staggered times, and the name tag follows its monster. A walker that reaches a new
+  always drift) and starts them at staggered times (no name tag over a monster: it read as a stray label). A walker that reaches a new
   tile moves in the widget order to where a thing on that tile draws (by row, then column), so it passes in front of
   and behind its neighbours as on the map. The frames are the outfit's own walking frames at the `UICreature` frame
   rate (`UI_CREATURE_TICKS_PER_FRAME`); a widget has no step-synced walk phase as a creature on the map has.
@@ -7195,6 +7195,128 @@ it hooks (`UIWindow.onVisibilityChange`) as a function, but `connect()` of anoth
 slots there, so every opening threw before the fit and the centring ran. `callBase` calls each slot in order (true when one
 returns true); `screenfit_centre_test.lua` installs over a list of two slots and checks both run.
 
+### Windows fit a 960 x 540 screen, clear of the HUD, raised on show (2026-12-10, `client_chaos_screenfit`)
+
+Review of the UI revamp at 960 x 540 and 1280 x 720. **Cut.** About 50 hub windows are taller than the room (Boss Spawns,
+Hunt, Goals, Goal Board, Ember Cache, Loot Filter, Death Recap, Orb Exchange, Achievements, Nemesis, Bounty, Crafting,
+Recipe Cube, Rift Atlas, Pact, PvP zone, Collection Log, Community, Season, Battle Pass, Map Markers, Spell Supports, Kill
+Tasks, Credits, Codex, Patch Notes and more). Their bottom and their buttons were off the screen. **Placed badly.** The info
+windows, Referral and Descent opened at the top left over the portrait and the bars; Card Deck, Loadouts, Sound and
+Accessibility over the hotbar; Daily and Helper over the mana bar. **Hidden.** A window opened after the Help window (Loot
+Splitter, Stash) stayed behind it: the base window raises itself only when it takes the focus, and a module that only
+calls `show()` never does.
+**Fit rule** (`fit_logic.lua`, pure; engine part in `screenfit.lua`). On show, and when the root changes size, a root window
+taller than the room is made lower: first to fit under the menu bar, else the whole screen (4 px margin). Phase A only
+lowers the window: anchored lists and panels follow it. Phase B, when that cuts something, also lowers the fixed scroll
+areas and the fixed panels round them, each by its share of its column. Phase C, for the windows of `F.PARTS`, lowers the
+parts that window names. Each try is judged by `F.verify` on every widget of the window, scroll contents left out: nothing
+that shows may end further under the bottom than before, no part under 48 px (or its listed floor), no two siblings that
+did not meet may meet. A try that fails is undone. Fixed controls keep their size. When the screen grows the window and
+its parts get their heights back. A module that sets its own height takes over. The phone keeps its `$mobile` rules.
+**Own lists** (`F.PARTS`, heights from the `$mobile` rules): Orb Exchange (`tradesFrame` 50), Spell Supports (`details`
+248, `runesFrame` 56), Pact (the plates and `monthLine` 16, the limits table 118, the shelf 52, the build list down to
+30), Rift Atlas (`pointsPlate` 30, `nodePanel` 150, the totals list down to 40).
+**Own layout.** Dungeons (700): its cards, banner and difficulty tiles got small only by `$mobile` style rules, so no fit
+reached it. `game_dungeons` now lays itself out for the screen (below). `TOO_TALL` of the test is empty.
+**Placement.** A window centred on the root by its style, one with no valid position, and one the fit made lower is placed
+by `C.freePosition` (`centre_logic.lua`): centred in the map panel (else the screen), then moved to the candidate that
+covers least of the menu bar, the portrait and the hotbar (`chaosMenuBar`, `chaosHud`, `chaosHotbar`), nearest the centre
+on a tie. A window taller than the room under the bar but not than the screen may cover the bar. A window the player
+dragged keeps its place.
+**Raise.** A root window raises itself when it is shown (`screenfit.lua`), so the window opened last is on top. Left as
+they are: the DPS meter panel is a child of the map panel (a HUD, under every root window; its own module), the inventory
+and VIP list are mini windows of the side panels.
+**Tests.** `fit_logic_test.lua` (targets, shares, verify, floors, the list rows). `screenfit_centre_test.lua` now lays out
+every hub window from its `.otui` tree (style chain, anchors, margins, padding, box layouts, scroll areas) on the fake
+engine: at 960 x 540 every window shows its whole frame and nothing under its bottom (Dungeons with the sizes its own
+layout sets, `OWN_LAYOUT` of the test); a window that fits keeps its height; Boss Spawns step by step and back to its height at 1280 x 720; a synthetic list window and a window of
+fixed rows; the HUD rects; the raise. `centre_logic_test.lua` has the free spot cases. Not run in a real client.
+
+**Regressions of the second UI tour** (2026-12-10, stills at 1280 x 720 and 960 x 540). Causes and fixes, each found in a
+real client (an older built client with the current overlay, Xvfb, a probe module that opens the windows):
+- **Tall windows kept their height at 960 x 540.** A scroll bar lays out its slider one event after its size changes; the
+  slider of a long list (Boss Spawns, 48 rows) read as "squeezed". Scroll bars are now judged by their own rect only.
+  The engine also lays out a parent's children one event later: after Phase B and C the widgets round the lowered parts
+  are laid out at once (`settle`), so the check sees where they end. Loot Filter, Orb Exchange, Spell Supports, Pact and
+  Rift Atlas fit now. Loot Filter has its own list (`corpseCard`, `routesCard` 246). A window still taller than the room
+  under the bar opens from the top of the screen, over the bar.
+- **Tab pages.** The fit was checked on the page shown at opening; Siege, Achievements and the Collection Log ran their
+  other pages under the bottom. A widget shown inside a fitted window (a hook on `UIWidget.onVisibilityChange`) fits the
+  window again when something new ends under its bottom edge; the window takes its height back when no fit holds.
+- **Info pages, Referral and Descent over the portrait.** At startup the root is small. Their geometry changed while hidden,
+  the open rule broke their anchors and left them at a corner, a place that then counted as valid. That rule now runs on
+  shown windows only, and a place it chose is ours to choose again (`chaosPlaced`).
+- **Top right corner, over the minimap and the mana globe.** The minimap (`minimapWindow`) and the globes (`healthOrb`,
+  `manaOrb`) were no obstacle. They are now, with weights: portrait 3, hotbar, globes and minimap 2, bar 1. When HUD must
+  be covered, a place within 1.25 of the least cover and nearer the centre wins (`C.COVER_SLACK`), not the screen edge.
+- **Atlas and Dungeons over the hotbar at 1280 x 720.** A window first tries the room between the bar and the hotbar's top
+  (`F.targets` with `hudTop`), while that room keeps `F.CLEAR_MIN` (480) rows; a short screen skips it. A window made
+  lower so stays above the hotbar (`clearBottom`).
+- **Windows behind Help, strips of Help round the front window.** A root window that opens over an older one and covers
+  half of it, at least half its size, closes the older one (`C.hides`; a message box does not). A panel of the game screen
+  shown under a root window (the DPS meter, a side or dock mini window: they cannot rise above the root) closes the root
+  window that covers 30% of it (`C.coversPanel`). The How it works card and the perf HUD are never closed and close
+  nothing. A mini window straight on the root is raised.
+- **How it works cards over the toured window.** With no room beside a window the card was centred over it. Now it stands
+  on the side with more room, against the screen edge (`HowCore.cardAside`), and sets `chaosMoved` so screenfit leaves it.
+- **Ornaments.** A window with `&chaosOrnate` is placed `&chaosOrnInset` (default 8) clear of the screen edges where it
+  fits (`info.inset`); `ChaosTheme.ornamentOverhang` draws them in where it does not.
+**Tests** (each fails on the code before): `screenfit_centre_test.lua` adds a long list with a scroll bar slider, a window
+whose geometry changes while hidden on a small root, a window with room between the minimap, globes, portrait and hotbar,
+a tab page shown after the fit, Help closed by a window over it (not by a dialog or the card) and by a panel opened under
+it, every hub window at 1280 x 720 above the hotbar when it was made lower; `centre_logic_test.lua` the weights, the
+slack, the ornament inset, the top of the screen for a window taller than it, `C.hides` and `C.coversPanel`;
+`fit_logic_test.lua` the room above the hotbar; `game_howitworks/howcore_test.lua` and `howitworks_test.lua` the card aside.
+
+**Third review of the UI tour** (2026-12-10, stills of `ui-tour` at 1280 x 720 and 960 x 540). Checked by the tests only:
+no built client binary was at hand for a real run.
+- **Wide windows over the plate.** Pets, Transmog, Cosmetics (`wardrobeWindow` 960 x 640), the Forge, Salvage, the Recipe
+  Cube (`craftingWindow` 960 x 600), Market (900 x 600), the Tower (960 x 600), Item Finder, Professions (820 x 580) and
+  Help (960 x 620) were made as tall as the room under the menu bar (about 545 rows). A window wider than the room
+  between the plate and the minimap (264..921 at 1280 x 720) and that tall fits nowhere clear of the plate, so the
+  cheapest place covered the plate's bars and level badge. Now `F.clearTop(width, rootWidth, plate, minimap)` names the
+  plate's bottom for such a window and `F.targets` tries the room between the plate and the hotbar first (5th argument,
+  `F.CLEAR_MIN` 460 rows); `C.openPosition` opens a window so made between them (`clearTop`). The top of that room is the
+  hotbar or a globe, whichever stands higher. `screenfit.lua` exports `hudRects(extra)` (the HUD pieces with weights and
+  ids) for other modules. The Ember Atlas got its own list (`F.PARTS`, as the Rift Atlas). Left over the plate's lower edge,
+  their fixed rows cannot give enough (named `UNDER_PLATE_NO` in the test): Professions (four profession rows and the
+  gather list), Loot Filter, Spell Supports, Community, Dungeons, Rift Atlas. A window 960 wide still covers about 35 px of
+  the minimap's left edge (no place beside it).
+- **How it works card.** It stood against the screen edge over the minimap, Next Goals and the chat, half behind the window
+  it explains, its title cut. `HowCore.cardPlace` (pure) chooses: a column or band beside the window free of the HUD
+  (`hudRects` plus `goalsTracker` and `gameBottomPanel`), first at full size, then smaller (at least 240 x 160); else a
+  small card over the window's own bottom right corner; else beside it where it covers the least weighted HUD. Never over
+  the window, never off the screen. The card is placed by the window the "?" belongs to (a row climbs to it), takes the
+  short title and hides its check box when narrow, is raised once more after the event that opened it and again when the
+  window it explains takes the focus. Its background is `surface.base` (`#161310`), opacity 1.
+- **Connection label over the portrait** (phone). The base client's "Low lag (N ms)" label: `game_chaoshud` finds it by its
+  text (`LagSpot.isLagText`, any language: "(N ms)" at the end), never inside a window, and every 3 s while online moves
+  it (or its small box) right of the plate, level with its top, else with its bottom, else under it, the first spot clear
+  of the HUD (`lagspot.lua`, `lagspot_test.lua`). A label clear of the HUD is left where it is.
+**Tests.** `fit_logic_test.lua` (`F.clearTop`, the room under the plate), `centre_logic_test.lua` (`clearTop`),
+`screenfit_centre_test.lua` (the plate 12,12 248 x 84 and a 355 x 195 minimap as in the stills, every hub window too
+wide for the room beside the plate fitted between the plate and the hotbar, the eight windows above at 1280 x 720 clear
+of the plate and hotbar and, when they can, the minimap; Boss Spawns under the plate), `howcore_test.lua` (5392 checks:
+the stills' cases at both sizes and a sweep of sizes and places), `howitworks_test.lua` (corner card, a row's "?", the HUD
+asked of screenfit, full size beside), `game_chaoshud/lagspot_test.lua`.
+
+**Dungeons on a short screen** (`game_dungeons`). The window is 960 x 700; at 960 x 540 and at 1280 x 720 its queue bar
+and Join ran under the screen edge. `DungeonsView.layoutFor(rootHeight, barBottom)` picks the largest of three layouts
+that fits under the menu bar with the 4 px margins: `full` (700, the `.otui` as written), `medium` (670: banner 52, no
+"Difficulty" heading; 1280 x 720) and `short` (940 x 492: the rail 124 with cards 156 x 104, a 50 px slice of the
+picture, the phone's card fade 28 and boss 44, no party line; banner 40, no header chips, tiles 88 without the icon and
+the text under the name, 4 px margins, the phone's 40 px queue bar; 960 x 540). `dungeons.lua` `fitScreen` sets it from
+Lua (`windowOps`, `tileOps`, `cardOps`) before the window shows and on a resize of the root while it shows (before the
+screenfit hook's queued fit); going back to `full` puts the `.otui` sizes back. The card rail is rebuilt with the
+layout's card size, so `fitCardWidth` and `artClip` work on the smaller slice as before. A phone keeps its `$mobile`
+rules. Tests: `dungeonsview_test.lua` (the choice, `full` against the `.otui`, every card line and tile text inside its
+box), `dungeons_widgets_test.lua` (540, 720 and 900 tall on the fake engine), `screenfit_centre_test.lua`.
+
+**Pact limits table** (`game_pact`). Seven rows of 20 (`pact_config.lua` order) did not fit the 124 px box: Character
+slots was cut at every screen size. The box is 146 (phone 118, rows of 16). When the window fit of a short screen lowers
+it (`F.PARTS` 118), `pact.lua` sets the rows to what the box holds, 20 down to 16, cells 18 down to 16
+(`PactView.limitRowHeight`). `pactview_test.lua` reads the row count from the server config and the box from the `.otui`.
+
 ### Close X (O572)
 
 Owner 2026-11-14: "coloque um X pra fechar a janela da forge". The skin had no close X widget: windows close by a Close or
@@ -10661,6 +10783,75 @@ Workflow for a change: run `ui-tour.yml` on main (before) and again on the branc
 download both artifacts, then `python3 -I tools/ci/ui_compare.py ui-tour-before ui-tour-after compare/`.
 
 
+### Fixes from the tour stills of 2026-12-10
+
+- `game_crafting` Salvage: a shard recipe's cost is `1k Ember Shards` (`recipeview.lua` `shortCount`: whole thousands as `Nk`; the
+  tooltip keeps the whole number); `1,000 Ember Shards` did not fit the cell.
+- `game_cosmetics`: the list is 250 px (phone 220) and a row of another class line says `Warrior line only` (`%s only`, pt-BR
+  `Só %s`), so the sub lines fit; the row in use has no `*` after its name (its sub line says In use). `game_townportal`: the
+  style in use reads `Waygate  (in use)` instead of `Waygate  *`.
+- `game_groupqueue`: the arena modes are framed kit buttons (the one picked is the accent button); a mode the party size cannot
+  play is muted `#9b8c77`, not the tab's disabled `#5e5348`.
+- `game_pets`: the list draws each look at its own size, centred (`fixed-creature-size`, `setOldScaling`, `setCenter`, as
+  `game_lootfilter`), so a 1x1 pet is no longer shrunk into a speck; a pet not owned is at 0.6 opacity.
+- `game_siege`: `siegemath.lua` `guildLines` builds the guild box; the server's reason for a character with no guild is the same
+  sentence as the first line and is left out.
+- `client_chaos_login`: no monster name tag in the living scene; the splash words pulse 0.76-1.0 (was 0.24-1.0) over a soft dark
+  pool (`chaosPressShade`, the scene's logo shade picture) that reaches down past the status line and the spinner; the status line
+  is `#f0e4d0` on the splash. `client_chaos_charselect`: the key hint is 11 px on a dark plate.
+- Not changed: the Infinity Tower's "First clear..." and "Fl" were under the How it works card that opened over the window in
+  that still (the 960 x 540 still shows both whole); the Scorched Marches' "Closed test mode is off" line is sent only to a
+  tester character (`pvpzone_core.lua` `entryRefusal`, `testerClosedOff` is set by `Chaos.isTester`), and the tour plays a tester.
+
+### Cut texts and missing close X of the tour stills (2026-12-10)
+
+The 960 x 540 and 1280 x 720 stills of a real Linux client showed these; each is fixed at its cause.
+
+- **Auto Seller** (`game_pouches` `autoseller.otui`): the check box sentence was cut at "...from my ki" in the card's 334 px
+  text room of the 780 px Loot window. The box reads "Also sell my list's items as they drop" (pt-BR "Vender também os
+  itens da lista ao caírem"); the whole sentence is its tooltip.
+- **Map overlay strip** (`game_mapoverlay`): the hint line of the 300 px strip was cut at "Shift+mi". It reads
+  "Shift+wheel: zoom  Ctrl+wheel: opacity"; the strip's tooltip names every control, pan too. The pt-BR "Panned" line
+  was shortened the same way ("Deslocado - Centralizar ou Home volta").
+- **Help search** (`game_helpsearch`): `where` had a fixed 220 px and, right-aligned, lost its start ("rel 10+ |
+  Character > Passive Tree"). It is as wide as its text now (`text-horizontal-auto-resize`), the title takes the rest.
+- **Report Player** (`game_antibot`) and **Report a Bug** (`game_bugreport`, base patch 0244): the title's X socket was
+  empty. Both have the kit X (`ChaosKitCloseButton`) besides Cancel and Escape (`gen_ui_kit_test.py`
+  `BATCH9_FORM_DIALOGS`, `test_oldwindows_tokens`).
+- **House page** (`game_chaosinfo`): the Buyer field showed its hint as placeholder, cut ("The character that ...").
+  A text field has a short `placeholder` ("Name") now and keeps the hint as its tooltip (`chaosinfoview_test.lua`).
+- **Transmog equipment rail** (`game_transmog`): "Wands and Rods, own look" was cut. The sub-line is the kind alone
+  while the item shows its own look (the detail says so), "Look: X" otherwise; name and sub-line are cut with "..." to
+  the rail by `ChaosTheme.fitText` (`client_chaos_theme`: `ChaosTheme.elide`, never inside a UTF-8 letter, cut again
+  when the width changes; `chaos_theme_test.lua`), the row's tooltip has both lines whole.
+- **Leaderboard podium** (`game_leaderboard`): an open place showed a bare "1 -". It shows its place in the muted colour
+  and one line "No one yet" ("Ninguém ainda") in the middle (`ClassPick.podiumCard`, `classpick_test.lua`).
+- **Rule:** `client/tools/check_text_fit.py` `UI_TEXTS` measures the shortened texts in their bitmap font against their
+  room, English and pt-BR; `help_rows` holds the widest Help route (highest level, longest menu path) beside the longest
+  title inside the phone row.
+
+### Fixes from the UI tour stills (2026-12-10)
+
+- **game_dpsmeter**: the meter lives on the game root panel (the HUD layer of the Next Goals tracker), so `raise()` puts it on
+  top; its default spot keeps clear of the tracker (`DpsMath.freeSpot`: right of it, else under it).
+- **game_howitworks**: in a kit window the "?" stands left of the kit X (`closeX`) on its line, 4 px clear (`HowCore.CLOSE_GAP`);
+  a goal row's "?" stands left of its go button (the Next Goals page sets the title and why lines short of it,
+  `GoalsView.helpMargin`). A card that fits beside neither side of a wide window is centred, not left where an earlier card
+  stood (it kept x 380 of a 1280 screen at 960 x 540, half behind the Rewards window).
+- **game_chaosdock**: the dock frame is sliced as the kit window (`image-border` 41 / 41 / 34 / 22, phone 49 / 49 / 42 / 22);
+  a 3 px side border tiled the top sockets over the title. The title clears the top left socket. `chaosdock_test.lua` holds both.
+- **game_hunt**: the two number columns take the panel's width (`HuntMath.statCellWidth`); 304 was a pixel too wide, so the
+  grid fell to one column of 14 rows under the list tabs.
+- **game_bossspawns**: the boss portrait scales to its 34 px cell (`fixed-creature-size: false`) and is clipped to it.
+- **game_achievements**: the recent unlocks line keeps the names that fit and ends in "+N more" (`AchievementsView.recentLine`),
+  the whole list in its tooltip.
+- **game_dungeons**: when the cards nearly fit the rail (down to 85 %), they narrow so every group shows at once
+  (`DungeonsView.fitCardWidth`); the art is cut from the middle of the card's clip (`artClip`), never squeezed.
+- **game_passivetree**: the Zoom pair stands between the search bar and the plan bar when it fits there, else above them
+  (`TreeToolbar.zoomPlace`); "Current bonuses" shows a line when the tree has no node yet.
+- **game_goals**: the Main Quest steps show kit glyphs (check box on / off, side chevron for the open step,
+  `GoalsView.mqStepMark`) instead of "[x]", "[>]", "[ ]".
+
 ## Right panel edge button (2026-12-08)
 
 Owner 2026-12-08: "coloque um botão no lado direito pra mostrar a barra quando ela estiver escondida", "faça a barra
@@ -10762,3 +10953,73 @@ Owner 2026-12-09 (pt-BR): "adicione também ícones de debuffs embaixo das barra
   `debufficons.lua` on a fake engine (hello, icons only on a message, a row reused, no widget made by the tick, the tick
   stops, the monster bar row and its tooltip, option off). Not run in a client.
 
+
+## UI tour fixes (2026-12-10)
+
+Defects seen in the UI tour stills (1280 x 720 and 960 x 540 of a real Linux client), each fixed in its module:
+
+- **game_bank:** the two balances had no height of their own: the 14 px heading was clipped to its lower half. They have 22 px now. The
+  coin was the gold item's own sprite (one coin, a dot at 24 px); it is the shop's 9 x 9 coin picture at 2x (3x on `$mobile`).
+- **game_embercache:** a milestone reward of five items ran past the card. The reward wraps to two lines (card 66 px, 74 on `$mobile`),
+  the whole text in the card's tooltip.
+- **game_bestiary:** the header count ran left under the Nemesis and Album tabs. It is two lines right of the tabs ("Known 0 / 1589,
+  0 completed (0%)", "Points 0   Rank: Novice"). The level and kill columns of a row are 48 and 50 px, so a name of about 24 letters fits.
+- **game_weeklychest:** the head said "0 of 4" (the chest's need) over six activities. It counts the open activities and names the goal:
+  "0 of 6 activities done, the chest opens at 4", then "the bonus roll at 6", then "done this week" (`weeklyview.lua`, test).
+- **DAT Offset Studio:** an Admin entry (Staff tab, staff only, in game); it left the players' Developer tab.
+- **game_candlemarks:** the counter right of the menu bar shows the balance alone ("16 Tokens"); the long line and the reason are its
+  tooltip (`V.counterShort`, `V.counterTips`, test). On a phone it sits under the bar's left end, as the minimap covers its right.
+- **game_chaosnotify:** 24 px under the text for the timer bar (was 18) and the text label clips to its height
+  (`ChaosNotifyView.TEXT_BOTTOM`, test).
+- **game_riftatlas:** a dark plate (`noteBack`, phantom) under the reward note and the hint of the map.
+- **game_codex:** the filter combo boxes share the bar by their longest option (`CodexView.filterWidths`, test); "Any item level" ran
+  under the chevron.
+- **game_collectionlog:** the pity count is 52 px (66 on `$mobile`), the label of the row its tooltip.
+
+### Second run of the tour stills (2026-12-10, 960 x 540)
+
+- **game_helper:** `client_chaos_screenfit` makes the window 480 high under the menu bar, and the Healing tab lost its
+  Auto haste row under the status line (the tabs were fixed panels that filled the content). The six tab panels sit in a
+  scroll area now (`contentScroll` with `contentScrollBar`); `fitTab` in `helper.lua` makes the shown tab as tall as its
+  rows (laid out from a height of 1, so a part that fills the tab holds no old height) and shows the bar only when the tab
+  is taller than its view. Rules in `helper_layout.lua` (`helper_layout_test.lua`, which also holds the tab panels inside
+  the scroll area). The Support panel (`game_helpersupport`) stacks its status line and buttons under the rows.
+- **game_embercache:** the milestone box was 174 px for three rows of 66 + 6: the third row ran under "Daily Sparks this
+  week". The box is 206 (230 on `$mobile`), rows 4 px apart; `cacheview_test.lua` reads both from `embercache.otui`.
+- **game_charms:** the Cells list is a scroll list with its bar (`unlocksScroll`), like Totals; at 960 x 540 the last unlock
+  line ran past the frame. `charmsview_test.lua` holds both lists as scroll lists.
+- **Window ornaments (`client_chaos_theme`):** a window placed flush with a screen edge (DAT Offset Studio on the right of
+  a 960 x 540 screen) had its corner gems cut. A corner piece sticks out only as far as the screen allows
+  (`ChaosTheme.ornamentOverhang`, `chaos_theme_test.lua`); the window keeps its place.
+- **game_passivetree:** a wrapped Info & Bonuses line grows a frame after the list set its scroll range, so the last line
+  was half cut. Each line lays the list out again when its height changes (`calculateStats`).
+
+### Third run of the tour stills (2026-12-10)
+
+Why the second run's fixes did not show: the tour's "mobile" view is a desktop window of 960 x 540, and `$mobile` rules
+apply only on a phone (`g_app.isMobile`). So every fix that leaned on a `$mobile` size never ran there. The sizes are
+picked at runtime now from the room the screen leaves: `ChaosTheme.windowRoom` / `ChaosTheme.screenRoom`
+(`client_chaos_theme`, the same rule as `client_chaos_screenfit` `F.targets`, held equal by `chaos_theme_test.lua`;
+nil on a phone, so a phone keeps the style and its `$mobile` rules).
+
+- **game_helper:** the scroll fix worked, but Auto haste sat under the fold of a view of about 330. A view lower than the
+  full Healing stack (376) takes `HelperLayout.HEAL_COMPACT` (headings 16, rows 34 / 26, the potion hint in the Potions
+  heading's tooltip; 326 high). `helper_layout_test.lua`.
+- **game_helperrotation (onboarding tip):** with no room above the window (screenfit puts it under the menu bar) the tip
+  went below it: over the hotbar at 1280 x 720, on the frame at 960 x 540. It sits in the window's footer now, right of
+  the status text, when it fits there (`ChaosHelperOnboarding.footPlace`, `onboarding_test.lua`).
+- **game_passivetree:** Info & Bonuses is as tall as its lines up to the search bar (`TreeToolbar.statsHeight`,
+  `fitStats` in `passivetree.lua`, `toolbarview_test.lua`); its last line was cut at both sizes.
+- **game_lootfilter:** a room under 560 takes the short Filter page (`LootFilterLogic.shortLayout`): the Presets heading
+  beside its buttons, no preset caption, the Loot Bag button on the code row, the saved note in the Preview heading's
+  tooltip, smaller gaps. `lootfilter_test.lua`.
+- **game_achievements, game_collectionlog:** the category list and the pity list are scroll areas with their bars. Their
+  plain boxes ran past their frames, so screenfit could not make the Rewards window lower and it ran off the screen.
+- **game_spellsupports:** layouts by room (`SupportsText.layoutFor`: full 616, medium 556, short 460 with the phone's
+  sockets) set from Lua with the window's height. Screenfit no longer squashes the socket panel, which cut the third
+  socket and put the runes title over it. `supportstext_test.lua`.
+- **game_mapmarkers:** a short screen gives Map Settings two columns of categories in a 600 wide window
+  (`MapMarkerMath.settingsGrid`, `markermath_test.lua`), so it fits with its frame.
+- **client_chaos_login:** the server box is centred on its caption. The base style's `$on: margin-top: 0` took back the
+  top margin each time the panel was switched on, so the box sat cut at the top edge. `loginbar_test.lua`.
+- Not fixed here: at 1280 x 720 the How it works card of `game_howitworks` lies at y 0 over the passive tree's toolbar.

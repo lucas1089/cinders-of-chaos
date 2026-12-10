@@ -78,8 +78,108 @@ function C.usableArea(root, barBottom)
   return { x = root.x, y = top, width = root.width, height = root.y + root.height - top }
 end
 
+-- the HUD the window should not cover where room allows (the menu bar, the portrait with the health and mana bars, the
+-- hotbar with its globes, the minimap): obstacles = list of rects. GAP: the room kept between a window and a HUD piece.
+-- A rect may carry `weight` (default 1): what covering a pixel of it costs (screenfit.lua HUD: the portrait with its
+-- bars most, then the hotbar, the globes and the minimap; UI tour 2026-12-10: windows pushed right covered the whole
+-- minimap and the top of the mana globe, which were no obstacle).
+C.GAP = 4
+C.COVER_SLACK = 1.25    -- a place within this factor of the least cover counts as the least (nearest the centre wins)
+
+local function overlapArea(x, y, w, h, o)
+  local ox = math.min(x + w, o.x + o.width) - math.max(x, o.x)
+  local oy = math.min(y + h, o.y + o.height) - math.max(y, o.y)
+  if ox <= 0 or oy <= 0 then return 0 end
+  return ox * oy * (tonumber(o.weight) or 1)
+end
+
+local function clampAxis(p, size, start, extent)
+  if size >= extent then return start end
+  return math.max(start, math.min(start + extent - size, p))
+end
+
+-- the place of a window of `size` in `bounds`: centred in `area` (or in bounds on an axis where it does not fit the
+-- area), then moved the least to cover no obstacle; when every place covers one, the place that covers the least.
+-- A window that does not fit bounds on an axis starts at its edge there (the title in view).
+function C.freePosition(size, area, bounds, obstacles)
+  local w, h = size.width, size.height
+  local cx = w <= area.width and C.centreAxis(w, area.x, area.width) or C.centreAxis(w, bounds.x, bounds.width)
+  local cy = h <= area.height and C.centreAxis(h, area.y, area.height) or C.centreAxis(h, bounds.y, bounds.height)
+  cx, cy = clampAxis(cx, w, bounds.x, bounds.width), clampAxis(cy, h, bounds.y, bounds.height)
+  local list = {}
+  for _, o in ipairs(obstacles or {}) do
+    if rectOk(o) then list[#list + 1] = o end
+  end
+  if #list == 0 then return { x = cx, y = cy } end
+  local xs, ys = { cx }, { cy }
+  for _, o in ipairs(list) do
+    xs[#xs + 1] = clampAxis(o.x - w - C.GAP, w, bounds.x, bounds.width)
+    xs[#xs + 1] = clampAxis(o.x + o.width + C.GAP, w, bounds.x, bounds.width)
+    ys[#ys + 1] = clampAxis(o.y - h - C.GAP, h, bounds.y, bounds.height)
+    ys[#ys + 1] = clampAxis(o.y + o.height + C.GAP, h, bounds.y, bounds.height)
+  end
+  local cands, least = {}, nil
+  for _, x in ipairs(xs) do
+    for _, y in ipairs(ys) do
+      local cover = 0
+      for _, o in ipairs(list) do cover = cover + overlapArea(x, y, w, h, o) end
+      cands[#cands + 1] = { x = x, y = y, cover = cover, dist = (x - cx) * (x - cx) + (y - cy) * (y - cy) }
+      if not least or cover < least then least = cover end
+    end
+  end
+  -- when some HUD must be covered, a place that covers little more than the least and is nearer the centre wins: a wide
+  -- window pushed to the screen's edge for a few rows less (UI tour 2026-12-10) reads as misplaced
+  local limit = least * C.COVER_SLACK
+  local best
+  for _, c in ipairs(cands) do
+    if c.cover <= limit and (not best or c.dist < best.dist or (c.dist == best.dist and c.cover < best.cover)) then best = c end
+  end
+  return { x = best.x, y = best.y }
+end
+
+-- a window that opens over an older one closes it when it hides most of it and is not much smaller: a strip of the
+-- older window round the new one only confuses (C.HIDE_SHARE of the older one covered, the new one at least
+-- C.HIDE_SIZE of its area: a message box over a window leaves it open)
+C.HIDE_SHARE = 0.5
+C.HIDE_SIZE = 0.5
+local function rectArea(r) return math.max(0, r.width) * math.max(0, r.height) end
+local function plainOverlap(a, b)
+  local ox = math.min(a.x + a.width, b.x + b.width) - math.max(a.x, b.x)
+  local oy = math.min(a.y + a.height, b.y + b.height) - math.max(a.y, b.y)
+  if ox <= 0 or oy <= 0 then return 0 end
+  return ox * oy
+end
+function C.hides(new, old)
+  if not (rectOk(new) and rectOk(old)) then return false end
+  local a = rectArea(old)
+  return plainOverlap(new, old) >= C.HIDE_SHARE * a and rectArea(new) >= C.HIDE_SIZE * a
+end
+
+-- a panel of the game screen the player opens (it cannot be raised over the root's windows): a root window that covers
+-- C.PANEL_SHARE of it is closed
+C.PANEL_SHARE = 0.3
+function C.coversPanel(win, panel)
+  if not (rectOk(win) and rectOk(panel)) then return false end
+  return plainOverlap(win, panel) >= C.PANEL_SHARE * rectArea(panel)
+end
+
+-- the place `anchors.centerIn: parent` gives a window on the root: the style's default, nobody chose it
+function C.atRootCentre(pos, size, root)
+  if not (pos and num(pos.x) and num(pos.y) and rectOk(root) and size and num(size.width) and num(size.height)) then
+    return false
+  end
+  local x = root.x + math.floor((root.width - size.width) / 2)
+  local y = root.y + math.floor((root.height - size.height) / 2)
+  return math.abs(pos.x - x) <= 1 and math.abs(pos.y - y) <= 1
+end
+
 -- one window as it opens. info = { pos = {x, y}, size = {width, height}, moved = true when the player dragged it,
--- root = rect, barBottom = number or nil, map = rect or nil }. Returns the position to move it to, or nil to leave it.
+-- root = rect, barBottom = number or nil, map = rect or nil, obstacles = list of rects or nil, replace = true when the
+-- screenfit rule made the window lower (its place is ours to choose again), inset = the corner ornaments' overhang,
+-- clearBottom = the lowest bottom edge of a window made lower to clear the hotbar, clearTop = the highest top edge of
+-- one made lower to stand under the character plate }. Returns the position to move it to, or nil
+-- to leave it. A window with no valid position, at the root's centre (the style's centerIn) or made lower by the fit is
+-- placed: centred in the game screen below the menu bar, clear of the HUD where room allows.
 function C.openPosition(info)
   if not info or info.moved then return nil end
   local size = info.size
@@ -88,12 +188,34 @@ function C.openPosition(info)
   if not bounds then return nil end
   -- a window that fills the screen (anchors.fill, a phone's full screen window) has nothing to centre
   if math.abs(size.width - info.root.width) <= C.EDGE and math.abs(size.height - info.root.height) <= C.EDGE then return nil end
-  if C.validPosition(info.pos, size, bounds) then return nil end
-  local area = C.centreArea(bounds, info.map)
-  local p = C.centre(size, area)
-  -- a window wider or taller than the map panel but not than the screen stays on the screen
-  if size.width < bounds.width then p.x = math.max(bounds.x, math.min(bounds.x + bounds.width - size.width, p.x)) else p.x = bounds.x end
-  if size.height < bounds.height then p.y = math.max(bounds.y, math.min(bounds.y + bounds.height - size.height, p.y)) else p.y = bounds.y end
+  local valid = C.validPosition(info.pos, size, bounds)
+  if valid and not info.replace and not C.atRootCentre(info.pos, size, info.root) then return nil end
+  -- taller than the room under the bar: the whole frame on the screen beats the bar; taller than the screen too: from
+  -- the top of the screen, so the least of its bottom is lost (it opened under the bar and lost 50 px more, UI tour)
+  if size.height > bounds.height then
+    bounds = { x = bounds.x, y = info.root.y, width = bounds.width, height = info.root.height }
+  end
+  -- a window made lower to clear the hotbar keeps above it (clearBottom: the hotbar's top less a margin)
+  local cb = tonumber(info.clearBottom)
+  if cb and cb > bounds.y and size.height <= cb - bounds.y then
+    bounds = { x = bounds.x, y = bounds.y, width = bounds.width, height = cb - bounds.y }
+    -- made lower to stand under the character plate too (clearTop: the plate's bottom plus a margin, fit_logic F.clearTop)
+    local ct = tonumber(info.clearTop)
+    if ct and ct > bounds.y and size.height <= cb - ct then
+      bounds = { x = bounds.x, y = ct, width = bounds.width, height = cb - ct }
+    end
+  end
+  -- a window whose corner ornaments stand out of its frame (client_chaos_theme &chaosOrnate, &chaosOrnInset) keeps them
+  -- on the screen: the area is smaller by the overhang on each side where the window still fits
+  local inset = tonumber(info.inset) or 0
+  if inset > 0 then
+    local b = bounds
+    if size.width + 2 * inset <= b.width then b = { x = b.x + inset, y = b.y, width = b.width - 2 * inset, height = b.height } end
+    if size.height + 2 * inset <= b.height then b = { x = b.x, y = b.y + inset, width = b.width, height = b.height - 2 * inset } end
+    bounds = b
+  end
+  local p = C.freePosition(size, C.centreArea(bounds, info.map), bounds, info.obstacles)
+  if valid and info.pos.x == p.x and info.pos.y == p.y then return nil end
   return p
 end
 

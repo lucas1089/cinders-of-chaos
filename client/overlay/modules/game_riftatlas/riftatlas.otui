@@ -271,6 +271,23 @@ ChaosKitMainWindow
     $mobile:
       width: 88
 
+  // a dark plate under the reward note and the hint: the note was drawn over the nodes and the nebula and hard to read
+  // (UI tour 2026-12-10); phantom, so a drag on it still moves the map
+  UIWidget
+    id: noteBack
+    anchors.left: mapFrame.left
+    anchors.right: mapFrame.right
+    anchors.top: rewardNote.top
+    anchors.bottom: mapFrame.bottom
+    margin-left: 3
+    margin-right: 3
+    margin-bottom: 3
+    margin-top: -6
+    background-color: #0c0a08
+    border-width-top: 1
+    border-color-top: #2f2821
+    phantom: true
+
   ChaosKitLabelSecondary
     id: rewardNote
     anchors.left: mapFrame.left

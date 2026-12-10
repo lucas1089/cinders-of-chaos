@@ -164,7 +164,8 @@ function CL.subText(r)
   if r.collection then
     return (r.kindName or r.kind or '') .. (r.owned and ' - Unlocked' or (' - ' .. (r.how or 'Locked')))
   end
-  if r.otherLine then return tr('%s - not your class', tostring(r.lineName or 'Another line')) end
+  -- short, so the narrow list holds it ('Warrior line - not your class' was cut, UI tour 2026-12-10)
+  if r.otherLine then return tr('%s only', tostring(r.lineName or 'Another line')) end
   if r.id == 0 then return r.selected and tr('In use') or 'Default' end
   if r.selected then return tr('In use') end
   if r.owned then return 'Unlocked' end

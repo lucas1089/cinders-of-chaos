@@ -61,6 +61,7 @@ end
 -- the card keeps left of the side dock (game_chaosdock, O732) while the dock is open; centred otherwise
 local placed = false
 local naturalWidth = nil -- the card's own width (it narrows to the room left of a wide dock)
+local naturalHeight      -- the card's own height (it gets lower beside a low window, placeBeside)
 local function place()
   if not alive(window) then return end
   local dockModule = rawget(_G, 'modules') and modules.game_chaosdock
@@ -72,6 +73,7 @@ local function place()
   if not parent then return end
   local pr = parent:getRect()
   naturalWidth = naturalWidth or window:getWidth()
+  if naturalHeight and window:getHeight() ~= naturalHeight then window:setHeight(naturalHeight) end
   local x, width = H.cardFit(pr.x, pr.width, naturalWidth, cover)
   local y = math.max(pr.y, pr.y + math.floor((pr.height - window:getHeight()) / 2))
   window:breakAnchors()
@@ -81,32 +83,105 @@ local function place()
 end
 
 -- the dock calls this when the width it covers changes (it widens for a window after the card opened)
+local placeBeside, cardTarget -- the card's placing beside a window, the window it explains
 function reposition()
-  if alive(window) and window:isVisible() then pcall(place) end
+  if alive(window) and window:isVisible() then
+    pcall(place)
+    if placeBeside and cardTarget then pcall(placeBeside, cardTarget) end
+  end
 end
 
 local besidePlaced = false -- the card stands beside a window (its anchors broken): centre it by hand next time
+local cardTitle = nil      -- the card's own title (the window's title bar takes the short form when narrow)
 
--- the card beside the window it explains, when there is room (HowCore.cardBeside); else centred in its parent
-local function placeBeside(target)
+-- the HUD the card keeps clear of: the pieces client_chaos_screenfit weighs (menu bar, plate, hotbar, globes, minimap) and
+-- the Next Goals tracker and the chat of the game screen (UI tour 2026-12-10: the card stood over the minimap, over Next
+-- Goals and the chat, and the panels of the game screen drew over it)
+local HUD_EXTRA = { { id = 'goalsTracker', weight = 2 }, { id = 'gameBottomPanel', weight = 2 } }
+local function hudRects()
+  local m = rawget(_G, 'modules') and modules.client_chaos_screenfit
+  local fn = m and m.hudRects
+  if type(fn) ~= 'function' then return {} end
+  local ok, list = pcall(fn, HUD_EXTRA)
+  return ok and type(list) == 'table' and list or {}
+end
+
+local function dockCover()
+  local dockModule = rawget(_G, 'modules') and modules.game_chaosdock
+  local dock = (dockModule and rawget(dockModule, 'ChaosDock')) or rawget(_G, 'ChaosDock')
+  local ok, cover = pcall(function() return dock and dock.coverRight and dock.coverRight() or 0 end)
+  return ok and tonumber(cover) or 0
+end
+
+-- the window a "?" of a row or of a page belongs to: up the parents to the card's parent, or to the panel that fills the
+-- screen (the game screen's root panel holds Next Goals and the chat: the row's own panel, not the whole screen)
+local function ownWindow(target, parent)
+  local pr = parent:getRect()
+  while alive(target) do
+    local up = target:getParent()
+    if not up or up == parent then break end
+    local r = up:getRect()
+    if r.width >= 0.9 * pr.width and r.height >= 0.9 * pr.height then break end
+    target = up
+  end
+  return target
+end
+
+local function setTitle(narrow)
+  if not cardTitle then return end
+  window:setText(narrow and cardTitle or (tr('How it works') .. ': ' .. cardTitle))
+end
+
+local function setBox(on)
+  local box = window:getChildById('autoBox')
+  if box and box.setVisible then box:setVisible(on) end
+end
+
+-- the card where it hides neither the window it explains nor the HUD (HowCore.cardPlace): beside the window in free
+-- room, smaller where the room is small, over the window's own bottom right corner when no side has room
+placeBeside = function(target)
   local parent = window:getParent()
   if not parent then return end
   local pr = parent:getRect()
-  local x, y
-  -- the window itself: a "?" of a row or of a page names a widget inside it
-  while alive(target) and target:getParent() and target:getParent() ~= parent do target = target:getParent() end
+  naturalWidth = naturalWidth or window:getWidth()
+  naturalHeight = naturalHeight or window:getHeight()
+  target = alive(target) and ownWindow(target, parent) or nil
   local okv, shown = pcall(function() return target and target:isVisible() end)
-  if alive(target) and okv and shown and target ~= window then
-    local dockModule = rawget(_G, 'modules') and modules.game_chaosdock
-    local dock = (dockModule and rawget(dockModule, 'ChaosDock')) or rawget(_G, 'ChaosDock')
-    local ok, cover = pcall(function() return dock and dock.coverRight and dock.coverRight() or 0 end)
-    x, y = H.cardBeside(target:getRect(), window:getWidth(), window:getHeight(), pr, ok and tonumber(cover) or 0)
+  local beside = alive(target) and okv and shown and target ~= window
+  cardTarget = beside and target or nil
+  if beside then
+    local p = H.cardPlace(target:getRect(), naturalWidth, naturalHeight, pr, dockCover(), hudRects())
+    if p then
+      window:breakAnchors()
+      if window:getWidth() ~= p.width then window:setWidth(p.width) end
+      if window:getHeight() ~= p.height then window:setHeight(p.height) end
+      window:setPosition({ x = p.x, y = p.y })
+      -- a small card: the short title and no check box (it stood over the All cards button)
+      local narrow = p.width < naturalWidth
+      setTitle(narrow)
+      setBox(not narrow)
+      besidePlaced = true
+      window.chaosMoved = true   -- client_chaos_screenfit: its place is chosen, never centred over the window again
+      -- the window it explains raised over the card (a click in it) brings the card back on top
+      if not target.howCardHook and rawget(_G, 'connect') then
+        target.howCardHook = true
+        connect(target, { onFocusChange = function(self, focused)
+          if focused and cardTarget == self and alive(window) and window:isVisible() then
+            local later = rawget(_G, 'addEvent')
+            if later then later(function() if alive(window) then window:raise() end end) else window:raise() end
+          end
+        end })
+      end
+      return
+    end
   end
-  if x then
-    window:breakAnchors()
-    window:setPosition({ x = x, y = y })
-    besidePlaced = true
-  elseif besidePlaced and not placed then
+  setTitle(false)
+  setBox(true)
+  if window:getHeight() ~= naturalHeight then window:setHeight(naturalHeight) end
+  if besidePlaced and not placed then
+    window.chaosMoved = nil
+    -- no window to stand beside: centred, never where an earlier card stood
+    if window:getWidth() ~= naturalWidth then window:setWidth(naturalWidth) end
     window:breakAnchors()
     window:setPosition({ x = pr.x + math.floor((pr.width - window:getWidth()) / 2),
       y = pr.y + math.max(0, math.floor((pr.height - window:getHeight()) / 2)) })
@@ -116,7 +191,8 @@ end
 
 local function draw(card, target)
   lastKey = card.key
-  window:setText(tr('How it works') .. ': ' .. H.title(card, lang(), convert))
+  cardTitle = H.title(card, lang(), convert)
+  window:setText(tr('How it works') .. ': ' .. cardTitle)
   local list = window:getChildById('list')
   list:destroyChildren()
   LABELS = headings()
@@ -128,9 +204,14 @@ local function draw(card, target)
   end
   window:show()
   pcall(place)
-  pcall(placeBeside, target)
+  local ok, err = pcall(placeBeside, target)
+  if not ok then g_logger.warning('[howitworks] place: ' .. tostring(err)) end
+  -- in front of every window, the one it explains too (the card stood behind it, UI tour 2026-12-10); once more after
+  -- the event that opened it, which may raise the window it explains
   window:raise()
   window:focus()
+  local later = rawget(_G, 'addEvent')
+  if later then later(function() if alive(window) and window:isVisible() then window:raise() end end) end
 end
 
 local function showCard(card, target)
@@ -228,6 +309,18 @@ function attach(target, key, moduleName)
   if not card then return nil end
   if alive(target.howButton) then target.howButton:destroy() end
   local b = makeButton(target, card)
+  -- a kit window keeps its X (ChaosKitCloseButton, id closeX) in the top right socket: the ? stands left of it, on its
+  -- line (the fixed corner margin put the ? against the X, UI tour: Rewards > Achievements)
+  local closeX = target.getChildById and target:getChildById('closeX')
+  if alive(closeX) and closeX:isVisible() then
+    b:addAnchor(AnchorVerticalCenter, 'closeX', AnchorVerticalCenter)
+    b:addAnchor(AnchorRight, 'closeX', AnchorLeft)
+    b:setMarginRight(H.CLOSE_GAP)
+    target.howButton = b
+    target.howKey = card.key
+    watch(target)
+    return b
+  end
   b:addAnchor(AnchorTop, 'parent', AnchorTop)
   b:addAnchor(AnchorRight, 'parent', AnchorRight)
   -- the title bar corner of the window, not of its content: the anchor uses the padding rect (HowCore.buttonMargins)
@@ -251,10 +344,19 @@ function detach(target)
   target.howKey = nil
 end
 
+-- a goal row's ?: left of the row's go button on its line when the row shows one (the reward line ran under a ? at the
+-- bottom right, UI tour: Next Goals), else the bottom right corner
 function attachGoal(row, goalKey)
   local card = H.forGoal(HowData, goalKey)
   if not card or not alive(row) then return nil end
   local b = makeButton(row, card)
+  local go = row.getChildById and row:getChildById('goButton')
+  if alive(go) and go:isVisible() then
+    b:addAnchor(AnchorVerticalCenter, 'goButton', AnchorVerticalCenter)
+    b:addAnchor(AnchorRight, 'goButton', AnchorLeft)
+    b:setMarginRight(H.CLOSE_GAP)
+    return b
+  end
   b:addAnchor(AnchorBottom, 'parent', AnchorBottom)
   b:addAnchor(AnchorRight, 'parent', AnchorRight)
   b:setMarginBottom(5)

@@ -88,5 +88,45 @@ v = V.build(nil); eq(#v.tiers, 0, 'nil state'); eq(P(v.week), 'This week: 0 Embe
 v = V.build({ week = 'x', day = 5, book = {}, src = 'y' }); eq(#v.sources, 0, 'bad shapes')
 v = V.build({ week = { tiers = { 'bad', { p = 'x' } } } }); eq(#v.tiers, 2, 'bad tiers drawn as zero')
 
+-- the style: the milestone box holds three rows of the reward's two lines (UI tour 2026-12-10: at 174 the third row ran
+-- under "Daily Sparks this week"). Values read from embercache.otui: a block's own lines and its $mobile lines.
+do
+  local f = io.open(here .. 'embercache.otui', 'r')
+  local src = f and f:read('*a') or ''
+  if f then f:close() end
+  -- the numbers of a block (the line of its class, or its id line) and of its $mobile rule
+  local function block(startPat, isId)
+    local out, mobile, inBlock, ind, inMobile = {}, {}, false, nil, false
+    for line in (src .. '\n'):gmatch('([^\n]*)\n') do
+      if not inBlock then
+        if line:find(startPat) then inBlock = true ind = #line:match('^( *)') - (isId and 2 or 0) end
+      else
+        local sp = #line:match('^( *)')
+        if line:match('^%s*$') or line:match('^%s*//') then
+          -- blank or comment
+        elseif sp <= ind then break
+        elseif sp == ind + 2 then
+          inMobile = line:match('%$mobile:') ~= nil
+          local k, v = line:match('^%s*([%w%-]+):%s*(%-?%d+)%s*$')
+          if k then out[k] = tonumber(v) end
+        elseif inMobile and sp == ind + 4 then
+          local k, v = line:match('^%s*([%w%-]+):%s*(%-?%d+)%s*$')
+          if k then mobile[k] = tonumber(v) end
+        end
+      end
+    end
+    return out, mobile
+  end
+  local row, rowM = block('^EmberTierRow <')
+  local tiers, tiersM = block('^%s+id: tiers$', true)
+  local n = 3
+  ok(row.height and row['margin-bottom'] and tiers.height, 'tier sizes read from embercache.otui')
+  if row.height and row['margin-bottom'] and tiers.height then
+    ok(tiers.height >= n * row.height + (n - 1) * row['margin-bottom'], 'three milestone rows fit the box')
+    local rh, th = rowM.height or row.height, tiersM.height or tiers.height
+    ok(th >= n * rh + (n - 1) * row['margin-bottom'], 'three milestone rows fit the box ($mobile)')
+  end
+end
+
 print(string.format('cacheview_test: %d checks, %d failures', checks, failures))
 if failures > 0 then os.exit(1) end

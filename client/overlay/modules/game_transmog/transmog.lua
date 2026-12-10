@@ -180,6 +180,12 @@ local function refreshCollection()
 end
 
 -- ---------------------------------------------------------------- equipment (left)
+-- a label's text cut with "..." to its width (client_chaos_theme ChaosTheme.fitText), plain setText without the theme
+local function fit(label, text)
+  local theme = rawget(_G, 'ChaosTheme')
+  if theme and theme.fitText then theme.fitText(label, text) else label:setText(text) end
+end
+
 local function refreshSlots()
   if not window or not state then return end
   local frame = window.gearFrame
@@ -190,13 +196,15 @@ local function refreshSlots()
     local item = s.item
     if item then
       showItem(w.item, item.cid, item.look and item.look.cid)
-      w.name:setText(item.name)
+      fit(w.name, item.name)
     else
       showItem(w.item, 0)
       w.name:setText(s.name)
       w.name:setColor('#9b8c77') -- text.muted
     end
-    w.sub:setText(V.slotSub(s))
+    fit(w.sub, V.slotSub(s))
+    -- the row's tooltip has both lines whole: the rail is narrow and a long name or kind is cut with "..."
+    w:setTooltip((item and item.name or s.name or '') .. '\n' .. V.slotSub(s))
     w.slot = s.slot
     w.onFocusChange = function(self, focused)
       if focused and selectedSlot ~= self.slot then

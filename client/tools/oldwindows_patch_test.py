@@ -11,6 +11,7 @@ Checks on the patch text:
   * the three .otmod files list client_chaos_theme (the kit styles are imported by it),
   * questlog.lua: no row painted in the old greys, row text in kit tokens, the empty state shown when the server sent no
     quest line, openJournal opens game_goals' Journal on the Main Quest after the log hides (its input lock goes),
+    show() fits the window to a screen lower than it (960 x 540 on a desktop) before it shows (fitShrink in Lua),
   * bugreport.lua: the chosen category is the kit row's on state, nothing painted by a $var colour,
   * every tr() key the new windows read has its pt-BR entry,
   * no anchor cycle in the three new .otui files, nor in the Quest Log with game_chaosdock's column anchors on it (the
@@ -195,6 +196,14 @@ check("kitColor('text.secondary')" in ql_new and "kitColor('text.primary')" in q
 check('emptyState:setVisible(#questsData == 0)' in ql_add, 'questlog.lua: the empty state when no quest line came')
 check(re.search(r"function openJournal\(\)\n\thide\(\)", ql_add) is not None, 'openJournal hides the log first')
 check("goals.openJournal('mainquest')" in ql_add, "openJournal opens the Journal on the Main Quest")
+# the window fits a 960 x 540 desktop: show() fits it before it shows (client_chaos_screenfit sees a window that fits),
+# the four parts that shrink are ids of the .otui, and the numbers the Lua test reads are the patch's own
+check(re.search(r'filterWidget:setCurrentIndex\(1, true\)\n\tfitScreen\(\)\n\tquestlog:show\(\)', ql_new) is not None,
+      'show() fits the window to the screen before it shows')
+check("local FIT_PARTS = { 'questLines', 'missionsPanel', 'questContent', 'missionContent' }" in ql_add,
+      'the fit shrinks the two panels and the two tall lists')
+check('local FIT_ROOM = 8\n' in ql_add and 'local FIT_MAX_SHRINK = 160\n' in ql_add, 'the fit numbers the test reads')
+check('questlog:getParent() ~= root' in ql_add, 'no fit in the side dock (its column rules size the parts)')
 br_new = '\n'.join(side(secs['modules/game_bugreport/bugreport.lua'], ' +'))
 check('widget:setOn(widget:isFocused())' in br_new, 'bugreport.lua: the chosen category is the row on state')
 check('$var-textlist' not in br_new, 'bugreport.lua: no $var colour painted')
@@ -332,6 +341,7 @@ function hide() hidden = hidden + 1 end
 modules = { game_goals = { openJournal = function(key) opened = key; assert(hidden == 1, 'hidden first') end } }
 %s
 %s
+%s
 local fails = 0
 local function eq(a, b, what) if a ~= b then fails = fails + 1; print('FAIL ' .. what .. ': ' .. tostring(a)) end end
 eq(kitColor('text.primary'), '#f0e4d0', 'no kit: the text.primary hex')
@@ -343,9 +353,16 @@ eq(opened, 'mainquest', 'the Journal on the Main Quest')
 modules.game_goals = nil
 openJournal()
 eq(hidden, 2, 'no game_goals: the log still hides, nothing breaks')
+-- the fit to a low screen: 560 tall on 540 is 28 lower (532: 8 px of room), 720 and a 524 phone window keep their size
+eq(fitShrink(560, 540), 28, 'desktop window on 960 x 540: 28 px lower')
+eq(fitShrink(560, 720), 0, 'desktop at 1280 x 720: no change')
+eq(fitShrink(524, 540), 0, 'phone window ($mobile 524) on 540: no change')
+eq(fitShrink(560, 300), 160, 'a tiny screen: at most 160, the rest scrolls')
+eq(fitShrink(560, nil), 0, 'no screen yet: no change')
 os.exit(fails == 0 and 0 or 1)
 ''' % (cut(ql_add, 'local function kitColor(name)').replace('local function', 'function', 1),
-       cut(ql_add, 'function openJournal()'))
+       cut(ql_add, 'function openJournal()'),
+       'local FIT_ROOM = 8\nlocal FIT_MAX_SHRINK = 160\n' + cut(ql_add, 'function fitShrink('))
 
 lua = shutil.which('luajit') or shutil.which('lua5.3')
 if lua:

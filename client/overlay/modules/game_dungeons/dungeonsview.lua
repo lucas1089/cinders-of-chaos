@@ -255,6 +255,37 @@ function V.groupWidth(count, cardWidth, gap)
   return count * (cardWidth + gap)
 end
 
+-- the card width that shows every group of the rail at once when the cards nearly fit: counts = the cards of each group,
+-- gap = the margin right of a card, groupGap = the margin right of a group. The cards narrow down to minWidth (85% of
+-- the card, the art is cut to the card, never squeezed); when even that does not fit the rail scrolls at the full width.
+-- Before: at 960 and 1280 the last group stood half out of the rail, its heading cut ("Levels 1000+", UI tour).
+V.MIN_CARD_SHARE = 0.85
+function V.fitCardWidth(railWidth, counts, gap, groupGap, preferred)
+  preferred = math.floor(tonumber(preferred) or 0)
+  railWidth = tonumber(railWidth) or 0
+  gap, groupGap = tonumber(gap) or 0, tonumber(groupGap) or 0
+  local cards, groups = 0, 0
+  for _, n in ipairs(type(counts) == 'table' and counts or {}) do
+    n = math.max(0, math.floor(tonumber(n) or 0))
+    if n > 0 then cards, groups = cards + n, groups + 1 end
+  end
+  if cards == 0 or railWidth <= 0 or preferred <= 0 then return preferred end
+  local room = railWidth - groups * groupGap - cards * gap
+  local w = math.floor(room / cards)
+  if w >= preferred then return preferred end
+  if w < math.ceil(preferred * V.MIN_CARD_SHARE) then return preferred end
+  return w
+end
+
+-- the art clip of a card `width` wide: the centre of the full card's clip {x, y, width, height}, as wide as the art
+-- (the card less its 4 px margins), so a narrower card shows less of the picture instead of a squeezed one
+function V.artClip(full, width)
+  local aw = math.max(1, (tonumber(width) or 0) - 8)
+  if aw >= full.width then return { x = full.x, y = full.y, width = full.width, height = full.height } end
+  local x = full.x + math.floor((full.width - aw) / 2)
+  return { x = x, y = full.y, width = aw, height = full.height }
+end
+
 -- the queue: the "list" sends a number, the "dungeon" payload { players, estimated }
 function V.queuePlayers(q)
   if type(q) == 'table' then return tonumber(q.players) or 0 end
@@ -353,4 +384,88 @@ function V.counterSpot(area, w, h, avoid)
     end
   end
   return { left = 0, bottom = 0 }
+end
+
+-- ------------------------------------------------------------------------------------------------ short screens
+-- The window is 700 tall: on a desktop of 960 x 540 (and 1280 x 720 under the menu bar) it ran under the screen edge with
+-- the queue bar and Join. Its cards, banner and difficulty tiles get smaller only by their $mobile rules, which a desktop
+-- window does not read, so the general window fit (client_chaos_screenfit) cannot make it low enough. dungeons.lua picks
+-- one of these layouts by the room the screen has (V.layoutFor) and sets the sizes from Lua; `full` is the .otui as
+-- written, so going back to it undoes the others. `medium` (670) fits a 720 screen under the menu bar: a lower banner and
+-- no "Difficulty" heading. `short` (940 x 492) fits 960 x 540 under the menu bar: the sizes of the phone rules where they
+-- fit (the window's 940 width, so its frame shows on both sides; card fade and boss, a 40 px queue bar), smaller cards (156 x 104, a 50 px slice of the picture) and tiles (88, no
+-- icon, the text under the name), a 40 px banner, no header chips (the card, the requirements and the queue bar say the
+-- same). Heights in interface pixels; clips {x, y, width, height} of the dungeon pictures (966 x 100).
+V.FIT_MARGIN = 4 -- client_chaos_screenfit WindowFitLogic.MARGIN: kept free above and below the window
+V.LAYOUT_ORDER = { 'full', 'medium', 'short' }
+V.LAYOUTS = {
+  full = {
+    window = 700, width = 960, rail = 190, group = 190, rowMargin = 6,
+    card = 168, art = 100, artClip = { x = 408, y = 0, width = 148, height = 100 }, cardScrim = 40, boss = 64, partyLine = true,
+    detailTop = 8, detailBottom = 8,
+    banner = 64, bannerClip = { x = 120, y = 18, width = 725, height = 64 }, bannerScrim = 52,
+    chips = 20, chipsTop = 6, heading = 16, headingTop = 6, tilesTop = 2,
+    tile = 136, tileIcon = true, iconTop = 20, iconHeight = 42, reqTop = 8, queueBar = 46,
+  },
+  medium = {
+    window = 670, width = 960, rail = 190, group = 190, rowMargin = 6,
+    card = 168, art = 100, artClip = { x = 408, y = 0, width = 148, height = 100 }, cardScrim = 40, boss = 64, partyLine = true,
+    detailTop = 8, detailBottom = 8,
+    banner = 52, bannerClip = { x = 120, y = 24, width = 725, height = 52 }, bannerScrim = 52,
+    chips = 20, chipsTop = 6, heading = 0, headingTop = 0, tilesTop = 6,
+    tile = 136, tileIcon = true, iconTop = 20, iconHeight = 42, reqTop = 8, queueBar = 46,
+  },
+  short = {
+    window = 492, width = 940, rail = 124, group = 124, rowMargin = 4,
+    card = 104, art = 50, artClip = { x = 408, y = 25, width = 148, height = 50 }, cardScrim = 28, boss = 44, partyLine = false,
+    detailTop = 4, detailBottom = 4,
+    banner = 40, bannerClip = { x = 120, y = 30, width = 725, height = 40 }, bannerScrim = 40,
+    chips = 0, chipsTop = 0, heading = 0, headingTop = 0, tilesTop = 4,
+    tile = 88, tileIcon = false, iconTop = 14, iconHeight = 0, reqTop = 4, queueBar = 40,
+  },
+}
+
+-- the layout for a screen `rootHeight` tall whose menu bar ends at `barBottom` (nil: no bar): the largest one that fits
+-- under the bar with the margins, else the smallest (the general window fit then does what it can)
+function V.layoutFor(rootHeight, barBottom)
+  rootHeight = tonumber(rootHeight)
+  if not rootHeight or rootHeight ~= rootHeight or rootHeight <= 0 then return 'full' end
+  local bar = tonumber(barBottom) or 0
+  if bar ~= bar or bar < 0 or bar >= rootHeight then bar = 0 end
+  local room = rootHeight - bar - 2 * V.FIT_MARGIN
+  for _, key in ipairs(V.LAYOUT_ORDER) do
+    if V.LAYOUTS[key].window <= room then return key end
+  end
+  return V.LAYOUT_ORDER[#V.LAYOUT_ORDER]
+end
+
+-- the widgets of dungeons.otui a layout sizes, by id: {id, height, marginTop, marginBottom, visible, imageClip} (nil
+-- fields stay as they are). The difficulty tiles have no ids: V.tileOps.
+function V.windowOps(key)
+  local L = V.LAYOUTS[key] or V.LAYOUTS.full
+  return {
+    { id = 'dungeonsRail', height = L.rail },
+    { id = 'detail', marginTop = L.detailTop, marginBottom = L.detailBottom },
+    { id = 'banner', height = L.banner, imageClip = L.bannerClip },
+    { id = 'bannerScrim', height = L.bannerScrim },
+    { id = 'chips', height = L.chips, marginTop = L.chipsTop, visible = L.chips > 0 },
+    { id = 'difficultiesHeading', height = L.heading, marginTop = L.headingTop, visible = L.heading > 0 },
+    { id = 'difficulties', height = L.tile, marginTop = L.tilesTop },
+    { id = 'requirements', marginTop = L.reqTop },
+    { id = 'queueBar', height = L.queueBar },
+  }
+end
+
+-- each difficulty tile: its height and its icon (the info text hangs under the icon: hidden and 0 high, the text starts
+-- iconTop + 4 under the tile's top, under the name)
+function V.tileOps(key)
+  local L = V.LAYOUTS[key] or V.LAYOUTS.full
+  return { height = L.tile, icon = { visible = L.tileIcon, height = L.iconHeight, marginTop = L.iconTop } }
+end
+
+-- a card of the rail: the group box, the margin over its row, the card, its picture, fade and boss, the party line
+function V.cardOps(key)
+  local L = V.LAYOUTS[key] or V.LAYOUTS.full
+  return { group = L.group, rowMargin = L.rowMargin, card = L.card, art = L.art, artClip = L.artClip, scrim = L.cardScrim,
+    boss = L.boss, partyLine = L.partyLine }
 end

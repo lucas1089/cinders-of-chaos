@@ -7,7 +7,8 @@
 -- that make the page offered), state ('services': the page asks the server its state and enables its buttons by it),
 -- store (the Ancestral Store list instead of the text box), card (the "How it works" card of the page, game_howitworks:
 -- only the Events page has one, so Character Info no longer opens the Invasions card, O732 follow-up), rows (controls). A row: label, hint (its tooltip),
--- edit = <field id> (a text field) or combo = 'vocations' / 'frames' (a choice list from the server), and buttons
+-- edit = <field id> (a text field, with a short placeholder: the hint is its tooltip; the UI tour cut the hint "The
+-- character that gets your house." in the 150 px field) or combo = 'vocations' / 'frames' (a choice list from the server), and buttons
 -- {text, id = <command id>, param = <template>, hint, need = <state field>, why = <tooltip while disabled>} or
 -- {text, fn = <client action>}. A template puts the row's field in with '$'. Every text here goes through tr() where it
 -- is shown (pt-BR: client_chaos_locale/pt_br.lua, "Run-time keys").
@@ -34,7 +35,7 @@ V.PAGES = {
     text = 'Store tokens (name and vocation change), the free class switch, familiars, the tutorial and web shop items.',
     state = 'services',
     rows = {
-      { label = 'New name', edit = 'name', hint = 'Type the new name. You are logged out to apply it.',
+      { label = 'New name', edit = 'name', placeholder = 'Name', hint = 'Type the new name. You are logged out to apply it.',
         buttons = { { text = 'Change Name', id = 'changename', param = '$', need = 'nameTokens',
                       hint = 'Uses one Name Change token.', why = 'You have no Name Change token. Buy one in the store.' } } },
       { label = 'Class', combo = 'vocations', hint = 'The class to change to.',
@@ -74,7 +75,7 @@ V.PAGES = {
     rows = {
       { buttons = { { text = 'Buy This House', id = 'buyhouse', hint = 'Buy the house whose door you face.' },
                     { text = 'Leave My House', id = 'leavehouse', hint = 'Give up your house.' } } },
-      { label = 'Buyer', edit = 'buyer', hint = 'The character that gets your house.',
+      { label = 'Buyer', edit = 'buyer', placeholder = 'Name', hint = 'The character that gets your house.',
         buttons = { { text = 'Sell House', id = 'sellhouse', param = '$', hint = 'Hand your house to this character.' } } },
     } },
   { id = 'rift', title = 'Rift Keys',

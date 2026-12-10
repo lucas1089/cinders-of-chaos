@@ -4,7 +4,7 @@
 -- borders, walls, objects) with our own monsters in it (UICreature widgets): most walk a short patrol with pauses,
 -- tile to tile at the client's step time, facing where they go, in their walking frames (idle frames while they
 -- stand); the rest stand and turn now and then. Warm light pools flicker over braziers, torches, glowcaps and magma, a vignette darkens the edges and a dark
--- pool sits behind the logo. Captions use the bordered Chaos fonts (ChaosTheme roles 'display' and 'outlineSmall').
+-- pool sits behind the logo. The caption uses the bordered Chaos font (ChaosTheme role 'display').
 -- The setting 'chaosLoginBackground' picks the background: 'scene' (default), 'art' (the login artwork, the
 -- earlier look, kept as the fallback) or 'alternate' (the two crossfade every 40 s). Without the dat/spr pair the
 -- artwork shows. Lua and OTUI only; login.lua calls create / relayout / tick / destroy.
@@ -17,13 +17,13 @@ local SETTING = 'chaosLoginBackground'
 local ALT_PERIOD, ALT_FADE = 40, 2.5
 local SEED = 1666
 
-local layer, built, shade, logoShade, caption, nameTag
+local layer, built, shade, logoShade, caption
 local tiles = {}        -- every widget of the current build (destroyed on rebuild)
 local creatures, lights = {}, {}
 local stack = {}        -- walls, objects and monsters in drawing order: {w, y, k, x} (a walker's entry moves)
-local clock, nameClock, nameIndex = 0, 0, 0
+local clock = 0
 local opacity = 1        -- scene layer opacity now (1 = scene, 0 = artwork)
-local walkEvent, walkLast, nameOwner
+local walkEvent, walkLast
 local WALK_MS = 25       -- the walkers move on their own timer: smooth steps for a handful of widgets
 local keepRects          -- function returning screen rects (relative to the parent) to keep free
 
@@ -141,8 +141,7 @@ local function build()
       place(c, x, y, w, h)
       tiles[#tiles + 1] = c
       stack[#stack + 1] = { w = c, y = t.y, k = 3, x = t.x }
-      local rec = { w = c, t = t, next = 3 + math.random() * 8, cx = px(t.x - t.w + 1) + t.w * T / 2,
-                    top = py(t.y - t.h + 1) - math.floor(T * 0.15), ox = ox, oy = oy, T = T }
+      local rec = { w = c, t = t, next = 3 + math.random() * 8, ox = ox, oy = oy, T = T }
       if t.path then
         -- a staggered start, so the monsters do not all set off together
         rec.walker = Core.newWalker(t.path, math.random(0, 3000), t.dir)
@@ -163,7 +162,6 @@ local function build()
   if alive(logoShade) then logoShade:raise() end
   caption:setText(s.place)
   caption:raise()
-  nameTag:raise()
   built = key
 end
 
@@ -212,7 +210,8 @@ local function restack(e)
   if to and to ~= j then layer:moveChildToIndex(e.w, to) end
 end
 
--- the walkers: position (fractional tiles while stepping), facing, walking or idle frames; the name tag follows
+-- the walkers: position (fractional tiles while stepping), facing, walking or idle frames (no name tag: a name over a
+-- monster read as a stray label floating in the scene, UI tour 2026-12-10)
 local function walkStep()
   if not alive(layer) or opacity <= 0.001 or not layer:isVisible() then walkLast = nil return end
   local parent = layer:getParent()
@@ -228,11 +227,9 @@ local function walkStep()
         e.x, e.y = tx, ty
         restack(e)
       end
-      local T, w = c.T, c.t.w
+      local T = c.T
       c.w:setMarginLeft(math.floor(c.ox + (x - 2) * T + 0.5))
       c.w:setMarginTop(math.floor(c.oy + (y - 2) * T + 0.5))
-      c.cx = c.ox + (x - w) * T + w * T / 2
-      c.top = c.oy + (y - w) * T - math.floor(T * 0.15)
       if dir ~= c.dir then
         c.w:setDirection(dir)
         c.dir = dir
@@ -243,10 +240,6 @@ local function walkStep()
           c.w:setIdleAnimate(not moving)
           c.w:setAnimate(moving)
         end
-      end
-      if nameOwner == c and alive(nameTag) then
-        nameTag:setMarginLeft(math.floor(c.cx - nameTag:getWidth() / 2))
-        nameTag:setMarginTop(math.floor(c.top - 4))
       end
     end
   end
@@ -280,15 +273,9 @@ function LoginScene.create(parent, keep)
   caption:addAnchor(AnchorBottom, 'parent', AnchorBottom)
   caption:setMarginRight(22)
   caption:setMarginBottom(18)
-  nameTag = g_ui.createWidget('UILabel', layer)
-  nameTag:setPhantom(true)
-  nameTag:setTextAutoResize(true)
-  nameTag:setColor('#d9ccb4')
-  nameTag:setOpacity(0)
   local th = theme()
   if th and th.applyFont then
     th.applyFont(caption, 'display')
-    th.applyFont(nameTag, 'outlineSmall')
   end
   build()   -- or on the first tick, when the layer has its size
   -- not a cycleEvent: the engine moves a cycle event on by its delay from its last due time, so a step that takes longer
@@ -366,30 +353,15 @@ function LoginScene.tick(dt)
       c.next = 3 + math.random() * 9
     end
   end
-  -- a name now and then over one of the monsters, in the bordered font
-  nameClock = nameClock - dt
-  if #creatures > 0 then
-    if nameClock <= 0 then
-      nameIndex = nameIndex % #creatures + 1
-      local c = creatures[nameIndex]
-      nameOwner = c
-      nameTag:setText(c.t.name)
-      nameTag:breakAnchors()
-      place(nameTag, c.cx - nameTag:getWidth() / 2, c.top - 4)
-      nameClock = 6
-    end
-    local t = 6 - nameClock
-    nameTag:setOpacity(math.max(0, math.min(1, t / 0.8, (6 - t) / 0.8)) * 0.9)
-  end
 end
 
 function LoginScene.destroy()
   if walkEvent then removeEvent(walkEvent) end
-  walkEvent, walkLast, nameOwner = nil, nil, nil
+  walkEvent, walkLast = nil, nil
   clear()
-  for _, w in ipairs({ shade, logoShade, caption, nameTag, layer }) do
+  for _, w in ipairs({ shade, logoShade, caption, layer }) do
     if alive(w) then w:destroy() end
   end
-  layer, shade, logoShade, caption, nameTag = nil, nil, nil, nil, nil
+  layer, shade, logoShade, caption = nil, nil, nil, nil
   opacity = 1
 end

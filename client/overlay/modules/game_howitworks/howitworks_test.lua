@@ -31,6 +31,10 @@ local function widget(style, parent)
   function w:getRect() return { x = self.x or 0, y = self.y or 0, width = self.width or 0, height = self.height or 0 } end
   function w:getWidth() return self.width or 0 end
   function w:setWidth(v) self.width = v end
+  function w:setHeight(v) self.height = v end
+  function w:setVisible(v) self.visible = v end
+  function w:setChecked(v) self.checked = v end
+  function w:isChecked() return self.checked end
   function w:getHeight() return self.height or 0 end
   function w:breakAnchors() self.anchorsBroken = true end
   function w:setPosition(p) self.x, self.y = p.x, p.y end
@@ -43,13 +47,14 @@ g_ui = {
   displayUI = function(name)
     root = widget(name)
     root.ids.list = widget('UIScrollArea', root)
+    root.ids.autoBox = widget('ChaosKitCheckBox', root)
     root.children = {}
     return root
   end,
   createWidget = function(style, parent) return widget(style, parent) end,
 }
 g_logger = { warning = function(m) print('WARN ' .. m) end }
-AnchorTop, AnchorRight, AnchorBottom = 1, 2, 3
+AnchorTop, AnchorRight, AnchorBottom, AnchorLeft, AnchorVerticalCenter = 1, 2, 3, 4, 5
 function tr(s) return s end
 ChaosLocale = { lang = 'en', get = function() return ChaosLocale.lang end }
 
@@ -77,6 +82,17 @@ eq(b.destroyed, true, 'a second attach replaces the first')
 eq(win.howButton, b2, 'the new one is kept')
 eq(attach(win, 'no-such-card'), nil, 'unknown card: no button')
 eq(attach(win, nil, 'game_siege').parent, win, 'by module name')
+-- a kit window: the ? stands left of its X, on the X's line, never against it
+local kitWin = widget('RewardsWindow')
+kitWin.ids.closeX = widget('ChaosKitCloseButton', kitWin)
+local kb = attach(kitWin, 'arena')
+eq(kb.anchors[1][1] == AnchorVerticalCenter and kb.anchors[1][2] == 'closeX', true, 'kit window: on the X line')
+eq(kb.anchors[2][1] == AnchorRight and kb.anchors[2][2] == 'closeX' and kb.anchors[2][3] == AnchorLeft, true,
+  'kit window: left of the X')
+eq(kb.mr, HowCore.CLOSE_GAP, 'kit window: a gap to the X')
+eq(kb.mt, nil, 'kit window: no corner margin')
+kitWin.ids.closeX.visible = false
+eq(attach(kitWin, 'arena').anchors[1][2], 'parent', 'a hidden X: the corner')
 local dead = widget('Gone'); dead.destroyed = true
 eq(attach(dead, 'arena'), nil, 'destroyed window left alone')
 
@@ -132,6 +148,47 @@ reposition()
 eq(root.width, 520, 'dock closed: its own width again'); eq(root.x, 380, 'centred')
 modules = nil
 ChaosDock = { coverRight = function() return 0 end }
+-- a window too wide for the card on either side (the Rewards window at 960 x 540): no card half behind it or over the
+-- HUD at the screen's edge (UI tour 2026-12-10: the cards covered the minimap, Next Goals and the chat): a small card
+-- over the window's own bottom right corner, in front of it, its short title, no check box
+screen.width, screen.height = 960, 540
+root.x, root.y = 380, 100
+local wide = widget('RewardsWindow')
+wide.parentWidget, wide.x, wide.y, wide.width, wide.height = screen, 83, 3, 795, 535
+show('arena', wide)
+eq(root.x >= 83 + 395 and root.x + root.width <= 83 + 795, true, 'a wide window: the card inside its right part (' .. tostring(root.x) .. ')')
+eq(root.y >= 3 + 200 and root.y + root.height <= 3 + 535, true, 'a wide window: its bottom part')
+eq(root.width < 520 and root.height < 440, true, 'a small card (' .. root.width .. 'x' .. root.height .. ')')
+eq(root.text, 'Arena', 'a small card: the short title')
+eq(root.ids.autoBox.visible, false, 'a small card: no check box')
+eq(root.chaosMoved, true, 'its place is chosen: client_chaos_screenfit does not centre it over the window')
+-- the "?" of a row names a widget inside the window: the card is placed by the window, not by the row
+local row2 = widget('Row', wide)
+row2.parentWidget, row2.x, row2.y, row2.width, row2.height = wide, 100, 50, 200, 30
+show('arena', row2)
+eq(root.x >= 83 + 395 and root.y >= 3 + 200, true, 'a row of the window: placed by the window (' .. root.x .. ',' .. root.y .. ')')
+-- room beside it: the card at its own size, beside, clear of the HUD that client_chaos_screenfit lists (sandboxed
+-- module global: modules.client_chaos_screenfit.hudRects)
+screen.width, screen.height = 1280, 720
+local hudAsked
+modules = { client_chaos_screenfit = { hudRects = function(extra)
+  hudAsked = extra
+  return { { x = 925, y = 0, width = 355, height = 195, weight = 2, id = 'minimapWindow' },
+           { x = 12, y = 12, width = 248, height = 84, weight = 3, id = 'chaosHud' } }
+end } }
+local arena = widget('ArenaWindow')
+arena.parentWidget, arena.x, arena.y, arena.width, arena.height = screen, 240, 57, 500, 540
+show('arena', arena)
+eq(hudAsked and hudAsked[1].id, 'goalsTracker', 'the Next Goals tracker is HUD for the card')
+eq(hudAsked and hudAsked[2].id, 'gameBottomPanel', 'the chat is HUD for the card')
+eq(root.x >= 240 + 500, true, 'room on the right: beside the window (' .. root.x .. ')')
+eq(root.y >= 195, true, 'under the minimap (' .. root.y .. ')')
+eq(root.x + root.width <= 1280 and root.y + root.height <= 720, true, 'on the screen')
+eq(root.width, 520, 'its own width'); eq(root.text, 'How it works: Arena', 'the full title')
+eq(root.ids.autoBox.visible, true, 'the check box back')
+modules = nil
+root.x, root.y = 380, 140
+root.width, root.height = 520, 440
 show('arena')
 eq(root.x, 380, 'dock closed: centred again')
 root.x = nil
@@ -142,6 +199,14 @@ eq(showForGoal('wb1'), true, 'showForGoal')
 eq(root.text, 'How it works: Boss Spawns', 'boss card title')
 local row = widget('GoalRow')
 eq(attachGoal(row, 'tower10').parent, row, 'goal row button')
+local gb = attachGoal(row, 'tower10')
+eq(gb.anchors[1][1], AnchorBottom, 'a row without a go button: the bottom corner')
+row.ids.goButton = widget('ChaosKitButton', row)
+gb = attachGoal(row, 'tower10')
+eq(gb.anchors[2][2] == 'goButton' and gb.anchors[2][3] == AnchorLeft, true, 'left of the go button')
+eq(gb.anchors[1][1], AnchorVerticalCenter, 'on the go button line')
+row.ids.goButton.visible = false
+eq(attachGoal(row, 'tower10').anchors[1][1], AnchorBottom, 'a hidden go button: the bottom corner')
 eq(attachGoal(row, 'lvl300'), nil, 'no button for a level goal')
 
 terminate()

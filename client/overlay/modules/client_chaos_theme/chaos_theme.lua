@@ -127,15 +127,80 @@ local function addOrnament(win, id, image, w, h, hEdge, vEdge, mx, my)
   return o
 end
 
+-- how far each corner piece may stick out of a window at `rect` on a screen at `root` (rects {x, y, width, height}):
+-- `inset` where there is room, less where the window sits against the screen edge. A window placed flush with the right
+-- edge of a 960 x 540 screen (DAT Offset Studio, UI tour 2026-12-10) had its corner gems cut by the edge.
+function ChaosTheme.ornamentOverhang(rect, root, inset)
+  local function room(v) return math.max(0, math.min(inset, v)) end
+  if type(rect) ~= 'table' or type(root) ~= 'table' or type(inset) ~= 'number' then
+    return { left = inset, right = inset, top = inset, bottom = inset }
+  end
+  return {
+    left = room(rect.x - root.x),
+    right = room(root.x + root.width - (rect.x + rect.width)),
+    top = room(rect.y - root.y),
+    bottom = room(root.y + root.height - (rect.y + rect.height)),
+  }
+end
+
+-- The height a window can have on this screen before client_chaos_screenfit makes it lower (its WindowFitLogic.targets:
+-- MARGIN 4, CLEAR_MIN 460): between the menu bar and the hotbar when that keeps 480 rows (1280 x 720), else from the
+-- menu bar to the screen bottom (960 x 540: 476). A desktop window of 960 x 540 does not take the $mobile rules (those
+-- are a phone's, g_app.isMobile), so a module that has a compact layout picks it by this number (UI tour 2026-12-10:
+-- the fixes written as $mobile rules never showed in the 960 x 540 stills). rootH the screen height, barBottom the menu
+-- bar's bottom edge, hudTop the hotbar's top edge (nil when there is none).
+ChaosTheme.ROOM_MARGIN = 4
+ChaosTheme.ROOM_CLEAR_MIN = 460
+function ChaosTheme.windowRoom(rootH, barBottom, hudTop)
+  local function num(v) return type(v) == 'number' and v == v and v ~= math.huge and v ~= -math.huge end
+  if not num(rootH) or rootH <= 0 then return nil end
+  local m = ChaosTheme.ROOM_MARGIN
+  local top = (num(barBottom) and barBottom > 0 and barBottom < rootH) and barBottom or 0
+  if num(hudTop) and hudTop > top and hudTop < rootH then
+    local clear = hudTop - top - 2 * m
+    if clear >= ChaosTheme.ROOM_CLEAR_MIN then return clear end
+  end
+  return rootH - top - 2 * m
+end
+
+-- the room of the screen now (ChaosTheme.windowRoom); nil on a phone (its $mobile rules hold) or before the root exists
+function ChaosTheme.screenRoom()
+  local okm, mobile = pcall(function() return g_app and g_app.isMobile and g_app.isMobile() end)
+  if okm and mobile == true then return nil end
+  local root = g_ui and g_ui.getRootWidget and g_ui.getRootWidget()
+  if not root then return nil end
+  local function edge(id, bottom)
+    local ok, w = pcall(function() return root:recursiveGetChildById(id) end)
+    if not ok or not w or w:isDestroyed() or not w:isVisible() then return nil end
+    local r = w:getRect()
+    if not r or (r.height or 0) <= 0 then return nil end
+    return bottom and (r.y + r.height) or r.y
+  end
+  return ChaosTheme.windowRoom(root:getHeight(), edge('chaosMenuBar', true), edge('chaosHotbar', false))
+end
+
+local CORNERS = { chaosOrnTL = { 'left', 'top' }, chaosOrnTR = { 'right', 'top' }, chaosOrnBL = { 'left', 'bottom' },
+  chaosOrnBR = { 'right', 'bottom' } }
+
 local function updateOrnaments(win)
   local crest = win:getChildById('chaosOrnCrest')
   if crest then
     crest:setVisible(win:getWidth() >= 170)
   end
   local small = win:getWidth() < 90 or win:getHeight() < 70
-  for _, id in ipairs({ 'chaosOrnTL', 'chaosOrnTR', 'chaosOrnBL', 'chaosOrnBR' }) do
+  local root = g_ui and g_ui.getRootWidget and g_ui.getRootWidget()
+  local over = ChaosTheme.ornamentOverhang(win:getRect(), root and root:getRect(),
+    tonumber(win.chaosOrnInset) or ORN_INSET)
+  for id, sides in pairs(CORNERS) do
     local o = win:getChildById(id)
-    if o then o:setVisible(not small) end
+    if o then
+      o:setVisible(not small)
+      local h, v = sides[1], sides[2]
+      if h == 'left' then o:setMarginLeft(-over.left - win:getPaddingLeft())
+      else o:setMarginRight(-over.right - win:getPaddingRight()) end
+      if v == 'top' then o:setMarginTop(-over.top - win:getPaddingTop())
+      else o:setMarginBottom(-over.bottom - win:getPaddingBottom()) end
+    end
   end
 end
 
@@ -205,6 +270,63 @@ function ChaosTheme.applyFont(widget, role)
   local name = widget and ChaosTheme.font(role)
   if name then widget:setFont(name) end
   return name ~= nil
+end
+
+-- Text cut to its widget (UI tour, Wardrobe Transmog: "Shields and Spellboo" ended at the rail's edge). elide: the text,
+-- or the most of it that fits `room` px with "..." after it; measure(text) is the pixel width in the widget's font.
+function ChaosTheme.elide(text, room, measure)
+  text = tostring(text or '')
+  room = tonumber(room) or 0
+  if measure(text) <= room then return text end
+  local dots = '...'
+  if measure(dots) > room then return '' end
+  for n = #text - 1, 1, -1 do
+    local b = text:byte(n + 1)
+    if not b or b < 0x80 or b >= 0xC0 then -- never cut inside a UTF-8 letter (pt-BR accents)
+      local cut = text:sub(1, n):gsub('[%s,;:%-]+$', '')
+      if cut ~= '' and measure(cut .. dots) <= room then return cut .. dots end
+    end
+  end
+  return dots
+end
+
+-- fitText: the widget shows `text`, cut with "..." when it is wider than the widget's text room, and cut again when the
+-- widget's width changes; the whole text goes to the tooltip of tipWidget (the widget itself by default; a phantom label
+-- passes its row) while it is cut. The width comes from the widget's font (g_fonts), else from the widget's own
+-- getTextSize. Returns the text shown.
+function ChaosTheme.fitText(widget, text, tipWidget)
+  if not widget then return nil end
+  widget.chaosFitText = tostring(text or '')
+  widget.chaosFitTip = tipWidget or widget
+  local function apply(w)
+    local full = w.chaosFitText or ''
+    local room = w:getWidth()
+    if w.getPaddingLeft then room = room - w:getPaddingLeft() - w:getPaddingRight() end
+    local off = w.getTextOffset and w:getTextOffset()
+    if type(off) == 'table' then room = room - (tonumber(off.x) or 0) end
+    local measure
+    local font = g_fonts and g_fonts.getFont and w.getFont and g_fonts.getFont(w:getFont()) or nil
+    if font and font.calculateTextRectSize then
+      measure = function(t) return font:calculateTextRectSize(t).width end
+    elseif w.getTextSize then
+      measure = function(t) w:setText(t) return w:getTextSize().width end
+    end
+    local shown = full
+    if measure and room > 0 then shown = ChaosTheme.elide(full, room, measure) end
+    w:setText(shown)
+    local tip = w.chaosFitTip
+    if tip and tip.setTooltip then tip:setTooltip(shown ~= full and full or '') end
+    return shown
+  end
+  if not widget.chaosFitHooked then
+    widget.chaosFitHooked = true
+    local before = widget.onGeometryChange
+    widget.onGeometryChange = function(self, old, new)
+      if before then before(self, old, new) end
+      if not old or not new or old.width ~= new.width then apply(self) end
+    end
+  end
+  return apply(widget)
 end
 
 -- the trial body font: true (13 px), a font name of its choices, or false / nil (off, the default). Saved in

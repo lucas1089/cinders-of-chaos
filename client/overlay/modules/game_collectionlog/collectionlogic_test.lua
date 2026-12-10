@@ -104,5 +104,9 @@ ok(otui:find('CollectionLogPanel <', 1, true), 'a page of the Rewards window')
 ok(read(dir .. '../client_chaos_topbar/topbar_tree.lua'):find("'Collection Log'", 1, true), 'a card in the hub menu')
 ok(read(dir .. 'collectionlog.lua'):find("'Collection Log'", 1, true), 'the module registers the entry')
 
+-- UI tour 2026-12-10: the pity rows scroll, so the Rewards window can be made lower at 960 x 540
+ok(otui:find('UIScrollArea\n      id: pityList', 1, true), 'the pity list is a scroll area')
+ok(otui:find('vertical-scrollbar: pityScroll', 1, true), 'with its scroll bar')
+
 print(string.format('collectionlogic_test: %d checks, %d failures', n, fails))
 os.exit(fails == 0 and 0 or 1)

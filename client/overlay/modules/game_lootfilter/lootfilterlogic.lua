@@ -432,3 +432,13 @@ function L.huntRows(counts)
   end
   return out
 end
+
+-- The Filter page on a short screen (UI tour 2026-12-10, 960 x 540: the window is made about 476 high, the Preview icons
+-- were cut and "Changes are saved..." lay over the Preview heading). A desktop window of 960 x 540 does not take the
+-- $mobile rules (a phone's), so lootfilter.lua picks the short layout by the room the screen leaves
+-- (ChaosTheme.screenRoom): the Presets heading beside its buttons, no preset caption, the Loot Bag button on the code
+-- row, the saved note in the Preview heading's tooltip, smaller gaps. L.FULL_HEIGHT is the window's height in the style.
+L.FULL_HEIGHT = 560
+function L.shortLayout(room)
+  return type(room) == 'number' and room == room and room > 0 and room < L.FULL_HEIGHT
+end

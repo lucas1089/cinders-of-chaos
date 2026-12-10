@@ -121,6 +121,17 @@ for _, row in ipairs(V.page('services').rows) do
   end
 end
 eq(V.page('services').rows[5].combo, 'frames', 'plate frame is a list of the own frames')
+-- a text field's placeholder is short (the UI tour cut the hint "The character that gets your house." in the 150 px
+-- field, 60 px at the least): at most 10 letters, the hint stays the tooltip; check_text_fit.py ui_texts measures it
+for _, p in ipairs(V.PAGES) do
+  for _, row in ipairs(p.rows or {}) do
+    if row.edit then
+      eq(type(row.placeholder), 'string', p.id .. ' ' .. row.edit .. ' field has a placeholder')
+      eq(#row.placeholder <= 10, true, p.id .. ' ' .. row.edit .. ' placeholder is short')
+      eq(type(row.hint), 'string', p.id .. ' ' .. row.edit .. ' field keeps its hint as the tooltip')
+    end
+  end
+end
 
 -- rows wrap: no button past the row's width. widths of the Character Info buttons at the 690 px window (508 px rows)
 local function lineWidths(first, widths, avail, indent, spacing)

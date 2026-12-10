@@ -15,7 +15,8 @@ local TITLES = { rift = 'Rift Atlas', waystone = 'Waystone Atlas', endgame = 'Wa
 local page = 'map'
 local deviceOn = false
 local pageHooks = {}
-local MAP_PARTS = { 'mapFrame', 'map', 'zoomIn', 'zoomOut', 'centerButton', 'rewardNote', 'mapHint', 'pointsPlate',
+local MAP_PARTS = { 'mapFrame', 'map', 'zoomIn', 'zoomOut', 'centerButton', 'noteBack', 'rewardNote', 'mapHint',
+  'pointsPlate',
   'earnedLabel', 'nodePanel', 'gridTitle', 'grid', 'totalsTitle', 'totalsFrame', 'totals', 'totalsScroll' }
 local applyPage
 -- what each content pays (server content_rewards_config.lua; the numbers are in the server README), shown under the map

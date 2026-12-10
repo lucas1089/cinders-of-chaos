@@ -60,5 +60,27 @@ do
   end
 end
 
+-- the window's layout by the screen's room (UI tour 2026-12-10)
+do
+  local L = T.LAYOUTS
+  eq(T.layoutFor(nil).name, 'full', 'a phone or no screen: the style')
+  eq(T.layoutFor(700).name, 'full', 'a tall screen: full')
+  eq(T.layoutFor(556).name, 'medium', '1280 x 720 above the hotbar: medium')
+  eq(T.layoutFor(476).name, 'short', '960 x 540: short')
+  for _, room in ipairs({ 476, 556, 616, 700 }) do
+    local l = T.layoutFor(room)
+    eq(l.window <= room or l.name == 'full', true, 'the window fits a room of ' .. room)
+  end
+  for name, l in pairs(L) do
+    eq(T.columnHeight(l) <= l.window - T.FRAME, true, name .. ': the column fits inside the frame')
+    -- three sockets and their spacing, under the header (name 16, info, free, separator 4 + 1, 4 of margin, padding 8)
+    local header = 16 + 2 + l.info + l.freeTop + l.free + 4 + 1 + 4
+    eq(header + 3 * l.socket + 8 + 8 <= l.details, true, name .. ': three sockets fit the details panel')
+    eq(l.buttons[2] <= l.socket - 4, true, name .. ': the buttons fit inside a socket')
+    eq(16 + 2 + l.text <= l.socket - 8 + 2, true, name .. ': the socket text fits')
+  end
+  eq(L.short.window <= 476, true, 'short fits 960 x 540')
+end
+
 print(string.format('supportstext_test: %d checks, %d failed', n, fails))
 if fails > 0 then os.exit(1) end

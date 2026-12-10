@@ -121,8 +121,8 @@ PactWindow < ChaosKitMainWindow
   size: 640 670
   // phone interface is 540 high and 960 wide: 950 wide keeps the long lines to one or two lines,
   // inside the kit frame (536 - 63 = 473, UI revamp batch 8): header 76 (two 32 px buttons), wallet 17, 3 plates 16
-  // each, limits head 18 and list 102, special 28, marks line 17, month line 16, shelf 54; the builds list takes the
-  // rest (about 60: it scrolls) over the name row
+  // each, limits head 18 and list 118 (seven rows of 16), special 28, marks line 17, month line 16, shelf 54; the
+  // builds list takes the rest (about 44: it scrolls) over the name row
   $mobile:
     width: 950
     height: 536
@@ -231,13 +231,16 @@ PactWindow < ChaosKitMainWindow
     anchors.top: limitsHead.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    height: 124
+    // seven rows of 20 and their spacing (pact_config.lua order); pact.lua sets it to the rows the server sends
+    // (PactView.limitsHeight). 124 cut the seventh row, Character slots, at every screen size (UI tour)
+    height: 146
     layout:
       type: verticalBox
       spacing: 1
 
+    // seven rows of 16 and their spacing
     $mobile:
-      height: 102
+      height: 118
 
   ChaosKitLabelMuted
     id: special

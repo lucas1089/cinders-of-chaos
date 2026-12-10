@@ -33,10 +33,18 @@ function V.currency(r, sv)
   return (sv and sv.shardName) or 'shards'
 end
 
--- the cost line of the cell: '25 shards' (rune shards), '1,000 Ember Shards' (the server's item name)
+-- a count for the narrow cell: whole thousands as '1k', '12k' (the tooltip keeps the whole number), else '1,500'
+function V.shortCount(n)
+  n = floor(tonumber(n) or 0)
+  if n >= 1000 and n % 1000 == 0 then return string.format('%dk', n / 1000) end
+  return V.thousands(n)
+end
+
+-- the cost line of the cell: '25 shards' (rune shards), '1k Ember Shards' (the server's item name; '1,000 Ember Shards'
+-- did not fit the cell, UI tour 2026-12-10: the tooltip has the whole number)
 function V.costText(r, sv)
   local cost = tonumber(r.cost) or 0
-  if V.isShardRecipe(r) then return V.thousands(cost) .. ' ' .. V.currency(r, sv) end
+  if V.isShardRecipe(r) then return V.shortCount(cost) .. ' ' .. V.currency(r, sv) end
   return tr('%d shards', cost)
 end
 

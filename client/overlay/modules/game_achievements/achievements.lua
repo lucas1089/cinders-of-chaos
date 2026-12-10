@@ -195,12 +195,18 @@ local function showState()
   window.summaryLabel:setText(V.summaryText(state))
   window.summaryLabel:setTooltip(tr('Account points count each achievement once, whichever character earned it. Maximum: %d.',
     tonumber(state.maxPoints) or 0))
-  local recent = {}
-  for _, r in ipairs(list(state.recent)) do
-    recent[#recent + 1] = string.format('%s (+%d)', r.name or '?', tonumber(r.points) or 0)
+  -- the recent unlocks that fit the line, the whole list in the tooltip (the line was cut mid name)
+  local label = window.recentPanel.recentLabel
+  local function fits(text)
+    local ok, wide = pcall(function()
+      label:setText(text)
+      return label:getTextSize().width > label:getWidth()
+    end)
+    return not ok or label:getWidth() <= 0 or not wide
   end
-  window.recentPanel.recentLabel:setText(#recent > 0 and (tr('Recent:') .. ' ' .. table.concat(recent, ',  '))
-    or tr('Recent: nothing yet. Level up, hunt tiered monsters, seal rifts...'))
+  local line, tip = V.recentLine(list(state.recent), fits)
+  label:setText(line)
+  label:setTooltip(tip)
   buildCategories()
   buildTitles()
   showTrack()

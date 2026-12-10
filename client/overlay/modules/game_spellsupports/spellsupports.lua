@@ -218,6 +218,52 @@ local function socketDrop(spellId, slot)
   end
 end
 
+-- the window's layout by the screen's room (SupportsText.layoutFor): a desktop window of 960 x 540 never takes the
+-- $mobile rules, so the sizes are set here; on a phone (no room) the style and its $mobile rules stay
+local layout = nil
+local function socketSizes(row)
+  if not layout or not row then return end
+  row:setHeight(layout.socket)
+  row.text:setHeight(layout.text)
+  row.buttons:setSize({ width = layout.buttons[1], height = layout.buttons[2] })
+  row.buttons.first:setWidth(layout.button)
+  row.buttons.second:setWidth(layout.button)
+end
+
+local function applyLayout()
+  if not window then return end
+  local room = ChaosTheme and ChaosTheme.screenRoom and ChaosTheme.screenRoom() or nil
+  if room == nil and layout == nil then return end
+  local l = SupportsText.layoutFor(room)
+  if l == layout then return end
+  layout = l
+  local d = window.details
+  d:setHeight(l.details)
+  d.info.baseHeight, d.free.baseHeight = nil, nil
+  d.info:setHeight(l.info)
+  d.free:setHeight(l.free)
+  d.free:setMarginTop(l.freeTop)
+  window.runesFrame:setHeight(l.runesFrame)
+  window.runeInfo:setHeight(l.runeInfo)
+  local res = window.resultLabel
+  res:breakAnchors()
+  res:addAnchor(AnchorLeft, 'details', AnchorLeft)
+  res:setHeight(l.result)
+  if l.resultBeside then
+    res:addAnchor(AnchorRight, 'combineButton', AnchorLeft)
+    res:addAnchor(AnchorVerticalCenter, 'combineButton', AnchorVerticalCenter)
+    res:setMarginRight(8)
+    res:setMarginBottom(0)
+  else
+    res:addAnchor(AnchorRight, 'parent', AnchorRight)
+    res:addAnchor(AnchorBottom, 'combineButton', AnchorTop)
+    res:setMarginRight(0)
+    res:setMarginBottom(4)
+  end
+  for _, row in ipairs(d.sockets:getChildren()) do socketSizes(row) end
+  window:setHeight(l.window)
+end
+
 -- O451: the free support of the held spell modifier mastery (server spell.free), a line under the spell's info. Without one
 -- the info label takes the line's room (the separator stays where it is).
 local function showFreeLine(d, spell)
@@ -261,6 +307,7 @@ local function showDetails(spell)
   local count = tonumber(spell.count) or 0
   for slot = 1, tonumber(spell.max) or 3 do
     local row = g_ui.createWidget('SupportSocket', d.sockets)
+    socketSizes(row)
     local r = runeAt(spell, slot)
     local b1, b2 = row.buttons.first, row.buttons.second
     local name, text = '', ''
@@ -587,6 +634,7 @@ handle = function(msg)
   elseif msg.action == 'state' then
     state = data
     if not window then return end
+    applyLayout()
     buildSpells()
     buildRunes()
     applyPlace()
@@ -635,6 +683,7 @@ local function onGameStart()
 end
 
 function init()
+  layout = nil
   window = g_ui.displayUI('spellsupports')
   window:hide()
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
