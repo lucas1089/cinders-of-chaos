@@ -43,7 +43,9 @@ BossSpawnsRow < ChaosKitRow
   UICreature
     id: creature
     size: 34 34
-    fixed-creature-size: true
+    // scaled to its own size (a 4x4 boss like Skaldra drew at 64 px over the name and level) and clipped to the cell
+    fixed-creature-size: false
+    clipping: true
     anchors.left: parent.left
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 0

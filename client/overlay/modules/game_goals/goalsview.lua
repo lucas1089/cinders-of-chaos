@@ -33,6 +33,15 @@ local function num(v, d)
   return tonumber(v) or d or 0
 end
 
+-- the right margin of a goal row's title and why lines when the "?" of game_howitworks stands left of the go button:
+-- the usual gap, the button and its gap (4) again; never less than the usual gap
+function V.helpMargin(gap, buttonWidth)
+  gap = tonumber(gap) or 8
+  local w = tonumber(buttonWidth) or 0
+  if w <= 0 then return gap end
+  return gap + w + 4
+end
+
 function V.new()
   return { header = nil, goals = {}, upcoming = {}, gear = {}, hunts = {}, here = nil, tracker = {}, ascension = {}, spellquest = {},
     welcome = {}, welcomeStep = 0, welcomeCount = 0 }
@@ -141,8 +150,24 @@ function V.mqItemText(s)
   return tr('(%d/%d held)', num(it.held), num(it.target))
 end
 
-function V.mqStepLine(s)
+-- the kit glyph in front of a step of the Main Quest page (mainquest.lua): the kit check box sheet (16 x 128, cells of
+-- 16: off at 0, on at 64) for a step to come and a done one, the kit side chevron (16 x 32, ">" at 16) for the open one.
+-- Returns {source, clip}; the page draws it instead of the text marks "[x]", "[>]", "[ ]".
+V.MQ_MARKS = {
+  done = { source = '/images/chaos/kit/checkbox', clip = { x = 0, y = 64, width = 16, height = 16 } },
+  open = { source = '/images/chaos/kit/chevron_side', clip = { x = 0, y = 16, width = 16, height = 16 } },
+  todo = { source = '/images/chaos/kit/checkbox', clip = { x = 0, y = 0, width = 16, height = 16 } },
+}
+function V.mqStepMark(s)
+  local state = type(s) == 'table' and s.state or nil
+  if state == 'done' or state == 'open' then return V.MQ_MARKS[state] end
+  return V.MQ_MARKS.todo
+end
+
+-- noMark: the page draws the kit glyph (V.mqStepMark) in front, so no text mark
+function V.mqStepLine(s, noMark)
   local mark = s.state == 'done' and '[x] ' or (s.state == 'open' and '[>] ' or '[ ] ')
+  if noMark then mark = '' end
   local held = V.mqItemText(s)
   local text = mark .. tostring(s.title or '')
   if held then text = text .. '  ' .. held end

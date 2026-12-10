@@ -96,7 +96,8 @@ local function placeBeside(target)
   -- the window itself: a "?" of a row or of a page names a widget inside it
   while alive(target) and target:getParent() and target:getParent() ~= parent do target = target:getParent() end
   local okv, shown = pcall(function() return target and target:isVisible() end)
-  if alive(target) and okv and shown and target ~= window then
+  local beside = alive(target) and okv and shown and target ~= window
+  if beside then
     local dockModule = rawget(_G, 'modules') and modules.game_chaosdock
     local dock = (dockModule and rawget(dockModule, 'ChaosDock')) or rawget(_G, 'ChaosDock')
     local ok, cover = pcall(function() return dock and dock.coverRight and dock.coverRight() or 0 end)
@@ -106,7 +107,9 @@ local function placeBeside(target)
     window:breakAnchors()
     window:setPosition({ x = x, y = y })
     besidePlaced = true
-  elseif besidePlaced and not placed then
+  elseif (besidePlaced or beside) and not placed then
+    -- a window too wide for the card on either side: centred, never where an earlier card stood (it kept x 380 of a
+    -- 1280 screen at 960 x 540 and stood half behind the Rewards window, UI tour: Achievements)
     window:breakAnchors()
     window:setPosition({ x = pr.x + math.floor((pr.width - window:getWidth()) / 2),
       y = pr.y + math.max(0, math.floor((pr.height - window:getHeight()) / 2)) })
@@ -228,6 +231,18 @@ function attach(target, key, moduleName)
   if not card then return nil end
   if alive(target.howButton) then target.howButton:destroy() end
   local b = makeButton(target, card)
+  -- a kit window keeps its X (ChaosKitCloseButton, id closeX) in the top right socket: the ? stands left of it, on its
+  -- line (the fixed corner margin put the ? against the X, UI tour: Rewards > Achievements)
+  local closeX = target.getChildById and target:getChildById('closeX')
+  if alive(closeX) and closeX:isVisible() then
+    b:addAnchor(AnchorVerticalCenter, 'closeX', AnchorVerticalCenter)
+    b:addAnchor(AnchorRight, 'closeX', AnchorLeft)
+    b:setMarginRight(H.CLOSE_GAP)
+    target.howButton = b
+    target.howKey = card.key
+    watch(target)
+    return b
+  end
   b:addAnchor(AnchorTop, 'parent', AnchorTop)
   b:addAnchor(AnchorRight, 'parent', AnchorRight)
   -- the title bar corner of the window, not of its content: the anchor uses the padding rect (HowCore.buttonMargins)
@@ -251,10 +266,19 @@ function detach(target)
   target.howKey = nil
 end
 
+-- a goal row's ?: left of the row's go button on its line when the row shows one (the reward line ran under a ? at the
+-- bottom right, UI tour: Next Goals), else the bottom right corner
 function attachGoal(row, goalKey)
   local card = H.forGoal(HowData, goalKey)
   if not card or not alive(row) then return nil end
   local b = makeButton(row, card)
+  local go = row.getChildById and row:getChildById('goButton')
+  if alive(go) and go:isVisible() then
+    b:addAnchor(AnchorVerticalCenter, 'goButton', AnchorVerticalCenter)
+    b:addAnchor(AnchorRight, 'goButton', AnchorLeft)
+    b:setMarginRight(H.CLOSE_GAP)
+    return b
+  end
   b:addAnchor(AnchorBottom, 'parent', AnchorBottom)
   b:addAnchor(AnchorRight, 'parent', AnchorRight)
   b:setMarginBottom(5)

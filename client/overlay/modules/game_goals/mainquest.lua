@@ -116,7 +116,13 @@ function drawMainQuest()
   -- Chapter 8 (O750): its steps, then the epilogue cards
   for _, s in ipairs(V.mqSteps(data, chosen)) do
     local row = g_ui.createWidget('MQStepRow', mqPanel.stepList)
-    row.title:setText(V.mqStepLine(s))
+    -- the kit glyph in front of the step (V.mqStepMark), not the text marks "[x]", "[>]", "[ ]"
+    local mark = V.mqStepMark(s)
+    row.mark:setImageSource(mark.source)
+    row.mark:setImageClip(mark.clip)
+    row.mark:setVisible(true)
+    row.title:setMarginLeft(22)
+    row.title:setText(V.mqStepLine(s, true))
     row.title:setColor(stepColor(s))
     row.hint:setText(tostring(s.hint or ''))
   end

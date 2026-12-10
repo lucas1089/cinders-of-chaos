@@ -262,5 +262,25 @@ eq(V.trackerShown(rows, true, false, {}), false, 'offline')
 eq(V.trackerShown({ welcome = {}, tracker = {}, ascension = {}, spellquest = {} }, true, true, {}), false, 'nothing to show')
 eq(V.trackerShown({ spellquest = { {} } }, true, true, {}), true, 'a spell quest row alone')
 
+-- the title and why lines stop short of the ? left of the go button
+eq(V.helpMargin(8, 22), 34, 'help margin desktop')
+eq(V.helpMargin(8, 32), 44, 'help margin phone')
+eq(V.helpMargin(8, 0), 8, 'no button width: the gap')
+eq(V.helpMargin(nil, nil), 8, 'nothing known: the gap')
+
+-- the Main Quest page draws kit glyphs instead of the text marks
+eq(V.mqStepLine({ state = 'open', title = 'Slay 12 Trolls', level = 8 }, true), 'Slay 12 Trolls  (level 8)', 'no text mark')
+eq(V.mqStepMark({ state = 'done' }).clip.y, 64, 'done: the checked box')
+eq(V.mqStepMark({ state = 'done' }).source, '/images/chaos/kit/checkbox', 'done: the kit check box sheet')
+eq(V.mqStepMark({ state = 'open' }).source, '/images/chaos/kit/chevron_side', 'open: the kit side chevron')
+eq(V.mqStepMark({ state = 'open' }).clip.y, 16, 'open: the chevron pointing right')
+eq(V.mqStepMark({}).clip.y, 0, 'to come: the empty box')
+eq(V.mqStepMark(nil).clip.y, 0, 'nothing: the empty box')
+for _, m in pairs(V.MQ_MARKS) do
+  local f = io.open(dir .. '../../data' .. m.source .. '.png')
+  eq(f ~= nil, true, 'the kit sheet exists: ' .. m.source)
+  if f then f:close() end
+end
+
 if fails > 0 then print('goalsview_test: ' .. fails .. ' failure(s)'); os.exit(1) end
 print('goalsview_test: ' .. checks .. ' checks OK')

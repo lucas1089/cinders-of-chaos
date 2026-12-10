@@ -49,3 +49,12 @@ eq(b.tooltip:find('so far', 1, true), nil, 'nothing past the cap yet')
 b = T.budget({total = 250, cap = 250, over = 12}, trs)
 eq(b.text, 'Tree 250/250'); eq(b.full, true)
 eq(b.tooltip:find('so far: 12', 1, true) ~= nil, true, 'the points past the cap')
+
+-- the zoom pair: centred when the room between the bars holds it, moved into that room, else above the bars
+local z = T.zoomPlace(640, 404, 876, 96, 8, 8)
+eq(z.shift, 0, '1280: centred'); eq(z.raise, false, '1280: on the bottom line')
+z = T.zoomPlace(480, 404, 556, 96, 8, 8)
+eq(z.raise, true, '960: no room between the bars, above them')
+z = T.zoomPlace(420, 404, 836, 96, 8, 8)
+eq(z.raise, false, 'room off centre'); eq(z.shift, 420 - 620, 'moved into the room between the bars')
+eq(420 - z.shift + 100 <= 836 - 8 and 420 - z.shift - 100 >= 404 + 8, true, 'clear of both bars')

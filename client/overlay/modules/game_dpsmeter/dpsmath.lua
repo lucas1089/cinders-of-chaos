@@ -92,6 +92,30 @@ function DpsMath.clampPosition(x, y, w, h, pw, ph, keep)
   return clamp(x, keep - w, math.max(keep - w, pw - keep)), clamp(y, 0, math.max(0, ph - math.min(h, keep)))
 end
 
+-- the default spot clear of the HUD cards already there (the Next Goals tracker of game_goals stands at the left edge,
+-- where the meter opens; the meter came up under it with only its X and a combo showing, UI tour): rects = {x, y,
+-- width, height} in the parent's frame. A rect the panel overlaps moves it right of that rect (gap px) when it fits
+-- there, else under it; the result is clamped into the parent.
+function DpsMath.freeSpot(x, y, w, h, rects, pw, ph, gap)
+  gap = gap or 8
+  for _ = 1, 4 do
+    local moved = false
+    for _, r in ipairs(type(rects) == 'table' and rects or {}) do
+      local rx, ry, rw, rh = tonumber(r.x) or 0, tonumber(r.y) or 0, tonumber(r.width) or 0, tonumber(r.height) or 0
+      if rw > 0 and rh > 0 and x < rx + rw and x + w > rx and y < ry + rh and y + h > ry then
+        if rx + rw + gap + w <= pw then
+          x = rx + rw + gap
+        else
+          y = ry + rh + gap
+        end
+        moved = true
+      end
+    end
+    if not moved then break end
+  end
+  return DpsMath.clampPosition(x, y, w, h, pw, ph, math.max(w, 24))
+end
+
 function DpsMath.clampSize(w, h)
   return math.floor(clamp(w, DpsMath.MIN_W, DpsMath.MAX_W)), math.floor(clamp(h, DpsMath.MIN_H, DpsMath.MAX_H))
 end

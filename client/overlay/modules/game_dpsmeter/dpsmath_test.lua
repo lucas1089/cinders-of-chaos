@@ -140,6 +140,18 @@ eq(line, '[Damage] Dragon +1 0:02: 1k, 500 DPS | Witchfire Bolt 60% | Sword atta
 eq(#DpsMath.chatLine(view, 1, 50) <= 50, true, 'chat line length')
 eq(DpsMath.summary(nil, 1), '', 'no view, no text')
 
+-- the default spot leaves the Next Goals tracker clear: right of it when the meter fits there, else under it
+local fx, fy = DpsMath.freeSpot(8, 176, 260, 232, { { x = 10, y = 155, width = 220, height = 135 } }, 960, 540)
+eq(fx, 238, 'right of the tracker'); eq(fy, 176, 'same height')
+fx, fy = DpsMath.freeSpot(8, 176, 260, 232, { { x = 10, y = 155, width = 700, height = 135 } }, 960, 540)
+eq(fx, 8, 'too wide to pass: the same x'); eq(fy, 298, 'under it')
+fx, fy = DpsMath.freeSpot(8, 176, 260, 232, {}, 960, 540)
+eq(fx == 8 and fy == 176, true, 'nothing in the way: the default')
+fx, fy = DpsMath.freeSpot(8, 176, 260, 232, { { x = 400, y = 0, width = 100, height = 100 } }, 960, 540)
+eq(fx == 8 and fy == 176, true, 'a card elsewhere: the default')
+fx, fy = DpsMath.freeSpot(8, 400, 260, 232, { { x = 10, y = 155, width = 700, height = 300 } }, 960, 540)
+eq(fx + 260 <= 960 and fy + 232 <= 540, true, 'kept inside the screen')
+
 if fails > 0 then
   print(fails .. ' failure(s)')
   os.exit(1)

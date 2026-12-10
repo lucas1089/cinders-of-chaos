@@ -286,6 +286,20 @@ local function onMessage(protocol, opcode, msg)
 end
 
 -- ---------------------------------------------------------------- panel position and size
+-- the HUD cards the meter's default spot keeps clear of, in the parent's frame (only those shown)
+local HUD_CARDS = { 'goalsTracker' }
+local function hudRects(parent)
+  local out = {}
+  for _, id in ipairs(HUD_CARDS) do
+    local ok, w = pcall(function() return parent:recursiveGetChildById(id) end)
+    if ok and w and w ~= panel and w:isVisible() then
+      out[#out + 1] = { x = w:getX() - parent:getX(), y = w:getY() - parent:getY(), width = w:getWidth(),
+        height = w:getHeight() }
+    end
+  end
+  return out
+end
+
 local function clampPanel()
   if not alive(panel) or dragOffset then return end
   local parent = panel:getParent()
@@ -296,6 +310,9 @@ local function clampPanel()
   local x, y = settings.x, settings.y
   if not x or not y then
     x, y = DpsMath.DEFAULT_X - parent:getX(), DpsMath.DEFAULT_Y - parent:getY()
+    -- clear of the HUD cards at the left edge (the Next Goals tracker stands there, DpsMath.freeSpot)
+    x, y = DpsMath.freeSpot(x, y, panel:getWidth(), panel:getHeight(), hudRects(parent), parent:getWidth(),
+      parent:getHeight())
   end
   x, y = DpsMath.clampPosition(x, y, panel:getWidth(), panel:getHeight(), parent:getWidth(), parent:getHeight())
   panel:setMarginLeft(x)
@@ -591,7 +608,10 @@ end
 function init()
   g_ui.importStyle('dpsmeter')
   loadSettings()
-  panel = g_ui.createWidget('DpsMeterPanel', modules.game_interface.getMapPanel())
+  -- on the game root panel, the HUD layer of the Next Goals tracker and the buff bar: under the map panel it stayed
+  -- below them whatever raise() did (UI tour: only its X and a combo showed beside the tracker)
+  local hud = modules.game_interface.getRootPanel and modules.game_interface.getRootPanel()
+  panel = g_ui.createWidget('DpsMeterPanel', hud or modules.game_interface.getMapPanel())
   panel:hide()
   local header = panel:getChildById('header')
   header.onMousePress = onHeaderPress

@@ -298,4 +298,30 @@ for _, t in ipairs(L.TABS) do
 end
 eq(hooks, 1, 'the Inventory panel has the docked hook')
 
+-- the dock frame is sliced as the kit window (chaos_kit.otui ChaosKitWindow), desktop and phone: a thin side border
+-- tiled the header sockets over the title (UI tour, "Skills" and "Inventory" under the sockets); the title clears the
+-- top left socket
+local function readFile(f) local h = assert(io.open(f)) local t = h:read('*a') h:close() return t end
+local function block(text, head)
+  local s = text:find('\n' .. head .. ' <', 1, true)
+  assert(s, head)
+  local e = text:find('\n%S', s + 1)
+  return text:sub(s, e or #text)
+end
+local function slices(b)
+  local desk, phone = b:match('^(.-)\n  %$mobile:'), b:match('\n  %$mobile:(.-)\n  %S')
+  local function pick(t, k) return tonumber(t:match('\n%s*image%-border%-' .. k .. ': (%d+)')) end
+  local r = {}
+  for _, k in ipairs({ 'left', 'right', 'top', 'bottom' }) do r[k] = pick(desk, k); r['m' .. k] = pick(phone, k) end
+  return r
+end
+local dock = slices(block(readFile(here .. 'chaosdock.otui'), 'ChaosDockPanel'))
+local kitWin = slices(block(readFile(here .. '../client_chaos_theme/chaos_kit.otui'), 'ChaosKitWindow'))
+for _, k in ipairs({ 'left', 'right', 'top', 'bottom', 'mleft', 'mright', 'mtop', 'mbottom' }) do
+  eq(dock[k] ~= nil and dock[k] == kitWin[k], true, 'dock frame slice ' .. k)
+end
+local dockText = block(readFile(here .. 'chaosdock.otui'), 'ChaosDockPanel')
+local titleLeft = tonumber(dockText:match('id: title.-margin%-left: (%d+)'))
+eq(titleLeft + L.PAD >= kitWin.left, true, 'the title clears the top left socket')
+
 print('chaosdock_test: ' .. n .. ' checks OK')

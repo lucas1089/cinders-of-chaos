@@ -189,6 +189,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Every milestone reached."] = "Todos os marcos alcançados.",
   ["Account points count each achievement once, whichever character earned it. Maximum: %d."] = "Os pontos da conta contam cada conquista uma vez, seja qual for o personagem que a ganhou. Máximo: %d.",
   ["Recent:"] = "Recentes:",
+  ["None yet: take a node of the tree to get its bonus."] = "Nenhum ainda: pegue um nó da árvore para ganhar o bônus dele.",
   ["Recent: nothing yet. Level up, hunt tiered monsters, seal rifts..."] = "Recentes: nada ainda. Suba de nível, cace monstros com tier, sele rifts...",
   -- game_achievements/achievements.otui
   ["Achievements"] = "Conquistas",
