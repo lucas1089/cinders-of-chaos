@@ -107,6 +107,22 @@ function C.cardBeside(target, cardW, cardH, parent, cover)
   return x, y
 end
 
+-- No room beside the window (a wide window, a short screen): the card on the side with more room, against the parent's
+-- edge there, so it covers the least of the window (UI tour 2026-12-10: centred, the card covered the window it explained
+-- in about 30 of the stills). Same arguments as cardBeside; nil only without a window or parent.
+function C.cardAside(target, cardW, cardH, parent, cover)
+  if type(target) ~= 'table' or type(parent) ~= 'table' then return nil end
+  cardW, cardH, cover = tonumber(cardW) or 0, tonumber(cardH) or 0, tonumber(cover) or 0
+  local right = parent.x + parent.width - math.max(0, cover)
+  local roomRight = right - (target.x + target.width)
+  local roomLeft = target.x - parent.x
+  local x
+  if roomRight >= roomLeft then x = right - cardW else x = parent.x end
+  x = math.max(parent.x, math.min(x, parent.x + parent.width - cardW))
+  local y = math.max(parent.y, math.min(target.y, parent.y + parent.height - cardH))
+  return x, y
+end
+
 function C.cardX(px, pw, cardW, cover)
   return (C.cardFit(px, pw, cardW, cover))
 end

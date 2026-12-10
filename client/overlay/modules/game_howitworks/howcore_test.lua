@@ -129,6 +129,20 @@ eq(x == nil, true, 'the dock takes the room right, none left: nil (centred by th
 x = H.cardBeside({ x = 200, y = 60, width = 900, height = 500 }, 520, 440, P, 0)
 eq(x == nil, true, 'a wide window: nil')
 eq(H.cardBeside(nil, 520, 440, P, 0) == nil, true, 'no window')
+-- no room beside: the side with more room, against the screen's edge (it was centred over the window)
+x, w = H.cardAside({ x = 150, y = 60, width = 900, height = 500 }, 520, 440, P, 0)
+eq(x == 760 and w == 60, true, 'a wide window, more room right: against the right edge')
+x = H.cardAside({ x = 300, y = 60, width = 900, height = 500 }, 520, 440, P, 0)
+eq(x == 0, true, 'more room left: against the left edge')
+x = H.cardAside({ x = 100, y = 60, width = 900, height = 500 }, 520, 440, P, 200)
+eq(x == 0, true, 'the dock takes the right: the left edge')
+x, w = H.cardAside({ x = 0, y = 400, width = 960, height = 300 }, 520, 440, { x = 0, y = 0, width = 960, height = 540 }, 0)
+eq(x == 440 and w == 100, true, '960 x 540: inside the screen, its top kept inside')
+local cx = 380 -- the old centred place
+local aside = H.cardAside({ x = 150, y = 60, width = 900, height = 500 }, 520, 440, P, 0)
+local function covered(cardX) return math.max(0, math.min(cardX + 520, 1050) - math.max(cardX, 150)) end
+eq(covered(aside) < covered(cx), true, 'aside covers less of the window than centred')
+eq(H.cardAside(nil, 520, 440, P, 0) == nil, true, 'aside: no window')
 
 print(string.format('howcore: %d checks, %d failed', count, fails))
 if fails > 0 then os.exit(1) end

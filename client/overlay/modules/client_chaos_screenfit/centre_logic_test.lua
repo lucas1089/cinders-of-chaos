@@ -74,7 +74,9 @@ eq(r.x, 190, 'a window wider than the map panel is centred on the screen on that
 r = open({ x = 0, y = 0 }, { width = 640, height = 424 }, { map = { x = 0, y = 0, width = 1280, height = 400 } })
 eq(r.x, 320, 'low map panel: x in the map panel'); eq(r.y, 38 + 129, 'low map panel: y centred in the usable area')
 r = open({ x = 0, y = 0 }, { width = 1400, height = 900 })
-eq(r.x, 0, 'larger than the screen: start edge x'); eq(r.y, 38, 'larger than the screen: just below the bar, title in view')
+eq(r.x, 0, 'larger than the screen: start edge x'); eq(r.y, 0, 'taller than the screen: from its top, the least of the bottom lost')
+r = open({ x = 0, y = 0 }, { width = 600, height = 700 })
+eq(r.y, 10, 'taller than the room under the bar: the whole frame on the screen, over the bar')
 r = open({ x = 0, y = 0 }, { width = 1400, height = 400 })
 eq(r.x, 0, 'too wide only: x at the edge'); eq(r.y, 38 + 141, 'too wide only: y centred')
 eq(open({ x = 0, y = 0 }, { width = 1280, height = 720 }), nil, 'a window that fills the screen is left alone')
@@ -107,6 +109,45 @@ local none = C.freePosition({ width = 600, height = 400 }, bounds2, bounds2, nil
 eq(none.x, 340, 'no HUD: centred')
 r = open({ x = 0, y = 0 }, { width = 692, height = 452 }, { obstacles = hud })
 eq(r.y + 452 <= 600 - C.GAP and r.y >= 38, true, 'info window: between the bar and the hotbar')
+
+-- the UI tour of 2026-12-10: the minimap and the globes count, the portrait weighs more, the ornaments stay on the screen
+local hud2 = { { x = 346, y = 0, width = 588, height = 38 }, { x = 0, y = 0, width = 248, height = 84, weight = 3 },
+  { x = 270, y = 610, width = 740, height = 110 }, { x = 925, y = 0, width = 355, height = 195, weight = 2 },
+  { x = 960, y = 580, width = 120, height = 140, weight = 2 } }
+local function cover(p, s, o)
+  local ox = math.min(p.x + s.width, o.x + o.width) - math.max(p.x, o.x)
+  local oy = math.min(p.y + s.height, o.y + o.height) - math.max(p.y, o.y)
+  return (ox > 0 and oy > 0) and ox * oy or 0
+end
+local hs = { width = 640, height = 530 }
+r = open({ x = 0, y = 0 }, hs, { obstacles = hud2 })
+for i, o in ipairs(hud2) do eq(cover(r, hs, o), 0, 'room between the HUD: clear of piece ' .. i) end
+-- a window that must cover some HUD covers the light pieces before the portrait's bars
+local wide = { width = 1000, height = 640 }
+r = C.freePosition(wide, bounds2, bounds2, { { x = 0, y = 38, width = 248, height = 80, weight = 3 },
+  { x = 1032, y = 38, width = 248, height = 80 } })
+eq(r.x + 1000 > 1032 and r.x >= 248 - 30, true, 'the weighed portrait is covered last (' .. r.x .. ')')
+-- several places cover about the same: the one nearest the centre (it was pushed to the edge for a few rows)
+r = C.freePosition({ width = 900, height = 640 }, bounds2, bounds2, { { x = 0, y = 0, width = 248, height = 84, weight = 3 },
+  { x = 960, y = 0, width = 320, height = 180, weight = 2 } })
+eq(r.x > 0 and r.x + 900 < 1280, true, 'about the same cover: not flush to an edge (' .. r.x .. ')')
+-- the corner ornaments of an ornate window stay on the screen (&chaosOrnInset)
+local wall = { { x = 300, y = 38, width = 980, height = 682 } }
+r = open({ x = 0, y = 0 }, { width = 600, height = 400 }, { obstacles = wall })
+eq(r.x, 0, 'pushed to the edge: flush without ornaments')
+r = open({ x = 0, y = 0 }, { width = 600, height = 400 }, { obstacles = wall, inset = 8 })
+eq(r.x, 8, 'ornate: the overhang kept on the screen')
+r = open({ x = 0, y = 0 }, { width = 1276, height = 400 }, { inset = 8 })
+eq(r.x, 2, 'ornate but no room for the overhang: centred as before')
+
+-- a new window closes an older one it mostly covers, a dialog does not; a panel under a window closes the window
+local helpR = { x = 160, y = 60, width = 960, height = 560 }
+eq(C.hides({ x = 290, y = 90, width = 700, height = 540 }, helpR), true, 'Quest Log over Help: Help closes')
+eq(C.hides({ x = 490, y = 285, width = 300, height = 150 }, helpR), false, 'a message box over Help: kept')
+eq(C.hides({ x = 0, y = 400, width = 960, height = 300 }, helpR), false, 'a window that covers a third: kept')
+eq(C.hides({ x = 0, y = 0, width = 0, height = 0 }, helpR), false, 'no size: kept')
+eq(C.coversPanel(helpR, { x = 900, y = 300, width = 260, height = 232 }), true, 'the DPS meter under Help')
+eq(C.coversPanel(helpR, { x = 1100, y = 300, width = 160, height = 232 }), false, 'a panel only touched at its edge')
 
 if fails > 0 then error(fails .. ' failure(s)') end
 print('centre_logic_test: OK')

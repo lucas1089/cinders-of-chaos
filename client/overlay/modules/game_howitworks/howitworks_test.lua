@@ -143,14 +143,16 @@ reposition()
 eq(root.width, 520, 'dock closed: its own width again'); eq(root.x, 380, 'centred')
 modules = nil
 ChaosDock = { coverRight = function() return 0 end }
--- a window too wide for the card on either side (the Rewards window at 960 x 540): the card is centred, never left where
--- an earlier card stood (x 380 of a 1280 screen, half behind the window)
+-- a window too wide for the card on either side (the Rewards window at 960 x 540): the card goes to the side with more
+-- room, against the screen's edge, never left where an earlier card stood (x 380 of a 1280 screen, half behind the
+-- window) nor centred over it (UI tour 2026-12-10: the cards covered the toured window in about 30 stills)
 screen.width, screen.height = 960, 540
 root.x, root.y = 380, 100
 local wide = widget('RewardsWindow')
 wide.parentWidget, wide.x, wide.y, wide.width, wide.height = screen, 83, 3, 795, 535
 show('arena', wide)
-eq(root.x, 220, 'a wide window: the card centred across'); eq(root.y, 50, 'and in height')
+eq(root.x, 0, 'a wide window: the card against the edge with more room'); eq(root.y, 3, 'level with the window top')
+eq(root.chaosMoved, true, 'its place is chosen: client_chaos_screenfit does not centre it over the window')
 screen.width, screen.height = 1280, 720
 root.x, root.y = 380, 140
 show('arena')

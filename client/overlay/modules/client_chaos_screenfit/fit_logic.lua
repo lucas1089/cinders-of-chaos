@@ -14,11 +14,20 @@ F.TOL = 1           -- a pixel of rounding
 
 local function num(v) return type(v) == 'number' and v == v and v ~= math.huge and v ~= -math.huge end
 
--- the heights to try for a window of `height`, best first: under the menu bar, then the whole screen. Empty when it fits.
-function F.targets(height, rootHeight, barBottom)
+-- the heights to try for a window of `height`, best first: between the menu bar and the hotbar (hudTop, its top edge),
+-- under the menu bar, then the whole screen. Empty when it fits. The room above the hotbar is only tried while it keeps
+-- F.CLEAR_MIN rows (a 1280 x 720 screen): a short screen keeps the bigger window over the hotbar (UI tour 2026-12-10:
+-- the Atlas and the Dungeons window reached the bottom edge at 1280 x 720 and covered hotbar slots).
+F.CLEAR_MIN = 480
+function F.targets(height, rootHeight, barBottom, hudTop)
   local out = {}
   if not (num(height) and num(rootHeight)) or rootHeight <= 0 then return out end
   local full = rootHeight - 2 * F.MARGIN
+  local top = (num(barBottom) and barBottom > 0 and barBottom < rootHeight) and barBottom or 0
+  if num(hudTop) and hudTop > top and hudTop < rootHeight then
+    local clear = hudTop - top - 2 * F.MARGIN
+    if height > clear and clear >= F.CLEAR_MIN then out[#out + 1] = clear end
+  end
   if num(barBottom) and barBottom > 0 and barBottom < rootHeight then
     local below = rootHeight - barBottom - 2 * F.MARGIN
     if height > below and below > 0 then out[#out + 1] = below end
@@ -117,6 +126,9 @@ F.PARTS = {
     { id = 'shelf', height = 52 }, { id = 'shelfScroll', height = 52 }, { id = 'buildsPlate', height = 16 },
     { id = 'builds', floor = 30 }, { id = 'buildsScroll', floor = 30 },
   },
+  -- the two cards of the filter page keep their rows (4 px of their padding go); the pouch row then sits under the
+  -- preview at a full 960 x 540 screen (seen in a real client, UI tour 2026-12-10: the window ran 20 px under the edge)
+  lootFilterWindow = { { id = 'corpseCard', height = 246 }, { id = 'routesCard', height = 246 } },
   -- the node card keeps its buttons (they sit on its bottom); the totals list keeps two rows
   riftAtlasWindow = {
     { id = 'pointsPlate', height = 30 }, { id = 'nodePanel', height = 150 },

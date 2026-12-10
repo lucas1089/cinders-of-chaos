@@ -101,13 +101,18 @@ local function placeBeside(target)
     local dockModule = rawget(_G, 'modules') and modules.game_chaosdock
     local dock = (dockModule and rawget(dockModule, 'ChaosDock')) or rawget(_G, 'ChaosDock')
     local ok, cover = pcall(function() return dock and dock.coverRight and dock.coverRight() or 0 end)
-    x, y = H.cardBeside(target:getRect(), window:getWidth(), window:getHeight(), pr, ok and tonumber(cover) or 0)
+    cover = ok and tonumber(cover) or 0
+    x, y = H.cardBeside(target:getRect(), window:getWidth(), window:getHeight(), pr, cover)
+    -- no room beside: on the side with more room, over the least of the window
+    if not x then x, y = H.cardAside(target:getRect(), window:getWidth(), window:getHeight(), pr, cover) end
   end
   if x then
     window:breakAnchors()
     window:setPosition({ x = x, y = y })
     besidePlaced = true
+    window.chaosMoved = true   -- client_chaos_screenfit: its place is chosen, never centred over the window again
   elseif (besidePlaced or beside) and not placed then
+    window.chaosMoved = nil
     -- a window too wide for the card on either side: centred, never where an earlier card stood (it kept x 380 of a
     -- 1280 screen at 960 x 540 and stood half behind the Rewards window, UI tour: Achievements)
     window:breakAnchors()

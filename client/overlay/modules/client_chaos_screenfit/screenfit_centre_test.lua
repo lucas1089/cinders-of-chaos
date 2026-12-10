@@ -130,6 +130,7 @@ local function resolveNode(decl, node)
   local cls = 'UIWidget'
   for _, n in ipairs(ch) do
     if BASE_SCROLL[n] then cls = 'UIScrollArea' break end
+    if n == 'UIScrollBar' then cls = 'UIScrollBar' break end
     if n == 'UIWindow' or n == 'MainWindow' or n == 'Window' then cls = 'UIWindow' break end
   end
   for i = #ch, 1, -1 do
@@ -207,7 +208,7 @@ local function flush()
 end
 
 local ROOT_W, ROOT_H, BAR_H = 1280, 720, 38
-local root, bar, hudPortrait, hotbar
+local root, bar, hudPortrait, hotbar, minimap, healthOrb, manaOrb
 local hudOn = true
 local online = false
 
@@ -229,6 +230,9 @@ function Widget:recursiveGetChildById(id)
   if not hudOn then return nil end
   if id == 'chaosHud' then return hudPortrait end
   if id == 'chaosHotbar' then return hotbar end
+  if id == 'minimapWindow' then return minimap end
+  if id == 'healthOrb' then return healthOrb end
+  if id == 'manaOrb' then return manaOrb end
   for _, c in ipairs(self.children or {}) do
     if c.id == id then return c end
     local found = c.children and Widget.recursiveGetChildById(c, id)
@@ -237,6 +241,10 @@ function Widget:recursiveGetChildById(id)
   return nil
 end
 function Widget:breakAnchors() self.anchored = false end
+function Widget:hide()
+  self.visible = false
+  if self.onVisibilityChange then self:onVisibilityChange(false) end
+end
 function Widget:raise() self.raised = (self.raised or 0) + 1 end
 function Widget:setPosition(p)
   local old = self:getRect()
@@ -410,7 +418,8 @@ local function newWindow(spec)
     visible = false, parent = root, anchors = spec.anchors, anchored = next(spec.anchors) ~= nil, children = {} }, Widget)
   root.children[#root.children + 1] = w
   -- a widget takes its class methods when it is made
-  setmetatable(w, { __index = function(t, k) local v = Widget[k] if v ~= nil then return v end return UIWindow[k] end })
+  -- the class's own field first, then UIWidget's (the engine's class chain: UIWindow < UIWidget)
+  setmetatable(w, { __index = function(t, k) local v = UIWindow[k] if v ~= nil then return v end return Widget[k] end })
   w.place = function(self) layout(self) end
   if spec.node then
     local props, kids, _, hasLayout = resolveNode(decl, spec.node)
@@ -452,12 +461,21 @@ local function setup(w, h, isOnline)
   hudPortrait = setmetatable({ x = 0, y = 0, w = 248, h = 84, visible = true, class = 'UIWidget', parent = root }, Widget)
   hotbar = setmetatable({ x = math.floor((w - 740) / 2), y = h - 110, w = 740, h = 110, visible = true, class = 'UIWidget',
     parent = root }, Widget)
+  -- the minimap ("Map View") top right, the globes in the hotbar's end caps, standing out above it
+  minimap = setmetatable({ x = w - 330, y = 0, w = 330, h = 180, visible = true, class = 'UIMiniWindow', parent = root }, Widget)
+  healthOrb = setmetatable({ x = hotbar.x - 40, y = h - 140, w = 120, h = 140, visible = true, class = 'UIWidget', parent = root }, Widget)
+  manaOrb = setmetatable({ x = hotbar.x + 740 - 80, y = h - 140, w = 120, h = 140, visible = true, class = 'UIWidget', parent = root }, Widget)
 end
 
 local function hudRects()
   if not hudOn then return nil end
   local out = {}
-  for _, h in ipairs({ bar, hudPortrait, hotbar }) do out[#out + 1] = h:getRect() end
+  local weights = { 1, 3, 2, 2, 2, 2 }
+  for i, h in ipairs({ bar, hudPortrait, hotbar, healthOrb, manaOrb, minimap }) do
+    local r = h:getRect()
+    r.weight = weights[i]
+    out[#out + 1] = r
+  end
   return out
 end
 
@@ -475,6 +493,7 @@ modules = { game_interface = { getMapPanel = function()
   return setmetatable({ x = 200, y = 0, w = ROOT_W - 400, h = ROOT_H, visible = true, class = 'UIWidget' }, Widget)
 end } }
 _G.UIWindow = UIWindow
+_G.UIWidget = Widget
 dofile(dir .. 'screenfit.lua')
 init()
 eq(type(root.onGeometryChange), 'function', 'the screen resize hook is connected')
@@ -486,6 +505,9 @@ local function resizeTo(w, h, isOnline, windows)
   root.w, root.h = w, h
   bar.x = math.floor((w - 588) / 2)
   hotbar.x, hotbar.y = math.floor((w - 740) / 2), h - 110
+  minimap.x = w - 330
+  healthOrb.x, healthOrb.y = hotbar.x - 40, h - 140
+  manaOrb.x, manaOrb.y = hotbar.x + 740 - 80, h - 140
   online = isOnline
   for _, win in ipairs(windows or {}) do layout(win) if win.relayout then win:relayout() end end
   if hook then hook(root) end
@@ -582,8 +604,14 @@ local function check(spec, rw, rh, isOnline)
     return w
   end
   local fits = spec.width < bounds.width or spec.height < bounds.height   -- a window over the whole screen starts at its edge
-  if spec.id ~= 'chaosPerfWindow' and fits then   -- the HUD that sits in the corner on purpose (KEEP_PLACE of screenfit.lua)
-    eq(C.atOrigin({ x = r.x, y = r.y }, bounds), false, tag .. ': not at the top left (' .. r.x .. ',' .. r.y .. ')')
+  -- the HUD that sits in the corner on purpose (KEEP_PLACE of screenfit.lua); a wide window the rule itself put at the
+  -- corner of the usable area (the least HUD covered, chaosPlaced) is placed, not left there
+  if spec.id ~= 'chaosPerfWindow' and fits then
+    if w.chaosPlaced then
+      eq(r.x == 0 and r.y == 0, false, tag .. ': placed, not at the screen corner')
+    else
+      eq(C.atOrigin({ x = r.x, y = r.y }, bounds), false, tag .. ': not at the top left (' .. r.x .. ',' .. r.y .. ')')
+    end
   end
   if next(spec.anchors) == nil then
     -- no anchors: placed in the map panel (the whole screen when offline), below the bar, clear of the HUD
@@ -607,8 +635,15 @@ local function check(spec, rw, rh, isOnline)
     eq(r.y >= 0 and r.y + r.height <= rh, true, tag .. ': the whole frame on the screen (' .. r.y .. '..' .. (r.y + r.height) .. ') ' .. tostring(w.chaosFitWhy))
     local cut = cutWidgets(w)
     eq(#cut, 0, tag .. ': nothing under the bottom edge (' .. table.concat(cut, ',') .. ')')
-    if spec.height + 2 * WindowFitLogic.MARGIN <= rh - BAR_H then
+    -- the room a window keeps: above the hotbar while that room is a desktop's (F.CLEAR_MIN), else under the bar
+    local room = rh - BAR_H
+    local clear = hudOn and (hotbar.y - BAR_H) or nil
+    if clear and clear - 2 * WindowFitLogic.MARGIN >= WindowFitLogic.CLEAR_MIN then room = clear end
+    if spec.height + 2 * WindowFitLogic.MARGIN <= room then
       eq(r.height, spec.height, tag .. ': a window that fits keeps its height')
+    elseif w.chaosFit and clear and room == clear then
+      -- made lower to clear the hotbar (UI tour 2026-12-10: Atlas and Dungeons covered hotbar slots at 1280 x 720)
+      eq(r.y + r.height <= hotbar.y, true, tag .. ': fitted above the hotbar (' .. (r.y + r.height) .. ')')
     end
   end
   return w
@@ -733,8 +768,10 @@ hide(probe)
 setup(1280, 720, false)
 probe.parent = root
 show(probe)
-eq(list.h, 480, 'fixed list: its height back at 1280 x 720')
-eq(probe.h, 600, 'fixed list: the window too')
+local clear720 = 720 - 110 - BAR_H - 2 * WindowFitLogic.MARGIN
+eq(probe.h, clear720, 'fixed list: at 1280 x 720 as tall as the room above the hotbar')
+eq(probe.y + probe.h <= 720 - 110, true, 'fixed list: clear of the hotbar at 1280 x 720')
+eq(ok.y + ok.h <= probe.y + probe.h, true, 'fixed list: the button inside the frame at 1280 x 720')
 
 -- a window of fixed rows with nothing to give: kept as it is (the scroll rule), never cut
 setup(960, 540, false)
@@ -750,6 +787,114 @@ show(stack)
 eq(stack.h, 600, 'fixed rows: the height is kept')
 eq(stack.chaosFit, nil, 'fixed rows: no fit')
 eq(#cutWidgets(stack), 0, 'fixed rows: nothing cut inside the window')
+
+-- ---------------------------------------------------------------- the UI tour of 2026-12-10 (regressions)
+local function overlapOf(a, b)
+  local ox = math.min(a.x + a.width, b.x + b.width) - math.max(a.x, b.x)
+  local oy = math.min(a.y + a.height, b.y + b.height) - math.max(a.y, b.y)
+  return (ox > 0 and oy > 0) and ox * oy or 0
+end
+-- a widget inside a window shown or hidden by its module (a tab page): the engine relays out and tells the widget
+local function setShown(win, c, v)
+  c.visible = v
+  if win.relayout then win:relayout() end
+  if c.onVisibilityChange then c:onVisibilityChange(v) end
+  flush()
+end
+
+-- a scroll bar lays out its own slider: with a long list the slider is short and gets shorter with the bar. Walked like
+-- any panel it read as squeezed and Boss Spawns (108 rows) kept its height in a real client at 960 x 540
+setup(960, 540, false)
+decl.FitBarWindow = { name = 'FitBarWindow', base = 'ChaosKitMainWindow', props = { id = 'fitBar', size = '400 600' },
+  children = {
+    { name = 'UIScrollArea', props = { id = 'rows', ['anchors.top'] = 'parent.top', ['anchors.left'] = 'parent.left',
+      ['anchors.bottom'] = 'close.top', width = '360', ['vertical-scrollbar'] = 'rowsBar' }, children = {} },
+    { name = 'UIScrollBar', props = { id = 'rowsBar', ['anchors.top'] = 'rows.top', ['anchors.bottom'] = 'rows.bottom',
+      ['anchors.left'] = 'rows.right', width = '12' }, children = {
+        { name = 'UIWidget', props = { id = 'slider', ['anchors.top'] = 'parent.top', ['anchors.bottom'] = 'parent.bottom',
+          ['anchors.left'] = 'parent.left', width = '12', ['margin-bottom'] = '500' }, children = {} } } },
+    { name = 'ChaosKitButton', props = { id = 'close', ['anchors.bottom'] = 'parent.bottom', ['anchors.right'] = 'parent.right' },
+      children = {} },
+  } }
+local barWin = newWindow({ id = 'fitBar', width = 400, height = 600, anchors = { centerIn = true }, node = decl.FitBarWindow })
+show(barWin)
+eq(barWin.chaosFit ~= nil, true, 'long list: fitted though its scroll bar slider gets shorter (' .. tostring(barWin.chaosFitWhy) .. ')')
+eq(barWin.y + barWin.h <= 540, true, 'long list: the whole frame on the screen')
+
+-- a window made at the start, before the root has its size (the engine's first window is small): its geometry changes
+-- while it is hidden. It kept no anchors and a stale corner place (Referral at 10,0, the Info pages at 0,14 over the
+-- portrait)
+setup(640, 480, false)
+local early = newWindow({ id = 'earlyWindow', width = 580, height = 540, anchors = { centerIn = true } })
+layout(early)   -- centred on the small root: its top above the screen
+early:onGeometryChange({ x = 0, y = 0, width = 0, height = 0 }, early:getRect())
+flush()
+eq(early.anchored, true, 'a hidden window keeps its anchors while the root is small')
+setup(1280, 720, true)
+early.parent = root
+root.children[#root.children + 1] = early
+show(early)
+eq(overlapOf(early:getRect(), hudPortrait:getRect()), 0, 'opened later: clear of the portrait (' .. early.x .. ',' .. early.y .. ')')
+eq(early.y >= BAR_H, true, 'opened later: below the menu bar')
+
+-- the minimap and the globes are HUD: a window with room between them opens clear of them (it covered "Map View" and
+-- the top of the mana globe at 1280 x 720)
+setup(1280, 720, true)
+local hunt = newWindow({ id = 'huntLike', width = 640, height = 520, anchors = { centerIn = true } })
+show(hunt)
+for _, h in ipairs({ minimap, manaOrb, healthOrb, hudPortrait, hotbar }) do
+  eq(overlapOf(hunt:getRect(), h:getRect()), 0, 'room between the HUD: clear of ' .. tostring(h.class) .. ' at ' .. h.x .. ',' .. h.y)
+end
+
+-- a tab page shown after the fit: the window is judged again (Siege, Achievements and the Collection Log ran their other
+-- pages under the bottom edge at 960 x 540)
+setup(960, 540, false)
+decl.FitTabWindow = { name = 'FitTabWindow', base = 'ChaosKitMainWindow', props = { id = 'fitTab', size = '400 600' },
+  children = {
+    { name = 'UIScrollArea', props = { id = 'pageA', ['anchors.top'] = 'parent.top', ['anchors.left'] = 'parent.left',
+      ['anchors.right'] = 'parent.right', height = '480', ['vertical-scrollbar'] = 'x' }, children = {} },
+    { name = 'UIWidget', props = { id = 'pageB', ['anchors.top'] = 'parent.top', ['anchors.left'] = 'parent.left',
+      size = '300 500', visible = 'false' }, children = {} },
+    { name = 'ChaosKitButton', props = { id = 'tabOk', ['anchors.top'] = 'pageA.bottom', ['anchors.right'] = 'parent.right',
+      ['margin-top'] = '8' }, children = {} },
+  } }
+local tabWin = newWindow({ id = 'fitTab', width = 400, height = 600, anchors = { centerIn = true }, node = decl.FitTabWindow })
+show(tabWin)
+eq(tabWin.chaosFit ~= nil, true, 'tabs: fitted on the first page')
+setShown(tabWin, child(tabWin, 'pageA'), false)
+setShown(tabWin, child(tabWin, 'pageB'), true)
+eq(#cutWidgets(tabWin), 0, 'tabs: the second page is not cut by the fit (' .. table.concat(cutWidgets(tabWin), ',') .. ')')
+eq(tabWin.y >= 0, true, 'tabs: the title stays on the screen')
+
+-- a window opened over another one it mostly covers closes it: no strip of the Help window round Quest Log, Autoloot
+-- and Hunt, and nothing opened next stays behind it
+setup(1280, 720, true)
+local help = newWindow({ id = 'helpLike', width = 960, height = 560, anchors = { centerIn = true } })
+show(help)
+local quest = newWindow({ id = 'questLike', width = 700, height = 540, anchors = { centerIn = true } })
+show(quest)
+eq(help.visible, false, 'the covered Help window is closed')
+eq(quest.visible, true, 'the new window shows')
+local box = newWindow({ id = 'boxLike', width = 300, height = 150, anchors = { centerIn = true } })
+show(box)
+eq(quest.visible, true, 'a small dialog over a window leaves it open')
+local card = newWindow({ id = 'howWindow', width = 520, height = 440, anchors = {} })
+show(card)
+eq(quest.visible, true, 'the How it works card never closes the window it explains')
+
+-- a panel of the game screen opened under a root window (the DPS meter, the stash, the VIP list, the Quest Tracker
+-- live in the game root panel, below every root window): the root window that covers it is closed
+local gamePanel = setmetatable({ x = 0, y = 0, w = 1280, h = 720, visible = true, class = 'UIWidget', parent = root,
+  children = {} }, Widget)
+root.children[#root.children + 1] = gamePanel
+local tracker = setmetatable({ id = 'questTrackerLike', x = 500, y = 200, w = 260, h = 232, visible = false,
+  class = 'UIMiniWindow', parent = gamePanel, children = {} }, Widget)
+gamePanel.children[1] = tracker
+eq(overlapOf(quest:getRect(), tracker:getRect()) > 0, true, 'the panel is under the open window')
+tracker.visible = true
+tracker:onVisibilityChange(true)
+flush()
+eq(quest.visible, false, 'a panel opened under a window comes to the front: the window closes')
 
 -- a phone: no centring, the $mobile rules lay windows out
 g_app = { isMobile = function() return true end }
