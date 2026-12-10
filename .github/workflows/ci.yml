@@ -2086,6 +2086,21 @@ jobs:
             "$d/t.asan"
           done
 
+      - name: Map editor batch H (O958; smart border, optional border, erosion, hunt patterns, placement cut from mapeditor patches 0320-0323 with 0040)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0320-smart-border-core:cinderssmartborder.h 0320-smart-border-core:cindersoptborder.h 0321-erosion-core:cinderserosion.h 0322-hunt-pattern-core:cindershuntpattern.h 0323-placement-core:cindersplacement.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in smartborder optborder erosion huntpattern placement; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

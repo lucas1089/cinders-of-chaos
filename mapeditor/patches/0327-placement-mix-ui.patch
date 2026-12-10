@@ -1,0 +1,514 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Placement profiles and the mix brush
+
+O958: the palette item menu gets "Placement profile..." (density,
+cluster, noise, anchor, rotation, spacing, weight), kept with the
+palette settings and handed to the map view (cindersplacement.h).
+Ctrl+Click on two or more Doodad cells arms the scatter brush with them
+as a mix. A scatter dab whose set holds an item with a profile places
+by the profiles: anchors read the ground brush names round the
+footprint, turns go through the item's rotate chain. A set with no
+profile keeps the plain scatter of patch 0026.
+---
+ CMakeLists.txt                                  |   2 +
+ cmake/QmlFiles.cmake                            |   1 +
+ editor/map/mapview.h                            |  11 ++++
+ editor/map/mapview_cinders_p.h                  |   1 +
+ editor/map/mapview_cindersplacement.cpp         | 214 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/map/mapview_cindersstamps.cpp            |   2 +
+ editor/qml/PalettePanel.qml                     |  27 ++++++++
+ editor/qml/components/CindersPlacementPopup.qml | 110 +++++++++++++++++++++++++++++++++
+ editor/qml/components/DoodadPaletteGrid.qml     |   4 ++
+ 9 files changed, 372 insertions(+)
+ create mode 100644 editor/map/mapview_cindersplacement.cpp
+ create mode 100644 editor/qml/components/CindersPlacementPopup.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -251,6 +251,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderssmartborder.cpp
+     editor/map/mapview_cinderserosion.cpp
+     editor/map/mapview_cindershuntpattern.cpp
++    editor/map/mapview_cindersplacement.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+     editor/map/mapview_cindersvariety.cpp
+@@ -351,6 +352,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersoptborder.h
+     editor/core/cinderserosion.h
+     editor/core/cindershuntpattern.h
++    editor/core/cindersplacement.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+     editor/core/cindersvariety.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -110,6 +110,7 @@ set(DME_QML_FILES
+     editor/qml/components/CindersHighlightDialog.qml
+     editor/qml/components/CindersBundleDialog.qml
+     editor/qml/components/CindersLearnReviewPopup.qml
++    editor/qml/components/CindersPlacementPopup.qml
+     editor/qml/components/CindersContextMenu.qml
+     editor/qml/components/CindersHoleFillBar.qml
+     editor/qml/components/CindersConceptPopup.qml
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1560,6 +1560,13 @@ public:
+     Q_INVOKABLE QVariantMap cindersHuntPatternTexts() const;
+     Q_INVOKABLE QVariantMap cindersHuntPattern(const QVariantMap &options);
+     Q_INVOKABLE void cindersClearHuntPattern();
++    // Cinders of Chaos (O958, mapview_cindersplacement.cpp, editor/core/cindersplacement.h): placement profiles of
++    // palette items (density, cluster, noise, anchor, rotation; kept by the palette as JSON) and the Ctrl+Click mix
++    Q_INVOKABLE QVariantMap cindersPlacementTexts() const;
++    Q_INVOKABLE void cindersSetPlacementProfiles(const QString &json);
++    Q_INVOKABLE QVariantMap cindersPlacementProfile(const QString &json, int serverId) const;
++    Q_INVOKABLE QString cindersPlacementSetProfile(const QString &json, int serverId, const QVariantMap &profile) const;
++    Q_INVOKABLE void cindersArmMix(const QVariantList &serverIds);
+     // Cinders of Chaos: "Variety pass (Passada de variedade)" (editor/core/cindersvariety.h): a seeded share of the
+     // selected grounds and decoration swapped for other variants of their brush, borders kept, one undo step
+     Q_INVOKABLE QVariantMap cindersVarietyPass(const QVariantMap &options);
+@@ -2117,6 +2124,10 @@ private:
+     void paintStampAt(int cx, int cy);
+     bool scatterApplies() const;
+     void paintScatterAt(int cx, int cy);
++    // O958: a scatter dab by the placement profiles (mapview_cindersplacement.cpp); false keeps the plain scatter
++    bool cindersPaintPlacement(int z, const std::vector<cinders_stamps::Pos> &area, const std::vector<cinders_stamps::Pos> &blocked,
++                               const std::vector<cinders_stamps::Pos> &occupied,
++                               const std::vector<cinders_stamps::ScatterItem> &items, uint32_t seed);
+     cinders_stamps::Facts stampFacts(const std::vector<int> &ids) const;
+     // O836 follow-up: the sprites of the variant the next click places at the hover tile, cached by stamp, seed state
+     // and tile; with withStatus (the GUI thread, on a hover move) the status line names the variant, its turn and mirror;
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -107,6 +107,7 @@
+ #include "cindersoptborder.h"
+ #include "cinderserosion.h"
+ #include "cindershuntpattern.h"
++#include "cindersplacement.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindersplacement.cpp b/editor/map/mapview_cindersplacement.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersplacement.cpp
+@@ -0,0 +1,214 @@
++// Cinders of Chaos (O958): placement profiles of palette items and the mix brush (editor/core/cindersplacement.h).
++//
++// A palette item can carry a placement profile: density, cluster size, noise, an anchor (near a mountain, near water,
++// in the open) and its rotation (fixed, a random quarter turn, or facing away from the anchor). The palette keeps the
++// profiles as JSON in its settings and hands them in here. When the scatter set (a Ctrl+Click mix of palette cells, or
++// "Scatter these items") holds an item with a profile, a dab of the scatter brush places by the profiles: each tile
++// picks its item by weight, clusters grow round seeded centres, the anchor reads the ground brush names round the
++// footprint, the turn goes through the item's rotate chain. A set without any profile keeps the plain scatter.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QJsonDocument>
++#include <QJsonObject>
++#include <algorithm>
++
++namespace cpl = cinders_placement;
++
++namespace {
++
++cpl::Profiles &profiles()
++{
++    static cpl::Profiles p;
++    return p;
++}
++
++QVariantMap mapOf(const cpl::Profile &p)
++{
++    return {{QStringLiteral("density"), static_cast<int>(p.density * 100.0 + 0.5)},
++            {QStringLiteral("cluster"), p.cluster},
++            {QStringLiteral("noiseScale"), static_cast<int>(p.noiseScale + 0.5)},
++            {QStringLiteral("noiseAmount"), static_cast<int>(p.noiseAmount * 100.0 + 0.5)},
++            {QStringLiteral("anchor"), static_cast<int>(p.anchor)},
++            {QStringLiteral("anchorReach"), p.anchorReach},
++            {QStringLiteral("rotation"), static_cast<int>(p.rotation)},
++            {QStringLiteral("turn"), p.turn},
++            {QStringLiteral("spacing"), p.spacing},
++            {QStringLiteral("weight"), p.weight}};
++}
++
++cpl::Profile profileOfMap(const QVariantMap &m)
++{
++    cpl::Profile p;
++    p.density = m.value(QStringLiteral("density"), 20).toInt() / 100.0;
++    p.cluster = m.value(QStringLiteral("cluster"), 1).toInt();
++    p.noiseScale = m.value(QStringLiteral("noiseScale"), 6).toInt();
++    p.noiseAmount = m.value(QStringLiteral("noiseAmount"), 0).toInt() / 100.0;
++    p.anchor = static_cast<cpl::Anchor>(std::clamp(m.value(QStringLiteral("anchor"), 0).toInt(), 0, 3));
++    p.anchorReach = m.value(QStringLiteral("anchorReach"), 3).toInt();
++    p.rotation = static_cast<cpl::Rotation>(std::clamp(m.value(QStringLiteral("rotation"), 0).toInt(), 0, 2));
++    p.turn = m.value(QStringLiteral("turn"), 0).toInt();
++    p.spacing = m.value(QStringLiteral("spacing"), 1).toInt();
++    p.weight = m.value(QStringLiteral("weight"), 1).toInt();
++    p.clamp();
++    return p;
++}
++
++QStringList bothList(const char *(*name)(int, bool), int count)
++{
++    QStringList out;
++    for (int i = 0; i < count; ++i)
++        out << QStringLiteral("%1 (%2)").arg(QString::fromUtf8(name(i, false)), QString::fromUtf8(name(i, true)));
++    return out;
++}
++
++} // namespace
++
++QVariantMap MapView::cindersPlacementTexts() const
++{
++    return {{QStringLiteral("title"), cindersBoth(cpl::profileMenuLabel()).replace(QStringLiteral("..."), QString())},
++            {QStringLiteral("menu"), cindersBoth(cpl::profileMenuLabel())},
++            {QStringLiteral("mix"), cindersBoth(cpl::mixLabel())},
++            {QStringLiteral("anchors"), bothList([](int i, bool pt) { return cpl::anchorName(static_cast<cpl::Anchor>(i), pt); }, 4)},
++            {QStringLiteral("rotations"), bothList([](int i, bool pt) { return cpl::rotationName(static_cast<cpl::Rotation>(i), pt); }, 3)}};
++}
++
++// the palette's profiles JSON ({"server id": {...}}); a bad text keeps no profile and says so in the status bar
++void MapView::cindersSetPlacementProfiles(const QString &json)
++{
++    cpl::Profiles next;
++    std::string error;
++    if (!json.trimmed().isEmpty() && !cpl::fromJson(json.toStdString(), next, &error)) {
++        setCindersStatus(cindersBoth(cpl::profileMenuLabel()) + QStringLiteral(": ") + QString::fromStdString(error));
++        next.clear();
++    }
++    profiles() = std::move(next);
++}
++
++// one item's profile as a map (percent values), {has} says whether it has one of its own
++QVariantMap MapView::cindersPlacementProfile(const QString &json, int serverId) const
++{
++    cpl::Profiles ps;
++    cpl::fromJson(json.toStdString(), ps, nullptr);
++    const auto it = ps.find(serverId);
++    QVariantMap out = mapOf(it != ps.end() ? it->second : cpl::Profile{});
++    out.insert(QStringLiteral("has"), it != ps.end());
++    return out;
++}
++
++// the JSON with the item's profile set (profile {} or {reset: true} removes it); the palette stores the result
++QString MapView::cindersPlacementSetProfile(const QString &json, int serverId, const QVariantMap &profile) const
++{
++    cpl::Profiles ps;
++    cpl::fromJson(json.toStdString(), ps, nullptr);
++    if (serverId > 0) {
++        if (profile.isEmpty() || profile.value(QStringLiteral("reset")).toBool()) ps.erase(serverId);
++        else ps[serverId] = profileOfMap(profile);
++    }
++    return QString::fromStdString(cpl::toJson(ps));
++}
++
++// the Ctrl+Click selection of the palette as a mix: the scatter brush paints a random pick of them in one stroke
++void MapView::cindersArmMix(const QVariantList &serverIds)
++{
++    QVariantList ids;
++    for (const QVariant &v : serverIds)
++        if (v.toInt() > 0 && ids.size() < cpl::kMaxPicks) ids.append(v.toInt());
++    if (ids.size() < 2) return;
++    setScatterItems(ids);
++    setScatterBrush(true);
++    setBrushServerId(ids.first().toInt());
++    int withProfile = 0;
++    for (const QVariant &v : ids)
++        if (profiles().count(v.toInt())) ++withProfile;
++    setCindersStatus(QString::fromStdString(cpl::mixStatus(static_cast<int>(ids.size()), false)) + QStringLiteral(" / ")
++                     + QString::fromStdString(cpl::mixStatus(static_cast<int>(ids.size()), true))
++                     + (withProfile > 0 ? QStringLiteral(" %1 with a placement profile (com perfil).").arg(withProfile) : QString()));
++}
++
++// a dab of the scatter brush by the placement profiles; false when no item of the set has a profile (plain scatter)
++bool MapView::cindersPaintPlacement(int z, const std::vector<cinders_stamps::Pos> &area,
++                                    const std::vector<cinders_stamps::Pos> &blocked,
++                                    const std::vector<cinders_stamps::Pos> &occupied,
++                                    const std::vector<cinders_stamps::ScatterItem> &items, uint32_t seed)
++{
++    const cpl::Profiles &ps = profiles();
++    bool any = false;
++    for (const auto &i : items)
++        if (ps.count(i.id)) any = true;
++    if (!any || area.empty()) return false;
++
++    // the window round the footprint: wide enough for the anchors and the spacing
++    int ax0 = area.front().x, ay0 = area.front().y, ax1 = ax0, ay1 = ay0;
++    for (const auto &p : area) {
++        ax0 = std::min(ax0, p.x);
++        ay0 = std::min(ay0, p.y);
++        ax1 = std::max(ax1, p.x);
++        ay1 = std::max(ay1, p.y);
++    }
++    const int pad = cpl::kMaxReach + cpl::kMaxSpacing;
++    cpl::Env env;
++    env.x0 = std::max(0, ax0 - pad);
++    env.y0 = std::max(0, ay0 - pad);
++    env.w = std::min(65535, ax1 + pad) - env.x0 + 1;
++    env.h = std::min(65535, ay1 + pad) - env.y0 + 1;
++    const size_t n = static_cast<size_t>(env.w) * static_cast<size_t>(env.h);
++    env.terrain.assign(n, static_cast<uint8_t>(cpl::Terrain::Other));
++    env.blocked.assign(n, 0);
++    env.occupied.assign(n, 0);
++    const BrushStore *store = m_brushController.store();
++    QHash<QString, uint8_t> byBrush;
++    m_otbm->forEachTileInRegion(env.x0, env.y0, env.x0 + env.w - 1, env.y0 + env.h - 1, z, [&](const OtbmTile &tile) {
++        if (tile.items.empty() || !store) return;
++        const QString brush = store->groundBrushForServerId(tile.items[0].server_id);
++        if (brush.isEmpty()) return;
++        auto it = byBrush.find(brush);
++        if (it == byBrush.end()) it = byBrush.insert(brush, static_cast<uint8_t>(cpl::terrainOfName(brush.toStdString())));
++        env.terrain[static_cast<size_t>(tile.y - env.y0) * env.w + (tile.x - env.x0)] = it.value();
++    });
++    auto mark = [&](std::vector<uint8_t> &v, const std::vector<cinders_stamps::Pos> &list) {
++        for (const auto &p : list)
++            if (p.x >= env.x0 && p.y >= env.y0 && p.x < env.x0 + env.w && p.y < env.y0 + env.h)
++                v[static_cast<size_t>(p.y - env.y0) * env.w + (p.x - env.x0)] = 1;
++    };
++    mark(env.blocked, blocked);
++    mark(env.occupied, occupied);
++
++    std::vector<cpl::Pos> where;
++    for (const auto &p : area) where.push_back({p.x, p.y});
++    std::vector<cpl::Pick> picks;
++    for (const auto &i : items) {
++        cpl::Pick pk;
++        pk.id = i.id;
++        const auto it = ps.find(i.id);
++        if (it != ps.end()) {
++            pk.profile = it->second;
++        } else {
++            // an item of the mix without a profile follows the scatter bar
++            pk.profile.density = m_brushController.scatterDensity();
++            pk.profile.spacing = m_brushController.scatterSpacing();
++            pk.profile.weight = std::max(1, i.weight);
++        }
++        picks.push_back(pk);
++    }
++    const cpl::Plan plan = cpl::place(where, picks, env, seed);
++    if (!plan.ok()) {
++        setCindersStatus(cindersBoth(cpl::mixLabel()) + QStringLiteral(": ") + QString::fromStdString(plan.error));
++        return true;
++    }
++    if (plan.placed.empty()) return true;
++    beginEditBatch();
++    const bool savedBulk = m_brushController.bulkEdit();
++    m_brushController.bulkEdit() = true;
++    for (const cpl::Placed &p : plan.placed) {
++        const int turned = p.turn > 0 ? rotatedPathItemId(p.id, p.turn) : p.id;
++        const int id = turned > 0 ? turned : p.id;
++        ensureItemSprites(id);
++        placeItemOnFloor(p.at.x, p.at.y, z, id);
++        m_brushController.scatterStroke().push_back({p.at.x, p.at.y});
++    }
++    m_brushController.bulkEdit() = savedBulk;
++    endEditBatch();
++    return true;
++}
+diff --git a/editor/map/mapview_cindersstamps.cpp b/editor/map/mapview_cindersstamps.cpp
+--- a/editor/map/mapview_cindersstamps.cpp
++++ b/editor/map/mapview_cindersstamps.cpp
+@@ -383,6 +383,8 @@ void MapView::paintScatterAt(int cx, int cy)
+     opts.density = m_brushController.scatterDensity();
+     opts.spacing = spacing;
+     opts.seed = m_brushController.nextScatterSeed();
++    // O958: a set with placement profiles places by them (mapview_cindersplacement.cpp)
++    if (!doodad && cindersPaintPlacement(z, area, blocked, occupied, items, opts.seed)) return;
+     const cst::ScatterPlan plan = cst::scatter(area, items, blocked, occupied, opts);
+     if (!plan.ok() || plan.placed.empty()) return;
+ 
+diff --git a/editor/qml/PalettePanel.qml b/editor/qml/PalettePanel.qml
+--- a/editor/qml/PalettePanel.qml
++++ b/editor/qml/PalettePanel.qml
+@@ -315,6 +315,20 @@ Rectangle {
+         property bool cards: true
+         // O825 follow-up: the user tags of palette items, {name: [server ids]} (editor/core/cinderspaltags.h)
+         property string userTagsJson: "{}"
++        // O958: the placement profiles of palette items, {"server id": {...}} (editor/core/cindersplacement.h)
++        property string placementJson: "{}"
++        onPlacementJsonChanged: paletteRoot.pushPlacement()
++    }
++    // O958: the profiles go to the map view, which the scatter brush and the Ctrl+Click mix read
++    function pushPlacement() {
++        if (paletteRoot.mapCtrl && typeof paletteRoot.mapCtrl.cindersSetPlacementProfiles === "function")
++            paletteRoot.mapCtrl.cindersSetPlacementProfiles(paletteView.placementJson);
++    }
++    Component.onCompleted: pushPlacement()
++    CindersPlacementPopup {
++        id: placementPopup
++        mapCtrl: paletteRoot.mapCtrl
++        onSaved: json => paletteView.placementJson = json
+     }
+     // O825 follow-up: the user tags' names (the bar's tag filter lists them as "#name") and the menu texts, EN / pt-BR
+     readonly property var userTagNames: Backend.paletteTagNames(paletteView.userTagsJson)
+@@ -1192,6 +1206,11 @@ Rectangle {
+                     palItemMenu.serverIds = doodadGrid.selectedServerIds.slice();
+                     palItemMenu.popup();
+                 }
++                // O958: Ctrl+Click on two or more cells arms the mix brush with them
++                onMixRequested: serverIds => {
++                    if (typeof paletteRoot.mapCtrl.cindersArmMix === "function")
++                        paletteRoot.mapCtrl.cindersArmMix(serverIds);
++                }
+             }
+ 
+         }
+@@ -1360,6 +1379,14 @@ Rectangle {
+                 paletteRoot.mapCtrl.brushServerId = members[0]; // a raw brush: the scatter set paints
+             }
+         }
++        // Cinders of Chaos (O958): this item's placement profile (density, cluster, noise, anchor, rotation)
++        DmeMenuItem {
++            objectName: "palettePlacementProfile"
++            text: typeof paletteRoot.mapCtrl.cindersPlacementTexts === "function" ? paletteRoot.mapCtrl.cindersPlacementTexts().menu : "Placement profile..."
++            visible: typeof paletteRoot.mapCtrl.cindersPlacementTexts === "function" && palItemMenu.sid > 0
++            height: visible ? implicitHeight : 0
++            onTriggered: placementPopup.openFor(palItemMenu.sid, paletteView.placementJson)
++        }
+         DmeMenuItem {
+             text: "Export sprite..."
+             enabled: palItemMenu.sid > 0
+diff --git a/editor/qml/components/CindersPlacementPopup.qml b/editor/qml/components/CindersPlacementPopup.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/components/CindersPlacementPopup.qml
+@@ -0,0 +1,110 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O958): the palette item menu's "Placement profile..." (editor/core/cindersplacement.h). Density,
++// cluster size, noise, an anchor (near a mountain, near water, in the open), the rotation and the item's weight in a
++// mix. Save keeps it in the palette settings with the other profiles; the scatter brush and the Ctrl+Click mix place
++// by it. Reset gives the item back to the plain scatter.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property int serverId: 0
++    property string profilesJson: "{}"
++    property var words: ({})
++    property var p: ({})
++    signal saved(string json)
++
++    title: (words.title || "Placement profile") + (serverId > 0 ? "  (sid " + serverId + ")" : "")
++    width: 420
++    height: 470
++    movable: true
++    modal: false
++    dim: false
++
++    function openFor(sid, json) {
++        serverId = sid;
++        profilesJson = json;
++        words = mapCtrl.cindersPlacementTexts();
++        p = mapCtrl.cindersPlacementProfile(json, sid);
++        open();
++    }
++    function setValue(key, v) {
++        const next = Object.assign({}, p);
++        next[key] = v;
++        p = next;
++    }
++
++    component Amount: Row {
++        id: amount
++        property string label: ""
++        property string key: ""
++        property int from: 0
++        property int to: 100
++        spacing: 6
++        Text { anchors.verticalCenter: parent.verticalCenter; text: amount.label; color: "#c9d1d9"; width: 230; elide: Text.ElideRight }
++        DmeSpinBox { width: 100; from: amount.from; to: amount.to; value: dialog.p[amount.key] || 0; onValueModified: dialog.setValue(amount.key, value) }
++    }
++    component Choice: Row {
++        id: choice
++        property string label: ""
++        property string key: ""
++        property var options: []
++        spacing: 6
++        Text { anchors.verticalCenter: parent.verticalCenter; text: choice.label; color: "#c9d1d9"; width: 130 }
++        DmeComboBox {
++            width: 250
++            model: choice.options
++            currentIndex: dialog.p[choice.key] || 0
++            onActivated: i => dialog.setValue(choice.key, i)
++        }
++    }
++
++    contentItem: Column {
++        spacing: 8
++        padding: 12
++
++        Amount { label: "Density % (Densidade %)"; key: "density"; from: 1; to: 100 }
++        Amount { label: "Cluster size (Tamanho do grupo)"; key: "cluster"; from: 1; to: 16 }
++        Amount { label: "Noise scale (Escala do ruído)"; key: "noiseScale"; from: 2; to: 48 }
++        Amount { label: "Noise % (Ruído %)"; key: "noiseAmount"; from: 0; to: 100 }
++        Choice { label: "Anchor (Âncora)"; key: "anchor"; options: dialog.words.anchors || ["None", "Mountain", "Water", "Open"] }
++        Amount { visible: (dialog.p.anchor || 0) > 0; label: "Anchor reach (Alcance)"; key: "anchorReach"; from: 1; to: 8 }
++        Choice { label: "Rotation (Rotação)"; key: "rotation"; options: dialog.words.rotations || ["Fixed", "Auto", "Facing"] }
++        Amount { visible: (dialog.p.rotation || 0) === 0; label: "Quarter turns (Quartos de volta)"; key: "turn"; from: 0; to: 3 }
++        Amount { label: "Spacing (Espaçamento)"; key: "spacing"; from: 0; to: 8 }
++        Amount { label: "Weight in a mix (Peso na mistura)"; key: "weight"; from: 1; to: 100 }
++        Text {
++            width: 390
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 11
++            text: "Ctrl+Click several palette cells to paint them as a mix with the scatter brush. (Ctrl+clique em várias células para pintar uma mistura.)"
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                objectName: "cindersPlacementSave"
++                text: "Save (Salvar)"
++                enabled: dialog.serverId > 0
++                onClicked: {
++                    dialog.saved(dialog.mapCtrl.cindersPlacementSetProfile(dialog.profilesJson, dialog.serverId, dialog.p));
++                    dialog.close();
++                }
++            }
++            DmeButton {
++                text: "Reset (Remover)"
++                enabled: dialog.serverId > 0 && dialog.p.has === true
++                onClicked: {
++                    dialog.saved(dialog.mapCtrl.cindersPlacementSetProfile(dialog.profilesJson, dialog.serverId, {reset: true}));
++                    dialog.close();
++                }
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++    }
++}
+diff --git a/editor/qml/components/DoodadPaletteGrid.qml b/editor/qml/components/DoodadPaletteGrid.qml
+--- a/editor/qml/components/DoodadPaletteGrid.qml
++++ b/editor/qml/components/DoodadPaletteGrid.qml
+@@ -25,6 +25,8 @@ Item {
+     readonly property bool listView: root.app.settings.paletteViewMode === "list"
+ 
+     signal contextMenuRequested(int serverId)
++    // Cinders of Chaos (O958): Ctrl+Click made a selection of two or more items: paint them as a mix
++    signal mixRequested(var serverIds)
+ 
+     // Cinders of Chaos (O825 follow-up): the card and the badges of the other palettes on this grid too: a corner
+     // triangle on a brush with variants, a round dot on a composite (every prefab is one); with cardsEnabled the
+@@ -322,6 +324,8 @@ Item {
+                         selection.clear();
+                         root.mapCtrl.useDoodadBrush(cell.modelData.name);
+                     } else if ((mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) !== 0) {
++                        if ((mouse.modifiers & Qt.ControlModifier) !== 0 && selection.selectedServerIds.length >= 2)
++                            root.mixRequested(selection.selectedServerIds.slice());
+                         return;
+                     } else if (root.mapCtrl.brushServerId === cell.modelData.serverId) {
+                         root.mapCtrl.brushServerId = 0;

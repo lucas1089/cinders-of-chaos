@@ -1,0 +1,305 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Erosion patterns: core
+
+A pure core for O958, no Qt:
+
+- editor/core/cinderserosion.h: Erosion and Bordered erosion for the
+  Auto-organize panel. The edge band of one ground (the most common of
+  the mask by default) is eaten by seeded noise: the chance falls from
+  the edge inward over the band's depth, every eaten cell stays joined
+  to the edge and lone specks go. An eaten cell takes the ground across
+  the nearest edge, or the one asked. Bordered erosion lays a ring of a
+  second ground, one or two tiles wide, on the eaten side. Mask, fixed
+  cells, labels and the report in English and pt-BR.
+
+Tested by mapeditor/tools/erosion_core_test.cpp.
+---
+ editor/core/cinderserosion.h | 278 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 278 insertions(+)
+ create mode 100644 editor/core/cinderserosion.h
+
+diff --git a/editor/core/cinderserosion.h b/editor/core/cinderserosion.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cinderserosion.h
+@@ -0,0 +1,278 @@
++#ifndef CINDERSEROSION_H
++#define CINDERSEROSION_H
++
++// Erosion patterns of the Auto-organize panel (Cinders of Chaos, O958). They grow the ground edge tools of 0066
++// (cinderssmooth.h: neat or rough edges) and the panel of 0124 (cindersorganize.h) with two patterns that eat an edge:
++//
++//  - Erosion: the cells of the target ground (the most common ground of the selection, or a named one) within `depth`
++//    tiles of another ground are eaten by a seeded noise: the nearer the edge, the likelier; `strength` 0-1 sets how
++//    much of the band goes. An eaten cell takes the ground across the nearest edge (or a named erosion ground). Only
++//    cells joined to the edge through eaten cells go, so no hole opens in the middle; specks of one cell are left out.
++//  - Bordered erosion: the same, then a ring of `ringWidth` tiles (1-2) of a ring ground (gravel, sand, a cliff foot)
++//    laid on the eaten side where it meets the target ground that is left, a worn edge with a lip.
++// Cells outside the mask and fixed cells (locks, houses) never change. The same grid, options and seed give the same
++// labels; a stronger erosion of the same seed eats a superset of a weaker one. The editor writes the grounds and
++// borders the changed cells and their ring.
++//
++// Header only, plain C++17 on cinderstilecore.h: no Qt. Tested by mapeditor/tools/erosion_core_test.cpp.
++
++#include "cinderstilecore.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <map>
++#include <string>
++#include <vector>
++
++namespace cinders_erosion {
++
++namespace ct = cinders_tile;
++
++enum class Mode { Erosion = 0, Bordered = 1 };
++
++struct Options {
++    Mode mode = Mode::Erosion;
++    int depth = 3;          // 1 .. 8 tiles of the edge band
++    double strength = 0.5;  // 0 .. 1
++    double scale = 4.0;     // noise scale, 1 .. 32 tiles
++    int target = -1;        // the label eaten; -1 = the most common label of the mask
++    int erodeTo = -1;       // the label an eaten cell takes; -1 = the label across the nearest edge
++    int ringLabel = -1;     // Bordered: the ring ground (required)
++    int ringWidth = 1;      // Bordered: 1 .. 2
++    uint32_t seed = 1;
++};
++
++struct Input {
++    int w = 0, h = 0;
++    std::vector<int> labels;    // w * h, -1 = no ground
++    std::vector<uint8_t> mask;  // empty: every cell
++    std::vector<uint8_t> fixed; // empty: none
++};
++
++struct Result {
++    std::vector<int> labels;
++    std::vector<uint8_t> eaten; // cells the erosion took (the ring cells too)
++    std::vector<uint8_t> ring;  // Bordered: the ring cells
++    int target = -1;
++    int eatenCount = 0;
++    int ringCount = 0;
++    int changed = 0;
++    std::string error;
++    bool ok() const { return error.empty(); }
++};
++
++namespace detail {
++
++inline const int DX[4] = {1, -1, 0, 0};
++inline const int DY[4] = {0, 0, 1, -1};
++
++// 0 <= v < 1, spread wider than plain fractal noise so `strength` reads as a share of the band
++inline double field(uint32_t seed, int x, int y, double scale)
++{
++    const double f = ct::fractal(seed, 0x45524f44u, x, y, scale);
++    const double u = ct::unit(seed, x, y, 0x45524f45u);
++    double v = 0.5 + (f - 0.5) * 1.8;
++    v = 0.75 * v + 0.25 * u;
++    return std::max(0.0, std::min(0.999999, v));
++}
++
++} // namespace detail
++
++inline Result erode(const Input &in, const Options &o)
++{
++    Result r;
++    const size_t n = static_cast<size_t>(std::max(0, in.w) * std::max(0, in.h));
++    r.labels = in.labels;
++    if (in.w <= 0 || in.h <= 0 || in.labels.size() != n) {
++        r.error = "the grid does not match its size";
++        return r;
++    }
++    if ((!in.mask.empty() && in.mask.size() != n) || (!in.fixed.empty() && in.fixed.size() != n)) {
++        r.error = "the mask does not match the grid";
++        return r;
++    }
++    r.eaten.assign(n, 0);
++    r.ring.assign(n, 0);
++    auto freeCell = [&](size_t i) { return (in.mask.empty() || in.mask[i]) && (in.fixed.empty() || !in.fixed[i]); };
++    // the target
++    int target = o.target;
++    if (target < 0) {
++        std::map<int, int> count;
++        for (size_t i = 0; i < n; ++i)
++            if ((in.mask.empty() || in.mask[i]) && in.labels[i] >= 0) ++count[in.labels[i]];
++        int best = 0;
++        for (const auto &kv : count)
++            if (kv.second > best) {
++                best = kv.second;
++                target = kv.first;
++            }
++    }
++    r.target = target;
++    if (target < 0) {
++        r.error = "no ground to erode";
++        return r;
++    }
++    if (o.mode == Mode::Bordered && (o.ringLabel < 0 || o.ringLabel == target)) {
++        r.error = "pick a ring ground other than the eroded one";
++        return r;
++    }
++    const int depth = std::max(1, std::min(8, o.depth));
++    const double strength = std::max(0.0, std::min(1.0, o.strength));
++    const double scale = std::max(1.0, std::min(32.0, o.scale));
++    const int ringWidth = std::max(1, std::min(2, o.ringWidth));
++
++    // distance of each target cell from the edge (4-joined steps), with the label across that edge
++    std::vector<int> dist(n, -1), across(n, -1);
++    std::vector<int> q;
++    for (int y = 0; y < in.h; ++y)
++        for (int x = 0; x < in.w; ++x) {
++            const size_t i = static_cast<size_t>(y * in.w + x);
++            if (in.labels[i] != target) continue;
++            for (int k = 0; k < 4; ++k) {
++                const int nx = x + detail::DX[k], ny = y + detail::DY[k];
++                if (nx < 0 || ny < 0 || nx >= in.w || ny >= in.h) continue;
++                const int l = in.labels[static_cast<size_t>(ny * in.w + nx)];
++                if (l != target && l >= 0) {
++                    dist[i] = 1;
++                    across[i] = l;
++                    q.push_back(static_cast<int>(i));
++                    break;
++                }
++            }
++        }
++    for (size_t head = 0; head < q.size(); ++head) {
++        const int c = q[head], x = c % in.w, y = c / in.w;
++        if (dist[static_cast<size_t>(c)] >= depth) continue;
++        for (int k = 0; k < 4; ++k) {
++            const int nx = x + detail::DX[k], ny = y + detail::DY[k];
++            if (nx < 0 || ny < 0 || nx >= in.w || ny >= in.h) continue;
++            const size_t o2 = static_cast<size_t>(ny * in.w + nx);
++            if (in.labels[o2] != target || dist[o2] >= 0) continue;
++            dist[o2] = dist[static_cast<size_t>(c)] + 1;
++            across[o2] = across[static_cast<size_t>(c)];
++            q.push_back(static_cast<int>(o2));
++        }
++    }
++    // the noise decides, the nearer the edge the likelier: p(d) = strength x (1 - (d - 1) / depth)
++    std::vector<uint8_t> want(n, 0);
++    for (int y = 0; y < in.h; ++y)
++        for (int x = 0; x < in.w; ++x) {
++            const size_t i = static_cast<size_t>(y * in.w + x);
++            if (dist[i] < 1 || dist[i] > depth || !freeCell(i)) continue;
++            const double p = strength * (1.0 - static_cast<double>(dist[i] - 1) / depth);
++            if (detail::field(o.seed, x, y, scale) < p) want[i] = 1;
++        }
++    // only cells joined to the edge through wanted cells
++    std::vector<uint8_t> keep(n, 0);
++    q.clear();
++    for (size_t i = 0; i < n; ++i)
++        if (want[i] && dist[i] == 1) {
++            keep[i] = 1;
++            q.push_back(static_cast<int>(i));
++        }
++    for (size_t head = 0; head < q.size(); ++head) {
++        const int c = q[head], x = c % in.w, y = c / in.w;
++        for (int k = 0; k < 4; ++k) {
++            const int nx = x + detail::DX[k], ny = y + detail::DY[k];
++            if (nx < 0 || ny < 0 || nx >= in.w || ny >= in.h) continue;
++            const size_t o2 = static_cast<size_t>(ny * in.w + nx);
++            if (!want[o2] || keep[o2]) continue;
++            keep[o2] = 1;
++            q.push_back(static_cast<int>(o2));
++        }
++    }
++    // a lone eaten cell with no eaten 4-neighbour and only one edge side is a speck: left out
++    for (int y = 0; y < in.h; ++y)
++        for (int x = 0; x < in.w; ++x) {
++            const size_t i = static_cast<size_t>(y * in.w + x);
++            if (!keep[i]) continue;
++            int eatenNb = 0, otherNb = 0;
++            for (int k = 0; k < 4; ++k) {
++                const int nx = x + detail::DX[k], ny = y + detail::DY[k];
++                if (nx < 0 || ny < 0 || nx >= in.w || ny >= in.h) continue;
++                const size_t o2 = static_cast<size_t>(ny * in.w + nx);
++                eatenNb += keep[o2] ? 1 : 0;
++                otherNb += (in.labels[o2] != target && in.labels[o2] >= 0) ? 1 : 0;
++            }
++            if (eatenNb == 0 && otherNb <= 1) want[i] = 2; // marked: not eaten
++        }
++    for (size_t i = 0; i < n; ++i)
++        if (keep[i] && want[i] == 1) {
++            const int to = o.erodeTo >= 0 ? o.erodeTo : across[i];
++            if (to < 0 || to == target) continue;
++            r.labels[i] = to;
++            r.eaten[i] = 1;
++            ++r.eatenCount;
++        }
++    // the ring: eaten cells within ringWidth (4-joined) of the target that is left
++    if (o.mode == Mode::Bordered) {
++        std::vector<int> rd(n, -1);
++        q.clear();
++        for (int y = 0; y < in.h; ++y)
++            for (int x = 0; x < in.w; ++x) {
++                const size_t i = static_cast<size_t>(y * in.w + x);
++                if (!r.eaten[i]) continue;
++                for (int k = 0; k < 4; ++k) {
++                    const int nx = x + detail::DX[k], ny = y + detail::DY[k];
++                    if (nx < 0 || ny < 0 || nx >= in.w || ny >= in.h) continue;
++                    if (r.labels[static_cast<size_t>(ny * in.w + nx)] == target) {
++                        rd[i] = 1;
++                        q.push_back(static_cast<int>(i));
++                        break;
++                    }
++                }
++            }
++        for (size_t head = 0; head < q.size(); ++head) {
++            const int c = q[head], x = c % in.w, y = c / in.w;
++            if (rd[static_cast<size_t>(c)] >= ringWidth) continue;
++            for (int k = 0; k < 4; ++k) {
++                const int nx = x + detail::DX[k], ny = y + detail::DY[k];
++                if (nx < 0 || ny < 0 || nx >= in.w || ny >= in.h) continue;
++                const size_t o2 = static_cast<size_t>(ny * in.w + nx);
++                if (!r.eaten[o2] || rd[o2] >= 0) continue;
++                rd[o2] = rd[static_cast<size_t>(c)] + 1;
++                q.push_back(static_cast<int>(o2));
++            }
++        }
++        for (size_t i = 0; i < n; ++i)
++            if (rd[i] >= 1 && rd[i] <= ringWidth) {
++                r.labels[i] = o.ringLabel;
++                r.ring[i] = 1;
++                ++r.ringCount;
++            }
++    }
++    for (size_t i = 0; i < n; ++i) r.changed += r.labels[i] != in.labels[i] ? 1 : 0;
++    return r;
++}
++
++// ------------------------------------------------------------------ texts
++
++inline ct::Label erosionLabel() { return {"Erosion", "Erosão"}; }
++inline ct::Label borderedLabel() { return {"Bordered erosion", "Erosão com borda"}; }
++inline ct::Label depthLabel() { return {"Edge band (tiles)", "Faixa da borda (pisos)"}; }
++inline ct::Label strengthLabel() { return {"Strength", "Força"}; }
++inline ct::Label scaleLabel() { return {"Noise scale", "Escala do ruído"}; }
++inline ct::Label erodeToLabel() { return {"Eroded into", "Erodir para"}; }
++inline ct::Label ringLabel() { return {"Ring ground", "Chão do anel"}; }
++inline ct::Label ringWidthLabel() { return {"Ring width", "Largura do anel"}; }
++inline ct::Label acrossLabel() { return {"(the ground across the edge)", "(o chão do outro lado da borda)"}; }
++
++inline std::string summary(const Result &r, Mode m, bool pt)
++{
++    const ct::Label name = m == Mode::Bordered ? borderedLabel() : erosionLabel();
++    std::string s = pt ? name.pt : name.en;
++    if (!r.ok()) {
++        if (r.error == "pick a ring ground other than the eroded one")
++            return s + (pt ? ": escolha um chão de anel diferente do erodido." : ": pick a ring ground other than the eroded one.");
++        if (r.error == "no ground to erode") return s + (pt ? ": nenhum chão para erodir." : ": no ground to erode.");
++        return s + ": " + r.error;
++    }
++    s += ": " + std::to_string(r.eatenCount) + (pt ? " piso(s) erodido(s)" : " tile(s) eroded");
++    if (m == Mode::Bordered) s += ", " + std::to_string(r.ringCount) + (pt ? " no anel" : " in the ring");
++    return s + ".";
++}
++
++} // namespace cinders_erosion
++
++#endif

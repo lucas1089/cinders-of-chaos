@@ -2278,6 +2278,60 @@ the box, not two chosen points. The menu's language switch covers our menu only.
 with `-Werror` and the sanitizers. The changed C++ passes `-fsyntax-only` against the Qt 6.4 headers and `qmlformat`
 parses every changed QML file. Not built on Windows yet; not tried on a map yet.
 
+## Batch H (O958)
+
+Eight patches, 0320-0327: four pure cores, then their UI. Rows 8, 9, 14 and 30-33 of the editor gap report, written
+from the ideas only. Every new menu entry is also in the command palette in English and pt-BR.
+
+**Smart Auto Border** (Tools > Brushes, "Borda automática inteligente..."; 0320, 0324). Select grounds on the floor
+shown. Each ground brush is natural, water, ice or a town floor by the words of its name, English or pt-BR; the panel
+lists the brushes and sets a kind by hand, kept in the settings. Border pieces go only between two natural grounds,
+laid by the area planner's border rule as soft inward blends. A cell beside water, ice or a town floor keeps the
+borders it has; each skip can be turned off. Preview marks the tiles whose borders change. Apply swaps their managed
+border items for the planned pieces in one undo step. House tiles, doors and locked tiles stay.
+
+**Optional Border Picker** (Tools > Brushes, "Escolher borda opcional..."; 0320, 0324). Lists every mountain or
+gravel set the brushes use: each optional border in use, and the outer border of a brush whose name says mountain,
+rock, cliff, gravel, pebble or stone. Equal sets are one choice, with the brushes that use it. The picked set is
+drawn with its item pictures on a 7 x 7 island, each of the 12 pieces where the editor lays it. A click sets a slot
+to the item id below, the current brush item by default; 0 empties it. Save keeps the set as the optional border of
+the chosen ground brush through the editor's own brush store; its items and borders stay.
+
+**Erosion patterns** (Auto-organize panel of 0124; 0321, 0325). Two more patterns: Erosion and Bordered erosion.
+The edge band of one ground, the most common one by default, is eaten by seeded noise. The chance falls from the
+edge inward over the band, every eaten cell stays joined to the edge and lone specks go. An eaten cell takes the
+ground across the nearest edge, or the one asked. Bordered erosion lays a ring of a second ground, 1 or 2 tiles wide,
+on the eaten side. Variation draws a new seed. Apply lays the grounds and borders them again in one undo step.
+
+**Hunt Layout Pattern** (Tools > Hunts, "Padrão de layout de hunt..."; 0322, 0326). The selection becomes a hunt
+corridor (one winding way of 2-5 tiles, spawn spots along it), a natural cluster (2-12 caves joined by passages) or a
+tactical route (a way with side pockets and cover beside it). Walkable cells take the floor ground, wall cells the
+wall ground (none keeps them), cover cells the cover item. Every walkable cell is reached from the entry. Preview
+colours each cell by its role; after Apply the spawn spots stay marked for Fill spawns until the panel closes.
+
+**Placement profiles and mix** (palette; 0323, 0327). The palette item menu has "Placement profile..." ("Perfil de
+colocação..."): density, cluster size, noise scale and amount, an anchor near a mountain, near water or in the open
+with its reach, rotation fixed, auto (a random quarter turn) or facing away from the anchor, spacing and the weight in
+a mix. The profiles are kept with the palette settings as JSON. Ctrl+Click on two or more Doodad cells arms the
+scatter brush with them as a mix. A dab whose set holds an item with a profile places by the profiles: each tile
+picks its item by weight, clusters grow round seeded centres, the anchor reads the ground brush names round the
+footprint, turns go through the item's rotate chain. A set with no profile keeps the plain scatter of 0026. The mix
+covers raw items; a prefab doodad keeps its own brush.
+
+**Code.** Cores: `cinderssmartborder.h`, `cindersoptborder.h` (0320), `cinderserosion.h` (0321),
+`cindershuntpattern.h` (0322), `cindersplacement.h` (0323). UI: `mapview_cinderssmartborder.cpp`,
+`CindersSmartBorderDialog.qml`, `CindersOptBorderDialog.qml` (0324); `mapview_cinderserosion.cpp` and the Organize
+dialog (0325); `mapview_cindershuntpattern.cpp`, `CindersHuntPatternDialog.qml` (0326);
+`mapview_cindersplacement.cpp`, `CindersPlacementPopup.qml`, the palette menu and grid, the scatter dab (0327). Three
+rows in `cindersmenus.h` with their menuBar labels and hotkey rows.
+
+**Checked here.** `smartborder`, `optborder`, `erosion`, `huntpattern` and `placement_core_test.cpp` pass with
+`-Werror` on the headers cut from 0040 and 0320-0323, also under the sanitizers (CI step "Map editor batch H
+(O958)"). `check_patches.sh` applies 0001-0327 on the pin; `menu_groups_patch_test.py` with `SRC_TREE` holds the new
+rows; `menus_core_test.cpp` passes on the patched menu core. The new and changed C++ files pass `g++ -fsyntax-only
+-Wall -Wextra` against the Qt 6 headers of a Linux machine; the QML files parse with `qmlformat`. **Not checked:** no
+full or Windows build, the QML not loaded, not run on a map.
+
 ## Findings without a patch yet
 
 Read from the code at the pin. Each needs a profile number before a patch.

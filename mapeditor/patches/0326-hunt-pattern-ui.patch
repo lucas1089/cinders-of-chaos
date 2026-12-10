@@ -1,0 +1,556 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Hunt layout pattern
+
+Tools > Hunts > Hunt Layout Pattern... (O958, cindershuntpattern.h):
+the selection laid out as a hunt corridor, a natural cluster or a
+tactical route with pockets and cover. Walkable cells take the floor
+ground, wall cells the wall ground (none keeps them), cover cells the
+cover item. Preview marks every cell by its role; Apply lays it in one
+undo step and keeps the spawn spots marked for the spawn tools.
+---
+ CMakeLists.txt                                    |   2 +
+ cmake/QmlFiles.cmake                              |   2 +
+ editor/core/cindersmenus.h                        |   1 +
+ editor/core/hotkeysettings.cpp                    |   1 +
+ editor/map/mapview.h                              |   5 ++
+ editor/map/mapview_cinders_p.h                    |   1 +
+ editor/map/mapview_cindershuntpattern.cpp         | 163 +++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/qml/EditorScene.qml                        |  15 +++++
+ editor/qml/components/MainMenuBar.qml             |  10 ++++
+ editor/qml/dialogs/CindersHuntPatternDialog.qml   | 195 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ editor/qml/tools/CindersHuntPatternDialogTool.qml |  10 ++++
+ 11 files changed, 405 insertions(+)
+ create mode 100644 editor/map/mapview_cindershuntpattern.cpp
+ create mode 100644 editor/qml/dialogs/CindersHuntPatternDialog.qml
+ create mode 100644 editor/qml/tools/CindersHuntPatternDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -250,6 +250,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderswaterfall.cpp
+     editor/map/mapview_cinderssmartborder.cpp
+     editor/map/mapview_cinderserosion.cpp
++    editor/map/mapview_cindershuntpattern.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+     editor/map/mapview_cindersvariety.cpp
+@@ -349,6 +350,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderssmartborder.h
+     editor/core/cindersoptborder.h
+     editor/core/cinderserosion.h
++    editor/core/cindershuntpattern.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+     editor/core/cindersvariety.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -123,6 +123,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersTownDialog.qml
+     editor/qml/dialogs/CindersQuestDialog.qml
+     editor/qml/dialogs/CindersWaterfallDialog.qml
++    editor/qml/dialogs/CindersHuntPatternDialog.qml
+     editor/qml/dialogs/CindersOptBorderDialog.qml
+     editor/qml/dialogs/CindersSmartBorderDialog.qml
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+@@ -259,6 +260,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersTownDialogTool.qml
+     editor/qml/tools/CindersQuestDialogTool.qml
+     editor/qml/tools/CindersWaterfallDialogTool.qml
++    editor/qml/tools/CindersHuntPatternDialogTool.qml
+     editor/qml/tools/CindersOptBorderDialogTool.qml
+     editor/qml/tools/CindersSmartBorderDialogTool.qml
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -198,6 +198,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "extract_hunts", "tools_hunts", "Extract hunt to template...", "Extrair hunt para modelo..."},
+         {Kind::Item, "fill_hunts", "tools_hunts", "Fill all hunts with monsters", "Preencher todas as hunts com monstros"},
+         {Kind::Item, "plan_hunt_route", "tools_hunts", "Plan hunt route", "Planejar rota da hunt"},
++        {Kind::Item, "hunt_layout_pattern", "tools_hunts", "Hunt Layout Pattern...", "Padrão de layout de hunt..."},
+         {Kind::Item, "quest_lore", "tools_hunts", "Quest and lore...", "Missão e lore..."},
+         {Kind::Sep, "", "tools_hunts", "", ""},
+         {Kind::Item, "edit_spawns_selection", "tools_hunts", "Edit Spawns in Selection...", "Editar spawns na seleção..."},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -99,6 +99,7 @@ const Command commands[] = {
+     {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
+     {"waterfall_tool", "Waterfall", "Tools", "", "editor"},
++    {"hunt_layout_pattern", "Hunt Layout Pattern", "Tools", "", "editor"},
+     {"optional_border_picker", "Optional Border Picker", "Tools", "", "editor"},
+     {"smart_auto_border", "Smart Auto Border", "Tools", "", "editor"},
+     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1555,6 +1555,11 @@ public:
+     // eaten side for Bordered
+     Q_INVOKABLE QVariantMap cindersErosionTexts() const;
+     Q_INVOKABLE QVariantMap cindersOrganizeErosion(const QVariantMap &options);
++    // Cinders of Chaos (O958, mapview_cindershuntpattern.cpp, editor/core/cindershuntpattern.h): Hunt Layout Pattern:
++    // the selection laid out as a hunt corridor, a natural cluster or a tactical route with pockets and cover
++    Q_INVOKABLE QVariantMap cindersHuntPatternTexts() const;
++    Q_INVOKABLE QVariantMap cindersHuntPattern(const QVariantMap &options);
++    Q_INVOKABLE void cindersClearHuntPattern();
+     // Cinders of Chaos: "Variety pass (Passada de variedade)" (editor/core/cindersvariety.h): a seeded share of the
+     // selected grounds and decoration swapped for other variants of their brush, borders kept, one undo step
+     Q_INVOKABLE QVariantMap cindersVarietyPass(const QVariantMap &options);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -106,6 +106,7 @@
+ #include "cinderssmartborder.h"
+ #include "cindersoptborder.h"
+ #include "cinderserosion.h"
++#include "cindershuntpattern.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+ #undef CINDERS_QT_SLOTS_PUSHED
+diff --git a/editor/map/mapview_cindershuntpattern.cpp b/editor/map/mapview_cindershuntpattern.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindershuntpattern.cpp
+@@ -0,0 +1,163 @@
++// Cinders of Chaos (O958): Tools > Hunts > Hunt Layout Pattern... (editor/core/cindershuntpattern.h). The selection
++// of the floor shown is laid out as a hunt corridor, a natural cluster of caves joined by passages, or a tactical route
++// with side pockets and cover. Walkable cells take a ground of the floor brush, wall cells a ground of the wall brush
++// (none: they stay as they are), cover cells the floor and the cover item on top; the items above the ground of a laid
++// cell go. House tiles, tiles with a door and tiles a region lock holds stay. Preview marks every cell by its role;
++// Apply lays them in one undo step and keeps the spawn spots marked for the spawn tools until the panel closes.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++
++#include <QSet>
++#include <algorithm>
++#include <memory>
++
++namespace chp = cinders_huntpattern;
++namespace clk = cinders_locks;
++
++namespace {
++
++constexpr int kPatternSide = 256;
++
++uint32_t markOf(uint8_t c)
++{
++    switch (c) {
++    case chp::Wall: return 0x80606870u;
++    case chp::Floor: return 0x7040c060u;
++    case chp::Cover: return 0x90e0c030u;
++    case chp::Pocket: return 0x804090e0u;
++    case chp::Spawn: return 0xc0e04040u;
++    case chp::Entry:
++    case chp::Exit: return 0xd0f0f0f0u;
++    default: return 0u;
++    }
++}
++
++} // namespace
++
++QVariantMap MapView::cindersHuntPatternTexts() const
++{
++    return {{QStringLiteral("title"), cindersBoth(chp::menuLabel()).replace(QStringLiteral("..."), QString())},
++            {QStringLiteral("patterns"), QStringList{cindersBoth(chp::patternLabel(chp::Pattern::Corridor)),
++                                                     cindersBoth(chp::patternLabel(chp::Pattern::Cluster)),
++                                                     cindersBoth(chp::patternLabel(chp::Pattern::Tactical))}}};
++}
++
++// options: preview, pattern (0-2), axis (0 auto, 1 horizontal, 2 vertical), width (2-5), clusters (2-12), radius
++// (2-8), pockets (0-12), pocketSize (2-5), cover (0-30 %), spawnEvery (4-16), floor, wall (ground brush names; wall ""
++// keeps the wall cells), coverItem (server id, 0 = none), seed. {success, error, log, changed, spawns}
++QVariantMap MapView::cindersHuntPattern(const QVariantMap &options)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString title = cindersBoth(chp::menuLabel()).replace(QStringLiteral("..."), QString());
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(title + QStringLiteral(": ") + why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(QStringLiteral("load a map first (abra um mapa)."));
++    QString error;
++    if (!cindersLoadGrounds(&error)) return fail(error);
++    const int z = m_navigationController.floor();
++    int x0, y0, x1, y1;
++    if (!cindersSelectionBox(z, x0, y0, x1, y1)) return fail(QStringLiteral("select an area of this floor first (selecione uma área)."));
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    if (w > kPatternSide || h > kPatternSide) return fail(QStringLiteral("at most %1 x %1 tiles (no máximo).").arg(kPatternSide));
++    CindersRuleState &st = cindersState();
++    const int floorG = st.grounds.find(options.value(QStringLiteral("floor")).toString().toStdString());
++    const QString wallName = options.value(QStringLiteral("wall")).toString();
++    const int wallG = wallName.isEmpty() ? -1 : st.grounds.find(wallName.toStdString());
++    if (floorG < 0) return fail(QStringLiteral("pick a floor ground (escolha o chão)."));
++    if (!wallName.isEmpty() && wallG < 0) return fail(QStringLiteral("the wall ground is not a ground brush (não é um pincel de chão)."));
++    const int coverItem = std::clamp(options.value(QStringLiteral("coverItem"), 0).toInt(), 0, 65535);
++    const BrushStore *store = m_brushController.store();
++    std::shared_ptr<const clk::Index> locks;
++    if (clk::countOn(st.locks) > 0) locks = std::make_shared<const clk::Index>(st.locks);
++    chp::Input in;
++    in.w = w;
++    in.h = h;
++    const size_t n = static_cast<size_t>(w) * static_cast<size_t>(h);
++    in.mask.assign(n, 0);
++    in.fixed.assign(n, 0);
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        for (quint64 key : m_selectionController.selected())
++            if (selZ(key) == z) in.mask[static_cast<size_t>(selY(key) - y0) * w + (selX(key) - x0)] = 1;
++        m_otbm->forEachTileInRegion(x0, y0, x1, y1, z, [&](const OtbmTile &tile) {
++            const size_t i = static_cast<size_t>(tile.y - y0) * w + (tile.x - x0);
++            bool fixed = tile.is_house || (locks && locks->locked(tile.x, tile.y, z));
++            for (const OtbmMapItem &item : tile.items)
++                if ((store && store->isDoorItem(item.server_id))
++                    || (m_otb && m_otb->groupForServerId(item.server_id) == static_cast<int>(OtbItemGroup::Door)))
++                    fixed = true;
++            in.fixed[i] = fixed ? 1 : 0;
++        });
++    }
++    chp::Options o;
++    o.pattern = static_cast<chp::Pattern>(std::clamp(options.value(QStringLiteral("pattern"), 0).toInt(), 0, 2));
++    o.axis = static_cast<chp::Axis>(std::clamp(options.value(QStringLiteral("axis"), 0).toInt(), 0, 2));
++    o.width = std::clamp(options.value(QStringLiteral("width"), 3).toInt(), 2, 5);
++    o.clusters = std::clamp(options.value(QStringLiteral("clusters"), 5).toInt(), 2, 12);
++    o.radius = std::clamp(options.value(QStringLiteral("radius"), 4).toInt(), 2, 8);
++    o.pockets = std::clamp(options.value(QStringLiteral("pockets"), 4).toInt(), 0, 12);
++    o.pocketSize = std::clamp(options.value(QStringLiteral("pocketSize"), 3).toInt(), 2, 5);
++    o.cover = std::clamp(options.value(QStringLiteral("cover"), 12).toInt(), 0, 30) / 100.0;
++    o.spawnEvery = std::clamp(options.value(QStringLiteral("spawnEvery"), 7).toInt(), 4, 16);
++    o.seed = static_cast<uint32_t>(std::max<qint64>(1, options.value(QStringLiteral("seed"), 1).toLongLong()));
++    const bool preview = options.value(QStringLiteral("preview")).toBool();
++    const chp::Plan p = chp::layout(in, o);
++    const QString both = [&] {
++        return QString::fromStdString(chp::summary(p, o.pattern, false)) + QStringLiteral(" / ")
++               + QString::fromStdString(chp::summary(p, o.pattern, true));
++    }();
++    if (!p.ok()) return fail(both);
++
++    std::vector<uint32_t> argb(n, 0);
++    for (size_t i = 0; i < n; ++i)
++        argb[i] = preview ? markOf(p.cells[i]) : (p.cells[i] == chp::Spawn ? markOf(chp::Spawn) : 0u);
++    cindersSetMarks("huntpattern", x0, y0, z, w, h, std::move(argb));
++    int laid = 0;
++    if (!preview) {
++        std::lock_guard<std::recursive_mutex> dlk(m_dataMutex);
++        CindersEditSave save;
++        cindersBeginEdit(save);
++        QSet<quint64> borderAt;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                const uint8_t c = p.at(x, y);
++                if (c == chp::Keep) continue;
++                const int g = c == chp::Wall ? wallG : floorG;
++                if (g < 0) continue;
++                const int tx = x0 + x, ty = y0 + y;
++                const int id = st.grounds.pickId(g, o.seed, tx, ty);
++                if (id <= 0) continue;
++                // the items above the old ground go, so the new floor is walkable and the wall reads as wall
++                for (const OtbmTile *t = m_otbm->tileAt(tx, ty, z); t && t->items.size() > 1; t = m_otbm->tileAt(tx, ty, z))
++                    if (!m_otbm->removeItemAt(tx, ty, z, static_cast<int>(t->items.size()) - 1)) break;
++                placeItemOnFloor(tx, ty, z, id);
++                if (c == chp::Cover && coverItem > 0) placeItemOnFloor(tx, ty, z, coverItem);
++                onTileEdited(tx, ty, z);
++                ++laid;
++                for (int dy = -1; dy <= 1; ++dy)
++                    for (int dx = -1; dx <= 1; ++dx) borderAt.insert(posKey(tx + dx, ty + dy));
++            }
++        cindersEndEdit(save, borderAt);
++        if (laid > 0) {
++            refreshAfterEdit(0);
++            emit contentUpdated();
++            update();
++        }
++    }
++    const QString log = both + (preview || laid == 0 ? QString() : QStringLiteral(" Ctrl+Z undoes; the red marks are the spawn spots (marcas vermelhas: pontos de spawn)."));
++    setCindersStatus(title + QStringLiteral(": ") + log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("changed"), preview ? p.floor + p.walls : laid);
++    result.insert(QStringLiteral("spawns"), static_cast<int>(p.spawns.size()));
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++void MapView::cindersClearHuntPattern()
++{
++    cindersDropMarks("huntpattern");
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -439,6 +439,7 @@ DmeWindow {
+         cindersTownDialog: cindersTownDialog
+         cindersQuestDialog: cindersQuestDialog
+         cindersWaterfallDialog: cindersWaterfallDialog
++        cindersHuntPatternDialog: cindersHuntPatternDialog
+         cindersOptBorderDialog: cindersOptBorderDialog
+         cindersSmartBorderDialog: cindersSmartBorderDialog
+         cindersVarietyDialog: cindersVarietyDialog
+@@ -2230,6 +2231,20 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment()})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O958): the selection laid out as a hunt corridor, a natural cluster or a tactical route with pockets and cover
++    QtObject {
++        id: cindersHuntPatternDialog
++        function open() {
++            if (!cindersHuntPatternLoader.ensureLoaded()) return false;
++            cindersHuntPatternLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersHuntPatternLoader
++        toolSource: Qt.resolvedUrl("tools/CindersHuntPatternDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O881): the selection saved as a concept (grounds, decoration, walls and their proportions)
+     QtObject {
+         id: cindersConceptSave
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -93,6 +93,7 @@ DmeMenuBar {
+     property var cindersTownDialog // O937
+     property var cindersQuestDialog // O941
+     property var cindersWaterfallDialog // O943
++    property var cindersHuntPatternDialog // O958
+     property var cindersOptBorderDialog // O958
+     property var cindersSmartBorderDialog // O958
+     property var cindersVarietyDialog
+@@ -1147,6 +1148,15 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded && menuBar.cindersHuntRouteDialog !== null && menuBar.cindersHuntRouteDialog !== undefined
+                 onTriggered: menuBar.cindersHuntRouteDialog.open()
+             }
++            // Cinders of Chaos (O958): the selection laid out as a hunt corridor, a natural cluster or a tactical route with pockets and cover
++            Action {
++                id: hotkeyAction_hunt_layout_pattern
++                shortcut: menuBar.commandShortcut("hunt_layout_pattern")
++                text: menuBar.mt("hunt_layout_pattern")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView.selectionCount > 0
++                         && menuBar.cindersHuntPatternDialog !== null && menuBar.cindersHuntPatternDialog !== undefined
++                onTriggered: menuBar.cindersHuntPatternDialog.open()
++            }
+             // Cinders of Chaos (O941): a quest outline, its lore, a sign, a book and notes from the area's monsters, items and tiles
+             Action {
+                 id: hotkeyAction_quest_lore
+diff --git a/editor/qml/dialogs/CindersHuntPatternDialog.qml b/editor/qml/dialogs/CindersHuntPatternDialog.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/dialogs/CindersHuntPatternDialog.qml
+@@ -0,0 +1,195 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O958): Tools > Hunts > Hunt Layout Pattern... (editor/core/cindershuntpattern.h). The selection is
++// laid out as a hunt corridor (one long winding way with spawn spots along it), a natural cluster (caves joined by
++// passages) or a tactical route (a way with side pockets and cover). Preview marks every cell by its role; Variation
++// draws a new seed; Apply lays it in one undo step and keeps the spawn spots marked for the spawn tools.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property string logText: ""
++    property var words: ({})
++    property var groundNames: [""]
++
++    title: words.title || "Hunt Layout Pattern"
++    width: 480
++    height: 560
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersHuntPattern"
++        property int pattern: 0
++        property int axis: 0
++        property int width: 3
++        property int clusters: 5
++        property int radius: 4
++        property int pockets: 4
++        property int pocketSize: 3
++        property int cover: 12
++        property int spawnEvery: 7
++        property string floorGround: ""
++        property string wallGround: ""
++        property int coverItem: 0
++        property int seed: 1
++    }
++
++    function refresh() {
++        words = mapCtrl.cindersHuntPatternTexts();
++        groundNames = mapCtrl.cindersOrganizeGrounds();
++    }
++    function run(preview) {
++        const r = mapCtrl.cindersHuntPattern({
++            preview: preview,
++            pattern: saved.pattern,
++            axis: saved.axis,
++            width: saved.width,
++            clusters: saved.clusters,
++            radius: saved.radius,
++            pockets: saved.pockets,
++            pocketSize: saved.pocketSize,
++            cover: saved.cover,
++            spawnEvery: saved.spawnEvery,
++            floor: saved.floorGround,
++            wall: saved.wallGround,
++            coverItem: saved.coverItem,
++            seed: saved.seed
++        });
++        logText = r.success ? r.log : "Error: " + r.error;
++        if (appCtrl && (!r.success || !preview))
++            appCtrl.showToast(r.success ? r.changed + " tiles, " + r.spawns + " spawn spots" : logText);
++    }
++
++    onOpened: refresh()
++    onClosed: mapCtrl.cindersClearHuntPattern()
++
++    component Amount: Row {
++        id: amount
++        property string label: ""
++        property string key: ""
++        property int from: 0
++        property int to: 100
++        spacing: 6
++        Text { anchors.verticalCenter: parent.verticalCenter; text: amount.label; color: "#c9d1d9"; width: 220; elide: Text.ElideRight }
++        DmeSpinBox { width: 90; from: amount.from; to: amount.to; value: saved[amount.key]; onValueModified: saved[amount.key] = value }
++    }
++    component GroundPick: Row {
++        id: pick
++        property string label: ""
++        property string key: ""
++        property string none: ""
++        spacing: 6
++        Text { anchors.verticalCenter: parent.verticalCenter; text: pick.label; color: "#c9d1d9"; width: 150; elide: Text.ElideRight }
++        DmeComboBox {
++            width: 290
++            model: dialog.groundNames.map(n => n === "" ? pick.none : n)
++            currentIndex: Math.max(0, dialog.groundNames.indexOf(saved[pick.key]))
++            onActivated: i => saved[pick.key] = dialog.groundNames[i]
++        }
++    }
++
++    contentItem: Column {
++        spacing: 8
++        padding: 12
++
++        Column {
++            spacing: 4
++            Repeater {
++                model: dialog.words.patterns || ["Hunt corridor", "Natural cluster", "Tactical route with pockets and cover"]
++                delegate: DmeButton {
++                    required property var modelData
++                    required property int index
++                    width: 450
++                    text: modelData
++                    checked: saved.pattern === index
++                    onClicked: saved.pattern = index
++                }
++            }
++        }
++        Row {
++            spacing: 6
++            visible: saved.pattern !== 1
++            Text { anchors.verticalCenter: parent.verticalCenter; text: "Axis (Eixo)"; color: "#c9d1d9"; width: 150 }
++            Repeater {
++                model: ["Auto", "Horizontal", "Vertical"]
++                delegate: DmeButton {
++                    required property var modelData
++                    required property int index
++                    text: modelData
++                    checked: saved.axis === index
++                    onClicked: saved.axis = index
++                }
++            }
++        }
++        Amount { visible: saved.pattern !== 1; label: "Width (Largura)"; key: "width"; from: 2; to: 5 }
++        Amount { visible: saved.pattern === 0; label: "Tiles between spawns (Pisos entre spawns)"; key: "spawnEvery"; from: 4; to: 16 }
++        Amount { visible: saved.pattern === 1; label: "Caves (Cavernas)"; key: "clusters"; from: 2; to: 12 }
++        Amount { visible: saved.pattern === 1; label: "Cave radius (Raio)"; key: "radius"; from: 2; to: 8 }
++        Amount { visible: saved.pattern === 2; label: "Pockets (Bolsões)"; key: "pockets"; from: 0; to: 12 }
++        Amount { visible: saved.pattern === 2; label: "Pocket size (Tamanho)"; key: "pocketSize"; from: 2; to: 5 }
++        Amount { visible: saved.pattern === 2; label: "Cover % (Cobertura %)"; key: "cover"; from: 0; to: 30 }
++        GroundPick { label: "Floor (Chão)"; key: "floorGround"; none: "pick one (escolha)" }
++        GroundPick { label: "Wall ground (Chão da parede)"; key: "wallGround"; none: "keep (manter)" }
++        Row {
++            spacing: 6
++            visible: saved.pattern === 2
++            Text { anchors.verticalCenter: parent.verticalCenter; text: "Cover item (Item de cobertura)"; color: "#c9d1d9"; width: 220 }
++            DmeSpinBox { width: 100; from: 0; to: 65535; value: saved.coverItem; onValueModified: saved.coverItem = value }
++            DmeButton {
++                text: "Brush item"
++                onClicked: saved.coverItem = dialog.mapCtrl.brushServerId
++            }
++        }
++        Text {
++            width: 450
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 11
++            text: "Green: floor, grey: wall, yellow: cover, blue: pocket, red: spawn spot, white: entry and exit. Spawns themselves come from Fill spawns. (Verde: chão, cinza: parede, amarelo: cobertura, azul: bolsão, vermelho: spawn, branco: entrada e saída.)"
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                text: "Preview (Prévia)"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(true)
++            }
++            DmeButton {
++                text: "Variation (Variação)"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: {
++                    saved.seed = 1 + Math.floor(Math.random() * 999998);
++                    dialog.run(true);
++                }
++            }
++            DmeButton {
++                objectName: "cindersHuntPatternApply"
++                text: "Apply (Aplicar)"
++                enabled: Backend.otbmReader.loaded && dialog.mapCtrl.selectionCount > 0
++                onClicked: dialog.run(false)
++            }
++            DmeButton {
++                text: "Undo"
++                enabled: Backend.otbmReader.loaded
++                onClicked: dialog.mapCtrl.undo()
++            }
++            DmeButton {
++                text: "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 450
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersHuntPatternDialogTool.qml b/editor/qml/tools/CindersHuntPatternDialogTool.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/tools/CindersHuntPatternDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersHuntPatternDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++}
