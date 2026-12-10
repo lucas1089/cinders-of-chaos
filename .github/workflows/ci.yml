@@ -2091,6 +2091,21 @@ jobs:
             "$d/t.asan"
           done
 
+      - name: Map editor batch F (O956; auto learn, map import and backup history, the cores cut from mapeditor patches 0300, 0302 and 0304 with 0040, 0073, 0077, 0172 and 0193)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0040-rule-cores-json-tiles:cinderstilecore.h 0073-hunt-zones:cindershuntzone.h 0077-map-compare:cindersmapdiff.h 0172-auto-analyze-core:cindersautoanalyze.h 0193-before-after-core:cindersbeforeafter.h 0300-auto-learn-core:cindersautolearn.h 0302-map-import-core:cindersmapimport.h 0304-backup-history-core:cindersbackups.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          for t in autolearn mapimport backups; do
+            g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t"
+            "$d/t"
+            g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" "mapeditor/tools/${t}_core_test.cpp" -o "$d/t.asan"
+            "$d/t.asan"
+          done
+
       - name: Map editor palette groups and item cards (O825; the rules core cut from mapeditor patch 0019)
         if: env.CI_ALL == 'true'
         run: |

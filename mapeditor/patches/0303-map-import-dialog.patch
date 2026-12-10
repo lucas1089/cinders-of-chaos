@@ -1,0 +1,839 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Import a map into this map
+
+Tools > Generate > "Import map into this map..." (O956; also in the
+command palette, English and pt-BR) opens a dialog: an .otbm (read once
+with its .spawn.xml and .house.xml, again only when the file changes),
+an X / Y / Z offset ("At the selection" puts its north-west corner on
+the first selected tile and its highest floor on the floor shown) and
+a mode: only empty tiles, replace where the import has content, or add
+on top. Preview marks the imported tiles of the floor shown as a ghost
+(cyan written, amber on top, grey left out, red locked) and follows the
+floor. Import writes the tiles in one undo step: items with their
+attributes (teleport destinations moved by the offset), flags, zones,
+spawns and creatures, house tiles under new house ids; region locks of
+patch 0091 refuse their tiles. Houses and towns are added through the
+map's lists (a town of the same name is reused, else added with its
+temple moved; house names made unique, rent and entry kept) and stay
+after an undo. The rules are the core of patch 0302
+(editor/core/cindersmapimport.h); this patch is the Qt side
+(editor/map/mapview_cindersmapimport.cpp).
+---
+ CMakeLists.txt                                  |   2 +
+ cmake/QmlFiles.cmake                            |   2 +
+ editor/core/cindersmenus.h                      |   1 +
+ editor/core/hotkeysettings.cpp                  |   1 +
+ editor/map/mapview.h                            |  12 +
+ editor/map/mapview_cindersmapimport.cpp         | 404 ++++++++++++++++++++++++
+ editor/qml/EditorScene.qml                      |  15 +
+ editor/qml/components/MainMenuBar.qml           |   9 +
+ editor/qml/dialogs/CindersMapImportDialog.qml   | 218 +++++++++++++
+ editor/qml/tools/CindersMapImportDialogTool.qml |  10 +
+ 10 files changed, 674 insertions(+)
+ create mode 100644 editor/map/mapview_cindersmapimport.cpp
+ create mode 100644 editor/qml/dialogs/CindersMapImportDialog.qml
+ create mode 100644 editor/qml/tools/CindersMapImportDialogTool.qml
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -248,6 +248,7 @@
+     editor/map/mapview_cinderstown.cpp
+     editor/map/mapview_cindersquest.cpp
+     editor/map/mapview_cinderswaterfall.cpp
++    editor/map/mapview_cindersmapimport.cpp
+     editor/map/mapview_cindersautolearn.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+@@ -345,6 +346,7 @@
+     editor/core/cindersdungeon.h
+     editor/core/cindersquestgen.h
+     editor/core/cinderswaterfall.h
++    editor/core/cindersmapimport.h
+     editor/core/cindersautolearn.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -123,6 +123,7 @@
+     editor/qml/dialogs/CindersTownDialog.qml
+     editor/qml/dialogs/CindersQuestDialog.qml
+     editor/qml/dialogs/CindersWaterfallDialog.qml
++    editor/qml/dialogs/CindersMapImportDialog.qml
+     editor/qml/dialogs/CindersAutoLearnDialog.qml
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+     editor/qml/dialogs/CindersOrganizeDialog.qml
+@@ -258,6 +259,7 @@
+     editor/qml/tools/CindersTownDialogTool.qml
+     editor/qml/tools/CindersQuestDialogTool.qml
+     editor/qml/tools/CindersWaterfallDialogTool.qml
++    editor/qml/tools/CindersMapImportDialogTool.qml
+     editor/qml/tools/CindersAutoLearnDialogTool.qml
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersOrganizeDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -189,6 +189,7 @@
+         {Kind::Sep, "", "tools_generate", "", ""},
+         {Kind::Item, "scenario_panel", "tools_generate", "Scenario Panel...", "Painel de cenário..."},
+         {Kind::Item, "cave_hunt", "tools_generate", "Cave hunt...", "Caverna..."},
++        {Kind::Item, "import_map_here", "tools_generate", "Import map into this map...", "Importar mapa neste mapa..."},
+ 
+         // Tools > Hunts
+         {Kind::Item, "hunt_zones", "tools_hunts", "Hunt zones", "Zonas de hunt"},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -115,6 +115,7 @@
+     {"plan_hunt_route", "Plan Hunt Route", "Tools", "", "editor"},
+     {"quest_lore", "Quest and Lore", "Tools", "", "editor"},
+     {"check_towns", "Check Towns", "Tools", "", "editor"},
++    {"import_map_here", "Import Map into This Map", "Tools", "", "editor"},
+     {"auto_learn", "Learn Map Structure", "Tools", "", "editor"},
+     {"cinders_measure", "Measure", "Tools", "", "editor"},
+     {"cinders_empty_only", "Place only on empty tiles", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -65,6 +65,9 @@
+ namespace cinders_beforeafter { struct Box; }
+ struct CindersRuleState;
+ struct CindersEditSave;
++namespace cinders_mapimport {
++struct Plan;
++}
+ struct CindersLinkAreas;
+ struct CindersTeleRoomInput;
+ struct CindersConceptRun;
+@@ -1178,6 +1181,12 @@
+     Q_INVOKABLE QVariantMap cindersAutoLearnRun(const QVariantMap &options);
+     Q_INVOKABLE bool cindersAutoLearnOverlay(bool on);
+     Q_INVOKABLE bool cindersAutoLearnGo(int index);
++    // Cinders of Chaos (O956): Import map into this map (editor/core/cindersmapimport.h): another .otbm at an offset in
++    // three modes, a ghost preview on the floor shown, the tiles in one undo step, houses and towns remapped
++    Q_INVOKABLE QVariantMap cindersMapImportTexts(const QString &lang) const;
++    Q_INVOKABLE QVariantMap cindersMapImportHere(const QVariantMap &options);
++    Q_INVOKABLE QVariantMap cindersMapImportRun(const QVariantMap &options);
++    Q_INVOKABLE void cindersMapImportClear();
+     // Auto brush grid (O938, mapview_cindersdoodadgrid.cpp, editor/core/cindersdoodadgrid.h): the last auto brush
+     // scan as a sortable table with accept / reject per row and item weights edited in place
+     Q_INVOKABLE QVariantMap cindersDoodadGridTexts(const QString &lang) const;
+@@ -2281,6 +2290,9 @@
+     void cindersVariantStep(quint64 generation);
+     void cindersSetMarks(const std::string &name, int x0, int y0, int z, int w, int h, std::vector<uint32_t> argb);
+     void cindersDropMarks(const std::string &name);
++    // Import map into this map (O956, mapview_cindersmapimport.cpp): the imported map read once, the ghost of a plan
++    QString cindersMapImportLoad(const QString &path, bool pt);
++    void cindersMapImportGhost(const cinders_mapimport::Plan &plan);
+     void cindersSpawnRegion(int z, int x0, int y0, int w, int h, bool selectedOnly, std::vector<uint8_t> &walkable,
+                             std::vector<uint8_t> &blocked, std::vector<std::pair<int, int>> *creatures) const;
+     void cindersHeatMarks(int x0, int y0, int x1, int y1, int z, QVariantList &out);
+diff --git a/editor/map/mapview_cindersmapimport.cpp b/editor/map/mapview_cindersmapimport.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersmapimport.cpp
+@@ -0,0 +1,404 @@
++// Cinders of Chaos (O956): Tools > Generate > "Import map into this map..." (editor/core/cindersmapimport.h).
++//
++// Pick another .otbm (its .spawn.xml and .house.xml are read with it), an X / Y / Z offset ("At the selection" puts the
++// import's north-west corner on the first selected tile) and a mode: only empty tiles, replace where the import has
++// content, or add the imported items on top. Preview reads the map once (kept while the path and its time stay the
++// same) and marks every imported tile of the floor shown on the map as a ghost: cyan written, amber on top, grey left
++// out because the tile has items, red locked by a region lock (patch 0091). Import writes the tiles in one undo step:
++// items with their attributes (teleport destinations moved by the offset, one that leaves the map cleared), flags,
++// spawns and creatures (unless turned off), house tiles under new house ids after the map's highest (unless turned
++// off). The houses and towns themselves are added through the map's house and town lists: a town of the same name is
++// the map's own, else a new town with its temple moved; a house keeps its name (made unique in its town), rent and
++// entry (moved; an entry off the map is dropped). Those lists are not part of the undo step.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindersmapimport.h"
++
++#include <QDateTime>
++#include <QFileInfo>
++#include <QHash>
++#include <climits>
++#include <memory>
++#include <vector>
++
++namespace cmi = cinders_mapimport;
++namespace clk = cinders_locks;
++
++namespace {
++
++bool ptLang(const QString &lang) { return lang == QLatin1String("pt-BR"); }
++
++QString q8(const std::string &s) { return QString::fromStdString(s); }
++
++constexpr int kGhostMax = 1024; // tiles a side of the ghost box on the floor shown
++
++// the imported map of each view, kept while its file stays the same
++struct ImportSource {
++    QString path;
++    QDateTime stamp;
++    std::shared_ptr<OtbmReader> reader;
++    std::vector<const OtbmTile *> tiles; // in the order of the tile sums
++    int x0 = 0, y0 = 0, z0 = 15;         // the north-west corner and the highest floor with content
++};
++QHash<const void *, std::shared_ptr<ImportSource>> &sources()
++{
++    static QHash<const void *, std::shared_ptr<ImportSource>> s;
++    return s;
++}
++
++cmi::TileSum sumOf(const OtbmTile &t, bool groundFirst, bool spawns, bool houses)
++{
++    cmi::TileSum s;
++    s.x = t.x;
++    s.y = t.y;
++    s.z = t.z;
++    s.ground = groundFirst;
++    s.items = static_cast<int>(t.items.size());
++    s.spawnRadius = spawns ? t.spawn_radius : 0;
++    s.creature = spawns && !t.creature_name.isEmpty();
++    s.house = houses && t.is_house ? t.house_id : 0;
++    s.flags = t.flags;
++    return s;
++}
++
++// teleport destinations moved by the offset, in the item and every item inside it; one off the map is cleared
++void shiftTeleports(OtbmMapItem &item, const cmi::Offset &off)
++{
++    if (!item.extra) return;
++    OtbmItemExtra &e = *item.extra;
++    if (e.has_teleport) {
++        int x, y, z;
++        if (cmi::shift(e.tele_x, e.tele_y, e.tele_z, off, x, y, z)) {
++            e.tele_x = static_cast<uint16_t>(x);
++            e.tele_y = static_cast<uint16_t>(y);
++            e.tele_z = static_cast<uint8_t>(z);
++        } else {
++            e.has_teleport = false;
++            e.tele_x = e.tele_y = 0;
++            e.tele_z = 0;
++        }
++    }
++    if (e.children)
++        for (OtbmMapItem &c : *e.children) shiftTeleports(c, off);
++}
++
++cmi::Mode modeOf(const QVariantMap &o)
++{
++    const QString m = o.value(QStringLiteral("mode")).toString();
++    return m == QLatin1String("replace") ? cmi::Mode::Replace : m == QLatin1String("top") ? cmi::Mode::AddOnTop : cmi::Mode::EmptyOnly;
++}
++
++cmi::Offset offsetOf(const QVariantMap &o)
++{
++    return {o.value(QStringLiteral("dx")).toInt(), o.value(QStringLiteral("dy")).toInt(), o.value(QStringLiteral("dz")).toInt()};
++}
++
++} // namespace
++
++QVariantMap MapView::cindersMapImportTexts(const QString &lang) const
++{
++    const bool pt = ptLang(lang);
++    QVariantMap words;
++    for (const char *k : {"title", "file", "browse", "offset", "here", "mode", "preview", "apply", "clear", "close", "spawns", "houses", "help"})
++        words.insert(QString::fromLatin1(k), q8(cmi::word(k, pt)));
++    QVariantList modes;
++    const char *keys[3] = {"empty", "replace", "top"};
++    for (int m = 0; m < 3; ++m) {
++        const cmi::Label l = cmi::modeLabel(static_cast<cmi::Mode>(m));
++        modes << QVariantMap{{QStringLiteral("key"), QString::fromLatin1(keys[m])}, {QStringLiteral("text"), QString::fromUtf8(pt ? l.pt : l.en)}};
++    }
++    words.insert(QStringLiteral("modes"), modes);
++    return words;
++}
++
++// reads the map of options.path into the cache of this view (again only when the file changed); "" or the error
++QString MapView::cindersMapImportLoad(const QString &path, bool pt)
++{
++    const QFileInfo info(path);
++    if (path.isEmpty() || !info.exists())
++        return pt ? QStringLiteral("Escolha um arquivo .otbm.") : QStringLiteral("Choose an .otbm file.");
++    if (m_otbm && info.absoluteFilePath() == QFileInfo(m_otbm->filePath()).absoluteFilePath())
++        return pt ? QStringLiteral("Esse é o próprio mapa aberto.") : QStringLiteral("That is the open map itself.");
++    std::shared_ptr<ImportSource> &src = sources()[this];
++    if (src && src->path == info.absoluteFilePath() && src->stamp == info.lastModified()) return QString();
++    auto fresh = std::make_shared<ImportSource>();
++    fresh->path = info.absoluteFilePath();
++    fresh->stamp = info.lastModified();
++    fresh->reader = std::make_shared<OtbmReader>();
++    if (m_otb) fresh->reader->setItemTypes(m_otb->otbmItemTypes());
++    if (!fresh->reader->loadFileDetached(fresh->path, {}, {}))
++        return QStringLiteral("Cannot read %1: %2").arg(fresh->path, fresh->reader->errorString());
++    fresh->x0 = fresh->y0 = INT_MAX;
++    for (const OtbmTile &t : fresh->reader->tiles()) {
++        fresh->tiles.push_back(&t);
++        fresh->x0 = std::min<int>(fresh->x0, t.x);
++        fresh->y0 = std::min<int>(fresh->y0, t.y);
++        if (!t.items.empty()) fresh->z0 = std::min<int>(fresh->z0, t.z);
++    }
++    if (fresh->tiles.empty()) return pt ? QStringLiteral("O mapa escolhido não tem tiles.") : QStringLiteral("The chosen map has no tiles.");
++    src = fresh;
++    return QString();
++}
++
++// {success, error, dx, dy, dz}: the offset that puts the import's north-west corner on the first selected tile of the
++// floor shown (else the middle of the view), its highest floor on the floor shown
++QVariantMap MapView::cindersMapImportHere(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString error = cindersMapImportLoad(options.value(QStringLiteral("path")).toString(), pt);
++    if (!error.isEmpty()) {
++        result.insert(QStringLiteral("error"), error);
++        return result;
++    }
++    const ImportSource &src = *sources()[this];
++    const int z = m_navigationController.floor();
++    bool have = false;
++    int tx = 0, ty = 0;
++    for (quint64 k : m_selectionController.selected()) {
++        if (selZ(k) != z) continue;
++        if (!have || selY(k) < ty || (selY(k) == ty && selX(k) < tx)) {
++            tx = selX(k);
++            ty = selY(k);
++            have = true;
++        }
++    }
++    if (!have) {
++        const qreal ts = std::max(1, m_navigationController.tileSize());
++        tx = static_cast<int>(m_navigationController.originX() + width() / ts / 2);
++        ty = static_cast<int>(m_navigationController.originY() + height() / ts / 2);
++    }
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("dx"), tx - src.x0);
++    result.insert(QStringLiteral("dy"), ty - src.y0);
++    result.insert(QStringLiteral("dz"), src.z0 <= 15 ? z - src.z0 : 0);
++    return result;
++}
++
++// options: path, dx, dy, dz, mode ("empty", "replace", "top"), spawns, houses (bools, default true), apply (false =
++// preview), lang. {success, error, applied, written, onTop, occupied, locked, out, houses, towns, log, x0, y0, x1,
++// y1, z0, z1}
++QVariantMap MapView::cindersMapImportRun(const QVariantMap &options)
++{
++    const bool pt = ptLang(options.value(QStringLiteral("lang")).toString());
++    QVariantMap result{{QStringLiteral("success"), false}};
++    auto fail = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        result.insert(QStringLiteral("log"), why);
++        return result;
++    };
++    if (!m_otbm || !m_otbm->isLoaded()) return fail(pt ? QStringLiteral("Abra um mapa primeiro.") : QStringLiteral("Load a map first."));
++    const QString error = cindersMapImportLoad(options.value(QStringLiteral("path")).toString(), pt);
++    if (!error.isEmpty()) return fail(error);
++    const std::shared_ptr<ImportSource> src = sources()[this];
++    const cmi::Offset off = offsetOf(options);
++    const cmi::Mode mode = modeOf(options);
++    const bool spawns = options.value(QStringLiteral("spawns"), true).toBool();
++    const bool houses = options.value(QStringLiteral("houses"), true).toBool();
++    const bool apply = options.value(QStringLiteral("apply")).toBool();
++
++    cmi::Plan plan;
++    cmi::HousePlan hp;
++    bool changed = false;
++    int townsAdded = 0, housesAdded = 0;
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        std::vector<cmi::TileSum> imported;
++        imported.reserve(src->tiles.size());
++        for (const OtbmTile *t : src->tiles) {
++            const bool g = !t->items.empty() && (t->items[0].is_ground || itemCategory(t->items[0].server_id) == 0);
++            imported.push_back(sumOf(*t, g, spawns, houses));
++        }
++        std::vector<cmi::TileSum> keep; // the open map's tile sums the lookup hands out
++        const OtbmReader *map = m_otbm;
++        auto current = [this, map, &keep](int x, int y, int z) -> const cmi::TileSum * {
++            const OtbmTile *t = map->tileAt(x, y, z);
++            if (!t) return nullptr;
++            const bool g = !t->items.empty() && (t->items[0].is_ground || itemCategory(t->items[0].server_id) == 0);
++            keep.assign(1, sumOf(*t, g, true, true));
++            return &keep[0];
++        };
++        cmi::Locked locked;
++        const CindersRuleState *st = m_cindersState.get();
++        if (st && clk::countOn(st->locks) > 0) {
++            auto index = std::make_shared<const clk::Index>(st->locks);
++            locked = [index](int x, int y, int z) { return index->locked(x, y, z); };
++        }
++        plan = cmi::plan(imported, off, mode, current, locked);
++        if (!plan.error.empty()) return fail(q8(plan.error));
++
++        if (houses) {
++            std::vector<cmi::Town> mapTowns, importTowns;
++            std::vector<cmi::House> mapHouses, importHouses;
++            for (const OtbmTown &t : m_otbm->towns()) mapTowns.push_back({t.id, t.name.toStdString(), t.temple_x, t.temple_y, t.temple_z});
++            for (const OtbmTown &t : src->reader->towns()) importTowns.push_back({t.id, t.name.toStdString(), t.temple_x, t.temple_y, t.temple_z});
++            auto house = [](const OtbmHouse &h) {
++                cmi::House c;
++                c.id = h.id;
++                c.name = h.name.toStdString();
++                c.town = static_cast<uint32_t>(std::max(0, h.townId));
++                c.rent = h.rent;
++                c.guildhall = h.guildhall;
++                c.ex = h.entryX;
++                c.ey = h.entryY;
++                c.ez = h.entryZ;
++                c.hasEntry = h.entryX != 0 || h.entryY != 0;
++                return c;
++            };
++            for (const OtbmHouse &h : m_otbm->houses()) mapHouses.push_back(house(h));
++            for (const OtbmHouse &h : src->reader->houses()) importHouses.push_back(house(h));
++            hp = cmi::planHouses(mapTowns, mapHouses, importTowns, importHouses, plan.housesUsed, off);
++        }
++
++        if (apply && (plan.counts.written > 0 || plan.counts.onTop > 0)) {
++            // towns and houses first, so the house tiles name a house that exists
++            std::map<uint32_t, uint32_t> townActual; // the plan's town id -> the id the map gave it
++            for (const cmi::TownMap &tm : hp.towns) {
++                if (!tm.added) continue;
++                const int id = m_otbm->addTown();
++                if (id <= 0) continue;
++                m_otbm->renameTown(id, q8(tm.town.name));
++                m_otbm->setTownTemple(id, tm.town.tx, tm.town.ty, tm.town.tz);
++                townActual[tm.to] = static_cast<uint32_t>(id);
++                ++townsAdded;
++            }
++            std::map<uint32_t, uint32_t> houseActual; // imported house id -> the map's new id
++            for (const cmi::HouseMap &hm : hp.houses) {
++                auto ta = townActual.find(hm.house.town);
++                const int town = static_cast<int>(ta == townActual.end() ? hm.house.town : ta->second);
++                const int id = m_otbm->addHouseWithId(static_cast<int>(hm.house.id), town, q8(hm.house.name));
++                if (id <= 0) continue;
++                m_otbm->setHouseRent(id, hm.house.rent);
++                if (hm.house.hasEntry) m_otbm->setHouseEntry(id, hm.house.ex, hm.house.ey, hm.house.ez);
++                houseActual[hm.from] = static_cast<uint32_t>(id);
++                ++housesAdded;
++            }
++            beginEditBatch();
++            m_otbm->beginUndoGroup();
++            for (const cmi::TileAct &a : plan.acts) {
++                if (a.act != cmi::Act::Write && a.act != cmi::Act::AddTop) continue;
++                const OtbmTile &s = *src->tiles[static_cast<size_t>(a.src)];
++                if (a.act == cmi::Act::Write) {
++                    while (m_otbm->removeTopItem(a.x, a.y, a.z)) {
++                    }
++                    for (size_t k = 0; k < s.items.size(); ++k) {
++                        OtbmMapItem item = s.items[k];
++                        shiftTeleports(item, off);
++                        m_otbm->placeItem(a.x, a.y, a.z, item, static_cast<int>(k), false, item.is_ground);
++                    }
++                    m_otbm->setTileFlags(a.x, a.y, a.z, s.flags);
++                    m_otbm->setTileZoneIds(a.x, a.y, a.z, s.zone_ids);
++                } else {
++                    for (size_t k = 0; k < s.items.size(); ++k) {
++                        OtbmMapItem item = s.items[k];
++                        if (k == 0 && item.is_ground) {
++                            if (a.dropGround) continue;
++                            shiftTeleports(item, off);
++                            m_otbm->placeItem(a.x, a.y, a.z, item, 0, false, true);
++                            continue;
++                        }
++                        shiftTeleports(item, off);
++                        m_otbm->placeItem(a.x, a.y, a.z, item, INT_MAX, false, false);
++                    }
++                    m_otbm->setTileFlags(a.x, a.y, a.z, m_otbm->tileFlags(a.x, a.y, a.z) | s.flags);
++                }
++                if (!a.keepHouse) {
++                    auto h = houses && s.is_house ? houseActual.find(s.house_id) : houseActual.end();
++                    if (h != houseActual.end()) m_otbm->setHouseTileAt(a.x, a.y, a.z, h->second);
++                    else if (a.act == cmi::Act::Write) m_otbm->clearHouseTileAt(a.x, a.y, a.z);
++                }
++                if (spawns && !a.keepCreature) {
++                    if (a.act == cmi::Act::Write || !s.creature_name.isEmpty()) m_otbm->clearCreatureAt(a.x, a.y, a.z);
++                    if (!s.creature_name.isEmpty())
++                        m_otbm->setCreatureAt(a.x, a.y, a.z, s.creature_name.value(), s.creature_spawntime, s.creature_is_npc, s.creature_direction);
++                }
++                if (spawns && !a.keepSpawn) {
++                    if (a.act == cmi::Act::Write || s.spawn_radius > 0) m_otbm->clearSpawnAt(a.x, a.y, a.z);
++                    if (s.spawn_radius > 0) m_otbm->setSpawnAt(a.x, a.y, a.z, s.spawn_radius);
++                }
++                onTileEdited(a.x, a.y, a.z);
++            }
++            m_otbm->endUndoGroup();
++            endEditBatch();
++            changed = true;
++            invalidateSpawnIndex();
++            ++m_metadataOverlayVersion;
++        }
++    }
++    if (changed) {
++        cindersDropMarks("mapimport");
++        refreshAfterEdit(0);
++        emit contentUpdated();
++        update();
++    } else if (!apply) {
++        cindersMapImportGhost(plan);
++    }
++    const cmi::Bounds b = cmi::bounds(plan);
++    QString log = q8(cmi::report(plan, hp, changed, pt));
++    if (changed && (townsAdded > 0 || housesAdded > 0))
++        log += pt ? QStringLiteral(" Casas e cidades adicionadas ficam depois de desfazer.") : QStringLiteral(" Added houses and towns stay after an undo.");
++    if (apply) setCindersStatus(log);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("applied"), changed);
++    result.insert(QStringLiteral("written"), plan.counts.written);
++    result.insert(QStringLiteral("onTop"), plan.counts.onTop);
++    result.insert(QStringLiteral("occupied"), plan.counts.occupied);
++    result.insert(QStringLiteral("locked"), plan.counts.locked);
++    result.insert(QStringLiteral("out"), plan.counts.out);
++    result.insert(QStringLiteral("houses"), changed ? housesAdded : static_cast<int>(hp.houses.size()));
++    result.insert(QStringLiteral("towns"), townsAdded);
++    if (b.valid()) {
++        result.insert(QStringLiteral("x0"), b.x0);
++        result.insert(QStringLiteral("y0"), b.y0);
++        result.insert(QStringLiteral("x1"), b.x1);
++        result.insert(QStringLiteral("y1"), b.y1);
++        result.insert(QStringLiteral("z0"), b.z0);
++        result.insert(QStringLiteral("z1"), b.z1);
++    }
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
++
++// the ghost of a plan on the floor shown: a box of at most 1024 tiles a side round the view
++void MapView::cindersMapImportGhost(const cinders_mapimport::Plan &plan)
++{
++    const int z = m_navigationController.floor();
++    int x0 = INT_MAX, y0 = INT_MAX, x1 = -1, y1 = -1;
++    for (const cmi::TileAct &a : plan.acts) {
++        if (a.z != z || cmi::previewColour(a.act) == 0) continue;
++        x0 = std::min(x0, a.x);
++        y0 = std::min(y0, a.y);
++        x1 = std::max(x1, a.x);
++        y1 = std::max(y1, a.y);
++    }
++    if (x1 < x0) {
++        cindersDropMarks("mapimport");
++        return;
++    }
++    const qreal ts = std::max(1, m_navigationController.tileSize());
++    const int cx = static_cast<int>(m_navigationController.originX() + width() / ts / 2);
++    const int cy = static_cast<int>(m_navigationController.originY() + height() / ts / 2);
++    if (x1 - x0 + 1 > kGhostMax) {
++        x0 = std::clamp(cx - kGhostMax / 2, x0, x1 - kGhostMax + 1);
++        x1 = x0 + kGhostMax - 1;
++    }
++    if (y1 - y0 + 1 > kGhostMax) {
++        y0 = std::clamp(cy - kGhostMax / 2, y0, y1 - kGhostMax + 1);
++        y1 = y0 + kGhostMax - 1;
++    }
++    const int w = x1 - x0 + 1, h = y1 - y0 + 1;
++    std::vector<uint32_t> argb(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
++    for (const cmi::TileAct &a : plan.acts) {
++        if (a.z != z || a.x < x0 || a.x > x1 || a.y < y0 || a.y > y1) continue;
++        argb[static_cast<size_t>(a.y - y0) * static_cast<size_t>(w) + static_cast<size_t>(a.x - x0)] = cmi::previewColour(a.act);
++    }
++    cindersSetMarks("mapimport", x0, y0, z, w, h, std::move(argb));
++}
++
++// the ghost off and the imported map let go
++void MapView::cindersMapImportClear()
++{
++    cindersDropMarks("mapimport");
++    sources().remove(this);
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -439,6 +439,7 @@
+         cindersTownDialog: cindersTownDialog
+         cindersQuestDialog: cindersQuestDialog
+         cindersWaterfallDialog: cindersWaterfallDialog
++        cindersMapImportDialog: cindersMapImportDialog
+         cindersAutoLearnDialog: cindersAutoLearnDialog
+         cindersVarietyDialog: cindersVarietyDialog
+         cindersGenHereDialog: cindersGenHereDialog
+@@ -2225,6 +2226,20 @@
+         initialProperties: ({environment: toolEnvironment(), scenario: scenarioDialog, town: cindersTownDialog})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O956: another .otbm laid into this map at an offset, with a ghost preview, in one undo step)
++    QtObject {
++        id: cindersMapImportDialog
++        function open() {
++            if (!cindersMapImportLoader.ensureLoaded()) return false;
++            cindersMapImportLoader.item["open"]();
++        }
++    }
++    LazyToolHost {
++        id: cindersMapImportLoader
++        toolSource: Qt.resolvedUrl("tools/CindersMapImportDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment()})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O881): the selection saved as a concept (grounds, decoration, walls and their proportions)
+     QtObject {
+         id: cindersConceptSave
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -93,6 +93,7 @@
+     property var cindersTownDialog // O937
+     property var cindersQuestDialog // O941
+     property var cindersWaterfallDialog // O943
++    property var cindersMapImportDialog // O956
+     property var cindersAutoLearnDialog // O956
+     property var cindersVarietyDialog
+     property var cindersGenHereDialog
+@@ -1066,6 +1067,14 @@
+                 enabled: Backend.otbmReader.loaded && menuBar.cindersCaveDialog !== null && menuBar.cindersCaveDialog !== undefined
+                 onTriggered: menuBar.cindersCaveDialog.open()
+             }
++            // Cinders of Chaos (O956: another .otbm laid into this map at an offset, with a ghost preview, in one undo step)
++            Action {
++                id: hotkeyAction_import_map_here
++                shortcut: menuBar.commandShortcut("import_map_here")
++                text: menuBar.mt("import_map_here")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersMapImportDialog !== null && menuBar.cindersMapImportDialog !== undefined
++                onTriggered: menuBar.cindersMapImportDialog.open()
++            }
+             // Cinders of Chaos (O937): town structures and dungeon styles for the selection's box
+             Action {
+                 id: hotkeyAction_cinders_town_builder
+diff --git a/editor/qml/dialogs/CindersMapImportDialog.qml b/editor/qml/dialogs/CindersMapImportDialog.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/dialogs/CindersMapImportDialog.qml
+@@ -0,0 +1,218 @@
++import QtQuick
++import QtQuick.Controls
++import QtQuick.Dialogs as FileDialogs
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O956): Tools > Generate > "Import map into this map...". Another .otbm with its spawn and house
++// files, an X / Y / Z offset and a mode (only empty tiles, replace, add on top); Preview marks the imported tiles of
++// the floor shown as a ghost, Import writes them in one undo step with spawns, creatures and house tiles remapped
++// (editor/core/cindersmapimport.h). Region locks refuse their tiles.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property var words: ({})
++    property string logText: ""
++    property bool previewed: false
++
++    title: dialog.words.title || "Import map into this map"
++    width: 560
++    height: 380
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: lang
++        category: "cindersContextMenu"
++        property string lang: "en"
++    }
++    Settings {
++        id: prefs
++        category: "cindersMapImport"
++        property string path: ""
++        property string mode: "empty"
++        property bool spawns: true
++        property bool houses: true
++    }
++
++    function options(apply) {
++        return {path: prefs.path, dx: dxSpin.value, dy: dySpin.value, dz: dzSpin.value, mode: prefs.mode, spawns: prefs.spawns,
++                houses: prefs.houses, apply: apply, lang: lang.lang};
++    }
++    function run(apply) {
++        const r = mapCtrl.cindersMapImportRun(dialog.options(apply));
++        dialog.logText = r.log || r.error || "";
++        dialog.previewed = r.success && !apply;
++        if (apply) {
++            dialog.previewed = false;
++            if (dialog.appCtrl)
++                dialog.appCtrl.showToast(dialog.logText);
++        }
++    }
++    function here() {
++        const r = mapCtrl.cindersMapImportHere({path: prefs.path, lang: lang.lang});
++        if (!r.success) {
++            dialog.logText = r.error || "";
++            return;
++        }
++        dxSpin.value = r.dx;
++        dySpin.value = r.dy;
++        dzSpin.value = r.dz;
++        dialog.run(false);
++    }
++
++    onOpened: dialog.words = mapCtrl.cindersMapImportTexts(lang.lang)
++    onClosed: {
++        mapCtrl.cindersMapImportClear();
++        dialog.previewed = false;
++    }
++
++    Connections {
++        target: dialog.mapCtrl
++        function onFloorChanged() {
++            if (dialog.visible && dialog.previewed)
++                dialog.run(false);
++        }
++    }
++
++    FileDialogs.FileDialog {
++        id: fileDialog
++        objectName: "cindersMapImportFile"
++        title: dialog.words.file || "Map file"
++        fileMode: FileDialogs.FileDialog.OpenFile
++        nameFilters: ["OTBM (*.otbm)"]
++        onAccepted: {
++            prefs.path = Backend.fileTools.toLocalFile(selectedFile);
++            dialog.here();
++        }
++    }
++
++    contentItem: Column {
++        spacing: 10
++        padding: 12
++
++        Row {
++            spacing: 8
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                color: "#c9d1d9"
++                text: dialog.words.file || "Map file"
++            }
++            DmeTextField {
++                width: 330
++                text: prefs.path
++                onEditingFinished: prefs.path = text
++            }
++            DmeButton {
++                text: dialog.words.browse || "Choose..."
++                onClicked: fileDialog.open()
++            }
++        }
++        Row {
++            spacing: 6
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                color: "#c9d1d9"
++                text: dialog.words.offset || "Offset X / Y / Z"
++            }
++            DmeSpinBox {
++                id: dxSpin
++                width: 100
++                from: -65535
++                to: 65535
++                editable: true
++            }
++            DmeSpinBox {
++                id: dySpin
++                width: 100
++                from: -65535
++                to: 65535
++                editable: true
++            }
++            DmeSpinBox {
++                id: dzSpin
++                width: 70
++                from: -15
++                to: 15
++            }
++            DmeButton {
++                text: dialog.words.here || "At the selection"
++                enabled: prefs.path !== ""
++                onClicked: dialog.here()
++            }
++        }
++        Row {
++            spacing: 6
++            Text {
++                anchors.verticalCenter: parent.verticalCenter
++                color: "#c9d1d9"
++                text: dialog.words.mode || "Mode"
++            }
++            DmeComboBox {
++                width: 330
++                model: (dialog.words.modes || []).map(m => m.text)
++                currentIndex: Math.max(0, (dialog.words.modes || []).findIndex(m => m.key === prefs.mode))
++                onActivated: index => {
++                    prefs.mode = dialog.words.modes[index].key;
++                    if (dialog.previewed)
++                        dialog.run(false);
++                }
++            }
++        }
++        Row {
++            spacing: 12
++            DmeCheckBox {
++                text: dialog.words.spawns || "Spawns and creatures"
++                checked: prefs.spawns
++                onClicked: prefs.spawns = !prefs.spawns
++            }
++            DmeCheckBox {
++                text: dialog.words.houses || "Houses and towns"
++                checked: prefs.houses
++                onClicked: prefs.houses = !prefs.houses
++            }
++        }
++        Text {
++            width: dialog.width - 48
++            wrapMode: Text.WordWrap
++            color: "#8b949e"
++            font.pixelSize: 10
++            text: dialog.words.help || ""
++        }
++        Row {
++            spacing: 8
++            DmeButton {
++                objectName: "cindersMapImportPreview"
++                text: dialog.words.preview || "Preview"
++                enabled: prefs.path !== "" && Backend.otbmReader.loaded
++                onClicked: dialog.run(false)
++            }
++            DmeButton {
++                objectName: "cindersMapImportApply"
++                text: dialog.words.apply || "Import"
++                enabled: dialog.previewed
++                onClicked: dialog.run(true)
++            }
++            DmeButton {
++                text: dialog.words.clear || "Clear preview"
++                onClicked: {
++                    dialog.mapCtrl.cindersMapImportClear();
++                    dialog.previewed = false;
++                }
++            }
++            DmeButton {
++                text: dialog.words.close || "Close"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: dialog.width - 48
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/tools/CindersMapImportDialogTool.qml b/editor/qml/tools/CindersMapImportDialogTool.qml
+new file mode 100644
+--- /dev/null
++++ b/editor/qml/tools/CindersMapImportDialogTool.qml
+@@ -0,0 +1,10 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersMapImportDialog {
++    required property var environment
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++}

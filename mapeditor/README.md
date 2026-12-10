@@ -2156,6 +2156,75 @@ Every changed C++ file passes `g++ -std=c++20 -fsyntax-only -Wall -Wextra` again
 machine; every changed QML file parses with `qmlformat`. `menus_core_test` and `menu_groups_patch_test.py` pass (no
 menu-bar row changed). **Not checked:** no full or Windows build, the QML not loaded, not run on a map.
 
+## Batch F (O956)
+
+Six patches, 0300-0305: three header cores (0300, 0302, 0304, no Qt) and their editor side (0301, 0303, 0305). Each
+entry is one row of `cindersmenus.h` and one hotkey row, so the command palette finds it in English and pt-BR.
+
+**Learn map structure (0300-0301).** Tools > Learn and auto > "Learn map structure..." ("Aprender estrutura do
+mapa..."). The whole map is read once: the ground kind of every tile by its items.xml name, houses, the protection
+zone, town temples (a tile within 3 of one), walls, trees and mountain pieces by name, and every monster with its level
+from the scenario monster table. `cindersautolearn.h` classes each 32 x 32 chunk of each floor by the chunk rules of
+the world learner (`server/tools/world_learn.py`, O854: the same features as shares of the ground tiles, the same rules
+in the same order, first match) and the hunt rule of the auto-analyze (0172, O884): a chunk with at least N monsters
+(default 3) that is no city is a hunt, its level band by the same percentiles. The structure is city (city, house
+block, temple), hunt, cave (anything under floor 7) or biome; void chunks (under 5 % ground) are left out. The
+confidence is 0.55 when the weakest share just meets its threshold and 1 at twice it, 0.35-0.65 for the fallback
+rules, 0.45 + 0.05 a monster for a hunt, lowered for a chunk with few ground tiles. Joined chunks of one floor with
+the same structure (and class, for caves and biomes) are one region; its confidence is the mean weighted by ground
+tiles. Each region has a scenario prompt in both languages: "forest hunt dragon level 65", "caça floresta dragon
+nível 65", "cave with water", "swamp", "open trade town". The window lists the regions (filter by structure); Go
+there selects the region's chunks (at most 256 a side round its middle) and centres on it; Open in generator opens
+the scenario panel with the prompt (`scenarioDialog.openWith`, the panel's new `promptOnOpen`), or the town builder
+(0222) for a city. The overlay colours the chunks of the floor shown (city amber, hunt red, cave purple, biome
+green), stronger where the rule is surer, and follows the floor; at most 1024 tiles a side round the view. Nothing
+on the map changes.
+
+**Import a map into this map (0302-0303).** Tools > Generate > "Import map into this map..." ("Importar mapa neste
+mapa..."). Pick an .otbm (read once with its .spawn.xml and .house.xml, again only when the file changes; the open
+map itself is refused), an X / Y / Z offset ("At the selection" puts its north-west corner on the first selected tile
+of the floor shown and its highest floor with items on the floor shown) and a mode: only empty tiles, replace where
+the import has content, or add the imported items on top (an imported ground is left out where the map has one).
+Preview marks the imported tiles of the floor shown as a ghost: cyan written, amber on top, grey left out (the tile
+has items), red locked. Import writes the tiles in one undo step: items with their attributes, teleport
+destinations moved by the offset (one off the map cleared), flags, zones, spawns and creatures (the map's stay in
+empty-only and on-top), house tiles under new house ids after the map's highest. Tiles off the map and tiles of the
+0091 region locks are left out and counted. Houses and towns: a town of the same name (case and spaces ignored) is
+the map's own, else a town is added with its temple moved; a house keeps rent and entry (moved; an entry off the map
+is dropped) and its name, made unique in its town with " (2)". They go into the map's house and town lists, which
+are not part of the undo step: an undo takes the tiles back, the added houses and towns stay (the log says so).
+Spawns and houses can each be turned off. The guildhall flag of an imported house is not kept (the editor has no
+setter for it).
+
+**Backup history (0304-0305).** Tools > Check > "Backup history..." ("Histórico de backups..."). Restore points of
+the open map go to `<map>.backups/` next to its .otbm: `20261210-143005_save.otbm` with its `.spawn.xml` and
+`.house.xml`, written by the editor's recovery writer on a worker thread. Reasons: timed (every N minutes while the
+map has edits since the last point; EditorScene checks once a minute), save (every save by hand), manual, restore
+(the map as it is, written right before a restore, so a restore can be taken back from the list). The folder keeps
+at most N points (default 20) and N MB (default 512); the oldest go first, the newest stays. `index.tsv` keeps the
+tiles changed since the point before (the reader's changed tile count, by edit step: a tile changed in two steps
+counts twice). Settings live in the window (category `cindersBackups`). The list shows time, reason, tiles changed
+and size, newest first. Compare reads a point and marks the tiles of the selection's box (else the view, at most 160
+a side) that differ from the map now, with "N tiles changed" from the Before / After core (0193). Restore (whole map,
+or the view only) asks first, writes the point first, then writes every tile that differs from the point (a hash of
+each tile's blob) as the point has it and clears the tiles the point does not have, in one undo step; tiles of a
+region lock stay and are counted. Houses and towns are not restored, only tiles. Delete removes a point's files, Open
+folder opens the folder. A map with no file yet has no points.
+
+**Code.** 0300 `cindersautolearn.h`; 0301 `mapview_cindersautolearn.cpp` (`cindersAutoLearnTexts / Run / Overlay /
+Go`), `CindersAutoLearnDialog.qml`, `ScenarioDialog.qml` `promptOnOpen`. 0302 `cindersmapimport.h`; 0303
+`mapview_cindersmapimport.cpp` (`cindersMapImportTexts / Here / Run / Clear`), `CindersMapImportDialog.qml`. 0304
+`cindersbackups.h`; 0305 `mapview_cindersbackups.cpp` (`cindersBackupTexts / Reset / List / Make / Tick / Compare /
+Restore / Delete`, signal `cindersBackupsChanged`), `CindersBackupsDialog.qml`, the prefs, timer and save hook in
+`EditorScene.qml`.
+
+**Checked here.** `autolearn_core_test.cpp`, `mapimport_core_test.cpp` and `backups_core_test.cpp` pass with
+`-Werror` on the headers cut from 0040, 0073, 0077, 0172, 0193, 0300, 0302 and 0304, also under the sanitizers (CI
+step "Map editor batch F (O956)"). `check_patches.sh` applies 0001-0305 on the pin. `menus_core_test` and
+`menu_groups_patch_test.py` (also with `SRC_TREE`) pass. The three new C++ files pass `g++ -std=c++20 -fsyntax-only
+-Wall -Wextra` against the Qt 6 headers of a Linux machine; every changed QML file parses with `qmlformat`. **Not
+checked:** no full or Windows build, the QML not loaded, not run on a map.
+
 ## UI polish (unslop)
 
 Patch 0109 is a polish pass over our own docks and dialogs (`Cinders*.qml`). No feature, layout or core changes.
