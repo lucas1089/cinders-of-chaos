@@ -1,0 +1,502 @@
+# Monster voices in pt-BR (ROADMAP 147): the English sentence of a voice in the Chaos monster files (server/data/monster,
+# XML <voice sentence> and Lua monster.voices text), a tab, its pt-BR line. A line kept as it is (a sound, a made-up
+# tongue) is written twice. server/tools/gen_monster_voices.py writes the client table from it (--check in CI).
+*** BRAINS *** SMALL ***	*** CÉREBROS *** PEQUENOS ***
+*** DEATH ***	*** MORTE ***
+*** EXISTENCE *** FUTILE ***	*** EXISTÊNCIA *** FÚTIL ***
+*** FIRE *** HOME *** VICTORY ***	*** FOGO *** LAR *** VITÓRIA ***
+*** IMPORTANT ***	*** IMPORTANTE ***
+*** LIVE *** DRY ***	*** VIVO *** SECO ***
+*** STEALTH ***	*** FURTIVO ***
+*** TIME ***	*** TEMPO ***
+*POOF*	*PUF*
+*chitter*	*chiado*
+*clatter*	*estrépito*
+*click click*	*clique clique*
+*crunch crunch*	*crec crec*
+*crunch*	*crec*
+*drip*	*pinga*
+*grinding*	*rangendo*
+*hiss*	*sibilo*
+*puff*	*puf*
+*rattle*	*chocalha*
+*rumble*	*ronco*
+*rustle*	*farfalha*
+*snap*	*estalo*
+*snarl*	*rosnado*
+*squelch*	*chape*
+*weeps*	*chora*
+A crown of nothing for a king of nothing.	Uma coroa de nada para um rei de nada.
+AROOOOO!	AUUUUU!
+Ages pass. I remain.	As eras passam. Eu fico.
+Alk!	Alk!
+All mine!	Tudo meu!
+Another arrow for the barrow.	Mais uma flecha para o túmulo.
+Another for the rope.	Mais um para a corda.
+Are you tired or why are you moving thhat sslow	Tá cansado ou por que anda tão devagarrr
+Ash to ash, and you to me.	Cinza à cinza, e você para mim.
+Ash to ash, neck to noose.	Cinza à cinza, pescoço à forca.
+Ashmaw, to me!	Ashmaw, até mim!
+Awooo!	Auuu!
+BLGHHRRLLL!	BLGHHRRLLL!
+BLOOD! MORE BLOOD!	SANGUE! MAIS SANGUE!
+BOM! BOM! BOM!	BUM! BUM! BUM!
+BONE... TO... BONE...	OSSO... COM... OSSO...
+BOOM! Hehehe!	BUM! Hehehe!
+BOOM.	BUM.
+BZZZZZZZZZZ	BZZZZZZZZZZ
+Back to the oars!	De volta aos remos!
+Behind the mask, nothing.	Atrás da máscara, nada.
+Bloom with me.	Floresça comigo.
+Blubb.	Blubb.
+Bohahahahaha!	Bohahahahaha!
+Bones remember the hunt.	Os ossos lembram da caçada.
+Bones, rise... no. Bones, listen.	Ossos, levantem... não. Ossos, escutem.
+Bore through!	Perfure!
+Bow before your king!	Curve-se diante do seu rei!
+Bow to the nailed crown!	Curve-se à coroa cravada!
+Break it! BREAK IT!	Quebra! QUEBRA!
+Break their line!	Rompam a linha deles!
+Breathe deep.	Respire fundo.
+Bring me their gold!	Tragam-me o ouro deles!
+Brore Smode!	Brore Smode!
+Brute strong!	Bruto forte!
+Burn it all!	Queimem tudo!
+Burn with the rest of them!	Queime com o resto deles!
+Burn, and be forgiven.	Queime, e seja perdoado.
+Burn, and be remembered as ash!	Queime, e seja lembrado como cinza!
+Burn, burn!	Queima, queima!
+Burn, little wick!	Queima, pavio pequeno!
+Bzzzt!	Bzzzt!
+Bzzzz!	Bzzzz!
+CHHHRRRR	CHHHRRRR
+CRUSH! DRAIN! FEED!	ESMAGAR! DRENAR! DEVORAR!
+Catch me!	Me pega!
+Catch!	Pega!
+Caw! Caw!	Cróc! Cróc!
+Chains no hold me!	Corrente não prende eu!
+Chomp.	Nhac.
+Chop! Chop!	Corta! Corta!
+Chrr.	Chrr.
+Clean bones, clean bones.	Ossos limpos, ossos limpos.
+Click clack.	Clique claque.
+Close your eyes... I want to show you something.	Feche os olhos... quero te mostrar uma coisa.
+Closer. Closer.	Mais perto. Mais perto.
+Coal for you. Coal for everyone!	Carvão para você. Carvão para todo mundo!
+Cold earth, cold hands.	Terra fria, mãos frias.
+Come a little closer!	Chegue um pouco mais perto!
+Come closer to the light.	Chegue mais perto da luz.
+Come closer, ember-flea.	Chegue mais perto, pulga de brasa.
+Come down to the deep.	Desça para as profundezas.
+Come to me my children!	Venham a mim, meus filhos!
+Come to mother... let me hold you...	Venha para a mamãe... deixe eu te segurar...
+Cough Cough	Cof Cof
+Crack... crack...	Crac... crac...
+Creak...	Rangido...
+Croak!	Croac!
+Crrrack.	Crrrac.
+Crunchy shards!	Cacos crocantes!
+Crushing! Smashing! Ripping! Yeah!!	Esmagando! Arrebentando! Rasgando! Isso!!
+Dance with me.	Dance comigo.
+Death and Decay!	Morte e Decomposição!
+Death awaits all!	A morte espera por todos!
+Death!	Morte!
+Deeper, always deeper.	Mais fundo, sempre mais fundo.
+Dig dig!	Cava cava!
+Doomed be the living!	Malditos sejam os vivos!
+Drown, and drown again.	Afogue-se, e afogue-se de novo.
+Encounter the flames of destiny!	Enfrente as chamas do destino!
+Every bone here is my child.	Cada osso aqui é meu filho.
+Every corpse feeds my children!	Cada cadáver alimenta meus filhos!
+Every drop of you belongs to the red night.	Cada gota sua pertence à noite vermelha.
+Every eye of mine has watched a death.	Cada olho meu já viu uma morte.
+Every fire you ever lit was mine.	Cada fogo que você acendeu era meu.
+Every harvest needs its reaper.	Toda colheita precisa do seu ceifador.
+Every power has its price.	Todo poder tem seu preço.
+Every rib a tomb.	Cada costela uma tumba.
+Every sled is mine to rob!	Todo trenó é meu para roubar!
+Every wall has eyes.	Toda parede tem olhos.
+FCHHHHH	FCHHHHH
+Faster, dogs!	Mais rápido, cães!
+Feed the pit!	Alimentem o poço!
+Feel my wrath!	Sinta a minha ira!
+Feel the heat of battle!	Sinta o calor da batalha!
+Fire and destruction!	Fogo e destruição!
+Follow the light.	Siga a luz.
+Follow the light...	Siga a luz...
+For the Daughter of the Stars!	Pela Filha das Estrelas!
+For the tribe!	Pela tribo!
+For the warcamp!	Pelo acampamento de guerra!
+For ze emperor!	Pelo imperrador!
+Forgive me...	Perdoe-me...
+Forle Bramma!	Forle Bramma!
+Found you!	Achei você!
+Freeze!	Congele!
+Fresh meat for the bog!	Carne fresca para o pântano!
+GGRRRRR!	GGRRRRR!
+GRAAAH!	GRAAAH!
+GRAAAOOOOH!	GRAAAOOOOH!
+GROARRR!	GROARRR!
+GROOAAARRR	GROOAAARRR
+GRRRAAAH!	GRRRAAAH!
+GRRROOAARR!	GRRROOAARR!
+Ghhaaah!	Ghhaaah!
+Give up!	Desista!
+Glub...	Glub...
+Gnaw gnaw.	Rói rói.
+Go back, Intruder!	Volte, Intruso!
+Grow truk grrrr.	Grow truk grrrr.
+Grrraaah!	Grrraaah!
+Grrrr	Grrrr
+Grrrr...	Grrrr...
+Grrrrind...	Rrrrange...
+Grrrrr!	Grrrrr!
+Grrrrr...	Grrrrr...
+Grrrrrr!	Grrrrrr!
+Grunt grunt!	Grunhe grunhe!
+Guard. The. Foundry.	Guardar. A. Fundição.
+Gurgle...	Gorgolejo...
+HISSSS	SSSSSS
+HOOO-RAAARGH!	HOOO-RAAARGH!
+HRRAAAAH!	HRRAAAAH!
+HSSSSSS!	HSSSSSS!
+Hachoo!	Atchim!
+Halt.	Alto.
+Halt. None pass.	Alto. Ninguém passa.
+Have you seen princess Lumelia?	Você viu a princesa Lumelia?
+Have you seen princess Lumira?	Você viu a princesa Lumira?
+Hear the dirge.	Ouça o lamento fúnebre.
+Heaven fell. So will you.	O céu caiu. Você também cairá.
+Hee hee hee!	Hi hi hi!
+Hehe, pin cushion!	Hehe, almofada de alfinetes!
+Hehehehe!	Hehehehe!
+Hell, oh hell!	Inferno, ó inferno!
+Here it goes!	Lá vai!
+Hex on you!	Maldição em você!
+Hex upon hex upon hex.	Maldição sobre maldição sobre maldição.
+Hihihi!	Hihihi!
+Hiss.	Sss.
+Hisss!	Ssss!
+Hisssss.	Ssssss.
+Hiyaa	Hiyaa
+Hizzzzzz!	Hizzzzzz!
+Hmm Humansoup	Hmm Sopa de humano
+Hold still for the iron.	Fique parado para o ferro.
+Hold still, it will not hurt long.	Fique parado, não vai doer por muito tempo.
+Hold the line!	Segurem a linha!
+Horre Sjan Flan!	Horre Sjan Flan!
+Hot, eh?	Quente, hein?
+Hrrrmph.	Hrrrmph.
+Hsss!	Hsss!
+Hssss...	Hssss...
+Hsssss!	Hsssss!
+Hush now. Sleep in the ash.	Silêncio agora. Durma nas cinzas.
+I am built from ten thousand hearts. Yours will fit.	Sou feito de dez mil corações. O seu vai caber.
+I bring your deathhh, mortalssss	Eu trago sua morrrte, mortaisssss
+I have eaten the banners of a hundred guilds.	Eu devorei os estandartes de cem guildas.
+I have seen this fight.	Eu já vi esta luta.
+I have seen your end. It is very loud.	Eu vi o seu fim. É muito barulhento.
+I hope it is not too cold for you! HeHeHe.	Espero que não esteja frio demais para você! HeHeHe.
+I see what you hide.	Eu vejo o que você esconde.
+I swore nothing.	Eu não jurei nada.
+I swore to guard. I failed.	Jurei guardar. Eu falhei.
+I was forged in the thunder.	Fui forjado no trovão.
+I was the heart the omens kept from you.	Eu era o coração que os presságios esconderam de você.
+I will Freak You Body So I will Make you Metal Noob!	Vou Deformar Seu Corpo e Fazer Você de Metal, Noob!
+I will end your torment. Do not run, little mortal.	Vou acabar com o seu tormento. Não fuja, pequeno mortal.
+I will haunt you forever!	Vou assombrar você para sempre!
+I will hollow you out and wear what is left.	Vou esvaziar você e vestir o que sobrar.
+I will kill you by My fire!	Vou matar você com o Meu fogo!
+I will make you scream.	Vou fazer você gritar.
+I will silence you forever!	Vou calar você para sempre!
+I will sing a tune at your grave.	Vou cantar uma canção no seu túmulo.
+I will tear the bars off!	Vou arrancar as grades!
+I'll bring balance upon you!	Vou trazer o equilíbrio sobre você!
+Into the dark you go.	Para a escuridão você vai.
+Into the dark, into me.	Para a escuridão, para dentro de mim.
+Into the fire with you!	Para o fogo com você!
+Into the fire, ore.	Para o fogo, minério.
+Into the pot!	Para a panela!
+Intruder. Rusting.	Intruso. Enferrujando.
+Iron and ember, iron and ember...	Ferro e brasa, ferro e brasa...
+Iron remembers every hammer.	O ferro lembra de cada martelo.
+It's clobberin time!	Hora da pancadaria!
+It's cooking time!	Hora de cozinhar!
+Its not your time yet!	Ainda não é a sua hora!
+Joh Thun!	Joh Thun!
+Join me, brothers, for a BLOODY FRENZY!	Juntem-se a mim, irmãos, num FRENESI SANGRENTO!
+KNEEL BEFORE THE WARLORD OF CINDERS!	AJOELHE-SE DIANTE DO SENHOR DA GUERRA DAS CINZAS!
+KNEEL IN THE ASH!	AJOELHE-SE NAS CINZAS!
+KNEEL IN THE SNOW!	AJOELHE-SE NA NEVE!
+KNEEL.	AJOELHE-SE.
+Kneel and take root.	Ajoelhe-se e crie raízes.
+Kneel before the broken halo.	Ajoelhe-se diante da auréola partida.
+Kneel before the void.	Ajoelhe-se diante do vazio.
+Kneel in my field.	Ajoelhe-se no meu campo.
+Kneel in the embers.	Ajoelhe-se nas brasas.
+Kneel in the frost.	Ajoelhe-se na geada.
+Kneel in the gilded dark.	Ajoelhe-se na escuridão dourada.
+Kneel or burn!	Ajoelhe-se ou queime!
+Kneel to the drowned crown.	Ajoelhe-se à coroa afogada.
+Kneel to the grave crown.	Ajoelhe-se à coroa da sepultura.
+Kneel, and be harvested.	Ajoelhe-se, e seja colhido.
+Kneel, and be kept forever.	Ajoelhe-se, e seja guardado para sempre.
+Kneel, ember-flea.	Ajoelhe-se, pulga de brasa.
+Kraa!	Kraa!
+Kraa! Kraa!	Kraa! Kraa!
+Kraaa... harvest...	Kraaa... colheita...
+Kraaah!	Kraaah!
+Kraaaw!	Kraaaw!
+Krrrrunch...	Krrrrec...
+Kur Tar Razka!	Kur Tar Razka!
+LEAVE THESE GROUNDS...	SAIA DESTAS TERRAS...
+LOOK INTO THE LIGHT...	OLHE PARA A LUZ...
+Learn the secret of our magic! YOUR death!	Aprenda o segredo da nossa magia! A SUA morte!
+Leave my grove!	Saia do meu bosque!
+Let me out of this!	Me tirem daqui!
+Let's have a fight!	Vamos brigar!
+Lie down. Be counted.	Deite-se. Seja contado.
+Light falls too.	A luz também cai.
+Light my candles, dearie... with your soul.	Acenda minhas velas, queridinho... com a sua alma.
+Light the lantern. Count the heads.	Acenda a lanterna. Conte as cabeças.
+Look at me. LOOK AT ME.	Olhe para mim. OLHE PARA MIM.
+ME KING!	EU REI!
+MINE!	MEU!
+MORE IRON!	MAIS FERRO!
+Marked for life.	Marcado para a vida.
+Master says bite!	Mestre manda morder!
+Me find shiny!	Eu acha brilhante!
+Me smash!	Eu esmaga!
+Metalllll Freakooo!	Metallll Malucooo!
+Mine! All the tinsel is mine!	Meu! Todo o enfeite é meu!
+Molten and patient.	Derretido e paciente.
+More ale!	Mais cerveja!
+Mrrrow...	Mrrrau...
+Munch munch munch!	Nhac nhac nhac!
+My blade remembers every throat.	Minha lâmina lembra de cada garganta.
+My children burned the sky. I burned the throne.	Meus filhos queimaram o céu. Eu queimei o trono.
+My children, feast!	Meus filhos, banqueteiem-se!
+My children, rise!	Meus filhos, levantem-se!
+My gems!	Minhas gemas!
+My oath is broken. So are you.	Meu juramento está quebrado. Você também.
+My oath is dust.	Meu juramento é pó.
+NONE PASS THE FIRST GATE!	NINGUÉM PASSA PELO PRIMEIRO PORTÃO!
+Naughty! Naughty!	Levado! Levado!
+Nee pah!	Nee pah!
+Neither Heaven nor Hell. Only chaos.	Nem Céu nem Inferno. Só o caos.
+Net you good!	Rede pega você!
+Nine lives. You have one.	Sete vidas. Você tem uma.
+No one is found in the marsh.	Ninguém é encontrado no brejo.
+No one leaves the necropolis lit.	Ninguém sai aceso da necrópole.
+No prisoners!	Sem prisioneiros!
+No sweets for you this year!	Nada de doces para você este ano!
+None shall pass the gate.	Ninguém passará pelo portão.
+Nothing will remain but your scorched bones!	Nada restará além dos seus ossos queimados!
+Oink!	Oinc!
+One more for the pile.	Mais um para a pilha.
+One wing to fall, one wing to burn.	Uma asa para cair, uma asa para queimar.
+Ooooh... where is he?	Uuuuh... onde ele está?
+PLANT... YOU...	PLANTAR... VOCÊ...
+Pain sweet pain!	Dor, doce dor!
+Pffffrrrrrrrrrrrr.	Pffffrrrrrrrrrrrr.
+Pick pick pick.	Bica bica bica.
+Plundeeeeer!	Saqueeeeeia!
+Poke poke!	Cutuca cutuca!
+Power up!	Carregando!
+Prove it.	Prove.
+Quick and quiet.	Rápido e quieto.
+RRRMMBLE.	RRRMMBLE.
+Rally to the mask!	Reúnam-se à máscara!
+Rattle rattle!	Chocalha chocalha!
+Rattle, little bones. RATTLE!	Chacoalhem, ossinhos. CHACOALHEM!
+Repent!	Arrependa-se!
+Return what you took.	Devolva o que você pegou.
+Ride down the living!	Atropelem os vivos!
+Rise, my court! Rise!	Levante-se, minha corte! Levante-se!
+Roots remember every neck.	As raízes lembram de cada pescoço.
+Run, wolfy, run!	Corre, lobinho, corre!
+SING WITH ME!	CANTE COMIGO!
+SKREEE!	SKREEE!
+SMASH!	ESMAGA!
+SNORT!	BUFA!
+STAND AND BREAK!	FIQUE E QUEBRE!
+STORM, ANSWER ME!	TEMPESTADE, RESPONDA-ME!
+SWEAR YOUR OATHS. I WILL CHEW THEM.	FAÇAM SEUS JURAMENTOS. EU VOU MASTIGÁ-LOS.
+Screeech!	Screeech!
+Shhh.	Shhh.
+Shhh... the crows are watching.	Shhh... os corvos estão olhando.
+Shiny, shiny...	Brilhante, brilhante...
+Shiny... shiny...	Brilhante... brilhante...
+Shocked to meet you.	Chocado em conhecer você.
+Show me what you have become.	Mostre-me o que você se tornou.
+Silver and frost...	Prata e geada...
+Sink... sink...	Afunda... afunda...
+Sip... sip...	Gole... gole...
+Sit on my throne of bones.	Sente-se no meu trono de ossos.
+Skitter skitter.	Corre corre.
+Skree!	Skree!
+Skreeek!	Skreeek!
+Skrrrrk!	Skrrrrk!
+Skrrrrk! Skrrrrk!	Skrrrrk! Skrrrrk!
+Slurp.	Slurp.
+Smash small one!	Esmaga pequeno!
+Snap!	Crec!
+Snort!	Bufa!
+So you think you are cool?	Então você se acha descolado?
+Some like it hot!	Uns gostam de quente!
+Sparkly, sparkly...	Cintilante, cintilante...
+Spirits, burn him!	Espíritos, queimem-no!
+Spores for you.	Esporos para você.
+Squeak!	Squik!
+Sssalt and bone...	Sssal e osso...
+Sssink with me.	Afunde comigo.
+Sssshhhh...	Sssshhhh...
+Sssssouls for the one	Aaaalmas para o único
+Stab stab!	Fura fura!
+Stand for my arrow.	Fique parado para a minha flecha.
+Stand still ya tasy snack!	Fica parado, seu petisco gostoso!
+Stay in the corn. Stay forever.	Fique no milharal. Fique para sempre.
+Stay there, tall one!	Fica aí, grandalhão!
+Stay. Bleed. Stay.	Fique. Sangre. Fique.
+Stone remembers every step you take.	A pedra lembra de cada passo que você dá.
+Such a nice arm.	Que braço bonito.
+THE CHAIN HOLDS ME. NOTHING HOLDS THE FIRE.	A CORRENTE ME PRENDE. NADA PRENDE O FOGO.
+THE CRUCIBLE DOES NOT COOL.	O CADINHO NÃO ESFRIA.
+THE DARK TIDE WILL SWALLOW YOU...	A MARÉ ESCURA VAI ENGOLIR VOCÊ...
+THE MOON BLEEDS FOR ME!	A LUA SANGRA POR MIM!
+THE SKY BURNS AT MY WORD!	O CÉU QUEIMA À MINHA PALAVRA!
+THE THRONE IS EMPTY. LIKE YOU.	O TRONO ESTÁ VAZIO. COMO VOCÊ.
+TTTSSS!	TTTSSS!
+Take a ride with me.	Dê uma volta comigo.
+Tar Marra Zik Tazz!	Tar Marra Zik Tazz!
+Tee-hee!	Hi-hi!
+Tha'shi Ithari!	Tha'shi Ithari!
+The Maw is never full.	A Bocarra nunca está cheia.
+The Sepulchre was built for me, and so were you.	O Sepulcro foi construído para mim, e você também.
+The Sepulchre was built for me.	O Sepulcro foi construído para mim.
+The antlers drink first.	Os chifres bebem primeiro.
+The anvil is hungry!	A bigorna está com fome!
+The ash remembers.	A cinza lembra.
+The ashes stir.	As cinzas se agitam.
+The banner stands!	O estandarte continua de pé!
+The barrow is awake.	O túmulo está acordado.
+The bell tolls for you!	O sino dobra por você!
+The bell... the bell tolls for the harvest...	O sino... o sino dobra pela colheita...
+The blight is a crown.	A praga é uma coroa.
+The bog remembers every name.	O pântano lembra de cada nome.
+The candle never gutters.	A vela nunca se apaga.
+The chains... burn...	As correntes... queimam...
+The charge never ended.	A investida nunca terminou.
+The cold keeps what the grave forgot.	O frio guarda o que a sepultura esqueceu.
+The cold stones wake.	As pedras frias despertam.
+The crater is my den.	A cratera é o meu covil.
+The crypt bell tolls for you.	O sino da cripta dobra por você.
+The crystal shows your end.	O cristal mostra o seu fim.
+The dead hunger, and I feed them.	Os mortos têm fome, e eu os alimento.
+The dead keep me. I keep the dead.	Os mortos me guardam. Eu guardo os mortos.
+The dusk is mine to eat!	O crepúsculo é meu para devorar!
+The end is near!	O fim está próximo!
+The field is hungry.	O campo está com fome.
+The flame is my penance.	A chama é a minha penitência.
+The flock descends.	O bando desce.
+The forest remembers.	A floresta lembra.
+The forge hungers.	A forja tem fome.
+The forge made me. Nothing unmakes me.	A forja me fez. Nada me desfaz.
+The geode hums.	O geodo zumbe.
+The gibbet calls.	A forca chama.
+The gold flame does not forgive.	A chama dourada não perdoa.
+The gold is still guarded.	O ouro ainda está guardado.
+The grove walks with me.	O bosque caminha comigo.
+The hamlet sinned. The hamlet burned.	O vilarejo pecou. O vilarejo queimou.
+The horn calls.	A trombeta chama.
+The hymn is broken. I am what is left of it.	O hino está partido. Eu sou o que restou dele.
+The lantern counts the dead.	A lanterna conta os mortos.
+The lanterns burn for me alone.	As lanternas queimam só para mim.
+The long winter has come for you.	O longo inverno veio buscar você.
+The mask never yields!	A máscara nunca cede!
+The mire feeds me.	O lamaçal me alimenta.
+The mire keeps its dead warm.	O lamaçal mantém seus mortos aquecidos.
+The moon is full and so is the field.	A lua está cheia, e o campo também.
+The old fire hatches!	O fogo antigo eclode!
+The pit remembers every name.	O poço lembra de cada nome.
+The pyre is lit.	A pira está acesa.
+The reeds have teeth.	Os juncos têm dentes.
+The rift split me. I split you.	A fenda me partiu. Eu parto você.
+The road is closed to the weak.	A estrada está fechada para os fracos.
+The rope creaks for you.	A corda range por você.
+The rot flowers.	A podridão floresce.
+The scythe remembers the wheat.	A foice lembra do trigo.
+The seventh hex is yours.	A sétima maldição é sua.
+The skulls hunger!	Os crânios têm fome!
+The sky remembers every name. Yours is next.	O céu lembra de cada nome. O seu é o próximo.
+The smell of fear follows you.	O cheiro do medo segue você.
+The smoke hides nothing from my eye.	A fumaça não esconde nada do meu olho.
+The spores speak!	Os esporos falam!
+The steppe takes the warm first.	A estepe leva os quentes primeiro.
+The storm keeps this hall.	A tempestade guarda este salão.
+The thaw never comes.	O degelo nunca chega.
+The tide keeps what it takes.	A maré guarda o que leva.
+The tide takes all.	A maré leva tudo.
+The tide takes the crown back.	A maré toma a coroa de volta.
+The trees are watching.	As árvores estão olhando.
+The veil of ash descends.	O véu de cinzas desce.
+The vein runs hot!	O veio corre quente!
+The warrens are mine.	As tocas são minhas.
+The watch never ends.	A vigília nunca termina.
+The wings of the gallows!	As asas da forca!
+There is nothing beyond me. Only the void.	Não há nada além de mim. Só o vazio.
+There isss no chhhanccce of esscape	Não hááá chhhance de fuuuga
+They never came back from the water.	Eles nunca voltaram da água.
+This reliquary is mine.	Este relicário é meu.
+Thorn and hex, bone and wax!	Espinho e maldição, osso e cera!
+Thorns for the living...	Espinhos para os vivos...
+Thy living flesh offends me!	Tua carne viva me ofende!
+Ti Jezz Kur Tar!	Ti Jezz Kur Tar!
+Trak grrrr brik.	Trak grrrr brik.
+Tsssse one will risssse again	Aquele vai ssse erguer de novo
+UNMAKE!	DESFAZER!
+Under the veil...	Sob o véu...
+Vihil Ealuel!	Vihil Ealuel!
+WARAAAHAAARRRR!	WARAAAHAAARRRR!
+Walls fall before me!	Muralhas caem diante de mim!
+War! War!	Guerra! Guerra!
+Weeeheeheeeheee!	Uiiiihiihiiihiii!
+Weep with me.	Chore comigo.
+Welcome to my battleground.	Bem-vindo ao meu campo de batalha.
+Wheeze!	Chiado!
+Whirr!	Zum!
+Who rides with me tonight?	Quem cavalga comigo esta noite?
+Winter keeps what it takes.	O inverno guarda o que leva.
+Yoooohhuuuu!	Uhuuuuuuu!
+You are looking a bit feverish!	Você parece um pouco febril!
+You cannot hold me.	Você não pode me segurar.
+You cannot outrun the hollow.	Você não escapa do vazio.
+You don't look that good!	Você não parece tão bem!
+You no see me!	Você não vê eu!
+You saw something you shouldn't!	Você viu algo que não devia!
+You should be more positive!	Você devia ser mais positivo!
+You stand on my roots.	Você pisa nas minhas raízes.
+You will die zhouzandz deazhz!	Você vai morrer milharezzz de mortezzz!
+You will endure agony beyond thy death!	Você sofrerá agonia além da tua morte!
+You will never losse me!	Você nunca vai me perder!
+You will ssuch a fine ssstatue!	Você vai ssser uma bela essstátua!
+You're no match for me!	Você não é páreo para mim!
+Your ash will cool in my pools.	Sua cinza vai esfriar nas minhas poças.
+Your blood smells of fear.	Seu sangue cheira a medo.
+Your blood will freeze in your veins!	Seu sangue vai congelar nas veias!
+Your blood will light my crown.	Seu sangue vai acender a minha coroa.
+Your bones will dance for me.	Seus ossos vão dançar para mim.
+Your bones will fuel my forges!	Seus ossos vão alimentar as minhas forjas!
+Your bones will hold the next gate.	Seus ossos vão sustentar o próximo portão.
+Your breath is already mine.	Seu fôlego já é meu.
+Your colours taste of fear.	Suas cores têm gosto de medo.
+Your light is a candle in an endless night.	Sua luz é uma vela numa noite sem fim.
+Your name is already carved.	Seu nome já está gravado.
+Your name is on the list.	Seu nome está na lista.
+Your purse, now!	Sua bolsa, agora!
+Your soul has a lovely rot to it.	Sua alma tem uma podridão encantadora.
+Your soul will burn.	Sua alma vai queimar.
+ZZZSSSRRRRR!	ZZZSSSRRRRR!
+ZZZZZZSSS!	ZZZZZZSSS!
+Zap! Zap!	Zap! Zap!
+im the Orger !	eu sou o Ogro !

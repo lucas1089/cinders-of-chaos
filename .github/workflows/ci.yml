@@ -2289,6 +2289,12 @@ jobs:
           python3 -I server/tools/gen_monster_families.py --check
           python3 -I server/tools/gen_monster_families_test.py
 
+      - name: Every Chaos monster voice has its pt-BR line and the client table is current (gen_monster_voices.py, ROADMAP 147)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/gen_monster_voices.py --check
+          python3 -I server/tools/gen_monster_voices_test.py
+
       - name: Biome ambience loops match their generator (gen_ambience.py, the own loops of game_chaosambience, O891)
         if: env.CI_ALL == 'true'
         run: |
