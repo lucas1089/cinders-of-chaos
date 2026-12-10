@@ -17,9 +17,16 @@ GqHead < ChaosKitLabelSecondary
   text-auto-resize: true
   phantom: true
 
-GqArenaButton < ChaosKitTab
+// an arena mode: a framed button (a tab had no frame, and its disabled text #5e5348 was nearly invisible on the card,
+// UI tour 2026-12-10); the mode you picked is the accent one, a mode your party size cannot play is muted but readable
+GqArenaButton < ChaosKitButton
   size: 80 28
   margin-right: 6
+  $checked:
+    image-source: /images/chaos/kit/button_primary
+    color: #1e1006
+  $disabled:
+    color: #9b8c77
   $mobile:
     size: 96 36
 

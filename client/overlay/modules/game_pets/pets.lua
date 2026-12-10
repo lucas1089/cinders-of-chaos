@@ -125,12 +125,16 @@ local function showList()
   rowWidgets = {}
   for _, e in ipairs(entries) do
     local row = g_ui.createWidget('PetRow', window.petList)
+    -- the look's own size, centred in the cell (as game_lootfilter): a 1x1 pet stays 1:1 instead of being shrunk with
+    -- the 2x2 frame into a speck (UI tour 2026-12-10: only the two whelps could be seen); a large look is scaled down
+    pcall(row.creature.setOldScaling, row.creature, true)
+    pcall(row.creature.setCenter, row.creature, true)
     setOutfit(row.creature, e.look)
     row.name:setText(V.rowText(e))
     row.sub:setText(V.rowSub(e, state))
     if not e.owned then
       row.name:setColor('#9b8c77') -- text.muted
-      row.creature:setOpacity(0.45)
+      row.creature:setOpacity(0.6) -- dimmed, still readable on the dark row
     end
     local key = e.key
     row.onClick = function() selectEntry(key) end

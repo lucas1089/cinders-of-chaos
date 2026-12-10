@@ -927,7 +927,7 @@ The login background can be a piece of our own world instead of the artwork: a r
   stepping/standing for a time, and the tile it is on (while stepping, the one it steps to, as on the map);
   `loginscene.lua` moves the widgets on a 25 ms timer of its own (only the walkers, only while the scene shows), faces
   the walk direction, shows the walking frames while stepping and the idle frames while standing (the floating ones
-  always drift), starts them at staggered times, and the name tag follows its monster. A walker that reaches a new
+  always drift) and starts them at staggered times (no name tag over a monster: it read as a stray label). A walker that reaches a new
   tile moves in the widget order to where a thing on that tile draws (by row, then column), so it passes in front of
   and behind its neighbours as on the map. The frames are the outfit's own walking frames at the `UICreature` frame
   rate (`UI_CREATURE_TICKS_PER_FRAME`); a widget has no step-synced walk phase as a creature on the map has.
@@ -10660,6 +10660,26 @@ A picture of every window before and after each change of the UI revamp. Three p
 Workflow for a change: run `ui-tour.yml` on main (before) and again on the branch of the change (after),
 download both artifacts, then `python3 -I tools/ci/ui_compare.py ui-tour-before ui-tour-after compare/`.
 
+
+### Fixes from the tour stills of 2026-12-10
+
+- `game_crafting` Salvage: a shard recipe's cost is `1k Ember Shards` (`recipeview.lua` `shortCount`: whole thousands as `Nk`; the
+  tooltip keeps the whole number); `1,000 Ember Shards` did not fit the cell.
+- `game_cosmetics`: the list is 250 px (phone 220) and a row of another class line says `Warrior line only` (`%s only`, pt-BR
+  `Só %s`), so the sub lines fit; the row in use has no `*` after its name (its sub line says In use). `game_townportal`: the
+  style in use reads `Waygate  (in use)` instead of `Waygate  *`.
+- `game_groupqueue`: the arena modes are framed kit buttons (the one picked is the accent button); a mode the party size cannot
+  play is muted `#9b8c77`, not the tab's disabled `#5e5348`.
+- `game_pets`: the list draws each look at its own size, centred (`fixed-creature-size`, `setOldScaling`, `setCenter`, as
+  `game_lootfilter`), so a 1x1 pet is no longer shrunk into a speck; a pet not owned is at 0.6 opacity.
+- `game_siege`: `siegemath.lua` `guildLines` builds the guild box; the server's reason for a character with no guild is the same
+  sentence as the first line and is left out.
+- `client_chaos_login`: no monster name tag in the living scene; the splash words pulse 0.76-1.0 (was 0.24-1.0) over a soft dark
+  pool (`chaosPressShade`, the scene's logo shade picture) that reaches down past the status line and the spinner; the status line
+  is `#f0e4d0` on the splash. `client_chaos_charselect`: the key hint is 11 px on a dark plate.
+- Not changed: the Infinity Tower's "First clear..." and "Fl" were under the How it works card that opened over the window in
+  that still (the 960 x 540 still shows both whole); the Scorched Marches' "Closed test mode is off" line is sent only to a
+  tester character (`pvpzone_core.lua` `entryRefusal`, `testerClosedOff` is set by `Chaos.isTester`), and the tour plays a tester.
 
 ## Right panel edge button (2026-12-08)
 
