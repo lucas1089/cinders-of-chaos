@@ -1797,6 +1797,21 @@ do
 	check(last(t5):find('"mana":' .. (32086 + 100000), 1, true) and last(t5):find('"health":0', 1, true),
 		"O823: info: the mana flask it carries, no health potion it does not carry: " .. last(t5))
 	ItemType, t5.getItemCount = savedIT, nil
+	-- v59: info names the nearest monster in view (the monster bar's query asks for one), never a summon or another floor
+	local savedSpect = Game.getSpectators
+	local near = creature(70001, "Rat", {player = false, monster = true, pos = {x = 102, y = 100, z = 7}})
+	local far = creature(70002, "Wolf", {player = false, monster = true, pos = {x = 105, y = 100, z = 7}})
+	local pet = creature(70003, "Pet", {player = false, monster = true, pos = {x = 101, y = 100, z = 7}})
+	pet.master = t5
+	local below = creature(70004, "Bat", {player = false, monster = true, pos = {x = 100, y = 101, z = 8}})
+	local npc = {getName = function() return "Odrenna" end, isNpc = function() return true end}
+	Game.getSpectators = function() return {npc, far, pet, below, near, t5} end
+	talks["!tester"].onSay(t5, "!tester", "info #13")
+	check(last(t5):find('"monster":70001', 1, true) ~= nil, "v59: info: the nearest monster in view, not a summon, an NPC or another floor: " .. last(t5))
+	Game.getSpectators = function() return {npc, pet} end
+	talks["!tester"].onSay(t5, "!tester", "info #14")
+	check(last(t5):find('"monster"', 1, true) == nil, "v59: info: no monster in view, no monster field")
+	Game.getSpectators = savedSpect
 	events.TesterHelperLogout.onLogout(t5)
 	eq(T.seq[t5:getId()], nil, "a logout forgets the number")
 

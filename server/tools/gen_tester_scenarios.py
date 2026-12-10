@@ -99,15 +99,24 @@ SILENT = {
     'clientGuardHello': {'hello': 'the client guard counts the first hello of a login and says nothing (clientguard.lua G.hello); Play Integrity asks back '
                                   'only an Android client (playintegrity.lua P.shouldAsk)',
                          'integrity': 'a Play Integrity token answer: nothing is sent back, the verdict goes to the log (playintegrity.lua)'},
+    # live run 2026-12-10: the guided row op_altar filed a skip as "no answer"
+    'altar': {'skip': 'drops the pending altar offer of the player (altar.lua X.pending); the server answers nothing'},
 }
 # requests the server refuses when a bot sends them, by design: {opcode name: {action: why}}; the refusal is the right answer
 EXPECT_REFUSAL = {
     'veiled': {'choose': 'answers a window the Orb of Unveiling opens (the signature of the item); the bots hold no veiled item'},
 }
-# data a bot cannot learn from an answer: {opcode name: {action: data}}. "$near" = the tiles around the bot (3 x 3)
+# data a bot cannot learn from an answer: {opcode name: {action: data}}. "$near" = the tiles around the bot (3 x 3), "$monster" = the id of
+# the nearest monster in view (no monster near: the request is not sent)
 HINTS = {
     'itemTooltip': {'get': {'items': [{'pos': {'x': 65535, 'y': slot, 'z': 0}} for slot in (6, 7, 4)]}},
     'groundLoot': {'look': {'t': '$near'}},
+    # live run 2026-12-10: the peek names an open container (container_tidy_core.lua K.parsePeek reads data.cid, which the key scan does not see);
+    # the bot's backpack is container 0 (tester_core.open_bag_packets)
+    'containerTidy': {'peek': {'cid': 0}},
+    # live run 2026-12-10: the query names a monster in view (monster_tiers.lua: a player's id is answered with nothing); "$monster" = the
+    # nearest monster of the helper's `info` answer (helper v59)
+    'monsterbar': {'query': {'cid': '$monster'}},
 }
 # the data keys of an on / off switch the server reads as `data.x == true` (a map overlay's watch): sent as true, since
 # no answer ever carries them {opcode name: [keys]}. Hand-listed: other switches accept, allow or confirm something

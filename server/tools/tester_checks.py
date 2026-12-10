@@ -7051,8 +7051,12 @@ def explode_verdict(run, mid, end, answer):
         return SKIP, 'no state after the explosion'
     if int(mid.get('loose') or 0) < 1:
         return FAIL, 'the loot of a kill did not land on the ground: %s items, none loose, %s left in the bag' % (run.get('items'), mid.get('bagItems'))
-    if int(mid.get('bagItems') or 0) > 0:
-        return FAIL, '%s items stayed in the bag after the flight (a cap of 14 and a free place: they must lie around)' % mid.get('bagItems')
+    # O869 (the lean loot chain): what the loot filter does not send flying stays in the bag; the run says how many (`stays`, live run 2026-12-10: the
+    # gold and the potions of the test bag, 4 of 6)
+    stays = int(run.get('stays') or 0)
+    if int(mid.get('bagItems') or 0) > stays:
+        return FAIL, '%s items stayed in the bag after the flight, the loot filter keeps %d (a cap of 14 and a free place: the rest must lie around)' % (
+            mid.get('bagItems'), stays)
     if int(mid.get('maxRing') or 0) > 2:
         return FAIL, 'loot landed %s tiles from the death tile (the radius is 2)' % mid.get('maxRing')
     if int(mid.get('foreign') or 0) > 0:
@@ -9513,13 +9517,63 @@ async def buy_tool(io, name, a, tool_id, fallbacks):
     fallbacks.extend(notes)
     if why:
         return None, why
+    why, rep = await room_for_one(io, fallbacks)
+    if why:
+        return None, why
     items = await io.shop_window('Material Broker')
     io.shop_close()
     if not items or not any(i.get('id') == row['clientId'] for i in items):
         return None, 'the Material Broker\'s window does not list tool %s (%s)' % (tool_id, 'no window' if not items else 'item %s' % row['clientId'])
-    await io.buy(row['clientId'])
+    texts = await io.buy(row['clientId']) or []
     await io.sleep(1.5)
-    return await io.helper('gather state', 'gather', ANSWER), None
+    a2 = await io.helper('gather state', 'gather', ANSWER)
+    if not isinstance(a2, dict) or tool_bought(a2, tool_id):
+        return a2, None
+    # live run 2026-12-10: "bought the fishing rod ... and the backpack holds none" with a full backpack: no sale happened. Gold that moved (bank or
+    # carried) is a sale; a refusal line of the NPC with no gold moved is the reason the sale did not happen, not a lost tool
+    rep2 = await io.helper('bag', 'bag', HELPER_WAIT) if isinstance(rep, dict) else None
+    paid = gold_moved(a, a2, rep, rep2)
+    said = next((str(t) for t in texts if any(w in str(t).lower() for w in BUY_REFUSALS)), None)
+    if not paid and said:
+        return None, 'the Material Broker did not sell tool %s: %s' % (tool_id, said[:80])
+    return dict(a2, buyNote='gold moved' if paid else 'no gold moved and no word of the NPC (%s)' % ('; '.join(str(t)[:40] for t in texts[:2]) or 'no text')), None
+
+
+BUY_REFUSALS = ('not have enough', 'no room', 'capacity', 'not possible', 'cannot carry', "don't have", 'do not have')
+
+
+def tool_bought(a, tool_id):
+    """the `!tester gather` answer holds the profession tool of `tool_id` (the knife: flaying, the rod: angling)"""
+    prof = {TOOL_KNIFE: 'flaying', TOOL_ROD: 'angling'}.get(tool_id)
+    return bool(prof and ((a or {}).get('tools') or {}).get(prof))
+
+
+def gold_moved(a, a2, rep, rep2):
+    """True when the bank (gather answers) or the carried gold (bag reports) went down between the two"""
+    for x, y in (((a or {}).get('bank'), (a2 or {}).get('bank')), ((rep or {}).get('gold'), (rep2 or {}).get('gold'))):
+        if isinstance(x, (int, float)) and isinstance(y, (int, float)) and y < x:
+            return True
+    return False
+
+
+async def room_for_one(io, fallbacks):
+    """live run 2026-12-10: a free place in the backpack for a bought tool (the Material Broker's sale needs one; the bot's bag was full and its drops
+    were refused). A loot piece is dropped, as a person makes room; when that fails, the TEST ONLY `bag wipe` (a counted fallback).
+    -> (None or the reason it cannot fit, the bag report or None)"""
+    rep = await io.helper('bag', 'bag', HELPER_WAIT)
+    if not isinstance(rep, dict) or not isinstance(rep.get('used'), int) or not isinstance(rep.get('size'), int) or rep['used'] < rep['size']:
+        return None, rep if isinstance(rep, dict) else None
+    rows = [x for x in rep.get('rows') or [] if x.get('k') in CAP_DROP_KINDS and x.get('cid') is not None and x.get('i') is not None]
+    if rows and await io.drop(rows[0], rep):
+        rep2 = await io.helper('bag', 'bag', HELPER_WAIT)
+        if isinstance(rep2, dict) and isinstance(rep2.get('used'), int) and rep2['used'] < rep['size']:
+            return None, rep2
+    w = await io.helper('bag wipe', 'bag', 8.0)
+    if not isinstance(w, dict) or w.get('err'):
+        return 'the backpack is full (%d of %d) and the bot could not drop its loot' % (rep['used'], rep['size']), rep
+    fallbacks.append('bag wipe (TEST ONLY: the backpack was full and the bot could not drop its loot)')
+    rep2 = await io.helper('bag', 'bag', HELPER_WAIT)
+    return None, rep2 if isinstance(rep2, dict) else rep
 
 
 def prof_mark(a, prof):
@@ -9575,7 +9629,7 @@ async def check_flay_walk(io, name, cls, level):
                 return Result(key, name, cls, SKIP, why, fallbacks)
             a = a2 or a
             if not (a.get('tools') or {}).get('flaying'):
-                return Result(key, name, cls, FAIL, 'bought the obsidian knife from the Material Broker and the backpack holds none', fallbacks)
+                return Result(key, name, cls, FAIL, 'bought the obsidian knife from the Material Broker and the backpack holds none (%s)' % a.get('buyNote', '?'), fallbacks)
         knife = tool_row(a, TOOL_KNIFE)
         if knife is None:
             return Result(key, name, cls, SKIP, 'the broker lists no obsidian knife: its client id is unknown', fallbacks)
@@ -9651,7 +9705,7 @@ async def check_angle_walk(io, name, cls, level):
                 return Result(key, name, cls, SKIP, why, fallbacks)
             a = a2 or a
             if not (a.get('tools') or {}).get('angling'):
-                return Result(key, name, cls, FAIL, 'bought the fishing rod from the Material Broker and the backpack holds none', fallbacks)
+                return Result(key, name, cls, FAIL, 'bought the fishing rod from the Material Broker and the backpack holds none (%s)' % a.get('buyNote', '?'), fallbacks)
         rod = tool_row(a, TOOL_ROD)
         if rod is None:
             return Result(key, name, cls, SKIP, 'the broker lists no fishing rod: its client id is unknown', fallbacks)
@@ -10570,13 +10624,22 @@ async def check_closed_spell_awaken(io, name, cls, level):
         reply = await io.request('spellRanks', 'pick', {'spell': spell, 'tier': tier, 'pick': which}, ('pick',), ANSWER)
         return (reply or {}).get('data') if isinstance(reply, dict) else None
 
+    async def forms(spell):
+        """both Forms of the spell by the window's own pick; a pick the server refuses (live run 2026-12-10: why=level, the O752 Form gate of a bot
+        under the spell's Form level) is written by the TEST ONLY helper, so the awakening's own rules are still walked"""
+        got = [await pick(1, 1, spell), await pick(2, 1, spell)]
+        bad = [g for g in got if not (isinstance(g, dict) and g.get('ok'))]
+        if bad:
+            await io.helper('spellup pick %d 1 1' % spell, 'spellup', ANSWER)
+            why = (bad[0] or {}).get('why') if isinstance(bad[0], dict) else 'no answer'
+            fb.append('spellup pick (TEST ONLY Forms: the window\'s pick of spell %d answered %s)' % (spell, why))
+
     await io.helper('spellup clear', 'spellup', ANSWER)
     await io.helper('spellup rank %d 19' % sid, 'spellup', ANSWER)
     steps.append(('awaken below rank 20', {'ok': False, 'why': 'rank'}, await awaken(sid)))
     await io.helper('spellup rank %d 20' % sid, 'spellup', ANSWER)
     steps.append(('awaken with no Forms picked', {'ok': False, 'why': 'forms'}, await awaken(sid)))
-    await pick(1, 1, sid)
-    await pick(2, 1, sid)
+    await forms(sid)
     steps.append(('awaken with no Seals', {'ok': False, 'why': 'seals'}, await awaken(sid)))
     steps.append(('awaken a spell with no awakening row', {'ok': False, 'why': 'spell'}, await awaken(499)))
     s0 = (await io.helper('spellup seals %d' % SEAL_COSTS[0], 'spellup', ANSWER) or {}).get('seals')
@@ -10588,8 +10651,7 @@ async def check_closed_spell_awaken(io, name, cls, level):
     if other is not None:
         steps.append(('a second spell below rank 20', {'ok': False, 'why': 'rank'}, await awaken(other)))
         await io.helper('spellup rank %d 20' % other, 'spellup', ANSWER)
-        await pick(1, 1, other)
-        await pick(2, 1, other)
+        await forms(other)
         steps.append(('a second awakening with the Seals of slot 1 spent: slot 2 asks for more', {'ok': False, 'why': 'seals', 'slot': 2}, await awaken(other)))
     await io.helper('spellup log clear', 'spellup', ANSWER)
     if await io.go('hunt'):
@@ -11334,9 +11396,13 @@ async def check_closed_spell_formgain(io, name, cls, level):
     rot = getattr(io, 'rotation_names', lambda: [])()
     words = su_words(io)
     rows = [r for r in rows if words.get(str(r[1]))]
+    # live run 2026-12-10: a spell the bot cannot cast at its level (ready_in None: not among its own spells) said nothing in six variants
+    ready_in = getattr(io, 'ready_in', None)
+    if ready_in:
+        rows = [r for r in rows if ready_in(name, words[str(r[1])]) is not None]
     rows.sort(key=lambda r: (0 if str(r[1]).lower() in rot else 1, int(r[0])))
     if not rows:
-        return Result(key, name, cls, SKIP, 'no spell of the bot has words to cast')
+        return Result(key, name, cls, SKIP, 'no spell with Forms the bot can cast at its level has words to cast')
     if not await io.go('hunt'):
         return Result(key, name, cls, SKIP, not_at_hunt(io))
     pause = getattr(io, 'pause_rotation', None)
@@ -11355,21 +11421,24 @@ async def check_closed_spell_formgain(io, name, cls, level):
             await su_cmd(io, None, 'spellup mob')
             await su_cmd(io, None, 'spellup fstat clear')
             done = 0
-            for _ in range(FORM_CASTS):
-                if not io.alive():
-                    break
-                await su_when_ready(io, name, w)
-                await su_cmd(io, None, 'spellup mana')   # phase 8c: a cast the server refuses for mana leaves no trace (4 casts said, none run)
-                if pause:
-                    pause(name, True)
-                try:
+            # live run 2026-12-10: the rotation is paused for the whole variant, not only around the cast: between two casts the rotation cast the same spell
+            # the moment it was ready (ran 11-12, said 1 of 6), and each of the six casts waited FORM_READY for a cooldown the rotation kept taking: two tries
+            # of 420 s ran out
+            if pause:
+                pause(name, True)
+            try:
+                for _ in range(FORM_CASTS):
+                    if not io.alive():
+                        break
+                    await su_when_ready(io, name, w)
+                    await su_cmd(io, None, 'spellup mana')   # phase 8c: a cast the server refuses for mana leaves no trace (4 casts said, none run)
                     if await io.cast_words_of(name, w):
                         done += 1
-                finally:
-                    if pause:
-                        pause(name, False)
-                await io.sleep(1.0)
-            await io.sleep(5.0)   # the dots and the delayed hits of the last cast land
+                    await io.sleep(1.0)
+                await io.sleep(5.0)   # the dots and the delayed hits of the last cast land
+            finally:
+                if pause:
+                    pause(name, False)
             fs = await su_cmd(io, None, 'spellup fstat')
             lg = await su_cmd(io, None, 'spellup log')
             ran = sum(int(x[1]) for x in ((fs or {}).get('casts') or []) if int(x[0]) == sid)   # the casts the server ran (the bot only knows it said the words)

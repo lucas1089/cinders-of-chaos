@@ -12143,6 +12143,33 @@ The guided run of O834 filed findings on the bots' side. Each is fixed here with
 Tests: `tools/tester_checks_test.py` (`MainQuestWalk`, `MainQuestLater`, `WalkAcrossFloors`, the Seal, guard, gather and angle cases),
 `tools/tester_guided_test.py` (`test_the_quiet_opcodes_of_o834`), `tests/tester_helper_test.lua` (section O840).
 
+### Bot fixes of the live run of 2026-12-10 (helper v59)
+
+A live guided run filed 10 FAIL rows. Each is fixed on the cause, with a test; no balance number moved.
+- **Opcode rows that never answer here.** `altar` and `ashRite` are off in their configs (`enabled = false`). `sessionRecap`
+  answers once a login, and only with a stored session. All three SKIP with the reason (`tester_guided.py OPCODE_STATE`).
+  `altar skip` is silent by design (`SILENT`).
+- **waystoneAtlas.** The atlas opens at level 1100 (`waystone_atlas_config.lua minLevel`). The row has that level gate
+  (`OPCODE_LEVEL`), so a low bot SKIPs.
+- **containerTidy.** `peek` reads `data.cid` through `K.parsePeek`, and the key scan missed it. The hint sends `cid 0`, the backpack.
+  The row opens the bag first (`OPCODE_PREP` `bag`).
+- **monsterbar.** `query` answers only for a monster in view, and the bot sent its own cid. Helper v59 `info` names the nearest
+  monster in view (`monster`: no summon, same floor). The hint token `$monster` sends it, and nothing when there is none.
+  The row hunts first (`OPCODE_PREP` `hunt`).
+- **closed_spell_awaken.** Under the O752 Form level gate the window's pick answers `why=level`. The check then sets the
+  Forms through `!tester spellup pick` (a counted fallback), and the Seal and slot steps run.
+- **closed_spell_formgain.** The rotation recast the spell between the check's casts, and each cast waited for it. The rotation
+  is paused for the whole variant. Only spells the bot can cast are picked. The row limit is 720 s (`LIMIT_ROW`).
+- **loot_explosion.** Since O869 only items the loot filter routes fly; gold and potions stay in the bag. The tester run counts
+  them (`stays`) and marks its own bag (`X.TESTER_BAG_ATTR`). The probe counts only that bag, so an older bag or a corpse
+  does not count. The check FAILs only when more items stay than the filter keeps.
+- **angle_walk / flay_walk.** A full backpack made the Broker's sale fail ("not possible"). `buy_tool` makes room for one item
+  first: it drops a loot row, else a counted `bag wipe`. Then it checks the tool is there. A sale the Broker refused with no gold
+  moved SKIPs with its words. A tool that is still missing FAILs with the shop's answer.
+
+Tests: `tools/tester_checks_test.py` (`LootExplosion`, `FlayAndAngle`, the awaken and formgain cases),
+`tools/tester_guided_test.py`, `tools/tester_scenarios_test.py`, `tests/loot_explosion_test.lua`, `tests/tester_helper_test.lua` (v59).
+
 ### A save that fails for one character (`src-patches/0080`, `tools/testers.py cleanup`)
 
 Owner log 2026-10-28: every autosave printed `[Error - Game::saveIncremental] Could not save player Tester Ach.` (summary

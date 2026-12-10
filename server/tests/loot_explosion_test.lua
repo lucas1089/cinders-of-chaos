@@ -1254,6 +1254,7 @@ local bot = newPlayer(1, 800, 800)
 local ran, why = X.testerRun(bot)
 ok(ran ~= nil, "the helper's bag explodes: " .. tostring(why))
 eq(ran.items, 6, "six things in the test bag")
+eq(ran.stays, 0, "the filter of this test sends everything flying: nothing stays")
 eq(ran.x, 800, "the answer names the tile of the bag (O678: the check reads the death tile from it)")
 eq(ran.y, 800, "and its row")
 eq(ran.z, 7, "and its floor")
@@ -1780,6 +1781,21 @@ do
 	ok(not X.explodesFor(L.bag), "not with the explosion off")
 	Chaos.lootExplosionConfig.enabled = true
 	ok(not X.explodesFor(nil), "not without a corpse")
+	-- live run 2026-12-10: the tester run under the lean chain says what the filter keeps in the bag (the gold and the potions), and its probe counts
+	-- only that run's bag (a second run beside it is not 8 items left behind)
+	openGround(300, 300, 6)
+	L.tb = newPlayer(40, 300, 300)
+	L.tb.name, L.tb.tester = "Tester Lean", true
+	L.r1 = X.testerRun(L.tb)
+	ok(L.r1 ~= nil, "the tester bag explodes under the lean chain")
+	eq(L.r1.stays, 4, "the filter keeps the two gold stacks and the two potion stacks")
+	runEvents(clock.ms + 4000)
+	eq(X.testerProbe(L.tb).bagItems, 4, "and the probe finds those four in the run's bag")
+	L.r2 = X.testerRun(L.tb)
+	ok(L.r2 ~= nil and L.r2.stays == 4, "a second run")
+	runEvents(clock.ms + 4000)
+	eq(X.testerProbe(L.tb).bagItems, 4, "the probe of the second run counts its own bag, not the first one beside it")
+	X.testerOrigins[40] = nil
 	ChaosLootFilter.flies = L.saved
 end
 
