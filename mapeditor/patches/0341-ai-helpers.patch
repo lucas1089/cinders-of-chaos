@@ -1,59 +1,5 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
-From: Cinders of Chaos <noreply@cindersofchaos.com>
-Date: Tue, 10 Dec 2026 10:30:00 +0000
-Subject: [PATCH 1/1] AI helpers dialog, settings and menus
-MIME-Version: 1.0
-Content-Type: text/plain; charset=UTF-8
-Content-Transfer-Encoding: 8bit
-
-The Qt side of the AI helpers of patch 0340 (O960), all optional and
-off by default:
-
-- Tools > Settings > "AI helpers..." (Ajudantes de IA): on / off, the
-  API key (a password field; Clear), the model name the user types (no
-  name is filled in), the timeout (10-600 s) and "Show requests again".
-  They are kept in the user's own editor settings (group cindersAi),
-  never in the map or a file of the editor;
-- Tools > Generate > "Reformulate prompt with AI..." and "Plan from
-  text with AI...", Tools > Learn and auto > "Name regions with AI..."
-  (also in the command palette, English and pt-BR) open the same dialog;
-- the scenario panel gets "Reformulate (AI)" beside the offline
-  Reformulate when the helpers are on; Original puts the words typed
-  back;
-- Plan from text writes the plan to a temporary folder, runs
-  area_planner.py validate --json and then area_planner.py stats (the
-  compile's QA) beside world_gen.py, and offers "Generate here with this
-  plan" only when both pass; Generate here (patch 0101) takes the form's
-  planJson in place of its own plan;
-- Name regions sends the hunt zones as a list and lays the ticked names
-  (pt-BR or English) through the hunt zone update; the prompts can be
-  copied.
-
-Every kind of request is shown before it is sent the first time (the
-address, the headers with the key masked, the body). Requests run on
-QNetworkAccessManager with the transfer timeout; the dialog polls and
-can cancel. Text only goes out: never a map picture, a sprite or a map
-file (editor/map/mapview_cindersai.cpp).
----
- CMakeLists.txt                           |   2 +
- cmake/QmlFiles.cmake                     |   3 +
- editor/core/cindersmenus.h               |   5 +
- editor/core/hotkeysettings.cpp           |   4 +
- editor/map/mapview.h                     |  14 +
- editor/map/mapview_cinders_p.h           |   1 +
- editor/map/mapview_cindersai.cpp         | 655 +++++++++++++++++++++++
- editor/map/mapview_cindersgenhere.cpp    |   4 +-
- editor/map/mapview_cindersquest.cpp      |  56 ++
- editor/qml/EditorScene.qml               |  16 +
- editor/qml/components/MainMenuBar.qml    |  32 ++
- editor/qml/dialogs/CindersAiDialog.qml   | 447 ++++++++++++++++
- editor/qml/dialogs/CindersAiRunner.qml   | 135 +++++
- editor/qml/dialogs/ScenarioDialog.qml    |  30 ++
- editor/qml/tools/CindersAiDialogTool.qml |  12 +
- 15 files changed, 1415 insertions(+), 1 deletion(-)
-
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index 8d1418f..e5c3b9d 100644
+index d429266..dae7eca 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -247,6 +247,7 @@ add_executable(DewralMapEditor
@@ -62,18 +8,18 @@ index 8d1418f..e5c3b9d 100644
      editor/map/mapview_cindersquest.cpp
 +    editor/map/mapview_cindersai.cpp
      editor/map/mapview_cinderswaterfall.cpp
-     editor/map/mapview_cindersartisan.cpp
-     editor/map/mapview_cindersorganize.cpp
-@@ -343,6 +344,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersbackups.cpp
+     editor/map/mapview_cindersmapimport.cpp
+@@ -349,6 +350,7 @@ add_executable(DewralMapEditor
      editor/core/cinderstown.h
      editor/core/cindersdungeon.h
      editor/core/cindersquestgen.h
 +    editor/core/cindersai.h
      editor/core/cinderswaterfall.h
-     editor/core/cindersartisan.h
-     editor/core/cindersorganize.h
+     editor/core/cindersbackups.h
+     editor/core/cindersmapimport.h
 diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
-index bc3bdd4..0a7d97f 100644
+index 87437a7..1d2ef8a 100644
 --- a/cmake/QmlFiles.cmake
 +++ b/cmake/QmlFiles.cmake
 @@ -122,6 +122,8 @@ set(DME_QML_FILES
@@ -83,18 +29,18 @@ index bc3bdd4..0a7d97f 100644
 +    editor/qml/dialogs/CindersAiDialog.qml
 +    editor/qml/dialogs/CindersAiRunner.qml
      editor/qml/dialogs/CindersWaterfallDialog.qml
-     editor/qml/dialogs/CindersConceptSaveDialog.qml
-     editor/qml/dialogs/CindersOrganizeDialog.qml
-@@ -256,6 +258,7 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersBackupsDialog.qml
+     editor/qml/dialogs/CindersMapImportDialog.qml
+@@ -259,6 +261,7 @@ set(DME_QML_FILES
      editor/qml/tools/CindersSmoothDialogTool.qml
      editor/qml/tools/CindersTownDialogTool.qml
      editor/qml/tools/CindersQuestDialogTool.qml
 +    editor/qml/tools/CindersAiDialogTool.qml
      editor/qml/tools/CindersWaterfallDialogTool.qml
-     editor/qml/tools/CindersConceptSaveDialogTool.qml
-     editor/qml/tools/CindersOrganizeDialogTool.qml
+     editor/qml/tools/CindersBackupsDialogTool.qml
+     editor/qml/tools/CindersMapImportDialogTool.qml
 diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
-index 5664d88..f3693d7 100644
+index bb0810e..5ff80e2 100644
 --- a/editor/core/cindersmenus.h
 +++ b/editor/core/cindersmenus.h
 @@ -189,6 +189,9 @@ inline const std::vector<Row> &rows()
@@ -104,10 +50,10 @@ index 5664d88..f3693d7 100644
 +        // O960: the AI helpers, optional and off by default (Tools > Settings > AI helpers...)
 +        {Kind::Item, "ai_reformulate", "tools_generate", "Reformulate prompt with AI...", "Reformular prompt com IA..."},
 +        {Kind::Item, "ai_plan", "tools_generate", "Plan from text with AI...", "Plano a partir de texto com IA..."},
+         {Kind::Item, "import_map_here", "tools_generate", "Import map into this map...", "Importar mapa neste mapa..."},
  
          // Tools > Hunts
-         {Kind::Item, "hunt_zones", "tools_hunts", "Hunt zones", "Zonas de hunt"},
-@@ -222,6 +225,7 @@ inline const std::vector<Row> &rows()
+@@ -225,6 +228,7 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "fill_selection_example", "tools_learn", "Fill selection by example", "Preencher seleção pelo exemplo"},
          {Kind::Item, "auto_brushes", "tools_learn", "Auto brushes", "Brushes automáticos"},
          {Kind::Item, "auto_brush_grid", "tools_learn", "Auto brush grid...", "Grade de brushes automáticos..."},
@@ -115,7 +61,7 @@ index 5664d88..f3693d7 100644
  
          // Tools > Brushes
          {Kind::Item, "water_brush", "tools_brushes", "River Brush", "Pincel de rio"},
-@@ -268,6 +272,7 @@ inline const std::vector<Row> &rows()
+@@ -274,6 +278,7 @@ inline const std::vector<Row> &rows()
          {Kind::Item, "item_names_pt", "tools_settings", "Item names in pt-BR", "Nomes dos itens em português"},
          {Kind::Item, "done_sound", "tools_settings", "Sound when done", "Som ao terminar"},
          {Kind::Item, "zone_grid", "tools_settings", "Show the grid while generating", "Mostrar a grade ao gerar"},
@@ -124,25 +70,25 @@ index 5664d88..f3693d7 100644
          {Kind::Menu, "menu_language", "tools_settings", "Menu language", "Idioma dos menus"},
          {Kind::Item, "menu_lang_en", "menu_language", "English", "English"},
 diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
-index d7059fa..d701175 100644
+index 63a58ab..45bf92c 100644
 --- a/editor/core/hotkeysettings.cpp
 +++ b/editor/core/hotkeysettings.cpp
-@@ -114,6 +114,10 @@ const Command commands[] = {
-     {"portal_graph", "Teleports and Stairs Graph", "Tools", "", "editor"},
+@@ -117,6 +117,10 @@ const Command commands[] = {
      {"plan_hunt_route", "Plan Hunt Route", "Tools", "", "editor"},
+     {"test_hunt_preview", "Test Hunt in Preview", "Tools", "", "editor"},
      {"quest_lore", "Quest and Lore", "Tools", "", "editor"},
 +    {"ai_reformulate", "Reformulate Prompt With AI", "Tools", "", "editor"},
 +    {"ai_plan", "Plan From Text With AI", "Tools", "", "editor"},
 +    {"ai_region_names", "Name Regions With AI", "Tools", "", "editor"},
 +    {"ai_settings", "AI Helpers Settings", "Tools", "", "editor"},
      {"check_towns", "Check Towns", "Tools", "", "editor"},
-     {"cinders_measure", "Measure", "Tools", "", "editor"},
-     {"cinders_empty_only", "Place only on empty tiles", "Tools", "", "editor"},
+     {"backup_history", "Backup History", "Tools", "", "editor"},
+     {"import_map_here", "Import Map into This Map", "Tools", "", "editor"},
 diff --git a/editor/map/mapview.h b/editor/map/mapview.h
-index 424e4d4..0885bd3 100644
+index d9f7963..9969346 100644
 --- a/editor/map/mapview.h
 +++ b/editor/map/mapview.h
-@@ -1528,6 +1528,20 @@ public:
+@@ -1559,6 +1559,20 @@ public:
      Q_INVOKABLE QVariantMap cindersQuestPreview(const QVariantMap &form);
      Q_INVOKABLE QVariantMap cindersQuestConfirm();
      Q_INVOKABLE void cindersQuestCancel();
@@ -916,7 +862,7 @@ index a7e53f9..fb947bb 100644
 +    return result;
 +}
 diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
-index 3f6f63e..dd7dd4f 100644
+index 2563e72..e1fb871 100644
 --- a/editor/qml/EditorScene.qml
 +++ b/editor/qml/EditorScene.qml
 @@ -438,6 +438,7 @@ DmeWindow {
@@ -925,9 +871,9 @@ index 3f6f63e..dd7dd4f 100644
          cindersQuestDialog: cindersQuestDialog
 +        cindersAiDialog: cindersAiDialog
          cindersWaterfallDialog: cindersWaterfallDialog
-         cindersVarietyDialog: cindersVarietyDialog
-         cindersGenHereDialog: cindersGenHereDialog
-@@ -2186,6 +2187,21 @@ DmeWindow {
+         cindersBackupsDialog: cindersBackupsDialog
+         cindersMapImportDialog: cindersMapImportDialog
+@@ -2203,6 +2204,21 @@ DmeWindow {
          initialProperties: ({environment: toolEnvironment(), host: cindersQuestLoader})
          onLoadFailed: message => app.showToast(message)
      }
@@ -950,7 +896,7 @@ index 3f6f63e..dd7dd4f 100644
      QtObject {
          id: cindersWaterfallDialog
 diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
-index e83b7c3..7e8435c 100644
+index 0dec856..8e8dc93 100644
 --- a/editor/qml/components/MainMenuBar.qml
 +++ b/editor/qml/components/MainMenuBar.qml
 @@ -92,6 +92,7 @@ DmeMenuBar {
@@ -959,11 +905,11 @@ index e83b7c3..7e8435c 100644
      property var cindersQuestDialog // O941
 +    property var cindersAiDialog // O960
      property var cindersWaterfallDialog // O943
-     property var cindersVarietyDialog
-     property var cindersGenHereDialog
-@@ -1065,6 +1066,21 @@ DmeMenuBar {
-                 enabled: Backend.otbmReader.loaded && menuBar.cindersCaveDialog !== null && menuBar.cindersCaveDialog !== undefined
-                 onTriggered: menuBar.cindersCaveDialog.open()
+     property var cindersBackupsDialog // O956
+     property var cindersMapImportDialog // O956
+@@ -1089,6 +1090,21 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded && menuBar.cindersMapImportDialog !== null && menuBar.cindersMapImportDialog !== undefined
+                 onTriggered: menuBar.cindersMapImportDialog.open()
              }
 +            // Cinders of Chaos (O960): the AI helpers, optional and off by default (Tools > Settings > AI helpers...)
 +            Action {
@@ -983,7 +929,7 @@ index e83b7c3..7e8435c 100644
              // Cinders of Chaos (O937): town structures and dungeon styles for the selection's box
              Action {
                  id: hotkeyAction_cinders_town_builder
-@@ -1342,6 +1358,14 @@ DmeMenuBar {
+@@ -1382,6 +1398,14 @@ DmeMenuBar {
                  enabled: menuBar.cindersDoodadGridDialog !== null && menuBar.cindersDoodadGridDialog !== undefined
                  onTriggered: menuBar.cindersDoodadGridDialog.open()
              }
@@ -998,7 +944,7 @@ index e83b7c3..7e8435c 100644
          }
          DmeMenu {
              title: menuBar.mt("tools_brushes")
-@@ -1650,6 +1674,14 @@ DmeMenuBar {
+@@ -1706,6 +1730,14 @@ DmeMenuBar {
                  checked: cindersMoreSettings.progressGrid
                  onTriggered: cindersMoreSettings.progressGrid = !cindersMoreSettings.progressGrid
              }
@@ -1608,10 +1554,10 @@ index 0000000..bd037b6
 +    }
 +}
 diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
-index b9feaa8..aab56ae 100644
+index 69fdebe..706cb77 100644
 --- a/editor/qml/dialogs/ScenarioDialog.qml
 +++ b/editor/qml/dialogs/ScenarioDialog.qml
-@@ -48,6 +48,22 @@ DmeDialog {
+@@ -50,6 +50,22 @@ DmeDialog {
      property string reformulatedPrompt: ""
      property bool showingOriginal: false
      property bool swappingPrompt: false
@@ -1634,7 +1580,7 @@ index b9feaa8..aab56ae 100644
      function setPrompt(text) {
          swappingPrompt = true;
          promptField.text = text;
-@@ -314,6 +330,7 @@ DmeDialog {
+@@ -322,6 +338,7 @@ DmeDialog {
      }
  
      onOpened: {
@@ -1642,7 +1588,7 @@ index b9feaa8..aab56ae 100644
          const info = mapCtrl.scenarioInfo();
          concepts = info.success ? info.concepts : [];
          recipes = info.success && info.recipes ? info.recipes : [];
-@@ -500,6 +517,19 @@ DmeDialog {
+@@ -512,6 +529,19 @@ DmeDialog {
                          dialog.log(after === before ? "The prompt is already in the panel's words." : "Reformulated: " + after);
                      }
                  }
