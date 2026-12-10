@@ -195,6 +195,7 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_pyre_art.py --check   # Pyre Oath ember ring and burn strips of game_chestaura (O518)
           /tmp/fxenv/bin/python -I client/tools/gen_lootlabel_art.py --check   # loot label plates and labelplates.lua (O562)
           /tmp/fxenv/bin/python -I client/tools/gen_toast_art.py --check  # toast icons of game_chaosnotify, Pact hourglass included (O317)
+          /tmp/fxenv/bin/python -I client/tools/gen_keystone_icons.py --check client/overlay/modules/game_passivetree/treedata/icons.lua   # passive tree notable and flask node clips of skills.png, none shares a worn cell (O251)
           /tmp/fxenv/bin/python -I client/tools/gen_number_fonts.py --check  # pixel fonts of the floating numbers (O877)
           /tmp/fxenv/bin/python -I client/tools/gen_number_fonts_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_dungeon_card_art.py --check  # card frames and the dark fade of the Dungeons window (O555)

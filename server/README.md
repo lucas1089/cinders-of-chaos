@@ -3649,6 +3649,9 @@ effect. Rules in `passivetree_core.lua` (pure), numbers in `passivetree_config.l
 - **Nodes 669-672 (O251, changed in O273)**: four nodes in own groups 105-108 on a side branch of Mercy of Embers (358). They gave
   Everfull flask charges; the flasks never empty now, so they give vitality and spirit (669 and 671 +1 spirit, 670 +1 vitality,
   672 "Bottomless Flasks" +2 vitality and +2 spirit). The class lanes never touch them (a dead-end branch). See "Potions".
+  Icons (2026-12-10): four flask cells of the tree atlas of their own (669 blue flask A4.10, 670 red flask A8.2, 671 pale flask
+  A9.16, 672 the flask in a ring A8.1; the notable shared Healing Hands' cell before), held by
+  `client/tools/gen_keystone_icons.py --check` (FLASKS, NOTABLES; no cell shared with another icon a node wears).
 - **Mastery nodes 665-668** (one per class section, above its third line node; any class of the line may take it): 1
   point like every node; 3 or 4 effects of ordinary tree stats, about one notable each (no new combat code). The effect
   is picked while the node is planned (free, changeable until Apply). Changing the effect of a saved mastery
@@ -8017,7 +8020,7 @@ Owner request 2026-10-16: "Remove the potion flasks and make the first pots infi
     charge functions of `potions_core.lua` and `chaos_potions.lua`, the "Charges: x/y" look line, the drink and refill messages,
     the passive tree hooks of `passivetree_effects.lua`, and `flask` in `potions_config.lua`. Storage 7102482 .. 7102485 is retired
     (README "Storage keys"); a value a character still has is never read and does no harm.
-  - **The tree nodes 669-672** (O251) gave charges. They keep their place, name and art ("Bottomless Flasks" is still the notable) and
+  - **The tree nodes 669-672** (O251) gave charges. They keep their place and name ("Bottomless Flasks" is still the notable; own flask icons since 2026-12-10) and
     now give vitality and spirit: 669 and 671 +1 spirit, 670 +1 vitality, 672 +2 vitality and +2 spirit. Points already spent stay
     valid. The stats `flaskMaxCharges` and `flaskChargeGain` no longer exist (config, texts, pt-BR).
   - **`ready` of the held message** (opcode 116) is always true now; the client still reads it, so an older server that says false

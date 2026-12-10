@@ -12994,7 +12994,8 @@ function getTreeNodes()
 		},
 		--- 669-672: the old flask branch (O251), a side branch of Mercy of Embers 358 in the healing corner. Four nodes in four own
 		--- groups (105-108, one node each, straight links). The Everfull flasks never empty (O273), so the charge stats are gone:
-		--- the nodes keep their place, name and art and give vitality and spirit. Points already spent stay valid.
+		--- the nodes keep their place and name and give vitality and spirit. Points already spent stay valid. Icons: four flask
+		--- cells of the tree atlas of their own (gen_keystone_icons.py FLASKS, NOTABLES).
 		--- 669 ---
 		{
 			orbit = 1,
@@ -13002,7 +13003,7 @@ function getTreeNodes()
 			name = "Attribute",
 			orbitIndex = 0,
 			group = 105,
-			icon = "mana",
+			icon = "flaskSpirit",
 			customStats = {
 				spirit = 1
 			},
@@ -13020,7 +13021,7 @@ function getTreeNodes()
 			name = "Attribute",
 			orbitIndex = 0,
 			group = 106,
-			icon = "life",
+			icon = "flaskVitality",
 			customStats = {
 				vitality = 1
 			},
@@ -13038,7 +13039,7 @@ function getTreeNodes()
 			name = "Attribute",
 			orbitIndex = 0,
 			group = 107,
-			icon = "mana",
+			icon = "flaskSpiritDeep",
 			customStats = {
 				spirit = 1
 			},
