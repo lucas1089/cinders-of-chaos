@@ -134,7 +134,11 @@ eq(L.liftsFromColumn('container3'), true, 'a container window is lifted'); eq(L.
 eq(L.liftsFromColumn('containersListScrollBar2'), false, 'not a container window'); eq(L.liftsFromColumn('battleWindow'), false, 'battle')
 eq(L.liftsFromColumn(nil), false, 'no id')
 eq(L.liftsFromColumn('battleWindow', { battleWindow = true }), true, 'a window a menu entry asked for is lifted')
-eq(L.columnEntry('Battle List'), 'battleWindow', 'Battle List lives in the column'); eq(L.columnEntry('VIP List'), 'vipWindow', 'VIP')
+eq(L.entryHas(L.columnEntry('Battle List'), 'BattleWindow_1'), true, 'Battle List: the window the client builds (fifth review)')
+eq(L.entryHas(L.columnEntry('Battle List'), 'battleWindow'), true, 'Battle List: the style id too')
+eq(L.entryHas(L.columnEntry('Battle List'), 'BattleWindow_2'), false, 'a second battle window is not the entry\'s')
+eq(L.entryHas(L.columnEntry('VIP List'), 'vipWindow'), true, 'VIP')
+eq(L.entryHas(nil, 'vipWindow'), false, 'no entry')
 eq(L.columnEntry('Inventory'), nil, 'a tab entry is no column entry')
 for text in pairs(L.COLUMN_ENTRIES) do eq(L.tabOf(text), nil, text .. ': no tab of its own') end
 local lp = L.liftPlaces(1102, 182, 716, { { width = 178, height = 120 }, { width = 178, height = 300 }, { width = 160, height = 200 } })
