@@ -2114,6 +2114,18 @@ function calculateStats()
 		end
 	end
 
+	-- a wrapped line grows to its lines a frame later (the engine wraps on the label's geometry event), after the list
+	-- laid out its rows and set its scroll range: the last line was half cut at the bottom (UI tour 2026-12-10). Each
+	-- line lays the list out again when its height changes, so the rows move down and the range reaches the last line.
+	for _, child in ipairs(labels:getChildren()) do
+		child.onGeometryChange = function(self, oldRect, newRect)
+			if oldRect and newRect and oldRect.height == newRect.height then return end
+			local parent = self:getParent()
+			if parent and not parent:isDestroyed() then parent:updateLayout() end
+		end
+	end
+	labels:updateLayout()
+
 	return
 end
 

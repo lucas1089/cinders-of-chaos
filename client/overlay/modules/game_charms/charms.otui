@@ -137,12 +137,24 @@ CharmsWindow < ChaosKitMainWindow
     margin-bottom: 6
     width: 252
 
-    UIWidget
+    // a scroll list like Totals: on a 960 x 540 screen the window is made lower and the last unlock line ran past the
+    // frame's bottom (UI tour 2026-12-10)
+    ScrollablePanel
       id: unlocks
       anchors.fill: parent
       margin: 6
+      margin-right: 16
+      vertical-scrollbar: unlocksScroll
       layout:
         type: verticalBox
+
+    ChaosKitScrollBar
+      id: unlocksScroll
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.right: parent.right
+      step: 20
+      pixels-scroll: true
 
   CharmsSection
     id: bagPlate

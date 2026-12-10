@@ -127,15 +127,44 @@ local function addOrnament(win, id, image, w, h, hEdge, vEdge, mx, my)
   return o
 end
 
+-- how far each corner piece may stick out of a window at `rect` on a screen at `root` (rects {x, y, width, height}):
+-- `inset` where there is room, less where the window sits against the screen edge. A window placed flush with the right
+-- edge of a 960 x 540 screen (DAT Offset Studio, UI tour 2026-12-10) had its corner gems cut by the edge.
+function ChaosTheme.ornamentOverhang(rect, root, inset)
+  local function room(v) return math.max(0, math.min(inset, v)) end
+  if type(rect) ~= 'table' or type(root) ~= 'table' or type(inset) ~= 'number' then
+    return { left = inset, right = inset, top = inset, bottom = inset }
+  end
+  return {
+    left = room(rect.x - root.x),
+    right = room(root.x + root.width - (rect.x + rect.width)),
+    top = room(rect.y - root.y),
+    bottom = room(root.y + root.height - (rect.y + rect.height)),
+  }
+end
+
+local CORNERS = { chaosOrnTL = { 'left', 'top' }, chaosOrnTR = { 'right', 'top' }, chaosOrnBL = { 'left', 'bottom' },
+  chaosOrnBR = { 'right', 'bottom' } }
+
 local function updateOrnaments(win)
   local crest = win:getChildById('chaosOrnCrest')
   if crest then
     crest:setVisible(win:getWidth() >= 170)
   end
   local small = win:getWidth() < 90 or win:getHeight() < 70
-  for _, id in ipairs({ 'chaosOrnTL', 'chaosOrnTR', 'chaosOrnBL', 'chaosOrnBR' }) do
+  local root = g_ui and g_ui.getRootWidget and g_ui.getRootWidget()
+  local over = ChaosTheme.ornamentOverhang(win:getRect(), root and root:getRect(),
+    tonumber(win.chaosOrnInset) or ORN_INSET)
+  for id, sides in pairs(CORNERS) do
     local o = win:getChildById(id)
-    if o then o:setVisible(not small) end
+    if o then
+      o:setVisible(not small)
+      local h, v = sides[1], sides[2]
+      if h == 'left' then o:setMarginLeft(-over.left - win:getPaddingLeft())
+      else o:setMarginRight(-over.right - win:getPaddingRight()) end
+      if v == 'top' then o:setMarginTop(-over.top - win:getPaddingTop())
+      else o:setMarginBottom(-over.bottom - win:getPaddingBottom()) end
+    end
   end
 end
 

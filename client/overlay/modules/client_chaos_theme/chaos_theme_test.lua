@@ -133,4 +133,19 @@ label.onGeometryChange(label, { width = 120 }, { width = 300 })
 eq(label.text, 'Shields and Spellbooks', 'wider: the whole text')
 eq(row.tip, '', 'no tooltip when nothing is cut')
 
+-- corner ornaments stay on the screen: DAT Offset Studio (560 wide, inset 11) placed flush with the right edge of a
+-- 960 x 540 screen had its right corner gems cut (UI tour 2026-12-10)
+local screen = { x = 0, y = 0, width = 960, height = 540 }
+local o = ChaosTheme.ornamentOverhang({ x = 400, y = 55, width = 560, height = 480 }, screen, 11)
+eq(o.right, 0, 'flush right: no overhang on the right')
+eq(o.left, 11, 'room on the left: full overhang')
+eq(o.top, 11, 'room above: full overhang')
+eq(o.bottom, 5, 'five pixels to the bottom edge: five of overhang')
+o = ChaosTheme.ornamentOverhang({ x = 200, y = 100, width = 300, height = 200 }, screen, 8)
+eq(o.left + o.right + o.top + o.bottom, 32, 'in the middle: the full inset on every side')
+o = ChaosTheme.ornamentOverhang({ x = -5, y = 0, width = 300, height = 200 }, screen, 8)
+eq(o.left, 0, 'past the edge: none') eq(o.top, 0, 'on the top edge: none')
+o = ChaosTheme.ornamentOverhang(nil, screen, 8)
+eq(o.right, 8, 'no rect: the style inset')
+
 print('chaos_theme_test: ' .. n .. ' checks ok')

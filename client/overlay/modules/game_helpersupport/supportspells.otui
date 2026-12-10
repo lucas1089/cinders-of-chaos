@@ -126,10 +126,12 @@ ChaosSupportPanel < Panel
     ChaosKitLabel
       id: statusLine
       phantom: true
-      anchors.bottom: buttons.top
+      // under the rows, not on the box's bottom: the helper sizes its Support tab to this content (game_helper
+      // helper_layout.lua) and scrolls it when the window is low (960 x 540)
+      anchors.top: rows.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin: 0 14 4 14
+      margin: 6 14 0 14
       height: 16
       color: #e3c04f
       text-wrap: false
@@ -137,10 +139,10 @@ ChaosSupportPanel < Panel
     Panel
       id: buttons
       height: 24
-      anchors.bottom: parent.bottom
+      anchors.top: statusLine.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin: 0 14 10 14
+      margin: 4 14 10 14
 
       ChaosKitButton
         id: fill

@@ -155,7 +155,7 @@ dofile(base .. 'game_helperrotation/rotation.lua')
 dofile(base .. 'game_helpertimers/helpertimers.lua')
 dofile(base .. 'game_helperrotation/potiongate.lua')
 for _, f in ipairs({ 'helper_cycle', 'helper_spells', 'helper_potions', 'helper_runes', 'helper_sell', 'helper_ally',
-  'helper_follow', 'helper_config', 'helper_logic' }) do
+  'helper_follow', 'helper_config', 'helper_logic', 'helper_layout' }) do
   dofile(dir .. f .. '.lua')
 end
 ChaosHelperSave.clean = nil

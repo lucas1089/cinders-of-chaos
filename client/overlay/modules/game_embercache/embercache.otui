@@ -7,7 +7,7 @@
 // the reward runs to two lines (a milestone of five items is wider than the card); the whole text in the tooltip
 EmberTierRow < ChaosKitCard
   height: 66
-  margin-bottom: 6
+  margin-bottom: 4
   phantom: false
   $mobile:
     height: 74
@@ -94,12 +94,14 @@ EmberCachePanel < UIWidget
     anchors.right: bookCard.left
     margin-top: 8
     margin-right: 12
-    height: 174
+    // three milestone rows and the two gaps between them (EmberTierRow height and margin-bottom; cacheview_test.lua
+    // holds it): at 174 the third row of two reward lines ran under "Daily Sparks this week"
+    height: 206
     phantom: true
     layout:
       type: verticalBox
     $mobile:
-      height: 192
+      height: 230
 
   ChaosKitCaption
     id: sparks

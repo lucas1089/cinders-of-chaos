@@ -135,4 +135,21 @@ eq(V.glows(s.placed[1]), true, 'Radiant glows'); eq(V.glows(s.placed[2]), true, 
 eq(V.glows(s.bag[1]), false, 'Faint: no glow'); eq(V.glows({ rarity = 'Glowing' }), true, 'Glowing glows')
 eq(V.bagEntry(s, 's3.0').sid, 32303, 'bag entry'); eq(V.placedEntry(s, 12).unique, 'gravewarden', 'placed entry')
 
+-- the style: the two lists the code fills (unlock lines, totals) sit in frames that stretch with the window, so each is a
+-- scroll list with its bar (UI tour 2026-12-10: at 960 x 540 the last unlock line ran past the Cells frame)
+do
+  local dir = (arg and arg[0] and arg[0]:match('^(.*[/\\])') or '')
+  local f = io.open(dir .. 'charms.otui', 'r')
+  local src = f and f:read('*a') or ''
+  if f then f:close() end
+  for list, bar in pairs({ unlocks = 'unlocksScroll', totals = 'totalsScroll' }) do
+    local at = src:find('id: ' .. list .. '\n', 1, true)
+    eq(at ~= nil, true, list .. ' in charms.otui')
+    local before = at and src:sub(1, at - 1):match('([%w]+)%s*\n%s*$') or ''
+    eq(before, 'ScrollablePanel', list .. ' is a scroll list')
+    has(at and src:sub(at, at + 300) or '', 'vertical-scrollbar: ' .. bar, list .. ' has its bar')
+    has(src, 'id: ' .. bar .. '\n', bar .. ' in charms.otui')
+  end
+end
+
 print('charmsview_test: ' .. n .. ' checks passed')
