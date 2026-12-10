@@ -283,7 +283,7 @@ ChaosKitMainWindow
     margin-right: 3
     margin-bottom: 3
     margin-top: -6
-    background-color: #0c0a08e0
+    background-color: #0c0a08
     border-width-top: 1
     border-color-top: #2f2821
     phantom: true
