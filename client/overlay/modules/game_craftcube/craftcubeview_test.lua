@@ -74,6 +74,14 @@ line, color = V.preview({ ok = false, text = 'These items fit no recipe.' })
 eq(P(line), 'These items fit no recipe.', 'the server text'); eq(color, V.BAD, 'bad colour')
 eq(P(V.preview(nil)), 'Put items in the cube.', 'empty')
 
+-- the Combine button: items in the cube and a ready preview of them
+eq(V.canCombine({}, nil), false, 'empty cube: Combine off')
+eq(V.canCombine({}, { ok = true }), false, 'empty cube with an old ready preview: off')
+eq(V.canCombine({ { path = 1, id = 2 } }, nil), false, 'items, no preview yet: off')
+eq(V.canCombine({ { path = 1, id = 2 } }, { ok = false, text = 'no' }), false, 'items the server refused: off')
+eq(V.canCombine({ { path = 1, id = 2 } }, { ok = true, recipe = 'imbue' }), true, 'items ready: on')
+eq(V.canCombine(nil, { ok = true }), false, 'no slot table: off')
+
 -- tier lines
 local tl = V.tierLines(info)
 eq(#tl, 2, 'two tier lines')

@@ -70,9 +70,10 @@ LootFilterPreview < ChaosKitSlot
   margin-bottom: 2
   virtual: true
 
-// one rule of the Alerts page: name and counters on the left, sound, play and reset on the right
+// one rule of the Alerts page: name and counters on the left, sound, play and reset on the right. 40 high (five rows
+// and the Reset buttons under them fit the Loot window under the character plate at 960 x 540, sixth review)
 LootFilterRuleRow < ChaosKitRow
-  height: 44
+  height: 40
   margin-bottom: 4
   focusable: false
   phantom: true
@@ -84,7 +85,7 @@ LootFilterRuleRow < ChaosKitRow
     anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: sound.left
-    margin-top: 6
+    margin-top: 4
     margin-left: 8
     margin-right: 8
     height: 16
@@ -527,7 +528,7 @@ ChaosKitMainWindow
           anchors.left: parent.left
           anchors.right: parent.right
           margin-top: 4
-          height: 240
+          height: 220
           phantom: true
           layout:
             type: verticalBox
@@ -559,10 +560,13 @@ ChaosKitMainWindow
           width: 140
           !text: tr('Mute all')
 
+        // under the Volume row, never anchored to the card's bottom: a window made lower moved them over that row
+        // (UI tour 2026-12-10, sixth review); a window too low for them is fitted again by client_chaos_screenfit
         ChaosKitButton
           id: resetSessionButton
-          anchors.bottom: parent.bottom
+          anchors.top: volumeCombo.bottom
           anchors.left: parent.left
+          margin-top: 8
           width: 120
           !text: tr('Reset session')
           @onClick: modules.game_lootfilter.resetCounters('session')
@@ -571,7 +575,7 @@ ChaosKitMainWindow
 
         ChaosKitDangerButton
           id: resetTotalButton
-          anchors.bottom: parent.bottom
+          anchors.top: resetSessionButton.top
           anchors.left: resetSessionButton.right
           margin-left: 8
           width: 120

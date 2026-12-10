@@ -277,6 +277,40 @@ function V.fitCardWidth(railWidth, counts, gap, groupGap, preferred)
   return w
 end
 
+-- the card width of a rail that scrolls: fitCardWidth when every group fits; else the width (down to MIN_CARD_SHARE of
+-- the card) that ends the rail's view on a card's right edge, with as many whole cards as that allows. At the full
+-- width the view ended inside a card and cut the next group's column ("Levels 1000+" at 960 x 540, UI tour
+-- 2026-12-10); the scroll bar shows that more follows. No card count or width: fitCardWidth.
+function V.snapCardWidth(railWidth, counts, gap, groupGap, preferred)
+  local fit = V.fitCardWidth(railWidth, counts, gap, groupGap, preferred)
+  preferred = math.floor(tonumber(preferred) or 0)
+  railWidth = tonumber(railWidth) or 0
+  gap, groupGap = tonumber(gap) or 0, tonumber(groupGap) or 0
+  if fit ~= preferred or railWidth <= 0 or preferred <= 0 then return fit end
+  local list = {}
+  for _, n in ipairs(type(counts) == 'table' and counts or {}) do
+    n = math.max(0, math.floor(tonumber(n) or 0))
+    if n > 0 then list[#list + 1] = n end
+  end
+  -- the right edge of card k at width w is k * w + b(k): the gaps of the cards before it and of the groups before its own
+  local ends = {}
+  for gi, n in ipairs(list) do
+    for _ = 1, n do
+      ends[#ends + 1] = { k = #ends + 1, b = (#ends) * gap + (gi - 1) * groupGap }
+    end
+  end
+  if #ends == 0 then return fit end
+  local total = ends[#ends]
+  if total.k * preferred + total.b <= railWidth then return preferred end -- everything in view
+  local minWidth = math.ceil(preferred * V.MIN_CARD_SHARE)
+  for i = #ends, 1, -1 do
+    local e = ends[i]
+    local w = math.floor((railWidth - e.b) / e.k)
+    if w >= minWidth then return math.min(w, preferred) end
+  end
+  return preferred
+end
+
 -- the art clip of a card `width` wide: the centre of the full card's clip {x, y, width, height}, as wide as the art
 -- (the card less its 4 px margins), so a narrower card shows less of the picture instead of a squeezed one
 function V.artClip(full, width)

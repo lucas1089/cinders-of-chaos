@@ -661,6 +661,18 @@ function P.compactFits(widths, avail, gap)
   return total > 0 and total <= (tonumber(avail) or 0)
 end
 
+-- the gap between the compact boxes: COMPACT_GAP where the three fit with it, else COMPACT_GAP_MIN, else nil (the full
+-- form). The Wardrobe's look column is 287 px wide and the boxes with the kit's text offset of 24 need 289 at the wide
+-- gap: the controls kept the full form and the Outfit tab did not fit between the plate and the hotbar at 1280 x 720
+-- (UI tour 2026-12-10, fifth review: it opened at y 58 over the mana bar, its other tabs at y 104).
+P.COMPACT_GAP_MIN = 4
+function P.compactGap(widths, avail)
+  for _, gap in ipairs({ P.COMPACT_GAP, P.COMPACT_GAP_MIN }) do
+    if P.compactFits(widths, avail, gap) then return gap end
+  end
+  return nil
+end
+
 -- the height of the controls: compact (the turn row, one row of boxes, the Compare box under it when it shows) or full
 function P.controlsHeight(compact, compareShown)
   if not compact then return P.CONTROLS_FULL end

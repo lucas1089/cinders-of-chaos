@@ -108,6 +108,19 @@ eq(V.autoStep(st, false, 101, false), 'wait', 'just closed: a quiet moment first
 eq(V.autoStep(st, false, 102, true), 'wait', 'the next window of a series: wait again')
 eq(V.autoStep(st, false, 103, false), 'wait', 'quiet again from 103')
 eq(V.autoStep(st, false, 103 + V.QUIET, false), 'show', 'a clear screen for QUIET seconds')
+-- what keeps it waiting (UI tour fifth review 2026-12-10: it opened over the Battle List lifted out of the column)
+local function fw(visible, class, lifted)
+  return { isVisible = function() return visible end, getClassName = function() return class end, chaosDockLifted = lifted }
+end
+local helpW = fw(true, 'UIWindow')
+eq(V.blocksAuto(fw(true, 'UIWindow'), true, helpW), true, 'a root window')
+eq(V.blocksAuto(helpW, true, helpW), false, 'the Help window itself')
+eq(V.blocksAuto(fw(false, 'UIWindow'), true, helpW), false, 'a hidden root window')
+eq(V.blocksAuto(fw(true, 'UIWidget'), true, helpW), false, 'a root widget that is no window')
+eq(V.blocksAuto(fw(true, 'UIMiniWindow', true), false, helpW), true, 'the Battle List the dock lifted')
+eq(V.blocksAuto(fw(false, 'UIMiniWindow', true), false, helpW), false, 'a lifted window the player closed')
+eq(V.blocksAuto(fw(true, 'UIMiniWindow'), false, helpW), false, 'a game screen widget the dock did not lift')
+eq(V.blocksAuto(nil, true, helpW), false, 'nothing')
 st = { dailyFirst = false, since = 100 }
 eq(V.autoStep(st, false, 110, true), 'wait', 'busy')
 eq(V.autoStep(st, false, 100 + V.AUTO_LIMIT + 1, false), 'drop', 'long after the login: dropped')

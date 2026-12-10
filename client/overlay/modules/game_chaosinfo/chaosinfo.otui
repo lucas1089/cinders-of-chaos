@@ -3,7 +3,10 @@
 // the page's rows of fields and buttons, the answer box, Refresh bottom right.
 // Every hex is a token of client/tools/gen_ui_kit.py.
 
+// rail entry: not focusable, the open page is $checked / $on (a focusable last entry kept a second
+// outline, UI tour 2026-12-10; gen_ui_kit_test.py test_rail_not_focusable)
 ChaosInfoPageButton < ChaosKitRow
+  focusable: false
   margin-bottom: 4
   text-align: left
   text-offset: 8 0

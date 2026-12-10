@@ -843,18 +843,18 @@ end
 -- the column (open but hidden there: shown without its entry, which would close it), a press on the lifted one closes it,
 -- a closed one opens through its entry and the next column cycle lifts it. True when the dock took the press.
 local function routeColumnEntry(text)
-  local id = L.columnEntry(text)
-  if not id or not st.enabled or isPhone() then return false end
-  asked[id] = true
+  local ids = L.columnEntry(text)
+  if not ids or not st.enabled or isPhone() then return false end
+  for _, id in ipairs(ids) do asked[id] = true end
   for _, w in ipairs(lifted) do
-    if alive(w) and tostring(w:getId()) == id and w:isVisible() then
-      asked[id] = nil
+    if alive(w) and L.entryHas(ids, w:getId()) and w:isVisible() then
+      for _, id in ipairs(ids) do asked[id] = nil end
       if not pcall(w.close, w) then pcall(w.hide, w) end
       return true
     end
   end
   for _, w in ipairs(columnWindows()) do
-    if tostring(w:getId()) == id and (w:isVisible() or takeFromColumn(w)) then
+    if L.entryHas(ids, w:getId()) and (w:isVisible() or takeFromColumn(w)) then
       takeFromColumn(w)
       pcall(w.show, w)
       lift(w)

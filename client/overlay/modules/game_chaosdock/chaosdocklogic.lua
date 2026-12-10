@@ -270,13 +270,23 @@ end
 -- the menu entries with no tab whose window lives in the right column (UI tour review 2026-12-08: Battle List and VIP List
 -- showed nothing, the column hid their window at once and the next press closed it). The entry text -> the window id. A
 -- press lifts the window out of the column (as a chest's, L.liftsFromColumn with `asked`); a press on a lifted one closes it.
+-- The entry text -> the ids its window can carry, first the one the client gives it: the battle module names its main
+-- window BattleWindow_1 when it builds it (the style's id battleWindow is replaced), so an entry that looked only for
+-- battleWindow never found it, the column hid it at once and the list opened and closed (UI tour fifth review 2026-12-10).
 L.COLUMN_ENTRIES = {
-  ['Battle List'] = 'battleWindow',
-  ['VIP List'] = 'vipWindow',
+  ['Battle List'] = { 'BattleWindow_1', 'battleWindow' },
+  ['VIP List'] = { 'vipWindow' },
 }
 
 function L.columnEntry(text)
   return L.COLUMN_ENTRIES[text]
+end
+
+-- true when the window id is one of the entry's ids (L.columnEntry)
+function L.entryHas(ids, id)
+  id = tostring(id or '')
+  for _, v in ipairs(ids or {}) do if v == id then return true end end
+  return false
 end
 
 L.LIFT_GAP = 4

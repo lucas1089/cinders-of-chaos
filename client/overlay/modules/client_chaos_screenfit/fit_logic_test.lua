@@ -43,7 +43,41 @@ t = F.targets(520, 720, 52, 595, 96)
 eq(t[1], 491, '520 tall: under the plate'); eq(t[2], nil, 'it fits above the hotbar')
 eq(#F.targets(480, 720, 52, 595, 96), 0, 'fits under the plate already')
 t = F.targets(560, 540, 38, 430, 96)
-eq(t[1], 540 - 38 - 8, '960 x 540: the room under the plate is too low, under the bar')
+eq(t[1], 540 - 96 - 8, '960 x 540: too low between the plate and the hotbar: under the plate to the bottom first')
+eq(t[2], 540 - 38 - 8, 'then under the bar')
+t = F.targets(480, 540, 38, 430, 96)
+eq(t[1], 436, 'a window that fits under the bar still goes under the plate (Deck of Cards, third review)')
+eq(t[2], nil, 'and no more')
+eq(#F.targets(430, 540, 38, 430, 96), 0, 'fits under the plate already')
+t = F.targets(700, 720, 52, 595, 96)
+eq(t[1], 491, '1280 x 720: between the plate and the globes first'); eq(t[2], 535, 'then above the hotbar')
+eq(t[3], 616, 'then under the plate to the bottom'); eq(t[4], 660, 'then under the bar')
+eq(F.targets(560, 400, 38, 300, 96)[1], 354, 'a tiny screen: under the plate is under PLATE_MIN, under the bar')
+-- fifth review 2026-12-10: the room under the plate is a strict target (the Dungeons rail and the PvP cards were
+-- squashed into it at 960 x 540)
+local strict
+t, strict = F.targets(560, 540, 38, 430, 96)
+eq(strict[436], true, 'under the plate to the bottom: strict'); eq(strict[494], nil, 'under the bar: not strict')
+t, strict = F.targets(700, 720, 52, 595, 96)
+eq(strict[491], nil, 'between the plate and the globes: not strict'); eq(strict[616], true, '616: strict')
+t, strict = F.targets(560, 540, 38)
+eq(next(strict), nil, 'no plate: nothing strict')
+eq(F.PLATE_NO.pvpWindow, true, 'the PvP window never goes under the plate')
+eq(F.PLATE_NO.cardDeckWindow, nil, 'the Deck of Cards does (third review)')
+-- the shown siblings that meet (a page shown after the fit is fitted again when it brings a new pair)
+local items = {
+  { parent = 0, shown = true, rect = { x = 0, y = 0, width = 400, height = 300 } },
+  { parent = 1, shown = true, rect = { x = 0, y = 0, width = 400, height = 280 } },   -- the rows
+  { parent = 1, shown = true, rect = { x = 0, y = 270, width = 120, height = 24 } },  -- a button over their bottom
+  { parent = 1, shown = false, rect = { x = 0, y = 260, width = 120, height = 24 } }, -- hidden: never a pair
+  { parent = 0, shown = true, rect = { x = 500, y = 0, width = 100, height = 100 } }, -- beside it: no pair
+}
+local pairs1 = F.overlapPairs(items)
+eq(#pairs1, 1, 'one pair'); eq(pairs1[1][1], 2, 'the rows'); eq(pairs1[1][2], 3, 'and the button')
+items[3].rect.y = 281
+eq(#F.overlapPairs(items), 0, 'a button under the rows: no pair')
+items[3].rect.y = 280
+eq(#F.overlapPairs(items), 0, 'touching edges: no pair')
 
 -- shares of the stretchable parts
 local s = F.shares({ { x = 0, y = 50, width = 200, height = 300 }, { x = 220, y = 50, width = 200, height = 300 } }, 40)

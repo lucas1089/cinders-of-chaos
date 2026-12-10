@@ -200,5 +200,19 @@ for _, token in pairs(V.TITLE) do
   eq(V.PLATE_OF[token] ~= nil, true, 'a plate for ' .. token)
 end
 
+-- the toast layer: on the root widget, above the windows (UI tour 2026-12-10: a toast half behind the Spellbook)
+local rootW, panelW = {}, {}
+eq(V.toastParent(rootW, panelW), rootW, 'a toast lives on the root')
+eq(V.toastParent(nil, panelW), panelW, 'no root yet: the game panel')
+do
+  local f = io.open(here .. '/notifications.lua', 'rb')
+  if f then
+    local text = f:read('*a')
+    f:close()
+    eq(text:find("createWidget('ChaosNotifyToast', layer)", 1, true) ~= nil, true, 'the toast is made on the layer')
+    eq(text:find('notification.chaosTopLayer = true', 1, true) ~= nil, true, 'the toast is marked for the top layer')
+  end
+end
+
 print(string.format('notifyview_test: %d checks, %d failed', n, fails))
 if fails > 0 then os.exit(1) end

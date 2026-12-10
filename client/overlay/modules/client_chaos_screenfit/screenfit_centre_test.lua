@@ -664,7 +664,15 @@ local function check(spec, rw, rh, isOnline)
     local ct = hudOn and WindowFitLogic.clearTop(r.width, rw, hudPortrait:getRect(), minimap:getRect())
     local under = ct and (hudTop() - ct) or nil
     if under and under - 2 * WindowFitLogic.MARGIN >= WindowFitLogic.CLEAR_MIN and under < room then room = under end
-    if spec.height + 2 * WindowFitLogic.MARGIN <= room then
+    -- too wide to stand beside the plate, too tall for the room between it and the hotbar: from under the plate to the
+    -- screen's bottom first (F.PLATE_MIN; UI tour 2026-12-10, third review: the Deck of Cards covered the whole plate)
+    local plateDown = ct and (rh - ct - 2 * WindowFitLogic.MARGIN) or nil
+    if plateDown and plateDown < WindowFitLogic.PLATE_MIN then plateDown = nil end
+    if spec.height + 2 * WindowFitLogic.MARGIN <= room and plateDown and spec.height > plateDown and r.height ~= spec.height then
+      eq(r.height, plateDown, tag .. ': made as low as the room under the plate')
+      eq(r.y >= ct, true, tag .. ': under the plate (' .. r.y .. ')')
+      eq(overlapOf(r, hudPortrait:getRect()), 0, tag .. ': clear of the plate')
+    elseif spec.height + 2 * WindowFitLogic.MARGIN <= room then
       eq(r.height, spec.height, tag .. ': a window that fits keeps its height')
     elseif w.chaosFit and under and room == under and not UNDER_PLATE_NO[spec.id] then
       eq(r.y >= ct and r.y + r.height <= hudTop(), true, tag .. ': fitted between the plate and the hotbar (' .. r.y .. '..' .. (r.y + r.height) .. ') ' .. tostring(w.chaosFitTried and w.chaosFitTried[under - 2 * WindowFitLogic.MARGIN]))
@@ -705,6 +713,182 @@ for _, id in ipairs({ 'bossSpawnsWindow', 'huntWindow', 'goalsWindow', 'lootFilt
   eq(seen[id], true, id .. ' is walked')
 end
 
+-- fifth review of the UI tour (2026-12-10): at 960 x 540 the room from under the plate to the bottom squashed what it
+-- took. A strict target (fit_logic F.targets) takes a window only as it is: no fixed list made lower, never a window of
+-- F.PLATE_NO; covering the plate beats squashing the content.
+local function specOf(id)
+  for _, sp in ipairs(wins) do if sp.id == id then return sp end end
+end
+hudOn = true
+do
+  local plateDown = 540 - (12 + 84) - 2 * WindowFitLogic.MARGIN
+  -- the Dungeons rail (a ScrollablePanel of a fixed height) was made lower: its cards showed their art only
+  local dw = check(specOf('dungeonsWindow'), 960, 540, true)
+  eq(dw.h ~= plateDown, true, 'Dungeons at 960 x 540: not squashed under the plate (' .. dw.h .. ')')
+  eq(dw.chaosFit == nil or #dw.chaosFit.parts == 0, true, 'Dungeons at 960 x 540: no part of it made lower (the rail)')
+  -- the PvP window's Season ratings cards were cut to their top edge
+  local pw = check(specOf('pvpWindow'), 960, 540, true)
+  eq(pw.h ~= plateDown, true, 'PvP at 960 x 540: not under the plate (' .. pw.h .. ')')
+  eq(tostring(pw.chaosFitTried and pw.chaosFitTried[plateDown]):find('PLATE_NO', 1, true) ~= nil, true,
+    'PvP at 960 x 540: the plate target refused by name')
+  -- the Deck of Cards keeps the room under the plate (its own parts, F.PARTS: third review)
+  local cw = check(specOf('cardDeckWindow'), 960, 540, true)
+  eq(cw.h, plateDown, 'Deck of Cards at 960 x 540: still under the plate')
+end
+
+-- a page shown after the window was made lower (the Loot window's Alerts page, fifth review: its Volume row stood under
+-- the Reset buttons): fitted again with the page shown, the rows and the button apart
+do
+  local tops = {}
+  parseOtui([[
+FifthReviewPages < UIWindow
+  id: fifthPagesWindow
+  size: 700 560
+
+  UIWidget
+    id: pageA
+    anchors.fill: parent
+    margin-top: 30
+
+    UIScrollArea
+      id: listA
+      anchors.fill: parent
+
+  UIWidget
+    id: pageB
+    anchors.fill: parent
+    margin-top: 30
+    visible: false
+
+    UIWidget
+      id: rows
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 400
+
+    UIWidget
+      id: resetButton
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      size: 120 24
+]], decl, tops, 'fifth_review.otui')
+  setup(960, 540, true)
+  local spec = resolve(decl, tops[1])
+  spec.id, spec.node, spec.module = 'fifthPagesWindow', tops[1], 'test'
+  local pw = newWindow(spec)
+  show(pw)
+  local plateDown = 540 - (12 + 84) - 2 * WindowFitLogic.MARGIN
+  eq(pw.h, plateDown, 'pages: made as low as the room under the plate on its first page')
+  local pageA, pageB = findNode(pw, 'pageA'), findNode(pw, 'pageB')
+  pageA.visible = false
+  pageB.visible = true
+  pw:relayout()
+  pageB:onVisibilityChange(true)
+  flush()
+  local rows, button = findNode(pw, 'rows'), findNode(pw, 'resetButton')
+  eq(rows.y + rows.h <= button.y, true, 'pages: the second page fitted again, its rows above its button (' ..
+    (rows.y + rows.h) .. ' / ' .. button.y .. ')')
+  eq(pw.h > plateDown, true, 'pages: taller now (' .. pw.h .. ')')
+  eq(pw.y + pw.h <= 540, true, 'pages: still whole on the screen')
+  -- shown again: nothing new meets, nothing moves
+  local y, h = pw.y, pw.h
+  pageB:onVisibilityChange(true)
+  flush()
+  eq(pw.y == y and pw.h == h, true, 'pages: the same page again changes nothing')
+end
+
+-- sixth review (2026-12-10): the page chosen while the window was hidden (the tour opened Loot Filter, closed it, then
+-- Drop Feed: openLoot('alerts') picks the page, then shows the window). No page announced itself to a visible window,
+-- and the show kept the fit of the Filter page: the Reset buttons over the Volume row. The show judges the page again.
+do
+  local tops = {}
+  parseOtui([[
+SixthReviewPages < UIWindow
+  id: sixthPagesWindow
+  size: 700 560
+
+  UIWidget
+    id: pageA
+    anchors.fill: parent
+    margin-top: 30
+
+    UIScrollArea
+      id: listA
+      anchors.fill: parent
+
+  UIWidget
+    id: pageB
+    anchors.fill: parent
+    margin-top: 30
+    visible: false
+
+    UIWidget
+      id: rows
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      height: 400
+
+    UIWidget
+      id: resetButton
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      size: 120 24
+]], decl, tops, 'sixth_review.otui')
+  setup(960, 540, true)
+  local spec = resolve(decl, tops[1])
+  spec.id, spec.node, spec.module = 'sixthPagesWindow', tops[1], 'test'
+  local pw = newWindow(spec)
+  show(pw)
+  local plateDown = 540 - (12 + 84) - 2 * WindowFitLogic.MARGIN
+  eq(pw.h, plateDown, 'hidden page: made as low as the room under the plate on its first page')
+  hide(pw)
+  local pageA, pageB = findNode(pw, 'pageA'), findNode(pw, 'pageB')
+  pageA.visible = false
+  pageB.visible = true
+  pw:relayout()
+  pageB:onVisibilityChange(true)   -- the window is hidden: nothing to judge yet
+  flush()
+  show(pw)
+  local rows, button = findNode(pw, 'rows'), findNode(pw, 'resetButton')
+  eq(rows.y + rows.h <= button.y, true, 'hidden page: shown again on the second page, its rows above its button (' ..
+    (rows.y + rows.h) .. ' / ' .. button.y .. ')')
+  eq(pw.y + pw.h <= 540 and pw.y >= 0, true, 'hidden page: whole on the screen (' .. pw.y .. '..' .. (pw.y + pw.h) .. ')')
+  eq(#cutWidgets(pw), 0, 'hidden page: nothing under the bottom edge')
+  -- back to the first page while hidden: the second fit stays (nothing new meets), the window stays whole
+  hide(pw)
+  pageB.visible, pageA.visible = false, true
+  pw:relayout()
+  show(pw)
+  eq(pw.y + pw.h <= 540 and pw.y >= 0, true, 'hidden page: back on the first page, whole on the screen')
+end
+
+-- the same with the real Loot window: opened on Filter, closed, opened on Alerts (the tour's Drop Feed still)
+do
+  local lspec = specOf('lootFilterWindow')
+  eq(lspec ~= nil, true, 'the Loot window is walked')
+  setup(960, 540, true)
+  local lw = newWindow(lspec)
+  show(lw)
+  hide(lw)
+  local filter, alerts = findNode(lw, 'filterPage'), findNode(lw, 'alertsPage')
+  eq(filter ~= nil and alerts ~= nil, true, 'Loot: Filter and Alerts pages found')
+  filter.visible, alerts.visible = false, true
+  lw:relayout()
+  alerts:onVisibilityChange(true)
+  flush()
+  show(lw)
+  local vol, mute = findNode(lw, 'volumeCombo'), findNode(lw, 'muteCheck')
+  local rs, rt = findNode(lw, 'resetSessionButton'), findNode(lw, 'resetTotalButton')
+  local low = math.max(vol.y + vol.h, mute.y + mute.h)
+  eq(rs.y >= low and rt.y >= low, true, 'Loot on Alerts: the Reset buttons under the Volume row (' .. low .. ' / ' .. rs.y .. ', ' .. rt.y .. ')')
+  eq(rs.y + rs.h <= lw.y + lw.h and rt.y + rt.h <= lw.y + lw.h, true, "Loot on Alerts: the Reset buttons inside the window (" .. (rs.y + rs.h) .. " / " .. lw.y .. ".." .. (lw.y + lw.h) .. ") " .. tostring(lw.chaosFitWhy) .. " h " .. lw.h)
+  eq(lw.y >= 0 and lw.y + lw.h <= 540, true, 'Loot on Alerts: whole on the screen (' .. lw.y .. '..' .. (lw.y + lw.h) .. ')')
+  eq(#cutWidgets(lw), 0, 'Loot on Alerts: nothing under the bottom edge (' .. table.concat(cutWidgets(lw), ',') .. ')')
+  hide(lw)
+end
+
 -- the Crafting window as an example (UI revamp batch 7): 960x600 centred in a 1280x720 screen below the bar (no HUD)
 hudOn = false
 setup(1280, 720, false)
@@ -742,10 +926,44 @@ local first = newWindow({ id = 'firstWindow', width = 400, height = 300, anchors
 show(first)
 eq(first.raised, 1, 'a window that opens is raised')
 
+-- the toasts (game_chaosnotify, chaosTopLayer on the root) stay above a window that shows or takes the focus (UI tour
+-- 2026-12-10, third review: the "New Adventurer" toast half behind the Spellbook)
+do
+  local tick = 0
+  local function stamp(wd) local base = wd.raise function wd:raise() tick = tick + 1 self.raisedAt = tick if base then base(self) end end end
+  local toast = setmetatable({ id = 'notificationPanel', class = 'UIWidget', x = 900, y = 60, w = 300, h = 110, visible = true,
+    parent = root, chaosTopLayer = true }, Widget)
+  root.children[#root.children + 1] = toast
+  stamp(toast)
+  local book = newWindow({ id = 'spellbookProbe', width = 640, height = 480, anchors = { centerIn = true } })
+  stamp(book)
+  show(book)
+  eq(book.raisedAt ~= nil and toast.raisedAt ~= nil and toast.raisedAt > book.raisedAt, true, 'a toast stays above a window that opens')
+  book.raisedAt, toast.raisedAt = nil, nil
+  book:raise()                    -- the engine's UIWindow raises a window that takes the focus
+  if book.onFocusChange then book:onFocusChange(true) end
+  eq(toast.raisedAt ~= nil and toast.raisedAt > book.raisedAt, true, 'a toast stays above a window that takes the focus')
+  local hiddenToast = toast
+  hiddenToast.visible = false
+  hiddenToast.raisedAt = nil
+  raiseTopLayer()
+  eq(hiddenToast.raisedAt, nil, 'a hidden toast is left alone')
+  hide(book)
+  for i, c in ipairs(root.children) do if c == toast then table.remove(root.children, i) break end end
+end
+
 -- the HUD that is anchored to the top left on purpose is left alone
 local perf = newWindow({ id = 'chaosPerfWindow', width = 300, height = 200, anchors = { top = true, left = true } })
 show(perf)
 eq(perf.x == 0 and perf.y == 0, true, 'the perf window keeps its corner')
+-- its corner is under the character plate (12,12 248 x 84) and the buff row under it (to y 128): at margin-top 60 it
+-- covered the plate's mana bar at both sizes (UI tour 2026-12-10, third review)
+do
+  local text = readFile(MOD .. 'client_chaos_perf/perf.otui') or ''
+  local block = text:match('ChaosPerfWindow < ChaosKitWindow\n(.-)\n\n') or ''
+  local top = tonumber(block:match('\n  margin%-top: (%d+)'))
+  eq(top ~= nil and top >= 12 + 84 + 32, true, 'the perf window opens under the plate and its buffs (margin-top ' .. tostring(top) .. ')')
+end
 
 -- ---------------------------------------------------------------- the fit rule on one window, step by step
 hudOn = true
@@ -756,8 +974,11 @@ local bossSpec = specOf('bossSpawnsWindow')
 setup(960, 540, true)
 local boss = newWindow(bossSpec)
 show(boss)
-eq(boss.h, 540 - BAR_H - 2 * WindowFitLogic.MARGIN, 'Boss Spawns: under the bar at 960 x 540')
+-- 700 wide: no room beside the plate, and the room between the plate and the hotbar is a phone's: from under the plate
+-- to the screen's bottom (over the hotbar, not the plate's bars; UI tour 2026-12-10, third review)
+eq(boss.h, 540 - (12 + 84) - 2 * WindowFitLogic.MARGIN, 'Boss Spawns: under the plate at 960 x 540')
 eq(boss.y >= BAR_H, true, 'Boss Spawns: below the menu bar')
+eq(overlapOf(boss:getRect(), hudPortrait:getRect()), 0, 'Boss Spawns: clear of the plate at 960 x 540 (' .. boss.y .. ')')
 local function child(w, id)
   local found
   local function walk(n) for _, c in ipairs(n.children) do if c.id == id then found = found or c end walk(c) end end
@@ -889,6 +1110,28 @@ for _, id in ipairs({ 'wardrobeWindow', 'craftingWindow', 'chaosMarketWindow', '
     if r.width <= minimap.x - 2 * C.GAP then
       eq(overlapOf(r, minimap:getRect()), 0, id .. ": clear of the minimap at 1280 x 720 (" .. r.x .. "," .. r.y .. " " .. r.width .. "x" .. r.height .. " placed " .. tostring(w.chaosPlaced) .. ")")
     end
+    hide(w)
+  end
+end
+
+-- the third review of the UI tour (2026-12-10) at 960 x 540: the Deck of Cards started at y 5 over the whole plate, the
+-- Tower at y 0; a wide window too tall for the room between the plate and the hotbar is made as low as the room under
+-- the plate and opens there, over the hotbar (F.PLATE_MIN), not over the plate's bars
+-- PLATE_960_NO: the Tower's inner layout is being redone in its own module; its fixed rows (the season panel down to
+-- nextRewardLabel) cannot give the rows yet, so it keeps the room under the bar (its title in view). The entry goes
+-- when it fits.
+local PLATE_960_NO = { infinityTowerWindow = true }
+for _, id in ipairs({ 'cardDeckWindow', 'infinityTowerWindow', 'rewardsWindow', 'wardrobeWindow', 'bossSpawnsWindow' }) do
+  local spec = specOf(id)
+  eq(spec ~= nil, true, id .. ' is a hub window')
+  if spec then
+    local w = check(spec, 960, 540, true)
+    local r = w:getRect()
+    eq(r.y >= BAR_H, true, id .. ': its title under the menu bar at 960 x 540 (it started at y 0 / 5 over the plate)')
+    if PLATE_960_NO[id] then
+      eq(r.height < 540 - 2 * WindowFitLogic.MARGIN, true, id .. ': made lower at 960 x 540')
+    else eq(overlapOf(r, hudPortrait:getRect()), 0, id .. ': clear of the plate at 960 x 540 (' .. r.x .. ',' .. r.y .. ' ' .. r.width .. 'x' .. r.height .. ' ' .. tostring(w.chaosFitTried and w.chaosFitTried[436]) .. ')') end
+    eq(r.y >= 0 and r.y + r.height <= 540, true, id .. ': whole on the screen at 960 x 540')
     hide(w)
   end
 end

@@ -936,8 +936,17 @@ function init()
     if margin ~= bench.itemSep:getMarginTop() then bench.itemSep:setMarginTop(margin) end
   end
   connect(bench.itemSlots, { onGeometryChange = placeSeparator })
+  -- the left column by the page height (CraftingForgeView.salvageColumn): Recent crafts keeps its room on a low window
+  local function fitColumn()
+    if not bench or not CraftingForgeView or not CraftingForgeView.salvageColumn then return end
+    local item, gear = CraftingForgeView.salvageColumn(bench:getHeight(), bench.resultLabel:getHeight())
+    if bench.itemPanel:getHeight() ~= item then bench.itemPanel:setHeight(item) end
+    if bench.gearFrame:getHeight() ~= gear then bench.gearFrame:setHeight(gear) end
+  end
+  connect(bench, { onGeometryChange = fitColumn })
   connect(bench.resultLabel, { onGeometryChange = function(self)
     if self:getWidth() ~= self.fitWidth then fitResult() end
+    fitColumn()
   end })
   if CraftingForge and CraftingForge.init then CraftingForge.init() end -- the Forge page (forge.lua)
   initGuide() -- the Guide page (craftguide.lua)

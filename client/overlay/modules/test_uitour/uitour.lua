@@ -127,6 +127,13 @@ local function still(view, name, extra)
   hideCards()
   stills = stills + 1
   log(L.stillLine(view, name, extra))
+  -- the passive tree builds its widgets over frames: what was built when the picture was taken (UI tour 2026-12-10, fifth
+  -- review: the first desktop picture showed an empty canvas)
+  if name == 'game_passivetree' then
+    local m = modules and modules.game_passivetree
+    local ok, st = pcall(function() return m.getTreeStats() end)
+    if ok and type(st) == 'table' then log(L.treeLine(view, st)) end
+  end
 end
 
 -- each view in turn: fn(view, done) for every view of cfg, then after()
@@ -317,6 +324,23 @@ local function start()
   end)
 end
 
+-- a Lua destroy of a widget that is already gone logs the Lua caller (the engine's "attempt to destroy widget two times"
+-- names only an id like widget16074; seen at every tour's exit, 2026-12-10). Only while the tour is armed; kept to the
+-- end of the process on purpose: the second destroy comes from a module that unloads after this one.
+function T.watchDestroy()
+  if type(UIWidget) ~= 'table' or type(UIWidget.destroy) ~= 'function' or T.rawDestroy then return end
+  T.rawDestroy = UIWidget.destroy
+  UIWidget.destroy = function(self, ...)
+    local ok, dead = pcall(function() return self:isDestroyed() end)
+    if ok and dead then
+      local id = '?'
+      pcall(function() id = tostring(self:getId()) end)
+      g_logger.warning(L.destroyLine(id, debug.traceback('', 2)))
+    end
+    return T.rawDestroy(self, ...)
+  end
+end
+
 function T.init()
   local err
   cfg, err = L.parseEnv(os.getenv)
@@ -327,6 +351,7 @@ function T.init()
   local names = {}
   for _, v in ipairs(cfg.views) do names[#names + 1] = ('%s %dx%d'):format(v.id, v.width, v.height) end
   log('armed, views ' .. table.concat(names, ', '))
+  T.watchDestroy()
   later(L.WATCHDOG_MS, function() T.finish('watchdog') end)
   later(L.START_MS, start)
 end

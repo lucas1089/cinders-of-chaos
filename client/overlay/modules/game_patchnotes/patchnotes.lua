@@ -85,7 +85,12 @@ local function otherWindowOpen()
     local mine = window
     while mine and mine:getParent() and mine:getParent() ~= rootWidget do mine = mine:getParent() end
     for _, w in ipairs(rootWidget:getChildren()) do
-      if w ~= mine and w:isVisible() and w.getClassName and w:getClassName() == 'UIWindow' then return true end
+      if V.blocksAuto(w, true, mine) then return true end
+    end
+    local gi = modules and modules.game_interface
+    local gameRoot = gi and gi.getRootPanel and gi.getRootPanel()
+    for _, w in ipairs(gameRoot and gameRoot:getChildren() or {}) do
+      if V.blocksAuto(w, false, mine) then return true end
     end
     return false
   end)

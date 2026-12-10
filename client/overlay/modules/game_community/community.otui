@@ -194,7 +194,7 @@ ChaosKitMainWindow
     anchors.top: goalText.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 10
+    margin-top: 6
     height: 24
     phantom: true
 
@@ -213,7 +213,7 @@ ChaosKitMainWindow
     anchors.top: barArea.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 10
+    margin-top: 6
     height: 58
     layout:
       type: horizontalBox
@@ -226,9 +226,11 @@ ChaosKitMainWindow
     anchors.top: stagePanel.bottom
     anchors.left: parent.left
     anchors.right: parent.horizontalCenter
-    margin-top: 10
+    margin-top: 6
     margin-right: 5
-    height: 196
+    // 212: the reward lines (bottom) clear the six source rows and the frame's foot; the 16 px come from the gaps
+    // above (10 -> 6 each), so the week list keeps its two rows (UI tour 2026-12-10: the text sat on the panel bottom)
+    height: 212
     padding: 8
     $mobile:
       margin-top: 4
@@ -317,7 +319,7 @@ ChaosKitMainWindow
     id: weekTitle
     anchors.top: mineFrame.bottom
     anchors.left: parent.left
-    margin-top: 10
+    margin-top: 6
     text-auto-resize: true
     color: #e3c04f
 

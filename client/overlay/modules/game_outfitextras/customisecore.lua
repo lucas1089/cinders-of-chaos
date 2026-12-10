@@ -636,6 +636,32 @@ end
 -- The window's height for a screen: the style height when it fits, else the free height below the menu bar
 -- less a margin, never below the phone height. want = style height, rootH = root height, barBottom = the
 -- bottom of the menu bar or nil.
+-- The preview goes compact (its boxes in one row) when the window is taller than the room between the character plate
+-- and the hotbar: client_chaos_screenfit opens it there, made lower, and the full preview did not fit that height, so
+-- it took the room under the menu bar over the plate (UI tour 2026-12-10, third review: the Outfit tab at y 55 over the
+-- mana bar). want = the window height, plateBottom / hotbarTop = the HUD edges or nil (no such piece: false).
+function C.compactUnderPlate(want, plateBottom, hotbarTop)
+  want, plateBottom, hotbarTop = tonumber(want), tonumber(plateBottom), tonumber(hotbarTop)
+  if not (want and plateBottom and hotbarTop) or want ~= want or hotbarTop <= plateBottom then return false end
+  return want > hotbarTop - plateBottom - 2 * C.FIT_MARGIN
+end
+
+-- the left column of the Wardrobe: the look preview over the Outfit tools (outfitextras.otui lookScroll). The preview
+-- takes what the tools leave, never under PREVIEW_MIN (the full controls of the preview, 106, and a stage of 94); a
+-- column too short for both scrolls (at 960x540 the tools sat below the window, UI tour 2026-12-10). colH the column's
+-- height, toolsH the tools' height (0 on the other tabs: the preview fills the column), gap the space between them.
+-- Returns the preview's height and whether the column scrolls; nil for a column not laid out yet.
+C.PREVIEW_MIN = 200
+function C.columnFit(colH, toolsH, gap, min)
+  colH, toolsH, gap, min = tonumber(colH), tonumber(toolsH) or 0, tonumber(gap) or 0, tonumber(min) or C.PREVIEW_MIN
+  if not colH or colH ~= colH or colH <= 0 then return nil end
+  colH = math.floor(colH)
+  if toolsH <= 0 then return colH, false end
+  local avail = math.floor(colH - toolsH - gap)
+  if avail >= min then return avail, false end
+  return math.floor(min), true
+end
+
 C.FIT_MARGIN, C.FIT_MIN = 8, 520
 function C.fitHeight(want, rootH, barBottom)
   want = tonumber(want)

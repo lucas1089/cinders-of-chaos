@@ -675,4 +675,26 @@ function V.lines(ctx)
   return out
 end
 
+-- ---------------------------------------------------------------- the Salvage page's left column
+-- The bench panel, the backpack gear frame and Recent crafts share the page height (crafting.otui ids itemPanel,
+-- gearFrame, historyPanel). A desktop window of 960 x 540 never takes the $mobile rules and client_chaos_screenfit
+-- makes the window lower, so the fixed 220 + 128 left Recent crafts no room: its title sat on the window's foot
+-- (UI tour 2026-12-10). The column takes the first pair (bench, gear) that leaves Recent crafts HISTORY_MIN.
+-- FIXED: gear label 8 + 16, gear frame margin 4, history title 8 + 16, history margins 4 + 8 (resultLabel apart).
+V.SALVAGE_FIXED = 64
+V.SALVAGE_HISTORY_MIN = 56
+V.SALVAGE_STEPS = { { 220, 128 }, { 220, 92 }, { 168, 92 }, { 168, 52 }, { 140, 52 } }
+
+-- pageH the Salvage page's height, resultH the result line's height under the column -> bench, gear heights
+function V.salvageColumn(pageH, resultH)
+  local steps = V.SALVAGE_STEPS
+  pageH, resultH = tonumber(pageH), tonumber(resultH) or 22
+  if not pageH or pageH ~= pageH or pageH <= 0 then return steps[1][1], steps[1][2] end
+  local room = pageH - V.SALVAGE_FIXED - resultH - V.SALVAGE_HISTORY_MIN
+  for _, s in ipairs(steps) do
+    if s[1] + s[2] <= room then return s[1], s[2] end
+  end
+  return steps[#steps][1], steps[#steps][2]
+end
+
 return V

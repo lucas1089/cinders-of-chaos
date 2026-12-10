@@ -247,108 +247,125 @@ ChaosKitMainWindow
     $mobile:
       margin-top: 4
 
-    // the shared look preview (game_lookpreview): the edited look on the Outfit tab, the row under the mouse elsewhere
-    UIWidget
-      id: previewHost
+    // the column scrolls when the preview (at least CustomiseCore.PREVIEW_MIN) and the Outfit tools are taller than
+    // it: at 960x540 the toggles, the colours and the addons sat below the window (UI tour 2026-12-10). The heights are
+    // set by outfitextras.lua fitColumn (CustomiseCore.columnFit); the bar shows only while the column overflows.
+    ChaosKitScrollBar
+      id: lookScrollBar
+      anchors.top: parent.top
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      step: 24
+      visible: false
+
+    ScrollablePanel
+      id: lookScroll
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
-      anchors.bottom: outfitTools.top
-      margin-bottom: 6
-
-    // the pet stands in the lower left corner of the preview stage (the shared panel draws the character only)
-    UICreature
-      id: petView
-      anchors.left: previewHost.left
-      anchors.bottom: previewHost.bottom
-      margin-left: 14
-      margin-bottom: 124
-      size: 56 56
-      phantom: true
-      visible: false
-
-    // the Outfit tab's tools under the preview: the layer boxes, the colour palette and the addon boxes
-    UIWidget
-      id: outfitTools
-      anchors.left: parent.left
-      anchors.right: parent.right
       anchors.bottom: parent.bottom
-      height: 244
-      $mobile:
-        height: 254
+      vertical-scrollbar: lookScrollBar
+      auto-focus: none
+      layout:
+        type: verticalBox
 
+      // the shared look preview (game_lookpreview): the edited look on the Outfit tab, the row under the mouse elsewhere
       UIWidget
-        id: layers
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 72
-        layout:
-          type: grid
-          cell-size: 98 24
-          cell-spacing: 0
-          flow: true
-        $mobile:
-          height: 96
+        id: previewHost
+        height: 200
+        margin-bottom: 6
 
-      ChaosKitPanel
-        id: colors
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        height: 166
-        padding: 6
+        // the pet stands in the lower left corner of the preview stage (the shared panel draws the character only;
+        // raised over it once the panel is made)
+        UICreature
+          id: petView
+          anchors.left: parent.left
+          anchors.bottom: parent.bottom
+          margin-left: 14
+          margin-bottom: 124
+          size: 56 56
+          phantom: true
+          visible: false
+
+      // the Outfit tab's tools under the preview: the layer boxes, the colour palette and the addon boxes
+      UIWidget
+        id: outfitTools
+        height: 244
         $mobile:
-          height: 152
+          height: 254
 
         UIWidget
-          id: colorTabs
+          id: layers
           anchors.top: parent.top
           anchors.left: parent.left
           anchors.right: parent.right
-          height: 24
-          layout:
-            type: horizontalBox
-            spacing: 2
-          $mobile:
-            height: 32
-
-        UIWidget
-          id: palette
-          anchors.top: colorTabs.bottom
-          anchors.horizontalCenter: parent.horizontalCenter
-          margin-top: 4
-          width: 266
-          height: 98
+          height: 72
           layout:
             type: grid
-            cell-size: 14 14
+            cell-size: 96 24
             cell-spacing: 0
             flow: true
+          $mobile:
+            height: 96
 
-        UIWidget
-          id: addons
+        ChaosKitPanel
+          id: colors
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.bottom: parent.bottom
-          height: 24
+          height: 166
+          padding: 6
           $mobile:
-            height: 32
+            height: 152
 
-          ChaosKitCheckBox
-            id: addon1
+          UIWidget
+            id: colorTabs
+            anchors.top: parent.top
             anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            width: 110
-            !text: tr('Addon 1')
+            anchors.right: parent.right
+            height: 24
+            layout:
+              type: horizontalBox
+              spacing: 2
+            $mobile:
+              height: 32
 
-          ChaosKitCheckBox
-            id: addon2
-            anchors.left: addon1.right
-            anchors.verticalCenter: parent.verticalCenter
-            margin-left: 12
-            width: 110
-            !text: tr('Addon 2')
+          UIWidget
+            id: palette
+            anchors.top: colorTabs.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            margin-top: 4
+            width: 266
+            height: 98
+            layout:
+              type: grid
+              cell-size: 14 14
+              cell-spacing: 0
+              flow: true
+
+          UIWidget
+            id: addons
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 24
+            $mobile:
+              height: 32
+
+            ChaosKitCheckBox
+              id: addon1
+              anchors.left: parent.left
+              anchors.verticalCenter: parent.verticalCenter
+              width: 110
+              !text: tr('Addon 1')
+
+            ChaosKitCheckBox
+              id: addon2
+              anchors.left: addon1.right
+              anchors.verticalCenter: parent.verticalCenter
+              margin-left: 12
+              width: 110
+              !text: tr('Addon 2')
 
   // ---------------------------------------------------------------- the Outfit page (game_outfitextras)
   WardrobePage

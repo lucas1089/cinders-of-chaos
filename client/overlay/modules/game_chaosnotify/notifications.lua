@@ -530,10 +530,15 @@ local function createCompactNotification(data, isPinned)
     end
     
     -- Criar painel principal da notificação
-    local notification = g_ui.createWidget('ChaosNotifyToast', gameRootPanel)
+    -- the toast lives on the root widget, above the windows (UI tour 2026-12-10: a toast in the game panel stayed behind
+    -- every window, the "New Adventurer" toast half hidden by the Spellbook); client_chaos_screenfit raises the widgets
+    -- marked chaosTopLayer again after it raises a window
+    local layer = ChaosNotifyView.toastParent(g_ui.getRootWidget(), gameRootPanel)
+    local notification = g_ui.createWidget('ChaosNotifyToast', layer)
     if not notification then
         return nil
     end
+    notification.chaosTopLayer = true
     
     -- Variáveis de controle de pause
     local isPaused = false

@@ -84,6 +84,7 @@ end
 
 -- the dock calls this when the width it covers changes (it widens for a window after the card opened)
 local placeBeside, cardTarget -- the card's placing beside a window, the window it explains
+local moving, rePlacing = false, false -- the card moving its window (makeRoom); a re-place waiting on the next frame
 function reposition()
   if alive(window) and window:isVisible() then
     pcall(place)
@@ -98,12 +99,20 @@ local cardTitle = nil      -- the card's own title (the window's title bar takes
 -- the Next Goals tracker and the chat of the game screen (UI tour 2026-12-10: the card stood over the minimap, over Next
 -- Goals and the chat, and the panels of the game screen drew over it)
 local HUD_EXTRA = { { id = 'goalsTracker', weight = 2 }, { id = 'gameBottomPanel', weight = 2 } }
-local function hudRects()
+local function hudRects(core)
   local m = rawget(_G, 'modules') and modules.client_chaos_screenfit
   local fn = m and m.hudRects
   if type(fn) ~= 'function' then return {} end
-  local ok, list = pcall(fn, HUD_EXTRA)
+  local ok, list = pcall(fn, not core and HUD_EXTRA or nil)
   return ok and type(list) == 'table' and list or {}
+end
+
+-- client_chaos_screenfit's top layer (the toasts) back over the card after it is raised
+local function raiseCard()
+  window:raise()
+  local m = rawget(_G, 'modules') and modules.client_chaos_screenfit
+  local fn = m and m.raiseTopLayer
+  if type(fn) == 'function' then pcall(fn) end
 end
 
 local function dockCover()
@@ -150,7 +159,19 @@ placeBeside = function(target)
   local beside = alive(target) and okv and shown and target ~= window
   cardTarget = beside and target or nil
   if beside then
-    local p = H.cardPlace(target:getRect(), naturalWidth, naturalHeight, pr, dockCover(), hudRects())
+    local cover, hud = dockCover(), hudRects()
+    local p = H.cardPlace(target:getRect(), naturalWidth, naturalHeight, pr, cover, hud)
+    -- no free side (the card would lie on the window, third review 2026-12-10: Rewards, Dungeons, Item Finder): the
+    -- window moved sideways the least so the card stands beside it, never one the player placed (chaosMoved)
+    if p and (p.mode == 'corner' or p.mode == 'hud') and not target.chaosMoved then
+      local room = H.makeRoom(target:getRect(), naturalWidth, naturalHeight, pr, cover, hud, hudRects(true))
+      if room then
+        moving = true
+        pcall(function() target:breakAnchors(); target:setPosition({ x = room.x, y = room.y }) end)
+        moving = false
+        p = room.card
+      end
+    end
     if p then
       window:breakAnchors()
       if window:getWidth() ~= p.width then window:setWidth(p.width) end
@@ -168,8 +189,19 @@ placeBeside = function(target)
         connect(target, { onFocusChange = function(self, focused)
           if focused and cardTarget == self and alive(window) and window:isVisible() then
             local later = rawget(_G, 'addEvent')
-            if later then later(function() if alive(window) then window:raise() end end) else window:raise() end
+            if later then later(function() if alive(window) then raiseCard() end end) else raiseCard() end
           end
+        end,
+        -- the window moved or resized (dragged, a tab changed its size, screenfit lowered it): the card placed again
+        onGeometryChange = function(self)
+          if moving or rePlacing or cardTarget ~= self or not (alive(window) and window:isVisible()) then return end
+          rePlacing = true
+          local later = rawget(_G, 'addEvent')
+          local function again()
+            rePlacing = false
+            if cardTarget == self and alive(window) and window:isVisible() then pcall(placeBeside, self) end
+          end
+          if later then later(again) else again() end
         end })
       end
       return
@@ -203,15 +235,17 @@ local function draw(card, target)
     text:setText(r.text)
   end
   window:show()
+  -- whole at once: the fade of client_chaos_uifade left it see-through (passive tree, third review 2026-12-10)
+  if window.setOpacity then window:setOpacity(1) end
   pcall(place)
   local ok, err = pcall(placeBeside, target)
   if not ok then g_logger.warning('[howitworks] place: ' .. tostring(err)) end
   -- in front of every window, the one it explains too (the card stood behind it, UI tour 2026-12-10); once more after
   -- the event that opened it, which may raise the window it explains
-  window:raise()
+  raiseCard()
   window:focus()
   local later = rawget(_G, 'addEvent')
-  if later then later(function() if alive(window) and window:isVisible() then window:raise() end end) end
+  if later then later(function() if alive(window) and window:isVisible() then raiseCard() end end) end
 end
 
 local function showCard(card, target)
@@ -442,6 +476,8 @@ function init()
   local ok, ui = pcall(g_ui.displayUI, 'howitworks')
   if ok and ui then
     window = ui
+    -- client_chaos_uifade: the card shows whole at once, never half faded (it was see-through over the passive tree)
+    window.chaosNoFade = true
     window:hide()
     local box = window:getChildById('autoBox')
     if box then

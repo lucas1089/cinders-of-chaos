@@ -64,7 +64,7 @@ SupportPip < UIWidget
 SupportSocket < ChaosKitCard
   height: 64
   phantom: false
-  padding: 4
+  padding: 3
 
   $mobile:
     height: 56
@@ -94,23 +94,25 @@ SupportSocket < ChaosKitCard
     color: #f0e4d0
     phantom: true
 
-  // three lines; spellsupports.lua shortens a longer text (full text in the row tooltip)
+  // three lines; spellsupports.lua shortens a longer text (full text in the row tooltip). Three lines of this font
+  // are 42 px (a 16 px glyph and two 13 px lines), two 29: at 40 / 28 the fit test kept one line less and cut the
+  // empty socket's hint at "or drag a..." (UI tour 2026-12-10)
   UILabel
     id: text
     anchors.left: name.left
     anchors.top: name.bottom
     anchors.right: buttons.left
-    margin-top: 2
     margin-right: 8
     text-align: topleft
     text-wrap: true
-    height: 40
+    height: 42
     font: verdana-11px-rounded
     color: #9b8c77
     phantom: true
 
     $mobile:
-      height: 28
+      margin-top: 2
+      height: 30
 
   // stacked on a desktop; side by side on a phone, so both stay 32 high inside the 56 px socket
   UIWidget

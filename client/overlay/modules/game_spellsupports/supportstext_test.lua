@@ -77,9 +77,38 @@ do
     local header = 16 + 2 + l.info + l.freeTop + l.free + 4 + 1 + 4
     eq(header + 3 * l.socket + 8 + 8 <= l.details, true, name .. ': three sockets fit the details panel')
     eq(l.buttons[2] <= l.socket - 4, true, name .. ': the buttons fit inside a socket')
-    eq(16 + 2 + l.text <= l.socket - 8 + 2, true, name .. ': the socket text fits')
+    -- the name (16), the text (2 apart on the short layout) inside the socket's padding
+    eq(16 + (name == 'short' and 2 or 0) + l.text <= l.socket - 2 * T.SOCKET_PAD, true, name .. ': the socket text fits')
+    eq(T.textLines(l.text), name == 'short' and 2 or 3, name .. ': the socket text holds its whole lines')
   end
   eq(L.short.window <= 476, true, 'short fits 960 x 540')
+  eq(T.textLines(40), 2, 'a 40 px box holds two lines of this font, not three')
+  eq(T.textLines(42), 3, 'three lines need 42 px')
+  eq(T.textLines(28), 1, 'a 28 px box holds one line')
+end
+
+-- the locked third socket (UI tour 2026-12-10, sixth review: cut at "Needs level..." in the short layout): whole in the
+-- lines of the short layout's text box, in English and pt-BR, also with a four-digit level and many orbs
+do
+  local function lines(s) return select(2, T.wrap(s, T.TEXT_CHARS):gsub('\n', '')) + 1 end
+  local most = T.textLines(T.LAYOUTS.short.text)
+  eq(most, 2, 'the short socket text holds two lines')
+  local pt = dofile(here .. '/../client_chaos_locale/pt_br.lua')
+  for _, lang in ipairs({ 'en', 'pt-BR' }) do
+    if lang == 'pt-BR' then
+      _G.tr = function(k, ...) return string.format(pt[k] or k, ...) end
+    end
+    for _, c in ipairs({ { 200, 2, 0 }, { 1500, 2, 99 }, { 80, 1, 3 } }) do
+      local text = T.lockedText(c[1], c[2], c[3])
+      eq(lines(text) <= most, true, lang .. ': the locked socket whole in ' .. most .. ' lines: ' .. T.wrap(text, T.TEXT_CHARS))
+      eq(text:find(tostring(c[1]), 1, true) ~= nil, true, lang .. ': the level shows: ' .. text)
+      eq(text:find(tostring(c[2]), 1, true) ~= nil and text:find(tostring(c[3]), 1, true) ~= nil, true, lang .. ': the orbs show')
+    end
+    eq(pt['Needs level %d and %d Orbs of Sockets (you have %d).'] ~= nil, true, 'pt-BR has the locked socket text')
+  end
+  _G.tr = nil
+  -- the old sentence did not fit (the regression this guards)
+  eq(lines('Opens with 2 Orbs of Sockets (you have 0). Needs level 200.') > most, true, 'the old sentence took a line more')
 end
 
 print(string.format('supportstext_test: %d checks, %d failed', n, fails))

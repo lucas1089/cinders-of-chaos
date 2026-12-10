@@ -172,6 +172,12 @@ function V.preview(p)
   return { 'Put items in the cube.' }, V.DIM
 end
 
+-- the Combine button is lit only when the cube holds items and the server's last preview of them said ready (UI tour
+-- 2026-12-10: it was lit over an empty cube). `p` the preview of the slots as they are now, nil while none came back.
+function V.canCombine(slots, p)
+  return type(slots) == 'table' and #slots > 0 and type(p) == 'table' and p.ok == true
+end
+
 -- the essence table of the info message: one line per tier
 function V.tierLines(info)
   local out = {}

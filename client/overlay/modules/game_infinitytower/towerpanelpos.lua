@@ -107,3 +107,26 @@ function M.widths(buttonTextW, boxTextW, leaveTextW)
   local panel = math.max(M.MIN_WIDTH, M.EDGE + (leave > 0 and leave + M.EDGE or 0) + button + M.EDGE + box + M.EDGE)
   return panel, box, leave
 end
+
+-- the description box of the window shows whole lines only: the largest height of whole text lines (pitch px each)
+-- that fits the room, never under one line. A box cut between lines showed half a line at its foot (UI tour,
+-- both views). No pitch: the room as it is.
+function M.wholeLines(room, pitch)
+  room, pitch = num(room), num(pitch)
+  if not room or room <= 0 then return 0 end
+  room = math.floor(room)
+  if not pitch or pitch < 1 then return room end
+  pitch = math.floor(pitch)
+  return math.max(pitch, math.floor(room / pitch) * pitch)
+end
+
+-- the pitch of the wrapped text: the height of two lines less one (h1 the text height of one line, h2 of two). The
+-- height of one line alone is the font's glyph height (16 for verdana-11px-rounded) and leaves out its line spacing
+-- (-3): a 16 px pitch on 13 px lines left the box cut in the middle of a line at 960x540 (UI tour 2026-12-10). A bad
+-- second measure: one line's height.
+function M.linePitch(h1, h2)
+  h1, h2 = num(h1), num(h2)
+  if h1 and h2 and h2 > h1 then return math.floor(h2 - h1) end
+  if h1 and h1 > 0 then return math.floor(h1) end
+  return nil
+end

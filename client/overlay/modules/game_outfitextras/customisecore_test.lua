@@ -443,6 +443,21 @@ do
 end
 
 -- V37: the window fits the free height below the menu bar
+-- the Wardrobe's left column: the preview over the tools, a scroll when both do not fit (UI tour 2026-12-10)
+local hostH, scrolls = C.columnFit(462, 244, 6)
+eq(hostH, 212, 'column 462 (1280x720): the preview takes what the tools leave')
+eq(scrolls, false, 'column 462: no scroll')
+hostH, scrolls = C.columnFit(340, 244, 6)
+eq(hostH, C.PREVIEW_MIN, 'column 340 (960x540): the preview keeps its minimum')
+eq(scrolls, true, 'column 340: the column scrolls to the tools')
+hostH, scrolls = C.columnFit(340, 0, 0)
+eq(hostH, 340, 'another tab: the preview fills the column')
+eq(scrolls, false, 'another tab: no scroll')
+eq(C.columnFit(450, 244, 6), 200, 'exact fit at the minimum')
+eq(C.columnFit(0, 244, 6), nil, 'a column not laid out yet')
+eq(C.columnFit('340.6', '244', '6'), 200, 'strings and a fraction')
+eq(C.PREVIEW_MIN >= 106 + 80, true, 'the minimum holds the full controls and a stage')
+
 eq(C.fitHeight(690, 1080, 50), 690, 'fit: 1080 keeps the style height')
 eq(C.fitHeight(690, 720, 50), 654, 'fit: 720 under a 50 px bar shrinks to the free height less margins')
 eq(C.fitHeight(690, 720, nil), 690, 'fit: 720 with no bar fits (704 free)')
@@ -450,6 +465,13 @@ eq(C.fitHeight(690, 500, 50), 520, 'fit: never below the phone height')
 eq(C.fitHeight(690, 720, 900), 690, 'fit: a bar below the root is ignored')
 eq(C.fitHeight(690, nil, 50), 690, 'fit: no root keeps the style height')
 eq(C.fitHeight(nil, 720, 50), nil, 'fit: no style height')
+-- third review 2026-12-10: the Outfit tab took the room under the bar over the plate at 1280 x 720
+eq(C.compactUnderPlate(640, 96, 595), true, 'compact: 640 is taller than the 483 between the plate and the hotbar')
+eq(C.compactUnderPlate(460, 96, 595), false, 'compact: a window that fits under the plate keeps its preview')
+eq(C.compactUnderPlate(640, nil, 595), false, 'compact: no plate shown, nothing to keep clear of')
+eq(C.compactUnderPlate(640, 96, nil), false, 'compact: no hotbar shown')
+eq(C.compactUnderPlate(640, 600, 500), false, 'compact: a hotbar above the plate is nonsense')
+eq(C.compactUnderPlate('x', 96, 595), false, 'compact: no height')
 
 if fails > 0 then print(fails .. ' of ' .. checks .. ' checks FAILED'); os.exit(1) end
 print('customise tests OK (' .. checks .. ' checks)')

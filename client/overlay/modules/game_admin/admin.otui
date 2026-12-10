@@ -2,7 +2,10 @@
 // (and Escape) instead of the bottom Close; categories and actions are kit rows (the chosen one is the row's on
 // state), Run is the one primary action. Every hex is a token of client/tools/gen_ui_kit.py.
 
+// rail entry: not focusable, the open page is $checked / $on (a focusable last entry kept a second
+// outline, UI tour 2026-12-10; gen_ui_kit_test.py test_rail_not_focusable)
 AdminCategoryButton < ChaosKitRow
+  focusable: false
   margin-bottom: 2
   height: 26
   $on:

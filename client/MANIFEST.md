@@ -7300,6 +7300,89 @@ of the plate and hotbar and, when they can, the minimap; Boss Spawns under the p
 the stills' cases at both sizes and a sweep of sizes and places), `howitworks_test.lua` (corner card, a row's "?", the HUD
 asked of screenfit, full size beside), `game_chaoshud/lagspot_test.lua`.
 
+**Fourth review of the UI tour** (2026-12-10, the third review's stills again). Checked by the tests only: no built client
+binary was at hand for a real run.
+- **How it works card over its window** (Rewards, Dungeons, Item Finder at 1280 x 720). Those windows are 795, 938 and
+  817 wide: 212, 172 and 198 px free on their right, under the 240 of the smallest card, and HUD on their left, so
+  `cardPlace` fell to the corner card over the window (it hid "Next milestone" and "Streak cosmetics"). Now a third tier
+  tries a tall narrow column right or left (`C.MIN_SIDE3` 200 wide, `C.MIN_H3` 220 high), the card taller by the width it
+  lost. When the card would still lie on the window, `C.makeRoom` moves the window sideways the least so a column fits,
+  only while the window stays whole on the screen, covers no more of the core HUD (screenfit's `hudRects()`) than before
+  and was not placed by the player (`chaosMoved`). The card is placed again (next event) when its window moves or resizes
+  (`onGeometryChange`), never while the card itself moves it.
+- **See-through card** (passive tree). `client_chaos_uifade` faded the card in and out with the window; a still taken in
+  the fade showed the tree through it. The card opts out (`chaosNoFade`) and shows at opacity 1.
+- **Windows over the plate.** `F.targets` adds the room under the plate (`F.PLATE_MIN` 400 rows) for a window too tall for
+  the room between the plate and the hotbar: it is made that low and opens under the plate, over the hotbar's top instead
+  of the plate's bars; `C.openPosition` takes `clearTop` with no `clearBottom`. Deck of Cards: its rules text stretches
+  between the set line and the "why" line, and `F.PARTS.cardDeckWindow` names it (floor 40). Performance panel: its top
+  margin 132, under the plate and the buff row (it started at y 60 over the mana bar). Wardrobe (desktop): the look preview
+  goes compact also when the window is taller than the room between the plate and the hotbar
+  (`customisecore.compactUnderPlate`), so the Outfit tab fits under the plate; before, only a window shorter than its
+  style height went compact and the fit took the room under the bar at y 55. Left: the Tower at 960 x 540 (`PLATE_960_NO`
+  of the test): its fixed rows down to `nextRewardLabel` cannot give the rows, its inner layout is another change.
+- **Toast behind a window** (Spellbook, "New Adventurer"). Toasts were children of the game screen's root panel, so every
+  root window drew over them. They are now children of the root (`ChaosNotifyView.toastParent`), marked `chaosTopLayer`,
+  and `client_chaos_screenfit` raises that layer again after it raises a window (show, focus: `raiseTopLayer`, also called
+  by the How it works card).
+- **Passive tree header on the phone.** Not cut in the still itself: the caption a review sheet drew over each picture's
+  top left hid it. No change.
+**Tests.** `howcore_test.lua` (the narrow column, Rewards beside its window, `makeRoom` for Dungeons and Item Finder and
+its refusals), `howitworks_test.lua` (no fade, opacity 1, the window moved, a placed window never moved, the card follows
+a moved window), `fit_logic_test.lua` (the room under the plate), `screenfit_centre_test.lua` (Deck of Cards, Rewards,
+Wardrobe and Boss Spawns clear of the plate at 960 x 540, the Tower made lower, the perf margin, the toast layer above a
+window that opens or takes the focus), `notifyview_test.lua` (`toastParent`), `customisecore_test.lua`
+(`compactUnderPlate`).
+
+**Fifth review of the UI tour** (2026-12-10, the fourth review's stills again). Checked by the tests only: no built client
+binary was at hand for a real run.
+- **Battle List opened and closed at once.** The battle module builds its main window as `BattleWindow_1` (its
+  `BattleClass:configure` replaces the style's `battleWindow`), so the dock's menu entry looked for a window that never
+  existed: the entry opened it in the right column and the column hid it at once. `ChaosDockLogic.COLUMN_ENTRIES` lists
+  every id an entry's window can carry (`BattleWindow_1`, `battleWindow`; `entryHas`). The patch notes' login auto-open
+  also waits while a window the dock lifted out of the column shows (`PatchNotesView.blocksAuto`): it opened the Help
+  window over the Battle List.
+- **Squashed under the plate at 960 x 540** (Dungeons: the rail made lower, its cards art only; PvP: the Season ratings
+  cards cut; Loot > Alerts: the Volume row under the Reset buttons). The room from under the plate to the bottom is a
+  strict target now (`F.targets` returns it in a second table): a window takes it only as it is, no fixed scroll area made
+  lower (no phase B) unless the window names its own parts (`F.PARTS`, the Deck of Cards), and never a window of
+  `F.PLATE_NO` (`pvpWindow`). Covering the plate beats squashing the content. A fitted window keeps the pairs of its shown
+  siblings that meet (`F.overlapPairs`); a page shown later that brings a new pair is fitted again with the page shown
+  (the Alerts page was hidden when the Loot window was made lower).
+- **Wardrobe Outfit tab at y 58** (1280 x 720; Pets and Portal Style at y 104). The compact preview controls needed 289 px
+  in a 287 px column (the kit check box's text offset is 24), so the Outfit tab kept the full form and only fit the room
+  under the bar. `LookPreviewCore.compactGap` takes the narrow gap of 4 px when the wide one does not fit.
+- **Passive tree canvas empty** in the first desktop picture. Not found: the How it works card does not move the tree
+  (its `makeRoom` gives nil for a window that fills the screen) and the tree's layers are hidden only while it builds. The
+  tour now logs the tree's build state with its picture (`uitour: tree VIEW: built ..., jobs N/M, vocation ...`,
+  `getTreeStats`), so the next run shows whether the build had finished.
+- **Left as they are:** the windows at y 5 at 960 x 540 (Shop, Transmog, Wardrobe Portal Style, Rift Atlas, Help, Orb
+  Exchange, Community) take the room under the bar because their fixed rows do not fit the room under the plate; the
+  Deck of Cards under the plate covers the top of the buff row by a few rows (the room under the buffs is under
+  `F.PLATE_MIN` for its parts).
+**Tests.** `chaosdock_test.lua`, `chaosdock_engine_test.lua` (the battle window as `BattleWindow_1`), `patchnotesview_test.lua`
+(`blocksAuto`), `fit_logic_test.lua` (strict targets, `F.PLATE_NO`, `F.overlapPairs`), `screenfit_centre_test.lua`
+(Dungeons and PvP not squashed under the plate at 960 x 540, the Deck of Cards still there, a page shown after the fit
+fitted again), `lookpreview_core_test.lua` (`compactGap`), `uitourlogic_test.lua` (`treeLine`).
+
+**Sixth review of the UI tour** (2026-12-10, the fifth review's stills of the real client). Checked by the tests only.
+- **Loot > Alerts at 960 x 540** (still `game_dropfeed`): the window under the plate, the Reset buttons over the Volume
+  row. The tour opened Loot Filter first (the window was fitted under the plate on its Filter page), closed it, then
+  Drop Feed: `openLoot('alerts')` chooses the page while the window is hidden, so no page announced itself to a visible
+  window (`widgetShown` waits for one), and the show kept the old fit because the targets were the same. `fitHeight`
+  now fits again on the same targets when something shows that is under the bottom edge or meets a sibling and did not
+  at the fit (`newlyBelow`, `newlyOverlaps`). The Alerts page also anchors the Reset buttons under the Volume row
+  (never to the card's bottom), and its rule rows are 40 high (`ruleRows` 220), so the page fits the room under the
+  plate whole.
+- **Spell Supports, locked third socket** cut at "(you have 0). Needs level..." in the short layout (the buttons side
+  by side leave the text 192 px, two lines of about 28 characters). One sentence now, the level first:
+  `SupportsText.lockedText` ("Needs level 200 and 2 Orbs of Sockets (you have 0).", pt-BR "Nível 200 e 2 Orbs of
+  Sockets (você tem 0).").
+**Tests** (each fails on the code before): `screenfit_centre_test.lua` (a window fitted on one page, hidden, shown on
+another: its rows above its button; the real Loot window shown on Alerts after Filter: the Reset buttons under the
+Volume row, inside the window), `supportstext_test.lua` (the locked text in `SupportsText.textLines` of the short text
+box at `SupportsText.TEXT_CHARS`, both languages, four-digit levels).
+
 **Dungeons on a short screen** (`game_dungeons`). The window is 960 x 700; at 960 x 540 and at 1280 x 720 its queue bar
 and Join ran under the screen edge. `DungeonsView.layoutFor(rootHeight, barBottom)` picks the largest of three layouts
 that fits under the menu bar with the 4 px margins: `full` (700, the `.otui` as written), `medium` (670: banner 52, no
@@ -11023,3 +11106,52 @@ nil on a phone, so a phone keeps the style and its `$mobile` rules).
 - **client_chaos_login:** the server box is centred on its caption. The base style's `$on: margin-top: 0` took back the
   top margin each time the panel was switched on, so the box sat cut at the top edge. `loginbar_test.lua`.
 - Not fixed here: at 1280 x 720 the How it works card of `game_howitworks` lies at y 0 over the passive tree's toolbar.
+
+### Fourth run of the tour stills (2026-12-10)
+
+- **game_infinitytower:** the description box cut a line in half at both sizes. The scroll view ends on a whole line now:
+  the line pitch is measured once, the scroll step is one line, and the bottom margin takes the rest of the frame
+  (`TowerPanelPos.wholeLines`, `towerpanelpos_test.lua`).
+- **game_bounty:** boss and elite looks of 2x2 or more spilled left out of their cell. The creature box draws them scaled
+  and centred (`setOldScaling`, `setCenter`), as in `game_lootfilter` and `game_pets`.
+- **client_chaos_options:** "Performance" showed a second focus outline on General, Hotkeys, Sound and Accessibility. The
+  engine focuses each new focusable child, so the last rail entry kept `$focus`. The rail entries are not focusable now.
+- **game_crafting:** at 960 x 540 "Recent crafts" sat flush on the window bottom. The salvage column takes the first
+  bench / gear pair of `CraftingForgeView.SALVAGE_STEPS` that leaves 56 px for the history (`salvageColumn`,
+  `forgeview_test.lua`).
+- **game_dungeons:** the "Levels 1000+" column was cut at the scroll edge. The card width snaps so the last card ends on
+  the edge, inside the card share (`DungeonsView.snapCardWidth`, `dungeonsview_test.lua`).
+- **game_community:** the contribution text was tight on the panel bottom at 1280 x 720. Gaps of 6 (were 10), the frame
+  212 high (was 196); `$mobile` unchanged.
+- **game_buffbar:** the bar has no window, so its hub card showed nothing and the tour got no still. The card opens the
+  Buff Bar page of Settings (`toggleSettings`).
+- **test_uitour:** a widget destroyed twice is logged with its Lua caller (`T.watchDestroy`, `L.destroyLine`,
+  `uitourlogic_test.lua`), for the "attempt to destroy widget two times" line at exit.
+- Not fixed here: `game_lootfilter` at 960 x 540 over the HP orb is placement (`client_chaos_screenfit`). The deep Lua
+  stack warning at login (21 values, empty traceback, right after `CharacterList.destroyLoadBox`) comes from C++ with
+  no Lua frame; no module was found. The double destroy at exit is not pinned yet; the next tour logs its caller.
+
+### Fifth run of the tour stills (2026-12-10)
+
+- **Rails (second outline on the last entry):** Info & Services ("Server Info"), Help ("Credits") and Guild ("Guild
+  Boss") had the Settings fault: the engine focuses each new focusable child, so the last rail entry kept `$focus` next
+  to the `$checked` page. `ChaosInfoPageButton`, `HelpRail`, `GuildRail`, `CosmKindRow` (Wardrobe > Cosmetics) and
+  `AdminCategoryButton` are not focusable now. `gen_ui_kit_test.py test_rail_not_focusable` fails on any style built on
+  `ChaosKitRow` whose name ends in Rail, PageButton, CategoryButton or KindRow and that is still focusable (through its
+  parents too; a self-test holds the rule).
+- **game_infinitytower:** at 960 x 540 the last description line was still cut. The pitch was measured as the height of
+  one line, the font's 16 px glyph, while wrapped lines are 13 px apart (spacing -3); a 99 px room snapped to 98. The
+  pitch is two lines less one now (`TowerPanelPos.linePitch`, `towerpanelpos_test.lua`).
+- **game_outfitextras (Wardrobe, Outfit tab):** at 960 x 540 the layer boxes, the colours and the addons were gone. The
+  tools' height was declared `local` after `buildWindow`, so `buildWindow` set a global and `setPage` read a nil local
+  and kept the folded height 0 once another tab had been open. Declared with the window state now. The left column also
+  scrolls (`lookScroll`, bar only while it overflows) when the preview, at least `CustomiseCore.PREVIEW_MIN` (200), and
+  the tools do not fit (`CustomiseCore.columnFit`, `customisecore_test.lua`); the layer grid cells are 96 wide so three
+  fit beside the bar. The window keeps its place.
+- **game_spellsupports:** the empty socket hint ended "...or drag a...". The text box was 40 px, which holds two lines of
+  this font, not three (16 + 13 + 13 = 42); 42 on the desktop layouts, 30 on the short one, socket padding 3
+  (`SupportsText.textLines`, `supportstext_test.lua`). The hint is shorter too: "Pick a rune below and press Socket,
+  or drag one here." (pt-BR in `pt_br.lua`).
+- **game_craftcube:** Combine was lit over an empty cube. It is off until the server's preview calls the cube's items
+  ready, and off again whenever the slots, the recipe or the element change (`CraftCubeView.canCombine`,
+  `craftcubeview_test.lua`).

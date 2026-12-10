@@ -200,6 +200,31 @@ local function belowSet(w)
   return out
 end
 
+-- the pairs of shown siblings that meet in a window: { [widget] = { [widget] = true } } (F.overlapPairs)
+local function overlapSet(w)
+  local items = collect(w)
+  local out = {}
+  for _, p in ipairs(F.overlapPairs(items)) do
+    local a, b = items[p[1]].widget, items[p[2]].widget
+    out[a] = out[a] or {}
+    out[a][b] = true
+  end
+  return out
+end
+
+-- two siblings that meet now and did not when the window was fitted (a tab page hidden at the fit, shown since)
+local function newlyOverlaps(w)
+  local st = w.chaosFit
+  if not st then return false end
+  local was = st.overlaps or {}
+  for a, list in pairs(overlapSet(w)) do
+    for b in pairs(list) do
+      if not (was[a] and was[a][b]) then return true end
+    end
+  end
+  return false
+end
+
 -- a widget under the bottom edge now that was not when the window was fitted
 local function newlyBelow(w)
   local st = w.chaosFit
@@ -301,8 +326,15 @@ local function fitHeight(w, force)
   local base = st and st.base or w:getHeight()
   local info = screenInfo()
   local clearTop = info and F.clearTop(w:getWidth(), root:getWidth(), info.plate, info.minimap)
-  local targets = F.targets(base, root:getHeight(), info and info.barBottom, info and info.hudTop, clearTop)
-  if not force and st and #targets > 0 and targets[1] == st.fitted then return false end
+  local targets, strict = F.targets(base, root:getHeight(), info and info.barBottom, info and info.hudTop, clearTop)
+  local spec = F.PARTS[w:getId()]
+  -- the same targets keep the fit unless something shows now that did not at the fit: a tab page chosen while the window
+  -- was hidden announces itself to no one (widgetShown waits for a visible window), so the window opened again on it
+  -- with the old fit (UI tour 2026-12-10, sixth review: the Loot window, fitted on its Filter page, opened on Alerts
+  -- with the Reset buttons over the Volume row)
+  if not force and st and #targets > 0 and targets[1] == st.fitted and not newlyBelow(w) and not newlyOverlaps(w) then
+    return false
+  end
   fitting = true
   restoreFit(w)
   local changed = st ~= nil
@@ -310,12 +342,21 @@ local function fitHeight(w, force)
     local before = collect(w)
     local winBefore = rectOf(w)
     for _, target in ipairs(targets) do
+      -- a strict target (the room under the plate) only as the window is: no fixed list made lower (F.targets)
+      local hard = strict and strict[target] or false
+      if hard and F.PLATE_NO[w:getId()] then
+        w.chaosFitTried = w.chaosFitTried or {}
+        w.chaosFitTried[target] = 'never under the plate (F.PLATE_NO)'
+        goto continue
+      end
       w:setHeight(target)
       local afterA = collect(w)
       local parts = {}
       local ok, why = false, 'the widgets changed'
       if sameWidgets(before, afterA) then ok, why = F.verify(before, afterA, winBefore, rectOf(w)) end
-      if not ok and sameWidgets(before, afterA) then
+      if not ok and sameWidgets(before, afterA) and hard and not spec then
+        why = why .. '; under the plate no list is made lower'
+      elseif not ok and sameWidgets(before, afterA) then
         if shrinkParts(w, before, afterA, base - target, parts) then
           settle(w)
           local afterB = collect(w)
@@ -324,7 +365,6 @@ local function fitHeight(w, force)
           why = why .. '; no list to give the rows'
         end
       end
-      local spec = F.PARTS[w:getId()]
       if not ok and spec and sameWidgets(before, afterA) then
         -- phase C: the window's own list (fit_logic.lua F.PARTS)
         for i = #parts, 1, -1 do
@@ -354,6 +394,7 @@ local function fitHeight(w, force)
       if ok then
         w.chaosFit = { base = base, fitted = target, parts = parts }
         w.chaosFit.below = belowSet(w)
+        w.chaosFit.overlaps = overlapSet(w)
         changed = true
         break
       end
@@ -361,6 +402,7 @@ local function fitHeight(w, force)
         if alive(parts[i].widget) then parts[i].widget:setHeight(parts[i].height) end
       end
       w:setHeight(base)
+      ::continue::
     end
   end
   fitting = false
@@ -397,6 +439,12 @@ local function centreNow(w)
     -- made lower to stand under the character plate: it opens under it (F.clearTop)
     local ct = F.clearTop(r.width, info.root.width, info.plate, info.minimap)
     if ct and st.fitted <= info.hudTop - ct - 2 * F.MARGIN then info.clearTop = ct + F.MARGIN end
+  end
+  if not info.clearBottom then
+    -- too wide to stand beside the plate, low enough to keep under it: from under the plate to the screen's bottom
+    -- (UI tour 2026-12-10, third review: the Deck of Cards and the Tower covered the plate at 960 x 540)
+    local ct = F.clearTop(r.width, info.root.width, info.plate, info.minimap)
+    if ct and r.height <= info.root.y + info.root.height - ct - 2 * F.MARGIN then info.clearTop = ct + F.MARGIN end
   end
   w.chaosCentreDone = true
   local p = C.openPosition(info)
@@ -449,6 +497,22 @@ local function hidesPanel(p)
   end
 end
 
+-- ---------------------------------------------------------------- the layer above the windows
+-- widgets on the root that stay above every window (the toasts of game_chaosnotify set `chaosTopLayer = true`): a window
+-- raised as it shows or when it takes the focus used to cover them (UI tour 2026-12-10: the "New Adventurer" toast half
+-- behind the Spellbook). Called after every raise of a window here; game_howitworks calls it after raising its card.
+function raiseTopLayer()
+  local root = g_ui.getRootWidget()
+  for _, c in ipairs(root and root:getChildren() or {}) do
+    if c.chaosTopLayer and alive(c) and c:isVisible() then c:raise() end
+  end
+end
+
+local function raiseWindow(w)
+  w:raise()
+  raiseTopLayer()
+end
+
 local function queueCentre(w)
   if w.chaosCentreDone or w.chaosCentreQueued or not topLevel(w) then return end
   w.chaosCentreQueued = true
@@ -483,7 +547,7 @@ local function widgetShown(w)
   if not top then return end
   if top == w then
     -- a mini window straight on the root: raised like a window
-    if w:getClassName() == 'UIMiniWindow' then w:raise() end
+    if w:getClassName() == 'UIMiniWindow' then raiseWindow(w) end
     return
   end
   if top:getClassName() == 'UIWindow' then
@@ -491,8 +555,12 @@ local function widgetShown(w)
       top.chaosRefitQueued = true
       addEvent(function()
         top.chaosRefitQueued = nil
-        if not alive(top) or not top:isVisible() or not newlyBelow(top) then return end
-        if fitHeight(top, true) and not top.chaosMoved then
+        if not alive(top) or not top:isVisible() then return end
+        -- under the bottom edge, or over a sibling (the Loot window's Alerts page: its Volume row under the Reset
+        -- buttons, UI tour 2026-12-10, fifth review): fitted again with the page shown
+        if not newlyBelow(top) and not newlyOverlaps(top) then return end
+        local height = top:getHeight()
+        if fitHeight(top, true) and not top.chaosMoved and (top:getHeight() ~= height or not top.chaosFit) then
           top.chaosCentreDone = nil
           centreNow(top)
         end
@@ -513,6 +581,13 @@ local function hook_onDragMove(self, mousePos, mouseMoved)
   local x = L.clamp(mousePos.x - self.movingReference.x, self:getWidth(), pr.x, pr.width)
   local y = L.clamp(mousePos.y - self.movingReference.y, self:getHeight(), pr.y, pr.height)
   self:setPosition({ x = x, y = y })
+end
+
+-- a window that takes the focus is raised by the engine's UIWindow; the toasts go back above it
+local function hook_onFocusChange(self, focused, reason)
+  local r = callBase(base.onFocusChange, self, focused, reason)
+  if focused and alive(self) and topLevel(self) then raiseTopLayer() end
+  return r
 end
 
 local function hook_onMouseWheel(self, mousePos, direction)
@@ -539,8 +614,8 @@ local function hook_onVisibilityChange(self, visible)
     if alive(self) and topLevel(self) then
       fitHeight(self)
       -- opened from the menu while another window is open: on top of it, not behind (the focus raised it only when
-      -- the module asked for the focus)
-      self:raise()
+      -- the module asked for the focus); the toasts stay above it
+      raiseWindow(self)
     end
     fitOpen(self)
     queueCentre(self)
@@ -586,8 +661,10 @@ local function install()
   base.onMouseWheel = rawget(UIWindow, 'onMouseWheel')
   base.onVisibilityChange = rawget(UIWindow, 'onVisibilityChange')
   base.onGeometryChange = rawget(UIWindow, 'onGeometryChange')
+  base.onFocusChange = rawget(UIWindow, 'onFocusChange')
   mine = { onDragMove = hook_onDragMove, onMouseWheel = hook_onMouseWheel,
-    onVisibilityChange = hook_onVisibilityChange, onGeometryChange = hook_onGeometryChange }
+    onVisibilityChange = hook_onVisibilityChange, onGeometryChange = hook_onGeometryChange,
+    onFocusChange = hook_onFocusChange }
   for name, fn in pairs(mine) do UIWindow[name] = fn end
   -- every other widget: a tab page shown, a panel opened (UIMiniWindow keeps its own field when it has one)
   local W = rawget(_G, 'UIWidget')

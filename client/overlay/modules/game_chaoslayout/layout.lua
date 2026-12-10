@@ -15,7 +15,7 @@ local L = ChaosLayoutLogic
 M.BIG_WINDOWS = { 'spellbookWindow', 'wardrobeWindow', 'chaosInfoWindow', 'leaderboardWindow', 'amountWindow',
   'pouchesWindow', 'lootFilterWindow', 'goalsWindow', 'rewardsWindow' }
 local TICK = 1000
-local SIDE_BUTTONS = { skillWindow = 'skillsWidget', battleWindow = 'battleListWidget', vipWindow = 'vipWidget',
+local SIDE_BUTTONS = { skillWindow = 'skillsWidget', battleWindow = 'battleListWidget', BattleWindow_1 = 'battleListWidget', vipWindow = 'vipWidget',
   spellListWidget = 'spellListWidget' }
 
 local st = L.newSession()

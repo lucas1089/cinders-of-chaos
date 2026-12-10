@@ -872,7 +872,8 @@ function Preview:setCompact(on)
       local off = b.getTextOffset and b:getTextOffset() or { x = 22 }
       widths[i] = (tonumber(off and off.x) or 22) + (ok and size and size.width or 0) + 2
     end
-    if not P.compactFits(widths, c:getWidth()) then on = false end
+    local gap = P.compactGap(widths, c:getWidth())
+    if not gap then on = false end
     if on then
       for i, b in ipairs(boxes) do
         b:breakAnchors()
@@ -883,7 +884,7 @@ function Preview:setCompact(on)
           b:addAnchor(AnchorLeft, boxes[i - 1]:getId(), AnchorRight)
         end
         b:setMarginTop(P.CONTROLS_ROW_GAP)
-        b:setMarginLeft(i == 1 and 0 or P.COMPACT_GAP)
+        b:setMarginLeft(i == 1 and 0 or gap)
         b:setWidth(widths[i])
       end
       c.compare:breakAnchors()

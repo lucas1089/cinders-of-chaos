@@ -118,6 +118,16 @@ function V.weekText(week)
   return { date = date ~= '' and date or str(week.id), title = str(week.title), new = week.new == true }
 end
 
+-- a window that keeps the login auto-open waiting: a root window (UIWindow) other than the Help window that holds the
+-- page, or a window the side dock lifted out of the right column into the game screen (Battle List, VIP List, a chest:
+-- UI tour fifth review 2026-12-10, the auto-open showed the Help window over the Battle List the player had just opened).
+-- w: the widget, onRoot: a direct child of the root, mine: the Help window.
+function V.blocksAuto(w, onRoot, mine)
+  if not w or w == mine or not (w.isVisible and w:isVisible()) then return false end
+  if onRoot then return w.getClassName ~= nil and w:getClassName() == 'UIWindow' end
+  return w.chaosDockLifted == true
+end
+
 -- Login auto-open. st = {dailyFirst = server expects the Daily Reward window, since = time the auto message came}
 -- (st.sawDaily / st.closedAt are kept here). The patch notes never stack on the daily window: while it is visible
 -- they wait; after it closed they open (a short pause, so they do not pop up in the same frame); when the server

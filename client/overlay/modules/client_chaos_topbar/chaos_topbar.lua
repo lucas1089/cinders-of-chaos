@@ -205,7 +205,7 @@ local function has(name) return function() return getModule(name) ~= nil end end
 local CATEGORIES = {
   { id = 'character', text = 'Character', icon = 'skills', entries = {
     entry('Skills',          'skills',      { modules = { 'game_skills' },    fns = { 'toggle' } }),
-    entry('Buff Bar',        'skills',      { modules = { 'game_buffbar' },   fns = { 'toggle' } }),
+    entry('Buff Bar',        'skills',      { modules = { 'game_buffbar' },   fns = { 'toggleSettings' } }), -- its Settings page: the bar has no window
     entry('Spellbook',       'spells',      { modules = { 'game_spellbook' }, fns = { 'toggle' }, key = 'Alt+S' }),
     -- the base spell list only where the Chaos spellbook is missing
     entry('Spell List',      'spells',      { modules = { 'game_tibia_spelllist', 'game_spells', 'game_spelllist' }, fns = { 'toggle' },

@@ -206,6 +206,8 @@ CraftCubePanel < UIWidget
     margin-top: 6
     margin-left: 4
     width: 120
+    // off until the server's preview calls the cube's items ready (craftcube.lua updateCombine)
+    enabled: false
     !text: tr('Combine')
     @onClick: modules.game_craftcube.combine()
 

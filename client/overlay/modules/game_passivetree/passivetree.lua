@@ -567,7 +567,8 @@ function getTreeStats()
 	end
 	return {panels = table.concat(panels, " "), builds = treeStats.builds, reuses = treeStats.reuses, widgets = treeStats.widgets,
 		lastBuildWidgets = treeStats.lastBuildWidgets, lastBuildMs = treeStats.lastBuildMs, lastSwitchMs = treeStats.lastSwitchMs,
-		layers = count}
+		layers = count, builtFor = builtFor, buildingFor = buildingFor, jobsDone = jobIndex - 1, jobs = #jobs,
+		vocationKnown = serverVocation ~= nil}
 end
 
 local function newTreeWidget(style, parent)

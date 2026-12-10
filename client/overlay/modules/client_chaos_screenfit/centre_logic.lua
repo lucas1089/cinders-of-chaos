@@ -177,7 +177,8 @@ end
 -- root = rect, barBottom = number or nil, map = rect or nil, obstacles = list of rects or nil, replace = true when the
 -- screenfit rule made the window lower (its place is ours to choose again), inset = the corner ornaments' overhang,
 -- clearBottom = the lowest bottom edge of a window made lower to clear the hotbar, clearTop = the highest top edge of
--- one made lower to stand under the character plate }. Returns the position to move it to, or nil
+-- a window that keeps under the character plate (with clearBottom: between the plate and the hotbar; alone: from the
+-- plate to the screen's bottom) }. Returns the position to move it to, or nil
 -- to leave it. A window with no valid position, at the root's centre (the style's centerIn) or made lower by the fit is
 -- placed: centred in the game screen below the menu bar, clear of the HUD where room allows.
 function C.openPosition(info)
@@ -203,6 +204,14 @@ function C.openPosition(info)
     local ct = tonumber(info.clearTop)
     if ct and ct > bounds.y and size.height <= cb - ct then
       bounds = { x = bounds.x, y = ct, width = bounds.width, height = cb - ct }
+    end
+  elseif tonumber(info.clearTop) then
+    -- too wide to stand beside the character plate and too tall to keep above the hotbar under it: under the plate to
+    -- the screen's bottom (over the hotbar, not the plate's bars; UI tour 2026-12-10, third review)
+    local ct = tonumber(info.clearTop)
+    local bottom = bounds.y + bounds.height
+    if ct > bounds.y and size.height <= bottom - ct then
+      bounds = { x = bounds.x, y = ct, width = bounds.width, height = bottom - ct }
     end
   end
   -- a window whose corner ornaments stand out of its frame (client_chaos_theme &chaosOrnate, &chaosOrnInset) keeps them
