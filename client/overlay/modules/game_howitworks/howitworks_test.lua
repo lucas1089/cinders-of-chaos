@@ -21,6 +21,7 @@ local function widget(style, parent)
   function w:hide() self.visible = false end
   function w:show() self.visible = true end
   function w:raise() end
+  function w:setOpacity(v) self.opacity = v end
   function w:focus() end
   function w:isDestroyed() return self.destroyed end
   function w:isVisible() return self.visible end
@@ -186,6 +187,25 @@ eq(root.y >= 195, true, 'under the minimap (' .. root.y .. ')')
 eq(root.x + root.width <= 1280 and root.y + root.height <= 720, true, 'on the screen')
 eq(root.width, 520, 'its own width'); eq(root.text, 'How it works: Arena', 'the full title')
 eq(root.ids.autoBox.visible, true, 'the check box back')
+eq(root.chaosNoFade, true, 'the card never fades (client_chaos_uifade left it see-through, third review 2026-12-10)')
+eq(root.opacity, 1, 'the card shows whole at once')
+-- no free side (Dungeons 938 wide, third review 2026-12-10): the window moves sideways the least, the card beside it
+local function overlap(a, b)
+  return math.min(a.x + a.width, b.x + b.width) > math.max(a.x, b.x) and math.min(a.y + a.height, b.y + b.height) > math.max(a.y, b.y)
+end
+local dung = widget('DungeonsWindow')
+dung.parentWidget, dung.x, dung.y, dung.width, dung.height = screen, 171, 60, 938, 540
+show('arena', dung)
+eq(dung.x ~= 171, true, 'a window with no free side moved (' .. dung.x .. ')')
+eq(dung.x >= 0 and dung.x + 938 <= 1280, true, 'and whole on the screen')
+eq(overlap(root, dung), false, 'the card beside it, not over it')
+eq(hudAsked, nil, 'the move is weighed against the core HUD only')
+local placedBy = widget('DungeonsWindow')
+placedBy.parentWidget, placedBy.x, placedBy.y, placedBy.width, placedBy.height = screen, 171, 60, 938, 540
+placedBy.chaosMoved = true
+show('arena', placedBy)
+eq(placedBy.x, 171, 'a window the player placed never moves')
+root.width, root.height = 520, 440
 modules = nil
 root.x, root.y = 380, 140
 root.width, root.height = 520, 440
@@ -309,6 +329,26 @@ run()
 eq(root.visible, true, 'a window still shown after the event: the card')
 hide()
 scheduleEvent = nil
+
+-- the window the card explains moves or resizes: the card placed again (third review 2026-12-10)
+g_game = { getCharacterName = function() return 'Fy' end }
+hide()
+local scr = widget('Root')
+scr.width, scr.height = 1280, 720
+root.parentWidget, root.width, root.height = scr, 520, 440
+local mover = widget('ArenaWindow')
+mover.parentWidget, mover.x, mover.y, mover.width, mover.height = scr, 240, 57, 500, 540
+show('arena', mover)
+local firstX = root.x
+eq(firstX >= 740, true, 'beside the window (' .. tostring(firstX) .. ')')
+eq(type(handlers[mover]) == 'table' and type(handlers[mover].onGeometryChange) == 'function', true, 'the window is watched')
+mover.x = 700
+handlers[mover].onGeometryChange(mover)
+eq(root.x ~= firstX, true, 'moved: the card follows (' .. tostring(root.x) .. ')')
+eq(overlap(root, mover), false, 'and stays off it')
+hide()
+handlers[mover].onGeometryChange(mover)
+eq(root.visible, false, 'a hidden card stays hidden')
 
 print(string.format('howitworks: %d checks, %d failed', count, fails))
 if fails > 0 then os.exit(1) end

@@ -145,7 +145,8 @@ local function sound(tag, win, sw, c)
   ok(c ~= nil, tag .. ': placed')
   if not c then return end
   ok(inside(c, SCREEN[sw]), tag .. ': whole on the screen (' .. c.x .. ',' .. c.y .. ' ' .. c.width .. 'x' .. c.height .. ')')
-  ok(c.width >= H.MIN_SIDE2 and c.height >= H.MIN_H2, tag .. ': not shrunk under the minimum')
+  local narrow = (c.mode == 'right' or c.mode == 'left') and c.width >= H.MIN_SIDE3 and c.height >= H.MIN_H3
+  ok((c.width >= H.MIN_SIDE2 and c.height >= H.MIN_H2) or narrow, tag .. ': not shrunk under the minimum')
   if c.mode == 'hud' then
     -- no HUD-free room round a small window: the card at its size beside it, the least HUD covered, never the window
     eq(over(c, win), 0, tag .. ': not over the window (hud, ' .. tostring(c.side) .. ')')
@@ -168,7 +169,42 @@ ok(c.y >= 195, 'Arena: under the minimap, its title not cut')
 local journal = { x = 265, y = 57, width = 797, height = 541 }
 c = place(journal, 1280)
 sound('Bounty 1280', journal, 1280, c)
-eq(c.mode, 'corner', 'Bounty: no free side, over the Journal corner (it lay over the tracker and the chat)')
+eq(c.mode, 'right', 'Bounty: a narrow tall column right of the Journal, not over it (third review 2026-12-10)')
+ok(c.x >= journal.x + journal.width and c.height > 440, 'Bounty: beside the window, taller for its narrow width')
+-- the Rewards window of the third review: 795 wide, 212 px free on its right, the card lay over its milestone lines
+local rewards = { x = 240, y = 60, width = 795, height = 520 }
+c = place(rewards, 1280)
+sound('Rewards 1280', rewards, 1280, c)
+ok(c.mode == 'right' or c.mode == 'left' or c.mode == 'below' or c.mode == 'above', 'Rewards: beside the window, not over it: ' .. tostring(c.mode))
+eq(over(c, rewards), 0, 'Rewards: the card covers no part of the window')
+-- HowCore.makeRoom (third review 2026-12-10): a window too wide for a card beside it moves sideways the least, and only
+-- when it keeps clear of the HUD it kept clear of (the core HUD: menu bar, plate, hotbar, globes, minimap)
+local CORE = { [1280] = { HUD[1280][1], HUD[1280][2], HUD[1280][3], HUD[1280][4], HUD[1280][5], HUD[1280][6] },
+  [960] = { HUD[960][1], HUD[960][2], HUD[960][3], HUD[960][4], HUD[960][5], HUD[960][6] } }
+local function roomFor(tag, win, sw)
+  local r = H.makeRoom(win, 520, 440, SCREEN[sw], 0, HUD[sw], CORE[sw])
+  if not r then return nil end
+  local moved = { x = r.x, y = r.y, width = win.width, height = win.height }
+  ok(inside(moved, SCREEN[sw]), tag .. ': the moved window whole on the screen')
+  ok(H.hudCover(moved, CORE[sw]) <= H.hudCover(win, CORE[sw]), tag .. ': covers no more of the HUD')
+  sound(tag .. ' card', moved, sw, r.card)
+  eq(over(r.card, moved), 0, tag .. ': the card off the moved window')
+  return r
+end
+local dungeons = { x = 171, y = 60, width = 938, height = 540 }
+local r = roomFor('Dungeons 1280', dungeons, 1280)
+ok(r ~= nil, 'Dungeons: room made beside the window (938 wide, 172 px free)')
+local finder = { x = 231, y = 60, width = 817, height = 530 }
+c = place(finder, 1280)
+if c.mode == 'corner' or c.mode == 'hud' then
+  ok(roomFor('Item Finder 1280', finder, 1280) ~= nil, 'Item Finder: room made beside the window')
+else
+  eq(over(c, finder), 0, 'Item Finder: the card already off the window')
+end
+-- no room on a screen the window fills: nil, the caller keeps the corner card
+eq(H.makeRoom({ x = 0, y = 60, width = 1200, height = 500 }, 520, 440, SCREEN[1280], 0, HUD[1280], CORE[1280]), nil,
+  'a window of 1200 on 1280: no room, nothing moves')
+eq(H.makeRoom(nil, 520, 440, SCREEN[1280], 0, HUD[1280], CORE[1280]), nil, 'no window: nil')
 local market = { x = 20, y = 100, width = 900, height = 498 }
 sound('Market 1280', market, 1280, place(market, 1280))
 local guild = { x = 230, y = 60, width = 820, height = 540 }

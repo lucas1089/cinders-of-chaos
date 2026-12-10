@@ -7300,6 +7300,40 @@ of the plate and hotbar and, when they can, the minimap; Boss Spawns under the p
 the stills' cases at both sizes and a sweep of sizes and places), `howitworks_test.lua` (corner card, a row's "?", the HUD
 asked of screenfit, full size beside), `game_chaoshud/lagspot_test.lua`.
 
+**Fourth review of the UI tour** (2026-12-10, the third review's stills again). Checked by the tests only: no built client
+binary was at hand for a real run.
+- **How it works card over its window** (Rewards, Dungeons, Item Finder at 1280 x 720). Those windows are 795, 938 and
+  817 wide: 212, 172 and 198 px free on their right, under the 240 of the smallest card, and HUD on their left, so
+  `cardPlace` fell to the corner card over the window (it hid "Next milestone" and "Streak cosmetics"). Now a third tier
+  tries a tall narrow column right or left (`C.MIN_SIDE3` 200 wide, `C.MIN_H3` 220 high), the card taller by the width it
+  lost. When the card would still lie on the window, `C.makeRoom` moves the window sideways the least so a column fits,
+  only while the window stays whole on the screen, covers no more of the core HUD (screenfit's `hudRects()`) than before
+  and was not placed by the player (`chaosMoved`). The card is placed again (next event) when its window moves or resizes
+  (`onGeometryChange`), never while the card itself moves it.
+- **See-through card** (passive tree). `client_chaos_uifade` faded the card in and out with the window; a still taken in
+  the fade showed the tree through it. The card opts out (`chaosNoFade`) and shows at opacity 1.
+- **Windows over the plate.** `F.targets` adds the room under the plate (`F.PLATE_MIN` 400 rows) for a window too tall for
+  the room between the plate and the hotbar: it is made that low and opens under the plate, over the hotbar's top instead
+  of the plate's bars; `C.openPosition` takes `clearTop` with no `clearBottom`. Deck of Cards: its rules text stretches
+  between the set line and the "why" line, and `F.PARTS.cardDeckWindow` names it (floor 40). Performance panel: its top
+  margin 132, under the plate and the buff row (it started at y 60 over the mana bar). Wardrobe (desktop): the look preview
+  goes compact also when the window is taller than the room between the plate and the hotbar
+  (`customisecore.compactUnderPlate`), so the Outfit tab fits under the plate; before, only a window shorter than its
+  style height went compact and the fit took the room under the bar at y 55. Left: the Tower at 960 x 540 (`PLATE_960_NO`
+  of the test): its fixed rows down to `nextRewardLabel` cannot give the rows, its inner layout is another change.
+- **Toast behind a window** (Spellbook, "New Adventurer"). Toasts were children of the game screen's root panel, so every
+  root window drew over them. They are now children of the root (`ChaosNotifyView.toastParent`), marked `chaosTopLayer`,
+  and `client_chaos_screenfit` raises that layer again after it raises a window (show, focus: `raiseTopLayer`, also called
+  by the How it works card).
+- **Passive tree header on the phone.** Not cut in the still itself: the caption a review sheet drew over each picture's
+  top left hid it. No change.
+**Tests.** `howcore_test.lua` (the narrow column, Rewards beside its window, `makeRoom` for Dungeons and Item Finder and
+its refusals), `howitworks_test.lua` (no fade, opacity 1, the window moved, a placed window never moved, the card follows
+a moved window), `fit_logic_test.lua` (the room under the plate), `screenfit_centre_test.lua` (Deck of Cards, Rewards,
+Wardrobe and Boss Spawns clear of the plate at 960 x 540, the Tower made lower, the perf margin, the toast layer above a
+window that opens or takes the focus), `notifyview_test.lua` (`toastParent`), `customisecore_test.lua`
+(`compactUnderPlate`).
+
 **Dungeons on a short screen** (`game_dungeons`). The window is 960 x 700; at 960 x 540 and at 1280 x 720 its queue bar
 and Join ran under the screen edge. `DungeonsView.layoutFor(rootHeight, barBottom)` picks the largest of three layouts
 that fits under the menu bar with the 4 px margins: `full` (700, the `.otui` as written), `medium` (670: banner 52, no

@@ -176,6 +176,7 @@ ChaosKitMainWindow
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: parent.top
+      height: 16
       text-align: left
       color: #e3c04f
       font: verdana-11px-rounded
@@ -215,6 +216,7 @@ ChaosKitMainWindow
       anchors.right: parent.right
       anchors.top: sep.bottom
       margin-top: 6
+      height: 18
       text-align: left
 
     ChaosKitLabelMuted
@@ -222,6 +224,7 @@ ChaosKitMainWindow
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: nameLabel.bottom
+      height: 16
       text-align: left
 
     ChaosKitLabel
@@ -229,8 +232,11 @@ ChaosKitMainWindow
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: subLabel.bottom
+      // down to the reason line: the card text takes what the panel has (a fixed 96 met the reason line when the window
+      // was made lower to stand under the character plate at 960 x 540, UI tour 2026-12-10)
+      anchors.bottom: whyLabel.top
       margin-top: 6
-      height: 96
+      margin-bottom: 4
       text-align: topLeft
       text-wrap: true
       font: verdana-11px-antialised

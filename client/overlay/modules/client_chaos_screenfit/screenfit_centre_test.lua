@@ -664,7 +664,15 @@ local function check(spec, rw, rh, isOnline)
     local ct = hudOn and WindowFitLogic.clearTop(r.width, rw, hudPortrait:getRect(), minimap:getRect())
     local under = ct and (hudTop() - ct) or nil
     if under and under - 2 * WindowFitLogic.MARGIN >= WindowFitLogic.CLEAR_MIN and under < room then room = under end
-    if spec.height + 2 * WindowFitLogic.MARGIN <= room then
+    -- too wide to stand beside the plate, too tall for the room between it and the hotbar: from under the plate to the
+    -- screen's bottom first (F.PLATE_MIN; UI tour 2026-12-10, third review: the Deck of Cards covered the whole plate)
+    local plateDown = ct and (rh - ct - 2 * WindowFitLogic.MARGIN) or nil
+    if plateDown and plateDown < WindowFitLogic.PLATE_MIN then plateDown = nil end
+    if spec.height + 2 * WindowFitLogic.MARGIN <= room and plateDown and spec.height > plateDown and r.height ~= spec.height then
+      eq(r.height, plateDown, tag .. ': made as low as the room under the plate')
+      eq(r.y >= ct, true, tag .. ': under the plate (' .. r.y .. ')')
+      eq(overlapOf(r, hudPortrait:getRect()), 0, tag .. ': clear of the plate')
+    elseif spec.height + 2 * WindowFitLogic.MARGIN <= room then
       eq(r.height, spec.height, tag .. ': a window that fits keeps its height')
     elseif w.chaosFit and under and room == under and not UNDER_PLATE_NO[spec.id] then
       eq(r.y >= ct and r.y + r.height <= hudTop(), true, tag .. ': fitted between the plate and the hotbar (' .. r.y .. '..' .. (r.y + r.height) .. ') ' .. tostring(w.chaosFitTried and w.chaosFitTried[under - 2 * WindowFitLogic.MARGIN]))
@@ -742,10 +750,44 @@ local first = newWindow({ id = 'firstWindow', width = 400, height = 300, anchors
 show(first)
 eq(first.raised, 1, 'a window that opens is raised')
 
+-- the toasts (game_chaosnotify, chaosTopLayer on the root) stay above a window that shows or takes the focus (UI tour
+-- 2026-12-10, third review: the "New Adventurer" toast half behind the Spellbook)
+do
+  local tick = 0
+  local function stamp(wd) local base = wd.raise function wd:raise() tick = tick + 1 self.raisedAt = tick if base then base(self) end end end
+  local toast = setmetatable({ id = 'notificationPanel', class = 'UIWidget', x = 900, y = 60, w = 300, h = 110, visible = true,
+    parent = root, chaosTopLayer = true }, Widget)
+  root.children[#root.children + 1] = toast
+  stamp(toast)
+  local book = newWindow({ id = 'spellbookProbe', width = 640, height = 480, anchors = { centerIn = true } })
+  stamp(book)
+  show(book)
+  eq(book.raisedAt ~= nil and toast.raisedAt ~= nil and toast.raisedAt > book.raisedAt, true, 'a toast stays above a window that opens')
+  book.raisedAt, toast.raisedAt = nil, nil
+  book:raise()                    -- the engine's UIWindow raises a window that takes the focus
+  if book.onFocusChange then book:onFocusChange(true) end
+  eq(toast.raisedAt ~= nil and toast.raisedAt > book.raisedAt, true, 'a toast stays above a window that takes the focus')
+  local hiddenToast = toast
+  hiddenToast.visible = false
+  hiddenToast.raisedAt = nil
+  raiseTopLayer()
+  eq(hiddenToast.raisedAt, nil, 'a hidden toast is left alone')
+  hide(book)
+  for i, c in ipairs(root.children) do if c == toast then table.remove(root.children, i) break end end
+end
+
 -- the HUD that is anchored to the top left on purpose is left alone
 local perf = newWindow({ id = 'chaosPerfWindow', width = 300, height = 200, anchors = { top = true, left = true } })
 show(perf)
 eq(perf.x == 0 and perf.y == 0, true, 'the perf window keeps its corner')
+-- its corner is under the character plate (12,12 248 x 84) and the buff row under it (to y 128): at margin-top 60 it
+-- covered the plate's mana bar at both sizes (UI tour 2026-12-10, third review)
+do
+  local text = readFile(MOD .. 'client_chaos_perf/perf.otui') or ''
+  local block = text:match('ChaosPerfWindow < ChaosKitWindow\n(.-)\n\n') or ''
+  local top = tonumber(block:match('\n  margin%-top: (%d+)'))
+  eq(top ~= nil and top >= 12 + 84 + 32, true, 'the perf window opens under the plate and its buffs (margin-top ' .. tostring(top) .. ')')
+end
 
 -- ---------------------------------------------------------------- the fit rule on one window, step by step
 hudOn = true
@@ -756,8 +798,11 @@ local bossSpec = specOf('bossSpawnsWindow')
 setup(960, 540, true)
 local boss = newWindow(bossSpec)
 show(boss)
-eq(boss.h, 540 - BAR_H - 2 * WindowFitLogic.MARGIN, 'Boss Spawns: under the bar at 960 x 540')
+-- 700 wide: no room beside the plate, and the room between the plate and the hotbar is a phone's: from under the plate
+-- to the screen's bottom (over the hotbar, not the plate's bars; UI tour 2026-12-10, third review)
+eq(boss.h, 540 - (12 + 84) - 2 * WindowFitLogic.MARGIN, 'Boss Spawns: under the plate at 960 x 540')
 eq(boss.y >= BAR_H, true, 'Boss Spawns: below the menu bar')
+eq(overlapOf(boss:getRect(), hudPortrait:getRect()), 0, 'Boss Spawns: clear of the plate at 960 x 540 (' .. boss.y .. ')')
 local function child(w, id)
   local found
   local function walk(n) for _, c in ipairs(n.children) do if c.id == id then found = found or c end walk(c) end end
@@ -889,6 +934,28 @@ for _, id in ipairs({ 'wardrobeWindow', 'craftingWindow', 'chaosMarketWindow', '
     if r.width <= minimap.x - 2 * C.GAP then
       eq(overlapOf(r, minimap:getRect()), 0, id .. ": clear of the minimap at 1280 x 720 (" .. r.x .. "," .. r.y .. " " .. r.width .. "x" .. r.height .. " placed " .. tostring(w.chaosPlaced) .. ")")
     end
+    hide(w)
+  end
+end
+
+-- the third review of the UI tour (2026-12-10) at 960 x 540: the Deck of Cards started at y 5 over the whole plate, the
+-- Tower at y 0; a wide window too tall for the room between the plate and the hotbar is made as low as the room under
+-- the plate and opens there, over the hotbar (F.PLATE_MIN), not over the plate's bars
+-- PLATE_960_NO: the Tower's inner layout is being redone in its own module; its fixed rows (the season panel down to
+-- nextRewardLabel) cannot give the rows yet, so it keeps the room under the bar (its title in view). The entry goes
+-- when it fits.
+local PLATE_960_NO = { infinityTowerWindow = true }
+for _, id in ipairs({ 'cardDeckWindow', 'infinityTowerWindow', 'rewardsWindow', 'wardrobeWindow', 'bossSpawnsWindow' }) do
+  local spec = specOf(id)
+  eq(spec ~= nil, true, id .. ' is a hub window')
+  if spec then
+    local w = check(spec, 960, 540, true)
+    local r = w:getRect()
+    eq(r.y >= BAR_H, true, id .. ': its title under the menu bar at 960 x 540 (it started at y 0 / 5 over the plate)')
+    if PLATE_960_NO[id] then
+      eq(r.height < 540 - 2 * WindowFitLogic.MARGIN, true, id .. ': made lower at 960 x 540')
+    else eq(overlapOf(r, hudPortrait:getRect()), 0, id .. ': clear of the plate at 960 x 540 (' .. r.x .. ',' .. r.y .. ' ' .. r.width .. 'x' .. r.height .. ' ' .. tostring(w.chaosFitTried and w.chaosFitTried[436]) .. ')') end
+    eq(r.y >= 0 and r.y + r.height <= 540, true, id .. ': whole on the screen at 960 x 540')
     hide(w)
   end
 end

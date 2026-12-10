@@ -23,6 +23,7 @@ local function num(v) return type(v) == 'number' and v == v and v ~= math.huge a
 -- Tower, the Item Finder and Professions were made as tall as the room under the menu bar and covered the plate's lower
 -- half, its level badge and bars). CLEAR_MIN 460: 1280 x 720 has about 500 rows there, 960 x 540 under 400.
 F.CLEAR_MIN = 460
+F.PLATE_MIN = 400
 function F.targets(height, rootHeight, barBottom, hudTop, clearTop)
   local out = {}
   if not (num(height) and num(rootHeight)) or rootHeight <= 0 then return out end
@@ -35,6 +36,14 @@ function F.targets(height, rootHeight, barBottom, hudTop, clearTop)
   if num(hudTop) and hudTop > top and hudTop < rootHeight then
     local clear = hudTop - top - 2 * F.MARGIN
     if height > clear and clear >= F.CLEAR_MIN then out[#out + 1] = clear end
+  end
+  -- (UI tour 2026-12-10, third review) a window too wide to stand beside the plate and too tall for the room between
+  -- the plate and the hotbar: from under the plate to the screen's bottom (over the hotbar, never the plate's bars),
+  -- before the room under the menu bar (the Deck of Cards at 960 x 540 covered the whole plate). F.PLATE_MIN: a short
+  -- screen keeps the room under the bar (960 x 540 has 436 rows under the plate).
+  if num(clearTop) and clearTop > top and clearTop < rootHeight then
+    local plateDown = rootHeight - clearTop - 2 * F.MARGIN
+    if height > plateDown and plateDown >= F.PLATE_MIN and out[#out] ~= plateDown then out[#out + 1] = plateDown end
   end
   if num(barBottom) and barBottom > 0 and barBottom < rootHeight then
     local below = rootHeight - barBottom - 2 * F.MARGIN
@@ -158,6 +167,10 @@ F.PARTS = {
     { id = 'pointsPlate', height = 30 }, { id = 'nodePanel', height = 168 },
     { id = 'totalsFrame', floor = 40 }, { id = 'totals', floor = 30 }, { id = 'totalsScroll', floor = 34 },
   },
+  -- the Deck of Cards under the character plate at 960 x 540 (UI tour 2026-12-10, third review: it covered the whole
+  -- plate): the set line keeps its three lines, the reason line one, the card text (it stretches to the reason line)
+  -- three
+  cardDeckWindow = { { id = 'setLabel', height = 42 }, { id = 'whyLabel', height = 16 }, { id = 'textLabel', floor = 40 } },
   riftAtlasWindow = {
     { id = 'pointsPlate', height = 30 }, { id = 'nodePanel', height = 150 },
     { id = 'totalsFrame', floor = 40 }, { id = 'totals', floor = 30 }, { id = 'totalsScroll', floor = 34 },

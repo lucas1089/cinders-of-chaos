@@ -13,7 +13,9 @@ ChaosPerfWindow < ChaosKitWindow
   size: 380 268
   anchors.top: parent.top
   anchors.left: parent.left
-  margin-top: 60
+  // under the character plate (12,12 248 x 84) and its buff row (to y 128), not over its health and mana bars (UI tour
+  // 2026-12-10: at margin-top 60 it covered the mana bar at both sizes); client_chaos_screenfit keeps this place
+  margin-top: 132
   margin-left: 12
   !text: tr('Performance')
   @onEscape: ChaosPerf.hide()

@@ -450,6 +450,13 @@ eq(C.fitHeight(690, 500, 50), 520, 'fit: never below the phone height')
 eq(C.fitHeight(690, 720, 900), 690, 'fit: a bar below the root is ignored')
 eq(C.fitHeight(690, nil, 50), 690, 'fit: no root keeps the style height')
 eq(C.fitHeight(nil, 720, 50), nil, 'fit: no style height')
+-- third review 2026-12-10: the Outfit tab took the room under the bar over the plate at 1280 x 720
+eq(C.compactUnderPlate(640, 96, 595), true, 'compact: 640 is taller than the 483 between the plate and the hotbar')
+eq(C.compactUnderPlate(460, 96, 595), false, 'compact: a window that fits under the plate keeps its preview')
+eq(C.compactUnderPlate(640, nil, 595), false, 'compact: no plate shown, nothing to keep clear of')
+eq(C.compactUnderPlate(640, 96, nil), false, 'compact: no hotbar shown')
+eq(C.compactUnderPlate(640, 600, 500), false, 'compact: a hotbar above the plate is nonsense')
+eq(C.compactUnderPlate('x', 96, 595), false, 'compact: no height')
 
 if fails > 0 then print(fails .. ' of ' .. checks .. ' checks FAILED'); os.exit(1) end
 print('customise tests OK (' .. checks .. ' checks)')
