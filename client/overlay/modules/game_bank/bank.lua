@@ -20,8 +20,6 @@ local currencyName = "gold" -- the only currency of this game (the star coins of
 local mode = "deposit" -- the open tab: deposit | withdraw | transfer
 local syncing = false
 
-local GOLD_ITEM = 3031
-
 local ACTIONS = {
 	deposit = function() return tr("Deposit") end,
 	withdraw = function() return tr("Withdraw") end,
@@ -157,8 +155,6 @@ function initBank()
 	w.buttonOk.onClick = confirm
 	w.allButton.onClick = function() sendAll(mode == "deposit" and "depositAll" or "withdrawAll") end
 	w.onEnter = confirm
-	w.carriedCard.item:setItemId(GOLD_ITEM)
-	w.bankCard.item2:setItemId(GOLD_ITEM)
 
 	connect(g_game, {
 		onGameStart = refresh,

@@ -5,7 +5,9 @@
 // server (data/scripts/chaos/bank.lua, opcode 60) checks every amount. Title left, the kit X right (the only close).
 // Every hex is a token of client/tools/gen_ui_kit.py.
 
-// a balance: the coin, what it is, the amount (short; exact in the tooltip)
+// a balance: the coin, what it is, the amount (short; exact in the tooltip). The coin is the 9 x 9 picture of the
+// shop at 2x (the gold item's own sprite of one coin drew a dot); the amount has a height of its own, as a label with
+// no height and no auto resize clipped the 14 px heading to its lower half.
 BankBalance < ChaosKitCard
   height: 64
   phantom: true
@@ -50,16 +52,16 @@ ChaosKitMainWindow
       height: 16
       !text: tr('Carried')
 
-    UIItem
+    UIWidget
       id: item
-      size: 24 24
+      size: 18 18
       anchors.left: parent.left
       anchors.top: balance.bottom
-      margin-top: 6
-      focusable: false
-      virtual: true
-      phantom: true
+      margin-top: 8
+      image-source: /images/ui/goldcoin
       !tooltip: tr('Gold Coin')
+      $mobile:
+        size: 27 27
 
     ChaosKitHeading
       id: textEdit2
@@ -67,6 +69,8 @@ ChaosKitMainWindow
       anchors.right: parent.right
       anchors.verticalCenter: item.verticalCenter
       margin-left: 8
+      height: 22
+      text-align: left
       color: #e3c04f
       text: -
 
@@ -85,16 +89,16 @@ ChaosKitMainWindow
       height: 16
       !text: tr('In the bank')
 
-    UIItem
+    UIWidget
       id: item2
-      size: 24 24
+      size: 18 18
       anchors.left: parent.left
       anchors.top: balance2.bottom
-      margin-top: 6
-      focusable: false
-      virtual: true
-      phantom: true
+      margin-top: 8
+      image-source: /images/ui/goldcoin
       !tooltip: tr('Gold Coin')
+      $mobile:
+        size: 27 27
 
     ChaosKitHeading
       id: textEdit3
@@ -102,6 +106,8 @@ ChaosKitMainWindow
       anchors.right: parent.right
       anchors.verticalCenter: item2.verticalCenter
       margin-left: 8
+      height: 22
+      text-align: left
       color: #e3c04f
       text: -
 

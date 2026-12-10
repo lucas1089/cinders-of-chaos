@@ -309,7 +309,6 @@ local CATEGORIES = {
     { separator = true, offline = true },
     entry('Developer',       'console',     { offline = true, sub = {
       entry('Console',           'console', { modules = { 'client_terminal' }, fns = { 'toggle' }, offline = true }),
-      entry('DAT Offset Studio', 'console', { modules = { 'game_offsets' },    fns = { 'toggleDatOffsetEditor' }, offline = true }),
     } }),
     -- the way back from the text menu to the hubs (topbar_tree.lua TEXT_ONLY: the hubs do not show it)
     entry('Menu Style',      'options',     { custom = function() ChaosTopBar.setStyle('hubs') end, offline = true }),
@@ -319,6 +318,9 @@ local CATEGORIES = {
   } },
   { id = 'admin', text = 'Admin', icon = 'admin', admin = true, entries = {
     entry('Admin Panel',     'admin',       { modules = { 'game_admin' },     fns = { 'toggle' } }),
+    -- the base sprite offset editor (game_offsets): a staff tool, not a player window (UI tour 2026-12-10: it sat in
+    -- the players' Developer tab with a raw dat path); staff only, in game
+    entry('DAT Offset Studio', 'console',   { modules = { 'game_offsets' },    fns = { 'toggleDatOffsetEditor' } }),
   } },
 }
 -- older ids other modules may still pass to addEntry

@@ -55,6 +55,7 @@ local function renderPity()
   for _, p in ipairs(L.pityLines(state)) do
     local row = g_ui.createWidget('CollectionPityRow', list)
     row.label:setText(labelText(p.label, p.arg))
+    row:setTooltip(labelText(p.label, p.arg))
     row.value:setText(p.text)
     row.bar:setPercent(math.floor(p.ratio * 100 + 0.5))
   end

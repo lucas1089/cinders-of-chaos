@@ -53,7 +53,9 @@ end
 -- buttons). A long message used to run under the bar in a fixed 110 px toast. The toast grows to fit the wrapped
 -- text, up to MAX_HEIGHT; past that the text is cut and its full form goes in a tooltip.
 V.TEXT_TOP = 28
-V.TEXT_BOTTOM = 18        -- the timer bar and its count
+-- the timer bar and its count (8 px margin, the 6 px well) and 10 px of air: with 18 the last line of a long
+-- achievement toast sat on the bar (UI tour 2026-12-10); the label clips its text (notifications.otui `clipping`)
+V.TEXT_BOTTOM = 24
 V.BUTTON_TEXT_BOTTOM = 77 -- the answer buttons and the timer bar
 V.MAX_HEIGHT = 260
 

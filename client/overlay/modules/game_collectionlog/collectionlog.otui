@@ -58,7 +58,7 @@ CollectionRow < UIWidget
 
 CollectionPityRow < UIWidget
   height: 36
-  phantom: true
+  phantom: false
 
   ChaosKitLabel
     id: label
@@ -68,13 +68,18 @@ CollectionPityRow < UIWidget
     height: 16
     text-align: left
 
+  // the count is at most "961 / 961": 52 px, so a label like "Pinnacle: Malgrath unique" keeps its last letters (it
+  // was cut by a 70 px count, UI tour 2026-12-10); the whole label is also the row's tooltip (collectionlog.lua)
   ChaosKitCaption
     id: value
     anchors.top: parent.top
     anchors.right: parent.right
-    width: 70
+    margin-left: 4
+    width: 52
     height: 16
     text-align: right
+    $mobile:
+      width: 66
 
   ChaosKitProgressBar
     id: bar

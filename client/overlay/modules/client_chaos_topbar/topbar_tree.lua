@@ -58,8 +58,8 @@ T.HUBS = {
     { id = 'settings', name = 'Settings', cards = { 'Sound', 'Buff Bar', 'New Window Look', 'Accessibility' } },
     { id = 'library', name = 'Library', cards = { 'Chronicle', 'Patch Notes', 'Server Info' } },
     { id = 'support', name = 'Support', cards = { 'Services', 'Report a Bug', 'Report a Player', 'Join Discord', 'Credits' } },
-    { id = 'developer', name = 'Developer', cards = { 'Console', 'DAT Offset Studio', 'Performance' } },
-    { id = 'staff', name = 'Staff', cards = { 'Admin Panel' } },
+    { id = 'developer', name = 'Developer', cards = { 'Console', 'Performance' } },
+    { id = 'staff', name = 'Staff', cards = { 'Admin Panel', 'DAT Offset Studio' } },
   } },
 }
 

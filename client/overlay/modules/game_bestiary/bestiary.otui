@@ -10,6 +10,8 @@ BestiaryCategory < ChaosKitTab
   $mobile:
     height: 32
 
+// name, level, kills: the level and kill columns as narrow as "lv 2500" and "99,999", so a name of about 24 letters
+// fits ("Smuggler Baron Quickly" was cut); the row's tooltip has the whole name
 BestiaryRow < ChaosKitRow
   height: 24
   margin-bottom: 2
@@ -42,7 +44,7 @@ BestiaryRow < ChaosKitRow
     id: level
     anchors.right: kills.left
     anchors.verticalCenter: parent.verticalCenter
-    width: 56
+    width: 48
     text-align: right
     font: verdana-11px-antialised
     color: #9b8c77
@@ -52,8 +54,8 @@ BestiaryRow < ChaosKitRow
     id: kills
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    margin-right: 6
-    width: 70
+    margin-right: 4
+    width: 50
     text-align: right
     font: verdana-11px-antialised
     color: #9b8c77
@@ -210,8 +212,11 @@ ChaosKitMainWindow
     id: summaryLabel
     anchors.left: tabs.right
     anchors.right: parent.right
-    anchors.verticalCenter: tabs.verticalCenter
+    anchors.top: tabs.top
+    anchors.bottom: tabs.bottom
     margin-left: 8
+    margin-top: -2
+    margin-bottom: -2
     text-align: right
     color: #e3c04f
     font: verdana-11px-rounded
