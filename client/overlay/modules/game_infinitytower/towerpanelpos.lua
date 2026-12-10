@@ -119,3 +119,14 @@ function M.wholeLines(room, pitch)
   pitch = math.floor(pitch)
   return math.max(pitch, math.floor(room / pitch) * pitch)
 end
+
+-- the pitch of the wrapped text: the height of two lines less one (h1 the text height of one line, h2 of two). The
+-- height of one line alone is the font's glyph height (16 for verdana-11px-rounded) and leaves out its line spacing
+-- (-3): a 16 px pitch on 13 px lines left the box cut in the middle of a line at 960x540 (UI tour 2026-12-10). A bad
+-- second measure: one line's height.
+function M.linePitch(h1, h2)
+  h1, h2 = num(h1), num(h2)
+  if h1 and h2 and h2 > h1 then return math.floor(h2 - h1) end
+  if h1 and h1 > 0 then return math.floor(h1) end
+  return nil
+end

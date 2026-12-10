@@ -6,7 +6,10 @@
 // client/tools/gen_ui_kit.py.
 
 // an entry of the rail
+// rail entry: not focusable, the open page is $checked / $on (a focusable last entry kept a second
+// outline, UI tour 2026-12-10; gen_ui_kit_test.py test_rail_not_focusable)
 GuildRail < ChaosKitRow
+  focusable: false
   height: 28
   margin-bottom: 2
   $mobile:

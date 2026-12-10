@@ -339,7 +339,7 @@ local function showDetails(spell)
     elseif slot <= count then
       name = tr('Empty socket')
       row.name:setColor(kit('text.primary', '#f0e4d0'))
-      text = tr('Select a rune below and press Socket, or drag a rune here.')
+      text = tr('Pick a rune below and press Socket, or drag one here.')
       b1:setText(tr('Socket'))
       b1:setEnabled(selectedRune ~= nil)
       b1.onClick = function()

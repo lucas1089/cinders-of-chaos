@@ -390,13 +390,15 @@ end
 function setupDescription()
   local descLabel = infinityTowerWindow:recursiveGetChildById('descriptionLabel')
   if not descLabel then return end
-  -- one line's height of the label's font: the pitch of the wrapped text (measured unwrapped: the label may have no
-  -- width yet)
+  -- the pitch of the wrapped text: two lines less one (TowerPanelPos.linePitch; measured unwrapped: the label may have
+  -- no width yet). One line alone is the glyph height, without the font's line spacing.
   pcall(descLabel.setTextWrap, descLabel, false)
-  descLabel:setText('0') -- one glyph: the engine's text height is the font's line height
-  local h = descLabel:getTextSize().height
+  descLabel:setText('0')
+  local h1 = descLabel:getTextSize().height
+  descLabel:setText('0\n0')
+  local h2 = descLabel:getTextSize().height
   pcall(descLabel.setTextWrap, descLabel, true)
-  descPitch = (h and h > 0) and h or nil
+  descPitch = TowerPanelPos.linePitch(h1, h2)
   local bar = infinityTowerWindow:recursiveGetChildById('descriptionScrollBar')
   if bar and descPitch then bar:setStep(descPitch) end
   local frame = infinityTowerWindow:recursiveGetChildById('descriptionFrame')

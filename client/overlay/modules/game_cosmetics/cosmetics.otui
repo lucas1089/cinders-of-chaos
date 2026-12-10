@@ -6,7 +6,10 @@
 // kit X closes it.
 
 // one kind of the rail; the kind shown is the row's on state
+// rail entry: not focusable, the open page is $checked / $on (a focusable last entry kept a second
+// outline, UI tour 2026-12-10; gen_ui_kit_test.py test_rail_not_focusable)
 CosmKindRow < ChaosKitRow
+  focusable: false
   margin-bottom: 2
 
 CosmeticRow < ChaosKitRow

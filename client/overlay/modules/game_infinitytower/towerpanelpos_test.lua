@@ -107,5 +107,12 @@ eq(M.wholeLines(0, 13), 0, 'no room')
 eq(M.wholeLines(70, nil), 70, 'no pitch: room as it is')
 eq(M.wholeLines('91', '13.4'), 91, 'strings and a fraction')
 
+-- the line pitch: two lines less one (the font's line spacing counts), not the glyph height of one line
+eq(M.linePitch(16, 29), 13, 'verdana-11px-rounded: 16 px glyphs, 13 px lines')
+eq(M.linePitch(16, nil), 16, 'no second measure: one line')
+eq(M.linePitch(16, 16), 16, 'a second measure no taller: one line')
+eq(M.linePitch(nil, nil), nil, 'no measure: no pitch')
+eq(M.wholeLines(99, M.linePitch(16, 29)), 91, '960x540 box: 7 whole lines of 13 px')
+
 print(string.format('towerpanelpos_test: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end

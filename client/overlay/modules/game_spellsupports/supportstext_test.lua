@@ -77,9 +77,14 @@ do
     local header = 16 + 2 + l.info + l.freeTop + l.free + 4 + 1 + 4
     eq(header + 3 * l.socket + 8 + 8 <= l.details, true, name .. ': three sockets fit the details panel')
     eq(l.buttons[2] <= l.socket - 4, true, name .. ': the buttons fit inside a socket')
-    eq(16 + 2 + l.text <= l.socket - 8 + 2, true, name .. ': the socket text fits')
+    -- the name (16), the text (2 apart on the short layout) inside the socket's padding
+    eq(16 + (name == 'short' and 2 or 0) + l.text <= l.socket - 2 * T.SOCKET_PAD, true, name .. ': the socket text fits')
+    eq(T.textLines(l.text), name == 'short' and 2 or 3, name .. ': the socket text holds its whole lines')
   end
   eq(L.short.window <= 476, true, 'short fits 960 x 540')
+  eq(T.textLines(40), 2, 'a 40 px box holds two lines of this font, not three')
+  eq(T.textLines(42), 3, 'three lines need 42 px')
+  eq(T.textLines(28), 1, 'a 28 px box holds one line')
 end
 
 print(string.format('supportstext_test: %d checks, %d failed', n, fails))

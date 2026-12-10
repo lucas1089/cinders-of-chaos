@@ -1411,13 +1411,86 @@ def test_oldwindows_tokens():
         if rel.endswith('.otmod'):
             check('- client_chaos_theme' in text, '0244 %s depends on client_chaos_theme (kit styles)' % rel)
 
+# a rail entry (a page list on the left of a window: Settings, Info & Services, Help, Guild, Cosmetics, Admin) shows
+# the open page by $checked or $on. A focusable one also keeps $focus: the engine focuses each new focusable child,
+# so the last entry carried a second outline next to the open page (UI tour 2026-12-10: "Server Info", "Credits",
+# "Guild Boss"). Every rail style built on ChaosKitRow sets focusable: false.
+RAIL_NAME = re.compile(r'(Rail|PageButton|CategoryButton|KindRow)$')
+
+
+def rail_styles(texts):
+    """{style: (file, parent, focusable or None)} of the top-level styles of the given {file: otui text}."""
+    styles = {}
+    for rel, text in texts.items():
+        cur = None
+        for line in text.split('\n'):
+            m = re.match(r'^([A-Za-z_][A-Za-z0-9_]*)\s*<\s*([A-Za-z_][A-Za-z0-9_]*)\s*$', line)
+            if m:
+                cur = m.group(1)
+                styles[cur] = [rel, m.group(2), None]
+                continue
+            if line and not line[0].isspace() and not line.startswith('//'):
+                cur = None
+                continue
+            f = re.match(r'^  focusable:\s*(true|false)\s*$', line)
+            if cur and f:
+                styles[cur][2] = f.group(1) == 'true'
+    return styles
+
+
+def rail_faults(texts):
+    styles = rail_styles(texts)
+
+    def kit_row(name, seen=()):
+        if name == 'ChaosKitRow':
+            return True
+        if name not in styles or name in seen:
+            return False
+        return kit_row(styles[name][1], seen + (name,))
+
+    def focusable(name, seen=()):
+        if name == 'ChaosKitRow' or name not in styles or name in seen:
+            return True  # the kit row is focusable
+        own = styles[name][2]
+        return own if own is not None else focusable(styles[name][1], seen + (name,))
+
+    out = []
+    for name, (rel, parent, _) in sorted(styles.items()):
+        if RAIL_NAME.search(name) and kit_row(parent) and focusable(name):
+            out.append('%s: rail style %s is focusable (set focusable: false; the open page is $checked / $on)'
+                       % (rel, name))
+    return out
+
+
+def test_rail_not_focusable():
+    mods = os.path.join(ROOT, 'client', 'overlay', 'modules')
+    texts = {}
+    for d in sorted(os.listdir(mods)):
+        md = os.path.join(mods, d)
+        if not os.path.isdir(md):
+            continue
+        for f in sorted(os.listdir(md)):
+            if f.endswith('.otui'):
+                with open(os.path.join(md, f), encoding='utf-8') as fh:
+                    texts['%s/%s' % (d, f)] = fh.read()
+    for fault in rail_faults(texts):
+        check(False, fault)
+    rails = [n for n, (_, p, _) in rail_styles(texts).items() if RAIL_NAME.search(n)]
+    check(len(rails) >= 6, 'rail rule sees only %d rail styles' % len(rails))
+    # the rule itself: a focusable rail fails, through a parent style too; focusable: false passes
+    fake = {'m/a.otui': 'BadRail < ChaosKitRow\n  height: 28\n\nGoodRail < ChaosKitRow\n  focusable: false\n'
+                        '  $mobile:\n    height: 34\n\nBase < ChaosKitRow\n  height: 2\n\nDeepRail < Base\n'
+                        '  height: 3\n\nListRow < ChaosKitRow\n  height: 4\n'}
+    got = rail_faults(fake)
+    check(len(got) == 2 and 'BadRail' in got[0] and 'DeepRail' in got[1], 'rail rule self-test: %r' % got)
+
 
 def main():
     for t in (test_pieces, test_otui, test_doc, test_contrast, test_touch, test_lua_and_fonts, test_button_labels,
               test_batch1_tokens, test_batch2_tokens, test_batch3_tokens, test_batch4_tokens,
               test_batch5_tokens, test_batch6_tokens, test_batch7_tokens, test_batch8_tokens, test_batch9_tokens,
               test_batch10_tokens, test_batch11_tokens, test_batch12_tokens, test_batch13_tokens, test_batch14_tokens,
-              test_oldwindows_tokens, test_variants):
+              test_oldwindows_tokens, test_variants, test_rail_not_focusable):
         t()
     for f in FAILS:
         print('FAIL', f)

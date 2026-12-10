@@ -44,6 +44,10 @@ local BATCH = 24 -- cards made per tick (an outfit list can hold hundreds)
 
 local window, preview
 local styleHeight   -- the window height of the .otui, before fitHeight (V37)
+-- the Outfit tools' height of the .otui (the other tabs fold them away). Declared here, before buildWindow: it was
+-- declared after it, so buildWindow set a global and setPage read its own nil local, took the folded height 0 and the
+-- Outfit tab came back from another tab without its toggles, colours and addons (UI tour 2026-12-10, 960x540)
+local toolsHeight
 local packet            -- the outfit window packet: {outfit, outfits, mounts, wings, auras, shaders}
 local temp, original    -- the outfit being edited, as it was
 local chosen, layers, touched = {}, {}, {}
@@ -685,6 +689,25 @@ local function onSearch(text)
   end, 200)
 end
 
+-- the left column (outfitextras.otui lookScroll): the preview takes what the Outfit tools leave, never under
+-- CustomiseCore.PREVIEW_MIN; a column too short for both scrolls, its bar shown only then (UI tour 2026-12-10: at
+-- 960x540 the layer boxes, the colours and the addons could not be reached)
+local SCROLL_ROOM = 10 -- the bar (8) and its gap
+local function fitColumn()
+  if not alive(window) then return end
+  local column = window:getChildById('lookColumn')
+  local host, tools = child('previewHost'), child('outfitTools')
+  local scroll, bar = child('lookScroll'), child('lookScrollBar')
+  if not (column and host and tools and scroll) then return end
+  local shown = tools:isVisible()
+  local h, scrolls = C.columnFit(column:getHeight(), shown and tools:getHeight() or 0, shown and host:getMarginBottom() or 0)
+  if not h then return end
+  if host:getHeight() ~= h then host:setHeight(h) end
+  if bar then bar:setVisible(scrolls) end
+  scroll:setMarginRight(scrolls and SCROLL_ROOM or 0)
+  if not scrolls and bar then pcall(bar.setValue, bar, 0) end
+end
+
 local function buildWindow()
   window = g_ui.displayUI('outfitextras')
   window:hide()
@@ -696,6 +719,10 @@ local function buildWindow()
   buildColors()
   local lp = modules.game_lookpreview
   preview = lp and type(lp.create) == 'function' and lp.create(child('previewHost')) or nil
+  local pet = child('petView')
+  if pet and preview then pet:raise() end -- over the preview panel made after it in the same host
+  local column = window:getChildById('lookColumn')
+  if column then column.onGeometryChange = function() fitColumn() end end
   if preview and mobile then
     -- the phone has no room for the panel's own boxes: the turn buttons stay
     local c = preview.widget and preview.widget.controls
@@ -775,7 +802,6 @@ local TABS = { outfit = 'outfitTab', transmog = 'transmogTab', cosmetics = 'cosm
 local HOW = { transmog = 'transmog', pets = 'pets', portal = 'townportal' } -- How it works cards (game_howitworks)
 local wardrobeTab = 'outfit'
 local pageHooks = {}
-local toolsHeight     -- the Outfit tools' height of the .otui (the other tabs fold them away)
 local hintEvent
 
 local function runHook(key, name, ...)
@@ -822,6 +848,7 @@ local function setPage(key, viaTab)
   if host then host:setMarginBottom(outfit and 6 or 0) end
   local pet = window:recursiveGetChildById('petView')
   if pet then pet:setVisible(outfit) end
+  fitColumn()
   if preview then
     pcall(preview.clearHover, preview)
     pcall(preview.clearTry, preview)

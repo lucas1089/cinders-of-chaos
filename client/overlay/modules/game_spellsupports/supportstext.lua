@@ -89,14 +89,22 @@ end
 -- Combine button) or short (the phone's sizes: sockets of 56 with their buttons side by side, one row of runes).
 -- window = the window's height; the rest are the heights of the parts (spellsupports.otui ids).
 SupportsText.LAYOUTS = {
-  full = { name = 'full', window = 616, details = 296, info = 28, free = 28, freeTop = 2, socket = 64, text = 40,
+  full = { name = 'full', window = 616, details = 296, info = 28, free = 28, freeTop = 2, socket = 64, text = 42,
     buttons = { 104, 52 }, button = 104, runesFrame = 100, runeInfo = 40, result = 40, resultBeside = false },
-  medium = { name = 'medium', window = 556, details = 296, info = 28, free = 28, freeTop = 2, socket = 64, text = 40,
+  medium = { name = 'medium', window = 556, details = 296, info = 28, free = 28, freeTop = 2, socket = 64, text = 42,
     buttons = { 104, 52 }, button = 104, runesFrame = 100, runeInfo = 28, result = 28, resultBeside = true },
-  short = { name = 'short', window = 460, details = 248, info = 14, free = 14, freeTop = 0, socket = 56, text = 28,
+  short = { name = 'short', window = 460, details = 248, info = 14, free = 14, freeTop = 0, socket = 56, text = 30,
     buttons = { 232, 32 }, button = 112, runesFrame = 52, runeInfo = 28, result = 28, resultBeside = true },
 }
 SupportsText.FRAME = 63 -- the window's title and frame (51 + 12)
+-- a socket's text: three lines of verdana-11px-rounded are 42 px (a 16 px glyph, then 13 px a line), two 29; the card
+-- pads 3 (SupportSocket). At 40 / 28 the fit test kept a line less: "...or drag a..." (UI tour 2026-12-10)
+SupportsText.GLYPH, SupportsText.LINE, SupportsText.SOCKET_PAD = 16, 13, 3
+function SupportsText.textLines(h)
+  h = tonumber(h) or 0
+  if h < SupportsText.GLYPH then return 0 end
+  return 1 + math.floor((h - SupportsText.GLYPH) / SupportsText.LINE)
+end
 
 -- the right column's height under the frame for a layout: details, runes title 6 + 16, runes frame 4 + h, rune text
 -- 4 + h, then the Combine row (the answer above the button, or beside it: 4 + its height)

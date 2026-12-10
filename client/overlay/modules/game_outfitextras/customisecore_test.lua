@@ -443,6 +443,21 @@ do
 end
 
 -- V37: the window fits the free height below the menu bar
+-- the Wardrobe's left column: the preview over the tools, a scroll when both do not fit (UI tour 2026-12-10)
+local hostH, scrolls = C.columnFit(462, 244, 6)
+eq(hostH, 212, 'column 462 (1280x720): the preview takes what the tools leave')
+eq(scrolls, false, 'column 462: no scroll')
+hostH, scrolls = C.columnFit(340, 244, 6)
+eq(hostH, C.PREVIEW_MIN, 'column 340 (960x540): the preview keeps its minimum')
+eq(scrolls, true, 'column 340: the column scrolls to the tools')
+hostH, scrolls = C.columnFit(340, 0, 0)
+eq(hostH, 340, 'another tab: the preview fills the column')
+eq(scrolls, false, 'another tab: no scroll')
+eq(C.columnFit(450, 244, 6), 200, 'exact fit at the minimum')
+eq(C.columnFit(0, 244, 6), nil, 'a column not laid out yet')
+eq(C.columnFit('340.6', '244', '6'), 200, 'strings and a fraction')
+eq(C.PREVIEW_MIN >= 106 + 80, true, 'the minimum holds the full controls and a stage')
+
 eq(C.fitHeight(690, 1080, 50), 690, 'fit: 1080 keeps the style height')
 eq(C.fitHeight(690, 720, 50), 654, 'fit: 720 under a 50 px bar shrinks to the free height less margins')
 eq(C.fitHeight(690, 720, nil), 690, 'fit: 720 with no bar fits (704 free)')

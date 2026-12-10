@@ -18,6 +18,7 @@ local element
 local slots = {}
 local handlers = {}
 local updating = false
+local ready = nil        -- the server's preview of the slots as they are now (nil until it answers): Combine's light
 
 local V = CraftCubeView
 
@@ -60,7 +61,15 @@ local function slotMax()
   return r and r.slots or 3
 end
 
+-- Combine is lit only over items the server's preview called ready (CraftCubeView.canCombine)
+local function updateCombine()
+  if not alive(window) or not window.combineButton then return end
+  window.combineButton:setEnabled(V.canCombine(slots, ready))
+end
+
 local function askPreview()
+  ready = nil
+  updateCombine()
   if #slots == 0 then return end
   send('preview', V.payload(slots, recipeKey, element))
 end
@@ -81,6 +90,8 @@ local function renderSlots()
     end
   end
   window.slotNames:setText(table.concat(names, '\n'))
+  ready = nil -- the slots changed: the last preview no longer speaks for them
+  updateCombine()
   if #slots == 0 then
     local line, color = V.preview(nil)
     window.preview:setText(text(line))
@@ -162,7 +173,7 @@ function clear()
 end
 
 function combine()
-  if #slots == 0 then return end
+  if not V.canCombine(slots, ready) then return end
   send('combine', V.payload(slots, recipeKey, element))
 end
 
@@ -213,6 +224,10 @@ local function onMessage(protocol, opcode, msg)
   elseif msg.action == 'preview' or msg.action == 'result' then
     if alive(window) then
       local line, color = V.preview(d)
+      if msg.action == 'preview' then
+        ready = d
+        updateCombine()
+      end
       if msg.action == 'result' and d.ok then
         line, color = { '%s', d.text or '' }, V.OK
         slots = {}

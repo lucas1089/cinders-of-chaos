@@ -11081,3 +11081,28 @@ nil on a phone, so a phone keeps the style and its `$mobile` rules).
 - Not fixed here: `game_lootfilter` at 960 x 540 over the HP orb is placement (`client_chaos_screenfit`). The deep Lua
   stack warning at login (21 values, empty traceback, right after `CharacterList.destroyLoadBox`) comes from C++ with
   no Lua frame; no module was found. The double destroy at exit is not pinned yet; the next tour logs its caller.
+
+### Fifth run of the tour stills (2026-12-10)
+
+- **Rails (second outline on the last entry):** Info & Services ("Server Info"), Help ("Credits") and Guild ("Guild
+  Boss") had the Settings fault: the engine focuses each new focusable child, so the last rail entry kept `$focus` next
+  to the `$checked` page. `ChaosInfoPageButton`, `HelpRail`, `GuildRail`, `CosmKindRow` (Wardrobe > Cosmetics) and
+  `AdminCategoryButton` are not focusable now. `gen_ui_kit_test.py test_rail_not_focusable` fails on any style built on
+  `ChaosKitRow` whose name ends in Rail, PageButton, CategoryButton or KindRow and that is still focusable (through its
+  parents too; a self-test holds the rule).
+- **game_infinitytower:** at 960 x 540 the last description line was still cut. The pitch was measured as the height of
+  one line, the font's 16 px glyph, while wrapped lines are 13 px apart (spacing -3); a 99 px room snapped to 98. The
+  pitch is two lines less one now (`TowerPanelPos.linePitch`, `towerpanelpos_test.lua`).
+- **game_outfitextras (Wardrobe, Outfit tab):** at 960 x 540 the layer boxes, the colours and the addons were gone. The
+  tools' height was declared `local` after `buildWindow`, so `buildWindow` set a global and `setPage` read a nil local
+  and kept the folded height 0 once another tab had been open. Declared with the window state now. The left column also
+  scrolls (`lookScroll`, bar only while it overflows) when the preview, at least `CustomiseCore.PREVIEW_MIN` (200), and
+  the tools do not fit (`CustomiseCore.columnFit`, `customisecore_test.lua`); the layer grid cells are 96 wide so three
+  fit beside the bar. The window keeps its place.
+- **game_spellsupports:** the empty socket hint ended "...or drag a...". The text box was 40 px, which holds two lines of
+  this font, not three (16 + 13 + 13 = 42); 42 on the desktop layouts, 30 on the short one, socket padding 3
+  (`SupportsText.textLines`, `supportstext_test.lua`). The hint is shorter too: "Pick a rune below and press Socket,
+  or drag one here." (pt-BR in `pt_br.lua`).
+- **game_craftcube:** Combine was lit over an empty cube. It is off until the server's preview calls the cube's items
+  ready, and off again whenever the slots, the recipe or the element change (`CraftCubeView.canCombine`,
+  `craftcubeview_test.lua`).
