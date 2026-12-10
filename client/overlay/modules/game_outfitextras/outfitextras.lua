@@ -740,6 +740,19 @@ local function fitToScreen()
   -- V41 (seen in a client): at 1280 x 720 the stage was 99 px tall and a ring aura or a hood was cut off; a short window
   -- puts the preview's boxes in one row (game_lookpreview setCompact), the stage gains about 60 px
   local short = h ~= nil and h < styleHeight
+  -- taller than the room between the plate and the hotbar: compact too, so it fits there (third review 2026-12-10)
+  local m = rawget(_G, 'modules') and modules.client_chaos_screenfit
+  if not short and h and m and type(m.hudRects) == 'function' then
+    local okH, list = pcall(m.hudRects)
+    local plateBottom, hotbarTop
+    for _, r in ipairs(okH and type(list) == 'table' and list or {}) do
+      if r.id == 'chaosHud' then plateBottom = r.y + r.height
+      elseif r.id == 'chaosHotbar' or r.id == 'healthOrb' or r.id == 'manaOrb' then
+        hotbarTop = math.min(hotbarTop or r.y, r.y)
+      end
+    end
+    short = C.compactUnderPlate(h, plateBottom, hotbarTop)
+  end
   if preview and preview.setCompact and (short or preview.compact) then
     preview:setCompact(short)
     local c = preview.widget and preview.widget.controls

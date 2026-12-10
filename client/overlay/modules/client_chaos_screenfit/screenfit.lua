@@ -398,6 +398,12 @@ local function centreNow(w)
     local ct = F.clearTop(r.width, info.root.width, info.plate, info.minimap)
     if ct and st.fitted <= info.hudTop - ct - 2 * F.MARGIN then info.clearTop = ct + F.MARGIN end
   end
+  if not info.clearBottom then
+    -- too wide to stand beside the plate, low enough to keep under it: from under the plate to the screen's bottom
+    -- (UI tour 2026-12-10, third review: the Deck of Cards and the Tower covered the plate at 960 x 540)
+    local ct = F.clearTop(r.width, info.root.width, info.plate, info.minimap)
+    if ct and r.height <= info.root.y + info.root.height - ct - 2 * F.MARGIN then info.clearTop = ct + F.MARGIN end
+  end
   w.chaosCentreDone = true
   local p = C.openPosition(info)
   if not p or (p.x == r.x and p.y == r.y) then return end
@@ -449,6 +455,22 @@ local function hidesPanel(p)
   end
 end
 
+-- ---------------------------------------------------------------- the layer above the windows
+-- widgets on the root that stay above every window (the toasts of game_chaosnotify set `chaosTopLayer = true`): a window
+-- raised as it shows or when it takes the focus used to cover them (UI tour 2026-12-10: the "New Adventurer" toast half
+-- behind the Spellbook). Called after every raise of a window here; game_howitworks calls it after raising its card.
+function raiseTopLayer()
+  local root = g_ui.getRootWidget()
+  for _, c in ipairs(root and root:getChildren() or {}) do
+    if c.chaosTopLayer and alive(c) and c:isVisible() then c:raise() end
+  end
+end
+
+local function raiseWindow(w)
+  w:raise()
+  raiseTopLayer()
+end
+
 local function queueCentre(w)
   if w.chaosCentreDone or w.chaosCentreQueued or not topLevel(w) then return end
   w.chaosCentreQueued = true
@@ -483,7 +505,7 @@ local function widgetShown(w)
   if not top then return end
   if top == w then
     -- a mini window straight on the root: raised like a window
-    if w:getClassName() == 'UIMiniWindow' then w:raise() end
+    if w:getClassName() == 'UIMiniWindow' then raiseWindow(w) end
     return
   end
   if top:getClassName() == 'UIWindow' then
@@ -515,6 +537,13 @@ local function hook_onDragMove(self, mousePos, mouseMoved)
   self:setPosition({ x = x, y = y })
 end
 
+-- a window that takes the focus is raised by the engine's UIWindow; the toasts go back above it
+local function hook_onFocusChange(self, focused, reason)
+  local r = callBase(base.onFocusChange, self, focused, reason)
+  if focused and alive(self) and topLevel(self) then raiseTopLayer() end
+  return r
+end
+
 local function hook_onMouseWheel(self, mousePos, direction)
   if callBase(base.onMouseWheel, self, mousePos, direction) then return true end
   if self.static or not overflowing(self) then return false end
@@ -539,8 +568,8 @@ local function hook_onVisibilityChange(self, visible)
     if alive(self) and topLevel(self) then
       fitHeight(self)
       -- opened from the menu while another window is open: on top of it, not behind (the focus raised it only when
-      -- the module asked for the focus)
-      self:raise()
+      -- the module asked for the focus); the toasts stay above it
+      raiseWindow(self)
     end
     fitOpen(self)
     queueCentre(self)
@@ -586,8 +615,10 @@ local function install()
   base.onMouseWheel = rawget(UIWindow, 'onMouseWheel')
   base.onVisibilityChange = rawget(UIWindow, 'onVisibilityChange')
   base.onGeometryChange = rawget(UIWindow, 'onGeometryChange')
+  base.onFocusChange = rawget(UIWindow, 'onFocusChange')
   mine = { onDragMove = hook_onDragMove, onMouseWheel = hook_onMouseWheel,
-    onVisibilityChange = hook_onVisibilityChange, onGeometryChange = hook_onGeometryChange }
+    onVisibilityChange = hook_onVisibilityChange, onGeometryChange = hook_onGeometryChange,
+    onFocusChange = hook_onFocusChange }
   for name, fn in pairs(mine) do UIWindow[name] = fn end
   -- every other widget: a tab page shown, a panel opened (UIMiniWindow keeps its own field when it has one)
   local W = rawget(_G, 'UIWidget')

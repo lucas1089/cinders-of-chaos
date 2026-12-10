@@ -95,6 +95,9 @@ end
 --     C.MIN_SIDE there (its rows wrap) and gets lower to C.MIN_H (its list scrolls). Best by the card's area, then right,
 --     left, below, above, then nearest the window's top or right edge;
 --  2. the same with the smaller C.MIN_SIDE2 x C.MIN_H2 (a short screen);
+--  2b. a tall narrow column right or left (C.MIN_SIDE3 wide, at least C.MIN_H3 high): the card taller by what it loses
+--     in width (UI tour 2026-12-10, third review: the Rewards window had 212 px free on its right and the card lay over
+--     its Next milestone and Streak cosmetics lines);
 --  3. no such room: a small card over the window's own bottom right corner (C.CORNER_SHARE of the window, at least
 --     C.MIN_SIDE2 x C.MIN_H2), rather than over the HUD;
 --  4. a window too small for that: beside it where it covers the least HUD (weighed, per pixel of the card), as large
@@ -104,6 +107,7 @@ end
 C.BESIDE_GAP = 8
 C.MIN_SIDE, C.MIN_H = 300, 220
 C.MIN_SIDE2, C.MIN_H2 = 240, 160
+C.MIN_SIDE3, C.MIN_H3 = 200, 220
 C.HUD_GAP = 4
 C.CORNER_PAD = 12
 C.CORNER_SHARE_W = 0.45
@@ -160,7 +164,8 @@ function C.cardPlace(target, cardW, cardH, parent, cover, hud)
   local tx, ty, tr, tb = target.x, target.y, target.x + target.width, target.y + target.height
   local G, HG = C.BESIDE_GAP, C.HUD_GAP
 
-  local function search(minW, minH)
+  -- columnsOnly: only beside the window; tall: a narrowed card grows by the width it lost (its rows wrap)
+  local function search(minW, minH, columnsOnly, tall)
     minW, minH = math.min(minW, cardW), math.min(minH, cardH)
     local cands = {}
     local function add(x, y, w, h, mode, dist)
@@ -171,6 +176,7 @@ function C.cardPlace(target, cardW, cardH, parent, cover, hud)
       local avail = x2 - x1
       if avail < minW then return end
       local w = math.min(cardW, avail)
+      local wantH = tall and math.max(cardH, math.ceil(cardH * cardW / w)) or cardH
       local near = mode == 'right' and x1 or x2 - w
       local far = mode == 'right' and x2 - w or x1
       for _, x in ipairs({ near, far }) do
@@ -180,7 +186,7 @@ function C.cardPlace(target, cardW, cardH, parent, cover, hud)
         end
         for _, s in ipairs(C.freeSpans(py, pb, blocks)) do
           if s[2] - s[1] >= minH then
-            local h = math.min(cardH, s[2] - s[1])
+            local h = math.min(wantH, s[2] - s[1])
             local y = math.max(s[1], math.min(ty, s[2] - h))
             add(x, y, w, h, mode, math.abs(y - ty) + math.abs(x - near))
           end
@@ -206,8 +212,10 @@ function C.cardPlace(target, cardW, cardH, parent, cover, hud)
     end
     column(tr + G, pr, 'right')
     column(px, tx - G, 'left')
-    band(tb + G, pb, 'below')
-    band(py, ty - G, 'above')
+    if not columnsOnly then
+      band(tb + G, pb, 'below')
+      band(py, ty - G, 'above')
+    end
     local best
     for _, c in ipairs(cands) do
       if not best or c.area > best.area
@@ -220,6 +228,7 @@ function C.cardPlace(target, cardW, cardH, parent, cover, hud)
   end
 
   local found = search(C.MIN_SIDE, C.MIN_H) or search(C.MIN_SIDE2, C.MIN_H2)
+    or search(C.MIN_SIDE3, C.MIN_H3, true, true)
   if found then return found end
   -- no free room: a small card over the window's own bottom right corner, whole on the screen (rather than over the HUD)
   local P2 = 2 * C.CORNER_PAD
@@ -262,6 +271,39 @@ function C.cardPlace(target, cardW, cardH, parent, cover, hud)
   w, h = math.min(cardW, pr - px), math.min(cardH, pb - py)
   return { x = px + math.floor((pr - px - w) / 2), y = py + math.floor((pb - py - h) / 2), width = w, height = h,
     mode = 'corner' }
+end
+
+-- A card that would lie on its window (cardPlace mode 'corner' or 'hud'): the window moved sideways the least so a
+-- column of C.MIN_SIDE3 fits beside it (UI tour 2026-12-10, third review: the Dungeons and Item Finder windows left
+-- 172 and 198 px on their right, the card lay over their right part). Only while the window stays whole on the screen
+-- and covers no more of `keep` (the HUD the window itself keeps clear of: client_chaos_screenfit's, weighed) than it
+-- did. Returns { x, y = the window's new place, card = the card's place }, or nil.
+local BESIDE = { right = true, left = true, below = true, above = true }
+function C.makeRoom(target, cardW, cardH, parent, cover, hud, keep)
+  if not (rectOk(target) and rectOk(parent)) then return nil end
+  cover = math.max(0, tonumber(cover) or 0)
+  local px = parent.x
+  local pr = parent.x + parent.width - cover
+  if pr - px < C.MIN_SIDE then pr = parent.x + parent.width end
+  local need = C.MIN_SIDE3 + C.BESIDE_GAP
+  local tw = target.width
+  local was = C.hudCover(target, keep)
+  local xs = { pr - need - tw, px + need }
+  local best
+  for _, nx in ipairs(xs) do
+    if nx ~= target.x and nx >= px and nx + tw <= pr then
+      local moved = { x = nx, y = target.y, width = tw, height = target.height }
+      if C.hudCover(moved, keep) <= was then
+        local p = C.cardPlace(moved, cardW, cardH, parent, cover, hud)
+        if p and BESIDE[p.mode] then
+          local d = math.abs(nx - target.x)
+          if not best or d < best.d then best = { x = nx, y = target.y, card = p, d = d } end
+        end
+      end
+    end
+  end
+  if best then best.d = nil end
+  return best
 end
 
 function C.cardX(px, pw, cardW, cover)

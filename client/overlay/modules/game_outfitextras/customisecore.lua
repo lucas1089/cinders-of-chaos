@@ -636,6 +636,16 @@ end
 -- The window's height for a screen: the style height when it fits, else the free height below the menu bar
 -- less a margin, never below the phone height. want = style height, rootH = root height, barBottom = the
 -- bottom of the menu bar or nil.
+-- The preview goes compact (its boxes in one row) when the window is taller than the room between the character plate
+-- and the hotbar: client_chaos_screenfit opens it there, made lower, and the full preview did not fit that height, so
+-- it took the room under the menu bar over the plate (UI tour 2026-12-10, third review: the Outfit tab at y 55 over the
+-- mana bar). want = the window height, plateBottom / hotbarTop = the HUD edges or nil (no such piece: false).
+function C.compactUnderPlate(want, plateBottom, hotbarTop)
+  want, plateBottom, hotbarTop = tonumber(want), tonumber(plateBottom), tonumber(hotbarTop)
+  if not (want and plateBottom and hotbarTop) or want ~= want or hotbarTop <= plateBottom then return false end
+  return want > hotbarTop - plateBottom - 2 * C.FIT_MARGIN
+end
+
 C.FIT_MARGIN, C.FIT_MIN = 8, 520
 function C.fitHeight(want, rootH, barBottom)
   want = tonumber(want)

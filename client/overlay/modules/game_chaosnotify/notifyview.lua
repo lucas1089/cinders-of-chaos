@@ -111,6 +111,14 @@ end
 -- most ROUTINE_SHOWN routine toasts are on the screen at once; the last place is kept for the rest. Every other toast
 -- (a level milestone, a quest step, an ascension, an invasion, an invitation, a sale ...) is never merged, never held
 -- back and goes ahead of the routine ones in the queue.
+-- the parent of a toast: the root widget, so a toast stands above every window on the root (a toast in the game panel
+-- stayed behind them: UI tour 2026-12-10, the "New Adventurer" toast half behind the Spellbook); the game panel only
+-- when there is no root yet
+function V.toastParent(root, gamePanel)
+  if root ~= nil then return root end
+  return gamePanel
+end
+
 V.ROUTINE_TYPES = { BESTIARY = true, BOUNTY = true, SEASON_PASS = true, TASK_COMPLETE = true, BATTLE_PASS = true,
   NEW_CARD = true, ACHIEVEMENT = true }
 V.ROUTINE_SHOWN = 2
