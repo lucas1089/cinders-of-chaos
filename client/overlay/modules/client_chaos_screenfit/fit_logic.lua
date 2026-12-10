@@ -18,12 +18,20 @@ local function num(v) return type(v) == 'number' and v == v and v ~= math.huge a
 -- under the menu bar, then the whole screen. Empty when it fits. The room above the hotbar is only tried while it keeps
 -- F.CLEAR_MIN rows (a 1280 x 720 screen): a short screen keeps the bigger window over the hotbar (UI tour 2026-12-10:
 -- the Atlas and the Dungeons window reached the bottom edge at 1280 x 720 and covered hotbar slots).
-F.CLEAR_MIN = 480
-function F.targets(height, rootHeight, barBottom, hudTop)
+-- clearTop (F.clearTop): the bottom of the character plate when the window cannot stand beside it; the room between the
+-- plate and the hotbar is tried first then (UI tour 2026-12-10, second review: Pets, Transmog, Market, the Forge, the
+-- Tower, the Item Finder and Professions were made as tall as the room under the menu bar and covered the plate's lower
+-- half, its level badge and bars). CLEAR_MIN 460: 1280 x 720 has about 500 rows there, 960 x 540 under 400.
+F.CLEAR_MIN = 460
+function F.targets(height, rootHeight, barBottom, hudTop, clearTop)
   local out = {}
   if not (num(height) and num(rootHeight)) or rootHeight <= 0 then return out end
   local full = rootHeight - 2 * F.MARGIN
   local top = (num(barBottom) and barBottom > 0 and barBottom < rootHeight) and barBottom or 0
+  if num(hudTop) and num(clearTop) and clearTop > top and hudTop > clearTop and hudTop < rootHeight then
+    local under = hudTop - clearTop - 2 * F.MARGIN
+    if height > under and under >= F.CLEAR_MIN then out[#out + 1] = under end
+  end
   if num(hudTop) and hudTop > top and hudTop < rootHeight then
     local clear = hudTop - top - 2 * F.MARGIN
     if height > clear and clear >= F.CLEAR_MIN then out[#out + 1] = clear end
@@ -34,6 +42,20 @@ function F.targets(height, rootHeight, barBottom, hudTop)
   end
   if height > full and full > 0 and out[#out] ~= full then out[#out + 1] = full end
   return out
+end
+
+-- the top of the room a window of `width` must keep under: the character plate's bottom when the window is wider than
+-- the room between the plate and the minimap (or the screen's right edge), else nil (it may stand beside the plate).
+-- plate, minimap: rects or nil. GAP: the room kept round a HUD piece (WindowCentreLogic.GAP).
+F.GAP = 4
+function F.clearTop(width, rootWidth, plate, minimap)
+  local function ok(r) return type(r) == 'table' and num(r.x) and num(r.y) and num(r.width) and num(r.height) and r.width > 0 and r.height > 0 end
+  if not (num(width) and num(rootWidth) and ok(plate)) then return nil end
+  local left = plate.x + plate.width + F.GAP
+  local right = rootWidth
+  if ok(minimap) and minimap.x > left then right = minimap.x - F.GAP end
+  if width > right - left then return plate.y + plate.height end
+  return nil
 end
 
 local function xOverlap(a, b)
@@ -130,6 +152,12 @@ F.PARTS = {
   -- preview at a full 960 x 540 screen (seen in a real client, UI tour 2026-12-10: the window ran 20 px under the edge)
   lootFilterWindow = { { id = 'corpseCard', height = 246 }, { id = 'routesCard', height = 246 } },
   -- the node card keeps its buttons (they sit on its bottom); the totals list keeps two rows
+  -- the Ember Atlas as the Rift Atlas: its node card at the $mobile height, the totals list keeps two rows (it fits under
+  -- the character plate at 1280 x 720 then)
+  emberAtlasWindow = {
+    { id = 'pointsPlate', height = 30 }, { id = 'nodePanel', height = 168 },
+    { id = 'totalsFrame', floor = 40 }, { id = 'totals', floor = 30 }, { id = 'totalsScroll', floor = 34 },
+  },
   riftAtlasWindow = {
     { id = 'pointsPlate', height = 30 }, { id = 'nodePanel', height = 150 },
     { id = 'totalsFrame', floor = 40 }, { id = 'totals', floor = 30 }, { id = 'totalsScroll', floor = 34 },

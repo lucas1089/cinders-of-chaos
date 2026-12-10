@@ -26,6 +26,24 @@ eq(#F.targets(560, 720, 38, 610), 0, 'clear of the hotbar already')
 t = F.targets(560, 540, 38, 430)
 eq(t[1], 540 - 38 - 8, '960 x 540: the room above the hotbar is too low, under the bar')
 eq(#F.targets(600, 0, 38), 0, 'no screen yet')
+-- under the character plate first when the window cannot stand beside it (UI tour 2026-12-10, second review: Pets,
+-- Market, the Tower covered the plate's bars at 1280 x 720). Plate 12,12 248 x 84, "Map View" 355 x 195 at 925
+local plate, mini = { x = 12, y = 12, width = 248, height = 84 }, { x = 925, y = 0, width = 355, height = 195 }
+eq(F.clearTop(960, 1280, plate, mini), 96, 'a 960 wide window keeps under the plate')
+eq(F.clearTop(820, 1280, plate, mini), 96, 'an 820 wide window too (room 264..921)')
+eq(F.clearTop(640, 1280, plate, mini), nil, 'a 640 wide window may stand beside it')
+eq(F.clearTop(820, 1280, plate, nil), nil, 'no minimap: the screen edge bounds the room (1016)')
+eq(F.clearTop(1100, 1280, plate, nil), 96, 'wider than that room')
+eq(F.clearTop(700, 1280, nil, mini), nil, 'no plate: nothing to clear')
+eq(F.clearTop(0 / 0, 1280, plate, mini), nil, 'NaN width')
+t = F.targets(640, 720, 52, 595, 96)
+eq(t[1], 595 - 96 - 2 * F.MARGIN, '960 x 640 at 1280 x 720: between the plate and the globes first')
+eq(t[2], 595 - 52 - 2 * F.MARGIN, 'then above the hotbar')
+t = F.targets(520, 720, 52, 595, 96)
+eq(t[1], 491, '520 tall: under the plate'); eq(t[2], nil, 'it fits above the hotbar')
+eq(#F.targets(480, 720, 52, 595, 96), 0, 'fits under the plate already')
+t = F.targets(560, 540, 38, 430, 96)
+eq(t[1], 540 - 38 - 8, '960 x 540: the room under the plate is too low, under the bar')
 
 -- shares of the stretchable parts
 local s = F.shares({ { x = 0, y = 50, width = 200, height = 300 }, { x = 220, y = 50, width = 200, height = 300 } }, 40)

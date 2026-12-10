@@ -99,7 +99,31 @@ end
 local HUD = { { id = 'chaosMenuBar', weight = 1 }, { id = 'chaosHud', weight = 3 }, { id = 'chaosHotbar', weight = 2 },
   { id = 'healthOrb', weight = 2 }, { id = 'manaOrb', weight = 2 }, { id = 'minimapWindow', weight = 2 } }
 
--- the game screen as the centre rules want it: the root rect, the bottom of the menu bar, the map panel
+-- the rects of the HUD pieces that show, each with its weight and id; extra: more { id, weight } to read (the How it
+-- works card also keeps clear of the Next Goals tracker and the chat: game_howitworks calls this as
+-- modules.client_chaos_screenfit.hudRects(extra))
+function hudRects(extra)
+  local root = g_ui.getRootWidget()
+  local out = {}
+  if not root then return out end
+  local list = {}
+  for _, h in ipairs(HUD) do list[#list + 1] = h end
+  for _, h in ipairs(type(extra) == 'table' and extra or {}) do list[#list + 1] = h end
+  for _, h in ipairs(list) do
+    local okW, w = pcall(function() return root:recursiveGetChildById(h.id) end)
+    if okW and w and not w:isDestroyed() and w:isVisible() then
+      local r = rectOf(w)
+      if r.width > 0 and r.height > 0 then
+        r.weight, r.id = h.weight or 1, h.id
+        out[#out + 1] = r
+      end
+    end
+  end
+  return out
+end
+
+-- the game screen as the centre rules want it: the root rect, the bottom of the menu bar, the map panel; hudTop: the top
+-- of the hotbar or of a globe standing out above it; plate, minimap: their rects (F.clearTop)
 local function screenInfo()
   local root = g_ui.getRootWidget()
   if not root then return nil end
@@ -109,14 +133,16 @@ local function screenInfo()
     local r = bar:getRect()
     info.barBottom = r.y + r.height
   end
-  info.obstacles = {}
-  for _, h in ipairs(HUD) do
-    local okW, w = pcall(function() return root:recursiveGetChildById(h.id) end)
-    if okW and w and not w:isDestroyed() and w:isVisible() then
-      local r = rectOf(w)
-      r.weight = h.weight
-      info.obstacles[#info.obstacles + 1] = r
-      if h.id == 'chaosHotbar' and r.height > 0 then info.hudTop = r.y end
+  info.obstacles = hudRects()
+  for _, r in ipairs(info.obstacles) do
+    if r.id == 'chaosHotbar' or r.id == 'healthOrb' or r.id == 'manaOrb' then
+      -- the globes stand out above the hotbar: a window made lower to clear it clears them too (else every place under
+      -- the plate covered a globe's top and the window was pushed onto the minimap's edge)
+      info.hudTop = info.hudTop and math.min(info.hudTop, r.y) or r.y
+    elseif r.id == 'chaosHud' then
+      info.plate = r
+    elseif r.id == 'minimapWindow' then
+      info.minimap = r
     end
   end
   local gi = modules and modules.game_interface
@@ -274,7 +300,8 @@ local function fitHeight(w, force)
   end
   local base = st and st.base or w:getHeight()
   local info = screenInfo()
-  local targets = F.targets(base, root:getHeight(), info and info.barBottom, info and info.hudTop)
+  local clearTop = info and F.clearTop(w:getWidth(), root:getWidth(), info.plate, info.minimap)
+  local targets = F.targets(base, root:getHeight(), info and info.barBottom, info and info.hudTop, clearTop)
   if not force and st and #targets > 0 and targets[1] == st.fitted then return false end
   fitting = true
   restoreFit(w)
@@ -320,6 +347,10 @@ local function fitHeight(w, force)
         end
       end
       w.chaosFitWhy = not ok and why or nil   -- why the last try was not kept (read by the tests)
+      if not ok then
+        w.chaosFitTried = w.chaosFitTried or {}
+        w.chaosFitTried[target] = why
+      end
       if ok then
         w.chaosFit = { base = base, fitted = target, parts = parts }
         w.chaosFit.below = belowSet(w)
@@ -363,6 +394,9 @@ local function centreNow(w)
   local st = w.chaosFit
   if st and info.hudTop and st.fitted <= info.hudTop - (info.barBottom or info.root.y) - 2 * F.MARGIN then
     info.clearBottom = info.hudTop - F.MARGIN
+    -- made lower to stand under the character plate: it opens under it (F.clearTop)
+    local ct = F.clearTop(r.width, info.root.width, info.plate, info.minimap)
+    if ct and st.fitted <= info.hudTop - ct - 2 * F.MARGIN then info.clearTop = ct + F.MARGIN end
   end
   w.chaosCentreDone = true
   local p = C.openPosition(info)

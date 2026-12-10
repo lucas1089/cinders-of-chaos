@@ -243,6 +243,58 @@ local function tidyHud()
   helperShortcutsOffOnce()
 end
 
+-- the base client's connection label ("Low lag (32 ms)") kept off the plate and the HUD (lagspot.lua; UI tour
+-- 2026-12-10: on a phone it stood over the portrait). Found by its text among the first levels of the screen (never
+-- inside a window), checked every few seconds while online: its text changes, the plate can be moved.
+local lagWidget, lagEvent
+local LAG_DEPTH = 4
+
+local function findLag(node, depth)
+  if depth > LAG_DEPTH then return nil end
+  for _, c in ipairs(node:getChildren()) do
+    local okC, cls = pcall(function() return c:getClassName() end)
+    local isWindow = okC and (cls == 'UIWindow' or cls == 'UIMiniWindow')
+    if not isWindow and c:isVisible() then
+      local okT, text = pcall(function() return c:getText() end)
+      if okT and LagSpot.isLagText(text) then return c end
+      local f = findLag(c, depth + 1)
+      if f then return f end
+    end
+  end
+  return nil
+end
+
+local function moveLag()
+  if not hud or not g_game.isOnline() then return end
+  local root = g_ui.getRootWidget()
+  if not root then return end
+  local alive = lagWidget and not lagWidget:isDestroyed() and lagWidget:isVisible()
+    and LagSpot.isLagText(lagWidget:getText())
+  if not alive then lagWidget = findLag(root, 1) end
+  if not lagWidget then return end
+  -- a label inside a small box of its own (an icon beside it) moves with the box
+  local w = lagWidget
+  local parent = w:getParent()
+  if parent and parent ~= root then
+    local pr = parent:getRect()
+    if pr.width <= 2 * math.max(1, w:getWidth()) + 40 and pr.height <= 3 * math.max(1, w:getHeight()) then w = parent end
+  end
+  local sf = modules.client_chaos_screenfit
+  local okH, list = pcall(function() return sf and sf.hudRects and sf.hudRects() or {} end)
+  local p = LagSpot.place(w:getRect(), hud:getRect(), okH and list or {}, root:getRect())
+  if p then
+    w:breakAnchors()
+    w:setPosition(p)
+  end
+end
+
+local function lagLoop()
+  lagEvent = nil
+  if not g_game.isOnline() then return end
+  pcall(moveLag)
+  lagEvent = scheduleEvent(lagLoop, 3000)
+end
+
 -- The plate lives in the game root panel, which the interface hides while offline, so it needs no
 -- show/hide of its own. Name and portrait are refreshed on game start and, in case another handler of
 -- the game start signal stops the chain, on the first stat update of a session too.
@@ -257,10 +309,14 @@ local function online()
   -- after the stock modules (and the Helper's own 1 s start) have built their panels
   scheduleEvent(tidyHud, 1500)
   scheduleEvent(tidyHud, 6000)
+  if lagEvent then removeEvent(lagEvent) end
+  lagEvent = scheduleEvent(lagLoop, 1000)
 end
 
 local function offline()
   fresh = false
+  if lagEvent then removeEvent(lagEvent) lagEvent = nil end
+  lagWidget = nil
   resetBars()
 end
 
@@ -289,6 +345,8 @@ end
 
 function terminate()
   stopBarEvent()
+  if lagEvent then removeEvent(lagEvent) lagEvent = nil end
+  lagWidget = nil
   disconnect(LocalPlayer, { onHealthChange = onHealthChange, onManaChange = onManaChange, onLevelChange = onLevelChange,
     onOutfitChange = onOutfitChange })
   disconnect(g_game, { onGameStart = online, onGameEnd = offline })
