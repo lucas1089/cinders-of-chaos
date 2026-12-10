@@ -1,0 +1,1682 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Tue, 10 Dec 2026 10:30:00 +0000
+Subject: [PATCH 1/1] AI helpers dialog, settings and menus
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The Qt side of the AI helpers of patch 0340 (O960), all optional and
+off by default:
+
+- Tools > Settings > "AI helpers..." (Ajudantes de IA): on / off, the
+  API key (a password field; Clear), the model name the user types (no
+  name is filled in), the timeout (10-600 s) and "Show requests again".
+  They are kept in the user's own editor settings (group cindersAi),
+  never in the map or a file of the editor;
+- Tools > Generate > "Reformulate prompt with AI..." and "Plan from
+  text with AI...", Tools > Learn and auto > "Name regions with AI..."
+  (also in the command palette, English and pt-BR) open the same dialog;
+- the scenario panel gets "Reformulate (AI)" beside the offline
+  Reformulate when the helpers are on; Original puts the words typed
+  back;
+- Plan from text writes the plan to a temporary folder, runs
+  area_planner.py validate --json and then area_planner.py stats (the
+  compile's QA) beside world_gen.py, and offers "Generate here with this
+  plan" only when both pass; Generate here (patch 0101) takes the form's
+  planJson in place of its own plan;
+- Name regions sends the hunt zones as a list and lays the ticked names
+  (pt-BR or English) through the hunt zone update; the prompts can be
+  copied.
+
+Every kind of request is shown before it is sent the first time (the
+address, the headers with the key masked, the body). Requests run on
+QNetworkAccessManager with the transfer timeout; the dialog polls and
+can cancel. Text only goes out: never a map picture, a sprite or a map
+file (editor/map/mapview_cindersai.cpp).
+---
+ CMakeLists.txt                           |   2 +
+ cmake/QmlFiles.cmake                     |   3 +
+ editor/core/cindersmenus.h               |   5 +
+ editor/core/hotkeysettings.cpp           |   4 +
+ editor/map/mapview.h                     |  14 +
+ editor/map/mapview_cinders_p.h           |   1 +
+ editor/map/mapview_cindersai.cpp         | 655 +++++++++++++++++++++++
+ editor/map/mapview_cindersgenhere.cpp    |   4 +-
+ editor/map/mapview_cindersquest.cpp      |  56 ++
+ editor/qml/EditorScene.qml               |  16 +
+ editor/qml/components/MainMenuBar.qml    |  32 ++
+ editor/qml/dialogs/CindersAiDialog.qml   | 447 ++++++++++++++++
+ editor/qml/dialogs/CindersAiRunner.qml   | 135 +++++
+ editor/qml/dialogs/ScenarioDialog.qml    |  30 ++
+ editor/qml/tools/CindersAiDialogTool.qml |  12 +
+ 15 files changed, 1415 insertions(+), 1 deletion(-)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 8d1418f..e5c3b9d 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -247,6 +247,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersholefill.cpp
+     editor/map/mapview_cinderstown.cpp
+     editor/map/mapview_cindersquest.cpp
++    editor/map/mapview_cindersai.cpp
+     editor/map/mapview_cinderswaterfall.cpp
+     editor/map/mapview_cindersartisan.cpp
+     editor/map/mapview_cindersorganize.cpp
+@@ -343,6 +344,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderstown.h
+     editor/core/cindersdungeon.h
+     editor/core/cindersquestgen.h
++    editor/core/cindersai.h
+     editor/core/cinderswaterfall.h
+     editor/core/cindersartisan.h
+     editor/core/cindersorganize.h
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index bc3bdd4..0a7d97f 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -122,6 +122,8 @@ set(DME_QML_FILES
+     editor/qml/dialogs/CindersSmoothDialog.qml
+     editor/qml/dialogs/CindersTownDialog.qml
+     editor/qml/dialogs/CindersQuestDialog.qml
++    editor/qml/dialogs/CindersAiDialog.qml
++    editor/qml/dialogs/CindersAiRunner.qml
+     editor/qml/dialogs/CindersWaterfallDialog.qml
+     editor/qml/dialogs/CindersConceptSaveDialog.qml
+     editor/qml/dialogs/CindersOrganizeDialog.qml
+@@ -256,6 +258,7 @@ set(DME_QML_FILES
+     editor/qml/tools/CindersSmoothDialogTool.qml
+     editor/qml/tools/CindersTownDialogTool.qml
+     editor/qml/tools/CindersQuestDialogTool.qml
++    editor/qml/tools/CindersAiDialogTool.qml
+     editor/qml/tools/CindersWaterfallDialogTool.qml
+     editor/qml/tools/CindersConceptSaveDialogTool.qml
+     editor/qml/tools/CindersOrganizeDialogTool.qml
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+index 5664d88..f3693d7 100644
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -189,6 +189,9 @@ inline const std::vector<Row> &rows()
+         {Kind::Sep, "", "tools_generate", "", ""},
+         {Kind::Item, "scenario_panel", "tools_generate", "Scenario Panel...", "Painel de cenário..."},
+         {Kind::Item, "cave_hunt", "tools_generate", "Cave hunt...", "Caverna..."},
++        // O960: the AI helpers, optional and off by default (Tools > Settings > AI helpers...)
++        {Kind::Item, "ai_reformulate", "tools_generate", "Reformulate prompt with AI...", "Reformular prompt com IA..."},
++        {Kind::Item, "ai_plan", "tools_generate", "Plan from text with AI...", "Plano a partir de texto com IA..."},
+ 
+         // Tools > Hunts
+         {Kind::Item, "hunt_zones", "tools_hunts", "Hunt zones", "Zonas de hunt"},
+@@ -222,6 +225,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "fill_selection_example", "tools_learn", "Fill selection by example", "Preencher seleção pelo exemplo"},
+         {Kind::Item, "auto_brushes", "tools_learn", "Auto brushes", "Brushes automáticos"},
+         {Kind::Item, "auto_brush_grid", "tools_learn", "Auto brush grid...", "Grade de brushes automáticos..."},
++        {Kind::Item, "ai_region_names", "tools_learn", "Name regions with AI...", "Nomear regiões com IA..."},
+ 
+         // Tools > Brushes
+         {Kind::Item, "water_brush", "tools_brushes", "River Brush", "Pincel de rio"},
+@@ -268,6 +272,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "item_names_pt", "tools_settings", "Item names in pt-BR", "Nomes dos itens em português"},
+         {Kind::Item, "done_sound", "tools_settings", "Sound when done", "Som ao terminar"},
+         {Kind::Item, "zone_grid", "tools_settings", "Show the grid while generating", "Mostrar a grade ao gerar"},
++        {Kind::Item, "ai_settings", "tools_settings", "AI helpers...", "Ajudantes de IA..."},
+         {Kind::Sep, "", "tools_settings", "", ""},
+         {Kind::Menu, "menu_language", "tools_settings", "Menu language", "Idioma dos menus"},
+         {Kind::Item, "menu_lang_en", "menu_language", "English", "English"},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index d7059fa..d701175 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -114,6 +114,10 @@ const Command commands[] = {
+     {"portal_graph", "Teleports and Stairs Graph", "Tools", "", "editor"},
+     {"plan_hunt_route", "Plan Hunt Route", "Tools", "", "editor"},
+     {"quest_lore", "Quest and Lore", "Tools", "", "editor"},
++    {"ai_reformulate", "Reformulate Prompt With AI", "Tools", "", "editor"},
++    {"ai_plan", "Plan From Text With AI", "Tools", "", "editor"},
++    {"ai_region_names", "Name Regions With AI", "Tools", "", "editor"},
++    {"ai_settings", "AI Helpers Settings", "Tools", "", "editor"},
+     {"check_towns", "Check Towns", "Tools", "", "editor"},
+     {"cinders_measure", "Measure", "Tools", "", "editor"},
+     {"cinders_empty_only", "Place only on empty tiles", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 424e4d4..0885bd3 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1528,6 +1528,20 @@ public:
+     Q_INVOKABLE QVariantMap cindersQuestPreview(const QVariantMap &form);
+     Q_INVOKABLE QVariantMap cindersQuestConfirm();
+     Q_INVOKABLE void cindersQuestCancel();
++    // Cinders of Chaos (O960): the AI helpers (editor/core/cindersai.h), optional and off by default: the key and the
++    // model name are the user's (Tools > Settings > AI helpers, the user's own settings); text only goes out, shown to
++    // the user before the first send of each kind; the offline rules judge every answer (word table, plan validator
++    // and QA, sign and book sizes)
++    Q_INVOKABLE QVariantMap cindersAiSettings() const;
++    Q_INVOKABLE QVariantMap cindersAiSetSettings(const QVariantMap &fields);
++    Q_INVOKABLE QVariantMap cindersAiPrepare(const QVariantMap &job);
++    Q_INVOKABLE QVariantMap cindersAiSend(bool confirmed);
++    Q_INVOKABLE QVariantMap cindersAiPoll();
++    Q_INVOKABLE void cindersAiCancel();
++    Q_INVOKABLE QVariantMap cindersAiApply(const QVariantMap &choice);
++    void cindersAiTable(std::vector<std::string> &words, std::vector<std::string> &levelWords);
++    QVariantMap cindersQuestAiInput() const;
++    QVariantMap cindersQuestAiApply(const QVariantMap &texts);
+     // Cinders of Chaos (O882): the artisanal borders of the selection (editor/core/cindersartisan.h): mode 0 Beautify,
+     // 1 Beautiful, 2 Mountain; one undo step, bordered again
+     Q_INVOKABLE QVariantMap cindersArtisanBorders(int mode, int seed);
+diff --git a/editor/map/mapview_cinders_p.h b/editor/map/mapview_cinders_p.h
+index 8febce2..a5427e8 100644
+--- a/editor/map/mapview_cinders_p.h
++++ b/editor/map/mapview_cinders_p.h
+@@ -102,6 +102,7 @@
+ #include "cinderscoop.h"
+ #include "cinderssearch.h"
+ #include "cindersquestgen.h"
++#include "cindersai.h"
+ #include "cinderslintfix.h"
+ #ifdef CINDERS_QT_SLOTS_PUSHED
+ #pragma pop_macro("slots")
+diff --git a/editor/map/mapview_cindersai.cpp b/editor/map/mapview_cindersai.cpp
+new file mode 100644
+index 0000000..800ac27
+--- /dev/null
++++ b/editor/map/mapview_cindersai.cpp
+@@ -0,0 +1,655 @@
++// Cinders of Chaos (O960): the AI helpers of the map editor (editor/core/cindersai.h). Optional and off by default:
++// nothing here runs until the user turns them on in Tools > Settings > AI helpers and types an API key and a model
++// name, both kept in the user's own settings (QSettings group "cindersAi"), never in a file of the map or the editor.
++// The offline rules stay the default and judge every answer:
++//  - reformulate (A1): the sentence and the scenario panel's word table go out; the prompt that comes back keeps only
++//    the words the table knows (the panel's own word classes too);
++//  - plan (A2): a paragraph, the planner's schema and an example plan, the biomes and the selection's box go out; the
++//    plan that comes back is set to the box, then the planner's validator (area_planner.py validate --json) and the
++//    compile's QA (area_planner.py stats) run on it before Generate here is offered;
++//  - lore (A3): the outline of the last Quest and lore preview goes out; pt-BR (and English) sign and book texts come
++//    back, cut to the item sizes, with no markup and no link;
++//  - regions (A4): the hunt zones as a plain list (size, floors, level band, monsters, grounds) go out; a name in
++//    English and pt-BR and a scenario prompt held to the word table come back per zone.
++// Text only goes out: never a map picture, a sprite or a map file. A kind of request is shown to the user (the address,
++// the headers with the key masked, the body) before it is sent the first time.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindersworldrun.h"
++
++#include <QCoreApplication>
++#include <QDateTime>
++#include <QDir>
++#include <QFile>
++#include <QFileInfo>
++#include <QNetworkAccessManager>
++#include <QNetworkReply>
++#include <QNetworkRequest>
++#include <QPointer>
++#include <QProcess>
++#include <QProcessEnvironment>
++#include <QSettings>
++#include <QStandardPaths>
++#include <QStringList>
++#include <QUrl>
++#include <QVariantList>
++#include <algorithm>
++#include <map>
++#include <memory>
++#include <set>
++
++namespace cai = cinders_ai;
++namespace cgh = cinders_genhere;
++namespace cwg = cinders_worldgen;
++namespace cwr = cinders_worldrun;
++namespace chz = cinders_huntzone;
++
++namespace {
++
++constexpr long kTilesMax = 4000000;    // tiles of the map read for the region list
++constexpr qint64 kSchemaMax = 120000;  // bytes of the schema and of the example plan sent
++
++// one request of a map view: what was prepared, the reply, then the planner's checks of a plan
++struct AiJob {
++    bool prepared = false;
++    cai::Request request;
++    QString phase = QStringLiteral("idle"); // idle | sending | checking | done | failed
++    QStringList errors;
++    QVariantMap result;
++    std::unique_ptr<QNetworkAccessManager> net;
++    QPointer<QNetworkReply> reply;
++    bool cancelled = false;
++    int timeoutS = cai::kDefaultTimeoutS;
++    // reformulate and regions
++    cai::Vocabulary vocab;
++    std::set<std::string> known;
++    QString sentence;
++    // lore
++    bool english = false;
++    // regions
++    std::vector<cai::Region> regions;
++    // plan: the box, the biomes, the plan file and the planner's two runs
++    cai::PlanBox box;
++    std::vector<std::string> biomes;
++    cai::PlanCheck plan;
++    QString folder, planPath, python, planner, luajit;
++    QStringList pythonArgs;
++    QPointer<QProcess> proc;
++    int step = 0; // 1 validate, 2 stats (the compile's QA)
++    QStringList warnings;
++};
++
++std::map<const MapView *, AiJob> &aiJobs()
++{
++    static std::map<const MapView *, AiJob> jobs;
++    return jobs;
++}
++
++QString both(const cai::Message &m) { return QString::fromStdString(m.en) + QStringLiteral(" (") + QString::fromStdString(m.pt) + QStringLiteral(")"); }
++
++QStringList bothList(const std::vector<cai::Message> &ms)
++{
++    QStringList out;
++    for (const cai::Message &m : ms) out << both(m);
++    return out;
++}
++
++// the user's own settings: never a file of the map, the editor or the repository
++cai::Settings loadSettings()
++{
++    QSettings q;
++    q.beginGroup(QStringLiteral("cindersAi"));
++    cai::Settings s;
++    s.enabled = q.value(QStringLiteral("enabled"), false).toBool();
++    s.key = q.value(QStringLiteral("key")).toString().trimmed().toStdString();
++    s.model = q.value(QStringLiteral("model")).toString().trimmed().toStdString();
++    s.timeoutS = cai::clampTimeout(q.value(QStringLiteral("timeout"), cai::kDefaultTimeoutS).toInt());
++    return s;
++}
++
++bool shownBefore(cai::Kind k)
++{
++    QSettings q;
++    return q.value(QStringLiteral("cindersAi/shown/%1").arg(QString::fromLatin1(cai::kindKey(k))), false).toBool();
++}
++
++void markShown(cai::Kind k)
++{
++    QSettings q;
++    q.setValue(QStringLiteral("cindersAi/shown/%1").arg(QString::fromLatin1(cai::kindKey(k))), true);
++}
++
++QString readSome(const QString &path, qint64 most)
++{
++    QFile f(path);
++    if (!f.open(QIODevice::ReadOnly)) return QString();
++    return QString::fromUtf8(f.read(most));
++}
++
++// the runtime of New world and Generate here: Python, the planner beside world_gen.py, LuaJIT
++cwg::Runtime aiRuntime(const QVariantMap &job, QString *planner)
++{
++    cwg::Probe probe;
++    probe.exists = [](const std::string &p) { return QFileInfo(QString::fromStdString(p)).isFile(); };
++    probe.which = [](const std::string &n) { return QStandardPaths::findExecutable(QString::fromStdString(n)).toStdString(); };
++#ifdef Q_OS_WIN
++    const bool windows = true;
++#else
++    const bool windows = false;
++#endif
++    const QString app = QDir::fromNativeSeparators(QCoreApplication::applicationDirPath());
++    cwg::Runtime rt = cwg::findRuntime(app.toStdString(), QDir::fromNativeSeparators(job.value(QStringLiteral("repoDir")).toString()).toStdString(),
++                                       QDir::fromNativeSeparators(job.value(QStringLiteral("python")).toString()).toStdString(), windows, probe);
++    const std::string ap = cwr::plannerScript(rt.script);
++    *planner = ap.empty() || !probe.exists(ap) ? QString() : QString::fromStdString(ap);
++    return rt;
++}
++
++void startPlanner(AiJob &j, MapView *owner, const QStringList &tail)
++{
++    QStringList args = j.pythonArgs;
++    args << QStringLiteral("-I") << QStringLiteral("-X") << QStringLiteral("utf8") << QDir::toNativeSeparators(j.planner);
++    args << tail;
++    QProcess *proc = new QProcess(owner);
++    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
++    if (!j.luajit.isEmpty()) env.insert(QStringLiteral("LUAJIT"), QDir::toNativeSeparators(j.luajit));
++    proc->setProcessEnvironment(env);
++    proc->setWorkingDirectory(j.folder);
++    proc->setProcessChannelMode(QProcess::MergedChannels);
++    j.proc = proc;
++    proc->start(j.python, args);
++}
++
++void fail(AiJob &j, const QStringList &why)
++{
++    j.phase = QStringLiteral("failed");
++    j.errors = why;
++}
++
++QVariantMap pollResult(const AiJob &j)
++{
++    QVariantMap r = j.result;
++    r.insert(QStringLiteral("phase"), j.phase);
++    r.insert(QStringLiteral("errors"), j.errors);
++    r.insert(QStringLiteral("kind"), QString::fromLatin1(cai::kindKey(j.request.kind)));
++    if (j.phase == QStringLiteral("sending"))
++        r.insert(QStringLiteral("text"), QStringLiteral("Waiting for the answer, up to %1 s (aguardando a resposta)...").arg(j.timeoutS));
++    else if (j.phase == QStringLiteral("checking"))
++        r.insert(QStringLiteral("text"), j.step == 1 ? QStringLiteral("The planner's validator checks the plan (o validador confere o plano)...")
++                                                     : QStringLiteral("The planner compiles the plan for its QA (o planejador compila para o QA)..."));
++    return r;
++}
++
++} // namespace
++
++// the scenario panel's word table and the hunt table: every word the offline rules know
++void MapView::cindersAiTable(std::vector<std::string> &words, std::vector<std::string> &levelWords)
++{
++    loadScenarioTable();
++    if (m_scenarioTable) {
++        for (const auto &c : m_scenarioTable->concepts) {
++            words.push_back(c.key);
++            for (const std::string &w : c.words) words.push_back(w);
++        }
++        for (const std::string &w : m_scenarioTable->joiners) words.push_back(w);
++        for (const std::string &w : m_scenarioTable->stopwords) words.push_back(w);
++    }
++    if (m_huntTable) {
++        for (const std::string &w : m_huntTable->words) words.push_back(w);
++        for (const std::string &w : m_huntTable->levelWords) levelWords.push_back(w);
++        for (const auto &r : m_huntTable->recipes)
++            for (const std::string &w : r.words) words.push_back(w);
++        for (const auto &t : m_huntTable->themes) {
++            words.push_back(t.phrase);
++            for (const std::string &w : t.words) words.push_back(w);
++        }
++        for (const auto &m : m_huntTable->menu) words.push_back(m.name);
++    }
++    if (levelWords.empty()) levelWords = {"level", "nivel"};
++}
++
++QVariantMap MapView::cindersAiSettings() const
++{
++    const cai::Settings s = loadSettings();
++    QVariantList kinds;
++    for (cai::Kind k : {cai::Kind::Reformulate, cai::Kind::Plan, cai::Kind::Lore, cai::Kind::Regions})
++        kinds.push_back(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(cai::kindKey(k))}, {QStringLiteral("label"), both(cai::kindLabel(k))},
++                                    {QStringLiteral("shown"), shownBefore(k)}});
++    return {{QStringLiteral("enabled"), s.enabled},
++            {QStringLiteral("model"), QString::fromStdString(s.model)},
++            {QStringLiteral("hasKey"), !s.key.empty()},
++            {QStringLiteral("keyMasked"), QString::fromStdString(cai::maskKey(s.key))},
++            {QStringLiteral("timeout"), s.timeoutS},
++            {QStringLiteral("minTimeout"), cai::kMinTimeoutS},
++            {QStringLiteral("maxTimeout"), cai::kMaxTimeoutS},
++            {QStringLiteral("endpoint"), QString::fromLatin1(cai::kEndpoint)},
++            {QStringLiteral("errors"), bothList(cai::settingsErrors(s))},
++            {QStringLiteral("ready"), cai::settingsErrors(s).empty()},
++            {QStringLiteral("title"), both(cai::menuLabel())},
++            {QStringLiteral("kinds"), kinds}};
++}
++
++// fields: enabled, model, timeout; key (kept when empty), clearKey; resetShown (show every request again)
++QVariantMap MapView::cindersAiSetSettings(const QVariantMap &fields)
++{
++    QSettings q;
++    q.beginGroup(QStringLiteral("cindersAi"));
++    if (fields.contains(QStringLiteral("enabled"))) q.setValue(QStringLiteral("enabled"), fields.value(QStringLiteral("enabled")).toBool());
++    if (fields.contains(QStringLiteral("model"))) q.setValue(QStringLiteral("model"), fields.value(QStringLiteral("model")).toString().trimmed());
++    if (fields.contains(QStringLiteral("timeout")))
++        q.setValue(QStringLiteral("timeout"), cai::clampTimeout(fields.value(QStringLiteral("timeout")).toInt()));
++    const QString key = fields.value(QStringLiteral("key")).toString().trimmed();
++    if (fields.value(QStringLiteral("clearKey")).toBool()) q.remove(QStringLiteral("key"));
++    else if (!key.isEmpty()) q.setValue(QStringLiteral("key"), key);
++    if (fields.value(QStringLiteral("resetShown")).toBool()) q.remove(QStringLiteral("shown"));
++    q.endGroup();
++    q.sync();
++    return cindersAiSettings();
++}
++
++// job: kind ("reformulate" | "plan" | "lore" | "regions"); reformulate: text; plan: text, levelLo, levelHi, floors,
++// python, repoDir. {success, error, shown, confirm (shown before the first send of this kind), summary}
++QVariantMap MapView::cindersAiPrepare(const QVariantMap &job)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    AiJob &j = aiJobs()[this];
++    auto refuse = [&](const QString &why) {
++        result.insert(QStringLiteral("error"), why);
++        setCindersStatus(both(cai::menuLabel()) + QStringLiteral(": ") + why);
++        return result;
++    };
++    if (j.phase == QStringLiteral("sending") || j.phase == QStringLiteral("checking"))
++        return refuse(QStringLiteral("a request is running; cancel it first (um pedido está em andamento)."));
++    const cai::Settings s = loadSettings();
++    const std::vector<cai::Message> errs = cai::settingsErrors(s);
++    if (!errs.empty()) return refuse(bothList(errs).join(QLatin1Char(' ')));
++    cai::Kind kind;
++    if (!cai::kindFromKey(job.value(QStringLiteral("kind")).toString().toStdString(), kind))
++        return refuse(QStringLiteral("unknown helper (ajudante desconhecido)."));
++
++    AiJob fresh;
++    fresh.timeoutS = s.timeoutS;
++    std::vector<std::string> words, levelWords;
++    if (kind == cai::Kind::Reformulate || kind == cai::Kind::Regions) {
++        cindersAiTable(words, levelWords);
++        for (const std::string &w : words) fresh.vocab.add(w);
++        for (const std::string &w : levelWords) fresh.vocab.addLevel(w);
++        if (fresh.vocab.words.empty()) return refuse(QStringLiteral("the scenario panel's word table is not loaded (a tabela de palavras não carregou)."));
++    }
++    QString summary;
++    if (kind == cai::Kind::Reformulate) {
++        fresh.sentence = job.value(QStringLiteral("text")).toString().trimmed();
++        if (fresh.sentence.isEmpty()) return refuse(QStringLiteral("type a sentence first (escreva uma frase)."));
++        fresh.request = cai::reformulateRequest(fresh.sentence.toStdString(), fresh.vocab);
++        summary = QStringLiteral("Your sentence and the panel's word table (%1 words).").arg(fresh.vocab.words.size());
++    } else if (kind == cai::Kind::Plan) {
++        const QString text = job.value(QStringLiteral("text")).toString().trimmed();
++        if (text.isEmpty()) return refuse(QStringLiteral("describe the area first (descreva a área)."));
++        if (!m_otbm || !m_otbm->isLoaded()) return refuse(QStringLiteral("no map is open (nenhum mapa aberto)."));
++        const QVariantMap boxMap = cindersGenHereBox();
++        cgh::Box b;
++        b.any = boxMap.value(QStringLiteral("any")).toBool();
++        b.x1 = boxMap.value(QStringLiteral("x1")).toInt();
++        b.y1 = boxMap.value(QStringLiteral("y1")).toInt();
++        b.x2 = boxMap.value(QStringLiteral("x2")).toInt();
++        b.y2 = boxMap.value(QStringLiteral("y2")).toInt();
++        b.z = boxMap.value(QStringLiteral("z")).toInt();
++        cgh::Form f;
++        f.name = "AI plan";
++        f.levelLo = job.value(QStringLiteral("levelLo"), f.levelLo).toInt();
++        f.levelHi = job.value(QStringLiteral("levelHi"), f.levelHi).toInt();
++        const std::vector<cgh::Message> boxErrors = cgh::errors(f, b, boxMap.value(QStringLiteral("sameFloor"), true).toBool());
++        if (!boxErrors.empty()) return refuse(QString::fromStdString(boxErrors.front().en) + QStringLiteral(" (") + QString::fromStdString(boxErrors.front().pt) + QStringLiteral(")"));
++        QString planner;
++        const cwg::Runtime rt = aiRuntime(job, &planner);
++        if (!rt.ready() || planner.isEmpty()) {
++            QStringList missing;
++            for (const cwg::Message &m : cwg::missing(rt)) missing << QString::fromStdString(m.en) + QStringLiteral(" (") + QString::fromStdString(m.pt) + QStringLiteral(")");
++            if (planner.isEmpty()) missing << QStringLiteral("area_planner.py is not beside world_gen.py (o area_planner.py não está ao lado do world_gen.py).");
++            return refuse(missing.join(QLatin1Char(' ')));
++        }
++        const QDir areaplan(QFileInfo(planner).dir().filePath(QStringLiteral("areaplan")));
++        const QString schema = readSome(areaplan.filePath(QStringLiteral("schema.json")), kSchemaMax);
++        if (schema.isEmpty()) return refuse(QStringLiteral("no areaplan/schema.json beside the planner (sem o esquema do planejador)."));
++        QString example = readSome(areaplan.filePath(QStringLiteral("examples/swamp_hunt.json")), kSchemaMax);
++        if (example.isEmpty()) {
++            const QStringList found = QDir(areaplan.filePath(QStringLiteral("examples"))).entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name);
++            if (!found.isEmpty()) example = readSome(areaplan.filePath(QStringLiteral("examples/") + found.front()), kSchemaMax);
++        }
++        fresh.box.width = b.x2 - b.x1 + 1;
++        fresh.box.height = b.y2 - b.y1 + 1;
++        fresh.box.z = b.z;
++        fresh.box.originX = cgh::kOriginX;
++        fresh.box.originY = cgh::kOriginY;
++        fresh.box.levelLo = f.levelLo;
++        fresh.box.levelHi = f.levelHi;
++        fresh.box.floorsMax = std::clamp(job.value(QStringLiteral("floors"), 2).toInt(), 1, 2);
++        for (const cgh::Biome &bi : cgh::biomes()) fresh.biomes.push_back(bi.key);
++        fresh.python = QString::fromStdString(rt.python);
++        for (const std::string &a : rt.pythonArgs) fresh.pythonArgs << QString::fromStdString(a);
++        fresh.planner = planner;
++        fresh.luajit = QString::fromStdString(rt.luajit);
++        fresh.request = cai::planRequest(text.toStdString(), schema.toStdString(), example.toStdString(), fresh.biomes, fresh.box);
++        summary = QStringLiteral("Your text, the planner's schema, an example plan, the biomes and the box %1 x %2, level %3-%4.")
++                      .arg(fresh.box.width).arg(fresh.box.height).arg(fresh.box.levelLo).arg(fresh.box.levelHi);
++    } else if (kind == cai::Kind::Lore) {
++        const QVariantMap in = cindersQuestAiInput();
++        if (!in.value(QStringLiteral("ready")).toBool()) return refuse(QStringLiteral("make a Quest and lore preview first (faça uma prévia de Missão e lore)."));
++        cai::LoreInput li;
++        li.titleEn = in.value(QStringLiteral("titleEn")).toString().toStdString();
++        li.titlePt = in.value(QStringLiteral("titlePt")).toString().toStdString();
++        li.tone = in.value(QStringLiteral("tone")).toString().toStdString();
++        for (const QString &t : in.value(QStringLiteral("steps")).toStringList()) li.steps.push_back(t.toStdString());
++        for (const QString &t : in.value(QStringLiteral("monsters")).toStringList()) li.monsters.push_back(t.toStdString());
++        for (const QString &t : in.value(QStringLiteral("items")).toStringList()) li.items.push_back(t.toStdString());
++        for (const QString &t : in.value(QStringLiteral("npcs")).toStringList()) li.npcs.push_back(t.toStdString());
++        li.english = in.value(QStringLiteral("lang")).toString() != QStringLiteral("pt");
++        fresh.english = li.english;
++        fresh.request = cai::loreRequest(li);
++        summary = QStringLiteral("The quest's title, tone and steps, and the names of its monsters, items and NPCs.");
++    } else {
++        if (!m_otbm || !m_otbm->isLoaded()) return refuse(QStringLiteral("no map is open (nenhum mapa aberto)."));
++        CindersRuleState &st = cindersState();
++        if (st.zones.empty()) return refuse(QStringLiteral("the map has no hunt zones; draw some or run Auto-analyze first (o mapa não tem zonas)."));
++        struct Box { int x1, y1, x2, y2; };
++        std::vector<Box> bounds;
++        for (size_t i = 0; i < st.zones.size() && i < cai::kMaxRegions; ++i) {
++            const chz::Zone &z = st.zones[i];
++            cai::Region g;
++            g.id = static_cast<int>(i);
++            g.kind = "hunt";
++            g.name = z.name;
++            g.floors = std::max<int>(1, static_cast<int>(z.floors.size()));
++            g.levelLo = z.levelMin;
++            g.levelHi = z.levelMax;
++            g.theme = z.theme;
++            Box bx{0, 0, -1, -1};
++            if (chz::bounds(z, bx.x1, bx.y1, bx.x2, bx.y2)) {
++                g.width = bx.x2 - bx.x1 + 1;
++                g.height = bx.y2 - bx.y1 + 1;
++            }
++            fresh.regions.push_back(g);
++            bounds.push_back(bx);
++        }
++        // what each zone holds: monsters by count, grounds by tiles (names only, never a position)
++        std::vector<std::map<std::string, int>> mons(fresh.regions.size()), grounds(fresh.regions.size());
++        {
++            std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++            long seen = 0;
++            for (const OtbmTile &tile : m_otbm->tiles()) {
++                if (++seen > kTilesMax) break;
++                for (size_t i = 0; i < fresh.regions.size(); ++i) {
++                    const Box &bx = bounds[i];
++                    if (tile.x < bx.x1 || tile.x > bx.x2 || tile.y < bx.y1 || tile.y > bx.y2) continue;
++                    if (!chz::contains(st.zones[i], tile.x, tile.y, tile.z)) continue;
++                    if (!tile.creature_name.isEmpty() && !tile.creature_is_npc) ++mons[i][QString(tile.creature_name).toStdString()];
++                    for (const OtbmMapItem &item : tile.items)
++                        if (item.is_ground && m_otb) {
++                            const QString name = m_otb->nameForServerId(item.server_id).trimmed();
++                            if (!name.isEmpty()) ++grounds[i][name.toStdString()];
++                        }
++                }
++            }
++        }
++        auto ranked = [](const std::map<std::string, int> &m) {
++            std::vector<std::pair<std::string, int>> v(m.begin(), m.end());
++            std::sort(v.begin(), v.end(), [](const auto &a, const auto &b) { return a.second != b.second ? a.second > b.second : a.first < b.first; });
++            return v;
++        };
++        for (size_t i = 0; i < fresh.regions.size(); ++i) {
++            fresh.regions[i].monsters = ranked(mons[i]);
++            fresh.regions[i].grounds = ranked(grounds[i]);
++        }
++        fresh.request = cai::regionsRequest(fresh.regions, fresh.vocab);
++        summary = QStringLiteral("%1 hunt zones as a list: kind, size, floors, level band, monster and ground names; the panel's word table.")
++                      .arg(fresh.regions.size());
++    }
++    fresh.prepared = true;
++    j = std::move(fresh);
++    result.insert(QStringLiteral("success"), true);
++    result.insert(QStringLiteral("kind"), QString::fromLatin1(cai::kindKey(kind)));
++    result.insert(QStringLiteral("shown"), QString::fromStdString(cai::requestShown(j.request, s)));
++    result.insert(QStringLiteral("confirm"), !shownBefore(kind));
++    result.insert(QStringLiteral("summary"), summary);
++    result.insert(QStringLiteral("bytes"), static_cast<int>(cai::requestBody(j.request, s.model).size()));
++    return result;
++}
++
++// confirmed: the user saw the request (needed before the first send of a kind)
++QVariantMap MapView::cindersAiSend(bool confirmed)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    AiJob &j = aiJobs()[this];
++    const cai::Settings s = loadSettings();
++    const std::vector<cai::Message> errs = cai::settingsErrors(s);
++    if (!errs.empty()) {
++        result.insert(QStringLiteral("error"), bothList(errs).join(QLatin1Char(' ')));
++        return result;
++    }
++    if (!j.prepared || j.phase == QStringLiteral("sending") || j.phase == QStringLiteral("checking")) {
++        result.insert(QStringLiteral("error"), QStringLiteral("nothing prepared to send (nada preparado)."));
++        return result;
++    }
++    if (!shownBefore(j.request.kind)) {
++        if (!confirmed) {
++            result.insert(QStringLiteral("error"), QStringLiteral("look at the request first (veja o pedido antes)."));
++            return result;
++        }
++        markShown(j.request.kind);
++    }
++    QNetworkRequest req(QUrl(QString::fromLatin1(cai::kEndpoint)));
++    for (const auto &h : cai::headers(s)) req.setRawHeader(QByteArray::fromStdString(h.first), QByteArray::fromStdString(h.second));
++    req.setTransferTimeout(s.timeoutS * 1000);
++    j.timeoutS = s.timeoutS;
++    j.net = std::make_unique<QNetworkAccessManager>();
++    j.cancelled = false;
++    j.errors.clear();
++    j.result.clear();
++    j.phase = QStringLiteral("sending");
++    j.reply = j.net->post(req, QByteArray::fromStdString(cai::requestBody(j.request, s.model)));
++    setCindersStatus(both(cai::menuLabel()) + QStringLiteral(": ") + both(cai::kindLabel(j.request.kind)) + QStringLiteral(" sent (enviado)."));
++    result.insert(QStringLiteral("success"), true);
++    return result;
++}
++
++QVariantMap MapView::cindersAiPoll()
++{
++    AiJob &j = aiJobs()[this];
++    if (j.phase == QStringLiteral("sending") && j.reply && j.reply->isFinished()) {
++        QNetworkReply *reply = j.reply;
++        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
++        const QByteArray body = reply->readAll();
++        const QNetworkReply::NetworkError error = reply->error();
++        const QString errorText = reply->errorString();
++        reply->deleteLater();
++        j.reply = nullptr;
++        if (j.cancelled) {
++            fail(j, {QStringLiteral("Cancelled (cancelado).")});
++        } else if (status == 0) {
++            const bool timedOut = error == QNetworkReply::OperationCanceledError || error == QNetworkReply::TimeoutError;
++            fail(j, {both(cai::networkError(timedOut, errorText.toStdString(), j.timeoutS))});
++        } else {
++            const cai::Answer a = cai::readResponse(status, body.toStdString());
++            if (a.ok && (j.request.kind == cai::Kind::Reformulate || j.request.kind == cai::Kind::Regions)) {
++                // the panel's own judgement of the answer's words: concepts, houses, monsters, saved concepts
++                const QVariantMap judged = scenarioPromptWords(QString::fromStdString(a.text));
++                for (const QVariant &row : judged.value(QStringLiteral("words")).toList()) {
++                    const QVariantMap w = row.toMap();
++                    if (w.value(QStringLiteral("kind")).toString() != QStringLiteral("unknown"))
++                        for (const std::string &t : cai::tokens(w.value(QStringLiteral("word")).toString().toStdString())) j.known.insert(t);
++                }
++            }
++            if (!a.ok) {
++                fail(j, {both(a.error)});
++            } else if (j.request.kind == cai::Kind::Reformulate) {
++                const std::set<std::string> &known = j.known;
++                const cai::Kept k = cai::keepKnown(a.text, j.vocab, [&known](const std::string &w) { return known.count(w) > 0; });
++                QStringList dropped;
++                for (const std::string &d : k.dropped) dropped << QString::fromStdString(d);
++                if (!k.ok) {
++                    fail(j, {both(k.error)});
++                } else {
++                    j.phase = QStringLiteral("done");
++                    j.result = {{QStringLiteral("prompt"), QString::fromStdString(k.prompt)}, {QStringLiteral("original"), j.sentence},
++                                {QStringLiteral("dropped"), dropped}};
++                }
++                j.result.insert(QStringLiteral("dropped"), dropped);
++            } else if (j.request.kind == cai::Kind::Lore) {
++                const cai::Lore l = cai::readLore(a.text, j.english);
++                if (!l.ok) {
++                    fail(j, bothList(l.refusals));
++                } else {
++                    j.phase = QStringLiteral("done");
++                    j.result = {{QStringLiteral("signPt"), QString::fromStdString(l.signPt)}, {QStringLiteral("bookPt"), QString::fromStdString(l.bookPt)},
++                                {QStringLiteral("signEn"), QString::fromStdString(l.signEn)}, {QStringLiteral("bookEn"), QString::fromStdString(l.bookEn)},
++                                {QStringLiteral("notes"), bothList(l.notes)}};
++                }
++            } else if (j.request.kind == cai::Kind::Regions) {
++                const std::set<std::string> &known = j.known;
++                const cai::RegionNames rn = cai::readRegions(a.text, j.regions, j.vocab, [&known](const std::string &w) { return known.count(w) > 0; });
++                if (!rn.ok) {
++                    fail(j, bothList(rn.refusals));
++                } else {
++                    QVariantList names;
++                    for (const cai::RegionName &n : rn.names) {
++                        QStringList dropped;
++                        for (const std::string &d : n.dropped) dropped << QString::fromStdString(d);
++                        QString now;
++                        for (const cai::Region &g : j.regions)
++                            if (g.id == n.id) now = QString::fromStdString(g.name);
++                        names.push_back(QVariantMap{{QStringLiteral("id"), n.id}, {QStringLiteral("en"), QString::fromStdString(n.en)},
++                                                    {QStringLiteral("pt"), QString::fromStdString(n.pt)}, {QStringLiteral("prompt"), QString::fromStdString(n.prompt)},
++                                                    {QStringLiteral("dropped"), dropped}, {QStringLiteral("now"), now}});
++                    }
++                    QVariantList missing;
++                    for (int id : rn.missing) missing.push_back(id);
++                    j.phase = QStringLiteral("done");
++                    j.result = {{QStringLiteral("names"), names}, {QStringLiteral("missing"), missing}, {QStringLiteral("notes"), bothList(rn.refusals)}};
++                }
++            } else {
++                // a plan: set to the box, then the planner's validator and the compile's QA before it is offered
++                j.plan = cai::readPlan(a.text, j.box, j.biomes);
++                if (!j.plan.ok) {
++                    fail(j, bothList(j.plan.refusals));
++                } else {
++                    const QString base = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
++                    j.folder = QDir(base).filePath(QStringLiteral("cinders-ai-plan/%1-%2").arg(QString::fromStdString(j.plan.id)).arg(QDateTime::currentMSecsSinceEpoch()));
++                    j.planPath = QDir(j.folder).filePath(QString::fromStdString(j.plan.id) + QStringLiteral("-plan.json"));
++                    QFile file(j.planPath);
++                    const QByteArray bytes = QByteArray::fromStdString(j.plan.json);
++                    if (!QDir().mkpath(j.folder) || !file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(bytes) != bytes.size()) {
++                        fail(j, {QStringLiteral("could not write %1 (não foi possível gravar).").arg(QDir::toNativeSeparators(j.planPath))});
++                    } else {
++                        file.close();
++                        j.phase = QStringLiteral("checking");
++                        j.step = 1;
++                        startPlanner(j, this, {QStringLiteral("validate"), QDir::toNativeSeparators(j.planPath), QStringLiteral("--json")});
++                    }
++                }
++            }
++        }
++    }
++    if (j.phase == QStringLiteral("checking") && j.proc && j.proc->state() == QProcess::NotRunning) {
++        QProcess *proc = j.proc;
++        const QString out = QString::fromUtf8(proc->readAll());
++        const bool started = proc->error() != QProcess::FailedToStart;
++        const int code = proc->exitCode();
++        proc->deleteLater();
++        j.proc = nullptr;
++        QStringList notes = bothList(j.plan.notes);
++        if (j.cancelled) {
++            fail(j, {QStringLiteral("Cancelled (cancelado).")});
++        } else if (!started) {
++            fail(j, {QStringLiteral("The planner did not start (o planejador não iniciou): %1").arg(j.python)});
++        } else if (j.step == 1) {
++            const cai::Validation v = cai::readValidation(out.toStdString());
++            if (!v.read) {
++                fail(j, {QStringLiteral("The validator gave no list (o validador não respondeu): ") + out.right(600)});
++            } else if (!v.errors.empty()) {
++                QStringList why{QStringLiteral("The plan is refused by the planner's validator (o validador recusou o plano):")};
++                for (const cai::Issue &i : v.errors) why << QString::fromStdString(cai::issueText(i));
++                fail(j, why);
++                j.result.insert(QStringLiteral("plan"), QString::fromStdString(j.plan.json));
++            } else {
++                for (const cai::Issue &i : v.warnings) j.warnings << QString::fromStdString(cai::issueText(i));
++                j.step = 2;
++                startPlanner(j, this, {QStringLiteral("stats"), QDir::toNativeSeparators(j.planPath)});
++            }
++        } else {
++            QStringList qaErrors, qaWarnings;
++            for (const QString &line : out.split(QLatin1Char('\n'))) {
++                const QString t = line.trimmed();
++                if (t.startsWith(QStringLiteral("ERROR "))) qaErrors << t;
++                else if (t.startsWith(QStringLiteral("WARN"))) qaWarnings << t;
++            }
++            if (code != 0 || !qaErrors.isEmpty()) {
++                QStringList why{QStringLiteral("The plan fails the compile's QA (o plano falhou no QA):")};
++                why << (qaErrors.isEmpty() ? QStringList{out.right(600)} : qaErrors);
++                fail(j, why);
++                j.result.insert(QStringLiteral("plan"), QString::fromStdString(j.plan.json));
++            } else {
++                int biome = 0;
++                for (size_t i = 0; i < j.biomes.size(); ++i)
++                    if (j.biomes[i] == j.plan.biome) biome = static_cast<int>(i);
++                cinders_json::Value pv;
++                bool buildings = false;
++                if (cinders_json::parse(j.plan.json, pv) && pv.isObject()) {
++                    const cinders_json::Value *bs = pv.get("buildings");
++                    buildings = bs && bs->isArray() && !bs->arr.empty();
++                }
++                j.phase = QStringLiteral("done");
++                j.result = {{QStringLiteral("plan"), QString::fromStdString(j.plan.json)}, {QStringLiteral("id"), QString::fromStdString(j.plan.id)},
++                            {QStringLiteral("biome"), biome}, {QStringLiteral("biomeKey"), QString::fromStdString(j.plan.biome)},
++                            {QStringLiteral("floors"), j.plan.floors}, {QStringLiteral("buildings"), buildings ? 1 : 0},
++                            {QStringLiteral("levelLo"), j.box.levelLo}, {QStringLiteral("levelHi"), j.box.levelHi},
++                            {QStringLiteral("notes"), notes}, {QStringLiteral("warnings"), j.warnings + qaWarnings},
++                            {QStringLiteral("folder"), QDir::toNativeSeparators(j.folder)}};
++            }
++        }
++        if (j.phase == QStringLiteral("failed")) j.result.insert(QStringLiteral("notes"), notes);
++    }
++    return pollResult(j);
++}
++
++void MapView::cindersAiCancel()
++{
++    AiJob &j = aiJobs()[this];
++    j.cancelled = true;
++    if (j.reply) j.reply->abort();
++    if (j.proc) j.proc->kill();
++    if (j.phase == QStringLiteral("sending") || j.phase == QStringLiteral("checking"))
++        setCindersStatus(both(cai::menuLabel()) + QStringLiteral(": cancelled (cancelado)."));
++}
++
++// choice: kind "regions": names [{id, name}] laid as the hunt zones' names; kind "lore": signPt, bookPt, signEn, bookEn
++// into the last Quest and lore preview (Build lays them)
++QVariantMap MapView::cindersAiApply(const QVariantMap &choice)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    const QString kind = choice.value(QStringLiteral("kind")).toString();
++    if (kind == QStringLiteral("lore")) return cindersQuestAiApply(choice);
++    if (kind != QStringLiteral("regions")) {
++        result.insert(QStringLiteral("error"), QStringLiteral("nothing to apply for this helper (nada a aplicar)."));
++        return result;
++    }
++    int named = 0;
++    QStringList refused;
++    for (const QVariant &row : choice.value(QStringLiteral("names")).toList()) {
++        const QVariantMap n = row.toMap();
++        const QString name = n.value(QStringLiteral("name")).toString().trimmed();
++        if (name.isEmpty() || !cai::nameOk(name.toStdString())) {
++            refused << name;
++            continue;
++        }
++        const QVariantMap r = cindersZoneUpdate(n.value(QStringLiteral("id")).toInt(), {{QStringLiteral("name"), name}});
++        if (r.value(QStringLiteral("success")).toBool()) ++named;
++        else refused << name + QStringLiteral(": ") + r.value(QStringLiteral("error")).toString();
++    }
++    QString log = QStringLiteral("%1 hunt zones named (zonas nomeadas)").arg(named);
++    if (!refused.isEmpty()) log += QStringLiteral("; refused (recusados): ") + refused.join(QStringLiteral(", "));
++    setCindersStatus(both(cai::menuLabel()) + QStringLiteral(": ") + log + QStringLiteral("."));
++    result.insert(QStringLiteral("success"), named > 0);
++    result.insert(QStringLiteral("log"), log);
++    return result;
++}
+diff --git a/editor/map/mapview_cindersgenhere.cpp b/editor/map/mapview_cindersgenhere.cpp
+index 4152010..2a79b1a 100644
+--- a/editor/map/mapview_cindersgenhere.cpp
++++ b/editor/map/mapview_cindersgenhere.cpp
+@@ -309,7 +309,9 @@ QVariantMap MapView::cindersGenHereStart(const QVariantMap &form)
+     const QString planPath = QDir(folder).filePath(QString::fromStdString(cgh::planFileName(id)));
+     {
+         QFile file(planPath);
+-        const QByteArray bytes = QByteArray::fromStdString(cgh::planJson(f, b));
++        // O960: a plan from text the AI dialog checked (validator and QA) goes in place of the form's plan
++        const QString aiPlan = form.value(QStringLiteral("planJson")).toString();
++        const QByteArray bytes = aiPlan.isEmpty() ? QByteArray::fromStdString(cgh::planJson(f, b)) : aiPlan.toUtf8();
+         if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(bytes) != bytes.size())
+             return fail(QStringLiteral("could not write %1 (não foi possível gravar)").arg(QDir::toNativeSeparators(planPath)));
+     }
+diff --git a/editor/map/mapview_cindersquest.cpp b/editor/map/mapview_cindersquest.cpp
+index a7e53f9..fb947bb 100644
+--- a/editor/map/mapview_cindersquest.cpp
++++ b/editor/map/mapview_cindersquest.cpp
+@@ -291,3 +291,59 @@ void MapView::cindersQuestCancel()
+     cindersDropMarks("quest");
+     if (was) setCindersStatus(cindersBoth(cqg::menuLabel()) + QStringLiteral(": cancelled (cancelado)."));
+ }
++
++// Cinders of Chaos (O960): the outline of the last preview for the AI helpers' sign and book texts (names and step
++// titles only, never a position): {ready, titleEn, titlePt, tone, steps, monsters, items, npcs, lang}
++QVariantMap MapView::cindersQuestAiInput() const
++{
++    const auto found = questRuns().find(this);
++    if (found == questRuns().end() || !found->second.ready) return {{QStringLiteral("ready"), false}};
++    const cqg::Quest &q = found->second.quest;
++    QStringList steps, monsters, items, npcs;
++    for (const cqg::Step &s : q.steps) {
++        steps << QString::fromLatin1(cqg::kindKey(s.kind)) + QStringLiteral(": ") + QString::fromStdString(s.title.en)
++                     + (s.target > 0 ? QStringLiteral(" (%1)").arg(s.target) : QString());
++        if (!s.monster.empty() && !monsters.contains(QString::fromStdString(s.monster))) monsters << QString::fromStdString(s.monster);
++        if (!s.item.en.empty() && !items.contains(QString::fromStdString(s.item.en))) items << QString::fromStdString(s.item.en);
++        if (!s.npc.empty() && !npcs.contains(QString::fromStdString(s.npc))) npcs << QString::fromStdString(s.npc);
++    }
++    return {{QStringLiteral("ready"), true},
++            {QStringLiteral("titleEn"), QString::fromStdString(q.title.en)},
++            {QStringLiteral("titlePt"), QString::fromStdString(q.title.pt)},
++            {QStringLiteral("tone"), QString::fromStdString(q.tone)},
++            {QStringLiteral("steps"), steps},
++            {QStringLiteral("monsters"), monsters},
++            {QStringLiteral("items"), items},
++            {QStringLiteral("npcs"), npcs},
++            {QStringLiteral("lang"), QString::fromStdString(found->second.options.lang)}};
++}
++
++// texts: signPt, bookPt, signEn, bookEn, read and cut by cinders_ai::readLore; they replace the sign and book texts of
++// the last preview in the preview's language mix; Build lays them as before
++QVariantMap MapView::cindersQuestAiApply(const QVariantMap &texts)
++{
++    QVariantMap result{{QStringLiteral("success"), false}};
++    QuestRun &run = questRuns()[this];
++    if (!run.ready) {
++        result.insert(QStringLiteral("error"), QStringLiteral("make a Quest and lore preview first (faça uma prévia de Missão e lore)."));
++        return result;
++    }
++    const std::string lang = run.options.lang;
++    auto text = [&](const char *key) { return texts.value(QString::fromLatin1(key)).toString().toStdString(); };
++    int changed = 0;
++    for (cqg::Placed &p : run.quest.placed) {
++        const std::string en = p.book ? text("bookEn") : text("signEn");
++        const std::string pt = p.book ? text("bookPt") : text("signPt");
++        const std::string t = cinders_ai::loreText(en, pt, lang, p.book ? cqg::kBookMax : cqg::kSignMax);
++        if (t.empty()) continue;
++        p.text = t;
++        ++changed;
++    }
++    const QString log = cindersBoth(cqg::menuLabel())
++                        + QStringLiteral(": %1 sign and book texts from the AI helper; Build lays them (textos da IA; Construir os põe).").arg(changed);
++    setCindersStatus(log);
++    result.insert(QStringLiteral("success"), changed > 0);
++    result.insert(QStringLiteral("log"), log);
++    if (changed == 0) result.insert(QStringLiteral("error"), QStringLiteral("the preview has no sign or book (a prévia não tem placa nem livro)."));
++    return result;
++}
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index 3f6f63e..dd7dd4f 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -438,6 +438,7 @@ DmeWindow {
+         cindersSmoothDialog: cindersSmoothDialog
+         cindersTownDialog: cindersTownDialog
+         cindersQuestDialog: cindersQuestDialog
++        cindersAiDialog: cindersAiDialog
+         cindersWaterfallDialog: cindersWaterfallDialog
+         cindersVarietyDialog: cindersVarietyDialog
+         cindersGenHereDialog: cindersGenHereDialog
+@@ -2186,6 +2187,21 @@ DmeWindow {
+         initialProperties: ({environment: toolEnvironment(), host: cindersQuestLoader})
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (O960): the AI helpers, optional and off by default: Tools > Settings > AI helpers..., Tools >
++    // Generate > Reformulate prompt / Plan from text with AI, Tools > Learn and auto > Name regions with AI
++    QtObject {
++        id: cindersAiDialog
++        function openMode(mode) {
++            if (!cindersAiLoader.ensureLoaded()) return false;
++            cindersAiLoader.item["openMode"](mode);
++        }
++    }
++    LazyToolHost {
++        id: cindersAiLoader
++        toolSource: Qt.resolvedUrl("tools/CindersAiDialogTool.qml")
++        initialProperties: ({environment: toolEnvironment(), host: cindersAiLoader})
++        onLoadFailed: message => app.showToast(message)
++    }
+     // Cinders of Chaos (O943): Tools > Brushes > Waterfall... from the selected lip tile at the top of a cliff
+     QtObject {
+         id: cindersWaterfallDialog
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index e83b7c3..7e8435c 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -92,6 +92,7 @@ DmeMenuBar {
+     property var cindersSmoothDialog
+     property var cindersTownDialog // O937
+     property var cindersQuestDialog // O941
++    property var cindersAiDialog // O960
+     property var cindersWaterfallDialog // O943
+     property var cindersVarietyDialog
+     property var cindersGenHereDialog
+@@ -1065,6 +1066,21 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded && menuBar.cindersCaveDialog !== null && menuBar.cindersCaveDialog !== undefined
+                 onTriggered: menuBar.cindersCaveDialog.open()
+             }
++            // Cinders of Chaos (O960): the AI helpers, optional and off by default (Tools > Settings > AI helpers...)
++            Action {
++                id: hotkeyAction_ai_reformulate
++                shortcut: menuBar.commandShortcut("ai_reformulate")
++                text: menuBar.mt("ai_reformulate")
++                enabled: menuBar.cindersAiDialog !== null && menuBar.cindersAiDialog !== undefined
++                onTriggered: menuBar.cindersAiDialog.openMode("reformulate")
++            }
++            Action {
++                id: hotkeyAction_ai_plan
++                shortcut: menuBar.commandShortcut("ai_plan")
++                text: menuBar.mt("ai_plan")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersAiDialog !== null && menuBar.cindersAiDialog !== undefined
++                onTriggered: menuBar.cindersAiDialog.openMode("plan")
++            }
+             // Cinders of Chaos (O937): town structures and dungeon styles for the selection's box
+             Action {
+                 id: hotkeyAction_cinders_town_builder
+@@ -1342,6 +1358,14 @@ DmeMenuBar {
+                 enabled: menuBar.cindersDoodadGridDialog !== null && menuBar.cindersDoodadGridDialog !== undefined
+                 onTriggered: menuBar.cindersDoodadGridDialog.open()
+             }
++            // Cinders of Chaos (O960): names and prompts of the hunt zones from the AI helpers
++            Action {
++                id: hotkeyAction_ai_region_names
++                shortcut: menuBar.commandShortcut("ai_region_names")
++                text: menuBar.mt("ai_region_names")
++                enabled: Backend.otbmReader.loaded && menuBar.cindersAiDialog !== null && menuBar.cindersAiDialog !== undefined
++                onTriggered: menuBar.cindersAiDialog.openMode("regions")
++            }
+         }
+         DmeMenu {
+             title: menuBar.mt("tools_brushes")
+@@ -1650,6 +1674,14 @@ DmeMenuBar {
+                 checked: cindersMoreSettings.progressGrid
+                 onTriggered: cindersMoreSettings.progressGrid = !cindersMoreSettings.progressGrid
+             }
++            // Cinders of Chaos (O960): the AI helpers' key, model name and timeout, kept in the user's own settings
++            Action {
++                id: hotkeyAction_ai_settings
++                shortcut: menuBar.commandShortcut("ai_settings")
++                text: menuBar.mt("ai_settings")
++                enabled: menuBar.cindersAiDialog !== null && menuBar.cindersAiDialog !== undefined
++                onTriggered: menuBar.cindersAiDialog.openMode("settings")
++            }
+             MenuSeparator {}
+             DmeMenu {
+                 title: menuBar.mt("menu_language")
+diff --git a/editor/qml/dialogs/CindersAiDialog.qml b/editor/qml/dialogs/CindersAiDialog.qml
+new file mode 100644
+index 0000000..f035f30
+--- /dev/null
++++ b/editor/qml/dialogs/CindersAiDialog.qml
+@@ -0,0 +1,447 @@
++import QtQuick
++import QtQuick.Controls
++import QtCore
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O960): the AI helpers of Tools (editor/core/cindersai.h), optional and off by default.
++//  - settings: on / off, the API key and the model name the user types (kept in the user's own settings, never in a
++//    file of the map or the editor; no model name is filled in), the timeout, and "show every request again";
++//  - reformulate: a sentence becomes a scenario prompt in the panel's words; unknown words are dropped and shown;
++//    Revert to original puts the sentence back;
++//  - plan: a paragraph becomes an area plan for the selection's box; it is offered only after the planner's validator
++//    and the compile's QA pass, then Generate here runs it;
++//  - regions: the hunt zones get a name in English and pt-BR and a suggested prompt; ticked names are laid.
++DmeDialog {
++    id: dialog
++    required property var mapCtrl
++    property var appCtrl: null
++    property string mode: "settings"
++    property var settings: mapCtrl.cindersAiSettings()
++    property string logText: ""
++    // reformulate
++    property string original: ""
++    property string answer: ""
++    property var dropped: []
++    // plan
++    property var planResult: ({})
++    property var genPoll: ({})
++    // regions
++    property var names: []
++
++    title: settings.title + " - " + ({settings: "Settings (Preferências)", reformulate: "Reformulate prompt (Reformular prompt)",
++                                      plan: "Plan from text (Plano a partir de texto)", regions: "Name regions (Nomear regiões)"})[mode]
++    width: 620
++    height: 680
++    movable: true
++    modal: false
++    dim: false
++
++    Settings {
++        id: saved
++        category: "cindersAiDialog"
++        property string sentence: ""
++        property string paragraph: ""
++        property int levelLo: 50
++        property int levelHi: 120
++        property int floors: 1
++        property bool spawns: true
++        property int nameLang: 0
++    }
++    // the Python and the repository folder of New world and the room library
++    Settings {
++        id: world
++        category: "cindersNewWorld"
++        property string python: ""
++    }
++    Settings {
++        id: library
++        category: "cindersRoomLibrary"
++        property string repoDir: ""
++    }
++
++    function openMode(m) {
++        mode = m;
++        settings = mapCtrl.cindersAiSettings();
++        logText = "";
++        if (!visible) open();
++    }
++
++    function saveSettings(extra) {
++        const fields = Object.assign({enabled: enabledBox.checked, model: modelField.text, timeout: timeoutSpin.value}, extra || {});
++        if (keyField.text.length > 0) fields.key = keyField.text;
++        settings = mapCtrl.cindersAiSetSettings(fields);
++        keyField.text = "";
++        logText = settings.ready ? "Saved (salvo)." : "Saved (salvo). " + settings.errors.join(" ");
++    }
++
++    function ask() {
++        logText = "";
++        if (mode === "reformulate") {
++            saved.sentence = sentenceArea.text;
++            runner.run({kind: "reformulate", text: sentenceArea.text});
++        } else if (mode === "plan") {
++            saved.paragraph = paragraphArea.text;
++            planResult = ({});
++            runner.run({kind: "plan", text: paragraphArea.text, levelLo: saved.levelLo, levelHi: saved.levelHi, floors: saved.floors,
++                        python: world.python, repoDir: library.repoDir});
++        } else if (mode === "regions") {
++            names = [];
++            runner.run({kind: "regions"});
++        }
++    }
++
++    function generate() {
++        const p = planResult;
++        const r = mapCtrl.cindersGenHereStart({biome: p.biome, layout: 0, levelLo: p.levelLo, levelHi: p.levelHi, seed: 1, name: p.id, id: p.id,
++                                               spawns: saved.spawns, floors: p.floors, buildings: p.buildings, planJson: p.plan,
++                                               clearBox: true, joinNeighbours: true, python: world.python, repoDir: library.repoDir});
++        if (!r.success) {
++            logText = r.error;
++            return;
++        }
++        genPoll = mapCtrl.cindersGenHerePoll();
++        genTimer.start();
++    }
++
++    function applyNames() {
++        const rows = [];
++        for (let i = 0; i < names.length; ++i)
++            if (names[i].take) rows.push({id: names[i].id, name: saved.nameLang === 0 ? names[i].pt : names[i].en});
++        const r = mapCtrl.cindersAiApply({kind: "regions", names: rows});
++        logText = r.success ? r.log : (r.error || r.log);
++        if (appCtrl) appCtrl.showToast(logText);
++    }
++
++    onClosed: {
++        if (runner.busy) runner.cancel();
++        genTimer.stop();
++    }
++
++    CindersAiRunner {
++        id: runner
++        mapCtrl: dialog.mapCtrl
++        onFinished: r => {
++            if (r.kind === "reformulate") {
++                dialog.original = r.original;
++                dialog.answer = r.prompt;
++                dialog.dropped = r.dropped || [];
++                answerField.text = r.prompt;
++                dialog.logText = dialog.dropped.length > 0 ? "Words the panel does not know, dropped (palavras descartadas): " + dialog.dropped.join(", ") : "";
++            } else if (r.kind === "plan") {
++                dialog.planResult = r;
++                dialog.logText = "The plan passed the validator and the QA (o plano passou no validador e no QA)."
++                                 + ((r.warnings || []).length > 0 ? "\n" + r.warnings.join("\n") : "");
++            } else if (r.kind === "regions") {
++                dialog.names = (r.names || []).map(n => Object.assign({take: true}, n));
++                dialog.logText = (r.notes || []).join("\n");
++            }
++        }
++        onFailed: (errors, r) => {
++            dialog.logText = errors.join("\n") + (r && r.notes && r.notes.length > 0 ? "\n" + r.notes.join("\n") : "");
++            if (r && r.plan) dialog.planResult = ({plan: r.plan, refused: true});
++        }
++    }
++
++    Timer {
++        id: genTimer
++        interval: 300
++        repeat: true
++        onTriggered: {
++            dialog.genPoll = dialog.mapCtrl.cindersGenHerePoll();
++            dialog.logText = dialog.genPoll.text || "";
++            if (!dialog.genPoll.running) {
++                stop();
++                if (dialog.appCtrl && dialog.genPoll.done) dialog.appCtrl.showToast(dialog.genPoll.text);
++            }
++        }
++    }
++
++    contentItem: Column {
++        spacing: 8
++        padding: 12
++
++        Row {
++            spacing: 6
++            Repeater {
++                model: [["settings", "Settings"], ["reformulate", "Reformulate"], ["plan", "Plan"], ["regions", "Regions"]]
++                delegate: DmeButton {
++                    required property var modelData
++                    text: modelData[1]
++                    checked: dialog.mode === modelData[0]
++                    onClicked: dialog.openMode(modelData[0])
++                }
++            }
++        }
++        Text {
++            width: 590
++            wrapMode: Text.WordWrap
++            visible: dialog.mode !== "settings" && !dialog.settings.ready
++            color: "#f0883e"
++            text: "The AI helpers are not ready: " + dialog.settings.errors.join(" ")
++        }
++
++        // ------------------------------------------------------------------ settings
++        Column {
++            spacing: 6
++            visible: dialog.mode === "settings"
++            DmeCheckBox {
++                id: enabledBox
++                text: "Use the AI helpers (usar os ajudantes de IA)"
++                checked: dialog.settings.enabled === true
++            }
++            Row {
++                spacing: 8
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "API key (chave)" }
++                TextField {
++                    id: keyField
++                    width: 300
++                    echoMode: TextInput.Password
++                    placeholderText: dialog.settings.hasKey ? "kept: " + dialog.settings.keyMasked + " (type to replace)" : "paste your key (cole a sua chave)"
++                }
++                DmeButton {
++                    text: "Clear (Apagar)"
++                    enabled: dialog.settings.hasKey === true
++                    onClicked: dialog.saveSettings({clearKey: true})
++                }
++            }
++            Row {
++                spacing: 8
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Model name (modelo)" }
++                DmeTextField {
++                    id: modelField
++                    width: 300
++                    text: dialog.settings.model
++                    placeholderText: "the model name of your account (o nome do modelo)"
++                }
++            }
++            Row {
++                spacing: 8
++                Text { width: 150; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Timeout, s (tempo)" }
++                DmeSpinBox {
++                    id: timeoutSpin
++                    width: 110
++                    from: dialog.settings.minTimeout
++                    to: dialog.settings.maxTimeout
++                    value: dialog.settings.timeout
++                }
++            }
++            Text {
++                width: 590
++                wrapMode: Text.WordWrap
++                color: "#8b949e"
++                font.pixelSize: 10
++                text: "The key and the model name are kept in your own editor settings on this computer, as plain text, never in "
++                      + "the map or the editor's files. Requests go to " + dialog.settings.endpoint + " as text only: never a map "
++                      + "picture, a sprite or a map file. Each kind of request is shown to you before it is sent the first time. "
++                      + "The offline rules stay the default and check every answer. (A chave fica nas suas preferências locais.)"
++            }
++            Row {
++                spacing: 8
++                DmeButton {
++                    objectName: "cindersAiSave"
++                    text: "Save (Salvar)"
++                    onClicked: dialog.saveSettings()
++                }
++                DmeButton {
++                    text: "Show requests again (mostrar de novo)"
++                    onClicked: dialog.saveSettings({resetShown: true})
++                }
++            }
++        }
++
++        // ------------------------------------------------------------------ reformulate
++        Column {
++            spacing: 6
++            visible: dialog.mode === "reformulate"
++            Text { width: 590; wrapMode: Text.WordWrap; color: "#c9d1d9"; text: "Your sentence, English or pt-BR (sua frase):" }
++            ScrollView {
++                width: 590
++                height: 90
++                TextArea {
++                    id: sentenceArea
++                    wrapMode: TextArea.Wrap
++                    text: saved.sentence
++                    placeholderText: "a dark swamp crossed by a river with a ruined crypt / um pântano escuro com um rio"
++                }
++            }
++            Text { width: 590; color: "#c9d1d9"; text: "Prompt in the panel's words (prompt nas palavras do painel):" }
++            DmeTextField {
++                id: answerField
++                width: 590
++            }
++            Row {
++                spacing: 8
++                DmeButton {
++                    objectName: "cindersAiReformulate"
++                    text: "Reformulate (Reformular)"
++                    enabled: dialog.settings.ready === true && !runner.busy && sentenceArea.text.trim().length > 0
++                    onClicked: dialog.ask()
++                }
++                DmeButton {
++                    text: "Revert to original (Voltar ao original)"
++                    enabled: dialog.original !== ""
++                    onClicked: answerField.text = dialog.original
++                }
++                DmeButton {
++                    text: "Copy (Copiar)"
++                    enabled: answerField.text !== ""
++                    onClicked: Backend.fileTools.setClipboard(answerField.text)
++                }
++            }
++        }
++
++        // ------------------------------------------------------------------ plan
++        Column {
++            spacing: 6
++            visible: dialog.mode === "plan"
++            Text {
++                width: 590
++                wrapMode: Text.WordWrap
++                color: "#c9d1d9"
++                text: "Describe the area for the selection's box (24 x 24 to 200 x 200, one floor). Descreva a área:"
++            }
++            ScrollView {
++                width: 590
++                height: 110
++                TextArea {
++                    id: paragraphArea
++                    wrapMode: TextArea.Wrap
++                    text: saved.paragraph
++                    placeholderText: "A flooded crypt: an entry hall, two side vaults with ghouls, a boss room at the far end..."
++                }
++            }
++            Row {
++                spacing: 8
++                Text { width: 90; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Level (nível)" }
++                DmeSpinBox { width: 100; from: 1; to: 5000; value: saved.levelLo; onValueModified: saved.levelLo = value }
++                DmeSpinBox { width: 100; from: 1; to: 5000; value: saved.levelHi; onValueModified: saved.levelHi = value }
++                Text { width: 70; anchors.verticalCenter: parent.verticalCenter; color: "#c9d1d9"; text: "Floors" }
++                DmeSpinBox { width: 80; from: 1; to: 2; value: saved.floors; onValueModified: saved.floors = value }
++            }
++            DmeCheckBox {
++                text: "Spawns of the bounty pool when generating (spawns ao gerar)"
++                checked: saved.spawns
++                onClicked: saved.spawns = !saved.spawns
++            }
++            Row {
++                spacing: 8
++                DmeButton {
++                    objectName: "cindersAiPlan"
++                    text: "Ask for a plan (Pedir plano)"
++                    enabled: dialog.settings.ready === true && !runner.busy && Backend.otbmReader.loaded && paragraphArea.text.trim().length > 0
++                    onClicked: dialog.ask()
++                }
++                DmeButton {
++                    objectName: "cindersAiPlanGenerate"
++                    text: "Generate here with this plan (Gerar aqui)"
++                    enabled: dialog.planResult.id !== undefined && !dialog.planResult.refused && dialog.genPoll.running !== true
++                    onClicked: dialog.generate()
++                }
++                DmeButton {
++                    text: "Copy plan (Copiar)"
++                    enabled: dialog.planResult.plan !== undefined
++                    onClicked: Backend.fileTools.setClipboard(dialog.planResult.plan)
++                }
++            }
++            ScrollView {
++                width: 590
++                height: 160
++                visible: dialog.planResult.plan !== undefined
++                TextArea {
++                    readOnly: true
++                    wrapMode: TextArea.WrapAnywhere
++                    font.family: "monospace"
++                    font.pixelSize: 10
++                    text: ((dialog.planResult.notes || []).length > 0 ? "// " + dialog.planResult.notes.join("\n// ") + "\n" : "") + (dialog.planResult.plan || "")
++                }
++            }
++        }
++
++        // ------------------------------------------------------------------ regions
++        Column {
++            spacing: 6
++            visible: dialog.mode === "regions"
++            Text {
++                width: 590
++                wrapMode: Text.WordWrap
++                color: "#c9d1d9"
++                text: "The hunt zones of the map go out as a list (size, floors, level band, monster and ground names); a name and a "
++                      + "prompt come back for each. (As zonas de caça vão como uma lista.)"
++            }
++            Row {
++                spacing: 8
++                DmeButton {
++                    objectName: "cindersAiRegions"
++                    text: "Ask for names (Pedir nomes)"
++                    enabled: dialog.settings.ready === true && !runner.busy && Backend.otbmReader.loaded
++                    onClicked: dialog.ask()
++                }
++                DmeComboBox {
++                    width: 180
++                    model: ["Name in pt-BR", "Name in English"]
++                    currentIndex: saved.nameLang
++                    onActivated: index => saved.nameLang = index
++                }
++                DmeButton {
++                    text: "Name ticked zones (Nomear)"
++                    enabled: dialog.names.length > 0
++                    onClicked: dialog.applyNames()
++                }
++                DmeButton {
++                    text: "Copy prompts (Copiar)"
++                    enabled: dialog.names.length > 0
++                    onClicked: Backend.fileTools.setClipboard(dialog.names.map(n => n.pt + " / " + n.en + ": " + n.prompt).join("\n"))
++                }
++            }
++            ScrollView {
++                width: 590
++                height: 260
++                visible: dialog.names.length > 0
++                Column {
++                    spacing: 4
++                    Repeater {
++                        model: dialog.names
++                        delegate: Column {
++                            required property var modelData
++                            required property int index
++                            DmeCheckBox {
++                                text: (modelData.now ? modelData.now + " -> " : "") + modelData.pt + " / " + modelData.en
++                                checked: modelData.take
++                                onClicked: dialog.names[index].take = !dialog.names[index].take
++                            }
++                            Text {
++                                width: 560
++                                leftPadding: 24
++                                wrapMode: Text.WordWrap
++                                color: "#8b949e"
++                                font.pixelSize: 10
++                                text: "Prompt: " + modelData.prompt + (modelData.dropped.length > 0 ? "  (dropped: " + modelData.dropped.join(", ") + ")" : "")
++                            }
++                        }
++                    }
++                }
++            }
++        }
++
++        Row {
++            spacing: 8
++            DmeButton {
++                text: "Cancel the request (Cancelar)"
++                visible: dialog.mode !== "settings"
++                enabled: runner.busy
++                onClicked: runner.cancel()
++            }
++            DmeButton {
++                text: "Close (Fechar)"
++                onClicked: dialog.close()
++            }
++        }
++        Text {
++            width: 590
++            wrapMode: Text.WordWrap
++            color: "#c9d1d9"
++            text: runner.busy || dialog.logText === "" ? runner.status : dialog.logText
++        }
++    }
++}
+diff --git a/editor/qml/dialogs/CindersAiRunner.qml b/editor/qml/dialogs/CindersAiRunner.qml
+new file mode 100644
+index 0000000..bd037b6
+--- /dev/null
++++ b/editor/qml/dialogs/CindersAiRunner.qml
+@@ -0,0 +1,135 @@
++import QtQuick
++import QtQuick.Controls
++import Tibia 1.0
++import "../style"
++
++// Cinders of Chaos (O960): one request of the AI helpers (editor/core/cindersai.h) for a dialog: prepare it, show it
++// before the first send of its kind (the address, the headers with the key masked, the body), send it, wait for the
++// answer and the offline checks, then `finished` with the result or `failed` with the reasons. Nothing is sent while
++// the helpers are off or no key or model name is set: the error says where to set them.
++Item {
++    id: runner
++    required property var mapCtrl
++    property bool busy: false
++    property string status: ""
++    signal finished(var result)
++    signal failed(var errors, var result)
++
++    function enabled() {
++        const s = mapCtrl.cindersAiSettings();
++        return s.enabled === true;
++    }
++
++    function run(job) {
++        if (busy) return false;
++        const p = mapCtrl.cindersAiPrepare(job);
++        if (!p.success) {
++            status = p.error;
++            failed([p.error], {});
++            return false;
++        }
++        if (p.confirm) {
++            confirm.shown = p.shown;
++            confirm.summary = p.summary + " " + p.bytes + " bytes.";
++            confirm.open();
++            return true;
++        }
++        return send(false);
++    }
++
++    function send(confirmed) {
++        const r = mapCtrl.cindersAiSend(confirmed);
++        if (!r.success) {
++            status = r.error;
++            failed([r.error], {});
++            return false;
++        }
++        busy = true;
++        status = "Sent (enviado)...";
++        poller.start();
++        return true;
++    }
++
++    function cancel() {
++        mapCtrl.cindersAiCancel();
++    }
++
++    Timer {
++        id: poller
++        interval: 250
++        repeat: true
++        onTriggered: {
++            const r = runner.mapCtrl.cindersAiPoll();
++            runner.status = r.text || "";
++            if (r.phase === "done") {
++                stop();
++                runner.busy = false;
++                runner.status = "";
++                runner.finished(r);
++            } else if (r.phase === "failed") {
++                stop();
++                runner.busy = false;
++                runner.status = (r.errors || []).join("\n");
++                runner.failed(r.errors || [], r);
++            }
++        }
++    }
++
++    DmeDialog {
++        id: confirm
++        property string shown: ""
++        property string summary: ""
++        parent: Overlay.overlay
++        title: "Send this request? (Enviar este pedido?)"
++        width: 640
++        height: 560
++        modal: true
++
++        contentItem: Column {
++            spacing: 8
++            padding: 12
++            Text {
++                width: 600
++                wrapMode: Text.WordWrap
++                color: "#c9d1d9"
++                text: "This is what goes to the Claude API, as text only: never a map picture, a sprite or a map file. "
++                      + "It is shown once for each kind of request. (Isto vai para a API, só texto; mostrado uma vez por tipo.)"
++            }
++            Text {
++                width: 600
++                wrapMode: Text.WordWrap
++                color: "#8b949e"
++                text: confirm.summary
++            }
++            ScrollView {
++                width: 600
++                height: 360
++                TextArea {
++                    readOnly: true
++                    wrapMode: TextArea.WrapAnywhere
++                    font.family: "monospace"
++                    font.pixelSize: 10
++                    text: confirm.shown
++                }
++            }
++            Row {
++                spacing: 8
++                DmeButton {
++                    objectName: "cindersAiSend"
++                    text: "Send (Enviar)"
++                    onClicked: {
++                        confirm.close();
++                        runner.send(true);
++                    }
++                }
++                DmeButton {
++                    text: "Cancel (Cancelar)"
++                    onClicked: {
++                        confirm.close();
++                        runner.status = "Not sent (não enviado).";
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+index b9feaa8..aab56ae 100644
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -48,6 +48,22 @@ DmeDialog {
+     property string reformulatedPrompt: ""
+     property bool showingOriginal: false
+     property bool swappingPrompt: false
++    // O960: the AI helpers are on (Tools > Settings > AI helpers...), the words before an AI reformulation
++    property bool aiOn: false
++    property string aiBefore: ""
++    CindersAiRunner {
++        id: aiRunner
++        mapCtrl: dialog.mapCtrl
++        onFinished: r => {
++            const after = r.prompt;
++            dialog.setPrompt(after);
++            dialog.originalPrompt = after === dialog.aiBefore ? "" : dialog.aiBefore;
++            dialog.reformulatedPrompt = after === dialog.aiBefore ? "" : after;
++            dialog.showingOriginal = false;
++            dialog.log("Reformulated (AI): " + after + ((r.dropped || []).length > 0 ? "; dropped: " + r.dropped.join(", ") : ""));
++        }
++        onFailed: errors => dialog.log("Reformulate (AI): " + errors.join(" "))
++    }
+     function setPrompt(text) {
+         swappingPrompt = true;
+         promptField.text = text;
+@@ -314,6 +330,7 @@ DmeDialog {
+     }
+ 
+     onOpened: {
++        aiOn = mapCtrl.cindersAiSettings().enabled === true; // O960
+         const info = mapCtrl.scenarioInfo();
+         concepts = info.success ? info.concepts : [];
+         recipes = info.success && info.recipes ? info.recipes : [];
+@@ -500,6 +517,19 @@ DmeDialog {
+                         dialog.log(after === before ? "The prompt is already in the panel's words." : "Reformulated: " + after);
+                     }
+                 }
++                // O960: the AI helper's reformulation (optional, off by default): unknown words dropped, Original
++                // puts the words typed back
++                DmeButton {
++                    objectName: "scenarioReformulateAi"
++                    text: "Reformulate (AI)"
++                    visible: dialog.aiOn
++                    enabled: !aiRunner.busy
++                    onClicked: {
++                        const before = dialog.showingOriginal || !dialog.originalPrompt ? promptField.text : dialog.originalPrompt;
++                        dialog.aiBefore = before;
++                        aiRunner.run({kind: "reformulate", text: before});
++                    }
++                }
+                 DmeButton {
+                     objectName: "scenarioOriginal"
+                     text: dialog.mapCtrl.cindersRuleLabel("promptOriginal")
+diff --git a/editor/qml/tools/CindersAiDialogTool.qml b/editor/qml/tools/CindersAiDialogTool.qml
+new file mode 100644
+index 0000000..dfc7acf
+--- /dev/null
++++ b/editor/qml/tools/CindersAiDialogTool.qml
+@@ -0,0 +1,12 @@
++import QtQuick
++import Tibia 1.0
++import "../dialogs"
++
++CindersAiDialog {
++    required property var environment
++    property var host: null
++
++    mapCtrl: environment.workspace.mapView
++    appCtrl: environment.app
++    onClosed: Qt.callLater(() => { if (host) host.active = false; })
++}

@@ -2066,6 +2066,19 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/questgen_core_test.cpp -o "$d/t.asan"
           "$d/t.asan"
 
+      - name: Map editor AI helpers (O960; the core cut from mapeditor patch 0340 with 0040, canned answers, no network)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          for h in 0040-rule-cores-json-tiles:cindersjson.h 0340-ai-helpers-core:cindersai.h; do
+            awk -v f="${h#*:}" '$0 == "+++ b/editor/core/" f {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+              "mapeditor/patches/${h%%:*}.patch" > "$d/${h#*:}"
+          done
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" mapeditor/tools/ai_core_test.cpp -o "$d/t"
+          "$d/t"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" mapeditor/tools/ai_core_test.cpp -o "$d/t.asan"
+          "$d/t.asan"
+
       - name: Map editor Waterfall tool (O943; the core cut from mapeditor patch 0270 with 0040, read against the committed cinders_waterfalls.json)
         if: env.CI_ALL == 'true'
         run: |
