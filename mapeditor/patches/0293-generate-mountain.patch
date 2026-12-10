@@ -1,0 +1,302 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Generate with mountain
+
+Generate with mountain (O955). The scenario panel has a "With mountain
+(Com montanha)" box, and Ctrl held on Generate, Preview or Generate Nx does
+it for one run (MapView::cindersCtrlHeld); Tools > Generate > "Generate with
+mountain" (English and pt-BR, also in the command palette) ticks the same box
+and opens the panel. generateScenario hands its result to the core of 0290
+before it is kept (editor/map/mapview_cindersgenmountain.cpp): walkable
+cells from items.otb, the house plans kept on the ground, the cliff pieces of
+pair 83 when items.otb has them, spawns moved or dropped with their tiles.
+The preview, the variations and Apply / Confirm show and write the lifted
+result as any result, so the mountain is in the same undo step as the area.
+---
+ CMakeLists.txt                            |   2 +
+ editor/core/cindersmenus.h                |   1 +
+ editor/core/hotkeysettings.cpp            |   1 +
+ editor/map/mapview.h                      |   7 ++
+ editor/map/mapview_cindersgenmountain.cpp | 108 ++++++++++++++++++++++++++++++
+ editor/map/mapview_scenario.cpp           |   9 +++
+ editor/qml/components/MainMenuBar.qml     |  13 ++++
+ editor/qml/dialogs/ScenarioDialog.qml     |  18 +++++
+ 8 files changed, 159 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -259,6 +259,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cinderslinkhunts.cpp
+     editor/map/mapview_cindersconcept.cpp
+     editor/map/mapview_cindersvariants.cpp
++    editor/map/mapview_cindersgenmountain.cpp
+     editor/map/mapview_cinderstilecard.cpp
+     editor/map/mapview_cindersscenewords.cpp
+     editor/map/mapview_cindersshape.cpp
+@@ -358,6 +359,7 @@ add_executable(DewralMapEditor
+     editor/core/cinderslinkhunts.h
+     editor/core/cindersconcept.h
+     editor/core/cindersvariants.h
++    editor/core/cindersgenmountain.h
+     editor/core/cinderstilecard.h
+     editor/core/cindersconceptstore.h
+     editor/core/cindershouseprompt.h
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -227,6 +227,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "water_brush", "tools_brushes", "River Brush", "Pincel de rio"},
+         {Kind::Item, "raise_plateau", "tools_brushes", "Raise as Plateau...", "Elevar como platô..."},
+         {Kind::Item, "waterfall_tool", "tools_brushes", "Waterfall...", "Cachoeira..."},
++        {Kind::Item, "generate_with_mountain", "tools_generate", "Generate with mountain", "Gerar com montanha"},
+         {Kind::Item, "mirror_painting", "tools_brushes", "Symmetry Painting", "Pintura simétrica"},
+         {Kind::Item, "smooth_ground_edges", "tools_brushes", "Smooth Ground Edges...", "Suavizar bordas do chão..."},
+         {Kind::Item, "thin_decoration", "tools_brushes", "Thin Decoration...", "Rarear decoração..."},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -99,6 +99,7 @@ const Command commands[] = {
+     {"water_brush", "River and Lake Brush", "Tools", "", "editor"},
+     {"raise_plateau", "Raise as Plateau", "Tools", "", "editor"},
+     {"waterfall_tool", "Waterfall", "Tools", "", "editor"},
++    {"generate_with_mountain", "Generate with mountain", "Tools", "", "editor"},
+     {"mirror_painting", "Symmetry Painting", "Tools", "", "editor"},
+     {"smooth_ground_edges", "Smooth Ground Edges", "Tools", "", "editor"},
+     {"light_area", "Light This Area", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1601,6 +1601,10 @@ public:
+     Q_INVOKABLE QVariantMap cindersVariantKey(int qtKey);
+     Q_INVOKABLE void cindersRememberScenarioArea();
+     Q_INVOKABLE QVariantMap cindersBordersLastArea(int seed);
++    // Cinders of Chaos (O955, editor/core/cindersgenmountain.h): Generate with mountain. The panel's tick or Ctrl held on
++    // Generate (cindersCtrlHeld) puts withMountain into the options; the result is lifted one floor onto a mountain
++    Q_INVOKABLE bool cindersCtrlHeld() const;
++    Q_INVOKABLE QVariantMap cindersGenMountainTexts() const;
+     // Cinders of Chaos: File > "New world (Novo mundo)" (editor/core/cindersworldgen.h): a whole world (continents,
+     // cities with houses, sewers, hunts) made by the repository's world generator in a new folder, then opened
+     Q_INVOKABLE QVariantMap cindersWorldDefaults(int preset);
+@@ -2190,6 +2194,9 @@ private:
+     // O884 follow-up (mapview_cindersfollow.cpp): Join neighbours on a scenario before it is kept and on a box of the
+     // map after Generate here (one undo step); the progress grid's area and its progress (under 0 drops it)
+     QString cindersJoinScenario(cinders_scenario::Result &r, int x0, int y0, int z, uint32_t seed);
++    // O955 (mapview_cindersgenmountain.cpp): a generated result lifted onto a mountain, its spawns moved with it
++    QString cindersLiftOnMountain(cinders_scenario::Result &r, std::vector<cinders_hunt::Spawn> *spawns, int z, uint32_t seed,
++                                  const QVariantMap &options);
+     QString cindersJoinBox(int x1, int y1, int x2, int y2, int z, uint32_t seed);
+     int cindersSeamShore(int z, bool checkScenario);
+     void cindersGridArea(int x0, int y0, int z, int w, int h, const std::vector<uint8_t> &on);
+diff --git a/editor/map/mapview_cindersgenmountain.cpp b/editor/map/mapview_cindersgenmountain.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindersgenmountain.cpp
+@@ -0,0 +1,108 @@
++// Cinders of Chaos (O955): Generate with mountain (editor/core/cindersgenmountain.h). The scenario panel's "With
++// mountain" tick, or Ctrl held on Generate / Preview / Generate Nx (cindersCtrlHeld), puts withMountain into the
++// options; generateScenario then hands its result here before it is kept: the area is lifted one floor onto a
++// mountain (the mountain brush of O883 over the area shrunk by the margin, ramps by the plateau rule), the houses of a
++// plain prompt stay on the ground, a full hunt's floors above go one further up and its spawns follow their tiles.
++// The preview, the variations and Apply / Confirm then show and write the lifted result as they do any result, so
++// the mountain is in the same undo step as the area. Options: mountainMargin (2), mountainRamps (1), mountainCliff
++// ("stone", "earth" or "none": the cliff faces of pair 83 when items.otb has them).
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindersscenario.h"
++#include "cindershunt.h"
++#include "cindersgenmountain.h"
++
++#include <QGuiApplication>
++#include <algorithm>
++
++namespace gm = cinders_genmountain;
++namespace cs = cinders_scenario;
++namespace ch = cinders_hunt;
++
++namespace {
++
++constexpr int kCliffStoneFace = 48564; // the stone south face of pair 83 (gen_cliff_art.py), as the mountain brush
++
++QString both(const gm::Label &l)
++{
++    return QString::fromUtf8(l.en) + QStringLiteral(" (") + QString::fromUtf8(l.pt) + QLatin1Char(')');
++}
++
++} // namespace
++
++bool MapView::cindersCtrlHeld() const
++{
++    return (QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier) != 0;
++}
++
++QVariantMap MapView::cindersGenMountainTexts() const
++{
++    return {{QStringLiteral("check"), both(gm::checkLabel())},
++            {QStringLiteral("menu"), both(gm::menuLabel())},
++            {QStringLiteral("hint"), QString::fromUtf8(gm::hint().en) + QStringLiteral("\n") + QString::fromUtf8(gm::hint().pt)}};
++}
++
++QString MapView::cindersLiftOnMountain(cinders_scenario::Result &r, std::vector<cinders_hunt::Spawn> *spawns, int z, uint32_t seed,
++                                       const QVariantMap &options)
++{
++    const int w = r.width, h = r.height;
++    const size_t n = static_cast<size_t>(std::max(0, w)) * std::max(0, h);
++    if (n == 0 || r.floors.empty()) return QString();
++    // the houses of a plain prompt and a ring round them stay on the ground
++    std::vector<uint8_t> keep(n, 0);
++    for (const auto &pl : cindersState().sceneHouses)
++        for (int y = pl.y - 1; y <= pl.y + pl.h; ++y)
++            for (int x = pl.x - 1; x <= pl.x + pl.w; ++x)
++                if (x >= 0 && y >= 0 && x < w && y < h) keep[static_cast<size_t>(y) * w + x] = 1;
++    // walkable on the area's floor: a ground and nothing that blocks
++    std::vector<uint8_t> walk(n, 0);
++    for (const cs::Floor &f : r.floors) {
++        if (f.dz != 0) continue;
++        for (size_t i = 0; i < n && i < f.cells.size(); ++i) {
++            const cs::Cell &c = f.cells[i];
++            if (c.kind < 0 || c.ground == 0) continue;
++            bool free = !(m_otb && m_otb->isUnpassableForServerId(c.ground));
++            for (uint16_t id : c.items) free = free && !(m_otb && m_otb->isUnpassableForServerId(id));
++            walk[i] = free ? 1 : 0;
++        }
++    }
++    gm::Options o;
++    o.margin = std::clamp(options.value(QStringLiteral("mountainMargin"), 2).toInt(), 1, 8);
++    o.mountain.ramps = std::clamp(options.value(QStringLiteral("mountainRamps"), 1).toInt(), 0, 3);
++    o.mountain.seed = std::max<uint32_t>(1, seed);
++    const QString cliff = options.value(QStringLiteral("mountainCliff"), QStringLiteral("stone")).toString();
++    const bool havePieces = m_otb && m_otb->rowForServerId(kCliffStoneFace) >= 0;
++    if (havePieces && cliff != QLatin1String("none")) cinders_mountain::cliffPieces(cliff == QLatin1String("earth") ? 1 : 0, o.mountain.face, o.mountain.lipSet);
++    const gm::Lift lift = gm::raise(r, keep, walk, z, o);
++    if (!lift.ok) {
++        QStringList notes;
++        for (const std::string &s : lift.notes) notes << QString::fromStdString(s);
++        return QStringLiteral("With mountain: not laid (%1)").arg(notes.join(QStringLiteral("; ")));
++    }
++    int dropped = 0;
++    if (spawns) {
++        std::vector<ch::Spawn> kept;
++        for (ch::Spawn sp : *spawns) {
++            const int dz = lift.moveDz(sp.x, sp.y, sp.dz);
++            if (dz == gm::kDrop) {
++                ++dropped;
++                continue;
++            }
++            std::vector<ch::Creature> creatures;
++            for (const ch::Creature &c : sp.creatures) {
++                if (lift.moveDz(c.x, c.y, sp.dz) == dz) creatures.push_back(c);
++                else ++dropped;
++            }
++            sp.dz = dz;
++            sp.creatures = std::move(creatures);
++            kept.push_back(std::move(sp));
++        }
++        *spawns = std::move(kept);
++    }
++    return QStringLiteral("%1 (%2), floors %3 and %4%5%6")
++        .arg(QString::fromStdString(lift.summary(false)), QString::fromStdString(lift.summary(true)))
++        .arg(z).arg(z - 1)
++        .arg(dropped > 0 ? QStringLiteral(", %1 spawns or creatures on the rock left out").arg(dropped) : QString(),
++             havePieces ? QString() : QStringLiteral(", plain rock: this items.otb has no cliff pieces"));
++}
+diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+--- a/editor/map/mapview_scenario.cpp
++++ b/editor/map/mapview_scenario.cpp
+@@ -667,6 +667,14 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+     cindersSeamShore(-1, false); // the seam shores of an earlier join go
+     if (options.value(QStringLiteral("joinNeighbours"), true).toBool())
+         joinLine = cindersJoinScenario(*generated, originX, originY, z, o.seed);
++    // O955 (mapview_cindersgenmountain.cpp): the panel's "With mountain" or Ctrl on Generate lifts the area one floor
++    // onto a mountain; the hunt's stages and layer diff no longer match its floors, so it is written whole
++    QString mountainLine;
++    if (options.value(QStringLiteral("withMountain")).toBool()) {
++        mountainLine = cindersLiftOnMountain(*generated, spawns.get(), z, o.seed, options);
++        if (generated->floors.size() != stages.size()) stages.clear();
++        st.huntWrite.clear();
++    }
+     m_scenarioResult = generated;
+     m_huntSpawns = spawns;
+     m_huntStages = std::move(stages);
+@@ -738,6 +746,7 @@ QVariantMap MapView::generateScenario(const QVariantMap &options)
+     if (!unknown.isEmpty()) log << QStringLiteral("Unknown words skipped: %1").arg(unknown.join(QStringLiteral(", ")));
+     for (const std::string &line : generated->log) log << QString::fromStdString(line);
+     if (!joinLine.isEmpty()) log << joinLine;
++    if (!mountainLine.isEmpty()) log << mountainLine;
+     log << QStringLiteral("Variation #%1, %2 tiles. Apply writes it; Ctrl+Z undoes.").arg(o.seed).arg(generated->tiles);
+ 
+     QVariantList counts;
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -1065,6 +1065,19 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded && menuBar.cindersCaveDialog !== null && menuBar.cindersCaveDialog !== undefined
+                 onTriggered: menuBar.cindersCaveDialog.open()
+             }
++            // Cinders of Chaos (O955): the scenario panel with the floor above raised as a mountain
++            Action {
++                id: hotkeyAction_generate_with_mountain
++                shortcut: menuBar.commandShortcut("generate_with_mountain")
++                text: menuBar.mt("generate_with_mountain")
++                checkable: true
++                checked: menuBar.scenarioDialog ? menuBar.scenarioDialog.withMountain : false
++                enabled: Backend.otbmReader.loaded && menuBar.scenarioDialog !== null && menuBar.scenarioDialog !== undefined
++                onTriggered: {
++                    menuBar.scenarioDialog.withMountain = checked;
++                    if (checked) menuBar.scenarioDialog.open();
++                }
++            }
+             // Cinders of Chaos (O937): town structures and dungeon styles for the selection's box
+             Action {
+                 id: hotkeyAction_cinders_town_builder
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -81,6 +81,9 @@ DmeDialog {
+ 
+     readonly property var sizes: [20, 30, 40, 60, 80, 120]
+ 
++    // O955: the menu's Generate with mountain reads and sets the same box
++    property alias withMountain: saved.withMountain
++
+     Settings {
+         id: saved
+         category: "cindersScenario"
+@@ -99,6 +102,8 @@ DmeDialog {
+         property bool joinNeighbours: true
+         // O902: how many versions "Generate Nx" makes
+         property int variantCount: 4
++        // O955: the floor above raised as a mountain over the area (Ctrl+Click on a generate button does it once)
++        property bool withMountain: false
+     }
+ 
+     function filteredMonsters() {
+@@ -215,6 +220,7 @@ DmeDialog {
+             organicEdge: saved.organicEdge,
+             useSelection: useSelectionBox.checked,
+             joinNeighbours: saved.joinNeighbours,
++            withMountain: saved.withMountain || dialog.mapCtrl.cindersCtrlHeld(),
+             monsters: chosenMonsters,
+             keepLayers: keepLayers
+         };
+@@ -728,6 +734,18 @@ DmeDialog {
+                     checked: saved.joinNeighbours
+                     onClicked: { saved.joinNeighbours = !saved.joinNeighbours; dialog.pending = false; }
+                 }
++                // O955: Generate with mountain; Ctrl+Click on a generate button does it for one run
++                DmeCheckBox {
++                    objectName: "scenarioWithMountain"
++                    readonly property var texts: dialog.mapCtrl.cindersGenMountainTexts()
++                    text: texts.check
++                    checked: saved.withMountain
++                    hoverEnabled: true
++                    ToolTip.visible: hovered
++                    ToolTip.delay: 400
++                    ToolTip.text: texts.hint
++                    onClicked: { saved.withMountain = !saved.withMountain; dialog.pending = false; }
++                }
+             }
+ 
+             // O902: 1x .. 4x versions, then the bar over the map picks one

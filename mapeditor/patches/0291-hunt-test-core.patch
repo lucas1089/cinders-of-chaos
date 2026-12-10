@@ -1,0 +1,411 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Test hunt in preview core
+
+Test a hunt in the preview, the rules (O955). editor/core/cindershunttest.h
+walks a simulated player over a version before Confirm: an entrance (given,
+the edge nearest the south middle, stairs, or the first tile), reach from it
+by the reach core of 0061, spawn density per 100 reached tiles, a loop of the
+spawns on the way and an exp-an-hour guess by the hunt route core of 0079
+(level guess when a monster has no numbers), stuck spawns and safe spots by
+the core of 0075, marks and the walk. Five report lines in English and
+pt-BR, ending "Ready to confirm." or what to look at first. Tested by
+mapeditor/tools/hunttest_core_test.cpp; the Qt side is 0294.
+---
+ editor/core/cindershunttest.h | 388 ++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 388 insertions(+)
+
+diff --git a/editor/core/cindershunttest.h b/editor/core/cindershunttest.h
+new file mode 100644
+--- /dev/null
++++ b/editor/core/cindershunttest.h
+@@ -0,0 +1,388 @@
++#ifndef CINDERSHUNTTEST_H
++#define CINDERSHUNTTEST_H
++
++// Test a hunt in the preview, before Confirm (Cinders of Chaos, O955, patch 0291). The variation bar of the scenario
++// panel (O902, 0189) shows a version over the map with nothing written; its "Test" button hands the shown floor of
++// that version to run(), and the editor walks a marker along the route it gives. Nothing is written to the map.
++//
++//  - the grid: the version's cells of one floor, each walkable or not, a link (stairs, a ladder, a hole, a teleport),
++//    a protection zone, a monster block; `area` marks the cells the version holds (the rest of the box is the map
++//    round it and is not tested)
++//  - the entrance: the one given, else the way in from the map round the area (a walkable area cell with a side on
++//    a walkable cell outside the area or on the box edge, nearest the middle of the south edge), else the first
++//    link, else the first walkable cell (named in `entranceFrom`)
++//  - reach: Check reach of 0061 (cinders_reach::analyze) from the entrance over the area: the tiles reached, the
++//    pockets no one walks to
++//  - the route and the experience an hour: the hunt route of 0079 (cinders_huntroute::plan): a loop over the
++//    spawns from the entrance; a monster with no experience or health takes our rough guess from its level
++//    (health 25 + 12 x level, experience 3 x level; counted in `estimated`, named in the report)
++//  - density: monsters per 100 reached tiles; under `sparseBelow` "sparse", over `crowdedAbove` "crowded"
++//  - stuck spawns and safe spots: the hunt exploit finder of 0075 (cinders_safespot::analyze)
++//  - marks for the overlay (entrance, pockets, stuck spawns, safe spots, skipped spawns) and the walk: the route's
++//    polyline, one tile a step, the simulated player
++//  - lines(): a short report in English or pt-BR, the verdict last ("Ready to confirm" or what to look at)
++// The same input gives the same report. Bad input (cells that do not match the size) is named in the notes.
++//
++// Header only, plain C++17 on cindersreach.h (0061), cindershuntroute.h (0079) and cinderssafespot.h (0075); no Qt.
++// Tested by mapeditor/tools/hunttest_core_test.cpp.
++
++#include "cindershuntroute.h"
++#include "cindersreach.h"
++#include "cinderssafespot.h"
++
++#include <algorithm>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <string>
++#include <vector>
++
++namespace cinders_hunttest {
++
++namespace cr = cinders_reach;
++namespace chr = cinders_huntroute;
++namespace css = cinders_safespot;
++
++inline cinders_tile::Label testLabel() { return {"Test", "Testar"}; }
++inline cinders_tile::Label menuLabel() { return {"Test hunt in preview", "Testar hunt na prévia"}; }
++inline cinders_tile::Label testHint()
++{
++    return {"Walks a player over the shown version: reach, density, exp an hour, stuck spots. Nothing is written.",
++            "Um jogador anda na versão mostrada: alcance, densidade, exp por hora, pontos presos. Nada é escrito."};
++}
++
++struct Pt {
++    int x = 0, y = 0;
++    bool operator==(const Pt &o) const { return x == o.x && y == o.y; }
++};
++
++struct Cell {
++    uint8_t area = 0;          // the version holds this cell
++    uint8_t walk = 0;          // a player can stand here
++    uint8_t link = 0;          // stairs, ladder, hole, teleport
++    uint8_t pz = 0;            // protection zone
++    uint8_t blocksMonster = 0; // a field or a monster block
++};
++
++struct Monster {
++    std::string name;
++    double exp = 0, health = 0; // 0: not known
++    int level = 0;              // for the guess
++    int count = 1;
++};
++
++struct Spawn {
++    int x = 0, y = 0, radius = 3;
++    std::vector<Monster> monsters;
++};
++
++struct Input {
++    int w = 0, h = 0;
++    std::vector<Cell> cells; // row order
++    std::vector<Spawn> spawns;
++    bool hasEntrance = false;
++    Pt entrance;
++};
++
++struct Options {
++    double speed = 3.0;
++    double killSecondsPerHp = 0.002;
++    double respawnSeconds = 60.0;
++    double sparseBelow = 2.0;   // monsters per 100 reached tiles
++    double crowdedAbove = 12.0;
++};
++
++enum class MarkKind { Entrance = 0, Pocket, Stuck, Safe, Skipped, Stop };
++
++struct Mark {
++    int x = 0, y = 0;
++    MarkKind kind = MarkKind::Entrance;
++};
++
++enum class EntranceFrom { Given = 0, Edge, Link, First, None };
++
++struct Report {
++    bool ok = false;
++    int w = 0, h = 0;
++    Pt entrance;
++    EntranceFrom entranceFrom = EntranceFrom::None;
++    int areaTiles = 0, walkable = 0, reached = 0, pocketCount = 0, pocketTiles = 0;
++    int spawns = 0, monsters = 0, estimated = 0;
++    double perHundred = 0;
++    int density = 0; // -1 sparse, 0 fine, 1 crowded
++    int routeSpawns = 0, skipped = 0, routeTiles = 0;
++    double minutesPerLoop = 0, expPerHour = 0;
++    int stuck = 0, safeSpots = 0;
++    std::vector<uint8_t> reachedCells; // w x h
++    std::vector<Pt> walk;              // the simulated player's steps
++    std::vector<Mark> marks;
++    std::vector<std::string> notes;
++
++    // what is worth a look before Confirm (empty: ready)
++    std::vector<std::string> issues(bool pt) const
++    {
++        std::vector<std::string> out;
++        if (!ok) return out;
++        if (pocketTiles > 0)
++            out.push_back(pt ? std::to_string(pocketTiles) + " pisos que ninguém alcança" : std::to_string(pocketTiles) + " tiles no one reaches");
++        if (spawns == 0) out.push_back(pt ? "nenhum spawn" : "no spawn");
++        if (skipped > 0) out.push_back(pt ? std::to_string(skipped) + " spawns fora do caminho" : std::to_string(skipped) + " spawns off the way");
++        if (stuck > 0) out.push_back(pt ? std::to_string(stuck) + " spawns presos" : std::to_string(stuck) + " stuck spawns");
++        if (safeSpots > 0) out.push_back(pt ? std::to_string(safeSpots) + " pontos seguros" : std::to_string(safeSpots) + " safe spots");
++        if (spawns > 0 && density < 0) out.push_back(pt ? "monstros esparsos" : "sparse monsters");
++        if (density > 0) out.push_back(pt ? "monstros demais" : "too crowded");
++        return out;
++    }
++};
++
++// our rough guess of a monster with no numbers, from its level
++inline Monster guess(Monster m)
++{
++    const int level = std::max(1, m.level);
++    if (m.health <= 0) m.health = 25.0 + 12.0 * level;
++    if (m.exp <= 0) m.exp = 3.0 * level;
++    return m;
++}
++
++namespace detail {
++
++inline std::string num(double v, int decimals, bool pt)
++{
++    char buf[64];
++    std::snprintf(buf, sizeof buf, "%.*f", decimals, v);
++    std::string s = buf;
++    if (pt) std::replace(s.begin(), s.end(), '.', ',');
++    return s;
++}
++
++inline const int DX[4] = {0, 1, 0, -1}, DY[4] = {-1, 0, 1, 0};
++
++} // namespace detail
++
++inline Report run(const Input &in, const Options &opt = {})
++{
++    Report r;
++    r.w = in.w;
++    r.h = in.h;
++    const int w = in.w, h = in.h;
++    const size_t n = static_cast<size_t>(std::max(0, w)) * std::max(0, h);
++    if (n == 0 || in.cells.size() != n) {
++        r.notes.push_back("the cells do not match the box");
++        return r;
++    }
++    auto at = [&](int x, int y) -> const Cell & { return in.cells[static_cast<size_t>(y) * w + x]; };
++    auto inBox = [&](int x, int y) { return x >= 0 && y >= 0 && x < w && y < h; };
++    auto walkArea = [&](int x, int y) { return inBox(x, y) && at(x, y).area && at(x, y).walk; };
++    for (const Cell &c : in.cells) {
++        r.areaTiles += c.area ? 1 : 0;
++        r.walkable += c.area && c.walk ? 1 : 0;
++    }
++    if (r.walkable == 0) {
++        r.notes.push_back("the version has no walkable tile on this floor");
++        return r;
++    }
++
++    // ---- the entrance
++    if (in.hasEntrance && walkArea(in.entrance.x, in.entrance.y)) {
++        r.entrance = in.entrance;
++        r.entranceFrom = EntranceFrom::Given;
++    } else {
++        if (in.hasEntrance) r.notes.push_back("the entrance given is not a walkable tile of the version: another was picked");
++        const int tx = w / 2, ty = h - 1;
++        int best = -1;
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x) {
++                if (!walkArea(x, y)) continue;
++                bool edge = false;
++                for (int d = 0; d < 4 && !edge; ++d) {
++                    const int nx = x + detail::DX[d], ny = y + detail::DY[d];
++                    edge = !inBox(nx, ny) || (!at(nx, ny).area && at(nx, ny).walk);
++                }
++                if (!edge) continue;
++                const int dist = std::abs(x - tx) + std::abs(y - ty);
++                if (best < 0 || dist < best) {
++                    best = dist;
++                    r.entrance = {x, y};
++                    r.entranceFrom = EntranceFrom::Edge;
++                }
++            }
++        for (int y = 0; y < h && r.entranceFrom == EntranceFrom::None; ++y)
++            for (int x = 0; x < w && r.entranceFrom == EntranceFrom::None; ++x)
++                if (walkArea(x, y) && at(x, y).link) {
++                    r.entrance = {x, y};
++                    r.entranceFrom = EntranceFrom::Link;
++                }
++        for (int y = 0; y < h && r.entranceFrom == EntranceFrom::None; ++y)
++            for (int x = 0; x < w && r.entranceFrom == EntranceFrom::None; ++x)
++                if (walkArea(x, y)) {
++                    r.entrance = {x, y};
++                    r.entranceFrom = EntranceFrom::First;
++                }
++    }
++    r.marks.push_back({r.entrance.x, r.entrance.y, MarkKind::Entrance});
++
++    // ---- reach over the area (0061)
++    cr::Grid g(w, h, cr::Blocked);
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x)
++            if (walkArea(x, y)) g.set(x, y, at(x, y).link ? cr::Link : cr::Walkable);
++    cr::Options ro;
++    ro.hasStart = true;
++    ro.start = {r.entrance.x, r.entrance.y};
++    const cr::Report rr = cr::analyze(g, ro);
++    r.reached = rr.reachedCount;
++    r.pocketCount = rr.pocketCount;
++    r.pocketTiles = rr.pocketTiles;
++    r.reachedCells = rr.reached;
++    for (const cr::Pocket &p : rr.pockets) r.marks.push_back({p.at.x, p.at.y, MarkKind::Pocket});
++
++    // ---- the spawns: guesses, density
++    std::vector<chr::Spawn> routeSpawns;
++    css::Input si;
++    si.w = w;
++    si.h = h;
++    si.cells.resize(n);
++    for (size_t i = 0; i < n; ++i) {
++        const Cell &c = in.cells[i];
++        si.cells[i].walkable = c.area && c.walk;
++        si.cells[i].blocksMonster = c.blocksMonster;
++        si.cells[i].pz = c.pz;
++        si.cells[i].floorChange = c.link;
++    }
++    for (const Spawn &s : in.spawns) {
++        if (!inBox(s.x, s.y)) {
++            r.notes.push_back("a spawn at " + std::to_string(s.x) + "," + std::to_string(s.y) + " is off the box: left out");
++            continue;
++        }
++        ++r.spawns;
++        chr::Spawn cs;
++        cs.centre = {s.x, s.y};
++        cs.radius = std::max(0, s.radius);
++        for (const Monster &m : s.monsters) {
++            r.monsters += std::max(1, m.count);
++            chr::Monster cm;
++            cm.name = m.name;
++            cm.count = std::max(1, m.count);
++            if (m.exp <= 0 || m.health <= 0) {
++                const Monster gm = guess(m);
++                cm.exp = gm.exp;
++                cm.health = gm.health;
++                r.estimated += cm.count;
++            } else {
++                cm.exp = m.exp;
++                cm.health = m.health;
++            }
++            cs.monsters.push_back(cm);
++        }
++        routeSpawns.push_back(cs);
++        si.spawns.push_back({s.x, s.y, std::max(0, s.radius)});
++    }
++    r.perHundred = r.reached > 0 ? 100.0 * r.monsters / r.reached : 0;
++    r.density = r.perHundred < opt.sparseBelow ? -1 : (r.perHundred > opt.crowdedAbove ? 1 : 0);
++
++    // ---- the route (0079)
++    if (!routeSpawns.empty()) {
++        cinders_tile::Grid tg(w, h);
++        for (int y = 0; y < h; ++y)
++            for (int x = 0; x < w; ++x)
++                if (walkArea(x, y)) tg.at(x, y).ground = 1;
++        chr::Options co;
++        co.speed = opt.speed;
++        co.killSecondsPerHp = opt.killSecondsPerHp;
++        co.respawnSeconds = opt.respawnSeconds;
++        const chr::Route route = chr::plan(tg, nullptr, routeSpawns, {r.entrance.x, r.entrance.y}, co);
++        r.routeSpawns = static_cast<int>(route.order.size());
++        r.skipped = static_cast<int>(route.skipped.size());
++        r.routeTiles = route.length;
++        r.minutesPerLoop = route.minutesPerLoop();
++        r.expPerHour = route.expPerHour;
++        for (const chr::Pt &p : route.polyline) r.walk.push_back({p.x, p.y});
++        for (const chr::Pt &p : route.stops) r.marks.push_back({p.x, p.y, MarkKind::Stop});
++        for (const chr::Skipped &s : route.skipped)
++            if (s.spawn >= 0 && s.spawn < static_cast<int>(routeSpawns.size()))
++                r.marks.push_back({routeSpawns[static_cast<size_t>(s.spawn)].centre.x, routeSpawns[static_cast<size_t>(s.spawn)].centre.y, MarkKind::Skipped});
++        for (const std::string &note : route.notes) r.notes.push_back("route: " + note);
++    }
++
++    // ---- stuck spawns and safe spots (0075)
++    if (!si.spawns.empty()) {
++        const css::Report sr = css::analyze(si);
++        r.stuck = sr.count(css::Kind::SpawnStuck) + sr.count(css::Kind::SpawnBlocked);
++        r.safeSpots = sr.count(css::Kind::SafeSpot);
++        for (const css::Finding &f : sr.findings) {
++            if (f.kind == css::Kind::SpawnStuck || f.kind == css::Kind::SpawnBlocked) r.marks.push_back({f.x, f.y, MarkKind::Stuck});
++            else if (f.kind == css::Kind::SafeSpot) r.marks.push_back({f.x, f.y, MarkKind::Safe});
++        }
++    }
++    r.ok = true;
++    return r;
++}
++
++// the short report: reach, spawns and density, route and exp, stuck and safe, the verdict
++inline std::vector<std::string> lines(const Report &r, bool pt)
++{
++    std::vector<std::string> out;
++    if (!r.ok) {
++        out.push_back(pt ? "Teste recusado" : "Test refused");
++        for (const std::string &s : r.notes) out.push_back(s);
++        return out;
++    }
++    using detail::num;
++    const char *from[] = {"given", "the edge", "stairs", "first tile", "none"};
++    const char *fromPt[] = {"escolhida", "a borda", "escada", "primeiro piso", "nenhuma"};
++    const int fi = static_cast<int>(r.entranceFrom);
++    if (pt)
++        out.push_back("Alcance: " + std::to_string(r.reached) + " de " + std::to_string(r.walkable) + " pisos andáveis a partir da entrada ("
++                      + fromPt[fi] + ")" + (r.pocketTiles > 0 ? ", " + std::to_string(r.pocketTiles) + " em " + std::to_string(r.pocketCount) + " bolsões" : std::string()));
++    else
++        out.push_back("Reach: " + std::to_string(r.reached) + " of " + std::to_string(r.walkable) + " walkable tiles from the entrance (" + from[fi] + ")"
++                      + (r.pocketTiles > 0 ? ", " + std::to_string(r.pocketTiles) + " in " + std::to_string(r.pocketCount) + " pockets" : std::string()));
++    const std::string dens = r.density < 0 ? (pt ? "esparso" : "sparse") : (r.density > 0 ? (pt ? "lotado" : "crowded") : (pt ? "bom" : "fine"));
++    if (pt)
++        out.push_back("Spawns: " + std::to_string(r.spawns) + ", monstros: " + std::to_string(r.monsters) + " (" + num(r.perHundred, 1, true)
++                      + " por 100 pisos: " + dens + ")");
++    else
++        out.push_back("Spawns: " + std::to_string(r.spawns) + ", monsters: " + std::to_string(r.monsters) + " (" + num(r.perHundred, 1, false)
++                      + " per 100 tiles: " + dens + ")");
++    if (r.spawns > 0) {
++        const std::string est = r.estimated > 0
++                                    ? (pt ? ", " + std::to_string(r.estimated) + " monstros estimados pelo nível" : ", " + std::to_string(r.estimated) + " monsters guessed from level")
++                                    : std::string();
++        if (pt)
++            out.push_back("Rota: " + num(r.minutesPerLoop, 1, true) + " min por volta, " + std::to_string(r.routeTiles) + " pisos, cerca de "
++                          + num(r.expPerHour, 0, true) + " exp por hora" + est);
++        else
++            out.push_back("Route: " + num(r.minutesPerLoop, 1, false) + " min a loop, " + std::to_string(r.routeTiles) + " tiles, about "
++                          + num(r.expPerHour, 0, false) + " exp an hour" + est);
++    }
++    out.push_back(pt ? "Spawns presos: " + std::to_string(r.stuck) + ", pontos seguros: " + std::to_string(r.safeSpots)
++                     : "Stuck spawns: " + std::to_string(r.stuck) + ", safe spots: " + std::to_string(r.safeSpots));
++    const std::vector<std::string> is = r.issues(pt);
++    if (is.empty()) {
++        out.push_back(pt ? "Pronta para confirmar." : "Ready to confirm.");
++    } else {
++        std::string s = pt ? "Olhe antes de confirmar: " : "Look before you confirm: ";
++        for (size_t i = 0; i < is.size(); ++i) s += (i ? ", " : "") + is[i];
++        out.push_back(s + ".");
++    }
++    return out;
++}
++
++// the overlay colour of a mark (ARGB, the marks layer of 0061)
++inline uint32_t markColour(MarkKind k)
++{
++    switch (k) {
++    case MarkKind::Entrance: return 0xf040c060u; // green
++    case MarkKind::Pocket: return 0xe0f85149u;   // red
++    case MarkKind::Stuck: return 0xe0ff8000u;    // orange
++    case MarkKind::Safe: return 0xe0f0e040u;     // yellow
++    case MarkKind::Skipped: return 0xe0a040ffu;  // purple
++    case MarkKind::Stop: return 0xe0ff40ffu;     // magenta
++    }
++    return 0;
++}
++
++} // namespace cinders_hunttest
++
++#endif

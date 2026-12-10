@@ -1,0 +1,460 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Cinders of Chaos <noreply@cindersofchaos.com>
+Date: Thu, 10 Dec 2026 12:00:00 +0000
+Subject: [PATCH 1/1] Test hunt in preview
+
+Test a hunt in the preview (O955). The V1..Vn bar of the variations has a
+"Test (Testar)" button, and Tools > Hunts > "Test hunt in preview" runs it on
+any preview shown (also in the command palette). The result shown and its
+floor in view are read (the cells of the area from the result, the tiles
+round it from the map), the spawns of the version and the monster levels of
+the hunt table; the core of 0291 gives the report, shown under the bar
+(pt-BR on hover) and in the panel's log, marks go on the map (entrance,
+pockets, stuck spawns, safe spots, spawns off the way) and a marker walks the
+route. Nothing is written; the marks go when another version is shown, on
+Confirm, Discard and when the preview is cleared. A version now keeps its
+spawns and puts them back when shown.
+---
+ CMakeLists.txt                              |   2 +
+ editor/core/cindersmenus.h                  |   1 +
+ editor/core/hotkeysettings.cpp              |   1 +
+ editor/map/mapview.h                        |   7 ++
+ editor/map/mapview_cindershunttest.cpp      | 189 ++++++++++++++++++++++++++++
+ editor/map/mapview_cindersvariants.cpp      |   7 ++
+ editor/map/mapview_scenario.cpp             |   1 +
+ editor/qml/components/CindersVariantBar.qml |  34 +++++
+ editor/qml/components/MainMenuBar.qml       |   8 ++
+ editor/qml/dialogs/ScenarioDialog.qml       |   4 +
+ 10 files changed, 254 insertions(+)
+
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -260,6 +260,7 @@ add_executable(DewralMapEditor
+     editor/map/mapview_cindersconcept.cpp
+     editor/map/mapview_cindersvariants.cpp
+     editor/map/mapview_cindersgenmountain.cpp
++    editor/map/mapview_cindershunttest.cpp
+     editor/map/mapview_cinderstilecard.cpp
+     editor/map/mapview_cindersscenewords.cpp
+     editor/map/mapview_cindersshape.cpp
+@@ -360,6 +361,7 @@ add_executable(DewralMapEditor
+     editor/core/cindersconcept.h
+     editor/core/cindersvariants.h
+     editor/core/cindersgenmountain.h
++    editor/core/cindershunttest.h
+     editor/core/cinderstilecard.h
+     editor/core/cindersconceptstore.h
+     editor/core/cindershouseprompt.h
+diff --git a/editor/core/cindersmenus.h b/editor/core/cindersmenus.h
+--- a/editor/core/cindersmenus.h
++++ b/editor/core/cindersmenus.h
+@@ -198,6 +198,7 @@ inline const std::vector<Row> &rows()
+         {Kind::Item, "extract_hunts", "tools_hunts", "Extract hunt to template...", "Extrair hunt para modelo..."},
+         {Kind::Item, "fill_hunts", "tools_hunts", "Fill all hunts with monsters", "Preencher todas as hunts com monstros"},
+         {Kind::Item, "plan_hunt_route", "tools_hunts", "Plan hunt route", "Planejar rota da hunt"},
++        {Kind::Item, "test_hunt_preview", "tools_hunts", "Test hunt in preview", "Testar hunt na prévia"},
+         {Kind::Item, "quest_lore", "tools_hunts", "Quest and lore...", "Missão e lore..."},
+         {Kind::Sep, "", "tools_hunts", "", ""},
+         {Kind::Item, "edit_spawns_selection", "tools_hunts", "Edit Spawns in Selection...", "Editar spawns na seleção..."},
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -114,6 +114,7 @@ const Command commands[] = {
+     {"compare_map_file", "Compare with Another Map File", "Tools", "", "editor"},
+     {"portal_graph", "Teleports and Stairs Graph", "Tools", "", "editor"},
+     {"plan_hunt_route", "Plan Hunt Route", "Tools", "", "editor"},
++    {"test_hunt_preview", "Test Hunt in Preview", "Tools", "", "editor"},
+     {"quest_lore", "Quest and Lore", "Tools", "", "editor"},
+     {"check_towns", "Check Towns", "Tools", "", "editor"},
+     {"cinders_measure", "Measure", "Tools", "", "editor"},
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1601,6 +1601,10 @@ public:
+     Q_INVOKABLE QVariantMap cindersVariantKey(int qtKey);
+     Q_INVOKABLE void cindersRememberScenarioArea();
+     Q_INVOKABLE QVariantMap cindersBordersLastArea(int seed);
++    // Cinders of Chaos (O955, editor/core/cindershunttest.h): test the hunt shown in the preview before Confirm. A
++    // simulated player walks the floor in view; reach, density, exp an hour and stuck spots, marks and a walking marker
++    Q_INVOKABLE QVariantMap cindersHuntTestTexts() const;
++    Q_INVOKABLE QVariantMap cindersVariantTest();
+     // Cinders of Chaos (O955, editor/core/cindersgenmountain.h): Generate with mountain. The panel's tick or Ctrl held on
+     // Generate (cindersCtrlHeld) puts withMountain into the options; the result is lifted one floor onto a mountain
+     Q_INVOKABLE bool cindersCtrlHeld() const;
+@@ -1772,6 +1776,8 @@ signals:
+     void cindersConceptChanged(const QVariantMap &state);
+     // a run of variations changed: a version came in, another is shown, kept or dropped (O902)
+     void cindersVariantChanged(const QVariantMap &state);
++    // O955: the report of Test hunt in preview (lines, linesPt, ready, success)
++    void cindersHuntTested(const QVariantMap &report);
+     void cindersShapeChanged();
+     // the Map search (O933): its progress now and then, and the rows when it ends (cindersSearchRows)
+     void cindersSearchProgress(int percent, const QString &text);
+@@ -2279,6 +2285,7 @@ private:
+     std::shared_ptr<CindersVariantRun> m_variantRun;
+     std::shared_ptr<CindersVariantArea> m_variantArea;
+     void cindersVariantStep(quint64 generation);
++    void cindersVariantTestStop();
+     void cindersSetMarks(const std::string &name, int x0, int y0, int z, int w, int h, std::vector<uint32_t> argb);
+     void cindersDropMarks(const std::string &name);
+     void cindersSpawnRegion(int z, int x0, int y0, int w, int h, bool selectedOnly, std::vector<uint8_t> &walkable,
+diff --git a/editor/map/mapview_cindershunttest.cpp b/editor/map/mapview_cindershunttest.cpp
+new file mode 100644
+--- /dev/null
++++ b/editor/map/mapview_cindershunttest.cpp
+@@ -0,0 +1,189 @@
++// Cinders of Chaos (O955): test a hunt in the preview before Confirm (editor/core/cindershunttest.h). The "Test" button
++// of the V1..Vn bar, or Tools > Hunts > Test hunt in preview, takes the result shown over the map (a version of the bar
++// or the panel's Preview) and the floor of it in view: the cells of the area from the result, the tiles round it from the map.
++// A simulated player enters at the hunt's edge, walks what it reaches and loops the spawns on the way; the report
++// gives reach, density, an exp-an-hour guess and stuck spots, and marks go on the map (entrance, pockets, stuck
++// spawns, safe spots, spawns off the way). A marker then walks the route. Nothing is written: the marks go when another
++// version is shown, on Confirm, on Discard and when the preview is cleared.
++#include "mapview.h"
++#include "mapview_p.h"
++#include "mapview_cinders_p.h"
++#include "cindersscenario.h"
++#include "cindershunt.h"
++#include "cindershunttest.h"
++
++#include <QPointer>
++#include <QTimer>
++#include <algorithm>
++#include <map>
++#include <memory>
++
++namespace cs = cinders_scenario;
++namespace ch = cinders_hunt;
++namespace ht = cinders_hunttest;
++
++namespace {
++
++constexpr int kWalkStepMs = 120;
++constexpr char kTestMarks[] = "varianttest";
++constexpr char kWalkMarks[] = "varianttestwalk";
++constexpr char kWalkTimer[] = "cindersVariantTestWalk";
++constexpr uint32_t kWalkColour = 0xf058a6ffu;
++
++QString both(const cinders_tile::Label &l)
++{
++    return QString::fromUtf8(l.en) + QStringLiteral(" (") + QString::fromUtf8(l.pt) + QLatin1Char(')');
++}
++
++} // namespace
++
++QVariantMap MapView::cindersHuntTestTexts() const
++{
++    return {{QStringLiteral("test"), both(ht::testLabel())},
++            {QStringLiteral("menu"), both(ht::menuLabel())},
++            {QStringLiteral("hint"), both(ht::testHint())}};
++}
++
++void MapView::cindersVariantTestStop()
++{
++    if (QTimer *t = findChild<QTimer *>(QString::fromLatin1(kWalkTimer))) {
++        t->stop();
++        t->deleteLater();
++    }
++    cindersDropMarks(kWalkMarks);
++    cindersDropMarks(kTestMarks);
++}
++
++QVariantMap MapView::cindersVariantTest()
++{
++    cindersVariantTestStop();
++    auto fail = [this](const QString &error) {
++        const QVariantMap out{{QStringLiteral("success"), false}, {QStringLiteral("error"), error}};
++        emit cindersHuntTested(out);
++        return out;
++    };
++    const std::shared_ptr<cs::Result> res = m_scenarioResult;
++    if (!res || !m_otbm || !m_otbm->isLoaded())
++        return fail(QStringLiteral("Show a version or a preview first (mostre uma versão ou uma prévia antes)."));
++    // the floor in view (PgUp / PgDn of the bar walk them), else the area's own floor
++    const int dz = m_navigationController.floor() - m_scenarioZ;
++    const cs::Floor *floor = nullptr;
++    for (const cs::Floor &f : res->floors)
++        if (f.dz == dz) floor = &f;
++    if (!floor)
++        for (const cs::Floor &f : res->floors)
++            if (f.dz == 0) floor = &f;
++    if (!floor) return fail(QStringLiteral("No such floor (andar inexistente)."));
++    const int w = res->width, h = res->height;
++    const int x0 = m_scenarioX, y0 = m_scenarioY, z = m_scenarioZ + floor->dz;
++    if (w <= 0 || h <= 0 || z < 0 || z > 15 || floor->cells.size() < static_cast<size_t>(w) * h)
++        return fail(QStringLiteral("The preview has no cells (a prévia está vazia)."));
++
++    ht::Input in;
++    in.w = w;
++    in.h = h;
++    in.cells.assign(static_cast<size_t>(w) * h, ht::Cell{});
++    // round the area: the map as it is
++    {
++        std::lock_guard<std::recursive_mutex> lock(m_dataMutex);
++        m_otbm->forEachTileInRegion(x0, y0, x0 + w - 1, y0 + h - 1, z, [&](const OtbmTile &tile) {
++            const int kind = cindersWalkKind(&tile);
++            ht::Cell &c = in.cells[static_cast<size_t>(tile.y - y0) * w + (tile.x - x0)];
++            c.walk = kind != 0 ? 1 : 0;
++            c.link = kind == 2 ? 1 : 0;
++        });
++    }
++    // the area: the shown version's cells
++    for (int y = 0; y < h; ++y)
++        for (int x = 0; x < w; ++x) {
++            const cs::Cell &src = floor->cells[static_cast<size_t>(y) * w + x];
++            if (src.kind < 0) continue;
++            ht::Cell &c = in.cells[static_cast<size_t>(y) * w + x];
++            c.area = 1;
++            bool walk = src.ground != 0, link = false;
++            auto look = [&](int id) {
++                if (!m_otb) return;
++                if (m_otb->isUnpassableForServerId(id)) walk = false;
++                if (m_otb->floorChangeFlagsForServerId(id) != 0 || m_otb->isTeleportItem(id)) link = true;
++            };
++            if (src.ground) look(src.ground);
++            for (uint16_t id : src.items) look(id);
++            c.walk = walk ? 1 : 0;
++            c.link = walk && link ? 1 : 0;
++        }
++    // the spawns of this floor; levels from the hunt table (no numbers of exp or health in it: the core guesses)
++    std::map<std::string, int> levels;
++    if (m_huntTable) {
++        for (const ch::Theme &t : m_huntTable->themes)
++            for (const ch::Monster &m : t.monsters) levels[m.name] = m.level;
++        for (const ch::Monster &m : m_huntTable->menu) levels[m.name] = m.level;
++    }
++    if (m_huntSpawns)
++        for (const ch::Spawn &s : *m_huntSpawns) {
++            if (s.dz != floor->dz) continue;
++            ht::Spawn sp;
++            sp.x = s.x;
++            sp.y = s.y;
++            sp.radius = s.radius;
++            std::map<std::string, int> count;
++            for (const ch::Creature &c : s.creatures) ++count[c.name];
++            for (const auto &kv : count) {
++                ht::Monster m;
++                m.name = kv.first;
++                m.count = kv.second;
++                const auto it = levels.find(kv.first);
++                m.level = it != levels.end() ? it->second : 0;
++                sp.monsters.push_back(m);
++            }
++            in.spawns.push_back(std::move(sp));
++        }
++
++    const ht::Report r = ht::run(in);
++    QVariantMap out;
++    out.insert(QStringLiteral("success"), r.ok);
++    QStringList en, pt;
++    for (const std::string &s : ht::lines(r, false)) en << QString::fromStdString(s);
++    for (const std::string &s : ht::lines(r, true)) pt << QString::fromStdString(s);
++    out.insert(QStringLiteral("lines"), en);
++    out.insert(QStringLiteral("linesPt"), pt);
++    out.insert(QStringLiteral("ready"), r.ok && r.issues(false).empty());
++    out.insert(QStringLiteral("floor"), floor->dz);
++    if (!r.ok) {
++        out.insert(QStringLiteral("error"), en.join(QStringLiteral(" ")));
++        emit cindersHuntTested(out);
++        return out;
++    }
++    out.insert(QStringLiteral("reached"), r.reached);
++    out.insert(QStringLiteral("walkable"), r.walkable);
++    out.insert(QStringLiteral("expPerHour"), r.expPerHour);
++    out.insert(QStringLiteral("stuck"), r.stuck);
++
++    std::vector<uint32_t> argb(static_cast<size_t>(w) * h, 0);
++    for (const ht::Mark &m : r.marks)
++        if (m.x >= 0 && m.y >= 0 && m.x < w && m.y < h) argb[static_cast<size_t>(m.y) * w + m.x] = ht::markColour(m.kind);
++    cindersSetMarks(kTestMarks, x0, y0, z, w, h, std::move(argb));
++
++    // the simulated player walks its route, one step a tick; the marker stops at the end
++    if (!r.walk.empty()) {
++        auto steps = std::make_shared<std::vector<ht::Pt>>(r.walk);
++        auto index = std::make_shared<size_t>(0);
++        QTimer *timer = new QTimer(this);
++        timer->setObjectName(QString::fromLatin1(kWalkTimer));
++        timer->setInterval(kWalkStepMs);
++        QPointer<QTimer> guard(timer);
++        connect(timer, &QTimer::timeout, this, [this, guard, steps, index, x0, y0, z]() {
++            if (*index >= steps->size()) {
++                if (guard) {
++                    guard->stop();
++                    guard->deleteLater();
++                }
++                return;
++            }
++            const ht::Pt p = (*steps)[(*index)++];
++            cindersSetMarks(kWalkMarks, x0 + p.x, y0 + p.y, z, 1, 1, std::vector<uint32_t>{kWalkColour});
++        });
++        timer->start();
++    }
++    emit cindersHuntTested(out);
++    return out;
++}
+diff --git a/editor/map/mapview_cindersvariants.cpp b/editor/map/mapview_cindersvariants.cpp
+--- a/editor/map/mapview_cindersvariants.cpp
++++ b/editor/map/mapview_cindersvariants.cpp
+@@ -13,6 +13,7 @@
+ #include "mapview_cinders_p.h"
+ #include "cindersscenario.h"
+ #include "cindersvariants.h"
++#include "cindershunt.h"
+ 
+ #include <QBuffer>
+ #include <QImage>
+@@ -37,6 +38,8 @@ struct CindersVariantSnap {
+     std::vector<uint8_t> mask; // the area of the base floor
+     QVariantMap info;          // what generateScenario returned (preview, counts, log, monsters ...)
+     QVariantList minis;        // [{tab, dz, png}]
++    // O955: a full hunt's spawns of this version, put back when it is shown (Test reads them)
++    std::shared_ptr<std::vector<cinders_hunt::Spawn>> spawns;
+ };
+ 
+ struct CindersVariantRun {
+@@ -252,6 +255,7 @@ void MapView::cindersVariantStep(quint64 generation)
+     snap.error = r.value(QStringLiteral("error")).toString();
+     if (snap.ok) {
+         snap.result = m_scenarioResult;
++        snap.spawns = m_huntSpawns;
+         snap.x = m_scenarioX;
+         snap.y = m_scenarioY;
+         snap.z = m_scenarioZ;
+@@ -292,7 +296,9 @@ QVariantMap MapView::cindersVariantShow(int version)
+     const std::optional<CindersVariantSnap> &v = run.versions[static_cast<size_t>(version - 1)];
+     if (!v || !v->ok)
+         return {{QStringLiteral("success"), false}, {QStringLiteral("error"), v ? v->error : QStringLiteral("Not made yet (ainda não gerada).")}};
++    cindersVariantTestStop(); // O955: the marks of a test belong to the version tested
+     m_scenarioResult = v->result;
++    m_huntSpawns = v->spawns;
+     m_scenarioX = v->x;
+     m_scenarioY = v->y;
+     m_scenarioZ = v->z;
+@@ -315,6 +321,7 @@ QVariantMap MapView::cindersVariantConfirm(int version)
+     const std::shared_ptr<CindersVariantRun> run = m_variantRun;
+     m_variantRun.reset(); // a late step of this run does nothing now
+     cindersDropMarks("variants");
++    cindersVariantTestStop();
+     clearLuaPreview();
+     QVariantMap options = run->options;
+     options.insert(QStringLiteral("seed"), static_cast<qint64>(run->seeds[static_cast<size_t>(version - 1)]));
+diff --git a/editor/map/mapview_scenario.cpp b/editor/map/mapview_scenario.cpp
+--- a/editor/map/mapview_scenario.cpp
++++ b/editor/map/mapview_scenario.cpp
+@@ -818,6 +818,7 @@ void MapView::clearScenario()
+     m_huntSpawns.reset();
+     m_huntStages.clear();
+     m_huntPhases.clear();
++    cindersVariantTestStop(); // O955: the test's marks go with the preview
+     cindersState().sceneHouses.clear();
+     cindersState().sceneTable.reset();
+     cindersState().huntWrite.clear();
+diff --git a/editor/qml/components/CindersVariantBar.qml b/editor/qml/components/CindersVariantBar.qml
+--- a/editor/qml/components/CindersVariantBar.qml
++++ b/editor/qml/components/CindersVariantBar.qml
+@@ -13,6 +13,9 @@ Rectangle {
+     property var run: ({active: false})
+     property var texts: ({})
+     property int pinned: 0
++    // O955: the last report of Test (lines in English and in pt-BR)
++    property var testReport: null
++    readonly property var testTexts: bar.mapView ? bar.mapView.cindersHuntTestTexts() : ({})
+ 
+     visible: !!run.active
+     width: column.implicitWidth + 16
+@@ -37,10 +40,15 @@ Rectangle {
+                 bar.texts = bar.mapView.cindersVariantTexts();
+                 bar.pinned = 0;
+             }
++            if (!next.active || next.shown !== bar.run.shown)
++                bar.testReport = null;
+             bar.run = next;
+             if (next.active && bar.pinned === 0 && next.shown > 0)
+                 bar.pinned = next.shown;
+         }
++        function onCindersHuntTested(report) {
++            bar.testReport = report;
++        }
+     }
+ 
+     Shortcut { sequence: "1"; enabled: bar.visible; onActivated: bar.key(Qt.Key_1) }
+@@ -59,6 +67,7 @@ Rectangle {
+         spacing: 4
+ 
+         Row {
++            id: versionRow
+             spacing: 8
+ 
+             Text {
+@@ -106,6 +115,17 @@ Rectangle {
+                 enabled: (bar.run.shown || 0) > 0
+                 onClicked: bar.mapView.cindersVariantConfirm(bar.run.shown)
+             }
++            // O955: a simulated player walks the shown version; marks and a report, nothing written
++            DmeButton {
++                objectName: "cindersVariantTest"
++                text: bar.testTexts.test || "Test"
++                enabled: (bar.run.shown || 0) > 0 && !bar.run.busy
++                hoverEnabled: true
++                ToolTip.visible: hovered
++                ToolTip.delay: 400
++                ToolTip.text: bar.testTexts.hint || ""
++                onClicked: bar.mapView.cindersVariantTest()
++            }
+             DmeButton {
+                 objectName: "cindersVariantMore"
+                 text: bar.texts.more || "+4"
+@@ -119,6 +139,20 @@ Rectangle {
+             }
+         }
+ 
++        // O955: the report of Test, English then pt-BR on hover
++        Text {
++            objectName: "cindersVariantTestReport"
++            visible: !!bar.testReport
++            width: Math.max(260, versionRow.implicitWidth)
++            wrapMode: Text.WordWrap
++            text: bar.testReport ? (bar.testReport.success ? bar.testReport.lines.join("\n") : (bar.testReport.error || "")) : ""
++            color: bar.testReport && bar.testReport.ready ? "#3fb950" : "#f0a020"
++            font.pixelSize: 11
++            ToolTip.visible: testHover.containsMouse && !!bar.testReport && !!bar.testReport.linesPt
++            ToolTip.text: bar.testReport && bar.testReport.linesPt ? bar.testReport.linesPt.join("\n") : ""
++            MouseArea { id: testHover; anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.NoButton }
++        }
++
+         // the shown version: its seed and its floors badge, and the keys
+         Row {
+             spacing: 8
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -1158,6 +1158,14 @@ DmeMenuBar {
+                 enabled: Backend.otbmReader.loaded && menuBar.cindersHuntRouteDialog !== null && menuBar.cindersHuntRouteDialog !== undefined
+                 onTriggered: menuBar.cindersHuntRouteDialog.open()
+             }
++            // Cinders of Chaos (O955): a simulated player walks the preview shown (a version of the bar or the panel's Preview)
++            Action {
++                id: hotkeyAction_test_hunt_preview
++                shortcut: menuBar.commandShortcut("test_hunt_preview")
++                text: menuBar.mt("test_hunt_preview")
++                enabled: Backend.otbmReader.loaded && menuBar.mapView !== null && menuBar.mapView !== undefined
++                onTriggered: menuBar.mapView.cindersVariantTest()
++            }
+             // Cinders of Chaos (O941): a quest outline, its lore, a sign, a book and notes from the area's monsters, items and tiles
+             Action {
+                 id: hotkeyAction_quest_lore
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -862,6 +862,10 @@ DmeDialog {
+ 
+             Connections {
+                 target: dialog.mapCtrl
++                // O955: Test hunt in preview writes its report in the panel's log too
++                function onCindersHuntTested(report) {
++                    dialog.log(report.success ? report.lines.concat(report.linesPt) : [report.error || ""]);
++                }
+                 function onScenarioPhase(text, step, total) {
+                     dialog.phaseText = text;
+                     dialog.progress = total > 0 ? 0.6 + 0.4 * step / total : 1;
