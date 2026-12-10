@@ -58,6 +58,32 @@ function SiegeMath.title(data)
   return tr('Guild Siege')
 end
 
+-- the guild box of the window: its first line (your guild, or that you have none) and the line under it (why you cannot
+-- sign up, or what to do once signed up). The server's reason for a character without a guild is the same sentence as
+-- the first line: it is left out instead of showing twice (UI tour 2026-12-10).
+function SiegeMath.guildLines(data)
+  data = type(data) == 'table' and data or {}
+  local first
+  if data.guild and data.guild ~= '' then
+    local members = tonumber(data.members) or 0
+    first = tr('%s - %d member%s%s', tostring(data.guild), members, members == 1 and '' or 's',
+      data.signed and tr(', signed up') or '')
+  else
+    first = tr('You are not in a guild.')
+  end
+  local reason = ''
+  if data.signed then
+    reason = tr('Members enter through the portals next to the temples when it starts.')
+  elseif not data.canJoin then
+    reason = type(data.joinReason) == 'string' and data.joinReason or ''
+    local plain = reason:gsub('^%s+', ''):gsub('%s+$', ''):lower()
+    if plain == first:lower() or plain == ('You are not in a guild.'):lower() and not (data.guild and data.guild ~= '') then
+      reason = ''
+    end
+  end
+  return first, reason
+end
+
 function SiegeMath.youText(you)
   if type(you) ~= 'table' then return '' end
   return tr('You: %d kills, %d downed, %d points', tonumber(you.kills) or 0, tonumber(you.deaths) or 0, tonumber(you.points) or 0)

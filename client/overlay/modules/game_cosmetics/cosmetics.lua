@@ -347,7 +347,8 @@ local function showList()
       row.swatch:setVisible(true)
       row.swatch:setBackgroundColor(swatch)
     end
-    row.name:setText(r.name .. (r.selected and '  *' or ''))
+    -- the row in use says so on its own line (CL.subText 'In use'); no marker after the name (a stray '*', UI tour)
+    row.name:setText(r.name)
     row.subText = CL.subText(r)
     row.sub:setText(row.subText)
     if not r.owned or r.otherLine then

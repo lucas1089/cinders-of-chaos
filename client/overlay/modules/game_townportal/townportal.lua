@@ -85,7 +85,8 @@ local function showList()
   for _, s in ipairs(state.styles or {}) do
     local row = g_ui.createWidget('PortalStyleRow', window.styleList)
     if s.clientItem then row.item:setItemId(s.clientItem) end
-    row.name:setText(s.name .. (s.selected and '  *' or ''))
+    -- the style in use says so in words, as the detail heading does (a bare '*' read as a stray mark, UI tour 2026-12-10)
+    row.name:setText(s.name .. (s.selected and ('  (' .. tr('in use') .. ')') or ''))
     row.sub:setText(routeText(s))
     if not s.owned then
       row.name:setColor('#9b8c77') -- text.muted

@@ -731,7 +731,6 @@ ChaosLocaleStrings['pt-BR'] = {
   -- game_cosmetics/cosmeticslogic.lua
   ["Every spell of your %s"] = "Toda magia do seu %s",
   ["line"] = "linha",
-  ["%s - not your class"] = "%s - não é sua classe",
   ["In use"] = "Em uso",
   -- game_crafting/crafting.lua
   ["Ag"] = "Ag",

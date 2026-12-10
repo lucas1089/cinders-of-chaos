@@ -111,15 +111,9 @@ local function updateWindow(data)
   infoAt = g_clock.seconds()
   window.nextLabel:setText(tr('Next siege: %s (server time)', data.whenText or '?'))
   window.status:setText(data.status or '')
-  if data.guild and data.guild ~= '' then
-    local members = tonumber(data.members) or 0
-    window.guildPanel.guildLabel:setText(tr('%s - %d member%s%s', data.guild, members, members == 1 and '' or 's',
-      data.signed and tr(', signed up') or ''))
-  else
-    window.guildPanel.guildLabel:setText(tr('You are not in a guild.'))
-  end
-  window.guildPanel.guildReason:setText((not data.canJoin and not data.signed) and (data.joinReason or '') or
-    (data.signed and tr('Members enter through the portals next to the temples when it starts.') or ''))
+  local guildLine, reasonLine = SiegeMath.guildLines(data)
+  window.guildPanel.guildLabel:setText(guildLine)
+  window.guildPanel.guildReason:setText(reasonLine)
   window.guildPanel.joinButton:setEnabled(data.canJoin == true)
   window.guildPanel.joinButton:setTooltip(data.canJoin and '' or (data.joinReason or ''))
   window.guildPanel.leaveButton:setEnabled(data.canLeave == true)

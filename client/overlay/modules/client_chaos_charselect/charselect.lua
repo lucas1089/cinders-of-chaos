@@ -119,7 +119,7 @@ local function wingShift(outfit)
 end
 
 local TOP_ROOM = 56        -- px kept free at the top of the stage (the top menu's System button)
-local BELOW_TEXT = 92      -- px under the platform for the name, class and info lines and the hint
+local BELOW_TEXT = 100     -- px under the platform for the name, class and info lines and the hint (on its plate)
 local heroFigure           -- CharSelectCore.figure of the shown outfit
 
 -- the shown character on the dais: its body's centre on the dais centre, its ground row on the top face (a flying one

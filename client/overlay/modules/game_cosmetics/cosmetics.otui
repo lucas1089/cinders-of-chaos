@@ -145,9 +145,10 @@ CosmPage < UIWidget
     margin-left: 8
     margin-top: 6
     margin-bottom: 8
-    width: 190
+    // wide enough for the sub lines ("Store: 250 Chaos Coins", "Warrior line only"): 190 cut them (UI tour 2026-12-10)
+    width: 250
     $mobile:
-      width: 180
+      width: 220
 
   ScrollablePanel
     id: list
