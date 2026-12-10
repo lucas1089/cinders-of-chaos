@@ -131,8 +131,16 @@ function C.live()
 			C.loaded = ok and live == true and ChaosVfx ~= nil
 		end
 		-- the class effects (warrior_quake, monk_heel ...) are named too
+		-- through ChaosClassFx.loadIds: four class names are also pair 27 names (the vigils), merged only when free
 		if C.loaded and not ChaosVfx.warrior_quake and dofile then
-			pcall(dofile, "data/lib/chaos_class_fx_ids.lua")
+			if not ChaosClassFx then
+				pcall(dofile, "data/lib/chaos_class_fx.lua")
+			end
+			if ChaosClassFx and ChaosClassFx.loadIds then
+				pcall(ChaosClassFx.loadIds)
+			else
+				pcall(dofile, "data/lib/chaos_class_fx_ids.lua")
+			end
 		end
 	end
 	return C.loaded

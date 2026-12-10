@@ -66,6 +66,18 @@ local function packFx(pos, use, stock)
 	end
 	return false
 end
+-- C4: the class effects drawn for the snares (data/lib/chaos_class_fx.lua, switch ChaosClassFx.PAIR22_FX): the trap's
+-- iron jaws and the mine's burst, sent after the element's area effect; nothing when the switch is off
+if not ChaosClassFx then
+	pcall(dofile, "data/lib/chaos_class_fx.lua")
+end
+local SNARE_FX = {trap = "snare_jaws", mine = "snare_blast"}
+local function classFx(pos, kind)
+	local C, name = ChaosClassFx, SNARE_FX[kind]
+	if C and C.send and name then
+		pcall(C.send, pos, name)
+	end
+end
 local S = ChaosSnaresCore
 local function cfg()
 	return ChaosSnaresConfig
@@ -231,6 +243,7 @@ local function burst(snare)
 	local radius = S.burstRadius(snare.kind, snare.element)
 	local center = Position(snare.pos.x, snare.pos.y, snare.pos.z)
 	packFx(center, "snare_" .. tostring(snare.element), const(AREA_FX[snare.element], CONST_ME_EXPLOSIONAREA or CONST_ME_POFF))
+	classFx(center, snare.kind)
 	local targets = S.pickTargets(enemiesNear(owner, snare.pos, radius, true), snare.pos, radius,
 		cfg()[snare.kind].maxTargets)
 	local ctype = const(TYPES[snare.element], COMBAT_PHYSICALDAMAGE)

@@ -224,6 +224,49 @@ check(mage.c.cancel and mage.c.cancel:find("more than all of your mana"), "with 
 mage.c.storage[ChaosArchetypesConfig.storage] = A.mask({arVigils = true})
 check(W.toggle(mage, "clarity"), "with Covenant of Vigils it fits")
 check(W.toggle(mage, "haste") and not V.has(mage.c.storage[C.storage], "haste"), "switched off again")
+-- C4: switching a vigil on raises its banner (data/lib/chaos_class_fx.lua vigil_<key>, 3x3: + 1, 1) in place of the stock
+-- green sparkle; switching it off puffs; with the class switch off, the green sparkle as before
+do
+	local sent = {}
+	local oldPos = Position
+	Position = function(x, y, z)
+		if type(x) == "table" then x, y, z = x.x, x.y, x.z end
+		return {sendMagicEffect = function(_, e) sent[#sent + 1] = {x = x, y = y, e = e} end}
+	end
+	local function recPos(p)
+		p.c.pos.sendMagicEffect = function(pp, e) sent[#sent + 1] = {x = pp.x, y = pp.y, e = e} end
+		return p
+	end
+	local CF = ChaosClassFx
+	check(CF ~= nil, "_vigils.lua loads the class effects")
+	local bearer = recPos(mk({maxMana = 2000, mana = 2000, pos = P(50, 60)}))
+	local function idsOf()
+		local out = {}
+		for _, s in ipairs(sent) do out[#out + 1] = s.e end
+		return table.concat(out, ",")
+	end
+	for _, key in ipairs({"wrath", "iron", "haste", "clarity"}) do
+		sent = {}
+		check(W.toggle(bearer, key), key .. " on")
+		local banner = CF.ids["vigil_" .. key]
+		check(sent[1] and sent[1].e == banner.id and sent[1].x == 51 and sent[1].y == 61,
+			key .. ": the class banner at its offset tile (" .. idsOf() .. ")")
+		for _, s in ipairs(sent) do
+			check(s.e ~= (CONST_ME_MAGIC_GREEN or -1), key .. ": no green sparkle with the banner")
+		end
+		sent = {}
+		check(W.toggle(bearer, key), key .. " off")
+		eq(idsOf(), tostring(CONST_ME_POFF or 3), key .. " off: a puff only")
+	end
+	local shipped = CF.PAIR22_FX
+	CF.PAIR22_FX, CF.loaded = false, nil
+	sent = {}
+	check(W.toggle(bearer, "wrath"), "wrath on, class switch off")
+	eq(sent[1] and sent[1].e, CONST_ME_MAGIC_GREEN or CONST_ME_POFF or 3, "switch off: the stock green sparkle")
+	W.toggle(bearer, "wrath")
+	CF.PAIR22_FX, CF.loaded = shipped, nil
+	Position = oldPos
+end
 local circlet = {getId = function() return 27667 end, getCustomAttribute = function() return 1 end}
 check(W.mods(withPos(mk({}))).choirmaster == nil or true, "mods without uniques")
 mage.c.slots[CONST_SLOT_HEAD] = circlet

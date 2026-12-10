@@ -864,6 +864,43 @@ do
 end
 
 -- every kit spell casts cleanly against a crowd, on a mocked engine
+-- C4: Smoke Bomb's tileFx: the caster's class effect on every tile of the 3x3 cloud (the Ninja's ninja_smoke through
+-- ChaosSpell.classFx, data/lib/chaos_class_fx.lua), nothing for a class without the swap, the skin wins
+do
+	local tiles = {}
+	local oldVfx = Vfx
+	Vfx = function(pos, name) tiles[#tiles + 1] = {x = pos.x, y = pos.y, name = name}; return true end
+	ChaosSpell.classFx = function(name) return name == "smoke_tile" and "ninja_smoke" or nil end
+	reset()
+	local p = player()
+	creature(101, 100)
+	ok(A.cast("smokebomb", p, {}), "Smoke Bomb casts")
+	eq(#tiles, 9, "the Ninja's smoke on each of the 9 tiles")
+	local seen = {}
+	for _, t in ipairs(tiles) do
+		ok(t.name == "ninja_smoke", "the class effect")
+		seen[t.x .. ":" .. t.y] = true
+	end
+	ok(seen["100:100"] and seen["99:99"] and seen["101:101"], "round the caster, its own tile too")
+	ChaosSpell.skinned = function(kind, name) return kind == "fx" and name == "shadow_smoke" and "skin_smoke" or nil end
+	tiles = {}
+	reset()
+	A.cast("smokebomb", player(), {})
+	eq(#tiles, 0, "a cosmetic skin of the spell: no class tiles")
+	ChaosSpell.skinned = nil
+	ChaosSpell.classFx = function() return nil end
+	tiles = {}
+	reset()
+	A.cast("smokebomb", player(), {})
+	eq(#tiles, 0, "no class swap: no tiles")
+	tiles = {}
+	reset()
+	A.cast("mirrorshards", player(), {})
+	eq(#tiles, 0, "a spell without tileFx sends none")
+	ChaosSpell.classFx = nil
+	Vfx = oldVfx
+end
+
 for _, key in ipairs(keys) do
 	reset()
 	local p = player()

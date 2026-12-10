@@ -13,12 +13,15 @@ the bot: the bot's sandbox cannot read the repository checkout. Two jobs, both i
      checkout's HEAD moved (or --force); owner and group of the DATA folder (the bot user), mode 0640.
   2. notes: the patch note files the bot wrote (DATA/patchnotes) that the game does not have yet are copied into
      SERVER_DATA/patchnotes (never overwritten), owner of SERVER_DATA (bot_core.sync_new_notes). The game reads the
-     folder at least every 60 seconds.
+     folder at least every 60 seconds. With --site-launcher DIR (the site's plugins/chaos/assets/launcher, O552) the
+     launcher pictures the bot wrote next to the notes (<id>.jpg, real JPEG files under 300 KB) that DIR does not have
+     yet are copied there too, owner of DIR's parent; the launcher feed names them in a note's `image`.
 
 Exit 1 when the notes were not copied (sync) or the changes not written (changes); a sync whose changes failed
 still exits 0 after its line on stderr (the notes matter right now, the changes wait for the next run).
 
-usage: python3 -I changes_export.py sync --repo REPO --data DATA [--server-data DIR] [--force] [--days N] [--max N]
+usage: python3 -I changes_export.py sync --repo REPO --data DATA [--server-data DIR] [--site-launcher DIR] [--force]
+                                         [--days N] [--max N]
        python3 -I changes_export.py changes --repo REPO --data DATA [--force]
 """
 import argparse
@@ -157,12 +160,31 @@ def sync_notes(data, server_data):
                                    uid if os.geteuid() == 0 else None, gid if os.geteuid() == 0 else None)
 
 
+def sync_pictures(data, site_launcher):
+    """The launcher pictures (DATA/patchnotes/<id>.jpg) into the site's assets/launcher folder (created, owner of its
+    parent), never overwritten. Returns the names copied."""
+    sys.path.insert(0, HERE)
+    import bot_core
+    parent = os.path.dirname(os.path.abspath(site_launcher))
+    uid, gid = owner_of(parent)
+    root = os.geteuid() == 0
+    made = not os.path.isdir(site_launcher)
+    names = bot_core.sync_new_notes(os.path.join(data, 'patchnotes'), site_launcher, uid if root else None,
+                                    gid if root else None, suffixes=('.jpg',))
+    if made and os.path.isdir(site_launcher):
+        os.chmod(site_launcher, 0o755)
+        if root:
+            os.chown(site_launcher, uid, gid)
+    return names
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('job', choices=('sync', 'changes'))
     ap.add_argument('--repo', required=True)
     ap.add_argument('--data', required=True)
     ap.add_argument('--server-data')
+    ap.add_argument('--site-launcher')
     ap.add_argument('--force', action='store_true')
     ap.add_argument('--days', type=int, default=120)
     ap.add_argument('--max', type=int, default=400)
@@ -192,6 +214,16 @@ def main(argv=None):
         except OSError as e:
             print('notes: not copied: %s' % e, file=sys.stderr)
             rc = 1
+    if a.job == 'sync' and a.site_launcher:
+        if not os.path.isdir(os.path.dirname(os.path.abspath(a.site_launcher))):
+            print('pictures: no site folder for %s' % a.site_launcher, file=sys.stderr)
+        else:
+            try:
+                for n in sync_pictures(a.data, a.site_launcher):
+                    print('picture ' + n)
+            except OSError as e:
+                print('pictures: not copied: %s' % e, file=sys.stderr)
+                rc = 1
     return rc
 
 

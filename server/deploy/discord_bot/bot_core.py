@@ -981,10 +981,16 @@ def notes_to_fields(notes):
     return out
 
 
-def render_site_md(notes, date, lang):
+def render_site_md(notes, date, lang, image=None):
     """The file data/patchnotes/<date>.md (lang 'en') or <date>.pt-br.md (lang 'pt'): the format of
-    patchnotes_core.lua (# title, Date: line, intro, ## sections, '- **Lead.** text' bullets)."""
-    out = ['# ' + notes['title'], 'Date: ' + date, '']
+    patchnotes_core.lua (# title, Date: line, intro, ## sections, '- **Lead.** text' bullets). image: the file name of
+    the launcher picture next to the notes (an 'Image:' header line, O552), or None."""
+    out = ['# ' + notes['title'], 'Date: ' + date]
+    if image:
+        if not LAUNCHER_IMAGE_NAME.fullmatch(image):
+            raise BotError('nome de imagem inválido')
+        out.append('Image: ' + image)
+    out.append('')
     if notes['intro']:
         out += [notes['intro'], '']
     for s in SECTIONS:
@@ -1001,22 +1007,130 @@ def render_site_md(notes, date, lang):
 def next_note_id(directory, date):
     """date, or date-2, date-3 ... when the folder already has a note of that id (never overwrite one)."""
     n, nid = 1, date
-    while any(os.path.exists(os.path.join(directory, nid + suffix)) for suffix in ('.md', '.pt-br.md')):
+    while any(os.path.exists(os.path.join(directory, nid + suffix)) for suffix in ('.md', '.pt-br.md', '.jpg')):
         n += 1
         nid = '%s-%d' % (date, n)
     return nid
 
 
-def write_site_files(directory, date, pt, en):
-    """Write <id>.md (English) and <id>.pt-br.md into `directory` (created). Returns the note id."""
+def write_site_files(directory, date, pt, en, image=None):
+    """Write <id>.md (English) and <id>.pt-br.md into `directory` (created). image: the launcher picture (JPEG bytes of
+    encode_launcher_image) or None; given, it is written first as <id>.jpg and both notes name it in an 'Image:' line
+    (the launcher feed's card picture, O552). Returns the note id."""
     os.makedirs(directory, exist_ok=True)
     nid = next_note_id(directory, date)
-    for suffix, text in (('.md', render_site_md(en, date, 'en')), ('.pt-br.md', render_site_md(pt, date, 'pt'))):
+    name = None
+    if image:
+        if not is_jpeg(image) or len(image) > LAUNCHER_IMAGE_MAX_BYTES:
+            raise BotError('imagem do launcher inválida')
+        name = nid + '.jpg'
+        tmp = os.path.join(directory, '.' + name + '.tmp')
+        with open(tmp, 'wb') as f:
+            f.write(image)
+        os.replace(tmp, os.path.join(directory, name))
+    for suffix, text in (('.md', render_site_md(en, date, 'en', name)),
+                         ('.pt-br.md', render_site_md(pt, date, 'pt', name))):
         tmp = os.path.join(directory, '.' + nid + suffix + '.tmp')
         with open(tmp, 'w', encoding='utf-8') as f:
             f.write(text)
         os.replace(tmp, os.path.join(directory, nid + suffix))
     return nid
+
+
+# ---------------------------------------------------------------- the launcher picture of a patch (O552)
+# /patch gerar and /patch escrever take an optional `imagem`. The bot re-encodes it (never the player's file as sent:
+# no metadata, no other format) to the launcher card's 872 x 400, cover-fit and centred, JPEG quality 82 and lower until
+# it is under 300 KB, and writes it next to the notes as <id>.jpg. The sync copies it to the site folder
+# plugins/chaos/assets/launcher/, which the launcher feed names in the item's `image` (website launcher_feed_lib.php).
+LAUNCHER_IMAGE_SIZE = (872, 400)
+LAUNCHER_IMAGE_MAX_BYTES = 300_000
+LAUNCHER_IMAGE_SOURCE_MAX = 10_000_000          # the attachment as sent
+LAUNCHER_IMAGE_SOURCE_PIXELS = 40_000_000      # width x height of the attachment (no decompression bomb)
+LAUNCHER_IMAGE_QUALITIES = (82, 76, 70, 64, 58, 52, 46, 40)
+LAUNCHER_IMAGE_TYPES = ('image/png', 'image/jpeg', 'image/webp')
+LAUNCHER_IMAGE_NAME = re.compile(r'[0-9A-Za-z][0-9A-Za-z._-]{0,60}\.jpg')
+
+
+def check_launcher_attachment(filename, content_type, size):
+    """None when the attachment may be the launcher picture (PNG, JPEG or WebP by type or name, 1 byte to 10 MB), else
+    the reason in pt-BR. A GIF is refused: the card shows one still picture."""
+    mt = image_media_type(filename, content_type)
+    if mt not in LAUNCHER_IMAGE_TYPES:
+        return 'a imagem precisa ser PNG, JPEG ou WebP'
+    size = int(size or 0)
+    if size <= 0:
+        return 'a imagem está vazia'
+    if size > LAUNCHER_IMAGE_SOURCE_MAX:
+        return 'a imagem passa de %d MB' % (LAUNCHER_IMAGE_SOURCE_MAX // 1_000_000)
+    return None
+
+
+def cover_box(width, height, out=LAUNCHER_IMAGE_SIZE):
+    """Cover-fit: (scaled width, scaled height, crop box) so the picture fills `out` and the middle is kept."""
+    if width <= 0 or height <= 0:
+        raise BotError('imagem sem tamanho')
+    ow, oh = out
+    scale = max(ow / width, oh / height)
+    sw, sh = max(ow, int(round(width * scale))), max(oh, int(round(height * scale)))
+    left, top = (sw - ow) // 2, (sh - oh) // 2
+    return sw, sh, (left, top, left + ow, top + oh)
+
+
+def is_jpeg(data):
+    return isinstance(data, (bytes, bytearray)) and data[:3] == b'\xff\xd8\xff' and data[-2:] == b'\xff\xd9'
+
+
+def encode_launcher_image(data, pil=None):
+    """The attachment's bytes -> the launcher picture: JPEG bytes of 872 x 400 under 300 KB. pil: the Pillow
+    `PIL` package (imported here when None; tests pass the real one). Raises BotError with a pt-BR reason."""
+    if not data or len(data) > LAUNCHER_IMAGE_SOURCE_MAX:
+        raise BotError('a imagem está vazia ou passa de %d MB' % (LAUNCHER_IMAGE_SOURCE_MAX // 1_000_000))
+    if pil is None:
+        try:
+            import PIL.Image  # noqa: F401
+            import PIL.ImageOps  # noqa: F401
+            import PIL as pil
+        except ImportError:
+            raise BotError('o Pillow não está instalado no bot (rode Instalar ou atualizar)') from None
+    import io
+    Image, ImageOps = pil.Image, pil.ImageOps
+    try:
+        with Image.open(io.BytesIO(bytes(data))) as img:
+            if img.format not in ('PNG', 'JPEG', 'WEBP'):
+                raise BotError('a imagem precisa ser PNG, JPEG ou WebP')
+            if img.width * img.height > LAUNCHER_IMAGE_SOURCE_PIXELS:
+                raise BotError('a imagem tem pixels demais')
+            img.seek(0)
+            img.load()
+            pic = ImageOps.exif_transpose(img)
+            if pic.mode in ('RGBA', 'LA', 'P', 'PA'):
+                pic = pic.convert('RGBA')
+                back = Image.new('RGB', pic.size, (14, 11, 10))  # the launcher's dark iron under a transparent part
+                back.paste(pic, mask=pic.split()[-1])
+                pic = back
+            else:
+                pic = pic.convert('RGB')
+    except BotError:
+        raise
+    except Exception:  # noqa: BLE001 - any decoder error is the same answer for the owner
+        raise BotError('não consegui ler a imagem') from None
+    sw, sh, box = cover_box(pic.width, pic.height)
+    pic = pic.resize((sw, sh), Image.LANCZOS).crop(box)
+    for q in LAUNCHER_IMAGE_QUALITIES:
+        buf = io.BytesIO()
+        pic.save(buf, 'JPEG', quality=q, optimize=True, progressive=True)
+        out = buf.getvalue()
+        if len(out) <= LAUNCHER_IMAGE_MAX_BYTES:
+            return out
+    raise BotError('a imagem não ficou abaixo de %d KB' % (LAUNCHER_IMAGE_MAX_BYTES // 1000))
+
+
+def launcher_image_text(image):
+    """The preview's line about the launcher picture."""
+    if not image:
+        return ''
+    return 'Imagem do launcher: %dx%d, %d KB.' % (LAUNCHER_IMAGE_SIZE[0], LAUNCHER_IMAGE_SIZE[1],
+                                                  max(1, (len(image) + 999) // 1000))
 
 
 EMBED_COLOR = 0xC8963C
@@ -1228,16 +1342,27 @@ def pending_from_json(raw):
     return {k: d.get(k) for k in SESSION_KEYS}, mid
 
 
-def sync_new_notes(src_dir, dst_dir, uid=None, gid=None):
+def sync_new_notes(src_dir, dst_dir, uid=None, gid=None, suffixes=('.md',)):
     """Copy the notes of src_dir that are not in dst_dir yet (never overwrite). Returns the names copied. Used by
-    `chaos-ctl.sh discord-bot patchnotes` (python3 -I bot_core.py sync-notes SRC DST [OWNER_UID GID])."""
+    `chaos-ctl.sh discord-bot patchnotes` (python3 -I bot_core.py sync-notes SRC DST [OWNER_UID GID]). suffixes: the
+    files taken; ('.jpg',) copies the launcher pictures (O552) to the site's assets/launcher/, only real JPEG files of
+    at most LAUNCHER_IMAGE_MAX_BYTES; a symlink is never followed."""
     if not os.path.isdir(src_dir):
         return []
     os.makedirs(dst_dir, exist_ok=True)
     done = []
     for name in sorted(os.listdir(src_dir)):
-        if name.startswith('.') or not name.endswith('.md') or not re.fullmatch(r'[0-9A-Za-z._-]+', name):
+        if name.startswith('.') or not name.endswith(tuple(suffixes)) or not re.fullmatch(r'[0-9A-Za-z._-]+', name):
             continue
+        src = os.path.join(src_dir, name)
+        if os.path.islink(src) or not os.path.isfile(src):
+            continue
+        if name.endswith('.jpg'):
+            if not LAUNCHER_IMAGE_NAME.fullmatch(name) or os.path.getsize(src) > LAUNCHER_IMAGE_MAX_BYTES:
+                continue
+            with open(src, 'rb') as f:
+                if not is_jpeg(f.read()):
+                    continue
         dst = os.path.join(dst_dir, name)
         if os.path.exists(dst):
             continue

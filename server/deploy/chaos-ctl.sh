@@ -1161,12 +1161,16 @@ bot_unit_text() {
 bot_sync_text() {
   sed -e "s#/opt/chaos/discord-bot#$BOTDIR#g; s#/var/lib/chaos/discord-bot#$BOTDATA#g; s#/opt/chaos/repo#$REPO#g" \
       -e "s#/opt/chaos/server/data#$SERVER/data#g; s#/var/log/chaos#$(dirname "$BOTLOG")#g" \
+      -e "s#/var/www/chaos#$(setting CHAOS_SITE_DIR /var/www/chaos)#g" \
       "$REPO/server/deploy/$BOTSYNC.$1"
 }
 # changes.json and the patch note copy, now (the timer does it every 5 minutes); prints its lines
 bot_sync_now() {
-  local sd=()
+  local sd=() bsite
   [ -d "$SERVER/data" ] && sd=(--server-data "$SERVER/data")
+  # O552: the launcher pictures of the patch notes into the site's assets/launcher (when the site is installed)
+  bsite=$(setting CHAOS_SITE_DIR /var/www/chaos)
+  [ -d "$bsite/plugins/chaos/assets" ] && sd+=(--site-launcher "$bsite/plugins/chaos/assets/launcher")
   python3 -I "$BOTDIR/app/changes_export.py" sync --repo "$REPO" --data "$BOTDATA" "${sd[@]}"
 }
 

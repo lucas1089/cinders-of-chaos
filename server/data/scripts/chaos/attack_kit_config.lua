@@ -265,7 +265,7 @@ ChaosAttackKit.cfg = {
 			id = 241, name = "Smoke Bomb", words = "drai nebh", level = 200, mana = 150,
 			vocations = {"Thief", "Ninja", "Samurai"}, school = "spell", power = "blade", ctype = "earth",
 			pMin = 0.1157, pMax = 0.1851, mMin = 0, mMax = 0, bMin = 20, bMax = 40, scale = 1, shape = "around", radius = 1,
-			fx = "shadow_smoke", hitFx = "CONST_ME_POISONAREA"
+			fx = "shadow_smoke", hitFx = "CONST_ME_POISONAREA", tileFx = "smoke_tile"
 		},
 		splintervolley = {
 			id = 193, name = "Splinter Volley", words = "vael oss sag", level = 270, mana = 400,

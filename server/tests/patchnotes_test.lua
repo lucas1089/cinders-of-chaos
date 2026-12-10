@@ -89,6 +89,12 @@ eq(e.date, nil, "no date")
 eq(e.title, "v3.7.5", "title falls back to the id")
 eq(#e.sections, 0, "empty file")
 eq(PN.parse("Date: 08.10.2026\n", "x").date, nil, "bad date ignored")
+-- O552: the launcher card lines (the Discord bot's Image:, Tag:, Build:) are no intro text; inside a section they stay
+local card = PN.parse("# T\nDate: 2026-12-10\nImage: 2026-12-10.jpg\nTag: event\nBuild: 47\nHello.\n## New\n- Image: kept\n", "x")
+eq(#card.intro, 1, "card lines skipped, the intro kept")
+eq(card.intro[1], "Hello.", "the intro text")
+eq(card.date, "2026-12-10", "the date still read")
+eq(card.sections[1].items[1].text, "Image: kept", "a section bullet is not a card line")
 
 -- limits
 local long = {"## New"}

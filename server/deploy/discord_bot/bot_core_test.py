@@ -6,7 +6,7 @@ cleaning of pings, images picked for Claude, the classification parsing (repairs
 a new bug, a duplicate (count, same author counted once, severity raised, critical alert), status changes (allowed and
 refused, duplicate merge, fixed_at, reopening), the list order, export, the daily summary and when it is due, patch
 notes (parsing, the site files in the format of patchnotes_core.lua, never overwriting, embeds within the Discord
-limits, hand-written notes) and the copy of new notes.
+limits, hand-written notes), the copy of new notes and the launcher picture of a patch (O552).
 
 usage: python3 -I server/deploy/discord_bot/bot_core_test.py
 """
@@ -547,10 +547,111 @@ def test_outbox():
     check(core.split_message('') == [], 'nothing to send')
 
 
+JPEG = b'\xff\xd8\xff\xe0' + b'\x00' * 20 + b'\xff\xd9'
+
+
+def test_launcher_image():
+    """O552: the launcher picture of a patch: the attachment check, the cover fit, the re-encode (real Pillow when it
+    is installed, else those cases are skipped), the Image: line of the site files and the copy to the site."""
+    check(core.check_launcher_attachment('card.png', 'image/png', 1000) is None, 'png taken')
+    check(core.check_launcher_attachment('card.JPG', None, 1000) is None, 'jpeg by name taken')
+    check(core.check_launcher_attachment('card', 'image/webp', 1000) is None, 'webp by type taken')
+    check('PNG, JPEG ou WebP' in (core.check_launcher_attachment('a.gif', 'image/gif', 1000) or ''), 'gif refused')
+    check('PNG, JPEG ou WebP' in (core.check_launcher_attachment('a.txt', 'text/plain', 10) or ''), 'text refused')
+    check('vazia' in (core.check_launcher_attachment('a.png', 'image/png', 0) or ''), 'empty refused')
+    check('10 MB' in (core.check_launcher_attachment('a.png', 'image/png', 10_000_001) or ''), 'too big refused')
+
+    check(core.cover_box(872, 400) == (872, 400, (0, 0, 872, 400)), 'cover: same size')
+    sw, sh, box = core.cover_box(3000, 1000)
+    check(sh == 400 and box[2] - box[0] == 872 and box[3] - box[1] == 400 and box[0] == (sw - 872) // 2,
+          'cover: wide picture fits the height, middle kept: %s' % ((sw, sh, box),))
+    sw, sh, box = core.cover_box(400, 1600)
+    check(sw == 872 and box[1] == (sh - 400) // 2 and box[3] - box[1] == 400, 'cover: tall picture fits the width')
+    check(raises(lambda: core.cover_box(0, 10), 'tamanho'), 'cover: no size refused')
+
+    check(core.is_jpeg(JPEG) and not core.is_jpeg(b'\x89PNG\r\n') and not core.is_jpeg('x'), 'is_jpeg')
+    check(core.launcher_image_text(None) == '' and core.launcher_image_text(b'x' * 123_400) ==
+          'Imagem do launcher: 872x400, 124 KB.', 'preview line')
+    check(raises(lambda: core.encode_launcher_image(b''), 'vazia'), 'encode: empty refused')
+
+    try:
+        import io
+        import PIL
+        import PIL.Image
+        import PIL.ImageOps  # noqa: F401
+    except ImportError:
+        PIL = None
+        print('bot_core_test: Pillow not installed, the re-encode cases are skipped')
+    if PIL is not None:
+        def png(w, h, mode='RGBA', colour=(200, 40, 10, 0)):
+            buf = io.BytesIO()
+            PIL.Image.new(mode, (w, h), colour[:len(mode)]).save(buf, 'PNG')
+            return buf.getvalue()
+        out = core.encode_launcher_image(png(1000, 300), PIL)
+        img = PIL.Image.open(io.BytesIO(out))
+        check(core.is_jpeg(out) and img.format == 'JPEG' and img.size == (872, 400), 'encode: 872x400 JPEG')
+        r, g, b = img.convert('RGB').getpixel((436, 200))
+        check(r < 40 and g < 40 and b < 40, 'encode: a transparent part becomes the dark iron: %s' % ((r, g, b),))
+        import random
+        rnd = random.Random(5)
+        noisy = PIL.Image.frombytes('RGB', (1600, 900), bytes(rnd.getrandbits(8) for _ in range(1600 * 900 * 3)))
+        buf = io.BytesIO()
+        noisy.save(buf, 'PNG')
+        out = core.encode_launcher_image(buf.getvalue(), PIL)
+        check(len(out) <= core.LAUNCHER_IMAGE_MAX_BYTES and PIL.Image.open(io.BytesIO(out)).size == (872, 400),
+              'encode: noise under 300 KB: %d' % len(out))
+        gif = io.BytesIO()
+        PIL.Image.new('P', (20, 20)).save(gif, 'GIF')
+        check(raises(lambda: core.encode_launcher_image(gif.getvalue(), PIL), 'PNG, JPEG ou WebP'), 'encode: gif refused')
+        check(raises(lambda: core.encode_launcher_image(b'not a picture', PIL), 'ler a imagem'), 'encode: garbage refused')
+
+    p = core.parse_patch(json.dumps(NOTES_JSON))
+    md = core.render_site_md(p['pt'], '2026-12-10', 'pt', '2026-12-10.jpg')
+    check(md.splitlines()[1:4] == ['Date: 2026-12-10', 'Image: 2026-12-10.jpg', ''], 'Image line after Date')
+    check(raises(lambda: core.render_site_md(p['pt'], '2026-12-10', 'pt', '../x.jpg'), 'imagem'), 'bad image name')
+    with tempfile.TemporaryDirectory() as tmp:
+        d = os.path.join(tmp, 'notes')
+        check(raises(lambda: core.write_site_files(d, '2026-12-10', p['pt'], p['en'], b'not jpeg'), 'imagem'),
+              'not a JPEG refused')
+        n1 = core.write_site_files(d, '2026-12-10', p['pt'], p['en'], JPEG)
+        check(n1 == '2026-12-10' and open(os.path.join(d, n1 + '.jpg'), 'rb').read() == JPEG, 'picture written')
+        for suffix in ('.md', '.pt-br.md'):
+            check('Image: 2026-12-10.jpg' in open(os.path.join(d, n1 + suffix), encoding='utf-8').read(),
+                  'both notes name it ' + suffix)
+        os.remove(os.path.join(d, n1 + '.md'))
+        os.remove(os.path.join(d, n1 + '.pt-br.md'))
+        n2 = core.write_site_files(d, '2026-12-10', p['pt'], p['en'])
+        check(n2 == '2026-12-10-2', 'a picture alone keeps its id: %s' % n2)
+        check('Image:' not in open(os.path.join(d, n2 + '.md'), encoding='utf-8').read(), 'no picture, no Image line')
+
+        open(os.path.join(d, 'fake.jpg'), 'wb').write(b'\x89PNG not a jpeg')
+        open(os.path.join(d, 'big.jpg'), 'wb').write(JPEG[:-2] + b'\x00' * core.LAUNCHER_IMAGE_MAX_BYTES + b'\xff\xd9')
+        os.symlink(os.path.join(d, n1 + '.jpg'), os.path.join(d, 'link.jpg'))
+        site = os.path.join(tmp, 'site', 'launcher')
+        names = core.sync_new_notes(d, site, suffixes=('.jpg',))
+        check(names == ['2026-12-10.jpg'], 'only real small JPEGs copied, no symlink: %s' % names)
+        check(oct(os.stat(os.path.join(site, names[0])).st_mode & 0o777) == '0o644', 'picture mode 644')
+        check(core.sync_new_notes(d, site, suffixes=('.jpg',)) == [], 'second copy: nothing')
+        check('2026-12-10.jpg' not in core.sync_new_notes(d, os.path.join(tmp, 'game')), 'the game copy takes no picture')
+
+        import changes_export
+        data = os.path.join(tmp, 'data')
+        os.makedirs(os.path.join(data, 'patchnotes'))
+        open(os.path.join(data, 'patchnotes', 'a.jpg'), 'wb').write(JPEG)
+        os.makedirs(os.path.join(tmp, 'www', 'assets'))
+        dest = os.path.join(tmp, 'www', 'assets', 'launcher')
+        check(changes_export.sync_pictures(data, dest) == ['a.jpg'], 'sync_pictures copies')
+        check(oct(os.stat(dest).st_mode & 0o777) == '0o755', 'site folder made 755')
+        open(os.path.join(dest, 'b.jpg'), 'wb').write(b'keep')
+        open(os.path.join(data, 'patchnotes', 'b.jpg'), 'wb').write(JPEG)
+        check(changes_export.sync_pictures(data, dest) == [] and open(os.path.join(dest, 'b.jpg'), 'rb').read() == b'keep',
+              'sync_pictures never overwrites')
+
+
 def main():
     for t in (test_config, test_auth_and_limit, test_clean, test_images, test_prompt_and_parse, test_new_and_duplicate,
               test_status, test_lists_and_views, test_daily, test_patch_notes, test_embeds, test_forum,
-              test_channel_check, test_changes, test_outbox):
+              test_channel_check, test_changes, test_outbox, test_launcher_image):
         t()
     print('bot_core_test: %s' % ('ok' if not failures else '%d failure(s)' % failures))
     return 1 if failures else 0
