@@ -43847,6 +43847,65 @@ Limits: the NPC talk is our own small one, not the stock shop or travel modules.
 nothing. The quest guards are two spawns of the continent's first band. Roads join hunts that touch the land; a road
 to a walled hunt ends at its rim. Houses and beds as in O855.
 
+## Campaign world (new map phase 1) (O962) (`tools/world_campaign.py`, `tools/world_gen.py`)
+
+A spec with a `campaign` field makes a story world: acts in order, zones in order, a few cities.
+`python3 -I server/tools/world_gen.py SPEC.json --out DIR` runs it like any world spec.
+A spec without `campaign` never reaches `world_campaign.py`. Every O855 / O860 world keeps its bytes.
+Extra output: `<id>-campaign.json` (schema `chaos-campaign/1`). The manifest has `mode: campaign` and the same data.
+
+Spec: `tools/areaplan/world/schema.json` `campaign`. Example: `tools/areaplan/world/examples/campaign_world.json`.
+Three continents: Terra (prologue, acts I and II), Ceu (acts III and IV), Inferno (acts V and VI). 21 zones, levels 1-400.
+The example asks client pair 116: the sky island kit (104), the library realms and nature (98, 103), the crypt kit (105) and the waterfalls (116).
+
+What is laid:
+
+- A zone is one area plan. Name, level band, biome list, size 36-200, floors 1-3, optional boss, minutes.
+  The first biome of the list the client pair has wins; else a stock biome and an art gap note.
+- The camp (start, protection zone) lies on the side the zone is entered from.
+  Hunt zones on the other sides, the middle and two far corners when large.
+  Deeper floors in the middle by stairs, with a wing on a side the links never use.
+- The boss room lies at the far end: the exit side on one floor, a side room of the deepest floor on more.
+  Its box and the boss spot are in the zone record.
+- Zones link on foot in order: zone k to zone k + 1, the last zone of an act to the first of the next.
+  The link is the O855 cave: a hole, a cave one floor down, a ladder up. QA checks each start is reached on foot.
+- A gate stands between two acts, as data only.
+  On one continent: the hole of that link carries an action id. Between continents: a portal with the action id near the boss leads to the next first temple.
+  Action ids: block 47110-47129. The server locks them later; no Lua here.
+- A city per act that names one: temple, depot, shops, houses round a plaza, a portal room.
+  Up to 12 houses: the O855 city plan. More: a core of seven quarters of 4 houses plus districts of eight quarters (32 houses).
+  The districts join the core by portals both ways. - The portal room of a city leads to every copy of the first zone of each act it serves.
+  An act without a city is served by the last city before it. Each zone's exit portal goes back to its hub.
+  There is no endgame teleport room with a portal per hunt (owner 2026-12-11).
+- `wandering_paths: true` on a city records an NPC spot on its plaza: the Guia das Sendas of the Sendas Errantes system (`npcs`, kind `wandering_paths`). The server system comes later.
+- Waypoints: one per zone at its start, for later city portals to visited zones.
+- Bosses with no monster file are placeholders: spot in the data, no spawn, listed in `missing_bosses`.
+  The example's seven bosses are all missing today: O Carniçal do Poço, Grael, Velkara, Ithrael, Malchior, Thraxas, Caelith.
+- Monsters come from our pool by band and biome words. Bands under level 8 compile at 8-13 (the planner's lowest tier); the records keep the design band.
+
+Launch crowd (owner 2026-12-11): every early spawn must hold 400 players at once.
+
+- Zone copies: `copies` per zone, same in one act. Defaults: prologue and act I 8, act II 4, later acts 2, the last act 1.
+- A copy is the act's zones and inner links moved by one offset, same layout and seed. Copies lie under the continent, never on each other.
+- Each zone record lists its copies: copy number, area id, offset, origin, box, entry, start, cap, spawns, boss spot.
+- Cap per copy: `players` (default 50). Capacity of a zone = cap x copies: 400 for the prologue and act I.
+- Density: a spawn block (a pack of 2) per 2 players in the prologue and act I, per 4 after (`spawns_per_player`).
+  Records: `players_per_copy`, `spawn_target`, `spawns_per_copy`, `monsters_per_copy`.
+  The prologue zones keep their table sizes: 120 x 100, 140 x 80 and 80 x 80 reach 25 blocks a copy.
+- The server sends a player to the least full copy later; this is data only.
+
+Place: every tile at x and y 36000 or more (origin 40000, 40000).
+The instance grids (Tower, siege, arena, slots, content blocks 14336-17663, rifts, generated dungeons) and the live map (x 30700-34600) lie below.
+QA refuses a tile below 36000; `layout_errors` checks the boxes against `INSTANCE_GRIDS` before a build.
+
+Tests: `world_gen_test.py` section 8. A small campaign (Terra with two cities and three zones, Inferno with two) is built and audited.
+Zones in order, the chain on foot, two Terra cities, gates and their action ids on the map, boss rooms, waypoints, nothing under 36000 or on a grid,
+copies equal but for the offset, each reached from its entry, no overlap, 400 players and a block per 2 players, the Guia das Sendas spot, the same bytes twice.
+The full example is checked without a build (spec, layout, copies, bosses). Its build: `python3 -I server/tools/world_gen.py server/tools/areaplan/world/examples/campaign_world.json --out DIR`.
+The example builds in about 3 minutes with no QA error and a clean audit: 2.33 million tiles, 415,233 walkable, 178 houses, 6 gates,
+55 zone copies, a 20 MB OTBM. Ostenvale gets 120 houses (core 28, districts 32, 32, 28), O Mirante 28, Bastião 24, Brenmoor 6.
+The way on to the next act (the gate hole or portal) is in copy 0 of a zone only: a copy's players leave by its exit portal and take the hub's portal room.
+
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
 Two small tools the map editor runs with New world's Python (mapeditor/README.md "Link hunts, teleport room and
