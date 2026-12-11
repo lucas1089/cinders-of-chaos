@@ -8096,6 +8096,8 @@ async def check_closed_battleground_match(io, name, cls, level):
 # fight on a copy made for one bot (`!tester boss spawn`, TEST ONLY, only while no player is near): its telegraphs, its adds, its enrage are the boss's
 # own. The bot walks to it, fights with its own rotation, and when a mark is on its tile it steps to the safe tile the server names (guide `dodge`).
 BOSS_BUDGET = 330.0      # seconds the copy is played at most (its own life is 480 s)
+BOSS_ACT_BUDGET = 420.0  # O981 c: seconds a named act boss copy is played at most: to its kill or its last phase (testers_boss_config.lua
+#                          actHealthShare: about 62 s to the kill for the median class at level 500, about 120 s for a bot under it; life 480 s)
 BOSS_STEPS = 6
 BOSS_DODGE_STEPS = 8     # steps of one dodge at most (O683: a mark of radius 2 needs 3 diagonal steps, a ring or a far safe tile more; was 3 axis steps)
 BOSS_DODGE_LOOK = 0.25
@@ -8195,6 +8197,8 @@ def boss_layer_look(s, t):
             ids = got.setdefault(int(m.group(1)), [])
             if int(m.group(2)) not in ids:
                 ids.append(int(m.group(2)))
+    if isinstance(ly.get('phases'), int) and ly['phases'] >= 1:
+        t['layer_phases'] = ly['phases']   # O981 c: the fight's phase count (the last one the bot must reach)
     ph, sh, want = ly.get('phase'), ly.get('shader'), ly.get('want')
     if isinstance(ph, int):
         t['layer_phase'] = max(t.get('layer_phase', 1), ph)
@@ -8231,6 +8235,32 @@ def boss_layer_problems(t):
         faults.append('phase %d: the outfit carries shader %s, the server set %d' % (ph, sh, want))
     seen = ', '.join('phase %d shader %s' % (p, '/'.join(str(i) for i in got[p])) for p in sorted(got))
     return faults, 'layer: %s' % (seen or 'none set')
+
+
+def boss_act_last(t):
+    """O981 c: the last fight phase of an act boss copy (the server's `phases`, else one a shader in `wants`), None for another boss"""
+    if not t.get('layer_seen'):
+        return None
+    return t.get('layer_phases') or len(t.get('layer_wants') or []) or None
+
+
+def boss_act_reached(t):
+    """O981 c: the highest fight phase of an act boss copy the trace knows (the answers' phase and the server's notes)"""
+    return max([t.get('layer_phase', 1)] + list(t.get('layer_set') or {}))
+
+
+def boss_act_short(t):
+    """O981 c: the text of a named act boss copy that did not reach its last phase (died, its life ran out, the budget), else None"""
+    last = boss_act_last(t)
+    if not last or t.get('killed'):
+        return None
+    reached = boss_act_reached(t)
+    if reached >= last:
+        return None
+    why = 'the bot died' if t.get('died') else ('the walk was blocked' if t.get('stuck') else (
+        'the copy\'s life ran out' if t.get('gone') else 'the budget of %d s ran out' % int(t.get('budget') or BOSS_ACT_BUDGET)))
+    hp = ('at %s%%' % t['hp']) if t.get('hp') is not None else 'unhurt'
+    return 'the copy of %s reached phase %d of %d (%s) in %d s: %s' % (t.get('name') or 'the act boss', reached, last, hp, t.get('secs', 0), why)
 
 
 def boss_copy_look(s, t):
@@ -8328,6 +8358,9 @@ def boss_copy_verdict(t):
         pts = ', boss passive points %s -> %s' % (t['points0'], t['points'])
     _f, layer = boss_layer_problems(t)
     mech = mech + ('; ' + layer if layer else '')
+    short = boss_act_short(t)   # O981 c: a named act boss copy is fought through every phase, or it is a bug
+    if short:
+        return FAIL, '%s (%s; %s)' % (short, mech, how)
     if t.get('killed'):
         return PASS, 'killed the copy of %s, its loot and kill are the bot\'s own%s (%s; %s)' % (t.get('name') or 'a boss', pts, mech, how)
     if t.get('hp') is not None and t['hp'] < 100:
@@ -8377,7 +8410,8 @@ async def check_boss_copy_walk(io, name, cls, level):
         if ask and isinstance(made.get('boss'), dict) and ask.lower() not in str(made['boss'].get('name') or '').lower():
             return Result(key, name, cls, FAIL, 'asked for %s, the copy is %s' % (ask, made['boss'].get('name')))
         boss_layer_look(made, trace)
-        await boss_copy_play(io, r, trace, BOSS_BUDGET)
+        trace['budget'] = BOSS_ACT_BUDGET if trace.get('layer_seen') else BOSS_BUDGET   # O981 c: an act boss copy to its kill or last phase
+        await boss_copy_play(io, r, trace, trace['budget'])
         trace['faults'].extend(boss_layer_problems(trace)[0])
         status, text = boss_copy_verdict(trace)
         return Result(key, name, cls, status, text, fallbacks)

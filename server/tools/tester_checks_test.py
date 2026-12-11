@@ -6815,7 +6815,7 @@ class BossCopyWorld(LaneWorld):
         shader = int(self.layer_log[-1].split(':')[1]) if self.layer_log else 0
         if self.layer == 'lost' and ph == 2:
             shader = 0
-        return {'phase': ph, 'shader': shader, 'want': wants[ph - 1] if wants else None, 'wants': wants, 'pair': self.pair,
+        return {'phase': ph, 'phases': 3, 'shader': shader, 'want': wants[ph - 1] if wants else None, 'wants': wants, 'pair': self.pair,
                 'log': list(self.layer_log)}
 
     def facts(self):
@@ -6879,10 +6879,10 @@ class BossCopyWorld(LaneWorld):
 
 class BossCopyWalk(unittest.TestCase):
     def setUp(self):
-        self.keep = (TX.BOSS_BUDGET, TX.SOLO_FIGHT_MIN, TX.SOLO_STUCK)
+        self.keep = (TX.BOSS_BUDGET, TX.BOSS_ACT_BUDGET, TX.SOLO_FIGHT_MIN, TX.SOLO_STUCK)
 
     def tearDown(self):
-        TX.BOSS_BUDGET, TX.SOLO_FIGHT_MIN, TX.SOLO_STUCK = self.keep
+        TX.BOSS_BUDGET, TX.BOSS_ACT_BUDGET, TX.SOLO_FIGHT_MIN, TX.SOLO_STUCK = self.keep
         TX.set_boss(None)
 
     def test_o981b_a_boss_by_name(self):
@@ -6921,8 +6921,54 @@ class BossCopyWalk(unittest.TestCase):
 
     def play_act(self, **kw):
         TX.set_boss('caelith')
-        TX.BOSS_BUDGET = 120.0
-        return self.play(act='Caelith', hits=4, **kw)
+        TX.BOSS_ACT_BUDGET = 120.0
+        TX.BOSS_BUDGET = 5.0   # O981 c: an act boss copy is played on its own budget, never the key bosses' one
+        return self.play(act='Caelith', **dict({'hits': 4}, **kw))
+
+    def test_o981c_an_act_boss_short_of_its_last_phase_is_a_bug(self):
+        # the live run of 2026-12-10: Caelith's copy at 57%, layers of phases 1 and 2, the bot dead in 20 s
+        t = {'level': 500, 'steps': 26, 'secs': 20, 'name': 'Caelith', 'hp': 57, 'died': True, 'marks': 1, 'faults': []}
+        for ph, log in ((1, ['1:33']), (2, ['1:33', '2:34'])):
+            TX.boss_layer_look({'layer': {'phase': ph, 'phases': 3, 'shader': 32 + ph, 'want': 32 + ph, 'wants': [33, 34, 35], 'pair': 120,
+                                          'log': log}}, t)
+        st, text = TX.boss_copy_verdict(t)
+        self.assertEqual(st, TX.FAIL, text)
+        self.assertIn('the copy of Caelith reached phase 2 of 3 (at 57%) in 20 s: the bot died', text)
+        self.assertIn('layer: phase 1 shader 33, phase 2 shader 34', text)
+        st, text = TX.boss_copy_verdict(dict(t, died=False, budget=420))
+        self.assertIn('the budget of 420 s ran out', text)
+        st, text = TX.boss_copy_verdict(dict(t, died=False, gone=True))
+        self.assertIn('life ran out', text)
+        # the server's notes name phase 3 although the bot did not look at it: reached
+        TX.boss_layer_look({'layer': {'phase': 2, 'phases': 3, 'shader': 34, 'want': 34, 'wants': [33, 34, 35], 'pair': 120,
+                                      'log': ['1:33', '2:34', '3:35']}}, t)
+        self.assertEqual(TX.boss_copy_verdict(t)[0], TX.PASS)
+        # under the layers' pair the phase count still holds the rule
+        u = {'name': 'Caelith', 'hp': 50, 'secs': 30, 'faults': []}
+        TX.boss_layer_look({'layer': {'phase': 2, 'phases': 3, 'shader': 0, 'want': 0, 'wants': [], 'pair': 119, 'log': []}}, u)
+        self.assertEqual(TX.boss_copy_verdict(u)[0], TX.FAIL)
+        # a one-phase act boss, a key boss: hurt is enough
+        v = {'name': 'Velkara', 'hp': 80, 'faults': []}
+        TX.boss_layer_look({'layer': {'phase': 1, 'phases': 1, 'shader': 29, 'want': 29, 'wants': [29], 'pair': 120, 'log': ['1:29']}}, v)
+        self.assertEqual(TX.boss_copy_verdict(v)[0], TX.PASS)
+        self.assertIsNone(TX.boss_act_short({'name': 'Talath', 'hp': 40}))
+
+    def test_o981c_a_named_act_boss_fought_to_the_last_phase(self):
+        # 2% a look: a 5 s key boss budget would stop in phase 1; the act budget plays it through phase 3
+        r, io = self.play_act(hits=2, kill=False)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('phase 3 shader 35', r.detail)
+        # a budget too short for the last phase: FAIL, not a PASS of a hurt copy
+        TX.BOSS_ACT_BUDGET = 20.0
+        r, _ = self.play(act='Caelith', hits=2, kill=False)
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('reached phase 1 of 3', r.detail)
+        self.assertIn('the budget of 20 s ran out', r.detail)
+        # the bot dies in phase 2
+        TX.BOSS_ACT_BUDGET = 120.0
+        r, _ = self.play(act='Caelith', hits=5, kill=False, die_after=12)
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('the bot died', r.detail)
 
     def test_o981b_caelith_by_name_and_its_three_layers(self):
         r, io = self.play_act()

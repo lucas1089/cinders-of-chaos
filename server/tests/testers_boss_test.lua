@@ -309,7 +309,16 @@ for _, name in ipairs(cfg.actBosses) do
 	check(B.isAct(name) and B.isAct(name:upper()), "isAct: " .. name)
 	for _, k in ipairs(cfg.bosses) do check(k ~= name, "an act boss is not in the default list: " .. name) end
 end
-check(cfg.actHealthShare > cfg.healthShare and cfg.actHealthShare <= 0.3, "config: the act boss share is larger (its phases stay up a few looks)")
+check(cfg.actHealthShare > cfg.healthShare and cfg.actHealthShare <= 1, "config: the act boss share is larger (its phases stay up a few looks)")
+-- O981 c: the copy sized for the median class at level 500 (class_dps_model.py 3389 a second x 0.60 kept by a boss = 2033, uptime 0.85):
+-- Caelith's game health (45868 x level factor 3.96 x H 1.08) x the share falls in 60-120 s, its third phase (67% taken) after 30 s or more
+do
+	local caelith = 45868 * 3.96 * 1.08 * cfg.actHealthShare
+	local kill = caelith / (2033 * 0.85)
+	check(kill >= 60 and kill <= 120 and kill * 0.67 >= 30, "config: Caelith's copy falls in 60-120 s for the median class at 500 (" .. math.floor(kill) .. " s)")
+	check(cfg.lifeSeconds >= 2 * kill, "config: the copy lives twice that (a bot under the median finishes too)")
+end
+check(cfg.actDamageShare > 0 and cfg.actDamageShare <= 0.5, "config: the act boss copy hits its bot softer (actDamageShare)")
 check(not B.isAct("Talath"), "isAct: a key boss is no act boss")
 nm, lv = B.pick(2000)
 eq(nm, "Malgrath, the Drowned Crown", "no name: the default pick keeps the key bosses")
@@ -332,12 +341,32 @@ local cael, whyC = B.testerSpawn(cbot, "caelith")
 check(cael ~= nil and cael.name == "Caelith", "a copy of Caelith by name (" .. tostring(whyC) .. ")")
 eq(cael.maxHealth, math.floor(1000000 * cfg.actHealthShare), "an act boss copy keeps actHealthShare")
 check(B.wasCopy(cael) and B.isCopy(cael), "wasCopy and isCopy")
+-- O981 c: its hits on its own bot are cut to actDamageShare; nobody else's, and no other monster's
+local hasEv = {}
+for _, n in ipairs(cbot.events) do hasEv[n] = true end
+check(hasEv.ChaosTestersBossHurt and hasEv.ChaosTestersBossHurtMana, "the bot gets the hit events of an act boss copy")
+eq(B.hitShare(cbot, cael), cfg.actDamageShare, "hitShare: the copy on its bot")
+eq(B.hitShare(human, cael), 1, "hitShare: the copy on anyone else")
+eq(B.hitShare(cbot, boss), 1, "hitShare: another monster")
+eq(B.hitShare(cbot, nil), 1, "hitShare: no attacker")
+local addOf = setmetatable({id = 99001, getMaster = function() return cael end}, C)
+eq(B.hitShare(cbot, addOf), cfg.actDamageShare, "hitShare: a creature of the copy (its master) counts as the copy")
+local hurt = events.ChaosTestersBossHurt.onHealthChange
+local p1, t1, p2 = hurt(cbot, cael, 2357, COMBAT_PHYSICALDAMAGE, 400, COMBAT_FIREDAMAGE)
+eq(p1, math.floor(2357 * cfg.actDamageShare + 0.5), "the copy's melee hit cut (the live run's 2357)")
+eq(p2, math.floor(400 * cfg.actDamageShare + 0.5), "its second part cut too")
+eq(t1, COMBAT_PHYSICALDAMAGE, "the type kept")
+eq((hurt(cbot, cael, 500, COMBAT_HEALING, 0, 0)), 500, "a heal is no hit")
+eq((hurt(cbot, boss, 900, COMBAT_PHYSICALDAMAGE, 0, 0)), 900, "another monster's hit lands whole")
+eq((events.ChaosTestersBossHurtMana.onManaChange(cbot, cael, 1000, COMBAT_PHYSICALDAMAGE, 0, 0)), math.floor(1000 * cfg.actDamageShare + 0.5),
+	"a hit on the mana shield is cut too")
 cael.outfit = {lookType = 3772, lookShader = 33}
 notes[cael:getId()] = {{phase = 1, id = 33}}
 pr = B.probe(cbot, "caelith")
 eq(pr.next, "Caelith", "probe with a name: next is that boss")
 check(pr.layer and pr.layer.phase == 1 and pr.layer.shader == 33 and pr.layer.want == 33 and pr.layer.pair == 120, "probe: the layer of phase 1")
 eq(table.concat(pr.layer.wants, ","), "33,34,35", "probe: every phase's shader")
+eq(pr.layer.phases, 3, "probe: Caelith's fight has three phases (the last the bot must reach, O981 c)")
 eq(table.concat(pr.layer.log, ","), "1:33", "probe: the notes as phase:id")
 M.fights[cael:getId()] = {st = {phase = 3}}
 eq(M.phaseOf(cael:getId()), 3, "phaseOf: the fight's phase")
