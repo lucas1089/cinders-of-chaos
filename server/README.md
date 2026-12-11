@@ -43847,6 +43847,87 @@ Limits: the NPC talk is our own small one, not the stock shop or travel modules.
 nothing. The quest guards are two spawns of the continent's first band. Roads join hunts that touch the land; a road
 to a walled hunt ends at its rim. Houses and beds as in O855.
 
+## Installing a generated world (new map phase 1) (O963) (`tools/install_world.py`, `tools/ci/check_world_coords.py`)
+
+Owner, 2026-12-11: the whole base map is replaced by a generated world and the database is wiped at beta. Phase 1 part B
+is the install step and the inventory of the positions the configs hold. By default nothing changes: the install keeps
+the base map until a world folder is named.
+
+**Install step `world`** (`install_all.py`, after the item steps, before `monsters` and the spawn steps). It runs only
+with `--world DIR` or the environment variable `CHAOS_WORLD_DIR`; `--only world` without one fails. DIR is the output
+folder of `world_gen.py` (section "World generator (O855)"). The step calls
+`python3 -I server/tools/install_world.py SERVER_DIR --world DIR [--dry-run]`:
+
+- Checks, each a refusal, before anything is written: one manifest with a plain id and its three files; no QA ERROR in
+  the manifest; the map parses with the map write guard's scanner (balanced nodes, no stray bytes, no tile twice); the
+  map's header names `<id>-spawn.xml` and `<id>-house.xml`; both XML files parse; no tile in an instance grid (the
+  GRIDS of `check_world_coords.py`); the map tile audit and the house audit find nothing. The audits read the server's
+  own `data/items/items.otb` and `items.xml` with no known list. A server without an items.otb takes the audits of the
+  manifest instead, with a WARNING; a world written with `--no-audit` is then refused. The id may not be the name of a
+  map the tool did not install: the base map is never overwritten.
+- Copies `<id>.otbm`, `<id>-spawn.xml`, `<id>-house.xml` and `<id>.json` to `data/world/`, the NPC files to `data/npc/`
+  and `data/npc/scripts/`, the quest script to `data/scripts/chaos_world/`. Same bytes there: left alone. Other bytes:
+  moved to the backup first. Each copy goes through a `.tmp` file and its sha256 is checked against the source.
+- `config.lua`: `mapName = "<id>"`. The engine reads the spawn and house file names from the map's header, so this is
+  the only key.
+- The marker `data/world/chaos_world.json`: world id, name, seed, the map's sha256, the files and `previous_map`.
+- Backups: `SERVER_DIR/world-backups/<YYYYmmdd-HHMMSS>/`, the replaced files at their paths. The base map keeps every
+  byte in `data/world`. `install_world.py SERVER_DIR --revert` sets mapName back to `previous_map` and removes the
+  marker; `--status` prints `world=ID map=NAME`.
+- A second run with the same world changes nothing.
+
+Map write guard (O512): the guard proves that a tool which rewrites some tiles of the live map moved no other tile.
+`install_world.py` never rewrites a map in place. The world's map is a new file under its own name, and the base map
+file is not opened for writing. When `<id>.otbm` is already there with other bytes (a new build of the same world),
+every tile may differ by design, so a splice proof has no meaning. The old file goes to the backup instead, the new one
+must parse with the guard's scanner, and the copy must carry the source's sha256.
+
+**Steps that assume the base map.** While the marker names the mapName of `config.lua`, or a run installs a world, these
+steps of `install_all.py` are skipped with a WARNING each (`OLD_MAP_STEPS`). They patch positions, ids or spawn entries
+of the base map, or place content at them: `spawns`, `spawnfields`, `huntroofs`, `towns`, `houses`, `rewardchests`,
+`contentareas`, `apexhunts`, `ownermonsters`, `packmonsters`, `bananamonsters`, `importrooms`, `realmfrontier`,
+`mapfixes`, `deadholes`, `startchest`, `templetidy`, `lavaedges`, `cryptfloors`, `huntgates`, `huntannexes`,
+`waystonetrim`, `questshowcase`, `decorflamesmap`, `xmascheck`, `hubnpcs`, `poi`. `lategame` runs safely: it writes the
+experience stages only and leaves the spawn rows of `late_game_spawns.csv` out. The run ends with one line that counts
+the skipped steps. `placemarks` (it finds roulette levers and crafting tables by action id) and `worldtexts` (it rewrites old names in texts) still run. So do the
+script patches that name base map spots in code (`gnometeleports`, `annihilatorsolo`, `astrodoor`, `bossrooms`,
+`eventrooms`, `dungeonentry`, `dungeonbossgate`, `waystonebosses`): they stay inert on a world that lacks those spots.
+Phase 3 redoes them for the new world.
+
+Placement: the runtime instances (Tower 2000, tutorial 4600, world boss 5000, siege 5100, arena 6000, ascension 7000,
+uber 7600, trials 9000, guild halls 9216, Descent 10000, raids 10400, guild bosses 11264, pocket and pinnacle bosses
+11520, battleground 11264, hideouts 12288, PvP zone 13312, area generator 14336-15359, content blocks 14336-19199 x
+14200-16383, rifts 20480-21503, deep areas 24576-25599) build where the map has no tile. A world must stay out of them.
+`three_realms.json` (origin 2000, 2000) lies on the Tower grid and is refused. The base map's spot (x 30700-34600,
+y 30900-33850) is free once the world replaces it.
+
+**Coordinate inventory** (`tools/ci/check_world_coords.py`). It scans every `.lua`, `.xml`, `.csv` and `.json` under
+`server/data`, the `.csv` and `.json` files of `server/tools` and the area plans under `server/tools/areaplan`, tests
+left out. It reads keyed tables (`{x = N, y = N, z = N}`, JSON `"x": N`), `Position(N, N, N)`, bare triples, XML
+attribute trios (`x`/`y`/`z`, `centerx`, `entryx` ...) and CSV column trios. Only absolute positions count: x and y at
+least 1000, z 0-15. Each gets a class: `grid:NAME` (an instance grid; each GRIDS row names the source line that sets
+it), `base` (the current base map) or `other`.
+
+- No flag: prints the counts per class and passes (CI today).
+- `--write`: `server/data/world_coords_inventory.csv` (`path,line,x,y,z,class`).
+- `--check`: fails when the committed inventory is stale or a grid's source line is gone. Line numbers are not compared:
+  an edit above a position only moves its line. A new, removed or moved coordinate is stale; `--write` refreshes it.
+- `--world DIR` (the manifest's continent rectangles, else the map's tile box) or `--bounds FILE`
+  (`{"boxes": [[x1, y1, x2, y2], ...]}`): fails on every coordinate that is neither in a grid nor inside the world.
+
+At O963: 6,011 coordinates in 169 files. 5,098 are on the base map in 36 files (the list phase 3 redoes: the
+largest are `spawn_density.json`, `chaos_poi.lua`, `spawn_tuning.json`, `hunt_warnings_config.lua`, `dead_holes.csv`,
+`late_game_spawns.csv`, `teleport_fixes.csv`, `hall_hunts.csv`, then `bossspawns_config.lua`, `waystone_tiers_config.lua`,
+`mainquest_config.lua`, `hunt_teleports_config.lua`, `cityportals_config.lua` and others). 907 are in grids, and 6 are
+`other` (numbers that look like positions but are not on any map).
+
+Tests: `tools/install_world_test.py` (synthetic world and server: dry run, copy, config, marker, backups, idempotence, a
+new build, status and revert; refusals for an unknown item, a tile without ground, a teleport to nowhere, a house of
+the XML not on the map, a cut map, a header naming another spawn file, the Tower grid, a QA error, the base map's name,
+no manifest, `--no-audit` and a manifest finding without items.otb; a real `world_gen.py` world when luajit is there;
+`install_all.py` with `--world` and `CHAOS_WORLD_DIR`, the skipped steps and the marker on a later run).
+`tools/ci/check_world_coords_test.py` (the readers, classes, world bounds, line moves, the grid rows, the real scan).
+
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
 Two small tools the map editor runs with New world's Python (mapeditor/README.md "Link hunts, teleport room and
