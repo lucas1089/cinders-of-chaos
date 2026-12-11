@@ -7,7 +7,8 @@
     no outfits.xml line names it; the retired 1559 keeps its "(old)" line;
   - a copy of the constants with the switch on: one line per sex, type 1 the male look and type 0 the female look,
     both named "Archmage"; an outfit without `female` gets the same look for both sexes;
-  - a run on a small base data folder writes the block and a second run changes nothing.
+  - a run on a small base data folder writes the block and a second run changes nothing; the act boss shaders (O981) are in
+    shaders.xml.
 """
 import os
 import re
@@ -98,6 +99,13 @@ def test_install(tmp):
                    'pair 37: %s locked for both sexes' % n)
     else:
         expect(p37 == [] and IO.P37BEGIN not in xml, 'pair 37 off: no lines')
+    # O981: the act boss effect layers join the Chaos shaders block, ids 27-35, after the season pass's
+    boss = IO.campaign_boss_shaders()
+    expect([i for i, _n in boss] == list(range(27, 36)), 'the act boss shaders are ids 27-35: %r' % boss)
+    expect(boss[0] == (27, 'chaos_boss_carnical') and boss[-1] == (35, 'chaos_boss_caelith_p3'), 'first and last boss shader')
+    sx = open(os.path.join(data, 'XML', 'shaders.xml')).read()
+    for i, n in boss:
+        expect('<shader id="%d" name="%s" premium="no" />' % (i, n) in sx, 'shaders.xml names boss shader %d %s' % (i, n))
 
 
 def test_pair72(tmp):

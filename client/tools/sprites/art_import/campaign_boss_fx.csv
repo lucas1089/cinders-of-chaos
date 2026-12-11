@@ -1,0 +1,10 @@
+key,phase,shader,id,element,theme,hue,accent,turn,share
+carnical,1,chaos_boss_carnical,27,own,drip,0.209,bdde37,0.000:1.00,0.0489
+grael,1,chaos_boss_grael,28,own,ember,0.082,995c16,0.000:1.00,0.1331
+velkara,1,chaos_boss_velkara,29,own,void,0.830,c138c6,0.000:1.00,0.0550
+ithrael,1,chaos_boss_ithrael,30,own,ember,0.552,27afec,0.000:1.00,0.0518
+malchior,1,chaos_boss_malchior,31,own,ember,1.000,941b1b,0.000:1.00,0.0171
+thraxas,1,chaos_boss_thraxas,32,own,ember,0.070,f18523,0.000:1.00,0.1241
+caelith,1,chaos_boss_caelith,33,own,ember,0.122,e5c01b,0.000:1.00,0.0778
+caelith,2,chaos_boss_caelith_p2,34,holy,ember,0.122,e5de8a,0.018:0.45,0.0778
+caelith,3,chaos_boss_caelith_p3,35,death,void,0.122,b51be5,-0.342:1.00,0.0778
