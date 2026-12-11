@@ -3839,6 +3839,15 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Choose your familiar."] = "Escolher seu familiar.",
   ["The tutorial, boss rooms and the web shop."] = "O tutorial, as salas de boss e a loja do site.",
   ["Leave Boss Room"] = "Sair da sala do boss",
+  ["Attack players and be attacked by them only when both have PvP on. The change waits 10 seconds."] =
+    "Ataque jogadores e seja atacado por eles só quando os dois estão com o PvP ligado. A mudança espera 10 segundos.",
+  ["Turn PvP On"] = "Ligar PvP",
+  ["Turn PvP Off"] = "Desligar PvP",
+  ["PvP State"] = "Estado do PvP",
+  ["Turn your PvP on after 10 seconds. Not during a fight."] = "Liga o seu PvP depois de 10 segundos. Não durante um combate.",
+  ["Turn your PvP off after 10 seconds. Not during a fight or with a skull."] =
+    "Desliga o seu PvP depois de 10 segundos. Não durante um combate nem com caveira.",
+  ["Is your PvP on or off?"] = "O seu PvP está ligado ou desligado?",
   ["Leave the boss room you are in, out to its exit. Not while you are in a fight."] =
     "Sair da sala do boss em que você está, para a saída dela. Não durante um combate.",
   ["You are not in a boss room."] = "Você não está em uma sala de boss.",
@@ -8808,5 +8817,13 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Wandering Path"] = "Senda Errante",
   ["You left the path."] = "Você deixou a senda.",
   ["You walk alone"] = "Você anda sozinho",
+  -- PvP by choice (O986, game_pvpswitch)
+  ["PvP: ON"] = "PvP: LIGADO",
+  ["PvP: OFF"] = "PvP: DESLIGADO",
+  ["PvP: ON in %ds"] = "PvP liga em %ds",
+  ["PvP: OFF in %ds"] = "PvP desliga em %ds",
+  ["Click to cancel the change. A fight cancels it too."] = "Clique para cancelar a mudança. Uma luta também cancela.",
+  ["Your PvP is on: players with PvP on can attack you. Click to turn it off (10 s, not in a fight or with a skull)."] = "Seu PvP está ligado: jogadores com PvP ligado podem te atacar. Clique para desligar (10 s, fora de luta e sem caveira).",
+  ["Your PvP is off: no player can attack you outside the PvP places (arena, battleground, siege, Scorched Marches, guild wars). Click to turn it on (10 s)."] = "Seu PvP está desligado: nenhum jogador pode te atacar fora dos lugares de PvP (arena, battleground, cerco, Scorched Marches, guerras de guild). Clique para ligar (10 s).",
 }
 return ChaosLocaleStrings['pt-BR']

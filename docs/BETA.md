@@ -149,6 +149,11 @@ hour = LC.hour(),    -- the launch hour; server local time (UTC-3)
   the epoch is the launch (`launch_core.lua` `parts(0)`; none while it is open, then season 1 has no end). Seasons are 8
   weeks, so PvP Season 1 runs 8 weeks from the launch. The epoch must not lie after the launch: before it, the season counts as Season 1, not started. The wipe deletes
   `chaos_pvp_season_done`, so the new server counts from there.
+- **PvP by choice in the beta (O986, owner 2026-12-11).** Outside the PvP places a player attacks or is attacked by a
+  player only when both turned their PvP on (the PvP button at the bottom left, or Info & Services > Services > PvP). The
+  flag starts off, the change waits 10 s and not during a fight. The arena, the battleground, the siege, the Scorched
+  Marches and guild wars keep their own rules. `pvp_optin_config.lua` `enabled = false` brings back the open world of
+  before (PvP for everyone from level 50); decide before the launch whether it stays. server/README.md "PvP by choice (O986)".
 - Infinity Tower seasons (`Chaos.tower` in `chaos_constants.lua`) are their own 30-day cycle, not the realm Season:
   points, milestones and the ranking reset every 30 days and the top 3 get their chests then, while a realm Season
   lasts 13 weeks, has gaps and can be started or ended by hand. The epoch was 1 Jan 2025 (the launch would have been

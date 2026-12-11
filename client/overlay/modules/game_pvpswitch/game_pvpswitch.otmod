@@ -1,0 +1,13 @@
+Module
+  name: game_pvpswitch
+  description: PvP by choice (O986) - the PvP button on the game screen; on / off with a 10 s wait, the state from the server (extended opcode 105)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ pvpswitchview, pvpswitch ]
+  dependencies:
+    - client_chaos_theme
+    - game_interface
+  autoload: true
+  autoload-priority: 1006
+  @onLoad: init()
+  @onUnload: terminate()

@@ -33,6 +33,23 @@ eq(M.fallbackText({ title = 'Administrator', guild = 'Omar' }), 'Administrator\n
 eq(M.fallbackText({ guild = 'Omar' }), '{Omar}', 'fallback guild')
 eq(M.fallbackText({}), '', 'fallback none')
 
+-- O986: the 6th field "p" (PvP on): the name in red, [PvP] on the title line; an old 5-field line has none
+local pv = M.parse('9|Riftwalker|e8c15a|Omar||p\n10||||default|p\n11||||default|x')
+eq(#pv, 3, 'three plates with a 6th field')
+eq(pv[1].pvp, true, 'pvp on')
+eq(pv[3].pvp, nil, 'an unknown 6th field is no mark')
+eq(l[1].pvp, nil, 'a 5-field plate has no mark')
+eq(M.titleText(pv[1]), '[PvP] Riftwalker', 'mark before the title')
+eq(M.titleColor(pv[1]), '#e8c15a', 'the title keeps its colour')
+eq(M.titleText(pv[2]), '[PvP]', 'the mark alone')
+eq(M.titleColor(pv[2]), M.PVP_COLOR, 'the mark alone in red')
+eq(M.nameColor(pv[1]), M.PVP_COLOR, 'red name')
+eq(M.nameColor(l[1]), M.NAME_COLOR, 'gold name')
+eq(M.nameColor(nil), M.NAME_COLOR, 'no plate')
+eq(M.titleText(l[1]), 'Administrator', 'no mark without pvp')
+eq(M.titleText(nil), '', 'no plate no title')
+eq(M.fallbackText({ title = 'X', guild = 'G', pvp = true }), '[PvP] X\n{G}', 'fallback with the mark')
+
 eq(M.needsQuery(nil, 100, false), true, 'unknown')
 eq(M.needsQuery(nil, 100, true), false, 'already asked')
 eq(M.needsQuery({ at = 90 }, 100, false), false, 'cached')
