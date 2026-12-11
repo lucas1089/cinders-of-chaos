@@ -456,6 +456,21 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     f1 = WC_.world_faults(ft, fw, fs, {7})
     ok(len(new_) == 28 and len(painted_) == 18 and not any(v[0] for v in f1.values()),
        'sealed with rock, the smaller floor repainted: %d %d %s' % (len(new_), len(painted_), f1))
+    # O976: a water tile beside land with no shore piece, a statue the client draws without its head, the land ending
+    # in the black inside its continent; the shores laid by WCN.lay_shores, the statue swapped by WCN.LAYERED_SWAP
+    wcfg = WG.audit_cfg(116)
+    _sh, wtake, _every = WCN.shore_sets(wcfg)
+    ft[(2, 2, 7)]['ground'] = min(wtake)
+    fw.discard((2, 2, 7))
+    ft[(4, 4, 7)]['items'].append((1452, {}))
+    f2 = WC_.world_faults(ft, fw, fs, {7}, rects=[((-1, -1, 6, 6), 7)])
+    ok(f2['no_shore'][0] == 1 and f2['cut_decor'][0] == 1 and f2['land_black'][0] == 28,
+       'the fault check sees a bare shore, a two-layer statue and land against the black: %s' % f2)
+    shored_ = WCN.lay_shores(ft, {7}, wcfg)
+    ft[(4, 4, 7)]['items'] = [(WCN.LAYERED_SWAP.get(i, i), a) for i, a in ft[(4, 4, 7)]['items']]
+    f3 = WC_.world_faults(ft, fw, fs, {7}, rects=[((0, 0, 5, 5), 7)])
+    ok(shored_ == 1 and len(ft[(2, 2, 7)]['items']) == 1 and not any(v[0] for v in f3.values()),
+       'the shore laid (an in-piece all round), the statue swapped: %d %s %s' % (shored_, ft[(2, 2, 7)]['items'], f3))
     order = [z['id'] for c in CAMPAIGN['campaign']['continents'] for a in c['acts'] for z in a['zones']]
     ok([z['id'] for z in cam['zones']] == order, 'the zones in the order of the spec')
     ok([a['id'] for a in cam['acts']] == ['prologo', 'ato1', 'ato5'], 'the acts in order')

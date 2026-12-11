@@ -44422,7 +44422,29 @@ Owner 2026-12-11: the campaign maps bigger, less square, more open, fewer corrid
 
 **Tests.** `campaign_audit.py --check` on the example, `campaign_audit_test.py`, `world_gen_test.py` (no gate, the entries and their signs, no map fault, the fault check on a small synthetic floor), `install_world_test.py` (entries), `world_places_test.py` (`entry.<act>`), `campaign_test.lua` (open by default, the sealed rule with `sealed = true`, entries), `campaign_engine_test.lua` (the sign text, a new player passes when open).
 
-**Not done.** Rendered offline only, never walked in game. The roads between areas still run mostly straight. The cut-off statue of one crop was not found again on the renders. Decoration still follows each zone plan's density; the land between them keeps its groves and sprinkles (`SPRINKLE` 0.10, `SCATTER` 0.20), no biome kit of its own. On the Earth the sea still ends in steps against the black at the edge of the continent, and the coast has no shore pieces (water has no edge rule); the faults count walkable floors only.
+**Not done.** Rendered offline only, never walked in game. The straight roads, the cut-off statue, the land with no biome kit of its own and the Earth's sea against the black were taken up by O976 (next section).
+
+## Campaign coasts, roads and land decoration (O976) (`tools/world_continent.py`, `tools/world_campaign.py`, `tools/world_gen.py`)
+
+Coordinator task 2026-12-11: the campaign world fixes left after O974.
+
+**Coasts.** The sea round a continent is 4-9 tiles wide by two noises, a slow one and a quick one (`SEA`), then closed and opened by a disk of 2 (`SEA_ROUND`): its outer edge wanders, with no long straight run of steps. It stays two tiles inside the continent's grid. The middle of a long land band between two areas lay past the labels' reach, so the sea stopped there and the land met the black; `spread_labels` gives such sea tiles the label of the land beside them. Every water tile that meets land, the sea's coast included, takes the sand shore pieces of the O739 rule (`lay_shores`, a port of `A.shorePieces`; a bridge counts as water, as in the planner), as the last step of `mend_world`. On the example: 59,571 shore tiles (160 before), no water tile beside land without its shore (42,425 before), no Earth land tile against the black (103 before).
+
+**Mountain.** The mountain ground 919 draws one tile up and left: the tile south-east of it draws its square. Round a dungeon's frame and walls nothing did, and a black row ran above every wall (O974's hill made it show). `cover_mountain` gives every such tile the mountain's edge pieces (the gravel of its rule) by its 8 neighbours. The planner's red rock 101 inside a dungeon's box takes the hill's mountain too (`HILL_ROCK`), so the rock round a dungeon is one rock, not a red square cut against the grey.
+
+**Roads.** A road step costs up to 7 more where a bend noise is high (`ROAD_BEND`), and a road of 24 tiles or more passes a point off its straight line by 18-34 % of its length (`ROAD_SWING`). Its width runs 1-3 tiles by a slow wave across its heading (`ROAD_WIDTH`; 2 everywhere before). The road family's edge pieces are laid as before (mud on the Earth, the kit's gold path with its lip on the Sky).
+
+**Land decoration.** `dress_land` dresses the land between the zones with the decoration of the nearest zone, the zones of the same act first (`dress_kit`: the walkable and the blocking pieces the zone plan laid, seen at least twice, never a building, a chest, a teleport, a sign or an item with attributes). Walkable pieces on 6-20 % of the open land and lone blockers on 1.5-6 % (`DRESS_WALK`, `DRESS_BLOCK`), by the zone's own density. A blocker stands only where all 8 neighbours are walkable and never beside a road, so the land stays joined. The same piece never stands twice within 3 tiles (`DRESS_SAME`). A zone with fewer than 4 pieces borrows the theme's land kit. Dark biomes (Hell, caves and dungeons) get a light in every cell of 11 tiles (`DRESS_LIGHT`, the zone's own lights, else `LIGHT_FALLBACK`). The O974 sprinkles and scatter are off (`SPRINKLE`, `SCATTER` 0).
+
+**Cut statue.** The owner's crop showed a statue on a checker floor cut off and see-through: the gargoyle statues 1452-1455 are drawn in two layers and the client draws only the first, so their heads and wings did not show. They are swapped for the one-layer statues 1450 and 1444 at the end of the build (`LAYERED_SWAP`). Pair 118 has no missing sprite and no unknown id on the example.
+
+**Map faults.** `world_faults` counts four more kinds, each a QA error in CI: `no_shore` (a water tile beside land without its shore), `land_black` (a tile of the land, ridge or hill inside a continent next to no tile, with no floor below showing), `cut_decor` (a two-layer statue of `LAYERED_SWAP`), `mountain_cut` (a mountain tile whose south-east neighbour draws nothing of it). `no_piece` also counts a floor next to lava or the void whose edge pieces are missing. All are 0 on the example.
+
+**Speed.** Build 5.4 min with a warm cache on 3 jobs (6.1 min cold before), `campaign_audit.py --check` 4.8 min with a warm cache.
+
+**Tests.** `world_gen_test.py` (the new kinds on the small synthetic floor: a bare shore, a two-layer statue, land against the black, then the shore laid and the statue swapped), `campaign_audit.py --check` on the example, `campaign_audit_test.py`, `install_world_test.py`, `world_places_test.py`, `campaign_test.lua`, `campaign_engine_test.lua`.
+
+**Not done.** Rendered offline only, never walked in game. A few corners where a dungeon wall meets the mountain's gravel keep a small black triangle. The coast is the planner's sand shore everywhere: no rocky or earthen coast. The light rule is a fixed grid, not by the zone's real light radius.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 

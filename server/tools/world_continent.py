@@ -48,6 +48,8 @@ SPREAD_NOISE = 1.0          # and this much noise (radians): branches to all sid
 OPEN_REACH = (14, 30)       # land this far round an area, the edge wandering by two noises (O972: 18-30)
 CLOSE = 30                  # and every gap between two areas of a grid narrower than twice this filled (a closing)
 COAST_WATER = 4             # then this band of water / lava (the void on the Sky)
+SEA = (4, 9)                # O976: the sea wanders 4-9 tiles wide by noise, its outer edge rounded (no steps)
+SEA_ROUND = 2               # the sea mask is opened and closed by a disk this wide: an organic outer edge
 RIDGE = 2                   # a land tile within this of another act's land is ridge (both sides: about 5 tiles)
 MARGIN = OPEN_REACH[1] + COAST_WATER + 4
 CONT_SEP = 2 * (OPEN_REACH[1] + COAST_WATER) + 10   # two continents' areas (not the shared link area) this far apart
@@ -60,8 +62,8 @@ LAND_SPAWN_GAP = 7
 PZ_KEEP = 12                # no land spawn this near a protection zone tile
 ROAD_KEEP = 2               # nor this near a road or a gate passage
 GROVES = 0.62               # noise over this: a grove of the theme's blockers
-SPRINKLE = 0.10             # share of open land with a walkable sprinkle (O974: 0.05 left bare fields)
-SCATTER = 0.20              # share of the scatter lattice (a fifth of the land, never two side by side) with a lone blocker
+SPRINKLE = 0.0              # share of open land with a walkable sprinkle (O974 0.10; O976: dress_land, the zone's kit)
+SCATTER = 0.0               # share of the scatter lattice with a lone blocker (O974 0.20; O976: dress_land)
 SIDE_PATHS = (12, 36)       # length of a side path off a road (it ends in the land)
 LAND_KIT = {
     'earth': (('boulders', 'bushes', 'thorn_bushes', 'dead_trees', 'ferns'), ('grass_tufts', 'flowers', 'pebbles')),
@@ -69,6 +71,10 @@ LAND_KIT = {
     'hell': (('rock_spikes', 'red_stalagmites', 'ruddy_rocks', 'sulphur_stones', 'bone_heap'),
              ('ashes', 'debris_red', 'sulphur_small', 'small_bones')),
 }
+# O976: the gargoyle statues are drawn in two layers and the client draws an item's first layer only: the head and
+# the wings (a fifth of the picture, measured on pair 118) were missing, the cut-off statue of the owner's crop. The
+# campaign world puts a one-layer statue of the same size in their place (world_faults `cut_decor` counts any left)
+LAYERED_SWAP = {1452: 1450, 1453: 1444, 1454: 1450, 1455: 1444}
 STAIR_LIKE = {1514, 3766, 3792}   # pillar pieces drawn as a diagonal flight: they read as stairs in a grove (O974)
 PASS_HALF = 2               # an act passage is 2 x PASS_HALF + 1 tiles wide across the ridge (O974: open, no gate)
 PASS_CLEAR = 4              # no grove tree this near either end of an act passage (O974)
@@ -370,6 +376,26 @@ def disk(mask, r):
     return edt(mask, int(math.ceil(r))) <= r
 
 
+def spread_labels(cur, want, steps):
+    """O976: the labels (>= 0) of cur grown step by step (8 neighbours) into the unlabelled cells of want"""
+    import numpy as np
+    cur = cur.copy()
+    H, W = cur.shape
+    for _ in range(steps):
+        need = want & (cur < 0)
+        if not need.any():
+            break
+        new = cur.copy()
+        for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+            sh = np.full_like(cur, -1)
+            sh[max(0, dy):H + min(0, dy), max(0, dx):W + min(0, dx)] = \
+                cur[max(0, -dy):H + min(0, -dy), max(0, -dx):W + min(0, -dx)]
+            m = need & (new < 0) & (sh >= 0)
+            new[m] = sh[m]
+        cur = new
+    return cur
+
+
 def dilate(mask, r):
     out = mask.copy()
     for _ in range(r):
@@ -439,6 +465,7 @@ def land_sources(areas, ai_list, z0, cfg):
     return out
 
 
+HILL_ROCK = 101             # the planner's rock (areaplan_build.lua): inside a dungeon's box it takes the hill (O976)
 HILL = (3, 9)               # a dungeon's hill: rock this far round its tiles, the reach wandering by noise (O974)
 BRIDGE = (9, 15)            # land joins an area to the one it grew from: a band this wide (half width, by noise)
 
@@ -478,7 +505,7 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
                 lab[y - y1, x - x1] = act_index[act_id]
     occ = lab >= 0
     grid.kind[occ] = 1
-    cap = max(OPEN_REACH[1], CLOSE) + COAST_WATER + 1
+    cap = max(max(OPEN_REACH[1], CLOSE) + COAST_WATER + 1, MARGIN - 1)
     dist = np.where(occ, 0, cap + 1).astype(np.int16)
     cur = lab.copy()
     shifts = ((0, 1), (1, 0), (0, -1), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1))
@@ -536,7 +563,22 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
     land = (dist > 0) & ((dist <= reach) | closed | (band >= 0)) & ~has & ~inside
     # a pocket the land closes round (an opened rim or outline far from every tile left) is land too, never a hole
     land |= enclosed(~(land | occ | has | inside))
-    coast = disk(land | occ, COAST_WATER) & ~land & ~occ & ~has & ~inside & (cur >= 0)
+    # O976: the sea is 4-9 tiles wide by a noise round the land, rounded by an opening and a closing: an organic
+    # outer edge, no steps into the black. It stays two tiles inside the grid; the middle of a long land band can lie
+    # past the BFS reach of the labels, so the sea there takes the label of the land beside it
+    shore_d = edt(land | occ, SEA[1] + SEA_ROUND + 1)
+    ns_ = noise_field(WG.sub_seed(seed, 'sea-%d' % grid.ci), xs, ys, 1.3)
+    nr_ = noise_field(WG.sub_seed(seed, 'sea-rough-%d' % grid.ci), xs, ys, 4.0)   # quick: no long straight runs
+    sea_w = SEA[0] + (SEA[1] - SEA[0]) * np.clip(0.5 + 0.6 * ns_ + 0.4 * nr_, 0.0, 1.0)
+    inner = np.zeros((H, W), dtype=bool)
+    inner[2:H - 2, 2:W - 2] = True
+    sea = (shore_d <= sea_w) & inner
+    sea = ~disk(~disk(sea, SEA_ROUND), SEA_ROUND)            # closing: no notch
+    sea = disk(~disk(~sea, SEA_ROUND), SEA_ROUND)            # opening: no spike
+    sea |= disk(land | occ, COAST_WATER)                     # never thinner than the old coast
+    sea &= inner
+    cur = spread_labels(cur, sea & ~land & ~occ & ~has & ~inside, SEA[1] + SEA_ROUND + 2)
+    coast = sea & ~land & ~occ & ~has & ~inside & (cur >= 0)
     # the ridge: land near the land (or an area) of another act
     labels = sorted(set(int(v) for v in np.unique(cur[land | occ]) if v >= 0))
     cover = np.zeros((H, W), dtype=np.int8)
@@ -654,6 +696,19 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
             if t is not None and (x, y, z0) not in walk and (x, y) not in cells:
                 t['items'] = t['items'] + [(i, {}) for i in names]
     grid.hill = hill
+    # O976: the planner's rock inside a dungeon's box on the surface (the red earth between its rooms) is the hill too:
+    # before, the hill's mountain met it with a plain stepped cut round the rooms
+    n_rock = 0
+    if hill_ground is not None:
+        for ai, _act_id in grid_areas:
+            if outdoor(areas[ai]) or areas[ai]['kind'] != 'zone':
+                continue
+            res = areas[ai]['res']
+            for k in list(res['tiles']) + list(res['frame']):
+                t = tiles.get(k)
+                if k[2] == z0 and t is not None and t.get('ground') == HILL_ROCK and not t['items'] and k not in walk:
+                    t['ground'] = hill_ground
+                    n_rock += 1
     if sea is not None:
         yy, xx = np.nonzero(coast)
         for r_, c_ in zip(yy.tolist(), xx.tolist()):
@@ -663,7 +718,125 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
             soft.add(k)
             n_coast += 1
     grid.ridge_ground = ridge_ground
-    return dict(land=n_land, ridge=n_ridge, coast=n_coast, hill=n_hill)
+    return dict(land=n_land, ridge=n_ridge, coast=n_coast, hill=n_hill, rock=n_rock)
+
+
+def shore_names(n, e, s, w, ne, nw, se, sw):
+    """the shore piece names of one water tile from which of its 8 neighbours are land: areagen_core.lua
+    A.shorePieces (O739) in Python (O976)"""
+    k = int(n) + int(e) + int(s) + int(w)
+    name = None
+    if k == 4:
+        name = 'in_nsew'
+    elif k == 3:
+        name = 'in_nse' if not w else 'in_new' if not s else 'in_nsw' if not e else 'in_sew'
+    elif k == 2:
+        name = 'in_ns' if (n and s) else 'in_ew' if (e and w) else 'in_' + ('n' if n else 's') + ('e' if e else 'w')
+    elif k == 1:
+        name = 'n' if n else 'e' if e else 's' if s else 'w'
+    out = [name] if name else []
+    if ne and not n and not e:
+        out.append('ne')
+    if nw and not n and not w:
+        out.append('nw')
+    if se and not s and not e:
+        out.append('se')
+    if sw and not s and not w:
+        out.append('sw')
+    return out
+
+
+def shore_sets(cfg):
+    """-> (shore {name: id}, the water grounds that take a shore (deep, ford), every water ground (bridge too))"""
+    W = cfg.get('water') or {}
+    fams = W.get('families') or {}
+    shore = {k: v for k, v in (W.get('shore') or {}).items() if isinstance(v, int)}
+    take, every = set(), set()
+    for name, d in fams.items():
+        ids = {row[0] for row in d.get('grounds', []) if isinstance(row[0], int)}
+        every |= ids
+        if name != (W.get('fams') or {}).get('bridge', 'water_bridge'):
+            take |= ids
+    return shore, take, every
+
+
+def shore_want(tiles, k, every, shore):
+    """the shore ids a water tile k should carry (its land neighbours: a tile whose ground is no water)"""
+    def land(dx, dy):
+        t = tiles.get((k[0] + dx, k[1] + dy, k[2]))
+        return t is not None and bool(t.get('ground')) and t['ground'] not in every
+    names = shore_names(land(0, -1), land(1, 0), land(0, 1), land(-1, 0), land(1, -1), land(-1, -1), land(1, 1),
+                        land(-1, 1))
+    return [shore[n] for n in names if n in shore]
+
+
+def lay_shores(tiles, floors, cfg):
+    """O976: the sand shore pieces of the O739 rule on every water tile (deep or ford) of the given floors that meets
+    land, the coast of the sea included (before, the sea met the land with a plain cut) -> water tiles changed"""
+    shore, take, every = shore_sets(cfg)
+    if not shore:
+        return 0
+    ids = set(shore.values())
+    n = 0
+    for k in sorted(tiles):
+        if k[2] not in floors:
+            continue
+        t = tiles[k]
+        if t.get('ground') not in take:
+            continue
+        want = shore_want(tiles, k, every, shore)
+        have = [i for i, _a in t['items'] if i in ids]
+        if have == want:
+            continue
+        t['items'] = [(i, {}) for i in want] + [it for it in t['items'] if it[0] not in ids]
+        n += 1
+    return n
+
+
+MOUNTAIN = 919   # O976: the mountain ground draws one tile up and left: its south-east neighbour draws its square
+
+
+def mountain_edge(surf):
+    """the edge pieces of the mountain (the gravel of its rule) {name: id}"""
+    rule = surf.rules.get(surf.fam.get(MOUNTAIN)) or {}
+    return surf.pieces.get(rule.get('*')) or {}
+
+
+def mountain_cut(tiles, k, edge_ids):
+    """True when the mountain tile k shows the black: the tile south-east of it is no mountain and carries no mountain
+    edge piece (the piece draws the mountain's corner up and left of it, as the mountain does)"""
+    t = tiles.get((k[0] + 1, k[1] + 1, k[2]))
+    if t is None:
+        return True
+    return t.get('ground') != MOUNTAIN and not any(i in edge_ids for i, _a in t['items'])
+
+
+def cover_mountain(surf, tiles, floors):
+    """O976: the mountain round a dungeon's frame and its walls (the hill, O974) showed a black row above every wall:
+    the frame tiles take no border, so nothing drew the mountain's square. Every tile south-east of a mountain tile
+    that draws nothing there takes the mountain's edge pieces by its 8 neighbours (the border rule) -> tiles changed"""
+    import map_tile_rules as MR
+    ps = mountain_edge(surf)
+    if not ps:
+        return 0
+    eids = set(ps.values())
+    todo = set()
+    for k, t in tiles.items():
+        if k[2] in floors and t.get('ground') == MOUNTAIN and mountain_cut(tiles, k, eids):
+            q = (k[0] + 1, k[1] + 1, k[2])
+            if q in tiles:
+                todo.add(q)
+
+    def mt(q, dx, dy):
+        return (tiles.get((q[0] + dx, q[1] + dy, q[2])) or {}).get('ground') == MOUNTAIN
+    for q in sorted(todo):
+        t = tiles[q]
+        names = MR.border_pieces(mt(q, 0, -1), mt(q, 1, 0), mt(q, 0, 1), mt(q, -1, 0), mt(q, 1, -1), mt(q, -1, -1),
+                                 mt(q, 1, 1), mt(q, -1, 1))
+        have = {i for i, _a in t['items']}
+        add = [ps[n] for n in names if n in ps and ps[n] not in have]
+        t['items'] = [(i, {}) for i in add] + t['items']
+    return len(todo)
 
 
 def sky_void_ground(fam):
@@ -1174,8 +1347,26 @@ def act_passage(tiles, walk, owner, grid, a_idx, b_idx, near, land_ai, land_b=No
 
 
 # ================================================================================================= roads
-def road_way(walk, grid, a, b, act_idx, road, limit=2400):
-    """A* over the act's open land (4-way) from a to b; road tiles cost less (roads merge) -> [tiles] or None"""
+ROAD_BEND = 7.0             # a road step costs up to this much more where the bend noise is high: roads curve (O976)
+ROAD_SWING = (0.18, 0.34)   # a long road passes a point off its straight line by this share of its length (O976)
+ROAD_SWING_MIN = 24         # roads this long or longer swing
+ROAD_WIDTH = (1, 3)         # a road is 1-3 tiles wide along its length, by a slow wave (O976; O972: 2 everywhere)
+
+
+def road_noise(grid, seed):
+    """the bend field of one grid (0..1): a road avoids its high ground, so it winds between them (O976)"""
+    import numpy as np
+    f = getattr(grid, 'bend', None)
+    if f is None:
+        xs, ys = np.arange(grid.x1, grid.x1 + grid.W), np.arange(grid.y1, grid.y1 + grid.H)
+        f = np.clip(0.5 + 0.5 * noise_field(WG.sub_seed(seed, 'road-bend-%d' % grid.ci), xs, ys, 1.8), 0.0, 1.0)
+        grid.bend = f
+    return f
+
+
+def road_way(walk, grid, a, b, act_idx, road, limit=2400, bend=None):
+    """A* over the act's open land (4-way) from a to b; road tiles cost less (roads merge); with `bend` (a field of
+    road_noise) a step costs more on its high ground, so the road winds (O976) -> [tiles] or None"""
     z0 = a[2]
     ok_kind = (2, 5)
     grove = getattr(grid, 'grove', ())
@@ -1208,6 +1399,8 @@ def road_way(walk, grid, a, b, act_idx, road, limit=2400):
                             or grid.label_at(nb[0], nb[1]) not in (act_idx, -1)):
                 continue
             c = d + (1 if nb in road else 8 if tree else 3)
+            if bend is not None and nb not in road and grid.inside(nb[0], nb[1]):
+                c += bend[nb[1] - grid.y1, nb[0] - grid.x1] * ROAD_BEND
             if c < dist.get(nb, 1 << 30):
                 dist[nb] = c
                 prev[nb] = t
@@ -1215,32 +1408,89 @@ def road_way(walk, grid, a, b, act_idx, road, limit=2400):
     return None
 
 
-def lay_roads(surf, tiles, walk, grid, act_idx, nodes, grounds, rng, sides):
+def lay_roads(surf, tiles, walk, grid, act_idx, nodes, grounds, rng, sides, seed=None):
     """roads of one act on its land: the shortest tree over the nodes (openings, gate ends), then `sides` side paths
-    that end in the land -> dict(tiles, roads, sides)"""
+    that end in the land -> dict(tiles, roads, sides). With a seed (O976) the roads bend: a long one passes a point off
+    its straight line, the steps avoid the high ground of a noise field, and the width wanders 1-3 tiles"""
     road = set()
     nodes = sorted(set(nodes))
     if len(nodes) < 2:
         return dict(tiles=0, roads=0, sides=0, road=road)
+    bend = road_noise(grid, seed) if seed is not None else None
     joined = [nodes[0]]
     rest = nodes[1:]
     roads = 0
+    spine = []
+
+    def ok_land(k):
+        return k in walk and grid.kind_at(k[0], k[1]) == 2 and grid.label_at(k[0], k[1]) == act_idx
+
+    def swing_point(u, v):
+        """a land tile off the line u - v by a share of its length, or None"""
+        dx, dy = v[0] - u[0], v[1] - u[1]
+        n = math.hypot(dx, dy)
+        if n < ROAD_SWING_MIN:
+            return None
+        px, py = -dy / n, dx / n
+        side = 1 if rng.random() < 0.5 else -1
+        for share in (rng.uniform(*ROAD_SWING), ROAD_SWING[0], ROAD_SWING[0] / 2):
+            t = rng.uniform(0.35, 0.65)
+            for sgn in (side, -side):
+                mx = int(round(u[0] + dx * t + px * n * share * sgn))
+                my = int(round(u[1] + dy * t + py * n * share * sgn))
+                for r in range(0, 4):
+                    for ox in range(-r, r + 1):
+                        for oy in (-r, r) if abs(ox) != r else range(-r, r + 1):
+                            k = (mx + ox, my + oy, u[2])
+                            if ok_land(k):
+                                return k
+        return None
     while rest:
         best = min(((u, v) for u in joined for v in rest),
                    key=lambda uv: (abs(uv[0][0] - uv[1][0]) + abs(uv[0][1] - uv[1][1]), uv))
         rest.remove(best[1])
         joined.append(best[1])
-        way = road_way(walk, grid, best[0], best[1], act_idx, road)
+        way = None
+        if bend is not None:
+            m = swing_point(best[0], best[1])
+            if m is not None:
+                w1 = road_way(walk, grid, best[0], m, act_idx, road, bend=bend)
+                w2 = road_way(walk, grid, m, best[1], act_idx, road, bend=bend) if w1 else None
+                if w1 and w2:
+                    way = w1 + w2[1:]
+            if way is None:
+                way = road_way(walk, grid, best[0], best[1], act_idx, road, bend=bend)
+        if not way:
+            way = road_way(walk, grid, best[0], best[1], act_idx, road)
         if not way:
             continue
         roads += 1
-        for i, k in enumerate(way):
-            road.add(k)
-            if i + 1 < len(way):
-                n = way[i + 1]
-                s2 = (k[0] + (1 if n[0] == k[0] else 0), k[1] + (1 if n[1] == k[1] else 0), k[2])
-                if s2 in walk and grid.kind_at(s2[0], s2[1]) == 2 and grid.label_at(s2[0], s2[1]) == act_idx:
-                    road.add(s2)
+        spine.append(way)
+        if bend is None:
+            for i, k in enumerate(way):
+                road.add(k)
+                if i + 1 < len(way):
+                    n = way[i + 1]
+                    s2 = (k[0] + (1 if n[0] == k[0] else 0), k[1] + (1 if n[1] == k[1] else 0), k[2])
+                    if s2 in walk and grid.kind_at(s2[0], s2[1]) == 2 and grid.label_at(s2[0], s2[1]) == act_idx:
+                        road.add(s2)
+        else:
+            ph, fr = rng.random() * 6.283, 0.06 + rng.random() * 0.08
+            for i, k in enumerate(way):
+                road.add(k)
+                a_ = way[max(0, i - 2)]
+                b_ = way[min(len(way) - 1, i + 2)]
+                vx, vy = b_[0] - a_[0], b_[1] - a_[1]
+                # across the walk: the other axis of the local heading (both when it runs diagonal)
+                across = [(0, 1)] if abs(vx) > abs(vy) else [(1, 0)] if abs(vy) > abs(vx) else [(1, 0), (0, 1)]
+                w = int(round(2 + math.sin(i * fr + ph) * 1.2))
+                w = max(ROAD_WIDTH[0], min(ROAD_WIDTH[1], w))
+                offs = {1: (), 2: (1,), 3: (-1, 1)}[w]
+                for ax, ay in across:
+                    for o in offs:
+                        s2 = (k[0] + ax * o, k[1] + ay * o, k[2])
+                        if ok_land(s2):
+                            road.add(s2)
     done_sides = 0
     trunk = sorted(road)
     for _s in range(sides):
@@ -1271,6 +1521,200 @@ def lay_roads(surf, tiles, walk, grid, act_idx, nodes, grounds, rng, sides):
         if grid.kind_at(k[0], k[1]) == 2:
             surf.carve(k, grounds)
     return dict(tiles=len(road), roads=roads, sides=done_sides, road=road)
+
+
+# ================================================================================================= dressing
+DRESS_WALK = (0.06, 0.20)   # O976: share of open land tiles with a walkable piece of the nearest zone's decoration
+DRESS_BLOCK = (0.015, 0.06) # and with a lone blocking piece (rocks, plants, props), never two side by side
+DRESS_LIGHT = 11            # dark biomes: a light piece at least in every cell of this many tiles a side
+DRESS_SAME = 3              # never the same piece twice this near (Chebyshev): no repeated single prop
+DRESS_MIN_IDS = 4           # a zone with fewer distinct pieces than this borrows the theme's land kit
+DARK_THEMES = ('hell',)
+DARK_KINDS = ('cave', 'dungeon')
+LIGHT_FALLBACK = {'hell': ('coal_basin', 'lava_holes'), 'sky': ('big_coal_basin',), 'earth': ('coal_basin',)}
+
+
+def dress_kit(area, z0, exclude, surf_fam):
+    """the decoration a zone itself carries on its surface floor, as weights: walkable pieces on its walkable tiles
+    and blocking ones on the tiles beside them, items with attributes, walls, borders, grounds and one-offs left out
+    -> dict(walk {id: n}, block {id: n}, rate_walk, rate_block)"""
+    res = area['res']
+    walk = res['walk']
+    pz = res.get('pz') or set()
+    skip = set()
+    for r in res.get('buildings') or ():
+        skip.update(r['foot'])
+        skip.update(r.get('outside') or ())
+    for key in ('chests', 'teleports', 'links'):
+        for c in res.get(key) or ():
+            at = c.get('at') if isinstance(c, dict) else None
+            if at:
+                skip.add(tuple(at[:3]))
+    wc, bc = {}, {}
+    nw = 0
+    for k, t in res['tiles'].items():
+        if k[2] != z0 or k in skip or k in pz:
+            continue
+        on = k in walk
+        if on:
+            nw += 1
+        elif not any((k[0] + dx, k[1] + dy, k[2]) in walk for dx, dy in D4):
+            continue
+        for i, a in t['items']:
+            if a or i in exclude or i in surf_fam:
+                continue
+            c = wc if on else bc
+            c[i] = c.get(i, 0) + 1
+    wc = {i: n for i, n in wc.items() if n >= 2}
+    bc = {i: n for i, n in bc.items() if n >= 2}
+    nw = max(nw, 1)
+    return dict(walk=wc, block=bc, rate_walk=sum(wc.values()) / float(nw), rate_block=sum(bc.values()) / float(nw))
+
+
+def _weighted(rng, counts, avoid):
+    ids = sorted(i for i in counts if i not in avoid)
+    if not ids:
+        return None
+    tot = sum(counts[i] for i in ids)
+    r = rng.random() * tot
+    for i in ids:
+        r -= counts[i]
+        if r <= 0:
+            return i
+    return ids[-1]
+
+
+def dress_land(tiles, walk, grid, areas, act_zones, theme, seed, exclude, surf_fam, keep, road):
+    """O976: the land between the zones takes the decoration kit of its nearest zone (same act first) at that zone's
+    density: walkable pieces, lone blocking pieces that never touch another blocker (the land stays joined), a light in
+    every DRESS_LIGHT cell of a dark biome; never the same piece twice within DRESS_SAME tiles.
+    act_zones {act index: [(area index, dark)]} -> dict(walk, block, light)"""
+    import area_plan_decor as D
+    z0 = grid.z
+    groups = D.kits()['groups']
+    lights = {i for g in groups.values() if g.get('light') for i in g['ids']}
+    blk, spr = LAND_KIT.get(theme, LAND_KIT['earth'])
+    theme_block = {i: 2 for g in blk if g in groups for i in groups[g]['ids'] if i not in STAIR_LIKE}
+    theme_walk = {i: 2 for g in spr if g in groups for i in groups[g]['ids']}
+    fall_light = [i for g in LIGHT_FALLBACK.get(theme, ()) if g in groups for i in groups[g]['ids']]
+    kits = {}
+    for L, zs in act_zones.items():
+        for ai, dark in zs:
+            if ai in kits:
+                continue
+            kit = dress_kit(areas[ai], z0, exclude, surf_fam)
+            if len(kit['walk']) < DRESS_MIN_IDS:
+                for i, n in theme_walk.items():
+                    kit['walk'].setdefault(i, n)
+            if len(kit['block']) < DRESS_MIN_IDS:
+                for i, n in theme_block.items():
+                    kit['block'].setdefault(i, n)
+            kit['lights'] = {i: n for i, n in list(kit['walk'].items()) + list(kit['block'].items()) if i in lights}
+            if dark and not kit['lights']:
+                kit['lights'] = {i: 1 for i in fall_light}
+            kit['dark'] = dark
+            box = None
+            keys = [k for k in areas[ai]['res']['walk'] if k[2] == z0]
+            if keys:
+                box = (min(k[0] for k in keys), min(k[1] for k in keys), max(k[0] for k in keys), max(k[1] for k in keys))
+            kit['box'] = box
+            kits[ai] = kit
+    every = [ai for ai in kits if kits[ai]['box']]
+    if not every:
+        return dict(walk=0, block=0, light=0)
+
+    def nearest(x, y, L):
+        pool = [ai for ai, _d in act_zones.get(L, ()) if kits.get(ai, {}).get('box')] or every
+        best, bd = None, 1e18
+        for ai in pool:
+            b = kits[ai]['box']
+            dx = max(b[0] - x, 0, x - b[2])
+            dy = max(b[1] - y, 0, y - b[3])
+            d = dx * dx + dy * dy
+            if d < bd or (d == bd and ai < best):
+                best, bd = ai, d
+        return best
+    placed = {}            # (x, y) -> id
+    blocked = set()
+
+    def near_same(x, y, i, r):
+        for dx in range(-r, r + 1):
+            for dy in range(-r, r + 1):
+                if placed.get((x + dx, y + dy)) == i:
+                    return True
+        return False
+
+    def free(k):
+        t = tiles.get(k)
+        return (t is not None and k in walk and k not in road and k not in keep and grid.kind_at(k[0], k[1]) == 2
+                and all(i in exclude for i, _a in t['items']))
+    import numpy as np
+    ys_, xs_ = np.nonzero(grid.kind == 2)
+    cand = sorted((int(c) + grid.x1, int(r) + grid.y1) for r, c in zip(ys_.tolist(), xs_.tolist()))
+    rng = random.Random(WG.sub_seed(seed, 'dress-%d' % grid.ci))
+    n_walk = n_block = n_light = 0
+    near_road = set()
+    for k in road:
+        if k[2] == z0:
+            for dx, dy in D8:
+                near_road.add((k[0] + dx, k[1] + dy))
+    # the lights of the dark biomes first: one in every DRESS_LIGHT cell, on a blocking spot (a basin, a crystal)
+    cells = {}
+    for (x, y) in cand:
+        cells.setdefault((x // DRESS_LIGHT, y // DRESS_LIGHT), []).append((x, y))
+    for cell in sorted(cells):
+        spots = cells[cell]
+        x, y = spots[len(spots) // 2]
+        L = grid.label_at(x, y)
+        ai = nearest(x, y, L)
+        kit = kits[ai]
+        if not kit['dark'] or not kit['lights']:
+            continue
+        for _try in range(6):
+            x, y = spots[rng.randrange(len(spots))]
+            k = (x, y, z0)
+            if (x, y) in near_road or not free(k) or not all((x + dx, y + dy, z0) in walk and (x + dx, y + dy) not in blocked
+                                                               for dx, dy in D8):
+                continue
+            i = _weighted(rng, kit['lights'], ())
+            tiles[k]['items'].append((i, {}))
+            walk.discard(k)
+            blocked.add((x, y))
+            placed[(x, y)] = i
+            n_light += 1
+            break
+    for (x, y) in cand:
+        k = (x, y, z0)
+        if (x, y) in placed or not free(k):
+            continue
+        L = grid.label_at(x, y)
+        ai = nearest(x, y, L)
+        kit = kits[ai]
+        h = ((x * 73856093) ^ (y * 19349663) ^ (seed or 0)) & 0xffffff
+        pb = min(DRESS_BLOCK[1], max(DRESS_BLOCK[0], kit['rate_block']))
+        pw = min(DRESS_WALK[1], max(DRESS_WALK[0], kit['rate_walk']))
+        u = (h % 10007) / 10007.0
+        if u < pb and (x, y) not in near_road and kit['block'] \
+                and all((x + dx, y + dy, z0) in walk and (x + dx, y + dy) not in blocked for dx, dy in D8):
+            avoid = {placed[(x + dx, y + dy)] for dx in range(-DRESS_SAME, DRESS_SAME + 1)
+                     for dy in range(-DRESS_SAME, DRESS_SAME + 1) if (x + dx, y + dy) in placed}
+            i = _weighted(rng, kit['block'], avoid)
+            if i is not None:
+                tiles[k]['items'].append((i, {}))
+                walk.discard(k)
+                blocked.add((x, y))
+                placed[(x, y)] = i
+                n_block += 1
+                continue
+        if u < pb + pw and kit['walk']:
+            avoid = {placed[(x + dx, y + dy)] for dx in range(-DRESS_SAME, DRESS_SAME + 1)
+                     for dy in range(-DRESS_SAME, DRESS_SAME + 1) if (x + dx, y + dy) in placed}
+            i = _weighted(rng, kit['walk'], avoid)
+            if i is not None:
+                tiles[k]['items'].append((i, {}))
+                placed[(x, y)] = i
+                n_walk += 1
+    return dict(walk=n_walk, block=n_block, light=n_light)
 
 
 # ================================================================================================= spawns

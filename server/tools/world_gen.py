@@ -1159,6 +1159,8 @@ class Surface:
                 if isinstance(row[0], int):
                     self.fam.setdefault(row[0], name)
         self.no_carve = water | {'lava'}
+        self.water_fams = water
+        self.shored = 0
         self.water_ids = {i for name in water for row in fams[name].get('grounds', []) for i in row[:1] if isinstance(i, int)}
         self.pieces = {n: {k: v for k, v in p.items() if isinstance(v, int)} for n, p in pieces.items()}
         self.border_ids = surface_border_ids(client_pair) | {i for p in self.pieces.values() for i in p.values()}

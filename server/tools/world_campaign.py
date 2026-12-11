@@ -986,9 +986,40 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         grounds = [row[0] for row in surf.families[fam]['grounds'] if isinstance(row[0], int)]
         rrng = random.Random(WG.sub_seed(spec['_seed'], 'roads:%s:%d' % (act_id, ci)))
         sides = 2 + len(act_by_id[act_id]['zones'])
-        got = WCN.lay_roads(surf, tiles, walk, grids[ci], a_idx, ns, grounds, rrng, sides)
+        got = WCN.lay_roads(surf, tiles, walk, grids[ci], a_idx, ns, grounds, rrng, sides, seed=spec['_seed'])
         rec['roads'].append(dict(act=act_id, family=fam, tiles=got['tiles'], roads=got['roads'], sides=got['sides'],
                                  nodes=len(set(ns))))
+    # O976: the land takes the decoration kit of its nearest zone (walkable pieces, lone blockers, lights in the dark)
+    shore_, _t, _e = WCN.shore_sets(cfg)
+    dress_ex = (set(surf.border_ids) | set(shore_.values()) | WCN._wall_ids(client_pair) | WCN.STAIR_LIKE | set(ids)
+                | {WCN.ACT_SIGN})
+    dress_keep = set()
+    for rec in conts:
+        for o in rec['openings']:
+            dress_keep.add(tuple(o['land']))
+            dress_keep.add(tuple(o['inner']))
+    for g in entries:
+        dress_keep.update(tuple(t) for t in g['tiles'])
+        if g.get('sign'):
+            dress_keep.add(tuple(g['sign']))
+    for rec in conts:
+        for hole, ladder, _aid in rec['joints']:
+            for q in (hole, ladder):
+                for dx, dy in C.D8 + ((0, 0),):
+                    dress_keep.add((q[0] + dx, q[1] + dy, q[2]))
+    for ci, rec in enumerate(conts):
+        grid = grids[ci]
+        act_zones = {}
+        for ai, ar in enumerate(areas):
+            if ar['kind'] != 'zone' or ar.get('cont') != ci or dungeon(ar) or ar.get('copy_of'):
+                continue
+            if not any(t[2] == grid.z for t in ar['res']['walk']):
+                continue
+            b = cat['biomes'].get(ar['plan'].get('biome')) or {}
+            dark = rec['theme'] in WCN.DARK_THEMES or b.get('kind') in WCN.DARK_KINDS
+            act_zones.setdefault(act_index[ar['act']], []).append((ai, dark))
+        rec['dress'] = WCN.dress_land(tiles, walk, grid, areas, act_zones, rec['theme'], spec['_seed'], dress_ex,
+                                      set(surf.fam), dress_keep, surf.road)
     floors = {rec['z'] for rec in conts}
     bfoot = set()
     for a in areas:
@@ -1306,9 +1337,12 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 tiles[hole]['items'].append((HOLE, {}))
                 tiles[ladder]['items'].append((LADDER, {}))
     # O974: a pillar piece drawn as a diagonal flight reads as stairs where there is none: it goes everywhere
+    # O976: a statue drawn in two layers shows cut off (the client draws the first): a one-layer statue instead
     for t in tiles.values():
         if any(i in WCN.STAIR_LIKE for i, _a in t['items']):
             t['items'] = [it for it in t['items'] if it[0] not in WCN.STAIR_LIKE]
+        if any(i in WCN.LAYERED_SWAP for i, _a in t['items']):
+            t['items'] = [(WCN.LAYERED_SWAP.get(i, i), a) for i, a in t['items']]
     # ================================================================================== QA
     by_id = {a['id']: a for a in areas}
     for a in areas:
@@ -1317,7 +1351,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     sealed, painted, laid = mend_world(surf, tiles, walk, owner, conts, grids, floors, bfoot)
     if sealed or painted or laid:
         W('last pass: %d tile(s) sealed, %d repainted, %d given their edge pieces' % (len(sealed), len(painted), laid))
-    faults = world_faults(tiles, walk, surf, floors, bfoot)
+    faults = world_faults(tiles, walk, surf, floors, bfoot, rects=[(rec['layout']['rect'], rec['z']) for rec in conts])
     for kind in FAULTS:
         n, at = faults[kind]
         if n:
@@ -1583,16 +1617,42 @@ def mend_world(surf, tiles, walk, owner, conts, grids, floors, skip):
         for k in todo:
             surf.lay(k)
         laid += len(todo)
+    # O976: the sand shore of the O739 rule on every water tile that meets land, the sea's coast too; the mountain's
+    # square drawn where a frame or a wall stood south-east of it
+    surf.shored = WCN.lay_shores(tiles, floors, WG.audit_cfg(surf.client_pair))
+    surf.covered = WCN.cover_mountain(surf, tiles, floors)
     return sealed, painted, laid
 
 
-def world_faults(tiles, walk, surf, floors, skip=(), keep=8):
+def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None):
     """O974: the map faults of a campaign world that CI fails on, counted on the given floors: a tile with no ground,
     a walkable floor next to no tile (cut off against the black), two walkable families that meet with no edge either
     way (buildings left out: a house floor meets the street at its door), a contact whose edge pieces the tile does
-    not carry, a pillar piece drawn as a flight of stairs, a ground id used as an item
+    not carry, a pillar piece drawn as a flight of stairs, a ground id used as an item.
+    O976: a water tile that meets land without its shore pieces (`no_shore`); with `rects` [((x1, y1, x2, y2), z)] of
+    the continents, any tile of the land, ridge or hill (not the sea: water, lava, the void) inside them next to no
+    tile with no floor below showing (`land_black`: the land ends in the black, not in its sea); a walkable floor next
+    to the sea (lava, the void, a coast of another family) with an edge rule whose pieces it does not carry
+    (`no_piece`, the sea is not walkable); a decoration item drawn in two layers of which the client draws only the
+    first (`cut_decor`: the gargoyle statues of WCN.LAYERED_SWAP showed without their heads, the owner's crop); a
+    mountain tile whose south-east neighbour draws nothing of it (`mountain_cut`: the mountain ground draws one tile up
+    and left, a black row above the walls of a dungeon under its hill)
     -> {kind: [count, [up to keep positions]]}"""
     out = {k: [0, []] for k in FAULTS}
+    shore, _take, every = WCN.shore_sets(WG.audit_cfg(surf.client_pair))
+    shore_ids = set(shore.values())
+    take = _take
+    m_edge = set(WCN.mountain_edge(surf).values())
+    sea_fams = {'lava'} | {f for f in surf.families if 'void' in f} | {surf.fam.get(g) for g in every}
+    rect_z = {}
+    for (x1, y1, x2, y2), z in (rects or ()):
+        rect_z.setdefault(z, []).append((x1, y1, x2, y2))
+
+    def in_rect(k):
+        return any(r[0] <= k[0] <= r[2] and r[1] <= k[1] <= r[3] for r in rect_z.get(k[2], ()))
+
+    def shows_below(q):
+        return any((q[0] + e, q[1] + e, z) in tiles for z in range(q[2] + 1, 16) for e in (0, z - q[2]))
 
     def add(kind, k):
         row = out[kind]
@@ -1613,6 +1673,18 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8):
             add('stair_like', k)
         if any(i in grounds and i != g for i in ids):
             add('ground_item', k)
+        if g in take and shore_ids:
+            want = WCN.shore_want(tiles, k, every, shore)
+            if set(want) - ids:
+                add('no_shore', k)
+        if rect_z and surf.fam.get(g) not in sea_fams and k[2] in rect_z and in_rect(k):
+            if any((k[0] + dx, k[1] + dy, k[2]) not in tiles and not shows_below((k[0] + dx, k[1] + dy, k[2]))
+                   for dx, dy in C.D8):
+                add('land_black', k)
+        if ids & set(WCN.LAYERED_SWAP):
+            add('cut_decor', k)
+        if g == WCN.MOUNTAIN and WCN.mountain_cut(tiles, k, m_edge) and (k[0] + 1, k[1] + 1, k[2]) in tiles:
+            add('mountain_cut', k)
         if k not in walk:
             continue
         if any((k[0] + dx, k[1] + dy, k[2]) not in tiles for dx, dy in C.D8):
@@ -1623,9 +1695,16 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8):
         bad = missing = False
         for dx, dy in C.D8:
             q = (k[0] + dx, k[1] + dy, k[2])
-            if q not in walk or q in skip:
+            if q in skip:
                 continue
             h = surf.family(q)
+            if q not in walk:
+                # O976: the sea (lava, the void) is not walkable; a floor meeting it carries its edge where one exists
+                if h in sea_fams and h != f and h not in surf.water_fams:
+                    ps = surf.edge(f, h)
+                    if ps and not ids & set(ps.values()):
+                        missing = True
+                continue
             if h is None or h == f or not surf.walkable.get(h, True):
                 continue
             if not surf.bordered(f, h):
@@ -1641,7 +1720,8 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8):
     return out
 
 
-FAULTS = ('no_ground', 'void_edge', 'unbordered', 'no_piece', 'stair_like', 'ground_item')
+FAULTS = ('no_ground', 'void_edge', 'unbordered', 'no_piece', 'stair_like', 'ground_item', 'no_shore', 'land_black',
+          'cut_decor', 'mountain_cut')
 
 
 def campaign_places(cities, zones, tiles, walk):
