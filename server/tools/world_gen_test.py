@@ -383,7 +383,8 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(not any(c['gaps'] for c in wr['conts']), 'no art gap at pair 98')
 
 # ---- 8. campaign mode (O962, new map phase 1; tools/world_campaign.py): acts in order, zones linked on foot, two cities
-# on Terra, gates and boss rooms recorded, waypoints, zone copies for the launch crowd, the Guia das Sendas NPC spot
+# on Terra, gates and boss rooms recorded, waypoints, zone copies for the launch crowd, the Guia das Sendas NPC spot;
+# O971: one land a continent, the act gates passages on foot, the descent from Terra down to Inferno (floor 8)
 import world_campaign as WC  # noqa: E402
 
 CAMPAIGN = {"schema": "chaos-world/1", "id": "small_campaign", "name": "Small Campaign", "seed": 11, "origin": [40000, 40000],
@@ -401,7 +402,7 @@ CAMPAIGN = {"schema": "chaos-world/1", "id": "small_campaign", "name": "Small Ca
                               "houses": 2, "biome": ["forest"], "wandering_paths": True},
                      "zones": [{"id": "campos_de_varn", "name": "Campos de Varn", "level": [15, 35],
                                 "biome": ["swamp_bog", "marsh"], "size": [90, 70], "boss": "O Sem Nome", "minutes": 30}]}]},
-                {"id": "inferno", "name": "Inferno", "theme": "hell", "coast": 12, "acts": [
+                {"id": "inferno", "name": "Inferno", "theme": "hell", "z": 8, "coast": 12, "acts": [
                     {"id": "ato5", "name": "Ato V",
                      "city": {"id": "bastiao", "name": "Bastião dos Irredentos", "size": [64, 72], "plaza": [40, 40],
                               "shops": 1, "houses": 2, "biome": ["hell_pit", "waste"]},
@@ -449,14 +450,23 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
        'two cities on Terra, a town each: %s' % [c['id'] for c in terra])
     ok(len(wc['towns']) == 3 and all(any(t[2] == tuple(c['temple']) for t in wc['towns']) for c in cam['cities']),
        'every city temple is a town temple')
-    # gates: the prologue -> act I hole, the act I -> act V portal to the Hell temple, action ids of the block, on the map
+    # gates (O971): passages on foot across the ridge between two acts' lands, action ids of the block (set on the
+    # ground at startup by campaign.lua), the gate tile walkable between its two posts, from and to on either side
     g = cam['gates']
-    ok([x['id'] for x in g] == ['prologo_to_ato1', 'ato1_to_ato5'] and [x['kind'] for x in g] == ['hole', 'portal'],
-       'two gates between the acts: %s' % [(x['id'], x['kind']) for x in g])
+    ok([x['id'] for x in g] == ['prologo_to_ato1', 'ato1_to_ato5'] and [x['kind'] for x in g] == ['passage', 'passage'],
+       'two passage gates between the acts: %s' % [(x['id'], x['kind']) for x in g])
     ok([x['aid'] for x in g] == [WC.GATE_ACTION_BLOCK[0], WC.GATE_ACTION_BLOCK[0] + 1], 'the gates take the action id block')
-    ok(all(any(a.get('aid') == x['aid'] for _i, a in wc['tiles'][tuple(x['at'])]['items']) for x in g),
-       'every gate tile carries its action id')
-    ok(g[1]['to'] == list(wc['conts'][1]['temple']), 'the gate of the last Terra act leads to the Hell temple')
+    ok(all(tuple(x['at']) in wc['walk'] and tuple(x['from']) in wc['walk'] and tuple(x['to']) in wc['walk'] and
+           max(abs(x['from'][0] - x['to'][0]), abs(x['from'][1] - x['to'][1])) == 2 for x in g),
+       'every gate tile is walkable, its from and to sides one step either way')
+    ok(all(WG.SPECIAL.isdisjoint(i for i, _a in wc['tiles'][tuple(x['at'])]['items']) for x in g),
+       'no hole, ladder or portal on a gate: the acts meet on foot')
+    ok(cam['continuous']['on_foot'] and cam['continuous']['gates_seal'] and cam['continuous']['land_spawns'] > 0 and
+       cam['continuous']['roads'] > 0, 'one land a continent: on foot, gates that seal, land spawns, roads: %s' % cam['continuous'])
+    ok(wc['travel'] == [], 'no travel portal between the continents: they meet on foot')
+    st = cam['stairs']
+    ok([(x['id'], x['kind'], x['z']) for x in st] == [('link_inferno', 'down', [7, 8])] and st[0]['floors'] == 2,
+       'the descent from Terra (floor 7) down to Inferno (floor 8): %s' % st)
     # boss rooms: a room box and the boss spot inside it, in the zone; the missing bosses as placeholders
     for z in cam['zones']:
         if z['boss']:
@@ -484,8 +494,7 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     by = {a['id']: a for a in wc['areas']}
     # the way on to the next act (the hole of a link between two acts, a gate portal, a travel portal) is in copy 0
     # only: a copy's players go back by the exit portal and take their hub's portal room (server/README.md)
-    onward = {tuple(h) for rec in wc['conts'] for l in rec['links'] if l['act'] is None for h in l['holes']}
-    onward |= {tuple(x['at']) for x in cam['gates']} | {tuple(t['at']) for t in wc['travel']}
+    onward = {tuple(x['at']) for x in cam['gates']}
     for z in cam['zones']:
         n = 8 if z['act'] in ('prologo', 'ato1') else 4
         ok(len(z['copies']) == n and [c['copy'] for c in z['copies']] == list(range(n)), '%s: %d copies' % (z['id'], n))

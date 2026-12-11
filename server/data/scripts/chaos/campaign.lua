@@ -6,11 +6,13 @@
 -- the map of config.lua mapName: no event on a player, no item touched, no answer on the opcode. Today's live map has none.
 --
 --   startup   the gate portals (gate block 47110-47129, kind portal) lose their engine destination: this file moves the
---             player, so a sealed one can refuse; each hole gate's landing tile below gets the gate's action id; the city
+--             player, so a sealed one can refuse; each hole gate's landing tile below gets the gate's action id, and so
+--             does each passage gate's tile (O971: the foot path across the ridge between two acts); the city
 --             portal room portals lose their destination and get action id 47130 (one zone each: the copy is chosen on
 --             the step); a waypoint stone (magic forcefield, action id 47131) beside each city temple
 --   step in   gate portal: through to the gate's destination when the act before is done, else back with the boss's name;
---             hole landing reached from above: back up beside the hole when sealed; room portal: the act gate, then the
+--             hole landing reached from above: back up beside the hole when sealed; passage entered from the act before:
+--             back to the tile before it when sealed (the way back is always open); room portal: the act gate, then the
 --             copy of the party or the least full one with room, to its start; waypoint stone: the window opens
 --   watch     every watchMs the online players inside a zone's start area unlock its waypoint
 --   death     a zone boss (by name, a death event on every spawned monster of a boss name) that dies inside a copy marks
@@ -538,6 +540,15 @@ function X.onGate(player, gate, position, fromPosition)
 		return
 	end
 	local ok, boss = K.gatePass(X.idx, gate, actMask(player), X.accountDone(player))
+	if kind == "passage" then
+		-- a sealed passage (O971): back to the tile the player came from, the way back is never closed
+		if not ok then
+			player:teleportTo(fromPosition, true)
+			P(position):sendMagicEffect(cfg.effects.refuse)
+			say(player, false, M.sealed, boss)
+		end
+		return
+	end
 	if kind == "portal" then
 		if ok then
 			P(position):sendMagicEffect(cfg.effects.go)
@@ -663,13 +674,15 @@ function X.setup()
 				print("[ChaosCampaign] gate " .. tostring(g.id) .. ": no portal at " .. K.key(g.at))
 			end
 		else
-			local tile = Tile(P(g.to))
+			-- a hole gate: its landing tile below; a passage (O971): the passage tile itself
+			local at = g.kind == "passage" and g.at or g.to
+			local tile = Tile(P(at))
 			local ground = tile and tile:getGround()
 			if ground then
 				ground:setActionId(g.aid)
 				n.gates = n.gates + 1
 			else
-				print("[ChaosCampaign] gate " .. tostring(g.id) .. ": no landing tile at " .. K.key(g.to))
+				print("[ChaosCampaign] gate " .. tostring(g.id) .. ": no gate tile at " .. K.key(at))
 			end
 		end
 	end

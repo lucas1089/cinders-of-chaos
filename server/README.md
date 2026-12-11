@@ -44325,6 +44325,40 @@ New map phase 2 (owner approved the plan 2026-12-11). The campaign world of O962
 
 **Not done.** No render of the polished world in this change. Céu's own borders between some heaven grounds, mountains on the land and a hand-shaped Ostenvale are left for an art pass. No bot covers the quests yet.
 
+## Campaign as one continuous world (O971) (`tools/world_continent.py`, `tools/world_campaign.py`, `campaign.lua`)
+
+Owner 2026-12-11: one big map where every hunt meets on foot, by doors, holes or stairs. Open and irregular, where a player can take the wrong path. Approved: act gates are passages on foot that open when the act is done; Earth, Sky and Hell meet on foot.
+
+**Learned profile.** `tools/areaplan/world_profiles/continent.json` (key `continent`, source `old_base_map`) is `world_learn.py` run on the old base map: statistics only, no coordinate.
+- Read by `world_continent.continent_knobs`: branch share 0.345, 3 ways into a hunt, land monsters 1.79 a 100 tiles, teleport share 3.75%.
+- Three of four hunts there are entered on foot; the campaign enters every one on foot.
+
+**One land a continent.** `world_continent.grow_layout` places the boxes of a continent along a tree from its first city: an act's boxes close together, a gap of 14 tiles and more between acts.
+- `lay_land` fills the ground between the areas of an act: a Voronoi label per act, gaps under twice 22 tiles closed, bands along the tree so two acts touch.
+- Grounds from the nearest outdoor area of the act with noise, groves of trees or rocks, scattered decor. A ridge (mountain, lava, void) where two acts meet. A coast of water, lava or void round the land.
+- `open_rim` takes away the rock rim of every outdoor area (city, district, hunt zone) round its outline, ragged outcrops kept. The frame of the view is gone.
+- `open_area` cuts 3 ways from the land into each hunt zone (2 into a city, 1 into a district), 3 tiles wide. A dungeon zone with no way in gets a hole, a cave one floor down and a ladder (`cave_way`).
+- `lay_roads`: a minimum tree of roads over the ways in and the gate ends of an act, then side paths that end in the land (dead ends, the wrong path).
+- Land spawns from the monsters of the nearest zone, kept off the roads and the camps.
+- Land no one reaches on foot is closed by a grove.
+
+**Act gates are passages.** `world_continent.gate_passage` cuts a way across the ridge between two acts, with two posts and the gate tile in the middle.
+- Gate kind `passage` in the campaign json (`at`, `from`, `to`, action id of the block 47110-47129).
+- `campaign.lua` sets the action id on the gate ground at startup. A closed gate sends the player back with the sealed text (`campaign_core.lua` `K.gateStep`).
+- The gate between the last act of one continent and the first of the next stands before the link area.
+
+**Stairs between continents.** `link_area_plan`: a hall on each floor from one continent's surface to the next one's, joined by stairs, with a wing each.
+- Up: A Grande Escadaria (Terra floor 7 to Céu floor 5). Down: A Descida (Céu floor 5 to Inferno floor 8). Same floor: O Passo.
+- Each opens with the gate of the act before it. No travel portal is left (`travel` is empty).
+
+**Instances.** A copy is the whole act region: its zones, their ways and its land. Cities, link areas and gate passages turn to ridge in a copy. Copies stack south of the world; a copy's players go back by the exit portal.
+
+**QA.** Each continent reached from its temple with the gates between continents closed; the chain of zones on foot; each copy reached from its entry and inside its block; the last boss on foot from the first zone; each gate seals its act. The orphan border pieces of the opened rims are swept over the whole map (`world_gen.Surface.sweep(everywhere=True)`).
+
+**Tests.** `world_gen_test.py` section 8 (passages, the descent, land, no travel), `campaign_audit.py --check` on the example, `campaign_test.lua` (passage gates), `campaign_engine_test.lua`.
+
+**Not done.** The land is still blocky near the box corners. Zone grounds and land grounds meet on a plain border. No render in game.
+
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
 Two small tools the map editor runs with New world's Python (mapeditor/README.md "Link hunts, teleport room and

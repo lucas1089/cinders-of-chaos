@@ -10,14 +10,16 @@ ordered list of zones and at most one city:
     pair has wins), size, floors (1-3), an optional boss and a minutes estimate. Its camp (the start, a protection zone)
     lies on the side it is entered from; the boss room lies at the far end (the exit side on one floor, a side room of
     the deepest floor on more). Monsters of our pool by the band and the biome's words (world_gen.pick_monsters);
-  * zones link on foot in order: zone k to zone k + 1, the last zone of an act to the first of the next act (the same
-    continent), by the generator's link caves (a hole in one zone, a cave one floor down, a ladder up into the next);
-  * a gate stands between two acts: the hole of that link carries an action id of GATE_ACTION_BLOCK, or, when the next
-    act lies on the next continent, a portal with the action id in the boss zone leads to the next continent's first
-    temple. The gates are data (manifest and <id>-campaign.json): the server locks them later, no Lua here;
+  * every continent is one continuous landmass (O971, world_continent.py): the cities and zones grow as a chain with
+    branches from the first city, open hunting land between them, a ridge between two acts' lands; every area opens
+    onto its act's land (a dungeon by a hole, a cave one floor down and a ladder), roads join the openings, side paths
+    end in the land. No portal between two hunts;
+  * a gate stands between two acts: a passage across the ridge whose tile carries an action id of GATE_ACTION_BLOCK
+    (campaign.lua refuses it from the act before until that act is done); the continents meet on foot by a link area
+    (the great stair up to the Sky, the descent to Hell) behind the gate after the continent's last act;
   * a city (temple, depot, shops, houses round a plaza, a teleport room) per act that names one: a small one is the
     O855 city plan, a large one (houses over SMALL_CITY_HOUSES) a core of quarters round the plaza plus district plans of
-    up to 40 houses (the planner's building limit), joined by portals of the teleport room and their exit portals;
+    up to 40 houses (the planner's building limit), on the land round the core and by portals of the teleport room;
   * the teleport room of a city leads to the first zone of every act it serves (an act without a city is served by the
     last city before it on the continent); every zone's exit portal leads back to it. The start of every zone is the
     waypoint record for later city portals to visited zones;
@@ -36,6 +38,7 @@ import random
 
 import area_plan_compile as PC
 import area_plan_core as C
+import world_continent as WCN
 import world_gen as WG
 
 CAMPAIGN_MIN = 36000          # every tile at x and y >= this: above every instance grid and the live map
@@ -50,7 +53,6 @@ DISTRICT_SIZE = 130           # a district plan's box (phase 2: 200 left wide ro
 STREET_WIDTH = 3              # streets of a large city: plaza to quarter and quarter to neighbouring quarter
 TPROOM_SIZE = [19, 11]        # the teleport room of a campaign city: room for a portal per zone copy it serves
 PLAYERS_PER_COPY = 50         # default players one copy of a zone is made for (the server's cap per copy, later)
-COPY_MARGIN = 20              # tiles round an act's zone boxes that its view frames may take
 COPY_GAP = 24                 # tiles between two stacked copy blocks
 ARENA_MIN = (20, 20)          # an act boss's arena: at least this many tiles each way (phase 2)
 DENSITY_LOW = 3.2             # monsters a 100 walkable tiles off the camp under this: the zone's packs grow (phase 2;
@@ -61,9 +63,6 @@ ZONE_DIV, ZONE_MAX = 3, 44    # a hunt zone of a campaign zone: a third of its b
                               # read as thin blobs in a big box)
 DENSE_BIOMES = ('swamp', 'lava', 'sky', 'hell')   # biomes dressed dense (area_plan_decor.py DECOR 1.5)
 DUNGEON_FRAME = 2             # tiles of earth a dungeon zone keeps behind its walls on the surface (phase 2)
-LAND_REACH = (5, 11)          # the continent's land: this many tiles round its areas, the coast wandering between
-COAST_WATER = 4               # then a band of water (earth) or lava (hell) this wide; past it the void (phase 2)
-TERRAIN_DECOR = 0.09          # share of land tiles that take a piece of their area's own decoration
 ARENA_KIT = {'earth': ('marble_pillar', 'coal_basin'), 'sky': ('broken_pillars', 'big_coal_basin'),
              'hell': ('skull_pillar', 'lava_holes')}    # an act boss's arena: a ring of pillars and four fires (phase 2)
 EMBERS = {'sky': (('coal_basin', 'big_coal_basin'), 110, 6)}   # fires in the hunt zones of a theme: group names, one a
@@ -170,75 +169,6 @@ def zone_density(spec, act, z):
 
 
 # ================================================================================================= layout
-def continent_layout(cont, x0, y0, gap, row_w):
-    """the city band (the cities and their districts, left to right) and below it the zones in snake rows: zone k + 1
-    beside zone k in a row, under it where a row turns, so every chain link is short. -> {key: box}, rect"""
-    coast = cont.get('coast', 24)
-    raw = {}
-    x = 0
-    band = [(c['id'], tuple(c['size'])) for act in cont['acts'] if act.get('city') for c in [act['city']]]
-    band_full = []
-    for act in cont['acts']:
-        c = act.get('city')
-        if not c:
-            continue
-        band_full.append((c['id'], tuple(c['size'])))
-        for k, _n in enumerate(districts_of(c)):
-            band_full.append(('%s_d%d' % (c['id'], k + 1), (DISTRICT_SIZE, DISTRICT_SIZE)))
-    band = band_full
-    bh = max(h for _k, (_w, h) in band)
-    for key, (w, h) in band:
-        raw[key] = (x, (bh - h) // 2, x + w - 1, (bh - h) // 2 + h - 1)
-        x += w + gap
-    zones = [z for act in cont['acts'] for z in act['zones']]
-    rows, cur, cw = [], [], 0
-    for z in zones:
-        w = z['size'][0]
-        if cur and cw + gap + w > row_w:
-            rows.append(cur)
-            cur, cw = [], 0
-        cw += (gap if cur else 0) + w
-        cur.append(z)
-    if cur:
-        rows.append(cur)
-    y = bh + 2 * gap
-    left, right = 0, None
-    for r, row in enumerate(rows):
-        rh = max(z['size'][1] for z in row)
-        widths = [z['size'][0] for z in row]
-        total = sum(widths) + gap * (len(row) - 1)
-        if r % 2 == 0:
-            xs = left if right is None or r == 0 else left
-            pos = []
-            for w in widths:
-                pos.append(xs)
-                xs += w + gap
-        else:
-            xe = right
-            pos = []
-            for w in widths:
-                pos.append(xe - w + 1)
-                xe -= w + gap
-        for z, px in zip(row, pos):
-            w, h = z['size']
-            raw[z['id']] = (px, y + (rh - h) // 2, px + w - 1, y + (rh - h) // 2 + h - 1)
-        xs_all = [raw[z['id']][0] for z in row]
-        xe_all = [raw[z['id']][2] for z in row]
-        left, right = min(xs_all), max(xe_all)
-        if r % 2 == 0:
-            right = raw[row[-1]['id']][2]
-        else:
-            left = raw[row[-1]['id']][0]
-        y += rh + gap
-        _ = total
-    mx = min(b[0] for b in raw.values())
-    my = min(b[1] for b in raw.values())
-    dx, dy = x0 + coast - mx, y0 + coast - my
-    boxes = {k: (b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy) for k, b in raw.items()}
-    rect = (x0, y0, max(b[2] for b in boxes.values()) + coast, max(b[3] for b in boxes.values()) + coast)
-    return dict(boxes=boxes, rect=rect, coast=coast, rows=[[z['id'] for z in row] for row in rows])
-
-
 def side_toward(a, b):
     """the compass side of box a that faces box b"""
     ca, cb = WG.box_center(a), WG.box_center(b)
@@ -248,59 +178,31 @@ def side_toward(a, b):
     return 's' if dy > 0 else 'n'
 
 
-def world_layout(spec):
-    camp = spec['campaign']
-    gap, row_w = camp.get('gap', 24), camp.get('row_width', 800)
-    ox, oy = spec.get('origin', [40000, 40000])
-    sea = spec.get('sea', 40)
-    out, x = [], ox
-    for cont in camp['continents']:
-        lay = continent_layout(cont, x, oy, gap, row_w)
-        copy_layout(spec, cont, lay)
-        out.append(lay)
-        x = max(lay['rect'][2], lay['span'][2]) + 1 + sea
-    return out
-
-
-def copy_layout(spec, cont, lay):
-    """the copies (layers) of each act stacked under the continent, left aligned: copy i of an act is its layer 0 moved
-    by one offset. -> lay['copies'] {(act id, i): (dx, dy, block)}, lay['span'] (the continent with its copies)"""
-    x1, y1, x2, y2 = lay['rect']
-    y = y2 + 1 + COPY_GAP
-    lay['copies'] = {}
-    span = list(lay['rect'])
-    for act in cont['acts']:
-        n = zone_copies(spec, act, act['zones'][0])
-        bs = [lay['boxes'][z['id']] for z in act['zones']]
-        bx1 = min(b[0] for b in bs) - COPY_MARGIN
-        by1 = min(b[1] for b in bs) - COPY_MARGIN
-        bx2 = max(b[2] for b in bs) + COPY_MARGIN
-        by2 = max(b[3] for b in bs) + COPY_MARGIN
-        for i in range(1, n):
-            dx, dy = x1 + lay['coast'] - bx1, y - by1
-            block = (bx1 + dx, by1 + dy, bx2 + dx, by2 + dy)
-            lay['copies'][(act['id'], i)] = (dx, dy, block)
-            span = [min(span[0], block[0]), min(span[1], block[1]), max(span[2], block[2]), max(span[3], block[3])]
-            y = block[3] + 1 + COPY_GAP
-    lay['span'] = tuple(span)
-
-
-def layout_errors(spec):
-    """every box above CAMPAIGN_MIN and below CAMPAIGN_MAX, off every instance grid (checked without compiling)"""
+def layout_errors(spec, knobs=None):
+    """every box above CAMPAIGN_MIN and below CAMPAIGN_MAX, off every instance grid, the copy blocks apart (checked
+    without compiling: the continuous layout of world_continent.py)"""
     out = []
-    for cont, lay in zip(spec['campaign']['continents'], world_layout(spec)):
-        x1, y1, x2, y2 = lay['span']
+    knobs = knobs or WCN.continent_knobs(WCN.load_profile())
+    sp = dict(spec, _seed=spec.get('_seed', spec.get('seed', 1)))
+    try:
+        lay = WCN.grow_layout(sp, districts_of, DISTRICT_SIZE, knobs)
+    except WG.WorldError as e:
+        return [str(e)]
+    acts = {a['id']: a for c in spec['campaign']['continents'] for a in c['acts']}
+    blocks = WCN.copy_blocks(lay, lambda a: zone_copies(spec, acts[a], acts[a]['zones'][0]))
+    rects = [('continent %s' % c['id'], c['rect']) for c in lay['conts']]
+    rects += [('copy %s_%d' % k, b) for k, (_dx, _dy, b) in sorted(blocks.items())]
+    for name, (x1, y1, x2, y2) in rects:
         if x1 < CAMPAIGN_MIN or y1 < CAMPAIGN_MIN or x2 > CAMPAIGN_MAX or y2 > CAMPAIGN_MAX:
-            out.append('continent %s: its rectangle with the copies %s leaves x / y %d-%d' % (cont['id'], lay['span'], CAMPAIGN_MIN,
-                                                                           CAMPAIGN_MAX))
-        for name, gx1, gy1, gx2, gy2 in INSTANCE_GRIDS:
+            out.append('%s: its rectangle %s leaves x / y %d-%d' % (name, (x1, y1, x2, y2), CAMPAIGN_MIN, CAMPAIGN_MAX))
+        for gname, gx1, gy1, gx2, gy2 in INSTANCE_GRIDS:
             if x1 <= gx2 and gx1 <= x2 and y1 <= gy2 and gy1 <= y2:
-                out.append('continent %s overlaps the %s grid' % (cont['id'], name))
-        blocks = [b for _dx, _dy, b in lay['copies'].values()] + [lay['rect']]
-        for i, a in enumerate(blocks):
-            for b in blocks[i + 1:]:
-                if a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]:
-                    out.append('continent %s: two copy blocks overlap %s %s' % (cont['id'], a, b))
+                out.append('%s overlaps the %s grid' % (name, gname))
+    bl = [b for _dx, _dy, b in blocks.values()]
+    for i, a in enumerate(bl):
+        for b in bl[i + 1:] + [c['rect'] for c in lay['conts']]:
+            if a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]:
+                out.append('two copy blocks overlap %s %s' % (a, b))
     return out
 
 
@@ -467,115 +369,6 @@ def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, th
 def _near(own, k, r):
     x, y, z = k
     return any((x + dx, y + dy, z) in own for dy in range(-r, r + 1) for dx in range(-r, r + 1))
-
-
-def _grid_dist(occ, cap):
-    """chessboard distance (up to cap + 1) of every cell of a boolean grid to its nearest true cell"""
-    import numpy as np
-    dist = np.where(occ, 0, cap + 1).astype(np.int16)
-    cur = occ.copy()
-    for d in range(1, cap + 1):
-        nxt = cur.copy()
-        nxt[1:, :] |= cur[:-1, :]
-        nxt[:-1, :] |= cur[1:, :]
-        nxt[:, 1:] |= nxt[:, :-1].copy()
-        nxt[:, :-1] |= nxt[:, 1:].copy()
-        dist[nxt & ~cur] = d
-        cur = nxt
-    return dist
-
-
-def terrain_sources(areas, ci, z0, cfg, dungeon):
-    """per outdoor area of the continent (no dungeon zone): its box on z0, the ground ids of its main walkable family and
-    the decoration pieces standing on its walkable ground. A city gives its frame ground (the plain land round a town)"""
-    fam_of = {}
-    for name, d in cfg['families'].items():
-        for row in d.get('grounds', []):
-            if isinstance(row[0], int):
-                fam_of.setdefault(row[0], name)
-    import area_plan_decor as D
-    decor_ids = {i for g in D.kits()['groups'].values() for i in g['ids']}
-    out = []
-    for a in areas:
-        if a['cont'] != ci or a['kind'] not in ('zone', 'city', 'district') or a.get('copy_of') or dungeon(a):
-            continue
-        res = a['res']
-        keys = [k for k in res['walk'] if k[2] == z0 and k in res['tiles']]
-        if not keys:
-            continue
-        xs, ys = [k[0] for k in keys], [k[1] for k in keys]
-        if a['kind'] == 'zone':
-            count = {}
-            for k in keys:
-                gid = res['tiles'][k]['ground']
-                count[gid] = count.get(gid, 0) + 1
-            main = max(count, key=lambda i: (count[i], -i))
-            fam = fam_of.get(main)
-            grounds = sorted(i for i in count if (fam_of.get(i) == fam if fam else i == main)) or [main]
-            decor = sorted({it[0] for k in keys for it in res['tiles'][k]['items'] if it[0] in decor_ids})
-        else:
-            grounds, decor = [res['manifest']['frame']['ground']], []
-        out.append((min(xs), min(ys), max(xs), max(ys), grounds, decor))
-    return out
-
-
-def lay_terrain(tiles, owner, areas, ci, rec, city_ai, fallback, seed, client_pair, dungeon):
-    """the land of a continent (phase 2): a coast LAND_REACH tiles round its areas (the surface tiles and frames), the
-    ground of the nearest outdoor area's own floor (grass round a forest, bog round a marsh, marble round the sky) with a
-    share of its decoration, then COAST_WATER tiles of water (earth) or lava (hell); past it nothing (the sky continent's
-    islands float in the void). Seams wander by noise; the border pieces come after (Surface.borders). -> land tiles"""
-    import numpy as np
-    x1, y1, x2, y2 = rec['layout']['rect']
-    z0 = rec['z']
-    pad = LAND_REACH[1] + COAST_WATER + 2
-    gx1, gy1 = x1 - pad, y1 - pad
-    W, H = x2 - x1 + 1 + 2 * pad, y2 - y1 + 1 + 2 * pad
-    occ = np.zeros((H, W), dtype=bool)
-    for (x, y, z) in tiles:
-        if z == z0 and gx1 <= x < gx1 + W and gy1 <= y < gy1 + H:
-            occ[y - gy1, x - gx1] = True
-    cap = LAND_REACH[1] + COAST_WATER
-    dist = _grid_dist(occ, cap)
-    cfg = WG.audit_cfg(client_pair)
-    srcs = terrain_sources(areas, ci, z0, cfg, dungeon)
-    theme = rec.get('theme')
-    sea = {'earth': (cfg.get('water') or {}).get('families', {}).get('water_deep', {}).get('grounds', [[None]])[0][0],
-           'hell': cfg['families'].get('lava', {}).get('grounds', [[None]])[0][0]}.get(theme)
-    nz = WG._wave(WG.sub_seed(seed, rec['id'] + ':terrain'))
-    wv = WG._wave(WG.sub_seed(seed, rec['id'] + ':seam'))
-    lo, hi = LAND_REACH
-    land = 0
-    ys, xs = np.nonzero((dist > 0) & (dist <= cap))
-    for yy, xx in zip(ys.tolist(), xs.tolist()):
-        x, y = xx + gx1, yy + gy1
-        k = (x, y, z0)
-        if k in tiles:
-            continue
-        d = int(dist[yy, xx])
-        reach = lo + (hi - lo) * min(1.0, max(0.0, 0.5 + nz(x, y) / 6.0))
-        if d <= reach:
-            best, bd = None, None
-            for bx1, by1, bx2, by2, grounds, decor in srcs:
-                dx, dy = max(bx1 - x, 0, x - bx2), max(by1 - y, 0, y - by2)
-                dd = math.sqrt(dx * dx + dy * dy) + WG.BLEND_NOISE * wv(x, y)
-                if bd is None or dd < bd:
-                    best, bd = (grounds, decor), dd
-            h = (x * 7919 + y * 104729) & 0xffff
-            if best:
-                grounds, decor = best
-                t = dict(ground=grounds[h % len(grounds)], items=[], flags=0)
-                if decor and (h % 1000) < TERRAIN_DECOR * 1000 and d >= 2:
-                    t['items'].append((decor[(h // 7) % len(decor)], {}))
-            else:
-                t = dict(ground=fallback, items=[], flags=0)
-        elif sea and d <= reach + COAST_WATER:
-            t = dict(ground=sea, items=[], flags=0)
-        else:
-            continue
-        tiles[k] = t
-        owner[k] = city_ai
-        land += 1
-    return land
 
 
 # ================================================================================================= polish (phase 2)
@@ -791,7 +584,42 @@ def zone_tries():
 
 
 # ================================================================================================= build
+def link_area_plan(key, name, box, z_from, z_to, biome, seed, band):
+    """the area that joins two continents on foot (O971): a room on each floor between the surface floor of the one before
+    and the next one's, the floors joined by stairs; on one floor a pass. -> plan"""
+    z0, floors = WCN.link_floors(z_from, z_to)
+    W, H = box[2] - box[0] + 1, box[3] - box[1] + 1
+    fw, fh = WCN.LINK_FLOOR
+    zones, conns, paths = [], [], []
+    # the halls step across the box floor by floor (the climb is a walk from one side to the other), each with a wing
+    # north or south of it: one hall alone reads as a box
+    for f in range(1, floors + 1):
+        t = (f - 1) / float(max(1, floors - 1))
+        x = int(round(3 + t * (W - fw - 6))) if floors > 1 else (W - fw) // 2
+        y = (H - fh) // 2
+        zones.append(dict(id='floor_%d' % f, floor=f, size=[fw, fh], at=[x, y], ragged=True, role='passage'))
+        ww, wh = max(10, fw // 2), max(5, (H - fh) // 2 - 6)
+        wy = 3 if f % 2 else H - 3 - wh     # 3 tiles off the hall, inside the usable 3..H-4
+        zones.append(dict(id='wing_%d' % f, floor=f, size=[ww, wh], at=[x + (fw - ww) // 2 + (4 if f % 2 else -4), wy],
+                          ragged=True))
+        paths.append({'from': 'floor_%d' % f, 'to': 'wing_%d' % f, 'width': 3})
+        if f > 1:
+            conns.append({'type': 'stairs', 'from': 'floor_%d' % (f - 1), 'to': 'floor_%d' % f})
+    plan = dict(schema=C.SCHEMA_ID, id=key, name=name, biome=biome, size=[W, H], floors=floors, level=band, seed=seed,
+                repair_reach=True, origin=dict(x=box[0], y=box[1], z=z0), decoration='normal', zones=zones, paths=paths,
+                entry=dict(zone='floor_1'))
+    if conns:
+        plan['connections'] = conns
+    return plan
+
+
+LINK_NAMES = {'up': ('A Grande Escadaria', 'the great stair up'), 'down': ('A Descida', 'the descent'),
+              'pass': ('O Passo', 'the pass')}
+
+
 def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=None, log=print, progress=None):
+    """the campaign world (O962) as one continuous landmass per continent (O971): see world_continent.py"""
+    import numpy as np
     step = progress or (lambda *_a: None)
     spec = copy.deepcopy(spec)
     spec['_seed'] = seed if seed is not None else spec.get('seed', 1)
@@ -803,7 +631,8 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 client_pair = CP.PAIR_ASSETS
             except ImportError:
                 client_pair = None
-    errs = layout_errors(spec)
+    knobs = WCN.continent_knobs(WCN.load_profile())
+    errs = layout_errors(spec, knobs)
     if errs:
         raise WG.WorldError('the campaign layout has errors:\n' + '\n'.join(errs))
     feat = {k: False for k in WG.FEATURES}
@@ -816,32 +645,64 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     HOLE, LADDER, PORTAL = ids[0], ids[1], ids[2]
     WG.SPECIAL.clear()
     WG.SPECIAL.update(ids)
+    cfg = WG.audit_cfg(client_pair)
     mons = C.monsters()
     qa, gaps = [], []
     E = lambda m: qa.append(('ERROR', m))
     W = lambda m: qa.append(('WARN', m))
-    areas, conts = [], []
-    layouts = world_layout(spec)
     camp = spec['campaign']
+    act_by_id = {a['id']: a for c in camp['continents'] for a in c['acts']}
+    copies_of = lambda a: zone_copies(spec, act_by_id[a], act_by_id[a]['zones'][0])
+    lay = WCN.grow_layout(spec, districts_of, DISTRICT_SIZE, knobs)
+    blocks = WCN.copy_blocks(lay, copies_of)
+    boxes = lay['boxes']
+    act_order = lay['act_order']
+    act_index = {a: i for i, a in enumerate(act_order)}
+    act_cont = lay['act_cont']
+    areas, conts = [], []
     nconts = len(camp['continents'])
     occupied = set()
-    gates, zones_out, cities_out = [], [], []
+    gates, zones_out, cities_out, stairs_out = [], [], [], []
     town = 0
+
+
+    def add_area(a):
+        areas.append(a)
+        clash = occupied & set(a['res']['tiles'])
+        if clash:
+            E('area %s shares %d tile(s) with an area before it' % (a['id'], len(clash)))
+        occupied.update(a['res']['tiles'])
+        return len(areas) - 1
+
     for ci, cont in enumerate(camp['continents']):
         theme = WG.THEMES[cont['theme']]
         z0 = cont.get('z', 7)
-        lay = layouts[ci]
-        boxes = lay['boxes']
-        rec = dict(id=cont['id'], name=cont['name'], theme=cont['theme'], z=z0, layout=dict(rect=lay['rect'], coast=lay['coast']),
-                   cities=[], zones=[], links=[], gaps=[], joints=[])
+        lc = lay['conts'][ci]
+        rec = dict(id=cont['id'], name=cont['name'], theme=cont['theme'], z=z0, layout=dict(rect=lc['rect']),
+                   cities=[], zones=[], links=[], gaps=[], joints=[], openings=[], roads=[])
         conts.append(rec)
+        # ---- the link area from the continent before (the great stair, the descent, the pass)
+        if ci:
+            lk = 'link_%s' % cont['id']
+            m = lay['meta'][lk]
+            way = 'up' if m['z_to'] < m['z_from'] else 'down' if m['z_to'] > m['z_from'] else 'pass'
+            lb, g = pick_biome(['cave'], cat, theme, lk)
+            rec['gaps'] += g
+            first = cont['acts'][0]['zones'][0]
+            plan = link_area_plan(lk, LINK_NAMES[way][0], boxes[lk], m['z_from'], m['z_to'], lb,
+                                  WG.sub_seed(spec['_seed'], lk), play_band(*first['level']))
+            step(ci, nconts, 'link', 1, 1, lk)
+            lp, lres = WG.compile_or_fail(plan, client_pair, log)
+            add_area(dict(id=lk, key=lk, kind='link', cont=ci, act=cont['acts'][0]['id'], res=lres, plan=lp))
+            stairs_out.append(dict(id=lk, kind=way, name=LINK_NAMES[way][0], box=list(boxes[lk]), floors=lp['floors'],
+                                   z=[m['z_from'], m['z_to']], from_cont=camp['continents'][ci - 1]['id'], to_cont=cont['id'],
+                                   act=cont['acts'][0]['id']))
         # ---- the cities (and districts)
         for act in cont['acts']:
             city = act.get('city')
             if not city:
                 continue
             town += 1
-            crng = random.Random(WG.sub_seed(spec['_seed'], city['id']))
             cb, g = pick_biome(city.get('biome', [theme['city']]), cat, theme, city['id'])
             rec['gaps'] += g
             houses = city.get('houses', 4)
@@ -858,8 +719,9 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 plan = big_city_plan(city, '%s_city' % city['id'], boxes[city['id']], z0, cb,
                                      WG.sub_seed(spec['_seed'], city['id'] + ':city'), min(houses, CORE_HOUSES), shops)
             cplan, cres = WG.compile_or_fail(plan, client_pair, log)
-            areas.append(dict(id=cplan['id'], kind='city', cont=ci, res=cres, plan=cplan))
-            occupied |= set(cres['tiles'])
+            _g, relay = WCN.open_rim(cres, z0, WG.sub_seed(spec['_seed'], cplan['id']), client_pair)
+            add_area(dict(id=cplan['id'], key=city['id'], kind='city', cont=ci, act=act['id'], res=cres, plan=cplan,
+                          relay=relay))
             tp = cres['zrect']['tproom']
             landing = ((tp[0] + tp[2]) // 2, (tp[1] + tp[3]) // 2, tp[4])
             if landing not in cres['walk']:
@@ -872,11 +734,11 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 dplan = big_city_plan(city, did, boxes[did], z0, cb, WG.sub_seed(spec['_seed'], did), n, 0, district=True)
                 dplan['exit'] = dict(zone='plaza', to=dict(x=landing[0], y=landing[1], z=landing[2]))
                 dplan, dres = WG.compile_or_fail(dplan, client_pair, log)
-                areas.append(dict(id=did, kind='district', cont=ci, res=dres, plan=dplan))
-                occupied |= set(dres['tiles'])
+                _g, relay = WCN.open_rim(dres, z0, WG.sub_seed(spec['_seed'], did), client_pair)
+                add_area(dict(id=did, key=did, kind='district', cont=ci, act=act['id'], res=dres, plan=dplan,
+                              relay=relay))
                 crec['districts'].append(dict(id=did, arrival=list(dres['arrival'])))
             rec['cities'].append(crec)
-            _ = crng
         # ---- the zones, in order
         allz = [(act, z) for act in cont['acts'] for z in act['zones']]
         hub = None
@@ -886,17 +748,16 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 hub = next(c for c in rec['cities'] if c['id'] == act['city']['id'])
             hub_of[act['id']] = hub
             hub['serves'].append(act['id'])
-        zres = {}
         taken = set()
         prev_med = 0
         for k, (act, cz) in enumerate(allz):
             box = boxes[cz['id']]
-            prev_box = boxes[allz[k - 1][1]['id']] if k else None
+            prev_box = boxes[lay['anchor'][cz['id']]] if lay['anchor'].get(cz['id']) else None
             next_box = boxes[allz[k + 1][1]['id']] if k + 1 < len(allz) else None
             exit_ = side_toward(box, next_box) if next_box else (OPP[side_toward(box, prev_box)] if prev_box else 'e')
             entry = side_toward(box, prev_box) if prev_box else OPP[exit_]
             if entry == exit_:
-                entry = OPP[exit_]
+                exit_ = next(d for d in ('e', 's', 'n', 'w') if d != entry)
             zrng = random.Random(WG.sub_seed(spec['_seed'], 'zone:' + cz['id']))
             zb, g = pick_biome(cz['biome'], cat, theme, cz['id'])
             rec['gaps'] += g
@@ -904,8 +765,6 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             lo, hi = cz['level']
             band = play_band(lo, hi)
             words = cz.get('words') or theme['words']
-            # phase 2: monsters inside the band first, and none twice the level of the zone before (a `danger` step of
-            # audit_hunt_transitions.py)
             ceil_ = int(STEP_CEILING * max(prev_med, 8)) if prev_med else None
             mlist = WG.pick_monsters(band, words, zrng, k=2 if cz['size'][0] < 100 else 3, taken=taken, in_band=True,
                                      ceiling=ceil_)
@@ -917,8 +776,6 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             hub = hub_of[act['id']]
             players, target = zone_density(spec, act, cz)
             step(ci, nconts, 'zone', k + 1, len(allz), cz['id'])
-            # phase 2: hunt zones a third of the box; a box they do not fit takes the quarter of phase 1
-            # a dungeon (hall, crypt, vault) keeps the quarter rooms: its thirds leave long empty halls (audit sparse)
             for div in ((4,) if kind == 'dungeon' else (ZONE_DIV, 4)):
                 st_ = zrng.getstate()
                 plan = zone_plan(cz, box, z0, zb, kind, WG.sub_seed(spec['_seed'], cz['id']), mlist, entry, exit_,
@@ -934,8 +791,6 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             for _grow in range(DENSITY_PASSES):
                 if not 0 < dens < DENSITY_LOW:
                     break
-                # the packs grow toward DENSITY_GOAL, again while a big floor leaves them short; the plan that
-                # changed nothing else compiles the same way
                 try:
                     p2, r2 = WG.compile_or_fail(denser(plan, DENSITY_GOAL / dens), client_pair, log)
                     d2 = hunt_density(r2, boss_m)
@@ -947,12 +802,11 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                     break
             polish = dict(look=look_polish(plan, res), arena=arena_polish(res, cont['theme']) if boss_m else 0,
                           embers=embers(res, cont['theme'], WG.sub_seed(spec['_seed'], cz['id'] + ':embers')))
-            areas.append(dict(id=plan['id'], kind='zone', cont=ci, res=res, plan=plan))
-            clash = occupied & set(res['tiles'])
-            if clash:
-                E('zone %s shares %d tile(s) with an area before it' % (cz['id'], len(clash)))
-            occupied |= set(res['tiles'])
-            zres[cz['id']] = res
+            relay = set()
+            if kind != 'dungeon':
+                _g, relay = WCN.open_rim(res, z0, WG.sub_seed(spec['_seed'], cz['id']), client_pair)
+            add_area(dict(id=plan['id'], key=cz['id'], kind='zone', cont=ci, act=act['id'], res=res, plan=plan,
+                          relay=relay))
             bossrec = None
             if boss:
                 r = res['zrect'].get('boss')
@@ -980,189 +834,156 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                     cz['id'], len(res['spawns']), players, target))
             rec['zones'].append(zr)
             zones_out.append(zr)
-        # ---- the chain: zone k to zone k + 1 on foot, a gate on the link between two acts
-        for k in range(len(allz) - 1):
-            (act_a, za), (act_b, zb_) = allz[k], allz[k + 1]
-            ra, rb = zres[za['id']], zres[zb_['id']]
-            pid = '%s_link_%s' % (cont['id'], zb_['id'])[:40]
-            lb, g = pick_biome([WG.THEMES[cont['theme']]['link']], cat, theme, pid)
-            ca = WG.joint_candidates(ra, z0, WG.box_center(boxes[zb_['id']]))
-            cb_ = WG.joint_candidates(rb, z0, WG.box_center(boxes[za['id']]))
-            # a hole over a deeper floor of its own zone would put the cave into it: keep the holes whose cave floor is
-            # clear round them (a multi-floor zone keeps its link near its rim)
-            def clear_below(t, r=9):
-                return not any((t[0] + ddx, t[1] + ddy, z0 + 1) in occupied for ddx in range(-r, r + 1) for ddy in range(-r, r + 1))
-            ca = [t for t in ca if clear_below(t)] if za.get('floors', 1) > 1 else ca
-            cb_ = [t for t in cb_ if clear_below(t)] if zb_.get('floors', 1) > 1 else cb_
-            if not ca or not cb_:
-                raise WG.WorldError('link %s: no tile for a hole' % pid)
-            band = play_band(*(za['level'] if za['level'][0] <= zb_['level'][0] else zb_['level']))
-            got, why = None, []
-            step(ci, nconts, 'link', k + 1, len(allz) - 1, pid)
-            for tri, (ia, ib) in enumerate(((0, 0), (6, 6), (20, 20), (45, 45), (90, 90), (150, 150))):
-                if ia >= len(ca) or ib >= len(cb_):
-                    continue
-                lplan = WG.link_plan(dict(name=cont['name']), pid, ca[ia], cb_[ib], z0 + 1, lb,
-                                     WG.sub_seed(spec['_seed'], pid) + tri, band)
-                if lplan['size'][0] > 200 or lplan['size'][1] > 200:
-                    why.append('try %d: the cave would be %dx%d' % (tri, lplan['size'][0], lplan['size'][1]))
-                    continue
-                try:
-                    lp, lres = WG.compile_or_fail(lplan, client_pair, log)
-                except WG.WorldError as e:
-                    why.append('try %d: %s' % (tri, str(e)[:160]))
-                    continue
-                hit = occupied & set(lres['tiles'])
-                if hit:
-                    who = sorted({a_['id'] for a_ in areas for t_ in list(hit)[:50] if t_ in a_['res']['tiles']})
-                    why.append('try %d: the cave meets %d tile(s) of %s' % (tri, len(hit), ', '.join(who)))
-                    continue
-                ends = []
-                for hres_, cands_ in ((ra, ca[ia:]), (rb, cb_[ib:])):
-                    e = None
-                    for t in cands_[:400]:
-                        bt = (t[0], t[1], t[2] + 1)
-                        if bt in lres['walk'] and WG.free(lres['tiles'], bt) and (bt[0], bt[1] + 1, bt[2]) in lres['walk'] \
-                                and bt not in WG.spawn_tiles(lres):
-                            e = (t, bt)
-                            break
-                    ends.append(e)
-                if all(ends):
-                    got = (lp, lres, ends)
-                    break
-                why.append('try %d: no hole over the cave' % tri)
-            if got is None:
-                raise WG.WorldError('link %s: no cave between %s and %s fits (%s)' % (pid, za['id'], zb_['id'], '; '.join(why)))
-            lp, lres, ends = got
-            areas.append(dict(id=pid, kind='link', cont=ci, res=lres, plan=lp))
-            occupied |= set(lres['tiles'])
-            aid = None
-            if act_a['id'] != act_b['id']:
-                aid = GATE_ACTION_BLOCK[0] + len(gates)
-                if aid > GATE_ACTION_BLOCK[1]:
-                    raise WG.WorldError('more gates than the block %d-%d holds' % GATE_ACTION_BLOCK)
-                gates.append(dict(id='%s_to_%s' % (act_a['id'], act_b['id']), kind='hole', aid=aid, at=list(ends[0][0]),
-                                  from_act=act_a['id'], to_act=act_b['id'], zone=za['id'], next_zone=zb_['id'],
-                                  boss=za.get('boss'), cont=cont['id'], to=list(ends[0][1])))
-            rec['joints'].append((ends[0][0], ends[0][1], aid))
-            rec['joints'].append((ends[1][0], ends[1][1], None))
-            rec['links'].append(dict(id=pid, zones=[za['id'], zb_['id']], biome=lb, z=z0 + 1, gate=aid,
-                                     holes=[list(e[0]) for e in ends], ladders=[list(e[1]) for e in ends], act=act_a['id']
-                                     if act_a['id'] == act_b['id'] else None))
-        # ---- the copies (layers): every zone of an act and the links inside it, moved by the act's copy offset
-        by_area = {a['id']: a for a in areas}
-        zrec = {z['id']: z for z in rec['zones']}
-        for act in cont['acts']:
-            n = zone_copies(spec, act, act['zones'][0])
-            inner = [l for l in rec['links'] if l['act'] == act['id']]
-            for z in act['zones']:
-                zr = zrec[z['id']]
-                b = zr['boss']
-                zr['copies'].append(dict(copy=0, area=z['id'], dx=0, dy=0, origin=list(zres[z['id']]['origin']),
-                                         box=zr['box'], start=zr['start'], entry=zr['start'], cap=zr['players_per_copy'],
-                                         spawns=zr['spawns_per_copy'], boss_at=b['at'] if b else None))
-            for i in range(1, n):
-                dx, dy, block = lay['copies'][(act['id'], i)]
-                step(ci, nconts, 'copy', i, n - 1, '%s_c%d' % (act['id'], i))
-                for src_id in [z['id'] for z in act['zones']] + [l['id'] for l in inner]:
-                    src = by_area[src_id]
-                    res = WG.shift_result(src['res'], dx, dy)
-                    res['tiles'] = copy.deepcopy(res['tiles'])
-                    res['frame'] = copy.deepcopy(res['frame'])
-                    cid = '%s_c%d' % (src_id, i)
-                    outside = [t for t in list(res['tiles']) + list(res['frame'])
-                               if not (block[0] <= t[0] <= block[2] and block[1] <= t[1] <= block[3])]
-                    if outside:
-                        E('copy %s: %d tile(s) outside its block %s' % (cid, len(outside), block))
-                    clash = occupied & set(res['tiles'])
-                    if clash:
-                        E('copy %s shares %d tile(s) with another area' % (cid, len(clash)))
-                    occupied |= set(res['tiles'])
-                    areas.append(dict(id=cid, kind=src['kind'], cont=ci, res=res, plan=dict(src['plan'], id=cid),
-                                      copy_of=src_id, copy=i, offset=(dx, dy)))
-                    if src['kind'] == 'zone':
-                        zr = zrec[src_id]
-                        b = zr['boss']
-                        zr['copies'].append(dict(copy=i, area=cid, dx=dx, dy=dy, origin=list(res['origin']),
-                                                 box=[zr['box'][0] + dx, zr['box'][1] + dy, zr['box'][2] + dx, zr['box'][3] + dy],
-                                                 start=list(res['arrival']), entry=list(res['arrival']),
-                                                 cap=zr['players_per_copy'], spawns=len(res['spawns']),
-                                                 boss_at=[b['at'][0] + dx, b['at'][1] + dy, b['at'][2]] if b and b['at'] else None))
-                for l in inner:
-                    for h_, l_ in zip(l['holes'], l['ladders']):
-                        rec['joints'].append(((h_[0] + dx, h_[1] + dy, h_[2]), (l_[0] + dx, l_[1] + dy, l_[2]), None))
-        for zr in rec['zones']:
-            zr['capacity'] = sum(c_['cap'] for c_ in zr['copies'])
+    zrec = {z['id']: z for z in zones_out}
     # ================================================================================== merge
     step(nconts, nconts, 'merge', 1, 1, spec['id'])
     tiles, owner, walk = {}, {}, set()
-    collide = []
     for ai, ar in enumerate(areas):
         for k, t in ar['res']['tiles'].items():
-            if k in tiles:
-                collide.append((k, areas[owner[k]]['id'], ar['id']))
-                continue
-            tiles[k] = t
-            owner[k] = ai
+            if k not in tiles:
+                tiles[k] = t
+                owner[k] = ai
         walk |= ar['res']['walk']
-    for k, a1, a2 in collide[:10]:
-        E('areas %s and %s share tile %s' % (a1, a2, k))
     dungeon = lambda ar: (cat['biomes'].get(ar['plan'].get('biome')) or {}).get('kind') == 'dungeon'
     for ai, ar in enumerate(areas):
         own = ar['res']['tiles']
         trim = dungeon(ar) and ar['kind'] == 'zone'
         for k, t in sorted(ar['res']['frame'].items()):
-            # phase 2: a dungeon zone's earth frame keeps DUNGEON_FRAME tiles behind its walls on the surface; the
-            # continent's terrain takes the rest (it was a wide earth sheet round the halls, crypts and vaults)
             if trim and k[2] == ar['res']['origin'][2] and not _near(own, k, DUNGEON_FRAME):
                 continue
             if k not in tiles:
                 tiles[k] = t
                 owner[k] = ai
+    # ================================================================================== the land of every continent
+    land_ai = {}
+    for act_id in act_order:
+        ci = act_cont[act_id]
+        z0 = conts[ci]['z']
+        r = WCN.act_region_box(lay, act_id)
+        res = WCN.land_res(set(), [], r, z0)
+        areas.append(dict(id='land_%s' % act_id, key=None, kind='land', cont=ci, act=act_id, res=res,
+                          plan=dict(id='land_%s' % act_id, biome='land', size=[r[2] - r[0] + 1, r[3] - r[1] + 1], floors=1,
+                                    level=list(play_band(*act_by_id[act_id]['zones'][0]['level'])))))
+        land_ai[act_index[act_id]] = len(areas) - 1
+    grids = []
+    soft = set()
     land = 0
+    key_ai = {a['key']: i for i, a in enumerate(areas) if a.get('key')}
     for ci, rec in enumerate(conts):
+        lc = lay['conts'][ci]
+        grid = WCN.Grid(ci, rec['z'], lc['rect'])
+        grids.append(grid)
+        ga = [(key_ai[k], lay['meta'][k]['act']) for k in lc['keys'] if k in key_ai]
+        step(ci, nconts, 'land', 1, 1, rec['id'])
+        stats = WCN.lay_land(grid, tiles, owner, walk, areas, ga, act_index, rec['theme'], spec['_seed'], cfg,
+                             land_ai, lambda a: a['kind'] == 'zone' and not dungeon(a),
+                             WCN.bridges_of(lay, ci, act_index), soft)
+        rec['land'] = stats
+        land += stats['land']
         city = next(a for a in areas if a['id'] == rec['cities'][0]['area'])
-        g = city['res']['manifest']['frame']['ground']
-        z0 = rec['z']
-        city_ai = areas.index(city)
-        if spec.get('land', 'fill') == 'fill':
-            land += lay_terrain(tiles, owner, areas, ci, rec, city_ai, g, spec['_seed'], client_pair, dungeon)
-        rec['land_ground'] = g
-    if feat['blend']:
-        surf = WG.Surface(tiles, walk, areas, client_pair)
+        rec['land_ground'] = city['res']['manifest']['frame']['ground']
+    surf = WG.Surface(tiles, walk, areas, client_pair)
+    # ================================================================================== ways in, gates, roads
+    width = 3
+    nodes = {}          # (grid, act index) -> [land tiles the roads join]
+    caves = []
+    opened = set()
+    for ci, rec in enumerate(conts):
+        grid = grids[ci]
+        for k in lay['conts'][ci]['keys']:
+            ai = key_ai.get(k)
+            if ai is None or (k, grid.z) in opened:
+                continue
+            opened.add((k, grid.z))
+            ar = areas[ai]
+            if not any(t[2] == grid.z for t in ar['res']['walk']):
+                continue
+            a_idx = act_index[lay['meta'][k]['act']]
+            n = knobs['openings'] if ar['kind'] == 'zone' else 2 if ar['kind'] == 'city' else 1
+            made = []
+            if not (ar['kind'] == 'zone' and dungeon(ar)):
+                near = tuple(ar['res']['arrival']) if ar['kind'] == 'zone' else None
+                orng = random.Random(WG.sub_seed(spec['_seed'], 'open:%s:%d' % (k, ci)))
+                made = WCN.open_area(surf, tiles, walk, owner, ar, ai, grid, a_idx, n, orng, width, near)
+            for land_t, inner in made:
+                nodes.setdefault((ci, a_idx), []).append(land_t)
+                rec['openings'].append(dict(area=ar['id'], land=list(land_t), inner=list(inner)))
+            if not made:
+                if ar['kind'] != 'zone':
+                    E('%s: no way in from the land on floor %d' % (ar['id'], grid.z))
+                    continue
+                zr = zrec[k]
+                cv = WCN.cave_way(tiles, walk, occupied, ar, grid, a_idx, conts[ci], grid.z, client_pair, log,
+                                  spec['_seed'], play_band(*zr['level']), cat, rec['theme'],
+                                  {tuple(j[0]) for j in rec['joints']})
+                if cv is None:
+                    E('%s: no way in from the land (no opening, no cave)' % ar['id'])
+                    continue
+                cai = add_area(dict(id=cv['id'], key=None, kind='way', cont=ci, act=lay['meta'][k]['act'], res=cv['res'],
+                                    plan=cv['plan'], zone=k))
+                for kk, t in cv['res']['tiles'].items():
+                    if kk not in tiles:
+                        tiles[kk] = t
+                        owner[kk] = cai
+                for kk, t in cv['res']['frame'].items():
+                    if kk not in tiles:
+                        tiles[kk] = t
+                        owner[kk] = cai
+                walk |= cv['res']['walk']
+                surf.core.update(cv['res']['tiles'])
+                for e in cv['ends']:
+                    rec['joints'].append((e[0], e[1], None))
+                rec['links'].append(dict(id=cv['id'], kind='cave', zones=[k], z=grid.z + 1, gate=None,
+                                         holes=[list(e[0]) for e in cv['ends']], ladders=[list(e[1]) for e in cv['ends']],
+                                         act=lay['meta'][k]['act']))
+                caves.append(cv['id'])
+                nodes.setdefault((ci, a_idx), []).append(cv['ends'][0][0])
+    for i in range(len(act_order) - 1):
+        a, b = act_order[i], act_order[i + 1]
+        ca, cb = act_cont[a], act_cont[b]
+        grid = grids[ca]
+        last = act_by_id[a]['zones'][-1]['id']
+        nxt = act_by_id[b]['zones'][0]['id']
+        near = WG.box_center(boxes[last])
+        gp = WCN.gate_passage(tiles, walk, owner, grid, act_index[a], act_index[b], near, conts[ca]['theme'],
+                              land_ai[act_index[a]], land_ai.get(act_index[b]))
+        if gp is None:
+            E('gate %s -> %s: no passage across the ridge' % (a, b))
+            continue
+        aid = GATE_ACTION_BLOCK[0] + len(gates)
+        if aid > GATE_ACTION_BLOCK[1]:
+            raise WG.WorldError('more gates than the block %d-%d holds' % GATE_ACTION_BLOCK)
+        gates.append(dict(id='%s_to_%s' % (a, b), kind='passage', aid=aid, at=list(gp['at']), to=list(gp['to']),
+                          **{'from': list(gp['frm'])}, from_act=a, to_act=b, zone=last, next_zone=nxt,
+                          boss=act_by_id[a]['zones'][-1].get('boss'), cont=conts[ca]['id'],
+                          tiles=[list(t) for t in gp['tiles']]))
+        nodes.setdefault((ca, act_index[a]), []).append(gp['way'][0])
+        nodes.setdefault((ca, act_index[b]), []).append(gp['way'][-1])
+    for (ci, a_idx), ns in sorted(nodes.items()):
+        rec = conts[ci]
+        act_id = act_order[a_idx]
+        fam = WG.road_family(WG.THEMES[rec['theme']], camp['continents'][ci], cat, client_pair)
+        grounds = [row[0] for row in surf.families[fam]['grounds'] if isinstance(row[0], int)]
+        rrng = random.Random(WG.sub_seed(spec['_seed'], 'roads:%s:%d' % (act_id, ci)))
+        sides = 2 + len(act_by_id[act_id]['zones'])
+        got = WCN.lay_roads(surf, tiles, walk, grids[ci], a_idx, ns, grounds, rrng, sides)
+        rec['roads'].append(dict(act=act_id, family=fam, tiles=got['tiles'], roads=got['roads'], sides=got['sides'],
+                                 nodes=len(set(ns))))
+    if True:     # the land is laid in every campaign world: its border pieces always
         surf.borders(conts, every=True)
-    # ================================================================================== joints, portals, houses
+        for ar in areas:
+            for k in sorted(ar.get('relay') or ()):
+                if k in tiles:
+                    surf.lay(k)
+        left = surf.sweep(client_pair, everywhere=True)
+        if left:
+            W('%d orphan border piece(s) left round the ways in' % left)
+    # ================================================================================== joints, temples, NPCs, houses
     for rec in conts:
         for hole, ladder, aid in rec['joints']:
             tiles[hole]['items'].append((HOLE, {'aid': aid} if aid else {}))
             tiles[ladder]['items'].append((LADDER, {}))
     by_id = {a['id']: a for a in areas}
-    portals = []
-    for ci, rec in enumerate(conts):
-        for crec in rec['cities']:
-            cres = by_id[crec['area']]['res']
-            tp = cres['zrect']['tproom']
-            land_ = crec['landing']
-            spots = [t for t in sorted(cres['walk']) if t[2] == tp[4] and tp[0] <= t[0] <= tp[2] and tp[1] <= t[1] <= tp[3]
-                     and WG.plain(tiles, t) and max(abs(t[0] - land_[0]), abs(t[1] - land_[1])) >= 2]
-            spots.sort(key=lambda t: (abs(t[1] - tp[1]), t[0]))
-            targets = []
-            for act_id in crec['serves']:
-                first = next(z for z in rec['zones'] if z['act'] == act_id)
-                for cp in first['copies']:
-                    targets.append(('zone', cp['area'], tuple(cp['start'])))
-            targets += [('district', d['id'], tuple(d['arrival'])) for d in crec['districts']]
-            placed = []
-            for kind, name, dest in targets:
-                t = next((s for s in spots if all(max(abs(s[0] - p[0]), abs(s[1] - p[1])) >= 2 for p in placed)
-                          and PC._simple(walk, s)), None)
-                if t is None:
-                    E('%s: the teleport room has no free tile for the portal to %s' % (crec['area'], name))
-                    continue
-                placed.append(t)
-                tiles[t]['items'].append((PORTAL, {'tele': dest}))
-                portals.append(dict(cont=rec['id'], city=crec['id'], kind=kind, at=list(t), to=list(dest), target=name))
-            crec['tp_portals'] = [p for p in portals if p.get('city') == crec['id']]
     towns = []
     for ci, rec in enumerate(conts):
         for crec in rec['cities']:
@@ -1178,49 +999,6 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             crec['temple_inner'] = inner
             towns.append((crec['town'], crec['name'], crec['temple']))
         rec['temple'] = rec['cities'][0]['temple']
-    # the NPCs of every city (phase 2): the priest in the temple, the banker in the depot, a shopkeeper per shop (O860
-    # NPC files of the generated world), and on the plaza the spots of our own NPCs that the server places at startup
-    # (campaign_core.lua K.npcPlan): the Apothecary, the Gambler, the Loot Buyer, the Material Broker, the act's quest
-    # giver, and in the city that asks for it the Guia das Sendas (system Sendas Errantes, owner 2026-12-11)
-    world_npcs = place_city_npcs(spec, conts, by_id, tiles, walk, E)
-    # travel: the gate portal at the end of a continent's last act leads to the next continent's first temple; a portal
-    # in each later first temple goes back to the previous continent's (the way home is never locked)
-    travel = []
-    for ci, rec in enumerate(conts):
-        if ci + 1 < len(conts):
-            last = rec['zones'][-1]
-            res = zres_of(areas, last['id'])
-            toward = tuple(last['boss']['at']) if last.get('boss') and last['boss']['at'] else None
-            cands = [t for t in WG.joint_candidates(res, rec['z'] if not toward else toward[2],
-                                                    toward[:2] if toward else WG.box_center(tuple(last['box'])))
-                     if WG.plain(tiles, t) and PC._simple(walk, t)]
-            if not cands:
-                E('%s: no free tile for the gate portal to %s' % (last['id'], conts[ci + 1]['id']))
-            else:
-                t = cands[0]
-                aid = GATE_ACTION_BLOCK[0] + len(gates)
-                if aid > GATE_ACTION_BLOCK[1]:
-                    raise WG.WorldError('more gates than the block %d-%d holds' % GATE_ACTION_BLOCK)
-                nxt = conts[ci + 1]
-                tiles[t]['items'].append((PORTAL, {'tele': nxt['temple'], 'aid': aid}))
-                first_act = camp['continents'][ci + 1]['acts'][0]['id']
-                gates.append(dict(id='%s_to_%s' % (last['act'], first_act), kind='portal', aid=aid, at=list(t),
-                                  from_act=last['act'], to_act=first_act, zone=last['id'],
-                                  next_zone=nxt['zones'][0]['id'], boss=(last.get('boss') or {}).get('name'),
-                                  cont=rec['id'], to=list(nxt['temple'])))
-                travel.append(dict(cont=rec['id'], kind='gate', at=list(t), to=list(nxt['temple']), target=nxt['id']))
-        if ci:
-            crec = rec['cities'][0]
-            far = [t for t in reversed(crec['temple_inner']) if t != crec['temple'] and PC._simple(walk, t)
-                   and max(abs(t[0] - crec['temple'][0]), abs(t[1] - crec['temple'][1])) >= 2]
-            if not far:
-                E('%s: no free tile in the temple for the way back' % crec['area'])
-            else:
-                prev = conts[ci - 1]
-                tiles[far[0]]['items'].append((PORTAL, {'tele': prev['temple']}))
-                travel.append(dict(cont=rec['id'], kind='return', at=list(far[0]), to=list(prev['temple']),
-                                   target=prev['id']))
-    # houses
     houses, house_of, doors = [], {}, {}
     beds = WG.bed_pair(items_xml)
     hid = 0
@@ -1266,25 +1044,228 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     if not beds:
         gaps.append('beds: our tables know no engine bed; each house lists its bed spot (give --items-xml of the base '
                     'server to place the stock bed pair)')
-    # ================================================================================== QA
-    edges_all = WG.map_edges(tiles, walk, ids)
-    travel_from = {tuple(t['at']) for t in travel}
-    world_portals = travel_from | {tuple(p['at']) for p in portals} | \
-        {tuple(a['res']['exit']['at']) for a in areas if a['res'].get('exit')}
-    cont_of = {k: areas[ai]['cont'] for k, ai in owner.items()}
-    no_travel = [e for e in edges_all if e[0] not in travel_from]
-    foot = [e for e in edges_all if e[0] not in world_portals]
+    # ================================================================================== the land closed off, its packs
+    blockers = {}
+    import area_plan_decor as D
+    groups = D.kits()['groups']
+    for th, (blk, _spr) in WCN.LAND_KIT.items():
+        blockers[th] = [i for g_ in blk if g_ in groups for i in groups[g_]['ids']]
+    land_set = set(land_ai.values())
+
+    def close_off(starts, edges_, among):
+        """walkable land tiles of `among` that no start reaches on foot become a grove (a pocket behind trees)"""
+        dist = {}
+        for s in starts:
+            if s not in dist:
+                dist.update(C.tile_reach(walk, s, (), edges_))
+        n = 0
+        for k in sorted(among):
+            if k in walk and k not in dist and k in owner and areas[owner[k]]['kind'] == 'land':
+                th = conts[areas[owner[k]]['cont']]['theme']
+                b_ = blockers.get(th) or blockers['earth']
+                tiles[k]['items'].append((b_[(k[0] * 7 + k[1] * 13) % len(b_)], {}))
+                walk.discard(k)
+                n += 1
+        return n
+    edges0 = WG.map_edges(tiles, walk, ids)
+    land_keys = [k for k, ai in owner.items() if ai in land_set]
+    if os.environ.get('WC_DUMP'):     # debugging only: the state before the land is closed
+        import pickle
+        pickle.dump(dict(tiles=tiles, walk=walk, owner=owner, areas=areas, conts=conts, gates=gates, edges=edges0,
+                         grids=grids), open(os.environ['WC_DUMP'], 'wb'))
+    closed = close_off([conts[0]['temple']], edges0, land_keys)
+    if closed:
+        W('%d land tile(s) no one reached were closed by groves' % closed)
+    keep = set()
+    for rec in conts:
+        for o in rec['openings']:
+            keep.add(tuple(o['land']))
+    for g in gates:
+        keep.update(tuple(t) for t in g['tiles'])
+    road_all = set(surf.road)
+    land_spawns = 0
+    for act_id in act_order:
+        ci = act_cont[act_id]
+        grid = grids[ci]
+        a_idx = act_index[act_id]
+        zs = [zrec[z['id']] for z in act_by_id[act_id]['zones']]
+        mrng = random.Random(WG.sub_seed(spec['_seed'], 'landspawn:' + act_id))
+
+        def monsters_near(k, zs=zs):
+            best = min(zs, key=lambda z: (max(z['box'][0] - k[0], 0, k[0] - z['box'][2]) +
+                                          max(z['box'][1] - k[1], 0, k[1] - z['box'][3]), z['id']))
+            ms = best['monsters']
+            return ms[(k[0] * 31 + k[1] * 17) % len(ms)] if ms else None
+        off = WCN.keep_off_set(tiles, walk, grid, road_all | keep, grid.z)
+        sp, n_walk = WCN.land_spawns(walk, tiles, grid, a_idx, monsters_near, off, knobs['land_density'], mrng, grid.z)
+        lar = areas[land_ai[a_idx]]
+        lw = {k for k in walk if owner.get(k) == land_ai[a_idx]}
+        lar['res'].update(WCN.land_res(lw, sp, WCN.act_region_box(lay, act_id), grid.z))
+        land_spawns += len(sp)
+    # ================================================================================== the copies: an act's region moved
+    portals = []
+    copy_off = {}
+    for act_id in act_order:
+        n = copies_of(act_id)
+        ci = act_cont[act_id]
+        rec = conts[ci]
+        grid = grids[ci]
+        a_idx = act_index[act_id]
+        mine = [i for i, a in enumerate(areas) if a.get('act') == act_id and a['kind'] in ('zone', 'way', 'land')
+                and not a.get('copy_of')]
+        src = set()
+        for i in mine:
+            if areas[i]['kind'] != 'land':
+                src.update(k for k in areas[i]['res']['tiles'] if k in tiles)
+                src.update(k for k in areas[i]['res']['frame'] if owner.get(k) == i)
+        ys, xs = np.nonzero((grid.lab == a_idx) & (grid.kind >= 1))
+        to_ridge = set()
+        rbox = WCN.act_region_box(lay, act_id)
+        for r_, c_ in zip(ys.tolist(), xs.tolist()):
+            k = (c_ + grid.x1, r_ + grid.y1, grid.z)
+            if k not in tiles or k in src or not (rbox[0] <= k[0] <= rbox[2] and rbox[1] <= k[1] <= rbox[3]):
+                continue    # land past the region (a band towards the next act) stays out of the copies
+            kind = int(grid.kind[r_, c_])
+            if kind in (2, 3, 4) and owner.get(k) in land_set:
+                src.add(k)
+            else:
+                to_ridge.add(k)     # a city, a district, a link area, a gate passage: closed in the copies
+        for z in act_by_id[act_id]['zones']:
+            zr = zrec[z['id']]
+            b = zr['boss']
+            zres_ = areas[key_ai[z['id']]]['res']
+            zr['copies'].append(dict(copy=0, area=z['id'], dx=0, dy=0, origin=list(zres_['origin']), box=zr['box'],
+                                     start=zr['start'], entry=zr['start'], cap=zr['players_per_copy'],
+                                     spawns=zr['spawns_per_copy'], boss_at=b['at'] if b else None))
+        for i in range(1, n):
+            dx, dy, block = blocks[(act_id, i)]
+            copy_off[(act_id, i)] = (dx, dy)
+            step(ci, nconts, 'copy', i, n - 1, '%s_c%d' % (act_id, i))
+            rid = grid.ridge_ground
+            amap = {}
+            for src_i in mine:
+                sa = areas[src_i]
+                cid = '%s_c%d' % (sa['id'], i)
+                if sa['kind'] == 'land':
+                    inb = (lambda x, y: rbox[0] <= x <= rbox[2] and rbox[1] <= y <= rbox[3])
+                    res = WCN.land_res({(k[0] + dx, k[1] + dy, k[2]) for k in sa['res']['walk'] if inb(k[0], k[1])},
+                                       [dict(s, x=s['x'] + dx, y=s['y'] + dy) for s in sa['res']['spawns'] if inb(s['x'], s['y'])],
+                                       block, sa['res']['origin'][2])
+                else:
+                    res = WG.shift_result(sa['res'], dx, dy)
+                areas.append(dict(id=cid, key=None, kind=sa['kind'], cont=ci, act=act_id, res=res,
+                                  plan=dict(sa['plan'], id=cid), copy_of=sa['id'], copy=i, offset=(dx, dy)))
+                amap[src_i] = len(areas) - 1
+            for k in src:
+                nk = (k[0] + dx, k[1] + dy, k[2])
+                if nk in tiles:
+                    E('copy %s_c%d: tile %s taken twice' % (act_id, i, nk))
+                    continue
+                tiles[nk] = WCN.copy_tile(tiles[k])
+                owner[nk] = amap.get(owner[k], owner[k])
+                if k in walk:
+                    walk.add(nk)
+            if rid is not None:
+                for k in to_ridge:
+                    nk = (k[0] + dx, k[1] + dy, k[2])
+                    if nk not in tiles:
+                        tiles[nk] = dict(ground=rid, items=[], flags=0)
+                        owner[nk] = amap[land_ai[a_idx]]
+                # the border pieces round what closed
+                ring = set()
+                for k in to_ridge:
+                    for ddx, ddy in C.D8:
+                        q = (k[0] + dx + ddx, k[1] + dy + ddy, k[2])
+                        if q in tiles and (q[0] - dx, q[1] - dy, q[2]) in src:
+                            ring.add(q)
+                for q in sorted(ring):
+                    surf.lay(q)
+            for src_i, nai in amap.items():
+                res = areas[nai]['res']
+                if areas[src_i]['kind'] != 'land':
+                    res['tiles'] = {k: tiles[k] for k in res['tiles'] if k in tiles}
+                    res['frame'] = {k: tiles[k] for k in res['frame'] if k in tiles}
+                outside = [t for t in list(res['tiles']) + list(res['frame']) + list(res['walk'])
+                           if not (block[0] <= t[0] <= block[2] and block[1] <= t[1] <= block[3])]
+                if outside:
+                    E('copy %s: %d tile(s) outside its block %s' % (areas[nai]['id'], len(outside), block))
+                sa = areas[src_i]
+                if sa['kind'] == 'zone':
+                    zr = zrec[sa['id']]
+                    b = zr['boss']
+                    zr['copies'].append(dict(copy=i, area=areas[nai]['id'], dx=dx, dy=dy, origin=list(res['origin']),
+                                             box=[zr['box'][0] + dx, zr['box'][1] + dy, zr['box'][2] + dx, zr['box'][3] + dy],
+                                             start=list(res['arrival']), entry=list(res['arrival']),
+                                             cap=zr['players_per_copy'], spawns=len(res['spawns']),
+                                             boss_at=[b['at'][0] + dx, b['at'][1] + dy, b['at'][2]] if b and b['at'] else None))
+            for l in [l for l in rec['links'] if l.get('act') == act_id]:
+                for h_, l_ in zip(l['holes'], l['ladders']):
+                    hk, lk_ = (h_[0] + dx, h_[1] + dy, h_[2]), (l_[0] + dx, l_[1] + dy, l_[2])
+                    rec['joints'].append((hk, lk_, None))
+    for zr in zones_out:
+        zr['capacity'] = sum(c_['cap'] for c_ in zr['copies'])
+    # land closed off inside the copies (a city or a link area that closed may leave land behind it)
+    copy_land = [k for k, ai in owner.items() if areas[ai].get('copy_of') and areas[ai]['kind'] == 'land']
+    if copy_land:
+        edges1 = WG.map_edges(tiles, walk, ids)
+        starts = [tuple(c['entry']) for z in zones_out for c in z['copies'] if c['copy']]
+        closed = close_off(starts, edges1, copy_land)
+        if closed:
+            W('%d land tile(s) of the copies no one reached were closed by groves' % closed)
+    if any(areas[ai].get('copy_of') for ai in set(owner.values())):
+        left = surf.sweep(client_pair, everywhere=True)
+        if left:
+            W('%d orphan border piece(s) left in the copies' % left)
+    # ================================================================================== the portal rooms
     for ci, rec in enumerate(conts):
-        dist = C.tile_reach(walk, rec['temple'], (), no_travel)
-        mine = {k for k in walk if cont_of.get(k) == ci}
+        for crec in rec['cities']:
+            cres = by_id[crec['area']]['res']
+            tp = cres['zrect']['tproom']
+            land_ = crec['landing']
+            spots = [t for t in sorted(cres['walk']) if t[2] == tp[4] and tp[0] <= t[0] <= tp[2] and tp[1] <= t[1] <= tp[3]
+                     and WG.plain(tiles, t) and max(abs(t[0] - land_[0]), abs(t[1] - land_[1])) >= 2]
+            spots.sort(key=lambda t: (abs(t[1] - tp[1]), t[0]))
+            targets = []
+            for act_id in crec['serves']:
+                first = next(z for z in rec['zones'] if z['act'] == act_id)
+                for cp in first['copies']:
+                    targets.append(('zone', cp['area'], tuple(cp['start'])))
+            targets += [('district', d['id'], tuple(d['arrival'])) for d in crec['districts']]
+            placed = []
+            for kind, name, dest in targets:
+                t = next((s for s in spots if all(max(abs(s[0] - p[0]), abs(s[1] - p[1])) >= 2 for p in placed)
+                          and PC._simple(walk, s)), None)
+                if t is None:
+                    E('%s: the teleport room has no free tile for the portal to %s' % (crec['area'], name))
+                    continue
+                placed.append(t)
+                tiles[t]['items'].append((PORTAL, {'tele': dest}))
+                portals.append(dict(cont=rec['id'], city=crec['id'], kind=kind, at=list(t), to=list(dest), target=name))
+            crec['tp_portals'] = [p for p in portals if p.get('city') == crec['id']]
+    world_npcs = place_city_npcs(spec, conts, by_id, tiles, walk, E)
+    for rec in conts:
+        for hole, ladder, aid in rec['joints']:
+            if not any(i == HOLE for i, _a in tiles[hole]['items']):
+                tiles[hole]['items'].append((HOLE, {}))
+                tiles[ladder]['items'].append((LADDER, {}))
+    # ================================================================================== QA
+    by_id = {a['id']: a for a in areas}
+    edges_all = WG.map_edges(tiles, walk, ids)
+    world_portals = {tuple(p['at']) for p in portals} | {tuple(a['res']['exit']['at']) for a in areas if a['res'].get('exit')}
+    cont_of = {k: areas[ai]['cont'] for k, ai in owner.items()}
+    foot = [e for e in edges_all if e[0] not in world_portals]
+    cross = {tuple(g['at']) for g in gates if act_cont[g['from_act']] != act_cont[g['to_act']]}
+    walk_nc = walk - cross
+    for ci, rec in enumerate(conts):
+        dist = C.tile_reach(walk_nc, rec['temple'], (), [e for e in edges_all if e[0] not in cross])
+        mine = {k for k in walk_nc if cont_of.get(k) == ci}
         miss = mine - set(dist)
         other = [k for k in dist if cont_of.get(k) != ci]
         rec['reach'] = dict(walkable=len(mine), reached=len(mine) - len(miss), unreached=len(miss), foreign=len(other))
         if miss:
             E('%s: %d walkable tile(s) not reached from the temple (first %s)' % (rec['id'], len(miss), sorted(miss)[0]))
         if other:
-            E('%s: %d tile(s) of another continent reached without the travel portals' % (rec['id'], len(other)))
-        # the chain on foot: each zone's start reached from the previous zone's start without a portal
+            E('%s: %d tile(s) of another continent reached without its gate' % (rec['id'], len(other)))
         rec['chain'] = []
         for k in range(len(rec['zones']) - 1):
             a, b = rec['zones'][k], rec['zones'][k + 1]
@@ -1293,9 +1274,6 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             rec['chain'].append(dict(zones=[a['id'], b['id']], on_foot=okk))
             if not okk:
                 E('%s: zone %s is not reached on foot from %s' % (rec['id'], b['id'], a['id']))
-            if any(cont_of.get(t) != ci for t in fd):
-                E('%s: zone %s reaches another continent on foot' % (rec['id'], a['id']))
-        # every copy: each walkable tile of it reached on foot from its own entry
         for zr in rec['zones']:
             for cp in zr['copies']:
                 fd = C.tile_reach(walk, tuple(cp['entry']), (), foot)
@@ -1304,18 +1282,35 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 cp['reached'] = not lost
                 if lost:
                     E('copy %s: %d walkable tile(s) not reached on foot from its entry' % (cp['area'], len(lost)))
-    if len(conts) > 1:
-        dist = C.tile_reach(walk, conts[0]['temple'], (), edges_all)
-        for rec in conts[1:]:
-            if rec['temple'] not in dist:
-                E('the temple of %s is not reached from %s over the gates' % (rec['id'], conts[0]['id']))
+                if cp['copy']:
+                    leak = [t for t in fd if not (lambda b_: b_[0] <= t[0] <= b_[2] and b_[1] <= t[1] <= b_[3])(
+                        blocks[(zr['act'], cp['copy'])][2])]
+                    if leak:
+                        E('copy %s: %d tile(s) outside its block reached on foot' % (cp['area'], len(leak)))
+    # the whole road on foot: the first zone to the last boss, every gate open; each gate closes its way
+    first_z, last_z = zones_out[0], zones_out[-1]
+    fd0 = C.tile_reach(walk, tuple(first_z['start']), (), foot)
+    end = tuple(last_z['boss']['at']) if last_z.get('boss') and last_z['boss'].get('at') else tuple(last_z['start'])
+    on_foot = end in fd0
+    if not on_foot:
+        E('the last boss %s is not reached on foot from %s' % (end, first_z['id']))
+    sealed = []
+    for g in gates:
+        prev_z = zrec[g['zone']]
+        nz = zrec[g['next_zone']]
+        w2 = walk - {tuple(g['at'])}
+        fd = C.tile_reach(w2, tuple(prev_z['start']), (), [e for e in foot if e[0] != tuple(g['at'])])
+        ok_ = tuple(nz['start']) not in fd
+        g['seals'] = ok_
+        sealed.append(ok_)
+        if not ok_:
+            E('gate %s: the next act is reached on foot with the gate closed' % g['id'])
+        t = tiles.get(tuple(g['at']))
+        if not t or tuple(g['at']) not in walk:
+            E('gate %s: its tile %s is not walkable' % (g['id'], g['at']))
     for p in portals:
         if tuple(p['to']) not in walk:
             E('portal at %s lands on a tile nobody can stand on %s' % (p['at'], p['to']))
-    for gt in gates:
-        t = tiles.get(tuple(gt['at']))
-        if not t or not any(a.get('aid') == gt['aid'] for _i, a in t['items']):
-            E('gate %s at %s lost its action id %d' % (gt['id'], gt['at'], gt['aid']))
     low = [k for k in tiles if k[0] < CAMPAIGN_MIN or k[1] < CAMPAIGN_MIN]
     if low:
         E('%d tile(s) below x / y %d (first %s): an instance grid may lie there' % (len(low), CAMPAIGN_MIN, sorted(low)[0]))
@@ -1335,12 +1330,18 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                              zones=[z['id'] for z in zs], level=[min(z['level'][0] for z in zs), max(z['level'][1] for z in zs)],
                              minutes=sum(z['minutes'] or 0 for z in zs)))
     npcs_out = [dict(n, city=c['id'], cont=c['cont']) for c in cities_out for n in c['npcs']]
-    campaign = dict(acts=acts, zones=zones_out, gates=gates, cities=cities_out, waypoints=waypoints, npcs=npcs_out,
-                    hunt_teleport_room=False, places=campaign_places(cities_out, zones_out, tiles, walk),
+    walk_land = sum(len(areas[i]['res']['walk']) for i in land_set)
+    continuous = dict(profile=knobs.get('source'), branch=knobs['branch'], openings=knobs['openings'],
+                      land_density=knobs['land_density'], land_tiles=land, land_walkable=walk_land, land_spawns=land_spawns,
+                      caves=len(caves), on_foot=on_foot, gates_seal=all(sealed) if sealed else True,
+                      roads=sum(r['tiles'] for rec in conts for r in rec['roads']))
+    campaign = dict(acts=acts, zones=zones_out, gates=[{k: v for k, v in g.items() if k != 'tiles'} for g in gates],
+                    cities=cities_out, waypoints=waypoints, npcs=npcs_out, hunt_teleport_room=False,
+                    places=campaign_places(cities_out, zones_out, tiles, walk), stairs=stairs_out, continuous=continuous,
                     missing_bosses=missing_bosses(spec), gate_block=list(GATE_ACTION_BLOCK), min_xy=CAMPAIGN_MIN)
     door_ids = set().union(*[r['door_ids'] for a in areas for r in a['res']['buildings']] or [set()])
     return dict(spec=spec, tiles=tiles, walk=walk, owner=owner, areas=areas, conts=conts, houses=houses, house_of=house_of,
-                doors=doors, towns=towns, portals=portals, travel=travel, qa=qa, gaps=gaps, ids=ids, land=land,
+                doors=doors, towns=towns, portals=portals, travel=[], qa=qa, gaps=gaps, ids=ids, land=land,
                 client_pair=client_pair, features=feat, npcs=world_npcs, campaign=campaign, door_ids=door_ids)
 
 
@@ -1574,17 +1575,29 @@ def notes_text(world):
                 ('; boss %s at %s%s' % (b['name'], ','.join(map(str, b['at'])) if b['at'] else '?',
                                          ' (no monster file yet: placeholder)' if b['missing'] else '')) if b else ''))
         for l in rec['links']:
-            L.append('link %s (%s, floor %d): holes %s, ladders %s%s' % (
+            L.append('cave %s (%s, floor %d): holes %s, ladders %s' % (
                 l['id'], ' - '.join(l['zones']), l['z'], ' '.join(','.join(map(str, t)) for t in l['holes']),
-                ' '.join(','.join(map(str, t)) for t in l['ladders']), ', gate action id %d' % l['gate'] if l['gate'] else ''))
+                ' '.join(','.join(map(str, t)) for t in l['ladders'])))
+        for o in rec['openings']:
+            L.append('way in %s from the land at %s' % (o.get('area', '?'), ','.join(map(str, o['land']))))
+        for r in rec['roads']:
+            L.append('roads of %s: %d tiles, %d roads, %d side paths (%s)' % (r['act'], r['tiles'], r['roads'], r['sides'],
+                                                                           r['family']))
         for gp in sorted(set(rec['gaps'])):
             L.append('art gap: ' + gp)
         L.append('')
+    for st in cam.get('stairs') or ():
+        L.append('%s "%s" (%s): %s -> %s, floors %d-%d, box %s' % (st['id'], st['name'], st['kind'], st['from_cont'],
+                                                                  st['to_cont'], min(st['z']), max(st['z']), st['box']))
     for g in cam['gates']:
-        L.append('gate %s (%s) action id %d at %s, after %s (boss %s)' % (g['id'], g['kind'], g['aid'],
-                                                                         ','.join(map(str, g['at'])), g['zone'], g['boss']))
-    for t in world['travel']:
-        L.append('travel %s %s -> %s %s' % (t['kind'], ','.join(map(str, t['at'])), t['target'], ','.join(map(str, t['to']))))
+        L.append('gate %s (%s) action id %d at %s, from %s to %s, after %s (boss %s)' % (
+            g['id'], g['kind'], g['aid'], ','.join(map(str, g['at'])), ','.join(map(str, g['from'])),
+            ','.join(map(str, g['to'])), g['zone'], g['boss']))
+    cs = cam.get('continuous') or {}
+    if cs:
+        L.append('land: %d tiles, %d walkable, %d spawns on it, %d road tiles, on foot %s' % (
+            cs.get('land_tiles', 0), cs.get('land_walkable', 0), cs.get('land_spawns', 0), cs.get('roads', 0),
+            cs.get('on_foot')))
     if cam['missing_bosses']:
         L.append('missing boss monsters: ' + ', '.join(cam['missing_bosses']))
     for h in world['houses']:
@@ -1598,14 +1611,15 @@ def notes_text(world):
 def print_summary(world, log=print):
     cam = world['campaign']
     for rec in world['conts']:
-        log('%s (%s): cities %s, %d zones, %d links, reach %s' % (
-            rec['id'], rec['theme'], ', '.join(c['id'] for c in rec['cities']), len(rec['zones']), len(rec['links']),
-            rec.get('reach')))
+        log('%s (%s): cities %s, %d zones, %d ways in, %d caves, reach %s' % (
+            rec['id'], rec['theme'], ', '.join(c['id'] for c in rec['cities']), len(rec['zones']), len(rec['openings']),
+            len(rec['links']), rec.get('reach')))
         for z in rec['zones']:
             log('  %-26s %-16s level %4d-%-4d floors %d %s' % (z['id'], z['biome'], z['level'][0], z['level'][1], z['floors'],
                                                               ', '.join(z['monsters'])))
-    log('%d tiles, %d walkable, %d houses, %d gates, %d land tiles' % (len(world['tiles']), len(world['walk']),
-                                                                     len(world['houses']), len(cam['gates']), world['land']))
+    log('%d tiles, %d walkable, %d houses, %d gates, %d land tiles, %d stairs between continents' % (
+        len(world['tiles']), len(world['walk']), len(world['houses']), len(cam['gates']), world['land'],
+        len(cam.get('stairs') or ())))
     if cam['missing_bosses']:
         log('missing boss monsters: ' + ', '.join(cam['missing_bosses']))
     for l, m in world['qa']:
