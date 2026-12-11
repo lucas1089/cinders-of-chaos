@@ -287,6 +287,23 @@
 #                               rescue-plan|rescued|refused, rows=, orphans=, orphan_items=, owners=, rescue_rows= (--rescue),
 #                               server=started|start-failed|left-stopped (--write); then one ORPHAN line per row. Exit 1 only
 #                               on a refusal or a failed start. Run it after a new map is in place and before the first start
+#   world-status                the generated world of the server folder (O963, server/README.md "Installing a generated
+#                               world (new map phase 1) (O963)"), read only: world= (empty: no world installed), map=
+#                               (config.lua mapName), worlds_dir= (CHAOS_WORLDS_DIR, default CHAOS_ROOT/worlds), then one
+#                               available=NAME line per folder of it that holds a world manifest (NAME.json)
+#   world-install NAME [--write]
+#                               a world of world_gen.py in place of the base map: server/tools/install_world.py of the repo.
+#                               NAME is a folder of CHAOS_WORLDS_DIR (letters, digits, . _ -) or an absolute path. No flag:
+#                               the dry run, every check (manifest, map scan, header names, instance grids, map tile and
+#                               house audits), nothing written, the server keeps running. --write: stops the server when it
+#                               runs, copies the world (backups in SERVER/world-backups/), sets config.lua mapName and leaves
+#                               the server stopped: run house-store-check and the launch wipe first, then start. key=value
+#                               lines first: world_install=dry-run|installed|nothing|refused, world=, server=stopped|
+#                               left-stopped (--write); then the tool's lines. Exit 1 on a refusal
+#   world-revert [--write]      config.lua mapName back to the map before the world (the marker's previous_map); the world's
+#                               files stay. No flag: the dry run. --write: stops the server when it runs, reverts, starts it
+#                               again when it was running. key=value lines first: world_revert=dry-run|reverted|refused,
+#                               server=started|start-failed|left-stopped (--write); then the tool's lines
 #   realmwar-swap [--write]     the weekly Frontier swap of the Realm War (O864; server/README.md "Realm War (O864)"):
 #                               server/tools/install_realm_frontier.py of the repo with --swap on SERVER/data. Refused
 #                               (realmwar_swap=off, exit 1) unless SERVER/data/scripts/chaos/realmwar_config.lua says
@@ -615,7 +632,7 @@ CHAOS_SERVER_USER_STATE CHAOS_SERVER_USER_LOG CHAOS_BOT_USER CHAOS_BOT_ENV CHAOS
 CHAOS_BOT_PYTHON CHAOS_BALANCE_DIR CHAOS_PAY_ENV CHAOS_PAY_USER CHAOS_PAY_GROUP CHAOS_PAYWORKER_LOG \
 CHAOS_ENGINE_TOKEN_FILE CHAOS_GITHUB_TOKEN_FILE CHAOS_BOTLIVE_DIR CHAOS_BOTMAP_STATE CHAOS_AUTOUPDATE_STATE \
 CHAOS_CF_ENV CHAOS_CF_STATE CHAOS_CF_WEB_PORTS CHAOS_FAILSAFE_CONF CHAOS_WATCHDOG_STATE CHAOS_DEPLOY_STATE \
-CHAOS_OAUTH_ENV CHAOS_OAUTH_USER CHAOS_OAUTH_GROUP "
+CHAOS_OAUTH_ENV CHAOS_OAUTH_USER CHAOS_OAUTH_GROUP CHAOS_WORLDS_DIR "
 declare -A CFG=()
 # KEY=VALUE, optional "" or '' around the value, # comments; a value is a path or a unit name (no spaces, no $ or `)
 read_conf() {
@@ -4135,6 +4152,118 @@ PY
     if printf '%s\n' "$hsout" | grep -q '^house_store=refused'; then exit 1; fi
     printf '%s\n' "$hsout" | grep -q '^house_store=' || exit 1
     [ "$hsrc" -le 1 ] || exit 1
+    exit 0
+    ;;
+  world-status|world-install|world-revert)
+    # O963: a generated world (world_gen.py) in place of the base map, through server/tools/install_world.py of the repo.
+    # The engine loads the map at start only, so --write stops the server; a new world stays stopped (the house item store
+    # and the launch wipe come before the first start), a revert starts it again when it was running.
+    wcmd=$cmd
+    [ -d "$REPO" ] || die "no repo $REPO (CHAOS_REPO)"
+    wtool="$REPO/server/tools/install_world.py"
+    [ -f "$wtool" ] || die "no $wtool (CHAOS_REPO): update the server's repo first (update-apply)"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    wdir=$(setting CHAOS_WORLDS_DIR "$ROOT/worlds")
+    if [ "$wcmd" = world-status ]; then
+      [ "$#" -eq 0 ] || die "world-status"
+      wrc=0
+      wout=$(python3 -I "$wtool" "$SERVER" --status 2>&1) || wrc=$?
+      if [ "$wrc" -ne 0 ]; then printf '%s\n' "$wout"; exit 1; fi
+      printf '%s\n' "$wout" | tr ' ' '\n' | grep -E '^(world|map)='
+      echo "worlds_dir=$wdir"
+      if [ -d "$wdir" ]; then
+        for d in "$wdir"/*/; do
+          [ -d "$d" ] || continue
+          n=$(basename "$d")
+          [[ $n =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || continue
+          ls "$d"*.json >/dev/null 2>&1 && echo "available=$n"
+        done
+      fi
+      exit 0
+    fi
+    wname=""
+    wwrite=0
+    for a in "$@"; do
+      case $a in
+        --write) wwrite=1 ;;
+        -*) die "$wcmd: unknown option $a" ;;
+        *)
+          if [ "$wcmd" != world-install ] || [ -n "$wname" ]; then die "world-install NAME [--write] | world-revert [--write]"; fi
+          wname=$a ;;
+      esac
+    done
+    wargs=("$SERVER")
+    if [ "$wcmd" = world-install ]; then
+      [ -n "$wname" ] || die "world-install NAME [--write]"
+      if [[ $wname =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]]; then
+        wpath="$wdir/$wname"
+      elif [[ $wname =~ ^/[A-Za-z0-9._/-]+$ ]] && [[ $wname != *..* ]]; then
+        wpath=$wname
+      else
+        die "world-install: NAME is a folder of $wdir (letters, digits, . _ -) or an absolute path"
+      fi
+      [ -d "$wpath" ] || die "world-install: no folder $wpath"
+      wargs+=(--world "$wpath")
+    else
+      wargs+=(--revert)
+    fi
+    key="world_${wcmd#world-}"
+    if [ "$wwrite" -eq 0 ]; then
+      wrc=0
+      wout=$(python3 -I "$wtool" "${wargs[@]}" --dry-run 2>&1) || wrc=$?
+      if [ "$wrc" -ne 0 ]; then
+        echo "$key=refused"
+      elif printf '%s\n' "$wout" | grep -q 'is installed already: nothing to do'; then
+        echo "$key=nothing"
+      else
+        echo "$key=dry-run"
+      fi
+      [ -z "$wname" ] || echo "world=$wname"
+      printf '%s\n' "$wout"
+      [ "$wrc" -eq 0 ] || exit 1
+      exit 0
+    fi
+    need_unit
+    # the files the tool writes keep the owner of the server folder (the engine may run as its own user, server-user)
+    wown=$(stat -c '%u:%g' "$SERVER/config.lua" 2>/dev/null || true)
+    wmode=$(stat -c '%a' "$SERVER/config.lua" 2>/dev/null || true)
+    wwas=$(systemctl is-active "$UNIT" 2>/dev/null || true)
+    if [ "$wwas" = active ] || [ "$wwas" = activating ]; then
+      systemctl stop "$UNIT" || die "$wcmd: the server did not stop; nothing changed"
+    fi
+    wstamp=$(mktemp)
+    wrc=0
+    wout=$(python3 -I "$wtool" "${wargs[@]}" 2>&1) || wrc=$?
+    if [ -n "$wown" ] && [ "$wown" != "0:0" ]; then
+      chown "$wown" "$SERVER/config.lua" 2>/dev/null || true
+      find "$SERVER/data/world" "$SERVER/data/npc" "$SERVER/data/scripts/chaos_world" -newer "$wstamp" -user 0 \
+        -exec chown "$wown" {} + 2>/dev/null || true
+    fi
+    [ -z "$wmode" ] || chmod "$wmode" "$SERVER/config.lua" 2>/dev/null || true
+    rm -f "$wstamp"
+    if [ "$wrc" -ne 0 ]; then
+      echo "$key=refused"
+    elif [ "$wcmd" = world-revert ]; then
+      echo "$key=reverted"
+    elif printf '%s\n' "$wout" | grep -q 'is installed already: nothing to do'; then
+      echo "$key=nothing"
+    else
+      echo "$key=installed"
+    fi
+    [ -z "$wname" ] || echo "world=$wname"
+    wsrv="left-stopped"
+    if [ "$wwas" = active ] || [ "$wwas" = activating ]; then
+      if [ "$wcmd" = world-revert ] || [ "$wrc" -ne 0 ]; then
+        # a revert, or a refused install (nothing changed): the server comes back as it was
+        if systemctl start "$UNIT"; then wsrv=started; else wsrv=start-failed; fi
+      else
+        wsrv=stopped
+      fi
+    fi
+    echo "server=$wsrv"
+    printf '%s\n' "$wout"
+    [ "$wrc" -eq 0 ] || exit 1
+    [ "$wsrv" != start-failed ] || exit 1
     exit 0
     ;;
   realmwar-swap)

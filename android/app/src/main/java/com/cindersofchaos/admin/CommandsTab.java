@@ -275,6 +275,7 @@ final class CommandsTab {
         buildMapInbox();
         buildHouseFix();
         buildHouseStore();
+        buildWorld();
         buildSpawnData();
         buildRealmSwap();
         buildReloadFile();
@@ -2405,6 +2406,74 @@ final class CommandsTab {
                     : new Friendly(f.ok, f.ok ? what + ": feito" : what + ": não foi", HouseStoreInfo.summary(r), f.raw);
             result.show(what, shown);
             a.snack(what + ": " + (f.ok ? "feito" : f.title), f.ok);
+        });
+    }
+
+    // O963: a generated world (world_gen.py) in place of the base map (chaos-ctl.sh world-status / world-install /
+    // world-revert): the state and the worlds on the VPS, the checks without writing, the install (the server stays
+    // stopped for the house item store and the wipe), the way back to the map before
+    private void buildWorld() {
+        MaterialCardView c = ui.titledCard("Mundo gerado");
+        LinearLayout b = Ui.body(c);
+        TextInputLayout name = ui.field("Mundo", "A pasta do mundo em CHAOS_ROOT/worlds. Toque em Ver estado para a lista.",
+                "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        b.addView(name);
+        MaterialButton status = ui.secondary("Ver estado", 0);
+        status.setOnClickListener(v -> world("Mundo: estado", WorldInfo.STATUS, 60, r -> {
+            if (r != null && r.available.size() == 1 && Ui.value(name).trim().isEmpty()) {
+                Ui.setValue(name, r.available.get(0));
+            }
+        }));
+        MaterialButton dry = ui.secondary("Conferir mundo", 0);
+        dry.setOnClickListener(v -> {
+            String cmd = WorldInfo.install(Ui.value(name), false);
+            if (cmd == null) {
+                name.setError("O nome de uma pasta, ex.: realms.");
+                return;
+            }
+            name.setError(null);
+            world("Conferir mundo", cmd, 900, null);
+        });
+        b.addView(ui.evenRow(status, dry));
+        MaterialButton install = ui.primary("Instalar mundo", 0);
+        install.setOnClickListener(v -> {
+            String cmd = WorldInfo.install(Ui.value(name), true);
+            if (cmd == null) {
+                name.setError("O nome de uma pasta, ex.: realms.");
+                return;
+            }
+            name.setError(null);
+            a.confirm("Instalar o mundo " + Ui.value(name).trim() + "?", "O servidor para (os jogadores caem, tudo é salvo) "
+                    + "e o mapa base sai do config.lua. O servidor FICA DESLIGADO: rode Itens das casas e o wipe de "
+                    + "lançamento antes de ligar. Os arquivos trocados vão para world-backups. Veja antes em Conferir mundo.",
+                    "Instalar", true, () -> world("Instalar mundo", cmd, 1200, null));
+        });
+        MaterialButton revert = ui.secondary("Voltar ao mapa anterior", 0);
+        revert.setOnClickListener(v -> a.confirm("Voltar ao mapa anterior?", "O servidor para, o config.lua volta ao mapa de "
+                + "antes do mundo e o servidor liga de novo se estava ligado. Os arquivos do mundo ficam.", "Voltar", true,
+                () -> world("Voltar ao mapa anterior", WorldInfo.REVERT, 600, null)));
+        b.addView(ui.evenRow(install, revert), ui.gap(4));
+        b.addView(ui.help("Um mundo de world_gen.py no lugar do mapa base (O963). Conferir mundo só lê: confere o mapa, as "
+                + "casas e as grades das instâncias. Passos que mexem nas posições do mapa base ficam de fora no mundo novo."),
+                ui.gap(8));
+        add(c, 0).more((View) install.getParent());
+    }
+
+    private void world(String what, String args, int timeout, java.util.function.Consumer<WorldInfo.Result> then) {
+        if (!a.store.configured()) {
+            a.snack("Configure o servidor na aba Config.", false);
+            return;
+        }
+        result.running(what);
+        a.ctlAction(args, timeout, f -> {
+            WorldInfo.Result r = WorldInfo.parse(f.raw);
+            Friendly shown = r == null ? f
+                    : new Friendly(f.ok, f.ok ? what + ": feito" : what + ": não foi", WorldInfo.summary(r), f.raw);
+            result.show(what, shown);
+            a.snack(what + ": " + (f.ok ? "feito" : f.title), f.ok);
+            if (then != null) {
+                then.accept(r);
+            }
         });
     }
 

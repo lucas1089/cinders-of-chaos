@@ -262,6 +262,7 @@ const GM_P: &[Param] = &[
     int("g", "Grupo (1 jogador, 4 GM, 6 God)", 1, 6, "6"),
 ];
 const TAG_P: &[Param] = &[text("tag", "Tag da release (ex.: winpkg-123)")];
+const WORLD_P: &[Param] = &[text("world", "Pasta do mundo em CHAOS_ROOT/worlds (ex.: realms)")];
 const APK_P: &[Param] = &[text("tag", "Tag da release do app (ex.: android-31)")];
 const UNITY_P: &[Param] = &[text("tag", "Tag da release do client Unity (ex.: unity-3)")];
 const N_P: &[Param] = &[int("n", "Linhas", 1, 500, "100")];
@@ -429,6 +430,10 @@ pub static ACTIONS: &[Action] = &[
     act(Game, "Mapa", "Ver itens das casas", "house-store-check").t(600).h("Só lê (O953): as linhas do depósito de itens das casas (tile_store) cuja casa ou tile o mapa instalado não tem mais, com casa, dono e itens. Rode depois de trocar o mapa e antes de ligar o servidor nele."),
     act(Game, "Mapa", "Plano de resgate dos itens", "house-store-check --rescue").t(600).h("Só lê (O953): quais itens órfãos iriam para a caixa de correio do dono e o que fica para uma pessoa (móveis, casa sem dono)."),
     act(Game, "Mapa", "Resgatar itens das casas", "house-store-check --rescue --write").ask().live(Live::Restarts).t(900).h("Para o servidor se estiver ligado, move os itens órfãos para a caixa de correio do dono numa transação só (cada linha só sai com os itens colocados) e liga o servidor de novo se estava ligado (O953)."),
+    act(Game, "Mapa", "Mundo gerado: estado", "world-status").t(60).h("Só lê (O963): o mundo gerado instalado (vazio: o mapa base), o mapName do config.lua e os mundos da pasta CHAOS_ROOT/worlds."),
+    act(Game, "Mapa", "Conferir mundo gerado", "world-install {world}").p(WORLD_P).t(900).h("Só lê (O963): todas as conferências do mundo (mapa, casas, grades das instâncias, auditorias) sem gravar nada; o servidor continua ligado."),
+    act(Game, "Mapa", "Instalar mundo gerado", "world-install {world} --write").p(WORLD_P).ask().live(Live::Restarts).t(1200).h("Para o servidor, copia o mundo (backups em world-backups), troca o mapName e deixa o servidor DESLIGADO: rode Itens das casas e o wipe antes de ligar (O963)."),
+    act(Game, "Mapa", "Voltar ao mapa anterior", "world-revert --write").ask().live(Live::Restarts).t(600).h("Para o servidor, volta o mapName ao mapa de antes do mundo e liga o servidor de novo se estava ligado; os arquivos do mundo ficam (O963)."),
     act(Game, "Mapa", "Publicar áreas com imagens", "areas-publish --pictures").ask().t(600).h("Também uma imagem de cada área: precisa de numpy, Pillow e dos sprites na VPS (O765)."),
     act(Game, "Mapa", "Ver dados de spawn", "spawn-data").t(300).h("Só compara (O765): o quadro de caçadas (bounty) e o bestiário refeitos do mapa carregado contra os instalados. Nada é gravado."),
     act(Game, "Mapa", "Gravar dados de spawn", "spawn-data --write").ask().live(Live::Restart).t(600).h("Grava o quadro de caçadas, o bestiário e os marcadores do mapa feitos do mapa carregado (O765). Vale no próximo reinício; Atualizar servidor volta à cópia do repositório."),
@@ -689,6 +694,8 @@ mod tests {
             "vps reboot {mins}",
             "house-fix --write",
             "house-store-check --rescue --write",
+            "world-install {world} --write",
+            "world-revert --write",
             "realmwar-swap --write",
         ] {
             let a = ACTIONS

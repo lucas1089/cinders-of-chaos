@@ -43876,6 +43876,18 @@ folder of `world_gen.py` (section "World generator (O855)"). The step calls
   marker; `--status` prints `world=ID map=NAME`.
 - A second run with the same world changes nothing.
 
+**On the VPS.** Admin app: Comandos > Ações rápidas > Mapa e conteúdo > cartão "Mundo gerado" (needs the new APK; Config >
+Atualização do app). Put the world folder under `CHAOS_ROOT/worlds/<name>/` (`CHAOS_WORLDS_DIR`). "Ver estado" shows the
+installed world and the worlds of that folder. "Conferir mundo" runs every check and writes nothing; the server keeps
+running. "Instalar mundo" (asks first) stops the server, installs, and leaves it stopped: run "Itens das casas" and the
+launch wipe, then start it. "Voltar ao mapa anterior" (asks first) reverts and starts the server again when it was
+running. Desktop app: Ajustes do jogo > Mapa. Shell fallback: `chaos-ctl.sh world-status`,
+`chaos-ctl.sh world-install NAME [--write]` (NAME a folder of the worlds dir or an absolute path), `chaos-ctl.sh
+world-revert [--write]`. Lines `world_install=dry-run|installed|nothing|refused`, `world_revert=dry-run|reverted|refused`,
+`server=stopped|started|start-failed|left-stopped`, then the tool's lines. A refused install starts a stopped server again
+(nothing changed). Files the tool writes as root get the owner of `config.lua`. Tests: `chaos_ctl_test.py` test_world,
+android `WorldInfoTest`.
+
 Map write guard (O512): the guard proves that a tool which rewrites some tiles of the live map moved no other tile.
 `install_world.py` never rewrites a map in place. The world's map is a new file under its own name, and the base map
 file is not opened for writing. When `<id>.otbm` is already there with other bytes (a new build of the same world),
