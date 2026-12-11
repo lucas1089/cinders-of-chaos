@@ -289,6 +289,14 @@ local path = P.build(cfg, hunts, 1000, 99, 0, 0)
 local s = P.newSession(cfg, path, 1, {2}, 1000)
 eq(P.memberCount(s), 2, "leader and member")
 eq(P.memberTick(cfg, s, 2, false, 1001), "out", "outside: still in")
+eq(P.leaveWarning(cfg, s.members[2].out, 1001), cfg.leaveSeconds, "O978: the warning starts at leaveSeconds")
+eq(P.leaveWarning(cfg, s.members[2].out, 1006), cfg.leaveSeconds - 5, "O978: five seconds later")
+eq(P.leaveWarning(cfg, s.members[2].out, 1000 + cfg.leaveSeconds), 1, "O978: the last second")
+eq(P.leaveWarning(cfg, s.members[2].out, 1001 + cfg.leaveSeconds), nil, "O978: no warning once the time ran out")
+eq(P.leaveWarning(cfg, nil, 1001), nil, "O978: no warning inside the area")
+eq(P.leaveWarning(cfg, 1001, 990), cfg.leaveSeconds, "O978: a clock step back never shows more than leaveSeconds")
+eq(P.leaveWarning({leaveSeconds = 5}, 100, 102), 3, "O978: leaveSeconds read from the config")
+eq(cfg.leaveSeconds, 20, "O978: leaveSeconds stays 20 (owner)")
 eq(P.memberTick(cfg, s, 2, false, 1001 + cfg.leaveSeconds), "left", "outside too long: out of the path")
 eq(P.memberCount(s), 1, "one left")
 eq(P.ended(s, 1002), nil, "still running")
@@ -597,8 +605,38 @@ friend.pos = {x = 31648, y = 32233, z = 7}
 local realTime = os.time
 local clock = realTime()
 os.time = function() return clock end
+sent = {}
 X.tick()
 eq(X.memberOf[5001], sid, "out a moment: still on the path")
+local function countSent(action, to)
+	local c = 0
+	for _, m in ipairs(sent) do
+		if m.action == action and m.to == to then c = c + 1 end
+	end
+	return c
+end
+-- O978: the countdown on screen, once a second at most
+eq(last("warn", 5001) and last("warn", 5001).data.s, cfg.leaveSeconds, "O978: the warning with the seconds left")
+eq(last("warn", 5001).data.msg, "You are leaving the path: 20 s to return", "O978: the warning text")
+X.tick()
+eq(countSent("warn", 5001), 1, "O978: no second warning in the same second")
+clock = clock + 3
+X.tick()
+eq(last("warn", 5001).data.s, cfg.leaveSeconds - 3, "O978: the warning counts down")
+eq(countSent("warn", 5001), 2, "O978: one more warning")
+check(last("warn", 5000) == nil, "O978: no warning for the member inside")
+-- back in the area: the warning clears; out again: the countdown starts over
+local outPos = friend.pos
+friend.pos = {x = leader.pos.x, y = leader.pos.y, z = leader.pos.z}
+X.tick()
+check(last("warn", 5001).data.s == nil, "O978: back inside clears the warning")
+eq(countSent("warn", 5001), 3, "O978: one clear")
+X.tick()
+eq(countSent("warn", 5001), 3, "O978: no clear again")
+friend.pos = outPos
+clock = clock + 1
+X.tick()
+eq(last("warn", 5001).data.s, cfg.leaveSeconds, "O978: out again: the full time again")
 clock = clock + cfg.leaveSeconds + 1
 X.tick()
 eq(X.memberOf[5001], nil, "out too long: left")

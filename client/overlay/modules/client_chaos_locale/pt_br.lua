@@ -8804,6 +8804,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["The path closes. Well walked."] = "A senda se fecha. Bem andada.",
   ["The path ends with your fall."] = "A senda termina com a sua queda.",
   ["The path is empty and closes."] = "A senda está vazia e se fecha.",
+  ["You are leaving the path: %d s to return"] = "Você está saindo da senda: %d s para voltar",
   ["The path lasts %d minutes"] = "A senda dura %d minutos",
   ["Wandering Path"] = "Senda Errante",
   ["You left the path."] = "Você deixou a senda.",

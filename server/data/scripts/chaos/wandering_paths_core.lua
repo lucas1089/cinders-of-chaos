@@ -683,6 +683,21 @@ function P.memberTick(cfg, s, id, inside, now)
 	return "out"
 end
 
+-- O978: the leave warning of a member outside the hunt's area. outSince: the os.time the member stepped out (the
+-- session's members[id].out, nil while inside). Returns the whole seconds left before the path ends for the member
+-- (1 .. leaveSeconds), or nil when there is nothing to warn of (inside, or the time already ran out)
+function P.leaveWarning(cfg, outSince, now)
+	if type(outSince) ~= "number" or type(now) ~= "number" then
+		return nil
+	end
+	local left = (cfg.leaveSeconds or 20) - (now - outSince)
+	left = floor(left)
+	if left <= 0 then
+		return nil
+	end
+	return min(left, cfg.leaveSeconds or 20)
+end
+
 function P.removeMember(s, id)
 	s.members[id] = nil
 end

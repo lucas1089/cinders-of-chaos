@@ -67,6 +67,16 @@ eq(L.urgent({ left = 600 }), false, 'not urgent')
 eq(L.endText('time'), 'The path closes. Well walked.', 'end')
 eq(L.endText('other'), '', 'no end text')
 
+-- O978: the leave warning
+eq(L.warnSeconds({ s = 20 }), 20, 'warn seconds')
+eq(L.warnSeconds({ s = '7' }), 7, 'warn seconds from a string')
+eq(L.warnSeconds({}), nil, 'an empty warn clears')
+eq(L.warnSeconds({ s = 0 }), nil, 'zero clears')
+eq(L.warnSeconds(nil), nil, 'nothing')
+eq(L.warnText({ s = 12 }), 'You are leaving the path: 12 s to return', 'warn text of our own')
+eq(L.warnText({ s = 12, msg = 'Server text' }), 'Server text', "the server's text first")
+eq(L.warnText({}), '', 'no text when cleared')
+
 -- messages
 eq(L.buyMessage('raise').data.k, 'raise', 'buy')
 eq(L.enterMessage().action, 'enter', 'enter')
@@ -75,10 +85,12 @@ eq(L.offerMessage().action, 'offer', 'offer')
 
 -- pt-BR through ChaosLocale
 ChaosLocale = { tr = function(s, ...) if s == 'Monsters have +%d%% health' then s = 'Monstros têm +%d%% de vida' end
+  if s == 'You are leaving the path: %d s to return' then s = 'Você está saindo da senda: %d s para voltar' end
   if select('#', ...) > 0 then return string.format(s, ...) end return s end,
   localize = function(t) return (t:gsub(',', '.')) end }
 eq(L.modText({ k = 'vitality', v = 40 }), 'Monstros têm +40% de vida', 'pt-BR')
 eq(L.group(1234567), '1.234.567', 'pt-BR grouping')
+eq(L.warnText({ s = 9 }), 'Você está saindo da senda: 9 s para voltar', 'pt-BR warning')
 ChaosLocale = nil
 
 print('wanderingpathslogic_test: ' .. n .. ' checks passed')
