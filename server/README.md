@@ -43973,7 +43973,7 @@ What is laid:
 - `wandering_paths: true` on a city records an NPC spot on its plaza: the Guia das Sendas of the Sendas Errantes system (`npcs`, kind `wandering_paths`). The server system comes later.
 - Waypoints: one per zone at its start, for later city portals to visited zones.
 - Bosses with no monster file are placeholders: spot in the data, no spawn, listed in `missing_bosses`.
-  The example's seven bosses are all missing today: O Carniçal do Poço, Grael, Velkara, Ithrael, Malchior, Thraxas, Caelith.
+  The example's seven bosses have their files since O966 ("Act bosses of the campaign (O966)"): `missing_bosses` is empty.
 - Monsters come from our pool by band and biome words. Bands under level 8 compile at 8-13 (the planner's lowest tier); the records keep the design band.
 
 Launch crowd (owner 2026-12-11): every early spawn must hold 400 players at once.
@@ -43998,6 +43998,59 @@ The full example is checked without a build (spec, layout, copies, bosses). Its 
 The example builds in about 3 minutes with no QA error and a clean audit: 2.33 million tiles, 415,233 walkable, 178 houses, 6 gates,
 55 zone copies, a 20 MB OTBM. Ostenvale gets 120 houses (core 28, districts 32, 32, 28), O Mirante 28, Bastião 24, Brenmoor 6.
 The way on to the next act (the gate hole or portal) is in copy 0 of a zone only: a copy's players leave by its exit portal and take the hub's portal room.
+
+## Act bosses of the campaign (O966) (`monster/monsters/chaos/campaign_bosses/`, `campaign_bosses.lua`)
+
+New map phase 1 part D. The seven zone bosses of the campaign world (`tools/areaplan/world/examples/campaign_world.json`) as monster
+files. The names are the campaign data's, so `world_campaign.py` spawns each in its zone's boss room and the gates key on them.
+
+| Act | Boss | Zone | Level | Look (stand-in) | File health | Fight health | Mechanics |
+|---|---|---|---|---|---|---|---|
+| Prologue | O Carniçal do Poço | Poço de Brenmoor | 15 | 18 | 5,102 | 5,669 | Bile Spew (line), Well Stones (puddles), Grave Rot stacks |
+| I | Grael | Fortaleza do Dízimo | 80 | 1497 | 19,258 | 30,659 | Tithe Cleave (cone), Coin Rain (puddles), 2 Tithe Coffers at 50% (shield 60%) |
+| II | Velkara | Catedral de Ostenvale | 180 | 1534 | 32,371 | 75,488 | Profane Cross, Censer Ring, Last Rites soak from 80% |
+| III | Ithrael | Casas dos Servos | 240 | 1538 | 35,992 | 99,914 | Falling Feathers, Fallen Judgement (follow), Seraph's Pyre channel from 70% |
+| IV | Malchior | Salão do Coro | 300 | 1537 | 39,371 | 126,776 | Legion Charge (line), Spear Volley (lines), 3 War Banners at 50% (empower), soft enrage at 4 min |
+| V | Thraxas | Fundo das Fornalhas | 365 | 1536 | 43,770 | 161,993 | Forge Breath (cone), Slag Rain, Hellforge channel from 70%, Molten Brand stacks |
+| VI | Caelith | Trono sem Rosto | 400 | 2126 | 45,868 | 181,636 | three phases (below) |
+
+- **Level.** One level, the top of the zone's band: `<level min = max>`. The engine (src-patch 0082) gives health x (1 + 0.0074 L),
+  speed x (1 + 0.0085 L) and damage x (1 + 0.0015 L). The file numbers are before that factor.
+- **Kill time.** 150 s for the median class alone at the level, 85% of the time on the boss, no heal: fight health = 150 x
+  `one_target(L)` x 0.85 (`tools/boss_length_model.py` CAMPAIGN_BOSSES, `--derive` prints it). The mechanics' downtime is taken back
+  by the health factor of `boss_mechanics_core.lua` G.balance (0.67-0.87), so the solo kill stays 150 s with the mechanics.
+  `--check` holds the file health (also x H in the upgrades mode), the `<level>`, no healing defense and each profile's `ref`;
+  `--check --today` passes too. Without the factor (tests/boss_mechanics_test.lua prints it): Carniçal 2:32 -> 2:55, Grael 3:06, Velkara 3:04, Ithrael 3:27,
+  Malchior 3:04, Thraxas 3:28, Caelith 3:44.
+- **H of the spell ranks.** The pace layer skips bosses. `campaign_bosses.lua` multiplies the maximum by H of the boss's level once,
+  at its first think, the health share kept (`campaign_bosses_core.lua` K.scaled). boss_mechanics.lua scales by its own factor at the
+  same think: the two multiply. The file is in `tools/ci/check_health_paths.py` PATHS.
+- **Hits.** The strongest hit of each file (80 at 15, 490 at 80, 630, 740, 900, 1,030, 1,130 at 400, before the level factor) sits under
+  the hunt hits of its level. Telegraphs take a share of the player's health (0.3-0.4, a channel 0.5-0.55), the level bonus taken off.
+  Fairness at the zone's level (`fair.refLevel`): the Carniçal's shapes are small, a level 15 character walks slowly.
+- **Caelith's phases.** A new field of the profiles: `phases = {{at, element, text, hit}, ...}`. G.update emits `phase` at each
+  threshold, once and in order (both at once when the health drops past two). A telegraph or timed mechanic with `phases = {n, ...}`
+  runs only in those phases. G.elementOf gives the phase's element to the boss's share hits and to the big hit effect.
+  Phase 1 fire (Bearer's Flame cone, Cinder Fall), from 66% holy (White Cross, Faceless Gaze), from 33% void as death (Void Ring,
+  Void Rays, the Faceless Rite channel every 45 s). A profile without `phases` stays phase 1 with its element.
+- **Adds and totems.** The stock Hex Effigy renamed (Tithe Coffer 2,400, War Banner 5,000, Pyre Censer 3,500, Hellforge Anvil 5,500,
+  Faceless Idol 6,500): each dies in 4-10 s alone; boss_mechanics.lua gives them H at the boss's level.
+- **Loot.** Coins about 0.09 h of the hunt curve per kill; `tools/gold_faucets_model.lua` row "Act boss" counts them back to back (4
+  minutes a kill, the boss respawns after an hour): 1.34-1.36 x the curve, under the limit 1.5. Potions, cheap orbs (Awakening from
+  act I, Upheaval from act II, Fate from act IV) and plain stock gear. Uniques come from the rules that already hold: a boss rolls the
+  boss tier (x6) and the leveling uniques of its level window (`loot_config.lua` unique.openLevel), so the prologue boss can drop a
+  low unique too; there is no per-monster switch.
+- **Looks.** Stand-ins: worn boss looks of the pair (PAIR_ASSETS 119), no hunt monster's (check_content.py, the pool rule), none
+  twice, none a raid boss's, an Omen's or a pair 26 owner look (those must stay one monster's: raid_test, rift_test, owner_art_test).
+  The prologue ghoul wears the raid's Sepulchre Ghoul (18), Grael a dormant donor boss (1497), Velkara, Ithrael, Malchior and Thraxas
+  the world bosses' looks (Skaldra 1534, Nyxareth 1538, Vharok 1537, Kaelgor 1536), Caelith the Cinderheart's (2126). `server/data/monster/monster_campaign_looks.csv` (monster, look, new_look) keeps `new_look` empty until the art pass; that
+  pass fills it and adds an install step behind its pair, as the other look maps.
+- **Not in the bounty pool or the bestiary**: neither system needs every boss, and the pool counts stay.
+- **Families and voices.** Hand rows of `monster_families.csv`; English voice lines with their pt-BR rows in `monster_voices_pt.tsv`.
+- **Tests.** `tests/campaign_bosses_test.lua` (config against `campaign_world.json` and the files, a profile each, the solo kill
+  120-180 s with the factor, Caelith's phases through G.update, the engine file on a mock); `tests/boss_mechanics_test.lua` runs every
+  profile (fairness bot, balance); `tests/i18n_test.lua` (pt-BR of every warning); `tools/boss_length_model_test.py`;
+  `tools/world_gen_test.py` (the small campaign spawns the Carniçal and Caelith, the full example misses no boss).
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 

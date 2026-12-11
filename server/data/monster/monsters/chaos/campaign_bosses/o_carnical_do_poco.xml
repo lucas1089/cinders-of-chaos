@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- O Carniçal do Poço (O966): the boss of the prologue, at the bottom of the Poço de Brenmoor (zone level 10-15): a ghoul grown fat in the well under the burnt village. Spawned by the campaign world (tools/world_campaign.py) in the zone's boss room. Health and level: tools/boss_length_model.py CAMPAIGN_BOSSES (150 s for the median class alone at level 15); the telegraphed mechanics are boss_mechanics_config.lua; the look is a stand-in (server/data/monster/monster_campaign_looks.csv, server/README.md "Act bosses of the campaign (O966)"). -->
+<monster name="O Carniçal do Poço" nameDescription="O Carniçal do Poço" race="undead" experience="5102" speed="200" manacost="0">
+	<health now="5102" max="5102"/>
+	<look type="18" corpse="6068"/>
+	<level min="15" max="15"/>
+	<targetchange interval="5000" chance="10"/>
+	<flags>
+		<flag isboss="1"/>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="1"/>
+		<flag canwalkonfire="1"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-40" max="-80"/>
+		<attack name="earth" interval="2000" chance="20" length="5" spread="2" min="-40" max="-70">
+			<attribute key="areaEffect" value="poison"/>
+		</attack>
+		<attack name="death" interval="2000" chance="15" range="6" target="1" min="-40" max="-60">
+			<attribute key="shootEffect" value="death"/>
+			<attribute key="areaEffect" value="mortarea"/>
+		</attack>
+	</attacks>
+	<defenses armor="3" defense="3"/>
+	<elements>
+		<element physicalPercent="10"/>
+		<element deathPercent="30"/>
+		<element earthPercent="20"/>
+		<element holyPercent="-20"/>
+		<element firePercent="-10"/>
+	</elements>
+	<immunities>
+		<immunity paralyze="1"/>
+		<immunity invisible="1"/>
+		<immunity outfit="1"/>
+		<immunity drunk="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="The well is hungry." yell="1"/>
+		<voice sentence="Come down deeper, fresh meat." yell="1"/>
+	</voices>
+	<loot>
+		<item id="2152" countmax="51" chance="100000"/><!-- platinum coin -->
+		<item id="7618" countmax="3" chance="30000"/><!-- health potion -->
+		<item id="7620" countmax="3" chance="30000"/><!-- mana potion -->
+		<item id="2406" chance="3000"/><!-- short sword -->
+		<item id="2511" chance="2000"/><!-- brass shield -->
+		<item id="2473" chance="1500"/><!-- viking helmet -->
+	</loot>
+</monster>

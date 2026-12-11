@@ -79,6 +79,13 @@ return {
 		minutes = 20, kills = 0
 	},
 
+	campaign = {
+		-- the act bosses of the campaign (O966): back to back as the worst case, the 150 s fight and 90 s to walk in and loot (the
+		-- boss respawns after 60 minutes in its zone, tools/world_campaign.py, so an hour holds one kill in play); the coins of the
+		-- monster file only, no corpse loot of a hunt
+		minutes = 4, kills = 0
+	},
+
 	invasion = {
 		-- 20 minutes (invasion_config.lua timeLimitMinutes); the invaders drop their loot, about half a hunt's kills
 		minutes = 20, kills = 0.5, defenders = {1, 5}

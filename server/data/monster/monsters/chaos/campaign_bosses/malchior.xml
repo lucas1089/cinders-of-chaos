@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Malchior, General da Legião Escarlate (O966): the boss of act IV, in the Salão do Coro (zone level 285-300): the angel general of the Scarlet Legion, who holds the choir hall as a war camp. Spawned by the campaign world (tools/world_campaign.py) in the zone's boss room. Health and level: tools/boss_length_model.py CAMPAIGN_BOSSES (150 s for the median class alone at level 300); the telegraphed mechanics are boss_mechanics_config.lua; the look is a stand-in (server/data/monster/monster_campaign_looks.csv, server/README.md "Act bosses of the campaign (O966)"). -->
+<monster name="Malchior" nameDescription="Malchior, General da Legião Escarlate" race="blood" experience="39371" speed="70" manacost="0">
+	<health now="39371" max="39371"/>
+	<look type="1537" corpse="6068"/>
+	<level min="300" max="300"/>
+	<targetchange interval="5000" chance="10"/>
+	<flags>
+		<flag isboss="1"/>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="1"/>
+		<flag canwalkonfire="1"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-450" max="-900"/>
+		<attack name="physical" interval="2000" chance="20" length="8" spread="0" min="-490" max="-810">
+			<attribute key="areaEffect" value="redspark"/>
+		</attack>
+		<attack name="holy" interval="2000" chance="15" range="7" target="1" min="-430" max="-720">
+			<attribute key="shootEffect" value="holy"/>
+			<attribute key="areaEffect" value="holyarea"/>
+		</attack>
+		<attack name="physical" interval="2000" chance="15" radius="3" target="0" min="-410" max="-680">
+			<attribute key="areaEffect" value="redspark"/>
+		</attack>
+	</attacks>
+	<defenses armor="33" defense="33"/>
+	<elements>
+		<element physicalPercent="35"/>
+		<element holyPercent="35"/>
+		<element firePercent="10"/>
+		<element deathPercent="-15"/>
+		<element energyPercent="-10"/>
+		<element icePercent="10"/>
+		<element earthPercent="10"/>
+	</elements>
+	<immunities>
+		<immunity paralyze="1"/>
+		<immunity invisible="1"/>
+		<immunity outfit="1"/>
+		<immunity drunk="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="The Scarlet Legion does not retreat." yell="1"/>
+		<voice sentence="Form ranks!" yell="1"/>
+	</voices>
+	<loot>
+		<item id="2152" countmax="19" chance="100000"/><!-- platinum coin -->
+		<item id="2160" countmax="10" chance="100000"/><!-- crystal coin -->
+		<item id="29856" countmax="2" chance="60000"/><!-- Orb of Upheaval -->
+		<item id="29857" chance="20000"/><!-- Orb of Fate -->
+		<item id="2498" chance="3500"/><!-- royal helmet -->
+		<item id="2466" chance="2500"/><!-- golden armor -->
+	</loot>
+</monster>

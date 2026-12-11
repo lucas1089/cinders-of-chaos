@@ -400,7 +400,7 @@ CAMPAIGN = {"schema": "chaos-world/1", "id": "small_campaign", "name": "Small Ca
                      "city": {"id": "ostenvale", "name": "Ostenvale", "size": [64, 72], "plaza": [40, 40], "shops": 1,
                               "houses": 2, "biome": ["forest"], "wandering_paths": True},
                      "zones": [{"id": "campos_de_varn", "name": "Campos de Varn", "level": [15, 35],
-                                "biome": ["swamp_bog", "marsh"], "size": [90, 70], "boss": "Grael", "minutes": 30}]}]},
+                                "biome": ["swamp_bog", "marsh"], "size": [90, 70], "boss": "O Sem Nome", "minutes": 30}]}]},
                 {"id": "inferno", "name": "Inferno", "theme": "hell", "coast": 12, "acts": [
                     {"id": "ato5", "name": "Ato V",
                      "city": {"id": "bastiao", "name": "Bastião dos Irredentos", "size": [64, 72], "plaza": [40, 40],
@@ -464,9 +464,12 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
             ok(r and r[0] <= at[0] <= r[2] and r[1] <= at[1] <= r[3] and at[2] == r[4]
                and z['box'][0] <= at[0] <= z['box'][2] and z['box'][1] <= at[1] <= z['box'][3],
                '%s: the boss room %s holds the boss spot %s' % (z['id'], r, at))
-    ok(cam['missing_bosses'] == ['O Carniçal do Poço', 'Grael', 'Caelith'] and
-       all(z['boss']['missing'] and not z['boss']['spawn'] for z in cam['zones'] if z['boss']),
-       'the bosses with no monster file are placeholders: %s' % cam['missing_bosses'])
+    # O966: the act bosses have their monster files and spawn in their rooms; a boss with no file stays a placeholder
+    ok(cam['missing_bosses'] == ['O Sem Nome'] and
+       all(z['boss']['missing'] and not z['boss']['spawn'] for z in cam['zones'] if z['boss'] and z['boss']['name'] == 'O Sem Nome'),
+       'a boss with no monster file is a placeholder: %s' % cam['missing_bosses'])
+    spawned = [z['id'] for z in cam['zones'] if z['boss'] and not z['boss']['missing'] and z['boss']['spawn']]
+    ok(spawned == ['poco_de_brenmoor', 'trono_sem_rosto'], 'the act bosses with a monster file spawn in their rooms: %s' % spawned)
     # waypoints: one per zone, at its start (the camp), walkable
     ok([w_['zone'] for w_ in cam['waypoints']] == order and
        all(w_['at'] == z['start'] and tuple(w_['at']) in wc['walk'] for w_, z in zip(cam['waypoints'], cam['zones'])),
@@ -546,8 +549,7 @@ ok([ad[a]['copies'] if isinstance(ad[a], dict) else ad[a][0] for a in ('prologo'
    'copies: prologue and act I 8, act II 4, later 2, the endgame 1')
 ok(all(WC.zone_copies(full, a, z) * WC.PLAYERS_PER_COPY >= 400 for c in fc for a in c['acts'][:2] if c['id'] == 'terra'
        for z in a['zones']), 'the example: every prologue and act I zone holds 400 players')
-ok(WC.missing_bosses(full) == ['O Carniçal do Poço', 'Grael', 'Velkara', 'Ithrael', 'Malchior', 'Thraxas', 'Caelith'],
-   'the example names its seven bosses, none in the pool yet')
+ok(WC.missing_bosses(full) == [], 'the example\'s seven act bosses all have a monster file (O966): %s' % WC.missing_bosses(full))
 
 if FAILS:
     print('%d FAILED' % len(FAILS))

@@ -726,6 +726,18 @@ return {
 		["The chains snap: %s can be hurt again!"] = "As correntes se partem: %s pode ser ferida de novo!",
 		["%s fills the hall with fire! Hide behind a pillar!"] =
 			"%s enche o salão de fogo! Escondam-se atrás de um pilar!",
+		-- the act bosses of the campaign (O966)
+		["%s guards the tithe: break the 2 Tithe Coffers!"] = "%s guarda o dízimo: quebrem os 2 Tithe Coffers!",
+		["The coffers burst!"] = "Os cofres estouram!",
+		["%s reads the Last Rites! Stand in the circle!"] = "%s lê os Last Rites! Fiquem no círculo!",
+		["%s lights the Seraph's Pyre! Destroy the Pyre Censer!"] = "%s acende a Seraph's Pyre! Destruam o Pyre Censer!",
+		["%s plants 3 War Banners: tear them down!"] = "%s finca 3 War Banners: derrubem-nos!",
+		["The banners fall!"] = "Os estandartes caem!",
+		["%s calls the Legion: every minute he hits harder!"] = "%s chama a Legião: a cada minuto ele bate mais forte!",
+		["%s fires the Hellforge! Destroy the Hellforge Anvil!"] = "%s acende a Hellforge! Destruam a Hellforge Anvil!",
+		["%s burns white: the flame turns holy!"] = "%s arde em branco: a chama se torna sagrada!",
+		["%s loses its face: the flame turns to void!"] = "%s perde o rosto: a chama se torna vazio!",
+		["%s begins the Faceless Rite! Destroy the Faceless Idol!"] = "%s começa o Faceless Rite! Destruam o Faceless Idol!",
 		-- the queue dungeons (dungeons.lua unlockBoss)
 		["Boss unlocked! %d%% of the monsters are dead: %s awaits you."] =
 			"Boss liberado! %d%% dos monstros estão mortos: %s espera por você.",
