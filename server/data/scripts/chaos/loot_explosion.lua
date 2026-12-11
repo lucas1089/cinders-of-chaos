@@ -831,6 +831,7 @@ end
 -- and a Legendary sword), exploded at once by the real rule. testerProbe(player): what lies within 4 tiles of the player, read
 -- off the items (the owner, the ring, the tiles, the bag), and whether a stranger would be refused. The bot then asks Loot all
 -- (opcode 230) and probes again. Both are only reached by the helper, which answers for "Tester" characters only.
+X.TESTER_BAG_ATTR = "chaos_tester_bag" -- the first drop number of the tester run whose bag it is
 local TEST_ITEMS = {{2148, 100}, {2148, 50}, {7618, 3}, {7620, 2}, {2376, 1, 5}, {2376, 1, 10}} -- a Legendary and a Divine sword (O677: the burst shows both)
 
 X.testerOrigins = X.testerOrigins or {}
@@ -914,6 +915,17 @@ function X.testerRun(player, mode)
 	end
 	local before = bag:getSize()
 	local seq0 = X.seq
+	-- live run 2026-12-10: O869 (the lean loot chain) keeps in the bag what the loot filter does not send flying (the gold and the potions by default):
+	-- the answer says how many stay, and the bag carries the run's number so the probe counts this bag only (not the bot's hunt corpses nor the bag of
+	-- an earlier run beside it)
+	local stays = 0
+	for slot = 0, before - 1 do
+		local item = bag:getItem(slot)
+		if item and not X.flies(item, bag, dropOf(item)) then
+			stays = stays + 1
+		end
+	end
+	bag:setCustomAttribute(X.TESTER_BAG_ATTR, seq0 + 1)
 	explode(nil, bag)
 	-- the death tile and the drop numbers (one per tile): the probe measures the rings from the tile and reads only this run's loot, whatever the bot did since (O671)
 	X.testerOrigins[player:getId()] = {x = pos.x, y = pos.y, z = pos.z, seqFrom = seq0 + 1, seqTo = X.seq}
@@ -921,7 +933,7 @@ function X.testerRun(player, mode)
 		bag:remove()
 		return nil, "not exploded (a cap, an instance, a tile with nothing free or the owner is not the bot)"
 	end
-	return {items = before, expected = #TEST_ITEMS, moved = moved, x = pos.x, y = pos.y, z = pos.z}
+	return {items = before, expected = #TEST_ITEMS, stays = stays, moved = moved, x = pos.x, y = pos.y, z = pos.z}
 end
 
 -- TEST ONLY (`!tester explode join NAME`, O671): this tester stands on a free tile beside the tester NAME, the stranger of the loot test that drags
@@ -971,8 +983,10 @@ function X.testerProbe(player)
 		for dy = -4, 4 do
 			local tile = Tile(Position(me.x + dx, me.y + dy, me.z))
 			for _, item in ipairs(tile and tile:getItems() or {}) do
-				if ChaosCorpse.isBag(corpseCfg, item:getId()) and item:isContainer() and (not seqFrom or item:getCorpseOwner() == player:getId()) then
-					out.bagItems = out.bagItems + item:getSize() -- with a run on record only the asker's own bags (a neighbour's bag is not its fault)
+				if ChaosCorpse.isBag(corpseCfg, item:getId()) and item:isContainer() and (not seqFrom or (item:getCorpseOwner() == player:getId()
+					and tonumber(customAttr(item, X.TESTER_BAG_ATTR)) == seqFrom)) then
+					-- with a run on record only the bag of that run (a neighbour's bag, the bot's own hunt corpses or an earlier run's bag are not its loot)
+					out.bagItems = out.bagItems + item:getSize()
 				end
 				local info = X.infoOf(item)
 				if info and seqFrom and (info.owner ~= player:getId() or info.seq < seqFrom or info.seq > seqTo) then

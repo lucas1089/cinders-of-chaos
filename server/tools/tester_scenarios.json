@@ -13101,6 +13101,9 @@
    ],
    "opcode": 161,
    "out": false,
+   "silent": {
+    "skip": "drops the pending altar offer of the player (altar.lua X.pending); the server answers nothing"
+   },
    "skip": [],
    "skipWhy": {},
    "systems": [
@@ -13811,6 +13814,11 @@
    "files": [
     "container_tidy.lua"
    ],
+   "hints": {
+    "peek": {
+     "cid": 0
+    }
+   },
    "opcode": 162,
    "out": false,
    "skip": [],
@@ -15111,6 +15119,11 @@
     "monster_tiers.lua",
     "telegraph.lua"
    ],
+   "hints": {
+    "query": {
+     "cid": "$monster"
+    }
+   },
    "opcode": 125,
    "out": false,
    "skip": [],

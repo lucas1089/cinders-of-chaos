@@ -229,6 +229,12 @@ class Scenarios:
                 return [[p['x'] + dx, p['y'] + dy, p['z']] for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
         return None
 
+    @staticmethod
+    def monster(bot):
+        """the id of the nearest monster in view of the helper's last `info` answer (helper v59 `monster`), or None"""
+        m = (getattr(bot, 'helper', {}).get('info') or {}).get('monster')
+        return m if isinstance(m, int) and not isinstance(m, bool) and m > 0 else None
+
     def pile(self, bot, num):
         """groundLoot tip / raise: an item of a pile the bot's own 'look' was answered with, as the client asks for it"""
         for msg in reversed(self.answers.get(bot.name, {}).get(num, [])):
@@ -250,8 +256,8 @@ class Scenarios:
         if hint is not None:  # data no answer carries (gen_tester_scenarios.py HINTS)
             data = json.loads(json.dumps(hint))
             for k, v in list(data.items()):
-                if v == '$near':
-                    data[k] = self.near(bot)
+                if v in ('$near', '$monster'):
+                    data[k] = self.near(bot) if v == '$near' else self.monster(bot)
                     if data[k] is None:
                         return None
             return json.dumps({'action': action, 'data': data}, separators=(',', ':'))

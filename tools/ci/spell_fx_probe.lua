@@ -27,6 +27,17 @@ local probePair = tonumber(arg[8])
 -- effect of a doTargetCombat hit recorded. A plain or Form run is mocked as before.
 local awake = formState ~= nil and formState >= 512 and arg[9] == "rich"
 local probeDir = tonumber(arg[10]) -- the direction the caster faces (0 north 1 east 2 south 3 west), default east: the headings of the kit (O711, pair 77)
+-- A fixed clock: the libraries read the wall clock (ChaosCasting nowMs = os.mtime or os.time() * 1000, the status fx, the buffs).
+-- With the real os.time a second that ticks between two reads of one run changes what it sends (Glacial Doom: the cast effect sent
+-- again at 100 ms, since its 1000 ms repeat looked due), so the output of a run hung on the moment it ran. Every run sees the same
+-- instant; an awakened RICH run moves os.mtime with the scheduled delay (below). os.time with a date table still converts it.
+local FIXED_SEC = 1700000000
+do
+	local realTime = os.time
+	os.time = function(t) if t ~= nil then return realTime(t) end return FIXED_SEC end
+	os.mtime = function() return FIXED_SEC * 1000 end
+	os.clock = function() return 0 end
+end
 local STORE = {}
 local out = {}
 local pname = {}

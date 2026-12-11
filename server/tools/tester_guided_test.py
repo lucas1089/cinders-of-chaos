@@ -204,6 +204,19 @@ class ChecklistData(unittest.TestCase):
                 self.assertTrue(silent[a])
         for name in G.OPCODE_STATE:
             self.assertIn(name, TABLE['opcodes'], 'OPCODE_STATE names an opcode of the table')
+        # live run 2026-12-10: windows that answer only in a state the row does not make, a level gate, a step before the requests
+        for name in ('altar', 'ashRite', 'sessionRecap'):
+            self.assertTrue(rows[name].get('quiet'), name)
+        self.assertEqual(rows['waystoneAtlas']['level'], 1100)
+        root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos')
+        for name, level in G.OPCODE_LEVEL.items():
+            self.assertIn(name, TABLE['opcodes'])
+            cfg = {'waystoneAtlas': 'waystone_atlas_config.lua'}[name]
+            with open(os.path.join(root, cfg)) as f:
+                self.assertRegex(f.read(), r'\bminLevel = %d,' % level, '%s: the level of its config' % name)
+        self.assertEqual((rows['containerTidy'].get('prep'), rows['monsterbar'].get('prep'), rows['monsterbar']['hunt']), ('bag', 'hunt', True))
+        self.assertEqual(TABLE['opcodes']['monsterbar']['hints']['query'], {'cid': '$monster'})
+        self.assertEqual(TABLE['opcodes']['containerTidy']['hints']['peek'], {'cid': 0})
         import tester_scenarios as TS
         runner = TS.Scenarios.__new__(TS.Scenarios)
         runner.opcodes = {173: ('cardDeck', TABLE['opcodes']['cardDeck'])}

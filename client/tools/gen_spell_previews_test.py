@@ -67,5 +67,29 @@ for lua in ('luajit', 'lua5.3'):
         finally:
             shutil.rmtree(d)
 
+# the probe does not read the wall clock: a second that ticks between two reads of one run gave Glacial Doom its cast
+# effect again at 100 ms (CI, 2026-12-11). Run the real probe with a clock that ticks a second on every read (LUA_INIT runs
+# before the probe) and with the plain clock: the same lines.
+if shutil.which('lua5.3'):
+    fx = g.fx
+    spell = [s for s in fx.chaos_spells() if s['id'] == 146]
+    check(len(spell) == 1, 'Glacial Doom found')
+    if spell:
+        root = fx.make_root()
+        saved = os.environ.get('LUA_INIT')
+        try:
+            plain = fx.run_probe(root, spell[0], 'Elementalist', g.DIST)
+            os.environ['LUA_INIT'] = ('local t0, n = os.time, 0; os.time = function(a) if a then return t0(a) end '
+                                      'n = n + 1; return 1700000000 + n end')
+            ticking = fx.run_probe(root, spell[0], 'Elementalist', g.DIST)
+        finally:
+            if saved is None:
+                os.environ.pop('LUA_INIT', None)
+            else:
+                os.environ['LUA_INIT'] = saved
+            shutil.rmtree(root, ignore_errors=True)
+        check(plain == ticking, 'the probe gives the same lines under a ticking clock: %r / %r' % (plain[:4], ticking[:4]))
+        check(g.parse(plain, g.DIST)[0] == [('e', 379, 0, 0, 0)], 'Glacial Doom: one cast effect: %r' % (g.parse(plain, g.DIST)[0],))
+
 print('gen_spell_previews_test: %s' % ('ok' if not fails else '%d failures' % fails))
 sys.exit(1 if fails else 0)
