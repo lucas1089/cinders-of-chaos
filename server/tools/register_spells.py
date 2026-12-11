@@ -19,8 +19,17 @@ is back on 40, a spare of the pool, since O350). Ids the retiring tools freed an
 are listed in data/scripts/chaos/spell_id_pool_config.lua (tests/spell_ids_test.lua checks them).
 The same for the other conjure spells the "runes" step removes (chaos_rune_supply.lua R.otherConjures: Conjure Rations
 42, Hallow Spear 110, Charge Staff 92; no rune carries their ids): Grave Nova uses 42.
+O982 (docs/NOVAS_MAGIAS.md): the new spells of every class have ids 256-444 (data/scripts/chaos/new_spells_config.lua,
+server/tools/new_spells.py). The engine holds such an id only with src-patch 0079 and the wire carries it only with
+config.lua chaosWideSpellIds = true (patch_wide_spell_ids.py, install step widespellids). So while DATA_DIR/../config.lua
+does not say true, those spells are left out of the block (named in the output: "N new spells wait for chaosWideSpellIds");
+their scripts are copied all the same. An id over 255 outside the O982 blocks is refused.
 """
 import os, re, shutil, sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import new_spells as NS  # noqa: E402
+import patch_wide_spell_ids as WIDE  # noqa: E402
 
 BEGIN = '\t<!-- BEGIN chaos spells (tools/register_spells.py) -->\n'
 END = '\t<!-- END chaos spells -->\n'
@@ -56,6 +65,37 @@ def other_conjure_scripts(data):
     return set()
 
 
+def wide_ids_on(data):
+    """config.lua next to DATA_DIR says chaosWideSpellIds = true"""
+    path = os.path.join(data, '..', 'config.lua')
+    if not os.path.isfile(path):
+        return False
+    return WIDE.parse(open(path, encoding='utf-8', errors='surrogateescape').read()) is True
+
+
+def split_wide(frag, wide):
+    """(fragment, held back names, refused names): with wide False the instants of the O982 blocks are cut out of the
+    fragment; an id over 255 outside the blocks is refused either way"""
+    held, refused = [], []
+
+    def cut(m):
+        a = attrs(m.group(0))
+        try:
+            sid = int(a.get('spellid', '0'))
+        except ValueError:
+            return m.group(0)
+        if sid > 255 and not NS.is_new(sid):
+            refused.append(a.get('name', '?'))
+        elif NS.is_new(sid) and not wide:
+            held.append(a.get('name', '?'))
+            return '<!-- %s (id %d) waits for chaosWideSpellIds (register_spells.py) -->' % (
+                a.get('name', '?').replace('--', '-'), sid)
+        return m.group(0)
+    parts = re.split(r'(<!--.*?-->)', frag, flags=re.S)
+    out = ''.join(p if p.startswith('<!--') else INSTANT.sub(cut, p) for p in parts)
+    return out, held, refused
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     dry = '--dry-run' in sys.argv
@@ -70,6 +110,9 @@ def main():
             sys.exit(f'missing file: {p}')
 
     frag = open(frag_path, encoding='utf-8').read()
+    frag, held, refused = split_wide(frag, wide_ids_on(data))
+    if refused:
+        sys.exit('refusing to register: a spellid over 255 outside the O982 blocks 256-444: ' + ', '.join(refused))
     blocks = INSTANT.findall(re.sub(r'<!--.*?-->', '', frag, flags=re.S))
     if not blocks:
         sys.exit('no <instant> found in fragment')
@@ -118,7 +161,8 @@ def main():
     if not dry:
         open(xml_path, 'w', encoding='utf-8').write(new)
     print(f'{"[dry-run] " if dry else ""}{len(blocks)} spells registered in {xml_path}; '
-          f'{n_files} scripts copied to {dst}')
+          f'{n_files} scripts copied to {dst}' +
+          (f'; {len(held)} new spells wait for chaosWideSpellIds (O982)' if held else ''))
 
 
 if __name__ == '__main__':

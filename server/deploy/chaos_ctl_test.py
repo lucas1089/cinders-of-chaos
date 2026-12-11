@@ -752,6 +752,7 @@ def test_admin_commands():
         shutil.copy(os.path.join(HERE, 'chaos_config_rates.py'), os.path.join(repo, 'server', 'deploy'))
         shutil.copy(os.path.join(repo_root, 'server', 'tools', 'late_game.py'), os.path.join(repo, 'server', 'tools'))
         shutil.copy(os.path.join(repo_root, 'server', 'tools', 'client_pair.py'), os.path.join(repo, 'server', 'tools'))
+        shutil.copy(os.path.join(repo_root, 'server', 'tools', 'patch_wide_spell_ids.py'), os.path.join(repo, 'server', 'tools'))
         for name, body in (('systemctl', SYSTEMCTL), ('mysql', MYSQL)):
             p = os.path.join(stub, name)
             with open(p, 'w') as f:
@@ -828,6 +829,27 @@ def test_admin_commands():
         r = run('client-pair', 'set', '57', extra={'CHAOS_KIT_STATE': pair_kstate})
         check(r.returncode == 0 and 'chaosClientPair=57' in run('client-pair', 'show').stdout,
               'client-pair set once the update ended: ' + r.stdout + r.stderr)
+
+        # widespellids-*: the 16-bit spell ids switch of config.lua (O982, server/tools/patch_wide_spell_ids.py)
+        r = run('widespellids-status')
+        check(r.returncode == 0 and r.stdout.strip() == 'chaosWideSpellIds=missing', 'widespellids-status: missing: ' + r.stdout + r.stderr)
+        open(os.path.join(stub, 'calls'), 'w').close()
+        r = run('widespellids-on')
+        check(r.returncode == 0 and 'chaosWideSpellIds=true' in r.stdout and 'next restart' in r.stdout, 'widespellids-on: ' + r.stdout + r.stderr)
+        check('chaosWideSpellIds = true' in open(cfg).read() and 'rateExp = 5' in open(cfg).read(), 'widespellids-on writes the key, the rest stays')
+        check('systemctl restart' not in calls(), 'widespellids-on without restart does not restart')
+        r = run('widespellids-off', 'restart')
+        check(r.returncode == 0 and 'chaosWideSpellIds=false' in r.stdout and 'systemctl restart chaos-server' in calls(),
+              'widespellids-off restart: ' + r.stdout + r.stderr)
+        check(run('widespellids-status').stdout.strip() == 'chaosWideSpellIds=false', 'widespellids-status: false')
+        for bad in (('widespellids-status', 'x'), ('widespellids-on', 'now'), ('widespellids-on', 'restart', 'x')):
+            check(run(*bad).returncode != 0, 'widespellids refuses %r' % (bad,))
+        with open(os.path.join(pair_kstate, '.lock'), 'w') as lockf:
+            fcntl.flock(lockf, fcntl.LOCK_EX)
+            r = run('widespellids-on', extra={'CHAOS_KIT_STATE': pair_kstate})
+            check(r.returncode != 0 and 'update-running' in r.stderr, 'widespellids-on waits for a running update: ' + r.stdout + r.stderr)
+            check(run('widespellids-status', extra={'CHAOS_KIT_STATE': pair_kstate}).returncode == 0, 'widespellids-status works while an update runs')
+            fcntl.flock(lockf, fcntl.LOCK_UN)
 
         # beta-mode: the `enabled` line of beta_mode_config.lua (sed --follow-symlinks, backup, checked), restart on request
         sdir = os.path.join(server, 'data', 'scripts', 'chaos')

@@ -937,6 +937,10 @@ def registry_names():
     keys = set(re.findall(r'^(?:cond|source)\("(\w+)"', text, re.M))
     icons = set(re.findall(r'"buff:(\w+)"', text))
     debuffs = set(re.findall(r'^(?:cond|source)\("(\w+)",[^\n]*?"debuff"', text, re.M))
+    # O982: the buffs and auras of the new spells add their rows at load (B.addNewSpells); their keys come from the line configs
+    sys.path.insert(0, os.path.join(ROOT, 'server', 'tools'))
+    import new_spells  # noqa: E402
+    keys |= new_spells.bar_keys()
     return keys | icons, debuffs
 
 

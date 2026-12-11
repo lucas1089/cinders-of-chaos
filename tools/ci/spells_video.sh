@@ -4,7 +4,7 @@
 #
 # usage: tools/ci/spells_video.sh GAME_DIR OUT_DIR ENV_FILE [ENV_FILE ...]
 #   GAME_DIR   the assembled and built client (init.lua, data, modules, the executable as chaos-client), RSA key and server host already set
-#   OUT_DIR    gets one CLASS.mp4 per class (elementalist.mp4, deadeye.mp4, illusionist.mp4), spells-report.txt and client-log-CLASS.txt (account,
+#   OUT_DIR    gets one CLASS.mp4 per class (elementalist.mp4, deadeye.mp4, illusionist.mp4; new-warrior.mp4 ... of the new spells, O982), spells-report.txt and client-log-CLASS.txt (account,
 #              password and guard key cut out)
 #   ENV_FILE   spell-CLASS.env of `tools/ci/unity_live_check.sh --serve-only` with UL_SPELL_SHOWCASE=1: the account of a staff character of one
 #              showcase class (CHAOS_LIVE_*, CHAOS_SPELLTOUR_CLASS, CHAOS_CLIENT_KEY), one per client run
@@ -112,6 +112,13 @@ total=0
 for ENVF in "$@"; do
   CLASS=$(envvalue "$ENVF" CHAOS_SPELLTOUR_CLASS)
   [[ "$CLASS" =~ ^[a-z]+$ ]] || fail "$ENVF names no showcase class"
+  # O982: CHAOS_SPELLTOUR_MODE=new films the new spells of one of the 21 classes (warrior ... sentinel); its files are new-CLASS.*
+  MODE=$(envvalue "$ENVF" CHAOS_SPELLTOUR_MODE)
+  case "$MODE" in
+    "" | forms) ;;
+    new) CLASS="new-$CLASS" ;;
+    *) fail "$ENVF names an unknown mode $MODE" ;;
+  esac
   CLOG="$WORK/client-$CLASS.log"
   VIDEO="$OUT/$CLASS.mp4"
   echo "== $CLASS"

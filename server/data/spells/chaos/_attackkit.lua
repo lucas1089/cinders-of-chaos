@@ -16,6 +16,14 @@ end
 if not (ChaosAttackKit and ChaosAttackKit.cfg) then
 	dofile('data/scripts/chaos/attack_kit_config.lua')
 end
+-- O982: the shapes of the new spells and their registry (new_spells_config.lua loads the lots' configs)
+if not ChaosSpellShapes then
+	dofile('data/scripts/chaos/spell_shapes_core.lua')
+end
+if not (ChaosNewSpells and ChaosNewSpells.load) then
+	dofile('data/scripts/chaos/new_spells_config.lua')
+	ChaosNewSpells.load()
+end
 if AttackKit then
 	return
 end
@@ -42,8 +50,9 @@ local function const(name, default)
 	return (name and _G[name]) or (default and _G[default]) or CONST_ME_HITAREA
 end
 
+-- the spec of a kit spell, or of a new spell of O982 (ChaosNewSpells.spells, written by the line lots)
 function A.spec(key)
-	return ChaosAttackKit.cfg.spells[key]
+	return ChaosAttackKit.cfg.spells[key] or (ChaosNewSpells and ChaosNewSpells.spells[key])
 end
 
 -- ------------------------------------------------------------------------------------ class helpers on demand
@@ -198,7 +207,23 @@ local function victims(player, spec, origin, dir, skipCentre, extra)
 end
 
 -- ---------------------------------------------------------------------------------------------- the effects
+-- O982: the art of the new spells drawn by code in client pair 121 (data/lib/chaos_new_spell_fx.lua). A new spell names it in
+-- nsfx (the effect on a hit tile), nsshot (its missile) and nswarn (the warning of a delayed blast); below pair 121 the door
+-- answers false and the spell draws its fx / shot / warnFx as before.
+local function newFx()
+	if ChaosNewSpellFx == nil then
+		ChaosNewSpellFx = false
+		pcall(dofile, 'data/lib/chaos_new_spell_fx.lua')
+	end
+	return ChaosNewSpellFx or nil
+end
+A.newFx = newFx
+
 local function shot(player, spec, toPos)
+	local door = spec.nsshot and newFx()
+	if door and door.shoot(player:getPosition(), toPos, spec.nsshot) then
+		return
+	end
 	local pname = spec.pshot -- a pair 41 / 42 / 51 missile (O239, O520), by class where pshotBy names the class
 	if spec.pshotBy then
 		local okVoc, voc = pcall(function() return player:getVocation():getName() end)
@@ -226,7 +251,10 @@ end
 
 local function burst(pos, spec, dir, fxOnly)
 	local fallback = const(DEFAULT_HIT[spec.ctype])
-	if spec.fx then
+	local door = spec.nsfx and newFx()
+	if door and door.at(pos, spec.nsfx) then
+		-- the pair 121 art of a new spell (O982)
+	elseif spec.fx then
 		ChaosSpell.fx(pos, spec.fx, fallback)
 	end
 	if fxOnly then
@@ -343,6 +371,9 @@ function A.cast(key, creature, variant)
 	loadSchool(spec)
 	local effect = const(spec.hitFx, DEFAULT_HIT[spec.ctype])
 	local pos = player:getPosition()
+	if ChaosSpellShapes.SHAPES[spec.shape] then
+		return A.castShape(key, player, variant, spec, effect)
+	end
 
 	-- a self-centred burst: no target needed
 	if spec.shape == "around" then
@@ -427,6 +458,138 @@ function A.cast(key, creature, variant)
 	end
 	if spec.chi then
 		ChaosMonk.addChi(player, spec.chi)
+	end
+	return true
+end
+
+-- ------------------------------------------------------------------------------------- the shapes of O982 (lot 0)
+-- The new spells' shapes (spell_shapes_core.lua): a chain that jumps, a zone that pulses, a blast after a warning, a cross or an
+-- X, a rain on random tiles, a dash or a leap, a beam that bends, a phased ultimate. The steps come from S.timeline and are dealt
+-- at their times by addEvent; a step finds its creatures when it lands (a monster that walked in is hit, one that walked out is
+-- not), the caster must still be there. The hit is A.hit: the school, the class factor and the weapon share as for the kit.
+local S = ChaosSpellShapes
+local SELF_SHAPES = {dash = true}
+
+local function shapeVictims(player, tiles, z, already)
+	local set = S.tileSet(tiles)
+	local cx, cy, r = 0, 0, 1
+	for _, t in ipairs(tiles) do
+		cx, cy = cx + t[1], cy + t[2]
+	end
+	cx, cy = math.floor(cx / math.max(#tiles, 1) + 0.5), math.floor(cy / math.max(#tiles, 1) + 0.5)
+	for _, t in ipairs(tiles) do
+		r = math.max(r, math.abs(t[1] - cx), math.abs(t[2] - cy))
+	end
+	local list = {}
+	for _, c in ipairs(ChaosSpell.spectators(Position(cx, cy, z), r + 1)) do
+		local p = c:getPosition()
+		if p.z == z and set[p.x .. ":" .. p.y] and c ~= player and not (already and already[c:getId()]) then
+			if ChaosSpell.isEnemy(player, c) or (c:isPlayer() and ChaosSpell.canAttack(player, c)) then
+				list[#list + 1] = c
+			end
+		end
+	end
+	return list
+end
+A.shapeVictims = shapeVictims
+
+-- deal one step of a timeline (now): the warning or the hit on every enemy of its tiles
+function A.shapeStep(playerId, key, step, z, lo, hi, effect)
+	local player = Creature(playerId)
+	player = player and player:getPlayer()
+	local spec = A.spec(key)
+	if not player or not spec or player:getHealth() <= 0 then
+		return false
+	end
+	for _, t in ipairs(step.tiles) do
+		local p = Position(t[1], t[2], z)
+		if step.warn then
+			local door = spec.nswarn and newFx()
+			if not (door and door.at(p, spec.nswarn)) then
+				ChaosSpell.fx(p, spec.warnFx, CONST_ME_HITAREA)
+			end
+		else
+			burst(p, spec, nil, true)
+		end
+	end
+	if step.warn then
+		return true
+	end
+	if spec.vfx and step.tiles[1] then
+		ChaosSpell.vfx(Position(step.tiles[1][1], step.tiles[1][2], z), spec.vfx)
+	end
+	for _, c in ipairs(shapeVictims(player, step.tiles, z)) do
+		A.hit(player, c, spec, lo * step.mult, hi * step.mult, effect)
+	end
+	return true
+end
+
+function A.castShape(key, player, variant, spec, effect)
+	local pos = player:getPosition()
+	local target
+	if spec.shape == "chain" or spec.shape == "bend" or (spec.at ~= "self" and not SELF_SHAPES[spec.shape]) then
+		target = targetOrCancel(player, variant, spec)
+		if not target then
+			return false
+		end
+	elseif spec.shape == "dash" then
+		target = ChaosSpell.targetOf(variant)
+		if target == player then
+			target = nil
+		end
+	end
+	local tpos = target and target:getPosition() or nil
+	local dir = tpos and S.dirTo(pos, tpos) or (player.getDirection and player:getDirection()) or 2
+	local lo, hi = A.values(player, spec)
+	if tpos and spec.shape ~= "dash" then
+		shot(player, spec, tpos)
+	end
+
+	if spec.shape == "chain" then
+		local list = {}
+		local reach = spec.jumpRadius * spec.jumps + 1
+		for _, c in ipairs(ChaosSpell.spectators(tpos, reach)) do
+			local p = c:getPosition()
+			if c ~= player and c ~= target and (ChaosSpell.isEnemy(player, c) or (c:isPlayer() and ChaosSpell.canAttack(player, c))) then
+				list[#list + 1] = {id = c:getId(), x = p.x, y = p.y, z = p.z}
+			end
+		end
+		local prev = tpos
+		for i, h in ipairs(S.chainOrder({id = target:getId(), x = tpos.x, y = tpos.y, z = tpos.z}, list, spec.jumps,
+			spec.jumpRadius, spec.falloff)) do
+			local c = Creature(h[1])
+			if c then
+				local cpos = c:getPosition()
+				if i > 1 and spec.shot then
+					ChaosSpell.vshoot(prev, cpos, spec.shot, spec.shot, const(SHOT_FALLBACK[spec.ctype], "CONST_ANI_ARROW"))
+				end
+				burst(cpos, spec, nil)
+				A.hit(player, c, spec, lo * h[2], hi * h[2], effect)
+				prev = cpos
+			end
+		end
+		return true
+	end
+
+	local steps = S.timeline(spec, {
+		origin = pos, target = tpos, dir = dir, rng = math.random,
+		blocked = function(x, y)
+			return not ChaosSpell.isFreeTile(Position(x, y, pos.z))
+		end,
+	})
+	if #steps == 0 then
+		return ChaosSpell.noRoom(player)
+	end
+	if steps[1].land then
+		player:teleportTo(Position(steps[1].land[1], steps[1].land[2], pos.z))
+	end
+	local id = player:getId()
+	for _, step in ipairs(steps) do
+		if step.atMs <= 0 then
+			A.shapeStep(id, key, step, pos.z, lo, hi, effect)
+		else
+			addEvent(A.shapeStep, step.atMs, id, key, step, pos.z, lo, hi, effect)
+		end
 	end
 	return true
 end

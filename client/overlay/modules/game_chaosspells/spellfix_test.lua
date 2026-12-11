@@ -189,6 +189,20 @@ eq(cmap[42], false, 'the stock 42 leaves the helper lists')
 F.restore(cundo)
 eq(cinfo['Conjure Rations'].id, 42, 'restore the id')
 
+-- O982: a stock entry already marked off the server that sits on a wide Chaos id (a synthetic Chaos spell 300) moves off it;
+-- the Chaos entry and its cooldown icon keep 300 (the base reads the 0xA4 id as u16 under feature 152)
+do
+  local winfo = {
+    ['Old Wide'] = entry(300, 'Old Wide', 'exori wide', { notOnServer = true }),
+    ['Plain'] = entry(301, 'Plain', 'exori plain', { notOnServer = true }),
+  }
+  local wundo = F.apply(winfo, {}, {}, server, removed, { [300] = true })
+  eq(winfo['Old Wide'].id, 300 + F.OFF_SERVER, 'a stock entry on a wide Chaos id moves off it')
+  eq(winfo['Plain'].id, 301, 'an id no Chaos spell has stays')
+  F.restore(wundo)
+  eq(winfo['Old Wide'].id, 300, 'restore the wide id')
+end
+
 -- the attack kit (2026-10-23) took the ids of 37 stock spells that the cap retired (Deep Mending 2, Summon Creature 9 ...):
 -- each of those entries moves off its id, so the Chaos spell keeps the id's cooldown and its helper entries
 do

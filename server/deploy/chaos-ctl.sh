@@ -189,6 +189,13 @@
 #                               weapons and the weapons above level 800: 56) only once this is N or more. set N after the
 #                               client update with pair N is published, then update-apply (or install_all.py) installs them;
 #                               a lower N is refused. Applies at the next install, no restart. show prints chaosClientPair=N|missing
+#   widespellids-status        the 16-bit spell ids switch of config.lua (chaosWideSpellIds, engine src-patch 0079,
+#                               server/README.md "Wide spell ids"): prints chaosWideSpellIds=true|false|missing
+#   widespellids-on [restart] | widespellids-off [restart]
+#                               set it (server/tools/patch_wide_spell_ids.py --on / --off). The new spells of every class
+#                               (O982, ids 256-444) are cast only with it on; turn it on once the engine with 0079 and the
+#                               client that asks for it are live. Applies at the next restart, or at once with "restart".
+#                               Waits for a running update (the update would refuse its swap, O486).
 #   beta-mode [status | on | off] [restart]
 #                               beta test mode (server/README.md "Beta test mode"): the `enabled = ...` line of
 #                               SERVER/data/scripts/chaos/beta_mode_config.lua (sed --follow-symlinks, backup .before-beta,
@@ -3498,6 +3505,30 @@ PY
              exec python3 -I "$tool" set "$SERVER" "$2" ;;
       *) die "client-pair [show | set N]" ;;
     esac
+    ;;
+  widespellids-status|widespellids-on|widespellids-off)
+    tool="$REPO/server/tools/patch_wide_spell_ids.py"
+    [ -f "$tool" ] || die "no $tool (CHAOS_REPO)"
+    [ -f "$SERVER/config.lua" ] || die "no $SERVER/config.lua (CHAOS_SERVER_DIR)"
+    if [ "$cmd" = widespellids-status ]; then
+      [ $# -eq 0 ] || die "widespellids-status"
+      exec python3 -I "$tool" "$SERVER" --status
+    fi
+    again=0
+    case $#:${1:-} in 0:) ;; 1:restart) again=1 ;; *) die "$cmd [restart]" ;; esac
+    if [ -f "$KSTATE/.lock" ] && ! flock -n "$KSTATE/.lock" true; then
+      die "update-running: an update or rollback is running (chaos-ctl.sh update-log); set it when it ends"
+    fi
+    flag=--on
+    [ "$cmd" = widespellids-on ] || flag=--off
+    python3 -I "$tool" "$SERVER" "$flag" || die "patch_wide_spell_ids.py failed"
+    python3 -I "$tool" "$SERVER" --status
+    if [ "$again" = 1 ]; then
+      need_unit
+      systemctl restart "$UNIT" && echo "restarted ($(systemctl is-active "$UNIT" 2>/dev/null))"
+    else
+      echo "applies at the next restart"
+    fi
     ;;
   beta-mode)
     bcfg="$SERVER/data/scripts/chaos/beta_mode_config.lua"

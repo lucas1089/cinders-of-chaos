@@ -256,6 +256,10 @@ PAIR_CAMPAIGN_BOSSES = 120   # pair 119 plus the seven act bosses of the campaig
                     # client/tools/sprites/gen_campaign_bosses.py build on pair 119): outfits 3766-3772, the Carniçal, Grael, Velkara,
                     # Ithrael, Malchior, Thraxas and Caelith wear them only from this pair (data/monster/monster_campaign_looks.csv,
                     # install_campaign_boss_art.py, step `campaignbossart`).
+PAIR_NEW_SPELLS = 121   # pair 120 plus the effects 9309-9756 and the missiles 364-419 of the new spells of every class (O982,
+                    # docs/NOVAS_MAGIAS.md 9; drawn by code: client/tools/sprites/gen_new_spell_fx.py, one block of 64 effects and 8
+                    # missiles a line, build_pair_new_spells.py on pair 120). data/lib/chaos_new_spell_fx.lua sends them only from this
+                    # pair; the line lots fill the blocks, the pair is built once all seven are in. Not on windows-assets yet.
 PAIR_ASSETS = 120
 PAIR_ASSETS_DAT_MD5 = 'aeb6c2972b514d0f44e22f0e0e3315d2'
 
