@@ -138,6 +138,49 @@ for _ = 1, 50 do
 end
 check(seen.a and seen.b and not seen.c, "hunts in the window only")
 eq(P.pickHunt(cfg, hunts, 1400, 0, rnd).id ~= nil, true, "widened or nearest when none")
+-- O971: only hunts whose area holds spawn monsters are offered. The spawn XML's monsters are offsets of their spawn's
+-- centre; a monster type the server did not load does not count; a hunt with fewer than minSpawns is left out.
+local function spawnXml(groups)
+	local out = {'<?xml version="1.0"?>', "<spawns>"}
+	for _, g in ipairs(groups) do
+		out[#out + 1] = string.format('\t<spawn centerx="%d" centery="%d" centerz="%d" radius="3">', g[1], g[2], g[3])
+		for i = 1, g[5] do
+			out[#out + 1] = string.format('\t\t<monster name="%s" x="%d" y="%d" z="%d" spawntime="60" />', g[4], i % 3 - 1,
+				math.floor(i / 3), g[3])
+		end
+		out[#out + 1] = "\t</spawn>"
+	end
+	out[#out + 1] = '\t<spawn centerx="10" centery="10" centerz="7" radius="1"><npc name="Guard" x="0" y="0" z="7" /></spawn>'
+	out[#out + 1] = "</spawns>"
+	return table.concat(out, "\n")
+end
+check(cfg.minSpawns and cfg.minSpawns >= 1, "minSpawns set")
+-- the arrival of a planned hunt is its protection zone camp: no spawn within sight of it, the spawns 10-40 tiles in
+-- (live run 2026-12-11: rimecrown_depths 26, lanternless_catacombs 31 tiles), still inside the area round the arrival
+local xml = spawnXml({{126, 100, 7, "Ice Lich", 12}, {100, 135, 8, "Geode Seer", 4}, {300, 300, 7, "Nobody", 30},
+	{301, 290, 7, "Rimecairn", 3}, {500, 500, 8, "Wyrm", 9}, {610, 610, 7, "Scaleborn", 11}, {900, 900, 7, "Ice Lich", 50}})
+local known = function(name) return name ~= "Nobody" end
+local sc = P.spawnCounts(cfg, hunts, xml, known)
+eq(sc.a, 16, "Ash Hollow: the spawns 26 and 35 tiles from its arrival count, a floor below too")
+eq(sc.b, 3, "Bone Reach: a monster type the server did not load does not count")
+eq(sc.c, 9, "Cinder Deep: 9 spawn monsters")
+eq(sc.z1, 11, "a campaign zone counts inside its box")
+eq(P.spawnCounts(cfg, hunts, xml, nil).b, 33, "without a type check every name counts")
+local kept, dropped = P.withSpawns(cfg, hunts, sc)
+local keptIds = {}
+for _, h in ipairs(kept) do keptIds[#keptIds + 1] = h.id end
+eq(table.concat(keptIds, ","), "a,z1", "only hunts with minSpawns spawn monsters in their area are kept")
+eq(#dropped, 2, "two hunts left out")
+eq(kept[1].spawns, 16, "a kept hunt carries its count")
+local none = P.withSpawns(cfg, hunts, nil)
+eq(#none, 0, "no spawn file read: no hunt is verified, none is offered")
+local rndS = P.lcg(11)
+for _ = 1, 40 do
+	local h = P.pickHunt(cfg, kept, 1100, 0, rndS)
+	check(h.id ~= "b", "an empty hunt is never picked, even in the window")
+end
+eq(P.build(cfg, kept, 1150, 77, 0, 0).hunt.id ~= "b", true, "the path of level 1150 skips the empty Bone Reach")
+
 eq(P.tierOf(cfg, 400), 1, "tier at 400")
 eq(P.tierOf(cfg, 2500), 15, "tier capped")
 
@@ -423,6 +466,32 @@ check(last("error", 5000) ~= nil and last("error", 5000).data.msg == "The paths 
 ext.onExtendedOpcode(leader, 100, {action = "enter", data = {}})
 check(next(X.sessions) == nil, "switch off: no path opens")
 ChaosWanderingPathsConfig.enabled = true
+-- O971: the hunts checked against the spawn file at startup; the console names the ones left out
+local spawnPath = os.tmpname()
+local sf = io.open(spawnPath, "wb")
+sf:write(spawnXml({{126, 100, 7, "Ice Lich", 12}, {320, 300, 7, "Ice Lich", 14}, {300, 300, 7, "Nobody", 30},
+	{500, 500, 8, "Wyrm", 9}}))
+sf:close()
+MonsterType = function(name) if name ~= "Nobody" then return {} end end
+ChaosWanderingPathsConfig.spawnFile = "/nonexistent/chaos-spawn.xml"
+X.huntList = nil
+local printed = {}
+local realPrint = print
+print = function(s) printed[#printed + 1] = tostring(s) end
+events.ChaosWanderingPathsStartup.onStartup()
+print = realPrint
+eq(#X.huntList, 0, "no spawn file: no hunt offered")
+check(table.concat(printed, "\n"):find("no spawn file", 1, true) ~= nil, "no spawn file: said at startup")
+ChaosWanderingPathsConfig.spawnFile = spawnPath
+X.huntList, printed = nil, {}
+print = function(s) printed[#printed + 1] = tostring(s) end
+events.ChaosWanderingPathsStartup.onStartup()
+print = realPrint
+os.remove(spawnPath)
+eq(#X.huntList, 2, "two hunts hold spawn monsters")
+check(table.concat(printed, "\n"):find("2 of 3 hunts hold monsters", 1, true) ~= nil, "the startup line: " .. table.concat(printed, " | "))
+check(table.concat(printed, "\n"):find("left out: Cinder Deep (level 1650, 9 spawn monster(s)", 1, true) ~= nil,
+	"the hunt left out is named")
 -- far from the guide: refused
 leader.pos = {x = 100, y = 100, z = 7}
 ext.onExtendedOpcode(leader, 100, {action = "offer", data = {}})

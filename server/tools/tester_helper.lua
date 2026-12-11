@@ -118,7 +118,9 @@
 --     wandering_paths reads them (offer storages, gold, prices' config numbers, the running path, the monsters' health multiplier, the guide and
 --     the path to the nearest monster of the path); `expire`, `hold`, `release` are TEST ONLY and closed test mode only; "wandering paths off"
 --     while wandering_paths_config.lua enabled = false; v61: the running path names its arrival (`entry`) and box, and out of the area the
---     guide and `paths path` lead back to the arrival (the server ends the path for a member out of it for leaveSeconds)
+--     guide and `paths path` lead back to the arrival (the server ends the path for a member out of it for leaveSeconds); v63 (O971): the guide
+--     goes to the nearest monster of the whole area on the bot's floor (the arrival is the hunt's camp, no spawn within 8 tiles of it) and
+--     the running path counts the monsters of its area (areaMon, floorMon, sightMon)
 --   * v54 (O823): `mount give` writes no storage key of the engine's reserved range (the current mount, 10002011: the engine refused
 --     it with a log line each time); it tames the mount and names its client id (`look`) for the bot's outfit packet
 --   * once a minute it counts the testers in game; the server console gets "[tester-helper] testers online: N" when
@@ -150,7 +152,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 62
+HELPER_VERSION = 63
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -7107,21 +7109,27 @@ local function pathsProbe(X, cfg, P, player)
 			entry = s.path.hunt and s.path.hunt.at and posOf(s.path.hunt.at) or nil, box = s.area}
 	end
 	out.inside = inside
-	local near
+	local near, counts
 	if inside then
-		local okS, specs = pcall(Game.getSpectators, here, false, false, 8, 8, 6, 6)
-		local best
-		for _, c in ipairs(okS and specs or {}) do
-			if c:isMonster() and not c:getMaster() and P.inArea(s.area, posOf(c:getPosition())) then
-				local cp = c:getPosition()
-				local d = math.max(math.abs(cp.x - here.x), math.abs(cp.y - here.y))
-				if cp.z == here.z and (not best or d < best) then
-					best, near = d, {pos = posOf(cp)}
+		-- O971 (v63): every monster of the path's area (its box round the arrival, every floor of it), not only the 8 x 6 window: the arrival
+		-- is the hunt's protection zone camp, its spawns 10-40 tiles in
+		local b = s.area
+		local cx, cy = math.floor((b.x1 + b.x2) / 2), math.floor((b.y1 + b.y2) / 2)
+		local rx, ry = math.ceil((b.x2 - b.x1) / 2) + 1, math.ceil((b.y2 - b.y1) / 2) + 1
+		local list = {}
+		for z = math.max(0, b.z1), math.min(15, b.z2) do
+			local okS, specs = pcall(Game.getSpectators, Position(cx, cy, z), false, false, rx, rx, ry, ry)
+			for _, c in ipairs(okS and specs or {}) do
+				if c:isMonster() and not c:getMaster() and P.inArea(b, posOf(c:getPosition())) then
+					list[#list + 1] = {pos = posOf(c:getPosition())}
 				end
 			end
 		end
+		near, counts = H.pathsNearest(posOf(here), list, {8, 6})
+		out.session.areaMon, out.session.floorMon, out.session.sightMon = counts.area, counts.floor, counts.sight
 	end
-	out.guide = H.pathsGuide({inside = inside, pos = posOf(here), monster = near, entry = (s and not inside) and out.session.entry or nil})
+	out.guide = H.pathsGuide({inside = inside, pos = posOf(here), monster = near, counts = counts,
+		entry = (s and not inside) and out.session.entry or nil})
 	return out
 end
 
