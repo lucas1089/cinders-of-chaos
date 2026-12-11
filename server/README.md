@@ -45876,8 +45876,26 @@ verdict with what `paths path` answered. (2) The path ends where it was walked, 
 ("Speak to the Pathwarden first.", `refuse` in `wandering_paths.lua`: the design, not a bug). The check walks back to him before the second roll and puts
 the refusal's text in the fault. The two deaths of that run came after the check, in the bot's own hunt (Dark Sorcerer 20 %, Lacewing Moth 17 % of the
 maximum health as the biggest hit), not on the path.
-Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61, v63, v64; the last four only in closed test mode).
-Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, the walk back to the Pathwarden after the path, a blocked walk names `paths path`, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area).
+O975 (fourth live run 2026-12-11, FAIL "0 kill(s) on the path in 61 s ... the walk was blocked at (14373, 14783) for 30 s (paths path: no path (7 tried)
+x2)"): the map is sound, the bot's way finding was not. The roll was Slagmourn Foundry (level 1000-1150, arrival 14376,14783,10, its protection zone camp
+`quench_camp` 14373-14379 x 14780-14786, closed by rock on the west and open to the east). Compiled with `area_planner.py compile` and walked from the
+arrival over the plan's walkable tiles, all 128 spawn monsters of the path's area (233 in the whole hunt) are reached on foot, the nearest 36 steps out.
+The engine's `Creature:getPathTo` as the helper calls it (`maxSearchDist` 0) is `Map::getPathMatching` of the base engine: no heuristic, and it stops
+after 100 closed nodes (512 nodes at most with a distance; `tools/path_search_ref.h` is the port): a goal more than about 6 steps of walking away is "no
+path". A port of it on the compiled map answers "no path" from the bot's stuck tile to each of the 6 nearest monsters with every budget, and the
+v64 legs toward a monster west of the camp all land in its rock: 7 tries, the bot pressed against the camp's west wall. Helper v65: `paths path`,
+after the engine and the next monsters, searches the map's own route (`H.routeFind`: breadth first over the tiles of the path's box, 8 neighbours,
+ground and no block solid, floor change, teleport or house tile, at most `H.ROUTE.max` 15000 tiles) to the nearest monster of the floor by walking (or
+to the arrival when out of the area), and the engine walks a leg of it (8, 6, 4, 2 or 1 steps along it, `H.routeLegs`); the answer names `route` (its
+length) and `leg`. Over the 75 hunts a path can roll the nearest spawn is 7-53 steps from the arrival (median 28), so every one needed it.
+`tools/audit_path_hunts.py --check` (CI) compiles every plan the Pathwarden can offer (level `minHuntLevel`+), walks from its arrival with the plan's
+holes, ladders, stairs, ramps and teleports (`area_plan_core.tile_reach`) and fails a hunt whose area has under `minSpawns` spawn monsters on a tile
+reached on foot (a sealed camp, an arrival on the wrong floor): 75 of 75 pass. The six imported hunts count their spawn points (`area_import.extract`
+keeps only the walkable tiles joined to the arrival; their walkable test needs the base items). The 11 deaths of that run came after the check, in the
+bot's own hunts (Dark Sorcerer, Blight Hound, Ironbound Troll, Swamp Snapper): the biggest hit 9-19 % of the maximum health, 20-40 hits and 108-183 % of it
+in the last 5 s; no cap broken.
+Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61, v63, v64, v65; the last four only in closed test mode).
+Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, the walk back to the Pathwarden after the path, a blocked walk names `paths path`, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area); the reach on foot: `tools/audit_path_hunts_test.py` (a sealed camp, a hole to the floor below, Slagmourn Foundry).
 The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.
 
 ## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)

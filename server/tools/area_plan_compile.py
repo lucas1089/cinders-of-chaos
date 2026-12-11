@@ -1027,7 +1027,7 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
                 stubs=stubs, dresser=dresser, buildings=(bres['records'] if bres else []),
                 plateaus=(pres['records'] if pres else []), plateau_edges=(pres['edges'] if pres else []),
                 waterfalls=(wres['records'] if wres else []),
-                walk=walk, footprint=footprint, pz=pz, spawns=spawn_out, boss=boss_out, chests=chest_out, npcs=npc_out, links=link_out,
+                walk=walk, reach_edges=edges, footprint=footprint, pz=pz, spawns=spawn_out, boss=boss_out, chests=chest_out, npcs=npc_out, links=link_out,
                 teleports=tele_out, exit=exit_out, arrival=arrival, zrect=zrect, origin=(ox, oy, oz), qa=qa,
                 stats=stats, plan_issues=issues, reach=reach,
                 borders=dict(transitions=transitions, unbordered=unbordered, family=fam_of, rules=rules,

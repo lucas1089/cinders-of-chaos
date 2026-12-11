@@ -3679,6 +3679,97 @@ function H.pathsCandidates(here, list, sight, max)
 	return out
 end
 
+-- O975 (helper v65): the way a person who knows the map walks. The engine's Creature:getPathTo (Map::getPathMatching of the base engine) has
+-- no heuristic and, with maxSearchDist 0 as the helper calls it, stops after 100 closed nodes (512 nodes at most with a distance): a goal
+-- more than about 6 steps of walking away is "no path" whatever the map. Live tester run 2026-12-11 (fourth): Slagmourn Foundry's arrival is
+-- its protection zone camp, closed by rock on the west; every one of its 233 spawn monsters is reached on foot, the nearest 36 steps away,
+-- and `paths path` answered "no path (7 tried)" twice, the bot blocked at (14373, 14783) for 30 s. So the helper finds the route itself:
+-- a breadth-first search over the tiles (8 neighbours, the walkable test the caller gives) from `from` to the first tile within `reach`
+-- ({min, max} Chebyshev) of any of `goals` on its floor, inside `box` ({x1, y1, x2, y2}, nil: no box) and at most `max` tiles; the engine
+-- then walks a short leg of it (H.routeLegs). -> route {{x, y, z}, ...} (the first step first, {} when `from` is already in reach), the
+-- goal it reaches; nil + why ("no goal on this floor", "no route", "route budget")
+H.ROUTE = {max = 15000, legs = {8, 6, 4, 2, 1}}
+local ROUTE_STEPS = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}}
+
+function H.routeFind(from, goals, reach, walkable, box, max)
+	if type(from) ~= "table" or not (from.x and from.y and from.z) or type(walkable) ~= "function" then
+		return nil, "no tile"
+	end
+	local lo, hi = 0, 1
+	if type(reach) == "table" then
+		lo, hi = tonumber(reach[1]) or 0, tonumber(reach[2]) or 1
+	end
+	local W = 65536
+	local hit, any = {}, false
+	for _, g in ipairs(goals or {}) do
+		if type(g) == "table" and g.x and g.y and g.z == from.z then
+			any = true
+			for dx = -hi, hi do
+				for dy = -hi, hi do
+					if math.max(math.abs(dx), math.abs(dy)) >= lo then
+						local k = (g.x + dx) * W + (g.y + dy)
+						hit[k] = hit[k] or g
+					end
+				end
+			end
+		end
+	end
+	if not any then
+		return nil, "no goal on this floor"
+	end
+	local k0 = from.x * W + from.y
+	if hit[k0] then
+		return {}, {x = hit[k0].x, y = hit[k0].y, z = hit[k0].z}
+	end
+	max = tonumber(max) or H.ROUTE.max
+	local prev, blocked = {[k0] = -1}, {}
+	local qx, qy, head, n = {from.x}, {from.y}, 1, 1
+	while head <= #qx do
+		local x, y = qx[head], qy[head]
+		head = head + 1
+		for _, d in ipairs(ROUTE_STEPS) do
+			local nx, ny = x + d[1], y + d[2]
+			local k = nx * W + ny
+			if prev[k] == nil and not blocked[k]
+				and (type(box) ~= "table" or (nx >= box.x1 and nx <= box.x2 and ny >= box.y1 and ny <= box.y2)) then
+				if walkable(nx, ny) then
+					prev[k] = x * W + y
+					qx[#qx + 1], qy[#qy + 1] = nx, ny
+					n = n + 1
+					if hit[k] then
+						local route, c = {}, k
+						while c ~= k0 do
+							table.insert(route, 1, {x = math.floor(c / W), y = c % W, z = from.z})
+							c = prev[c]
+						end
+						return route, {x = hit[k].x, y = hit[k].y, z = hit[k].z}
+					end
+					if n >= max then
+						return nil, "route budget"
+					end
+				else
+					blocked[k] = true
+				end
+			end
+		end
+	end
+	return nil, "no route"
+end
+
+-- the route's points the engine walks to, farthest first (H.ROUTE.legs, never past the route's end): each one is within the engine's own
+-- search budget. -> {index, ...}
+function H.routeLegs(n)
+	local out, seen = {}, {}
+	for _, l in ipairs(H.ROUTE.legs) do
+		local i = math.min(l, tonumber(n) or 0)
+		if i >= 1 and not seen[i] then
+			seen[i] = true
+			out[#out + 1] = i
+		end
+	end
+	return out
+end
+
 -- What a person does next on a path: a = {inside (a path runs and the bot is in its area), pos, monster = {pos} (the nearest monster of the
 -- area), reach, entry = {pos} (v61: the path's arrival tile, given while a path runs and the bot is out of its area)}.
 -- -> {mode = "wait" | "walk" | "fight", goal, reach, why, area}. Out of the area with a path running the bot walks back to the arrival

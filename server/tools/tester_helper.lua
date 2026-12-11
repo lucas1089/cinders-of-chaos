@@ -123,6 +123,9 @@
 --     the running path counts the monsters of its area (areaMon, floorMon, sightMon); v64 (O973): when the engine finds no way to the guide's
 --     monster, `paths path` tries the next monsters of the bot's floor (in sight first, then the nearer, H.PATHS_TRIES), then one leg of the walk
 --     toward the goal (as `path toward`); the answer says which (`retarget`, `leg`) and the path search's misses (`tried`)
+--     v65 (O975): before those legs, the route of the map itself (H.routeFind: a search over the tiles of the path's box to the nearest
+--     monster of the floor by walking, or to the arrival) and the engine walks a short leg of it (`route`, `leg`): the engine's own search
+--     gives up about 6 steps out, the camp of a planned hunt is 30-60 steps from its spawns
 --   * v54 (O823): `mount give` writes no storage key of the engine's reserved range (the current mount, 10002011: the engine refused
 --     it with a log line each time); it tames the mount and names its client id (`look`) for the bot's outfit packet
 --   * once a minute it counts the testers in game; the server console gets "[tester-helper] testers online: N" when
@@ -154,7 +157,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 64
+HELPER_VERSION = 65
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -7156,6 +7159,35 @@ local function pathsDetour(player, probe, list)
 				if dirs then
 					return H.pathAnswer(here, p, dirs, {retarget = true, tried = tried})
 				end
+			end
+		end
+	end
+	-- v65 (O975): the map's own route (H.routeFind) to the nearest monster of the floor by walking, or to the arrival, and the engine walks a
+	-- short leg of it: its own search stops about 6 steps out (100 closed nodes), the camp of a planned hunt is 30-60 steps from its spawns
+	local goals = {g.goal}
+	if g.area == "pack" then
+		goals = {}
+		for _, m in ipairs(list or {}) do
+			if type(m) == "table" and type(m.pos) == "table" and m.pos.z == here.z then
+				goals[#goals + 1] = m.pos
+			end
+		end
+	end
+	local box = type(probe.session) == "table" and probe.session.box or nil
+	local route, reached = H.routeFind(here, goals, reach, function(x, y)
+		local tile = Tile(Position(x, y, here.z))
+		return tile ~= nil and tile:getGround() ~= nil and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:hasFlag(TILESTATE_TELEPORT)
+			and not tile:hasFlag(TILESTATE_FLOORCHANGE) and not houseTile(tile)
+	end, box, H.ROUTE.max)
+	if route and #route == 0 then
+		return H.pathAnswer(here, reached, {}, {here = true, route = 0, tried = tried})
+	elseif route then
+		for _, i in ipairs(H.routeLegs(#route)) do
+			tried = tried + 1
+			local dirs = pathTo(player, route[i], 0, 0)
+			if dirs then
+				return H.pathAnswer(here, reached, dirs, {route = #route, leg = route[i], tried = tried,
+					retarget = (reached.x ~= g.goal.x or reached.y ~= g.goal.y) or nil})
 			end
 		end
 	end
