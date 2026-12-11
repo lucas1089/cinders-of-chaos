@@ -44363,13 +44363,15 @@ Owner 2026-12-11: one big map where every hunt meets on foot, by doors, holes or
 - Three of four hunts there are entered on foot; the campaign enters every one on foot.
 
 **One land a continent.** `world_continent.grow_layout` places the boxes of a continent along a tree from its first city: an act's boxes close together, a gap of 14 tiles and more between acts.
-- `lay_land` fills the ground between the areas of an act: a Voronoi label per act, gaps under twice 22 tiles closed, bands along the tree so two acts touch.
+- `lay_land` fills the ground between the areas of an act: a Voronoi label per act, land 18-30 tiles round an area, gaps under twice 30 tiles closed, bands along the tree so two acts touch.
 - Grounds from the nearest outdoor area of the act with noise, groves of trees or rocks, scattered decor. A ridge (mountain, lava, void) where two acts meet. A coast of water, lava or void round the land.
 - `open_rim` takes away the rock rim of every outdoor area (city, district, hunt zone) round its outline, ragged outcrops kept. The frame of the view is gone.
 - `open_area` cuts 3 ways from the land into each hunt zone (2 into a city, 1 into a district), 3 tiles wide. A dungeon zone with no way in gets a hole, a cave one floor down and a ladder (`cave_way`).
 - `lay_roads`: a minimum tree of roads over the ways in and the gate ends of an act, then side paths that end in the land (dead ends, the wrong path).
 - Land spawns from the monsters of the nearest zone, kept off the roads and the camps.
-- Land no one reaches on foot is closed by a grove.
+- Groves never cut an act's land in two: a walkable pocket of 24 tiles or more is joined to the largest one, its trees taken off the way (`join_groves`).
+- A dungeon's box is rock inside its rim, a hill over the dungeon; its hole lies outside the box.
+- Land no one reaches on foot is closed by a grove. A lone prop left on an opened rim goes (the look audit's LONE_PROP).
 
 **Act gates are passages.** `world_continent.gate_passage` cuts a way across the ridge between two acts, with two posts and the gate tile in the middle.
 - Gate kind `passage` in the campaign json (`at`, `from`, `to`, action id of the block 47110-47129).
@@ -44386,7 +44388,7 @@ Owner 2026-12-11: one big map where every hunt meets on foot, by doors, holes or
 
 **Tests.** `world_gen_test.py` section 8 (passages, the descent, land, no travel), `campaign_audit.py --check` on the example, `campaign_test.lua` (passage gates), `campaign_engine_test.lua`.
 
-**Not done.** The land is still blocky near the box corners. Zone grounds and land grounds meet on a plain border. No render in game.
+**Not done.** The land still follows the boxes: straight runs show at their edges and the overview reads as boxes on a wide rim. A dungeon's hill is a flat rock square. The gate posts are plain stone pillars. Zone grounds and land grounds meet on a plain border. Rendered offline only, never walked in game.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 

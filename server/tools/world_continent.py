@@ -39,7 +39,7 @@ import world_gen as WG
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROFILE = os.path.join(HERE, 'areaplan', 'world_profiles', 'continent.json')
 
-OPEN_GAP = (14, 28)         # land between two neighbouring areas of one act
+OPEN_GAP = (8, 16)          # land between two neighbouring areas of one act
 MIN_SAME = 6                # at least this between any two areas of one act
 ACT_SEP = 14                # at least this between areas of two acts (both lands meet: the ridge between them)
 OPEN_REACH = (18, 30)       # land this far round an area, the edge wandering by noise

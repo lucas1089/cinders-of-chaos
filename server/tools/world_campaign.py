@@ -1069,10 +1069,6 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         return n
     edges0 = WG.map_edges(tiles, walk, ids)
     land_keys = [k for k, ai in owner.items() if ai in land_set]
-    if os.environ.get('WC_DUMP'):     # debugging only: the state before the land is closed
-        import pickle
-        pickle.dump(dict(tiles=tiles, walk=walk, owner=owner, areas=areas, conts=conts, gates=gates, edges=edges0,
-                         grids=grids), open(os.environ['WC_DUMP'], 'wb'))
     closed = close_off([conts[0]['temple']], edges0, land_keys)
     if closed:
         W('%d land tile(s) no one reached were closed by groves' % closed)
