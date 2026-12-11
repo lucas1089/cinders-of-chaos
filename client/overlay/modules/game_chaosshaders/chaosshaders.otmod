@@ -5,6 +5,6 @@ Module
   sandboxed: true
   autoload: true
   autoload-priority: 500
-  scripts: [ outfitshaderlist, chaosshaders ]
+  scripts: [ outfitshaderlist, bossfxlist, chaosshaders ]
   @onLoad: init()
   @onUnload: terminate()

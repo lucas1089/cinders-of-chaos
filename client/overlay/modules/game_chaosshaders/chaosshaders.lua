@@ -2,6 +2,7 @@
 -- ids 1-17, 18 ember_pixent of the exclusives, 19-24 the chaos_* shaders of the cosmetics) so monster
 -- modifiers, store shaders and outfit shaders draw. Same list and files as the base client's game_shaders module
 -- (plus ember_pixent and the chaos_* ones); the .frag files are in data/shaders.
+-- The act bosses of the campaign get theirs from bossfxlist.lua (generated, O981).
 -- The server names "blue Dortmond" (id 5) with a space, the base client "blue_Dortmond": both are registered.
 
 local SHADERS = {
@@ -49,6 +50,10 @@ function init()
     end
   end
   for _, s in ipairs(SHADERS) do
+    create(s[1], s[2], s[3])
+  end
+  -- the act boss effect layers (O981): the server sets one on an act boss of the campaign, and swaps it at a fight phase
+  for _, s in ipairs(ChaosBossFxList or {}) do
     create(s[1], s[2], s[3])
   end
   create("blue Dortmond", "/shaders/expand_vertex", "/shaders/shine11")

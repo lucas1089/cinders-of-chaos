@@ -918,6 +918,9 @@ local function tick(id, token)
 			fx(boss:getPosition(), "big_shock_blood_9", CONST_ME_MAGIC_RED)
 		elseif a.kind == "phase" then
 			fx(boss:getPosition(), a.spec.hit, a.spec.fallback or CONST_ME_MAGIC_RED) -- O966: the fight enters its next phase
+			if ChaosCampaignBosses and ChaosCampaignBosses.onPhase then -- O981: an act boss turns its accent (its outfit shader)
+				pcall(ChaosCampaignBosses.onPhase, boss, a.phase)
+			end
 		end
 	end
 	channelStep(f, now)

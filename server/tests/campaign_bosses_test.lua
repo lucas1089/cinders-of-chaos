@@ -2,7 +2,8 @@
 -- The act bosses of the campaign (O966): the config against the campaign world's zone bosses and the monster files, a
 -- boss_mechanics profile for each, the three phases of Caelith through boss_mechanics_core G.update (the phase element
 -- and the mechanics of each phase), the balance of each profile, and campaign_bosses.lua on a mocked engine (H once at the
--- first think, the health share kept).
+-- first think, the health share kept); the effect layers (O981): the generated shader list against the config and the fight phases,
+-- K.shaderFor, the layer set at the first think and swapped at Caelith's phases (only from client pair 120).
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -160,6 +161,39 @@ eq(h1, 540, "the share kept")
 eq(K.scaled(1000, 1000, 1), nil, "H 1 moves nothing")
 eq(K.scaled(0, 0, 1.1), nil, "no maximum")
 
+-- O981: the effect layers. The generated list names every boss of the config, in order, one shader id a phase that turns the
+-- accent (Caelith: phases 2 and 3 of its fight), ids without a gap from 27 (shaders.xml)
+local FX = dofile("data/lib/chaos_campaign_boss_fx.lua")
+eq(FX.pair, 120, "the layers come with the outfits of pair 120")
+eq(#FX.bosses, #cfg.bosses, "one row a boss")
+local nextId = 27
+for i, b in ipairs(FX.bosses) do
+	eq(b.name, cfg.bosses[i].name, "fx row " .. i .. " is the config's boss")
+	local prof = mech.profiles[b.name:lower()]
+	eq(#b.phases, 1 + (prof and prof.phases and #prof.phases or 0), b.name .. ": a shader for its own accent and each fight phase")
+	for _, p in ipairs(b.phases) do
+		eq(p.id, nextId, b.name .. ": shader id in order")
+		nextId = nextId + 1
+		check(p.shader:match("^chaos_boss_") ~= nil, b.name .. ": shader name " .. p.shader)
+		check(({ember = true, frost = true, drip = true, void = true})[p.theme], b.name .. ": a particle theme of CLAUDE.md")
+		check(read("../client/overlay/data/shaders/chaos_outfit_boss_" .. p.shader:sub(12) .. ".frag") ~= nil,
+			b.name .. ": the client has the shader file of " .. p.shader)
+	end
+end
+eq(FX.bosses[7].phases[3].element, "death", "Caelith phase 3: the void of its fight")
+eq(K.shaderFor(FX, "Caelith", 1, 120), 33, "Caelith phase 1")
+eq(K.shaderFor(FX, "caelith", 2, 120), 34, "phase 2, any case")
+eq(K.shaderFor(FX, "Caelith", 3, 121), 35, "phase 3")
+eq(K.shaderFor(FX, "Caelith", 9, 120), 35, "a phase past the last keeps the last")
+eq(K.shaderFor(FX, "Grael", 2, 120), 28, "a boss without phases keeps its own")
+eq(K.shaderFor(FX, "Caelith", 1, 119), nil, "below pair 120: no layer (a stand-in look)")
+eq(K.shaderFor(FX, "Caelith", 1, nil), nil, "no recorded pair: no layer")
+eq(K.shaderFor(FX, "Grave Rat", 1, 120), nil, "another monster")
+eq(K.shaderFor(nil, "Caelith", 1, 120), nil, "no fx table")
+eq(K.parsePair("-- x\nchaosClientPair = 120 -- note\n"), 120, "the pair of config.lua")
+eq(K.parsePair("chaosClientPair = 98"), 98, "on the first line")
+eq(K.parsePair("foo = 1"), nil, "no pair line")
+
 -- campaign_bosses.lua on a mocked engine
 local events, spawnCb = {}, nil
 EventCallback = setmetatable({}, {__index = {register = function(self) spawnCb = rawget(self, "onSpawn") end}})
@@ -187,6 +221,14 @@ local function monster(name, max, hp, master)
 	function m:setHealth(v) self.hp = math.min(v, self.max) end
 	function m:registerEvent(e) self.reg[e] = true end
 	function m:unregisterEvent(e) self.reg[e] = nil end
+	m.outfit = {lookType = 3772, lookShader = 0}
+	m.sets = 0
+	function m:getOutfit()
+		local o = {}
+		for k, v in pairs(self.outfit) do o[k] = v end
+		return o
+	end
+	function m:setOutfit(o) self.outfit = o; self.sets = self.sets + 1 end
 	return m
 end
 check(spawnCb ~= nil and events.ChaosCampaignBossHealth ~= nil, "the spawn callback and the think event are registered")
@@ -212,6 +254,27 @@ local plain = monster("Velkara", 32371, 32371)
 eq(ChaosCampaignBosses.applyHealth(plain), nil, "H 1 (the ranks off) moves nothing")
 eq(plain.max, 32371, "the file health kept")
 Chaos.healthFactor = realFactor
+
+-- the layer on the mocked engine: none below pair 120, the boss's own at the first think, swapped at the phases
+eq(boss.outfit.lookShader, 0, "no recorded pair (tests): no layer at the think")
+ChaosCampaignBosses.pair = 120
+local cael = monster("Caelith", 1000, 1000)
+events.ChaosCampaignBossHealth.onThink(cael, 100)
+eq(cael.outfit.lookShader, 33, "pair 120: the layer of its accent at the first think")
+eq(cael.outfit.lookType, 3772, "the look kept")
+eq(ChaosCampaignBosses.onPhase(cael, 2), 34, "phase 2: the holy turn")
+eq(cael.outfit.lookShader, 34, "phase 2 set")
+eq(ChaosCampaignBosses.onPhase(cael, 3), 35, "phase 3: the void turn")
+local sets = cael.sets
+eq(ChaosCampaignBosses.onPhase(cael, 3), 35, "the same phase again")
+eq(cael.sets, sets, "no second outfit packet for the same shader")
+local th = monster("Thraxas", 1000, 1000)
+eq(ChaosCampaignBosses.onPhase(th, 2), 32, "a boss without phases keeps its own")
+eq(ChaosCampaignBosses.onPhase(monster("Grave Rat", 10, 10), 2), nil, "another monster: nothing")
+ChaosCampaignBosses.pair = 119
+local old = monster("Malchior", 1000, 1000)
+eq(ChaosCampaignBosses.applyLayer(old, 1), nil, "pair 119: nothing")
+eq(old.sets, 0, "no outfit change below pair 120")
 
 print(string.format("campaign_bosses_test: %d checks, %d failures", count, failures))
 if failures > 0 then

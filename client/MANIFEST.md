@@ -10086,6 +10086,27 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Act boss effect layers (O981; 2026-12-11; no pair change)
+- **What**: the code layers of CLAUDE.md "Monster art" on the seven act bosses of pair 120 (outfits 3766-3772, unchanged), as outfit
+  shaders of game_chaosshaders: nine generated `data/shaders/chaos_outfit_boss_*.frag` (one a boss, two more for Caelith's phases),
+  registered from the generated `game_chaosshaders/bossfxlist.lua`. The server sets them (server/README.md "Act boss effect layers
+  (O981)").
+- **Layers**: the accent pixels (saturation 0.45+ and value 0.35+: on the dark low-key bodies only the accent) pulse by 35% over
+  1.2 s, the idle loop. Particles by the words of the boss: drips fall (Carniçal), void motes sway up (Velkara), embers rise (the
+  rest), in the accent colour measured on the art, a light head and a darker tail. On the body a particle is opaque; beside it
+  (body within 4 px in the same 32 px tile) it is alpha 255 (head) or 144 (tail); nothing else is written outside, so alpha is 0,
+  144 or 255 only. Caelith's phases turn the accent hue: phase 2 holy to a pale gold, phase 3 death to violet with void motes.
+- **Generator**: `python3 -I client/tools/sprites/gen_campaign_boss_fx.py write | check` (table
+  `art_import/campaign_boss_fx.csv`: accent hue and colour, theme, turn, share; the shaders, both Lua lists); `preview OUT.mp4 --dat D
+  --spr S` on pair 120: each boss without and with the layer in four directions on a stone floor of the pair, then Caelith's three
+  phases at x3 (a numpy emulation of the shader, `emulate`; never committed). Seen on pair 120 (windows-assets 862220df) on
+  2026-12-11: alpha 0 / 144 / 255 only, the pulse on the accent only.
+- **Not seen in a client yet.** The GPU result is the emulation's twin, not a capture.
+- **Tests**: `gen_campaign_boss_fx_test.py` (themes and colours from the words, the phases, files current, the emulation: alpha,
+  pulse only on the accent and closing over the loop, the phase turn, particles only beside the body; fx venv),
+  `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
+  `check_shaders.py` compiles the nine.
+
 ## Pair 120 (O966; 2026-12-11, built here; `PAIR_ASSETS` 120; windows-assets 862220df (owner 2026-12-11 "Sim, os três"))
 - **md5**: dat aeb6c2972b514d0f44e22f0e0e3315d2, spr ad5f35edb6b139e51624d71ba0a37a4e (spr 1,721,056,571 bytes). Built from pair 119
   slim (dat 2e68acf95b7b3810d7226dfad335b11e): 2665 records appended (1828799 -> 1831464), every old thing unchanged; `live` 0
@@ -10117,8 +10138,8 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   Thraxas 9.3 / 9.3, Caelith 22.7 / 20.6 (the rule reads south or east).
 - **Quality**: `craft_check.py check --kind outfit_4` passes every south picture. `sprite_quality.py check --kind boss` fails one
   metric each (highlight cluster size or selective outline share), as the earlier PixelLab bosses do; its alpha warnings ask for
-  soft alpha, which the hard-alpha rule forbids. Not done: the code-layer effects of CLAUDE.md "Monster art" (accent pulse,
-  particles) and Caelith's phase hue turn; Malchior's north walk keeps a short light arc beside the spear in two frames.
+  soft alpha, which the hard-alpha rule forbids. The code-layer effects of CLAUDE.md "Monster art" (accent pulse,
+  particles) and Caelith's phase hue turn came with O981 ("Act boss effect layers (O981)"); Malchior's north walk keeps a short light arc beside the spear in two frames.
 - **Build**: `python3 -I client/tools/sprites/gen_campaign_bosses.py build P119/Tibia.dat P119/Tibia.spr OUT` (pair 119 slim only:
   3,765 outfits and its dat md5), then `live OUT/Tibia.dat OUT/Tibia.spr`. `preview OUT.mp4 --dat D --spr S`: before (the
   stand-in) and after, four directions, idle then walk, then a scene on a stone floor beside player outfits (never committed).

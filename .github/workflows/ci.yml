@@ -295,6 +295,8 @@ jobs:
           # the seven act bosses of the campaign, outfits 3766-3772 (O966, joins pair 120): our PixelLab drawings from our words (art_import/campaign_bosses), table, sums, words, the O728 lean and the look map; the test builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_campaign_bosses.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_campaign_bosses_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_campaign_boss_fx.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_campaign_boss_fx_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
