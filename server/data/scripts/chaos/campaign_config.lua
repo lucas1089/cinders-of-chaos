@@ -31,6 +31,9 @@ return {
 
 	-- action ids: the gate block of the generator (one per gate between two acts) and our own block 47130 - 47139
 	gateBlock = {47110, 47129},
+	-- O974 (owner 2026-12-11 "don't separate the terrains with portals/gates. Leave them all open."): off, every act and
+	-- its zones open from the start; on, the act gates and the room portals ask for the act before as in O965
+	sealed = false,
 	aid = {portal = 47130, waypoint = 47131}, -- +2..+9 free
 
 	-- the waypoint stone made at startup beside each city temple (a city record may name `waypoint` = {x, y, z})

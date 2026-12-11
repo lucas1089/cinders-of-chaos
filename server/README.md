@@ -44179,6 +44179,8 @@ The way on to the next act (the gate hole or portal) is in copy 0 of a zone only
 
 ## Campaign gates, copies and waypoints (O965) (`data/scripts/chaos/campaign.lua`, `campaign_core.lua`, `campaign_config.lua`, client `game_campaign`)
 
+**Since O974 the acts are open** (owner 2026-12-11): `campaign_config.lua` `sealed = false`, no gate is placed and the passages carry a sign with the act's level band. The gate rules below hold only with `sealed = true` ("Campaign organic outlines (O974)").
+
 The server side of the campaign world of O962. New map phase 1 part C.
 Inert on today's live map: nothing runs without the campaign data of the running map.
 
@@ -44388,7 +44390,39 @@ Owner 2026-12-11: one big map where every hunt meets on foot, by doors, holes or
 
 **Tests.** `world_gen_test.py` section 8 (passages, the descent, land, no travel), `campaign_audit.py --check` on the example, `campaign_test.lua` (passage gates), `campaign_engine_test.lua`.
 
-**Not done.** The land still follows the boxes: straight runs show at their edges and the overview reads as boxes on a wide rim. A dungeon's hill is a flat rock square. The gate posts are plain stone pillars. Zone grounds and land grounds meet on a plain border. Rendered offline only, never walked in game.
+**Not done.** Rendered offline only, never walked in game. The organic outlines, the hill, the gate and the borders between zone and land came with O974 (next section).
+
+## Campaign organic outlines (O974) (`tools/world_continent.py`, `tools/world_campaign.py`, `tools/world_gen.py`, `campaign.lua`)
+
+Owner 2026-12-11: the campaign maps bigger, less square, more open, fewer corridors. O972 made each continent one land; O974 takes the boxes out of its look.
+
+**Outlines.** `organic_outline` cuts each outdoor zone, the city and its districts back from their box by a noise depth of 2-13 tiles (`OUTLINE_DEEP`), never nearer than 3 tiles to a walkable tile of the plan (`OUTLINE_KEEP`). What it cuts becomes land. The land is grown by an exact distance transform (`edt`) with a warped reach of 14-30 tiles (`OPEN_REACH`), closed round and given a round coast. Pockets the cuts leave closed inside the land are filled (`enclosed`), so no black hole stays between a zone and its land.
+
+**Dungeon hill.** The rock square round a dungeon entrance is a hill now: rock 3-9 tiles round the dungeon's tiles, the reach wandering by noise (`HILL`). From client pair 83 our cliff pieces face its south and east edges.
+
+**Open acts.** Owner 2026-12-11: "don't separate the terrains with portals/gates. Leave them all open." No act is sealed and no gate is placed. `act_passage` cuts an open way 5 tiles wide across the ridge between two acts and clears the groves within 4 tiles of both ends (`PASS_HALF`, `PASS_CLEAR`). A street sign (`ACT_SIGN` 1438) stands on the new act's land by the way in. `campaign.lua` writes its pt-BR text at startup, the act and its level band: "Ato II: nível 80-180". The campaign data lists these as `entries` (id, act, from_act, at, sign, text); `gates` is empty. `campaign_config.lua` `sealed = false`: `K.actOpen` and `K.gatePass` say yes to everyone, and the quest guide's talk step points at the act's entry. A world built with sealed gates of O965 still loads (`sealed = true` brings the old rule back). The act quests and their order stay. A Grande Escadaria and A Descida are open on foot from the start.
+
+**Less linear.** Owner: "the map is too linear. Make floors going up and down, go to other sides". The layout turns its heading at every act by about 115 degrees to either side (`TURN`, `SPREAD_HEAD`, `SPREAD_NOISE`), so the acts of a continent spread to all sides of the city. The example puts plateaus on five zones (two of height 2, a second tier two floors up) and two floors down on three dungeons (`floors: 2`), and the spec schema takes `plateaus: 2`. The earth has floors 6 to 9 now, the sky 4 and 5, hell 8 to 10.
+
+**Borders.** The `Surface` now knows the stock grounds of the area planner (`stock=True`: grass, snow, ice, dirt and their pieces). A seam pass borders every zone tile that meets the land. In a campaign `Surface.both` is on: where the higher family has no edge toward the lower one, the lower family's edge goes on the higher tile (hell's obsidian meets its base with the base's edge). The Sky's road is the kit's gold path with its lip, not the marble gold that had none. The Sky's ridge, coast and hills are the void as a ground, so its floors meet it with their void face.
+
+**Seal and unify.** Before the borders and again as the last pass before the QA (`mend_world`, after the copies):
+- `seal_world`: pockets with no tile inside a continent take its rock (mountain on the Earth, lava in Hell, the void in the Sky). Every tile round a walkable one that has no tile and no floor under it takes the rock too; off a continent, and under the land, the planner's rock fill (`ROCK_FILL` 101). A zone copy shows a ring of rock, not the black.
+- `unify_floors`: two walkable families that meet with no edge either way (no rule, or the same height) are one floor family per patch: the smaller patch takes the ground of its biggest such neighbour, smallest first. Buildings are left alone: a house floor meets the street at its door.
+- A tile whose edge pieces are missing is laid again.
+- Pillar pieces drawn as a diagonal flight (`STAIR_LIKE` 1514, 3766, 3792) go from every tile.
+
+**Map faults in CI.** `world_faults` counts, on the floors of the continents: a tile with no ground, a walkable floor next to no tile, two walkable families with no edge either way, a contact without its edge pieces, a stair-like pillar, a ground id used as an item. Each kind above 0 is a QA error, so `campaign_audit.py --check` and `world_gen_test.py` fail on it. On the example with the same seed the O972 world had 20,829 floor tiles against the black, 22,778 plain cuts, 2,568 contacts missing their pieces and 6,270 stair-like pillars; O974 has none. Whether a ground or an item has a client sprite is not checked here: CI holds no pair. The renders of the video found none missing in pair 118. The white floors of the owner's crops were the renderer, which did not know our art ids; the world had a ground on every tile.
+
+**Roads.** A road may cross a grove tile at cost 8, and the road clears it. Before, a gate end or a road node inside a grove pocket cut part of an act's land off.
+
+**The compile failure.** The real cause: `zone_plan` asked zone sizes up to 40 with `ZONE_DIV` 3, but the plan schema caps a zone's size at 30. Every outdoor zone failed that try at once ("plan.zones[N].size must be one of ...") and fell back to the old division. `ZONE_MAX` is 30 now and every cap reads it.
+
+**Speed.** `world_gen.compile_or_fail` caches each compiled plan by a hash of the plan, its origin zeroed, the client pair and the tries: in memory, and on disk when `CINDERS_PLAN_CACHE` names a folder. The key also holds a digest of every file the planner reads; the world and campaign layers, the tests and the tester bots stay out of it, so an edit there keeps the cache. The tries of one plan run in a pool of `CINDERS_PLAN_JOBS` processes (default up to 4) and the first clean one in order wins, so the world stays the same bytes. `sweep` reads a smaller neighbourhood, and the QA reaches stop at their goal. The example: build 4.5 min cold on 4 cores (7.5 min before), about 4 min with a warm cache. With the open acts, the floors and the last pass: build 4.7 min, `campaign_audit.py --check` 6.7 min, `world_gen_test.py` 2 min with a warm cache.
+
+**Tests.** `campaign_audit.py --check` on the example, `campaign_audit_test.py`, `world_gen_test.py` (no gate, the entries and their signs, no map fault, the fault check on a small synthetic floor), `install_world_test.py` (entries), `world_places_test.py` (`entry.<act>`), `campaign_test.lua` (open by default, the sealed rule with `sealed = true`, entries), `campaign_engine_test.lua` (the sign text, a new player passes when open).
+
+**Not done.** Rendered offline only, never walked in game. The roads between areas still run mostly straight. The cut-off statue of one crop was not found again on the renders. Decoration still follows each zone plan's density; the land between them keeps its groves and sprinkles (`SPRINKLE` 0.10, `SCATTER` 0.20), no biome kit of its own. On the Earth the sea still ends in steps against the black at the edge of the continent, and the coast has no shore pieces (water has no edge rule); the faults count walkable floors only.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 

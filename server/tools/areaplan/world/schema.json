@@ -699,7 +699,17 @@
                             "type": "boolean"
                           },
                           "plateaus": {
-                            "type": "boolean"
+                            "oneOf": [
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "enum": [
+                                  2
+                                ]
+                              }
+                            ],
+                            "description": "a plateau one floor up; 2: a second tier, two floors up (O974)"
                           },
                           "waterfalls": {
                             "type": "boolean",

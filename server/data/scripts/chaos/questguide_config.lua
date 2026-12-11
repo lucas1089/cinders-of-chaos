@@ -9,7 +9,7 @@ return {
 	-- the sources in the order they are asked; the first with a place wins:
 	--   mainquest  the open step of the main quest (O551): its `where` (a place, an NPC, the hunting mark of its monsters)
 	--   quests     the first quest goal of the map markers (O410: tales, the spell quest)
-	--   campaign   the open step of the campaign act quest (phase 2): the quest giver, the act gate on the foot path
+	--   campaign   the open step of the campaign act quest (phase 2): the quest giver, the act entry on the foot path (O974)
 	--              while the character stands in the act before, the zone of a kill / reach step, the act boss
 	order = {"campaign", "mainquest", "quests"},
 	-- the longest name sent with a target (letters, longer is cut)

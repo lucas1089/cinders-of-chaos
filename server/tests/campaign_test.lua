@@ -121,7 +121,20 @@ do
 end
 
 -- ---------------------------------------------------------------- the index
-local idx, err = K.index(deep(DATA), cfg)
+-- O974 (owner 2026-12-11): every act open by default; the sealed rules of O965 stay for `sealed = true`
+check(cfg.sealed == false, "every act open by default")
+do
+	local open = K.index(deep(DATA), cfg)
+	check(open and open.open, "the default index is open")
+	check(K.actOpen(open, open.acts[#open.acts].id, 0, false), "open: the last act enters with no act done")
+	if open.gates[1] then
+		check(K.gatePass(open, open.gates[1], 0, false), "open: an old world's gate passes")
+	end
+end
+local sealedCfg = {}
+for k, v in pairs(cfg) do sealedCfg[k] = v end
+sealedCfg.sealed = true
+local idx, err = K.index(deep(DATA), sealedCfg)
 check(idx ~= nil, "the small campaign indexes: " .. tostring(err))
 eq(#idx.acts, 3, "three acts")
 eq(#idx.zones, 4, "four zones")
@@ -209,7 +222,7 @@ do
 	d2.gates[1] = {id = "prologo_to_ato1", aid = 47110, kind = "passage", at = {40145, 40030, 7}, from = {40144, 40030, 7},
 		to = {40146, 40030, 7}, boss = "O Carniçal do Poço", from_act = "prologo", to_act = "ato1", zone = "poco",
 		next_zone = "varn"}
-	local idx2 = assert(K.index(d2, cfg))
+	local idx2 = assert(K.index(d2, sealedCfg))
 	local pass = idx2.gateByAid[47110]
 	eq(pass.kind, "passage", "the passage kind is kept")
 	eq(K.gateStep(pass, {x = 40145, y = 40030, z = 7}, {x = 40144, y = 40030, z = 7}), "passage", "entered from the act before")
@@ -379,6 +392,20 @@ do
 		check(t and t.pos.x == 40145 and t.pos.y == 40030, "guide: the act gate while still in the act before")
 		t = T(qi, a1, s1[1], {x = 40150, y = 40500, z = 7})
 		check(t and t.pos.x == 40160, "guide: the giver once past the gate")
+		-- O974: a world with no gate: the talk step points at the act's entry while in the act before
+		local de = deep(d)
+		de.gates = nil
+		de.entries = {{id = "prologo_to_ato1", act = "ato1", from_act = "prologo", at = {40147, 40031, 7},
+			sign = {40148, 40033, 7}, sign_id = 1438, text = "Ato I: nível 15-80"}}
+		local qe = assert(K.index(de, cfg))
+		eq(#qe.gates, 0, "an O974 world: no gate")
+		check(qe.entries[1] and qe.entries[1].text == "Ato I: nível 15-80" and qe.entries[1].sign.y == 40033,
+			"the act entry and its sign are read")
+		t = T(qe, qe.actById.ato1, s1[1], {x = 40110, y = 40010, z = 7})
+		check(t and t.pos.x == 40147 and t.pos.y == 40031, "guide: the act's entry while still in the act before")
+		local dbad = deep(de)
+		dbad.entries[1].act = "nowhere"
+		check(K.index(dbad, cfg) == nil, "an entry of an unknown act is refused")
 		eq(T(qi, a1, nil, {x = 1, y = 1, z = 7}), nil, "guide: no step")
 	end
 	local kinds = {}

@@ -14,6 +14,9 @@
 --             hole landing reached from above: back up beside the hole when sealed; passage entered from the act before:
 --             back to the tile before it when sealed (the way back is always open); room portal: the act gate, then the
 --             copy of the party or the least full one with room, to its start; waypoint stone: the window opens
+--   O974      owner 2026-12-11: every act is open on foot from the start; a world of O974 on has no gate, the act
+--             gates above stay for an older world and pass everyone while campaign_config.lua `sealed` is off; the
+--             sign at each act entry gets its pt-BR level band at startup
 --   watch     every watchMs the online players inside a zone's start area unlock its waypoint
 --   death     a zone boss (by name, a death event on every spawned monster of a boss name) that dies inside a copy marks
 --             the act (with quests on: the act boss bit) for the damage map's players and their party members in the
@@ -29,9 +32,9 @@
 --                     account skip only)
 --                     msg {text, ok}
 -- Assumed engine API (TFS 1.4): Tile (getGround, getItems, getItemByType, hasFlag, getHouse), Item (getActionId,
--- setActionId, setDestination of a teleport), Game.createItem, Game.getPlayers, MoveEvent stepin by aid, GlobalEvent
--- startup / interval, CreatureEvent death / login / logout / extendedopcode, EventCallback onSpawn, TalkAction,
--- Player:getParty / teleportTo / getAccountId, Party:getLeader / getMembers, Creature:getDamageMap,
+-- setActionId, setDestination of a teleport, setAttribute(ITEM_ATTRIBUTE_TEXT) of an act entry sign), Game.createItem,
+-- Game.getPlayers, MoveEvent stepin by aid, GlobalEvent startup / interval, CreatureEvent death / login / logout /
+-- extendedopcode, EventCallback onSpawn, TalkAction, Player:getParty / teleportTo / getAccountId, Party:getLeader / getMembers, Creature:getDamageMap,
 -- configManager.getString(configKeys.MAP_NAME). Lua 5.1 / LuaJIT and 5.3.
 
 if not Chaos then
@@ -660,6 +663,22 @@ local function placeStone(city)
 	return true
 end
 
+-- O974: the words of an act entry's sign (the act and its level band), set on the sign item
+function X.writeSign(g)
+	local tile = Tile(P(g.sign))
+	if not tile then
+		return false
+	end
+	for _, it in ipairs(tile:getItems() or {}) do
+		if not g.signId or it:getId() == g.signId then
+			it:setAttribute(ITEM_ATTRIBUTE_TEXT, g.text)
+			return true
+		end
+	end
+	print("[ChaosCampaign] act entry " .. tostring(g.id) .. ": no sign at " .. K.key(g.sign))
+	return false
+end
+
 function X.setup()
 	X.portals, X.stones = {}, {}
 	if not X.active() then
@@ -684,6 +703,11 @@ function X.setup()
 			else
 				print("[ChaosCampaign] gate " .. tostring(g.id) .. ": no gate tile at " .. K.key(at))
 			end
+		end
+	end
+	for _, e in ipairs(idx.entries) do
+		if e.sign and X.writeSign(e) then
+			n.signs = (n.signs or 0) + 1
 		end
 	end
 	for _, city in ipairs(idx.cities) do
