@@ -59,8 +59,9 @@ DENSITY_LOW = 3.2             # monsters a 100 walkable tiles off the camp under
 DENSITY_PASSES = 3            # at most this many growth passes
 DENSITY_GOAL = 3.9            # audit_hunts.py SPARSE 3.0, PACKED 6.0) to about this
 STEP_CEILING = 1.9            # a zone's monsters below this x the level of the zone before (the danger step is 2.0)
-ZONE_DIV, ZONE_MAX = 3, 44    # a hunt zone of a campaign zone: a third of its box each way, at most 44 (phase 2: a quarter
-                              # read as thin blobs in a big box)
+ZONE_DIV, ZONE_MAX = 3, 30    # a hunt zone of a campaign zone: a third of its box each way, at most 30 (phase 2: a quarter
+                              # read as thin blobs in a big box). O974: 30 is the plan schema's largest zone; the 44 of
+                              # phase 2 failed the schema on every zone, so each fell back to a quarter unseen
 DENSE_BIOMES = ('swamp', 'lava', 'sky', 'hell')   # biomes dressed dense (area_plan_decor.py DECOR 1.5)
 DUNGEON_FRAME = 2             # tiles of earth a dungeon zone keeps behind its walls on the surface (phase 2)
 ARENA_KIT = {'earth': ('marble_pillar', 'coal_basin'), 'sky': ('broken_pillars', 'big_coal_basin'),
@@ -262,7 +263,7 @@ def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, th
     two far corners when it is large), the boss room at the far end; deeper floors in the middle by stairs"""
     W, H = cz['size']
     F = cz.get('floors', 1)
-    zw, zh = max(9, min(ZONE_MAX if div == ZONE_DIV else 40, W // div)), max(8, min(ZONE_MAX if div == ZONE_DIV else 40, H // div))
+    zw, zh = max(9, min(ZONE_MAX, W // div)), max(8, min(ZONE_MAX, H // div))
     zones = [dict(id='camp', floor=1, shape='room', size='small', place=WG.PLACE[entry], role='camp', pz=True)]
     paths, conns, spawns, bl = [], [], [], []
     boss = cz.get('boss')
@@ -286,19 +287,19 @@ def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, th
     free = [d for d in 'nsew' if d not in (entry, exit_)]
     bside = free[0] if free else 'n'
     # the boss room goes on the deepest floor when a side room there holds the arena (ARENA_MIN), else on floor 1
-    bsz_, _bat = side_room(bside, min(40, zw + 4), min(40, zh + 4))
+    bsz_, _bat = side_room(bside, min(ZONE_MAX, zw + 4), min(ZONE_MAX, zh + 4))
     boss_deep = bool(boss) and F >= 2 and bsz_[0] >= ARENA_MIN[0] and bsz_[1] >= ARENA_MIN[1]
     for d in [d for d in 'nesw' if d != entry]:
         if d == exit_ and boss and not boss_deep:
             zones.append(dict(id='boss', floor=1, shape='room' if kind == 'dungeon' else 'arena',
-                              size=[min(40, max(ARENA_MIN[0], zw + 4)), min(40, max(ARENA_MIN[1], zh + 4))],
+                              size=[min(ZONE_MAX, max(ARENA_MIN[0], zw + 4)), min(ZONE_MAX, max(ARENA_MIN[1], zh + 4))],
                               place=WG.PLACE[d], role='boss'))
             paths.append({'from': 'camp', 'to': 'boss', 'width': 3})
         else:
             zones.append(dict(id='f1_' + d, floor=1, size=[zw, zh], place=WG.PLACE[d], ragged=True))
             paths.append({'from': 'camp', 'to': 'f1_' + d, 'width': 3})
     if F >= 2 or cz.get('ruins') or (W >= 90 and H >= 90):
-        cw_, ch_ = (min(40, W // 3), min(40, H // 3)) if cz.get('ruins') else (
+        cw_, ch_ = (min(ZONE_MAX, W // 3), min(ZONE_MAX, H // 3)) if cz.get('ruins') else (
             (zw, zh) if div != ZONE_DIV else (max(9, zw * 2 // 3), max(8, zh * 2 // 3)))
         zones.append(dict(id='f1_c', floor=1, size=[cw_, ch_], place='center', ragged=True,
                           shape='room' if cz.get('ruins') else None))
@@ -317,7 +318,7 @@ def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, th
             src = 'f1_' + exit_ if not (boss and not boss_deep) else ('f1_' + other if other != entry else 'camp')
             paths.append({'from': src, 'to': zid, 'width': 3})
     for k in range(2, F + 1):
-        dw, dh = max(10, min(40, aw // 3)), max(10, min(40, ah // 3))   # the middle third: side rooms keep 3 tiles off
+        dw, dh = max(10, min(ZONE_MAX, aw // 3)), max(10, min(ZONE_MAX, ah // 3))   # the middle third: side rooms keep 3 tiles off
         zones.append(dict(id='deep_%d' % k, floor=k, size=[dw, dh], at=[cx - dw // 2, cy - dh // 2], ragged=True))
         conns.append({'type': 'stairs', 'from': 'f1_c' if k == 2 else 'deep_%d' % (k - 1), 'to': 'deep_%d' % k})
         # a wing off the middle on a free side: one middle room alone is a boxy, mirrored floor
@@ -327,7 +328,7 @@ def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, th
         zones.append(dict(id=wing, floor=k, size=sz, at=at, ragged=True))
         paths.append({'from': 'deep_%d' % k, 'to': wing, 'width': 3})
     if boss_deep:
-        sz, at = side_room(bside, min(40, zw + 4), min(40, zh + 4))
+        sz, at = side_room(bside, min(ZONE_MAX, zw + 4), min(ZONE_MAX, zh + 4))
         zones.append(dict(id='boss', floor=F, shape='room' if kind == 'dungeon' else 'arena', size=sz, at=at, role='boss'))
         paths.append({'from': 'deep_%d' % F, 'to': 'boss', 'width': 3})
     hunt_zones = [z_['id'] for z_ in zones if z_['id'] not in ('camp', 'boss')]
@@ -613,6 +614,13 @@ def link_area_plan(key, name, box, z_from, z_to, biome, seed, band):
     return plan
 
 
+def gate_text(act_a, act_b, last_zone):
+    """the pt-BR words on the sign before a passage gate (O974): where it leads and the act it waits for"""
+    boss = (last_zone.get('boss') or {}).get('name')
+    need = ('%s for derrotado (%s)' % (boss, last_zone['name'])) if boss else ('%s for concluído' % act_a['name'])
+    return 'Passagem para: %s. Abre quando %s.' % (act_b['name'], need)
+
+
 LINK_NAMES = {'up': ('A Grande Escadaria', 'the great stair up'), 'down': ('A Descida', 'the descent'),
               'pass': ('O Passo', 'the pass')}
 
@@ -720,8 +728,10 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                                      WG.sub_seed(spec['_seed'], city['id'] + ':city'), min(houses, CORE_HOUSES), shops)
             cplan, cres = WG.compile_or_fail(plan, client_pair, log)
             _g, relay = WCN.open_rim(cres, z0, WG.sub_seed(spec['_seed'], cplan['id']), client_pair)
+            _g, cleared, relay2 = WCN.organic_outline(cres, z0, boxes[city['id']], WG.sub_seed(spec['_seed'], cplan['id']),
+                                                      client_pair)
             add_area(dict(id=cplan['id'], key=city['id'], kind='city', cont=ci, act=act['id'], res=cres, plan=cplan,
-                          relay=relay))
+                          relay=relay | relay2, cleared=cleared))
             tp = cres['zrect']['tproom']
             landing = ((tp[0] + tp[2]) // 2, (tp[1] + tp[3]) // 2, tp[4])
             if landing not in cres['walk']:
@@ -735,8 +745,9 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 dplan['exit'] = dict(zone='plaza', to=dict(x=landing[0], y=landing[1], z=landing[2]))
                 dplan, dres = WG.compile_or_fail(dplan, client_pair, log)
                 _g, relay = WCN.open_rim(dres, z0, WG.sub_seed(spec['_seed'], did), client_pair)
+                _g, cleared, relay2 = WCN.organic_outline(dres, z0, boxes[did], WG.sub_seed(spec['_seed'], did), client_pair)
                 add_area(dict(id=did, key=did, kind='district', cont=ci, act=act['id'], res=dres, plan=dplan,
-                              relay=relay))
+                              relay=relay | relay2, cleared=cleared))
                 crec['districts'].append(dict(id=did, arrival=list(dres['arrival'])))
             rec['cities'].append(crec)
         # ---- the zones, in order
@@ -802,11 +813,13 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                     break
             polish = dict(look=look_polish(plan, res), arena=arena_polish(res, cont['theme']) if boss_m else 0,
                           embers=embers(res, cont['theme'], WG.sub_seed(spec['_seed'], cz['id'] + ':embers')))
-            relay = set()
+            relay, cleared = set(), set()
             if kind != 'dungeon':
                 _g, relay = WCN.open_rim(res, z0, WG.sub_seed(spec['_seed'], cz['id']), client_pair)
+                _g, cleared, relay2 = WCN.organic_outline(res, z0, box, WG.sub_seed(spec['_seed'], cz['id']), client_pair)
+                relay |= relay2
             add_area(dict(id=plan['id'], key=cz['id'], kind='zone', cont=ci, act=act['id'], res=res, plan=plan,
-                          relay=relay))
+                          relay=relay, cleared=cleared))
             bossrec = None
             if boss:
                 r = res['zrect'].get('boss')
@@ -877,12 +890,13 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         step(ci, nconts, 'land', 1, 1, rec['id'])
         stats = WCN.lay_land(grid, tiles, owner, walk, areas, ga, act_index, rec['theme'], spec['_seed'], cfg,
                              land_ai, lambda a: a['kind'] == 'zone' and not dungeon(a),
-                             WCN.bridges_of(lay, ci, act_index), soft)
+                             WCN.bridges_of(lay, ci, act_index), soft, client_pair=client_pair,
+                             no_grove=set().union(*[a.get('cleared') or set() for a in areas]))
         rec['land'] = stats
         land += stats['land']
         city = next(a for a in areas if a['id'] == rec['cities'][0]['area'])
         rec['land_ground'] = city['res']['manifest']['frame']['ground']
-    surf = WG.Surface(tiles, walk, areas, client_pair)
+    surf = WG.Surface(tiles, walk, areas, client_pair, stock=True)
     # ================================================================================== ways in, gates, roads
     width = 3
     nodes = {}          # (grid, act index) -> [land tiles the roads join]
@@ -946,7 +960,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         nxt = act_by_id[b]['zones'][0]['id']
         near = WG.box_center(boxes[last])
         gp = WCN.gate_passage(tiles, walk, owner, grid, act_index[a], act_index[b], near, conts[ca]['theme'],
-                              land_ai[act_index[a]], land_ai.get(act_index[b]))
+                              land_ai[act_index[a]], land_ai.get(act_index[b]), client_pair=client_pair)
         if gp is None:
             E('gate %s -> %s: no passage across the ridge' % (a, b))
             continue
@@ -956,7 +970,11 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         gates.append(dict(id='%s_to_%s' % (a, b), kind='passage', aid=aid, at=list(gp['at']), to=list(gp['to']),
                           **{'from': list(gp['frm'])}, from_act=a, to_act=b, zone=last, next_zone=nxt,
                           boss=act_by_id[a]['zones'][-1].get('boss'), cont=conts[ca]['id'],
-                          tiles=[list(t) for t in gp['tiles']]))
+                          tiles=[list(t) for t in gp['tiles']], arch=gp['arch'],
+                          sign=list(gp['sign']) if gp['sign'] else None, sign_id=WCN.GATE_SIGN if gp['sign'] else None,
+                          text=gate_text(act_by_id[a], act_by_id[b], zrec[last])))
+        if gp['sign'] is None:
+            W('gate %s -> %s: no tile for its sign' % (a, b))
         nodes.setdefault((ca, act_index[a]), []).append(gp['way'][0])
         nodes.setdefault((ca, act_index[b]), []).append(gp['way'][-1])
     for (ci, a_idx), ns in sorted(nodes.items()):
@@ -975,6 +993,19 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             for k in sorted(ar.get('relay') or ()):
                 if k in tiles:
                     surf.lay(k)
+        # O974: where an area's own ground meets the land the area's tile takes the land's border pieces too (the land
+        # tile took the area's above): the seam has an edge both ways
+        lands = set(land_ai.values())
+        seam = set()
+        for k, ai in owner.items():
+            if ai in lands and k in walk:
+                for dx, dy in C.D8:
+                    q = (k[0] + dx, k[1] + dy, k[2])
+                    oq = owner.get(q)
+                    if oq is not None and oq not in lands and q in walk and areas[oq]['kind'] in ('zone', 'city', 'district'):
+                        seam.add(q)
+        for k in sorted(seam):
+            surf.lay(k)
         left = surf.sweep(client_pair, everywhere=True)
         if left:
             W('%d orphan border piece(s) left round the ways in' % left)
@@ -1049,7 +1080,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     import area_plan_decor as D
     groups = D.kits()['groups']
     for th, (blk, _spr) in WCN.LAND_KIT.items():
-        blockers[th] = [i for g_ in blk if g_ in groups for i in groups[g_]['ids']]
+        blockers[th] = [i for g_ in blk if g_ in groups for i in groups[g_]['ids'] if i not in WCN.STAIR_LIKE]
     land_set = set(land_ai.values())
 
     def close_off(starts, edges_, among):
@@ -1280,7 +1311,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         rec['chain'] = []
         for k in range(len(rec['zones']) - 1):
             a, b = rec['zones'][k], rec['zones'][k + 1]
-            fd = C.tile_reach(walk, tuple(a['start']), (), foot)
+            fd = C.tile_reach(walk, tuple(a['start']), (), foot, goal=tuple(b['start']))
             okk = tuple(b['start']) in fd
             rec['chain'].append(dict(zones=[a['id'], b['id']], on_foot=okk))
             if not okk:
@@ -1300,8 +1331,8 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                         E('copy %s: %d tile(s) outside its block reached on foot' % (cp['area'], len(leak)))
     # the whole road on foot: the first zone to the last boss, every gate open; each gate closes its way
     first_z, last_z = zones_out[0], zones_out[-1]
-    fd0 = C.tile_reach(walk, tuple(first_z['start']), (), foot)
     end = tuple(last_z['boss']['at']) if last_z.get('boss') and last_z['boss'].get('at') else tuple(last_z['start'])
+    fd0 = C.tile_reach(walk, tuple(first_z['start']), (), foot, goal=end)
     on_foot = end in fd0
     if not on_foot:
         E('the last boss %s is not reached on foot from %s' % (end, first_z['id']))
@@ -1310,7 +1341,8 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         prev_z = zrec[g['zone']]
         nz = zrec[g['next_zone']]
         w2 = walk - {tuple(g['at'])}
-        fd = C.tile_reach(w2, tuple(prev_z['start']), (), [e for e in foot if e[0] != tuple(g['at'])])
+        fd = C.tile_reach(w2, tuple(prev_z['start']), (), [e for e in foot if e[0] != tuple(g['at'])],
+                          goal=tuple(nz['start']))
         ok_ = tuple(nz['start']) not in fd
         g['seals'] = ok_
         sealed.append(ok_)

@@ -44388,7 +44388,29 @@ Owner 2026-12-11: one big map where every hunt meets on foot, by doors, holes or
 
 **Tests.** `world_gen_test.py` section 8 (passages, the descent, land, no travel), `campaign_audit.py --check` on the example, `campaign_test.lua` (passage gates), `campaign_engine_test.lua`.
 
-**Not done.** The land still follows the boxes: straight runs show at their edges and the overview reads as boxes on a wide rim. A dungeon's hill is a flat rock square. The gate posts are plain stone pillars. Zone grounds and land grounds meet on a plain border. Rendered offline only, never walked in game.
+**Not done.** Rendered offline only, never walked in game. The organic outlines, the hill, the gate and the borders between zone and land came with O974 (next section).
+
+## Campaign organic outlines (O974) (`tools/world_continent.py`, `tools/world_campaign.py`, `tools/world_gen.py`, `campaign.lua`)
+
+Owner 2026-12-11: the campaign maps bigger, less square, more open, fewer corridors. O972 made each continent one land; O974 takes the boxes out of its look.
+
+**Outlines.** `organic_outline` cuts each outdoor zone, the city and its districts back from their box by a noise depth of 2-13 tiles (`OUTLINE_DEEP`), never nearer than 3 tiles to a walkable tile of the plan (`OUTLINE_KEEP`). What it cuts becomes land. The land is grown by an exact distance transform (`edt`) with a warped reach of 14-30 tiles (`OPEN_REACH`), closed round and given a round coast. Pockets the cuts leave closed inside the land are filled (`enclosed`), so no black hole stays between a zone and its land.
+
+**Dungeon hill.** The rock square round a dungeon entrance is a hill now: rock 3-9 tiles round the dungeon's tiles, the reach wandering by noise (`HILL`). From client pair 83 our cliff pieces face its south and east edges.
+
+**Gates.** A passage gate prefers a north-south crossing. Its posts are the theme's pillars (`GATE_POSTS`: limestone on Earth, marble in the Sky, skulls in Hell). On a north-south crossing an arch stands over the gate (`GATE_ARCH`, behind the pair gates of its art). A street sign stands before the gate on the act's side (`GATE_SIGN` 1438), on the ridge rock, else on the land within 4 tiles of the way. `campaign.lua` writes its pt-BR text at startup: "Passagem para: ATO. Abre quando ATO for derrotado (CHEFE)." No grove tree stands within 4 tiles of either end (`GATE_CLEAR`).
+
+**Borders.** The `Surface` now knows the stock grounds of the area planner (`stock=True`: grass, snow, ice, dirt and their pieces). A seam pass borders every zone tile that meets the land. Grove blockers and gate posts never use the pieces that read as stairs (`STAIR_LIKE` 1514, 3766, 3792).
+
+**Roads.** A road may cross a grove tile at cost 8, and the road clears it. Before, a gate end or a road node inside a grove pocket cut part of an act's land off.
+
+**The compile failure.** The real cause: `zone_plan` asked zone sizes up to 40 with `ZONE_DIV` 3, but the plan schema caps a zone's size at 30. Every outdoor zone failed that try at once ("plan.zones[N].size must be one of ...") and fell back to the old division. `ZONE_MAX` is 30 now and every cap reads it.
+
+**Speed.** `world_gen.compile_or_fail` caches each compiled plan by a hash of the plan, its origin zeroed, the client pair and the tries: in memory, and on disk when `CINDERS_PLAN_CACHE` names a folder. The key also holds a digest of every file the planner reads; the world and campaign layers, the tests and the tester bots stay out of it, so an edit there keeps the cache. The tries of one plan run in a pool of `CINDERS_PLAN_JOBS` processes (default up to 4) and the first clean one in order wins, so the world stays the same bytes. `sweep` reads a smaller neighbourhood, and the QA reaches stop at their goal. The example: build 4.5 min cold on 4 cores (7.5 min before), about 4 min with a warm cache.
+
+**Tests.** `campaign_audit.py --check` on the example, `campaign_audit_test.py`, `world_gen_test.py`, `install_world_test.py`, `campaign_test.lua`, `campaign_engine_test.lua` (the sign text).
+
+**Not done.** Rendered offline only, never walked in game. The roads between areas still run mostly straight.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 

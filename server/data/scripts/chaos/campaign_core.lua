@@ -10,7 +10,8 @@
 --              copies = {{copy, area, dx, dy, box = {x1, y1, x2, y2}, start = {x, y, z}, cap}}}}   in play order
 --   gates  = {{id, aid, kind = "hole" | "portal" | "passage", at = {x, y, z}, to = {x, y, z}, from = {x, y, z}, boss,
 --              from_act, to_act, zone}}   (passage, O972: a tile of the foot path across the ridge between two acts;
---              from is the tile before it on the side of the act before, to the tile after it)
+--              from is the tile before it on the side of the act before, to the tile after it;
+--              O974: sign = {x, y, z}, sign_id, text: the sign before a passage and its pt-BR words)
 --   cities = {{id, name, act, cont, temple = {x, y, z}, serves = {act id}, waypoint = {x, y, z} or nil,
 --              tp_portals = {{at = {x, y, z}, target = area id, kind = "zone" | ...}}}}
 -- Positions are {x, y, z} lists in the data; the core turns them into {x =, y =, z =}.
@@ -161,6 +162,10 @@ function K.index(data, cfg)
 		local kind = (g.kind == "portal" or g.kind == "passage") and g.kind or "hole"
 		local gate = {id = g.id, aid = aid, kind = kind, at = K.pos(g.at), to = K.pos(g.to), from = K.pos(g["from"]),
 			boss = g.boss, from_act = g.from_act, to_act = g.to_act, zone = g.zone}
+		-- O974: the sign before a passage gate and its words (campaign.lua writes them on the sign at startup)
+		if K.pos(g.sign) and type(g.text) == "string" and g.text ~= "" then
+			gate.sign, gate.signId, gate.text = K.pos(g.sign), tonumber(g.sign_id), g.text
+		end
 		if not (gate.at and gate.to) or (kind == "passage" and not gate.from) then
 			return nil, "gate " .. tostring(g.id) .. ": no position"
 		end
