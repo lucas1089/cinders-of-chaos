@@ -18,6 +18,8 @@
 --               split total share; nobody in it: everyone takes missShare), los (a room-wide blast after hideMs; hide
 --               behind a pillar); every = ms between two, below = from this health fraction on
 --   softEnrage  from `at` seconds on the boss hits +perMin per minute harder, at most maxMult
+--   phases      (O966) fight phases at health fractions: {{at, element, text, hit, fallback}, ...}; phase i + 1 from phases[i].at
+--               on, its element for the share hits; a telegraph or timed mechanic with phases = {n, ...} runs only in those
 --   debuff      stacks on the boss's target with each hit (at most one per everyMs): +perStack damage taken from the
 --               boss each, one falls off per decayMs
 --   ref         the balance reference (G.balance): health, heal per second, dps, uptime, players, limit (seconds);
@@ -433,6 +435,148 @@ local CFG = {
 					hit = "big_meteor_fire_7", fallback = "CONST_ME_FIREAREA", tip = "It follows you, then stops: walk out."}
 			},
 			ref = {health = 1700000, dps = 2600, uptime = 1, players = 1, solo = true}
+		},
+
+		-- ================================================================ the act bosses of the campaign (open world, solo; O966)
+		-- one player at the top of the zone's band (the file's <level min max>), 150 s for the median class at 85% uptime: ref
+		-- health = the file health x the engine's level factor (1 + 0.0074 x level), dps = tools/boss_length_model.py one_target(level)
+		-- of today, held by its CAMPAIGN_BOSSES check (server/README.md "Act bosses of the campaign (O966)")
+		["o carniçal do poço"] = {
+			label = "O Carniçal", size = 1, element = "death", difficulty = 0.1, every = 11000,
+			fair = {refLevel = 15},
+			telegraphs = {
+				{key = "bile_spew", label = "Bile Spew", kind = "line", halfWidth = 0, length = 6, share = 0.3,
+					hit = "venom_splash", fallback = "CONST_ME_GREEN_RINGS", tip = "A jet of bile towards you: step to its side."},
+				{key = "well_stones", label = "Well Stones", kind = "puddles", count = 2, onPlayers = 1, radius = 1, share = 0.3,
+					hit = "earth_spikes", fallback = "CONST_ME_STONES", tip = "It shakes the well: stones fall on you and beside you, step off."}
+			},
+			debuff = {key = "grave_rot", label = "Grave Rot", perStack = 0.03, max = 5, everyMs = 2500, decayMs = 6000,
+				tip = "Its bites stack Grave Rot (+3% damage taken each): step away now and then."},
+			ref = {health = 5669, heal = 0, dps = 44, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		["grael"] = {
+			label = "Grael", size = 1, element = "physical", difficulty = 0.15, every = 10000,
+			fair = {refLevel = 80},
+			telegraphs = {
+				{key = "tithe_cleave", label = "Tithe Cleave", kind = "cone", length = 5, spread = 2, share = 0.35,
+					hit = "blunt_smash", fallback = "CONST_ME_GROUNDSHAKER", tip = "A cleave towards you: step to his side."},
+				{key = "coin_rain", label = "Coin Rain", kind = "puddles", count = 3, onPlayers = 1, radius = 1, share = 0.3,
+					hit = "earth_spikes", fallback = "CONST_ME_STONES", tip = "Weighed coins fall on you and around: step off."}
+			},
+			adds = {
+				{at = 0.5, mode = "shield", reduce = 0.6, type = WARD, name = "Tithe Coffer", count = 2, health = 2400,
+					healthPerExtra = 0, text = "%s guards the tithe: break the 2 Tithe Coffers!", doneText = "The coffers burst!",
+					tip = "At 50% he takes 60% less damage until the 2 Tithe Coffers die (about 10 s each alone)."}
+			},
+			ref = {health = 30659, heal = 0, dps = 240, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		["velkara"] = {
+			label = "Velkara", size = 1, element = "death", difficulty = 0.15, every = 10000,
+			fair = {refLevel = 180},
+			telegraphs = {
+				{key = "profane_cross", label = "Profane Cross", kind = "cross", halfWidth = 1, share = 0.35, hit = "shadow_eruption",
+					fallback = "CONST_ME_MORTAREA", tip = "Beams of death through her: stand on a diagonal."},
+				{key = "censer_ring", label = "Censer Ring", kind = "ring", inner = 2, outer = 5, share = 0.35, hit = "shadow_hit",
+					fallback = "CONST_ME_MORTAREA", tip = "Her censer swings a ring: hug her or run out past it."}
+			},
+			timed = {
+				{key = "last_rites", label = "Last Rites", kind = "soak", radius = 2, total = 0.5, min = 1, missShare = 0.4,
+					every = 45000, below = 0.8, hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA",
+					text = "%s reads the Last Rites! Stand in the circle!",
+					tip = "Stand in the circle: alone you take half your health; nobody in it: 40%."}
+			},
+			ref = {health = 75488, heal = 0, dps = 592, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		["ithrael"] = {
+			label = "Ithrael", size = 2, element = "holy", difficulty = 0.2, every = 10000,
+			fair = {refLevel = 240},
+			telegraphs = {
+				{key = "falling_feathers", label = "Falling Feathers", kind = "puddles", count = 4, onPlayers = 1, radius = 1,
+					share = 0.3, hit = "holy_hit", fallback = "CONST_ME_HOLYAREA", tip = "Burning feathers land on you and around: step off."},
+				{key = "fallen_judgement", label = "Fallen Judgement", kind = "follow", radius = 2, followMs = 1500, share = 0.35,
+					hit = "big_meteor_fire_7", fallback = "CONST_ME_FIREAREA", tip = "It follows you, then stops: walk out."}
+			},
+			timed = {
+				{key = "seraph_pyre", label = "Seraph's Pyre", kind = "channel", channelMs = 9000, every = 60000, below = 0.7,
+					totemType = WARD, totemName = "Pyre Censer", totemHealth = 3500, totemPerExtra = 1.0, share = 0.5,
+					hit = "big_nova_fire_9", fallback = "CONST_ME_FIREAREA",
+					text = "%s lights the Seraph's Pyre! Destroy the Pyre Censer!",
+					tip = "A Pyre Censer rises while he burns: kill it (about 5 s alone) before the cast ends."}
+			},
+			ref = {health = 99914, heal = 0, dps = 784, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		["malchior"] = {
+			label = "Malchior", size = 2, element = "physical", difficulty = 0.2, every = 10000,
+			fair = {refLevel = 300},
+			telegraphs = {
+				{key = "legion_charge", label = "Legion Charge", kind = "line", halfWidth = 1, length = 10, share = 0.4,
+					hit = "big_shock_blood_9", fallback = "CONST_ME_GROUNDSHAKER", tip = "He charges a three-wide line towards you: sidestep."},
+				{key = "spear_volley", label = "Spear Volley", kind = "lines", count = 3, share = 0.35,
+					hit = "earth_spikes", fallback = "CONST_ME_STONES", tip = "Spears fly along three lines: stand between them."}
+			},
+			adds = {
+				{at = 0.5, mode = "empower", perAdd = 0.12, type = WARD, name = "War Banner", count = 3, health = 5000,
+					healthPerExtra = 0, text = "%s plants 3 War Banners: tear them down!", doneText = "The banners fall!",
+					tip = "At 50% he hits 12% harder for each living War Banner (about 5 s each alone)."}
+			},
+			softEnrage = {at = 240, perMin = 0.08, maxMult = 1.5, text = "%s calls the Legion: every minute he hits harder!"},
+			ref = {health = 126776, heal = 0, dps = 994, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		["thraxas"] = {
+			label = "Thraxas", size = 2, element = "fire", difficulty = 0.2, every = 9500,
+			fair = {refLevel = 365},
+			telegraphs = {
+				{key = "forge_breath", label = "Forge Breath", kind = "cone", length = 6, spread = 3, share = 0.4,
+					hit = "fire_explosion", fallback = "CONST_ME_FIREAREA", tip = "A cone of forge fire towards you: step to his side."},
+				{key = "slag_rain", label = "Slag Rain", kind = "puddles", count = 4, onPlayers = 1, radius = 1, share = 0.3,
+					hit = "meteor_strike", fallback = "CONST_ME_FIREAREA", tip = "Molten slag lands on you and around: step off."}
+			},
+			timed = {
+				{key = "hellforge", label = "Hellforge", kind = "channel", channelMs = 9000, every = 60000, below = 0.7,
+					totemType = WARD, totemName = "Hellforge Anvil", totemHealth = 5500, totemPerExtra = 1.0, share = 0.5,
+					hit = "big_nova_fire_9", fallback = "CONST_ME_FIREAREA",
+					text = "%s fires the Hellforge! Destroy the Hellforge Anvil!",
+					tip = "A Hellforge Anvil rises while he forges: kill it (about 4 s alone) before the cast ends."}
+			},
+			debuff = {key = "molten_brand", label = "Molten Brand", perStack = 0.04, max = 6, everyMs = 2500, decayMs = 6000,
+				tip = "His hammer stacks Molten Brand (+4% damage taken each): step away now and then."},
+			ref = {health = 161993, heal = 0, dps = 1271, uptime = 0.85, players = 1, limit = 900, solo = true}
+		},
+		-- the final boss: three phases (G.update `phases`): fire, from 66% holy, from 33% void (death); each mechanic names its phases
+		["caelith"] = {
+			label = "Caelith", size = 2, element = "fire", difficulty = 0.25, every = 9500,
+			fair = {refLevel = 400},
+			phases = {
+				{at = 0.66, element = "holy", hit = "holy_hit", fallback = "CONST_ME_HOLYAREA",
+					text = "%s burns white: the flame turns holy!"},
+				{at = 0.33, element = "death", hit = "big_rift_void_7", fallback = "CONST_ME_MORTAREA",
+					text = "%s loses its face: the flame turns to void!"}
+			},
+			telegraphs = {
+				{key = "flame_cone", label = "Bearer's Flame", kind = "cone", length = 6, spread = 3, share = 0.4, phases = {1},
+					hit = "fire_explosion", fallback = "CONST_ME_FIREAREA", tip = "Phase 1: a cone of fire towards you: step to its side."},
+				{key = "cinder_fall", label = "Cinder Fall", kind = "puddles", count = 4, onPlayers = 1, radius = 1, share = 0.3,
+					phases = {1}, hit = "meteor_strike", fallback = "CONST_ME_FIREAREA",
+					tip = "Phase 1: burning cinders on you and around: step off."},
+				{key = "white_cross", label = "White Cross", kind = "cross", halfWidth = 1, share = 0.4, phases = {2},
+					hit = "holy_hit", fallback = "CONST_ME_HOLYAREA", tip = "Phase 2: beams of light through it: stand on a diagonal."},
+				{key = "faceless_gaze", label = "Faceless Gaze", kind = "follow", radius = 2, followMs = 1500, share = 0.35,
+					phases = {2}, hit = "big_lightning_burst_7", fallback = "CONST_ME_HOLYAREA",
+					tip = "Phase 2: it follows you, then stops: walk out."},
+				{key = "void_ring", label = "Void Ring", kind = "ring", inner = 2, outer = 6, share = 0.4, phases = {3},
+					hit = "big_nova_void_7", fallback = "CONST_ME_MORTAREA", tip = "Phase 3: a ring of void: hug it or run out past it."},
+				{key = "void_rays", label = "Void Rays", kind = "lines", count = 3, share = 0.35,
+					phases = {3}, hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA",
+					tip = "Phase 3: rays of void along three lines: stand between them."}
+			},
+			timed = {
+				{key = "faceless_rite", label = "Faceless Rite", kind = "channel", channelMs = 9000, every = 45000, phases = {3},
+					totemType = WARD, totemName = "Faceless Idol", totemHealth = 6500, totemPerExtra = 1.0, share = 0.55,
+					hit = "big_rift_void_7", fallback = "CONST_ME_MORTAREA",
+					text = "%s begins the Faceless Rite! Destroy the Faceless Idol!",
+					tip = "Phase 3: a Faceless Idol rises while it chants: kill it (about 5 s alone) before the cast ends."}
+			},
+			ref = {health = 181636, heal = 0, dps = 1425, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 
 		-- ================================================================ hunting monsters (open world, level 1900-2000)

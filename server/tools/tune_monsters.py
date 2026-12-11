@@ -273,6 +273,18 @@ for _f, _L, _dspeed in BANANA_BAND:
     _row['level'] = (_L - 20, _L + 20)
 
 
+# O966: the seven act bosses of the campaign world (server/README.md "Act bosses of the campaign (O966)"). One level each, the top
+# of its zone band, so the engine's level factors (src-patch 0082: health x (1 + 0.0074 L), damage x (1 + 0.0015 L)) are exact. The
+# health is the file value of tools/boss_length_model.py CAMPAIGN_BOSSES (150 s for the median class alone at that level, 0.85 of the
+# time on the boss); the experience is the file health; the strongest hit (file value) stays inside the hunt hits of the level.
+# Columns: file, level, file health, speed, strongest hit.
+CAMPAIGN_BAND = [('o_carnical_do_poco', 15, 5102, 200, 80), ('grael', 80, 19258, 140, 490), ('velkara', 180, 32371, 95, 630),
+                 ('ithrael', 240, 35992, 80, 740), ('malchior', 300, 39371, 70, 900), ('thraxas', 365, 43770, 62, 1030),
+                 ('caelith', 400, 45868, 60, 1130)]
+for _f, _L, _hp, _sp, _hit in CAMPAIGN_BAND:
+    TUNING['campaign_bosses/' + _f + '.xml'] = dict(health=_hp, experience=_hp, speed=_sp, level=(_L, _L), hit=_hit)
+
+
 def pack30_targets(L):
     """a hunting monster under level 650 on the pack 30 template: the Cunning Hyaena (650: health 12,600, experience 4,300,
     strongest hit 820) scaled by L / 650 (health and hit x L/650, experience x (L/650)^2), as the ten pack 30 monsters above"""

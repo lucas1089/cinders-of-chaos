@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Grael, o Coletor de Dízimos (O966): the boss of act I, in the Fortaleza do Dízimo (zone level 55-80): the armoured tithe collector of the fortress, who weighs every soul in coin. Spawned by the campaign world (tools/world_campaign.py) in the zone's boss room. Health and level: tools/boss_length_model.py CAMPAIGN_BOSSES (150 s for the median class alone at level 80); the telegraphed mechanics are boss_mechanics_config.lua; the look is a stand-in (server/data/monster/monster_campaign_looks.csv, server/README.md "Act bosses of the campaign (O966)"). -->
+<monster name="Grael" nameDescription="Grael, o Coletor de Dízimos" race="blood" experience="19258" speed="140" manacost="0">
+	<health now="19258" max="19258"/>
+	<look type="1497" corpse="6068"/>
+	<level min="80" max="80"/>
+	<targetchange interval="5000" chance="10"/>
+	<flags>
+		<flag isboss="1"/>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="1"/>
+		<flag canwalkonfire="1"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-240" max="-490"/>
+		<attack name="physical" interval="2000" chance="20" length="5" spread="3" min="-260" max="-440">
+			<attribute key="areaEffect" value="redspark"/>
+		</attack>
+		<attack name="physical" interval="2000" chance="15" range="7" target="1" min="-220" max="-370">
+			<attribute key="shootEffect" value="largerock"/>
+			<attribute key="areaEffect" value="redspark"/>
+		</attack>
+	</attacks>
+	<defenses armor="13" defense="13"/>
+	<elements>
+		<element physicalPercent="30"/>
+		<element earthPercent="20"/>
+		<element energyPercent="-15"/>
+		<element deathPercent="10"/>
+		<element holyPercent="10"/>
+		<element firePercent="10"/>
+		<element icePercent="10"/>
+	</elements>
+	<immunities>
+		<immunity paralyze="1"/>
+		<immunity invisible="1"/>
+		<immunity outfit="1"/>
+		<immunity drunk="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="The tithe is due." yell="1"/>
+		<voice sentence="Every soul has its price." yell="1"/>
+	</voices>
+	<loot>
+		<item id="2152" countmax="35" chance="100000"/><!-- platinum coin -->
+		<item id="2160" countmax="1" chance="100000"/><!-- crystal coin -->
+		<item id="7588" countmax="3" chance="30000"/><!-- strong health potion -->
+		<item id="7589" countmax="3" chance="30000"/><!-- strong mana potion -->
+		<item id="29851" chance="30000"/><!-- Orb of Awakening -->
+		<item id="2473" chance="3000"/><!-- viking helmet -->
+		<item id="2511" chance="3000"/><!-- brass shield -->
+	</loot>
+</monster>

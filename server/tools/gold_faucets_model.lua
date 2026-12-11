@@ -276,6 +276,38 @@ function M.worldboss()
 	end
 end
 
+-- ------------------------------------------------------------------ the act bosses of the campaign (O966)
+local COIN_VALUE = {[2148] = 1, [2152] = 100, [2160] = 10000}
+
+-- the mean coin gold of a monster file's loot: chance / 100000 x the mean count (1..countmax, the engine's roll) x the coin's value
+function M.fileCoins(path)
+	local f = io.open(path, "r")
+	if not f then
+		return nil
+	end
+	local text = f:read("*a")
+	f:close()
+	local gold = 0
+	for attrs in text:gmatch("<item%s([^>]-)/>") do
+		local id = tonumber(attrs:match('id="(%d+)"'))
+		if COIN_VALUE[id] then
+			local count = tonumber(attrs:match('countmax="(%d+)"')) or 1
+			local chance = tonumber(attrs:match('chance="(%d+)"')) or 100000
+			gold = gold + chance / 100000 * (count + 1) / 2 * COIN_VALUE[id]
+		end
+	end
+	return gold
+end
+
+function M.campaign()
+	local cc = dofile("data/scripts/chaos/campaign_bosses_config.lua")
+	for _, b in ipairs(cc.bosses) do
+		local gold = M.fileCoins("data/monster/monsters/chaos/campaign_bosses/" .. b.file) or 0
+		add("event", string.format("Act boss %s (act %d), back to back", b.name, b.act), b.level, gold * 60 / BC.campaign.minutes,
+			BC.campaign.kills, "orbs, gear, a unique chance by level")
+	end
+end
+
 -- ------------------------------------------------------------------ invasions
 function M.invasion()
 	local r = invCfg.rewards
@@ -573,6 +605,7 @@ function M.build()
 	M.dungeons()
 	M.raid()
 	M.worldboss()
+	M.campaign()
 	M.invasion()
 	M.bounty()
 	M.trials()

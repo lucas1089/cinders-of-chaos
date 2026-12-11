@@ -142,6 +142,7 @@ Burning Book,fire,word:burning
 Burning Gladiator,fire,word:burning
 Burster Spectre,ghost,word:spectre
 Butcher Ogre,humanoid,word:ogre
+Caelith,fire,hand
 Caged Convict,humanoid,word:convict
 Candy Floss Elemental,slime,hand
 Candy Horror,slime,hand
@@ -403,6 +404,7 @@ Gorgulith,golem,hand
 Gorthak,humanoid,hand
 Gorvath the Banner-Eater,undead,hand
 Gourdmaw Brute,humanoid,word:brute
+Grael,humanoid,hand
 Grandpa Lord,humanoid,word:lord
 Gravax,insect,look:458
 Grave Guard,undead,word:grave
@@ -493,6 +495,7 @@ Ironmask Brander,humanoid,hand
 Ironmask Taskmaster,humanoid,look:1491
 Ironmask Warbreaker,humanoid,part:breaker
 Island Troll,humanoid,word:troll
+Ithrael,fire,hand
 Jadefen Badger,beast,word:badger
 Jagged Earth Elemental,earth,phrase:earth elemental
 Juggernaut,golem,word:juggernaut
@@ -549,6 +552,7 @@ Lurkskin,dragon,hand
 Lyrael,energy,hand
 Mad Scientist,humanoid,look:133
 Magma Crawler,fire,word:magma
+Malchior,humanoid,hand
 Maldrith,demon,hand
 Malevolent,ghost,hand
 "Malgrath, the Drowned Crown",undead,hand
@@ -652,6 +656,7 @@ Nomad,humanoid,word:nomad
 Novice of the Cult,humanoid,word:cult
 Nyxareth the Void Archon,demon,word:void
 Nyxion,ghost,hand
+O Carniçal do Poço,undead,hand
 Oathbroken Colossus,golem,word:colossus
 Obliterath,demon,hand
 Ogre Brute,humanoid,word:ogre
@@ -914,6 +919,7 @@ Thornback Tortoise,dragon,word:tortoise
 Thornhex Crone,humanoid,word:crone
 Thornveil Wraith,ghost,word:wraith
 Thranvale,demon,look:1365
+Thraxas,demon,hand
 Thundertusk,energy,part:thunder
 Tidecrest Serpent,dragon,word:serpent
 Tiger,beast,word:tiger
@@ -955,6 +961,7 @@ Vampire Viscount,undead,word:vampire
 Varkhul the Ashen Sovereign,fire,hand
 Veiled Crawler,insect,word:crawler
 Velgoroth,demon,hand
+Velkara,undead,hand
 Velomire,slime,part:mire
 Venom Spider,insect,word:spider
 Vespiron,insect,hand

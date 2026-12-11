@@ -293,7 +293,7 @@ local function hit(f, player, share)
 	local fn = doTargetCombat or doTargetCombatHealth
 	f.scripted = true
 	if fn then
-		pcall(fn, f.id, player, combatOf(f.profile.element), -dmg, -dmg, CONST_ME_NONE, ORIGIN_SPELL)
+		pcall(fn, f.id, player, combatOf(G.elementOf(f.st) or f.profile.element), -dmg, -dmg, CONST_ME_NONE, ORIGIN_SPELL)
 	end
 	f.scripted = false
 end
@@ -515,7 +515,7 @@ local function telegraph(f, spec, warnMs)
 			end
 		end
 		if ChaosBigFx and ChaosBigFx.bossHit then
-			pcall(ChaosBigFx.bossHit, tel.tiles, fl.profile.element)
+			pcall(ChaosBigFx.bossHit, tel.tiles, G.elementOf(fl.st) or fl.profile.element)
 		end
 		-- O683: the tally of what was warned and what was taken (M.tallyFor): one exposure per player a telegraph could have hit
 		local tally = fl.tally or {fired = 0, exposed = 0, taken = 0, by = {}}
@@ -916,6 +916,8 @@ local function tick(id, token)
 			los(f, a.spec, a.warnMs)
 		elseif a.kind == "softEnrage" then
 			fx(boss:getPosition(), "big_shock_blood_9", CONST_ME_MAGIC_RED)
+		elseif a.kind == "phase" then
+			fx(boss:getPosition(), a.spec.hit, a.spec.fallback or CONST_ME_MAGIC_RED) -- O966: the fight enters its next phase
 		end
 	end
 	channelStep(f, now)
