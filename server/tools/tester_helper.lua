@@ -114,6 +114,10 @@
 --   * "!tester realmwar [state | source KIND LEVEL]" (O864, v57, TEST ONLY): the bot's Realm War week and, in the closed test mode, one content
 --     source credited through ChaosRealmWar.onSource with the state before and after (tester_checks.py closed_realmwar); "realm war off" while
 --     realmwar_config.lua enabled = false
+--   * "!tester paths [state | path | mon | expire offer | expire path | hold | release]" (O964, v60): the Wandering Paths as the closed check
+--     wandering_paths reads them (offer storages, gold, prices' config numbers, the running path, the monsters' health multiplier, the guide and
+--     the path to the nearest monster of the path); `expire`, `hold`, `release` are TEST ONLY and closed test mode only; "wandering paths off"
+--     while wandering_paths_config.lua enabled = false
 --   * v54 (O823): `mount give` writes no storage key of the engine's reserved range (the current mount, 10002011: the engine refused
 --     it with a log line each time); it tames the mount and names its client id (`look`) for the bot's outfit packet
 --   * once a minute it counts the testers in game; the server console gets "[tester-helper] testers online: N" when
@@ -145,7 +149,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 59
+HELPER_VERSION = 60
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -7029,6 +7033,174 @@ function commands.realmwar(player, arg)
 		end
 	end
 	tell(player, "realmwar", H.cutAnswer(out))
+end
+
+-- "!tester paths [state | path | mon | expire offer | expire path | hold | release]" (O964, helper v60): the Wandering Paths as the closed check
+-- wandering_paths of tester_checks.py reads them. The window's requests (offer, buy, enter, leave on opcode 100) are the bot's own; this reads
+-- the offer storages, the gold, the config numbers, the running path and the monsters round the bot, and gives the guide and the engine path to
+-- the nearest monster of the path's area. TEST ONLY, closed test mode only, logged: `expire offer` (the offer lapses now), `expire path` (the
+-- running path ends at the next tick, as at its 30 minutes), `hold` (the bot's bank and carried gold parked here: the "not enough gold"
+-- refusal) and `release` (given back). While wandering_paths_config.lua enabled = false: {err = "wandering paths off"} and nothing runs.
+T.pathsHeld = T.pathsHeld or {} -- bot name -> gold parked by `paths hold`
+local PATHS_HUNT, PATHS_LIMIT
+local function pathsSession(X, player)
+	local sid = X.memberOf and X.memberOf[player:getId()]
+	return sid and X.sessions and X.sessions[sid] or nil
+end
+
+local function pathsGold(player)
+	local okT, total = pcall(function() return ChaosPay and ChaosPay.total and ChaosPay.total(player) end)
+	if okT and tonumber(total) then
+		return tonumber(total)
+	end
+	local okM, money = pcall(function() return player:getMoney() end)
+	return (okM and money or 0) + (player:getBankBalance() or 0)
+end
+
+local function pathsProbe(X, cfg, P, player)
+	if not PATHS_HUNT then
+		local okH, hg = pcall(dofile, "data/scripts/chaos/hunt_gold_config.lua")
+		PATHS_HUNT = okH and type(hg) == "table" and hg.hunting or {}
+		local okL, bc = pcall(dofile, "data/scripts/chaos/gold_faucets_balance_config.lua")
+		PATHS_LIMIT = okL and type(bc) == "table" and bc.limit or 1.5
+	end
+	local S = cfg.storage
+	local function get(k)
+		return math.max(0, tonumber(player:getStorageValue(S[k])) or 0)
+	end
+	local level = player:getLevel()
+	local store = {active = get("active"), seed = get("seed"), offerUntil = get("offerUntil"), level = get("level"), bits = get("bits"),
+		rerolls = get("rerolls"), entered = get("entered"), walked = get("walked")}
+	local o = cfg.options
+	local out = {v = HELPER_VERSION, on = true, closed = closedOn(), level = level, minLevel = cfg.minLevel, now = os.time(),
+		money = pathsGold(player), bank = player:getBankBalance(), held = T.pathsHeld[player:getName()] or 0, store = store,
+		cfg = {minutes = cfg.minutes, offerMinutes = cfg.offerMinutes, leaveSeconds = cfg.leaveSeconds, round = cfg.round,
+			window = cfg.window, widenStep = cfg.widenStep, widenMax = cfg.widenMax, minHuntLevel = cfg.minHuntLevel, maxMods = cfg.maxMods,
+			caps = {q = cfg.bonusCap.quantity, r = cfg.bonusCap.rarity, e = cfg.bonusCap.experience}, limit = PATHS_LIMIT,
+			opts = {raise = {minutes = o.raise.minutes}, addmod = {minutes = o.addmod.minutes}, harder = {minutes = o.harder.minutes},
+				reroll = {minutes = o.reroll.minutes, grow = o.reroll.grow, max = o.reroll.max}}},
+		curve = P.hunting(PATHS_HUNT, store.level > 0 and store.level or level), curveNow = P.hunting(PATHS_HUNT, level),
+		pos = posOf(player:getPosition())}
+	local s = pathsSession(X, player)
+	local here = player:getPosition()
+	local inside = false
+	if s then
+		inside = P.inArea(s.area, posOf(here)) and true or false
+		local fake = {isMonster = function() return true end}
+		local okX, xm = pcall(X.expMult, player, fake)
+		out.session = {id = s.id, leader = s.leader == player:getId(), startedAt = s.startedAt, endsAt = s.endsAt, want = P.seconds(cfg, s.fx),
+			kills = s.kills, members = P.memberCount(s), hunt = s.path.hunt and s.path.hunt.name or "", huntLevel = s.path.hunt and s.path.hunt.level,
+			mods = #s.path.mods, health = s.fx.health, boss = s.fx.boss or 1, speed = s.fx.speed or 0, bonus = {q = s.bonus.quantity,
+			r = s.bonus.rarity, e = s.bonus.experience}, expMult = okX and xm or nil, inArea = inside, coffer = s.fx.coffer and true or false,
+			cofferAt = s.cofferAt, cofferGold = P.cofferGold(cfg, PATHS_HUNT, s.path.level)}
+	end
+	out.inside = inside
+	local near
+	if inside then
+		local okS, specs = pcall(Game.getSpectators, here, false, false, 8, 8, 6, 6)
+		local best
+		for _, c in ipairs(okS and specs or {}) do
+			if c:isMonster() and not c:getMaster() and P.inArea(s.area, posOf(c:getPosition())) then
+				local cp = c:getPosition()
+				local d = math.max(math.abs(cp.x - here.x), math.abs(cp.y - here.y))
+				if cp.z == here.z and (not best or d < best) then
+					best, near = d, {pos = posOf(cp)}
+				end
+			end
+		end
+	end
+	out.guide = H.pathsGuide({inside = inside, pos = posOf(here), monster = near})
+	return out
+end
+
+local function pathsMonsters(X, player)
+	local okS, specs = pcall(Game.getSpectators, player:getPosition(), false, false, 8, 8, 6, 6)
+	local rows = {}
+	for _, c in ipairs(okS and specs or {}) do
+		if #rows >= 16 then
+			break
+		end
+		if c:isMonster() and not c:getMaster() then
+			local tag = X.mon and X.mon[c:getId()]
+			rows[#rows + 1] = {id = c:getId(), name = c:getName(), max = c:getMaxHealth(), hp = tag and tag.hp or nil, sid = tag and tag.sid or nil,
+				elite = tag and tag.elite or nil}
+		end
+	end
+	return rows
+end
+
+function commands.paths(player, arg)
+	local want, usage = H.parsePaths(arg)
+	if not want then
+		tell(player, "paths", {err = usage})
+		return
+	end
+	local X, cfg, P = rawget(_G, "ChaosWanderingPaths"), rawget(_G, "ChaosWanderingPathsConfig"), rawget(_G, "ChaosWanderingPathsCore")
+	if not (X and cfg and P and X.sessions) then
+		tell(player, "paths", {err = "no wandering paths system", v = HELPER_VERSION})
+		return
+	end
+	if cfg.enabled == false then
+		tell(player, "paths", {err = H.PATHS_OFF, on = false, v = HELPER_VERSION})
+		return
+	end
+	local name = player:getName()
+	if H.pathsTestOnly(want.what) and not closedOn() then
+		tell(player, "paths", H.cutAnswer(pathsProbe(X, cfg, P, player), {err = "closed test mode is off"}))
+		return
+	end
+	local extra = {}
+	if want.what == "expire" and want.kind == "offer" then
+		player:setStorageValue(cfg.storage.offerUntil, os.time() - 1)
+		extra.expired = "offer"
+		print(string.format("[tester-helper] paths expire offer for %s (TEST ONLY)", name))
+	elseif want.what == "expire" then
+		local s = pathsSession(X, player)
+		if s then
+			s.endsAt = os.time()
+			extra.expired = "path"
+			print(string.format("[tester-helper] paths expire path %s for %s (TEST ONLY)", tostring(s.id), name))
+		else
+			extra.err = "no path runs"
+		end
+	elseif want.what == "hold" then
+		local bank = player:getBankBalance() or 0
+		local okM, money = pcall(function() return player:getMoney() end)
+		money = okM and tonumber(money) or 0
+		if money > 0 then
+			player:removeMoney(money)
+		end
+		player:setBankBalance(0)
+		T.pathsHeld[name] = (T.pathsHeld[name] or 0) + bank + money
+		extra.parked = bank + money
+		print(string.format("[tester-helper] paths hold %d gold of %s (TEST ONLY)", bank + money, name))
+	elseif want.what == "release" then
+		local held = T.pathsHeld[name] or 0
+		if held > 0 then
+			player:setBankBalance((player:getBankBalance() or 0) + held)
+		end
+		T.pathsHeld[name] = nil
+		extra.released = held
+	elseif want.what == "mon" then
+		extra.mon = pathsMonsters(X, player)
+	end
+	local probe = pathsProbe(X, cfg, P, player)
+	if want.what == "path" then
+		local got, why
+		if probe.inside then
+			got, why = goalPath(player, probe)
+		else
+			why = "not on a path"
+		end
+		for k, v in pairs(got or {err = why}) do
+			extra[k] = v
+		end
+	end
+	local out = H.cutAnswer(probe, extra)
+	if extra.mon then
+		out.mon = extra.mon
+	end
+	tell(player, "paths", out)
 end
 
 T.FILE = "data/scripts/zz_tester_helper.lua"

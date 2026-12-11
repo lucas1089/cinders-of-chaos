@@ -10,7 +10,8 @@
 # Every file has the guard key, the database login and the bots' accounts and passwords cut (tools/ci/boss_video_report.py redact).
 #
 # switch_on: the systems that ship OFF (tools/ci/live_switches.py SWITCHES: Realm War, Soul Album, Rarity Forge, trophies, Ember Atlas, Ember Pacts, Ashen
-# Rite, Altar of Embers, Self-Found race) are switched ON in the run's server copy only, before tfs starts; the repository keeps them off.
+# Rite, Altar of Embers, Self-Found race, Wandering Paths) are switched ON in the run's server copy only, before tfs starts; the repository keeps them off.
+# switches: an optional comma list of SWITCHES keys to switch on instead of all of them (e.g. wanderingpaths for the closed check wandering_paths, O964).
 #
 # The job fails only when the set-up fails (assets, install, server, bots could not run); FAIL rows are the findings, read in the report.
 # MANUAL ONLY (workflow_dispatch). About 25 minutes of set-up, then the minutes given. No secret is used: the guard key is made in the run (openssl rand) and masked.
@@ -48,6 +49,10 @@ on:
         required: false
         type: boolean
         default: true
+      switches:
+        description: "Optional comma list of tools/ci/live_switches.py keys to switch on (empty: all of them); only with switch_on"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -69,6 +74,7 @@ jobs:
       LT_MINUTES: ${{ inputs.minutes }}
       LT_LEVELS: ${{ inputs.levels }}
       LT_SWITCH: ${{ inputs.switch_on }}
+      LT_SWITCHES: ${{ inputs.switches }}
     steps:
       - name: Check the inputs
         run: |
@@ -93,6 +99,10 @@ jobs:
           fi
           if [ -n "$LT_ONLY" ] && ! [[ "$LT_ONLY" =~ ^[A-Za-z0-9_\ ,-]+$ ]]; then
             echo "::error::only must be names of rows, areas or checks separated by commas"
+            exit 1
+          fi
+          if [ -n "$LT_SWITCHES" ] && ! [[ "$LT_SWITCHES" =~ ^[a-z0-9]+(,[a-z0-9]+)*$ ]]; then
+            echo "::error::switches must be keys of tools/ci/live_switches.py separated by commas"
             exit 1
           fi
 
@@ -137,7 +147,7 @@ jobs:
         run: |
           mkdir -p "$UL_WORK"
           if [ "$LT_SWITCH" = true ]; then
-            export UL_SWITCH_ON=all
+            export UL_SWITCH_ON="${LT_SWITCHES:-all}"
           fi
           UL_TESTER_RUN="$LT_BOTS" UL_TESTER_LEVELS="$LT_LEVELS" bash chaos/tools/ci/unity_live_check.sh --serve-only
           test -f "$UL_WORK/testers.env"

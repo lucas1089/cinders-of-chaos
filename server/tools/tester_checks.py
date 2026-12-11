@@ -29,6 +29,7 @@ mocked server. Standard library only.
 """
 import asyncio
 import json
+import math
 import os
 import re
 import time
@@ -11929,6 +11930,450 @@ async def check_closed_spell_use(io, name, cls, level):
         text += ' | casts: %s' % ('; '.join(said[:8]) or 'none')
     return Result(key, name, cls, status, text, fb)
 
+
+# ------------------------------------------------------------------------------------------------ the Wandering Paths (O964)
+# wandering_paths (closed mode): the Sendas Errantes played end to end as a person plays them, on foot to the Pathwarden and through its own
+# window (opcode 100: offer, buy, enter, leave), the rest read through `!tester paths` (helper v60). The offer (level band, tier, modifiers,
+# the listed prices against the config's minutes of the curve), each gold option bought once (raise, add a modifier, harder: the gold taken is
+# the price the config gives), five rerolls (each x1.5 of the one before) and the sixth refused, the "not enough gold" refusal (the bot's gold
+# parked by `paths hold`), the path entered (its length the config's 30 minutes, Waning aside; the active storage), the refusals while it runs,
+# a hunt in the path's area by the bot's own rotation (the kills, the health multiplier on the path's monsters), the rewards (bonuses within
+# the caps, the experience multiplier, the gold an hour within gold_faucets_balance_config.lua `limit` x the curve), the end at its time
+# (`paths expire path`: the 30 minutes are not waited out) with the monsters' health given back, a second roll, the offer's lapse
+# (`paths expire offer`: an expired offer is never sold, a new one is rolled) and a second path left by the window's Leave. While
+# wandering_paths_config.lua enabled = false (the shipped state) every answer is "wandering paths off" and the check says SKIP with it; the
+# live tester run switches it on in its server copy (tools/ci/live_switches.py `wanderingpaths`).
+PATHS_OFF = 'wandering paths off'
+PATHS_NPC = 'Pathwarden'
+PATHS_OPTS = ('raise', 'addmod', 'harder')
+PATHS_HUNT = 240.0       # seconds the bot hunts on the first path at most
+PATHS_KILLS = 8          # kills that end the hunt sooner
+PATHS_END_WAIT = 10.0    # seconds for the path to end after `paths expire path` (the tick is 1 s)
+PATHS_GOLD_MIN_S = 120   # seconds of hunting under which the gold an hour is only reported, not judged (one coin pile is most of a minute)
+PATHS_LEFT_TOL = 5       # seconds the HUD's time left may lag the session's end
+
+
+def paths_price(curve, minutes, step, grow=1.0, n=0):
+    """wandering_paths_core.lua P.price again: the curve's gold an hour x the minutes (x grow^n for the n-th reroll), rounded to `step`, at least `step`"""
+    step = int(step or 100)
+    v = float(curve) * float(minutes) * (float(grow) ** int(n)) / 60.0
+    return max(step, int(math.floor(v / step + 0.5)) * step)
+
+
+def paths_want(st, key, n=0):
+    """the price the config gives for an option at the offer's level (st: a `paths state` answer)"""
+    c = (st or {}).get('cfg') or {}
+    o = (c.get('opts') or {}).get(key) or {}
+    if key == 'reroll':
+        return paths_price(st.get('curve') or 0, o.get('minutes') or 0, c.get('round'), o.get('grow') or 1, n)
+    return paths_price(st.get('curve') or 0, o.get('minutes') or 0, c.get('round'))
+
+
+def paths_need(st, bits=0, rerolls=0):
+    """the gold the options still to buy cost: the risk options not bought and the rerolls left (a sixth is refused)"""
+    c = (st or {}).get('cfg') or {}
+    total = sum(paths_want(st, k) for i, k in enumerate(PATHS_OPTS) if not int(bits) & (1 << i))
+    top = int(((c.get('opts') or {}).get('reroll') or {}).get('max') or 5)
+    return total + sum(paths_want(st, 'reroll', n) for n in range(int(rerolls), top))
+
+
+def paths_opt(offer, key):
+    return next((o for o in (offer or {}).get('o') or [] if isinstance(o, dict) and o.get('k') == key), None)
+
+
+def paths_offer_problems(offer, st, level):
+    """[fault] of an offer payload against the state: the hunt inside its own band, the tier of the level, 1 to maxMods modifiers, every listed
+    price the config's, the gold shown the bot's; (faults, notes)"""
+    faults, notes = [], []
+    if not isinstance(offer, dict) or not isinstance(st, dict):
+        return ['no offer or no state'], notes
+    c = st.get('cfg') or {}
+    lv, lo, hi = int(offer.get('lv') or 0), int(offer.get('lo') or 0), int(offer.get('hi') or 0)
+    if not offer.get('h'):
+        faults.append('the offer names no hunt')
+    if lo and hi and not lo <= lv <= hi:
+        faults.append('the hunt level %d is outside its own band %d-%d' % (lv, lo, hi))
+    if lv < int(c.get('minHuntLevel') or 0):
+        faults.append('the hunt level %d is under the paths\' floor %s' % (lv, c.get('minHuntLevel')))
+    L = int((st.get('store') or {}).get('level') or level or 0)
+    w = c.get('window') or [0.85, 1.15]
+    wide = float(c.get('widenStep') or 0.05) * int(c.get('widenMax') or 4)
+    shift = 0.05 if int((st.get('store') or {}).get('bits') or 0) & 1 else 0.0
+    if L and not L * (float(w[0]) + shift - wide) - 1 <= lv <= L * (float(w[1]) + shift + wide) + 1:
+        notes.append('hunt %d is the nearest one, outside the widened window of level %d' % (lv, L))
+    tier = max(1, min(15, 1 + (L - 400) // 150)) if L else None
+    if tier is not None and int(offer.get('t') or 0) != tier:
+        faults.append('the offer\'s tier is %s, level %d gives %d' % (offer.get('t'), L, tier))
+    mods = offer.get('m') or []
+    if not 1 <= len(mods) <= int(c.get('maxMods') or 4):
+        faults.append('the offer has %d modifiers (1 to %s)' % (len(mods), c.get('maxMods')))
+    rerolls = int((st.get('store') or {}).get('rerolls') or 0)
+    for key in PATHS_OPTS + ('reroll',):
+        o = paths_opt(offer, key)
+        if o is None:
+            faults.append('the offer lists no %s option' % key)
+            continue
+        want = paths_want(st, key, rerolls)
+        if int(o.get('p') or 0) != want:
+            faults.append('%s is listed at %s gold, the config gives %d (%s min of %s an hour)' % (
+                key, o.get('p'), want, ((c.get('opts') or {}).get(key) or {}).get('minutes'), st.get('curve')))
+    if offer.get('g') is not None and int(offer['g']) != int(st.get('money') or 0):
+        notes.append('the window shows %s gold, the bot holds %s' % (offer.get('g'), st.get('money')))
+    return faults, notes
+
+
+def paths_buy_problems(key, n, a, b, offer_a, offer_b, act):
+    """[fault] of one bought option: a / b the states before and after, offer_a / offer_b the payloads, act the answer's action, n the reroll's count"""
+    faults = []
+    if act != 'offer' or not isinstance(b, dict):
+        return ['buying %s answered %s, not the new offer' % (key, act or 'nothing')]
+    want = paths_want(a, key, n)
+    paid = int(a.get('money') or 0) - int(b.get('money') or 0)
+    if paid != want:
+        faults.append('%s took %d gold, the config price is %d' % (key, paid, want))
+    sa, sb = a.get('store') or {}, b.get('store') or {}
+    if key == 'reroll':
+        if int(sb.get('rerolls') or 0) != int(sa.get('rerolls') or 0) + 1:
+            faults.append('reroll %d: the count went %s -> %s' % (n + 1, sa.get('rerolls'), sb.get('rerolls')))
+        if int(sb.get('bits') or 0) != int(sa.get('bits') or 0):
+            faults.append('reroll %d dropped the bought options (bits %s -> %s)' % (n + 1, sa.get('bits'), sb.get('bits')))
+        return faults
+    bit = 1 << PATHS_OPTS.index(key)
+    if not int(sb.get('bits') or 0) & bit:
+        faults.append('%s bought and its bit is not set (bits %s)' % (key, sb.get('bits')))
+    o = paths_opt(offer_b, key)
+    if o is not None and (o.get('ok') or o.get('why') != 'bought'):
+        faults.append('%s still on sale after it was bought (%s)' % (key, o.get('why')))
+    ma, mb = (offer_a or {}).get('m') or [], (offer_b or {}).get('m') or []
+    if key == 'addmod' and len(mb) != len(ma) + 1:
+        faults.append('one more modifier bought: %d -> %d' % (len(ma), len(mb)))
+    if key == 'addmod' and any(m.get('s') == 'b' for m in mb) and not any(m.get('s') == 'b' for m in ma):
+        faults.append('the bought modifier is a boon (only harder gives one)')
+    if key == 'harder':
+        va = {m.get('k'): int(m.get('v') or 0) for m in ma if m.get('s') != 'b'}
+        vb = {m.get('k'): int(m.get('v') or 0) for m in mb if m.get('s') != 'b'}
+        lower = [k for k in va if k in vb and vb[k] < va[k]]
+        if lower:
+            faults.append('harder lowered %s' % ', '.join(sorted(lower)))
+        if va and not any(vb.get(k, 0) > v for k, v in va.items() if k != 'waning'):
+            faults.append('harder raised no modifier value (%s)' % va)
+        if not any(m.get('s') == 'b' for m in mb):
+            faults.append('harder brought no boon (boonChance 100)')
+    return faults
+
+
+def paths_timer_problems(st, offer, hud):
+    """[fault] of a path just entered: its length the config's minutes (less with Waning), the active storage its end, the HUD's time left"""
+    s = (st or {}).get('session')
+    if not isinstance(s, dict):
+        return ['entered and no path runs']
+    faults = []
+    c = st.get('cfg') or {}
+    full = int(c.get('minutes') or 30) * 60
+    length = int(s.get('endsAt') or 0) - int(s.get('startedAt') or 0)
+    if length != int(s.get('want') or -1):
+        faults.append('the path lasts %d s, P.seconds says %s' % (length, s.get('want')))
+    waning = any(m.get('k') == 'waning' for m in (offer or {}).get('m') or [])
+    if waning and not 0 < length < full:
+        faults.append('Waning Veil and the path lasts %d s (under %d)' % (length, full))
+    if not waning and length != full:
+        faults.append('the path lasts %d s, the config says %d minutes' % (length, full // 60))
+    if int((st.get('store') or {}).get('active') or 0) != int(s.get('endsAt') or 0):
+        faults.append('the active storage holds %s, the path ends at %s' % ((st.get('store') or {}).get('active'), s.get('endsAt')))
+    if isinstance(hud, dict) and hud.get('left') is not None:
+        left = int(s.get('endsAt') or 0) - int(st.get('now') or 0)
+        if abs(int(hud['left']) - left) > PATHS_LEFT_TOL:
+            faults.append('the HUD says %s s left, the path has %d' % (hud.get('left'), left))
+    return faults
+
+
+def paths_health_problems(during, after, session):
+    """[fault] of the path's monsters: during (the `paths mon` rows while it ran), after (once it ended); each monster of the path carries
+    the path's health multiplier (x boss for an elite), relative; after the end the same monster is untagged with its health given back"""
+    faults, sid = [], (session or {}).get('id')
+    health, boss = float((session or {}).get('health') or 1), float((session or {}).get('boss') or 1)
+    mine = [r for r in during or [] if isinstance(r, dict) and r.get('sid') == sid]
+    for r in mine:
+        want = health * (boss if r.get('elite') else 1)
+        if r.get('hp') is not None and abs(float(r['hp']) - want) > 1e-6:
+            faults.append('%s carries x%.3f, the path gives x%.3f' % (r.get('name'), float(r['hp']), want))
+    later = {r.get('id'): r for r in after or [] if isinstance(r, dict)}
+    for r in mine:
+        a = later.get(r.get('id'))
+        if a is None:
+            continue
+        if a.get('sid') is not None:
+            faults.append('%s is still the path\'s after it ended' % r.get('name'))
+            continue
+        hp = float(r.get('hp') or 1)
+        back = int(math.floor(float(r.get('max') or 0) / hp + 0.5))
+        if abs(int(a.get('max') or 0) - back) > 1:
+            faults.append('%s has %s maximum health after the path, %d before it (x%.3f undone)' % (r.get('name'), a.get('max'), back, hp))
+    return faults, len(mine), sum(1 for r in mine if r.get('id') in later)
+
+
+def paths_reward_problems(st_in, st_hunt, st_end, seconds):
+    """[fault] of the rewards: the bonuses within the caps, the experience multiplier 1 + e%, the gold an hour of the path within limit x the
+    curve (the coffer's coins taken out when one came); (faults, notes)"""
+    faults, notes = [], []
+    s = (st_hunt or {}).get('session') or {}
+    c = (st_hunt or {}).get('cfg') or {}
+    caps, b = c.get('caps') or {}, s.get('bonus') or {}
+    for k, name in (('q', 'quantity'), ('r', 'rarity'), ('e', 'experience')):
+        if b.get(k) is not None and caps.get(k) is not None and float(b[k]) > float(caps[k]) + 1e-9:
+            faults.append('the %s bonus is %s%%, over its cap %s%%' % (name, b[k], caps[k]))
+    if s.get('expMult') is not None and abs(float(s['expMult']) - (1 + float(b.get('e') or 0) / 100.0)) > 1e-6:
+        faults.append('a kill\'s experience x%s, the path\'s bonus is +%s%%' % (s.get('expMult'), b.get('e')))
+    gained = int((st_end or {}).get('money') or 0) - int((st_in or {}).get('money') or 0)
+    if s.get('coffer') and s.get('cofferAt') is None:
+        gained -= int(s.get('cofferGold') or 0)
+    curve, limit = float((st_hunt or {}).get('curveNow') or 0), float(c.get('limit') or 1.5)
+    if seconds <= 0 or curve <= 0:
+        return faults, notes + ['no gold rate (no hunt time)']
+    rate = gained * 3600.0 / seconds
+    notes.append('%d gold in %d s (%.0f an hour, limit %.0f)' % (gained, seconds, rate, limit * curve))
+    if seconds >= PATHS_GOLD_MIN_S and rate > limit * curve:
+        faults.append('the path paid %.0f gold an hour, over %.1f x the curve (%.0f)' % (rate, limit, limit * curve))
+    return faults, notes
+
+
+async def paths_state(io):
+    return await io.helper('paths state', 'paths', ANSWER)
+
+
+async def paths_ask(io, action, data=None):
+    """a request of the path window; -> (the answer's action, its data)"""
+    r = await io.request('wanderingPaths', action, data or {}, ('offer', 'error', 'hud', 'end'), ANSWER)
+    if not isinstance(r, dict):
+        return None, None
+    return r.get('action'), r.get('data') if isinstance(r.get('data'), dict) else {}
+
+
+async def paths_wait_end(io, limit=PATHS_END_WAIT):
+    """the state once no path runs, or the last one after `limit` seconds"""
+    st, waited = None, 0.0
+    while waited <= limit and io.alive():
+        st = await paths_state(io)
+        if isinstance(st, dict) and not st.get('session'):
+            return st
+        await io.sleep(1.0)
+        waited += 1.0
+    return st
+
+
+async def check_wandering_paths(io, name, cls, level):
+    """the Wandering Paths end to end (closed mode; SKIP "wandering paths off" while the switch is off)"""
+    key = 'wandering_paths'
+    st = await paths_state(io)
+    if not isinstance(st, dict):
+        return Result(key, name, cls, SKIP, 'no answer to !tester paths (old helper file)')
+    if st.get('err') == PATHS_OFF or st.get('on') is False:
+        return Result(key, name, cls, SKIP, PATHS_OFF)
+    if st.get('err'):
+        return Result(key, name, cls, SKIP, str(st['err'])[:80])
+    if not st.get('closed'):
+        return Result(key, name, cls, SKIP, 'closed test mode is off (the check pays and expires paths)')
+    if int(st.get('level') or level or 0) < int(st.get('minLevel') or 0):
+        return Result(key, name, cls, SKIP, 'level %s: the paths open at %s' % (st.get('level') or level, st.get('minLevel')))
+    faults, notes, fb = [], [], []
+    if st.get('session'):
+        await paths_ask(io, 'leave')
+        st = await paths_wait_end(io, 3.0)
+    why, walked = await chore_walk(io, name, PATHS_NPC)
+    if why:
+        return Result(key, name, cls, SKIP, why)
+    fb += walked
+    io.raid_mode([name], True, keep_flee=True)
+    try:
+        return await paths_play(io, name, cls, level, faults, notes, fb)
+    finally:
+        io.raid_mode([name], False)
+        await io.helper('paths release', 'paths', ANSWER)   # a parked purse never stays parked
+
+
+async def paths_play(io, name, cls, level, faults, notes, fb):
+    key = 'wandering_paths'
+    act, offer = await paths_ask(io, 'offer')
+    if act == 'error':
+        return Result(key, name, cls, SKIP, 'the Pathwarden refused the offer: %s' % str((offer or {}).get('msg'))[:80], fb)
+    if act != 'offer':
+        return Result(key, name, cls, SKIP, 'no offer from the Pathwarden (%s)' % (act or 'no answer'), fb)
+    st = await paths_state(io)
+    if not isinstance(st, dict) or st.get('err'):
+        return Result(key, name, cls, SKIP, 'no path state after the offer', fb)
+    f, n = paths_offer_problems(offer, st, level)
+    faults += f
+    notes += n
+    store = st.get('store') or {}
+    span = int(store.get('offerUntil') or 0) - int(st.get('now') or 0)
+    if not 0 < span <= int((st.get('cfg') or {}).get('offerMinutes') or 20) * 60:
+        faults.append('the offer lapses in %d s (at most %s minutes)' % (span, (st.get('cfg') or {}).get('offerMinutes')))
+    if int(store.get('bits') or 0) or int(store.get('rerolls') or 0):
+        notes.append('the offer already had options (bits %s, rerolls %s)' % (store.get('bits'), store.get('rerolls')))
+    need = paths_need(st, store.get('bits') or 0, store.get('rerolls') or 0)
+    if int(st.get('money') or 0) < need + paths_want(st, 'raise'):
+        g = await io.helper('gold to %d' % int((need + paths_want(st, 'raise')) * 1.3), 'gold', ANSWER)
+        fb.append('gold to %d (TEST ONLY: the options cost %d)' % (int((need + paths_want(st, 'raise')) * 1.3), need))
+        if not isinstance(g, dict) or g.get('refused'):
+            notes.append('the gold top-up was refused: %s' % str((g or {}).get('refused'))[:40])
+        st = await paths_state(io)
+    # not enough gold: the purse parked, raise refused, nothing bought, the purse back
+    held = await io.helper('paths hold', 'paths', ANSWER)
+    fb.append('paths hold / release (TEST ONLY: the "not enough gold" refusal)')
+    if isinstance(held, dict) and int(held.get('parked') or 0) > 0:
+        act, data = await paths_ask(io, 'buy', {'k': 'raise'})
+        poor = await paths_state(io)
+        if act != 'error' or 'gold' not in str((data or {}).get('msg')):
+            faults.append('with no gold raise answered %s (%s)' % (act, str((data or {}).get('msg'))[:50]))
+        if isinstance(poor, dict) and int((poor.get('store') or {}).get('bits') or 0) != int((st.get('store') or {}).get('bits') or 0):
+            faults.append('with no gold the bits went %s -> %s' % ((st.get('store') or {}).get('bits'), (poor.get('store') or {}).get('bits')))
+        back = await io.helper('paths release', 'paths', ANSWER)
+        if not isinstance(back, dict) or int(back.get('released') or 0) != int(held['parked']):
+            faults.append('parked %s gold and %s came back' % (held.get('parked'), (back or {}).get('released')))
+    else:
+        notes.append('no gold to park: the refusal was not tried')
+    st = await paths_state(io)
+    bought = []
+    for k in PATHS_OPTS:
+        o = paths_opt(offer, k)
+        if o is not None and not o.get('ok') and o.get('why') in ('bought', 'full'):
+            notes.append('%s not on sale (%s)' % (k, o.get('why')))
+            continue
+        act, nxt = await paths_ask(io, 'buy', {'k': k})
+        after = await paths_state(io)
+        faults += paths_buy_problems(k, 0, st, after, offer, nxt, act)
+        bought.append(k)
+        if act == 'offer' and isinstance(after, dict):
+            st, offer = after, nxt
+    rerolls = int((st.get('store') or {}).get('rerolls') or 0)
+    top = int((((st.get('cfg') or {}).get('opts') or {}).get('reroll') or {}).get('max') or 5)
+    prices = []
+    for i in range(rerolls, top):
+        act, nxt = await paths_ask(io, 'buy', {'k': 'reroll'})
+        after = await paths_state(io)
+        faults += paths_buy_problems('reroll', i, st, after, offer, nxt, act)
+        prices.append(paths_want(st, 'reroll', i))
+        if act == 'offer' and isinstance(after, dict):
+            st, offer = after, nxt
+    for a, b in zip(prices, prices[1:]):
+        if not 1.4 <= b / float(a) <= 1.6:
+            faults.append('a reroll costs %d after %d (x1.5 each)' % (b, a))
+    act, data = await paths_ask(io, 'buy', {'k': 'reroll'})
+    after = await paths_state(io)
+    if act != 'error':
+        faults.append('a reroll past the %d of an offer answered %s' % (top, act))
+    if isinstance(after, dict) and int(after.get('money') or 0) != int(st.get('money') or 0):
+        faults.append('the refused reroll took %d gold' % (int(st.get('money') or 0) - int(after.get('money') or 0)))
+    # the path
+    walked = int((st.get('store') or {}).get('walked') or 0)
+    act, hud = await paths_ask(io, 'enter')
+    st_in = await paths_state(io)
+    if act != 'hud' or not isinstance(st_in, dict) or not st_in.get('session'):
+        faults.append('enter answered %s (%s) and no path runs' % (act, str((hud or {}).get('msg'))[:50]))
+        return paths_result(key, name, cls, faults, notes, fb, bought, prices, None)
+    faults += paths_timer_problems(st_in, offer, hud)
+    if int((st_in.get('store') or {}).get('walked') or 0) != walked + 1:
+        faults.append('paths walked %d -> %s' % (walked, (st_in.get('store') or {}).get('walked')))
+    for action, data in (('buy', {'k': 'raise'}), ('enter', {})):
+        act, ans = await paths_ask(io, action, data)
+        if act != 'error' or 'already' not in str((ans or {}).get('msg')):
+            faults.append('%s while a path runs answered %s (%s)' % (action, act, str((ans or {}).get('msg'))[:50]))
+    act, _ = await paths_ask(io, 'offer')
+    if act != 'hud':
+        faults.append('the offer while a path runs answered %s, not the HUD' % act)
+    # the hunt: the bot's own rotation in the path's area
+    session = st_in['session']
+    r = {'name': name, 'lead': True, 'walker': RaidWalker(), 'inside': False}
+    trace = {'faults': [], 'steps': 0, 'fought': 0.0, 'waited': 0.0, 'stuck': None, 'died': False, 'secs': 0, 'level': level, 'fallbacks': fb,
+             'kills': 0, 'mon': []}
+    t0 = io_clock(io)
+
+    def problems(s, tr):
+        tr['kills'] = int(((s or {}).get('session') or {}).get('kills') or tr['kills'])
+        return []
+
+    c = {'system': 'paths', 'budget': PATHS_HUNT, 'done': lambda tr: tr['kills'] >= PATHS_KILLS, 'problems': problems,
+         'mark': lambda s: ((s or {}).get('session') or {}).get('kills'), 'made': lambda tr: tr['kills'] > 0}
+    await solo_play(io, r, trace, c)
+    mon = await io.helper('paths mon', 'paths', ANSWER)
+    during = (mon or {}).get('mon') or [] if isinstance(mon, dict) else []
+    st_hunt = await paths_state(io)
+    seconds = max(int(io_clock(io) - t0), int(trace.get('secs') or 0))
+    if not isinstance(st_hunt, dict) or not st_hunt.get('session'):
+        notes.append('the path ended during the hunt (%s)' % ('the bot died' if trace.get('died') else 'left its area'))
+        return paths_result(key, name, cls, faults, notes, fb, bought, prices, trace)
+    session = st_hunt['session']
+    if trace['kills'] <= 0:
+        notes.append('no kill on the path in %d s' % seconds)
+    # the end at its time: the 30 minutes not waited out
+    await io.helper('paths expire path', 'paths', ANSWER)
+    fb.append('paths expire path (TEST ONLY: the 30 minutes not waited out)')
+    st_end = await paths_wait_end(io)
+    if not isinstance(st_end, dict) or st_end.get('session'):
+        faults.append('the path did not end after its time')
+    elif int((st_end.get('store') or {}).get('active') or 0) != 0:
+        faults.append('the path ended and the active storage holds %s' % (st_end.get('store') or {}).get('active'))
+    mon = await io.helper('paths mon', 'paths', ANSWER)
+    later = (mon or {}).get('mon') or [] if isinstance(mon, dict) else []
+    hf, tagged, seen = paths_health_problems(during, later, session)
+    faults += hf
+    trace['tagged'], trace['seen'] = tagged, seen
+    rf, rn = paths_reward_problems(st_in, st_hunt, st_end, seconds)
+    faults += rf
+    notes += rn
+    # a second roll, the offer's lapse, a path left by the window
+    old_seed = int((st_end or st_in).get('store', {}).get('seed') or 0)
+    act, offer2 = await paths_ask(io, 'offer')
+    st2 = await paths_state(io)
+    s2 = (st2 or {}).get('store') or {}
+    if act != 'offer':
+        faults.append('a second roll answered %s' % act)
+    elif int(s2.get('seed') or 0) == old_seed or int(s2.get('bits') or 0) or int(s2.get('rerolls') or 0):
+        faults.append('the offer after a path is not new (seed %s -> %s, bits %s, rerolls %s)' % (old_seed, s2.get('seed'), s2.get('bits'), s2.get('rerolls')))
+    await io.helper('paths expire offer', 'paths', ANSWER)
+    fb.append('paths expire offer (TEST ONLY: the 20 minutes not waited out)')
+    act, nxt = await paths_ask(io, 'buy', {'k': 'raise'})
+    st3 = await paths_state(io)
+    s3 = (st3 or {}).get('store') or {}
+    if act != 'offer':
+        faults.append('raise on a lapsed offer answered %s' % act)
+    elif int(s3.get('seed') or 0) == int(s2.get('seed') or 0) or int(s3.get('bits') or 0) != 1 or int(s3.get('rerolls') or 0):
+        faults.append('a lapsed offer was sold (seed %s -> %s, bits %s, rerolls %s): a new one must be rolled first' % (
+            s2.get('seed'), s3.get('seed'), s3.get('bits'), s3.get('rerolls')))
+    elif isinstance(st2, dict) and int(st2.get('money') or 0) - int(st3.get('money') or 0) != paths_want(st3, 'raise'):
+        faults.append('raise on the new offer took %d gold, the config price is %d' % (
+            int(st2.get('money') or 0) - int(st3.get('money') or 0), paths_want(st3, 'raise')))
+    act, hud = await paths_ask(io, 'enter')
+    st4 = await paths_state(io)
+    if act != 'hud' or not (st4 or {}).get('session'):
+        faults.append('the second path did not open (%s)' % act)
+    else:
+        faults += paths_timer_problems(st4, nxt, hud)
+        act, ans = await paths_ask(io, 'leave')
+        st5 = await paths_wait_end(io, 3.0)
+        if act != 'end' or (ans or {}).get('why') != 'left':
+            faults.append('Leave answered %s %s' % (act, ans))
+        if not isinstance(st5, dict) or st5.get('session') or int((st5.get('store') or {}).get('active') or 0):
+            faults.append('the path still runs after Leave')
+    return paths_result(key, name, cls, faults, notes, fb, bought, prices, trace)
+
+
+def io_clock(io):
+    """the check's own clock: the fake game's time in the tests, the monotonic clock live"""
+    t = getattr(io, 't', None)
+    return float(t) if isinstance(t, (int, float)) else time.monotonic()
+
+
+def paths_result(key, name, cls, faults, notes, fb, bought, prices, trace):
+    head = 'bought %s, %d reroll(s)%s' % ('/'.join(bought) or 'nothing', len(prices), (' at %s' % '/'.join(str(p) for p in prices)) if prices else '')
+    if trace is not None:
+        head += '; %d kill(s) in %d s, %s monster(s) of the path checked, %s after its end' % (
+            trace.get('kills', 0), trace.get('secs', 0), trace.get('tagged', 0), trace.get('seen', 0))
+    if faults:
+        return Result(key, name, cls, FAIL, '; '.join(faults[:6]) + ' | ' + head, fb)
+    return Result(key, name, cls, PASS, head + ('; ' + '; '.join(notes[:4]) if notes else ''), fb)
+
+
 # the checks of closed mode, run only with --closed: (key, function, applies to the class)
 CLOSED_CHECKS = [
     ('closed_guards', check_closed_guards, lambda c: True),
@@ -11964,6 +12409,7 @@ CLOSED_CHECKS = [
     ('closed_spell_leech', check_closed_spell_leech, lambda c: True),   # O686 phase 8d: a LEECH signature heals its share of the cast's damage
     ('closed_spell_reflect', check_closed_spell_reflect, lambda c: True),   # O686 phase 8d: a REFLECT signature heals the party member beside the healed one
     ('closed_spell_use', check_closed_spell_use, lambda c: True),   # O686 phase 8d: the share of a signature that lands in a real hunt (signature.use)
+    ('wandering_paths', check_wandering_paths, lambda c: True),   # O964: the Sendas Errantes end to end; SKIP "wandering paths off" while off
     ('closed_raid', check_closed_raid, lambda c: True),   # the longest: last (O588)
 ]
 CLOSED_KEYS = tuple(k for k, _, _ in CLOSED_CHECKS)
@@ -12072,7 +12518,7 @@ FIGHT_KEYS = frozenset([
     'bounty_boss_walk', 'mainquest_walk', 'nemesis_walk', 'pocket_walk', 'wsmap_walk', 'goblin_walk', 'vael_walk', 'boss_copy_walk',
     'kill_task_kills', 'ascension_walk', 'closed_spell_ranks', 'closed_spell_forms', 'closed_spell_combos', 'closed_spell_awaken', 'closed_spell_pvp',
     'closed_spell_dormant', 'closed_spell_signature', 'closed_spell_seals', 'closed_spell_seal_pinnacle', 'closed_spell_formgain', 'closed_spell_wire',
-    'closed_spell_leech', 'closed_spell_reflect', 'closed_spell_use',
+    'closed_spell_leech', 'closed_spell_reflect', 'closed_spell_use', 'wandering_paths',
 ])
 # the level each content opens at (a floor: the helper's own `minLevel` answers still apply after it). Read from the configs by
 # tester_checks_test.py (`test_level_gates_hold_the_configs`): a number that drifts fails the test, not a live run.
@@ -12094,6 +12540,7 @@ LEVEL_GATES = {
     'pinnacle_walk': 1800,       # pinnacle_config.lua bosses[1].minLevel (Ascended Malgrath)
     'closed_spell_seal_pinnacle': 1800,   # the same boss
     'ascension_walk': 100,       # Chaos.classes.ascension.minLevel
+    'wandering_paths': 400,      # wandering_paths_config.lua minLevel
 }
 GEAR_SLOTS = {1: 'Helmet', 4: 'Armor', 7: 'Legs', 8: 'Boots'}   # CONST_SLOT_* of the basic pieces -> the Gambler's slot name
 GEAR_WEAR_MAX = 8            # pieces worn in one gear-up

@@ -12048,16 +12048,17 @@ or the owner dispatches it; nothing on the VPS changes.
 optional comma list of guided rows or areas (`tester_guided.select_rows`, `testers.py run --guided --only`) or of check names; `bots` 1 to
 20 (default 4); `minutes` 5 to 300 (default 120; a guided run ends sooner when every row has its verdict); `levels` the bots' levels in
 turn (default 150,500,1000,1800, so every level gate of `tester_checks.LEVEL_GATES` has a bot); `switch_on` (default
-on): the systems that ship OFF go ON in the run's server copy only.
+on): the systems that ship OFF go ON in the run's server copy only; `switches` (optional) the keys of `live_switches.py` to switch on
+instead of all of them (e.g. `wanderingpaths`).
 
 **The server.** `tools/ci/unity_live_check.sh --serve-only` as the boss video uses it: the base server and map of `windows-assets`,
 `install_all.py` of the commit with the client pair of the assets (`UL_CLIENT_PAIR=assets`), a private MariaDB, the engine of the newest
 winpkg release, a guard key made in the run and masked. `UL_TESTER_RUN=N` makes the bots by `testers.py setup` (`UL_TESTER_LEVELS`,
-`UL_TESTER_CLASSES`), installs the TEST ONLY helper, puts the closed switch on and writes `WORK/testers.env` (mode 600). `UL_SWITCH_ON=all`
+`UL_TESTER_CLASSES`), installs the TEST ONLY helper, puts the closed switch on and writes `WORK/testers.env` (mode 600). `UL_SWITCH_ON=all` (or KEY,KEY)
 runs `tools/ci/live_switches.py apply` on the run's server before tfs starts.
 
 **The switches.** `tools/ci/live_switches.py` names every config whose top-level switch is `enabled = false,`: in `SWITCHES` (Ashen Rite,
-Soul Album, Rarity Forge, boss trophies, Ember Atlas, Ember Pacts, Altar of Embers, Realm War, Self-Found race) or in `KEEP_OFF` with the
+Soul Album, Rarity Forge, boss trophies, Ember Atlas, Ember Pacts, Altar of Embers, Realm War, Self-Found race, Wandering Paths) or in `KEEP_OFF` with the
 reason (the bazaar lives on the website, Play Integrity needs Google, beta mode lifts the limits the run should see). `check` fails when a
 new off config is in neither list. `apply` refuses a folder inside a git checkout: the repository keeps its switches. Realm War goes on
 without its Frontier map swap (step `realmfrontier` runs only with `--only`).
@@ -45544,7 +45545,20 @@ The extra monsters count half a kill each (a hunter's kills are held by his dama
 The rows are in `tools/gold_faucets_model.lua` (`M.wanderingPaths`, `gold_faucets_balance_config.lua` `wanderingPaths`).
 
 Tests: `tests/wandering_paths_test.lua` (server loop), `game_wanderingpaths/wanderingpathslogic_test.lua` (client loop), `tools/wandering_paths_model_test.py`, `tools/install_wandering_paths_test.py`.
-Not yet run on a live server.
+
+**Off on live (owner 2026-12-11 "teste elas primeiro").** `wandering_paths_config.lua` ships `enabled = false`.
+Off, the guide is not placed and every request answers "The paths are closed for now."; `tests/wandering_paths_test.lua` holds it, then turns it on for the rest.
+Only the live tester run switches it on, in its server copy: `tools/ci/live_switches.py` key `wanderingpaths` ("Live tester run in CI").
+
+**The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v60) plays it end to end:
+the walk to the Pathwarden, the offer (band, tier, 1-3 modifiers, every option priced as `P.price`), each gold option bought once (the gold taken equals the price,
+its bit set, 5 rerolls at x1.5, the sixth refused), a buy refused with the purse parked (`paths hold` / `release`), the path entered (30 minutes, Waning cut, walked + 1),
+buy, enter and offer refused while it runs, PATHS_HUNT seconds of hunting, the path's monsters at the health factor (`paths mon`: elites by Dread), the path ended
+by `paths expire path`, the monsters back to their health, the gold an hour within `gold_faucets_balance_config.lua` `limit` x the curve (the coffer taken out),
+a second offer with a new seed, a lapsed offer (`paths expire offer`) not sold, a second path left (`end` why "left").
+Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60; the last four only in closed test mode).
+Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, the skips), `tests/tester_helper_test.lua`.
+The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.
 
 ## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)
 
