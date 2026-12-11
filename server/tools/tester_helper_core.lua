@@ -3588,10 +3588,15 @@ function H.pathsTestOnly(what)
 end
 
 -- What a person does next on a path: a = {inside (a path runs and the bot is in its area), pos, monster = {pos} (the nearest monster of the
--- area), reach}. -> {mode = "wait" | "walk" | "fight", goal, reach, why, area}
+-- area), reach, entry = {pos} (v61: the path's arrival tile, given while a path runs and the bot is out of its area)}.
+-- -> {mode = "wait" | "walk" | "fight", goal, reach, why, area}. Out of the area with a path running the bot walks back to the arrival
+-- (the server ends the path for a member out of it for leaveSeconds: live tester run 2026-12-11)
 function H.pathsGuide(a)
 	a = type(a) == "table" and a or {}
 	if not a.inside then
+		if type(a.entry) == "table" and type(a.pos) == "table" and a.entry.x and a.pos.x then
+			return {mode = "walk", goal = xyz(a.entry), reach = {0, 1}, area = "entry", why = "back into the path's area"}
+		end
 		return {mode = "wait", why = "not on a path"}
 	end
 	local m = a.monster

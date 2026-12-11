@@ -404,6 +404,27 @@ function X.playerHit(creature, attacker, pd, pt, sd, st)
 	return pd, pt, sd, st
 end
 
+-- the path's hit cap (wandering_paths_config.lua hitCap): a source of ChaosHitCap, whose events (rift.lua RF.capLast, the last
+-- health and mana events of a player) cut one hit of a path's monster (or of its summon) on a member of that path
+function X.capShare(attacker, victim)
+	if not next(X.sessions) or not attacker or not victim or not victim.isPlayer or not victim:isPlayer() then
+		return nil
+	end
+	local judge = attacker
+	local master = attacker.getMaster and attacker:getMaster()
+	if master then
+		if master.isPlayer and master:isPlayer() then
+			return nil
+		end
+		judge = master
+	end
+	return P.capShare(cfg(), X.mon[judge:getId()], X.memberOf[victim:getId()])
+end
+if not ChaosHitCap then
+	dofile("data/scripts/chaos/hitcap_core.lua")
+end
+ChaosHitCap.setSource("paths", function(attacker, victim) return X.capShare(attacker, victim) end)
+
 local function freeSpot(pos, spread)
 	if ChaosSpawnTile and ChaosSpawnTile.find then
 		local ok, spot = pcall(ChaosSpawnTile.find, pos, {radius = spread, minRadius = 1, reachFrom = pos,
@@ -645,6 +666,9 @@ function X.enter(player)
 		setS(p, "active", s.endsAt)
 		setS(p, "walked", getS(p, "walked") + 1)
 		p:teleportTo(to)
+		if ChaosRift and ChaosRift.capLast then
+			pcall(ChaosRift.capLast, p) -- the cap events last, as the rift does when a character enters it
+		end
 		send(p, "hud", P.hudPayload(cfg(), s, t))
 		msg(p, "The path opens: %s for %d minutes.", hunt.name, math.floor((s.endsAt - t) / 60 + 0.5))
 	end)

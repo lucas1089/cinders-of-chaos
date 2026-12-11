@@ -5294,6 +5294,11 @@ do
 	check(g.mode == "fight" and g.goal.x == 13, "paths guide: a monster in reach, fight")
 	g = H.pathsGuide({inside = true, pos = {x = 10, y = 10, z = 7}, monster = {pos = {x = 20, y = 10, z = 7}}})
 	check(g.mode == "walk" and g.goal.x == 20 and g.reach[2] == H.PATHS_REACH - 1, "paths guide: farther, walk to it")
+	-- v61: out of the path's area with a path running, back to its arrival (live tester run 2026-12-11)
+	check(HELPER_VERSION >= 61, "the helper is version 61 or later (O964: the way back into the path's area)")
+	g = H.pathsGuide({inside = false, pos = {x = 10, y = 10, z = 7}, entry = {x = 90, y = 12, z = 7}})
+	check(g.mode == "walk" and g.goal.x == 90 and g.area == "entry" and g.reach[1] == 0, "paths guide: out of the area, back to the arrival")
+	eq(H.pathsGuide({inside = false, pos = {x = 10, y = 10, z = 7}}).mode, "wait", "paths guide: out and no path, wait")
 
 	local saved = {ChaosWanderingPaths, ChaosWanderingPathsConfig, ChaosWanderingPathsCore, ChaosTestersCore, ChaosPay, Game.getSpectators}
 	local tp = creature(268435493, "Tester Pth", {store = {[ST] = 1}})
@@ -5355,6 +5360,14 @@ do
 	talks["!tester"].onSay(tp, "!tester", "paths mon #70")
 	m = last(tp)
 	check(m:find('"mon":[', 1, true) and m:find('"name":"ash ghoul"', 1, true) and m:find('"sid":9', 1, true), "paths mon: the tag on the monster: " .. m)
+	-- v61: out of the area (a step past the box) the running path names its arrival and the guide walks back there
+	local home = tp.pos
+	tp.pos = {x = sess.area.x2 + 5, y = 100, z = 7}
+	talks["!tester"].onSay(tp, "!tester", "paths #72")
+	m = last(tp)
+	check(m:find('"inside":false', 1, true) and m:find('"entry":{', 1, true) and m:find('"area":"entry"', 1, true)
+		and m:find('"mode":"walk"', 1, true), "paths state: out of the area, back to the arrival: " .. m)
+	tp.pos = home
 	talks["!tester"].onSay(tp, "!tester", "paths expire path #71")
 	check(sess.endsAt <= os.time() and last(tp):find('"expired":"path"', 1, true), "paths expire path: it ends at the next tick")
 	ChaosWanderingPaths, ChaosWanderingPathsConfig, ChaosWanderingPathsCore, ChaosTestersCore, ChaosPay, Game.getSpectators =

@@ -171,5 +171,11 @@ return {
 	ground = rift.ground,
 	veilstorm = rift.veilstorm,
 	-- Elites: the chance a monster that meets a path member comes as magic (else rare)
-	elites = {base = 8, rareShare = 30}
+	elites = {base = 8, rareShare = 30},
+	-- one hit of a path's monster (its elites too) on a member of that path takes at most `share` x the member's pool: a source
+	-- "paths" of ChaosHitCap (hitcap_core.lua, the events of rift.lua RF.capLast). The hunt cap (hunt_hitcap_config.lua) leaves
+	-- the elite ranks and unpaced monsters out, and a path multiplies the hits (Brutality, Dread, harder): live tester run of
+	-- 2026-12-11, a level 1000 Mystic with 8,092 health died to one hit of 10,311 (127 %) of a path's Elite Ice Dragon. 0.60:
+	-- the share of the rift guardian, the Nemesis and the hunt cap
+	hitCap = {enabled = true, share = 0.60}
 }

@@ -45766,6 +45766,11 @@ Withering, Parched, Blighted Mending, the ground and storm hazards run as in a w
 The boons: Gilded Trail sends a Treasure Goblin at a kill count, Sealed Coffer a coffer with 8 minutes of the curve in coins and three magic guards, Echoing Spoils adds to the quantity.
 Rewards: quantity (`loot_config.lua` `rateMult`), rarity find (`loot.lua`), experience (an `onGainExperience` callback), capped at 25 / 60 / 50 %. The path's monsters go back to their health and speed when it ends.
 
+**Hit cap.** One hit of a path's monster (its elites and its summons too) on a member of that path takes at most `hitCap.share` (0.60) of the member's pool.
+A source "paths" of `ChaosHitCap` (`hitcap_core.lua`; the events of `rift.lua` `RF.capLast`, called again when a member enters), core `P.capShare`.
+The hunt cap ("One hit of a hunt monster (O831)") leaves the elite ranks and unpaced monsters out, and a path multiplies the hits.
+Live tester run of 2026-12-11: a level 1000 Mystic with 8,092 health died to one hit of 10,311 (127 %) of a path's Elite Ice Dragon, and the path ended with it.
+
 **Balance.** `python3 -I server/tools/wandering_paths_model.py --check` (numbers from `tools/wandering_paths_numbers.lua`):
 gold an hour at levels 400 / 1000 / 1500 / 2000 / 2500 at most 1.5 x the curve (the plain roll, each option, every option in a party of 5),
 each dearer option buys more risk (hunt level, monster health and damage, the modifiers' own reward fields) and more gold, no option gives back its price in gold over a path.
@@ -45778,14 +45783,17 @@ Tests: `tests/wandering_paths_test.lua` (server loop), `game_wanderingpaths/wand
 Off, the guide is not placed and every request answers "The paths are closed for now."; `tests/wandering_paths_test.lua` holds it, then turns it on for the rest.
 Only the live tester run switches it on, in its server copy: `tools/ci/live_switches.py` key `wanderingpaths` ("Live tester run in CI").
 
-**The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v60) plays it end to end:
+**The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v61) plays it end to end:
 the walk to the Pathwarden, the offer (band, tier, 1-3 modifiers, every option priced as `P.price`), each gold option bought once (the gold taken equals the price,
 its bit set, 5 rerolls at x1.5, the sixth refused), a buy refused with the purse parked (`paths hold` / `release`), the path entered (30 minutes, Waning cut, walked + 1),
 buy, enter and offer refused while it runs, PATHS_HUNT seconds of hunting, the path's monsters at the health factor (`paths mon`: elites by Dread), the path ended
 by `paths expire path`, the monsters back to their health, the gold an hour within `gold_faucets_balance_config.lua` `limit` x the curve (the coffer taken out),
 a second offer with a new seed, a lapsed offer (`paths expire offer`) not sold, a second path left (`end` why "left").
-Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60; the last four only in closed test mode).
-Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, the skips), `tests/tester_helper_test.lua`.
+Proof: a PASS needs PATHS_PROOF_KILLS (5) kills on the path, one of its monsters read with the health factor and read again after the end.
+A path that ends during the hunt (the bot died, or left the area) is a FAIL; SKIP only when no monster of the path came in sight.
+Helper v61: out of the area with the path running, the guide and `paths path` lead back to its arrival; the hunt targets only monsters inside the area.
+Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61; the last four only in closed test mode).
+Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, an empty spawn skips, the skips), `tests/tester_helper_test.lua`.
 The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.
 
 ## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)
