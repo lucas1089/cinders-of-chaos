@@ -6788,8 +6788,12 @@ class BossCopyWorld(LaneWorld):
     """the copy of a boss on one lane: it stands at x = 90 once made; the bot hurts it within 6 tiles; a mark falls on the bot's tile every
     `mark_every` looks while it is in reach: the guide says dodge and the bot has to step off before the next look"""
 
-    def __init__(self, err=None, spawn_err=None, level_ok=True, hits=3, kill=True, mark_every=4, listed=0, pz_first=False, die_after=None, blocked=(), far=True):
+    def __init__(self, err=None, spawn_err=None, level_ok=True, hits=3, kill=True, mark_every=4, listed=0, pz_first=False, die_after=None, blocked=(), far=True,
+                 act=None, layer='ok', pair=120):
         super().__init__(blocked=blocked, die_after=die_after)
+        # O981 b: act='Caelith' makes the copy an act boss with three phases (health over 66, over 33, the rest) and an effect layer each;
+        # layer: 'ok' the server sets 33 / 34 / 35, 'wrong' sets 33 in phase 2, 'skip' sets none in phase 2, 'lost' the outfit drops it
+        self.act, self.layer, self.pair, self.asked, self.layer_log = act, layer, pair, [], []
         if not far:
             self.pos = (86, 5)
         self.err, self.spawn_err, self.level_ok, self.hits, self.kill = err, spawn_err, level_ok, hits, kill
@@ -6800,13 +6804,29 @@ class BossCopyWorld(LaneWorld):
     def near(self):
         return abs(self.pos[0] - 90) <= 6
 
+    def phase(self):
+        return 1 if self.hp > 66 else (2 if self.hp > 33 else 3)
+
+    def layer_facts(self):
+        wants = [33, 34, 35] if self.pair >= 120 else []
+        ph = self.phase()
+        if wants and not any(n.startswith('%d:' % ph) for n in self.layer_log) and not (self.layer == 'skip' and ph == 2):
+            self.layer_log.append('%d:%d' % (ph, 33 if self.layer == 'wrong' and ph == 2 else wants[ph - 1]))
+        shader = int(self.layer_log[-1].split(':')[1]) if self.layer_log else 0
+        if self.layer == 'lost' and ph == 2:
+            shader = 0
+        return {'phase': ph, 'shader': shader, 'want': wants[ph - 1] if wants else None, 'wants': wants, 'pair': self.pair,
+                'log': list(self.layer_log)}
+
     def facts(self):
         out = {'level': 700, 'pos': self.at(), 'killed': self.killed, 'listed': self.listed, 'points': self.points,
-               'next': 'Talath' if self.level_ok else None, 'nextLevel': 650}
+               'next': (self.act or 'Talath') if self.level_ok else None, 'nextLevel': 650}
         if not self.made:
             out['guide'] = {'mode': 'wait', 'why': 'no boss copy of its own'}
             return out
-        out['boss'] = {'pos': {'x': 90, 'y': 5, 'z': 7}, 'name': 'Talath', 'hp': self.hp, 'left': 300}
+        out['boss'] = {'pos': {'x': 90, 'y': 5, 'z': 7}, 'name': self.act or 'Talath', 'hp': self.hp, 'left': 300}
+        if self.act:
+            out['layer'] = self.layer_facts()
         if self.marked_at is not None and self.pos[0] == self.marked_at:
             out['danger'] = {'left': 1500, 'labels': ['Frost Lance'], 'count': 1, 'here': True, 'tiles': [[self.marked_at, 5]]}
             side = -3 if self.marked_at >= 90 else 3   # toward the boss: the safe tile stays in reach
@@ -6818,6 +6838,10 @@ class BossCopyWorld(LaneWorld):
         return out
 
     def answer(self, command):
+        for verb in ('boss state ', 'boss spawn '):
+            if command.startswith(verb):
+                self.asked.append(command[len(verb):])
+                command = verb.strip()
         if command == 'boss state':
             if self.err:
                 return {'err': self.err}
@@ -6859,6 +6883,77 @@ class BossCopyWalk(unittest.TestCase):
 
     def tearDown(self):
         TX.BOSS_BUDGET, TX.SOLO_FIGHT_MIN, TX.SOLO_STUCK = self.keep
+        TX.set_boss(None)
+
+    def test_o981b_a_boss_by_name(self):
+        TX.set_boss('caelith')
+        self.assertEqual(TX.BOSS_ASK[0], 'caelith')
+        TX.set_boss('')
+        self.assertIsNone(TX.BOSS_ASK[0])
+        for bad in ('a;b', 'x' * 41, 'cael"ith'):
+            with self.assertRaises(ValueError):
+                TX.set_boss(bad)
+        self.assertIsNone(TX.BOSS_ASK[0], 'a refused name leaves the default')
+
+    def test_o981b_the_layer_rules(self):
+        t = {}
+        for ph, log in ((1, ['1:33']), (2, ['1:33', '2:34']), (3, ['1:33', '2:34', '3:35'])):
+            TX.boss_layer_look({'layer': {'phase': ph, 'shader': 32 + ph, 'want': 32 + ph, 'wants': [33, 34, 35], 'pair': 120, 'log': log}}, t)
+        t['killed'] = 1
+        self.assertEqual(TX.boss_layer_problems(t), ([], 'layer: phase 1 shader 33, phase 2 shader 34, phase 3 shader 35'))
+        t = {}
+        TX.boss_layer_look({'layer': {'phase': 2, 'shader': 33, 'want': 34, 'wants': [33, 34, 35], 'pair': 120, 'log': ['1:33', '2:33']}}, t)
+        self.assertIn('phase 2: shader 33 set, wants 34', TX.boss_layer_problems(t)[0])
+        t = {}
+        TX.boss_layer_look({'layer': {'phase': 2, 'shader': 33, 'want': 34, 'wants': [33, 34, 35], 'pair': 120, 'log': ['1:33']}}, t)
+        self.assertIn('phase 2: no effect layer set (wants shader 34)', TX.boss_layer_problems(t)[0])
+        t = {'killed': 1}
+        TX.boss_layer_look({'layer': {'phase': 1, 'shader': 33, 'want': 33, 'wants': [33, 34, 35], 'pair': 120, 'log': ['1:33']}}, t)
+        self.assertIn('killed in phase 1: the layers of phases 2-3 never set', TX.boss_layer_problems(t)[0])
+        t = {}
+        TX.boss_layer_look({'layer': {'phase': 1, 'shader': 0, 'want': None, 'wants': [], 'pair': 119, 'log': []}}, t)
+        self.assertEqual(TX.boss_layer_problems(t), ([], 'no effect layer: client pair 119 is under the act boss pair'))
+        self.assertEqual(TX.boss_layer_problems({}), ([], ''), 'no layer for another boss')
+        t = {}
+        for _ in range(2):
+            TX.boss_layer_look({'layer': {'phase': 1, 'shader': 0, 'want': 33, 'wants': [33], 'pair': 120, 'log': ['1:33']}}, t)
+        self.assertIn('phase 1: the outfit carries shader 0, the server set 33', TX.boss_layer_problems(t)[0])
+
+    def play_act(self, **kw):
+        TX.set_boss('caelith')
+        TX.BOSS_BUDGET = 120.0
+        return self.play(act='Caelith', hits=4, **kw)
+
+    def test_o981b_caelith_by_name_and_its_three_layers(self):
+        r, io = self.play_act()
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('killed the copy of Caelith', r.detail)
+        self.assertIn('layer: phase 1 shader 33, phase 2 shader 34, phase 3 shader 35', r.detail)
+        self.assertIn('boss state caelith', io.cmds)
+        self.assertIn('boss spawn caelith', io.cmds)
+        self.assertEqual(set(io.w.asked), {'caelith'})
+
+    def test_o981b_a_wrong_or_missing_layer_is_a_bug(self):
+        r, _ = self.play_act(layer='wrong')
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('phase 2: shader 33 set, wants 34', r.detail)
+        r, _ = self.play_act(layer='skip')
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('phase 2: no effect layer set', r.detail)
+
+    def test_o981b_a_pair_under_the_layers_is_a_note(self):
+        r, _ = self.play_act(pair=119)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('no effect layer: client pair 119', r.detail)
+
+    def test_o981b_the_named_copy_must_be_that_boss(self):
+        TX.set_boss('caelith')
+        r, io = self.play()   # the world makes Talath
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('asked for caelith, the copy is Talath', r.detail)
+        self.assertEqual(io.cmds[-1], 'boss close')
+        r, _ = self.play(level_ok=False)
+        self.assertEqual((r.status, r.detail), (TX.SKIP, 'no boss "caelith" for level 700'))
 
     def play(self, **kw):
         w = BossCopyWorld(**kw)

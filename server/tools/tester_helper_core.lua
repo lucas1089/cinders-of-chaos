@@ -1251,8 +1251,22 @@ function H.parsePvp(arg)
 	return parseWords(arg, "pvp", {"state", "path", "aim"})
 end
 
+-- "boss [state | spawn | path | close]" and, O981 b, "boss state NAME" / "boss spawn NAME" (a part of a boss's name: the copy of that boss, an
+-- act boss too, testers_boss.lua B.pick). -> what, nil, name (nil when none) | nil, usage
 function H.parseBoss(arg)
-	return parseWords(arg, "boss", {"state", "spawn", "path", "close"})
+	local text = tostring(arg or "")
+	local word, rest = text:match("^%s*(%a+)%s+(.-)%s*$")
+	if word and rest ~= "" and (word:lower() == "state" or word:lower() == "spawn") then
+		if #rest > 40 or not rest:match("^[%w%s',%-\128-\255]+$") then
+			return nil, "usage: boss [state | spawn | path | close] [NAME]"
+		end
+		return word:lower(), nil, rest
+	end
+	local what, usage = parseWords(arg, "boss", {"state", "spawn", "path", "close"})
+	if not what then
+		return nil, usage .. " [NAME]"
+	end
+	return what
 end
 
 -- O652: the foe a tester aims at inside a PvP place. `list`: {{pos = {x, y, z}, tester = bool, foe = bool, health = n, id = n}} of the players in

@@ -193,6 +193,12 @@ eq(K.shaderFor(nil, "Caelith", 1, 120), nil, "no fx table")
 eq(K.parsePair("-- x\nchaosClientPair = 120 -- note\n"), 120, "the pair of config.lua")
 eq(K.parsePair("chaosClientPair = 98"), 98, "on the first line")
 eq(K.parsePair("foo = 1"), nil, "no pair line")
+-- O981 b: every phase's shader of a boss, for the tester bots
+local ids = K.phaseShaders(FX, "Caelith", 120)
+eq(ids and table.concat(ids, ","), "33,34,35", "Caelith: the shader of each phase")
+eq(table.concat(K.phaseShaders(FX, "grael", 120), ","), "28", "Grael: one phase")
+eq(K.phaseShaders(FX, "Caelith", 119), nil, "below pair 120: none")
+eq(K.phaseShaders(FX, "Grave Rat", 120), nil, "another monster: none")
 
 -- campaign_bosses.lua on a mocked engine
 local events, spawnCb = {}, nil
@@ -210,8 +216,11 @@ Chaos.healthFactor = function(level)
 	return factor
 end
 dofile("data/scripts/chaos/campaign_bosses.lua")
+local nextId = 0
 local function monster(name, max, hp, master)
-	local m = {name = name, max = max, hp = hp, reg = {}}
+	nextId = nextId + 1
+	local m = {name = name, max = max, hp = hp, reg = {}, id = 0x40000000 + nextId}
+	function m:getId() return self.id end
 	function m:isMonster() return true end
 	function m:getName() return self.name end
 	function m:getMaster() return master end
@@ -268,6 +277,11 @@ eq(ChaosCampaignBosses.onPhase(cael, 3), 35, "phase 3: the void turn")
 local sets = cael.sets
 eq(ChaosCampaignBosses.onPhase(cael, 3), 35, "the same phase again")
 eq(cael.sets, sets, "no second outfit packet for the same shader")
+local log = ChaosCampaignBosses.layers[cael:getId()]
+eq(log and #log, 3, "O981 b: one note per layer set (the same shader again is no note)")
+eq(log and (log[1].phase .. ":" .. log[1].id .. " " .. log[2].phase .. ":" .. log[2].id .. " " .. log[3].phase .. ":" .. log[3].id),
+	"1:33 2:34 3:35", "the notes in order, phase and shader")
+eq(table.concat(ChaosCampaignBosses.phaseShaders("Caelith"), ","), "33,34,35", "X.phaseShaders at the recorded pair")
 local th = monster("Thraxas", 1000, 1000)
 eq(ChaosCampaignBosses.onPhase(th, 2), 32, "a boss without phases keeps its own")
 eq(ChaosCampaignBosses.onPhase(monster("Grave Rat", 10, 10), 2), nil, "another monster: nothing")
@@ -275,6 +289,8 @@ ChaosCampaignBosses.pair = 119
 local old = monster("Malchior", 1000, 1000)
 eq(ChaosCampaignBosses.applyLayer(old, 1), nil, "pair 119: nothing")
 eq(old.sets, 0, "no outfit change below pair 120")
+eq(ChaosCampaignBosses.layers[old:getId()], nil, "no note below pair 120")
+eq(ChaosCampaignBosses.phaseShaders("Caelith"), nil, "X.phaseShaders: nil below pair 120")
 
 print(string.format("campaign_bosses_test: %d checks, %d failures", count, failures))
 if failures > 0 then

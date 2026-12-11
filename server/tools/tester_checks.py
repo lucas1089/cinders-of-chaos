@@ -8166,7 +8166,75 @@ async def dodge_walk(io, r, pos, goal, trace, elapsed, steps=None):
     return spent + BOSS_DODGE_LOOK
 
 
+BOSS_ASK = [None]   # O981 b: the boss boss_copy_walk asks for by name (testers.py --boss NAME), None: the highest key boss of the level
+
+
+def set_boss(name):
+    """testers.py --boss NAME: boss_copy_walk asks the helper for the copy of that boss (a part of its name, an act boss too)"""
+    name = str(name or '').strip()
+    if name and (len(name) > 40 or not re.match(r"^[\w\s',-]+$", name)):
+        raise ValueError('--boss: a boss name of letters, spaces and , \' - (at most 40)')
+    BOSS_ASK[0] = name or None
+
+
+def boss_layer_look(s, t):
+    """O981 b: the effect layer of an act boss copy in an answer (`layer`: phase, shader now, want, wants, pair, log of "phase:id" the server
+    set): kept in the trace. The log is the server's own note of every swap, so a phase the bot did not look at is still there"""
+    ly = s.get('layer')
+    if not isinstance(ly, dict):
+        return
+    t['layer_seen'] = True
+    if isinstance(ly.get('pair'), int):
+        t['layer_pair'] = ly['pair']
+    if isinstance(ly.get('wants'), list):
+        t['layer_wants'] = [w for w in ly['wants'] if isinstance(w, int)]
+    got = t.setdefault('layer_set', {})   # phase -> the shader ids set in it (each once; the log is the server's whole list every look)
+    for n in ly.get('log') or []:
+        m = re.match(r'^(\d+):(\d+)$', str(n))
+        if m:
+            ids = got.setdefault(int(m.group(1)), [])
+            if int(m.group(2)) not in ids:
+                ids.append(int(m.group(2)))
+    ph, sh, want = ly.get('phase'), ly.get('shader'), ly.get('want')
+    if isinstance(ph, int):
+        t['layer_phase'] = max(t.get('layer_phase', 1), ph)
+        if want and sh != want and ph in got:
+            t['layer_bad'] = t.get('layer_bad', 0) + 1   # set for the phase, yet the outfit carries another shader now
+            if t['layer_bad'] >= 2:
+                t['layer_lost'] = (ph, sh, want)
+        else:
+            t['layer_bad'] = 0
+
+
+def boss_layer_problems(t):
+    """(faults, text) of the act boss layer of a trace: each phase the fight reached has the shader of its phase, set by the server once a
+    phase (the log), and the outfit kept it. No layer for another boss; a pair under the layers' pair is a note, not a fault"""
+    if not t.get('layer_seen'):
+        return [], ''
+    wants = t.get('layer_wants') or []
+    if not wants:
+        return [], 'no effect layer: client pair %s is under the act boss pair' % t.get('layer_pair')
+    got = t.get('layer_set') or {}
+    reached = max([t.get('layer_phase', 1)] + list(got))
+    faults = []
+    for p in range(1, reached + 1):
+        want = wants[min(p, len(wants)) - 1]
+        ids = got.get(p)
+        if not ids:
+            faults.append('phase %d: no effect layer set (wants shader %d)' % (p, want))
+        elif ids and any(i != want for i in ids):
+            faults.append('phase %d: shader %s set, wants %d' % (p, ','.join(str(i) for i in ids), want))
+    if t.get('killed') and len(wants) > 1 and reached < len(wants):
+        faults.append('killed in phase %d: the layers of phases %d-%d never set' % (reached, reached + 1, len(wants)))
+    if t.get('layer_lost'):
+        ph, sh, want = t['layer_lost']
+        faults.append('phase %d: the outfit carries shader %s, the server set %d' % (ph, sh, want))
+    seen = ', '.join('phase %d shader %s' % (p, '/'.join(str(i) for i in got[p])) for p in sorted(got))
+    return faults, 'layer: %s' % (seen or 'none set')
+
+
 def boss_copy_look(s, t):
+    boss_layer_look(s, t)
     t['killed'] = max(t.get('killed', 0), (s.get('killed') or 0) - t.get('killed0', 0))
     t['points'] = s.get('points') if s.get('points') is not None else t.get('points')
     if s.get('listed'):
@@ -8258,6 +8326,8 @@ def boss_copy_verdict(t):
     pts = ''
     if t.get('points0') is not None and t.get('points') is not None and t['points'] != t['points0']:
         pts = ', boss passive points %s -> %s' % (t['points0'], t['points'])
+    _f, layer = boss_layer_problems(t)
+    mech = mech + ('; ' + layer if layer else '')
     if t.get('killed'):
         return PASS, 'killed the copy of %s, its loot and kill are the bot\'s own%s (%s; %s)' % (t.get('name') or 'a boss', pts, mech, how)
     if t.get('hp') is not None and t['hp'] < 100:
@@ -8273,14 +8343,19 @@ def boss_copy_verdict(t):
 
 async def check_boss_copy_walk(io, name, cls, level):
     """a copy of a key boss for the bot (TEST ONLY, only while no player is near): it walks to it, fights with its own rotation, steps off the
-    telegraph marks the server sends, loots; the copy is the testers' own, so no share, board or kill row names a tester"""
+    telegraph marks the server sends, loots; the copy is the testers' own, so no share, board or kill row names a tester. O981 b: with
+    testers.py --boss NAME the copy of that boss (an act boss too); an act boss copy's effect layer is checked in every phase it reaches
+    (boss_layer_problems: the shader the server set in each phase, from its own notes, and the outfit kept it)"""
     key = 'boss_copy_walk'
-    a = await io.helper('boss state', 'boss', ANSWER)
+    ask = BOSS_ASK[0]   # O981 b: a boss by name (an act boss too), else the highest key boss of the level
+    a = await io.helper('boss state %s' % ask if ask else 'boss state', 'boss', ANSWER)
     if not isinstance(a, dict):
         return Result(key, name, cls, SKIP, 'no answer to !tester boss (old helper file)')
     if a.get('err'):
         return Result(key, name, cls, SKIP, str(a['err'])[:80])
     if not a.get('next'):
+        if ask:
+            return Result(key, name, cls, SKIP, 'no boss "%s" for level %s' % (ask, a.get('level')))
         return Result(key, name, cls, SKIP, 'level %s is under the lowest boss copy' % a.get('level'))
     r = {'name': name, 'lead': True, 'walker': RaidWalker(), 'inside': False}
     fallbacks = []
@@ -8290,15 +8365,20 @@ async def check_boss_copy_walk(io, name, cls, level):
     try:
         if a.get('boss'):
             await io.helper('boss close', 'boss', ANSWER)
-        made = await io.helper('boss spawn', 'boss', HELPER_WAIT)
+        spawn = 'boss spawn %s' % ask if ask else 'boss spawn'
+        made = await io.helper(spawn, 'boss', HELPER_WAIT)
         if isinstance(made, dict) and 'protection zone' in str(made.get('err') or ''):
             await io.go('hunt')   # a copy is not made in a protection zone: out to the hunt, like a person
             await io.sleep(SETTLE)
-            made = await io.helper('boss spawn', 'boss', HELPER_WAIT)
+            made = await io.helper(spawn, 'boss', HELPER_WAIT)
         if not isinstance(made, dict) or made.get('err') or not made.get('spawned'):
             return Result(key, name, cls, SKIP, 'no copy of its own: %s' % str((made or {}).get('err') or 'no answer')[:70])
         await io.sleep(SETTLE)
+        if ask and isinstance(made.get('boss'), dict) and ask.lower() not in str(made['boss'].get('name') or '').lower():
+            return Result(key, name, cls, FAIL, 'asked for %s, the copy is %s' % (ask, made['boss'].get('name')))
+        boss_layer_look(made, trace)
         await boss_copy_play(io, r, trace, BOSS_BUDGET)
+        trace['faults'].extend(boss_layer_problems(trace)[0])
         status, text = boss_copy_verdict(trace)
         return Result(key, name, cls, status, text, fallbacks)
     finally:

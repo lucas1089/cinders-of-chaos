@@ -129,8 +129,44 @@ def test_emulation():
     expect(not heads(row, 0.3)[..., 3].any(), 'no body: no particle at all')
 
 
+def test_void_motes():
+    """Velkara (owner 2026-12-11): a one-pixel violet mote on a dark robe hardly showed; the void mote is a 2 x 2 head nearly white
+    lavender with a tail of the accent itself, and more of them (a lower density threshold); the other themes keep their one pixel"""
+    import colorsys
+    t = F.read_table()
+    vel = [r for r in t if r['key'] == 'velkara'][0]
+    expect(vel['theme'] == 'void', 'Velkara is void')
+    head, tail = F.head_tail(vel)
+    h, s, v = colorsys.rgb_to_hsv(*head)
+    expect(v >= 0.9 and s <= 0.25, 'the void head is light: v %.2f s %.2f' % (v, s))
+    expect(tuple(round(x, 3) for x in tail) == tuple(round(x, 3) for x in F.rgb3(vel['accent'])), 'the void tail is the accent itself')
+    expect(F.THEME_LOOK['void'][2] == 2 and all(F.THEME_LOOK[k][2] == 1 for k in ('ember', 'frost', 'drip')), 'void 2 px, others 1 px')
+    expect(F.THEMES['void'][4] < 0.70, 'more void motes than before (density threshold under 0.70)')
+    text = open(F.shader_file(vel), encoding='utf-8').read()
+    expect('const float SIZE = 2.0;' in text, 'the Velkara shader draws 2 px motes')
+    car = open(F.shader_file(t[0]), encoding='utf-8').read()
+    expect('const float SIZE = 1.0;' in car, 'the Carnical shader keeps 1 px drops')
+    try:
+        import numpy as np
+    except ImportError:
+        print('skip void emulation: no numpy')
+        return
+    im = _canvas()
+    body = im[..., 3] == 255
+    squares = 0
+    for i in range(80):
+        o = F.emulate(im, i * 0.05, vel)
+        vals = set(np.unique(o[..., 3]).tolist())
+        expect(vals <= {0, 144, 255}, 'void: alpha 0 / 144 / 255 only: %r' % vals)
+        hd = (o[..., 3] == 255) & ~body
+        sq = hd[:-1, :-1] & hd[1:, :-1] & hd[:-1, 1:] & hd[1:, 1:]
+        squares += int(sq.sum())
+    expect(squares > 0, 'void: a 2 x 2 head beside the body at some time')
+
+
 def main():
     test_words()
+    test_void_motes()
     test_phases()
     test_current()
     test_emulation()

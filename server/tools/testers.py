@@ -50,6 +50,8 @@ O804-O818 module, the journey's walk, a helper probe, a window per opcode of --s
 a failed row is tried once more, then FAIL with the reason; a closed row with closed mode off is SKIP. The report's "Guided run (O820)" has a line
 per row (FAIL first) and the totals OK / FAIL / SKIP / no test yet. With --closed; not with --journey, --keystones, --checks or --video.
 --only KEY,AREA keeps just those rows (tester_guided.select_rows; the live tester run in CI, tools/ci/live_testers.sh).
+--boss NAME (O981 b, helper v66; with --checks or --guided): boss_copy_walk asks for the copy of that boss (a part of its name, an act boss of the
+campaign too, e.g. caelith) instead of the highest key boss of the level, and checks an act boss's effect layer in each fight phase.
 --closed (O582, tester_closed.py; the switch data/chaos_testers_closed must be on): closed test mode. Two tester guilds are made
 before the bots log in; the bots then run the closed checks (arena, battleground, the Marches, guild war, market, the bazaar
 lock, the guards the server runs) among themselves, never with a player, and play the raid like a party of people (walk, fight, loot,
@@ -10419,6 +10421,7 @@ def parse(argv):
                 '--levels': ','.join(str(v) for v in LEVELS), '--classes': 'auto', '--hash-iterations': 120000, '--town': 1,
                 '--minutes': TC.DEFAULT_MINUTES, '--host': '127.0.0.1', '--port': 7171, '--log': '',
                 '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': '',
+                '--boss': '',
                 '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int}
     vals = dict(defaults)
@@ -10457,6 +10460,10 @@ def parse(argv):
     if not 0 <= a.retreat_at <= 99:
         sys.exit('--retreat-at 1..99 (percent health; 0 or no option is the usual 30)')
     TX.set_retreat_at(a.retreat_at)   # O662: the scenario of a second retreat (0 = the usual 30 percent)
+    try:
+        TX.set_boss(a.boss)   # O981 b: boss_copy_walk asks for that boss by name (an act boss too)
+    except ValueError as e:
+        sys.exit(str(e))
     a.guided = flags['--guided']   # O820: 4 bots (or --count N) walk the checklist of tester_guided.py
     if a.guided and (a.journey or a.keystones or a.video or a.checks):
         sys.exit('--guided is a run of its own: not with --journey, --keystones, --video or --checks (it plays the checks as rows; '

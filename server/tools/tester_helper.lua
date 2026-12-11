@@ -99,7 +99,7 @@
 --     teleport room (hunt_teleports.lua ports, the window of progression_config.lua), the temple's great teleport, the stairs of the hall, the town
 --     portal beside the bot, the depot locker and the nearest monster, as a person sees them; the walk is `path pos`, the steps onto a teleport are
 --     the bot's; `jump` / `hall` are the TEST ONLY teleports of the counted fallback
---   * "!tester pvp [state | path]", "!tester boss [state | spawn | path | close]" (O652): PvP among the testers (ChaosTesters.pvpProbe: the PvP place,
+--   * "!tester pvp [state | path]", "!tester boss [state | spawn | path | close] [NAME]" (O652): PvP among the testers (ChaosTesters.pvpProbe: the PvP place,
 --     the foe the rules allow, the hits a rule cancelled, the arena, battleground and Marches views, the season rows of testers: 0) and the tester
 --     copy of a key boss (ChaosTestersBoss.probe: the copy, its telegraph marks and the safe tile, the kills, the boss points, the boards: no
 --     tester); `boss spawn` is the TEST ONLY grant (a tester only, logged, only while no player is near); inside a PvP place the helper's loop aims
@@ -126,6 +126,9 @@
 --     v65 (O975): before those legs, the route of the map itself (H.routeFind: a search over the tiles of the path's box to the nearest
 --     monster of the floor by walking, or to the arrival) and the engine walks a short leg of it (`route`, `leg`): the engine's own search
 --     gives up about 6 steps out, the camp of a planned hunt is 30-60 steps from its spawns
+--   * v66 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
+--     (testers_boss_config.lua actBosses, asked by name only); the answer's `layer` names an act boss copy's effect layer: the fight phase,
+--     the outfit shader set now and the one of the phase, and every layer the server set in order ("phase:id", campaign_bosses.lua)
 --   * v54 (O823): `mount give` writes no storage key of the engine's reserved range (the current mount, 10002011: the engine refused
 --     it with a log line each time); it tames the mount and names its client id (`look`) for the bot's outfit packet
 --   * once a minute it counts the testers in game; the server console gets "[tester-helper] testers online: N" when
@@ -157,7 +160,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 65
+HELPER_VERSION = 66
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -3506,11 +3509,12 @@ function commands.pvp(player, arg)
 	end
 end
 
--- "!tester boss [state | spawn | path | close]": reads ChaosTestersBoss.probe (O652). `spawn` is a copy of a key boss for the bot (TEST ONLY, logged,
+-- "!tester boss [state | spawn | path | close] [NAME]": reads ChaosTestersBoss.probe (O652; NAME, O981 b: that boss, an act boss too).
+-- `spawn` is a copy of a key boss for the bot (TEST ONLY, logged,
 -- only while no player is near and no lair's boss spawn is near: only the testers can hurt it, no board, no kill row), `path` the engine's path to
 -- it, `close` takes it away. `state` gives its telegraph marks and, when the bot stands in one, the safe tile (guide `dodge`).
 function commands.boss(player, arg)
-	local what, usage = H.parseBoss(arg)
+	local what, usage, which = H.parseBoss(arg)
 	if not what then
 		tell(player, "boss", {err = usage})
 		return
@@ -3523,14 +3527,14 @@ function commands.boss(player, arg)
 	if what == "close" then
 		tell(player, "boss", H.cutAnswer(B.probe(player), {closed = B.testerClose(player) and true or false}))
 	elseif what == "spawn" then
-		local m, why = B.testerSpawn(player)
-		tell(player, "boss", H.cutAnswer(B.probe(player), m and {spawned = true} or {err = tostring(why or "refused")}))
+		local m, why = B.testerSpawn(player, which)
+		tell(player, "boss", H.cutAnswer(B.probe(player, which), m and {spawned = true} or {err = tostring(why or "refused")}))
 	elseif what == "path" then
 		local probe = B.probe(player)
 		local got, why = goalPath(player, probe)
 		tell(player, "boss", H.cutAnswer(probe, got or {err = why}))
 	else
-		tell(player, "boss", H.cutAnswer(B.probe(player)))
+		tell(player, "boss", H.cutAnswer(B.probe(player, which)))
 	end
 end
 

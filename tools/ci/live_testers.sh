@@ -10,6 +10,7 @@
 #   OUT_DIR      the artifact folder
 #   LT_MODE      guided (default) | checks
 #   LT_ONLY      optional comma list: guided rows or areas (tester_guided.select_rows), or check names (tester_checks.py)
+#   LT_BOSS      optional boss name for the check boss_copy_walk (testers.py --boss, O981 b: an act boss such as caelith too)
 #   LT_MINUTES   wall minutes of the bots (default 60, 5 to 300); a guided run ends sooner when every row has its verdict
 #   LT_TESTERS   the testers.py to run (tools/ci/live_testers_test.py runs this script with a fake one)
 #
@@ -20,6 +21,7 @@ ENVF=${1:?testers env file}
 OUT=${2:?out dir}
 MODE=${LT_MODE:-guided}
 ONLY=${LT_ONLY:-}
+BOSS=${LT_BOSS:-}
 MINUTES=${LT_MINUTES:-60}
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 TESTERS=${LT_TESTERS:-$REPO/server/tools/testers.py}
@@ -40,6 +42,10 @@ if ! [[ "$MINUTES" =~ ^[0-9]+$ ]] || [ "$MINUTES" -lt 5 ] || [ "$MINUTES" -gt 30
 fi
 if [ -n "$ONLY" ] && ! [[ "$ONLY" =~ ^[A-Za-z0-9_\ ,-]+$ ]]; then
   echo "LT_ONLY: names of rows, areas or checks separated by commas" >&2
+  exit 2
+fi
+if [ -n "$BOSS" ] && ! [[ "$BOSS" =~ ^[A-Za-z0-9\ \',-]{1,40}$ ]]; then
+  echo "LT_BOSS: a boss name of letters, spaces and , ' - (at most 40)" >&2
   exit 2
 fi
 mkdir -p "$OUT"
@@ -113,8 +119,9 @@ if [ -n "$TFS_LOG" ]; then args+=(--log "$TFS_LOG"); fi
 if [ -n "$HOST" ]; then args+=(--host "$HOST"); fi
 if [ -n "$PORT" ]; then args+=(--port "$PORT"); fi
 if [ -n "$ONLY" ]; then args+=(--only "${ONLY// /}"); fi
+if [ -n "$BOSS" ]; then args+=(--boss "$BOSS"); fi
 
-echo "== tester bots: $MODE, $COUNT bots, $MINUTES min${ONLY:+, only $ONLY}"
+echo "== tester bots: $MODE, $COUNT bots, $MINUTES min${ONLY:+, only $ONLY}${BOSS:+, boss $BOSS}"
 rc=0
 (
   set -a

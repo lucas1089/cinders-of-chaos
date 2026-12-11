@@ -1710,6 +1710,18 @@ eq(T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--checks']).no_gea
 eq(T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--checks', '--no-gear']).no_gear, True, '--no-gear is a flag of run')
 ok(T.TX.CheckRun('Tester Aaa', 'Warrior', 100).gear is True, 'a CheckRun gears up by default')
 
+# ---------------------------------------------------------------- O981 b: --boss NAME, the boss of boss_copy_walk by name
+_pb = T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--checks', '--only', 'boss_copy_walk', '--boss', 'caelith'])
+eq((_pb.boss, T.TX.BOSS_ASK[0]), ('caelith', 'caelith'), '--boss: the name reaches boss_copy_walk')
+eq(T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--checks']).boss, '', '--boss: none by default')
+eq(T.TX.BOSS_ASK[0], None, '--boss: no name, the highest key boss of the level')
+try:
+    T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--checks', '--boss', 'cael;ith'])
+    ok(False, '--boss: a name with another sign is refused')
+except SystemExit as e:
+    ok('--boss' in str(e), '--boss: a name with another sign is refused')
+T.TX.set_boss(None)
+
 # ---------------------------------------------------------------- O660: the checks run from the temple, a dead bot rests
 class A660:
     host = '10.0.0.1'

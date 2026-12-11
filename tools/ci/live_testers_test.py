@@ -245,6 +245,7 @@ assert '--closed' in args and opt('--count') == '2' and opt('--minutes') == '5',
 assert opt('--host') == '127.0.0.1' and opt('--port') == '17171', args
 mode = 'guided' if '--guided' in args else 'checks'
 assert opt('--only') == os.environ.get('WANT_ONLY', ''), args
+assert opt('--boss') == os.environ.get('WANT_BOSS', ''), args
 os.makedirs(os.path.join(state, 'runs'), exist_ok=True)
 os.makedirs(live, exist_ok=True)
 json.dump({'name': 'Tester Aka', 'goal': 'guided'}, open(os.path.join(live, 'Tester Aka.json'), 'w'))
@@ -308,13 +309,20 @@ class Script(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn('| FAIL | pets |', read(os.path.join(out, 'live-testers-report.md')))
 
+    def test_a_boss_by_name(self):
+        p, out = self.run_script(LT_MODE='checks', LT_ONLY='boss_copy_walk', WANT_ONLY='boss_copy_walk', LT_BOSS='caelith', WANT_BOSS='caelith')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn('boss caelith', p.stdout)
+        p, _ = self.run_script(LT_BOSS="O Carniçal do Poço")
+        self.assertEqual(p.returncode, 2, 'ASCII only: the helper takes a part of the name, so carni asks for that boss')
+
     def test_bots_could_not_run(self):
         p, _ = self.run_script(FAKE_RC='3')
         self.assertEqual(p.returncode, 1)
         self.assertIn('exit 3', p.stdout)
 
     def test_refusals(self):
-        for env in ({'LT_MODE': 'free'}, {'LT_MINUTES': '2'}, {'LT_ONLY': 'a;rm -rf /'}):
+        for env in ({'LT_MODE': 'free'}, {'LT_MINUTES': '2'}, {'LT_ONLY': 'a;rm -rf /'}, {'LT_BOSS': 'a;b'}, {'LT_BOSS': 'x' * 41}):
             p, _ = self.run_script(**env)
             self.assertEqual(p.returncode, 2, env)
 

@@ -24,5 +24,13 @@ return {
 	bosses = {
 		"Kaelgor the Infernal Warlord", "Skaldra the Rime Queen", "The Rotmother", "Nyxareth the Void Archon", "Vharok the Blood Colossus",
 		"Talath", "Malgrath, the Drowned Crown"
-	}
+	},
+	-- O981 b: the act bosses of the campaign (campaign_bosses_config.lua, open world, solo), asked by name only (`!tester boss spawn caelith`,
+	-- testers.py --boss): the default pick above stays the key bosses. A copy of one shows its effect layer (an outfit shader from client pair
+	-- 120, campaign_bosses.lua) and, for Caelith, the swap of each fight phase; the probe names the shader set in each phase.
+	actBosses = {"O Carniçal do Poço", "Grael", "Velkara", "Ithrael", "Malchior", "Thraxas", "Caelith"},
+	-- an act boss copy keeps this share of its health: the act bosses are 150 s solo fights (boss_mechanics_config.lua `ref`), so 0.15 is
+	-- about 20-40 s for a bot of the boss's level, and each of Caelith's three phases stays up for a few looks of the bot (at 0.02 a bot
+	-- would pass 66% and 33% between two looks, or kill it before the fight's tick enters a phase)
+	actHealthShare = 0.15
 }
