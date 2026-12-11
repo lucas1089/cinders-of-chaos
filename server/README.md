@@ -44087,8 +44087,17 @@ files. The names are the campaign data's, so `world_campaign.py` spawns each in 
 - **Looks.** Stand-ins: worn boss looks of the pair (PAIR_ASSETS 119), no hunt monster's (check_content.py, the pool rule), none
   twice, none a raid boss's, an Omen's or a pair 26 owner look (those must stay one monster's: raid_test, rift_test, owner_art_test).
   The prologue ghoul wears the raid's Sepulchre Ghoul (18), Grael a dormant donor boss (1497), Velkara, Ithrael, Malchior and Thraxas
-  the world bosses' looks (Skaldra 1534, Nyxareth 1538, Vharok 1537, Kaelgor 1536), Caelith the Cinderheart's (2126). `server/data/monster/monster_campaign_looks.csv` (monster, look, new_look) keeps `new_look` empty until the art pass; that
-  pass fills it and adds an install step behind its pair, as the other look maps.
+  the world bosses' looks (Skaldra 1534, Nyxareth 1538, Vharok 1537, Kaelgor 1536), Caelith the Cinderheart's (2126). The files
+  keep these stand-ins below pair 120.
+- **Own looks (art pass, pair 120).** Outfits 3766-3772 in act order (Carniçal, Grael, Velkara, Ithrael, Malchior, Thraxas, Caelith):
+  4x4 PixelLab drawings from our words at the game's angle (`client/tools/sprites/gen_campaign_bosses.py`, client/MANIFEST.md
+  "Pair 120"). `server/data/monster/monster_campaign_looks.csv` (monster, look, new_look) maps them (`gen_campaign_bosses.py looks`).
+  Install step `campaignbossart` (`install_campaign_boss_art.py`, right after `bananamonsters`) rewrites the `<look type>` of the
+  seven files at `chaosClientPair` >= `client_pair.PAIR_CAMPAIGN_BOSSES` = 120; below it, it warns and changes nothing. Dry run,
+  idempotent; a file with another look or none is an error. The world bosses that share the stand-ins (Skaldra 1534, Kaelgor 1536)
+  keep theirs. `campaign_bosses_config.lua` keeps the stand-in `look` (the config is the pair 119 truth). Test
+  `install_campaign_boss_art_test.py`; check_content.py holds the map (no player look, no other wearer, idle rows of look_idle.csv).
+  The act bosses are in no hunt pool, so the pool audits do not read the map.
 - **Not in the bounty pool or the bestiary**: neither system needs every boss, and the pool counts stay.
 - **Families and voices.** Hand rows of `monster_families.csv`; English voice lines with their pt-BR rows in `monster_voices_pt.tsv`.
 - **Tests.** `tests/campaign_bosses_test.lua` (config against `campaign_world.json` and the files, a profile each, the solo kill

@@ -1,0 +1,8 @@
+key,src,art,new,tiles,scale,lean,disp,float,idle,idle_ms,walk,walk_ms,walk_src,west,east,idle_frames,walk_frames,colours,pixels
+carnical,9994a3dd4cb1,redraw,3766,4x4,1.00,0.00,-48:-3,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,460,124231
+grael,3a5d2ea879ac,redraw,3767,4x4,1.00,0.00,-40:-3,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,335,120727
+velkara,454ab08244c6,redraw,3768,4x4,1.00,0.00,-48:-4,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,174,123587
+ithrael,0dd0652f5442,redraw,3769,4x4,1.00,0.00,-46:-2,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,332,162648
+malchior,03a45d073d6a,redraw,3770,4x4,1.00,0.00,-44:-4,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,150,163326
+thraxas,97df8ce9c1f4,redraw,3771,4x4,1.00,0.00,-48:-4,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,440,145621
+caelith,919a143fcd14,redraw,3772,4x4,1.00,0.00,-36:-2,0,4,300,8,100,walk,own,own,4/4/4/4,8/8/8/8,226,191395
