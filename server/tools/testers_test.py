@@ -474,6 +474,37 @@ k.keep_alive(115.8)
 eq('!tester hunt' in said, True, 'back to the hunt after the rest, once the health is back')
 eq(said.count('!tester town'), 1, 'one flee a minute')
 
+# O977 (fifth live run 2026-12-11): a check that holds a Wandering Path sets the flee to `paths camp`: the retreat to the path's arrival,
+# inside its area; the temple flee left the area for leaveSeconds and the server ended the path. No rest in the temple: a second retreat
+# 30 s later; judged by the helper's `camp` answer
+eq((TC.flee_kind(None), TC.flee_kind('town'), TC.flee_kind('paths camp')), ('town', 'town', 'camp'), 'flee_kind: the answer kind of each flee')
+rf = T.Results(1)
+kf = T.TesterBot(4, dict(bot), A(), 1, rf, {'rotation': [hit], 'heal': heal})
+kf.conn, kf.cid = C(), 0x10000004
+kf.helper['info'] = {'potions': {'health': 266}}
+saidf = []
+kf.say = lambda text, kind=1: saidf.append(text)
+kf.stay = True   # a check holds the bot: the old last-resort rule (FLEE_LAST with the heal and the potion on cooldown)
+kf.flee_cmd = 'paths camp'
+kf.read(b'\x8c' + struct.pack('<I', kf.cid) + b'\x09')  # 9 %
+kf.ready.update(heal=999.0, potion=999.0)
+kf.keep_alive(300.0)
+eq(saidf[-1], '!tester paths camp', 'a path held: the flee goes to the path\'s camp, not the temple')
+ok('!tester town' not in saidf, 'no temple flee while the path runs')
+eq(kf.back_at, None, 'no rest in the temple: the check\'s loop goes on')
+eq([c for _t, _h, c in kf.flee_log], ['paths camp'], 'the flee is logged for the check')
+kf.helper['camp'] = {'camp': {'x': 1, 'y': 1, 'z': 7}, 'inside': True}
+kf.keep_alive(300.0 + TC.FLEE_LOOK + 0.1)
+eq(rf.d['behaviours']['flee'].get('ok'), 1, 'judged by the camp answer')
+kf.keep_alive(320.0)
+eq(saidf.count('!tester paths camp'), 1, 'one retreat in 30 s')
+kf.keep_alive(331.0)
+eq(saidf.count('!tester paths camp'), 2, 'a second retreat 30 s on (no temple rest holds it)')
+kf.flee_cmd = None
+kf.ready['flee'] = 0
+kf.keep_alive(400.0)
+eq(saidf[-1], '!tester town', 'the check over: the temple flee again')
+
 # O802: every potion try is judged (the old setdefault judged one of two drunk 1.1 s apart); the drinker's own "Aaaah..." proves
 # the drink under steady damage (no rise seen); a neighbour's does not; a session end leaves the waiting tries expected
 def speech(name, text):

@@ -1573,6 +1573,19 @@ class CheckIO(KeyIO):
                 b.in_raid = bool(on) and not keep_flee
                 b.stay = bool(on)
 
+    def flee_to(self, names, command=None):
+        """O977: the helper command a flee says (None: `town`, the temple). A Wandering Path ends for a member out of its area for
+        leaveSeconds, so its check retreats the bot to the path's camp (`paths camp`) while the path runs (live run 2026-12-11, fifth)"""
+        for name in names or []:
+            b = self._bot(name)
+            if b is not None:
+                b.flee_cmd = command
+
+    def flees(self, name):
+        """O977: [(monotonic time, health percent, command)] of the bot's flees"""
+        b = self._bot(name)
+        return list(getattr(b, 'flee_log', None) or []) if b is not None else []
+
     def sql(self, statements):
         try:
             sql(statements)
@@ -2412,6 +2425,8 @@ class TesterBot(LT.Bot):
         self.last_progress = None  # the last experience or loot message (TC.hunt_outcome)
         self.last_move = None  # O689: (helper move 'hunt' / 'town', monotonic time) of the last answer, for the death line
         self.flee_check = None  # (when to judge it, health at the flee) of the flee under way (TC.flee_outcome)
+        self.flee_cmd = None    # O977: the helper command of a flee a check sets (None: `town`, the temple); `paths camp` while a path runs
+        self.flee_log = []      # O977: (monotonic time, health percent, helper command) of each flee, the checks read it
         self.npc_spoke = False
         self.nothing_to_sell = False
         self.walk_until = 0.0  # until when a blind walk is the likely cause of a "not possible"
@@ -3200,7 +3215,8 @@ class TesterBot(LT.Bot):
         if self.flee_check and now >= self.flee_check[0]:
             at_flee = self.flee_check[1]
             self.flee_check = None
-            outcome, why = TC.flee_outcome(at_flee, self.health, self.died, self.helper.get('town'), 100)   # O802: health in percent
+            kind = TC.flee_kind(self.flee_cmd)   # O977: the answer of the command the flee said (`town`, or `camp` of `paths camp`)
+            outcome, why = TC.flee_outcome(at_flee, self.health, self.died, self.helper.get(kind), 100)   # O802: health in percent
             self.results.behaviour('flee', outcome, self)
             if outcome != 'ok':
                 self.results.count('failures', 'flee: ' + why, self)
@@ -3265,16 +3281,20 @@ class TesterBot(LT.Bot):
         if why and not self.in_raid and not self.back_at and self.ready.get('flee', 0) <= now:
             # O800: at FLEE_AT whatever is ready, or under FLEE_SOFT when the health falls faster than it lasts (was: under 20 %
             # with the heal and the potion both on cooldown, one second from death in a pack)
-            self.helper.pop('town', None)
-            self.say('!tester town')
+            cmd = self.flee_cmd or 'town'   # O977: a check that holds a Wandering Path retreats to the path's camp, not the temple
+            self.helper.pop(TC.flee_kind(cmd), None)
+            self.say('!tester ' + cmd)
+            self.flee_log.append((now, self.health, cmd))
+            del self.flee_log[:-20]
             self.ready['flee'] = now + 30
-            self.back_at = now + FLEE_REST
+            if not self.flee_cmd:   # the camp retreat keeps the check's loop going: no rest in the temple, a second retreat 30 s on
+                self.back_at = now + FLEE_REST
             self.rest_since = now
             self.trouble = (self.trouble or []) + [now]
             del self.trouble[:-10]
             self.flee_check = (now + TC.FLEE_LOOK, self.health)
             self.results.behaviour('flee', 'tried')
-            self.results.log(self, 'do', 'flee at %d %% health (%s)' % (self.health, why))
+            self.results.log(self, 'do', 'flee at %d %% health (%s)%s' % (self.health, why, '' if cmd == 'town' else ': ' + cmd))
             return
         if self.rotation_paused:   # O686 phase 8: a check casts the pair of spells itself (the rotation would take the attack group between the two)
             return
