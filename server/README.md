@@ -44354,6 +44354,42 @@ New map phase 2 (owner approved the plan 2026-12-11). The campaign world of O962
 
 **Not done.** No render of the polished world in this change. Céu's own borders between some heaven grounds, mountains on the land and a hand-shaped Ostenvale are left for an art pass. No bot covers the quests yet.
 
+## Campaign as one continuous world (O972) (`tools/world_continent.py`, `tools/world_campaign.py`, `campaign.lua`)
+
+Owner 2026-12-11: one big map where every hunt meets on foot, by doors, holes or stairs. Open and irregular, where a player can take the wrong path. Approved: act gates are passages on foot that open when the act is done; Earth, Sky and Hell meet on foot.
+
+**Learned profile.** `tools/areaplan/world_profiles/continent.json` (key `continent`, source `old_base_map`) is `world_learn.py` run on the old base map: statistics only, no coordinate.
+- Read by `world_continent.continent_knobs`: branch share 0.345, 3 ways into a hunt, land monsters 1.79 a 100 tiles, teleport share 3.75%.
+- Three of four hunts there are entered on foot; the campaign enters every one on foot.
+
+**One land a continent.** `world_continent.grow_layout` places the boxes of a continent along a tree from its first city: an act's boxes close together, a gap of 14 tiles and more between acts.
+- `lay_land` fills the ground between the areas of an act: a Voronoi label per act, land 18-30 tiles round an area, gaps under twice 30 tiles closed, bands along the tree so two acts touch.
+- Grounds from the nearest outdoor area of the act with noise, groves of trees or rocks, scattered decor. A ridge (mountain, lava, void) where two acts meet, and round the ground of another continent on the same floor. A coast of water, lava or void round the land.
+- `open_rim` takes away the rock rim of every outdoor area (city, district, hunt zone) round its outline, ragged outcrops kept. The frame of the view is gone.
+- `open_area` cuts 3 ways from the land into each hunt zone (2 into a city, 1 into a district), 3 tiles wide. A dungeon zone with no way in gets a hole, a cave one floor down and a ladder (`cave_way`).
+- `lay_roads`: a minimum tree of roads over the ways in and the gate ends of an act, then side paths that end in the land (dead ends, the wrong path).
+- Land spawns from the monsters of the nearest zone, kept off the roads and the camps.
+- Groves never cut an act's land in two: a walkable pocket of 24 tiles or more is joined to the largest one, its trees taken off the way (`join_groves`).
+- A dungeon's box is rock inside its rim, a hill over the dungeon; its hole lies outside the box.
+- Land no one reaches on foot is closed by a grove. A lone prop left on an opened rim goes (the look audit's LONE_PROP).
+
+**Act gates are passages.** `world_continent.gate_passage` cuts a way across the ridge between two acts, with two posts and the gate tile in the middle.
+- Gate kind `passage` in the campaign json (`at`, `from`, `to`, action id of the block 47110-47129).
+- `campaign.lua` sets the action id on the gate ground at startup. A closed gate sends the player back with the sealed text (`campaign_core.lua` `K.gateStep`).
+- The gate between the last act of one continent and the first of the next stands before the link area.
+
+**Stairs between continents.** `link_area_plan`: a hall on each floor from one continent's surface to the next one's, joined by stairs, with a wing each.
+- Up: A Grande Escadaria (Terra floor 7 to Céu floor 5). Down: A Descida (Céu floor 5 to Inferno floor 8). Same floor: O Passo.
+- Each opens with the gate of the act before it. No travel portal is left (`travel` is empty).
+
+**Instances.** A copy is the whole act region: its zones, their ways and its land. Cities, link areas and gate passages turn to ridge in a copy. Copies stack south of the world; a copy's players go back by the exit portal.
+
+**QA.** Each continent reached from its temple with the gates between continents closed; the chain of zones on foot; each copy reached from its entry and inside its block; the last boss on foot from the first zone; each gate seals its act. The orphan border pieces of the opened rims are swept over the whole map (`world_gen.Surface.sweep(everywhere=True)`).
+
+**Tests.** `world_gen_test.py` section 8 (passages, the descent, land, no travel), `campaign_audit.py --check` on the example, `campaign_test.lua` (passage gates), `campaign_engine_test.lua`.
+
+**Not done.** The land still follows the boxes: straight runs show at their edges and the overview reads as boxes on a wide rim. A dungeon's hill is a flat rock square. The gate posts are plain stone pillars. Zone grounds and land grounds meet on a plain border. Rendered offline only, never walked in game.
+
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
 Two small tools the map editor runs with New world's Python (mapeditor/README.md "Link hunts, teleport room and
@@ -45767,6 +45803,13 @@ The install step `wanderingpaths` copies the NPC files. The engine places the gu
 **A path.** Say `path` (or `senda`) to the guide: the window opens with an offer.
 - The hunt: a random hunt of level 400+ (the middle of its band) within 0.85-1.15 of the character's level, widened 5% a side up to four times, else the nearest.
   The hunts are `data/lib/chaos_hunt_places.lua` (`places` arrival, `base` dest) and the campaign's zones (copy 0's start and box).
+- Only hunts with monsters (O971). At startup (and at the first offer) every hunt is checked against the map's spawn file
+  (`spawnFile`, default `data/world/<mapName>-spawn.xml`): the spawn monsters whose monster type the server loaded are counted inside the hunt's area
+  (its box, else 60 tiles round its arrival and two floors up and down; `P.spawnCounts`). A hunt with fewer than `minSpawns` (10) is never offered.
+  The console says `[Chaos wanderingpaths] N of M hunts hold monsters of the spawn file` and names each hunt left out with its count.
+  No spawn file read: no hunt is verified, the console says so and the Pathwarden offers none ("No hunt of your level is open to the paths yet.").
+  The arrival of a planned hunt is its protection zone camp: its spawns start 10-37 tiles in (the 850-1260 band: none within 8 tiles of the arrival,
+  75-186 in the area), so the area is what counts, not the arrival tile.
 - 1-3 modifiers (50 / 35 / 15 %), at most 3 prefixes, 2 suffixes, 1 boon.
   The pool is the 25 waystone modifiers and 9 of the rifts made for an open hunt, copied by key from `rift_config.lua`:
   Swarm, Teeming, Warbands, Single Brood (prefixes), Frayed Wards, Waning Veil (suffixes) and the boons Gilded Trail, Sealed Coffer, Echoing Spoils (gold on the HUD).
@@ -45812,17 +45855,29 @@ Tests: `tests/wandering_paths_test.lua` (server loop), `game_wanderingpaths/wand
 Off, the guide is not placed and every request answers "The paths are closed for now."; `tests/wandering_paths_test.lua` holds it, then turns it on for the rest.
 Only the live tester run switches it on, in its server copy: `tools/ci/live_switches.py` key `wanderingpaths` ("Live tester run in CI").
 
-**The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v61) plays it end to end:
+**The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v64) plays it end to end:
 the walk to the Pathwarden, the offer (band, tier, 1-3 modifiers, every option priced as `P.price`), each gold option bought once (the gold taken equals the price,
 its bit set, 5 rerolls at x1.5, the sixth refused), a buy refused with the purse parked (`paths hold` / `release`), the path entered (30 minutes, Waning cut, walked + 1),
 buy, enter and offer refused while it runs, PATHS_HUNT seconds of hunting, the path's monsters at the health factor (`paths mon`: elites by Dread), the path ended
 by `paths expire path`, the monsters back to their health, the gold an hour within `gold_faucets_balance_config.lua` `limit` x the curve (the coffer taken out),
 a second offer with a new seed, a lapsed offer (`paths expire offer`) not sold, a second path left (`end` why "left").
 Proof: a PASS needs PATHS_PROOF_KILLS (5) kills on the path, one of its monsters read with the health factor and read again after the end.
-A path that ends during the hunt (the bot died, or left the area) is a FAIL; SKIP only when no monster of the path came in sight.
+A path that ends during the hunt (the bot died, or left the area) is a FAIL.
+O971 (live run 2026-12-11, SKIP "the hunt's spawn was empty"): the bot stood 240 s in the hunt's camp, because the v62 guide looked for monsters in the
+8 x 6 window round the bot only. Helper v63 searches the whole area (every floor of its box) and walks to the nearest monster on the bot's floor;
+the running path counts them (`areaMon`, `floorMon`, `sightMon`). Monsters on the bot's floor of the area but none reached: FAIL;
+none on its floor: SKIP with the count of the other floors; none in the area at all: SKIP (the server checked the spawns at startup).
 Helper v61: out of the area with the path running, the guide and `paths path` lead back to its arrival; the hunt targets only monsters inside the area.
-Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61; the last four only in closed test mode).
-Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, an empty spawn skips, the skips), `tests/tester_helper_test.lua`.
+O973 (third live run 2026-12-11, FAIL "0 kill(s) on the path in 61 s; a second roll answered error; raise on a lapsed offer answered error; the second path
+did not open"): two causes, both of the bot. (1) The engine's path search found no way to the guide's monster (far, or behind a wall), so the bot stepped
+blind into walls for 36 s ("There is not enough room." each step) until the walk counted as stuck. Helper v64: `paths path` then tries the next monsters
+of the bot's floor (in sight first, then the nearer, `H.PATHS_TRIES` 6) and one leg toward the goal (as `path toward`); a blocked walk is named in the
+verdict with what `paths path` answered. (2) The path ends where it was walked, and the window answers only next to the Pathwarden
+("Speak to the Pathwarden first.", `refuse` in `wandering_paths.lua`: the design, not a bug). The check walks back to him before the second roll and puts
+the refusal's text in the fault. The two deaths of that run came after the check, in the bot's own hunt (Dark Sorcerer 20 %, Lacewing Moth 17 % of the
+maximum health as the biggest hit), not on the path.
+Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61, v63, v64; the last four only in closed test mode).
+Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, the walk back to the Pathwarden after the path, a blocked walk names `paths path`, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area).
 The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.
 
 ## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)

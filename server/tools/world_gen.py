@@ -1208,10 +1208,14 @@ class Surface:
         for k in sorted(todo):
             self.lay(k)
 
-    def sweep(self, client_pair):
+    def sweep(self, client_pair, everywhere=False):
         """the border pieces of an area's own tiles round a carved rock tile that lost their ground (the audit's
-        ORPHAN_BORDER, its own fix: the piece goes) -> how many are left"""
+        ORPHAN_BORDER, its own fix: the piece goes) -> how many are left; `everywhere` looks at every border piece
+        of the map off the roads (a campaign that opened the rock rims of its areas)"""
         near = set()
+        if everywhere:
+            near = {k for k, t in self.tiles.items()
+                    if k not in self.road and any(i in self.border_ids for i, _a in t['items'])}
         for k in self.carved:
             for dx, dy in C.D8:
                 n = (k[0] + dx, k[1] + dy, k[2])
@@ -1221,8 +1225,8 @@ class Surface:
         for _round in range(3):
             if not near:
                 return 0
-            sub = {}
-            for k in near:
+            sub = self.tiles if everywhere else {}
+            for k in (() if everywhere else near):
                 for dx in range(-3, 4):
                     for dy in range(-3, 4):
                         n = (k[0] + dx, k[1] + dy, k[2])

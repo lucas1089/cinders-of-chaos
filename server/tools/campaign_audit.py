@@ -9,7 +9,8 @@ area (its copies are the same area moved, the world QA checks each copy's reach)
   qa         the area planner's QA errors of the zone (warnings counted)
   reach      every copy of the zone reached on foot from its entry, the zone's start reached on foot from the zone before
              (the world QA: tools/world_campaign.py), and the continent reached from its temple
-  tiles      the map tile audit over the zone and its frame (world_gen.area_audit: the audit_map_tiles.py rules)
+  tiles      the map tile audit over the zone with the world 3 tiles round it (world_gen.area_audit: the
+             audit_map_tiles.py rules; findings on the zone's own tiles)
   look       audit_plan_look.py's codes that hold for every plan: HANGING_CUT, LONE_PROP
   hunt       audit_hunts.py's density and size over the zone's walkable ground off the camp (the protection zone):
              `packed`, `stacked`, `sparse`, `small` and `band` (the monsters' hunting level against the zone's band) fail;
@@ -48,6 +49,21 @@ ARENA_PIECES = 8                # an act boss's arena: at least this many pillar
 
 
 # ------------------------------------------------------------------------------------------------ pieces
+def zone_tile_audit(res, world_tiles, pair, ring=3):
+    """the map tile audit over a zone's tiles with the world round them (O972: a zone opens into the land, so a border
+    piece at its edge may edge the land's ground): findings on the zone's own tiles only"""
+    own = set(res['tiles'])
+    frame = {}
+    for (x, y, z) in own:
+        for dx in range(-ring, ring + 1):
+            for dy in range(-ring, ring + 1):
+                k = (x + dx, y + dy, z)
+                if k not in own and k in world_tiles:
+                    frame[k] = world_tiles[k]
+    found = WG.area_audit(dict(tiles=res['tiles'], frame=frame), pair)
+    return [f for f in found if tuple(f[1]) in own]
+
+
 def spawn_entries(res):
     """one (x, y, z, name) per monster of the zone's spawns, at the tile spawn_xml puts it on"""
     out = []
@@ -160,7 +176,7 @@ def audit(world, log=print):
         r = reach.get(z['cont']) or {}
         if lost or r.get('unreached') or r.get('foreign') or chain.get(z['id']) is False:
             fz.append('reach: copies %s, continent %s, on foot from the zone before %s' % (lost, r, chain.get(z['id'])))
-        tiles = WG.area_audit(res, pair)
+        tiles = zone_tile_audit(res, world['tiles'], pair)
         if tiles:
             fz.append('tiles: %d finding(s), first %s' % (len(tiles), tiles[0]))
         import audit_plan_look as L

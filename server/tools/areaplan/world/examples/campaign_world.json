@@ -9,7 +9,7 @@
   ],
   "sea": 60,
   "client_pair": 116,
-  "notes": "Campaign world (O962, new map phase 1): three continents, six acts and a prologue, zones linked on foot in order, gates between acts, zone copies for the launch crowd.",
+  "notes": "Campaign world (O962, new map phase 1; O972 one continuous land): three continents, six acts and a prologue, zones met on foot, act gates are passages on the road, a great stair up to the sky and a descent down to hell, zone copies for the launch crowd.",
   "campaign": {
     "gap": 24,
     "row_width": 620,
@@ -53,8 +53,8 @@
                   "forest"
                 ],
                 "size": [
-                  120,
-                  100
+                  144,
+                  120
                 ],
                 "minutes": 20,
                 "ruins": 6,
@@ -74,8 +74,8 @@
                   "forest"
                 ],
                 "size": [
-                  140,
-                  80
+                  168,
+                  96
                 ],
                 "minutes": 20
               },
@@ -90,8 +90,8 @@
                   "cave"
                 ],
                 "size": [
-                  80,
-                  80
+                  96,
+                  96
                 ],
                 "floors": 2,
                 "boss": "O Carniçal do Poço",
@@ -115,8 +115,8 @@
                   "forest"
                 ],
                 "size": [
-                  180,
-                  140
+                  200,
+                  168
                 ],
                 "minutes": 45,
                 "water": true
@@ -132,8 +132,8 @@
                   "forest"
                 ],
                 "size": [
-                  160,
-                  140
+                  192,
+                  168
                 ],
                 "minutes": 45,
                 "ruins": 6
@@ -150,8 +150,8 @@
                   "catacomb_earth"
                 ],
                 "size": [
-                  120,
-                  120
+                  144,
+                  144
                 ],
                 "floors": 3,
                 "boss": "Grael",
@@ -192,8 +192,8 @@
                   "forest"
                 ],
                 "size": [
-                  180,
-                  160
+                  200,
+                  192
                 ],
                 "minutes": 50,
                 "ruins": 6
@@ -209,8 +209,8 @@
                   "crypt"
                 ],
                 "size": [
-                  140,
-                  140
+                  168,
+                  168
                 ],
                 "minutes": 55
               },
@@ -225,8 +225,8 @@
                   "hall"
                 ],
                 "size": [
-                  120,
-                  140
+                  144,
+                  168
                 ],
                 "floors": 3,
                 "boss": "Velkara",
@@ -240,7 +240,7 @@
         "id": "ceu",
         "name": "Céu",
         "theme": "sky",
-        "z": 7,
+        "z": 5,
         "coast": 14,
         "acts": [
           {
@@ -277,7 +277,7 @@
                   "sky_isle"
                 ],
                 "size": [
-                  100,
+                  120,
                   200
                 ],
                 "minutes": 30
@@ -293,8 +293,8 @@
                   "sky_ruin"
                 ],
                 "size": [
-                  180,
-                  180
+                  200,
+                  200
                 ],
                 "minutes": 60,
                 "plateaus": true,
@@ -311,8 +311,8 @@
                   "sky_ruin"
                 ],
                 "size": [
-                  160,
-                  140
+                  192,
+                  168
                 ],
                 "boss": "Ithrael",
                 "minutes": 55,
@@ -336,8 +336,8 @@
                   "sky_heaven"
                 ],
                 "size": [
-                  180,
-                  140
+                  200,
+                  168
                 ],
                 "minutes": 55
               },
@@ -353,8 +353,8 @@
                   "sky_heaven_hall"
                 ],
                 "size": [
-                  140,
-                  140
+                  168,
+                  168
                 ],
                 "floors": 2,
                 "minutes": 60
@@ -370,8 +370,8 @@
                   "sky_hall"
                 ],
                 "size": [
-                  110,
-                  110
+                  132,
+                  132
                 ],
                 "boss": "Malchior",
                 "minutes": 30
@@ -384,7 +384,7 @@
         "id": "inferno",
         "name": "Inferno",
         "theme": "hell",
-        "z": 7,
+        "z": 8,
         "coast": 14,
         "acts": [
           {
@@ -421,8 +421,8 @@
                   "waste"
                 ],
                 "size": [
-                  120,
-                  160
+                  144,
+                  192
                 ],
                 "minutes": 35
               },
@@ -439,7 +439,7 @@
                 ],
                 "size": [
                   200,
-                  160
+                  192
                 ],
                 "minutes": 60
               },
@@ -455,8 +455,8 @@
                   "lava"
                 ],
                 "size": [
-                  140,
-                  140
+                  168,
+                  168
                 ],
                 "floors": 3,
                 "boss": "Thraxas",
@@ -480,8 +480,8 @@
                   "lava"
                 ],
                 "size": [
-                  180,
-                  140
+                  200,
+                  168
                 ],
                 "minutes": 50,
                 "water": true
@@ -498,8 +498,8 @@
                   "sky_heaven_hall"
                 ],
                 "size": [
-                  160,
-                  160
+                  192,
+                  192
                 ],
                 "minutes": 55
               },
@@ -514,8 +514,8 @@
                   "hell_hall"
                 ],
                 "size": [
-                  110,
-                  110
+                  132,
+                  132
                 ],
                 "boss": "Caelith",
                 "minutes": 40,

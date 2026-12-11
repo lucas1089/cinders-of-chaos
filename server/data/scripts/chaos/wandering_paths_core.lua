@@ -340,6 +340,84 @@ function P.inArea(box, pos)
 		and pos.z >= box.z1 and pos.z <= box.z2
 end
 
+-- ===================================================================== spawn check (O971)
+-- The Pathwarden offers only hunts whose area holds monsters of the map's spawn file. Live tester run 2026-12-11: the
+-- check SKIPped "the hunt's spawn was empty"; every planned hunt of the 850-1260 band has 75-186 spawn monsters in its
+-- area but none within 8 tiles of its arrival (the arrival is the protection zone camp), so the area is what counts.
+-- text: the spawn XML (data/world/<map>-spawn.xml); known(name) -> true when the monster type is loaded (nil: every
+-- name counts). Returns {hunt id -> spawn monsters inside P.area(hunt)}. One pass over the file; the hunts' boxes in
+-- cells of 64 tiles, so a large file costs one lookup a monster.
+P.SPAWN_CELL = 64
+
+function P.spawnCounts(cfg, hunts, text, known)
+	local counts, grid, C = {}, {}, P.SPAWN_CELL
+	local boxes = {}
+	for i, h in ipairs(hunts or {}) do
+		counts[h.id] = 0
+		local b = P.area(cfg, h)
+		boxes[i] = b
+		for cx = floor(b.x1 / C), floor(b.x2 / C) do
+			for cy = floor(b.y1 / C), floor(b.y2 / C) do
+				local key = cx * 65536 + cy
+				grid[key] = grid[key] or {}
+				table.insert(grid[key], i)
+			end
+		end
+	end
+	local okName = {}
+	local cx, cy, cz
+	for tag, attrs in tostring(text or ""):gmatch("<(%a+)%s([^>]*)>") do
+		if tag == "spawn" then
+			cx = tonumber(attrs:match('centerx%s*=%s*"(-?%d+)"'))
+			cy = tonumber(attrs:match('centery%s*=%s*"(-?%d+)"'))
+			cz = tonumber(attrs:match('centerz%s*=%s*"(-?%d+)"'))
+		elseif tag == "monster" and cx and cy then
+			local a = " " .. attrs
+			local x = cx + (tonumber(a:match('%sx%s*=%s*"(-?%d+)"')) or 0)
+			local y = cy + (tonumber(a:match('%sy%s*=%s*"(-?%d+)"')) or 0)
+			local z = tonumber(a:match('%sz%s*=%s*"(-?%d+)"')) or cz
+			local list = grid[floor(x / C) * 65536 + floor(y / C)]
+			if list and z then
+				local name = a:match('%sname%s*=%s*"([^"]+)"')
+				local ok = name ~= nil
+				if ok and known then
+					local k = name:lower()
+					if okName[k] == nil then
+						okName[k] = known(name) and true or false
+					end
+					ok = okName[k]
+				end
+				if ok then
+					local pos = {x = x, y = y, z = z}
+					for _, i in ipairs(list) do
+						if P.inArea(boxes[i], pos) then
+							counts[hunts[i].id] = counts[hunts[i].id] + 1
+						end
+					end
+				end
+			end
+		end
+	end
+	return counts
+end
+
+-- the hunts whose area holds at least cfg.minSpawns spawn monsters (counts: P.spawnCounts) -> kept, dropped
+-- ({{hunt, count}}). counts nil (no spawn file read): nothing is verified, so nothing is offered.
+function P.withSpawns(cfg, hunts, counts)
+	local kept, dropped = {}, {}
+	local need = cfg.minSpawns or 1
+	for _, h in ipairs(hunts or {}) do
+		local n = counts and counts[h.id] or 0
+		if counts and n >= need then
+			h.spawns = n
+			kept[#kept + 1] = h
+		else
+			dropped[#dropped + 1] = {hunt = h, count = n}
+		end
+	end
+	return kept, dropped
+end
+
 -- the level window of a character (steps: raise steps bought)
 function P.window(cfg, level, steps)
 	local s = (steps or 0) * (cfg.options.raise.shift or 0.1)

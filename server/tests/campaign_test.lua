@@ -203,6 +203,25 @@ eq(K.gateStep(hole, {x = 40145, y = 40030, z = 8}, {x = 40144, y = 40031, z = 8}
 eq(K.gateStep(hole, {x = 40145, y = 40030, z = 8}, nil), "arrival", "no known origin: an arrival")
 eq(K.gateStep(hole, {x = 40145, y = 40030, z = 8}, {x = 40100, y = 40030, z = 8}), "arrival", "a teleport onto the landing tile")
 
+-- a passage gate (O972): the tile of the foot path across the ridge; sealed from the act before only
+do
+	local d2 = deep(DATA)
+	d2.gates[1] = {id = "prologo_to_ato1", aid = 47110, kind = "passage", at = {40145, 40030, 7}, from = {40144, 40030, 7},
+		to = {40146, 40030, 7}, boss = "O Carniçal do Poço", from_act = "prologo", to_act = "ato1", zone = "poco",
+		next_zone = "varn"}
+	local idx2 = assert(K.index(d2, cfg))
+	local pass = idx2.gateByAid[47110]
+	eq(pass.kind, "passage", "the passage kind is kept")
+	eq(K.gateStep(pass, {x = 40145, y = 40030, z = 7}, {x = 40144, y = 40030, z = 7}), "passage", "entered from the act before")
+	eq(K.gateStep(pass, {x = 40145, y = 40030, z = 7}, {x = 40146, y = 40031, z = 7}), nil, "walked back from the next act")
+	eq(K.gateStep(pass, {x = 40145, y = 40030, z = 7}, nil), "passage", "no known origin: a step that asks")
+	eq(K.gateStep(pass, {x = 40146, y = 40030, z = 7}, {x = 40145, y = 40030, z = 7}), nil, "not the passage tile")
+	check(not K.gatePass(idx2, pass, 0, false), "the passage is sealed before the prologue boss")
+	check(K.gatePass(idx2, pass, 1, false), "the passage opens after it")
+	d2.gates[1].from = nil
+	check(not K.index(d2, cfg), "a passage without its tile before is refused")
+end
+
 local spots = K.backSpots(hole, {x = 40144, y = 40030, z = 7})
 eq(#spots, 8, "eight tiles round the hole")
 check(spots[1].x == 40144 and spots[1].y == 40030 and spots[1].z == 7, "the tile the player came from first")

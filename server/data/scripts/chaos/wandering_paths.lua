@@ -97,10 +97,51 @@ local function campaign()
 	return X.campaignData
 end
 
+-- the map's spawn file (cfg spawnFile, else data/world/<mapName>-spawn.xml)
+local function spawnFile()
+	if cfg().spawnFile then
+		return cfg().spawnFile
+	end
+	local ok, map = pcall(function() return configManager.getString(configKeys.MAP_NAME) end)
+	return "data/world/" .. ((ok and type(map) == "string" and map ~= "" and map) or "map") .. "-spawn.xml"
+end
+
+local function knownMonster(name)
+	if not MonsterType then
+		return true
+	end
+	local ok, mt = pcall(MonsterType, name)
+	return ok and mt ~= nil
+end
+
+-- O971: the hunts of the places file and the campaign, kept only when the spawn file puts minSpawns monsters of a loaded
+-- monster type in their area (P.spawnCounts); read once, at startup or at the first offer. X.huntReport: the console lines
 function X.hunts()
 	if not X.huntList then
 		local ok, places = pcall(dofile, "data/lib/chaos_hunt_places.lua")
-		X.huntList = P.hunts(cfg(), ok and type(places) == "table" and places or nil, campaign())
+		local all = P.hunts(cfg(), ok and type(places) == "table" and places or nil, campaign())
+		local file = spawnFile()
+		local f = io.open(file, "rb")
+		local counts
+		if f then
+			local text = f:read("*a")
+			f:close()
+			counts = P.spawnCounts(cfg(), all, text, knownMonster)
+		end
+		local kept, dropped = P.withSpawns(cfg(), all, counts)
+		X.huntList, X.huntDropped = kept, dropped
+		local lines = {}
+		if not counts then
+			lines[1] = string.format("[Chaos wanderingpaths] no spawn file %s: no hunt is verified, the Pathwarden offers none", file)
+		else
+			lines[1] = string.format("[Chaos wanderingpaths] %d of %d hunts hold monsters of the spawn file (at least %d in the area)",
+				#kept, #all, cfg().minSpawns or 1)
+			for _, d in ipairs(dropped) do
+				lines[#lines + 1] = string.format("[Chaos wanderingpaths] left out: %s (level %d, %d spawn monster(s) in its area)",
+					d.hunt.name, d.hunt.level, d.count)
+			end
+		end
+		X.huntReport = lines
 	end
 	return X.huntList
 end
@@ -1039,6 +1080,11 @@ if GlobalEvent then
 			local ok, npc = pcall(placeNpc)
 			if not ok or not npc then
 				print("[Chaos wanderingpaths] the Pathwarden found no spot: " .. tostring(npc))
+			end
+			-- O971: the hunts verified against the spawn file at startup, the ones left out named
+			local okH, err = pcall(X.hunts)
+			for _, line in ipairs(okH and X.huntReport or {"[Chaos wanderingpaths] hunt check failed: " .. tostring(err)}) do
+				print(line)
 			end
 		end
 		return true

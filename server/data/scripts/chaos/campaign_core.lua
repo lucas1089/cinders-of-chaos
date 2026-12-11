@@ -8,7 +8,9 @@
 --   zones  = {{id, name, act, hub, level = {lo, hi}, start = {x, y, z}, floors,
 --              boss = {name, room = {x1, y1, x2, y2, z}, at} or nil,
 --              copies = {{copy, area, dx, dy, box = {x1, y1, x2, y2}, start = {x, y, z}, cap}}}}   in play order
---   gates  = {{id, aid, kind = "hole" | "portal", at = {x, y, z}, to = {x, y, z}, boss, from_act, to_act, zone}}
+--   gates  = {{id, aid, kind = "hole" | "portal" | "passage", at = {x, y, z}, to = {x, y, z}, from = {x, y, z}, boss,
+--              from_act, to_act, zone}}   (passage, O972: a tile of the foot path across the ridge between two acts;
+--              from is the tile before it on the side of the act before, to the tile after it)
 --   cities = {{id, name, act, cont, temple = {x, y, z}, serves = {act id}, waypoint = {x, y, z} or nil,
 --              tp_portals = {{at = {x, y, z}, target = area id, kind = "zone" | ...}}}}
 -- Positions are {x, y, z} lists in the data; the core turns them into {x =, y =, z =}.
@@ -156,9 +158,10 @@ function K.index(data, cfg)
 		if not idx.actById[g.from_act] then
 			return nil, "gate " .. tostring(g.id) .. ": unknown act " .. tostring(g.from_act)
 		end
-		local gate = {id = g.id, aid = aid, kind = g.kind == "portal" and "portal" or "hole", at = K.pos(g.at), to = K.pos(g.to),
+		local kind = (g.kind == "portal" or g.kind == "passage") and g.kind or "hole"
+		local gate = {id = g.id, aid = aid, kind = kind, at = K.pos(g.at), to = K.pos(g.to), from = K.pos(g["from"]),
 			boss = g.boss, from_act = g.from_act, to_act = g.to_act, zone = g.zone}
-		if not (gate.at and gate.to) then
+		if not (gate.at and gate.to) or (kind == "passage" and not gate.from) then
 			return nil, "gate " .. tostring(g.id) .. ": no position"
 		end
 		idx.gates[#idx.gates + 1] = gate
@@ -268,10 +271,26 @@ function K.gatePass(idx, gate, mask, accountDone)
 end
 
 -- what a step on a tile of a gate's action id means: "portal" (the portal itself), "arrival" (a hole's landing tile
--- reached from another floor or from afar), or nil (the hole tile itself, a walk over the landing tile)
+-- reached from another floor or from afar), "passage" (the passage tile entered from the side of the act before, or
+-- from afar), or nil (the hole tile itself, a walk over the landing tile, the passage walked back from the next act)
 function K.gateStep(gate, position, fromPosition)
 	if gate.kind == "portal" then
 		return K.same(position, gate.at) and "portal" or nil
+	end
+	if gate.kind == "passage" then
+		if not K.same(position, gate.at) then
+			return nil
+		end
+		local f = K.pos(fromPosition)
+		if f and f.z == position.z and gate.from and gate.to then
+			local function d(a)
+				return math.max(math.abs(f.x - a.x), math.abs(f.y - a.y))
+			end
+			if d(gate.to) < d(gate.from) then
+				return nil
+			end
+		end
+		return "passage"
 	end
 	if not K.same(position, gate.to) then
 		return nil
