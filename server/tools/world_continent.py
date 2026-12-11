@@ -473,7 +473,14 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
     cover = np.zeros((H, W), dtype=np.int8)
     for L in labels:
         cover += dilate((cur == L) & (land | occ), RIDGE).astype(np.int8)
-    ridge = (land & (cover >= 2)) | (inside & (cur >= 0))
+    # walkable ground of another continent on this floor (a grid laid before): a ridge keeps the two apart, so the
+    # only way between them is the act gate
+    foreign = np.zeros((H, W), dtype=bool)
+    for k in walk:
+        if k[2] == z0 and 0 <= k[0] - x1 < W and 0 <= k[1] - y1 < H and k in owner \
+                and areas[owner[k]]['cont'] != grid.ci:
+            foreign[k[1] - y1, k[0] - x1] = True
+    ridge = (land & (cover >= 2)) | (inside & (cur >= 0)) | (land & dilate(foreign, RIDGE + 1))
     land &= ~ridge
     lab[:] = np.where(land | ridge | coast | occ, cur, -1)
     grid.kind[land] = 2

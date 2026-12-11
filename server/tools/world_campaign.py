@@ -1158,7 +1158,8 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                     E('copy %s_c%d: tile %s taken twice' % (act_id, i, nk))
                     continue
                 tiles[nk] = WCN.copy_tile(tiles[k])
-                owner[nk] = amap.get(owner[k], owner[k])
+                # land of another act's region that the act's grid label gave it: the copy's own land
+                owner[nk] = amap.get(owner[k]) if owner[k] in amap else amap[land_ai[a_idx]]
                 if k in walk:
                     walk.add(nk)
             if rid is not None:

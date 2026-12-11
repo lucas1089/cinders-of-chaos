@@ -33,8 +33,9 @@ SMALL = {'schema': 'chaos-world/1', 'id': 'small_campaign', 'name': 'Small Campa
 # ---------------------------------------------------------------------------------------- pieces
 occ = np.zeros((9, 9), dtype=bool)
 occ[4, 4] = True
-d = WC._grid_dist(occ, 3)
-ok(d[4, 4] == 0 and d[4, 7] == 3 and d[1, 1] == 3 and d[0, 0] == 4, 'chessboard distance, capped at cap + 1')
+import world_continent as WCN  # noqa: E402
+d = WCN.dilate(occ, 3)
+ok(d[4, 4] and d[4, 7] and d[1, 1] and not d[0, 0] and not d[4, 8], 'chessboard dilation by 3')
 line = {(x, 0, 7) for x in range(5)}
 ok(WC._one_region(line, ()), 'a row is one region')
 ok(not WC._one_region(line, {(2, 0, 7)}), 'a piece in the middle cuts it')
@@ -94,21 +95,12 @@ ok(all(a['plan'].get('roof') is False for a in world['areas'] if a['kind'] == 'z
 roofs = sum(a['res'].get('roof_tiles', 0) or 0 for a in world['areas'] if a['kind'] == 'zone')
 ok(roofs == 0, 'no roof tile')
 ok(world['land'] > 0, 'the continents have land')
-# the land keeps near the areas: no surface tile farther than the coast and its water from an area's tile or frame
-own = set()
-for a in world['areas']:
-    own |= {k for k in a['res']['tiles'] if k[2] == 7} | {k for k in a['res']['frame'] if k[2] == 7}
-x0 = min(k[0] for k in own) - 40
-y0 = min(k[1] for k in own) - 40
-x1 = max(k[0] for k in own) + 40
-y1 = max(k[1] for k in own) + 40
-g = np.zeros((y1 - y0 + 1, x1 - x0 + 1), dtype=bool)
-for x, y, _z in own:
-    g[y - y0, x - x0] = True
-cap = WC.LAND_REACH[1] + WC.COAST_WATER
-dist = WC._grid_dist(g, cap)
-far = [k for k in world['tiles'] if k[2] == 7 and k not in own and dist[k[1] - y0, k[0] - x0] > cap]
-ok(not far, 'the land keeps within the coast and its water (%d far, first %s)' % (len(far), far[:1]))
+# O972: the land is one piece a continent (the world QA) and lies inside a continent's rectangle on its floor (the land
+# of an act whose link area stands on the floor of the continent before lies in that one's)
+rects = [(rec['layout']['rect'], rec['z']) for rec in world['conts']]
+far = [k for k, ai in world['owner'].items() if world['areas'][ai]['kind'] == 'land' and not world['areas'][ai].get('copy_of')
+       and not any(z == k[2] and r[0] <= k[0] <= r[2] and r[1] <= k[1] <= r[3] for r, z in rects)]
+ok(not far, 'the land keeps inside the continents (%d out, first %s)' % (len(far), far[:1]))
 
 # ---------------------------------------------------------------------------------------- NPCs
 npcs = world['npcs']
