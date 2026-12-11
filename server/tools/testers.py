@@ -1511,6 +1511,10 @@ class CheckIO(KeyIO):
     def _bot(self, name):
         return next((b for b in ONLINE.values() if b.name == name and b.alive and not b.died), None)
 
+    def _any_bot(self, name):
+        """O979: the bot of `name` also while it is dead: what a check leaves on a bot (its flee command) must be taken back after a death too"""
+        return next((b for b in ONLINE.values() if b.name == name), None)
+
     def online(self, name):
         return name if name and self._bot(name) is not None else None
 
@@ -1577,13 +1581,13 @@ class CheckIO(KeyIO):
         """O977: the helper command a flee says (None: `town`, the temple). A Wandering Path ends for a member out of its area for
         leaveSeconds, so its check retreats the bot to the path's camp (`paths camp`) while the path runs (live run 2026-12-11, fifth)"""
         for name in names or []:
-            b = self._bot(name)
+            b = self._any_bot(name)   # O979: a dead bot too (live run 6: `_bot` skipped it, `paths camp` stayed after the check)
             if b is not None:
                 b.flee_cmd = command
 
     def flees(self, name):
         """O977: [(monotonic time, health percent, command)] of the bot's flees"""
-        b = self._bot(name)
+        b = self._any_bot(name)   # O979: the flees of a bot that died in the check count too
         return list(getattr(b, 'flee_log', None) or []) if b is not None else []
 
     def sql(self, statements):
@@ -2778,6 +2782,7 @@ class TesterBot(LT.Bot):
         if self.died:
             return
         self.died = self.after_death = True
+        self.flee_cmd = None   # O979: a death ends the bot's Wandering Path: the next flee is the temple's (live run 6: `paths camp` after the check)
         if self.flee_check:  # the flee did not save it
             self.flee_check = None
             self.results.behaviour('flee', 'failed', self)
@@ -3216,10 +3221,21 @@ class TesterBot(LT.Bot):
             at_flee = self.flee_check[1]
             self.flee_check = None
             kind = TC.flee_kind(self.flee_cmd)   # O977: the answer of the command the flee said (`town`, or `camp` of `paths camp`)
-            outcome, why = TC.flee_outcome(at_flee, self.health, self.died, self.helper.get(kind), 100)   # O802: health in percent
+            answer = self.helper.get(kind)
+            outcome, why = TC.flee_outcome(at_flee, self.health, self.died, answer, 100)   # O802: health in percent
             self.results.behaviour('flee', outcome, self)
             if outcome != 'ok':
                 self.results.count('failures', 'flee: ' + why, self)
+            if not self.died and TC.flee_fallback(self.flee_cmd, answer):
+                # O979: the camp is gone (no path runs): the temple, as a person's town portal, and no camp flee again
+                self.results.log(self, 'do', 'the camp retreat was refused (%s): flees to the temple' % str(answer.get('err'))[:60])
+                self.flee_cmd = None
+                self.say('!tester town')
+                self.back_at = now + FLEE_REST
+                self.rest_since = now
+                self.flee_log.append((now, self.health, 'town'))
+                del self.flee_log[:-20]
+                return
         for kind, until in list(self.pending.items()):
             if now > until:
                 self.settle(kind, 'failed')

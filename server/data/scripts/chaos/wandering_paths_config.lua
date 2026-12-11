@@ -150,7 +150,7 @@ return {
 	options = {
 		raise = {minutes = 7, shift = 0.05, bit = 1},
 		addmod = {minutes = 11, bit = 2},
-		harder = {minutes = 16, valueMult = 2, capMult = 2, skip = {waning = true}, boonChance = 100, bit = 4},
+		harder = {minutes = 16, valueMult = 2, capMult = 2, capTop = {blight = true, scorched = true, rimefloor = true, veilstorm = true}, skip = {waning = true}, boonChance = 100, bit = 4},
 		reroll = {minutes = 3, grow = 1.5, max = 5}
 	},
 	round = 100,
@@ -176,11 +176,22 @@ return {
 	ground = rift.ground,
 	veilstorm = rift.veilstorm,
 	-- Elites: the chance a monster that meets a path member comes as magic (else rare)
-	elites = {base = 8, rareShare = 30},
+	elites = {base = 8, rareShare = 30,
+		-- O979, the elite mix of the hit budget (P.eliteMix): the rank damage of a magic and a rare monster (monster_tiers.lua
+		-- ChaosTiers magic / rare damage; tests/wandering_paths_test.lua holds them equal), the hunt's own share of ranked
+		-- monsters (monster_tiers.lua spawnChance 600 + 150 + 25 of 10000) and their mean rank damage
+		rankDamage = {magic = 1.30, rare = 1.50}, natural = 0.0775, naturalDamage = 1.35},
 	-- one hit of a path's monster (its elites too) on a member of that path takes at most `share` x the member's pool: a source
 	-- "paths" of ChaosHitCap (hitcap_core.lua, the events of rift.lua RF.capLast). The hunt cap (hunt_hitcap_config.lua) leaves
 	-- the elite ranks and unpaced monsters out, and a path multiplies the hits (Brutality, Dread, harder): live tester run of
 	-- 2026-12-11, a level 1000 Mystic with 8,092 health died to one hit of 10,311 (127 %) of a path's Elite Ice Dragon. 0.60:
 	-- the share of the rift guardian, the Nemesis and the hunt cap
-	hitCap = {enabled = true, share = 0.60}
+	hitCap = {enabled = true, share = 0.60},
+	-- O979 (live run 6, 2026-12-11): a level 984-1000 Mystic died three times in a path at 1.0-1.2 x its level: 27 hits for
+	-- 155 % in 5 s, a capped hit of 60 % (90 % before the cap). The damage modifiers multiply (Brutality, brands, Keen Fangs,
+	-- hexes, Festering), Dread hits every elite of an open hunt and Elites makes more of them, and Blighted Mending cuts the
+	-- healing: the worst stack pressed 4.7 x the plain hunt (harder 7.6 x). `pressure`: the most a path's pack hits against a
+	-- member's healing, over the plain hunt (P.pressure); above it the monsters' damage multiplier is cut to fit. The model holds
+	-- the median class alive in the worst plain stack (wandering_paths_model.py --check, the survival table)
+	hitBudget = {pressure = 1.5}
 }
