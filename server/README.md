@@ -44364,7 +44364,7 @@ Owner 2026-12-11: one big map where every hunt meets on foot, by doors, holes or
 
 **One land a continent.** `world_continent.grow_layout` places the boxes of a continent along a tree from its first city: an act's boxes close together, a gap of 14 tiles and more between acts.
 - `lay_land` fills the ground between the areas of an act: a Voronoi label per act, land 18-30 tiles round an area, gaps under twice 30 tiles closed, bands along the tree so two acts touch.
-- Grounds from the nearest outdoor area of the act with noise, groves of trees or rocks, scattered decor. A ridge (mountain, lava, void) where two acts meet. A coast of water, lava or void round the land.
+- Grounds from the nearest outdoor area of the act with noise, groves of trees or rocks, scattered decor. A ridge (mountain, lava, void) where two acts meet, and round the ground of another continent on the same floor. A coast of water, lava or void round the land.
 - `open_rim` takes away the rock rim of every outdoor area (city, district, hunt zone) round its outline, ragged outcrops kept. The frame of the view is gone.
 - `open_area` cuts 3 ways from the land into each hunt zone (2 into a city, 1 into a district), 3 tiles wide. A dungeon zone with no way in gets a hole, a cave one floor down and a ladder (`cave_way`).
 - `lay_roads`: a minimum tree of roads over the ways in and the gate ends of an act, then side paths that end in the land (dead ends, the wrong path).
