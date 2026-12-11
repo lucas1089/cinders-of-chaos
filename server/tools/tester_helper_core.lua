@@ -3554,4 +3554,55 @@ function H.parseRealmwar(arg)
 	return nil, H.REALMWAR_USAGE
 end
 
+-- ---------------------------------------------------------------- O964 `!tester paths` (helper v60, the Wandering Paths / Sendas Errantes)
+-- state | path | mon | expire offer | expire path | hold | release: what tester_checks.py wandering_paths reads of the path system while the bot
+-- plays it through its own window (opcode 100: offer, buy, enter, leave). `state` is the bot's offer storages, its gold, the config numbers the
+-- check holds the prices to, the running path (the end against its length, the kills, the bonuses and the experience multiplier the real
+-- callback gives) and the guide to the nearest monster of the path's area; `path` the engine's path to it; `mon` the monsters round the bot
+-- with the path's health multiplier on each. TEST ONLY and closed test mode only: `expire offer` lapses the offer now, `expire path` ends the
+-- running path at the next tick (the 20 and 30 minutes are not waited out), `hold` parks the bot's bank and carried gold (the "not enough
+-- gold" refusal), `release` gives it back. While wandering_paths_config.lua enabled = false every answer is {err = "wandering paths off"}.
+H.COMMANDS.paths = true
+H.PATHS_USAGE = "usage: paths [state | path | mon | expire offer | expire path | hold | release]"
+H.PATHS_OFF = "wandering paths off"
+H.PATHS_REACH = 4
+
+function H.parsePaths(arg)
+	local words = {}
+	for w in tostring(arg or ""):lower():gmatch("%S+") do
+		words[#words + 1] = w
+	end
+	local a, b = words[1] or "state", words[2]
+	if #words <= 1 and (a == "state" or a == "path" or a == "mon" or a == "hold" or a == "release") then
+		return {what = a}
+	end
+	if a == "expire" and #words == 2 and (b == "offer" or b == "path") then
+		return {what = "expire", kind = b}
+	end
+	return nil, H.PATHS_USAGE
+end
+
+-- the closed-only words: they change the bot's own path, offer or gold
+function H.pathsTestOnly(what)
+	return what == "expire" or what == "hold" or what == "release"
+end
+
+-- What a person does next on a path: a = {inside (a path runs and the bot is in its area), pos, monster = {pos} (the nearest monster of the
+-- area), reach}. -> {mode = "wait" | "walk" | "fight", goal, reach, why, area}
+function H.pathsGuide(a)
+	a = type(a) == "table" and a or {}
+	if not a.inside then
+		return {mode = "wait", why = "not on a path"}
+	end
+	local m = a.monster
+	if not (type(m) == "table" and type(m.pos) == "table" and type(a.pos) == "table") then
+		return {mode = "wait", area = "spawn", why = "no monster of the path in sight"}
+	end
+	local reach = tonumber(a.reach) or H.PATHS_REACH
+	if m.pos.z == a.pos.z and math.max(math.abs(a.pos.x - m.pos.x), math.abs(a.pos.y - m.pos.y)) <= reach then
+		return {mode = "fight", goal = xyz(m.pos), area = "pack", why = "in reach of a monster"}
+	end
+	return {mode = "walk", goal = xyz(m.pos), reach = {1, reach - 1}, area = "pack", why = "to the nearest monster of the path"}
+end
+
 return H

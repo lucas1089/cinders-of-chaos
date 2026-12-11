@@ -10086,6 +10086,49 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
+## Pair 120 (O966; 2026-12-11, built here; `PAIR_ASSETS` 120; windows-assets 862220df (owner 2026-12-11 "Sim, os três"))
+- **md5**: dat aeb6c2972b514d0f44e22f0e0e3315d2, spr ad5f35edb6b139e51624d71ba0a37a4e (spr 1,721,056,571 bytes). Built from pair 119
+  slim (dat 2e68acf95b7b3810d7226dfad335b11e): 2665 records appended (1828799 -> 1831464), every old thing unchanged; `live` 0
+  problems. A second build gave the same bytes.
+- **Archive**: the pair 119 recipe (`tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-11 00:00:00Z' --format=gnu | xz -9 -T2`,
+  `split -b 99614720 -d -a 2`): 212,870,092 bytes, sha256 363f701fb42109a737a6901574f2fa4d5292ef7e450e85c9a05c076210899592; parts 00
+  c33a80e8bf3a6d857af08c66df99e1991c2d65d749fc04d930e56e319f5bb092, 01 838a6f4ad416422c5232efbacda7bc5c945ab8240de443a144f4bae144d78bb6,
+  02 (13,640,652 bytes) 53f73f94e395c5fa3835da44b08d54a1da3b3880ed762392761a82e575ddfa77; they unpack to the md5s above.
+  windows-assets commit 862220df (parent fd8ad4a2): the three parts and `SHA256SUMS.parts` only.
+- **Pair tables** regenerated on it (outfit anchors, info lifts, wing and head centres, foot marks: rows 3766-3772 added);
+  `check_content.py` PAIR_NAME 'pair 120', PAIR_OUTFITS 3772; `audit_idle_looks.py --write-idle` on it (3768-3770 and 3772 have 3
+  distinct idle frames: the code idle breathes 0, 1, 2, 1 px; 23 older rows count fewer distinct frames since the slim pair merged
+  duplicate records). Every step of the live-pair job run here on it.
+- **Not seen in a client yet.** Owner steps: a client package (encrypted pair), Gravar 120, server update (step `campaignbossart`).
+- **What it holds**: pair 119 + the seven act bosses of the campaign by `client/tools/sprites/gen_campaign_bosses.py`, in act
+  order: 3766 O Carniçal do Poço, 3767 Grael, 3768 Velkara, 3769 Ithrael, 3770 Malchior, 3771 Thraxas, 3772 Caelith. 4x4, four
+  directions, idle 4 of 300 ms and walk 8 of 100 ms, hard alpha, the O585 standing point.
+- **Art** (ours, no third-party art): PixelLab `create_character` from our words only (`art_import/campaign_bosses_words.csv`:
+  key, boss, character id, the description as sent), mode standard, view oblique, size 112, 4 directions; walks by
+  `animate_character` mode v3, 8 frames, the gripping hand named for the held part. Several drawings a boss; the one kept shows the
+  held part in all four directions. Dark low-key bodies, one accent each on the edges: yellow-green bile (Carniçal), gold trim
+  and axe (Grael), violet robe and gold inverted cross staff (Velkara), pale blue fire and broken halo (Ithrael), scarlet eyes and
+  the spear (Malchior), molten orange cracks and the hammer (Thraxas), the gold flame (Caelith).
+- **Import by code** (gen_campaign_bosses.py IMPORT): a row shear at import into the O728 band (Carniçal k -0.06, Grael +0.08,
+  Velkara -0.35 as the Lord of the Pit of O864); the build never shears. Where the v3 idle redrew the held part in another shape
+  (Velkara's cross, Ithrael's halo, Malchior's spear, Caelith's flame ring, Grael facing west) the idle is the standing picture
+  with the upper body breathing 0, 1, 2, 1 px down. Malchior's north walk loses a detached stray ring. Leans of the standing
+  pictures south / east: Carniçal 25.9 / 24.0, Grael 9.6 / 8.2, Velkara 33.6 / 19.0, Ithrael 26.7 / 19.2, Malchior 30.0 / 19.9,
+  Thraxas 9.3 / 9.3, Caelith 22.7 / 20.6 (the rule reads south or east).
+- **Quality**: `craft_check.py check --kind outfit_4` passes every south picture. `sprite_quality.py check --kind boss` fails one
+  metric each (highlight cluster size or selective outline share), as the earlier PixelLab bosses do; its alpha warnings ask for
+  soft alpha, which the hard-alpha rule forbids. Not done: the code-layer effects of CLAUDE.md "Monster art" (accent pulse,
+  particles) and Caelith's phase hue turn; Malchior's north walk keeps a short light arc beside the spear in two frames.
+- **Build**: `python3 -I client/tools/sprites/gen_campaign_bosses.py build P119/Tibia.dat P119/Tibia.spr OUT` (pair 119 slim only:
+  3,765 outfits and its dat md5), then `live OUT/Tibia.dat OUT/Tibia.spr`. `preview OUT.mp4 --dat D --spr S`: before (the
+  stand-in) and after, four directions, idle then walk, then a scene on a stone floor beside player outfits (never committed).
+  Done since: windows-assets, `PAIR_ASSETS` 120, `audit_idle_looks.py --write-idle`, the pair tables; left: a client package
+  (encrypted pair).
+- **Server**: gate `client_pair.PAIR_CAMPAIGN_BOSSES` = 120, step `campaignbossart`, server/README.md "Act bosses of the campaign
+  (O966)".
+- **Test** `gen_campaign_bosses_test.py` (the committed table, sums, words, pictures, boss files and map, the lean band, each rule
+  with a failing case, build / live on a synthetic pair, refusals; fx venv).
+
 ## Pair 119 (slim) (O954; 2026-12-10, built here; `PAIR_ASSETS` 119; windows-assets fd8ad4a2 (owner 2026-12-10 "Sim, sobe o 119"))
 - **Archive**: the pair 118 recipe (`tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-10 00:00:00Z' --format=gnu | xz -9 -T2`, `split -b 99614720 -d -a 2`): 212,399,384 bytes, sha256 a9bc3029e185035d7d2dcc3cc62b4550d3be06b9292bb4ec9ec0be47a1557f42; parts 00 d5bc0919..., 01 cc8e6baf..., 02 93a70264...; windows-assets commit fd8ad4a2 (parent 4a2779ca): the three parts and `SHA256SUMS.parts` only. Pair tables: only the dat md5 line moves (rows equal); `check_content.py` PAIR_NAME 'pair 119'. Owner steps: a client package (encrypted pair), Gravar 119.
 - **Ask** (owner 2026-12-10, pt-BR): "veja se a gente está usando tudo dele. Se não tiver, tire as coisas que a gente não

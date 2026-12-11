@@ -162,6 +162,7 @@ def write_idle(dat, pool=POOL, path=IDLE, allow_path=ALLOW):
     looks |= {new for _old, new in S.load_oblique().values()}       # O847, pair 96
     looks |= {new for _old, new in S.load_pack().values()}          # O909, pair 109
     looks |= {new for _old, new in S.load_banana().values()}        # O948, pair 118
+    looks |= {new for _old, new in S.load_campaign().values()}      # O966, pair 120 (act bosses, no pool)
     walk = {}
     facts = dat_facts(dat, looks, walk)
     with open(path, 'w', newline='', encoding='utf-8') as f:

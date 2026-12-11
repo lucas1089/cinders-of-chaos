@@ -55,6 +55,7 @@ OWNER = os.path.join(os.path.dirname(PURCHASED), 'monster_owner_looks.csv')
 OBLIQUE = os.path.join(os.path.dirname(PURCHASED), 'monster_oblique_looks.csv')
 PACK = os.path.join(os.path.dirname(PURCHASED), 'monster_pack_looks.csv')
 BANANA = os.path.join(os.path.dirname(PURCHASED), 'monster_banana_looks.csv')
+CAMPAIGN = os.path.join(os.path.dirname(PURCHASED), 'monster_campaign_looks.csv')
 ALLOW = os.path.join(REPO, 'server', 'data', 'monster', 'shared_looks_allow.csv')
 POOL = os.path.join(REPO, 'server', 'data', 'scripts', 'chaos', 'bounty_pool.lua')
 COLOUR_DIST = 0.28
@@ -371,6 +372,13 @@ def load_banana(path=None):
     redrawn from our own O847 art): the same shape, from pair 118 on; `look` is the stand-in look of its file (the committed pool has no
     row: step `bananamonsters` adds it)"""
     return load_relook(BANANA if path is None else path)
+
+
+def load_campaign(path=None):
+    """{boss name: (look, new_look)} of monster_campaign_looks.csv (O966: the seven act bosses of the campaign on outfits 3766-3772 of
+    pair 120, our PixelLab drawings): the same shape; `look` is the stand-in look of the boss file, `new_look` empty until the art pass.
+    The act bosses are in no hunt pool: step `campaignbossart` rewrites their files only"""
+    return {n: (o, nl) for n, (o, nl) in load_relook(CAMPAIGN if path is None else path).items() if nl}
 
 
 def look_at_pair(name, look, pair, recolour, donor=None, purchased=None, creature=None, swap=None, pixellab=None, drive=None, relook=None,

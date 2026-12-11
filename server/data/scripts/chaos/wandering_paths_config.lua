@@ -72,7 +72,10 @@ if not place then
 	place = place or function(_, p) return p end
 end
 return {
-	enabled = true,
+	-- OFF on live (owner 2026-12-11 "teste elas primeiro"): the guide is not placed, every request answers "The paths are closed
+	-- for now." The live tester run turns it on in its server copy only (tools/ci/live_switches.py `wanderingpaths`,
+	-- .github/workflows/live-testers.yml switch_on) and plays it with the closed check `wandering_paths` of tester_checks.py
+	enabled = false,
 
 	-- extended opcode (ChaosOpcodes.wanderingPaths in chaos_constants.lua; README "Opcode collision check"), client
 	-- game_wanderingpaths. JSON {action, data}.

@@ -336,7 +336,7 @@ look,idle,phases,frames,how,walk,walk_frames
 986,yes,8,8,idle group,0,0
 987,yes,8,8,idle group,0,0
 989,yes,8,8,idle group,0,0
-991,yes,8,8,idle group,0,0
+991,yes,8,6,idle group,0,0
 992,yes,8,8,idle group,0,0
 993,yes,8,8,idle group,0,0
 994,no,1,1,none,8,8
@@ -386,15 +386,15 @@ look,idle,phases,frames,how,walk,walk_frames
 1086,yes,8,8,idle group,0,0
 1087,yes,8,8,idle group,0,0
 1093,no,1,1,none,8,8
-1094,no,1,1,none,8,8
+1094,no,1,1,none,8,4
 1095,no,1,1,none,8,8
 1110,yes,8,8,animateAlways,8,8
 1111,yes,8,8,animateAlways,8,8
 1112,yes,8,8,animateAlways,8,8
 1113,yes,8,8,animateAlways,8,8
-1117,yes,5,5,idle group,0,0
-1118,yes,5,5,idle group,0,0
-1119,yes,5,5,idle group,0,0
+1117,yes,5,4,idle group,0,0
+1118,yes,5,4,idle group,0,0
+1119,yes,5,4,idle group,0,0
 1120,no,1,1,none,2,2
 1121,no,1,1,none,2,2
 1122,no,1,1,none,2,2
@@ -408,14 +408,14 @@ look,idle,phases,frames,how,walk,walk_frames
 1130,no,1,1,none,2,2
 1131,no,1,1,none,2,2
 1135,no,1,1,none,3,3
-1137,no,1,1,none,4,4
-1138,no,1,1,none,4,4
-1139,no,1,1,none,4,4
-1140,no,1,1,none,4,4
-1141,no,1,1,none,4,4
+1137,no,1,1,none,4,3
+1138,no,1,1,none,4,3
+1139,no,1,1,none,4,3
+1140,no,1,1,none,4,3
+1141,no,1,1,none,4,3
 1142,no,1,1,none,4,4
-1143,no,1,1,none,4,4
-1144,no,1,1,none,4,4
+1143,no,1,1,none,4,3
+1144,no,1,1,none,4,3
 1149,no,1,1,none,2,2
 1150,no,1,1,none,2,2
 1151,no,1,1,none,2,2
@@ -459,9 +459,9 @@ look,idle,phases,frames,how,walk,walk_frames
 1304,yes,2,2,animateAlways,2,2
 1309,yes,8,8,idle group,0,0
 1310,no,1,1,none,2,2
-1311,no,1,1,none,4,4
-1312,no,1,1,none,4,4
-1313,no,1,1,none,4,4
+1311,no,1,1,none,4,3
+1312,no,1,1,none,4,3
+1313,no,1,1,none,4,3
 1314,yes,8,8,idle group,0,0
 1315,no,1,1,none,2,2
 1316,no,1,1,none,2,2
@@ -488,7 +488,7 @@ look,idle,phases,frames,how,walk,walk_frames
 1377,no,1,1,none,8,8
 1378,no,1,1,none,8,8
 1379,no,1,1,none,8,8
-1380,yes,12,12,idle group,0,0
+1380,yes,12,8,idle group,0,0
 1381,no,1,1,none,5,5
 1382,no,1,1,none,5,5
 1383,no,1,1,none,5,5
@@ -512,15 +512,15 @@ look,idle,phases,frames,how,walk,walk_frames
 1408,yes,8,8,idle group,0,0
 1409,no,1,1,none,8,8
 1410,no,1,1,none,8,8
-1411,no,1,1,none,8,8
-1412,yes,4,4,animateAlways,4,4
-1413,yes,4,4,animateAlways,4,4
-1414,yes,4,4,animateAlways,4,4
-1415,yes,4,4,animateAlways,4,4
+1411,no,1,1,none,8,7
+1412,yes,4,3,animateAlways,4,3
+1413,yes,4,3,animateAlways,4,3
+1414,yes,4,3,animateAlways,4,3
+1415,yes,4,3,animateAlways,4,3
 1420,no,1,1,none,4,4
 1421,no,1,1,none,4,4
 1422,no,1,1,none,4,4
-1423,no,1,1,none,4,4
+1423,no,1,1,none,4,3
 1439,yes,8,8,idle group,0,0
 1449,no,1,1,none,8,8
 1466,no,1,1,none,8,8
@@ -545,7 +545,7 @@ look,idle,phases,frames,how,walk,walk_frames
 1498,yes,4,4,idle group,0,0
 1499,yes,4,4,idle group,0,0
 1500,no,1,1,none,4,4
-1501,yes,8,8,idle group,0,0
+1501,yes,8,2,idle group,0,0
 1502,no,1,1,none,8,8
 1503,no,1,1,none,8,8
 1530,no,13,1,none,13,8
@@ -924,3 +924,10 @@ look,idle,phases,frames,how,walk,walk_frames
 3763,yes,8,8,idle group,0,0
 3764,yes,4,4,idle group,0,0
 3765,yes,4,4,idle group,0,0
+3766,yes,4,4,idle group,0,0
+3767,yes,4,4,idle group,0,0
+3768,yes,4,3,idle group,0,0
+3769,yes,4,3,idle group,0,0
+3770,yes,4,3,idle group,0,0
+3771,yes,4,4,idle group,0,0
+3772,yes,4,3,idle group,0,0
