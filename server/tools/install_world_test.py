@@ -210,6 +210,8 @@ try:
                              copies=[dict(copy=0, area='z2', dx=0, dy=0, box=[OX + 5, OY + 5, OX + 9, OY + 9], start=[OX + 6, OY + 6, Z], cap=50)])],
                  gates=[dict(id='g1', aid=47110, kind='portal', at=[OX + 4, OY + 4, Z], to=[OX + 6, OY + 6, Z], boss='The Rot King',
                              from_act='a1', to_act='a2')],
+                 entries=[dict(id='a1_to_a2', act='a2', from_act='a1', at=[OX + 5, OY + 5, Z], sign=[OX + 5, OY + 7, Z],
+                               sign_id=1438, text='Act "Two": nível 20-40', tiles=[[OX + 5, OY + 5, Z]])],
                  cities=[dict(id='hold', name='Hold', act='a1', temple=[OX + 1, OY + 1, Z],
                               tp_portals=[dict(at=[OX + 3, OY + 1, Z], target='z1', kind='zone')])],
                  npcs=[dict(kind='gambler', npc='Mordecai Ashwager', name='Mordecai Ashwager', at=[OX + 2, OY + 3, Z],
@@ -239,7 +241,9 @@ try:
         if shutil.which(lj):
             probe = ('local t = dofile(arg[1]); assert(t.world == "new_world"); assert(#t.zones == 2); '
                      'assert(t.zones[1].copies[1].cap == 50); assert(t.gates[1].aid == 47110); '
-                     'assert(t.acts[2].name == \'Act "Two"\'); assert(t.cities[1].tp_portals[1].target == "z1"); '
+                     'assert(t.acts[2].name == \'Act "Two"\'); '
+                     'assert(t.entries[1].act == "a2" and t.entries[1].sign_id == 1438 and t.entries[1].tiles == nil); '
+                     'assert(t.entries[1].text == \'Act "Two": nível 20-40\'); assert(t.cities[1].tp_portals[1].target == "z1"); '
                      'assert(t.npcs[1].npc == "Mordecai Ashwager" and t.npcs[1].at[3] == %d and t.npcs[1].acts == nil); '
                      'print("ok")' % Z)
             pf = os.path.join(tmp, 'probe.lua')
@@ -255,6 +259,8 @@ try:
             'outside 47110-47129', 'a gate outside the gate block')
     refused(with_campaign(os.path.join(tmp, 'camp_act'), campaign(gates=[dict(id='g', aid=47111, from_act='a9')])), srvc,
             'unknown act', 'a gate after an unknown act')
+    refused(with_campaign(os.path.join(tmp, 'camp_entry'), campaign(entries=[dict(id='e', act='a9', at=[OX, OY, Z])])), srvc,
+            'act entry', 'an act entry of an unknown act')
     refused(with_campaign(os.path.join(tmp, 'camp_cp'), campaign(zones=[dict(id='z1', act='a1', copies=[])])), srvc,
             'has no copy', 'a zone without a copy')
     refused(with_campaign(os.path.join(tmp, 'camp_id'), campaign(id='other')), srvc, 'names the world', 'a campaign of another world')

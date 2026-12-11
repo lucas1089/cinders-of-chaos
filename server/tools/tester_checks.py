@@ -8166,7 +8166,75 @@ async def dodge_walk(io, r, pos, goal, trace, elapsed, steps=None):
     return spent + BOSS_DODGE_LOOK
 
 
+BOSS_ASK = [None]   # O981 b: the boss boss_copy_walk asks for by name (testers.py --boss NAME), None: the highest key boss of the level
+
+
+def set_boss(name):
+    """testers.py --boss NAME: boss_copy_walk asks the helper for the copy of that boss (a part of its name, an act boss too)"""
+    name = str(name or '').strip()
+    if name and (len(name) > 40 or not re.match(r"^[\w\s',-]+$", name)):
+        raise ValueError('--boss: a boss name of letters, spaces and , \' - (at most 40)')
+    BOSS_ASK[0] = name or None
+
+
+def boss_layer_look(s, t):
+    """O981 b: the effect layer of an act boss copy in an answer (`layer`: phase, shader now, want, wants, pair, log of "phase:id" the server
+    set): kept in the trace. The log is the server's own note of every swap, so a phase the bot did not look at is still there"""
+    ly = s.get('layer')
+    if not isinstance(ly, dict):
+        return
+    t['layer_seen'] = True
+    if isinstance(ly.get('pair'), int):
+        t['layer_pair'] = ly['pair']
+    if isinstance(ly.get('wants'), list):
+        t['layer_wants'] = [w for w in ly['wants'] if isinstance(w, int)]
+    got = t.setdefault('layer_set', {})   # phase -> the shader ids set in it (each once; the log is the server's whole list every look)
+    for n in ly.get('log') or []:
+        m = re.match(r'^(\d+):(\d+)$', str(n))
+        if m:
+            ids = got.setdefault(int(m.group(1)), [])
+            if int(m.group(2)) not in ids:
+                ids.append(int(m.group(2)))
+    ph, sh, want = ly.get('phase'), ly.get('shader'), ly.get('want')
+    if isinstance(ph, int):
+        t['layer_phase'] = max(t.get('layer_phase', 1), ph)
+        if want and sh != want and ph in got:
+            t['layer_bad'] = t.get('layer_bad', 0) + 1   # set for the phase, yet the outfit carries another shader now
+            if t['layer_bad'] >= 2:
+                t['layer_lost'] = (ph, sh, want)
+        else:
+            t['layer_bad'] = 0
+
+
+def boss_layer_problems(t):
+    """(faults, text) of the act boss layer of a trace: each phase the fight reached has the shader of its phase, set by the server once a
+    phase (the log), and the outfit kept it. No layer for another boss; a pair under the layers' pair is a note, not a fault"""
+    if not t.get('layer_seen'):
+        return [], ''
+    wants = t.get('layer_wants') or []
+    if not wants:
+        return [], 'no effect layer: client pair %s is under the act boss pair' % t.get('layer_pair')
+    got = t.get('layer_set') or {}
+    reached = max([t.get('layer_phase', 1)] + list(got))
+    faults = []
+    for p in range(1, reached + 1):
+        want = wants[min(p, len(wants)) - 1]
+        ids = got.get(p)
+        if not ids:
+            faults.append('phase %d: no effect layer set (wants shader %d)' % (p, want))
+        elif ids and any(i != want for i in ids):
+            faults.append('phase %d: shader %s set, wants %d' % (p, ','.join(str(i) for i in ids), want))
+    if t.get('killed') and len(wants) > 1 and reached < len(wants):
+        faults.append('killed in phase %d: the layers of phases %d-%d never set' % (reached, reached + 1, len(wants)))
+    if t.get('layer_lost'):
+        ph, sh, want = t['layer_lost']
+        faults.append('phase %d: the outfit carries shader %s, the server set %d' % (ph, sh, want))
+    seen = ', '.join('phase %d shader %s' % (p, '/'.join(str(i) for i in got[p])) for p in sorted(got))
+    return faults, 'layer: %s' % (seen or 'none set')
+
+
 def boss_copy_look(s, t):
+    boss_layer_look(s, t)
     t['killed'] = max(t.get('killed', 0), (s.get('killed') or 0) - t.get('killed0', 0))
     t['points'] = s.get('points') if s.get('points') is not None else t.get('points')
     if s.get('listed'):
@@ -8258,6 +8326,8 @@ def boss_copy_verdict(t):
     pts = ''
     if t.get('points0') is not None and t.get('points') is not None and t['points'] != t['points0']:
         pts = ', boss passive points %s -> %s' % (t['points0'], t['points'])
+    _f, layer = boss_layer_problems(t)
+    mech = mech + ('; ' + layer if layer else '')
     if t.get('killed'):
         return PASS, 'killed the copy of %s, its loot and kill are the bot\'s own%s (%s; %s)' % (t.get('name') or 'a boss', pts, mech, how)
     if t.get('hp') is not None and t['hp'] < 100:
@@ -8273,14 +8343,19 @@ def boss_copy_verdict(t):
 
 async def check_boss_copy_walk(io, name, cls, level):
     """a copy of a key boss for the bot (TEST ONLY, only while no player is near): it walks to it, fights with its own rotation, steps off the
-    telegraph marks the server sends, loots; the copy is the testers' own, so no share, board or kill row names a tester"""
+    telegraph marks the server sends, loots; the copy is the testers' own, so no share, board or kill row names a tester. O981 b: with
+    testers.py --boss NAME the copy of that boss (an act boss too); an act boss copy's effect layer is checked in every phase it reaches
+    (boss_layer_problems: the shader the server set in each phase, from its own notes, and the outfit kept it)"""
     key = 'boss_copy_walk'
-    a = await io.helper('boss state', 'boss', ANSWER)
+    ask = BOSS_ASK[0]   # O981 b: a boss by name (an act boss too), else the highest key boss of the level
+    a = await io.helper('boss state %s' % ask if ask else 'boss state', 'boss', ANSWER)
     if not isinstance(a, dict):
         return Result(key, name, cls, SKIP, 'no answer to !tester boss (old helper file)')
     if a.get('err'):
         return Result(key, name, cls, SKIP, str(a['err'])[:80])
     if not a.get('next'):
+        if ask:
+            return Result(key, name, cls, SKIP, 'no boss "%s" for level %s' % (ask, a.get('level')))
         return Result(key, name, cls, SKIP, 'level %s is under the lowest boss copy' % a.get('level'))
     r = {'name': name, 'lead': True, 'walker': RaidWalker(), 'inside': False}
     fallbacks = []
@@ -8290,15 +8365,20 @@ async def check_boss_copy_walk(io, name, cls, level):
     try:
         if a.get('boss'):
             await io.helper('boss close', 'boss', ANSWER)
-        made = await io.helper('boss spawn', 'boss', HELPER_WAIT)
+        spawn = 'boss spawn %s' % ask if ask else 'boss spawn'
+        made = await io.helper(spawn, 'boss', HELPER_WAIT)
         if isinstance(made, dict) and 'protection zone' in str(made.get('err') or ''):
             await io.go('hunt')   # a copy is not made in a protection zone: out to the hunt, like a person
             await io.sleep(SETTLE)
-            made = await io.helper('boss spawn', 'boss', HELPER_WAIT)
+            made = await io.helper(spawn, 'boss', HELPER_WAIT)
         if not isinstance(made, dict) or made.get('err') or not made.get('spawned'):
             return Result(key, name, cls, SKIP, 'no copy of its own: %s' % str((made or {}).get('err') or 'no answer')[:70])
         await io.sleep(SETTLE)
+        if ask and isinstance(made.get('boss'), dict) and ask.lower() not in str(made['boss'].get('name') or '').lower():
+            return Result(key, name, cls, FAIL, 'asked for %s, the copy is %s' % (ask, made['boss'].get('name')))
+        boss_layer_look(made, trace)
         await boss_copy_play(io, r, trace, BOSS_BUDGET)
+        trace['faults'].extend(boss_layer_problems(trace)[0])
         status, text = boss_copy_verdict(trace)
         return Result(key, name, cls, status, text, fallbacks)
     finally:
@@ -8951,6 +9031,59 @@ async def check_spell_support(io, name, cls, level):
         heard = await io.said_and_heard(s['words'], SPELL_GAP)
         learn.append((s, spell_refusal(heard)))
     status, text = spell_support_verdict(cast, learn)
+    return Result(key, name, cls, status, text)
+
+
+# O982 (docs/NOVAS_MAGIAS.md 10.1 and 11): the new spells of every class, ids 256-444, nine a class (server/tools/new_spells.py). Lot 0 holds
+# the outline: the bot casts each new spell of its class at its level by the words, on a monster when it needs a target, and the server must take
+# it. Lot 9 adds what the live run proves beyond the words: the cooldown packet with the 16-bit id, the hit with the id's context, the heal,
+# the buff bar row, the debuff icon of opcode 185, the aura in the party. No new spell at the level (no lot merged yet): SKIP.
+NEW_SPELL_FIRST, NEW_SPELL_LAST = 256, 444
+
+
+def new_spells_pick(spells, level):
+    """the new spells of the class (an id in the O982 blocks) at the level, one row per words, in id order (the slot order A1 .. heal)"""
+    out, seen = [], set()
+    for s in sorted(spells or [], key=lambda s: (int(s.get('id') or 0), str(s.get('words')))):
+        sid = s.get('id')
+        if not isinstance(sid, int) or not NEW_SPELL_FIRST <= sid <= NEW_SPELL_LAST:
+            continue
+        if s.get('params') or int(s.get('level') or 0) > int(level or 0) or s.get('words') in seen:
+            continue
+        seen.add(s.get('words'))
+        out.append(s)
+    return out
+
+
+def new_spells_verdict(cast):
+    """(status, text): cast = [(spell, kind of refusal or None)]. A listed new spell the server calls unknown, of another vocation or premium is a
+    bug (the wide ids switch is off, or the line is missing); mana and cooldown hold a cast back; none at the level is a SKIP"""
+    if not cast:
+        return SKIP, 'no new spell (ids %d-%d) of the class at its level yet: the O982 lots add them' % (NEW_SPELL_FIRST, NEW_SPELL_LAST)
+    bad = [(s, k) for s, k in cast if k in ('unknown', 'vocation', 'premium')]
+    if bad:
+        return FAIL, 'the server refuses a new spell the class lists (is chaosWideSpellIds on?): %s' % ', '.join(
+            '%s %s (%s)' % (s.get('id'), s.get('words'), k) for s, k in bad[:4])
+    done = [s for s, k in cast if k is None]
+    held = sorted({k for s, k in cast if k is not None})
+    text = '%d of %d new spell(s) cast with no refusal (%s)' % (len(done), len(cast), ', '.join(str(s.get('id')) for s in done[:9]) or 'none')
+    if held:
+        text += '; held back by %s' % '/'.join(held)
+    return (PASS if done else SKIP), text
+
+
+async def check_new_spells(io, name, cls, level):
+    """casts every new spell of the class (O982) by its words, as a person on the hotbar; lot 9 adds the packet, hit, buff bar, debuff icon and aura
+    proofs"""
+    key = 'new_spells'
+    spells = io.class_spells()
+    if not spells:
+        return Result(key, name, cls, SKIP, 'no spell list for the class')
+    cast = []
+    for s in new_spells_pick(spells, level):
+        heard = await io.said_and_heard(s['words'], SPELL_GAP)
+        cast.append((s, spell_refusal(heard)))
+    status, text = new_spells_verdict(cast)
     return Result(key, name, cls, status, text)
 
 
@@ -11955,6 +12088,8 @@ async def check_closed_spell_use(io, name, cls, level):
 # the guide leads back to the path's arrival, the hunt only targets monsters inside the area. O973 (third live run 2026-12-11): helper v64's
 # `paths path` goes round a monster with no way to it (the next monsters, a leg toward it); a blocked walk is named in the verdict; after the
 # path the bot walks back to the Pathwarden before the second roll (the window answers "Speak to the Pathwarden first." elsewhere: the design).
+# O977 (fifth live run 2026-12-11): the bot fled at 9 % health by the `town` teleport, out of the area for leaveSeconds the path ended; while
+# the path runs the flee is helper v66's `paths camp` (the path's arrival, inside its area), a temple flee is named in the verdict.
 PATHS_OFF = 'wandering paths off'
 PATHS_NPC = 'Pathwarden'
 PATHS_OPTS = ('raise', 'addmod', 'harder')
@@ -11966,6 +12101,27 @@ PATHS_LEFT_TOL = 5       # seconds the HUD's time left may lag the session's end
 PATHS_PROOF_KILLS = 5    # kills on the path a PASS needs (live run 2026-12-11 passed on 0 kills: the bot had died at once)
 PATHS_MON_WAIT = 20.0    # seconds the check looks for a monster of the path round the bot (its health multiplier read) before it gives up
 PATHS_MON_LOOK = 2.0
+PATHS_FLEE = 'paths camp'   # O977: the flee of a bot that holds a path (helper v66): to the path's arrival, inside its area
+
+
+def paths_flee_to(io, name, command):
+    """O977: the helper command the bot's flee says (testers.py CheckIO.flee_to; an io without it keeps its flee)"""
+    f = getattr(io, 'flee_to', None)
+    if callable(f):
+        f([name], command)
+
+
+def paths_flees(io, name):
+    f = getattr(io, 'flees', None)
+    return list(f(name) or []) if callable(f) else []
+
+
+def paths_left_why(trace):
+    """why a path ended in the hunt with the bot alive: a flee to the temple names itself (the fifth live run said only "left its area")"""
+    town = [(hp, cmd) for _t, hp, cmd in trace.get('flees') or [] if cmd != PATHS_FLEE]
+    if town:
+        return 'the bot fled to the temple at %d %% health (%s): out of the area for leaveSeconds the path ends' % (town[0][0], town[0][1])
+    return 'the bot left its area (%d look(s) out of it)' % trace.get('drifts', 0)
 
 
 def paths_price(curve, minutes, step, grow=1.0, n=0):
@@ -12245,6 +12401,7 @@ async def check_wandering_paths(io, name, cls, level):
     try:
         return await paths_play(io, name, cls, level, faults, notes, fb)
     finally:
+        paths_flee_to(io, name, None)   # O977: the temple flee again once the check is over
         io.raid_mode([name], False)
         await io.helper('paths release', 'paths', ANSWER)   # a parked purse never stays parked
 
@@ -12367,7 +12524,18 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
 
     c = {'system': 'paths', 'budget': PATHS_HUNT, 'done': lambda tr: tr['kills'] >= PATHS_KILLS, 'problems': problems, 'inside': inside,
          'mark': lambda s: ((s or {}).get('session') or {}).get('kills'), 'made': lambda tr: tr['kills'] > 0}
-    await solo_play(io, r, trace, c)
+    # O977 (fifth live run 2026-12-11): a flee at low health was the helper's `town` teleport; the server ended the path for the area left
+    # 20 s later and the check said "the bot left its area". While the path runs the bot retreats to the path's camp instead (`paths camp`)
+    fled0 = len(paths_flees(io, name))
+    paths_flee_to(io, name, PATHS_FLEE)
+    try:
+        await solo_play(io, r, trace, c)
+    finally:
+        paths_flee_to(io, name, None)
+    trace['flees'] = paths_flees(io, name)[fled0:]
+    for _t, hp, cmd in trace['flees']:
+        fb.append('%s at %d %% health (TEST ONLY: the retreat to the path\'s arrival)' % (cmd, hp) if cmd == PATHS_FLEE
+                  else '%s at %d %% health (the flee to the temple)' % (cmd, hp))
     trace['died'] = not io.alive()
     seen_rows, _ = await paths_sample(io, session.get('id'))
     during = list(seen_rows.values())
@@ -12375,8 +12543,11 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
     seconds = max(int(io_clock(io) - t0), int(trace.get('secs') or 0))
     if trace.get('drifts'):
         notes.append('walked back into the path\'s area %d time(s)' % trace['drifts'])
+    camps = sum(1 for _t, _hp, cmd in trace.get('flees') or [] if cmd == PATHS_FLEE)
+    if camps:
+        notes.append('retreated to the path\'s camp %d time(s) at low health' % camps)
     if trace['died'] or not isinstance(st_hunt, dict) or not st_hunt.get('session'):
-        why = 'the bot died on it' if trace['died'] else 'the bot left its area (%d look(s) out of it)' % trace.get('drifts', 0)
+        why = 'the bot died on it' if trace['died'] else paths_left_why(trace)
         faults.append('the path ended during the hunt after %d kill(s) in %d s: %s; no proof of the hunt' % (trace['kills'], seconds, why))
         return paths_result(key, name, cls, faults, notes, fb, bought, prices, trace)
     session = st_hunt['session']
@@ -12596,6 +12767,7 @@ CHECKS = [
     ('chore_salvage', check_chore_salvage, lambda c: True),   # O653: a rolled piece the bot will not wear, broken down at the bench
     ('boss_copy_walk', check_boss_copy_walk, lambda c: True),   # O652: a copy of a key boss of its own: walk, fight, step off the marks, loot
     ('spell_support', check_spell_support, lambda c: True),   # O655: the support and healing spells of the class cast by their words; the spells only a quest teaches are refused
+    ('new_spells', check_new_spells, lambda c: True),   # O982: the new spells of the class (ids 256-444) cast by their words; lot 9 fills the live proofs
     ('tales_read', check_tales_read, lambda c: True),   # O655: Archivist Maelis: the list of tales, Read on one, the windows closed
     ('pinnacle_read', check_pinnacle_read, lambda c: True),   # O667: the Keeper of the Pinnacle: the window of the four Ascended bosses, Open refused without a set, Close
     ('kill_task', check_kill_task, lambda c: True),   # O655: the kill task board: accept an offer, it is active, abandon it
@@ -13749,20 +13921,33 @@ async def wear_weapon(io, g, mine, worn, row=None):
     await make_room(io, 'gear_up')
     row = row or mine
     ok, text, after, tried = False, '', None, []
-    after, _ = await found_look(io)   # the drag names the backpack as container 0: when the helper says it is not open, the bot opens it as a person does
-    for slot in WEAPON_TRIES:   # a person drags again when the weapon did not move: the same hand, later, then the other hand
-        if isinstance(after, dict) and after.get('bagOpen') is False and after.get('bagClientId'):
-            await io.open_bag(after['bagClientId'])
-            await io.sleep(1.0)
-        await io.wear(mine['i'], mine['cid'], slot)
-        await io.sleep(1.5)
-        after, _ = await found_look(io)
-        in_hand = next((w for w in ((after or {}).get('hands') or {}).get('worn') or [] if isinstance(w, dict) and w.get('id') == mine.get('id')), None)
-        ok, text = weapon_worn_text(worn, in_hand, dict(row, id=mine.get('id'), l=mine.get('il', row.get('l'))))
-        tried.append(slot)
-        if ok:
-            break
-        mine = weapon_in_bag((after or {}).get('hands'), mine.get('id')) or mine
+    heard = []   # O983: the server's lines of the 1.5 s after each drag, not the last two lines of anything
+    bot = getattr(io, 'bot', None)
+    pause = getattr(io, 'pause_rotation', None)
+    name = getattr(bot, 'name', None)
+    was = bool(getattr(bot, 'rotation_paused', False))
+    if pause is not None and name:
+        pause(name, True)   # O983: the rotation's attack spells in the temple answer "not permitted in a protection zone" and hid the drag's own answer
+    try:
+        after, _ = await found_look(io)   # the drag names the backpack as container 0: when the helper says it is not open, the bot opens it as a person does
+        for slot in WEAPON_TRIES:   # a person drags again when the weapon did not move: the same hand, later, then the other hand
+            if isinstance(after, dict) and after.get('bagOpen') is False and after.get('bagClientId'):
+                await io.open_bag(after['bagClientId'])
+                await io.sleep(1.0)
+            n0 = getattr(bot, 'recent_n', None)
+            await io.wear(mine['i'], mine['cid'], slot)
+            await io.sleep(1.5)
+            heard.extend(wear_answers(bot, n0))
+            after, _ = await found_look(io)
+            in_hand = next((w for w in ((after or {}).get('hands') or {}).get('worn') or [] if isinstance(w, dict) and w.get('id') == mine.get('id')), None)
+            ok, text = weapon_worn_text(worn, in_hand, dict(row, id=mine.get('id'), l=mine.get('il', row.get('l'))))
+            tried.append(slot)
+            if ok:
+                break
+            mine = weapon_in_bag((after or {}).get('hands'), mine.get('id')) or mine
+    finally:
+        if pause is not None and name:
+            pause(name, was)
     if ok:
         g['weapon'] = text
         g['worn'] += 1
@@ -13770,10 +13955,24 @@ async def wear_weapon(io, g, mine, worn, row=None):
         if len(tried) > 1:
             g['notes'].append('the weapon moved at try %d (slot %s)' % (len(tried), tried[-1]))
         return True
-    lines = [str(l) for l in list(getattr(getattr(io, 'bot', None), 'recent', None) or [])[-8:] if not str(l).startswith(('[tester-helper]', '{'))]
-    said = ' | '.join(l[:60] for l in lines[-2:])   # the helper's own answers are text lines too: only the server's words
-    g['notes'].append('weapon %s not worn after %d tries (%s)' % (mine.get('id'), len(tried), said or 'no word'))
+    said = ' | '.join(dict.fromkeys(l[:60] for l in heard))   # O983: what the server answered the drags, each line once
+    g['notes'].append('weapon %s not worn after %d tries (%s)' % (mine.get('id'), len(tried), said or 'no word from the server'))
     return False
+
+
+# O983: lines that are no answer to a drag: the helper's own, the bot's spells and potions and their refusals (live run 7: "This action is
+# not permitted in a protection zone." of the rotation in the temple was read as the reason the weapon was not worn)
+WEAR_NOISE = ('[tester-helper]', '{', 'You gained', 'You were healed', 'You are exhausted', 'This action is not permitted in a protection zone',
+              'You need a target', 'You lose', 'You deal', 'You heal')
+
+
+def wear_answers(bot, n0):
+    """the server's text lines that came since the bot's line count `n0` (bot.recent_n), without WEAR_NOISE"""
+    recent = list(getattr(bot, 'recent', None) or [])
+    if n0 is None:
+        return []
+    new = min(max(0, int(getattr(bot, 'recent_n', 0) or 0) - n0), len(recent))
+    return [str(l) for l in (recent[-new:] if new else []) if not str(l).startswith(WEAR_NOISE)]
 
 
 async def gear_weapon(io, name, g, found, level):

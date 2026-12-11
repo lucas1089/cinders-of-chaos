@@ -136,10 +136,16 @@ check(R.LADDER_COOLDOWNS == (2000, 4000, 6000, 7000, 8000, 9000, 10000, 11000, 1
 check(all(a < b for a, b in zip(R.LADDER_COOLDOWNS, R.LADDER_COOLDOWNS[1:])) and R.LADDER_COOLDOWNS[0] >= int(R.GCD * 1000),
       'the ladder rises and starts at the attack group cooldown')
 final, per_class, _ = R.ladder(spells, model)
-ULT = {s['name'] for s in spells if s.get('ultimate')}
+ULT = {s['name'] for s in spells if s.get('ultimate') and not s.get('new')}
 check(len(ULT) == 7, 'seven ultimates (one per class line)')
 for s in spells:
-    if s['group'] == 'attack' and s['name'] in ULT:
+    if s['group'] == 'attack' and s.get('new'):
+        # O982: a new spell of the class blocks sits on its slot's fixed rung (A5: the 45 s ultimate, no rung)
+        check(s['ultimate'] == (s['new'] == 'A5'), '%s: only the A5 is an ultimate' % s['name'])
+        check(s['cooldown'] == R.NEW_RUNGS[s['new']], '%s: the fixed rung of %s' % (s['name'], s['new']))
+        check((s['name'] in final) == (s['new'] != 'A5'), '%s: A1-A4 in the ladder result, the A5 not' % s['name'])
+        check(s['groupcooldown'] == 2000, '%s: group cooldown 2 s' % s['name'])
+    elif s['group'] == 'attack' and s['name'] in ULT:
         # an ultimate has no rung: a fixed cooldown of 35 to 50 s, at level 1200, taught by its quest
         check(s['name'] not in final, '%s: no ladder rung' % s['name'])
         check(R.ULT_COOLDOWN[0] <= s['cooldown'] <= R.ULT_COOLDOWN[1], '%s: cooldown 35 to 50 s' % s['name'])
@@ -149,6 +155,19 @@ for s in spells:
         check(s['cooldown'] == final[s['name']], '%s: cooldown %d, the ladder %d' % (s['name'], s['cooldown'],
                                                                                     final[s['name']]))
         check(s['groupcooldown'] == 2000, '%s: group cooldown 2 s' % s['name'])
+# O982: the fixed rungs of the new spells (new_spells_config.lua RUNGS) and their place: no new spell is ranked, so a
+# synthetic block moves no old cooldown
+check(R.NEW_RUNGS == {'A1': 4000, 'A2': 7000, 'A3': 9000, 'A4': 11000, 'A5': 45000}, 'the fixed rungs 4, 7, 9, 11 and 45 s')
+check(R.ULT_COOLDOWN[0] <= R.NEW_RUNGS['A5'] <= R.ULT_COOLDOWN[1], 'the A5 rung is an ultimate cooldown')
+_syn = [dict(s) for s in spells]
+for _i, _slot in enumerate(('A1', 'A2', 'A3', 'A4', 'A5')):
+    _syn.append({'id': 256 + _i, 'name': 'Synthetic %s' % _slot, 'words': _syn[0]['words'], 'group': 'attack', 'level': 12,
+                 'cooldown': R.NEW_RUNGS[_slot], 'groupcooldown': 2000, 'vocations': ['Warrior', 'Juggernaut', 'Berserker'],
+                 'quest': False, 'new': _slot, 'ultimate': _slot == 'A5', 'chaos': True})
+_final2, _per2, _ = R.ladder(_syn, model)
+check(all(_final2[n] == c for n, c in final.items()), 'a synthetic Warrior block moves no old cooldown')
+check(_per2 == per_class, 'and no old rung')
+check(_final2['Synthetic A3'] == 9000 and 'Synthetic A5' not in _final2, 'the block on its fixed rungs, the A5 out')
 for cls, rows in per_class.items():
     check(final[rows[0][0]] == 2000, '%s: the first spell %s is 2 s' % (cls, rows[0][0]))
     # the line spell quest attacks come last whatever they deal, all at QUEST_COOLDOWN

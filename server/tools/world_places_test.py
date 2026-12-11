@@ -33,6 +33,7 @@ CAMP = {'cities': [{'id': 'ashford', 'name': 'Ashford', 'temple': [1101, 1201, 7
                    'boss': {'name': 'Cinder Hound', 'at': [1350, 1350, 7]}}],
         'waypoints': [{'zone': 'z2', 'at': [1400, 1400, 7]}],
         'gates': [{'id': 'East Gate', 'at': [1500, 1500, 7]}],
+        'entries': [{'id': 'a1_to_a2', 'act': 'a2', 'from_act': 'a1', 'at': [1600, 1500, 7]}],
         'places': {'portal.descent.main': [1120, 1220, 7], 'boss.rat': {'pos': {'x': 1600, 'y': 1601, 'z': 8}},
                    'temple.main': [1102, 1202, 7]}}
 
@@ -55,6 +56,7 @@ ok(d['npc.wandering_paths.ashford']['x'] == 1105 and d['npc.wandering_paths']['x
 ok(d['npc.bank'] == {'x': 1106, 'y': 1206, 'z': 7} and d['npc.bank.skyreach']['x'] == 2106, 'the first city keeps the plain name')
 ok(d['zone.z1.start']['x'] == 1300 and d['waypoint.z1']['x'] == 1300 and d['zone.z1.boss']['x'] == 1350, 'a zone')
 ok(d['waypoint.z2']['x'] == 1400 and d['gate.east_gate']['x'] == 1500, 'a waypoint and a gate')
+ok(d['entry.a2']['x'] == 1600, 'an act entry (O974)')
 ok(d['portal.descent.main'] == {'x': 1120, 'y': 1220, 'z': 7}, 'the campaign places: a list position')
 ok(d['boss.rat'] == {'pos': {'x': 1600, 'y': 1601, 'z': 8}}, 'the campaign places: an entry table as written')
 ok(d['temple.main'] == {'x': 1102, 'y': 1202, 'z': 7}, 'the campaign places win')

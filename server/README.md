@@ -734,7 +734,7 @@ collision check") and be added here.
 | 65 | `passivetree` | `passivetree.lua`, `paragon.lua`, `buildshare.lua`, `respec.lua`, `trials.lua` | `game_passivetree` | |
 | 79 | `notifications` | `notifications.lua` (`ChaosNotify`) and many senders | `game_chaosnotify` | toasts, server -> client |
 | 91 | none (base server) | the base crafting script (`tools/patch_base_crafting_ui.py`) | `game_craftingtable` | the base server's own crafting opcode; listed so no module takes it |
-| 100 | `wanderingPaths` | `wandering_paths.lua`, `wandering_paths_core.lua`, `wandering_paths_config.lua` | `game_wanderingpaths` | server -> client `open` (the Pathwarden) / `offer` / `hud` / `end` / `error`; client -> server `offer` / `buy {k}` / `enter` / `leave` / `hud` (O964, see "Sendas Errantes (O964)") |
+| 100 | `wanderingPaths` | `wandering_paths.lua`, `wandering_paths_core.lua`, `wandering_paths_config.lua` | `game_wanderingpaths` | server -> client `open` (the Pathwarden) / `offer` / `hud` / `end` / `error` / `warn {s, msg}` (O978); client -> server `offer` / `buy {k}` / `enter` / `leave` / `hud` (O964, see "Sendas Errantes (O964)") |
 | 105 | `pvpOptIn` | `pvp_optin.lua`, `pvp_optin_core.lua`, `pvp_optin_config.lua` | `game_pvpswitch` | client -> server `hello` / `set {on}`; server -> client `state {e, on, p?, left?, cd?}` (O986, see "PvP by choice (O986)") |
 | 109 | `dungeons` | `dungeons.lua` | `game_dungeons` | `dungeon` may carry `health = {monsters = {6 %}, boss = {6 %}}` (a dungeon with its own health curves, `dungeons_difficulty.lua` `D.healthCurves`); without it the client shows the table |
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
@@ -1032,9 +1032,11 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103070 - 7103079 | Wandering Merchant (`invasion_config.lua` `worldEvents.merchant.storageBase`, O399): +0..+9 the stop + 1 in which the character bought the item at that place of `items` (one of each per stop) |
 | 7103080 - 7103089 | player defence (`player_defence_config.lua` `storage`, O464): +0 the last level the character was told about the resistance penalty (once per level); +1..9 free |
 | 7103090 - 7103099 | the first unique line (`unique_intro_config.lua` `storage`, O467): +0 is 1 once the character read what a unique is; +1..9 free |
+| 7103400 - 7103409 | the new spells of every class (`new_spells_config.lua` `STORAGE`, O982): +0 the aura spell id a character holds, +1 the time its aura ends, +2 stacks of a spell that counts them; +3..9 free for the lots |
 | 7103300 - 7103309 | the waystone endgame (`Chaos.storage.waystoneEndgame`, `waystone_endgame_config.lua` `storage`, O666): +0 bit mask of the tiers whose first clear was paid (tiers 1-25, one atlas point each; at most 30 tiers fit an int32), +1 the ranks bought (one decimal place a stat, in `atlas.stats` order), +2 the number of first clears; +3..9 free |
 | 7103310 - 7103319 | orbiting auras (`Chaos.storage.orbitAura`, `cosmetics_config.lua` `storage.orbit`, O927): +0 the chosen orbit cosmetic id (0 none); +1..9 free |
 | 7103320 - 7103329 | fight board (`Chaos.storage.fightBoard`, O928): +0 is 1 while the player turned the board off (no board is sent); +1..9 free |
+| 7103330 - 7103339 | PvP by choice (`Chaos.storage.pvpOptIn`, `pvp_optin_config.lua` `storage`, O986; 7103400 - 7103409 went to the new spells of O982): +0 the flag (1 on; anything else off, the default), +1 the time of the last change, +2 the mirror the spell scripts read (bit 1 in a PvP place, bit 2 the guild at war), +3..+9 free |
 | 7103110 | the damage over time tick flag (`dot_config.lua storage`, O474): the id of the creature a scripted tick hits, -1 outside a tick; written by the spells (`ChaosDot.run`), read by the damage events |
 | 7103120 - 7103129 | effect owner marks (`Chaos.storage.fxOwner`, `data/lib/chaos_fx_owner.lua`, O567): +0 is 1 while the player's client wants the marks of its own effects (set at the client's `hello`, -1 at login and logout); +1..+9 free |
 | 7103150 - 7103159 | Greater Rift (`rift_config.lua` `greater.key.boughtStorage`, O668): +0 Greater Rift Keys bound with omen fragments today, +1 the day (YYYYMMDD); +2..+9 free |
@@ -1054,7 +1056,6 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103370 - 7103379 | Boss trophies (`Chaos.storage.trophies`, `trophies_config.lua` `storage`, O932): +0 trophies won, +1 fusions made, +2 trophies dedicated; +3..9 free (the dedicated grade is the achievement stat `trophygrade_` .. the boss stat) |
 | 7103380 - 7103389 | Ember Atlas (`Chaos.storage.emberAtlas`, `emberatlas_config.lua` `storage`, O871 phase 3): +0 opened once (the first open note), +1 the free full reset used; +2..9 free |
 | 7103390 - 7103399 | Tree jewels (`Chaos.storage.treeJewels`, `tree_jewels_config.lua` `storage`, O949): +0 boss kills since the last jewel (pity), +1 jewels found, +2 jewels set, +3..8 the sockets (seven a key, four bits each), +9 free |
-| 7103400 - 7103409 | PvP by choice (`Chaos.storage.pvpOptIn`, `pvp_optin_config.lua` `storage`, O986): +0 the flag (1 on; anything else off, the default), +1 the time of the last change, +2 the mirror the spell scripts read (bit 1 in a PvP place, bit 2 the guild at war), +3..+9 free |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
@@ -2627,11 +2628,14 @@ Used by phase 2 (2026-10-28), in the order line by line (quest 1, 2, 3 of the Wa
 * Not widened: the group cooldown `0xA5` (group ids 1-4), the known spells list of the `0x9F` packet (a fixed 0-254 list
   nothing reads), the live cast (it forwards no `0xA4`).
 * `tools/patch_wide_spell_ids.py SERVER_DIR [--on | --off] [--dry-run]` (install step `widespellids`, after `baserain`)
-  appends `chaosWideSpellIds = false` when the key is missing and keeps an existing value. Turn it on by hand: run the
-  tool with `--on` (or edit `config.lua`) and restart; the admin app has no button for it. Only do it when the
-  shipped client has the feature (client/BASE.md "Wide spell ids"), then ids above 255 may be used in `spells_chaos.xml`;
-  until then `spell_ids_test.lua` still refuses them. Spell ids must stay below 1000 on the client (`spellfix.lua`
-  `OFF_SERVER`).
+  appends `chaosWideSpellIds = false` when the key is missing and keeps an existing value. O982: the admin app turns it
+  on in Comandos > Ações rápidas > Sistema (VPS) > Ids largos de magia (Estado, Ligar, Ligar e reiniciar, Desligar).
+  Shell fallback: `chaos-ctl.sh widespellids-status`, `widespellids-on [restart]`, `widespellids-off [restart]`
+  (`--status`, `--on`, `--off` of the tool). The card needs an APK after the installed one (Config > Atualização do
+  app). Only turn it on when the shipped client has the feature (client/BASE.md "Wide spell ids"). Ids above 255 are
+  the new spells of every class only (256-444, "New spells foundation (O982)" below): `spell_ids_test.lua` refuses any
+  other, and `register_spells.py` keeps their lines in a comment while the key is false. Spell ids must stay below 1000
+  on the client (`spellfix.lua` `OFF_SERVER`).
 * Tests: `tools/patch_wide_spell_ids_test.py` (CI: the tool, the patch text, the install step), `tests/spell_ids_test.lua`.
   The patch applies on top of 0001-0078 and compiles (syntax check of the six changed translation units). Not run on a
   live server.
@@ -12053,7 +12057,8 @@ optional comma list of guided rows or areas (`tester_guided.select_rows`, `teste
 20 (default 4); `minutes` 5 to 300 (default 120; a guided run ends sooner when every row has its verdict); `levels` the bots' levels in
 turn (default 150,500,1000,1800, so every level gate of `tester_checks.LEVEL_GATES` has a bot); `switch_on` (default
 on): the systems that ship OFF go ON in the run's server copy only; `switches` (optional) the keys of `live_switches.py` to switch on
-instead of all of them (e.g. `wanderingpaths`).
+instead of all of them (e.g. `wanderingpaths`); `boss` (optional, O981 b) the boss of the check `boss_copy_walk` by name or a part of
+it, letters, spaces and `,'-` only (e.g. `caelith`; `testers.py --boss`).
 
 **The server.** `tools/ci/unity_live_check.sh --serve-only` as the boss video uses it: the base server and map of `windows-assets`,
 `install_all.py` of the commit with the client pair of the assets (`UL_CLIENT_PAIR=assets`), a private MariaDB, the engine of the newest
@@ -35338,7 +35343,7 @@ instead of open for everyone from level 50, so new players are not hunted in the
 
 - **The rule.** `worldType` stays `"pvp"` and `protectionLevel` 50 (`prod_config.py`). With `pvp_optin_config.lua`
   `enabled = true` (the beta) a player can attack a player, and be attacked by one, only when BOTH have their PvP on. The
-  flag is per character, default OFF (storage 7103400, only 1 is on). `enabled = false` gives the open world of before
+  flag is per character, default OFF (storage 7103330, only 1 is on). `enabled = false` gives the open world of before
   back with no other change (no guard, no mark, the button hidden, the Services row says PvP is open from level 50).
 - **What keeps its own rules** (the switch has no say, `pvp_optin_core.lua` `K.blocks`): every PvP place
   `ChaosBlessings.pvpPlace` names (the arena, the battleground and its Frontier Field, the guild siege, the Scorched Marches
@@ -35362,7 +35367,7 @@ instead of open for everyone from level 50, so new players are not hunted in the
   Turn it on with the PvP button to attack players." / "That player has PvP off."); melee, distance, runes, the engine's spells and
   area spells (asked per target) go through it. The Chaos spells that deal damage from their script ask
   `ChaosSpell.canAttack`, which asks `ChaosPvpOptIn.allows`; the spell scripts run in another Lua state, so where that
-  global is missing they read the two flags and the mirror storage 7103402 that the think refreshes every second for every
+  global is missing they read the two flags and the mirror storage 7103332 that the think refreshes every second for every
   online player (bit 1 in a PvP place, bit 2 the guild in an active war; two guilds at war pass there even when not at war
   with each other, the one approximation).
 - **Protocol.** Opcode 105 (`ChaosOpcodes.pvpOptIn`): client -> server `hello` | `set {on}`; server -> client
@@ -44230,6 +44235,8 @@ The way on to the next act (the gate hole or portal) is in copy 0 of a zone only
 
 ## Campaign gates, copies and waypoints (O965) (`data/scripts/chaos/campaign.lua`, `campaign_core.lua`, `campaign_config.lua`, client `game_campaign`)
 
+**Since O974 the acts are open** (owner 2026-12-11): `campaign_config.lua` `sealed = false`, no gate is placed and the passages carry a sign with the act's level band. The gate rules below hold only with `sealed = true` ("Campaign organic outlines (O974)").
+
 The server side of the campaign world of O962. New map phase 1 part C.
 Inert on today's live map: nothing runs without the campaign data of the running map.
 
@@ -44327,6 +44334,45 @@ files. The names are the campaign data's, so `world_campaign.py` spawns each in 
   120-180 s with the factor, Caelith's phases through G.update, the engine file on a mock); `tests/boss_mechanics_test.lua` runs every
   profile (fairness bot, balance); `tests/i18n_test.lua` (pt-BR of every warning); `tools/boss_length_model_test.py`;
   `tools/world_gen_test.py` (the small campaign spawns the Carniçal and Caelith, the full example misses no boss).
+
+## Act boss effect layers (O981) (`data/lib/chaos_campaign_boss_fx.lua`, `campaign_bosses.lua`)
+
+The code layers of CLAUDE.md "Monster art" on the seven act bosses (outfits 3766-3772 of pair 120 stay as they are). Each boss gets an
+outfit shader, the mechanism of the Chaos outfit shaders: the server sets `lookShader` on the monster (nemesis.lua does the same for
+Heartblood), shaders.xml names the id, client game_chaosshaders draws it.
+
+| Boss | Shader id | Particles | Accent |
+|---|---|---|---|
+| O Carniçal do Poço | 27 | drips fall | yellow-green bile |
+| Grael | 28 | embers rise | gold |
+| Velkara | 29 | void motes sway up | violet |
+| Ithrael | 30 | embers rise | pale blue fire |
+| Malchior | 31 | embers rise | scarlet |
+| Thraxas | 32 | embers rise | molten orange |
+| Caelith | 33 / 34 / 35 | embers rise; phase 3 void motes | gold flame; phase 2 pale holy gold; phase 3 violet |
+
+- **Data.** `data/lib/chaos_campaign_boss_fx.lua` is generated by `client/tools/sprites/gen_campaign_boss_fx.py` (from the art, the
+  words csv and `boss_mechanics_config.lua` `phases`): name -> phases -> shader id. `pair = 120`.
+- **When.** `campaign_bosses.lua` sets phase 1 at the boss's first think, with the health step. `boss_mechanics.lua` calls
+  `ChaosCampaignBosses.onPhase(boss, n)` at the `phase` event: Caelith swaps to 34 at 66% (holy) and 35 at 33% (death).
+  The engine's outfit packet carries the change to every spectator, a late one too; no new opcode. A boss without phases keeps
+  its shader. The same shader twice sends no packet.
+- **Gate.** Only from config.lua `chaosClientPair` 120 on (`K.shaderFor`): below it the boss wears its stand-in look, and the accent
+  rule would act on that look's colours.
+- **Install.** `install_outfits.py` puts ids 27-35 in the Chaos block of shaders.xml (`campaign_boss_shaders`). No player owns them.
+- **Test** `tests/campaign_bosses_test.lua` (the list against the config and the fight phases, K.shaderFor, the layer on a mocked
+  engine: none below pair 120, phase 1 at the think, the swaps); `install_outfits_test.py` (shaders.xml rows).
+- **Server notes (O981 b).** Every layer set goes to the console (`[Chaos campaign bosses] NAME: phase P, outfit shader ID`) and to
+  `X.layers` (creature id -> the phase and shader of each set). `ChaosBossMech.phaseOf(bossId)` gives the fight's phase now.
+- **Bot check (O981 b).** `boss_copy_walk` takes a boss by name: `testers.py --boss caelith` (workflow input `boss`), helper v66
+  `!tester boss state NAME` / `spawn NAME`. The act bosses are in `testers_boss_config.lua` `actBosses`, asked by name only (the
+  default pick is unchanged), at `actHealthShare` 0.15 of their health so a bot reaches every phase. A copy's kill gives no act
+  credit (`campaign.lua` skips `ChaosTestersBoss.wasCopy`). The probe's `layer` (phase, shader now, want, wants, pair, the server's
+  log `phase:id`) lets the check hold each phase reached: the shader set is the phase's, the outfit keeps it, a kill before the last
+  phase is a fault. A pair under 120 is a note, not a fault. Tests: `tester_checks_test.py` BossCopyWalk, `testers_boss_test.lua`,
+  `tester_helper_test.lua`, `testers_test.py`, `live_testers_test.py`.
+- **Live run.** Actions > Live testers > Run workflow: mode `checks`, only `boss_copy_walk`, boss `caelith`, bots `1`, levels `500`,
+  minutes `30`; `switch_on` and `switches` as they are. Not run yet.
 
 ## Campaign phase 2: NPCs, act quests, polish and audit (O968) (`tools/world_campaign.py`, `tools/campaign_audit.py`, `campaign.lua`)
 
@@ -44439,7 +44485,110 @@ Owner 2026-12-11: one big map where every hunt meets on foot, by doors, holes or
 
 **Tests.** `world_gen_test.py` section 8 (passages, the descent, land, no travel), `campaign_audit.py --check` on the example, `campaign_test.lua` (passage gates), `campaign_engine_test.lua`.
 
-**Not done.** The land still follows the boxes: straight runs show at their edges and the overview reads as boxes on a wide rim. A dungeon's hill is a flat rock square. The gate posts are plain stone pillars. Zone grounds and land grounds meet on a plain border. Rendered offline only, never walked in game.
+**Not done.** Rendered offline only, never walked in game. The organic outlines, the hill, the gate and the borders between zone and land came with O974 (next section).
+
+## Campaign organic outlines (O974) (`tools/world_continent.py`, `tools/world_campaign.py`, `tools/world_gen.py`, `campaign.lua`)
+
+Owner 2026-12-11: the campaign maps bigger, less square, more open, fewer corridors. O972 made each continent one land; O974 takes the boxes out of its look.
+
+**Outlines.** `organic_outline` cuts each outdoor zone, the city and its districts back from their box by a noise depth of 2-13 tiles (`OUTLINE_DEEP`), never nearer than 3 tiles to a walkable tile of the plan (`OUTLINE_KEEP`). What it cuts becomes land. The land is grown by an exact distance transform (`edt`) with a warped reach of 14-30 tiles (`OPEN_REACH`), closed round and given a round coast. Pockets the cuts leave closed inside the land are filled (`enclosed`), so no black hole stays between a zone and its land.
+
+**Dungeon hill.** The rock square round a dungeon entrance is a hill now: rock 3-9 tiles round the dungeon's tiles, the reach wandering by noise (`HILL`). From client pair 83 our cliff pieces face its south and east edges.
+
+**Open acts.** Owner 2026-12-11: "don't separate the terrains with portals/gates. Leave them all open." No act is sealed and no gate is placed. `act_passage` cuts an open way 5 tiles wide across the ridge between two acts and clears the groves within 4 tiles of both ends (`PASS_HALF`, `PASS_CLEAR`). A street sign (`ACT_SIGN` 1438) stands on the new act's land by the way in. `campaign.lua` writes its pt-BR text at startup, the act and its level band: "Ato II: nível 80-180". The campaign data lists these as `entries` (id, act, from_act, at, sign, text); `gates` is empty. `campaign_config.lua` `sealed = false`: `K.actOpen` and `K.gatePass` say yes to everyone, and the quest guide's talk step points at the act's entry. A world built with sealed gates of O965 still loads (`sealed = true` brings the old rule back). The act quests and their order stay. A Grande Escadaria and A Descida are open on foot from the start.
+
+**Less linear.** Owner: "the map is too linear. Make floors going up and down, go to other sides". The layout turns its heading at every act by about 115 degrees to either side (`TURN`, `SPREAD_HEAD`, `SPREAD_NOISE`), so the acts of a continent spread to all sides of the city. The example puts plateaus on five zones (two of height 2, a second tier two floors up) and two floors down on three dungeons (`floors: 2`), and the spec schema takes `plateaus: 2`. The earth has floors 6 to 9 now, the sky 4 and 5, hell 8 to 10.
+
+**Borders.** The `Surface` now knows the stock grounds of the area planner (`stock=True`: grass, snow, ice, dirt and their pieces). A seam pass borders every zone tile that meets the land. In a campaign `Surface.both` is on: where the higher family has no edge toward the lower one, the lower family's edge goes on the higher tile (hell's obsidian meets its base with the base's edge). The Sky's road is the kit's gold path with its lip, not the marble gold that had none. The Sky's ridge, coast and hills are the void as a ground, so its floors meet it with their void face.
+
+**Seal and unify.** Before the borders and again as the last pass before the QA (`mend_world`, after the copies):
+- `seal_world`: pockets with no tile inside a continent take its rock (mountain on the Earth, lava in Hell, the void in the Sky). Every tile round a walkable one that has no tile and no floor under it takes the rock too; off a continent, and under the land, the planner's rock fill (`ROCK_FILL` 101). A zone copy shows a ring of rock, not the black.
+- `unify_floors`: two walkable families that meet with no edge either way (no rule, or the same height) are one floor family per patch: the smaller patch takes the ground of its biggest such neighbour, smallest first. Buildings are left alone: a house floor meets the street at its door.
+- A tile whose edge pieces are missing is laid again.
+- Pillar pieces drawn as a diagonal flight (`STAIR_LIKE` 1514, 3766, 3792) go from every tile.
+
+**Map faults in CI.** `world_faults` counts, on the floors of the continents: a tile with no ground, a walkable floor next to no tile, two walkable families with no edge either way, a contact without its edge pieces, a stair-like pillar, a ground id used as an item. Each kind above 0 is a QA error, so `campaign_audit.py --check` and `world_gen_test.py` fail on it. On the example with the same seed the O972 world had 20,829 floor tiles against the black, 22,778 plain cuts, 2,568 contacts missing their pieces and 6,270 stair-like pillars; O974 has none. Whether a ground or an item has a client sprite is not checked here: CI holds no pair. The renders of the video found none missing in pair 118. The white floors of the owner's crops were the renderer, which did not know our art ids; the world had a ground on every tile.
+
+**Roads.** A road may cross a grove tile at cost 8, and the road clears it. Before, a gate end or a road node inside a grove pocket cut part of an act's land off.
+
+**The compile failure.** The real cause: `zone_plan` asked zone sizes up to 40 with `ZONE_DIV` 3, but the plan schema caps a zone's size at 30. Every outdoor zone failed that try at once ("plan.zones[N].size must be one of ...") and fell back to the old division. `ZONE_MAX` is 30 now and every cap reads it.
+
+**Speed.** `world_gen.compile_or_fail` caches each compiled plan by a hash of the plan, its origin zeroed, the client pair and the tries: in memory, and on disk when `CINDERS_PLAN_CACHE` names a folder. The key also holds a digest of every file the planner reads; the world and campaign layers, the tests and the tester bots stay out of it, so an edit there keeps the cache. The tries of one plan run in a pool of `CINDERS_PLAN_JOBS` processes (default up to 4) and the first clean one in order wins, so the world stays the same bytes. `sweep` reads a smaller neighbourhood, and the QA reaches stop at their goal. The example: build 4.5 min cold on 4 cores (7.5 min before), about 4 min with a warm cache. With the open acts, the floors and the last pass: build 4.7 min, `campaign_audit.py --check` 6.7 min, `world_gen_test.py` 2 min with a warm cache.
+
+**Tests.** `campaign_audit.py --check` on the example, `campaign_audit_test.py`, `world_gen_test.py` (no gate, the entries and their signs, no map fault, the fault check on a small synthetic floor), `install_world_test.py` (entries), `world_places_test.py` (`entry.<act>`), `campaign_test.lua` (open by default, the sealed rule with `sealed = true`, entries), `campaign_engine_test.lua` (the sign text, a new player passes when open).
+
+**Not done.** Rendered offline only, never walked in game. The straight roads, the cut-off statue, the land with no biome kit of its own and the Earth's sea against the black were taken up by O976 (next section).
+
+## Campaign coasts, roads and land decoration (O976) (`tools/world_continent.py`, `tools/world_campaign.py`, `tools/world_gen.py`)
+
+Coordinator task 2026-12-11: the campaign world fixes left after O974.
+
+**Coasts.** The sea round a continent is 4-9 tiles wide by two noises, a slow one and a quick one (`SEA`), then closed and opened by a disk of 2 (`SEA_ROUND`): its outer edge wanders, with no long straight run of steps. It stays two tiles inside the continent's grid. The middle of a long land band between two areas lay past the labels' reach, so the sea stopped there and the land met the black; `spread_labels` gives such sea tiles the label of the land beside them. Every water tile that meets land, the sea's coast included, takes the sand shore pieces of the O739 rule (`lay_shores`, a port of `A.shorePieces`; a bridge counts as water, as in the planner), as the last step of `mend_world`. On the example: 59,571 shore tiles (160 before), no water tile beside land without its shore (42,425 before), no Earth land tile against the black (103 before).
+
+**Mountain.** The mountain ground 919 draws one tile up and left: the tile south-east of it draws its square. Round a dungeon's frame and walls nothing did, and a black row ran above every wall (O974's hill made it show). `cover_mountain` gives every such tile the mountain's edge pieces (the gravel of its rule) by its 8 neighbours. The planner's red rock 101 inside a dungeon's box takes the hill's mountain too (`HILL_ROCK`), so the rock round a dungeon is one rock, not a red square cut against the grey.
+
+**Roads.** A road step costs up to 7 more where a bend noise is high (`ROAD_BEND`), and a road of 24 tiles or more passes a point off its straight line by 18-34 % of its length (`ROAD_SWING`). Its width runs 1-3 tiles by a slow wave across its heading (`ROAD_WIDTH`; 2 everywhere before). The road family's edge pieces are laid as before (mud on the Earth, the kit's gold path with its lip on the Sky).
+
+**Land decoration.** `dress_land` dresses the land between the zones with the decoration of the nearest zone, the zones of the same act first (`dress_kit`: the walkable and the blocking pieces the zone plan laid, seen at least twice, never a building, a chest, a teleport, a sign or an item with attributes). Walkable pieces on 6-20 % of the open land and lone blockers on 1.5-6 % (`DRESS_WALK`, `DRESS_BLOCK`), by the zone's own density. A blocker stands only where all 8 neighbours are walkable and never beside a road, so the land stays joined. The same piece never stands twice within 3 tiles (`DRESS_SAME`). A zone with fewer than 4 pieces borrows the theme's land kit. Dark biomes (Hell, caves and dungeons) get a light in every cell of 11 tiles (`DRESS_LIGHT`, the zone's own lights, else `LIGHT_FALLBACK`). The O974 sprinkles and scatter are off (`SPRINKLE`, `SCATTER` 0).
+
+**Cut statue.** The owner's crop showed a statue on a checker floor cut off and see-through: the gargoyle statues 1452-1455 are drawn in two layers and the client draws only the first, so their heads and wings did not show. They are swapped for the one-layer statues 1450 and 1444 at the end of the build (`LAYERED_SWAP`). Pair 118 has no missing sprite and no unknown id on the example.
+
+**Map faults.** `world_faults` counts four more kinds, each a QA error in CI: `no_shore` (a water tile beside land without its shore), `land_black` (a tile of the land, ridge or hill inside a continent next to no tile, with no floor below showing), `cut_decor` (a two-layer statue of `LAYERED_SWAP`), `mountain_cut` (a mountain tile whose south-east neighbour draws nothing of it). `no_piece` also counts a floor next to lava or the void whose edge pieces are missing. All are 0 on the example.
+
+**Speed.** Build 5.4 min with a warm cache on 3 jobs (6.1 min cold before), `campaign_audit.py --check` 4.8 min with a warm cache.
+
+**Tests.** `world_gen_test.py` (the new kinds on the small synthetic floor: a bare shore, a two-layer statue, land against the black, then the shore laid and the statue swapped), `campaign_audit.py --check` on the example, `campaign_audit_test.py`, `install_world_test.py`, `world_places_test.py`, `campaign_test.lua`, `campaign_engine_test.lua`.
+
+**Not done.** Rendered offline only, never walked in game. The light rule is a fixed grid, not by the zone's real light radius. The black triangles at the mountain corners and the all-sand coast were taken up by O980 (next section).
+
+## Campaign coasts and mountain corners (O980) (`tools/world_continent.py`, `tools/world_campaign.py`, `tools/world_gen.py`)
+
+Two faults of the O976 renders, and the owner's ask of 2026-12-11: "more sand on the coasts, a rounded, organic edge, a wider sand band".
+
+**Mountain corners.** The mountain ground 919 draws one square up and left of its tile, so the tiles east, south and
+south-east of a mountain tile draw it. O976 gave its gravel pieces only to the south-east tile. A dungeon wall east or
+south of the mountain had none and showed a small black triangle. `cover_mountain` now lays the pieces of the border
+rule (`mountain_want`) on every tile with the mountain north, west or north-west of it, walls and water too.
+
+**Coast band.** On the Earth the land meets the sea through a band 2-4 tiles wide (`BEACH`), the width moved by noise
+along the shore. Its kind follows the biome of the nearest zone (`coast_kind_of`, `COAST_OF`):
+
+| kind | biomes | ground | shore on the water |
+|---|---|---|---|
+| sand | forest, desert, shore, plains, the rest | fine sand | sand beach |
+| rock | mountain, cave, crypt, vault, hall, tomb, ruin | flagstone, some pebbles | rock |
+| earth | swamp, bog, marsh, fen | loam | mud bank |
+| snow | snow, ice, frost, tundra | fresh snow | snow bank |
+
+The grounds, their 12 edge pieces and the 19 shore pieces are art pack items of `art_items.csv` (`world_gen.coast_art`,
+`COAST_KINDS`). A boundary between two kinds wanders by noise (`COAST_WARP`). Each water tile takes the shore set of
+the band beside it (`shore_kind`, `shore_set_of`). Everything is seeded: the same seed gives the same bytes.
+
+**Organic outline.** `coast_outline` fills a sea cell with 3 or 4 land sides, cuts a land spike and steps a straight
+run longer than `COAST_RUN` tiles before the sea is laid. The land reach wiggles by noise (`COAST_WIGGLE`). After the
+copies, `coast_mend` (in `mend_world`) does the same on the tiles. A copy block cuts through the sea; band land at that
+cut goes to the sea, and new land that would touch a missing tile is the mountain. A copy closes the band with rock
+where the region box ends.
+
+**Faults (CI).** `world_faults` gains:
+
+- `mountain_gap`: a tile that draws a mountain square without its gravel pieces.
+- `coast_notch`: a sea tile with 3 or 4 land sides, or a land spike with 3 or 4 sea sides.
+- `coast_run`: a straight coast run longer than `COAST_RUN` (6) tiles.
+- `coast_thin`: a walkable floor right beside the sea, or a band one tile thin.
+
+The campaign world (`campaign_world.json`) builds with every fault at 0 and the same QA as before.
+
+**Checked.** Rendered on pair 118 and looked at, before and after: three mountain corners (one in a zone copy), two sand
+coasts, two rock coasts, one earth coast. The campaign world has no snow zone on the Earth, so no snow coast shows.
+Offline bot walk on the compiled world (`audit_path_hunts.reach_row` with the map's floor changes and portals): 81 zones
+and copies, every start reached on foot from the first temple, 14,676 of 14,676 spawn monsters reached. The live tester
+run cannot take this world: `live-testers.yml` runs on the base map of `windows-assets`.
+
+**Tests.** `world_gen_test.py`: walls east and south of a mountain with no gravel (`mountain_gap` until `cover_mountain`), a straight rock coast with a spike and a thin band (`coast_run`, `coast_notch`, `coast_thin`) mended by `coast_mend` with the rock shore on the water, a square island made organic by `coast_outline`, the coast kinds by biome and their art, and the small campaign with every fault at 0.
+
+**Not done.** Never walked in game. The rock band's flagstone reads as paving. Its inner edge against the land keeps
+square steps of the stock border rule. The sea still ends in the black outside the continent's box, as before.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
@@ -45879,6 +46028,16 @@ The install step `wanderingpaths` copies the NPC files. The engine places the gu
 **Walking it.** The leader of a party (or a character alone) enters. Party members within 6 tiles, level 400+, in no other path, join.
 All go to the hunt's arrival tile. The path lasts 30 minutes (Waning cuts it).
 A member outside the hunt's area for 20 seconds (a Town Portal) leaves the path. A death ends it for that member. An empty path closes.
+**Leave warning (O978, owner 2026-12-11).** While a member is outside the hunt's area (`P.inArea` of the session's box), the
+screen shows a countdown in its centre: "Você está saindo da senda: N s para voltar" (English "You are leaving the path:
+N s to return"). `P.leaveWarning(cfg, out, now)` gives the whole seconds left (1 .. `leaveSeconds`, still 20) or nil;
+the tick (`tickMs` 1000) sends `warn {s, msg}` on opcode 100 only when the seconds change (at most one a second, the text
+by `Chaos.t` in the player's language), `warn {}` once when the member is back inside (the count starts over the next
+time out), and `end` when the time runs out. The client (`game_wanderingpaths/wanderingpathswarn.otui`, a kit warning
+toast) hides it on `warn {}`, on `end`, at logout, and 2.5 s after the last one. A Town Portal is not changed: it takes
+the member out of the area like any step out, so the countdown shows and the path ends after `leaveSeconds`.
+Tests: `tests/wandering_paths_test.lua` (the core rule and the engine on the mocked tick), client
+`wanderingpathslogic_test.lua`.
 The area is the zone's box on a campaign world, else 60 tiles round the arrival on its floor and two up and down.
 
 **What the modifiers do.** A monster near a member inside the area is the path's (checked every second).
@@ -45945,7 +46104,61 @@ reached on foot (a sealed camp, an arrival on the wrong floor): 75 of 75 pass. T
 keeps only the walkable tiles joined to the arrival; their walkable test needs the base items). The 11 deaths of that run came after the check, in the
 bot's own hunts (Dark Sorcerer, Blight Hound, Ironbound Troll, Swamp Snapper): the biggest hit 9-19 % of the maximum health, 20-40 hits and 108-183 % of it
 in the last 5 s; no cap broken.
-Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61, v63, v64, v65; the last four only in closed test mode).
+O977 (fifth live run 2026-12-11, FAIL "the path ended during the hunt after 0 kill(s) in 42 s: the bot left its area (11 look(s) out of it)"): not the
+area and not the route. The server and the helper already asked the same `P.inArea` of the same `s.area`, and the v65 route never leaves its box.
+The activity log shows the cause: the path opened at 19:44:58, the Mystic (level 1000, the `harder` path) fell to 9 % health 20 s in and fled by the bots'
+flee, the helper's `town` teleport to the temple (19:45:18). Out of the area for `leaveSeconds` (20 s) the server ended the path ("left", 19:45:38,
+the check's verdict 19:45:40); the 11 looks were the guide's "back to the arrival" from the temple. A Town Portal ends a path by design.
+Fixes: (1) while a path runs the check's flee is `!tester paths camp` (helper v66, TEST ONLY, closed test mode): the bot goes to the path's arrival
+(its camp, `P.camp`), only from inside the area; no rest in the temple, a second retreat 30 s on (testers.py `CheckIO.flee_to`, `TesterBot.flee_cmd`),
+counted as a fallback and named in the verdict ("retreated to the path's camp N time(s)"); a temple flee that still ends a path is named as such.
+(2) One area definition: `P.inArea` (and `P.areaTest`, its form for one floor) is the test of the server's tick, monsters, rewards and hooks and of every
+way `paths path` gives: the route (`H.routeFind` takes the area test), each engine leg and the engine's own way (`H.pathStays`: a way with a step out
+of the area is refused). (3) `P.area` grows a zone's box to hold its arrival (X.enter teleports there). The 9 deaths of that run came after the check,
+in the bot's own hunts (Rootbound Pilgrim, Gallows Oak, Garack, Swamp Snapper, Elite Spider, Thornveil Wraith): the biggest hit 11-19 % of the maximum
+health, 19-40 hits and 101-212 % of it in the last window; no cap broken.
+O979 (sixth live run 2026-12-11, SKIP "the bot died 3 times in this check (level 984, geared up, Mystic); last: the path ended during the hunt after
+0 kill(s) in 16 s"): two causes. (1) The path's damage stacked past what a class can heal. The check buys every option (raise, addmod, harder), a hunt
+up to 1.2 x the character's level. The damage modifiers multiply (Brutality, the brands, Keen Fangs, the hexes, Festering), Dread hits every magic,
+rare and legendary monster of an open hunt (in a waystone only its boss, in a rift only its guardian), Elites makes more of them, harder doubled
+every value up to 2 x the top of its range (Brutality 120, Dread 500, Blighted Mending 100: no healing at all). The deaths: 27 hits for 155 % in 5 s,
+one capped hit of 60 % (90 % raw: a Dread elite under the `paths` cap), 12 hits for 108 %. On the median class of `tools/survival_model.py` the
+worst plain roll at level 1000 pressed 4.7 x the plain hunt and killed in 2.4 s, the worst harder roll 7.6 x in 0.7 s.
+Fix: `hitBudget.pressure = 1.5` in `wandering_paths_config.lua`. `P.pressure` is the pack's expected hit (`P.hitFactor`: Brutality, crits, brand,
+hex, Festering; `P.eliteMix`: the hunt's own elites and the Elites modifier's at their rank damage of `monster_tiers.lua`, x Dread) over the
+healing kept; `P.effects` cuts the monsters' damage multiplier until it fits. The HUD keeps the modifiers' own values. Harder keeps Blighted
+Mending, Scorched Earth, Rimefloor and Veilstorm at the top of their range (`harder.capTop`, `P.harderValue`).
+The model (`tools/wandering_paths_model.py --check`, the survival table) takes every legal stack of the hit modifiers at its top value
+(`P.hitStacks`, through `tools/wandering_paths_numbers.lua`) at levels 400-2500. The plain roll at the top of the window: the median class heals
+0.9 x the worst stack or lives 20 s in it. Every roll, the bought ones too: its worst stack presses at most 1.85 x the plain hunt, the ground
+counted. Today the plain worst lives 42 s or more. The bought roll at level 1000 keeps 6 s (1.55 x the plain hunt): the plain hunt at 1.2 x the
+level already heals only 0.91 x its damage. A dearer path is a harder one, never a wall.
+(2) The bot. It died inside the check, and the check's `finally` took the camp flee back through `CheckIO._bot`, which skips a dead bot. `paths
+camp` stayed on it after the check: 8 flees were refused ("no path runs"), 4 more died within 5 s of the flee. Fixes: `CheckIO.flee_to` and `flees`
+reach a dead bot (`_any_bot`); a death forgets the camp flee (`TesterBot.on_death`); a refused camp retreat flees to the temple and rests there
+(`tester_core.flee_fallback`). Tests: `tests/wandering_paths_test.lua` (the budget on every stack of tiers 1-15, the harder caps, the elite numbers
+held to `monster_tiers.lua`), `tools/wandering_paths_model_test.py` class `Survival`, `tools/testers_test.py`.
+O983 (seventh live run 2026-12-11, SKIP "the bot died 3 times in this check (level 984, geared up); last: the path ended during the hunt after
+3 kill(s) in 53 s", 11 deaths in 30 min): the bot, not the path. The Mystic never cast its mana shield. `tools/survival_model.py` counts the Mystic,
+Ranger and Necromancer lines with Ward of the Mind up (`survival_balance_config.lua` `manaShield`: the mana adds to the pool, the mana potion is
+the potion); the bot cast it only before a pinnacle boss. The server logged a maximum health of 8,092 at level 1000 and deaths of 149-284 % of it
+in 5 s by 12-24 hits. In the hunt of its level (977, the run's Bloom Husk, Elite Twisted Shaper, Elite Tidecrest Serpent) the model gives the
+Mystic with the shield a pool of 51,636, 11.2 s of burst and 1.80 x its damage in healing; without it 7,685, 1.6 s and 0.91 (dead in 18 s):
+dead before any path modifier (`python3 -I tools/survival_model.py --levels 977 --no-shield`). The path's hit cap held: the one big hit was
+4,827 of 8,045 (60 %, raw 4,890). The 8 deaths after the check were in plain hunts of level 700-780 (Grove Keeper, Thornveil Wraith, Elite
+Spider, Ironbound Troll, Dreamgorger), not on a path; there the Mystic without the shield has 2.4 s of burst against 16.4 s with it. "Stay.
+Bleed. Stay." is a voice line of the Thornveil Wraith (`pack30/thornveil_wraith.xml`), no hold and no modifier. No balance change: the median
+class heals 1.61 x the pack of its level, the model's path rules pass as before. Bot fixes (`tester_core.py`, `testers.py`): a class with Ward
+of the Mind (`TC.shield_spell`, words `tor ael`) casts it in every fight and again every `SHIELD_EVERY` 30 s (the condition lasts 200 s; the bot
+does not read the icon packet), and after each login and death; it drinks a mana potion under `SHIELD_MANA_POTION_AT` 75 %, leaves a fight at
+`FLEE_MANA` 15 % mana (its health hides the fall), and after a flee or a death goes back only with `BACK_MANA` 70 % of its mana (the 9 flees in a
+row went back at 80 % health and a third of the mana). The gear-up's "weapon 27479 not worn after 3 tries (This action is not permitted in a
+protection zone.)": moving a weapon onto a hand is allowed in a protection zone (no script refuses it); that line was the bot's own rotation
+casting attack spells in the temple, read as the last server line. `wear_weapon` now pauses the rotation while it drags and names only the
+server's answers of the 1.5 s after each drag (`wear_answers`, `WEAR_NOISE`); the next run names the real refusal. Tests: `tools/testers_test.py`
+(the shield rules and a shield bot in `keep_alive`), `tools/tester_checks_test.py` (the drag's answer), `tools/survival_model_test.py`
+(the Mystic's pool with and without the shield).
+Helper `!tester paths [state | path | mon | camp | expire offer | expire path | hold | release]` (v60, v61, v63, v64, v65, v66; the last five only in closed test mode).
 Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, the walk back to the Pathwarden after the path, a blocked walk names `paths path`, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area); the reach on foot: `tools/audit_path_hunts_test.py` (a sealed camp, a hole to the floor below, Slagmourn Foundry).
 The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.
 
@@ -46161,3 +46374,66 @@ Phase 3 of the passive tree expansion (O945, owner 2026-12-09 "Pode fazer esse s
   keeps the class band; the pity n is the derived one. Tests: `tests/tree_jewels_test.lua` (server loop),
   `game_passivetree/treejewelsview_test.lua` (client loop), `tools/install_tree_jewels_test.py`,
   `tools/tree_jewels_model_test.py`.
+
+## New spells foundation (O982) (`data/scripts/chaos/new_spells_config.lua`, `spell_shapes_core.lua`, `class_auras_core.lua`, `new_spells_effects.lua`; `data/lib/chaos_new_spell_fx.lua`)
+
+Owner 2026-12-10: new spells for every class (docs/NOVAS_MAGIAS.md). Lot 0 lays the ground. It adds no spell. The
+lots 1-7 add the spells of one class line each; lot 8 the balance pass, lot 9 the live bot check and the video.
+
+**Ids.** 21 blocks of nine spell ids, 256-444, in class order (Warrior 256, Juggernaut 265 ... Sentinel 436). The slots
+of a block: A1 A2 A3 A4 A5 aura buff debuff heal. `new_spells_config.lua` holds the blocks (`classOf`, `idOf`,
+`levelOf`, `rungOf`, `subOf`), the levels of each slot by tier (starting class 12 35 75 150 450 / 90 45 60 20,
+ascension 110 170 260 380 700 / 130 220 320 150) and the cooldown rungs (A1 4 s, A2 7 s, A3 9 s, A4 11 s, A5 45 s: the
+ultimate, out of the rotation; group 2 s). `server/tools/new_spells.py` reads the same rows for the Python tools
+(`--check`). A starting class's spells are listed for its two ascensions too.
+
+**Rules in CI.** `check_attack_counts.py` adds 5 attacks for each block present: a starting class 18, an ascension 23,
+the Beastmaster 24 once every block is in (`--complete` asks every block). Attacks sit only in A1-A5. The spell cap is
+42 (`patch_spell_cap.py` `MAX_SPELLS`). `rotation_sim.py --ladder` pins A1-A4 at their rung and keeps A5 out.
+`tests/spell_ids_test.lua` refuses an id above 255 outside a block. `register_spells.py` writes a block line as a
+comment while `chaosWideSpellIds` is false ("Wide spell ids" above). `tests/class_spell_progression_test.lua` leaves the
+blocks to their slot levels.
+
+**Where a lot writes.** Its numbers in `data/scripts/chaos/new_spells_<line>_config.lua` (`ChaosNewSpells.register{...}`,
+one row a spell starting `["key"] = {id = N,` on one line; `ChaosNewSpells.load()` runs every line config present); its
+`spells_chaos.xml` lines between `<!-- BEGIN new spells <Line> line -->` and its END marker
+(`tests/new_spells_test.lua` holds every id inside its line's markers); its scripts in `data/spells/chaos/<class>/`.
+An attack is an attack kit spec (`AttackKit.cast(key, creature, variant)` of `_attackkit.lua` finds the new rows too).
+
+**Shapes.** `spell_shapes_core.lua` adds eight shapes to the attack kit, pure and tested (`tests/spell_shapes_test.lua`,
+also a cast of each on a fake engine): `chain` (jumps, jumpRadius, falloff), `zone` (radius, pulses, pulseMs), `delayed`
+(radius, delayMs, warnFx: a warning on the tiles, the blast later), `cross` (arm, diagonal), `rain` (radius, drops,
+dropMs: random tiles), `dash` (length, leap, width: the caster moves, stops before a blocked tile unless it leaps),
+`bend` (length: a beam that turns toward the target) and `phased` (phases of {atMs, ring or radius, mult}: the
+ultimate). `at = "self"` centres one on the caster. A later step finds its creatures when it lands and does nothing
+when the caster died or logged out.
+
+**Auras and debuffs.** `class_auras_core.lua` is the party aura rule of the Templar made general: an aura has a kind
+(damageTaken, damageDealt, elemental, regen, crit, dodge, speed, healingTaken, mana); inside a kind only the strongest
+aura a player stands in counts. A damageTaken aura and the Templar's aura are one kind. The debuff cap holds whatever
+the casters: -25% damage dealt, -15 resistance points, -40% armour, -30% hit chance, -60% speed. A root or stun holds no
+player and no boss (a boss is slowed 30% instead). Between players half of each. The spells say what they did with a
+condition of sub id 9820000 + spell id (`CONDITION_ATTRIBUTES`, no attribute: a timer); `new_spells_effects.lua` reads
+it (the aura think every second, the debuff on a hit) and scales the damage in one healthchange event. With no spell
+registered it does nothing. Tests: `tests/class_auras_test.lua`, `tests/new_spells_test.lua` (no other script uses
+the sub ids 9820000-9820444 or the storage keys 7103400-7103409).
+
+**Buff bar.** `data/lib/chaos_buffs.lua` `B.addNewSpells` gives every buff slot spell a condition row
+`ns_<key>` and every aura a row of the source `newAura`. The icon `ns_<key>` is drawn by `client/tools/gen_buff_icons.py`
+(a lot adds its ICONS entries; the registry check names the keys of the line configs).
+
+**Art.** Drawn by code, `client/tools/sprites/gen_new_spell_fx.py`, into client pair 121 (`client_pair.PAIR_NEW_SPELLS`).
+A line owns 64 effects and 8 missiles: Warrior 9309-9372 / 364-371, Ranger 9373-9436 / 372-379, Mystic 9437-9500 /
+380-387, Thief 9501-9564 / 388-395, Necromancer 9565-9628 / 396-403, Monk 9629-9692 / 404-411, Templar 9693-9756 /
+412-419. A lot writes its rows in `client/tools/sprites/new_spell_fx/<line>.py`, then `gen_new_spell_fx.py table LINE`
+and `ids` (the tables, sums, `data/lib/chaos_new_spell_fx_ids.lua` and the `nsf_` tags of spell_fx_elements.csv).
+`build_pair_new_spells.py build P120 OUT` appends them to pair 120 (9308 effects, 363 missiles). The server sends them
+only through `data/lib/chaos_new_spell_fx.lua` (config.lua `chaosClientPair` 121 or more); a missile above 255 goes
+through the O737 rule with its one-byte fallback by element. An attack spec names them in `nsfx`, `nsshot` and
+`nswarn`; below pair 121 its `fx`, `shot` and `warnFx` play. Test: `tests/new_spell_fx_test.lua`.
+
+**Bots and video.** `tester_checks.py` `new_spells` casts the new spells of the bot's class by their words (SKIP while
+none is in; lot 9 adds the packet, hit, buff bar, debuff icon and aura proofs), a row of `tester_guided.py`.
+`test_spelltour` films them with `CHAOS_SPELLTOUR_MODE=new` and a class key in lower case with no space
+(`bonelord`, `ironsage`): every spell plain, Form I A and B, then awakened; `spells_video.sh` names the film
+`new-CLASS.mp4`.

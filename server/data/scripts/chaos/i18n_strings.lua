@@ -268,6 +268,9 @@ return {
 			"A senda se abre: %s por %d minutos.",
 		["The path ends with your fall."] =
 			"A senda termina com a sua queda.",
+		-- O978: the leave warning outside the hunt's area (wandering_paths.lua leaveWarn)
+		["You are leaving the path: %d s to return"] =
+			"Você está saindo da senda: %d s para voltar",
 		["You left the path. Its modifiers fade."] =
 			"Você deixou a senda. Os modificadores se apagam.",
 		["Only a hunter of level %d or more may walk the paths."] =

@@ -3,7 +3,11 @@
 -- skips bosses, so this file gives the boss H of the spell ranks (Chaos.scaleHealth, 1 while the ranks are off) at its zone's level,
 -- once, at its first think. boss_mechanics.lua scales the maximum by a factor of its own at the same think: the two multiply whichever
 -- runs first. Assumed engine API (TFS 1.4): EventCallback onSpawn, CreatureEvent onThink, Creature (getMaxHealth, getHealth,
--- setMaxHealth, setHealth, unregisterEvent, isMonster, getName, getMaster). Lua 5.1 / LuaJIT.
+-- setMaxHealth, setHealth, unregisterEvent, isMonster, getName, getMaster, getOutfit, setOutfit with lookShader). Lua 5.1 / LuaJIT.
+-- O981: the effect layers. At the same first think the boss gets the outfit shader of its accent (data/lib/chaos_campaign_boss_fx.lua,
+-- generated; client game_chaosshaders draws it), and boss_mechanics.lua calls X.onPhase when the fight enters a phase: a phase that
+-- turns the accent (Caelith) swaps the shader. Only from config.lua chaosClientPair 120 on (the bosses' outfits of pair 120).
+-- O981 b: every layer set is noted (X.layers, a console line) for the tester bots' boss_copy_walk.
 
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
@@ -12,9 +16,21 @@ dofile("data/scripts/chaos/campaign_bosses_core.lua")
 
 Chaos.campaignBossesConfig = Chaos.campaignBossesConfig or dofile("data/scripts/chaos/campaign_bosses_config.lua")
 local K = ChaosCampaignBossesCore
+local okFx, fxTable = pcall(dofile, "data/lib/chaos_campaign_boss_fx.lua")
+local FX = okFx and fxTable or nil
+local function recordedPair()
+	local f = io.open("config.lua", "r")
+	if not f then
+		return nil
+	end
+	local text = f:read("*a")
+	f:close()
+	return K.parsePair(text)
+end
 
 ChaosCampaignBosses = ChaosCampaignBosses or {}
 local X = ChaosCampaignBosses
+X.pair = recordedPair() -- the client pair of config.lua, read once at load (tests set it)
 
 -- the boss's maximum health x H of its level, the health share kept; returns the new maximum or nil
 function X.applyHealth(creature)
@@ -33,10 +49,64 @@ function X.applyHealth(creature)
 	return newMax
 end
 
+-- O981: the outfit shader of the boss in fight phase `phase` (its effect layer); returns the shader id set, or nil
+function X.applyLayer(creature, phase)
+	if not creature or not creature:isMonster() then
+		return nil
+	end
+	local id = K.shaderFor(FX, creature:getName(), phase or 1, X.pair)
+	if not id then
+		return nil
+	end
+	local outfit = creature:getOutfit()
+	if outfit.lookShader == id then
+		return id
+	end
+	outfit.lookShader = id
+	local ok = pcall(function() creature:setOutfit(outfit) end)
+	if ok then
+		X.noteLayer(creature, phase or 1, id)
+	end
+	return ok and id or nil
+end
+
+-- O981 b: the layers set on each act boss, in order ({phase, id}), and one console line each, so a tester bot (testers_boss.lua probe)
+-- and the log show the swap of every phase even when the bot looked between two of them. A few lines a fight; the table forgets a
+-- boss that is gone when it holds more than 32.
+X.layers = X.layers or {}
+function X.noteLayer(creature, phase, id)
+	local cid = creature:getId()
+	local list = X.layers[cid]
+	if not list then
+		local n = 0
+		for k in pairs(X.layers) do
+			n = n + 1
+			if n > 32 and not Monster(k) then
+				X.layers[k] = nil
+			end
+		end
+		list = {}
+		X.layers[cid] = list
+	end
+	list[#list + 1] = {phase = phase, id = id}
+	print(string.format("[Chaos campaign bosses] %s: phase %d, outfit shader %d", creature:getName(), phase, id))
+end
+
+-- the shader ids of the boss's phases ({33, 34, 35}), nil when it is no act boss or the pair is under the layers' pair
+function X.phaseShaders(name)
+	return K.phaseShaders(FX, name, X.pair)
+end
+
+-- boss_mechanics.lua: the fight of `boss` entered phase `phase`
+function X.onPhase(boss, phase)
+	return X.applyLayer(boss, phase)
+end
+
 local healthEv = CreatureEvent("ChaosCampaignBossHealth")
 function healthEv.onThink(creature, interval)
 	creature:unregisterEvent("ChaosCampaignBossHealth")
 	X.applyHealth(creature)
+	X.applyLayer(creature, 1)
 	return true
 end
 healthEv:register()

@@ -127,6 +127,26 @@ eq(#hunts, 4, "the low hunt is left out")
 eq(hunts[1].id, "a", "sorted by level")
 eq(hunts[1].level, 1000, "the middle of the band")
 eq(hunts[4].box ~= nil, true, "a campaign zone keeps its box")
+-- O977: one area test for the server and the tester helper (P.inArea, P.areaTest), a box that always holds its arrival (X.enter
+-- teleports there: an arrival outside its own box would end the path for "left" after leaveSeconds), the camp of a running path
+do
+	local ar = P.area(cfg, hunts[1])
+	check(P.inArea(ar, hunts[1].at), "the area round an arrival holds it")
+	check(P.inArea(ar, {x = 160, y = 40, z = 9}) and not P.inArea(ar, {x = 161, y = 100, z = 7})
+		and not P.inArea(ar, {x = 100, y = 100, z = 10}), "radius 60 and two floors up and down, no more")
+	local t7 = P.areaTest(ar, 7)
+	check(t7(160, 100) and not t7(161, 100) and P.areaTest(ar, 10)(100, 100) == false, "areaTest is P.inArea on one floor")
+	local zb = P.area(cfg, hunts[4])
+	check(P.inArea(zb, hunts[4].at), "a campaign zone's box holds its start")
+	local off = P.area(cfg, {at = {x = 700, y = 595, z = 9}, box = {x1 = 590, y1 = 590, x2 = 650, y2 = 650, z1 = 6, z2 = 8}})
+	check(P.inArea(off, {x = 700, y = 595, z = 9}) and off.x1 == 590 and off.z1 == 6 and off.x2 == 700 and off.z2 == 9,
+		"an arrival outside its zone's box: the box grows to hold it")
+	local ss = P.newSession(cfg, {hunt = hunts[1], mods = {}, tier = 1}, 1, {}, 0)
+	local c = P.camp(ss)
+	check(c and c.x == 100 and c.y == 100 and c.z == 7 and P.inArea(ss.area, c), "the camp of a path is its arrival, in its area")
+	eq(P.camp({path = {}}), nil, "no hunt, no camp")
+	eq(P.camp(nil), nil, "no session, no camp")
+end
 local wlo, whi = P.window(cfg, 1000)
 eq(wlo, 850, "window low")
 eq(whi, 1150, "window high")
@@ -269,6 +289,14 @@ local path = P.build(cfg, hunts, 1000, 99, 0, 0)
 local s = P.newSession(cfg, path, 1, {2}, 1000)
 eq(P.memberCount(s), 2, "leader and member")
 eq(P.memberTick(cfg, s, 2, false, 1001), "out", "outside: still in")
+eq(P.leaveWarning(cfg, s.members[2].out, 1001), cfg.leaveSeconds, "O978: the warning starts at leaveSeconds")
+eq(P.leaveWarning(cfg, s.members[2].out, 1006), cfg.leaveSeconds - 5, "O978: five seconds later")
+eq(P.leaveWarning(cfg, s.members[2].out, 1000 + cfg.leaveSeconds), 1, "O978: the last second")
+eq(P.leaveWarning(cfg, s.members[2].out, 1001 + cfg.leaveSeconds), nil, "O978: no warning once the time ran out")
+eq(P.leaveWarning(cfg, nil, 1001), nil, "O978: no warning inside the area")
+eq(P.leaveWarning(cfg, 1001, 990), cfg.leaveSeconds, "O978: a clock step back never shows more than leaveSeconds")
+eq(P.leaveWarning({leaveSeconds = 5}, 100, 102), 3, "O978: leaveSeconds read from the config")
+eq(cfg.leaveSeconds, 20, "O978: leaveSeconds stays 20 (owner)")
 eq(P.memberTick(cfg, s, 2, false, 1001 + cfg.leaveSeconds), "left", "outside too long: out of the path")
 eq(P.memberCount(s), 1, "one left")
 eq(P.ended(s, 1002), nil, "still running")
@@ -577,8 +605,38 @@ friend.pos = {x = 31648, y = 32233, z = 7}
 local realTime = os.time
 local clock = realTime()
 os.time = function() return clock end
+sent = {}
 X.tick()
 eq(X.memberOf[5001], sid, "out a moment: still on the path")
+local function countSent(action, to)
+	local c = 0
+	for _, m in ipairs(sent) do
+		if m.action == action and m.to == to then c = c + 1 end
+	end
+	return c
+end
+-- O978: the countdown on screen, once a second at most
+eq(last("warn", 5001) and last("warn", 5001).data.s, cfg.leaveSeconds, "O978: the warning with the seconds left")
+eq(last("warn", 5001).data.msg, "You are leaving the path: 20 s to return", "O978: the warning text")
+X.tick()
+eq(countSent("warn", 5001), 1, "O978: no second warning in the same second")
+clock = clock + 3
+X.tick()
+eq(last("warn", 5001).data.s, cfg.leaveSeconds - 3, "O978: the warning counts down")
+eq(countSent("warn", 5001), 2, "O978: one more warning")
+check(last("warn", 5000) == nil, "O978: no warning for the member inside")
+-- back in the area: the warning clears; out again: the countdown starts over
+local outPos = friend.pos
+friend.pos = {x = leader.pos.x, y = leader.pos.y, z = leader.pos.z}
+X.tick()
+check(last("warn", 5001).data.s == nil, "O978: back inside clears the warning")
+eq(countSent("warn", 5001), 3, "O978: one clear")
+X.tick()
+eq(countSent("warn", 5001), 3, "O978: no clear again")
+friend.pos = outPos
+clock = clock + 1
+X.tick()
+eq(last("warn", 5001).data.s, cfg.leaveSeconds, "O978: out again: the full time again")
 clock = clock + cfg.leaveSeconds + 1
 X.tick()
 eq(X.memberOf[5001], nil, "out too long: left")
@@ -607,6 +665,49 @@ X.tick()
 eq(X.memberOf[5000], nil, "the clock ends it")
 eq(last("end", 5000).data.why, "time", "told why")
 os.time = realTime
+
+-- O979 (live run 6): the hit budget, the harder caps and the hit stacks of the model
+do
+	local tiers = slurp("data/scripts/chaos/monster_tiers.lua") or ""
+	local function tierNum(rank, field)
+		return tonumber(tiers:match("\n%s*" .. rank .. "%s*=%s*{[^\n]-" .. field .. "%s*=%s*([%d%.]+)"))
+	end
+	local e = cfg.elites
+	eq(e.rankDamage.magic, tierNum("magic", "damage"), "elites.rankDamage.magic is monster_tiers.lua's")
+	eq(e.rankDamage.rare, tierNum("rare", "damage"), "elites.rankDamage.rare is monster_tiers.lua's")
+	local sm, sr, sl = tiers:match("spawnChance%s*=%s*{%s*magic%s*=%s*(%d+),%s*rare%s*=%s*(%d+),%s*legendary%s*=%s*(%d+)")
+	sm, sr, sl = tonumber(sm), tonumber(sr), tonumber(sl)
+	check(sm and math.abs(e.natural - (sm + sr + sl) / 10000) < 1e-9, "elites.natural is the spawn chances of monster_tiers.lua")
+	local nd = (sm * tierNum("magic", "damage") + sr * tierNum("rare", "damage") + sl * tierNum("legendary", "damage")) / (sm + sr + sl)
+	check(math.abs(e.naturalDamage - nd) < 0.01, "elites.naturalDamage is their mean damage: " .. nd)
+	-- the harder value: x2, at most 2 x the top of the range, the capTop keys at the top
+	local function def(key) return R.modDef(cfg, key) end
+	local blight, brut = def("blight"), def("brutality")
+	eq(P.harderValue(cfg, blight, "blight", blight.range[2]), blight.range[2], "harder Blighted Mending stays at the top of its range")
+	check(P.harderValue(cfg, brut, "brutality", brut.range[1]) == math.min(math.floor(brut.range[2] * 2), brut.range[1] * 2),
+		"harder Brutality: x2 inside 2 x its top")
+	check(P.harderValue(cfg, def("waning"), "waning", 7) == 7, "a skipped key keeps its value")
+	-- no stack presses more than the budget; one press at it
+	local worst = 0
+	for _, tier in ipairs({1, 5, 10, 15}) do
+		for _, harder in ipairs({false, true}) do
+			for _, r in ipairs(P.hitStacks(cfg, tier, harder)) do
+				worst = math.max(worst, r.pressure)
+				check(r.pressure <= cfg.hitBudget.pressure + 1e-6, "tier " .. tier .. " stack " .. table.concat(r.mods, ", ")
+					.. " presses " .. r.pressure)
+				check(r.budget <= 1 + 1e-9 and r.budget > 0, "the budget only cuts")
+				check(r.heal >= 0.3 - 1e-9, "a harder Blight keeps healing: " .. r.heal)
+			end
+		end
+	end
+	check(math.abs(worst - cfg.hitBudget.pressure) < 1e-6, "the worst stack is held at the budget: " .. worst)
+	local plain = P.hitFactors(cfg, {}, 10)
+	eq(plain.pressure, 1, "no modifier: the plain hunt")
+	eq(plain.budget, 1, "no modifier: no cut")
+	local fx = P.effects(cfg, {{key = "brutality", value = 120}, {key = "dread", value = 500}}, 15)
+	check(fx.budget and fx.budget < 1, "Brutality 120 and Dread 500: the damage cut")
+	check(math.abs(P.pressure(cfg, fx) - cfg.hitBudget.pressure) < 1e-6, "cut to the budget")
+end
 
 print(string.format("wandering_paths_test: %d checks, %d failures", count, failures))
 os.exit(failures == 0 and 0 or 1)

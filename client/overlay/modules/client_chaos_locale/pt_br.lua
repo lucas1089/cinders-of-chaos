@@ -7880,6 +7880,7 @@ ChaosLocaleStrings['pt-BR'] = {
 
   -- test_spelltour (O692, TEST ONLY: the captions of the spell showcase video)
   ["%s, no Form"] = "%s, sem Forma",
+  ["%s, awakened"] = "%s, despertada",
   ["%s, Form I: %s"] = "%s, Forma I: %s",
   ["%s, Form II: %s, with Form I: %s"] = "%s, Forma II: %s, com a Forma I: %s",
   ["%s: %s, %s, for the combo"] = "%s: %s, %s, para o combo",
@@ -8813,6 +8814,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["The path closes. Well walked."] = "A senda se fecha. Bem andada.",
   ["The path ends with your fall."] = "A senda termina com a sua queda.",
   ["The path is empty and closes."] = "A senda está vazia e se fecha.",
+  ["You are leaving the path: %d s to return"] = "Você está saindo da senda: %d s para voltar",
   ["The path lasts %d minutes"] = "A senda dura %d minutos",
   ["Wandering Path"] = "Senda Errante",
   ["You left the path."] = "Você deixou a senda.",

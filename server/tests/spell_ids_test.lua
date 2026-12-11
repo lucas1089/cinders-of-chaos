@@ -95,13 +95,18 @@ for _, name in ipairs({"arrow_call.lua", "conjure_diamond_arrow.lua", "spectral_
 		error("spell_ids_test: the ammunition conjure ids are not free")
 	end
 end
+-- O982 (docs/NOVAS_MAGIAS.md): the new spells of every class take ids 256-444, a block of 9 a class
+-- (data/scripts/chaos/new_spells_config.lua). An id over 255 is fine there and nowhere else; the install step
+-- (tools/register_spells.py) leaves those spells out unless config.lua has chaosWideSpellIds = true (engine src-patch 0079).
+ChaosNewSpells = nil
+local NS = dofile("data/scripts/chaos/new_spells_config.lua")
 local xml = io.open("data/spells/chaos/spells_chaos.xml"):read("*a"):gsub("<!%-%-.-%-%->", "")
 local fails, seen, n = 0, {}, 0
 for tag in xml:gmatch("<instant[^>]*>") do
 	local id, name = tonumber(tag:match('spellid="(%d+)"')), tag:match('name="([^"]+)"')
 	n = n + 1
-	if not id or id > 255 then
-		fails = fails + 1; print("FAIL " .. tostring(name) .. ": spellid missing or over 255")
+	if not id or (id > 255 and not NS.classOf(id)) then
+		fails = fails + 1; print("FAIL " .. tostring(name) .. ": spellid missing or over 255 outside the O982 blocks")
 	elseif taken[id] then
 		fails = fails + 1; print("FAIL " .. name .. ": spellid " .. id .. " is used by " .. taken[id])
 	elseif seen[id] then
@@ -141,6 +146,27 @@ end
 -- a quest spell uses an id of the pool, never another one
 for id, name in pairs(seen) do
 	if questName[name] and inPool[id] ~= "ids" then error("spell_ids_test: the quest spell " .. name .. " has id " .. id .. ", not a pool id") end
+end
+-- O982 blocks: 256-444 once each, 9 a class in the slot order; a spell there has its slot's level
+do
+	local function want(a, b, m) if a ~= b then error("spell_ids_test: " .. m .. ": " .. tostring(a) .. " ~= " .. tostring(b)) end end
+	want(NS.classOf(255), nil, "255 is outside the blocks")
+	want(NS.classOf(256), "Warrior", "256 opens the Warrior block")
+	want(select(2, NS.classOf(264)), "heal", "264 is the Warrior heal")
+	want(NS.classOf(444), "Sentinel", "444 closes the Sentinel block")
+	want(NS.classOf(445), nil, "445 is outside the blocks")
+	local blocks = 0
+	for id = NS.FIRST_ID, NS.LAST_ID do
+		if NS.classOf(id) then blocks = blocks + 1 end
+	end
+	want(blocks, 189, "21 blocks of 9")
+	for tag in xml:gmatch("<instant[^>]*>") do
+		local id = tonumber(tag:match('spellid="(%d+)"'))
+		if id and NS.classOf(id) then
+			want(tonumber(tag:match('level="(%d+)"')), NS.levelOf(id), tag:match('name="([^"]+)"') .. " level (slot " ..
+				select(2, NS.classOf(id)) .. ")")
+		end
+	end
 end
 local free = 0
 for id = 1, 255 do

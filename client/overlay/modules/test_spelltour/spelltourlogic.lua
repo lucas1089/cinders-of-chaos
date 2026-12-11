@@ -17,6 +17,7 @@ L.ENV_PASSWORD = 'CHAOS_LIVE_PASSWORD'
 L.ENV_CHARACTER = 'CHAOS_LIVE_CHARACTER'
 L.ENV_CLASS = 'CHAOS_SPELLTOUR_CLASS'      -- elementalist | deadeye | illusionist
 L.ENV_SECONDS = 'CHAOS_SPELLTOUR_SECONDS'  -- the longest the film of one class is, from the ready line
+L.ENV_MODE = 'CHAOS_SPELLTOUR_MODE'        -- forms (default: the O692 showcase) | new (the new spells of a class, O982)
 
 L.DEFAULT_SECONDS, L.MIN_SECONDS, L.MAX_SECONDS = 900, 30, 1800
 L.OPCODE = 168                 -- ChaosOpcodes.spellRanks: the Forms answer `pick` {spell, tier, pick}
@@ -69,6 +70,28 @@ L.CLASSES = {
 }
 L.CLASS_ORDER = {'elementalist', 'deadeye', 'illusionist'}
 
+-- O982 (docs/NOVAS_MAGIAS.md 10.1 and 11): the new spells of every class, one film a class. The key is the class name in lower case
+-- with no space (the file names of spells_video.sh); first is the first id of its block of nine (server new_spells_config.lua,
+-- slots A1 A2 A3 A4 A5 aura buff debuff heal). A lot that is not merged yet has no spell in ChaosSpellData: its film is refused.
+L.NEW_CLASSES = {
+  warrior = {title = 'Warrior', first = 256}, juggernaut = {title = 'Juggernaut', first = 265},
+  berserker = {title = 'Berserker', first = 274}, ranger = {title = 'Ranger', first = 283},
+  deadeye = {title = 'Deadeye', first = 292}, beastmaster = {title = 'Beastmaster', first = 301},
+  mystic = {title = 'Mystic', first = 310}, elementalist = {title = 'Elementalist', first = 319},
+  illusionist = {title = 'Illusionist', first = 328}, thief = {title = 'Thief', first = 337},
+  ninja = {title = 'Ninja', first = 346}, samurai = {title = 'Samurai', first = 355},
+  necromancer = {title = 'Necromancer', first = 364}, lich = {title = 'Lich', first = 373},
+  bonelord = {title = 'Bone Lord', first = 382}, monk = {title = 'Monk', first = 391},
+  shadowfist = {title = 'Shadowfist', first = 400}, ironsage = {title = 'Iron Sage', first = 409},
+  templar = {title = 'Templar', first = 418}, inquisitor = {title = 'Inquisitor', first = 427},
+  sentinel = {title = 'Sentinel', first = 436},
+}
+L.NEW_CLASS_ORDER = {'warrior', 'juggernaut', 'berserker', 'ranger', 'deadeye', 'beastmaster', 'mystic', 'elementalist', 'illusionist',
+  'thief', 'ninja', 'samurai', 'necromancer', 'lich', 'bonelord', 'monk', 'shadowfist', 'ironsage', 'templar', 'inquisitor', 'sentinel'}
+L.NEW_SLOTS = {'A1', 'A2', 'A3', 'A4', 'A5', 'aura', 'buff', 'debuff', 'heal'}
+L.SEAL_SAY = '/spellseal '     -- the Seals an awakening costs: the set-up gives the showcase character plenty
+L.SEALS = 99
+
 local function trim(s)
   return (tostring(s):gsub('^%s+', ''):gsub('%s+$', ''))
 end
@@ -84,11 +107,17 @@ function L.parseEnv(getenv)
   if get(L.ENV_ON) ~= '1' then return nil, 'off' end
   local account, password = get(L.ENV_ACCOUNT), get(L.ENV_PASSWORD)
   if not account or not password then return nil, 'the environment names no account and password' end
+  local mode = get(L.ENV_MODE) and trim(get(L.ENV_MODE)):lower() or 'forms'
+  if mode ~= 'forms' and mode ~= 'new' then return nil, 'the environment names an unknown mode ' .. mode .. ' (forms or new)' end
   local class = get(L.ENV_CLASS) and trim(get(L.ENV_CLASS)):lower()
-  if not class or not L.CLASSES[class] then return nil, 'the environment names no showcase class (elementalist, deadeye or illusionist)' end
+  if mode == 'new' then
+    if not class or not L.NEW_CLASSES[class] then return nil, 'the environment names no class of the new spells (warrior ... sentinel)' end
+  elseif not class or not L.CLASSES[class] then
+    return nil, 'the environment names no showcase class (elementalist, deadeye or illusionist)'
+  end
   local seconds = tonumber(get(L.ENV_SECONDS))
   seconds = seconds and math.max(L.MIN_SECONDS, math.min(L.MAX_SECONDS, math.floor(seconds))) or L.DEFAULT_SECONDS
-  return {account = account, password = password, character = get(L.ENV_CHARACTER), class = class, seconds = seconds}
+  return {account = account, password = password, character = get(L.ENV_CHARACTER), class = class, seconds = seconds, mode = mode}
 end
 
 -- the index of the character to enter: the one named character, else the first; nil when the list is empty
@@ -227,6 +256,75 @@ function L.timeline(class)
   return out, t
 end
 
+-- ---------------------------------------------------------------- the new spells of a class (O982)
+-- the ids of the class's block that the client knows (spelldata.lua), in slot order
+function L.newSpells(class)
+  local c = L.NEW_CLASSES[class]
+  local out = {}
+  if not c then return out end
+  for i = 0, #L.NEW_SLOTS - 1 do
+    if L.spell(c.first + i) then out[#out + 1] = c.first + i end
+  end
+  return out
+end
+
+-- the actions of the film of one class's new spells: set-up (rank 20 each, the Seals), then for every spell in slot order: no Form, Form I A,
+-- Form I B (when the spell has Forms), then awakened in slot 1 (opcode 168 `awaken`) and cast once more. Actions as L.timeline, plus
+-- 'seal' (say the seal command) and 'awaken' {spell, slot}.
+function L.newTimeline(class)
+  local c = L.NEW_CLASSES[class]
+  if not c then return nil, 'unknown class ' .. tostring(class) end
+  local ids = L.newSpells(class)
+  if #ids == 0 then return nil, 'no new spell of ' .. c.title .. ' in spelldata.lua yet' end
+  local out = {}
+  local function add(a) out[#out + 1] = a; return a end
+  local t = -((#ids + 2) * L.RANK_GAP_MS)
+  add({at = t, ['do'] = 'seal', seals = L.SEALS})
+  t = t + L.RANK_GAP_MS
+  for _, id in ipairs(ids) do
+    add({at = t, ['do'] = 'rank', spell = id})
+    t = t + L.RANK_GAP_MS
+  end
+  t = L.GRACE_MS
+  local S = {ready = {}, group = {}}
+  local function castOne(id, caption, before)
+    local at = math.max(t + L.CAPTION_LEAD_MS, readyAt(S, id))
+    if before then at = math.max(at, t + L.PICK_SETTLE_MS + 300) end
+    add({at = at - L.CAPTION_LEAD_MS, ['do'] = 'caption', caption = caption})
+    if before then
+      before.at = at - L.CAPTION_LEAD_MS + 100
+      add(before)
+    end
+    add({at = at, ['do'] = 'cast', spell = id})
+    cast(S, id, at)
+    t = at + L.AFTER_MS
+  end
+  add({at = t, ['do'] = 'phase', name = 'new spells'})
+  for _, id in ipairs(ids) do
+    castOne(id, {kind = 'form', spell = id, tier = 0, pick = 0})
+    for pick = 1, 2 do
+      if L.form(id, 1, pick) then
+        castOne(id, {kind = 'form', spell = id, tier = 1, pick = pick}, {['do'] = 'pick', spell = id, tier = 1, pick = pick})
+      end
+    end
+    castOne(id, {kind = 'awaken', spell = id}, {['do'] = 'awaken', spell = id, slot = 1})
+  end
+  t = t + L.END_MS
+  add({at = t, ['do'] = 'finish'})
+  for i, a in ipairs(out) do a.n = i end
+  table.sort(out, function(x, y)
+    if x.at ~= y.at then return x.at < y.at end
+    return x.n < y.n
+  end)
+  return out, t
+end
+
+-- the timeline of a config: the O692 showcase or the new spells of one class
+function L.timelineFor(cfg)
+  if cfg and cfg.mode == 'new' then return L.newTimeline(cfg.class) end
+  return L.timeline(cfg and cfg.class)
+end
+
 -- ---------------------------------------------------------------- the captions (pt-BR through tr(), spell names stay as the game writes them)
 -- cap = {kind = 'form', spell, tier 0 | 1 | 2, pick} | {kind = 'prep', spell, tier, pick, combo} | {kind = 'combo', combo, first, second}
 -- translate = tr or a fake. Returns the text.
@@ -252,6 +350,9 @@ function L.captionText(cap, translate)
     local tierText = cap.tier == 2 and tr('Form II') or tr('Form I')
     return string.format(tr('%s: %s, %s, for the combo'), name(cap.spell), tierText, formName(cap.spell, cap.tier, cap.pick))
   end
+  if cap.kind == 'awaken' then
+    return string.format(tr('%s, awakened'), name(cap.spell))
+  end
   if cap.kind == 'combo' then
     return string.format(tr('Combo %s: %s, then %s'), tr(L.comboName(cap.combo)), name(cap.first), name(cap.second))
   end
@@ -270,10 +371,11 @@ function L.comboName(id)
 end
 
 -- what a class shows: the set of Form kinds and the list of combo ids (a summary for the log and the report)
-function L.shows(class)
+function L.shows(class, mode)
   local c = L.CLASSES[class]
   local kinds, list = {}, {}
-  for _, id in ipairs(c.forms) do
+  local shown = mode == 'new' and L.newSpells(class) or (c and c.forms) or {}
+  for _, id in ipairs(shown) do
     for tier = 1, 2 do
       for pick = 1, 2 do
         local f = L.form(id, tier, pick)
@@ -281,7 +383,9 @@ function L.shows(class)
       end
     end
   end
-  for _, combo in ipairs(c.combos) do list[#list + 1] = combo.id end
+  if mode ~= 'new' and c then
+    for _, combo in ipairs(c.combos) do list[#list + 1] = combo.id end
+  end
   return kinds, list
 end
 

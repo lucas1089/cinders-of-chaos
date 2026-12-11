@@ -11,14 +11,14 @@
 --              command: owner rule) anywhere; the change waits `delay` seconds
 --              (10) and a fight in that time cancels it; not during a fight; off not with a white, red or black skull
 --              nor while protection-zone locked; on not below protectionLevel; one change a `cooldown` (60 s)
---   stored     storage 7103400 (1 on), 7103401 the time of the last change; the waiting change lives in memory (a
+--   stored     storage 7103330 (1 on), 7103331 the time of the last change; the waiting change lives in memory (a
 --              logout drops it)
 --   marker     the name plate (nameplate.lua) carries a 6th field "p" for a player whose PvP is on: the client draws
 --              the name in red and [PvP] on the title line (game_nameplate)
 --   guard      EventCallback onTargetCombat (melee, distance, runes, the engine's spells; area spells ask per target),
 --              and ChaosSpell.canAttack (data/spells/chaos/_common.lua: the damage the Chaos spells deal themselves)
 --              asks ChaosPvpOptIn.allows; the spell scripts run in another Lua state, so where that global is missing it
---              reads the flags and the mirror (storage 7103402, refreshed every second: in a PvP place, the guild at war)
+--              reads the flags and the mirror (storage 7103332, refreshed every second: in a PvP place, the guild at war)
 -- Protocol (JSON {action, data} on ChaosOpcodes.pvpOptIn = 105):
 --   client -> server  hello | set {on = true / false}
 --   server -> client  state {e, on, p?, left?, cd?} (e 0 = the switch is off on this server: everyone is open)

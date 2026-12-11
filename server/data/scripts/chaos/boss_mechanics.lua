@@ -601,6 +601,12 @@ local function routeFor(f, who, grid, marked, pos, budget, straight, diag, now)
 	return nil
 end
 
+-- O981 (the tester bots' probe, testers_boss.lua): the fight phase of a boss (1 before its first phase), nil when it has no fight
+function M.phaseOf(bossId)
+	local f = M.fights[bossId]
+	return f and f.st and (f.st.phase or 1) or nil
+end
+
 -- O652 (the tester bots' probe, testers_boss.lua): what a person sees of a boss's telegraphs now. -> {marked = {["x,y"] = true} (every tile any
 -- pending mark covers), left = ms to the first hit, labels = {name...}, goal = the nearest safe tile {x, y, z} of the player when it stands in a
 -- mark (G.safeSpot on the fight's own grid, within the time left), count} or nil when the boss has no fight or no mark is up.
@@ -918,6 +924,9 @@ local function tick(id, token)
 			fx(boss:getPosition(), "big_shock_blood_9", CONST_ME_MAGIC_RED)
 		elseif a.kind == "phase" then
 			fx(boss:getPosition(), a.spec.hit, a.spec.fallback or CONST_ME_MAGIC_RED) -- O966: the fight enters its next phase
+			if ChaosCampaignBosses and ChaosCampaignBosses.onPhase then -- O981: an act boss turns its accent (its outfit shader)
+				pcall(ChaosCampaignBosses.onPhase, boss, a.phase)
+			end
 		end
 	end
 	channelStep(f, now)

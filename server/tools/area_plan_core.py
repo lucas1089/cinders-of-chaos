@@ -1022,10 +1022,11 @@ def route_cells(pts, width):
 
 
 # ================================================================================================= tiles
-def tile_reach(walk, start, links=(), teleports=()):
+def tile_reach(walk, start, links=(), teleports=(), goal=None):
     """breadth-first steps over walkable tiles (8 neighbours) from start; links = [(hole, ladder, up)] (stepping on a
     hole drops to the ladder tile, using the ladder climbs to `up`; ladder None = a hole only), teleports = [(from, to)].
-    walk is a set of (x, y, z). Returns {tile: steps}."""
+    walk is a set of (x, y, z). Returns {tile: steps}. With a goal tile the walk stops once it is reached (the
+    answer then holds only the tiles seen so far: use it for `goal in result`)."""
     drop, climb, tele = {}, {}, {}
     for hole, ladder, up in links:
         drop[hole] = ladder
@@ -1045,6 +1046,8 @@ def tile_reach(walk, start, links=(), teleports=()):
         for n in nxt:
             if n in walk and n not in dist:
                 dist[n] = d
+                if n == goal:
+                    return dist
                 q.append(n)
     return dist
 

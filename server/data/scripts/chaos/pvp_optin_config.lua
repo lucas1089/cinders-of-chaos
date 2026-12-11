@@ -5,10 +5,10 @@
 return {
 	enabled = true,
 	opcode = 105, -- ChaosOpcodes.pvpOptIn (client game_pvpswitch)
-	-- player storages 7103400 - 7103409 (server/README.md "Storage keys"): +0 the flag (1 on, anything else off: the
+	-- player storages 7103330 - 7103339 (server/README.md "Storage keys"): +0 the flag (1 on, anything else off: the
 	-- default is off), +1 os.time of the last change, +2 the mirror the spell scripts read (bit 1 in a PvP place, bit 2
 	-- the guild is at war; pvp_optin_core.lua K.mirror); +3..+9 free
-	storage = {base = 7103400, flag = 7103400, changedAt = 7103401, mirror = 7103402, last = 7103409},
+	storage = {base = 7103330, flag = 7103330, changedAt = 7103331, mirror = 7103332, last = 7103339},
 	delay = 10, -- seconds between the request and the switch; a fight in that time cancels it
 	cooldown = 60, -- seconds after a change before the next one may be asked
 	tickMs = 1000, -- the pending switches are checked this often

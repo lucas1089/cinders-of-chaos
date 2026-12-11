@@ -14,7 +14,8 @@ Where a world's places come from (derive):
     town: where world_gen.py puts the start);
   * the campaign data <id>-campaign.json (tools/world_campaign.py, O962): temple.<city id> of each city (the first city
     is temple.main), city.<city id>.landing, waypoint.<zone id> and zone.<zone id>.start (the zone's start),
-    zone.<zone id>.boss (the boss room's spot), gate.<gate id>, npc.<kind> and npc.<kind>.<city id> of the NPC spots
+    zone.<zone id>.boss (the boss room's spot), gate.<gate id> (an older world's), entry.<act id> (the end
+    of the open passage into an act, O974), npc.<kind> and npc.<kind>.<city id> of the NPC spots
     (npc.wandering_paths: the Guia das Sendas, O964);
   * derived from those: invasion.main (the main temple +- 45 tiles, the temple as the target: invasion_config.lua's
     town rule) and the ALIASES (an old name of a config that a derived place stands for: invasion.cinderhold is
@@ -162,6 +163,9 @@ def derive(manifest, campaign=None):
     for g in c.get('gates') or []:
         if isinstance(g, dict) and g.get('id') and pos(g.get('at')):
             out['gate.' + slug(g['id'])] = pos(g['at'])
+    for e in c.get('entries') or []:
+        if isinstance(e, dict) and e.get('act') and pos(e.get('at')):
+            out['entry.' + slug(e['act'])] = pos(e['at'])
     main = out.get('temple.main')
     if main:
         h = INVASION_HALF

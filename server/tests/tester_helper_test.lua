@@ -3096,7 +3096,17 @@ do
 	local wp, up = H.parsePvp("hit")
 	check(wp == nil and up == "usage: pvp [state | path | aim]", "pvp: an unknown word is the usage: " .. tostring(up))
 	eq(H.parseBoss("spawn"), "spawn", "boss: spawn")
-	check(H.parseBoss("kill") == nil and select(2, H.parseBoss("kill")) == "usage: boss [state | spawn | path | close]", "boss: the usage")
+	check(H.parseBoss("kill") == nil and select(2, H.parseBoss("kill")) == "usage: boss [state | spawn | path | close] [NAME]", "boss: the usage")
+	-- O981 b: a boss by name (an act boss too)
+	local bw, bu, bn = H.parseBoss("spawn caelith")
+	check(bw == "spawn" and bu == nil and bn == "caelith", "boss: spawn NAME")
+	bw, bu, bn = H.parseBoss("state O Carniçal do Poço")
+	check(bw == "state" and bn == "O Carniçal do Poço", "boss: state NAME, spaces and a cedilla")
+	bw, bu, bn = H.parseBoss("spawn")
+	check(bw == "spawn" and bn == nil, "boss: spawn without a name")
+	check(H.parseBoss("path caelith") == nil and H.parseBoss("close caelith") == nil, "boss: path and close take no name")
+	check(H.parseBoss("spawn " .. string.rep("a", 41)) == nil, "boss: a name over 40 characters is refused")
+	check(H.parseBoss("spawn cael;ith") == nil, "boss: a name with another sign is refused")
 	-- the aim: only a foe tester, same floor, within range, the nearest, the weakest among equals; a player is never one
 	local me = {x = 100, y = 100, z = 7}
 	local aim = H.pvpTarget(me, {
@@ -3135,11 +3145,13 @@ do
 	check(last(t9):find("no PvP rules for the testers", 1, true), "pvp: no rules")
 	ChaosTesters = realTS
 	-- boss
-	local bspawned, bcloses = 0, 0
-	ChaosTestersBoss = {probe = function(p)
+	local bspawned, bcloses, bwhich, bprobed = 0, 0, nil, nil
+	ChaosTestersBoss = {probe = function(p, which)
+		bprobed = which
 		return {killed = 0, listed = 0, points = 2, boss = bspawned > 0 and {hp = 100, name = "Talath"} or nil,
+			layer = bspawned > 0 and {phase = 2, shader = 34, want = 34, wants = {33, 34, 35}, pair = 120, log = {"1:33", "2:34"}} or nil,
 			guide = bspawned > 0 and {mode = "walk", goal = {x = 66, y = 67, z = 7}, reach = {1, 6}, area = "boss"} or {mode = "wait", why = "no boss copy of its own"}}
-	end, testerSpawn = function() if bspawned > 0 then return nil, "the bot has a boss copy already" end bspawned = bspawned + 1 return {} end,
+	end, testerSpawn = function(p, which) bwhich = which if bspawned > 0 then return nil, "the bot has a boss copy already" end bspawned = bspawned + 1 return {} end,
 		testerClose = function() bcloses = bcloses + 1 bspawned = 0 return true end}
 	talks["!tester"].onSay(t9, "!tester", "boss spawn #260")
 	check(bspawned == 1 and last(t9):find('"spawned":true', 1, true) and last(t9):find('"name":"Talath"', 1, true) and last(t9):find('"points":2', 1, true), "boss spawn: the grant, then the copy")
@@ -3149,6 +3161,14 @@ do
 	check(last(t9):find('"path":[2,2,3]', 1, true) and t9.pathAsked.pos.x == 66, "boss path: on foot to it")
 	talks["!tester"].onSay(t9, "!tester", "boss close #263")
 	check(bcloses == 1 and last(t9):find('"closed":true', 1, true), "boss close")
+	-- O981 b: a boss by name, the act boss's layer in the answer
+	talks["!tester"].onSay(t9, "!tester", "boss spawn caelith #265")
+	check(bwhich == "caelith" and bprobed == "caelith" and last(t9):find('"spawned":true', 1, true), "boss spawn NAME: the name to the spawn and the probe")
+	check(last(t9):find('"log":["1:33","2:34"]', 1, true) and last(t9):find('"shader":34', 1, true), "boss: the layer notes and the shader in the answer")
+	talks["!tester"].onSay(t9, "!tester", "boss state caelith #266")
+	check(bprobed == "caelith", "boss state NAME: the name to the probe")
+	talks["!tester"].onSay(t9, "!tester", "boss close #267")
+	check(HELPER_VERSION >= 67, "the helper is version 67 or later (O981 b: the boss by name, the act boss layer)")
 	ChaosTestersBoss = nil
 	talks["!tester"].onSay(t9, "!tester", "boss #264")
 	check(last(t9):find("no tester boss system", 1, true), "boss: no system")
@@ -5542,6 +5562,56 @@ do
 		and not m:find('"err"', 1, true), "paths path: the map's route through the gap, a leg of it the engine walks: " .. m)
 	local lastAsk = engineAsked[#engineAsked]
 	check(lastAsk and lastAsk.y > 100 and lastAsk.x <= 104, "paths path: the leg goes toward the gap, not at the rock: " .. tostring(lastAsk and lastAsk.x) .. "," .. tostring(lastAsk and lastAsk.y))
+	-- O977 (v66), fifth live run 2026-12-11: "the path ended during the hunt after 0 kill(s) in 42 s: the bot left its area". One area
+	-- test for the server and the helper: the route, each engine leg and every way `paths path` gives keep to P.inArea; `paths camp` is the
+	-- retreat at low health to the path's arrival (the temple flee left the area for leaveSeconds and the server ended the path)
+	check(HELPER_VERSION >= 66, "the helper is version 66 or later (O977: the path's own area test, paths camp)")
+	local PW = ChaosWanderingPathsCore
+	local inA = PW.areaTest(sess.area, 7)
+	check(H.routeInside(inA, sess.area.x2, 100) and not H.routeInside(inA, sess.area.x2 + 1, 100), "routeInside: the server's area test")
+	check(H.routeInside({x1 = 1, y1 = 1, x2 = 5, y2 = 5}, 5, 5) and not H.routeInside({x1 = 1, y1 = 1, x2 = 5, y2 = 5}, 6, 5)
+		and H.routeInside(nil, 1e6, 1e6), "routeInside: a table box, and no box at all")
+	local stays, outAt = H.pathStays({x = sess.area.x2 - 1, y = 100, z = 7}, {1, 1, 3}, inA)
+	check(stays == false and outAt.x == sess.area.x2 + 1, "pathStays: the first tile out of the area is named")
+	check(H.pathStays({x = sess.area.x2 - 1, y = 100, z = 7}, {1, 3, 3}, inA) and H.pathStays({x = 1, y = 1, z = 7}, {1}, nil),
+		"pathStays: inside all the way; no test, any way")
+	rn, why = H.routeFind({x = 100, y = 100, z = 7}, {{x = 90, y = 100, z = 7}}, {1, 3}, campWalk,
+		PW.areaTest({x1 = 98, y1 = 80, x2 = 120, y2 = 120, z1 = 7, z2 = 7}, 7))
+	check(rn == nil and why == "no route", "route: the path's own area test holds the search as the box did")
+	local edgeRoute = H.routeFind({x = 100, y = 100, z = 7}, {{x = 90, y = 100, z = 7}}, {1, 3}, campWalk, PW.areaTest(sess.area, 7))
+	local allIn = edgeRoute ~= nil
+	for _, p in ipairs(edgeRoute or {}) do
+		allIn = allIn and PW.inArea(sess.area, p)
+	end
+	check(allIn, "route: every step inside the server's area")
+	-- the bot on the area's east edge, the monster 10 west: the engine's way first steps east (out of the area) and is refused
+	tp.pos = {x = sess.area.x2, y = 100, z = 7}
+	mob.pos = {x = sess.area.x2 - 10, y = 100, z = 7}
+	Tile = function() return {getGround = function() return true end, hasFlag = function() return false end,
+		getTopCreature = function() return nil end} end
+	tp.getPathTo = function() return {1, 3, 3, 3, 3} end
+	talks["!tester"].onSay(tp, "!tester", "paths path #78")
+	m = last(tp)
+	check(not m:find('"path":[1,', 1, true) and m:find('"err":"no path (', 1, true), "paths path: a way out of the area is never given: " .. m)
+	tp.getPathTo = function() return {3, 3, 3} end
+	talks["!tester"].onSay(tp, "!tester", "paths path #79")
+	m = last(tp)
+	check(m:find('"path":[3,3,3]', 1, true), "paths path: the way inside the area is: " .. m)
+	-- paths camp: inside the area, to the arrival; out of it or with no path, refused; only in the closed test mode
+	closed = false
+	talks["!tester"].onSay(tp, "!tester", "paths camp #80")
+	check(last(tp):find('camp {', 1, true) and last(tp):find("closed test mode is off", 1, true) and tp.pos.x == sess.area.x2,
+		"paths camp: only in the closed test mode, answered on its own kind: " .. last(tp))
+	closed = true
+	talks["!tester"].onSay(tp, "!tester", "paths camp #81")
+	m = last(tp)
+	check(m:find('camp {', 1, true) and m:find('"camp":{"x":100,"y":100,"z":7}', 1, true) and m:find('"inside":true', 1, true)
+		and tp.pos.x == 100 and tp.pos.y == 100, "paths camp: the retreat to the path's arrival, inside its area: " .. m)
+	tp.pos = {x = sess.area.x2 + 3, y = 100, z = 7}
+	talks["!tester"].onSay(tp, "!tester", "paths camp #82")
+	check(last(tp):find('"err":"out of the path\'s area"', 1, true) and tp.pos.x == sess.area.x2 + 3,
+		"paths camp: never a way back in from outside (that would hide a path ended for the area left): " .. last(tp))
+	check(H.parsePaths("camp").what == "camp" and H.pathsTestOnly("camp"), "paths camp: a TEST ONLY word")
 	tp.getPathTo, Tile = nil, savedTile
 	mob.pos, tp.pos = mobPos, home
 	talks["!tester"].onSay(tp, "!tester", "paths expire path #71")

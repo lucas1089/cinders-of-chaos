@@ -72,6 +72,7 @@ function C:getName() return self.name end
 function C:getLevel() return self.level end
 function C:getPosition() return Position(self.pos.x, self.pos.y, self.pos.z) end
 function C:getMaster() return nil end
+function C:getOutfit() local o = {} for k, v in pairs(self.outfit or {lookType = 1, lookShader = 0}) do o[k] = v end return o end
 function C:getHealth() return self.health end
 function C:getMaxHealth() return self.maxHealth end
 function C:setMaxHealth(v) self.maxHealth = v self.health = math.min(self.health, v) end -- the engine cuts the health to the new maximum
@@ -295,6 +296,75 @@ life.fn(table.unpack and table.unpack(life.args) or unpack(life.args))
 check(boss3.removed and B.copyOf(bot) == nil, "the copy of nobody's kill is removed after its life")
 local gone, whyG = B.testerSpawn(bot, "Missing")
 check(gone == nil, "a name that matches no boss gives no copy: " .. tostring(whyG))
+
+-- ------------------------------------------------------------------ O981 b: the act bosses, asked by name, and their effect layer
+local fx = dofile("data/lib/chaos_campaign_boss_fx.lua")
+local fxNames = {}
+for _, b in ipairs(fx.bosses) do fxNames[b.name] = true end
+eq(#cfg.actBosses, #fx.bosses, "config: every act boss of the layers is in actBosses")
+for _, name in ipairs(cfg.actBosses) do
+	local p = M.profileOf(name)
+	check(fxNames[name], "config: " .. name .. " has an effect layer row")
+	check(p and #(p.telegraphs or {}) > 0, "config: act boss " .. name .. " has a mechanics profile with telegraphs")
+	check(B.isAct(name) and B.isAct(name:upper()), "isAct: " .. name)
+	for _, k in ipairs(cfg.bosses) do check(k ~= name, "an act boss is not in the default list: " .. name) end
+end
+check(cfg.actHealthShare > cfg.healthShare and cfg.actHealthShare <= 0.3, "config: the act boss share is larger (its phases stay up a few looks)")
+check(not B.isAct("Talath"), "isAct: a key boss is no act boss")
+nm, lv = B.pick(2000)
+eq(nm, "Malgrath, the Drowned Crown", "no name: the default pick keeps the key bosses")
+nm, lv = B.pick(500)
+eq(nm, "Kaelgor the Infernal Warlord", "level 500, no name: still a key boss, not Caelith (400)")
+nm, lv = B.pick(500, "caelith")
+check(nm == "Caelith" and lv == 400, "a name asks for an act boss (" .. tostring(nm) .. " " .. tostring(lv) .. ")")
+nm, lv = B.pick(300, "Caelith")
+check(nm == nil and lv == "no such boss for this level", "an act boss above the bot's level: none")
+eq(B.pick(100, "velkara"), nil, "Velkara (180) over level 100: none")
+eq(B.pick(200, "velk"), "Velkara", "a part of the act boss's name")
+-- the copy of Caelith: its share, its layer in each phase from the server's notes
+local notes = {}
+ChaosCampaignBosses = {pair = 120, layers = notes, phaseShaders = function(name)
+	return name:lower() == "caelith" and {33, 34, 35} or (name:lower() == "grael" and {28} or nil)
+end}
+local cbot = player("Tester Cael", true, {x = 300, y = 300, z = 7}, 500)
+spectators = {cbot}
+local cael, whyC = B.testerSpawn(cbot, "caelith")
+check(cael ~= nil and cael.name == "Caelith", "a copy of Caelith by name (" .. tostring(whyC) .. ")")
+eq(cael.maxHealth, math.floor(1000000 * cfg.actHealthShare), "an act boss copy keeps actHealthShare")
+check(B.wasCopy(cael) and B.isCopy(cael), "wasCopy and isCopy")
+cael.outfit = {lookType = 3772, lookShader = 33}
+notes[cael:getId()] = {{phase = 1, id = 33}}
+pr = B.probe(cbot, "caelith")
+eq(pr.next, "Caelith", "probe with a name: next is that boss")
+check(pr.layer and pr.layer.phase == 1 and pr.layer.shader == 33 and pr.layer.want == 33 and pr.layer.pair == 120, "probe: the layer of phase 1")
+eq(table.concat(pr.layer.wants, ","), "33,34,35", "probe: every phase's shader")
+eq(table.concat(pr.layer.log, ","), "1:33", "probe: the notes as phase:id")
+M.fights[cael:getId()] = {st = {phase = 3}}
+eq(M.phaseOf(cael:getId()), 3, "phaseOf: the fight's phase")
+eq(M.phaseOf(999), nil, "phaseOf: no fight")
+cael.outfit.lookShader = 35
+notes[cael:getId()] = {{phase = 1, id = 33}, {phase = 2, id = 34}, {phase = 3, id = 35}}
+pr = B.probe(cbot)
+check(pr.layer.phase == 3 and pr.layer.shader == 35 and pr.layer.want == 35, "probe: phase 3, the void layer")
+eq(table.concat(pr.layer.log, ","), "1:33,2:34,3:35", "probe: the swap of every phase, in order")
+local cut = ChaosTesterHelperCore and ChaosTesterHelperCore.cutAnswer
+if cut then
+	local c = cut(pr)
+	eq(c.layer and table.concat(c.layer.log, ","), "1:33,2:34,3:35", "the helper's cut keeps the notes")
+end
+M.fights[cael:getId()] = nil
+-- a key boss copy has no layer
+B.testerClose(cbot)
+check(B.wasCopy(cael) and not B.isCopy(cael), "wasCopy stays after the copy is gone")
+local tal = B.testerSpawn(cbot, "talath")
+check(tal == nil or B.probe(cbot).layer == nil, "a key boss copy: no layer")
+B.testerClose(cbot)
+ChaosCampaignBosses = nil
+-- campaign.lua credits no act step for a copy
+f = io.open("data/scripts/chaos/campaign.lua", "r")
+src = f:read("*a")
+f:close()
+check(src:find("TB.wasCopy(creature)", 1, true) ~= nil, "campaign.lua: a tester's copy is no act step")
 
 print = realPrint
 print(string.format("testers_boss_test: %d checks, %d failed", count, failures))

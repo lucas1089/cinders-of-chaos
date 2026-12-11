@@ -50,6 +50,8 @@ O804-O818 module, the journey's walk, a helper probe, a window per opcode of --s
 a failed row is tried once more, then FAIL with the reason; a closed row with closed mode off is SKIP. The report's "Guided run (O820)" has a line
 per row (FAIL first) and the totals OK / FAIL / SKIP / no test yet. With --closed; not with --journey, --keystones, --checks or --video.
 --only KEY,AREA keeps just those rows (tester_guided.select_rows; the live tester run in CI, tools/ci/live_testers.sh).
+--boss NAME (O981 b, helper v67; with --checks or --guided): boss_copy_walk asks for the copy of that boss (a part of its name, an act boss of the
+campaign too, e.g. caelith) instead of the highest key boss of the level, and checks an act boss's effect layer in each fight phase.
 --closed (O582, tester_closed.py; the switch data/chaos_testers_closed must be on): closed test mode. Two tester guilds are made
 before the bots log in; the bots then run the closed checks (arena, battleground, the Marches, guild war, market, the bazaar
 lock, the guards the server runs) among themselves, never with a player, and play the raid like a party of people (walk, fight, loot,
@@ -1511,6 +1513,10 @@ class CheckIO(KeyIO):
     def _bot(self, name):
         return next((b for b in ONLINE.values() if b.name == name and b.alive and not b.died), None)
 
+    def _any_bot(self, name):
+        """O979: the bot of `name` also while it is dead: what a check leaves on a bot (its flee command) must be taken back after a death too"""
+        return next((b for b in ONLINE.values() if b.name == name), None)
+
     def online(self, name):
         return name if name and self._bot(name) is not None else None
 
@@ -1572,6 +1578,19 @@ class CheckIO(KeyIO):
             if b is not None:
                 b.in_raid = bool(on) and not keep_flee
                 b.stay = bool(on)
+
+    def flee_to(self, names, command=None):
+        """O977: the helper command a flee says (None: `town`, the temple). A Wandering Path ends for a member out of its area for
+        leaveSeconds, so its check retreats the bot to the path's camp (`paths camp`) while the path runs (live run 2026-12-11, fifth)"""
+        for name in names or []:
+            b = self._any_bot(name)   # O979: a dead bot too (live run 6: `_bot` skipped it, `paths camp` stayed after the check)
+            if b is not None:
+                b.flee_cmd = command
+
+    def flees(self, name):
+        """O977: [(monotonic time, health percent, command)] of the bot's flees"""
+        b = self._any_bot(name)   # O979: the flees of a bot that died in the check count too
+        return list(getattr(b, 'flee_log', None) or []) if b is not None else []
 
     def sql(self, statements):
         try:
@@ -2385,6 +2404,7 @@ class TesterBot(LT.Bot):
         self.rotation = spells['rotation']
         self.all_spells = spells.get('all') or []   # O655: every spell of the class at its level (the support and learned-spell checks)
         self.heal = spells['heal']
+        self.shield = TC.shield_spell(self.all_spells)   # O983: Ward of the Mind of the Mystic, Ranger and Necromancer lines, kept up in every fight
         self.vocation = entry.get('vocation')   # O665: the rotation is rebuilt for the level the character really has (refresh_rotation)
         self.rotation_level = self.level
         self.ready = {}
@@ -2412,6 +2432,8 @@ class TesterBot(LT.Bot):
         self.last_progress = None  # the last experience or loot message (TC.hunt_outcome)
         self.last_move = None  # O689: (helper move 'hunt' / 'town', monotonic time) of the last answer, for the death line
         self.flee_check = None  # (when to judge it, health at the flee) of the flee under way (TC.flee_outcome)
+        self.flee_cmd = None    # O977: the helper command of a flee a check sets (None: `town`, the temple); `paths camp` while a path runs
+        self.flee_log = []      # O977: (monotonic time, health percent, helper command) of each flee, the checks read it
         self.npc_spoke = False
         self.nothing_to_sell = False
         self.walk_until = 0.0  # until when a blind walk is the likely cause of a "not possible"
@@ -2482,6 +2504,7 @@ class TesterBot(LT.Bot):
         self.results.log(self, 'login', 'in game')
         self.alive, self.died, self.health, self.health_at = True, False, 100, None
         self.mana, self.mana_max = None, None
+        self.ready.pop('shield', None)   # O983: a new login has no mana shield up: it is cast again at once
         self.hunt_since, self.flee_check = time.monotonic(), None  # the login spot is the hunt spot
         self.health_hist = []
         self.clock = clock
@@ -2759,10 +2782,25 @@ class TesterBot(LT.Bot):
     logout_town = False
     walk_refused = 0
 
+    shield = None   # O983: the mana shield spell of the class (TC.shield_spell), None for a class without one
+
+    def shield_on(self):
+        """O983: True when the bot keeps a mana shield (its class has Ward of the Mind at its level)"""
+        return bool(getattr(self, 'shield', None))
+
+    def shield_mana_pct(self):
+        """O983: the mana percent of a shield bot (its pool), None for any other bot or while the mana is not known"""
+        if not self.shield_on() or self.mana is None or not self.mana_max:
+            return None
+        return 100 * self.mana // max(1, self.mana_max)
+
     def on_death(self):
         if self.died:
             return
         self.died = self.after_death = True
+        if isinstance(getattr(self, 'ready', None), dict):
+            self.ready.pop('shield', None)   # O983: the death took the shield: it is cast again after the login
+        self.flee_cmd = None   # O979: a death ends the bot's Wandering Path: the next flee is the temple's (live run 6: `paths camp` after the check)
         if self.flee_check:  # the flee did not save it
             self.flee_check = None
             self.results.behaviour('flee', 'failed', self)
@@ -3200,14 +3238,26 @@ class TesterBot(LT.Bot):
         if self.flee_check and now >= self.flee_check[0]:
             at_flee = self.flee_check[1]
             self.flee_check = None
-            outcome, why = TC.flee_outcome(at_flee, self.health, self.died, self.helper.get('town'), 100)   # O802: health in percent
+            kind = TC.flee_kind(self.flee_cmd)   # O977: the answer of the command the flee said (`town`, or `camp` of `paths camp`)
+            answer = self.helper.get(kind)
+            outcome, why = TC.flee_outcome(at_flee, self.health, self.died, answer, 100)   # O802: health in percent
             self.results.behaviour('flee', outcome, self)
             if outcome != 'ok':
                 self.results.count('failures', 'flee: ' + why, self)
+            if not self.died and TC.flee_fallback(self.flee_cmd, answer):
+                # O979: the camp is gone (no path runs): the temple, as a person's town portal, and no camp flee again
+                self.results.log(self, 'do', 'the camp retreat was refused (%s): flees to the temple' % str(answer.get('err'))[:60])
+                self.flee_cmd = None
+                self.say('!tester town')
+                self.back_at = now + FLEE_REST
+                self.rest_since = now
+                self.flee_log.append((now, self.health, 'town'))
+                del self.flee_log[:-20]
+                return
         for kind, until in list(self.pending.items()):
             if now > until:
                 self.settle(kind, 'failed')
-        if self.back_at and not self.stay and not self.video() and TC.back_due(now, self.back_at, self.health, self.rest_since):
+        if self.back_at and not self.stay and not self.video() and TC.back_due(now, self.back_at, self.health, self.rest_since, self.shield_mana_pct()):
             # O800: back once the health is up again (or after BACK_WAIT_MAX); after two deaths or flees in a row an easier hunt
             self.back_at, self.rest_since = None, None
             if self.walking():
@@ -3251,7 +3301,8 @@ class TesterBot(LT.Bot):
                 self.pend('potion', now)
                 self.last_potion = 'health'
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
-        if pot and self.cid and self.ready.get('potion', 0) <= now and TC.mana_potion_due(self.health, self.mana, self.mana_max):
+        if pot and self.cid and self.ready.get('potion', 0) <= now and TC.mana_potion_due(
+                self.health, self.mana, self.mana_max, TC.SHIELD_MANA_POTION_AT if self.shield_on() else None):
             self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0) + struct.pack('<I', self.cid))   # O663: a person drinks a mana potion
             self.ready['potion'] = now + 1.1
             self.last_potion = 'mana'   # O802: its speech is not the health potion's
@@ -3261,20 +3312,34 @@ class TesterBot(LT.Bot):
         if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule
             why = 'low' if self.health <= TC.FLEE_LAST and self.ready.get('heal', 0) > now and self.ready.get('potion', 0) > now else None
         else:
-            why = TC.flee_due(self.health, self.health_hist, now)
+            why = TC.flee_due(self.health, self.health_hist, now) or TC.shield_flee_due(self.shield_on(), self.mana, self.mana_max)
         if why and not self.in_raid and not self.back_at and self.ready.get('flee', 0) <= now:
             # O800: at FLEE_AT whatever is ready, or under FLEE_SOFT when the health falls faster than it lasts (was: under 20 %
             # with the heal and the potion both on cooldown, one second from death in a pack)
-            self.helper.pop('town', None)
-            self.say('!tester town')
+            cmd = self.flee_cmd or 'town'   # O977: a check that holds a Wandering Path retreats to the path's camp, not the temple
+            self.helper.pop(TC.flee_kind(cmd), None)
+            self.say('!tester ' + cmd)
+            self.flee_log.append((now, self.health, cmd))
+            del self.flee_log[:-20]
             self.ready['flee'] = now + 30
-            self.back_at = now + FLEE_REST
+            if not self.flee_cmd:   # the camp retreat keeps the check's loop going: no rest in the temple, a second retreat 30 s on
+                self.back_at = now + FLEE_REST
             self.rest_since = now
             self.trouble = (self.trouble or []) + [now]
             del self.trouble[:-10]
             self.flee_check = (now + TC.FLEE_LOOK, self.health)
             self.results.behaviour('flee', 'tried')
-            self.results.log(self, 'do', 'flee at %d %% health (%s)' % (self.health, why))
+            self.results.log(self, 'do', 'flee at %d %% health (%s)%s' % (self.health, why, '' if cmd == 'town' else ': ' + cmd))
+            return
+        if self.shield_on() and TC.shield_due(self.shield, self.ready, now, self.mana):
+            # O983: Ward of the Mind up in every fight, as the survival model counts it (the mana takes the hits first)
+            sp = self.shield
+            self.say(sp['words'])
+            self.mark_act('spell ' + sp['words'])
+            self.tally_count('cast:shield')
+            self.ready['shield'] = now + TC.SHIELD_EVERY
+            self.ready[sp['words']] = now + sp['cooldown'] / 1000.0 + TC.CAST_SLOP
+            self.ready[sp.get('group') or 'support'] = now + sp['groupcooldown'] / 1000.0 + TC.CAST_SLOP
             return
         if self.rotation_paused:   # O686 phase 8: a check casts the pair of spells itself (the rotation would take the attack group between the two)
             return
@@ -3420,6 +3485,7 @@ class TesterBot(LT.Bot):
         spells, model, by_id, auto = ctx
         cs = class_spells(spells, model, by_id.get(self.vocation, ''), level, auto)
         self.rotation, self.heal, self.all_spells = cs['rotation'], cs['heal'], cs.get('all') or []
+        self.shield = TC.shield_spell(self.all_spells)
         self.rotation_level = level
         return True
 
@@ -10419,6 +10485,7 @@ def parse(argv):
                 '--levels': ','.join(str(v) for v in LEVELS), '--classes': 'auto', '--hash-iterations': 120000, '--town': 1,
                 '--minutes': TC.DEFAULT_MINUTES, '--host': '127.0.0.1', '--port': 7171, '--log': '',
                 '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': '',
+                '--boss': '',
                 '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int}
     vals = dict(defaults)
@@ -10457,6 +10524,10 @@ def parse(argv):
     if not 0 <= a.retreat_at <= 99:
         sys.exit('--retreat-at 1..99 (percent health; 0 or no option is the usual 30)')
     TX.set_retreat_at(a.retreat_at)   # O662: the scenario of a second retreat (0 = the usual 30 percent)
+    try:
+        TX.set_boss(a.boss)   # O981 b: boss_copy_walk asks for that boss by name (an act boss too)
+    except ValueError as e:
+        sys.exit(str(e))
     a.guided = flags['--guided']   # O820: 4 bots (or --count N) walk the checklist of tester_guided.py
     if a.guided and (a.journey or a.keystones or a.video or a.checks):
         sys.exit('--guided is a run of its own: not with --journey, --keystones, --video or --checks (it plays the checks as rows; '

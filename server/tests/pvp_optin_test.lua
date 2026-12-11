@@ -50,11 +50,30 @@ for _, k in ipairs({"flag", "changedAt", "mirror"}) do
 end
 for name, v in pairs(Chaos.storage) do
 	if name ~= "pvpOptIn" and type(v) == "number" then
-		check(v < 7103400 or v > 7103409, "storage block 7103400-7103409 also used by " .. name)
+		check(v < 7103330 or v > 7103339, "storage block 7103330-7103339 also used by " .. name)
 	end
 end
 local readme = io.open("README.md"):read("*a")
-check(readme:find("| 7103400 - 7103409 | PvP by choice", 1, true) ~= nil, "README storage row")
+check(readme:find("| 7103330 - 7103339 | PvP by choice", 1, true) ~= nil, "README storage row")
+-- no other row of the README "Storage keys" table overlaps the block (O982 took 7103400 - 7103409 in parallel)
+for line in readme:gmatch("[^\n]+") do
+	local a, b = line:match("^| (71%d%d%d%d%d) %- (71%d%d%d%d%d) |")
+	if not a then a = line:match("^| (71%d%d%d%d%d) |"); b = a end
+	if a and not line:find("PvP by choice", 1, true) then
+		a, b = tonumber(a), tonumber(b)
+		check(b < cfg.storage.base or a > cfg.storage.last, "README storage row " .. a .. "-" .. b .. " overlaps the PvP block")
+	end
+end
+-- no other Lua file of the server names a key of the block
+for _, f in ipairs({"data/scripts/chaos", "data/lib", "data/spells/chaos"}) do
+	local pipe = io.popen('grep -rlE "71033[3][0-9]" ' .. f .. ' 2>/dev/null')
+	if pipe then
+		for path in pipe:lines() do
+			check(path:find("pvp_optin", 1, true) ~= nil or path:find("chaos_constants", 1, true) ~= nil, path .. " names a key of the PvP block")
+		end
+		pipe:close()
+	end
+end
 check(readme:find("## PvP by choice (O986)", 1, true) ~= nil, "README section")
 check(readme:find("| 105 | `pvpOptIn`", 1, true) ~= nil, "README opcode row")
 do

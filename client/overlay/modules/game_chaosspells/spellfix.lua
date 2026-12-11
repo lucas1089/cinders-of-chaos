@@ -148,6 +148,12 @@ function F.apply(info, icons, runes, serverWords, removedWords, chaosIds)
         set(undo, spell, "id", old + F.OFF_SERVER)
       end
     end
+    -- O982: the server's wide spell ids (256-444, src-patch 0079) are the new Chaos spells' only; a stock entry the server does
+    -- not have that still sits on one of them (one marked notOnServer before this ran) moves out too, so the Chaos spell keeps
+    -- its cooldown icon and its helper rules
+    if spell.notOnServer and type(spell.id) == "number" and spell.id < F.OFF_SERVER and chaosIds and chaosIds[spell.id] then
+      set(undo, spell, "id", spell.id + F.OFF_SERVER)
+    end
     -- every spell and rune is free (server patch_free_spells.py, server/README.md "Free spells")
     if spell.premium then
       set(undo, spell, "premium", false)

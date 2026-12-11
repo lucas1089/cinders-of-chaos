@@ -1251,8 +1251,22 @@ function H.parsePvp(arg)
 	return parseWords(arg, "pvp", {"state", "path", "aim"})
 end
 
+-- "boss [state | spawn | path | close]" and, O981 b, "boss state NAME" / "boss spawn NAME" (a part of a boss's name: the copy of that boss, an
+-- act boss too, testers_boss.lua B.pick). -> what, nil, name (nil when none) | nil, usage
 function H.parseBoss(arg)
-	return parseWords(arg, "boss", {"state", "spawn", "path", "close"})
+	local text = tostring(arg or "")
+	local word, rest = text:match("^%s*(%a+)%s+(.-)%s*$")
+	if word and rest ~= "" and (word:lower() == "state" or word:lower() == "spawn") then
+		if #rest > 40 or not rest:match("^[%w%s',%-\128-\255]+$") then
+			return nil, "usage: boss [state | spawn | path | close] [NAME]"
+		end
+		return word:lower(), nil, rest
+	end
+	local what, usage = parseWords(arg, "boss", {"state", "spawn", "path", "close"})
+	if not what then
+		return nil, usage .. " [NAME]"
+	end
+	return what
 end
 
 -- O652: the foe a tester aims at inside a PvP place. `list`: {{pos = {x, y, z}, tester = bool, foe = bool, health = n, id = n}} of the players in
@@ -1710,6 +1724,26 @@ function H.pathEnd(from, dirs)
 		end
 	end
 	return {x = x, y = y, z = from.z}
+end
+
+-- O977: every tile of a walk of `dirs` from `from` passes `inside` (x, y) -> true (a route box of H.routeInside). The engine's path search
+-- knows no area: a path of the Wandering Paths walked by the bot must stay in the path's own area (the server ends a path for a member
+-- out of it). -> true, or false and the first tile out
+function H.pathStays(from, dirs, inside)
+	if inside == nil then
+		return true
+	end
+	local x, y = from.x, from.y
+	for _, d in ipairs(dirs or {}) do
+		local st = H.DIR_STEP[d]
+		if st then
+			x, y = x + st[1], y + st[2]
+			if not H.routeInside(inside, x, y) then
+				return false, {x = x, y = y, z = from.z}
+			end
+		end
+	end
+	return true
 end
 
 -- the one direction from a to the tile b next to it, nil when b is not next to a (or is a)
@@ -3583,7 +3617,7 @@ end
 -- running path at the next tick (the 20 and 30 minutes are not waited out), `hold` parks the bot's bank and carried gold (the "not enough
 -- gold" refusal), `release` gives it back. While wandering_paths_config.lua enabled = false every answer is {err = "wandering paths off"}.
 H.COMMANDS.paths = true
-H.PATHS_USAGE = "usage: paths [state | path | mon | expire offer | expire path | hold | release]"
+H.PATHS_USAGE = "usage: paths [state | path | mon | camp | expire offer | expire path | hold | release]"
 H.PATHS_OFF = "wandering paths off"
 H.PATHS_REACH = 4
 
@@ -3593,7 +3627,7 @@ function H.parsePaths(arg)
 		words[#words + 1] = w
 	end
 	local a, b = words[1] or "state", words[2]
-	if #words <= 1 and (a == "state" or a == "path" or a == "mon" or a == "hold" or a == "release") then
+	if #words <= 1 and (a == "state" or a == "path" or a == "mon" or a == "hold" or a == "release" or a == "camp") then
 		return {what = a}
 	end
 	if a == "expire" and #words == 2 and (b == "offer" or b == "path") then
@@ -3602,9 +3636,9 @@ function H.parsePaths(arg)
 	return nil, H.PATHS_USAGE
 end
 
--- the closed-only words: they change the bot's own path, offer or gold
+-- the closed-only words: they change the bot's own path, offer or gold, or move the bot (O977 `camp`: the retreat to the path's arrival)
 function H.pathsTestOnly(what)
-	return what == "expire" or what == "hold" or what == "release"
+	return what == "expire" or what == "hold" or what == "release" or what == "camp"
 end
 
 -- O971 (helper v63): the monster of the path a person goes to. here = the bot's tile; list = {{pos}} the monsters (no summons) in the path's
@@ -3685,10 +3719,21 @@ end
 -- its protection zone camp, closed by rock on the west; every one of its 233 spawn monsters is reached on foot, the nearest 36 steps away,
 -- and `paths path` answered "no path (7 tried)" twice, the bot blocked at (14373, 14783) for 30 s. So the helper finds the route itself:
 -- a breadth-first search over the tiles (8 neighbours, the walkable test the caller gives) from `from` to the first tile within `reach`
--- ({min, max} Chebyshev) of any of `goals` on its floor, inside `box` ({x1, y1, x2, y2}, nil: no box) and at most `max` tiles; the engine
--- then walks a short leg of it (H.routeLegs). -> route {{x, y, z}, ...} (the first step first, {} when `from` is already in reach), the
+-- ({min, max} Chebyshev) of any of `goals` on its floor, inside `box` and at most `max` tiles; the engine then walks a short leg of it
+-- (H.routeLegs). `box`: a function (x, y) -> true for a tile inside (O977: the path's own area test, wandering_paths_core.lua P.areaTest,
+-- the one the server ends a path by), or {x1, y1, x2, y2}, or nil (no box). -> route {{x, y, z}, ...} (the first step first, {} when `from` is already in reach), the
 -- goal it reaches; nil + why ("no goal on this floor", "no route", "route budget")
 H.ROUTE = {max = 15000, legs = {8, 6, 4, 2, 1}}
+
+-- a tile inside the route's box (a function, a table or nil: see H.routeFind)
+function H.routeInside(box, x, y)
+	if type(box) == "function" then
+		return box(x, y) and true or false
+	elseif type(box) == "table" then
+		return x >= box.x1 and x <= box.x2 and y >= box.y1 and y <= box.y2
+	end
+	return true
+end
 local ROUTE_STEPS = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}}
 
 function H.routeFind(from, goals, reach, walkable, box, max)
@@ -3731,7 +3776,7 @@ function H.routeFind(from, goals, reach, walkable, box, max)
 			local nx, ny = x + d[1], y + d[2]
 			local k = nx * W + ny
 			if prev[k] == nil and not blocked[k]
-				and (type(box) ~= "table" or (nx >= box.x1 and nx <= box.x2 and ny >= box.y1 and ny <= box.y2)) then
+				and H.routeInside(box, nx, ny) then
 				if walkable(nx, ny) then
 					prev[k] = x * W + y
 					qx[#qx + 1], qy[#qy + 1] = nx, ny

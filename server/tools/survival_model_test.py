@@ -105,5 +105,12 @@ for hl in bal['levels']:
     ok(all(abs(b['rows'][c]['damage'] - a['rows'][c]['damage']) < 1e-6 for c in others), 'hunt %d: no other class changes' % hl)
     ok(a['median']['sustain'] >= bal['sustainMin'], 'hunt %d: the median class out-heals the pack' % hl)
 
+# ---- O983: the Mystic's pool is its health and mana with Ward of the Mind up (the bot that never cast it lived 1.6 s, not 11)
+ns = M.table([977], bal_override={'gap': 7, 'manaShield': []})[977]['rows']['mystic']
+ws = M.table([977], bal_override={'gap': 7})[977]['rows']['mystic']
+ok(ns['pool'] == ns['health'] and ws['pool'] > 5 * ws['health'], 'no shield: the pool is the health alone; with it the mana adds (%.0f / %.0f)' % (ns['pool'], ws['pool']))
+ok(ns['sustain'] < 1.0 < ws['sustain'], 'level 984 in the hunt of its level: the Mystic dies without the shield (%.2f), outheals the pack with it (%.2f)' % (
+    ns['sustain'], ws['sustain']))
+
 print('survival_model_test: %s' % ('%d failure(s)' % fails if fails else 'OK'))
 sys.exit(1 if fails else 0)
