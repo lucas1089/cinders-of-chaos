@@ -1,0 +1,298 @@
+diff --git a/editor/core/hotkeysettings.cpp b/editor/core/hotkeysettings.cpp
+index df2f583..aa60fb5 100644
+--- a/editor/core/hotkeysettings.cpp
++++ b/editor/core/hotkeysettings.cpp
+@@ -29,8 +29,10 @@ const Command commands[] = {
+     {"save", "Save", "File", "Ctrl+S", "window"},
+     {"save_as", "Save As", "File", "Ctrl+Shift+S", "window"},
+     {"preferences", "Preferences", "File", "", "window"},
+-    {"close_map", "Close map", "File", "Ctrl+Q", "window"},
+-    {"exit", "Exit", "File", "", "window"},
++    // Cinders of Chaos (Wine test 2026-12-11): Ctrl+Q closed only the map and left the welcome screen; Ctrl+Q is Exit
++    // (the unsaved prompt, then the app quits), Close map moves to Ctrl+F4. A binding the user saved is kept.
++    {"close_map", "Close map", "File", "Ctrl+F4", "window"},
++    {"exit", "Exit", "File", "Ctrl+Q", "window"},
+     {"undo", "Undo", "Edit", "Ctrl+Z", "editor"},
+     {"redo", "Redo", "Edit", "Ctrl+Shift+Z", "editor"},
+     {"find_item", "Find Item", "Edit", "Ctrl+F", "editor"},
+diff --git a/editor/map/mapview.cpp b/editor/map/mapview.cpp
+index 5483f9f..e7d9cc2 100644
+--- a/editor/map/mapview.cpp
++++ b/editor/map/mapview.cpp
+@@ -211,6 +211,7 @@ bool MapView::loadMap(const QString &path)
+ {
+     if (!m_otbm || path.trimmed().isEmpty() || m_otbm->isLoading()) return false;
+     saveViewPosition();
++    m_cindersStartPending = false;
+     m_initialViewToken.store(0);
+     m_optionalBorderTiles.clear();
+     m_optionalBorderOverrides.clear();
+@@ -446,6 +447,7 @@ void MapView::setOtbm(OtbmReader *reader)
+     if (m_otbm == reader) return;
+     saveViewPosition();
+     m_viewPositionReady = false;
++    m_cindersStartPending = false;
+     m_itemController.menuPending() = false;
+     m_itemController.contextTargetsItem() = true;
+     m_initialViewToken.store(0);
+@@ -993,6 +995,7 @@ void MapView::onMapLoaded()
+         m_viewPositionReady = false;
+         centerOnContent();
+     } else if (!m_viewPositionReady) {
++        m_cindersStartPending = false;
+         // Wine test 2026-12-10: the full map opened at 24342,23908,7, where it is empty (the middle of the floor's
+         // bounds); the start is the first town's temple, a remembered view only when tiles lie under it
+         if (!restoreViewPosition() || !cindersViewHasTiles()) cindersCenterOnStart();
+@@ -1004,6 +1007,16 @@ void MapView::onMapLoaded()
+ void MapView::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry)
+ {
+     QQuickItem::geometryChange(newGeometry, oldGeometry);
++    // Wine test 2026-12-11: the start tile stays in the middle while the window is still being laid out (the view
++    // had no or a negative width at the load, then grew); once the view moved by any other way it is left alone
++    if (m_cindersStartPending) {
++        if (m_navigationController.floor() != m_cindersStartZ
++            || std::abs(m_navigationController.originX() - m_cindersStartOx) > 1e-6
++            || std::abs(m_navigationController.originY() - m_cindersStartOy) > 1e-6)
++            m_cindersStartPending = false;
++        else
++            cindersStartCentre(m_cindersStartX, m_cindersStartY, m_cindersStartZ);
++    }
+     emit contentUpdated(); update();
+ }
+ 
+@@ -1040,10 +1053,14 @@ bool MapView::cindersViewHasTiles() const
+ void MapView::cindersCenterOnStart()
+ {
+     if (!m_otbm || !m_otbm->isLoaded()) { centerOnContent(); return; }
+-    // the first town with a temple position
++    // the first town (the lowest id, not the order of the file) with a temple position
++    const OtbmTown *first = nullptr;
+     for (const OtbmTown &town : m_otbm->towns()) {
+         if (town.temple_x == 0 && town.temple_y == 0) continue;
+-        centerOnTile(town.temple_x, town.temple_y, town.temple_z);
++        if (!first || town.id < first->id) first = &town;
++    }
++    if (first) {
++        cindersStartCentre(first->temple_x, first->temple_y, first->temple_z);
+         return;
+     }
+     // else the floor of the view when it holds tiles, or the floor with the most tiles
+@@ -1086,7 +1103,28 @@ void MapView::cindersCenterOnStart()
+             }
+         }
+     if (!nearest) { centerOnContent(); return; }
+-    centerOnTile(nearest->x, nearest->y, z);
++    cindersStartCentre(nearest->x, nearest->y, z);
++}
++
++// Wine test 2026-12-11: the temple of Mirewake (32957,32076,7) opened 19 tiles left of the view: at the load the view
++// item had a negative width (the hidden window narrower than its side panels) and centerOnTile put the origin right
++// of the tile; the window then grew and kept that origin. The same rule as centerOnTile (and so as Go To: the tile's
++// middle in the middle of the view) on a size of at least 0, held by geometryChange until the view is laid out.
++void MapView::cindersStartCentre(int x, int y, int z)
++{
++    if (z >= 0 && z <= 15 && z != m_navigationController.floor()) setFloor(z);
++    const qreal ts = std::max(1, m_navigationController.tileSize());
++    const qreal viewTilesW = std::max<qreal>(0, width()) / ts;
++    const qreal viewTilesH = std::max<qreal>(0, height()) / ts;
++    m_navigationController.originX() = x + 0.5 - viewTilesW / 2.0;
++    m_navigationController.originY() = y + 0.5 - viewTilesH / 2.0;
++    m_cindersStartX = x;
++    m_cindersStartY = y;
++    m_cindersStartZ = m_navigationController.floor();
++    m_cindersStartOx = m_navigationController.originX();
++    m_cindersStartOy = m_navigationController.originY();
++    m_cindersStartPending = true;
++    emit contentUpdated(); update();
+ }
+ 
+ void MapView::centerOnTile(int x, int y, int z)
+diff --git a/editor/map/mapview.h b/editor/map/mapview.h
+index 3de4d2f..ff36e02 100644
+--- a/editor/map/mapview.h
++++ b/editor/map/mapview.h
+@@ -1933,6 +1933,12 @@ private:
+     // holds tiles; a remembered view is kept only when tiles lie under it
+     bool cindersViewHasTiles() const;
+     void cindersCenterOnStart();
++    // the start tile in the middle of the view (centerOnTile's rule on a size of at least 0), kept there by
++    // geometryChange while the window is laid out and nothing else moved the view (Wine test 2026-12-11)
++    void cindersStartCentre(int x, int y, int z);
++    bool m_cindersStartPending = false;
++    int m_cindersStartX = 0, m_cindersStartY = 0, m_cindersStartZ = 7;
++    double m_cindersStartOx = 0, m_cindersStartOy = 0;
+     // the map health worker (Wine test 2026-12-10): one run at a time, joined when the view goes
+     struct CindersHealthJob {
+         std::atomic<bool> cancel{false};
+diff --git a/editor/map/mapview_cindersmenus.cpp b/editor/map/mapview_cindersmenus.cpp
+index 37e8ca9..89cd665 100644
+--- a/editor/map/mapview_cindersmenus.cpp
++++ b/editor/map/mapview_cindersmenus.cpp
+@@ -13,6 +13,10 @@ QString MapView::cindersMenuText(const QString &key, const QString &lang) const
+ 
+ QVariantMap MapView::cindersMenuWords(const QString &shown) const
+ {
+-    const cmenu::Words w = cmenu::find(shown.toStdString());
++    // an entry that shows its state as a mark after the label (Tools > Generate > Generate with mountain) is found by
++    // the label (Wine test 2026-12-11)
++    QString label = shown;
++    if (label.endsWith(QStringLiteral("  \u2713"))) label.chop(3);
++    const cmenu::Words w = cmenu::find(label.toStdString());
+     return {{QStringLiteral("en"), QString::fromStdString(w.en)}, {QStringLiteral("pt"), QString::fromStdString(w.pt)}};
+ }
+diff --git a/editor/qml/StartupWindow.qml b/editor/qml/StartupWindow.qml
+index adaf0da..6069301 100644
+--- a/editor/qml/StartupWindow.qml
++++ b/editor/qml/StartupWindow.qml
+@@ -24,6 +24,15 @@ Window {
+ 
+     Component.onCompleted: Backend.updateService.checkForUpdates()
+ 
++    // Cinders of Chaos (Wine test 2026-12-11): the Exit key (Ctrl+Q by default) quits from the welcome screen too, as
++    // its close button does
++    Shortcut {
++        sequence: Backend.hotkeys.bindings.exit || ""
++        enabled: startupScreen.visible && sequence !== "" && !startupScreen.loadingMap
++        context: Qt.WindowShortcut
++        onActivated: Qt.quit()
++    }
++
+     function showError(message) {
+         loadingMap = false;
+         if (startupError.ensureLoaded()) {
+diff --git a/editor/qml/components/MainMenuBar.qml b/editor/qml/components/MainMenuBar.qml
+index 9f29fd9..53e534a 100644
+--- a/editor/qml/components/MainMenuBar.qml
++++ b/editor/qml/components/MainMenuBar.qml
+@@ -1081,13 +1081,14 @@ DmeMenuBar {
+             Action {
+                 id: hotkeyAction_generate_with_mountain
+                 shortcut: menuBar.commandShortcut("generate_with_mountain")
+-                text: menuBar.mt("generate_with_mountain")
+-                checkable: true
+-                checked: menuBar.scenarioDialog ? !!menuBar.scenarioDialog.withMountain : false
++                text: menuBar.mt("generate_with_mountain") + (menuBar.scenarioDialog && menuBar.scenarioDialog.withMountain ? "  \u2713" : "")
++                // Wine test 2026-12-11: a checkable entry moves its label right for the box, the only one so in
++                // Tools > Generate; the state is a mark after the label, the entry lines up with its neighbours
+                 enabled: Backend.otbmReader.loaded && menuBar.scenarioDialog !== null && menuBar.scenarioDialog !== undefined
+                 onTriggered: {
+-                    menuBar.scenarioDialog.withMountain = checked;
+-                    if (checked) menuBar.scenarioDialog.open();
++                    const on = !menuBar.scenarioDialog.withMountain;
++                    menuBar.scenarioDialog.withMountain = on;
++                    if (on) menuBar.scenarioDialog.open();
+                 }
+             }
+             // Cinders of Chaos (O956: another .otbm laid into this map at an offset, with a ghost preview, in one undo step)
+diff --git a/editor/qml/dialogs/CindersCaveDialog.qml b/editor/qml/dialogs/CindersCaveDialog.qml
+index b189154..a7783b9 100644
+--- a/editor/qml/dialogs/CindersCaveDialog.qml
++++ b/editor/qml/dialogs/CindersCaveDialog.qml
+@@ -26,7 +26,10 @@ DmeDialog {
+     property bool generated: false
+ 
+     title: mapCtrl.cindersRuleLabel("caveHunt")
+-    width: Math.min(600, fitWidth)
++    // Wine test 2026-12-11: 680 (was 600) so the four columns of the settings grid fit; a narrower window gets two
++    width: Math.min(680, fitWidth)
++    // the width of a full row inside the scrolled column (its padding 12 on each side), at most the 570 of before
++    readonly property real rowWidth: Math.max(240, Math.min(570, dialog.availableWidth - 24))
+     height: Math.min(640, fitHeight)
+     movable: true
+     modal: false
+@@ -127,7 +130,7 @@ DmeDialog {
+ 
+             Text { text: "Presets (Predefinições)"; color: "#c9d1d9" }
+             Flow {
+-                width: 570
++                width: dialog.rowWidth
+                 spacing: 4
+                 Repeater {
+                     model: dialog.presets
+@@ -171,7 +174,7 @@ DmeDialog {
+                 }
+             }
+             Grid {
+-                columns: 4
++                columns: dialog.availableWidth - 24 >= 600 ? 4 : 2
+                 columnSpacing: 8
+                 rowSpacing: 4
+                 Text { text: "Ground set (Conjunto)"; color: "#c9d1d9" }
+@@ -209,12 +212,18 @@ DmeDialog {
+                     from: 0; to: 2147483647; value: saved.seed
+                     onValueModified: { saved.seed = value; saved.groundSeed = 0; saved.floorsSeed = 0; dialog.regenRun = 0; }
+                 }
+-                Text { text: "Destination (Destino) x / y / z"; color: "#c9d1d9" }
++            }
++            // Wine test 2026-12-11: in the fourth column of the grid the row ran past the bounded dialog (y cut, z gone);
++            // its own line under the grid, the three boxes wrap under the label when the dialog is narrow
++            Flow {
++                width: dialog.rowWidth
++                spacing: 6
++                Text { text: "Destination (Destino) x / y / z"; color: "#c9d1d9"; height: destX.height; verticalAlignment: Text.AlignVCenter }
+                 Row {
+                     spacing: 4
+-                    DmeSpinBox { id: destX; from: 0; to: 65535; value: 1000; width: 90 }
+-                    DmeSpinBox { id: destY; from: 0; to: 65535; value: 1000; width: 90 }
+-                    DmeSpinBox { id: destZ; from: 0; to: 15; value: 7; width: 60 }
++                    DmeSpinBox { id: destX; from: 0; to: 65535; value: 1000; width: 84 }
++                    DmeSpinBox { id: destY; from: 0; to: 65535; value: 1000; width: 84 }
++                    DmeSpinBox { id: destZ; from: 0; to: 15; value: 7; width: 56 }
+                 }
+             }
+             Row {
+@@ -224,7 +233,7 @@ DmeDialog {
+             }
+             // the layers of "Regenerate checked" (Refazer marcados), shown after a generation
+             Flow {
+-                width: 570
++                width: dialog.rowWidth
+                 spacing: 8
+                 visible: dialog.generated
+                 Repeater {
+@@ -257,7 +266,7 @@ DmeDialog {
+                 onClicked: sound.generationSound = !checked
+             }
+             Text {
+-                width: 570
++                width: dialog.rowWidth
+                 wrapMode: Text.WordWrap
+                 color: dialog.statusError ? "#f85149" : "#c9d1d9"
+                 text: dialog.statusText
+diff --git a/editor/qml/dialogs/GoToPositionDialog.qml b/editor/qml/dialogs/GoToPositionDialog.qml
+index 589b6cc..22c7838 100644
+--- a/editor/qml/dialogs/GoToPositionDialog.qml
++++ b/editor/qml/dialogs/GoToPositionDialog.qml
+@@ -29,6 +29,12 @@ DmeDialog {
+         return { x: x, y: y, z: z };
+     }
+ 
++    // the tile under the middle of the view along one axis: centerOnTile puts tile t at origin t + 0.5 - size / 2
++    function centreTile(origin, size) {
++        const ts = Math.max(1, gotoPosDialog.mapCtrl.tileSize);
++        return Math.max(0, Math.min(65535, Math.floor(origin + Math.max(0, size) / (2 * ts))));
++    }
++
+     function pastePosition() {
+         var position = parsedPosition(Backend.fileTools.clipboardText());
+         if (!position)
+@@ -59,7 +65,9 @@ DmeDialog {
+                 width: 78
+                 from: 0
+                 to: 65535
+-                value: Math.round(gotoPosDialog.mapCtrl.renderOriginX())
++                // Cinders of Chaos (Wine test 2026-12-11): the tile in the middle of the view, the one Go To centres
++                // (the origin is the top-left corner: OK without a change moved the view)
++                value: gotoPosDialog.centreTile(gotoPosDialog.mapCtrl.renderOriginX(), gotoPosDialog.mapCtrl.width)
+                 nextTabItem: yField2
+                 previousTabItem: zField2
+                 pasteHandler: function() { return gotoPosDialog.pastePosition(); }
+@@ -69,7 +77,7 @@ DmeDialog {
+                 width: 78
+                 from: 0
+                 to: 65535
+-                value: Math.round(gotoPosDialog.mapCtrl.renderOriginY())
++                value: gotoPosDialog.centreTile(gotoPosDialog.mapCtrl.renderOriginY(), gotoPosDialog.mapCtrl.height)
+                 nextTabItem: zField2
+                 previousTabItem: xField2
+                 pasteHandler: function() { return gotoPosDialog.pastePosition(); }
