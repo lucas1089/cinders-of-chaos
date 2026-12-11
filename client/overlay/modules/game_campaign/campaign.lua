@@ -1,0 +1,123 @@
+-- Campaign waypoints (O965): the zones a character opened in the campaign world, travel to the least full copy of one
+-- (server campaign.lua). The server opens the window when the character steps on a city waypoint stone; nothing in the
+-- menu opens it. Extended opcode 131 (JSON, joined by registerExtendedJSONOpcode):
+--   client -> server  go {z}
+--   server -> client  list {city, skip, rows = [{z, n, a, lo, hi, s}]} | msg {text, ok}
+-- Pure parts: campaignview.lua (campaignview_test.lua).
+
+local OPCODE = 131
+
+local window
+local list
+local handlers = {}
+
+local function alive(w)
+  if not w then return false end
+  local ok, destroyed = pcall(function() return w:isDestroyed() end)
+  return ok and not destroyed
+end
+
+local function safe(what, fn)
+  return function(...)
+    local ok, err = pcall(fn, ...)
+    if not ok then g_logger.warning('[campaign] ' .. what .. ': ' .. tostring(err)) end
+  end
+end
+
+local function send(action, data)
+  local protocol = g_game.getProtocolGame()
+  if protocol and g_game.isOnline() then
+    protocol:sendExtendedOpcode(OPCODE, json.encode({ action = action, data = data or {} }))
+  end
+end
+
+-- a view text {pattern, args...} through tr(); the arguments are names of the world's data, shown as they are
+local function text(t)
+  if type(t) ~= 'table' then return '' end
+  return tr(t[1], (table.unpack or unpack)(t, 2))
+end
+
+local function render()
+  if not alive(window) then return end
+  local V = CampaignView
+  window:setText(text(V.title(list)))
+  local box = window.zoneList
+  box:destroyChildren()
+  for _, r in ipairs(V.rows(list)) do
+    if r.kind == 'act' then
+      local row = g_ui.createWidget('CampaignActRow', box)
+      row:setText(r.text)
+      row:setColor(V.COLOR_ACT)
+    else
+      local row = g_ui.createWidget('CampaignZoneRow', box)
+      row.name:setText(r.name)
+      row.level:setText(text(r.level))
+      if r.skip then
+        row.name:setColor(V.COLOR_SKIP)
+        row.go:setTooltip(tr('Open to this character because your account finished the campaign'))
+      end
+      local zone = r.z
+      row.go.onClick = function() send('go', { z = zone }) end
+    end
+  end
+  local empty = V.emptyLine(list)
+  window.emptyHint:setVisible(empty ~= nil)
+  window.emptyHint:setText(empty and text(empty) or '')
+  local skip = V.skipLine(list)
+  window.skipLabel:setText(skip and text(skip) or '')
+end
+
+function show()
+  if not alive(window) then return end
+  window:show()
+  window:raise()
+  window:focus()
+end
+
+function hide()
+  if alive(window) then window:hide() end
+end
+
+local function onMessage(protocol, opcode, msg)
+  if type(msg) ~= 'table' then return end
+  local data = type(msg.data) == 'table' and msg.data or nil
+  if msg.action == 'list' then
+    list = data
+    if alive(window) then window.messageLabel:setText('') end
+    render()
+    show()
+  elseif msg.action == 'msg' and alive(window) then
+    local t, colour = CampaignView.message(data)
+    if t then
+      window.messageLabel:setText(t)
+      window.messageLabel:setColor(colour)
+      if data.ok then hide() end
+    end
+  end
+end
+
+local function onGameEnd()
+  hide()
+  list = nil
+end
+
+function init()
+  local ok, ui = pcall(g_ui.displayUI, 'campaign')
+  if ok and ui then
+    window = ui
+    window:hide()
+  else
+    g_logger.warning('[campaign] window not loaded: ' .. tostring(ui))
+  end
+  handlers.game = { onGameEnd = safe('end', onGameEnd) }
+  connect(g_game, handlers.game)
+  ProtocolGame.registerExtendedJSONOpcode(OPCODE, safe('opcode', onMessage))
+end
+
+function terminate()
+  if handlers.game then disconnect(g_game, handlers.game) end
+  pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
+  if alive(window) then window:destroy() end
+  window, list = nil, nil
+  handlers = {}
+end

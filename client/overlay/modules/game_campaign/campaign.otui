@@ -1,0 +1,114 @@
+// Campaign waypoint window (game_campaign, O965), on the kit (docs/UI_DESIGN_SYSTEM.md). Opened by the server when the
+// character steps on a city waypoint stone. Title left, the kit X right (the only close). One heading a act, one row a
+// zone (name, level band, Travel). Bottom: the account skip line and the server's answer. Every hex is a token of
+// client/tools/gen_ui_kit.py.
+
+CampaignActRow < ChaosKitHeading
+  height: 22
+  margin-top: 4
+  text-align: left
+  phantom: true
+
+CampaignZoneRow < ChaosKitRow
+  height: 30
+  margin-bottom: 2
+  focusable: false
+  phantom: true
+  $mobile:
+    height: 38
+
+  ChaosKitLabel
+    id: name
+    anchors.left: parent.left
+    anchors.right: level.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 6
+    text-align: left
+
+  ChaosKitLabelMuted
+    id: level
+    anchors.right: go.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 8
+    width: 96
+    text-align: right
+
+  ChaosKitButton
+    id: go
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 4
+    width: 84
+    !text: tr('Travel')
+    $mobile:
+      height: 32
+
+ChaosKitMainWindow
+  id: campaignWindow
+  size: 440 460
+  !text: tr('Waypoints')
+  @onEscape: modules.game_campaign.hide()
+  $mobile:
+    size: 640 500
+
+  ChaosKitCloseButton
+    @onClick: modules.game_campaign.hide()
+
+  ChaosKitPanel
+    id: listPanel
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: skipLabel.top
+    margin-bottom: 6
+    padding: 4
+
+  UIScrollArea
+    id: zoneList
+    anchors.top: listPanel.top
+    anchors.left: listPanel.left
+    anchors.right: listScroll.left
+    anchors.bottom: listPanel.bottom
+    margin: 4
+    layout:
+      type: verticalBox
+    vertical-scrollbar: listScroll
+    auto-focus: none
+
+  ChaosKitScrollBar
+    id: listScroll
+    anchors.top: listPanel.top
+    anchors.right: listPanel.right
+    anchors.bottom: listPanel.bottom
+    margin: 3
+    step: 30
+    pixels-scroll: true
+
+  ChaosKitEmptyHint
+    id: emptyHint
+    anchors.top: listPanel.top
+    anchors.left: listPanel.left
+    anchors.right: listPanel.right
+    margin-top: 40
+    margin-left: 20
+    margin-right: 20
+    height: 60
+    text-wrap: true
+
+  ChaosKitLabelSecondary
+    id: skipLabel
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: messageLabel.top
+    margin-bottom: 4
+    height: 32
+    text-wrap: true
+    text-align: topLeft
+
+  ChaosKitCaption
+    id: messageLabel
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    height: 16
+    text-align: center

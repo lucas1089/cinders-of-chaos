@@ -10230,5 +10230,17 @@ return {
 			"Pontos de atlas insuficientes: conclua sítios novos para ganhar mais.",
 		["Node refunded."] = "Nó devolvido.",
 		["Every node refunded."] = "Todos os nós devolvidos.",
+		-- campaign gates, copies and waypoints (O965: campaign.lua, campaign_config.lua)
+		["The way is sealed: defeat %s to open it."] = "A passagem está selada: derrote %s para abri-la.",
+		["Every copy of %s is full (%d players each). Try again in a moment."] =
+			"Todas as cópias de %s estão cheias (%d jogadores cada). Tente de novo em instantes.",
+		["You enter %s (copy %d of %d)."] = "Você entra em %s (cópia %d de %d).",
+		["Waypoint unlocked: %s."] = "Ponto de passagem liberado: %s.",
+		["%s is defeated: the next act is open to you."] = "%s foi derrotado: o próximo ato está aberto para você.",
+		["You finished the campaign. Your other characters may start at any act from a city waypoint."] =
+			"Você terminou a campanha. Seus outros personagens podem começar em qualquer ato pelo ponto de passagem de uma cidade.",
+		["Stand on a city waypoint to travel."] = "Fique sobre o ponto de passagem de uma cidade para viajar.",
+		["You cannot travel during a fight."] = "Você não pode viajar durante uma luta.",
+		["That waypoint is not open to you."] = "Esse ponto de passagem não está aberto para você.",
 	},
 }

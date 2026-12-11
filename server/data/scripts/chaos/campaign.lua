@@ -1,0 +1,666 @@
+-- Campaign gates, copies and waypoints (O965, new map phase 1 part C): engine glue. Rules: campaign_core.lua; numbers
+-- and texts: campaign_config.lua; client: game_campaign (the waypoint window, extended opcode ChaosOpcodes.campaign = 131).
+-- server/README.md "Campaign gates, copies and waypoints (O965)".
+--
+-- Inert unless data/lib/chaos_campaign.lua (tools/install_world.py, from the world's <id>-campaign.json) exists and names
+-- the map of config.lua mapName: no event on a player, no item touched, no answer on the opcode. Today's live map has none.
+--
+--   startup   the gate portals (gate block 47110-47129, kind portal) lose their engine destination: this file moves the
+--             player, so a sealed one can refuse; each hole gate's landing tile below gets the gate's action id; the city
+--             portal room portals lose their destination and get action id 47130 (one zone each: the copy is chosen on
+--             the step); a waypoint stone (magic forcefield, action id 47131) beside each city temple
+--   step in   gate portal: through to the gate's destination when the act before is done, else back with the boss's name;
+--             hole landing reached from above: back up beside the hole when sealed; room portal: the act gate, then the
+--             copy of the party or the least full one with room, to its start; waypoint stone: the window opens
+--   watch     every watchMs the online players inside a zone's start area unlock its waypoint
+--   death     a zone boss (by name, a death event on every spawned monster of a boss name) that dies inside a copy marks
+--             the act for the damage map's players and their party members in the copy's boss room; the last act's boss
+--             also marks the campaign finished (the account skip)
+--   /campanha staff: players in every copy of every zone
+--
+-- Protocol (JSON {action, data}):
+--   client -> server  go {z = zone id}
+--   server -> client  list {city, skip, rows = [{z, n, a, lo, hi, s}]}   (n zone name, a act name, s 1 = open by the
+--                     account skip only)
+--                     msg {text, ok}
+-- Assumed engine API (TFS 1.4): Tile (getGround, getItems, getItemByType, hasFlag, getHouse), Item (getActionId,
+-- setActionId, setDestination of a teleport), Game.createItem, Game.getPlayers, MoveEvent stepin by aid, GlobalEvent
+-- startup / interval, CreatureEvent death / login / logout / extendedopcode, EventCallback onSpawn, TalkAction,
+-- Player:getParty / teleportTo / getAccountId, Party:getLeader / getMembers, Creature:getDamageMap,
+-- configManager.getString(configKeys.MAP_NAME). Lua 5.1 / LuaJIT and 5.3.
+
+if not Chaos then
+	dofile("data/scripts/chaos/chaos_constants.lua")
+end
+if not Chaos.t then
+	dofile("data/scripts/chaos/i18n_core.lua")
+end
+dofile("data/scripts/chaos/campaign_core.lua")
+
+local K = ChaosCampaignCore
+local cfg = dofile("data/scripts/chaos/campaign_config.lua")
+local OPCODE = ChaosOpcodes.campaign or cfg.opcode
+local ST = cfg.storage
+local M = cfg.messages
+
+ChaosCampaign = ChaosCampaign or {}
+local X = ChaosCampaign
+X.config = cfg
+X.portals = {} -- key(position) -> zone of a city portal room portal
+X.stones = {} -- {pos, city}
+X.accounts = X.accounts or {} -- account id -> {done, at}
+X.busy = X.busy or {}
+
+local function P(p)
+	return Position(p.x, p.y, p.z)
+end
+
+local function try(what, fn, ...)
+	local ok, err = pcall(fn, ...)
+	if not ok then
+		print("[ChaosCampaign] " .. what .. ": " .. tostring(err))
+	end
+	return ok, err
+end
+
+-- ---------------------------------------------------------------- the data
+local function mapName()
+	local ok, name = pcall(function()
+		return configManager.getString(configKeys.MAP_NAME)
+	end)
+	return ok and name or nil
+end
+
+-- (re)reads data/lib/chaos_campaign.lua; X.idx is nil (inert) unless it is for the running map
+function X.load()
+	X.idx = nil
+	if not cfg.enabled then
+		return nil
+	end
+	local f = io.open(cfg.dataFile, "r")
+	if not f then
+		return nil
+	end
+	f:close()
+	local ok, data = pcall(dofile, cfg.dataFile)
+	if not ok then
+		print("[ChaosCampaign] " .. cfg.dataFile .. ": " .. tostring(data))
+		return nil
+	end
+	if not K.forMap(data, mapName()) then
+		return nil
+	end
+	local idx, err = K.index(data, cfg)
+	if not idx then
+		print("[ChaosCampaign] " .. cfg.dataFile .. ": " .. tostring(err))
+		return nil
+	end
+	X.idx = idx
+	return idx
+end
+X.load()
+
+function X.active()
+	return cfg.enabled and X.idx ~= nil
+end
+
+-- ---------------------------------------------------------------- player state
+local function storage(player, off)
+	return math.max(0, tonumber(player:getStorageValue(ST.base + off)) or 0)
+end
+
+local function actMask(player)
+	return storage(player, ST.acts)
+end
+
+local function waypointValues(player)
+	local v = {}
+	for i = 0, ST.waypointKeys - 1 do
+		v[ST.waypoints + i] = storage(player, ST.waypoints + i)
+	end
+	return v
+end
+
+local function isUnlocked(player)
+	local values = waypointValues(player)
+	return function(zone)
+		return K.unlocked(cfg, values, zone)
+	end
+end
+
+-- has a character of this account killed the last act boss? (own storage, else the database, kept accountCacheSec)
+function X.accountDone(player)
+	if storage(player, ST.finished) >= 1 then
+		return true
+	end
+	local acc = player:getAccountId()
+	local c = X.accounts[acc]
+	local now = os.time()
+	if c and (c.done or now - c.at < cfg.accountCacheSec) then
+		return c.done
+	end
+	local rows = Chaos.select(string.format("SELECT 1 AS `d` FROM `player_storage` `s` INNER JOIN `players` `p` ON " ..
+		"`p`.`id` = `s`.`player_id` WHERE `p`.`account_id` = %d AND `s`.`key` = %d AND `s`.`value` >= 1 LIMIT 1",
+		tonumber(acc) or 0, ST.base + ST.finished), {{"d", "n"}})
+	local done = rows ~= nil and #rows > 0
+	X.accounts[acc] = {done = done, at = now}
+	return done
+end
+
+local function say(player, ok, text, ...)
+	local line = Chaos.t(player, text, ...)
+	player:sendTextMessage(ok and MESSAGE_EVENT_ADVANCE or MESSAGE_STATUS_SMALL, line)
+	return line
+end
+
+local function send(player, action, data)
+	Chaos.send(player, OPCODE, action, data or {})
+end
+
+function X.unlock(player, zone)
+	local off, bit = K.waypointSlot(cfg, zone)
+	local v = storage(player, off)
+	if K.hasBit(v, bit) then
+		return false
+	end
+	player:setStorageValue(ST.base + off, K.setBit(v, bit))
+	say(player, true, M.unlocked, zone.name)
+	return true
+end
+
+-- ---------------------------------------------------------------- copies
+local function positions()
+	local out = {}
+	for _, p in ipairs(Game.getPlayers() or {}) do
+		local pos = p:getPosition()
+		out[#out + 1] = {x = pos.x, y = pos.y, z = pos.z, id = p:getId()}
+	end
+	return out
+end
+
+local function partyOf(player)
+	local ok, party = pcall(function()
+		return player:getParty()
+	end)
+	if not ok or not party then
+		return nil, {}
+	end
+	local leader = party:getLeader()
+	local members = {}
+	for _, m in ipairs(party:getMembers() or {}) do
+		if m:getId() ~= player:getId() then
+			members[#members + 1] = m:getPosition()
+		end
+	end
+	if leader and leader:getId() ~= player:getId() then
+		return leader:getPosition(), members
+	end
+	return nil, members
+end
+
+-- the act gate, then the copy (party first, else least full with room); -> true, or false and the text shown
+function X.enter(player, zone, back)
+	local idx = X.idx
+	local ok, boss = K.actOpen(idx, zone.act, actMask(player), X.accountDone(player))
+	local refuse = function(text, ...)
+		local line = say(player, false, text, ...)
+		if back then
+			player:teleportTo(P(back), true)
+		end
+		player:getPosition():sendMagicEffect(cfg.effects.refuse)
+		return false, line
+	end
+	if not ok then
+		return refuse(M.sealed, boss or "?")
+	end
+	local leader, members = partyOf(player)
+	local cp = K.chooseCopy(zone, K.counts(zone, positions(), player:getId()), K.partyPrefer(zone, leader, members))
+	if not cp then
+		return refuse(M.full, zone.name, zone.copies[1].cap)
+	end
+	player:getPosition():sendMagicEffect(cfg.effects.go)
+	player:teleportTo(P(cp.start))
+	P(cp.start):sendMagicEffect(cfg.effects.go)
+	local line = say(player, true, M.travel, zone.name, cp.copy + 1, #zone.copies)
+	X.unlock(player, zone)
+	return true, line, cp
+end
+
+-- ---------------------------------------------------------------- the waypoint window
+function X.sendList(player, city)
+	local done = X.accountDone(player)
+	send(player, "list", {city = city and city.name or "", skip = done and 1 or nil,
+		rows = K.waypointRows(X.idx, isUnlocked(player), done)})
+end
+
+local function msg(player, ok, text, ...)
+	send(player, "msg", {ok = ok and true or false, text = Chaos.t(player, text, ...)})
+end
+
+function X.go(player, zoneId)
+	local stone = K.nearStone(X.stones, player:getPosition(), cfg.useRange)
+	if not stone then
+		return msg(player, false, M.notNear)
+	end
+	if Chaos.inCombat and Chaos.inCombat(player) then
+		return msg(player, false, M.inFight)
+	end
+	local zone, why, boss = K.canGo(X.idx, zoneId, isUnlocked(player), X.accountDone(player), actMask(player))
+	if not zone then
+		if why == "sealed" then
+			return msg(player, false, M.sealed, boss or "?")
+		end
+		return msg(player, false, M.closed)
+	end
+	local ok, line = X.enter(player, zone, nil)
+	send(player, "msg", {ok = ok and true or false, text = line})
+end
+
+-- ---------------------------------------------------------------- gates
+local function standable(pos)
+	local tile = Tile(P(pos))
+	if not tile or not tile:getGround() then
+		return false
+	end
+	for _, flag in ipairs({TILESTATE_BLOCKSOLID, TILESTATE_FLOORCHANGE, TILESTATE_TELEPORT}) do
+		if flag and tile:hasFlag(flag) then
+			return false
+		end
+	end
+	return true
+end
+
+function X.onGate(player, gate, position, fromPosition)
+	local kind = K.gateStep(gate, position, fromPosition)
+	if not kind then
+		return
+	end
+	local ok, boss = K.gatePass(X.idx, gate, actMask(player), X.accountDone(player))
+	if kind == "portal" then
+		if ok then
+			P(position):sendMagicEffect(cfg.effects.go)
+			player:teleportTo(P(gate.to))
+			P(gate.to):sendMagicEffect(cfg.effects.go)
+		else
+			player:teleportTo(fromPosition, true)
+			P(position):sendMagicEffect(cfg.effects.refuse)
+			say(player, false, M.sealed, boss)
+		end
+		return
+	end
+	if ok then
+		return
+	end
+	-- a sealed hole: back up beside it (else the start of the zone's first copy)
+	local dest
+	for _, s in ipairs(K.backSpots(gate, fromPosition)) do
+		if standable(s) then
+			dest = s
+			break
+		end
+	end
+	local zone = X.idx.zoneById[gate.zone]
+	dest = dest or (zone and zone.copies[1].start)
+	if dest then
+		player:teleportTo(P(dest))
+		P(dest):sendMagicEffect(cfg.effects.refuse)
+	end
+	say(player, false, M.sealed, boss)
+end
+
+-- ---------------------------------------------------------------- startup: the map's items
+local function teleportOn(tile, aid)
+	local item
+	pcall(function()
+		item = ITEM_TYPE_TELEPORT and tile:getItemByType(ITEM_TYPE_TELEPORT) or nil
+	end)
+	if item then
+		return item
+	end
+	for _, it in ipairs(tile:getItems() or {}) do
+		if (aid and it:getActionId() == aid) or (it.isTeleport and it:isTeleport()) then
+			return it
+		end
+	end
+	return nil
+end
+
+local function takeOver(pos, aid)
+	local tile = Tile(P(pos))
+	if not tile then
+		return false
+	end
+	local item = teleportOn(tile, aid)
+	if not item then
+		return false
+	end
+	if item.setDestination then
+		pcall(item.setDestination, item, Position(0, 0, 0)) -- no tile there: the engine teleport does nothing
+	end
+	item:setActionId(aid)
+	return true
+end
+
+local function stoneFree(pos)
+	local tile = Tile(P(pos))
+	if not tile or not tile:getGround() then
+		return false
+	end
+	if tile.getHouse and tile:getHouse() then
+		return false
+	end
+	if #(tile:getItems() or {}) > 0 then
+		return false
+	end
+	return standable(pos)
+end
+
+local function placeStone(city)
+	local spot = city.waypoint
+	if not spot and city.temple then
+		for _, s in ipairs(K.stoneSpots(city.temple, cfg.stone.minRange, cfg.stone.maxRange)) do
+			local tile = Tile(P(s))
+			local old = tile and teleportOn(tile, cfg.aid.waypoint)
+			if old and old:getActionId() == cfg.aid.waypoint then
+				spot = s -- made before (a reload): kept
+				break
+			end
+			if stoneFree(s) then
+				spot = s
+				break
+			end
+		end
+	end
+	if not spot then
+		return false
+	end
+	local tile = Tile(P(spot))
+	local item = tile and teleportOn(tile, cfg.aid.waypoint)
+	if not (item and item:getActionId() == cfg.aid.waypoint) then
+		item = Game.createItem(cfg.items.waypoint, 1, P(spot))
+		if not item then
+			return false
+		end
+		item:setActionId(cfg.aid.waypoint)
+	end
+	X.stones[#X.stones + 1] = {pos = spot, city = city}
+	return true
+end
+
+function X.setup()
+	X.portals, X.stones = {}, {}
+	if not X.active() then
+		return false
+	end
+	local idx, n = X.idx, {gates = 0, portals = 0, stones = 0}
+	for _, g in ipairs(idx.gates) do
+		if g.kind == "portal" then
+			if takeOver(g.at, g.aid) then
+				n.gates = n.gates + 1
+			else
+				print("[ChaosCampaign] gate " .. tostring(g.id) .. ": no portal at " .. K.key(g.at))
+			end
+		else
+			local tile = Tile(P(g.to))
+			local ground = tile and tile:getGround()
+			if ground then
+				ground:setActionId(g.aid)
+				n.gates = n.gates + 1
+			else
+				print("[ChaosCampaign] gate " .. tostring(g.id) .. ": no landing tile at " .. K.key(g.to))
+			end
+		end
+	end
+	for _, city in ipairs(idx.cities) do
+		for _, tp in ipairs(city.portals) do
+			if takeOver(tp.at, cfg.aid.portal) then
+				X.portals[K.key(tp.at)] = tp.zone
+				n.portals = n.portals + 1
+			end
+		end
+		if placeStone(city) then
+			n.stones = n.stones + 1
+		else
+			print("[ChaosCampaign] " .. city.id .. ": no free tile for the waypoint stone")
+		end
+	end
+	print(string.format("[ChaosCampaign] %s: %d acts, %d zones, %d gates, %d room portals, %d waypoint stones", tostring(idx.world),
+		#idx.acts, #idx.zones, n.gates, n.portals, n.stones))
+	return n
+end
+
+local startup = GlobalEvent("ChaosCampaignStartup")
+function startup.onStartup()
+	if X.load() then
+		try("setup", X.setup)
+	end
+	return true
+end
+startup:type("startup")
+startup:register()
+
+-- ---------------------------------------------------------------- steps
+local function onStep(creature, item, position, fromPosition)
+	local player = creature and creature:getPlayer()
+	if not player or not X.active() then
+		return true
+	end
+	local aid = item and item:getActionId() or 0
+	if aid == cfg.aid.waypoint then
+		local stone = K.nearStone(X.stones, position, 0)
+		try("stone", X.sendList, player, stone and stone.city)
+		return true
+	end
+	if aid == cfg.aid.portal then
+		local zone = X.portals[K.key(K.pos(position))]
+		if zone then
+			try("portal", X.enter, player, zone, fromPosition)
+		else
+			player:teleportTo(fromPosition, true)
+		end
+		return true
+	end
+	local gate = X.idx.gateByAid[aid]
+	if gate then
+		try("gate", X.onGate, player, gate, K.pos(position), fromPosition)
+	end
+	return true
+end
+X.onStep = onStep
+
+local step = MoveEvent()
+step:type("stepin")
+step.onStepIn = onStep
+do
+	local aids = {cfg.aid.portal, cfg.aid.waypoint}
+	for a = cfg.gateBlock[1], cfg.gateBlock[2] do
+		aids[#aids + 1] = a
+	end
+	step:aid((table.unpack or unpack)(aids))
+end
+step:register()
+
+-- ---------------------------------------------------------------- the start areas
+function X.watch()
+	if not X.active() then
+		return
+	end
+	for _, player in ipairs(Game.getPlayers() or {}) do
+		local zone = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
+		if zone then
+			X.unlock(player, zone)
+		end
+	end
+end
+
+local watch = GlobalEvent("ChaosCampaignWatch")
+function watch.onThink()
+	try("watch", X.watch)
+	return true
+end
+watch:interval(cfg.watchMs)
+watch:register()
+
+-- ---------------------------------------------------------------- bosses
+local function credited(creature, killer, mostDamage, rec)
+	local out, seen = {}, {}
+	local function add(c)
+		if not c then
+			return
+		end
+		local p = c.getPlayer and c:getPlayer()
+		if not p and c.getMaster then
+			local m = c:getMaster()
+			p = m and m.getPlayer and m:getPlayer() or nil
+		end
+		if p and not seen[p:getId()] then
+			seen[p:getId()] = true
+			out[#out + 1] = p
+		end
+	end
+	local ok, map = pcall(function()
+		return creature:getDamageMap()
+	end)
+	for id in pairs(ok and type(map) == "table" and map or {}) do
+		add(Creature(id))
+	end
+	add(killer)
+	add(mostDamage)
+	-- every party member of theirs inside the copy's boss room
+	local base = {}
+	for _, p in ipairs(out) do
+		base[#base + 1] = p
+	end
+	for _, p in ipairs(base) do
+		local okP, party = pcall(function()
+			return p:getParty()
+		end)
+		if okP and party then
+			local all = {party:getLeader()}
+			for _, m in ipairs(party:getMembers() or {}) do
+				all[#all + 1] = m
+			end
+			for _, m in ipairs(all) do
+				if m and not seen[m:getId()] and K.inBossRoom(rec.zone, rec.copy, m:getPosition(), cfg.roomMargin) then
+					seen[m:getId()] = true
+					out[#out + 1] = m
+				end
+			end
+		end
+	end
+	return out
+end
+
+function X.onBossDeath(creature, killer, mostDamage)
+	if not X.active() then
+		return nil
+	end
+	local rec = K.bossKill(X.idx, creature:getName(), creature:getPosition())
+	if not (rec and rec.isAct) then
+		return nil
+	end
+	local list = credited(creature, killer, mostDamage, rec)
+	for _, p in ipairs(list) do
+		local mask = actMask(p)
+		if not K.hasBit(mask, rec.act.index - 1) then
+			p:setStorageValue(ST.base + ST.acts, K.setBit(mask, rec.act.index - 1))
+			say(p, true, M.actDone, rec.zone.boss.name)
+		end
+		if rec.isLast and storage(p, ST.finished) < 1 then
+			p:setStorageValue(ST.base + ST.finished, 1)
+			X.accounts[p:getAccountId()] = {done = true, at = os.time()}
+			say(p, true, M.finished)
+		end
+	end
+	return list
+end
+
+local death = CreatureEvent("ChaosCampaignBossDeath")
+function death.onDeath(creature, corpse, killer, mostDamageKiller)
+	try("boss death", X.onBossDeath, creature, killer, mostDamageKiller)
+	return true
+end
+death:register()
+
+local spawn = EventCallback
+spawn.onSpawn = function(self, position)
+	if X.active() and not self:getMaster() and X.idx.bossNames[(self:getName() or ""):lower()] then
+		self:registerEvent("ChaosCampaignBossDeath")
+	end
+	return true
+end
+spawn:register()
+
+-- ---------------------------------------------------------------- staff
+function X.report()
+	local pos = positions()
+	local counts = {}
+	for _, zone in ipairs(X.idx.zones) do
+		counts[zone.id] = K.counts(zone, pos)
+	end
+	return K.report(X.idx, counts)
+end
+
+local talk = TalkAction("/campanha")
+function talk.onSay(player, words, param)
+	if player:getGroup():getId() < cfg.staffGroup then
+		return true
+	end
+	if not X.active() then
+		player:sendTextMessage(MESSAGE_INFO_DESCR, M.off)
+		return false
+	end
+	player:sendTextMessage(MESSAGE_INFO_DESCR, string.format("Campaign %s: players in each zone copy", tostring(X.idx.world)))
+	for _, line in ipairs(X.report()) do
+		player:sendTextMessage(MESSAGE_INFO_DESCR, line)
+	end
+	return false
+end
+talk:separator(" ")
+talk:register()
+
+-- ---------------------------------------------------------------- protocol, login, logout
+local ext = CreatureEvent("ChaosCampaignExtended")
+function ext.onExtendedOpcode(player, opcode, buffer)
+	if opcode ~= OPCODE then
+		return
+	end
+	local m = Chaos.decode(buffer) -- read before the inert check: the opcode fuzz test sees which opcode this answers
+	if not m or not X.active() then
+		return
+	end
+	if Chaos.limited and Chaos.limited(player, "campaign." .. tostring(m.action), 500) then
+		return
+	end
+	local guid = player:getGuid()
+	if X.busy[guid] then
+		return msg(player, false, M.busy)
+	end
+	X.busy[guid] = true
+	local d = type(m.data) == "table" and m.data or {}
+	if m.action == "go" then
+		try("go", X.go, player, d.z)
+	end
+	X.busy[guid] = nil
+end
+ext:type("extendedopcode")
+ext:register()
+
+local login = CreatureEvent("ChaosCampaignLogin")
+function login.onLogin(player)
+	if X.active() then
+		player:registerEvent("ChaosCampaignExtended")
+		player:registerEvent("ChaosCampaignLogout")
+	end
+	return true
+end
+login:type("login")
+login:register()
+
+local logout = CreatureEvent("ChaosCampaignLogout")
+function logout.onLogout(player)
+	X.busy[player:getGuid()] = nil
+	return true
+end
+logout:type("logout")
+logout:register()

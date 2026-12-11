@@ -8731,5 +8731,12 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Automatic (share of the screen)"] = "Automático (% da tela)",
   ["Fixed size"] = "Fixo",
   ["Automatic: the bigger windows (lists, logs, the market, the shop, the help) open as a share of\nthe game screen, never smaller than their normal size and at most half again as big; the lists\nshow more rows. Text and icons keep their size (that is the interface scale). Fixed: every\nwindow opens at its normal size."] = "Automático: as janelas maiores (listas, registros, o mercado, a loja, a ajuda) abrem como uma parte\nda tela do jogo, nunca menores que o tamanho normal e no máximo uma vez e meia maiores; as listas\nmostram mais linhas. Textos e ícones mantêm o tamanho (isso é a escala da interface). Fixo: toda\njanela abre no tamanho normal.",
+  -- campaign waypoints (O965, game_campaign)
+  ["Waypoints"] = "Pontos de passagem",
+  ["Waypoints of %s"] = "Pontos de passagem de %s",
+  ["Travel"] = "Viajar",
+  ["Your account finished the campaign: every act start is open."] = "Sua conta terminou a campanha: o início de todo ato está aberto.",
+  ["No waypoint is open yet. Walk into the start area of a zone to open its waypoint."] = "Nenhum ponto de passagem aberto ainda. Entre na área inicial de uma zona para abrir o ponto dela.",
+  ["Open to this character because your account finished the campaign"] = "Aberto a este personagem porque sua conta terminou a campanha",
 }
 return ChaosLocaleStrings['pt-BR']

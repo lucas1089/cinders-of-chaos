@@ -8,7 +8,8 @@ usage: python3 -I server/tools/install_world.py SERVER_DIR --world DIR [--dry-ru
 
 SERVER_DIR is the server folder (config.lua and data/). DIR is the output folder of world_gen.py: <id>.otbm,
 <id>-spawn.xml, <id>-house.xml, <id>.json (the manifest), and when the world has them the NPC files (npc/*.xml,
-npc/scripts/*.lua) and the quest script (scripts/chaos_world/*.lua).
+npc/scripts/*.lua), the quest script (scripts/chaos_world/*.lua) and the campaign data <id>-campaign.json of a campaign
+world (tools/world_campaign.py, O962).
 
 What it does, in order (nothing is written before every check passed):
   1. checks, each a refusal: one manifest (schema chaos-world/...) with a plain id and the three files of that id; no QA
@@ -21,8 +22,12 @@ What it does, in order (nothing is written before every check passed):
      (a generated world has no excuse). Without an items.otb in the server the audits of the manifest stand in (the
      ones world_gen.py ran with its own item table; a world written with --no-audit is then refused) and a WARNING says
      so. The id may not be the name of a map this tool did not install (the base map is never overwritten).
-  2. copies: data/world/<id>.otbm, <id>-spawn.xml, <id>-house.xml, <id>.json; data/npc/*.xml, data/npc/scripts/*.lua;
-     data/scripts/chaos_world/*.lua. A file already there with the same bytes is left alone; one with other bytes is
+  2. copies: data/world/<id>.otbm, <id>-spawn.xml, <id>-house.xml, <id>.json, <id>-campaign.json (a campaign world);
+     data/npc/*.xml, data/npc/scripts/*.lua; data/scripts/chaos_world/*.lua. A campaign world also gets
+     data/lib/chaos_campaign.lua: the campaign data as a Lua table for the server's campaign.lua (O965: act gates, zone
+     copies, waypoints; it is inert while config.lua mapName is another map). A world without campaign data removes an
+     earlier data/lib/chaos_campaign.lua (backed up first). A campaign file that does not hold acts, zones with copies and
+     gates of the gate block 47110-47129 is a refusal. A file already there with the same bytes is left alone; one with other bytes is
      moved to the backup first. Each copy goes through <file>.tmp and os.replace, then its sha256 is compared with the
      source.
   3. config.lua: mapName = "<id>" (the line is changed in place; config.lua goes to the backup first). The engine reads
@@ -62,6 +67,9 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'map'))
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'ci'))
 
 MARKER = 'chaos_world.json'
+CAMPAIGN_LUA = os.path.join('data', 'lib', 'chaos_campaign.lua')
+CAMPAIGN_SCHEMA = 'chaos-campaign/'
+GATE_BLOCK = (47110, 47129)
 MARKER_SCHEMA = 'chaos-world-install/1'
 BACKUP_DIR = 'world-backups'
 PLAIN_ID = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]*')
@@ -109,6 +117,14 @@ def find_world(world_dir):
             raise WorldError('%s: %s is missing' % (world_dir, name))
         paths[key] = p
     copies = [(paths[k], os.path.join('data', 'world', files[k])) for k in ('otbm', 'spawn', 'house', 'manifest')]
+    campaign, campaign_error = None, None
+    cpath = os.path.join(world_dir, wid + '-campaign.json')
+    if os.path.isfile(cpath):
+        try:
+            campaign = json.load(open(cpath, encoding='utf-8'))
+        except (OSError, ValueError) as e:
+            campaign_error = '%s does not parse: %s' % (os.path.basename(cpath), e)
+        copies.append((cpath, os.path.join('data', 'world', wid + '-campaign.json')))
     for sub, dest, ext in (('npc', ('data', 'npc'), '.xml'), (os.path.join('npc', 'scripts'), ('data', 'npc', 'scripts'), '.lua'),
                            (os.path.join('scripts', 'chaos_world'), ('data', 'scripts', 'chaos_world'), '.lua')):
         folder = os.path.join(world_dir, sub)
@@ -117,7 +133,138 @@ def find_world(world_dir):
                 p = os.path.join(folder, name)
                 if os.path.isfile(p) and name.endswith(ext):
                     copies.append((p, os.path.join(*dest, name)))
-    return dict(id=wid, manifest=man, files=paths, copies=copies)
+    return dict(id=wid, manifest=man, files=paths, copies=copies, campaign=campaign, campaign_error=campaign_error)
+
+
+# ------------------------------------------------------------------------------------------------ campaign data (O965)
+def check_campaign(world):
+    """refusals of a campaign file: what the server's campaign_core.lua K.index needs"""
+    if world.get('campaign_error'):
+        return [world['campaign_error']]
+    c = world.get('campaign')
+    if c is None:
+        return []
+    out = []
+    if not isinstance(c, dict) or not str(c.get('schema', '')).startswith(CAMPAIGN_SCHEMA):
+        return ['%s-campaign.json: no %s... schema' % (world['id'], CAMPAIGN_SCHEMA)]
+    if c.get('id') != world['id']:
+        out.append('%s-campaign.json names the world %r' % (world['id'], c.get('id')))
+    acts = c.get('acts') if isinstance(c.get('acts'), list) else []
+    zones = c.get('zones') if isinstance(c.get('zones'), list) else []
+    if not acts or not zones:
+        return out + ['%s-campaign.json: no acts or no zones' % world['id']]
+    if len(acts) > 30:
+        out.append('campaign: %d acts, at most 30 (one storage bit each)' % len(acts))
+    if len(zones) > 90:
+        out.append('campaign: %d zones, at most 90 (one waypoint bit each)' % len(zones))
+    act_ids = [a.get('id') for a in acts if isinstance(a, dict)]
+    if len(set(act_ids)) != len(acts):
+        out.append('campaign: an act without id or an act id twice')
+    seen = set()
+    for z in zones:
+        zid = z.get('id') if isinstance(z, dict) else None
+        if not zid or zid in seen:
+            out.append('campaign: a zone without id or the zone id %r twice' % zid)
+            continue
+        seen.add(zid)
+        if z.get('act') not in act_ids:
+            out.append('campaign: zone %s names the unknown act %r' % (zid, z.get('act')))
+        cps = z.get('copies') if isinstance(z.get('copies'), list) else []
+        if not cps:
+            out.append('campaign: zone %s has no copy' % zid)
+        for cp in cps:
+            if not (isinstance(cp, dict) and isinstance(cp.get('box'), list) and len(cp['box']) == 4
+                    and isinstance(cp.get('start'), list) and len(cp['start']) == 3):
+                out.append('campaign: zone %s has a copy without box or start' % zid)
+                break
+    aids = set()
+    for g in c.get('gates') or []:
+        aid = g.get('aid') if isinstance(g, dict) else None
+        if not isinstance(aid, int) or not GATE_BLOCK[0] <= aid <= GATE_BLOCK[1] or aid in aids:
+            out.append('campaign: gate %r action id %r outside %d-%d or twice' % (
+                g.get('id') if isinstance(g, dict) else g, aid, GATE_BLOCK[0], GATE_BLOCK[1]))
+        else:
+            aids.add(aid)
+        if isinstance(g, dict) and g.get('from_act') not in act_ids:
+            out.append('campaign: gate %r after the unknown act %r' % (g.get('id'), g.get('from_act')))
+    return out
+
+
+def _pick(d, keys):
+    return {k: d[k] for k in keys if isinstance(d, dict) and d.get(k) is not None}
+
+
+def campaign_table(c):
+    """the part of <id>-campaign.json the server reads (campaign_core.lua), in a fixed shape"""
+    zones = []
+    for z in c['zones']:
+        rec = _pick(z, ('id', 'name', 'act', 'hub', 'level', 'start', 'floors'))
+        if isinstance(z.get('boss'), dict):
+            rec['boss'] = _pick(z['boss'], ('name', 'room', 'at'))
+        rec['copies'] = [_pick(cp, ('copy', 'area', 'dx', 'dy', 'box', 'start', 'cap')) for cp in z['copies']]
+        zones.append(rec)
+    cities = []
+    for ci in c.get('cities') or []:
+        rec = _pick(ci, ('id', 'name', 'act', 'cont', 'temple', 'serves', 'waypoint'))
+        rec['tp_portals'] = [_pick(t, ('at', 'target', 'kind')) for t in ci.get('tp_portals') or []]
+        cities.append(rec)
+    return dict(schema=c.get('schema'), world=c.get('id'), name=c.get('name'), seed=c.get('seed'),
+                gate_block=c.get('gate_block') or list(GATE_BLOCK),
+                acts=[_pick(a, ('id', 'name', 'cont', 'city', 'zones')) for a in c['acts']], zones=zones,
+                gates=[_pick(g, ('id', 'aid', 'kind', 'at', 'to', 'boss', 'from_act', 'to_act', 'zone', 'next_zone'))
+                       for g in c.get('gates') or []], cities=cities)
+
+
+LUA_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*$')
+LUA_WORDS = {'and', 'break', 'do', 'else', 'elseif', 'end', 'false', 'for', 'function', 'goto', 'if', 'in', 'local',
+             'nil', 'not', 'or', 'repeat', 'return', 'then', 'true', 'until', 'while'}
+
+
+def lua_str(s):
+    out = []
+    for ch in s:
+        o = ord(ch)
+        if ch == '\\':
+            out.append('\\\\')
+        elif ch == '"':
+            out.append('\\"')
+        elif o < 32 or o == 127:
+            out.append('\\%03d' % o)
+        else:
+            out.append(ch)
+    return '"' + ''.join(out) + '"'
+
+
+def lua_value(v, indent=''):
+    if isinstance(v, bool):
+        return 'true' if v else 'false'
+    if isinstance(v, int):
+        return str(v)
+    if isinstance(v, float):
+        return repr(int(v)) if v == int(v) else repr(v)
+    if isinstance(v, str):
+        return lua_str(v)
+    if isinstance(v, (list, tuple)):
+        if all(not isinstance(x, (dict, list, tuple)) for x in v):
+            return '{' + ', '.join(lua_value(x) for x in v) + '}'
+        inner = indent + '\t'
+        return '{\n' + ''.join(inner + lua_value(x, inner) + ',\n' for x in v) + indent + '}'
+    if isinstance(v, dict):
+        inner = indent + '\t'
+        parts = []
+        for k in sorted(v):
+            if v[k] is None:
+                continue
+            key = k if LUA_NAME.match(k) and k not in LUA_WORDS else '[%s]' % lua_str(k)
+            parts.append('%s%s = %s,\n' % (inner, key, lua_value(v[k], inner)))
+        return '{\n' + ''.join(parts) + indent + '}'
+    raise WorldError('campaign: a value of type %s cannot be written to Lua' % type(v).__name__)
+
+
+def campaign_lua(c):
+    return ('-- Generated by server/tools/install_world.py from data/world/%s-campaign.json (O962, O965); do not edit.\n'
+            '-- Read by data/scripts/chaos/campaign.lua: inert while config.lua mapName is not "%s".\n'
+            'return %s\n' % (c.get('id'), c.get('id'), lua_value(campaign_table(c))))
 
 
 # ------------------------------------------------------------------------------------------------ checks
@@ -283,7 +430,7 @@ def install(server, world_dir, dry=False, log=print, stamp=None):
     if cur == wid and not ours:
         return 1, ['REFUSED %s is the name of the installed map, which this tool did not install: the base map is never '
                    'overwritten (give the world another id)' % wid]
-    refusals = check_manifest(world['manifest'])
+    refusals = check_manifest(world['manifest']) + check_campaign(world)
     more, keys = check_map(world)
     refusals += more
     for name, n, box in grid_overlap(keys):
@@ -324,6 +471,9 @@ def install(server, world_dir, dry=False, log=print, stamp=None):
         prev = None
     new_text = set_map_name(text, wid)
     new_marker = marker_text(world, prev, digest[world['files']['otbm']])
+    lua_path = os.path.join(server, CAMPAIGN_LUA)
+    old_lua = open(lua_path, encoding='utf-8').read() if os.path.isfile(lua_path) else None
+    new_lua = campaign_lua(world['campaign']) if world.get('campaign') is not None else None
     mpath = os.path.join(server, 'data', 'world', MARKER)
     old_marker = open(mpath, encoding='utf-8').read() if os.path.isfile(mpath) else None
     todo = [p for p in plan if p[0] != 'same']
@@ -333,7 +483,10 @@ def install(server, world_dir, dry=False, log=print, stamp=None):
         lines.append('%s config.lua mapName "%s" -> "%s"' % ('would set' if dry else 'set', cur, wid))
     if new_marker != old_marker:
         lines.append('%s data/world/%s' % ('would write' if dry else 'write', MARKER))
-    if not todo and new_text == text and new_marker == old_marker:
+    if new_lua != old_lua:
+        lines.append('%s %s' % (('would write' if dry else 'write') if new_lua is not None else
+                                ('would remove' if dry else 'remove'), CAMPAIGN_LUA.replace(os.sep, '/')))
+    if not todo and new_text == text and new_marker == old_marker and new_lua == old_lua:
         return 0, lines + ['world %s is installed already: nothing to do' % wid] + ['WARNING: ' + w for w in warns]
     if dry:
         return 0, lines + ['dry run: nothing written'] + ['WARNING: ' + w for w in warns]
@@ -355,11 +508,22 @@ def install(server, world_dir, dry=False, log=print, stamp=None):
             with open(mpath + '.tmp', 'w', encoding='utf-8') as f:
                 f.write(new_marker)
             os.replace(mpath + '.tmp', mpath)
+        if new_lua != old_lua:
+            if old_lua is not None:
+                backed.append(backup(server, stamp, CAMPAIGN_LUA))
+            if new_lua is None:
+                os.remove(lua_path)
+            else:
+                os.makedirs(os.path.dirname(lua_path), exist_ok=True)
+                with open(lua_path + '.tmp', 'w', encoding='utf-8') as f:
+                    f.write(new_lua)
+                os.replace(lua_path + '.tmp', lua_path)
     except (OSError, WorldError) as e:
         return 1, lines + ['FAILED %s' % e]
     if backed:
         lines.append('backup=%s' % os.path.join(server, BACKUP_DIR, stamp))
-    lines.append('world %s installed (map %s, %d file(s) written); restart the server' % (wid, wid, len(todo)))
+    lines.append('world %s installed (map %s, %d file(s) written%s); restart the server' % (
+        wid, wid, len(todo), ', campaign data for the server' if new_lua is not None else ''))
     return 0, lines + ['WARNING: ' + w for w in warns]
 
 

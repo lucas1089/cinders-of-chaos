@@ -18,7 +18,7 @@ local STAFF = {
 	["/achievements"] = "achievements.lua", ["/spellrank"] = "spell_ranks.lua", ["/spellseal"] = "spell_awakening.lua", ["/testkit"] = "admin/testkit.lua", ["/areagen"] = "areagen.lua",
 	["/arena"] = "arena.lua", ["/ascendset"] = "ascension_quest.lua", ["/atlas"] = "atlas.lua",
 	["/bg"] = "battleground.lua", ["/blessing"] = "blessings.lua", ["/botcheck"] = "botdet.lua", ["/botreview"] = "botreview.lua", ["/cursedchest"] = "cursedchest.lua",
-	["/candlemarks"] = "candlemarks.lua", ["/charm"] = "charms.lua", ["/chronicle"] = "chronicle.lua",
+	["/campanha"] = "campaign.lua", ["/candlemarks"] = "candlemarks.lua", ["/charm"] = "charms.lua", ["/chronicle"] = "chronicle.lua",
 	["/classunlock"] = "class_unlocks.lua", ["/community"] = "community.lua", ["/conquest"] = "conquest.lua",
 	["/cosmetic"] = "cosmetics.lua", ["/creatorcodes"] = "creator_codes.lua", ["/daily"] = "daily.lua",
 	["/challenge"] = "weekly_challenge.lua", ["/weeklyclass"] = "weekly_class.lua", ["/buildtrends"] = "build_trends.lua", ["/descent"] = "descent.lua", ["/exclusive"] = "exclusives.lua", ["/faction"] = "factions.lua",
