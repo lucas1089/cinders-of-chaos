@@ -44099,6 +44099,7 @@ files. The names are the campaign data's, so `world_campaign.py` spawns each in 
   keep theirs. `campaign_bosses_config.lua` keeps the stand-in `look` (the config is the pair 119 truth). Test
   `install_campaign_boss_art_test.py`; check_content.py holds the map (no player look, no other wearer, idle rows of look_idle.csv).
   The act bosses are in no hunt pool, so the pool audits do not read the map.
+- **Pair.** Pair 120 is on windows-assets (862220df, 2026-12-11) and `PAIR_ASSETS` is 120 (client/MANIFEST.md "Pair 120").
 - **Not in the bounty pool or the bestiary**: neither system needs every boss, and the pool counts stay.
 - **Families and voices.** Hand rows of `monster_families.csv`; English voice lines with their pt-BR rows in `monster_voices_pt.tsv`.
 - **Tests.** `tests/campaign_bosses_test.lua` (config against `campaign_world.json` and the files, a profile each, the solo kill

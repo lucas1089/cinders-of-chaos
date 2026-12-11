@@ -256,8 +256,8 @@ PAIR_CAMPAIGN_BOSSES = 120   # pair 119 plus the seven act bosses of the campaig
                     # client/tools/sprites/gen_campaign_bosses.py build on pair 119): outfits 3766-3772, the Carniçal, Grael, Velkara,
                     # Ithrael, Malchior, Thraxas and Caelith wear them only from this pair (data/monster/monster_campaign_looks.csv,
                     # install_campaign_boss_art.py, step `campaignbossart`).
-PAIR_ASSETS = 119
-PAIR_ASSETS_DAT_MD5 = '2e68acf95b7b3810d7226dfad335b11e'
+PAIR_ASSETS = 120
+PAIR_ASSETS_DAT_MD5 = 'aeb6c2972b514d0f44e22f0e0e3315d2'
 
 
 def parse(text):

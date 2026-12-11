@@ -10086,10 +10086,20 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Server.** Gate `client_pair.PAIR_SPELLCRAFT3` = 106, `data/lib/chaos_spellcraft3_fx.lua`: server/README.md
   "Spellcraft effects (O896)".
 
-## Pair 120 (O966; 2026-12-11, built here for checks only; not on windows-assets; `PAIR_ASSETS` stays 119)
-- **md5** of the local build: dat aeb6c2972b514d0f44e22f0e0e3315d2, spr ad5f35edb6b139e51624d71ba0a37a4e. Built from pair 119
+## Pair 120 (O966; 2026-12-11, built here; `PAIR_ASSETS` 120; windows-assets 862220df (owner 2026-12-11 "Sim, os três"))
+- **md5**: dat aeb6c2972b514d0f44e22f0e0e3315d2, spr ad5f35edb6b139e51624d71ba0a37a4e (spr 1,721,056,571 bytes). Built from pair 119
   slim (dat 2e68acf95b7b3810d7226dfad335b11e): 2665 records appended (1828799 -> 1831464), every old thing unchanged; `live` 0
-  problems. The built pair was deleted after the checks; a new build gives the same bytes.
+  problems. A second build gave the same bytes.
+- **Archive**: the pair 119 recipe (`tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-11 00:00:00Z' --format=gnu | xz -9 -T2`,
+  `split -b 99614720 -d -a 2`): 212,870,092 bytes, sha256 363f701fb42109a737a6901574f2fa4d5292ef7e450e85c9a05c076210899592; parts 00
+  c33a80e8bf3a6d857af08c66df99e1991c2d65d749fc04d930e56e319f5bb092, 01 838a6f4ad416422c5232efbacda7bc5c945ab8240de443a144f4bae144d78bb6,
+  02 (13,640,652 bytes) 53f73f94e395c5fa3835da44b08d54a1da3b3880ed762392761a82e575ddfa77; they unpack to the md5s above.
+  windows-assets commit 862220df (parent fd8ad4a2): the three parts and `SHA256SUMS.parts` only.
+- **Pair tables** regenerated on it (outfit anchors, info lifts, wing and head centres, foot marks: rows 3766-3772 added);
+  `check_content.py` PAIR_NAME 'pair 120', PAIR_OUTFITS 3772; `audit_idle_looks.py --write-idle` on it (3768-3770 and 3772 have 3
+  distinct idle frames: the code idle breathes 0, 1, 2, 1 px; 23 older rows count fewer distinct frames since the slim pair merged
+  duplicate records). Every step of the live-pair job run here on it.
+- **Not seen in a client yet.** Owner steps: a client package (encrypted pair), Gravar 120, server update (step `campaignbossart`).
 - **What it holds**: pair 119 + the seven act bosses of the campaign by `client/tools/sprites/gen_campaign_bosses.py`, in act
   order: 3766 O Carniçal do Poço, 3767 Grael, 3768 Velkara, 3769 Ithrael, 3770 Malchior, 3771 Thraxas, 3772 Caelith. 4x4, four
   directions, idle 4 of 300 ms and walk 8 of 100 ms, hard alpha, the O585 standing point.
@@ -10112,8 +10122,8 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Build**: `python3 -I client/tools/sprites/gen_campaign_bosses.py build P119/Tibia.dat P119/Tibia.spr OUT` (pair 119 slim only:
   3,765 outfits and its dat md5), then `live OUT/Tibia.dat OUT/Tibia.spr`. `preview OUT.mp4 --dat D --spr S`: before (the
   stand-in) and after, four directions, idle then walk, then a scene on a stone floor beside player outfits (never committed).
-  Then windows-assets, `PAIR_ASSETS` 120, `audit_idle_looks.py --write-idle` (look_idle.csv has hand rows 3766-3772), the pair
-  tables, a client package (encrypted pair).
+  Done since: windows-assets, `PAIR_ASSETS` 120, `audit_idle_looks.py --write-idle`, the pair tables; left: a client package
+  (encrypted pair).
 - **Server**: gate `client_pair.PAIR_CAMPAIGN_BOSSES` = 120, step `campaignbossart`, server/README.md "Act bosses of the campaign
   (O966)".
 - **Test** `gen_campaign_bosses_test.py` (the committed table, sums, words, pictures, boss files and map, the lean band, each rule
