@@ -208,7 +208,9 @@ try:
                  gates=[dict(id='g1', aid=47110, kind='portal', at=[OX + 4, OY + 4, Z], to=[OX + 6, OY + 6, Z], boss='The Rot King',
                              from_act='a1', to_act='a2')],
                  cities=[dict(id='hold', name='Hold', act='a1', temple=[OX + 1, OY + 1, Z],
-                              tp_portals=[dict(at=[OX + 3, OY + 1, Z], target='z1', kind='zone')])])
+                              tp_portals=[dict(at=[OX + 3, OY + 1, Z], target='z1', kind='zone')])],
+                 npcs=[dict(kind='gambler', npc='Mordecai Ashwager', name='Mordecai Ashwager', at=[OX + 2, OY + 3, Z],
+                            city='hold', acts=['a1'])])
         c.update(over)
         return c
 
@@ -234,7 +236,9 @@ try:
         if shutil.which(lj):
             probe = ('local t = dofile(arg[1]); assert(t.world == "new_world"); assert(#t.zones == 2); '
                      'assert(t.zones[1].copies[1].cap == 50); assert(t.gates[1].aid == 47110); '
-                     'assert(t.acts[2].name == \'Act "Two"\'); assert(t.cities[1].tp_portals[1].target == "z1"); print("ok")')
+                     'assert(t.acts[2].name == \'Act "Two"\'); assert(t.cities[1].tp_portals[1].target == "z1"); '
+                     'assert(t.npcs[1].npc == "Mordecai Ashwager" and t.npcs[1].at[3] == %d and t.npcs[1].acts == nil); '
+                     'print("ok")' % Z)
             pf = os.path.join(tmp, 'probe.lua')
             open(pf, 'w').write(probe + '\n')
             p = subprocess.run([lj, pf, lua], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,

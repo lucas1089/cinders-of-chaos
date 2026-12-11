@@ -37,6 +37,13 @@ local function C()
 	return K.cfg()
 end
 
+-- new map phase 2: the campaign's act quests carry the Oath on a campaign map (mainquest_config.lua campaign.replaced)
+function W.replaced()
+	local c = C()
+	return c ~= nil and c.campaign ~= nil and c.campaign.replaced == true and ChaosCampaign ~= nil and
+		ChaosCampaign.active ~= nil and ChaosCampaign.active() == true
+end
+
 local function log(text)
 	print("[Chaos main quest] " .. tostring(text))
 end
@@ -513,7 +520,7 @@ end
 -- (and of its bring step while items are missing). corpse = the loot bag of the kill.
 function W.creditKill(player, name, corpse)
 	local c = C()
-	if not c or not c.enabled or staff(player) or get(player, "state") ~= c.states.active then
+	if not c or not c.enabled or W.replaced() or staff(player) or get(player, "state") ~= c.states.active then
 		return false
 	end
 	pcall(W.migrate, player)
@@ -614,7 +621,7 @@ local CREDIT_API = {partyOf = partyMembers, posOf = function(p) return p:getPosi
 -- a monster of the quest died: the killers and the party members around them (K.credited), each on its own
 function W.onDeath(creature, corpse, killer, mostDamageKiller)
 	local c = C()
-	if not c or not c.enabled or not creature or creature:getMaster() then
+	if not c or not c.enabled or W.replaced() or not creature or creature:getMaster() then
 		return
 	end
 	if ChaosRift and ChaosRift.isHusk and ChaosRift.isHusk(creature) then
@@ -685,7 +692,7 @@ end
 -- one look at a character on the quest: a done step moves on (one per look), the rows follow
 function W.check(player)
 	local c = C()
-	if not c.enabled then
+	if not c.enabled or W.replaced() then
 		W.ready[player:getId()] = nil
 		return
 	end
@@ -724,7 +731,7 @@ function W.firstLook(player)
 	local c = C()
 	local pid = player:getId()
 	W.ready[pid] = true
-	if not c.enabled or staff(player) then
+	if not c.enabled or W.replaced() or staff(player) then
 		return
 	end
 	local state = get(player, "state")
@@ -785,7 +792,7 @@ function W.emit(who, flag)
 		return false
 	end
 	local c = C()
-	if not c or not c.enabled or get(player, "state") < 0 then
+	if not c or not c.enabled or W.replaced() or get(player, "state") < 0 then
 		return false
 	end
 	return K.emitFlag(c, player, flag)

@@ -27,6 +27,10 @@ local UPHEAVAL, AWAKENING, FATE, SOCKETS, WHETSTONE = 29856, 29851, 29857, 24692
 
 return {
 	enabled = true,
+	-- new map phase 2: on a campaign map (campaign.lua active: data/lib/chaos_campaign.lua names the running map) the acts
+	-- carry the chapters of the Oath (campaign_config.lua quests) and this quest rests: no start, no step, no kill credit.
+	-- The live map keeps it until the wipe
+	campaign = {replaced = true},
 	opcode = 178, -- ChaosOpcodes.goals: no new opcode
 	-- storage block 7101110-7101139 (server/README.md "Storage keys"): +0 state, +1 step index, +2 count of the open step,
 	-- +3 flag bits 1-30, +4 flag bits 31-60, +5 boss tries, +6 boss door cooldown (os.time), +7 boss won, +8 pity counter,

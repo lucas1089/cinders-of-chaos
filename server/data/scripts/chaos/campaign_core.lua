@@ -193,7 +193,43 @@ function K.index(data, cfg)
 			idx.cityById[c.id] = city
 		end
 	end
+	idx.npcs = K.npcPlan(data, cfg)
 	return idx
+end
+
+-- ---------------------------------------------------------------- city NPCs (phase 2)
+-- the NPCs of our own files the server places at startup on the spots of the data (`npcs`: {kind, npc, at, city}):
+-- kinds of cfg.npcs.kinds only (the Guia das Sendas, kind wandering_paths, is wandering_paths.lua's), an NPC name made
+-- of letters, spaces and apostrophes (a data/npc/<name>.xml), one entry a spot -> {{name, kind, city, pos}} in data order
+function K.npcPlan(data, cfg)
+	local kinds = {}
+	for _, k in ipairs(cfg and cfg.npcs and cfg.npcs.kinds or {}) do
+		kinds[k] = true
+	end
+	local out, seen = {}, {}
+	for _, n in ipairs(type(data) == "table" and type(data.npcs) == "table" and data.npcs or {}) do
+		local pos = type(n) == "table" and K.pos(n.at) or nil
+		local name = type(n) == "table" and n.npc or nil
+		if pos and kinds[n.kind] and type(name) == "string" and name:match("^[%a][%a '%-]*$") and not seen[K.key(pos)] then
+			seen[K.key(pos)] = true
+			out[#out + 1] = {name = name, kind = n.kind, city = n.city, pos = pos}
+		end
+	end
+	return out
+end
+
+-- one NPC of the plan is placed unless an NPC of the same name already stands within `radius` tiles on its floor (the
+-- per-temple placements of item_prices.lua, professions.lua, gamble.lua, factions.lua). standing: {{name, pos}}
+function K.npcNeeded(entry, standing, radius)
+	radius = radius or 0
+	for _, s in ipairs(standing or {}) do
+		local p = s.pos
+		if s.name == entry.name and p and p.z == entry.pos.z and math.abs(p.x - entry.pos.x) <= radius and
+			math.abs(p.y - entry.pos.y) <= radius then
+			return false
+		end
+	end
+	return true
 end
 
 -- the campaign file is for the map the server runs (config.lua mapName): else the whole system stays inert
@@ -492,6 +528,113 @@ function K.inBossRoom(zone, cp, p, margin)
 	margin = margin or 0
 	return p.z == r[5] and p.x >= r[1] + cp.dx - margin and p.x <= r[3] + cp.dx + margin and
 		p.y >= r[2] + cp.dy - margin and p.y <= r[4] + cp.dy + margin
+end
+
+-- ---------------------------------------------------------------- act quests (phase 2)
+-- every act is a chapter of the Oath (mainquest_config.lua chapters, by the act's place: quests.chapters). Its steps come
+-- from the data alone: speak with the act's quest giver (the `quest` NPC spot of the city that serves the act), slay
+-- quests.kills monsters in each hunt zone of the act but the last, reach the last zone, defeat the act boss. The act is
+-- complete (its bit of storage +0, the gate after it opens) when the last step is done
+
+-- the quest giver of an act: {name, pos, city} of the `quest` NPC of the city whose `serves` holds the act, or nil
+function K.questGiver(idx, act)
+	for _, c in ipairs(idx.cities) do
+		for _, a in ipairs(c.serves) do
+			if a == act.id then
+				for _, n in ipairs(idx.npcs or {}) do
+					if n.kind == "quest" and n.city == c.id then
+						return {name = n.name, pos = n.pos, city = c.name}
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+function K.questSteps(idx, act, qcfg)
+	local steps = {}
+	local giver = K.questGiver(idx, act)
+	if giver then
+		steps[#steps + 1] = {kind = "talk", npc = giver.name, city = giver.city, pos = giver.pos}
+	end
+	local n = #act.zones
+	for i, zone in ipairs(act.zones) do
+		if i == n and zone.boss then
+			steps[#steps + 1] = {kind = "reach", zone = zone}
+		else
+			steps[#steps + 1] = {kind = "kill", zone = zone, count = math.max(1, tonumber(qcfg and qcfg.kills) or 30)}
+		end
+	end
+	local boss = idx.actBoss[act.id]
+	if boss then
+		steps[#steps + 1] = {kind = "boss", name = boss}
+	end
+	return steps
+end
+
+-- the act a character plays: the first act whose bit is not set, or nil once every act is done
+function K.currentAct(idx, mask)
+	for _, act in ipairs(idx.acts) do
+		if not K.hasBit(mask, act.index - 1) then
+			return act
+		end
+	end
+	return nil
+end
+
+-- the chapter of an act: quests.chapters[act place], else quests.endgame
+function K.chapterOf(qcfg, act)
+	local list = qcfg and qcfg.chapters or {}
+	return list[act.index] or (qcfg and qcfg.endgame) or nil
+end
+
+-- moves the quest on while its step is done. state = {step, kills, bosses}; probe = {near(pos) -> bool,
+-- unlocked(zone) -> bool}. -> step index, the steps done now, finished (every step done)
+function K.questAdvance(act, steps, state, probe)
+	local i = math.max(1, math.floor(tonumber(state.step) or 1))
+	local kills = math.max(0, tonumber(state.kills) or 0)
+	local done = {}
+	while steps[i] do
+		local s, ok = steps[i], false
+		if s.kind == "talk" then
+			ok = probe.near(s.pos) and true or false
+		elseif s.kind == "kill" then
+			ok = kills >= s.count
+		elseif s.kind == "reach" then
+			ok = probe.unlocked(s.zone) and true or false
+		elseif s.kind == "boss" then
+			ok = K.hasBit(state.bosses or 0, act.index - 1)
+		end
+		if not ok then
+			break
+		end
+		done[#done + 1] = s
+		i = i + 1
+		kills = 0
+	end
+	return i, done, i > #steps, kills
+end
+
+-- does a kill at p count for the step? (a kill step, inside a copy of its zone)
+function K.killCounts(idx, step, p)
+	if not step or step.kind ~= "kill" then
+		return false
+	end
+	local cp = K.copyAt(idx, p)
+	return cp ~= nil and cp.zone == step.zone
+end
+
+-- the message of a step: text key of cfg.messages and its arguments
+function K.questLine(step, kills)
+	if step.kind == "talk" then
+		return "qTalk", {step.npc, step.city}
+	elseif step.kind == "kill" then
+		return "qKill", {step.zone.name, math.min(kills or 0, step.count), step.count}
+	elseif step.kind == "reach" then
+		return "qReach", {step.zone.name}
+	end
+	return "qBoss", {step.name}
 end
 
 -- ---------------------------------------------------------------- staff report

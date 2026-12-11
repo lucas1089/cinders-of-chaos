@@ -295,6 +295,92 @@ check(K.inBossRoom(poco, c2, {x = 40142, y = 40215, z = 8}, 3) and not K.inBossR
 check(not K.inBossRoom(poco, c2, {x = 40135, y = 40215, z = 7}, 3), "another floor")
 check(not K.inBossRoom(idx.zoneById.chamas, idx.zoneById.chamas.copies[1], {x = 40005, y = 40005, z = 7}, 3), "no boss room")
 
+-- ---------------------------------------------------------------- city NPCs (phase 2)
+local plan = K.npcPlan({npcs = {
+	{kind = "apothecary", npc = "Veyra the Apothecary", at = {40010, 40010, 7}, city = "brenmoor"},
+	{kind = "quest", npc = "Warden Ysolde", at = {40014, 40010, 7}, city = "brenmoor"},
+	{kind = "wandering_paths", npc = "Pathwarden", at = {40018, 40010, 7}, city = "ostenvale"},
+	{kind = "gambler", npc = "Mordecai Ashwager", at = {40010, 40010, 7}, city = "brenmoor"},
+	{kind = "gambler", npc = "../evil", at = {40022, 40010, 7}, city = "brenmoor"},
+	{kind = "broker", npc = "Material Broker", city = "brenmoor"}}}, cfg)
+eq(#plan, 2, "the NPC plan: known kinds, a file name, a position, one NPC a spot")
+check(plan[1].name == "Veyra the Apothecary" and plan[1].pos.x == 40010 and plan[2].kind == "quest", "the plan keeps the data order")
+eq(#K.npcPlan({}, cfg), 0, "no npcs: an empty plan")
+eq(#K.npcPlan(nil, cfg), 0, "no data: an empty plan")
+for _, k in ipairs({"apothecary", "gambler", "loot_buyer", "broker", "quest"}) do
+	local found = false
+	for _, x in ipairs(cfg.npcs.kinds) do found = found or x == k end
+	check(found, "the config names the NPC kind " .. k)
+end
+local e = plan[1]
+check(K.npcNeeded(e, {}, 40), "nobody stands there: placed")
+check(not K.npcNeeded(e, {{name = "Veyra the Apothecary", pos = {x = 40030, y = 40000, z = 7}}}, 40), "the same NPC near: skipped")
+check(K.npcNeeded(e, {{name = "Veyra the Apothecary", pos = {x = 40051, y = 40010, z = 7}}}, 40), "the same NPC far: placed")
+check(K.npcNeeded(e, {{name = "Veyra the Apothecary", pos = {x = 40010, y = 40010, z = 6}}}, 40), "another floor: placed")
+check(K.npcNeeded(e, {{name = "Loot Buyer", pos = {x = 40010, y = 40011, z = 7}}}, 40), "another NPC near: placed")
+
+-- ---------------------------------------------------------------- act quests (phase 2)
+do
+	local d = deep(DATA)
+	d.npcs = {{kind = "quest", npc = "Warden Ysolde", at = {40060, 40500, 7}, city = "brenmoor"},
+		{kind = "quest", npc = "Warden Ysolde", at = {40160, 40500, 7}, city = "ostenvale"}}
+	local qi = assert(K.index(d, cfg))
+	local Q = cfg.quests
+	check(Q.enabled, "the act quests ship on")
+	local mq = dofile("data/scripts/chaos/mainquest_config.lua")
+	local keys = {}
+	for _, ch in ipairs(mq.chapters) do keys[ch.key] = true end
+	for i, k in ipairs(Q.chapters) do
+		check(keys[k], "chapter " .. i .. " of the acts is a chapter of the main quest: " .. k)
+	end
+	check(keys[Q.endgame], "the endgame chapter is a chapter of the main quest")
+	eq(#Q.chapters, 7, "seven acts take the seven chapters before the endgame")
+	eq(K.chapterOf(Q, qi.acts[1]), "cinderborn", "the prologue is chapter 1")
+	eq(K.chapterOf(Q, {index = 9}), "beyond", "an act past the seventh is the endgame")
+	check(mq.campaign and mq.campaign.replaced, "the old main quest rests on a campaign map")
+	local pro = qi.actById.prologo
+	local g = K.questGiver(qi, pro)
+	check(g and g.name == "Warden Ysolde" and g.pos.x == 40060 and g.city == "Acampamento de Brenmoor", "the prologue's giver: the city that serves it")
+	local st = K.questSteps(qi, pro, {kills = 5})
+	local kinds = {}
+	for _, x in ipairs(st) do kinds[#kinds + 1] = x.kind .. (x.zone and (":" .. x.zone.id) or "") end
+	eq(table.concat(kinds, " "), "talk kill:chamas reach:poco boss", "the prologue's steps: giver, hunt zones, the boss zone, the boss")
+	eq(st[2].count, 5, "the kill count of the config")
+	eq(st[#st].name, "O Carniçal do Poço", "the boss step names the act boss")
+	local a1 = K.questSteps(qi, qi.actById.ato1, Q)
+	eq(a1[1].pos.x, 40160, "act I's giver stands in Ostenvale")
+	eq(#K.questSteps(qi, qi.actById.ato5, Q), 2, "an act no city serves: no talk step (reach, boss)")
+	eq(K.currentAct(qi, 0).id, "prologo", "a new character plays the prologue")
+	eq(K.currentAct(qi, 1).id, "ato1", "the prologue done: act I")
+	check(K.currentAct(qi, 7) == nil, "every act done: no act")
+	local near, open = false, {}
+	local probe = {near = function() return near end, unlocked = function(z) return open[z.id] end}
+	local i, done, fin = K.questAdvance(pro, st, {step = 0, kills = 0, bosses = 0}, probe)
+	check(i == 1 and #done == 0 and not fin, "nothing done: step 1")
+	near = true
+	i, done = K.questAdvance(pro, st, {step = 1, kills = 9, bosses = 0}, probe)
+	-- the kills counted before the talk step are not the kill step's: the count starts at 0 after a step
+	check(i == 2 and #done == 1, "the giver spoken to: step 2, the count starts again")
+	i = K.questAdvance(pro, st, {step = 2, kills = 4, bosses = 0}, probe)
+	eq(i, 2, "4 of 5 kills: still step 2")
+	open.poco = true
+	i, done, fin = K.questAdvance(pro, st, {step = 2, kills = 5, bosses = 1}, probe)
+	check(i == 5 and #done == 3 and fin, "kills done, the zone reached, the boss bit: finished in one look")
+	i, done, fin = K.questAdvance(pro, st, {step = 4, kills = 0, bosses = 2}, probe)
+	check(i == 4 and not fin, "another act's boss bit does not count")
+	check(K.killCounts(qi, st[2], {x = 40005, y = 40005, z = 7}), "a kill in the zone's copy counts")
+	check(not K.killCounts(qi, st[2], {x = 40105, y = 40005, z = 7}), "a kill in another zone does not")
+	check(not K.killCounts(qi, st[3], {x = 40005, y = 40005, z = 7}), "a kill on a step that is no kill step does not")
+	for _, x in ipairs(st) do
+		local key, args = K.questLine(x, 2)
+		check(cfg.messages[key] ~= nil and #args >= 1, "a message for the step " .. x.kind)
+		check(pcall(string.format, cfg.messages[key], (table.unpack or unpack)(args)), "the step line formats: " .. x.kind)
+	end
+	eq(cfg.storage.bosses, 5, "+5 act bosses")
+	eq(cfg.storage.step, 6, "+6 quest step")
+	eq(cfg.storage.kills, 7, "+7 quest kills")
+end
+
 -- ---------------------------------------------------------------- staff report
 local lines = K.report(idx, {poco = {[0] = 2, [1] = 1}})
 eq(#lines, 3, "one line an act")

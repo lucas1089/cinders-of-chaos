@@ -212,7 +212,8 @@ def campaign_table(c):
                 gate_block=c.get('gate_block') or list(GATE_BLOCK),
                 acts=[_pick(a, ('id', 'name', 'cont', 'city', 'zones')) for a in c['acts']], zones=zones,
                 gates=[_pick(g, ('id', 'aid', 'kind', 'at', 'to', 'boss', 'from_act', 'to_act', 'zone', 'next_zone'))
-                       for g in c.get('gates') or []], cities=cities)
+                       for g in c.get('gates') or []], cities=cities,
+                npcs=[_pick(n, ('kind', 'npc', 'name', 'at', 'city')) for n in c.get('npcs') or [] if isinstance(n, dict)])
 
 
 LUA_NAME = re.compile(r'[A-Za-z_][A-Za-z0-9_]*$')

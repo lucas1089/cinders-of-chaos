@@ -1172,4 +1172,23 @@ do
 	check(fin.bank > 0, "the step pays")
 end
 
+-- new map phase 2: on a campaign map the act quests carry the Oath and this quest rests (mainquest_config.lua campaign)
+do
+	check(cfg.campaign and cfg.campaign.replaced == true, "the campaign replaces the quest on its map")
+	local saved = ChaosCampaign
+	ChaosCampaign = {active = function() return true end}
+	check(W.replaced(), "a campaign map: replaced")
+	local cp = newPlayer(65, 8)
+	players = {cp}
+	cp.store[key("state")] = cfg.states.active
+	cp.store[key("step")] = 6
+	cp.store[key("count")] = 0
+	W.check(cp)
+	eq(cp.store[key("step")], 6, "no step moves on a campaign map")
+	eq(W.creditKill(cp, "Troll", nil), false, "no kill credit on a campaign map")
+	ChaosCampaign = {active = function() return false end}
+	check(not W.replaced(), "the live map (campaign inert): the quest runs")
+	ChaosCampaign = saved
+end
+
 print(string.format("mainquest_test: %d checks ok", checks))

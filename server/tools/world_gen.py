@@ -339,14 +339,21 @@ def level_bands(lo, hi, n):
     return out
 
 
-def pick_monsters(band, words, rng, k=2, taken=()):
+def pick_monsters(band, words, rng, k=2, taken=(), in_band=False, ceiling=None):
+    """k monster names of the pool for a band. in_band: a monster inside the band (audit_hunt_bands.py slack 0.2) comes
+    before a themed one outside it; ceiling: monsters above that level are left out while k remain (the campaign, phase 2)"""
     _t, plo, phi = C.tier_window(*band)
     # a titled name ("X the Y") is a named foe of some content (a boss of a pinnacle or a quest), not a pack monster
     pool = [m for m in C.monsters().values() if m['level'] and not m['boss'] and plo <= m['level'] <= phi
             and not re.search(r'\bthe\b', m['name'], re.I)]
+    if ceiling:
+        capped = [m for m in pool if m['level'] <= ceiling]
+        if len(capped) >= k:
+            pool = capped
     mid = (band[0] + band[1]) / 2.0
     themed = lambda m: any(w in m['name'].lower() for w in words)
-    pool.sort(key=lambda m: (m['name'] in taken, not themed(m), abs(m['level'] - mid), m['name']))
+    outside = (lambda m: not (band[0] * 0.8 <= m['level'] <= band[1] * 1.2)) if in_band else (lambda m: False)
+    pool.sort(key=lambda m: (m['name'] in taken, outside(m), not themed(m), abs(m['level'] - mid), m['name']))
     top = pool[:max(k, 6)]
     if len(top) < k:
         raise WorldError('band %d-%d: fewer than %d monsters in our pool' % (band[0], band[1], k))

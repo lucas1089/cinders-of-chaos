@@ -277,7 +277,7 @@
                   "sky_ruin"
                 ],
                 "size": [
-                  60,
+                  100,
                   200
                 ],
                 "minutes": 30
@@ -370,8 +370,8 @@
                   "sky_hall"
                 ],
                 "size": [
-                  80,
-                  80
+                  110,
+                  110
                 ],
                 "boss": "Malchior",
                 "minutes": 30
@@ -421,7 +421,7 @@
                   "waste"
                 ],
                 "size": [
-                  80,
+                  120,
                   160
                 ],
                 "minutes": 35
@@ -514,8 +514,8 @@
                   "hell_hall"
                 ],
                 "size": [
-                  80,
-                  80
+                  110,
+                  110
                 ],
                 "boss": "Caelith",
                 "minutes": 40,
