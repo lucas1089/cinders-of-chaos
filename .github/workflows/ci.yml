@@ -2301,13 +2301,16 @@ jobs:
           python3 -I tools/ci/check_sql_tables.py
           python3 -I tools/ci/check_sql_tables_test.py
 
-      - name: Map positions of the configs against the instance grids, the committed inventory current (new map phase 1, O963)
+      - name: Map positions of the configs against the instance grids, the committed inventory current, world places resolved or old-map only (new map phase 1, O963; phase 3, O969)
         if: env.CI_ALL == 'true'
         run: |
-          # system numpy: the test reads a synthetic map's tile box with map_write_guard.py (python3 -I does not see pip's user site)
-          bash tools/ci/apt_install.sh python3-numpy
+          # system numpy: the test reads a synthetic map's tile box with map_write_guard.py (python3 -I does not see pip's user site);
+          # luajit and lua5.3: world_places_test.py reads the places file back with data/lib/chaos_place.lua
+          bash tools/ci/apt_install.sh python3-numpy lua5.3 luajit
           python3 -I tools/ci/check_world_coords.py --check
           python3 -I tools/ci/check_world_coords_test.py
+          python3 -I server/tools/world_places.py --check
+          python3 -I server/tools/world_places_test.py
 
       - name: No gold loop between NPC shops (an NPC asks at least what any NPC pays, by item id, O821)
         if: env.CI_ALL == 'true'

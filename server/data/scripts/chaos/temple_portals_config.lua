@@ -23,6 +23,7 @@ return {
 		-- red carpet pieces: corners and edges of the walk (the temple vestibule's carpet)
 		carpet = {nw = 4394, n = 4395, ne = 4396, w = 4397, c = 4398, e = 4399, sw = 4400, s = 4401, se = 4402}
 	},
+	-- world-places: old-map-only mapfixes {
 	towns = {
 		{
 			town = 2, name = "Cinderhold", temple = {x = 32369, y = 32241, z = 7}, z = 7,
@@ -46,6 +47,7 @@ return {
 			lamps = {{x = 32382, y = 32249}}
 		}
 	},
+	-- world-places: }
 
 	-- O386, owner 2026-11-03 (pt-BR): "organize o templo, deixe ele mais clean, retire um dos portais roxos".
 	-- tools/patch_temple_tidy.py (install step `templetidy`) takes these base map items off the temple's tiles and the
@@ -58,6 +60,7 @@ return {
 	-- text floated over the starter chest the `startchest` step took away. Kept: the waypoint portal (the "Waypoint"
 	-- text, east), the dungeon portal (west), the exercise dummy, the statues and the coal basins, the pillars of the
 	-- main hall, the stairs. The Great Brazier takes the freed spot (community_config.lua brazier.offsets).
+	-- world-places: old-map-only templetidy {
 	tidy = {
 		{
 			town = 2, name = "Cinderhold", z = 7,
@@ -79,4 +82,5 @@ return {
 			}
 		}
 	}
+	-- world-places: }
 }

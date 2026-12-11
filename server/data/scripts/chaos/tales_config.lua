@@ -9,6 +9,19 @@ local AWAKENING, WHETSTONE, TEMPERING = 29851, 32256, 32251
 -- the NPCs of the talk steps: the faction NPCs (factions_config.lua; their script chaos_faction_npc.lua does the step)
 local YSOLDE, BRANNOC, VELITH, BRAMWYN = "Warden Ysolde", "Forgemaster Brannoc", "Cantor Velith", "Elder Bramwyn"
 
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 return {
 	enabled = true,
 
@@ -235,9 +248,9 @@ return {
 					.. "queda das Brasas, e os ratos de lá engordaram com cinza e papel velho. Desça, veja o lugar com seus "
 					.. "próprios olhos e reduza-os antes que comam o ano em que eu nasci."},
 			steps = {
-				{kind = "visit", pos = {x = 32378, y = 32226, z = 8}, radius = 8,
+				place("tale.cellar_teeth.visit", {kind = "visit", pos = {x = 32378, y = 32226, z = 8}, radius = 8,
 					text = {en = "Go down into the cellars under Cinderhold (marked on your map)",
-						pt = "Desça aos porões sob Cinderhold (marcado no seu mapa)"}},
+						pt = "Desça aos porões sob Cinderhold (marcado no seu mapa)"}}),
 				{kind = "kill", count = 25, monsters = {"Rat", "Cave Rat"},
 					text = {en = "Kill 25 rats of the cellars (Rat, Cave Rat)", pt = "Mate 25 ratos dos porões (Rat, Cave Rat)"}},
 				{kind = "report", text = {en = "Tell the Archivist the ledgers are safe",
@@ -305,9 +318,9 @@ return {
 					.. "isso de roubo; os anões chamam de greve. Eu chamo de página que quero escrita. Encontre os túneis deles "
 					.. "perto de Anvildeep e termine a greve do jeito que o Pacto termina tudo."},
 			steps = {
-				{kind = "visit", pos = {x = 32515, y = 31946, z = 11}, radius = 8,
+				place("tale.anvildeep_deserters.visit", {kind = "visit", pos = {x = 32515, y = 31946, z = 11}, radius = 8,
 					text = {en = "Find the deserters' tunnels near Anvildeep (marked on your map)",
-						pt = "Encontre os túneis dos desertores perto de Anvildeep (marcado no seu mapa)"}},
+						pt = "Encontre os túneis dos desertores perto de Anvildeep (marcado no seu mapa)"}}),
 				{kind = "kill", count = 40, monsters = {"Dwarf Soldier", "Dwarf Guard", "Dwarf Geomancer", "Dwarf"},
 					text = {en = "Defeat 40 deserters (Dwarf, Dwarf Soldier, Dwarf Guard, Dwarf Geomancer)",
 						pt = "Derrote 40 desertores (Dwarf, Dwarf Soldier, Dwarf Guard, Dwarf Geomancer)"}},
@@ -327,9 +340,9 @@ return {
 					.. "Espinhoso. O Elder Bramwyn me pediu alguém que não se importe com o frio. Entre nos salões dos gigantes "
 					.. "perto de Rimeholt, faça-os recuar e deixe que Bramwyn, em Thornmere, ouça isso de você."},
 			steps = {
-				{kind = "visit", pos = {x = 32398, y = 31280, z = 9}, radius = 8,
+				place("tale.rime_giants.visit", {kind = "visit", pos = {x = 32398, y = 31280, z = 9}, radius = 8,
 					text = {en = "Enter the giants' halls near Rimeholt (marked on your map)",
-						pt = "Entre nos salões dos gigantes perto de Rimeholt (marcado no seu mapa)"}},
+						pt = "Entre nos salões dos gigantes perto de Rimeholt (marcado no seu mapa)"}}),
 				{kind = "kill", count = 40, monsters = {"Frost Giant", "Frost Giantess"},
 					text = {en = "Drive back 40 frost giants (Frost Giant, Frost Giantess)",
 						pt = "Faça recuar 40 gigantes de gelo (Frost Giant, Frost Giantess)"}},
@@ -353,9 +366,9 @@ return {
 					.. "as Brasas as despertaram, e agora elas vigiam os vivos. Encontre o poleiro e quebre os vigias e os "
 					.. "mortos que eles guardam."},
 			steps = {
-				{kind = "visit", pos = {x = 32240, y = 32586, z = 9}, radius = 8,
+				place("tale.stone_watchers.visit", {kind = "visit", pos = {x = 32240, y = 32586, z = 9}, radius = 8,
 					text = {en = "Find the gargoyle roost at the road's end (marked on your map)",
-						pt = "Encontre o poleiro das gárgulas no fim da estrada (marcado no seu mapa)"}},
+						pt = "Encontre o poleiro das gárgulas no fim da estrada (marcado no seu mapa)"}}),
 				{kind = "kill", count = 40, monsters = {"Gargoyle", "Zombie", "Stone Golem"},
 					text = {en = "Break 40 watchers and their dead (Gargoyle, Zombie, Stone Golem)",
 						pt = "Quebre 40 vigias e seus mortos (Gargoyle, Zombie, Stone Golem)"}},
@@ -375,8 +388,8 @@ return {
 					.. "erguem bestas de ossos dos próprios mortos da Vigília, e um lich e uma banshee guardam seus livros. Vá "
 					.. "ao círculo, acabe com seus servos, depois com seus guardiões. Traga-me o que estavam escrevendo."},
 			steps = {
-				{kind = "visit", pos = {x = 33029, y = 31619, z = 10}, radius = 8,
-					text = {en = "Find the grave circle (marked on your map)", pt = "Encontre o círculo das covas (marcado no seu mapa)"}},
+				place("tale.grave_circle.visit", {kind = "visit", pos = {x = 33029, y = 31619, z = 10}, radius = 8,
+					text = {en = "Find the grave circle (marked on your map)", pt = "Encontre o círculo das covas (marcado no seu mapa)"}}),
 				{kind = "kill", count = 40, monsters = {"Necromancer", "Bonebeast"},
 					text = {en = "End 40 of the circle's servants (Necromancer, Bonebeast)",
 						pt = "Acabe com 40 servos do círculo (Necromancer, Bonebeast)"}},
@@ -401,9 +414,9 @@ return {
 					.. "deles está velha. Encontre o covil perto de Ashstrand, reduza a ninhada para que a contagem faça "
 					.. "sentido e conte ao Cantor Velith, em Bellwatch, o que você viu."},
 			steps = {
-				{kind = "visit", pos = {x = 33215, y = 31297, z = 7}, radius = 8,
+				place("tale.dragon_census.visit", {kind = "visit", pos = {x = 33215, y = 31297, z = 7}, radius = 8,
 					text = {en = "Find the dragon lair near Ashstrand (marked on your map)",
-						pt = "Encontre o covil dos dragões perto de Ashstrand (marcado no seu mapa)"}},
+						pt = "Encontre o covil dos dragões perto de Ashstrand (marcado no seu mapa)"}}),
 				{kind = "kill", count = 40, monsters = {"Dragon", "Dragon Hatchling"},
 					text = {en = "Thin the brood: 40 dragons (Dragon, Dragon Hatchling)", pt = "Reduza a ninhada: 40 dragões (Dragon, Dragon Hatchling)"}},
 				{kind = "talk", npc = VELITH,
@@ -471,9 +484,9 @@ return {
 					.. "os saqueadores do lodo os alimentam. Os enfermos da lua fugiam dela. Entre no pântano e corte até a "
 					.. "conta andar para o outro lado."},
 			steps = {
-				{kind = "visit", pos = {x = 33480, y = 31925, z = 9}, radius = 8,
+				place("tale.hundred_heads.visit", {kind = "visit", pos = {x = 33480, y = 31925, z = 9}, radius = 8,
 					text = {en = "Enter the hydra marsh near Brassgate (marked on your map)",
-						pt = "Entre no pântano das hidras perto de Brassgate (marcado no seu mapa)"}},
+						pt = "Entre no pântano das hidras perto de Brassgate (marcado no seu mapa)"}}),
 				{kind = "kill", count = 40, monsters = {"Hydra", "Bog Raider"},
 					text = {en = "Cut down 40 of the marsh's children (Hydra, Bog Raider)", pt = "Derrube 40 filhos do pântano (Hydra, Bog Raider)"}},
 				{kind = "report", text = {en = "Tell the Archivist the count", pt = "Diga à Arquivista a contagem"}}
@@ -558,9 +571,9 @@ return {
 					.. "esfoladores que os servem, e os dragões negros vêm se alimentar do que sobra. Encontre o cemitério de "
 					.. "ossos, acabe com os insepultos e depois com os negros. O censo precisa contar os mortos também."},
 			steps = {
-				{kind = "visit", pos = {x = 33397, y = 32360, z = 13}, radius = 8,
+				place("tale.unburied_wings.visit", {kind = "visit", pos = {x = 33397, y = 32360, z = 13}, radius = 8,
 					text = {en = "Find the dragons' boneyard under Nightwrack (marked on your map)",
-						pt = "Encontre o cemitério dos dragões sob Nightwrack (marcado no seu mapa)"}},
+						pt = "Encontre o cemitério dos dragões sob Nightwrack (marcado no seu mapa)"}}),
 				{kind = "kill", count = 40, monsters = {"Undead Dragon", "Hellflayer"},
 					text = {en = "End 40 of the unburied (Undead Dragon, Hellflayer)", pt = "Acabe com 40 insepultos (Undead Dragon, Hellflayer)"}},
 				{kind = "kill", count = 15, monsters = {"Black Dragon"},
@@ -582,8 +595,8 @@ return {
 					.. "e seus fantasmas de esporos, e o Círculo Espinhoso quer que seja podado antes que o vento mude. Entre no "
 					.. "jardim e corte-o até a pedra."},
 			steps = {
-				{kind = "visit", pos = {x = 33782, y = 31299, z = 13}, radius = 8,
-					text = {en = "Enter the mould gardens (marked on your map)", pt = "Entre nos jardins de mofo (marcado no seu mapa)"}},
+				place("tale.mould_gardens.visit", {kind = "visit", pos = {x = 33782, y = 31299, z = 13}, radius = 8,
+					text = {en = "Enter the mould gardens (marked on your map)", pt = "Entre nos jardins de mofo (marcado no seu mapa)"}}),
 				{kind = "kill", count = 60, monsters = {"Rotten Golem", "Mould Phantom", "Branchy Crawler"},
 					text = {en = "Cut back 60 of the garden (Rotten Golem, Mould Phantom, Branchy Crawler)",
 						pt = "Pode 60 do jardim (Rotten Golem, Mould Phantom, Branchy Crawler)"}},
@@ -766,9 +779,9 @@ return {
 					.. "troll nas cavernas ao norte da cidade, e o troll ficou esperto com ela. Traga a página de volta. A "
 					.. "história da cidade começa de novo."},
 			steps = {
-				{kind = "elite", pos = {x = 32354, y = 32129, z = 8}, radius = 8, monster = "Troll", name = "Gnawbone the Page-Eater",
+				place("tale.cinderhold_1.elite", {kind = "elite", pos = {x = 32354, y = 32129, z = 8}, radius = 8, monster = "Troll", name = "Gnawbone the Page-Eater",
 					text = {en = "Find Gnawbone the Page-Eater in the troll caves north of Cinderhold (marked on your map) and defeat him",
-						pt = "Encontre Gnawbone the Page-Eater nas cavernas dos trolls ao norte de Cinderhold (marcado no seu mapa) e derrote-o"}},
+						pt = "Encontre Gnawbone the Page-Eater nas cavernas dos trolls ao norte de Cinderhold (marcado no seu mapa) e derrote-o"}}),
 				{kind = "report", text = {en = "Bring the first page to the Archivist", pt = "Leve a primeira página à Arquivista"}}
 			},
 			rewards = {xpLevels = 0.8, gold = 2000, rep = 100},
@@ -792,9 +805,9 @@ return {
 						.. "the tower stone by stone. Bring the page home.",
 						pt = "O sino dos fundadores? Ficava sobre os primeiros túmulos, antes de haver muralhas. As gárgulas "
 						.. "levaram a torre pedra por pedra. Traga a página para casa."}},
-				{kind = "elite", pos = {x = 32252, y = 32578, z = 8}, radius = 8, monster = "Gargoyle", name = "Old Bellwarden",
+				place("tale.cinderhold_2.elite", {kind = "elite", pos = {x = 32252, y = 32578, z = 8}, radius = 8, monster = "Gargoyle", name = "Old Bellwarden",
 					text = {en = "Find the Old Bellwarden at the gargoyle roost (marked on your map) and break it",
-						pt = "Encontre o Old Bellwarden no poleiro das gárgulas (marcado no seu mapa) e quebre-o"}},
+						pt = "Encontre o Old Bellwarden no poleiro das gárgulas (marcado no seu mapa) e quebre-o"}}),
 				{kind = "report", text = {en = "Bring the second page to the Archivist", pt = "Leve a segunda página à Arquivista"}}
 			},
 			rewards = {xpLevels = 0.7, gold = 6500, rep = 150},
@@ -814,9 +827,9 @@ return {
 					.. "a página junto com os mestres de argamassa que a levavam. Recupere a página, e cinza suficiente dos "
 					.. "parentes dele para os fornos do Pacto."},
 			steps = {
-				{kind = "elite", pos = {x = 33215, y = 31297, z = 7}, radius = 8, monster = "Dragon", name = "Ashmaw the Mortar-Wyrm",
+				place("tale.cinderhold_3.elite", {kind = "elite", pos = {x = 33215, y = 31297, z = 7}, radius = 8, monster = "Dragon", name = "Ashmaw the Mortar-Wyrm",
 					text = {en = "Find Ashmaw the Mortar-Wyrm at the Dragon Scar (marked on your map) and slay it",
-						pt = "Encontre Ashmaw the Mortar-Wyrm na Dragon Scar (marcado no seu mapa) e abata-o"}},
+						pt = "Encontre Ashmaw the Mortar-Wyrm na Dragon Scar (marcado no seu mapa) e abata-o"}}),
 				{kind = "kill", count = 20, monsters = {"Dragon", "Dragon Hatchling"},
 					text = {en = "Gather ash for the kilns: slay 20 of its kin (Dragon, Dragon Hatchling)",
 						pt = "Junte cinza para os fornos: abata 20 parentes dele (Dragon, Dragon Hatchling)"}},
@@ -844,10 +857,10 @@ return {
 						.. "the Compact likes its contracts in pairs.",
 						pt = "Valia? Uma legião por uma lareira. Eles ficaram com a lareira e esqueceram a legião. Traga a cópia "
 						.. "deles; o Pacto gosta dos contratos em pares."}},
-				{kind = "elite", pos = {x = 33076, y = 31152, z = 7}, radius = 8, monster = "Lizard High Guard",
+				place("tale.cinderhold_4.elite", {kind = "elite", pos = {x = 33076, y = 31152, z = 7}, radius = 8, monster = "Lizard High Guard",
 					name = "Sskareth the Oathbreaker",
 					text = {en = "Find Sskareth the Oathbreaker among the lizard legions (marked on your map) and defeat him",
-						pt = "Encontre Sskareth the Oathbreaker entre as legiões de lagartos (marcado no seu mapa) e derrote-o"}},
+						pt = "Encontre Sskareth the Oathbreaker entre as legiões de lagartos (marcado no seu mapa) e derrote-o"}}),
 				{kind = "report", text = {en = "Bring the fourth page to the Archivist", pt = "Leve a quarta página à Arquivista"}}
 			},
 			rewards = {xpLevels = 0.6, gold = 25000, items = {{id = AWAKENING, count = 1, name = "Orb of Awakening"}}, rep = 250},
@@ -871,10 +884,10 @@ return {
 						.. "thief. Let us hear it whole once.",
 						pt = "O hino da fundação? Cantamos o eco dele todo entardecer e nunca soubemos que faltavam palavras. "
 						.. "Acabe com o ladrão. Deixe-nos ouvi-lo inteiro uma vez."}},
-				{kind = "elite", pos = {x = 33568, y = 32402, z = 7}, radius = 8, monster = "Choking Fear",
+				place("tale.cinderhold_5.elite", {kind = "elite", pos = {x = 33568, y = 32402, z = 7}, radius = 8, monster = "Choking Fear",
 					name = "The Hymn That Chokes",
 					text = {en = "Find the Hymn That Chokes among the eastern horrors (marked on your map) and silence it",
-						pt = "Encontre o Hymn That Chokes entre os horrores do leste (marcado no seu mapa) e silencie-o"}},
+						pt = "Encontre o Hymn That Chokes entre os horrores do leste (marcado no seu mapa) e silencie-o"}}),
 				{kind = "report", text = {en = "Bring the fifth page to the Archivist", pt = "Leve a quinta página à Arquivista"}}
 			},
 			rewards = {xpLevels = 0.6, gold = 55000, items = {{id = TEMPERING, count = 1, name = "Orb of Tempering"}}, rep = 300},
@@ -892,10 +905,10 @@ return {
 					.. "escrevendo sem ela, numa biblioteca do outro lado do mar ocidental. Ela escreve a história da cidade "
 					.. "errado, e os livros de lá acreditam. Quebre a pena e me traga o que ela escreveu."},
 			steps = {
-				{kind = "elite", pos = {x = 31294, y = 31917, z = 8}, radius = 8, monster = "Animated Feather",
+				place("tale.cinderhold_6.elite", {kind = "elite", pos = {x = 31294, y = 31917, z = 8}, radius = 8, monster = "Animated Feather",
 					name = "The Founder's Quill",
 					text = {en = "Find the Founder's Quill in the drowned library (marked on your map) and break it",
-						pt = "Encontre o Founder's Quill na biblioteca afogada (marcado no seu mapa) e quebre-o"}},
+						pt = "Encontre o Founder's Quill na biblioteca afogada (marcado no seu mapa) e quebre-o"}}),
 				{kind = "report", text = {en = "Bring the sixth page to the Archivist", pt = "Leve a sexta página à Arquivista"}}
 			},
 			rewards = {xpLevels = 0.6, gold = 80000, items = {{id = TEMPERING, count = 1, name = "Orb of Tempering"}}, rep = 350},
@@ -920,10 +933,10 @@ return {
 						.. "owe you a winter.",
 						pt = "Se me lembro? A avó da minha avó a semeou. Mate a fera, cada cabeça. Aí os bosques ficam devendo "
 						.. "um inverno a você."}},
-				{kind = "elite", pos = {x = 30827, y = 31254, z = 6}, radius = 8, monster = "Frost Hydra",
+				place("tale.cinderhold_7.elite", {kind = "elite", pos = {x = 30827, y = 31254, z = 6}, radius = 8, monster = "Frost Hydra",
 					name = "Rimecrown the Winter-Eater",
 					text = {en = "Find Rimecrown the Winter-Eater in the frozen west (marked on your map) and slay it",
-						pt = "Encontre Rimecrown the Winter-Eater no oeste gelado (marcado no seu mapa) e abata-a"}},
+						pt = "Encontre Rimecrown the Winter-Eater no oeste gelado (marcado no seu mapa) e abata-a"}}),
 				{kind = "report", text = {en = "Bring the seventh page to the Archivist", pt = "Leve a sétima página à Arquivista"}}
 			},
 			rewards = {xpLevels = 0.5, gold = 160000, items = {{id = FATE, count = 1, name = "Orb of Fate"}}, rep = 450},
@@ -943,10 +956,10 @@ return {
 					.. "acredita que é a luz. Apague-a, com cuidado se puder, e conte à Warden Ysolde; a Vigília jurou guardar "
 					.. "aquela luz."},
 			steps = {
-				{kind = "elite", pos = {x = 33402, y = 31807, z = 2}, radius = 8, monster = "Archon",
+				place("tale.cinderhold_8.elite", {kind = "elite", pos = {x = 33402, y = 31807, z = 2}, radius = 8, monster = "Archon",
 					name = "The Archon of the Last Light",
 					text = {en = "Find the Archon of the Last Light above Bellwatch (marked on your map) and put it out",
-						pt = "Encontre o Archon of the Last Light acima de Bellwatch (marcado no seu mapa) e apague-o"}},
+						pt = "Encontre o Archon of the Last Light acima de Bellwatch (marcado no seu mapa) e apague-o"}}),
 				{kind = "talk", npc = YSOLDE,
 					text = {en = "Tell Warden Ysolde in Cinderhold about the tale", pt = "Conte à Warden Ysolde, em Cinderhold, sobre a história"},
 					reply = {en = "An archon wearing our light. The Vigil will mourn the oath and keep it anyway. Thank you.",
@@ -968,10 +981,10 @@ return {
 					.. "Os pirarcas da salmoura queimaram os navios e ficaram com o fogo, e com a página, na coroa do mais velho "
 					.. "deles. Tome a coroa. O Pacto também vai querer o fogo de volta, mas a página é minha."},
 			steps = {
-				{kind = "elite", pos = {x = 31602, y = 31267, z = 6}, radius = 8, monster = "Brinebrute Pyrarch",
+				place("tale.cinderhold_9.elite", {kind = "elite", pos = {x = 31602, y = 31267, z = 6}, radius = 8, monster = "Brinebrute Pyrarch",
 					name = "Saltcrown the Eldest Pyrarch",
 					text = {en = "Find Saltcrown the Eldest Pyrarch on the brine shore (marked on your map) and take the crown",
-						pt = "Encontre Saltcrown the Eldest Pyrarch na costa da salmoura (marcado no seu mapa) e tome a coroa"}},
+						pt = "Encontre Saltcrown the Eldest Pyrarch na costa da salmoura (marcado no seu mapa) e tome a coroa"}}),
 				{kind = "report", text = {en = "Bring the ninth page to the Archivist", pt = "Leve a nona página à Arquivista"}}
 			},
 			rewards = {xpLevels = 0.4, gold = 300000, items = {{id = FATE, count = 1, name = "Orb of Fate"}}, rep = 650},
@@ -989,10 +1002,10 @@ return {
 					.. "para o sul quando a cidade queimou. Algo do abismo sentou nela e nunca mais levantou, e bebe o primeiro "
 					.. "fogo da cidade. Acabe com isso e volte para mim. Escreveremos o último capítulo juntos."},
 			steps = {
-				{kind = "elite", pos = {x = 33225, y = 33493, z = 7}, radius = 8, monster = "Pitlord Incarnate",
+				place("tale.cinderhold_10.elite", {kind = "elite", pos = {x = 33225, y = 33493, z = 7}, radius = 8, monster = "Pitlord Incarnate",
 					name = "The Pitlord of the Founding Stone",
 					text = {en = "Find the Pitlord of the Founding Stone in the southern pits (marked on your map) and end it",
-						pt = "Encontre o Pitlord of the Founding Stone nos abismos do sul (marcado no seu mapa) e acabe com ele"}},
+						pt = "Encontre o Pitlord of the Founding Stone nos abismos do sul (marcado no seu mapa) e acabe com ele"}}),
 				{kind = "report", text = {en = "Write the last page with the Archivist", pt = "Escreva a última página com a Arquivista"}}
 			},
 			rewards = {xpLevels = 0.4, gold = 450000, items = {{id = FATE, count = 2, name = "Orb of Fate"}}, rep = 800},

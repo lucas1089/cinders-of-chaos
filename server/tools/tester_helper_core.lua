@@ -2773,8 +2773,10 @@ end
 -- walk, the steps onto the teleports, the fights and the trips are the bot's own; `jump` and `hall` are the helper's teleports that
 -- the bot uses only as the counted fallback when the walk fails.
 H.JOURNEY = {lo = 0.8, hi = 1.1, widen = 0.05, widenMax = 40, spread = 3, aim = 0.95, templeRadius = 24, sight = 15, crowd = 7}
+-- world-places: old-map-only runtime:hunt_teleports.lua {
 H.HALL = {x1 = 31590, x2 = 31705, y1 = 32225, y2 = 32290, z1 = 5, z2 = 7} -- the teleport room of Cinderhold, hunt_teleports_config.lua room
 H.HALL_DOOR = {x = 31648, y = 32233, z = 7} -- where the temple's great teleport leads (temple_portals_config.lua: the hub of the market)
+-- world-places: }
 H.PORTAL_AID = 47810 -- townportal_config.lua aid.field: the town portal beside its caster
 H.JOURNEY_WORDS = {state = true, jump = true, hall = true}
 

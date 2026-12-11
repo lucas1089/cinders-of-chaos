@@ -43948,6 +43948,146 @@ no manifest, `--no-audit` and a manifest finding without items.otb; a real `worl
 `install_all.py` with `--world` and `CHAOS_WORLD_DIR`, the skipped steps and the marker on a later run).
 `tools/ci/check_world_coords_test.py` (the readers, classes, world bounds, line moves, the grid rows, the real scan).
 
+## World places (phase 3) (O969) (`data/lib/chaos_place.lua`, `tools/world_places.py`, `tools/ci/check_world_coords.py`)
+
+A config that names a map position asks one resolver for it. The old map stays as it was. A generated world moves
+the position to its own spot.
+
+```lua
+local place = ChaosPlace and ChaosPlace.place   -- the prelude of every moved config falls back to the file, then to p
+temple = place("temple.main", {x = 32365, y = 32245, z = 7})
+```
+
+`ChaosPlace.place(name, old)` (also `Chaos.place`):
+
+- No generated world: returns `old` itself, the very same table.
+- The world names the place: a shallow copy of `old` with the world's fields over it. A table value is copied deep.
+  A numeric triple `{x, y, z}` stays a triple.
+- The world lacks the name: returns `old`. The name goes on `ChaosPlace.missing()`.
+- An old position on a world points at a tile that does not exist. Systems that check `Tile()` skip it.
+
+The world's places are in `data/lib/chaos_world_places.lua` (schema `chaos-world-places/1`). `install_world.py`
+writes it from the world's manifest and `<id>-campaign.json` through `tools/world_places.py`. The file is inert
+unless its `world` is config.lua `mapName`, the rule of `campaign_core.lua` K.forMap. A revert keeps it on disk.
+Other calls: `get`, `has`, `installed`, `oldMap`, `poi` (the world's map marks for `poi.lua`), `asked`, `setData`
+for tests.
+
+What the world gives (`world_places.derive`):
+
+| Name | From |
+|---|---|
+| `temple.<town slug>`, `town.<slug>`, `temple.main`, `town.main` | the manifest towns, the first is main |
+| `temple.<city id>`, `city.<id>.landing` | the campaign cities, the first city's temple is main |
+| `npc.<kind>.<city>`, `npc.<kind>` | the campaign city NPC spots (`npc.wandering_paths`) |
+| `zone.<id>.start`, `waypoint.<id>`, `zone.<id>.boss`, `gate.<id>` | the campaign zones, waypoints and gates |
+| `invasion.main`, `invasion.cinderhold` | the main temple +- 45 tiles, the target on the temple |
+| any name | the campaign json field `places` (`{name: [x, y, z]}` or an entry table): it wins over the rest |
+
+The campaign's `places` field is the reservation hook for the generator. Phase 2 can name a room there without a
+change to the resolver. `world_campaign.py` is not edited by this phase.
+
+### Moved configs
+
+Each entry keeps its old value as the fallback. `tests/world_places_test.lua` loads every moved config with no
+world and with a plain identity resolver: the same table. On a world that names every place with a marker, each
+marker reaches its entry and nothing else changes.
+
+| Config | Place names |
+|---|---|
+| `bossspawns_config.lua` | `boss.<key>` (50) |
+| `waystone_tiers_config.lua` | `waystone.map.1-12`, `waystone.arrival.1-12` |
+| `invasion_config.lua` | `invasion.<key>` (5) |
+| `tales_config.lua` | `tale.<tale>.visit`, `tale.<tale>.elite` (19) |
+| `professions_config.lua` | `gather.<key>` (8) |
+| `guild_config.lua` | `guildhall.hunt.<name>` (4) |
+| `chaos_constants.lua` dungeons | `dungeon.1.area`, `dungeon.2.boss`, `dungeon.3.area`, `dungeon.4.area` |
+| `descent_config.lua`, `raid_config.lua` | `portal.descent.main`, `portal.raid.main` |
+| `areagen_config.lua` | `areagen.<emberdeep / ossuary / cinderfall>.entrance` and `.back` |
+| `rumours_config.lua` | `rumour.<key>` (2) |
+| `goals_config.lua`, `xmas_event_config.lua`, `wandering_paths_config.lua` | `hunt_teleports.room`, `xmas.tree`, `npc.wandering_paths` |
+
+### Old-map only
+
+Structures of the old map are marked, not resolved:
+
+```lua
+-- world-places: old-map-only REASON {
+...
+-- world-places: }
+```
+
+REASON is one of:
+
+- a step of `install_all.py` `OLD_MAP_STEPS` (or `lategame`): the step that builds it is skipped on a world;
+- `guard:FILE`: the reader uses the block only while the old map holds;
+- `runtime:FILE`: the file asks `ChaosPlace.oldMap()`.
+
+Marked blocks:
+
+- `cityportals_config.lua` towns: `guard:cityportals_core.lua`. The old temples never match a world's temple.
+- `temple_portals_config.lua`: towns are `mapfixes`, the tidy block is `templetidy`.
+- `npc_booths_config.lua`: `runtime:npc_booths_core.lua`. `K.booths` is empty on a world.
+- `hunt_warnings_config.lua` places: `runtime:hunt_warnings.lua`. No warnings index on a world.
+- `hunt_teleports_config.lua` room, hall and returns: `runtime:hunt_teleports.lua`. The system is off on a world.
+- `tools/tester_helper_core.lua` HALL and HALL_DOOR: `runtime:hunt_teleports.lua`.
+- `waystone_tiers_config.lua` clearPath: `guard:waystone_tiers.lua`.
+
+`poi.lua` takes the world's map marks from `ChaosPlace.poi()` on a world.
+`check_world_coords.py` `OLD_MAP_FILES` names whole files (`data/chaos_poi.lua`, the spawn, dead hole, hall hunt,
+decor flame, annex and gate tables of `tools/`), each with its step.
+
+### The inventory
+
+`tools/ci/check_world_coords.py` counts a coordinate inside a `place(...)` call as `resolved` and one inside a marked
+block or an `OLD_MAP_FILES` file as `oldmap`. Neither is in `world_coords_inventory.csv` any more. It prints the
+moved counts (`--places`). `--check` also fails on a reason that does not hold: an unknown step, a missing guard
+file, a runtime file without `oldMap()`, an unclosed block, a place name not in lower-case dotted words.
+Last run: 156 resolved coordinates in 14 files (127 names), 4,918 old-map in 23 files.
+
+Left on the inventory:
+
+- `mainquest_config.lua` (37): left to the phase 2 work on the main quest.
+- Two false positives (`molten_altar.json`, `progression_config.lua`).
+- The instance grids, as before.
+
+### Rooms the world needs
+
+A name the world does not give falls back to the old position. On a world that system stays off.
+`world_places.py --check` (CI) fails when a config asks a name that is neither derived nor a NEEDS row.
+`--needs` prints the table. `--world DIR` reports what a built world gives and lacks. `--world DIR --lua` prints
+the file.
+
+| Place | Size | Purpose | Read by |
+|---|---|---|---|
+| `portal.descent.main` | 1 tile, clear 3 x 3 front, at the main temple | Ember Descent portal (gallery of 12 alcoves, about 25 x 6) | descent.lua |
+| `portal.raid.main` | 1 tile, clear 3 x 3 front, at the main temple | raid portal | raid.lua |
+| `dungeon.1.area` | 53 x 40, one floor | Bones Dungeon boss room | dungeons.lua |
+| `dungeon.2.boss` | 1 tile in a room of about 20 x 20 | Master of the Elements | dungeons.lua |
+| `dungeon.3.area` | 129 x 148, floors 0-10 | Forbidden Chevalier tower | dungeons.lua |
+| `dungeon.4.area` | 285 x 150, floors 8-12 | Rootmaw caves | dungeons.lua |
+| `boss.*` | lair of 13 x 13 to 41 x 41 in a zone of the boss level | tracked map boss spawns | bossspawns.lua, gen_poi.py |
+| `waystone.map.*` | about 160-320 x 110-210, 12 maps | waystone tier maps; the base device must agree | waystone_tiers.lua |
+| `waystone.arrival.*` | 1 tile per map | waystone arrival | waystone_tiers.lua, tester_checks.py |
+| `gather.*` | radius 20-24 in a hunt of the tier | gathering grounds | professions.lua |
+| `invasion.*` | 91 x 91 round a temple; hunts about 110 x 46 | invasion areas past the main town | invasion.lua |
+| `guildhall.hunt.*` | landing and way back in a hunt of 650-900 | guild hall endgame hunts | guild_hall.lua |
+| `rumour.*` | 1 point in a hunt of 100 / 150 | rumour hunting grounds | rumours.lua |
+| `tale.*` | radius 8 in a hunt of the tale band | tale visits and elites (19) | tales.lua |
+| `areagen.*.entrance` / `.back` | 1 portal tile and 1 tile beside it, area level 1000-1300 | runtime area entrances | areagen.lua |
+| `hunt_teleports.room` | none: no teleport room on a world | goals window mark | goals.lua |
+| `xmas.tree` | free 3 x 3 on the main square | Christmas tree | xmas_event.lua |
+
+### Install hook
+
+`install_world.py` writes the places file with the rest of the world (backup, `.tmp` and replace). It stays on a
+revert: inert by mapName. This is the one change to that file.
+
+Tests: `tests/world_places_test.lua` (server loop: resolver, inert file, every moved config, the booth guard),
+`tools/world_places_test.py` (derive, aliases, marks, the file read back by luajit and lua5.3, NEEDS),
+`tools/install_world_test.py` (the file is written), `tools/ci/check_world_coords_test.py` (spans, markers, reasons,
+the shrunk inventory). The Python Lua readers `audit_map_tiles.py` `_Lua` and `tester_codex.py` `lua_table` read
+`place("name", old)` as `old`.
+
 ## Campaign world (new map phase 1) (O962) (`tools/world_campaign.py`, `tools/world_gen.py`)
 
 A spec with a `campaign` field makes a story world: acts in order, zones in order, a few cities.

@@ -29,7 +29,8 @@ What it does, in order (nothing is written before every check passed):
      earlier data/lib/chaos_campaign.lua (backed up first). A campaign file that does not hold acts, zones with copies and
      gates of the gate block 47110-47129 is a refusal. A file already there with the same bytes is left alone; one with other bytes is
      moved to the backup first. Each copy goes through <file>.tmp and os.replace, then its sha256 is compared with the
-     source.
+     source. Every world also gets data/lib/chaos_world_places.lua: the named places of the world for the configs'
+     place("name", old) calls (tools/world_places.py, O969; inert while mapName is another map, like the campaign file).
   3. config.lua: mapName = "<id>" (the line is changed in place; config.lua goes to the backup first). The engine reads
      the spawn and house file names from the map's header, so mapName is the only config key.
   4. the marker data/world/chaos_world.json: the world id, its name and seed, the map's sha256, the files, and the map
@@ -68,6 +69,7 @@ sys.path.insert(0, os.path.join(ROOT, 'tools', 'ci'))
 
 MARKER = 'chaos_world.json'
 CAMPAIGN_LUA = os.path.join('data', 'lib', 'chaos_campaign.lua')
+PLACES_LUA = os.path.join('data', 'lib', 'chaos_world_places.lua')  # O969: tools/world_places.py
 CAMPAIGN_SCHEMA = 'chaos-campaign/'
 GATE_BLOCK = (47110, 47129)
 MARKER_SCHEMA = 'chaos-world-install/1'
@@ -474,6 +476,10 @@ def install(server, world_dir, dry=False, log=print, stamp=None):
     lua_path = os.path.join(server, CAMPAIGN_LUA)
     old_lua = open(lua_path, encoding='utf-8').read() if os.path.isfile(lua_path) else None
     new_lua = campaign_lua(world['campaign']) if world.get('campaign') is not None else None
+    import world_places
+    places_path = os.path.join(server, PLACES_LUA)
+    old_places = open(places_path, encoding='utf-8').read() if os.path.isfile(places_path) else None
+    new_places = world_places.places_lua(wid, world['manifest'], world.get('campaign'))
     mpath = os.path.join(server, 'data', 'world', MARKER)
     old_marker = open(mpath, encoding='utf-8').read() if os.path.isfile(mpath) else None
     todo = [p for p in plan if p[0] != 'same']
@@ -486,7 +492,9 @@ def install(server, world_dir, dry=False, log=print, stamp=None):
     if new_lua != old_lua:
         lines.append('%s %s' % (('would write' if dry else 'write') if new_lua is not None else
                                 ('would remove' if dry else 'remove'), CAMPAIGN_LUA.replace(os.sep, '/')))
-    if not todo and new_text == text and new_marker == old_marker and new_lua == old_lua:
+    if new_places != old_places:
+        lines.append('%s %s' % ('would write' if dry else 'write', PLACES_LUA.replace(os.sep, '/')))
+    if not todo and new_text == text and new_marker == old_marker and new_lua == old_lua and new_places == old_places:
         return 0, lines + ['world %s is installed already: nothing to do' % wid] + ['WARNING: ' + w for w in warns]
     if dry:
         return 0, lines + ['dry run: nothing written'] + ['WARNING: ' + w for w in warns]
@@ -518,6 +526,13 @@ def install(server, world_dir, dry=False, log=print, stamp=None):
                 with open(lua_path + '.tmp', 'w', encoding='utf-8') as f:
                     f.write(new_lua)
                 os.replace(lua_path + '.tmp', lua_path)
+        if new_places != old_places:
+            if old_places is not None:
+                backed.append(backup(server, stamp, PLACES_LUA))
+            os.makedirs(os.path.dirname(places_path), exist_ok=True)
+            with open(places_path + '.tmp', 'w', encoding='utf-8') as f:
+                f.write(new_places)
+            os.replace(places_path + '.tmp', places_path)
     except (OSError, WorldError) as e:
         return 1, lines + ['FAILED %s' % e]
     if backed:

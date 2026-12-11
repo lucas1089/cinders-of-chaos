@@ -2,7 +2,7 @@
 """Map positions held in the server's configs and data files, against the instance grids and a world's bounds
 (new map plan, phase 1; server/README.md "Installing a generated world (new map phase 1)").
 
-usage: python3 -I tools/ci/check_world_coords.py [--write | --check] [--world DIR | --bounds FILE] [--list] [--quiet]
+usage: python3 -I tools/ci/check_world_coords.py [--write | --check] [--world DIR | --bounds FILE] [--list] [--places] [--quiet]
 
 What is scanned (SCAN below): every .lua, .xml, .csv and .json under server/data, the .csv and .json files of server/tools,
 and the area plans under server/tools/areaplan. Tests (*_test.*, tests/) are left out. A coordinate is one of:
@@ -19,6 +19,18 @@ Each coordinate gets a class:
               that sets it, and --check fails when that line is gone: the grid moved and this table must follow);
   base        inside the current base map (BASE: x 30700-34600, y 30900-33850, server/README.md "The map");
   other       anywhere else.
+
+World places (phase 3, O969; server/README.md "World places (phase 3)"): a coordinate no longer counts as an old-map
+position, and leaves the inventory, when
+  * it stands inside a resolver call  place("name", ...)  (Chaos.place / ChaosPlace.place, data/lib/chaos_place.lua):
+    the generated world's position of that place when one is installed, the old value otherwise (class resolved);
+  * it stands between the markers  -- world-places: old-map-only REASON {  and  -- world-places: }  of a Lua file, or in
+    a file of OLD_MAP_FILES (class oldmap). REASON says why the old position is never used on a generated world:
+      STEP          an install_all.py step of OLD_MAP_STEPS (or lategame) builds the old map from it: skipped on a world;
+      guard:FILE    FILE (data/scripts/chaos) uses the block only while the old map is there (a temple compared, say);
+      runtime:FILE  FILE asks ChaosPlace.oldMap() and leaves the block alone on a world.
+  --check fails on a reason that does not hold (a step that is not in OLD_MAP_STEPS, a FILE that is missing, a runtime
+  FILE without oldMap()) and on a place name that is not lower-case words joined by dots. --places prints every name.
 
 Modes:
   (none)      print the summary per class and pass. CI runs this way today: the inventory is a report, not a gate.
@@ -79,6 +91,33 @@ GRIDS = [
     ('deepareas', 24576, 24576, 25599, 25599, 'areagen_config.lua', 'own empty block x/y 24576-25599'),
 ]
 CHAOS_DIR = os.path.join(SERVER, 'data', 'scripts', 'chaos')
+INSTALL_ALL = os.path.join(SERVER, 'tools', 'install_all.py')
+
+# whole files whose positions are the old map's only (see the docstring: REASON); the reason is checked by --check
+OLD_MAP_FILES = {
+    'server/data/chaos_poi.lua': 'runtime:poi.lua',  # written from the installed map by the step poi (OLD_MAP_STEPS)
+    'server/tools/spawn_density.json': 'spawns',
+    'server/tools/spawn_tuning.json': 'spawns',
+    'server/tools/spawn_expand.json': 'spawns',
+    'server/tools/dead_holes.csv': 'deadholes',
+    'server/tools/late_game_spawns.csv': 'lategame',
+    'server/tools/teleport_fixes.csv': 'mapfixes',
+    'server/tools/hall_hunts.csv': 'contentareas',
+    'server/tools/decor_flames_map.csv': 'decorflamesmap',
+    'server/tools/hunt_annexes.json': 'huntannexes',
+    'server/tools/hunt_gates.csv': 'huntgates',
+    'server/tools/areaplan/annexes/scaledrake_roost.json': 'huntannexes',
+    'server/tools/areaplan/annexes/fangclaw_den.json': 'huntannexes',
+    'server/tools/areaplan/annexes/emerald_vaults.json': 'huntannexes',
+    'server/tools/areaplan/annexes/deathrattle_ossuary.json': 'huntannexes',
+    'server/tools/areaplan/annexes/blackblade_warren.json': 'huntannexes',
+}
+# steps that are not in OLD_MAP_STEPS but leave the old map's rows out on a world all the same (install_all.py)
+EXTRA_STEPS = {'lategame': 'writes the experience stages only on a generated world'}
+PLACE_CALL = re.compile(r'(?<![\w])(?:[A-Za-z_][\w]*\.)?place\s*\(\s*"([^"]*)"\s*,')
+PLACE_NAME = re.compile(r'[a-z0-9_]+(?:\.[a-z0-9_]+)+')
+MARK_BEGIN = re.compile(r'--\s*world-places:\s*old-map-only\s+(\S+)\s*\{')
+MARK_END = re.compile(r'--\s*world-places:\s*\}')
 
 TEXT_EXT = ('.lua', '.xml', '.csv', '.json')
 NUM = r'(\d{1,5})'
@@ -142,6 +181,11 @@ def _line_of(text, starts, pos):
 
 def coords_in_text(text, ext):
     """[(line, x, y, z or None)] of one file's text"""
+    return sorted(set(r[1:] for r in coords_at(text, ext)), key=lambda r: (r[0], r[1], r[2], -1 if r[3] is None else r[3]))
+
+
+def coords_at(text, ext):
+    """[(offset or None, line, x, y, z or None)] of one file's text (a CSV row has no offset)"""
     starts = [0] + [m.end() for m in re.finditer('\n', text)]
     found = []
 
@@ -149,9 +193,9 @@ def coords_in_text(text, ext):
         x, y = int(x), int(y)
         z = None if z is None or z == '' else int(z)
         if _ok(x, y, z):
-            found.append((_line_of(text, starts, pos), x, y, z))
+            found.append((pos, _line_of(text, starts, pos), x, y, z))
     if ext == '.csv':
-        found += coords_in_csv(text)
+        found += [(None,) + r for r in coords_in_csv(text)]
     if ext == '.xml':
         for m in XML_TAG.finditer(text):
             attrs = dict(XML_ATTR.findall(m.group(0)))
@@ -166,7 +210,71 @@ def coords_in_text(text, ext):
     for rx in (KEYED, POSITION, TRIPLE):
         for m in rx.finditer(text):
             add(m.start(), m.group(1), m.group(2), m.group(3))
-    return sorted(set(found), key=lambda r: (r[0], r[1], r[2], -1 if r[3] is None else r[3]))
+    return found
+
+
+def call_end(text, i):
+    """the offset just past the parenthesis that closes the one at text[i] (Lua strings and comments skipped), or None"""
+    depth, n = 0, len(text)
+    while i < n:
+        c = text[i]
+        if c in '"\'':
+            q, i = c, i + 1
+            while i < n and text[i] != q:
+                i += 2 if text[i] == '\\' else 1
+        elif c == '-' and text.startswith('--', i):
+            j = text.find('\n', i)
+            i = n if j < 0 else j
+            continue
+        elif c in '({[':
+            depth += 1
+        elif c in ')}]':
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return None
+
+
+def place_calls(text):
+    """the resolver calls of a Lua text that are code (a call inside a -- comment is left out)"""
+    out = []
+    for m in PLACE_CALL.finditer(text):
+        if '--' not in text[text.rfind('\n', 0, m.start()) + 1:m.start()]:
+            out.append(m)
+    return out
+
+
+def spans_of(text):
+    """[(start, end, kind, label)] of a Lua text: resolver calls (kind 'resolved', label the place name) and old-map
+    blocks (kind 'oldmap', label the reason); an unclosed one is a span to the end (and --check names it)"""
+    out = []
+    for m in place_calls(text):
+        end = call_end(text, text.index('(', m.start()))
+        out.append((m.start(), end if end else len(text), 'resolved', m.group(1)))
+    begin = None
+    for m in re.finditer(r'[^\n]*', text):
+        b = MARK_BEGIN.search(m.group(0))
+        if b and begin is None:
+            begin = (m.start(), b.group(1))
+        elif MARK_END.search(m.group(0)) and begin is not None:
+            out.append((begin[0], m.end(), 'oldmap', begin[1]))
+            begin = None
+    if begin is not None:
+        out.append((begin[0], len(text), 'oldmap', begin[1] + ' (no end marker)'))
+    return out
+
+
+def place_names(root=ROOT):
+    """[(path, line, name)] of every resolver call in the scanned Lua files"""
+    out = []
+    for rel, p in files_to_scan(root):
+        if not p.endswith('.lua'):
+            continue
+        text = open(p, encoding='utf-8', errors='replace').read()
+        for m in place_calls(text):
+            out.append((rel, text.count('\n', 0, m.start()) + 1, m.group(1)))
+    return out
 
 
 def coords_in_csv(text):
@@ -229,17 +337,88 @@ def classify(x, y):
     return 'other'
 
 
-def scan(root=ROOT):
-    """[(path, line, x, y, z, class)] sorted"""
-    rows = []
+def scan_all(root=ROOT):
+    """[(path, line, x, y, z, class, label)] sorted: every coordinate, the resolved and old-map ones too (label: the place
+    name or the old-map reason, '' for the others)"""
+    rows = set()
     for rel, p in files_to_scan(root):
         try:
             text = open(p, encoding='utf-8', errors='replace').read()
         except OSError:
             continue
-        for line, x, y, z in coords_in_text(text, os.path.splitext(p)[1].lower()):
-            rows.append((rel, line, x, y, z, classify(x, y)))
-    return sorted(rows, key=lambda r: (r[0], r[1], r[2], r[3], -1 if r[4] is None else r[4]))
+        ext = os.path.splitext(p)[1].lower()
+        spans = spans_of(text) if ext == '.lua' else []
+        whole = OLD_MAP_FILES.get(rel)
+        for pos, line, x, y, z in coords_at(text, ext):
+            cls, label = classify(x, y), ''
+            if whole:
+                cls, label = 'oldmap', whole
+            else:
+                hit = [sp for sp in spans if pos is not None and sp[0] <= pos < sp[1]]
+                if hit:
+                    sp = min(hit, key=lambda sp: sp[1] - sp[0])
+                    cls, label = sp[2], sp[3]
+            rows.add((rel, line, x, y, z, cls, label))
+    return sorted(rows, key=lambda r: (r[0], r[1], r[2], r[3], -1 if r[4] is None else r[4], r[5], r[6]))
+
+
+def scan(root=ROOT):
+    """[(path, line, x, y, z, class)] sorted: the coordinates still to move (resolved and old-map ones left out)"""
+    out = sorted({r[:6] for r in scan_all(root) if r[5] not in ('resolved', 'oldmap')},
+                 key=lambda r: (r[0], r[1], r[2], r[3], -1 if r[4] is None else r[4]))
+    return out
+
+
+def old_map_steps():
+    """the step names of install_all.py OLD_MAP_STEPS"""
+    try:
+        text = open(INSTALL_ALL, encoding='utf-8').read()
+    except OSError:
+        return set()
+    i = text.find('OLD_MAP_STEPS = {')
+    if i < 0:
+        return set()
+    return set(re.findall(r"^\s*'([a-z0-9_]+)'\s*:", text[i:text.index('\n}', i)], re.M))
+
+
+def reason_problem(reason, steps=None):
+    """None when an old-map reason holds, else the text of what is wrong"""
+    steps = old_map_steps() if steps is None else steps
+    if reason.endswith('(no end marker)'):
+        return 'an old-map block without its end marker'
+    if ':' in reason:
+        kind, f = reason.split(':', 1)
+        p = os.path.join(CHAOS_DIR, f)
+        if kind not in ('guard', 'runtime'):
+            return 'unknown reason kind %s' % kind
+        if not os.path.isfile(p):
+            return '%s names data/scripts/chaos/%s, which is missing' % (reason, f)
+        if kind == 'runtime' and 'oldMap()' not in open(p, encoding='utf-8', errors='replace').read():
+            return '%s: the file never asks ChaosPlace.oldMap()' % reason
+        return None
+    if reason in steps or reason in EXTRA_STEPS:
+        return None
+    return 'the step %s is not in install_all.py OLD_MAP_STEPS' % reason
+
+
+def resolve_problems(rows_all=None):
+    """[text] of the reasons and place names that do not hold"""
+    rows_all = scan_all() if rows_all is None else rows_all
+    steps = old_map_steps()
+    out = set()
+    for r in rows_all:
+        if r[5] == 'oldmap' and r[0] not in OLD_MAP_FILES:
+            bad = reason_problem(r[6], steps)
+            if bad:
+                out.add('%s (old-map block %s) %s' % (r[0], r[6], bad))
+    for rel, line, name in place_names():
+        if not PLACE_NAME.fullmatch(name):
+            out.add('%s:%d the place name %r is not lower-case words joined by dots' % (rel, line, name))
+    for rel, reason in OLD_MAP_FILES.items():
+        bad = reason_problem(reason, steps)
+        if bad:
+            out.add('%s (OLD_MAP_FILES) %s' % (rel, bad))
+    return sorted(out)
 
 
 def inventory_text(rows):
@@ -325,6 +504,13 @@ def outside(rows, boxes):
     return bad
 
 
+def summary_moved(rows_all):
+    res = [r for r in rows_all if r[5] == 'resolved']
+    old = [r for r in rows_all if r[5] == 'oldmap']
+    return ['  %-18s %6d in %4d file(s), %d place name(s)' % ('resolved', len(res), len({r[0] for r in res}), len({r[6] for r in res})),
+            '  %-18s %6d in %4d file(s)' % ('oldmap', len(old), len({r[0] for r in old}))]
+
+
 def summary(rows):
     by_cls, files = {}, {}
     for r in rows:
@@ -344,7 +530,7 @@ def main(argv):
     opts, i = {}, 0
     while i < len(argv):
         a = argv[i]
-        if a in ('--write', '--check', '--list', '--quiet'):
+        if a in ('--write', '--check', '--list', '--quiet', '--places'):
             opts[a] = True
         elif a in ('--world', '--bounds'):
             if i + 1 >= len(argv):
@@ -360,10 +546,18 @@ def main(argv):
             return 2
         i += 1
     say = (lambda *_a: None) if opts.get('--quiet') else print
-    rows = scan()
+    rows_all = scan_all()
+    rows = sorted({r[:6] for r in rows_all if r[5] not in ('resolved', 'oldmap')},
+                  key=lambda r: (r[0], r[1], r[2], r[3], -1 if r[4] is None else r[4]))
     for line in summary(rows):
         say(line)
+    say('moved off the inventory (world places, phase 3):')
+    for line in summary_moved(rows_all):
+        say(line)
     rc = 0
+    if opts.get('--places'):
+        for rel, line, name in place_names():
+            print('%s %s:%d' % (name, rel, line))
     drift = grid_drift()
     for d in drift:
         print('GRID MOVED %s' % d)
@@ -377,6 +571,9 @@ def main(argv):
             print('%s is stale: run python3 -I tools/ci/check_world_coords.py --write and commit it' % INVENTORY_REL)
             rc = 1
         if drift:
+            rc = 1
+        for bad in resolve_problems(rows_all):
+            print('WORLD PLACES %s' % bad)
             rc = 1
     boxes = None
     if opts.get('--world'):

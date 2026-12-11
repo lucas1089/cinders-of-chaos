@@ -18,6 +18,19 @@
 -- Fishing ...), which stay as they are: items and passive nodes raise those, never a profession level, so the
 -- experience bonus cannot be pumped with gear.
 
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 local C = {}
 
 C.enabled = true
@@ -146,22 +159,22 @@ C.nodeSpacing = 3 -- nodes of one area stay at least this many tiles apart
 -- area key: the same tiles after every restart. `pos` lists add fixed spots (used before the random picks).
 -- tier: the place's tier (C.tiers); fishing: true = water in the box fishes at this tier (Angling).
 C.areas = {
-	{key = "gutworm_burrows", name = "Gutworm Burrows", tier = 1, center = {x = 32224, y = 32746, z = 8}, r = 20,
-		nodes = {delving = 10}, monsters = "gutworms"},
-	{key = "wolf_meadows", name = "Wolf Meadows", tier = 1, center = {x = 32580, y = 32036, z = 7}, r = 22,
-		nodes = {wortcunning = 10}, fishing = true, monsters = "wolves, bears"},
-	{key = "cyclops_crags", name = "Cyclops Crags", tier = 2, center = {x = 32448, y = 32073, z = 8}, r = 20,
-		nodes = {delving = 10}, monsters = "cyclopes"},
-	{key = "lions_rest", name = "Lion's Rest", tier = 2, center = {x = 32661, y = 32103, z = 7}, r = 20,
-		nodes = {wortcunning = 10}, fishing = true, monsters = "lions"},
-	{key = "dragon_scar", name = "Dragon Scar", tier = 3, center = {x = 33215, y = 31297, z = 7}, r = 24,
-		nodes = {delving = 10, wortcunning = 10}, fishing = true, monsters = "dragons"},
-	{key = "behemoth_depths", name = "Behemoth Depths", tier = 4, center = {x = 33521, y = 31643, z = 13}, r = 22,
-		nodes = {delving = 12}, monsters = "behemoths"},
-	{key = "hydra_fens", name = "Hydra Fens", tier = 4, center = {x = 33700, y = 31657, z = 14}, r = 20,
-		nodes = {wortcunning = 12}, fishing = true, monsters = "hydras"},
-	{key = "infernal_rift", name = "Infernal Rift", tier = 5, center = {x = 33841, y = 31312, z = 12}, r = 22,
-		nodes = {delving = 10, wortcunning = 10}, monsters = "infernal demons"}
+	place("gather.gutworm_burrows", {key = "gutworm_burrows", name = "Gutworm Burrows", tier = 1, center = {x = 32224, y = 32746, z = 8}, r = 20,
+		nodes = {delving = 10}, monsters = "gutworms"}),
+	place("gather.wolf_meadows", {key = "wolf_meadows", name = "Wolf Meadows", tier = 1, center = {x = 32580, y = 32036, z = 7}, r = 22,
+		nodes = {wortcunning = 10}, fishing = true, monsters = "wolves, bears"}),
+	place("gather.cyclops_crags", {key = "cyclops_crags", name = "Cyclops Crags", tier = 2, center = {x = 32448, y = 32073, z = 8}, r = 20,
+		nodes = {delving = 10}, monsters = "cyclopes"}),
+	place("gather.lions_rest", {key = "lions_rest", name = "Lion's Rest", tier = 2, center = {x = 32661, y = 32103, z = 7}, r = 20,
+		nodes = {wortcunning = 10}, fishing = true, monsters = "lions"}),
+	place("gather.dragon_scar", {key = "dragon_scar", name = "Dragon Scar", tier = 3, center = {x = 33215, y = 31297, z = 7}, r = 24,
+		nodes = {delving = 10, wortcunning = 10}, fishing = true, monsters = "dragons"}),
+	place("gather.behemoth_depths", {key = "behemoth_depths", name = "Behemoth Depths", tier = 4, center = {x = 33521, y = 31643, z = 13}, r = 22,
+		nodes = {delving = 12}, monsters = "behemoths"}),
+	place("gather.hydra_fens", {key = "hydra_fens", name = "Hydra Fens", tier = 4, center = {x = 33700, y = 31657, z = 14}, r = 20,
+		nodes = {wortcunning = 12}, fishing = true, monsters = "hydras"}),
+	place("gather.infernal_rift", {key = "infernal_rift", name = "Infernal Rift", tier = 5, center = {x = 33841, y = 31312, z = 12}, r = 22,
+		nodes = {delving = 10, wortcunning = 10}, monsters = "infernal demons"})
 }
 
 -- ------------------------------------------------------------------ flaying

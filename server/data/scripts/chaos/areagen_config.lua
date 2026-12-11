@@ -8,6 +8,19 @@
 -- the live items.otb and the live client pair with `server/tools/areagen_export.py check` (each id is known, has a
 -- client sprite, and grounds are grounds, borders are borders). Border pieces and wall pieces were measured on the
 -- live map with `tools/map/derive_borders.py` (the piece each neighbour pattern carries there).
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 return {
 	enabled = true,
 
@@ -1155,7 +1168,7 @@ return {
 					{"Grindmaw the Mauler", 2}}},
 			boss = {monster = "Grindmaw the Mauler", name = "The Emberdeep Maw", level = 1100, healthMult = 8,
 				damageMult = 1.25, spawntime = 3600, radius = 6},
-			entrance = {x = 33221, y = 33135, z = 8}, back = {x = 33221, y = 33136, z = 8}
+			entrance = place("areagen.emberdeep.entrance", {x = 33221, y = 33135, z = 8}), back = place("areagen.emberdeep.back", {x = 33221, y = 33136, z = 8})
 		},
 		{
 			id = "ossuary", name = "Sunken Ossuary", kind = "dungeon", theme = "ossuary", enabled = true, seed = 2002,
@@ -1168,7 +1181,7 @@ return {
 					{"Dreamgorger", 2}}},
 			boss = {monster = "Dawn Strayer", name = "The Ossuary Warden", level = 1200, healthMult = 8, damageMult = 1.25,
 				spawntime = 3600},
-			entrance = {x = 34295, y = 31100, z = 13}, back = {x = 34295, y = 31101, z = 13}
+			entrance = place("areagen.ossuary.entrance", {x = 34295, y = 31100, z = 13}), back = place("areagen.ossuary.back", {x = 34295, y = 31101, z = 13})
 		},
 		{
 			id = "cinderfall", name = "Cinderfall Wastes", kind = "waste", theme = "cinderfall", enabled = true, seed = 3003,
@@ -1181,7 +1194,7 @@ return {
 					{"Garack", 1}}},
 			boss = {monster = "Azure Dragon", name = "Cinderwing", level = 1300, healthMult = 8, damageMult = 1.25,
 				spawntime = 3600, radius = 7},
-			entrance = {x = 31667, y = 31269, z = 7}, back = {x = 31667, y = 31270, z = 7}
+			entrance = place("areagen.cinderfall.entrance", {x = 31667, y = 31269, z = 7}), back = place("areagen.cinderfall.back", {x = 31667, y = 31270, z = 7})
 		},
 		{
 			-- a run of the dungeon system (dungeons.lua): registered as base dungeon `dungeon.id` at startup, monsters
