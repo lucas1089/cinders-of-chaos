@@ -7,6 +7,7 @@
 -- O981: the effect layers. At the same first think the boss gets the outfit shader of its accent (data/lib/chaos_campaign_boss_fx.lua,
 -- generated; client game_chaosshaders draws it), and boss_mechanics.lua calls X.onPhase when the fight enters a phase: a phase that
 -- turns the accent (Caelith) swaps the shader. Only from config.lua chaosClientPair 120 on (the bosses' outfits of pair 120).
+-- O981 b: every layer set is noted (X.layers, a console line) for the tester bots' boss_copy_walk.
 
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
@@ -63,7 +64,37 @@ function X.applyLayer(creature, phase)
 	end
 	outfit.lookShader = id
 	local ok = pcall(function() creature:setOutfit(outfit) end)
+	if ok then
+		X.noteLayer(creature, phase or 1, id)
+	end
 	return ok and id or nil
+end
+
+-- O981 b: the layers set on each act boss, in order ({phase, id}), and one console line each, so a tester bot (testers_boss.lua probe)
+-- and the log show the swap of every phase even when the bot looked between two of them. A few lines a fight; the table forgets a
+-- boss that is gone when it holds more than 32.
+X.layers = X.layers or {}
+function X.noteLayer(creature, phase, id)
+	local cid = creature:getId()
+	local list = X.layers[cid]
+	if not list then
+		local n = 0
+		for k in pairs(X.layers) do
+			n = n + 1
+			if n > 32 and not Monster(k) then
+				X.layers[k] = nil
+			end
+		end
+		list = {}
+		X.layers[cid] = list
+	end
+	list[#list + 1] = {phase = phase, id = id}
+	print(string.format("[Chaos campaign bosses] %s: phase %d, outfit shader %d", creature:getName(), phase, id))
+end
+
+-- the shader ids of the boss's phases ({33, 34, 35}), nil when it is no act boss or the pair is under the layers' pair
+function X.phaseShaders(name)
+	return K.phaseShaders(FX, name, X.pair)
 end
 
 -- boss_mechanics.lua: the fight of `boss` entered phase `phase`

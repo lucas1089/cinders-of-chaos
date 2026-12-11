@@ -50,6 +50,25 @@ function K.shaderFor(fx, name, phase, clientPair)
 	return nil
 end
 
+-- the shader ids of every fight phase of an act boss, in phase order ({33, 34, 35} for Caelith), nil as K.shaderFor (the tester
+-- bots compare the layer the server set in each phase with these, testers_boss.lua probe)
+function K.phaseShaders(fx, name, clientPair)
+	if not K.shaderFor(fx, name, 1, clientPair) then
+		return nil
+	end
+	local want = name:lower()
+	for _, b in ipairs(fx.bosses or {}) do
+		if b.name:lower() == want then
+			local out = {}
+			for i, row in ipairs(b.phases or {}) do
+				out[i] = row.id
+			end
+			return out
+		end
+	end
+	return nil
+end
+
 -- config.lua `chaosClientPair = N` of the server (README "Client pair guard"), nil when the line is missing
 function K.parsePair(text)
 	if type(text) ~= "string" then

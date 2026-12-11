@@ -32,6 +32,10 @@ on:
         description: "Optional comma list: guided rows or areas, or check names (empty: all)"
         required: false
         default: ""
+      boss:
+        description: "Optional boss name for the check boss_copy_walk, an act boss too (e.g. caelith; empty: the highest key boss of the level)"
+        required: false
+        default: ""
       bots:
         description: "Tester bots (1 to 20)"
         required: false
@@ -70,6 +74,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       LT_MODE: ${{ inputs.mode }}
       LT_ONLY: ${{ inputs.only }}
+      LT_BOSS: ${{ inputs.boss }}
       LT_BOTS: ${{ inputs.bots }}
       LT_MINUTES: ${{ inputs.minutes }}
       LT_LEVELS: ${{ inputs.levels }}
@@ -99,6 +104,10 @@ jobs:
           fi
           if [ -n "$LT_ONLY" ] && ! [[ "$LT_ONLY" =~ ^[A-Za-z0-9_\ ,-]+$ ]]; then
             echo "::error::only must be names of rows, areas or checks separated by commas"
+            exit 1
+          fi
+          if [ -n "$LT_BOSS" ] && ! [[ "$LT_BOSS" =~ ^[A-Za-z0-9\ \',-]{1,40}$ ]]; then
+            echo "::error::boss must be a boss name of letters, spaces and , ' - (at most 40)"
             exit 1
           fi
           if [ -n "$LT_SWITCHES" ] && ! [[ "$LT_SWITCHES" =~ ^[a-z0-9]+(,[a-z0-9]+)*$ ]]; then

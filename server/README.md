@@ -12049,7 +12049,8 @@ optional comma list of guided rows or areas (`tester_guided.select_rows`, `teste
 20 (default 4); `minutes` 5 to 300 (default 120; a guided run ends sooner when every row has its verdict); `levels` the bots' levels in
 turn (default 150,500,1000,1800, so every level gate of `tester_checks.LEVEL_GATES` has a bot); `switch_on` (default
 on): the systems that ship OFF go ON in the run's server copy only; `switches` (optional) the keys of `live_switches.py` to switch on
-instead of all of them (e.g. `wanderingpaths`).
+instead of all of them (e.g. `wanderingpaths`); `boss` (optional, O981 b) the boss of the check `boss_copy_walk` by name or a part of
+it, letters, spaces and `,'-` only (e.g. `caelith`; `testers.py --boss`).
 
 **The server.** `tools/ci/unity_live_check.sh --serve-only` as the boss video uses it: the base server and map of `windows-assets`,
 `install_all.py` of the commit with the client pair of the assets (`UL_CLIENT_PAIR=assets`), a private MariaDB, the engine of the newest
@@ -44306,6 +44307,17 @@ Heartblood), shaders.xml names the id, client game_chaosshaders draws it.
 - **Install.** `install_outfits.py` puts ids 27-35 in the Chaos block of shaders.xml (`campaign_boss_shaders`). No player owns them.
 - **Test** `tests/campaign_bosses_test.lua` (the list against the config and the fight phases, K.shaderFor, the layer on a mocked
   engine: none below pair 120, phase 1 at the think, the swaps); `install_outfits_test.py` (shaders.xml rows).
+- **Server notes (O981 b).** Every layer set goes to the console (`[Chaos campaign bosses] NAME: phase P, outfit shader ID`) and to
+  `X.layers` (creature id -> the phase and shader of each set). `ChaosBossMech.phaseOf(bossId)` gives the fight's phase now.
+- **Bot check (O981 b).** `boss_copy_walk` takes a boss by name: `testers.py --boss caelith` (workflow input `boss`), helper v66
+  `!tester boss state NAME` / `spawn NAME`. The act bosses are in `testers_boss_config.lua` `actBosses`, asked by name only (the
+  default pick is unchanged), at `actHealthShare` 0.15 of their health so a bot reaches every phase. A copy's kill gives no act
+  credit (`campaign.lua` skips `ChaosTestersBoss.wasCopy`). The probe's `layer` (phase, shader now, want, wants, pair, the server's
+  log `phase:id`) lets the check hold each phase reached: the shader set is the phase's, the outfit keeps it, a kill before the last
+  phase is a fault. A pair under 120 is a note, not a fault. Tests: `tester_checks_test.py` BossCopyWalk, `testers_boss_test.lua`,
+  `tester_helper_test.lua`, `testers_test.py`, `live_testers_test.py`.
+- **Live run.** Actions > Live testers > Run workflow: mode `checks`, only `boss_copy_walk`, boss `caelith`, bots `1`, levels `500`,
+  minutes `30`; `switch_on` and `switches` as they are. Not run yet.
 
 ## Campaign phase 2: NPCs, act quests, polish and audit (O968) (`tools/world_campaign.py`, `tools/campaign_audit.py`, `campaign.lua`)
 

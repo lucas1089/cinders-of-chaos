@@ -910,6 +910,10 @@ function X.onBossDeath(creature, killer, mostDamage)
 	if not X.active() then
 		return nil
 	end
+	local TB = rawget(_G, "ChaosTestersBoss")
+	if TB and TB.wasCopy and TB.wasCopy(creature) then
+		return nil -- O981 b: a tester's copy of an act boss (testers_boss.lua) is no act step, wherever it stood
+	end
 	local rec = K.bossKill(X.idx, creature:getName(), creature:getPosition())
 	if not (rec and rec.isAct) then
 		return nil

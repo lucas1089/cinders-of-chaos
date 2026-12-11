@@ -14,6 +14,7 @@ names the id; nemesis.lua does the same for its Heartblood shader). The outfits 
   particles a theme by the boss's words (art_import/campaign_bosses_words.csv, the accent sentence): ember rises (fire, flame, molten,
             gold, scarlet), frost falls (frost, ice, snow), plague drips (drip, bile, plague), void sways up (violet, void, shadow); in
             the accent colour measured on the art (the pixels of the accent's hue across every frame), a light head and a darker tail
+            (void: a nearly white head and a tail of the accent itself, THEME_LOOK)
   alpha     the body keeps its own alpha (hard, 0 or 255); a particle beside the body is drawn at alpha 255 (head) or 144 (tail) on a
             transparent pixel with the body within NEAR px; nothing else is written outside the body, so alpha is 0, 144 or 255 only
   phase     a fight phase turns the accent hue (the accent pixels and the particles) to the phase element's hue (ELEMENT_TURN), read
@@ -82,8 +83,19 @@ THEMES = {
     'ember': (1, 0.22, 0.0, 2, 0.78),
     'frost': (-1, 0.12, 1.0, 1, 0.80),
     'drip': (-1, 0.30, 0.0, 2, 0.84),
-    'void': (1, 0.14, 1.4, 1, 0.70),
+    'void': (1, 0.14, 1.4, 2, 0.56),
 }
+# theme -> (head: share of the way from the accent to white, tail: factor on the accent, size: px wide and px long of the head). A
+# one-pixel violet mote on a dark robe hardly shows (Velkara, owner 2026-12-11): the void mote is 2 x 2, its head nearly white lavender,
+# its tail the accent itself; the others keep 0.55 / 0.7 / 1
+THEME_LOOK = {
+    'ember': (0.55, 0.7, 1),
+    'frost': (0.55, 0.7, 1),
+    'drip': (0.55, 0.7, 1),
+    'void': (0.78, 1.0, 2),
+}
+# the void look of the first O981 commit (one pixel, 0.55 / 0.7, density 0.70): only the preview's before / after of Velkara reads it
+VOID_FIRST = ((1, 0.14, 1.4, 1, 0.70), (0.55, 0.7, 1))
 
 
 # ---------------------------------------------------------------------------------------------------- words and config
@@ -237,8 +249,9 @@ def rgb3(hexs):
 
 def head_tail(row):
     a = rgb3(row['accent'])
-    head = tuple(min(1.0, x + (1 - x) * 0.55) for x in a)
-    tail = tuple(x * 0.7 for x in a)
+    lift, tmul, _size = THEME_LOOK[row['theme']]
+    head = tuple(min(1.0, x + (1 - x) * lift) for x in a)
+    tail = tuple(min(1.0, x * tmul) for x in a)
     return head, tail
 
 
@@ -264,6 +277,7 @@ const float SPEED = %(speed).3f;
 const float SWAY = %(sway).3f;
 const float TAIL = %(tail).1f;
 const float DENSITY = %(density).3f;
+const float SIZE = %(size).1f;
 const vec3 HEAD = vec3(%(head)s);
 const vec3 TAILC = vec3(%(tailc)s);
 
@@ -342,11 +356,12 @@ float particle(float t)
         float life = fract(t * (SPEED + 0.10 * h) + h * 9.0 + kk * 0.31);
         float sway = floor(SWAY * sin(6.2832 * (life * 2.0 + h)) + 0.5);
         float tx = floor(cellHash(vec2(floor(v_Px.x / w), kk * 13.0 + 5.0)) * w);
-        float onCol = step(abs(px - floor(v_Px.x / w) * w - tx - sway), 0.5) * step(DENSITY, h);
+        float dx = px - floor(v_Px.x / w) * w - tx - sway;
+        float onCol = step(-0.5, dx) * step(dx, SIZE - 0.5) * step(DENSITY, h);
         float yy = DIR > 0.0 ? floor(31.0 * (1.0 - life)) : floor(31.0 * life);
         float d = (row - yy) * DIR;
-        float head = step(abs(row - yy), 0.5);
-        float tail = step(0.5, d) * step(d, TAIL + 0.5);
+        float head = step(-0.5, d) * step(d, SIZE - 0.5);
+        float tail = step(SIZE - 0.5, d) * step(d, SIZE - 0.5 + TAIL);
         hit = max(hit, onCol * max(head * 2.0, tail) * step(life, 0.9));
     }
     return hit;
@@ -393,7 +408,8 @@ def shader_text(row, monster):
     return TEMPLATE % {
         'monster': monster, 'what': what, 'theme_text': THEME_TEXT[row['theme']], 's_min': S_MIN, 'v_min': V_MIN, 'pulse': PULSE,
         'period': PERIOD, 'shift': shift, 'satmul': satmul, 'dir': d, 'speed': sp, 'sway': sw, 'tail': tl, 'density': den,
-        'head': ', '.join('%.3f' % x for x in head), 'tailc': ', '.join('%.3f' % x for x in tail), 'near': NEAR}
+        'head': ', '.join('%.3f' % x for x in head), 'tailc': ', '.join('%.3f' % x for x in tail), 'near': NEAR,
+        'size': THEME_LOOK[row['theme']][2]}
 
 
 def client_list_text(rs):
@@ -500,6 +516,7 @@ def emulate(im, t, row):
     shift, satmul = (float(x) for x in row['turn'].split(':'))
     dr, sp, sw, tl, den = THEMES[row['theme']]
     head, tail = head_tail(row)
+    size = THEME_LOOK[row['theme']][2]
     H, W_ = im.shape[:2]
     out = im.copy()
     ys, xs = np.mgrid[0:H, 0:W_]
@@ -514,11 +531,12 @@ def emulate(im, t, row):
         life = np.mod(t * (sp + 0.10 * h) + h * 9.0 + k * 0.31, 1.0)
         sway = np.floor(sw * np.sin(6.2832 * (life * 2.0 + h)) + 0.5)
         tx = np.floor(_hash(cx, k * 13.0 + 5.0) * w)
-        on = (np.abs(px - cx * w - tx - sway) <= 0.5) & (h >= den)
+        dx = px - cx * w - tx - sway
+        on = (dx >= -0.5) & (dx <= size - 0.5) & (h >= den)
         yy = np.floor(31.0 * (1.0 - life)) if dr > 0 else np.floor(31.0 * life)
         d = (row_ - yy) * dr
-        hd = np.abs(row_ - yy) <= 0.5
-        tt = (d >= 0.5) & (d <= tl + 0.5)
+        hd = (d >= -0.5) & (d <= size - 0.5)
+        tt = (d >= size - 0.5) & (d <= size - 0.5 + tl)
         v = np.where(hd, 2.0, np.where(tt, 1.0, 0.0)) * on * (life <= 0.9)
         hit = np.maximum(hit, v)
     a = im[..., 3] > 127
@@ -555,7 +573,8 @@ def emulate(im, t, row):
 
 def preview(out_mp4, dat_path, spr_path, log=print, seconds=8):
     """OUT.mp4: every boss of the pair (outfits 3766-3772) on a stone floor of the pair (item 431), true size: its outfit without the
-    layer (left) and with it (right), idle in four directions; then Caelith's three phases side by side at x3. ffmpeg, nearest x2."""
+    layer (left) and with it (right), idle in four directions; then Caelith's three phases side by side at x3; then Velkara's void
+    motes before (VOID_FIRST) and after, south and east, x3. ffmpeg, nearest x2."""
     import numpy as np
     from PIL import Image, ImageDraw, ImageFont
     from datspr import Dat, Spr, render_thing
@@ -634,6 +653,35 @@ def preview(out_mp4, dat_path, spr_path, log=print, seconds=8):
                     fill=(230, 230, 230))
         canvas.save(os.path.join(tmp, 'f%05d.png' % count))
         count += 1
+    # Velkara's void motes: the first look of O981 (VOID_FIRST) beside today's, south and east, x3
+    vi = [i for i, (_d, _f, rr, _m) in enumerate(data) if rr['key'] == 'velkara']
+    if vi:
+        disp, fr, rr, _m = data[vi[0]]
+        for tt in range(fps * 6):
+            ms = tt * 1000 // fps
+            im = Image.new('RGB', (W_ // 3, H_ // 3), (24, 24, 28))
+            floor(im)
+            for j, dd in enumerate((B.D.SOUTH, 1)):
+                lst = fr.get(('idle', dd)) or fr.get(('walk', dd))
+                a = lst[(ms // 300) % len(lst)]
+                for i, first in enumerate((True, False)):
+                    keep = THEMES['void'], THEME_LOOK['void']
+                    if first:
+                        THEMES['void'], THEME_LOOK['void'] = VOID_FIRST
+                    try:
+                        put(im, emulate(a, ms / 1000.0, rr), 52 + (j * 2 + i) * (W_ // 12), H_ // 3 - 190, disp)
+                    finally:
+                        THEMES['void'], THEME_LOOK['void'] = keep
+            canvas = im.resize((im.size[0] * 3, im.size[1] * 3), Image.NEAREST)
+            canvas = canvas.crop((0, 0, W_, H_)) if canvas.size != (W_, H_) else canvas
+            dr = ImageDraw.Draw(canvas)
+            dr.rectangle((0, 0, W_, LAB - 2), fill=(16, 16, 20))
+            for j, word in enumerate(('south', 'east')):
+                for i, when in enumerate(('before', 'after')):
+                    dr.text(((j * 2 + i) * (W_ // 4) + 20, 8), 'Velkara %s, void motes %s, x3' % (word, when), font=font,
+                            fill=(230, 230, 230))
+            canvas.save(os.path.join(tmp, 'f%05d.png' % count))
+            count += 1
     subprocess.check_call(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', str(fps), '-i', os.path.join(tmp, 'f%05d.png'),
                            '-vf', 'scale=-2:min(ih*2\\,1440):flags=neighbor', '-c:v', 'libx264', '-crf', '32', '-an', '-pix_fmt',
                            'yuv420p', out_mp4])

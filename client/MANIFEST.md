@@ -10101,6 +10101,11 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   --spr S` on pair 120: each boss without and with the layer in four directions on a stone floor of the pair, then Caelith's three
   phases at x3 (a numpy emulation of the shader, `emulate`; never committed). Seen on pair 120 (windows-assets 862220df) on
   2026-12-11: alpha 0 / 144 / 255 only, the pulse on the accent only.
+- **Void motes made to read (O981 b, 2026-12-11).** The first motes were one pixel with a head of the accent lifted 55% to white:
+  on Velkara's violet robe they vanished. Now a void mote is a 2 x 2 head lifted 78% to near-white lavender, a full-accent tail of
+  one pixel, two lanes a tile at density 0.56 (`THEME_LOOK`, the shader's `SIZE`). Embers and drips keep one pixel. Velkara
+  (shader 29) and Caelith's phase 3 (35) changed. Seen on pair 120 by the emulation: the heads read at 1x beside and on the robe.
+  `preview` ends with Velkara before and after at x3.
 - **Not seen in a client yet.** The GPU result is the emulation's twin, not a capture.
 - **Tests**: `gen_campaign_boss_fx_test.py` (themes and colours from the words, the phases, files current, the emulation: alpha,
   pulse only on the accent and closing over the loop, the phase turn, particles only beside the body; fx venv),

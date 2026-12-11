@@ -3096,7 +3096,17 @@ do
 	local wp, up = H.parsePvp("hit")
 	check(wp == nil and up == "usage: pvp [state | path | aim]", "pvp: an unknown word is the usage: " .. tostring(up))
 	eq(H.parseBoss("spawn"), "spawn", "boss: spawn")
-	check(H.parseBoss("kill") == nil and select(2, H.parseBoss("kill")) == "usage: boss [state | spawn | path | close]", "boss: the usage")
+	check(H.parseBoss("kill") == nil and select(2, H.parseBoss("kill")) == "usage: boss [state | spawn | path | close] [NAME]", "boss: the usage")
+	-- O981 b: a boss by name (an act boss too)
+	local bw, bu, bn = H.parseBoss("spawn caelith")
+	check(bw == "spawn" and bu == nil and bn == "caelith", "boss: spawn NAME")
+	bw, bu, bn = H.parseBoss("state O Carniçal do Poço")
+	check(bw == "state" and bn == "O Carniçal do Poço", "boss: state NAME, spaces and a cedilla")
+	bw, bu, bn = H.parseBoss("spawn")
+	check(bw == "spawn" and bn == nil, "boss: spawn without a name")
+	check(H.parseBoss("path caelith") == nil and H.parseBoss("close caelith") == nil, "boss: path and close take no name")
+	check(H.parseBoss("spawn " .. string.rep("a", 41)) == nil, "boss: a name over 40 characters is refused")
+	check(H.parseBoss("spawn cael;ith") == nil, "boss: a name with another sign is refused")
 	-- the aim: only a foe tester, same floor, within range, the nearest, the weakest among equals; a player is never one
 	local me = {x = 100, y = 100, z = 7}
 	local aim = H.pvpTarget(me, {
@@ -3135,11 +3145,13 @@ do
 	check(last(t9):find("no PvP rules for the testers", 1, true), "pvp: no rules")
 	ChaosTesters = realTS
 	-- boss
-	local bspawned, bcloses = 0, 0
-	ChaosTestersBoss = {probe = function(p)
+	local bspawned, bcloses, bwhich, bprobed = 0, 0, nil, nil
+	ChaosTestersBoss = {probe = function(p, which)
+		bprobed = which
 		return {killed = 0, listed = 0, points = 2, boss = bspawned > 0 and {hp = 100, name = "Talath"} or nil,
+			layer = bspawned > 0 and {phase = 2, shader = 34, want = 34, wants = {33, 34, 35}, pair = 120, log = {"1:33", "2:34"}} or nil,
 			guide = bspawned > 0 and {mode = "walk", goal = {x = 66, y = 67, z = 7}, reach = {1, 6}, area = "boss"} or {mode = "wait", why = "no boss copy of its own"}}
-	end, testerSpawn = function() if bspawned > 0 then return nil, "the bot has a boss copy already" end bspawned = bspawned + 1 return {} end,
+	end, testerSpawn = function(p, which) bwhich = which if bspawned > 0 then return nil, "the bot has a boss copy already" end bspawned = bspawned + 1 return {} end,
 		testerClose = function() bcloses = bcloses + 1 bspawned = 0 return true end}
 	talks["!tester"].onSay(t9, "!tester", "boss spawn #260")
 	check(bspawned == 1 and last(t9):find('"spawned":true', 1, true) and last(t9):find('"name":"Talath"', 1, true) and last(t9):find('"points":2', 1, true), "boss spawn: the grant, then the copy")
@@ -3149,6 +3161,14 @@ do
 	check(last(t9):find('"path":[2,2,3]', 1, true) and t9.pathAsked.pos.x == 66, "boss path: on foot to it")
 	talks["!tester"].onSay(t9, "!tester", "boss close #263")
 	check(bcloses == 1 and last(t9):find('"closed":true', 1, true), "boss close")
+	-- O981 b: a boss by name, the act boss's layer in the answer
+	talks["!tester"].onSay(t9, "!tester", "boss spawn caelith #265")
+	check(bwhich == "caelith" and bprobed == "caelith" and last(t9):find('"spawned":true', 1, true), "boss spawn NAME: the name to the spawn and the probe")
+	check(last(t9):find('"log":["1:33","2:34"]', 1, true) and last(t9):find('"shader":34', 1, true), "boss: the layer notes and the shader in the answer")
+	talks["!tester"].onSay(t9, "!tester", "boss state caelith #266")
+	check(bprobed == "caelith", "boss state NAME: the name to the probe")
+	talks["!tester"].onSay(t9, "!tester", "boss close #267")
+	check(HELPER_VERSION >= 67, "the helper is version 67 or later (O981 b: the boss by name, the act boss layer)")
 	ChaosTestersBoss = nil
 	talks["!tester"].onSay(t9, "!tester", "boss #264")
 	check(last(t9):find("no tester boss system", 1, true), "boss: no system")

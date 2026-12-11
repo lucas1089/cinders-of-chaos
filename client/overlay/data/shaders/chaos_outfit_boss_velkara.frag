@@ -18,10 +18,11 @@ const float SAT_MUL = 1.000;
 const float DIR = 1.0;
 const float SPEED = 0.140;
 const float SWAY = 1.400;
-const float TAIL = 1.0;
-const float DENSITY = 0.700;
-const vec3 HEAD = vec3(0.891, 0.649, 0.899);
-const vec3 TAILC = vec3(0.530, 0.154, 0.544);
+const float TAIL = 2.0;
+const float DENSITY = 0.560;
+const float SIZE = 2.0;
+const vec3 HEAD = vec3(0.947, 0.828, 0.951);
+const vec3 TAILC = vec3(0.757, 0.220, 0.776);
 
 vec4 dressedAt(vec2 sh)
 {
@@ -98,11 +99,12 @@ float particle(float t)
         float life = fract(t * (SPEED + 0.10 * h) + h * 9.0 + kk * 0.31);
         float sway = floor(SWAY * sin(6.2832 * (life * 2.0 + h)) + 0.5);
         float tx = floor(cellHash(vec2(floor(v_Px.x / w), kk * 13.0 + 5.0)) * w);
-        float onCol = step(abs(px - floor(v_Px.x / w) * w - tx - sway), 0.5) * step(DENSITY, h);
+        float dx = px - floor(v_Px.x / w) * w - tx - sway;
+        float onCol = step(-0.5, dx) * step(dx, SIZE - 0.5) * step(DENSITY, h);
         float yy = DIR > 0.0 ? floor(31.0 * (1.0 - life)) : floor(31.0 * life);
         float d = (row - yy) * DIR;
-        float head = step(abs(row - yy), 0.5);
-        float tail = step(0.5, d) * step(d, TAIL + 0.5);
+        float head = step(-0.5, d) * step(d, SIZE - 0.5);
+        float tail = step(SIZE - 0.5, d) * step(d, SIZE - 0.5 + TAIL);
         hit = max(hit, onCol * max(head * 2.0, tail) * step(life, 0.9));
     }
     return hit;
