@@ -482,6 +482,15 @@ def flee_kind(command):
     return 'camp' if words[:2] == ['paths', 'camp'] else words[0]
 
 
+def flee_fallback(command, helper_answer):
+    """O979: the camp retreat (`paths camp`) refused, as with no path running ("no path runs"): the bot flees to the temple
+    (`town`) and forgets the camp. Live run 6 (2026-12-11): a flee command left over after a death in the path check sent 8
+    flees to a camp that was gone, and the bot stood in the pack. None when the flee needs nothing more"""
+    if flee_kind(command) != 'camp' or not isinstance(helper_answer, dict) or not helper_answer.get('err'):
+        return None
+    return 'town'
+
+
 def flee_outcome(health_at_flee, health_now, died, helper_answer, max_health=100):
     """what a flee (the helper's town teleport at low health) proved, FLEE_LOOK seconds later: 'ok' when the helper brought the
     bot to the temple without an error and it is alive, else 'failed' with the reason. O802: a damage over time condition

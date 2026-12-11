@@ -628,5 +628,48 @@ eq(X.memberOf[5000], nil, "the clock ends it")
 eq(last("end", 5000).data.why, "time", "told why")
 os.time = realTime
 
+-- O979 (live run 6): the hit budget, the harder caps and the hit stacks of the model
+do
+	local tiers = slurp("data/scripts/chaos/monster_tiers.lua") or ""
+	local function tierNum(rank, field)
+		return tonumber(tiers:match("\n%s*" .. rank .. "%s*=%s*{[^\n]-" .. field .. "%s*=%s*([%d%.]+)"))
+	end
+	local e = cfg.elites
+	eq(e.rankDamage.magic, tierNum("magic", "damage"), "elites.rankDamage.magic is monster_tiers.lua's")
+	eq(e.rankDamage.rare, tierNum("rare", "damage"), "elites.rankDamage.rare is monster_tiers.lua's")
+	local sm, sr, sl = tiers:match("spawnChance%s*=%s*{%s*magic%s*=%s*(%d+),%s*rare%s*=%s*(%d+),%s*legendary%s*=%s*(%d+)")
+	sm, sr, sl = tonumber(sm), tonumber(sr), tonumber(sl)
+	check(sm and math.abs(e.natural - (sm + sr + sl) / 10000) < 1e-9, "elites.natural is the spawn chances of monster_tiers.lua")
+	local nd = (sm * tierNum("magic", "damage") + sr * tierNum("rare", "damage") + sl * tierNum("legendary", "damage")) / (sm + sr + sl)
+	check(math.abs(e.naturalDamage - nd) < 0.01, "elites.naturalDamage is their mean damage: " .. nd)
+	-- the harder value: x2, at most 2 x the top of the range, the capTop keys at the top
+	local function def(key) return R.modDef(cfg, key) end
+	local blight, brut = def("blight"), def("brutality")
+	eq(P.harderValue(cfg, blight, "blight", blight.range[2]), blight.range[2], "harder Blighted Mending stays at the top of its range")
+	check(P.harderValue(cfg, brut, "brutality", brut.range[1]) == math.min(math.floor(brut.range[2] * 2), brut.range[1] * 2),
+		"harder Brutality: x2 inside 2 x its top")
+	check(P.harderValue(cfg, def("waning"), "waning", 7) == 7, "a skipped key keeps its value")
+	-- no stack presses more than the budget; one press at it
+	local worst = 0
+	for _, tier in ipairs({1, 5, 10, 15}) do
+		for _, harder in ipairs({false, true}) do
+			for _, r in ipairs(P.hitStacks(cfg, tier, harder)) do
+				worst = math.max(worst, r.pressure)
+				check(r.pressure <= cfg.hitBudget.pressure + 1e-6, "tier " .. tier .. " stack " .. table.concat(r.mods, ", ")
+					.. " presses " .. r.pressure)
+				check(r.budget <= 1 + 1e-9 and r.budget > 0, "the budget only cuts")
+				check(r.heal >= 0.3 - 1e-9, "a harder Blight keeps healing: " .. r.heal)
+			end
+		end
+	end
+	check(math.abs(worst - cfg.hitBudget.pressure) < 1e-6, "the worst stack is held at the budget: " .. worst)
+	local plain = P.hitFactors(cfg, {}, 10)
+	eq(plain.pressure, 1, "no modifier: the plain hunt")
+	eq(plain.budget, 1, "no modifier: no cut")
+	local fx = P.effects(cfg, {{key = "brutality", value = 120}, {key = "dread", value = 500}}, 15)
+	check(fx.budget and fx.budget < 1, "Brutality 120 and Dread 500: the damage cut")
+	check(math.abs(P.pressure(cfg, fx) - cfg.hitBudget.pressure) < 1e-6, "cut to the budget")
+end
+
 print(string.format("wandering_paths_test: %d checks, %d failures", count, failures))
 os.exit(failures == 0 and 0 or 1)

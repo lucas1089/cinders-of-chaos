@@ -505,6 +505,45 @@ kf.ready['flee'] = 0
 kf.keep_alive(400.0)
 eq(saidf[-1], '!tester town', 'the check over: the temple flee again')
 
+# O979 (live run 6, 2026-12-11): the bot died in the path check; the check's `finally` took the camp flee back through `_bot`, which skips a dead
+# bot, so `paths camp` stayed: 8 flees after the check were refused ("no path runs") and the bot stood in the pack. A death forgets the camp
+# flee, CheckIO.flee_to / flees reach a dead bot, and a refused camp retreat flees to the temple
+eq(TC.flee_fallback('paths camp', {'err': 'no path runs'}), 'town', 'flee_fallback: a refused camp retreat goes to the temple')
+eq((TC.flee_fallback('paths camp', {'camp': {}}), TC.flee_fallback('town', {'err': 'x'}), TC.flee_fallback(None, None)), (None, None, None),
+   'flee_fallback: nothing more for a camp answer or a temple flee')
+rd = T.Results(1)
+kd = T.TesterBot(5, dict(bot), A(), 1, rd, {'rotation': [hit], 'heal': heal})
+kd.conn, kd.cid = C(), 0x10000005
+kd.say = lambda text, kind=1: None
+T.ONLINE[kd.cid] = kd
+kdio = T.CheckIO(kd, {'stop': False})
+kdio.flee_to([kd.name], 'paths camp')
+eq(kd.flee_cmd, 'paths camp', 'flee_to sets the camp flee')
+kd.flee_log.append((1.0, 20, 'paths camp'))
+kd.on_death()
+eq(kd.flee_cmd, None, 'a death forgets the camp flee (the path ended with it)')
+kd.flee_cmd = 'paths camp'   # as if set again before the death was seen
+kdio.flee_to([kd.name], None)
+eq(kd.flee_cmd, None, 'flee_to reaches a dead bot: the check\'s finally takes the camp flee back')
+eq([c for _t, _h, c in kdio.flees(kd.name)], ['paths camp'], 'flees: a dead bot\'s flees count for the check')
+del T.ONLINE[kd.cid]
+rg = T.Results(1)
+kg = T.TesterBot(6, dict(bot), A(), 1, rg, {'rotation': [hit], 'heal': heal})
+kg.conn, kg.cid = C(), 0x10000006
+saidg = []
+kg.say = lambda text, kind=1: saidg.append(text)
+kg.stay = True
+kg.flee_cmd = 'paths camp'
+kg.read(b'\x8c' + struct.pack('<I', kg.cid) + b'\x09')  # 9 %
+kg.ready.update(heal=999.0, potion=999.0)
+kg.keep_alive(500.0)
+eq(saidg[-1], '!tester paths camp', 'the camp retreat is tried first')
+kg.helper['camp'] = {'err': 'no path runs'}
+kg.keep_alive(500.0 + TC.FLEE_LOOK + 0.1)
+eq(saidg[-1], '!tester town', 'the camp refused: the bot flees to the temple')
+eq(kg.flee_cmd, None, 'and forgets the camp')
+ok(kg.back_at is not None, 'a rest in the temple before the hunt')
+
 # O802: every potion try is judged (the old setdefault judged one of two drunk 1.1 s apart); the drinker's own "Aaaah..." proves
 # the drink under steady damage (no rise seen); a neighbour's does not; a session end leaves the waiting tries expected
 def speech(name, text):

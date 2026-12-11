@@ -45963,6 +45963,27 @@ way `paths path` gives: the route (`H.routeFind` takes the area test), each engi
 of the area is refused). (3) `P.area` grows a zone's box to hold its arrival (X.enter teleports there). The 9 deaths of that run came after the check,
 in the bot's own hunts (Rootbound Pilgrim, Gallows Oak, Garack, Swamp Snapper, Elite Spider, Thornveil Wraith): the biggest hit 11-19 % of the maximum
 health, 19-40 hits and 101-212 % of it in the last window; no cap broken.
+O979 (sixth live run 2026-12-11, SKIP "the bot died 3 times in this check (level 984, geared up, Mystic); last: the path ended during the hunt after
+0 kill(s) in 16 s"): two causes. (1) The path's damage stacked past what a class can heal. The check buys every option (raise, addmod, harder), a hunt
+up to 1.2 x the character's level. The damage modifiers multiply (Brutality, the brands, Keen Fangs, the hexes, Festering), Dread hits every magic,
+rare and legendary monster of an open hunt (in a waystone only its boss, in a rift only its guardian), Elites makes more of them, harder doubled
+every value up to 2 x the top of its range (Brutality 120, Dread 500, Blighted Mending 100: no healing at all). The deaths: 27 hits for 155 % in 5 s,
+one capped hit of 60 % (90 % raw: a Dread elite under the `paths` cap), 12 hits for 108 %. On the median class of `tools/survival_model.py` the
+worst plain roll at level 1000 pressed 4.7 x the plain hunt and killed in 2.4 s, the worst harder roll 7.6 x in 0.7 s.
+Fix: `hitBudget.pressure = 1.5` in `wandering_paths_config.lua`. `P.pressure` is the pack's expected hit (`P.hitFactor`: Brutality, crits, brand,
+hex, Festering; `P.eliteMix`: the hunt's own elites and the Elites modifier's at their rank damage of `monster_tiers.lua`, x Dread) over the
+healing kept; `P.effects` cuts the monsters' damage multiplier until it fits. The HUD keeps the modifiers' own values. Harder keeps Blighted
+Mending, Scorched Earth, Rimefloor and Veilstorm at the top of their range (`harder.capTop`, `P.harderValue`).
+The model (`tools/wandering_paths_model.py --check`, the survival table) takes every legal stack of the hit modifiers at its top value
+(`P.hitStacks`, through `tools/wandering_paths_numbers.lua`) at levels 400-2500. The plain roll at the top of the window: the median class heals
+0.9 x the worst stack or lives 20 s in it. Every roll, the bought ones too: its worst stack presses at most 1.85 x the plain hunt, the ground
+counted. Today the plain worst lives 42 s or more. The bought roll at level 1000 keeps 6 s (1.55 x the plain hunt): the plain hunt at 1.2 x the
+level already heals only 0.91 x its damage. A dearer path is a harder one, never a wall.
+(2) The bot. It died inside the check, and the check's `finally` took the camp flee back through `CheckIO._bot`, which skips a dead bot. `paths
+camp` stayed on it after the check: 8 flees were refused ("no path runs"), 4 more died within 5 s of the flee. Fixes: `CheckIO.flee_to` and `flees`
+reach a dead bot (`_any_bot`); a death forgets the camp flee (`TesterBot.on_death`); a refused camp retreat flees to the temple and rests there
+(`tester_core.flee_fallback`). Tests: `tests/wandering_paths_test.lua` (the budget on every stack of tiers 1-15, the harder caps, the elite numbers
+held to `monster_tiers.lua`), `tools/wandering_paths_model_test.py` class `Survival`, `tools/testers_test.py`.
 Helper `!tester paths [state | path | mon | camp | expire offer | expire path | hold | release]` (v60, v61, v63, v64, v65, v66; the last five only in closed test mode).
 Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, the walk back to the Pathwarden after the path, a blocked walk names `paths path`, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area); the reach on foot: `tools/audit_path_hunts_test.py` (a sealed camp, a hole to the floor below, Slagmourn Foundry).
 The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.
