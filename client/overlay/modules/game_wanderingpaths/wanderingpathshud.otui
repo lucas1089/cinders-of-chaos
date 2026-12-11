@@ -1,0 +1,80 @@
+// Wandering Path HUD (game_wanderingpaths, O964): top left of the map while the character walks a path. The hunt, the
+// clock (red under 2 minutes), the modifiers (boons in gold), the rewards, the kills and members, Leave. Server
+// wandering_paths.lua, opcode 100 actions "hud" / "end". Kit styles only.
+ChaosKitPanel
+  id: wanderingPathsHud
+  width: 280
+  anchors.top: parent.top
+  anchors.left: parent.left
+  margin-top: 36
+  margin-left: 8
+  padding: 8
+  focusable: false
+  visible: false
+  layout:
+    type: verticalBox
+    fit-children: true
+  $mobile:
+    width: 320
+
+  UIWidget
+    id: head
+    height: 18
+    phantom: true
+
+    ChaosKitHeading
+      id: title
+      anchors.left: parent.left
+      anchors.right: timer.left
+      anchors.verticalCenter: parent.verticalCenter
+      text-align: left
+      height: 18
+      phantom: true
+
+    ChaosKitDisplay
+      id: timer
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      text-align: right
+      text-auto-resize: true
+      color: #e3c04f
+
+  UIWidget
+    id: mods
+    margin-top: 4
+    phantom: true
+    layout:
+      type: verticalBox
+      fit-children: true
+
+  ChaosKitLabel
+    id: rewards
+    margin-top: 4
+    height: 16
+    text-align: left
+    color: #e3c04f
+    phantom: true
+
+  UIWidget
+    id: foot
+    height: 22
+    margin-top: 4
+
+    ChaosKitLabelMuted
+      id: line
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      text-align: left
+      text-auto-resize: true
+
+    ChaosKitButton
+      id: leave
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      width: 70
+      height: 20
+      !text: tr('Leave')
+      @onClick: modules.game_wanderingpaths.leavePath()
+      $mobile:
+        width: 90
+        height: 32

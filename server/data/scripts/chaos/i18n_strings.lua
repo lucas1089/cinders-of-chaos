@@ -251,6 +251,45 @@ return {
 			"A cinza assenta. As barganhas também.",
 		["Quick now. The embers will not wait, and neither will I."] =
 			"Rápido. As brasas não esperam, e eu também não.",
+		-- Wandering Paths / Sendas Errantes (O964: wandering_paths.lua; the Pathwarden, data/npc/Pathwarden.xml,
+		-- data/npc/scripts/wandering_paths_guide.lua)
+		["No hunt of your level is open to the paths yet."] =
+			"Ainda não há caçada do seu nível aberta às sendas.",
+		-- "You need %s gold." is in the crafting block below
+		["No more of that for this path."] =
+			"Não há mais disso para esta senda.",
+		["That is already part of the path."] =
+			"Isso já faz parte da senda.",
+		["A guarded coffer rises from the path."] =
+			"Um cofre guardado surge na senda.",
+		["The path closes. Well walked."] =
+			"A senda se fecha. Bem andada.",
+		["The path opens: %s for %d minutes."] =
+			"A senda se abre: %s por %d minutos.",
+		["The path ends with your fall."] =
+			"A senda termina com a sua queda.",
+		["You left the path. Its modifiers fade."] =
+			"Você deixou a senda. Os modificadores se apagam.",
+		["Only a hunter of level %d or more may walk the paths."] =
+			"Só um caçador de nível %d ou mais pode andar pelas sendas.",
+		["Only the party leader may choose the path."] =
+			"Só o líder do grupo pode escolher a senda.",
+		["Speak to the Pathwarden first."] =
+			"Fale com o Guia das Sendas primeiro.",
+		["The paths are closed for now."] =
+			"As sendas estão fechadas por enquanto.",
+		["You are already walking a path."] =
+			"Você já está andando por uma senda.",
+		["The hunts shift, |PLAYERNAME|. Ask me for a {path} and I will show you where they lead today."] =
+			"As caçadas mudam, |PLAYERNAME|. Peça uma {senda} e eu mostro aonde elas levam hoje.",
+		["Walk it well, |PLAYERNAME|."] =
+			"Ande bem, |PLAYERNAME|.",
+		["The paths will wait. Not for long."] =
+			"As sendas esperam. Não por muito tempo.",
+		["Come back at level %d. The paths would eat you alive."] =
+			"Volte no nível %d. As sendas te devorariam vivo.",
+		["Here is where the hunts lead today. Pay, and I make the road harder and richer."] =
+			"É para cá que as caçadas levam hoje. Pague, e eu deixo a estrada mais dura e mais rica.",
 		-- Altar of Embers (O874: altar.lua, altar_config.lua messages)
 		["An Altar of Embers flares up beside you. Step on it to make a deal."] =
 			"Um Altar das Brasas se acende ao seu lado. Pise nele para fazer um pacto.",

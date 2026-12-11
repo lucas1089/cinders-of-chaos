@@ -552,6 +552,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   carnaval     tools/install_carnaval.py        King Momo and the Ember Reveler, the NPC files of the Ember Carnival (O923); placed only while the carnival is open
   easter       tools/install_easter.py          Ovidia the Egg Keeper, the exchange NPC files of Ember Easter (O924); placed only while the Easter window is open
   aniversario  tools/install_aniversario.py     Celebrant Ilwen, the NPC files of the Cinders Anniversary (O925); placed only while the anniversary week is open
+  wanderingpaths tools/install_wandering_paths.py the Pathwarden, the guide NPC files of the Wandering Paths (O964); placed at startup (the campaign world's spot, else Cinderhold's hub)
   mapfixes     tools/patch_map_fixes.py          the owner's map report of 2026-10-21 (README "Map fixes"): the broken
                teleports of tools/teleport_fixes.csv get their destination or go, the black void round the teleport
                hall becomes deep water with its shore borders and ground under its walls, and the portal gallery at
@@ -2190,6 +2191,15 @@ def step_aniversario(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('easter') + 1, 'aniversario')  # the Cinders Anniversary NPC files (O925)
+
+
+def step_wanderingpaths(server, data, ctx):
+    # the Wandering Paths' guide NPC files (O964): the Pathwarden, placed by wandering_paths.lua at startup
+    args = [tool('install_wandering_paths.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'install_wandering_paths.py'))
+
+
+STEPS.insert(STEPS.index('aniversario') + 1, 'wanderingpaths')  # the Wandering Paths guide NPC files (O964)
 
 
 def step_ownermonsters(server, data, ctx):

@@ -5,13 +5,14 @@
   "game_levelwings",
   "game_monkchi",
   "game_npctradewindow",
-  "game_savewatch"
+  "game_savewatch",
+  "game_wanderingpaths"
  ],
  "counts": {
   "closed": 15,
-  "opcode": 97,
+  "opcode": 98,
   "out": 27,
-  "passive": 133,
+  "passive": 134,
   "place": 15,
   "staff": 23
  },
@@ -13009,6 +13010,12 @@
   },
   {
    "keywords": [
+    "path"
+   ],
+   "npc": "Pathwarden"
+  },
+  {
+   "keywords": [
     "services"
    ],
    "npc": "Pell Ashmere"
@@ -13485,6 +13492,27 @@
    "skipWhy": {},
    "systems": [
     "itemdesc_i18n"
+   ]
+  },
+  "campaign": {
+   "actions": [
+    "go"
+   ],
+   "client": [
+    "game_campaign"
+   ],
+   "dataKeys": [
+    "z"
+   ],
+   "files": [
+    "campaign.lua"
+   ],
+   "opcode": 131,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "campaign"
    ]
   },
   "candlemarks": {
@@ -16800,6 +16828,19 @@
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
+  "campaign": {
+   "files": [
+    "campaign.lua",
+    "chaos_constants.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "campaign"
+   ],
+   "talkactions": [
+    "/campanha"
+   ]
+  },
   "candlemarks": {
    "files": [
     "candlemarks.lua",
@@ -19439,6 +19480,16 @@
   "villain_lines": {
    "files": [
     "villain_lines.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "wandering_paths": {
+   "files": [
+    "chaos_constants.lua",
+    "wandering_paths.lua"
    ],
    "kind": "passive",
    "opcodes": [],
