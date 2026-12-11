@@ -39,6 +39,17 @@ if not ChaosPay then
 	end
 end
 
+-- world places (data/lib/chaos_place.lua, O969): Chaos.place(name, oldPos) is the generated world's position of a named
+-- place when a world is installed, else oldPos unchanged
+if not (ChaosPlace and ChaosPlace.place) then
+	if not pcall(dofile, "data/lib/chaos_place.lua") then
+		pcall(dofile, "server/data/lib/chaos_place.lua")
+	end
+	if not (ChaosPlace and ChaosPlace.place) then
+		dofile("data/lib/chaos_place.lua") -- fails with the real error
+	end
+end
+
 if Chaos then
 	-- the first load can come from a spell (classes.lua), outside the Scripts interface: the opcode dispatch's engine
 	-- events are made on the load that can make them (Chaos.opcodeDispatch.install)
@@ -56,6 +67,7 @@ if Chaos then
 end
 
 Chaos = {}
+Chaos.place = ChaosPlace.place
 
 -- ---------------------------------------------------------------------------
 -- Extended opcodes
@@ -820,7 +832,7 @@ Chaos.dungeons = {
 			title = "Bones Dungeon",
 			bossName = "prince skeletal",
 			-- the lever boss room east of the box (the boss script's bossArea; boss, entrance and exit teleport in it)
-			area = {{{x = 31856, y = 32197, z = 8}, {x = 31908, y = 32236, z = 8}}},
+			area = Chaos.place("dungeon.1.area", {{{x = 31856, y = 32197, z = 8}, {x = 31908, y = 32236, z = 8}}}),
 			loot = {{id = 2160, count = 3}},
 			-- pack combat: the boss Prince Skeletal 200,000 at level 175 (533/s): 6:15 alone, x40% = 2:30
 			-- (bossHealth x 100-225% like the generated dungeons); the trash its own curve in place of the difficulty
@@ -837,7 +849,7 @@ Chaos.dungeons = {
 			bossName = "master of the elements",
 			-- the boss tile of the stock step script (master_of_the_elements.lua, aid 63457): inside a run the run makes the
 			-- boss here at the unlock, once, at the dungeon's level; the step tile only answers (O183 seen in a client)
-			bossPos = {x = 31716, y = 32563, z = 8},
+			bossPos = Chaos.place("dungeon.2.boss", {x = 31716, y = 32563, z = 8}),
 			loot = {{id = 2160, count = 5}},
 			-- pack combat: the boss 300,000 at level 225 (685/s): 7:18 alone, x34% = 2:30
 			-- (bossHealth x 100-225% like the generated dungeons); the trash its own curve in place of the difficulty
@@ -854,7 +866,7 @@ Chaos.dungeons = {
 			bossName = "forbidden chevalier",
 			-- the base box is floor 7 only (widened to the entry on floor 0): the tower's floors 0-10 with every spawn,
 			-- the lever and the boss room on floor 10 (the map's tiles of the dungeon)
-			area = {{{x = 31950, y = 33098, z = 0}, {x = 32078, y = 33245, z = 10}}},
+			area = Chaos.place("dungeon.3.area", {{{x = 31950, y = 33098, z = 0}, {x = 32078, y = 33245, z = 10}}}),
 			loot = {{id = 2160, count = 8}},
 			-- pack combat: the boss 550,000 at level 525 (1,455/s): 6:18 alone, x40% = 2:30
 			-- (bossHealth x 100-225% like the generated dungeons); the trash its own curve in place of the difficulty
@@ -871,7 +883,7 @@ Chaos.dungeons = {
 			bossName = "the rootmaw",
 			-- the base box is only the entry hall (and DungeonPos is 3 tiles south of it): floors 8-12 with every spawn,
 			-- the lever on floor 11 and the boss room on floor 12 (the map's tiles of the dungeon)
-			area = {{{x = 31452, y = 31495, z = 8}, {x = 31736, y = 31644, z = 12}}},
+			area = Chaos.place("dungeon.4.area", {{{x = 31452, y = 31495, z = 8}, {x = 31736, y = 31644, z = 12}}}),
 			loot = {{id = 2160, count = 10}},
 			-- pack combat: the boss 685,000 at level 625 (1,696/s): 6:44 alone, x37% = 2:30
 			-- (bossHealth x 100-225% like the generated dungeons); the trash its own curve in place of the difficulty

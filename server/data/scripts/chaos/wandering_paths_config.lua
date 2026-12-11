@@ -58,6 +58,19 @@ for _, list in ipairs({{PREFIX, "prefix"}, {SUFFIX, "suffix"}, {BOON, nil}}) do
 	end
 end
 
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 return {
 	enabled = true,
 
@@ -78,7 +91,7 @@ return {
 	-- campaign) the spot of `npcs` kind `campaignKind` (the plaza of Ostenvale); on the base map ChaosNpcPlace finds a free
 	-- tile within `radius` of `hubAnchor` (the carpet walk between the two rows of stalls of Cinderhold's hub, next to the
 	-- endgame NPCs of npc_booths_config.lua). Files installed by server/tools/install_wandering_paths.py.
-	npc = {name = "Pathwarden", campaignKind = "wandering_paths", hubAnchor = {x = 31648, y = 32233, z = 7}, radius = 3,
+	npc = {name = "Pathwarden", campaignKind = "wandering_paths", hubAnchor = place("npc.wandering_paths", {x = 31648, y = 32233, z = 7}), radius = 3,
 		talkRange = 4},
 
 	-- who may roll: the character level; the hunts: a hunt level (the middle of its band) of at least minHuntLevel

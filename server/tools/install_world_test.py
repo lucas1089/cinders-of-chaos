@@ -127,6 +127,9 @@ try:
        and m['map_sha256'] == W.sha256(os.path.join(world, 'new_world.otbm')), 'the marker: %s' % m)
     ok(W.installed_world(srv)['world'] == 'new_world', 'installed_world names the world')
     ok(not [f for f in os.listdir(os.path.join(srv, 'data', 'world')) if f.endswith('.tmp')], 'no temporary file left')
+    wpl = os.path.join(srv, 'data', 'lib', 'chaos_world_places.lua')
+    ok(os.path.isfile(wpl) and 'world = "new_world"' in open(wpl).read() and 'chaos-world-places/1' in open(wpl).read(),
+       'the world places file (O969) is written for the world')
 
     # ---- idempotent
     before = tree(srv)

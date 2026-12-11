@@ -4,6 +4,19 @@
 -- Item ids are SERVER ids. Overview: server/README.md "The Ashen Sepulchre (weekly raid)".
 local UPHEAVAL, FATE, EXALTED = 29856, 29857, 29855
 
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 return {
 	enabled = true,
 	name = "The Ashen Sepulchre",
@@ -16,7 +29,7 @@ return {
 		{-2, 3}, {3, -2}, {-3, -2}},
 		-- positions: a fixed tile per town: Cinderhold's is an alcove of the temple's portal gallery
 		-- (temple_portals_config.lua `portals`; tests/cityportals_test.lua checks it); a town without one uses `offsets`
-		positions = {{town = 2, x = 32375, y = 32245, z = 7}},
+		positions = {place("portal.raid.main", {town = 2, x = 32375, y = 32245, z = 7})},
 		-- O774: the portal opens the window once per approach; a step on it again within this many seconds only pushes
 		-- the player back (seen in a client: the raid window reopened after the player closed it, a held arrow key
 		-- walked into the alcove again and again)

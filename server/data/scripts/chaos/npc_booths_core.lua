@@ -20,6 +20,10 @@ function K.booths(cfg)
 	if not (cfg and cfg.enabled) then
 		return out
 	end
+	-- the stalls are the base map's hub (O969): none on a generated world (data/lib/chaos_place.lua)
+	if ChaosPlace and ChaosPlace.oldMap and not ChaosPlace.oldMap() then
+		return out
+	end
 	for _, b in ipairs(cfg.booths or {}) do
 		if type(b.npc) == "string" and b.npc ~= "" then
 			out[#out + 1] = {name = b.npc, x = b.x, y = b.y, z = b.z}

@@ -2,6 +2,19 @@
 -- a roguelike trial of 8-12 rooms built at runtime. Every number of the mode lives here. Returned as a table and loaded
 -- as ChaosDescentConfig = dofile("data/scripts/chaos/descent_config.lua"). Lua 5.1 / LuaJIT and Lua 5.3.
 -- Item ids are SERVER ids. Overview: server/README.md "The Ember Descent".
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 return {
 	enabled = true,
 	name = "The Ember Descent",
@@ -14,7 +27,7 @@ return {
 	-- (temple_portals_config.lua `portals`, owner 2026-10-22; tests/cityportals_test.lua checks it); a town without
 	-- one uses `offsets`
 	portal = {itemId = 1387, townIds = {2}, offsets = {{-3, 3}, {3, 3}, {-3, -3}, {3, -3}, {0, 4}, {4, 1}, {-4, 1}},
-		positions = {{town = 2, x = 32363, y = 32245, z = 7}}},
+		positions = {place("portal.descent.main", {town = 2, x = 32363, y = 32245, z = 7})}},
 	minLevel = 100,
 	maxPlayers = 4,
 	partyRange = 8, -- party members within this many sqm (same floor) of the leader come along

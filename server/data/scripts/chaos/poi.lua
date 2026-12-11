@@ -67,6 +67,12 @@ function I.addMarkSource(name, fn)
 end
 
 local function loadStatic()
+	-- a generated world (O969, data/lib/chaos_place.lua): data/chaos_poi.lua holds the base map's marks, so on a world they
+	-- stay out and the world's own marks (temples, hunts, boss rooms) come with its places file (tools/world_places.py)
+	if ChaosPlace and ChaosPlace.oldMap and not ChaosPlace.oldMap() then
+		I.static, I.staticVersion = I.load(ChaosPlace.poi and ChaosPlace.poi() or nil)
+		return
+	end
 	local ok, data = pcall(dofile, cfg.dataFile)
 	if not ok then
 		print("[Chaos poi] " .. cfg.dataFile .. " not loaded (run tools/gen_poi.py, install step poi): " .. tostring(data))
