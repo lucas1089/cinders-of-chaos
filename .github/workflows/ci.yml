@@ -1656,6 +1656,8 @@ jobs:
           python3 -I mapeditor/tools/run_profile_test.py
           python3 -I mapeditor/tools/upstream_test.py
           python3 -I mapeditor/tools/merge_brushes_test.py
+          python3 -I mapeditor/tools/gen_editor_theme.py --check   # Cinders UI of the map editor (O967, patch 0350) holds the client's design tokens
+          python3 -I mapeditor/tools/gen_editor_theme_test.py
 
       - name: Map editor scenario panel (O824; the generator core cut from mapeditor patch 0017, the scenario table up to date)
         if: env.CI_ALL == 'true'

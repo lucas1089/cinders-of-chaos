@@ -322,6 +322,8 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0346 profile-pan-hook | `--profile-pan N` logged no `map_pan_complete` (Wine test, 2026-12-10): the hook of `initialViewReady` looked for the map view under the root object, the Main.qml shell, not the editor window its Loader makes. The view is asked of the editor scene (`profileMapView()` in Main.qml), then searched under the root and every window; `profile_hook_no_view` when none. The readiness timeout no longer ends a pan that has begun. In BASELINE_PATCHES too. | None (harness) | n/a |
 | 0347 wine-test-fixes | Found by the Wine test of the Windows build on our full map (2026-12-10). A map opens on the first town's temple, else on the tile nearest the middle of a floor that holds tiles (it opened at 24342,23908,7, empty); a remembered view is kept only with tiles under it. A map just read is clean: the `mapChanged` of the async load no longer marks it dirty (`map.otbm *`, a save question on close, autosave of the whole map). The cave dialog's checkboxes are the themed `DmeCheckBox` (white boxes before); "NPCs too" and "Also single items" of Batch I toggle. Dialogs get `fitWidth` / `fitHeight` from `DmeDialog`; the cave and Batch I dialogs (Map health, Load spawn file) stay inside the window and scroll. The editor window opens at 1400 x 900, held inside the screen. Map health runs on a worker thread with its step, a bar and Cancel (the same score; about 30 s of a frozen window before; the status line goes to the GUI thread, animation ticks skip a frame while it holds the map). The hidden Tile Map Generator entry no longer leaves an empty row in Tools > Generate. Quit: no restore point on the save of Quit (it wrote the whole map again while the process waited), `Qt.quit()` after the editor window closes, the health worker joined when the view goes. | None (fix) | n/a |
 | 0348 wine-test-fixes-2 | Found by the Wine test of main 9162e858c (2026-12-11). Ctrl+Q is Exit by default: the unsaved prompt, then the app quits (it was Close map, which left the welcome screen; Close map moves to Ctrl+F4, a binding the user saved is kept), and the Exit key quits from the welcome screen too. The start view: the first town is the lowest town id; the start tile is centred by the rule of Go To on a view size of at least 0 and kept in the middle while the window is laid out (the view had a negative width at the load, so the temple of Mirewake opened 19 tiles left of the view), until anything else moves the view. Go To fills in the tile in the middle of the view (it read the top-left corner). Cave hunt: Destination x / y / z on its own line under the grid, wrapping when narrow; the dialog is 680 wide and its grid takes two columns in a narrower window. Tools > Generate > "Generate with mountain" lines up with its neighbours (a mark after the label shows it is on, no check box room). Startup crash under Wine (3 of 8 starts, a fault in a system library right after `render_driver`): no thread of ours starts there, not fixed. | None (fix) | n/a |
+| 0349 generate-with-mountain-proxy | Found by the Wine test of 0348: Tools > Generate > "Generate with mountain" did nothing (`Cannot assign to non-existent property "withMountain"`): the menu sets it on the scenario panel's proxy in `EditorScene.qml`, while 0293 put it only on the lazily loaded panel. The proxy now has `withMountain`, kept in the panel's own Settings (category `cindersScenario`): pushed into the panel when it loads or the menu changes it, taken back when the panel's box changes it, so the menu's mark and the box agree. The cave hunt dialog is as tall as its content (at most 640 and the window), no empty area under Generate / Close. | None (fix) | n/a |
+| 0350 cinders-ui-theme | Cinders UI (O967): the editor in the game client's style, the default style. See "Editor in the client's style (UI revamp)". | None (look) | n/a |
 | 0310 landmark-core | Core of the landmark structures, no Qt: `cinderslandmark.h`, twelve named buildings with size, seed, door side, theme, wall set, props, torches, stairs and ruin share; every walkable tile reached from the main door (O957). | None (new header) | n/a |
 | 0311 blueprint-core | Core of the building blueprints, no Qt: `cindersblueprint.h`, JSON beside the map, validation, quarter turns, the built-in layouts as blueprints, a library put into a town plan (O957). | None (new header) | n/a |
 | 0312 landmark-blueprint-ui | Tools > Generate > "Landmark structure..." (the town builder dialog's Landmark page) and "Building blueprints..." (a grid editor); the town builder reads `<map>.blueprints/` (O957). | None (feature) | n/a |
@@ -2522,6 +2524,43 @@ Patch 0110 fixes three QML load errors a Qt 6.4 render found. New world declared
 now `worldOpened`. Its name field used `onTextEdited`, which DmeTextField does not have: now `onTextChanged`. The
 scenario panel set `checkable` on a DmeButton, which has none. Checked: every `Cinders*.qml` dialog, panel and tool,
 and `ScenarioDialog.qml`, load and create with the `qml` runtime on stubs (0001-0110).
+
+## Editor in the client's style (UI revamp)
+
+Owner 2026-12-11: "Rode o mesmo revamp de UI e UX no map editor. Ele deve ficar com o mesmo estilo do cliente do
+jogo." Patch 0350 adds the style **Cinders UI** (id `cinders`), the look of the client's design system
+(`docs/UI_DESIGN_SYSTEM.md`): flat, dark and quiet, warm neutrals, one accent per meaning.
+
+- **Default.** A new install starts in Cinders UI. An install that saved another style moves to it once
+  (`ui/cindersStyleV1`); File > Preferences > style can pick any style after that. `DME_UI_STYLE_OVERRIDE=cinders`
+  forces it for a test.
+- **Layout.** Cinders UI uses the flat layout of the editor's gray style: every place that tests the gray style also
+  takes `cinders` (toolbar, activity rail, document tabs, palettes, dialogs, menus, scroll bars, tooltips).
+- **Colours.** `editor/qml/themes/cinders/CindersTheme.js`: `g("#hex")` returns the literal unchanged in every other
+  style and its role's colour in Cinders UI. The colour literals of the gray controls, the `style/` routers, the
+  dark shell and all our own docks and dialogs (`Cinders*.qml`, the scenario panel, the palette bar and cards) are
+  wrapped in it. Roles: greys by lightness onto the neutral ramp (inset, base, raised, hover, borders, text);
+  selection, focus and the primary action ember (the gray style's gold, the dark style's blue and green primary);
+  red loss, green done, yellow attention, blue information; Qt alpha (`#AARRGGBB`) kept; map legends and overlay
+  colours kept. `c(name)` gives a token, `onAccent()` the dark text on ember fills (primary label, check mark).
+- **Shape and spacing.** Corners of the gray controls 2 px (the kit's chamfer). Dialogs: 12 px padding, a 28 px
+  title bar (`surface.title`) with the title left and a close control right (only where Esc closes the dialog;
+  hover turns it red). Confirm dialogs: the buttons at the bottom right, the primary action rightmost, Cancel left
+  of it, 16 px between the message and the buttons.
+- **Kept.** Every id, hotkey, menu entry and behaviour. The other styles look as before: `g()` is the identity there.
+- **One source.** `CindersTokens.js` is generated from `client/tools/gen_ui_kit.py` (`TOKENS`, `SPACE`, `SIZES`,
+  `FONT_ROLES`) by `mapeditor/tools/gen_editor_theme.py`, which rewrites the file inside the patch; `--check` fails
+  when the patch drifts from the client tokens; `--map` lists every wrapped colour and its role. Test:
+  `gen_editor_theme_test.py`. After a token change: run the generator, then `tools/check_patches.sh`.
+- **Not yet.** A focus ring on the gray button and check box (they take no keyboard focus today); Enter does not run
+  the primary button of a dialog; dialogs with their own button rows keep their order; fonts stay the system font
+  (the client's bitmap fonts are not in the editor); stock Qt Quick Controls that no router covers (some
+  `ComboBox`, `CheckBox`, `SpinBox`, `Menu` used directly) keep the host style.
+
+Checked: `check_patches.sh` (0001-0350), `menu_groups_patch_test.py` with `SRC_TREE` on the patched tree, `qmllint`
+(no syntax error in a changed file), every changed QML file compiles with the `qml` runtime on the upstream test
+stubs (the same errors as before the patch, all from stub types), and a runtime smoke: the gray button, check box,
+confirm dialog and the `DmeButton` router switch live between gray and Cinders UI. Not built on Windows yet.
 
 ## Concepts and variations (O881)
 
