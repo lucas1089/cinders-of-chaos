@@ -5446,6 +5446,47 @@ do
 		{pos = {x = 101, y = 100, z = 8}}, {pos = {x = 120, y = 100, z = 7}}, {pos = {x = 103, y = 100, z = 7}}}, {8, 6}, 3)
 	check(#cand == 3 and cand[1].x == 103 and cand[2].x == 104 and cand[3].x == 120, "paths candidates: in sight first, nearer, this floor, at most 3")
 	eq(#H.pathsCandidates(nil, {}), 0, "paths candidates: no tile, none")
+	-- O975 (v65): the route of the map. A camp of 5 x 5 round (100, 100) closed by rock except a gap on its east side at y 100; the monster
+	-- west of the rock at (90, 100): the way out east, round the camp's north side and back west (Slagmourn Foundry, live run 2026-12-11)
+	check(HELPER_VERSION >= 65, "the helper is version 65 or later (O975: the map's route)")
+	local function campWalk(x, y)
+		if x < 80 or x > 120 or y < 80 or y > 120 then
+			return false
+		end
+		if (x == 97 or x == 103) and y >= 97 and y <= 103 then
+			return x == 103 and y == 100 -- the camp's west and east walls, the gap east
+		end
+		if (y == 97 or y == 103) and x >= 97 and x <= 103 then
+			return false -- its north and south walls
+		end
+		return true
+	end
+	local route, reachedGoal = H.routeFind({x = 100, y = 100, z = 7}, {{x = 90, y = 100, z = 7}}, {1, 3}, campWalk, nil, 5000)
+	check(route ~= nil and #route >= 12 and reachedGoal.x == 90, "route: out of the camp by its gap, round to the monster: " .. tostring(route and #route))
+	local last_ = route and route[#route]
+	check(last_ and math.max(math.abs(last_.x - 90), math.abs(last_.y - 100)) <= 3 and campWalk(last_.x, last_.y), "route: ends in reach, on a walkable tile")
+	local okSteps = route ~= nil
+	local px, py = 100, 100
+	for _, p in ipairs(route or {}) do
+		okSteps = okSteps and math.max(math.abs(p.x - px), math.abs(p.y - py)) == 1 and campWalk(p.x, p.y)
+		px, py = p.x, p.y
+	end
+	check(okSteps, "route: one walkable tile a step")
+	check(route and route[1].x == 101, "route: the first step goes toward the gap, away from the goal")
+	local r0, g0 = H.routeFind({x = 92, y = 100, z = 7}, {{x = 90, y = 100, z = 7}}, {1, 3}, campWalk)
+	check(r0 and #r0 == 0 and g0.x == 90, "route: already in reach, no step")
+	local rn, why = H.routeFind({x = 100, y = 100, z = 7}, {{x = 90, y = 100, z = 7}}, {1, 3}, function(x, y) return campWalk(x, y) and x ~= 103 end)
+	check(rn == nil and why == "no route", "route: a sealed camp has none: " .. tostring(why))
+	rn, why = H.routeFind({x = 100, y = 100, z = 7}, {{x = 90, y = 100, z = 7}}, {1, 3}, campWalk, nil, 20)
+	check(rn == nil and why == "route budget", "route: the budget is said: " .. tostring(why))
+	rn, why = H.routeFind({x = 100, y = 100, z = 7}, {{x = 90, y = 100, z = 7}}, {1, 3}, campWalk, {x1 = 98, y1 = 80, x2 = 120, y2 = 120})
+	check(rn == nil and why == "no route", "route: not out of the box")
+	rn, why = H.routeFind({x = 100, y = 100, z = 7}, {{x = 90, y = 100, z = 8}}, {1, 3}, campWalk)
+	check(rn == nil and why == "no goal on this floor", "route: a goal on another floor is not walked to")
+	local legs = H.routeLegs(30)
+	check(legs[1] == 8 and legs[#legs] == 1, "route legs: 8 steps first, down to 1")
+	eq(#H.routeLegs(3), 3, "route legs: a short route, each of its steps once")
+	eq(#H.routeLegs(0), 0, "route legs: none")
 	local mob2 = creature(1073741902, "ash brute", {player = false, monster = true, pos = {x = 140, y = 100, z = 7}})
 	local savedTile = Tile
 	Tile = function() return {getGround = function() return true end, hasFlag = function() return false end,
@@ -5482,6 +5523,25 @@ do
 	talks["!tester"].onSay(tp, "!tester", "paths path #76")
 	m = last(tp)
 	check(m:find('"err":"no path (', 1, true) and m:find(' tried)', 1, true), "paths path: nothing found, said with the count: " .. m)
+	-- O975 (v65): rock at x 105 but a gap at y 112, the engine's own search reaches 6 tiles (its 100 closed nodes): the map's route goes
+	-- through the gap and the engine walks a leg of it
+	local engineAsked = {}
+	tp.getPathTo = function(self, pos, minD, maxD)
+		engineAsked[#engineAsked + 1] = pos
+		local p = self.pos
+		return math.max(math.abs(pos.x - p.x), math.abs(pos.y - p.y)) <= 6 and pos.x < 105 and {2, 2} or false
+	end
+	Tile = function(pos)
+		local blockedHere = pos.x == 105 and pos.y ~= 112
+		return {getGround = function() return true end, hasFlag = function(_, f) return blockedHere and f == TILESTATE_BLOCKSOLID end,
+			getTopCreature = function() return nil end}
+	end
+	talks["!tester"].onSay(tp, "!tester", "paths path #77")
+	m = last(tp)
+	check(m:find('"path":[2,2]', 1, true) and m:find('"route":', 1, true) and m:find('"leg":{', 1, true) and m:find('"dest":{"x":126', 1, true)
+		and not m:find('"err"', 1, true), "paths path: the map's route through the gap, a leg of it the engine walks: " .. m)
+	local lastAsk = engineAsked[#engineAsked]
+	check(lastAsk and lastAsk.y > 100 and lastAsk.x <= 104, "paths path: the leg goes toward the gap, not at the rock: " .. tostring(lastAsk and lastAsk.x) .. "," .. tostring(lastAsk and lastAsk.y))
 	tp.getPathTo, Tile = nil, savedTile
 	mob.pos, tp.pos = mobPos, home
 	talks["!tester"].onSay(tp, "!tester", "paths expire path #71")
