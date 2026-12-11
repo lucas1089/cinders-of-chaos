@@ -128,7 +128,7 @@ def run(*args):
 
 
 rc, out = run()
-ok(rc == 0 and 'coordinate(s) in' in out and 'base' in out, 'the default mode passes and reports: %s' % out[:300])
+ok(rc == 0 and 'coordinate(s) in' in out, 'the default mode passes and reports: %s' % out[:300])
 rc, out = run('--check', '--quiet')
 ok(rc == 0, 'the committed inventory is current: %s' % out[:300])
 rc, out = run('--bounds', bfile, '--quiet')

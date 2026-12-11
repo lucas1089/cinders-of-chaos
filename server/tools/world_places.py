@@ -89,7 +89,12 @@ NEEDS = [
      'the goals window\'s mark of the teleport room', 'goals.lua'),
     ('xmas.tree', 'a free 3 x 3 spot on the main town square', 'the giant Christmas tree of the December event',
      'xmas_event.lua'),
+    ('mainquest.*', 'none: the old main quest rests on a campaign map (mainquest_config.lua campaign.replaced)',
+     'the visit and hunting marks of the old main quest steps (18 places); the campaign act quests replace them',
+     'mainquest.lua, questguide.lua'),
 ]
+# the campaign generator gives these rows in the campaign json `places` (world_campaign.campaign_places, O968)
+CAMPAIGN_GIVES = ('portal.descent.main', 'portal.raid.main', 'xmas.tree', 'gather.*', 'rumour.*')
 
 
 def slug(text):

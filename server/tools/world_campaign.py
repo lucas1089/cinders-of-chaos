@@ -28,6 +28,7 @@ The world lies at x and y CAMPAIGN_MIN or more: every instance grid (Tower, sieg
 content blocks, the generated dungeons) and the live map (x 30700-34600) lie below it. Needs luajit and numpy.
 """
 import copy
+import re
 import json
 import math
 import os
@@ -1335,7 +1336,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                              minutes=sum(z['minutes'] or 0 for z in zs)))
     npcs_out = [dict(n, city=c['id'], cont=c['cont']) for c in cities_out for n in c['npcs']]
     campaign = dict(acts=acts, zones=zones_out, gates=gates, cities=cities_out, waypoints=waypoints, npcs=npcs_out,
-                    hunt_teleport_room=False,
+                    hunt_teleport_room=False, places=campaign_places(cities_out, zones_out, tiles, walk),
                     missing_bosses=missing_bosses(spec), gate_block=list(GATE_ACTION_BLOCK), min_xy=CAMPAIGN_MIN)
     door_ids = set().union(*[r['door_ids'] for a in areas for r in a['res']['buildings']] or [set()])
     return dict(spec=spec, tiles=tiles, walk=walk, owner=owner, areas=areas, conts=conts, houses=houses, house_of=house_of,
@@ -1351,6 +1352,86 @@ CITY_NPCS = (('apothecary', 'Veyra the Apothecary'), ('gambler', 'Mordecai Ashwa
              ('broker', 'Material Broker'), ('quest', 'Warden Ysolde'))
 PATHWARDEN = 'Pathwarden'   # the Guia das Sendas of data/npc/Pathwarden.xml (wandering_paths.lua places it)
 NPC_GAP = 3                 # tiles between two NPC spots of a plaza (and from a portal or a building's NPC spot)
+
+
+_SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos')
+
+
+def _config_rows(name, pattern):
+    """[(place name, number)] of the resolver calls of a config whose entry carries the number (regex group 2)"""
+    try:
+        text = open(os.path.join(_SCRIPTS, name), encoding='utf-8').read()
+    except OSError:
+        return []
+    return [(m.group(1), int(m.group(2))) for m in re.finditer(pattern, text)]
+
+
+def campaign_places(cities, zones, tiles, walk):
+    """the rooms of the world places table (O969 "Rooms the world needs") the campaign gives, by place name: the
+    Descent and raid portals and the Christmas tree on the first city's plaza (a clear 3 x 3), the gathering grounds by
+    their tier's character level and the rumour grounds by their level, each a point off the camp in the zone whose band
+    holds the level (the nearest band else). The rest stay NEEDS rows (server/README.md "Campaign phase 2")"""
+    used = []
+
+    def plain(t):
+        tile = tiles.get(t)
+        return bool(t in walk and tile and WG.plain(tiles, t))
+
+    def clear(t, r=1):
+        return all(plain((t[0] + dx, t[1] + dy, t[2])) for dx in range(-r, r + 1) for dy in range(-r, r + 1))
+
+    def far(t, d):
+        return all(max(abs(t[0] - u[0]), abs(t[1] - u[1])) >= d or t[2] != u[2] for u in used)
+
+    def ring(c, rmax, ok):
+        for r in range(2, rmax + 1):
+            for dy in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    if max(abs(dx), abs(dy)) == r:
+                        t = (c[0] + dx, c[1] + dy, c[2])
+                        if ok(t):
+                            used.append(t)
+                            return [t[0], t[1], t[2]]
+        return None
+
+    out = {}
+    if cities and cities[0].get('temple'):
+        tp = tuple(cities[0]['temple'])
+        for name in ('portal.descent.main', 'portal.raid.main', 'xmas.tree'):
+            p = ring(tp, 24, lambda t: clear(t) and far(t, 4))
+            if p:
+                out[name] = p
+
+    def zone_of(level):
+        inside = [z for z in zones if z['level'][0] <= level <= z['level'][1]]
+        if inside:
+            return inside[0]
+        return min(zones, key=lambda z: min(abs(z['level'][0] - level), abs(z['level'][1] - level))) if zones else None
+
+    def point(level):
+        z = zone_of(level)
+        if not z:
+            return None
+        x1, y1, x2, y2 = z['box']
+        st = z['start']
+        c = ((x1 + x2) // 2, (y1 + y2) // 2, st[2])
+
+        def ok(t):
+            tile = tiles.get(t)
+            return (x1 <= t[0] <= x2 and y1 <= t[1] <= y2 and t in walk and tile is not None
+                    and not tile.get('flags', 0) & PC.FLAG_PZ and clear(t) and far(t, 10))
+        return ring(c, max(x2 - x1, y2 - y1), ok)
+
+    tiers = [8, 40, 100, 250, 500]   # professions_config.lua C.tiers charLevel
+    for name, tier in _config_rows('professions_config.lua', r'place\("(gather\.[a-z_]+)",[^)]*?tier = (\d+)'):
+        p = point(tiers[min(max(tier, 1), len(tiers)) - 1])
+        if p:
+            out[name] = {'center': {'x': p[0], 'y': p[1], 'z': p[2]}}
+    for name, level in _config_rows('rumours_config.lua', r'place\("(rumour\.[a-z_]+)",[^)]*?level = (\d+)'):
+        p = point(level)
+        if p:
+            out[name] = {'point': {'x': p[0], 'y': p[1], 'z': p[2]}}
+    return out
 
 
 def place_city_npcs(spec, conts, by_id, tiles, walk, E):

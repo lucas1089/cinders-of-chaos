@@ -44004,6 +44004,7 @@ marker reaches its entry and nothing else changes.
 | `areagen_config.lua` | `areagen.<emberdeep / ossuary / cinderfall>.entrance` and `.back` |
 | `rumours_config.lua` | `rumour.<key>` (2) |
 | `goals_config.lua`, `xmas_event_config.lua`, `wandering_paths_config.lua` | `hunt_teleports.room`, `xmas.tree`, `npc.wandering_paths` |
+| `mainquest_config.lua` (O968) | `mainquest.<place>` (18) |
 
 ### Old-map only
 
@@ -44041,11 +44042,11 @@ decor flame, annex and gate tables of `tools/`), each with its step.
 block or an `OLD_MAP_FILES` file as `oldmap`. Neither is in `world_coords_inventory.csv` any more. It prints the
 moved counts (`--places`). `--check` also fails on a reason that does not hold: an unknown step, a missing guard
 file, a runtime file without `oldMap()`, an unclosed block, a place name not in lower-case dotted words.
-Last run: 156 resolved coordinates in 14 files (127 names), 4,918 old-map in 23 files.
+Last run: 193 resolved coordinates in 15 files (145 names), 4,918 old-map in 23 files.
 
 Left on the inventory:
 
-- `mainquest_config.lua` (37): left to the phase 2 work on the main quest.
+- `mainquest_config.lua` (37): moved by O968 to `mainquest.<place>` (18 names). They fall back to the old map: the old main quest rests on a campaign map.
 - Two false positives (`molten_altar.json`, `progression_config.lua`).
 - The instance grids, as before.
 
@@ -44304,6 +44305,8 @@ New map phase 2 (owner approved the plan 2026-12-11). The campaign world of O962
 - Rules: `campaign_core.lua` `K.layer`, `K.layerCounts`, `K.instanceTick`, `K.openNext`, `K.instanceRows`, `K.pickInstance`, `K.shift`, `K.inClosed`; numbers: `campaign_config.lua` `instances`.
 - The picker (client `game_campaign`, `campaigninstances.otui`): every open instance with its crowd (few, some or many players, and the count), Go a row, "Fewest players" and "Most players". The server offers it on the first step into a zone's entrance while more than one instance is open; the waypoint window has an Instances button a zone. Opcode 131 `inst {z}` and `instgo {z, c}` or `{z, m}`. Refused in a fight and away from an entrance or a city waypoint stone.
 - The 400-player rule and the audit count the capacity of every instance that can open.
+
+**World places.** The campaign json carries a `places` field (`world_campaign.campaign_places`, read by `world_places.derive`, O969): `portal.descent.main`, `portal.raid.main` and `xmas.tree` on a clear 3 x 3 round the first city's temple; the eight `gather.*` grounds in the zone of their tier's character level (8, 40, 100, 250, 500); the two `rumour.*` grounds in the zone of their level. The dungeon rooms, waystone maps, boss lairs, tale spots, guild hall hunts and runtime area entrances stay NEEDS rows: a campaign act past level 400 and rooms of their own size are still to build.
 
 **Guide.** The open step of the act quest is a target of the quest guide wisp (O890; `questguide_config.lua` order `campaign` first, `campaign.lua` `X.guideTarget`, `campaign_core.lua` `K.questTarget`): the quest giver, the act gate while the character still stands in the act before, the start of a kill or reach zone, the act boss. Every place follows the character's instance.
 

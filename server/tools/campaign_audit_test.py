@@ -75,6 +75,21 @@ ok(zr['poco_de_brenmoor']['polish']['arena'] >= CA.ARENA_PIECES, 'a deep boss ar
 b = zr['poco_de_brenmoor']['boss']['room']
 ok(b[2] - b[0] + 1 >= WC.ARENA_MIN[0] and b[3] - b[1] + 1 >= WC.ARENA_MIN[1], 'the arena is at least ARENA_MIN')
 areas = {a['id']: a for a in world['areas']}
+pl = cam['places']
+for name in ('portal.descent.main', 'portal.raid.main', 'xmas.tree'):
+    t = tuple(pl.get(name) or ())
+    ok(len(t) == 3 and t in world['walk'], 'the place %s is a walkable tile of the world' % name)
+ok(len({tuple(pl[n]) for n in ('portal.descent.main', 'portal.raid.main', 'xmas.tree') if n in pl}) == 3, 'three plaza places apart')
+gath = [n for n in pl if n.startswith('gather.')]
+ok(len(gath) == 8, 'the eight gathering grounds of professions_config.lua: %d' % len(gath))
+ok(len([n for n in pl if n.startswith('rumour.')]) == 2, 'the two rumour grounds')
+for n in gath:
+    c = pl[n]['center']
+    ok((c['x'], c['y'], c['z']) in world['walk'], 'the ground %s stands on a walkable tile' % n)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import world_places as WPL
+der = WPL.derive({'towns': []}, cam)
+ok(der.get('portal.descent.main', {}).get('x') == pl['portal.descent.main'][0], 'world_places reads the campaign places')
 ok(all(a['plan'].get('roof') is False for a in world['areas'] if a['kind'] == 'zone'), 'no roof over a campaign zone')
 roofs = sum(a['res'].get('roof_tiles', 0) or 0 for a in world['areas'] if a['kind'] == 'zone')
 ok(roofs == 0, 'no roof tile')
