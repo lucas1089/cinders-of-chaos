@@ -3,7 +3,7 @@
 
 usage: python3 -I server/tools/install_all.py SERVER_DIR [--dry-run] [--no-sql] [--skip STEP,...] [--only STEP,...]
                                               [--db NAME] [--db-host HOST] [--db-port PORT] [--db-user USER]
-                                              [--mysql PATH] [--quiet | --verbose]
+                                              [--mysql PATH] [--world DIR] [--quiet | --verbose]
 
 SERVER_DIR is the base server folder: the one with config.lua and data/ (only the towns and worldtexts steps read and
 change the map .otbm: the names of its towns, the texts of its signs and books). Its map may also be a map master (the
@@ -214,6 +214,15 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                purchased sprite sources, "source G" and "source F") in items.otb / items.xml, with the floor changes of the stairs
                and holes (server ids 43198..48395 = client id + 4000, from data/items/pair50_items.csv; the ladders get their
                use from data/scripts/chaos/pair50_items.lua; README "Pair 50 items"; install only with a client on pair 50)
+  world        tools/install_world.py           a world of tools/world_gen.py in place of the base map (new map plan phase 1, README
+               "Installing a generated world (new map phase 1)"): runs only with --world DIR (or the environment variable
+               CHAOS_WORLD_DIR); without one the base map stays and the step says so (--only world without one fails).
+               The map, spawn and house files, the manifest and the world's NPC and quest files into data/, config.lua
+               mapName, the marker data/world/chaos_world.json, replaced files to SERVER_DIR/world-backups/; refused when
+               the map tile audit, the house audit, the map's own structure or an instance grid says no. After the item
+               steps (the audits read the server's items.otb). While the map is a generated world (the marker names
+               config.lua's mapName, or this run installs one) the steps of OLD_MAP_STEPS, which patch base map
+               positions, are skipped with a WARNING each, and lategame writes the experience stages only
   gems         tools/install_gems.py             the gems and the Orb of Sockets in items.otb / items.xml, the orb's own look of
                pair 38, client 38641 (README "Gems and sockets")
   salvage      tools/install_salvage.py          the salvage Rune Shard in items.otb / items.xml (README "Salvage")
@@ -543,6 +552,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   carnaval     tools/install_carnaval.py        King Momo and the Ember Reveler, the NPC files of the Ember Carnival (O923); placed only while the carnival is open
   easter       tools/install_easter.py          Ovidia the Egg Keeper, the exchange NPC files of Ember Easter (O924); placed only while the Easter window is open
   aniversario  tools/install_aniversario.py     Celebrant Ilwen, the NPC files of the Cinders Anniversary (O925); placed only while the anniversary week is open
+  wanderingpaths tools/install_wandering_paths.py the Pathwarden, the guide NPC files of the Wandering Paths (O964); placed at startup (the campaign world's spot, else Cinderhold's hub)
   mapfixes     tools/patch_map_fixes.py          the owner's map report of 2026-10-21 (README "Map fixes"): the broken
                teleports of tools/teleport_fixes.csv get their destination or go, the black void round the teleport
                hall becomes deep water with its shore borders and ground under its walls, and the portal gallery at
@@ -1047,8 +1057,20 @@ def step_weapons(server, data, ctx):
 
 
 def step_lategame(server, data, ctx):
-    return tool_result(run_tool([tool('late_game.py'), data, '--config', os.path.join(server, 'config.lua')],
-                                'late_game.py'))
+    args = [tool('late_game.py'), data, '--config', os.path.join(server, 'config.lua')]
+    if generated_world_active(server, ctx):
+        # a generated world: the experience stages only; the spawn rows of late_game_spawns.csv are base map positions
+        empty = os.path.join(ctx['tmp'], 'late_game_spawns_none.csv')
+        with open(empty, 'w', encoding='utf-8') as f:
+            f.write('centerx,centery,centerz,x,y,z,replaces,monster\n')
+        # and a spawn file of its own in the temporary folder: an empty row list on a real spawn file would give the
+        # marked entries their old monsters back (late_game.py syncs the file to the CSV)
+        spawn = os.path.join(ctx['tmp'], 'late_game_spawn_none.xml')
+        with open(spawn, 'w', encoding='utf-8') as f:
+            f.write('<?xml version="1.0"?>\n<spawns>\n</spawns>\n')
+        res = run_tool(args + ['--csv', empty, '--spawn', spawn], 'late_game.py')
+        return res[0], res[1], ['lategame: the experience stages only; the late game spawn rows are base map positions (phase 3)']
+    return tool_result(run_tool(args, 'late_game.py'))
 
 
 def step_crafting(server, data, ctx):
@@ -1311,6 +1333,69 @@ def step_pair50items(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('decor49items') + 1, 'pair50items')  # the pair 50 ground, walls, stairs, decoration, corpses (needs a client on pair 50)
+
+
+def step_world(server, data, ctx):
+    # a world of world_gen.py in place of the base map (new map plan phase 1, README "Installing a generated world (new map
+    # phase 1)"): only with --world DIR (or CHAOS_WORLD_DIR); --only world without a folder fails. After every step that
+    # writes items.otb (the audits read the server's items), before the steps that read the map or its spawn file
+    wdir = ctx.get('world_dir')
+    if not wdir:
+        if 'world' in ctx.get('only', ()):
+            return False, ['--only world needs the world folder: --world DIR (or the environment variable CHAOS_WORLD_DIR)'], []
+        return True, ['skipped: no --world DIR (nor CHAOS_WORLD_DIR): the base map stays'], []
+    args = [tool('install_world.py'), ctx['server'], '--world', wdir] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_world.py'))
+
+
+STEPS.insert(STEPS.index('pair50items') + 1, 'world')  # after the item steps (items.otb complete for the audits), before monsters and spawns
+
+# the steps that patch positions, ids or spawn entries of the base map (or place content at them). While the installed map
+# is a generated world (install_world.py's marker data/world/chaos_world.json names the mapName of config.lua), or a run
+# installs one (--world), each is skipped with a WARNING: phase 3 of the new map plan redoes them for the new world
+# (server/data/world_coords_inventory.csv lists the positions, tools/ci/check_world_coords.py)
+OLD_MAP_STEPS = {
+    'spawns': 'tools/spawn_tuning.json moves and removes spawn entries at base map positions',
+    'spawnfields': 'nine base spawn entries in fire lairs, by position',
+    'huntroofs': 'roof pieces of a base hunt at x 31575-31607, y 32996-33029',
+    'towns': 'base town names by base town id (tools/base_towns.csv)',
+    'houses': 'base street names by base house id (tools/base_house_names.csv)',
+    'rewardchests': 'quest chests of the base map and the placed areas, by position',
+    'contentareas': 'planned areas placed into the map with hall portals at base map positions',
+    'apexhunts': 'packs of six base hall hunts in the spawn file',
+    'ownermonsters': 'packs of a base hunt (Hushbone Barrows) in the spawn file',
+    'packmonsters': 'packs of two base hunts in the spawn file',
+    'bananamonsters': 'packs of two base hunts in the spawn file',
+    'importrooms': 'imported rooms with teleports to base map positions',
+    'realmfrontier': 'the Realm War Frontier zones and their portals on the base map',
+    'mapfixes': 'teleport fixes of tools/teleport_fixes.csv at base map positions',
+    'deadholes': 'floor changes of tools/dead_holes.csv at base map positions',
+    'startchest': 'the base starter chest at its base map position',
+    'templetidy': "Cinderhold's temple on the base map",
+    'lavaedges': 'lava edge strips of base hunts',
+    'cryptfloors': 'corridors of base catacomb hunts',
+    'huntgates': 'stock portals of base hunts (tools/hunt_gates.csv)',
+    'huntannexes': 'portals into the hunt annexes next to base hunts',
+    'waystonetrim': 'spawn fills of the base waystone maps',
+    'questshowcase': 'the quest hall showcase of the base map',
+    'decorflamesmap': 'flames of tools/decor_flames_map.csv at base map positions',
+    'xmascheck': "Cinderhold's Christmas decor rows (xmas_decor_config.lua) against the map",
+    'hubnpcs': "the stalls of Cinderhold's teleport room (npc_booths_config.lua)",
+    'poi': 'hunt marks from bestiary_spawns.lua of the base map (data/chaos_poi.lua keeps the old marks)',
+}
+
+
+def generated_world_active(target, ctx):
+    """the world id while the map is (or this run makes it) a generated world, else None"""
+    sys.path.insert(0, HERE)
+    import install_world
+    if ctx.get('world_dir'):
+        try:
+            return install_world.find_world(ctx['world_dir'])['id']
+        except install_world.WorldError:
+            return os.path.basename(os.path.normpath(ctx['world_dir']))
+    m = install_world.installed_world(target)
+    return m.get('world') if m else None
 
 
 def step_gems(server, data, ctx):
@@ -2108,6 +2193,15 @@ def step_aniversario(server, data, ctx):
 STEPS.insert(STEPS.index('easter') + 1, 'aniversario')  # the Cinders Anniversary NPC files (O925)
 
 
+def step_wanderingpaths(server, data, ctx):
+    # the Wandering Paths' guide NPC files (O964): the Pathwarden, placed by wandering_paths.lua at startup
+    args = [tool('install_wandering_paths.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'install_wandering_paths.py'))
+
+
+STEPS.insert(STEPS.index('aniversario') + 1, 'wanderingpaths')  # the Wandering Paths guide NPC files (O964)
+
+
 def step_ownermonsters(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 94) is in the tool; its warning reaches the report. The dry copy has no
     # spawn file: read the real one, write nothing
@@ -2812,7 +2906,7 @@ def parse_args(argv):
         a = argv[i]
         if a in ('--dry-run', '--no-sql', '--quiet', '--verbose'):
             args[a] = True
-        elif a in ('--skip', '--only', '--db', '--db-host', '--db-port', '--db-user', '--mysql'):
+        elif a in ('--skip', '--only', '--db', '--db-host', '--db-port', '--db-user', '--mysql', '--world'):
             if i + 1 >= len(argv):
                 sys.exit('%s needs a value' % a)
             args[a] = argv[i + 1]
@@ -2853,7 +2947,8 @@ def main(argv):
         target = make_dry_copy(server, tmp) if dry else server
         data = os.path.join(target, 'data')
         ctx = {'dry': dry, 'server': server, 'no_sql': bool(args.get('--no-sql')), 'tmp': tmp, 'mysql': args.get('--mysql', 'mysql'),
-               'db': db_settings(server, args), 'only': only}
+               'db': db_settings(server, args), 'only': only,
+               'world_dir': os.path.abspath(args.get('--world') or os.environ.get('CHAOS_WORLD_DIR') or '') if (args.get('--world') or os.environ.get('CHAOS_WORLD_DIR')) else None}
         say('Cinders of Chaos install%s' % (' (DRY RUN on a temporary copy; nothing is changed)' if dry else ''))
         say('  server:   %s' % server)
         say('  repo:     %s' % REPO_SERVER)
@@ -2867,10 +2962,18 @@ def main(argv):
         snap = snapshot(target)
         t_snap = time.monotonic() - t_start
         times = []  # (step, seconds of the step, seconds of the change report after it)
+        gen_skipped = []
         for name in steps:
             fn = globals()['step_' + name]
             t0 = time.monotonic()
-            ok, lines, warn = fn(target, data, ctx)
+            gen = generated_world_active(target, ctx) if name in OLD_MAP_STEPS else None
+            if gen:
+                # the map is a generated world: this step patches the base map's positions (OLD_MAP_STEPS)
+                ok, lines, warn = True, ['skipped: the map is the generated world %s' % gen], \
+                    ['%s skipped on the generated world %s: %s' % (name, gen, OLD_MAP_STEPS[name])]
+                gen_skipped.append(name)
+            else:
+                ok, lines, warn = fn(target, data, ctx)
             t1 = time.monotonic()
             after = snapshot(target)
             added, changed, removed = diff(snap, after)
@@ -2907,6 +3010,9 @@ def main(argv):
                                                'FAILED at step "%s"' % failed if failed else 'every step succeeded'))
         if warnings:
             say('%d warning(s), see above.' % len(warnings))
+        if gen_skipped:
+            say('generated world: %d base map step(s) skipped (%s); phase 3 of the new map plan redoes them'
+                % (len(gen_skipped), ', '.join(gen_skipped)))
         if not failed and marker:
             os.remove(marker)
             say('restore marker removed')

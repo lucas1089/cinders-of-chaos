@@ -1,0 +1,452 @@
+-- Run from the server/ folder: luajit tests/campaign_engine_test.lua (or lua5.3; CI runs both)
+-- Campaign gates, copies and waypoints (O965), the engine file campaign.lua on a mocked engine: inert with no data file
+-- and with a data file of another map (no event on a player, no item touched, no answer on the opcode); then a
+-- synthetic campaign for the running map: startup takes over the gate portal, the hole landing and the room portals and
+-- places the waypoint stone; room portal to the least full copy with room, the party's copy first, every copy full;
+-- the gate portal sealed and open; a sealed hole arrival goes back up beside the hole; the waypoint stone opens the
+-- window; "go" refused away from a stone, in a fight, to a closed zone, then done; the watch unlocks a waypoint; a boss
+-- death marks the damage map and the party in the boss room, the last boss the finished flag and the account skip;
+-- /campanha for staff only.
+
+local n = 0
+setmetatable(_G, {__index = function(t, k)
+	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
+end})
+dofile("data/scripts/chaos/chaos_constants.lua")
+
+local failures, count = 0, 0
+local function check(cond, label)
+	count = count + 1
+	if not cond then
+		failures = failures + 1
+		print("FAIL " .. label)
+	end
+end
+local function eq(a, b, label)
+	check(a == b, label .. ": " .. tostring(a) .. " ~= " .. tostring(b))
+end
+
+-- ---------------------------------------------------------------- the mocked engine
+local registry, globals, talks, callbacks, steps = {}, {}, {}, {}, {}
+function CreatureEvent(name)
+	local o = {}
+	function o:type() end
+	function o:register() registry[name] = o end
+	return o
+end
+function GlobalEvent(name)
+	local o = {}
+	function o:type() end
+	function o:interval() end
+	function o:register() globals[name] = o end
+	return o
+end
+function MoveEvent()
+	local o = {aids = {}}
+	function o:type() end
+	function o:aid(...) for _, a in ipairs({...}) do self.aids[#self.aids + 1] = a end end
+	function o:register() steps[#steps + 1] = o end
+	return o
+end
+function TalkAction(words)
+	local o = {}
+	function o:separator() end
+	function o:register() talks[words] = o end
+	return o
+end
+EventCallback = setmetatable({}, {__index = function(t, k)
+	if k == "register" then
+		return function() end
+	end
+end, __newindex = function(_, k, v) callbacks[k] = v end})
+
+local MAP = "forgotten"
+configKeys = {MAP_NAME = "MAP_NAME"}
+configManager = {getString = function() return MAP end}
+
+local sent = {}
+json = {encode = function(t) return t end, decode = function(s) return s end}
+Chaos.decode = function(buffer) return buffer end
+Chaos.send = function(player, opcode, action, data)
+	sent[#sent + 1] = {player = player, opcode = opcode, action = action, data = data}
+	return true
+end
+local selects, accountRows = {}, {}
+Chaos.select = function(query)
+	selects[#selects + 1] = query
+	local acc = tonumber(query:match("`account_id` = (%d+)"))
+	return accountRows[acc] or {}
+end
+local fighting = {}
+Chaos.inCombat = function(p) return fighting[p] == true end
+Chaos.limited = function() return false end
+
+local function key(x, y, z) return x .. "," .. y .. "," .. z end
+local effects = {}
+Position = function(x, y, z)
+	local p = {x = x, y = y, z = z}
+	function p:sendMagicEffect(e) effects[#effects + 1] = {x = self.x, y = self.y, z = self.z, e = e} end
+	return p
+end
+
+-- tiles: key -> {ground, items, flags, house}
+local tiles = {}
+local function mkItem(id, aid)
+	local it = {id = id, aid = aid or 0}
+	function it:getId() return self.id end
+	function it:getActionId() return self.aid end
+	function it:setActionId(a) self.aid = a end
+	return it
+end
+local function mkTeleport(x, y, z, dest)
+	local it = mkItem(1387)
+	it.dest = dest
+	function it:isTeleport() return true end
+	function it:setDestination(p) self.dest = {x = p.x, y = p.y, z = p.z} end
+	local t = tiles[key(x, y, z)]
+	t.items[#t.items + 1] = it
+	return it
+end
+local function floor(x1, y1, x2, y2, z)
+	for x = x1, x2 do
+		for y = y1, y2 do
+			tiles[key(x, y, z)] = {ground = mkItem(351), items = {}, flags = {}}
+		end
+	end
+end
+Tile = function(p)
+	local t = tiles[key(p.x, p.y, p.z)]
+	if not t then
+		return nil
+	end
+	return {
+		getGround = function() return t.ground end,
+		getItems = function() return t.items end,
+		getItemByType = function() return nil end,
+		hasFlag = function(_, f) return t.flags[f] == true end,
+		getHouse = function() return t.house end,
+	}
+end
+local created = {}
+Game = {}
+Game.createItem = function(id, cnt, p)
+	local t = tiles[key(p.x, p.y, p.z)]
+	local it = mkItem(id)
+	t.items[#t.items + 1] = it
+	created[#created + 1] = {id = id, x = p.x, y = p.y, z = p.z, item = it}
+	return it
+end
+
+local creatures, players, nextId = {}, {}, 1000
+Game.getPlayers = function() return players end
+local function mkPlayer(name, account, pos, group)
+	nextId = nextId + 1
+	local p = {id = nextId, guid = nextId, name = name, account = account, pos = Position(pos.x, pos.y, pos.z), msgs = {},
+		storage = {}, events = {}, group = group or 1}
+	function p:getId() return self.id end
+	function p:getGuid() return self.guid end
+	function p:getName() return self.name end
+	function p:getAccountId() return self.account end
+	function p:getPlayer() return self end
+	function p:getMaster() return nil end
+	function p:getPosition() return self.pos end
+	function p:getStorageValue(k) return self.storage[k] or -1 end
+	function p:setStorageValue(k, v) self.storage[k] = v end
+	function p:sendTextMessage(_, text) self.msgs[#self.msgs + 1] = text end
+	function p:registerEvent(e) self.events[e] = true end
+	function p:getParty() return self.party end
+	function p:getGroup() local g = self.group return {getId = function() return g end} end
+	function p:teleportTo(q) self.pos = Position(q.x, q.y, q.z) end
+	creatures[p.id] = p
+	players[#players + 1] = p
+	return p
+end
+local function mkParty(leader, members)
+	local party = {}
+	function party:getLeader() return leader end
+	function party:getMembers() return members end
+	leader.party = party
+	for _, m in ipairs(members) do m.party = party end
+	return party
+end
+Creature = function(id) return creatures[id] end
+local function last(p) return p.msgs[#p.msgs] or "" end
+
+-- ---------------------------------------------------------------- the engine file, inert: no data file
+dofile("data/scripts/chaos/campaign.lua")
+local X = ChaosCampaign
+local cfg = X.config
+local ST = cfg.storage
+eq(cfg.opcode, 131, "the campaign opcode")
+eq(ChaosOpcodes.campaign, 131, "ChaosOpcodes.campaign")
+eq(ST.base, Chaos.storage.campaign, "the storage block of chaos_constants.lua")
+check(not X.active(), "no data file: inert")
+check(globals.ChaosCampaignStartup and globals.ChaosCampaignWatch and registry.ChaosCampaignBossDeath and talks["/campanha"]
+	and #steps == 1, "every event registered")
+local aids = {}
+for _, a in ipairs(steps[1].aids) do aids[a] = true end
+check(aids[47130] and aids[47131] and aids[47110] and aids[47129] and not aids[47109] and not aids[47132],
+	"the step event: room portal, waypoint stone and the gate block")
+local idle = mkPlayer("Idle", 1, {x = 1, y = 1, z = 7})
+registry.ChaosCampaignLogin.onLogin(idle)
+check(next(idle.events) == nil, "inert: no event on a login")
+registry.ChaosCampaignExtended.onExtendedOpcode(idle, 131, {action = "go", data = {z = "z1"}})
+eq(#sent, 0, "inert: no answer on the opcode")
+globals.ChaosCampaignStartup.onStartup()
+eq(#created, 0, "inert: startup touches no item")
+
+-- ---------------------------------------------------------------- a campaign for the running map
+local function lua(v, ind)
+	ind = ind or ""
+	if type(v) == "table" then
+		local parts, inner = {}, ind .. "\t"
+		local keys = {}
+		for k in pairs(v) do keys[#keys + 1] = k end
+		table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+		for _, k in ipairs(keys) do
+			local kk = type(k) == "number" and ("[" .. k .. "]") or ("[" .. string.format("%q", k) .. "]")
+			parts[#parts + 1] = inner .. kk .. " = " .. lua(v[k], inner) .. ",\n"
+		end
+		return "{\n" .. table.concat(parts) .. ind .. "}"
+	elseif type(v) == "string" then
+		return string.format("%q", v)
+	end
+	return tostring(v)
+end
+local DATA = {
+	schema = "chaos-campaign/1", world = MAP, name = "Test Realm",
+	acts = {{id = "a1", name = "Act One", zones = {"z1"}}, {id = "a2", name = "Act Two", zones = {"z2"}}},
+	zones = {
+		{id = "z1", name = "Ash Fields", act = "a1", level = {8, 20}, start = {100, 100, 7},
+			boss = {name = "The Rot King", room = {104, 104, 110, 110, 7}, at = {107, 107, 7}},
+			copies = {{copy = 0, area = "z1", box = {90, 90, 110, 110}, start = {100, 100, 7}, cap = 50}}},
+		{id = "z2", name = "Varn", act = "a2", level = {20, 40}, start = {210, 210, 7},
+			boss = {name = "Grael", room = {205, 205, 215, 215, 7}, at = {212, 212, 7}},
+			copies = {{copy = 0, area = "z2", box = {200, 200, 220, 220}, start = {210, 210, 7}, cap = 2},
+				{copy = 1, area = "z2#1", dx = 100, box = {300, 200, 320, 220}, start = {310, 210, 7}, cap = 2}}},
+	},
+	gates = {
+		{id = "g1", aid = 47110, kind = "portal", at = {95, 95, 7}, to = {210, 210, 7}, boss = "The Rot King",
+			from_act = "a1", to_act = "a2", zone = "z2"},
+		{id = "g2", aid = 47111, kind = "hole", at = {96, 96, 7}, to = {96, 96, 8}, boss = "The Rot King",
+			from_act = "a1", to_act = "a2", zone = "z2"},
+	},
+	cities = {{id = "hold", name = "Hold", act = "a1", temple = {50, 50, 7},
+		tp_portals = {{at = {52, 52, 7}, target = "z1", kind = "zone"}, {at = {53, 52, 7}, target = "z2", kind = "zone"},
+			{at = {54, 52, 7}, target = "elsewhere", kind = "zone"}}}},
+}
+floor(40, 40, 60, 60, 7)
+floor(90, 90, 110, 110, 7)
+floor(95, 95, 97, 97, 8)
+floor(200, 200, 220, 220, 7)
+floor(300, 200, 320, 220, 7)
+local gatePortal = mkTeleport(95, 95, 7, {x = 210, y = 210, z = 7})
+tiles[key(96, 96, 7)].flags[TILESTATE_FLOORCHANGE] = true -- the hole
+tiles[key(95, 96, 7)].flags[TILESTATE_BLOCKSOLID] = true -- a wall beside it
+local roomA = mkTeleport(52, 52, 7, {x = 100, y = 100, z = 7})
+local roomB = mkTeleport(53, 52, 7, {x = 210, y = 210, z = 7})
+tiles[key(48, 48, 7)].items[1] = mkItem(1650) -- a statue on the first stone spot
+
+local file = os.tmpname()
+local fh = assert(io.open(file, "w"))
+fh:write("return " .. lua(DATA) .. "\n")
+fh:close()
+cfg.dataFile = file
+
+MAP = "another_map"
+globals.ChaosCampaignStartup.onStartup()
+check(not X.active(), "a data file of another map: inert")
+eq(#created, 0, "another map: no item touched")
+MAP = "forgotten"
+globals.ChaosCampaignStartup.onStartup()
+check(X.active(), "the data file of the running map: active")
+eq(gatePortal.aid, 47110, "the gate portal gets its action id")
+check(gatePortal.dest.x == 0 and gatePortal.dest.y == 0 and gatePortal.dest.z == 0, "the gate portal loses its destination")
+eq(tiles[key(96, 96, 8)].ground.aid, 47111, "the hole landing tile gets the gate's action id")
+eq(roomA.aid, 47130, "a room portal gets action id 47130")
+check(roomA.dest.x == 0 and roomB.dest.x == 0, "the room portals lose their destination")
+check(X.portals[key(52, 52, 7)] and X.portals[key(52, 52, 7)].id == "z1" and X.portals[key(53, 52, 7)].id == "z2",
+	"each room portal names its zone")
+eq(#created, 1, "one waypoint stone")
+local stone = created[1]
+check(stone.id == 1387 and stone.item.aid == 47131 and not (stone.x == 48 and stone.y == 48), "the stone: forcefield, aid 47131, on a free tile")
+check(math.max(math.abs(stone.x - 50), math.abs(stone.y - 50)) == 2, "the stone stands 2 tiles from the temple")
+globals.ChaosCampaignStartup.onStartup()
+eq(#created, 1, "a second startup reuses the stone")
+
+local step = steps[1].onStepIn
+local function stepOn(p, pos, from, aid)
+	local t = tiles[key(pos.x, pos.y, pos.z)]
+	local item
+	for _, it in ipairs(t.items) do if it.aid == aid then item = it end end
+	item = item or (t.ground.aid == aid and t.ground) or mkItem(0, aid)
+	p.pos = Position(pos.x, pos.y, pos.z)
+	return step(p, item, Position(pos.x, pos.y, pos.z), Position(from.x, from.y, from.z))
+end
+
+-- ---------------------------------------------------------------- room portals and copies
+local A = mkPlayer("Aster", 10, {x = 52, y = 53, z = 7})
+registry.ChaosCampaignLogin.onLogin(A)
+check(A.events.ChaosCampaignExtended and A.events.ChaosCampaignLogout, "active: the login registers the opcode and logout")
+stepOn(A, {x = 52, y = 52, z = 7}, {x = 52, y = 53, z = 7}, 47130)
+check(A.pos.x == 100 and A.pos.y == 100, "act 1 is open: to the zone's start")
+check(last(A):find("Ash Fields", 1, true) ~= nil, "the travel line names the zone: " .. last(A))
+local function bit(p, off) return math.max(0, p.storage[ST.base + off] or 0) end
+check(bit(A, ST.waypoints) >= 1, "the travel unlocks the waypoint")
+A.pos = Position(52, 53, 7)
+stepOn(A, {x = 53, y = 52, z = 7}, {x = 52, y = 53, z = 7}, 47130)
+check(A.pos.x == 52 and A.pos.y == 53, "act 2 sealed: back where the player came from")
+check(last(A):find("The Rot King", 1, true) ~= nil, "the refusal names the boss: " .. last(A))
+local stray = mkPlayer("Stray", 11, {x = 54, y = 53, z = 7})
+tiles[key(54, 52, 7)].items[1] = mkItem(1387, 47130)
+stepOn(stray, {x = 54, y = 52, z = 7}, {x = 54, y = 53, z = 7}, 47130)
+check(stray.pos.x == 54 and stray.pos.y == 53, "a room portal of no zone sends back")
+
+local actBit = ST.base + ST.acts
+local B1 = mkPlayer("Brann", 20, {x = 53, y = 53, z = 7})
+local B2 = mkPlayer("Bree", 21, {x = 53, y = 53, z = 7})
+local B3 = mkPlayer("Bode", 22, {x = 53, y = 53, z = 7})
+local B4 = mkPlayer("Bex", 23, {x = 53, y = 53, z = 7})
+local B5 = mkPlayer("Bly", 24, {x = 53, y = 53, z = 7})
+for _, p in ipairs({B1, B2, B3, B4, B5}) do p.storage[actBit] = 1 end
+stepOn(B1, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
+eq(B1.pos.x, 210, "act 1 done: the first copy")
+stepOn(B2, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
+eq(B2.pos.x, 310, "the least full copy: the second")
+mkParty(B1, {B3})
+stepOn(B3, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
+eq(B3.pos.x, 210, "a party member goes to the leader's copy")
+stepOn(B4, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
+eq(B4.pos.x, 310, "copy 1 full (cap 2): copy 2")
+stepOn(B5, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
+check(B5.pos.x == 53 and B5.pos.y == 53, "every copy full: back")
+check(last(B5):find("full", 1, true) ~= nil, "the full line: " .. last(B5))
+
+-- ---------------------------------------------------------------- gates
+local G = mkPlayer("Gale", 30, {x = 94, y = 95, z = 7})
+stepOn(G, {x = 95, y = 95, z = 7}, {x = 94, y = 95, z = 7}, 47110)
+check(G.pos.x == 94 and G.pos.y == 95, "the sealed gate portal sends back")
+check(last(G):find("The Rot King", 1, true) ~= nil, "the sealed gate names the boss")
+G.storage[actBit] = 1
+stepOn(G, {x = 95, y = 95, z = 7}, {x = 94, y = 95, z = 7}, 47110)
+check(G.pos.x == 210 and G.pos.y == 210, "the open gate portal: through")
+local H = mkPlayer("Hollis", 31, {x = 97, y = 96, z = 7})
+stepOn(H, {x = 96, y = 96, z = 8}, {x = 96, y = 96, z = 7}, 47111)
+check(H.pos.z == 7 and math.max(math.abs(H.pos.x - 96), math.abs(H.pos.y - 96)) == 1, "a sealed hole: back up beside it")
+check(not (H.pos.x == 95 and H.pos.y == 96), "not onto the wall")
+check(not (H.pos.x == 96 and H.pos.y == 96), "not onto the hole")
+H.pos = Position(97, 96, 8)
+stepOn(H, {x = 96, y = 96, z = 8}, {x = 97, y = 96, z = 8}, 47111)
+eq(H.pos.z, 8, "a walk over the landing tile is no arrival")
+H.storage[actBit] = 1
+stepOn(H, {x = 96, y = 96, z = 8}, {x = 96, y = 96, z = 7}, 47111)
+check(H.pos.z == 8 and H.pos.x == 96, "an open hole: the player stays below")
+
+-- ---------------------------------------------------------------- the waypoint window and go
+local W = mkPlayer("Wren", 40, {x = 30, y = 30, z = 7})
+W.storage[ST.base + ST.waypoints] = 1 -- z1 unlocked (bit 0)
+sent = {}
+stepOn(W, {x = stone.x, y = stone.y, z = 7}, {x = stone.x + 1, y = stone.y, z = 7}, 47131)
+local list = sent[#sent]
+check(list and list.opcode == 131 and list.action == "list", "the stone opens the window")
+check(list and list.data.city == "Hold" and #list.data.rows == 1 and list.data.rows[1].z == "z1" and list.data.skip == nil,
+	"the list: the city and the unlocked zone only")
+W.pos = Position(30, 30, 7)
+registry.ChaosCampaignExtended.onExtendedOpcode(W, 131, {action = "go", data = {z = "z1"}})
+check(sent[#sent].action == "msg" and sent[#sent].data.ok == false and W.pos.x == 30, "go away from a stone: refused")
+W.pos = Position(stone.x + 1, stone.y, 7)
+fighting[W] = true
+registry.ChaosCampaignExtended.onExtendedOpcode(W, 131, {action = "go", data = {z = "z1"}})
+check(sent[#sent].data.ok == false and sent[#sent].data.text:find("fight", 1, true), "go in a fight: refused")
+fighting[W] = nil
+registry.ChaosCampaignExtended.onExtendedOpcode(W, 131, {action = "go", data = {z = "z2"}})
+check(sent[#sent].data.ok == false and W.pos.x == stone.x + 1, "go to a zone not unlocked: refused")
+registry.ChaosCampaignExtended.onExtendedOpcode(W, 131, {action = "go", data = {z = "z1"}})
+check(sent[#sent].data.ok == true and W.pos.x == 100 and W.pos.y == 100, "go to an unlocked zone: its start")
+check(X.busy[W:getGuid()] == nil, "the busy guard is released")
+registry.ChaosCampaignExtended.onExtendedOpcode(W, 77, {action = "go", data = {z = "z1"}})
+
+-- ---------------------------------------------------------------- the watch
+local V = mkPlayer("Vale", 50, {x = 211, y = 209, z = 7})
+globals.ChaosCampaignWatch.onThink()
+check(bit(V, ST.waypoints) == 2, "the watch unlocks the zone of the start area (bit 1)")
+check(last(V):find("Varn", 1, true) ~= nil, "the unlock line names the zone")
+local before = #V.msgs
+globals.ChaosCampaignWatch.onThink()
+eq(#V.msgs, before, "a second watch says nothing")
+
+-- ---------------------------------------------------------------- bosses
+local function mkMonster(name, pos)
+	nextId = nextId + 1
+	local m = {id = nextId, name = name, pos = Position(pos.x, pos.y, pos.z), events = {}, damage = {}}
+	function m:getId() return self.id end
+	function m:getName() return self.name end
+	function m:getPosition() return self.pos end
+	function m:getMaster() return nil end
+	function m:getPlayer() return nil end
+	function m:registerEvent(e) self.events[e] = true end
+	function m:getDamageMap() return self.damage end
+	creatures[m.id] = m
+	return m
+end
+local rot = mkMonster("The Rot King", {x = 107, y = 107, z = 7})
+callbacks.onSpawn(rot, rot.pos)
+check(rot.events.ChaosCampaignBossDeath, "a boss of the campaign gets the death event")
+local rat = mkMonster("Rat", {x = 100, y = 100, z = 7})
+callbacks.onSpawn(rat, rat.pos)
+check(not rat.events.ChaosCampaignBossDeath, "another monster does not")
+local K1 = mkPlayer("Kael", 60, {x = 106, y = 106, z = 7})
+local K2 = mkPlayer("Kira", 61, {x = 108, y = 108, z = 7})
+local K3 = mkPlayer("Kort", 62, {x = 60, y = 60, z = 7})
+mkParty(K1, {K2, K3})
+rot.damage[K1.id] = {total = 100}
+registry.ChaosCampaignBossDeath.onDeath(rot, nil, K1, K1)
+eq(K1.storage[actBit], 1, "the damage map's player gets the act")
+eq(K2.storage[actBit], 1, "a party member in the boss room gets the act")
+check(K3.storage[actBit] == nil, "a party member outside the room does not")
+check(K1.storage[ST.base + ST.finished] == nil, "act 1 is not the last act")
+local far = mkMonster("The Rot King", {x = 500, y = 500, z = 7})
+far.damage[K3.id] = {total = 1}
+registry.ChaosCampaignBossDeath.onDeath(far, nil, K3, K3)
+check(K3.storage[actBit] == nil, "a boss of that name outside its copies marks nothing")
+local grael = mkMonster("Grael", {x = 312, y = 212, z = 7})
+grael.damage[K1.id] = {total = 50}
+registry.ChaosCampaignBossDeath.onDeath(grael, nil, K1, K1)
+eq(K1.storage[actBit], 3, "the last boss (in the second copy) adds act 2")
+eq(K1.storage[ST.base + ST.finished], 1, "the last boss marks the campaign finished")
+check(X.accounts[60] and X.accounts[60].done, "the account cache knows the skip")
+
+-- ---------------------------------------------------------------- the account skip
+for _, p in ipairs({B1, B2, B3, B4, G}) do p.pos = Position(1, 1, 7) end -- out of the copies
+local alt = mkPlayer("Kael Alt", 60, {x = stone.x, y = stone.y + 1, z = 7})
+sent = {}
+X.sendList(alt, X.stones[1].city)
+local rows = sent[#sent].data.rows
+check(sent[#sent].data.skip == 1 and #rows == 2 and rows[1].s == 1 and rows[2].s == 1, "the account skip: every act start, marked")
+registry.ChaosCampaignExtended.onExtendedOpcode(alt, 131, {action = "go", data = {z = "z2"}})
+check(sent[#sent].data.ok == true and (alt.pos.x == 210 or alt.pos.x == 310), "the skip: straight to act 2")
+X.accounts = {}
+local other = mkPlayer("Mira", 70, {x = stone.x, y = stone.y + 1, z = 7})
+accountRows[70] = {{d = 1}}
+check(X.accountDone(other), "another character of a finished account: by the database")
+local nsel = #selects
+check(X.accountDone(other) and #selects == nsel, "the answer is cached")
+local fresh = mkPlayer("Nox", 80, {x = 1, y = 1, z = 7})
+check(not X.accountDone(fresh), "an account without a finished character")
+
+-- ---------------------------------------------------------------- staff
+local staff = mkPlayer("Staff", 90, {x = 1, y = 1, z = 7}, 6)
+local r = talks["/campanha"].onSay(staff, "/campanha", "")
+eq(r, false, "the staff command is handled")
+local joined = table.concat(staff.msgs, "\n")
+check(joined:find("Varn", 1, true) and joined:find("Ash Fields", 1, true), "the report names every zone: " .. joined)
+local plain = mkPlayer("Plain", 91, {x = 1, y = 1, z = 7})
+eq(talks["/campanha"].onSay(plain, "/campanha", ""), true, "a player's /campanha is not handled")
+eq(#plain.msgs, 0, "and says nothing")
+
+registry.ChaosCampaignLogout.onLogout(W)
+os.remove(file)
+print(string.format("campaign_engine_test: %d checks, %d failures", count, failures))
+if failures > 0 then
+	os.exit(1)
+end

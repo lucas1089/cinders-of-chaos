@@ -92,6 +92,17 @@ GEAR = 1.15                 # rift_config.lua density.model gear
 # the arena bosses (O637): file under monsters/chaos, the key of its profile in boss_mechanics_config.lua, level, players, seconds to kill, uptime,
 # heal a second (the XML's healing defense): a party of five typical characters, 360 s
 ARENA_BOSSES = (('malgrath_the_drowned_crown.xml', 'malgrath, the drowned crown', 800, 5, 360, 0.85, 400),)
+# the act bosses of the campaign (O966): file under monsters/chaos/campaign_bosses, the key of its profile in boss_mechanics_config.lua, level
+# (the top of its zone band, the file's <level min max>), seconds for the median class alone, uptime. No healing defense. The engine gives a
+# monster of a <level> health x (1 + 0.0074 x level) (src-patch 0082), so the file health is seconds x typical damage x uptime / that factor;
+# campaign_bosses.lua multiplies it by H at the first think (the pace layer skips bosses). The `ref` of the profile holds the fight's health
+# (file x the level factor), the damage of today's model, the uptime and one player
+CAMPAIGN_FOLDER = 'campaign_bosses'
+CAMPAIGN_BOSSES = (('o_carnical_do_poco.xml', 'o carniçal do poço', 15, 150, 0.85), ('grael.xml', 'grael', 80, 150, 0.85),
+                   ('velkara.xml', 'velkara', 180, 150, 0.85), ('ithrael.xml', 'ithrael', 240, 150, 0.85),
+                   ('malchior.xml', 'malchior', 300, 150, 0.85), ('thraxas.xml', 'thraxas', 365, 150, 0.85),
+                   ('caelith.xml', 'caelith', 400, 150, 0.85))
+CAMPAIGN_SECONDS = (120, 180)   # the task's window: the solo kill of the median class at the zone level, mechanics included
 # the pocket bosses (O704): the planned fight of the five world bosses in a pocket for the median class at the pocket's level
 POCKET_SECONDS = (300, 200)   # alone, five characters (boss_mechanics_config.lua pocket.seconds)
 POCKET_PLAYERS = 5            # the pocket's party (pocketboss_config.lua party.max)
@@ -169,6 +180,16 @@ def rift_fit():
 def arena_health(level, players, seconds, uptime, heal):
     """the XML health of an arena boss: seconds x (players x typical damage on one boss x uptime - heal a second)"""
     return seconds * (players * one_target(level) * uptime - heal)
+
+
+def level_factor(level):
+    """the engine's health of a monster with a <level> (src-patch 0082): the file health x this"""
+    return 1 + 0.0074 * level
+
+
+def campaign_health(level, seconds, uptime):
+    """the file health of an act boss: seconds x typical damage on one boss x uptime / the engine's level factor"""
+    return seconds * one_target(level) * uptime / level_factor(level)
 
 
 def omen_factor():
@@ -378,6 +399,11 @@ def derive():
     for fname, profile, level, players, seconds, uptime, heal in ARENA_BOSSES:
         print('  %-34s level %d, %d players, %d s: health %.0f, party damage %.0f a second' % (
             fname, level, players, seconds, arena_health(level, players, seconds, uptime, heal), players * one_target(level)))
+    print('\ncampaign act bosses (the median class alone, no heal):')
+    for fname, profile, level, seconds, uptime in CAMPAIGN_BOSSES:
+        print('  %-24s level %3d, %d s: file health %.0f (fight %.0f), damage %.0f a second' % (
+            fname, level, seconds, campaign_health(level, seconds, uptime), campaign_health(level, seconds, uptime) * level_factor(level),
+            one_target(level)))
     pn = pocket_numbers()
     solo, extra = pocket_plan(pn['worldLevel'], pn['pocket']['heal'])
     print('\npocket bosses (level %d, %d s alone / %d s for five, heal %d a second): health %.0f, perExtra %.3f (committed %s / %s)' % (
@@ -571,6 +597,7 @@ def problems():
         got_heal = xml_heal(read(os.path.join(CHAOS_MONSTERS, fname)))
         if abs(got_heal / heal - 1) > 0.01:
             bad.append('arena boss %s: its healing defense heals %.0f a second, the model has %d' % (fname, got_heal, heal))
+    bad.extend(campaign_problems(heal_tol))
     bad.extend(pocket_problems())
     for name, v in zip(('uber', 'raid'), committed_refdps()):
         # a damage number of today's model: held in the run of today only (see D.dps above)
@@ -578,6 +605,43 @@ def problems():
             bad.append('%s refDps is %.0f, the derivation %.0f' % (name, v, REFDPS_OLD * factor))
     bad.extend(party_problems())
     bad.extend(callsite_problems())
+    return bad
+
+
+def campaign_problems(heal_tol=0.0):
+    """the act bosses of the campaign (O966): the file health against the model, the profile's ref, no healing defense"""
+    bad = []
+    folder = os.path.join(CHAOS_MONSTERS, CAMPAIGN_FOLDER)
+    have_all = committed_health(folder)
+    for fname, profile, level, seconds, uptime in CAMPAIGN_BOSSES:
+        if not (CAMPAIGN_SECONDS[0] <= seconds <= CAMPAIGN_SECONDS[1]):
+            bad.append('act boss %s: %d s is outside %d-%d s' % (fname, seconds, CAMPAIGN_SECONDS[0], CAMPAIGN_SECONDS[1]))
+        want = campaign_health(level, seconds, uptime) * level_factor(level)
+        have = have_all.get(fname)
+        if have is None:
+            bad.append('act boss %s: no file in monsters/chaos/%s' % (fname, CAMPAIGN_FOLDER))
+            continue
+        text = read(os.path.join(folder, fname))
+        m = re.search(r'<level min="(\d+)" max="(\d+)"', text)
+        if not m or int(m.group(1)) != level or int(m.group(2)) != level:
+            bad.append('act boss %s: <level> must be min = max = %d' % (fname, level))
+        fight = have * level_factor(level)
+        if abs(fight * _h(level) / want - 1) > _tol(0.015, level):
+            bad.append('act boss %s health %d x level factor %.3f x H %.3f, the derivation %.0f (%d s alone at level %d)' % (
+                fname, have, level_factor(level), _h(level), want, seconds, level))
+        if xml_heal(text):
+            bad.append('act boss %s heals; the model has no heal' % fname)
+        ref = committed_arena(profile)
+        if ref is None:
+            bad.append('act boss %s: no profile %s with a ref in boss_mechanics_config.lua' % (fname, profile))
+            continue
+        with SU.forced(False):
+            today_dps = one_target(level)
+        for what, got, exp in (('health', ref[0], fight), ('dps', ref[2], today_dps), ('uptime', ref[3], uptime), ('players', ref[4], 1)):
+            if abs(got / float(exp) - 1) > (0.002 if what != 'dps' else 0.015):
+                bad.append('act boss %s: ref %s is %s, it must be %.0f' % (profile, what, got, exp))
+        if ref[1] != 0:
+            bad.append('act boss %s: ref heal is %s, it must be 0' % (profile, ref[1]))
     return bad
 
 
@@ -596,8 +660,8 @@ def main(argv):
         for b in bad:
             print('FAIL ' + b)
         if not bad:
-            print('boss length check: ok (dungeon bosses %d s, rift guardian %d s, Omen guardian %d s, arena bosses %s s, pocket bosses %d / %d s, from the typical damage after the round; the party factor of each size, O703)' % (
-                BOSS_SECONDS, GUARDIAN_SECONDS, OMEN_SECONDS, '/'.join(str(a[4]) for a in ARENA_BOSSES), POCKET_SECONDS[0], POCKET_SECONDS[1]))
+            print('boss length check: ok (dungeon bosses %d s, rift guardian %d s, Omen guardian %d s, arena bosses %s s, campaign act bosses %d s, pocket bosses %d / %d s, from the typical damage after the round; the party factor of each size, O703)' % (
+                BOSS_SECONDS, GUARDIAN_SECONDS, OMEN_SECONDS, '/'.join(str(a[4]) for a in ARENA_BOSSES), CAMPAIGN_BOSSES[0][3], POCKET_SECONDS[0], POCKET_SECONDS[1]))
         return 1 if bad else 0
     return derive()
 

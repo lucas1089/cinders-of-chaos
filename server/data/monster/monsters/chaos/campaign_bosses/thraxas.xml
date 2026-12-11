@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Thraxas, Senhor das Fornalhas (O966): the boss of act V, at the Fundo das Fornalhas (zone level 345-365) of hell: the demon smith lord who forges chains for the souls of the pit. Spawned by the campaign world (tools/world_campaign.py) in the zone's boss room. Health and level: tools/boss_length_model.py CAMPAIGN_BOSSES (150 s for the median class alone at level 365); the telegraphed mechanics are boss_mechanics_config.lua; the look is a stand-in (server/data/monster/monster_campaign_looks.csv, server/README.md "Act bosses of the campaign (O966)"). -->
+<monster name="Thraxas" nameDescription="Thraxas, Senhor das Fornalhas" race="fire" experience="43770" speed="62" manacost="0">
+	<health now="43770" max="43770"/>
+	<look type="1536" corpse="6068"/>
+	<level min="365" max="365"/>
+	<targetchange interval="5000" chance="10"/>
+	<flags>
+		<flag isboss="1"/>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="1"/>
+		<flag canwalkonfire="1"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-520" max="-1030"/>
+		<attack name="fire" interval="2000" chance="20" length="7" spread="3" min="-560" max="-930">
+			<attribute key="areaEffect" value="firearea"/>
+		</attack>
+		<attack name="fire" interval="2000" chance="20" range="7" radius="2" target="1" min="-530" max="-880">
+			<attribute key="shootEffect" value="fire"/>
+			<attribute key="areaEffect" value="firearea"/>
+		</attack>
+		<attack name="physical" interval="2000" chance="15" radius="3" target="0" min="-460" max="-770">
+			<attribute key="areaEffect" value="redspark"/>
+		</attack>
+	</attacks>
+	<defenses armor="37" defense="37"/>
+	<elements>
+		<element firePercent="40"/>
+		<element physicalPercent="25"/>
+		<element deathPercent="20"/>
+		<element icePercent="-20"/>
+		<element holyPercent="-10"/>
+		<element energyPercent="10"/>
+		<element earthPercent="15"/>
+	</elements>
+	<immunities>
+		<immunity paralyze="1"/>
+		<immunity invisible="1"/>
+		<immunity outfit="1"/>
+		<immunity drunk="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Every chain comes from my anvil." yell="1"/>
+		<voice sentence="The forge never cools." yell="1"/>
+	</voices>
+	<loot>
+		<item id="2152" countmax="59" chance="100000"/><!-- platinum coin -->
+		<item id="2160" countmax="13" chance="100000"/><!-- crystal coin -->
+		<item id="29856" countmax="2" chance="60000"/><!-- Orb of Upheaval -->
+		<item id="29857" chance="25000"/><!-- Orb of Fate -->
+		<item id="2516" chance="3500"/><!-- dragon shield -->
+		<item id="2470" chance="2500"/><!-- golden legs -->
+	</loot>
+</monster>

@@ -36,7 +36,9 @@ return {
 		local weekend = ChaosWeekend and ChaosWeekend.lootMult and ChaosWeekend.lootMult(ctx) or 1
 		-- the Cinders Anniversary week (aniversario.lua, O925): x1.15 for everybody while its window is open; 1 the rest of the year
 		local anniversary = ChaosAniversario and ChaosAniversario.lootMult and ChaosAniversario.lootMult(ctx) or 1
-		return event * buff * rift * world * community * marches * blessing * waystone * weekend * anniversary
+		-- the quantity bonus of the Wandering Path the corpse owner walks (wandering_paths.lua, O964); 1 outside
+		local paths = ChaosWanderingPaths and ChaosWanderingPaths.lootMult and ChaosWanderingPaths.lootMult(ctx) or 1
+		return event * buff * rift * world * community * marches * blessing * waystone * weekend * anniversary * paths
 	end,
 	-- cap on the final rate (rateMult, guild perk wrapper included; loot.lua clamps it). The bonuses multiply: all at
 	-- once came to ~8-10x. The rift's own Quantity rules still apply, under this cap.

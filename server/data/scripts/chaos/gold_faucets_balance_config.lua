@@ -79,6 +79,13 @@ return {
 		minutes = 20, kills = 0
 	},
 
+	campaign = {
+		-- the act bosses of the campaign (O966): back to back as the worst case, the 150 s fight and 90 s to walk in and loot (the
+		-- boss respawns after 60 minutes in its zone, tools/world_campaign.py, so an hour holds one kill in play); the coins of the
+		-- monster file only, no corpse loot of a hunt
+		minutes = 4, kills = 0
+	},
+
 	invasion = {
 		-- 20 minutes (invasion_config.lua timeLimitMinutes); the invaders drop their loot, about half a hunt's kills
 		minutes = 20, kills = 0.5, defenders = {1, 5}
@@ -119,6 +126,17 @@ return {
 		-- beside it); its own gold is every ring's burst and the seal (minutes of the curve) times the rites an hour
 		-- (spawn.oneIn of the hunt kills, season.oneIn in a season of the rite, at most 3600 / spawn.cooldownSeconds)
 		kills = 1.2
+	},
+
+	wanderingPaths = {
+		-- the Wandering Paths (O964, wandering_paths_config.lua): a hunt of the map with 1-3 modifiers for 30 minutes. The
+		-- core's P.goldRow holds the rule: the hunt's level over the character's on the curve, the extra monsters a kill,
+		-- the quantity bonus on the item part of the sale gold, the boons' goblin and coffer; the slower kills of tougher
+		-- monsters are left out. around: seconds of a path not hunting (the guide, travel, the Town Portal). seeds: paths
+		-- averaged by P.expect at each level. share: the part of an extra monster that is one kill more an hour; a hunter's
+		-- kills are held by his damage, the extras only shorten the walk to the next pack (assumed half of hunting time, as
+		-- the rift's `kills` 0.80 counts walking)
+		around = 120, seeds = 400, share = 0.5
 	},
 
 	minievents = {

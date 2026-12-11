@@ -1,0 +1,64 @@
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index f3fd48b..da5cd2c 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -2003,6 +2003,35 @@ DmeWindow {
+     }
+     QtObject {
+         id: scenarioDialog
++        // Cinders of Chaos (Wine test of 0348): Tools > Generate > Generate with mountain set withMountain on this
++        // proxy, which had none ("Cannot assign to non-existent property"). The state lives in the scenario panel's
++        // Settings (category cindersScenario), so the menu's mark and the panel's box agree: it is pushed into the
++        // panel when the panel loads or the menu changes it, and taken back when the panel's box changes it.
++        property bool withMountain: false
++        property Settings mountainSaved: Settings {
++            category: "cindersScenario"
++            property bool withMountain: false
++        }
++        property Connections mountainToPanel: Connections {
++            target: scenarioLoader
++            function onItemChanged() {
++                if (scenarioLoader.item) scenarioLoader.item["withMountain"] = scenarioDialog.withMountain;
++            }
++        }
++        property Connections mountainFromPanel: Connections {
++            target: scenarioLoader.item
++            ignoreUnknownSignals: true
++            function onWithMountainChanged() {
++                if (scenarioLoader.item && scenarioLoader.item["withMountain"] !== scenarioDialog.withMountain)
++                    scenarioDialog.withMountain = scenarioLoader.item["withMountain"];
++            }
++        }
++        Component.onCompleted: withMountain = mountainSaved.withMountain
++        onWithMountainChanged: {
++            mountainSaved.withMountain = withMountain;
++            if (scenarioLoader.item && scenarioLoader.item["withMountain"] !== withMountain)
++                scenarioLoader.item["withMountain"] = withMountain;
++        }
+         function open() {
+             if (!scenarioLoader.ensureLoaded()) return false;
+             scenarioLoader.item["open"]();
+diff --git a/editor/qml/dialogs/CindersCaveDialog.qml b/editor/qml/dialogs/CindersCaveDialog.qml
+index a7783b9..04a0b20 100644
+--- a/editor/qml/dialogs/CindersCaveDialog.qml
++++ b/editor/qml/dialogs/CindersCaveDialog.qml
+@@ -30,7 +30,10 @@ DmeDialog {
+     width: Math.min(680, fitWidth)
+     // the width of a full row inside the scrolled column (its padding 12 on each side), at most the 570 of before
+     readonly property real rowWidth: Math.max(240, Math.min(570, dialog.availableWidth - 24))
+-    height: Math.min(640, fitHeight)
++    // Wine test of 0348: the window is as tall as its content (it had a large empty area under Generate / Close),
++    // at most 640 and the room of the editor window; a longer log scrolls inside
++    height: Math.min(caveColumn.implicitHeight + (header ? header.implicitHeight : 0) + topPadding + bottomPadding + 4,
++                     640, fitHeight)
+     movable: true
+     modal: false
+     dim: false
+@@ -125,6 +128,7 @@ DmeDialog {
+     contentItem: ScrollView {
+         clip: true
+         Column {
++            id: caveColumn
+             spacing: 6
+             padding: 12
+ 

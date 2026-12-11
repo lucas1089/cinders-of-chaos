@@ -727,6 +727,7 @@ def main():
     test_launch_check()
     test_house_fix()
     test_house_store_check()
+    test_world()
     test_realmwar_swap()
     test_spawn_data()
     test_auto_update()
@@ -4902,6 +4903,39 @@ sys.exit(1)
 """
 
 
+INSTALL_WORLD = r"""#!/usr/bin/env python3
+# stub of server/tools/install_world.py: records its arguments, writes like the real one (as root in the run)
+import os
+import sys
+stub = os.environ['STUB']
+with open(os.path.join(stub, 'calls'), 'a') as f:
+    f.write('install_world ' + ' '.join(sys.argv[1:]) + '\n')
+server = sys.argv[1]
+mode = os.environ.get('STUB_IW', 'ok')
+if '--status' in sys.argv:
+    print('world=%s map=%s' % (os.environ.get('STUB_IW_WORLD', ''), 'forgotten'))
+    sys.exit(0)
+if mode == 'refuse':
+    print('REFUSED map tile audit: UNKNOWN_ID 1 tile(s)')
+    sys.exit(1)
+dry = '--dry-run' in sys.argv
+if '--revert' in sys.argv:
+    print('%s config.lua mapName "w1" -> "forgotten"' % ('would set' if dry else 'set'))
+    print('dry run: nothing written' if dry else 'backup=x')
+    sys.exit(0)
+if mode == 'same':
+    print('world w1 is installed already: nothing to do')
+    sys.exit(0)
+print('%s data/world/w1.otbm' % ('would write' if dry else 'write'))
+if dry:
+    print('dry run: nothing written')
+else:
+    with open(os.path.join(server, 'config.lua'), 'w') as f:
+        f.write('mapName = "w1"\n')
+    print('world w1 installed (map w1, 4 file(s) written); restart the server')
+"""
+
+
 def test_house_store_check():
     """chaos-ctl.sh house-store-check [--rescue [--write]] (O953): the house item store check with a stub tool and
     systemctl. The report and the plan never stop the server; --rescue --write stops it, runs the tool and starts it again
@@ -4995,6 +5029,133 @@ def test_house_store_check():
                     ('house-store-check', '$(id)')):
             check(run(*bad).returncode != 0, 'house-store-check refuses %r' % (bad,))
         check(calls() == '', 'house-store-check: a refused call runs nothing')
+
+
+def test_world():
+    """chaos-ctl.sh world-status / world-install NAME [--write] / world-revert [--write] (O963): a generated world through
+    a stub install_world.py and systemctl. The dry runs never stop the server; world-install --write stops it and leaves
+    it stopped (a refusal starts it again); world-revert --write starts it again when it ran; a NAME is a folder of the
+    worlds dir or an absolute path; bad arguments run nothing."""
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        repo = os.path.join(tmp, 'repo')
+        server = os.path.join(tmp, 'server')
+        worlds = os.path.join(tmp, 'worlds')
+        tools = os.path.join(repo, 'server', 'tools')
+        for d in (stub, tools, os.path.join(server, 'data', 'world'), os.path.join(worlds, 'w1'),
+                  os.path.join(worlds, 'empty')):
+            os.makedirs(d)
+        with open(os.path.join(worlds, 'w1', 'w1.json'), 'w') as f:
+            f.write('{}')
+        with open(os.path.join(server, 'config.lua'), 'w') as f:
+            f.write('mapName = "forgotten"\n')
+        p = os.path.join(stub, 'systemctl')
+        with open(p, 'w') as f:
+            f.write(SYSTEMCTL.replace('exit 0\n', '[ -n "${STUB_STARTFAIL:-}" ] && [ "$1" = start ] && exit 1\nexit 0\n').replace('  is-active*)', '  is-active*) [ -n "${STUB_STOPPED:-}" ] && { echo inactive; exit 3; }\n   '))
+        os.chmod(p, 0o755)
+        with open(os.path.join(tools, 'install_world.py'), 'w') as f:
+            f.write(INSTALL_WORLD)
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
+                   CHAOS_SERVER_DIR=server, CHAOS_REPO=repo, CHAOS_WORLDS_DIR=worlds,
+                   CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'), CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'),
+                   CHAOS_LOG=os.path.join(tmp, 'no.log'), CHAOS_ENV=os.path.join(tmp, 'chaos.env'))
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR', 'STUB_IW', 'STUB_IW_WORLD', 'STUB_NOUNIT',
+                  'STUB_STARTFAIL', 'STUB_STOPPED'):
+            env.pop(k, None)
+
+        def run(*args, extra=None):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=dict(env, **(extra or {})), capture_output=True,
+                                  text=True, timeout=60)
+
+        def calls():
+            c = os.path.join(stub, 'calls')
+            return open(c).read() if os.path.exists(c) else ''
+
+        def reset():
+            c = os.path.join(stub, 'calls')
+            if os.path.exists(c):
+                os.unlink(c)
+
+        def kv(r):
+            return dict(line.split('=', 1) for line in r.stdout.splitlines() if '=' in line and ' ' not in line)
+
+        # status: the tool's world / map and the folders of the worlds dir that hold a manifest
+        r = run('world-status', extra={'STUB_IW_WORLD': 'w1'})
+        k = kv(r)
+        check(r.returncode == 0 and k.get('world') == 'w1' and k.get('map') == 'forgotten' and k.get('worlds_dir') == worlds
+              and 'available=w1' in r.stdout and 'available=empty' not in r.stdout,
+              'world-status: world, map, the worlds dir and its worlds: ' + r.stdout + r.stderr)
+        check('install_world %s --status\n' % server in calls() and 'systemctl' not in calls(),
+              'world-status: read only: ' + calls())
+        reset()
+
+        # the dry run by name and by absolute path
+        r = run('world-install', 'w1')
+        c = calls()
+        check(r.returncode == 0 and kv(r).get('world_install') == 'dry-run' and kv(r).get('world') == 'w1'
+              and 'would write data/world/w1.otbm' in r.stdout,
+              'world-install: the dry run: ' + r.stdout + r.stderr)
+        check('install_world %s --world %s --dry-run\n' % (server, os.path.join(worlds, 'w1')) in c and 'systemctl' not in c,
+              'world-install: the tool on the worlds dir folder with --dry-run, the server untouched: ' + c)
+        reset()
+        r = run('world-install', os.path.join(worlds, 'w1'))
+        check(r.returncode == 0 and kv(r).get('world_install') == 'dry-run', 'world-install: an absolute path: ' + r.stdout)
+        r = run('world-install', 'w1', extra={'STUB_IW': 'same'})
+        check(r.returncode == 0 and kv(r).get('world_install') == 'nothing', 'world-install: nothing to do: ' + r.stdout)
+        r = run('world-install', 'w1', extra={'STUB_IW': 'refuse'})
+        check(r.returncode == 1 and kv(r).get('world_install') == 'refused' and 'REFUSED' in r.stdout,
+              'world-install: a refusal is exit 1: ' + r.stdout)
+        reset()
+
+        # --write: stop, the tool, the server left stopped
+        r = run('world-install', 'w1', '--write')
+        lines = calls().splitlines()
+        stop = next((i for i, x in enumerate(lines) if x.startswith('systemctl stop')), -1)
+        tool = next((i for i, x in enumerate(lines) if x.startswith('install_world')), -1)
+        check(r.returncode == 0 and kv(r).get('world_install') == 'installed' and kv(r).get('server') == 'stopped'
+              and 0 <= stop < tool and '--dry-run' not in lines[tool]
+              and not any(x.startswith('systemctl start') for x in lines),
+              'world-install --write: stopped, installed, left stopped: %r %s' % (lines, r.stdout + r.stderr))
+        check(open(os.path.join(server, 'config.lua')).read() == 'mapName = "w1"\n', 'world-install --write: config.lua')
+        reset()
+        r = run('world-install', 'w1', '--write', extra={'STUB_IW': 'refuse'})
+        c = calls()
+        check(r.returncode == 1 and kv(r).get('world_install') == 'refused' and kv(r).get('server') == 'started'
+              and 'systemctl start' in c, 'world-install --write: a refusal starts the server again: ' + r.stdout + c)
+        reset()
+        r = run('world-install', 'w1', '--write', extra={'STUB_STOPPED': '1'})
+        c = calls()
+        check(r.returncode == 0 and kv(r).get('server') == 'left-stopped' and 'systemctl stop' not in c,
+              'world-install --write: a stopped server is not stopped again: ' + r.stdout + c)
+        reset()
+        r = run('world-install', 'w1', '--write', extra={'STUB_NOUNIT': '1'})
+        check(r.returncode == 5 and 'install_world' not in calls(), 'world-install --write: no unit, nothing run')
+        reset()
+
+        # revert
+        r = run('world-revert')
+        c = calls()
+        check(r.returncode == 0 and kv(r).get('world_revert') == 'dry-run' and '--revert --dry-run' in c
+              and 'systemctl' not in c, 'world-revert: the dry run: ' + r.stdout + c)
+        reset()
+        r = run('world-revert', '--write')
+        lines = calls().splitlines()
+        stop = next((i for i, x in enumerate(lines) if x.startswith('systemctl stop')), -1)
+        tool = next((i for i, x in enumerate(lines) if x.startswith('install_world')), -1)
+        start = next((i for i, x in enumerate(lines) if x.startswith('systemctl start')), -1)
+        check(r.returncode == 0 and kv(r).get('world_revert') == 'reverted' and kv(r).get('server') == 'started'
+              and 0 <= stop < tool < start, 'world-revert --write: stop, revert, start: %r %s' % (lines, r.stdout))
+        reset()
+        r = run('world-revert', '--write', extra={'STUB_STARTFAIL': '1'})
+        check(r.returncode == 1 and kv(r).get('server') == 'start-failed', 'world-revert: a failed start is exit 1: ' + r.stdout)
+        reset()
+
+        for bad in (('world-install',), ('world-install', '--write'), ('world-install', 'nope'),
+                    ('world-install', '../w1'), ('world-install', '/tmp/../etc'), ('world-install', '$(id)'),
+                    ('world-install', 'w1', 'w2'), ('world-install', 'w1', '--yes'), ('world-revert', 'w1'),
+                    ('world-revert', '--yes'), ('world-status', 'x')):
+            check(run(*bad).returncode != 0, 'world commands refuse %r' % (bad,))
+        check(calls() == '', 'world commands: a refused call runs nothing: ' + calls())
 
 
 def test_realmwar_swap():

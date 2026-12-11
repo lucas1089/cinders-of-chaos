@@ -45,6 +45,16 @@ real_arena = B.ARENA_BOSSES
 B.ARENA_BOSSES = (('malgrath_the_drowned_crown.xml', 'malgrath, the drowned crown', 800, 5, 400, 0.85, 400),)
 ok(any('arena boss malgrath_the_drowned_crown.xml health' in b for b in B.problems()), 'a boss at 400 s instead of 360 is reported')
 B.ARENA_BOSSES = real_arena
+# the act bosses of the campaign (O966): seven, 150 s alone at the top of each zone band, the file health under the engine's level factor
+ok([c[2] for c in B.CAMPAIGN_BOSSES] == [15, 80, 180, 240, 300, 365, 400], 'the act bosses table')
+ch = B.campaign_health(400, 150, 0.85)
+ok(abs(ch * B.level_factor(400) - 150 * B.one_target(400) * 0.85) < 1e-6, 'the act boss health is 150 s of the median class (%.0f)' % ch)
+ok(B.campaign_problems() == [], 'the committed act bosses pass')
+real_campaign = B.CAMPAIGN_BOSSES
+B.CAMPAIGN_BOSSES = tuple((f, p, lv, 200 if f == 'grael.xml' else s, u) for f, p, lv, s, u in real_campaign)
+bad = B.campaign_problems()
+ok(any('act boss grael.xml health' in b for b in bad) and any('outside 120-180' in b for b in bad), 'a Grael of 200 s is reported')
+B.CAMPAIGN_BOSSES = real_campaign
 # the pocket bosses (O704): 300 s alone and 200 s for five of the median class at level 300, the boss heals a tenth of its damage, adds and totems at
 # the pocket's size, the world curve of the files in pocketboss_config.lua, and the kill time of every size from the real core
 ok(B.POCKET_SECONDS == (300, 200) and B.POCKET_PLAYERS == 5 and B.POCKET_HEAL_SHARE == 0.10, 'the pocket plan: 300 s alone, 200 s for five, heal 10%')

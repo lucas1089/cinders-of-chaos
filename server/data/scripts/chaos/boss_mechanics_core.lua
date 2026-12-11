@@ -727,7 +727,7 @@ function G.newFight(profile, opts)
 	local now = opts.now or 0
 	local st = {p = profile, t0 = now, difficulty = opts.difficulty or profile.difficulty or 0.2, solo = opts.solo,
 		size = opts.size or profile.size or 1, players = opts.players or 1, phasesDone = {}, adds = {}, stacks = {},
-		pending = {}, mechIdx = 0, enraged = false, tier = opts.tier}
+		pending = {}, mechIdx = 0, enraged = false, tier = opts.tier, phase = 1}
 	local first = profile.firstMs or 6000
 	st.nextTelegraph = now + first
 	for i, m in ipairs(profile.timed or {}) do
@@ -741,8 +741,29 @@ function G.newFight(profile, opts)
 end
 
 -- the mechanics this fight has (by tier: a mechanic with minTier needs a tier at least that)
+-- O966: a mechanic with `phases` = {2, 3} runs only in those fight phases (profile.phases, G.update)
+local function inPhase(st, m)
+	if not m.phases then
+		return true
+	end
+	for _, n in ipairs(m.phases) do
+		if n == (st.phase or 1) then
+			return true
+		end
+	end
+	return false
+end
+G.inPhase = inPhase
+
 local function allowed(st, m)
-	return not (m.minTier and (st.tier or 0) < m.minTier) and not (m.groupOnly and st.solo)
+	return not (m.minTier and (st.tier or 0) < m.minTier) and not (m.groupOnly and st.solo) and inPhase(st, m)
+end
+
+-- O966: the element of the fight's phase (profile.phases[i].element from phase i + 1 on), else the profile's
+function G.elementOf(st)
+	local p = st and st.p or {}
+	local ph = p.phases and (st.phase or 1) > 1 and p.phases[(st.phase or 1) - 1] or nil
+	return ph and ph.element or p.element
 end
 
 -- the telegraph cadence: ms between two telegraphs (faster with the difficulty, faster again when an adds phase is
@@ -760,9 +781,21 @@ end
 --   {kind = "warn", text}                            the orange warning
 --   {kind = "channel" | "soak" | "los", spec, warnMs} a timed mechanic starts (cast bar of warnMs)
 --   {kind = "softEnrage"}                            the soft enrage starts
+--   {kind = "phase", phase = n, spec}                the fight enters phase n (O966: profile.phases = {{at, element, text}, ...},
+--                                                    phase 2 at phases[1].at, phase 3 at phases[2].at; each once and in order)
 function G.update(st, now, hp, liveAdds)
 	local p = st.p
 	local out = {}
+	-- fight phases at health thresholds (O966): the element and the mechanics of the phase (a mechanic's `phases`)
+	for i, ph in ipairs(p.phases or {}) do
+		if (st.phase or 1) <= i and hp <= ph.at then
+			st.phase = i + 1
+			out[#out + 1] = {kind = "phase", phase = st.phase, spec = ph}
+			if ph.text then
+				out[#out + 1] = {kind = "warn", text = ph.text}
+			end
+		end
+	end
 	-- adds phases at health thresholds, each once and in order
 	for i, ph in ipairs(p.adds or {}) do
 		if not st.phasesDone[i] and hp <= ph.at and allowed(st, ph) then

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Velkara, a Alta Sacerdotisa (O966): the boss of act II, in the Catedral de Ostenvale (zone level 140-180): the high priestess who turned the cathedral's rites to the dead. Spawned by the campaign world (tools/world_campaign.py) in the zone's boss room. Health and level: tools/boss_length_model.py CAMPAIGN_BOSSES (150 s for the median class alone at level 180); the telegraphed mechanics are boss_mechanics_config.lua; the look is a stand-in (server/data/monster/monster_campaign_looks.csv, server/README.md "Act bosses of the campaign (O966)"). -->
+<monster name="Velkara" nameDescription="Velkara, a Alta Sacerdotisa" race="undead" experience="32371" speed="95" manacost="0">
+	<health now="32371" max="32371"/>
+	<look type="1534" corpse="6068"/>
+	<level min="180" max="180"/>
+	<targetchange interval="5000" chance="10"/>
+	<flags>
+		<flag isboss="1"/>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="3"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="1"/>
+		<flag canwalkonfire="1"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-280" max="-490"/>
+		<attack name="death" interval="2000" chance="20" range="7" radius="3" target="1" min="-380" max="-630">
+			<attribute key="shootEffect" value="suddendeath"/>
+			<attribute key="areaEffect" value="mortarea"/>
+		</attack>
+		<attack name="holy" interval="2000" chance="15" length="6" spread="0" min="-330" max="-550">
+			<attribute key="areaEffect" value="holydamage"/>
+		</attack>
+		<attack name="death" interval="2000" chance="15" radius="3" target="0" min="-290" max="-490">
+			<attribute key="areaEffect" value="blackspark"/>
+		</attack>
+	</attacks>
+	<defenses armor="23" defense="23"/>
+	<elements>
+		<element deathPercent="40"/>
+		<element holyPercent="30"/>
+		<element physicalPercent="10"/>
+		<element firePercent="-15"/>
+		<element energyPercent="-10"/>
+		<element icePercent="10"/>
+		<element earthPercent="10"/>
+	</elements>
+	<immunities>
+		<immunity paralyze="1"/>
+		<immunity invisible="1"/>
+		<immunity outfit="1"/>
+		<immunity drunk="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Kneel for the last rites." yell="1"/>
+		<voice sentence="The cathedral sings for the dead." yell="1"/>
+	</voices>
+	<loot>
+		<item id="2152" countmax="19" chance="100000"/><!-- platinum coin -->
+		<item id="2160" countmax="5" chance="100000"/><!-- crystal coin -->
+		<item id="7589" countmax="4" chance="40000"/><!-- strong mana potion -->
+		<item id="29851" chance="50000"/><!-- Orb of Awakening -->
+		<item id="29856" chance="25000"/><!-- Orb of Upheaval -->
+		<item id="8918" chance="1500"/><!-- spellbook of dark mysteries -->
+		<item id="8890" chance="1500"/><!-- robe of the underworld -->
+	</loot>
+</monster>

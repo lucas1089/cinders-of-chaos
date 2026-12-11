@@ -251,6 +251,45 @@ return {
 			"A cinza assenta. As barganhas também.",
 		["Quick now. The embers will not wait, and neither will I."] =
 			"Rápido. As brasas não esperam, e eu também não.",
+		-- Wandering Paths / Sendas Errantes (O964: wandering_paths.lua; the Pathwarden, data/npc/Pathwarden.xml,
+		-- data/npc/scripts/wandering_paths_guide.lua)
+		["No hunt of your level is open to the paths yet."] =
+			"Ainda não há caçada do seu nível aberta às sendas.",
+		-- "You need %s gold." is in the crafting block below
+		["No more of that for this path."] =
+			"Não há mais disso para esta senda.",
+		["That is already part of the path."] =
+			"Isso já faz parte da senda.",
+		["A guarded coffer rises from the path."] =
+			"Um cofre guardado surge na senda.",
+		["The path closes. Well walked."] =
+			"A senda se fecha. Bem andada.",
+		["The path opens: %s for %d minutes."] =
+			"A senda se abre: %s por %d minutos.",
+		["The path ends with your fall."] =
+			"A senda termina com a sua queda.",
+		["You left the path. Its modifiers fade."] =
+			"Você deixou a senda. Os modificadores se apagam.",
+		["Only a hunter of level %d or more may walk the paths."] =
+			"Só um caçador de nível %d ou mais pode andar pelas sendas.",
+		["Only the party leader may choose the path."] =
+			"Só o líder do grupo pode escolher a senda.",
+		["Speak to the Pathwarden first."] =
+			"Fale com o Guia das Sendas primeiro.",
+		["The paths are closed for now."] =
+			"As sendas estão fechadas por enquanto.",
+		["You are already walking a path."] =
+			"Você já está andando por uma senda.",
+		["The hunts shift, |PLAYERNAME|. Ask me for a {path} and I will show you where they lead today."] =
+			"As caçadas mudam, |PLAYERNAME|. Peça uma {senda} e eu mostro aonde elas levam hoje.",
+		["Walk it well, |PLAYERNAME|."] =
+			"Ande bem, |PLAYERNAME|.",
+		["The paths will wait. Not for long."] =
+			"As sendas esperam. Não por muito tempo.",
+		["Come back at level %d. The paths would eat you alive."] =
+			"Volte no nível %d. As sendas te devorariam vivo.",
+		["Here is where the hunts lead today. Pay, and I make the road harder and richer."] =
+			"É para cá que as caçadas levam hoje. Pague, e eu deixo a estrada mais dura e mais rica.",
 		-- Altar of Embers (O874: altar.lua, altar_config.lua messages)
 		["An Altar of Embers flares up beside you. Step on it to make a deal."] =
 			"Um Altar das Brasas se acende ao seu lado. Pise nele para fazer um pacto.",
@@ -726,6 +765,18 @@ return {
 		["The chains snap: %s can be hurt again!"] = "As correntes se partem: %s pode ser ferida de novo!",
 		["%s fills the hall with fire! Hide behind a pillar!"] =
 			"%s enche o salão de fogo! Escondam-se atrás de um pilar!",
+		-- the act bosses of the campaign (O966)
+		["%s guards the tithe: break the 2 Tithe Coffers!"] = "%s guarda o dízimo: quebrem os 2 Tithe Coffers!",
+		["The coffers burst!"] = "Os cofres estouram!",
+		["%s reads the Last Rites! Stand in the circle!"] = "%s lê os Last Rites! Fiquem no círculo!",
+		["%s lights the Seraph's Pyre! Destroy the Pyre Censer!"] = "%s acende a Seraph's Pyre! Destruam o Pyre Censer!",
+		["%s plants 3 War Banners: tear them down!"] = "%s finca 3 War Banners: derrubem-nos!",
+		["The banners fall!"] = "Os estandartes caem!",
+		["%s calls the Legion: every minute he hits harder!"] = "%s chama a Legião: a cada minuto ele bate mais forte!",
+		["%s fires the Hellforge! Destroy the Hellforge Anvil!"] = "%s acende a Hellforge! Destruam a Hellforge Anvil!",
+		["%s burns white: the flame turns holy!"] = "%s arde em branco: a chama se torna sagrada!",
+		["%s loses its face: the flame turns to void!"] = "%s perde o rosto: a chama se torna vazio!",
+		["%s begins the Faceless Rite! Destroy the Faceless Idol!"] = "%s começa o Faceless Rite! Destruam o Faceless Idol!",
 		-- the queue dungeons (dungeons.lua unlockBoss)
 		["Boss unlocked! %d%% of the monsters are dead: %s awaits you."] =
 			"Boss liberado! %d%% dos monstros estão mortos: %s espera por você.",
@@ -10230,5 +10281,17 @@ return {
 			"Pontos de atlas insuficientes: conclua sítios novos para ganhar mais.",
 		["Node refunded."] = "Nó devolvido.",
 		["Every node refunded."] = "Todos os nós devolvidos.",
+		-- campaign gates, copies and waypoints (O965: campaign.lua, campaign_config.lua)
+		["The way is sealed: defeat %s to open it."] = "A passagem está selada: derrote %s para abri-la.",
+		["Every copy of %s is full (%d players each). Try again in a moment."] =
+			"Todas as cópias de %s estão cheias (%d jogadores cada). Tente de novo em instantes.",
+		["You enter %s (copy %d of %d)."] = "Você entra em %s (cópia %d de %d).",
+		["Waypoint unlocked: %s."] = "Ponto de passagem liberado: %s.",
+		["%s is defeated: the next act is open to you."] = "%s foi derrotado: o próximo ato está aberto para você.",
+		["You finished the campaign. Your other characters may start at any act from a city waypoint."] =
+			"Você terminou a campanha. Seus outros personagens podem começar em qualquer ato pelo ponto de passagem de uma cidade.",
+		["Stand on a city waypoint to travel."] = "Fique sobre o ponto de passagem de uma cidade para viajar.",
+		["You cannot travel during a fight."] = "Você não pode viajar durante uma luta.",
+		["That waypoint is not open to you."] = "Esse ponto de passagem não está aberto para você.",
 	},
 }

@@ -1656,6 +1656,8 @@ jobs:
           python3 -I mapeditor/tools/run_profile_test.py
           python3 -I mapeditor/tools/upstream_test.py
           python3 -I mapeditor/tools/merge_brushes_test.py
+          python3 -I mapeditor/tools/gen_editor_theme.py --check   # Cinders UI of the map editor (O967, patch 0350) holds the client's design tokens
+          python3 -I mapeditor/tools/gen_editor_theme_test.py
 
       - name: Map editor scenario panel (O824; the generator core cut from mapeditor patch 0017, the scenario table up to date)
         if: env.CI_ALL == 'true'
@@ -2296,6 +2298,14 @@ jobs:
           python3 -I tools/ci/check_sql_tables.py
           python3 -I tools/ci/check_sql_tables_test.py
 
+      - name: Map positions of the configs against the instance grids, the committed inventory current (new map phase 1, O963)
+        if: env.CI_ALL == 'true'
+        run: |
+          # system numpy: the test reads a synthetic map's tile box with map_write_guard.py (python3 -I does not see pip's user site)
+          bash tools/ci/apt_install.sh python3-numpy
+          python3 -I tools/ci/check_world_coords.py --check
+          python3 -I tools/ci/check_world_coords_test.py
+
       - name: No gold loop between NPC shops (an NPC asks at least what any NPC pays, by item id, O821)
         if: env.CI_ALL == 'true'
         run: |
@@ -2636,6 +2646,7 @@ jobs:
           python3 -I server/tools/area_plan_water_test.py   # rivers, lakes, bridges and fords (O739): plan rules, the river example, chokepoints
           python3 -I server/tools/area_plan_buildings2_test.py   # buildings phase 2 (O740): floors above, ruins, camps, cellars, the ruined hamlet example
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
+          python3 -I server/tools/install_world_test.py   # install a generated world in place of the base map (O963): checks, audits, copy, config, marker, backups, revert, install_all step world and the skipped base map steps; the campaign data of O965 (data/lib/chaos_campaign.lua)
           python3 -I mapeditor/tools/world_form_test.py   # the map editor's New world specs (O856, worldgen_core_test.cpp vectors) taken by the generator; the small form builds clean
           python3 -I mapeditor/tools/pack_worldgen_test.py   # the generator files the editor package ships (O856): a world built from the pack alone, the runtime unpack and pins
           python3 -I mapeditor/tools/generate_here_test.py   # the map editor's Generate here (O861, genhere_core_test.cpp vectors): every grade of the layout tables fits the planner's placement, the plans validate and compile inside the box; phase 2 (O862): spawns, a lake, a plateau, buildings, a floor below compiled by generate_here.py; phase 3 (O865): a plateau of height 2 in every layout, 1-3 lakes, a village
@@ -3409,6 +3420,8 @@ jobs:
           java -cp /tmp/appjava com.cindersofchaos.admin.HouseFixInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/HouseStoreInfo.java android/app/src/test/java/com/cindersofchaos/admin/HouseStoreInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.HouseStoreInfoTest
+          javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/WorldInfo.java android/app/src/test/java/com/cindersofchaos/admin/WorldInfoTest.java
+          java -cp /tmp/appjava com.cindersofchaos.admin.WorldInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/AutoUpdateInfo.java android/app/src/test/java/com/cindersofchaos/admin/AutoUpdateInfoTest.java
           java -cp /tmp/appjava com.cindersofchaos.admin.AutoUpdateInfoTest
           javac -d /tmp/appjava android/app/src/main/java/com/cindersofchaos/admin/SpawnDataInfo.java android/app/src/main/java/com/cindersofchaos/admin/StaffInfo.java android/app/src/test/java/com/cindersofchaos/admin/SpawnDataInfoTest.java
@@ -3916,6 +3929,13 @@ jobs:
 
       - name: Boss trophies, kills to a Silver and a Gold, the fusion gold in hunting hours, no NPC price, no bonus; the install step on a synthetic items.otb (trophies_model.py --check, install_trophies_test.py, O932)
         run: python3 -I server/tools/trophies_model.py --check && python3 -I server/tools/trophies_model_test.py && python3 -I server/tools/install_trophies_test.py
+
+      - name: Sendas Errantes, gold an hour of a path at levels 400-2500 at most 1.5 x hunting, gold options monotone, the sink keeps its price; the install step of the Pathwarden (wandering_paths_model.py --check, also under lua5.3, install_wandering_paths_test.py, O964)
+        run: |
+          python3 -I server/tools/wandering_paths_model.py --check
+          LUAJIT=lua5.3 python3 -I server/tools/wandering_paths_model.py --check
+          python3 -I server/tools/wandering_paths_model_test.py
+          python3 -I server/tools/install_wandering_paths_test.py
 
       - name: Tree jewels, the best three Flawless jewels against three passive points of every class build at levels 500 / 1000 (value, damage and survival caps, the class band), each jewel at most 4 points, the pity; the install step on a synthetic items.otb (tree_jewels_model.py --check, also --today, install_tree_jewels_test.py, O949)
         run: python3 -I server/tools/tree_jewels_model.py --check && python3 -I server/tools/tree_jewels_model.py --check --today && python3 -I server/tools/tree_jewels_model_test.py && python3 -I server/tools/install_tree_jewels_test.py

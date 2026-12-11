@@ -13,7 +13,11 @@ Phase 2 (O860): the NPCs of each city (temple, shops, banker, travel, teleport r
 the NPC hall) with their XML, Lua and spawns, the quest room and its chest (action id and storage of the reserved
 blocks, the quest script), the teleport room's portals to the quest room and the NPC hall, the roads between the city
 and its hunts, the land between the areas blended with its border pieces, the features switched off giving the O855
-world byte for byte, and a Sky world on its art pair (O857). Needs luajit (the area generator) and numpy (the audits);
+world byte for byte, and a Sky world on its art pair (O857).
+
+Campaign mode (O962, section 8): a small campaign built and audited (zones in order and on foot, two cities on Terra,
+gates, boss rooms, waypoints, zone copies, the Guia das Sendas spot, the same bytes twice); the full example checked
+without a build. Needs luajit (the area generator) and numpy (the audits);
 about two minutes.
 """
 import hashlib
@@ -377,6 +381,175 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
                                                      'hell_pit_cave', 'hell_hall'},
        'the areas take heaven and hell biomes: %s' % sorted(allb))
     ok(not any(c['gaps'] for c in wr['conts']), 'no art gap at pair 98')
+
+# ---- 8. campaign mode (O962, new map phase 1; tools/world_campaign.py): acts in order, zones linked on foot, two cities
+# on Terra, gates and boss rooms recorded, waypoints, zone copies for the launch crowd, the Guia das Sendas NPC spot
+import world_campaign as WC  # noqa: E402
+
+CAMPAIGN = {"schema": "chaos-world/1", "id": "small_campaign", "name": "Small Campaign", "seed": 11, "origin": [40000, 40000],
+            "sea": 30, "client_pair": 105, "campaign": {"gap": 20, "row_width": 260, "continents": [
+                {"id": "terra", "name": "Terra", "theme": "earth", "coast": 12, "acts": [
+                    {"id": "prologo", "name": "Prólogo",
+                     "city": {"id": "brenmoor", "name": "Acampamento de Brenmoor", "size": [64, 72], "plaza": [40, 40],
+                              "shops": 1, "houses": 2, "biome": ["forest"]},
+                     "zones": [{"id": "brenmoor_em_chamas", "name": "Brenmoor em chamas", "level": [1, 5], "biome": ["forest"],
+                                "size": [90, 70], "minutes": 20},
+                               {"id": "poco_de_brenmoor", "name": "Poço de Brenmoor", "level": [10, 15], "biome": ["cave"],
+                                "size": [90, 70], "floors": 2, "boss": "O Carniçal do Poço", "minutes": 25}]},
+                    {"id": "ato1", "name": "Ato I",
+                     "city": {"id": "ostenvale", "name": "Ostenvale", "size": [64, 72], "plaza": [40, 40], "shops": 1,
+                              "houses": 2, "biome": ["forest"], "wandering_paths": True},
+                     "zones": [{"id": "campos_de_varn", "name": "Campos de Varn", "level": [15, 35],
+                                "biome": ["swamp_bog", "marsh"], "size": [90, 70], "boss": "O Sem Nome", "minutes": 30}]}]},
+                {"id": "inferno", "name": "Inferno", "theme": "hell", "coast": 12, "acts": [
+                    {"id": "ato5", "name": "Ato V",
+                     "city": {"id": "bastiao", "name": "Bastião dos Irredentos", "size": [64, 72], "plaza": [40, 40],
+                              "shops": 1, "houses": 2, "biome": ["hell_pit", "waste"]},
+                     "zones": [{"id": "a_ferida", "name": "A Ferida", "level": [300, 320], "biome": ["hell_pit", "waste"],
+                                "size": [80, 64], "minutes": 30},
+                               {"id": "trono_sem_rosto", "name": "Trono sem Rosto", "level": [395, 400],
+                                "biome": ["lava_field_cave", "lava"], "size": [80, 64], "boss": "Caelith", "minutes": 40}]}]}]}}
+
+
+def boxes_overlap(a, b):
+    return a[0] <= b[2] and b[0] <= a[2] and a[1] <= b[3] and b[1] <= a[3]
+
+
+def campaign_bytes(spec, tmp, name, audit):
+    wc = WG.build_world(spec, log=log)
+    pc, dc = WG.write_world(wc, os.path.join(tmp, name), audit=audit, log=log)
+    return wc, pc, dc
+
+
+ok(WG.spec_errors(CAMPAIGN) == [] and WC.layout_errors(CAMPAIGN) == [], 'the small campaign spec is valid: %s %s' % (
+    WG.spec_errors(CAMPAIGN), WC.layout_errors(CAMPAIGN)))
+bad = json.loads(json.dumps(CAMPAIGN))
+bad['origin'] = [32000, 32000]
+ok(any('origin' in e for e in WG.spec_errors(bad)), 'a campaign below x / y %d is refused' % WC.CAMPAIGN_MIN)
+bad = json.loads(json.dumps(CAMPAIGN))
+bad['campaign']['continents'][0]['acts'][0]['zones'][1]['id'] = 'brenmoor_em_chamas'
+ok(any('used twice' in e for e in WG.spec_errors(bad)), 'a zone id used twice is refused')
+bad = json.loads(json.dumps(CAMPAIGN))
+bad['campaign']['continents'][0]['acts'][0]['zones'][0]['copies'] = 3
+ok(any('same copies' in e for e in WG.spec_errors(bad)), 'zones of one act with other copies are refused')
+with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
+    wc, pc, dc = campaign_bytes(CAMPAIGN, tmp, 'camp', True)
+    cam = wc['campaign']
+    errs = [m for l, m in wc['qa'] if l == 'ERROR']
+    ok(not errs and wc['audit'] == {}, 'the campaign world is clean (QA, map tile and house audits): %s %s' % (errs[:3], wc['audit']))
+    order = [z['id'] for c in CAMPAIGN['campaign']['continents'] for a in c['acts'] for z in a['zones']]
+    ok([z['id'] for z in cam['zones']] == order, 'the zones in the order of the spec')
+    ok([a['id'] for a in cam['acts']] == ['prologo', 'ato1', 'ato5'], 'the acts in order')
+    for rec in wc['conts']:
+        ok(len(rec['chain']) == len(rec['zones']) - 1 and all(c['on_foot'] for c in rec['chain']),
+           '%s: each zone reached on foot from the one before: %s' % (rec['id'], rec['chain']))
+        ok(rec['reach']['unreached'] == 0 and rec['reach']['foreign'] == 0, '%s: reach %s' % (rec['id'], rec['reach']))
+    terra = [c for c in cam['cities'] if c['cont'] == 'terra']
+    ok([c['id'] for c in terra] == ['brenmoor', 'ostenvale'] and len({c['town'] for c in cam['cities']}) == 3,
+       'two cities on Terra, a town each: %s' % [c['id'] for c in terra])
+    ok(len(wc['towns']) == 3 and all(any(t[2] == tuple(c['temple']) for t in wc['towns']) for c in cam['cities']),
+       'every city temple is a town temple')
+    # gates: the prologue -> act I hole, the act I -> act V portal to the Hell temple, action ids of the block, on the map
+    g = cam['gates']
+    ok([x['id'] for x in g] == ['prologo_to_ato1', 'ato1_to_ato5'] and [x['kind'] for x in g] == ['hole', 'portal'],
+       'two gates between the acts: %s' % [(x['id'], x['kind']) for x in g])
+    ok([x['aid'] for x in g] == [WC.GATE_ACTION_BLOCK[0], WC.GATE_ACTION_BLOCK[0] + 1], 'the gates take the action id block')
+    ok(all(any(a.get('aid') == x['aid'] for _i, a in wc['tiles'][tuple(x['at'])]['items']) for x in g),
+       'every gate tile carries its action id')
+    ok(g[1]['to'] == list(wc['conts'][1]['temple']), 'the gate of the last Terra act leads to the Hell temple')
+    # boss rooms: a room box and the boss spot inside it, in the zone; the missing bosses as placeholders
+    for z in cam['zones']:
+        if z['boss']:
+            r, at = z['boss']['room'], z['boss']['at']
+            ok(r and r[0] <= at[0] <= r[2] and r[1] <= at[1] <= r[3] and at[2] == r[4]
+               and z['box'][0] <= at[0] <= z['box'][2] and z['box'][1] <= at[1] <= z['box'][3],
+               '%s: the boss room %s holds the boss spot %s' % (z['id'], r, at))
+    # O966: the act bosses have their monster files and spawn in their rooms; a boss with no file stays a placeholder
+    ok(cam['missing_bosses'] == ['O Sem Nome'] and
+       all(z['boss']['missing'] and not z['boss']['spawn'] for z in cam['zones'] if z['boss'] and z['boss']['name'] == 'O Sem Nome'),
+       'a boss with no monster file is a placeholder: %s' % cam['missing_bosses'])
+    spawned = [z['id'] for z in cam['zones'] if z['boss'] and not z['boss']['missing'] and z['boss']['spawn']]
+    ok(spawned == ['poco_de_brenmoor', 'trono_sem_rosto'], 'the act bosses with a monster file spawn in their rooms: %s' % spawned)
+    # waypoints: one per zone, at its start (the camp), walkable
+    ok([w_['zone'] for w_ in cam['waypoints']] == order and
+       all(w_['at'] == z['start'] and tuple(w_['at']) in wc['walk'] for w_, z in zip(cam['waypoints'], cam['zones'])),
+       'a waypoint per zone at its walkable start')
+    # the place: nothing below CAMPAIGN_MIN, nothing on an instance grid or the live map
+    ok(min(k[0] for k in wc['tiles']) >= WC.CAMPAIGN_MIN and min(k[1] for k in wc['tiles']) >= WC.CAMPAIGN_MIN,
+       'every tile at x and y %d or more' % WC.CAMPAIGN_MIN)
+    span = (min(k[0] for k in wc['tiles']), min(k[1] for k in wc['tiles']), max(k[0] for k in wc['tiles']),
+            max(k[1] for k in wc['tiles']))
+    ok(not [n for n, *gb in WC.INSTANCE_GRIDS if boxes_overlap(span, gb)], 'the world meets no instance grid')
+    # copies: 8 for the prologue and act I, the same layout moved, every copy reached from its entry, 400 players
+    by = {a['id']: a for a in wc['areas']}
+    # the way on to the next act (the hole of a link between two acts, a gate portal, a travel portal) is in copy 0
+    # only: a copy's players go back by the exit portal and take their hub's portal room (server/README.md)
+    onward = {tuple(h) for rec in wc['conts'] for l in rec['links'] if l['act'] is None for h in l['holes']}
+    onward |= {tuple(x['at']) for x in cam['gates']} | {tuple(t['at']) for t in wc['travel']}
+    for z in cam['zones']:
+        n = 8 if z['act'] in ('prologo', 'ato1') else 4
+        ok(len(z['copies']) == n and [c['copy'] for c in z['copies']] == list(range(n)), '%s: %d copies' % (z['id'], n))
+        src = by[z['id']]['res']
+        for c in z['copies'][1:]:
+            res = by[c['area']]['res']
+            dx, dy = c['dx'], c['dy']
+            same = len(res['tiles']) == len(src['tiles']) and all(
+                (k[0] + dx, k[1] + dy, k[2]) in res['tiles'] and
+                res['tiles'][(k[0] + dx, k[1] + dy, k[2])]['ground'] == t['ground'] and
+                (k in onward or
+                 [i for i, _a in res['tiles'][(k[0] + dx, k[1] + dy, k[2])]['items']] == [i for i, _a in t['items']])
+                for k, t in src['tiles'].items())
+            ok(same and res['walk'] == {(k[0] + dx, k[1] + dy, k[2]) for k in src['walk']} and
+               c['start'] == [z['start'][0] + dx, z['start'][1] + dy, z['start'][2]],
+               '%s: the copy is the zone moved by %d,%d' % (c['area'], dx, dy))
+        ok(all(c['reached'] for c in z['copies']), '%s: every copy reached on foot from its entry' % z['id'])
+        boxes = [c['box'] for c in z['copies']]
+        ok(not any(boxes_overlap(a, b) for i, a in enumerate(boxes) for b in boxes[i + 1:]), '%s: no copy overlaps another' % z['id'])
+        if z['act'] in ('prologo', 'ato1'):
+            ok(z['capacity'] >= 400 and z['players_per_copy'] == WC.PLAYERS_PER_COPY,
+               '%s: room for 400 players at once (%d)' % (z['id'], z['capacity']))
+            ok(z['spawns_per_copy'] * 2 >= z['players_per_copy'] and all(c['spawns'] == z['spawns_per_copy'] for c in z['copies']),
+               '%s: a spawn block per 2 players in every copy (%d blocks)' % (z['id'], z['spawns_per_copy']))
+    # every copy has a portal from its hub's portal room when it is an act's first zone; no portal per hunt
+    tp = {p['target'] for c in cam['cities'] for p in c['tp_portals']}
+    firsts = [a['zones'][0] for a in cam['acts']]
+    ok(all(c['area'] in tp for z in cam['zones'] if z['id'] in firsts for c in z['copies']),
+       'the portal room of a city leads to every copy of its acts\' first zones')
+    ok(not [t for t in tp if any(t == z['id'] or t.startswith(z['id'] + '_c') for z in cam['zones'] if z['id'] not in firsts)],
+       'no portal into a zone other than an act\'s first one (no hunt teleport room)')
+    ok(cam['hunt_teleport_room'] is False, 'campaign mode lays no hunt teleport room')
+    hg = [n for n in cam['npcs'] if n['kind'] == 'wandering_paths']
+    ok(len(hg) == 1 and hg[0]['city'] == 'ostenvale' and hg[0]['name'] == 'Guia das Sendas' and
+       hg[0]['system'] == 'Sendas Errantes' and tuple(hg[0]['at']) in wc['walk'],
+       'the Guia das Sendas NPC spot in Ostenvale: %s' % hg)
+    data = json.load(open(pc['campaign'], encoding='utf-8'))
+    ok(data['schema'] == 'chaos-campaign/1' and data['gates'] == json.loads(json.dumps(cam['gates'])) and
+       data['zones'][0]['copies'][1]['entry'] == cam['zones'][0]['copies'][1]['entry'],
+       'the campaign file holds the gates, zones and copies')
+    # the same bytes for the same seed
+    _w2, _p2, dc2 = campaign_bytes(CAMPAIGN, tmp, 'camp2', False)
+    ok(dc2 == dc, 'the campaign world: the same bytes for the same seed')
+
+# the full example (campaign_world.json): checked without a build (a build takes minutes: python3 -I world_gen.py
+# areaplan/world/examples/campaign_world.json --out DIR)
+full = json.load(open(os.path.join(HERE, 'areaplan', 'world', 'examples', 'campaign_world.json'), encoding='utf-8'))
+ok(WG.spec_errors(full) == [] and WC.layout_errors(full) == [], 'the campaign example is valid: %s %s' % (
+    WG.spec_errors(full)[:3], WC.layout_errors(full)[:3]))
+fc = full['campaign']['continents']
+ok([c['theme'] for c in fc] == ['earth', 'sky', 'hell'] and
+   [len(c['acts']) for c in fc] == [3, 2, 2] and sum(len(a['zones']) for c in fc for a in c['acts']) == 21,
+   'the example: Terra (prologue, I, II), Ceu (III, IV), Inferno (V, VI), 21 zones')
+ok([c['name'] for _c, _a, c in WC.city_specs(full)] == ['Acampamento de Brenmoor', 'Ostenvale', 'O Mirante',
+                                                         'Bastião dos Irredentos'], 'the example cities')
+ost = next(c for _c, _a, c in WC.city_specs(full) if c['id'] == 'ostenvale')
+ok(ost['houses'] >= 100 and len(WC.districts_of(ost)) >= 2 and ost.get('wandering_paths'),
+   'Ostenvale: %d houses in a core and %d districts, the Guia das Sendas' % (ost['houses'], len(WC.districts_of(ost))))
+ad = WC.act_defaults(full)
+ok([ad[a]['copies'] if isinstance(ad[a], dict) else ad[a][0] for a in ('prologo', 'ato1', 'ato2', 'ato3', 'ato6')] == [8, 8, 4, 2, 1],
+   'copies: prologue and act I 8, act II 4, later 2, the endgame 1')
+ok(all(WC.zone_copies(full, a, z) * WC.PLAYERS_PER_COPY >= 400 for c in fc for a in c['acts'][:2] if c['id'] == 'terra'
+       for z in a['zones']), 'the example: every prologue and act I zone holds 400 players')
+ok(WC.missing_bosses(full) == [], 'the example\'s seven act bosses all have a monster file (O966): %s' % WC.missing_bosses(full))
 
 if FAILS:
     print('%d FAILED' % len(FAILS))

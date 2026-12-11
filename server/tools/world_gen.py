@@ -34,6 +34,9 @@ area compiles (stages city, sewer, hunt, link), then merge, write and audit; the
 
 Beds: our tables know no engine bed. With --items-xml (the base server's items.xml) the stock bed pair (type bed,
 partnerDirection south and its foot) goes in every house; without it the bed spot of each house is in the notes.
+
+Campaign mode (O962): a spec with a `campaign` field (acts and zones in order, several cities, gates, zone copies) is
+built by world_campaign.py instead and also writes <id>-campaign.json; a spec without it never reaches that file.
 """
 import copy
 import json
@@ -171,6 +174,11 @@ def spec_errors(spec):
     out = ['%s: %s' % (p, m) for p, m in C.schema_errors(spec, load_schema(), 'world')]
     if out:
         return out
+    if spec.get('campaign') is not None:      # O962: campaign mode (world_campaign.py)
+        import world_campaign as WC
+        return WC.campaign_errors(spec)
+    if 'continents' not in spec:
+        return ['world: missing "continents"']
     ids = [c['id'] for c in spec['continents']]
     if len(set(ids)) != len(ids):
         out.append('world.continents: two continents share an id')
@@ -1441,6 +1449,10 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
     errs = spec_errors(spec)
     if errs:
         raise WorldError('the world spec has errors:\n' + '\n'.join(errs))
+    if spec.get('campaign') is not None:      # O962: campaign mode; a spec without it never goes there
+        import world_campaign as WC
+        return WC.build_campaign(spec, seed=seed, profile=profile, client_pair=client_pair, items_xml=items_xml, log=log,
+                                 progress=progress)
     spec = copy.deepcopy(spec)
     spec['_seed'] = seed if seed is not None else spec.get('seed', 1)
     if client_pair is None:
@@ -1858,6 +1870,9 @@ def audit_world(world, otbm_path, houses_path, log=print):
 
 # ================================================================================================= output
 def manifest_of(world):
+    if world.get('campaign'):
+        import world_campaign as WC
+        return WC.manifest_of(world)
     spec = world['spec']
     conts = []
     for rec in world['conts']:
@@ -1883,6 +1898,9 @@ def manifest_of(world):
 
 
 def notes_text(world):
+    if world.get('campaign'):
+        import world_campaign as WC
+        return WC.notes_text(world)
     L = ['%s (%s), seed %d' % (world['spec']['name'], world['spec']['id'], world['spec']['_seed']), '']
     for rec in world['conts']:
         cres = next(a for a in world['areas'] if a['id'] == rec['city'])['res']
@@ -2004,10 +2022,16 @@ def write_world(world, out_dir, audit=True, log=print, progress=None):
     paths['notes'] = os.path.join(out_dir, wid + '-notes.txt')
     with open(paths['notes'], 'w') as f:
         f.write(notes_text(world))
+    if world.get('campaign'):
+        import world_campaign as WC
+        paths['campaign'] = WC.write_campaign(world, out_dir)
     return paths, data
 
 
 def print_summary(world, log=print):
+    if world.get('campaign'):
+        import world_campaign as WC
+        return WC.print_summary(world, log)
     for rec in world['conts']:
         log('%s (%s): city %s, temple %s, %d hunts, %d links, reach %s' % (
             rec['id'], rec['theme'], rec['city'], rec['temple'], len(rec['hunts']), len(rec['links']), rec.get('reach')))

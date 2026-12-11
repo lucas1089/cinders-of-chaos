@@ -1,0 +1,135 @@
+// The Pathwarden's offer (game_wanderingpaths, O964): the hunt of the path, its tier and minutes, the modifiers
+// (prefixes, suffixes, the boons in gold), the rewards, the gold options (raise, add a modifier, harder, reroll), the
+// character's gold, the party that joins, Enter. Server opcode 100 actions "offer" / "error"; the client sends
+// "buy {k}" and "enter". Kit X and Escape close it; "path" to the Pathwarden opens it again.
+WanderingPathsOption < ChaosKitCard
+  height: 44
+  margin-bottom: 4
+  padding: 6
+  $mobile:
+    height: 54
+
+  ChaosKitLabel
+    id: name
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: buy.left
+    margin-right: 6
+    text-align: left
+    height: 16
+    color: #f0e4d0
+
+  ChaosKitLabelMuted
+    id: hint
+    anchors.top: name.bottom
+    anchors.left: parent.left
+    anchors.right: buy.left
+    margin-right: 6
+    text-align: left
+    height: 16
+
+  ChaosKitPrimaryButton
+    id: buy
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    width: 120
+    height: 28
+    $mobile:
+      width: 140
+      height: 36
+
+ChaosKitMainWindow
+  id: wanderingPaths
+  size: 440 520
+  !text: tr('Pathwarden')
+  @onEscape: modules.game_wanderingpaths.closeWindow()
+  $mobile:
+    size: 520 600
+
+  ChaosKitCloseButton
+    @onClick: modules.game_wanderingpaths.closeWindow()
+
+  ChaosKitHeading
+    id: hunt
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: left
+    height: 20
+
+  ChaosKitLabelMuted
+    id: tier
+    anchors.top: hunt.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: left
+    height: 18
+
+  UIWidget
+    id: mods
+    anchors.top: tier.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    height: 96
+    layout:
+      type: verticalBox
+
+  ChaosKitLabel
+    id: rewards
+    anchors.top: mods.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: left
+    height: 18
+    color: #e3c04f
+
+  UIWidget
+    id: options
+    anchors.top: rewards.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: gold.top
+    margin-top: 8
+    margin-bottom: 4
+    layout:
+      type: verticalBox
+
+  ChaosKitLabel
+    id: gold
+    anchors.bottom: party.top
+    anchors.left: parent.left
+    text-align: left
+    width: 260
+    height: 18
+    color: #e3c04f
+
+  ChaosKitLabelMuted
+    id: party
+    anchors.bottom: error.top
+    anchors.left: parent.left
+    text-align: left
+    width: 260
+    height: 18
+
+  ChaosKitLabel
+    id: error
+    anchors.bottom: enter.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: left
+    height: 18
+    margin-bottom: 4
+    color: #f07a66
+
+  ChaosKitPrimaryButton
+    id: enter
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    width: 140
+    height: 30
+    !text: tr('Enter the path')
+    @onClick: modules.game_wanderingpaths.enterPath()
+    $mobile:
+      width: 170
+      height: 38

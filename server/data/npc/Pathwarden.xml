@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Pathwarden (pt-BR "Guia das Sendas"): the guide of the Wandering Paths / Sendas Errantes (O964,
+     server/data/scripts/chaos/wandering_paths.lua, wandering_paths_config.lua; server/README.md "Sendas Errantes (O964)").
+     Rolls a path to an endgame hunt with modifiers; the offer is in the path window (extended opcode 100). Placed by
+     wandering_paths.lua at startup (the campaign world's spot, else Cinderhold's hub); installed by
+     server/tools/install_wandering_paths.py. -->
+<npc name="Pathwarden" script="wandering_paths_guide.lua" walkinterval="0" floorchange="0">
+	<health now="100" max="100" />
+	<look type="129" head="95" body="116" legs="121" feet="115" addons="3" />
+	<parameters>
+		<parameter key="message_greet" value="The hunts shift, |PLAYERNAME|. Ask me for a {path} and I will show you where they lead today." />
+		<parameter key="message_farewell" value="Walk it well, |PLAYERNAME|." />
+		<parameter key="message_walkaway" value="The paths will wait. Not for long." />
+	</parameters>
+</npc>

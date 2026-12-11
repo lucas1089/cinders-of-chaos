@@ -51,6 +51,10 @@ local riteCfg = dofile("data/scripts/chaos/ashrite_config.lua")
 dofile("data/scripts/chaos/ashrite_core.lua")
 local RK = ChaosAshRiteCore
 
+local wpCfg = dofile("data/scripts/chaos/wandering_paths_config.lua")
+dofile("data/scripts/chaos/wandering_paths_core.lua")
+local WP = ChaosWanderingPathsCore
+
 local M = {}
 
 -- linear between the points, flat beyond
@@ -272,6 +276,38 @@ function M.worldboss()
 	end
 end
 
+-- ------------------------------------------------------------------ the act bosses of the campaign (O966)
+local COIN_VALUE = {[2148] = 1, [2152] = 100, [2160] = 10000}
+
+-- the mean coin gold of a monster file's loot: chance / 100000 x the mean count (1..countmax, the engine's roll) x the coin's value
+function M.fileCoins(path)
+	local f = io.open(path, "r")
+	if not f then
+		return nil
+	end
+	local text = f:read("*a")
+	f:close()
+	local gold = 0
+	for attrs in text:gmatch("<item%s([^>]-)/>") do
+		local id = tonumber(attrs:match('id="(%d+)"'))
+		if COIN_VALUE[id] then
+			local count = tonumber(attrs:match('countmax="(%d+)"')) or 1
+			local chance = tonumber(attrs:match('chance="(%d+)"')) or 100000
+			gold = gold + chance / 100000 * (count + 1) / 2 * COIN_VALUE[id]
+		end
+	end
+	return gold
+end
+
+function M.campaign()
+	local cc = dofile("data/scripts/chaos/campaign_bosses_config.lua")
+	for _, b in ipairs(cc.bosses) do
+		local gold = M.fileCoins("data/monster/monsters/chaos/campaign_bosses/" .. b.file) or 0
+		add("event", string.format("Act boss %s (act %d), back to back", b.name, b.act), b.level, gold * 60 / BC.campaign.minutes,
+			BC.campaign.kills, "orbs, gear, a unique chance by level")
+	end
+end
+
 -- ------------------------------------------------------------------ invasions
 function M.invasion()
 	local r = invCfg.rewards
@@ -370,6 +406,35 @@ function M.ashrite()
 		local perSeason = RK.ritesPerHour(riteCfg, lerp(BC.huntKills, L), riteCfg.season.oneIn)
 		add("hunt", "Ashen Rite while hunting (season of the rite)", L, gold * perSeason, rc.kills,
 			"the same, more often")
+	end
+end
+
+-- ------------------------------------------------------------------ the Wandering Paths (O964)
+-- a path of the guide (wandering_paths_core.lua P.goldRow): the plain roll, and every gold option bought by a party of
+-- `party` (the leader's price shared: the most gold a character takes from a path)
+function M.wanderingPaths()
+	local wc = BC.wanderingPaths
+	local all = 0
+	for _, k in ipairs(WP.OPTIONS) do
+		all = all + wpCfg.options[k].bit
+	end
+	for _, L in ipairs(levelsFrom(max(wpCfg.minLevel, BC.levels[1]))) do
+		local base = {level = L, hunt = M.hunt, coin = lerp(BC.coinShare, L), around = wc.around, share = wc.share,
+			goblin = (gobCfg.loot.gold.base + gobCfg.loot.gold.perLevel * L) * BC.goblin.variantGold * BC.goblin.rollMean,
+			coffer = WP.cofferGold(wpCfg, HUNT, L)}
+		base.e = WP.expect(wpCfg, L, 0, wc.seeds)
+		local r = WP.goldRow(base)
+		add("hunt", "Wandering Path, plain roll", L, r.own, r.kills, "experience, rarity; the goblin's and coffer's loot")
+		base.e = WP.expect(wpCfg, L, all, wc.seeds)
+		base.price, base.party = 0, BC.party
+		for _, k in ipairs(WP.OPTIONS) do
+			base.price = base.price + WP.price(wpCfg, HUNT, k, L)
+		end
+		r = WP.goldRow(base)
+		-- the options cost more than the boons give back (a sink): the net own gold is then below zero,
+		-- and the row counts it as none (wandering_paths_model.py holds the net)
+		add("hunt", "Wandering Path, every gold option (party of 5)", L, max(0, r.own), r.kills,
+			"the same, harder; own gold net of the options' price")
 	end
 end
 
@@ -540,6 +605,7 @@ function M.build()
 	M.dungeons()
 	M.raid()
 	M.worldboss()
+	M.campaign()
 	M.invasion()
 	M.bounty()
 	M.trials()
@@ -547,6 +613,7 @@ function M.build()
 	M.goblin()
 	M.altar()
 	M.ashrite()
+	M.wanderingPaths()
 	M.minievents()
 	M.xmas()
 	M.carnaval()
