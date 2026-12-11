@@ -66,6 +66,15 @@ return {
 		killNote = 10 -- a kill step says its count every killNote kills
 	},
 
+	-- instances (phase 2, owner 2026-12-11): the copies of an act are instances that open and close by demand. Copy 0
+	-- is always open; the next opens when every open one holds openShare of its cap (cap = the players a copy is made
+	-- for, 50 by default, a spawn block per 2 players at launch); an open one but the first that stays empty
+	-- closeAfterSec closes and its monsters are cleared; a closed one spawns nothing. The picker (opcode 131 "inst") lists
+	-- the open ones by crowd: low under lowShare of the cap, high from highShare. It is used within startRadius of a
+	-- zone's start (the area's entrance: the step keeps the relative position) or at a city waypoint stone (the zone's
+	-- start of that instance), never in a fight
+	instances = {enabled = true, openShare = 0.8, closeAfterSec = 600, lowShare = 0.34, highShare = 0.75},
+
 	-- messages (English; pt-BR in i18n_strings.lua)
 	messages = {
 		sealed = "The way is sealed: defeat %s to open it.",
@@ -84,6 +93,12 @@ return {
 		qKill = "Quest: slay monsters in %s (%d of %d).",
 		qReach = "Quest: reach %s.",
 		qBoss = "Quest: defeat %s.",
-		qBossDown = "%s is defeated. Finish the act's quest to open the way."
+		qBossDown = "%s is defeated. Finish the act's quest to open the way.",
+		instGo = "You move to instance %d of %s.",
+		instSame = "You are already in that instance.",
+		instFull = "That instance is full. Pick another.",
+		instClosed = "That instance has closed. Pick another.",
+		instWhere = "Stand at a zone's entrance or a city waypoint to change instance.",
+		instOpened = "Instance %d of %s opened."
 	}
 }

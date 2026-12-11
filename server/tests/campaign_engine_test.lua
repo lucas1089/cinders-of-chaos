@@ -364,10 +364,11 @@ for _, p in ipairs({B1, B2, B3, B4, B5}) do p.storage[actBit] = 1 end
 stepOn(B1, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
 eq(B1.pos.x, 210, "act 1 done: the first copy")
 stepOn(B2, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
-eq(B2.pos.x, 310, "the least full copy: the second")
+eq(B2.pos.x, 210, "the first instance while it has room (the second is closed)")
 mkParty(B1, {B3})
 stepOn(B3, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
-eq(B3.pos.x, 210, "a party member goes to the leader's copy")
+eq(B3.pos.x, 310, "the leader's instance full: the next instance opens")
+check(ChaosCampaign.inst.a2 and ChaosCampaign.inst.a2.open[1], "the second instance is open")
 stepOn(B4, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
 eq(B4.pos.x, 310, "copy 1 full (cap 2): copy 2")
 stepOn(B5, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
@@ -426,6 +427,38 @@ check(last(V):find("Varn", 1, true) ~= nil, "the unlock line names the zone")
 local before = #V.msgs
 globals.ChaosCampaignWatch.onThink()
 eq(#V.msgs, before, "a second watch says nothing")
+
+-- ---------------------------------------------------------------- instances (phase 2)
+do
+	local offer
+	for i = #sent, 1, -1 do
+		if sent[i].player == V and sent[i].action == "inst" then offer = sent[i] break end
+	end
+	check(offer and offer.data.z == "z2" and #offer.data.rows == 2, "the entrance offers the picker with two open instances")
+	check(offer and offer.data.rows[1].here == true, "the picker marks the current instance")
+	fighting[V] = true
+	registry.ChaosCampaignExtended.onExtendedOpcode(V, 131, {action = "instgo", data = {m = "fewest"}})
+	check(sent[#sent].data.ok == false and V.pos.x == 211, "no instance step in a fight")
+	fighting[V] = nil
+	registry.ChaosCampaignExtended.onExtendedOpcode(V, 131, {action = "instgo", data = {m = "fewest"}})
+	check(sent[#sent].data.ok == false and V.pos.x == 211, "every other instance full: refused")
+	B4.pos = Position(30, 30, 7)
+	registry.ChaosCampaignExtended.onExtendedOpcode(V, 131, {action = "instgo", data = {m = "fewest"}})
+	check(sent[#sent].data.ok == true and V.pos.x == 311 and V.pos.y == 209, "fewest players: the same place in the next instance")
+	registry.ChaosCampaignExtended.onExtendedOpcode(V, 131, {action = "instgo", data = {c = 1}})
+	check(sent[#sent].data.ok == false and V.pos.x == 311, "the current instance: refused")
+	local far = mkPlayer("Faro", 51, {x = 30, y = 31, z = 7})
+	registry.ChaosCampaignExtended.onExtendedOpcode(far, 131, {action = "inst", data = {}})
+	check(sent[#sent].data.ok == false and sent[#sent].action == "msg", "away from an entrance or a stone: no picker")
+	-- a closed instance spawns nothing
+	X.inst.a2.open[1] = nil
+	local imp = {name = "Imp", pos = Position(305, 205, 7), getMaster = function() return nil end,
+		getName = function(self) return self.name end, registerEvent = function() end}
+	eq(callbacks.onSpawn(imp, imp.pos), false, "no spawn in a closed instance")
+	imp.pos = Position(205, 205, 7)
+	eq(callbacks.onSpawn(imp, imp.pos), true, "a spawn in an open one")
+	X.inst.a2.open[1] = true
+end
 
 -- ---------------------------------------------------------------- bosses
 local function mkMonster(name, pos)

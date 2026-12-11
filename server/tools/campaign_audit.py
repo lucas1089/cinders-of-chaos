@@ -21,7 +21,8 @@ area (its copies are the same area moved, the world QA checks each copy's reach)
              onehit_balance_config.lua fails. A monster with no hits row is listed as `unmeasured` (not a failure)
   capacity   players a copy is made for x copies; the prologue and act I hold 400 at once (owner 2026-12-11), every copy
              holds its spawn target (a spawn block per 2 players in the prologue and act I, per 4 after)
-  boss       an act's last zone has the act boss's room and its spawn (a monster file of campaign_bosses_config.lua)
+  boss       an act's last zone has the act boss's room and its spawn (a monster file of campaign_bosses_config.lua), the
+             room at least ARENA_MIN of tools/world_campaign.py and dressed as an arena (ARENA_PIECES pillars and fires)
 The table (one row per zone) is the report; --json writes the rows; --check exits 1 on a failure. Needs luajit and numpy.
 """
 import json
@@ -43,6 +44,7 @@ LAUNCH_ACTS = 2                 # the prologue and act I (act_defaults: 8 copies
 LOOK_CODES = ('HANGING_CUT', 'LONE_PROP')
 HUNT_FAIL = ('packed', 'stacked', 'sparse', 'small', 'band')
 STEP_FAIL = ('danger', 'extreme')
+ARENA_PIECES = 8                # an act boss's arena: at least this many pillars and fires (world_campaign.arena_polish)
 
 
 # ------------------------------------------------------------------------------------------------ pieces
@@ -196,6 +198,9 @@ def audit(world, log=print):
                 if (bx[2] - bx[0] + 1) * (bx[3] - bx[1] + 1) < WC.ARENA_MIN[0] * WC.ARENA_MIN[1]:
                     fz.append('boss: the arena %dx%d is under %dx%d' % (bx[2] - bx[0] + 1, bx[3] - bx[1] + 1,
                                                                        WC.ARENA_MIN[0], WC.ARENA_MIN[1]))
+                elif (z.get('polish') or {}).get('arena', 0) < ARENA_PIECES:
+                    fz.append('boss: the arena holds %d pillar(s) and fire(s), at least %d' % (
+                        (z.get('polish') or {}).get('arena', 0), ARENA_PIECES))
         row = dict(zone=z['id'], act=z['act'], cont=z['cont'], level=list(z['level']), biome=z['biome'],
                    size=list(z['size']), floors=z['floors'], walkable=hn['m']['walkable'],
                    monsters_per_copy=z['monsters_per_copy'], spawns_per_copy=z['spawns_per_copy'],

@@ -269,6 +269,21 @@ function X.questTick(player, announce)
 	return {act = act, step = i, kills = kills}
 end
 
+-- the quest guide target of the character's open act quest step (questguide.lua source "campaign"); nil off a
+-- campaign map, with quests off, or once every act is done
+function X.guideTarget(player)
+	if not X.active() or not X.questsOn() then
+		return nil
+	end
+	local act = K.currentAct(X.idx, actMask(player))
+	if not act then
+		return nil
+	end
+	local steps = stepsOf(act)
+	local i = math.max(1, storage(player, ST.step))
+	return K.questTarget(X.idx, act, steps[i], player:getPosition())
+end
+
 -- a monster killed inside a copy of the current kill step's zone counts
 function X.onKill(player, target)
 	if not X.questsOn() or not target or not target:isMonster() or target:getMaster() then
@@ -338,7 +353,12 @@ function X.enter(player, zone, back)
 		return refuse(M.sealed, boss or "?")
 	end
 	local leader, members = partyOf(player)
-	local cp = K.chooseCopy(zone, K.counts(zone, positions(), player:getId()), K.partyPrefer(zone, leader, members))
+	local counts, prefer = K.counts(zone, positions(), player:getId()), K.partyPrefer(zone, leader, members)
+	local st = X.instState(zone.act)
+	local cp = K.chooseCopy(zone, counts, prefer, st and st.open)
+	if not cp and st and K.openNext(X.layers[zone.act], st, os.time()) then
+		cp = K.chooseCopy(zone, counts, prefer, st.open)
+	end
 	if not cp then
 		return refuse(M.full, zone.name, zone.copies[1].cap)
 	end
@@ -350,15 +370,133 @@ function X.enter(player, zone, back)
 	return true, line, cp
 end
 
+local function msg(player, ok, text, ...)
+	send(player, "msg", {ok = ok and true or false, text = Chaos.t(player, text, ...)})
+end
+
+-- ---------------------------------------------------------------- instances
+-- the state of an act's instances (nil while instances are off); built on first use from the data
+X.inst = X.inst or {}
+X.layers = X.layers or {}
+function X.instState(actId)
+	if not (cfg.instances and cfg.instances.enabled) then
+		return nil
+	end
+	local layer = X.layers[actId]
+	if not layer then
+		layer = K.layer(X.idx, actId)
+		if not layer then
+			return nil
+		end
+		X.layers[actId] = layer
+	end
+	X.inst[actId] = X.inst[actId] or K.newInstances(layer)
+	return X.inst[actId]
+end
+
+-- every monster of a closed instance goes (players never stand in one: it closes empty)
+local function clearInstance(actId, copy)
+	for _, cp in ipairs(X.layers[actId].byCopy[copy] or {}) do
+		local b = cp.box
+		local cx, cy = math.floor((b[1] + b[3]) / 2), math.floor((b[2] + b[4]) / 2)
+		local rx, ry = math.ceil((b[3] - b[1]) / 2) + 1, math.ceil((b[4] - b[2]) / 2) + 1
+		for _, z in ipairs({cp.start.z - 1, cp.start.z, cp.start.z + 1}) do
+			local ok, specs = pcall(Game.getSpectators, Position(cx, cy, z), false, false, rx, rx, ry, ry)
+			for _, c in ipairs(ok and specs or {}) do
+				if c:isMonster() and K.copyAt(X.idx, c:getPosition()) == cp then
+					c:remove()
+				end
+			end
+		end
+	end
+end
+
+function X.instancesTick()
+	local pos, now = positions(), os.time()
+	for _, act in ipairs(X.idx.acts) do
+		local st = X.instState(act.id)
+		if st then
+			local opened, closed = K.instanceTick(X.layers[act.id], st, K.layerCounts(X.idx, act.id, pos), now, cfg.instances)
+			for _, c in ipairs(closed) do
+				clearInstance(act.id, c)
+			end
+			if #opened > 0 then
+				print(string.format("[campaign] %s: instance %d opened", act.id, opened[1] + 1))
+			end
+		end
+	end
+end
+
+-- where a player may pick an instance: the start area of a zone (-> zone, copy) or a city waypoint stone (-> nil, nil,
+-- true); false when neither
+local function pickerSpot(player)
+	local zone, cp = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
+	if zone then
+		return zone, cp
+	end
+	return nil, nil, K.nearStone(X.stones, player:getPosition(), cfg.useRange) ~= nil
+end
+
+-- the picker list of the zone the player stands at (or of zone id z at a stone)
+function X.sendInstances(player, z)
+	local zone, cp, stone = pickerSpot(player)
+	if not zone and stone and type(z) == "string" then
+		zone = X.idx.zoneById[z:sub(1, 64)]
+	end
+	if not zone then
+		return msg(player, false, M.instWhere)
+	end
+	local st = X.instState(zone.act)
+	if not st then
+		return
+	end
+	local counts = K.layerCounts(X.idx, zone.act, positions())
+	send(player, "inst", {z = zone.id, n = zone.name,
+		rows = K.instanceRows(X.layers[zone.act], st, counts, cp and cp.copy, cfg.instances)})
+end
+
+-- a picker choice: mode "fewest" | "most" or a copy number c
+function X.pickInstance(player, d)
+	if Chaos.inCombat and Chaos.inCombat(player) then
+		return msg(player, false, M.inFight)
+	end
+	local zone, cp, stone = pickerSpot(player)
+	if not zone and stone and type(d.z) == "string" then
+		zone = X.idx.zoneById[d.z:sub(1, 64)]
+		if zone then
+			local okZ, why, boss = K.canGo(X.idx, zone.id, isUnlocked(player), X.accountDone(player), actMask(player))
+			if not okZ then
+				return msg(player, false, why == "sealed" and M.sealed or M.closed, boss or "?")
+			end
+		end
+	end
+	if not zone then
+		return msg(player, false, M.instWhere)
+	end
+	local st = X.instState(zone.act)
+	if not st then
+		return
+	end
+	local layer = X.layers[zone.act]
+	local counts = K.layerCounts(X.idx, zone.act, positions(), player:getId())
+	local mode = tonumber(d.c) or (d.m == "most" and "most" or "fewest")
+	local to, why = K.pickInstance(layer, st, counts, mode, cp and cp.copy)
+	if not to then
+		return msg(player, false, why == "same" and M.instSame or why == "closed" and M.instClosed or M.instFull)
+	end
+	local dest = cp and K.shift(zone, player:getPosition(), cp.copy, to) or zone.byCopy[to].start
+	player:getPosition():sendMagicEffect(cfg.effects.go)
+	player:teleportTo(P(dest))
+	P(dest):sendMagicEffect(cfg.effects.go)
+	X.unlock(player, zone)
+	send(player, "msg", {ok = true, text = say(player, true, M.instGo, to + 1, zone.name)})
+end
+
 -- ---------------------------------------------------------------- the waypoint window
 function X.sendList(player, city)
 	local done = X.accountDone(player)
 	send(player, "list", {city = city and city.name or "", skip = done and 1 or nil,
 		rows = K.waypointRows(X.idx, isUnlocked(player), done)})
-end
-
-local function msg(player, ok, text, ...)
-	send(player, "msg", {ok = ok and true or false, text = Chaos.t(player, text, ...)})
 end
 
 function X.go(player, zoneId)
@@ -646,10 +784,26 @@ function X.watch()
 	if not X.active() then
 		return
 	end
+	try("instances", X.instancesTick)
+	X.atStart = X.atStart or {}
 	for _, player in ipairs(Game.getPlayers() or {}) do
 		local zone = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
 		if zone then
 			X.unlock(player, zone)
+		end
+		-- the first step into a zone's entrance with more than one open instance offers the picker
+		local guid = player:getGuid()
+		local here = zone and zone.id or nil
+		if here ~= X.atStart[guid] then
+			X.atStart[guid] = here
+			local st = zone and X.instState(zone.act)
+			local open = 0
+			for _ in pairs(st and st.open or {}) do
+				open = open + 1
+			end
+			if open > 1 then
+				try("offer", X.sendInstances, player)
+			end
 		end
 		if X.questsOn() then
 			try("quest", X.questTick, player)
@@ -751,6 +905,9 @@ death:register()
 
 local spawn = EventCallback
 spawn.onSpawn = function(self, position)
+	if X.active() and not self:getMaster() and next(X.inst) and K.inClosed(X.idx, X.inst, position) then
+		return false -- a closed instance spawns nothing
+	end
 	if X.active() and not self:getMaster() and X.idx.bossNames[(self:getName() or ""):lower()] then
 		self:registerEvent("ChaosCampaignBossDeath")
 	end
@@ -807,6 +964,10 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 	local d = type(m.data) == "table" and m.data or {}
 	if m.action == "go" then
 		try("go", X.go, player, d.z)
+	elseif m.action == "inst" then
+		try("inst", X.sendInstances, player, d.z)
+	elseif m.action == "instgo" then
+		try("instgo", X.pickInstance, player, d)
 	end
 	X.busy[guid] = nil
 end
@@ -841,6 +1002,9 @@ kill:register()
 local logout = CreatureEvent("ChaosCampaignLogout")
 function logout.onLogout(player)
 	X.busy[player:getGuid()] = nil
+	if X.atStart then
+		X.atStart[player:getGuid()] = nil
+	end
 	return true
 end
 logout:type("logout")

@@ -1,14 +1,19 @@
 -- Campaign waypoints (O965): the zones a character opened in the campaign world, travel to the least full copy of one
 -- (server campaign.lua). The server opens the window when the character steps on a city waypoint stone; nothing in the
 -- menu opens it. Extended opcode 131 (JSON, joined by registerExtendedJSONOpcode):
---   client -> server  go {z}
---   server -> client  list {city, skip, rows = [{z, n, a, lo, hi, s}]} | msg {text, ok}
+--   client -> server  go {z} | inst {z} (the instance list) | instgo {z, c} or {z, m = "fewest" | "most"}
+--   server -> client  list {city, skip, rows = [{z, n, a, lo, hi, s}]} | inst {z, n, rows = [{c, n, cap, lv, here}]}
+--                     | msg {text, ok}
+-- The instance picker opens at a zone's entrance (the server offers it when more than one instance is open) or from a
+-- zone row of the waypoint window.
 -- Pure parts: campaignview.lua (campaignview_test.lua).
 
 local OPCODE = 131
 
 local window
 local list
+local instWindow
+local inst
 local handlers = {}
 
 local function alive(w)
@@ -58,6 +63,7 @@ local function render()
       end
       local zone = r.z
       row.go.onClick = function() send('go', { z = zone }) end
+      row.inst.onClick = function() send('inst', { z = zone }) end
     end
   end
   local empty = V.emptyLine(list)
@@ -65,6 +71,35 @@ local function render()
   window.emptyHint:setText(empty and text(empty) or '')
   local skip = V.skipLine(list)
   window.skipLabel:setText(skip and text(skip) or '')
+end
+
+local function renderInstances()
+  if not alive(instWindow) or not inst then return end
+  local V = CampaignView
+  instWindow:setText(text(V.instanceTitle(inst)))
+  local box = instWindow.instList
+  box:destroyChildren()
+  local zone = inst.z
+  for _, r in ipairs(V.instanceRows(inst)) do
+    local row = g_ui.createWidget('CampaignInstanceRow', box)
+    row.name:setText(text(r.name))
+    row.crowd:setText(text(r.crowd))
+    row.crowd:setColor(r.colour)
+    local c = r.c
+    row.go:setEnabled(not r.here)
+    row.go:setText(r.here and tr('Here') or tr('Go'))
+    row.go.onClick = function() send('instgo', { z = zone, c = c }) end
+  end
+  instWindow.fewest.onClick = function() send('instgo', { z = zone, m = 'fewest' }) end
+  instWindow.most.onClick = function() send('instgo', { z = zone, m = 'most' }) end
+  instWindow.messageLabel:setText('')
+  instWindow:show()
+  instWindow:raise()
+  instWindow:focus()
+end
+
+function hideInstances()
+  if alive(instWindow) then instWindow:hide() end
 end
 
 function show()
@@ -86,19 +121,27 @@ local function onMessage(protocol, opcode, msg)
     if alive(window) then window.messageLabel:setText('') end
     render()
     show()
-  elseif msg.action == 'msg' and alive(window) then
+  elseif msg.action == 'inst' then
+    inst = data
+    renderInstances()
+  elseif msg.action == 'msg' then
     local t, colour = CampaignView.message(data)
     if t then
-      window.messageLabel:setText(t)
-      window.messageLabel:setColor(colour)
-      if data.ok then hide() end
+      for _, w in ipairs({ window, instWindow }) do
+        if alive(w) and w:isVisible() then
+          w.messageLabel:setText(t)
+          w.messageLabel:setColor(colour)
+        end
+      end
+      if data.ok then hide(); hideInstances() end
     end
   end
 end
 
 local function onGameEnd()
   hide()
-  list = nil
+  hideInstances()
+  list, inst = nil, nil
 end
 
 function init()
@@ -109,6 +152,13 @@ function init()
   else
     g_logger.warning('[campaign] window not loaded: ' .. tostring(ui))
   end
+  local okI, uiI = pcall(g_ui.displayUI, 'campaigninstances')
+  if okI and uiI then
+    instWindow = uiI
+    instWindow:hide()
+  else
+    g_logger.warning('[campaign] instance window not loaded: ' .. tostring(uiI))
+  end
   handlers.game = { onGameEnd = safe('end', onGameEnd) }
   connect(g_game, handlers.game)
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, safe('opcode', onMessage))
@@ -118,6 +168,7 @@ function terminate()
   if handlers.game then disconnect(g_game, handlers.game) end
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
   if alive(window) then window:destroy() end
-  window, list = nil, nil
+  if alive(instWindow) then instWindow:destroy() end
+  window, list, instWindow, inst = nil, nil, nil, nil
   handlers = {}
 end

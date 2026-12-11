@@ -342,6 +342,26 @@ do
 	local g = K.questGiver(qi, pro)
 	check(g and g.name == "Warden Ysolde" and g.pos.x == 40060 and g.city == "Acampamento de Brenmoor", "the prologue's giver: the city that serves it")
 	local st = K.questSteps(qi, pro, {kills = 5})
+	-- the guide targets (questguide.lua source "campaign")
+	do
+		local T = K.questTarget
+		local t = T(qi, pro, st[1], {x = 40050, y = 40500, z = 7})
+		check(t and t.pos.x == 40060 and t.n == "Warden Ysolde", "guide: the quest giver")
+		t = T(qi, pro, st[2], {x = 40050, y = 40500, z = 7})
+		check(t and t.pos.x == 40005 and t.pos.y == 40005, "guide: a kill zone's start from the city")
+		eq(T(qi, pro, st[2], {x = 40010, y = 40010, z = 7}), nil, "guide: nothing inside the kill zone")
+		t = T(qi, pro, st[3], {x = 40010, y = 40110, z = 7})
+		check(t and t.pos.y == 40105, "guide: the reach zone in the character's instance")
+		t = T(qi, pro, st[#st], {x = 40110, y = 40210, z = 7})
+		check(t and t.pos.x == 40135 and t.pos.y == 40215 and t.pos.z == 8, "guide: the boss in the character's instance")
+		local a1 = qi.actById.ato1
+		local s1 = K.questSteps(qi, a1, {kills = 5})
+		t = T(qi, a1, s1[1], {x = 40110, y = 40010, z = 7})
+		check(t and t.pos.x == 40145 and t.pos.y == 40030, "guide: the act gate while still in the act before")
+		t = T(qi, a1, s1[1], {x = 40150, y = 40500, z = 7})
+		check(t and t.pos.x == 40160, "guide: the giver once past the gate")
+		eq(T(qi, a1, nil, {x = 1, y = 1, z = 7}), nil, "guide: no step")
+	end
 	local kinds = {}
 	for _, x in ipairs(st) do kinds[#kinds + 1] = x.kind .. (x.zone and (":" .. x.zone.id) or "") end
 	eq(table.concat(kinds, " "), "talk kill:chamas reach:poco boss", "the prologue's steps: giver, hunt zones, the boss zone, the boss")
@@ -379,6 +399,83 @@ do
 	eq(cfg.storage.bosses, 5, "+5 act bosses")
 	eq(cfg.storage.step, 6, "+6 quest step")
 	eq(cfg.storage.kills, 7, "+7 quest kills")
+end
+
+-- ---------------------------------------------------------------- instances
+do
+	local icfg = cfg.instances
+	check(icfg and icfg.enabled and icfg.openShare > 0 and icfg.openShare <= 1 and icfg.closeAfterSec >= 60,
+		"instances config")
+	local L = K.layer(idx, "prologo")
+	eq(#L.copies, 3, "the prologue has three instances")
+	eq(L.cap, 2, "an instance holds the copy cap")
+	eq(#L.byCopy[1], 2, "an instance is every zone of the act")
+	eq(K.layer(idx, "nope"), nil, "no layer of an unknown act")
+	local st = K.newInstances(L)
+	check(st.open[0] and not st.open[1], "only the first instance is open at the start")
+	-- counts over the whole act: one player in chamas copy 0, one in poco copy 0
+	local lc = K.layerCounts(idx, "prologo", {{x = 40005, y = 40005, z = 7, id = 1}, {x = 40105, y = 40005, z = 7, id = 2},
+		{x = 40105, y = 40105, z = 7, id = 3}})
+	eq(lc[0], 2, "two players in instance 1 over its two zones")
+	eq(lc[1], 1, "one in instance 2")
+	-- crowded: the next opens
+	local op, cl = K.instanceTick(L, st, {[0] = 2}, 1000, icfg)
+	eq(op[1], 1, "instance 2 opens when the open one is near its cap")
+	eq(#cl, 0, "nothing closes while one opens")
+	op = K.instanceTick(L, st, {[0] = 2, [1] = 0}, 1001, icfg)
+	eq(#op, 0, "no third while the second has room")
+	-- the second stays empty: it closes after closeAfterSec
+	op, cl = K.instanceTick(L, st, {[0] = 1}, 1000 + icfg.closeAfterSec - 1, icfg)
+	eq(#cl, 0, "an empty instance waits")
+	op, cl = K.instanceTick(L, st, {[0] = 1}, 1000 + icfg.closeAfterSec, icfg)
+	eq(cl[1], 1, "an empty instance closes after closeAfterSec")
+	check(not st.open[1], "closed")
+	-- a player keeps it open
+	K.instanceTick(L, st, {[0] = 2}, 5000, icfg)
+	check(st.open[1], "opened again")
+	K.instanceTick(L, st, {[0] = 2, [1] = 1}, 5000 + icfg.closeAfterSec * 2, icfg)
+	check(st.open[1], "a player keeps it open")
+	-- the first never closes
+	local s2 = K.newInstances(L)
+	K.instanceTick(L, s2, {}, 99999, icfg)
+	check(s2.open[0], "the first instance never closes")
+	eq(K.openNext(L, s2, 1), 1, "an entry opens the lowest closed instance")
+	-- closed instances: no copy choice there, no spawn there
+	local s3 = K.newInstances(L)
+	eq(K.chooseCopy(poco, {[0] = 1}, {}, s3.open).copy, 0, "only the open instance")
+	eq(K.chooseCopy(poco, {[0] = 2}, {2}, s3.open), nil, "the open one full and the party's closed: none")
+	check(K.inClosed(idx, {prologo = s3}, {x = 40105, y = 40105, z = 7}), "a tile of a closed instance")
+	check(not K.inClosed(idx, {prologo = s3}, {x = 40105, y = 40005, z = 7}), "a tile of the open one")
+	check(not K.inClosed(idx, {}, {x = 40105, y = 40105, z = 7}), "no state: never closed")
+	-- the picker
+	s3.open[1], s3.open[2] = true, true
+	local rows = K.instanceRows(L, s3, {[0] = 2, [1] = 1}, 0, icfg)
+	eq(#rows, 3, "a row an open instance")
+	eq(rows[1].lv, "high", "full is high")
+	eq(rows[2].lv, "medium", "half is medium")
+	eq(rows[3].lv, "low", "empty is low")
+	eq(rows[1].here, true, "the current instance is marked")
+	eq(K.crowd(5, 50, icfg), "low", "5 of 50 low")
+	eq(K.crowd(30, 50, icfg), "medium", "30 of 50 medium")
+	eq(K.crowd(45, 50, icfg), "high", "45 of 50 high")
+	eq(K.pickInstance(L, s3, {[0] = 2, [1] = 1}, "fewest", 0), 2, "fewest players")
+	eq(K.pickInstance(L, s3, {[0] = 1, [1] = 1, [2] = 0}, "most", 2), 0, "most players with room, ties: the lower")
+	eq(K.pickInstance(L, s3, {[0] = 2, [1] = 1}, "most", 2), 1, "most players passes a full one")
+	local c, why = K.pickInstance(L, s3, {}, 0, 0)
+	eq(why, "same", "the current instance is refused")
+	s3.open[2] = nil
+	c, why = K.pickInstance(L, s3, {}, 2, 0)
+	eq(why, "closed", "a closed instance is refused")
+	c, why = K.pickInstance(L, s3, {[1] = 2}, 1, 0)
+	eq(why, "full", "a full instance is refused")
+	c, why = K.pickInstance(L, s3, {[1] = 2}, "fewest", 0)
+	eq(why, "full", "no open instance with room")
+	local to = K.shift(poco, {x = 40110, y = 40012, z = 8}, 0, 2)
+	check(to.x == 40110 and to.y == 40212 and to.z == 8, "the step keeps the relative position")
+	eq(K.shift(poco, {x = 1, y = 1, z = 7}, 0, 9), nil, "no shift to an unknown instance")
+	for _, k in ipairs({"instGo", "instSame", "instFull", "instClosed", "instWhere", "instOpened"}) do
+		check(cfg.messages[k] ~= nil, "instance message " .. k)
+	end
 end
 
 -- ---------------------------------------------------------------- staff report

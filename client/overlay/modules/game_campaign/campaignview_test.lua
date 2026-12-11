@@ -61,5 +61,23 @@ eq(#text, 160, 'message cut')
 eq(colour, V.COLOR_ERROR, 'error colour')
 eq(V.message('x'), nil, 'no message')
 
+-- the instance picker
+local inst = { z = 'poco', n = 'Poço de Brenmoor', rows = {
+  { c = 0, n = 45, cap = 50, lv = 'high', here = true }, { c = 1, n = 20, cap = 50, lv = 'medium' },
+  { c = 2, n = 0, cap = 50, lv = 'low' }, 'junk', { lv = 'low' }, { c = 3, n = 1, cap = 50, lv = 'odd' } } }
+eq(P(V.instanceTitle(inst)), 'Instances of Poço de Brenmoor', 'instance title')
+eq(P(V.instanceTitle(nil)), 'Instances', 'instance title of nothing')
+local ir = V.instanceRows(inst)
+eq(#ir, 4, 'a row an open instance, junk dropped')
+eq(P(ir[1].name), 'Instance 1', 'instance numbers from 1')
+eq(P(ir[1].crowd), 'Many players (45 of 50)', 'crowd text')
+eq(ir[1].here, true, 'the current instance')
+eq(ir[1].colour, V.COLOR_HIGH, 'high colour')
+eq(ir[2].colour, V.COLOR_MEDIUM, 'medium colour')
+eq(P(ir[3].crowd), 'Few players (0 of 50)', 'low text')
+eq(ir[3].colour, V.COLOR_LOW, 'low colour')
+eq(ir[4].colour, V.COLOR_HIGH, 'an unknown crowd shows as high')
+eq(#V.instanceRows(nil), 0, 'no rows of nothing')
+
 print(string.format('campaignview_test: %d checks, %d failures', checks, failures))
 if failures > 0 then os.exit(1) end

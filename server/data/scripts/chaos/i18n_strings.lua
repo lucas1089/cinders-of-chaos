@@ -10289,6 +10289,12 @@ return {
 		["Quest: reach %s."] = "Missão: chegue a %s.",
 		["Quest: defeat %s."] = "Missão: derrote %s.",
 		["%s is defeated. Finish the act's quest to open the way."] = "%s foi derrotado. Termine a missão do ato para abrir o caminho.",
+		["You move to instance %d of %s."] = "Você passa para a instância %d de %s.",
+		["You are already in that instance."] = "Você já está nessa instância.",
+		["That instance is full. Pick another."] = "Essa instância está cheia. Escolha outra.",
+		["That instance has closed. Pick another."] = "Essa instância fechou. Escolha outra.",
+		["Stand at a zone's entrance or a city waypoint to change instance."] = "Fique na entrada de uma zona ou num ponto de viagem da cidade para trocar de instância.",
+		["Instance %d of %s opened."] = "A instância %d de %s abriu.",
 		["Every copy of %s is full (%d players each). Try again in a moment."] =
 			"Todas as cópias de %s estão cheias (%d jogadores cada). Tente de novo em instantes.",
 		["You enter %s (copy %d of %d)."] = "Você entra em %s (cópia %d de %d).",

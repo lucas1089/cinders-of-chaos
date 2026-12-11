@@ -67,6 +67,10 @@
       "maximum": 2000000000,
       "description": "the same seed gives the same tiles (default: from the id)"
     },
+    "roof": {
+      "type": "boolean",
+      "description": "a dungeon floor at ground level or above gets a flat roof on the floor over it (default true, so a held plan keeps its tiles); false leaves it open to the sky (the campaign zones, new map phase 2: a roof of thousands of tiles hid the floors above ground)"
+    },
     "repair_reach": {
       "type": "boolean",
       "description": "join walkable pockets cut off from the main region to it by the shortest carved link instead of closing them with rock (O738, server/README.md \"Area planner candidates and reach repair (O738)\"); default false, so a held plan keeps its tiles"

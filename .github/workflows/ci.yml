@@ -2646,6 +2646,8 @@ jobs:
           python3 -I server/tools/area_plan_water_test.py   # rivers, lakes, bridges and fords (O739): plan rules, the river example, chokepoints
           python3 -I server/tools/area_plan_buildings2_test.py   # buildings phase 2 (O740): floors above, ruins, camps, cellars, the ruined hamlet example
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
+          python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops
+          python3 -I server/tools/campaign_audit.py server/tools/areaplan/world/examples/campaign_world.json --check --quiet   # every zone of the campaign example passes the map audits (O968, about 3 min)
           python3 -I server/tools/install_world_test.py   # install a generated world in place of the base map (O963): checks, audits, copy, config, marker, backups, revert, install_all step world and the skipped base map steps; the campaign data of O965 (data/lib/chaos_campaign.lua)
           python3 -I mapeditor/tools/world_form_test.py   # the map editor's New world specs (O856, worldgen_core_test.cpp vectors) taken by the generator; the small form builds clean
           python3 -I mapeditor/tools/pack_worldgen_test.py   # the generator files the editor package ships (O856): a world built from the pack alone, the runtime unpack and pins

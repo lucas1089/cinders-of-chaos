@@ -84,3 +84,33 @@ function V.message(data)
   if type(data) ~= 'table' or type(data.text) ~= 'string' then return nil end
   return data.text:sub(1, 160), data.ok and V.COLOR_OK or V.COLOR_ERROR
 end
+
+-- the instance picker (phase 2): inst = {z, n, rows = {{c, n, cap, lv, here}}} -> title text and rows
+--   {c, name = text, crowd = text, colour, here}; c is the copy number (instance c + 1 on screen)
+V.CROWD = { low = 'low', medium = 'medium', high = 'high' }
+V.CROWD_TEXT = { low = 'Few players', medium = 'Some players', high = 'Many players' }
+V.COLOR_LOW = kit('success', '#5fb35a')
+V.COLOR_MEDIUM = kit('accent', '#ec8233')
+V.COLOR_HIGH = kit('danger.text', '#f07a66')
+V.MAX_INSTANCES = 16
+
+function V.instanceTitle(inst)
+  local name = type(inst) == 'table' and str(inst.n) or nil
+  if name then return { 'Instances of %s', name } end
+  return { 'Instances' }
+end
+
+function V.instanceRows(inst)
+  local out = {}
+  local rows = type(inst) == 'table' and type(inst.rows) == 'table' and inst.rows or {}
+  for _, r in ipairs(rows) do
+    if #out >= V.MAX_INSTANCES then break end
+    if type(r) == 'table' and tonumber(r.c) then
+      local lv = V.CROWD[r.lv] or 'high'
+      local colour = lv == 'low' and V.COLOR_LOW or lv == 'medium' and V.COLOR_MEDIUM or V.COLOR_HIGH
+      out[#out + 1] = { c = int(r.c), name = { 'Instance %d', int(r.c) + 1 },
+        crowd = { '%s (%d of %d)', V.CROWD_TEXT[lv], int(r.n), int(r.cap) }, colour = colour, here = r.here == true }
+    end
+  end
+  return out
+end

@@ -273,8 +273,8 @@
                   195
                 ],
                 "biome": [
-                  "sky_isle",
-                  "sky_ruin"
+                  "sky_ruin",
+                  "sky_isle"
                 ],
                 "size": [
                   100,
@@ -332,8 +332,8 @@
                   260
                 ],
                 "biome": [
-                  "sky_heaven",
-                  "sky_ruin"
+                  "sky_ruin",
+                  "sky_heaven"
                 ],
                 "size": [
                   180,
@@ -349,8 +349,8 @@
                   285
                 ],
                 "biome": [
-                  "sky_heaven_hall",
-                  "sky_hall"
+                  "sky_hall",
+                  "sky_heaven_hall"
                 ],
                 "size": [
                   140,

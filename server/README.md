@@ -982,7 +982,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7107000 - 7108099 | spell ranks (`spell_ranks_config.lua` `storage`, `Chaos.storage.spellRanks`, O686): +0 .. +499 the packed state of the spell with that id (bits 0-4 rank, 5-6 Form I, 7-8 Form II, 9 awakened), +500 version of the block, +501 awakened spells held, +502 Form changes, +503 reserved (the launch grant was removed), +504 time of the last Form pick, +505 its spell id x 10 + tier (the free change window, phase 4), +510 .. +512 Seals (phase 7), +520 .. +529 awakened ids by slot, +600 .. +1099 SP in 1/10000 SP of the spell with that id |
 | 7101000 - 7101004 | ascension quest (`ascension_quest_config.lua`) |
 | 7101010 - 7101019 | Sendas Errantes / Wandering Paths (`wandering_paths_config.lua` `storage`, `Chaos.storage.wanderingPaths`, O964): +0 the active path's end (os.time, 0 none), +1 the offer's seed, +2 the offer's end, +3 the level it was rolled at, +4 the gold options bought (bits), +5 rerolls bought, +6 1 once the offer was entered, +7 paths walked; +8..+9 free |
-| 7101030 - 7101039 | campaign (O965, `campaign_config.lua` `storage`, `Chaos.storage.campaign`): +0 acts done (a bit per act, the act's boss killed), +1..+3 waypoints unlocked (30 bits a key, one per zone, 90 zones), +4 campaign finished (the last act's boss: the account skip); +5..9 free |
+| 7101030 - 7101039 | campaign (O965, `campaign_config.lua` `storage`, `Chaos.storage.campaign`): +0 acts done (a bit per act: the act's quest done, O968, or its boss killed with quests off), +1..+3 waypoints unlocked (30 bits a key, one per zone, 90 zones), +4 campaign finished (the last act done: the account skip); act quests (O968): +5 act bosses killed, +6 the current act's step, +7 its kills; +8..9 free |
 | 7101040 - 7101069 | line spell quests (`Chaos.storage.spellQuest`, `spellquest_core.lua` `keys(n)`; 10 per quest n = 1..3): +0 step (0 none, 1 hunt, 2 trial open, 3 done), +1 kills, +2 fragments, +3 pity, +4 trial attempts, +5 trial cooldown, +6 done time, +7 lines done (a bit per line), +8 and +9 free |
 | 7101070 - 7101079 | the welcome path (`welcomepath_config.lua` `storage`, `Chaos.storage.welcomePath`, O370): +0 state (-1 never seen, 0 on the path, 1 finished, 2 skipped, 3 quiet), +1 current step, +2 kills of the kill step, +3 flags (bit 1: Next Goals opened); +4..9 free. level milestones below |
 | 7101080 - 7101089 | level milestones (`milestones_config.lua` `storage`, O378): +0 the highest milestone level whose Milestone Cache was given or skipped (-1 = not seen yet; the first login sets the baseline); +1..9 free. 7101090 - 7101099 stays free |
@@ -44095,6 +44095,81 @@ files. The names are the campaign data's, so `world_campaign.py` spawns each in 
   120-180 s with the factor, Caelith's phases through G.update, the engine file on a mock); `tests/boss_mechanics_test.lua` runs every
   profile (fairness bot, balance); `tests/i18n_test.lua` (pt-BR of every warning); `tools/boss_length_model_test.py`;
   `tools/world_gen_test.py` (the small campaign spawns the Carniçal and Caelith, the full example misses no boss).
+
+## Campaign phase 2: NPCs, act quests, polish and audit (O968) (`tools/world_campaign.py`, `tools/campaign_audit.py`, `campaign.lua`)
+
+New map phase 2 (owner approved the plan 2026-12-11). The campaign world of O962 as data a beta can play: every city has its NPCs, every act is a chapter of the Oath, every zone passes the map audits.
+
+**City NPCs.** `world_campaign.py` `place_city_npcs`:
+- Generated NPC files (the O860 machinery of `world_gen.py`): a priest at each temple, a banker in each depot, a shopkeeper in each shop (general goods and potions in turn; potion prices from `apothecary_config.lua`, so no gold loop).
+- Our own NPC files on the plaza of each city, as spots of the campaign data (`npcs`, kind and NPC name): Veyra the Apothecary, Mordecai Ashwager (the Gambler), the Loot Buyer, the Material Broker, Warden Ysolde (the act quest giver) and, in Ostenvale, the Pathwarden (Sendas Errantes, O964).
+- `campaign.lua` places our own NPCs 9 s after startup (after the per-temple placements), skipping a spot where an NPC of the same name already stands within 40 tiles (`campaign_config.lua` `npcs`).
+- Travel stays the temple portals: no boat or carpet NPC.
+
+**Act quests.** Every act is a chapter of the Oath (`mainquest_config.lua` `chapters`, by the act's place: prologue Cinder-Born, act I the Forge, act II the Many, act III Ascension, act IV the Deep, act V Ruin, act VI the Unsworn Warden; acts after the seventh take Beyond the Oath).
+- Steps from the data alone (`campaign_core.lua` `K.questSteps`): speak with the act's quest giver (stand within 3 tiles of Warden Ysolde in the city that serves the act), slay 30 monsters in each hunt zone of the act but the last, reach the last zone (its waypoint), defeat the act boss.
+- The boss kill sets the act's boss bit (storage +5); the act bit (the gate after it) is set when the last step is done. A boss killed before its step counts when the quest reaches it.
+- Storage 7101030 block: +5 act bosses killed, +6 the current act's step, +7 the kills of its kill step.
+- The watch (2 s) looks at every quest; a kill event counts the kill step; a login says the current step. Lines in pt-BR and English.
+- On a campaign map the old main quest rests (`mainquest_config.lua` `campaign.replaced`, `mainquest.lua` `W.replaced`): no start, no step, no kill credit. The live map keeps it until the wipe.
+- `campaign_config.lua` `quests.enabled = false` returns to O965: the boss kill opens the gate.
+- No reward of its own: the gold faucets stay as they are.
+
+**Zone polish.** In `build_campaign`, per zone:
+- Outdoor hunt zones a third of the box (at most 44 tiles); a box they do not fit, and every hall, crypt or vault, takes the quarter of O962.
+- No flat roof over the halls, crypts and vaults (new plan field `roof`, default true; the campaign sets false).
+- Dense decoration in swamp, lava, sky and hell biomes.
+- Monsters inside the band first, none at twice the level of the zone before (`world_gen.pick_monsters` `in_band`, `ceiling`).
+- A zone under 3.2 monsters a 100 walkable tiles grows its packs toward 3.9, at most three passes.
+- The look pass takes off hung pieces whose wall run is cut and blocks alone on the floor.
+- An act boss's room is at least 20 x 20 (on floor 1 when a deep side room cannot hold it) and gets a ring of eight pillars and four fires, candles at the pillars' feet.
+- The sky zones burn: fires on open ground, one a 110 walkable tiles. The Céu city and zones take the ruined heaven first.
+- Large cities: districts of 130 x 130, streets 3 wide from the plaza.
+
+**Terrain.** The land of a continent is a coast 5-11 tiles round its areas: the ground of the nearest outdoor area's own floor with 9% of its decoration, then 4 tiles of water (Terra) or lava (Inferno), then the void. Céu's islands float in the void. A dungeon zone keeps 2 tiles of earth behind its walls on the surface.
+
+**Beds.** Placed only with `--items-xml` of the base server (`world_gen.py`): our tables know no engine bed. Generate the world for the VPS with the base server's `data/items/items.xml`.
+
+**Audit.** `python3 -I server/tools/campaign_audit.py SPEC.json [--check] [--json FILE]` builds the world (nothing written) and prints one row per zone: act, level band, biome, size, floors, walkable tiles, monsters and spawn blocks a copy, copies, players at once, density, sweep seconds, the step from the zone before, the worst one hit. Checks: QA, reach, map tile audit, look codes HANGING_CUT and LONE_PROP, hunt density and size (`audit_hunts.py`), the step (`audit_hunt_transitions.py`), one hit (`onehit_model.py` at the zone's lowest level), 400 players at once in the prologue and act I, spawn blocks a copy, the act boss arena. CI runs the full example with `--check`; `campaign_audit_test.py` runs the small test world (its known failures named) and the pieces.
+
+**Audit of the example (seed of the spec, pair 116, 2026-12-11).** 21 zones, no failure. Monsters and spawn blocks are a copy; players at once are every instance that can open.
+
+| zone | act | levels | biome | walkable | monsters | spawn blocks | instances | players | a 100 tiles | sweep | worst hit |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| brenmoor_em_chamas | prologo | 1-5 | forest | 3050 | 116 | 60 | 8 | 400 | 3.8 | 160s | 3% |
+| estrada_das_cinzas | prologo | 5-10 | forest | 1351 | 54 | 27 | 8 | 400 | 4.0 | 71s | 3% |
+| poco_de_brenmoor | prologo | 10-15 | cave | 2321 | 77 | 41 | 8 | 400 | 3.3 | 122s | 3% |
+| campos_de_varn | ato1 | 15-35 | swamp_bog | 3771 | 166 | 86 | 8 | 400 | 4.4 | 179s | 14% |
+| vilas_dizimadas | ato1 | 35-55 | forest | 4184 | 170 | 88 | 8 | 400 | 4.1 | 178s | 60% |
+| fortaleza_do_dizimo | ato1 | 55-80 | vault | 7094 | 278 | 144 | 8 | 400 | 3.9 | 275s | 42% |
+| suburbios_de_ostenvale | ato2 | 80-110 | forest | 5476 | 190 | 98 | 4 | 200 | 3.5 | 185s | 60% |
+| catacumbas_da_brasa_negra | ato2 | 110-140 | crypt | 5457 | 214 | 108 | 4 | 200 | 3.9 | 171s | 60% |
+| catedral_de_ostenvale | ato2 | 140-180 | hall | 7963 | 310 | 158 | 4 | 200 | 3.9 | 219s | 60% |
+| escadaria_partida | ato3 | 180-195 | sky_ruin | 2621 | 88 | 44 | 2 | 100 | 3.4 | 69s | 60% |
+| jardins_do_firmamento | ato3 | 195-220 | sky_ruin | 5451 | 190 | 98 | 2 | 100 | 3.5 | 136s | 48% |
+| casas_dos_servos | ato3 | 220-240 | sky_ruin | 5396 | 213 | 109 | 2 | 100 | 4.0 | 128s | 36% |
+| muralhas_da_cidadela | ato4 | 240-260 | sky_ruin | 4568 | 166 | 86 | 2 | 100 | 3.6 | 108s | 38% |
+| saloes_do_coro | ato4 | 260-285 | sky_hall | 7808 | 308 | 157 | 2 | 100 | 3.9 | 176s | 30% |
+| salao_do_coro | ato4 | 285-300 | sky_hall | 3012 | 119 | 62 | 2 | 100 | 4.0 | 64s | 34% |
+| a_ferida | ato5 | 300-320 | hell_pit | 2875 | 104 | 52 | 2 | 100 | 3.6 | 61s | 51% |
+| rios_de_lava | ato5 | 320-345 | lava_field | 5491 | 190 | 98 | 2 | 100 | 3.5 | 117s | 31% |
+| fundo_das_fornalhas | ato5 | 345-365 | lava_field_cave | 5806 | 236 | 122 | 2 | 100 | 4.1 | 123s | 30% |
+| lago_de_fogo | ato6 | 365-380 | lava_field | 4679 | 166 | 86 | 1 | 50 | 3.5 | 94s | 35% |
+| catedral_invertida | ato6 | 380-395 | hell_hall | 7983 | 314 | 158 | 1 | 50 | 3.9 | 160s | 36% |
+| trono_sem_rosto | ato6 | 395-400 | hell_hall | 3157 | 122 | 62 | 1 | 50 | 3.9 | 63s | 34% |
+
+**Instances.** The copies of an act are instances that open and close by demand (owner 2026-12-11). One instance is every zone of the act with the foot links inside it, moved by one offset, so a step to another instance keeps the relative position.
+- Instance 1 is always open. The next opens when every open one holds 80% of its cap (the players a copy is made for: 50, a spawn block per 2 players at launch). An entry that finds every open one full opens the next at once.
+- An open instance but the first that stays empty 10 minutes closes; its monsters are cleared. A closed instance spawns nothing (`onSpawn` refuses).
+- Rules: `campaign_core.lua` `K.layer`, `K.layerCounts`, `K.instanceTick`, `K.openNext`, `K.instanceRows`, `K.pickInstance`, `K.shift`, `K.inClosed`; numbers: `campaign_config.lua` `instances`.
+- The picker (client `game_campaign`, `campaigninstances.otui`): every open instance with its crowd (few, some or many players, and the count), Go a row, "Fewest players" and "Most players". The server offers it on the first step into a zone's entrance while more than one instance is open; the waypoint window has an Instances button a zone. Opcode 131 `inst {z}` and `instgo {z, c}` or `{z, m}`. Refused in a fight and away from an entrance or a city waypoint stone.
+- The 400-player rule and the audit count the capacity of every instance that can open.
+
+**Guide.** The open step of the act quest is a target of the quest guide wisp (O890; `questguide_config.lua` order `campaign` first, `campaign.lua` `X.guideTarget`, `campaign_core.lua` `K.questTarget`): the quest giver, the act gate while the character still stands in the act before, the start of a kill or reach zone, the act boss. Every place follows the character's instance.
+
+**Tests.** `campaign_test.lua`, `campaign_engine_test.lua`, `mainquest_test.lua` in the server loop; `world_gen_test.py` section 8 (NPCs, polish); `campaign_audit_test.py`; `install_world_test.py` (the NPC spots in `chaos_campaign.lua`).
+
+**Not done.** No render of the polished world in this change. Céu's own borders between some heaven grounds, mountains on the land and a hand-shaped Ostenvale are left for an art pass. No bot covers the quests yet.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
