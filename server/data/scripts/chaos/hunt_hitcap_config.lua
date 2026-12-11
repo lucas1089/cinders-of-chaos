@@ -8,11 +8,11 @@
 -- smallest share wins. A hit is only cut, never raised.
 --
 -- Who is a common hunt monster (hunt_hitcap_core.lua K.share): a monster the pack layer paces (pace.lua: natural map spawns,
--- generated areas and dungeons, base dungeon monsters and their ambush copies), or a summon of one, of a rank in `ranks`.
--- Never: a boss (the pace layer never paces one, and the boss tier is checked again), the elite ranks (rare, legendary,
--- nemesis: monster_defence_config.lua eliteRanks), a rift guardian or any monster of the instanced modes (rifts, Descent,
--- tower, invasions, arena, battleground, raid, world and guild bosses, Ascended Omens, pinnacle: never paced), a player or a
--- player's summon (PvP).
+-- generated areas and dungeons, base dungeon monsters and their ambush copies), or a summon of one, of a rank in `ranks`
+-- (share) or in `eliteRanks` (eliteShare, O970). Never: a boss (the pace layer never paces one, and the boss tier is checked
+-- again), the Nemesis (its own source, nemesis_config.lua hitCap), a rift guardian or any monster of the instanced modes
+-- (rifts, Descent, tower, invasions, arena, battleground, raid, world and guild bosses, Ascended Omens, pinnacle: never
+-- paced), a player or a player's summon (PvP).
 return {
 	-- false: no hunt cap (the other sources stay)
 	enabled = true,
@@ -22,6 +22,13 @@ return {
 	share = 0.60,
 	-- the monster ranks the cap covers (monster_tiers.lua ChaosTiers; a monster without a tier is "normal")
 	ranks = {normal = true, magic = true},
+	-- O970: the elite ranks of a paced hunt monster take at most eliteShare of the pool. Live tester run 2026-12-11: a rare or
+	-- legendary Slagborer Queen (rank x1.50 / x1.70, Brutal x1.4, Berserker x1.5 below half health) hit a level 994 Mystic
+	-- for up to 3.6 x a normal queen's biggest roll, 74-86% of 4,710 health, and nothing cut it. 0.70: the model's rule
+	-- (onehit_balance_config.lua `limit`) now holds for every hunt rank, and an elite still hits harder than the 0.60 of a
+	-- normal or magic one, so two elite hits kill where two common ones do not. The Nemesis is not here: its own source
+	eliteRanks = {rare = true, legendary = true},
+	eliteShare = 0.70,
 	-- O831 needs the cap events on every player, not only inside a rift: hunt_hitcap.lua calls ChaosRift.capLast at the login
 	-- and again `relogMs` later (after every login event that registers a health event of its own)
 	relogMs = 1000

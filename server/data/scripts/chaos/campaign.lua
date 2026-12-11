@@ -14,8 +14,11 @@
 --             copy of the party or the least full one with room, to its start; waypoint stone: the window opens
 --   watch     every watchMs the online players inside a zone's start area unlock its waypoint
 --   death     a zone boss (by name, a death event on every spawned monster of a boss name) that dies inside a copy marks
---             the act for the damage map's players and their party members in the copy's boss room; the last act's boss
---             also marks the campaign finished (the account skip)
+--             the act (with quests on: the act boss bit) for the damage map's players and their party members in the
+--             copy's boss room; the last act done also marks the campaign finished (the account skip)
+--   quests   (phase 2) every act is a chapter of the Oath: speak with the city's quest giver, slay monsters in each hunt
+--             zone, reach the last zone, defeat the act boss (the boss kill sets the boss bit, storage +5); the act bit
+--             is set when the quest is done. The watch looks at each quest; a kill event counts the kill step
 --   /campanha staff: players in every copy of every zone
 --
 -- Protocol (JSON {action, data}):
@@ -168,6 +171,142 @@ function X.unlock(player, zone)
 	return true
 end
 
+-- ---------------------------------------------------------------- act quests (phase 2)
+local Q = cfg.quests or {}
+X.steps = {} -- act id -> the act's quest steps (K.questSteps)
+
+function X.questsOn()
+	return X.active() and Q.enabled and true or false
+end
+
+local function chapters()
+	if X.chapters == nil then
+		local ok, mq = pcall(dofile, "data/scripts/chaos/mainquest_config.lua")
+		X.chapters = {}
+		for _, ch in ipairs(ok and type(mq) == "table" and mq.chapters or {}) do
+			X.chapters[ch.key] = ch
+		end
+	end
+	return X.chapters
+end
+
+local function stepsOf(act)
+	X.steps[act.id] = X.steps[act.id] or K.questSteps(X.idx, act, Q)
+	return X.steps[act.id]
+end
+
+local function sayStep(player, step, kills)
+	local key, args = K.questLine(step, kills)
+	return say(player, true, M[key], (table.unpack or unpack)(args))
+end
+
+local function sayChapter(player, act)
+	local ch = chapters()[K.chapterOf(Q, act) or ""]
+	if not ch then
+		return nil
+	end
+	local pt = Chaos.lang and Chaos.lang(player) == "pt-BR"
+	local function T(t)
+		return type(t) == "table" and (pt and t.pt or t.en) or tostring(t or "")
+	end
+	return say(player, true, M.qChapter, ch.n or act.index, T(ch.name), T(ch.intro))
+end
+
+-- the act done: its bit (the gate after it), the campaign finished after the last act
+function X.completeAct(player, act)
+	local mask = actMask(player)
+	if not K.hasBit(mask, act.index - 1) then
+		player:setStorageValue(ST.base + ST.acts, K.setBit(mask, act.index - 1))
+		say(player, true, M.actDone, X.idx.actBoss[act.id] or act.name)
+	end
+	if act == X.idx.lastAct and storage(player, ST.finished) < 1 then
+		player:setStorageValue(ST.base + ST.finished, 1)
+		X.accounts[player:getAccountId()] = {done = true, at = os.time()}
+		say(player, true, M.finished)
+	end
+end
+
+-- one look at a character's quest: done steps move on, the act completes after its last step. announce: say the step
+function X.questTick(player, announce)
+	if not X.questsOn() then
+		return nil
+	end
+	local act = K.currentAct(X.idx, actMask(player))
+	if not act then
+		return nil
+	end
+	local steps = stepsOf(act)
+	local here = player:getPosition()
+	local r = Q.talkRange or 3
+	local probe = {
+		near = function(p)
+			return p and here.z == p.z and math.abs(here.x - p.x) <= r and math.abs(here.y - p.y) <= r
+		end,
+		unlocked = isUnlocked(player)
+	}
+	local before = storage(player, ST.step)
+	local state = {step = before, kills = storage(player, ST.kills), bosses = storage(player, ST.bosses)}
+	if before < 1 then
+		sayChapter(player, act)
+		announce = true
+	end
+	local i, done, finished, kills = K.questAdvance(act, steps, state, probe)
+	if finished then
+		player:setStorageValue(ST.base + ST.step, 0)
+		player:setStorageValue(ST.base + ST.kills, 0)
+		X.completeAct(player, act)
+		return X.questTick(player, true)
+	end
+	if i ~= before then
+		player:setStorageValue(ST.base + ST.step, i)
+	end
+	if #done > 0 then
+		player:setStorageValue(ST.base + ST.kills, kills)
+	end
+	if announce or #done > 0 then
+		sayStep(player, steps[i], kills)
+	end
+	return {act = act, step = i, kills = kills}
+end
+
+-- the quest guide target of the character's open act quest step (questguide.lua source "campaign"); nil off a
+-- campaign map, with quests off, or once every act is done
+function X.guideTarget(player)
+	if not X.active() or not X.questsOn() then
+		return nil
+	end
+	local act = K.currentAct(X.idx, actMask(player))
+	if not act then
+		return nil
+	end
+	local steps = stepsOf(act)
+	local i = math.max(1, storage(player, ST.step))
+	return K.questTarget(X.idx, act, steps[i], player:getPosition())
+end
+
+-- a monster killed inside a copy of the current kill step's zone counts
+function X.onKill(player, target)
+	if not X.questsOn() or not target or not target:isMonster() or target:getMaster() then
+		return false
+	end
+	local act = K.currentAct(X.idx, actMask(player))
+	if not act then
+		return false
+	end
+	local step = stepsOf(act)[math.max(1, storage(player, ST.step))]
+	if not K.killCounts(X.idx, step, target:getPosition()) then
+		return false
+	end
+	local kills = storage(player, ST.kills) + 1
+	player:setStorageValue(ST.base + ST.kills, kills)
+	if kills >= step.count then
+		X.questTick(player)
+	elseif kills % (Q.killNote or 10) == 0 then
+		sayStep(player, step, kills)
+	end
+	return true
+end
+
 -- ---------------------------------------------------------------- copies
 local function positions()
 	local out = {}
@@ -214,7 +353,12 @@ function X.enter(player, zone, back)
 		return refuse(M.sealed, boss or "?")
 	end
 	local leader, members = partyOf(player)
-	local cp = K.chooseCopy(zone, K.counts(zone, positions(), player:getId()), K.partyPrefer(zone, leader, members))
+	local counts, prefer = K.counts(zone, positions(), player:getId()), K.partyPrefer(zone, leader, members)
+	local st = X.instState(zone.act)
+	local cp = K.chooseCopy(zone, counts, prefer, st and st.open)
+	if not cp and st and K.openNext(X.layers[zone.act], st, os.time()) then
+		cp = K.chooseCopy(zone, counts, prefer, st.open)
+	end
 	if not cp then
 		return refuse(M.full, zone.name, zone.copies[1].cap)
 	end
@@ -226,15 +370,133 @@ function X.enter(player, zone, back)
 	return true, line, cp
 end
 
+local function msg(player, ok, text, ...)
+	send(player, "msg", {ok = ok and true or false, text = Chaos.t(player, text, ...)})
+end
+
+-- ---------------------------------------------------------------- instances
+-- the state of an act's instances (nil while instances are off); built on first use from the data
+X.inst = X.inst or {}
+X.layers = X.layers or {}
+function X.instState(actId)
+	if not (cfg.instances and cfg.instances.enabled) then
+		return nil
+	end
+	local layer = X.layers[actId]
+	if not layer then
+		layer = K.layer(X.idx, actId)
+		if not layer then
+			return nil
+		end
+		X.layers[actId] = layer
+	end
+	X.inst[actId] = X.inst[actId] or K.newInstances(layer)
+	return X.inst[actId]
+end
+
+-- every monster of a closed instance goes (players never stand in one: it closes empty)
+local function clearInstance(actId, copy)
+	for _, cp in ipairs(X.layers[actId].byCopy[copy] or {}) do
+		local b = cp.box
+		local cx, cy = math.floor((b[1] + b[3]) / 2), math.floor((b[2] + b[4]) / 2)
+		local rx, ry = math.ceil((b[3] - b[1]) / 2) + 1, math.ceil((b[4] - b[2]) / 2) + 1
+		for _, z in ipairs({cp.start.z - 1, cp.start.z, cp.start.z + 1}) do
+			local ok, specs = pcall(Game.getSpectators, Position(cx, cy, z), false, false, rx, rx, ry, ry)
+			for _, c in ipairs(ok and specs or {}) do
+				if c:isMonster() and K.copyAt(X.idx, c:getPosition()) == cp then
+					c:remove()
+				end
+			end
+		end
+	end
+end
+
+function X.instancesTick()
+	local pos, now = positions(), os.time()
+	for _, act in ipairs(X.idx.acts) do
+		local st = X.instState(act.id)
+		if st then
+			local opened, closed = K.instanceTick(X.layers[act.id], st, K.layerCounts(X.idx, act.id, pos), now, cfg.instances)
+			for _, c in ipairs(closed) do
+				clearInstance(act.id, c)
+			end
+			if #opened > 0 then
+				print(string.format("[campaign] %s: instance %d opened", act.id, opened[1] + 1))
+			end
+		end
+	end
+end
+
+-- where a player may pick an instance: the start area of a zone (-> zone, copy) or a city waypoint stone (-> nil, nil,
+-- true); false when neither
+local function pickerSpot(player)
+	local zone, cp = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
+	if zone then
+		return zone, cp
+	end
+	return nil, nil, K.nearStone(X.stones, player:getPosition(), cfg.useRange) ~= nil
+end
+
+-- the picker list of the zone the player stands at (or of zone id z at a stone)
+function X.sendInstances(player, z)
+	local zone, cp, stone = pickerSpot(player)
+	if not zone and stone and type(z) == "string" then
+		zone = X.idx.zoneById[z:sub(1, 64)]
+	end
+	if not zone then
+		return msg(player, false, M.instWhere)
+	end
+	local st = X.instState(zone.act)
+	if not st then
+		return
+	end
+	local counts = K.layerCounts(X.idx, zone.act, positions())
+	send(player, "inst", {z = zone.id, n = zone.name,
+		rows = K.instanceRows(X.layers[zone.act], st, counts, cp and cp.copy, cfg.instances)})
+end
+
+-- a picker choice: mode "fewest" | "most" or a copy number c
+function X.pickInstance(player, d)
+	if Chaos.inCombat and Chaos.inCombat(player) then
+		return msg(player, false, M.inFight)
+	end
+	local zone, cp, stone = pickerSpot(player)
+	if not zone and stone and type(d.z) == "string" then
+		zone = X.idx.zoneById[d.z:sub(1, 64)]
+		if zone then
+			local okZ, why, boss = K.canGo(X.idx, zone.id, isUnlocked(player), X.accountDone(player), actMask(player))
+			if not okZ then
+				return msg(player, false, why == "sealed" and M.sealed or M.closed, boss or "?")
+			end
+		end
+	end
+	if not zone then
+		return msg(player, false, M.instWhere)
+	end
+	local st = X.instState(zone.act)
+	if not st then
+		return
+	end
+	local layer = X.layers[zone.act]
+	local counts = K.layerCounts(X.idx, zone.act, positions(), player:getId())
+	local mode = tonumber(d.c) or (d.m == "most" and "most" or "fewest")
+	local to, why = K.pickInstance(layer, st, counts, mode, cp and cp.copy)
+	if not to then
+		return msg(player, false, why == "same" and M.instSame or why == "closed" and M.instClosed or M.instFull)
+	end
+	local dest = cp and K.shift(zone, player:getPosition(), cp.copy, to) or zone.byCopy[to].start
+	player:getPosition():sendMagicEffect(cfg.effects.go)
+	player:teleportTo(P(dest))
+	P(dest):sendMagicEffect(cfg.effects.go)
+	X.unlock(player, zone)
+	send(player, "msg", {ok = true, text = say(player, true, M.instGo, to + 1, zone.name)})
+end
+
 -- ---------------------------------------------------------------- the waypoint window
 function X.sendList(player, city)
 	local done = X.accountDone(player)
 	send(player, "list", {city = city and city.name or "", skip = done and 1 or nil,
 		rows = K.waypointRows(X.idx, isUnlocked(player), done)})
-end
-
-local function msg(player, ok, text, ...)
-	send(player, "msg", {ok = ok and true or false, text = Chaos.t(player, text, ...)})
 end
 
 function X.go(player, zoneId)
@@ -426,7 +688,44 @@ function X.setup()
 	end
 	print(string.format("[ChaosCampaign] %s: %d acts, %d zones, %d gates, %d room portals, %d waypoint stones", tostring(idx.world),
 		#idx.acts, #idx.zones, n.gates, n.portals, n.stones))
+	if #(idx.npcs or {}) > 0 then
+		addEvent(function()
+			try("npcs", X.placeNpcs)
+		end, cfg.npcs.delayMs)
+	end
 	return n
+end
+
+-- the NPCs of our own files on the city spots (phase 2): each unless one of the same name stands within cfg.npcs.radius
+function X.placeNpcs()
+	if not X.active() then
+		return 0
+	end
+	if not ChaosNpcPlace then
+		dofile("data/scripts/chaos/npc_place.lua")
+	end
+	local r, placed, missed = cfg.npcs.radius, 0, {}
+	for _, e in ipairs(X.idx.npcs or {}) do
+		local standing = {}
+		local ok, specs = pcall(Game.getSpectators, P(e.pos), false, false, r, r, r, r)
+		for _, c in ipairs(ok and specs or {}) do
+			if c:isNpc() then
+				local p = c:getPosition()
+				standing[#standing + 1] = {name = c:getName(), pos = {x = p.x, y = p.y, z = p.z}}
+			end
+		end
+		if K.npcNeeded(e, standing, r) then
+			local okc, npc = pcall(ChaosNpcPlace.create, e.name, P(e.pos))
+			if okc and npc then
+				placed = placed + 1
+			else
+				missed[#missed + 1] = e.name .. " (" .. tostring(e.city) .. ")"
+			end
+		end
+	end
+	print(string.format("[ChaosCampaign] %d city NPC(s) placed%s", placed,
+		#missed > 0 and ("; not placed: " .. table.concat(missed, ", ")) or ""))
+	return placed
 end
 
 local startup = GlobalEvent("ChaosCampaignStartup")
@@ -485,10 +784,29 @@ function X.watch()
 	if not X.active() then
 		return
 	end
+	try("instances", X.instancesTick)
+	X.atStart = X.atStart or {}
 	for _, player in ipairs(Game.getPlayers() or {}) do
 		local zone = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
 		if zone then
 			X.unlock(player, zone)
+		end
+		-- the first step into a zone's entrance with more than one open instance offers the picker
+		local guid = player:getGuid()
+		local here = zone and zone.id or nil
+		if here ~= X.atStart[guid] then
+			X.atStart[guid] = here
+			local st = zone and X.instState(zone.act)
+			local open = 0
+			for _ in pairs(st and st.open or {}) do
+				open = open + 1
+			end
+			if open > 1 then
+				try("offer", X.sendInstances, player)
+			end
+		end
+		if X.questsOn() then
+			try("quest", X.questTick, player)
 		end
 	end
 end
@@ -561,15 +879,18 @@ function X.onBossDeath(creature, killer, mostDamage)
 	end
 	local list = credited(creature, killer, mostDamage, rec)
 	for _, p in ipairs(list) do
-		local mask = actMask(p)
-		if not K.hasBit(mask, rec.act.index - 1) then
-			p:setStorageValue(ST.base + ST.acts, K.setBit(mask, rec.act.index - 1))
-			say(p, true, M.actDone, rec.zone.boss.name)
-		end
-		if rec.isLast and storage(p, ST.finished) < 1 then
-			p:setStorageValue(ST.base + ST.finished, 1)
-			X.accounts[p:getAccountId()] = {done = true, at = os.time()}
-			say(p, true, M.finished)
+		if X.questsOn() then
+			-- phase 2: the kill is the act quest's boss step; the act completes when its quest does
+			local bosses = storage(p, ST.bosses)
+			if not K.hasBit(bosses, rec.act.index - 1) then
+				p:setStorageValue(ST.base + ST.bosses, K.setBit(bosses, rec.act.index - 1))
+			end
+			X.questTick(p)
+			if not K.actDone(X.idx, actMask(p), rec.act.id) then
+				say(p, true, M.qBossDown, rec.zone.boss.name)
+			end
+		else
+			X.completeAct(p, rec.act)
 		end
 	end
 	return list
@@ -584,6 +905,9 @@ death:register()
 
 local spawn = EventCallback
 spawn.onSpawn = function(self, position)
+	if X.active() and not self:getMaster() and next(X.inst) and K.inClosed(X.idx, X.inst, position) then
+		return false -- a closed instance spawns nothing
+	end
 	if X.active() and not self:getMaster() and X.idx.bossNames[(self:getName() or ""):lower()] then
 		self:registerEvent("ChaosCampaignBossDeath")
 	end
@@ -640,6 +964,10 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 	local d = type(m.data) == "table" and m.data or {}
 	if m.action == "go" then
 		try("go", X.go, player, d.z)
+	elseif m.action == "inst" then
+		try("inst", X.sendInstances, player, d.z)
+	elseif m.action == "instgo" then
+		try("instgo", X.pickInstance, player, d)
 	end
 	X.busy[guid] = nil
 end
@@ -651,15 +979,32 @@ function login.onLogin(player)
 	if X.active() then
 		player:registerEvent("ChaosCampaignExtended")
 		player:registerEvent("ChaosCampaignLogout")
+		if X.questsOn() then
+			player:registerEvent("ChaosCampaignKill")
+			try("quest", X.questTick, player, true)
+		end
 	end
 	return true
 end
 login:type("login")
 login:register()
 
+local kill = CreatureEvent("ChaosCampaignKill")
+function kill.onKill(player, target)
+	if player and player.isPlayer and player:isPlayer() then
+		try("kill", X.onKill, player, target)
+	end
+	return true
+end
+kill:type("kill")
+kill:register()
+
 local logout = CreatureEvent("ChaosCampaignLogout")
 function logout.onLogout(player)
 	X.busy[player:getGuid()] = nil
+	if X.atStart then
+		X.atStart[player:getGuid()] = nil
+	end
 	return true
 end
 logout:type("logout")

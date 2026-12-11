@@ -11,6 +11,7 @@
 return {
 	enabled = true,
 
+	-- world-places: old-map-only runtime:npc_booths_core.lua {
 	-- the town whose NPCs stand in the hub: ChaosNpcPlace.place(name, temple) with this temple, and the Keeper of
 	-- Trials' placement for this town id, put an NPC named in `booths` on its booth tile instead of next to the temple
 	town = 2, name = "Cinderhold", temple = {x = 32369, y = 32241, z = 7},
@@ -38,6 +39,7 @@ return {
 		{x = 31666, y = 32236, z = 7, npc = "Veyra the Apothecary"},
 		{x = 31672, y = 32236, z = 7, npc = "Archivist Maelis"}
 	},
+	-- world-places: }
 
 	-- The Halls of Services (2026-10-15 to 2026-10-22) are gone: no portal leads there any more. Their tiles may still
 	-- be on a map that had them placed (a map master keeps them). A character who logs in inside one of these

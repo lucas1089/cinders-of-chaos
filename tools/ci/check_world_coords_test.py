@@ -1,5 +1,6 @@
 """Test of check_world_coords.py (run: python3 -I tools/ci/check_world_coords_test.py): the readers on small texts, the
-classes, the world bounds, the stale inventory, the grid rows against their source lines, and the default mode passing."""
+classes, the world bounds, the stale inventory, the grid rows against their source lines, the world places (O969: resolver calls
+and old-map blocks off the inventory, their reasons held), and the default mode passing."""
 import json
 import os
 import subprocess
@@ -66,6 +67,39 @@ ok(CW.classify(24600, 24600) == 'grid:deepareas' and CW.classify(6010, 6010) == 
 ok(CW.classify(32000, 32000) == 'base' and CW.classify(1500, 1500) == 'other', 'base and other')
 ok(not CW.grid_drift(), 'every grid row names a source line that is there: %r' % CW.grid_drift())
 
+# ---- world places (O969): resolver calls and old-map blocks leave the inventory
+wp = """local place = ChaosPlace and ChaosPlace.place -- place("name", old) is the world's position
+local a = place("boss.rat", {key = "rat", pos = {x = 32010, y = 32020, z = 7}})
+local b = Chaos.place("temple.main", {x = 32030, y = 32040, z = 7})
+-- world-places: old-map-only mapfixes {
+local c = {x = 32050, y = 32060, z = 7}
+-- world-places: }
+local d = {x = 32070, y = 32080, z = 7}
+"""
+calls = CW.place_calls(wp)
+ok([m.group(1) for m in calls] == ['boss.rat', 'temple.main'], 'a call inside a comment is left out: %r' % [m.group(1) for m in calls])
+sp = CW.spans_of(wp)
+kinds = [(k, l) for _a, _b, k, l in sp]
+ok(kinds == [('resolved', 'boss.rat'), ('resolved', 'temple.main'), ('oldmap', 'mapfixes')], 'the spans: %r' % kinds)
+inside = []
+for pos, _ln, x, _y, _z in CW.coords_at(wp, '.lua'):
+    hit = [t for t in sp if t[0] <= pos < t[1]]
+    inside.append((x, min(hit, key=lambda t: t[1] - t[0])[2] if hit else None))
+ok(inside == [(32010, 'resolved'), (32030, 'resolved'), (32050, 'oldmap'), (32070, None)], 'each coordinate in its span: %r' % inside)
+open_sp = CW.spans_of('-- world-places: old-map-only mapfixes {\nlocal c = {x = 32050, y = 32060, z = 7}\n')
+ok(open_sp and open_sp[-1][3].endswith('(no end marker)'), 'an unclosed block is named: %r' % open_sp)
+steps = {'mapfixes'}
+ok(CW.reason_problem('mapfixes', steps) is None, 'an old-map step holds')
+ok(CW.reason_problem('lategame', steps) is None, 'the extra step lategame holds')
+ok('not in install_all.py' in (CW.reason_problem('nosuchstep', steps) or ''), 'an unknown step fails')
+ok(CW.reason_problem('guard:cityportals_core.lua', steps) is None, 'a guard file that is there holds')
+ok('missing' in (CW.reason_problem('guard:no_such_file.lua', steps) or ''), 'a guard file that is not there fails')
+ok(CW.reason_problem('runtime:hunt_teleports.lua', steps) is None, 'a runtime file that asks oldMap() holds')
+ok('never asks' in (CW.reason_problem('runtime:cityportals_config.lua', steps) or ''), 'a runtime file without oldMap() fails')
+ok('unknown reason kind' in (CW.reason_problem('maybe:poi.lua', steps) or ''), 'an unknown reason kind fails')
+ok('end marker' in (CW.reason_problem('mapfixes (no end marker)', steps) or ''), 'an unclosed block fails')
+ok(CW.old_map_steps() >= {'mapfixes', 'spawns'}, 'install_all.py OLD_MAP_STEPS read: %r' % sorted(CW.old_map_steps())[:5])
+
 # ---- the world bounds
 rows = [('a.lua', 1, 2005, 2005, 7, 'grid:tower'), ('a.lua', 2, 32000, 32000, 7, 'base'), ('b.lua', 3, 1500, 1500, 7, 'other')]
 ok(xyz(CW.outside(rows, [(31000, 31000, 33000, 33000)])) == [(3, 1500, 1500)], 'outside the world: the other one only')
@@ -94,7 +128,7 @@ def run(*args):
 
 
 rc, out = run()
-ok(rc == 0 and 'coordinate(s) in' in out and 'base' in out, 'the default mode passes and reports: %s' % out[:300])
+ok(rc == 0 and 'coordinate(s) in' in out, 'the default mode passes and reports: %s' % out[:300])
 rc, out = run('--check', '--quiet')
 ok(rc == 0, 'the committed inventory is current: %s' % out[:300])
 rc, out = run('--bounds', bfile, '--quiet')
@@ -107,7 +141,17 @@ inv = CW.inventory_text(rows)
 shifted = CW.inventory_text([(r[0], r[1] + 3) + r[2:] for r in rows])
 ok(CW.no_lines(inv) == CW.no_lines(shifted), 'a moved line alone is not stale')
 ok(CW.no_lines(inv) != CW.no_lines(CW.inventory_text(rows[1:])), 'a coordinate less is stale')
-ok(len(rows) > 1000 and all(r[5] in ('base', 'other') or r[5].startswith('grid:') for r in rows), 'the scan: %d rows' % len(rows))
+ok(len(rows) > 500 and all(r[5] in ('base', 'other') or r[5].startswith('grid:') for r in rows), 'the scan: %d rows' % len(rows))
+rows_all = CW.scan_all()
+moved = [r for r in rows_all if r[5] in ('resolved', 'oldmap')]
+ok(len([r for r in moved if r[5] == 'resolved']) >= 150, 'the moved configs resolve: %d' % len([r for r in moved if r[5] == 'resolved']))
+ok(len(rows) + len(moved) >= len({r[:6] for r in rows_all}), 'the inventory shrinks by the moved rows: %d left, %d moved' % (len(rows), len(moved)))
+res = {r[0] for r in moved if r[5] == 'resolved'}
+ok({'server/data/scripts/chaos/bossspawns_config.lua', 'server/data/scripts/chaos/waystone_tiers_config.lua',
+    'server/data/scripts/chaos/invasion_config.lua'} <= res, 'the highest-value configs are moved: %r' % sorted(res))
+left = [r for r in rows if r[0] in res and not r[5].startswith('grid:')]
+ok(not left, 'no old-map coordinate of a moved config is left outside place() or a block (instance grids stay): %r' % left[:3])
+ok(CW.resolve_problems(rows_all) == [], 'every reason and place name holds: %r' % CW.resolve_problems(rows_all)[:3])
 ok(not any('_test.' in r[0] or '/tests/' in r[0] for r in rows), 'no test file is scanned')
 ok(CW.inventory_text(rows).splitlines()[0] == 'path,line,x,y,z,class', 'the inventory header')
 

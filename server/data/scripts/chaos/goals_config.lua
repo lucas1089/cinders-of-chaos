@@ -82,6 +82,19 @@ local function lvl(n, from)
 			"Cace no seu nível; recompensas e tarefas de abate dão experiência extra.")}
 end
 
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 local C = {}
 
 C.enabled = true
@@ -120,7 +133,7 @@ C.own = {
 C.reward = {xpPct = 4, goldPerLevel = 25, goldMin = 200, tokens = {0, 0, 0, 2, 3, 4, 5, 6, 6, 8, 8, 10, 10}}
 
 -- the teleport room of Cinderhold (hunt_teleports_config.lua room.back): the "room" mark without the placed hunts
-C.room = {x = 31648, y = 32256, z = 6}
+C.room = place("hunt_teleports.room", {x = 31648, y = 32256, z = 6})
 
 -- the content hunts of the teleport room (hunt_teleports_config.lua plans; level bands from
 -- server/tools/areaplan/plans/<id>.json, checked by tests/goals_test.lua)

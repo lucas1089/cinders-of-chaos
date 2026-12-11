@@ -139,6 +139,7 @@ end
 
 local creatures, players, nextId = {}, {}, 1000
 Game.getPlayers = function() return players end
+Game.getSpectators = function(...) return Game_getSpectators(...) end
 local function mkPlayer(name, account, pos, group)
 	nextId = nextId + 1
 	local p = {id = nextId, guid = nextId, name = name, account = account, pos = Position(pos.x, pos.y, pos.z), msgs = {},
@@ -148,6 +149,8 @@ local function mkPlayer(name, account, pos, group)
 	function p:getName() return self.name end
 	function p:getAccountId() return self.account end
 	function p:getPlayer() return self end
+	function p:isPlayer() return true end
+	function p:isMonster() return false end
 	function p:getMaster() return nil end
 	function p:getPosition() return self.pos end
 	function p:getStorageValue(k) return self.storage[k] or -1 end
@@ -172,11 +175,40 @@ end
 Creature = function(id) return creatures[id] end
 local function last(p) return p.msgs[#p.msgs] or "" end
 
+-- the city NPCs (phase 2): timers, spectators and the NPC placer
+local timers, npcsMade = {}, {}
+addEvent = function(fn, ms) timers[#timers + 1] = {fn = fn, ms = ms} end
+local standingNpcs = {} -- {name, pos}
+local function mkNpc(name, p)
+	local o = {name = name, pos = p}
+	function o:isNpc() return true end
+	function o:getName() return self.name end
+	function o:getPosition() return self.pos end
+	return o
+end
+Game_getSpectators = function(pos, _a, _b, rx, rx2, ry, ry2)
+	local out = {}
+	for _, c in ipairs(standingNpcs) do
+		if c.pos.z == pos.z and math.abs(c.pos.x - pos.x) <= rx and math.abs(c.pos.y - pos.y) <= ry then
+			out[#out + 1] = c
+		end
+	end
+	return out
+end
+ChaosNpcPlace = {create = function(name, p)
+	local o = mkNpc(name, {x = p.x, y = p.y, z = p.z})
+	npcsMade[#npcsMade + 1] = o
+	standingNpcs[#standingNpcs + 1] = o
+	return o
+end}
+
 -- ---------------------------------------------------------------- the engine file, inert: no data file
 dofile("data/scripts/chaos/campaign.lua")
 local X = ChaosCampaign
 local cfg = X.config
 local ST = cfg.storage
+local questsOn = cfg.quests.enabled
+cfg.quests.enabled = false -- the boss kill sets the act bit (phase 1); the act quests are looked at at the end
 eq(cfg.opcode, 131, "the campaign opcode")
 eq(ChaosOpcodes.campaign, 131, "ChaosOpcodes.campaign")
 eq(ST.base, Chaos.storage.campaign, "the storage block of chaos_constants.lua")
@@ -224,6 +256,8 @@ local DATA = {
 			boss = {name = "Grael", room = {205, 205, 215, 215, 7}, at = {212, 212, 7}},
 			copies = {{copy = 0, area = "z2", box = {200, 200, 220, 220}, start = {210, 210, 7}, cap = 2},
 				{copy = 1, area = "z2#1", dx = 100, box = {300, 200, 320, 220}, start = {310, 210, 7}, cap = 2}}},
+		{id = "z3", name = "Cinder Road", act = "a1", level = {12, 20}, start = {410, 410, 7},
+			copies = {{copy = 0, area = "z3", box = {400, 400, 420, 420}, start = {410, 410, 7}, cap = 50}}},
 	},
 	gates = {
 		{id = "g1", aid = 47110, kind = "portal", at = {95, 95, 7}, to = {210, 210, 7}, boss = "The Rot King",
@@ -231,9 +265,15 @@ local DATA = {
 		{id = "g2", aid = 47111, kind = "hole", at = {96, 96, 7}, to = {96, 96, 8}, boss = "The Rot King",
 			from_act = "a1", to_act = "a2", zone = "z2"},
 	},
-	cities = {{id = "hold", name = "Hold", act = "a1", temple = {50, 50, 7},
+	cities = {{id = "hold", name = "Hold", act = "a1", temple = {50, 50, 7}, serves = {"a1", "a2"},
 		tp_portals = {{at = {52, 52, 7}, target = "z1", kind = "zone"}, {at = {53, 52, 7}, target = "z2", kind = "zone"},
 			{at = {54, 52, 7}, target = "elsewhere", kind = "zone"}}}},
+	npcs = {{kind = "gambler", npc = "Mordecai Ashwager", at = {56, 50, 7}, city = "hold"},
+		{kind = "loot_buyer", npc = "Loot Buyer", at = {44, 50, 7}, city = "hold"},
+		{kind = "wandering_paths", npc = "Pathwarden", name = "Guia das Sendas", at = {50, 56, 7}, city = "hold"},
+		{kind = "quest", npc = "Warden Ysolde", at = {50, 44, 7}, city = "hold"},
+		{kind = "bogus", npc = "Someone", at = {58, 58, 7}, city = "hold"},
+		{kind = "gambler", npc = "Bad<Name>", at = {58, 56, 7}, city = "hold"}},
 }
 floor(40, 40, 60, 60, 7)
 floor(90, 90, 110, 110, 7)
@@ -273,6 +313,18 @@ check(stone.id == 1387 and stone.item.aid == 47131 and not (stone.x == 48 and st
 check(math.max(math.abs(stone.x - 50), math.abs(stone.y - 50)) == 2, "the stone stands 2 tiles from the temple")
 globals.ChaosCampaignStartup.onStartup()
 eq(#created, 1, "a second startup reuses the stone")
+-- the city NPCs: one timer a startup with NPCs (the first startup of another map set none), our own NPCs of the known
+-- kinds, the Guia das Sendas left to wandering_paths.lua, a name standing near (the per-temple placement) skipped
+eq(#timers, 2, "a timer for the city NPCs on each active startup")
+eq(timers[1].ms, cfg.npcs.delayMs, "after the per-temple placements")
+eq(#X.idx.npcs, 3, "the plan: three NPCs of known kinds with a file name")
+standingNpcs[#standingNpcs + 1] = mkNpc("Loot Buyer", {x = 47, y = 51, z = 7})
+timers[1].fn()
+local made = {}
+for _, o in ipairs(npcsMade) do made[#made + 1] = o.name .. "@" .. o.pos.x .. "," .. o.pos.y end
+eq(table.concat(made, " "), "Mordecai Ashwager@56,50 Warden Ysolde@50,44", "the city NPCs placed on their spots")
+timers[2].fn()
+eq(#npcsMade, 2, "a second run places none again (they stand there)")
 
 local step = steps[1].onStepIn
 local function stepOn(p, pos, from, aid)
@@ -312,10 +364,11 @@ for _, p in ipairs({B1, B2, B3, B4, B5}) do p.storage[actBit] = 1 end
 stepOn(B1, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
 eq(B1.pos.x, 210, "act 1 done: the first copy")
 stepOn(B2, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
-eq(B2.pos.x, 310, "the least full copy: the second")
+eq(B2.pos.x, 210, "the first instance while it has room (the second is closed)")
 mkParty(B1, {B3})
 stepOn(B3, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
-eq(B3.pos.x, 210, "a party member goes to the leader's copy")
+eq(B3.pos.x, 310, "the leader's instance full: the next instance opens")
+check(ChaosCampaign.inst.a2 and ChaosCampaign.inst.a2.open[1], "the second instance is open")
 stepOn(B4, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
 eq(B4.pos.x, 310, "copy 1 full (cap 2): copy 2")
 stepOn(B5, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
@@ -375,6 +428,38 @@ local before = #V.msgs
 globals.ChaosCampaignWatch.onThink()
 eq(#V.msgs, before, "a second watch says nothing")
 
+-- ---------------------------------------------------------------- instances (phase 2)
+do
+	local offer
+	for i = #sent, 1, -1 do
+		if sent[i].player == V and sent[i].action == "inst" then offer = sent[i] break end
+	end
+	check(offer and offer.data.z == "z2" and #offer.data.rows == 2, "the entrance offers the picker with two open instances")
+	check(offer and offer.data.rows[1].here == true, "the picker marks the current instance")
+	fighting[V] = true
+	registry.ChaosCampaignExtended.onExtendedOpcode(V, 131, {action = "instgo", data = {m = "fewest"}})
+	check(sent[#sent].data.ok == false and V.pos.x == 211, "no instance step in a fight")
+	fighting[V] = nil
+	registry.ChaosCampaignExtended.onExtendedOpcode(V, 131, {action = "instgo", data = {m = "fewest"}})
+	check(sent[#sent].data.ok == false and V.pos.x == 211, "every other instance full: refused")
+	B4.pos = Position(30, 30, 7)
+	registry.ChaosCampaignExtended.onExtendedOpcode(V, 131, {action = "instgo", data = {m = "fewest"}})
+	check(sent[#sent].data.ok == true and V.pos.x == 311 and V.pos.y == 209, "fewest players: the same place in the next instance")
+	registry.ChaosCampaignExtended.onExtendedOpcode(V, 131, {action = "instgo", data = {c = 1}})
+	check(sent[#sent].data.ok == false and V.pos.x == 311, "the current instance: refused")
+	local far = mkPlayer("Faro", 51, {x = 30, y = 31, z = 7})
+	registry.ChaosCampaignExtended.onExtendedOpcode(far, 131, {action = "inst", data = {}})
+	check(sent[#sent].data.ok == false and sent[#sent].action == "msg", "away from an entrance or a stone: no picker")
+	-- a closed instance spawns nothing
+	X.inst.a2.open[1] = nil
+	local imp = {name = "Imp", pos = Position(305, 205, 7), getMaster = function() return nil end,
+		getName = function(self) return self.name end, registerEvent = function() end}
+	eq(callbacks.onSpawn(imp, imp.pos), false, "no spawn in a closed instance")
+	imp.pos = Position(205, 205, 7)
+	eq(callbacks.onSpawn(imp, imp.pos), true, "a spawn in an open one")
+	X.inst.a2.open[1] = true
+end
+
 -- ---------------------------------------------------------------- bosses
 local function mkMonster(name, pos)
 	nextId = nextId + 1
@@ -384,6 +469,7 @@ local function mkMonster(name, pos)
 	function m:getPosition() return self.pos end
 	function m:getMaster() return nil end
 	function m:getPlayer() return nil end
+	function m:isMonster() return true end
 	function m:registerEvent(e) self.events[e] = true end
 	function m:getDamageMap() return self.damage end
 	creatures[m.id] = m
@@ -444,6 +530,80 @@ local plain = mkPlayer("Plain", 91, {x = 1, y = 1, z = 7})
 eq(talks["/campanha"].onSay(plain, "/campanha", ""), true, "a player's /campanha is not handled")
 eq(#plain.msgs, 0, "and says nothing")
 
+
+-- ---------------------------------------------------------------- act quests (phase 2)
+check(questsOn, "the act quests ship on")
+cfg.quests.enabled = true
+cfg.quests.kills = 3
+X.steps = {}
+check(registry.ChaosCampaignKill ~= nil, "the kill event is registered")
+local Q1 = mkPlayer("Quill", 100, {x = 1, y = 1, z = 7})
+registry.ChaosCampaignLogin.onLogin(Q1)
+check(Q1.events.ChaosCampaignKill, "a login registers the kill event")
+local all = table.concat(Q1.msgs, "\n")
+check(all:find("Chapter 1", 1, true) and all:find("Cinder", 1, true), "the first look names chapter 1 of the Oath: " .. all)
+check(last(Q1):find("Warden Ysolde", 1, true) and last(Q1):find("Hold", 1, true), "step 1: speak with the act's quest giver")
+eq(bit(Q1, ST.step), 1, "the quest stands on step 1")
+Q1.pos = Position(51, 45, 7)
+globals.ChaosCampaignWatch.onThink()
+eq(bit(Q1, ST.step), 2, "beside the quest giver: step 2")
+check(last(Q1):find("Ash Fields", 1, true) and last(Q1):find("0 of 3", 1, true), "step 2: slay in the first zone: " .. last(Q1))
+local function killAt(p, x, y)
+	return registry.ChaosCampaignKill.onKill(p, mkMonster("Rat", {x = x, y = y, z = 7}))
+end
+killAt(Q1, 1, 1)
+eq(bit(Q1, ST.kills), 0, "a kill outside the zone does not count")
+killAt(Q1, 100, 101)
+killAt(Q1, 101, 101)
+eq(bit(Q1, ST.kills), 2, "kills inside a copy of the zone count")
+killAt(Q1, 102, 101)
+eq(bit(Q1, ST.step), 3, "the third kill: step 3")
+check(last(Q1):find("Cinder Road", 1, true), "step 3: slay in the next zone")
+eq(bit(Q1, ST.kills), 0, "the count starts again")
+for i = 1, 3 do killAt(Q1, 405 + i, 410) end
+eq(bit(Q1, ST.step), 4, "step 4: the act boss")
+check(last(Q1):find("The Rot King", 1, true), "step 4 names the boss")
+check(bit(Q1, ST.acts) == 0, "no act bit before the boss")
+-- a boss kill before its step: the boss bit, no act
+local Q2 = mkPlayer("Quinn", 101, {x = 107, y = 106, z = 7})
+local rot2 = mkMonster("The Rot King", {x = 107, y = 107, z = 7})
+rot2.damage[Q2.id] = {total = 10}
+registry.ChaosCampaignBossDeath.onDeath(rot2, nil, Q2, Q2)
+eq(bit(Q2, ST.bosses), 1, "the boss kill sets the boss bit")
+eq(bit(Q2, ST.acts), 0, "the act waits for its quest")
+check(last(Q2):find("Finish the act", 1, true), "the boss line says the quest is not done: " .. last(Q2))
+-- the boss step: the act bit, the next chapter
+Q1.pos = Position(106, 106, 7)
+local rot3 = mkMonster("The Rot King", {x = 107, y = 107, z = 7})
+rot3.damage[Q1.id] = {total = 10}
+registry.ChaosCampaignBossDeath.onDeath(rot3, nil, Q1, Q1)
+eq(bit(Q1, ST.acts), 1, "the boss step completes the act: its bit")
+all = table.concat(Q1.msgs, "\n")
+check(all:find("the next act is open", 1, true) and all:find("Chapter 2", 1, true), "act done, chapter 2 opens")
+eq(bit(Q1, ST.step), 1, "act 2 starts on step 1")
+-- act 2: the giver, the last zone reached, the last boss
+Q1.pos = Position(50, 45, 7)
+globals.ChaosCampaignWatch.onThink()
+eq(bit(Q1, ST.step), 2, "act 2 step 2: reach the last zone")
+check(last(Q1):find("Varn", 1, true), "the reach step names the zone")
+Q1.pos = Position(310, 210, 7)
+globals.ChaosCampaignWatch.onThink()
+eq(bit(Q1, ST.step), 3, "the zone's start reached (the waypoint): the boss step")
+local grael2 = mkMonster("Grael", {x = 312, y = 212, z = 7})
+grael2.damage[Q1.id] = {total = 10}
+registry.ChaosCampaignBossDeath.onDeath(grael2, nil, Q1, Q1)
+eq(bit(Q1, ST.acts), 3, "the last act done")
+eq(Q1.storage[ST.base + ST.finished], 1, "the campaign finished")
+local n1 = #Q1.msgs
+globals.ChaosCampaignWatch.onThink()
+eq(#Q1.msgs, n1, "nothing left to say after the last act")
+-- Q2 plays its quest: the boss bit it holds passes the boss step at once
+Q2.pos = Position(50, 44, 7)
+globals.ChaosCampaignWatch.onThink()
+for i = 1, 3 do killAt(Q2, 100 + i, 100) end
+for i = 1, 3 do killAt(Q2, 405 + i, 405) end
+eq(bit(Q2, ST.acts), 1, "a boss killed before its step completes the act once the steps before it are done")
+cfg.quests.enabled = questsOn
 registry.ChaosCampaignLogout.onLogout(W)
 os.remove(file)
 print(string.format("campaign_engine_test: %d checks, %d failures", count, failures))

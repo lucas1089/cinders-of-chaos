@@ -28,6 +28,7 @@ The world lies at x and y CAMPAIGN_MIN or more: every instance grid (Tower, sieg
 content blocks, the generated dungeons) and the live map (x 30700-34600) lie below it. Needs luajit and numpy.
 """
 import copy
+import re
 import json
 import math
 import os
@@ -45,10 +46,29 @@ QUARTER_SIZE = 30             # a quarter zone of a large city or a district: 30
 QUARTER_HOUSES = 4            # houses a quarter holds (five do not fit a 30 x 30 quarter every seed)
 CORE_HOUSES = 7 * QUARTER_HOUSES      # a large city's core: seven quarters round the plaza (temple, depot, shops on it)
 DISTRICT_HOUSES = 8 * QUARTER_HOUSES  # one district plan: eight quarters round its plaza (planner limit 40 buildings)
+DISTRICT_SIZE = 130           # a district plan's box (phase 2: 200 left wide rock between its quarters)
+STREET_WIDTH = 3              # streets of a large city: plaza to quarter and quarter to neighbouring quarter
 TPROOM_SIZE = [19, 11]        # the teleport room of a campaign city: room for a portal per zone copy it serves
 PLAYERS_PER_COPY = 50         # default players one copy of a zone is made for (the server's cap per copy, later)
 COPY_MARGIN = 20              # tiles round an act's zone boxes that its view frames may take
 COPY_GAP = 24                 # tiles between two stacked copy blocks
+ARENA_MIN = (20, 20)          # an act boss's arena: at least this many tiles each way (phase 2)
+DENSITY_LOW = 3.2             # monsters a 100 walkable tiles off the camp under this: the zone's packs grow (phase 2;
+DENSITY_PASSES = 3            # at most this many growth passes
+DENSITY_GOAL = 3.9            # audit_hunts.py SPARSE 3.0, PACKED 6.0) to about this
+STEP_CEILING = 1.9            # a zone's monsters below this x the level of the zone before (the danger step is 2.0)
+ZONE_DIV, ZONE_MAX = 3, 44    # a hunt zone of a campaign zone: a third of its box each way, at most 44 (phase 2: a quarter
+                              # read as thin blobs in a big box)
+DENSE_BIOMES = ('swamp', 'lava', 'sky', 'hell')   # biomes dressed dense (area_plan_decor.py DECOR 1.5)
+DUNGEON_FRAME = 2             # tiles of earth a dungeon zone keeps behind its walls on the surface (phase 2)
+LAND_REACH = (5, 11)          # the continent's land: this many tiles round its areas, the coast wandering between
+COAST_WATER = 4               # then a band of water (earth) or lava (hell) this wide; past it the void (phase 2)
+TERRAIN_DECOR = 0.09          # share of land tiles that take a piece of their area's own decoration
+ARENA_KIT = {'earth': ('marble_pillar', 'coal_basin'), 'sky': ('broken_pillars', 'big_coal_basin'),
+             'hell': ('skull_pillar', 'lava_holes')}    # an act boss's arena: a ring of pillars and four fires (phase 2)
+EMBERS = {'sky': (('coal_basin', 'big_coal_basin'), 110, 6)}   # fires in the hunt zones of a theme: group names, one a
+                                                               # this many walkable tiles, this far apart (a burning sky)
+LOOK_POLISH = ('HANGING_CUT', 'LONE_PROP')   # audit_plan_look.py codes a zone's look pass takes away (phase 2)
 # the fixed grids below CAMPAIGN_MIN, for the report and the test (x1, y1, x2, y2; docs/MAP_GUIDE.md, server/README.md)
 INSTANCE_GRIDS = [
     ('tower', 2000, 2000, 2999, 2999), ('siege', 5100, 5100, 5999, 5999), ('arena', 6000, 6000, 6999, 6999),
@@ -164,7 +184,7 @@ def continent_layout(cont, x0, y0, gap, row_w):
             continue
         band_full.append((c['id'], tuple(c['size'])))
         for k, _n in enumerate(districts_of(c)):
-            band_full.append(('%s_d%d' % (c['id'], k + 1), (200, 200)))
+            band_full.append(('%s_d%d' % (c['id'], k + 1), (DISTRICT_SIZE, DISTRICT_SIZE)))
     band = band_full
     bh = max(h for _k, (_w, h) in band)
     for key, (w, h) in band:
@@ -298,7 +318,7 @@ def pick_biome(prefs, cat, theme, kind_default):
 def big_city_plan(city, cid, box, z, biome, seed, houses, shops, district=False):
     """a large city's core (the plaza with temple, depot and shops, the teleport room north of it, eight quarters round
     it) or one district (a plaza and eight quarters of houses)"""
-    W, H = city['size'] if not district else (200, 200)
+    W, H = city['size'] if not district else (DISTRICT_SIZE, DISTRICT_SIZE)
     q = QUARTER_SIZE
     px, py = (W - 40) // 2, (H - 40) // 2
     zones = [dict(id='plaza', floor=1, shape='room', size=[40, 40], at=[px, py], role='camp', pz=True, ragged=True)]
@@ -320,7 +340,7 @@ def big_city_plan(city, cid, box, z, biome, seed, houses, shops, district=False)
         x, y = spots[k]
         zid = 'quarter_%d' % (k + 1)
         zones.append(dict(id=zid, floor=1, shape='room', size=[q, q], at=[x, y], role='camp', pz=True, ragged=True))
-        paths.append({'from': 'plaza', 'to': zid, 'width': 3, 'style': 'corridor'})
+        paths.append({'from': 'plaza', 'to': zid, 'width': STREET_WIDTH, 'style': 'corridor'})
     for i in range(houses):
         bl.append(dict(id='house_%d' % (i + 1), kind='house', zone='quarter_%d' % (i // QUARTER_HOUSES + 1)))
     return dict(schema=C.SCHEMA_ID, id=cid, name=city['name'] if not district else '%s District' % city['name'],
@@ -329,41 +349,21 @@ def big_city_plan(city, cid, box, z, biome, seed, houses, shops, district=False)
                 buildings=bl, entry=dict(zone='plaza'), exit=dict(zone='plaza'))
 
 
-def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, theme, rng, boss_monster, spawn_target=0, band=None):
+def zone_decoration(biome):
+    """phase 2: the open biomes whose floor reads as one sheet (bog water, lava, ember, the sky's marble) dress dense"""
+    return 'dense' if biome.startswith(DENSE_BIOMES) else 'normal'
+
+
+def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, theme, rng, boss_monster, spawn_target=0, band=None,
+              div=ZONE_DIV):
     """one campaign zone: the camp (pz, the start) on the entry side, hunt zones on the other sides (and the middle and
     two far corners when it is large), the boss room at the far end; deeper floors in the middle by stairs"""
     W, H = cz['size']
     F = cz.get('floors', 1)
-    zw, zh = max(9, min(40, W // 4)), max(8, min(40, H // 4))
+    zw, zh = max(9, min(ZONE_MAX if div == ZONE_DIV else 40, W // div)), max(8, min(ZONE_MAX if div == ZONE_DIV else 40, H // div))
     zones = [dict(id='camp', floor=1, shape='room', size='small', place=WG.PLACE[entry], role='camp', pz=True)]
     paths, conns, spawns, bl = [], [], [], []
     boss = cz.get('boss')
-    for d in [d for d in 'nesw' if d != entry]:
-        if d == exit_ and boss and F == 1:
-            zones.append(dict(id='boss', floor=1, shape='room' if kind == 'dungeon' else 'arena',
-                              size=[min(40, zw + 4), min(40, zh + 4)], place=WG.PLACE[d], role='boss'))
-            paths.append({'from': 'camp', 'to': 'boss', 'width': 3})
-        else:
-            zones.append(dict(id='f1_' + d, floor=1, size=[zw, zh], place=WG.PLACE[d], ragged=True))
-            paths.append({'from': 'camp', 'to': 'f1_' + d, 'width': 3})
-    if F >= 2 or cz.get('ruins') or (W >= 90 and H >= 90):
-        cw_, ch_ = (min(40, W // 3), min(40, H // 3)) if cz.get('ruins') else (zw, zh)
-        zones.append(dict(id='f1_c', floor=1, size=[cw_, ch_], place='center', ragged=True,
-                          shape='room' if cz.get('ruins') else None))
-        if zones[-1]['shape'] is None:
-            del zones[-1]['shape']
-        paths.append({'from': 'camp', 'to': 'f1_c', 'width': 3})
-        if cz.get('ruins'):
-            bl = [dict(id='ruin_%d' % (i + 1), kind='house', zone='f1_c', pz=False) for i in range(cz['ruins'])]
-    if W >= 140 and H >= 140:
-        for k, place in enumerate(CORNERS[exit_]):
-            zid = 'f1_x%d' % (k + 1)
-            zones.append(dict(id=zid, floor=1, size=[max(9, zw - 6), max(8, zh - 6)], place=place, ragged=True))
-            # a boss room has one way in: a far corner then hangs off the hunt zone of its other side
-            other = next(d for d, nm in (('n', 'north'), ('s', 'south'), ('e', 'east'), ('w', 'west'))
-                         if nm in place and d != exit_)
-            src = 'f1_' + exit_ if not (boss and F == 1) else ('f1_' + other if other != entry else 'camp')
-            paths.append({'from': src, 'to': zid, 'width': 3})
     # deeper floors keep off the entry and exit rims (a quarter of the zone each): the link caves come in one floor
     # down under holes near those rims, so a deep floor there would stand in their way
     mx, my = max(18, W // 4), max(18, H // 4)
@@ -383,17 +383,48 @@ def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, th
 
     free = [d for d in 'nsew' if d not in (entry, exit_)]
     bside = free[0] if free else 'n'
+    # the boss room goes on the deepest floor when a side room there holds the arena (ARENA_MIN), else on floor 1
+    bsz_, _bat = side_room(bside, min(40, zw + 4), min(40, zh + 4))
+    boss_deep = bool(boss) and F >= 2 and bsz_[0] >= ARENA_MIN[0] and bsz_[1] >= ARENA_MIN[1]
+    for d in [d for d in 'nesw' if d != entry]:
+        if d == exit_ and boss and not boss_deep:
+            zones.append(dict(id='boss', floor=1, shape='room' if kind == 'dungeon' else 'arena',
+                              size=[min(40, max(ARENA_MIN[0], zw + 4)), min(40, max(ARENA_MIN[1], zh + 4))],
+                              place=WG.PLACE[d], role='boss'))
+            paths.append({'from': 'camp', 'to': 'boss', 'width': 3})
+        else:
+            zones.append(dict(id='f1_' + d, floor=1, size=[zw, zh], place=WG.PLACE[d], ragged=True))
+            paths.append({'from': 'camp', 'to': 'f1_' + d, 'width': 3})
+    if F >= 2 or cz.get('ruins') or (W >= 90 and H >= 90):
+        cw_, ch_ = (min(40, W // 3), min(40, H // 3)) if cz.get('ruins') else (
+            (zw, zh) if div != ZONE_DIV else (max(9, zw * 2 // 3), max(8, zh * 2 // 3)))
+        zones.append(dict(id='f1_c', floor=1, size=[cw_, ch_], place='center', ragged=True,
+                          shape='room' if cz.get('ruins') else None))
+        if zones[-1]['shape'] is None:
+            del zones[-1]['shape']
+        paths.append({'from': 'camp', 'to': 'f1_c', 'width': 3})
+        if cz.get('ruins'):
+            bl = [dict(id='ruin_%d' % (i + 1), kind='house', zone='f1_c', pz=False) for i in range(cz['ruins'])]
+    if W >= 140 and H >= 140:
+        for k, place in enumerate(CORNERS[exit_]):
+            zid = 'f1_x%d' % (k + 1)
+            zones.append(dict(id=zid, floor=1, size=[max(9, zw - 6), max(8, zh - 6)], place=place, ragged=True))
+            # a boss room has one way in: a far corner then hangs off the hunt zone of its other side
+            other = next(d for d, nm in (('n', 'north'), ('s', 'south'), ('e', 'east'), ('w', 'west'))
+                         if nm in place and d != exit_)
+            src = 'f1_' + exit_ if not (boss and not boss_deep) else ('f1_' + other if other != entry else 'camp')
+            paths.append({'from': src, 'to': zid, 'width': 3})
     for k in range(2, F + 1):
         dw, dh = max(10, min(40, aw // 3)), max(10, min(40, ah // 3))   # the middle third: side rooms keep 3 tiles off
         zones.append(dict(id='deep_%d' % k, floor=k, size=[dw, dh], at=[cx - dw // 2, cy - dh // 2], ragged=True))
         conns.append({'type': 'stairs', 'from': 'f1_c' if k == 2 else 'deep_%d' % (k - 1), 'to': 'deep_%d' % k})
         # a wing off the middle on a free side: one middle room alone is a boxy, mirrored floor
         wing = 'deep_%d_w' % k
-        wf = [d for d in free if not (boss and k == F and d == bside)] or free or ['s']
+        wf = [d for d in free if not (boss_deep and k == F and d == bside)] or free or ['s']
         sz, at = side_room(wf[rng.randrange(len(wf))], max(9, zw - 4), max(8, zh - 4))
         zones.append(dict(id=wing, floor=k, size=sz, at=at, ragged=True))
         paths.append({'from': 'deep_%d' % k, 'to': wing, 'width': 3})
-    if boss and F >= 2:
+    if boss_deep:
         sz, at = side_room(bside, min(40, zw + 4), min(40, zh + 4))
         zones.append(dict(id='boss', floor=F, shape='room' if kind == 'dungeon' else 'arena', size=sz, at=at, role='boss'))
         paths.append({'from': 'deep_%d' % F, 'to': 'boss', 'width': 3})
@@ -408,7 +439,8 @@ def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, th
                            respawn=90, spread=True))
     if boss:
         spawns.append(dict(zone='boss', monster=monsters[-1], count=2, respawn=300))
-    plan = dict(schema=C.SCHEMA_ID, id=cz['id'], name=cz['name'], biome=biome, size=[W, H], floors=F,
+    plan = dict(schema=C.SCHEMA_ID, id=cz['id'], name=cz['name'], biome=biome, size=[W, H], floors=F, roof=False,
+                decoration=cz.get('decoration') or zone_decoration(biome),
                 level=list(band or cz['level']), seed=seed, repair_reach=True, origin=dict(x=box[0], y=box[1], z=z), zones=zones,
                 paths=paths, spawns=spawns, entry=dict(zone='camp'),
                 exit=dict(zone='camp', to=dict(x=exit_to[0], y=exit_to[1], z=exit_to[2])))
@@ -429,6 +461,320 @@ def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, th
             if cz.get('waterfalls'):
                 plan['waterfalls'] = dict(count=1)
     return plan
+
+
+# ================================================================================================= terrain (phase 2)
+def _near(own, k, r):
+    x, y, z = k
+    return any((x + dx, y + dy, z) in own for dy in range(-r, r + 1) for dx in range(-r, r + 1))
+
+
+def _grid_dist(occ, cap):
+    """chessboard distance (up to cap + 1) of every cell of a boolean grid to its nearest true cell"""
+    import numpy as np
+    dist = np.where(occ, 0, cap + 1).astype(np.int16)
+    cur = occ.copy()
+    for d in range(1, cap + 1):
+        nxt = cur.copy()
+        nxt[1:, :] |= cur[:-1, :]
+        nxt[:-1, :] |= cur[1:, :]
+        nxt[:, 1:] |= nxt[:, :-1].copy()
+        nxt[:, :-1] |= nxt[:, 1:].copy()
+        dist[nxt & ~cur] = d
+        cur = nxt
+    return dist
+
+
+def terrain_sources(areas, ci, z0, cfg, dungeon):
+    """per outdoor area of the continent (no dungeon zone): its box on z0, the ground ids of its main walkable family and
+    the decoration pieces standing on its walkable ground. A city gives its frame ground (the plain land round a town)"""
+    fam_of = {}
+    for name, d in cfg['families'].items():
+        for row in d.get('grounds', []):
+            if isinstance(row[0], int):
+                fam_of.setdefault(row[0], name)
+    import area_plan_decor as D
+    decor_ids = {i for g in D.kits()['groups'].values() for i in g['ids']}
+    out = []
+    for a in areas:
+        if a['cont'] != ci or a['kind'] not in ('zone', 'city', 'district') or a.get('copy_of') or dungeon(a):
+            continue
+        res = a['res']
+        keys = [k for k in res['walk'] if k[2] == z0 and k in res['tiles']]
+        if not keys:
+            continue
+        xs, ys = [k[0] for k in keys], [k[1] for k in keys]
+        if a['kind'] == 'zone':
+            count = {}
+            for k in keys:
+                gid = res['tiles'][k]['ground']
+                count[gid] = count.get(gid, 0) + 1
+            main = max(count, key=lambda i: (count[i], -i))
+            fam = fam_of.get(main)
+            grounds = sorted(i for i in count if (fam_of.get(i) == fam if fam else i == main)) or [main]
+            decor = sorted({it[0] for k in keys for it in res['tiles'][k]['items'] if it[0] in decor_ids})
+        else:
+            grounds, decor = [res['manifest']['frame']['ground']], []
+        out.append((min(xs), min(ys), max(xs), max(ys), grounds, decor))
+    return out
+
+
+def lay_terrain(tiles, owner, areas, ci, rec, city_ai, fallback, seed, client_pair, dungeon):
+    """the land of a continent (phase 2): a coast LAND_REACH tiles round its areas (the surface tiles and frames), the
+    ground of the nearest outdoor area's own floor (grass round a forest, bog round a marsh, marble round the sky) with a
+    share of its decoration, then COAST_WATER tiles of water (earth) or lava (hell); past it nothing (the sky continent's
+    islands float in the void). Seams wander by noise; the border pieces come after (Surface.borders). -> land tiles"""
+    import numpy as np
+    x1, y1, x2, y2 = rec['layout']['rect']
+    z0 = rec['z']
+    pad = LAND_REACH[1] + COAST_WATER + 2
+    gx1, gy1 = x1 - pad, y1 - pad
+    W, H = x2 - x1 + 1 + 2 * pad, y2 - y1 + 1 + 2 * pad
+    occ = np.zeros((H, W), dtype=bool)
+    for (x, y, z) in tiles:
+        if z == z0 and gx1 <= x < gx1 + W and gy1 <= y < gy1 + H:
+            occ[y - gy1, x - gx1] = True
+    cap = LAND_REACH[1] + COAST_WATER
+    dist = _grid_dist(occ, cap)
+    cfg = WG.audit_cfg(client_pair)
+    srcs = terrain_sources(areas, ci, z0, cfg, dungeon)
+    theme = rec.get('theme')
+    sea = {'earth': (cfg.get('water') or {}).get('families', {}).get('water_deep', {}).get('grounds', [[None]])[0][0],
+           'hell': cfg['families'].get('lava', {}).get('grounds', [[None]])[0][0]}.get(theme)
+    nz = WG._wave(WG.sub_seed(seed, rec['id'] + ':terrain'))
+    wv = WG._wave(WG.sub_seed(seed, rec['id'] + ':seam'))
+    lo, hi = LAND_REACH
+    land = 0
+    ys, xs = np.nonzero((dist > 0) & (dist <= cap))
+    for yy, xx in zip(ys.tolist(), xs.tolist()):
+        x, y = xx + gx1, yy + gy1
+        k = (x, y, z0)
+        if k in tiles:
+            continue
+        d = int(dist[yy, xx])
+        reach = lo + (hi - lo) * min(1.0, max(0.0, 0.5 + nz(x, y) / 6.0))
+        if d <= reach:
+            best, bd = None, None
+            for bx1, by1, bx2, by2, grounds, decor in srcs:
+                dx, dy = max(bx1 - x, 0, x - bx2), max(by1 - y, 0, y - by2)
+                dd = math.sqrt(dx * dx + dy * dy) + WG.BLEND_NOISE * wv(x, y)
+                if bd is None or dd < bd:
+                    best, bd = (grounds, decor), dd
+            h = (x * 7919 + y * 104729) & 0xffff
+            if best:
+                grounds, decor = best
+                t = dict(ground=grounds[h % len(grounds)], items=[], flags=0)
+                if decor and (h % 1000) < TERRAIN_DECOR * 1000 and d >= 2:
+                    t['items'].append((decor[(h // 7) % len(decor)], {}))
+            else:
+                t = dict(ground=fallback, items=[], flags=0)
+        elif sea and d <= reach + COAST_WATER:
+            t = dict(ground=sea, items=[], flags=0)
+        else:
+            continue
+        tiles[k] = t
+        owner[k] = city_ai
+        land += 1
+    return land
+
+
+# ================================================================================================= polish (phase 2)
+def spawn_entries(res):
+    """one (x, y, z, name) per monster of the zone's spawns, at the tile spawn_xml puts it on"""
+    out = []
+    for s in res['spawns'] + ([res['boss']] if res.get('boss') else []):
+        used = 0
+        for dx, dy in ((0, 0), (1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)):
+            if used >= s['count']:
+                break
+            if (s['x'] + dx, s['y'] + dy, s['z']) in res['walk']:
+                out.append((s['x'] + dx, s['y'] + dy, s['z'], s['monster']))
+                used += 1
+    return out
+
+
+def hunt_density(res, boss_name=None):
+    """monsters a 100 walkable tiles off the protection zone, the boss left out (audit_hunts.py per100)"""
+    tiles = sum(1 for t in res['walk'] if not (res['tiles'].get(t, {}).get('flags', 0) & PC.FLAG_PZ))
+    n = sum(1 for e in spawn_entries(res) if not boss_name or e[3].lower() != boss_name.lower())
+    return 100.0 * n / tiles if tiles else 0.0
+
+
+def denser(plan, factor):
+    """the plan with every pack spawn (not the boss room's) grown by factor"""
+    p = copy.deepcopy(plan)
+    for s in p['spawns']:
+        if s['zone'] != 'boss':
+            s['count'] = max(s['count'], int(math.ceil(s['count'] * factor)))
+            s['pack'] = 2 if s['count'] >= 4 else 1
+    return p
+
+
+def look_polish(plan, res):
+    """the zone's look pass: a hung piece whose wall run is cut and a block alone on the floor (audit_plan_look.py
+    HANGING_CUT, LONE_PROP) come off their tile. -> pieces taken"""
+    import audit_plan_look as AL
+    gone = 0
+    for code, x, y, z, text in AL.look_findings(plan, res):
+        if code not in LOOK_POLISH or not text.startswith('id '):
+            continue
+        t = res['tiles'].get((x, y, z))
+        iid = int(text.split()[1])
+        if not t:
+            continue
+        keep = [it for it in t['items'] if it[0] != iid]
+        gone += len(t['items']) - len(keep)
+        t['items'] = keep
+    return gone
+
+
+
+def _open_tiles(res, keep_off):
+    """walkable tiles off the protection zone whose eight neighbours are walkable and that keep off the given tiles"""
+    walk, tiles = res['walk'], res['tiles']
+    out = set()
+    for t in walk:
+        x, y, z = t
+        if t in keep_off or (tiles.get(t, {}).get('flags', 0) & PC.FLAG_PZ) or not tiles.get(t):
+            continue
+        if any(it for it in tiles[t]['items']):
+            continue
+        if all((x + dx, y + dy, z) in walk for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+            out.add(t)
+    return out
+
+
+def _keep_off(res, r=1):
+    out = set()
+    for x, y, z, _n in spawn_entries(res):
+        for dx in range(-r, r + 1):
+            for dy in range(-r, r + 1):
+                out.add((x + dx, y + dy, z))
+    b = res.get('boss')
+    if b:
+        for dx in range(-2, 3):
+            for dy in range(-2, 3):
+                out.add((b['x'] + dx, b['y'] + dy, b['z']))
+    return out
+
+
+def _one_region(walk_floor, gone):
+    """is the floor's walkable set, less `gone`, still one 4-connected region?"""
+    left = set(walk_floor) - set(gone)
+    if not left:
+        return True
+    start = next(iter(left))
+    seen, todo = {start}, [start]
+    while todo:
+        x, y, z = todo.pop()
+        for n in ((x + 1, y, z), (x - 1, y, z), (x, y + 1, z), (x, y - 1, z)):
+            if n in left and n not in seen:
+                seen.add(n)
+                todo.append(n)
+    return len(seen) == len(left)
+
+
+def _place(res, picks):
+    for t, iid in picks:
+        res['tiles'][t]['items'].append((iid, {}))
+        res['walk'].discard(t)
+
+
+def _regions_ok(res, picks):
+    """the pieces cut no floor of the area apart (each floor's walkable ground stays as connected as before)"""
+    gone = {t for t, _i in picks}
+    for z in {t[2] for t in gone}:
+        fl = {t for t in res['walk'] if t[2] == z}
+        before = _one_region(fl, ())
+        if before and not _one_region(fl, gone):
+            return False
+        if not before:
+            # a floor of several parts (stairs join them): no piece may close a 4-neighbour gap
+            for (x, y, zz) in gone:
+                ns = [(x + 1, y, zz), (x - 1, y, zz), (x, y + 1, zz), (x, y - 1, zz)]
+                if sum(1 for n in ns if n in fl and n not in gone) < 4:
+                    return False
+    return True
+
+
+def arena_polish(res, theme):
+    """an act boss's room as an arena (phase 2): a ring of eight pillars and four fires round its middle, on open ground
+    off the boss and the spawns, never closing a way. -> pieces placed"""
+    import area_plan_decor as D
+    r = res['zrect'].get('boss')
+    kit = ARENA_KIT.get(theme)
+    if not r or not kit:
+        return 0
+    groups = D.kits()['groups']
+    if kit[0] not in groups or kit[1] not in groups:
+        return 0
+    x1, y1, x2, y2, z = r
+    room = [t for t in res['walk'] if t[2] == z and x1 <= t[0] <= x2 and y1 <= t[1] <= y2]
+    if len(room) < ARENA_MIN[0] * ARENA_MIN[1] // 2:
+        return 0
+    cx = sum(t[0] for t in room) / float(len(room))
+    cy = sum(t[1] for t in room) / float(len(room))
+    rad = min(x2 - x1, y2 - y1) / 2.0
+    cand = _open_tiles(res, _keep_off(res)) & set(room)
+    picks, used = [], set()
+    rings = [(0.5, 8, 0.0, kit[0]), (0.78, 4, math.pi / 4, kit[1])]
+    for frac, n, off, gname in rings:
+        ids = groups[gname]['ids']
+        for i in range(n):
+            a = off + 2 * math.pi * i / n
+            px, py = cx + frac * rad * math.cos(a), cy + frac * rad * math.sin(a)
+            near = sorted((t for t in cand if t not in used and abs(t[0] - px) <= 3 and abs(t[1] - py) <= 3
+                           and all(max(abs(t[0] - u[0]), abs(t[1] - u[1])) >= 3 for u in used)),
+                          key=lambda t: ((t[0] - px) ** 2 + (t[1] - py) ** 2, t))
+            if near:
+                used.add(near[0])
+                picks.append((near[0], ids[(near[0][0] * 7 + near[0][1]) % len(ids)]))
+    if not picks or not _regions_ok(res, picks):
+        return 0
+    _place(res, picks)
+    # a pillar alone on the floor reads as a stray block (audit_plan_look.py LONE_PROP): candles at its foot
+    cids = groups.get('candles', {}).get('ids') or []
+    pil = set(groups[kit[0]]['ids'])
+    for t, iid in picks:
+        if iid not in pil or not cids:
+            continue
+        for dx, dy in ((0, 1), (1, 0), (-1, 0), (0, -1)):
+            n = (t[0] + dx, t[1] + dy, t[2])
+            if n in res['walk'] and res['tiles'].get(n) and not res['tiles'][n]['items']:
+                res['tiles'][n]['items'].append((cids[(n[0] + n[1]) % len(cids)], {}))
+                break
+    return len(picks)
+
+
+def embers(res, theme, seed):
+    """fires in the hunt zones of a theme (EMBERS: the sky burns, phase 2), on open ground off the spawns. -> placed"""
+    import area_plan_decor as D
+    spec_ = EMBERS.get(theme)
+    if not spec_:
+        return 0
+    names, per, gap = spec_
+    groups = D.kits()['groups']
+    ids = [i for n in names if n in groups for i in groups[n]['ids']]
+    if not ids:
+        return 0
+    boss = res['zrect'].get('boss')
+    cand = sorted(t for t in _open_tiles(res, _keep_off(res, 2))
+                  if not (boss and t[2] == boss[4] and boss[0] - 2 <= t[0] <= boss[2] + 2 and boss[1] - 2 <= t[1] <= boss[3] + 2))
+    rng = random.Random(seed)
+    rng.shuffle(cand)
+    want = len(res['walk']) // per
+    picks, used = [], []
+    for t in cand:
+        if len(picks) >= want:
+            break
+        if any(u[2] == t[2] and max(abs(u[0] - t[0]), abs(u[1] - t[1])) < gap for u in used):
+            continue
+        used.append(t)
+        picks.append((t, ids[rng.randrange(len(ids))]))
+    if picks and not _regions_ok(res, picks):
+        return 0
+    _place(res, picks)
+    return len(picks)
 
 
 def play_band(lo, hi):
@@ -542,6 +888,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             hub['serves'].append(act['id'])
         zres = {}
         taken = set()
+        prev_med = 0
         for k, (act, cz) in enumerate(allz):
             box = boxes[cz['id']]
             prev_box = boxes[allz[k - 1][1]['id']] if k else None
@@ -557,16 +904,49 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             lo, hi = cz['level']
             band = play_band(lo, hi)
             words = cz.get('words') or theme['words']
-            mlist = WG.pick_monsters(band, words, zrng, k=2 if cz['size'][0] < 100 else 3, taken=taken)
+            # phase 2: monsters inside the band first, and none twice the level of the zone before (a `danger` step of
+            # audit_hunt_transitions.py)
+            ceil_ = int(STEP_CEILING * max(prev_med, 8)) if prev_med else None
+            mlist = WG.pick_monsters(band, words, zrng, k=2 if cz['size'][0] < 100 else 3, taken=taken, in_band=True,
+                                     ceiling=ceil_)
             taken.update(mlist)
+            lv_ = sorted((mons.get(n.lower()) or {}).get('level') or 0 for n in mlist)
+            prev_med = lv_[len(lv_) // 2] if lv_ else prev_med
             boss = cz.get('boss')
             boss_m = mons[boss.lower()]['name'] if boss and boss.lower() in mons else None
             hub = hub_of[act['id']]
             players, target = zone_density(spec, act, cz)
-            plan = zone_plan(cz, box, z0, zb, kind, WG.sub_seed(spec['_seed'], cz['id']), mlist, entry, exit_,
-                             hub['landing'], theme, zrng, boss_m, spawn_target=target, band=band)
             step(ci, nconts, 'zone', k + 1, len(allz), cz['id'])
-            plan, res = WG.compile_or_fail(plan, client_pair, log, zone_tries())
+            # phase 2: hunt zones a third of the box; a box they do not fit takes the quarter of phase 1
+            # a dungeon (hall, crypt, vault) keeps the quarter rooms: its thirds leave long empty halls (audit sparse)
+            for div in ((4,) if kind == 'dungeon' else (ZONE_DIV, 4)):
+                st_ = zrng.getstate()
+                plan = zone_plan(cz, box, z0, zb, kind, WG.sub_seed(spec['_seed'], cz['id']), mlist, entry, exit_,
+                                 hub['landing'], theme, zrng, boss_m, spawn_target=target, band=band, div=div)
+                try:
+                    plan, res = WG.compile_or_fail(plan, client_pair, log, zone_tries())
+                    break
+                except WG.WorldError:
+                    if div == 4:
+                        raise
+                    zrng.setstate(st_)
+            dens = hunt_density(res, boss_m)
+            for _grow in range(DENSITY_PASSES):
+                if not 0 < dens < DENSITY_LOW:
+                    break
+                # the packs grow toward DENSITY_GOAL, again while a big floor leaves them short; the plan that
+                # changed nothing else compiles the same way
+                try:
+                    p2, r2 = WG.compile_or_fail(denser(plan, DENSITY_GOAL / dens), client_pair, log)
+                    d2 = hunt_density(r2, boss_m)
+                    if d2 <= dens:
+                        break
+                    plan, res, dens = p2, r2, d2
+                except WG.WorldError as e:
+                    W('zone %s: the denser packs did not compile (%s)' % (cz['id'], str(e)[:120]))
+                    break
+            polish = dict(look=look_polish(plan, res), arena=arena_polish(res, cont['theme']) if boss_m else 0,
+                          embers=embers(res, cont['theme'], WG.sub_seed(spec['_seed'], cz['id'] + ':embers')))
             areas.append(dict(id=plan['id'], kind='zone', cont=ci, res=res, plan=plan))
             clash = occupied & set(res['tiles'])
             if clash:
@@ -593,7 +973,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                       minutes=cz.get('minutes'), box=list(box), start=list(res['arrival']), monsters=sorted(set(mlist)),
                       boss=bossrec, hub=hub['id'], entry=entry, exit=exit_,
                       features=sorted(k_ for k_ in ('water', 'plateaus', 'waterfalls', 'buildings') if plan.get(k_)),
-                      players_per_copy=players, spawn_target=target, spawns_per_copy=len(res['spawns']),
+                      players_per_copy=players, spawn_target=target, spawns_per_copy=len(res['spawns']), polish=polish,
                       monsters_per_copy=sum(s_['count'] for s_ in res['spawns']), copies=[])
             if len(res['spawns']) < target:
                 (E if target >= players / 2.0 else W)('zone %s: %d spawn blocks for %d players a copy (target %d)' % (
@@ -727,8 +1107,15 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         walk |= ar['res']['walk']
     for k, a1, a2 in collide[:10]:
         E('areas %s and %s share tile %s' % (a1, a2, k))
+    dungeon = lambda ar: (cat['biomes'].get(ar['plan'].get('biome')) or {}).get('kind') == 'dungeon'
     for ai, ar in enumerate(areas):
+        own = ar['res']['tiles']
+        trim = dungeon(ar) and ar['kind'] == 'zone'
         for k, t in sorted(ar['res']['frame'].items()):
+            # phase 2: a dungeon zone's earth frame keeps DUNGEON_FRAME tiles behind its walls on the surface; the
+            # continent's terrain takes the rest (it was a wide earth sheet round the halls, crypts and vaults)
+            if trim and k[2] == ar['res']['origin'][2] and not _near(own, k, DUNGEON_FRAME):
+                continue
             if k not in tiles:
                 tiles[k] = t
                 owner[k] = ai
@@ -736,24 +1123,10 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     for ci, rec in enumerate(conts):
         city = next(a for a in areas if a['id'] == rec['cities'][0]['area'])
         g = city['res']['manifest']['frame']['ground']
-        x1, y1, x2, y2 = rec['layout']['rect']
-        coast = rec['layout']['coast']
-        nz = WG.noise(WG.sub_seed(spec['_seed'], rec['id'] + ':coast'))
         z0 = rec['z']
         city_ai = areas.index(city)
-        pick = WG.blend_picker(tiles, areas, ci, z0, rec, spec['_seed']) if feat['blend'] else None
         if spec.get('land', 'fill') == 'fill':
-            for y in range(y1, y2 + 1):
-                for x in range(x1, x2 + 1):
-                    d = min(x - x1, x2 - x, y - y1, y2 - y)
-                    s = (x - x1) + (y - y1) if min(x - x1, x2 - x) > min(y - y1, y2 - y) else (y - y1) * 3 + (x - x1)
-                    if d < coast * (0.15 + 0.7 * nz(s)):
-                        continue
-                    k = (x, y, z0)
-                    if k not in tiles:
-                        tiles[k] = dict(ground=g, items=[], flags=0) if pick is None else pick(x, y)
-                        owner[k] = city_ai
-                        land += 1
+            land += lay_terrain(tiles, owner, areas, ci, rec, city_ai, g, spec['_seed'], client_pair, dungeon)
         rec['land_ground'] = g
     if feat['blend']:
         surf = WG.Surface(tiles, walk, areas, client_pair)
@@ -805,25 +1178,11 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             crec['temple_inner'] = inner
             towns.append((crec['town'], crec['name'], crec['temple']))
         rec['temple'] = rec['cities'][0]['temple']
-    # the Guia das Sendas (system Sendas Errantes, key wandering_paths; owner 2026-12-11): an NPC spot on the plaza of the
-    # city that asks for it, in place of an endgame teleport room with a portal per hunt (none is laid in campaign
-    # mode); the server system comes later
-    for rec in conts:
-        for crec in rec['cities']:
-            if not crec['wandering_paths']:
-                continue
-            cres = by_id[crec['area']]['res']
-            pz = cres['zrect']['plaza']
-            mid = ((pz[0] + pz[2]) // 2, (pz[1] + pz[3]) // 2)
-            busy = [tuple(r['npc']) for r in cres['buildings'] if r.get('npc')] + [tuple(p['at']) for p in crec['tp_portals']]
-            spots = [t for t in sorted(cres['walk']) if t[2] == pz[4] and pz[0] + 2 <= t[0] <= pz[2] - 2
-                     and pz[1] + 2 <= t[1] <= pz[3] - 2 and WG.plain(tiles, t) and PC._simple(walk, t)
-                     and all(max(abs(t[0] - b[0]), abs(t[1] - b[1])) >= 3 for b in busy)]
-            spots.sort(key=lambda t: (abs(t[0] - mid[0]) + abs(t[1] - mid[1]), t[1], t[0]))
-            if not spots:
-                E('%s: no free plaza tile for the Guia das Sendas' % crec['area'])
-                continue
-            crec['npcs'].append(dict(kind='wandering_paths', name='Guia das Sendas', system='Sendas Errantes', at=list(spots[0])))
+    # the NPCs of every city (phase 2): the priest in the temple, the banker in the depot, a shopkeeper per shop (O860
+    # NPC files of the generated world), and on the plaza the spots of our own NPCs that the server places at startup
+    # (campaign_core.lua K.npcPlan): the Apothecary, the Gambler, the Loot Buyer, the Material Broker, the act's quest
+    # giver, and in the city that asks for it the Guia das Sendas (system Sendas Errantes, owner 2026-12-11)
+    world_npcs = place_city_npcs(spec, conts, by_id, tiles, walk, E)
     # travel: the gate portal at the end of a continent's last act leads to the next continent's first temple; a portal
     # in each later first temple goes back to the previous continent's (the way home is never locked)
     travel = []
@@ -977,12 +1336,182 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                              minutes=sum(z['minutes'] or 0 for z in zs)))
     npcs_out = [dict(n, city=c['id'], cont=c['cont']) for c in cities_out for n in c['npcs']]
     campaign = dict(acts=acts, zones=zones_out, gates=gates, cities=cities_out, waypoints=waypoints, npcs=npcs_out,
-                    hunt_teleport_room=False,
+                    hunt_teleport_room=False, places=campaign_places(cities_out, zones_out, tiles, walk),
                     missing_bosses=missing_bosses(spec), gate_block=list(GATE_ACTION_BLOCK), min_xy=CAMPAIGN_MIN)
     door_ids = set().union(*[r['door_ids'] for a in areas for r in a['res']['buildings']] or [set()])
     return dict(spec=spec, tiles=tiles, walk=walk, owner=owner, areas=areas, conts=conts, houses=houses, house_of=house_of,
                 doors=doors, towns=towns, portals=portals, travel=travel, qa=qa, gaps=gaps, ids=ids, land=land,
-                client_pair=client_pair, features=feat, npcs=[], campaign=campaign, door_ids=door_ids)
+                client_pair=client_pair, features=feat, npcs=world_npcs, campaign=campaign, door_ids=door_ids)
+
+
+# ================================================================================================= NPCs
+# our own NPCs of every city (data/npc/<name>.xml of the repository): kind, NPC file name. The server places them at the
+# spots of the campaign data (campaign.lua, K.npcPlan); one that already stands near (the per-temple placements of
+# item_prices.lua, professions.lua) is left alone
+CITY_NPCS = (('apothecary', 'Veyra the Apothecary'), ('gambler', 'Mordecai Ashwager'), ('loot_buyer', 'Loot Buyer'),
+             ('broker', 'Material Broker'), ('quest', 'Warden Ysolde'))
+PATHWARDEN = 'Pathwarden'   # the Guia das Sendas of data/npc/Pathwarden.xml (wandering_paths.lua places it)
+NPC_GAP = 3                 # tiles between two NPC spots of a plaza (and from a portal or a building's NPC spot)
+
+
+_SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos')
+
+
+def _config_rows(name, pattern):
+    """[(place name, number)] of the resolver calls of a config whose entry carries the number (regex group 2)"""
+    try:
+        text = open(os.path.join(_SCRIPTS, name), encoding='utf-8').read()
+    except OSError:
+        return []
+    return [(m.group(1), int(m.group(2))) for m in re.finditer(pattern, text)]
+
+
+def campaign_places(cities, zones, tiles, walk):
+    """the rooms of the world places table (O969 "Rooms the world needs") the campaign gives, by place name: the
+    Descent and raid portals and the Christmas tree on the first city's plaza (a clear 3 x 3), the gathering grounds by
+    their tier's character level and the rumour grounds by their level, each a point off the camp in the zone whose band
+    holds the level (the nearest band else). The rest stay NEEDS rows (server/README.md "Campaign phase 2")"""
+    used = []
+
+    def plain(t):
+        tile = tiles.get(t)
+        return bool(t in walk and tile and WG.plain(tiles, t))
+
+    def clear(t, r=1):
+        return all(plain((t[0] + dx, t[1] + dy, t[2])) for dx in range(-r, r + 1) for dy in range(-r, r + 1))
+
+    def far(t, d):
+        return all(max(abs(t[0] - u[0]), abs(t[1] - u[1])) >= d or t[2] != u[2] for u in used)
+
+    def ring(c, rmax, ok):
+        for r in range(2, rmax + 1):
+            for dy in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    if max(abs(dx), abs(dy)) == r:
+                        t = (c[0] + dx, c[1] + dy, c[2])
+                        if ok(t):
+                            used.append(t)
+                            return [t[0], t[1], t[2]]
+        return None
+
+    out = {}
+    if cities and cities[0].get('temple'):
+        tp = tuple(cities[0]['temple'])
+        for name in ('portal.descent.main', 'portal.raid.main', 'xmas.tree'):
+            p = ring(tp, 24, lambda t: clear(t) and far(t, 4))
+            if p:
+                out[name] = p
+
+    def zone_of(level):
+        inside = [z for z in zones if z['level'][0] <= level <= z['level'][1]]
+        if inside:
+            return inside[0]
+        return min(zones, key=lambda z: min(abs(z['level'][0] - level), abs(z['level'][1] - level))) if zones else None
+
+    def point(level):
+        z = zone_of(level)
+        if not z:
+            return None
+        x1, y1, x2, y2 = z['box']
+        st = z['start']
+        c = ((x1 + x2) // 2, (y1 + y2) // 2, st[2])
+
+        def ok(t):
+            tile = tiles.get(t)
+            return (x1 <= t[0] <= x2 and y1 <= t[1] <= y2 and t in walk and tile is not None
+                    and not tile.get('flags', 0) & PC.FLAG_PZ and clear(t) and far(t, 10))
+        return ring(c, max(x2 - x1, y2 - y1), ok)
+
+    tiers = [8, 40, 100, 250, 500]   # professions_config.lua C.tiers charLevel
+    for name, tier in _config_rows('professions_config.lua', r'place\("(gather\.[a-z_]+)",[^)]*?tier = (\d+)'):
+        p = point(tiers[min(max(tier, 1), len(tiers)) - 1])
+        if p:
+            out[name] = {'center': {'x': p[0], 'y': p[1], 'z': p[2]}}
+    for name, level in _config_rows('rumours_config.lua', r'place\("(rumour\.[a-z_]+)",[^)]*?level = (\d+)'):
+        p = point(level)
+        if p:
+            out[name] = {'point': {'x': p[0], 'y': p[1], 'z': p[2]}}
+    return out
+
+
+def place_city_npcs(spec, conts, by_id, tiles, walk, E):
+    """the NPCs of the campaign cities -> the generated NPC records (files and spawn lines of the world, O860 roles
+    temple / banker / shop; never a travel NPC: travel is the temples' portals). The plaza spots of our own NPCs go to
+    crec['npcs']"""
+    taken = set(C.npcs())
+    used = set()
+    out = []
+
+    def name_for(base, city):
+        n, k = base, 2
+        while n.lower() in taken:
+            n = '%s of %s' % (base, city) if k == 2 else '%s of %s %d' % (base, city, k)
+            k += 1
+        taken.add(n.lower())
+        return n
+
+    def spot(cands):
+        for t in cands:
+            if t and tuple(t) in walk and tuple(t) not in used and WG.plain(tiles, tuple(t)) and PC._simple(walk, tuple(t)):
+                return tuple(t)
+        return None
+
+    for rec, cont in zip(conts, spec['campaign']['continents']):
+        names = dict(WG.NPC_NAMES[rec['theme']], **(cont.get('npcs') or {}))
+        shops = names['shop'] if isinstance(names['shop'], list) else [names['shop']]
+        for crec in rec['cities']:
+            cres = by_id[crec['area']]['res']
+            acts = [a for a in cont['acts'] if a['id'] in crec['serves']]
+            lo = min(z['level'][0] for a in acts for z in a['zones'])
+
+            def add(role, base, at, **data):
+                if at is None:
+                    E('%s: no free tile for the %s NPC' % (crec['area'], role))
+                    return
+                used.add(at)
+                job, greet, bye = WG.npc_words(role, dict(name=crec['name']), '')
+                out.append(dict(role=role, name=name_for(base, crec['name']), cont=rec['id'], continent=crec['name'],
+                                city=crec['id'], at=list(at), look=WG.NPC_LOOKS[role], colours=list(WG.NPC_COLOURS[rec['theme']]),
+                                job=job, greet=greet, farewell=bye, **data))
+
+            def inside(r):
+                return sorted((t for t in r['foot'] if t not in r['walls'] and t not in r['door']), key=lambda t: (t[1], t[0]))
+            for r in cres['buildings']:
+                if r['kind'] == 'temple':
+                    add('temple', names['temple'], spot([r['npc']] + [t for t in inside(r) if t not in crec['temple_inner'][:2]]))
+            si = 0
+            for r in cres['buildings']:
+                if r['kind'] == 'shop':
+                    kind = 'general' if si % 2 == 0 else 'potions'
+                    add('shop', shops[si % len(shops)], spot([r['npc']] + inside(r)), goods=WG.shop_goods(kind, lo), shop=kind)
+                    si += 1
+            for r in cres['buildings']:
+                if r['kind'] == 'depot':
+                    add('banker', names['banker'], spot([r['npc']] + inside(r)))
+            # the plaza: our own NPCs, nearest the middle first, NPC_GAP tiles apart and from every portal and NPC
+            pz = cres['zrect']['plaza']
+            mid = ((pz[0] + pz[2]) // 2, (pz[1] + pz[3]) // 2)
+            busy = [tuple(r['npc']) for r in cres['buildings'] if r.get('npc')] + [tuple(p['at']) for p in crec['tp_portals']] \
+                + [tuple(n['at']) for n in out if n['city'] == crec['id']]
+            free_ = [t for t in sorted(cres['walk']) if t[2] == pz[4] and pz[0] + 2 <= t[0] <= pz[2] - 2
+                     and pz[1] + 2 <= t[1] <= pz[3] - 2 and WG.plain(tiles, t) and PC._simple(walk, t)]
+            free_.sort(key=lambda t: (abs(t[0] - mid[0]) + abs(t[1] - mid[1]), t[1], t[0]))
+            kinds = ([('wandering_paths', PATHWARDEN)] if crec['wandering_paths'] else []) + list(CITY_NPCS)
+            for kind, npc in kinds:
+                at = next((t for t in free_ if t not in used and
+                           all(max(abs(t[0] - b[0]), abs(t[1] - b[1])) >= NPC_GAP for b in busy)), None)
+                if at is None:
+                    E('%s: no free plaza tile for the %s NPC' % (crec['area'], npc))
+                    continue
+                used.add(at)
+                busy.append(at)
+                n = dict(kind=kind, npc=npc, name=npc, at=list(at))
+                if kind == 'wandering_paths':
+                    n.update(name='Guia das Sendas', system='Sendas Errantes')
+                if kind == 'quest':
+                    n['acts'] = list(crec['serves'])
+                crec['npcs'].append(n)
+    return out
 
 
 def zres_of(areas, area_id):
@@ -1013,7 +1542,8 @@ def manifest_of(world):
                 towns=[dict(id=t[0], name=t[1], temple=list(t[2])) for t in world['towns']],
                 travel=world['travel'], portals=world['portals'], tiles=len(world['tiles']), walkable=len(world['walk']),
                 land_tiles=world['land'], gaps=world['gaps'], qa=[dict(level=l, message=m) for l, m in world['qa']],
-                features=world.get('features'), client_pair=world.get('client_pair'))
+                features=world.get('features'), client_pair=world.get('client_pair'),
+                npcs=[{k: v for k, v in n.items() if k not in ('job', 'greet', 'farewell')} for n in world.get('npcs', [])])
 
 
 def notes_text(world):
@@ -1030,7 +1560,10 @@ def notes_text(world):
                 if r['npc']:
                     L.append('  NPC spot %s %s: %d,%d,%d' % (r['id'], r['kind'], r['npc'][0], r['npc'][1], r['npc'][2]))
             for n in c['npcs']:
-                L.append('  NPC spot %s (%s, %s): %d,%d,%d (the server system comes later)' % (n['name'], n['system'], n['kind'], n['at'][0], n['at'][1], n['at'][2]))
+                L.append('  NPC spot %s (%s, data/npc/%s.xml): %d,%d,%d (placed by the server at startup)' % (
+                    n['name'], n['kind'], n['npc'], n['at'][0], n['at'][1], n['at'][2]))
+            for n in [n for n in world.get('npcs', []) if n.get('city') == c['id']]:
+                L.append('  NPC %s (%s, generated file): %d,%d,%d' % (n['name'], n['role'], n['at'][0], n['at'][1], n['at'][2]))
             for p in c['tp_portals']:
                 L.append('  teleport %s -> %s %s' % (','.join(map(str, p['at'])), p['target'], ','.join(map(str, p['to']))))
         for z in [z for z in cam['zones'] if z['cont'] == rec['id']]:

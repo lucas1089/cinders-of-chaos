@@ -173,8 +173,17 @@ class _Parser:
             v = None
         elif re.match(r'[A-Za-z_]', tok):
             self.take()
+            name = tok
             while self.peek() in ('.', ':') and self.peek(1) and re.match(r'[A-Za-z_]', self.peek(1)):
+                name += self.peek() + self.peek(1)
                 self.i += 2
+            if name in ('place', 'Chaos.place') and self.peek() == '(' and self.peek(2) == ',':
+                # world places (O969): place("name", old) reads as old, the old map's value
+                self.i += 3
+                v = self.value()
+                if self.peek() == ')':
+                    self.take()
+                return v
             if self.peek() == '(':
                 self.skip_group('(', ')')
             v = None

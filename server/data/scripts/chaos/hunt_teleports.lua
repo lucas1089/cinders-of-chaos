@@ -33,6 +33,11 @@ ChaosHuntTeleports = ChaosHuntTeleports or {}
 local HT = ChaosHuntTeleports
 local H = ChaosHuntTeleportsCore
 local cfg = ChaosHuntTeleportsConfig
+-- the teleport room is the base map's (O969): a generated world has none (its campaign data says hunt_teleport_room =
+-- false), so on a world (data/lib/chaos_place.lua) the whole system is off
+if ChaosPlace and ChaosPlace.oldMap and not ChaosPlace.oldMap() then
+	cfg.enabled = false
+end
 
 local PLACES = "data/lib/chaos_hunt_places.lua"
 

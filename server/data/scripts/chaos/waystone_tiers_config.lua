@@ -13,6 +13,19 @@
 -- and experience follow the engine's own level formulas (health x(1 + 0.0074 L), damage x(1 + 0.0015 L),
 -- experience x L), from the monster's hunting level to the run's level, as the generated areas scale theirs
 -- (areagen_core.lua A.levelScale). A map with no run yet counts at the first tier of its band.
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 return {
 	enabled = true,
 
@@ -105,18 +118,18 @@ return {
 	-- the maps of each base tier (tier_maps.lua teleportMapping: fromPos / toPos of each area); the map's monsters are
 	-- that base tier's (below), whatever the run's tier
 	maps = {
-		{tier = 1, from = {x = 33314, y = 33066, z = 8}, to = {x = 33606, y = 33178, z = 8}},
-		{tier = 1, from = {x = 32848, y = 33353, z = 7}, to = {x = 33096, y = 33506, z = 7}},
-		{tier = 2, from = {x = 33294, y = 32984, z = 7}, to = {x = 33463, y = 33140, z = 7}},
-		{tier = 2, from = {x = 33100, y = 33083, z = 8}, to = {x = 33281, y = 33215, z = 8}},
-		{tier = 3, from = {x = 32847, y = 33173, z = 7}, to = {x = 33067, y = 33294, z = 7}},
-		{tier = 3, from = {x = 32911, y = 33044, z = 8}, to = {x = 33073, y = 33241, z = 8}},
-		{tier = 4, from = {x = 33112, y = 33168, z = 7}, to = {x = 33303, y = 33308, z = 7}},
-		{tier = 4, from = {x = 33156, y = 33305, z = 8}, to = {x = 33349, y = 33453, z = 8}},
-		{tier = 5, from = {x = 33351, y = 33170, z = 7}, to = {x = 33556, y = 33356, z = 7}},
-		{tier = 5, from = {x = 32930, y = 32960, z = 7}, to = {x = 33245, y = 33129, z = 7}},
-		{tier = 6, from = {x = 32890, y = 33257, z = 8}, to = {x = 33107, y = 33437, z = 8}},
-		{tier = 6, from = {x = 33124, y = 33376, z = 7}, to = {x = 33395, y = 33582, z = 7}}
+		place("waystone.map.1", {tier = 1, from = {x = 33314, y = 33066, z = 8}, to = {x = 33606, y = 33178, z = 8}}),
+		place("waystone.map.2", {tier = 1, from = {x = 32848, y = 33353, z = 7}, to = {x = 33096, y = 33506, z = 7}}),
+		place("waystone.map.3", {tier = 2, from = {x = 33294, y = 32984, z = 7}, to = {x = 33463, y = 33140, z = 7}}),
+		place("waystone.map.4", {tier = 2, from = {x = 33100, y = 33083, z = 8}, to = {x = 33281, y = 33215, z = 8}}),
+		place("waystone.map.5", {tier = 3, from = {x = 32847, y = 33173, z = 7}, to = {x = 33067, y = 33294, z = 7}}),
+		place("waystone.map.6", {tier = 3, from = {x = 32911, y = 33044, z = 8}, to = {x = 33073, y = 33241, z = 8}}),
+		place("waystone.map.7", {tier = 4, from = {x = 33112, y = 33168, z = 7}, to = {x = 33303, y = 33308, z = 7}}),
+		place("waystone.map.8", {tier = 4, from = {x = 33156, y = 33305, z = 8}, to = {x = 33349, y = 33453, z = 8}}),
+		place("waystone.map.9", {tier = 5, from = {x = 33351, y = 33170, z = 7}, to = {x = 33556, y = 33356, z = 7}}),
+		place("waystone.map.10", {tier = 5, from = {x = 32930, y = 32960, z = 7}, to = {x = 33245, y = 33129, z = 7}}),
+		place("waystone.map.11", {tier = 6, from = {x = 32890, y = 33257, z = 8}, to = {x = 33107, y = 33437, z = 8}}),
+		place("waystone.map.12", {tier = 6, from = {x = 33124, y = 33376, z = 7}, to = {x = 33395, y = 33582, z = 7}})
 	},
 
 	-- the monsters of each tier (the base folders waystone_map_<tier>; the map spawns of each tier's two maps hold
@@ -140,18 +153,18 @@ return {
 	-- arrival here is never entered by a tester.
 	tester = {minLevel = 1000, maxSeconds = 600, guardSeconds = 2, kills = 3},
 	arrivals = {
-		[1] = {x = 33597, y = 33141, z = 8}, -- Underground: Map 3 Water
-		[2] = {x = 32877, y = 33496, z = 7}, -- Floor: Map 6 Cave
-		[3] = {x = 33324, y = 33069, z = 7}, -- Floor: Map 2
-		[4] = {x = 33258, y = 33117, z = 8}, -- Underground: Map 2 Cave
-		[5] = {x = 33047, y = 33229, z = 7}, -- Floor: Map 3
-		[6] = {x = 32994, y = 33159, z = 8}, -- Underground: Map 1 Cave
-		[7] = {x = 33123, y = 33232, z = 7}, -- Floor: Map 4 (forest)
-		[8] = {x = 33197, y = 33332, z = 8}, -- Underground: Map 5
-		[9] = {x = 33445, y = 33246, z = 7}, -- Floor: Map 5 (desert)
-		[10] = {x = 32956, y = 33030, z = 7}, -- Floor: Map 1 (Ice)
-		[11] = {x = 32976, y = 33353, z = 8}, -- Underground: Map 4 Undead cave
-		[12] = {x = 33322, y = 33394, z = 7}, -- Floor: Map 7 (forest & desert)
+		[1] = place("waystone.arrival.1", {x = 33597, y = 33141, z = 8}), -- Underground: Map 3 Water
+		[2] = place("waystone.arrival.2", {x = 32877, y = 33496, z = 7}), -- Floor: Map 6 Cave
+		[3] = place("waystone.arrival.3", {x = 33324, y = 33069, z = 7}), -- Floor: Map 2
+		[4] = place("waystone.arrival.4", {x = 33258, y = 33117, z = 8}), -- Underground: Map 2 Cave
+		[5] = place("waystone.arrival.5", {x = 33047, y = 33229, z = 7}), -- Floor: Map 3
+		[6] = place("waystone.arrival.6", {x = 32994, y = 33159, z = 8}), -- Underground: Map 1 Cave
+		[7] = place("waystone.arrival.7", {x = 33123, y = 33232, z = 7}), -- Floor: Map 4 (forest)
+		[8] = place("waystone.arrival.8", {x = 33197, y = 33332, z = 8}), -- Underground: Map 5
+		[9] = place("waystone.arrival.9", {x = 33445, y = 33246, z = 7}), -- Floor: Map 5 (desert)
+		[10] = place("waystone.arrival.10", {x = 32956, y = 33030, z = 7}), -- Floor: Map 1 (Ice)
+		[11] = place("waystone.arrival.11", {x = 32976, y = 33353, z = 8}), -- Underground: Map 4 Undead cave
+		[12] = place("waystone.arrival.12", {x = 33322, y = 33394, z = 7}), -- Floor: Map 7 (forest & desert)
 	},
 
 	-- the layout audit (tools/audit_waystone_maps.py, run on an installed base server; tests/waystone_layouts_test.lua keeps
@@ -184,6 +197,7 @@ return {
 	--   tier IV, underground (lever 33282,33426,8): the corridor grid's platforms are joined by rope bridges whose two
 	--   rows both carry a rope railing (block solid); the north railing of the two bridges on the way to the lever goes
 	-- An entry whose item is not on its tile (any more) is skipped.
+	-- world-places: old-map-only guard:waystone_tiers.lua {
 	clearPath = {
 		{x = 33217, y = 33237, z = 7, item = 2768},
 		{x = 33263, y = 33412, z = 8, item = 3784},
@@ -196,4 +210,5 @@ return {
 		{x = 33276, y = 33412, z = 8, item = 3770},
 		{x = 33277, y = 33412, z = 8, item = 3770}
 	}
+	-- world-places: }
 }

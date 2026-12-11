@@ -721,7 +721,7 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
     # roofs: a dungeon floor at ground level or above gets a flat roof on the floor over it (the client hides it
     # while a player is inside); floors under another floor of the plan are covered already
     roofs = 0
-    if meta['kind'] == 'dungeon':
+    if meta['kind'] == 'dungeon' and plan.get('roof', True):
         for f in range(1, plan['floors'] + 1):
             z = oz + f - 1
             if z > 7 or z == 0:

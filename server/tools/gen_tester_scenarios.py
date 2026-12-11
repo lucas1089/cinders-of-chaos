@@ -250,6 +250,17 @@ CLOSED_ONLY = {
                           'would teleport a bot into a run it does not play)'},
 }
 
+# actions that undo the character the gear-up built (O970), never sent by the random request behaviour: {opcode name: {action:
+# why}}. Live tester run 2026-12-11: a random `resetPreset` on opcode 65 emptied the 241 nodes of a level 994 Mystic's tree (the
+# respec waiver paid 963,000 gold), its maximum health fell from 8,092 to 5,115 and it died 14 more times. The keystone scenario
+# (tester_keystones.py) still sends them itself
+KEEP_SETUP = {
+    'passivetree': {'resetPreset': "undoes the gear-up: it empties the tree the gear-up placed (a level 994 bot lost 37% of its health "
+                                   "to one at random); the keystone scenario sends it itself (O970)",
+                    'refund': "undoes the gear-up: it takes back a node of the tree the gear-up placed; the keystone scenario resets "
+                              "the tree itself (O970)"},
+}
+
 
 def read(path):
     with open(path, encoding='utf-8', errors='replace') as f:
@@ -483,10 +494,10 @@ def build():
         bad = sorted(a for a in acts if a not in ADMIN)
         if bad:
             raise SystemExit('ADMIN_ALLOW names an action that is not in ADMIN: %s %s' % (o, bad))
-    for o, acts in CLOSED_ONLY.items():
+    for o, acts in list(CLOSED_ONLY.items()) + list(KEEP_SETUP.items()):
         missing = sorted(a for a in acts if a not in table.get(o, {}).get('actions', []))
         if o not in table or missing:
-            raise SystemExit('CLOSED_ONLY names an opcode or action no server file answers: %s %s' % (o, missing))
+            raise SystemExit('CLOSED_ONLY / KEEP_SETUP names an opcode or action no server file answers: %s %s' % (o, missing))
     for e in EFFECTS:
         o = e['opcode']
         t = table.get(o)
@@ -538,6 +549,8 @@ def build():
                 why = 'money, report, ticket or code action (DENY_RE)'
             elif a in CLOSED_ONLY.get(o, {}):
                 why = CLOSED_ONLY[o][a]
+            elif a in KEEP_SETUP.get(o, {}):
+                why = KEEP_SETUP[o][a]
             else:
                 continue
             t['skip'].append(a)

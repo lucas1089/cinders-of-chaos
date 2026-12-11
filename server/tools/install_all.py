@@ -536,6 +536,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                Sentry's in Vespergloom Halls; the plans' spawn blocks, names only), wear their outfits and get their rows and spawn
                counts in the installed bounty pool; waits for config.lua chaosClientPair >= 118, README "Client pair guard" and
                "Crimson Lich and Stormguard (O948)"; right after packmonsters
+  campaignbossart tools/install_campaign_boss_art.py  the seven act bosses of the campaign (O966) wear their own outfits 3766-3772
+               (client pair 120, data/monster/monster_campaign_looks.csv) over their stand-in boss looks; only the files of the act
+               bosses' names move; waits for config.lua chaosClientPair >= 120, README "Client pair guard" and "Act bosses of the
+               campaign (O966)"; right after bananamonsters
   importrooms  tools/install_import_rooms.py     the imported rooms of tools/areaplan/import_rooms/ (O791: cuts of a donated map, tools/area_import.py
                room mode) into the map at their origins, byte for byte through the map write guard, and their boss spawn
                blocks (tagged chaosroom) into the spawn file; todo / done / update, a room partly on the map is refused
@@ -2254,6 +2258,15 @@ def step_bananamonsters(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('packmonsters') + 1, 'bananamonsters')  # O948 (pair 118), the Crimson Lich and the Stormguard, after packmonsters
+
+
+def step_campaignbossart(server, data, ctx):
+    # the seven act bosses of the campaign (O966): the client pair guard (config.lua chaosClientPair >= 120) is in the tool
+    args = [tool('install_campaign_boss_art.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_campaign_boss_art.py'))
+
+
+STEPS.insert(STEPS.index('bananamonsters') + 1, 'campaignbossart')  # O966 (pair 120), the act bosses' own art, after the last look step
 
 
 def step_questshowcase(server, data, ctx):

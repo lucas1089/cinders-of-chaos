@@ -51,6 +51,21 @@ eq(rec.secsOnline, 12, "seconds online")
 eq(H.deathRecord(hl, 109, {who = "x", maxHealth = 400}).hits, 1, "hits older than 5 seconds are not in the record")
 eq(H.deathRecord(nil, 109, {who = "x", maxHealth = 0}).hits, 0, "no hits: an empty record")
 eq(H.deathRecord({}, 1, {who = "x"}).killer, "?", "no killer: ?")
+eq(rec.biggestRaw, nil, "no capped hit: no biggest before the cap")
+-- O970: the hit cap. A magic Slagborer Queen hit of 3,606 on a pool of 4,710 at the hunt share 0.60 lands as 2,826
+eq(H.landed(3606, 0.60, 4710), 2826, "landed: the capped part")
+eq(H.landed(1000, 0.60, 4710), 1000, "landed: a hit under the cap is untouched")
+eq(H.landed(3606, nil, 4710), 3606, "landed: no source caps it")
+eq(H.landed(3606, 0.60, 0), 3606, "landed: no pool, nothing cut")
+eq(H.landed(-5, 0.60, 4710), -5, "landed: a negative amount is left to hitAnomaly")
+local cl = {}
+H.pushHit(cl, 10, {damage = 2826, raw = 3606, by = "Slagborer Queen"})
+H.pushHit(cl, 11, {damage = 900, by = "Mange Hound"})
+local crec = H.deathRecord(cl, 12, {who = "Tester Aaa", maxHealth = 4710})
+eq(crec.biggest, 2826, "the record's biggest is what landed")
+eq(crec.biggestPct, 60, "at the cap")
+eq(crec.biggestRaw, 3606, "the biggest before the cap")
+eq(crec.biggestRawPct, 76, "its percent")
 for i = 1, 100 do H.pushHit(hl, 200 + i, {damage = 1}) end
 check(#hl <= H.HIT_KEEP, "the list stays short")
 eq(H.hotSpot(40, {{"a", 30}, {"b", 90}, {"c", 500}})[1], "c", "hotSpot: the highest above the level")
@@ -940,6 +955,23 @@ local line = printed[before + 1] or ""
 check(line:find('"hits":2', 1, true) and line:find('"damage":120', 1, true) and line:find('"biggest":70', 1, true)
 	and line:find('"biggestBy":"wolf"', 1, true), "death line of negative engine damage: " .. line)
 check(T.hits[tester.id] == nil, "and the tester's hits are forgotten")
+-- O970: the hit cap runs after this event; the record keeps what lands after it and the biggest before it
+do
+	local oldCap, oldCore = rawget(_G, "ChaosHitCap"), rawget(_G, "ChaosHitCapCore")
+	ChaosHitCap = {shareOf = function(a) return a == wolf and 0.60 or nil end}
+	ChaosHitCapCore = {pool = function(h) return h end}
+	local maxH = tester:getMaxHealth()
+	local big = math.floor(0.77 * maxH)
+	local r = events.TesterHelperHealth.onHealthChange(tester, wolf, -big, COMBAT_PHYSICALDAMAGE, 0, 0, 0)
+	eq(r, -big, "the capped hit is not changed by the helper (the cap events cut it)")
+	before = #printed
+	events.TesterHelperDeath.onDeath(tester, nil, wolf, wolf)
+	line = printed[before + 1] or ""
+	check(line:find('"biggest":' .. math.floor(0.60 * maxH) .. ',', 1, true) and line:find('"biggestRaw":' .. big .. ',', 1, true),
+		"the death line names the landed hit and the hit before the cap: " .. line)
+	check(HELPER_VERSION >= 62, "the helper is version 62 or later (O970: hits after the cap)")
+	ChaosHitCap, ChaosHitCapCore = oldCap, oldCore
+end
 
 -- stopped: chaos-ctl removed the file, the helper does nothing more
 T.present = function() return false end
@@ -5271,6 +5303,107 @@ do
 	check(#calls == 1 and calls[1][1] == "rift" and calls[1][2] == 15, "realmwar: the source through ChaosRealmWar.onSource")
 	check(m:find('"gained":130', 1, true) and m:find('"before":', 1, true) and m:find('"points":230', 1, true), "realmwar: before, after, gained: " .. m)
 	ChaosRealmWar, ChaosTestersCore, ChaosRealmWarCore = savedW, savedK, savedRK
+end
+
+-- O964: `!tester paths` (helper v60): the Wandering Paths for the closed check wandering_paths; "wandering paths off" while the switch is off;
+-- expire / hold / release only in the closed test mode
+do
+	check(HELPER_VERSION >= 60, "the helper is version 60 or later (O964: paths)")
+	check(H.COMMANDS.paths and H.parseCommand("paths state #3") == "paths", "paths is a registered command")
+	eq(H.parsePaths("").what, "state", "paths: no word is the state")
+	eq(H.parsePaths(" mon ").what, "mon", "paths mon")
+	local e = H.parsePaths("expire path")
+	check(e and e.what == "expire" and e.kind == "path", "paths expire path")
+	eq(H.parsePaths("expire offer").kind, "offer", "paths expire offer")
+	check(H.parsePaths("expire") == nil and H.parsePaths("expire all") == nil and H.parsePaths("give 5") == nil
+		and select(2, H.parsePaths("hold 5")) == H.PATHS_USAGE, "paths: anything else is the usage")
+	check(H.pathsTestOnly("expire") and H.pathsTestOnly("hold") and H.pathsTestOnly("release") and not H.pathsTestOnly("state")
+		and not H.pathsTestOnly("mon") and not H.pathsTestOnly("path"), "paths: the TEST ONLY words")
+	eq(H.pathsGuide({}).mode, "wait", "paths guide: no path, wait")
+	local g = H.pathsGuide({inside = true, pos = {x = 10, y = 10, z = 7}})
+	check(g.mode == "wait" and g.area == "spawn", "paths guide: no monster, wait at the spawn")
+	g = H.pathsGuide({inside = true, pos = {x = 10, y = 10, z = 7}, monster = {pos = {x = 13, y = 10, z = 7}}})
+	check(g.mode == "fight" and g.goal.x == 13, "paths guide: a monster in reach, fight")
+	g = H.pathsGuide({inside = true, pos = {x = 10, y = 10, z = 7}, monster = {pos = {x = 20, y = 10, z = 7}}})
+	check(g.mode == "walk" and g.goal.x == 20 and g.reach[2] == H.PATHS_REACH - 1, "paths guide: farther, walk to it")
+	-- v61: out of the path's area with a path running, back to its arrival (live tester run 2026-12-11)
+	check(HELPER_VERSION >= 61, "the helper is version 61 or later (O964: the way back into the path's area)")
+	g = H.pathsGuide({inside = false, pos = {x = 10, y = 10, z = 7}, entry = {x = 90, y = 12, z = 7}})
+	check(g.mode == "walk" and g.goal.x == 90 and g.area == "entry" and g.reach[1] == 0, "paths guide: out of the area, back to the arrival")
+	eq(H.pathsGuide({inside = false, pos = {x = 10, y = 10, z = 7}}).mode, "wait", "paths guide: out and no path, wait")
+
+	local saved = {ChaosWanderingPaths, ChaosWanderingPathsConfig, ChaosWanderingPathsCore, ChaosTestersCore, ChaosPay, Game.getSpectators}
+	local tp = creature(268435493, "Tester Pth", {store = {[ST] = 1}})
+	ChaosWanderingPaths = nil
+	talks["!tester"].onSay(tp, "!tester", "paths #60")
+	check(last(tp):find("no wandering paths system", 1, true), "paths: no system loaded: " .. last(tp))
+	local cfg = dofile("data/scripts/chaos/wandering_paths_config.lua")
+	dofile("data/scripts/chaos/wandering_paths_core.lua")
+	ChaosWanderingPathsConfig, ChaosWanderingPathsCore = cfg, ChaosWanderingPathsCore
+	local X = {sessions = {}, memberOf = {}, mon = {}}
+	function X.expMult() return 1.2 end
+	ChaosWanderingPaths = X
+	check(cfg.enabled == false, "the shipped Wandering Paths are off")
+	talks["!tester"].onSay(tp, "!tester", "paths #61")
+	check(last(tp):find('"err":"wandering paths off"', 1, true), "paths: switch off: " .. last(tp))
+	cfg.enabled = true
+	local closed = false
+	ChaosTestersCore = {closedOn = function() return closed end}
+	ChaosPay = {total = function(p) return (p.bank or 0) + (p.coins or 0) end}
+	tp.bank, tp.coins = 500000, 2000
+	function tp:getMoney() return self.coins end
+	function tp:removeMoney(n) self.coins = self.coins - n return true end
+	tp.store[cfg.storage.level], tp.store[cfg.storage.seed], tp.store[cfg.storage.offerUntil] = 1000, 77, os.time() + 600
+	talks["!tester"].onSay(tp, "!tester", "paths state #62")
+	local m = last(tp)
+	check(m:find('"on":true', 1, true) and m:find('"seed":77', 1, true) and m:find('"money":502000', 1, true) and m:find('"seq":62', 1, true),
+		"paths state: the storages and the gold: " .. m)
+	check(m:find('"offerMinutes":20', 1, true) and m:find('"grow":1.5', 1, true) and m:find('"limit":1.5', 1, true) and m:find('"curve":', 1, true),
+		"paths state: the config numbers the check holds the prices to: " .. m)
+	check(m:find('"mode":"wait"', 1, true) and not m:find('"session"', 1, true), "paths state: no path, the guide waits")
+	talks["!tester"].onSay(tp, "!tester", "paths hold #63")
+	check(last(tp):find("closed test mode is off", 1, true) and tp.bank == 500000, "paths hold: only in the closed test mode")
+	talks["!tester"].onSay(tp, "!tester", "paths expire offer #64")
+	check(last(tp):find("closed test mode is off", 1, true) and tp.store[cfg.storage.offerUntil] > os.time(), "paths expire: only closed")
+	closed = true
+	talks["!tester"].onSay(tp, "!tester", "paths hold #65")
+	check(last(tp):find('"parked":502000', 1, true) and tp.bank == 0 and tp.coins == 0, "paths hold: the bank and the coins parked: " .. last(tp))
+	check(last(tp):find('"money":0', 1, true) and last(tp):find('"held":502000', 1, true), "paths hold: the bot has nothing left")
+	talks["!tester"].onSay(tp, "!tester", "paths release #66")
+	check(last(tp):find('"released":502000', 1, true) and tp.bank == 502000, "paths release: all back in the bank")
+	talks["!tester"].onSay(tp, "!tester", "paths expire offer #67")
+	check(tp.store[cfg.storage.offerUntil] < os.time() and last(tp):find('"expired":"offer"', 1, true), "paths expire offer: lapsed now")
+	talks["!tester"].onSay(tp, "!tester", "paths expire path #68")
+	check(last(tp):find('"err":"no path runs"', 1, true), "paths expire path: none runs")
+	-- a running path: the bot inside its area, one tagged monster beside it
+	local hunt = {name = "Ashen Hollow", level = 1010, at = {x = 100, y = 100, z = 7}}
+	local path = {hunt = hunt, level = 1000, tier = 5, mods = {{key = "vitality", value = 40}}, bits = 0, rerolls = 0, seed = 77}
+	local sess = ChaosWanderingPathsCore.newSession(cfg, path, tp:getId(), {}, os.time())
+	sess.id = 9
+	X.sessions[9], X.memberOf[tp:getId()] = sess, 9
+	local mob = creature(1073741901, "ash ghoul", {player = false, monster = true, pos = {x = 103, y = 100, z = 7}})
+	X.mon[mob.id] = {sid = 9, hp = sess.fx.health, speed = 0}
+	Game.getSpectators = function() return {tp, mob} end
+	talks["!tester"].onSay(tp, "!tester", "paths #69")
+	m = last(tp)
+	check(m:find('"session":', 1, true) and m:find('"hunt":"Ashen Hollow"', 1, true) and m:find('"expMult":1.2', 1, true)
+		and m:find('"inside":true', 1, true) and m:find('"mode":"fight"', 1, true), "paths state: the running path and the guide: " .. m)
+	check(m:find('"want":' .. ChaosWanderingPathsCore.seconds(cfg, sess.fx), 1, true), "paths state: the path's own length")
+	talks["!tester"].onSay(tp, "!tester", "paths mon #70")
+	m = last(tp)
+	check(m:find('"mon":[', 1, true) and m:find('"name":"ash ghoul"', 1, true) and m:find('"sid":9', 1, true), "paths mon: the tag on the monster: " .. m)
+	-- v61: out of the area (a step past the box) the running path names its arrival and the guide walks back there
+	local home = tp.pos
+	tp.pos = {x = sess.area.x2 + 5, y = 100, z = 7}
+	talks["!tester"].onSay(tp, "!tester", "paths #72")
+	m = last(tp)
+	check(m:find('"inside":false', 1, true) and m:find('"entry":{', 1, true) and m:find('"area":"entry"', 1, true)
+		and m:find('"mode":"walk"', 1, true), "paths state: out of the area, back to the arrival: " .. m)
+	tp.pos = home
+	talks["!tester"].onSay(tp, "!tester", "paths expire path #71")
+	check(sess.endsAt <= os.time() and last(tp):find('"expired":"path"', 1, true), "paths expire path: it ends at the next tick")
+	ChaosWanderingPaths, ChaosWanderingPathsConfig, ChaosWanderingPathsCore, ChaosTestersCore, ChaosPay, Game.getSpectators =
+		saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
 end
 
 print = origPrint

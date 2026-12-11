@@ -252,8 +252,12 @@ PAIR_BANANA_MONSTERS = 118   # pair 117 plus two hunt monsters redrawn from our 
                     # (data/monster/monster_banana_looks.csv, banana_hunt_swaps.csv, install_banana_monsters.py, step `bananamonsters`).
 PAIR_SLIM = 119      # pair 118 slimmed (O954, owner 2026-12-10 "Sim, sobe o 119"; client/tools/sprites/slim_pair.py): orphan
                     # and duplicate sprite records dropped, every thing and id draws the same; spr -311.5 MB. Nothing gates on it.
-PAIR_ASSETS = 119
-PAIR_ASSETS_DAT_MD5 = '2e68acf95b7b3810d7226dfad335b11e'
+PAIR_CAMPAIGN_BOSSES = 120   # pair 119 plus the seven act bosses of the campaign drawn at the game's angle (O966;
+                    # client/tools/sprites/gen_campaign_bosses.py build on pair 119): outfits 3766-3772, the Carniçal, Grael, Velkara,
+                    # Ithrael, Malchior, Thraxas and Caelith wear them only from this pair (data/monster/monster_campaign_looks.csv,
+                    # install_campaign_boss_art.py, step `campaignbossart`).
+PAIR_ASSETS = 120
+PAIR_ASSETS_DAT_MD5 = 'aeb6c2972b514d0f44e22f0e0e3315d2'
 
 
 def parse(text):

@@ -2,6 +2,19 @@
 -- service_npcs_config.lua; server/README.md "Tavern rumours (O394)"). Every number. Plain data, no engine calls: the NPC
 -- reads it in its own Lua state and rumours.lua in the main one, and both must plan the same appearances.
 -- Lua 5.1 / LuaJIT and Lua 5.3.
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 return {
 	enabled = true,
 
@@ -51,8 +64,8 @@ return {
 		},
 		-- the two hunting grounds of invasion_config.lua (read from the real map); more can be added here
 		regions = {
-			{key = "cinderholdfields", name = "the Cinderhold fields", level = 150, point = {x = 32345, y = 32315, z = 7}},
-			{key = "thornmerewilds", name = "the Thornmere wilds", level = 100, point = {x = 32370, y = 31710, z = 7}}
+			place("rumour.cinderholdfields", {key = "cinderholdfields", name = "the Cinderhold fields", level = 150, point = {x = 32345, y = 32315, z = 7}}),
+			place("rumour.thornmerewilds", {key = "thornmerewilds", name = "the Thornmere wilds", level = 100, point = {x = 32370, y = 31710, z = 7}})
 		},
 		huntPlaces = true,
 		levels = {20, 2500}

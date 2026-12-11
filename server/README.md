@@ -982,7 +982,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7107000 - 7108099 | spell ranks (`spell_ranks_config.lua` `storage`, `Chaos.storage.spellRanks`, O686): +0 .. +499 the packed state of the spell with that id (bits 0-4 rank, 5-6 Form I, 7-8 Form II, 9 awakened), +500 version of the block, +501 awakened spells held, +502 Form changes, +503 reserved (the launch grant was removed), +504 time of the last Form pick, +505 its spell id x 10 + tier (the free change window, phase 4), +510 .. +512 Seals (phase 7), +520 .. +529 awakened ids by slot, +600 .. +1099 SP in 1/10000 SP of the spell with that id |
 | 7101000 - 7101004 | ascension quest (`ascension_quest_config.lua`) |
 | 7101010 - 7101019 | Sendas Errantes / Wandering Paths (`wandering_paths_config.lua` `storage`, `Chaos.storage.wanderingPaths`, O964): +0 the active path's end (os.time, 0 none), +1 the offer's seed, +2 the offer's end, +3 the level it was rolled at, +4 the gold options bought (bits), +5 rerolls bought, +6 1 once the offer was entered, +7 paths walked; +8..+9 free |
-| 7101030 - 7101039 | campaign (O965, `campaign_config.lua` `storage`, `Chaos.storage.campaign`): +0 acts done (a bit per act, the act's boss killed), +1..+3 waypoints unlocked (30 bits a key, one per zone, 90 zones), +4 campaign finished (the last act's boss: the account skip); +5..9 free |
+| 7101030 - 7101039 | campaign (O965, `campaign_config.lua` `storage`, `Chaos.storage.campaign`): +0 acts done (a bit per act: the act's quest done, O968, or its boss killed with quests off), +1..+3 waypoints unlocked (30 bits a key, one per zone, 90 zones), +4 campaign finished (the last act done: the account skip); act quests (O968): +5 act bosses killed, +6 the current act's step, +7 its kills; +8..9 free |
 | 7101040 - 7101069 | line spell quests (`Chaos.storage.spellQuest`, `spellquest_core.lua` `keys(n)`; 10 per quest n = 1..3): +0 step (0 none, 1 hunt, 2 trial open, 3 done), +1 kills, +2 fragments, +3 pity, +4 trial attempts, +5 trial cooldown, +6 done time, +7 lines done (a bit per line), +8 and +9 free |
 | 7101070 - 7101079 | the welcome path (`welcomepath_config.lua` `storage`, `Chaos.storage.welcomePath`, O370): +0 state (-1 never seen, 0 on the path, 1 finished, 2 skipped, 3 quiet), +1 current step, +2 kills of the kill step, +3 flags (bit 1: Next Goals opened); +4..9 free. level milestones below |
 | 7101080 - 7101089 | level milestones (`milestones_config.lua` `storage`, O378): +0 the highest milestone level whose Milestone Cache was given or skipped (-1 = not seen yet; the first login sets the baseline); +1..9 free. 7101090 - 7101099 stays free |
@@ -12048,16 +12048,17 @@ or the owner dispatches it; nothing on the VPS changes.
 optional comma list of guided rows or areas (`tester_guided.select_rows`, `testers.py run --guided --only`) or of check names; `bots` 1 to
 20 (default 4); `minutes` 5 to 300 (default 120; a guided run ends sooner when every row has its verdict); `levels` the bots' levels in
 turn (default 150,500,1000,1800, so every level gate of `tester_checks.LEVEL_GATES` has a bot); `switch_on` (default
-on): the systems that ship OFF go ON in the run's server copy only.
+on): the systems that ship OFF go ON in the run's server copy only; `switches` (optional) the keys of `live_switches.py` to switch on
+instead of all of them (e.g. `wanderingpaths`).
 
 **The server.** `tools/ci/unity_live_check.sh --serve-only` as the boss video uses it: the base server and map of `windows-assets`,
 `install_all.py` of the commit with the client pair of the assets (`UL_CLIENT_PAIR=assets`), a private MariaDB, the engine of the newest
 winpkg release, a guard key made in the run and masked. `UL_TESTER_RUN=N` makes the bots by `testers.py setup` (`UL_TESTER_LEVELS`,
-`UL_TESTER_CLASSES`), installs the TEST ONLY helper, puts the closed switch on and writes `WORK/testers.env` (mode 600). `UL_SWITCH_ON=all`
+`UL_TESTER_CLASSES`), installs the TEST ONLY helper, puts the closed switch on and writes `WORK/testers.env` (mode 600). `UL_SWITCH_ON=all` (or KEY,KEY)
 runs `tools/ci/live_switches.py apply` on the run's server before tfs starts.
 
 **The switches.** `tools/ci/live_switches.py` names every config whose top-level switch is `enabled = false,`: in `SWITCHES` (Ashen Rite,
-Soul Album, Rarity Forge, boss trophies, Ember Atlas, Ember Pacts, Altar of Embers, Realm War, Self-Found race) or in `KEEP_OFF` with the
+Soul Album, Rarity Forge, boss trophies, Ember Atlas, Ember Pacts, Altar of Embers, Realm War, Self-Found race, Wandering Paths) or in `KEEP_OFF` with the
 reason (the bazaar lives on the website, Play Integrity needs Google, beta mode lifts the limits the run should see). `check` fails when a
 new off config is in neither list. `apply` refuses a folder inside a git checkout: the repository keeps its switches. Realm War goes on
 without its Frontier map swap (step `realmfrontier` runs only with `--only`).
@@ -38312,12 +38313,41 @@ Computed, not measured in game; not seen live yet.
   1,509 on 1,407 lands as 844. The hunts of the survival model (670-1000) keep 100% of their average damage (`drift`, the
   cap never bites there), so the survival, pack, PvP, Descent and the other balance models do not move: every model's
   `--check` and `--today` stays green.
-- **Not in it.** The elite ranks stay uncapped (a legendary one takes over 100% of the frailest health for 88 monsters, a
-  rare one for 66): they glow and carry a label, the owner may want them in the cap later (`ranks`). Gear resistances and
-  life from gear are not counted, so the real share is lower for a geared character.
+- **Elite ranks (O970).** Live tester run 2026-12-11: a level 865-994 Mystic in the Sablemourn Ossuary ("Mange Hound,
+  Slagborer", 530-645) logged Slagborer Queen hits of 74-86% of its 4,470-4,710 health, Mange Hound and Ashmaw Bonecaller
+  hits of 60-69%. `tests/hunt_hitcap_elite_test.lua` makes the queen again from the real files (`slagborer_queen.xml` level
+  650, melee max 980; the engine bonus, `pace_config.lua` `damage` 0.525, the late boost +30%, the ranks and modifiers of
+  `monster_tiers.lua`): a normal queen's biggest melee roll reaches the player as 1,321, the readings are 2.0-3.0x that. Two
+  causes. (1) The elite ranks were outside the cap: a rare queen with Brutal (x1.4) and Berserker (x1.5 below half health)
+  hits 4,161 (88%), a legendary one with a Ruthless crit 7,074 (150%), and nothing cut them. (2) The tester helper's health
+  event (`TesterHelperHealth`) is registered at the login and the cap's second `capLast` a second later moves the cap
+  events behind it, so the helper logged every hit before the cap: a magic queen with the same two modifiers reads 3,606
+  (77%) and lands 2,826 (60%). Fix: `hunt_hitcap_config.lua` `eliteRanks = {rare, legendary}` take `eliteShare` 0.70, the
+  model's rule, so the rule holds for every hunt rank and an elite still hits harder than the 0.60 of a common one (two
+  elite hits kill, two common ones do not). The Nemesis keeps its own source (0.60), bosses and unpaced monsters stay out.
+  The helper now records what lands (`tester_helper_core.lua` `H.landed`: `ChaosHitCap.shareOf` and `H.pool` on the hit,
+  the event order no longer matters) and names the biggest hit before the cap in the death line (`biggestRaw`,
+  `biggestRawPct`) when the cap cut one; helper v62. The Elite Ice Dragon one-shot of the same run (10,311 on 8,092) was a
+  path monster of the Wandering Paths, capped since O964 by the "paths" source.
+- **Elite numbers.** At the legendary rank (x1.70, modifiers left out: the cap cuts what lands after them) 154 of 758
+  monsters take more than 70% of the frailest class's health in one hit before the cap, 80 more than 100% (rare: 121 and
+  54). With `eliteShare` 0.70: 0 over the rule. `onehit_model.py` runs the elite rank as its own check (`eliteLimit` 0.70 in
+  `onehit_balance_config.lua`); the rule before O970 fails it 154 times. The survival hunts' drift stays 1.0000 (common
+  ranks only), and survival, pack, guardian, boss, boss length and pinnacle `--check` and `--today` stay green.
+- **Not in it.** Gear resistances and life from gear are not counted, so the real share is lower for a geared character.
 - **Tests.** `python3 -I server/tools/onehit_model.py --check && python3 -I server/tools/onehit_model_test.py` (CI);
-  `tests/hunt_hitcap_test.lua` (the rule, the source next to rift and Nemesis, the login, the Frost Larva hit) runs in the
-  server loop. The tester's finding "death within one hit from full health" (`tester_core.py`) is unchanged.
+  `tests/hunt_hitcap_test.lua` (the rule, the source next to rift and Nemesis, the login, the Frost Larva hit, the elite
+  share) and `tests/hunt_hitcap_elite_test.lua` (the queen of the live run, before and after O970) run in the server loop;
+  `tests/tester_helper_test.lua` holds `H.landed` and the death line. The tester's finding "death within one hit from full
+  health" (`tester_core.py`) is unchanged.
+- **The health drop of the same run (O970).** After the first death the Mystic's maximum health fell from 8,092 at level
+  1000 to 5,115 at 994. Not a death penalty: nothing drops on death without a skull (gentle deaths) and the tree keeps its
+  nodes over a death (O190 debt). The console shows `[Chaos respec] waived 963,000 gold` right after the relog: the random
+  request behaviour (`tester_scenarios.py`, its "opcodes" step at 15:06, between the relog and the next death) is the one
+  bot path that pays a tree respec there: `resetPreset` on opcode 65 was in its list and empties the 241 nodes the gear-up
+  had placed, and the gear-up ran once, in the checks before the death. A bot bug, not a game bug: `gen_tester_scenarios.py`
+  `KEEP_SETUP` skips `resetPreset` and `refund` of `passivetree` from the random behaviour (the keystone scenario still
+  sends them itself; `tester_scenarios_test.py`).
 
 ## Ember Descent model (O664) (`tools/descent_model.py`, `tools/descent_numbers.lua`, `chaos/descent_balance_config.lua`; the factors in `descent_core.lua` `paceScale`, `descent.lua` `spawnOne`)
 Measured live in O663: room 1 of the Descent is 2 waves of 4 monsters at 0.60-0.85 of the party level. A level 592 Warrior took
@@ -43947,6 +43977,147 @@ no manifest, `--no-audit` and a manifest finding without items.otb; a real `worl
 `install_all.py` with `--world` and `CHAOS_WORLD_DIR`, the skipped steps and the marker on a later run).
 `tools/ci/check_world_coords_test.py` (the readers, classes, world bounds, line moves, the grid rows, the real scan).
 
+## World places (phase 3) (O969) (`data/lib/chaos_place.lua`, `tools/world_places.py`, `tools/ci/check_world_coords.py`)
+
+A config that names a map position asks one resolver for it. The old map stays as it was. A generated world moves
+the position to its own spot.
+
+```lua
+local place = ChaosPlace and ChaosPlace.place   -- the prelude of every moved config falls back to the file, then to p
+temple = place("temple.main", {x = 32365, y = 32245, z = 7})
+```
+
+`ChaosPlace.place(name, old)` (also `Chaos.place`):
+
+- No generated world: returns `old` itself, the very same table.
+- The world names the place: a shallow copy of `old` with the world's fields over it. A table value is copied deep.
+  A numeric triple `{x, y, z}` stays a triple.
+- The world lacks the name: returns `old`. The name goes on `ChaosPlace.missing()`.
+- An old position on a world points at a tile that does not exist. Systems that check `Tile()` skip it.
+
+The world's places are in `data/lib/chaos_world_places.lua` (schema `chaos-world-places/1`). `install_world.py`
+writes it from the world's manifest and `<id>-campaign.json` through `tools/world_places.py`. The file is inert
+unless its `world` is config.lua `mapName`, the rule of `campaign_core.lua` K.forMap. A revert keeps it on disk.
+Other calls: `get`, `has`, `installed`, `oldMap`, `poi` (the world's map marks for `poi.lua`), `asked`, `setData`
+for tests.
+
+What the world gives (`world_places.derive`):
+
+| Name | From |
+|---|---|
+| `temple.<town slug>`, `town.<slug>`, `temple.main`, `town.main` | the manifest towns, the first is main |
+| `temple.<city id>`, `city.<id>.landing` | the campaign cities, the first city's temple is main |
+| `npc.<kind>.<city>`, `npc.<kind>` | the campaign city NPC spots (`npc.wandering_paths`) |
+| `zone.<id>.start`, `waypoint.<id>`, `zone.<id>.boss`, `gate.<id>` | the campaign zones, waypoints and gates |
+| `invasion.main`, `invasion.cinderhold` | the main temple +- 45 tiles, the target on the temple |
+| any name | the campaign json field `places` (`{name: [x, y, z]}` or an entry table): it wins over the rest |
+
+The campaign's `places` field is the reservation hook for the generator. Phase 2 can name a room there without a
+change to the resolver. `world_campaign.py` is not edited by this phase.
+
+### Moved configs
+
+Each entry keeps its old value as the fallback. `tests/world_places_test.lua` loads every moved config with no
+world and with a plain identity resolver: the same table. On a world that names every place with a marker, each
+marker reaches its entry and nothing else changes.
+
+| Config | Place names |
+|---|---|
+| `bossspawns_config.lua` | `boss.<key>` (50) |
+| `waystone_tiers_config.lua` | `waystone.map.1-12`, `waystone.arrival.1-12` |
+| `invasion_config.lua` | `invasion.<key>` (5) |
+| `tales_config.lua` | `tale.<tale>.visit`, `tale.<tale>.elite` (19) |
+| `professions_config.lua` | `gather.<key>` (8) |
+| `guild_config.lua` | `guildhall.hunt.<name>` (4) |
+| `chaos_constants.lua` dungeons | `dungeon.1.area`, `dungeon.2.boss`, `dungeon.3.area`, `dungeon.4.area` |
+| `descent_config.lua`, `raid_config.lua` | `portal.descent.main`, `portal.raid.main` |
+| `areagen_config.lua` | `areagen.<emberdeep / ossuary / cinderfall>.entrance` and `.back` |
+| `rumours_config.lua` | `rumour.<key>` (2) |
+| `goals_config.lua`, `xmas_event_config.lua`, `wandering_paths_config.lua` | `hunt_teleports.room`, `xmas.tree`, `npc.wandering_paths` |
+| `mainquest_config.lua` (O968) | `mainquest.<place>` (18) |
+
+### Old-map only
+
+Structures of the old map are marked, not resolved:
+
+```lua
+-- world-places: old-map-only REASON {
+...
+-- world-places: }
+```
+
+REASON is one of:
+
+- a step of `install_all.py` `OLD_MAP_STEPS` (or `lategame`): the step that builds it is skipped on a world;
+- `guard:FILE`: the reader uses the block only while the old map holds;
+- `runtime:FILE`: the file asks `ChaosPlace.oldMap()`.
+
+Marked blocks:
+
+- `cityportals_config.lua` towns: `guard:cityportals_core.lua`. The old temples never match a world's temple.
+- `temple_portals_config.lua`: towns are `mapfixes`, the tidy block is `templetidy`.
+- `npc_booths_config.lua`: `runtime:npc_booths_core.lua`. `K.booths` is empty on a world.
+- `hunt_warnings_config.lua` places: `runtime:hunt_warnings.lua`. No warnings index on a world.
+- `hunt_teleports_config.lua` room, hall and returns: `runtime:hunt_teleports.lua`. The system is off on a world.
+- `tools/tester_helper_core.lua` HALL and HALL_DOOR: `runtime:hunt_teleports.lua`.
+- `waystone_tiers_config.lua` clearPath: `guard:waystone_tiers.lua`.
+
+`poi.lua` takes the world's map marks from `ChaosPlace.poi()` on a world.
+`check_world_coords.py` `OLD_MAP_FILES` names whole files (`data/chaos_poi.lua`, the spawn, dead hole, hall hunt,
+decor flame, annex and gate tables of `tools/`), each with its step.
+
+### The inventory
+
+`tools/ci/check_world_coords.py` counts a coordinate inside a `place(...)` call as `resolved` and one inside a marked
+block or an `OLD_MAP_FILES` file as `oldmap`. Neither is in `world_coords_inventory.csv` any more. It prints the
+moved counts (`--places`). `--check` also fails on a reason that does not hold: an unknown step, a missing guard
+file, a runtime file without `oldMap()`, an unclosed block, a place name not in lower-case dotted words.
+Last run: 193 resolved coordinates in 15 files (145 names), 4,918 old-map in 23 files.
+
+Left on the inventory:
+
+- `mainquest_config.lua` (37): moved by O968 to `mainquest.<place>` (18 names). They fall back to the old map: the old main quest rests on a campaign map.
+- Two false positives (`molten_altar.json`, `progression_config.lua`).
+- The instance grids, as before.
+
+### Rooms the world needs
+
+A name the world does not give falls back to the old position. On a world that system stays off.
+`world_places.py --check` (CI) fails when a config asks a name that is neither derived nor a NEEDS row.
+`--needs` prints the table. `--world DIR` reports what a built world gives and lacks. `--world DIR --lua` prints
+the file.
+
+| Place | Size | Purpose | Read by |
+|---|---|---|---|
+| `portal.descent.main` | 1 tile, clear 3 x 3 front, at the main temple | Ember Descent portal (gallery of 12 alcoves, about 25 x 6) | descent.lua |
+| `portal.raid.main` | 1 tile, clear 3 x 3 front, at the main temple | raid portal | raid.lua |
+| `dungeon.1.area` | 53 x 40, one floor | Bones Dungeon boss room | dungeons.lua |
+| `dungeon.2.boss` | 1 tile in a room of about 20 x 20 | Master of the Elements | dungeons.lua |
+| `dungeon.3.area` | 129 x 148, floors 0-10 | Forbidden Chevalier tower | dungeons.lua |
+| `dungeon.4.area` | 285 x 150, floors 8-12 | Rootmaw caves | dungeons.lua |
+| `boss.*` | lair of 13 x 13 to 41 x 41 in a zone of the boss level | tracked map boss spawns | bossspawns.lua, gen_poi.py |
+| `waystone.map.*` | about 160-320 x 110-210, 12 maps | waystone tier maps; the base device must agree | waystone_tiers.lua |
+| `waystone.arrival.*` | 1 tile per map | waystone arrival | waystone_tiers.lua, tester_checks.py |
+| `gather.*` | radius 20-24 in a hunt of the tier | gathering grounds | professions.lua |
+| `invasion.*` | 91 x 91 round a temple; hunts about 110 x 46 | invasion areas past the main town | invasion.lua |
+| `guildhall.hunt.*` | landing and way back in a hunt of 650-900 | guild hall endgame hunts | guild_hall.lua |
+| `rumour.*` | 1 point in a hunt of 100 / 150 | rumour hunting grounds | rumours.lua |
+| `tale.*` | radius 8 in a hunt of the tale band | tale visits and elites (19) | tales.lua |
+| `areagen.*.entrance` / `.back` | 1 portal tile and 1 tile beside it, area level 1000-1300 | runtime area entrances | areagen.lua |
+| `hunt_teleports.room` | none: no teleport room on a world | goals window mark | goals.lua |
+| `xmas.tree` | free 3 x 3 on the main square | Christmas tree | xmas_event.lua |
+
+### Install hook
+
+`install_world.py` writes the places file with the rest of the world (backup, `.tmp` and replace). It stays on a
+revert: inert by mapName. This is the one change to that file.
+
+Tests: `tests/world_places_test.lua` (server loop: resolver, inert file, every moved config, the booth guard),
+`tools/world_places_test.py` (derive, aliases, marks, the file read back by luajit and lua5.3, NEEDS),
+`tools/install_world_test.py` (the file is written), `tools/ci/check_world_coords_test.py` (spans, markers, reasons,
+the shrunk inventory). The Python Lua readers `audit_map_tiles.py` `_Lua` and `tester_codex.py` `lua_table` read
+`place("name", old)` as `old`.
+
 ## Campaign world (new map phase 1) (O962) (`tools/world_campaign.py`, `tools/world_gen.py`)
 
 A spec with a `campaign` field makes a story world: acts in order, zones in order, a few cities.
@@ -44087,14 +44258,101 @@ files. The names are the campaign data's, so `world_campaign.py` spawns each in 
 - **Looks.** Stand-ins: worn boss looks of the pair (PAIR_ASSETS 119), no hunt monster's (check_content.py, the pool rule), none
   twice, none a raid boss's, an Omen's or a pair 26 owner look (those must stay one monster's: raid_test, rift_test, owner_art_test).
   The prologue ghoul wears the raid's Sepulchre Ghoul (18), Grael a dormant donor boss (1497), Velkara, Ithrael, Malchior and Thraxas
-  the world bosses' looks (Skaldra 1534, Nyxareth 1538, Vharok 1537, Kaelgor 1536), Caelith the Cinderheart's (2126). `server/data/monster/monster_campaign_looks.csv` (monster, look, new_look) keeps `new_look` empty until the art pass; that
-  pass fills it and adds an install step behind its pair, as the other look maps.
+  the world bosses' looks (Skaldra 1534, Nyxareth 1538, Vharok 1537, Kaelgor 1536), Caelith the Cinderheart's (2126). The files
+  keep these stand-ins below pair 120.
+- **Own looks (art pass, pair 120).** Outfits 3766-3772 in act order (Carniçal, Grael, Velkara, Ithrael, Malchior, Thraxas, Caelith):
+  4x4 PixelLab drawings from our words at the game's angle (`client/tools/sprites/gen_campaign_bosses.py`, client/MANIFEST.md
+  "Pair 120"). `server/data/monster/monster_campaign_looks.csv` (monster, look, new_look) maps them (`gen_campaign_bosses.py looks`).
+  Install step `campaignbossart` (`install_campaign_boss_art.py`, right after `bananamonsters`) rewrites the `<look type>` of the
+  seven files at `chaosClientPair` >= `client_pair.PAIR_CAMPAIGN_BOSSES` = 120; below it, it warns and changes nothing. Dry run,
+  idempotent; a file with another look or none is an error. The world bosses that share the stand-ins (Skaldra 1534, Kaelgor 1536)
+  keep theirs. `campaign_bosses_config.lua` keeps the stand-in `look` (the config is the pair 119 truth). Test
+  `install_campaign_boss_art_test.py`; check_content.py holds the map (no player look, no other wearer, idle rows of look_idle.csv).
+  The act bosses are in no hunt pool, so the pool audits do not read the map.
+- **Pair.** Pair 120 is on windows-assets (862220df, 2026-12-11) and `PAIR_ASSETS` is 120 (client/MANIFEST.md "Pair 120").
 - **Not in the bounty pool or the bestiary**: neither system needs every boss, and the pool counts stay.
 - **Families and voices.** Hand rows of `monster_families.csv`; English voice lines with their pt-BR rows in `monster_voices_pt.tsv`.
 - **Tests.** `tests/campaign_bosses_test.lua` (config against `campaign_world.json` and the files, a profile each, the solo kill
   120-180 s with the factor, Caelith's phases through G.update, the engine file on a mock); `tests/boss_mechanics_test.lua` runs every
   profile (fairness bot, balance); `tests/i18n_test.lua` (pt-BR of every warning); `tools/boss_length_model_test.py`;
   `tools/world_gen_test.py` (the small campaign spawns the Carniçal and Caelith, the full example misses no boss).
+
+## Campaign phase 2: NPCs, act quests, polish and audit (O968) (`tools/world_campaign.py`, `tools/campaign_audit.py`, `campaign.lua`)
+
+New map phase 2 (owner approved the plan 2026-12-11). The campaign world of O962 as data a beta can play: every city has its NPCs, every act is a chapter of the Oath, every zone passes the map audits.
+
+**City NPCs.** `world_campaign.py` `place_city_npcs`:
+- Generated NPC files (the O860 machinery of `world_gen.py`): a priest at each temple, a banker in each depot, a shopkeeper in each shop (general goods and potions in turn; potion prices from `apothecary_config.lua`, so no gold loop).
+- Our own NPC files on the plaza of each city, as spots of the campaign data (`npcs`, kind and NPC name): Veyra the Apothecary, Mordecai Ashwager (the Gambler), the Loot Buyer, the Material Broker, Warden Ysolde (the act quest giver) and, in Ostenvale, the Pathwarden (Sendas Errantes, O964).
+- `campaign.lua` places our own NPCs 9 s after startup (after the per-temple placements), skipping a spot where an NPC of the same name already stands within 40 tiles (`campaign_config.lua` `npcs`).
+- Travel stays the temple portals: no boat or carpet NPC.
+
+**Act quests.** Every act is a chapter of the Oath (`mainquest_config.lua` `chapters`, by the act's place: prologue Cinder-Born, act I the Forge, act II the Many, act III Ascension, act IV the Deep, act V Ruin, act VI the Unsworn Warden; acts after the seventh take Beyond the Oath).
+- Steps from the data alone (`campaign_core.lua` `K.questSteps`): speak with the act's quest giver (stand within 3 tiles of Warden Ysolde in the city that serves the act), slay 30 monsters in each hunt zone of the act but the last, reach the last zone (its waypoint), defeat the act boss.
+- The boss kill sets the act's boss bit (storage +5); the act bit (the gate after it) is set when the last step is done. A boss killed before its step counts when the quest reaches it.
+- Storage 7101030 block: +5 act bosses killed, +6 the current act's step, +7 the kills of its kill step.
+- The watch (2 s) looks at every quest; a kill event counts the kill step; a login says the current step. Lines in pt-BR and English.
+- On a campaign map the old main quest rests (`mainquest_config.lua` `campaign.replaced`, `mainquest.lua` `W.replaced`): no start, no step, no kill credit. The live map keeps it until the wipe.
+- `campaign_config.lua` `quests.enabled = false` returns to O965: the boss kill opens the gate.
+- No reward of its own: the gold faucets stay as they are.
+
+**Zone polish.** In `build_campaign`, per zone:
+- Outdoor hunt zones a third of the box (at most 44 tiles); a box they do not fit, and every hall, crypt or vault, takes the quarter of O962.
+- No flat roof over the halls, crypts and vaults (new plan field `roof`, default true; the campaign sets false).
+- Dense decoration in swamp, lava, sky and hell biomes.
+- Monsters inside the band first, none at twice the level of the zone before (`world_gen.pick_monsters` `in_band`, `ceiling`).
+- A zone under 3.2 monsters a 100 walkable tiles grows its packs toward 3.9, at most three passes.
+- The look pass takes off hung pieces whose wall run is cut and blocks alone on the floor.
+- An act boss's room is at least 20 x 20 (on floor 1 when a deep side room cannot hold it) and gets a ring of eight pillars and four fires, candles at the pillars' feet.
+- The sky zones burn: fires on open ground, one a 110 walkable tiles. The Céu city and zones take the ruined heaven first.
+- Large cities: districts of 130 x 130, streets 3 wide from the plaza.
+
+**Terrain.** The land of a continent is a coast 5-11 tiles round its areas: the ground of the nearest outdoor area's own floor with 9% of its decoration, then 4 tiles of water (Terra) or lava (Inferno), then the void. Céu's islands float in the void. A dungeon zone keeps 2 tiles of earth behind its walls on the surface.
+
+**Beds.** Placed only with `--items-xml` of the base server (`world_gen.py`): our tables know no engine bed. Generate the world for the VPS with the base server's `data/items/items.xml`.
+
+**Audit.** `python3 -I server/tools/campaign_audit.py SPEC.json [--check] [--json FILE]` builds the world (nothing written) and prints one row per zone: act, level band, biome, size, floors, walkable tiles, monsters and spawn blocks a copy, copies, players at once, density, sweep seconds, the step from the zone before, the worst one hit. Checks: QA, reach, map tile audit, look codes HANGING_CUT and LONE_PROP, hunt density and size (`audit_hunts.py`), the step (`audit_hunt_transitions.py`), one hit (`onehit_model.py` at the zone's lowest level), 400 players at once in the prologue and act I, spawn blocks a copy, the act boss arena. CI runs the full example with `--check`; `campaign_audit_test.py` runs the small test world (its known failures named) and the pieces.
+
+**Audit of the example (seed of the spec, pair 116, 2026-12-11).** 21 zones, no failure. Monsters and spawn blocks are a copy; players at once are every instance that can open.
+
+| zone | act | levels | biome | walkable | monsters | spawn blocks | instances | players | a 100 tiles | sweep | worst hit |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| brenmoor_em_chamas | prologo | 1-5 | forest | 3050 | 116 | 60 | 8 | 400 | 3.8 | 160s | 3% |
+| estrada_das_cinzas | prologo | 5-10 | forest | 1351 | 54 | 27 | 8 | 400 | 4.0 | 71s | 3% |
+| poco_de_brenmoor | prologo | 10-15 | cave | 2321 | 77 | 41 | 8 | 400 | 3.3 | 122s | 3% |
+| campos_de_varn | ato1 | 15-35 | swamp_bog | 3771 | 166 | 86 | 8 | 400 | 4.4 | 179s | 14% |
+| vilas_dizimadas | ato1 | 35-55 | forest | 4184 | 170 | 88 | 8 | 400 | 4.1 | 178s | 60% |
+| fortaleza_do_dizimo | ato1 | 55-80 | vault | 7094 | 278 | 144 | 8 | 400 | 3.9 | 275s | 42% |
+| suburbios_de_ostenvale | ato2 | 80-110 | forest | 5476 | 190 | 98 | 4 | 200 | 3.5 | 185s | 60% |
+| catacumbas_da_brasa_negra | ato2 | 110-140 | crypt | 5457 | 214 | 108 | 4 | 200 | 3.9 | 171s | 60% |
+| catedral_de_ostenvale | ato2 | 140-180 | hall | 7963 | 310 | 158 | 4 | 200 | 3.9 | 219s | 60% |
+| escadaria_partida | ato3 | 180-195 | sky_ruin | 2621 | 88 | 44 | 2 | 100 | 3.4 | 69s | 60% |
+| jardins_do_firmamento | ato3 | 195-220 | sky_ruin | 5451 | 190 | 98 | 2 | 100 | 3.5 | 136s | 48% |
+| casas_dos_servos | ato3 | 220-240 | sky_ruin | 5396 | 213 | 109 | 2 | 100 | 4.0 | 128s | 36% |
+| muralhas_da_cidadela | ato4 | 240-260 | sky_ruin | 4568 | 166 | 86 | 2 | 100 | 3.6 | 108s | 38% |
+| saloes_do_coro | ato4 | 260-285 | sky_hall | 7808 | 308 | 157 | 2 | 100 | 3.9 | 176s | 30% |
+| salao_do_coro | ato4 | 285-300 | sky_hall | 3012 | 119 | 62 | 2 | 100 | 4.0 | 64s | 34% |
+| a_ferida | ato5 | 300-320 | hell_pit | 2875 | 104 | 52 | 2 | 100 | 3.6 | 61s | 51% |
+| rios_de_lava | ato5 | 320-345 | lava_field | 5491 | 190 | 98 | 2 | 100 | 3.5 | 117s | 31% |
+| fundo_das_fornalhas | ato5 | 345-365 | lava_field_cave | 5806 | 236 | 122 | 2 | 100 | 4.1 | 123s | 30% |
+| lago_de_fogo | ato6 | 365-380 | lava_field | 4679 | 166 | 86 | 1 | 50 | 3.5 | 94s | 35% |
+| catedral_invertida | ato6 | 380-395 | hell_hall | 7983 | 314 | 158 | 1 | 50 | 3.9 | 160s | 36% |
+| trono_sem_rosto | ato6 | 395-400 | hell_hall | 3157 | 122 | 62 | 1 | 50 | 3.9 | 63s | 34% |
+
+**Instances.** The copies of an act are instances that open and close by demand (owner 2026-12-11). One instance is every zone of the act with the foot links inside it, moved by one offset, so a step to another instance keeps the relative position.
+- Instance 1 is always open. The next opens when every open one holds 80% of its cap (the players a copy is made for: 50, a spawn block per 2 players at launch). An entry that finds every open one full opens the next at once.
+- An open instance but the first that stays empty 10 minutes closes; its monsters are cleared. A closed instance spawns nothing (`onSpawn` refuses).
+- Rules: `campaign_core.lua` `K.layer`, `K.layerCounts`, `K.instanceTick`, `K.openNext`, `K.instanceRows`, `K.pickInstance`, `K.shift`, `K.inClosed`; numbers: `campaign_config.lua` `instances`.
+- The picker (client `game_campaign`, `campaigninstances.otui`): every open instance with its crowd (few, some or many players, and the count), Go a row, "Fewest players" and "Most players". The server offers it on the first step into a zone's entrance while more than one instance is open; the waypoint window has an Instances button a zone. Opcode 131 `inst {z}` and `instgo {z, c}` or `{z, m}`. Refused in a fight and away from an entrance or a city waypoint stone.
+- The 400-player rule and the audit count the capacity of every instance that can open.
+
+**World places.** The campaign json carries a `places` field (`world_campaign.campaign_places`, read by `world_places.derive`, O969): `portal.descent.main`, `portal.raid.main` and `xmas.tree` on a clear 3 x 3 round the first city's temple; the eight `gather.*` grounds in the zone of their tier's character level (8, 40, 100, 250, 500); the two `rumour.*` grounds in the zone of their level. The dungeon rooms, waystone maps, boss lairs, tale spots, guild hall hunts and runtime area entrances stay NEEDS rows: a campaign act past level 400 and rooms of their own size are still to build.
+
+**Guide.** The open step of the act quest is a target of the quest guide wisp (O890; `questguide_config.lua` order `campaign` first, `campaign.lua` `X.guideTarget`, `campaign_core.lua` `K.questTarget`): the quest giver, the act gate while the character still stands in the act before, the start of a kill or reach zone, the act boss. Every place follows the character's instance.
+
+**Tests.** `campaign_test.lua`, `campaign_engine_test.lua`, `mainquest_test.lua` in the server loop; `world_gen_test.py` section 8 (NPCs, polish); `campaign_audit_test.py`; `install_world_test.py` (the NPC spots in `chaos_campaign.lua`).
+
+**Not done.** No render of the polished world in this change. Céu's own borders between some heaven grounds, mountains on the land and a hand-shaped Ostenvale are left for an art pass. No bot covers the quests yet.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
@@ -45537,6 +45795,11 @@ Withering, Parched, Blighted Mending, the ground and storm hazards run as in a w
 The boons: Gilded Trail sends a Treasure Goblin at a kill count, Sealed Coffer a coffer with 8 minutes of the curve in coins and three magic guards, Echoing Spoils adds to the quantity.
 Rewards: quantity (`loot_config.lua` `rateMult`), rarity find (`loot.lua`), experience (an `onGainExperience` callback), capped at 25 / 60 / 50 %. The path's monsters go back to their health and speed when it ends.
 
+**Hit cap.** One hit of a path's monster (its elites and its summons too) on a member of that path takes at most `hitCap.share` (0.60) of the member's pool.
+A source "paths" of `ChaosHitCap` (`hitcap_core.lua`; the events of `rift.lua` `RF.capLast`, called again when a member enters), core `P.capShare`.
+The hunt cap ("One hit of a hunt monster (O831)") leaves the elite ranks and unpaced monsters out, and a path multiplies the hits.
+Live tester run of 2026-12-11: a level 1000 Mystic with 8,092 health died to one hit of 10,311 (127 %) of a path's Elite Ice Dragon, and the path ended with it.
+
 **Balance.** `python3 -I server/tools/wandering_paths_model.py --check` (numbers from `tools/wandering_paths_numbers.lua`):
 gold an hour at levels 400 / 1000 / 1500 / 2000 / 2500 at most 1.5 x the curve (the plain roll, each option, every option in a party of 5),
 each dearer option buys more risk (hunt level, monster health and damage, the modifiers' own reward fields) and more gold, no option gives back its price in gold over a path.
@@ -45544,7 +45807,23 @@ The extra monsters count half a kill each (a hunter's kills are held by his dama
 The rows are in `tools/gold_faucets_model.lua` (`M.wanderingPaths`, `gold_faucets_balance_config.lua` `wanderingPaths`).
 
 Tests: `tests/wandering_paths_test.lua` (server loop), `game_wanderingpaths/wanderingpathslogic_test.lua` (client loop), `tools/wandering_paths_model_test.py`, `tools/install_wandering_paths_test.py`.
-Not yet run on a live server.
+
+**Off on live (owner 2026-12-11 "teste elas primeiro").** `wandering_paths_config.lua` ships `enabled = false`.
+Off, the guide is not placed and every request answers "The paths are closed for now."; `tests/wandering_paths_test.lua` holds it, then turns it on for the rest.
+Only the live tester run switches it on, in its server copy: `tools/ci/live_switches.py` key `wanderingpaths` ("Live tester run in CI").
+
+**The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v61) plays it end to end:
+the walk to the Pathwarden, the offer (band, tier, 1-3 modifiers, every option priced as `P.price`), each gold option bought once (the gold taken equals the price,
+its bit set, 5 rerolls at x1.5, the sixth refused), a buy refused with the purse parked (`paths hold` / `release`), the path entered (30 minutes, Waning cut, walked + 1),
+buy, enter and offer refused while it runs, PATHS_HUNT seconds of hunting, the path's monsters at the health factor (`paths mon`: elites by Dread), the path ended
+by `paths expire path`, the monsters back to their health, the gold an hour within `gold_faucets_balance_config.lua` `limit` x the curve (the coffer taken out),
+a second offer with a new seed, a lapsed offer (`paths expire offer`) not sold, a second path left (`end` why "left").
+Proof: a PASS needs PATHS_PROOF_KILLS (5) kills on the path, one of its monsters read with the health factor and read again after the end.
+A path that ends during the hunt (the bot died, or left the area) is a FAIL; SKIP only when no monster of the path came in sight.
+Helper v61: out of the area with the path running, the guide and `paths path` lead back to its arrival; the hunt targets only monsters inside the area.
+Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61; the last four only in closed test mode).
+Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, an empty spawn skips, the skips), `tests/tester_helper_test.lua`.
+The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.
 
 ## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)
 

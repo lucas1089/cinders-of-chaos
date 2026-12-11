@@ -90,7 +90,7 @@ class AuditError(Exception):
 class _Lua:
     """a reader of the plain table literals of our config files (no functions, no locals): enough for
     areagen_config.lua. Tables with only positional entries become lists, others dicts (positional keys 1, 2, ...)"""
-    TOK = re.compile(r'\s+|--[^\n]*|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|-?\d+\.?\d*(?:[eE][-+]?\d+)?|[A-Za-z_]\w*|[{}\[\]=,;]')
+    TOK = re.compile(r'\s+|--[^\n]*|"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|-?\d+\.?\d*(?:[eE][-+]?\d+)?|[A-Za-z_][\w.]*|[{}\[\]=,;()]')
 
     def __init__(self, text):
         self.t = [m.group(0) for m in self.TOK.finditer(text) if not m.group(0).strip() == '' and not m.group(0).startswith('--')]
@@ -118,6 +118,14 @@ class _Lua:
             return False
         if tok == 'nil':
             return None
+        if tok in ('place', 'Chaos.place') and self.peek() == '(':
+            # world places (O969): place("name", old) reads as old, the old map's value
+            self.take('(')
+            self.value()
+            self.take(',')
+            v = self.value()
+            self.take(')')
+            return v
         try:
             return float(tok) if re.search(r'[.eE]', tok) else int(tok)
         except ValueError:

@@ -413,6 +413,16 @@ local ext = events.ChaosWanderingPathsExtended
 -- the hook of the player defence layer
 events.ChaosWanderingPathsStartup.onStartup()
 check(ChaosPlayerDefence.hooks._wanderingPaths, "Frayed Wards hooks capDelta")
+-- the shipped switch is off (owner 2026-12-11 "teste elas primeiro"): the guide refuses everything; the live tester run turns it on in
+-- its server copy only (tools/ci/live_switches.py `wanderingpaths`)
+eq(ChaosWanderingPathsConfig.enabled, false, "Wandering Paths ship off")
+sent = {}
+ext.onExtendedOpcode(leader, 100, {action = "offer", data = {}})
+check(last("error", 5000) ~= nil and last("error", 5000).data.msg == "The paths are closed for now." and last("offer", 5000) == nil,
+	"switch off: the offer is refused as closed")
+ext.onExtendedOpcode(leader, 100, {action = "enter", data = {}})
+check(next(X.sessions) == nil, "switch off: no path opens")
+ChaosWanderingPathsConfig.enabled = true
 -- far from the guide: refused
 leader.pos = {x = 100, y = 100, z = 7}
 ext.onExtendedOpcode(leader, 100, {action = "offer", data = {}})
@@ -459,6 +469,24 @@ check(X.mon[mob.id] ~= nil, "a monster near a member is the path's")
 eq(mob.maxh, 1500, "Vitality on its health")
 local pd = X.playerHit(leader, mob, -100, COMBAT_PHYSICALDAMAGE, 0, COMBAT_NONE)
 check(pd <= -150, "Brutality on its hit: " .. tostring(pd))
+-- the path's hit cap (live tester run 2026-12-11: one hit of a path's Elite Ice Dragon took 127 % of a level 1000 Mystic)
+eq(ChaosHitCap.sources.paths ~= nil, true, "the paths are a source of ChaosHitCap")
+eq(ChaosHitCap.shareOf(mob, leader), cfg.hitCap.share, "a path's monster on its member: capped at hitCap.share")
+X.mon[mob.id].elite = true
+eq(X.capShare(mob, leader), cfg.hitCap.share, "an elite of the path is capped too")
+X.mon[mob.id].elite = nil
+local stray = newMonster("Stray Rat", {x = hp0.x + 30, y = hp0.y + 30, z = hp0.z}, 100)
+eq(X.capShare(stray, leader), nil, "a monster the path never tagged: not this source")
+eq(X.capShare(mob, newPlayer(6001, 1000, {x = 1, y = 1, z = 7})), nil, "a character on no path: not this source")
+local cub = newMonster("Ash Cub", {x = hp0.x + 1, y = hp0.y, z = hp0.z}, 100)
+function cub:getMaster() return mob end
+eq(X.capShare(cub, leader), cfg.hitCap.share, "the summon of a path's monster: capped as its master")
+creatures[stray.id], creatures[cub.id] = nil, nil
+eq(P.capShare(cfg, {sid = 3}, 4), nil, "core: another path's monster")
+eq(P.capShare({hitCap = {enabled = false, share = 0.6}}, {sid = 3}, 3), nil, "core: cap off")
+eq(P.capShare(cfg, {sid = 3}, 3), 0.60, "core: the share")
+local h0 = ChaosHitCapCore.cut(X.capShare(mob, leader), -10311, 0, 8092, 0)
+eq(h0, -math.floor(0.60 * 8092), "the 10,311 hit on 8,092 health is cut to 60 %")
 eq(ChaosPlayerDefence.hooks.capDelta(leader), -10, "Frayed Wards lowers the caps")
 eq(X.lootMult({player = leader, monster = mob}), 1.2, "quantity in the loot rate")
 eq(X.rarityFind(mob, leader), 30, "rarity find")

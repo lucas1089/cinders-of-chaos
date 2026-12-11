@@ -27,11 +27,22 @@ CampaignZoneRow < ChaosKitRow
 
   ChaosKitLabelMuted
     id: level
-    anchors.right: go.left
+    anchors.right: inst.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 8
     width: 96
     text-align: right
+
+  ChaosKitButton
+    id: inst
+    anchors.right: go.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 4
+    width: 84
+    !text: tr('Instances')
+    !tooltip: tr('Pick a busier or a quieter instance of this zone')
+    $mobile:
+      height: 32
 
   ChaosKitButton
     id: go
@@ -45,7 +56,7 @@ CampaignZoneRow < ChaosKitRow
 
 ChaosKitMainWindow
   id: campaignWindow
-  size: 440 460
+  size: 520 460
   !text: tr('Waypoints')
   @onEscape: modules.game_campaign.hide()
   $mobile:

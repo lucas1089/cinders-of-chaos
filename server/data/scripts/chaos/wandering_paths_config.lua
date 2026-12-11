@@ -58,8 +58,24 @@ for _, list in ipairs({{PREFIX, "prefix"}, {SUFFIX, "suffix"}, {BOON, nil}}) do
 	end
 end
 
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 return {
-	enabled = true,
+	-- OFF on live (owner 2026-12-11 "teste elas primeiro"): the guide is not placed, every request answers "The paths are closed
+	-- for now." The live tester run turns it on in its server copy only (tools/ci/live_switches.py `wanderingpaths`,
+	-- .github/workflows/live-testers.yml switch_on) and plays it with the closed check `wandering_paths` of tester_checks.py
+	enabled = false,
 
 	-- extended opcode (ChaosOpcodes.wanderingPaths in chaos_constants.lua; README "Opcode collision check"), client
 	-- game_wanderingpaths. JSON {action, data}.
@@ -78,7 +94,7 @@ return {
 	-- campaign) the spot of `npcs` kind `campaignKind` (the plaza of Ostenvale); on the base map ChaosNpcPlace finds a free
 	-- tile within `radius` of `hubAnchor` (the carpet walk between the two rows of stalls of Cinderhold's hub, next to the
 	-- endgame NPCs of npc_booths_config.lua). Files installed by server/tools/install_wandering_paths.py.
-	npc = {name = "Pathwarden", campaignKind = "wandering_paths", hubAnchor = {x = 31648, y = 32233, z = 7}, radius = 3,
+	npc = {name = "Pathwarden", campaignKind = "wandering_paths", hubAnchor = place("npc.wandering_paths", {x = 31648, y = 32233, z = 7}), radius = 3,
 		talkRange = 4},
 
 	-- who may roll: the character level; the hunts: a hunt level (the middle of its band) of at least minHuntLevel
@@ -155,5 +171,11 @@ return {
 	ground = rift.ground,
 	veilstorm = rift.veilstorm,
 	-- Elites: the chance a monster that meets a path member comes as magic (else rare)
-	elites = {base = 8, rareShare = 30}
+	elites = {base = 8, rareShare = 30},
+	-- one hit of a path's monster (its elites too) on a member of that path takes at most `share` x the member's pool: a source
+	-- "paths" of ChaosHitCap (hitcap_core.lua, the events of rift.lua RF.capLast). The hunt cap (hunt_hitcap_config.lua) leaves
+	-- the elite ranks and unpaced monsters out, and a path multiplies the hits (Brutality, Dread, harder): live tester run of
+	-- 2026-12-11, a level 1000 Mystic with 8,092 health died to one hit of 10,311 (127 %) of a path's Elite Ice Dragon. 0.60:
+	-- the share of the rift guardian, the Nemesis and the hunt cap
+	hitCap = {enabled = true, share = 0.60}
 }

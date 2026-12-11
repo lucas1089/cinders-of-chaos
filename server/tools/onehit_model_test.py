@@ -80,6 +80,23 @@ ok(len(M.check(M.compute(cap_override={'share': 0.75}))) > 0, 'a cap above the l
 ok(M.check(M.compute(cap_override={'enabled': False})) == errs, 'enabled = false is the state before')
 ok(len(res['rows']) > 700 and all(r['name'] != 'Big Boss' for r in res['rows']), 'every common pool monster with hits')
 
+# ---- O970: the elite ranks at their own share
+cap = nums['cap']
+ok(cap['eliteShare'] == 0.70 and cap['eliteRanks'] == {'rare': True, 'legendary': True}, 'the elite share read: %s' % cap)
+ok(M.cap_share(cap, 'magic') == 0.60 and M.cap_share(cap, 'legendary') == 0.70 and M.cap_share(cap, 'nemesis') is None
+   and M.cap_share(cap, 'boss') is None, 'the share by rank mirrors hunt_hitcap_core.lua K.share')
+ok(M.cap_share(dict(cap, enabled=False), 'rare') is None, 'the off switch')
+ok(M.elite_rank(nums) == 'legendary', 'the elite run models the strongest elite rank')
+elite = M.compute(elite=True)
+ok(elite['rank'] == 'legendary' and elite['cap'] == 0.70 and elite['limit'] == 0.70, 'the elite run: legendary, cap 70%')
+ok(M.check(elite) == [], 'the shipped config holds the elite rule: %s' % M.check(elite)[:3])
+ok(sum(1 for r in elite['rows'] if r['before'] > 1.0) >= 50, 'before the cap a legendary one kills from full for many monsters')
+old_rule = M.compute(elite=True, cap_override={'eliteRanks': {}})
+ok(old_rule['cap'] is None and len(M.check(old_rule)) >= 100, 'the rule before O970 (no elite share) fails the elite check (%d)'
+   % len(M.check(old_rule)))
+ok(all(e.startswith(tuple(r['name'] + ' (legendary rank)' for r in old_rule['rows'])) for e in M.check(old_rule)[:5]),
+   'an elite failure names its rank')
+
 # ---- no drift: the hunts of survival_model.py are not touched by the cap
 dr = M.drift()
 ok(dr and all(x['worstKept'] > 0.999 for x in dr.values()), 'the cap leaves the survival hunts as they were: %s' % {

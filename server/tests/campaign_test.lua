@@ -295,6 +295,189 @@ check(K.inBossRoom(poco, c2, {x = 40142, y = 40215, z = 8}, 3) and not K.inBossR
 check(not K.inBossRoom(poco, c2, {x = 40135, y = 40215, z = 7}, 3), "another floor")
 check(not K.inBossRoom(idx.zoneById.chamas, idx.zoneById.chamas.copies[1], {x = 40005, y = 40005, z = 7}, 3), "no boss room")
 
+-- ---------------------------------------------------------------- city NPCs (phase 2)
+local plan = K.npcPlan({npcs = {
+	{kind = "apothecary", npc = "Veyra the Apothecary", at = {40010, 40010, 7}, city = "brenmoor"},
+	{kind = "quest", npc = "Warden Ysolde", at = {40014, 40010, 7}, city = "brenmoor"},
+	{kind = "wandering_paths", npc = "Pathwarden", at = {40018, 40010, 7}, city = "ostenvale"},
+	{kind = "gambler", npc = "Mordecai Ashwager", at = {40010, 40010, 7}, city = "brenmoor"},
+	{kind = "gambler", npc = "../evil", at = {40022, 40010, 7}, city = "brenmoor"},
+	{kind = "broker", npc = "Material Broker", city = "brenmoor"}}}, cfg)
+eq(#plan, 2, "the NPC plan: known kinds, a file name, a position, one NPC a spot")
+check(plan[1].name == "Veyra the Apothecary" and plan[1].pos.x == 40010 and plan[2].kind == "quest", "the plan keeps the data order")
+eq(#K.npcPlan({}, cfg), 0, "no npcs: an empty plan")
+eq(#K.npcPlan(nil, cfg), 0, "no data: an empty plan")
+for _, k in ipairs({"apothecary", "gambler", "loot_buyer", "broker", "quest"}) do
+	local found = false
+	for _, x in ipairs(cfg.npcs.kinds) do found = found or x == k end
+	check(found, "the config names the NPC kind " .. k)
+end
+local e = plan[1]
+check(K.npcNeeded(e, {}, 40), "nobody stands there: placed")
+check(not K.npcNeeded(e, {{name = "Veyra the Apothecary", pos = {x = 40030, y = 40000, z = 7}}}, 40), "the same NPC near: skipped")
+check(K.npcNeeded(e, {{name = "Veyra the Apothecary", pos = {x = 40051, y = 40010, z = 7}}}, 40), "the same NPC far: placed")
+check(K.npcNeeded(e, {{name = "Veyra the Apothecary", pos = {x = 40010, y = 40010, z = 6}}}, 40), "another floor: placed")
+check(K.npcNeeded(e, {{name = "Loot Buyer", pos = {x = 40010, y = 40011, z = 7}}}, 40), "another NPC near: placed")
+
+-- ---------------------------------------------------------------- act quests (phase 2)
+do
+	local d = deep(DATA)
+	d.npcs = {{kind = "quest", npc = "Warden Ysolde", at = {40060, 40500, 7}, city = "brenmoor"},
+		{kind = "quest", npc = "Warden Ysolde", at = {40160, 40500, 7}, city = "ostenvale"}}
+	local qi = assert(K.index(d, cfg))
+	local Q = cfg.quests
+	check(Q.enabled, "the act quests ship on")
+	local mq = dofile("data/scripts/chaos/mainquest_config.lua")
+	local keys = {}
+	for _, ch in ipairs(mq.chapters) do keys[ch.key] = true end
+	for i, k in ipairs(Q.chapters) do
+		check(keys[k], "chapter " .. i .. " of the acts is a chapter of the main quest: " .. k)
+	end
+	check(keys[Q.endgame], "the endgame chapter is a chapter of the main quest")
+	eq(#Q.chapters, 7, "seven acts take the seven chapters before the endgame")
+	eq(K.chapterOf(Q, qi.acts[1]), "cinderborn", "the prologue is chapter 1")
+	eq(K.chapterOf(Q, {index = 9}), "beyond", "an act past the seventh is the endgame")
+	check(mq.campaign and mq.campaign.replaced, "the old main quest rests on a campaign map")
+	local pro = qi.actById.prologo
+	local g = K.questGiver(qi, pro)
+	check(g and g.name == "Warden Ysolde" and g.pos.x == 40060 and g.city == "Acampamento de Brenmoor", "the prologue's giver: the city that serves it")
+	local st = K.questSteps(qi, pro, {kills = 5})
+	-- the guide targets (questguide.lua source "campaign")
+	do
+		local T = K.questTarget
+		local t = T(qi, pro, st[1], {x = 40050, y = 40500, z = 7})
+		check(t and t.pos.x == 40060 and t.n == "Warden Ysolde", "guide: the quest giver")
+		t = T(qi, pro, st[2], {x = 40050, y = 40500, z = 7})
+		check(t and t.pos.x == 40005 and t.pos.y == 40005, "guide: a kill zone's start from the city")
+		eq(T(qi, pro, st[2], {x = 40010, y = 40010, z = 7}), nil, "guide: nothing inside the kill zone")
+		t = T(qi, pro, st[3], {x = 40010, y = 40110, z = 7})
+		check(t and t.pos.y == 40105, "guide: the reach zone in the character's instance")
+		t = T(qi, pro, st[#st], {x = 40110, y = 40210, z = 7})
+		check(t and t.pos.x == 40135 and t.pos.y == 40215 and t.pos.z == 8, "guide: the boss in the character's instance")
+		local a1 = qi.actById.ato1
+		local s1 = K.questSteps(qi, a1, {kills = 5})
+		t = T(qi, a1, s1[1], {x = 40110, y = 40010, z = 7})
+		check(t and t.pos.x == 40145 and t.pos.y == 40030, "guide: the act gate while still in the act before")
+		t = T(qi, a1, s1[1], {x = 40150, y = 40500, z = 7})
+		check(t and t.pos.x == 40160, "guide: the giver once past the gate")
+		eq(T(qi, a1, nil, {x = 1, y = 1, z = 7}), nil, "guide: no step")
+	end
+	local kinds = {}
+	for _, x in ipairs(st) do kinds[#kinds + 1] = x.kind .. (x.zone and (":" .. x.zone.id) or "") end
+	eq(table.concat(kinds, " "), "talk kill:chamas reach:poco boss", "the prologue's steps: giver, hunt zones, the boss zone, the boss")
+	eq(st[2].count, 5, "the kill count of the config")
+	eq(st[#st].name, "O Carniçal do Poço", "the boss step names the act boss")
+	local a1 = K.questSteps(qi, qi.actById.ato1, Q)
+	eq(a1[1].pos.x, 40160, "act I's giver stands in Ostenvale")
+	eq(#K.questSteps(qi, qi.actById.ato5, Q), 2, "an act no city serves: no talk step (reach, boss)")
+	eq(K.currentAct(qi, 0).id, "prologo", "a new character plays the prologue")
+	eq(K.currentAct(qi, 1).id, "ato1", "the prologue done: act I")
+	check(K.currentAct(qi, 7) == nil, "every act done: no act")
+	local near, open = false, {}
+	local probe = {near = function() return near end, unlocked = function(z) return open[z.id] end}
+	local i, done, fin = K.questAdvance(pro, st, {step = 0, kills = 0, bosses = 0}, probe)
+	check(i == 1 and #done == 0 and not fin, "nothing done: step 1")
+	near = true
+	i, done = K.questAdvance(pro, st, {step = 1, kills = 9, bosses = 0}, probe)
+	-- the kills counted before the talk step are not the kill step's: the count starts at 0 after a step
+	check(i == 2 and #done == 1, "the giver spoken to: step 2, the count starts again")
+	i = K.questAdvance(pro, st, {step = 2, kills = 4, bosses = 0}, probe)
+	eq(i, 2, "4 of 5 kills: still step 2")
+	open.poco = true
+	i, done, fin = K.questAdvance(pro, st, {step = 2, kills = 5, bosses = 1}, probe)
+	check(i == 5 and #done == 3 and fin, "kills done, the zone reached, the boss bit: finished in one look")
+	i, done, fin = K.questAdvance(pro, st, {step = 4, kills = 0, bosses = 2}, probe)
+	check(i == 4 and not fin, "another act's boss bit does not count")
+	check(K.killCounts(qi, st[2], {x = 40005, y = 40005, z = 7}), "a kill in the zone's copy counts")
+	check(not K.killCounts(qi, st[2], {x = 40105, y = 40005, z = 7}), "a kill in another zone does not")
+	check(not K.killCounts(qi, st[3], {x = 40005, y = 40005, z = 7}), "a kill on a step that is no kill step does not")
+	for _, x in ipairs(st) do
+		local key, args = K.questLine(x, 2)
+		check(cfg.messages[key] ~= nil and #args >= 1, "a message for the step " .. x.kind)
+		check(pcall(string.format, cfg.messages[key], (table.unpack or unpack)(args)), "the step line formats: " .. x.kind)
+	end
+	eq(cfg.storage.bosses, 5, "+5 act bosses")
+	eq(cfg.storage.step, 6, "+6 quest step")
+	eq(cfg.storage.kills, 7, "+7 quest kills")
+end
+
+-- ---------------------------------------------------------------- instances
+do
+	local icfg = cfg.instances
+	check(icfg and icfg.enabled and icfg.openShare > 0 and icfg.openShare <= 1 and icfg.closeAfterSec >= 60,
+		"instances config")
+	local L = K.layer(idx, "prologo")
+	eq(#L.copies, 3, "the prologue has three instances")
+	eq(L.cap, 2, "an instance holds the copy cap")
+	eq(#L.byCopy[1], 2, "an instance is every zone of the act")
+	eq(K.layer(idx, "nope"), nil, "no layer of an unknown act")
+	local st = K.newInstances(L)
+	check(st.open[0] and not st.open[1], "only the first instance is open at the start")
+	-- counts over the whole act: one player in chamas copy 0, one in poco copy 0
+	local lc = K.layerCounts(idx, "prologo", {{x = 40005, y = 40005, z = 7, id = 1}, {x = 40105, y = 40005, z = 7, id = 2},
+		{x = 40105, y = 40105, z = 7, id = 3}})
+	eq(lc[0], 2, "two players in instance 1 over its two zones")
+	eq(lc[1], 1, "one in instance 2")
+	-- crowded: the next opens
+	local op, cl = K.instanceTick(L, st, {[0] = 2}, 1000, icfg)
+	eq(op[1], 1, "instance 2 opens when the open one is near its cap")
+	eq(#cl, 0, "nothing closes while one opens")
+	op = K.instanceTick(L, st, {[0] = 2, [1] = 0}, 1001, icfg)
+	eq(#op, 0, "no third while the second has room")
+	-- the second stays empty: it closes after closeAfterSec
+	op, cl = K.instanceTick(L, st, {[0] = 1}, 1000 + icfg.closeAfterSec - 1, icfg)
+	eq(#cl, 0, "an empty instance waits")
+	op, cl = K.instanceTick(L, st, {[0] = 1}, 1000 + icfg.closeAfterSec, icfg)
+	eq(cl[1], 1, "an empty instance closes after closeAfterSec")
+	check(not st.open[1], "closed")
+	-- a player keeps it open
+	K.instanceTick(L, st, {[0] = 2}, 5000, icfg)
+	check(st.open[1], "opened again")
+	K.instanceTick(L, st, {[0] = 2, [1] = 1}, 5000 + icfg.closeAfterSec * 2, icfg)
+	check(st.open[1], "a player keeps it open")
+	-- the first never closes
+	local s2 = K.newInstances(L)
+	K.instanceTick(L, s2, {}, 99999, icfg)
+	check(s2.open[0], "the first instance never closes")
+	eq(K.openNext(L, s2, 1), 1, "an entry opens the lowest closed instance")
+	-- closed instances: no copy choice there, no spawn there
+	local s3 = K.newInstances(L)
+	eq(K.chooseCopy(poco, {[0] = 1}, {}, s3.open).copy, 0, "only the open instance")
+	eq(K.chooseCopy(poco, {[0] = 2}, {2}, s3.open), nil, "the open one full and the party's closed: none")
+	check(K.inClosed(idx, {prologo = s3}, {x = 40105, y = 40105, z = 7}), "a tile of a closed instance")
+	check(not K.inClosed(idx, {prologo = s3}, {x = 40105, y = 40005, z = 7}), "a tile of the open one")
+	check(not K.inClosed(idx, {}, {x = 40105, y = 40105, z = 7}), "no state: never closed")
+	-- the picker
+	s3.open[1], s3.open[2] = true, true
+	local rows = K.instanceRows(L, s3, {[0] = 2, [1] = 1}, 0, icfg)
+	eq(#rows, 3, "a row an open instance")
+	eq(rows[1].lv, "high", "full is high")
+	eq(rows[2].lv, "medium", "half is medium")
+	eq(rows[3].lv, "low", "empty is low")
+	eq(rows[1].here, true, "the current instance is marked")
+	eq(K.crowd(5, 50, icfg), "low", "5 of 50 low")
+	eq(K.crowd(30, 50, icfg), "medium", "30 of 50 medium")
+	eq(K.crowd(45, 50, icfg), "high", "45 of 50 high")
+	eq(K.pickInstance(L, s3, {[0] = 2, [1] = 1}, "fewest", 0), 2, "fewest players")
+	eq(K.pickInstance(L, s3, {[0] = 1, [1] = 1, [2] = 0}, "most", 2), 0, "most players with room, ties: the lower")
+	eq(K.pickInstance(L, s3, {[0] = 2, [1] = 1}, "most", 2), 1, "most players passes a full one")
+	local c, why = K.pickInstance(L, s3, {}, 0, 0)
+	eq(why, "same", "the current instance is refused")
+	s3.open[2] = nil
+	c, why = K.pickInstance(L, s3, {}, 2, 0)
+	eq(why, "closed", "a closed instance is refused")
+	c, why = K.pickInstance(L, s3, {[1] = 2}, 1, 0)
+	eq(why, "full", "a full instance is refused")
+	c, why = K.pickInstance(L, s3, {[1] = 2}, "fewest", 0)
+	eq(why, "full", "no open instance with room")
+	local to = K.shift(poco, {x = 40110, y = 40012, z = 8}, 0, 2)
+	check(to.x == 40110 and to.y == 40212 and to.z == 8, "the step keeps the relative position")
+	eq(K.shift(poco, {x = 1, y = 1, z = 7}, 0, 9), nil, "no shift to an unknown instance")
+	for _, k in ipairs({"instGo", "instSame", "instFull", "instClosed", "instWhere", "instOpened"}) do
+		check(cfg.messages[k] ~= nil, "instance message " .. k)
+	end
+end
+
 -- ---------------------------------------------------------------- staff report
 local lines = K.report(idx, {poco = {[0] = 2, [1] = 1}})
 eq(#lines, 3, "one line an act")

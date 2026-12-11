@@ -220,6 +220,17 @@ online[2] = nil
 registry.ChaosQuestGuideThink.onThink(2000)
 ok(Q.watch[2] == nil, "a character gone is dropped")
 
+-- the campaign act quest comes first (phase 2)
+eq(Q.cfg.order[1], "campaign", "the campaign source first")
+ChaosCampaign = {guideTarget = function() return {pos = {x = 40145, y = 40030, z = 7}, n = "Ato I"} end}
+local tc = Q.targetOf(newPlayer(9))
+ok(tc and tc.s == "campaign" and tc.x == 40145 and tc.n == "Ato I", "the campaign target wins")
+ChaosCampaign = {guideTarget = function() return nil end}
+tc = Q.targetOf(newPlayer(10))
+ok(tc == nil or tc.s ~= "campaign", "no campaign target: the next source")
+ChaosCampaign = nil
+ok((readFile("data/scripts/chaos/campaign.lua") or ""):find("function X.guideTarget", 1, true) ~= nil, "campaign exports guideTarget")
+
 -- the exports the guide reads
 ok((readFile("data/scripts/chaos/mainquest.lua") or ""):find("W.resolveWhere = resolveWhere", 1, true) ~= nil, "main quest exports resolveWhere")
 ok((readFile("data/scripts/chaos/poi.lua") or ""):find("I.goalsOf = goalsOf", 1, true) ~= nil, "poi exports goalsOf")

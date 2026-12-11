@@ -2161,8 +2161,23 @@ end
 
 H.HIT_KEEP = 40
 
+-- O970: the part of a hit that lands after the hit cap (hitcap_core.lua H.cut: share x pool, rounded down; a hit is only cut).
+-- The helper's health event runs BEFORE the cap events (the hunt cap's login moves them last a second after the login, behind
+-- every event registered at the login), so it saw the hit before the cap: the live run of 2026-12-11 logged magic queen hits of
+-- 77% that landed at 60%. share: ChaosHitCap.shareOf (nil: no source caps it); pool: ChaosHitCapCore.pool
+function H.landed(damage, share, pool)
+	damage = tonumber(damage) or 0
+	share, pool = tonumber(share), tonumber(pool)
+	if damage ~= damage or damage <= 0 or not share or share <= 0 or not pool or pool <= 0 then
+		return damage
+	end
+	return math.min(damage, math.floor(share * pool))
+end
+
+-- hit: {damage = what landed, raw = the hit before the cap (O970, optional), by}
 function H.pushHit(list, now, hit)
-	list[#list + 1] = {t = now, damage = math.max(0, tonumber(hit.damage) or 0), by = hit.by}
+	local dmg = math.max(0, tonumber(hit.damage) or 0)
+	list[#list + 1] = {t = now, damage = dmg, raw = math.max(dmg, tonumber(hit.raw) or 0), by = hit.by}
 	while #list > H.HIT_KEEP or (list[1] and now - list[1].t > 2 * H.HIT_WINDOW) do
 		table.remove(list, 1)
 	end
@@ -2171,7 +2186,7 @@ end
 -- d: {who, level, killer, maxHealth, secsOnline (seconds since the login)}; the record the console line carries: how many hits
 -- in the last HIT_WINDOW seconds, their sum, the biggest one and the monster that dealt it, both as a percent of the maximum
 function H.deathRecord(list, now, d)
-	local hits, sum, big, bigBy = 0, 0, 0, nil
+	local hits, sum, big, bigBy, raw = 0, 0, 0, nil, 0
 	for _, h in ipairs(list or {}) do
 		if now - h.t <= H.HIT_WINDOW then
 			hits = hits + 1
@@ -2179,12 +2194,17 @@ function H.deathRecord(list, now, d)
 			if h.damage > big then
 				big, bigBy = h.damage, h.by
 			end
+			raw = math.max(raw, tonumber(h.raw) or h.damage)
 		end
 	end
 	local maxH = math.max(1, tonumber(d.maxHealth) or 1)
-	return {kind = "death", who = d.who, level = d.level, killer = d.killer or "?", t = now, maxHealth = maxH,
+	local rec = {kind = "death", who = d.who, level = d.level, killer = d.killer or "?", t = now, maxHealth = maxH,
 		hits = hits, damage = sum, damagePct = math.floor(100 * sum / maxH), biggest = big,
 		biggestPct = math.floor(100 * big / maxH), biggestBy = bigBy or "?", secsOnline = d.secsOnline}
+	if raw > big then -- O970: the cap cut a hit of the window; the biggest before the cap, so a report sees the cap at work
+		rec.biggestRaw, rec.biggestRawPct = raw, math.floor(100 * raw / maxH)
+	end
+	return rec
 end
 
 -- the first monster of a hunt spot above the tester: levels = {{name, level}} (hunting levels of the monsters round the spot).
@@ -2773,8 +2793,10 @@ end
 -- walk, the steps onto the teleports, the fights and the trips are the bot's own; `jump` and `hall` are the helper's teleports that
 -- the bot uses only as the counted fallback when the walk fails.
 H.JOURNEY = {lo = 0.8, hi = 1.1, widen = 0.05, widenMax = 40, spread = 3, aim = 0.95, templeRadius = 24, sight = 15, crowd = 7}
+-- world-places: old-map-only runtime:hunt_teleports.lua {
 H.HALL = {x1 = 31590, x2 = 31705, y1 = 32225, y2 = 32290, z1 = 5, z2 = 7} -- the teleport room of Cinderhold, hunt_teleports_config.lua room
 H.HALL_DOOR = {x = 31648, y = 32233, z = 7} -- where the temple's great teleport leads (temple_portals_config.lua: the hub of the market)
+-- world-places: }
 H.PORTAL_AID = 47810 -- townportal_config.lua aid.field: the town portal beside its caster
 H.JOURNEY_WORDS = {state = true, jump = true, hall = true}
 
@@ -3550,6 +3572,62 @@ function H.parseRealmwar(arg)
 		return {what = "source", kind = kind, level = level}
 	end
 	return nil, H.REALMWAR_USAGE
+end
+
+-- ---------------------------------------------------------------- O964 `!tester paths` (helper v60, the Wandering Paths / Sendas Errantes)
+-- state | path | mon | expire offer | expire path | hold | release: what tester_checks.py wandering_paths reads of the path system while the bot
+-- plays it through its own window (opcode 100: offer, buy, enter, leave). `state` is the bot's offer storages, its gold, the config numbers the
+-- check holds the prices to, the running path (the end against its length, the kills, the bonuses and the experience multiplier the real
+-- callback gives) and the guide to the nearest monster of the path's area; `path` the engine's path to it; `mon` the monsters round the bot
+-- with the path's health multiplier on each. TEST ONLY and closed test mode only: `expire offer` lapses the offer now, `expire path` ends the
+-- running path at the next tick (the 20 and 30 minutes are not waited out), `hold` parks the bot's bank and carried gold (the "not enough
+-- gold" refusal), `release` gives it back. While wandering_paths_config.lua enabled = false every answer is {err = "wandering paths off"}.
+H.COMMANDS.paths = true
+H.PATHS_USAGE = "usage: paths [state | path | mon | expire offer | expire path | hold | release]"
+H.PATHS_OFF = "wandering paths off"
+H.PATHS_REACH = 4
+
+function H.parsePaths(arg)
+	local words = {}
+	for w in tostring(arg or ""):lower():gmatch("%S+") do
+		words[#words + 1] = w
+	end
+	local a, b = words[1] or "state", words[2]
+	if #words <= 1 and (a == "state" or a == "path" or a == "mon" or a == "hold" or a == "release") then
+		return {what = a}
+	end
+	if a == "expire" and #words == 2 and (b == "offer" or b == "path") then
+		return {what = "expire", kind = b}
+	end
+	return nil, H.PATHS_USAGE
+end
+
+-- the closed-only words: they change the bot's own path, offer or gold
+function H.pathsTestOnly(what)
+	return what == "expire" or what == "hold" or what == "release"
+end
+
+-- What a person does next on a path: a = {inside (a path runs and the bot is in its area), pos, monster = {pos} (the nearest monster of the
+-- area), reach, entry = {pos} (v61: the path's arrival tile, given while a path runs and the bot is out of its area)}.
+-- -> {mode = "wait" | "walk" | "fight", goal, reach, why, area}. Out of the area with a path running the bot walks back to the arrival
+-- (the server ends the path for a member out of it for leaveSeconds: live tester run 2026-12-11)
+function H.pathsGuide(a)
+	a = type(a) == "table" and a or {}
+	if not a.inside then
+		if type(a.entry) == "table" and type(a.pos) == "table" and a.entry.x and a.pos.x then
+			return {mode = "walk", goal = xyz(a.entry), reach = {0, 1}, area = "entry", why = "back into the path's area"}
+		end
+		return {mode = "wait", why = "not on a path"}
+	end
+	local m = a.monster
+	if not (type(m) == "table" and type(m.pos) == "table" and type(a.pos) == "table") then
+		return {mode = "wait", area = "spawn", why = "no monster of the path in sight"}
+	end
+	local reach = tonumber(a.reach) or H.PATHS_REACH
+	if m.pos.z == a.pos.z and math.max(math.abs(a.pos.x - m.pos.x), math.abs(a.pos.y - m.pos.y)) <= reach then
+		return {mode = "fight", goal = xyz(m.pos), area = "pack", why = "in reach of a monster"}
+	end
+	return {mode = "walk", goal = xyz(m.pos), reach = {1, reach - 1}, area = "pack", why = "to the nearest monster of the path"}
 end
 
 return H

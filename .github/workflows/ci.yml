@@ -292,6 +292,9 @@ jobs:
           # the Crimson Lich and the Stormguard, outfits 3764-3765 (O948, joins pair 118): redrawn from our own O847 monster art (art_import/banana_monsters), table, sums, words and the look map; the test builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_banana_monsters.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_banana_monsters_test.py
+          # the seven act bosses of the campaign, outfits 3766-3772 (O966, joins pair 120): our PixelLab drawings from our words (art_import/campaign_bosses), table, sums, words, the O728 lean and the look map; the test builds / checks a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_campaign_bosses.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_campaign_bosses_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -2298,13 +2301,16 @@ jobs:
           python3 -I tools/ci/check_sql_tables.py
           python3 -I tools/ci/check_sql_tables_test.py
 
-      - name: Map positions of the configs against the instance grids, the committed inventory current (new map phase 1, O963)
+      - name: Map positions of the configs against the instance grids, the committed inventory current, world places resolved or old-map only (new map phase 1, O963; phase 3, O969)
         if: env.CI_ALL == 'true'
         run: |
-          # system numpy: the test reads a synthetic map's tile box with map_write_guard.py (python3 -I does not see pip's user site)
-          bash tools/ci/apt_install.sh python3-numpy
+          # system numpy: the test reads a synthetic map's tile box with map_write_guard.py (python3 -I does not see pip's user site);
+          # luajit and lua5.3: world_places_test.py reads the places file back with data/lib/chaos_place.lua
+          bash tools/ci/apt_install.sh python3-numpy lua5.3 luajit
           python3 -I tools/ci/check_world_coords.py --check
           python3 -I tools/ci/check_world_coords_test.py
+          python3 -I server/tools/world_places.py --check
+          python3 -I server/tools/world_places_test.py
 
       - name: No gold loop between NPC shops (an NPC asks at least what any NPC pays, by item id, O821)
         if: env.CI_ALL == 'true'
@@ -2646,6 +2652,8 @@ jobs:
           python3 -I server/tools/area_plan_water_test.py   # rivers, lakes, bridges and fords (O739): plan rules, the river example, chokepoints
           python3 -I server/tools/area_plan_buildings2_test.py   # buildings phase 2 (O740): floors above, ruins, camps, cellars, the ruined hamlet example
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
+          python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops
+          python3 -I server/tools/campaign_audit.py server/tools/areaplan/world/examples/campaign_world.json --check --quiet   # every zone of the campaign example passes the map audits (O968, about 3 min)
           python3 -I server/tools/install_world_test.py   # install a generated world in place of the base map (O963): checks, audits, copy, config, marker, backups, revert, install_all step world and the skipped base map steps; the campaign data of O965 (data/lib/chaos_campaign.lua)
           python3 -I mapeditor/tools/world_form_test.py   # the map editor's New world specs (O856, worldgen_core_test.cpp vectors) taken by the generator; the small form builds clean
           python3 -I mapeditor/tools/pack_worldgen_test.py   # the generator files the editor package ships (O856): a world built from the pack alone, the runtime unpack and pins
@@ -3251,6 +3259,10 @@ jobs:
       - name: The Crimson Lich and the Stormguard take the Acid Hydra and Wan Sentry packs at pair 118 (install_banana_monsters.py, bananamonsters step, O948)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_banana_monsters_test.py
+
+      - name: The seven act bosses of the campaign wear their own outfits at pair 120 (install_campaign_boss_art.py, campaignbossart step, O966)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_campaign_boss_art_test.py
 
       - name: Fun costumes, the new Dusk Moth and the round Rune Seal appear at pair 72 (install_fun_looks.py, install_auras.py, O566)
         if: env.CI_ALL == 'true'
@@ -4247,6 +4259,11 @@ jobs:
       - name: The Crimson Lich and the Stormguard sit at their ids (gen_banana_monsters.py live, pair 118, O948; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_banana_monsters.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: The seven act bosses of the campaign sit at their ids (gen_campaign_bosses.py live, pair 120, O966; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_campaign_bosses.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Code-drawn wings sit as drawn, the north view level with the south (gen_drawn_wings.py live, pair 89, O770)

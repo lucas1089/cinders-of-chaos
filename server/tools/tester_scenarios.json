@@ -13496,12 +13496,16 @@
   },
   "campaign": {
    "actions": [
-    "go"
+    "go",
+    "inst",
+    "instgo"
    ],
    "client": [
     "game_campaign"
    ],
    "dataKeys": [
+    "c",
+    "m",
     "z"
    ],
    "files": [
@@ -15390,8 +15394,6 @@
     "autobuildPreview",
     "requestNodesUnlocked",
     "requestPoints",
-    "refund",
-    "resetPreset",
     "masteryChoose",
     "planApply"
    ],
@@ -15409,8 +15411,14 @@
    ],
    "opcode": 65,
    "out": false,
-   "skip": [],
-   "skipWhy": {},
+   "skip": [
+    "refund",
+    "resetPreset"
+   ],
+   "skipWhy": {
+    "refund": "undoes the gear-up: it takes back a node of the tree the gear-up placed; the keystone scenario resets the tree itself (O970)",
+    "resetPreset": "undoes the gear-up: it empties the tree the gear-up placed (a level 994 bot lost 37% of its health to one at random); the keystone scenario sends it itself (O970)"
+   },
    "systems": [
     "passivetree"
    ]

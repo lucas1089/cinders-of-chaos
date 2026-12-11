@@ -273,11 +273,11 @@
                   195
                 ],
                 "biome": [
-                  "sky_isle",
-                  "sky_ruin"
+                  "sky_ruin",
+                  "sky_isle"
                 ],
                 "size": [
-                  60,
+                  100,
                   200
                 ],
                 "minutes": 30
@@ -332,8 +332,8 @@
                   260
                 ],
                 "biome": [
-                  "sky_heaven",
-                  "sky_ruin"
+                  "sky_ruin",
+                  "sky_heaven"
                 ],
                 "size": [
                   180,
@@ -349,8 +349,8 @@
                   285
                 ],
                 "biome": [
-                  "sky_heaven_hall",
-                  "sky_hall"
+                  "sky_hall",
+                  "sky_heaven_hall"
                 ],
                 "size": [
                   140,
@@ -370,8 +370,8 @@
                   "sky_hall"
                 ],
                 "size": [
-                  80,
-                  80
+                  110,
+                  110
                 ],
                 "boss": "Malchior",
                 "minutes": 30
@@ -421,7 +421,7 @@
                   "waste"
                 ],
                 "size": [
-                  80,
+                  120,
                   160
                 ],
                 "minutes": 35
@@ -514,8 +514,8 @@
                   "hell_hall"
                 ],
                 "size": [
-                  80,
-                  80
+                  110,
+                  110
                 ],
                 "boss": "Caelith",
                 "minutes": 40,

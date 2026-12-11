@@ -393,7 +393,7 @@ def _opt(flag):
 # 75 sheet looks 2237-2311 and the 73 strip looks 2312-2384, art_import/pack30_looks.csv and pack30_strips.csv, no
 # blank padding; pair 29 added the Archmage 2235 / 2236); the blank ones have no sprite at all (stock gaps, 1562-1999 and 2082-2099 reserved, 2143-2160
 # and 2194-2199 padding). --pair recounts both.
-PAIR_NAME, PAIR_OUTFITS = 'pair 119', 3765
+PAIR_NAME, PAIR_OUTFITS = 'pair 120', 3772
 PAIR_BLANK = ('135 161-191 411 415 424 439-440 468-469 474-485 501 518-520 524-525 536 543 549 581-582 597 616 623 '
               '625 638-643 645-646 652-663 678 700-711 713 715 718-719 722-723 737 741-744 748 751-758 764-841 861 '
               '864-867 871-872 880 891-898 1146-1147 1193 1281 1285 1290 1292-1293 1295 1297 1369 1440 1442-1443 '
@@ -1101,6 +1101,23 @@ if sorted(_nl for _n, _o, _nl in _bmap) != list(range(bananamon.FIRST_NEW, banan
          % (bananamon.FIRST_NEW, bananamon.FIRST_NEW + len(bananamon.MONSTERS) - 1))
 for msg in bananamon.problems() + bananamon.words_problems() + bananamon.monster_problems() + bananamon.write_map(check=True):
     fail(f'server/data/monster/monster_banana_looks.csv: {msg}')
+# the O966 map (server/data/monster/monster_campaign_looks.csv, client pair 120): the seven act bosses of the campaign, in no hunt pool,
+# on the outfits 3766-3772 of our PixelLab drawings (client/tools/sprites/gen_campaign_bosses.py). No player look, no look another monster
+# file wears, an idle row (the build writes 4 phases), the ids in a row in act order
+import gen_campaign_bosses as campaignmon
+_cmap = campaignmon.map_rows()
+for _n, _o, _nl in _cmap:
+    if _nl in _splayer:
+        fail(f'server/data/monster/monster_campaign_looks.csv: {_n}: look {_nl} is a look a player can wear (player_looks.csv)')
+    if _sworn.get(_nl, set()) - {_n}:
+        fail(f'server/data/monster/monster_campaign_looks.csv: {_n}: look {_nl} is worn by {sorted(_sworn[_nl] - {_n})} already')
+    if _widle.get(_nl) != 'yes':
+        fail(f'server/data/monster/monster_campaign_looks.csv: {_n}: look {_nl} has no idle row in look_idle.csv (audit_idle_looks.py --write-idle on pair 120)')
+if [_nl for _n, _o, _nl in _cmap] != list(range(campaignmon.FIRST_NEW, campaignmon.FIRST_NEW + len(campaignmon.MONSTERS))):
+    fail('server/data/monster/monster_campaign_looks.csv: the new outfits must be %d..%d in act order, every one worn'
+         % (campaignmon.FIRST_NEW, campaignmon.FIRST_NEW + len(campaignmon.MONSTERS) - 1))
+for msg in campaignmon.problems() + campaignmon.words_problems() + campaignmon.monster_problems() + campaignmon.write_map(check=True):
+    fail(f'server/data/monster/monster_campaign_looks.csv: {msg}')
 # a hunt monster moves while it stands (O533): the bounty pool hunt list, each look read in server/data/monster/look_idle.csv (written
 # from the live dat by tools/audit_idle_looks.py --write-idle): an idle frame group with 2 or more phases, or animateAlways. A look
 # without one needs a row of server/data/monster/no_idle_allow.csv with its reason; the list may only shrink.

@@ -193,7 +193,43 @@ function K.index(data, cfg)
 			idx.cityById[c.id] = city
 		end
 	end
+	idx.npcs = K.npcPlan(data, cfg)
 	return idx
+end
+
+-- ---------------------------------------------------------------- city NPCs (phase 2)
+-- the NPCs of our own files the server places at startup on the spots of the data (`npcs`: {kind, npc, at, city}):
+-- kinds of cfg.npcs.kinds only (the Guia das Sendas, kind wandering_paths, is wandering_paths.lua's), an NPC name made
+-- of letters, spaces and apostrophes (a data/npc/<name>.xml), one entry a spot -> {{name, kind, city, pos}} in data order
+function K.npcPlan(data, cfg)
+	local kinds = {}
+	for _, k in ipairs(cfg and cfg.npcs and cfg.npcs.kinds or {}) do
+		kinds[k] = true
+	end
+	local out, seen = {}, {}
+	for _, n in ipairs(type(data) == "table" and type(data.npcs) == "table" and data.npcs or {}) do
+		local pos = type(n) == "table" and K.pos(n.at) or nil
+		local name = type(n) == "table" and n.npc or nil
+		if pos and kinds[n.kind] and type(name) == "string" and name:match("^[%a][%a '%-]*$") and not seen[K.key(pos)] then
+			seen[K.key(pos)] = true
+			out[#out + 1] = {name = name, kind = n.kind, city = n.city, pos = pos}
+		end
+	end
+	return out
+end
+
+-- one NPC of the plan is placed unless an NPC of the same name already stands within `radius` tiles on its floor (the
+-- per-temple placements of item_prices.lua, professions.lua, gamble.lua, factions.lua). standing: {{name, pos}}
+function K.npcNeeded(entry, standing, radius)
+	radius = radius or 0
+	for _, s in ipairs(standing or {}) do
+		local p = s.pos
+		if s.name == entry.name and p and p.z == entry.pos.z and math.abs(p.x - entry.pos.x) <= radius and
+			math.abs(p.y - entry.pos.y) <= radius then
+			return false
+		end
+	end
+	return true
 end
 
 -- the campaign file is for the map the server runs (config.lua mapName): else the whole system stays inert
@@ -349,18 +385,18 @@ function K.partyPrefer(zone, leader, members)
 end
 
 -- the copy to send a player to: the first of `prefer` with room, else the least full with room (ties: the lowest copy
--- number); nil when every copy is at its cap
-function K.chooseCopy(zone, counts, prefer)
+-- number); nil when every copy is at its cap. open = {[copy] = true} limits it to the open instances (nil: every copy)
+function K.chooseCopy(zone, counts, prefer, open)
 	for _, c in ipairs(prefer or {}) do
 		local cp = zone.byCopy[c]
-		if cp and (counts[c] or 0) < cp.cap then
+		if cp and (counts[c] or 0) < cp.cap and (not open or open[c]) then
 			return cp
 		end
 	end
 	local best
 	for _, cp in ipairs(zone.copies) do
 		local n = counts[cp.copy] or 0
-		if n < cp.cap and (not best or n < (counts[best.copy] or 0) or (n == (counts[best.copy] or 0) and cp.copy < best.copy)) then
+		if n < cp.cap and (not open or open[cp.copy]) and (not best or n < (counts[best.copy] or 0) or (n == (counts[best.copy] or 0) and cp.copy < best.copy)) then
 			best = cp
 		end
 	end
@@ -494,8 +530,332 @@ function K.inBossRoom(zone, cp, p, margin)
 		p.y >= r[2] + cp.dy - margin and p.y <= r[4] + cp.dy + margin
 end
 
+-- ---------------------------------------------------------------- act quests (phase 2)
+-- every act is a chapter of the Oath (mainquest_config.lua chapters, by the act's place: quests.chapters). Its steps come
+-- from the data alone: speak with the act's quest giver (the `quest` NPC spot of the city that serves the act), slay
+-- quests.kills monsters in each hunt zone of the act but the last, reach the last zone, defeat the act boss. The act is
+-- complete (its bit of storage +0, the gate after it opens) when the last step is done
+
+-- the quest giver of an act: {name, pos, city} of the `quest` NPC of the city whose `serves` holds the act, or nil
+function K.questGiver(idx, act)
+	for _, c in ipairs(idx.cities) do
+		for _, a in ipairs(c.serves) do
+			if a == act.id then
+				for _, n in ipairs(idx.npcs or {}) do
+					if n.kind == "quest" and n.city == c.id then
+						return {name = n.name, pos = n.pos, city = c.name}
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+function K.questSteps(idx, act, qcfg)
+	local steps = {}
+	local giver = K.questGiver(idx, act)
+	if giver then
+		steps[#steps + 1] = {kind = "talk", npc = giver.name, city = giver.city, pos = giver.pos}
+	end
+	local n = #act.zones
+	for i, zone in ipairs(act.zones) do
+		if i == n and zone.boss then
+			steps[#steps + 1] = {kind = "reach", zone = zone}
+		else
+			steps[#steps + 1] = {kind = "kill", zone = zone, count = math.max(1, tonumber(qcfg and qcfg.kills) or 30)}
+		end
+	end
+	local boss = idx.actBoss[act.id]
+	if boss then
+		steps[#steps + 1] = {kind = "boss", name = boss}
+	end
+	return steps
+end
+
+-- the act a character plays: the first act whose bit is not set, or nil once every act is done
+function K.currentAct(idx, mask)
+	for _, act in ipairs(idx.acts) do
+		if not K.hasBit(mask, act.index - 1) then
+			return act
+		end
+	end
+	return nil
+end
+
+-- the chapter of an act: quests.chapters[act place], else quests.endgame
+function K.chapterOf(qcfg, act)
+	local list = qcfg and qcfg.chapters or {}
+	return list[act.index] or (qcfg and qcfg.endgame) or nil
+end
+
+-- moves the quest on while its step is done. state = {step, kills, bosses}; probe = {near(pos) -> bool,
+-- unlocked(zone) -> bool}. -> step index, the steps done now, finished (every step done)
+function K.questAdvance(act, steps, state, probe)
+	local i = math.max(1, math.floor(tonumber(state.step) or 1))
+	local kills = math.max(0, tonumber(state.kills) or 0)
+	local done = {}
+	while steps[i] do
+		local s, ok = steps[i], false
+		if s.kind == "talk" then
+			ok = probe.near(s.pos) and true or false
+		elseif s.kind == "kill" then
+			ok = kills >= s.count
+		elseif s.kind == "reach" then
+			ok = probe.unlocked(s.zone) and true or false
+		elseif s.kind == "boss" then
+			ok = K.hasBit(state.bosses or 0, act.index - 1)
+		end
+		if not ok then
+			break
+		end
+		done[#done + 1] = s
+		i = i + 1
+		kills = 0
+	end
+	return i, done, i > #steps, kills
+end
+
+-- does a kill at p count for the step? (a kill step, inside a copy of its zone)
+function K.killCounts(idx, step, p)
+	if not step or step.kind ~= "kill" then
+		return false
+	end
+	local cp = K.copyAt(idx, p)
+	return cp ~= nil and cp.zone == step.zone
+end
+
+-- the message of a step: text key of cfg.messages and its arguments
+function K.questLine(step, kills)
+	if step.kind == "talk" then
+		return "qTalk", {step.npc, step.city}
+	elseif step.kind == "kill" then
+		return "qKill", {step.zone.name, math.min(kills or 0, step.count), step.count}
+	elseif step.kind == "reach" then
+		return "qReach", {step.zone.name}
+	end
+	return "qBoss", {step.name}
+end
+
+-- the guide target of a quest step (the quest guide wisp, questguide.lua source "campaign"): -> {pos, n} or nil.
+-- here = the character's position. The places follow the character's instance (the same copy number when the target
+-- zone has it). A talk step of an act after the first points at the act gate while the character still stands in the
+-- act before (the gate is a door on the foot path); a kill step points nowhere once the character is in its zone
+function K.questTarget(idx, act, step, here)
+	if type(step) ~= "table" then
+		return nil
+	end
+	local cpHere = K.copyAt(idx, here)
+	local function inCopy(zone, p)
+		local cp = zone.byCopy[cpHere and cpHere.copy or 0] or zone.copies[1]
+		if not p then
+			return cp.start
+		end
+		local base = zone.copies[1]
+		return {x = p.x + cp.dx - base.dx, y = p.y + cp.dy - base.dy, z = p.z}
+	end
+	if step.kind == "talk" then
+		for _, g in ipairs(idx.gates) do
+			if g.to_act == act.id and cpHere and cpHere.zone.act == g.from_act then
+				return {pos = g.at, n = act.name}
+			end
+		end
+		return step.pos and {pos = step.pos, n = step.npc} or nil
+	elseif step.kind == "kill" then
+		if cpHere and cpHere.zone == step.zone then
+			return nil
+		end
+		return {pos = inCopy(step.zone), n = step.zone.name}
+	elseif step.kind == "reach" then
+		return {pos = inCopy(step.zone), n = step.zone.name}
+	end
+	for i = #act.zones, 1, -1 do
+		local zone = act.zones[i]
+		if zone.boss and zone.boss.name == step.name and zone.boss.at then
+			return {pos = inCopy(zone, zone.boss.at), n = step.name}
+		end
+	end
+	return nil
+end
+
 -- ---------------------------------------------------------------- staff report
 -- counts[zone id] = {[copy] = n} -> lines "Act: zone c0 12/50, c1 3/50 (15 / 100)"
+-- ---------------------------------------------------------------- instances (phase 2, owner 2026-12-11)
+-- A copy of an act is one instance: every zone of the act with the foot links inside it, moved by one offset, so a
+-- step to another instance keeps the relative position. Copy 0 is always open. Another opens when every open one is
+-- near its cap; an empty one closes after cfg.instances.closeAfterSec with its spawns cleared. A closed instance has
+-- no spawn and no player. The state of an act: {open = {[copy] = true}, empty = {[copy] = seconds when it emptied}}
+
+-- the instances of an act: {copies = {copy numbers in order}, cap = players an instance, byCopy = {[copy] = {zone
+-- copies}}}; nil for an unknown act
+function K.layer(idx, actId)
+	local out = {copies = {}, cap = 0, byCopy = {}}
+	for _, zone in ipairs(idx.zones) do
+		if zone.act == actId then
+			for _, cp in ipairs(zone.copies) do
+				if not out.byCopy[cp.copy] then
+					out.byCopy[cp.copy] = {}
+					out.copies[#out.copies + 1] = cp.copy
+				end
+				local list = out.byCopy[cp.copy]
+				list[#list + 1] = cp
+				if cp.cap > out.cap then
+					out.cap = cp.cap
+				end
+			end
+		end
+	end
+	if #out.copies == 0 then
+		return nil
+	end
+	table.sort(out.copies)
+	return out
+end
+
+-- players in each instance of an act (every zone of the act counted). positions = {{x, y, z, id}}, skip = id not counted
+function K.layerCounts(idx, actId, positions, skip)
+	local out = {}
+	for _, zone in ipairs(idx.zones) do
+		if zone.act == actId then
+			for c, n in pairs(K.counts(zone, positions, skip)) do
+				out[c] = (out[c] or 0) + n
+			end
+		end
+	end
+	return out
+end
+
+function K.newInstances(layer)
+	local st = {open = {}, empty = {}}
+	st.open[layer.copies[1]] = true
+	return st
+end
+
+-- one look at an act's instances: -> opened {copy}, closed {copy} (the state is changed in place). icfg = {openShare,
+-- closeAfterSec}. An instance opens when every open one holds openShare of the cap or more; an open instance but the
+-- first that stays empty closeAfterSec closes
+function K.instanceTick(layer, st, counts, now, icfg)
+	local opened, closed = {}, {}
+	local first = layer.copies[1]
+	st.open[first] = true
+	local need = math.ceil(layer.cap * (icfg.openShare or 0.8))
+	local crowded, nextClosed = true, nil
+	for _, c in ipairs(layer.copies) do
+		if st.open[c] then
+			if (counts[c] or 0) < need then
+				crowded = false
+			end
+		elseif not nextClosed then
+			nextClosed = c
+		end
+	end
+	for _, c in ipairs(layer.copies) do
+		if st.open[c] and c ~= first then
+			if (counts[c] or 0) > 0 then
+				st.empty[c] = nil
+			else
+				st.empty[c] = st.empty[c] or now
+				if now - st.empty[c] >= (icfg.closeAfterSec or 600) then
+					st.open[c], st.empty[c] = nil, nil
+					closed[#closed + 1] = c
+				end
+			end
+		end
+	end
+	if crowded and nextClosed and #closed == 0 then
+		st.open[nextClosed] = true
+		st.empty[nextClosed] = now
+		opened[#opened + 1] = nextClosed
+	end
+	return opened, closed
+end
+
+-- the lowest closed instance opened at once (an entry found every open one full); -> copy or nil
+function K.openNext(layer, st, now)
+	for _, c in ipairs(layer.copies) do
+		if not st.open[c] then
+			st.open[c] = true
+			st.empty[c] = now
+			return c
+		end
+	end
+	return nil
+end
+
+-- "low" | "medium" | "high" for n players of cap
+function K.crowd(n, cap, icfg)
+	local share = cap > 0 and n / cap or 1
+	if share < (icfg.lowShare or 0.34) then
+		return "low"
+	elseif share < (icfg.highShare or 0.75) then
+		return "medium"
+	end
+	return "high"
+end
+
+-- the rows of the instance picker: every open instance {c, n, cap, lv, here}
+function K.instanceRows(layer, st, counts, current, icfg)
+	local rows = {}
+	for _, c in ipairs(layer.copies) do
+		if st.open[c] then
+			local n = counts[c] or 0
+			rows[#rows + 1] = {c = c, n = n, cap = layer.cap, lv = K.crowd(n, layer.cap, icfg), here = c == current or nil}
+		end
+	end
+	return rows
+end
+
+-- the instance a picker choice goes to: mode "fewest" | "most" | a copy number; only open instances with room, never
+-- the current one. -> copy or nil, reason ("same" | "full" | "closed")
+function K.pickInstance(layer, st, counts, mode, current)
+	if type(mode) == "number" then
+		if mode == current then
+			return nil, "same"
+		end
+		if not st.open[mode] then
+			return nil, "closed"
+		end
+		if (counts[mode] or 0) >= layer.cap then
+			return nil, "full"
+		end
+		return mode
+	end
+	local best
+	for _, c in ipairs(layer.copies) do
+		local n = counts[c] or 0
+		if st.open[c] and c ~= current and n < layer.cap then
+			local b = best and (counts[best] or 0)
+			if not best or (mode == "most" and n > b) or (mode ~= "most" and n < b) then
+				best = c
+			end
+		end
+	end
+	if not best then
+		return nil, "full"
+	end
+	return best
+end
+
+-- a position in instance `from` moved to the same place of instance `to` of the zone; nil when either is unknown
+function K.shift(zone, p, from, to)
+	local a, b = zone.byCopy[from], zone.byCopy[to]
+	p = K.pos(p)
+	if not (a and b and p) then
+		return nil
+	end
+	return {x = p.x + b.dx - a.dx, y = p.y + b.dy - a.dy, z = p.z}
+end
+
+-- is the position inside a closed instance? states = {[act id] = state}
+function K.inClosed(idx, states, p)
+	local cp = K.copyAt(idx, p)
+	if not cp then
+		return false
+	end
+	local st = states[cp.zone.act]
+	return st ~= nil and not st.open[cp.copy]
+end
+
 function K.report(idx, countsByZone)
 	local lines = {}
 	for _, act in ipairs(idx.acts) do

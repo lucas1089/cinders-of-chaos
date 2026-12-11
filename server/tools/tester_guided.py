@@ -58,6 +58,7 @@ LIMIT_ROW = {
     'descent_walk': (900, 'two rooms of the Ember Descent (descent_model.py 8-60 s clear each) with the walks between'),
     'trial_walk': (900, 'the vocation\'s trial on foot: its stages and the walk'),
     'ascended_walk': (900, 'the Ascended arena on foot and the boss hurt'),
+    'wandering_paths': (900, 'the walk to the Pathwarden, the gold options, PATHS_HUNT 240 s of a path, PATHS_END_WAIT and a second path left'),
     'omen_walk': (900, 'the omen arena on foot and the guardian hurt'),
     'vael_walk': (900, 'Vael Ashmourn: 150 s at level 500 by mainquest_boss_model.py, the door and the walk'),
     'boss_copy_walk': (900, 'a key boss copy: the walk, the marks dodged, the fight and the loot'),
@@ -229,6 +230,8 @@ ROWS = [
     C('closed_greater', A_END, 'reads the Greater Rift boards', 'no tester bot on them', closed=True, systems=('greater_ladder',)),
     # O864 phase 7: the Realm War; while realmwar_config.lua enabled = false the check says SKIP "realm war off"
     C('closed_realmwar', A_END, 'credits one rift of tier 15 to its Realm War side', 'the war points as realm_war_model.py', closed=True),
+    # O964: the Wandering Paths; while wandering_paths_config.lua enabled = false the check says SKIP "wandering paths off"
+    C('wandering_paths', A_END, 'buys every gold option of a Wandering Path and walks it', 'prices, modifiers, timer and gold as the config and the model', closed=True),
     C('waystone', A_END, 'opens a waystone of its band', 'the atlas answer'),
     C('waystone_run', A_END, 'runs a waystone map', 'its tier\'s monsters, the clear'),
     C('content_rewards', A_END, 'reads the rewards of content it cleared', 'the rewards as the configs'),
