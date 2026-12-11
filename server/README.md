@@ -44488,7 +44488,56 @@ Coordinator task 2026-12-11: the campaign world fixes left after O974.
 
 **Tests.** `world_gen_test.py` (the new kinds on the small synthetic floor: a bare shore, a two-layer statue, land against the black, then the shore laid and the statue swapped), `campaign_audit.py --check` on the example, `campaign_audit_test.py`, `install_world_test.py`, `world_places_test.py`, `campaign_test.lua`, `campaign_engine_test.lua`.
 
-**Not done.** Rendered offline only, never walked in game. A few corners where a dungeon wall meets the mountain's gravel keep a small black triangle. The coast is the planner's sand shore everywhere: no rocky or earthen coast. The light rule is a fixed grid, not by the zone's real light radius.
+**Not done.** Rendered offline only, never walked in game. The light rule is a fixed grid, not by the zone's real light radius. The black triangles at the mountain corners and the all-sand coast were taken up by O980 (next section).
+
+## Campaign coasts and mountain corners (O980) (`tools/world_continent.py`, `tools/world_campaign.py`, `tools/world_gen.py`)
+
+Two faults of the O976 renders, and the owner's ask of 2026-12-11: "more sand on the coasts, a rounded, organic edge, a wider sand band".
+
+**Mountain corners.** The mountain ground 919 draws one square up and left of its tile, so the tiles east, south and
+south-east of a mountain tile draw it. O976 gave its gravel pieces only to the south-east tile. A dungeon wall east or
+south of the mountain had none and showed a small black triangle. `cover_mountain` now lays the pieces of the border
+rule (`mountain_want`) on every tile with the mountain north, west or north-west of it, walls and water too.
+
+**Coast band.** On the Earth the land meets the sea through a band 2-4 tiles wide (`BEACH`), the width moved by noise
+along the shore. Its kind follows the biome of the nearest zone (`coast_kind_of`, `COAST_OF`):
+
+| kind | biomes | ground | shore on the water |
+|---|---|---|---|
+| sand | forest, desert, shore, plains, the rest | fine sand | sand beach |
+| rock | mountain, cave, crypt, vault, hall, tomb, ruin | flagstone, some pebbles | rock |
+| earth | swamp, bog, marsh, fen | loam | mud bank |
+| snow | snow, ice, frost, tundra | fresh snow | snow bank |
+
+The grounds, their 12 edge pieces and the 19 shore pieces are art pack items of `art_items.csv` (`world_gen.coast_art`,
+`COAST_KINDS`). A boundary between two kinds wanders by noise (`COAST_WARP`). Each water tile takes the shore set of
+the band beside it (`shore_kind`, `shore_set_of`). Everything is seeded: the same seed gives the same bytes.
+
+**Organic outline.** `coast_outline` fills a sea cell with 3 or 4 land sides, cuts a land spike and steps a straight
+run longer than `COAST_RUN` tiles before the sea is laid. The land reach wiggles by noise (`COAST_WIGGLE`). After the
+copies, `coast_mend` (in `mend_world`) does the same on the tiles. A copy block cuts through the sea; band land at that
+cut goes to the sea, and new land that would touch a missing tile is the mountain. A copy closes the band with rock
+where the region box ends.
+
+**Faults (CI).** `world_faults` gains:
+
+- `mountain_gap`: a tile that draws a mountain square without its gravel pieces.
+- `coast_notch`: a sea tile with 3 or 4 land sides, or a land spike with 3 or 4 sea sides.
+- `coast_run`: a straight coast run longer than `COAST_RUN` (6) tiles.
+- `coast_thin`: a walkable floor right beside the sea, or a band one tile thin.
+
+The campaign world (`campaign_world.json`) builds with every fault at 0 and the same QA as before.
+
+**Checked.** Rendered on pair 118 and looked at, before and after: three mountain corners (one in a zone copy), two sand
+coasts, two rock coasts, one earth coast. The campaign world has no snow zone on the Earth, so no snow coast shows.
+Offline bot walk on the compiled world (`audit_path_hunts.reach_row` with the map's floor changes and portals): 81 zones
+and copies, every start reached on foot from the first temple, 14,676 of 14,676 spawn monsters reached. The live tester
+run cannot take this world: `live-testers.yml` runs on the base map of `windows-assets`.
+
+**Tests.** `world_gen_test.py`: walls east and south of a mountain with no gravel (`mountain_gap` until `cover_mountain`), a straight rock coast with a spike and a thin band (`coast_run`, `coast_notch`, `coast_thin`) mended by `coast_mend` with the rock shore on the water, a square island made organic by `coast_outline`, the coast kinds by biome and their art, and the small campaign with every fault at 0.
+
+**Not done.** Never walked in game. The rock band's flagstone reads as paving. Its inner edge against the land keeps
+square steps of the stock border rule. The sea still ends in the black outside the continent's box, as before.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 

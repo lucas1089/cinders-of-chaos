@@ -471,6 +471,72 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     f3 = WC_.world_faults(ft, fw, fs, {7}, rects=[((0, 0, 5, 5), 7)])
     ok(shored_ == 1 and len(ft[(2, 2, 7)]['items']) == 1 and not any(v[0] for v in f3.values()),
        'the shore laid (an in-piece all round), the statue swapped: %d %s %s' % (shored_, ft[(2, 2, 7)]['items'], f3))
+    # O980: a dungeon wall east and south of the mountain with no gravel (the small black triangle of the renders):
+    # mountain_gap until cover_mountain gives every tile that draws a mountain square its pieces
+    mt = {(x, y, 7): dict(ground=3152, items=[], flags=0) for x in range(6) for y in range(6)}
+    for q in ((1, 1, 7), (2, 1, 7), (1, 2, 7), (2, 2, 7)):
+        mt[q] = dict(ground=WCN.MOUNTAIN, items=[], flags=0)
+    mt[(3, 2, 7)]['items'] = [(1050, {})]
+    mt[(2, 3, 7)]['items'] = [(1049, {})]
+    mt[(3, 3, 7)]['items'] = [(1053, {})]
+    mw = {k for k, t in mt.items() if t['ground'] != WCN.MOUNTAIN and not t['items']}
+    ms = WG.Surface(mt, mw, [], 116, stock=True)
+    ms.both = True
+    g0 = WC_.world_faults(mt, mw, ms, {7})
+    covered_ = WCN.cover_mountain(ms, mt, {7})
+    g1 = WC_.world_faults(mt, mw, ms, {7})
+    ok(g0['mountain_gap'][0] >= 3 and covered_ >= 3 and g1['mountain_gap'][0] == 0 and g1['mountain_cut'][0] == 0
+       and any(i in set(WCN.mountain_edge(ms).values()) for i, _a in mt[(3, 2, 7)]['items']),
+       'the walls east and south of the mountain take its gravel: %s -> %d -> %s' % (
+           g0['mountain_gap'], covered_, g1['mountain_gap']))
+    # O980: the coast: a straight sea coast of 14 tiles, a spike of sand into the sea, the band one tile narrow;
+    # coast_mend breaks the run and takes the spike, the shores are the band's kind
+    art = WG.coast_art()
+    ok(sorted(art) == ['earth', 'rock', 'sand', 'snow'] and all(
+        len(d['pieces']) == 12 and len(d['shore']) == 19 for d in art.values()), 'four coast kinds with their pieces')
+    ok([WCN.coast_kind_of(b) for b in ('forest', 'swamp_bog', 'cave', 'crypt', 'snow_field', 'desert', None)] ==
+       ['sand', 'earth', 'rock', 'rock', 'snow', 'sand', 'sand'], 'the coast kind by the biome of the zone')
+    deep = min(wtake)
+    ct = {}
+    for x in range(16):
+        for y in range(14):
+            if x >= 10:
+                ct[(x, y, 7)] = dict(ground=deep, items=[], flags=0, sea=1)
+            elif x >= 7:
+                ct[(x, y, 7)] = dict(ground=art['rock']['ground'], items=[], flags=0, beach='rock')
+            else:
+                ct[(x, y, 7)] = dict(ground=3152, items=[], flags=0)
+    ct[(10, 6, 7)] = dict(ground=art['rock']['ground'], items=[], flags=0, beach='rock')
+    ct[(11, 6, 7)] = dict(ground=art['rock']['ground'], items=[], flags=0, beach='rock')
+    ct[(9, 11, 7)] = dict(ground=3152, items=[], flags=0)
+    cw = {k for k, t in ct.items() if not t.get('sea')}
+    cs = WG.Surface(ct, cw, [], 116, stock=True)
+    cs.both = True
+    c0 = WC_.world_faults(ct, cw, cs, {7})
+    ok(c0['coast_run'][0] >= 1 and c0['coast_notch'][0] >= 1 and c0['coast_thin'][0] == 1,
+       'the fault check sees the straight coast, the spike and the thin band: %s %s %s' % (
+           c0['coast_run'], c0['coast_notch'], c0['coast_thin']))
+    mended_ = WCN.coast_mend(ct, cw, {7}, deep)
+    ct[(9, 11, 7)] = dict(ground=art['rock']['ground'], items=[], flags=0, beach='rock')
+    for k in sorted(ct):
+        cs.lay(k)
+    WCN.lay_shores(ct, {7}, wcfg)
+    c1 = WC_.world_faults(ct, cw, cs, {7})
+    rock_shore = set(art['rock']['shore'].values())
+    ok(mended_ and not any(c1[k][0] for k in ('coast_run', 'coast_notch', 'coast_thin', 'no_shore')) and all(
+        i in rock_shore for k, t in ct.items() if t.get('sea') for i, _a in t['items']),
+       'mended: no run, no notch, the rock shore on the water: %d %s' % (len(mended_), {k: c1[k][0] for k in c1}))
+    import numpy as np
+    sq = np.zeros((40, 40), dtype=bool)
+    sq[10:30, 8:32] = True
+    inner_ = np.zeros_like(sq)
+    inner_[2:38, 2:38] = True
+    out_ = WCN.coast_outline(sq, np.zeros_like(sq), inner_, 7)
+    solid_ = out_
+    n4_ = WCN._n4(solid_)
+    ok(not WCN.coast_runs(solid_, ~solid_ & inner_, WCN.COAST_RUN) and not (~solid_ & inner_ & (n4_ >= 3)).any()
+       and not (solid_ & (n4_ <= 1)).any() and solid_.sum() > 300,
+       'a square island made a coast with no straight run over %d and no notch: %d tiles' % (WCN.COAST_RUN, solid_.sum()))
     order = [z['id'] for c in CAMPAIGN['campaign']['continents'] for a in c['acts'] for z in a['zones']]
     ok([z['id'] for z in cam['zones']] == order, 'the zones in the order of the spec')
     ok([a['id'] for a in cam['acts']] == ['prologo', 'ato1', 'ato5'], 'the acts in order')

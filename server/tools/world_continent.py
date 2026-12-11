@@ -51,6 +51,16 @@ COAST_WATER = 4             # then this band of water / lava (the void on the Sk
 SEA = (4, 9)                # O976: the sea wanders 4-9 tiles wide by noise, its outer edge rounded (no steps)
 SEA_ROUND = 2               # the sea mask is opened and closed by a disk this wide: an organic outer edge
 RIDGE = 2                   # a land tile within this of another act's land is ridge (both sides: about 5 tiles)
+# O980: the coast (owner 2026-12-11: "more sand on the coasts, a rounded, organic edge, the sand itself wider")
+BEACH = (2, 4)              # a band of the coast kind's ground this wide along the sea, by a slow noise
+COAST_WIGGLE = 1.8          # the land's reach on the Earth moves this much by a quick noise (bays and capes of a few tiles)
+COAST_RUN = 6               # no straight run of coast longer than this (world_faults `coast_run`)
+COAST_WARP = 6.0            # the boundary between two coast kinds wanders this much
+# the coast kind by the biome of the nearest zone (its first word): rock round the mountain, the caves and the crypts,
+# earth round the swamps, snow round the snow; sand for the rest (forest, desert, shore, plains: the owner's wide sand)
+COAST_OF = (('rock', ('mountain', 'cave', 'crypt', 'vault', 'catacomb', 'hall', 'tomb', 'mine', 'stone', 'ruin')),
+            ('earth', ('swamp', 'bog', 'marsh', 'mud', 'fen')),
+            ('snow', ('snow', 'ice', 'frost', 'glacier', 'tundra')))
 MARGIN = OPEN_REACH[1] + COAST_WATER + 4
 CONT_SEP = 2 * (OPEN_REACH[1] + COAST_WATER) + 10   # two continents' areas (not the shared link area) this far apart
 LINK_SIZE = (60, 52)        # a link area between two continents (the great stair, the descent, a pass)
@@ -483,6 +493,99 @@ def bridges_of(lay, ci, act_index):
     return out
 
 
+def coast_kind_of(biome):
+    """O980: the coast kind of a zone's biome (COAST_OF; sand when nothing matches)"""
+    b = (biome or '').lower()
+    for kind, words in COAST_OF:
+        if any(w in b for w in words):
+            return kind
+    return 'sand'
+
+
+def _n4(mask):
+    """how many of the 4 neighbours of every cell are True (outside the grid counts False)"""
+    import numpy as np
+    m = mask.astype(np.int8)
+    out = np.zeros(mask.shape, dtype=np.int8)
+    out[1:, :] += m[:-1, :]
+    out[:-1, :] += m[1:, :]
+    out[:, 1:] += m[:, :-1]
+    out[:, :-1] += m[:, 1:]
+    return out
+
+
+def coast_runs(solid, sea, limit):
+    """O980: the straight runs of a coast longer than limit: [(side, row or column, start, end)] where side is the
+    direction from the sea cell to the solid cell ('n', 's', 'w', 'e'); a run is the cells of one row (column) next
+    to each other that all meet the solid on that side"""
+    import numpy as np
+    H, W = solid.shape
+    out = []
+    for side, (dy, dx) in (('n', (-1, 0)), ('s', (1, 0)), ('w', (0, -1)), ('e', (0, 1))):
+        nb = np.zeros_like(solid)
+        nb[max(0, -dy):H + min(0, -dy), max(0, -dx):W + min(0, -dx)] = \
+            solid[max(0, dy):H + min(0, dy), max(0, dx):W + min(0, dx)]
+        edge = sea & nb
+        lines = edge if dy else edge.T
+        for i in range(lines.shape[0]):
+            row = lines[i]
+            if row.sum() <= limit:
+                continue
+            j, n = 0, len(row)
+            while j < n:
+                if not row[j]:
+                    j += 1
+                    continue
+                k = j
+                while k < n and row[k]:
+                    k += 1
+                if k - j > limit:
+                    out.append((side, i, j, k))
+                j = k
+    return out
+
+
+def coast_outline(land, fixed, inner, seed, rounds=10):
+    """O980: the land of the Earth made a rounded coast before the sea is laid round it: a land cell with 3 or 4
+    sides on the sea goes, a sea cell with 3 or 4 sides on the solid (land and what is fixed) becomes land (no square
+    notch or spike), and a straight run of coast longer than COAST_RUN takes a step of one tile at a seeded point
+    (land added on the sea side or taken from it), until none is left. fixed (the areas, the hills, tiles laid before)
+    never changes -> the new land mask"""
+    land = land.copy()
+    r = random.Random(seed)
+    for _ in range(rounds):
+        changed = False
+        for _i in range(4):
+            solid = land | fixed
+            n4 = _n4(solid)
+            grow = ~solid & inner & (n4 >= 3)
+            cut = land & (n4 <= 1)
+            if not grow.any() and not cut.any():
+                break
+            land |= grow
+            land &= ~cut
+            changed = True
+        solid = land | fixed
+        runs = coast_runs(solid, ~solid & inner, COAST_RUN)
+        for side, i, a, b in runs:
+            n = b - a
+            cut_at = a + n // 2 + r.randint(-1, 1) if n > 3 else a + 1
+            cut_at = max(a + 2, min(b - 2, cut_at))
+            seg = range(cut_at, b) if r.random() < 0.5 else range(a, cut_at)
+            dy, dx = {'n': (-1, 0), 's': (1, 0), 'w': (0, -1), 'e': (0, 1)}[side]
+            add = r.random() < 0.5
+            for j in seg:
+                y, x = (i, j) if dy else (j, i)
+                if not add and land[y + dy, x + dx] and not fixed[y + dy, x + dx]:
+                    land[y + dy, x + dx] = False          # the solid side steps back
+                elif inner[y, x]:
+                    land[y, x] = True                     # the sea side becomes land
+            changed = True
+        if not changed:
+            break
+    return land
+
+
 def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed, cfg, land_ai, outdoor, bridges=(),
              soft=None, client_pair=None, no_grove=()):
     """the land, ridge and coast of one grid. grid_areas [(area index, act id)] of every area with tiles on grid.z;
@@ -529,6 +632,10 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
     nz = noise_field(WG.sub_seed(seed, 'land-reach-%d' % grid.ci), xs, ys)
     nq = noise_field(WG.sub_seed(seed, 'land-warp-%d' % grid.ci), xs, ys, 2.6)
     reach = OPEN_REACH[0] + (OPEN_REACH[1] - OPEN_REACH[0]) * np.clip(0.5 + nz * 0.6 + nq * 0.35, 0.0, 1.0)
+    if theme == 'earth':
+        # O980: a quick third noise: the coast wanders by bays and capes of a few tiles, no long straight cut
+        nw_ = noise_field(WG.sub_seed(seed, 'coast-wiggle-%d' % grid.ci), xs, ys, 7.0)
+        reach = reach + COAST_WIGGLE * nw_
     closed = ~disk(~(dist <= CLOSE), CLOSE)
     band = np.full((H, W), -1, dtype=np.int16)
     br = random.Random(WG.sub_seed(seed, 'bridges-%d' % grid.ci))
@@ -563,6 +670,14 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
     land = (dist > 0) & ((dist <= reach) | closed | (band >= 0)) & ~has & ~inside
     # a pocket the land closes round (an opened rim or outline far from every tile left) is land too, never a hole
     land |= enclosed(~(land | occ | has | inside))
+    inner = np.zeros((H, W), dtype=bool)
+    inner[2:H - 2, 2:W - 2] = True
+    if theme == 'earth':
+        # O980: no square notch, no spike, no long straight run on the coast of the sea
+        land = coast_outline(land, occ | has | inside, inner, WG.sub_seed(seed, 'coast-outline-%d' % grid.ci))
+        land |= enclosed(~(land | occ | has | inside))
+        cur = spread_labels(cur, land, 64)                   # the land the outline added takes its neighbours' label
+        land &= cur >= 0
     # O976: the sea is 4-9 tiles wide by a noise round the land, rounded by an opening and a closing: an organic
     # outer edge, no steps into the black. It stays two tiles inside the grid; the middle of a long land band can lie
     # past the BFS reach of the labels, so the sea there takes the label of the land beside it
@@ -570,8 +685,6 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
     ns_ = noise_field(WG.sub_seed(seed, 'sea-%d' % grid.ci), xs, ys, 1.3)
     nr_ = noise_field(WG.sub_seed(seed, 'sea-rough-%d' % grid.ci), xs, ys, 4.0)   # quick: no long straight runs
     sea_w = SEA[0] + (SEA[1] - SEA[0]) * np.clip(0.5 + 0.6 * ns_ + 0.4 * nr_, 0.0, 1.0)
-    inner = np.zeros((H, W), dtype=bool)
-    inner[2:H - 2, 2:W - 2] = True
     sea = (shore_d <= sea_w) & inner
     sea = ~disk(~disk(sea, SEA_ROUND), SEA_ROUND)            # closing: no notch
     sea = disk(~disk(~sea, SEA_ROUND), SEA_ROUND)            # opening: no spike
@@ -597,6 +710,36 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
     grid.kind[land] = 2
     grid.kind[ridge] = 3
     grid.kind[coast] = 4
+    # O980: the coast band of the Earth: BEACH tiles of land along the sea by a slow noise, its kind by the biome of
+    # the nearest zone (a warped box distance: the kind changes along the coast in long stretches)
+    band = np.zeros((H, W), dtype=bool)
+    band_kind = np.full((H, W), -1, dtype=np.int8)
+    kinds = sorted(WG.coast_art())
+    if theme == 'earth' and kinds:
+        dsea = edt(coast, BEACH[1] + 2)
+        nb_ = noise_field(WG.sub_seed(seed, 'beach-width-%d' % grid.ci), xs, ys, 1.6)
+        bw = BEACH[0] + (BEACH[1] - BEACH[0]) * np.clip(0.5 + 0.75 * nb_, 0.0, 1.0)
+        band = land & (dsea <= bw + 0.01)
+        if band.any():
+            X_, Y_ = np.meshgrid(xs, ys)
+            warp = noise_field(WG.sub_seed(seed, 'coast-kind-%d' % grid.ci), xs, ys, 0.9) * COAST_WARP
+            best = np.full((H, W), 1e9)
+            for ai, _act_id in grid_areas:
+                ar = areas[ai]
+                if ar['kind'] != 'zone':
+                    continue
+                pts = [k for k in ar['res']['tiles'] if k[2] == z0]
+                if not pts:
+                    continue
+                bx1, by1 = min(k[0] for k in pts), min(k[1] for k in pts)
+                bx2, by2 = max(k[0] for k in pts), max(k[1] for k in pts)
+                ddx = np.maximum(np.maximum(bx1 - X_, 0), X_ - bx2)
+                ddy = np.maximum(np.maximum(by1 - Y_, 0), Y_ - by2)
+                dd = np.sqrt(ddx * ddx + ddy * ddy) + warp
+                m = band & (dd < best)
+                best[m] = dd[m]
+                band_kind[m] = kinds.index(coast_kind_of(ar['plan'].get('biome')))
+            band_kind[band & (band_kind < 0)] = kinds.index('sand') if 'sand' in kinds else 0
     # grounds: the nearest outdoor area of the same act, else any, by box distance plus noise
     srcs_by = {}
     for ai, act_id in grid_areas:
@@ -625,6 +768,7 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
     blk, spr = LAND_KIT.get(theme, LAND_KIT['earth'])
     blockers = [i for g in blk if g in groups for i in groups[g]['ids'] if i not in STAIR_LIKE]
     sprinkles = [i for g in spr if g in groups for i in groups[g]['ids']]
+    pebbles = [i for i in (groups.get('pebbles') or {}).get('ids', [])]
     gn = noise_field(WG.sub_seed(seed, 'land-groves-%d' % grid.ci), xs, ys, 2.2)
     fam = cfg['families']
     # O974: the Sky's ridge, coast and hills are the void as a ground (the kit void from its pair on), not missing tiles:
@@ -645,7 +789,13 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
         t = dict(ground=grounds[h % len(grounds)], items=[], flags=0)
         k = (x, y, z0)
         free = True
-        if gn[r_, c_] > GROVES and dist[r_, c_] >= 2 and blockers and (h % 5) != 0 and k not in no_grove:
+        if band[r_, c_]:
+            kind = kinds[int(band_kind[r_, c_])]
+            t['ground'] = WG.coast_art()[kind]['ground']
+            t['beach'] = kind                        # O980: the coast band (no grove, no sprinkle on it)
+            if kind == 'rock' and pebbles and (h >> 5) % 7 == 0:
+                t['items'].append((pebbles[(h >> 8) % len(pebbles)], {}))   # a rocky coast: loose stones on it
+        elif gn[r_, c_] > GROVES and dist[r_, c_] >= 2 and blockers and (h % 5) != 0 and k not in no_grove:
             t['items'].append((blockers[(h // 3) % len(blockers)], {}))
             free = False
             blocked.add((r_, c_))
@@ -714,11 +864,13 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
         for r_, c_ in zip(yy.tolist(), xx.tolist()):
             k = (c_ + x1, r_ + y1, z0)
             tiles[k] = dict(ground=sea, items=[], flags=0)
+            if theme == 'earth':
+                tiles[k]['sea'] = 1                  # O980: the sea of a continent (its coast checked by world_faults)
             owner[k] = land_ai[int(lab[r_, c_])]
             soft.add(k)
             n_coast += 1
     grid.ridge_ground = ridge_ground
-    return dict(land=n_land, ridge=n_ridge, coast=n_coast, hill=n_hill, rock=n_rock)
+    return dict(land=n_land, ridge=n_ridge, coast=n_coast, hill=n_hill, rock=n_rock, beach=int(band.sum()))
 
 
 def shore_names(n, e, s, w, ne, nw, se, sw):
@@ -770,13 +922,143 @@ def shore_want(tiles, k, every, shore):
     return [shore[n] for n in names if n in shore]
 
 
+def shore_kind(tiles, k):
+    """O980: the coast kind a water tile's shore takes: the most of its 8 neighbours' coast bands (a mountain counts
+    rock), ties in COAST_KINDS order; None when no neighbour is a coast band or the mountain (a lake of a zone: sand)"""
+    count = {}
+    for dx, dy in D8:
+        t = tiles.get((k[0] + dx, k[1] + dy, k[2]))
+        if not t:
+            continue
+        kind = t.get('beach') or ('rock' if t.get('ground') == MOUNTAIN else None)
+        if kind:
+            count[kind] = count.get(kind, 0) + 1
+    if not count:
+        return None
+    order = list(WG.COAST_KINDS)
+    return max(count, key=lambda c: (count[c], -order.index(c) if c in order else -99))
+
+
+def shore_ids_all(cfg):
+    """every shore piece id: the O739 set of cfg and the sets of every coast kind (O980)"""
+    shore, _take, _every = shore_sets(cfg)
+    out = set(shore.values())
+    for d in WG.coast_art().values():
+        out |= set(d['shore'].values())
+    return out
+
+
+def shore_set_of(tiles, k, shore):
+    """the shore set {name: id} of water tile k: its coast kind's (O980), else the O739 sand set of cfg"""
+    kind = shore_kind(tiles, k) if tiles[k].get('sea') or any(
+        (tiles.get((k[0] + dx, k[1] + dy, k[2])) or {}).get('beach') for dx, dy in D8) else None
+    d = WG.coast_art().get(kind) if kind else None
+    return d['shore'] if d else shore
+
+
+def coast_mend(tiles, walk, floors, sea_ground, rounds=12):
+    """O980: the coast of the sea mended after the copies and the last seal (a copy's block cuts through the sea, a
+    ridge meets it, the noise leaves a step): a coast band tile with no tile beside it goes to the sea; then, until
+    nothing changes, a sea tile with 3 or 4 sides on land becomes land, a coast band or mountain tile with 3 or 4
+    sides on the sea becomes sea, and a straight run of coast over COAST_RUN tiles takes a one-tile step out into the
+    sea from a seeded middle. New land is the coast band of its neighbours (shore_kind), the mountain where none is
+    or where the new land would touch a missing tile -> the changed tiles"""
+    art = WG.coast_art()
+    water = {sea_ground}
+    changed = set()
+    D4_ = ((0, -1), (1, 0), (0, 1), (-1, 0))
+
+    def is_sea(q):
+        t = tiles.get(q)
+        return t is not None and t.get('sea') and t.get('ground') in water
+
+    def solid(q):
+        t = tiles.get(q)
+        return t is not None and bool(t.get('ground')) and not (t.get('ground') in water or t.get('sea'))
+
+    def to_sea(q):
+        t = tiles[q]
+        tiles[q] = dict(ground=sea_ground, items=[], flags=t.get('flags', 0), sea=1)
+        walk.discard(q)
+        changed.add(q)
+
+    def to_land(q):
+        kind = shore_kind(tiles, q)
+        t = tiles[q]
+        edge = any((q[0] + dx, q[1] + dy, q[2]) not in tiles for dx, dy in D8)   # a walkable tile never meets the black
+        if edge:
+            kind = None
+        if kind in art and kind != 'rock' or (kind == 'rock' and any(
+                (tiles.get((q[0] + dx, q[1] + dy, q[2])) or {}).get('beach') == 'rock' for dx, dy in D8)):
+            tiles[q] = dict(ground=art[kind]['ground'], items=[], flags=t.get('flags', 0), beach=kind)
+            walk.add(q)
+        else:
+            tiles[q] = dict(ground=MOUNTAIN, items=[], flags=t.get('flags', 0))
+            walk.discard(q)
+        changed.add(q)
+    for k in sorted(k for k, t in tiles.items() if k[2] in floors and t.get('beach')):
+        if any((k[0] + dx, k[1] + dy, k[2]) not in tiles for dx, dy in D8) and any(
+                is_sea((k[0] + dx, k[1] + dy, k[2])) for dx, dy in D8):
+            to_sea(k)
+    for _ in range(rounds):
+        sea = sorted(k for k, t in tiles.items() if k[2] in floors and t.get('sea') and t.get('ground') in water)
+        if not sea:
+            break
+        moved = False
+        seas = set(sea)
+        for k in sea:
+            if sum(1 for dx, dy in D4_ if solid((k[0] + dx, k[1] + dy, k[2]))) >= 3:
+                to_land(k)
+                seas.discard(k)
+                moved = True
+        spikes = set()
+        for k in seas:
+            for dx, dy in D4_:
+                q = (k[0] + dx, k[1] + dy, k[2])
+                t = tiles.get(q)
+                if t is not None and (t.get('beach') or t.get('ground') == MOUNTAIN) and \
+                        sum(1 for ex, ey in D4_ if (q[0] + ex, q[1] + ey, q[2]) in seas) >= 3:
+                    spikes.add(q)
+        for q in sorted(spikes):
+            to_sea(q)
+            moved = True
+        seas = {k for k in seas if is_sea(k)} | {q for q in spikes}
+        for dx, dy in D4_:
+            along = (1, 0) if dy else (0, 1)
+            for k in sorted(seas):
+                if not solid((k[0] + dx, k[1] + dy, k[2])):
+                    continue
+                prev = (k[0] - along[0], k[1] - along[1], k[2])
+                if prev in seas and solid((prev[0] + dx, prev[1] + dy, prev[2])):
+                    continue
+                run, q = [], k
+                while q in seas and solid((q[0] + dx, q[1] + dy, q[2])):
+                    run.append(q)
+                    q = (q[0] + along[0], q[1] + along[1], q[2])
+                if len(run) <= COAST_RUN:
+                    continue
+                h = (k[0] * 7919 + k[1] * 104729) & 0xffff
+                cut = len(run) // 2 + (h % 3) - 1
+                part = run[cut:] if h & 8 else run[:cut]
+                for q in part:
+                    if is_sea(q):
+                        to_land(q)
+                        seas.discard(q)
+                moved = True
+        if not moved:
+            break
+    return changed
+
+
 def lay_shores(tiles, floors, cfg):
-    """O976: the sand shore pieces of the O739 rule on every water tile (deep or ford) of the given floors that meets
-    land, the coast of the sea included (before, the sea met the land with a plain cut) -> water tiles changed"""
+    """O976: the shore pieces of the O739 rule on every water tile (deep or ford) of the given floors that meets
+    land, the coast of the sea included (before, the sea met the land with a plain cut). O980: the set of the tile's
+    coast kind (sand, rock, earth, snow; shore_kind) where it meets a coast band or the mountain -> water
+    tiles changed"""
     shore, take, every = shore_sets(cfg)
     if not shore:
         return 0
-    ids = set(shore.values())
+    ids = shore_ids_all(cfg)
     n = 0
     for k in sorted(tiles):
         if k[2] not in floors:
@@ -784,7 +1066,7 @@ def lay_shores(tiles, floors, cfg):
         t = tiles[k]
         if t.get('ground') not in take:
             continue
-        want = shore_want(tiles, k, every, shore)
+        want = shore_want(tiles, k, every, shore_set_of(tiles, k, shore))
         have = [i for i, _a in t['items'] if i in ids]
         if have == want:
             continue
@@ -811,32 +1093,47 @@ def mountain_cut(tiles, k, edge_ids):
     return t.get('ground') != MOUNTAIN and not any(i in edge_ids for i, _a in t['items'])
 
 
+def mountain_want(tiles, q, ps):
+    """O980: the mountain edge pieces {id} tile q should carry, when it draws a mountain's square: q is no mountain and
+    a mountain lies north, west or north-west of it (the 2 x 2 piece of q draws those three squares); the names by the
+    border rule over its 8 neighbours. Empty when q draws no mountain square"""
+    import map_tile_rules as MR
+
+    def mt(dx, dy):
+        return (tiles.get((q[0] + dx, q[1] + dy, q[2])) or {}).get('ground') == MOUNTAIN
+    t = tiles.get(q)
+    if t is None or t.get('ground') == MOUNTAIN or not (mt(0, -1) or mt(-1, 0) or mt(-1, -1)):
+        return set()
+    names = MR.border_pieces(mt(0, -1), mt(1, 0), mt(0, 1), mt(-1, 0), mt(1, -1), mt(-1, -1), mt(1, 1), mt(-1, 1))
+    return {ps[n] for n in names if n in ps}
+
+
 def cover_mountain(surf, tiles, floors):
     """O976: the mountain round a dungeon's frame and its walls (the hill, O974) showed a black row above every wall:
-    the frame tiles take no border, so nothing drew the mountain's square. Every tile south-east of a mountain tile
-    that draws nothing there takes the mountain's edge pieces by its 8 neighbours (the border rule) -> tiles changed"""
-    import map_tile_rules as MR
+    the frame tiles take no border, so nothing drew the mountain's square. O980: a mountain square is drawn by the
+    pieces of the three tiles east, south and south-east of it (a 2 x 2 piece draws up and left); O976 gave only the
+    south-east one its pieces, and where a dungeon wall's corner met the gravel a small black triangle stayed (the
+    wall tile east or south of the mountain carried no piece). Every tile that draws a mountain square (mountain_want)
+    takes the pieces of the border rule it lacks, walls and water included -> tiles changed"""
     ps = mountain_edge(surf)
     if not ps:
         return 0
-    eids = set(ps.values())
     todo = set()
     for k, t in tiles.items():
-        if k[2] in floors and t.get('ground') == MOUNTAIN and mountain_cut(tiles, k, eids):
-            q = (k[0] + 1, k[1] + 1, k[2])
-            if q in tiles:
-                todo.add(q)
-
-    def mt(q, dx, dy):
-        return (tiles.get((q[0] + dx, q[1] + dy, q[2])) or {}).get('ground') == MOUNTAIN
+        if k[2] in floors and t.get('ground') == MOUNTAIN:
+            for dx, dy in ((1, 0), (0, 1), (1, 1)):
+                q = (k[0] + dx, k[1] + dy, k[2])
+                if q in tiles:
+                    todo.add(q)
+    n = 0
     for q in sorted(todo):
         t = tiles[q]
-        names = MR.border_pieces(mt(q, 0, -1), mt(q, 1, 0), mt(q, 0, 1), mt(q, -1, 0), mt(q, 1, -1), mt(q, -1, -1),
-                                 mt(q, 1, 1), mt(q, -1, 1))
         have = {i for i, _a in t['items']}
-        add = [ps[n] for n in names if n in ps and ps[n] not in have]
-        t['items'] = [(i, {}) for i in add] + t['items']
-    return len(todo)
+        add = sorted(mountain_want(tiles, q, ps) - have)
+        if add:
+            t['items'] = [(i, {}) for i in add] + t['items']
+            n += 1
+    return n
 
 
 def sky_void_ground(fam):

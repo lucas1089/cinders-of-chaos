@@ -990,10 +990,9 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         rec['roads'].append(dict(act=act_id, family=fam, tiles=got['tiles'], roads=got['roads'], sides=got['sides'],
                                  nodes=len(set(ns))))
     # O976: the land takes the decoration kit of its nearest zone (walkable pieces, lone blockers, lights in the dark)
-    shore_, _t, _e = WCN.shore_sets(cfg)
-    dress_ex = (set(surf.border_ids) | set(shore_.values()) | WCN._wall_ids(client_pair) | WCN.STAIR_LIKE | set(ids)
+    dress_ex = (set(surf.border_ids) | WCN.shore_ids_all(cfg) | WCN._wall_ids(client_pair) | WCN.STAIR_LIKE | set(ids)
                 | {WCN.ACT_SIGN})
-    dress_keep = set()
+    dress_keep = {k for k, t in tiles.items() if t.get('beach')}   # O980: the coast band stays bare
     for rec in conts:
         for o in rec['openings']:
             dress_keep.add(tuple(o['land']))
@@ -1240,14 +1239,17 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 if k in walk:
                     walk.add(nk)
             if rid is not None:
-                for k in to_ridge:
+                # O980: the coast band reaches the region box's edge, where the copy ends: the rock closes it there
+                cut = {(k[0] + ddx, k[1] + ddy, k[2]) for k in src if k in walk for ddx, ddy in C.D8}
+                cut = {q for q in cut if q not in src and q not in to_ridge}
+                for k in sorted(to_ridge | cut):
                     nk = (k[0] + dx, k[1] + dy, k[2])
                     if nk not in tiles:
                         tiles[nk] = dict(ground=rid, items=[], flags=0)
                         owner[nk] = amap[land_ai[a_idx]]
                 # the border pieces round what closed
                 ring = set()
-                for k in to_ridge:
+                for k in to_ridge | cut:
                     for ddx, ddy in C.D8:
                         q = (k[0] + dx + ddx, k[1] + dy + ddy, k[2])
                         if q in tiles and (q[0] - dx, q[1] - dy, q[2]) in src:
@@ -1619,7 +1621,13 @@ def mend_world(surf, tiles, walk, owner, conts, grids, floors, skip):
         laid += len(todo)
     # O976: the sand shore of the O739 rule on every water tile that meets land, the sea's coast too; the mountain's
     # square drawn where a frame or a wall stood south-east of it
-    surf.shored = WCN.lay_shores(tiles, floors, WG.audit_cfg(surf.client_pair))
+    # O980: the coast mended (no square notch, no long straight run, no band against the black) and laid again
+    cfg = WG.audit_cfg(surf.client_pair)
+    deep = ((cfg.get('water') or {}).get('families', {}).get('water_deep', {}).get('grounds') or [[None]])[0][0]
+    surf.coast_mended = WCN.coast_mend(tiles, walk, floors, deep) if deep else set()
+    for k in sorted(redo_round(tiles, surf.coast_mended)):
+        surf.lay(k)
+    surf.shored = WCN.lay_shores(tiles, floors, cfg)
     surf.covered = WCN.cover_mountain(surf, tiles, floors)
     return sealed, painted, laid
 
@@ -1636,11 +1644,17 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None):
     (`no_piece`, the sea is not walkable); a decoration item drawn in two layers of which the client draws only the
     first (`cut_decor`: the gargoyle statues of WCN.LAYERED_SWAP showed without their heads, the owner's crop); a
     mountain tile whose south-east neighbour draws nothing of it (`mountain_cut`: the mountain ground draws one tile up
-    and left, a black row above the walls of a dungeon under its hill)
+    and left, a black row above the walls of a dungeon under its hill).
+    O980: a tile east, south or south-east of the mountain without the edge pieces the border rule gives it
+    (`mountain_gap`: the small black triangles where a dungeon wall's corner met the gravel); the coast of the sea
+    (coast_faults: `coast_notch`, `coast_run`, `coast_thin`)
     -> {kind: [count, [up to keep positions]]}"""
     out = {k: [0, []] for k in FAULTS}
     shore, _take, every = WCN.shore_sets(WG.audit_cfg(surf.client_pair))
-    shore_ids = set(shore.values())
+    shore_ids = WCN.shore_ids_all(WG.audit_cfg(surf.client_pair)) if shore else set()
+    m_pieces = WCN.mountain_edge(surf)
+    coast_grounds = {d['ground'] for d in WG.coast_art().values()}
+    road_grounds = {tiles[k]['ground'] for k in surf.road if k in tiles}
     take = _take
     m_edge = set(WCN.mountain_edge(surf).values())
     sea_fams = {'lava'} | {f for f in surf.families if 'void' in f} | {surf.fam.get(g) for g in every}
@@ -1674,7 +1688,7 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None):
         if any(i in grounds and i != g for i in ids):
             add('ground_item', k)
         if g in take and shore_ids:
-            want = WCN.shore_want(tiles, k, every, shore)
+            want = WCN.shore_want(tiles, k, every, WCN.shore_set_of(tiles, k, shore))
             if set(want) - ids:
                 add('no_shore', k)
         if rect_z and surf.fam.get(g) not in sea_fams and k[2] in rect_z and in_rect(k):
@@ -1685,6 +1699,8 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None):
             add('cut_decor', k)
         if g == WCN.MOUNTAIN and WCN.mountain_cut(tiles, k, m_edge) and (k[0] + 1, k[1] + 1, k[2]) in tiles:
             add('mountain_cut', k)
+        if m_pieces and WCN.mountain_want(tiles, k, m_pieces) - ids:
+            add('mountain_gap', k)
         if k not in walk:
             continue
         if any((k[0] + dx, k[1] + dy, k[2]) not in tiles for dx, dy in C.D8):
@@ -1717,11 +1733,62 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None):
             add('unbordered', k)
         elif missing:
             add('no_piece', k)
+    coast_faults(tiles, floors, every, coast_grounds | road_grounds, surf, add)
     return out
 
 
+def coast_faults(tiles, floors, water, fine, surf, add):
+    """O980: the coast of the sea (water tiles marked `sea` by world_continent.lay_land) against the owner's coast
+    rule: `coast_notch` a sea tile with 3 or 4 sides on land, or a land tile with 3 or 4 sides on the sea (a square
+    notch or spike); `coast_run` a straight run of coast longer than WCN.COAST_RUN tiles (counted once, at its first
+    tile); `coast_thin` a walkable tile beside the sea, or the tile behind it, whose ground is not a coast band (or a
+    road): the band narrower than 2. fine: the ground ids a coast band may hold"""
+    sea = {k for k, t in tiles.items() if k[2] in floors and t.get('sea') and t.get('ground') in water}
+    if not sea:
+        return
+
+    def solid(q):
+        t = tiles.get(q)
+        return t is not None and bool(t.get('ground')) and t['ground'] not in water
+
+    def soft_floor(q):
+        t = tiles.get(q)
+        if t is None or not t.get('ground') or t['ground'] in water or t['ground'] in fine:
+            return False
+        f = surf.fam.get(t['ground'])
+        return f is not None and surf.walkable.get(f, True) and q in surf.walk
+    D4_ = ((0, -1), (1, 0), (0, 1), (-1, 0))
+    landside = set()
+    for k in sorted(sea):
+        sides = [(dx, dy) for dx, dy in D4_ if solid((k[0] + dx, k[1] + dy, k[2]))]
+        if len(sides) >= 3:
+            add('coast_notch', k)
+        for dx, dy in sides:
+            q = (k[0] + dx, k[1] + dy, k[2])
+            landside.add(q)
+            if soft_floor(q) or (tiles[q]['ground'] in fine and soft_floor((q[0] + dx, q[1] + dy, q[2]))):
+                add('coast_thin', q)
+    for q in sorted(landside):
+        if sum(1 for dx, dy in D4_ if (q[0] + dx, q[1] + dy, q[2]) in sea) >= 3:
+            add('coast_notch', q)
+    for dx, dy in D4_:
+        along = (1, 0) if dy else (0, 1)
+        for k in sorted(sea):
+            if not solid((k[0] + dx, k[1] + dy, k[2])):
+                continue
+            prev = (k[0] - along[0], k[1] - along[1], k[2])
+            if prev in sea and solid((prev[0] + dx, prev[1] + dy, prev[2])):
+                continue
+            n, q = 0, k
+            while q in sea and solid((q[0] + dx, q[1] + dy, q[2])):
+                n += 1
+                q = (q[0] + along[0], q[1] + along[1], q[2])
+            if n > WCN.COAST_RUN:
+                add('coast_run', k)
+
+
 FAULTS = ('no_ground', 'void_edge', 'unbordered', 'no_piece', 'stair_like', 'ground_item', 'no_shore', 'land_black',
-          'cut_decor', 'mountain_cut')
+          'cut_decor', 'mountain_cut', 'mountain_gap', 'coast_notch', 'coast_run', 'coast_thin')
 
 
 def campaign_places(cities, zones, tiles, walk):
