@@ -45928,7 +45928,20 @@ reached on foot (a sealed camp, an arrival on the wrong floor): 75 of 75 pass. T
 keeps only the walkable tiles joined to the arrival; their walkable test needs the base items). The 11 deaths of that run came after the check, in the
 bot's own hunts (Dark Sorcerer, Blight Hound, Ironbound Troll, Swamp Snapper): the biggest hit 9-19 % of the maximum health, 20-40 hits and 108-183 % of it
 in the last 5 s; no cap broken.
-Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61, v63, v64, v65; the last four only in closed test mode).
+O977 (fifth live run 2026-12-11, FAIL "the path ended during the hunt after 0 kill(s) in 42 s: the bot left its area (11 look(s) out of it)"): not the
+area and not the route. The server and the helper already asked the same `P.inArea` of the same `s.area`, and the v65 route never leaves its box.
+The activity log shows the cause: the path opened at 19:44:58, the Mystic (level 1000, the `harder` path) fell to 9 % health 20 s in and fled by the bots'
+flee, the helper's `town` teleport to the temple (19:45:18). Out of the area for `leaveSeconds` (20 s) the server ended the path ("left", 19:45:38,
+the check's verdict 19:45:40); the 11 looks were the guide's "back to the arrival" from the temple. A Town Portal ends a path by design.
+Fixes: (1) while a path runs the check's flee is `!tester paths camp` (helper v66, TEST ONLY, closed test mode): the bot goes to the path's arrival
+(its camp, `P.camp`), only from inside the area; no rest in the temple, a second retreat 30 s on (testers.py `CheckIO.flee_to`, `TesterBot.flee_cmd`),
+counted as a fallback and named in the verdict ("retreated to the path's camp N time(s)"); a temple flee that still ends a path is named as such.
+(2) One area definition: `P.inArea` (and `P.areaTest`, its form for one floor) is the test of the server's tick, monsters, rewards and hooks and of every
+way `paths path` gives: the route (`H.routeFind` takes the area test), each engine leg and the engine's own way (`H.pathStays`: a way with a step out
+of the area is refused). (3) `P.area` grows a zone's box to hold its arrival (X.enter teleports there). The 9 deaths of that run came after the check,
+in the bot's own hunts (Rootbound Pilgrim, Gallows Oak, Garack, Swamp Snapper, Elite Spider, Thornveil Wraith): the biggest hit 11-19 % of the maximum
+health, 19-40 hits and 101-212 % of it in the last window; no cap broken.
+Helper `!tester paths [state | path | mon | camp | expire offer | expire path | hold | release]` (v60, v61, v63, v64, v65, v66; the last five only in closed test mode).
 Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, the walk back to the Pathwarden after the path, a blocked walk names `paths path`, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area); the reach on foot: `tools/audit_path_hunts_test.py` (a sealed camp, a hole to the floor below, Slagmourn Foundry).
 The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.
 

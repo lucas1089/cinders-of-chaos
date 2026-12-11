@@ -476,6 +476,12 @@ def keep_due(report):
     return bag_fill(report) >= BAG_FULL or bool(report.get('junk')) or report.get('better') is not None
 
 
+def flee_kind(command):
+    """O977: the helper answer kind of a flee command: `town` -> 'town', `paths camp` -> 'camp' (tester_helper.lua answers it so)"""
+    words = str(command or 'town').split()
+    return 'camp' if words[:2] == ['paths', 'camp'] else words[0]
+
+
 def flee_outcome(health_at_flee, health_now, died, helper_answer, max_health=100):
     """what a flee (the helper's town teleport at low health) proved, FLEE_LOOK seconds later: 'ok' when the helper brought the
     bot to the temple without an error and it is alive, else 'failed' with the reason. O802: a damage over time condition

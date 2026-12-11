@@ -127,6 +127,26 @@ eq(#hunts, 4, "the low hunt is left out")
 eq(hunts[1].id, "a", "sorted by level")
 eq(hunts[1].level, 1000, "the middle of the band")
 eq(hunts[4].box ~= nil, true, "a campaign zone keeps its box")
+-- O977: one area test for the server and the tester helper (P.inArea, P.areaTest), a box that always holds its arrival (X.enter
+-- teleports there: an arrival outside its own box would end the path for "left" after leaveSeconds), the camp of a running path
+do
+	local ar = P.area(cfg, hunts[1])
+	check(P.inArea(ar, hunts[1].at), "the area round an arrival holds it")
+	check(P.inArea(ar, {x = 160, y = 40, z = 9}) and not P.inArea(ar, {x = 161, y = 100, z = 7})
+		and not P.inArea(ar, {x = 100, y = 100, z = 10}), "radius 60 and two floors up and down, no more")
+	local t7 = P.areaTest(ar, 7)
+	check(t7(160, 100) and not t7(161, 100) and P.areaTest(ar, 10)(100, 100) == false, "areaTest is P.inArea on one floor")
+	local zb = P.area(cfg, hunts[4])
+	check(P.inArea(zb, hunts[4].at), "a campaign zone's box holds its start")
+	local off = P.area(cfg, {at = {x = 700, y = 595, z = 9}, box = {x1 = 590, y1 = 590, x2 = 650, y2 = 650, z1 = 6, z2 = 8}})
+	check(P.inArea(off, {x = 700, y = 595, z = 9}) and off.x1 == 590 and off.z1 == 6 and off.x2 == 700 and off.z2 == 9,
+		"an arrival outside its zone's box: the box grows to hold it")
+	local ss = P.newSession(cfg, {hunt = hunts[1], mods = {}, tier = 1}, 1, {}, 0)
+	local c = P.camp(ss)
+	check(c and c.x == 100 and c.y == 100 and c.z == 7 and P.inArea(ss.area, c), "the camp of a path is its arrival, in its area")
+	eq(P.camp({path = {}}), nil, "no hunt, no camp")
+	eq(P.camp(nil), nil, "no session, no camp")
+end
 local wlo, whi = P.window(cfg, 1000)
 eq(wlo, 850, "window low")
 eq(whi, 1150, "window high")

@@ -324,20 +324,45 @@ function P.toBox(b)
 	return nil
 end
 
--- the area of a hunt: its box, else `area.radius` round its spot and `area.floors` floors up and down
+-- the area of a hunt: its box, else `area.radius` round its spot and `area.floors` floors up and down. O977: a box always holds the
+-- arrival (X.enter teleports the members there; an arrival outside its own box would end the path for "left" after leaveSeconds)
 function P.area(cfg, hunt)
+	local at = hunt.at
 	if hunt.box then
-		return hunt.box
+		local b = hunt.box
+		if not isPos(at) or P.inArea(b, at) then
+			return b
+		end
+		return {x1 = min(b.x1, at.x), y1 = min(b.y1, at.y), x2 = max(b.x2, at.x), y2 = max(b.y2, at.y), z1 = min(b.z1, at.z),
+			z2 = max(b.z2, at.z)}
 	end
 	local a = cfg.area or {}
 	local r, f = a.radius or 60, a.floors or 2
-	return {x1 = hunt.at.x - r, y1 = hunt.at.y - r, x2 = hunt.at.x + r, y2 = hunt.at.y + r, z1 = hunt.at.z - f,
-		z2 = hunt.at.z + f}
+	return {x1 = at.x - r, y1 = at.y - r, x2 = at.x + r, y2 = at.y + r, z1 = at.z - f, z2 = at.z + f}
 end
 
+-- THE area test of a path (O977: the one definition). The server's tick (a member out of it for leaveSeconds leaves the path), its
+-- monsters, rewards and hooks, and the tester helper's guide, monster list and route (P.areaTest) all ask this function.
 function P.inArea(box, pos)
 	return box ~= nil and isPos(pos) and pos.x >= box.x1 and pos.x <= box.x2 and pos.y >= box.y1 and pos.y <= box.y2
 		and pos.z >= box.z1 and pos.z <= box.z2
+end
+
+-- P.inArea for the tiles (x, y) of one floor z: the walk test of a route search (tester_helper_core.lua H.routeFind)
+function P.areaTest(box, z)
+	return function(x, y)
+		return P.inArea(box, {x = x, y = y, z = z})
+	end
+end
+
+-- the arrival of a running path when it lies in the path's area (P.area makes sure it does), else nil: the camp a member falls
+-- back to without leaving the path (the tester helper's `paths camp`, O977)
+function P.camp(s)
+	local at = s and s.path and s.path.hunt and s.path.hunt.at
+	if isPos(at) and P.inArea(s.area, at) then
+		return {x = at.x, y = at.y, z = at.z}
+	end
+	return nil
 end
 
 -- ===================================================================== spawn check (O971)

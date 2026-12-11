@@ -14697,6 +14697,13 @@ class PathsGame(FakeIO):
         self.walked, self.helped, self.looted = [], [], 0
         self.looks = 0   # `paths state` answers while a path runs
         self.near = False   # beside the Pathwarden (wandering_paths.lua nearNpc): the walk there sets it, a path's arrival clears it
+        self.flee_cmd, self.fled = None, []   # O977: testers.py CheckIO.flee_to / flees; 'flee' a bot at 9 % health on the 2nd look
+
+    def flee_to(self, names, command=None):
+        self.flee_cmd = command
+
+    def flees(self, name):
+        return list(self.fled)
 
     def now(self):
         return 1000000 + int(self.t)
@@ -14856,6 +14863,11 @@ class PathsGame(FakeIO):
                 if self.bug in ('dies', 'left') and self.looks == 3:   # the path ends with a death / the area left for leaveSeconds
                     self.finish()
                     self.up = self.bug != 'dies'
+                if self.bug == 'flee' and self.looks == 2:   # O977, fifth live run: the bot's flee at low health (testers.py keep_alive)
+                    cmd = self.flee_cmd or 'town'
+                    self.fled.append((self.t, 9, cmd))
+                    if cmd == 'town':   # the temple: out of the area for leaveSeconds, the server ends the path
+                        self.finish()
             st = self.state()
             if self.session and self.bug not in ('no_kills', 'empty', 'empty63', 'camp', 'upstairs', 'stuck'):
                 self.kills += 1   # the bot fights between two looks
@@ -14979,6 +14991,28 @@ class WanderingPaths(unittest.TestCase):
         self.assertEqual(TX.paths_walk_note({}), '')
         self.assertEqual(TX.paths_said({'msg': 'Speak to the Pathwarden first.'}), ': Speak to the Pathwarden first.')
         self.assertEqual(TX.paths_said(None), '')
+
+    def test_a_flee_keeps_to_the_path(self):
+        # O977, fifth live run 2026-12-11: "the path ended during the hunt after 0 kill(s) in 42 s: the bot left its area (11 look(s) out of
+        # it)". The Mystic fled at 9 % health by the helper's `town` teleport 20 s in, stayed out of the area for leaveSeconds and the server
+        # ended the path. While the path runs the flee is the retreat to its camp; the temple flee of any other run is untouched
+        io = PathsGame(bug='flee')
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual([c for _t, _h, c in io.fled], ['paths camp'])
+        self.assertIn("retreated to the path's camp 1 time(s)", r.detail)
+        self.assertTrue(any(f.startswith('paths camp at 9 % health') for f in r.fallbacks), r.fallbacks)
+        self.assertIsNone(io.flee_cmd, 'the temple flee comes back after the check')
+        # the old check (no camp flee): the verdict names the flee, not only "left its area"
+        orig = TX.paths_flee_to
+        TX.paths_flee_to = lambda *a: None
+        try:
+            r = self.go(PathsGame(bug='flee'))
+        finally:
+            TX.paths_flee_to = orig
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('the bot fled to the temple at 9 % health (town)', r.detail)
+        self.assertEqual(TX.paths_left_why({'drifts': 3}), 'the bot left its area (3 look(s) out of it)')
 
     def test_walks_back_into_the_area(self):
         r = self.go(PathsGame(bug='drift'))

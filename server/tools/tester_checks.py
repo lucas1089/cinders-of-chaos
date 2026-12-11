@@ -11955,6 +11955,8 @@ async def check_closed_spell_use(io, name, cls, level):
 # the guide leads back to the path's arrival, the hunt only targets monsters inside the area. O973 (third live run 2026-12-11): helper v64's
 # `paths path` goes round a monster with no way to it (the next monsters, a leg toward it); a blocked walk is named in the verdict; after the
 # path the bot walks back to the Pathwarden before the second roll (the window answers "Speak to the Pathwarden first." elsewhere: the design).
+# O977 (fifth live run 2026-12-11): the bot fled at 9 % health by the `town` teleport, out of the area for leaveSeconds the path ended; while
+# the path runs the flee is helper v66's `paths camp` (the path's arrival, inside its area), a temple flee is named in the verdict.
 PATHS_OFF = 'wandering paths off'
 PATHS_NPC = 'Pathwarden'
 PATHS_OPTS = ('raise', 'addmod', 'harder')
@@ -11966,6 +11968,27 @@ PATHS_LEFT_TOL = 5       # seconds the HUD's time left may lag the session's end
 PATHS_PROOF_KILLS = 5    # kills on the path a PASS needs (live run 2026-12-11 passed on 0 kills: the bot had died at once)
 PATHS_MON_WAIT = 20.0    # seconds the check looks for a monster of the path round the bot (its health multiplier read) before it gives up
 PATHS_MON_LOOK = 2.0
+PATHS_FLEE = 'paths camp'   # O977: the flee of a bot that holds a path (helper v66): to the path's arrival, inside its area
+
+
+def paths_flee_to(io, name, command):
+    """O977: the helper command the bot's flee says (testers.py CheckIO.flee_to; an io without it keeps its flee)"""
+    f = getattr(io, 'flee_to', None)
+    if callable(f):
+        f([name], command)
+
+
+def paths_flees(io, name):
+    f = getattr(io, 'flees', None)
+    return list(f(name) or []) if callable(f) else []
+
+
+def paths_left_why(trace):
+    """why a path ended in the hunt with the bot alive: a flee to the temple names itself (the fifth live run said only "left its area")"""
+    town = [(hp, cmd) for _t, hp, cmd in trace.get('flees') or [] if cmd != PATHS_FLEE]
+    if town:
+        return 'the bot fled to the temple at %d %% health (%s): out of the area for leaveSeconds the path ends' % (town[0][0], town[0][1])
+    return 'the bot left its area (%d look(s) out of it)' % trace.get('drifts', 0)
 
 
 def paths_price(curve, minutes, step, grow=1.0, n=0):
@@ -12245,6 +12268,7 @@ async def check_wandering_paths(io, name, cls, level):
     try:
         return await paths_play(io, name, cls, level, faults, notes, fb)
     finally:
+        paths_flee_to(io, name, None)   # O977: the temple flee again once the check is over
         io.raid_mode([name], False)
         await io.helper('paths release', 'paths', ANSWER)   # a parked purse never stays parked
 
@@ -12367,7 +12391,18 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
 
     c = {'system': 'paths', 'budget': PATHS_HUNT, 'done': lambda tr: tr['kills'] >= PATHS_KILLS, 'problems': problems, 'inside': inside,
          'mark': lambda s: ((s or {}).get('session') or {}).get('kills'), 'made': lambda tr: tr['kills'] > 0}
-    await solo_play(io, r, trace, c)
+    # O977 (fifth live run 2026-12-11): a flee at low health was the helper's `town` teleport; the server ended the path for the area left
+    # 20 s later and the check said "the bot left its area". While the path runs the bot retreats to the path's camp instead (`paths camp`)
+    fled0 = len(paths_flees(io, name))
+    paths_flee_to(io, name, PATHS_FLEE)
+    try:
+        await solo_play(io, r, trace, c)
+    finally:
+        paths_flee_to(io, name, None)
+    trace['flees'] = paths_flees(io, name)[fled0:]
+    for _t, hp, cmd in trace['flees']:
+        fb.append('%s at %d %% health (TEST ONLY: the retreat to the path\'s arrival)' % (cmd, hp) if cmd == PATHS_FLEE
+                  else '%s at %d %% health (the flee to the temple)' % (cmd, hp))
     trace['died'] = not io.alive()
     seen_rows, _ = await paths_sample(io, session.get('id'))
     during = list(seen_rows.values())
@@ -12375,8 +12410,11 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
     seconds = max(int(io_clock(io) - t0), int(trace.get('secs') or 0))
     if trace.get('drifts'):
         notes.append('walked back into the path\'s area %d time(s)' % trace['drifts'])
+    camps = sum(1 for _t, _hp, cmd in trace.get('flees') or [] if cmd == PATHS_FLEE)
+    if camps:
+        notes.append('retreated to the path\'s camp %d time(s) at low health' % camps)
     if trace['died'] or not isinstance(st_hunt, dict) or not st_hunt.get('session'):
-        why = 'the bot died on it' if trace['died'] else 'the bot left its area (%d look(s) out of it)' % trace.get('drifts', 0)
+        why = 'the bot died on it' if trace['died'] else paths_left_why(trace)
         faults.append('the path ended during the hunt after %d kill(s) in %d s: %s; no proof of the hunt' % (trace['kills'], seconds, why))
         return paths_result(key, name, cls, faults, notes, fb, bought, prices, trace)
     session = st_hunt['session']
