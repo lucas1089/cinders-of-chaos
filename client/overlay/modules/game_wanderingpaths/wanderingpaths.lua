@@ -2,16 +2,16 @@
 -- server/data/scripts/chaos/wandering_paths.lua, extended opcode 100 (JSON {action, data}); texts are built by
 -- wanderingpathslogic.lua from what the server sends.
 --   server -> client  open {}   offer {h, lv, lo, hi, t, m, b, min, o, g, n}   hud {h, left, m, b, k, n}   end {why}
---                     error {msg}
+--                     error {msg}   warn {s, msg} (O978: seconds left outside the hunt's area; {} clears it)
 --   client -> server  offer {}   buy {k}   enter {}   leave {}   hud {}
 -- Nothing opens by itself before the server speaks (the Pathwarden sends "open" when a player asks for a path).
 
 local L = WanderingPathsLogic
 local OPCODE = L.OPCODE
 
-local window, hud
+local window, hud, warn
 local hudData
-local tickEvent
+local tickEvent, warnEvent
 
 local function safe(name, fn)
   local reported = false
@@ -130,6 +130,23 @@ local function hideHud()
   if hud then hud:hide() end
 end
 
+-- ---------------------------------------------------------------- the leave warning (O978)
+local function hideWarn()
+  warnEvent = stop(warnEvent)
+  if warn then warn:hide() end
+end
+
+local function showWarn(data)
+  local text = L.warnText(data)
+  if text == '' then return hideWarn() end
+  warn:setText(text)
+  warn:show()
+  warn:raise()
+  -- the server sends one a second while the character is out; hide it when they stop coming
+  warnEvent = stop(warnEvent)
+  warnEvent = scheduleEvent(hideWarn, 2500)
+end
+
 function leavePath()
   send(L.leaveMessage())
 end
@@ -147,7 +164,10 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   elseif msg.action == 'hud' then
     closeWindow()
     showHud(data)
+  elseif msg.action == 'warn' then
+    showWarn(data)
   elseif msg.action == 'end' then
+    hideWarn()
     hideHud()
     local text = L.endText(data.why)
     if text ~= '' and modules.game_textmessage then
@@ -168,6 +188,7 @@ local function onGameStart()
 end
 
 local function onGameEnd()
+  hideWarn()
   hideHud()
   closeWindow()
 end
@@ -177,6 +198,8 @@ function init()
   window:hide()
   hud = g_ui.loadUI('wanderingpathshud', modules.game_interface.getMapPanel())
   hud:hide()
+  warn = g_ui.loadUI('wanderingpathswarn', modules.game_interface.getMapPanel())
+  warn:hide()
   ProtocolGame.registerExtendedOpcode(OPCODE, safe('opcode', onExtendedOpcode))
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
 end
@@ -185,8 +208,9 @@ function terminate()
   disconnect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   pcall(ProtocolGame.unregisterExtendedOpcode, OPCODE)
   tickEvent = stop(tickEvent)
-  for _, w in ipairs({ window, hud }) do
+  warnEvent = stop(warnEvent)
+  for _, w in ipairs({ window, hud, warn }) do
     if w then w:destroy() end
   end
-  window, hud = nil, nil
+  window, hud, warn = nil, nil, nil
 end

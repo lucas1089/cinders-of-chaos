@@ -13,7 +13,8 @@
 --   players   Withering / Parched, Blighted Mending, ground and storm hazards, Frayed Wards (player_defence.lua capDelta)
 -- Protocol (opcode ChaosOpcodes.wanderingPaths, JSON {action, data}):
 --   client -> server: offer, buy {k}, enter, leave, hud
---   server -> client: open (the NPC), offer (P.offerPayload), hud (P.hudPayload), end {why}, error {msg}
+--   server -> client: open (the NPC), offer (P.offerPayload), hud (P.hudPayload), end {why}, error {msg},
+--                     warn {s, msg} (O978: seconds left outside the hunt's area, P.leaveWarning; {} clears it)
 -- Assumed engine API (TFS 1.4.2): CreatureEvent healthchange / manachange / death / login / logout / extendedopcode,
 -- GlobalEvent think / startup, EventCallback onGainExperience, Game.getSpectators, Game.createMonster, Party.
 if not Chaos then
@@ -797,6 +798,17 @@ local function stormTick(s, players, t)
 	end
 end
 
+-- O978: the leave warning, at most one a second and only when the seconds left change; "warn" {} clears it (the
+-- client also hides it on "end")
+local function leaveWarn(player, entry, t)
+	local left = P.leaveWarning(cfg(), entry and entry.out, t)
+	if not left or not entry or entry.warned == left then
+		return
+	end
+	entry.warned = left
+	send(player, "warn", {s = left, msg = Chaos.t(player, "You are leaving the path: %d s to return", left)})
+end
+
 -- the path's monsters: every monster near a member inside the area
 local function tagAround(s, player)
 	local okS, specs = pcall(Game.getSpectators, player:getPosition(), false, false, 8, 8, 6, 6)
@@ -823,7 +835,13 @@ function X.tick()
 					local state = P.memberTick(cfg(), s, id, inside, t)
 					if state == "left" then
 						dropMember(s, p, "left", entry)
+					elseif state == "out" then
+						leaveWarn(p, entry, t)
 					elseif state == "ok" then
+						if entry.warned then
+							entry.warned = nil
+							send(p, "warn", {})
+						end
 						players[#players + 1] = p
 						if s.fx.noRegen or s.fx.noMana then
 							wither(p, entry, s.fx)

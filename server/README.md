@@ -733,7 +733,7 @@ collision check") and be added here.
 | 65 | `passivetree` | `passivetree.lua`, `paragon.lua`, `buildshare.lua`, `respec.lua`, `trials.lua` | `game_passivetree` | |
 | 79 | `notifications` | `notifications.lua` (`ChaosNotify`) and many senders | `game_chaosnotify` | toasts, server -> client |
 | 91 | none (base server) | the base crafting script (`tools/patch_base_crafting_ui.py`) | `game_craftingtable` | the base server's own crafting opcode; listed so no module takes it |
-| 100 | `wanderingPaths` | `wandering_paths.lua`, `wandering_paths_core.lua`, `wandering_paths_config.lua` | `game_wanderingpaths` | server -> client `open` (the Pathwarden) / `offer` / `hud` / `end` / `error`; client -> server `offer` / `buy {k}` / `enter` / `leave` / `hud` (O964, see "Sendas Errantes (O964)") |
+| 100 | `wanderingPaths` | `wandering_paths.lua`, `wandering_paths_core.lua`, `wandering_paths_config.lua` | `game_wanderingpaths` | server -> client `open` (the Pathwarden) / `offer` / `hud` / `end` / `error` / `warn {s, msg}` (O978); client -> server `offer` / `buy {k}` / `enter` / `leave` / `hud` (O964, see "Sendas Errantes (O964)") |
 | 109 | `dungeons` | `dungeons.lua` | `game_dungeons` | `dungeon` may carry `health = {monsters = {6 %}, boss = {6 %}}` (a dungeon with its own health curves, `dungeons_difficulty.lua` `D.healthCurves`); without it the client shows the table |
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
@@ -45828,6 +45828,16 @@ The install step `wanderingpaths` copies the NPC files. The engine places the gu
 **Walking it.** The leader of a party (or a character alone) enters. Party members within 6 tiles, level 400+, in no other path, join.
 All go to the hunt's arrival tile. The path lasts 30 minutes (Waning cuts it).
 A member outside the hunt's area for 20 seconds (a Town Portal) leaves the path. A death ends it for that member. An empty path closes.
+**Leave warning (O978, owner 2026-12-11).** While a member is outside the hunt's area (`P.inArea` of the session's box), the
+screen shows a countdown in its centre: "Você está saindo da senda: N s para voltar" (English "You are leaving the path:
+N s to return"). `P.leaveWarning(cfg, out, now)` gives the whole seconds left (1 .. `leaveSeconds`, still 20) or nil;
+the tick (`tickMs` 1000) sends `warn {s, msg}` on opcode 100 only when the seconds change (at most one a second, the text
+by `Chaos.t` in the player's language), `warn {}` once when the member is back inside (the count starts over the next
+time out), and `end` when the time runs out. The client (`game_wanderingpaths/wanderingpathswarn.otui`, a kit warning
+toast) hides it on `warn {}`, on `end`, at logout, and 2.5 s after the last one. A Town Portal is not changed: it takes
+the member out of the area like any step out, so the countdown shows and the path ends after `leaveSeconds`.
+Tests: `tests/wandering_paths_test.lua` (the core rule and the engine on the mocked tick), client
+`wanderingpathslogic_test.lua`.
 The area is the zone's box on a campaign world, else 60 tiles round the arrival on its floor and two up and down.
 
 **What the modifiers do.** A monster near a member inside the area is the path's (checked every second).

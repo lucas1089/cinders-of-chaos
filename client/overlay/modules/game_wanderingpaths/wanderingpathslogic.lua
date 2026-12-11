@@ -202,6 +202,23 @@ function L.endText(why)
   return ''
 end
 
+-- O978: the leave warning outside the hunt's area. "warn" {s, msg}: s the seconds left, msg the server's text in the
+-- player's language; {} (no s) clears it. Returns the seconds (a whole number of 1 or more) or nil
+function L.warnSeconds(data)
+  local s = tonumber(type(data) == 'table' and data.s or nil)
+  if not s or s < 1 then return nil end
+  return math.floor(s)
+end
+
+-- the line on screen: the server's text when it sent one, else our own
+function L.warnText(data)
+  local s = L.warnSeconds(data)
+  if not s then return '' end
+  local m = type(data.msg) == 'string' and data.msg or ''
+  if m ~= '' then return m end
+  return tr('You are leaving the path: %d s to return', s)
+end
+
 -- ---------------------------------------------------------------- messages
 function L.offerMessage() return { action = 'offer', data = {} } end
 function L.buyMessage(k) return { action = 'buy', data = { k = k } } end
