@@ -2,6 +2,19 @@
 --     Chaos.guildConfig = dofile("data/scripts/chaos/guild_config.lua")
 -- Overview: server/README.md "Guild levels and guild halls". Lua 5.1 / LuaJIT compatible. Item ids are SERVER ids.
 
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 return {
 	-- ------------------------------------------------------------------ guild level
 	maxLevel = 20,
@@ -110,10 +123,10 @@ return {
 		-- hall's rule (tools/check_hunt_returns.py pick_return_tile, radius 4: reached on foot from the landing tile,
 		-- free, not splitting a corridor); tools/check_hub_destinations.py checks them.
 		hub = {
-			{name = "Nightglass Core", pos = {x = 34206, y = 31047, z = 11}, level = 650, back = {x = 34206, y = 31046, z = 11}},
-			{name = "Putrefactory", pos = {x = 34058, y = 31145, z = 11}, level = 700, back = {x = 34059, y = 31144, z = 11}},
-			{name = "Jaded Roots", pos = {x = 34334, y = 31208, z = 9}, level = 800, back = {x = 34333, y = 31207, z = 9}},
-			{name = "Gloom Pillars", pos = {x = 34494, y = 31257, z = 9}, level = 900, back = {x = 34493, y = 31258, z = 9}}
+			place("guildhall.hunt.nightglass_core", {name = "Nightglass Core", pos = {x = 34206, y = 31047, z = 11}, level = 650, back = {x = 34206, y = 31046, z = 11}}),
+			place("guildhall.hunt.putrefactory", {name = "Putrefactory", pos = {x = 34058, y = 31145, z = 11}, level = 700, back = {x = 34059, y = 31144, z = 11}}),
+			place("guildhall.hunt.jaded_roots", {name = "Jaded Roots", pos = {x = 34334, y = 31208, z = 9}, level = 800, back = {x = 34333, y = 31207, z = 9}}),
+			place("guildhall.hunt.gloom_pillars", {name = "Gloom Pillars", pos = {x = 34494, y = 31257, z = 9}, level = 900, back = {x = 34493, y = 31258, z = 9}})
 		},
 
 		-- upgrades: key -> tiers (most have one). level = guild level needed, requires = other upgrades first

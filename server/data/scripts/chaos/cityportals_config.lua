@@ -47,6 +47,7 @@ return {
 			text = "Open while a guild siege runs: members of a signed-up guild step in to reach their base. The base's exit portal leads to your temple."},
 	},
 
+	-- world-places: old-map-only guard:cityportals_core.lua {
 	-- town id -> {temple = {x, y, z} the spots were chosen for, [kind] = {dx, dy} from the temple}
 	towns = {
 		[1] = {temple = {32957, 32076, 7}, hideout = {4, -4}, guildhall = {3, -4}, memorial = {3, -3}, -- Mirewake
@@ -74,6 +75,7 @@ return {
 		[33] = {temple = {33594, 31899, 6}, hideout = {0, -3}, guildhall = {-1, -3}}, -- Brassgate
 		[34] = {temple = {33657, 31665, 8}, hideout = {0, 4}, guildhall = {1, 4}}, -- Wyrmscar
 	},
+	-- world-places: }
 
 	-- towns without city portals (no hideout, guild hall, memorial, Chronicle gate, event or boss portal beside the
 	-- temple; the waypoint portal of the base map stays). Owner 2026-11-06 (pt-BR), Mirewake's temple: "tire todos

@@ -6,6 +6,19 @@
 -- One source of truth for the dates: the event is open exactly while the decor stands, ChaosXmasDecorCore.wanted with
 -- xmas_decor_config.lua (the window 1 Dec - 6 Jan Brasilia time, the config `mode`, the forced state of /natal and the
 -- admin panel's Events > Christmas decor, the client pair 93 gate). This file has no window of its own.
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 local C = {}
 
 C.enabled = true -- false: no gift, no exchange, no Christmas monster, whatever the decor does
@@ -13,7 +26,7 @@ C.enabled = true -- false: no gift, no exchange, no Christmas monster, whatever 
 -- the tree: using this decor item of xmas_decor_config.lua (the town tree beside the temple, a 3 x 3 piece on its
 -- south-east tile) opens the Christmas window (the daily gift and the exchange). The row must be in xmas_decor_config.lua
 -- `rows` (tests/xmas_event_test.lua holds it); the item exists only while the decor stands.
-C.tree = {x = 32380, y = 32253, z = 7, key = "tree_town_giant"}
+C.tree = place("xmas.tree", {x = 32380, y = 32253, z = 7, key = "tree_town_giant"})
 
 -- the christmas token: the event's currency (a stock stackable item that pair 93 draws; no NPC buys it)
 C.token = 6527

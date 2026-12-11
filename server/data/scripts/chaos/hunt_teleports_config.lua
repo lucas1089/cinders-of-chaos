@@ -36,6 +36,7 @@ return {
 	-- copied again and again past the old end, and the end (`cap`, with its temple teleport) moves out by 4 per
 	-- module. Every new tile lands on a tile the map does not have (floor 6 is empty around the hall), except the
 	-- old cap, which is replaced. Rows `rows` (inclusive) are copied.
+	-- world-places: old-map-only runtime:hunt_teleports.lua {
 	room = {
 		town = 2,
 		z = 6,
@@ -63,6 +64,7 @@ return {
 			{z = 5, from = 6, east = {modules = 3}, west = {modules = 3}}
 		}
 	},
+	-- world-places: }
 
 	-- The whole hall in level order (owner, 2026-10-16; server/README.md "Hall order"): every hunt teleport of the hall,
 	-- the base server's (tools/hall_hunts.csv, from tools/hall_order.py derive) and the planned hunts', by level band:
@@ -84,6 +86,7 @@ return {
 	-- backup does not have), taken away once its quests have moved on. `chests`: the base server's daily and weekly
 	-- reward chests of the plaza (royal chest 29327, unique ids 34801-34804; scripts data/scripts/customs/daily_chests)
 	-- taken away with their booth (the rows `rows`), owner 2026-10-18.
+	-- world-places: old-map-only runtime:hunt_teleports.lua {
 	hall = {
 		enabled = true,
 		floors = {7, 6, 5},
@@ -139,6 +142,7 @@ return {
 			{z = 5, at = {x = 31648, y = 32255}}
 		}
 	},
+	-- world-places: }
 
 	-- the display monsters stand in the two cells beside each teleport, like the room's own (spawn file, radius 1)
 	displaySpawntime = 120,
@@ -293,6 +297,7 @@ return {
 	-- splitting a corridor). When `at` cannot take it on the live map, startup picks the nearest such tile within
 	-- `radius` of the arrival. tests/hunt_teleports_test.lua fails when a hunt of the CSV without a base teleport is
 	-- missing here; tools/check_hunt_returns.py checks the map.
+	-- world-places: old-map-only runtime:hunt_teleports.lua {
 	returns = {
 		radius = 4,
 		list = {
@@ -326,6 +331,7 @@ return {
 			{id = "base_6_31657_32254", at = {x = 32069, y = 31078, z = 9}} -- Novice of the Cult
 		}
 	},
+	-- world-places: }
 
 	-- texts: the English one is the key; pt-BR beside it
 	texts = {

@@ -18,7 +18,10 @@ ChaosHuntWarnings = ChaosHuntWarnings or {}
 local HW = ChaosHuntWarnings
 local W = ChaosHuntWarningsCore
 HW.cfg = dofile("data/scripts/chaos/hunt_warnings_config.lua")
-HW.index = W.index(HW.cfg.places)
+-- the places are the base map's entries (audit_hunt_transitions.py ran on it): none on a generated world (O969, data/lib/
+-- chaos_place.lua) until the tool runs on the world's map
+HW.onWorld = ChaosPlace and ChaosPlace.oldMap and not ChaosPlace.oldMap() or false
+HW.index = W.index(HW.onWorld and {} or HW.cfg.places)
 HW.state = HW.state or W.newState()
 
 local function effectId(name, fallback)

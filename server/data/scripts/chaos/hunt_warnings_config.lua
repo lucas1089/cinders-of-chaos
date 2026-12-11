@@ -36,6 +36,7 @@ C.storage = {last = 7103050}
 -- Who is not warned: players in ghost mode.
 C.skipGhost = true
 
+-- world-places: old-map-only runtime:hunt_warnings.lua {
 -- BEGIN places (written by server/tools/audit_hunt_transitions.py; 231)
 C.places = {
 	{id = 1, kind = "floor", pos = {x = 30798, y = 31209, z = 7}, to = {x = 30799, y = 31209, z = 6}, group = 24, level = 225, from = "area 30798,31209,7", verdict = "danger"},
@@ -271,5 +272,6 @@ C.places = {
 	{id = 231, kind = "floor", pos = {x = 34276, y = 31058, z = 14}, to = {x = 34276, y = 31057, z = 13}, group = 133, level = 340, from = "area 34276,31058,14", verdict = "danger"},
 }
 -- END places
+-- world-places: }
 
 return C
