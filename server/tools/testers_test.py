@@ -544,6 +544,43 @@ eq(saidg[-1], '!tester town', 'the camp refused: the bot flees to the temple')
 eq(kg.flee_cmd, None, 'and forgets the camp')
 ok(kg.back_at is not None, 'a rest in the temple before the hunt')
 
+# O983 (live run 7, 2026-12-11): a level 984 Mystic died 11 times with 8,092 health; the survival model counts Ward of the Mind up (the mana in
+# the pool, the mana potion its potion), the bot cast it only before a pinnacle boss. A shield class keeps it up in every fight, drinks mana
+# potions under 75 %, leaves at 15 % mana and goes back only with 70 % of its mana
+shield = {'words': 'tor ael', 'group': 'support', 'cooldown': 14000, 'groupcooldown': 2000, 'mana': 50, 'needlearn': False}
+eq(TC.shield_spell([hit, dict(shield, needlearn=True)]), None, 'shield_spell: one a quest teaches is not cast')
+eq(TC.shield_spell([hit, shield])['words'], 'tor ael', 'shield_spell: Ward of the Mind by its words')
+ok(TC.shield_due(shield, {}, 1.0, None) and TC.shield_due(shield, {}, 1.0, 50), 'shield_due: ready, the mana unknown or enough')
+ok(not TC.shield_due(shield, {}, 1.0, 49), 'shield_due: not with less mana than it costs')
+ok(not TC.shield_due(shield, {'shield': 5.0}, 1.0) and not TC.shield_due(shield, {'support': 5.0}, 1.0), 'shield_due: the refresh or the group waits')
+ok(not TC.shield_due(None, {}, 1.0), 'shield_due: a class without it')
+eq((TC.shield_flee_due(True, 15, 100), TC.shield_flee_due(True, 16, 100), TC.shield_flee_due(False, 1, 100), TC.shield_flee_due(True, None, None)),
+   ('mana', None, None, None), 'shield_flee_due: at FLEE_MANA of a shield bot only')
+eq((TC.mana_potion_due(90, 70, 100), TC.mana_potion_due(90, 70, 100, TC.SHIELD_MANA_POTION_AT)), (False, True),
+   'mana_potion_due: a shield bot drinks under 75 %')
+eq((TC.back_due(30.0, 20.0, 100, 0.0, 40), TC.back_due(30.0, 20.0, 100, 0.0, 70), TC.back_due(130.0, 20.0, 100, 0.0, 10)), (False, True, True),
+   'back_due: a shield bot waits for BACK_MANA, BACK_WAIT_MAX still ends it')
+rs = T.Results(1)
+ks = T.TesterBot(7, dict(bot), A(), 1, rs, {'rotation': [hit], 'heal': heal, 'all': [hit, heal, shield]})
+ks.conn, ks.cid = C(), 0x10000007
+saids = []
+ks.say = lambda text, kind=1: saids.append(text)
+ok(ks.shield_on() and ks.shield['words'] == 'tor ael', 'a Mystic bot has its shield')
+ks.keep_alive(600.0)
+eq(saids, ['tor ael'], 'the shield goes first, before any attack')
+ks.keep_alive(603.0)
+eq(saids[-1], 'exori x', 'then the rotation')
+ks.keep_alive(600.0 + TC.SHIELD_EVERY + 15)
+eq(saids.count('tor ael'), 2, 'and again after SHIELD_EVERY')
+ks.mana, ks.mana_max = 10, 100
+ks.keep_alive(700.0)
+eq(saids[-1], '!tester town', 'a shield bot leaves at 15 % mana (its health hides the fall)')
+eq(ks.shield_mana_pct(), 10, 'shield_mana_pct: the mana percent of a shield bot')
+ks.on_death()
+ok('shield' not in ks.ready, 'a death takes the shield: cast again after the login')
+kn = T.TesterBot(8, dict(bot), A(), 1, T.Results(1), {'rotation': [hit], 'heal': heal, 'all': [hit, heal]})
+ok(not kn.shield_on() and kn.shield_mana_pct() is None, 'a class without the shield: no cast, no mana rule')
+
 # O802: every potion try is judged (the old setdefault judged one of two drunk 1.1 s apart); the drinker's own "Aaaah..." proves
 # the drink under steady damage (no rise seen); a neighbour's does not; a session end leaves the waiting tries expected
 def speech(name, text):

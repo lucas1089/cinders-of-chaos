@@ -46034,6 +46034,26 @@ camp` stayed on it after the check: 8 flees were refused ("no path runs"), 4 mor
 reach a dead bot (`_any_bot`); a death forgets the camp flee (`TesterBot.on_death`); a refused camp retreat flees to the temple and rests there
 (`tester_core.flee_fallback`). Tests: `tests/wandering_paths_test.lua` (the budget on every stack of tiers 1-15, the harder caps, the elite numbers
 held to `monster_tiers.lua`), `tools/wandering_paths_model_test.py` class `Survival`, `tools/testers_test.py`.
+O983 (seventh live run 2026-12-11, SKIP "the bot died 3 times in this check (level 984, geared up); last: the path ended during the hunt after
+3 kill(s) in 53 s", 11 deaths in 30 min): the bot, not the path. The Mystic never cast its mana shield. `tools/survival_model.py` counts the Mystic,
+Ranger and Necromancer lines with Ward of the Mind up (`survival_balance_config.lua` `manaShield`: the mana adds to the pool, the mana potion is
+the potion); the bot cast it only before a pinnacle boss. The server logged a maximum health of 8,092 at level 1000 and deaths of 149-284 % of it
+in 5 s by 12-24 hits. In the hunt of its level (977, the run's Bloom Husk, Elite Twisted Shaper, Elite Tidecrest Serpent) the model gives the
+Mystic with the shield a pool of 51,636, 11.2 s of burst and 1.80 x its damage in healing; without it 7,685, 1.6 s and 0.91 (dead in 18 s):
+dead before any path modifier (`python3 -I tools/survival_model.py --levels 977 --no-shield`). The path's hit cap held: the one big hit was
+4,827 of 8,045 (60 %, raw 4,890). The 8 deaths after the check were in plain hunts of level 700-780 (Grove Keeper, Thornveil Wraith, Elite
+Spider, Ironbound Troll, Dreamgorger), not on a path; there the Mystic without the shield has 2.4 s of burst against 16.4 s with it. "Stay.
+Bleed. Stay." is a voice line of the Thornveil Wraith (`pack30/thornveil_wraith.xml`), no hold and no modifier. No balance change: the median
+class heals 1.61 x the pack of its level, the model's path rules pass as before. Bot fixes (`tester_core.py`, `testers.py`): a class with Ward
+of the Mind (`TC.shield_spell`, words `tor ael`) casts it in every fight and again every `SHIELD_EVERY` 30 s (the condition lasts 200 s; the bot
+does not read the icon packet), and after each login and death; it drinks a mana potion under `SHIELD_MANA_POTION_AT` 75 %, leaves a fight at
+`FLEE_MANA` 15 % mana (its health hides the fall), and after a flee or a death goes back only with `BACK_MANA` 70 % of its mana (the 9 flees in a
+row went back at 80 % health and a third of the mana). The gear-up's "weapon 27479 not worn after 3 tries (This action is not permitted in a
+protection zone.)": moving a weapon onto a hand is allowed in a protection zone (no script refuses it); that line was the bot's own rotation
+casting attack spells in the temple, read as the last server line. `wear_weapon` now pauses the rotation while it drags and names only the
+server's answers of the 1.5 s after each drag (`wear_answers`, `WEAR_NOISE`); the next run names the real refusal. Tests: `tools/testers_test.py`
+(the shield rules and a shield bot in `keep_alive`), `tools/tester_checks_test.py` (the drag's answer), `tools/survival_model_test.py`
+(the Mystic's pool with and without the shield).
 Helper `!tester paths [state | path | mon | camp | expire offer | expire path | hold | release]` (v60, v61, v63, v64, v65, v66; the last five only in closed test mode).
 Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, the walk back to the Pathwarden after the path, a blocked walk names `paths path`, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area); the reach on foot: `tools/audit_path_hunts_test.py` (a sealed camp, a hole to the floor below, Slagmourn Foundry).
 The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.

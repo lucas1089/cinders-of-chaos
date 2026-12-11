@@ -2404,6 +2404,7 @@ class TesterBot(LT.Bot):
         self.rotation = spells['rotation']
         self.all_spells = spells.get('all') or []   # O655: every spell of the class at its level (the support and learned-spell checks)
         self.heal = spells['heal']
+        self.shield = TC.shield_spell(self.all_spells)   # O983: Ward of the Mind of the Mystic, Ranger and Necromancer lines, kept up in every fight
         self.vocation = entry.get('vocation')   # O665: the rotation is rebuilt for the level the character really has (refresh_rotation)
         self.rotation_level = self.level
         self.ready = {}
@@ -2503,6 +2504,7 @@ class TesterBot(LT.Bot):
         self.results.log(self, 'login', 'in game')
         self.alive, self.died, self.health, self.health_at = True, False, 100, None
         self.mana, self.mana_max = None, None
+        self.ready.pop('shield', None)   # O983: a new login has no mana shield up: it is cast again at once
         self.hunt_since, self.flee_check = time.monotonic(), None  # the login spot is the hunt spot
         self.health_hist = []
         self.clock = clock
@@ -2780,10 +2782,24 @@ class TesterBot(LT.Bot):
     logout_town = False
     walk_refused = 0
 
+    shield = None   # O983: the mana shield spell of the class (TC.shield_spell), None for a class without one
+
+    def shield_on(self):
+        """O983: True when the bot keeps a mana shield (its class has Ward of the Mind at its level)"""
+        return bool(getattr(self, 'shield', None))
+
+    def shield_mana_pct(self):
+        """O983: the mana percent of a shield bot (its pool), None for any other bot or while the mana is not known"""
+        if not self.shield_on() or self.mana is None or not self.mana_max:
+            return None
+        return 100 * self.mana // max(1, self.mana_max)
+
     def on_death(self):
         if self.died:
             return
         self.died = self.after_death = True
+        if isinstance(getattr(self, 'ready', None), dict):
+            self.ready.pop('shield', None)   # O983: the death took the shield: it is cast again after the login
         self.flee_cmd = None   # O979: a death ends the bot's Wandering Path: the next flee is the temple's (live run 6: `paths camp` after the check)
         if self.flee_check:  # the flee did not save it
             self.flee_check = None
@@ -3241,7 +3257,7 @@ class TesterBot(LT.Bot):
         for kind, until in list(self.pending.items()):
             if now > until:
                 self.settle(kind, 'failed')
-        if self.back_at and not self.stay and not self.video() and TC.back_due(now, self.back_at, self.health, self.rest_since):
+        if self.back_at and not self.stay and not self.video() and TC.back_due(now, self.back_at, self.health, self.rest_since, self.shield_mana_pct()):
             # O800: back once the health is up again (or after BACK_WAIT_MAX); after two deaths or flees in a row an easier hunt
             self.back_at, self.rest_since = None, None
             if self.walking():
@@ -3285,7 +3301,8 @@ class TesterBot(LT.Bot):
                 self.pend('potion', now)
                 self.last_potion = 'health'
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
-        if pot and self.cid and self.ready.get('potion', 0) <= now and TC.mana_potion_due(self.health, self.mana, self.mana_max):
+        if pot and self.cid and self.ready.get('potion', 0) <= now and TC.mana_potion_due(
+                self.health, self.mana, self.mana_max, TC.SHIELD_MANA_POTION_AT if self.shield_on() else None):
             self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0) + struct.pack('<I', self.cid))   # O663: a person drinks a mana potion
             self.ready['potion'] = now + 1.1
             self.last_potion = 'mana'   # O802: its speech is not the health potion's
@@ -3295,7 +3312,7 @@ class TesterBot(LT.Bot):
         if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule
             why = 'low' if self.health <= TC.FLEE_LAST and self.ready.get('heal', 0) > now and self.ready.get('potion', 0) > now else None
         else:
-            why = TC.flee_due(self.health, self.health_hist, now)
+            why = TC.flee_due(self.health, self.health_hist, now) or TC.shield_flee_due(self.shield_on(), self.mana, self.mana_max)
         if why and not self.in_raid and not self.back_at and self.ready.get('flee', 0) <= now:
             # O800: at FLEE_AT whatever is ready, or under FLEE_SOFT when the health falls faster than it lasts (was: under 20 %
             # with the heal and the potion both on cooldown, one second from death in a pack)
@@ -3313,6 +3330,16 @@ class TesterBot(LT.Bot):
             self.flee_check = (now + TC.FLEE_LOOK, self.health)
             self.results.behaviour('flee', 'tried')
             self.results.log(self, 'do', 'flee at %d %% health (%s)%s' % (self.health, why, '' if cmd == 'town' else ': ' + cmd))
+            return
+        if self.shield_on() and TC.shield_due(self.shield, self.ready, now, self.mana):
+            # O983: Ward of the Mind up in every fight, as the survival model counts it (the mana takes the hits first)
+            sp = self.shield
+            self.say(sp['words'])
+            self.mark_act('spell ' + sp['words'])
+            self.tally_count('cast:shield')
+            self.ready['shield'] = now + TC.SHIELD_EVERY
+            self.ready[sp['words']] = now + sp['cooldown'] / 1000.0 + TC.CAST_SLOP
+            self.ready[sp.get('group') or 'support'] = now + sp['groupcooldown'] / 1000.0 + TC.CAST_SLOP
             return
         if self.rotation_paused:   # O686 phase 8: a check casts the pair of spells itself (the rotation would take the attack group between the two)
             return
@@ -3458,6 +3485,7 @@ class TesterBot(LT.Bot):
         spells, model, by_id, auto = ctx
         cs = class_spells(spells, model, by_id.get(self.vocation, ''), level, auto)
         self.rotation, self.heal, self.all_spells = cs['rotation'], cs['heal'], cs.get('all') or []
+        self.shield = TC.shield_spell(self.all_spells)
         self.rotation_level = level
         return True
 

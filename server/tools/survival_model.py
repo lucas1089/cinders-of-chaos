@@ -2,7 +2,10 @@
 """The hunt survival model (O367): how long every class lives in a pack of its hunt, against the median class (computed,
 not measured; server/README.md "Hunt survival by class (O367)").
 
-usage: python3 -I server/tools/survival_model.py [--levels 670,750] [--detail] [--monsters] [--legacy] [--check] [--upgrades]
+usage: python3 -I server/tools/survival_model.py [--levels 670,750] [--gap N] [--detail] [--monsters] [--legacy] [--no-shield] [--check] [--upgrades]
+--gap N     the player N levels above the hunt (default `gap` of the config; negative: a hunt above the player)
+--no-shield O983: also the table with no class's mana shield up (manaShield empty: the mana is not in the pool, the potion is the
+            health potion), the state of a character that never casts Ward of the Mind (live tester run 7: a level 984 Mystic)
 --upgrades  O686 phase 3: the self heal of every class x the heal spells' gain (spell_upgrade_model.py heal_gain); the monsters' damage is not changed
 
 Owner report 2026-11-02: a level 757 Ninja cannot hunt level 750 monsters, it takes too much damage. The model answers
@@ -412,8 +415,15 @@ def main(argv):
     levels = None
     if '--levels' in argv:
         levels = [int(x) for x in argv[argv.index('--levels') + 1].split(',')]
-    res = table(levels)
+    over = {}
+    if '--gap' in argv:
+        over['gap'] = int(argv[argv.index('--gap') + 1])
+    res = table(levels, bal_override=over or None)
     bal = next(iter(res.values()))['balance']
+    if '--no-shield' in argv:
+        print('# no mana shield up (O983)')
+        report(table(levels, bal_override=dict(over, manaShield=[])), '--detail' in argv)
+        print('\n# the model (the shield classes with Ward of the Mind up)')
     if '--legacy' in argv:
         print('# before O367')
         report(table(levels, overrides=LEGACY), '--detail' in argv)

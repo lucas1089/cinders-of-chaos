@@ -13867,20 +13867,33 @@ async def wear_weapon(io, g, mine, worn, row=None):
     await make_room(io, 'gear_up')
     row = row or mine
     ok, text, after, tried = False, '', None, []
-    after, _ = await found_look(io)   # the drag names the backpack as container 0: when the helper says it is not open, the bot opens it as a person does
-    for slot in WEAPON_TRIES:   # a person drags again when the weapon did not move: the same hand, later, then the other hand
-        if isinstance(after, dict) and after.get('bagOpen') is False and after.get('bagClientId'):
-            await io.open_bag(after['bagClientId'])
-            await io.sleep(1.0)
-        await io.wear(mine['i'], mine['cid'], slot)
-        await io.sleep(1.5)
-        after, _ = await found_look(io)
-        in_hand = next((w for w in ((after or {}).get('hands') or {}).get('worn') or [] if isinstance(w, dict) and w.get('id') == mine.get('id')), None)
-        ok, text = weapon_worn_text(worn, in_hand, dict(row, id=mine.get('id'), l=mine.get('il', row.get('l'))))
-        tried.append(slot)
-        if ok:
-            break
-        mine = weapon_in_bag((after or {}).get('hands'), mine.get('id')) or mine
+    heard = []   # O983: the server's lines of the 1.5 s after each drag, not the last two lines of anything
+    bot = getattr(io, 'bot', None)
+    pause = getattr(io, 'pause_rotation', None)
+    name = getattr(bot, 'name', None)
+    was = bool(getattr(bot, 'rotation_paused', False))
+    if pause is not None and name:
+        pause(name, True)   # O983: the rotation's attack spells in the temple answer "not permitted in a protection zone" and hid the drag's own answer
+    try:
+        after, _ = await found_look(io)   # the drag names the backpack as container 0: when the helper says it is not open, the bot opens it as a person does
+        for slot in WEAPON_TRIES:   # a person drags again when the weapon did not move: the same hand, later, then the other hand
+            if isinstance(after, dict) and after.get('bagOpen') is False and after.get('bagClientId'):
+                await io.open_bag(after['bagClientId'])
+                await io.sleep(1.0)
+            n0 = getattr(bot, 'recent_n', None)
+            await io.wear(mine['i'], mine['cid'], slot)
+            await io.sleep(1.5)
+            heard.extend(wear_answers(bot, n0))
+            after, _ = await found_look(io)
+            in_hand = next((w for w in ((after or {}).get('hands') or {}).get('worn') or [] if isinstance(w, dict) and w.get('id') == mine.get('id')), None)
+            ok, text = weapon_worn_text(worn, in_hand, dict(row, id=mine.get('id'), l=mine.get('il', row.get('l'))))
+            tried.append(slot)
+            if ok:
+                break
+            mine = weapon_in_bag((after or {}).get('hands'), mine.get('id')) or mine
+    finally:
+        if pause is not None and name:
+            pause(name, was)
     if ok:
         g['weapon'] = text
         g['worn'] += 1
@@ -13888,10 +13901,24 @@ async def wear_weapon(io, g, mine, worn, row=None):
         if len(tried) > 1:
             g['notes'].append('the weapon moved at try %d (slot %s)' % (len(tried), tried[-1]))
         return True
-    lines = [str(l) for l in list(getattr(getattr(io, 'bot', None), 'recent', None) or [])[-8:] if not str(l).startswith(('[tester-helper]', '{'))]
-    said = ' | '.join(l[:60] for l in lines[-2:])   # the helper's own answers are text lines too: only the server's words
-    g['notes'].append('weapon %s not worn after %d tries (%s)' % (mine.get('id'), len(tried), said or 'no word'))
+    said = ' | '.join(dict.fromkeys(l[:60] for l in heard))   # O983: what the server answered the drags, each line once
+    g['notes'].append('weapon %s not worn after %d tries (%s)' % (mine.get('id'), len(tried), said or 'no word from the server'))
     return False
+
+
+# O983: lines that are no answer to a drag: the helper's own, the bot's spells and potions and their refusals (live run 7: "This action is
+# not permitted in a protection zone." of the rotation in the temple was read as the reason the weapon was not worn)
+WEAR_NOISE = ('[tester-helper]', '{', 'You gained', 'You were healed', 'You are exhausted', 'This action is not permitted in a protection zone',
+              'You need a target', 'You lose', 'You deal', 'You heal')
+
+
+def wear_answers(bot, n0):
+    """the server's text lines that came since the bot's line count `n0` (bot.recent_n), without WEAR_NOISE"""
+    recent = list(getattr(bot, 'recent', None) or [])
+    if n0 is None:
+        return []
+    new = min(max(0, int(getattr(bot, 'recent_n', 0) or 0) - n0), len(recent))
+    return [str(l) for l in (recent[-new:] if new else []) if not str(l).startswith(WEAR_NOISE)]
 
 
 async def gear_weapon(io, name, g, found, level):

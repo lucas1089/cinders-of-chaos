@@ -10513,6 +10513,46 @@ class Live662(unittest.TestCase):
         self.assertIn('not worn after 3 tries', r.detail)
         self.assertEqual([a for a in io.worn_slots if a not in (6,)], [5], 'the same hand twice, then the other hand')
 
+    def test_the_weapon_note_names_the_drag_answer_not_the_rotation_in_the_temple(self):
+        """O983: live run 7 named "This action is not permitted in a protection zone." (the rotation's attack spell in the temple) as why the weapon
+        stayed in the bag; the note now holds only the lines that came after each drag, without the bot's own spells, and the rotation is paused"""
+        class Bot:
+            name = 'Tester Aaa'
+            rotation_paused = False
+
+            def __init__(self):
+                self.recent, self.recent_n = ['You gained 60 mana.'], 1
+
+            def hear(self, line):
+                self.recent.append(line)
+                self.recent_n += 1
+
+        class Pauses(WeaponIO):
+            def __init__(self, **kw):
+                WeaponIO.__init__(self, **kw)
+                self.bot = Bot()
+                self.paused = []
+
+            def pause_rotation(self, name, on):
+                self.paused.append(on)
+                self.bot.rotation_paused = on
+
+            async def wear(self, index, client_id, slot):
+                self.bot.hear('This action is not permitted in a protection zone.')
+                self.bot.hear('You cannot dress this object there.')
+                self.bot.hear('You were healed for 129 hitpoints.')
+                return await WeaponIO.wear(self, index, client_id, slot)
+
+        io = Pauses(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock(), refuse_wear=True)
+        r = run(TX.gear_up(io, 'Tester Aaa', 'Warrior', 800))
+        self.assertIn('not worn after 3 tries (You cannot dress this object there.)', r.detail)
+        self.assertNotIn('protection zone', r.detail)
+        self.assertEqual((io.paused[0], io.paused[-1], io.bot.rotation_paused), (True, False, False), 'paused for the drags, then as it was')
+        self.assertEqual(TX.wear_answers(Bot(), None), [])
+        b = Bot()
+        b.hear('Sorry, not possible.')
+        self.assertEqual(TX.wear_answers(b, 1), ['Sorry, not possible.'])
+
     def test_a_weapon_that_does_not_move_in_the_first_hand_goes_to_the_other(self):
         io = WeaponIO(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
         io.refuse_slots = (6,)

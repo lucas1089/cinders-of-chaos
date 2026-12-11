@@ -447,12 +447,54 @@ def flee_due(health, history, now, window=FLEE_RATE_WINDOW):
     return None
 
 
-def back_due(now, back_at, health, since):
+def back_due(now, back_at, health, since, mana_pct=None):
     """O800: True when the bot goes back to its hunt: the rest is over and the health is BACK_HEALTH or more, or the bot waited
-    BACK_WAIT_MAX since the flee or the death (`since`)"""
+    BACK_WAIT_MAX since the flee or the death (`since`). O983: a bot whose mana shield holds its pool (`mana_pct` given: the
+    mana percent of a shield class) also waits for BACK_MANA of its mana: live run 7 sent a Mystic back at 80 % health and a
+    third of its mana, nine flees in a row"""
     if back_at is None or now < back_at:
         return False
-    return health >= BACK_HEALTH or since is None or now - since >= BACK_WAIT_MAX
+    if since is None or now - since >= BACK_WAIT_MAX:
+        return True
+    return health >= BACK_HEALTH and (mana_pct is None or mana_pct >= BACK_MANA)
+
+
+# ------------------------------------------------------------------------------------------------ the mana shield (O983)
+# Live run 7 (2026-12-11): a level 984 Mystic died 11 times in 30 min, 3 in the Wandering Paths check and 8 in plain hunts of
+# level 700-780, by packs (a median of 24 hits and 162 % of its 8,092 health in the last 5 s). The survival model counts the
+# Mystic, Ranger and Necromancer lines with Ward of the Mind up (survival_balance_config.lua manaShield: the mana adds to the
+# pool, about 52,000 at 984 against 7,900 health alone, and the mana potion is its potion); the bot cast it only in the
+# pinnacle fight. Without it the Mystic's sustain in the hunt of its level is 0.91 (dies in 18 s), with it 1.80 (never).
+SHIELD_WORDS = 'tor ael'   # Ward of the Mind (spell 44, the stock CONDITION_MANASHIELD of 200 s; manashield_config.lua)
+SHIELD_EVERY = 30.0        # seconds between two casts: the condition lasts 200 s, a cast refreshes it, so a missed or refused cast is
+                           # made good within this (the bot does not read the icon packet); it costs the spell's mana and the support group
+SHIELD_MANA_POTION_AT = 75 # percent mana under which a shield bot drinks a mana potion (the mana is its pool; the model's potion)
+BACK_MANA = 70             # percent mana a shield bot waits for before it goes back after a flee or a death (BACK_WAIT_MAX still ends it)
+FLEE_MANA = 15             # percent mana at or under which a shield bot in a fight leaves: the shield has nothing left to take
+
+
+def shield_spell(spells):
+    """the mana shield of the class among its spells (loadtest.parse_spells rows the class may cast at its level), or None: Ward of the
+    Mind by its words, not one a quest teaches"""
+    return next((s for s in spells or [] if s.get('words') == SHIELD_WORDS and not s.get('needlearn')), None)
+
+
+def shield_due(spell, ready, now, mana=None):
+    """True when the bot casts its mana shield this beat: it has one, its own and its group's cooldowns are over, the refresh time
+    (`ready['shield']`) is reached, and the mana pays it when the mana is known"""
+    if not spell:
+        return False
+    if ready.get('shield', 0) > now or ready.get(spell['words'], 0) > now or ready.get(spell.get('group') or 'support', 0) > now:
+        return False
+    return mana is None or int(spell.get('mana') or 0) <= mana
+
+
+def shield_flee_due(shield, mana, mana_max):
+    """O983: 'mana' when a shield bot's mana is at or under FLEE_MANA percent (its health percent hides the fall: the mana takes
+    the hits first), else None"""
+    if not shield or mana is None or not mana_max:
+        return None
+    return 'mana' if mana * 100 <= FLEE_MANA * mana_max else None
 
 
 def step_down_due(events, now, window=STEP_DOWN_WINDOW, count=STEP_DOWN_COUNT):
@@ -958,12 +1000,12 @@ def heal_first_hold(health, first_at, heal, healed, potion_ready):
     return bool(first_at) and health is not None and health < first_at and bool((heal and healed) or potion_ready)
 
 
-def mana_potion_due(health, mana, mana_max):
-    """True when the bot should drink a mana potion now: its mana is known, under MANA_POTION_AT percent, and the health does not need the potion
-    (the health potion and the mana potion share one exhaust)"""
+def mana_potion_due(health, mana, mana_max, at=None):
+    """True when the bot should drink a mana potion now: its mana is known, under `at` (MANA_POTION_AT; a mana shield bot passes
+    SHIELD_MANA_POTION_AT, O983) percent, and the health does not need the potion (the health potion and the mana potion share one exhaust)"""
     if mana is None or not mana_max or health < HEAL_POTION_AT:
         return False
-    return mana * 100 < MANA_POTION_AT * mana_max
+    return mana * 100 < (MANA_POTION_AT if at is None else at) * mana_max
 
 
 def preset_rotation(row, level, names, by_name, base):
