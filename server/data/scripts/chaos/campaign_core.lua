@@ -9,7 +9,7 @@
 --              boss = {name, room = {x1, y1, x2, y2, z}, at} or nil,
 --              copies = {{copy, area, dx, dy, box = {x1, y1, x2, y2}, start = {x, y, z}, cap}}}}   in play order
 --   gates  = {{id, aid, kind = "hole" | "portal" | "passage", at = {x, y, z}, to = {x, y, z}, from = {x, y, z}, boss,
---              from_act, to_act, zone}}   (passage, O971: a tile of the foot path across the ridge between two acts;
+--              from_act, to_act, zone}}   (passage, O972: a tile of the foot path across the ridge between two acts;
 --              from is the tile before it on the side of the act before, to the tile after it)
 --   cities = {{id, name, act, cont, temple = {x, y, z}, serves = {act id}, waypoint = {x, y, z} or nil,
 --              tp_portals = {{at = {x, y, z}, target = area id, kind = "zone" | ...}}}}

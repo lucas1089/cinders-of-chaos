@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""One continuous landmass per continent for the campaign world (O971; server/README.md "Continuous campaign world (O971)").
+"""One continuous landmass per continent for the campaign world (O972; server/README.md "Continuous campaign world (O972)").
 
 world_campaign.build_campaign calls the parts here in turn. The old campaign (O962) laid each zone as a box in snake
 rows, the gap between them coast and sea, joined by link caves under the ground and a portal between continents. Here:
@@ -39,11 +39,11 @@ import world_gen as WG
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROFILE = os.path.join(HERE, 'areaplan', 'world_profiles', 'continent.json')
 
-OPEN_GAP = (8, 16)          # land between two neighbouring areas of one act
+OPEN_GAP = (14, 28)         # land between two neighbouring areas of one act
 MIN_SAME = 6                # at least this between any two areas of one act
 ACT_SEP = 14                # at least this between areas of two acts (both lands meet: the ridge between them)
-OPEN_REACH = (12, 20)       # land this far round an area, the edge wandering by noise
-CLOSE = 22                  # and every gap between two areas of a grid narrower than twice this filled (a closing)
+OPEN_REACH = (18, 30)       # land this far round an area, the edge wandering by noise
+CLOSE = 30                  # and every gap between two areas of a grid narrower than twice this filled (a closing)
 COAST_WATER = 4             # then this band of water / lava (the void on the Sky)
 RIDGE = 2                   # a land tile within this of another act's land is ridge (both sides: about 5 tiles)
 MARGIN = OPEN_REACH[1] + COAST_WATER + 4

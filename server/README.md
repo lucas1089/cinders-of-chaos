@@ -44354,7 +44354,7 @@ New map phase 2 (owner approved the plan 2026-12-11). The campaign world of O962
 
 **Not done.** No render of the polished world in this change. Céu's own borders between some heaven grounds, mountains on the land and a hand-shaped Ostenvale are left for an art pass. No bot covers the quests yet.
 
-## Campaign as one continuous world (O971) (`tools/world_continent.py`, `tools/world_campaign.py`, `campaign.lua`)
+## Campaign as one continuous world (O972) (`tools/world_continent.py`, `tools/world_campaign.py`, `campaign.lua`)
 
 Owner 2026-12-11: one big map where every hunt meets on foot, by doors, holes or stairs. Open and irregular, where a player can take the wrong path. Approved: act gates are passages on foot that open when the act is done; Earth, Sky and Hell meet on foot.
 

@@ -80,3 +80,9 @@ Ground kinds come from the items.xml name of the ground. Floor 7 is the surface.
 Its sizes in `source` and the `tile_count` fields are 0: it was not learned.
 
 Distances are the larger of the x and y steps, in tiles.
+
+## continent.json (O972)
+
+`continent.json` is `world_learn.py` run on the old base map, kept as statistics only (`source.name` `old_base_map`).
+The campaign mode reads it through `world_continent.continent_knobs`: the branch share of the hunt graph, the ways into
+a hunt, the land monsters a 100 tiles and the teleport share. The map itself is never in the repository.

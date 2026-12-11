@@ -10,7 +10,7 @@ ordered list of zones and at most one city:
     pair has wins), size, floors (1-3), an optional boss and a minutes estimate. Its camp (the start, a protection zone)
     lies on the side it is entered from; the boss room lies at the far end (the exit side on one floor, a side room of
     the deepest floor on more). Monsters of our pool by the band and the biome's words (world_gen.pick_monsters);
-  * every continent is one continuous landmass (O971, world_continent.py): the cities and zones grow as a chain with
+  * every continent is one continuous landmass (O972, world_continent.py): the cities and zones grow as a chain with
     branches from the first city, open hunting land between them, a ridge between two acts' lands; every area opens
     onto its act's land (a dungeon by a hole, a cave one floor down and a ladder), roads join the openings, side paths
     end in the land. No portal between two hunts;
@@ -585,7 +585,7 @@ def zone_tries():
 
 # ================================================================================================= build
 def link_area_plan(key, name, box, z_from, z_to, biome, seed, band):
-    """the area that joins two continents on foot (O971): a room on each floor between the surface floor of the one before
+    """the area that joins two continents on foot (O972): a room on each floor between the surface floor of the one before
     and the next one's, the floors joined by stairs; on one floor a pass. -> plan"""
     z0, floors = WCN.link_floors(z_from, z_to)
     W, H = box[2] - box[0] + 1, box[3] - box[1] + 1
@@ -618,7 +618,7 @@ LINK_NAMES = {'up': ('A Grande Escadaria', 'the great stair up'), 'down': ('A De
 
 
 def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=None, log=print, progress=None):
-    """the campaign world (O962) as one continuous landmass per continent (O971): see world_continent.py"""
+    """the campaign world (O962) as one continuous landmass per continent (O972): see world_continent.py"""
     import numpy as np
     step = progress or (lambda *_a: None)
     spec = copy.deepcopy(spec)
@@ -1212,6 +1212,20 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         closed = close_off(starts, edges1, copy_land)
         if closed:
             W('%d land tile(s) of the copies no one reached were closed by groves' % closed)
+    # a blocking prop the opened rim left alone (its rock round it gone) goes: the look audit's LONE_PROP
+    import audit_plan_look as LK
+    lone = 0
+    for a in areas:
+        if a['kind'] != 'zone':
+            continue
+        for code, x, y, z, text in LK.look_findings(a['plan'], a['res']):
+            if code == 'LONE_PROP':
+                pid = int(text.split()[1])
+                for t in {id(q): q for q in (tiles.get((x, y, z)), a['res']['tiles'].get((x, y, z))) if q}.values():
+                    t['items'] = [it for it in t['items'] if it[0] != pid]
+                lone += 1
+    if lone:
+        W('%d lone prop(s) on the opened rims taken away' % lone)
     if any(areas[ai].get('copy_of') for ai in set(owner.values())):
         left = surf.sweep(client_pair, everywhere=True)
         if left:

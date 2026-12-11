@@ -203,7 +203,7 @@ eq(K.gateStep(hole, {x = 40145, y = 40030, z = 8}, {x = 40144, y = 40031, z = 8}
 eq(K.gateStep(hole, {x = 40145, y = 40030, z = 8}, nil), "arrival", "no known origin: an arrival")
 eq(K.gateStep(hole, {x = 40145, y = 40030, z = 8}, {x = 40100, y = 40030, z = 8}), "arrival", "a teleport onto the landing tile")
 
--- a passage gate (O971): the tile of the foot path across the ridge; sealed from the act before only
+-- a passage gate (O972): the tile of the foot path across the ridge; sealed from the act before only
 do
 	local d2 = deep(DATA)
 	d2.gates[1] = {id = "prologo_to_ato1", aid = 47110, kind = "passage", at = {40145, 40030, 7}, from = {40144, 40030, 7},

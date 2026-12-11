@@ -384,7 +384,7 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
 
 # ---- 8. campaign mode (O962, new map phase 1; tools/world_campaign.py): acts in order, zones linked on foot, two cities
 # on Terra, gates and boss rooms recorded, waypoints, zone copies for the launch crowd, the Guia das Sendas NPC spot;
-# O971: one land a continent, the act gates passages on foot, the descent from Terra down to Inferno (floor 8)
+# O972: one land a continent, the act gates passages on foot, the descent from Terra down to Inferno (floor 8)
 import world_campaign as WC  # noqa: E402
 
 CAMPAIGN = {"schema": "chaos-world/1", "id": "small_campaign", "name": "Small Campaign", "seed": 11, "origin": [40000, 40000],
@@ -450,7 +450,7 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
        'two cities on Terra, a town each: %s' % [c['id'] for c in terra])
     ok(len(wc['towns']) == 3 and all(any(t[2] == tuple(c['temple']) for t in wc['towns']) for c in cam['cities']),
        'every city temple is a town temple')
-    # gates (O971): passages on foot across the ridge between two acts' lands, action ids of the block (set on the
+    # gates (O972): passages on foot across the ridge between two acts' lands, action ids of the block (set on the
     # ground at startup by campaign.lua), the gate tile walkable between its two posts, from and to on either side
     g = cam['gates']
     ok([x['id'] for x in g] == ['prologo_to_ato1', 'ato1_to_ato5'] and [x['kind'] for x in g] == ['passage', 'passage'],
