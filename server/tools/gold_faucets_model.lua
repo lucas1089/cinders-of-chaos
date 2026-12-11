@@ -51,6 +51,10 @@ local riteCfg = dofile("data/scripts/chaos/ashrite_config.lua")
 dofile("data/scripts/chaos/ashrite_core.lua")
 local RK = ChaosAshRiteCore
 
+local wpCfg = dofile("data/scripts/chaos/wandering_paths_config.lua")
+dofile("data/scripts/chaos/wandering_paths_core.lua")
+local WP = ChaosWanderingPathsCore
+
 local M = {}
 
 -- linear between the points, flat beyond
@@ -373,6 +377,35 @@ function M.ashrite()
 	end
 end
 
+-- ------------------------------------------------------------------ the Wandering Paths (O964)
+-- a path of the guide (wandering_paths_core.lua P.goldRow): the plain roll, and every gold option bought by a party of
+-- `party` (the leader's price shared: the most gold a character takes from a path)
+function M.wanderingPaths()
+	local wc = BC.wanderingPaths
+	local all = 0
+	for _, k in ipairs(WP.OPTIONS) do
+		all = all + wpCfg.options[k].bit
+	end
+	for _, L in ipairs(levelsFrom(max(wpCfg.minLevel, BC.levels[1]))) do
+		local base = {level = L, hunt = M.hunt, coin = lerp(BC.coinShare, L), around = wc.around, share = wc.share,
+			goblin = (gobCfg.loot.gold.base + gobCfg.loot.gold.perLevel * L) * BC.goblin.variantGold * BC.goblin.rollMean,
+			coffer = WP.cofferGold(wpCfg, HUNT, L)}
+		base.e = WP.expect(wpCfg, L, 0, wc.seeds)
+		local r = WP.goldRow(base)
+		add("hunt", "Wandering Path, plain roll", L, r.own, r.kills, "experience, rarity; the goblin's and coffer's loot")
+		base.e = WP.expect(wpCfg, L, all, wc.seeds)
+		base.price, base.party = 0, BC.party
+		for _, k in ipairs(WP.OPTIONS) do
+			base.price = base.price + WP.price(wpCfg, HUNT, k, L)
+		end
+		r = WP.goldRow(base)
+		-- the options cost more than the boons give back (a sink): the net own gold is then below zero,
+		-- and the row counts it as none (wandering_paths_model.py holds the net)
+		add("hunt", "Wandering Path, every gold option (party of 5)", L, max(0, r.own), r.kills,
+			"the same, harder; own gold net of the options' price")
+	end
+end
+
 -- ------------------------------------------------------------------ scheduled mini-events (O829)
 -- a solo player at rank 1 with the whole score (and the first champion slain): minievents_core.lua M.gold at the
 -- player's level, over the event's minutes
@@ -547,6 +580,7 @@ function M.build()
 	M.goblin()
 	M.altar()
 	M.ashrite()
+	M.wanderingPaths()
 	M.minievents()
 	M.xmas()
 	M.carnaval()

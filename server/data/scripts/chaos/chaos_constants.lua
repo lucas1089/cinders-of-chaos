@@ -525,6 +525,13 @@ Chaos.storage.altar = 7103220
 -- 47953 - 47954 reserved (47953 the brazier, 47954 free)
 ChaosOpcodes.ashRite = 132
 Chaos.storage.ashRite = 7103240
+-- Sendas Errantes / Wandering Paths (O964, an endgame hunt with modifiers from the Pathwarden; client game_wanderingpaths;
+-- wandering_paths.lua, wandering_paths_core.lua, wandering_paths_config.lua); opcode 100 was the lowest number free in
+-- the reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
+-- (tests/wandering_paths_test.lua checks it); storages 7101010 - 7101019 reserved (+0 the active path's end, +1 the offer
+-- seed, +2 the offer's end, +3 its level, +4 the options bought, +5 rerolls, +6 entered, +7 paths walked, +8..+9 free)
+ChaosOpcodes.wanderingPaths = 100
+Chaos.storage.wanderingPaths = 7101010
 -- Ember Carnival / Carnaval das Brasas (O923, a seasonal event; client game_carnaval; carnaval.lua, carnaval_core.lua,
 -- carnaval_config.lua; docs/CARNAVAL.md); opcode 134 was free in the reference server list, the base client's ExtendedIds,
 -- every ChaosOpcodes value and every client module (tests/carnaval_test.lua checks it; 130 and 131 left to parallel

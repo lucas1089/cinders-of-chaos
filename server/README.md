@@ -715,6 +715,7 @@ working directory, as with the rest of the base server libs).
 | game_gamble | `gamble.lua`, `gamble_core.lua`, `gamble_config.lua`, `tools/install_gamble.py`, NPC `data/npc/Mordecai Ashwager.xml` | **199**, the Gambler NPC (no top menu entry), the Gambler next to the main temple | The Gambler: per character a stock of 14 sealed pieces (base type, slot and item level shown, rarity hidden) from a seed of the character and the 4-hour window (00:00, 04:00, ... server time), sold slots in player storages, gold prices by item level and slot (about 18% of an hour of hunting per piece), the rarity rolled at the purchase with the loot layer's roll after the gold and a save, a paid early refresh (see "The Gambler"). Unit and mocked-engine tests; tested on a live test server (full map) with one client. |
 | game_candlemarks | `candlemarks.lua`, `candlemarks_core.lua`, `candlemarks_config.lua`, `sql/chaos_candlemarks.sql`, `tools/install_candlemarks.py`, NPC `data/npc/Osric the Chandler.xml` | **176**, Osric the Chandler (no top menu entry), the counter next to the menu bar, Osric the Chandler next to the temples | Candlemarks: one per 30 minutes online for every online character (2 per IP at most) into the account balance; a shop of pocket boss charges, common orbs, gems, supplies and guarded offers for other systems' APIs, weekly limits, crash-safe purchases (see "Candlemarks"). Unit, mocked-engine and fuzz tests; not run live. |
 | game_conquest | `conquest.lua`, `conquest_core.lua`, `conquest_config.lua`, `sql/chaos_conquest.sql`, `tools/install_conquest.py`, NPC `data/npc/Iselde Varrow.xml` (hooks in `loot.lua`, `itemsets.lua`, `raid.lua`, `rift.lua`, `dungeons.lua`, `descent.lua`, `invasion.lua`, `salvage.lua`, `uber.lua`) | **167**, Iselde Varrow (no top menu entry), Iselde Varrow next to the main temple | Conquest Tokens from every boss and clear, a vendor of every unique and set piece the character has seen, Omen Keys and Ascended Shards of a chosen kind and their conversion, a deterministic rarity step, bad-luck protection on boss, set, raid and monster uniques (see "Conquest Tokens, the Conquest vendor and bad-luck protection"). Unit and mocked-engine tests; not run on a live server. |
+| game_wanderingpaths | `wandering_paths.lua`, `wandering_paths_core.lua`, `wandering_paths_config.lua` | 100 | Sendas Errantes / Wandering Paths (O964): the Pathwarden's offer, the gold options, the path HUD. See "Sendas Errantes (O964)". |
 | game_monsterbar (cast bar) | `boss_mechanics.lua`, `boss_mechanics_core.lua`, `boss_mechanics_config.lua` (hooks in `worldboss.lua`, `uber.lua`, `guildboss.lua`, `rift.lua`; `raid.lua` sends the cast bar too) | 125 (action `mech`, server -> client; no new opcode) | Boss mechanics: telegraphs, adds phases, soft enrage, debuffs, soak, channels with totems, pillar blasts and the cast bar (see "Boss mechanics"). Unit, grid-simulation and mocked-engine tests; not run on a live server. The floor marks of the telegraphs (O549): see "Floor telegraphs (O549)". |
 
 ### Extended opcodes in use
@@ -732,6 +733,7 @@ collision check") and be added here.
 | 65 | `passivetree` | `passivetree.lua`, `paragon.lua`, `buildshare.lua`, `respec.lua`, `trials.lua` | `game_passivetree` | |
 | 79 | `notifications` | `notifications.lua` (`ChaosNotify`) and many senders | `game_chaosnotify` | toasts, server -> client |
 | 91 | none (base server) | the base crafting script (`tools/patch_base_crafting_ui.py`) | `game_craftingtable` | the base server's own crafting opcode; listed so no module takes it |
+| 100 | `wanderingPaths` | `wandering_paths.lua`, `wandering_paths_core.lua`, `wandering_paths_config.lua` | `game_wanderingpaths` | server -> client `open` (the Pathwarden) / `offer` / `hud` / `end` / `error`; client -> server `offer` / `buy {k}` / `enter` / `leave` / `hud` (O964, see "Sendas Errantes (O964)") |
 | 109 | `dungeons` | `dungeons.lua` | `game_dungeons` | `dungeon` may carry `health = {monsters = {6 %}, boss = {6 %}}` (a dungeon with its own health curves, `dungeons_difficulty.lua` `D.healthCurves`); without it the client shows the table |
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
@@ -941,6 +943,7 @@ No other Chaos opcode collides. Ember Easter (O924) took **143**: 141, the first
 No other Chaos opcode collides. The Cinders Anniversary (O925) took **148**: after 139 the free numbers are 141, 142, 143 and 148 (140 is held, 144-146 are base ids), and 141-143 were left to the parallel event branches; free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.aniversario`; `tests/aniversario_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_aniversario`).
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
+No other Chaos opcode collides. The Wandering Paths / Sendas Errantes (O964) took **100**, the lowest number free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.wanderingPaths`; `tests/wandering_paths_test.lua` checks the number against `chaos_constants.lua`, the reference lists and every other `ChaosOpcodes` value; the client fuzz test holds `game_wanderingpaths` to this row). A parallel branch was told to take the second lowest.
 No other Chaos opcode collides. The Ashen Rite (O922) took **132**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.ashRite`; `tests/ashrite_test.lua` checks it). Its brazier carries action id **47953** (47953 - 47954 reserved in `chaos_constants.lua`).
 No other Chaos opcode collides. The Ember Carnival (O923) took **134**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.carnaval`; `tests/carnaval_test.lua` checks it). 130 and 131 stay free for other branches.
 No other Chaos opcode collides. The fight board (O928) took **150**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 140-149 were left alone (144-146 base, 147 the trainer meter, the rest for a parallel branch) (`ChaosOpcodes.fightBoard`; `tests/fightboard_test.lua` checks it).
@@ -976,6 +979,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7106600 - 7106619 | chase pity (`chase_pity_config.lua` `storage`, `Chaos.storage.chasePity`, O753): +0 .. +4 the misses of rift, waystone, guardian, pocket, fragment; +5 .. +19 free |
 | 7107000 - 7108099 | spell ranks (`spell_ranks_config.lua` `storage`, `Chaos.storage.spellRanks`, O686): +0 .. +499 the packed state of the spell with that id (bits 0-4 rank, 5-6 Form I, 7-8 Form II, 9 awakened), +500 version of the block, +501 awakened spells held, +502 Form changes, +503 reserved (the launch grant was removed), +504 time of the last Form pick, +505 its spell id x 10 + tier (the free change window, phase 4), +510 .. +512 Seals (phase 7), +520 .. +529 awakened ids by slot, +600 .. +1099 SP in 1/10000 SP of the spell with that id |
 | 7101000 - 7101004 | ascension quest (`ascension_quest_config.lua`) |
+| 7101010 - 7101019 | Sendas Errantes / Wandering Paths (`wandering_paths_config.lua` `storage`, `Chaos.storage.wanderingPaths`, O964): +0 the active path's end (os.time, 0 none), +1 the offer's seed, +2 the offer's end, +3 the level it was rolled at, +4 the gold options bought (bits), +5 rerolls bought, +6 1 once the offer was entered, +7 paths walked; +8..+9 free |
 | 7101040 - 7101069 | line spell quests (`Chaos.storage.spellQuest`, `spellquest_core.lua` `keys(n)`; 10 per quest n = 1..3): +0 step (0 none, 1 hunt, 2 trial open, 3 done), +1 kills, +2 fragments, +3 pity, +4 trial attempts, +5 trial cooldown, +6 done time, +7 lines done (a bit per line), +8 and +9 free |
 | 7101070 - 7101079 | the welcome path (`welcomepath_config.lua` `storage`, `Chaos.storage.welcomePath`, O370): +0 state (-1 never seen, 0 on the path, 1 finished, 2 skipped, 3 quiet), +1 current step, +2 kills of the kill step, +3 flags (bit 1: Next Goals opened); +4..9 free. level milestones below |
 | 7101080 - 7101089 | level milestones (`milestones_config.lua` `storage`, O378): +0 the highest milestone level whose Milestone Cache was given or skipped (-1 = not seen yet; the first login sets the baseline); +1..9 free. 7101090 - 7101099 stays free |
@@ -45398,6 +45402,56 @@ Memória on fake rows; then `aniversario.lua` on a mocked engine), `tests/gold_f
 `tools/install_aniversario_test.py`, client `game_aniversario/aniversariologic_test.lua`. Not run in a client or on a live
 server.
 
+
+## Sendas Errantes (O964) (`data/scripts/chaos/wandering_paths.lua`, `wandering_paths_core.lua`, `wandering_paths_config.lua`, `tools/install_wandering_paths.py` step `wanderingpaths`; client `game_wanderingpaths`)
+
+Owner design of 2026-12-11. The Wandering Paths replace a direct teleport to an endgame hunt.
+The guide is the Pathwarden (pt-BR "Guia das Sendas", NPC `data/npc/Pathwarden.xml`).
+
+**Where the guide stands.** On a generated campaign world the spot of its `npcs` entry of kind `wandering_paths` (the plaza of Ostenvale, "Campaign world (new map phase 1) (O962)").
+The engine reads `data/world/chaos_world.json`, then the manifest `data/world/<id>.json` (its `campaign`) or `<id>-campaign.json`.
+On the base map it stands next to the endgame NPCs of Cinderhold's hub: `ChaosNpcPlace` finds a free tile within 3 of `npc.hubAnchor` (31648, 32233, 7, the carpet walk between the two rows of stalls).
+The install step `wanderingpaths` copies the NPC files. The engine places the guide at startup.
+
+**A path.** Say `path` (or `senda`) to the guide: the window opens with an offer.
+- The hunt: a random hunt of level 400+ (the middle of its band) within 0.85-1.15 of the character's level, widened 5% a side up to four times, else the nearest.
+  The hunts are `data/lib/chaos_hunt_places.lua` (`places` arrival, `base` dest) and the campaign's zones (copy 0's start and box).
+- 1-3 modifiers (50 / 35 / 15 %), at most 3 prefixes, 2 suffixes, 1 boon.
+  The pool is the 25 waystone modifiers and 9 of the rifts made for an open hunt, copied by key from `rift_config.lua`:
+  Swarm, Teeming, Warbands, Single Brood (prefixes), Frayed Wards, Waning Veil (suffixes) and the boons Gilded Trail, Sealed Coffer, Echoing Spoils (gold on the HUD).
+  Twin Guardians, Wrathful Guardian and Fragile stay out. Dread names the magic, rare and legendary monsters of the hunt.
+- The modifier tier: 1 + (level - 400) / 150, at most 15 (the value windows of `modTiers`).
+- The offer lasts 20 minutes. Seed, level, options and rerolls are storages: a relog shows the same offer.
+
+**Gold options (a gold sink, `goldSinks` "wandering_paths").** Priced in minutes of `hunt_gold_config.lua` `hunting` at the character's level:
+| Option | Minutes | What it buys |
+|---|---|---|
+| Raise the hunt band | 7 | the window 5% higher |
+| Add a modifier | 11 | one more modifier, never a boon |
+| Harder path | 16 | every modifier's value x2 (Waning kept) and a boon: the only bought boon |
+| Reroll | 3, x1.5 each | a new hunt and new modifiers, at most 5 an offer |
+
+**Walking it.** The leader of a party (or a character alone) enters. Party members within 6 tiles, level 400+, in no other path, join.
+All go to the hunt's arrival tile. The path lasts 30 minutes (Waning cuts it).
+A member outside the hunt's area for 20 seconds (a Town Portal) leaves the path. A death ends it for that member. An empty path closes.
+The area is the zone's box on a campaign world, else 60 tiles round the arrival on its floor and two up and down.
+
+**What the modifiers do.** A monster near a member inside the area is the path's (checked every second).
+Its health (Vitality, Dread for an elite) and speed (Haste) change, Elites may make it magic or rare.
+Its hits on members go through `R.monsterHit` (Brutality, Keen Fangs, brands, hexes, Festering), members' hits on it through `R.monsterTaken` (Warding, Ironhide, Sapping, Reflection, Spiteglass).
+A kill may call more monsters (Swarm, Teeming, Warbands, Single Brood; at most 30 alive a path), burn (Cinderdeath) or breach (Veilbreach).
+Withering, Parched, Blighted Mending, the ground and storm hazards run as in a waystone map. Frayed Wards wraps `player_defence.lua` `hooks.capDelta`.
+The boons: Gilded Trail sends a Treasure Goblin at a kill count, Sealed Coffer a coffer with 8 minutes of the curve in coins and three magic guards, Echoing Spoils adds to the quantity.
+Rewards: quantity (`loot_config.lua` `rateMult`), rarity find (`loot.lua`), experience (an `onGainExperience` callback), capped at 25 / 60 / 50 %. The path's monsters go back to their health and speed when it ends.
+
+**Balance.** `python3 -I server/tools/wandering_paths_model.py --check` (numbers from `tools/wandering_paths_numbers.lua`):
+gold an hour at levels 400 / 1000 / 1500 / 2000 / 2500 at most 1.5 x the curve (the plain roll, each option, every option in a party of 5),
+each dearer option buys more risk (hunt level, monster health and damage, the modifiers' own reward fields) and more gold, no option gives back its price in gold over a path.
+The extra monsters count half a kill each (a hunter's kills are held by his damage), the slower kills of tougher monsters are left out.
+The rows are in `tools/gold_faucets_model.lua` (`M.wanderingPaths`, `gold_faucets_balance_config.lua` `wanderingPaths`).
+
+Tests: `tests/wandering_paths_test.lua` (server loop), `game_wanderingpaths/wanderingpathslogic_test.lua` (client loop), `tools/wandering_paths_model_test.py`, `tools/install_wandering_paths_test.py`.
+Not yet run on a live server.
 
 ## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)
 

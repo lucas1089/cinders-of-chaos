@@ -1,0 +1,13 @@
+Module
+  name: game_wanderingpaths
+  description: Wandering Paths / Sendas Errantes (O964) - the Pathwarden's offer, the gold options and the path HUD (server wandering_paths.lua, extended opcode 100)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ wanderingpathslogic, wanderingpaths ]
+  dependencies:
+    - client_chaos_theme
+    - game_interface
+  autoload: true
+  autoload-priority: 1000
+  @onLoad: init()
+  @onUnload: terminate()
