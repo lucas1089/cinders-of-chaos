@@ -45801,6 +45801,13 @@ The install step `wanderingpaths` copies the NPC files. The engine places the gu
 **A path.** Say `path` (or `senda`) to the guide: the window opens with an offer.
 - The hunt: a random hunt of level 400+ (the middle of its band) within 0.85-1.15 of the character's level, widened 5% a side up to four times, else the nearest.
   The hunts are `data/lib/chaos_hunt_places.lua` (`places` arrival, `base` dest) and the campaign's zones (copy 0's start and box).
+- Only hunts with monsters (O971). At startup (and at the first offer) every hunt is checked against the map's spawn file
+  (`spawnFile`, default `data/world/<mapName>-spawn.xml`): the spawn monsters whose monster type the server loaded are counted inside the hunt's area
+  (its box, else 60 tiles round its arrival and two floors up and down; `P.spawnCounts`). A hunt with fewer than `minSpawns` (10) is never offered.
+  The console says `[Chaos wanderingpaths] N of M hunts hold monsters of the spawn file` and names each hunt left out with its count.
+  No spawn file read: no hunt is verified, the console says so and the Pathwarden offers none ("No hunt of your level is open to the paths yet.").
+  The arrival of a planned hunt is its protection zone camp: its spawns start 10-37 tiles in (the 850-1260 band: none within 8 tiles of the arrival,
+  75-186 in the area), so the area is what counts, not the arrival tile.
 - 1-3 modifiers (50 / 35 / 15 %), at most 3 prefixes, 2 suffixes, 1 boon.
   The pool is the 25 waystone modifiers and 9 of the rifts made for an open hunt, copied by key from `rift_config.lua`:
   Swarm, Teeming, Warbands, Single Brood (prefixes), Frayed Wards, Waning Veil (suffixes) and the boons Gilded Trail, Sealed Coffer, Echoing Spoils (gold on the HUD).
@@ -45846,17 +45853,21 @@ Tests: `tests/wandering_paths_test.lua` (server loop), `game_wanderingpaths/wand
 Off, the guide is not placed and every request answers "The paths are closed for now."; `tests/wandering_paths_test.lua` holds it, then turns it on for the rest.
 Only the live tester run switches it on, in its server copy: `tools/ci/live_switches.py` key `wanderingpaths` ("Live tester run in CI").
 
-**The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v61) plays it end to end:
+**The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v63) plays it end to end:
 the walk to the Pathwarden, the offer (band, tier, 1-3 modifiers, every option priced as `P.price`), each gold option bought once (the gold taken equals the price,
 its bit set, 5 rerolls at x1.5, the sixth refused), a buy refused with the purse parked (`paths hold` / `release`), the path entered (30 minutes, Waning cut, walked + 1),
 buy, enter and offer refused while it runs, PATHS_HUNT seconds of hunting, the path's monsters at the health factor (`paths mon`: elites by Dread), the path ended
 by `paths expire path`, the monsters back to their health, the gold an hour within `gold_faucets_balance_config.lua` `limit` x the curve (the coffer taken out),
 a second offer with a new seed, a lapsed offer (`paths expire offer`) not sold, a second path left (`end` why "left").
 Proof: a PASS needs PATHS_PROOF_KILLS (5) kills on the path, one of its monsters read with the health factor and read again after the end.
-A path that ends during the hunt (the bot died, or left the area) is a FAIL; SKIP only when no monster of the path came in sight.
+A path that ends during the hunt (the bot died, or left the area) is a FAIL.
+O971 (live run 2026-12-11, SKIP "the hunt's spawn was empty"): the bot stood 240 s in the hunt's camp, because the v62 guide looked for monsters in the
+8 x 6 window round the bot only. Helper v63 searches the whole area (every floor of its box) and walks to the nearest monster on the bot's floor;
+the running path counts them (`areaMon`, `floorMon`, `sightMon`). Monsters on the bot's floor of the area but none reached: FAIL;
+none on its floor: SKIP with the count of the other floors; none in the area at all: SKIP (the server checked the spawns at startup).
 Helper v61: out of the area with the path running, the guide and `paths path` lead back to its arrival; the hunt targets only monsters inside the area.
-Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61; the last four only in closed test mode).
-Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, an empty spawn skips, the skips), `tests/tester_helper_test.lua`.
+Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61, v63; the last four only in closed test mode).
+Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area).
 The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.
 
 ## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)

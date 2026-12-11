@@ -14784,7 +14784,7 @@ class PathsGame(FakeIO):
             self.store['walked'] += 1
             self.mons = [{'id': 500, 'name': 'ash ghoul', 'max': 1200, 'hp': 1.2, 'sid': 7}, {'id': 501, 'name': 'ash brute', 'max': 2800, 'hp': 1.68,
                          'sid': 7, 'elite': True}, {'id': 502, 'name': 'lost rat', 'max': 50}]
-            if self.bug == 'empty':
+            if self.bug in ('empty', 'empty63', 'camp', 'upstairs'):
                 self.mons = []
             return {'action': 'hud', 'data': self.hud()}
         if action == 'leave':
@@ -14821,6 +14821,11 @@ class PathsGame(FakeIO):
             out['guide'] = {'mode': 'fight', 'goal': {'x': 2, 'y': 1, 'z': 7}, 'area': 'pack'}
             if self.bug == 'empty':
                 out['guide'] = {'mode': 'wait', 'area': 'spawn'}
+            # helper v63 (O971): the monsters of the path's area counted; 'camp' a bot that reaches none of them (the v62 guide in the camp)
+            counts = {'empty63': (0, 0), 'camp': (12, 12), 'upstairs': (7, 0)}.get(self.bug)
+            if counts:
+                out['session']['areaMon'], out['session']['floorMon'], out['session']['sightMon'] = counts[0], counts[1], 0
+                out['guide'] = {'mode': 'wait', 'area': 'spawn'}
             if self.bug == 'drift' and self.looks in (2, 3):   # helper v61: out of the area, the way back to the arrival
                 out['inside'] = False
                 out['guide'] = {'mode': 'walk', 'goal': {'x': 9, 'y': 1, 'z': 7}, 'reach': [0, 1], 'area': 'entry'}
@@ -14842,7 +14847,7 @@ class PathsGame(FakeIO):
                     self.finish()
                     self.up = self.bug != 'dies'
             st = self.state()
-            if self.session and self.bug not in ('no_kills', 'empty'):
+            if self.session and self.bug not in ('no_kills', 'empty', 'empty63', 'camp', 'upstairs'):
                 self.kills += 1   # the bot fights between two looks
                 self.money += 3000 if self.bug != 'rich' else 400000
                 if self.bug == 'rich':
@@ -14950,6 +14955,22 @@ class WanderingPaths(unittest.TestCase):
         r = self.go(PathsGame(bug='empty'))
         self.assertEqual(r.status, TX.SKIP, r.detail)
         self.assertIn('no monster of the path came in sight', r.detail)
+        self.assertNotIn('spawn was empty', r.detail, 'an old helper does not search the area: no claim about the spawn')
+
+    def test_monsters_in_the_area_but_none_reached_fails(self):
+        # O971, live run 2026-12-11: the bot stood 240 s in the hunt's camp, the spawns 26 tiles in, and the check said SKIP "the spawn was empty"
+        r = self.go(PathsGame(bug='camp'))
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('reached no monster of the path', r.detail)
+        self.assertIn('12 on its floor of the area', r.detail)
+        r = self.go(PathsGame(bug='upstairs'))
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertIn('7 on other floors', r.detail)
+        r = self.go(PathsGame(bug='empty63'))
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertIn('no monster in the path\'s area', r.detail)
+        self.assertEqual(TX.paths_proof(0, 0, 0, 0, 60, {'area': 3, 'floor': 3})[0], TX.FAIL)
+        self.assertEqual(TX.paths_proof(0, 0, 0, 0, 60, {'area': 0, 'floor': 0})[0], TX.SKIP)
 
     def test_skips(self):
         self.assertEqual(self.go(PathsGame(on=False)).detail, TX.PATHS_OFF)

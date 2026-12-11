@@ -113,6 +113,11 @@ return {
 	-- the hunt's area: the hunt's own box when the data has one (campaign zones), else this many tiles round its arrival
 	-- tile on its floor and `floors` floors up and down
 	area = {radius = 60, floors = 2},
+	-- O971: a hunt is offered only when its area holds at least minSpawns monsters of the map's spawn file whose monster
+	-- type is loaded (P.spawnCounts at startup; the console names every hunt left out). spawnFile nil: the map's own,
+	-- data/world/<mapName>-spawn.xml. No spawn file read: no hunt is offered
+	minSpawns = 10,
+	spawnFile = nil,
 	tickMs = 1000,
 
 	-- party: the leader rolls and pays; members of the leader's party within joinRange tiles of the leader, of at least

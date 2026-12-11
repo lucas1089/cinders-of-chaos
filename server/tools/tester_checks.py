@@ -11933,7 +11933,7 @@ async def check_closed_spell_use(io, name, cls, level):
 
 # ------------------------------------------------------------------------------------------------ the Wandering Paths (O964)
 # wandering_paths (closed mode): the Sendas Errantes played end to end as a person plays them, on foot to the Pathwarden and through its own
-# window (opcode 100: offer, buy, enter, leave), the rest read through `!tester paths` (helper v60, v61). The offer (level band, tier, modifiers,
+# window (opcode 100: offer, buy, enter, leave), the rest read through `!tester paths` (helper v60, v61, v63). The offer (level band, tier, modifiers,
 # the listed prices against the config's minutes of the curve), each gold option bought once (raise, add a modifier, harder: the gold taken is
 # the price the config gives), five rerolls (each x1.5 of the one before) and the sixth refused, the "not enough gold" refusal (the bot's gold
 # parked by `paths hold`), the path entered (its length the config's 30 minutes, Waning aside; the active storage), the refusals while it runs,
@@ -12174,11 +12174,19 @@ async def paths_sample(io, sid, rows=None, limit=PATHS_MON_WAIT):
     return rows, last
 
 
-def paths_proof(kills, tagged, seen, saw, seconds):
+def paths_proof(kills, tagged, seen, saw, seconds, area=None):
     """the proof a PASS needs: (status or None, the reason). At least PATHS_PROOF_KILLS kills on the path, one of its monsters read with the
-    path's health multiplier and one read again after its end; SKIP only when no monster of the path came in sight in the whole hunt"""
+    path's health multiplier and one read again after its end. area: the most monsters of the path's area one look counted (helper v63; None
+    from an older helper). O971: no monster reached while the area held some is a FAIL (live run 2026-12-11: the bot stood 240 s in the hunt's
+    camp and the check called the spawn empty); SKIP only when the area held none on the bot's floor, with what the helper counted"""
     if not kills and not tagged and not saw:
-        return SKIP, 'no monster of the path came in sight in %d s (the hunt\'s spawn was empty)' % seconds
+        if area is None:
+            return SKIP, 'no monster of the path came in sight in %d s (helper before v63: the area round the camp was not searched)' % seconds
+        if area.get('floor'):
+            return FAIL, 'the bot reached no monster of the path in %d s: %d on its floor of the area' % (seconds, area['floor'])
+        if area.get('area'):
+            return SKIP, 'no monster of the path on the arrival floor in %d s (%d on other floors of its area)' % (seconds, area['area'])
+        return SKIP, 'no monster in the path\'s area in %d s (the server checked its spawns at startup: all dead or away)' % seconds
     missing = []
     if kills < PATHS_PROOF_KILLS:
         missing.append('%d kill(s) on the path in %d s (%d needed)' % (kills, seconds, PATHS_PROOF_KILLS))
@@ -12337,6 +12345,11 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
 
     def problems(s, tr):
         tr['kills'] = int(((s or {}).get('session') or {}).get('kills') or tr['kills'])
+        ss = (s or {}).get('session') or {}
+        if ss.get('areaMon') is not None:   # helper v63 (O971): the monsters of the path's area, every floor and the bot's
+            a = tr.setdefault('area', {'area': 0, 'floor': 0})
+            a['area'] = max(a['area'], int(ss.get('areaMon') or 0))
+            a['floor'] = max(a['floor'], int(ss.get('floorMon') or 0))
         g = (s or {}).get('guide') or {}
         if g.get('area') == 'entry':
             tr['drifts'] = tr.get('drifts', 0) + 1
@@ -12372,7 +12385,7 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
     hf, tagged, seen = paths_health_problems(during, later, session)
     faults += hf
     trace['tagged'], trace['seen'] = tagged, seen
-    proof, why = paths_proof(trace['kills'], tagged, seen, trace.get('saw', 0), seconds)
+    proof, why = paths_proof(trace['kills'], tagged, seen, trace.get('saw', 0), seconds, trace.get('area'))
     if proof == SKIP and not faults:
         return Result(key, name, cls, SKIP, why + ' | ' + paths_head(bought, prices, trace), fb)
     if proof is not None:

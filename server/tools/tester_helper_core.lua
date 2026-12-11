@@ -3607,6 +3607,43 @@ function H.pathsTestOnly(what)
 	return what == "expire" or what == "hold" or what == "release"
 end
 
+-- O971 (helper v63): the monster of the path a person goes to. here = the bot's tile; list = {{pos}} the monsters (no summons) in the path's
+-- area on every floor; sight = {x, y} the window round the bot. The nearest on the bot's floor in sight, else the nearest on its floor in
+-- the whole area (v62 looked in the 8 x 6 window only: the arrival of a planned hunt is its protection zone camp with no spawn in that
+-- window, so the bot stood 240 s in the camp and the check said "the hunt's spawn was empty"; live tester run 2026-12-11). -> monster
+-- ({pos, far = true when out of sight} or nil), counts {area = all floors, floor = the bot's floor, sight}
+function H.pathsNearest(here, list, sight)
+	local sx, sy = (sight or {})[1] or 8, (sight or {})[2] or 6
+	local counts = {area = 0, floor = 0, sight = 0}
+	if type(here) ~= "table" then
+		return nil, counts
+	end
+	local best, bestD, seen
+	for _, m in ipairs(list or {}) do
+		local p = type(m) == "table" and m.pos
+		if type(p) == "table" and p.x and p.y and p.z then
+			counts.area = counts.area + 1
+			if p.z == here.z then
+				counts.floor = counts.floor + 1
+				local dx, dy = math.abs(p.x - here.x), math.abs(p.y - here.y)
+				local inSight = dx <= sx and dy <= sy
+				if inSight then
+					counts.sight = counts.sight + 1
+				end
+				local d = math.max(dx, dy)
+				-- in sight beats out of sight; then the nearer
+				if not best or (inSight and not seen) or (inSight == seen and d < bestD) then
+					best, bestD, seen = p, d, inSight
+				end
+			end
+		end
+	end
+	if not best then
+		return nil, counts
+	end
+	return {pos = {x = best.x, y = best.y, z = best.z}, far = not seen or nil}, counts
+end
+
 -- What a person does next on a path: a = {inside (a path runs and the bot is in its area), pos, monster = {pos} (the nearest monster of the
 -- area), reach, entry = {pos} (v61: the path's arrival tile, given while a path runs and the bot is out of its area)}.
 -- -> {mode = "wait" | "walk" | "fight", goal, reach, why, area}. Out of the area with a path running the bot walks back to the arrival
@@ -3621,13 +3658,16 @@ function H.pathsGuide(a)
 	end
 	local m = a.monster
 	if not (type(m) == "table" and type(m.pos) == "table" and type(a.pos) == "table") then
-		return {mode = "wait", area = "spawn", why = "no monster of the path in sight"}
+		local n = type(a.counts) == "table" and a.counts.area or nil
+		return {mode = "wait", area = "spawn", why = n and n > 0 and string.format("no monster of the path on this floor (%d on other floors of its area)", n)
+			or "no monster of the path in its area"}
 	end
 	local reach = tonumber(a.reach) or H.PATHS_REACH
 	if m.pos.z == a.pos.z and math.max(math.abs(a.pos.x - m.pos.x), math.abs(a.pos.y - m.pos.y)) <= reach then
 		return {mode = "fight", goal = xyz(m.pos), area = "pack", why = "in reach of a monster"}
 	end
-	return {mode = "walk", goal = xyz(m.pos), reach = {1, reach - 1}, area = "pack", why = "to the nearest monster of the path"}
+	return {mode = "walk", goal = xyz(m.pos), reach = {1, reach - 1}, area = "pack",
+		why = m.far and "out of the camp to the nearest monster of the path's area" or "to the nearest monster of the path"}
 end
 
 return H

@@ -5331,6 +5331,24 @@ do
 	g = H.pathsGuide({inside = false, pos = {x = 10, y = 10, z = 7}, entry = {x = 90, y = 12, z = 7}})
 	check(g.mode == "walk" and g.goal.x == 90 and g.area == "entry" and g.reach[1] == 0, "paths guide: out of the area, back to the arrival")
 	eq(H.pathsGuide({inside = false, pos = {x = 10, y = 10, z = 7}}).mode, "wait", "paths guide: out and no path, wait")
+	-- O971 (v63): the arrival of a planned hunt is its protection zone camp; the nearest spawn of the 850-1260 hunts is 10-37 tiles from it, so
+	-- the v62 window of 8 x 6 saw nothing and the bot stood 240 s in the camp (live tester run 2026-12-11: SKIP "the hunt's spawn was empty")
+	check(HELPER_VERSION >= 63, "the helper is version 63 or later (O971: the nearest monster of the whole area)")
+	local camp = {x = 100, y = 100, z = 7}
+	local nm, nc = H.pathsNearest(camp, {{pos = {x = 126, y = 100, z = 7}}, {pos = {x = 131, y = 104, z = 7}}, {pos = {x = 100, y = 101, z = 8}}})
+	check(nm and nm.pos.x == 126 and nm.far == true, "paths nearest: out of sight, the nearest on the bot's floor of the whole area")
+	check(nc.area == 3 and nc.floor == 2 and nc.sight == 0, "paths nearest: the counts of the area, the floor and the window")
+	nm = H.pathsNearest(camp, {{pos = {x = 102, y = 100, z = 7}}, {pos = {x = 101, y = 100, z = 8}}, {pos = {x = 140, y = 100, z = 7}}})
+	check(nm and nm.pos.x == 102 and not nm.far, "paths nearest: in sight first")
+	nm = H.pathsNearest(camp, {{pos = {x = 107, y = 106, z = 7}}, {pos = {x = 103, y = 112, z = 7}}})
+	check(nm and nm.pos.x == 107 and not nm.far, "paths nearest: a monster in the window beats a nearer one out of it")
+	g = H.pathsGuide({inside = true, pos = camp, monster = H.pathsNearest(camp, {{pos = {x = 126, y = 100, z = 7}}})})
+	check(g.mode == "walk" and g.goal.x == 126 and g.area == "pack" and g.why:find("camp", 1, true), "paths guide: out of the camp to the spawn")
+	nm, nc = H.pathsNearest(camp, {{pos = {x = 100, y = 120, z = 8}}})
+	g = H.pathsGuide({inside = true, pos = camp, monster = nm, counts = nc})
+	check(g.mode == "wait" and g.why:find("1 on other floors", 1, true), "paths guide: only other floors, said: " .. tostring(g.why))
+	g = H.pathsGuide({inside = true, pos = camp, counts = select(2, H.pathsNearest(camp, {}))})
+	check(g.mode == "wait" and g.why == "no monster of the path in its area", "paths guide: an empty area, said")
 
 	local saved = {ChaosWanderingPaths, ChaosWanderingPathsConfig, ChaosWanderingPathsCore, ChaosTestersCore, ChaosPay, Game.getSpectators}
 	local tp = creature(268435493, "Tester Pth", {store = {[ST] = 1}})
@@ -5400,6 +5418,28 @@ do
 	check(m:find('"inside":false', 1, true) and m:find('"entry":{', 1, true) and m:find('"area":"entry"', 1, true)
 		and m:find('"mode":"walk"', 1, true), "paths state: out of the area, back to the arrival: " .. m)
 	tp.pos = home
+	-- O971 (v63): the bot in the camp at the arrival, the only monster 26 tiles in: the guide walks to it and the counts say so
+	local mobPos = mob.pos
+	mob.pos = {x = 126, y = 100, z = 7}
+	tp.pos = {x = 100, y = 100, z = 7}
+	local calls = 0
+	Game.getSpectators = function(c, _, _, rx, _, ry)
+		calls = calls + 1
+		local out = {}
+		for _, k in ipairs({tp, mob}) do
+			local p = k.pos
+			if p.z == c.z and math.abs(p.x - c.x) <= rx and math.abs(p.y - c.y) <= (ry or rx) then
+				out[#out + 1] = k
+			end
+		end
+		return out
+	end
+	talks["!tester"].onSay(tp, "!tester", "paths #73")
+	m = last(tp)
+	check(m:find('"mode":"walk"', 1, true) and m:find('"area":"pack"', 1, true) and m:find('"x":126', 1, true)
+		and m:find('"areaMon":1', 1, true) and m:find('"sightMon":0', 1, true), "paths state: from the camp to the spawn 26 tiles in: " .. m)
+	eq(calls, sess.area.z2 - sess.area.z1 + 1, "paths state: one look a floor of the area")
+	mob.pos, tp.pos = mobPos, home
 	talks["!tester"].onSay(tp, "!tester", "paths expire path #71")
 	check(sess.endsAt <= os.time() and last(tp):find('"expired":"path"', 1, true), "paths expire path: it ends at the next tick")
 	ChaosWanderingPaths, ChaosWanderingPathsConfig, ChaosWanderingPathsCore, ChaosTestersCore, ChaosPay, Game.getSpectators =

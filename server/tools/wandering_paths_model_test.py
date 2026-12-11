@@ -110,5 +110,56 @@ class Model(unittest.TestCase):
         self.assertIn('rerolls', text)
 
 
+SERVER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REAL_PLANS = ('rimecrown_depths', 'lanternless_catacombs')   # live tester run 2026-12-11: a level 1000 path's hunts (900-1200 after raise)
+
+SPAWN_LUA = r"""
+dofile("data/scripts/chaos/chaos_constants.lua")
+local cfg = dofile("data/scripts/chaos/wandering_paths_config.lua")
+dofile("data/scripts/chaos/wandering_paths_core.lua")
+local P = ChaosWanderingPathsCore
+local id, x, y, z, lo, hi, file = arg[1], tonumber(arg[2]), tonumber(arg[3]), tonumber(arg[4]), tonumber(arg[5]), tonumber(arg[6]), arg[7]
+local hunts = P.hunts(cfg, {places = {{id = id, name = id, level = {lo, hi}, arrival = {x = x, y = y, z = z}}}})
+local f = io.open(file, "rb")
+local text = f:read("*a")
+f:close()
+local c = P.spawnCounts(cfg, hunts, text)
+local kept = P.withSpawns(cfg, hunts, c)
+local w = {area = {radius = 8, floors = 0}}
+local win = P.spawnCounts(w, {{id = "win", level = 1, at = {x = x, y = y, z = z}}}, text, nil)
+print(c[id], #kept, win.win, cfg.minSpawns)
+"""
+
+
+@unittest.skipUnless(HAVE_LUA, 'needs luajit')
+class RealHuntSpawns(unittest.TestCase):
+    """O971: the hunts of the live run's path, compiled from the real plans: the arrival (the protection zone camp) has no spawn within the 8
+    tiles the v62 helper looked at, the area round it holds far more than minSpawns, so the core keeps the hunt and the bot must walk in"""
+
+    def test_real_plans(self):
+        import json
+        import subprocess
+        import tempfile
+        lua = os.environ.get('LUAJIT', 'luajit')
+        with tempfile.TemporaryDirectory() as out:
+            script = os.path.join(out, 'spawn.lua')
+            with open(script, 'w') as f:
+                f.write(SPAWN_LUA)
+            for pid in REAL_PLANS:
+                plan = os.path.join(SERVER, 'tools', 'areaplan', 'plans', pid + '.json')
+                subprocess.run([sys.executable, '-I', os.path.join(SERVER, 'tools', 'area_planner.py'), 'compile', plan, out],
+                               check=True, capture_output=True)
+                man = json.load(open(os.path.join(out, pid + '.json')))
+                lo, hi = json.load(open(plan))['level']
+                x, y, z = man['arrival']
+                got = subprocess.run([lua, script, pid, str(x), str(y), str(z), str(lo), str(hi), os.path.join(out, pid + '-spawn.xml')],
+                                     cwd=SERVER, check=True, capture_output=True, text=True).stdout.split()
+                area, kept, window, need = (int(v) for v in got)
+                self.assertGreaterEqual(area, 50, '%s: the area round the arrival holds the hunt\'s spawns' % pid)
+                self.assertGreaterEqual(area, need, pid)
+                self.assertEqual(kept, 1, '%s: the core keeps a hunt with spawns' % pid)
+                self.assertEqual(window, 0, '%s: no spawn within 8 tiles of the arrival on its floor (the camp): the cause of the live SKIP' % pid)
+
+
 if __name__ == '__main__':
     unittest.main()
