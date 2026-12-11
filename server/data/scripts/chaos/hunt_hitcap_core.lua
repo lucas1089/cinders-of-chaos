@@ -8,7 +8,8 @@
 --   masterPlayer    the attacker is the summon of a player (PvP side: never capped here)
 --   paced           the monster (or the monster that summoned it) is paced by pace.lua: a common hunt monster
 --   boss            the monster (or its master) is a boss
---   tier            its rank of monster_tiers.lua ("normal" without one)
+--   tier            its rank of monster_tiers.lua ("normal" without one): cfg.ranks take cfg.share, cfg.eliteRanks
+--                   cfg.eliteShare (O970), any other rank (nemesis, boss) nil
 
 ChaosHuntHitCap = ChaosHuntHitCap or {}
 local K = ChaosHuntHitCap
@@ -23,11 +24,15 @@ function K.share(cfg, f)
 	if not f.paced or f.boss then
 		return nil
 	end
-	local ranks = cfg.ranks or {}
-	if ranks[f.tier or "normal"] ~= true then
+	local tier = f.tier or "normal"
+	local share
+	if (cfg.ranks or {})[tier] == true then
+		share = tonumber(cfg.share)
+	elseif (cfg.eliteRanks or {})[tier] == true then
+		share = tonumber(cfg.eliteShare) -- O970: rare and legendary hunt monsters, a larger share than the common ranks
+	else
 		return nil
 	end
-	local share = tonumber(cfg.share)
 	if not share or share <= 0 then
 		return nil
 	end

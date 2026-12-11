@@ -14682,7 +14682,7 @@ class SpellUpgradesLive8d(unittest.TestCase):
 # ------------------------------------------------------------------------------------------------ the Wandering Paths (O964)
 class PathsGame(FakeIO):
     """a mocked server of the Wandering Paths: the window's requests (opcode 100) run the engine's rules (wandering_paths.lua X.offer, X.buy,
-    X.enter, X.leave, the tick's end) and `!tester paths` answers as helper v60 does. `bug` names one fault to put into the server"""
+    X.enter, X.leave, the tick's end) and `!tester paths` answers as helper v61 does. `bug` names one fault to put into the server"""
     CURVE = 1550000   # hunt_gold_config.lua hunting at level 1000
     CFG = {'minutes': 30, 'offerMinutes': 20, 'leaveSeconds': 20, 'round': 100, 'window': [0.85, 1.15], 'widenStep': 0.05, 'widenMax': 4,
            'minHuntLevel': 400, 'maxMods': 4, 'caps': {'q': 25, 'r': 60, 'e': 50}, 'limit': 1.5,
@@ -14695,6 +14695,7 @@ class PathsGame(FakeIO):
         self.store = {'active': 0, 'seed': 0, 'offerUntil': 0, 'level': 0, 'bits': 0, 'rerolls': 0, 'entered': 0, 'walked': 0}
         self.mons = []
         self.walked, self.helped, self.looted = [], [], 0
+        self.looks = 0   # `paths state` answers while a path runs
 
     def now(self):
         return 1000000 + int(self.t)
@@ -14783,6 +14784,8 @@ class PathsGame(FakeIO):
             self.store['walked'] += 1
             self.mons = [{'id': 500, 'name': 'ash ghoul', 'max': 1200, 'hp': 1.2, 'sid': 7}, {'id': 501, 'name': 'ash brute', 'max': 2800, 'hp': 1.68,
                          'sid': 7, 'elite': True}, {'id': 502, 'name': 'lost rat', 'max': 50}]
+            if self.bug == 'empty':
+                self.mons = []
             return {'action': 'hud', 'data': self.hud()}
         if action == 'leave':
             if self.session:
@@ -14797,6 +14800,8 @@ class PathsGame(FakeIO):
     def finish(self):
         self.session = None
         self.store['active'] = 0
+        if self.bug == 'no_reset':   # every monster of the path gone before the end is read
+            self.mons = [m for m in self.mons if not m.get('sid')]
         if self.bug != 'no_untag':
             for m in self.mons:
                 if m.get('sid'):
@@ -14813,7 +14818,12 @@ class PathsGame(FakeIO):
             self.session['kills'] = self.kills
             out['session'] = dict(self.session)
             out['inside'] = True
-            out['guide'] = {'mode': 'fight', 'goal': {'x': 2, 'y': 1, 'z': 7}}
+            out['guide'] = {'mode': 'fight', 'goal': {'x': 2, 'y': 1, 'z': 7}, 'area': 'pack'}
+            if self.bug == 'empty':
+                out['guide'] = {'mode': 'wait', 'area': 'spawn'}
+            if self.bug == 'drift' and self.looks in (2, 3):   # helper v61: out of the area, the way back to the arrival
+                out['inside'] = False
+                out['guide'] = {'mode': 'walk', 'goal': {'x': 9, 'y': 1, 'z': 7}, 'reach': [0, 1], 'area': 'entry'}
         else:
             out['inside'] = False
             out['guide'] = {'mode': 'wait'}
@@ -14826,8 +14836,13 @@ class PathsGame(FakeIO):
         if not self.on:
             return {'err': 'wandering paths off', 'on': False}
         if command == 'paths state':
-            st = self.state()
             if self.session:
+                self.looks += 1
+                if self.bug in ('dies', 'left') and self.looks == 3:   # the path ends with a death / the area left for leaveSeconds
+                    self.finish()
+                    self.up = self.bug != 'dies'
+            st = self.state()
+            if self.session and self.bug not in ('no_kills', 'empty'):
                 self.kills += 1   # the bot fights between two looks
                 self.money += 3000 if self.bug != 'rich' else 400000
                 if self.bug == 'rich':
@@ -14901,6 +14916,40 @@ class WanderingPaths(unittest.TestCase):
             r = self.go(PathsGame(bug=bug))
             self.assertEqual(r.status, TX.FAIL, bug)
             self.assertIn(word, r.detail, bug)
+
+    def test_no_pass_without_proof(self):
+        # live run 2026-12-11: "PASS ... 0 kill(s) in 102 s, 0 monster(s) of the path checked, 0 after its end"; it must not pass
+        r = self.go(PathsGame(bug='no_kills'))
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('no proof of the hunt: 0 kill(s) on the path', r.detail)
+        r = self.go(PathsGame(bug='no_reset'))
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('the reset unchecked', r.detail)
+        self.assertEqual(TX.paths_proof(4, 1, 1, 9, 60)[0], TX.FAIL, 'four kills are not enough')
+        self.assertEqual(TX.paths_proof(TX.PATHS_PROOF_KILLS, 0, 0, 9, 60)[0], TX.FAIL, 'no health read')
+        self.assertEqual(TX.paths_proof(TX.PATHS_PROOF_KILLS, 1, 1, 9, 60), (None, ''))
+        self.assertEqual(TX.paths_proof(0, 0, 0, 0, 60)[0], TX.SKIP, 'nothing in sight: SKIP with the reason')
+
+    def test_path_ended_in_the_hunt_fails(self):
+        io = PathsGame(bug='dies')
+        r = self.go(io)
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('the path ended during the hunt after 1 kill(s)', r.detail)
+        self.assertIn('the bot died on it', r.detail)
+        self.assertEqual(io.helped[-1], 'paths release', 'the purse is given back after a death too')
+        r = self.go(PathsGame(bug='left'))
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('the bot left its area', r.detail)
+
+    def test_walks_back_into_the_area(self):
+        r = self.go(PathsGame(bug='drift'))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('walked back into the path\'s area 2 time(s)', r.detail)
+
+    def test_empty_spawn_skips_with_the_reason(self):
+        r = self.go(PathsGame(bug='empty'))
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertIn('no monster of the path came in sight', r.detail)
 
     def test_skips(self):
         self.assertEqual(self.go(PathsGame(on=False)).detail, TX.PATHS_OFF)

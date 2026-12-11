@@ -28,6 +28,12 @@ local balance = dofile("data/scripts/chaos/onehit_balance_config.lua")
 ok(cfg.share <= balance.limit, "the cap holds the model's rule (" .. balance.limit .. ")")
 ok(cfg.ranks.normal and cfg.ranks.magic, "normal and magic ranks are covered")
 ok(not cfg.ranks.rare and not cfg.ranks.legendary and not cfg.ranks.nemesis and not cfg.ranks.boss, "no elite rank, no boss")
+-- O970: the elite ranks of a hunt monster at their own share, no rank in both lists, the Nemesis and the boss in neither
+ok(cfg.eliteRanks.rare and cfg.eliteRanks.legendary, "rare and legendary at the elite share")
+ok(not cfg.eliteRanks.nemesis and not cfg.eliteRanks.boss and not cfg.eliteRanks.normal and not cfg.eliteRanks.magic,
+	"the elite list holds the elite ranks only")
+eq(cfg.eliteShare, balance.limit, "the elite share is the model's rule (0.70)")
+ok(cfg.eliteShare > cfg.share, "an elite still hits harder than a common monster")
 
 -- ------------------------------------------------------------------ the pure rule
 local function facts(over)
@@ -40,8 +46,13 @@ end
 eq(K.share(cfg, facts()), 0.60, "a paced normal monster on a player: capped")
 eq(K.share(cfg, facts({tier = "magic"})), 0.60, "a magic one: capped")
 eq(K.share(cfg, facts({tier = nil})), 0.60, "no tier counts as normal")
-eq(K.share(cfg, facts({tier = "rare"})), nil, "rare (elite): not capped")
-eq(K.share(cfg, facts({tier = "legendary"})), nil, "legendary (elite): not capped")
+eq(K.share(cfg, facts({tier = "rare"})), 0.70, "rare (elite): the elite share (O970)")
+eq(K.share(cfg, facts({tier = "legendary"})), 0.70, "legendary (elite): the elite share (O970)")
+eq(K.share(cfg, facts({tier = "legendary", paced = false})), nil, "an unpaced legendary: not capped here")
+eq(K.share(cfg, facts({tier = "legendary", boss = true})), nil, "a legendary boss: not capped here")
+eq(K.share({enabled = true, share = 0.6, ranks = cfg.ranks}, facts({tier = "rare"})), nil, "no eliteRanks: the rule before O970")
+eq(K.share({enabled = true, share = 0.6, ranks = cfg.ranks, eliteRanks = cfg.eliteRanks}, facts({tier = "rare"})), nil,
+	"eliteRanks without eliteShare caps nothing")
 eq(K.share(cfg, facts({tier = "nemesis"})), nil, "the Nemesis: its own source")
 eq(K.share(cfg, facts({tier = "boss"})), nil, "the boss tier: not capped")
 eq(K.share(cfg, facts({boss = true})), nil, "a boss: not capped")
@@ -121,9 +132,9 @@ eq(S.shareOf(larva, victim), 0.60, "a paced Frost Larva on a player: 0.60")
 tiers[larva.id] = "magic"
 eq(S.shareOf(larva, victim), 0.60, "magic: 0.60")
 tiers[larva.id] = "rare"
-eq(S.shareOf(larva, victim), nil, "rare: no source caps it")
+eq(S.shareOf(larva, victim), 0.70, "rare: the elite share")
 tiers[larva.id] = "legendary"
-eq(S.shareOf(larva, victim), nil, "legendary: no source caps it")
+eq(S.shareOf(larva, victim), 0.70, "legendary: the elite share")
 tiers[larva.id] = nil
 
 local boss = creature("monster", {boss = true})

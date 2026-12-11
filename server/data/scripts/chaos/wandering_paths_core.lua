@@ -137,7 +137,25 @@ function P.validate(cfg)
 	if not (o.reroll and o.reroll.minutes and o.reroll.minutes > 0) then
 		out[#out + 1] = "reroll has no price"
 	end
+	local hc = cfg.hitCap
+	if type(hc) ~= "table" or (hc.enabled and not (type(hc.share) == "number" and hc.share > 0 and hc.share <= 1)) then
+		out[#out + 1] = "hitCap needs a share in (0, 1]"
+	end
 	return out
+end
+
+-- the hit cap of a path (a source of ChaosHitCap): the share that caps one hit of a monster tagged `tag` (X.mon: {sid, elite})
+-- on a character walking the path `victimSid`; nil when the monster is not that path's, the victim walks no path or the cap is off
+function P.capShare(cfg, tag, victimSid)
+	local hc = cfg and cfg.hitCap
+	if type(hc) ~= "table" or not hc.enabled or type(tag) ~= "table" or tag.sid == nil or victimSid == nil or tag.sid ~= victimSid then
+		return nil
+	end
+	local share = tonumber(hc.share)
+	if not share or share <= 0 then
+		return nil
+	end
+	return share
 end
 
 -- ===================================================================== modifiers

@@ -38313,12 +38313,41 @@ Computed, not measured in game; not seen live yet.
   1,509 on 1,407 lands as 844. The hunts of the survival model (670-1000) keep 100% of their average damage (`drift`, the
   cap never bites there), so the survival, pack, PvP, Descent and the other balance models do not move: every model's
   `--check` and `--today` stays green.
-- **Not in it.** The elite ranks stay uncapped (a legendary one takes over 100% of the frailest health for 88 monsters, a
-  rare one for 66): they glow and carry a label, the owner may want them in the cap later (`ranks`). Gear resistances and
-  life from gear are not counted, so the real share is lower for a geared character.
+- **Elite ranks (O970).** Live tester run 2026-12-11: a level 865-994 Mystic in the Sablemourn Ossuary ("Mange Hound,
+  Slagborer", 530-645) logged Slagborer Queen hits of 74-86% of its 4,470-4,710 health, Mange Hound and Ashmaw Bonecaller
+  hits of 60-69%. `tests/hunt_hitcap_elite_test.lua` makes the queen again from the real files (`slagborer_queen.xml` level
+  650, melee max 980; the engine bonus, `pace_config.lua` `damage` 0.525, the late boost +30%, the ranks and modifiers of
+  `monster_tiers.lua`): a normal queen's biggest melee roll reaches the player as 1,321, the readings are 2.0-3.0x that. Two
+  causes. (1) The elite ranks were outside the cap: a rare queen with Brutal (x1.4) and Berserker (x1.5 below half health)
+  hits 4,161 (88%), a legendary one with a Ruthless crit 7,074 (150%), and nothing cut them. (2) The tester helper's health
+  event (`TesterHelperHealth`) is registered at the login and the cap's second `capLast` a second later moves the cap
+  events behind it, so the helper logged every hit before the cap: a magic queen with the same two modifiers reads 3,606
+  (77%) and lands 2,826 (60%). Fix: `hunt_hitcap_config.lua` `eliteRanks = {rare, legendary}` take `eliteShare` 0.70, the
+  model's rule, so the rule holds for every hunt rank and an elite still hits harder than the 0.60 of a common one (two
+  elite hits kill, two common ones do not). The Nemesis keeps its own source (0.60), bosses and unpaced monsters stay out.
+  The helper now records what lands (`tester_helper_core.lua` `H.landed`: `ChaosHitCap.shareOf` and `H.pool` on the hit,
+  the event order no longer matters) and names the biggest hit before the cap in the death line (`biggestRaw`,
+  `biggestRawPct`) when the cap cut one; helper v62. The Elite Ice Dragon one-shot of the same run (10,311 on 8,092) was a
+  path monster of the Wandering Paths, capped since O964 by the "paths" source.
+- **Elite numbers.** At the legendary rank (x1.70, modifiers left out: the cap cuts what lands after them) 154 of 758
+  monsters take more than 70% of the frailest class's health in one hit before the cap, 80 more than 100% (rare: 121 and
+  54). With `eliteShare` 0.70: 0 over the rule. `onehit_model.py` runs the elite rank as its own check (`eliteLimit` 0.70 in
+  `onehit_balance_config.lua`); the rule before O970 fails it 154 times. The survival hunts' drift stays 1.0000 (common
+  ranks only), and survival, pack, guardian, boss, boss length and pinnacle `--check` and `--today` stay green.
+- **Not in it.** Gear resistances and life from gear are not counted, so the real share is lower for a geared character.
 - **Tests.** `python3 -I server/tools/onehit_model.py --check && python3 -I server/tools/onehit_model_test.py` (CI);
-  `tests/hunt_hitcap_test.lua` (the rule, the source next to rift and Nemesis, the login, the Frost Larva hit) runs in the
-  server loop. The tester's finding "death within one hit from full health" (`tester_core.py`) is unchanged.
+  `tests/hunt_hitcap_test.lua` (the rule, the source next to rift and Nemesis, the login, the Frost Larva hit, the elite
+  share) and `tests/hunt_hitcap_elite_test.lua` (the queen of the live run, before and after O970) run in the server loop;
+  `tests/tester_helper_test.lua` holds `H.landed` and the death line. The tester's finding "death within one hit from full
+  health" (`tester_core.py`) is unchanged.
+- **The health drop of the same run (O970).** After the first death the Mystic's maximum health fell from 8,092 at level
+  1000 to 5,115 at 994. Not a death penalty: nothing drops on death without a skull (gentle deaths) and the tree keeps its
+  nodes over a death (O190 debt). The console shows `[Chaos respec] waived 963,000 gold` right after the relog: the random
+  request behaviour (`tester_scenarios.py`, its "opcodes" step at 15:06, between the relog and the next death) is the one
+  bot path that pays a tree respec there: `resetPreset` on opcode 65 was in its list and empties the 241 nodes the gear-up
+  had placed, and the gear-up ran once, in the checks before the death. A bot bug, not a game bug: `gen_tester_scenarios.py`
+  `KEEP_SETUP` skips `resetPreset` and `refund` of `passivetree` from the random behaviour (the keystone scenario still
+  sends them itself; `tester_scenarios_test.py`).
 
 ## Ember Descent model (O664) (`tools/descent_model.py`, `tools/descent_numbers.lua`, `chaos/descent_balance_config.lua`; the factors in `descent_core.lua` `paceScale`, `descent.lua` `spawnOne`)
 Measured live in O663: room 1 of the Descent is 2 waves of 4 monsters at 0.60-0.85 of the party level. A level 592 Warrior took
@@ -45800,6 +45829,11 @@ Withering, Parched, Blighted Mending, the ground and storm hazards run as in a w
 The boons: Gilded Trail sends a Treasure Goblin at a kill count, Sealed Coffer a coffer with 8 minutes of the curve in coins and three magic guards, Echoing Spoils adds to the quantity.
 Rewards: quantity (`loot_config.lua` `rateMult`), rarity find (`loot.lua`), experience (an `onGainExperience` callback), capped at 25 / 60 / 50 %. The path's monsters go back to their health and speed when it ends.
 
+**Hit cap.** One hit of a path's monster (its elites and its summons too) on a member of that path takes at most `hitCap.share` (0.60) of the member's pool.
+A source "paths" of `ChaosHitCap` (`hitcap_core.lua`; the events of `rift.lua` `RF.capLast`, called again when a member enters), core `P.capShare`.
+The hunt cap ("One hit of a hunt monster (O831)") leaves the elite ranks and unpaced monsters out, and a path multiplies the hits.
+Live tester run of 2026-12-11: a level 1000 Mystic with 8,092 health died to one hit of 10,311 (127 %) of a path's Elite Ice Dragon, and the path ended with it.
+
 **Balance.** `python3 -I server/tools/wandering_paths_model.py --check` (numbers from `tools/wandering_paths_numbers.lua`):
 gold an hour at levels 400 / 1000 / 1500 / 2000 / 2500 at most 1.5 x the curve (the plain roll, each option, every option in a party of 5),
 each dearer option buys more risk (hunt level, monster health and damage, the modifiers' own reward fields) and more gold, no option gives back its price in gold over a path.
@@ -45812,14 +45846,17 @@ Tests: `tests/wandering_paths_test.lua` (server loop), `game_wanderingpaths/wand
 Off, the guide is not placed and every request answers "The paths are closed for now."; `tests/wandering_paths_test.lua` holds it, then turns it on for the rest.
 Only the live tester run switches it on, in its server copy: `tools/ci/live_switches.py` key `wanderingpaths` ("Live tester run in CI").
 
-**The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v60) plays it end to end:
+**The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v61) plays it end to end:
 the walk to the Pathwarden, the offer (band, tier, 1-3 modifiers, every option priced as `P.price`), each gold option bought once (the gold taken equals the price,
 its bit set, 5 rerolls at x1.5, the sixth refused), a buy refused with the purse parked (`paths hold` / `release`), the path entered (30 minutes, Waning cut, walked + 1),
 buy, enter and offer refused while it runs, PATHS_HUNT seconds of hunting, the path's monsters at the health factor (`paths mon`: elites by Dread), the path ended
 by `paths expire path`, the monsters back to their health, the gold an hour within `gold_faucets_balance_config.lua` `limit` x the curve (the coffer taken out),
 a second offer with a new seed, a lapsed offer (`paths expire offer`) not sold, a second path left (`end` why "left").
-Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60; the last four only in closed test mode).
-Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, the skips), `tests/tester_helper_test.lua`.
+Proof: a PASS needs PATHS_PROOF_KILLS (5) kills on the path, one of its monsters read with the health factor and read again after the end.
+A path that ends during the hunt (the bot died, or left the area) is a FAIL; SKIP only when no monster of the path came in sight.
+Helper v61: out of the area with the path running, the guide and `paths path` lead back to its arrival; the hunt targets only monsters inside the area.
+Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61; the last four only in closed test mode).
+Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, an empty spawn skips, the skips), `tests/tester_helper_test.lua`.
 The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.
 
 ## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)

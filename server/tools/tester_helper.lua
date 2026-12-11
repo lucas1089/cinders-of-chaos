@@ -117,7 +117,8 @@
 --   * "!tester paths [state | path | mon | expire offer | expire path | hold | release]" (O964, v60): the Wandering Paths as the closed check
 --     wandering_paths reads them (offer storages, gold, prices' config numbers, the running path, the monsters' health multiplier, the guide and
 --     the path to the nearest monster of the path); `expire`, `hold`, `release` are TEST ONLY and closed test mode only; "wandering paths off"
---     while wandering_paths_config.lua enabled = false
+--     while wandering_paths_config.lua enabled = false; v61: the running path names its arrival (`entry`) and box, and out of the area the
+--     guide and `paths path` lead back to the arrival (the server ends the path for a member out of it for leaveSeconds)
 --   * v54 (O823): `mount give` writes no storage key of the engine's reserved range (the current mount, 10002011: the engine refused
 --     it with a log line each time); it tames the mount and names its client id (`look`) for the bot's outfit packet
 --   * once a minute it counts the testers in game; the server console gets "[tester-helper] testers online: N" when
@@ -149,7 +150,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 60
+HELPER_VERSION = 62
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -5316,12 +5317,22 @@ logout:register()
 local health = CreatureEvent("TesterHelperHealth")
 function health.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	if primaryType ~= COMBAT_HEALING and eligible(creature) then
-		local dmg = H.damageOf(primaryDamage, primaryType, secondaryDamage, secondaryType)
+		local raw = H.damageOf(primaryDamage, primaryType, secondaryDamage, secondaryType)
+		-- O970: this event runs before the hit cap events (RF.capLast moves them last): record what lands after the cap
+		local okCap, share, pool = pcall(function()
+			if not (attacker and ChaosHitCap and ChaosHitCapCore) then
+				return nil
+			end
+			local shield = creature.hasCondition ~= nil and CONDITION_MANASHIELD ~= nil and creature:hasCondition(CONDITION_MANASHIELD)
+			return ChaosHitCap.shareOf(attacker, creature), ChaosHitCapCore.pool(creature:getMaxHealth(),
+				creature.getMaxMana and creature:getMaxMana() or 0, shield == true)
+		end)
+		local dmg = okCap and H.landed(raw, share, pool) or raw
 		local hit = {kind = "taken", damage = dmg, health = creature:getHealth(), maxHealth = creature:getMaxHealth(),
-			level = creature:getLevel()}
+			level = creature:getLevel(), raw = raw > dmg and raw or nil}
 		local id = creature:getId()
 		T.hits[id] = T.hits[id] or {}
-		H.pushHit(T.hits[id], os.time(), {damage = dmg, by = attacker and attacker:getName() or "?"})
+		H.pushHit(T.hits[id], os.time(), {damage = dmg, raw = raw, by = attacker and attacker:getName() or "?"})
 		local rule = H.hitAnomaly(hit)
 		if rule then
 			hit.who = creature:getName()
@@ -7092,7 +7103,8 @@ local function pathsProbe(X, cfg, P, player)
 			kills = s.kills, members = P.memberCount(s), hunt = s.path.hunt and s.path.hunt.name or "", huntLevel = s.path.hunt and s.path.hunt.level,
 			mods = #s.path.mods, health = s.fx.health, boss = s.fx.boss or 1, speed = s.fx.speed or 0, bonus = {q = s.bonus.quantity,
 			r = s.bonus.rarity, e = s.bonus.experience}, expMult = okX and xm or nil, inArea = inside, coffer = s.fx.coffer and true or false,
-			cofferAt = s.cofferAt, cofferGold = P.cofferGold(cfg, PATHS_HUNT, s.path.level)}
+			cofferAt = s.cofferAt, cofferGold = P.cofferGold(cfg, PATHS_HUNT, s.path.level),
+			entry = s.path.hunt and s.path.hunt.at and posOf(s.path.hunt.at) or nil, box = s.area}
 	end
 	out.inside = inside
 	local near
@@ -7109,7 +7121,7 @@ local function pathsProbe(X, cfg, P, player)
 			end
 		end
 	end
-	out.guide = H.pathsGuide({inside = inside, pos = posOf(here), monster = near})
+	out.guide = H.pathsGuide({inside = inside, pos = posOf(here), monster = near, entry = (s and not inside) and out.session.entry or nil})
 	return out
 end
 
@@ -7187,7 +7199,7 @@ function commands.paths(player, arg)
 	local probe = pathsProbe(X, cfg, P, player)
 	if want.what == "path" then
 		local got, why
-		if probe.inside then
+		if probe.session then -- v61: out of the area the way back to the arrival
 			got, why = goalPath(player, probe)
 		else
 			why = "not on a path"

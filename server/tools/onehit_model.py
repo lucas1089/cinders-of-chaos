@@ -25,10 +25,15 @@ direct attack) as it lands on a character of that level:
   pool  = the maximum health. The mana shield lines are not given their mana: a character without the shield up is the case
           that dies (and the cap's pool counts the mana only while the shield is up, hitcap_core.lua H.pool).
   share = the layered hit / pool; the frailest class is the class with the largest share, the median the median over the 21.
-With the hunt cap on (hunt_hitcap_config.lua, a source of ChaosHitCap), the landed hit is at most cap.share x pool.
+With the hunt cap on (hunt_hitcap_config.lua, a source of ChaosHitCap), the landed hit is at most cap.share x pool for a rank of
+`ranks`, cap.eliteShare x pool for a rank of `eliteRanks` (O970), uncapped for any other rank (cap_share).
+
+The elite run (O970): the same chain at the strongest rank of `eliteRanks` (legendary, x1.70), held to `eliteLimit`. A rank's
+modifiers (Brutal x1.4, Berserker x1.5, a Ruthless crit x1.5) are left out of the roll: the cap cuts what lands after them, so a
+capped rank stays at its share whatever they add (live tester run 2026-12-11: rare and legendary Slagborer Queens, uncapped then).
 
 --check (CI): no common hunt monster's biggest hit takes more than `limit` of the frailest class's pool at the low end of
-its hunt (onehit_balance_config.lua), with the cap as configured. --nocap prints and checks without it. --all lists every
+its hunt (onehit_balance_config.lua), with the cap as configured, and none of the strongest elite rank more than `eliteLimit`. --nocap prints and checks without it. --all lists every
 monster, not only the ones over `report`.
 """
 import csv, os, re, statistics, sys
@@ -152,7 +157,26 @@ def shares(rows, hits, defc, cap):
     return out
 
 
-def compute(nocap=False, cap_override=None, rank=None):
+def cap_share(cap, rank):
+    """the share of the pool one hit of this rank may take under the hunt cap config `cap`, or None (hunt_hitcap_core.lua K.share)"""
+    if not cap.get('enabled'):
+        return None
+    if (cap.get('ranks') or {}).get(rank) is True:
+        share = cap.get('share')
+    elif (cap.get('eliteRanks') or {}).get(rank) is True:
+        share = cap.get('eliteShare')
+    else:
+        return None
+    return float(share) if share and float(share) > 0 else None
+
+
+def elite_rank(nums):
+    """the strongest rank of the elite list (by its damage factor), the one the elite run models"""
+    elite = [k for k, v in (nums['cap'].get('eliteRanks') or {}).items() if v is True and k in nums['ranks']]
+    return max(elite or ['legendary'], key=lambda k: nums['ranks'].get(k, 0))
+
+
+def compute(nocap=False, cap_override=None, rank=None, elite=False):
     hits, lows = hit_rows(), hunt_lows()
     mons = []
     for nm, plv in pool_hunt():
@@ -166,7 +190,10 @@ def compute(nocap=False, cap_override=None, rank=None):
     bal = nums['balance']
     cap = dict(nums['cap'])
     cap.update(cap_override or {})
-    cap_share = None if nocap or not cap.get('enabled') else float(cap['share'])
+    if elite:
+        rank = elite_rank(dict(nums, cap=cap))
+    rank = rank or bal['rank']
+    share = None if nocap else cap_share(cap, rank)
     sbal = dict(d['balance'])
     gear, varm = S.gear_curves(), S.vocation_armour()
     cache = {}
@@ -176,14 +203,15 @@ def compute(nocap=False, cap_override=None, rank=None):
         if lv not in cache:
             cache[lv] = class_rows(d, sbal, lv, gear, varm)
         h = {k: at_player(row, k, nums, d, rank) for k in ('melee', 'elem')}
-        sh = shares(cache[lv], h, nums['defence'], cap_share)
+        sh = shares(cache[lv], h, nums['defence'], share)
         frail = max(sh, key=lambda c: (sh[c][3], sh[c][0]))
         med = statistics.median(v[0] for v in sh.values())
         out.append({'name': nm, 'pool': plv, 'low': lv, 'named': named, 'mlevel': row['mlevel'], 'raw': row,
                     'hit': h, 'frail': frail, 'share': sh[frail][0], 'landed': sh[frail][1], 'health': sh[frail][2],
                     'median': med, 'before': sh[frail][3]})
     out.sort(key=lambda r: (-r['before'], r['name']))
-    return {'rows': out, 'balance': bal, 'cap': cap_share, 'rank': rank or bal['rank']}
+    limit = bal['eliteLimit'] if elite else bal['limit']
+    return {'rows': out, 'balance': bal, 'cap': share, 'rank': rank, 'limit': limit, 'elite': elite}
 
 
 def drift(cap_share=None):
@@ -230,14 +258,15 @@ def drift(cap_share=None):
 
 
 def check(res):
-    lim = res['balance']['limit']
-    return ['%s (pool level %d, hunt from level %d): one hit takes %.0f%% of a %s\'s %d health, over %.0f%%' % (
-        r['name'], r['pool'], r['low'], 100 * r['share'], S.name(r['frail']), r['health'], 100 * lim)
+    lim = res.get('limit', res['balance']['limit'])
+    what = ' (%s rank)' % res['rank'] if res.get('elite') else ''
+    return ['%s%s (pool level %d, hunt from level %d): one hit takes %.0f%% of a %s\'s %d health, over %.0f%%' % (
+        r['name'], what, r['pool'], r['low'], 100 * r['share'], S.name(r['frail']), r['health'], 100 * lim)
         for r in res['rows'] if r['share'] > lim + 1e-9]
 
 
 def report(res, show_all=False):
-    bal = res['balance']
+    bal = dict(res['balance'], limit=res.get('limit', res['balance']['limit']))
     rows = res['rows']
     print('# one hit of a common hunt monster (%s rank) at the low end of its hunt; cap: %s' % (
         res['rank'], 'off' if res['cap'] is None else '%.0f%% of the pool' % (100 * res['cap'])))
@@ -262,16 +291,19 @@ def main(argv):
         print(SU.banner())
     res = compute(nocap='--nocap' in argv)
     report(res, '--all' in argv)
+    elite = compute(nocap='--nocap' in argv, elite=True)
+    print('elite ranks (O970): a %s one takes over 100%% of the frailest pool for %d monsters before the cap, at most %.0f%% '
+          'with the cap %s, %d over the %.0f%% rule' % (
+              elite['rank'], sum(1 for r in elite['rows'] if r['before'] > 1.0),
+              100 * max(r['share'] for r in elite['rows']), 'off' if elite['cap'] is None else '%.0f%%' % (100 * elite['cap']),
+              len(check(elite)), 100 * elite['limit']))
     if res['cap'] is not None:
-        elite = compute(nocap=True, rank='legendary')
-        print('elite ranks (not capped): a legendary one takes over 100%% of the frailest pool for %d monsters' % sum(
-            1 for r in elite['rows'] if r['share'] > 1.0))
         print('# the cap against the hunts of survival_model.py (share of the average damage left; 1.00 = no drift)')
         for hl, x in sorted(drift(res['cap']).items()):
             print('  hunt %4d (%d monsters): median class %.4f, lowest %s %.4f' % (hl, x['monsters'], x['median'],
                                                                                    S.name(x['worst']), x['worstKept']))
     if '--check' in argv:
-        errors = check(res)
+        errors = check(res) + check(elite)
         for e in errors:
             print('FAIL ' + e)
         print('one hit check: %s' % ('%d failure(s)' % len(errors) if errors else 'ok'))

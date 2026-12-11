@@ -3887,7 +3887,7 @@ async def solo_play(io, r, trace, c):
             elapsed += RAID_LOOK
             continue
         misses = 0
-        if not s.get('inside'):
+        if not (c['inside'](s) if c.get('inside') else s.get('inside')):
             trace['died'] = not c['made'](trace) and elapsed < c['budget']
             break
         for p in c['problems'](s, trace):
@@ -11933,7 +11933,7 @@ async def check_closed_spell_use(io, name, cls, level):
 
 # ------------------------------------------------------------------------------------------------ the Wandering Paths (O964)
 # wandering_paths (closed mode): the Sendas Errantes played end to end as a person plays them, on foot to the Pathwarden and through its own
-# window (opcode 100: offer, buy, enter, leave), the rest read through `!tester paths` (helper v60). The offer (level band, tier, modifiers,
+# window (opcode 100: offer, buy, enter, leave), the rest read through `!tester paths` (helper v60, v61). The offer (level band, tier, modifiers,
 # the listed prices against the config's minutes of the curve), each gold option bought once (raise, add a modifier, harder: the gold taken is
 # the price the config gives), five rerolls (each x1.5 of the one before) and the sixth refused, the "not enough gold" refusal (the bot's gold
 # parked by `paths hold`), the path entered (its length the config's 30 minutes, Waning aside; the active storage), the refusals while it runs,
@@ -11943,6 +11943,10 @@ async def check_closed_spell_use(io, name, cls, level):
 # (`paths expire offer`: an expired offer is never sold, a new one is rolled) and a second path left by the window's Leave. While
 # wandering_paths_config.lua enabled = false (the shipped state) every answer is "wandering paths off" and the check says SKIP with it; the
 # live tester run switches it on in its server copy (tools/ci/live_switches.py `wanderingpaths`).
+# Proof (live run 2026-12-11 passed on 0 kills: the bot died to one hit of a path elite and the path ended with it): a PASS needs
+# PATHS_PROOF_KILLS kills on the path, one of its monsters read with the path's health multiplier and read again after the end; a path that
+# ends during the hunt (a death, the area left) is a FAIL; SKIP only when no monster of the path came in sight. Helper v61: out of the area
+# the guide leads back to the path's arrival, the hunt only targets monsters inside the area.
 PATHS_OFF = 'wandering paths off'
 PATHS_NPC = 'Pathwarden'
 PATHS_OPTS = ('raise', 'addmod', 'harder')
@@ -11951,6 +11955,9 @@ PATHS_KILLS = 8          # kills that end the hunt sooner
 PATHS_END_WAIT = 10.0    # seconds for the path to end after `paths expire path` (the tick is 1 s)
 PATHS_GOLD_MIN_S = 120   # seconds of hunting under which the gold an hour is only reported, not judged (one coin pile is most of a minute)
 PATHS_LEFT_TOL = 5       # seconds the HUD's time left may lag the session's end
+PATHS_PROOF_KILLS = 5    # kills on the path a PASS needs (live run 2026-12-11 passed on 0 kills: the bot had died at once)
+PATHS_MON_WAIT = 20.0    # seconds the check looks for a monster of the path round the bot (its health multiplier read) before it gives up
+PATHS_MON_LOOK = 2.0
 
 
 def paths_price(curve, minutes, step, grow=1.0, n=0):
@@ -12149,6 +12156,41 @@ async def paths_ask(io, action, data=None):
     return r.get('action'), r.get('data') if isinstance(r.get('data'), dict) else {}
 
 
+async def paths_sample(io, sid, rows=None, limit=PATHS_MON_WAIT):
+    """the `paths mon` rows round the bot by monster id (rows: the ones already read), read until one carries the path `sid` or `limit`
+    seconds passed; -> (rows by id, the last answer's list)"""
+    rows = dict(rows or {})
+    last, waited = [], 0.0
+    while io.alive():
+        mon = await io.helper('paths mon', 'paths', ANSWER)
+        last = (mon or {}).get('mon') or [] if isinstance(mon, dict) else []
+        for r in last:
+            if isinstance(r, dict) and r.get('id') is not None and (r.get('sid') is not None or r.get('id') not in rows):
+                rows[r.get('id')] = r
+        if any(r.get('sid') == sid for r in rows.values()) or waited >= limit or not (isinstance(mon, dict) and mon.get('session')):
+            break
+        await io.sleep(PATHS_MON_LOOK)
+        waited += PATHS_MON_LOOK
+    return rows, last
+
+
+def paths_proof(kills, tagged, seen, saw, seconds):
+    """the proof a PASS needs: (status or None, the reason). At least PATHS_PROOF_KILLS kills on the path, one of its monsters read with the
+    path's health multiplier and one read again after its end; SKIP only when no monster of the path came in sight in the whole hunt"""
+    if not kills and not tagged and not saw:
+        return SKIP, 'no monster of the path came in sight in %d s (the hunt\'s spawn was empty)' % seconds
+    missing = []
+    if kills < PATHS_PROOF_KILLS:
+        missing.append('%d kill(s) on the path in %d s (%d needed)' % (kills, seconds, PATHS_PROOF_KILLS))
+    if tagged < 1:
+        missing.append('no monster of the path read with its health multiplier')
+    elif seen < 1:
+        missing.append('no monster of the path read again after its end (the reset unchecked)')
+    if missing:
+        return FAIL, 'no proof of the hunt: ' + '; '.join(missing)
+    return None, ''
+
+
 async def paths_wait_end(io, limit=PATHS_END_WAIT):
     """the state once no path runs, or the last one after `limit` seconds"""
     st, waited = None, 0.0
@@ -12288,23 +12330,35 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
              'kills': 0, 'mon': []}
     t0 = io_clock(io)
 
+    def inside(s):
+        # helper v61: out of the area with the path still running the guide leads back to its arrival (leaveSeconds before the server
+        # ends the path for the bot); the loop walks back instead of giving the hunt up
+        return bool(s.get('inside')) or bool(s.get('session') and (s.get('guide') or {}).get('area') == 'entry')
+
     def problems(s, tr):
         tr['kills'] = int(((s or {}).get('session') or {}).get('kills') or tr['kills'])
+        g = (s or {}).get('guide') or {}
+        if g.get('area') == 'entry':
+            tr['drifts'] = tr.get('drifts', 0) + 1
+        elif g.get('mode') in ('fight', 'walk') and g.get('area') == 'pack':
+            tr['saw'] = tr.get('saw', 0) + 1
         return []
 
-    c = {'system': 'paths', 'budget': PATHS_HUNT, 'done': lambda tr: tr['kills'] >= PATHS_KILLS, 'problems': problems,
+    c = {'system': 'paths', 'budget': PATHS_HUNT, 'done': lambda tr: tr['kills'] >= PATHS_KILLS, 'problems': problems, 'inside': inside,
          'mark': lambda s: ((s or {}).get('session') or {}).get('kills'), 'made': lambda tr: tr['kills'] > 0}
     await solo_play(io, r, trace, c)
-    mon = await io.helper('paths mon', 'paths', ANSWER)
-    during = (mon or {}).get('mon') or [] if isinstance(mon, dict) else []
+    trace['died'] = not io.alive()
+    seen_rows, _ = await paths_sample(io, session.get('id'))
+    during = list(seen_rows.values())
     st_hunt = await paths_state(io)
     seconds = max(int(io_clock(io) - t0), int(trace.get('secs') or 0))
-    if not isinstance(st_hunt, dict) or not st_hunt.get('session'):
-        notes.append('the path ended during the hunt (%s)' % ('the bot died' if trace.get('died') else 'left its area'))
+    if trace.get('drifts'):
+        notes.append('walked back into the path\'s area %d time(s)' % trace['drifts'])
+    if trace['died'] or not isinstance(st_hunt, dict) or not st_hunt.get('session'):
+        why = 'the bot died on it' if trace['died'] else 'the bot left its area (%d look(s) out of it)' % trace.get('drifts', 0)
+        faults.append('the path ended during the hunt after %d kill(s) in %d s: %s; no proof of the hunt' % (trace['kills'], seconds, why))
         return paths_result(key, name, cls, faults, notes, fb, bought, prices, trace)
     session = st_hunt['session']
-    if trace['kills'] <= 0:
-        notes.append('no kill on the path in %d s' % seconds)
     # the end at its time: the 30 minutes not waited out
     await io.helper('paths expire path', 'paths', ANSWER)
     fb.append('paths expire path (TEST ONLY: the 30 minutes not waited out)')
@@ -12318,6 +12372,11 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
     hf, tagged, seen = paths_health_problems(during, later, session)
     faults += hf
     trace['tagged'], trace['seen'] = tagged, seen
+    proof, why = paths_proof(trace['kills'], tagged, seen, trace.get('saw', 0), seconds)
+    if proof == SKIP and not faults:
+        return Result(key, name, cls, SKIP, why + ' | ' + paths_head(bought, prices, trace), fb)
+    if proof is not None:
+        faults.append(why)
     rf, rn = paths_reward_problems(st_in, st_hunt, st_end, seconds)
     faults += rf
     notes += rn
@@ -12364,11 +12423,16 @@ def io_clock(io):
     return float(t) if isinstance(t, (int, float)) else time.monotonic()
 
 
-def paths_result(key, name, cls, faults, notes, fb, bought, prices, trace):
+def paths_head(bought, prices, trace):
     head = 'bought %s, %d reroll(s)%s' % ('/'.join(bought) or 'nothing', len(prices), (' at %s' % '/'.join(str(p) for p in prices)) if prices else '')
     if trace is not None:
         head += '; %d kill(s) in %d s, %s monster(s) of the path checked, %s after its end' % (
             trace.get('kills', 0), trace.get('secs', 0), trace.get('tagged', 0), trace.get('seen', 0))
+    return head
+
+
+def paths_result(key, name, cls, faults, notes, fb, bought, prices, trace):
+    head = paths_head(bought, prices, trace)
     if faults:
         return Result(key, name, cls, FAIL, '; '.join(faults[:6]) + ' | ' + head, fb)
     return Result(key, name, cls, PASS, head + ('; ' + '; '.join(notes[:4]) if notes else ''), fb)
