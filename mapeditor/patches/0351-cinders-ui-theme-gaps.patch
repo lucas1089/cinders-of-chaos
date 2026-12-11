@@ -1,0 +1,607 @@
+diff --git a/cmake/QmlFiles.cmake b/cmake/QmlFiles.cmake
+index 967dcbd..47f1aaa 100644
+--- a/cmake/QmlFiles.cmake
++++ b/cmake/QmlFiles.cmake
+@@ -174,4 +174,5 @@ set(DME_QML_FILES
+     editor/qml/dialogs/WaypointsDialog.qml
+     editor/qml/dialogs/WeatherDialog.qml
++    editor/qml/style/CindersStockStyle.qml
+     editor/qml/style/DmeButton.qml
+     editor/qml/style/DmeCheckBox.qml
+@@ -185,4 +186,5 @@ set(DME_QML_FILES
+     editor/qml/style/DmeMenuItem.qml
+     editor/qml/style/DmePanel.qml
++    editor/qml/style/DmeProgressBar.qml
+     editor/qml/style/DmeScrollBar.qml
+     editor/qml/style/DmeSeparator.qml
+diff --git a/editor/qml/EditorScene.qml b/editor/qml/EditorScene.qml
+index f8fb2ae..2a05b52 100644
+--- a/editor/qml/EditorScene.qml
++++ b/editor/qml/EditorScene.qml
+@@ -2921,4 +2921,6 @@ DmeWindow {
+         onLoadFailed: message => app.showToast(message)
+     }
++    // Cinders of Chaos (0351): the shared stock tooltip in Cinders UI colours
++    CindersStockStyle {}
+     ColorHighlight { targetItem: titleBar; colorKeys: ["titleBar", "background", "text", "buttonText"] }
+     ColorHighlight { targetItem: fluentStatusBar; colorKeys: ["cell", "separator", "muted", "placeholder", "accent"] }
+diff --git a/editor/qml/components/MapWorkspace.qml b/editor/qml/components/MapWorkspace.qml
+index 78f8760..b56095c 100644
+--- a/editor/qml/components/MapWorkspace.qml
++++ b/editor/qml/components/MapWorkspace.qml
+@@ -1425,4 +1425,7 @@ Item {
+                 verticalCenter: parent.verticalCenter
+             }
++            // Cinders of Chaos (0351): a long hover text ends before Floor and Zoom instead of running under them
++            width: Math.max(0, floorZoomStatus.x - 12 - 16)
++            clip: true
+             spacing: 10
+ 
+@@ -1452,6 +1455,11 @@ Item {
+         Row {
+             id: floorZoomStatus
+-            visible: githubStatus.width >= 680
+-            anchors.centerIn: parent
++            // Cinders of Chaos (Wine test of 0350): centred, but never under the work timer at the right; with a dock
++            // open (Notes) "100%" ran into "Work timer". It moves left of the timer, and hides when there is no room
++            readonly property real centredX: (githubStatus.width - width) / 2
++            readonly property real rightLimit: statusRight.x - width - 16
++            visible: githubStatus.width >= 680 && rightLimit >= 16
++            x: Math.round(Math.min(centredX, rightLimit))
++            anchors.verticalCenter: parent.verticalCenter
+             spacing: 14
+ 
+@@ -1526,4 +1534,5 @@ Item {
+ 
+         Row {
++            id: statusRight
+             anchors {
+                 right: parent.right
+diff --git a/editor/qml/components/QuickPaletteBar.qml b/editor/qml/components/QuickPaletteBar.qml
+index 3717f06..36fd656 100644
+--- a/editor/qml/components/QuickPaletteBar.qml
++++ b/editor/qml/components/QuickPaletteBar.qml
+@@ -168,8 +168,10 @@ Column {
+     visible: recentIds.length > 0 || app.customPaletteNames.length > 0 || usageAvailable || stampsAvailable || pins.length > 0
+ 
+-    Row {
++    Item {
++        // Cinders of Chaos (0351): the label left, the button at the dock's right edge (as the Recent row below)
+         objectName: "quickPinsHeader"
+         width: root.width
+-        spacing: 4
++        height: 20
++        clip: true
+         visible: root.pins.length > 0
+         Text {
+@@ -178,11 +180,16 @@ Column {
+             font.pixelSize: 11
+             font.bold: true
++            anchors.left: parent.left
+             anchors.verticalCenter: parent.verticalCenter
++            width: Math.max(0, parent.width - pinsClear.width - 4)
++            elide: Text.ElideRight
+         }
+-        Item { width: Math.max(0, root.width - 140); height: 1 }
+         DmeButton {
++            id: pinsClear
+             objectName: "quickPinsClear"
+             text: root.pinsAvailable ? root.mapCtrl.cindersLayoutTexts().clearPins : "Clear pinned"
+             height: 20
++            anchors.right: parent.right
++            anchors.verticalCenter: parent.verticalCenter
+             onClicked: root.mapCtrl.cindersPinsClear()
+         }
+@@ -246,7 +253,11 @@ Column {
+     }
+ 
+-    Row {
++    // Cinders of Chaos (Wine test of 0350): the label left, the buttons at the right edge of the dock. The spacer of
++    // before assumed 140 px of buttons, so "Clear" ran out of the dock over the map; now the label elides and "Save as
++    // group" hides when the dock is too narrow for both buttons, and nothing is drawn past the dock's edge
++    Item {
+         width: root.width
+-        spacing: 4
++        height: 20
++        clip: true
+         visible: root.recentIds.length > 0
+         Text {
+@@ -255,18 +266,28 @@ Column {
+             font.pixelSize: 11
+             font.bold: true
++            anchors.left: parent.left
+             anchors.verticalCenter: parent.verticalCenter
++            width: Math.max(0, parent.width - recentButtons.width - 4)
++            elide: Text.ElideRight
+         }
+-        Item { width: Math.max(0, root.width - 140); height: 1 }
+-        DmeButton {
+-            objectName: "quickRecentSave"
+-            text: "Save as group"
+-            height: 20
+-            onClicked: root.saveRecentRequested(root.recentIds.slice())
+-        }
+-        DmeButton {
+-            objectName: "quickRecentClear"
+-            text: "Clear"
+-            height: 20
+-            onClicked: root.app.clearRecentBrushes()
++        Row {
++            id: recentButtons
++            anchors.right: parent.right
++            anchors.verticalCenter: parent.verticalCenter
++            spacing: 4
++            DmeButton {
++                objectName: "quickRecentSave"
++                text: "Save as group"
++                height: 20
++                visible: root.width >= implicitWidth + recentClear.implicitWidth + 52
++                onClicked: root.saveRecentRequested(root.recentIds.slice())
++            }
++            DmeButton {
++                id: recentClear
++                objectName: "quickRecentClear"
++                text: "Clear"
++                height: 20
++                onClicked: root.app.clearRecentBrushes()
++            }
+         }
+     }
+diff --git a/editor/qml/controllers/MapViewSettings.qml b/editor/qml/controllers/MapViewSettings.qml
+index 56740e1..30c28b8 100644
+--- a/editor/qml/controllers/MapViewSettings.qml
++++ b/editor/qml/controllers/MapViewSettings.qml
+@@ -1,3 +1,5 @@
+ import QtQuick
++import Tibia 1.0
++import "../themes/cinders/CindersTheme.js" as CindersTheme
+ 
+ Item {
+@@ -20,9 +22,31 @@ Item {
+     ]
+ 
++    // Cinders of Chaos (Wine test of 0350): in Cinders UI the selection colour still at its default blue shows as the
++    // ember accent; the saved value stays the default, so the other styles keep their blue. A colour the user picked
++    // is kept in every style.
++    readonly property color defaultSelectionColor: "#4a9ec7"
++    readonly property bool cindersUi: Backend.uiTheme.style === "cinders"
++    function shown(name, value) {
++        return name === "selectionColor" ? CindersTheme.accentIfDefault(value, defaultSelectionColor) : value;
++    }
++    function stored(name, value) {
++        if (name === "selectionColor" && CindersTheme.on() && Qt.colorEqual(value, CindersTheme.c("accent"))
++                && Qt.colorEqual(settings.selectionColor, defaultSelectionColor))
++            return settings.selectionColor;
++        return value;
++    }
++    onCindersUiChanged: {
++        if (!initialized)
++            return;
++        if (!Qt.colorEqual(settings.selectionColor, defaultSelectionColor))
++            return;
++        mapView.selectionColor = shown("selectionColor", settings.selectionColor);
++    }
++
+     Component.onCompleted: {
+         // Several properties share a notify signal. Ignore changes during
+         // restoration so the remaining saved values cannot be overwritten.
+         for (const name of preferenceNames)
+-            mapView[name] = settings[name];
++            mapView[name] = shown(name, settings[name]);
+         initialized = true;
+     }
+@@ -32,5 +56,5 @@ Item {
+             return;
+         for (const name of preferenceNames)
+-            settings[name] = mapView[name];
++            settings[name] = stored(name, mapView[name]);
+     }
+ 
+diff --git a/editor/qml/dialogs/CindersGenHereDialog.qml b/editor/qml/dialogs/CindersGenHereDialog.qml
+index 598a75f..88de551 100644
+--- a/editor/qml/dialogs/CindersGenHereDialog.qml
++++ b/editor/qml/dialogs/CindersGenHereDialog.qml
+@@ -328,5 +328,5 @@ DmeDialog {
+             }
+         }
+-        ProgressBar {
++        DmeProgressBar {
+             width: 510
+             visible: dialog.poll.running === true
+diff --git a/editor/qml/dialogs/CindersNewWorldDialog.qml b/editor/qml/dialogs/CindersNewWorldDialog.qml
+index 12a579a..48bb548 100644
+--- a/editor/qml/dialogs/CindersNewWorldDialog.qml
++++ b/editor/qml/dialogs/CindersNewWorldDialog.qml
+@@ -372,5 +372,5 @@ DmeDialog {
+         padding: 12
+         spacing: 8
+-        ProgressBar {
++        DmeProgressBar {
+             width: dialog.width - 24
+             visible: !!(dialog.job.running || dialog.job.done)
+diff --git a/editor/qml/dialogs/FindItemDialog.qml b/editor/qml/dialogs/FindItemDialog.qml
+index 3fb3ab8..3294a55 100644
+--- a/editor/qml/dialogs/FindItemDialog.qml
++++ b/editor/qml/dialogs/FindItemDialog.qml
+@@ -29,5 +29,5 @@ DmeDialog {
+         : fluentUi ? FluentColors.c("muted") : neutralUi ? CindersTheme.g("#b1b1b1") : CindersTheme.g("#a0a8b1")
+     readonly property color accent: windowsClassic ? CindersTheme.g("#0067c0")
+-        : fluentUi ? FluentColors.c("accent") : "#4a9fc2"
++        : fluentUi ? FluentColors.c("accent") : CindersTheme.g("#4a9fc2")
+     readonly property color panelColor: windowsClassic ? CindersTheme.g("#f4f4f4")
+         : fluentUi ? FluentColors.c("surface") : neutralUi ? CindersTheme.g("#232323") : CindersTheme.g("#161b22")
+diff --git a/editor/qml/dialogs/GenerationLibraryDialog.qml b/editor/qml/dialogs/GenerationLibraryDialog.qml
+index 971082d..1e5be35 100644
+--- a/editor/qml/dialogs/GenerationLibraryDialog.qml
++++ b/editor/qml/dialogs/GenerationLibraryDialog.qml
+@@ -571,5 +571,5 @@ DmeDialog {
+             }
+         }
+-        ProgressBar { Layout.fillWidth: true; visible: dialog.library.busy; value: dialog.library.progress / 100 }
++        DmeProgressBar { Layout.fillWidth: true; visible: dialog.library.busy; value: dialog.library.progress / 100 }
+         RowLayout {
+             Label { Layout.fillWidth: true; text: dialog.library.busy ? dialog.library.status : dialog.message; wrapMode: Text.WordWrap; maximumLineCount: 5 }
+diff --git a/editor/qml/dialogs/MapPropertiesDialog.qml b/editor/qml/dialogs/MapPropertiesDialog.qml
+index 9614514..8471e4b 100644
+--- a/editor/qml/dialogs/MapPropertiesDialog.qml
++++ b/editor/qml/dialogs/MapPropertiesDialog.qml
+@@ -176,6 +176,8 @@ DmeDialog {
+ 
+         Row {
+-            spacing: 6
+-            anchors.horizontalCenter: parent.horizontalCenter
++            // Cinders of Chaos (0351): in Cinders UI the buttons sit at the bottom right, OK rightmost, Cancel left of it
++            spacing: CindersTheme.n(CindersTheme.space.s, 6)
++            x: CindersTheme.on() ? parent.width - width : (parent.width - width) / 2
++            layoutDirection: CindersTheme.on() ? Qt.RightToLeft : Qt.LeftToRight
+             DmeButton {
+                 text: "OK"
+diff --git a/editor/qml/dialogs/PreferencesDialog.qml b/editor/qml/dialogs/PreferencesDialog.qml
+index b0eaf2c..b0fab1f 100644
+--- a/editor/qml/dialogs/PreferencesDialog.qml
++++ b/editor/qml/dialogs/PreferencesDialog.qml
+@@ -6,4 +6,5 @@ import "../style"
+ import "../components"
+ import "../themes/fluent/Colors.js" as Colors
++import "../themes/cinders/CindersTheme.js" as CindersTheme
+ 
+ DmeDialog {
+@@ -27,4 +28,16 @@ DmeDialog {
+     }
+ 
++    // Cinders of Chaos (Wine test of 0350): Esc closes Preferences in every style. In Classic the focus went back to
++    // the map when the menu closed, so the popup never saw the key: take the focus once it is open, and a window
++    // shortcut that only lives while the dialog is open (the popup grabs Esc too: an ambiguous press closes as well)
++    onOpened: Qt.callLater(() => { if (dialog.opened && dialog.contentItem) dialog.contentItem.forceActiveFocus(); })
++    Shortcut {
++        sequence: "Escape"
++        context: Qt.WindowShortcut
++        enabled: dialog.opened
++        onActivated: dialog.close()
++        onActivatedAmbiguously: dialog.close()
++    }
++
+     DmeColorPicker {
+         id: selectionPicker
+@@ -35,4 +48,5 @@ DmeDialog {
+     contentItem: RowLayout {
+         implicitHeight: 0
++        Keys.onEscapePressed: event => { event.accepted = true; dialog.close(); }
+         clip: true
+         spacing: 12
+@@ -96,5 +110,5 @@ DmeDialog {
+                         width: parent.width
+                         text: "The editor checks our releases for updates whenever the start window opens. Update status and installation are available there."
+-                        color: "#8B949E"
++                        color: CindersTheme.g("#8B949E")
+                         font.pixelSize: 11
+                         wrapMode: Text.WordWrap
+@@ -120,5 +134,5 @@ DmeDialog {
+                 PrefCard {
+                     title: "UI Colorize"
+-                    Text { width: parent.width; text: "Edit Fluent Dark colors, preview changes and locate UI elements."; color: "#8B949E"; font.pixelSize: 11; wrapMode: Text.WordWrap }
++                    Text { width: parent.width; text: "Edit Fluent Dark colors, preview changes and locate UI elements."; color: CindersTheme.g("#8B949E"); font.pixelSize: 11; wrapMode: Text.WordWrap }
+                     DmeButton { text: "Open UI Colorize…"; width: 180; enabled: dialog.fluentUi; onClicked: { dialog.colorizeRequested(); dialog.close(); } }
+                 }
+@@ -163,5 +177,5 @@ DmeDialog {
+                                 width: 64
+                                 text: Math.round(dialog.mapView.selectionOpacity * 100) + "%"
+-                                color: "#F0F0F0"
++                                color: CindersTheme.g("#F0F0F0")
+                                 font.pixelSize: 12
+                             }
+@@ -171,5 +185,5 @@ DmeDialog {
+                         width: parent.width
+                         text: "Choose the color and fill opacity of selected items and the selection rectangle."
+-                        color: "#8B949E"
++                        color: CindersTheme.g("#8B949E")
+                         font.pixelSize: 11
+                         wrapMode: Text.WordWrap
+@@ -207,5 +221,5 @@ DmeDialog {
+                                 width: 64
+                                 text: dialog.settings.tooltipMinimumZoom === 0 ? "No limit" : dialog.settings.tooltipMinimumZoom + "%"
+-                                color: "#F0F0F0"
++                                color: CindersTheme.g("#F0F0F0")
+                                 font.pixelSize: 12
+                             }
+@@ -215,5 +229,5 @@ DmeDialog {
+                         width: parent.width
+                         text: "Hide map tooltips below this zoom level. Set 0% to show them at every zoom."
+-                        color: "#8B949E"
++                        color: CindersTheme.g("#8B949E")
+                         font.pixelSize: 11
+                         wrapMode: Text.WordWrap
+@@ -251,5 +265,5 @@ DmeDialog {
+                                 width: 64
+                                 text: dialog.settings.creatureNamesMinimumZoom === 0 ? "No limit" : dialog.settings.creatureNamesMinimumZoom + "%"
+-                                color: "#F0F0F0"
++                                color: CindersTheme.g("#F0F0F0")
+                                 font.pixelSize: 12
+                             }
+@@ -259,5 +273,5 @@ DmeDialog {
+                         width: parent.width
+                         text: "Hide creature names and health bars below this zoom level. Set 0% to show them at every zoom."
+-                        color: "#8B949E"
++                        color: CindersTheme.g("#8B949E")
+                         font.pixelSize: 11
+                         wrapMode: Text.WordWrap
+@@ -295,5 +309,5 @@ DmeDialog {
+                                 width: 64
+                                 text: dialog.settings.lightingMinimumZoom === 0 ? "No limit" : dialog.settings.lightingMinimumZoom + "%"
+-                                color: "#F0F0F0"
++                                color: CindersTheme.g("#F0F0F0")
+                                 font.pixelSize: 12
+                             }
+@@ -303,5 +317,5 @@ DmeDialog {
+                         width: parent.width
+                         text: "Disable map lighting below this zoom level. Set 0% for lighting at every zoom."
+-                        color: "#8B949E"
++                        color: CindersTheme.g("#8B949E")
+                         font.pixelSize: 11
+                         wrapMode: Text.WordWrap
+@@ -366,5 +380,5 @@ DmeDialog {
+                         visible: false
+                         text: "Could not open the recovery folder. Check folder permissions and your default file manager."
+-                        color: "#FF8B8B"
++                        color: CindersTheme.g("#FF8B8B")
+                         font.pixelSize: 11
+                         wrapMode: Text.WordWrap
+@@ -433,5 +447,5 @@ DmeDialog {
+             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+             spacing: 11
+-            Text { text: card.title; color: "#F0F6FC"; font { pixelSize: 13; bold: true } }
++            Text { text: card.title; color: CindersTheme.g("#F0F6FC"); font { pixelSize: 13; bold: true } }
+             Rectangle { width: parent.width; height: 1; color: Colors.c("separator") }
+         }
+@@ -447,5 +461,5 @@ DmeDialog {
+             anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+             text: prefRow.label
+-            color: "#C9D1D9"
++            color: CindersTheme.g("#C9D1D9")
+             font.pixelSize: 11
+         }
+diff --git a/editor/qml/dialogs/ScenarioDialog.qml b/editor/qml/dialogs/ScenarioDialog.qml
+index b625846..414aa41 100644
+--- a/editor/qml/dialogs/ScenarioDialog.qml
++++ b/editor/qml/dialogs/ScenarioDialog.qml
+@@ -92,4 +92,14 @@ DmeDialog {
+                                          monster: "#f0883e", mine: "#39c5cf"})
+ 
++    // Cinders of Chaos (0351): in Cinders UI a prompt word is the neutral raised chip of the kit; a word the panel
++    // matched has the ember edge, a joiner stays quiet, an unknown word is red (blue is kept for information)
++    function cindersWordFill(hover) { return CindersTheme.c(hover ? "surface.raisedHover" : "surface.raised"); }
++    function cindersWordEdge(kind) {
++        return CindersTheme.c(kind === "unknown" ? "danger.text" : kind === "joiner" ? "border.subtle" : "accent");
++    }
++    function cindersWordText(kind) {
++        return CindersTheme.c(kind === "unknown" ? "danger.text" : kind === "joiner" ? "text.muted" : "text.primary");
++    }
++
+     title: "Scenario Panel"
+     width: 560
+@@ -456,11 +466,14 @@ DmeDialog {
+                         width: wordText.implicitWidth + 10
+                         radius: 3
+-                        color: offer && offerMouse.containsMouse ? CindersTheme.g("#2d1b1b") : CindersTheme.g("#161b22")
+-                        border.color: dialog.wordColours[modelData.kind] || CindersTheme.g("#6e7681")
++                        color: CindersTheme.on() ? dialog.cindersWordFill(offer && offerMouse.containsMouse)
++                             : offer && offerMouse.containsMouse ? CindersTheme.g("#2d1b1b") : CindersTheme.g("#161b22")
++                        border.color: CindersTheme.on() ? dialog.cindersWordEdge(modelData.kind)
++                                    : dialog.wordColours[modelData.kind] || CindersTheme.g("#6e7681")
+                         Text {
+                             id: wordText
+                             anchors.centerIn: parent
+                             font.pixelSize: 10
+-                            color: dialog.wordColours[modelData.kind] || CindersTheme.g("#c9d1d9")
++                            color: CindersTheme.on() ? dialog.cindersWordText(modelData.kind)
++                                 : dialog.wordColours[modelData.kind] || CindersTheme.g("#c9d1d9")
+                             text: modelData.word + (modelData.target && modelData.target !== modelData.word
+                                                     ? " \u2192 " + modelData.target : "")
+@@ -883,5 +896,5 @@ DmeDialog {
+             }
+ 
+-            ProgressBar {
++            DmeProgressBar {
+                 width: parent.width
+                 from: 0; to: 1
+diff --git a/editor/qml/dialogs/TileMapGenDialog.qml b/editor/qml/dialogs/TileMapGenDialog.qml
+index d4ee189..3bf4572 100644
+--- a/editor/qml/dialogs/TileMapGenDialog.qml
++++ b/editor/qml/dialogs/TileMapGenDialog.qml
+@@ -460,5 +460,5 @@ DmeDialog {
+                                       : "This size exceeds 100,000 cells. Choose New map document or reduce the size."
+         }
+-        ProgressBar { Layout.fillWidth: true; visible: dialog.busy; from: 0; to: 100; value: Backend.tileMapGen.progress }
++        DmeProgressBar { Layout.fillWidth: true; visible: dialog.busy; from: 0; to: 100; value: Backend.tileMapGen.progress }
+         Caption { objectName: "tileMapStatus"; Layout.fillWidth: true; wrapMode: Text.Wrap; text: dialog.message }
+         RowLayout {
+diff --git a/editor/qml/style/CindersStockStyle.qml b/editor/qml/style/CindersStockStyle.qml
+new file mode 100644
+index 0000000..08c7646
+--- /dev/null
++++ b/editor/qml/style/CindersStockStyle.qml
+@@ -0,0 +1,28 @@
++import QtQuick
++import QtQuick.Controls
++import "../themes/cinders/CindersTheme.js" as CindersTheme
++
++// Cinders of Chaos (0351): Cinders UI colours for the stock tooltip. `ToolTip.text` on any item shows one shared
++// ToolTip of the host style (light background, dark text). One of these in the scene sets that shared tooltip's
++// palette while Cinders UI is on: the tooltip surface, its text and its edge. Every other style keeps the host look.
++Item {
++    id: root
++    visible: false
++    width: 0
++    height: 0
++    // taken once: a binding on ToolTip.toolTip.palette would run again on every colour set here (a binding loop)
++    property var tipPalette: null
++    Component.onCompleted: tipPalette = ToolTip.toolTip ? ToolTip.toolTip.palette : null
++    Binding {
++        target: root.tipPalette; property: "toolTipBase"; when: CindersTheme.on() && root.tipPalette !== null
++        value: CindersTheme.c("surface.tooltip")
++    }
++    Binding {
++        target: root.tipPalette; property: "toolTipText"; when: CindersTheme.on() && root.tipPalette !== null
++        value: CindersTheme.c("text.primary")
++    }
++    Binding {
++        target: root.tipPalette; property: "dark"; when: CindersTheme.on() && root.tipPalette !== null
++        value: CindersTheme.c("border.strong")
++    }
++}
+diff --git a/editor/qml/style/DmeProgressBar.qml b/editor/qml/style/DmeProgressBar.qml
+new file mode 100644
+index 0000000..0f844b6
+--- /dev/null
++++ b/editor/qml/style/DmeProgressBar.qml
+@@ -0,0 +1,21 @@
++import QtQuick
++import QtQuick.Controls
++import "../themes/cinders/CindersTheme.js" as CindersTheme
++
++// Cinders of Chaos (0351): the stock progress bar with the Cinders UI colours. The host style draws the track in
++// palette.midlight and the fill in palette.dark; in Cinders UI they are the inset well and the ember accent. The
++// palette is set only while Cinders UI is on, so every other style keeps the host look.
++ProgressBar {
++    id: control
++    // taken once: a binding on control.palette would run again on every colour set here (a binding loop)
++    property var cindersPalette: null
++    Component.onCompleted: cindersPalette = control.palette
++    Binding {
++        target: control.cindersPalette; property: "midlight"; when: CindersTheme.on() && control.cindersPalette !== null
++        value: CindersTheme.c("surface.inset")
++    }
++    Binding {
++        target: control.cindersPalette; property: "dark"; when: CindersTheme.on() && control.cindersPalette !== null
++        value: CindersTheme.c("accent")
++    }
++}
+diff --git a/editor/qml/themes/cinders/CindersTheme.js b/editor/qml/themes/cinders/CindersTheme.js
+index 134a01c..c2f67ad 100644
+--- a/editor/qml/themes/cinders/CindersTheme.js
++++ b/editor/qml/themes/cinders/CindersTheme.js
+@@ -12,4 +12,6 @@
+ // n(a, b)     a number (padding, height): a in Cinders UI, b elsewhere
+ // onAccent(hex)  text on an ember fill: text.onAccent in Cinders UI, hex elsewhere
++// f(key)     a role of the fluent palette (themes/fluent/Colors.js c(key)): its token in Cinders UI, else undefined
++// accentIfDefault(color, def)  a user colour setting: the ember accent in Cinders UI while it is still its default def
+ 
+ var space = Tokens.space;
+@@ -40,2 +42,8 @@ function n(cinders, other) { return on() ? cinders : other; }
+ 
+ function onAccent(hex) { return on() ? Tokens.color["text.onAccent"] : hex; }
++
++function f(key) { return on() ? Tokens.fluent[key] : undefined; }
++
++function accentIfDefault(color, def) {
++    return on() && Qt.colorEqual(color, def) ? Tokens.color["accent"] : color;
++}
+diff --git a/editor/qml/themes/fluent/Colors.js b/editor/qml/themes/fluent/Colors.js
+index 5505350..c2ae4e3 100644
+--- a/editor/qml/themes/fluent/Colors.js
++++ b/editor/qml/themes/fluent/Colors.js
+@@ -1,4 +1,5 @@
+ .pragma library
+ .import Tibia 1.0 as Tibia
++.import "../cinders/CindersTheme.js" as CindersTheme
+ // Qt FluentWinUI3 dark palette, with subdued accent fills for selection.
+ var fontFamily = "Segoe UI";
+@@ -78,4 +79,8 @@ function c(key) {
+         return tibiaDefaults[key] || defaults[key] || "#000000";
+     }
++    // Cinders of Chaos: Cinders UI maps the fluent roles onto the game client's tokens (CindersTokens.js fluent);
++    // the Fluent colour overrides stay local to Fluent, as they do for Tibia-UI
++    var cinders = CindersTheme.f(key);
++    if (cinders !== undefined) return cinders;
+     var overrides = Tibia.Backend.uiTheme.colorOverrides || {};
+     if (overrides[key] !== undefined) return overrides[key];
+diff --git a/editor/qml/themes/github/GithubEditorToolBar.qml b/editor/qml/themes/github/GithubEditorToolBar.qml
+index d2acd22..33f77c6 100644
+--- a/editor/qml/themes/github/GithubEditorToolBar.qml
++++ b/editor/qml/themes/github/GithubEditorToolBar.qml
+@@ -20,4 +20,9 @@ Item {
+     readonly property int leftButtonHeight: 62
+     readonly property int rightButtonHeight: 54
++    // Cinders of Chaos (Wine test of 0350): how many 50 px view buttons fit right of the edit tools. The view buttons
++    // went by the toolbar's width only, so with a dock open (Notes) the group ran over NL and PvP; now a button shows
++    // only while it fits, in the order the width thresholds already gave (light, grid, preview, animation, walls,
++    // minimap, waypoints)
++    readonly property int viewSlots: Math.max(0, Math.floor((width - 14 - editTools.width - 16 - 14 + 8) / 58))
+ 
+     implicitHeight: Backend.otbmReader.loaded ? 78 : 0
+@@ -255,5 +260,5 @@ Item {
+     Row {
+         id: viewTools
+-        visible: !toolBar.modernLayout && toolBar.width >= 650
++        visible: !toolBar.modernLayout && toolBar.width >= 650 && toolBar.viewSlots > 0
+         anchors {
+             right: parent.right
+@@ -264,5 +269,5 @@ Item {
+ 
+         ToolbarButton {
+-            visible: toolBar.width >= 760
++            visible: toolBar.width >= 760 && toolBar.viewSlots > 3
+             buttonWidth: 50
+             buttonHeight: toolBar.rightButtonHeight
+@@ -275,5 +280,5 @@ Item {
+ 
+         ToolbarButton {
+-            visible: toolBar.width >= 820
++            visible: toolBar.width >= 820 && toolBar.viewSlots > 4
+             buttonWidth: 50
+             buttonHeight: toolBar.rightButtonHeight
+@@ -286,5 +291,5 @@ Item {
+ 
+         ToolbarButton {
+-            visible: toolBar.width >= 650
++            visible: toolBar.width >= 650 && toolBar.viewSlots > 0
+             buttonWidth: 50
+             buttonHeight: toolBar.rightButtonHeight
+@@ -297,5 +302,5 @@ Item {
+ 
+         ToolbarButton {
+-            visible: toolBar.width >= 720
++            visible: toolBar.width >= 720 && toolBar.viewSlots > 1
+             buttonWidth: 50
+             buttonHeight: toolBar.rightButtonHeight
+@@ -308,5 +313,5 @@ Item {
+ 
+         ToolbarButton {
+-            visible: toolBar.width >= 900
++            visible: toolBar.width >= 900 && toolBar.viewSlots > 5
+             buttonWidth: 50
+             buttonHeight: toolBar.rightButtonHeight
+@@ -320,5 +325,5 @@ Item {
+         ToolbarButton {
+             id: waypointButton
+-            visible: toolBar.width >= 960
++            visible: toolBar.width >= 960 && toolBar.viewSlots > 6
+             buttonWidth: 50
+             buttonHeight: toolBar.rightButtonHeight
+@@ -336,5 +341,5 @@ Item {
+ 
+         ToolbarButton {
+-            visible: toolBar.width >= 720
++            visible: toolBar.width >= 720 && toolBar.viewSlots > 2
+             buttonWidth: 50
+             buttonHeight: toolBar.rightButtonHeight

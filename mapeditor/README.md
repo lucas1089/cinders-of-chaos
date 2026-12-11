@@ -324,6 +324,7 @@ Gains are judged from the code. "Not yet measured": the CI profile run will tell
 | 0348 wine-test-fixes-2 | Found by the Wine test of main 9162e858c (2026-12-11). Ctrl+Q is Exit by default: the unsaved prompt, then the app quits (it was Close map, which left the welcome screen; Close map moves to Ctrl+F4, a binding the user saved is kept), and the Exit key quits from the welcome screen too. The start view: the first town is the lowest town id; the start tile is centred by the rule of Go To on a view size of at least 0 and kept in the middle while the window is laid out (the view had a negative width at the load, so the temple of Mirewake opened 19 tiles left of the view), until anything else moves the view. Go To fills in the tile in the middle of the view (it read the top-left corner). Cave hunt: Destination x / y / z on its own line under the grid, wrapping when narrow; the dialog is 680 wide and its grid takes two columns in a narrower window. Tools > Generate > "Generate with mountain" lines up with its neighbours (a mark after the label shows it is on, no check box room). Startup crash under Wine (3 of 8 starts, a fault in a system library right after `render_driver`): no thread of ours starts there, not fixed. | None (fix) | n/a |
 | 0349 generate-with-mountain-proxy | Found by the Wine test of 0348: Tools > Generate > "Generate with mountain" did nothing (`Cannot assign to non-existent property "withMountain"`): the menu sets it on the scenario panel's proxy in `EditorScene.qml`, while 0293 put it only on the lazily loaded panel. The proxy now has `withMountain`, kept in the panel's own Settings (category `cindersScenario`): pushed into the panel when it loads or the menu changes it, taken back when the panel's box changes it, so the menu's mark and the box agree. The cave hunt dialog is as tall as its content (at most 640 and the window), no empty area under Generate / Close. | None (fix) | n/a |
 | 0350 cinders-ui-theme | Cinders UI (O967): the editor in the game client's style, the default style. See "Editor in the client's style (UI revamp)". | None (look) | n/a |
+| 0351 cinders-ui-theme-gaps | Cinders UI follow-up (Wine test of 0349-0350): the fluent palette, Preferences, Find Item, stock progress bar and tooltip, Map Properties button order, scenario word chips in Cinders UI; Esc closes Preferences in every style; the palette's Recent / Pinned rows, the toolbar's view buttons and the status bar's Floor / Zoom no longer overlap. See "Editor in the client's style (UI revamp)". | None (look) | n/a |
 | 0310 landmark-core | Core of the landmark structures, no Qt: `cinderslandmark.h`, twelve named buildings with size, seed, door side, theme, wall set, props, torches, stairs and ruin share; every walkable tile reached from the main door (O957). | None (new header) | n/a |
 | 0311 blueprint-core | Core of the building blueprints, no Qt: `cindersblueprint.h`, JSON beside the map, validation, quarter turns, the built-in layouts as blueprints, a library put into a town plan (O957). | None (new header) | n/a |
 | 0312 landmark-blueprint-ui | Tools > Generate > "Landmark structure..." (the town builder dialog's Landmark page) and "Building blueprints..." (a grid editor); the town builder reads `<map>.blueprints/` (O957). | None (feature) | n/a |
@@ -2549,15 +2550,49 @@ jogo." Patch 0350 adds the style **Cinders UI** (id `cinders`), the look of the 
   of it, 16 px between the message and the buttons.
 - **Kept.** Every id, hotkey, menu entry and behaviour. The other styles look as before: `g()` is the identity there.
 - **One source.** `CindersTokens.js` is generated from `client/tools/gen_ui_kit.py` (`TOKENS`, `SPACE`, `SIZES`,
-  `FONT_ROLES`) by `mapeditor/tools/gen_editor_theme.py`, which rewrites the file inside the patch; `--check` fails
+  `FONT_ROLES`) by `mapeditor/tools/gen_editor_theme.py`, which rewrites the file inside patch 0350 (the literals come
+  from 0350 and 0351); `--check` fails
   when the patch drifts from the client tokens; `--map` lists every wrapped colour and its role. Test:
   `gen_editor_theme_test.py`. After a token change: run the generator, then `tools/check_patches.sh`.
 - **Not yet.** A focus ring on the gray button and check box (they take no keyboard focus today); Enter does not run
   the primary button of a dialog; dialogs with their own button rows keep their order; fonts stay the system font
   (the client's bitmap fonts are not in the editor); stock Qt Quick Controls that no router covers (some
-  `ComboBox`, `CheckBox`, `SpinBox`, `Menu` used directly) keep the host style.
+  `ComboBox`, `CheckBox`, `SpinBox`, `Menu` used directly) keep the host style (0351 covers the progress bar and the
+  tooltip).
 
-Checked: `check_patches.sh` (0001-0350), `menu_groups_patch_test.py` with `SRC_TREE` on the patched tree, `qmllint`
+**Follow-up 0351 (Wine test of 0349 and 0350, 2026-12-11).**
+
+- **Fluent palette.** `themes/fluent/Colors.js` `c(key)` colours panels in every style (the procedural brush bar
+  "Paint from fragments of your own map", Preferences, the fluent status bar). In Cinders UI it answers from
+  `CindersTheme.f(key)`: the `fluent` table of `CindersTokens.js` (`FLUENT` in `gen_editor_theme.py`) names the token
+  of each role (toolbar `surface.title`, selected `surface.selected`, accent and slider fill ember). The Fluent colour
+  overrides stay local to Fluent.
+- **Preferences.** The selected entry and the sliders follow the table; its grey literals are wrapped. The selection
+  colour still at its default `#4A9EC7` shows as the ember accent in Cinders UI and is saved as the default, so the
+  other styles keep their blue; a colour the user picked is kept everywhere (`MapViewSettings.qml`,
+  `CindersTheme.accentIfDefault`).
+- **Find Item.** The last accent literal `#4a9fc2` is wrapped (ember); the selected "Find by" card is tinted from it.
+- **Stock controls.** `style/DmeProgressBar.qml` (inset track, ember fill; the five progress bars of the scenario,
+  New world, Generate here, generation library and tile map dialogs) and `style/CindersStockStyle.qml` in the scene
+  (the shared tooltip of `ToolTip.text`: tooltip surface, primary text, strong edge). Both set the palette only while
+  Cinders UI is on.
+- **Map Properties.** In Cinders UI OK sits bottom right, Cancel left of it.
+- **Scenario word chips.** The neutral raised chip; a matched word has the ember edge, a joiner is quiet, an unknown
+  word red.
+- **Layout, every style.** The palette's Recent and Pinned rows keep their buttons inside the dock (the label elides,
+  "Save as group" hides when too narrow). The toolbar's view buttons show only while they fit right of the edit
+  tools, so a dock (Notes) no longer puts them over NL and PvP. The status bar's Floor / Zoom moves left of the work
+  timer or hides, and the coordinates clip before it.
+- **Esc.** Preferences closes on Esc in every style (Classic left the focus on the map): it takes the focus when open,
+  and a window shortcut lives while it is open.
+
+Checked: `check_patches.sh` (0001-0351), `menu_groups_patch_test.py` with `SRC_TREE` on the patched tree,
+`gen_editor_theme.py --check` and its test (the 0351 literals, the fluent table, the routers), `qmllint` on the changed
+files, and a `qml` smoke on stubs: `Colors.c` in Cinders UI and in gray, the progress bar and tooltip palettes set and
+given back, the selection default ember in Cinders UI and blue in gray with the saved value unchanged. Not built on
+Windows yet.
+
+Checked (0350): `check_patches.sh` (0001-0350), `menu_groups_patch_test.py` with `SRC_TREE` on the patched tree, `qmllint`
 (no syntax error in a changed file), every changed QML file compiles with the `qml` runtime on the upstream test
 stubs (the same errors as before the patch, all from stub types), and a runtime smoke: the gray button, check box,
 confirm dialog and the `DmeButton` router switch live between gray and Cinders UI. Not built on Windows yet.

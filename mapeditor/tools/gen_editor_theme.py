@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The map editor's Cinders UI theme (patch 0350) from the game client's design system tokens.
 
-usage: python3 -I mapeditor/tools/gen_editor_theme.py            rewrite CindersTokens.js inside the patch
+usage: python3 -I mapeditor/tools/gen_editor_theme.py            rewrite CindersTokens.js inside patch 0350
        python3 -I mapeditor/tools/gen_editor_theme.py --check    fail when the patch's CindersTokens.js differs
        python3 -I mapeditor/tools/gen_editor_theme.py --map      print every wrapped colour and what it becomes
 
@@ -17,6 +17,10 @@ the role the literal plays, from the table this script writes into editor/qml/th
   8 digit literals  Qt order #AARRGGBB: the alpha is kept, the colour is mapped
   everything else   kept (map legends, overlay and data colours)
 
+The literals are read from every theme patch (THEME_PATCHES: 0350 and its follow-up 0351); the table lives in 0350.
+Patch 0351 also routes the fluent palette (themes/fluent/Colors.js c(key), used by panels in every style) through
+CindersTheme.f(key): FLUENT names the token of each fluent role, written as `fluent` into CindersTokens.js.
+
 The tokens are read from gen_ui_kit.py by ast (no Pillow needed). Deterministic; no other input than the two files.
 """
 import ast
@@ -29,6 +33,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 KIT = os.path.join(ROOT, 'client', 'tools', 'gen_ui_kit.py')
 PATCH = os.path.join(ROOT, 'mapeditor', 'patches', '0350-cinders-ui-theme.patch')
+# every patch whose CindersTheme.g("#hex") literals the table holds (the table itself is in PATCH)
+THEME_PATCHES = [PATCH, os.path.join(ROOT, 'mapeditor', 'patches', '0351-cinders-ui-theme-gaps.patch')]
 TOKENS_PATH = 'editor/qml/themes/cinders/CindersTokens.js'
 STYLE_ID = 'cinders'
 
@@ -125,6 +131,8 @@ OVERRIDES = {
     '353535': 'surface.raisedPressed',   # pressed button: one step darker than resting
     '3a3a3a': 'border.strong',           # the gray style's control edge
     '30363d': 'border.subtle',           # the dark style's dividers
+    # 0351: the Find Item dialog's own blue accent, the Preferences error line
+    '4a9fc2': 'accent', 'ff8b8b': 'danger.text',
 }
 
 # whole literals with their own target (Qt reads #AARRGGBB; these were written as #RRGGBBAA)
@@ -133,6 +141,26 @@ LITERALS = {
     '#1f6feb88': ('88', 'accent'), '#f0a02033': ('33', 'warning'),
     '#99000000': (None, 'scrim'),     # the modal dim behind a dialog
 }
+
+
+# the roles of the fluent palette (themes/fluent/Colors.js) -> token: CindersTheme.f(key), patch 0351. Colors.c(key)
+# colours panels in every style (the procedural brush bar, Preferences, the fluent status bar), so in Cinders UI it
+# answers from here; a key not named keeps its fluent colour.
+FLUENT = [
+    ('loading', 'accent'), ('titleBar', 'surface.title'), ('toolbar', 'surface.title'),
+    ('background', 'surface.base'), ('base', 'surface.base'), ('surface', 'surface.raised'),
+    ('popup', 'surface.raised'), ('button', 'surface.raised'), ('field', 'surface.inset'),
+    ('hover', 'surface.raisedHover'), ('pressed', 'surface.raisedPressed'), ('border', 'border.strong'),
+    ('separator', 'border.subtle'), ('text', 'text.primary'), ('heading', 'text.primary'),
+    ('buttonText', 'text.primary'), ('muted', 'text.secondary'), ('placeholder', 'text.muted'),
+    ('disabled', 'text.disabled'), ('accent', 'accent'), ('selected', 'surface.selected'),
+    ('selectedHover', 'surface.selected'), ('selectedBorder', 'accent'), ('cell', 'surface.raised'),
+    ('cellBorder', 'border.subtle'), ('selectedCell', 'surface.selected'), ('scrollTrack', 'surface.inset'),
+    ('scrollThumb', 'border.strong'), ('lightingOn', 'accent'), ('lightingOff', 'surface.raisedHover'),
+    ('lightingBorder', 'accent'), ('lightingKnob', 'text.primary'), ('lightingText', 'text.primary'),
+    ('sliderFill', 'accent'), ('sliderHandle', 'text.secondary'), ('sliderHandleHover', 'text.primary'),
+    ('sliderHandlePressed', 'accent.hover'),
+]
 
 
 def token_qt(tokens, name, alpha=None):
@@ -208,6 +236,11 @@ def render(literals, kit=None):
     lines.append('// type sizes in px for the editor (system font): the roles of section 4 at desktop size')
     lines.append('var fontSize = { display: 16, title: 14, body: 12, label: 12, caption: 11 };')
     lines.append('var radius = { control: 2, window: 2 };   // chamfered 1-2 px corners of the kit')
+    lines.append('// a role of the fluent palette (Colors.c) -> its token in Cinders UI (CindersTheme.f, patch 0351)')
+    lines.append('var fluent = {')
+    for key, name in FLUENT:
+        lines.append('    %s: %s,   // %s' % (key, js_string(token_qt(tokens, name)), name))
+    lines.append('};')
     lines.append('// a wrapped literal -> its role colour in Cinders UI (Qt order #AARRGGBB where alpha)')
     lines.append('var map = {')
     seen = set()
@@ -258,10 +291,20 @@ def replace_tokens(patch_text, js):
     return patch_text[:m.start()] + head + body + patch_text[m.end():]
 
 
+def theme_literals():
+    """The wrapped literals of every theme patch that exists."""
+    out = []
+    for path in THEME_PATCHES:
+        if os.path.exists(path):
+            with open(path, encoding='utf-8') as f:
+                out.extend(wrapped_literals(f.read()))
+    return out
+
+
 def main(argv):
     with open(PATCH, encoding='utf-8') as f:
         patch = f.read()
-    lits = wrapped_literals(patch)
+    lits = theme_literals()
     if '--map' in argv:
         tokens = dict(kit_values()['TOKENS'])
         for lit in sorted({map_key(x) for x in lits}):

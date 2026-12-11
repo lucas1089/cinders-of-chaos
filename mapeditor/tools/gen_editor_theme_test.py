@@ -21,6 +21,11 @@ def patch_text():
         return f.read()
 
 
+def gaps_text():
+    with open(G.THEME_PATCHES[1], encoding='utf-8') as f:
+        return f.read()
+
+
 def added_files(text):
     """Added lines of the patch per file: {path: [line, ...]}."""
     out, cur = {}, None
@@ -56,7 +61,7 @@ class Tokens(unittest.TestCase):
         """A token change makes the patch's file stale: --check would fail."""
         kit = dict(KIT)
         kit['TOKENS'] = [(k, '#ff8000' if k == 'accent' else v) for k, v in KIT['TOKENS']]
-        lits = G.wrapped_literals(patch_text())
+        lits = G.theme_literals()
         self.assertNotEqual(G.render(lits, kit), G.tokens_in_patch(patch_text()))
 
     def test_replace_round_trip(self):
@@ -109,7 +114,7 @@ class Patch(unittest.TestCase):
     def test_every_wrapped_literal_maps(self):
         """A literal is wrapped only where Cinders UI changes it, and the table holds it."""
         js = G.tokens_in_patch(patch_text())
-        lits = set(G.map_key(x) for x in G.wrapped_literals(patch_text()))
+        lits = set(G.map_key(x) for x in G.theme_literals())
         self.assertGreater(len(lits), 100)
         for lit in lits:
             out = G.map_literal(lit, TOK)
@@ -153,6 +158,57 @@ class Patch(unittest.TestCase):
         self.assertIn('Popup.CloseOnEscape', dlg)                   # close control only where Esc closes
         conf = '\n'.join(files['editor/qml/style/DmeConfirmDialog.qml'])
         self.assertIn('Qt.RightToLeft', conf)                       # primary rightmost, Cancel left of it
+
+
+class Gaps(unittest.TestCase):
+    """Patch 0351: the gaps a Wine test of 0350 found."""
+
+    def test_literals_of_0351_are_in_the_table(self):
+        js = G.tokens_in_patch(patch_text())
+        lits = set(G.map_key(x) for x in G.wrapped_literals(gaps_text()))
+        self.assertIn('#4a9fc2', lits)                              # Find Item's accent, wrapped now
+        for lit in lits:
+            self.assertIn('"%s": "%s",' % (lit, G.map_literal(lit, TOK)), js)
+        self.assertEqual(G.map_literal('#4a9fc2', TOK), TOK['accent'])
+
+    def test_fluent_roles(self):
+        """Colors.c(key) answers from the fluent table in Cinders UI: every role of the palette is named."""
+        js = G.tokens_in_patch(patch_text())
+        keys = [k for k, _n in G.FLUENT]
+        self.assertEqual(len(keys), len(set(keys)))
+        for key, name in G.FLUENT:
+            self.assertIn(name, TOK, key)
+            self.assertIn('    %s: "%s",' % (key, G.token_qt(TOK, name)), js)
+        fluent = dict(G.FLUENT)
+        self.assertEqual(fluent['accent'], 'accent')
+        self.assertEqual(fluent['selected'], 'surface.selected')
+        self.assertEqual(fluent['toolbar'], 'surface.title')
+        files = added_files(gaps_text())
+        colors = '\n'.join(files['editor/qml/themes/fluent/Colors.js'])
+        self.assertIn('CindersTheme.f(key)', colors)
+        theme = '\n'.join(files['editor/qml/themes/cinders/CindersTheme.js'])
+        self.assertIn('Tokens.fluent[key]', theme)
+        self.assertIn('function accentIfDefault', theme)
+
+    def test_routers_and_layout(self):
+        files = added_files(gaps_text())
+        self.assertIn('editor/qml/style/DmeProgressBar.qml', files)
+        self.assertIn('editor/qml/style/CindersStockStyle.qml', files)
+        cmake = '\n'.join(files['cmake/QmlFiles.cmake'])
+        self.assertIn('editor/qml/style/DmeProgressBar.qml', cmake)
+        self.assertIn('editor/qml/style/CindersStockStyle.qml', cmake)
+        self.assertIn('ToolTip.toolTip', '\n'.join(files['editor/qml/style/CindersStockStyle.qml']))
+        self.assertIn('DmeProgressBar {', '\n'.join(files['editor/qml/dialogs/ScenarioDialog.qml']))
+        self.assertIn('CindersStockStyle {}', '\n'.join(files['editor/qml/EditorScene.qml']))
+        props = '\n'.join(files['editor/qml/dialogs/MapPropertiesDialog.qml'])
+        self.assertIn('Qt.RightToLeft', props)
+        prefs = '\n'.join(files['editor/qml/dialogs/PreferencesDialog.qml'])
+        self.assertIn('sequence: "Escape"', prefs)
+        self.assertIn('Keys.onEscapePressed', prefs)
+        self.assertIn('accentIfDefault', '\n'.join(files['editor/qml/controllers/MapViewSettings.qml']))
+        self.assertIn('viewSlots', '\n'.join(files['editor/qml/themes/github/GithubEditorToolBar.qml']))
+        self.assertIn('statusRight.x', '\n'.join(files['editor/qml/components/MapWorkspace.qml']))
+        self.assertIn('recentButtons', '\n'.join(files['editor/qml/components/QuickPaletteBar.qml']))
 
 
 if __name__ == '__main__':
