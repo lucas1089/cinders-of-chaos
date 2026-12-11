@@ -88,12 +88,17 @@ PINNED = {'Warrior': 21, 'Juggernaut': 20, 'Berserker': 20, 'Ranger': 21, 'Deade
           'Mystic': 18, 'Elementalist': 16, 'Illusionist': 22, 'Thief': 18, 'Ninja': 18, 'Samurai': 20, 'Monk': 15,
           'Shadowfist': 15, 'Iron Sage': 17, 'Necromancer': 21, 'Lich': 21, 'Bone Lord': 23, 'Templar': 15,
           'Inquisitor': 15, 'Sentinel': 18}
+# O982 (docs/NOVAS_MAGIAS.md): the new spells of ids 256-444 come on top of PINNED, one block of 9 a class, a starting
+# class's block listed for its line; PINNED stays today's kit and the new spells are counted apart
+import new_spells as NS  # noqa: E402
 kit = {v: set() for v in ORDER}
+new_kit = {v: set() for v in ORDER}
 xml = re.sub(r'<!--.*?-->', '', open(os.path.join(SPELLS, 'chaos', 'spells_chaos.xml'), encoding='utf-8').read(), flags=re.S)
 for m in re.finditer(r'<instant ([^>]*)>(.*?)</instant>', xml, re.S):
     name = re.search(r'name="([^"]+)"', m.group(1)).group(1)
+    sid = re.search(r'spellid="(\d+)"', m.group(1))
     for v in re.findall(r'<vocation name="([^"]+)"', m.group(2)):
-        kit[v].add(name)
+        (new_kit if sid and NS.is_new(sid.group(1)) else kit)[v].add(name)
 stock = list(csv.DictReader(open(os.path.join(SPELLS, 'stock_spells.csv'), encoding='utf-8')))
 for r in stock:
     for v in r['vocations'].split(';'):
@@ -106,8 +111,11 @@ for script, (sid, name, keep) in C.CAP.items():
         check(name not in stock_names, name + ': retired, not in stock_spells.csv')
 for v in ORDER:
     own = kit[v] - set(C.UNIVERSAL) - set(C.OUTSIDE_CAP)
-    check(len(own) <= C.MAX_SPELLS, '%s: %d spells (at most %d)' % (v, len(own), C.MAX_SPELLS))
+    check(len(own) + len(new_kit[v]) <= C.MAX_SPELLS, '%s: %d spells (at most %d)' % (v, len(own) + len(new_kit[v]), C.MAX_SPELLS))
     check(len(own) == PINNED[v], '%s: %d spells, pinned %d' % (v, len(own), PINNED[v]))
+    check(len(new_kit[v]) in {0, 9, 18} and len(new_kit[v]) <= (9 if NS.start_of(v) == v else 18),
+          '%s: %d new spells (O982: 0, 9 or 18)' % (v, len(new_kit[v])))
+    check(PINNED[v] + (9 if NS.start_of(v) == v else 18) <= C.MAX_SPELLS, '%s: room for its new spells' % v)
 # the Chaos spells of UNIVERSAL are every class's (the stock ones are not in the repo data: the light, rope, find
 # person, levitate and haste spells of the base server, and Radiant Lantern, a light spell of the casters)
 for name in C.UNIVERSAL:

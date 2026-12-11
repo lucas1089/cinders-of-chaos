@@ -7871,6 +7871,7 @@ ChaosLocaleStrings['pt-BR'] = {
 
   -- test_spelltour (O692, TEST ONLY: the captions of the spell showcase video)
   ["%s, no Form"] = "%s, sem Forma",
+  ["%s, awakened"] = "%s, despertada",
   ["%s, Form I: %s"] = "%s, Forma I: %s",
   ["%s, Form II: %s, with Form I: %s"] = "%s, Forma II: %s, com a Forma I: %s",
   ["%s: %s, %s, for the combo"] = "%s: %s, %s, para o combo",

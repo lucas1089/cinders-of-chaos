@@ -62,6 +62,10 @@ with tempfile.TemporaryDirectory() as d:
     check(code == 0 and P.parse(open(cfg, encoding='utf-8').read()) is True, '--on')
     check(run(d)[0] == 0 and P.parse(open(cfg, encoding='utf-8').read()) is True, 'a plain run after --on keeps true')
     check(run(d, '--on', '--off')[0] == 1, '--on with --off is refused')
+    before = open(cfg, encoding='utf-8').read()
+    code, text = run(d, '--status')
+    check(code == 0 and text.strip() == 'chaosWideSpellIds=true' and open(cfg, encoding='utf-8').read() == before, '--status prints, writes nothing')
+    check(run(d, '--status', '--on')[0] == 1, '--status with --on is refused')
     check(run(os.path.join(d, 'nope'))[0] == 1, 'no config.lua')
 
 # install_all.py: the step exists, runs the tool and sits after baserain

@@ -263,6 +263,7 @@ final class CommandsTab {
         buildOAuth();
         buildHealth();
         buildFailsafe();
+        buildWideSpellIds();
         buildLaunchCheck();
         buildServerUser();
         buildVps();
@@ -2121,6 +2122,34 @@ final class CommandsTab {
         rbOff.setOnClickListener(v -> ctl("Volta automática", "failsafe-set autoRollback off", 30, null));
         b.addView(ui.evenRow(rbOn, rbOff), ui.gap(4));
         add(c, R.drawable.ic_refresh).more(install, rbOn);
+    }
+
+    // O982: the 16-bit spell ids switch of config.lua (chaos-ctl.sh widespellids-status / -on / -off; server/README.md
+    // "Wide spell ids"). The new spells of every class (ids 256-444) are cast only with it on.
+    private void buildWideSpellIds() {
+        MaterialCardView c = ui.titledCard("Ids largos de magia");
+        LinearLayout b = Ui.body(c);
+        b.addView(ui.help("As magias novas de cada classe usam ids de 256 a 444. O jogo só aceita esses ids com esta chave "
+                + "ligada (config.lua chaosWideSpellIds). Ligue só quando o motor com o patch 0079 e o cliente que pede os "
+                + "ids largos estiverem no ar. Um cliente antigo segue jogando, só não vê as magias novas. Vale no próximo "
+                + "reinício, ou na hora com Ligar e reiniciar."));
+        MaterialButton status = ui.primary("Estado", R.drawable.ic_refresh);
+        status.setOnClickListener(v -> ctl("Ids largos de magia", "widespellids-status", 30, null));
+        MaterialButton on = ui.secondary("Ligar", 0);
+        on.setOnClickListener(v -> a.confirm("Ligar os ids largos de magia?", "Grava chaosWideSpellIds = true no config.lua. "
+                + "Vale no próximo reinício do jogo.", "Ligar", false,
+                () -> ctl("Ligar ids largos", "widespellids-on", 30, null)));
+        b.addView(ui.evenRow(status, on), ui.gap(8));
+        MaterialButton onNow = ui.danger("Ligar e reiniciar", R.drawable.ic_restart);
+        onNow.setOnClickListener(v -> a.confirm("Ligar e reiniciar agora?", "Grava chaosWideSpellIds = true e reinicia o "
+                + "jogo na hora. Os jogadores são desconectados.", "Ligar e reiniciar", true,
+                () -> ctl("Ligar ids largos", "widespellids-on restart", 90, null)));
+        MaterialButton off = ui.secondary("Desligar", 0);
+        off.setOnClickListener(v -> a.confirm("Desligar os ids largos de magia?", "Grava chaosWideSpellIds = false. As magias "
+                + "novas deixam de ser aceitas no próximo reinício.", "Desligar", true,
+                () -> ctl("Desligar ids largos", "widespellids-off", 30, null)));
+        b.addView(ui.evenRow(onNow, off), ui.gap(4));
+        add(c, R.drawable.ic_refresh).more(onNow, off);
     }
 
     // the clock zone of the VPS: the command exits 1 when the zone is wrong, so its lines are read whatever the exit code

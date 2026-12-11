@@ -1029,6 +1029,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103070 - 7103079 | Wandering Merchant (`invasion_config.lua` `worldEvents.merchant.storageBase`, O399): +0..+9 the stop + 1 in which the character bought the item at that place of `items` (one of each per stop) |
 | 7103080 - 7103089 | player defence (`player_defence_config.lua` `storage`, O464): +0 the last level the character was told about the resistance penalty (once per level); +1..9 free |
 | 7103090 - 7103099 | the first unique line (`unique_intro_config.lua` `storage`, O467): +0 is 1 once the character read what a unique is; +1..9 free |
+| 7103400 - 7103409 | the new spells of every class (`new_spells_config.lua` `STORAGE`, O982): +0 the aura spell id a character holds, +1 the time its aura ends, +2 stacks of a spell that counts them; +3..9 free for the lots |
 | 7103300 - 7103309 | the waystone endgame (`Chaos.storage.waystoneEndgame`, `waystone_endgame_config.lua` `storage`, O666): +0 bit mask of the tiers whose first clear was paid (tiers 1-25, one atlas point each; at most 30 tiers fit an int32), +1 the ranks bought (one decimal place a stat, in `atlas.stats` order), +2 the number of first clears; +3..9 free |
 | 7103310 - 7103319 | orbiting auras (`Chaos.storage.orbitAura`, `cosmetics_config.lua` `storage.orbit`, O927): +0 the chosen orbit cosmetic id (0 none); +1..9 free |
 | 7103320 - 7103329 | fight board (`Chaos.storage.fightBoard`, O928): +0 is 1 while the player turned the board off (no board is sent); +1..9 free |
@@ -2623,11 +2624,14 @@ Used by phase 2 (2026-10-28), in the order line by line (quest 1, 2, 3 of the Wa
 * Not widened: the group cooldown `0xA5` (group ids 1-4), the known spells list of the `0x9F` packet (a fixed 0-254 list
   nothing reads), the live cast (it forwards no `0xA4`).
 * `tools/patch_wide_spell_ids.py SERVER_DIR [--on | --off] [--dry-run]` (install step `widespellids`, after `baserain`)
-  appends `chaosWideSpellIds = false` when the key is missing and keeps an existing value. Turn it on by hand: run the
-  tool with `--on` (or edit `config.lua`) and restart; the admin app has no button for it. Only do it when the
-  shipped client has the feature (client/BASE.md "Wide spell ids"), then ids above 255 may be used in `spells_chaos.xml`;
-  until then `spell_ids_test.lua` still refuses them. Spell ids must stay below 1000 on the client (`spellfix.lua`
-  `OFF_SERVER`).
+  appends `chaosWideSpellIds = false` when the key is missing and keeps an existing value. O982: the admin app turns it
+  on in Comandos > Ações rápidas > Sistema (VPS) > Ids largos de magia (Estado, Ligar, Ligar e reiniciar, Desligar).
+  Shell fallback: `chaos-ctl.sh widespellids-status`, `widespellids-on [restart]`, `widespellids-off [restart]`
+  (`--status`, `--on`, `--off` of the tool). The card needs an APK after the installed one (Config > Atualização do
+  app). Only turn it on when the shipped client has the feature (client/BASE.md "Wide spell ids"). Ids above 255 are
+  the new spells of every class only (256-444, "New spells foundation (O982)" below): `spell_ids_test.lua` refuses any
+  other, and `register_spells.py` keeps their lines in a comment while the key is false. Spell ids must stay below 1000
+  on the client (`spellfix.lua` `OFF_SERVER`).
 * Tests: `tools/patch_wide_spell_ids_test.py` (CI: the tool, the patch text, the install step), `tests/spell_ids_test.lua`.
   The patch applies on top of 0001-0078 and compiles (syntax check of the six changed translation units). Not run on a
   live server.
@@ -46270,3 +46274,66 @@ Phase 3 of the passive tree expansion (O945, owner 2026-12-09 "Pode fazer esse s
   keeps the class band; the pity n is the derived one. Tests: `tests/tree_jewels_test.lua` (server loop),
   `game_passivetree/treejewelsview_test.lua` (client loop), `tools/install_tree_jewels_test.py`,
   `tools/tree_jewels_model_test.py`.
+
+## New spells foundation (O982) (`data/scripts/chaos/new_spells_config.lua`, `spell_shapes_core.lua`, `class_auras_core.lua`, `new_spells_effects.lua`; `data/lib/chaos_new_spell_fx.lua`)
+
+Owner 2026-12-10: new spells for every class (docs/NOVAS_MAGIAS.md). Lot 0 lays the ground. It adds no spell. The
+lots 1-7 add the spells of one class line each; lot 8 the balance pass, lot 9 the live bot check and the video.
+
+**Ids.** 21 blocks of nine spell ids, 256-444, in class order (Warrior 256, Juggernaut 265 ... Sentinel 436). The slots
+of a block: A1 A2 A3 A4 A5 aura buff debuff heal. `new_spells_config.lua` holds the blocks (`classOf`, `idOf`,
+`levelOf`, `rungOf`, `subOf`), the levels of each slot by tier (starting class 12 35 75 150 450 / 90 45 60 20,
+ascension 110 170 260 380 700 / 130 220 320 150) and the cooldown rungs (A1 4 s, A2 7 s, A3 9 s, A4 11 s, A5 45 s: the
+ultimate, out of the rotation; group 2 s). `server/tools/new_spells.py` reads the same rows for the Python tools
+(`--check`). A starting class's spells are listed for its two ascensions too.
+
+**Rules in CI.** `check_attack_counts.py` adds 5 attacks for each block present: a starting class 18, an ascension 23,
+the Beastmaster 24 once every block is in (`--complete` asks every block). Attacks sit only in A1-A5. The spell cap is
+42 (`patch_spell_cap.py` `MAX_SPELLS`). `rotation_sim.py --ladder` pins A1-A4 at their rung and keeps A5 out.
+`tests/spell_ids_test.lua` refuses an id above 255 outside a block. `register_spells.py` writes a block line as a
+comment while `chaosWideSpellIds` is false ("Wide spell ids" above). `tests/class_spell_progression_test.lua` leaves the
+blocks to their slot levels.
+
+**Where a lot writes.** Its numbers in `data/scripts/chaos/new_spells_<line>_config.lua` (`ChaosNewSpells.register{...}`,
+one row a spell starting `["key"] = {id = N,` on one line; `ChaosNewSpells.load()` runs every line config present); its
+`spells_chaos.xml` lines between `<!-- BEGIN new spells <Line> line -->` and its END marker
+(`tests/new_spells_test.lua` holds every id inside its line's markers); its scripts in `data/spells/chaos/<class>/`.
+An attack is an attack kit spec (`AttackKit.cast(key, creature, variant)` of `_attackkit.lua` finds the new rows too).
+
+**Shapes.** `spell_shapes_core.lua` adds eight shapes to the attack kit, pure and tested (`tests/spell_shapes_test.lua`,
+also a cast of each on a fake engine): `chain` (jumps, jumpRadius, falloff), `zone` (radius, pulses, pulseMs), `delayed`
+(radius, delayMs, warnFx: a warning on the tiles, the blast later), `cross` (arm, diagonal), `rain` (radius, drops,
+dropMs: random tiles), `dash` (length, leap, width: the caster moves, stops before a blocked tile unless it leaps),
+`bend` (length: a beam that turns toward the target) and `phased` (phases of {atMs, ring or radius, mult}: the
+ultimate). `at = "self"` centres one on the caster. A later step finds its creatures when it lands and does nothing
+when the caster died or logged out.
+
+**Auras and debuffs.** `class_auras_core.lua` is the party aura rule of the Templar made general: an aura has a kind
+(damageTaken, damageDealt, elemental, regen, crit, dodge, speed, healingTaken, mana); inside a kind only the strongest
+aura a player stands in counts. A damageTaken aura and the Templar's aura are one kind. The debuff cap holds whatever
+the casters: -25% damage dealt, -15 resistance points, -40% armour, -30% hit chance, -60% speed. A root or stun holds no
+player and no boss (a boss is slowed 30% instead). Between players half of each. The spells say what they did with a
+condition of sub id 9820000 + spell id (`CONDITION_ATTRIBUTES`, no attribute: a timer); `new_spells_effects.lua` reads
+it (the aura think every second, the debuff on a hit) and scales the damage in one healthchange event. With no spell
+registered it does nothing. Tests: `tests/class_auras_test.lua`, `tests/new_spells_test.lua` (no other script uses
+the sub ids 9820000-9820444 or the storage keys 7103400-7103409).
+
+**Buff bar.** `data/lib/chaos_buffs.lua` `B.addNewSpells` gives every buff slot spell a condition row
+`ns_<key>` and every aura a row of the source `newAura`. The icon `ns_<key>` is drawn by `client/tools/gen_buff_icons.py`
+(a lot adds its ICONS entries; the registry check names the keys of the line configs).
+
+**Art.** Drawn by code, `client/tools/sprites/gen_new_spell_fx.py`, into client pair 121 (`client_pair.PAIR_NEW_SPELLS`).
+A line owns 64 effects and 8 missiles: Warrior 9309-9372 / 364-371, Ranger 9373-9436 / 372-379, Mystic 9437-9500 /
+380-387, Thief 9501-9564 / 388-395, Necromancer 9565-9628 / 396-403, Monk 9629-9692 / 404-411, Templar 9693-9756 /
+412-419. A lot writes its rows in `client/tools/sprites/new_spell_fx/<line>.py`, then `gen_new_spell_fx.py table LINE`
+and `ids` (the tables, sums, `data/lib/chaos_new_spell_fx_ids.lua` and the `nsf_` tags of spell_fx_elements.csv).
+`build_pair_new_spells.py build P120 OUT` appends them to pair 120 (9308 effects, 363 missiles). The server sends them
+only through `data/lib/chaos_new_spell_fx.lua` (config.lua `chaosClientPair` 121 or more); a missile above 255 goes
+through the O737 rule with its one-byte fallback by element. An attack spec names them in `nsfx`, `nsshot` and
+`nswarn`; below pair 121 its `fx`, `shot` and `warnFx` play. Test: `tests/new_spell_fx_test.lua`.
+
+**Bots and video.** `tester_checks.py` `new_spells` casts the new spells of the bot's class by their words (SKIP while
+none is in; lot 9 adds the packet, hit, buff bar, debuff icon and aura proofs), a row of `tester_guided.py`.
+`test_spelltour` films them with `CHAOS_SPELLTOUR_MODE=new` and a class key in lower case with no space
+(`bonelord`, `ironsage`): every spell plain, Form I A and B, then awakened; `spells_video.sh` names the film
+`new-CLASS.mp4`.

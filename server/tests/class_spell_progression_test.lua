@@ -45,6 +45,10 @@ for block in xml:gmatch("<instant.-</instant>") do
 	-- the line spell quests' spells (needlearn="1", level 500 / 800 / 1200) are the whole line's reward, not a class's
 	-- progression: left out of the audit (they belong to the base class and both ascensions alike)
 	if head:match('needlearn="1"') then level = nil end
+	-- O982 (docs/NOVAS_MAGIAS.md): the new spells of ids 256-444 have their own rules (tools/ci/check_attack_counts.py,
+	-- tests/new_spells_test.lua): left out here, so PINNED stays the kit before them
+	local sid = tonumber(head:match('spellid="(%d+)"'))
+	if sid and sid >= 256 and sid <= 444 then level = nil end
 	for voc in block:gmatch('<vocation name="([^"]+)"') do if level then add(voc, name, level) end end
 end
 local first = true

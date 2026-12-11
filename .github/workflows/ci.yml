@@ -613,6 +613,9 @@ jobs:
           # the spell effects and projectiles of pair 106 (O896): a synthetic set built into a synthetic pair and read back (effects, blank missiles 254 / 255, missiles from 256), the cut, the refusals, the committed table, sums, ids file, tags, catalog, HD keep rows and wide missile fallbacks (no pack picture in git)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_spellcraft3_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_spellcraft3_fx.py check
+          # the art of the new spells of every class (O982, pair 121): drawn by code, the line specs, tables, sums, ids file and tags in their blocks (effects 9309-9756, missiles 364-419); the pair builder on a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx.py check
           python3 -I client/tools/sprites/donor_pick_test.py
 
       - name: Launcher and desktop admin art (gen_launcher_art.py, gen_admin_art.py; pinned Pillow and numpy)
@@ -2325,6 +2328,8 @@ jobs:
         run: |
           python3 -I tools/ci/check_attack_counts.py
           python3 -I tools/ci/check_attack_counts_test.py
+          python3 -I server/tools/new_spells.py --check  # the new spells of every class (O982): 21 blocks of nine ids 256-444, art blocks, pair 121
+          python3 -I server/tools/register_spells_test.py  # a new spell's line waits in a comment until chaosWideSpellIds is on (O982)
 
       - name: A class is offered what its server casts and equips (spell lists, weapon class lists; the client logic test is in the client loop; O329)
         if: env.CI_ALL == 'true'

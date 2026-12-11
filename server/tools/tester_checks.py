@@ -9034,6 +9034,59 @@ async def check_spell_support(io, name, cls, level):
     return Result(key, name, cls, status, text)
 
 
+# O982 (docs/NOVAS_MAGIAS.md 10.1 and 11): the new spells of every class, ids 256-444, nine a class (server/tools/new_spells.py). Lot 0 holds
+# the outline: the bot casts each new spell of its class at its level by the words, on a monster when it needs a target, and the server must take
+# it. Lot 9 adds what the live run proves beyond the words: the cooldown packet with the 16-bit id, the hit with the id's context, the heal,
+# the buff bar row, the debuff icon of opcode 185, the aura in the party. No new spell at the level (no lot merged yet): SKIP.
+NEW_SPELL_FIRST, NEW_SPELL_LAST = 256, 444
+
+
+def new_spells_pick(spells, level):
+    """the new spells of the class (an id in the O982 blocks) at the level, one row per words, in id order (the slot order A1 .. heal)"""
+    out, seen = [], set()
+    for s in sorted(spells or [], key=lambda s: (int(s.get('id') or 0), str(s.get('words')))):
+        sid = s.get('id')
+        if not isinstance(sid, int) or not NEW_SPELL_FIRST <= sid <= NEW_SPELL_LAST:
+            continue
+        if s.get('params') or int(s.get('level') or 0) > int(level or 0) or s.get('words') in seen:
+            continue
+        seen.add(s.get('words'))
+        out.append(s)
+    return out
+
+
+def new_spells_verdict(cast):
+    """(status, text): cast = [(spell, kind of refusal or None)]. A listed new spell the server calls unknown, of another vocation or premium is a
+    bug (the wide ids switch is off, or the line is missing); mana and cooldown hold a cast back; none at the level is a SKIP"""
+    if not cast:
+        return SKIP, 'no new spell (ids %d-%d) of the class at its level yet: the O982 lots add them' % (NEW_SPELL_FIRST, NEW_SPELL_LAST)
+    bad = [(s, k) for s, k in cast if k in ('unknown', 'vocation', 'premium')]
+    if bad:
+        return FAIL, 'the server refuses a new spell the class lists (is chaosWideSpellIds on?): %s' % ', '.join(
+            '%s %s (%s)' % (s.get('id'), s.get('words'), k) for s, k in bad[:4])
+    done = [s for s, k in cast if k is None]
+    held = sorted({k for s, k in cast if k is not None})
+    text = '%d of %d new spell(s) cast with no refusal (%s)' % (len(done), len(cast), ', '.join(str(s.get('id')) for s in done[:9]) or 'none')
+    if held:
+        text += '; held back by %s' % '/'.join(held)
+    return (PASS if done else SKIP), text
+
+
+async def check_new_spells(io, name, cls, level):
+    """casts every new spell of the class (O982) by its words, as a person on the hotbar; lot 9 adds the packet, hit, buff bar, debuff icon and aura
+    proofs"""
+    key = 'new_spells'
+    spells = io.class_spells()
+    if not spells:
+        return Result(key, name, cls, SKIP, 'no spell list for the class')
+    cast = []
+    for s in new_spells_pick(spells, level):
+        heard = await io.said_and_heard(s['words'], SPELL_GAP)
+        cast.append((s, spell_refusal(heard)))
+    status, text = new_spells_verdict(cast)
+    return Result(key, name, cls, status, text)
+
+
 # Archivist Maelis's tales: the list window (7170), one tale (7171), by the buttons a person presses
 TALES_NPC = 'Archivist Maelis'
 TALES_LIST_MODAL = 7170
@@ -12714,6 +12767,7 @@ CHECKS = [
     ('chore_salvage', check_chore_salvage, lambda c: True),   # O653: a rolled piece the bot will not wear, broken down at the bench
     ('boss_copy_walk', check_boss_copy_walk, lambda c: True),   # O652: a copy of a key boss of its own: walk, fight, step off the marks, loot
     ('spell_support', check_spell_support, lambda c: True),   # O655: the support and healing spells of the class cast by their words; the spells only a quest teaches are refused
+    ('new_spells', check_new_spells, lambda c: True),   # O982: the new spells of the class (ids 256-444) cast by their words; lot 9 fills the live proofs
     ('tales_read', check_tales_read, lambda c: True),   # O655: Archivist Maelis: the list of tales, Read on one, the windows closed
     ('pinnacle_read', check_pinnacle_read, lambda c: True),   # O667: the Keeper of the Pinnacle: the window of the four Ascended bosses, Open refused without a set, Close
     ('kill_task', check_kill_task, lambda c: True),   # O655: the kill task board: accept an offer, it is active, abandon it

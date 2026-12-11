@@ -668,6 +668,18 @@ Os lotes 1 a 7 rodam em paralelo. Com 2 agentes por lote: um faz a inicial e a a
 - Marcadores por linha em `spells_chaos.xml`, comentário vazio, para os lotes não se pisarem.
 - O formato da lista de `test_spelltour` para 21 classes e o esqueleto do teste de bot `new_spells`.
 
+**Estado do lote 0 (2026-12-11): feito em código e testes, sem nenhuma magia nova.** O que existe e onde:
+
+- Blocos, níveis e degraus: `server/data/scripts/chaos/new_spells_config.lua` (`ChaosNewSpells`) e `server/tools/new_spells.py` (`--check`). Cada lote grava as suas linhas em `new_spells_<linha>_config.lua` com `ChaosNewSpells.register{...}`, uma linha por magia começando com `["chave"] = {id = N,`.
+- Ids largos: `chaos-ctl.sh widespellids-status`, `widespellids-on [restart]`, `widespellids-off [restart]`; app de admin em Comandos > Ações rápidas > Sistema (VPS) > Ids largos de magia; app do PC em VPS e manutenção > Ids largos de magia. A chave segue desligada. Precisa de APK novo: Config > Atualização do app.
+- `spell_ids_test.lua` aceita acima de 255 só dentro dos blocos. Na instalação, `register_spells.py` deixa a linha do bloco comentada enquanto `chaosWideSpellIds` estiver desligada.
+- O ícone de recarga com id acima de 255 está coberto pela lógica do cliente (`spellfix_test.lua`, magia sintética 300). Num cliente de verdade ainda não foi visto.
+- Regras do CI: `check_attack_counts.py` (18 / 23 / Mestre das Feras 24 por bloco presente, `--complete`), `MAX_SPELLS` 42, `rotation_sim.py --ladder` com os degraus fixos.
+- Formas de dano: `spell_shapes_core.lua` (chain, zone, delayed, cross, rain, dash, bend, phased), ligadas em `_attackkit.lua`; `tests/spell_shapes_test.lua`.
+- Auras e teto de debuff: `class_auras_core.lua` e `new_spells_effects.lua`; linhas `ns_<chave>` em `chaos_buffs.lua`; `tests/class_auras_test.lua`, `tests/new_spells_test.lua`.
+- Arte: `client/tools/sprites/gen_new_spell_fx.py`, especificações vazias em `new_spell_fx/<linha>.py`, `build_pair_new_spells.py`, a porta `data/lib/chaos_new_spell_fx.lua` (campos `nsfx`, `nsshot`, `nswarn` da magia); par 121 em `client_pair.PAIR_NEW_SPELLS`.
+- Marcadores por linha no fim de `spells_chaos.xml`; `test_spelltour` com `CHAOS_SPELLTOUR_MODE=new`; teste de bot `new_spells` (SKIP até as magias entrarem).
+
 ### 10.2 Cada lote de linha
 
 1. As 27 linhas em `spells_chaos.xml` no seu marcador; scripts em `data/spells/chaos/<classe>/`; números em `new_spells_<linha>_config.lua`.

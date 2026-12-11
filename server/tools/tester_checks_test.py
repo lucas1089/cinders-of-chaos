@@ -8125,6 +8125,44 @@ class SpellSupport(unittest.TestCase):
         self.assertIn('spell_support', TX.KEYS)
 
 
+class NewSpells(unittest.TestCase):
+    # O982 lot 0: the outline of the new spells check
+    LIST = [spell('exori nova', 'attack', 12, id=256), spell('utito nova', 'support', 45, id=262), spell('exura nova', 'healing', 20, id=264),
+            spell('exori high', 'attack', 450, id=260), spell('old', 'attack', 1, id=40), spell('nameless', 'attack', 1),
+            spell('exori other', 'attack', 12, id=265, params=True)]
+
+    def go(self, io, level=100):
+        return run(TX.check_new_spells(io, 'Tester New', 'Warrior', level))
+
+    def test_the_pick(self):
+        self.assertEqual([s['id'] for s in TX.new_spells_pick(self.LIST, 100)], [256, 262, 264], 'only the O982 blocks, at the level, in id order')
+        self.assertEqual(TX.new_spells_pick(self.LIST, 5), [])
+        self.assertEqual(len(TX.new_spells_pick([spell('a', id=300), spell('a', id=301)], 999)), 1, 'one row per words')
+
+    def test_no_new_spell_is_a_skip(self):
+        r = self.go(SpellIO([spell('old', 'attack', 1, id=40)]))
+        self.assertEqual(r.status, TX.SKIP)
+        self.assertIn('O982', r.detail)
+        self.assertEqual(self.go(SpellIO([])).status, TX.SKIP)
+
+    def test_cast_and_refusals(self):
+        io = SpellIO(self.LIST, {'utito nova': ['You are exhausted.']})
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(io.cast, ['exori nova', 'utito nova', 'exura nova'])
+        self.assertIn('2 of 3 new spell(s)', r.detail)
+        self.assertIn('held back by exhausted', r.detail)
+        r = self.go(SpellIO(self.LIST, {'exura nova': ['You must learn this spell first.']}))
+        self.assertEqual(r.status, TX.FAIL)
+        self.assertIn('264 exura nova (unknown)', r.detail)
+        r = self.go(SpellIO(self.LIST, {w: ['You do not have enough mana.'] for w in ('exori nova', 'utito nova', 'exura nova')}))
+        self.assertEqual(r.status, TX.SKIP)
+
+    def test_listed(self):
+        self.assertIn('new_spells', TX.KEYS)
+        self.assertLess(TX.KEYS.index('new_spells'), TX.KEYS.index('ascension_walk'), 'before the class changes')
+
+
 class TalesIO(FakeIO):
     def __init__(self, listing, tale=None, answers=None):
         super().__init__(answers=dict({'path npc Archivist Maelis': {'here': True}}, **(answers or {})))

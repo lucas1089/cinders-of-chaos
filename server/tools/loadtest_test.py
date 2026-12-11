@@ -213,6 +213,8 @@ SPELLS = """<spells>
 	<instant group="attack" name="Cleave" words="kah cleave" level="1" script="i.lua" />
 </spells>"""
 sp = lt.parse_spells(SPELLS)
+eq(lt.parse_spells('<instant name="N" words="w n" spellid="300" />')[0]['id'], 300, 'the spell id (O982: the new spells by their block)')
+eq(sp[0]['id'], None, 'no spellid: None')
 eq([s['words'] for s in sp], ['drai ring', 'drai fan', 'kah bolt', 'kah learn', 'drai snar', 'vyr sang khar', 'heal',
                               'aleta grav', 'kah cleave'], 'every instant, comments skipped, self-closing ones too')
 eq((sp[0]['level'], sp[0]['mana'], sp[0]['cooldown'], sp[0]['groupcooldown'], sp[0]['vocations']),

@@ -70,6 +70,7 @@ final class FoldInfo {
             {"Login com Google e Discord", "integracoes"},
             {"Saúde e espaço", "sistema"},
             {"Failsafe (volta sozinho)", "sistema"},
+            {"Ids largos de magia", "sistema"},
             {"VPS", "sistema"},
             {"Serviços", "sistema"},
             {"Servidor como usuário chaos", "sistema"},

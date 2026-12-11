@@ -700,7 +700,7 @@ def parse_vocations(text):
 
 
 def parse_spells(text):
-    """[{words, name, group, level, mana, cooldown, groupcooldown, needtarget, vocations}] of the instant spells of a
+    """[{words, name, group, level, mana, cooldown, groupcooldown, needtarget, needlearn, params, id, vocations}] of the instant spells of a
     data/spells/spells.xml (comments skipped; an empty vocation list means every vocation, as in the engine)"""
     out = []
     text = re.sub(r'<!--.*?-->', '', text, flags=re.S)
@@ -712,7 +712,7 @@ def parse_spells(text):
                     'level': int(a.get('level', a.get('lvl', 0)) or 0), 'mana': int(a.get('mana', 0) or 0),
                     'cooldown': int(a.get('cooldown', 2000) or 0), 'groupcooldown': int(a.get('groupcooldown', 2000) or 0),
                     'needtarget': a.get('needtarget') == '1', 'needlearn': a.get('needlearn') == '1',
-                    'params': a.get('params') == '1',
+                    'params': a.get('params') == '1', 'id': int(a['spellid']) if str(a.get('spellid', '')).isdigit() else None,
                     'vocations': set(re.findall(r'<vocation\s+name\s*=\s*"([^"]+)"', m.group(3) or ''))})
     return out
 

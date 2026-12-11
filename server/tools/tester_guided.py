@@ -134,6 +134,7 @@ ROWS = [
     C('auto_setup', A_SPELLS, 'opens Auto setup and reads the preset of its level', 'the list matches autorotation_data.lua'),
     C('spell_quest', A_SPELLS, 'does the spell quest of its level', 'the spell is learned, the gold reward in the bank'),
     C('spell_support', A_SPELLS, 'casts the support and healing spells of its class', 'each cast is taken; a quest-only spell is refused'),
+    C('new_spells', A_SPELLS, 'casts the new spells of its class (O982, ids 256-444) by their words', 'each cast is taken; none at the level is a SKIP until the lots add them'),
     C('trial_walk', A_SPELLS, 'walks the trial of its vocation', 'the stages answer and end'),
     C('closed_spell_ranks', A_SPELLS, 'hunts and reads SP and ranks', 'SP against the model\'s pace, the state message', closed=True),
     C('closed_spell_forms', A_SPELLS, 'picks Forms on a TEST ONLY rank and fights', 'the price, the free window, the fight', closed=True),
