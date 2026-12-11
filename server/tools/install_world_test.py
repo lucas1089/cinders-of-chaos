@@ -195,6 +195,68 @@ try:
     rc, lines = W.install(srv3, world, stamp='T5')
     ok(rc == 0 and any('WARNING: no data/items/items.otb' in l for l in lines), 'a clean manifest audit installs with a WARNING: %s' % lines)
 
+    # ---- campaign data (O965): <id>-campaign.json copied, data/lib/chaos_campaign.lua written for campaign.lua
+    def campaign(**over):
+        c = dict(schema='chaos-campaign/1', id='new_world', name='New World', seed=1, gate_block=[47110, 47129],
+                 acts=[dict(id='a1', name='Act One', zones=['z1']), dict(id='a2', name='Act "Two"', zones=['z2'])],
+                 zones=[dict(id='z1', name='Ash Fields', act='a1', level=[8, 20], start=[OX + 1, OY + 1, Z],
+                             boss=dict(name='The Rot King', room=[OX, OY, OX + 4, OY + 4, Z], at=[OX + 2, OY + 2, Z]),
+                             copies=[dict(copy=0, area='z1', dx=0, dy=0, box=[OX, OY, OX + 4, OY + 4], start=[OX + 1, OY + 1, Z],
+                                          cap=50, junk='dropped')]),
+                        dict(id='z2', name='Varn', act='a2', level=[20, 40], start=[OX + 6, OY + 6, Z],
+                             copies=[dict(copy=0, area='z2', dx=0, dy=0, box=[OX + 5, OY + 5, OX + 9, OY + 9], start=[OX + 6, OY + 6, Z], cap=50)])],
+                 gates=[dict(id='g1', aid=47110, kind='portal', at=[OX + 4, OY + 4, Z], to=[OX + 6, OY + 6, Z], boss='The Rot King',
+                             from_act='a1', to_act='a2')],
+                 cities=[dict(id='hold', name='Hold', act='a1', temple=[OX + 1, OY + 1, Z],
+                              tp_portals=[dict(at=[OX + 3, OY + 1, Z], target='z1', kind='zone')])])
+        c.update(over)
+        return c
+
+    def with_campaign(folder, c, raw=None):
+        make_world(folder)
+        with open(os.path.join(folder, 'new_world-campaign.json'), 'w', encoding='utf-8') as f:
+            f.write(raw if raw is not None else json.dumps(c))
+        return folder
+
+    srvc = make_server(os.path.join(tmp, 'srvc'))
+    cw = with_campaign(os.path.join(tmp, 'camp'), campaign())
+    rc, lines = W.install(srvc, cw, dry=True)
+    ok(rc == 0 and any('would write data/lib/chaos_campaign.lua' in l for l in lines), 'dry run names the campaign Lua: %s' % lines)
+    ok(not os.path.exists(os.path.join(srvc, 'data', 'lib', 'chaos_campaign.lua')), 'the dry run writes no campaign Lua')
+    rc, lines = W.install(srvc, cw, stamp='C1')
+    lua = os.path.join(srvc, 'data', 'lib', 'chaos_campaign.lua')
+    ok(rc == 0 and os.path.isfile(lua) and any('campaign data for the server' in l for l in lines), 'a campaign world installs: %s' % lines)
+    ok(open(os.path.join(srvc, 'data', 'world', 'new_world-campaign.json'), 'rb').read()
+       == open(os.path.join(cw, 'new_world-campaign.json'), 'rb').read(), 'the campaign JSON is copied byte for byte')
+    text = open(lua, encoding='utf-8').read()
+    ok('junk' not in text and 'The Rot King' in text and '47110' in text, 'the Lua holds what the server reads only')
+    for lj in ('luajit', 'lua5.3'):
+        if shutil.which(lj):
+            probe = ('local t = dofile(arg[1]); assert(t.world == "new_world"); assert(#t.zones == 2); '
+                     'assert(t.zones[1].copies[1].cap == 50); assert(t.gates[1].aid == 47110); '
+                     'assert(t.acts[2].name == \'Act "Two"\'); assert(t.cities[1].tp_portals[1].target == "z1"); print("ok")')
+            pf = os.path.join(tmp, 'probe.lua')
+            open(pf, 'w').write(probe + '\n')
+            p = subprocess.run([lj, pf, lua], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                               universal_newlines=True, timeout=60)
+            ok(p.stdout.strip() == 'ok', 'the campaign Lua loads in %s: %s' % (lj, p.stdout))
+    before = tree(srvc)
+    rc, lines = W.install(srvc, cw, stamp='C2')
+    ok(rc == 0 and any('nothing to do' in l for l in lines) and tree(srvc) == before, 'a campaign world a second time: nothing to do')
+    refused(with_campaign(os.path.join(tmp, 'camp_bad'), None, raw='{not json'), srvc, 'does not parse', 'a campaign file that does not parse')
+    refused(with_campaign(os.path.join(tmp, 'camp_aid'), campaign(gates=[dict(id='g', aid=47200, from_act='a1')])), srvc,
+            'outside 47110-47129', 'a gate outside the gate block')
+    refused(with_campaign(os.path.join(tmp, 'camp_act'), campaign(gates=[dict(id='g', aid=47111, from_act='a9')])), srvc,
+            'unknown act', 'a gate after an unknown act')
+    refused(with_campaign(os.path.join(tmp, 'camp_cp'), campaign(zones=[dict(id='z1', act='a1', copies=[])])), srvc,
+            'has no copy', 'a zone without a copy')
+    refused(with_campaign(os.path.join(tmp, 'camp_id'), campaign(id='other')), srvc, 'names the world', 'a campaign of another world')
+    refused(with_campaign(os.path.join(tmp, 'camp_schema'), campaign(schema='x/1')), srvc, 'schema', 'a campaign without its schema')
+    rc, lines = W.install(srvc, make_world(os.path.join(tmp, 'nocamp')), stamp='C3')
+    ok(rc == 0 and not os.path.exists(lua) and any('remove data/lib/chaos_campaign.lua' in l for l in lines),
+       'a world without campaign removes the old Lua: %s' % lines)
+    ok(os.path.isfile(os.path.join(srvc, 'world-backups', 'C3', 'data', 'lib', 'chaos_campaign.lua')), 'the old campaign Lua is backed up')
+
     # ---- install_all: the step only when asked, the old map steps skipped on a generated world
     def install_all(*args, env=None):
         e = dict(os.environ)

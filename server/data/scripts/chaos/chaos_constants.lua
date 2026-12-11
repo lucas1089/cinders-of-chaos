@@ -574,6 +574,15 @@ Chaos.tables.emberAtlas = "chaos_ember_atlas"
 -- items 60401 - 60412 (tools/install_tree_jewels.py); no table
 ChaosOpcodes.treeJewels = 187
 Chaos.storage.treeJewels = 7103390
+-- Campaign gates, copies and waypoints (O965, new map phase 1 part C; client game_campaign, the waypoint window;
+-- campaign.lua, campaign_core.lua, campaign_config.lua): opcode 131 was free in the reference server list, the base
+-- client's ExtendedIds, every ChaosOpcodes value and every client module (130, the lowest free one, left to the parallel
+-- Sendas Errantes branch; tests/campaign_test.lua checks it); storages 7101030 - 7101039 reserved (+0 act bosses killed,
+-- a bit per act; +1..+3 waypoints unlocked, 30 zones a key; +4 the campaign finished; +5..+9 free); action ids
+-- 47130 - 47139 reserved (47130 a city portal room portal, 47131 a waypoint stone; the gates keep the generator's
+-- 47110 - 47129); no table
+ChaosOpcodes.campaign = 131
+Chaos.storage.campaign = 7101030
 -- Marriage (O935, the base priest Melys runs the base script Lynda.lua; data/lib/chaos_marriage.lua, marriage.lua,
 -- marriage_core.lua, marriage_config.lua): no opcode, no storage; table chaos_marriage (one row per character)
 Chaos.tables.marriage = "chaos_marriage"

@@ -1,0 +1,518 @@
+-- Campaign gates, copies and waypoints (O965): pure rules, no engine calls (tests/campaign_test.lua). Numbers:
+-- campaign_config.lua; engine glue: campaign.lua. server/README.md "Campaign gates, copies and waypoints (O965)".
+--
+-- The data is the table of data/lib/chaos_campaign.lua (tools/install_world.py writes it from <id>-campaign.json of
+-- tools/world_campaign.py):
+--   world, name, gate_block = {lo, hi}
+--   acts   = {{id, name, cont, city, zones = {zone id, ...}}}                      in play order
+--   zones  = {{id, name, act, hub, level = {lo, hi}, start = {x, y, z}, floors,
+--              boss = {name, room = {x1, y1, x2, y2, z}, at} or nil,
+--              copies = {{copy, area, dx, dy, box = {x1, y1, x2, y2}, start = {x, y, z}, cap}}}}   in play order
+--   gates  = {{id, aid, kind = "hole" | "portal", at = {x, y, z}, to = {x, y, z}, boss, from_act, to_act, zone}}
+--   cities = {{id, name, act, cont, temple = {x, y, z}, serves = {act id}, waypoint = {x, y, z} or nil,
+--              tp_portals = {{at = {x, y, z}, target = area id, kind = "zone" | ...}}}}
+-- Positions are {x, y, z} lists in the data; the core turns them into {x =, y =, z =}.
+-- Lua 5.1 / LuaJIT and 5.3.
+
+ChaosCampaignCore = ChaosCampaignCore or {}
+local K = ChaosCampaignCore
+
+local floor = math.floor
+
+-- ---------------------------------------------------------------- small helpers
+function K.pos(p)
+	if type(p) ~= "table" then
+		return nil
+	end
+	local x, y, z = tonumber(p.x or p[1]), tonumber(p.y or p[2]), tonumber(p.z or p[3])
+	if not (x and y and z) then
+		return nil
+	end
+	return {x = floor(x), y = floor(y), z = floor(z)}
+end
+
+function K.key(p)
+	return p.x .. "," .. p.y .. "," .. p.z
+end
+
+function K.same(a, b)
+	return a ~= nil and b ~= nil and a.x == b.x and a.y == b.y and a.z == b.z
+end
+
+-- bit i (0-based) of a non-negative number, in plain arithmetic (Lua 5.1 has no bit operators)
+function K.hasBit(v, i)
+	v = tonumber(v) or 0
+	if v < 0 then
+		return false
+	end
+	return floor(v / 2 ^ i) % 2 == 1
+end
+
+function K.setBit(v, i)
+	v = tonumber(v) or 0
+	if v < 0 then
+		v = 0
+	end
+	if K.hasBit(v, i) then
+		return floor(v)
+	end
+	return floor(v + 2 ^ i)
+end
+
+local function inBox(box, p)
+	return p.x >= box[1] and p.x <= box[3] and p.y >= box[2] and p.y <= box[4]
+end
+
+local function lower(s)
+	return type(s) == "string" and s:lower() or nil
+end
+
+-- ---------------------------------------------------------------- the index
+-- -> idx or nil, error text. idx: acts (list, each with .index), actById, zones (list, .index, .copies with .box and
+-- .start as positions), zoneById, areaToCopy[area] = {zone, copy}, gates, gateByAid, cities, cityById, actBoss[act id]
+-- = boss name, bossNames[lower name] = true, lastAct, firstZoneOfAct[act id] = zone
+function K.index(data, cfg)
+	if type(data) ~= "table" then
+		return nil, "no campaign data"
+	end
+	if type(data.acts) ~= "table" or type(data.zones) ~= "table" or #data.acts == 0 or #data.zones == 0 then
+		return nil, "no acts or zones"
+	end
+	local idx = {world = data.world, name = data.name, acts = {}, actById = {}, zones = {}, zoneById = {}, areaToCopy = {},
+		gates = {}, gateByAid = {}, cities = {}, cityById = {}, actBoss = {}, bossNames = {}, firstZoneOfAct = {}}
+	local bitsMax = cfg and cfg.storage and (cfg.storage.waypointKeys * cfg.storage.bitsPerKey) or 90
+	if #data.acts > 30 then
+		return nil, "more than 30 acts (one storage bit each)"
+	end
+	if #data.zones > bitsMax then
+		return nil, "more than " .. bitsMax .. " zones (one waypoint bit each)"
+	end
+	for i, a in ipairs(data.acts) do
+		if type(a) ~= "table" or type(a.id) ~= "string" or idx.actById[a.id] then
+			return nil, "act " .. i .. ": no id or the id twice"
+		end
+		local act = {id = a.id, name = a.name or a.id, cont = a.cont, city = a.city, index = i, zones = {}}
+		idx.acts[i] = act
+		idx.actById[a.id] = act
+	end
+	for i, z in ipairs(data.zones) do
+		if type(z) ~= "table" or type(z.id) ~= "string" or idx.zoneById[z.id] then
+			return nil, "zone " .. i .. ": no id or the id twice"
+		end
+		local act = idx.actById[z.act]
+		if not act then
+			return nil, "zone " .. z.id .. ": unknown act " .. tostring(z.act)
+		end
+		local zone = {id = z.id, name = z.name or z.id, act = z.act, hub = z.hub, index = i, start = K.pos(z.start),
+			level = type(z.level) == "table" and {tonumber(z.level[1]) or 0, tonumber(z.level[2]) or 0} or {0, 0},
+			copies = {}, byCopy = {}}
+		if type(z.boss) == "table" and type(z.boss.name) == "string" then
+			local room = z.boss.room
+			zone.boss = {name = z.boss.name, at = K.pos(z.boss.at)}
+			if type(room) == "table" and #room >= 5 then
+				zone.boss.room = {tonumber(room[1]), tonumber(room[2]), tonumber(room[3]), tonumber(room[4]), tonumber(room[5])}
+			end
+			idx.bossNames[z.boss.name:lower()] = true
+		end
+		for _, c in ipairs(type(z.copies) == "table" and z.copies or {}) do
+			local box, start = c.box, K.pos(c.start)
+			if type(box) ~= "table" or #box < 4 or not start then
+				return nil, "zone " .. z.id .. ": a copy without box or start"
+			end
+			local cp = {copy = tonumber(c.copy) or #zone.copies, area = c.area, dx = tonumber(c.dx) or 0, dy = tonumber(c.dy) or 0,
+				box = {tonumber(box[1]), tonumber(box[2]), tonumber(box[3]), tonumber(box[4])}, start = start,
+				cap = math.max(1, tonumber(c.cap) or 50), zone = zone}
+			zone.copies[#zone.copies + 1] = cp
+			zone.byCopy[cp.copy] = cp
+			if type(c.area) == "string" then
+				idx.areaToCopy[c.area] = cp
+			end
+		end
+		if #zone.copies == 0 then
+			return nil, "zone " .. z.id .. ": no copy"
+		end
+		zone.start = zone.start or zone.copies[1].start
+		idx.zones[i] = zone
+		idx.zoneById[z.id] = zone
+		act.zones[#act.zones + 1] = zone
+		if not idx.firstZoneOfAct[act.id] then
+			idx.firstZoneOfAct[act.id] = zone
+		end
+	end
+	for _, act in ipairs(idx.acts) do
+		if #act.zones == 0 then
+			return nil, "act " .. act.id .. ": no zone"
+		end
+	end
+	local lo, hi = 47110, 47129
+	if cfg and cfg.gateBlock then
+		lo, hi = cfg.gateBlock[1], cfg.gateBlock[2]
+	end
+	for i, g in ipairs(type(data.gates) == "table" and data.gates or {}) do
+		local aid = tonumber(g.aid)
+		if not aid or aid < lo or aid > hi or idx.gateByAid[aid] then
+			return nil, "gate " .. i .. ": action id " .. tostring(g.aid) .. " outside " .. lo .. "-" .. hi .. " or twice"
+		end
+		if not idx.actById[g.from_act] then
+			return nil, "gate " .. tostring(g.id) .. ": unknown act " .. tostring(g.from_act)
+		end
+		local gate = {id = g.id, aid = aid, kind = g.kind == "portal" and "portal" or "hole", at = K.pos(g.at), to = K.pos(g.to),
+			boss = g.boss, from_act = g.from_act, to_act = g.to_act, zone = g.zone}
+		if not (gate.at and gate.to) then
+			return nil, "gate " .. tostring(g.id) .. ": no position"
+		end
+		idx.gates[#idx.gates + 1] = gate
+		idx.gateByAid[aid] = gate
+		if type(g.boss) == "string" then
+			idx.actBoss[g.from_act] = g.boss
+		end
+	end
+	-- an act without a gate after it (the last act): the boss of its last zone with a boss
+	for _, act in ipairs(idx.acts) do
+		if not idx.actBoss[act.id] then
+			for i = #act.zones, 1, -1 do
+				if act.zones[i].boss then
+					idx.actBoss[act.id] = act.zones[i].boss.name
+					break
+				end
+			end
+		end
+	end
+	idx.lastAct = idx.acts[#idx.acts]
+	for i, c in ipairs(type(data.cities) == "table" and data.cities or {}) do
+		if type(c) == "table" and type(c.id) == "string" then
+			local city = {id = c.id, name = c.name or c.id, act = c.act, cont = c.cont, temple = K.pos(c.temple),
+				waypoint = K.pos(c.waypoint), serves = type(c.serves) == "table" and c.serves or {}, portals = {}, index = i}
+			for _, tp in ipairs(type(c.tp_portals) == "table" and c.tp_portals or {}) do
+				local at, cp = K.pos(tp.at), type(tp.target) == "string" and idx.areaToCopy[tp.target] or nil
+				if at and cp and (tp.kind == nil or tp.kind == "zone") then
+					city.portals[#city.portals + 1] = {at = at, zone = cp.zone, copy = cp.copy}
+				end
+			end
+			idx.cities[#idx.cities + 1] = city
+			idx.cityById[c.id] = city
+		end
+	end
+	return idx
+end
+
+-- the campaign file is for the map the server runs (config.lua mapName): else the whole system stays inert
+function K.forMap(data, mapName)
+	return type(data) == "table" and type(data.world) == "string" and data.world ~= "" and data.world == mapName
+end
+
+-- ---------------------------------------------------------------- acts and gates
+function K.actDone(idx, mask, actId)
+	local act = idx.actById[actId]
+	return act ~= nil and K.hasBit(mask, act.index - 1)
+end
+
+-- may a character enter the zones of an act? -> true, or false and the boss name that opens it
+function K.actOpen(idx, actId, mask, accountDone)
+	local act = idx.actById[actId]
+	if not act then
+		return false, nil
+	end
+	if act.index == 1 or accountDone then
+		return true
+	end
+	local prev = idx.acts[act.index - 1]
+	if K.hasBit(mask, prev.index - 1) then
+		return true
+	end
+	return false, idx.actBoss[prev.id] or prev.name
+end
+
+-- a gate tile of the gate block: open when the act before it is done (or the account finished the campaign)
+function K.gatePass(idx, gate, mask, accountDone)
+	if accountDone or K.actDone(idx, mask, gate.from_act) then
+		return true
+	end
+	return false, gate.boss or idx.actBoss[gate.from_act] or gate.from_act
+end
+
+-- what a step on a tile of a gate's action id means: "portal" (the portal itself), "arrival" (a hole's landing tile
+-- reached from another floor or from afar), or nil (the hole tile itself, a walk over the landing tile)
+function K.gateStep(gate, position, fromPosition)
+	if gate.kind == "portal" then
+		return K.same(position, gate.at) and "portal" or nil
+	end
+	if not K.same(position, gate.to) then
+		return nil
+	end
+	local f = K.pos(fromPosition)
+	if not f or f.z ~= position.z or math.max(math.abs(f.x - position.x), math.abs(f.y - position.y)) > 1 then
+		return "arrival"
+	end
+	return nil
+end
+
+-- a refused hole arrival goes back up beside the hole: the 8 tiles round it on its floor, the nearest to the tile the
+-- player came from first (then north, east, south, west order); the engine takes the first it can stand on
+function K.backSpots(gate, fromPosition)
+	local at, f = gate.at, K.pos(fromPosition)
+	local out = {}
+	for _, d in ipairs({{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}}) do
+		out[#out + 1] = {x = at.x + d[1], y = at.y + d[2], z = at.z}
+	end
+	if f and f.z == at.z then
+		table.sort(out, function(a, b)
+			local da = math.max(math.abs(a.x - f.x), math.abs(a.y - f.y))
+			local db = math.max(math.abs(b.x - f.x), math.abs(b.y - f.y))
+			if da ~= db then
+				return da < db
+			end
+			return (a.y * 100000 + a.x) < (b.y * 100000 + b.x)
+		end)
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- copies
+-- the copy a position lies in (any floor: the copy boxes never overlap), or nil
+function K.copyAt(idx, p)
+	p = K.pos(p)
+	if not p then
+		return nil
+	end
+	for _, zone in ipairs(idx.zones) do
+		for _, cp in ipairs(zone.copies) do
+			if inBox(cp.box, p) then
+				return cp
+			end
+		end
+	end
+	return nil
+end
+
+-- players in each copy of a zone: positions = {{x, y, z, id}}; skip = the id not counted (the one who moves)
+function K.counts(zone, positions, skip)
+	local out = {}
+	for _, cp in ipairs(zone.copies) do
+		out[cp.copy] = 0
+	end
+	for _, p in ipairs(positions or {}) do
+		if p.id == nil or p.id ~= skip then
+			for _, cp in ipairs(zone.copies) do
+				if inBox(cp.box, p) then
+					out[cp.copy] = out[cp.copy] + 1
+					break
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- the party's copies of this zone in order: the leader's first, then the members' by how many stand there (ties: the
+-- lower copy number). leader = position or nil, members = {position}
+function K.partyPrefer(zone, leader, members)
+	local out, seen = {}, {}
+	local function copyOf(p)
+		p = K.pos(p)
+		if not p then
+			return nil
+		end
+		for _, cp in ipairs(zone.copies) do
+			if inBox(cp.box, p) then
+				return cp.copy
+			end
+		end
+		return nil
+	end
+	local lc = copyOf(leader)
+	if lc then
+		out[1] = lc
+		seen[lc] = true
+	end
+	local tally = {}
+	for _, m in ipairs(members or {}) do
+		local c = copyOf(m)
+		if c and not seen[c] then
+			tally[c] = (tally[c] or 0) + 1
+		end
+	end
+	local rest = {}
+	for c, n in pairs(tally) do
+		rest[#rest + 1] = {c = c, n = n}
+	end
+	table.sort(rest, function(a, b)
+		if a.n ~= b.n then
+			return a.n > b.n
+		end
+		return a.c < b.c
+	end)
+	for _, r in ipairs(rest) do
+		out[#out + 1] = r.c
+	end
+	return out
+end
+
+-- the copy to send a player to: the first of `prefer` with room, else the least full with room (ties: the lowest copy
+-- number); nil when every copy is at its cap
+function K.chooseCopy(zone, counts, prefer)
+	for _, c in ipairs(prefer or {}) do
+		local cp = zone.byCopy[c]
+		if cp and (counts[c] or 0) < cp.cap then
+			return cp
+		end
+	end
+	local best
+	for _, cp in ipairs(zone.copies) do
+		local n = counts[cp.copy] or 0
+		if n < cp.cap and (not best or n < (counts[best.copy] or 0) or (n == (counts[best.copy] or 0) and cp.copy < best.copy)) then
+			best = cp
+		end
+	end
+	return best
+end
+
+-- ---------------------------------------------------------------- waypoints
+-- the storage offset (from storage.waypoints) and the bit of a zone
+function K.waypointSlot(cfg, zone)
+	local per = cfg.storage.bitsPerKey
+	local i = zone.index - 1
+	return cfg.storage.waypoints + floor(i / per), i % per
+end
+
+-- values = {[offset] = storage value}: is the zone's waypoint unlocked?
+function K.unlocked(cfg, values, zone)
+	local off, bit = K.waypointSlot(cfg, zone)
+	return K.hasBit(values[off], bit)
+end
+
+-- the zone whose start area holds a position (startRadius tiles round the start of any of its copies, same floor)
+function K.startArea(idx, p, radius)
+	p = K.pos(p)
+	if not p then
+		return nil
+	end
+	for _, zone in ipairs(idx.zones) do
+		for _, cp in ipairs(zone.copies) do
+			local s = cp.start
+			if s.z == p.z and math.abs(s.x - p.x) <= radius and math.abs(s.y - p.y) <= radius then
+				return zone, cp
+			end
+		end
+	end
+	return nil
+end
+
+-- the rows of the waypoint window: every unlocked zone in play order; for an account that finished the campaign also
+-- the first zone of every act (s = 1 when only the skip opens it). isUnlocked(zone) -> bool
+function K.waypointRows(idx, isUnlocked, accountDone)
+	local rows = {}
+	for _, zone in ipairs(idx.zones) do
+		local open = isUnlocked(zone)
+		local skip = not open and accountDone and idx.firstZoneOfAct[zone.act] == zone
+		if open or skip then
+			local act = idx.actById[zone.act]
+			rows[#rows + 1] = {z = zone.id, n = zone.name, a = act.name, lo = zone.level[1], hi = zone.level[2],
+				s = skip and 1 or nil}
+		end
+	end
+	return rows
+end
+
+-- may the character travel to this zone from a waypoint? -> zone, or nil and the reason ("closed" | "sealed", boss)
+function K.canGo(idx, zoneId, isUnlocked, accountDone, mask)
+	local zone = type(zoneId) == "string" and idx.zoneById[zoneId:sub(1, 64)] or nil
+	if not zone then
+		return nil, "closed"
+	end
+	local open = isUnlocked(zone) or (accountDone and idx.firstZoneOfAct[zone.act] == zone)
+	if not open then
+		return nil, "closed"
+	end
+	local ok, boss = K.actOpen(idx, zone.act, mask, accountDone)
+	if not ok then
+		return nil, "sealed", boss
+	end
+	return zone
+end
+
+-- the stone spots round a city temple: rings from minRange to maxRange, each ring north side first, west to east
+function K.stoneSpots(temple, minRange, maxRange)
+	local out = {}
+	for r = minRange, maxRange do
+		for dy = -r, r do
+			for dx = -r, r do
+				if math.max(math.abs(dx), math.abs(dy)) == r then
+					out[#out + 1] = {x = temple.x + dx, y = temple.y + dy, z = temple.z}
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- is a position within `range` of one of the stones (same floor)?
+function K.nearStone(stones, p, range)
+	p = K.pos(p)
+	if not p then
+		return nil
+	end
+	for _, s in ipairs(stones or {}) do
+		if s.pos.z == p.z and math.abs(s.pos.x - p.x) <= range and math.abs(s.pos.y - p.y) <= range then
+			return s
+		end
+	end
+	return nil
+end
+
+-- ---------------------------------------------------------------- bosses
+-- a dead monster: -> {zone, copy, act, isAct, isLast} when it is the boss of a zone and died inside one of its copies
+function K.bossKill(idx, name, p)
+	local n = lower(name)
+	p = K.pos(p)
+	if not n or not p or not idx.bossNames[n] then
+		return nil
+	end
+	for _, zone in ipairs(idx.zones) do
+		if zone.boss and zone.boss.name:lower() == n then
+			for _, cp in ipairs(zone.copies) do
+				if inBox(cp.box, p) then
+					local act = idx.actById[zone.act]
+					local actBoss = lower(idx.actBoss[act.id])
+					return {zone = zone, copy = cp, act = act, isAct = actBoss == n, isLast = actBoss == n and act == idx.lastAct}
+				end
+			end
+		end
+	end
+	return nil
+end
+
+-- the boss room of a copy (the zone's room moved by the copy's offset), with a margin
+function K.inBossRoom(zone, cp, p, margin)
+	p = K.pos(p)
+	local r = zone.boss and zone.boss.room
+	if not (p and r) then
+		return false
+	end
+	margin = margin or 0
+	return p.z == r[5] and p.x >= r[1] + cp.dx - margin and p.x <= r[3] + cp.dx + margin and
+		p.y >= r[2] + cp.dy - margin and p.y <= r[4] + cp.dy + margin
+end
+
+-- ---------------------------------------------------------------- staff report
+-- counts[zone id] = {[copy] = n} -> lines "Act: zone c0 12/50, c1 3/50 (15 / 100)"
+function K.report(idx, countsByZone)
+	local lines = {}
+	for _, act in ipairs(idx.acts) do
+		local parts = {}
+		for _, zone in ipairs(act.zones) do
+			local c, total, cap = countsByZone[zone.id] or {}, 0, 0
+			local cells = {}
+			for _, cp in ipairs(zone.copies) do
+				local n = c[cp.copy] or 0
+				total, cap = total + n, cap + cp.cap
+				cells[#cells + 1] = string.format("c%d %d/%d", cp.copy, n, cp.cap)
+			end
+			parts[#parts + 1] = string.format("%s [%s] %d/%d", zone.name, table.concat(cells, ", "), total, cap)
+		end
+		lines[#lines + 1] = act.name .. ": " .. table.concat(parts, "; ")
+	end
+	return lines
+end
+
+return K

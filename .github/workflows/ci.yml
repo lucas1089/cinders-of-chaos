@@ -2644,7 +2644,7 @@ jobs:
           python3 -I server/tools/area_plan_water_test.py   # rivers, lakes, bridges and fords (O739): plan rules, the river example, chokepoints
           python3 -I server/tools/area_plan_buildings2_test.py   # buildings phase 2 (O740): floors above, ruins, camps, cellars, the ruined hamlet example
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
-          python3 -I server/tools/install_world_test.py   # install a generated world in place of the base map (O963): checks, audits, copy, config, marker, backups, revert, install_all step world and the skipped base map steps
+          python3 -I server/tools/install_world_test.py   # install a generated world in place of the base map (O963): checks, audits, copy, config, marker, backups, revert, install_all step world and the skipped base map steps; the campaign data of O965 (data/lib/chaos_campaign.lua)
           python3 -I mapeditor/tools/world_form_test.py   # the map editor's New world specs (O856, worldgen_core_test.cpp vectors) taken by the generator; the small form builds clean
           python3 -I mapeditor/tools/pack_worldgen_test.py   # the generator files the editor package ships (O856): a world built from the pack alone, the runtime unpack and pins
           python3 -I mapeditor/tools/generate_here_test.py   # the map editor's Generate here (O861, genhere_core_test.cpp vectors): every grade of the layout tables fits the planner's placement, the plans validate and compile inside the box; phase 2 (O862): spawns, a lake, a plateau, buildings, a floor below compiled by generate_here.py; phase 3 (O865): a plateau of height 2 in every layout, 1-3 lakes, a village

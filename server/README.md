@@ -749,6 +749,7 @@ collision check") and be added here.
 | 125 | `monsterbar` | `monster_tiers.lua`, `worldboss.lua`, `telegraph.lua` | `game_monsterbar`, `game_telegraph` | server -> client `info` / `mech`; O549 (no new opcode): server -> client `floor {id, z, x0, y0, t = [[dx, dy]], c, ms}` and `floorclear {id}`, client -> server `floorhello {v = 1}` (floor telegraphs, see "Floor telegraphs (O549)"; `game_monsterbar` owns the opcode and hands these two actions to `game_telegraph`) |
 | 128 | `goalBoard` | `goalboard.lua`, `goalboard_core.lua`, `goalboard_config.lua` | `game_goalboard` | client -> server `open` / `refresh`; server -> client `board {title, rows = [{key, kind, title, why, cur, max, where}], none}` (O876, "Goal Board (O876)") |
 | 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)") |
+| 131 | `campaign` | `campaign.lua`, `campaign_core.lua`, `campaign_config.lua` | `game_campaign` | client -> server `go {z}`; server -> client `list {city, skip, rows}` / `msg {text, ok}`; inert without the running map's campaign data (O965, see "Campaign gates, copies and waypoints (O965)") |
 | 132 | `ashRite` | `ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua` | `game_ashrite` | server -> client `hud` / `choice` / `hide` / `summary` / `pedlar` / `pedlarhide`; client -> server `deepen` (stoke) / `claim` (seal) / `buy {k}` / `pedlar` (O922, see "Ashen Rite (O922)") |
 | 134 | `carnaval` | `carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, NPC script `carnaval_momo.lua` | `game_carnaval` | server -> client `state` / `hide` / `open`; client -> server `state` / `buy {k}` / `fire` (O923, see "Ember Carnival (O923)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
@@ -942,6 +943,7 @@ No other Chaos opcode collides. The Cinders Anniversary (O925) took **148**: aft
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
 No other Chaos opcode collides. The Ashen Rite (O922) took **132**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.ashRite`; `tests/ashrite_test.lua` checks it). Its brazier carries action id **47953** (47953 - 47954 reserved in `chaos_constants.lua`).
+No other Chaos opcode collides. The campaign waypoints (O965) took **131**, the second free number from 113 (130 was left to a parallel branch): free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.campaign`; `tests/campaign_test.lua` checks the number, that no two `ChaosOpcodes` share one and that only `game_campaign` names it). Its room portals carry action id **47130**, its waypoint stones **47131** (47130 - 47139 reserved); the act gates keep the gate block 47110 - 47129 of O962.
 No other Chaos opcode collides. The Ember Carnival (O923) took **134**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.carnaval`; `tests/carnaval_test.lua` checks it). 130 and 131 stay free for other branches.
 No other Chaos opcode collides. The fight board (O928) took **150**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 140-149 were left alone (144-146 base, 147 the trainer meter, the rest for a parallel branch) (`ChaosOpcodes.fightBoard`; `tests/fightboard_test.lua` checks it).
 No other Chaos opcode collides. The quest guide wisp (O890) took **123**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.questGuide`; `tests/questguide_test.lua` checks the number, that no two `ChaosOpcodes` share it and that the client core sends on it).
@@ -976,6 +978,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7106600 - 7106619 | chase pity (`chase_pity_config.lua` `storage`, `Chaos.storage.chasePity`, O753): +0 .. +4 the misses of rift, waystone, guardian, pocket, fragment; +5 .. +19 free |
 | 7107000 - 7108099 | spell ranks (`spell_ranks_config.lua` `storage`, `Chaos.storage.spellRanks`, O686): +0 .. +499 the packed state of the spell with that id (bits 0-4 rank, 5-6 Form I, 7-8 Form II, 9 awakened), +500 version of the block, +501 awakened spells held, +502 Form changes, +503 reserved (the launch grant was removed), +504 time of the last Form pick, +505 its spell id x 10 + tier (the free change window, phase 4), +510 .. +512 Seals (phase 7), +520 .. +529 awakened ids by slot, +600 .. +1099 SP in 1/10000 SP of the spell with that id |
 | 7101000 - 7101004 | ascension quest (`ascension_quest_config.lua`) |
+| 7101030 - 7101039 | campaign (O965, `campaign_config.lua` `storage`, `Chaos.storage.campaign`): +0 acts done (a bit per act, the act's boss killed), +1..+3 waypoints unlocked (30 bits a key, one per zone, 90 zones), +4 campaign finished (the last act's boss: the account skip); +5..9 free |
 | 7101040 - 7101069 | line spell quests (`Chaos.storage.spellQuest`, `spellquest_core.lua` `keys(n)`; 10 per quest n = 1..3): +0 step (0 none, 1 hunt, 2 trial open, 3 done), +1 kills, +2 fragments, +3 pity, +4 trial attempts, +5 trial cooldown, +6 done time, +7 lines done (a bit per line), +8 and +9 free |
 | 7101070 - 7101079 | the welcome path (`welcomepath_config.lua` `storage`, `Chaos.storage.welcomePath`, O370): +0 state (-1 never seen, 0 on the path, 1 finished, 2 skipped, 3 quiet), +1 current step, +2 kills of the kill step, +3 flags (bit 1: Next Goals opened); +4..9 free. level milestones below |
 | 7101080 - 7101089 | level milestones (`milestones_config.lua` `storage`, O378): +0 the highest milestone level whose Milestone Cache was given or skipped (-1 = not seen yet; the first login sets the baseline); +1..9 free. 7101090 - 7101099 stays free |
@@ -43998,6 +44001,43 @@ The full example is checked without a build (spec, layout, copies, bosses). Its 
 The example builds in about 3 minutes with no QA error and a clean audit: 2.33 million tiles, 415,233 walkable, 178 houses, 6 gates,
 55 zone copies, a 20 MB OTBM. Ostenvale gets 120 houses (core 28, districts 32, 32, 28), O Mirante 28, Bastião 24, Brenmoor 6.
 The way on to the next act (the gate hole or portal) is in copy 0 of a zone only: a copy's players leave by its exit portal and take the hub's portal room.
+
+## Campaign gates, copies and waypoints (O965) (`data/scripts/chaos/campaign.lua`, `campaign_core.lua`, `campaign_config.lua`, client `game_campaign`)
+
+The server side of the campaign world of O962. New map phase 1 part C.
+Inert on today's live map: nothing runs without the campaign data of the running map.
+
+**Data.** `install_world.py` copies `<id>-campaign.json` to `data/world/` and writes `data/lib/chaos_campaign.lua`.
+The Lua file is the part of the JSON the server reads, as a table. No JSON parser in the server Lua.
+`campaign.lua` loads it at startup. It stays inert when the file is missing, does not load, or names another map than config.lua `mapName`.
+A campaign file the core cannot index (no acts or zones, a zone without a copy, a gate outside 47110-47129, an unknown act) is an install refusal.
+A world without campaign data removes an older `chaos_campaign.lua` (backed up first).
+
+**Act gates.** Every gate of the campaign file carries an action id of 47110-47129.
+- Portal gates lose their engine destination at startup. The step moves the player when the act before is done, else sends them back with the boss's name.
+- Hole gates: the landing tile below gets the gate's action id. An arrival from above while sealed goes back up beside the hole (the nearest standable tile, else the zone's first copy start).
+- An act is done when its boss died by that character's hand. The death credits the damage map, the killer and every party member of theirs inside the copy's boss room (3 tiles margin).
+- Bosses are placeholders keyed by name (O962 lists them as missing). A monster of that name gets the death event on spawn. It counts only inside a copy box of its zone.
+- The refusal is pt-BR or English: "The way is sealed: defeat %s to open it."
+
+**Zone copies.** A city portal room portal (O962 `tp_portals`, kind zone) gets action id 47130 and no engine destination.
+The step runs the act gate, then picks a copy: the party leader's copy first, else a party member's, else the least full copy under its cap (50).
+Players are counted inside each copy's box. Every copy full: back, with a line.
+The waypoint window uses the same choice.
+
+**Waypoints.** The first step into a zone's start area (5 tiles round a copy start) unlocks it (a bit per zone, storage 7101031-7101033).
+A waypoint stone (magic forcefield, action id 47131) stands beside each city temple: at the city's `waypoint`, else the first free tile 2-5 tiles out. A reload reuses it.
+Stepping on it opens the window (opcode 131, `list`): the unlocked zones by act, levels.
+Travel (`go`) needs the player within 1 tile of a stone and out of a fight. It goes to the least full copy's start.
+An account that finished the campaign (any character killed the last act's boss, storage 7101034, read from the database and kept 5 minutes) may start at the first zone of any act (owner 2026-12-11). Those rows are marked in the window.
+
+**Staff.** `/campanha` (group 4+): players in every copy of every zone.
+
+**Tests.** `tests/campaign_test.lua` (the core on synthetic data: index and refusals, gates, copy choice with caps and parties, waypoints, account skip, boss credit, report) and `tests/campaign_engine_test.lua` (the engine file on a mocked engine: inert, startup, steps, window, watch, boss deaths, staff) run in the server loop.
+`game_campaign/campaignview_test.lua` runs in the client loop. `install_world_test.py` covers the data step.
+
+**Not done.** No bot covers it yet. The guided tester run (O820) should get rows later: walk into a start area (waypoint unlocked), a sealed gate (refused with the boss name), the boss of act 1 by a party (every member in the room marked), the room portal with two bots of one party (same copy), the waypoint window and a `go`, and a character of a finished account starting at act 2.
+The engine order of a hole step (moved onto the hole, then down) and a cleared teleport destination are assumed from TFS 1.4. Not yet seen on a real server.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
