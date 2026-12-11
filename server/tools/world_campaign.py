@@ -14,9 +14,9 @@ ordered list of zones and at most one city:
     branches from the first city, open hunting land between them, a ridge between two acts' lands; every area opens
     onto its act's land (a dungeon by a hole, a cave one floor down and a ladder), roads join the openings, side paths
     end in the land. No portal between two hunts;
-  * a gate stands between two acts: a passage across the ridge whose tile carries an action id of GATE_ACTION_BLOCK
-    (campaign.lua refuses it from the act before until that act is done); the continents meet on foot by a link area
-    (the great stair up to the Sky, the descent to Hell) behind the gate after the continent's last act;
+  * an open passage crosses the ridge between two acts, a sign with the next act's level band at its end (O974,
+    owner 2026-12-11: no gate, no seal, every act open on foot from the start; the quest guide and the level bands
+    give the order); the continents meet on foot by a link area (the great stair up to the Sky, the descent to Hell);
   * a city (temple, depot, shops, houses round a plaza, a teleport room) per act that names one: a small one is the
     O855 city plan, a large one (houses over SMALL_CITY_HOUSES) a core of quarters round the plaza plus district plans of
     up to 40 houses (the planner's building limit), on the land round the core and by portals of the teleport room;
@@ -43,7 +43,7 @@ import world_gen as WG
 
 CAMPAIGN_MIN = 36000          # every tile at x and y >= this: above every instance grid and the live map
 CAMPAIGN_MAX = 65000
-GATE_ACTION_BLOCK = (47110, 47129)   # one action id per gate between two acts (server/README.md "Campaign world")
+GATE_ACTION_BLOCK = (47110, 47129)   # the action ids of the old act gates (O972); no gate is made since O974
 SMALL_CITY_HOUSES = 12        # up to this many houses: the O855 city plan; more: a core and districts
 QUARTER_SIZE = 30             # a quarter zone of a large city or a district: 30 x 30
 QUARTER_HOUSES = 4            # houses a quarter holds (five do not fit a 30 x 30 quarter every seed)
@@ -359,8 +359,11 @@ def zone_plan(cz, box, z, biome, kind, seed, monsters, entry, exit_, exit_to, th
         if cz.get('water') and fz:
             plan['water'] = dict(lakes=[dict(zone=fz[rng.randrange(len(fz))], radius=[2, 3])])
         if cz.get('plateaus') and fz and zw >= 14 and zh >= 14:
-            plan['plateaus'] = dict(count=1, size=[8, min(12, min(zw, zh) - 4)], height=1, ramps=1,
-                                    zones=[fz[rng.randrange(len(fz))]])
+            # O974: `plateaus: 2` raises two floors (a second tier), so a zone climbs as well as goes down
+            hi_ = 2 if cz.get('plateaus') == 2 and min(zw, zh) >= 21 else 1
+            lo_ = 17 if hi_ == 2 else 8
+            plan['plateaus'] = dict(count=1, size=[lo_, max(lo_, min(lo_ + 4, min(zw, zh) - 4))], height=hi_,
+                                    ramps=1, zones=[fz[rng.randrange(len(fz))]])
             if cz.get('waterfalls'):
                 plan['waterfalls'] = dict(count=1)
     return plan
@@ -614,11 +617,12 @@ def link_area_plan(key, name, box, z_from, z_to, biome, seed, band):
     return plan
 
 
-def gate_text(act_a, act_b, last_zone):
-    """the pt-BR words on the sign before a passage gate (O974): where it leads and the act it waits for"""
-    boss = (last_zone.get('boss') or {}).get('name')
-    need = ('%s for derrotado (%s)' % (boss, last_zone['name'])) if boss else ('%s for concluído' % act_a['name'])
-    return 'Passagem para: %s. Abre quando %s.' % (act_b['name'], need)
+def act_sign_text(act):
+    """the pt-BR words on the sign at an act's entry (O974, owner 2026-12-11: every act open, the sign only informs):
+    the act and its level band"""
+    lo = min(z['level'][0] for z in act['zones'])
+    hi = max(z['level'][1] for z in act['zones'])
+    return '%s: nível %d-%d' % (act['name'], lo, hi)
 
 
 LINK_NAMES = {'up': ('A Grande Escadaria', 'the great stair up'), 'down': ('A Descida', 'the descent'),
@@ -670,7 +674,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     areas, conts = [], []
     nconts = len(camp['continents'])
     occupied = set()
-    gates, zones_out, cities_out, stairs_out = [], [], [], []
+    entries, zones_out, cities_out, stairs_out = [], [], [], []
     town = 0
 
 
@@ -897,7 +901,8 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         city = next(a for a in areas if a['id'] == rec['cities'][0]['area'])
         rec['land_ground'] = city['res']['manifest']['frame']['ground']
     surf = WG.Surface(tiles, walk, areas, client_pair, stock=True)
-    # ================================================================================== ways in, gates, roads
+    surf.both = True     # O974: two families with an edge either way never meet with a plain cut
+    # ================================================================================== ways in, act passages, roads
     width = 3
     nodes = {}          # (grid, act index) -> [land tiles the roads join]
     caves = []
@@ -959,36 +964,46 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
         last = act_by_id[a]['zones'][-1]['id']
         nxt = act_by_id[b]['zones'][0]['id']
         near = WG.box_center(boxes[last])
-        gp = WCN.gate_passage(tiles, walk, owner, grid, act_index[a], act_index[b], near, conts[ca]['theme'],
-                              land_ai[act_index[a]], land_ai.get(act_index[b]), client_pair=client_pair)
+        gp = WCN.act_passage(tiles, walk, owner, grid, act_index[a], act_index[b], near, land_ai[act_index[a]],
+                             land_ai.get(act_index[b]))
         if gp is None:
-            E('gate %s -> %s: no passage across the ridge' % (a, b))
+            E('act %s -> %s: no passage across the ridge' % (a, b))
             continue
-        aid = GATE_ACTION_BLOCK[0] + len(gates)
-        if aid > GATE_ACTION_BLOCK[1]:
-            raise WG.WorldError('more gates than the block %d-%d holds' % GATE_ACTION_BLOCK)
-        gates.append(dict(id='%s_to_%s' % (a, b), kind='passage', aid=aid, at=list(gp['at']), to=list(gp['to']),
-                          **{'from': list(gp['frm'])}, from_act=a, to_act=b, zone=last, next_zone=nxt,
-                          boss=act_by_id[a]['zones'][-1].get('boss'), cont=conts[ca]['id'],
-                          tiles=[list(t) for t in gp['tiles']], arch=gp['arch'],
-                          sign=list(gp['sign']) if gp['sign'] else None, sign_id=WCN.GATE_SIGN if gp['sign'] else None,
-                          text=gate_text(act_by_id[a], act_by_id[b], zrec[last])))
+        entries.append(dict(id='%s_to_%s' % (a, b), act=b, from_act=a, at=list(gp['way'][-1]), cont=conts[ca]['id'],
+                            zone=nxt, tiles=[list(t) for t in gp['tiles']],
+                            sign=list(gp['sign']) if gp['sign'] else None, sign_id=WCN.ACT_SIGN if gp['sign'] else None,
+                            text=act_sign_text(act_by_id[b])))
         if gp['sign'] is None:
-            W('gate %s -> %s: no tile for its sign' % (a, b))
+            W('act %s -> %s: no tile for the sign of its entry' % (a, b))
         nodes.setdefault((ca, act_index[a]), []).append(gp['way'][0])
         nodes.setdefault((ca, act_index[b]), []).append(gp['way'][-1])
     for (ci, a_idx), ns in sorted(nodes.items()):
         rec = conts[ci]
         act_id = act_order[a_idx]
         fam = WG.road_family(WG.THEMES[rec['theme']], camp['continents'][ci], cat, client_pair)
+        if rec['theme'] == 'sky' and (surf.rules.get(fam) or {}).get('*') is None and 'kit_goldpath' in surf.families:
+            fam = 'kit_goldpath'   # O974: the sky's gold road had no edge on the marble: the kit's path has its lip
         grounds = [row[0] for row in surf.families[fam]['grounds'] if isinstance(row[0], int)]
         rrng = random.Random(WG.sub_seed(spec['_seed'], 'roads:%s:%d' % (act_id, ci)))
         sides = 2 + len(act_by_id[act_id]['zones'])
         got = WCN.lay_roads(surf, tiles, walk, grids[ci], a_idx, ns, grounds, rrng, sides)
         rec['roads'].append(dict(act=act_id, family=fam, tiles=got['tiles'], roads=got['roads'], sides=got['sides'],
                                  nodes=len(set(ns))))
+    floors = {rec['z'] for rec in conts}
+    bfoot = set()
+    for a in areas:
+        for r in a['res'].get('buildings') or ():
+            bfoot.update(r['foot'])
+    sealed = seal_world(tiles, walk, owner, conts, grids, floors)
+    if sealed:
+        W('%d tile(s) of rock or void laid where the floor met nothing' % len(sealed))
+    painted = unify_floors(surf, tiles, walk, floors, bfoot)
+    if painted:
+        W('%d floor tile(s) took the family round them (no edge either way)' % len(painted))
     if True:     # the land is laid in every campaign world: its border pieces always
         surf.borders(conts, every=True)
+        for k in sorted(redo_round(tiles, sealed | painted)):
+            surf.lay(k)
         for ar in areas:
             for k in sorted(ar.get('relay') or ()):
                 if k in tiles:
@@ -1107,7 +1122,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     for rec in conts:
         for o in rec['openings']:
             keep.add(tuple(o['land']))
-    for g in gates:
+    for g in entries:
         keep.update(tuple(t) for t in g['tiles'])
     road_all = set(surf.road)
     land_spawns = 0
@@ -1156,7 +1171,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             if kind in (2, 3, 4) and owner.get(k) in land_set:
                 src.add(k)
             else:
-                to_ridge.add(k)     # a city, a district, a link area, a gate passage: closed in the copies
+                to_ridge.add(k)     # a city, a district, a link area, an act passage: closed in the copies
         for z in act_by_id[act_id]['zones']:
             zr = zrec[z['id']]
             b = zr['boss']
@@ -1290,24 +1305,36 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             if not any(i == HOLE for i, _a in tiles[hole]['items']):
                 tiles[hole]['items'].append((HOLE, {}))
                 tiles[ladder]['items'].append((LADDER, {}))
+    # O974: a pillar piece drawn as a diagonal flight reads as stairs where there is none: it goes everywhere
+    for t in tiles.values():
+        if any(i in WCN.STAIR_LIKE for i, _a in t['items']):
+            t['items'] = [it for it in t['items'] if it[0] not in WCN.STAIR_LIKE]
     # ================================================================================== QA
     by_id = {a['id']: a for a in areas}
+    for a in areas:
+        for r in a['res'].get('buildings') or ():
+            bfoot.update(r['foot'])
+    sealed, painted, laid = mend_world(surf, tiles, walk, owner, conts, grids, floors, bfoot)
+    if sealed or painted or laid:
+        W('last pass: %d tile(s) sealed, %d repainted, %d given their edge pieces' % (len(sealed), len(painted), laid))
+    faults = world_faults(tiles, walk, surf, floors, bfoot)
+    for kind in FAULTS:
+        n, at = faults[kind]
+        if n:
+            E('map fault %s: %d tile(s), first at %s' % (kind, n, ', '.join('%d,%d,%d' % tuple(p) for p in at[:3])))
     edges_all = WG.map_edges(tiles, walk, ids)
     world_portals = {tuple(p['at']) for p in portals} | {tuple(a['res']['exit']['at']) for a in areas if a['res'].get('exit')}
     cont_of = {k: areas[ai]['cont'] for k, ai in owner.items()}
     foot = [e for e in edges_all if e[0] not in world_portals]
-    cross = {tuple(g['at']) for g in gates if act_cont[g['from_act']] != act_cont[g['to_act']]}
-    walk_nc = walk - cross
+    # O974: nothing sealed: one reach on foot from the first temple over every continent (the link areas join them)
+    dist_all = C.tile_reach(walk, conts[0]['temple'], (), edges_all)
     for ci, rec in enumerate(conts):
-        dist = C.tile_reach(walk_nc, rec['temple'], (), [e for e in edges_all if e[0] not in cross])
-        mine = {k for k in walk_nc if cont_of.get(k) == ci}
-        miss = mine - set(dist)
-        other = [k for k in dist if cont_of.get(k) != ci]
-        rec['reach'] = dict(walkable=len(mine), reached=len(mine) - len(miss), unreached=len(miss), foreign=len(other))
+        mine = {k for k in walk if cont_of.get(k) == ci}
+        miss = mine - set(dist_all)
+        rec['reach'] = dict(walkable=len(mine), reached=len(mine) - len(miss), unreached=len(miss), foreign=0)
         if miss:
-            E('%s: %d walkable tile(s) not reached from the temple (first %s)' % (rec['id'], len(miss), sorted(miss)[0]))
-        if other:
-            E('%s: %d tile(s) of another continent reached without its gate' % (rec['id'], len(other)))
+            E('%s: %d walkable tile(s) not reached on foot from the first temple (first %s)' % (
+                rec['id'], len(miss), sorted(miss)[0]))
         rec['chain'] = []
         for k in range(len(rec['zones']) - 1):
             a, b = rec['zones'][k], rec['zones'][k + 1]
@@ -1329,28 +1356,15 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                         blocks[(zr['act'], cp['copy'])][2])]
                     if leak:
                         E('copy %s: %d tile(s) outside its block reached on foot' % (cp['area'], len(leak)))
-    # the whole road on foot: the first zone to the last boss, every gate open; each gate closes its way
+    # the whole road on foot: the first zone to the last boss
     first_z, last_z = zones_out[0], zones_out[-1]
     end = tuple(last_z['boss']['at']) if last_z.get('boss') and last_z['boss'].get('at') else tuple(last_z['start'])
-    fd0 = C.tile_reach(walk, tuple(first_z['start']), (), foot, goal=end)
-    on_foot = end in fd0
+    on_foot = end in dist_all or end in C.tile_reach(walk, tuple(first_z['start']), (), foot, goal=end)
     if not on_foot:
         E('the last boss %s is not reached on foot from %s' % (end, first_z['id']))
-    sealed = []
-    for g in gates:
-        prev_z = zrec[g['zone']]
-        nz = zrec[g['next_zone']]
-        w2 = walk - {tuple(g['at'])}
-        fd = C.tile_reach(w2, tuple(prev_z['start']), (), [e for e in foot if e[0] != tuple(g['at'])],
-                          goal=tuple(nz['start']))
-        ok_ = tuple(nz['start']) not in fd
-        g['seals'] = ok_
-        sealed.append(ok_)
-        if not ok_:
-            E('gate %s: the next act is reached on foot with the gate closed' % g['id'])
-        t = tiles.get(tuple(g['at']))
-        if not t or tuple(g['at']) not in walk:
-            E('gate %s: its tile %s is not walkable' % (g['id'], g['at']))
+    for g in entries:
+        if tuple(g['at']) not in dist_all:
+            E('act entry %s: its tile %s is not reached on foot' % (g['id'], g['at']))
     for p in portals:
         if tuple(p['to']) not in walk:
             E('portal at %s lands on a tile nobody can stand on %s' % (p['at'], p['to']))
@@ -1376,16 +1390,18 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     walk_land = sum(len(areas[i]['res']['walk']) for i in land_set)
     continuous = dict(profile=knobs.get('source'), branch=knobs['branch'], openings=knobs['openings'],
                       land_density=knobs['land_density'], land_tiles=land, land_walkable=walk_land, land_spawns=land_spawns,
-                      caves=len(caves), on_foot=on_foot, gates_seal=all(sealed) if sealed else True,
+                      caves=len(caves), on_foot=on_foot, sealed=False,
                       roads=sum(r['tiles'] for rec in conts for r in rec['roads']))
-    campaign = dict(acts=acts, zones=zones_out, gates=[{k: v for k, v in g.items() if k != 'tiles'} for g in gates],
+    campaign = dict(acts=acts, zones=zones_out, gates=[],
+                    entries=[{k: v for k, v in g.items() if k != 'tiles'} for g in entries],
                     cities=cities_out, waypoints=waypoints, npcs=npcs_out, hunt_teleport_room=False,
                     places=campaign_places(cities_out, zones_out, tiles, walk), stairs=stairs_out, continuous=continuous,
                     missing_bosses=missing_bosses(spec), gate_block=list(GATE_ACTION_BLOCK), min_xy=CAMPAIGN_MIN)
     door_ids = set().union(*[r['door_ids'] for a in areas for r in a['res']['buildings']] or [set()])
     return dict(spec=spec, tiles=tiles, walk=walk, owner=owner, areas=areas, conts=conts, houses=houses, house_of=house_of,
                 doors=doors, towns=towns, portals=portals, travel=[], qa=qa, gaps=gaps, ids=ids, land=land,
-                client_pair=client_pair, features=feat, npcs=world_npcs, campaign=campaign, door_ids=door_ids)
+                client_pair=client_pair, features=feat, npcs=world_npcs, campaign=campaign, door_ids=door_ids,
+                faults={k: v[0] for k, v in faults.items()})
 
 
 # ================================================================================================= NPCs
@@ -1408,6 +1424,224 @@ def _config_rows(name, pattern):
     except OSError:
         return []
     return [(m.group(1), int(m.group(2))) for m in re.finditer(pattern, text)]
+
+
+ROCK_FILL = 101     # the planner's rock (areaplan_build.lua): the fill round a hunt under the land
+
+
+def seal_world(tiles, walk, owner, conts, grids, floors):
+    """O974: no floor ends in the black: the pockets with no tile inside a continent take its rock (the void in the
+    sky), and every tile round a walkable one of a continent floor that has nothing under it either takes the rock of
+    that floor (a zone copy off the continent shows its land ring, not the black) -> the new tiles"""
+    import numpy as np
+    rock = {rec['z']: grids[ci].ridge_ground for ci, rec in enumerate(conts)}
+    new = set()
+
+    def put(k, g, near):
+        tiles[k] = dict(ground=g, items=[], flags=0)
+        if near in owner:
+            owner[k] = owner[near]
+        new.add(k)
+    for ci, rec in enumerate(conts):
+        x1, y1, x2, y2 = rec['layout']['rect']
+        z0, g = rec['z'], rock[rec['z']]
+        if not g:
+            continue
+        free = np.ones((y2 - y1 + 1, x2 - x1 + 1), dtype=bool)
+        for k in tiles:
+            if k[2] == z0 and x1 <= k[0] <= x2 and y1 <= k[1] <= y2:
+                free[k[1] - y1, k[0] - x1] = False
+        hole = WCN.enclosed(free)
+        for r, c in zip(*np.nonzero(hole)):
+            k = (int(c) + x1, int(r) + y1, z0)
+            near = next(((k[0] + dx, k[1] + dy, z0) for dx, dy in C.D8 if (k[0] + dx, k[1] + dy, z0) in owner), None)
+            put(k, g, near)
+    rects = [(rec['layout']['rect'], rec['z']) for rec in conts]
+
+    def rock_at(k):
+        for (x1, y1, x2, y2), z in rects:
+            if x1 <= k[0] <= x2 and y1 <= k[1] <= y2:
+                if z == k[2]:
+                    return rock[z]
+                inside = True
+                break
+        else:
+            inside = False
+        return ROCK_FILL if inside or k[2] not in rock else rock[k[2]]
+    for k in sorted(walk):
+        g = rock_at(k)
+        if not g:
+            continue
+        for dx, dy in C.D8:
+            q = (k[0] + dx, k[1] + dy, k[2])
+            if q in tiles:
+                continue
+            if any((q[0] + e, q[1] + e, z) in tiles for z in range(q[2] + 1, 16) for e in (0, z - q[2])):
+                continue     # a floor below shows through: an open edge, not the black
+            put(q, g, k)
+    return new
+
+
+def unify_floors(surf, tiles, walk, floors, skip, cap=2500):
+    """O974: two walkable families that meet with no edge either way (no rule, or the same height): the smaller patch
+    (a component of one family, buildings left alone) takes the ground of the biggest such neighbour, smallest first,
+    until none is left or only patches over cap tiles remain -> the repainted tiles"""
+    fam_of = {}
+    for k in walk:
+        if k[2] in floors and k not in skip:
+            f = surf.family(k)
+            if f is not None and surf.walkable.get(f, True):
+                fam_of[k] = f
+    comp, members, cfam = {}, [], []
+    for k in sorted(fam_of):
+        if k in comp:
+            continue
+        f, i = fam_of[k], len(members)
+        comp[k] = i
+        stack, got = [k], []
+        while stack:
+            t = stack.pop()
+            got.append(t)
+            for dx, dy in WG.D4:
+                q = (t[0] + dx, t[1] + dy, t[2])
+                if q not in comp and fam_of.get(q) == f:
+                    comp[q] = i
+                    stack.append(q)
+        members.append(got)
+        cfam.append(f)
+    adj = [set() for _ in members]
+    for k, i in comp.items():
+        for dx, dy in C.D8:
+            j = comp.get((k[0] + dx, k[1] + dy, k[2]))
+            if j is not None and j != i:
+                adj[i].add(j)
+    parent = list(range(len(members)))
+    size = [len(m) for m in members]
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    fam_now = list(cfam)
+    for _round in range(12):
+        moved = False
+        for i in sorted(range(len(members)), key=lambda i_: (size[i_], i_)):
+            if find(i) != i or size[i] > cap:
+                continue
+            nb = {find(j) for j in adj[i]} - {i}
+            bad = [j for j in nb if fam_now[j] != fam_now[i] and not surf.bordered(fam_now[i], fam_now[j])]
+            if not bad:
+                continue
+            tgt = max(bad, key=lambda j: (size[j], -j))
+            parent[i] = tgt
+            size[tgt] += size[i]
+            adj[tgt] |= adj[i]
+            moved = True
+        if not moved:
+            break
+    out = set()
+    for i, m in enumerate(members):
+        r = find(i)
+        f = fam_now[r]
+        if f == cfam[i]:
+            continue
+        grounds = [row[0] for row in surf.families[f]['grounds'] if isinstance(row[0], int)]
+        for k in m:
+            t = tiles[k]
+            t['ground'] = grounds[(k[0] * 7919 + k[1] * 104729) % len(grounds)]
+            t['items'] = [it for it in t['items'] if it[0] not in surf.border_ids]
+            out.add(k)
+    return out
+
+
+def redo_round(tiles, ks):
+    """the tiles whose border pieces change when ks changed ground: ks and their 8 neighbours"""
+    out = set()
+    for k in ks:
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                q = (k[0] + dx, k[1] + dy, k[2])
+                if q in tiles:
+                    out.add(q)
+    return out
+
+
+def mend_world(surf, tiles, walk, owner, conts, grids, floors, skip):
+    """O974: the last pass before the QA, after the copies: seal, unify and lay again, then lay every tile whose edge
+    pieces are missing -> (sealed, painted, laid)"""
+    sealed = seal_world(tiles, walk, owner, conts, grids, floors)
+    painted = unify_floors(surf, tiles, walk, floors, skip)
+    for k in sorted(redo_round(tiles, sealed | painted)):
+        surf.lay(k)
+    laid = 0
+    for _round in range(2):
+        f = world_faults(tiles, walk, surf, floors, skip, keep=1 << 30)
+        todo = [tuple(p) for p in f['no_piece'][1]]
+        if not todo:
+            break
+        for k in todo:
+            surf.lay(k)
+        laid += len(todo)
+    return sealed, painted, laid
+
+
+def world_faults(tiles, walk, surf, floors, skip=(), keep=8):
+    """O974: the map faults of a campaign world that CI fails on, counted on the given floors: a tile with no ground,
+    a walkable floor next to no tile (cut off against the black), two walkable families that meet with no edge either
+    way (buildings left out: a house floor meets the street at its door), a contact whose edge pieces the tile does
+    not carry, a pillar piece drawn as a flight of stairs, a ground id used as an item
+    -> {kind: [count, [up to keep positions]]}"""
+    out = {k: [0, []] for k in FAULTS}
+
+    def add(kind, k):
+        row = out[kind]
+        row[0] += 1
+        if len(row[1]) < keep:
+            row[1].append(list(k))
+    grounds = set(surf.fam)
+    for k in sorted(tiles):
+        if k[2] not in floors:
+            continue
+        t = tiles[k]
+        g = t.get('ground')
+        if not g:
+            add('no_ground', k)
+            continue
+        ids = {i for i, _a in t['items']}
+        if ids & WCN.STAIR_LIKE:
+            add('stair_like', k)
+        if any(i in grounds and i != g for i in ids):
+            add('ground_item', k)
+        if k not in walk:
+            continue
+        if any((k[0] + dx, k[1] + dy, k[2]) not in tiles for dx, dy in C.D8):
+            add('void_edge', k)
+        f = surf.fam.get(g)
+        if f is None or not surf.walkable.get(f, True) or k in skip:
+            continue
+        bad = missing = False
+        for dx, dy in C.D8:
+            q = (k[0] + dx, k[1] + dy, k[2])
+            if q not in walk or q in skip:
+                continue
+            h = surf.family(q)
+            if h is None or h == f or not surf.walkable.get(h, True):
+                continue
+            if not surf.bordered(f, h):
+                bad = True
+            else:
+                ps = surf.edge(f, h)
+                if ps and not ids & set(ps.values()):
+                    missing = True
+        if bad:
+            add('unbordered', k)
+        elif missing:
+            add('no_piece', k)
+    return out
+
+
+FAULTS = ('no_ground', 'void_edge', 'unbordered', 'no_piece', 'stair_like', 'ground_item')
 
 
 def campaign_places(cities, zones, tiles, walk):
@@ -1564,7 +1798,7 @@ def zres_of(areas, area_id):
 
 # ================================================================================================= output
 def campaign_data(world):
-    """<id>-campaign.json: what the server reads later (gates, boss rooms, waypoints, the act order)"""
+    """<id>-campaign.json: what the server reads later (act entries, boss rooms, waypoints, the act order)"""
     spec = world['spec']
     return dict(schema='chaos-campaign/1', id=spec['id'], name=spec['name'], seed=spec['_seed'],
                 client_pair=world.get('client_pair'), **world['campaign'])
@@ -1632,10 +1866,9 @@ def notes_text(world):
     for st in cam.get('stairs') or ():
         L.append('%s "%s" (%s): %s -> %s, floors %d-%d, box %s' % (st['id'], st['name'], st['kind'], st['from_cont'],
                                                                   st['to_cont'], min(st['z']), max(st['z']), st['box']))
-    for g in cam['gates']:
-        L.append('gate %s (%s) action id %d at %s, from %s to %s, after %s (boss %s)' % (
-            g['id'], g['kind'], g['aid'], ','.join(map(str, g['at'])), ','.join(map(str, g['from'])),
-            ','.join(map(str, g['to'])), g['zone'], g['boss']))
+    for g in cam.get('entries') or ():
+        L.append('act entry %s at %s, sign %s: %s' % (g['id'], ','.join(map(str, g['at'])),
+                                                      ','.join(map(str, g['sign'])) if g['sign'] else '-', g['text']))
     cs = cam.get('continuous') or {}
     if cs:
         L.append('land: %d tiles, %d walkable, %d spawns on it, %d road tiles, on foot %s' % (
@@ -1660,8 +1893,8 @@ def print_summary(world, log=print):
         for z in rec['zones']:
             log('  %-26s %-16s level %4d-%-4d floors %d %s' % (z['id'], z['biome'], z['level'][0], z['level'][1], z['floors'],
                                                               ', '.join(z['monsters'])))
-    log('%d tiles, %d walkable, %d houses, %d gates, %d land tiles, %d stairs between continents' % (
-        len(world['tiles']), len(world['walk']), len(world['houses']), len(cam['gates']), world['land'],
+    log('%d tiles, %d walkable, %d houses, %d act entries, %d land tiles, %d stairs between continents' % (
+        len(world['tiles']), len(world['walk']), len(world['houses']), len(cam['entries']), world['land'],
         len(cam.get('stairs') or ())))
     if cam['missing_bosses']:
         log('missing boss monsters: ' + ', '.join(cam['missing_bosses']))

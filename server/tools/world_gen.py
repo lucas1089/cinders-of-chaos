@@ -1180,6 +1180,7 @@ class Surface:
         for a in areas:
             self.core.update(a['res']['tiles'])
         self.road, self.carved = set(), set()
+        self.both = False
 
     def family(self, k):
         t = self.tiles.get(k)
@@ -1303,25 +1304,41 @@ class Surface:
                             path=[list(way[0]), list(way[-1])] if way else []))
         return out
 
+    def edge(self, f, g):
+        """the piece set an f tile carries next to a g tile: the higher family's edge on the lower tile by its rule;
+        with `both` (a campaign world, O974) a higher family with no edge toward the lower one takes the lower
+        family's edge on its own tile, so no two families meet with a plain cut where either has pieces"""
+        zf, zg = self.z.get(f, 0), self.z.get(g, 0)
+        if zg > zf:
+            rule = self.rules.get(g) or {}
+            return self.pieces.get(rule.get(f) or rule.get('*'))
+        if self.both and zg < zf:
+            mine = self.rules.get(f) or {}
+            if self.pieces.get(mine.get(g) or mine.get('*')):
+                return None
+            rule = self.rules.get(g) or {}
+            return self.pieces.get(rule.get(f) or rule.get('*'))
+        return None
+
+    def bordered(self, f, g):
+        """True when two families meet with an edge one way or the other"""
+        return bool(self.edge(f, g) or self.edge(g, f))
+
     def lay(self, k):
         """the border pieces of one land, frame or road tile: of every higher family round it, by its rule"""
         t = self.tiles[k]
         f = self.fam.get(t['ground'])
         if f is None:
             return
-        zf = self.z[f]
         keep = [(i, a) for i, a in t['items'] if i not in self.border_ids]
         hi = {}
         for dx, dy in C.D8:
             g = self.family((k[0] + dx, k[1] + dy, k[2]))
-            if g and g != f and self.z.get(g, 0) > zf:
+            if g and g != f and self.edge(f, g):
                 hi.setdefault(g, set()).add((dx, dy))
         pieces, seen = [], set()
         for g in sorted(hi, key=lambda g_: (self.z[g_], g_)):
-            rule = self.rules.get(g) or {}
-            ps = self.pieces.get(rule.get(f) or rule.get('*'))
-            if not ps:
-                continue
+            ps = self.edge(f, g)
             on = hi[g]
             names = MR.border_pieces((0, -1) in on, (1, 0) in on, (0, 1) in on, (-1, 0) in on, (1, -1) in on,
                                      (-1, -1) in on, (1, 1) in on, (-1, 1) in on)

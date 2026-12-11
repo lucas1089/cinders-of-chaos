@@ -42,6 +42,9 @@ PROFILE = os.path.join(HERE, 'areaplan', 'world_profiles', 'continent.json')
 OPEN_GAP = (8, 16)          # land between two neighbouring areas of one act
 MIN_SAME = 6                # at least this between any two areas of one act
 ACT_SEP = 14                # at least this between areas of two acts (both lands meet: the ridge between them)
+TURN = 2.0                  # radians an act turns off the one before (O974: acts to every side, not one line)
+SPREAD_HEAD = 0.2           # the zones of an act: this share of the act's heading, the rest away from its middle
+SPREAD_NOISE = 1.0          # and this much noise (radians): branches to all sides (O974; O972: 0.55 and 0.6)
 OPEN_REACH = (14, 30)       # land this far round an area, the edge wandering by two noises (O972: 18-30)
 CLOSE = 30                  # and every gap between two areas of a grid narrower than twice this filled (a closing)
 COAST_WATER = 4             # then this band of water / lava (the void on the Sky)
@@ -57,7 +60,8 @@ LAND_SPAWN_GAP = 7
 PZ_KEEP = 12                # no land spawn this near a protection zone tile
 ROAD_KEEP = 2               # nor this near a road or a gate passage
 GROVES = 0.62               # noise over this: a grove of the theme's blockers
-SPRINKLE = 0.05             # share of open land with a walkable sprinkle
+SPRINKLE = 0.10             # share of open land with a walkable sprinkle (O974: 0.05 left bare fields)
+SCATTER = 0.20              # share of the scatter lattice (a fifth of the land, never two side by side) with a lone blocker
 SIDE_PATHS = (12, 36)       # length of a side path off a road (it ends in the land)
 LAND_KIT = {
     'earth': (('boulders', 'bushes', 'thorn_bushes', 'dead_trees', 'ferns'), ('grass_tufts', 'flowers', 'pebbles')),
@@ -66,12 +70,9 @@ LAND_KIT = {
              ('ashes', 'debris_red', 'sulphur_small', 'small_bones')),
 }
 STAIR_LIKE = {1514, 3766, 3792}   # pillar pieces drawn as a diagonal flight: they read as stairs in a grove (O974)
-GATE_POSTS = {'earth': 'limestone_pillar', 'sky': 'marble_pillar', 'hell': 'skull_pillar'}   # O974: standing
-GATE_ARCH = {'earth': (('PAIR_PACK_DECOR2', 50922),), 'sky': (('PAIR_PACK_DECOR2', 50922),),
-             'hell': (('PAIR_LIBRARY_REALMS', 49490),)}   # O974: the ruined stone arch, the hell gate (3 x 2 pieces)
-GATE_CLEAR = 4              # no grove tree this near either end of a gate passage (O974)
-GATE_SIGN = 1438            # a street sign before every passage gate: campaign.lua writes the act it waits for on it
-GATE_SEAL = 1387            # magic forcefield, no destination: the gate block action id rides on it (campaign.lua)
+PASS_HALF = 2               # an act passage is 2 x PASS_HALF + 1 tiles wide across the ridge (O974: open, no gate)
+PASS_CLEAR = 4              # no grove tree this near either end of an act passage (O974)
+ACT_SIGN = 1438             # a street sign at the entry of every act: campaign.lua writes its level band on it (O974)
 D4 = ((1, 0), (-1, 0), (0, 1), (0, -1))
 D8 = C.D8
 
@@ -228,6 +229,11 @@ def grow_layout(spec, districts_of, district_size, knobs):
             elif not mine:
                 cands = [start_key] if (start_key and not act_keys.get('_started')) else [prev_last]
                 act_keys['_started'] = True
+                # O974 (owner 2026-12-11 "the map is too linear"): each act turns off the one before by about the golden
+                # angle, so the acts wind round the continent to every side instead of one corridor west to east
+                if act_keys.get('_acts'):
+                    heading += TURN * (1 if rng.random() < 0.5 else -1) + rng.gauss(0, 0.3)
+                act_keys['_acts'] = True
                 angle, gap = heading + rng.gauss(0, 0.5), (MIN_SAME + rng.randint(0, 4)) if cands[0] == start_key \
                     else ACT_SEP + rng.randint(0, 5)
                 if cands[0] == start_key:
@@ -243,7 +249,7 @@ def grow_layout(spec, districts_of, district_size, knobs):
                 cy = sum((boxes[k][1] + boxes[k][3]) / 2.0 for k in body) / len(body)
                 b0 = boxes[first]
                 away = math.atan2((b0[1] + b0[3]) / 2.0 - cy, (b0[0] + b0[2]) / 2.0 - cx) if len(body) > 1 else heading
-                angle = (0.55 * heading + 0.45 * away) + rng.gauss(0, 0.6)
+                angle = (SPREAD_HEAD * heading + (1 - SPREAD_HEAD) * away) + rng.gauss(0, SPREAD_NOISE)
                 gap = rng.randint(*OPEN_GAP)
             box = None
             for akey in cands:
@@ -579,9 +585,12 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
     sprinkles = [i for g in spr if g in groups for i in groups[g]['ids']]
     gn = noise_field(WG.sub_seed(seed, 'land-groves-%d' % grid.ci), xs, ys, 2.2)
     fam = cfg['families']
-    ridge_ground = {'earth': fam['mountain']['grounds'][0][0], 'hell': fam['lava']['grounds'][0][0]}.get(theme)
+    # O974: the Sky's ridge, coast and hills are the void as a ground (the kit void from its pair on), not missing tiles:
+    # the floors meet it with their void lip instead of a staircase cut into black
+    void = sky_void_ground(fam)
+    ridge_ground = {'earth': fam['mountain']['grounds'][0][0], 'hell': fam['lava']['grounds'][0][0], 'sky': void}.get(theme)
     sea = {'earth': ((cfg.get('water') or {}).get('families', {}).get('water_deep', {}).get('grounds', [[None]])[0][0]),
-           'hell': fam['lava']['grounds'][0][0]}.get(theme)
+           'hell': fam['lava']['grounds'][0][0], 'sky': void}.get(theme)
     n_land = n_ridge = n_coast = 0
     blocked = set()
     yy, xx = np.nonzero(land)
@@ -598,6 +607,11 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
             t['items'].append((blockers[(h // 3) % len(blockers)], {}))
             free = False
             blocked.add((r_, c_))
+        elif blockers and dist[r_, c_] >= 2 and (x + 2 * y) % 5 == 0 and ((h >> 4) % 1000) < SCATTER * 1000 \
+                and k not in no_grove:
+            # O974: lone bushes, rocks and trees over the open land too (bare fields read unfinished)
+            t['items'].append((blockers[(h // 11) % len(blockers)], {}))
+            free = False
         elif sprinkles and (h % 1000) < SPRINKLE * 1000:
             t['items'].append((sprinkles[(h // 7) % len(sprinkles)], {}))
         tiles[k] = t
@@ -609,7 +623,7 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
     join_groves(tiles, walk, land, lab, blocked, x1, y1, z0)
     grid.grove = {(c_ + x1, r_ + y1, z0) for r_, c_ in blocked}   # O974: a road may cut through a grove
     hill = inside & (cur >= 0)
-    hill_ground = fam['mountain']['grounds'][0][0] if theme in ('earth', 'hell') else None
+    hill_ground = fam['mountain']['grounds'][0][0] if theme in ('earth', 'hell') else void
     if ridge_ground is not None:
         yy, xx = np.nonzero(ridge & ~hill)
         for r_, c_ in zip(yy.tolist(), xx.tolist()):
@@ -621,9 +635,9 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
     n_hill = 0
     if hill_ground is not None:
         cells = {(int(c_) + x1, int(r_) + y1) for r_, c_ in zip(*np.nonzero(hill))}
-        faces, ends = hill_faces(cells, client_pair)
+        faces, ends = hill_faces(cells, client_pair) if theme != 'sky' else ({}, {})
         rocks = [i for g in ('boulders', 'ruddy_rocks' if theme == 'hell' else 'boulders') if g in groups
-                 for i in groups[g]['ids']]
+                 for i in groups[g]['ids']] if theme != 'sky' else []
         for (x, y) in sorted(cells):
             k = (x, y, z0)
             items = []
@@ -650,6 +664,15 @@ def lay_land(grid, tiles, owner, walk, areas, grid_areas, act_index, theme, seed
             n_coast += 1
     grid.ridge_ground = ridge_ground
     return dict(land=n_land, ridge=n_ridge, coast=n_coast, hill=n_hill)
+
+
+def sky_void_ground(fam):
+    """the ground of the Sky's void: the kit void where the families hold it (pair 104 on), else the O857 void"""
+    for name in ('kit_void', 'sky_void'):
+        rows = (fam.get(name) or {}).get('grounds') or []
+        if rows and isinstance(rows[0][0], int):
+            return rows[0][0]
+    return None
 
 
 def hill_faces(cells, client_pair):
@@ -1066,18 +1089,9 @@ def _box(res, z):
 
 
 # ================================================================================================= gates
-def gate_arch(theme, client_pair):
-    """the arch over a passage gate (O974), 3 x 2 tiles from our art where the client pair holds it, else None"""
-    import client_pair as CP
-    for pair, iid in GATE_ARCH.get(theme, ()):
-        if client_pair and client_pair >= getattr(CP, pair):
-            return iid
-    return None
-
-
-def gate_passage(tiles, walk, owner, grid, a_idx, b_idx, near, theme, land_ai, land_b=None, client_pair=None):
-    """the passage of one act gate across the ridge between act a's land and act b's: -> dict(at, frm, to, tiles) or None"""
-    import area_plan_decor as D
+def act_passage(tiles, walk, owner, grid, a_idx, b_idx, near, land_ai, land_b=None):
+    """the open passage across the ridge between act a's land and act b's (owner 2026-12-11: no gate, no seal, every
+    act open on foot), with the sign of act b's entry -> dict(at, frm, to, tiles, way, sign) or None"""
     z0 = grid.z
     import numpy as np
     lab, kind = grid.lab, grid.kind
@@ -1090,7 +1104,7 @@ def gate_passage(tiles, walk, owner, grid, a_idx, b_idx, near, theme, land_ai, l
         return None
     px, py = near[0] - grid.x1, near[1] - grid.y1
     order = sorted(zip(ys.tolist(), xs.tolist()), key=lambda rc: ((rc[1] - px) ** 2 + (rc[0] - py) ** 2, rc))
-    found = []      # (crossing runs north-south: the arch spans it, then the nearest)
+    found = []      # (the nearest crossing first)
     for r_, c_ in order[:40]:
         cx, cy = c_ + grid.x1, r_ + grid.y1
         starts = [(cx + dx, cy + dy, z0) for dx in range(-8, 9) for dy in range(-8, 9)
@@ -1108,87 +1122,55 @@ def gate_passage(tiles, walk, owner, grid, a_idx, b_idx, near, theme, land_ai, l
         if not way or len(way) < 4:
             continue
         mid = way[1:-1]
-        # the gate tile: the middle of the ridge part, flanked across the way by two posts
-        gi = len(mid) // 2
-        a_, b_ = way[gi], way[gi + 2]
-        found.append((0 if a_[0] == b_[0] else 1, len(found), way))
-        if found[-1][0] == 0 or len(found) >= 12:
-            break
+        found.append((len(found), way))
+        break
     if not found:
         return None
-    _o, _n, way = min(found)
+    _n, way = min(found)
     mid = way[1:-1]
     gi = len(mid) // 2
     g = mid[gi]
-    a_, b_ = way[gi], way[gi + 2]
-    side = (1, 0) if a_[0] == b_[0] else (0, 1)
-    posts = [(g[0] + side[0], g[1] + side[1], z0), (g[0] - side[0], g[1] - side[1], z0)]
     ground = tiles[way[0]]['ground']
-    cut = []
-    b_side = set(way[gi + 2:])
+    cut, b_side = [], set(way[gi + 2:])
     for i, k in enumerate(mid):
         cut.append(k)
-        if i == gi:
-            continue
         p, q = way[i], way[i + 2]
         sd = (1, 0) if p[0] == q[0] else (0, 1)
-        for s in (1, -1):
+        for s in range(-PASS_HALF, PASS_HALF + 1):
             s2 = (k[0] + sd[0] * s, k[1] + sd[1] * s, z0)
-            if grid.kind_at(s2[0], s2[1]) == 3 and s2 not in posts:
+            if s and grid.kind_at(s2[0], s2[1]) == 3 and s2 not in cut:
                 cut.append(s2)
                 if i > gi:
                     b_side.add(s2)
-    for k in cut + posts:
+    for k in cut:
         tiles[k] = dict(ground=ground, items=[], flags=0)
         owner[k] = land_b if (k in b_side and land_b is not None) else land_ai
         grid.kind[k[1] - grid.y1, k[0] - grid.x1] = 5
-    for k in cut:
         walk.add(k)
-    # O974: a clearing at both ends: no grove tree of the land stands within GATE_CLEAR of the passage's ends
+    # a clearing at both ends: no grove tree of the land stands within PASS_CLEAR of the passage's ends
     grove = getattr(grid, 'grove', set())
     for end in (way[0], way[-1]):
-        for dx in range(-GATE_CLEAR, GATE_CLEAR + 1):
-            for dy in range(-GATE_CLEAR, GATE_CLEAR + 1):
+        for dx in range(-PASS_CLEAR, PASS_CLEAR + 1):
+            for dy in range(-PASS_CLEAR, PASS_CLEAR + 1):
                 k = (end[0] + dx, end[1] + dy, z0)
-                if dx * dx + dy * dy <= GATE_CLEAR * GATE_CLEAR and k in grove and k not in walk and k in tiles \
+                if dx * dx + dy * dy <= PASS_CLEAR * PASS_CLEAR and k in grove and k not in walk and k in tiles \
                         and grid.kind_at(k[0], k[1]) == 2 and grid.label_at(k[0], k[1]) == grid.label_at(end[0], end[1]):
                     tiles[k]['items'] = []
                     walk.add(k)
                     grove.discard(k)
-    groups = D.kits()['groups']
-    pg = groups.get(GATE_POSTS.get(theme, 'stone_pillars')) or groups['stone_pillars']
-    arch = gate_arch(theme, client_pair) if side == (1, 0) else None
-    post = next((i for i in pg['ids'] if i not in STAIR_LIKE), pg['ids'][0])
-    for k in posts:
-        tiles[k]['items'].append((post, {}))
-        walk.discard(k)
-    if arch:
-        # the arch over the passage: a 3 x 2 piece on the east post is drawn over the gate and the west post
-        tiles[posts[0]]['items'] = [(arch, {})]
-    # the sign before the gate on the act's side: on the ridge rock beside the passage (no road carves it)
-    sign = None
-    toward_a = (way[gi][0] - g[0], way[gi][1] - g[1])
-    for k in ((g[0] + 2 * side[0] + toward_a[0], g[1] + 2 * side[1] + toward_a[1], z0),
-              (g[0] - 2 * side[0] + toward_a[0], g[1] - 2 * side[1] + toward_a[1], z0),
-              (g[0] + 2 * side[0], g[1] + 2 * side[1], z0), (g[0] - 2 * side[0], g[1] - 2 * side[1], z0)):
-        if k in tiles and k not in walk and grid.kind_at(k[0], k[1]) == 3 and not tiles[k]['items']:
-            tiles[k]['items'].append((GATE_SIGN, {}))
+    # the sign of act b's entry: on its land within 4 tiles of the passage's end, every tile round it walkable
+    sign, wend, on_way = None, way[-1], set(way) | set(cut)
+    near0 = sorted(((dx, dy) for dx in range(-4, 5) for dy in range(-4, 5) if 4 <= dx * dx + dy * dy <= 16),
+                   key=lambda d: (d[0] * d[0] + d[1] * d[1], d))
+    for dx_, dy_ in near0:
+        k = (wend[0] + dx_, wend[1] + dy_, z0)
+        if k in walk and k not in on_way and grid.kind_at(k[0], k[1]) == 2 and grid.label_at(k[0], k[1]) == b_idx \
+                and not tiles[k]['items'] and sum(1 for dx, dy in D8 if (k[0] + dx, k[1] + dy, z0) in walk) == 8:
+            tiles[k]['items'].append((ACT_SIGN, {}))
+            walk.discard(k)
             sign = k
             break
-    if sign is None:
-        # no rock beside it (the Sky's ridge is the void): on the land beside the passage's first tile
-        w0, on_way = way[0], set(way)
-        near0 = sorted(((dx, dy) for dx in range(-4, 5) for dy in range(-4, 5) if 4 <= dx * dx + dy * dy <= 16),
-                       key=lambda d: (d[0] * d[0] + d[1] * d[1], d))
-        for dx_, dy_ in near0:
-            k = (w0[0] + dx_, w0[1] + dy_, z0)
-            if k in walk and k not in on_way and grid.kind_at(k[0], k[1]) == 2 and grid.label_at(k[0], k[1]) == a_idx \
-                    and sum(1 for dx, dy in D8 if (k[0] + dx, k[1] + dy, z0) in walk) == 8:
-                tiles[k]['items'].append((GATE_SIGN, {}))
-                walk.discard(k)
-                sign = k
-                break
-    return dict(at=g, frm=way[gi], to=way[gi + 2], tiles=cut + posts, way=way, sign=sign, arch=arch)
+    return dict(at=g, frm=way[gi], to=way[gi + 2], tiles=cut, way=way, sign=sign)
 
 
 # ================================================================================================= roads
