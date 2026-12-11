@@ -1126,6 +1126,33 @@ D4 = ((0, -1), (1, 0), (0, 1), (-1, 0))
 STOCK_FAMILIES = {'st_grass': (3600, tuple(range(4526, 4542)), 4542), 'st_snow': (3650, (670,), 4737),
                   'st_ice': (3550, (671, 6683, 6684, 6685, 6686), 6695), 'st_dirt': (3450, (103,), None)}
 MR_PIECE_ORDER = ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dsw', 'dse')
+# O980: the coast kinds of a campaign world. Each a band of our own pack ground (art_items.csv ground_<name>, its 12
+# border pieces border_<name>_*) along the sea and the shore set of the same pack on the water (shore_<set>_*):
+# kind -> (ground key, shore set key, z of its family). The z sit round the stock grounds as the editor's (EDITOR_Z of
+# gen_editor_brushes.py): every coast family lays its own edge ('*') on what is lower, the higher land its edge on it
+COAST_KINDS = {'sand': ('fine_sand', 'sand_beach', 3050), 'rock': ('flagstone_floor', 'rock', 3300),
+               'earth': ('loam', 'mud_bank', 3460), 'snow': ('fresh_snow', 'snow_bank', 3660)}
+ART_PIECE = {'n': 'n', 'e': 'e', 's': 's', 'w': 'w', 'cnw': 'nw', 'cne': 'ne', 'csw': 'sw', 'cse': 'se',
+             'dnw': 'in_nw', 'dne': 'in_ne', 'dse': 'in_se', 'dsw': 'in_sw'}
+_COAST = {}
+
+
+def coast_art():
+    """O980: {kind: dict(family, ground, z, pieces {MR name: id}, shore {shore name: id})} from art_items.csv"""
+    if _COAST:
+        return _COAST
+    import csv
+    ids = {}
+    with open(os.path.join(SERVER, 'data', 'items', 'art_items.csv'), encoding='utf-8', newline='') as f:
+        for r in csv.DictReader(f):
+            ids[r['key']] = int(r['server_id'])
+    for kind, (g, sh, z) in COAST_KINDS.items():
+        pieces = {mr: ids['border_%s_%s' % (g, a)] for mr, a in ART_PIECE.items() if 'border_%s_%s' % (g, a) in ids}
+        pre = 'shore_%s_' % sh
+        shore = {k[len(pre):]: v for k, v in ids.items() if k.startswith(pre)}
+        if 'ground_' + g in ids and len(pieces) == 12 and len(shore) == 19:
+            _COAST[kind] = dict(family='coast_' + kind, ground=ids['ground_' + g], z=z, pieces=pieces, shore=shore)
+    return _COAST
 
 
 class Surface:
@@ -1147,6 +1174,11 @@ class Surface:
                 if first:
                     pieces.setdefault(name, dict(zip(MR_PIECE_ORDER, range(first, first + 12))))
                     rules.setdefault(name, {'*': name})
+            # O980: the coast bands of a campaign world (sand, rock, earth, grass, snow), each with its own edge
+            for kind, d in coast_art().items():
+                fams.setdefault(d['family'], dict(z=d['z'], grounds=[[d['ground'], 1]]))
+                pieces.setdefault(d['family'], dict(d['pieces']))
+                rules.setdefault(d['family'], {'*': d['family']})
         water = set()
         for name, d in ((cfg.get('water') or {}).get('families') or {}).items():
             fams.setdefault(name, d)
@@ -1314,7 +1346,7 @@ class Surface:
         if zg > zf:
             rule = self.rules.get(g) or {}
             return self.pieces.get(rule.get(f) or rule.get('*'))
-        if self.both and zg < zf:
+        if self.both and zg < zf and f not in self.water_fams:   # O980: water never takes a land's edge
             mine = self.rules.get(f) or {}
             if self.pieces.get(mine.get(g) or mine.get('*')):
                 return None
