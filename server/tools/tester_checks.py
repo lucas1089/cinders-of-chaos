@@ -3943,6 +3943,12 @@ async def solo_play(io, r, trace, c):
             if not r['walker'].blocked:   # the engine's path first (walls, pillars); the side step only when the way is blocked
                 got = await hcmd(io, r, '%s path' % system, system)
                 steps = raid_path_steps((got or {}).get('path')) if isinstance(got, dict) and not got.get('err') else []
+                if isinstance(got, dict) and got.get('err'):   # O973: what the path search said, for the verdict of a blocked walk
+                    errs = trace.setdefault('path_errs', {})
+                    k = str(got['err'])[:40]
+                    errs[k] = errs.get(k, 0) + 1
+                elif isinstance(got, dict) and (got.get('retarget') or got.get('leg')):
+                    trace['detours'] = trace.get('detours', 0) + 1
                 plan = steps[:SOLO_STEPS] or plan
             if r['walker'].stuck(elapsed) >= SOLO_STUCK:
                 trace['stuck'] = (s['pos']['x'], s['pos']['y'])
@@ -11946,7 +11952,9 @@ async def check_closed_spell_use(io, name, cls, level):
 # Proof (live run 2026-12-11 passed on 0 kills: the bot died to one hit of a path elite and the path ended with it): a PASS needs
 # PATHS_PROOF_KILLS kills on the path, one of its monsters read with the path's health multiplier and read again after the end; a path that
 # ends during the hunt (a death, the area left) is a FAIL; SKIP only when no monster of the path came in sight. Helper v61: out of the area
-# the guide leads back to the path's arrival, the hunt only targets monsters inside the area.
+# the guide leads back to the path's arrival, the hunt only targets monsters inside the area. O973 (third live run 2026-12-11): helper v64's
+# `paths path` goes round a monster with no way to it (the next monsters, a leg toward it); a blocked walk is named in the verdict; after the
+# path the bot walks back to the Pathwarden before the second roll (the window answers "Speak to the Pathwarden first." elsewhere: the design).
 PATHS_OFF = 'wandering paths off'
 PATHS_NPC = 'Pathwarden'
 PATHS_OPTS = ('raise', 'addmod', 'harder')
@@ -12386,20 +12394,32 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
     faults += hf
     trace['tagged'], trace['seen'] = tagged, seen
     proof, why = paths_proof(trace['kills'], tagged, seen, trace.get('saw', 0), seconds, trace.get('area'))
+    walk = paths_walk_note(trace)
+    if proof is not None and walk:
+        why += '; ' + walk
     if proof == SKIP and not faults:
         return Result(key, name, cls, SKIP, why + ' | ' + paths_head(bought, prices, trace), fb)
     if proof is not None:
         faults.append(why)
+    elif trace.get('detours'):
+        notes.append('%d detour(s) round a monster with no way to it' % trace['detours'])
     rf, rn = paths_reward_problems(st_in, st_hunt, st_end, seconds)
     faults += rf
     notes += rn
-    # a second roll, the offer's lapse, a path left by the window
+    # a second roll, the offer's lapse, a path left by the window. O973: the path ends where it was walked; the window answers only next to
+    # the Pathwarden ("Speak to the Pathwarden first.", wandering_paths.lua refuse: the design), so the bot walks back to him first, as a
+    # person does (live run 2026-12-11: the three asks from the hunt answered that error)
+    why, walked = await chore_walk(io, name, PATHS_NPC)
+    if why:
+        faults.append('no way back to the Pathwarden after the path: %s' % why)
+        return paths_result(key, name, cls, faults, notes, fb, bought, prices, trace)
+    fb += walked
     old_seed = int((st_end or st_in).get('store', {}).get('seed') or 0)
     act, offer2 = await paths_ask(io, 'offer')
     st2 = await paths_state(io)
     s2 = (st2 or {}).get('store') or {}
     if act != 'offer':
-        faults.append('a second roll answered %s' % act)
+        faults.append('a second roll answered %s%s' % (act, paths_said(offer2)))
     elif int(s2.get('seed') or 0) == old_seed or int(s2.get('bits') or 0) or int(s2.get('rerolls') or 0):
         faults.append('the offer after a path is not new (seed %s -> %s, bits %s, rerolls %s)' % (old_seed, s2.get('seed'), s2.get('bits'), s2.get('rerolls')))
     await io.helper('paths expire offer', 'paths', ANSWER)
@@ -12408,7 +12428,7 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
     st3 = await paths_state(io)
     s3 = (st3 or {}).get('store') or {}
     if act != 'offer':
-        faults.append('raise on a lapsed offer answered %s' % act)
+        faults.append('raise on a lapsed offer answered %s%s' % (act, paths_said(nxt)))
     elif int(s3.get('seed') or 0) == int(s2.get('seed') or 0) or int(s3.get('bits') or 0) != 1 or int(s3.get('rerolls') or 0):
         faults.append('a lapsed offer was sold (seed %s -> %s, bits %s, rerolls %s): a new one must be rolled first' % (
             s2.get('seed'), s3.get('seed'), s3.get('bits'), s3.get('rerolls')))
@@ -12418,7 +12438,7 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
     act, hud = await paths_ask(io, 'enter')
     st4 = await paths_state(io)
     if act != 'hud' or not (st4 or {}).get('session'):
-        faults.append('the second path did not open (%s)' % act)
+        faults.append('the second path did not open (%s%s)' % (act, paths_said(hud)))
     else:
         faults += paths_timer_problems(st4, nxt, hud)
         act, ans = await paths_ask(io, 'leave')
@@ -12428,6 +12448,23 @@ async def paths_play(io, name, cls, level, faults, notes, fb):
         if not isinstance(st5, dict) or st5.get('session') or int((st5.get('store') or {}).get('active') or 0):
             faults.append('the path still runs after Leave')
     return paths_result(key, name, cls, faults, notes, fb, bought, prices, trace)
+
+
+def paths_said(data):
+    """': <the error text>' of a window answer, or ''"""
+    m = (data or {}).get('msg') if isinstance(data, dict) else None
+    return (': %s' % str(m)[:60]) if m else ''
+
+
+def paths_walk_note(trace):
+    """O973: why the hunt reached no monster, from the walk: blocked (the walker's stuck tile) and what `paths path` answered; '' when the walk
+    went"""
+    if not trace or not trace.get('stuck'):
+        return ''
+    errs = trace.get('path_errs') or {}
+    said = ', '.join('%s x%d' % (k, n) for k, n in sorted(errs.items(), key=lambda kv: -kv[1])[:3])
+    return 'the walk was blocked at (%d, %d) for %d s%s' % (trace['stuck'][0], trace['stuck'][1], SOLO_STUCK,
+                                                           (' (paths path: %s)' % said) if said else '')
 
 
 def io_clock(io):

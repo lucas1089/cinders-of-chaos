@@ -45855,7 +45855,7 @@ Tests: `tests/wandering_paths_test.lua` (server loop), `game_wanderingpaths/wand
 Off, the guide is not placed and every request answers "The paths are closed for now."; `tests/wandering_paths_test.lua` holds it, then turns it on for the rest.
 Only the live tester run switches it on, in its server copy: `tools/ci/live_switches.py` key `wanderingpaths` ("Live tester run in CI").
 
-**The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v63) plays it end to end:
+**The live check.** The closed check `wandering_paths` of `tools/tester_checks.py` (level 400+, helper v64) plays it end to end:
 the walk to the Pathwarden, the offer (band, tier, 1-3 modifiers, every option priced as `P.price`), each gold option bought once (the gold taken equals the price,
 its bit set, 5 rerolls at x1.5, the sixth refused), a buy refused with the purse parked (`paths hold` / `release`), the path entered (30 minutes, Waning cut, walked + 1),
 buy, enter and offer refused while it runs, PATHS_HUNT seconds of hunting, the path's monsters at the health factor (`paths mon`: elites by Dread), the path ended
@@ -45868,8 +45868,16 @@ O971 (live run 2026-12-11, SKIP "the hunt's spawn was empty"): the bot stood 240
 the running path counts them (`areaMon`, `floorMon`, `sightMon`). Monsters on the bot's floor of the area but none reached: FAIL;
 none on its floor: SKIP with the count of the other floors; none in the area at all: SKIP (the server checked the spawns at startup).
 Helper v61: out of the area with the path running, the guide and `paths path` lead back to its arrival; the hunt targets only monsters inside the area.
-Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61, v63; the last four only in closed test mode).
-Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area).
+O973 (third live run 2026-12-11, FAIL "0 kill(s) on the path in 61 s; a second roll answered error; raise on a lapsed offer answered error; the second path
+did not open"): two causes, both of the bot. (1) The engine's path search found no way to the guide's monster (far, or behind a wall), so the bot stepped
+blind into walls for 36 s ("There is not enough room." each step) until the walk counted as stuck. Helper v64: `paths path` then tries the next monsters
+of the bot's floor (in sight first, then the nearer, `H.PATHS_TRIES` 6) and one leg toward the goal (as `path toward`); a blocked walk is named in the
+verdict with what `paths path` answered. (2) The path ends where it was walked, and the window answers only next to the Pathwarden
+("Speak to the Pathwarden first.", `refuse` in `wandering_paths.lua`: the design, not a bug). The check walks back to him before the second roll and puts
+the refusal's text in the fault. The two deaths of that run came after the check, in the bot's own hunt (Dark Sorcerer 20 %, Lacewing Moth 17 % of the
+maximum health as the biggest hit), not on the path.
+Helper `!tester paths [state | path | mon | expire offer | expire path | hold | release]` (v60, v61, v63, v64; the last four only in closed test mode).
+Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, the walk back to the Pathwarden after the path, a blocked walk names `paths path`, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area).
 The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.
 
 ## Soul Album (O930) (`data/scripts/chaos/soulalbum.lua`, `soulalbum_core.lua`, `soulalbum_config.lua`, table `chaos_soul_album`; client `game_soulalbum`)

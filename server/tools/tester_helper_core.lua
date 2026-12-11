@@ -3644,6 +3644,41 @@ function H.pathsNearest(here, list, sight)
 	return {pos = {x = best.x, y = best.y, z = best.z}, far = not seen or nil}, counts
 end
 
+-- O973 (helper v64): the monsters of the path on the bot's floor in the order a person tries them when the way to the nearest one is not
+-- found (in sight first, then the nearer), at most `max` (H.PATHS_TRIES). The engine's path search gives up on a far goal and on one behind a
+-- wall: live tester run 2026-12-11 (third run), the guide named the nearest monster of the area, `paths path` found no way to it and the bot
+-- stepped blind into the walls for 36 s ("There is not enough room." each step) until the check called it stuck, 0 kills. -> {{x, y, z}}
+H.PATHS_TRIES = 6
+function H.pathsCandidates(here, list, sight, max)
+	local sx, sy = (sight or {})[1] or 8, (sight or {})[2] or 6
+	local rows = {}
+	if type(here) ~= "table" then
+		return rows
+	end
+	for _, m in ipairs(list or {}) do
+		local p = type(m) == "table" and m.pos
+		if type(p) == "table" and p.x and p.y and p.z == here.z then
+			local dx, dy = math.abs(p.x - here.x), math.abs(p.y - here.y)
+			rows[#rows + 1] = {p = {x = p.x, y = p.y, z = p.z}, sight = (dx <= sx and dy <= sy) and 0 or 1, d = math.max(dx, dy),
+				k = p.x * 100000 + p.y}
+		end
+	end
+	table.sort(rows, function(a, b)
+		if a.sight ~= b.sight then
+			return a.sight < b.sight
+		end
+		if a.d ~= b.d then
+			return a.d < b.d
+		end
+		return a.k < b.k
+	end)
+	local out = {}
+	for i = 1, math.min(#rows, max or H.PATHS_TRIES) do
+		out[i] = rows[i].p
+	end
+	return out
+end
+
 -- What a person does next on a path: a = {inside (a path runs and the bot is in its area), pos, monster = {pos} (the nearest monster of the
 -- area), reach, entry = {pos} (v61: the path's arrival tile, given while a path runs and the bot is out of its area)}.
 -- -> {mode = "wait" | "walk" | "fight", goal, reach, why, area}. Out of the area with a path running the bot walks back to the arrival

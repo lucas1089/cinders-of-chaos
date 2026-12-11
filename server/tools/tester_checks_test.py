@@ -14696,6 +14696,7 @@ class PathsGame(FakeIO):
         self.mons = []
         self.walked, self.helped, self.looted = [], [], 0
         self.looks = 0   # `paths state` answers while a path runs
+        self.near = False   # beside the Pathwarden (wandering_paths.lua nearNpc): the walk there sets it, a path's arrival clears it
 
     def now(self):
         return 1000000 + int(self.t)
@@ -14752,6 +14753,8 @@ class PathsGame(FakeIO):
             return {'action': 'hud', 'data': self.hud()}
         if action in ('offer', 'buy', 'enter') and self.session:
             return self.err('You are already walking a path.')
+        if action in ('offer', 'buy', 'enter') and not self.near:   # O973: refuse() asks for the Pathwarden next to the bot
+            return self.err('Speak to the Pathwarden first.')
         if action == 'offer':
             return {'action': 'offer', 'data': self.offer()}
         if action == 'buy':
@@ -14782,6 +14785,7 @@ class PathsGame(FakeIO):
                 'cofferAt': None, 'cofferGold': 200000}
             self.store['entered'], self.store['active'] = 1, self.session['endsAt']
             self.store['walked'] += 1
+            self.near = False   # teleported to the hunt
             self.mons = [{'id': 500, 'name': 'ash ghoul', 'max': 1200, 'hp': 1.2, 'sid': 7}, {'id': 501, 'name': 'ash brute', 'max': 2800, 'hp': 1.68,
                          'sid': 7, 'elite': True}, {'id': 502, 'name': 'lost rat', 'max': 50}]
             if self.bug in ('empty', 'empty63', 'camp', 'upstairs'):
@@ -14826,6 +14830,8 @@ class PathsGame(FakeIO):
             if counts:
                 out['session']['areaMon'], out['session']['floorMon'], out['session']['sightMon'] = counts[0], counts[1], 0
                 out['guide'] = {'mode': 'wait', 'area': 'spawn'}
+            if self.bug == 'stuck':   # O973: the guide's monster has no way to it and `paths path` says so; the bot never moves
+                out['guide'] = {'mode': 'walk', 'goal': {'x': 30, 'y': 1, 'z': 7}, 'reach': [1, 3], 'area': 'pack'}
             if self.bug == 'drift' and self.looks in (2, 3):   # helper v61: out of the area, the way back to the arrival
                 out['inside'] = False
                 out['guide'] = {'mode': 'walk', 'goal': {'x': 9, 'y': 1, 'z': 7}, 'reach': [0, 1], 'area': 'entry'}
@@ -14836,10 +14842,14 @@ class PathsGame(FakeIO):
 
     async def helper(self, command, kind, wait=4.0):
         self.helped.append(command)
+        if command == 'path npc Pathwarden' and self.bug != 'no_walk_back':
+            self.near = True
         if command in self.answers:
             return self.answers[command]
         if not self.on:
             return {'err': 'wandering paths off', 'on': False}
+        if command == 'paths path':
+            return {'err': 'no path (7 tried)'} if self.bug == 'stuck' else None
         if command == 'paths state':
             if self.session:
                 self.looks += 1
@@ -14847,7 +14857,7 @@ class PathsGame(FakeIO):
                     self.finish()
                     self.up = self.bug != 'dies'
             st = self.state()
-            if self.session and self.bug not in ('no_kills', 'empty', 'empty63', 'camp', 'upstairs'):
+            if self.session and self.bug not in ('no_kills', 'empty', 'empty63', 'camp', 'upstairs', 'stuck'):
                 self.kills += 1   # the bot fights between two looks
                 self.money += 3000 if self.bug != 'rich' else 400000
                 if self.bug == 'rich':
@@ -14945,6 +14955,30 @@ class WanderingPaths(unittest.TestCase):
         r = self.go(PathsGame(bug='left'))
         self.assertEqual(r.status, TX.FAIL, r.detail)
         self.assertIn('the bot left its area', r.detail)
+
+    def test_walks_back_to_the_pathwarden_after_the_path(self):
+        # O973, live run 2026-12-11 (third): the second roll, the raise on a lapsed offer and the second path all answered error: the path
+        # ends where it was walked and the window answers only next to the Pathwarden ("Speak to the Pathwarden first."; the design)
+        io = PathsGame()
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(io.helped.count('path npc Pathwarden'), 2, 'to him before the first offer and again after the path')
+        i = io.helped.index('paths expire path')
+        self.assertIn('path npc Pathwarden', io.helped[i:], 'the walk back comes after the end')
+        r = self.go(PathsGame(bug='no_walk_back'))
+        self.assertEqual(r.status, TX.SKIP, 'never beside him: the first offer is refused (%s)' % r.detail)
+        self.assertIn('Speak to the Pathwarden first.', r.detail, 'the refusal says why')
+
+    def test_blocked_walk_names_the_path_search(self):
+        # O973, live run 2026-12-11 (third): 0 kills in 35 s, "There is not enough room." each step; the verdict now says the walk was
+        # blocked and what `paths path` answered (helper v64 tries the next monsters and a leg before it says no path)
+        r = self.go(PathsGame(bug='stuck'))
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('no proof of the hunt: 0 kill(s)', r.detail)
+        self.assertIn('the walk was blocked at (1, 1) for %d s (paths path: no path (7 tried) x' % TX.SOLO_STUCK, r.detail)
+        self.assertEqual(TX.paths_walk_note({}), '')
+        self.assertEqual(TX.paths_said({'msg': 'Speak to the Pathwarden first.'}), ': Speak to the Pathwarden first.')
+        self.assertEqual(TX.paths_said(None), '')
 
     def test_walks_back_into_the_area(self):
         r = self.go(PathsGame(bug='drift'))

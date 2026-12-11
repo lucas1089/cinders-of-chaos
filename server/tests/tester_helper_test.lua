@@ -5439,6 +5439,50 @@ do
 	check(m:find('"mode":"walk"', 1, true) and m:find('"area":"pack"', 1, true) and m:find('"x":126', 1, true)
 		and m:find('"areaMon":1', 1, true) and m:find('"sightMon":0', 1, true), "paths state: from the camp to the spawn 26 tiles in: " .. m)
 	eq(calls, sess.area.z2 - sess.area.z1 + 1, "paths state: one look a floor of the area")
+	-- O973 (v64): live run 2026-12-11 (third): no engine path to the guide's monster, the bot stepped blind into walls for 36 s. Now
+	-- `paths path` tries the next monster of the floor, then a leg toward the goal; only when all fail it says no path with the count
+	check(HELPER_VERSION >= 64, "the helper is version 64 or later (O973: paths path detour)")
+	local cand = H.pathsCandidates({x = 100, y = 100, z = 7}, {{pos = {x = 130, y = 100, z = 7}}, {pos = {x = 104, y = 103, z = 7}},
+		{pos = {x = 101, y = 100, z = 8}}, {pos = {x = 120, y = 100, z = 7}}, {pos = {x = 103, y = 100, z = 7}}}, {8, 6}, 3)
+	check(#cand == 3 and cand[1].x == 103 and cand[2].x == 104 and cand[3].x == 120, "paths candidates: in sight first, nearer, this floor, at most 3")
+	eq(#H.pathsCandidates(nil, {}), 0, "paths candidates: no tile, none")
+	local mob2 = creature(1073741902, "ash brute", {player = false, monster = true, pos = {x = 140, y = 100, z = 7}})
+	local savedTile = Tile
+	Tile = function() return {getGround = function() return true end, hasFlag = function() return false end,
+		getTopCreature = function() return nil end} end
+	Game.getSpectators = function(c, _, _, rx, _, ry)
+		local out = {}
+		for _, k in ipairs({tp, mob, mob2}) do
+			local p = k.pos
+			if p.z == c.z and math.abs(p.x - c.x) <= rx and math.abs(p.y - c.y) <= (ry or rx) then
+				out[#out + 1] = k
+			end
+		end
+		return out
+	end
+	local asked = {}
+	tp.getPathTo = function(self, pos, minD, maxD)
+		asked[#asked + 1] = pos.x .. "," .. pos.y
+		return pos.x == 140 and {2, 2, 2} or false -- the guide's monster (126) has no way; the brute at 140 has one
+	end
+	talks["!tester"].onSay(tp, "!tester", "paths path #74")
+	m = last(tp)
+	check(m:find('"path":[2,2,2]', 1, true) and m:find('"retarget":true', 1, true) and m:find('"dest":{"x":140', 1, true),
+		"paths path: no way to the nearest, the next monster with a way: " .. m)
+	eq(asked[1], "126,100", "paths path: the guide's monster asked first")
+	asked = {}
+	tp.getPathTo = function(self, pos, minD, maxD)
+		asked[#asked + 1] = pos.x .. "," .. pos.y
+		return (pos.x ~= 140 and pos.x ~= 126) and {2} or false -- no monster reachable, a leg on the way is
+	end
+	talks["!tester"].onSay(tp, "!tester", "paths path #75")
+	m = last(tp)
+	check(m:find('"path":[2]', 1, true) and m:find('"leg":{', 1, true) and not m:find('"err"', 1, true), "paths path: a leg toward the goal: " .. m)
+	tp.getPathTo = function() return false end
+	talks["!tester"].onSay(tp, "!tester", "paths path #76")
+	m = last(tp)
+	check(m:find('"err":"no path (', 1, true) and m:find(' tried)', 1, true), "paths path: nothing found, said with the count: " .. m)
+	tp.getPathTo, Tile = nil, savedTile
 	mob.pos, tp.pos = mobPos, home
 	talks["!tester"].onSay(tp, "!tester", "paths expire path #71")
 	check(sess.endsAt <= os.time() and last(tp):find('"expired":"path"', 1, true), "paths expire path: it ends at the next tick")
