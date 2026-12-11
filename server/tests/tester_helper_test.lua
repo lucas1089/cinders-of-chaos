@@ -51,6 +51,21 @@ eq(rec.secsOnline, 12, "seconds online")
 eq(H.deathRecord(hl, 109, {who = "x", maxHealth = 400}).hits, 1, "hits older than 5 seconds are not in the record")
 eq(H.deathRecord(nil, 109, {who = "x", maxHealth = 0}).hits, 0, "no hits: an empty record")
 eq(H.deathRecord({}, 1, {who = "x"}).killer, "?", "no killer: ?")
+eq(rec.biggestRaw, nil, "no capped hit: no biggest before the cap")
+-- O970: the hit cap. A magic Slagborer Queen hit of 3,606 on a pool of 4,710 at the hunt share 0.60 lands as 2,826
+eq(H.landed(3606, 0.60, 4710), 2826, "landed: the capped part")
+eq(H.landed(1000, 0.60, 4710), 1000, "landed: a hit under the cap is untouched")
+eq(H.landed(3606, nil, 4710), 3606, "landed: no source caps it")
+eq(H.landed(3606, 0.60, 0), 3606, "landed: no pool, nothing cut")
+eq(H.landed(-5, 0.60, 4710), -5, "landed: a negative amount is left to hitAnomaly")
+local cl = {}
+H.pushHit(cl, 10, {damage = 2826, raw = 3606, by = "Slagborer Queen"})
+H.pushHit(cl, 11, {damage = 900, by = "Mange Hound"})
+local crec = H.deathRecord(cl, 12, {who = "Tester Aaa", maxHealth = 4710})
+eq(crec.biggest, 2826, "the record's biggest is what landed")
+eq(crec.biggestPct, 60, "at the cap")
+eq(crec.biggestRaw, 3606, "the biggest before the cap")
+eq(crec.biggestRawPct, 76, "its percent")
 for i = 1, 100 do H.pushHit(hl, 200 + i, {damage = 1}) end
 check(#hl <= H.HIT_KEEP, "the list stays short")
 eq(H.hotSpot(40, {{"a", 30}, {"b", 90}, {"c", 500}})[1], "c", "hotSpot: the highest above the level")
@@ -940,6 +955,23 @@ local line = printed[before + 1] or ""
 check(line:find('"hits":2', 1, true) and line:find('"damage":120', 1, true) and line:find('"biggest":70', 1, true)
 	and line:find('"biggestBy":"wolf"', 1, true), "death line of negative engine damage: " .. line)
 check(T.hits[tester.id] == nil, "and the tester's hits are forgotten")
+-- O970: the hit cap runs after this event; the record keeps what lands after it and the biggest before it
+do
+	local oldCap, oldCore = rawget(_G, "ChaosHitCap"), rawget(_G, "ChaosHitCapCore")
+	ChaosHitCap = {shareOf = function(a) return a == wolf and 0.60 or nil end}
+	ChaosHitCapCore = {pool = function(h) return h end}
+	local maxH = tester:getMaxHealth()
+	local big = math.floor(0.77 * maxH)
+	local r = events.TesterHelperHealth.onHealthChange(tester, wolf, -big, COMBAT_PHYSICALDAMAGE, 0, 0, 0)
+	eq(r, -big, "the capped hit is not changed by the helper (the cap events cut it)")
+	before = #printed
+	events.TesterHelperDeath.onDeath(tester, nil, wolf, wolf)
+	line = printed[before + 1] or ""
+	check(line:find('"biggest":' .. math.floor(0.60 * maxH) .. ',', 1, true) and line:find('"biggestRaw":' .. big .. ',', 1, true),
+		"the death line names the landed hit and the hit before the cap: " .. line)
+	check(HELPER_VERSION >= 62, "the helper is version 62 or later (O970: hits after the cap)")
+	ChaosHitCap, ChaosHitCapCore = oldCap, oldCore
+end
 
 -- stopped: chaos-ctl removed the file, the helper does nothing more
 T.present = function() return false end

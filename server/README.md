@@ -38313,12 +38313,41 @@ Computed, not measured in game; not seen live yet.
   1,509 on 1,407 lands as 844. The hunts of the survival model (670-1000) keep 100% of their average damage (`drift`, the
   cap never bites there), so the survival, pack, PvP, Descent and the other balance models do not move: every model's
   `--check` and `--today` stays green.
-- **Not in it.** The elite ranks stay uncapped (a legendary one takes over 100% of the frailest health for 88 monsters, a
-  rare one for 66): they glow and carry a label, the owner may want them in the cap later (`ranks`). Gear resistances and
-  life from gear are not counted, so the real share is lower for a geared character.
+- **Elite ranks (O970).** Live tester run 2026-12-11: a level 865-994 Mystic in the Sablemourn Ossuary ("Mange Hound,
+  Slagborer", 530-645) logged Slagborer Queen hits of 74-86% of its 4,470-4,710 health, Mange Hound and Ashmaw Bonecaller
+  hits of 60-69%. `tests/hunt_hitcap_elite_test.lua` makes the queen again from the real files (`slagborer_queen.xml` level
+  650, melee max 980; the engine bonus, `pace_config.lua` `damage` 0.525, the late boost +30%, the ranks and modifiers of
+  `monster_tiers.lua`): a normal queen's biggest melee roll reaches the player as 1,321, the readings are 2.0-3.0x that. Two
+  causes. (1) The elite ranks were outside the cap: a rare queen with Brutal (x1.4) and Berserker (x1.5 below half health)
+  hits 4,161 (88%), a legendary one with a Ruthless crit 7,074 (150%), and nothing cut them. (2) The tester helper's health
+  event (`TesterHelperHealth`) is registered at the login and the cap's second `capLast` a second later moves the cap
+  events behind it, so the helper logged every hit before the cap: a magic queen with the same two modifiers reads 3,606
+  (77%) and lands 2,826 (60%). Fix: `hunt_hitcap_config.lua` `eliteRanks = {rare, legendary}` take `eliteShare` 0.70, the
+  model's rule, so the rule holds for every hunt rank and an elite still hits harder than the 0.60 of a common one (two
+  elite hits kill, two common ones do not). The Nemesis keeps its own source (0.60), bosses and unpaced monsters stay out.
+  The helper now records what lands (`tester_helper_core.lua` `H.landed`: `ChaosHitCap.shareOf` and `H.pool` on the hit,
+  the event order no longer matters) and names the biggest hit before the cap in the death line (`biggestRaw`,
+  `biggestRawPct`) when the cap cut one; helper v62. The Elite Ice Dragon one-shot of the same run (10,311 on 8,092) was a
+  path monster of the Wandering Paths, capped since O964 by the "paths" source.
+- **Elite numbers.** At the legendary rank (x1.70, modifiers left out: the cap cuts what lands after them) 154 of 758
+  monsters take more than 70% of the frailest class's health in one hit before the cap, 80 more than 100% (rare: 121 and
+  54). With `eliteShare` 0.70: 0 over the rule. `onehit_model.py` runs the elite rank as its own check (`eliteLimit` 0.70 in
+  `onehit_balance_config.lua`); the rule before O970 fails it 154 times. The survival hunts' drift stays 1.0000 (common
+  ranks only), and survival, pack, guardian, boss, boss length and pinnacle `--check` and `--today` stay green.
+- **Not in it.** Gear resistances and life from gear are not counted, so the real share is lower for a geared character.
 - **Tests.** `python3 -I server/tools/onehit_model.py --check && python3 -I server/tools/onehit_model_test.py` (CI);
-  `tests/hunt_hitcap_test.lua` (the rule, the source next to rift and Nemesis, the login, the Frost Larva hit) runs in the
-  server loop. The tester's finding "death within one hit from full health" (`tester_core.py`) is unchanged.
+  `tests/hunt_hitcap_test.lua` (the rule, the source next to rift and Nemesis, the login, the Frost Larva hit, the elite
+  share) and `tests/hunt_hitcap_elite_test.lua` (the queen of the live run, before and after O970) run in the server loop;
+  `tests/tester_helper_test.lua` holds `H.landed` and the death line. The tester's finding "death within one hit from full
+  health" (`tester_core.py`) is unchanged.
+- **The health drop of the same run (O970).** After the first death the Mystic's maximum health fell from 8,092 at level
+  1000 to 5,115 at 994. Not a death penalty: nothing drops on death without a skull (gentle deaths) and the tree keeps its
+  nodes over a death (O190 debt). The console shows `[Chaos respec] waived 963,000 gold` right after the relog: the random
+  request behaviour (`tester_scenarios.py`, its "opcodes" step at 15:06, between the relog and the next death) is the one
+  bot path that pays a tree respec there: `resetPreset` on opcode 65 was in its list and empties the 241 nodes the gear-up
+  had placed, and the gear-up ran once, in the checks before the death. A bot bug, not a game bug: `gen_tester_scenarios.py`
+  `KEEP_SETUP` skips `resetPreset` and `refund` of `passivetree` from the random behaviour (the keystone scenario still
+  sends them itself; `tester_scenarios_test.py`).
 
 ## Ember Descent model (O664) (`tools/descent_model.py`, `tools/descent_numbers.lua`, `chaos/descent_balance_config.lua`; the factors in `descent_core.lua` `paceScale`, `descent.lua` `spawnOne`)
 Measured live in O663: room 1 of the Descent is 2 waves of 4 monsters at 0.60-0.85 of the party level. A level 592 Warrior took

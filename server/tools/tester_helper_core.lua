@@ -2161,8 +2161,23 @@ end
 
 H.HIT_KEEP = 40
 
+-- O970: the part of a hit that lands after the hit cap (hitcap_core.lua H.cut: share x pool, rounded down; a hit is only cut).
+-- The helper's health event runs BEFORE the cap events (the hunt cap's login moves them last a second after the login, behind
+-- every event registered at the login), so it saw the hit before the cap: the live run of 2026-12-11 logged magic queen hits of
+-- 77% that landed at 60%. share: ChaosHitCap.shareOf (nil: no source caps it); pool: ChaosHitCapCore.pool
+function H.landed(damage, share, pool)
+	damage = tonumber(damage) or 0
+	share, pool = tonumber(share), tonumber(pool)
+	if damage ~= damage or damage <= 0 or not share or share <= 0 or not pool or pool <= 0 then
+		return damage
+	end
+	return math.min(damage, math.floor(share * pool))
+end
+
+-- hit: {damage = what landed, raw = the hit before the cap (O970, optional), by}
 function H.pushHit(list, now, hit)
-	list[#list + 1] = {t = now, damage = math.max(0, tonumber(hit.damage) or 0), by = hit.by}
+	local dmg = math.max(0, tonumber(hit.damage) or 0)
+	list[#list + 1] = {t = now, damage = dmg, raw = math.max(dmg, tonumber(hit.raw) or 0), by = hit.by}
 	while #list > H.HIT_KEEP or (list[1] and now - list[1].t > 2 * H.HIT_WINDOW) do
 		table.remove(list, 1)
 	end
@@ -2171,7 +2186,7 @@ end
 -- d: {who, level, killer, maxHealth, secsOnline (seconds since the login)}; the record the console line carries: how many hits
 -- in the last HIT_WINDOW seconds, their sum, the biggest one and the monster that dealt it, both as a percent of the maximum
 function H.deathRecord(list, now, d)
-	local hits, sum, big, bigBy = 0, 0, 0, nil
+	local hits, sum, big, bigBy, raw = 0, 0, 0, nil, 0
 	for _, h in ipairs(list or {}) do
 		if now - h.t <= H.HIT_WINDOW then
 			hits = hits + 1
@@ -2179,12 +2194,17 @@ function H.deathRecord(list, now, d)
 			if h.damage > big then
 				big, bigBy = h.damage, h.by
 			end
+			raw = math.max(raw, tonumber(h.raw) or h.damage)
 		end
 	end
 	local maxH = math.max(1, tonumber(d.maxHealth) or 1)
-	return {kind = "death", who = d.who, level = d.level, killer = d.killer or "?", t = now, maxHealth = maxH,
+	local rec = {kind = "death", who = d.who, level = d.level, killer = d.killer or "?", t = now, maxHealth = maxH,
 		hits = hits, damage = sum, damagePct = math.floor(100 * sum / maxH), biggest = big,
 		biggestPct = math.floor(100 * big / maxH), biggestBy = bigBy or "?", secsOnline = d.secsOnline}
+	if raw > big then -- O970: the cap cut a hit of the window; the biggest before the cap, so a report sees the cap at work
+		rec.biggestRaw, rec.biggestRawPct = raw, math.floor(100 * raw / maxH)
+	end
+	return rec
 end
 
 -- the first monster of a hunt spot above the tester: levels = {{name, level}} (hunting levels of the monsters round the spot).

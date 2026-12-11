@@ -150,7 +150,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 61
+HELPER_VERSION = 62
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -5317,12 +5317,22 @@ logout:register()
 local health = CreatureEvent("TesterHelperHealth")
 function health.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	if primaryType ~= COMBAT_HEALING and eligible(creature) then
-		local dmg = H.damageOf(primaryDamage, primaryType, secondaryDamage, secondaryType)
+		local raw = H.damageOf(primaryDamage, primaryType, secondaryDamage, secondaryType)
+		-- O970: this event runs before the hit cap events (RF.capLast moves them last): record what lands after the cap
+		local okCap, share, pool = pcall(function()
+			if not (attacker and ChaosHitCap and ChaosHitCapCore) then
+				return nil
+			end
+			local shield = creature.hasCondition ~= nil and CONDITION_MANASHIELD ~= nil and creature:hasCondition(CONDITION_MANASHIELD)
+			return ChaosHitCap.shareOf(attacker, creature), ChaosHitCapCore.pool(creature:getMaxHealth(),
+				creature.getMaxMana and creature:getMaxMana() or 0, shield == true)
+		end)
+		local dmg = okCap and H.landed(raw, share, pool) or raw
 		local hit = {kind = "taken", damage = dmg, health = creature:getHealth(), maxHealth = creature:getMaxHealth(),
-			level = creature:getLevel()}
+			level = creature:getLevel(), raw = raw > dmg and raw or nil}
 		local id = creature:getId()
 		T.hits[id] = T.hits[id] or {}
-		H.pushHit(T.hits[id], os.time(), {damage = dmg, by = attacker and attacker:getName() or "?"})
+		H.pushHit(T.hits[id], os.time(), {damage = dmg, raw = raw, by = attacker and attacker:getName() or "?"})
 		local rule = H.hitAnomaly(hit)
 		if rule then
 			hit.who = creature:getName()
