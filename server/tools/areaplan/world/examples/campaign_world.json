@@ -1,0 +1,534 @@
+{
+  "schema": "chaos-world/1",
+  "id": "campaign_world",
+  "name": "Cinders Campaign",
+  "seed": 962,
+  "origin": [
+    40000,
+    40000
+  ],
+  "sea": 60,
+  "client_pair": 116,
+  "notes": "Campaign world (O962, new map phase 1): three continents, six acts and a prologue, zones linked on foot in order, gates between acts, zone copies for the launch crowd.",
+  "campaign": {
+    "gap": 24,
+    "row_width": 620,
+    "continents": [
+      {
+        "id": "terra",
+        "name": "Terra",
+        "theme": "earth",
+        "z": 7,
+        "coast": 14,
+        "acts": [
+          {
+            "id": "prologo",
+            "name": "Prólogo",
+            "city": {
+              "id": "brenmoor",
+              "name": "Acampamento de Brenmoor",
+              "size": [
+                110,
+                96
+              ],
+              "plaza": [
+                40,
+                40
+              ],
+              "shops": 1,
+              "houses": 6,
+              "biome": [
+                "forest"
+              ]
+            },
+            "zones": [
+              {
+                "id": "brenmoor_em_chamas",
+                "name": "Brenmoor em chamas",
+                "level": [
+                  1,
+                  5
+                ],
+                "biome": [
+                  "forest"
+                ],
+                "size": [
+                  120,
+                  100
+                ],
+                "minutes": 20,
+                "ruins": 6,
+                "words": [
+                  "village",
+                  "burning"
+                ]
+              },
+              {
+                "id": "estrada_das_cinzas",
+                "name": "Estrada das Cinzas",
+                "level": [
+                  5,
+                  10
+                ],
+                "biome": [
+                  "forest"
+                ],
+                "size": [
+                  140,
+                  80
+                ],
+                "minutes": 20
+              },
+              {
+                "id": "poco_de_brenmoor",
+                "name": "Poço de Brenmoor",
+                "level": [
+                  10,
+                  15
+                ],
+                "biome": [
+                  "cave"
+                ],
+                "size": [
+                  80,
+                  80
+                ],
+                "floors": 2,
+                "boss": "O Carniçal do Poço",
+                "minutes": 25
+              }
+            ]
+          },
+          {
+            "id": "ato1",
+            "name": "Ato I",
+            "zones": [
+              {
+                "id": "campos_de_varn",
+                "name": "Campos de Varn",
+                "level": [
+                  15,
+                  35
+                ],
+                "biome": [
+                  "swamp_bog",
+                  "forest"
+                ],
+                "size": [
+                  180,
+                  140
+                ],
+                "minutes": 45,
+                "water": true
+              },
+              {
+                "id": "vilas_dizimadas",
+                "name": "Vilas Dizimadas",
+                "level": [
+                  35,
+                  55
+                ],
+                "biome": [
+                  "forest"
+                ],
+                "size": [
+                  160,
+                  140
+                ],
+                "minutes": 45,
+                "ruins": 6
+              },
+              {
+                "id": "fortaleza_do_dizimo",
+                "name": "Fortaleza do Dízimo",
+                "level": [
+                  55,
+                  80
+                ],
+                "biome": [
+                  "vault",
+                  "catacomb_earth"
+                ],
+                "size": [
+                  120,
+                  120
+                ],
+                "floors": 3,
+                "boss": "Grael",
+                "minutes": 50
+              }
+            ]
+          },
+          {
+            "id": "ato2",
+            "name": "Ato II",
+            "city": {
+              "id": "ostenvale",
+              "name": "Ostenvale",
+              "size": [
+                170,
+                170
+              ],
+              "plaza": [
+                40,
+                40
+              ],
+              "shops": 3,
+              "houses": 120,
+              "biome": [
+                "forest"
+              ],
+              "wandering_paths": true
+            },
+            "zones": [
+              {
+                "id": "suburbios_de_ostenvale",
+                "name": "Subúrbios de Ostenvale",
+                "level": [
+                  80,
+                  110
+                ],
+                "biome": [
+                  "forest"
+                ],
+                "size": [
+                  180,
+                  160
+                ],
+                "minutes": 50,
+                "ruins": 6
+              },
+              {
+                "id": "catacumbas_da_brasa_negra",
+                "name": "Catacumbas da Brasa Negra",
+                "level": [
+                  110,
+                  140
+                ],
+                "biome": [
+                  "crypt"
+                ],
+                "size": [
+                  140,
+                  140
+                ],
+                "minutes": 55
+              },
+              {
+                "id": "catedral_de_ostenvale",
+                "name": "Catedral de Ostenvale",
+                "level": [
+                  140,
+                  180
+                ],
+                "biome": [
+                  "hall"
+                ],
+                "size": [
+                  120,
+                  140
+                ],
+                "floors": 3,
+                "boss": "Velkara",
+                "minutes": 60
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ceu",
+        "name": "Céu",
+        "theme": "sky",
+        "z": 7,
+        "coast": 14,
+        "acts": [
+          {
+            "id": "ato3",
+            "name": "Ato III",
+            "city": {
+              "id": "o_mirante",
+              "name": "O Mirante",
+              "size": [
+                150,
+                150
+              ],
+              "plaza": [
+                40,
+                40
+              ],
+              "shops": 2,
+              "houses": 28,
+              "biome": [
+                "sky_heaven",
+                "sky_ruin"
+              ]
+            },
+            "zones": [
+              {
+                "id": "escadaria_partida",
+                "name": "Escadaria Partida",
+                "level": [
+                  180,
+                  195
+                ],
+                "biome": [
+                  "sky_isle",
+                  "sky_ruin"
+                ],
+                "size": [
+                  60,
+                  200
+                ],
+                "minutes": 30
+              },
+              {
+                "id": "jardins_do_firmamento",
+                "name": "Jardins do Firmamento",
+                "level": [
+                  195,
+                  220
+                ],
+                "biome": [
+                  "sky_ruin"
+                ],
+                "size": [
+                  180,
+                  180
+                ],
+                "minutes": 60,
+                "plateaus": true,
+                "waterfalls": true
+              },
+              {
+                "id": "casas_dos_servos",
+                "name": "Casas dos Servos",
+                "level": [
+                  220,
+                  240
+                ],
+                "biome": [
+                  "sky_ruin"
+                ],
+                "size": [
+                  160,
+                  140
+                ],
+                "boss": "Ithrael",
+                "minutes": 55,
+                "ruins": 6
+              }
+            ]
+          },
+          {
+            "id": "ato4",
+            "name": "Ato IV",
+            "zones": [
+              {
+                "id": "muralhas_da_cidadela",
+                "name": "Muralhas da Cidadela",
+                "level": [
+                  240,
+                  260
+                ],
+                "biome": [
+                  "sky_heaven",
+                  "sky_ruin"
+                ],
+                "size": [
+                  180,
+                  140
+                ],
+                "minutes": 55
+              },
+              {
+                "id": "saloes_do_coro",
+                "name": "Salões do Coro",
+                "level": [
+                  260,
+                  285
+                ],
+                "biome": [
+                  "sky_heaven_hall",
+                  "sky_hall"
+                ],
+                "size": [
+                  140,
+                  140
+                ],
+                "floors": 2,
+                "minutes": 60
+              },
+              {
+                "id": "salao_do_coro",
+                "name": "Salão do Coro",
+                "level": [
+                  285,
+                  300
+                ],
+                "biome": [
+                  "sky_hall"
+                ],
+                "size": [
+                  80,
+                  80
+                ],
+                "boss": "Malchior",
+                "minutes": 30
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "inferno",
+        "name": "Inferno",
+        "theme": "hell",
+        "z": 7,
+        "coast": 14,
+        "acts": [
+          {
+            "id": "ato5",
+            "name": "Ato V",
+            "city": {
+              "id": "bastiao_dos_irredentos",
+              "name": "Bastião dos Irredentos",
+              "size": [
+                150,
+                150
+              ],
+              "plaza": [
+                40,
+                40
+              ],
+              "shops": 2,
+              "houses": 24,
+              "biome": [
+                "hell_pit",
+                "waste"
+              ]
+            },
+            "zones": [
+              {
+                "id": "a_ferida",
+                "name": "A Ferida",
+                "level": [
+                  300,
+                  320
+                ],
+                "biome": [
+                  "hell_pit",
+                  "waste"
+                ],
+                "size": [
+                  80,
+                  160
+                ],
+                "minutes": 35
+              },
+              {
+                "id": "rios_de_lava",
+                "name": "Rios de Lava",
+                "level": [
+                  320,
+                  345
+                ],
+                "biome": [
+                  "lava_field",
+                  "lava"
+                ],
+                "size": [
+                  200,
+                  160
+                ],
+                "minutes": 60
+              },
+              {
+                "id": "fundo_das_fornalhas",
+                "name": "Fundo das Fornalhas",
+                "level": [
+                  345,
+                  365
+                ],
+                "biome": [
+                  "lava_field_cave",
+                  "lava"
+                ],
+                "size": [
+                  140,
+                  140
+                ],
+                "floors": 3,
+                "boss": "Thraxas",
+                "minutes": 60
+              }
+            ]
+          },
+          {
+            "id": "ato6",
+            "name": "Ato VI",
+            "zones": [
+              {
+                "id": "lago_de_fogo",
+                "name": "Lago de Fogo",
+                "level": [
+                  365,
+                  380
+                ],
+                "biome": [
+                  "lava_field",
+                  "lava"
+                ],
+                "size": [
+                  180,
+                  140
+                ],
+                "minutes": 50,
+                "water": true
+              },
+              {
+                "id": "catedral_invertida",
+                "name": "Catedral Invertida",
+                "level": [
+                  380,
+                  395
+                ],
+                "biome": [
+                  "hell_hall",
+                  "sky_heaven_hall"
+                ],
+                "size": [
+                  160,
+                  160
+                ],
+                "minutes": 55
+              },
+              {
+                "id": "trono_sem_rosto",
+                "name": "Trono sem Rosto",
+                "level": [
+                  395,
+                  400
+                ],
+                "biome": [
+                  "hell_hall"
+                ],
+                "size": [
+                  80,
+                  80
+                ],
+                "boss": "Caelith",
+                "minutes": 40,
+                "words": [
+                  "three",
+                  "phase",
+                  "arena"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

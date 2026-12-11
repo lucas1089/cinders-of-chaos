@@ -1,14 +1,13 @@
 {
   "$id": "chaos-world/1",
   "title": "Cinders of Chaos world spec, version 1",
-  "description": "A whole world map in one spec (O855, server/README.md \"World generator (O855)\"). server/tools/world_gen.py lays out the continents (land masses separated by open sea), and in each one a city (temple, depot, shops, houses, teleport room), a sewer under it, and its hunts as compiled area plans joined on foot by caves one floor down. It never names an item id; the biomes and monsters come from our catalogues.",
+  "description": "A whole world map in one spec (O855, server/README.md \"World generator (O855)\"). server/tools/world_gen.py lays out the continents (land masses separated by open sea), and in each one a city (temple, depot, shops, houses, teleport room), a sewer under it, and its hunts as compiled area plans joined on foot by caves one floor down. It never names an item id; the biomes and monsters come from our catalogues. A spec names either `continents` (the O855 world) or `campaign` (O962, server/README.md \"Campaign world (new map phase 1)\": acts of zones in order, linked on foot, gates between acts, more than one city a continent, zone copies).",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "schema",
     "id",
-    "name",
-    "continents"
+    "name"
   ],
   "properties": {
     "schema": {
@@ -471,6 +470,275 @@
       "minimum": 0,
       "maximum": 100000,
       "description": "gold the travel NPC asks for a passage between temples (O860, default 0; the travel portals stay free)"
+    },
+    "campaign": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "continents"
+      ],
+      "description": "campaign mode (O962): continents of acts in order; zones link on foot in order, a gate between two acts, a city per act that names one, zone copies under the continent; the world lies at x and y 36000 or more",
+      "properties": {
+        "gap": {
+          "type": "integer",
+          "minimum": 12,
+          "maximum": 80,
+          "description": "tiles between two zones (default 24)"
+        },
+        "row_width": {
+          "type": "integer",
+          "minimum": 200,
+          "maximum": 2000,
+          "description": "the widest row of zones before the snake turns (default 800)"
+        },
+        "continents": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name",
+              "theme",
+              "acts"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]{2,11}$"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 30
+              },
+              "theme": {
+                "enum": [
+                  "earth",
+                  "sky",
+                  "hell"
+                ]
+              },
+              "z": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 8
+              },
+              "coast": {
+                "type": "integer",
+                "minimum": 8,
+                "maximum": 120
+              },
+              "acts": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 12,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "name",
+                    "zones"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{1,23}$"
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60
+                    },
+                    "city": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "name",
+                        "size"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{2,23}$"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 3,
+                          "maxLength": 60
+                        },
+                        "size": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 50,
+                            "maximum": 200
+                          },
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "description": "width and height of the city (a large city's core is laid out on it; each district is 200 x 200)"
+                        },
+                        "plaza": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "minimum": 20,
+                            "maximum": 40
+                          },
+                          "minItems": 2,
+                          "maxItems": 2,
+                          "description": "the plaza of a small city (as the O855 city)"
+                        },
+                        "shops": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 4
+                        },
+                        "houses": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 200,
+                          "description": "up to 12: the O855 city plan; more: a core of 36 houses and districts of up to 40 (the planner's 40 buildings a plan)"
+                        },
+                        "biome": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "biomes of `area_planner.py catalogue` in order of preference: the first one the client pair has wins (sky_isle from pair 104, lava_field 103, hell_pit 98; crypt and catacomb take the crypt kit at 105 by themselves); none: the theme's stock biome and an art gap in the notes"
+                        },
+                        "wandering_paths": {
+                          "type": "boolean",
+                          "description": "an NPC spot on the plaza for the Guia das Sendas (system Sendas Errantes; owner 2026-12-11, the server system comes later): campaign mode lays no teleport room with a portal per hunt"
+                        }
+                      }
+                    },
+                    "zones": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 8,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "name",
+                          "level",
+                          "biome",
+                          "size"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[a-z][a-z0-9_]{2,31}$"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 60
+                          },
+                          "level": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 2500
+                            },
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "description": "lowest and highest level of the zone (monsters of our pool from level 8 up)"
+                          },
+                          "biome": {
+                            "type": "array",
+                            "minItems": 1,
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "biomes of `area_planner.py catalogue` in order of preference: the first one the client pair has wins (sky_isle from pair 104, lava_field 103, hell_pit 98; crypt and catacomb take the crypt kit at 105 by themselves); none: the theme's stock biome and an art gap in the notes"
+                          },
+                          "size": {
+                            "type": "array",
+                            "items": {
+                              "type": "integer",
+                              "minimum": 36,
+                              "maximum": 200
+                            },
+                            "minItems": 2,
+                            "maxItems": 2,
+                            "description": "width and height of the zone's area plan"
+                          },
+                          "floors": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 3
+                          },
+                          "boss": {
+                            "type": "string",
+                            "minLength": 3,
+                            "maxLength": 40,
+                            "description": "the boss of the zone's boss room; a name with no monster file yet is a placeholder in the data (missing_bosses)"
+                          },
+                          "minutes": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 600
+                          },
+                          "words": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            },
+                            "description": "monster name words picked first (default the theme's)"
+                          },
+                          "water": {
+                            "type": "boolean"
+                          },
+                          "plateaus": {
+                            "type": "boolean"
+                          },
+                          "waterfalls": {
+                            "type": "boolean",
+                            "description": "needs plateaus and client pair 116"
+                          },
+                          "ruins": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 12,
+                            "description": "ruined houses in the middle of the zone"
+                          },
+                          "copies": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 16,
+                            "description": "copies (layers) of the zone, the same in every zone of an act (default: prologue and act I 8, act II 4, later acts 2, the last act 1)"
+                          },
+                          "players": {
+                            "type": "integer",
+                            "minimum": 5,
+                            "maximum": 200,
+                            "description": "players one copy is made for, the cap per copy (default 50)"
+                          },
+                          "spawns_per_player": {
+                            "type": "number",
+                            "minimum": 0.05,
+                            "maximum": 2,
+                            "description": "spawn blocks a copy holds per player (default 0.5 in the prologue and act I, 0.25 later)"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
