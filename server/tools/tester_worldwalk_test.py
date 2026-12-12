@@ -270,6 +270,10 @@ class Bot:
         nxt = (self.pos[0] + dx, self.pos[1] + dy, self.pos[2])
         if nxt in self.m.holes:
             self.pos = (nxt[0], nxt[1], nxt[2] + 1)
+        elif nxt in self.m.portals and 'full' in self.m.broken:
+            # O991: campaign.lua X.enter refuses (every copy full) and sends the bot back beside the portal
+            self.recent = (getattr(self, 'recent', []) + ['Every copy of Ash Gate is full (8 players each).'])[-60:]
+            self.recent_n = getattr(self, 'recent_n', 0) + 1
         elif nxt in self.m.portals:
             self.pos = self.m.portals[nxt]
         elif nxt == self.m.gate:
@@ -337,6 +341,16 @@ for broken, kind, word in (('npc', 'npc', 'did not answer'), ('portal', 'portal'
     bad = [r for r in s['rows'] if r['result'] == 'fail']
     ok(bad and bad[0]['kind'] == kind and word in bad[0]['reason'], '%s broken: the failing row says why (%s)' % (broken, bad[:1]))
     ok(any('FAIL %s' % kind in x for x in W.report_lines(s)), '%s broken: the report names it' % broken)
+s, _ = run(world, broken=('full',))
+bad = [r for r in s['rows'] if r['result'] == 'fail' and r['kind'] == 'portal']
+ok(bad and 'the server said: Every copy of Ash Gate is full' in bad[0]['reason'],
+   'a refused portal: the row carries the server line (O991; %s)' % bad[:1])
+ok(not any('the server said' in r['reason'] for r in s['rows'] if r['kind'] != 'portal'), 'only the refused portal names it')
+eq(W.heard_since(Bot(Map(), 'Q'), 0), '', 'no text heard: nothing')
+qb = Bot(Map(), 'Q')
+qb.recent, qb.recent_n = ['old line', 'new line'], 5
+eq(W.heard_since(qb, 4), 'new line', 'heard_since: only the lines after the counter')
+eq(W.heard_since(qb, 5), '', 'heard_since: nothing new')
 s, _ = run(world, broken=('portal',))
 ok(any(k == 'a portal did not lead to its destination' for k in s['explore']['findings']), 'a wrong landing is also an exploration finding')
 s, _ = run(world, broken=('stairs',))

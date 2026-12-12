@@ -15,6 +15,17 @@ well inside the engine's search).
   waypoints(path, leg)              -> the tiles a bot walks to in turn: every `leg` tiles on a floor, the tile before each floor
                                        change and the first one after it, the last tile
   Router.from_grid(walk, changes)   -> a Router of a plain set of walkable tiles and floor changes (the tests)
+  engine_path(walkable, start, goal, max_target, search) -> the steps the engine's own search (Map::getPathMatching) finds
+                                       from start to within max_target of goal, or None: the same node limits (O991)
+  legs(path, walkable, doors)       -> the waypoints of `path` with every leg one the engine's search finds (O991)
+
+Legs the engine finds (O991): the live run 48937350021 planned 14069 routes and walked them, yet 90 of 143 targets failed
+with "no path" in 3 to 24 s. The engine's search stops after 100 closed nodes when it is given no search distance
+(`while (fpp.maxSearchDist != 0 || closedNodes < 100)`), and the helper's getPathTo passed 0: on open ground the cost of a
+straight step is 10 and of a diagonal 25, so the search closes every tile within a Manhattan distance of the goal before it,
+2 d^2 tiles, and a waypoint 10 tiles away (181 tiles) was never reached. The helper passes a search distance now
+(tester_helper_core.lua H.searchDist, the nodes limit is then 512 made), and the legs are cut where this module's copy of the
+engine search finds each one (ENGINE_SEARCH mirrors H.searchDist).
 
 Walkable: a ground, no item that blocks a creature or the path finder (otb flags 1 and 4), no floor change, no teleport, no
 house tile (a stranger may not enter). A floor change tile (a hole, a stair, a ladder, a rope spot) joins the walkable tiles
@@ -29,6 +40,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MAP_TOOLS = os.path.join(HERE, '..', '..', 'tools', 'map')
 
 LEG = 10               # tiles between two waypoints on a floor (the helper's `path toward` walks a goal within 16 in one leg)
+ENGINE_NODES = 512     # the engine's AStarNodes MAX_NODES (map.h): nodes made in one search
+ENGINE_CLOSED = 100    # closed nodes after which a search with no search distance gives up (map.cpp getPathMatching)
+ENGINE_SEARCH = (8, 12)  # the helper's search distance: max(the leg's distance + 8, 12) (tester_helper_core.lua H.searchDist)
 MAX_NODES = 600000     # A* nodes before a route gives up (a whole continent is about 400000 walkable tiles)
 D8 = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
 FLAG_BLOCK_SOLID, FLAG_BLOCK_PATH, FLAG_FLOOR_DOWN = 1, 4, 1 << 8
@@ -245,6 +259,138 @@ def _jumps(walkable, changes):
             if walkable(b):
                 lst = out.setdefault(b, [])
                 lst.extend(q for q in land if q not in lst)
+    return out
+
+
+def search_dist(a, b):
+    """the search distance the helper gives getPathTo for a walk from a to b (H.searchDist of tester_helper_core.lua)"""
+    return max(cheb(a, b) + ENGINE_SEARCH[0], ENGINE_SEARCH[1])
+
+
+# the engine's neighbour order: from the start all eight, else five by the step from the parent (map.cpp dirNeighbors)
+_ALL = ((-1, 0), (0, 1), (1, 0), (0, -1), (-1, -1), (1, -1), (1, 1), (-1, 1))
+_DIRN = {0: ((-1, 0), (0, 1), (1, 0), (1, 1), (-1, 1)), 1: ((-1, 0), (0, 1), (0, -1), (-1, -1), (-1, 1)),
+         2: ((-1, 0), (1, 0), (0, -1), (-1, -1), (1, -1)), 3: ((0, 1), (1, 0), (0, -1), (1, -1), (1, 1)),
+         4: ((1, 0), (0, -1), (-1, -1), (1, -1), (1, 1)), 5: ((-1, 0), (0, -1), (-1, -1), (1, -1), (-1, 1)),
+         6: ((0, 1), (1, 0), (1, -1), (1, 1), (-1, 1)), 7: ((-1, 0), (0, 1), (-1, -1), (1, 1), (-1, 1))}
+
+
+def _dir_of(ox, oy):
+    """the engine's DIRECTION_* of the offset parent - node (N 0, E 1, S 2, W 3, SW 4, SE 5, NW 6, NE 7)"""
+    if oy == 0:
+        return 3 if ox == -1 else 1
+    if ox == 0:
+        return 0 if oy == -1 else 2
+    if oy == -1:
+        return 6 if ox == -1 else 7
+    return 4 if ox == -1 else 5
+
+
+def engine_path(walkable, start, goal, max_target=1, search=0, min_target=0):
+    """Map::getPathMatching of the engine for a player with fullPathSearch (clear sight taken as given): Dijkstra by f (10 a
+    straight step, 25 a diagonal; creatures and fields left out), the lowest f and then the oldest node first, ENGINE_NODES
+    nodes made at most, and with search 0 no more than ENGINE_CLOSED closed nodes. -> [(x, y, z) ...] from start (excluded) to
+    the end tile, [] when start is already in range, None when the engine finds nothing"""
+    sx, sy, z = start
+    gx, gy = goal[0], goal[1]
+    if goal[2] != z:
+        return None
+
+    def match(x, y):
+        if abs(x - gx) > max_target or abs(y - gy) > max_target:
+            return False
+        d = max(abs(x - gx), abs(y - gy))
+        return min_target <= d <= max_target
+    nodes = [[sx, sy, 0, -1, True]]   # x, y, f, parent, open
+    table = {(sx, sy): 0}
+    closed = 0
+    found = None
+    heap = [(0, 0)]
+    while search != 0 or closed < ENGINE_CLOSED:
+        n = None
+        while heap:
+            f, i = heapq.heappop(heap)
+            if nodes[i][4] and nodes[i][2] == f:
+                n = i
+                break
+        if n is None:
+            if found is not None:
+                break
+            return None
+        x, y, f, par, _o = nodes[n]
+        if match(x, y):
+            found = n
+            break
+        if par < 0:
+            nb = _ALL
+        else:
+            nb = _DIRN[_dir_of(nodes[par][0] - x, nodes[par][1] - y)]
+        stop = False
+        for dx, dy in nb:
+            px, py = x + dx, y + dy
+            if search and (abs(px - sx) > search or abs(py - sy) > search):
+                continue
+            j = table.get((px, py))
+            if j is None and not walkable((px, py, z)):
+                continue
+            nf = f + (25 if dx and dy else 10)
+            if j is not None:
+                if nodes[j][2] <= nf:
+                    continue
+                nodes[j][2], nodes[j][3] = nf, n
+                if not nodes[j][4]:
+                    nodes[j][4] = True
+                    closed -= 1
+                heapq.heappush(heap, (nf, j))
+            else:
+                if len(nodes) >= ENGINE_NODES:
+                    stop = True
+                    break
+                table[(px, py)] = len(nodes)
+                nodes.append([px, py, nf, n, True])
+                heapq.heappush(heap, (nf, len(nodes) - 1))
+        if stop:
+            if found is not None:
+                break
+            return None
+        nodes[n][4] = False
+        closed += 1
+    if found is None:
+        return None
+    out = []
+    i = found
+    while nodes[i][3] >= 0:
+        out.append((nodes[i][0], nodes[i][1], z))
+        i = nodes[i][3]
+    out.reverse()
+    return out
+
+
+def legs(path, walkable, doors=(), leg=LEG):
+    """the waypoints of `path` (as waypoints()) with each leg on a floor one the engine's search finds from the waypoint
+    before it, by the helper's search distance: the farthest tile of the path within `leg` that engine_path reaches (to within
+    one tile, as `path toward` asks), else a nearer one; a step of one tile always goes"""
+    if not path:
+        return []
+    out = []
+    i, n = 0, len(path)
+    while i < n - 1:
+        a, b = path[i], path[i + 1]
+        if b[2] != a[2] or b in doors:
+            if not out or out[-1] != a:
+                out.append(a)
+            out.append(b)
+            i += 1
+            continue
+        j = i + 1
+        while j < n - 1 and j - i < leg and path[j + 1][2] == a[2] and path[j + 1] not in doors:
+            j += 1
+        while j > i + 1 and engine_path(walkable, a, path[j], 1, search_dist(a, path[j])) is None:
+            j -= 1
+        out.append(path[j])
+        i = j
+    if not out or out[-1] != path[-1]:
+        out.append(path[-1])
     return out
 
 

@@ -12194,6 +12194,24 @@ door on the way (a use packet), plans once more if it got stuck, then falls back
 way to is a FAIL "the map has no way on foot there (a world fault)"; when the plain legs reach it anyway the report counts a
 router misread. The report line "routes (O988)" gives planned, walked, no way, replans, doors and misreads.
 
+### Legs the engine finds (O991)
+
+Live run 48937350021 (campaign world, 4 bots, 180 min) planned 14069 routes and walked them all, yet 90 of 143 targets
+failed "not reached on foot after 2 walks: no path". Each 10 tile leg went to the helper's `player:getPathTo` with search
+distance 0. The engine's search (Map::getPathMatching: Dijkstra, a straight step 10, a diagonal 25, 512 nodes) then stops
+after 100 closed nodes, so a leg of 8 tiles or more over open ground had no path. Fixes:
+
+- Helper v74 passes `H.searchDist(from, to)`: the leg in tiles + 8, at least 12. The raid portal walk too.
+- `tester_worldroute.engine_path` replays the engine's search; `legs(path, walkable, doors)` cuts a route into legs it
+  finds with that distance, keeping both sides of a floor change and a door. `tester_worldwalk.walk_route` walks them.
+  On the built campaign world the Brenmoor portal room legs missed 3 of 7 with distance 0, none with `legs()`.
+- A refused portal or hole (campaign.lua `X.enter`: every copy full, a sealed act) sends the bot back beside it. The
+  row now carries the server's line (`heard_since`), so a rerun tells a full copy from a broken portal.
+
+City NPCs: `X.placeNpcs` skipped a campaign spot when an NPC of the same name stood within 40 tiles. The temple placers
+(Loot Buyer, Material Broker and others) put theirs at the temple first, so the bots greeted an empty spot (365 "did
+not answer hi"). `K.npcAction` now moves that NPC onto its spot (teleport and master position); one beside the spot stays.
+
 ### Tester report fixes (O823)
 
 From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their

@@ -3281,6 +3281,20 @@ function H.towardFlat(from, dest, radius)
 	return {x = dest.x, y = dest.y, z = from.z}
 end
 
+-- O991 (helper v74): the search distance of the helper's Creature:getPathTo calls. With 0 the engine's search (Map::getPathMatching)
+-- stops after 100 closed nodes: on open ground it closes every tile nearer the start than the goal by steps first (a straight step costs
+-- 10, a diagonal 25), so a goal 8 or more tiles away was "no path" (live run 48937350021: 14069 map routes planned, the 10 tile legs of
+-- 90 targets refused in 3 to 24 s). With a distance the engine searches a box that far round the walker, up to its 512 nodes: the leg's
+-- distance and a margin for a detour, never under H.SEARCH.min (tester_worldroute.py search_dist mirrors it).
+H.SEARCH = {pad = 8, min = 12}
+function H.searchDist(from, to)
+	if type(from) ~= "table" or type(to) ~= "table" then
+		return H.SEARCH.min
+	end
+	local d = math.max(math.abs((tonumber(to.x) or 0) - (tonumber(from.x) or 0)), math.abs((tonumber(to.y) or 0) - (tonumber(from.y) or 0)))
+	return math.max(d + H.SEARCH.pad, H.SEARCH.min)
+end
+
 -- the tiles to try as the end of one leg from `from` toward `dest` (same floor): along the line at H.TOWARD.shorter lengths, each with the
 -- side steps of H.TOWARD.sides across the line; the side order is turned by `seed`. A goal within H.TOWARD.near is its own leg.
 function H.towardCandidates(from, dest, seed)

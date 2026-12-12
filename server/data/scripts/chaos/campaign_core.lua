@@ -253,6 +253,30 @@ function K.npcNeeded(entry, standing, radius)
 	return true
 end
 
+-- O991: what to do with a campaign NPC spot -> "keep" (one of the same name stands on the spot or beside it),
+-- "move", i (the nearest of the same name within radius stands elsewhere: a placer of its own put it at the
+-- temple; the bots and the city plan greet it on the spot, so it moves there) or "place" (none near)
+function K.npcAction(entry, standing, radius)
+	radius = radius or 0
+	local best, bestD
+	for i, s in ipairs(standing or {}) do
+		local p = s.pos
+		if s.name == entry.name and p and p.z == entry.pos.z then
+			local d = math.max(math.abs(p.x - entry.pos.x), math.abs(p.y - entry.pos.y))
+			if d <= radius and (not bestD or d < bestD) then
+				best, bestD = i, d
+			end
+		end
+	end
+	if not best then
+		return "place"
+	end
+	if bestD <= 1 then
+		return "keep", best
+	end
+	return "move", best
+end
+
 -- the campaign file is for the map the server runs (config.lua mapName): else the whole system stays inert
 function K.forMap(data, mapName)
 	return type(data) == "table" and type(data.world) == "string" and data.world ~= "" and data.world == mapName

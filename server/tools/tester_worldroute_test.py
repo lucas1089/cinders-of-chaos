@@ -79,6 +79,41 @@ eq(R.waypoints([(1, 1, 7)]), [(1, 1, 7)], 'one tile: itself')
 # a start on a floor change (the bot just took it) uses the tiles round it
 eq(r4.route((5, 5, 7), (2, 5, 7))[0] != (5, 5, 7), True, 'a start on no walkable tile begins beside it')
 
+# O991: the engine's own search (Map::getPathMatching). Live run 48937350021: routes planned, the 10 tile legs "no path"
+field = {(x, y, 7) for x in range(60) for y in range(60)}
+fw = field.__contains__
+eq(R.engine_path(fw, (5, 30, 7), (15, 30, 7), 1, 0), None, 'search distance 0: a 10 tile leg on open ground is no path (100 closed nodes)')
+ok(R.engine_path(fw, (5, 30, 7), (11, 30, 7), 1, 0) is not None, 'search distance 0: a 6 tile leg is found')
+e = R.engine_path(fw, (5, 30, 7), (15, 30, 7), 1, R.search_dist((5, 30, 7), (15, 30, 7)))
+ok(e is not None and R.cheb(e[-1], (15, 30, 7)) <= 1, 'with the helper\'s search distance the 10 tile leg is found')
+ok(all(R.cheb(a, b) == 1 for a, b in zip([(5, 30, 7)] + e, e)), 'the engine path is one tile a step')
+eq(R.search_dist((5, 30, 7), (15, 30, 7)), 18, 'search distance: the leg + 8 (H.searchDist of the helper)')
+ed = R.engine_path(fw, (5, 5, 7), (15, 15, 7), 1, R.search_dist((5, 5, 7), (15, 15, 7)))
+ok(ed is not None and all(a[0] == b[0] or a[1] == b[1] for a, b in zip([(5, 5, 7)] + ed, ed)),
+   'a diagonal leg walks in straight steps (a diagonal step costs 25, two straight 20)')
+eq(R.engine_path(fw, (5, 30, 7), (6, 30, 7), 1, 0), [], 'a goal in range at the start: an empty path')
+wall_ = {(x, y, 7) for x in range(40) for y in range(20) if not (x == 20 and y < 18)}
+ok(R.engine_path(wall_.__contains__, (17, 5, 7), (23, 5, 7), 1, R.search_dist((17, 5, 7), (23, 5, 7))) is not None,
+   'round the end of a wall inside the search box')
+eq(R.engine_path(wall_.__contains__, (17, 5, 7), (23, 5, 7), 1, 6), None, 'a box too small for the detour: no path')
+diag = [(5 + i, 5 + i, 7) for i in range(31)]
+lg = R.legs(diag, fw)
+eq(lg[-1], diag[-1], 'legs: the last waypoint is the end of the route')
+prev, bad = diag[0], 0
+for w in lg:
+    if R.engine_path(fw, prev, w, 1, R.search_dist(prev, w)) is None:
+        bad += 1
+    prev = w
+eq(bad, 0, 'legs: every leg of a long diagonal is one the engine finds')
+ok(len(lg) > len(R.waypoints(diag)), 'legs: a diagonal is cut shorter than LEG')
+lg3 = R.legs(p3, r3.walkable, doors)
+k3 = lg3.index((15, 5, 7))
+ok(R.cheb(lg3[k3 - 1], (15, 5, 7)) == 1, 'legs: the waypoint before a door is beside it')
+lg4 = R.legs(p4, r4.walkable)
+for i in ch:
+    ok(p4[i - 1] in lg4 and p4[i] in lg4, 'legs: both sides of a floor change are waypoints')
+eq(R.legs([], fw), [], 'legs: no path, no waypoints')
+
 # items.xml floorchange down
 tmp = tempfile.mkdtemp()
 xml = os.path.join(tmp, 'items.xml')

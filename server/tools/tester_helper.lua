@@ -138,6 +138,8 @@
 --     is CONDITIONID_DEFAULT; getCondition without an id asked CONDITIONID_COMBAT and never saw one)
 --   * v73 (O990): a tester with a boss copy of its own is aimed at the copy within BOSS_AIM tiles, before the nearest monster (live run
 --     48918307807: the helper aimed a level 1800 Elementalist at the hunt pack round its copy of Caelith, the copy never hurt in 342 s)
+--   * v74 (O991): every getPathTo of the helper's path answers passes a search distance (H.searchDist: the goal's distance + 8, at least
+--     12): with 0 the engine stops after 100 closed nodes and a 10 tile leg on open ground was "no path" (live run 48937350021)
 --   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
 --     (testers_boss_config.lua actBosses, asked by name only); the answer's `layer` names an act boss copy's effect layer: the fight phase,
 --     the outfit shader set now and the one of the phase, and every layer the server set in order ("phase:id", campaign_bosses.lua)
@@ -175,7 +177,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 73
+HELPER_VERSION = 74
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -1113,7 +1115,8 @@ local function pathTo(player, pos, minD, maxD)
 		return nil, "another floor"
 	end
 	local ok, path = pcall(function()
-		return player:getPathTo(Position(pos.x, pos.y, pos.z), minD or 0, maxD or 1, true, true, 0)
+		-- O991 (v74): a search distance, else the engine gives up after 100 closed nodes (H.searchDist)
+		return player:getPathTo(Position(pos.x, pos.y, pos.z), minD or 0, maxD or 1, true, true, H.searchDist(posOf(player:getPosition()), pos))
 	end)
 	local dirs = ok and H.pathDirections(path) or {}
 	if #dirs == 0 then
@@ -1431,7 +1434,7 @@ function commands.raid(player, arg)
 			return
 		end
 		local ok, path = pcall(function()
-			return player:getPathTo(Position(portal.x, portal.y, portal.z), 0, 1, true, true, 0)
+			return player:getPathTo(Position(portal.x, portal.y, portal.z), 0, 1, true, true, H.searchDist(posOf(player:getPosition()), portal))
 		end)
 		local dirs = ok and H.pathDirections(path) or {}
 		if #dirs == 0 then
