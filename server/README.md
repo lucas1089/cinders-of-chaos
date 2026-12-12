@@ -35427,7 +35427,7 @@ instead of open for everyone from level 50, so new players are not hunted in the
   `state {e, on, p?, left?, cd?}` (e 0: the rule is off, the button hides).
 - **Tester bots.** The PvP checks and the O811 / O808 fights hit testers only inside the PvP places (`tester_pvp.py`
   `PLACES`), where the switch has no say: no tester needs the flag. The switch itself has the closed check `closed_pvp_optin`
-  (`tester_checks.py`, helper v68 `!tester optin [state | probe NAME | ask on|off | fight [SECONDS] | skull | clear | reset]`): two testers
+  (`tester_checks.py`, helper v71 `!tester optin [state | probe NAME | ask on|off | fight [SECONDS] | skull | clear | reset]`): two testers
   in the temple, both off refused both ways, the bot's own `set on` on opcode 105 waits 10 s and is still refused while it waits, one on
   refused both ways, `on` refused in a fight, a fight cancels a waiting change, both on allowed both ways, `off` refused within the
   cooldown and with a white skull. The rule is asked through `X.guard` (the callback's own function, quiet), never by a hit: the testers'
