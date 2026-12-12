@@ -2544,6 +2544,47 @@ ok("TE.report_lines(res['explore'])" in _src803, 'the report has the O803 sectio
 for _name in ('rest', 'back', 'explore'):
     ok(hasattr(T.TesterBot, 'do_' + _name), 'the behaviour %s runs' % _name)
 
+# ---------------------------------------------------------------- O985: the whole-world walk of the campaign map
+_ww = T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--closed', '--worldwalk'])
+eq((_ww.worldwalk, _ww.count), (True, T.TWW.BOTS), '--worldwalk: 4 bots unless --count N')
+for _bad in (['--worldwalk'], ['--closed', '--worldwalk', '--guided'], ['--closed', '--worldwalk', '--checks']):
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            T.parse(['run', '--server-dir', '/x', '--key-file', '/k'] + _bad)
+        ok(False, '--worldwalk refused with %s' % _bad)
+    except SystemExit:
+        ok(True, '--worldwalk refused with %s' % _bad)
+_wt = tempfile.mkdtemp(prefix='testers_ww_')
+try:
+    os.makedirs(os.path.join(_wt, 'data', 'world'))
+    with open(os.path.join(_wt, 'config.lua'), 'w') as _f:
+        _f.write('mapName = "w1"\n')
+    with open(os.path.join(_wt, 'data', 'world', 'chaos_world.json'), 'w') as _f:
+        json.dump({'schema': 'chaos-world-install/1', 'world': 'w1'}, _f)
+    with open(os.path.join(_wt, 'data', 'world', 'w1.json'), 'w') as _f:
+        json.dump({'mode': 'campaign', 'npcs': [], 'continents': []}, _f)
+    with open(os.path.join(_wt, 'data', 'world', 'w1-campaign.json'), 'w') as _f:
+        json.dump({'cities': [{'id': 'c', 'name': 'C', 'temple': [500, 600, 7], 'npcs': [{'kind': 'smith', 'npc': 'Orsa', 'at': [503, 600, 7]}]}],
+                   'acts': [], 'zones': []}, _f)
+
+    class _WB:
+        def __init__(self, name):
+            self.name = name
+    _res = T.Results(2, None) if hasattr(T, 'Results') else None
+    _clock = {'stop': False}
+    _wa = T.parse(['run', '--server-dir', _wt, '--key-file', '/k', '--closed', '--worldwalk'])
+    with contextlib.redirect_stdout(io.StringIO()):
+        T.worldwalk_setup(_wa, [_WB('Tester Aaa'), _WB('Tester Aab')], _res, _clock)
+    _st = _res.d['worldwalk']
+    eq((_st['world'], _st['planned']), ('w1', 2), 'the world walk plan of the installed world: the temple and the NPC')
+    eq(sorted(r for v in _st['split'].values() for r in v), ['city:c'], 'every region to one bot')
+    T.worldwalk_end([], _res)
+    eq(_st['verdict'], 'INCOMPLETE', 'a run that walked nothing: INCOMPLETE, every target not reached')
+    ok("TWW.report_lines(res['worldwalk'])" in _src803, 'the report has the O985 section')
+    ok(hasattr(T.TesterBot, 'do_worldwalk'), 'the behaviour worldwalk runs')
+finally:
+    shutil.rmtree(_wt)
+
 for f in FAILS:
     print('FAIL ' + f)
 print('testers_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

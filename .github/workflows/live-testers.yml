@@ -9,6 +9,8 @@
 #   testers-report.txt, activity-log.txt, testers-console.txt, botlive/*.json   the bots' own report, activity log, console and last live files (O727)
 # Every file has the guard key, the database login and the bots' accounts and passwords cut (tools/ci/boss_video_report.py redact).
 #
+# world=campaign (O985): the server runs the campaign world of this commit (world_gen.py of the committed spec, install step world), and mode worldwalk
+# walks it whole on foot (testers.py --worldwalk: every city, NPC, portal, zone start, cave link, boss room, act gate and crossing; PASS / FAIL / INCOMPLETE).
 # switch_on: the systems that ship OFF (tools/ci/live_switches.py SWITCHES: Realm War, Soul Album, Rarity Forge, trophies, Ember Atlas, Ember Pacts, Ashen
 # Rite, Altar of Embers, Self-Found race, Wandering Paths) are switched ON in the run's server copy only, before tfs starts; the repository keeps them off.
 # switches: an optional comma list of SWITCHES keys to switch on instead of all of them (e.g. wanderingpaths for the closed check wandering_paths, O964).
@@ -21,15 +23,24 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "guided: the checklist of every system (O820); checks: each bot's system checks (tester_checks.py)"
+        description: "guided: the checklist of every system (O820); checks: each bot's system checks; worldwalk: the whole campaign world on foot (O985)"
         required: false
         type: choice
         default: guided
         options:
           - guided
           - checks
+          - worldwalk
+      world:
+        description: "base: the base map; campaign: build the campaign world of this commit and install it (O985; mode worldwalk needs it)"
+        required: false
+        type: choice
+        default: base
+        options:
+          - base
+          - campaign
       only:
-        description: "Optional comma list: guided rows or areas, or check names (empty: all)"
+        description: "Optional comma list: guided rows or areas, check names, or world regions (city:ID, act:ID, act, city; empty: all)"
         required: false
         default: ""
       boss:
@@ -73,6 +84,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       LT_MODE: ${{ inputs.mode }}
+      LT_WORLD: ${{ inputs.world }}
       LT_ONLY: ${{ inputs.only }}
       LT_BOSS: ${{ inputs.boss }}
       LT_BOTS: ${{ inputs.bots }}
@@ -84,12 +96,23 @@ jobs:
       - name: Check the inputs
         run: |
           case "$LT_MODE" in
-            guided | checks) ;;
+            guided | checks | worldwalk) ;;
             *)
-              echo "::error::mode must be guided or checks"
+              echo "::error::mode must be guided, checks or worldwalk"
               exit 1
               ;;
           esac
+          case "$LT_WORLD" in
+            base | campaign) ;;
+            *)
+              echo "::error::world must be base or campaign"
+              exit 1
+              ;;
+          esac
+          if [ "$LT_MODE" = worldwalk ] && [ "$LT_WORLD" != campaign ]; then
+            echo "::error::mode worldwalk walks the campaign world: set world to campaign"
+            exit 1
+          fi
           if ! [[ "$LT_BOTS" =~ ^[0-9]+$ ]] || [ "$LT_BOTS" -lt 1 ] || [ "$LT_BOTS" -gt 20 ]; then
             echo "::error::bots must be a number from 1 to 20"
             exit 1
@@ -102,8 +125,8 @@ jobs:
             echo "::error::levels must be numbers separated by commas"
             exit 1
           fi
-          if [ -n "$LT_ONLY" ] && ! [[ "$LT_ONLY" =~ ^[A-Za-z0-9_\ ,-]+$ ]]; then
-            echo "::error::only must be names of rows, areas or checks separated by commas"
+          if [ -n "$LT_ONLY" ] && ! [[ "$LT_ONLY" =~ ^[A-Za-z0-9_:\ ,-]+$ ]]; then
+            echo "::error::only must be names of rows, areas, checks or world regions separated by commas"
             exit 1
           fi
           if [ -n "$LT_BOSS" ] && ! [[ "$LT_BOSS" =~ ^[A-Za-z0-9\ \',-]{1,40}$ ]]; then
@@ -153,6 +176,8 @@ jobs:
           UL_IDENTITIES: chaos
           # the pair of windows-assets, so the steps held by the client pair run as on the shipped server
           UL_CLIENT_PAIR: assets
+          # base or campaign (O985): campaign builds the world of server/tools/areaplan/world/examples/campaign_world.json and installs it
+          UL_WORLD: ${{ inputs.world }}
         run: |
           mkdir -p "$UL_WORK"
           if [ "$LT_SWITCH" = true ]; then

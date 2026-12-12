@@ -40,6 +40,11 @@
 #                   server/tools/testers.py setup in this run's database (levels UL_TESTER_LEVELS, default 150,500,1000,1800 in turn; classes UL_TESTER_CLASSES, default auto),
 #                   the TEST ONLY tester helper installed, the closed switch on, the guard key file the bots read. WORK/testers.env (mode 600) holds what
 #                   tools/ci/live_testers.sh needs, the database login of the run included
+#   UL_WORLD        base (default) | campaign: the map of the run. campaign (O985, the beta's map): world_gen.py builds the campaign world of the committed spec
+#                   (UL_WORLD_SPEC, default server/tools/areaplan/world/examples/campaign_world.json; about 10 minutes) into WORK/world with the base server's
+#                   items.xml, and install_all.py installs it with CHAOS_WORLD_DIR (install step world: install_world.py, the places file, the NPCs, spawns,
+#                   houses and towns of the world; the steps that patch the base map skip). Needs UL_CLIENT_PAIR (the world's art items come from the
+#                   pair steps). The start places of the run (TEMPLE_AT) are the world's first temple; WORK/world.env names the world for the bots
 #   UL_SWITCH_ON    `all` or KEY,KEY: the systems that ship OFF (tools/ci/live_switches.py SWITCHES: Realm War, Soul Album, Rarity Forge, ...) are switched ON in this run's
 #                   server copy only, before tfs starts; WORK/switches.txt lists what went on. Unset: the shipped switches
 #
@@ -256,14 +261,48 @@ record_client_pair() {
   [ "${PIPESTATUS[0]}" = 0 ] || die "client_pair.py set $want failed"
 }
 
+# build_world: UL_WORLD=campaign (O985): the campaign world of the committed spec, built before install_all.py (it reads the base server's items.xml for
+# the beds, as on the VPS). WORLD_DIR is empty for the base map
+WORLD_DIR=""
+build_world() {
+  local want=${UL_WORLD:-base} spec=${UL_WORLD_SPEC:-$REPO/server/tools/areaplan/world/examples/campaign_world.json}
+  case "$want" in
+    base) return 0 ;;
+    campaign) ;;
+    *) die "UL_WORLD must be base or campaign" ;;
+  esac
+  [ -n "${UL_CLIENT_PAIR:-}" ] || die "UL_WORLD=campaign needs UL_CLIENT_PAIR: the world's art items come from the steps the client pair holds"
+  [ -f "$spec" ] || die "no world spec $spec"
+  log "campaign world: world_gen.py $(basename "$spec") (about 10 minutes)"
+  rm -rf "$WORK/world"
+  python3 -I "$REPO/server/tools/world_gen.py" "$spec" --out "$WORK/world" --items-xml "$SERVER/data/items/items.xml" > "$WORK/world-build.log" 2>&1 \
+    || { tail -n 40 "$WORK/world-build.log"; die "world_gen.py failed (log above)"; }
+  tail -n 3 "$WORK/world-build.log" | sed 's/^/   /'
+  WORLD_DIR="$WORK/world"
+}
+
+# world_facts: after the install of a world, TEMPLE_AT is its first temple (tools/ci/live_world.py) and WORK/world.env names the world (the
+# bots of the run read the installed files, this file only says which map was asked)
+world_facts() {
+  [ -n "$WORLD_DIR" ] || return 0
+  local facts
+  facts=$(python3 -I "$REPO/tools/ci/live_world.py" facts "$SERVER") || die "the installed world is not the asked one (live_world.py facts)"
+  printf '%s\n' "$facts" | sed 's/^/   /'
+  TEMPLE_AT=$(printf '%s\n' "$facts" | sed -n 's/^temple=//p')
+  [ -n "$TEMPLE_AT" ] || die "the installed world names no temple"
+  printf '%s\n' "$facts" > "$WORK/world.env"
+}
+
 install_chaos() {
   log "install_all.py of this checkout (steps, then the chaos_* tables on the database)"
   record_client_pair
-  CHAOS_DB_PASS="$DBPASS" python3 -I "$REPO/server/tools/install_all.py" "$SERVER" --quiet > "$WORK/install.log" 2>&1 \
+  build_world
+  CHAOS_WORLD_DIR="$WORLD_DIR" CHAOS_DB_PASS="$DBPASS" python3 -I "$REPO/server/tools/install_all.py" "$SERVER" --quiet > "$WORK/install.log" 2>&1 \
     || { tail -n 60 "$WORK/install.log"; die "install_all.py failed (log above)"; }
   tail -n 4 "$WORK/install.log" | sed 's/^/   /'
   [ -n "$(dbq chaos -N -e "SHOW TABLES LIKE 'chaos_%'")" ] || die "no chaos_* table after the install"
   echo "   chaos tables: $(dbq chaos -N -e "SHOW TABLES LIKE 'chaos_%'" | wc -l)"
+  world_facts
 }
 
 # install_tester_helper: the TEST ONLY helper of the tester bots into data/scripts, as chaos-ctl.sh testers start does, only when the group `tester` runs. It acts for a character
@@ -855,6 +894,7 @@ if [ "$fresh" = 1 ]; then
   stage_mark install
 fi
 write_config > /dev/null   # idempotent
+if [ -f "$WORK/world.env" ]; then TEMPLE_AT=$(sed -n 's/^temple=//p' "$WORK/world.env"); fi   # O985: a kept world (UL_RESUME)
 RSA_PUBLIC=$(python3 -I "$REPO/server/tools/rsa_key.py" public --key "$SERVER/key.pem" 2>/dev/null | grep -E '^[0-9]+$' | tail -n 1 || true)
 [ -n "$RSA_PUBLIC" ] || die "no RSA modulus from $SERVER/key.pem"
 

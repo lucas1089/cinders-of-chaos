@@ -12048,7 +12048,7 @@ The tester bots play every system on a real server of a commit in CI, so the row
 get their first live verdict. Manual workflow `.github/workflows/live-testers.yml` (Actions > Live testers > Run workflow). The orchestrator
 or the owner dispatches it; nothing on the VPS changes.
 
-**Inputs.** `mode` guided (the checklist of "Guided tester run (O820)") or checks (each bot's `tester_checks.py` checks); `only` an
+**Inputs.** `mode` guided (the checklist of "Guided tester run (O820)"), checks (each bot's `tester_checks.py` checks) or worldwalk ("Whole-world walk of the campaign map (O985)", with `world` campaign); `world` base or campaign (O985: the server runs the campaign world of the commit); `only` an
 optional comma list of guided rows or areas (`tester_guided.select_rows`, `testers.py run --guided --only`) or of check names; `bots` 1 to
 20 (default 4); `minutes` 5 to 300 (default 120; a guided run ends sooner when every row has its verdict); `levels` the bots' levels in
 turn (default 150,500,1000,1800, so every level gate of `tester_checks.LEVEL_GATES` has a bot); `switch_on` (default
@@ -12078,6 +12078,57 @@ key, the database password and the bots' accounts and passwords cut (`boss_video
 **Pass or fail.** The job fails only on a set-up failure (assets, install, server, the bots could not run, no `run.json`). FAIL rows are
 the findings: read them in the report and fix them in the code. Tests: `tools/ci/live_testers_test.py` (the switches, the report from a
 fake state, the script with a fake `testers.py`, the workflow rules) and `tools/ci/live_switches.py check` in `ci.yml`.
+
+### Whole-world walk of the campaign map (O985)
+
+Owner 2026-12-11: the beta plays the campaign map (the continuous continent of O968 / O972 / O974 / O976); install it and pass the bot
+test over the whole world. The live tester run can now start its server on that world and walk all of it on foot. If the walk is not
+stable by the feature freeze, say so before the switch.
+
+**The server on the campaign world.** Workflow input `world` (Actions > Live testers > Run workflow): `base` (default) or `campaign`.
+With `campaign`, `tools/ci/unity_live_check.sh` (`UL_WORLD=campaign`, needs `UL_CLIENT_PAIR`) runs `world_gen.py` on the committed spec
+(`UL_WORLD_SPEC`, default `server/tools/areaplan/world/examples/campaign_world.json`; about 10 minutes, the base server's items.xml for the
+beds) into `WORK/world`, then `install_all.py` with `CHAOS_WORLD_DIR` (step `world`: map, spawns, houses, NPCs, towns, the places file
+and `chaos_campaign.lua`; the base map steps of `OLD_MAP_STEPS` are skipped). `tools/ci/live_world.py facts SERVER` reads the installed
+world back (`data/world/chaos_world.json` naming config.lua's mapName) and gives the first temple: the start of the live characters
+(`TEMPLE_AT`) and `WORK/world.env`. `testers.py setup` takes the temples, zone starts and spawn file of the installed world
+(`tester_worldwalk.load_world`, `world_marks`), never the base map's `data/chaos_poi.lua` or the first spawn file of `data/world`.
+
+**The walk.** `testers.py run --closed --worldwalk` (mode `worldwalk` of the workflow, `LT_MODE=worldwalk`; 4 bots unless `--count`):
+`server/tools/tester_worldwalk.py` plans every target of the world by region and shares the regions out by weight:
+- a city: its temple, every NPC of the world's files in it and our own plaza NPCs (by their spot, the names repeat per city: hi, two tries),
+  every portal of its portal room (the landing within 2 tiles of its destination, then back to the temple by the TEST ONLY step);
+- an act: the start of each zone (copy 0; the copies are the same area moved), each cave link (the hole down, the cave walked to the
+  ladder of the other end, up again), the boss room, and the act gate when the data has one (sealed by `!tester campaign seal` it must
+  send the bot back, open it must let it through; O974 opened the acts, so today's world has none);
+- a crossing between continents: the Great Staircase and the Descent, from the last zone of the act before (or the far side of its gate)
+  to the first zone after.
+Every walk is on foot by `tester_explore.walk_watch` (refused steps, stuck spots, a floor change that does not move the bot are its
+findings), the last tiles by `path pos`. The only teleports are `!tester campaign go` to a region's start and past a target the walk
+did not reach (counted in the report). Helper v68: `!tester campaign [state | seal | open | go X Y Z]`; seal, open and go are TEST ONLY
+and need closed test mode; seal and open also set the account cache of the campaign gates for 300 s.
+
+**Pass or fail.** A target is ok, fail (not reached after 2 walks, a hole or ladder that left the bot on its floor, a portal to the wrong
+place, a silent NPC, a gate that let a sealed bot through or sent an open one back, no ground) or skip (the bot died or left the game twice
+there; the Guia das Sendas, whose system ships off). The verdict: FAIL when a target failed or the console has a Lua error, INCOMPLETE
+when the run ended before every target, else PASS. The report section "Whole-world walk of the campaign map (O985)" and
+`live-testers-report.md` list every failing target with its place and reason. `--only city:ID,act:ID,stairs:ID` (or a kind: city, act,
+stairs) walks those regions.
+
+**Run on this commit (2026-12-11, offline).** The world built from the committed spec (12.5 min, 3,276,220 tiles), `install_all.py
+--world --no-sql` into a copy of the base server: every step ok, the 27 base map steps skipped, 40 warnings (the skips, and no roulette
+lever or crafting table on the world: `placemarks` finds none of action ids 18562-18566 and 38820-38826). `live_world.py facts`: 4 temples,
+21 zones, 7 acts, 0 gates. The plan: 13 regions, 143 targets (4 temples, 37 NPCs, 30 portals, 21 zone starts, 14 cave links, 7 boss
+rooms, 2 crossings); every target has a map tile at or beside it, every portal's destination a tile. Not walked in game yet.
+
+**First live run.** Actions > Live testers > Run workflow: `mode` worldwalk, `world` campaign, `bots` 4, `minutes` 180, `levels` 600
+(the campaign runs to level 400: no bot dies in a zone of its act), `switch_on` off (the Guia das Sendas is a named skip either way),
+`only` and `boss` empty. About 35 minutes of set-up (10 of them the world build), then the walk.
+
+Not covered: the zone exit portals and the open land between zones (not in the exported data), the zone copies 1 and up, the fights.
+Tests: `tester_worldwalk_test.py` (the installed world read back, the plan, the split, fake bots on a fake world: PASS, each broken kind
+FAIL, a short run INCOMPLETE), `tools/ci/live_world_test.py`, the worldwalk cases of `live_testers_test.py` and `testers_test.py`,
+`tests/tester_helper_test.lua` (the campaign command).
 
 ### Tester report fixes (O823)
 

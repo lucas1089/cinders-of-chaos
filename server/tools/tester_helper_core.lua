@@ -3641,6 +3641,38 @@ function H.pathsTestOnly(what)
 	return what == "expire" or what == "hold" or what == "release" or what == "camp"
 end
 
+-- O985 (helper v68): `!tester campaign [state | seal | open | go X Y Z]`, the campaign world for the whole-world walk (tester_worldwalk.py):
+-- state = the running map, whether the campaign data is live, the bot's act bits and its "finished" mark; seal / open = the bot's "finished"
+-- mark off / on (campaign_config.lua storage +4: an open mark passes every act gate, as an account that finished the campaign does), so the
+-- walk sees a gate refuse and then let through; go = the TEST ONLY step to a free tile beside a place of the world (the start of a bot's
+-- region). seal, open and go only in the closed test mode
+H.COMMANDS.campaign = true
+H.CAMPAIGN_USAGE = "usage: campaign [state | seal | open | go X Y Z]"
+H.CAMPAIGN_OFF = "no campaign on this map"
+
+function H.parseCampaign(arg)
+	local words = {}
+	for w in tostring(arg or ""):lower():gmatch("%S+") do
+		words[#words + 1] = w
+	end
+	local a = words[1] or "state"
+	if #words <= 1 and (a == "state" or a == "seal" or a == "open") then
+		return {what = a}
+	end
+	if a == "go" and #words == 4 then
+		local x, y, z = tonumber(words[2]), tonumber(words[3]), tonumber(words[4])
+		if x and y and z and x == math.floor(x) and y == math.floor(y) and z == math.floor(z) and x >= 0 and y >= 0 and z >= 0 and z <= 15
+			and x <= 65535 and y <= 65535 then
+			return {what = "go", x = x, y = y, z = z}
+		end
+	end
+	return nil, H.CAMPAIGN_USAGE
+end
+
+function H.campaignTestOnly(what)
+	return what ~= "state"
+end
+
 -- O971 (helper v63): the monster of the path a person goes to. here = the bot's tile; list = {{pos}} the monsters (no summons) in the path's
 -- area on every floor; sight = {x, y} the window round the bot. The nearest on the bot's floor in sight, else the nearest on its floor in
 -- the whole area (v62 looked in the 8 x 6 window only: the arrival of a planned hunt is its protection zone camp with no spawn in that
