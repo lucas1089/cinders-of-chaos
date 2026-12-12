@@ -1116,6 +1116,10 @@ class CheckIO(KeyIO):
         """the spells of this bot's class as parsed from the spell file (words, name, group, level, needlearn, params, needtarget): what the class lists"""
         return list(getattr(self.bot, 'all_spells', None) or [])
 
+    def held_new_spells(self):
+        """O998: the new spell ids (O982) the install kept out of spells.xml while chaosWideSpellIds was false (TX.held_new_spells)"""
+        return list(getattr(getattr(self.bot, 'args', None), 'held_new_spells', None) or [])
+
     async def shop_window(self, npc, wait=5.0):
         """says hi and trade to the NPC and waits for its trade window: the items [{id (client id), name, buy, sell}] or None"""
         bot = self.bot
@@ -10331,7 +10335,12 @@ def load_ops(server_dir):
 async def run_bots(a, entries):
     n = LT.modulus_from_pem(a.rsa_key) if a.rsa_key else LT.OT_RSA_N
     data = os.path.join(a.server_dir, 'data')
-    spells = LT.parse_spells(LT.read_text(os.path.join(data, 'spells', 'spells.xml')))
+    spells_text = LT.read_text(os.path.join(data, 'spells', 'spells.xml'))
+    spells = LT.parse_spells(spells_text)
+    a.held_new_spells = TX.held_new_spells(spells_text)   # O998: the new spells waiting for chaosWideSpellIds
+    if a.held_new_spells:
+        print('new spells: %d (ids %d-%d) wait for chaosWideSpellIds in spells.xml (config.lua false)' % (
+            len(a.held_new_spells), a.held_new_spells[0], a.held_new_spells[-1]))
     vocs = LT.parse_vocations(LT.read_text(os.path.join(data, 'XML', 'vocations.xml')))
     by_id = {v['id']: name for name, v in vocs.items()}
     model_path = os.path.join(HERE, '..', 'data', 'spells', 'rotation_model.csv')

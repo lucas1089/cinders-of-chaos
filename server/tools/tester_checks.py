@@ -9362,8 +9362,17 @@ async def check_spell_support(io, name, cls, level):
 # O982 (docs/NOVAS_MAGIAS.md 10.1 and 11): the new spells of every class, ids 256-444, nine a class (server/tools/new_spells.py). Lot 0 holds
 # the outline: the bot casts each new spell of its class at its level by the words, on a monster when it needs a target, and the server must take
 # it. Lot 9 adds what the live run proves beyond the words: the cooldown packet with the 16-bit id, the hit with the id's context, the heal,
-# the buff bar row, the debuff icon of opcode 185, the aura in the party. No new spell at the level (no lot merged yet): SKIP.
+# the buff bar row, the debuff icon of opcode 185, the aura in the party. No new spell at the level: SKIP.
+# O998: with config.lua chaosWideSpellIds = false (the install default) register_spells.py leaves the new spells out of spells.xml as comments
+# "NAME (id N) waits for chaosWideSpellIds"; the check reads those comments and names the switch instead of a bare "none". The live tester run
+# turns the switch on in its run copy before install_all.py (unity_live_check.sh UL_WIDE_SPELL_IDS=1, set by live-testers.yml switch_on).
 NEW_SPELL_FIRST, NEW_SPELL_LAST = 256, 444
+HELD_NEW_SPELL = re.compile(r'<!--\s*(.*?) \(id (\d+)\) waits for chaosWideSpellIds')
+
+
+def held_new_spells(text):
+    """the ids of the new spells register_spells.py kept out of a spells.xml text while chaosWideSpellIds was false, sorted"""
+    return sorted({int(i) for _, i in HELD_NEW_SPELL.findall(text or '') if NEW_SPELL_FIRST <= int(i) <= NEW_SPELL_LAST})
 
 
 def new_spells_pick(spells, level):
@@ -9380,11 +9389,16 @@ def new_spells_pick(spells, level):
     return out
 
 
-def new_spells_verdict(cast):
-    """(status, text): cast = [(spell, kind of refusal or None)]. A listed new spell the server calls unknown, of another vocation or premium is a
-    bug (the wide ids switch is off, or the line is missing); mana and cooldown hold a cast back; none at the level is a SKIP"""
+def new_spells_verdict(cast, held=()):
+    """(status, text): cast = [(spell, kind of refusal or None)], held = the new spell ids spells.xml keeps as comments (held_new_spells). A
+    listed new spell the server calls unknown, of another vocation or premium is a bug (the line is missing); mana and cooldown hold a cast back;
+    none at the level is a SKIP, with the switch named when the install held them back (O998)"""
+    if not cast and held:
+        return SKIP, ('%d new spell(s) (ids %d-%d) are out of spells.xml: config.lua chaosWideSpellIds is false, so register_spells.py kept them '
+                      'as comments (the live run sets it with UL_WIDE_SPELL_IDS=1, live-testers.yml switch_on; the VPS: widespellids-on, then the '
+                      'install step spells)' % (len(held), min(held), max(held)))
     if not cast:
-        return SKIP, 'no new spell (ids %d-%d) of the class at its level yet: the O982 lots add them' % (NEW_SPELL_FIRST, NEW_SPELL_LAST)
+        return SKIP, 'no new spell (ids %d-%d, O982) of the class at its level in spells.xml' % (NEW_SPELL_FIRST, NEW_SPELL_LAST)
     bad = [(s, k) for s, k in cast if k in ('unknown', 'vocation', 'premium')]
     if bad:
         return FAIL, 'the server refuses a new spell the class lists (is chaosWideSpellIds on?): %s' % ', '.join(
@@ -9408,7 +9422,8 @@ async def check_new_spells(io, name, cls, level):
     for s in new_spells_pick(spells, level):
         heard = await io.said_and_heard(s['words'], SPELL_GAP)
         cast.append((s, spell_refusal(heard)))
-    status, text = new_spells_verdict(cast)
+    held = io.held_new_spells() if hasattr(io, 'held_new_spells') else ()
+    status, text = new_spells_verdict(cast, held)
     return Result(key, name, cls, status, text)
 
 

@@ -14,6 +14,8 @@
 # switch_on: the systems that ship OFF (tools/ci/live_switches.py SWITCHES: Realm War, Soul Album, Rarity Forge, trophies, Ember Atlas, Ember Pacts, Ashen
 # Rite, Altar of Embers, Self-Found race, Wandering Paths) are switched ON in the run's server copy only, before tfs starts; the repository keeps them off.
 # switches: an optional comma list of SWITCHES keys to switch on instead of all of them (e.g. wanderingpaths for the closed check wandering_paths, O964).
+# wide_spell_ids (O998, default on): config.lua chaosWideSpellIds = true in the run copy before install_all.py, so register_spells.py registers the new
+# spells of every class (O982, ids 256-444); off, the run gets the install default and the check new_spells SKIPs naming the switch.
 #
 # The job fails only when the set-up fails (assets, install, server, bots could not run); FAIL rows are the findings, read in the report.
 # MANUAL ONLY (workflow_dispatch). About 25 minutes of set-up, then the minutes given. No secret is used: the guard key is made in the run (openssl rand) and masked.
@@ -68,6 +70,11 @@ on:
         description: "Optional comma list of tools/ci/live_switches.py keys to switch on (empty: all of them); only with switch_on"
         required: false
         default: ""
+      wide_spell_ids:
+        description: "config.lua chaosWideSpellIds = true in the run copy before the install: the new spells of every class (O982, ids 256-444) are on the server (O998)"
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -92,6 +99,7 @@ jobs:
       LT_LEVELS: ${{ inputs.levels }}
       LT_SWITCH: ${{ inputs.switch_on }}
       LT_SWITCHES: ${{ inputs.switches }}
+      LT_WIDE: ${{ inputs.wide_spell_ids }}
     steps:
       - name: Check the inputs
         run: |
@@ -182,6 +190,9 @@ jobs:
           mkdir -p "$UL_WORK"
           if [ "$LT_SWITCH" = true ]; then
             export UL_SWITCH_ON="${LT_SWITCHES:-all}"
+          fi
+          if [ "$LT_WIDE" = true ]; then
+            export UL_WIDE_SPELL_IDS=1
           fi
           UL_TESTER_RUN="$LT_BOTS" UL_TESTER_LEVELS="$LT_LEVELS" bash chaos/tools/ci/unity_live_check.sh --serve-only
           test -f "$UL_WORK/testers.env"

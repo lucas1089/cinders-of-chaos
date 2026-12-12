@@ -8302,6 +8302,42 @@ class NewSpells(unittest.TestCase):
         self.assertIn('O982', r.detail)
         self.assertEqual(self.go(SpellIO([])).status, TX.SKIP)
 
+    def test_held_by_the_wide_ids_switch(self):
+        # O998: live run 49026433048 SKIPped every class with "the O982 lots add them": the install had chaosWideSpellIds false, so
+        # register_spells.py kept the 189 new spells as comments in spells.xml. The check names the switch then.
+        sys.path.insert(0, HERE)
+        import register_spells as RS
+        frag = ('<instant group="attack" spellid="256" name="Ash Brand" words="kah thral brak" level="12" />\n'
+                '<instant group="healing" spellid="300" name="Field Tourniquet" words="reth sang" level="150" />\n'
+                '<instant group="attack" spellid="40" name="Old" words="exori old" level="1" />\n')
+        held_xml, names, refused = RS.split_wide(frag, False)
+        self.assertEqual((names, refused), (['Ash Brand', 'Field Tourniquet'], []))
+        self.assertEqual(TX.held_new_spells(held_xml), [256, 300], 'the comment register_spells.py writes is read back')
+        self.assertEqual(TX.held_new_spells(RS.split_wide(frag, True)[0]), [], 'switch on: nothing held')
+        self.assertEqual(TX.held_new_spells('<!-- X (id 40) waits for chaosWideSpellIds -->'), [], 'only the O982 blocks')
+
+        class HeldIO(SpellIO):
+            def held_new_spells(self):
+                return [256, 300, 444]
+        r = self.go(HeldIO([spell('old', 'attack', 1, id=40)]))
+        self.assertEqual(r.status, TX.SKIP)
+        self.assertIn('chaosWideSpellIds is false', r.detail)
+        self.assertIn('3 new spell(s) (ids 256-444)', r.detail)
+        self.assertIn('UL_WIDE_SPELL_IDS=1', r.detail)
+        self.assertNotIn('lots add them', r.detail)
+        io = HeldIO(self.LIST)
+        self.assertEqual(self.go(io).status, TX.PASS, 'the class lists its new spells: they are cast, the held list does not matter')
+
+    def test_bot_io_reads_the_run_list(self):
+        class Args:
+            held_new_spells = [256, 257]
+
+        class Bot:
+            args = Args()
+        self.assertEqual(TS.CheckIO(Bot(), {}).held_new_spells(), [256, 257])
+        Bot.args = object()
+        self.assertEqual(TS.CheckIO(Bot(), {}).held_new_spells(), [])
+
     def test_cast_and_refusals(self):
         io = SpellIO(self.LIST, {'utito nova': ['You are exhausted.']})
         r = self.go(io)

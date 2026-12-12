@@ -12074,6 +12074,14 @@ reason (the bazaar lives on the website, Play Integrity needs Google, beta mode 
 new off config is in neither list. `apply` refuses a folder inside a git checkout: the repository keeps its switches. Realm War goes on
 without its Frontier map swap (step `realmfrontier` runs only with `--only`).
 
+**Wide spell ids (O998).** Input `wide_spell_ids` (default on) sets `UL_WIDE_SPELL_IDS=1`: `unity_live_check.sh` runs
+`patch_wide_spell_ids.py SERVER --on` before `install_all.py`, because `register_spells.py` (step `spells`) reads `chaosWideSpellIds` and,
+while it is false (the install default), keeps the new spells of every class (O982, ids 256-444) as comments in `spells.xml`. Live run
+49026433048 had it off: all four bots (Mystic 150, Ranger 500, Warrior 1000, Elementalist 1800) SKIPped `new_spells`, though every class has
+new spells from level 12. `WORK/switches.txt` gets `on widespellids config.lua`, so the report lists it. With it off the check now SKIPs
+naming the switch (`tester_checks.held_new_spells` reads the comments). On the VPS `widespellids-on` alone does not add the spells:
+`spells.xml` changes only when the install step `spells` runs again (an update does).
+
 **The run.** `tools/ci/live_testers.sh` runs `testers.py run --closed --guided` (or `--checks`) with the scenario table, copies the bots'
 live files every 20 s (they go when the run ends), and `tools/ci/live_testers_report.py` writes the artifact `live-testers`:
 `live-testers-report.md` and `.json` (every row OK / FAIL / SKIP with its reason, FAIL first, the no-test rows, the switches, the server
