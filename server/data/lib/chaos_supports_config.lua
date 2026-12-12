@@ -66,6 +66,14 @@ return {
 		-- the level 800 buffs (no damage; the parse would call them buffs too): Ironbound Oath, Unblinking Gaze, Veil of Whispers,
 		-- Shroud of Knives, Dirge of the Legion, Lotus Stance, Mantle of Dawn
 		[143] = "buff", [150] = "buff", [153] = "buff", [156] = "buff", [159] = "buff", [173] = "buff", [178] = "buff",
+		-- Thief line (O982, docs/NOVAS_MAGIAS.md 7): single target and chain single; zone, delay, cross, dash, wave, line and the
+		-- ultimates area; the heals heal; the auras, buffs and debuffs buff
+		[337] = "single", [338] = "area", [339] = "area", [340] = "area", [341] = "area", [342] = "buff", [343] = "buff",
+		[344] = "buff", [345] = "heal",
+		[346] = "area", [347] = "single", [348] = "area", [349] = "area", [350] = "area", [351] = "buff", [352] = "buff",
+		[353] = "buff", [354] = "heal",
+		[355] = "single", [356] = "area", [357] = "area", [358] = "area", [359] = "area", [360] = "buff", [361] = "buff",
+		[362] = "buff", [363] = "heal",
 	},
 
 	-- ------------------------------------------------------------------ the supports

@@ -349,15 +349,17 @@ do
 	f:close()
 	local rows, err = FormsLib.parse(text)
 	ok(rows, "forms.csv parses " .. tostring(err))
+	-- O982: the new spell blocks (ids 256-444) add their own Forms; the numbers below are of the spells before them
+	local function isNew(id) return id >= 256 and id < 445 end
 	local n, rowsN = 0, 0
 	for id, s in pairs(rows or {}) do
-		n = n + 1
+		if not isNew(id) then n = n + 1 end
 		for tier = 1, 2 do
 			for pick = 1, 2 do
 				local sp = s[tier][pick]
 				ok(sp, string.format("spell %d tier %d pick %d has a row", id, tier, pick))
 				if sp then
-					rowsN = rowsN + 1
+					if not isNew(id) then rowsN = rowsN + 1 end
 					ok(F.validKind(sp.row.kind, tier, s.heal), string.format("%s: kind %s is valid for tier %d", s.name, sp.row.kind, tier))
 					ok(sp.nameEn ~= "" and sp.namePt ~= "", s.name .. ": names")
 				end
@@ -369,7 +371,7 @@ do
 	eq(rowsN, 596, "596 rows of picks 1 and 2")
 	-- O873: every attack spell has a third Form I, the element Form (a SHIFT to another element); a heal spell and Form II have none
 	local third = 0
-	for _, s in pairs(rows or {}) do
+	for id, s in pairs(rows or {}) do
 		local sp = s[1][3]
 		if s.heal then
 			ok(sp == nil, s.name .. ": a heal spell has no element Form")
@@ -377,7 +379,7 @@ do
 			ok(sp and sp.kind == "SHIFT" and sp.element and sp.element ~= s.element, s.name .. ": the element Form is a SHIFT to another element")
 			ok(sp and sp.row.kind ~= s[1][1].row.kind and sp.row.kind ~= s[1][2].row.kind, s.name .. ": the element Form is a third kind")
 			if sp then
-				third = third + 1
+				if not isNew(id) then third = third + 1 end
 				local g1, g5 = F.gain(sp, 1, 1), F.gain(sp, 5, 1)
 				ok(g1 >= 0.95 - 1e-9 and g1 <= 1.08 + 1e-9 and g5 >= 0.95 - 1e-9 and g5 <= 1.12 + 1e-9, s.name .. ": the element Form in band")
 			end

@@ -453,7 +453,8 @@ do
   eq(A.variantName('pack'), 'pack', 'a known name'); eq(A.variantName('x'), 'default', 'an unknown name: default')
   eq(A.variantName(nil), 'default', 'no name: default'); eq(A.variantName(5), 'default', 'a number: default')
   eq(table.concat(A.variantNames(4), ','), 'single,pack,alt,alt2', 'the Warrior has single, pack and the two alternatives (O873)')
-  eq(table.concat(A.variantNames(11), ','), 'single,alt,alt2,mines', 'the Thief has single, the alternatives and mines')
+  -- Thief line (O982): Caltrop Scatter and Shadow Cut Cross give the Thief a pack set of its own
+  eq(table.concat(A.variantNames(11), ','), 'single,pack,alt,alt2,mines', 'the Thief has single, pack, the alternatives and mines')
   -- O474: the Lich's default set moved with the dot rule (Soul Rot x1.5, Blightbrand x1.25), so a one target set now differs from it
   eq(table.concat(A.variantNames(21), ','), 'single,alt,alt2', 'the Lich has one target (it had none before O474) and the alternatives')
   eq(#A.variantNames(999), 0, 'an unknown class has none')

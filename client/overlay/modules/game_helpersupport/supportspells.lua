@@ -186,6 +186,16 @@ H.KINDS = {
   [127] = { auto = false, kind = 'party', dur = 60 },-- Shielding Communion / Protect Party
   [129] = { auto = false, kind = 'party', dur = 60 },-- Enchant Party
   [278] = { auto = false, kind = 'party', dur = 60 },-- Enlighten Party
+  -- Thief line (O982): the auras kept up all the time, the buffs in the fights, the debuffs cast by hand (an opener, a target)
+  [342] = { auto = 'support', dur = 60, rank = 5 },              -- Cloak of the Guild (aura)
+  [343] = { auto = 'support', fight = true, dur = 12, rank = 5 }, -- Quickhand
+  [344] = { auto = false, dur = 6 },                              -- Blinding Powder (debuff)
+  [351] = { auto = 'support', dur = 60, rank = 5 },              -- Silent Step (aura)
+  [352] = { auto = 'support', fight = true, dur = 10, rank = 5 }, -- Killing Intent
+  [353] = { auto = false, dur = 2 },                              -- Shadow Bind (debuff)
+  [360] = { auto = 'support', dur = 60, rank = 5 },              -- Code of the Blade (aura)
+  [361] = { auto = 'support', fight = true, dur = 12, rank = 5 }, -- Unwavering Focus
+  [362] = { auto = false, dur = 8 },                              -- Challenge of Honor (debuff)
 }
 
 local DEFAULT_RANK = { shield = 2, switch = 1, summon = 4, buff = 5, party = 6 }

@@ -25,7 +25,7 @@ local F, C = ChaosSpellFactor, ChaosSpellFactorConfig
 -- O176 (2026-10-24, shorter cooldowns for the strongest spells): the curves were refitted so every class gains the same share;
 -- the Mystic and the Elementalist got a curve (they had none) and every class is listed
 -- O873 (2026-12-05): the spell factor bySpell lifted the weak attack spells and the curves were refitted to keep each class's best set
-local want = {[1] = 0.99, [3] = 0.692, [4] = 0.99, [5] = 0.665, [7] = 0.642, [8] = 1.05, [10] = 0.734, [11] = 0.762, [12] = 0.867, [13] = 0.866,
+local want = {[1] = 0.99, [3] = 0.692, [4] = 0.99, [5] = 0.665, [7] = 0.642, [8] = 1.05, [10] = 0.734, [11] = 0.762, [12] = 0.841, [13] = 0.83,
 	[14] = 0.99, [15] = 1.079, [17] = 0.786, [18] = 0.781, [19] = 0.896, [20] = 0.67, [21] = 0.76, [22] = 0.656, [23] = 0.589, [24] = 0.732, [25] = 0.598}
 local count = 0
 for id, v in pairs(C.byVocation) do
@@ -73,9 +73,9 @@ eq(F.factor(23, SPELL, HEAL, SPELL, HEAL, false), 1, "healing")
 eq(F.factor(23, SPELL, 0, SPELL, HEAL, false), 1, "no secondary damage")
 eq(F.factor(23, SPELL, FIRE, SPELL, HEAL, true), 1, "a keystone proc")
 eq(F.factor(4, SPELL, FIRE, SPELL, HEAL, false), 0.99, "a Warrior spell hit")
-eq(F.factor(11, SPELL, FIRE, SPELL, HEAL, false, nil, 300), 0.897, "a level 300 Thief spell hit (C2)")
-eq(F.factor(12, SPELL, FIRE, SPELL, HEAL, false, nil, 300), 0.677, "a level 300 Ninja spell hit (C2)")
-eq(F.factor(13, SPELL, FIRE, SPELL, HEAL, false, nil, 1000), 0.866, "a level 1000 Samurai spell hit (C2)")
+eq(F.factor(11, SPELL, FIRE, SPELL, HEAL, false, nil, 300), 0.796, "a level 300 Thief spell hit (C2; O982 refit with the Thief line spells)")
+eq(F.factor(12, SPELL, FIRE, SPELL, HEAL, false, nil, 300), 0.661, "a level 300 Ninja spell hit (C2; O982 refit)")
+eq(F.factor(13, SPELL, FIRE, SPELL, HEAL, false, nil, 1000), 0.83, "a level 1000 Samurai spell hit (C2; O982 refit)")
 eq(F.factor(11, MELEE, FIRE, SPELL, HEAL, false, nil, 300), 1, "a Thief auto attack stays unscaled")
 local inside
 local ok, r = F.guard(function(x)
@@ -245,7 +245,7 @@ local commonSrc = read("data/spells/chaos/_common.lua")
 eq(commonSrc:find("SF.forVocation(voc and voc:getId() or 0, nil, caster:getLevel())", 1, true) ~= nil, true,
 	"_common.lua weaponStrike applies the class spell factor")
 do
-	-- run the real function on a mocked engine: a level 300 Ninja strike is x0.677
+	-- run the real function on a mocked engine: a level 300 Ninja strike is x0.661 (O982 refit)
 	local env = setmetatable({}, {__index = _G})
 	local got
 	env.ChaosSpell = {canAttack = function() return true end, weaponShare = function() return 1 end} -- O468: the magic level share is spell_scaling_test.lua's
@@ -262,8 +262,8 @@ do
 		getVocation = function() return {getId = function() return 12 end} end}
 	env.ChaosSpell.thiefLevelScale = env.ChaosSpell.thiefLevelScale
 	env.ChaosSpell.weaponStrike(caster, {}, 100, 200, 0, 2)
-	eq(got and got[1], -67, "a level 300 Ninja strike minimum x0.677")
-	eq(got and got[2], -135, "and its maximum")
+	eq(got and got[1], -66, "a level 300 Ninja strike minimum x0.661")
+	eq(got and got[2], -132, "and its maximum")
 	F.depth = 1
 	env.ChaosSpell.weaponStrike(caster, {}, 100, 200, 0, 2)
 	F.depth = 0
@@ -281,7 +281,7 @@ do
 		eq(got and math.abs(got[1] + 100 * k) <= 1, true, "a Ninja strike of a lifted spell takes its spell factor too")
 		ChaosSupportsSpell = {cast = function() return 78, liftId end}
 		env.ChaosSpell.weaponStrike(caster, {}, 100, 200, 0, 2)
-		eq(got and got[1], -67, "another player's cast context is not this strike's")
+		eq(got and got[1], -66, "another player's cast context is not this strike's")
 		ChaosSupportsSpell = nil
 	end
 end

@@ -393,7 +393,7 @@
 		"siege.on": true,
 		"siege.when": "Saturday 20:00",
 		"siege.whenPt": "sábado às 20:00",
-		"spell.count": 172,
+		"spell.count": 199,
 		"store.categories": 38,
 		"store.cosmetic": 653,
 		"store.offers": 785,
@@ -1018,35 +1018,62 @@
 							"rows": [
 								["Town Portal", "ash domh", "1", "0", "1 s", "whole line"],
 								["Shuriken Toss", "kah shur", "8", "16", "2 s", "whole line"],
+								["Venom Dart", "kah vex rek", "12", "16", "4 s", "whole line"],
 								["Snare Trap", "drai snar", "14", "55", "4 s", "whole line"],
 								["Blade Flurry", "drai vas kaen", "20", "70", "9 s", "whole line"],
+								["Bandit's Tonic", "saen puir vex", "20", "40", "12 s", "whole line"],
 								["Shadow Mend", "saen umh", "25", "25", "1.5 s", "whole line"],
 								["Hunter's Instinct", "ash senn", "25", "25", "10 s", "whole line"],
 								["Flickerdash", "ash flik", "30", "50", "6 s", "whole line"],
 								["Vigil of Clarity", "vigh lum", "35", "0", "2 s", "whole line"],
+								["Backstab Rush", "ash umh kaen", "35", "60", "7 s", "whole line"],
 								["Vigil of Haste", "vigh ruan", "40", "0", "2 s", "whole line"],
 								["Shadow Veil", "fen umh", "40", "70", "20 s", "whole line"],
+								["Quickhand", "vyr ruan thyss", "45", "60", "45 s", "whole line"],
 								["Seeker Mine", "kah snar", "60", "65", "6 s", "whole line"],
 								["Detonate Mines", "vok snar", "60", "20", "1 s", "whole line"],
 								["Vigil of Wrath", "vigh vyr", "60", "0", "2 s", "whole line"],
 								["Banner Call", "tor vas vant", "60", "150", "35 s", "whole line"],
 								["Poison Blades", "vyr vex thyss", "60", "90", "30 s", "whole line"],
 								["Vigil of Iron", "vigh tor", "60", "0", "2 s", "whole line"],
+								["Blinding Powder", "hesh lyss gro", "60", "50", "20 s", "whole line"],
+								["Caltrop Scatter", "drai shur grund", "75", "68", "9 s", "whole line"],
 								["Fan of Knives", "drai vas nyx shur", "80", "90", "10 s", "Thief"],
+								["Cloak of the Guild", "tor umh kin", "90", "120", "1 min", "whole line"],
 								["Gutting Slash", "kah vorn kaen", "100", "60", "7 s", "whole line"],
 								["Shadow Step", "ash umh", "100", "90", "13 s", "Ninja"],
 								["Counter Stance", "tor ryx", "100", "60", "8 s", "Samurai"],
+								["Kunai Fan", "drai rek shur", "110", "240", "4 s", "Ninja"],
+								["Rising Draw", "kah kaen skai", "110", "105", "4 s", "Samurai"],
 								["Iaijutsu", "kah gal kaen", "120", "210", "13 s", "Samurai"],
 								["Razor Rain", "drai shur vex", "130", "75", "8 s", "whole line"],
+								["Silent Step", "ruan ves umh", "130", "160", "1 min", "Ninja"],
+								["Code of the Blade", "tor thyss judh", "130", "160", "1 min", "Samurai"],
 								["Venom Spiral", "kah shur putr", "150", "85", "10 s", "Thief, Ninja"],
 								["Bushido Focus", "vyr mynd", "150", "120", "30 s", "Samurai"],
+								["Shadow Cut Cross", "drai umh xir", "150", "70", "11 s", "whole line"],
+								["Shadow Recovery", "reth umh qhal", "150", "90", "15 s", "Ninja"],
+								["Breath of Steel", "saen qhal thyss", "150", "90", "15 s", "Samurai"],
 								["Crescent Cut", "drai kaen sol", "170", "85", "9 s", "Thief, Samurai"],
+								["Shadow Clone Strike", "kah nir umh", "170", "81", "7 s", "Ninja"],
+								["Crescent Moon Wave", "drai kaen ondr", "170", "270", "7 s", "Samurai"],
 								["Shuriken Barrage", "drai vas shur", "180", "240", "7 s", "Ninja"],
 								["Iaido Sweep", "drai gal kaen", "200", "270", "10 s", "Samurai"],
 								["Smoke Bomb", "drai nebh", "200", "150", "12 s", "whole line"],
+								["Killing Intent", "vyr nyx senn", "220", "150", "45 s", "Ninja"],
+								["Unwavering Focus", "vyr mynd ghar", "220", "150", "45 s", "Samurai"],
 								["Last Breath", "kah nyx kaen", "230", "150", "13 s", "Thief, Samurai"],
+								["Smoke Serpent", "drai nebh vex", "260", "85", "9 s", "Ninja"],
+								["Wind Path Blade", "ash ul kaen", "260", "85", "9 s", "Samurai"],
 								["Shuriken Tempest", "kah sai vas hyr", "270", "360", "13 s", "Ninja"],
+								["Shadow Bind", "hesh umh thral", "320", "120", "20 s", "Ninja"],
+								["Challenge of Honor", "vok kaen judh", "320", "120", "20 s", "Samurai"],
+								["Moonless Drop", "kah skai nyx", "380", "324", "11 s", "Ninja"],
+								["Falling Petal Counter", "tor ryx rhim", "380", "189", "11 s", "Samurai"],
+								["Thousand Cuts", "drai zar kaen flik", "450", "450", "45 s", "whole line"],
 								["Eclipse Edge", "kah ecl nyx kaen", "500", "180", "13 s", "whole line"],
+								["Hundred Shadows", "drai zar vas umh", "700", "540", "45 s", "Ninja"],
+								["Final Bow", "kah zar kaen ylth", "700", "630", "45 s", "Samurai"],
 								["Shroud of Knives", "fen nyx kaen umh", "800", "200", "90 s", "whole line"],
 								[
 									"Death Between Heartbeats",
@@ -1060,35 +1087,62 @@
 							"links": [
 								"spell:254",
 								"spell:236",
+								"spell:337",
 								"spell:99",
 								"spell:73",
+								"spell:345",
 								"spell:98",
 								"spell:235",
 								"spell:232",
 								"spell:162",
+								"spell:338",
 								"spell:161",
 								"spell:238",
+								"spell:343",
 								"spell:100",
 								"spell:104",
 								"spell:179",
 								"spell:233",
 								"spell:239",
 								"spell:255",
+								"spell:344",
+								"spell:339",
 								"spell:136",
+								"spell:342",
 								"spell:45",
 								"spell:240",
 								"spell:243",
+								"spell:346",
+								"spell:355",
 								"spell:244",
 								"spell:56",
+								"spell:351",
+								"spell:360",
 								"spell:57",
 								"spell:245",
+								"spell:340",
+								"spell:354",
+								"spell:363",
 								"spell:62",
+								"spell:347",
+								"spell:356",
 								"spell:242",
 								"spell:74",
 								"spell:241",
+								"spell:352",
+								"spell:361",
 								"spell:80",
+								"spell:348",
+								"spell:357",
 								"spell:164",
+								"spell:353",
+								"spell:362",
+								"spell:349",
+								"spell:358",
+								"spell:341",
 								"spell:155",
+								"spell:350",
+								"spell:359",
 								"spell:156",
 								"spell:157"
 							]
@@ -1901,6 +1955,34 @@
 					"icon": "wiki/i/sp-215.png"
 				},
 				{
+					"id": "spell:337",
+					"name": "Venom Dart",
+					"sub": "\"kah vex rek\", level 12, 16 mana, cooldown 4 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A green dart at one target (range 4); earth damage from your shuriken power, then a poison drips on it. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key venomdart in new_spells_thief_config.lua): the hit is the attack kit's, the poison spec.poison x the mean hit over spec.poisonTicks ticks (_newthief.lua)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah vex rek"],
+								["Level", "12"],
+								["Mana", "16"],
+								["Cooldown", "4 s"],
+								["Kind", "Attack"],
+								["Classes", "Thief, Ninja, Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-poison-missile.png"
+				},
+				{
 					"id": "spell:64",
 					"name": "Sundering Palm",
 					"sub": "\"kah gal dhun\", level 14, 30 mana, cooldown 11 s",
@@ -2258,6 +2340,34 @@
 					"icon": "wiki/i/sp-222.png"
 				},
 				{
+					"id": "spell:345",
+					"name": "Bandit's Tonic",
+					"sub": "\"saen puir vex\", level 20, 40 mana, cooldown 12 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Bandit's Tonic (heal): you drink and heal level + magic level x 30 + 8% of your maximum health (+-10%); the poison on you ends. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key banditstonic in data/scripts/chaos/new_spells_thief_config.lua). _newthief.lua NewThief.heal."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "saen puir vex"],
+								["Level", "20"],
+								["Mana", "40"],
+								["Cooldown", "12 s"],
+								["Kind", "Healing"],
+								["Classes", "Thief, Ninja, Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-poison-drop.png"
+				},
+				{
 					"id": "spell:98",
 					"name": "Shadow Mend",
 					"sub": "\"saen umh\", level 25, 25 mana, cooldown 1.5 s",
@@ -2407,6 +2517,34 @@
 					"icon": "wiki/i/sp-288.png"
 				},
 				{
+					"id": "spell:338",
+					"name": "Backstab Rush",
+					"sub": "\"ash umh kaen\", level 35, 60 mana, cooldown 7 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Rush up to 3 tiles toward the target, over it, and cut everything on the way; you land at its back. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8): the numbers and the shape are in data/scripts/chaos/new_spells_thief_config.lua (key backstabrush), the cast is the attack kit's (_attackkit.lua)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "ash umh kaen"],
+								["Level", "35"],
+								["Mana", "60"],
+								["Cooldown", "7 s"],
+								["Kind", "Attack"],
+								["Classes", "Thief, Ninja, Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-blood-dash.png"
+				},
+				{
 					"id": "spell:66",
 					"name": "Kindled Breath",
 					"sub": "\"saen qhal\", level 40, 60 mana, cooldown 8 s",
@@ -2548,6 +2686,34 @@
 						}
 					],
 					"icon": "wiki/i/sp-238.png"
+				},
+				{
+					"id": "spell:343",
+					"name": "Quickhand",
+					"sub": "\"vyr ruan thyss\", level 45, 60 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Quickhand (buff): for 12 s your attack speed is 15% higher (your weapon hits deal 15% more). A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key quickhand in data/scripts/chaos/new_spells_thief_config.lua). The timer on the caster; data/scripts/chaos/thief_combat.lua reads it on the weapon hits."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "vyr ruan thyss"],
+								["Level", "45"],
+								["Mana", "60"],
+								["Cooldown", "45 s"],
+								["Kind", "Support"],
+								["Classes", "Thief, Ninja, Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-flurry.png"
 				},
 				{
 					"id": "spell:42",
@@ -3002,6 +3168,34 @@
 					"icon": "wiki/i/sp-286.png"
 				},
 				{
+					"id": "spell:344",
+					"name": "Blinding Powder",
+					"sub": "\"hesh lyss gro\", level 60, 50 mana, cooldown 20 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Blinding Powder (debuff): a cloud in a cone 3 tiles deep in front of you; the enemies in it deal 12% less damage for 6 s (all new debuffs together at most -25%). A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key blindingpowder in data/scripts/chaos/new_spells_thief_config.lua). The timer on each enemy; new_spells_effects.lua enters it in the cap (axis damageDealt). The cone: the attack kit's wave."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "hesh lyss gro"],
+								["Level", "60"],
+								["Mana", "50"],
+								["Cooldown", "20 s"],
+								["Kind", "Support"],
+								["Classes", "Thief, Ninja, Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-smoke.png"
+				},
+				{
 					"id": "spell:82",
 					"name": "Hollow Knuckle",
 					"sub": "\"kah hol dhun\", level 70, 45 mana, cooldown 6 s",
@@ -3108,6 +3302,34 @@
 						}
 					],
 					"icon": "wiki/i/sp-228.png"
+				},
+				{
+					"id": "spell:339",
+					"name": "Caltrop Scatter",
+					"sub": "\"drai shur grund\", level 75, 68 mana, cooldown 9 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Iron caltrops on the 3x3 round the target for 4 s; every second they cut what stands there, and the enemies there when they fall are slowed 30% for 4 s. A new spell of the Thief line (O982 lot 4; key caltropscatter in new_spells_thief_config.lua): a zone of the attack kit (spell_shapes_core.lua), the slow through ChaosClassAuras.control (_newthief.lua)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai shur grund"],
+								["Level", "75"],
+								["Mana", "68"],
+								["Cooldown", "9 s"],
+								["Kind", "Attack"],
+								["Classes", "Thief, Ninja, Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-steel-shrapnel.png"
 				},
 				{
 					"id": "spell:121",
@@ -3279,6 +3501,34 @@
 						}
 					],
 					"icon": "wiki/i/sp-345.png"
+				},
+				{
+					"id": "spell:342",
+					"name": "Cloak of the Guild",
+					"sub": "\"tor umh kin\", level 90, 120 mana, cooldown 1 min",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Cloak of the Guild (aura): for 60 s you and your party within 4 tiles dodge 3 points more. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key cloakoftheguild in data/scripts/chaos/new_spells_thief_config.lua). The timer on the caster; new_spells_effects.lua covers the party (kind dodge), thief_combat.lua adds the dodge to the player defence layer."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "tor umh kin"],
+								["Level", "90"],
+								["Mana", "120"],
+								["Cooldown", "1 min"],
+								["Kind", "Support"],
+								["Classes", "Thief, Ninja, Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-arcane-hood.png"
 				},
 				{
 					"id": "spell:45",
@@ -3755,6 +4005,62 @@
 					"icon": "wiki/i/sp-249.png"
 				},
 				{
+					"id": "spell:346",
+					"name": "Kunai Fan",
+					"sub": "\"drai rek shur\", level 110, 240 mana, cooldown 4 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A fan of kunai, a cone 3 tiles deep and 3 wide toward the target. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8): the numbers and the shape are in data/scripts/chaos/new_spells_thief_config.lua (key kunaifan), the cast is the attack kit's (_attackkit.lua)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai rek shur"],
+								["Level", "110"],
+								["Mana", "240"],
+								["Cooldown", "4 s"],
+								["Kind", "Attack"],
+								["Classes", "Ninja"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-steel-daggers.png"
+				},
+				{
+					"id": "spell:355",
+					"name": "Rising Draw",
+					"sub": "\"kah kaen skai\", level 110, 105 mana, cooldown 4 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"The blade leaves the sheath upward and lifts the target (range 2): a weapon strike, the target held 0.3 s (a boss: slowed; a player: never held). A new spell of the Samurai (O982 lot 4; key risingdraw in new_spells_thief_config.lua): the strike of the attack kit, the lift through ChaosClassAuras.control (_newthief.lua)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah kaen skai"],
+								["Level", "110"],
+								["Mana", "105"],
+								["Cooldown", "4 s"],
+								["Kind", "Attack"],
+								["Classes", "Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-steel-katana.png"
+				},
+				{
 					"id": "spell:71",
 					"name": "Iron Palm",
 					"sub": "\"kah brak dhun\", level 120, 120 mana, cooldown 12 s",
@@ -4173,6 +4479,62 @@
 						}
 					],
 					"icon": "wiki/i/sp-254.png"
+				},
+				{
+					"id": "spell:351",
+					"name": "Silent Step",
+					"sub": "\"ruan ves umh\", level 130, 160 mana, cooldown 1 min",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Silent Step (aura): for 60 s you and your party within 4 tiles move 5% faster and dodge 2 points more. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key silentstep in data/scripts/chaos/new_spells_thief_config.lua). The timer on the caster; new_spells_effects.lua covers the party (kind speed), thief_combat.lua gives the speed and the dodge."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "ruan ves umh"],
+								["Level", "130"],
+								["Mana", "160"],
+								["Cooldown", "1 min"],
+								["Kind", "Support"],
+								["Classes", "Ninja"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-arcane-nodes.png"
+				},
+				{
+					"id": "spell:360",
+					"name": "Code of the Blade",
+					"sub": "\"tor thyss judh\", level 130, 160 mana, cooldown 1 min",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Code of the Blade (aura): for 60 s you and your party within 4 tiles take 4% less damage (the kind of the tank auras: the strongest counts). A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key codeoftheblade in data/scripts/chaos/new_spells_thief_config.lua). The timer on the caster; new_spells_effects.lua covers the party and applies it (kind damageTaken)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "tor thyss judh"],
+								["Level", "130"],
+								["Mana", "160"],
+								["Cooldown", "1 min"],
+								["Kind", "Support"],
+								["Classes", "Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-banner.png"
 				},
 				{
 					"id": "spell:113",
@@ -4613,6 +4975,90 @@
 					"icon": "wiki/i/sp-277.png"
 				},
 				{
+					"id": "spell:340",
+					"name": "Shadow Cut Cross",
+					"sub": "\"drai umh xir\", level 150, 70 mana, cooldown 11 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"An X of shadow cuts round you, arms of 2 tiles; death damage from your blade. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8): the numbers and the shape are in data/scripts/chaos/new_spells_thief_config.lua (key shadowcutcross), the cast is the attack kit's (_attackkit.lua)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai umh xir"],
+								["Level", "150"],
+								["Mana", "70"],
+								["Cooldown", "11 s"],
+								["Kind", "Attack"],
+								["Classes", "Thief, Ninja, Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-cross.png"
+				},
+				{
+					"id": "spell:354",
+					"name": "Shadow Recovery",
+					"sub": "\"reth umh qhal\", level 150, 90 mana, cooldown 15 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Shadow Recovery (heal): you heal level / 2 + magic level x 15 + 6% of your maximum health, then 2% each second for 3 s; twice that while hidden (Shadow Veil). A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key shadowrecovery in data/scripts/chaos/new_spells_thief_config.lua). _newthief.lua NewThief.heal; hidden = the Thief line's stealth condition."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "reth umh qhal"],
+								["Level", "150"],
+								["Mana", "90"],
+								["Cooldown", "15 s"],
+								["Kind", "Healing"],
+								["Classes", "Ninja"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-necrotic-drop.png"
+				},
+				{
+					"id": "spell:363",
+					"name": "Breath of Steel",
+					"sub": "\"saen qhal thyss\", level 150, 90 mana, cooldown 15 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Breath of Steel (heal): you heal level / 2 + magic level x 15 + 10% of your maximum health, then 1% each second for 5 s. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key breathofsteel in data/scripts/chaos/new_spells_thief_config.lua). _newthief.lua NewThief.heal."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "saen qhal thyss"],
+								["Level", "150"],
+								["Mana", "90"],
+								["Cooldown", "15 s"],
+								["Kind", "Healing"],
+								["Classes", "Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-steel-wave.png"
+				},
+				{
 					"id": "spell:19",
 					"name": "Sunspear",
 					"sub": "\"kah aur lanc\", level 160, 115 mana, cooldown 10 s",
@@ -4805,6 +5251,62 @@
 						}
 					],
 					"icon": "wiki/i/sp-225.png"
+				},
+				{
+					"id": "spell:347",
+					"name": "Shadow Clone Strike",
+					"sub": "\"kah nir umh\", level 170, 81 mana, cooldown 7 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A clone of shadow rises behind the target and strikes with you: two death hits. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8): the numbers and the shape are in data/scripts/chaos/new_spells_thief_config.lua (key shadowclonestrike), the cast is the attack kit's (_attackkit.lua)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah nir umh"],
+								["Level", "170"],
+								["Mana", "81"],
+								["Cooldown", "7 s"],
+								["Kind", "Attack"],
+								["Classes", "Ninja"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-twin.png"
+				},
+				{
+					"id": "spell:356",
+					"name": "Crescent Moon Wave",
+					"sub": "\"drai kaen ondr\", level 170, 270 mana, cooldown 7 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"An arc of light 3 tiles wide and 2 deep in front of you. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8): the numbers and the shape are in data/scripts/chaos/new_spells_thief_config.lua (key crescentmoonwave), the cast is the attack kit's (_attackkit.lua)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai kaen ondr"],
+								["Level", "170"],
+								["Mana", "270"],
+								["Cooldown", "7 s"],
+								["Kind", "Attack"],
+								["Classes", "Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-sweep.png"
 				},
 				{
 					"id": "spell:212",
@@ -5304,6 +5806,62 @@
 					"icon": "wiki/i/sp-206.png"
 				},
 				{
+					"id": "spell:352",
+					"name": "Killing Intent",
+					"sub": "\"vyr nyx senn\", level 220, 150 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Killing Intent (buff): for 10 s your critical hits deal 25% more. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key killingintent in data/scripts/chaos/new_spells_thief_config.lua). The timer on the caster; data/scripts/chaos/thief_combat.lua reads it on a critical hit."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "vyr nyx senn"],
+								["Level", "220"],
+								["Mana", "150"],
+								["Cooldown", "45 s"],
+								["Kind", "Support"],
+								["Classes", "Ninja"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-blood-eye.png"
+				},
+				{
+					"id": "spell:361",
+					"name": "Unwavering Focus",
+					"sub": "\"vyr mynd ghar\", level 220, 150 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Unwavering Focus (buff): for 12 s you parry 15% of the attacks that reach you (a parried hit deals nothing). A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key unwaveringfocus in data/scripts/chaos/new_spells_thief_config.lua). The timer on the caster; data/scripts/chaos/thief_combat.lua rolls the parry."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "vyr mynd ghar"],
+								["Level", "220"],
+								["Mana", "150"],
+								["Cooldown", "45 s"],
+								["Kind", "Support"],
+								["Classes", "Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-steel-ring.png"
+				},
+				{
 					"id": "spell:43",
 					"name": "Dreamrot",
 					"sub": "\"kah mynd putr\", level 230, 470 mana, cooldown 13 s",
@@ -5584,6 +6142,62 @@
 					"icon": "wiki/i/sp-226.png"
 				},
 				{
+					"id": "spell:348",
+					"name": "Smoke Serpent",
+					"sub": "\"drai nebh vex\", level 260, 85 mana, cooldown 9 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A serpent of green smoke winds 5 tiles toward the target, bending after it; earth damage and a poison on every enemy it passes. A new spell of the Ninja (O982 lot 4; key smokeserpent in new_spells_thief_config.lua): a bending beam of the attack kit, the poison of _newthief.lua on what the beam holds when it is cast."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai nebh vex"],
+								["Level", "260"],
+								["Mana", "85"],
+								["Cooldown", "9 s"],
+								["Kind", "Attack"],
+								["Classes", "Ninja"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-necrotic-swirl.png"
+				},
+				{
+					"id": "spell:357",
+					"name": "Wind Path Blade",
+					"sub": "\"ash ul kaen\", level 260, 85 mana, cooldown 9 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"You cross 4 tiles toward the target in one cut of wind; energy damage to all on the path. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8): the numbers and the shape are in data/scripts/chaos/new_spells_thief_config.lua (key windpathblade), the cast is the attack kit's (_attackkit.lua)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "ash ul kaen"],
+								["Level", "260"],
+								["Mana", "85"],
+								["Cooldown", "9 s"],
+								["Kind", "Attack"],
+								["Classes", "Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-dash.png"
+				},
+				{
 					"id": "spell:164",
 					"name": "Shuriken Tempest",
 					"sub": "\"kah sai vas hyr\", level 270, 360 mana, cooldown 13 s",
@@ -5752,6 +6366,62 @@
 					"icon": "wiki/i/sp-306.png"
 				},
 				{
+					"id": "spell:353",
+					"name": "Shadow Bind",
+					"sub": "\"hesh umh thral\", level 320, 120 mana, cooldown 20 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Shadow Bind (debuff): ribbons of shadow hold one enemy in place for 1.5 s (a boss: slowed 30%; a player is never held). A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key shadowbind in data/scripts/chaos/new_spells_thief_config.lua). The timer on the target (axis slow) and the hold through ChaosClassAuras.control (_newthief.lua)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "hesh umh thral"],
+								["Level", "320"],
+								["Mana", "120"],
+								["Cooldown", "20 s"],
+								["Kind", "Support"],
+								["Classes", "Ninja"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-chain.png"
+				},
+				{
+					"id": "spell:362",
+					"name": "Challenge of Honor",
+					"sub": "\"vok kaen judh\", level 320, 120 mana, cooldown 20 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Challenge of Honor (debuff): a red seal on one enemy; a monster turns on you and deals 10% less damage for 8 s. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8; key challengeofhonor in data/scripts/chaos/new_spells_thief_config.lua). The timer on the target; new_spells_effects.lua enters it in the cap (axis damageDealt)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "vok kaen judh"],
+								["Level", "320"],
+								["Mana", "120"],
+								["Cooldown", "20 s"],
+								["Kind", "Support"],
+								["Classes", "Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-ember-burst.png"
+				},
+				{
 					"id": "spell:29",
 					"name": "Bastion Cry",
 					"sub": "\"vok gal rhov kor\", level 340, 80 mana, cooldown 13 s",
@@ -5836,6 +6506,62 @@
 					"icon": "wiki/i/sp-304.png"
 				},
 				{
+					"id": "spell:349",
+					"name": "Moonless Drop",
+					"sub": "\"kah skai nyx\", level 380, 324 mana, cooldown 11 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"You leap into the dark; 0.6 s later you fall on the target and everything round it (radius 1). A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8): the numbers and the shape are in data/scripts/chaos/new_spells_thief_config.lua (key moonlessdrop), the cast is the attack kit's (_attackkit.lua)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah skai nyx"],
+								["Level", "380"],
+								["Mana", "324"],
+								["Cooldown", "11 s"],
+								["Kind", "Attack"],
+								["Classes", "Ninja"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-meteor.png"
+				},
+				{
+					"id": "spell:358",
+					"name": "Falling Petal Counter",
+					"sub": "\"tor ryx rhim\", level 380, 189 mana, cooldown 11 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A guard of 1.5 s. Struck in the guard, you cut everything round you (radius 1) twice at once; with no strike, one cut when the guard ends. Petals fall. A new spell of the Samurai (O982 lot 4; key fallingpetalcounter in new_spells_thief_config.lua). The guard is a timer of the spell on the caster; data/scripts/chaos/thief_combat.lua marks the struck guard in the storage of the new spells (ChaosNewSpells.STORAGE.base + 3) and this cast looks every spec.counter.checkMs; the cuts are AttackKit.shapeStep (the kit hit)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "tor ryx rhim"],
+								["Level", "380"],
+								["Mana", "189"],
+								["Cooldown", "11 s"],
+								["Kind", "Attack"],
+								["Classes", "Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-blood-leaf.png"
+				},
+				{
 					"id": "spell:144",
 					"name": "Twin Verdict",
 					"sub": "\"kah gal sol judh vael\", level 400, 540 mana, cooldown 13 s",
@@ -5890,6 +6616,34 @@
 						}
 					],
 					"icon": "wiki/i/sp-305.png"
+				},
+				{
+					"id": "spell:341",
+					"name": "Thousand Cuts",
+					"sub": "\"drai zar kaen flik\", level 450, 450 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Thousand Cuts (ultimate): your blade jumps between up to 6 enemies within 4 tiles of each other and cuts each one. A new spell of the Thief line (O982 lot 4, docs/NOVAS_MAGIAS.md 8): the numbers and the shape are in data/scripts/chaos/new_spells_thief_config.lua (key thousandcuts), the cast is the attack kit's (_attackkit.lua)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai zar kaen flik"],
+								["Level", "450"],
+								["Mana", "450"],
+								["Cooldown", "45 s"],
+								["Kind", "Attack"],
+								["Classes", "Thief, Ninja, Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-blood-knives.png"
 				},
 				{
 					"id": "spell:142",
@@ -6086,6 +6840,62 @@
 						}
 					],
 					"icon": "wiki/i/sp-355.png"
+				},
+				{
+					"id": "spell:350",
+					"name": "Hundred Shadows",
+					"sub": "\"drai zar vas umh\", level 700, 540 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Hundred Shadows (ultimate): shadows strike the target 10 times in 2 s; each strike may be a critical hit (20%, x1.5). A new spell of the Ninja (O982 lot 4; key hundredshadows in new_spells_thief_config.lua): each strike is a tenth of the kit hit (AttackKit.values, AttackKit.hit: the weapon share and the class factor apply); a strike finds the target where it stands, and stops when the target or the caster is gone or out of sight."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai zar vas umh"],
+								["Level", "700"],
+								["Mana", "540"],
+								["Cooldown", "45 s"],
+								["Kind", "Attack"],
+								["Classes", "Ninja"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-blood-ghost.png"
+				},
+				{
+					"id": "spell:359",
+					"name": "Final Bow",
+					"sub": "\"kah zar kaen ylth\", level 700, 630 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Final Bow (ultimate): you sheathe the blade for 1 s, then one huge cut through the target and the 3 tiles behind it. A new spell of the Samurai (O982 lot 4; key finalbow in new_spells_thief_config.lua): the warning on the caster at once, the cut at spec.sheatheMs through AttackKit.shapeStep (the enemies on the tiles then take the kit hit)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah zar kaen ylth"],
+								["Level", "700"],
+								["Mana", "630"],
+								["Cooldown", "45 s"],
+								["Kind", "Attack"],
+								["Classes", "Samurai"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-katana.png"
 				},
 				{
 					"id": "spell:143",

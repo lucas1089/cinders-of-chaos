@@ -26,5 +26,17 @@ ChaosSpellbookAreas = {
 	["Snare Trap"] = {shape = "circle", radius = 2},          -- the burst within 2 sqm of the trap
 	["Seeker Mine"] = {shape = "circle", radius = 2},         -- the burst within 2 sqm of the mine
 	["Pack Howl"] = {shape = "circle", radius = 2},           -- every monster within 2 sqm of the target (O332, Chaos.classes.companion.spells.howl)
-	["Rending Pounce"] = {shape = "circle", radius = 1}       -- every monster within 1 sqm of the target (O332, spells.pounce)
+	["Rending Pounce"] = {shape = "circle", radius = 1},      -- every monster within 1 sqm of the target (O332, spells.pounce)
+	-- Thief line (O982): the new spells of the Thief, Ninja and Samurai (new_spells_thief_config.lua)
+	["Backstab Rush"] = {shape = "line", length = 3},           -- dashes 3 sqm, every monster on the way
+	["Caltrop Scatter"] = {shape = "circle", radius = 1},       -- the 3 x 3 zone on the target, 5 pulses
+	["Shadow Cut Cross"] = {shape = "around", radius = 2},      -- a cross of arm 2 round you
+	["Thousand Cuts"] = {shape = "circle", radius = 4},         -- jumps between up to 6 monsters within 4 sqm
+	["Kunai Fan"] = {shape = "wave", depth = 3, halfWidth = 1}, -- the 3 x 3 tiles in front of you
+	["Smoke Serpent"] = {shape = "line", length = 5},           -- a zigzag of 5 tiles towards the target
+	["Moonless Drop"] = {shape = "circle", radius = 1},         -- the fall within 1 sqm of the target
+	["Crescent Moon Wave"] = {shape = "wave", depth = 2, halfWidth = 1}, -- the 3 x 2 tiles in front of you
+	["Wind Path Blade"] = {shape = "line", length = 4},         -- dashes 4 sqm, every monster on the way
+	["Falling Petal Counter"] = {shape = "around", radius = 1}, -- every monster next to you, once or twice
+	["Final Bow"] = {shape = "line", length = 4}                -- the target and a line of 3 behind it
 }

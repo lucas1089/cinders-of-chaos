@@ -728,3 +728,90 @@ id,spell,tier,pick,role,element,kind,over,name_en,name_pt
 253,Lay on Hands,I,2,heal,,WARD,,Ward,Resguardo
 253,Lay on Hands,II,1,heal,,LINK,,Link,Elo
 253,Lay on Hands,II,2,heal,,SANCTUARY,,Sanctuary,Santuário
+337,Venom Dart,I,1,damage,earth,CHAIN,,Chaining,Corrente
+337,Venom Dart,I,2,damage,earth,REND,,Rending,Dilacerante
+337,Venom Dart,I,3,damage,earth,SHIFT:death,,Death Shift,Mudança de Morte
+337,Venom Dart,II,1,damage,earth,OVERCHARGE,,Overcharge,Sobrecarga
+337,Venom Dart,II,2,damage,earth,SEEK,,Seeking,Busca
+338,Backstab Rush,I,1,damage,physical,PIERCE,,Piercing,Perfurante
+338,Backstab Rush,I,2,damage,physical,REND,,Rending,Dilacerante
+338,Backstab Rush,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+338,Backstab Rush,II,1,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+338,Backstab Rush,II,2,damage,physical,SIPHON,,Siphon,Sifão
+339,Caltrop Scatter,I,1,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+339,Caltrop Scatter,I,2,damage,physical,ECHO,,Echo,Eco
+339,Caltrop Scatter,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+339,Caltrop Scatter,II,1,damage,physical,SPREAD,,Spreading,Contágio
+339,Caltrop Scatter,II,2,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+340,Shadow Cut Cross,I,1,damage,death,GROUND,,Scorched Ground,Chão Marcado
+340,Shadow Cut Cross,I,2,damage,death,DELAY,,Delayed Burst,Explosão Retardada
+340,Shadow Cut Cross,I,3,damage,death,SHIFT:fire,,Fire Shift,Mudança de Fogo
+340,Shadow Cut Cross,II,1,damage,death,CASCADE,,Cascade,Cascata
+340,Shadow Cut Cross,II,2,damage,death,TWIN,,Twin Cast,Conjuração Gêmea
+341,Thousand Cuts,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+341,Thousand Cuts,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+341,Thousand Cuts,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+341,Thousand Cuts,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+341,Thousand Cuts,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+345,Bandit's Tonic,I,1,heal,,WARD,,Ward,Resguardo
+345,Bandit's Tonic,I,2,heal,,BLOOM,,Bloom,Florescer
+345,Bandit's Tonic,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+345,Bandit's Tonic,II,2,heal,,CLEANSE,,Cleanse,Purificação
+346,Kunai Fan,I,1,damage,physical,ECHO,,Echo,Eco
+346,Kunai Fan,I,2,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+346,Kunai Fan,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+346,Kunai Fan,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+346,Kunai Fan,II,2,damage,physical,SPREAD,,Spreading,Contágio
+347,Shadow Clone Strike,I,1,damage,death,CHAIN,,Chaining,Corrente
+347,Shadow Clone Strike,I,2,damage,death,REND,,Rending,Dilacerante
+347,Shadow Clone Strike,I,3,damage,death,SHIFT:fire,,Fire Shift,Mudança de Fogo
+347,Shadow Clone Strike,II,1,damage,death,OVERCHARGE,,Overcharge,Sobrecarga
+347,Shadow Clone Strike,II,2,damage,death,SEEK,,Seeking,Busca
+348,Smoke Serpent,I,1,damage,earth,PIERCE,,Piercing,Perfurante
+348,Smoke Serpent,I,2,damage,earth,SPLIT,,Splintering,Fragmentado
+348,Smoke Serpent,I,3,damage,earth,SHIFT:death,,Death Shift,Mudança de Morte
+348,Smoke Serpent,II,1,damage,earth,TWIN,,Twin Cast,Conjuração Gêmea
+348,Smoke Serpent,II,2,damage,earth,SIPHON,,Siphon,Sifão
+349,Moonless Drop,I,1,damage,death,ECHO,,Echo,Eco
+349,Moonless Drop,I,2,damage,death,PULL,,Gravity Pull,Atração Gravitacional
+349,Moonless Drop,I,3,damage,death,SHIFT:fire,,Fire Shift,Mudança de Fogo
+349,Moonless Drop,II,1,damage,death,OVERCHARGE,,Overcharge,Sobrecarga
+349,Moonless Drop,II,2,damage,death,CASCADE,,Cascade,Cascata
+350,Hundred Shadows,I,1,damage,death,GROUND,,Scorched Ground,Chão Marcado
+350,Hundred Shadows,I,2,damage,death,DELAY,,Delayed Burst,Explosão Retardada
+350,Hundred Shadows,I,3,damage,death,SHIFT:fire,,Fire Shift,Mudança de Fogo
+350,Hundred Shadows,II,1,damage,death,OVERCHARGE,,Overcharge,Sobrecarga
+350,Hundred Shadows,II,2,damage,death,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+354,Shadow Recovery,I,1,heal,,WARD,,Ward,Resguardo
+354,Shadow Recovery,I,2,heal,,BLOOM,,Bloom,Florescer
+354,Shadow Recovery,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+354,Shadow Recovery,II,2,heal,,CLEANSE,,Cleanse,Purificação
+355,Rising Draw,I,1,damage,physical,CHAIN,,Chaining,Corrente
+355,Rising Draw,I,2,damage,physical,REND,,Rending,Dilacerante
+355,Rising Draw,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+355,Rising Draw,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+355,Rising Draw,II,2,damage,physical,SEEK,,Seeking,Busca
+356,Crescent Moon Wave,I,1,damage,physical,ECHO,,Echo,Eco
+356,Crescent Moon Wave,I,2,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+356,Crescent Moon Wave,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+356,Crescent Moon Wave,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+356,Crescent Moon Wave,II,2,damage,physical,SPREAD,,Spreading,Contágio
+357,Wind Path Blade,I,1,damage,energy,PIERCE,,Piercing,Perfurante
+357,Wind Path Blade,I,2,damage,energy,REND,,Rending,Dilacerante
+357,Wind Path Blade,I,3,damage,energy,SHIFT:death,,Death Shift,Mudança de Morte
+357,Wind Path Blade,II,1,damage,energy,AFTERMATH,,Aftermath,Rescaldo
+357,Wind Path Blade,II,2,damage,energy,SIPHON,,Siphon,Sifão
+358,Falling Petal Counter,I,1,damage,physical,ECHO,,Echo,Eco
+358,Falling Petal Counter,I,2,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+358,Falling Petal Counter,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+358,Falling Petal Counter,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+358,Falling Petal Counter,II,2,damage,physical,CASCADE,,Cascade,Cascata
+359,Final Bow,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+359,Final Bow,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+359,Final Bow,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+359,Final Bow,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+359,Final Bow,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+363,Breath of Steel,I,1,heal,,WARD,,Ward,Resguardo
+363,Breath of Steel,I,2,heal,,BLOOM,,Bloom,Florescer
+363,Breath of Steel,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+363,Breath of Steel,II,2,heal,,CLEANSE,,Cleanse,Purificação

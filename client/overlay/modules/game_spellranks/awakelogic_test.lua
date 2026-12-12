@@ -51,7 +51,7 @@ eq(D.rank, 20, 'rank 20') eq(D.maxSlots, 3, 'three slots') near(D.bonus, 0.1, '+
 eq(D.v, 2, 'data v 2') eq(D.slots[1], 92, 'slot 1 costs 92 Seals') eq(D.slots[3], 229, 'slot 3 costs 229')
 local count = 0
 for id, e in pairs(D.spells) do count = count + 1 end
-eq(count, 149, '149 spells')
+eq(count >= 149, true, "149 spells or more (each O982 line adds its own)")
 eq(A.nameOf(D, 206), 'Cataclysm of Cinders', 'English name') eq(A.nameOf(D, 206, true), 'Cataclismo de Cinzas', 'pt-BR name')
 eq(A.nameOf(D, 9999), nil, 'no entry') eq(A.nameOf(nil, 206), nil, 'no data')
 eq(A.shownName(D, st, 206, false), 'Cataclysm of Cinders', 'the Spellbook shows the awakened name') eq(A.shownName(D, st, 218, false), nil, 'a spell that is not awakened keeps its name')
@@ -133,7 +133,7 @@ if cfg then
       eq(D.spells[tonumber(id)].en, en, 'the English name of ' .. id) eq(D.spells[tonumber(id)].pt, pt, 'the pt-BR name of ' .. id)
     end
   end
-  eq(rows, 149, 'awakened.csv rows read')
+  eq(rows, count, 'awakened.csv rows read: one a spell of the data (O982: each line adds its own)')
 end
 local pt = slurp('client/overlay/modules/client_chaos_locale/pt_br.lua')
 if pt then

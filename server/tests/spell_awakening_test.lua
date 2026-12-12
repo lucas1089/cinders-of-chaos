@@ -170,11 +170,13 @@ eq(rc.pvp.awakening, false, "the signature is off in PvP")
 -- ---------------------------------------------------------------- A4. awakened.csv
 local rows = A.parse(readFile("data/spells/awakened.csv"))
 ok(rows ~= nil, "awakened.csv parses")
+-- O982: the new spell blocks (ids 256-444) add their own rows; the numbers below are of the spells before them
+local function isNew(id) return id >= 256 and id < 445 end
 local count = 0
-for _ in pairs(rows) do
-	count = count + 1
+for id in pairs(rows) do
+	if not isNew(id) then count = count + 1 end
 end
-eq(count, 149, "149 rows: every attack and heal spell with Forms")
+eq(count, 149, "149 rows: every attack and heal spell with Forms (before the new spells)")
 -- every spell of forms.csv has a row, and no other
 do
 	local ids = {}
@@ -187,11 +189,15 @@ do
 		end
 	end
 	local n = 0
+	local nAll, nRows = 0, 0
 	for id in pairs(ids) do
-		n = n + 1
+		nAll = nAll + 1
+		if not isNew(id) then n = n + 1 end
 		ok(rows[id] ~= nil, "spell " .. id .. " has an awakened row")
 	end
-	eq(n, 149, "forms.csv has the same 149 spells")
+	for _ in pairs(rows) do nRows = nRows + 1 end
+	eq(n, 149, "forms.csv has the same 149 spells (before the new spells)")
+	eq(nAll, nRows, "forms.csv and awakened.csv have the same spells")
 	eq(#A.problems(rows, cfg, ids), 0, "no problem: " .. table.concat(A.problems(rows, cfg, ids), "; "))
 end
 -- the design's four examples (3.3), word for word and in numbers
@@ -229,14 +235,14 @@ do
 end
 -- every row is worth about +5% of the spell (the band 3% to 7%), the mean near the target
 do
-	local sum, lo, hi = 0, 1, 0
+	local sum, lo, hi, all = 0, 1, 0, 0
 	for id, s in pairs(rows) do
 		local v = A.value(s, cfg)
-		sum = sum + v
+		sum, all = sum + v, all + 1
 		lo, hi = math.min(lo, v), math.max(hi, v)
 		ok(v >= cfg.signature.band.min - 1e-9 and v <= cfg.signature.band.max + 1e-9, id .. " is worth " .. v .. " inside the band")
 	end
-	near(sum / count, cfg.signature.target, 0.005, "the mean signature is +5% of the spell")
+	near(sum / all, cfg.signature.target, 0.005, "the mean signature is +5% of the spell")
 	ok(lo > 0.03 and hi < 0.07, "the rows spread 3% to 7%: " .. lo .. " to " .. hi)
 end
 -- the kinds are the legal ones, damage kinds on damage spells, heal kinds on heals, and the table covers every kind
@@ -244,7 +250,7 @@ do
 	local used = {}
 	local roles = {damage = 0, heal = 0}
 	for id, s in pairs(rows) do
-		roles[s.heal and "heal" or "damage"] = roles[s.heal and "heal" or "damage"] + 1
+		if not isNew(id) then roles[s.heal and "heal" or "damage"] = roles[s.heal and "heal" or "damage"] + 1 end
 		for _, p in ipairs(s.parts) do
 			used[p.kind] = (used[p.kind] or 0) + 1
 		end

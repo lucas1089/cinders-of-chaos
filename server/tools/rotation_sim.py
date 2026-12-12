@@ -878,10 +878,14 @@ def client_data_default(spells, model):
         extra = sorted((x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and x['id'] not in held and
                         not model[x['words']]['flags'] & set(NO_PRESET + (ULTIMATE,))), key=lambda x: (-x['level'], x['id']))
         # the class's ultimate (one per class line; not one of the 5 of a preset, cast by the helper when it is ready)
-        ult = [x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and
-               ULTIMATE in model[x['words']]['flags']]
-        out.append('    }, %s%sheals = {' % ('extras = { %s }, ' % ', '.join(str(x['id']) for x in extra) if extra else '',
-                                             'ultimate = %d, ' % ult[0]['id'] if ult else ''))
+        # O982: a class can have several (the line quest ultimate and the A5 of its line): `ultimate` is the one learned
+        # last (highest level), `ultimates` lists them all newest first; the helper casts the first it can (one slot)
+        ult = sorted((x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and
+                      ULTIMATE in model[x['words']]['flags']), key=lambda x: (-x['level'], x['id']))
+        out.append('    }, %s%s%sheals = {' % ('extras = { %s }, ' % ', '.join(str(x['id']) for x in extra) if extra else '',
+                                               'ultimate = %d, ' % ult[0]['id'] if ult else '',
+                                               'ultimates = { %s }, ' % ', '.join(str(x['id']) for x in ult)
+                                               if len(ult) > 1 else ''))
         for h in heals(spells, cls)[:3]:
             out.append('      { id = %d, level = %d },' % (h['id'], h['level']))
         out.append('    } },')

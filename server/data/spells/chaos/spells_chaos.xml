@@ -910,6 +910,105 @@
 	<!-- BEGIN new spells Mystic line (lot 3: Mystic 310-318, Elementalist 319-327, Illusionist 328-336) -->
 	<!-- END new spells Mystic line -->
 	<!-- BEGIN new spells Thief line (lot 4: Thief 337-345, Ninja 346-354, Samurai 355-363) -->
+	<instant group="attack" spellid="337" name="Venom Dart" words="kah vex rek" level="12" mana="16" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/thief/venom_dart.lua">
+		<vocation name="Thief" />
+		<vocation name="Ninja" />
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="attack" spellid="338" name="Backstab Rush" words="ash umh kaen" level="35" mana="60" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/thief/backstab_rush.lua">
+		<vocation name="Thief" />
+		<vocation name="Ninja" />
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="attack" spellid="339" name="Caltrop Scatter" words="drai shur grund" level="75" mana="68" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/thief/caltrop_scatter.lua">
+		<vocation name="Thief" />
+		<vocation name="Ninja" />
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="attack" spellid="340" name="Shadow Cut Cross" words="drai umh xir" level="150" mana="70" premium="0" selftarget="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/thief/shadow_cut_cross.lua">
+		<vocation name="Thief" />
+		<vocation name="Ninja" />
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="attack" spellid="341" name="Thousand Cuts" words="drai zar kaen flik" level="450" mana="450" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/thief/thousand_cuts.lua">
+		<vocation name="Thief" />
+		<vocation name="Ninja" />
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="support" spellid="342" name="Cloak of the Guild" words="tor umh kin" level="90" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/thief/cloak_of_the_guild.lua">
+		<vocation name="Thief" />
+		<vocation name="Ninja" />
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="support" spellid="343" name="Quickhand" words="vyr ruan thyss" level="45" mana="60" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/thief/quickhand.lua">
+		<vocation name="Thief" />
+		<vocation name="Ninja" />
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="support" spellid="344" name="Blinding Powder" words="hesh lyss gro" level="60" mana="50" premium="0" selftarget="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/thief/blinding_powder.lua">
+		<vocation name="Thief" />
+		<vocation name="Ninja" />
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="healing" spellid="345" name="Bandit's Tonic" words="saen puir vex" level="20" mana="40" premium="0" aggressive="0" selftarget="1" cooldown="12000" groupcooldown="1000" needlearn="0" script="chaos/thief/bandits_tonic.lua">
+		<vocation name="Thief" />
+		<vocation name="Ninja" />
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="attack" spellid="346" name="Kunai Fan" words="drai rek shur" level="110" mana="240" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/ninja/kunai_fan.lua">
+		<vocation name="Ninja" />
+	</instant>
+	<instant group="attack" spellid="347" name="Shadow Clone Strike" words="kah nir umh" level="170" mana="81" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/ninja/shadow_clone_strike.lua">
+		<vocation name="Ninja" />
+	</instant>
+	<instant group="attack" spellid="348" name="Smoke Serpent" words="drai nebh vex" level="260" mana="85" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/ninja/smoke_serpent.lua">
+		<vocation name="Ninja" />
+	</instant>
+	<instant group="attack" spellid="349" name="Moonless Drop" words="kah skai nyx" level="380" mana="324" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/ninja/moonless_drop.lua">
+		<vocation name="Ninja" />
+	</instant>
+	<instant group="attack" spellid="350" name="Hundred Shadows" words="drai zar vas umh" level="700" mana="540" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/ninja/hundred_shadows.lua">
+		<vocation name="Ninja" />
+	</instant>
+	<instant group="support" spellid="351" name="Silent Step" words="ruan ves umh" level="130" mana="160" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/ninja/silent_step.lua">
+		<vocation name="Ninja" />
+	</instant>
+	<instant group="support" spellid="352" name="Killing Intent" words="vyr nyx senn" level="220" mana="150" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/ninja/killing_intent.lua">
+		<vocation name="Ninja" />
+	</instant>
+	<instant group="support" spellid="353" name="Shadow Bind" words="hesh umh thral" level="320" mana="120" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/ninja/shadow_bind.lua">
+		<vocation name="Ninja" />
+	</instant>
+	<instant group="healing" spellid="354" name="Shadow Recovery" words="reth umh qhal" level="150" mana="90" premium="0" aggressive="0" selftarget="1" cooldown="15000" groupcooldown="1000" needlearn="0" script="chaos/ninja/shadow_recovery.lua">
+		<vocation name="Ninja" />
+	</instant>
+	<instant group="attack" spellid="355" name="Rising Draw" words="kah kaen skai" level="110" mana="105" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/samurai/rising_draw.lua">
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="attack" spellid="356" name="Crescent Moon Wave" words="drai kaen ondr" level="170" mana="270" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/samurai/crescent_moon_wave.lua">
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="attack" spellid="357" name="Wind Path Blade" words="ash ul kaen" level="260" mana="85" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/samurai/wind_path_blade.lua">
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="attack" spellid="358" name="Falling Petal Counter" words="tor ryx rhim" level="380" mana="189" premium="0" selftarget="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/samurai/falling_petal_counter.lua">
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="attack" spellid="359" name="Final Bow" words="kah zar kaen ylth" level="700" mana="630" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/samurai/final_bow.lua">
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="support" spellid="360" name="Code of the Blade" words="tor thyss judh" level="130" mana="160" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/samurai/code_of_the_blade.lua">
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="support" spellid="361" name="Unwavering Focus" words="vyr mynd ghar" level="220" mana="150" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/samurai/unwavering_focus.lua">
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="support" spellid="362" name="Challenge of Honor" words="vok kaen judh" level="320" mana="120" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/samurai/challenge_of_honor.lua">
+		<vocation name="Samurai" />
+	</instant>
+	<instant group="healing" spellid="363" name="Breath of Steel" words="saen qhal thyss" level="150" mana="90" premium="0" aggressive="0" selftarget="1" cooldown="15000" groupcooldown="1000" needlearn="0" script="chaos/samurai/breath_of_steel.lua">
+		<vocation name="Samurai" />
+	</instant>
 	<!-- END new spells Thief line -->
 	<!-- BEGIN new spells Necromancer line (lot 5: Necromancer 364-372, Lich 373-381, Bone Lord 382-390) -->
 	<!-- END new spells Necromancer line -->
