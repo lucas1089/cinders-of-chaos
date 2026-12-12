@@ -1225,6 +1225,21 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaoshdfxglow_test.cpp -o "$d/chaoshdfxglow_asan"
           "$d/chaoshdfxglow_asan"
 
+      - name: Effects behind the characters, patch shape (base patch 0249, O994)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/fxbehind_patch_test.py
+
+      - name: Effects behind the characters, host plan and painter order (C++; header from base patch 0249, O994)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/src/client/chaosfxbehind.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0249-effects-behind-characters.patch > "$d/chaosfxbehind.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosfxbehind_test.cpp -o "$d/chaosfxbehind_test"
+          "$d/chaosfxbehind_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosfxbehind_test.cpp -o "$d/chaosfxbehind_asan"
+          "$d/chaosfxbehind_asan"
+
       - name: Font atlas spare squares (C++; header from base patch 0236, O898)
         if: env.CI_ALL == 'true'
         run: |
