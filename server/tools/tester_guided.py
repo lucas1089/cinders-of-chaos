@@ -79,6 +79,7 @@ LIMIT_ROW = {
     'closed_arena_fight': (480, 'PVP_BUDGET arena 150 s, the queue (ARENA_WAIT 40 s) and the walks of both'),
     'closed_pvp_fight': (420, 'PVP_BUDGET zone 100 s and the walk of both into the Marches'),
     'closed_battleground_match': (600, 'PVP_BUDGET bg 200 s and the call of 10 testers'),
+    'closed_pvp_optin': (180, 'three waits of 10 s plus the pads and the walk of both to the temple'),
     'closed_spell_ranks': (900, 'a hunt long enough for SP against the model\'s pace'),
     'closed_spell_use': (900, 'a real hunt with the signature cast'),
     'closed_spell_formgain': (720, 'six Form variants (FORM_VARIANTS) of FORM_CASTS casts each at the spell\'s own cooldown with the rotation paused, the fresh '
@@ -129,6 +130,7 @@ ROWS = [
     C('closed_arena_fight', A_COMBAT, 'fights a tester in an arena match', 'a foe hurt, no season row of a tester', closed=True, pair=1),
     C('closed_battleground', A_COMBAT, 'queues for the battleground', 'the queue answers (a match needs 10 testers)', closed=True),
     C('closed_battleground_match', A_COMBAT, 'plays a battleground match of testers', 'a match when 10 testers queue (SKIP with fewer)', closed=True),
+    C('closed_pvp_optin', A_COMBAT, 'turns PvP by choice on and off beside another tester in the temple', 'the guard refuses until both are on, the 10 s wait, fight, cooldown and skull refusals (O986)', closed=True, pair=1),
     B('pvp', A_COMBAT, 'pvp', 'tester_pvp', 'one PvP step of O811: a duel invitation answered or sent, a match played', 'the match result against pvp_model.py, no finding', closed=True, pair=1),
     # ---------------------------------------------------------------- classes and spells
     C('beastmaster_wolf', A_SPELLS, 'summons the wolf and watches its target', 'the wolf never targets its owner or an ally', classes=('Beastmaster',)),

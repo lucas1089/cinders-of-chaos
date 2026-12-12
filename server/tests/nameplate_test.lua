@@ -85,6 +85,8 @@ eq(N.encode({cid = 5, title = "", color = "e0402c", guild = "Omar", frame = "def
 eq(N.encode({cid = 5, title = "Riftwalker", color = "e8c15a", guild = "", frame = "default"}), "5|Riftwalker|e8c15a||",
 	"no guild")
 eq(N.encode({cid = 5, title = "A|B", color = "zz", guild = "G\nH"}), "5|A B||G H|", "sanitised")
+eq(N.encode({cid = 5, title = "", color = "", guild = "", frame = "default", pvp = true}), "5|||||p", "O986: the PvP mark")
+eq(N.encode({cid = 5, title = "", color = "", guild = "", frame = "default", pvp = false}), "5||||", "O986: no mark when off")
 local ids = N.decodeQuery("q|10,20,10,x,-3,1.5,30")
 eq(#ids, 3, "unique valid ids")
 eq(ids[3], 30, "order kept")

@@ -16,7 +16,7 @@
 --
 -- Public API:
 --   ChaosNameplate.refresh(player)   rebuild and send the plate now if it changed (call after granting a title)
---   ChaosNameplate.plateOf(player)   {cid, title, color, guild, frame} as sent
+--   ChaosNameplate.plateOf(player)   {cid, title, color, guild, frame, pvp} as sent (pvp: PvP by choice is on, O986)
 --   ChaosTitles.register(...)         see titles.lua
 -- Lua 5.1 / LuaJIT compatible.
 
@@ -89,7 +89,8 @@ function N.plateOf(player)
 		title = title and title.text or "",
 		color = title and title.color or "",
 		guild = guild and guild:getName() or "",
-		frame = N.frameOf(title, T.frameOf(player), ChaosPact and ChaosPact.frameOf and ChaosPact.frameOf(player) or nil)
+		frame = N.frameOf(title, T.frameOf(player), ChaosPact and ChaosPact.frameOf and ChaosPact.frameOf(player) or nil),
+		pvp = ChaosPvpOptIn ~= nil and ChaosPvpOptIn.shows ~= nil and ChaosPvpOptIn.shows(player) or nil -- O986: PvP on
 	}
 end
 

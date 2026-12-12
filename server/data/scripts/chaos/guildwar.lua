@@ -234,6 +234,31 @@ local function pairOf(a, b)
 	return nil
 end
 
+-- O986 (PvP by choice, pvp_optin.lua): true when the two players' guilds are in an active war of ours; such players
+-- fight whatever their PvP switch says
+function W.atWar(a, b)
+	local ga, gb = a and a:getGuild(), b and b:getGuild()
+	if not ga or not gb or ga:getId() == gb:getId() then
+		return false
+	end
+	local war = pairOf(ga:getId(), gb:getId())
+	return war ~= nil and war.status == "active"
+end
+
+-- O986: true when the player's guild is in any active war of ours (the mirror the spell scripts read)
+function W.guildAtWar(player)
+	local g = player and player:getGuild()
+	if not g then
+		return false
+	end
+	for _, w in pairs(wars()) do
+		if w.status == "active" and (w.guild1 == g:getId() or w.guild2 == g:getId()) then
+			return true
+		end
+	end
+	return false
+end
+
 -- a war of the base table between the pair that is not ours (declared on the website) also blocks a new one
 local function basePairBusy(a, b)
 	return Chaos.select(string.format("SELECT `id` FROM `guild_wars` WHERE ((`guild1` = %d AND `guild2` = %d) OR (`guild1` = %d AND " ..
