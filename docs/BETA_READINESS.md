@@ -53,7 +53,7 @@ O motivo da escolha está em docs/BETA.md seção 3.4.
 | B8 | **Chave do cliente.** `CHAOS_CLIENT_KEY` no GitHub e em `/etc/chaos/chaos.env`. | Dono | Um cliente de release entra. Um cliente de desenvolvimento é recusado. |
 | B9 | **Pagamentos desligados.** | Dono, dev | `worker.php --status` não lista método. Doar some do cliente e do site. |
 | B10 | **Site no ar.** SMTP, reCAPTCHA, nginx com `limit_req`. | Dono, dev | Cadastro com captcha. E-mail de recuperação chega. |
-| B11 | **Título "Beta Tester".** `beta_config.lua` `tester.windows` com a janela de janeiro. | Dev | Uma conta que entra na janela aparece em `chaos_beta_testers`. |
+| B11 | **Título "Beta Tester".** `beta_config.lua` `tester.windows` com a janela de janeiro. | Dev (feito no código 12/12; falta ver ao vivo) | Uma conta que entra na janela aparece em `chaos_beta_testers`. |
 | B12 | **Teste de fumaça, qui 28/01, 20:00.** Servidor fechado para jogadores. | Dev, equipe | Entrar, loja com moedas de teste, orbe de criação, banco, baú, uma fenda e um ponto no Rift Atlas, uma masmorra, um bug reportado por conta normal. |
 | B13 | **Backups e um ensaio de restauração.** | Dono destino e chave, dev | `backup.log` com dump e linhas `offsite:`. Restauração de docs/LAUNCH.md seção 7. |
 | B14 | **Unidades systemd, watchdog, failsafe, alertas.** | Dev | `kill -9` do motor: volta em 5 s com alerta. `chaos_health.py --test-alert` posta. |

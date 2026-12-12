@@ -10,7 +10,7 @@ docs/GM_HANDBOOK.md (equipe), docs/NOVAS_MAGIAS.md (lotes de magias), docs/ENDGA
 
 ## 1. Datas
 
-A data alvo vem da revisão de lacunas: "fim de janeiro". O dono confirma o dia.
+Datas confirmadas pelo dono em 12/12/2026: abertura sexta 29/01/2027 às 15:00, fim domingo 21/02/2027 às 23:00.
 Todas as outras datas saem dela. Se o dia mudar, o congelamento anda junto: sempre 3 semanas antes.
 
 | Quando | O quê |
@@ -31,7 +31,7 @@ O feriado de fim de ano cai antes do congelamento. Quem tem um portão para pass
 - Beta aberto, sem chave. Conta no site e o cliente oficial. O guarda do cliente fica em `enforce`.
 - `maxPlayers` 300. Com 300 bots o teste de carga passou; com 400 falhou num host de 4 vCPU (BETA_READINESS.md B6).
 - As regras normais valem: duas contas por IP, a página de Regras, denúncias e banimentos.
-- Título "Beta Tester": `beta_config.lua` `tester.windows` ainda tem as janelas de outubro e novembro.
+- Título "Beta Tester": `beta_config.lua` `tester.windows` tem a janela do beta aberto, 29/01/2027 15:00 a 21/02/2027 23:00 (datas confirmadas pelo dono em 12/12/2026).
   Antes do beta, a janela de 29/01 a 21/02 entra ali. Só quem entra dentro de uma janela fica registrado.
 
 ## 3. O que o beta liga, e o portão de cada coisa
