@@ -219,7 +219,28 @@ local due = M.due(0, 8)
 eq(#due, 2, "bounty and market at level 8"); eq(cfg.entries[due[1]].key, "bounty", "ties by index")
 eq(#M.due(0, 7), 0, "nothing below 8")
 eq(#M.due(M.set(0, indexOf("bounty")), 8), 1)
-eq(#M.due(0, 2000), #cfg.entries, "everything at 2000")
+-- O984: an entry whose system is switched off is never due (the Waystone Atlas is off for the beta)
+local offCount = 0
+for _, e in ipairs(cfg.entries) do
+	if M.off(e) then offCount = offCount + 1 end
+end
+eq(M.off(cfg.entries[M.index("waystoneatlas")]), dofile("data/scripts/chaos/waystone_atlas_config.lua").enabled == false,
+	"the waystone atlas entry follows its switch")
+eq(M.off(cfg.entries[M.index("riftatlas")]), false, "the Rift Atlas is on (O984: the beta's atlas)")
+eq(#M.due(0, 2000), #cfg.entries - offCount, "everything at 2000 but the switched off")
+do
+	local i = M.index("waystoneatlas")
+	local saved = M.switches[cfg.entries[i].switch]
+	M.switches[cfg.entries[i].switch] = true
+	for _, k in ipairs(M.due(0, 2000)) do ok(k ~= i, "off: never announced") end
+	eq(M.nextLocked(0, 1050), nil, "off: not the next unlock (nothing else above 1050)")
+	local st = M.state(0, 0, 2000, false)
+	eq(st.entries[i].off, true, "off: marked in the state")
+	for _, k in ipairs(st.unlocked) do ok(k ~= "waystoneatlas", "off: never unlocked") end
+	M.switches[cfg.entries[i].switch] = false
+	eq(M.nextLocked(0, 1050).key, "waystoneatlas", "on: the next unlock above 1050")
+	M.switches[cfg.entries[i].switch] = saved
+end
 eq(#M.due(M.all(#cfg.entries), 2000), 0)
 do
 	local nxt = M.nextLocked(0, 8)

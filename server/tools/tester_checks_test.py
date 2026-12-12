@@ -392,8 +392,18 @@ class Others(unittest.TestCase):
 
     def test_opcode_checks(self):
         ok = {('waystoneAtlas', 'open'): {'action': 'state', 'data': {}}}
-        self.assertEqual(run(TX.check_waystone(FakeIO(replies=ok), 'a', 'Ninja', 100)).status, TX.PASS)
-        self.assertEqual(run(TX.check_waystone(FakeIO(), 'a', 'Ninja', 100)).status, TX.SKIP)
+        import tester_guided as TGD
+        saved = TGD.OPCODE_SWITCH
+        try:
+            TGD.OPCODE_SWITCH = {}   # the check itself, as with the Waystone Atlas switched on
+            self.assertEqual(run(TX.check_waystone(FakeIO(replies=ok), 'a', 'Ninja', 100)).status, TX.PASS)
+            self.assertEqual(run(TX.check_waystone(FakeIO(), 'a', 'Ninja', 100)).status, TX.SKIP)
+        finally:
+            TGD.OPCODE_SWITCH = saved
+        if TGD.switched_off('waystoneAtlas'):   # O984: off for the beta: the server answers nothing, the SKIP names the switch
+            r = run(TX.check_waystone(FakeIO(), 'a', 'Ninja', 100))
+            self.assertEqual(r.status, TX.SKIP)
+            self.assertIn('switched off', r.detail)
         bad = {('weeklyChest', 'open'): {'action': 'state', 'data': {'err': 'boom'}}}
         io = FakeIO(replies=bad)
         self.assertEqual(run(TX.check_reward_chest(io, 'a', 'Ninja', 100)).status, TX.FAIL)

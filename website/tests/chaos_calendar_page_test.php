@@ -59,7 +59,13 @@ $v = chaos_calendar_view($d, $t('2026-10-29T12:00:00-03:00'));
 check($v['next']['id'] === 'beta1', 'on 29 Oct the next is beta 1');
 $v = chaos_calendar_view($d, $t('2026-11-01T00:00:00-03:00'));
 check($v['next']['id'] === 'beta2', 'on 1 Nov the next is beta 2');
-foreach (array('2026-11-10T12:00:00-03:00', '2026-12-01T00:00:00-03:00', '2031-01-01T00:00:00-03:00') as $when) {
+// O984: the January beta is next from 10 Nov until it opens
+foreach (array('2026-11-10T12:00:00-03:00', '2026-12-01T00:00:00-03:00') as $when) {
+	$v = chaos_calendar_view($d, $t($when));
+	check($v['next'] !== null && $v['next']['id'] === 'beta3', "on $when the next is the January beta");
+}
+check(chaos_calendar_fmt($byId['beta3']['start'], 'pt-BR') === '29/01/2027 15:00 (UTC-3)', 'beta 3: 29/01/2027 15:00');
+foreach (array('2027-02-22T00:00:00-03:00', '2031-01-01T00:00:00-03:00') as $when) {
 	$v = chaos_calendar_view($d, $t($when));
 	check($v['next'] === null, "open: no next event on $when (a soon event is never next)");
 	check($v['seasons'][0]['state'] === 'soon' && $v['seasons'][0]['soon'] === true && $v['seasons'][0]['known'] === false, "open: Season 1 is soon on $when, never running by itself");

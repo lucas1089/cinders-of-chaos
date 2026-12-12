@@ -14,6 +14,10 @@
 --   server -> client  tree {kind = "waystone", nodes, branches, start, keystoneMax, grid = {tiers, rows}, max}
 --                     state {earned, spent, points, max, alloc, done, refund, reset, orb, totals, msg}
 --                     credit {cells = [names], points}
+-- Switch (O984): waystone_atlas_config.lua `enabled`. Off (the January beta): the opcode answers no tree action, no hello
+-- at login (the client keeps the Waystone tab and the Adventure card hidden), the opener's tree shapes no run, a boss's
+-- death records the new cells quietly (no message, no credit). The `eg_` actions of the endgame atlas still pass.
+--   server -> client  hello {} at login, only while on (the client then shows the Waystone tab and card)
 -- Lua 5.1 / LuaJIT.
 
 if not Chaos then
@@ -54,6 +58,11 @@ WA.tiersConfig = TC
 
 local function log(text)
 	print("[Chaos waystone atlas] " .. text)
+end
+
+-- O984: the switch (waystone_atlas_config.lua enabled; a config without the field counts as on)
+function WA.on()
+	return cfg.enabled ~= false
 end
 
 -- ======================================================================== database
@@ -124,7 +133,7 @@ function WA.beginRun(i, t, mods)
 		local ok, am = pcall(EA.waystoneMods, run.opener)
 		run.am = ok and am or nil
 		WA.extraMods(run, mods)
-	elseif run.opener and cfg.enabled ~= false then
+	elseif run.opener and WA.on() then
 		local ok, st = pcall(WA.get, run.opener)
 		if ok and st then
 			local bi = WC.bandOfMap(TC(), i)
@@ -206,10 +215,12 @@ WA.playersInMap = playersInMap
 
 -- the boss of a waystone map died (waystone_tiers.lua death event): every player inside the map earns the map x tier
 -- cell, and the Rare cell of the tier when the run's waystone was Rare. Only a map opened by a waystone counts.
+-- Off (O984): the cells are saved quietly (no message, no credit, no state) and the count is still returned.
 function WA.onBossDeath(e)
-	if not e or not e.boss or not tonumber(e.run) or cfg.enabled == false then
+	if not e or not e.boss or not tonumber(e.run) then
 		return 0
 	end
+	local on = WA.on()
 	local run = liveRun(e.map)
 	local keys = WC.runCells(cfg, TC(), {map = e.map, tier = e.run, rare = run and run.rare and run.tier == e.run})
 	if #keys == 0 then
@@ -223,6 +234,8 @@ function WA.onBossDeath(e)
 		if #new > 0 then
 			saveRow(guid, st)
 			credited = credited + 1
+		end
+		if #new > 0 and on then
 			local names = {}
 			for _, c in ipairs(new) do
 				names[#names + 1] = WC.cellName(cfg, c)
@@ -323,6 +336,11 @@ function WA.onOpcode(player, buffer)
 		return
 	end
 	local data = type(msg.data) == "table" and msg.data or {}
+	local eg = type(msg.action) == "string" and msg.action:sub(1, 3) == "eg_"
+	-- O984: off, the tree actions are dropped (no answer); the endgame atlas's eg_ actions still pass
+	if not WA.on() and not eg then
+		return
+	end
 	-- O368: below the level nothing answers; opening says when it opens
 	if player:getLevel() < (cfg.minLevel or 1) then
 		if msg.action == "open" then
@@ -344,7 +362,7 @@ function WA.onOpcode(player, buffer)
 			onRefund(player, data)
 		elseif msg.action == "reset" then
 			onReset(player, data)
-		elseif ChaosWaystoneEndgame and ChaosWaystoneEndgame.onAction and type(msg.action) == "string" and msg.action:sub(1, 3) == "eg_" then
+		elseif eg and ChaosWaystoneEndgame and ChaosWaystoneEndgame.onAction then
 			ChaosWaystoneEndgame.onAction(player, msg.action, data) -- O666: the endgame atlas (waystone_endgame.lua)
 		end
 	end)
@@ -371,6 +389,9 @@ if CreatureEvent then
 		WA.online[player:getGuid()] = player:getId()
 		WA.state[player:getGuid()] = nil
 		pcall(WA.get, player:getGuid())
+		if WA.on() and Chaos.send then -- O984: the client shows the Waystone tab and card only after this
+			Chaos.send(player, OPCODE, "hello", {})
+		end
 		return true
 	end
 	login:register()

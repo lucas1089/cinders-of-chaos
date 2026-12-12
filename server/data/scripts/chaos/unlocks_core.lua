@@ -15,6 +15,20 @@ function M.cfg()
 	return M.config
 end
 
+-- O984: an entry whose system is switched off (its `switch` config says enabled = false). Read once a config file.
+M.switches = M.switches or {}
+function M.off(e)
+	local f = e and e.switch
+	if not f then
+		return false
+	end
+	if M.switches[f] == nil then
+		local ok, t = pcall(dofile, "data/scripts/chaos/" .. f)
+		M.switches[f] = ok and type(t) == "table" and t.enabled == false
+	end
+	return M.switches[f]
+end
+
 -- bit i (1-based) of a stored mask (-1 = never stored = nothing set)
 function M.has(mask, i)
 	mask = floor(tonumber(mask) or 0)
@@ -50,7 +64,7 @@ function M.due(mask, level)
 	local out = {}
 	local entries = M.cfg().entries
 	for i, e in ipairs(entries) do
-		if e.level <= (tonumber(level) or 0) and not M.has(mask, i) then
+		if e.level <= (tonumber(level) or 0) and not M.has(mask, i) and not M.off(e) then
 			out[#out + 1] = i
 		end
 	end
@@ -69,7 +83,7 @@ function M.nextLocked(mask, level)
 	local best
 	local entries = M.cfg().entries
 	for i, e in ipairs(entries) do
-		if e.level > (tonumber(level) or 0) and not M.has(mask, i) then
+		if e.level > (tonumber(level) or 0) and not M.has(mask, i) and not M.off(e) then
 			if not best or e.level < entries[best].level then
 				best = i
 			end
@@ -125,7 +139,9 @@ function M.state(unlockedMask, seenMask, level, all)
 	level = tonumber(level) or 0
 	for i, e in ipairs(c.entries) do
 		entries[i] = {key = e.key, level = e.level, menu = e.menu}
-		if not M.has(unlockedMask, i) and e.level <= level then
+		if M.off(e) then -- O984: switched off: listed, never unlocked (the client has no card for it)
+			entries[i].off = true
+		elseif not M.has(unlockedMask, i) and e.level <= level then
 			unlocked[#unlocked + 1] = e.key
 		elseif M.has(unlockedMask, i) then
 			unlocked[#unlocked + 1] = e.key

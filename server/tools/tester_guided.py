@@ -23,7 +23,9 @@ This module is the pure part (standard library only, seeded, unit tested by test
 The engine side (the bot, its walk, its packets) is testers.py: TesterBot.do_guided gives GuidedRun an io (see GuidedRun.run).
 """
 import asyncio
+import os
 import random
+import re
 
 OK, FAIL, SKIP, NOTEST = 'ok', 'fail', 'skip', 'no test yet'
 RESULTS = (OK, FAIL, SKIP, NOTEST)
@@ -284,6 +286,25 @@ OPCODE_STATE = {
 # live run 2026-12-10: the level a window answers from; a bot under it gets a SKIP with the level, not "no answer" ({opcode name: level}; the
 # test holds each to its config)
 OPCODE_LEVEL = {'waystoneAtlas': 1100}   # waystone_atlas_config.lua minLevel: below it nothing answers (O368)
+# O984: windows a config switch turns off ({opcode name: config file in data/scripts/chaos}). While the file says `enabled = false` the
+# server answers nothing on purpose (the January beta keeps one atlas, the Rift Atlas): the row is a SKIP with the switch, not a FAIL
+OPCODE_SWITCH = {'waystoneAtlas': 'waystone_atlas_config.lua', 'emberAtlas': 'emberatlas_config.lua'}
+SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos')
+
+
+def switched_off(opname, root=None):
+    """the config file of an opcode's switch when that file says enabled = false (the first `enabled =` line), else None"""
+    f = OPCODE_SWITCH.get(opname)
+    if not f:
+        return None
+    try:
+        with open(os.path.join(root or SCRIPTS, f), encoding='utf-8') as h:
+            m = re.search(r'^\s*enabled\s*=\s*(true|false)\s*,', h.read(), re.M)
+    except OSError:
+        return None
+    return f if m and m.group(1) == 'false' else None
+
+
 # live run 2026-12-10: what a row does before its requests ({opcode name: step}): 'bag' opens the backpack as container 0 (the peek names an
 # open container), 'hunt' a short hunt first and a fresh `!tester info` (the query names a monster in view: tester_scenarios.py "$monster")
 OPCODE_PREP = {'containerTidy': 'bag', 'monsterbar': 'hunt'}
@@ -319,6 +340,9 @@ def opcode_rows(table):
             out[-1]['acts'] = tuple(a for a in OPCODE_ACTS[name] if a in e['actions'])
         if name in OPCODE_STATE:
             out[-1]['quiet'] = OPCODE_STATE[name]
+        off = switched_off(name)
+        if off:
+            out[-1]['quiet'] = 'switched off (%s enabled = false): the server answers nothing on purpose' % off
         if name in OPCODE_PREP:
             out[-1]['prep'] = OPCODE_PREP[name]
     return out

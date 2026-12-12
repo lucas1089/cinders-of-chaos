@@ -7,6 +7,9 @@
 -- protocol; the grid comes as rows). Each mode keeps its own tree and state; Adventure > Waystone Atlas opens it.
 -- Endgame page (O670, waystoneegview.lua): in Waystone mode the Endgame button shows the points of the first clears of the deep
 -- tiers (server waystone_endgame.lua): eg_open | eg_spend {key} | eg_reset, answer eg_state.
+-- O984 (the January beta has one atlas, the Rift Atlas): the Waystone tab, the Endgame tab and the Adventure > Waystone
+-- Atlas card show only after the server's `hello` on opcode 159 (waystone_atlas_config.lua enabled). Off, a call for the
+-- Waystone or Endgame page opens the Rift Atlas.
 
 local OPCODES = { rift = 210, waystone = 159 }
 local TITLES = { rift = 'Rift Atlas', waystone = 'Waystone Atlas', endgame = 'Waystone Atlas', device = 'Waystone Device' }
@@ -14,6 +17,7 @@ local TITLES = { rift = 'Rift Atlas', waystone = 'Waystone Atlas', endgame = 'Wa
 -- waystones) and 'device' (the waystone device, built by game_waystone into atlasPage('device'))
 local page = 'map'
 local deviceOn = false
+local waystoneOn = false -- O984: the server said hello on 159 (the Waystone Atlas is switched on)
 local pageHooks = {}
 local MAP_PARTS = { 'mapFrame', 'map', 'zoomIn', 'zoomOut', 'centerButton', 'noteBack', 'rewardNote', 'mapHint',
   'pointsPlate',
@@ -398,7 +402,7 @@ local function renderEndgame()
 end
 
 local function setEndgame(on)
-  egView = (on and mode == 'waystone') and true or false
+  egView = (on and mode == 'waystone' and waystoneOn) and true or false
   if egView then
     page = 'endgame'
   elseif page == 'endgame' then
@@ -439,7 +443,9 @@ applyPage = function()
   window.statusLabel:setVisible(page ~= 'device')
   local tabs = window.tabs
   tabs.riftTab:setChecked(onMap and mode == 'rift')
+  tabs.waystoneTab:setVisible(waystoneOn)
   tabs.waystoneTab:setChecked(onMap and mode == 'waystone')
+  tabs.endgameTab:setVisible(waystoneOn)
   tabs.endgameTab:setChecked(page == 'endgame')
   tabs.deviceTab:setVisible(deviceOn)
   tabs.deviceTab:setChecked(page == 'device')
@@ -561,9 +567,17 @@ local function onEndgame(d)
   renderEndgame()
 end
 
+local addWaystoneMenu
+
 local function onMessage(protocol, opcode, msg)
   if type(msg) ~= 'table' or type(msg.data) ~= 'table' then return end
   local m = opcode == OPCODES.waystone and 'waystone' or 'rift'
+  if m == 'waystone' and msg.action == 'hello' then -- O984: the Waystone Atlas is on
+    waystoneOn = true
+    addWaystoneMenu()
+    applyPage()
+    return
+  end
   if m == 'waystone' and msg.action == 'eg_state' then
     onEndgame(msg.data)
     return
@@ -605,6 +619,7 @@ end
 -- show the other atlas in the window: the current one goes to its stash, the other comes back with its map position
 local function switchMode(m)
   if not OPCODES[m] then return end
+  if m == 'waystone' and not waystoneOn then m = 'rift' end -- O984: off, the Rift Atlas
   if window then
     window.rewardNote:setText(rewardText(m))
   end
@@ -661,6 +676,7 @@ function toggleWaystone() toggleMode('waystone') end
 function showRift() showMap('rift') end
 function showWaystone() showMap('waystone') end
 function getMode() return mode end
+function isWaystoneOn() return waystoneOn end
 function getPage() return page end
 
 -- the pages for other modules (the host pattern of the earlier batches): atlasPage('device') is the widget
@@ -691,6 +707,7 @@ function openAtlas(key, quiet)
   elseif key == 'endgame' then
     switchMode('waystone')
     setEndgame(true)
+    if not egView then setPage('map') end -- O984: off, the Rift Atlas
     show()
   elseif key == 'device' then
     deviceOn = true
@@ -749,7 +766,15 @@ local function addMenu()
   if api and api.addEntry and not handlers.menu then
     handlers.menu = pcall(api.addEntry, 'adventure',
       { text = 'Rift Atlas', icon = 'dungeons', modules = { 'game_riftatlas' }, fns = { 'toggle' } })
-    pcall(api.addEntry, 'adventure',
+  end
+end
+
+-- O984: the Waystone Atlas card comes only with the server's hello (switched on)
+addWaystoneMenu = function()
+  local top = modules.client_chaos_topbar
+  local api = top and top.ChaosTopBar
+  if api and api.addEntry and not handlers.waystoneMenu then
+    handlers.waystoneMenu = pcall(api.addEntry, 'adventure',
       { text = 'Waystone Atlas', icon = 'dungeons', modules = { 'game_riftatlas' }, fns = { 'toggleWaystone' } })
   end
 end
