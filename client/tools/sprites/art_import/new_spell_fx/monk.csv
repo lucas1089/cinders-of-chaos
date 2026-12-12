@@ -1,37 +1,37 @@
-id,name,kind,recipe,element,w,h,phases,ms,seed,dx,dy,size,note
-9629,nsf_monk_ember_palm,effect,burst,fire,1,1,8,100,1,0,0,0.9,Ember Palm Strike: a palm of embers on the target; ash flies up
-9630,nsf_monk_dragon_kick,effect,pillar,physical,1,2,8,100,2,0,0,0.7,Rising Dragon Kick: a streak that rises on each tile of the line
-9631,nsf_monk_mist_ring,effect,pulse,physical,1,1,8,100,3,0,0,0.9,Mist Ring: white mist rings on each tile of the growing ring
-9632,nsf_monk_seven_points,effect,burst,physical,1,1,9,100,4,0,0,0.9,Seven Point Strike: points of light drawn on the target
-9633,nsf_monk_ash_petals,effect,burst,fire,1,1,8,100,5,0,0,0.6,Ascending Ash Lotus: ember petals rise on each tile of a pulse
-9634,nsf_monk_ash_lotus,effect,burst,fire,3,3,12,100,6,1,1,0.9,Ascending Ash Lotus: the ash lotus opens round the monk
-9635,nsf_monk_still_mind,effect,pulse,physical,3,3,10,100,7,1,1,0.9,Still Mind: a circle of ink round the monk
-9636,nsf_monk_inner_fire,effect,pillar,fire,1,2,8,100,8,0,0,0.5,Inner Fire: an ember in the chest burns up
-9637,nsf_monk_nerve_points,effect,burst,holy,1,1,8,100,9,0,0,0.7,Nerve Strike: points of light that blink on the target
-9638,nsf_monk_mountain_breath,effect,pulse,earth,1,1,8,100,10,0,0,0.8,Breath of the Mountain: a breath of mist round the monk
-9639,nsf_monk_shadow_jab,effect,burst,death,1,1,7,100,11,0,0,0.8,Shadow Jab: a fist of shadow bursts on the target
-9640,nsf_monk_vanish_kick,effect,slash,physical,2,2,7,100,12,1,0,0.9,Vanishing Kick: the kick from behind on each tile
-9641,nsf_monk_vanish_smoke,effect,burst,physical,1,1,6,100,13,0,0,0.7,Vanishing Kick: a short puff where the monk was
-9642,nsf_monk_meridian_mark,effect,pulse,death,1,1,10,100,14,0,0,0.8,Dark Meridian: dark lines marked on the target
-9643,nsf_monk_meridian_burst,effect,burst,death,1,1,8,100,15,0,0,0.9,Dark Meridian: the mark bursts on the target and next to it
-9644,nsf_monk_eclipse_fist,effect,slash,physical,2,2,6,100,16,1,0,0.9,Eclipse Fists: a fist sweeps each tile of the cone
-9645,nsf_monk_void_rise,effect,pillar,death,1,2,8,100,17,0,0,0.6,Void Palm: the void sways up on the tiles of a pulse
-9646,nsf_monk_void_implode,effect,ring,death,3,3,10,100,18,1,1,0.9,Void Palm: the target implodes and pulls its neighbours
-9647,nsf_monk_shade_circle,effect,pulse,death,3,3,10,100,19,1,1,0.9,Shade Discipline: a dark circle round the monk
-9648,nsf_monk_hollow_orbit,effect,pulse,death,1,1,8,100,20,0,0,0.7,Hollow Momentum: dark chi points turn round the monk
-9649,nsf_monk_pressure_lock,effect,pulse,arcane,1,1,9,100,21,0,0,0.7,Pressure Lock: purple points on the target
-9650,nsf_monk_shadow_breath,effect,pulse,death,1,1,8,100,22,0,0,0.8,Shadow Breath: a dark breath round the monk
-9651,nsf_monk_tempered_palm,effect,burst,physical,1,1,7,100,23,0,0,0.8,Tempered Palm: a palm of steel on the target
-9652,nsf_monk_chi_wave,effect,pulse,earth,1,1,7,100,24,0,0,0.8,Chi Wave: a green wave on each tile; it harms foes and heals friends
-9653,nsf_monk_mountain_stomp,effect,burst,earth,1,1,7,100,25,0,0,0.9,Mountain Stomp: stones jump on each tile round the monk
-9654,nsf_monk_link_physical,effect,burst,physical,1,1,7,100,26,0,0,0.7,Five Element Chain: the physical link
-9655,nsf_monk_link_fire,effect,burst,fire,1,1,7,100,27,0,0,0.7,Five Element Chain: the fire link
-9656,nsf_monk_link_ice,effect,burst,ice,1,1,7,100,28,0,0,0.7,Five Element Chain: the ice link
-9657,nsf_monk_link_energy,effect,burst,energy,1,1,7,100,29,0,0,0.7,Five Element Chain: the energy link
-9658,nsf_monk_link_earth,effect,burst,earth,1,1,7,100,30,0,0,0.7,Five Element Chain: the earth link
-9659,nsf_monk_iron_light,effect,pillar,earth,1,2,8,100,31,0,0,0.6,Gate of the Iron Heaven: light rises on the tiles of a pulse
-9660,nsf_monk_iron_gate,effect,burst,earth,3,3,12,100,32,1,1,1.0,Gate of the Iron Heaven: the gate of light opens round the monk
-9661,nsf_monk_flowing_mantra,effect,pulse,earth,3,3,12,100,33,1,1,0.9,Mantra of Flowing Chi: a mantra written on the floor round the monk
-9662,nsf_monk_iron_skin,effect,pulse,physical,1,1,8,100,34,0,0,0.8,Iron Body: the skin of iron shines
-9663,nsf_monk_iron_seal,effect,burst,physical,1,1,8,100,35,0,0,0.6,Sealing Palm: an iron seal on the target
-9664,nsf_monk_harmony_breath,effect,pillar,earth,1,2,8,100,36,0,0,0.5,Harmony of Breath: green breaths rise from each friend
+id,name,kind,recipe,form,element,w,h,phases,ms,seed,dx,dy,size,note
+9629,nsf_monk_ember_palm,effect,burst,flame,fire,1,1,8,100,1,0,0,0.98,Ember Palm Strike: a palm of embers on the target; ash flies up
+9630,nsf_monk_dragon_kick,effect,pillar,rise,physical,1,2,8,100,2,0,0,0.95,Rising Dragon Kick: a streak that rises on each tile of the line
+9631,nsf_monk_mist_ring,effect,pulse,mist,physical,1,1,8,100,3,0,0,0.98,Mist Ring: white mist rings on each tile of the growing ring
+9632,nsf_monk_seven_points,effect,burst,points,physical,1,1,9,100,4,0,0,0.98,Seven Point Strike: points of light drawn on the target
+9633,nsf_monk_ash_petals,effect,burst,leaves,fire,1,1,8,100,5,0,0,0.93,Ascending Ash Lotus: ember petals rise on each tile of a pulse
+9634,nsf_monk_ash_lotus,effect,burst,leaves,fire,3,3,12,100,6,1,1,0.9,Ascending Ash Lotus: the ash lotus opens round the monk
+9635,nsf_monk_still_mind,effect,pulse,aura,physical,3,3,10,100,7,1,1,0.9,Still Mind: a circle of ink round the monk
+9636,nsf_monk_inner_fire,effect,pillar,column,fire,1,2,8,100,8,0,0,0.92,Inner Fire: an ember in the chest burns up
+9637,nsf_monk_nerve_points,effect,burst,points,holy,1,1,8,100,9,0,0,0.95,Nerve Strike: points of light that blink on the target
+9638,nsf_monk_mountain_breath,effect,pulse,mist,earth,1,1,8,100,10,0,0,0.97,Breath of the Mountain: a breath of mist round the monk
+9639,nsf_monk_shadow_jab,effect,burst,wisps,death,1,1,7,100,11,0,0,0.97,Shadow Jab: a fist of shadow bursts on the target
+9640,nsf_monk_vanish_kick,effect,slash,arc,physical,2,2,7,100,12,1,0,0.9,Vanishing Kick: the kick from behind on each tile
+9641,nsf_monk_vanish_smoke,effect,burst,dust,physical,1,1,7,100,13,0,0,0.95,Vanishing Kick: a short puff where the monk was
+9642,nsf_monk_meridian_mark,effect,pulse,marks,death,1,1,10,100,14,0,0,0.97,Dark Meridian: dark lines marked on the target
+9643,nsf_monk_meridian_burst,effect,burst,wisps,death,1,1,8,100,15,0,0,0.98,Dark Meridian: the mark bursts on the target and next to it
+9644,nsf_monk_eclipse_fist,effect,slash,arc,physical,2,2,7,100,16,1,0,0.9,Eclipse Fists: a fist sweeps each tile of the cone
+9645,nsf_monk_void_rise,effect,pillar,column,death,1,2,8,100,17,0,0,0.93,Void Palm: the void sways up on the tiles of a pulse
+9646,nsf_monk_void_implode,effect,ring,implode,death,3,3,10,100,18,1,1,0.9,Void Palm: the target implodes and pulls its neighbours
+9647,nsf_monk_shade_circle,effect,pulse,aura,death,3,3,10,100,19,1,1,0.9,Shade Discipline: a dark circle round the monk
+9648,nsf_monk_hollow_orbit,effect,pulse,orbit,death,1,1,8,100,20,0,0,0.95,Hollow Momentum: dark chi points turn round the monk
+9649,nsf_monk_pressure_lock,effect,pulse,orbit,arcane,1,1,9,100,21,0,0,0.95,Pressure Lock: purple points on the target
+9650,nsf_monk_shadow_breath,effect,pulse,mist,death,1,1,8,100,22,0,0,0.97,Shadow Breath: a dark breath round the monk
+9651,nsf_monk_tempered_palm,effect,burst,sparks,physical,1,1,7,100,23,0,0,0.97,Tempered Palm: a palm of steel on the target
+9652,nsf_monk_chi_wave,effect,pulse,aura,earth,1,1,7,100,24,0,0,0.97,Chi Wave: a green wave on each tile; it harms foes and heals friends
+9653,nsf_monk_mountain_stomp,effect,burst,crack,earth,1,1,7,100,25,0,0,0.98,Mountain Stomp: stones jump on each tile round the monk
+9654,nsf_monk_link_physical,effect,burst,sparks,physical,1,1,7,100,26,0,0,0.95,Five Element Chain: the physical link
+9655,nsf_monk_link_fire,effect,burst,flame,fire,1,1,7,100,27,0,0,0.95,Five Element Chain: the fire link
+9656,nsf_monk_link_ice,effect,burst,shards,ice,1,1,7,100,28,0,0,0.95,Five Element Chain: the ice link
+9657,nsf_monk_link_energy,effect,burst,bolt,energy,1,1,7,100,29,0,0,0.95,Five Element Chain: the energy link
+9658,nsf_monk_link_earth,effect,burst,crack,earth,1,1,7,100,30,0,0,0.95,Five Element Chain: the earth link
+9659,nsf_monk_iron_light,effect,pillar,column,earth,1,2,8,100,31,0,0,0.93,Gate of the Iron Heaven: light rises on the tiles of a pulse
+9660,nsf_monk_iron_gate,effect,burst,rays,earth,3,3,12,100,32,1,1,1.0,Gate of the Iron Heaven: the gate of light opens round the monk
+9661,nsf_monk_flowing_mantra,effect,pulse,aura,earth,3,3,12,100,33,1,1,0.9,Mantra of Flowing Chi: a mantra written on the floor round the monk
+9662,nsf_monk_iron_skin,effect,pulse,aura,physical,1,1,8,100,34,0,0,0.97,Iron Body: the skin of iron shines
+9663,nsf_monk_iron_seal,effect,burst,points,physical,1,1,8,100,35,0,0,0.93,Sealing Palm: an iron seal on the target
+9664,nsf_monk_harmony_breath,effect,pillar,threads,earth,1,2,8,100,36,0,0,0.92,Harmony of Breath: green breaths rise from each friend

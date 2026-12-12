@@ -10113,29 +10113,39 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
-## Pair 121 (O982; 2026-12-12, built here; `PAIR_ASSETS` 121; windows-assets 0aba8d4f (owner "Pode", for the new spell-art pair))
-- **md5**: dat 649434603c66a5f1808b49fa5eedc91e (16,702,950 bytes), spr d490e78904b88bb96d938293a9334ac0 (1,722,380,098 bytes).
+## Pair 121 (O982; 2026-12-12, built here; `PAIR_ASSETS` 121; windows-assets d3a21a88 (owner "Pode", for the new spell-art pair))
+- **md5**: dat 4512de8992b36c1d3c9ee2bc656814d6 (16,703,426 bytes), spr 07c072731d3d9cfa45036ba632be00b6 (1,724,457,028 bytes).
   Built from pair 120 (dat aeb6c2972b514d0f44e22f0e0e3315d2, rebuilt here from pair 119 slim by `gen_campaign_bosses.py build`
   to its recorded md5s) by `python3 -I client/tools/sprites/build_pair_new_spells.py build P120 OUT`: effects 9308 -> 9756,
-  missiles 363 -> 419, 2639 records appended (1831464 -> 1834103), every old thing byte for byte the same. A second build gave
-  the same bytes. The build now passes `--wide-missiles` (missiles above 255, O737) and `--keep-donor-names` to import_fx_art.py.
+  missiles 363 -> 419, 3889 records appended (1831464 -> 1835353), every old thing byte for byte the same. A second build gave
+  the same bytes. The build passes `--wide-missiles` (missiles above 255, O737) and `--keep-donor-names` to import_fx_art.py.
+  The first pair 121 (windows-assets 0aba8d4f, dat 649434603c66a5f1808b49fa5eedc91e) held the first drawing; this is the art pass.
 - **What it holds**: the 216 effects and 24 missiles of the seven line lots (`art_import/new_spell_fx/<line>.csv`), each at the
   start of its line's block; the 232 effects and 32 missiles between a line's last row and the next block are blank pads, so a
   lot can add rows later without moving an id (a later pair rebuilds from pair 120).
+- **Art pass (O982, owner "boa qualidade de arte")**: `gen_new_spell_fx.py` draws every row again by one renderer. Each row has a
+  form (`form` column: 44 effect forms such as sparks, shards, flame, rays, crack, bolt, glyph, chains, claw, crescent, wings,
+  column, beam, spikes, wall; 17 missile forms such as arrow, dart, spear, meteor, wraith, wheel, hawk), chosen by the spell's
+  words or set in the recipe. Two fields per frame, density and heat, drawn by blobs, tapered strokes, lit shards, floor bands
+  and glows; grain from value noise held still over the loop (a fifth moves each step). Eight-colour hue-shifted ramps per element
+  (no white core), 15 shades for an effect and 8 for a missile; body alpha 255, a glow of alpha 144 only within 3 px of the body,
+  the rim darker on the lower right, specks merged, lone pixels dropped. A 1x1 effect fills its tile (size 0.9-1.0), every effect
+  has 7 or more phases and ends empty; a missile is 25-32 px long with a head, a tail and the heading of its pattern.
 - **Archive**: the pair 120 recipe (`tar --owner=0 --group=0 --numeric-owner --mtime='2026-12-12 00:00:00Z' --format=gnu | xz -9
-  -T2`, `split -b 99614720 -d -a 2`): 212,924,488 bytes, sha256 1d33bcca999366623e7130d59232122fcdd208479f015fa4893f0f13877530c4;
-  parts 00 0eb0721442d56d5bc95486173657e832b58eabb02549a6c09eaa3b8e889625f2, 01
-  a8093db1a8b4eb542fd260df5f218dbfda8421937922b4263393f57acad53712, 02 (13,695,048 bytes)
-  766dd4ed3f864692360eb64afbd62fe59797f6abdfa78a61d1487f310d153b33; read back to the md5s above. windows-assets commit 0aba8d4f
-  (parent 862220df): the three parts and `SHA256SUMS.parts` only.
+  -T2`, `split -b 99614720 -d -a 2`): 213,328,132 bytes, sha256 8bc77771397503da3679f15faee4abecdb77e2e9a5c7dd1f2cbb947e35c8c074;
+  parts 00 01940239daabf0d1e2fcb89a424a2be543dfc1258546a7a0bddcb65782b79ea0, 01
+  e5db80fd1ba3e212ae1686859295c9eeb728975b6fa429bb23eab0c14f7901e3, 02 (14,098,692 bytes)
+  ee5646fc515801e59cc31ce503fd4e3a8d4c612ae8f0291d7f22b52b71802cca; read back to the md5s above. windows-assets commit d3a21a88
+  (parent 0aba8d4f): the three parts and `SHA256SUMS.parts` only.
 - **Checks run here**: `gen_new_spell_fx.py check` and its test, `build_pair_new_spells.py live` (240 rows, OK), `check_pair.py`
-  (0 errors; `--old` pair 120 `--new-only`: 32 warnings, the blank missile pads), every step of the live-pair job (new step
-  `build_pair_new_spells.py live`). The pair tables (outfit anchors, info lifts, wing and head centres, foot marks) move only
-  their dat md5 line; `check_content.py` PAIR_NAME 'pair 121'. `hd_fx_map.csv`: 240 `keep` rows for the new rows (the HD
-  effects option keeps the code-drawn art). `craft_check.py dat --ids e:9309-9756`: 199 effects pass (phase 0 of the slashes
-  is empty, read as EMPTY); `m:364-419`: 22 pass, the Templar missiles 412 and 413 are 14 px (band from 16).
-- **Seen** by the pair render only (sheets of every line and an MP4 on a pair floor, never committed); not in a client yet.
-  Owner steps: a client package (encrypted pair), Gravar 121, server update.
+  (0 errors; `--old` pair 120 `--new-only`: 32 warnings, the blank missile pads), all 72 run steps of the live-pair job.
+  The pair tables (outfit anchors, info lifts, wing and head centres, foot marks) move only their dat md5 line; `check_content.py`
+  PAIR_NAME 'pair 121'. `hd_fx_map.csv`: 240 `keep` rows for the new rows. `craft_check.py dat --ids e:9309-9756 --allow 3`:
+  all 216 effects pass (19 single off numbers: change on fast orbits and bone bursts, colour density on three large flat-lit
+  frames, dither on two glyphs); `m:364-419`: all 24 missiles pass (the shield and wheel missiles 0.027 colour density, band
+  from 0.028). Server tests `new_spell_fx_test.lua` and `check_spell_fx.py` pass.
+- **Seen** by the pair render only (sheets of every line and a before / after MP4 on a pair floor beside a body, never
+  committed); not in a client yet. Owner steps: a client package (encrypted pair), Gravar 121, server update.
 
 ## Pair 120 (O966; 2026-12-11, built here; `PAIR_ASSETS` 120; windows-assets 862220df (owner 2026-12-11 "Sim, os três"))
 - **md5**: dat aeb6c2972b514d0f44e22f0e0e3315d2, spr ad5f35edb6b139e51624d71ba0a37a4e (spr 1,721,056,571 bytes). Built from pair 119

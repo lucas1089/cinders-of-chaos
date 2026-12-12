@@ -262,7 +262,7 @@ PAIR_NEW_SPELLS = 121   # pair 120 plus the effects 9309-9756 and the missiles 3
                     # pair; the line lots fill the blocks, the pair is built once all seven are in. On windows-assets (2026-12-12):
                     # PAIR_ASSETS 121.
 PAIR_ASSETS = 121
-PAIR_ASSETS_DAT_MD5 = '649434603c66a5f1808b49fa5eedc91e'
+PAIR_ASSETS_DAT_MD5 = '4512de8992b36c1d3c9ee2bc656814d6'
 
 
 def parse(text):

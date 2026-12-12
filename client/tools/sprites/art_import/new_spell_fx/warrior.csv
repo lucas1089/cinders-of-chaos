@@ -1,31 +1,31 @@
-id,name,kind,recipe,element,w,h,phases,ms,seed,dx,dy,size,note
-9309,nsf_warrior_ironspark,effect,burst,physical,1,1,8,100,2561,0,0,0.7,Chain Haul: iron sparks where the chain bites
-9310,nsf_warrior_dust,effect,burst,physical,1,1,8,100,2571,0,0,0.6,Shieldwall Charge: low dust on each tile of the charge
-9311,nsf_warrior_stonechip,effect,burst,physical,1,1,8,100,2581,0,0,0.8,Siege Ram: stone chips on each tile of the cone
-9312,nsf_warrior_brand,effect,sigil,physical,1,1,8,100,2591,0,0,0.8,Warbrand Cleave: an iron brand on the floor of each tile of the X
-9313,nsf_warrior_rubble,effect,burst,physical,1,1,8,100,2601,0,0,0.9,Fall of the Iron Keep: rubble and dust on each tile of a ring
-9314,nsf_warrior_banner,effect,pillar,fire,1,1,7,100,2611,0,0,0.6,Banner of the Iron Band: the banner raised; embers rise
-9315,nsf_warrior_forge,effect,burst,fire,1,1,8,100,2621,0,0,0.7,Forge Rhythm: the hammer strikes; sparks fly
-9316,nsf_warrior_sunder,effect,ring,physical,3,3,8,100,2631,1,1,0.9,Sunder Cry: the shout wave; armour flakes
-9317,nsf_warrior_dressing,effect,pulse,earth,1,1,8,100,2641,0,0,0.6,Field Dressing: cloth wraps; a short green glow
-9318,nsf_warrior_anvilring,effect,ring,physical,1,1,7,100,2651,0,0,0.8,Anvil Toss: the ring of dust where the anvil lands
-9319,nsf_warrior_wall,effect,pillar,physical,1,1,7,100,2661,0,0,0.7,Rampart Shove: the shield wall on each tile of the wave
-9320,nsf_warrior_quake,effect,burst,earth,1,1,8,100,2671,0,0,0.9,Quake Stride: cracks and dust on each tile round the Juggernaut
-9321,nsf_warrior_glint,effect,burst,physical,1,1,8,100,2681,0,0,0.6,Colossus Rebound: the steel glint on each monster the shield hits
-9322,nsf_warrior_lightwall,effect,pillar,physical,1,1,9,100,2691,0,0,0.8,Unbreakable Siege: the cracking wall of light on each tile
-9323,nsf_warrior_bulwark,effect,pulse,physical,3,3,10,100,2701,1,1,0.9,Aura of the Wall: the stone square round the Juggernaut
-9324,nsf_warrior_steel,effect,pulse,physical,1,1,8,100,2711,0,0,0.7,Anvilheart: the steel pulse in the chest
-9325,nsf_warrior_roar,effect,ring,fire,3,3,8,100,2721,1,1,0.9,Challenging Roar: the red roar ring
-9326,nsf_warrior_plates,effect,pulse,physical,1,1,8,100,2731,0,0,0.8,Steel Recovery: steel plates close round the Juggernaut
-9327,nsf_warrior_whirl,effect,slash,physical,1,1,6,100,2741,0,0,0.8,Frenzied Whirl: the spin and the arc of blood drops
-9328,nsf_warrior_bloodarc,effect,slash,physical,1,1,6,100,2751,0,0,0.9,Blood Arc: the arc on each tile of the wave
-9329,nsf_warrior_crater,effect,burst,physical,1,1,8,100,2761,0,0,0.9,Ravager Leap: the crater and embers where the Berserker lands
-9330,nsf_warrior_maelstrom,effect,pulse,physical,1,1,8,100,2771,0,0,0.7,Red Maelstrom: the spiral on each tile round the Berserker
-9331,nsf_warrior_rampage,effect,slash,physical,1,1,6,100,2781,0,0,1.0,Last Rampage: a slash on each tile; wider each time
-9332,nsf_warrior_drums,effect,pulse,fire,3,3,10,100,2791,1,1,0.9,War Drums: the sound rings of the drums
-9333,nsf_warrior_oath,effect,pillar,fire,1,1,9,100,2801,0,0,0.6,Blood Oath: the drops rise
-9334,nsf_warrior_howl,effect,ring,death,3,3,8,100,2811,1,1,0.9,Terrifying Howl: the howl ring; the shadows recede
-9335,nsf_warrior_feast,effect,pulse,fire,1,1,8,100,2821,0,0,0.6,Bloodfeast: the drops return to the Berserker
-364,nsf_warrior_chain,missile,orb,physical,1,1,2,100,2562,0,0,0.6,Chain Haul: the spinning chain link
-365,nsf_warrior_anvil,missile,orb,physical,1,1,2,100,2652,0,0,0.9,Anvil Toss: the spinning anvil
-366,nsf_warrior_shield,missile,orb,physical,1,1,2,100,2682,0,0,0.8,Colossus Rebound: the spinning shield
+id,name,kind,recipe,form,element,w,h,phases,ms,seed,dx,dy,size,note
+9309,nsf_warrior_ironspark,effect,burst,sparks,physical,1,1,8,100,2561,0,0,0.95,Chain Haul: iron sparks where the chain bites
+9310,nsf_warrior_dust,effect,burst,dust,physical,1,1,8,100,2571,0,0,0.93,Shieldwall Charge: low dust on each tile of the charge
+9311,nsf_warrior_stonechip,effect,burst,shards,physical,1,1,8,100,2581,0,0,0.97,Siege Ram: stone chips on each tile of the cone
+9312,nsf_warrior_brand,effect,sigil,glyph,physical,1,1,8,100,2591,0,0,0.97,Warbrand Cleave: an iron brand on the floor of each tile of the X
+9313,nsf_warrior_rubble,effect,burst,dust,physical,1,1,8,100,2601,0,0,0.98,Fall of the Iron Keep: rubble and dust on each tile of a ring
+9314,nsf_warrior_banner,effect,pillar,column,fire,1,1,7,100,2611,0,0,0.93,Banner of the Iron Band: the banner raised; embers rise
+9315,nsf_warrior_forge,effect,burst,sparks,fire,1,1,8,100,2621,0,0,0.95,Forge Rhythm: the hammer strikes; sparks fly
+9316,nsf_warrior_sunder,effect,ring,shock,physical,3,3,8,100,2631,1,1,0.9,Sunder Cry: the shout wave; armour flakes
+9317,nsf_warrior_dressing,effect,pulse,aura,earth,1,1,8,100,2641,0,0,0.93,Field Dressing: cloth wraps; a short green glow
+9318,nsf_warrior_anvilring,effect,ring,shock,physical,1,1,7,100,2651,0,0,0.97,Anvil Toss: the ring of dust where the anvil lands
+9319,nsf_warrior_wall,effect,pillar,wall,physical,1,1,7,100,2661,0,0,0.95,Rampart Shove: the shield wall on each tile of the wave
+9320,nsf_warrior_quake,effect,burst,dust,earth,1,1,8,100,2671,0,0,0.98,Quake Stride: cracks and dust on each tile round the Juggernaut
+9321,nsf_warrior_glint,effect,burst,glint,physical,1,1,8,100,2681,0,0,0.93,Colossus Rebound: the steel glint on each monster the shield hits
+9322,nsf_warrior_lightwall,effect,pillar,wall,physical,1,1,9,100,2691,0,0,0.97,Unbreakable Siege: the cracking wall of light on each tile
+9323,nsf_warrior_bulwark,effect,pulse,aura,physical,3,3,10,100,2701,1,1,0.9,Aura of the Wall: the stone square round the Juggernaut
+9324,nsf_warrior_steel,effect,pulse,aura,physical,1,1,8,100,2711,0,0,0.95,Anvilheart: the steel pulse in the chest
+9325,nsf_warrior_roar,effect,ring,flamering,fire,3,3,8,100,2721,1,1,0.9,Challenging Roar: the red roar ring
+9326,nsf_warrior_plates,effect,pulse,marks,physical,1,1,8,100,2731,0,0,0.97,Steel Recovery: steel plates close round the Juggernaut
+9327,nsf_warrior_whirl,effect,slash,whirl,physical,1,1,7,100,2741,0,0,0.97,Frenzied Whirl: the spin and the arc of blood drops
+9328,nsf_warrior_bloodarc,effect,slash,arc,physical,1,1,7,100,2751,0,0,0.98,Blood Arc: the arc on each tile of the wave
+9329,nsf_warrior_crater,effect,burst,crack,physical,1,1,8,100,2761,0,0,0.98,Ravager Leap: the crater and embers where the Berserker lands
+9330,nsf_warrior_maelstrom,effect,pulse,orbit,physical,1,1,8,100,2771,0,0,0.95,Red Maelstrom: the spiral on each tile round the Berserker
+9331,nsf_warrior_rampage,effect,slash,arc,physical,1,1,7,100,2781,0,0,1.0,Last Rampage: a slash on each tile; wider each time
+9332,nsf_warrior_drums,effect,pulse,aura,fire,3,3,10,100,2791,1,1,0.9,War Drums: the sound rings of the drums
+9333,nsf_warrior_oath,effect,pillar,threads,fire,1,1,9,100,2801,0,0,0.93,Blood Oath: the drops rise
+9334,nsf_warrior_howl,effect,ring,shock,death,3,3,8,100,2811,1,1,0.9,Terrifying Howl: the howl ring; the shadows recede
+9335,nsf_warrior_feast,effect,pulse,aura,fire,1,1,8,100,2821,0,0,0.93,Bloodfeast: the drops return to the Berserker
+364,nsf_warrior_chain,missile,orb,chain,physical,1,1,2,100,2562,0,0,0.6,Chain Haul: the spinning chain link
+365,nsf_warrior_anvil,missile,orb,anvil,physical,1,1,2,100,2652,0,0,0.9,Anvil Toss: the spinning anvil
+366,nsf_warrior_shield,missile,orb,shield_shot,physical,1,1,2,100,2682,0,0,0.8,Colossus Rebound: the spinning shield
