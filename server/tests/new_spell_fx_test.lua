@@ -38,6 +38,7 @@ end
 
 -- the door on a synthetic table
 local C = dofile("data/lib/chaos_new_spell_fx.lua")
+C.PACK = false -- the code art first; the purchased art of O993 below
 eq(C.parsePair("x = 1\nchaosClientPair = 121 -- pair\n"), 121, "parsePair")
 eq(C.parsePair("chaosClientPair = 120"), 120, "parsePair first line")
 eq(C.parsePair("nothing"), nil, "parsePair none")
@@ -74,5 +75,67 @@ eq(set[364], 4, "and the engine")
 ChaosWideMissiles.FALLBACK[364] = 7
 C.register()
 eq(ChaosWideMissiles.FALLBACK[364], 7, "a row already there wins")
+
+-- O993: the purchased art of the generated pack table wins over the code art; a heading set by the cast's direction
+ChaosNewSpellPackIds = nil
+dofile("data/lib/chaos_new_spell_pack_ids.lua")
+local W = ChaosNewSpellPackIds
+eq(W.pair, 121, "the pack table is of pair 121")
+local tags = {}
+for line in io.lines("data/spells/spell_fx_elements.csv") do
+	local id, el = line:match("^(%d+),[^,]*,(%a+)$")
+	if id then tags[tonumber(id)] = el end
+end
+local real = {}
+dofile("data/lib/chaos_new_spell_fx_ids.lua")
+for k, v in pairs(ChaosNewSpellFxIds.effects) do real[k] = v end
+local used = {}
+local function packOk(name, e, want)
+	ok(e.id >= 5442 and e.id <= 9267, name .. ": a purchased effect id of pair 82 / 106")
+	ok(tags[e.id] == want or tags[e.id] == "any", name .. ": tagged " .. tostring(tags[e.id]) .. ", the spell is " .. want)
+	ok(not used[e.id], name .. ": effect " .. e.id .. " taken once")
+	used[e.id] = true
+end
+local n = 0
+for name, e in pairs(W.effects) do
+	ok(real[name], name .. ": a name of the code art")
+	packOk(name, e, real[name].el)
+	n = n + 1
+end
+for name, set in pairs(W.heads) do
+	ok(W.effects[name], name .. ": a heading set has its plain alt")
+	for _, d in ipairs({"n", "ne", "e", "se", "s", "sw", "w", "nw"}) do
+		ok(set[d], name .. ": heading " .. d)
+		packOk(name .. "_" .. d, set[d], real[name].el)
+	end
+end
+for name, m in pairs(W.missiles) do
+	ok(m.id >= 256 and m.id <= 363 and m.fb >= 1 and m.fb <= 255, name .. ": a missile of pair 106 with a fallback")
+end
+eq(n, 216, "every effect name of the code art is mapped")
+
+ChaosWideMissiles = {FALLBACK = {}, id = function(id, fb) return id end}
+ChaosNewSpellFxIds = nil
+ChaosNewSpellPackIds = {pair = 121,
+	effects = {nsf_test_burst = {id = 6000, dx = 0, dy = 0, ms = 100, el = "fire", src = "x"},
+		nsf_test_cone = {id = 6001, dx = 0, dy = 0, ms = 100, el = "fire", src = "y"}},
+	heads = {nsf_test_cone = {src = "z", n = {id = 6100, dx = 2, dy = 0}, e = {id = 6102, dx = 5, dy = 2},
+		ne = {id = 6101, dx = 0, dy = 0}, se = {id = 6103, dx = 0, dy = 0}, s = {id = 6104, dx = 0, dy = 0},
+		sw = {id = 6105, dx = 0, dy = 0}, w = {id = 6106, dx = 0, dy = 0}, nw = {id = 6107, dx = 0, dy = 0}}},
+	missiles = {nsf_test_orb = {id = 300, fb = 4, el = "fire", src = "o"}}}
+C.PACK = true
+sent = {}
+ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_burst") and sent[1].id == 6000, "a mapped name sends the purchased effect")
+ok(C.headed("nsf_test_cone") and not C.headed("nsf_test_burst"), "headed")
+ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone", nil, 1) and sent[2].id == 6102 and sent[2].x == 105, "east heading")
+ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone", nil, 7) and sent[3].id == 6101, "north-east heading")
+ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone") and sent[4].id == 6001, "no heading: the plain alt")
+ok(C.shoot(from, {x = 2, y = 2, z = 7}, "nsf_test_orb") and sent[5].shot == 300, "a mapped missile")
+C.ON = false
+ok(not C.at({x = 100, y = 100, z = 7}, "nsf_test_burst") and not C.headed("nsf_test_cone"), "the gate holds the purchased art too")
+C.ON = true
+C.PACK = false
+ChaosNewSpellFxIds = {pair = 121, effects = {nsf_test_burst = {id = 9309, dx = 0, dy = 0, ms = 100, el = "fire"}}, missiles = {}}
+ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_burst") and sent[6].id == 9309, "the switch off: the code art again")
 
 print("new_spell_fx_test: " .. checks .. " checks ok")

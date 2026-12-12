@@ -46731,3 +46731,26 @@ none is in; lot 9 adds the packet, hit, buff bar, debuff icon and aura proofs), 
 `test_spelltour` films them with `CHAOS_SPELLTOUR_MODE=new` and a class key in lower case with no space
 (`bonelord`, `ironsage`): every spell plain, Form I A and B, then awakened; `spells_video.sh` names the film
 `new-CLASS.mp4`.
+
+## New spells in the purchased effect sets (O993) (`tools/map_new_spell_pack_fx.py`, `data/spells/new_spell_pack_fx.csv`, `data/lib/chaos_new_spell_pack_ids.lua`)
+
+Owner 2026-12-12: the new spells use the purchased effect art, not the code drawing of pair 121.
+- **No import, no new pair.** Pair 121 already holds both purchased 32 px sets: effects 5442-8316 (O735) and
+  8458-9267 with missiles 256-363 (O896). Almost none was sent by a spell. Every slot takes one of them.
+- **Table.** `map_new_spell_pack_fx.py` maps each of the 216 effect names and 24 missile names of the door to one
+  purchased effect: role by field and shape (hit, tile, warn, area, aura, buff, debuff, heal, cone, beam, missile),
+  the element tag of `spell_fx_elements.csv` equal or `any`, words of the spell against words of the art, a size by
+  role. Each effect is taken once and never one another spell sends. Cones and beams take a set of 8 headings
+  plus a plain tile for the per-tile bursts. Hand rows go in `data/spells/new_spell_pack_overrides.csv`
+  (name, art, reason; `NAME:alt` sets a cone's or beam's plain tile). `--check` holds the table and ids file current
+  and every rule.
+- **Review (O993 b).** Every pick was rendered and looked at. 116 hand rows replace picks that read as a floor
+  square, a box, a big UI disc, an object or a pin, showed another element, or were too faint. The rule no longer
+  offers the sc3 floors, vents, mines and markers, the m4 sigils and traps or the mv pings. Hand picks are claimed
+  first and the plain alts last, so neither takes a pick of another name.
+- **Door.** `chaos_new_spell_fx.lua` reads the pack ids first (`C.PACK`), the code art after. A wave or line spell
+  with a heading set sends one effect from the caster facing its way (`_attackkit.lua`). The gate stays pair 121.
+  A pack missile above 255 falls back to its one-byte `fb` on an old client (O737).
+- **Counts** by line: Mystic 43, Monk 36, Ranger 36, Necromancer 32, Thief 32, Templar 31, Warrior 30.
+  By set: 98 of O896 (sc3), 142 of O735 (81 mv, 32 m3, 29 m4); the 19 plain alts 8 sc3, 11 O735.
+- Tests: `tests/new_spell_fx_test.lua` (every id in the sets, tags, no id twice, headings, missiles and the door).

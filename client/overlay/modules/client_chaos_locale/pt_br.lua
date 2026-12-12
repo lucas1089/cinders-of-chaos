@@ -8736,6 +8736,9 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Soaked"] = "Encharcado",
   ["Debuff icons under monster bars"] = "Ícones de debuffs sob as barras dos monstros",
   ["Small icons under the health bar of a monster show the burns, poisons, bleeds, slows,\nstuns and other debuffs on it, with a thin line for the time left. Yours are bright,\nthose of other players are dim. Up to six a monster."] = "Ícones pequenos sob a barra de vida de um monstro mostram as queimaduras, venenos, sangramentos,\nlentidões, atordoamentos e outros debuffs nele, com uma linha fina para o tempo restante. Os seus são\nclaros, os de outros jogadores são apagados. Até seis por monstro.",
+  -- base patch 0249 (O994): Options > Graphics "Effects behind characters" (the engine draws the effects under the creatures)
+  ["Effects behind characters"] = "Efeitos atrás dos personagens",
+  ["Spell and hit effects are drawn under the characters and monsters, so an effect\nnever hides who stands there. Effects on empty tiles do not change. Off is the\nold look, with every effect over the characters."] = "Os efeitos de magias e golpes são desenhados por baixo dos personagens e monstros, então um\nefeito nunca esconde quem está ali. Os efeitos em pisos vazios não mudam. Desligado é o\nvisual antigo, com todo efeito por cima dos personagens.",
   -- base patch 0247 (O952): Options > Interface "Window size" (client_chaos_screenfit applies it)
   ["Window size"] = "Tamanho das janelas",
   ["Automatic (share of the screen)"] = "Automático (% da tela)",
