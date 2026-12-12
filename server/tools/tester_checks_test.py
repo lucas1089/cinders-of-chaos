@@ -15614,6 +15614,106 @@ class PvpOptIn(unittest.TestCase):
         io.on_sleep = lambda i: self.fail('no wait without a hold')
         self.assertIn('no free bot', run(TX.check_closed_pvp_optin(io, 'Tester Aaa', 'Warrior', 500)).detail)
 
+    def test_fight_from_the_hunt(self):
+        """O986 c (live run 48933149863): the bot that runs first logged in at its hunt spot, was hit and came to the temple in the engine's
+        60 s fight; its set on was refused ("fight": a state with no waiting change) and the check failed with the run's four lines. The
+        partner's own fight was taken away by the check's TEST ONLY clear, so it passed. Now the check waits until neither bot is in a fight"""
+        TX.OPTIN_HELD.clear()
+        game = self.Game()
+        game.bots['Tester Aaa']['fight'] = 50.0   # hit at the hunt just before the check came to the temple
+        io = self.IO(game)
+        r = run(TX.check_closed_pvp_optin(io, 'Tester Aaa', 'Warrior', 500))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertGreaterEqual(game.t, 50.0, 'the flips waited for the fight to end')
+        # the partner in a fight is waited for too
+        game = self.Game()
+        game.bots['Tester Bbb']['fight'] = 30.0
+        r = run(TX.check_closed_pvp_optin(self.IO(game), 'Tester Aaa', 'Warrior', 500))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        # a fight that does not end: a SKIP that names the bot, no flip asked
+        game = self.Game()
+        game.bots['Tester Aaa']['fight'] = 1e9
+        io = self.IO(game)
+        r = run(TX.check_closed_pvp_optin(io, 'Tester Aaa', 'Warrior', 500))
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertIn('Tester Aaa still in a fight', r.detail)
+        self.assertNotIn(('pvpOptIn', 'set', {'on': True}), io.asked)
+        self.assertEqual(game.resets, 4, 'reset after the SKIP too')
+
+    def test_fight_without_the_wait_is_the_live_failure(self):
+        """O986 c: with no calm wait (OPTIN_CALM_WAIT 0) the same fight gives the live run's failure, and the line names the fight now"""
+        TX.OPTIN_HELD.clear()
+        game = self.Game()
+        game.bots['Tester Aaa']['fight'] = 50.0
+        orig = TX.optin_calm
+
+        async def no_wait(io, asks):
+            return ''
+        TX.optin_calm = no_wait
+        try:
+            r = run(TX.check_closed_pvp_optin(self.IO(game), 'Tester Aaa', 'Warrior', 500))
+        finally:
+            TX.optin_calm = orig
+        self.assertEqual(r.status, TX.FAIL)
+        for part in ('set on: no waiting change of 10 s (p None, left None', 'in a fight True', 'not on 13 s after set on (pending None)',
+                     'one on: the refusal is self_off, not target_off'):
+            self.assertIn(part, r.detail)
+
+    def test_first_bot_kept_for_the_second_direction(self):
+        """O986 c: the bot whose direction ran first stays in its check while the partner, which waited, runs its own direction with it (the
+        live run's Mystic went to its shop and hunt meanwhile); the keep ends when that direction ends, or when the partner takes another bot"""
+        TX.OPTIN_HELD.clear()
+        TX.OPTIN_WAITS.clear()
+        game = self.Game()
+        io = self.IO(game)
+        seen = {'kept': 0}
+
+        def second_bot(i):
+            # the partner waits for this check; once it ends, this bot is kept for the partner's direction for three sleeps
+            if TX.OPTIN_HELD.get('Tester Aaa') == 'Tester Bbb':
+                seen['kept'] += 1
+                if seen['kept'] >= 3:
+                    TX.OPTIN_HELD.pop('Tester Aaa', None)   # the partner's direction is over
+        TX.OPTIN_WAITS['Tester Bbb'] = 'Tester Aaa'
+        io.on_sleep = second_bot
+        r = run(TX.check_closed_pvp_optin(io, 'Tester Aaa', 'Warrior', 500))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(seen['kept'], 3, 'the bot waited in its check while the partner held it')
+        TX.OPTIN_WAITS.clear()
+        self.assertEqual(TX.OPTIN_HELD, {})
+        self.assertEqual(io.released, [('Tester Aaa', 'Tester Bbb')], 'the names freed before the keep: the partner\'s partner() finds it')
+        # the waiting side: it marks its wait and takes the first bot; no wait mark is left after it
+        TX.OPTIN_WAITS.clear()
+        TX.OPTIN_HELD.clear()
+        TX.OPTIN_HELD['Tester Aaa'] = 'Tester Bbb'
+        io = self.IO(self.Game(), partner=None)
+        marks = []
+
+        def first_ends(i):
+            marks.append(TX.OPTIN_WAITS.get('Tester Aaa'))
+            TX.OPTIN_HELD.pop('Tester Aaa', None)
+            TX.OPTIN_HELD['Tester Bbb'] = 'Tester Aaa'   # the first check keeps itself (its finally above)
+            i.partner_name = 'Tester Bbb'
+            i.on_sleep = None
+        io.on_sleep = first_ends
+        r = run(TX.check_closed_pvp_optin(io, 'Tester Aaa', 'Warrior', 500))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(marks, ['Tester Bbb'])
+        self.assertEqual((TX.OPTIN_WAITS, TX.OPTIN_HELD), ({}, {}), 'the keep of the first bot ends with this direction')
+        # the waiter takes another bot: the first bot's keep is dropped at once
+        TX.OPTIN_HELD.clear()
+        TX.OPTIN_HELD['Tester Aaa'] = 'Tester Bbb'
+        io = self.IO(self.Game(), partner=None)
+
+        def other_free(i):
+            TX.OPTIN_HELD.pop('Tester Aaa', None)
+            TX.OPTIN_HELD['Tester Bbb'] = 'Tester Aaa'
+            i.partner_name = None
+            i.on_sleep = None
+        io.on_sleep = other_free
+        self.assertIn('no free bot', run(TX.check_closed_pvp_optin(io, 'Tester Aaa', 'Warrior', 500)).detail)
+        self.assertEqual(TX.OPTIN_HELD, {}, 'no keep left when the waiter found no partner')
+
     def test_probe_rule(self):
         self.assertEqual(TX.optin_probe_problem({'allowed': False, 'why': 'self_off', 'backWhy': 'self_off'}, False, 'self_off', 'self_off'), '')
         self.assertIn('one way only', TX.optin_probe_problem({'allowed': True, 'back': False, 'backWhy': 'self_off'}, True))

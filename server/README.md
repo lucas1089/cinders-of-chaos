@@ -35499,6 +35499,12 @@ instead of open for everyone from level 50, so new players are not hunted in the
   (`Player::addInFightTicks`), and `getCondition(CONDITION_INFIGHT)` without an id asks `CONDITIONID_COMBAT` only: the rule never saw a
   fight, so a player in a fight could turn PvP on and a fight did not cancel a waiting change. The rule and helper v72 read
   `hasCondition(CONDITION_INFIGHT)` (any id); the check also fails when the helper's `fight` leaves the bot out of a fight.
+- **A fight brought from the hunt (O986 c, live run 48933149863).** The bots log in at their hunt spot. The Mystic that ran first was
+  hit there and came to the temple in the engine's 60 s fight; its `set on` came back as `state {e, on}` with no `p` and no `cd`, the
+  server's "fight" refusal, and the check reported a broken switch. The partner passed only because the check's TEST ONLY `clear`
+  had taken its real fight away. The check now waits in the temple until neither bot is in a fight (`OPTIN_CALM_WAIT`, 75 s, else a
+  SKIP naming the bot), and a refused `set on` names `on`, the fight and the cooldown. The first bot is kept in its check while the
+  partner runs the second direction with it (`OPTIN_WAITS`; before, it went to its shop and hunt meanwhile). No server or helper change.
 - **Tests:** `tests/pvp_optin_test.lua` (config, opcode, storages against the README table, the core, `pvp_optin.lua` on a
   mocked engine with `X.guard` and `X.reset`, the spell check with and without the global), `tests/tester_helper_test.lua` (`optin`),
   `tools/tester_checks_test.py` `PvpOptIn`, `tests/nameplate_test.lua`, client `game_pvpswitch/pvpswitchview_test.lua`,

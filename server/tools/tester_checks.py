@@ -8108,6 +8108,10 @@ OPTIN_PAD = 3.0      # seconds past the 10 s wait before the bot reads the flag 
 OPTIN_FIGHT = 4      # seconds of the TEST ONLY in-fight condition that cancels a waiting change
 OPTIN_PAIR_WAIT = 240.0   # O986 b: seconds a bot whose partner() found none waits while another bot's check holds it as the partner
 OPTIN_HELD = {}      # O986 b: bot name -> the bot whose closed_pvp_optin holds it as the partner now (the second direction runs after it)
+OPTIN_WAITS = {}     # O986 c: bot name -> the bot whose check it waits for (it runs its own direction with that bot next)
+OPTIN_CALM_WAIT = 75.0   # O986 c: seconds the check waits in the temple for both bots to be out of a real fight (the engine's in-fight
+#                          condition lasts 60 s after the last hit; the bots log in at their hunt spot and walk to the temple with it)
+OPTIN_CALM_STEP = 3.0
 
 
 def optin_state(r):
@@ -8144,25 +8148,77 @@ async def check_closed_pvp_optin(io, name, cls, level):
     if not s.get('closed'):
         return Result(key, name, cls, SKIP, 'closed test mode is off')
     other = await io.partner()
+    holder = None
     if not other and OPTIN_HELD.get(name):
         # O986 b (live run 2026-12-12): with two bots both run this check at once; the first takes the other as its partner and the second
         # found none. It waits while it is the partner of that check and then runs its own, the other direction (the roles swapped)
+        holder = OPTIN_HELD.get(name)
+        OPTIN_WAITS[name] = holder   # O986 c: the first check keeps itself for this one when it ends (below)
         waited = 0.0
-        while OPTIN_HELD.get(name) and waited < OPTIN_PAIR_WAIT and io.alive():
-            await io.sleep(2.0)
-            waited += 2.0
+        try:
+            while OPTIN_HELD.get(name) and waited < OPTIN_PAIR_WAIT and io.alive():
+                await io.sleep(2.0)
+                waited += 2.0
+        finally:
+            if OPTIN_WAITS.get(name) == holder:
+                OPTIN_WAITS.pop(name, None)
         other = await io.partner()
+    if holder and other != holder and OPTIN_HELD.get(holder) == name:
+        OPTIN_HELD.pop(holder, None)   # O986 c: another bot (or none) became the partner: the first bot's keep for this check ends
     if not other:
         return Result(key, name, cls, SKIP, 'no free bot in game')
     OPTIN_HELD[other] = name
+    keep = False
     try:
         return await optin_pair(io, key, name, cls, other)
     finally:
+        if OPTIN_WAITS.get(other) == name:
+            # O986 c (live run 48933149863): the partner waits to run its own direction with this bot. Before, this bot's checks ended here and it
+            # went off to its shop and its hunt while the partner's direction asked its switch; now it stays held until that direction is over
+            OPTIN_HELD[name] = other
+            keep = True
         if OPTIN_HELD.get(other) == name:
             OPTIN_HELD.pop(other, None)
         free = getattr(io, 'release_partner', None)   # O986 b: both names free again (the second bot's own check takes this one next)
         if free is not None:
             free(name, other)
+        if keep:
+            await optin_kept(io, name, other)
+
+
+async def optin_kept(io, name, other):
+    """O986 c: `name` stays in its check (in the temple, no errand, no hunt) while `other` runs its direction with it as the partner, or until that
+    check gives up (it drops the hold) or OPTIN_PAIR_WAIT plus a check's length passes"""
+    waited, budget = 0.0, OPTIN_PAIR_WAIT + OPTIN_CALM_WAIT + 120.0
+    try:
+        while OPTIN_HELD.get(name) == other and waited < budget and io.alive():
+            await io.sleep(2.0)
+            waited += 2.0
+    finally:
+        if OPTIN_HELD.get(name) == other:
+            OPTIN_HELD.pop(name, None)
+
+
+async def optin_calm(io, asks):
+    """O986 c: '' once no bot of `asks` [(ask, name)] is in a fight (the server's in-fight condition, as pvp_optin.lua reads it), else which
+    bot still is after OPTIN_CALM_WAIT seconds. The live run 48933149863: the Mystic logged in at its hunt spot, was hit, walked to the
+    temple and turned its PvP on 20 s later; the server refused it rightly ("fight": the state came back without a waiting change) and the
+    check read that as a broken switch. The partner's real fight had been taken away by the check's own TEST ONLY `clear`, so only the bot
+    that ran first failed"""
+    waited = 0.0
+    while True:
+        busy = []
+        for ask, who in asks:
+            st = optin_state(await ask('state'))
+            if st.get('inFight'):
+                busy.append(who)
+        if not busy:
+            return ''
+        if waited >= OPTIN_CALM_WAIT or not io.alive():
+            return '%s still in a fight %d s in the temple (the switch rightly refuses a change during a fight)' % (
+                ' and '.join(busy), waited)
+        await io.sleep(OPTIN_CALM_STEP)
+        waited += OPTIN_CALM_STEP
 
 
 async def optin_pair(io, key, name, cls, other):
@@ -8188,6 +8244,10 @@ async def optin_pair(io, key, name, cls, other):
             if optin_state(r).get('place'):
                 return Result(key, name, cls, SKIP, '%s stands in a PvP place (%s): the switch has no say there' % (who, optin_state(r)['place']))
         delay = float(optin_state(s).get('delay') or 10)
+        # 0. O986 c: no flip while either bot is still in the fight it brought from its hunt (the server refuses it: K.request "fight")
+        calm = await optin_calm(io, ((mine, name), (theirs, other)))
+        if calm:
+            return Result(key, name, cls, SKIP, calm)
         # 1. both off: refused both ways, the attacker's own switch named
         why = optin_probe_problem(await mine('probe ' + other), False, 'self_off', 'self_off')
         (bad.append('both off: ' + why) if why else seen.append('both off refused'))
@@ -8198,7 +8258,9 @@ async def optin_pair(io, key, name, cls, other):
         if not d:
             bad.append('no state on opcode 105 after set on')
         elif d.get('p') != 1 or not (delay - 2 <= float(d.get('left') or 0) <= delay):
-            bad.append('set on: no waiting change of %d s (p %s, left %s)' % (delay, d.get('p'), d.get('left')))
+            now = optin_state(await mine('state'))   # O986 c: what the server saw (a refusal names no key on opcode 105)
+            bad.append('set on: no waiting change of %d s (p %s, left %s; on %s, in a fight %s, cooldown %s)' % (
+                delay, d.get('p'), d.get('left'), now.get('on'), now.get('inFight'), now.get('cd')))
         why = optin_probe_problem(await mine('probe ' + other), False, 'self_off')
         if why:
             bad.append('while the change waits: ' + why)
