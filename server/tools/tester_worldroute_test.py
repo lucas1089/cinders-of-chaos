@@ -1,0 +1,99 @@
+#!/usr/bin/env python3
+"""Tests of tester_worldroute.py (O988, server/README.md "Routes of the world walk (O988)"): the A* route over a plain grid round
+a wall, through a closed door, down a hole and up a ladder; no way; the waypoints; items.xml floorchange down read; the load
+refusals (no map: None, the reason logged).
+
+Run: python3 -I server/tools/tester_worldroute_test.py (standard library only)."""
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tester_worldroute as R  # noqa: E402
+
+FAILS = []
+CHECKS = [0]
+
+
+def eq(got, want, what):
+    CHECKS[0] += 1
+    if got != want:
+        FAILS.append('%s: got %r, want %r' % (what, got, want))
+
+
+def ok(cond, what):
+    eq(bool(cond), True, what)
+
+
+def steps_ok(path, router):
+    """each step one tile on a floor (walkable or a door) or a floor change the router knows"""
+    for a, b in zip(path, path[1:]):
+        if a[2] == b[2]:
+            if R.cheb(a, b) != 1 or not (router.walkable(b) or b in router.doors):
+                return False
+        elif b not in router.jumps.get(a, ()):
+            return False
+    return True
+
+
+# a field 0..30 x 0..10 cut by a wall at x 15 with one gap at y 10
+walk = {(x, y, 7) for x in range(31) for y in range(11) if x != 15 or y == 10}
+r = R.Router.from_grid(walk)
+p = r.route((1, 1, 7), (29, 1, 7))
+ok(p is not None and p[0] == (1, 1, 7), 'a route round the wall')
+ok(steps_ok(p, r), 'every step of it is one walkable tile')
+ok((15, 10, 7) in p, 'it goes through the gap')
+ok(R.cheb(p[-1], (29, 1, 7)) <= 1, 'it ends within one tile of the goal')
+ok(R.cheb(r.route((1, 1, 7), (29, 1, 7), near=0)[-1], (29, 1, 7)) <= 1, 'near 0 counts as one (a goal is often a counter)')
+# no gap: no way
+walk2 = {(x, y, 7) for x in range(31) for y in range(11) if x != 15}
+eq(R.Router.from_grid(walk2).route((1, 1, 7), (29, 1, 7)), None, 'a wall with no gap: no way')
+# the same wall with a closed door
+doors = {(15, 5, 7): (1213, 1)}
+r3 = R.Router.from_grid(walk2, (), doors)
+p3 = r3.route((1, 1, 7), (29, 1, 7))
+ok(p3 is not None and (15, 5, 7) in p3, 'a closed door joins the two sides')
+eq(r3.door((15, 5, 7)), (1213, 1), 'the door is known by its tile')
+wp = R.waypoints(p3, leg=10, doors=doors)
+k = wp.index((15, 5, 7))
+ok(k > 0 and R.cheb(wp[k - 1], (15, 5, 7)) == 1, 'the waypoint before the door is beside it')
+eq(wp[-1], p3[-1], 'the last waypoint is the end of the route')
+ok(all(R.cheb(a, b) <= 10 for a, b in zip([p3[0]] + wp, wp) if a[2] == b[2]), 'waypoints at most LEG apart')
+# floors: a hole at (5, 5, 7) down to floor 8, a ladder at (20, 5, 8) up to floor 7 beyond a wall
+up = {(x, y, 7) for x in range(31) for y in range(11) if x != 15}
+cave = {(x, y, 8) for x in range(3, 23) for y in range(3, 8)}
+changes = [((5, 5, 7), 'down'), ((20, 5, 8), 'up')]
+walk4 = (up | cave) - {(5, 5, 7), (20, 5, 8)}
+r4 = R.Router.from_grid(walk4, changes)
+p4 = r4.route((1, 1, 7), (25, 1, 7))
+ok(p4 is not None and any(q[2] == 8 for q in p4), 'down the hole, through the cave, up the ladder')
+ok(steps_ok(p4, r4), 'every floor change of it is a known jump')
+wp4 = R.waypoints(p4)
+ch = [i for i in range(1, len(p4)) if p4[i][2] != p4[i - 1][2]]
+eq(len(ch), 2, 'two floor changes')
+for i in ch:
+    ok(p4[i - 1] in wp4 and p4[i] in wp4, 'the tiles on both sides of a floor change are waypoints')
+ok(r4.route((1, 1, 7), (25, 1, 8)) is None, 'a goal on a floor with no tile there: no way')
+eq(R.waypoints([]), [], 'no path: no waypoints')
+eq(R.waypoints([(1, 1, 7)]), [(1, 1, 7)], 'one tile: itself')
+# a start on a floor change (the bot just took it) uses the tiles round it
+eq(r4.route((5, 5, 7), (2, 5, 7))[0] != (5, 5, 7), True, 'a start on no walkable tile begins beside it')
+
+# items.xml floorchange down
+tmp = tempfile.mkdtemp()
+xml = os.path.join(tmp, 'items.xml')
+with open(xml, 'w', encoding='latin-1') as f:
+    f.write('<items>\n<item id="100" name="stone"/>\n<item id="8972" name="large hole">\n'
+            '\t<attribute key="floorchange" value="down"/>\n</item>\n<item fromid="200" toid="202" name="rift">\n'
+            '\t<attribute key="floorchange" value="down"/>\n</item>\n<item id="300" name="stairs">\n'
+            '\t<attribute key="floorchange" value="north"/>\n</item>\n</items>\n')
+eq(R.xml_floor_down(xml), {8972, 200, 201, 202}, 'the down ids of items.xml (a range too, not north)')
+logged = []
+eq(R.Router.load(tmp, 'nowhere', log=logged.append), None, 'no map: no router')
+ok(logged and 'no map routes' in logged[0], 'the reason goes to the log (%s)' % logged)
+
+if FAILS:
+    print('\n'.join(FAILS))
+    print('tester_worldroute_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))
+    sys.exit(1)
+print('tester_worldroute_test: %d checks, 0 failures' % CHECKS[0])

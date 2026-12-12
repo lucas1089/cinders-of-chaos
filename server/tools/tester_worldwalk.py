@@ -13,13 +13,14 @@ plan and the rules; testers.py --worldwalk runs it on bots in game (helper v68 `
     the Descent, the Pass: the floors from the gate of the act before to the first zone after)
   * assign(regions, bots): the regions shared out among the bots, the heaviest first onto the bot with the least to walk
   * walk_region(io, bot, region, state): one bot walks its region on foot; the only teleports are the TEST ONLY step to the region's start
-    and, after a target it could not reach, the step to that target, so the walk after it is still tested (each counted)
+    and, after a target it could not reach, the step to that target, so the walk after it is still tested (each counted;
+    never into a boss room: O988 goes back to the zone's start instead)
   * verdict(state, server_errors): PASS / FAIL / INCOMPLETE by the rules below; report_lines(state, ...) the report section
 
 Rules (a target's result):
   ok     reached on foot (the hole and the ladder took the bot to the next floor, the portal put it within LAND of its destination, the NPC
          answered hi, the sealed gate sent it back and the open gate let it through)
-  fail   not reached after RETRIES walks (a stuck spot or the way gave out), a floor change that left the bot on its floor, a portal that
+  fail   not reached after RETRIES walks (a stuck spot or the way gave out; NO_WAY: the map has no way there, a world fault), a floor change that left the bot on its floor, a portal that
          did not move it or put it elsewhere, an NPC that stood there and did not answer, a sealed gate that let it through, an open gate
          that sent it back, the bot standing on no ground
   skip   not a fault of the map: the bot died or left the game twice in the target, the NPC of a system that is off (the Guia das Sendas),
@@ -27,8 +28,21 @@ Rules (a target's result):
 Verdict: FAIL when a target failed or the server console has a Lua error; INCOMPLETE when no target failed but some were not reached;
 PASS when every planned target is ok or a named skip and the console is clean.
 
-Standard library only.
+Routes (O988): the live run 48904183289 failed 104 of 143 targets with "no path" in seconds: the plain legs of `path toward` run
+on the straight line to the goal and stop at the first wall, river or zone edge. With ROUTES['router'] set (testers.py loads
+tester_worldroute.Router from the installed map, numpy) every walk first plans its way on the map (A* over the walkable tiles and
+the floor changes) and walks it through waypoints LEG tiles apart; a goal the map itself has no way to is said so ("no way on the
+map"), a world fault, not the bot's. The plain legs stay the fallback. An NPC is walked to beside it (the nearest NPC answers a
+greeting: chaos_npc_focus.lua), a boss room only to its edge (NEAR_BOSS) and never by the TEST ONLY step (the act boss killed a
+bot of that run), and after it the bot goes back to the zone's start.
+
+Rounds (O988): the regions of every bot through, the run goes on until its minutes are over: each bot walks the whole world
+again (round 2, 3, ...: the regions of all bots, from its own index on), every target on foot; a target ok in round 1 that fails
+later and one that failed and is reached later are counted apart (`again`), the round 1 rows stay the verdict's.
+
+Standard library only (the router's map reading needs numpy; without it the plain legs).
 """
+import asyncio
 import json
 import os
 import re
@@ -36,21 +50,30 @@ import re
 import tester_checks as TX
 import tester_explore as TE
 import tester_journey as TJ
+import tester_worldroute as TWR
 
 # ------------------------------------------------------------------------------------------------ numbers
 BOTS = 4               # the bots of a world walk unless --count N is given
 RETRIES = 2            # walks of one target before it fails (a creature in the way, a leg the engine gave up)
 WALKS = 4              # walk_watch calls in one walk while each gets nearer (each is LEG_ROUNDS legs, WALK_BUDGET seconds)
 NEAR = 1               # tiles from a plain target that count as there
-NEAR_NPC = 3           # tiles from an NPC's spot (it wanders a little; the NPC library hears within 3)
-NEAR_BOSS = 6          # tiles from a boss spot: the room is reached, the fight is not this test's
+NEAR_NPC = 1           # tiles from an NPC's spot: beside it, so it is the nearest NPC and answers (chaos_npc_focus.lua)
+TALK_NPC = 3           # ... or, when no way leads beside it (a counter), within the NPC library's talk radius
+NEAR_BOSS = 9          # tiles from a boss spot: the edge of its room is reached, the fight is not this test's (O988: no closer)
+WP_NEAR = 1            # tiles from a waypoint of a route that count as there
+REPLANS = 2            # routes planned in one walk (the second from where the first ended)
 LAND = 2               # tiles from a portal's destination that count as its landing
 FINISH = 18             # tiles from the goal on its floor where the last tiles go by `path pos` (the helper's TOWARD.near is 16)
 SETTLE = 2.5           # seconds after a step onto a hole, a portal or a gate
 ANSWER = 8.0           # seconds to wait for the helper
 DEATHS = 2             # deaths or logouts in one target before it is a skip
 MAX_TARGETS = 4000     # a world with more targets is cut (said in the plan)
+AGAIN_KEEP = 400       # rows of the later rounds kept for the report
+NO_WAY = 'no way on the map'   # the router found no way: the map's fault, not the bot's
+SHORT_ROUND = 120.0    # seconds: a later round faster than this rests REST seconds after it (every target failing at once)
+REST = 30.0
 OPTIONAL_NPC = {'wandering_paths': 'the Wandering Paths ship off (live_switches.py switches them on)'}
+ROUTES = {'router': None}   # the map router of the run (tester_worldroute.Router), set by testers.py; None: the plain legs
 KINDS = ('temple', 'npc', 'portal', 'zone', 'boss', 'hole', 'cave', 'ladder', 'gate', 'stairs')
 
 
@@ -154,6 +177,15 @@ def plan(world):
     man = (world or {}).get('manifest') or {}
     regions = []
     gen_npcs = [n for n in man.get('npcs') or [] if isinstance(n, dict) and pos(n.get('at')) and n.get('name')]
+    # O988: a portal room portal of a zone has no engine destination: campaign.lua picks the copy on the step (the party's, else the
+    # least full), so the landing is the start of any copy of that zone, not only the one the data names
+    lands_of = {}
+    for z in camp.get('zones') or []:
+        if isinstance(z, dict):
+            starts = [list(pos(c['start'])) for c in z.get('copies') or [] if isinstance(c, dict) and pos(c.get('start'))]
+            for c in z.get('copies') or []:
+                if isinstance(c, dict) and c.get('area') and starts:
+                    lands_of[c['area']] = starts
     for c in camp.get('cities') or []:
         if not isinstance(c, dict) or not pos(c.get('temple')):
             continue
@@ -170,8 +202,9 @@ def plan(world):
                                  optional=OPTIONAL_NPC.get(n.get('kind'))))
         for p in c.get('tp_portals') or []:
             if isinstance(p, dict) and pos(p.get('at')) and pos(p.get('to')):
+                lands = lands_of.get(p.get('target')) if p.get('kind', 'zone') == 'zone' else None
                 ts.append(target('%s:portal:%s' % (rid, p.get('target')), 'portal', rid, pos(p['at']), 'portal to %s' % p.get('target'),
-                                 to=list(pos(p['to'])), back=list(temple)))
+                                 to=list(pos(p['to'])), back=list(temple), lands=lands or [list(pos(p['to']))]))
         regions.append({'id': rid, 'kind': 'city', 'name': c.get('name', c['id']), 'start': temple, 'targets': ts})
     zones = {z['id']: z for z in camp.get('zones') or [] if isinstance(z, dict) and z.get('id')}
     links = _links_of(man)
@@ -206,7 +239,8 @@ def plan(world):
                                      ladder=list(ld)))
             b = z.get('boss') if isinstance(z.get('boss'), dict) else None
             if b and pos(b.get('at')):
-                ts.append(target('%s:boss:%s' % (rid, z['id']), 'boss', rid, pos(b['at']), 'boss room of %s' % z.get('name', z['id'])))
+                ts.append(target('%s:boss:%s' % (rid, z['id']), 'boss', rid, pos(b['at']), 'boss room of %s' % z.get('name', z['id']),
+                                 back=list(pos(z['start']))))
         for g in gates:
             if g.get('from_act') == act['id'] and pos(g.get('from')) and pos(g.get('to')):
                 ts.append(target('%s:gate:%s' % (rid, g.get('id')), 'gate', rid, pos(g['at']), 'gate %s' % g.get('id'),
@@ -266,9 +300,23 @@ def new_state(regions, split):
             'done': {}, 'gone': {}}
 
 
-def row(state, t, result, reason='', bot='', secs=0.0, tries=1):
+def row(state, t, result, reason='', bot='', secs=0.0, tries=1, again=0):
+    """a target's result. Round 1 (again 0) is the verdict's row; a later round (again N) is kept apart in state['again'] (the last
+    AGAIN_KEEP rows) and counted, with the targets whose result changed from round 1 in state['changed']"""
     d = {'key': t['key'], 'kind': t['kind'], 'region': t['region'], 'name': t.get('n'), 'at': [t['x'], t['y'], t['z']], 'result': result,
          'reason': str(reason)[:160], 'bot': bot, 'secs': int(secs), 'tries': tries}
+    if again:
+        d['round'] = again
+        ag = state.setdefault('again', [])
+        ag.append(d)
+        del ag[:-AGAIN_KEEP]
+        c = state.setdefault('again_counts', {'ok': 0, 'fail': 0, 'skip': 0})
+        c[result] = c.get(result, 0) + 1
+        first = state['done'].get(t['key'])
+        if first in ('ok', 'fail') and result in ('ok', 'fail') and first != result:
+            ch = state.setdefault('changed', {})
+            ch[t['key']] = dict(d, first=first)
+        return d
     state['rows'].append(d)
     state['done'][t['key']] = result
     return d
@@ -314,9 +362,85 @@ async def finish(io, goal, near):
     return 'far'
 
 
+def route_stats(state):
+    return state.setdefault('routes', {'planned': 0, 'none': 0, 'walked': 0, 'doors': 0, 'replans': 0, 'plain': 0, 'misread': 0})
+
+
+async def plan_route(router, here, goal, near):
+    """router.route in a worker thread (a long way over a continent takes a few seconds; the other bots walk on meanwhile)"""
+    loop = asyncio.get_event_loop()
+    return await loop.run_in_executor(None, router.route, here, goal, near)
+
+
+async def walk_route(io, ex, state, t, near):
+    """O988: the walk by the map's route (ROUTES['router']): planned from where the bot stands, walked waypoint by waypoint by
+    tester_explore.walk_watch, a closed door on the way opened by use; up to REPLANS plans. -> 'foot', NO_WAY (no route on the map),
+    why not, or None without a router"""
+    router = ROUTES.get('router')
+    if router is None:
+        return None
+    rs = route_stats(state)
+    goal = (t['x'], t['y'], t['z'])
+    how = 'far'
+    for k in range(REPLANS):
+        here = await where(io)
+        if here is None:
+            return 'no answer'
+        if here[2] == goal[2] and cheb(here, goal) <= max(near, 1):
+            return 'foot'
+        path = await plan_route(router, here, goal, near)
+        rs['planned'] += 1
+        if k:
+            rs['replans'] += 1
+        if path is None:
+            rs['none'] += 1
+            return NO_WAY
+        rs['walked'] += 1
+        how = 'foot'
+        for wp in TWR.waypoints(path, doors=router.doors):
+            if not io.alive():
+                return 'gone'
+            door = router.door(wp)
+            if door is not None:
+                rs['doors'] += 1
+                await io.use_at(wp, door[0], door[1], 0.8)
+            how = await TE.walk_watch(io, ex, state['explore'], dict(t, kind='spot', x=wp[0], y=wp[1], z=wp[2]),
+                                      0 if door is not None else WP_NEAR)
+            if how != 'foot':
+                at = await where(io)
+                if at is not None and at[2] == wp[2] and cheb(at, wp) <= WP_NEAR:
+                    how = 'foot'
+                    continue
+                break
+        if how == 'foot':
+            here = await where(io)
+            if here is not None and here[2] == goal[2] and cheb(here, goal) <= max(near, 1):
+                return 'foot'
+            if here is not None and here[2] == goal[2] and cheb(here, goal) <= FINISH:
+                return await finish(io, goal, near)
+            how = 'far'
+    return how
+
+
 async def walk_to(io, ex, state, t, near):
-    """the walk on foot to `t` in up to WALKS calls of tester_explore.walk_watch while each gets nearer, the last tiles by `path pos`;
-    -> 'foot' or why not"""
+    """the walk on foot to `t`: by the map's route when the run has one (walk_route), else (or when the route was walked and gave
+    out) in up to WALKS calls of tester_explore.walk_watch while each gets nearer, the last tiles by `path pos`; -> 'foot' or why not"""
+    routed = await walk_route(io, ex, state, t, near)
+    if routed == 'foot' or routed == 'gone':
+        return routed
+    if routed is not None:
+        route_stats(state)['plain'] += 1
+    how = await walk_plain(io, ex, state, t, near)
+    if routed == NO_WAY:
+        if how == 'foot':   # the plain legs found a way the router did not: the router misread a tile (the report counts it)
+            route_stats(state)['misread'] += 1
+            return how
+        return NO_WAY
+    return how
+
+
+async def walk_plain(io, ex, state, t, near):
+    """the plain legs: up to WALKS calls of tester_explore.walk_watch while each gets nearer, the last tiles by `path pos`"""
     best, how = None, 'far'
     goal = (t['x'], t['y'], t['z'])
     for _ in range(WALKS):
@@ -373,12 +497,14 @@ async def judge(io, ex, state, t):
             return 'fail', 'no step onto the portal from where the walk ended'
         after = await where(io)
         dest = tuple(t['to'])
-        ok = after is not None and after[2] == dest[2] and cheb(after, dest) <= LAND
+        lands = [tuple(q) for q in t.get('lands') or [t['to']]]
+        ok = after is not None and any(after[2] == q[2] and cheb(after, q) <= LAND for q in lands)
         if not ok:
             TE.add_finding(state['explore'], 'a portal did not lead to its destination', (t['x'], t['y'], t['z']),
                            '%s: landed %s' % (t['n'], after), ex.name)
         await go(io, state, t['back'], 'world walk: back to the portal room after a portal')
-        return ('ok', '') if ok else ('fail', 'landed at %s, not within %d of %s' % (after, LAND, list(dest)))
+        return ('ok', '') if ok else ('fail', 'landed at %s, not within %d of %s%s' % (
+            after, LAND, list(dest), ' or the start of another copy of its zone' if len(lands) > 1 else ''))
     if k == 'gate':
         return await judge_gate(io, ex, state, t)
     if k in ('zone', 'temple', 'boss'):
@@ -428,9 +554,9 @@ def near_of(t):
     return {'npc': NEAR_NPC, 'boss': NEAR_BOSS, 'gate': 1}.get(t['kind'], NEAR)
 
 
-async def run_target(io, ex, state, t):
+async def run_target(io, ex, state, t, again=0):
     """one target: the walk on foot (up to RETRIES walks), then its own judgement; -> the row, or {'gone': True} when the bot left the
-    game (the target is tried again after the next login; DEATHS of them make it a skip)"""
+    game (the target is tried again after the next login; DEATHS of them make it a skip). `again`: the round of a later walk (row)"""
     t0 = io.now()
     tries, how = 0, 'far'
     if t['kind'] == 'gate':
@@ -440,47 +566,82 @@ async def run_target(io, ex, state, t):
         walk_t = dict(t, kind='spot')
     if hasattr(io, 'plan'):
         io.plan(walk_t, None)
+    gone = state['gone'] if not again else state.setdefault('gone_again', {})
     while tries < RETRIES:
         if not io.alive():
-            n = state['gone'][t['key']] = state['gone'].get(t['key'], 0) + 1
+            n = gone[t['key']] = gone.get(t['key'], 0) + 1
             state['deaths'] += 1
             if n >= DEATHS:
-                return row(state, t, 'skip', 'the bot died or left the game %d times in this target' % n, ex.name, io.now() - t0, tries)
+                return row(state, t, 'skip', 'the bot died or left the game %d times in this target' % n, ex.name, io.now() - t0, tries,
+                           again)
             return {'gone': True}
         tries += 1
         how = await walk_to(io, ex, state, walk_t, near_of(t))
-        if how == 'foot':
+        if how in ('foot', NO_WAY):
             break
+    if how != 'foot' and t['kind'] == 'npc' and io.alive():
+        # O988: a counter between: no way beside the NPC, within the talk radius it is still greeted
+        here = await where(io)
+        if here is not None and here[2] == t['z'] and cheb(here, (t['x'], t['y'], t['z'])) <= TALK_NPC:
+            how = 'foot'
+        else:
+            how = await walk_to(io, ex, state, walk_t, TALK_NPC)
     if how != 'foot':
         if t.get('optional'):
-            return row(state, t, 'skip', '%s (not reached: %s)' % (t['optional'], how), ex.name, io.now() - t0, tries)
-        TE.add_finding(state['explore'], 'a place of the world not reached on foot', (t['x'], t['y'], t['z']),
-                       '%s (%s)' % (t['n'], how), ex.name)
-        r = row(state, t, 'fail', 'not reached on foot after %d walks: %s' % (tries, how), ex.name, io.now() - t0, tries)
-        await go(io, state, (t['x'], t['y'], t['z']), 'world walk: to a target the walk did not reach')
+            return row(state, t, 'skip', '%s (not reached: %s)' % (t['optional'], how), ex.name, io.now() - t0, tries, again)
+        if not again:
+            TE.add_finding(state['explore'], 'a place of the world not reached on foot', (t['x'], t['y'], t['z']),
+                           '%s (%s)' % (t['n'], how), ex.name)
+        why = ('the map has no way on foot there from where the bot stood (a world fault)' if how == NO_WAY
+               else 'not reached on foot after %d walks: %s' % (tries, how))
+        r = row(state, t, 'fail', why, ex.name, io.now() - t0, tries, again)
+        if t['kind'] == 'boss':   # O988: never the TEST ONLY step into a boss room (the act boss killed a bot of run 48904183289)
+            if t.get('back'):
+                await go(io, state, t['back'], 'world walk: back to the zone start after a boss room')
+        else:
+            await go(io, state, (t['x'], t['y'], t['z']), 'world walk: to a target the walk did not reach')
         return r
     result, reason = await judge(io, ex, state, t)
     if result == 'fail' and t.get('optional'):
         result, reason = 'skip', '%s (%s)' % (t['optional'], reason)
-    return row(state, t, result, reason, ex.name, io.now() - t0, tries)
+    r = row(state, t, result, reason, ex.name, io.now() - t0, tries, again)
+    if t['kind'] == 'boss' and t.get('back'):   # the edge of the room reached: away before the boss sees the bot
+        await go(io, state, t['back'], 'world walk: back to the zone start after a boss room')
+    return r
 
 
-async def walk_region(io, ex, state, region, resume=None):
-    """the bot walks every target of `region` it has not done; -> True when through (False: the bot left the game, the next login goes on)"""
-    todo = [t for t in region['targets'] if t['key'] not in state['done']]
+async def walk_region(io, ex, state, region, again=0, keys=None):
+    """the bot walks every target of `region` it has not done; -> True when through (False: the bot left the game, the next login goes on).
+    A later round (`again` N, O988) walks every target again; `keys` holds the targets done in that round (kept by the caller)"""
+    keys = keys if keys is not None else set()
+    book = keys if again else state['done']
+    todo = [t for t in region['targets'] if t['key'] not in book]
     if not todo:
         return True
     here = await where(io)
-    done = [t for t in region['targets'] if t['key'] in state['done']]
+    done = [t for t in region['targets'] if t['key'] in book]
     # the region's start, or after a new login the last target done in it (the walk from there on is still on foot)
     start = (done[-1]['x'], done[-1]['y'], done[-1]['z']) if done else tuple(region['start'])
+    if done and done[-1]['kind'] == 'boss' and done[-1].get('back'):
+        start = tuple(done[-1]['back'])
     if here is None or here[2] != start[2] or cheb(here, start) > 3:
         await go(io, state, start, 'world walk: to the start of %s' % region['id'])
     for t in todo:
-        r = await run_target(io, ex, state, t)
+        r = await run_target(io, ex, state, t, again)
         if r.get('gone'):
             return False
+        if again:
+            keys.add(t['key'])
     return True
+
+
+def round_order(region_ids, index):
+    """the regions of a later round: every region of the world, from the bot's own index on (the bots spread over the world)"""
+    ids = list(region_ids)
+    if not ids:
+        return []
+    k = index % len(ids)
+    return ids[k:] + ids[:k]
 
 
 def not_reached(state, regions):
@@ -538,6 +699,22 @@ def report_lines(state, server_errors=0):
     for k in KINDS:
         if k in by:
             out.append('  %-7s ok %d, fail %d, skip %d' % (k, by[k]['ok'], by[k]['fail'], by[k]['skip']))
+    rs = state.get('routes')
+    if rs:
+        out.append('routes (O988): %d planned, %d walked, %d with no way on the map, %d replans, %d doors opened, %d walks on the '
+                   'plain legs after a route, %d reached by the plain legs where the map had no way (router misread)' % (
+                       rs['planned'], rs['walked'], rs['none'], rs['replans'], rs['doors'], rs['plain'], rs['misread']))
+    else:
+        out.append('routes (O988): none (no map router: the plain legs of `path toward`)')
+    rounds = state.get('rounds') or {}
+    ac = state.get('again_counts') or {}
+    if rounds or ac:
+        out.append('later rounds (O988): %s; targets walked again: ok %d, fail %d, skip %d; %d changed from round 1' % (
+            ', '.join('%s %d' % (b, n) for b, n in sorted(rounds.items())) or 'none',
+            ac.get('ok', 0), ac.get('fail', 0), ac.get('skip', 0), len(state.get('changed') or {})))
+        for d in list((state.get('changed') or {}).values())[:30]:
+            out.append('  CHANGED %s %s at %s: round 1 %s, round %d %s (%s)' % (
+                d['kind'], d['name'], ','.join(str(c) for c in d['at']), d['first'], d['round'], d['result'], d['reason'] or 'ok'))
     for r in [r for r in state.get('rows') or [] if r['result'] == 'fail'][:60]:
         out.append('  FAIL %s %s at %s (%s): %s' % (r['kind'], r['name'], ','.join(str(c) for c in r['at']), r['bot'], r['reason']))
     for b, rs in sorted((state.get('split') or {}).items()):

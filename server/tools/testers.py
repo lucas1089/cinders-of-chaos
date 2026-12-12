@@ -152,6 +152,7 @@ import tester_closed as TCL  # noqa: E402  (closed test mode, O582)
 import tester_journey as TJ  # noqa: E402  (the levelling journey on foot, O654)
 import tester_guided as TGD  # noqa: E402  (the guided run: 4 bots walk a fixed checklist of every system, O820)
 import tester_worldwalk as TWW  # noqa: E402  (O985: the whole-world walk of the campaign map)
+import tester_worldroute as TWR  # noqa: E402  (O988: its routes over the installed map)
 import tester_weapons as TW  # noqa: E402  (what a weapon is worth to a class's spells, O665)
 import bot_live as BL  # noqa: E402  (the live state of the bots for the staff map, O727)
 import tester_explore as TE  # noqa: E402  (bots that walk, explore and decide by their needs, O803)
@@ -10158,6 +10159,11 @@ def worldwalk_setup(a, bots, results, clock):
     WORLDWALK['bots'] = {b.name for b in bots}
     WORLDWALK['done'] = set()
     WORLDWALK['clock'] = clock
+    WORLDWALK['order'] = [r['id'] for r in regions]
+    TWW.ROUTES['router'] = None
+    if world is not None and regions:   # O988: the way on the map the server runs (tester_worldroute.py); None: the plain legs
+        TWW.ROUTES['router'] = TWR.Router.load(a.server_dir, world['id'], log=lambda m: print(m, flush=True))
+        print('world walk (O988): map routes %s' % ('on' if TWW.ROUTES['router'] is not None else 'off (the plain legs)'), flush=True)
     if world is None:
         print('world walk (O985): no generated world installed in %s (data/world/chaos_world.json naming the mapName of config.lua): '
               'nothing to walk' % a.server_dir, flush=True)
@@ -10179,7 +10185,8 @@ def worldwalk_end(bots, results):
 async def worldwalk_do(self, clock):
     """O985: the bot's regions one after the other (tester_worldwalk.walk_region): every target on foot, judged there; the act gates
     open for it first (`campaign open`, TEST ONLY), so the walk crosses every act. A bot that left the game goes on with the same target
-    after its next login. Through its list it walks round the temple until every bot is through, then the run ends"""
+    after its next login. O988: through its list, it walks the whole world again (round 2, 3, ... from its own index on) until the
+    run's minutes are over; the run ends early only when no region was planned"""
     st = self.results.d.get('worldwalk')
     if st is None:
         return None
@@ -10193,6 +10200,7 @@ async def worldwalk_do(self, clock):
             st.setdefault('errors', []).append('%s: campaign open: %s' % (self.name, why))
             self.results.count('failures', 'world walk: `!tester campaign open` refused: %s (helper v68 and closed test mode)' % why, self)
             WORLDWALK['done'].add(self.name)
+            self.worldwalk_refused = True
         else:
             self.worldwalk_opened = True
     if self.name not in WORLDWALK['done']:
@@ -10206,15 +10214,44 @@ async def worldwalk_do(self, clock):
                 return True   # the bot left the game: the next login goes on with the same target
         WORLDWALK['done'].add(self.name)
         self.results.log(self, 'do', 'world walk: its regions are through')
-    if WORLDWALK['done'] >= WORLDWALK['bots']:
-        clock['stop'] = True
+    order = WORLDWALK.get('order') or []
+    if not order and WORLDWALK['done'] >= WORLDWALK['bots']:
+        clock['stop'] = True   # nothing to walk at all: the run ends and its report says why
         return True
-    await self.stroll(clock, WORLDWALK_REST, 'its regions are through: waits for the others')
+    if not order or self.worldwalk_refused:
+        await self.stroll(clock, WORLDWALK_REST, 'nothing (more) to walk: waits for the run to end')
+        return True
+    # O988: a later round over the whole world, every target on foot again
+    rnd = self.worldwalk_round = max(2, getattr(self, 'worldwalk_round', 0) or 2)
+    keys = self.worldwalk_keys
+    if keys is None:
+        keys = self.worldwalk_keys = set()
+        self.worldwalk_round_t0 = time.monotonic()
+    index = sorted(WORLDWALK['bots']).index(self.name) if self.name in WORLDWALK['bots'] else 0
+    for rid in TWW.round_order(order, index * max(1, len(order) // max(1, len(WORLDWALK['bots'])))):
+        region = WORLDWALK['regions'].get(rid)
+        if region is None or all(t['key'] in keys for t in region['targets']):
+            continue
+        self.live_set(goal='World walk', why='round %d: walks %s again (%s)' % (rnd, region['name'], rid),
+                      plan=['Every target of the region on foot again', 'A result that differs from round 1 is reported'])
+        if not await TWW.walk_region(io, ex, st, region, again=rnd, keys=keys):
+            return True
+    st.setdefault('rounds', {})[self.name] = rnd
+    self.results.log(self, 'do', 'world walk: round %d is through' % rnd)
+    took = time.monotonic() - (self.worldwalk_round_t0 or time.monotonic())
+    self.worldwalk_round = rnd + 1
+    self.worldwalk_keys = None
+    if took < TWW.SHORT_ROUND:
+        await self.stroll(clock, TWW.REST, 'a round went by in %d s: rests before the next' % took)
     return True
 
 
 TesterBot.do_worldwalk = worldwalk_do   # O985: the behaviour `worldwalk` of act()
 TesterBot.worldwalk_opened = False
+TesterBot.worldwalk_refused = False
+TesterBot.worldwalk_round = 0     # O988: the later round the bot walks (2, 3, ...)
+TesterBot.worldwalk_keys = None    # the targets done in that round
+TesterBot.worldwalk_round_t0 = 0.0
 
 
 # ------------------------------------------------------------------------------------------------ run

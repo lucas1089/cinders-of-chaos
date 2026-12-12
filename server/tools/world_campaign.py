@@ -1073,7 +1073,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 raise WG.WorldError('%s: the temple has no room inside' % crec['area'])
             crec['temple'] = inner[1]
             crec['temple_inner'] = inner
-            towns.append((crec['town'], crec['name'], crec['temple']))
+            towns.append((crec['town'], WG.town_name(crec['name']), crec['temple']))   # O988: ASCII in the OTBM (the database towns table)
         rec['temple'] = rec['cities'][0]['temple']
     houses, house_of, doors = [], {}, {}
     beds = WG.bed_pair(items_xml)
@@ -1354,6 +1354,15 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     sealed, painted, laid = mend_world(surf, tiles, walk, owner, conts, grids, floors, bfoot)
     if sealed or painted or laid:
         W('last pass: %d tile(s) sealed, %d repainted, %d given their edge pieces' % (len(sealed), len(painted), laid))
+    gravel = set(v for v in ((cfg.get('pieces') or {}).get('gravel') or {}).values() if isinstance(v, int))
+    ways = {tuple(t) for g in entries for t in g['tiles']} | {tuple(g['at']) for g in entries}
+    ways |= {tuple(o[k]) for rec in conts for o in rec['openings'] for k in ('land', 'inner')}
+    dropped, cleared = reopen_blocked(tiles, walk, block_pieces(client_pair), [conts[0]['temple']], ids, soft=gravel,
+                                      keep=ways)
+    surf.opened = {k for k in cleared if k in tiles}
+    if dropped or cleared:   # O988: a blocking piece on a walkable tile: not walkable, or its piece off where it cut a way
+        W('blocking pieces: %d tile(s) no longer counted walkable, %d cleared of their piece to keep a way open (first %s)' % (
+            len(dropped), len(cleared), ', '.join('%d,%d,%d' % k for k in sorted(cleared)[:3]) or '-'))
     faults = world_faults(tiles, walk, surf, floors, bfoot, rects=[(rec['layout']['rect'], rec['z']) for rec in conts])
     for kind in FAULTS:
         n, at = faults[kind]
@@ -1607,6 +1616,90 @@ def redo_round(tiles, ks):
     return out
 
 
+def block_pieces(client_pair):
+    """O988: the item ids that block a creature on a tile the build counts walkable: the dirt walls and the mountain's
+    gravel edge of areagen_config.lua `pieces` (both "blocking" there) and the planner's wall pieces"""
+    cfg = WG.audit_cfg(client_pair)
+    out = set(WCN._wall_ids(client_pair))
+    for name in ('dirt_wall', 'gravel'):
+        out.update(v for v in ((cfg.get('pieces') or {}).get(name) or {}).values() if isinstance(v, int))
+    return {i for i in out if i >= 100}   # the wall tables also hold counts and weights
+
+
+POCKET = 64   # O988: a walkable part this small cut off by blocking pieces is dropped (ground nobody stands on), not joined
+
+
+def reopen_blocked(tiles, walk, block_ids, starts, ids, soft=(), keep=()):
+    """O988: the live walk of run 48904183289 found the link cave of the Great Staircase walled off from the land: the
+    last pass laid a dirt wall or a gravel edge on a tile the build still counted walkable. Every such tile leaves the
+    walkable set. A part that is then cut off from the starts (the first temple: one reach over every continent, O974)
+    of POCKET tiles or fewer leaves it too; a bigger one is joined again by taking the pieces off the fewest blocked
+    tiles between (a breadth-first walk over them, first over the tiles without a `soft` piece, the mountain's gravel
+    edge, whose removal shows the black under the mountain). A tile of `keep` (the ways the build laid on purpose) keeps
+    walkable and loses its piece. -> (dropped, cleared) tile sets"""
+    from collections import deque
+    blocked = {k for k in walk if any(i in block_ids for i, _a in tiles[k]['items'])} if block_ids else set()
+    if not blocked:
+        return set(), set()
+    must = blocked & set(keep)   # a way the build laid (an act passage, an opening): its piece comes off
+    blocked -= must
+    walk -= blocked
+    edges = WG.map_edges(tiles, walk, ids)
+    reached = set()
+    for st in starts:
+        if tuple(st) in walk and tuple(st) not in reached:
+            reached.update(C.tile_reach(walk, tuple(st), (), edges))
+    lost = walk - reached
+    pockets = set()
+    rest = set(lost)
+    while rest:
+        comp = set(C.tile_reach(rest, next(iter(rest)), (), edges))
+        rest -= comp
+        if len(comp) <= POCKET:
+            pockets |= comp
+    lost -= pockets
+    walk -= pockets
+    cleared = set(must)
+
+    def nb(k):
+        return [(k[0] + dx, k[1] + dy, k[2]) for dx, dy in C.D8]
+    # the walk between may pass a dropped pocket too (gravel, a pocket, gravel): those tiles are walked over, not cleared
+    for allowed in ({k for k in blocked if not any(i in soft for i, _a in tiles[k]['items'])} | pockets, blocked | pockets):
+        if not lost:
+            break
+        par = {}
+        q = deque()
+        for b in sorted(allowed):
+            if any(n in reached for n in nb(b)):
+                par[b] = None
+                q.append(b)
+        while q and lost:
+            b = q.popleft()
+            hit = next((n for n in nb(b) if n in lost), None)
+            if hit is not None:
+                p = b
+                while p is not None and p not in cleared:
+                    cleared.add(p)
+                    p = par[p]
+                comp = set(C.tile_reach(lost, hit, (), edges))
+                lost -= comp
+                reached |= comp
+                for t in comp:
+                    for n in nb(t):
+                        if n in allowed and n not in par:
+                            par[n] = None
+                            q.append(n)
+            for n in nb(b):
+                if n in allowed and n not in par:
+                    par[n] = b
+                    q.append(n)
+    for k in cleared:
+        tiles[k]['items'] = [it for it in tiles[k]['items'] if it[0] not in block_ids]
+    walk |= cleared
+    cleared -= pockets
+    return (blocked | pockets) - walk, cleared
+
+
 def mend_world(surf, tiles, walk, owner, conts, grids, floors, skip):
     """O974: the last pass before the QA, after the copies: seal, unify and lay again, then lay every tile whose edge
     pieces are missing -> (sealed, painted, laid)"""
@@ -1654,6 +1747,7 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None):
     (coast_faults: `coast_notch`, `coast_run`, `coast_thin`)
     -> {kind: [count, [up to keep positions]]}"""
     out = {k: [0, []] for k in FAULTS}
+    opened = getattr(surf, 'opened', None) or set()   # O988: the ways reopen_blocked cut through the gravel edge
     shore, _take, every = WCN.shore_sets(WG.audit_cfg(surf.client_pair))
     shore_ids = WCN.shore_ids_all(WG.audit_cfg(surf.client_pair)) if shore else set()
     m_pieces = WCN.mountain_edge(surf)
@@ -1701,9 +1795,10 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None):
                 add('land_black', k)
         if ids & set(WCN.LAYERED_SWAP):
             add('cut_decor', k)
-        if g == WCN.MOUNTAIN and WCN.mountain_cut(tiles, k, m_edge) and (k[0] + 1, k[1] + 1, k[2]) in tiles:
+        if g == WCN.MOUNTAIN and WCN.mountain_cut(tiles, k, m_edge) and (k[0] + 1, k[1] + 1, k[2]) in tiles \
+                and (k[0] + 1, k[1] + 1, k[2]) not in opened:
             add('mountain_cut', k)
-        if m_pieces and WCN.mountain_want(tiles, k, m_pieces) - ids:
+        if m_pieces and k not in opened and WCN.mountain_want(tiles, k, m_pieces) - ids:
             add('mountain_gap', k)
         if k not in walk:
             continue

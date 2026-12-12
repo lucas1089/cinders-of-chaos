@@ -2,7 +2,7 @@
 """Spawn density and respawn tuning of the loaded map's spawn file, driven by tools/spawn_tuning.json (idempotent).
 
 usage: python3 -I patch_base_spawns.py DATA_DIR [--config PATH] [--spawn PATH] [--tuning PATH] [--dry-run] [--remove]
-                                       [--report]
+                                       [--report] [--registry-only]
 
 DATA_DIR is the base server's data folder. The spawn file is DATA_DIR/world/<mapName>-spawn.xml (mapName read from
 config.lua, default DATA_DIR/../config.lua) or --spawn PATH. The monster definitions (DATA_DIR/monster/monsters.xml and
@@ -43,6 +43,11 @@ chaosxy="<old x>,<old y>" on a changed <monster>, <!-- chaosremoved: ... --> for
 added <spawn>. A stock <spawn> whose every entry was removed becomes <!-- chaosemptied: <spawn ...>...</spawn> --> (the
 stock block as it was): the engine warns "Empty spawn" for a <spawn> with no entry left (2026-10-16 start log, 339 lines).
 tools/late_game.py marks its own entries with lategame=""; both tools can run in any order.
+
+--registry-only (O988) does only fixDeadRegistrations on monsters.xml and leaves the spawn file alone: install_all.py step
+worldscripts runs it on a generated world, where step spawns (base map positions) is skipped. The campaign world's spawns
+named Charger, Grimeleech, Werebear and seven more, whose first monsters.xml lines point to wrong-case files: the start log
+had thousands of "Failed to load data/monster/monsters/Charger.xml".
 
 --report prints the level band table of the README (spawn entries, respawn, kills per hour the respawn can feed and how
 many hunters that holds) from the file as it would be written. Exit status 1 when a listed position is not found.
@@ -480,7 +485,7 @@ def main(argv):
                 sys.exit('%s needs a value' % a)
             opts[a] = argv[i + 1]
             i += 1
-        elif a in ('--dry-run', '--remove', '--report'):
+        elif a in ('--dry-run', '--remove', '--report', '--registry-only'):
             opts[a] = True
         elif a.startswith('-'):
             sys.exit('unknown option %s' % a)
@@ -496,10 +501,10 @@ def main(argv):
     spawn_path = opts.get('--spawn')
     if not spawn_path:
         name = pool.map_name(cfg)
-        if not name:
+        if not name and not opts.get('--registry-only'):
             print('%s: mapName not found, pass --spawn' % cfg_path)
             return 1
-        spawn_path = os.path.join(data, 'world', name + '-spawn.xml')
+        spawn_path = os.path.join(data, 'world', (name or '') + '-spawn.xml')
     tuning_path = opts.get('--tuning', DEFAULT_TUNING)
     tuning = json.loads(read(tuning_path))
     if tuning.get('fill'):
@@ -524,6 +529,8 @@ def main(argv):
         print('monsters.xml: %d dead first line(s) commented out%s (%s)' % (
             len(names), (': ' + ', '.join(names)) if names else '',
             'unchanged' if new_reg == reg else ('would change' if dry else 'written')))
+    if opts.get('--registry-only'):
+        return 0
     monsters = pool.load_monsters(data)
     text = read(spawn_path)
     base = restore(text, keep_place=True)

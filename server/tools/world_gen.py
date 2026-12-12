@@ -919,6 +919,15 @@ def map_edges(tiles, walk, ids):
 
 
 # ================================================================================================= OTBM
+def town_name(name):
+    """the town name the OTBM carries: plain ASCII (O988). The engine writes the map's town names into the database `towns`
+    table as raw bytes; a latin-1 accent ("Bastião") is no valid UTF-8 and MySQL refused the INSERT. Accents folded away
+    (NFKD, combining marks dropped), any other non-ASCII character becomes '?'"""
+    import unicodedata
+    s = unicodedata.normalize('NFKD', str(name))
+    return ''.join(c for c in s if not unicodedata.combining(c)).encode('ascii', 'replace').decode('ascii')
+
+
 def world_otbm(tiles, house_of, doors, towns, desc, spawn_name, house_name):
     """tiles {(x, y, z): dict(ground, items [(id, attrs)], flags)}; house_of {tile: house id}; doors {(tile, item id): door
     id}; towns [(id, name, (x, y, z))]"""
@@ -957,7 +966,7 @@ def world_otbm(tiles, house_of, doors, towns, desc, spawn_name, house_name):
             node.add(AX.Node(6, p))
     tn = md.add(AX.Node(T_TOWNS))
     for tid, name, (x, y, z) in towns:
-        b = name.encode('latin-1', 'replace')
+        b = town_name(name).encode('ascii')
         tn.add(AX.Node(T_TOWN, struct.pack('<IH', tid, len(b)) + b + struct.pack('<HHB', x, y, z)))
     md.add(AX.Node(15))
     out = bytearray(b'\x00\x00\x00\x00')
@@ -1943,7 +1952,7 @@ def build_world(spec, seed=None, profile=None, client_pair=None, items_xml=None,
             raise WorldError('%s: the temple has no room inside' % rec['city'])
         rec['temple'] = inner[1]
         rec['temple_inner'] = inner
-        towns.append((ci + 1, rec['name'], rec['temple']))
+        towns.append((ci + 1, town_name(rec['name']), rec['temple']))
     travel = []
     for ci, rec in enumerate(conts):
         far = [t for t in reversed(rec['temple_inner']) if t != rec['temple'] and PC._simple(walk, t)

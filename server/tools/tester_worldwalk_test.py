@@ -369,6 +369,189 @@ async def dead():
 eq(asyncio.run(dead()), (False, False), 'a bot out of the game stops its region')
 eq(state['rows'][0]['result'], 'skip', 'twice gone in one target: a skip, not a fault of the map')
 
+# ---------------------------------------------------------------- O988: routes over the map, doors, no way, NPC counters, bosses, rounds
+import tester_worldroute as WR  # noqa: E402
+
+WALL_X = 20
+
+
+def grid(door=True):
+    """a field 0..40 x 0..20 on floor 7 cut by a wall at x 20; its only way through a closed door at (20, 20) (or none)"""
+    walk = {(x, y, 7) for x in range(41) for y in range(21) if x != WALL_X}
+    doors = {(WALL_X, 20, 7): (1213, 1)} if door else {}
+    return walk, doors
+
+
+class RBot(Bot):
+    """the engine's `path toward` / `path pos` on a real grid: a goal within 16 by a search round the walls, a farther one refused (the
+    straight line of the live run ran into a wall at once); a closed door opens by use from beside it"""
+
+    def __init__(self, walk, doors, at):
+        Bot.__init__(self, Map(), 'R', at)
+        self.walk_set, self.closed, self.opened = walk, dict(doors), set()
+
+    def free(self, p):
+        return p in self.walk_set or p in self.opened
+
+    def bfs(self, goal, near):
+        from collections import deque
+        start = self.pos
+        prev = {start: None}
+        q = deque([start])
+        while q:
+            p = q.popleft()
+            if p[2] == goal[2] and max(abs(p[0] - goal[0]), abs(p[1] - goal[1])) <= near:
+                out = []
+                while prev[p] is not None:
+                    a = prev[p]
+                    out.append({(0, -1): 0, (1, 0): 1, (0, 1): 2, (-1, 0): 3}[(p[0] - a[0], p[1] - a[1])])
+                    p = a
+                return out[::-1]
+            for d in ((0, -1), (1, 0), (0, 1), (-1, 0)):
+                n = (p[0] + d[0], p[1] + d[1], p[2])
+                if n not in prev and self.free(n) and max(abs(n[0] - start[0]), abs(n[1] - start[1])) <= 24:
+                    prev[n] = p
+                    q.append(n)
+        return None
+
+    async def helper(self, command, kind, wait=4.0):
+        self.cmds.append(command)
+        self.clock += 0.3
+        w = command.split()
+        if w[0] == 'campaign':
+            if w[1] == 'go':
+                self.pos = (int(w[2]), int(w[3]) + 1, int(w[4]))
+            return {'pos': list(self.pos)}
+        if w[0] == 'path':
+            goal = (int(w[2]), int(w[3]), int(w[4]))
+            d = max(abs(goal[0] - self.pos[0]), abs(goal[1] - self.pos[1]))
+            if d <= (0 if w[1] == 'toward' else 1):
+                return {'pos': list(self.pos), 'dist': d, 'here': True, 'path': []}
+            if d > 16:
+                return {'pos': list(self.pos), 'err': 'no path'}
+            path = self.bfs(goal, 0 if w[1] == 'toward' else 1)
+            if path is None:
+                return {'pos': list(self.pos), 'err': 'no path'}
+            return {'pos': list(self.pos), 'dist': d, 'path': path}
+        return Bot.helper(self, command, kind, wait)
+
+    async def walk(self, steps):
+        done = 0
+        for i, (dx, dy) in enumerate(steps):
+            self.clock += 0.4
+            nxt = (self.pos[0] + dx, self.pos[1] + dy, self.pos[2])
+            if not self.free(nxt):
+                return done, i
+            self.pos = nxt
+            done += 1
+        return done, None
+
+    async def use_at(self, pos, cid, stack=0, wait=1.5):
+        self.clock += wait
+        p = tuple(pos)
+        if p in self.closed and self.closed[p][0] == cid and max(abs(p[0] - self.pos[0]), abs(p[1] - self.pos[1])) <= 1:
+            self.opened.add(p)
+        return []
+
+
+def far_target(**kw):
+    return dict(W.target('act:t:zone:far', 'zone', 'act:t', (38, 2, 7), 'Far Field'), **kw)
+
+
+async def walk_once(router, bot, t, near=1):
+    W.ROUTES['router'] = router
+    try:
+        st = W.new_state([], {})
+        return await W.walk_to(bot, Ex('R'), st, t, near), st
+    finally:
+        W.ROUTES['router'] = None
+
+
+walk, doors = grid()
+router = WR.Router.from_grid(walk, (), doors)
+b = RBot(walk, doors, (2, 2, 7))
+how, st = asyncio.run(walk_once(router, b, far_target()))
+eq(how, 'foot', 'a route round the wall and through the closed door: reached (%s)' % st.get('routes'))
+eq(st['routes']['doors'], 1, 'the door on the way was opened by use')
+ok(max(abs(b.pos[0] - 38), abs(b.pos[1] - 2)) <= 1, 'the bot stands by the goal (%s)' % (b.pos,))
+b = RBot(walk, doors, (2, 2, 7))
+how, st = asyncio.run(walk_once(None, b, far_target()))
+ok(how != 'foot', 'without a router the straight legs fail at once, as in the live run (%s)' % how)
+walk2, _d = grid(door=False)
+b = RBot(walk2, {}, (2, 2, 7))
+how, st = asyncio.run(walk_once(WR.Router.from_grid(walk2), b, far_target()))
+eq(how, W.NO_WAY, 'a goal the map has no way to: "%s"' % W.NO_WAY)
+eq(st['routes']['none'], 1, 'counted as a route with no way')
+
+
+async def target_once(router, bot, t):
+    W.ROUTES['router'] = router
+    try:
+        st = W.new_state([], {})
+        return await W.run_target(bot, Ex('R'), st, t), st
+    finally:
+        W.ROUTES['router'] = None
+
+
+b = RBot(walk2, {}, (2, 2, 7))
+r, st = asyncio.run(target_once(WR.Router.from_grid(walk2), b, far_target()))
+ok(r['result'] == 'fail' and 'world fault' in r['reason'], 'no way on the map: the row names it a world fault (%s)' % r['reason'])
+eq(r['tries'], 1, 'no second walk when the map has no way')
+# an NPC behind a counter: no tile beside it is free, within the talk radius it is greeted
+walk3 = {(x, y, 7) for x in range(12) for y in range(12)} - {(9 + dx, 5 + dy, 7) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+b = RBot(walk3, {}, (2, 5, 7))
+npc = W.target('city:c:npc:Orsa', 'npc', 'city:c', (9, 5, 7), 'Orsa')
+r, st = asyncio.run(target_once(WR.Router.from_grid(walk3), b, npc))
+eq(r['result'], 'ok', 'an NPC behind its counter is greeted from within %d tiles (%s)' % (W.TALK_NPC, r['reason']))
+
+# the act boss: never the TEST ONLY step into its room; after it the bot goes back to the zone start
+s, bots_run = run(world, broken=('reach',))
+cmds = [c for b in bots_run for c in b.cmds]
+ok('campaign go 1120 1040 7' not in cmds, 'no TEST ONLY step into the boss room after a failed walk')
+ok('campaign go 1100 1040 7' in cmds, 'the bot goes back to the zone start after the boss room')
+s, bots_run = run(world)
+ok('campaign go 1100 1040 7' in [c for b in bots_run for c in b.cmds], 'after a boss room reached too')
+eq(W.near_of({'kind': 'boss'}), W.NEAR_BOSS, 'a boss room counts reached at its edge')
+
+# later rounds: every target again, kept apart from the verdict's rows; a result that changed is named
+m = Map()
+regions = W.plan(world)
+state = W.new_state(regions, {'A': [r['id'] for r in regions]})
+
+
+async def rounds():
+    b = Bot(m, 'A')
+    for r in regions:
+        await W.walk_region(b, Ex('A'), state, r)
+    m.silent.add('Banker Ilse')
+    keys = set()
+    for rid in W.round_order([r['id'] for r in regions], 1):
+        await W.walk_region(b, Ex('A'), state, next(r for r in regions if r['id'] == rid), again=2, keys=keys)
+    return keys
+
+
+keys = asyncio.run(rounds())
+eq(len(keys), state['planned'], 'round 2 walked every target again')
+eq(len(state['rows']), state['planned'], 'the verdict keeps the round 1 rows only')
+eq(W.verdict(state)[0], 'PASS', 'round 1 decides the verdict')
+eq(state['again_counts']['fail'], 1, 'the NPC silent in round 2 is counted there')
+ok(any('Banker Ilse' in k for k in state['changed']), 'and named as changed from round 1')
+ok(any(x.startswith('later rounds (O988)') for x in W.report_lines(dict(state, rounds={'A': 2}))), 'the report has the rounds')
+eq(W.round_order(['a', 'b', 'c'], 4), ['b', 'c', 'a'], 'a later round starts at the bot\'s own index')
+eq(W.round_order([], 3), [], 'no regions: no round')
+
+# a portal room portal of a zone copy: campaign.lua picks the copy on the step, the start of any copy of the zone is its landing
+import copy as _copy  # noqa: E402
+w2 = _copy.deepcopy(world)
+z1 = next(z for z in w2['campaign']['zones'] if z['id'] == 'z1')
+z1['copies'] = [{'area': 'z1', 'copy': 0, 'start': [1100, 1000, 7]}, {'area': 'z1_c1', 'copy': 1, 'start': [1100, 2000, 7]}]
+tp = w2['campaign']['cities'][0]['tp_portals'][0]
+tp['target'], tp['to'] = 'z1_c1', [1100, 2000, 7]
+pt = next(t for r in W.plan(w2) for t in r['targets'] if t['kind'] == 'portal')
+eq(sorted(map(tuple, pt['lands'])), [(1100, 1000, 7), (1100, 2000, 7)], 'a copy portal lands at the start of any copy of its zone')
+s2, _ = run(w2)
+eq([r['result'] for r in s2['rows'] if r['kind'] == 'portal'], ['ok'], 'landed in the first copy for a portal of the second: ok')
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldwalk_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

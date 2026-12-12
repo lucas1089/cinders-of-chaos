@@ -12134,6 +12134,64 @@ Tests: `tester_worldwalk_test.py` (the installed world read back, the plan, the 
 FAIL, a short run INCOMPLETE), `tools/ci/live_world_test.py`, the worldwalk cases of `live_testers_test.py` and `testers_test.py`,
 `tests/tester_helper_test.lua` (the campaign command).
 
+### Whole-world walk fixes (O988)
+
+The first live campaign walk (run 48904183289, mode worldwalk, world campaign, 180 minutes) ended after 2.5 minutes with 104 of
+143 targets FAIL. The causes and the fixes:
+
+**The run ended early (bot).** Every target failed in seconds, so each bot was through its regions at once and the run stopped
+when all were. Now a bot through its regions walks the whole world again (round 2, 3, ... from its own index on) until the
+run's minutes are over. Round 1 rows stay the verdict's; the later rounds are counted apart ("later rounds (O988)"), with
+every target whose result changed from round 1 named (CHANGED). A round faster than 2 minutes rests 30 s after it.
+
+**"no path" (bot and world).** `!tester path toward` walks legs on the straight line to the goal and the engine's search
+gives up after 512 nodes: a city wall, a river or the closed temple door ended the walk at once. See "Routes of the world
+walk (O988)" below. Two world faults showed under it, fixed in the build (`world_campaign.reopen_blocked`): the last pass
+laid dirt walls and the mountain's gravel edge (both blocking, `areagen_config.lua` `pieces`) on 42,215 tiles it still
+counted walkable. Those tiles are no longer walkable for the reach QA (one reach from the first temple). A part cut off by
+them of 64 tiles or fewer is dropped too (ground nobody stands on); a bigger one (the link cave of the Great Staircase, and
+with it the Sky and Hell) is joined again by taking the pieces off the fewest tiles between, dirt walls before gravel. The
+tiles of an act passage and of an opening keep walkable and lose their piece (the entry of act I carried a gravel edge).
+On the committed spec: 115 tiles cleared, every walkable tile reached, the build says so in one WARN line. A cleared
+gravel tile shows the black under the mountain's corner; `mountain_gap` and `mountain_cut` leave those tiles out. The
+offline router finds a way to all 143 targets of the plan on the rebuilt world (17 had none before, 109 by the straight
+legs).
+
+**Portals "to the wrong place" (bot).** A portal room portal of a zone has no engine destination: `campaign.lua` puts the
+player in a copy on the step (the party's, else the least full), so the bot landed in copy 0 for a portal named for copy 3.
+The landing is now the start of any copy of the zone.
+
+**NPCs that "did not answer" (bot).** The plaza NPCs stand 3 tiles apart and only the nearest NPC answers a greeting
+(`chaos_npc_focus.lua`). The bot now stands beside the NPC (1 tile), or, with no way beside it (a counter), within 3.
+
+**The act boss killed a bot (bot).** After a boss room it did not reach, the bot took the TEST ONLY step to the boss's own
+tile. A boss room now counts as reached at its edge (9 tiles), the bot never steps into it, and goes back to the zone's start
+after it.
+
+**Server errors (world).** The base server's scripts that run on base-map positions break on a generated world. Install step
+`worldscripts` (after `spawnfields`, `patch_world_base_scripts.py`): on a generated world it comments out every
+`globalevents.xml` event whose script names a base-map position (the spy holes, the oak voices, the flower, Yasir, the
+boss system, Rashid and Cillia), marked `chaosworldoff`; on the base map it puts them back. It also runs
+`patch_base_spawns.py --registry-only`, the monsters.xml case fix that the skipped `spawns` step carried (Charger,
+Grimeleech and the eight others "not found"). The town names of the OTBM are plain ASCII now (`world_gen.town_name`): the
+towns table refused the latin-1 byte of "Bastião dos Irredentos".
+
+Tests: `tester_worldwalk_test.py` (routes, doors, no way, the counter NPC, the boss room, copies, rounds),
+`tester_worldroute_test.py`, `patch_world_base_scripts_test.py`, `world_gen_test.py` (town names, `reopen_blocked`).
+
+### Routes of the world walk (O988)
+
+`server/tools/tester_worldroute.py`: `Router.load(SERVER, WORLD_ID)` reads the installed map (`data/world/<id>.otbm` with
+items.otb and items.xml; numpy). Walkable: a ground, no item that blocks a creature or the path finder, no floor change,
+teleport or house tile. A closed door a person opens (no lock or key in its name) is passable by use. A floor change joins the
+tiles beside it with the tiles round the same x, y one floor down (items.xml floorchange down, the otb flag: holes, the
+cave holes) or up. `route(start, goal, near)` is A* over that; `waypoints(path)` the tiles every 10 steps, both sides of a
+floor change and of a door. testers.py loads it at the start of a world walk ("map routes on"); without numpy or the map the
+walk keeps its plain legs. Each walk plans from where the bot stands, walks waypoint by waypoint by `walk_watch`, opens a
+door on the way (a use packet), plans once more if it got stuck, then falls back to the plain legs. A goal the map has no
+way to is a FAIL "the map has no way on foot there (a world fault)"; when the plain legs reach it anyway the report counts a
+router misread. The report line "routes (O988)" gives planned, walked, no way, replans, doors and misreads.
+
 ### Tester report fixes (O823)
 
 From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their

@@ -299,6 +299,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                the small fire without damage, on the map: no monster is immune to fire since C7, so the start could not
                place them ("Couldn't spawn monster", README "Spawns on fire fields"; with --dry-run it reads the real
                map and writes nothing)
+  worldscripts tools/patch_world_base_scripts.py  on a generated world: the base global events whose scripts name base map
+               positions (yasir.lua, the Wrath of the Emperor spy holes, ...) commented out with a marker, and
+               patch_base_spawns.py --registry-only (monsters.xml dead wrong-case lines); on the base map the events come
+               back (O988, README "Base scripts on a generated world (O988)")
   spells       tools/retire_cure_spells.py       the stock cure (status cleansing) spells, Hawkeye, Bulwark,
                                                  Windrunner and the three light spells go; their ids are free
                                                  (C6, 2026-10-20; the light spells 2026-10-28)
@@ -1640,6 +1644,24 @@ def step_spawnfields(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('spawns') + 1, 'spawnfields')  # next to the spawns step (map only: no order needs)
+
+
+def step_worldscripts(server, data, ctx):
+    # O988: on a generated world (install_world.py's marker, or this run's --world) the base global events that name base map
+    # positions go off (yasir.lua, the spy holes, ...: patch_world_base_scripts.py --off), and monsters.xml loses its dead
+    # wrong-case first lines (patch_base_spawns.py --registry-only: step spawns, which does it on the base map, is skipped
+    # there). On the base map the events come back (--on)
+    gen = generated_world_active(server, ctx)
+    dry = ['--dry-run'] if ctx['dry'] else []
+    ok, lines = run_tool([tool('patch_world_base_scripts.py'), data, '--off' if gen else '--on'] + dry, 'patch_world_base_scripts.py')
+    if not ok or not gen:
+        return ok, lines, []
+    ok2, more = run_tool([tool('patch_base_spawns.py'), data, '--config', os.path.join(server, 'config.lua'), '--registry-only'] + dry,
+                         'patch_base_spawns.py')
+    return ok2, lines + more, []
+
+
+STEPS.insert(STEPS.index('spawnfields') + 1, 'worldscripts')  # after spawns (its registry fix on the base map); not in OLD_MAP_STEPS
 
 
 def step_spells(server, data, ctx):

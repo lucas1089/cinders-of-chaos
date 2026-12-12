@@ -71,6 +71,30 @@ ITEMS_XML = '''<?xml version="1.0"?>
 '''
 log = lambda *_a: None
 
+# ---- O988: the town names of the OTBM in plain ASCII (the database towns table refused a latin-1 byte)
+ok(WG.town_name('Bastião dos Irredentos') == 'Bastiao dos Irredentos', 'a town name loses its accents in the OTBM')
+ok(WG.town_name('Céu') == 'Ceu' and WG.town_name('Plain') == 'Plain', 'plain names stay')
+
+# ---- O988: a blocking piece on a walkable tile: dropped, or cleared where it cut a part off
+import world_campaign as WCM  # noqa: E402
+_t = {(x, y, 7): {'ground': 351, 'items': [], 'flags': 0} for x in range(40) for y in range(6)}
+for y in range(6):
+    _t[(5, y, 7)]['items'] = [(5633, {})]        # a dirt wall across the corridor: 34 x 6 tiles beyond it
+    _t[(30, y, 7)]['items'] = [(4468, {})]       # and a gravel edge: 9 x 6 beyond that (a pocket)
+_t[(1, 0, 7)]['items'] = [(4468, {})]            # a gravel edge in the open
+_w = set(_t)
+_dr, _cl = WCM.reopen_blocked(_t, _w, {5633, 4468}, [(0, 1, 7)], (0, 0, 0, 0, 0, 0), soft={4468})
+ok(len(_cl) == 1 and next(iter(_cl))[0] == 5, 'one wall tile cleared to join the far part (%s)' % sorted(_cl))
+ok((1, 0, 7) in _dr and (1, 0, 7) not in _w, 'the gravel edge in the open is no longer walkable')
+ok(all((x, y, 7) in _w for x in range(6, 30) for y in range(6)), 'the far part stays walkable')
+ok(not any((x, y, 7) in _w for x in range(31, 40) for y in range(6)), 'a pocket of %d tiles or fewer beyond gravel is dropped' % WCM.POCKET)
+ok(not any(i == 5633 for k in _cl for i, _a in _t[k]['items']), 'the cleared tile lost its wall piece')
+_t2 = {(x, 0, 7): {'ground': 351, 'items': [(4471, {})] if x == 3 else [], 'flags': 0} for x in range(8)}
+_w2 = set(_t2)
+_dr2, _cl2 = WCM.reopen_blocked(_t2, _w2, {4471}, [(0, 0, 7)], (0, 0, 0, 0, 0, 0), keep=[(3, 0, 7)])
+ok((3, 0, 7) in _w2 and _cl2 == {(3, 0, 7)} and _t2[(3, 0, 7)]['items'] == [], 'a tile of a laid way keeps walkable, its piece off')
+ok(WCM.reopen_blocked(_t, _w, set(), [(0, 1, 7)], (0, 0, 0, 0, 0, 0)) == (set(), set()), 'no blocking ids: nothing')
+
 # ---- the spec checks, the schema, the example
 ok(WG.load_schema()['$id'] == WG.SCHEMA_ID, 'the world schema loads')
 ok(WG.spec_errors(SMALL) == [], 'the small spec is valid')
