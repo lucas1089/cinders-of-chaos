@@ -468,7 +468,7 @@ near(CT.damageFactor("beastmaster", nil, 50), 0.97, "Beastmaster below level 60 
 near(CT.damageFactor("ranger", "ranger", 50), 1.0, "levels below 60 are untouched"); near(CT.damageFactor("ranger", "ranger", 100), 0.48)
 -- a class entry wins over its line's (the Juggernaut and the Elementalist have their own)
 near(CT.damageFactor("juggernaut", "warrior", 1000), 0.86, "Juggernaut: its own entry")
-near(CT.damageFactor("elementalist", "mystic", 1000), 1.22, "Elementalist: its own entry"); near(CT.damageFactor("mystic", "mystic", 1000), 1.436)
+near(CT.damageFactor("elementalist", "mystic", 1000), 1.233, "Elementalist: its own entry (O982: 1.22 -> 1.233)"); near(CT.damageFactor("mystic", "mystic", 1000), 1.465)
 near(CT.damageFactor("deadeye", "ranger", 1000), 0.76, "Deadeye")
 -- every curve rises in level
 for key, pts in pairs(CT.classDamage) do

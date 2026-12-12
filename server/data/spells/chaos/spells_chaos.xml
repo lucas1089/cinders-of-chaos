@@ -908,6 +908,107 @@
 	<!-- BEGIN new spells Ranger line (lot 2: Ranger 283-291, Deadeye 292-300, Beastmaster 301-309) -->
 	<!-- END new spells Ranger line -->
 	<!-- BEGIN new spells Mystic line (lot 3: Mystic 310-318, Elementalist 319-327, Illusionist 328-336) -->
+	<!-- Mystic 310-318 (also the Elementalist and the Illusionist), Elementalist 319-327, Illusionist 328-336: numbers in
+	     data/scripts/chaos/new_spells_mystic_config.lua, the cast in data/spells/chaos/_mysticline.lua (O982 lot 3) -->
+	<instant group="attack" spellid="310" name="Ember Darts" words="kah pyr rek" level="12" mana="6" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/mystic/ember_darts.lua">
+		<vocation name="Mystic" />
+		<vocation name="Elementalist" />
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="attack" spellid="311" name="Frost Lattice" words="drai hyr xir" level="35" mana="70" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/mystic/frost_lattice.lua">
+		<vocation name="Mystic" />
+		<vocation name="Elementalist" />
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="attack" spellid="312" name="Static Orb" words="drai zhul rek" level="75" mana="150" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/mystic/static_orb.lua">
+		<vocation name="Mystic" />
+		<vocation name="Elementalist" />
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="attack" spellid="313" name="Weave Rupture" words="drai riv orr" level="150" mana="630" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/mystic/weave_rupture.lua">
+		<vocation name="Mystic" />
+		<vocation name="Elementalist" />
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="attack" spellid="314" name="Four Winds of the Weave" words="drai zar ul aeth" level="450" mana="2100" premium="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/mystic/four_winds.lua">
+		<vocation name="Mystic" />
+		<vocation name="Elementalist" />
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="support" spellid="315" name="Arcane Resonance" words="vael aeth kin" level="90" mana="300" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/mystic/arcane_resonance.lua">
+		<vocation name="Mystic" />
+		<vocation name="Elementalist" />
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="support" spellid="316" name="Arcane Surge" words="vyr aeth" level="45" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/mystic/arcane_surge.lua">
+		<vocation name="Mystic" />
+		<vocation name="Elementalist" />
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="support" spellid="317" name="Elemental Unravel" words="hesh aeth frak" level="60" mana="150" premium="0" selftarget="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/mystic/elemental_unravel.lua">
+		<vocation name="Mystic" />
+		<vocation name="Elementalist" />
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="healing" spellid="318" name="Weave Mend" words="saen aeth" level="20" mana="40" premium="0" aggressive="0" selftarget="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/mystic/weave_mend.lua">
+		<vocation name="Mystic" />
+		<vocation name="Elementalist" />
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="attack" spellid="319" name="Magma Spout" words="drai pyr gor orr" level="110" mana="70" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/magma_spout.lua">
+		<vocation name="Elementalist" />
+	</instant>
+	<instant group="attack" spellid="320" name="Hailstorm Spiral" words="drai hyr spir" level="170" mana="77" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/hailstorm_spiral.lua">
+		<vocation name="Elementalist" />
+	</instant>
+	<instant group="attack" spellid="321" name="Thunder Cage" words="drai zhul mur" level="260" mana="120" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/thunder_cage.lua">
+		<vocation name="Elementalist" />
+	</instant>
+	<instant group="attack" spellid="322" name="Elemental Convergence" words="drai pyr hyr zhul" level="380" mana="100" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/elemental_convergence.lua">
+		<vocation name="Elementalist" />
+	</instant>
+	<instant group="attack" spellid="323" name="Cataclysm Rain" words="drai zar pyr doma" level="700" mana="4950" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/cataclysm_rain.lua">
+		<vocation name="Elementalist" />
+	</instant>
+	<instant group="support" spellid="324" name="Elemental Attunement" words="vael kin pyr hyr" level="130" mana="400" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/elemental_attunement.lua">
+		<vocation name="Elementalist" />
+	</instant>
+	<instant group="support" spellid="325" name="Overflow" words="vyr gal aeth" level="220" mana="300" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/overflow.lua">
+		<vocation name="Elementalist" />
+	</instant>
+	<instant group="support" spellid="326" name="Brittle Frost" words="hesh hyr frak" level="320" mana="300" premium="0" selftarget="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/brittle_frost.lua">
+		<vocation name="Elementalist" />
+	</instant>
+	<instant group="healing" spellid="327" name="Cinder Cocoon" words="reth pyr ghar" level="150" mana="250" premium="0" aggressive="0" selftarget="1" cooldown="15000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/cinder_cocoon.lua">
+		<vocation name="Elementalist" />
+	</instant>
+	<instant group="attack" spellid="328" name="Mirror Needle" words="kah spek sag" level="110" mana="275" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/mirror_needle.lua">
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="attack" spellid="329" name="Phantasm Swirl" words="drai wrai spir" level="170" mana="540" premium="0" selftarget="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/phantasm_swirl.lua">
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="attack" spellid="330" name="False Floor" words="drai nir grund" level="260" mana="624" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/false_floor.lua">
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="attack" spellid="331" name="Kaleidoscope Ray" words="drai spek lyss" level="380" mana="345" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/kaleidoscope_ray.lua">
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="attack" spellid="332" name="Hall of Endless Reflections" words="drai zar spek riv" level="700" mana="2340" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/hall_of_reflections.lua">
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="support" spellid="333" name="Lucid Haven" words="vael spek ael" level="130" mana="400" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/lucid_haven.lua">
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="support" spellid="334" name="Muse's Grace" words="vyr kin nir" level="220" mana="350" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/muses_grace.lua">
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="support" spellid="335" name="Mind Fog" words="hesh mynd nebh" level="320" mana="300" premium="0" selftarget="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/mind_fog.lua">
+		<vocation name="Illusionist" />
+	</instant>
+	<instant group="healing" spellid="336" name="Prismatic Renewal" words="saen vas spek" level="150" mana="300" premium="0" aggressive="0" selftarget="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/prismatic_renewal.lua">
+		<vocation name="Illusionist" />
+	</instant>
 	<!-- END new spells Mystic line -->
 	<!-- BEGIN new spells Thief line (lot 4: Thief 337-345, Ninja 346-354, Samurai 355-363) -->
 	<!-- END new spells Thief line -->

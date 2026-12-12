@@ -74,6 +74,15 @@ return {
 		[399] = "heal", [408] = "heal", [417] = "heal",
 		[396] = "buff", [397] = "buff", [398] = "buff", [405] = "buff", [406] = "buff", [407] = "buff", [414] = "buff",
 		[415] = "buff", [416] = "buff",
+		-- Mystic line (O982, data/spells/chaos/_mysticline.lua: the casts go through the shared code, the parse sees no damage
+		-- or heal call): Ember Darts and Mirror Needle one target plus a jump or a copy, the other attacks areas; auras, buffs and
+		-- debuffs buffs; the three heals heals
+		[310] = "single", [328] = "single",
+		[311] = "area", [312] = "area", [313] = "area", [314] = "area", [319] = "area", [320] = "area", [321] = "area",
+		[322] = "area", [323] = "area", [329] = "area", [330] = "area", [331] = "area", [332] = "area",
+		[315] = "buff", [316] = "buff", [317] = "buff", [324] = "buff", [325] = "buff", [326] = "buff", [333] = "buff",
+		[334] = "buff", [335] = "buff",
+		[318] = "heal", [327] = "heal", [336] = "heal",
 	},
 
 	-- ------------------------------------------------------------------ the supports

@@ -148,6 +148,24 @@ id,spell,role,element,shape,cooldown,kind,over,name_en,name_pt
 249,Feral Command,damage,,single,4,ECHO+SHIELD,ECHO.pct=0.2;ECHO.delay=1500;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Primal Command,Comando Primal
 250,Crusader's Sweep,damage,holy,wave,13,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Sweep of the Holy Host,Varredura da Hoste Sagrada
 253,Lay on Hands,heal,,self,60,REFLECT,REFLECT.pct=0.33;REFLECT.radius=4,Hands of the Redeemer,Mãos do Redentor
+310,Ember Darts,damage,fire,circle,4,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Ember Darts of the Torn Weave,Dardos de Brasa da Trama Rasgada
+311,Frost Lattice,damage,ice,circle,7,RINGS,RINGS.rings=2;RINGS.pct=0.25,Frost Lattice of the Torn Weave,Treliça de Geada da Trama Rasgada
+312,Static Orb,damage,energy,wave,9,LINE,LINE.len=5;LINE.pct=0.6,Static Orb of the Torn Weave,Orbe Estático da Trama Rasgada
+313,Weave Rupture,damage,fire,circle,11,RINGS+MARK,RINGS.rings=2;RINGS.pct=0.09;MARK.secs=6;MARK.pct=0.5,Weave Rupture of the Torn Weave,Ruptura da Trama da Trama Rasgada
+314,Four Winds of the Weave,damage,energy,around,45,RINGS+CDCUT,RINGS.rings=3;RINGS.pct=0.05;CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5,Four Winds of the Weave of the Torn Weave,Quatro Ventos da Trama da Trama Rasgada
+318,Weave Mend,heal,,self,12,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.05;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Weave Mend of the Torn Weave,Remendo da Trama da Trama Rasgada
+319,Magma Spout,damage,fire,circle,4,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Magma Spout of the Torn Weave,Jorro de Magma da Trama Rasgada
+320,Hailstorm Spiral,damage,ice,circle,7,PULSE+MARK,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;MARK.secs=6;MARK.pct=0.5,Hailstorm Spiral of the Torn Weave,Espiral de Granizo da Trama Rasgada
+321,Thunder Cage,damage,energy,circle,9,RINGS,RINGS.rings=2;RINGS.pct=0.25,Thunder Cage of the Torn Weave,Gaiola de Trovões da Trama Rasgada
+322,Elemental Convergence,damage,fire,circle,11,RINGS,RINGS.rings=2;RINGS.pct=0.25,Elemental Convergence of the Torn Weave,Convergência Elemental da Trama Rasgada
+323,Cataclysm Rain,damage,fire,circle,45,RINGS+CDCUT,RINGS.rings=3;RINGS.pct=0.05;CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5,Cataclysm Rain of the Torn Weave,Chuva do Cataclismo da Trama Rasgada
+327,Cinder Cocoon,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Cinder Cocoon of the Torn Weave,Casulo de Cinzas da Trama Rasgada
+328,Mirror Needle,damage,energy,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Mirror Needle of the Torn Weave,Agulha Espelhada da Trama Rasgada
+329,Phantasm Swirl,damage,energy,around,7,RINGS,RINGS.rings=2;RINGS.pct=0.25,Phantasm Swirl of the Torn Weave,Turbilhão de Fantasmas da Trama Rasgada
+330,False Floor,damage,death,circle,9,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,False Floor of the Torn Weave,Chão Falso da Trama Rasgada
+331,Kaleidoscope Ray,damage,energy,line,11,LINE,LINE.len=7;LINE.pct=0.36,Kaleidoscope Ray of the Torn Weave,Raio Caleidoscópico da Trama Rasgada
+332,Hall of Endless Reflections,damage,energy,circle,45,RINGS+CDCUT,RINGS.rings=3;RINGS.pct=0.05;CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5,Hall of Endless Reflections of the Torn Weave,Salão dos Reflexos Sem Fim da Trama Rasgada
+336,Prismatic Renewal,heal,,self,8,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Prismatic Renewal of the Torn Weave,Renovação Prismática da Trama Rasgada
 391,Ember Palm Strike,damage,fire,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Ember Palm Strike of the Ninth Breath,Golpe da Palma em Brasa do Nono Sopro
 392,Rising Dragon Kick,damage,physical,line,7,LINE+MARK,LINE.len=7;LINE.pct=0.13;MARK.secs=6;MARK.pct=0.5,Rising Dragon Kick of the Ninth Breath,Chute do Dragão Ascendente do Nono Sopro
 393,Mist Ring,damage,physical,around,9,RINGS,RINGS.rings=2;RINGS.pct=0.25,Mist Ring of the Ninth Breath,Anel de Névoa do Nono Sopro

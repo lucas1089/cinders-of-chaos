@@ -116,6 +116,20 @@ function X.clear(id)
 	X.state[id] = nil
 end
 
+-- The state key of an aura spec: its kind, narrowed by `only` (an element name, or "dot" for damage over time) or, for an elemental
+-- aura, by its one `element` ("damageTaken:physical", "damageDealt:dot", "elemental:death"). A narrowed aura is strongest-wins
+-- among the auras of the same key only. An elemental aura with an `elements` list keeps the plain key (its line's own hook reads
+-- it, new_spells_mystic.lua).
+function X.auraKey(spec)
+	if spec.only then
+		return spec.kind .. ":" .. spec.only
+	end
+	if spec.kind == "elemental" and spec.element then
+		return "elemental:" .. spec.element
+	end
+	return spec.kind
+end
+
 -- The damage taken factor of a new damageTaken aura on top of the Templar's aura (one kind: the larger reduction counts). The
 -- Templar hook already applied (1 - templar); this returns the factor that brings the total to (1 - max(aura, templar)).
 function X.mergeTemplar(templar, aura)

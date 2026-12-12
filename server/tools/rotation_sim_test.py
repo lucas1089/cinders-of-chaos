@@ -184,7 +184,9 @@ for cls, _, _ in R.CLASSES:
     pool = R.prepare(R.class_spells(spells, cls, 1200), model, cls, 1200)
     check(not any(p.name in ULT for p in pool), '%s: the ultimate is not in the pool of the sets' % cls)
     ults = R.prepare(R.class_spells(spells, cls, 1200), model, cls, 1200, True)
-    check(len(ults) == 1 and ults[0].name in ULT, '%s: exactly one ultimate' % cls)
+    # O982: a class with a new A5 has more than one ultimate: the line quest one and the A5s of the blocks 256-444
+    check(sum(1 for p in ults if p.name in ULT) == 1 and all(p.name in ULT or 256 <= p.id <= 444 for p in ults),
+          '%s: one line quest ultimate, any other is a new A5' % cls)
     base = R.analyse(spells, model, cls, 1200)['best']
     check(not any(p.name in QUEST for p in base['spells']) and base['ult1'] == 0 and base['dps1'] == base['base1'],
           '%s: the baseline set has no quest spell' % cls)

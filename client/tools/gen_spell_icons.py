@@ -485,7 +485,17 @@ ICONS = [  # (spell name, theme, glyph)
     ('Tempered Palm', 'steel', 'palm'), ('Chi Wave', 'nature', 'wave'), ('Mountain Stomp', 'nature', 'slam'),
     ('Five Element Chain', 'steel', 'chain'), ('Gate of the Iron Heaven', 'steel', 'gate'),
     ('Mantra of Flowing Chi', 'nature', 'ring'), ('Iron Body', 'steel', 'shield'), ('Sealing Palm', 'steel', 'cross'),
-    ('Harmony of Breath', 'nature', 'leaf')]
+    ('Harmony of Breath', 'nature', 'leaf'),
+    # Mystic line (O982, cells 400-426): the 27 new spells of the Mystic, Elementalist and Illusionist, spell ids 310-336
+    ('Ember Darts', 'ember', 'missile'), ('Frost Lattice', 'frost', 'cross'), ('Static Orb', 'arcane', 'nodes'),
+    ('Weave Rupture', 'arcane', 'rift'), ('Four Winds of the Weave', 'arcane', 'swirl'), ('Arcane Resonance', 'arcane', 'ring'),
+    ('Arcane Surge', 'arcane', 'arrowup'), ('Elemental Unravel', 'shadow', 'chain'), ('Weave Mend', 'water', 'drop'),
+    ('Magma Spout', 'fire', 'mountain'), ('Hailstorm Spiral', 'frost', 'dots'), ('Thunder Cage', 'light', 'bolt'),
+    ('Elemental Convergence', 'fire', 'twin'), ('Cataclysm Rain', 'fire', 'meteor'), ('Elemental Attunement', 'nature', 'nodes'),
+    ('Overflow', 'water', 'wave'), ('Brittle Frost', 'frost', 'crystal'), ('Cinder Cocoon', 'ember', 'shield'),
+    ('Mirror Needle', 'arcane', 'missile'), ('Phantasm Swirl', 'shadow', 'ghost'), ('False Floor', 'shadow', 'rift'),
+    ('Kaleidoscope Ray', 'arcane', 'ricochet'), ('Hall of Endless Reflections', 'arcane', 'eye'), ('Lucid Haven', 'holy', 'ring'),
+    ("Muse's Grace", 'light', 'arrowup'), ('Mind Fog', 'shadow', 'smoke'), ('Prismatic Renewal', 'holy', 'burst')]
 
 def render(theme, glyph):
     c = COL[theme]

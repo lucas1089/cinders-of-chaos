@@ -191,4 +191,23 @@ eq(a, -100, "between players half: +5% dealt, -5% taken, 0.9975 rounds back")
 a = health.onHealthChange(me, mob, 100, COMBAT_HEALING, 0, 0, 0)
 eq(a, 100, "healing passes")
 
+-- narrowed auras (an `only` field, an elemental aura of one element): their own key, applied to the hits that fit
+eq(X.auraKey({kind = "damageTaken", only = "physical"}), "damageTaken:physical", "only narrows the key")
+eq(X.auraKey({kind = "damageDealt", only = "dot"}), "damageDealt:dot", "a damage over time aura")
+eq(X.auraKey({kind = "elemental", element = "death"}), "elemental:death", "an elemental aura of one element")
+eq(X.auraKey({kind = "elemental", elements = {"fire", "ice"}}), "elemental", "an elemental aura of a list keeps the plain key")
+eq(X.auraKey({kind = "regen"}), "regen", "a plain aura")
+COMBAT_PHYSICALDAMAGE, COMBAT_DEATHDAMAGE, ORIGIN_CONDITION = 1, 32, 1
+X.state, X.debuffs = {}, {}
+local mob3 = creature(502, false, {})
+X.state[me:getId()] = {["damageTaken:physical"] = {value = 0.10, untilMs = 99999}}
+eq(X.onHealth(me, mob3, -100, 0, 0, 0, COMBAT_PHYSICALDAMAGE), -90, "a physical-only ward takes 10% of a physical hit")
+eq(X.onHealth(me, mob3, -100, 0, 0, 0, COMBAT_DEATHDAMAGE), -100, "and nothing of a death hit")
+X.state[me:getId()] = {["elemental:death"] = {value = 0.10, untilMs = 99999}, ["damageDealt:dot"] = {value = 0.10, untilMs = 99999}}
+eq(X.onHealth(mob3, me, -100, 0, 0, 0, COMBAT_DEATHDAMAGE), -110, "a death aura adds to a death hit")
+eq(X.onHealth(mob3, me, -100, 0, 0, 0, COMBAT_PHYSICALDAMAGE), -100, "and not to a physical one")
+eq(X.onHealth(mob3, me, -100, 0, ORIGIN_CONDITION, 0, COMBAT_PHYSICALDAMAGE), -110, "a damage over time aura adds to a tick")
+eq(X.onHealth(mob3, me, -100, 0, ORIGIN_CONDITION, 0, COMBAT_DEATHDAMAGE), -121, "a death tick takes both")
+X.state = {}
+
 print("class_auras_test: " .. checks .. " checks ok")

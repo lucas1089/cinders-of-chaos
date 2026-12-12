@@ -874,6 +874,9 @@ SPELL_ICONS = {
     # Monk line (O982): the new auras and buffs (ns_<spell key>, data/lib/chaos_buffs.lua B.addNewSpells)
     'ns_hollow_momentum': 'vyr umh qhal', 'ns_inner_fire': 'vyr pyr qhal', 'ns_iron_body': 'tor brak qhal',
     'ns_mantra_of_flowing_chi': 'reth vas qhal', 'ns_shade_discipline': 'tor umh qhal', 'ns_still_mind': 'tor mynd qhal',
+    # Mystic line (O982): the new auras and buffs (server new_spells_mystic_config.lua, registry keys ns_<spell key>)
+    'ns_arcane_resonance': 'vael aeth kin', 'ns_arcane_surge': 'vyr aeth', 'ns_elemental_attunement': 'vael kin pyr hyr',
+    'ns_lucid_haven': 'vael spek ael', 'ns_muses_grace': 'vyr kin nir', 'ns_overflow': 'vyr gal aeth',
 }
 
 DEBUFFS = {'poison', 'burning', 'energy', 'bleeding', 'drowning', 'freezing', 'dazzled', 'cursed', 'paralyze', 'drunk',
