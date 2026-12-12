@@ -117,6 +117,15 @@ PROBES[185] = function() -- Corpse Explosion: a corpse in reach is needed; the b
 		return avg(lo, hi)
 	end
 end
+-- Ranger line (O982): Wolf Lunge and Alpha's Call deal the mauls of their spec's key (new_spells_ranger_config.lua `maul`) per wolf
+local function rangerWolf(s)
+	return function(Probe)
+		local spec = ChaosNewSpells.byId[s.id]
+		local lo, hi = ChaosClasses.maulValuesFor(Probe.caster, spec.maul)
+		return avg(lo, hi)
+	end
+end
+PROBES[301], PROBES[303] = rangerWolf, rangerWolf -- Wolf Lunge, Alpha's Call
 PROBES[188] = function() -- Bone Offering: a skeleton is needed; ChaosNecroCore.offeringValues of the skeleton's health
 	return function(Probe)
 		local lo, hi = ChaosNecroCore.offeringValues(NecroSpell.cfg, Probe.P.lvl, Probe.P.ml, 1000)
@@ -134,6 +143,9 @@ local function measure(s, cls, p)
 	Probe.set({voc = CLASS[cls][1]})
 	if ChaosSnares and ChaosSnaresCore then
 		ChaosSnares.state = ChaosSnaresCore.newState() -- one snare at a time
+	end
+	if RangerNew then
+		RangerNew.marks = {} -- O982: the Deadeye's marks a cast before left on the probe target
 	end
 	local res = Probe.cast(s.script)
 	local dmg, heal = Probe.total(res)

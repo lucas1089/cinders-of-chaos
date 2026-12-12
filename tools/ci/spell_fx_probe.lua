@@ -131,6 +131,7 @@ _G.Position = Position
 
 ------------------------------------------------------------------ creatures
 local SKELETON
+local WOLF -- O982: a Beastmaster's companion, so the wolf spells of the Ranger line cast in the mock
 local function makeCreature(id, pos, isPlayer)
 	local c = {_id = id, _pos = pos}
 	local voc = setmetatable({getId = function() return vocId end, getBase = function() return Any end, getName = function() return "voc" end}, {__index = function() return function() return Any end end})
@@ -149,7 +150,9 @@ local function makeCreature(id, pos, isPlayer)
 		getSpeed = function() return 200 end, getBaseSpeed = function() return 200 end,
 		getSex = function() return 1 end,
 		getParty = function() return nil end, getGuild = function() return nil end,
-		getMaster = function() return nil end, getSummons = function() return (isPlayer and awake and SKELETON) and {SKELETON} or {} end,
+		getMaster = function() return nil end, getSummons = function()
+			if isPlayer and WOLF and vocId == 15 then return {WOLF} end
+			return (isPlayer and awake and SKELETON) and {SKELETON} or {} end,
 		getOutfit = function() return {lookType = 128} end,
 		getSpectators = function() return {} end,
 		getCondition = function() return nil end, hasCondition = function() return false end,
@@ -187,6 +190,8 @@ if awake then
 	rawset(SKELETON, "getName", function() return "Risen Skeleton" end)
 	rawset(SKELETON, "remove", function() end)
 end
+WOLF = makeCreature(4, {x = TARGET_POS.x - 1, y = TARGET_POS.y + 1, z = 7}, false)
+rawset(WOLF, "getName", function() return "War Wolf" end)
 local caster = makeCreature(1, CASTER_POS, true)
 local target = makeCreature(2, TARGET_POS, false)
 function Player(id) if id == 1 or id == caster or (type(id) == "table" and id._id == 1) then return caster end return nil end

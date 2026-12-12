@@ -889,6 +889,9 @@ SPELL_ICONS = {
     # Warrior line (O982): the auras and buffs of new_spells_warrior_config.lua (bar key ns_<spell key>)
     'ns_anvilheart': 'tor gal tyr', 'ns_aura_of_the_wall': 'tor kin mur', 'ns_banner_of_the_iron_band': 'vyr kin vant brak',
     'ns_blood_oath': 'vyr cruor sang', 'ns_forge_rhythm': 'vyr brak ira', 'ns_war_drums': 'vyr kin khar',
+    # Ranger line (O982): the auras and buffs of new_spells_ranger_config.lua (bar key ns_<spell key>)
+    'ns_dead_calm': 'vyr judh senn', 'ns_feral_fury': 'vyr ferh khar', 'ns_hunters_vigil': 'vyr kin sag',
+    'ns_pack_bond': 'vyr kin ferh', 'ns_quiver_of_dawn': 'vyr aurr sag', 'ns_sight_of_the_hunt': 'vyr kin sekh',
 }
 
 DEBUFFS = {'poison', 'burning', 'energy', 'bleeding', 'drowning', 'freezing', 'dazzled', 'cursed', 'paralyze', 'drunk',

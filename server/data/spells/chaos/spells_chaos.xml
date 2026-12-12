@@ -1005,6 +1005,105 @@
 	</instant>
 	<!-- END new spells Warrior line -->
 	<!-- BEGIN new spells Ranger line (lot 2: Ranger 283-291, Deadeye 292-300, Beastmaster 301-309) -->
+	<instant group="attack" spellid="283" name="Split Arrow" words="kah sag frak" level="12" mana="20" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/ranger/split_arrow.lua">
+		<vocation name="Ranger" />
+		<vocation name="Deadeye" />
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="attack" spellid="284" name="Dawn Ricochet" words="kah aurr zarn" level="35" mana="27" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/ranger/dawn_ricochet.lua">
+		<vocation name="Ranger" />
+		<vocation name="Deadeye" />
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="attack" spellid="285" name="Sunflare Trap" words="rhut sol orr" level="75" mana="95" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/ranger/sunflare_trap.lua">
+		<vocation name="Ranger" />
+		<vocation name="Deadeye" />
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="attack" spellid="286" name="Lance of Morning" words="kah lyss lanc" level="150" mana="109" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/ranger/lance_of_morning.lua">
+		<vocation name="Ranger" />
+		<vocation name="Deadeye" />
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="attack" spellid="287" name="Dawnfall Barrage" words="drai zar aurr volv" level="450" mana="960" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/ranger/dawnfall_barrage.lua">
+		<vocation name="Ranger" />
+		<vocation name="Deadeye" />
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="support" spellid="288" name="Hunter's Vigil" words="vyr kin sag" level="90" mana="200" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/ranger/hunters_vigil.lua">
+		<vocation name="Ranger" />
+		<vocation name="Deadeye" />
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="support" spellid="289" name="Quiver of Dawn" words="vyr aurr sag" level="45" mana="40" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/ranger/quiver_of_dawn.lua">
+		<vocation name="Ranger" />
+		<vocation name="Deadeye" />
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="support" spellid="290" name="Pinning Shot" words="shak sag" level="60" mana="70" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/ranger/pinning_shot.lua">
+		<vocation name="Ranger" />
+		<vocation name="Deadeye" />
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="healing" spellid="291" name="Sunlit Salve" words="saen lyss kin" level="20" mana="40" premium="0" aggressive="0" selftarget="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/ranger/sunlit_salve.lua">
+		<vocation name="Ranger" />
+		<vocation name="Deadeye" />
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="attack" spellid="292" name="Bolt Through" words="kah lanc brak" level="110" mana="30" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/bolt_through.lua">
+		<vocation name="Deadeye" />
+	</instant>
+	<instant group="attack" spellid="293" name="Mark Detonation" words="kah judh orr" level="170" mana="189" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/mark_detonation.lua">
+		<vocation name="Deadeye" />
+	</instant>
+	<instant group="attack" spellid="294" name="Heartseeker" words="kah sekh judh" level="260" mana="297" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/heartseeker.lua">
+		<vocation name="Deadeye" />
+	</instant>
+	<instant group="attack" spellid="295" name="Crossfire" words="drai xir zhul" level="380" mana="486" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/crossfire.lua">
+		<vocation name="Deadeye" />
+	</instant>
+	<instant group="attack" spellid="296" name="Execution Bolt" words="kah zar judh brak" level="700" mana="1620" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/execution_bolt.lua">
+		<vocation name="Deadeye" />
+	</instant>
+	<instant group="support" spellid="297" name="Sight of the Hunt" words="vyr kin sekh" level="130" mana="300" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/sight_of_the_hunt.lua">
+		<vocation name="Deadeye" />
+	</instant>
+	<instant group="support" spellid="298" name="Dead Calm" words="vyr judh senn" level="220" mana="160" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/dead_calm.lua">
+		<vocation name="Deadeye" />
+	</instant>
+	<instant group="support" spellid="299" name="Expose Weakness" words="hesh gro frak" level="320" mana="150" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/expose_weakness.lua">
+		<vocation name="Deadeye" />
+	</instant>
+	<instant group="healing" spellid="300" name="Field Tourniquet" words="reth sang" level="150" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="15000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/field_tourniquet.lua">
+		<vocation name="Deadeye" />
+	</instant>
+	<instant group="attack" spellid="301" name="Wolf Lunge" words="kah luth skai" level="110" mana="200" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/wolf_lunge.lua">
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="attack" spellid="302" name="Thorned Net" words="drai brin thral" level="170" mana="189" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/thorned_net.lua">
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="attack" spellid="303" name="Alpha's Call" words="drai ferh rhov" level="260" mana="160" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/alphas_call.lua">
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="attack" spellid="304" name="Hawk Dive" words="kah ferh zarn" level="380" mana="104" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/hawk_dive.lua">
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="attack" spellid="305" name="Wild Hunt" words="drai zar ferh luth" level="700" mana="1728" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/wild_hunt.lua">
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="support" spellid="306" name="Pack Bond" words="vyr kin ferh" level="130" mana="300" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/pack_bond.lua">
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="support" spellid="307" name="Feral Fury" words="vyr ferh khar" level="220" mana="160" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/feral_fury.lua">
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="support" spellid="308" name="Hunter's Scent" words="hesh sekh ferh" level="320" mana="150" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/hunters_scent.lua">
+		<vocation name="Beastmaster" />
+	</instant>
+	<instant group="healing" spellid="309" name="Den Rest" words="saen ferh reth" level="150" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="15000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/den_rest.lua">
+		<vocation name="Beastmaster" />
+	</instant>
 	<!-- END new spells Ranger line -->
 	<!-- BEGIN new spells Mystic line (lot 3: Mystic 310-318, Elementalist 319-327, Illusionist 328-336) -->
 	<!-- Mystic 310-318 (also the Elementalist and the Illusionist), Elementalist 319-327, Illusionist 328-336: numbers in

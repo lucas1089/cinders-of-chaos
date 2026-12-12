@@ -536,7 +536,17 @@ ICONS = [  # (spell name, theme, glyph)
     ('Anvilheart', 'ember', 'shield'), ('Challenging Roar', 'ember', 'howl'), ('Steel Recovery', 'steel', 'cross'),
     ('Frenzied Whirl', 'blood', 'sweep'), ('Blood Arc', 'blood', 'wave'), ('Ravager Leap', 'blood', 'pounce'),
     ('Red Maelstrom', 'blood', 'swirl'), ('Last Rampage', 'blood', 'greataxe'), ('War Drums', 'ember', 'ring'),
-    ('Blood Oath', 'blood', 'drop'), ('Terrifying Howl', 'shadow', 'howl'), ('Bloodfeast', 'blood', 'fang')]
+    ('Blood Oath', 'blood', 'drop'), ('Terrifying Howl', 'shadow', 'howl'), ('Bloodfeast', 'blood', 'fang'),
+    # Ranger line (O982): Ranger 283-291, Deadeye 292-300, Beastmaster 301-309, in spell id order (cells 535-561)
+    ('Split Arrow', 'light', 'twin'), ('Dawn Ricochet', 'holy', 'ricochet'), ('Sunflare Trap', 'light', 'burst'),
+    ('Lance of Morning', 'holy', 'missile'), ('Dawnfall Barrage', 'light', 'arrows'), ("Hunter's Vigil", 'light', 'ring'),
+    ('Quiver of Dawn', 'holy', 'arrowup'), ('Pinning Shot', 'steel', 'chain'), ('Sunlit Salve', 'holy', 'cross'),
+    ('Bolt Through', 'steel', 'missile'), ('Mark Detonation', 'blood', 'eye'), ('Heartseeker', 'blood', 'shrapnel'),
+    ('Crossfire', 'arcane', 'twin'), ('Execution Bolt', 'shadow', 'bolt'), ('Sight of the Hunt', 'holy', 'eye'),
+    ('Dead Calm', 'water', 'ring'), ('Expose Weakness', 'light', 'shrapnel'), ('Field Tourniquet', 'blood', 'cross'),
+    ('Wolf Lunge', 'steel', 'pounce'), ('Thorned Net', 'poison', 'thorns'), ("Alpha's Call", 'nature', 'howl'),
+    ('Hawk Dive', 'nature', 'dash'), ('Wild Hunt', 'frost', 'fang'), ('Pack Bond', 'nature', 'paw'),
+    ('Feral Fury', 'ember', 'fang'), ("Hunter's Scent", 'poison', 'smoke'), ('Den Rest', 'nature', 'leaf')]
 
 def render(theme, glyph):
     c = COL[theme]

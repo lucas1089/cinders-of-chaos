@@ -182,9 +182,15 @@ M.classDamage = {
 	-- spells and the auto attack; the bites are dealt without an event, so it never touched them) and puts the class
 	-- back into its pack and boss bands (pack_model.py / boss_model.py --check call companion_model.apply).
 	-- Was {{50, 0.90}, {100, 0.90}, {200, 0.92}, {300, 1.05}, {400, 0.99}, {550, 0.95}, {700, 0.91}, {800, 0.87}, {1000, 0.85}, {1200, 0.81}} until O332.
-	beastmaster = {{50, 0.97}, {60, 0.97}, {100, 0.854}, {200, 0.857}, {300, 0.821}, {400, 0.527}, {500, 0.459}, {550, 0.448}, {700, 0.417}, {800, 0.392}, {1000, 0.39}, {1200, 0.365}},
-	ranger = {{60, 1}, {100, 0.48}, {300, 0.604}, {500, 0.749}, {800, 0.673}, {1000, 0.627}},
-	deadeye = {{60, 1}, {100, 0.54}, {300, 0.579}, {500, 0.611}, {800, 0.697}, {1000, 0.76}},
+	-- O982 (Ranger line): level 100 x 0.922, the inverse of the best-set gain of the new spells there (rotation_sim.py); 500 and 1000
+	-- stay (the spell factors of the new spells hold them within 3%); was {100, 0.854}
+	beastmaster = {{50, 0.97}, {60, 0.97}, {100, 0.7874}, {200, 0.857}, {300, 0.821}, {400, 0.527}, {500, 0.459}, {550, 0.448}, {700, 0.417}, {800, 0.392}, {1000, 0.39}, {1200, 0.365}},
+	-- O982 (Ranger line): level 100 x 0.895 for the new spells' gain there (rotation_sim.py; the class band of class_dps_model.py
+	-- holds it from the full 0.857), 200 keeps its old value; was {100, 0.48}, no 200 point
+	ranger = {{60, 1}, {100, 0.4296}, {200, 0.542}, {300, 0.604}, {500, 0.749}, {800, 0.673}, {1000, 0.627}},
+	-- O982 (Ranger line): level 100 x 0.922 for the new spells' gain there (rotation_sim.py), 200 keeps its old value; was
+	-- {100, 0.54}, no 200 point
+	deadeye = {{60, 1}, {100, 0.4979}, {200, 0.5595}, {300, 0.579}, {500, 0.611}, {800, 0.697}, {1000, 0.76}},
 }
 function M.damageFactor(classKey, lineKey, level)
 	local pts = (classKey and M.classDamage[classKey]) or (lineKey and M.classDamage[lineKey])

@@ -1250,3 +1250,90 @@ id,spell,tier,pick,role,element,kind,over,name_en,name_pt
 282,Bloodfeast,I,2,heal,,BLOOM,,Bloom,Florescer
 282,Bloodfeast,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
 282,Bloodfeast,II,2,heal,,CLEANSE,,Cleanse,Purificação
+283,Split Arrow,I,1,damage,physical,CHAIN,,Chaining,Corrente
+283,Split Arrow,I,2,damage,physical,REND,,Rending,Dilacerante
+283,Split Arrow,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+283,Split Arrow,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+283,Split Arrow,II,2,damage,physical,SEEK,,Seeking,Busca
+284,Dawn Ricochet,I,1,damage,holy,SPLIT,,Splintering,Fragmentado
+284,Dawn Ricochet,I,2,damage,holy,REND,,Rending,Dilacerante
+284,Dawn Ricochet,I,3,damage,holy,SHIFT:energy,,Energy Shift,Mudança de Energia
+284,Dawn Ricochet,II,1,damage,holy,SEEK,,Seeking,Busca
+284,Dawn Ricochet,II,2,damage,holy,CASCADE,,Cascade,Cascata
+285,Sunflare Trap,I,1,damage,holy,ECHO,,Echo,Eco
+285,Sunflare Trap,I,2,damage,holy,PULL,,Gravity Pull,Atração Gravitacional
+285,Sunflare Trap,I,3,damage,holy,SHIFT:energy,,Energy Shift,Mudança de Energia
+285,Sunflare Trap,II,1,damage,holy,OVERCHARGE,,Overcharge,Sobrecarga
+285,Sunflare Trap,II,2,damage,holy,CASCADE,,Cascade,Cascata
+286,Lance of Morning,I,1,damage,holy,PIERCE,,Piercing,Perfurante
+286,Lance of Morning,I,2,damage,holy,SPLIT,,Splintering,Fragmentado
+286,Lance of Morning,I,3,damage,holy,SHIFT:energy,,Energy Shift,Mudança de Energia
+286,Lance of Morning,II,1,damage,holy,TWIN,,Twin Cast,Conjuração Gêmea
+286,Lance of Morning,II,2,damage,holy,SIPHON,,Siphon,Sifão
+287,Dawnfall Barrage,I,1,damage,holy,ECHO,,Echo,Eco
+287,Dawnfall Barrage,I,2,damage,holy,PULL,,Gravity Pull,Atração Gravitacional
+287,Dawnfall Barrage,I,3,damage,holy,SHIFT:energy,,Energy Shift,Mudança de Energia
+287,Dawnfall Barrage,II,1,damage,holy,SPREAD,,Spreading,Contágio
+287,Dawnfall Barrage,II,2,damage,holy,OVERCHARGE,,Overcharge,Sobrecarga
+291,Sunlit Salve,I,1,heal,,RIPPLE,,Ripple,Ondulação
+291,Sunlit Salve,I,2,heal,,PULSE,,Pulse,Pulso
+291,Sunlit Salve,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+291,Sunlit Salve,II,2,heal,,LINK,,Link,Elo
+292,Bolt Through,I,1,damage,physical,PIERCE,,Piercing,Perfurante
+292,Bolt Through,I,2,damage,physical,SPLIT,,Splintering,Fragmentado
+292,Bolt Through,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+292,Bolt Through,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+292,Bolt Through,II,2,damage,physical,SIPHON,,Siphon,Sifão
+293,Mark Detonation,I,1,damage,physical,CHAIN,,Chaining,Corrente
+293,Mark Detonation,I,2,damage,physical,REND,,Rending,Dilacerante
+293,Mark Detonation,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+293,Mark Detonation,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+293,Mark Detonation,II,2,damage,physical,SEEK,,Seeking,Busca
+294,Heartseeker,I,1,damage,physical,ECHO,,Echo,Eco
+294,Heartseeker,I,2,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+294,Heartseeker,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+294,Heartseeker,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+294,Heartseeker,II,2,damage,physical,CASCADE,,Cascade,Cascata
+295,Crossfire,I,1,damage,energy,GROUND,,Scorched Ground,Chão Marcado
+295,Crossfire,I,2,damage,energy,DELAY,,Delayed Burst,Explosão Retardada
+295,Crossfire,I,3,damage,energy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+295,Crossfire,II,1,damage,energy,CASCADE,,Cascade,Cascata
+295,Crossfire,II,2,damage,energy,TWIN,,Twin Cast,Conjuração Gêmea
+296,Execution Bolt,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+296,Execution Bolt,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+296,Execution Bolt,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+296,Execution Bolt,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+296,Execution Bolt,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+300,Field Tourniquet,I,1,heal,,WARD,,Ward,Resguardo
+300,Field Tourniquet,I,2,heal,,BLOOM,,Bloom,Florescer
+300,Field Tourniquet,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+300,Field Tourniquet,II,2,heal,,CLEANSE,,Cleanse,Purificação
+301,Wolf Lunge,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+301,Wolf Lunge,I,2,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+301,Wolf Lunge,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+301,Wolf Lunge,II,1,damage,physical,CASCADE,,Cascade,Cascata
+301,Wolf Lunge,II,2,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+302,Thorned Net,I,1,damage,earth,PULL,,Gravity Pull,Atração Gravitacional
+302,Thorned Net,I,2,damage,earth,ECHO,,Echo,Eco
+302,Thorned Net,I,3,damage,earth,SHIFT:energy,,Energy Shift,Mudança de Energia
+302,Thorned Net,II,1,damage,earth,SPREAD,,Spreading,Contágio
+302,Thorned Net,II,2,damage,earth,AFTERMATH,,Aftermath,Rescaldo
+303,Alpha's Call,I,1,damage,physical,ECHO,,Echo,Eco
+303,Alpha's Call,I,2,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+303,Alpha's Call,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+303,Alpha's Call,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+303,Alpha's Call,II,2,damage,physical,SPREAD,,Spreading,Contágio
+304,Hawk Dive,I,1,damage,earth,SPLIT,,Splintering,Fragmentado
+304,Hawk Dive,I,2,damage,earth,REND,,Rending,Dilacerante
+304,Hawk Dive,I,3,damage,earth,SHIFT:energy,,Energy Shift,Mudança de Energia
+304,Hawk Dive,II,1,damage,earth,SEEK,,Seeking,Busca
+304,Hawk Dive,II,2,damage,earth,CASCADE,,Cascade,Cascata
+305,Wild Hunt,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+305,Wild Hunt,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+305,Wild Hunt,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+305,Wild Hunt,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+305,Wild Hunt,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+309,Den Rest,I,1,heal,,WARD,,Ward,Resguardo
+309,Den Rest,I,2,heal,,BLOOM,,Bloom,Florescer
+309,Den Rest,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+309,Den Rest,II,2,heal,,CLEANSE,,Cleanse,Purificação

@@ -5050,6 +5050,8 @@ one in its band (`--named` prints the table below: change against the level medi
 **Side effects held by the models.**
 - The Earth card set poison 4 -> 3% (`cards_config.lua`): the Beastmaster's earth set led its best mixed build by +0.57% once
   Packhunter's Dart was lifted (card_set_model.py).
+- O982 (the Ranger line spells): the Earth card set poison 3 -> 1.5% (`cards_config.lua`): Thorned Net and Hawk Dive, two new Earth
+  spells of the Beastmaster at the viability floor, made its earth set lead the best mixed build by +0.95% (card_set_model.py).
 - `pvp_balance_config.lua` exception `Samurai@100` burst 0.92: Gutting Slash (lift 2.24 at 100) opens the set, the burst share
   went from 0.70 to 0.90. Levels 500 and 1000 are unchanged.
 
@@ -5141,7 +5143,7 @@ Two keystones that change what a class casts:
   open to every class, each gained one link, nothing else changed. Both nodes are open to the 21 classes. The cheapest route
   from the root is 11 nodes for Narrow and 13 for Echoing (round 4: 10 to 15). Appended after 708: every old tree and build
   code stays valid (format 6). Icons reuse the cells of `ksHuntersFocus` and `ksArcaneEcho` (no new PNG). Client tooltips
-  give the range by class (Narrow: 40% sooner, 0% to 32% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
+  give the range by class (Narrow: 40% sooner, 0% to 31% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
   `tests/rotation_rites_test.lua` holds them to the config. The Unity tree (`PassiveTree.json`) was rebuilt.
 - **Keystone cap.** An `rt*` flag is a keystone of its own kind `rite` (`passivetree_core.lua` `keystoneKind`): it counts for
   the cap of 3 like the other four kinds (49 keystones now), shows in the loadout and trends lists (`loadouts_core.lua`,

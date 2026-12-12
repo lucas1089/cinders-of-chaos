@@ -108,5 +108,19 @@ ChaosSpellbookAreas = {
 	["Blood Arc"] = {shape = "wave", depth = 3, halfWidth = 1}, -- the 3 x 3 tiles in front of you
 	["Ravager Leap"] = {shape = "circle", radius = 2},        -- every monster within 2 sqm of where you land
 	["Red Maelstrom"] = {shape = "around", radius = 1},       -- the 3x3 round you as you move
-	["Last Rampage"] = {shape = "around", radius = 3}         -- rings round you, out to 3 sqm
+	["Last Rampage"] = {shape = "around", radius = 3},        -- rings round you, out to 3 sqm
+	-- Ranger line (O982): the new spells of new_spells_ranger_config.lua that hit more than their target
+	["Split Arrow"] = {shape = "circle", radius = 2},         -- two splinters fly on behind the target
+	["Dawn Ricochet"] = {shape = "circle", radius = 3},       -- jumps to 2 more within 3 sqm of the last one hit
+	["Sunflare Trap"] = {shape = "circle", radius = 2},       -- the burst within 2 sqm of the trap
+	["Lance of Morning"] = {shape = "line", length = 7},      -- 7 tiles in front of you
+	["Dawnfall Barrage"] = {shape = "circle", radius = 3},    -- 12 arrows fall within 3 sqm of the target
+	["Bolt Through"] = {shape = "line", length = 4},          -- 4 tiles in front of you
+	["Crossfire"] = {shape = "circle", radius = 1},           -- a cross of arm 1 on the target
+	["Execution Bolt"] = {shape = "circle", radius = 1},      -- the target, then the ring round it
+	["Wolf Lunge"] = {shape = "circle", radius = 1},          -- every monster within 1 sqm of the target
+	["Thorned Net"] = {shape = "circle", radius = 1},         -- the 3x3 net on the target, 4 pulses
+	["Alpha's Call"] = {shape = "wave", depth = 3, halfWidth = 1}, -- a 3 x 3 cone ahead of each wolf
+	["Hawk Dive"] = {shape = "circle", radius = 3},           -- jumps to 3 more within 3 sqm of the last one hit
+	["Wild Hunt"] = {shape = "line", length = 8}              -- six spirit wolves run 8 tiles in front of you
 }
