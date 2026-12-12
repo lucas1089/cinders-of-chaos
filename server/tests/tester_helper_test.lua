@@ -5712,7 +5712,7 @@ end
 -- O986: `!tester optin` (helper v71): PvP by choice outside a PvP place for the closed check closed_pvp_optin; "pvp optin off" while the switch is
 -- off; fight / skull / clear / reset only in the closed test mode; probe asks the guard's rule quietly between two testers
 do
-	check(HELPER_VERSION >= 71, "the helper is version 71 or later (O986: optin)")
+	check(HELPER_VERSION >= 72, "the helper is version 72 or later (O986 b: optin inFight reads the fight's condition id)")
 	check(H.COMMANDS.optin and H.parseCommand("optin state #3") == "optin", "optin is a registered command")
 	eq(H.parseOptin("").what, "state", "optin: no word is the state")
 	eq(H.parseOptin(" STATE ").what, "state", "optin state (any case)")
@@ -5731,8 +5731,8 @@ do
 		and select(2, H.parseOptin("kill all")) == H.OPTIN_USAGE, "optin: anything else is the usage")
 
 	local saved = {ChaosPvpOptIn, ChaosTestersCore, Chaos.pvpOptInConfig, Player, Condition, CONDITION_INFIGHT, CONDITIONID_DEFAULT,
-		SKULL_NONE, SKULL_WHITE, RETURNVALUE_NOERROR, RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER}
-	CONDITION_INFIGHT, CONDITIONID_DEFAULT, SKULL_NONE, SKULL_WHITE = 1024, 0, 0, 3
+		SKULL_NONE, SKULL_WHITE, RETURNVALUE_NOERROR, RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, CONDITIONID_COMBAT}
+	CONDITION_INFIGHT, CONDITIONID_DEFAULT, CONDITIONID_COMBAT, SKULL_NONE, SKULL_WHITE = 1024, 0, 1, 0, 3
 	RETURNVALUE_NOERROR, RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER = 0, 23
 	local oa = creature(268435493, "Tester Opa", {store = {[ST] = 1}})
 	local ob = creature(268435494, "Tester Opb", {store = {[ST] = 1}})
@@ -5742,11 +5742,16 @@ do
 		p.getSkull = function(self) return self.skull end
 		p.setSkull = function(self, v) self.skull = v end
 		p.isPzLocked = function() return false end
-		p.getCondition = function(self, c) return self.cond[c] end
+		-- the engine's lookups: getCondition(type[, id]) asks one id (CONDITIONID_COMBAT when none), hasCondition(type) any id (O986 b)
+		p.getCondition = function(self, c, id)
+			local x = self.cond[c]
+			return x and x.id == (id or CONDITIONID_COMBAT) and x or nil
+		end
+		p.hasCondition = function(self, c) return self.cond[c] ~= nil end
 		p.addCondition = function(self, c) self.cond[c.kind] = c end
 		p.removeCondition = function(self, c) self.cond[c] = nil end
 	end
-	Condition = function(kind) return {kind = kind, setTicks = function(c, ms) c.ms = ms end} end
+	Condition = function(kind, id) return {kind = kind, id = id or CONDITIONID_COMBAT, setTicks = function(c, ms) c.ms = ms end} end
 	Player = function(id)
 		if type(id) == "string" then
 			for _, p in ipairs({oa, ob, real}) do
@@ -5809,6 +5814,7 @@ do
 	talks["!tester"].onSay(oa, "!tester", "optin fight 6 #70")
 	check(oa.cond[CONDITION_INFIGHT] and oa.cond[CONDITION_INFIGHT].ms == 6000 and last(oa):find('"inFight":true', 1, true),
 		"optin fight: the in-fight condition for 6 s: " .. last(oa))
+	eq(oa.cond[CONDITION_INFIGHT].id, CONDITIONID_DEFAULT, "optin fight: the id of a real fight (Player::addInFightTicks)")
 	talks["!tester"].onSay(oa, "!tester", "optin skull #71")
 	check(oa.skull == SKULL_WHITE and last(oa):find('"helperSkull":true', 1, true), "optin skull: a white skull of the helper")
 	ob.skull = SKULL_WHITE
@@ -5822,7 +5828,7 @@ do
 	talks["!tester"].onSay(oa, "!tester", "optin reset #75")
 	check(resets[1] == "Tester Opa" and last(oa):find('"on":false', 1, true), "optin reset: through X.reset")
 	ChaosPvpOptIn, ChaosTestersCore, Chaos.pvpOptInConfig, Player, Condition, CONDITION_INFIGHT, CONDITIONID_DEFAULT,
-		SKULL_NONE, SKULL_WHITE, RETURNVALUE_NOERROR, RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER = (table.unpack or unpack)(saved, 1, 11)
+		SKULL_NONE, SKULL_WHITE, RETURNVALUE_NOERROR, RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, CONDITIONID_COMBAT = (table.unpack or unpack)(saved, 1, 12)
 end
 
 print = origPrint

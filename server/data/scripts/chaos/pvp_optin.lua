@@ -96,7 +96,9 @@ local function pvpSkull(player)
 end
 
 local function ctxOf(player)
-	local inFight = player:getCondition(CONDITION_INFIGHT) ~= nil
+	-- any id: the engine's in-fight condition of a fight is CONDITIONID_DEFAULT, and getCondition without an id asks
+	-- CONDITIONID_COMBAT only (live run O986 b: a bot in a fight turned its PvP on, a fight never cancelled a waiting change)
+	local inFight = player:hasCondition(CONDITION_INFIGHT) and true or false
 	local okPz, pz = pcall(function()
 		return player:isPzLocked()
 	end)

@@ -35427,12 +35427,18 @@ instead of open for everyone from level 50, so new players are not hunted in the
   `state {e, on, p?, left?, cd?}` (e 0: the rule is off, the button hides).
 - **Tester bots.** The PvP checks and the O811 / O808 fights hit testers only inside the PvP places (`tester_pvp.py`
   `PLACES`), where the switch has no say: no tester needs the flag. The switch itself has the closed check `closed_pvp_optin`
-  (`tester_checks.py`, helper v71 `!tester optin [state | probe NAME | ask on|off | fight [SECONDS] | skull | clear | reset]`): two testers
+  (`tester_checks.py`, helper v72 `!tester optin [state | probe NAME | ask on|off | fight [SECONDS] | skull | clear | reset]`): two testers
   in the temple, both off refused both ways, the bot's own `set on` on opcode 105 waits 10 s and is still refused while it waits, one on
   refused both ways, `on` refused in a fight, a fight cancels a waiting change, both on allowed both ways, `off` refused within the
   cooldown and with a white skull. The rule is asked through `X.guard` (the callback's own function, quiet), never by a hit: the testers'
   own guard keeps every tester hit outside a PvP place off. fight, skull, clear and reset are TEST ONLY, closed test mode only, and both
   switches are reset before and after. Live run: Live testers workflow, mode `checks`, only `closed_pvp_optin`, bots 2.
+  Both bots run it: the second waits while the first holds it as the partner (`OPTIN_HELD`, at most 240 s), then runs its own
+  with the roles swapped; the check frees both names when it ends.
+- **Fight lookup (O986 b, live run 2026-12-12).** A fight's in-fight condition is the engine's `CONDITIONID_DEFAULT`
+  (`Player::addInFightTicks`), and `getCondition(CONDITION_INFIGHT)` without an id asks `CONDITIONID_COMBAT` only: the rule never saw a
+  fight, so a player in a fight could turn PvP on and a fight did not cancel a waiting change. The rule and helper v72 read
+  `hasCondition(CONDITION_INFIGHT)` (any id); the check also fails when the helper's `fight` leaves the bot out of a fight.
 - **Tests:** `tests/pvp_optin_test.lua` (config, opcode, storages against the README table, the core, `pvp_optin.lua` on a
   mocked engine with `X.guard` and `X.reset`, the spell check with and without the global), `tests/tester_helper_test.lua` (`optin`),
   `tools/tester_checks_test.py` `PvpOptIn`, `tests/nameplate_test.lua`, client `game_pvpswitch/pvpswitchview_test.lua`,

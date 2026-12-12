@@ -15415,7 +15415,7 @@ class PvpOptIn(unittest.TestCase):
                 p = b['pend']
                 if not p:
                     continue
-                if self.t < b['fight'] and 'no-cancel' not in self.bugs:
+                if self.t < b['fight'] and 'no-cancel' not in self.bugs and 'no-fight' not in self.bugs:
                     b['pend'] = None
                 elif self.t >= p[1]:
                     b['on'], b['changed'], b['pend'] = p[0], self.t, None
@@ -15432,7 +15432,7 @@ class PvpOptIn(unittest.TestCase):
                 return b['pend'][0] == want and (False, 'pending_on') or (True, 'withdrawn')
             if want == b['on']:
                 return False, 'already_on' if want else 'already_off'
-            if self.t < b['fight']:
+            if self.t < b['fight'] and 'no-fight' not in self.bugs:
                 return False, 'fight'
             if not want and b['skull'] and 'skull' not in self.bugs:
                 return False, 'skull'
@@ -15462,7 +15462,8 @@ class PvpOptIn(unittest.TestCase):
             elif what == 'ask':
                 out['ok'], out['key'] = self.ask(who, words[1] == 'on')
             elif what == 'fight':
-                self.bots[who]['fight'] = self.t + int(words[1])
+                if 'unseen-fight' not in self.bugs:   # O986 b: the helper's condition under an id the server's lookup never sees
+                    self.bots[who]['fight'] = self.t + int(words[1])
             elif what == 'skull':
                 self.bots[who]['skull'] = True
             elif what == 'clear':
@@ -15477,8 +15478,14 @@ class PvpOptIn(unittest.TestCase):
         def __init__(self, game, off=False, closed=True, partner='Tester Bbb'):
             super().__init__(partner=partner)
             self.game, self.off, self.closed = game, off, closed
+            self.released, self.on_sleep = [], None
+
+        def release_partner(self, name, other):
+            self.released.append((name, other))
 
         async def sleep(self, seconds):
+            if self.on_sleep:
+                self.on_sleep(self)
             steps = int(seconds)
             for _ in range(steps):
                 self.game.t += 1
@@ -15529,7 +15536,8 @@ class PvpOptIn(unittest.TestCase):
         self.assertFalse(any(b['on'] or b['skull'] for b in game.bots.values()), 'nothing left on')
 
     def test_bugs_fail(self):
-        for bug, word in (('open', 'both off: the guard let through'), ('no-cancel', 'did not cancel'), ('skull', 'off with a white skull')):
+        for bug, word in (('open', 'both off: the guard let through'), ('no-cancel', 'did not cancel'), ('skull', 'off with a white skull'),
+                          ('no-fight', 'on during a fight: pending_on'), ('unseen-fight', 'not in a fight after it')):
             r, _, game = self.check((bug,))
             self.assertEqual(r.status, TX.FAIL, bug)
             self.assertIn(word, r.detail)
@@ -15540,6 +15548,39 @@ class PvpOptIn(unittest.TestCase):
         self.assertIn('enabled = false', self.check(off=True)[0].detail)
         self.assertIn('closed test mode is off', self.check(closed=False)[0].detail)
         self.assertIn('no free bot', self.check(partner=None)[0].detail)
+
+    def test_partner_released(self):
+        """O986 b: the check frees both names when it ends (the live run's second bot found no partner: the names stayed busy 120 s)"""
+        TX.OPTIN_HELD.clear()
+        r, io, _ = self.check()
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(io.released, [('Tester Aaa', 'Tester Bbb')])
+        self.assertEqual(TX.OPTIN_HELD, {}, 'no hold left')
+        r, io, _ = self.check(('skull',))
+        self.assertEqual(io.released, [('Tester Aaa', 'Tester Bbb')], 'released after a FAIL too')
+
+    def test_second_direction_waits_for_the_first(self):
+        """O986 b: a bot held as the partner of another bot's check waits, then runs its own check with that bot (the other direction)"""
+        game = self.Game()
+        io = self.IO(game, partner=None)
+        TX.OPTIN_HELD.clear()
+        TX.OPTIN_HELD['Tester Aaa'] = 'Tester Bbb'
+        calls = {'n': 0}
+
+        def free_later(i):
+            calls['n'] += 1
+            if calls['n'] == 3:   # the first check ends: its hold goes, partner() finds the bot
+                TX.OPTIN_HELD.pop('Tester Aaa', None)
+                i.partner_name = 'Tester Bbb'
+        io.on_sleep = free_later
+        r = run(TX.check_closed_pvp_optin(io, 'Tester Aaa', 'Warrior', 500))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(TX.OPTIN_HELD, {})
+        # no hold: no wait, a plain SKIP
+        TX.OPTIN_HELD.clear()
+        io = self.IO(self.Game(), partner=None)
+        io.on_sleep = lambda i: self.fail('no wait without a hold')
+        self.assertIn('no free bot', run(TX.check_closed_pvp_optin(io, 'Tester Aaa', 'Warrior', 500)).detail)
 
     def test_probe_rule(self):
         self.assertEqual(TX.optin_probe_problem({'allowed': False, 'why': 'self_off', 'backWhy': 'self_off'}, False, 'self_off', 'self_off'), '')

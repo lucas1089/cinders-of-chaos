@@ -134,6 +134,8 @@
 --   * v71 (O986): "!tester optin [state | probe NAME | ask on|off | fight [SECONDS] | skull | clear | reset]": PvP by choice outside a PvP place
 --     (pvp_optin.lua: the guard's rule between two testers, the waiting change, the cooldown; fight, skull, clear and reset TEST ONLY, closed
 --     test mode only; tester_checks.py closed_pvp_optin)
+--   * v72 (O986 b): `optin state` reads the fight as pvp_optin.lua does now: hasCondition(CONDITION_INFIGHT), any id (a fight's condition
+--     is CONDITIONID_DEFAULT; getCondition without an id asked CONDITIONID_COMBAT and never saw one)
 --   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
 --     (testers_boss_config.lua actBosses, asked by name only); the answer's `layer` names an act boss copy's effect layer: the fight phase,
 --     the outfit shader set now and the one of the phase, and every layer the server set in order ("phase:id", campaign_bosses.lua)
@@ -171,7 +173,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 71
+HELPER_VERSION = 72
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -7099,7 +7101,7 @@ local function optinState(X, player)
 	end
 	return {on = X.isOn(player) and true or false, shows = X.shows(player) and true or false, place = X.place(player),
 		pending = pend and (pend.want and "on" or "off") or nil, left = pend and math.max(0, pend.at - t) or nil, cd = cd,
-		delay = cfg.delay, cooldown = cfg.cooldown, inFight = player:getCondition(CONDITION_INFIGHT) ~= nil,
+		delay = cfg.delay, cooldown = cfg.cooldown, inFight = player:hasCondition(CONDITION_INFIGHT) and true or false,
 		skull = okSk and sk or nil, pzLocked = okPz and pz or false, mirror = player:getStorageValue(st.mirror or 0),
 		helperSkull = T.optinSkull[player:getName()] and true or false}
 end

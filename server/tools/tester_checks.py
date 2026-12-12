@@ -8106,6 +8106,8 @@ async def check_closed_battleground_match(io, name, cls, level):
 OPTIN_OFF = 'pvp optin off'
 OPTIN_PAD = 3.0      # seconds past the 10 s wait before the bot reads the flag (the switch's think runs every second)
 OPTIN_FIGHT = 4      # seconds of the TEST ONLY in-fight condition that cancels a waiting change
+OPTIN_PAIR_WAIT = 240.0   # O986 b: seconds a bot whose partner() found none waits while another bot's check holds it as the partner
+OPTIN_HELD = {}      # O986 b: bot name -> the bot whose closed_pvp_optin holds it as the partner now (the second direction runs after it)
 
 
 def optin_state(r):
@@ -8142,11 +8144,33 @@ async def check_closed_pvp_optin(io, name, cls, level):
     if not s.get('closed'):
         return Result(key, name, cls, SKIP, 'closed test mode is off')
     other = await io.partner()
+    if not other and OPTIN_HELD.get(name):
+        # O986 b (live run 2026-12-12): with two bots both run this check at once; the first takes the other as its partner and the second
+        # found none. It waits while it is the partner of that check and then runs its own, the other direction (the roles swapped)
+        waited = 0.0
+        while OPTIN_HELD.get(name) and waited < OPTIN_PAIR_WAIT and io.alive():
+            await io.sleep(2.0)
+            waited += 2.0
+        other = await io.partner()
     if not other:
         return Result(key, name, cls, SKIP, 'no free bot in game')
+    OPTIN_HELD[other] = name
+    try:
+        return await optin_pair(io, key, name, cls, other)
+    finally:
+        if OPTIN_HELD.get(other) == name:
+            OPTIN_HELD.pop(other, None)
+        free = getattr(io, 'release_partner', None)   # O986 b: both names free again (the second bot's own check takes this one next)
+        if free is not None:
+            free(name, other)
+
+
+async def optin_pair(io, key, name, cls, other):
+    """closed_pvp_optin with its partner taken: `name` flips first, `other` is the one in the fight and with the skull"""
     if not await io.go('town') or not await io.go_of(other, 'town'):
         return Result(key, name, cls, SKIP, 'the helper did not bring both bots to the temple')
     await io.sleep(SETTLE)
+    s = await io.helper('optin state', 'optin', ANSWER)
 
     async def mine(cmd):
         return await io.helper('optin ' + cmd, 'optin', ANSWER)
@@ -8189,7 +8213,10 @@ async def check_closed_pvp_optin(io, name, cls, level):
         why = optin_probe_problem(await mine('probe ' + other), False, 'target_off', 'self_off')
         (bad.append('one on: ' + why) if why else seen.append('one on refused both ways'))
         # 3. refused during a fight; 4. a fight cancels a waiting change
-        await theirs('fight %d' % OPTIN_FIGHT)
+        f = await theirs('fight %d' % OPTIN_FIGHT)
+        if not optin_state(f).get('inFight'):
+            # O986 b: the helper's fight must be one the server sees (hasCondition(CONDITION_INFIGHT), as pvp_optin.lua reads it)
+            bad.append('optin fight: %s not in a fight after it (%s)' % (other, (f or {}).get('err') if isinstance(f, dict) else 'no answer'))
         r = await theirs('ask on')
         if not isinstance(r, dict) or r.get('ok') or r.get('key') != 'fight':
             bad.append('on during a fight: %s' % ((r or {}).get('key') or (r or {}).get('err') or 'no answer'))

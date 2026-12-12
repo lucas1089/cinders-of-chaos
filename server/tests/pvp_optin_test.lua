@@ -224,7 +224,13 @@ local function newPlayer(name, level)
 	function p:getGuild() return self.guild end
 	function p:getSkull() return self.skull end
 	function p:isPzLocked() return false end
-	function p:getCondition(t) return (t == CONDITION_INFIGHT and self.infight) and {} or nil end
+	-- the engine's lookups (TFS 1.4): a fight's in-fight condition is CONDITIONID_DEFAULT (Player::addInFightTicks);
+	-- getCondition(type[, id]) asks one id, CONDITIONID_COMBAT when none is given; hasCondition(type) any id (live run O986 b:
+	-- the rule read getCondition(CONDITION_INFIGHT) and never saw a fight)
+	function p:getCondition(t, id)
+		return (t == CONDITION_INFIGHT and self.infight and (id or CONDITIONID_COMBAT) == CONDITIONID_DEFAULT) and {} or nil
+	end
+	function p:hasCondition(t) return t == CONDITION_INFIGHT and self.infight end
 	function p:getStorageValue(k) return self.st[k] or -1 end
 	function p:setStorageValue(k, v) self.st[k] = v end
 	function p:sendTextMessage(_, text) self.msgs[#self.msgs + 1] = text end
