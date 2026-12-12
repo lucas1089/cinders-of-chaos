@@ -435,6 +435,19 @@ function A.cast(key, creature, variant)
 		end
 	else -- wave, line: from the caster toward the target
 		local drawn, reach = beam(spec, pos, dir)
+		-- O993: a new spell whose art is a heading set of the purchased cones or waves sends it once from the caster's tile,
+		-- in the heading of the cast, in place of an effect on every tile
+		local door = not drawn and spec.nsfx and newFx()
+		if door and door.headed and door.headed(spec.nsfx) and door.at(pos, spec.nsfx, nil, dir) then
+			drawn, reach = true, nil
+			local t1 = K.tiles(spec, pos, dir)[1]
+			if t1 and spec.vfx then
+				local p1 = Position(t1[1], t1[2], pos.z)
+				if not ChaosSpell.vfx(p1, spec.vfx) then
+					ChaosSpell.vfxDir(p1, spec.vfx, dir)
+				end
+			end
+		end
 		if not drawn then
 			local first = true
 			for _, t in ipairs(K.tiles(spec, pos, dir)) do
