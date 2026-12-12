@@ -871,6 +871,9 @@ SPELL_ICONS = {
     'ironbound_oath': 'vok brak ael ruun', 'unblinking_gaze': 'vyr oth sag ael', 'veil_of_whispers': 'tor zhul vael nyx',
     'shroud_of_knives': 'fen nyx kaen umh', 'dirge_of_the_legion': 'tor oss vael kyng', 'lotus_stance': 'saen qhal mil dhun',
     'mantle_of_dawn': 'tor sol aur emb',
+    # Templar line (O982)
+    'ns_auraoffervor': 'vyr sol khar ael', 'ns_auraoftheunbroken': 'tor sol ghar ael', 'ns_kindledfaith': 'vyr sol pyr ael',
+    'ns_oathofthepyre': 'vyr sol pyr', 'ns_righteousfury': 'vyr sol khar', 'ns_sentinelsoath': 'tor sol ryx',
 }
 
 DEBUFFS = {'poison', 'burning', 'energy', 'bleeding', 'drowning', 'freezing', 'dazzled', 'cursed', 'paralyze', 'drunk',

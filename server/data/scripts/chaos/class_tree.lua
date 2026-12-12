@@ -161,9 +161,12 @@ M.classDamage = {
 	monk = {{60, 0.63}, {100, 0.63}, {250, 0.644}, {300, 0.618}, {500, 0.759}, {800, 0.832}, {1000, 0.877}},
 	shadowfist = {{60, 0.49}, {100, 0.608}, {300, 0.608}, {500, 0.678}, {800, 0.698}, {1000, 0.704}},
 	ironsage = {{60, 0.61}, {100, 0.769}, {300, 0.888}, {500, 1.233}, {800, 1.132}, {1000, 1.05}}, -- the second healer: damage below the Warrior's at 300, level with it at 1000
-	templar = {{60, 0.78}, {100, 1.295}, {250, 1.34}, {300, 1.217}, {500, 1.318}, {800, 1.12}, {1000, 0.998}},
-	inquisitor = {{60, 0.65}, {100, 1.235}, {300, 1.053}, {500, 0.869}, {800, 0.856}, {1000, 0.847}},
-	sentinel = {{60, 0.73}, {100, 1.46}, {250, 1.745}, {300, 1.929}, {500, 2.512}, {800, 2.197}, {1000, 2.033}},
+	-- O982 (Templar line): the line's new spells moved its level 1000 damage down 3-4% in class_dps_model.py (500 within 2%), so
+	-- 1000 x 1.035 / 1.03 and 800 half that; the best-set gains of rotation_sim.py are left to the integration (lot 8).
+	-- Was templar {800, 1.12} {1000, 0.998}, inquisitor {800, 0.856} {1000, 0.847}, sentinel {800, 2.197} {1000, 2.033}.
+	templar = {{60, 0.78}, {100, 1.295}, {250, 1.34}, {300, 1.217}, {500, 1.318}, {800, 1.14}, {1000, 1.033}},
+	inquisitor = {{60, 0.65}, {100, 1.235}, {300, 1.053}, {500, 0.869}, {800, 0.869}, {1000, 0.872}},
+	sentinel = {{60, 0.73}, {100, 1.46}, {250, 1.745}, {300, 1.929}, {500, 2.512}, {800, 2.23}, {1000, 2.094}},
 	-- the leaders keep a lead of 8-10% (the owner, 2026-10): the Berserker's area damage passed the Elementalist's at
 	-- level 300 with tree builds (3441 against 3349), the Beastmaster's came within 4% at level 1000; the identity pass keeps
 	-- the Elementalist 8% ahead in area damage (boss_model.py / pack_model.py --check)

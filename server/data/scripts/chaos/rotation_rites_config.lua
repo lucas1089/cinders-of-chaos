@@ -52,9 +52,9 @@ ChaosRotationRitesConfig = {
 		monk = {triad = {89, 88, 84}, other = 1.00, echo = 90, share = 0.62},
 		shadowfist = {triad = {195, 82, 194}, other = 1.00, echo = 69, share = 0.16},
 		ironsage = {triad = {89, 88, 84}, other = 1.00, echo = 67, share = 0.28},
-		templar = {triad = {250, 131, 190}, other = 0.80, echo = 250, share = 0.80},
-		inquisitor = {triad = {250, 138, 190}, other = 0.75, echo = 250, share = 0.15},
-		sentinel = {triad = {250, 131, 190}, other = 0.75, echo = 250, share = 0.45},
+		templar = {triad = {250, 131, 190}, other = 0.77, echo = 250, share = 1.00},
+		inquisitor = {triad = {250, 138, 190}, other = 0.81, echo = 190, share = 0.15},
+		sentinel = {triad = {250, 131, 190}, other = 0.75, echo = 190, share = 0.15},
 	},
 	-- END rites
 }

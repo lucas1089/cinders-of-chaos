@@ -21,7 +21,7 @@ dofile(here .. '../game_chaosspells/spelldata.lua')
 local spells = {}
 for _, s in ipairs(ChaosSpellData) do
   -- no `type`: the kind falls back to the XML group, as for every spell the server sends without one
-  spells[#spells + 1] = { name = s.name, words = s.words, level = s.level, group = s.group, vocations = s.vocations }
+  spells[#spells + 1] = { name = s.name, words = s.words, level = s.level, group = s.group, vocations = s.vocations, id = s.id }
 end
 
 local f = assert(io.open(here .. '../../../../server/data/spells/stock_spells.csv', 'r'))
@@ -56,6 +56,14 @@ local classes = 0
 for name, id in pairs(CLASSES) do
   classes = classes + 1
   local WANT = name == 'Beastmaster' and ATTACK_SPELLS + 1 or ATTACK_SPELLS
+  -- O982: the attack spells of the new class blocks (ids 256-444, check_attack_counts.py NEW_ATTACKS) come on top
+  for _, sp in ipairs(spells) do
+    if sp.id and sp.id >= 256 and sp.id <= 444 and sp.group == GROUP.attack then
+      for _, v in ipairs(sp.vocations or {}) do
+        if v == id then WANT = WANT + 1 break end
+      end
+    end
+  end
   local attack = list(id, 2000, 'learned', 'attack')
   local support = list(id, 2000, 'learned', 'support')
   local all = list(id, 2000, 'learned', 'all')

@@ -148,3 +148,21 @@ id,spell,role,element,shape,cooldown,kind,over,name_en,name_pt
 249,Feral Command,damage,,single,4,ECHO+SHIELD,ECHO.pct=0.2;ECHO.delay=1500;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Primal Command,Comando Primal
 250,Crusader's Sweep,damage,holy,wave,13,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Sweep of the Holy Host,Varredura da Hoste Sagrada
 253,Lay on Hands,heal,,self,60,REFLECT,REFLECT.pct=0.33;REFLECT.radius=4,Hands of the Redeemer,Mãos do Redentor
+418,Gleaming Strike,damage,holy,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Gleaming Strike of the Ember Dawn,Golpe Reluzente da Aurora de Brasa
+419,Censer Flare,damage,fire,around,7,RINGS,RINGS.rings=2;RINGS.pct=0.25,Censer Flare of the Ember Dawn,Chama do Incensário da Aurora de Brasa
+420,Hallowed Spear,damage,holy,line,9,LINE+MARK,LINE.len=7;LINE.pct=0.13;MARK.secs=8;MARK.pct=0.5,Hallowed Spear of the Ember Dawn,Lança Consagrada da Aurora de Brasa
+421,Dawn Seal,damage,holy,circle,11,RINGS+MARK,RINGS.rings=2;RINGS.pct=0.09;MARK.secs=6;MARK.pct=0.5,Seal of the Ember Dawn,Selo da Aurora de Brasa
+422,Ember Dawn Judgment,damage,holy,circle,45,RINGS+CDCUT,RINGS.rings=3;RINGS.pct=0.05;CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5,Final Judgment of the Ember Dawn,Juízo Final da Aurora de Brasa
+426,Prayer of Dawn,heal,,self,12,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.05;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Prayer of the Ember Dawn,Prece da Aurora de Brasa
+427,Purging Brand,damage,holy,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Purging Brand of the Ember Dawn,Marca Purificadora da Aurora de Brasa
+428,Wheel of Judgement,damage,holy,line,7,LINE+MARK,LINE.len=7;LINE.pct=0.13;MARK.secs=6;MARK.pct=0.5,Wheel of Judgement of the Ember Dawn,Roda do Julgamento da Aurora de Brasa
+429,Pillars of Wrath,damage,holy,circle,9,RINGS+MARK,RINGS.rings=2;RINGS.pct=0.09;MARK.secs=8;MARK.pct=0.5,Pillars of Wrath of the Ember Dawn,Pilares da Ira da Aurora de Brasa
+430,Inquest Fire,damage,fire,wave,11,LINE+SHIELD,LINE.len=5;LINE.pct=0.25;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=3,Inquest Fire of the Ember Dawn,Fogo da Inquisição da Aurora de Brasa
+431,Last Rite,damage,holy,circle,45,RINGS+CDCUT,RINGS.rings=3;RINGS.pct=0.05;CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5,Last Rite of the Ember Dawn,Último Rito da Aurora de Brasa
+435,Purifying Light,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Purifying Light of the Ember Dawn,Luz Purificadora da Aurora de Brasa
+436,Aegis Slam,damage,holy,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Aegis Slam of the Ember Dawn,Golpe da Égide da Aurora de Brasa
+437,Bastion Ring,damage,holy,around,7,RINGS,RINGS.rings=2;RINGS.pct=0.25,Bastion Ring of the Ember Dawn,Anel do Bastião da Aurora de Brasa
+438,Guardian's Lance,damage,holy,line,9,LINE+MARK,LINE.len=7;LINE.pct=0.13;MARK.secs=8;MARK.pct=0.5,Guardian's Lance of the Ember Dawn,Lança do Guardião da Aurora de Brasa
+439,Sanctuary Quake,damage,holy,around,11,RINGS+MARK,RINGS.rings=2;RINGS.pct=0.09;MARK.secs=6;MARK.pct=0.5,Sanctuary Quake of the Ember Dawn,Tremor do Santuário da Aurora de Brasa
+440,Wall of Dawn,damage,holy,wave,45,RINGS+CDCUT,RINGS.rings=3;RINGS.pct=0.05;CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5,Wall of the Ember Dawn,Muralha da Aurora de Brasa
+444,Guardian's Embrace,heal,,self,15,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.05;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Guardian's Embrace of the Ember Dawn,Abraço do Guardião da Aurora de Brasa

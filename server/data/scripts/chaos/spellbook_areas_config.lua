@@ -26,5 +26,21 @@ ChaosSpellbookAreas = {
 	["Snare Trap"] = {shape = "circle", radius = 2},          -- the burst within 2 sqm of the trap
 	["Seeker Mine"] = {shape = "circle", radius = 2},         -- the burst within 2 sqm of the mine
 	["Pack Howl"] = {shape = "circle", radius = 2},           -- every monster within 2 sqm of the target (O332, Chaos.classes.companion.spells.howl)
-	["Rending Pounce"] = {shape = "circle", radius = 1}       -- every monster within 1 sqm of the target (O332, spells.pounce)
+	["Rending Pounce"] = {shape = "circle", radius = 1},      -- every monster within 1 sqm of the target (O332, spells.pounce)
+	-- Templar line (O982): the new spells' area and element (ctype: client/tools/gen_spell_data.py reads it)
+	["Gleaming Strike"] = {shape = "single", ctype = "holy"},          -- one target
+	["Censer Flare"] = {shape = "around", radius = 1, ctype = "fire"}, -- every enemy next to you
+	["Hallowed Spear"] = {shape = "line", length = 4, ctype = "holy"}, -- 4 tiles toward the target
+	["Dawn Seal"] = {shape = "circle", radius = 2, ctype = "holy"},    -- the seal of radius 2 under the target, 1 s later
+	["Ember Dawn Judgment"] = {shape = "circle", radius = 3, ctype = "holy"}, -- the column on the target, then radius 3
+	["Purging Brand"] = {shape = "single", ctype = "holy"},            -- one target, 5 ticks
+	["Wheel of Judgement"] = {shape = "line", length = 5, ctype = "holy"}, -- 5 tiles toward the target
+	["Pillars of Wrath"] = {shape = "circle", radius = 2, ctype = "holy"}, -- a cross of arm 2 round the target
+	["Inquest Fire"] = {shape = "wave", depth = 3, halfWidth = 2, ctype = "fire"}, -- the cone 3 deep, 5 wide in front of you
+	["Last Rite"] = {shape = "circle", radius = 4, ctype = "holy"},    -- three rings round the target, up to radius 4
+	["Aegis Slam"] = {shape = "single", ctype = "holy"},               -- the enemy next to you
+	["Bastion Ring"] = {shape = "around", radius = 2, ctype = "holy"}, -- every enemy within 2 sqm of you
+	["Guardian's Lance"] = {shape = "line", length = 3, ctype = "holy"}, -- 3 tiles toward the target
+	["Sanctuary Quake"] = {shape = "around", radius = 3, ctype = "holy"}, -- every enemy within 3 sqm of you, twice
+	["Wall of Dawn"] = {shape = "wave", depth = 1, halfWidth = 3, ctype = "holy"} -- the wall of 7 tiles in front of you
 }

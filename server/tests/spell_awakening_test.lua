@@ -174,7 +174,7 @@ local count = 0
 for _ in pairs(rows) do
 	count = count + 1
 end
-eq(count, 149, "149 rows: every attack and heal spell with Forms")
+eq(count, 167, "167 rows: every attack and heal spell with Forms (O982: the Templar line adds 18)")
 -- every spell of forms.csv has a row, and no other
 do
 	local ids = {}
@@ -191,7 +191,7 @@ do
 		n = n + 1
 		ok(rows[id] ~= nil, "spell " .. id .. " has an awakened row")
 	end
-	eq(n, 149, "forms.csv has the same 149 spells")
+	eq(n, 167, "forms.csv has the same 167 spells")
 	eq(#A.problems(rows, cfg, ids), 0, "no problem: " .. table.concat(A.problems(rows, cfg, ids), "; "))
 end
 -- the design's four examples (3.3), word for word and in numbers
@@ -255,8 +255,8 @@ do
 	for _, k in ipairs(A.healKinds) do
 		ok(used[k], "the heal kind " .. k .. " is used")
 	end
-	eq(roles.heal, 16, "16 heals")
-	eq(roles.damage, 133, "133 attack spells")
+	eq(roles.heal, 19, "19 heals")
+	eq(roles.damage, 148, "148 attack spells")
 end
 -- names: all different in both languages, none equal to the spell's own
 do

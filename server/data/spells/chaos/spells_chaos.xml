@@ -916,5 +916,104 @@
 	<!-- BEGIN new spells Monk line (lot 6: Monk 391-399, Shadowfist 400-408, Iron Sage 409-417) -->
 	<!-- END new spells Monk line -->
 	<!-- BEGIN new spells Templar line (lot 7: Templar 418-426, Inquisitor 427-435, Sentinel 436-444) -->
+	<instant group="attack" spellid="418" name="Gleaming Strike" words="kah sol lyss" level="12" mana="15" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/templar/gleaming_strike.lua">
+		<vocation name="Templar" />
+		<vocation name="Inquisitor" />
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="attack" spellid="419" name="Censer Flare" words="drai pyr sol hrak" level="35" mana="70" premium="0" selftarget="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/templar/censer_flare.lua">
+		<vocation name="Templar" />
+		<vocation name="Inquisitor" />
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="attack" spellid="420" name="Hallowed Spear" words="kah sol lanc hal" level="75" mana="81" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/templar/hallowed_spear.lua">
+		<vocation name="Templar" />
+		<vocation name="Inquisitor" />
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="attack" spellid="421" name="Dawn Seal" words="drai sol hal judh" level="150" mana="50" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/templar/dawn_seal.lua">
+		<vocation name="Templar" />
+		<vocation name="Inquisitor" />
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="attack" spellid="422" name="Ember Dawn Judgment" words="kah zar sol emb judh" level="450" mana="435" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/templar/ember_dawn_judgment.lua">
+		<vocation name="Templar" />
+		<vocation name="Inquisitor" />
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="support" spellid="423" name="Aura of Kindled Faith" words="vyr sol pyr ael" level="90" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/templar/aura_of_kindled_faith.lua">
+		<vocation name="Templar" />
+		<vocation name="Inquisitor" />
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="support" spellid="424" name="Oath of the Pyre" words="vyr sol pyr" level="45" mana="60" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/templar/oath_of_the_pyre.lua">
+		<vocation name="Templar" />
+		<vocation name="Inquisitor" />
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="support" spellid="425" name="Brand of Penance" words="hesh sol maled" level="60" mana="55" premium="0" selftarget="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/templar/brand_of_penance.lua">
+		<vocation name="Templar" />
+		<vocation name="Inquisitor" />
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="healing" spellid="426" name="Prayer of Dawn" words="saen sol aurr" level="20" mana="80" premium="0" aggressive="0" selftarget="1" cooldown="12000" groupcooldown="1000" needlearn="0" script="chaos/templar/prayer_of_dawn.lua">
+		<vocation name="Templar" />
+		<vocation name="Inquisitor" />
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="attack" spellid="427" name="Purging Brand" words="hesh sol pyr putr" level="110" mana="17" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/purging_brand.lua">
+		<vocation name="Inquisitor" />
+	</instant>
+	<instant group="attack" spellid="428" name="Wheel of Judgement" words="kah sol spir judh" level="170" mana="70" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/wheel_of_judgement.lua">
+		<vocation name="Inquisitor" />
+	</instant>
+	<instant group="attack" spellid="429" name="Pillars of Wrath" words="drai xir sol khar" level="260" mana="85" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/pillars_of_wrath.lua">
+		<vocation name="Inquisitor" />
+	</instant>
+	<instant group="attack" spellid="430" name="Inquest Fire" words="drai gal pyr judh" level="380" mana="115" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/inquest_fire.lua">
+		<vocation name="Inquisitor" />
+	</instant>
+	<instant group="attack" spellid="431" name="Last Rite" words="kah zar sol absl" level="700" mana="522" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/last_rite.lua">
+		<vocation name="Inquisitor" />
+	</instant>
+	<instant group="support" spellid="432" name="Aura of Fervor" words="vyr sol khar ael" level="130" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/aura_of_fervor.lua">
+		<vocation name="Inquisitor" />
+	</instant>
+	<instant group="support" spellid="433" name="Righteous Fury" words="vyr sol khar" level="220" mana="90" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/righteous_fury.lua">
+		<vocation name="Inquisitor" />
+	</instant>
+	<instant group="support" spellid="434" name="Heretic's Doubt" words="hesh sol shak" level="320" mana="85" premium="0" selftarget="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/heretics_doubt.lua">
+		<vocation name="Inquisitor" />
+	</instant>
+	<instant group="healing" spellid="435" name="Purifying Light" words="saen puir sol lyss" level="150" mana="110" premium="0" aggressive="0" selftarget="1" cooldown="15000" groupcooldown="1000" needlearn="0" script="chaos/inquisitor/purifying_light.lua">
+		<vocation name="Inquisitor" />
+	</instant>
+	<instant group="attack" spellid="436" name="Aegis Slam" words="kah aeg sol brak" level="110" mana="36" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/aegis_slam.lua">
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="attack" spellid="437" name="Bastion Ring" words="drai sol ghar kal" level="170" mana="75" premium="0" selftarget="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/bastion_ring.lua">
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="attack" spellid="438" name="Guardian's Lance" words="kah sol aeg lanc" level="260" mana="90" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/guardians_lance.lua">
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="attack" spellid="439" name="Sanctuary Quake" words="drai sol hal krak" level="380" mana="90" premium="0" selftarget="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/sanctuary_quake.lua">
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="attack" spellid="440" name="Wall of Dawn" words="drai zar sol mur" level="700" mana="435" premium="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/wall_of_dawn.lua">
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="support" spellid="441" name="Aura of the Unbroken" words="tor sol ghar ael" level="130" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/aura_of_the_unbroken.lua">
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="support" spellid="442" name="Sentinel's Oath" words="tor sol ryx" level="220" mana="90" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/sentinels_oath.lua">
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="support" spellid="443" name="Judgment Chains" words="hesh sol thral" level="320" mana="85" premium="0" selftarget="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/judgment_chains.lua">
+		<vocation name="Sentinel" />
+	</instant>
+	<instant group="healing" spellid="444" name="Guardian's Embrace" words="saen gal sol ghar" level="150" mana="160" premium="0" aggressive="0" params="1" cooldown="15000" groupcooldown="1000" needlearn="0" script="chaos/sentinel/guardians_embrace.lua">
+		<vocation name="Sentinel" />
+	</instant>
 	<!-- END new spells Templar line -->
 <!-- END new spells -->

@@ -66,6 +66,14 @@ return {
 		-- the level 800 buffs (no damage; the parse would call them buffs too): Ironbound Oath, Unblinking Gaze, Veil of Whispers,
 		-- Shroud of Knives, Dirge of the Legion, Lotus Stance, Mantle of Dawn
 		[143] = "buff", [150] = "buff", [153] = "buff", [156] = "buff", [159] = "buff", [173] = "buff", [178] = "buff",
+		-- Templar line (O982): single 418 427 436; area (circle, line, wave, delayed, cross, phased) 419-422 428-431 437-440;
+		-- heal 426 435 444; aura, buff, debuff 423-425 432-434 441-443
+		[418] = "single", [427] = "single", [436] = "single",
+		[419] = "area", [420] = "area", [421] = "area", [422] = "area", [428] = "area", [429] = "area", [430] = "area",
+		[431] = "area", [437] = "area", [438] = "area", [439] = "area", [440] = "area",
+		[426] = "heal", [435] = "heal", [444] = "heal",
+		[423] = "buff", [424] = "buff", [425] = "buff", [432] = "buff", [433] = "buff", [434] = "buff", [441] = "buff",
+		[442] = "buff", [443] = "buff",
 	},
 
 	-- ------------------------------------------------------------------ the supports

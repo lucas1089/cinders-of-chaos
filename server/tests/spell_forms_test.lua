@@ -365,8 +365,8 @@ do
 			ok(s[tier][1] and s[tier][2] and s[tier][1].kind ~= s[tier][2].kind, string.format("%s tier %d: two different kinds", s.name, tier))
 		end
 	end
-	eq(n, 149, "149 spells have Forms")
-	eq(rowsN, 596, "596 rows of picks 1 and 2")
+	eq(n, 167, "167 spells have Forms (O982: the Templar line adds 18)")
+	eq(rowsN, 668, "668 rows of picks 1 and 2")
 	-- O873: every attack spell has a third Form I, the element Form (a SHIFT to another element); a heal spell and Form II have none
 	local third = 0
 	for _, s in pairs(rows or {}) do
@@ -384,7 +384,7 @@ do
 		end
 		ok(s[2][3] == nil, s.name .. ": Form II has no pick 3")
 	end
-	eq(third, 133, "133 attack spells have an element Form")
+	eq(third, 148, "148 attack spells have an element Form")
 	ok(not FormsLib.parse("id,spell,tier,pick,role,element,kind,over,name_en,name_pt\n9,X,II,3,damage,fire,SHIFT:ice,,A,B\n"),
 		"a Form II pick 3 does not parse")
 	ok(not FormsLib.parse("id,spell,tier,pick,role,element,kind,over,name_en,name_pt\n9,X,I,4,damage,fire,SHIFT:ice,,A,B\n"),

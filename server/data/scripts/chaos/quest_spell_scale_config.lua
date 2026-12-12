@@ -15,6 +15,8 @@
 -- value in brackets): Elementalist Prismatic Rupture 1.25 (1.06), Eclipse of Ruin 1.60 (1.29); Lich Funeral of Kings 1.20 (1.01);
 -- Templar Pyre of Absolution 0.90 (0.85), Hammer of Ember Dawn 1.00 (0.97); Sentinel Pyre of Absolution a curve (0.78: its
 -- gain fell from 4.7% at 500 to 0.1% at 1200 with one number), Hammer of Ember Dawn 0.95 (0.84).
+-- O982 (Templar line): the new spells of the line took a slot of the best sets and the level 500 attack's gain fell to 0%; refitted
+-- Pyre of Absolution (was Templar 0.90, Inquisitor 0.25-0.26, Sentinel 0.78-0.87).
 -- Plain table, Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 ChaosQuestSpellScale = {
 	["Keepfall"] = {["Warrior"] = 0.95, ["Juggernaut"] = 0.89, ["Berserker"] = {{500, 1.04}, {600, 1.05}, {800, 1.07}, {1000, 1.08}, {1200, 1.03}}},
@@ -29,7 +31,7 @@ ChaosQuestSpellScale = {
 	["Funeral of Kings"] = {["Necromancer"] = 0.88, ["Lich"] = 1.20, ["Bone Lord"] = 1.03},
 	["Thousand-Echo Palm"] = {["Monk"] = {{500, 0.92}, {600, 0.93}, {800, 0.96}, {1000, 0.99}, {1200, 1.01}}, ["Shadowfist"] = 0.25, ["Iron Sage"] = 1.01},
 	["Heaven's Ninth Gate"] = {["Monk"] = 0.95, ["Shadowfist"] = 0.81, ["Iron Sage"] = 0.82},
-	["Pyre of Absolution"] = {["Templar"] = 0.90, ["Inquisitor"] = {{500, 0.26}, {600, 0.26}, {800, 0.26}, {1000, 0.25}, {1200, 0.26}}, ["Sentinel"] = {{500, 0.78}, {800, 0.78}, {1000, 0.84}, {1200, 0.87}}},
+	["Pyre of Absolution"] = {["Templar"] = {{500, 0.99}, {600, 1.14}, {800, 1.16}, {1000, 1.17}, {1200, 1.20}}, ["Inquisitor"] = {{500, 0.73}, {600, 0.74}, {800, 0.77}, {1000, 0.20}, {1200, 0.90}}, ["Sentinel"] = {{500, 1.29}, {600, 1.30}, {800, 1.32}, {1000, 1.34}, {1200, 1.41}}},
 	["Hammer of Ember Dawn"] = {["Templar"] = 1.00, ["Inquisitor"] = 0.71, ["Sentinel"] = 0.95},
 }
 
