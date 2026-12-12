@@ -136,10 +136,10 @@ Illusionist,1000,default,,death,Tear in the Weave;Nightburst;Primordial Squall;P
 Illusionist,1000,alt,element,energy,Prismatic Rupture;Primordial Squall;Phantasm Swirl;Frost Lattice;Dreamrot,857.1,3189.7
 Illusionist,1000,alt2,element,ice,Mirror Shards;Nightburst;Primordial Squall;Phantasm Swirl;Frost Lattice,771.2,3399.2
 Thief,100,before,,,Fan of Knives;Blade Flurry;Gutting Slash;Shuriken Toss,190.5,421.6
-Thief,100,best,,,Fan of Knives;Blade Flurry;Gutting Slash;Shuriken Toss,197.6,393.9
-Thief,100,default,,physical,Fan of Knives;Blade Flurry;Gutting Slash;Shuriken Toss,197.6,393.9
-Thief,100,alt,anchor,physical,Blade Flurry;Gutting Slash;Shuriken Toss,192.3,316.2
-Thief,100,alt2,anchor,physical,Fan of Knives;Blade Flurry;Shuriken Toss,160.1,356.5
+Thief,100,best,,,Fan of Knives;Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush,180.4,463.2
+Thief,100,default,,physical,Fan of Knives;Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush,180.4,463.2
+Thief,100,single,,physical,Gutting Slash;Venom Dart;Shuriken Toss,200.3,200.3
+Thief,100,alt,anchor,physical,Fan of Knives;Blade Flurry;Gutting Slash;Venom Dart;Shuriken Toss,185.6,362.8
 Thief,500,before,,,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,410.9,1302.7
 Thief,500,best,,,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,443.3,1183.7
 Thief,500,default,,physical,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,443.3,1183.7
@@ -147,40 +147,44 @@ Thief,500,single,,physical,Blade Flurry;Last Breath;Gutting Slash;Shuriken Toss,
 Thief,500,alt,element,earth,Smoke Bomb;Fan of Knives;Crescent Cut;Venom Spiral;Shuriken Toss,448.4,831.9
 Thief,1000,before,,,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,577.4,1784.8
 Thief,1000,best,,,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,614.5,1636.9
-Thief,1000,default,,physical,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,614.5,1636.9
-Thief,1000,single,,physical,Razor Rain;Venom Spiral;Gutting Slash;Shuriken Toss,680.0,1062.8
-Thief,1000,alt,element,earth,Smoke Bomb;Crescent Cut;Razor Rain;Venom Spiral;Shuriken Toss,599.0,1208.7
+Thief,1000,default,,physical,Razor Rain;Last Breath;Eclipse Edge;Venom Spiral;Backstab Rush,891.3,1568.9
+Thief,1000,single,,physical,Last Breath;Eclipse Edge;Venom Spiral;Gutting Slash;Shuriken Toss,963.4,1169.2
+Thief,1000,pack,,physical,Smoke Bomb;Blade Flurry;Caltrop Scatter;Razor Rain;Eclipse Edge,543.0,1825.6
+Thief,1000,alt,element,earth,Smoke Bomb;Last Breath;Venom Spiral;Gutting Slash;Venom Dart,883.0,1086.1
 Ninja,100,before,,,Blade Flurry;Shadow Step;Gutting Slash;Shuriken Toss,210.1,354.1
-Ninja,100,best,,,Blade Flurry;Shadow Step;Gutting Slash;Shuriken Toss,213.2,341.9
-Ninja,100,default,,physical,Blade Flurry;Shadow Step;Gutting Slash;Shuriken Toss,213.2,341.9
-Ninja,100,single,,physical,Shadow Step;Gutting Slash;Shuriken Toss,224.5,224.5
-Ninja,100,alt,anchor,physical,Blade Flurry;Gutting Slash;Shuriken Toss,199.2,328.0
+Ninja,100,best,,,Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush;Venom Dart,193.2,422.0
+Ninja,100,default,,physical,Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush;Venom Dart,193.2,422.0
+Ninja,100,single,,physical,Shadow Step;Gutting Slash;Venom Dart;Shuriken Toss,216.3,216.3
+Ninja,100,alt,anchor,physical,Blade Flurry;Shadow Step;Gutting Slash;Backstab Rush;Shuriken Toss,202.5,358.2
 Ninja,500,before,,,Shuriken Tempest;Smoke Bomb;Blade Flurry;Razor Rain;Shuriken Toss,585.4,2283.9
-Ninja,500,best,,,Shuriken Tempest;Smoke Bomb;Razor Rain;Venom Spiral;Shuriken Toss,660.9,1990.9
-Ninja,500,default,,physical,Shuriken Tempest;Razor Rain;Shuriken Barrage;Eclipse Edge;Gutting Slash,609.5,2146.6
-Ninja,500,single,,physical,Shuriken Tempest;Smoke Bomb;Shadow Step;Venom Spiral;Shuriken Toss,685.0,1668.9
-Ninja,500,alt,element,earth,Smoke Bomb;Razor Rain;Shuriken Barrage;Venom Spiral;Shuriken Toss,644.9,1726.6
+Ninja,500,best,,,Shuriken Tempest;Smoke Bomb;Shadow Cut Cross;Moonless Drop;Shuriken Toss,622.1,2137.2
+Ninja,500,default,,physical,Shuriken Tempest;Smoke Bomb;Kunai Fan;Eclipse Edge;Smoke Serpent,643.1,2144.7
+Ninja,500,single,,physical,Caltrop Scatter;Shuriken Barrage;Venom Spiral;Gutting Slash;Venom Dart,714.8,1310.7
+Ninja,500,pack,,physical,Shuriken Tempest;Razor Rain;Shuriken Barrage;Eclipse Edge;Backstab Rush,576.7,2260.5
+Ninja,500,alt,element,earth,Smoke Bomb;Shadow Cut Cross;Moonless Drop;Kunai Fan;Smoke Serpent,706.2,2048.1
 Ninja,1000,before,,,Shuriken Tempest;Blade Flurry;Razor Rain;Venom Spiral;Shuriken Toss,813.0,3114.3
-Ninja,1000,best,,,Shuriken Tempest;Smoke Bomb;Razor Rain;Venom Spiral;Shuriken Toss,907.6,2735.1
-Ninja,1000,default,,physical,Shuriken Tempest;Razor Rain;Shuriken Barrage;Eclipse Edge;Gutting Slash,836.7,2947.0
-Ninja,1000,single,,physical,Razor Rain;Shadow Step;Venom Spiral;Gutting Slash;Shuriken Toss,946.9,1495.8
-Ninja,1000,alt,element,earth,Smoke Bomb;Razor Rain;Shuriken Barrage;Venom Spiral;Shuriken Toss,885.6,2372.6
+Ninja,1000,best,,,Shuriken Tempest;Smoke Bomb;Shadow Cut Cross;Moonless Drop;Shuriken Toss,856.6,2942.4
+Ninja,1000,default,,physical,Shuriken Tempest;Smoke Bomb;Kunai Fan;Eclipse Edge;Smoke Serpent,885.3,2952.4
+Ninja,1000,single,,physical,Smoke Bomb;Caltrop Scatter;Smoke Serpent;Backstab Rush;Shuriken Toss,974.8,2233.4
+Ninja,1000,pack,,physical,Shuriken Tempest;Razor Rain;Shuriken Barrage;Eclipse Edge;Backstab Rush,793.9,3111.5
+Ninja,1000,alt,element,earth,Smoke Bomb;Shadow Cut Cross;Moonless Drop;Kunai Fan;Smoke Serpent,972.6,2820.7
 Samurai,100,before,,,Blade Flurry;Gutting Slash;Shuriken Toss,192.3,348.0
-Samurai,100,best,,,Blade Flurry;Gutting Slash;Shuriken Toss,194.9,322.4
-Samurai,100,default,,physical,Blade Flurry;Gutting Slash;Shuriken Toss,194.9,322.4
-Samurai,100,alt,anchor,physical,Blade Flurry;Shuriken Toss,159.4,286.9
+Samurai,100,best,,,Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush;Venom Dart,177.7,391.8
+Samurai,100,default,,physical,Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush;Venom Dart,177.7,391.8
+Samurai,100,single,,physical,Gutting Slash;Venom Dart;Shuriken Toss,194.1,194.1
+Samurai,100,alt,anchor,physical,Blade Flurry;Gutting Slash;Backstab Rush;Shuriken Toss,174.6,318.6
 Samurai,500,before,,,Iaido Sweep;Blade Flurry;Razor Rain;Iaijutsu;Shuriken Toss,550.7,1650.4
-Samurai,500,best,,,Smoke Bomb;Blade Flurry;Crescent Cut;Razor Rain;Iaijutsu,575.9,1540.5
-Samurai,500,default,,physical,Iaido Sweep;Blade Flurry;Iaijutsu;Eclipse Edge;Shuriken Toss,636.4,1359.9
-Samurai,500,single,,physical,Blade Flurry;Last Breath;Eclipse Edge;Gutting Slash;Shuriken Toss,735.6,1182.9
-Samurai,500,pack,,physical,Iaido Sweep;Blade Flurry;Crescent Cut;Razor Rain;Gutting Slash,483.0,1510.8
-Samurai,500,alt,anchor,physical,Blade Flurry;Razor Rain;Iaijutsu;Last Breath;Shuriken Toss,716.0,1299.3
+Samurai,500,best,,,Falling Petal Counter;Blade Flurry;Razor Rain;Iaijutsu;Wind Path Blade,588.7,1492.2
+Samurai,500,default,,physical,Falling Petal Counter;Blade Flurry;Iaijutsu;Last Breath;Eclipse Edge,793.0,1464.2
+Samurai,500,single,,physical,Falling Petal Counter;Iaijutsu;Last Breath;Gutting Slash;Venom Dart,900.3,1179.8
+Samurai,500,pack,,physical,Falling Petal Counter;Shadow Cut Cross;Iaido Sweep;Blade Flurry;Razor Rain,426.0,1643.0
+Samurai,500,alt,anchor,physical,Falling Petal Counter;Razor Rain;Iaijutsu;Last Breath;Gutting Slash,857.5,1432.9
 Samurai,1000,before,,,Smoke Bomb;Iaido Sweep;Blade Flurry;Razor Rain;Shuriken Toss,713.3,2271.3
-Samurai,1000,best,,,Smoke Bomb;Blade Flurry;Crescent Cut;Razor Rain;Last Breath,768.5,2052.4
-Samurai,1000,default,,physical,Iaido Sweep;Blade Flurry;Last Breath;Eclipse Edge;Shuriken Toss,845.8,1798.4
-Samurai,1000,single,,physical,Smoke Bomb;Last Breath;Eclipse Edge;Shuriken Toss,929.2,1369.2
-Samurai,1000,pack,,physical,Iaido Sweep;Blade Flurry;Crescent Cut;Razor Rain;Gutting Slash,640.5,1995.7
-Samurai,1000,alt,anchor,physical,Smoke Bomb;Blade Flurry;Iaijutsu;Eclipse Edge;Shuriken Toss,888.3,1662.8
+Samurai,1000,best,,,Smoke Bomb;Blade Flurry;Razor Rain;Last Breath;Wind Path Blade,790.3,1967.0
+Samurai,1000,default,,physical,Falling Petal Counter;Blade Flurry;Last Breath;Iaijutsu;Eclipse Edge,1062.1,1950.9
+Samurai,1000,single,,physical,Last Breath;Iaijutsu;Eclipse Edge;Wind Path Blade;Gutting Slash,1173.3,1477.0
+Samurai,1000,pack,,physical,Falling Petal Counter;Shadow Cut Cross;Iaido Sweep;Blade Flurry;Razor Rain,553.3,2139.4
+Samurai,1000,alt,anchor,physical,Falling Petal Counter;Razor Rain;Last Breath;Iaijutsu;Gutting Slash,1131.8,1872.3
 Necromancer,100,before,,,Withering Curse;Wraithwind;Grave Nova;Bone Shrapnel;Bone Spear,129.8,473.5
 Necromancer,100,best,,,Withering Curse;Plague Pit;Wraithwind;Grave Nova;Bone Chain,176.3,476.8
 Necromancer,100,default,,death,Withering Curse;Plague Pit;Wraithwind;Grave Nova;Bone Chain,176.3,476.8

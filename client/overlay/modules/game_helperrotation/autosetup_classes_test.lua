@@ -66,11 +66,14 @@ local CAST_BY_HAND = { [99] = true, [100] = true, [185] = true }
 local classes = 0
 for name, id in pairs(CLASSES) do
   classes = classes + 1
-  local want = 0
-  -- O982: the new spell blocks (ids 256-444) come on top, as check_attack_counts.py counts them
-  for sid in pairs(attack[id]) do if sid < 256 or sid > 444 then want = want + 1 end end
+  local want, nNew = 0, 0
+  for sid in pairs(attack[id]) do
+    want = want + 1
+    if sid >= 256 and sid < 445 then nNew = nNew + 1 end  -- O982: the new spell blocks, five attack spells a line
+  end
   -- 13 attack spells per class; the Beastmaster has 14 (the mines as an extra, owner 2026-11-10: check_attack_counts.py EXCEPTIONS)
-  eq(want, name == 'Beastmaster' and 14 or 13, name .. ': attack spells in the data')
+  eq(nNew % 5, 0, name .. ': the new attack spells come in lines of five')
+  eq(want - nNew, name == 'Beastmaster' and 14 or 13, name .. ': attack spells in the data')
   -- the rotation at a high level, with and without the client folding ascension ids onto a base class
   for _, translate in ipairs({ false, function(v) return v == 12 and 11 or (v == 13 and 11 or 0) end }) do
     local sel = A.select(id, 2000, canCastFor(id, 2000, translate or function() return 0 end), { topUp = true })
@@ -139,12 +142,13 @@ for name, id in pairs(CLASSES) do
     eq(sel and #sel.ids or 0, math.min(castable, A.MAX_SPELLS), name .. ' level ' .. level .. ': rotation size')
   end
 end
-for _, level in ipairs({ 20, 60, 99 }) do
+-- Thief line (O982): Venom Dart (12), Backstab Rush (35) and Caltrop Scatter (75) of the starting class join them
+for level, n in pairs({ [20] = 3, [60] = 4, [99] = 5 }) do
   local sel = A.select(12, level, canCastFor(12, level, fold), { topUp = true })
-  eq(sel and #sel.ids or 0, 2, 'Ninja level ' .. level .. ': Shuriken Toss and Blade Flurry (the rest is level 100+)')
+  eq(sel and #sel.ids or 0, n, 'Ninja level ' .. level .. ': Shuriken Toss, Blade Flurry and the Thief line spells learned (the rest is level 100+)')
 end
 local n100 = A.select(12, 100, canCastFor(12, 100, fold), { topUp = true })
-eq(n100 and #n100.ids or 0, 4, 'Ninja level 100: Shadow Step and Gutting Slash join')
+eq(n100 and #n100.ids or 0, 5, 'Ninja level 100: Shadow Step and Gutting Slash join, the rotation is full')
 
 -- O186: a preset holds only spells the class can cast at the preset's own level (a spell gated higher would be refused by
 -- canCastFor and leave the shooter short), for the class as the server numbers it

@@ -1,1 +1,33 @@
 id,name,kind,recipe,element,w,h,phases,ms,seed,dx,dy,size,note
+388,nsf_thief_dart,missile,orb,earth,1,1,2,83,4101,0,0,0.5,Venom Dart: a green dart in flight
+389,nsf_thief_kunai,missile,orb,physical,1,1,2,83,4102,0,0,0.5,Kunai Fan: a steel kunai in flight
+9501,nsf_thief_drip,effect,pulse,earth,1,1,8,100,4103,0,0,0.8,Venom Dart: green venom drips on the target
+9502,nsf_thief_smoke,effect,burst,death,1,1,7,100,4104,0,0,0.9,Backstab Rush: a short puff of smoke where the thief lands
+9503,nsf_thief_caltrops,effect,pulse,physical,3,3,8,100,4105,1,1,0.8,Caltrop Scatter: iron points glint over the 3 x 3 zone
+9504,nsf_thief_shadowcut,effect,slash,death,3,3,6,100,4106,1,1,0.4,Shadow Cut Cross: shadow cuts round the thief
+9505,nsf_thief_thousand,effect,slash,physical,1,1,6,83,4107,0,0,1.0,Thousand Cuts: a quick cut on each target of the chain
+9506,nsf_thief_cloak,effect,ring,death,3,3,10,100,4108,1,1,0.8,Cloak of the Guild: a low shadow spreads on the floor
+9507,nsf_thief_quickhand,effect,pulse,physical,1,1,8,83,4109,0,0,0.7,Quickhand: the blades flash fast
+9508,nsf_thief_powder,effect,burst,physical,3,3,8,100,4110,1,1,0.6,Blinding Powder: a cloud of pale dust in front
+9509,nsf_thief_tonic,effect,pulse,earth,1,2,8,100,4111,0,0,0.6,Bandit's Tonic: bubbles rise from a flask
+9510,nsf_thief_steel,effect,slash,physical,1,1,6,100,4112,0,0,0.8,Kunai Fan: a steel glint where a kunai lands
+9511,nsf_thief_clone,effect,burst,death,1,1,8,100,4113,0,0,1.0,Shadow Clone Strike: a shadow clone strikes and fades into smoke
+9512,nsf_thief_serpent,effect,pulse,earth,1,1,8,100,4114,0,0,0.9,Smoke Serpent: green smoke on each tile of the zigzag
+9513,nsf_thief_moonshadow,effect,ring,death,3,3,8,100,4115,1,1,0.6,Moonless Drop: the shadow grows on the floor before the fall
+9514,nsf_thief_moondrop,effect,burst,death,3,3,8,100,4116,1,1,0.6,Moonless Drop: the fall bursts in radius 1
+9515,nsf_thief_hundred,effect,slash,death,1,1,5,50,4117,0,0,1.0,Hundred Shadows: one strike of the shadows
+9516,nsf_thief_footsteps,effect,pulse,death,3,3,10,100,4118,1,1,0.7,Silent Step: shadow footsteps round the party
+9517,nsf_thief_intent,effect,pillar,death,1,2,8,100,4119,0,0,0.4,Killing Intent: a thin dark aura rises
+9518,nsf_thief_bind,effect,sigil,death,1,1,8,100,4120,0,0,0.8,Shadow Bind: ribbons of shadow hold the target
+9519,nsf_thief_recovery,effect,pulse,death,1,2,8,100,4121,0,0,0.7,Shadow Recovery: smoke flows back into the body
+9520,nsf_thief_rise,effect,pillar,physical,1,2,6,83,4122,0,0,0.4,Rising Draw: a white streak upward
+9521,nsf_thief_moonarc,effect,slash,holy,3,3,6,100,4123,1,1,0.4,Crescent Moon Wave: a crescent moon of light
+9522,nsf_thief_windpath,effect,slash,energy,3,3,6,100,4124,1,1,0.4,Wind Path Blade: wind along the path
+9523,nsf_thief_guard,effect,ring,physical,3,3,10,100,4125,1,1,0.5,Falling Petal Counter: the guard round the samurai
+9524,nsf_thief_petals,effect,burst,arcane,3,3,8,100,4126,1,1,0.6,Falling Petal Counter: the cut; petals fall
+9525,nsf_thief_sheathe,effect,ring,physical,1,1,10,100,4127,0,0,0.7,Final Bow: the blade is sheathed for 1 s
+9526,nsf_thief_bow,effect,slash,physical,3,3,6,100,4128,1,1,0.4,Final Bow: one huge cut
+9527,nsf_thief_brushcircle,effect,ring,physical,3,3,10,100,4129,1,1,0.8,Code of the Blade: a circle of brush strokes
+9528,nsf_thief_focus,effect,pulse,physical,1,1,8,100,4130,0,0,0.6,Unwavering Focus: the blade glows; still
+9529,nsf_thief_seal,effect,sigil,fire,1,1,8,100,4131,0,0,0.8,Challenge of Honor: a red seal on the target
+9530,nsf_thief_breath,effect,burst,physical,1,1,8,100,4132,0,0,0.6,Breath of Steel: a white breath; a short glow

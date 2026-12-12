@@ -202,3 +202,21 @@ id,spell,role,element,shape,cooldown,kind,over,name_en,name_pt
 385,Legion March,damage,death,line,11,LINE+SHIELD,LINE.len=7;LINE.pct=0.15;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Legion March of the Open Grave,Marcha da Legião da Cova Aberta
 386,Throne of Bones,damage,physical,around,45,CDCUT+RINGS,CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5;RINGS.rings=3;RINGS.pct=0.05,Throne of Bones of the Open Grave,Trono de Ossos da Cova Aberta
 390,Bone Mending,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Bone Mending of the Open Grave,Reparo de Ossos da Cova Aberta
+337,Venom Dart,damage,earth,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Venom Dart of the Last Shadow,Dardo Venenoso da Última Sombra
+338,Backstab Rush,damage,physical,line,7,LINE,LINE.len=7;LINE.pct=0.36,Backstab Rush of the Last Shadow,Investida Traiçoeira da Última Sombra
+339,Caltrop Scatter,damage,physical,circle,9,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Caltrop Scatter of the Last Shadow,Estrepes Espalhados da Última Sombra
+340,Shadow Cut Cross,damage,death,around,11,RINGS+SHIELD,RINGS.rings=2;RINGS.pct=0.1;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=3,Shadow Cut Cross of the Last Shadow,Corte Cruzado Sombrio da Última Sombra
+341,Thousand Cuts,damage,physical,circle,45,PULSE,PULSE.pulses=3;PULSE.pct=0.17;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3,Thousand Cuts of the Last Shadow,Mil Cortes da Última Sombra
+345,Bandit's Tonic,heal,,self,12,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.05;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Bandit's Tonic of the Last Shadow,Tônico do Bandido da Última Sombra
+346,Kunai Fan,damage,physical,wave,4,LINE+SHIELD,LINE.len=5;LINE.pct=0.23;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Kunai Fan of the Last Shadow,Leque de Kunai da Última Sombra
+347,Shadow Clone Strike,damage,death,single,7,LINE+MARK,LINE.len=6;LINE.pct=0.06;MARK.secs=6;MARK.pct=0.5,Shadow Clone Strike of the Last Shadow,Golpe do Clone Sombrio da Última Sombra
+348,Smoke Serpent,damage,earth,line,9,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Smoke Serpent of the Last Shadow,Serpente de Fumaça da Última Sombra
+349,Moonless Drop,damage,death,circle,11,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=6;MARK.pct=0.5,Moonless Drop of the Last Shadow,Queda Sem Lua da Última Sombra
+350,Hundred Shadows,damage,death,single,45,ECHO+SHIELD,ECHO.pct=0.19;ECHO.delay=1500;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=1,Hundred Shadows of the Last Shadow,Cem Sombras da Última Sombra
+354,Shadow Recovery,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Shadow Recovery of the Last Shadow,Recuperação Sombria da Última Sombra
+355,Rising Draw,damage,physical,single,4,PULSE,PULSE.pulses=3;PULSE.pct=0.08;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0.03;PULSE.radius=3,Rising Draw of the Last Shadow,Saque Ascendente da Última Sombra
+356,Crescent Moon Wave,damage,physical,wave,7,LINE+MARK,LINE.len=5;LINE.pct=0.21;MARK.secs=6;MARK.pct=0.5,Crescent Moon Wave of the Last Shadow,Onda da Lua Crescente da Última Sombra
+357,Wind Path Blade,damage,energy,line,9,LINE+SHIELD,LINE.len=7;LINE.pct=0.14;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=1,Wind Path Blade of the Last Shadow,Lâmina do Caminho do Vento da Última Sombra
+358,Falling Petal Counter,damage,physical,around,11,ECHO+SHIELD,ECHO.pct=0.2;ECHO.delay=1500;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=3,Falling Petal Counter of the Last Shadow,Contragolpe da Pétala da Última Sombra
+359,Final Bow,damage,physical,line,45,LINE+MARK,LINE.len=7;LINE.pct=0.13;MARK.secs=8;MARK.pct=0.5,Final Bow of the Last Shadow,Reverência Final da Última Sombra
+363,Breath of Steel,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Breath of Steel of the Last Shadow,Fôlego de Aço da Última Sombra

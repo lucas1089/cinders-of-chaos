@@ -505,7 +505,17 @@ ICONS = [  # (spell name, theme, glyph)
     ('Necrotic Presence', 'shadow', 'rift'), ('Soul Harvest', 'necrotic', 'swirl'), ('Curse of Frailty', 'shadow', 'skull'),
     ('Grave Restoration', 'frost', 'cross'), ('Skeletal Volley', 'bone', 'shrapnel'), ('Ossuary Wall', 'bone', 'thorns'),
     ('Marrow Quake', 'bone', 'mountain'), ('Legion March', 'necrotic', 'banner'), ('Throne of Bones', 'bone', 'gate'),
-    ('Marrow Ward', 'bone', 'shield'), ('Calcify', 'bone', 'golem'), ('Bone Cage', 'bone', 'ribs'), ('Bone Mending', 'bone', 'ring')]
+    ('Marrow Ward', 'bone', 'shield'), ('Calcify', 'bone', 'golem'), ('Bone Cage', 'bone', 'ribs'), ('Bone Mending', 'bone', 'ring'),
+    # Thief line (O982, cells 454-480): the new spells of the Thief, Ninja and Samurai (spell ids 337-363), in spells_chaos.xml order
+    ('Venom Dart', 'poison', 'missile'), ('Backstab Rush', 'blood', 'dash'), ('Caltrop Scatter', 'steel', 'shrapnel'),
+    ('Shadow Cut Cross', 'shadow', 'cross'), ('Thousand Cuts', 'blood', 'knives'), ('Cloak of the Guild', 'arcane', 'hood'),
+    ('Quickhand', 'light', 'flurry'), ('Blinding Powder', 'light', 'smoke'), ("Bandit's Tonic", 'poison', 'drop'),
+    ('Kunai Fan', 'steel', 'daggers'), ('Shadow Clone Strike', 'shadow', 'twin'), ('Smoke Serpent', 'necrotic', 'swirl'),
+    ('Moonless Drop', 'shadow', 'meteor'), ('Hundred Shadows', 'blood', 'ghost'), ('Silent Step', 'arcane', 'nodes'),
+    ('Killing Intent', 'blood', 'eye'), ('Shadow Bind', 'shadow', 'chain'), ('Shadow Recovery', 'necrotic', 'drop'),
+    ('Rising Draw', 'steel', 'katana'), ('Crescent Moon Wave', 'light', 'sweep'), ('Wind Path Blade', 'light', 'dash'),
+    ('Falling Petal Counter', 'blood', 'leaf'), ('Final Bow', 'shadow', 'katana'), ('Code of the Blade', 'light', 'banner'),
+    ('Unwavering Focus', 'steel', 'ring'), ('Challenge of Honor', 'ember', 'burst'), ('Breath of Steel', 'steel', 'wave')]
 
 def render(theme, glyph):
     c = COL[theme]

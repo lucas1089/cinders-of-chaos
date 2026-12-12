@@ -880,6 +880,9 @@ SPELL_ICONS = {
     # Necromancer line (O982): the auras and buffs of the new spells show their spell's icon
     'ns_calcify': 'vyr kal oss', 'ns_dark_pact': 'vyr cruor nyx', 'ns_graveyard_chill': 'vyr kin nyx',
     'ns_marrow_ward': 'tor kin oss', 'ns_necrotic_presence': 'vyr kin putr', 'ns_soul_harvest': 'vyr anh kal',
+    # Thief line (O982): the buffs and auras of the new spells (ns_<spell key>)
+    'ns_cloakoftheguild': 'tor umh kin', 'ns_codeoftheblade': 'tor thyss judh', 'ns_killingintent': 'vyr nyx senn',
+    'ns_quickhand': 'vyr ruan thyss', 'ns_silentstep': 'ruan ves umh', 'ns_unwaveringfocus': 'vyr mynd ghar',
 }
 
 DEBUFFS = {'poison', 'burning', 'energy', 'bleeding', 'drowning', 'freezing', 'dazzled', 'cursed', 'paralyze', 'drunk',
