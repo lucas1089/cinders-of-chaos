@@ -209,7 +209,9 @@ for sid, row in pairs(C.bySpell) do
 		eq(C.byVocation[voc] ~= nil, true, "bySpell " .. sid .. ": vocation " .. voc .. " is a listed class")
 		local vals = type(pts) == "number" and {{0, pts}} or pts
 		for i, pt in ipairs(vals) do
-			eq(pt[2] >= 1 and pt[2] <= 8, true, "bySpell " .. sid .. "/" .. voc .. ": a lift between 1 and 8 (the fit only lifts)")
+			-- O982: a new spell of the line spell blocks (ids 256-444) may also be cut (down to 0.25) to hold its class power neutral
+			local floor = (sid >= 256 and sid <= 444) and 0.25 or 1
+			eq(pt[2] >= floor and pt[2] <= 8, true, "bySpell " .. sid .. "/" .. voc .. ": a lift between 1 and 8 (the fit only lifts)")
 			if i > 1 then
 				eq(pt[1] > vals[i - 1][1], true, "bySpell " .. sid .. "/" .. voc .. ": the curve rises in level")
 			end

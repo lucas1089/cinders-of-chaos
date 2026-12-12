@@ -78,14 +78,21 @@ local p300 = A.presetFor(5, 300) -- Elementalist
 -- (154, Eclipse of Ruin, is the Mystic line's level 1200 ultimate: a level 300 character does not know it)
 local ULT = D.classes[5].ultimate
 eq(ULT, 154, 'the Elementalist ultimate is Eclipse of Ruin')
-local sel = A.select(5, 300, function(id) return id ~= ULT end)
+-- O982: the new A5 spells are ultimates too (`ultimates`); a spell is an ultimate of a class when it is in either
+local function isUlt(voc, id)
+  local c = D.classes[voc]
+  if id == c.ultimate then return true end
+  for _, u in ipairs(c.ultimates or {}) do if u == id then return true end end
+  return false
+end
+local sel = A.select(5, 300, function(id) return not isUlt(5, id) end)
 local p300ids, _, p300moved = A.areaFirst(p300.spells, p300.creatures or {})
 eq(table.concat(sel.ids, ','), table.concat(p300ids, ','), 'the preset, area spells first')
 eq(sel.gap, p300moved and A.gap(sel.ids) or p300.gap, 'its gap')
 eq(sel.changed, false, 'unchanged')
 -- the ultimate takes no slot: with it castable the rotation is the same five, the ultimate first with one creature
 do
-  local withUlt = A.select(5, 300, function() return true end)
+  local withUlt = A.select(5, 300, function(id) return id == ULT or not isUlt(5, id) end)
   eq(withUlt.ultimate, ULT, 'the ultimate is picked when it can be cast')
   eq(withUlt.ids[1], ULT, 'and comes first')
   eq(withUlt.creatures[1], 1, 'for one monster')
@@ -95,11 +102,13 @@ do
   local rules = A.rules(withUlt)
   eq(rules[1].spellId, ULT, 'the first shooter rule is the ultimate')
   eq(rules[1].creatures, 1, 'with one creature')
-  eq(A.select(5, 300, function(id) return id ~= ULT end).ultimate, nil, 'not castable: none')
+  eq(A.select(5, 300, function(id) return not isUlt(5, id) end).ultimate, nil, 'not castable: none')
+  -- O982: with every ultimate castable the one learned last (the first of `ultimates`) takes the slot
+  eq(A.select(5, 300, function() return true end).ultimate, (D.classes[5].ultimates or { ULT })[1], 'all castable: the first of the list')
 end
 -- a spell the character cannot cast (not learned, a lower level) is replaced from an earlier preset
 local missing = p300.spells[1]
-local sel2 = A.select(5, 300, function(id) return id ~= missing and id ~= ULT end)
+local sel2 = A.select(5, 300, function(id) return id ~= missing and not isUlt(5, id) end)
 eq(sel2.changed, true, 'changed')
 for _, id in ipairs(sel2.ids) do
   ok(id ~= missing, 'the missing spell is out')
@@ -238,10 +247,16 @@ do
   local m = D.classes[1]
   local at = firstLevel(m)
   local castAt = function(level) return function(id) return at[id] ~= nil and at[id] <= level end end
-  -- the level-up check keeps the preset: no top-up
-  local bare = A.select(1, 60, castAt(60), { topUp = false })
-  eq(#bare.ids, #A.presetFor(1, 60).spells, 'level-up check: preset only, no top-up')
-  local clicked = A.select(1, 60, castAt(60))
+  -- the level-up check keeps the preset: no top-up. O982: the Mystic line's new spells fill every preset the level can fill,
+  -- so the check takes the first level whose preset holds fewer than 5 and a character that can cast every spell of the class
+  local upLevel
+  for _, p in ipairs(m.presets) do
+    if #p.spells < A.MAX_SPELLS then upLevel = p.level; break end
+  end
+  local any = function(id) return at[id] ~= nil end
+  local bare = A.select(1, upLevel, any, { topUp = false })
+  eq(#bare.ids, #A.presetFor(1, upLevel).spells, 'level-up check: preset only, no top-up')
+  local clicked = A.select(1, upLevel, any)
   ok(#clicked.ids > #bare.ids, 'a click tops up')
   -- a rotation the button wrote at 12, the player reaches 14 (new spells: Rime Bloom 200 and Arcane Ripple 85, O241, level 14 since O250)
   local sel18 = A.select(1, 12, castAt(12), { topUp = false })
@@ -495,7 +510,7 @@ end
 -- select with a variant: the variant's set where there is one, the default everywhere else
 do
   local all = function() return true end
-  local noUlt = function(id) return id ~= D.classes[4].ultimate end
+  local noUlt = function(id) return not isUlt(4, id) end
   local plain = A.select(4, 500, noUlt)
   local single = A.select(4, 500, noUlt, { variant = 'single' })
   local e = A.variantFor(4, 500, 'single')

@@ -77,7 +77,7 @@ ChaosAutoRotationData = {
       { level = 240, gap = 3.00, spells = { 22, 216, 134, 286, 19 }, creatures = { 1, 1, 1, 1, 1 } },
       { level = 280, gap = 2.00, spells = { 22, 216, 219, 19, 283 }, creatures = { 1, 1, 1, 1, 1 } },
       { level = 500, gap = 2.00, spells = { 216, 285, 219, 19, 283 }, creatures = { 1, 1, 1, 1, 1 } },
-    }, extras = { 149 }, ultimate = 151, heals = {
+    }, extras = { 149 }, ultimate = 151, ultimates = { 151, 287 }, heals = {
       { id = 36, level = 60 },
       { id = 125, level = 35 },
       { id = 1, level = 8 },
@@ -99,7 +99,7 @@ ChaosAutoRotationData = {
       { level = 380, gap = 5.00, spells = { 295, 219, 218, 134, 19 }, creatures = { 1, 1, 1, 1, 1 } },
       { level = 400, gap = 5.00, spells = { 295, 219, 144, 218, 19 }, creatures = { 1, 1, 1, 1, 1 } },
       { level = 500, gap = 5.00, spells = { 149, 295, 219, 144, 218 }, creatures = { 1, 1, 1, 1, 1 } },
-    }, ultimate = 151, heals = {
+    }, ultimate = 151, ultimates = { 151, 296, 287 }, heals = {
       { id = 36, level = 60 },
       { id = 125, level = 35 },
       { id = 1, level = 8 },
@@ -122,7 +122,7 @@ ChaosAutoRotationData = {
       { level = 500, gap = 2.00, spells = { 149, 35, 124, 302, 286 }, creatures = { 1, 1, 1, 1, 1 } },
       { level = 600, gap = 3.00, spells = { 149, 216, 303, 35, 286 }, creatures = { 1, 1, 1, 1, 1 } },
       { level = 1000, gap = 2.00, spells = { 216, 303, 35, 302, 39 }, creatures = { 1, 1, 1, 1, 1 } },
-    }, extras = { 147, 249, 283 }, ultimate = 151, heals = {
+    }, extras = { 147, 249, 283 }, ultimate = 151, ultimates = { 151, 305, 287 }, heals = {
       { id = 36, level = 60 },
       { id = 125, level = 35 },
       { id = 1, level = 8 },

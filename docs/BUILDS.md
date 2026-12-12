@@ -403,7 +403,7 @@ in -15%..+10% of the class's best set, under +40% on one or five targets, and ch
 
 | Keystone | Node | Where | Gain | Price |
 |---|---|---|---|---|
-| Narrow Rite | 709 | past 290 Headsman's Mark (11 nodes from the start) | the class's three attack spells with the longest cooldown come back 40% sooner | every attack spell deals 0% to 32% less, by class |
+| Narrow Rite | 709 | past 290 Headsman's Mark (11 nodes from the start) | the class's three attack spells with the longest cooldown come back 40% sooner | every attack spell deals 0% to 31% less, by class |
 | Echoing Rite | 710 | past 210 Undertow (13 nodes from the start) | one heavy spell of the class strikes again 1 s after each hit for 15% to 100% of it, by class (an echo never echoes) | that spell's cooldown x1.40 |
 
 - The spells and the number of each class: `rotation_rites_config.lua` `classes` (`rotation_sim.py --rites --write`).

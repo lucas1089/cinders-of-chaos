@@ -13372,7 +13372,7 @@ function getTreeNodes()
 			orbit = 0, orbitDist = 0, orbitIndex = 0, group = 112, isDivine = true, isKeystone = true,
 			name = "Narrow Rite", icon = "ksHuntersFocus",
 			customStats = {rtNarrowRite = 1},
-			stats = {"Your class's three attack spells with the longest", "cooldown come back 40% sooner. All your attack spells", "deal 0% to 32% less, by class."},
+			stats = {"Your class's three attack spells with the longest", "cooldown come back 40% sooner. All your attack spells", "deal 0% to 31% less, by class."},
 			classes = {"warrior", "juggernaut", "berserker", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "illusionist",
 				"thief", "ninja", "samurai", "necromancer", "lich", "bonelord", "monk", "shadowfist", "ironsage", "templar", "inquisitor",
 				"sentinel"},

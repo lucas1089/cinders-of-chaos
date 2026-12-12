@@ -5139,7 +5139,7 @@ Two keystones that change what a class casts:
   open to every class, each gained one link, nothing else changed. Both nodes are open to the 21 classes. The cheapest route
   from the root is 11 nodes for Narrow and 13 for Echoing (round 4: 10 to 15). Appended after 708: every old tree and build
   code stays valid (format 6). Icons reuse the cells of `ksHuntersFocus` and `ksArcaneEcho` (no new PNG). Client tooltips
-  give the range by class (Narrow: 40% sooner, 0% to 32% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
+  give the range by class (Narrow: 40% sooner, 0% to 31% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
   `tests/rotation_rites_test.lua` holds them to the config. The Unity tree (`PassiveTree.json`) was rebuilt.
 - **Keystone cap.** An `rt*` flag is a keystone of its own kind `rite` (`passivetree_core.lua` `keystoneKind`): it counts for
   the cap of 3 like the other four kinds (49 keystones now), shows in the loadout and trends lists (`loadouts_core.lua`,

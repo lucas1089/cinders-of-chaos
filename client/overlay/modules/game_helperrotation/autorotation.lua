@@ -259,11 +259,15 @@ function A.select(vocId, level, canCast, opts)
   -- The class's ultimate (the line spell quest 3 spell, level 1200; autorotation_data.lua `ultimate`) is not one of the 5
   -- (owner 2026-10-28: exempt from the rotation cap): it takes no preset slot, and when the character can cast it, it
   -- comes first, so the helper casts it the moment it is ready (its cooldown is 35 to 50 s; the 5 below keep their rhythm).
-  local ultimate = c.ultimate
-  if ultimate and canCast(ultimate) and not seen[ultimate] then
-    seen[ultimate] = true
-  else
-    ultimate = nil
+  -- O982: a class with a new A5 has more than one ultimate (`ultimates`, the one learned last first): the first the
+  -- character can cast takes the one ultimate slot.
+  local ultimate
+  for _, id in ipairs(c.ultimates or { c.ultimate }) do
+    if canCast(id) and not seen[id] then
+      ultimate = id
+      seen[id] = true
+      break
+    end
   end
   if #ids == 0 then
     return nil, 'spells'
