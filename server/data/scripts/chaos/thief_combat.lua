@@ -70,6 +70,57 @@ ChaosPlayerDefenceSources.onDodge.thief = function(player)
 	end
 end
 
+-- ------------------------------------------------------------------------------------------------ new spells (O982 lot 4)
+-- The Thief line's new spells (docs/NOVAS_MAGIAS.md 8, data/scripts/chaos/new_spells_thief_config.lua) say what they did with a
+-- timer condition of sub id ChaosNewSpells.subOf(id); the hooks below read those timers:
+--   Cloak of the Guild, Silent Step (auras)  dodge points for the party the aura covers (ChaosClassAuras state), Silent Step's speed
+--   Quickhand (buff)          weapon hits x (1 + attackSpeed): the same damage a second as attacking that much faster
+--   Killing Intent (buff)     the bonus of a critical hit x (1 + critDamage)
+--   Unwavering Focus (buff)   a chance to parry a weapon hit
+--   Falling Petal Counter     a hit in the guard marks ChaosNewSpells.STORAGE.base + 3; the spell's watch cuts back
+if not ChaosNewSpells then
+	pcall(dofile, "data/scripts/chaos/new_spells_config.lua")
+end
+local NS = ChaosNewSpells
+if NS and not NS.spells.quickhand then
+	pcall(NS.load)
+end
+local function nsSpec(key)
+	return NS and NS.spells and NS.spells[key]
+end
+local function nsHas(creature, key)
+	local spec = nsSpec(key)
+	return spec ~= nil and creature:getCondition(CONDITION_ATTRIBUTES, CONDITIONID_COMBAT, NS.subOf(spec.id)) ~= nil
+end
+local function nsNow()
+	return (os.mtime and os.mtime()) or os.time() * 1000
+end
+-- the dodge points an aura of the line gives a player now: the dodge kind, and Silent Step's own dodge with its speed
+local function auraDodge(player)
+	local X = rawget(_G, "ChaosClassAuras")
+	if not X or not X.state then
+		return 0
+	end
+	local row = X.state[player:getId()]
+	if not row then
+		return 0
+	end
+	local t, pts = nsNow(), 0
+	local d = row.dodge
+	if d and t < d.untilMs then
+		pts = pts + 100 * (d.value or 0)
+	end
+	local s, step = row.speed, nsSpec("silentstep")
+	if s and step and s.spellId == step.id and t < s.untilMs then
+		pts = pts + 100 * (step.dodge or 0)
+	end
+	return pts
+end
+ChaosPlayerDefenceSources = ChaosPlayerDefenceSources or {dodge = {}, onDodge = {}}
+ChaosPlayerDefenceSources.dodge.thiefAuras = function(player)
+	return auraDodge(player)
+end
+
 local function hasCond(creature, ctype, subId)
 	return creature:getCondition(ctype, CONDITIONID_COMBAT, subId) ~= nil
 end
@@ -170,7 +221,7 @@ local function onOffence(creature, attacker, primaryDamage, primaryType, seconda
 	end
 	local now = C.now()
 	local isWeapon = origin == ORIGIN_MELEE or origin == ORIGIN_RANGED
-	local mult, crit = 1, false
+	local mult, crit, critMult = 1, false, 1
 
 	-- Shadow Veil: dealing damage ends it, the first weapon hit out of it crits
 	local m, ends = C.stealthOnAttack(stealthed(player), isWeapon, amount)
@@ -182,7 +233,11 @@ local function onOffence(creature, attacker, primaryDamage, primaryType, seconda
 		end
 	end
 	if m > 1 then
-		mult, crit = mult * m, true
+		mult, crit, critMult = mult * m, true, m
+	end
+	-- Quickhand: weapon hits as many more as the faster attacks would land
+	if isWeapon and nsHas(player, "quickhand") then
+		mult = mult * (1 + (nsSpec("quickhand").attackSpeed or 0))
 	end
 	-- Living Shadow: weapon hits and strikes in the window
 	if isWeapon then
@@ -193,8 +248,12 @@ local function onOffence(creature, attacker, primaryDamage, primaryType, seconda
 	if isWeapon and C.isSamurai(voc) and bushidoSync(player, now) then
 		local bm, bc = C.bushidoRoll(player:getId(), now, math.random())
 		if bc and not crit then
-			mult, crit = mult * bm, true
+			mult, crit, critMult = mult * bm, true, bm
 		end
+	end
+	-- Killing Intent: the bonus part of a critical hit is larger
+	if crit and nsHas(player, "killingintent") then
+		mult = mult / critMult * (1 + (critMult - 1) * (1 + (nsSpec("killingintent").critDamage or 0)))
 	end
 
 	if mult ~= 1 then
@@ -304,6 +363,19 @@ local function onDefence(player, attacker, primaryDamage, primaryType, secondary
 			primaryDamage, secondaryDamage = scale(primaryDamage, guard), scale(secondaryDamage, guard)
 			amount = math.abs(primaryDamage) + math.abs(secondaryDamage)
 		end
+	end
+
+	-- Unwavering Focus: a share of the weapon hits is parried
+	if isWeapon and nsHas(player, "unwaveringfocus") and math.random() < (nsSpec("unwaveringfocus").parry or 0) then
+		player:getPosition():sendMagicEffect(CONST_ME_BLOCKHIT)
+		if ChaosCombatFx then
+			ChaosCombatFx.label(player:getPosition(), "PARRY", 35)
+		end
+		return 0, 0
+	end
+	-- Falling Petal Counter: struck in the guard, the spell's watch cuts back (the hit still lands)
+	if nsHas(player, "fallingpetalcounter") then
+		player:setStorageValue(NS.STORAGE.base + 3, 1)
 	end
 
 	-- Evasion
@@ -449,3 +521,34 @@ function logout.onLogout(player)
 	return true
 end
 logout:register()
+
+-- Silent Step (O982 lot 4): the speed of the party it covers, a short haste renewed every second while the aura holds them
+local silent = GlobalEvent("ChaosThiefSilentStep")
+function silent.onThink(interval)
+	local ok, err = pcall(function()
+		local X, spec = rawget(_G, "ChaosClassAuras"), nsSpec("silentstep")
+		if not X or not X.state or not spec then
+			return
+		end
+		local t = nsNow()
+		for id, row in pairs(X.state) do
+			local s = row.speed
+			if s and s.spellId == spec.id and t < s.untilMs then
+				local player = Player(id)
+				if player then
+					local c = Condition(CONDITION_HASTE)
+					c:setParameter(CONDITION_PARAM_SUBID, NS.subOf(spec.id)) -- a haste, not the timer: another condition type
+					c:setParameter(CONDITION_PARAM_TICKS, 1600)
+					c:setParameter(CONDITION_PARAM_SPEED, math.max(1, math.floor(player:getBaseSpeed() * (s.value or 0))))
+					player:addCondition(c)
+				end
+			end
+		end
+	end)
+	if not ok then
+		print("[ChaosThief] " .. tostring(err))
+	end
+	return true
+end
+silent:interval(1000)
+silent:register()

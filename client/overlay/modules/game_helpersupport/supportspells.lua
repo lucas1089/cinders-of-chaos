@@ -175,6 +175,13 @@ H.KINDS = {
   [196] = { auto = 'support', kind = 'summon', rank = 3 },
   [197] = { auto = 'support', kind = 'summon', rank = 3 },
   [282] = { auto = 'support', kind = 'summon', rank = 3 },
+  -- Necromancer line (O982): the new auras and buffs come after the army and the line's own buffs (rank 6)
+  [369] = { auto = 'support', fight = true, dur = 60, rank = 6 },  -- Graveyard Chill
+  [370] = { auto = false, fight = true, dur = 15 },                -- Dark Pact (costs health)
+  [378] = { auto = 'support', fight = true, dur = 60, rank = 6 },  -- Necrotic Presence
+  [379] = { auto = 'support', fight = true, dur = 15, rank = 6 },  -- Soul Harvest
+  [387] = { auto = 'support', fight = true, dur = 60, rank = 6 },  -- Marrow Ward
+  [388] = { auto = 'support', fight = true, dur = 15, rank = 6 },  -- Calcify
   -- offered, never set up by Auto setup (they cost health, need a shield, a named target or a party, or give up the fight)
   [247] = { auto = false },                          -- Bloodrage (costs health)
   [252] = { auto = false, fight = true, dur = 5 },   -- Aegis of Faith (needs a shield)
@@ -186,6 +193,16 @@ H.KINDS = {
   [127] = { auto = false, kind = 'party', dur = 60 },-- Shielding Communion / Protect Party
   [129] = { auto = false, kind = 'party', dur = 60 },-- Enchant Party
   [278] = { auto = false, kind = 'party', dur = 60 },-- Enlighten Party
+  -- Thief line (O982): the auras kept up all the time, the buffs in the fights, the debuffs cast by hand (an opener, a target)
+  [342] = { auto = 'support', dur = 60, rank = 5 },              -- Cloak of the Guild (aura)
+  [343] = { auto = 'support', fight = true, dur = 12, rank = 5 }, -- Quickhand
+  [344] = { auto = false, dur = 6 },                              -- Blinding Powder (debuff)
+  [351] = { auto = 'support', dur = 60, rank = 5 },              -- Silent Step (aura)
+  [352] = { auto = 'support', fight = true, dur = 10, rank = 5 }, -- Killing Intent
+  [353] = { auto = false, dur = 2 },                              -- Shadow Bind (debuff)
+  [360] = { auto = 'support', dur = 60, rank = 5 },              -- Code of the Blade (aura)
+  [361] = { auto = 'support', fight = true, dur = 12, rank = 5 }, -- Unwavering Focus
+  [362] = { auto = false, dur = 8 },                              -- Challenge of Honor (debuff)
 }
 
 local DEFAULT_RANK = { shield = 2, switch = 1, summon = 4, buff = 5, party = 6 }

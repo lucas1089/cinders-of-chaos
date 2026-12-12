@@ -35,8 +35,9 @@ def _lua_rows(path, row_re):
     for m in re.finditer(row_re, text, re.S):
         block = m.group('body')
         fields = {}
+        # the row's own field first: a nested table below it (a phased spell's waves) may name the same key again (O982)
         for k, v in re.findall(r'(\w+) = ("[^"]*"|-?[\d.]+)', block):
-            fields[k] = v.strip('"') if v.startswith('"') else float(v)
+            fields.setdefault(k, v.strip('"') if v.startswith('"') else float(v))
         out[m.group('name')] = fields
     return out
 

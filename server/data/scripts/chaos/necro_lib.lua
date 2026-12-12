@@ -23,6 +23,18 @@ if not ChaosQuestBuffs then
 	dofile("data/scripts/chaos/quest_buffs_core.lua") -- Dirge of the Legion (level 800 line spell quest buff)
 end
 
+-- O982 lot 5: the line's new spells (new_spells_necromancer_config.lua) and their pure rules (Dark Pact, Soul Harvest, Graveyard
+-- Chill, Calcify); pcall: a server without the new spells keeps every number of before
+if not (ChaosNewSpells and ChaosNewSpells.load) then
+	pcall(dofile, "data/scripts/chaos/new_spells_config.lua")
+	if ChaosNewSpells and ChaosNewSpells.load then
+		pcall(ChaosNewSpells.load)
+	end
+end
+if not ChaosNecroNewCore then
+	pcall(dofile, "data/scripts/chaos/new_spells_necro_core.lua")
+end
+
 ChaosNecro = ChaosNecro or {}
 local M = ChaosNecro
 local N = ChaosNecroCore
@@ -384,6 +396,7 @@ end
 function M.hitBonus(player, banner)
 	local b = banner and M.bannerBonus(player) or 0
 	b = b + ChaosQuestBuffs.minionBonus(ChaosQuestBuffs.has(player, "dirge"))
+	b = b + M.chillBonus(player) -- O982: Graveyard Chill
 	return b > 0 and b or false
 end
 
@@ -441,9 +454,46 @@ function M.casterShare(player)
 	return S and S.casterForPlayer and S.casterForPlayer(player) or 1
 end
 
--- the factor of the own spells' damage: Soul Hoard (Lich) x Covenant of the Grave x the caster's weapon growth (O472)
+-- O982 lot 5: a timer of a new spell of the line on a creature (ChaosNewSpells sub id), false without the new spells
+function M.hasNewSpell(creature, key)
+	local NS = rawget(_G, "ChaosNewSpells")
+	local s = NS and NS.spells and NS.spells[key]
+	if not s then
+		return false
+	end
+	local ok, has = pcall(M.hasCond, creature, NS.subOf(s.id))
+	return ok and has or false
+end
+
+-- O982: Dark Pact and Soul Harvest on the caster's own spells (1 when neither is up)
+function M.newSpellBuff(player)
+	local K = rawget(_G, "ChaosNecroNewCore")
+	if not K then
+		return 1
+	end
+	local pact, harvest = M.hasNewSpell(player, "dark_pact"), M.hasNewSpell(player, "soul_harvest")
+	if not pact and not harvest then
+		return 1
+	end
+	local stacks = 0
+	if harvest then
+		local NS = ChaosNewSpells
+		local ok, v = pcall(function() return player:getStorageValue(NS.STORAGE.stacks) end)
+		stacks = ok and tonumber(v) or 0
+	end
+	return K.spellFactor(pact, harvest, stacks)
+end
+
+-- O982: Graveyard Chill on the owner's minion hits (0 when it is down)
+function M.chillBonus(player)
+	local K = rawget(_G, "ChaosNecroNewCore")
+	return K and K.minionBonus(M.hasNewSpell(player, "graveyard_chill")) or 0
+end
+
+-- the factor of the own spells' damage: Soul Hoard (Lich) x Covenant of the Grave x the caster's weapon growth (O472) x the line's
+-- new buffs (O982: Dark Pact, Soul Harvest)
 function M.spellFactor(player)
-	return M.hoard(player) * M.ownSpellFactor(player) * M.casterShare(player)
+	return M.hoard(player) * M.ownSpellFactor(player) * M.casterShare(player) * M.newSpellBuff(player)
 end
 
 function M.values(player, f, extra)

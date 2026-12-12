@@ -65,20 +65,20 @@ local sf = ChaosSpellFactor.forVocation(5, nil, 500)
 local line = ChaosPassiveLineFactor(mage)
 local intm = 1 + ChaosPassiveCharStat(60, "intelligence") / 230
 near(sf, 0.616, 0.001, "the class spell factor of the audit (O873 refit of the Elementalist curve, was 0.6433)")
-near(line, 1.14, 1e-9, "the class damage of the audit")
+near(line, 1.154, 1e-9, "the class damage of the audit (O982: the Elementalist 500 1.14 -> 1.154)")
 -- A: a spell hit: spell factor x (1 + (60 + 20 + 10) / 100) x intelligence x class damage
-near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_SPELL), 1612, 2, "A  spell hit")
+near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_SPELL), 1632, 2, "A  spell hit")
 -- B: a condition tick: no spell factor, no worn Spell Damage
 near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_CONDITION), 1000 * (1 + 80 / 100) * intm * line, 2, "B  condition tick")
 -- C: a wand hit: Spell Damage counts, no spell factor
-near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_WAND), 2618, 2, "C  wand hit")
+near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_WAND), 2650, 2, "C  wand hit")
 -- D: a weapon hit: no spell factor, no worn Spell Damage
-near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_MELEE), 2480, 2, "D  weapon hit")
+near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_MELEE), 2510, 2, "D  weapon hit")
 -- E: the attacker is the player's summon: the tree and the pool are not applied (only the PvP scale could, and the target is no player)
 near(run(monsterOf(mage), COMBAT_FIREDAMAGE, ORIGIN_MELEE), 1000, 0, "E  a summon as the attacker")
 -- F: inside the class spell factor's guard (a necromancer minion, the bite): pool and class damage, no spell factor
 ChaosSpellFactor.depth = 1
-near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_SPELL), 2618, 2, "F  inside the guard")
+near(run(mage, COMBAT_FIREDAMAGE, ORIGIN_SPELL), 2650, 2, "F  inside the guard")
 ChaosSpellFactor.depth = 0
 -- G: a keystone proc: nothing at all
 ChaosKeystones = {depth = 1}

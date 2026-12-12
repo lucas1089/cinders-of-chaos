@@ -59,9 +59,10 @@ def load_data(path=DATA):
         if m.group(4):
             ids.update(int(x) for x in m.group(4).split(','))
         ult = int(m.group(5)) if m.group(5) else None  # the class's ultimate (line spell quest 3): the helper casts it on top of the 5
+        # O982: a class with more than one ultimate (a new A5 next to the quest's) lists them all in `ultimates`
+        ults = {int(x) for x in m.group(6).split(',')} if m.group(6) else ({ult} if ult else set())
         for p in re.finditer(r'spells = \{ ([\d, ]+) \}', m.group(3)):
             ids.update(int(x) for x in p.group(1).split(','))
-        ults = {int(x) for x in m.group(6).split(',')} if m.group(6) else ({ult} if ult else set())  # O982: several ultimates
         classes[m.group(2)] = {'voc': int(m.group(1)), 'spells': ids | ults, 'slots': ids, 'ultimate': ult, 'ultimates': ults}
     return spells, classes
 

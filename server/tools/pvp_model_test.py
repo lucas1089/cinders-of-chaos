@@ -115,7 +115,7 @@ ok(r3['wins'] == 0 and r3['draws'] == 20 and r3['drawsHeal'] == 20, 'healing abo
 # ---- the limits
 ok(P.limit(cfg, 'Warrior', 'burst', 500) == cfg['burstMax'] and P.limit(cfg, 'Warrior', 'wins', 500) == cfg['duelShareMax'] * 20,
    'limit: the general one, the duel share of the 20 duels')
-ok(P.limit(cfg, 'Iron Sage', 'losses', 500) == cfg['exceptions']['Iron Sage@500']['losses'] and P.limit(cfg, 'Iron Sage', 'losses', 1000) == cfg['duelShareMax'] * 20,  # the probe is a class with one level named (O899 dropped the level 100 rows)
+ok(P.limit(cfg, 'Necromancer', 'wins', 500) == cfg['exceptions']['Necromancer@500']['wins'] and P.limit(cfg, 'Necromancer', 'wins', 1000) == cfg['duelShareMax'] * 20,  # the probe is a class with one level named (O899 dropped the level 100 rows; O982 named the Iron Sage at 1000 again)
    'limit: an exception with a level is for that level only')
 own = P.config(text.replace('exceptions = {', 'exceptions = {\n\t\t["Warrior"] = {killMin = 1},', 1))
 ok(P.limit(own, 'Warrior', 'killMin', 100) == 1 and P.limit(own, 'Warrior', 'killMin', 1000) == 1,
@@ -157,12 +157,12 @@ for key, row in cfg['exceptions'].items():
 ok(all(t['rows'][c]['sustain'] > 1.0 for t in real.values() for c in P.NAMES),
    'O444 finding: sustain is above 1 for all 63 class rows (delete this when it is not)')
 # O473: the PvP damage scale table (pvp_scale_core.lua applies it; the model only reads and checks its shape)
-ok(cfg['damageScale'] == [(100, 1.24), (200, 1.09), (300, 1.06), (500, 0.98), (700, 0.97), (1000, 0.69), (1500, 0.71), (2000, 0.65)],
+ok(cfg['damageScale'] == [(100, 1.24), (200, 1.08), (300, 1.06), (500, 0.98), (700, 0.95), (1000, 0.71), (1500, 0.72), (2000, 0.66)],
    'O473: the damage scale table is read')
 ok(P.scale_problems(cfg) == [], 'O473: the scale table is well formed')
-ok(P.damage_scale(100, cfg) == 1.24 and abs(P.damage_scale(500, cfg) - 0.98) < 1e-12 and abs(P.damage_scale(5000, cfg) - 0.65) < 1e-12,
+ok(P.damage_scale(100, cfg) == 1.24 and abs(P.damage_scale(500, cfg) - 0.98) < 1e-12 and abs(P.damage_scale(5000, cfg) - 0.66) < 1e-12,
    'O475: the re-fitted scale at the rows and above the last')
-ok(abs(P.damage_scale(150, cfg) - math.exp(0.5 * math.log(1.24) + 0.5 * math.log(1.09))) < 1e-12, 'O473: geometric between two rows, as pvp_scale_core.lua')
+ok(abs(P.damage_scale(150, cfg) - math.exp(0.5 * math.log(1.24) + 0.5 * math.log(1.08))) < 1e-12, 'O473: geometric between two rows, as pvp_scale_core.lua')
 ok(P.scale_problems({'damageScale': [(100, 1.0), (50, 0.9)]}) != [] and P.scale_problems({'damageScale': [(100, 2.5)]}) != []
    and P.scale_problems({}) != [], 'O473: a descending level, a factor over 2 and no table are problems')
 ok(P.scale_problems({'damageScale': [(100, 1.0)]}) != [], 'O475: a factor that is not the fit is a problem')

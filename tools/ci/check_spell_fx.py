@@ -66,6 +66,9 @@ VOC = {'Mystic': 1, 'Ranger': 3, 'Warrior': 4, 'Elementalist': 5, 'Deadeye': 7, 
        'Sentinel': 25}
 # spells with an element whose cast sends no effect in the mock (state dependent); may only fall
 UNPROBED_MAX = 3
+# O982: the dashes and leaps of the new spells land on a free tile, which the mock gives only with ground under it: these run with
+# a plain floor on every tile (spell_fx_probe.lua CHAOS_PROBE_GROUND)
+GROUND_PROBE = {'Shieldwall Charge', 'Backstab Rush', 'Hundred Shadows', 'Wind Path Blade'}
 
 
 def spell_elements(path=SPELLDATA):
@@ -223,7 +226,8 @@ def run_probe(root, spell, voc, dx, state=0, weakest='', pair=0, rich=False, dir
             cmd += ['rich' if rich else 'plain']
         if direction is not None:
             cmd += [str(direction)]
-    p = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=60)
+    env = dict(os.environ, CHAOS_PROBE_GROUND='1') if spell['name'] in GROUND_PROBE else None
+    p = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=60, env=env)
     return p.stdout.strip().split('\n') if p.stdout.strip() else []
 
 

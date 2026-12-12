@@ -183,7 +183,7 @@ local CFG = {
 					text = "%s sings the Dirge! Destroy the Hollow Totem!",
 					tip = "A Hollow Totem rises while he sings: kill it (about 8 s alone) before the cast ends."}
 			},
-			-- O710: health 533,800 = 500,000 x 1.0676, and the monster file 1,198,500 = 1,122,619 x 1.0676. The floor of this profile (minHpMult
+			-- O710: health 533,800 = 500,000 x 1.0676, and the monster file 1,208,295 = 1,131,786 x 1.0676 (O982 re-fit; 1,198,500 = 1,122,619 x 1.0676 before). The floor of this profile (minHpMult
 			-- 0.60, the weakest class's rule) binds, so the factor stays 0.60 and the solo kill was 293.6 s against the 313.5 s of the other Omen
 			-- guardians (boss_length_model.py --party). The factor does not depend on the health, so the boss gets the health the plan needs
 			ref = {health = 533800, heal = 355, dps = 2600, uptime = 0.75, players = 1, limit = 720, solo = true, weakDps = 1950}
@@ -452,7 +452,7 @@ local CFG = {
 			},
 			debuff = {key = "grave_rot", label = "Grave Rot", perStack = 0.03, max = 5, everyMs = 2500, decayMs = 6000,
 				tip = "Its bites stack Grave Rot (+3% damage taken each): step away now and then."},
-			ref = {health = 5669, heal = 0, dps = 44, uptime = 0.85, players = 1, limit = 900, solo = true}
+			ref = {health = 5401, heal = 0, dps = 42, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 		["grael"] = {
 			label = "Grael", size = 1, element = "physical", difficulty = 0.15, every = 10000,
@@ -485,7 +485,7 @@ local CFG = {
 					text = "%s reads the Last Rites! Stand in the circle!",
 					tip = "Stand in the circle: alone you take half your health; nobody in it: 40%."}
 			},
-			ref = {health = 75488, heal = 0, dps = 592, uptime = 0.85, players = 1, limit = 900, solo = true}
+			ref = {health = 74153, heal = 0, dps = 583, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 		["ithrael"] = {
 			label = "Ithrael", size = 2, element = "holy", difficulty = 0.2, every = 10000,
@@ -745,7 +745,7 @@ local CFG = {
 					healthPerExtra = 0.05, text = "%s hangs on two Drowned Anchors! Break them!",
 					doneText = "The anchors break: %s can be hurt again!", tip = "At 50% he takes 70% less until the 2 Drowned Anchors die."}
 			},
-			ref = {health = 4121000, heal = 250, dps = 11837, uptime = 0.85, players = 1, limit = 1200}
+			ref = {health = 4204000, heal = 250, dps = 12071, uptime = 0.85, players = 1, limit = 1200}
 		},
 		["ascended vhoss"] = {
 			label = "Vhoss", size = 2, element = "death", difficulty = 0.4, every = 9000, fair = {refLevel = 2100},
@@ -766,7 +766,7 @@ local CFG = {
 					healthPerExtra = 0.05, text = "Whispering Idols rise: they feed %s's hits!",
 					doneText = "The idols fall silent.", tip = "At 50% each living Whispering Idol makes his hits 12% harder."}
 			},
-			ref = {health = 4654000, heal = 300, dps = 13389, uptime = 0.85, players = 1, limit = 1200}
+			ref = {health = 4749000, heal = 300, dps = 13657, uptime = 0.85, players = 1, limit = 1200}
 		},
 		["ascended talath"] = {
 			label = "Talath", size = 2, element = "ice", difficulty = 0.4, every = 9000, fair = {refLevel = 2300},
@@ -783,7 +783,7 @@ local CFG = {
 					healthPerExtra = 0.05, text = "%s hides behind two Rime Pillars! Break them!",
 					doneText = "The pillars shatter: %s can be hurt again!", tip = "At 55% he takes 70% less until the 2 Rime Pillars die."}
 			},
-			ref = {health = 4899000, heal = 330, dps = 14110, uptime = 0.85, players = 1, limit = 1200}
+			ref = {health = 4999000, heal = 330, dps = 14392, uptime = 0.85, players = 1, limit = 1200}
 		},
 		["ascended varkhul"] = {
 			label = "Varkhul", size = 2, element = "fire", difficulty = 0.45, every = 9000, fair = {refLevel = 2500},
@@ -799,7 +799,7 @@ local CFG = {
 					doneText = "The idols crumble.", tip = "At 50% each living Ash Idol makes his hits 12% harder."}
 			},
 			softEnrage = {at = 600, perMin = 0.08, maxMult = 1.8, text = "%s burns hotter with every minute!"},
-			ref = {health = 5508000, heal = 360, dps = 15851, uptime = 0.85, players = 1, limit = 1200}
+			ref = {health = 5621000, heal = 360, dps = 16168, uptime = 0.85, players = 1, limit = 1200}
 		}
 	}
 }

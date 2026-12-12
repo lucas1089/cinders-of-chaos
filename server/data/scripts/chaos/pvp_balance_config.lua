@@ -27,7 +27,11 @@ return {
 	-- character there than the weapon growth gives back, and a duel keeps its length.
 	-- O707 (2026-11-21, weapon style power share 0.20 and skill factor max 1.0): the median class damage fell about 2% at 700-1500 (4550 at 700,
 	-- 8689 at 1000, 12481 at 1500), so 700 / 1000 / 1500 are re-fitted to 0.97 / 0.69 / 0.71.
-	damageScale = {{100, 1.24}, {200, 1.09}, {300, 1.06}, {500, 0.98}, {700, 0.97}, {1000, 0.69}, {1500, 0.71}, {2000, 0.65}},
+	-- Necromancer line (O982): the Lich's new spells move its measured damage (class_tree.lua classDamage x1.02), so the median of
+	-- before the round rose to 6137 at 1000, 8991 at 1500, 11844 at 2000; 1000 / 1500 / 2000 are re-fitted to 0.71 / 0.72 / 0.67.
+	-- All seven O982 lines (2026-12-12): with every new spell block in, the median of before the round is 1169 at 200, 4416 at 700,
+	-- 11986 at 2000; 200 / 700 / 2000 are re-fitted to 1.08 / 0.95 / 0.66 (pvp_model.py --scale).
+	damageScale = {{100, 1.24}, {200, 1.08}, {300, 1.06}, {500, 0.98}, {700, 0.95}, {1000, 0.71}, {1500, 0.72}, {2000, 0.66}},
 
 	-- the levels of the table and of the check (class_dps_model.py measures 100, 500 and 1000; survival_model.py has builds for them)
 	levels = {100, 500, 1000},
@@ -79,6 +83,9 @@ return {
 		-- survival_model.py names too): the Inquisitor loses all 20 at 1000 and 19 at 500, the Iron Sage 19 at 500 and 1000
 		["Inquisitor@500"] = {losses = 19},
 		["Inquisitor@1000"] = {losses = 20},
-		["Iron Sage@500"] = {losses = 19}
+		["Iron Sage@500"] = {losses = 19},
+		-- O982 (2026-12-12): with every new spell block in, the other classes' median damage at 1000 rose more than the Iron
+		-- Sage's own, so it loses 19 at 1000 again (18 after O475); the row is back until a PvP round looks at the support classes
+		["Iron Sage@1000"] = {losses = 19}
 	}
 }

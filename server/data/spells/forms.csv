@@ -728,6 +728,93 @@ id,spell,tier,pick,role,element,kind,over,name_en,name_pt
 253,Lay on Hands,I,2,heal,,WARD,,Ward,Resguardo
 253,Lay on Hands,II,1,heal,,LINK,,Link,Elo
 253,Lay on Hands,II,2,heal,,SANCTUARY,,Sanctuary,Santuário
+310,Ember Darts,I,1,damage,fire,SPLIT,,Splintering,Fragmentado
+310,Ember Darts,I,2,damage,fire,REND,,Rending,Dilacerante
+310,Ember Darts,I,3,damage,fire,SHIFT:ice,,Ice Shift,Mudança de Gelo
+310,Ember Darts,II,1,damage,fire,SEEK,,Seeking,Busca
+310,Ember Darts,II,2,damage,fire,CASCADE,,Cascade,Cascata
+311,Frost Lattice,I,1,damage,ice,GROUND,,Scorched Ground,Chão Marcado
+311,Frost Lattice,I,2,damage,ice,DELAY,,Delayed Burst,Explosão Retardada
+311,Frost Lattice,I,3,damage,ice,SHIFT:fire,,Fire Shift,Mudança de Fogo
+311,Frost Lattice,II,1,damage,ice,CASCADE,,Cascade,Cascata
+311,Frost Lattice,II,2,damage,ice,TWIN,,Twin Cast,Conjuração Gêmea
+312,Static Orb,I,1,damage,energy,PIERCE,,Piercing,Perfurante
+312,Static Orb,I,2,damage,energy,SPLIT,,Splintering,Fragmentado
+312,Static Orb,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+312,Static Orb,II,1,damage,energy,TWIN,,Twin Cast,Conjuração Gêmea
+312,Static Orb,II,2,damage,energy,SIPHON,,Siphon,Sifão
+313,Weave Rupture,I,1,damage,fire,ECHO,,Echo,Eco
+313,Weave Rupture,I,2,damage,fire,PULL,,Gravity Pull,Atração Gravitacional
+313,Weave Rupture,I,3,damage,fire,SHIFT:ice,,Ice Shift,Mudança de Gelo
+313,Weave Rupture,II,1,damage,fire,OVERCHARGE,,Overcharge,Sobrecarga
+313,Weave Rupture,II,2,damage,fire,CASCADE,,Cascade,Cascata
+314,Four Winds of the Weave,I,1,damage,energy,GROUND,,Scorched Ground,Chão Marcado
+314,Four Winds of the Weave,I,2,damage,energy,DELAY,,Delayed Burst,Explosão Retardada
+314,Four Winds of the Weave,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+314,Four Winds of the Weave,II,1,damage,energy,OVERCHARGE,,Overcharge,Sobrecarga
+314,Four Winds of the Weave,II,2,damage,energy,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+318,Weave Mend,I,1,heal,,WARD,,Ward,Resguardo
+318,Weave Mend,I,2,heal,,BLOOM,,Bloom,Florescer
+318,Weave Mend,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+318,Weave Mend,II,2,heal,,CLEANSE,,Cleanse,Purificação
+319,Magma Spout,I,1,damage,fire,PULL,,Gravity Pull,Atração Gravitacional
+319,Magma Spout,I,2,damage,fire,ECHO,,Echo,Eco
+319,Magma Spout,I,3,damage,fire,SHIFT:ice,,Ice Shift,Mudança de Gelo
+319,Magma Spout,II,1,damage,fire,SPREAD,,Spreading,Contágio
+319,Magma Spout,II,2,damage,fire,AFTERMATH,,Aftermath,Rescaldo
+320,Hailstorm Spiral,I,1,damage,ice,ECHO,,Echo,Eco
+320,Hailstorm Spiral,I,2,damage,ice,PULL,,Gravity Pull,Atração Gravitacional
+320,Hailstorm Spiral,I,3,damage,ice,SHIFT:fire,,Fire Shift,Mudança de Fogo
+320,Hailstorm Spiral,II,1,damage,ice,SPREAD,,Spreading,Contágio
+320,Hailstorm Spiral,II,2,damage,ice,OVERCHARGE,,Overcharge,Sobrecarga
+321,Thunder Cage,I,1,damage,energy,GROUND,,Scorched Ground,Chão Marcado
+321,Thunder Cage,I,2,damage,energy,PULL,,Gravity Pull,Atração Gravitacional
+321,Thunder Cage,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+321,Thunder Cage,II,1,damage,energy,CASCADE,,Cascade,Cascata
+321,Thunder Cage,II,2,damage,energy,AFTERMATH,,Aftermath,Rescaldo
+322,Elemental Convergence,I,1,damage,fire,GROUND,,Scorched Ground,Chão Marcado
+322,Elemental Convergence,I,2,damage,fire,PULL,,Gravity Pull,Atração Gravitacional
+322,Elemental Convergence,I,3,damage,fire,SHIFT:ice,,Ice Shift,Mudança de Gelo
+322,Elemental Convergence,II,1,damage,fire,CASCADE,,Cascade,Cascata
+322,Elemental Convergence,II,2,damage,fire,AFTERMATH,,Aftermath,Rescaldo
+323,Cataclysm Rain,I,1,damage,fire,GROUND,,Scorched Ground,Chão Marcado
+323,Cataclysm Rain,I,2,damage,fire,DELAY,,Delayed Burst,Explosão Retardada
+323,Cataclysm Rain,I,3,damage,fire,SHIFT:ice,,Ice Shift,Mudança de Gelo
+323,Cataclysm Rain,II,1,damage,fire,OVERCHARGE,,Overcharge,Sobrecarga
+323,Cataclysm Rain,II,2,damage,fire,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+327,Cinder Cocoon,I,1,heal,,BLOOM,,Bloom,Florescer
+327,Cinder Cocoon,I,2,heal,,WARD,,Ward,Resguardo
+327,Cinder Cocoon,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+327,Cinder Cocoon,II,2,heal,,CLEANSE,,Cleanse,Purificação
+328,Mirror Needle,I,1,damage,energy,CHAIN,,Chaining,Corrente
+328,Mirror Needle,I,2,damage,energy,REND,,Rending,Dilacerante
+328,Mirror Needle,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+328,Mirror Needle,II,1,damage,energy,OVERCHARGE,,Overcharge,Sobrecarga
+328,Mirror Needle,II,2,damage,energy,SEEK,,Seeking,Busca
+329,Phantasm Swirl,I,1,damage,energy,GROUND,,Scorched Ground,Chão Marcado
+329,Phantasm Swirl,I,2,damage,energy,PULL,,Gravity Pull,Atração Gravitacional
+329,Phantasm Swirl,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+329,Phantasm Swirl,II,1,damage,energy,CASCADE,,Cascade,Cascata
+329,Phantasm Swirl,II,2,damage,energy,AFTERMATH,,Aftermath,Rescaldo
+330,False Floor,I,1,damage,death,PULL,,Gravity Pull,Atração Gravitacional
+330,False Floor,I,2,damage,death,ECHO,,Echo,Eco
+330,False Floor,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+330,False Floor,II,1,damage,death,SPREAD,,Spreading,Contágio
+330,False Floor,II,2,damage,death,AFTERMATH,,Aftermath,Rescaldo
+331,Kaleidoscope Ray,I,1,damage,energy,PIERCE,,Piercing,Perfurante
+331,Kaleidoscope Ray,I,2,damage,energy,SPLIT,,Splintering,Fragmentado
+331,Kaleidoscope Ray,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+331,Kaleidoscope Ray,II,1,damage,energy,TWIN,,Twin Cast,Conjuração Gêmea
+331,Kaleidoscope Ray,II,2,damage,energy,SIPHON,,Siphon,Sifão
+332,Hall of Endless Reflections,I,1,damage,energy,GROUND,,Scorched Ground,Chão Marcado
+332,Hall of Endless Reflections,I,2,damage,energy,DELAY,,Delayed Burst,Explosão Retardada
+332,Hall of Endless Reflections,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+332,Hall of Endless Reflections,II,1,damage,energy,OVERCHARGE,,Overcharge,Sobrecarga
+332,Hall of Endless Reflections,II,2,damage,energy,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+336,Prismatic Renewal,I,1,heal,,RIPPLE,,Ripple,Ondulação
+336,Prismatic Renewal,I,2,heal,,PULSE,,Pulse,Pulso
+336,Prismatic Renewal,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+336,Prismatic Renewal,II,2,heal,,LINK,,Link,Elo
 391,Ember Palm Strike,I,1,damage,fire,CHAIN,,Chaining,Corrente
 391,Ember Palm Strike,I,2,damage,fire,REND,,Rending,Dilacerante
 391,Ember Palm Strike,I,3,damage,fire,SHIFT:energy,,Energy Shift,Mudança de Energia
@@ -815,3 +902,438 @@ id,spell,tier,pick,role,element,kind,over,name_en,name_pt
 417,Harmony of Breath,I,2,heal,,PULSE,,Pulse,Pulso
 417,Harmony of Breath,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
 417,Harmony of Breath,II,2,heal,,LINK,,Link,Elo
+364,Grave Hand,I,1,damage,death,ECHO,,Echo,Eco
+364,Grave Hand,I,2,damage,death,PULL,,Gravity Pull,Atração Gravitacional
+364,Grave Hand,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+364,Grave Hand,II,1,damage,death,OVERCHARGE,,Overcharge,Sobrecarga
+364,Grave Hand,II,2,damage,death,CASCADE,,Cascade,Cascata
+365,Bone Chain,I,1,damage,physical,SPLIT,,Splintering,Fragmentado
+365,Bone Chain,I,2,damage,physical,REND,,Rending,Dilacerante
+365,Bone Chain,I,3,damage,physical,SHIFT:ice,,Ice Shift,Mudança de Gelo
+365,Bone Chain,II,1,damage,physical,SEEK,,Seeking,Busca
+365,Bone Chain,II,2,damage,physical,CASCADE,,Cascade,Cascata
+366,Plague Pit,I,1,damage,death,PULL,,Gravity Pull,Atração Gravitacional
+366,Plague Pit,I,2,damage,death,ECHO,,Echo,Eco
+366,Plague Pit,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+366,Plague Pit,II,1,damage,death,SPREAD,,Spreading,Contágio
+366,Plague Pit,II,2,damage,death,AFTERMATH,,Aftermath,Rescaldo
+367,Soul Lance,I,1,damage,death,PIERCE,,Piercing,Perfurante
+367,Soul Lance,I,2,damage,death,SPLIT,,Splintering,Fragmentado
+367,Soul Lance,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+367,Soul Lance,II,1,damage,death,TWIN,,Twin Cast,Conjuração Gêmea
+367,Soul Lance,II,2,damage,death,SIPHON,,Siphon,Sifão
+368,Requiem of the Hollow,I,1,damage,death,GROUND,,Scorched Ground,Chão Marcado
+368,Requiem of the Hollow,I,2,damage,death,DELAY,,Delayed Burst,Explosão Retardada
+368,Requiem of the Hollow,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+368,Requiem of the Hollow,II,1,damage,death,OVERCHARGE,,Overcharge,Sobrecarga
+368,Requiem of the Hollow,II,2,damage,death,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+372,Corpse Feast,I,1,heal,,WARD,,Ward,Resguardo
+372,Corpse Feast,I,2,heal,,BLOOM,,Bloom,Florescer
+372,Corpse Feast,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+372,Corpse Feast,II,2,heal,,CLEANSE,,Cleanse,Purificação
+373,Frost Wraith Bolt,I,1,damage,ice,CHAIN,,Chaining,Corrente
+373,Frost Wraith Bolt,I,2,damage,ice,REND,,Rending,Dilacerante
+373,Frost Wraith Bolt,I,3,damage,ice,SHIFT:fire,,Fire Shift,Mudança de Fogo
+373,Frost Wraith Bolt,II,1,damage,ice,OVERCHARGE,,Overcharge,Sobrecarga
+373,Frost Wraith Bolt,II,2,damage,ice,SEEK,,Seeking,Busca
+374,Soul Tether,I,1,damage,death,SPLIT,,Splintering,Fragmentado
+374,Soul Tether,I,2,damage,death,REND,,Rending,Dilacerante
+374,Soul Tether,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+374,Soul Tether,II,1,damage,death,SEEK,,Seeking,Busca
+374,Soul Tether,II,2,damage,death,CASCADE,,Cascade,Cascata
+375,Withering Field,I,1,damage,death,PULL,,Gravity Pull,Atração Gravitacional
+375,Withering Field,I,2,damage,death,ECHO,,Echo,Eco
+375,Withering Field,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+375,Withering Field,II,1,damage,death,SPREAD,,Spreading,Contágio
+375,Withering Field,II,2,damage,death,AFTERMATH,,Aftermath,Rescaldo
+376,Phylactery Burst,I,1,damage,death,ECHO,,Echo,Eco
+376,Phylactery Burst,I,2,damage,death,PULL,,Gravity Pull,Atração Gravitacional
+376,Phylactery Burst,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+376,Phylactery Burst,II,1,damage,death,OVERCHARGE,,Overcharge,Sobrecarga
+376,Phylactery Burst,II,2,damage,death,CASCADE,,Cascade,Cascata
+377,Eternal Winter of the Grave,I,1,damage,ice,GROUND,,Scorched Ground,Chão Marcado
+377,Eternal Winter of the Grave,I,2,damage,ice,DELAY,,Delayed Burst,Explosão Retardada
+377,Eternal Winter of the Grave,I,3,damage,ice,SHIFT:fire,,Fire Shift,Mudança de Fogo
+377,Eternal Winter of the Grave,II,1,damage,ice,OVERCHARGE,,Overcharge,Sobrecarga
+377,Eternal Winter of the Grave,II,2,damage,ice,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+381,Grave Restoration,I,1,heal,,WARD,,Ward,Resguardo
+381,Grave Restoration,I,2,heal,,BLOOM,,Bloom,Florescer
+381,Grave Restoration,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+381,Grave Restoration,II,2,heal,,CLEANSE,,Cleanse,Purificação
+382,Skeletal Volley,I,1,damage,physical,CHAIN,,Chaining,Corrente
+382,Skeletal Volley,I,2,damage,physical,REND,,Rending,Dilacerante
+382,Skeletal Volley,I,3,damage,physical,SHIFT:ice,,Ice Shift,Mudança de Gelo
+382,Skeletal Volley,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+382,Skeletal Volley,II,2,damage,physical,SEEK,,Seeking,Busca
+383,Ossuary Wall,I,1,damage,physical,PIERCE,,Piercing,Perfurante
+383,Ossuary Wall,I,2,damage,physical,SPLIT,,Splintering,Fragmentado
+383,Ossuary Wall,I,3,damage,physical,SHIFT:ice,,Ice Shift,Mudança de Gelo
+383,Ossuary Wall,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+383,Ossuary Wall,II,2,damage,physical,SIPHON,,Siphon,Sifão
+384,Marrow Quake,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+384,Marrow Quake,I,2,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+384,Marrow Quake,I,3,damage,physical,SHIFT:ice,,Ice Shift,Mudança de Gelo
+384,Marrow Quake,II,1,damage,physical,CASCADE,,Cascade,Cascata
+384,Marrow Quake,II,2,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+385,Legion March,I,1,damage,death,PIERCE,,Piercing,Perfurante
+385,Legion March,I,2,damage,death,REND,,Rending,Dilacerante
+385,Legion March,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+385,Legion March,II,1,damage,death,AFTERMATH,,Aftermath,Rescaldo
+385,Legion March,II,2,damage,death,SIPHON,,Siphon,Sifão
+386,Throne of Bones,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+386,Throne of Bones,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+386,Throne of Bones,I,3,damage,physical,SHIFT:ice,,Ice Shift,Mudança de Gelo
+386,Throne of Bones,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+386,Throne of Bones,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+390,Bone Mending,I,1,heal,,WARD,,Ward,Resguardo
+390,Bone Mending,I,2,heal,,BLOOM,,Bloom,Florescer
+390,Bone Mending,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+390,Bone Mending,II,2,heal,,CLEANSE,,Cleanse,Purificação
+337,Venom Dart,I,1,damage,earth,CHAIN,,Chaining,Corrente
+337,Venom Dart,I,2,damage,earth,REND,,Rending,Dilacerante
+337,Venom Dart,I,3,damage,earth,SHIFT:death,,Death Shift,Mudança de Morte
+337,Venom Dart,II,1,damage,earth,OVERCHARGE,,Overcharge,Sobrecarga
+337,Venom Dart,II,2,damage,earth,SEEK,,Seeking,Busca
+338,Backstab Rush,I,1,damage,physical,PIERCE,,Piercing,Perfurante
+338,Backstab Rush,I,2,damage,physical,REND,,Rending,Dilacerante
+338,Backstab Rush,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+338,Backstab Rush,II,1,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+338,Backstab Rush,II,2,damage,physical,SIPHON,,Siphon,Sifão
+339,Caltrop Scatter,I,1,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+339,Caltrop Scatter,I,2,damage,physical,ECHO,,Echo,Eco
+339,Caltrop Scatter,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+339,Caltrop Scatter,II,1,damage,physical,SPREAD,,Spreading,Contágio
+339,Caltrop Scatter,II,2,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+340,Shadow Cut Cross,I,1,damage,death,GROUND,,Scorched Ground,Chão Marcado
+340,Shadow Cut Cross,I,2,damage,death,DELAY,,Delayed Burst,Explosão Retardada
+340,Shadow Cut Cross,I,3,damage,death,SHIFT:fire,,Fire Shift,Mudança de Fogo
+340,Shadow Cut Cross,II,1,damage,death,CASCADE,,Cascade,Cascata
+340,Shadow Cut Cross,II,2,damage,death,TWIN,,Twin Cast,Conjuração Gêmea
+341,Thousand Cuts,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+341,Thousand Cuts,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+341,Thousand Cuts,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+341,Thousand Cuts,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+341,Thousand Cuts,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+345,Bandit's Tonic,I,1,heal,,WARD,,Ward,Resguardo
+345,Bandit's Tonic,I,2,heal,,BLOOM,,Bloom,Florescer
+345,Bandit's Tonic,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+345,Bandit's Tonic,II,2,heal,,CLEANSE,,Cleanse,Purificação
+346,Kunai Fan,I,1,damage,physical,ECHO,,Echo,Eco
+346,Kunai Fan,I,2,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+346,Kunai Fan,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+346,Kunai Fan,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+346,Kunai Fan,II,2,damage,physical,SPREAD,,Spreading,Contágio
+347,Shadow Clone Strike,I,1,damage,death,CHAIN,,Chaining,Corrente
+347,Shadow Clone Strike,I,2,damage,death,REND,,Rending,Dilacerante
+347,Shadow Clone Strike,I,3,damage,death,SHIFT:fire,,Fire Shift,Mudança de Fogo
+347,Shadow Clone Strike,II,1,damage,death,OVERCHARGE,,Overcharge,Sobrecarga
+347,Shadow Clone Strike,II,2,damage,death,SEEK,,Seeking,Busca
+348,Smoke Serpent,I,1,damage,earth,PIERCE,,Piercing,Perfurante
+348,Smoke Serpent,I,2,damage,earth,SPLIT,,Splintering,Fragmentado
+348,Smoke Serpent,I,3,damage,earth,SHIFT:death,,Death Shift,Mudança de Morte
+348,Smoke Serpent,II,1,damage,earth,TWIN,,Twin Cast,Conjuração Gêmea
+348,Smoke Serpent,II,2,damage,earth,SIPHON,,Siphon,Sifão
+349,Moonless Drop,I,1,damage,death,ECHO,,Echo,Eco
+349,Moonless Drop,I,2,damage,death,PULL,,Gravity Pull,Atração Gravitacional
+349,Moonless Drop,I,3,damage,death,SHIFT:fire,,Fire Shift,Mudança de Fogo
+349,Moonless Drop,II,1,damage,death,OVERCHARGE,,Overcharge,Sobrecarga
+349,Moonless Drop,II,2,damage,death,CASCADE,,Cascade,Cascata
+350,Hundred Shadows,I,1,damage,death,GROUND,,Scorched Ground,Chão Marcado
+350,Hundred Shadows,I,2,damage,death,DELAY,,Delayed Burst,Explosão Retardada
+350,Hundred Shadows,I,3,damage,death,SHIFT:fire,,Fire Shift,Mudança de Fogo
+350,Hundred Shadows,II,1,damage,death,OVERCHARGE,,Overcharge,Sobrecarga
+350,Hundred Shadows,II,2,damage,death,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+354,Shadow Recovery,I,1,heal,,WARD,,Ward,Resguardo
+354,Shadow Recovery,I,2,heal,,BLOOM,,Bloom,Florescer
+354,Shadow Recovery,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+354,Shadow Recovery,II,2,heal,,CLEANSE,,Cleanse,Purificação
+355,Rising Draw,I,1,damage,physical,CHAIN,,Chaining,Corrente
+355,Rising Draw,I,2,damage,physical,REND,,Rending,Dilacerante
+355,Rising Draw,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+355,Rising Draw,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+355,Rising Draw,II,2,damage,physical,SEEK,,Seeking,Busca
+356,Crescent Moon Wave,I,1,damage,physical,ECHO,,Echo,Eco
+356,Crescent Moon Wave,I,2,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+356,Crescent Moon Wave,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+356,Crescent Moon Wave,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+356,Crescent Moon Wave,II,2,damage,physical,SPREAD,,Spreading,Contágio
+357,Wind Path Blade,I,1,damage,energy,PIERCE,,Piercing,Perfurante
+357,Wind Path Blade,I,2,damage,energy,REND,,Rending,Dilacerante
+357,Wind Path Blade,I,3,damage,energy,SHIFT:death,,Death Shift,Mudança de Morte
+357,Wind Path Blade,II,1,damage,energy,AFTERMATH,,Aftermath,Rescaldo
+357,Wind Path Blade,II,2,damage,energy,SIPHON,,Siphon,Sifão
+358,Falling Petal Counter,I,1,damage,physical,ECHO,,Echo,Eco
+358,Falling Petal Counter,I,2,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+358,Falling Petal Counter,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+358,Falling Petal Counter,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+358,Falling Petal Counter,II,2,damage,physical,CASCADE,,Cascade,Cascata
+359,Final Bow,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+359,Final Bow,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+359,Final Bow,I,3,damage,physical,SHIFT:death,,Death Shift,Mudança de Morte
+359,Final Bow,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+359,Final Bow,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+363,Breath of Steel,I,1,heal,,WARD,,Ward,Resguardo
+363,Breath of Steel,I,2,heal,,BLOOM,,Bloom,Florescer
+363,Breath of Steel,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+363,Breath of Steel,II,2,heal,,CLEANSE,,Cleanse,Purificação
+418,Gleaming Strike,I,1,damage,holy,CHAIN,,Chaining,Corrente
+418,Gleaming Strike,I,2,damage,holy,REND,,Rending,Dilacerante
+418,Gleaming Strike,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+418,Gleaming Strike,II,1,damage,holy,OVERCHARGE,,Overcharge,Sobrecarga
+418,Gleaming Strike,II,2,damage,holy,SEEK,,Seeking,Busca
+419,Censer Flare,I,1,damage,fire,GROUND,,Scorched Ground,Chão Marcado
+419,Censer Flare,I,2,damage,fire,PULL,,Gravity Pull,Atração Gravitacional
+419,Censer Flare,I,3,damage,fire,SHIFT:energy,,Energy Shift,Mudança de Energia
+419,Censer Flare,II,1,damage,fire,CASCADE,,Cascade,Cascata
+419,Censer Flare,II,2,damage,fire,AFTERMATH,,Aftermath,Rescaldo
+420,Hallowed Spear,I,1,damage,holy,PIERCE,,Piercing,Perfurante
+420,Hallowed Spear,I,2,damage,holy,SPLIT,,Splintering,Fragmentado
+420,Hallowed Spear,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+420,Hallowed Spear,II,1,damage,holy,TWIN,,Twin Cast,Conjuração Gêmea
+420,Hallowed Spear,II,2,damage,holy,SIPHON,,Siphon,Sifão
+421,Dawn Seal,I,1,damage,holy,ECHO,,Echo,Eco
+421,Dawn Seal,I,2,damage,holy,PULL,,Gravity Pull,Atração Gravitacional
+421,Dawn Seal,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+421,Dawn Seal,II,1,damage,holy,OVERCHARGE,,Overcharge,Sobrecarga
+421,Dawn Seal,II,2,damage,holy,CASCADE,,Cascade,Cascata
+422,Ember Dawn Judgment,I,1,damage,holy,GROUND,,Scorched Ground,Chão Marcado
+422,Ember Dawn Judgment,I,2,damage,holy,DELAY,,Delayed Burst,Explosão Retardada
+422,Ember Dawn Judgment,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+422,Ember Dawn Judgment,II,1,damage,holy,OVERCHARGE,,Overcharge,Sobrecarga
+422,Ember Dawn Judgment,II,2,damage,holy,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+426,Prayer of Dawn,I,1,heal,,RIPPLE,,Ripple,Ondulação
+426,Prayer of Dawn,I,2,heal,,PULSE,,Pulse,Pulso
+426,Prayer of Dawn,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+426,Prayer of Dawn,II,2,heal,,LINK,,Link,Elo
+427,Purging Brand,I,1,damage,holy,CHAIN,,Chaining,Corrente
+427,Purging Brand,I,2,damage,holy,REND,,Rending,Dilacerante
+427,Purging Brand,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+427,Purging Brand,II,1,damage,holy,OVERCHARGE,,Overcharge,Sobrecarga
+427,Purging Brand,II,2,damage,holy,SEEK,,Seeking,Busca
+428,Wheel of Judgement,I,1,damage,holy,PIERCE,,Piercing,Perfurante
+428,Wheel of Judgement,I,2,damage,holy,SPLIT,,Splintering,Fragmentado
+428,Wheel of Judgement,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+428,Wheel of Judgement,II,1,damage,holy,TWIN,,Twin Cast,Conjuração Gêmea
+428,Wheel of Judgement,II,2,damage,holy,SIPHON,,Siphon,Sifão
+429,Pillars of Wrath,I,1,damage,holy,GROUND,,Scorched Ground,Chão Marcado
+429,Pillars of Wrath,I,2,damage,holy,DELAY,,Delayed Burst,Explosão Retardada
+429,Pillars of Wrath,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+429,Pillars of Wrath,II,1,damage,holy,CASCADE,,Cascade,Cascata
+429,Pillars of Wrath,II,2,damage,holy,TWIN,,Twin Cast,Conjuração Gêmea
+430,Inquest Fire,I,1,damage,fire,ECHO,,Echo,Eco
+430,Inquest Fire,I,2,damage,fire,GROUND,,Scorched Ground,Chão Marcado
+430,Inquest Fire,I,3,damage,fire,SHIFT:energy,,Energy Shift,Mudança de Energia
+430,Inquest Fire,II,1,damage,fire,TWIN,,Twin Cast,Conjuração Gêmea
+430,Inquest Fire,II,2,damage,fire,SPREAD,,Spreading,Contágio
+431,Last Rite,I,1,damage,holy,GROUND,,Scorched Ground,Chão Marcado
+431,Last Rite,I,2,damage,holy,DELAY,,Delayed Burst,Explosão Retardada
+431,Last Rite,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+431,Last Rite,II,1,damage,holy,OVERCHARGE,,Overcharge,Sobrecarga
+431,Last Rite,II,2,damage,holy,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+435,Purifying Light,I,1,heal,,WARD,,Ward,Resguardo
+435,Purifying Light,I,2,heal,,BLOOM,,Bloom,Florescer
+435,Purifying Light,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+435,Purifying Light,II,2,heal,,CLEANSE,,Cleanse,Purificação
+436,Aegis Slam,I,1,damage,holy,CHAIN,,Chaining,Corrente
+436,Aegis Slam,I,2,damage,holy,REND,,Rending,Dilacerante
+436,Aegis Slam,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+436,Aegis Slam,II,1,damage,holy,OVERCHARGE,,Overcharge,Sobrecarga
+436,Aegis Slam,II,2,damage,holy,SEEK,,Seeking,Busca
+437,Bastion Ring,I,1,damage,holy,GROUND,,Scorched Ground,Chão Marcado
+437,Bastion Ring,I,2,damage,holy,PULL,,Gravity Pull,Atração Gravitacional
+437,Bastion Ring,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+437,Bastion Ring,II,1,damage,holy,CASCADE,,Cascade,Cascata
+437,Bastion Ring,II,2,damage,holy,AFTERMATH,,Aftermath,Rescaldo
+438,Guardian's Lance,I,1,damage,holy,PIERCE,,Piercing,Perfurante
+438,Guardian's Lance,I,2,damage,holy,SPLIT,,Splintering,Fragmentado
+438,Guardian's Lance,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+438,Guardian's Lance,II,1,damage,holy,TWIN,,Twin Cast,Conjuração Gêmea
+438,Guardian's Lance,II,2,damage,holy,SIPHON,,Siphon,Sifão
+439,Sanctuary Quake,I,1,damage,holy,ECHO,,Echo,Eco
+439,Sanctuary Quake,I,2,damage,holy,PULL,,Gravity Pull,Atração Gravitacional
+439,Sanctuary Quake,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+439,Sanctuary Quake,II,1,damage,holy,OVERCHARGE,,Overcharge,Sobrecarga
+439,Sanctuary Quake,II,2,damage,holy,CASCADE,,Cascade,Cascata
+440,Wall of Dawn,I,1,damage,holy,GROUND,,Scorched Ground,Chão Marcado
+440,Wall of Dawn,I,2,damage,holy,DELAY,,Delayed Burst,Explosão Retardada
+440,Wall of Dawn,I,3,damage,holy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+440,Wall of Dawn,II,1,damage,holy,OVERCHARGE,,Overcharge,Sobrecarga
+440,Wall of Dawn,II,2,damage,holy,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+444,Guardian's Embrace,I,1,heal,,RIPPLE,,Ripple,Ondulação
+444,Guardian's Embrace,I,2,heal,,PULSE,,Pulse,Pulso
+444,Guardian's Embrace,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+444,Guardian's Embrace,II,2,heal,,LINK,,Link,Elo
+256,Chain Haul,I,1,damage,physical,CHAIN,,Chaining,Corrente
+256,Chain Haul,I,2,damage,physical,REND,,Rending,Dilacerante
+256,Chain Haul,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+256,Chain Haul,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+256,Chain Haul,II,2,damage,physical,SEEK,,Seeking,Busca
+257,Shieldwall Charge,I,1,damage,physical,PIERCE,,Piercing,Perfurante
+257,Shieldwall Charge,I,2,damage,physical,REND,,Rending,Dilacerante
+257,Shieldwall Charge,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+257,Shieldwall Charge,II,1,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+257,Shieldwall Charge,II,2,damage,physical,SIPHON,,Siphon,Sifão
+258,Siege Ram,I,1,damage,physical,ECHO,,Echo,Eco
+258,Siege Ram,I,2,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+258,Siege Ram,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+258,Siege Ram,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+258,Siege Ram,II,2,damage,physical,SPREAD,,Spreading,Contágio
+259,Warbrand Cleave,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+259,Warbrand Cleave,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+259,Warbrand Cleave,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+259,Warbrand Cleave,II,1,damage,physical,CASCADE,,Cascade,Cascata
+259,Warbrand Cleave,II,2,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+260,Fall of the Iron Keep,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+260,Fall of the Iron Keep,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+260,Fall of the Iron Keep,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+260,Fall of the Iron Keep,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+260,Fall of the Iron Keep,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+264,Field Dressing,I,1,heal,,WARD,,Ward,Resguardo
+264,Field Dressing,I,2,heal,,BLOOM,,Bloom,Florescer
+264,Field Dressing,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+264,Field Dressing,II,2,heal,,CLEANSE,,Cleanse,Purificação
+265,Anvil Toss,I,1,damage,physical,CHAIN,,Chaining,Corrente
+265,Anvil Toss,I,2,damage,physical,REND,,Rending,Dilacerante
+265,Anvil Toss,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+265,Anvil Toss,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+265,Anvil Toss,II,2,damage,physical,SEEK,,Seeking,Busca
+266,Rampart Shove,I,1,damage,physical,ECHO,,Echo,Eco
+266,Rampart Shove,I,2,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+266,Rampart Shove,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+266,Rampart Shove,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+266,Rampart Shove,II,2,damage,physical,SPREAD,,Spreading,Contágio
+267,Quake Stride,I,1,damage,earth,PULL,,Gravity Pull,Atração Gravitacional
+267,Quake Stride,I,2,damage,earth,ECHO,,Echo,Eco
+267,Quake Stride,I,3,damage,earth,SHIFT:fire,,Fire Shift,Mudança de Fogo
+267,Quake Stride,II,1,damage,earth,SPREAD,,Spreading,Contágio
+267,Quake Stride,II,2,damage,earth,AFTERMATH,,Aftermath,Rescaldo
+268,Colossus Rebound,I,1,damage,physical,SPLIT,,Splintering,Fragmentado
+268,Colossus Rebound,I,2,damage,physical,REND,,Rending,Dilacerante
+268,Colossus Rebound,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+268,Colossus Rebound,II,1,damage,physical,SEEK,,Seeking,Busca
+268,Colossus Rebound,II,2,damage,physical,CASCADE,,Cascade,Cascata
+269,Unbreakable Siege,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+269,Unbreakable Siege,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+269,Unbreakable Siege,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+269,Unbreakable Siege,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+269,Unbreakable Siege,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+273,Steel Recovery,I,1,heal,,WARD,,Ward,Resguardo
+273,Steel Recovery,I,2,heal,,BLOOM,,Bloom,Florescer
+273,Steel Recovery,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+273,Steel Recovery,II,2,heal,,CLEANSE,,Cleanse,Purificação
+274,Frenzied Whirl,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+274,Frenzied Whirl,I,2,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+274,Frenzied Whirl,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+274,Frenzied Whirl,II,1,damage,physical,CASCADE,,Cascade,Cascata
+274,Frenzied Whirl,II,2,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+275,Blood Arc,I,1,damage,physical,ECHO,,Echo,Eco
+275,Blood Arc,I,2,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+275,Blood Arc,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+275,Blood Arc,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+275,Blood Arc,II,2,damage,physical,SPREAD,,Spreading,Contágio
+276,Ravager Leap,I,1,damage,physical,PIERCE,,Piercing,Perfurante
+276,Ravager Leap,I,2,damage,physical,REND,,Rending,Dilacerante
+276,Ravager Leap,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+276,Ravager Leap,II,1,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+276,Ravager Leap,II,2,damage,physical,SIPHON,,Siphon,Sifão
+277,Red Maelstrom,I,1,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+277,Red Maelstrom,I,2,damage,physical,ECHO,,Echo,Eco
+277,Red Maelstrom,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+277,Red Maelstrom,II,1,damage,physical,SPREAD,,Spreading,Contágio
+277,Red Maelstrom,II,2,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+278,Last Rampage,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+278,Last Rampage,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+278,Last Rampage,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+278,Last Rampage,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+278,Last Rampage,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+282,Bloodfeast,I,1,heal,,WARD,,Ward,Resguardo
+282,Bloodfeast,I,2,heal,,BLOOM,,Bloom,Florescer
+282,Bloodfeast,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+282,Bloodfeast,II,2,heal,,CLEANSE,,Cleanse,Purificação
+283,Split Arrow,I,1,damage,physical,CHAIN,,Chaining,Corrente
+283,Split Arrow,I,2,damage,physical,REND,,Rending,Dilacerante
+283,Split Arrow,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+283,Split Arrow,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+283,Split Arrow,II,2,damage,physical,SEEK,,Seeking,Busca
+284,Dawn Ricochet,I,1,damage,holy,SPLIT,,Splintering,Fragmentado
+284,Dawn Ricochet,I,2,damage,holy,REND,,Rending,Dilacerante
+284,Dawn Ricochet,I,3,damage,holy,SHIFT:energy,,Energy Shift,Mudança de Energia
+284,Dawn Ricochet,II,1,damage,holy,SEEK,,Seeking,Busca
+284,Dawn Ricochet,II,2,damage,holy,CASCADE,,Cascade,Cascata
+285,Sunflare Trap,I,1,damage,holy,ECHO,,Echo,Eco
+285,Sunflare Trap,I,2,damage,holy,PULL,,Gravity Pull,Atração Gravitacional
+285,Sunflare Trap,I,3,damage,holy,SHIFT:energy,,Energy Shift,Mudança de Energia
+285,Sunflare Trap,II,1,damage,holy,OVERCHARGE,,Overcharge,Sobrecarga
+285,Sunflare Trap,II,2,damage,holy,CASCADE,,Cascade,Cascata
+286,Lance of Morning,I,1,damage,holy,PIERCE,,Piercing,Perfurante
+286,Lance of Morning,I,2,damage,holy,SPLIT,,Splintering,Fragmentado
+286,Lance of Morning,I,3,damage,holy,SHIFT:energy,,Energy Shift,Mudança de Energia
+286,Lance of Morning,II,1,damage,holy,TWIN,,Twin Cast,Conjuração Gêmea
+286,Lance of Morning,II,2,damage,holy,SIPHON,,Siphon,Sifão
+287,Dawnfall Barrage,I,1,damage,holy,ECHO,,Echo,Eco
+287,Dawnfall Barrage,I,2,damage,holy,PULL,,Gravity Pull,Atração Gravitacional
+287,Dawnfall Barrage,I,3,damage,holy,SHIFT:energy,,Energy Shift,Mudança de Energia
+287,Dawnfall Barrage,II,1,damage,holy,SPREAD,,Spreading,Contágio
+287,Dawnfall Barrage,II,2,damage,holy,OVERCHARGE,,Overcharge,Sobrecarga
+291,Sunlit Salve,I,1,heal,,RIPPLE,,Ripple,Ondulação
+291,Sunlit Salve,I,2,heal,,PULSE,,Pulse,Pulso
+291,Sunlit Salve,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+291,Sunlit Salve,II,2,heal,,LINK,,Link,Elo
+292,Bolt Through,I,1,damage,physical,PIERCE,,Piercing,Perfurante
+292,Bolt Through,I,2,damage,physical,SPLIT,,Splintering,Fragmentado
+292,Bolt Through,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+292,Bolt Through,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+292,Bolt Through,II,2,damage,physical,SIPHON,,Siphon,Sifão
+293,Mark Detonation,I,1,damage,physical,CHAIN,,Chaining,Corrente
+293,Mark Detonation,I,2,damage,physical,REND,,Rending,Dilacerante
+293,Mark Detonation,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+293,Mark Detonation,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+293,Mark Detonation,II,2,damage,physical,SEEK,,Seeking,Busca
+294,Heartseeker,I,1,damage,physical,ECHO,,Echo,Eco
+294,Heartseeker,I,2,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+294,Heartseeker,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+294,Heartseeker,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+294,Heartseeker,II,2,damage,physical,CASCADE,,Cascade,Cascata
+295,Crossfire,I,1,damage,energy,GROUND,,Scorched Ground,Chão Marcado
+295,Crossfire,I,2,damage,energy,DELAY,,Delayed Burst,Explosão Retardada
+295,Crossfire,I,3,damage,energy,SHIFT:fire,,Fire Shift,Mudança de Fogo
+295,Crossfire,II,1,damage,energy,CASCADE,,Cascade,Cascata
+295,Crossfire,II,2,damage,energy,TWIN,,Twin Cast,Conjuração Gêmea
+296,Execution Bolt,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+296,Execution Bolt,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+296,Execution Bolt,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+296,Execution Bolt,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+296,Execution Bolt,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+300,Field Tourniquet,I,1,heal,,WARD,,Ward,Resguardo
+300,Field Tourniquet,I,2,heal,,BLOOM,,Bloom,Florescer
+300,Field Tourniquet,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+300,Field Tourniquet,II,2,heal,,CLEANSE,,Cleanse,Purificação
+301,Wolf Lunge,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+301,Wolf Lunge,I,2,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+301,Wolf Lunge,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+301,Wolf Lunge,II,1,damage,physical,CASCADE,,Cascade,Cascata
+301,Wolf Lunge,II,2,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+302,Thorned Net,I,1,damage,earth,PULL,,Gravity Pull,Atração Gravitacional
+302,Thorned Net,I,2,damage,earth,ECHO,,Echo,Eco
+302,Thorned Net,I,3,damage,earth,SHIFT:energy,,Energy Shift,Mudança de Energia
+302,Thorned Net,II,1,damage,earth,SPREAD,,Spreading,Contágio
+302,Thorned Net,II,2,damage,earth,AFTERMATH,,Aftermath,Rescaldo
+303,Alpha's Call,I,1,damage,physical,ECHO,,Echo,Eco
+303,Alpha's Call,I,2,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+303,Alpha's Call,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+303,Alpha's Call,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+303,Alpha's Call,II,2,damage,physical,SPREAD,,Spreading,Contágio
+304,Hawk Dive,I,1,damage,earth,SPLIT,,Splintering,Fragmentado
+304,Hawk Dive,I,2,damage,earth,REND,,Rending,Dilacerante
+304,Hawk Dive,I,3,damage,earth,SHIFT:energy,,Energy Shift,Mudança de Energia
+304,Hawk Dive,II,1,damage,earth,SEEK,,Seeking,Busca
+304,Hawk Dive,II,2,damage,earth,CASCADE,,Cascade,Cascata
+305,Wild Hunt,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+305,Wild Hunt,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+305,Wild Hunt,I,3,damage,physical,SHIFT:energy,,Energy Shift,Mudança de Energia
+305,Wild Hunt,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+305,Wild Hunt,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+309,Den Rest,I,1,heal,,WARD,,Ward,Resguardo
+309,Den Rest,I,2,heal,,BLOOM,,Bloom,Florescer
+309,Den Rest,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+309,Den Rest,II,2,heal,,CLEANSE,,Cleanse,Purificação

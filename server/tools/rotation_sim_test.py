@@ -179,12 +179,15 @@ for cls, rows in per_class.items():
 # the ultimates (owner 2026-10-28: exempt from the 5-spell cap): in no set, no preset, on top of the best set of a character with
 # the quests; the baseline (quest 0, what every balance model measures) has no quest spell at all
 QUEST = {s['name'] for s in spells if s.get('quest')}
+NEW_A5 = {s['name'] for s in spells if s.get('new') == 'A5'}
 check(len(QUEST) == 14, 'fourteen quest spells (7 attacks, 7 ultimates)')
 for cls, _, _ in R.CLASSES:
     pool = R.prepare(R.class_spells(spells, cls, 1200), model, cls, 1200)
     check(not any(p.name in ULT for p in pool), '%s: the ultimate is not in the pool of the sets' % cls)
     ults = R.prepare(R.class_spells(spells, cls, 1200), model, cls, 1200, True)
-    check(len(ults) == 1 and ults[0].name in ULT, '%s: exactly one ultimate' % cls)
+    # O982: a class with a new A5 has more than one ultimate: the line quest one and the A5s of the blocks 256-444
+    check(sum(1 for p in ults if p.name in ULT) == 1 and all(p.name in ULT or 256 <= p.id <= 444 for p in ults),
+          '%s: one line quest ultimate, any other is a new A5' % cls)
     base = R.analyse(spells, model, cls, 1200)['best']
     check(not any(p.name in QUEST for p in base['spells']) and base['ult1'] == 0 and base['dps1'] == base['base1'],
           '%s: the baseline set has no quest spell' % cls)
@@ -225,12 +228,12 @@ check(abs(u['ult1'] - (1000 - 2 * 100) / 40.0) < 1e-9, 'the ultimate adds (hit -
 check(R.with_ultimates(None, []) is None, 'no set, no ultimate')
 
 # the class spell factor (spell_factor_config.lua): read from the server's table, applied to every spell of the class
-check(R.spell_factors() == {1: 0.99, 3: 0.692, 4: 0.99, 5: 0.665, 7: 0.642, 8: 1.05, 10: 0.734, 11: 0.762, 12: 0.867, 13: 0.866, 14: 0.99,
+check(R.spell_factors() == {1: 0.99, 3: 0.692, 4: 0.99, 5: 0.665, 7: 0.642, 8: 1.05, 10: 0.734, 11: 0.762, 12: 0.841, 13: 0.83, 14: 0.99,
                             15: 1.079, 17: 0.786, 18: 0.781, 19: 0.896, 20: 0.67, 21: 0.76, 22: 0.656, 23: 0.589, 24: 0.732, 25: 0.598},
       'the class spell factors (the end of each curve) of spell_factor_config.lua')
 check(R.spell_factor('Mystic') == 0.99 and R.spell_factor('Templar') == 0.589, 'every class has a factor since O176 (the Mystic and the Elementalist got a curve)')
-check(R.spell_factor('Thief', 300) == 0.897 and R.spell_factor('Ninja', 300) == 0.677 and R.spell_factor('Samurai', 1000) == 0.866,
-      'the Thief line has a curve since C2 (2026-10-24)')
+check(R.spell_factor('Thief', 300) == 0.796 and R.spell_factor('Ninja', 300) == 0.661 and R.spell_factor('Samurai', 1000) == 0.83,
+      'the Thief line has a curve since C2 (2026-10-24; refitted in O982 with the Thief line spells)')
 check(R.spell_factor('Templar', 300) == 0.528 and R.spell_factor('Templar', 5000) == 0.589, 'the level curve (O136)')
 check(abs(R.spell_factor('Templar', 35) - (0.533 + 5 / 9.0 * (0.862 - 0.533))) < 1e-9 and R.spell_factor('Templar', 1) == 0.532,
       'the curve is linear between points')

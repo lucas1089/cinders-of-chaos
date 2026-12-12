@@ -878,14 +878,17 @@ def client_data_default(spells, model):
         # last, newest first, so every attack spell can be in Auto setup's rotation (O157)
         extra = sorted((x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and x['id'] not in held and
                         not model[x['words']]['flags'] & set(NO_PRESET + (ULTIMATE,))), key=lambda x: (-x['level'], x['id']))
-        # the class's ultimate (one per class line; not one of the 5 of a preset, cast by the helper when it is ready)
+        # the class's ultimate (one per class line; not one of the 5 of a preset, cast by the helper when it is ready). O982: a class
+        # with a new A5 has more than one: `ultimates` lists them all, the highest level first (the helper takes the first one the
+        # character can cast: the quest's at 1200, then the class's own A5, then its starting class's); `ultimate` is the first
         ult = [x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and
                ULTIMATE in model[x['words']]['flags']]
-        # O982: a class with the line quest ultimate and a new A5 has more than one: `ultimate` stays the first (the quest one),
-        # `ultimates` lists them all (the helper casts whichever is ready)
+        # O982: a class with a new A5 has more than one ultimate; `ultimate` stays the one learned last (the line quest's), and
+        # `ultimates` lists them all, the one learned last first: the helper casts the first one the character knows
+        ult.sort(key=lambda x: (-x['level'], x['id']))
+        more = 'ultimates = { %s }, ' % ', '.join(str(x['id']) for x in ult) if len(ult) > 1 else ''
         out.append('    }, %s%s%sheals = {' % ('extras = { %s }, ' % ', '.join(str(x['id']) for x in extra) if extra else '',
-                                               'ultimate = %d, ' % ult[0]['id'] if ult else '',
-                                               'ultimates = { %s }, ' % ', '.join(str(x['id']) for x in ult) if len(ult) > 1 else ''))
+                                               'ultimate = %d, ' % ult[0]['id'] if ult else '', more))
         for h in heals(spells, cls)[:3]:
             out.append('      { id = %d, level = %d },' % (h['id'], h['level']))
         out.append('    } },')
@@ -1139,7 +1142,10 @@ Q3_GAIN = (0.06, 0.12)                  # the level 1200 ultimate adds this much
 
 def quest_gain(spells, model, cls, level):
     """(gain of the level 500 attack, gain of the ultimate on top of it) as a share of the baseline best-set score (1 target +
-    0.25 x pack) of a character without quests: (S1 - S0) / S0 and (S3 - S1) / S0. The ultimate counts from level 1200 only."""
+    0.25 x pack) of a character without quests: (S1 - S0) / S0 and (S3 - S1) / S0. The ultimate counts from level 1200 only.
+    O982: measured on the kit before the new spell blocks (ids 256-444): the quest spells were sized against it, and a new A5
+    is an ultimate of its own, so with the blocks in the gain would only measure how strong the new spells are"""
+    spells = [x for x in spells if not x.get('new')]
     s = []
     for q in (0, 1, 3):
         b = analyse(spells, model, cls, level, q)['best']

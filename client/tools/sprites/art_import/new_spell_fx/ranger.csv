@@ -1,1 +1,37 @@
 id,name,kind,recipe,element,w,h,phases,ms,seed,dx,dy,size,note
+9373,nsf_ranger_light_shards,effect,burst,holy,1,1,8,100,2840,0,0,0.6,Split Arrow: light shards where the arrow splits
+9374,nsf_ranger_dawn_glint,effect,burst,holy,1,1,8,100,2850,0,0,0.6,Dawn Ricochet: the golden glint on each monster the light jumps to
+9375,nsf_ranger_sun_trap,effect,sigil,holy,1,1,8,100,2860,0,0,0.8,Sunflare Trap: the trap of light on the floor before it bursts
+9376,nsf_ranger_sunflare,effect,burst,holy,1,1,8,100,2870,0,0,0.9,Sunflare Trap: the sun opening on each tile of the burst
+9377,nsf_ranger_morning_lance,effect,pillar,holy,1,1,7,100,2880,0,0,0.6,Lance of Morning: wisps of light rise on each tile of the beam
+9378,nsf_ranger_dawnfall,effect,pillar,holy,1,1,7,100,2890,0,0,0.7,Dawnfall Barrage: an arrow of light falls from above on a tile
+9379,nsf_ranger_light_feathers,effect,ring,holy,3,3,10,100,2900,1,1,0.9,Hunter's Vigil: a ring of light feathers round the ranger
+9380,nsf_ranger_quiver_sparks,effect,pillar,holy,1,1,8,100,2910,0,0,0.5,Quiver of Dawn: the quiver glows; holy sparks rise
+9381,nsf_ranger_pin_loop,effect,sigil,holy,1,1,8,100,2920,0,0,0.6,Pinning Shot: the arrow in the floor with a loop of light
+9382,nsf_ranger_sunbeam,effect,pillar,holy,1,1,7,100,2930,0,0,0.7,Sunlit Salve: a sunbeam from above; a short glow
+9383,nsf_ranger_air_streak,effect,slash,physical,1,1,6,100,2940,0,0,0.8,Bolt Through: the air streak behind the bolt on each tile of the line
+9384,nsf_ranger_red_reticle,effect,sigil,physical,1,1,8,100,2950,0,0,0.7,Heartseeker: the red reticle that shrinks on the target
+9385,nsf_ranger_mark_burst,effect,burst,physical,1,1,8,100,2960,0,0,0.8,Mark Detonation: the sight closes and bursts on the target
+9386,nsf_ranger_heart_burst,effect,burst,physical,1,1,8,100,2970,0,0,0.9,Heartseeker: the bolt bursts through the heart
+9387,nsf_ranger_blue_sparks,effect,burst,energy,1,1,8,100,2980,0,0,0.8,Crossfire: blue sparks on each tile of the cross
+9388,nsf_ranger_execution,effect,burst,physical,1,1,9,100,2990,0,0,1.0,Execution Bolt: aim; silence; the black burst on each tile
+9389,nsf_ranger_eye_of_light,effect,pulse,holy,3,3,10,100,3000,1,1,0.9,Sight of the Hunt: an eye of light on the floor round the deadeye
+9390,nsf_ranger_calm_breath,effect,pulse,ice,1,1,8,100,3010,0,0,0.6,Dead Calm: a visible breath and the sight on the body
+9391,nsf_ranger_light_cracks,effect,sigil,holy,1,1,8,100,3020,0,0,0.7,Expose Weakness: cracks of light on the target
+9392,nsf_ranger_tourniquet,effect,pulse,physical,1,1,8,100,3030,0,0,0.6,Field Tourniquet: the band tightens; a short glow
+9393,nsf_ranger_claw_marks,effect,slash,physical,1,1,6,100,3040,0,0,1.0,Wolf Lunge: claw marks round the target where the pack leaps
+9394,nsf_ranger_thorns,effect,burst,earth,1,1,8,100,3050,0,0,0.8,Thorned Net: thorns on each tile of the net
+9395,nsf_ranger_howl_wave,effect,ring,physical,1,1,7,100,3060,0,0,0.8,Alpha's Call: the howl ahead of each wolf
+9396,nsf_ranger_green_feathers,effect,burst,earth,1,1,8,100,3070,0,0,0.6,Hawk Dive: green feathers on each monster the hawk strikes
+9397,nsf_ranger_spirit_wolves,effect,slash,physical,1,1,6,100,3080,0,0,0.9,Wild Hunt: the mist trail of the spirit wolves on each tile of the run
+9398,nsf_ranger_paw_prints,effect,ring,earth,3,3,10,100,3090,1,1,0.9,Pack Bond: a ring of light paw prints round the beastmaster
+9399,nsf_ranger_wolf_eyes,effect,pulse,fire,1,1,8,100,3100,0,0,0.5,Feral Fury: the eyes of the wolves light up
+9400,nsf_ranger_scent_trail,effect,pillar,earth,1,1,8,100,3110,0,0,0.6,Hunter's Scent: a green scent trail rises from the target
+9401,nsf_ranger_spinning_leaves,effect,ring,earth,1,1,8,100,3120,0,0,0.7,Den Rest: leaves spin round; a short glow
+372,nsf_ranger_split_arrow,missile,orb,physical,1,1,2,100,3130,0,0,0.5,Split Arrow and Pinning Shot: a golden arrow that splits
+373,nsf_ranger_sunray,missile,orb,holy,1,1,2,100,3140,0,0,0.6,Dawn Ricochet: a ray of sun
+374,nsf_ranger_heavy_bolt,missile,orb,physical,1,1,2,100,3150,0,0,0.8,Bolt Through and Mark Detonation: a heavy bolt
+375,nsf_ranger_long_bolt,missile,orb,physical,1,1,2,100,3160,0,0,0.7,Heartseeker: a long bolt
+376,nsf_ranger_shock_bolt,missile,orb,energy,1,1,2,100,3170,0,0,0.7,Crossfire: a bolt wrapped in sparks
+377,nsf_ranger_black_bolt,missile,orb,physical,1,1,2,100,3180,0,0,0.9,Execution Bolt: a black bolt
+378,nsf_ranger_spirit_hawk,missile,orb,earth,1,1,2,100,3190,0,0,0.8,Hawk Dive: a spirit hawk

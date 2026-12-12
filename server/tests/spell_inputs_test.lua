@@ -84,6 +84,8 @@ local NO_LEVEL = {} -- (a) the character level
 local NO_ML = {} -- (b) the magic level
 local NOT_A_HIT = { -- the number the mock sees is not damage or a heal: the rules do not apply
 	[247] = "Bloodrage: the number is the health the spell costs its caster (10% of the current health), not a hit",
+	[370] = "Dark Pact (O982): the number is the health the buff costs its caster (10% of the current health), not a hit",
+	[280] = "Blood Oath (O982, Warrior line): the number is the health the spell costs its caster (10% of the current health), not a hit",
 }
 local NO_VALUE = {} -- a damage spell the mock cannot cast to a number: a PROBES entry reads the number of the helper it calls
 -- the helper a spell's number comes from, for a spell whose cast needs state the mock does not have (a companion out, a
@@ -115,6 +117,15 @@ PROBES[185] = function() -- Corpse Explosion: a corpse in reach is needed; the b
 		return avg(lo, hi)
 	end
 end
+-- Ranger line (O982): Wolf Lunge and Alpha's Call deal the mauls of their spec's key (new_spells_ranger_config.lua `maul`) per wolf
+local function rangerWolf(s)
+	return function(Probe)
+		local spec = ChaosNewSpells.byId[s.id]
+		local lo, hi = ChaosClasses.maulValuesFor(Probe.caster, spec.maul)
+		return avg(lo, hi)
+	end
+end
+PROBES[301], PROBES[303] = rangerWolf, rangerWolf -- Wolf Lunge, Alpha's Call
 PROBES[188] = function() -- Bone Offering: a skeleton is needed; ChaosNecroCore.offeringValues of the skeleton's health
 	return function(Probe)
 		local lo, hi = ChaosNecroCore.offeringValues(NecroSpell.cfg, Probe.P.lvl, Probe.P.ml, 1000)
@@ -132,6 +143,9 @@ local function measure(s, cls, p)
 	Probe.set({voc = CLASS[cls][1]})
 	if ChaosSnares and ChaosSnaresCore then
 		ChaosSnares.state = ChaosSnaresCore.newState() -- one snare at a time
+	end
+	if RangerNew then
+		RangerNew.marks = {} -- O982: the Deadeye's marks a cast before left on the probe target
 	end
 	local res = Probe.cast(s.script)
 	local dmg, heal = Probe.total(res)

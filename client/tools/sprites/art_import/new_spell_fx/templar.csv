@@ -1,1 +1,32 @@
 id,name,kind,recipe,element,w,h,phases,ms,seed,dx,dy,size,note
+9693,nsf_templar_gleam,effect,pillar,holy,1,2,8,100,9940,0,0,0.6,Gleaming Strike: a gleam of gold light rises over the target
+9694,nsf_templar_censer,effect,burst,fire,1,1,8,100,9941,0,0,0.8,Censer Flare: embers and incense smoke burst on each tile
+9695,nsf_templar_spear_trail,effect,burst,holy,1,1,8,100,9942,0,0,0.55,Hallowed Spear: the gold trail on each tile of the line
+9696,nsf_templar_seal_warn,effect,sigil,holy,1,1,8,100,9943,0,0,0.8,Dawn Seal: the seal of dawn drawn on the floor before it opens
+9697,nsf_templar_seal_blast,effect,burst,holy,1,1,8,100,9944,0,0,0.85,Dawn Seal: the sun opens and bursts on each tile
+9698,nsf_templar_dawn_pillar,effect,pillar,holy,1,2,9,100,9945,0,0,0.9,Ember Dawn Judgment: a column of holy fire on the target and the ring
+9699,nsf_templar_kindled_ring,effect,ring,fire,3,3,9,100,9946,1,1,0.95,Aura of Kindled Faith: small flames in a ring round the caster
+9700,nsf_templar_pyre_oath,effect,pillar,fire,1,2,8,100,9947,0,0,0.6,Oath of the Pyre: the weapon lights up; flames rise from the body
+9701,nsf_templar_penance_brand,effect,sigil,holy,1,1,8,100,9948,0,0,0.7,Brand of Penance: a gold mark on the floor of each target
+9702,nsf_templar_dawn_prayer,effect,pillar,holy,1,2,8,100,9949,0,0,0.7,Prayer of Dawn: light falls from above on each one healed
+9703,nsf_templar_purge_brand,effect,sigil,holy,1,1,8,100,9950,0,0,0.6,Purging Brand: a burning mark of light on the target
+9704,nsf_templar_wheel_spark,effect,burst,holy,1,1,8,100,9951,0,0,0.5,Wheel of Judgement: sparks on each tile the wheel rolls
+9705,nsf_templar_wrath_pillar,effect,pillar,holy,1,2,8,100,9952,0,0,0.75,Pillars of Wrath: a pillar of light rises on each tile of the cross
+9706,nsf_templar_inquest_flame,effect,burst,fire,1,1,8,100,9953,0,0,0.75,Inquest Fire: golden flames on each tile of the cone
+9707,nsf_templar_last_rite,effect,pulse,holy,1,1,8,100,9954,0,0,0.85,Last Rite: the rings of holy light on each tile
+9708,nsf_templar_fervor_ring,effect,ring,holy,3,3,9,100,9955,1,1,0.95,Aura of Fervor: white flames in a ring round the caster
+9709,nsf_templar_fury_eyes,effect,pulse,holy,1,1,8,100,9956,0,0,0.5,Righteous Fury: eyes of light flare over the caster
+9710,nsf_templar_doubt_chains,effect,sigil,holy,1,1,8,100,9957,0,0,0.55,Heretic's Doubt: thin gold chains close round each target
+9711,nsf_templar_purify_light,effect,pulse,holy,1,1,8,100,9958,0,0,0.7,Purifying Light: a white light on each one it cleanses
+9712,nsf_templar_aegis_slam,effect,burst,holy,1,1,8,100,9959,0,0,0.9,Aegis Slam: a shield of light slams the target
+9713,nsf_templar_bastion_ring,effect,burst,holy,1,1,8,100,9960,0,0,0.65,Bastion Ring: shields of light flash on each tile of the ring
+9714,nsf_templar_guardian_lance,effect,burst,holy,1,1,8,100,9961,0,0,0.6,Guardian's Lance: the lance's light on each tile of the line
+9715,nsf_templar_quake_warn,effect,sigil,holy,1,1,8,100,9962,0,0,0.7,Sanctuary Quake: the golden floor glows before it cracks
+9716,nsf_templar_quake_crack,effect,slash,holy,1,1,8,100,9963,0,0,0.8,Sanctuary Quake: the golden floor cracks on each tile
+9717,nsf_templar_dawn_wall,effect,pillar,holy,1,2,9,100,9964,0,0,0.8,Wall of Dawn: a wall of light rises on each tile and pulses
+9718,nsf_templar_unbroken_ring,effect,ring,holy,3,3,9,100,9965,1,1,0.95,Aura of the Unbroken: a gold shield on the floor round the caster
+9719,nsf_templar_oath_spikes,effect,burst,holy,1,1,8,100,9966,0,0,0.6,Sentinel's Oath: a shield with spikes of light flashes on the caster
+9720,nsf_templar_judgment_chains,effect,sigil,holy,1,1,8,100,9967,0,0,0.75,Judgment Chains: chains of light bind each target
+9721,nsf_templar_embrace_wings,effect,slash,holy,1,1,8,100,9968,0,0,0.95,Guardian's Embrace: wings of light close on the ally
+412,nsf_templar_spear,missile,orb,holy,1,1,2,100,9969,0,0,0.7,Hallowed Spear: a spear of light in flight
+413,nsf_templar_wheel,missile,orb,holy,1,1,4,100,9970,0,0,0.8,Wheel of Judgement: a turning wheel of light in flight
