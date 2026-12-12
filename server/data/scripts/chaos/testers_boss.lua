@@ -11,7 +11,8 @@
 --   * it says nothing to anybody, writes no kill row (bossspawns.lua skips it: B.creating), no board, no Discord line; its loot, experience and
 --     boss passive point (bosspoints.lua credits the killer's own storage) are the tester's own.
 -- O981 b: the act bosses (`actBosses`) are asked by name; a copy of one keeps `actHealthShare` of its health and the probe names its effect
--- layer in each fight phase (B.layerOf). B.probe(player) is what a person sees: the copy (place, health), its telegraphs (the tiles marked now, the time to the hit, the nearest safe
+-- layer in each fight phase (B.layerOf). O981 c: its hits on its own tester are cut to `actDamageShare` (B.hitShare, the events
+-- ChaosTestersBossHurt / ChaosTestersBossHurtMana on the tester), so a bot lives through every phase; the probe names the phase count. B.probe(player) is what a person sees: the copy (place, health), its telegraphs (the tiles marked now, the time to the hit, the nearest safe
 -- tile when the bot stands in one: boss_mechanics.lua M.dangerFor), the kills, the boss points, `listed` (testers named in the boss boards: 0) and
 -- the guide (dodge | fight | walk | wait). B.testerClose removes the copy.
 -- Assumed engine API (TFS 1.4.2): Game.createMonster, Game.getSpectators, Monster (setMaxHealth, addHealth, getHealth, registerEvent, remove),
@@ -199,7 +200,12 @@ function B.testerSpawn(player, which)
 		return nil, "the guard could not be set: no copy"
 	end
 	monster:registerEvent("ChaosTestersBossDeath")
-	local share = B.isAct(name) and (cfg.actHealthShare or cfg.healthShare) or cfg.healthShare
+	local act = B.isAct(name)
+	if act then
+		player:registerEvent("ChaosTestersBossHurt") -- O981 c: its hits on the bot x actDamageShare (B.hitShare)
+		player:registerEvent("ChaosTestersBossHurtMana")
+	end
+	local share = act and (cfg.actHealthShare or cfg.healthShare) or cfg.healthShare
 	local max = math.max(1000, math.floor(monster:getMaxHealth() * share))
 	monster:setMaxHealth(max)
 	Chaos.heal(monster, max - monster:getHealth()) -- O682
@@ -209,7 +215,7 @@ function B.testerSpawn(player, which)
 			players = function() return {player} end})
 	end
 	local id = monster:getId()
-	B.copies[id] = {owner = player:getId(), name = name, at = os.time(), level = level}
+	B.copies[id] = {owner = player:getId(), name = name, at = os.time(), level = level, act = act}
 	B.made[id] = true
 	addEvent(function(cid)
 		local c = B.copies[cid]
@@ -254,6 +260,46 @@ function death.onDeath(creature, corpse, killer, mostDamageKiller)
 end
 death:register()
 
+-- O981 c: the factor of a hit of `attacker` on `victim`: actDamageShare when the attacker (or its master) is an act boss copy of that
+-- tester, else 1 (any other boss, monster or copy, and the copy's hits on anyone else, are left as they are)
+function B.hitShare(victim, attacker)
+	if not victim or not attacker or not attacker.getId then
+		return 1
+	end
+	local src = attacker
+	local master = src.getMaster and src:getMaster() or nil
+	if master then
+		src = master
+	end
+	local c = B.copies[src:getId()]
+	if c and c.act and c.owner == victim:getId() then
+		return tonumber(cfg.actDamageShare) or 1
+	end
+	return 1
+end
+
+local function cut(v, f)
+	if type(v) ~= "number" or f == 1 then
+		return v
+	end
+	local n = math.floor(math.abs(v) * f + 0.5) -- whole points, the sign kept
+	return v < 0 and -n or n
+end
+
+local hurt = CreatureEvent("ChaosTestersBossHurt")
+function hurt.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
+	local f = primaryType ~= COMBAT_HEALING and B.hitShare(creature, attacker) or 1
+	return cut(primaryDamage, f), primaryType, cut(secondaryDamage, f), secondaryType
+end
+hurt:register()
+
+local hurtMana = CreatureEvent("ChaosTestersBossHurtMana")
+function hurtMana.onManaChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
+	local f = primaryType ~= COMBAT_MANADRAIN and primaryType ~= COMBAT_HEALING and B.hitShare(creature, attacker) or 1
+	return cut(primaryDamage, f), primaryType, cut(secondaryDamage, f), secondaryType
+end
+hurtMana:register()
+
 -- how many testers a boss board names: the kill rows of the Boss Spawns tracker (a copy writes none). 0 is right.
 function B.listed()
 	local S = rawget(_G, "ChaosBossSpawns")
@@ -281,7 +327,8 @@ local function plain(pos)
 end
 
 -- O981 b: the effect layer of an act boss copy: the fight phase, the outfit shader set now, the one of the phase (`want`), every phase's
--- (`wants`) and the layers the server set in order ("phase:id"); nil for another boss. `pair` is the client pair the layers read.
+-- (`wants`), the fight's phase count (`phases`, O981 c: the last one the bot must reach) and the layers the server set in order ("phase:id");
+-- nil for another boss. `pair` is the client pair the layers read.
 function B.layerOf(monster)
 	local X = rawget(_G, "ChaosCampaignBosses")
 	if not (X and X.phaseShaders and B.isAct(monster:getName())) then
@@ -290,7 +337,8 @@ function B.layerOf(monster)
 	local M = MM()
 	local phase = M and M.phaseOf and M.phaseOf(monster:getId()) or 1
 	local wants = X.phaseShaders(monster:getName())
-	local out = {phase = phase, shader = monster:getOutfit().lookShader or 0, pair = X.pair or 0, wants = wants or {},
+	local prof = M and M.profileOf and M.profileOf(monster:getName())
+	local out = {phase = phase, phases = 1 + #((prof and prof.phases) or {}), shader = monster:getOutfit().lookShader or 0, pair = X.pair or 0, wants = wants or {},
 		want = wants and wants[math.min(phase, #wants)] or 0, log = {}}
 	for _, n in ipairs((X.layers or {})[monster:getId()] or {}) do
 		if #out.log < 12 then

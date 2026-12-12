@@ -44315,13 +44315,22 @@ Heartblood), shaders.xml names the id, client game_chaosshaders draws it.
   `X.layers` (creature id -> the phase and shader of each set). `ChaosBossMech.phaseOf(bossId)` gives the fight's phase now.
 - **Bot check (O981 b).** `boss_copy_walk` takes a boss by name: `testers.py --boss caelith` (workflow input `boss`), helper v66
   `!tester boss state NAME` / `spawn NAME`. The act bosses are in `testers_boss_config.lua` `actBosses`, asked by name only (the
-  default pick is unchanged), at `actHealthShare` 0.15 of their health so a bot reaches every phase. A copy's kill gives no act
+  default pick is unchanged), at `actHealthShare` of their health (0.15, 0.55 since O981 c) so a bot reaches every phase. A copy's kill gives no act
   credit (`campaign.lua` skips `ChaosTestersBoss.wasCopy`). The probe's `layer` (phase, shader now, want, wants, pair, the server's
   log `phase:id`) lets the check hold each phase reached: the shader set is the phase's, the outfit keeps it, a kill before the last
   phase is a fault. A pair under 120 is a note, not a fault. Tests: `tester_checks_test.py` BossCopyWalk, `testers_boss_test.lua`,
   `tester_helper_test.lua`, `testers_test.py`, `live_testers_test.py`.
 - **Live run.** Actions > Live testers > Run workflow: mode `checks`, only `boss_copy_walk`, boss `caelith`, bots `1`, levels `500`,
-  minutes `30`; `switch_on` and `switches` as they are. Not run yet.
+  minutes `30`; `switch_on` and `switches` as they are. First run 2026-12-10: PASS at 57%, layers of phases 1 and 2 only.
+- **Every phase (O981 c).** That run's bot (level 500 Mystic, 4,120 health) died to the copy in 20 s: 7 hits up to 2,357 (57%).
+  The console set phase 3 (shader 35) just before the death, but the bot never read it. The check still said PASS for a hurt copy.
+  Now an act boss copy hits its own tester at `actDamageShare` 0.25 (`ChaosTestersBoss.hitShare`, events `ChaosTestersBossHurt`
+  and `ChaosTestersBossHurtMana` on the tester; nobody else, no real boss). It keeps `actHealthShare` 0.55 of its health:
+  Caelith 196,000 x 0.55 = 108,000. The median class at level 500 deals 2,033 a second on a boss (`class_dps_model.py` 3,389 x
+  0.60 kept), uptime 0.85: 62 s to the kill, 42 s to phase 3. A bot under the median, about 120 s.
+  The check plays it for `BOSS_ACT_BUDGET` 420 s, to the kill or the budget. The probe's `layer.phases` names the phase count.
+  A copy short of its last phase is a FAIL, with the phase reached, the health and why (died, life, budget, blocked).
+  The server's notes count: a phase the bot did not look at is reached.
 
 ## Campaign phase 2: NPCs, act quests, polish and audit (O968) (`tools/world_campaign.py`, `tools/campaign_audit.py`, `campaign.lua`)
 
