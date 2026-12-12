@@ -712,7 +712,7 @@ local function enterFacts(player)
 		-- the hideout itself is left out: moving from one hideout to another is allowed (M.enter)
 		instance = Chaos.inAnyInstance and Chaos.inAnyInstance(player, "hideout") ~= nil or false,
 		pzLocked = player:isPzLocked(),
-		inFight = CONDITION_INFIGHT ~= nil and player:getCondition(CONDITION_INFIGHT) ~= nil,
+		inFight = CONDITION_INFIGHT ~= nil and (player.hasCondition and player:hasCondition(CONDITION_INFIGHT) or player:getCondition(CONDITION_INFIGHT, CONDITIONID_DEFAULT) ~= nil),
 		skull = skull == SKULL_WHITE or skull == SKULL_RED or skull == SKULL_BLACK
 	}
 end

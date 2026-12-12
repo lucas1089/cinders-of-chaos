@@ -1552,7 +1552,7 @@ local function pyreTick(player)
 	local p = cfg().arPyreOath
 	local pos = player:getPosition()
 	local enemies = around(player, pos, p.radius, true)
-	local inFight = CONDITION_INFIGHT ~= nil and player:getCondition(CONDITION_INFIGHT) ~= nil
+	local inFight = CONDITION_INFIGHT ~= nil and (player.hasCondition and player:hasCondition(CONDITION_INFIGHT) or player:getCondition(CONDITION_INFIGHT, CONDITIONID_DEFAULT) ~= nil)
 	if not A.pyreActive(inPz(player), inFight, #enemies > 0) then
 		return
 	end
