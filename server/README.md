@@ -12212,6 +12212,32 @@ City NPCs: `X.placeNpcs` skipped a campaign spot when an NPC of the same name st
 (Loot Buyer, Material Broker and others) put theirs at the temple first, so the bots greeted an empty spot (365 "did
 not answer hi"). `K.npcAction` now moves that NPC onto its spot (teleport and master position); one beside the spot stays.
 
+### World walk after O991 (O995)
+
+Live rerun 48980742083 (campaign world, 4 bots at 600): ok 98, fail 44, skip 1 of 143. The offline replica
+(`python3 -I server/tools/tester_worldwalk.py --hold SERVER_DIR`: every target in walk order, routed on the map, each leg
+checked by the engine search replica, creatures left out) holds all 143 on the same world file. So the faults were the
+bot's, not the map's:
+
+- **Chase on.** The login sends chase on and the helper aims every tester at the nearest monster within 5 tiles. The engine
+  then walked the bot after that monster and off its way: 339 stuck spots, a portal landing 4 tiles off. `walk_region`
+  turns chase off (`io.chase(False)`, counted `chase_off`).
+- **Flees mid-walk.** The shield bots fled to the temple on their mana 325 times (Aad 224). The walk went on from the temple
+  and failed with "no path", a hole "left the bot on floor 7". `run_target` sees a flee (`flee_log`), rests
+  (`rest_after_flee`: 10 s, then mana 60 % and health 80 %, at most 40 s), takes the counted TEST ONLY step back to where
+  the bot stood and walks again. After `FLEES` (3) the target is a skip, not a map fault.
+- **Server lines lost.** `heard_since` read `io.recent`, but ExploreIO keeps the texts on `io.bot`. No row carried the
+  server's line. It reads the bot's texts now.
+- **Dropped step.** Three portals "landed" one tile west of them, where the walk ended, with no server line. A step onto a
+  hole or a portal that leaves the bot on its tile is sent again (`STEP_TRIES` 2, counted `steps_again`).
+- **Nearest NPC.** Warden Ysolde of Ostenvale stands 3 tiles from the Gambler. A greeting from the talk radius went to the
+  other NPC. A city NPC target knows the NPCs near it (`others`); the bot moves to a tile where its NPC is the nearest
+  before the hi (`focus_spot`). A silent NPC row names where the bot stood and the nearer NPCs.
+- **Silent NPC count.** 12 of the findings were the Pathwarden of the Wandering Paths, which ship off. An optional NPC is
+  a skip and no finding now.
+
+A not reached row names where the walk ended. The report has a line `walk (O995)` with the counts.
+
 ### Tester report fixes (O823)
 
 From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their

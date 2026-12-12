@@ -295,15 +295,16 @@ class Ex:
         self.name = name
 
 
-def run(world, broken=(), bots=('A', 'B'), budget=None):
+def run(world, broken=(), bots=('A', 'B'), budget=None, cls=None):
     m = Map(broken)
+    cls = cls or Bot
     regions = W.plan(world)
     split = W.assign(regions, list(bots))
     state = W.new_state(regions, split)
     by_id = {r['id']: r for r in regions}
 
     async def one(name):
-        b = Bot(m, name)
+        b = cls(m, name)
         for rid in split[name]:
             if budget is not None and b.clock > budget:
                 break
@@ -565,6 +566,193 @@ pt = next(t for r in W.plan(w2) for t in r['targets'] if t['kind'] == 'portal')
 eq(sorted(map(tuple, pt['lands'])), [(1100, 1000, 7), (1100, 2000, 7)], 'a copy portal lands at the start of any copy of its zone')
 s2, _ = run(w2)
 eq([r['result'] for r in s2['rows'] if r['kind'] == 'portal'], ['ok'], 'landed in the first copy for a portal of the second: ok')
+
+
+# ---------------------------------------------------------------- O995: live run 48980742083, each fault reproduced
+from types import SimpleNamespace  # noqa: E402
+
+# the server texts are the bot's (testers.py ExploreIO keeps them on io.bot): a refused portal names the server line
+io_b = SimpleNamespace(bot=SimpleNamespace(recent=['old', 'Every copy of Ash Gate is full (8 players each).'], recent_n=7))
+eq(W.heard_n(io_b), 7, 'the counter of the texts is read on io.bot')
+eq(W.heard_since(io_b, 6), 'Every copy of Ash Gate is full (8 players each).', 'the line after the counter, read on io.bot')
+eq(W.heard_since(SimpleNamespace(bot=SimpleNamespace()), 0), '', 'a bot that heard nothing: nothing')
+
+
+class TextBot(Bot):
+    """the texts on .bot, as in game"""
+
+    def __init__(self, m, name, at=(1000, 1000, 7)):
+        Bot.__init__(self, m, name, at)
+        self.bot = SimpleNamespace(recent=[], recent_n=0)
+
+    async def step(self, dx, dy):
+        nxt = (self.pos[0] + dx, self.pos[1] + dy, self.pos[2])
+        if nxt in self.m.portals and 'full' in self.m.broken:
+            self.clock += 0.35
+            self.bot.recent.append('Every copy of Ash Gate is full (8 players each).')
+            self.bot.recent_n += 1
+            return True
+        return await Bot.step(self, dx, dy)
+
+
+s, _ = run(world, broken=('full',), cls=TextBot)
+bad = [r for r in s['rows'] if r['result'] == 'fail' and r['kind'] == 'portal']
+ok(bad and 'the server said: Every copy of Ash Gate is full' in bad[0]['reason'],
+   'texts on io.bot: the refused portal row carries the server line (%s)' % bad[:1])
+
+
+# chase off for the walk: the login sends chase on and the helper aims at the nearest monster
+class ChaseBot(Bot):
+    def __init__(self, m, name, at=(1000, 1000, 7)):
+        Bot.__init__(self, m, name, at)
+        self.chases = []
+
+    async def chase(self, on):
+        self.chases.append(on)
+        return True
+
+
+s, out = run(world, cls=ChaseBot)
+ok(all(b.chases and set(b.chases) == {False} for b in out), 'every walk of a region turns chase off (%s)' % [b.chases for b in out])
+eq(s['chase_off'], sum(len(b.chases) for b in out), 'counted')
+ok(any(x.startswith('walk (O995): chase off') for x in W.report_lines(s)), 'the report says so')
+
+
+# a flee mid-walk (`!tester town`: the temple): the bot rests, steps back where it stood and walks on; not a fault of the map
+class FleeBot(Bot):
+    """flees to the temple on its first `flees` walks; after a flee the engine finds no path (the goal far off another way, as the
+    live bots walked waypoints from the temple) until the TEST ONLY step puts it back"""
+
+    def __init__(self, m, name, at=(1000, 1000, 7), flees=1):
+        Bot.__init__(self, m, name, at)
+        self.flee_left, self.lost, self.flee_log = flees, False, []
+
+    async def walk(self, steps):
+        if self.flee_left > 0 and steps:
+            self.flee_left -= 1
+            self.pos, self.lost = (1000, 1000, 7), True
+            self.flee_log.append((self.clock, 100, 'town'))
+            return 1, None
+        return await Bot.walk(self, steps)
+
+    async def helper(self, command, kind, wait=4.0):
+        if self.lost and command.startswith('path'):
+            self.clock += 0.3
+            return {'pos': list(self.pos), 'err': 'no path'}
+        if command.startswith('campaign go'):
+            self.lost = False
+        return await Bot.helper(self, command, kind, wait)
+
+
+zone = W.target('act:p:zone:z1', 'zone', 'act:p', (1100, 1040, 7), 'Old Mill')
+
+
+async def one_target(b, t):
+    st = W.new_state([], {})
+    return await W.run_target(b, Ex(b.name), st, t), st
+
+
+fb = FleeBot(Map(), 'F', at=(1060, 1040, 7))
+r, st = asyncio.run(one_target(fb, zone))
+eq(r['result'], 'ok', 'a flee mid-walk: the target is walked again after it, ok (%s)' % r['reason'])
+eq(st['flee_resumes'], 1, 'the flee is counted as walked back from')
+ok('campaign go 1060 1040 7' in fb.cmds, 'the TEST ONLY step back goes to where the bot stood before the walk (%s)' % fb.cmds[-6:])
+ok(fb.clock >= W.FLEE_WAIT, 'the bot rested after the flee')
+fb = FleeBot(Map(), 'F', at=(1060, 1040, 7), flees=W.FLEES + 2)
+r, st = asyncio.run(one_target(fb, zone))
+ok(r['result'] == 'skip' and 'fled' in r['reason'], 'a bot that flees every walk: a skip, not a fault of the map (%s)' % r)
+old_flees = W.FLEES
+W.FLEES = 0   # the walk of before O995: the flee is not seen
+try:
+    fb = FleeBot(Map(), 'F', at=(1060, 1040, 7))
+    r, st = asyncio.run(one_target(fb, zone))
+finally:
+    W.FLEES = old_flees
+ok(r['result'] in ('fail', 'skip'), 'the fault reproduced: without the walk back a flee spoils the target (%s)' % r['result'])
+ok('the walk ended at' in r['reason'] or 'fled' in r['reason'], 'a not reached row names where the walk ended (%s)' % r['reason'])
+
+
+# a step onto a portal or a hole the engine dropped: sent again (live: three portals "landed" one tile west of them)
+class DropBot(Bot):
+    def __init__(self, m, name, at=(1000, 1000, 7)):
+        Bot.__init__(self, m, name, at)
+        self.dropped = set()
+
+    async def step(self, dx, dy):
+        nxt = (self.pos[0] + dx, self.pos[1] + dy, self.pos[2])
+        if (nxt in self.m.portals or nxt in self.m.holes) and nxt not in self.dropped:
+            self.dropped.add(nxt)
+            self.clock += 0.35
+            return True
+        return await Bot.step(self, dx, dy)
+
+
+s, out = run(world, cls=DropBot)
+eq([r['result'] for r in s['rows'] if r['kind'] in ('portal', 'hole')], ['ok', 'ok'], 'a dropped step is sent again: portal and hole ok')
+ok(s.get('steps_again', 0) >= 1, 'the step sent again is counted (%s)' % s.get('steps_again'))
+old_tries = W.STEP_TRIES
+W.STEP_TRIES = 1
+try:
+    s, _ = run(world, cls=DropBot)
+finally:
+    W.STEP_TRIES = old_tries
+ok(any(r['result'] == 'fail' and r['kind'] in ('portal', 'hole') for r in s['rows']),
+   'the fault reproduced: one step only, the dropped step fails the target')
+
+# the nearest NPC answers a greeting (chaos_npc_focus.lua): the bot greets from where the target NPC is the nearest
+ash_ts = W.plan(world)[0]['targets']
+orsa = next(t for t in ash_ts if t['n'] == 'Orsa')
+ok(any(o[2] == 'Banker Ilse' for o in orsa['others']), 'a city NPC knows the NPCs near it (%s)' % orsa['others'])
+eq(W.nearer_npcs({'x': 9, 'y': 5, 'others': [[12, 5, 'Mordecai']]}, (11, 5, 7)), ['Mordecai'], 'a nearer NPC is named')
+eq(W.nearer_npcs({'x': 9, 'y': 5, 'others': [[12, 5, 'Mordecai']]}, (8, 5, 7)), [], 'beside the target: none nearer')
+eq(W.nearer_npcs({'x': 9, 'y': 5, 'others': [[11, 5, 'Mordecai']]}, (10, 5, 7)), ['Mordecai'], 'a tie counts against the target')
+
+
+def focus_answers(npcs, name, p):
+    """the server's rule (ChaosNpcFocus.answers): ids by order"""
+    me = npcs[name]
+    mine = max(abs(me[0] - p[0]), abs(me[1] - p[1]))
+    msq = (me[0] - p[0]) ** 2 + (me[1] - p[1]) ** 2
+    for k, o in npcs.items():
+        if k == name:
+            continue
+        d = max(abs(o[0] - p[0]), abs(o[1] - p[1]))
+        e = (o[0] - p[0]) ** 2 + (o[1] - p[1]) ** 2 if d == mine else 0
+        if d <= 3 and (d < mine or (d == mine and (e < msq or (e == msq and o[2] < me[2])))):
+            return False
+    return True
+
+
+class NpcBot(RBot):
+    def __init__(self, walk, doors, at, npcs):
+        RBot.__init__(self, walk, doors, at)
+        self.npcs = npcs
+
+    async def npc_hi(self, name, wait):
+        self.clock += wait
+        return focus_answers(self.npcs, name, self.pos)
+
+
+npcs = {'Ysolde': (9, 5, 0), 'Mordecai': (12, 5, 1)}
+ys = W.target('city:o:npc:Ysolde', 'npc', 'city:o', (9, 5, 7), 'Ysolde', others=[[12, 5, 'Mordecai']])
+nb = NpcBot(walk3, {}, (11, 5, 7), npcs)
+r, st = asyncio.run(target_once(WR.Router.from_grid(walk3), nb, ys))
+eq(r['result'], 'ok', 'an NPC behind its counter with another NPC near the bot: greeted from where it is the nearest (%s)' % r['reason'])
+eq(st.get('npc_moved'), 1, 'the bot moved for the greeting')
+ok(not W.nearer_npcs(ys, nb.pos), 'it stands where Ysolde is the nearest (%s)' % (nb.pos,))
+nb = NpcBot(walk3, {}, (11, 5, 7), npcs)
+r, st = asyncio.run(target_once(WR.Router.from_grid(walk3), nb, dict(ys, others=[])))
+ok(r['result'] == 'fail', 'the fault reproduced: without the other NPC known the bot greets from beside Mordecai and Ysolde is silent')
+ok('at [11, 5, 7]' in r['reason'], 'the silent NPC row names where the bot stood (%s)' % r['reason'])
+s, _ = run(world, broken=('guide',))
+ok('an NPC did not answer hi' not in s['explore']['findings'], 'the NPC of a system that ships off is no finding (12 of the live run)')
+
+# offline: every target holds on the map (the engine's search on each leg), the same walk order
+holdr = W.hold(WR.Router.from_grid(walk, (), doors), [{'id': 'act:t', 'start': (2, 2, 7), 'targets': [far_target()]}])
+eq([x['result'] for x in holdr], ['ok'], 'hold: a target behind a door holds (%s)' % holdr)
+holdr = W.hold(WR.Router.from_grid(walk2), [{'id': 'act:t', 'start': (2, 2, 7), 'targets': [far_target()]}])
+eq([x['result'] for x in holdr], ['no way'], 'hold: no way on the map is named')
+eq(W.main([]), 2, 'hold: usage without --hold')
 
 if FAILS:
     print('\n'.join(FAILS))
