@@ -92,7 +92,8 @@ def build(src, out, partial=False):
     spec = os.path.join(strips, 'import.csv')
     import_spec(spec, strips, steps)
     cmd = [sys.executable, '-I', os.path.join(HERE, 'import_fx_art.py'), '--ours-dat', dat, '--ours-spr', spr, '--out-dir', out,
-           '--spec', spec, '--expect-first-effect', str(G.FX_BEFORE + 1), '--expect-first-missile', str(G.MISSILES_BEFORE + 1)]
+           '--spec', spec, '--expect-first-effect', str(G.FX_BEFORE + 1), '--expect-first-missile', str(G.MISSILES_BEFORE + 1),
+           '--keep-donor-names', '--wide-missiles']   # missiles 364-419 are 16-bit ids (O737)
     if subprocess.run(cmd).returncode:
         sys.exit('import_fx_art.py failed')
     for f in ('chaos_vfx_art.lua', 'vfx_art_catalog.csv'):   # the ids come from the tables, not from the importer's names
