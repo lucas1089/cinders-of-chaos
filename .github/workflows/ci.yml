@@ -689,7 +689,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Refresh the apt index (the steps below install -dev packages)
-        run: sudo apt-get update -qq
+        run: |
+          # packages.microsoft.com answered 403 on 2026-12-12 and fails the whole update; this job needs nothing from it
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update -qq
 
       - name: Display scale, pure parts (C++; header from server src-patch 0037)
         if: env.CI_ALL == 'true'
