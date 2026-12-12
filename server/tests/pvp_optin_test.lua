@@ -322,6 +322,26 @@ eq(X.isOn(b), false, "b off")
 eq(lastMsg(b), cfg.messages.applied_off, "told off")
 pvpCmd.onSay(nil, b, nil, "on")
 check(lastMsg(b):find("Wait", 1, true) ~= nil, "the cooldown: " .. lastMsg(b))
+-- X.guard (the callback's rule, the tester helper's probe) and X.reset (TEST ONLY: the helper's `optin reset`)
+do
+	local code, why = X.guard(a, b, true)
+	eq(code, RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, "X.guard: refused, b off")
+	eq(why, "target_off", "X.guard names why")
+	local before = #a.msgs
+	X.guard(a, b, true)
+	eq(#a.msgs, before, "X.guard quiet: no notice")
+	eq(X.guard(a, monster), RETURNVALUE_NOERROR, "X.guard: a monster is not ours")
+	local r = newPlayer("Resa", 200)
+	r.st[cfg.storage.flag], r.st[cfg.storage.changedAt] = 1, clock
+	X.pending[r.id] = {want = false, at = clock + 9}
+	X.reset(r)
+	eq(r.st[cfg.storage.flag], 0, "X.reset: off")
+	eq(r.st[cfg.storage.changedAt], 0, "X.reset: no cooldown")
+	eq(X.pending[r.id], nil, "X.reset: no waiting change")
+	eq(lastState(r).on, 0, "X.reset: the state sent")
+	pvpCmd.onSay(nil, r, nil, "on")
+	eq(lastMsg(r), string.format(cfg.messages.pending_on, 10), "X.reset: a change waits 10 s at once again")
+end
 local low = newPlayer("Cedric", 20)
 pvpCmd.onSay(nil, low, nil, "on")
 eq(lastMsg(low), string.format(cfg.messages.level, 50), "below the protection level")

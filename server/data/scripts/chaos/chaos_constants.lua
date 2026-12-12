@@ -596,7 +596,7 @@ Chaos.storage.treeJewels = 7103390
 -- PvP by choice (O986, the beta rule: PvP only between two players who both turned it on; client game_pvpswitch;
 -- pvp_optin.lua, pvp_optin_core.lua, pvp_optin_config.lua): opcode 105 was free in the reference server list, the base
 -- client's ExtendedIds, every ChaosOpcodes value and every client module (101-104 left to parallel branches;
--- tests/pvp_optin_test.lua checks it); storages 7103330 - 7103339 reserved (7103400 - 7103409 went to the new spells, O982) (+0 the flag, 1 on; +1 the time of the last
+-- tests/pvp_optin_test.lua checks it); storages 7103330 - 7103339 reserved (the block after it went to the new spells, O982) (+0 the flag, 1 on; +1 the time of the last
 -- change; +2..+9 free); no table
 ChaosOpcodes.pvpOptIn = 105
 Chaos.storage.pvpOptIn = 7103330

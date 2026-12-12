@@ -260,26 +260,41 @@ function X.command(player, param)
 end
 
 -- ---------------------------------------------------------------- engine events
+-- the guard's rule for one attack (the engine callback below; the tester helper's `optin probe` asks it too): RETURNVALUE_NOERROR or
+-- RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, and the refusal key; `quiet` sends no notice
+function X.guard(creature, target, quiet)
+	if not target or not target:isPlayer() then
+		return RETURNVALUE_NOERROR
+	end
+	local attacker = playerOf(creature)
+	if not attacker or attacker:getId() == target:getId() then
+		return RETURNVALUE_NOERROR
+	end
+	local why = X.blocks(attacker, target)
+	if not why then
+		return RETURNVALUE_NOERROR
+	end
+	local id, t = attacker:getId(), now()
+	if not quiet and (X.notice[id] or 0) + (cfg().noticeSeconds or 2) <= t then
+		X.notice[id] = t
+		attacker:sendTextMessage(MESSAGE_STATUS_SMALL, Chaos.t(attacker, cfg().messages[why]))
+	end
+	return RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, why
+end
+
+-- TEST ONLY (the tester helper's `optin reset`, closed test mode): the flag off, no cooldown, no waiting change
+function X.reset(player)
+	X.pending[player:getId()] = nil
+	store(player, {on = false, changedAt = 0})
+	refreshPlate(player)
+	X.mirror(player)
+	X.sendState(player)
+end
+
 if EventCallback then
 	local guard = EventCallback
 	guard.onTargetCombat = function(creature, target)
-		if not target or not target:isPlayer() then
-			return RETURNVALUE_NOERROR
-		end
-		local attacker = playerOf(creature)
-		if not attacker or attacker:getId() == target:getId() then
-			return RETURNVALUE_NOERROR
-		end
-		local why = X.blocks(attacker, target)
-		if not why then
-			return RETURNVALUE_NOERROR
-		end
-		local id, t = attacker:getId(), now()
-		if (X.notice[id] or 0) + (cfg().noticeSeconds or 2) <= t then
-			X.notice[id] = t
-			attacker:sendTextMessage(MESSAGE_STATUS_SMALL, Chaos.t(attacker, cfg().messages[why]))
-		end
-		return RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER
+		return (X.guard(creature, target))
 	end
 	guard:register()
 end

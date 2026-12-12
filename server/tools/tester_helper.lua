@@ -126,6 +126,9 @@
 --     v65 (O975): before those legs, the route of the map itself (H.routeFind: a search over the tiles of the path's box to the nearest
 --     monster of the floor by walking, or to the arrival) and the engine walks a short leg of it (`route`, `leg`): the engine's own search
 --     gives up about 6 steps out, the camp of a planned hunt is 30-60 steps from its spawns
+--   * v68 (O986): "!tester optin [state | probe NAME | ask on|off | fight [SECONDS] | skull | clear | reset]": PvP by choice outside a PvP place
+--     (pvp_optin.lua: the guard's rule between two testers, the waiting change, the cooldown; fight, skull, clear and reset TEST ONLY, closed
+--     test mode only; tester_checks.py closed_pvp_optin)
 --   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
 --     (testers_boss_config.lua actBosses, asked by name only); the answer's `layer` names an act boss copy's effect layer: the fight phase,
 --     the outfit shader set now and the one of the phase, and every layer the server set in order ("phase:id", campaign_bosses.lua)
@@ -163,7 +166,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 67
+HELPER_VERSION = 68
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -7058,6 +7061,95 @@ function commands.realmwar(player, arg)
 		end
 	end
 	tell(player, "realmwar", H.cutAnswer(out))
+end
+
+-- "!tester optin [state | probe NAME | ask on|off | fight [SECONDS] | skull | clear | reset]" (O986, helper v68): PvP by choice outside a PvP place,
+-- read by tester_checks.py closed_pvp_optin (H.parseOptin says what each word does). The bot's own flips go through opcode 105 (`set`, as the PvP
+-- button). `probe` asks the guard's rule between two testers (pvp_optin.lua X.guard, quiet: no hit, no notice); the testers' own guard
+-- (testers.lua: a tester never hurts a tester outside a PvP place) still holds every real hit. TEST ONLY, closed test mode only, logged: fight,
+-- skull, clear, reset.
+T.optinSkull = T.optinSkull or {} -- bot name -> true while the helper's own white skull is on it (`clear` takes only that one off)
+local function optinState(X, player)
+	local okSk, sk = pcall(function() return player:getSkull() end)
+	local okPz, pz = pcall(function() return player:isPzLocked() end)
+	local cfg = Chaos.pvpOptInConfig or {}
+	local st = cfg.storage or {}
+	local changedAt = math.max(0, tonumber(player:getStorageValue(st.changedAt or 0)) or 0)
+	local pend = X.pending[player:getId()]
+	local t = os.time()
+	local cd = 0
+	if changedAt > 0 then
+		cd = math.max(0, changedAt + (cfg.cooldown or 0) - t)
+	end
+	return {on = X.isOn(player) and true or false, shows = X.shows(player) and true or false, place = X.place(player),
+		pending = pend and (pend.want and "on" or "off") or nil, left = pend and math.max(0, pend.at - t) or nil, cd = cd,
+		delay = cfg.delay, cooldown = cfg.cooldown, inFight = player:getCondition(CONDITION_INFIGHT) ~= nil,
+		skull = okSk and sk or nil, pzLocked = okPz and pz or false, mirror = player:getStorageValue(st.mirror or 0),
+		helperSkull = T.optinSkull[player:getName()] and true or false}
+end
+
+function commands.optin(player, arg)
+	local o, usage = H.parseOptin(arg)
+	if not o then
+		tell(player, "optin", {err = usage})
+		return
+	end
+	local X = rawget(_G, "ChaosPvpOptIn")
+	if not (X and X.enabled and X.guard and X.reset) or not X.enabled() then
+		tell(player, "optin", {err = H.OPTIN_OFF, v = HELPER_VERSION})
+		return
+	end
+	local out = {v = HELPER_VERSION, closed = closedOn(), what = o.what}
+	if o.what == "probe" then
+		local other = Player(o.name)
+		if not other then
+			out.err = "no such tester online"
+		elseif not (Chaos.isTester and Chaos.isTester(other)) or not (Chaos.isTester and Chaos.isTester(player)) then
+			out.err = "not two testers"
+		else
+			local code, why = X.guard(player, other, true)
+			local back, backWhy = X.guard(other, player, true)
+			out.name = other:getName()
+			out.allowed, out.why = code == RETURNVALUE_NOERROR, why
+			out.back, out.backWhy = back == RETURNVALUE_NOERROR, backWhy
+			out.other = optinState(X, other)
+		end
+	elseif o.what == "ask" then
+		local ok, key = X.ask(player, o.want)
+		out.ok, out.key, out.want = ok and true or false, key, o.want and "on" or "off"
+	elseif o.what ~= "state" then
+		if not out.closed then
+			out.err = "closed test mode is off"
+		elseif o.what == "fight" then
+			local c = Condition(CONDITION_INFIGHT, CONDITIONID_DEFAULT)
+			c:setTicks(o.secs * 1000)
+			player:addCondition(c)
+			out.secs = o.secs
+		elseif o.what == "skull" then
+			local okSk, sk = pcall(function() return player:getSkull() end)
+			if okSk and sk ~= SKULL_NONE and not T.optinSkull[player:getName()] then
+				out.err = "the bot carries a skull of its own"
+			else
+				player:setSkull(SKULL_WHITE)
+				T.optinSkull[player:getName()] = true
+			end
+		elseif o.what == "clear" then
+			if T.optinSkull[player:getName()] then
+				player:setSkull(SKULL_NONE)
+				T.optinSkull[player:getName()] = nil
+			end
+			if not player:isPzLocked() then
+				player:removeCondition(CONDITION_INFIGHT, CONDITIONID_DEFAULT)
+			end
+		elseif o.what == "reset" then
+			X.reset(player)
+		end
+		if not out.err then
+			print(string.format("[tester-helper] optin %s for %s (TEST ONLY)", o.what, player:getName()))
+		end
+	end
+	out.state = optinState(X, player)
+	tell(player, "optin", H.cutAnswer(out))
 end
 
 -- "!tester paths [state | path | mon | expire offer | expire path | hold | release]" (O964, helper v60): the Wandering Paths as the closed check

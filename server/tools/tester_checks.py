@@ -8091,6 +8091,147 @@ async def check_closed_battleground_match(io, name, cls, level):
         io.raid_mode([name], False)
 
 
+# ---- PvP by choice (O986): the switch itself outside a PvP place
+# Two testers in the temple (no PvP place: the switch decides there). The flips that wait are the bots' own (opcode 105 `set`, the PvP button's
+# request); the rule of an attack is the guard's own function, asked both ways by `!tester optin probe NAME` (helper v68, pvp_optin.lua X.guard,
+# quiet). No hit is thrown: the testers' own guard (testers.lua) keeps every tester hit outside a PvP place off, so a real hit could not tell the
+# two guards apart. TEST ONLY, closed test mode only: `optin fight` (the in-fight condition), `optin skull` (a white skull), `optin clear`,
+# `optin reset` (the flag off, no cooldown) before and after.
+OPTIN_OFF = 'pvp optin off'
+OPTIN_PAD = 3.0      # seconds past the 10 s wait before the bot reads the flag (the switch's think runs every second)
+OPTIN_FIGHT = 4      # seconds of the TEST ONLY in-fight condition that cancels a waiting change
+
+
+def optin_state(r):
+    """the bot's switch facts of a `!tester optin` answer ({} when none)"""
+    return (r or {}).get('state') or {} if isinstance(r, dict) else {}
+
+
+def optin_probe_problem(p, allowed, why=None, back_why=None):
+    """'' when the probe answer `p` matches (the hit allowed or not, the refusal keys both ways), else what differs"""
+    if not isinstance(p, dict):
+        return 'no answer to optin probe'
+    if p.get('err'):
+        return 'optin probe: %s' % p.get('err')
+    if bool(p.get('allowed')) != allowed:
+        return 'the guard %s the hit' % ('let through' if p.get('allowed') else 'refused')
+    if why and p.get('why') != why:
+        return 'the refusal is %s, not %s' % (p.get('why'), why)
+    if back_why and p.get('backWhy') != back_why:
+        return 'the refusal back is %s, not %s' % (p.get('backWhy'), back_why)
+    if allowed and not p.get('back'):
+        return 'allowed one way only (back: %s)' % p.get('backWhy')
+    return ''
+
+
+async def check_closed_pvp_optin(io, name, cls, level):
+    """PvP by choice outside a PvP place (O986): both off refused, one on refused both ways, the 10 s wait through opcode 105, refused in a fight,
+    a fight cancels a waiting change, both on allowed both ways, the cooldown, no off with a skull; the switches reset before and after"""
+    key = 'closed_pvp_optin'
+    s = await io.helper('optin state', 'optin', ANSWER)
+    if not isinstance(s, dict):
+        return Result(key, name, cls, SKIP, 'no answer to !tester optin (old helper file)')
+    if s.get('err') == OPTIN_OFF:
+        return Result(key, name, cls, SKIP, 'PvP by choice off (pvp_optin_config.lua enabled = false: the open world)')
+    if not s.get('closed'):
+        return Result(key, name, cls, SKIP, 'closed test mode is off')
+    other = await io.partner()
+    if not other:
+        return Result(key, name, cls, SKIP, 'no free bot in game')
+    if not await io.go('town') or not await io.go_of(other, 'town'):
+        return Result(key, name, cls, SKIP, 'the helper did not bring both bots to the temple')
+    await io.sleep(SETTLE)
+
+    async def mine(cmd):
+        return await io.helper('optin ' + cmd, 'optin', ANSWER)
+
+    async def theirs(cmd):
+        return await io.helper_of(other, 'optin ' + cmd, 'optin', ANSWER)
+
+    fb = ['optin fight / skull / clear / reset (TEST ONLY, closed test mode: the in-fight condition, a white skull, the flag off before and after)']
+    bad, seen = [], []
+    try:
+        for f, who in ((mine, name), (theirs, other)):
+            r = await f('reset')
+            if not isinstance(r, dict) or r.get('err'):
+                return Result(key, name, cls, SKIP, 'optin reset of %s: %s' % (who, (r or {}).get('err') or 'no answer'))
+            if optin_state(r).get('place'):
+                return Result(key, name, cls, SKIP, '%s stands in a PvP place (%s): the switch has no say there' % (who, optin_state(r)['place']))
+        delay = float(optin_state(s).get('delay') or 10)
+        # 1. both off: refused both ways, the attacker's own switch named
+        why = optin_probe_problem(await mine('probe ' + other), False, 'self_off', 'self_off')
+        (bad.append('both off: ' + why) if why else seen.append('both off refused'))
+        # 2. on through the button's request: a waiting change, still refused while it waits, on after the wait
+        await io.request('pvpOptIn', 'hello', {}, ['state'], ANSWER)
+        a = await io.request('pvpOptIn', 'set', {'on': True}, ['state'], ANSWER)
+        d = (a or {}).get('data') or {} if isinstance(a, dict) else {}
+        if not d:
+            bad.append('no state on opcode 105 after set on')
+        elif d.get('p') != 1 or not (delay - 2 <= float(d.get('left') or 0) <= delay):
+            bad.append('set on: no waiting change of %d s (p %s, left %s)' % (delay, d.get('p'), d.get('left')))
+        why = optin_probe_problem(await mine('probe ' + other), False, 'self_off')
+        if why:
+            bad.append('while the change waits: ' + why)
+        await io.sleep(delay + OPTIN_PAD)
+        st = optin_state(await mine('state'))
+        if not st.get('on'):
+            bad.append('not on %d s after set on (pending %s)' % (delay + OPTIN_PAD, st.get('pending')))
+        else:
+            seen.append('on after the %d s wait' % delay)
+            if not st.get('shows'):
+                bad.append('on but no PvP mark on the plate')
+        why = optin_probe_problem(await mine('probe ' + other), False, 'target_off', 'self_off')
+        (bad.append('one on: ' + why) if why else seen.append('one on refused both ways'))
+        # 3. refused during a fight; 4. a fight cancels a waiting change
+        await theirs('fight %d' % OPTIN_FIGHT)
+        r = await theirs('ask on')
+        if not isinstance(r, dict) or r.get('ok') or r.get('key') != 'fight':
+            bad.append('on during a fight: %s' % ((r or {}).get('key') or (r or {}).get('err') or 'no answer'))
+        else:
+            seen.append('refused in a fight')
+        await theirs('clear')
+        r = await theirs('ask on')
+        if not isinstance(r, dict) or r.get('key') != 'pending_on':
+            bad.append('on out of the fight: %s' % ((r or {}).get('key') or (r or {}).get('err') or 'no answer'))
+        else:
+            await theirs('fight %d' % OPTIN_FIGHT)
+            await io.sleep(OPTIN_PAD)
+            st = optin_state(await theirs('state'))
+            if st.get('pending') or st.get('on'):
+                bad.append('a fight did not cancel the waiting change (pending %s, on %s)' % (st.get('pending'), st.get('on')))
+            else:
+                seen.append('a fight cancelled the wait')
+        await theirs('clear')
+        # 5. both on: allowed both ways
+        await io.request_of(other, 'pvpOptIn', 'set', {'on': True}, ['state'], ANSWER)
+        await io.sleep(delay + OPTIN_PAD)
+        why = optin_probe_problem(await mine('probe ' + other), True)
+        (bad.append('both on: ' + why) if why else seen.append('both on allowed both ways'))
+        # 6. the cooldown: off within a minute of the change
+        r = await mine('ask off')
+        if not isinstance(r, dict) or r.get('ok') or r.get('key') != 'cooldown':
+            bad.append('off within the cooldown: %s' % ((r or {}).get('key') or (r or {}).get('err') or 'no answer'))
+        else:
+            seen.append('cooldown held (%s s left)' % optin_state(r).get('cd'))
+        # 7. no off with a skull
+        k = await theirs('skull')
+        if isinstance(k, dict) and not k.get('err'):
+            r = await theirs('ask off')
+            if not isinstance(r, dict) or r.get('ok') or r.get('key') != 'skull':
+                bad.append('off with a white skull: %s' % ((r or {}).get('key') or (r or {}).get('err') or 'no answer'))
+            else:
+                seen.append('no off with a skull')
+        else:
+            bad.append('optin skull: %s' % ((k or {}).get('err') or 'no answer'))
+    finally:
+        for f in (mine, theirs):
+            await f('clear')
+            await f('reset')
+    if bad:
+        return Result(key, name, cls, FAIL, '; '.join(bad[:4]), fb)
+    return Result(key, name, cls, PASS, '; '.join(seen), fb)
+
+
 # ---- the tester copy of a key boss (O652)
 # A world boss, a lair boss and an island boss are the players' content: the bots do not take their shares, loot, kill rows or boards. They play the
 # fight on a copy made for one bot (`!tester boss spawn`, TEST ONLY, only while no player is near): its telegraphs, its adds, its enrage are the boss's
@@ -12678,6 +12819,7 @@ CLOSED_CHECKS = [
     ('closed_arena_fight', check_closed_arena_fight, lambda c: True),   # O652: two testers fight in the arena, a foe hurt, no season row
     ('closed_pvp_fight', check_closed_pvp_fight, lambda c: True),   # O652: two testers fight in the Marches, only testers inside
     ('closed_battleground_match', check_closed_battleground_match, lambda c: True),   # O652: a match of testers only when 10 queue
+    ('closed_pvp_optin', check_closed_pvp_optin, lambda c: True),   # O986: PvP by choice outside a PvP place, two testers, no hit
     ('closed_greater', check_closed_greater, lambda c: True),   # O668: the Greater Rift boards exist and hold no tester bot
     ('closed_realmwar', check_closed_realmwar, lambda c: True),   # O864 phase 7: one source's war points against realm_war_model.py; SKIP "realm war off"
     ('closed_spell_ranks', check_closed_spell_ranks, lambda c: True),   # O686 phase 8: SP and ranks of a hunt against the model's pace, the state message, H live
