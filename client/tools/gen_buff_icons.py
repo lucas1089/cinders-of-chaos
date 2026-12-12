@@ -871,6 +871,9 @@ SPELL_ICONS = {
     'ironbound_oath': 'vok brak ael ruun', 'unblinking_gaze': 'vyr oth sag ael', 'veil_of_whispers': 'tor zhul vael nyx',
     'shroud_of_knives': 'fen nyx kaen umh', 'dirge_of_the_legion': 'tor oss vael kyng', 'lotus_stance': 'saen qhal mil dhun',
     'mantle_of_dawn': 'tor sol aur emb',
+    # Monk line (O982): the new auras and buffs (ns_<spell key>, data/lib/chaos_buffs.lua B.addNewSpells)
+    'ns_hollow_momentum': 'vyr umh qhal', 'ns_inner_fire': 'vyr pyr qhal', 'ns_iron_body': 'tor brak qhal',
+    'ns_mantra_of_flowing_chi': 'reth vas qhal', 'ns_shade_discipline': 'tor umh qhal', 'ns_still_mind': 'tor mynd qhal',
 }
 
 DEBUFFS = {'poison', 'burning', 'energy', 'bleeding', 'drowning', 'freezing', 'dazzled', 'cursed', 'paralyze', 'drunk',

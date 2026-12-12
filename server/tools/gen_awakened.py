@@ -73,6 +73,15 @@ VERBATIM = {
 }
 
 
+# O982 (docs/NOVAS_MAGIAS.md 7): the new spells take the signature of their shape's preset, not the rotation, one block per
+# line; a preset the parts cannot carry (one output part a row: LINE+ECHO, LEECH+SHIELD) takes the nearest that can
+NEW_KINDS = {
+    # Monk line (O982)
+    391: 'ECHO+MARK', 392: 'LINE+MARK', 393: 'RINGS', 394: 'ECHO+MARK', 395: 'RINGS+CDCUT', 399: 'REFLECT+SHIELD',
+    400: 'ECHO+MARK', 401: 'ECHO+LEECH', 402: 'RINGS+MARK', 403: 'LINE+SHIELD', 404: 'RINGS+CDCUT', 408: 'REFLECT+SHIELD',
+    409: 'ECHO+MARK', 410: 'LINE+SHIELD', 411: 'RINGS', 412: 'ECHO+LEECH', 413: 'RINGS+CDCUT', 417: 'PULSE+SHIELD',
+}
+
 def lua_bin():
     for name in (os.environ.get('LUAJIT', ''), 'luajit', 'lua5.3'):
         if name and subprocess.run(['which', name], capture_output=True).returncode == 0:
@@ -278,7 +287,7 @@ def generate():
         if cd is None:
             raise SystemExit('gen_awakened: no cooldown for %d %s' % (sid, spell))
         heal = role == 'heal'
-        kind = pick_kind(shape, heal, cd, counter)
+        kind = NEW_KINDS[sid] if sid in NEW_KINDS else pick_kind(shape, heal, cd, counter)
         if sid in VERBATIM:
             kind, over = VERBATIM[sid]
             row = {'id': sid, 'spell': spell, 'role': role, 'element': element, 'shape': shape, 'cooldown': fmt(cd), 'kind': kind,

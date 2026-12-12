@@ -852,6 +852,7 @@ def client_data_default(spells, model):
            '--   creatures = { n, ... } } },',
            '--   extras = { id, ... } (the attack spells no preset holds, newest first; the helper tops up with them last),',
            '--   ultimate = id (the class line\'s level 1200 ultimate: not one of the 5, the helper casts it when ready),',
+           '--   ultimates = { id, ... } (O982: every ultimate of a class that has more than one, the first is `ultimate`),',
            '--   heals = { { id, level }, ... } }; a preset is the best rotation of at most 5 attack spells from its level on',
            '-- (the first spell first), gap = its longest time between two casts in seconds. spells[id] = the spell numbers of every attack spell.',
            'ChaosAutoRotationData = {', '  gcd = %.1f,' % GCD, '  classes = {']
@@ -880,8 +881,11 @@ def client_data_default(spells, model):
         # the class's ultimate (one per class line; not one of the 5 of a preset, cast by the helper when it is ready)
         ult = [x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and
                ULTIMATE in model[x['words']]['flags']]
-        out.append('    }, %s%sheals = {' % ('extras = { %s }, ' % ', '.join(str(x['id']) for x in extra) if extra else '',
-                                             'ultimate = %d, ' % ult[0]['id'] if ult else ''))
+        # O982: a class with the line quest ultimate and a new A5 has more than one: `ultimate` stays the first (the quest one),
+        # `ultimates` lists them all (the helper casts whichever is ready)
+        out.append('    }, %s%s%sheals = {' % ('extras = { %s }, ' % ', '.join(str(x['id']) for x in extra) if extra else '',
+                                               'ultimate = %d, ' % ult[0]['id'] if ult else '',
+                                               'ultimates = { %s }, ' % ', '.join(str(x['id']) for x in ult) if len(ult) > 1 else ''))
         for h in heals(spells, cls)[:3]:
             out.append('      { id = %d, level = %d },' % (h['id'], h['level']))
         out.append('    } },')

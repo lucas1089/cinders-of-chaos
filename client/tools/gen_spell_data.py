@@ -46,7 +46,13 @@ def area_hints():
     kit = _lua_rows(KIT_CFG, r'\n\t\t\w+ = \{(?P<body>\s+id = \d+, name = "(?P<name>[^"]+)".*?)\n\t\t\}')
     rows = _lua_rows(AREAS_CFG, r'\["(?P<name>[^"]+)"\] = \{(?P<body>[^}]*)\}')
     out = dict(kit)
-    out.update({k: v for k, v in rows.items()})
+    # O982: the new spells of the class blocks (new_spells_<line>_config.lua), their ctype and shape; a Spellbook area row
+    # adds its shape on top (the new shapes chain, phased, dash, delayed are drawn as the nearest of the four)
+    import glob
+    for path in sorted(glob.glob('server/data/scripts/chaos/new_spells_*_config.lua')):
+        out.update(_lua_rows(path, r'\n\t\["\w+"\] = \{(?P<body>id = \d+,.*?name = "(?P<name>[^"]+)".*?)(?=\n\t\["|\n\t--|\n\})'))
+    for k, v in rows.items():
+        out[k] = dict(out.get(k, {}), **v)
     return out
 
 def spell_area(a, script_text, hints):

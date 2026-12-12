@@ -393,7 +393,7 @@
 		"siege.on": true,
 		"siege.when": "Saturday 20:00",
 		"siege.whenPt": "sábado às 20:00",
-		"spell.count": 172,
+		"spell.count": 199,
 		"store.categories": 38,
 		"store.cosmetic": 653,
 		"store.offers": 785,
@@ -1188,64 +1188,118 @@
 							"rows": [
 								["Town Portal", "ash domh", "1", "0", "1 s", "whole line"],
 								["Ashen Fist", "kah dhun", "8", "15", "2 s", "whole line"],
+								["Ember Palm Strike", "kah pyr dhun", "12", "15", "4 s", "whole line"],
 								["Sundering Palm", "kah gal dhun", "14", "30", "11 s", "whole line"],
 								["Palm Shockwave", "drai gal dhun", "20", "40", "4 s", "whole line"],
+								["Breath of the Mountain", "saen grund qhal", "20", "60", "12 s", "whole line"],
 								["Hunter's Instinct", "ash senn", "25", "25", "10 s", "whole line"],
 								["Flickerdash", "ash flik", "30", "50", "6 s", "whole line"],
 								["Vigil of Clarity", "vigh lum", "35", "0", "2 s", "whole line"],
+								["Rising Dragon Kick", "kah skai dhun", "35", "40", "7 s", "whole line"],
 								["Kindled Breath", "saen qhal", "40", "60", "8 s", "whole line"],
 								["Vigil of Haste", "vigh ruan", "40", "0", "2 s", "whole line"],
+								["Inner Fire", "vyr pyr qhal", "45", "120", "45 s", "whole line"],
 								["Whirling Heel", "drai spir dhun", "50", "50", "9 s", "whole line"],
 								["Vigil of Wrath", "vigh vyr", "60", "0", "2 s", "whole line"],
 								["Banner Call", "tor vas vant", "60", "150", "35 s", "whole line"],
 								["Vigil of Iron", "vigh tor", "60", "0", "2 s", "whole line"],
+								["Nerve Strike", "shak mynd dhun", "60", "80", "20 s", "whole line"],
 								["Hollow Knuckle", "kah hol dhun", "70", "45", "6 s", "whole line"],
+								["Mist Ring", "drai nebh dhun", "75", "50", "9 s", "whole line"],
 								["Quaking Stomp", "drai krak dhun", "90", "60", "7 s", "Monk, Iron Sage"],
+								["Still Mind", "tor mynd qhal", "90", "200", "1 min", "whole line"],
 								["Pressure Points", "kah mynd dhun", "100", "70", "7 s", "Shadowfist"],
 								["Chi Ward", "tor qhal", "100", "120", "12 s", "Iron Sage"],
+								["Shadow Jab", "kah nyx dhun", "110", "17", "4 s", "Shadowfist"],
+								["Tempered Palm", "kah brak saen", "110", "15", "4 s", "Iron Sage"],
 								["Iron Palm", "kah brak dhun", "120", "120", "12 s", "Iron Sage"],
 								["Chi Lance", "kah lanc dhun", "120", "145", "10 s", "Monk, Shadowfist"],
+								["Shade Discipline", "tor umh qhal", "130", "200", "1 min", "Shadowfist"],
+								["Mantra of Flowing Chi", "reth vas qhal", "130", "200", "1 min", "Iron Sage"],
 								["Shadowfist Flurry", "kah gal umh dhun", "150", "180", "13 s", "Shadowfist"],
 								["Mantra of Stone", "tor vas qhal", "150", "240", "30 s", "Iron Sage"],
 								["Cleaving Heel", "kah rhim dhun", "150", "60", "8 s", "Monk, Iron Sage"],
 								["Shadow Ricochet", "kah umh dhun", "150", "180", "6 s", "Shadowfist"],
 								["Iron Chain", "kah brak vinc", "150", "180", "6 s", "Iron Sage"],
+								["Seven Point Strike", "kah shur dhun", "150", "30", "11 s", "whole line"],
+								["Shadow Breath", "saen umh qhal", "150", "60", "12 s", "Shadowfist"],
+								["Harmony of Breath", "saen vas qhal", "150", "140", "8 s", "Iron Sage"],
+								["Vanishing Kick", "ash umh dhun", "170", "180", "7 s", "Shadowfist"],
+								["Chi Wave", "drai gor qhal", "170", "75", "7 s", "Iron Sage"],
 								["Mistborne Strike", "ash qhal", "190", "150", "12 s", "whole line"],
 								["Tidal Palm", "drai hyr dhun", "190", "75", "9 s", "Monk, Iron Sage"],
+								["Hollow Momentum", "vyr umh qhal", "220", "120", "45 s", "Shadowfist"],
+								["Iron Body", "tor brak qhal", "220", "120", "45 s", "Iron Sage"],
 								["Skysplitter Fist", "kah gal sol dhun", "250", "220", "13 s", "Monk, Shadowfist"],
+								["Dark Meridian", "hesh umh mynd", "260", "63", "9 s", "Shadowfist"],
+								["Mountain Stomp", "drai grund krak", "260", "60", "9 s", "Iron Sage"],
+								["Pressure Lock", "shak umh dhun", "320", "80", "20 s", "Shadowfist"],
+								["Sealing Palm", "shak brak dhun", "320", "80", "20 s", "Iron Sage"],
+								["Eclipse Fists", "drai umh dhun", "380", "162", "11 s", "Shadowfist"],
+								["Five Element Chain", "kah zarn dhun", "380", "180", "11 s", "Iron Sage"],
+								["Ascending Ash Lotus", "kah zar pyr dhun", "450", "660", "45 s", "whole line"],
 								["Thousand-Echo Palm", "kah mil ech dhun", "500", "264", "13 s", "whole line"],
+								["Void Palm", "kah zar umh dhun", "700", "660", "45 s", "Shadowfist"],
+								["Gate of the Iron Heaven", "kah zar brak sol", "700", "792", "45 s", "Iron Sage"],
 								["Lotus Stance", "saen qhal mil dhun", "800", "200", "90 s", "whole line"],
 								["Heaven's Ninth Gate", "kah nin dhun sol", "1200", "660", "40 s", "whole line"]
 							],
 							"links": [
 								"spell:254",
 								"spell:63",
+								"spell:391",
 								"spell:64",
 								"spell:194",
+								"spell:399",
 								"spell:235",
 								"spell:232",
 								"spell:162",
+								"spell:392",
 								"spell:66",
 								"spell:161",
+								"spell:397",
 								"spell:65",
 								"spell:179",
 								"spell:233",
 								"spell:255",
+								"spell:398",
 								"spell:82",
+								"spell:393",
 								"spell:84",
+								"spell:396",
 								"spell:68",
 								"spell:70",
+								"spell:400",
+								"spell:409",
 								"spell:71",
 								"spell:87",
+								"spell:405",
+								"spell:414",
 								"spell:69",
 								"spell:72",
 								"spell:88",
 								"spell:195",
 								"spell:196",
+								"spell:394",
+								"spell:408",
+								"spell:417",
+								"spell:401",
+								"spell:410",
 								"spell:67",
 								"spell:89",
+								"spell:406",
+								"spell:415",
 								"spell:90",
+								"spell:402",
+								"spell:411",
+								"spell:407",
+								"spell:416",
+								"spell:403",
+								"spell:412",
+								"spell:395",
 								"spell:172",
+								"spell:404",
+								"spell:413",
 								"spell:173",
 								"spell:174"
 							]
@@ -1901,6 +1955,34 @@
 					"icon": "wiki/i/sp-215.png"
 				},
 				{
+					"id": "spell:391",
+					"name": "Ember Palm Strike",
+					"sub": "\"kah pyr dhun\", level 12, 15 mana, cooldown 4 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A palm of embers at the target next to you, fire damage; builds 1 chi. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key ember_palm_strike."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah pyr dhun"],
+								["Level", "12"],
+								["Mana", "15"],
+								["Cooldown", "4 s"],
+								["Kind", "Attack"],
+								["Classes", "Monk, Shadowfist, Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-fire-palm.png"
+				},
+				{
 					"id": "spell:64",
 					"name": "Sundering Palm",
 					"sub": "\"kah gal dhun\", level 14, 30 mana, cooldown 11 s",
@@ -2258,6 +2340,34 @@
 					"icon": "wiki/i/sp-222.png"
 				},
 				{
+					"id": "spell:399",
+					"name": "Breath of the Mountain",
+					"sub": "\"saen grund qhal\", level 20, 60 mana, cooldown 12 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A breath of mist heals you for 5% of your maximum health and 2% more a chi spent. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key breath_of_the_mountain. It spends all chi (with no chi it heals without the chi part); x the weapon share (O468: the magic level share), plus a small level and fist part."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "saen grund qhal"],
+								["Level", "20"],
+								["Mana", "60"],
+								["Cooldown", "12 s"],
+								["Kind", "Healing"],
+								["Classes", "Monk, Shadowfist, Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-nature-mountain.png"
+				},
+				{
 					"id": "spell:98",
 					"name": "Shadow Mend",
 					"sub": "\"saen umh\", level 25, 25 mana, cooldown 1.5 s",
@@ -2407,6 +2517,34 @@
 					"icon": "wiki/i/sp-288.png"
 				},
 				{
+					"id": "spell:392",
+					"name": "Rising Dragon Kick",
+					"sub": "\"kah skai dhun\", level 35, 40 mana, cooldown 7 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A rising kick through the target next to you and the one behind it (a line of 2); builds 1 chi. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key rising_dragon_kick."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah skai dhun"],
+								["Level", "35"],
+								["Mana", "40"],
+								["Cooldown", "7 s"],
+								["Kind", "Attack"],
+								["Classes", "Monk, Shadowfist, Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-ember-kick.png"
+				},
+				{
 					"id": "spell:66",
 					"name": "Kindled Breath",
 					"sub": "\"saen qhal\", level 40, 60 mana, cooldown 8 s",
@@ -2548,6 +2686,34 @@
 						}
 					],
 					"icon": "wiki/i/sp-238.png"
+				},
+				{
+					"id": "spell:397",
+					"name": "Inner Fire",
+					"sub": "\"vyr pyr qhal\", level 45, 120 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A buff of 12 s. Attack speed +12%, and every 4th weapon or fist hit gives a chi. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key inner_fire. The caster holds the timer (sub id ChaosNewSpells.subOf(id)); data/scripts/chaos/new_spells_monk.lua gives the attack speed and the chi."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "vyr pyr qhal"],
+								["Level", "45"],
+								["Mana", "120"],
+								["Cooldown", "45 s"],
+								["Kind", "Support"],
+								["Classes", "Monk, Shadowfist, Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-fire-flame.png"
 				},
 				{
 					"id": "spell:42",
@@ -3002,6 +3168,34 @@
 					"icon": "wiki/i/sp-286.png"
 				},
 				{
+					"id": "spell:398",
+					"name": "Nerve Strike",
+					"sub": "\"shak mynd dhun\", level 60, 80 mana, cooldown 20 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Blinking points of light on the target's nerves. A monster is stunned for 1 s (it stands and cannot attack); a boss is not stunned: it deals 10% less damage for 4 s instead. A stun holds no player. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). The stun is the Iron Palm rule of monk_combat.lua; the boss debuff is a timer read by data/scripts/chaos/new_spells_effects.lua inside the one debuff cap; players: class_auras_core.lua. Numbers: data/scripts/chaos/new_spells_monk_config.lua, key nerve_strike."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "shak mynd dhun"],
+								["Level", "60"],
+								["Mana", "80"],
+								["Cooldown", "20 s"],
+								["Kind", "Support"],
+								["Classes", "Monk, Shadowfist, Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-nodes.png"
+				},
+				{
 					"id": "spell:82",
 					"name": "Hollow Knuckle",
 					"sub": "\"kah hol dhun\", level 70, 45 mana, cooldown 6 s",
@@ -3108,6 +3302,34 @@
 						}
 					],
 					"icon": "wiki/i/sp-228.png"
+				},
+				{
+					"id": "spell:393",
+					"name": "Mist Ring",
+					"sub": "\"drai nebh dhun\", level 75, 50 mana, cooldown 9 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A ring of white mist grows round you from 1 to 3 tiles in 0.6 s; each ring hits once. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key mist_ring."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai nebh dhun"],
+								["Level", "75"],
+								["Mana", "50"],
+								["Cooldown", "9 s"],
+								["Kind", "Attack"],
+								["Classes", "Monk, Shadowfist, Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-water-ring.png"
 				},
 				{
 					"id": "spell:121",
@@ -3279,6 +3501,34 @@
 						}
 					],
 					"icon": "wiki/i/sp-345.png"
+				},
+				{
+					"id": "spell:396",
+					"name": "Still Mind",
+					"sub": "\"tor mynd qhal\", level 90, 200 mana, cooldown 1 min",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"An aura of 60 s. You and your party within 4 tiles dodge 3 points more (one dodge aura counts, the strongest). O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key still_mind. The caster holds the timer (sub id ChaosNewSpells.subOf(id)); data/scripts/chaos/new_spells_effects.lua covers the party, data/scripts/chaos/new_spells_monk.lua adds the dodge."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "tor mynd qhal"],
+								["Level", "90"],
+								["Mana", "200"],
+								["Cooldown", "1 min"],
+								["Kind", "Support"],
+								["Classes", "Monk, Shadowfist, Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-arcane-eye.png"
 				},
 				{
 					"id": "spell:45",
@@ -3755,6 +4005,62 @@
 					"icon": "wiki/i/sp-249.png"
 				},
 				{
+					"id": "spell:400",
+					"name": "Shadow Jab",
+					"sub": "\"kah nyx dhun\", level 110, 17 mana, cooldown 4 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A quick jab of shadow at the target next to you, death damage; builds 1 chi. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key shadow_jab."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah nyx dhun"],
+								["Level", "110"],
+								["Mana", "17"],
+								["Cooldown", "4 s"],
+								["Kind", "Attack"],
+								["Classes", "Shadowfist"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-fist.png"
+				},
+				{
+					"id": "spell:409",
+					"name": "Tempered Palm",
+					"sub": "\"kah brak saen\", level 110, 15 mana, cooldown 4 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A palm of tempered steel at the target next to you; the nearest party member within 5 tiles (you without one) heals 30% of the strike's damage. Builds 1 chi. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key tempered_palm."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah brak saen"],
+								["Level", "110"],
+								["Mana", "15"],
+								["Cooldown", "4 s"],
+								["Kind", "Attack"],
+								["Classes", "Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-steel-palm.png"
+				},
+				{
 					"id": "spell:71",
 					"name": "Iron Palm",
 					"sub": "\"kah brak dhun\", level 120, 120 mana, cooldown 12 s",
@@ -4173,6 +4479,62 @@
 						}
 					],
 					"icon": "wiki/i/sp-254.png"
+				},
+				{
+					"id": "spell:405",
+					"name": "Shade Discipline",
+					"sub": "\"tor umh qhal\", level 130, 200 mana, cooldown 1 min",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"An aura of 60 s. You and your party within 4 tiles have 2 points more critical chance. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key shade_discipline. The caster holds the timer (sub id ChaosNewSpells.subOf(id)); data/scripts/chaos/new_spells_effects.lua covers the party, data/scripts/chaos/new_spells_monk.lua adds the critical chance."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "tor umh qhal"],
+								["Level", "130"],
+								["Mana", "200"],
+								["Cooldown", "1 min"],
+								["Kind", "Support"],
+								["Classes", "Shadowfist"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-hood.png"
+				},
+				{
+					"id": "spell:414",
+					"name": "Mantra of Flowing Chi",
+					"sub": "\"reth vas qhal\", level 130, 200 mana, cooldown 1 min",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"An aura of 60 s. You and your party within 4 tiles heal 1% of the maximum health every 2 s. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key mantra_of_flowing_chi. The caster holds the timer (sub id ChaosNewSpells.subOf(id)); data/scripts/chaos/new_spells_effects.lua covers the party, data/scripts/chaos/new_spells_monk.lua heals."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "reth vas qhal"],
+								["Level", "130"],
+								["Mana", "200"],
+								["Cooldown", "1 min"],
+								["Kind", "Support"],
+								["Classes", "Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-nature-ring.png"
 				},
 				{
 					"id": "spell:113",
@@ -4613,6 +4975,90 @@
 					"icon": "wiki/i/sp-277.png"
 				},
 				{
+					"id": "spell:394",
+					"name": "Seven Point Strike",
+					"sub": "\"kah shur dhun\", level 150, 30 mana, cooldown 11 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A finisher at the target next to you. It spends all chi and strikes 2 + 1 a chi spent times (7 at 5 chi), the damage of Sundering Palm x the finisher scale shared by the strikes; seven points of light on the target. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key seven_point_strike."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah shur dhun"],
+								["Level", "150"],
+								["Mana", "30"],
+								["Cooldown", "11 s"],
+								["Kind", "Attack"],
+								["Classes", "Monk, Shadowfist, Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-dots.png"
+				},
+				{
+					"id": "spell:408",
+					"name": "Shadow Breath",
+					"sub": "\"saen umh qhal\", level 150, 60 mana, cooldown 12 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A dark breath heals you for 6% of your maximum health and 3% more a chi spent. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key shadow_breath. It spends all chi (with no chi it heals without the chi part); x the weapon share (O468: the magic level share), plus a small level and fist part."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "saen umh qhal"],
+								["Level", "150"],
+								["Mana", "60"],
+								["Cooldown", "12 s"],
+								["Kind", "Healing"],
+								["Classes", "Shadowfist"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-smoke.png"
+				},
+				{
+					"id": "spell:417",
+					"name": "Harmony of Breath",
+					"sub": "\"saen vas qhal\", level 150, 140 mana, cooldown 8 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"The strong group heal of the Iron Sage. You and every party member within 5 tiles heal (level x 1.5 + fist x 14) x the weapon share; green breaths rise from each of them. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). The weapon share is the magic level share of O468. Numbers: data/scripts/chaos/new_spells_monk_config.lua, key harmony_of_breath."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "saen vas qhal"],
+								["Level", "150"],
+								["Mana", "140"],
+								["Cooldown", "8 s"],
+								["Kind", "Healing"],
+								["Classes", "Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-nature-leaf.png"
+				},
+				{
 					"id": "spell:19",
 					"name": "Sunspear",
 					"sub": "\"kah aur lanc\", level 160, 115 mana, cooldown 10 s",
@@ -4805,6 +5251,62 @@
 						}
 					],
 					"icon": "wiki/i/sp-225.png"
+				},
+				{
+					"id": "spell:401",
+					"name": "Vanishing Kick",
+					"sub": "\"ash umh dhun\", level 170, 180 mana, cooldown 7 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"You vanish in a short smoke and kick from behind: a leap of 3 tiles through the target next to you, landing behind it; the target and the tile behind it are hit (a line of 2 behind where you stood). Builds 1 chi. With no free tile to land on (a wall or a crowd behind the target) the kick lands where you stand: the same two tiles are hit and you do not move, so the cooldown is not lost to the room behind the target. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key vanishing_kick."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "ash umh dhun"],
+								["Level", "170"],
+								["Mana", "180"],
+								["Cooldown", "7 s"],
+								["Kind", "Attack"],
+								["Classes", "Shadowfist"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-dash.png"
+				},
+				{
+					"id": "spell:410",
+					"name": "Chi Wave",
+					"sub": "\"drai gor qhal\", level 170, 75 mana, cooldown 7 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A green wave of chi 3 tiles deep toward the target: it hurts the enemies in it (earth damage) and heals the party members in it for 40% of the damage of one hit. Builds 1 chi. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key chi_wave."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai gor qhal"],
+								["Level", "170"],
+								["Mana", "75"],
+								["Cooldown", "7 s"],
+								["Kind", "Attack"],
+								["Classes", "Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-nature-wave.png"
 				},
 				{
 					"id": "spell:212",
@@ -5304,6 +5806,62 @@
 					"icon": "wiki/i/sp-206.png"
 				},
 				{
+					"id": "spell:406",
+					"name": "Hollow Momentum",
+					"sub": "\"vyr umh qhal\", level 220, 120 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A buff of 10 s. Every finisher gives a chi back. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key hollow_momentum. The caster holds the timer (sub id ChaosNewSpells.subOf(id)); MonkSpell.finisher (data/spells/chaos/_monk.lua) gives it."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "vyr umh qhal"],
+								["Level", "220"],
+								["Mana", "120"],
+								["Cooldown", "45 s"],
+								["Kind", "Support"],
+								["Classes", "Shadowfist"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-swirl.png"
+				},
+				{
+					"id": "spell:415",
+					"name": "Iron Body",
+					"sub": "\"tor brak qhal\", level 220, 120 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A buff of 12 s. You take 15% less damage. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key iron_body. The caster holds the timer (sub id ChaosNewSpells.subOf(id)); data/scripts/chaos/monk_combat.lua takes the damage down."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "tor brak qhal"],
+								["Level", "220"],
+								["Mana", "120"],
+								["Cooldown", "45 s"],
+								["Kind", "Support"],
+								["Classes", "Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-steel-shield.png"
+				},
+				{
 					"id": "spell:43",
 					"name": "Dreamrot",
 					"sub": "\"kah mynd putr\", level 230, 470 mana, cooldown 13 s",
@@ -5584,6 +6142,62 @@
 					"icon": "wiki/i/sp-226.png"
 				},
 				{
+					"id": "spell:402",
+					"name": "Dark Meridian",
+					"sub": "\"hesh umh mynd\", level 260, 63 mana, cooldown 9 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Dark lines mark the target; 1.2 s later the mark bursts on it and the tiles round it, death damage. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key dark_meridian."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "hesh umh mynd"],
+								["Level", "260"],
+								["Mana", "63"],
+								["Cooldown", "9 s"],
+								["Kind", "Attack"],
+								["Classes", "Shadowfist"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-necrotic-nodes.png"
+				},
+				{
+					"id": "spell:411",
+					"name": "Mountain Stomp",
+					"sub": "\"drai grund krak\", level 260, 60 mana, cooldown 9 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A stomp that makes the stones jump within 2 tiles of you, earth damage; the monsters hit stand stunned for 0.3 s (no boss, no player: the Iron Palm rule). Builds 1 chi. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key mountain_stomp."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai grund krak"],
+								["Level", "260"],
+								["Mana", "60"],
+								["Cooldown", "9 s"],
+								["Kind", "Attack"],
+								["Classes", "Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-nature-slam.png"
+				},
+				{
 					"id": "spell:164",
 					"name": "Shuriken Tempest",
 					"sub": "\"kah sai vas hyr\", level 270, 360 mana, cooldown 13 s",
@@ -5752,6 +6366,62 @@
 					"icon": "wiki/i/sp-306.png"
 				},
 				{
+					"id": "spell:407",
+					"name": "Pressure Lock",
+					"sub": "\"shak umh dhun\", level 320, 80 mana, cooldown 20 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Purple points lock the target's nerves: it deals 12% less damage for 8 s. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key pressure_lock. The target holds the timer (sub id ChaosNewSpells.subOf(id)); data/scripts/chaos/new_spells_effects.lua reads it on its hits (the one debuff cap, class_auras_core.lua: at most -25% damage dealt together; half between players)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "shak umh dhun"],
+								["Level", "320"],
+								["Mana", "80"],
+								["Cooldown", "20 s"],
+								["Kind", "Support"],
+								["Classes", "Shadowfist"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-arcane-dots.png"
+				},
+				{
+					"id": "spell:416",
+					"name": "Sealing Palm",
+					"sub": "\"shak brak dhun\", level 320, 80 mana, cooldown 20 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"An iron seal on the target: it deals 15% less damage for 8 s. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key sealing_palm. The target holds the timer (sub id ChaosNewSpells.subOf(id)); data/scripts/chaos/new_spells_effects.lua reads it on its hits (the one debuff cap, class_auras_core.lua: at most -25% damage dealt together; half between players)."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "shak brak dhun"],
+								["Level", "320"],
+								["Mana", "80"],
+								["Cooldown", "20 s"],
+								["Kind", "Support"],
+								["Classes", "Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-steel-cross.png"
+				},
+				{
 					"id": "spell:29",
 					"name": "Bastion Cry",
 					"sub": "\"vok gal rhov kor\", level 340, 80 mana, cooldown 13 s",
@@ -5836,6 +6506,62 @@
 					"icon": "wiki/i/sp-304.png"
 				},
 				{
+					"id": "spell:403",
+					"name": "Eclipse Fists",
+					"sub": "\"drai umh dhun\", level 380, 162 mana, cooldown 11 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Six fists of shadow in a fan: a cone of 2 tiles toward the target, six strikes 0.15 s apart (the damage of the cast shared by them). O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key eclipse_fists."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai umh dhun"],
+								["Level", "380"],
+								["Mana", "162"],
+								["Cooldown", "11 s"],
+								["Kind", "Attack"],
+								["Classes", "Shadowfist"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-flurry.png"
+				},
+				{
+					"id": "spell:412",
+					"name": "Five Element Chain",
+					"sub": "\"kah zarn dhun\", level 380, 180 mana, cooldown 11 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A chain of chi that jumps through 5 targets (the target and 4 jumps of up to 3 tiles, each x0.85), each link in another element: physical, fire, ice, energy, earth (the coloured links; spell_fx_allow.csv names them). O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key five_element_chain."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah zarn dhun"],
+								["Level", "380"],
+								["Mana", "180"],
+								["Cooldown", "11 s"],
+								["Kind", "Attack"],
+								["Classes", "Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-steel-chain.png"
+				},
+				{
 					"id": "spell:144",
 					"name": "Twin Verdict",
 					"sub": "\"kah gal sol judh vael\", level 400, 540 mana, cooldown 13 s",
@@ -5890,6 +6616,34 @@
 						}
 					],
 					"icon": "wiki/i/sp-305.png"
+				},
+				{
+					"id": "spell:395",
+					"name": "Ascending Ash Lotus",
+					"sub": "\"kah zar pyr dhun\", level 450, 660 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"The ultimate of the Monk. A lotus of ashes opens round you: three fire pulses within 3 tiles, the last the strongest; ember petals rise. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key ascending_ash_lotus."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah zar pyr dhun"],
+								["Level", "450"],
+								["Mana", "660"],
+								["Cooldown", "45 s"],
+								["Kind", "Attack"],
+								["Classes", "Monk, Shadowfist, Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-ember-flame.png"
 				},
 				{
 					"id": "spell:142",
@@ -6086,6 +6840,62 @@
 						}
 					],
 					"icon": "wiki/i/sp-355.png"
+				},
+				{
+					"id": "spell:404",
+					"name": "Void Palm",
+					"sub": "\"kah zar umh dhun\", level 700, 660 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"The ultimate of the Shadowfist. A palm at the target next to you makes it implode: the monsters 2 tiles from it are pulled in next to it (no boss, no player), then two death pulses on it and the tiles round it; the void sways upward. O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key void_palm."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah zar umh dhun"],
+								["Level", "700"],
+								["Mana", "660"],
+								["Cooldown", "45 s"],
+								["Kind", "Attack"],
+								["Classes", "Shadowfist"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-arcane-swirl.png"
+				},
+				{
+					"id": "spell:413",
+					"name": "Gate of the Iron Heaven",
+					"sub": "\"kah zar brak sol\", level 700, 792 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"The ultimate of the Iron Sage. A gate of light opens over you: three earth pulses within 3 tiles, the last the strongest, and you and your party within 5 tiles heal 10% of the maximum health (times the weapon share). O982 lot 6 (docs/NOVAS_MAGIAS.md 8). The heal reads the weapon share of O468. Numbers: data/scripts/chaos/new_spells_monk_config.lua, key gate_of_the_iron_heaven."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah zar brak sol"],
+								["Level", "700"],
+								["Mana", "792"],
+								["Cooldown", "45 s"],
+								["Kind", "Attack"],
+								["Classes", "Iron Sage"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-steel-gate.png"
 				},
 				{
 					"id": "spell:143",

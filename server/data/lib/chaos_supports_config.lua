@@ -66,6 +66,14 @@ return {
 		-- the level 800 buffs (no damage; the parse would call them buffs too): Ironbound Oath, Unblinking Gaze, Veil of Whispers,
 		-- Shroud of Knives, Dirge of the Legion, Lotus Stance, Mantle of Dawn
 		[143] = "buff", [150] = "buff", [153] = "buff", [156] = "buff", [159] = "buff", [173] = "buff", [178] = "buff",
+		-- Monk line (O982): strikes and the chain single, the line, rings, dash, burst, cone and ultimates area, the
+		-- self and group heals heal, auras, buffs and debuffs buff
+		[391] = "single", [394] = "single", [400] = "single", [409] = "single", [412] = "single",
+		[392] = "area", [393] = "area", [395] = "area", [401] = "area", [402] = "area", [403] = "area", [404] = "area",
+		[410] = "area", [411] = "area", [413] = "area",
+		[399] = "heal", [408] = "heal", [417] = "heal",
+		[396] = "buff", [397] = "buff", [398] = "buff", [405] = "buff", [406] = "buff", [407] = "buff", [414] = "buff",
+		[415] = "buff", [416] = "buff",
 	},
 
 	-- ------------------------------------------------------------------ the supports

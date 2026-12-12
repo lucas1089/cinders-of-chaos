@@ -215,6 +215,11 @@ local function onOffence(creature, attacker, primaryDamage, secondaryDamage, pri
 			M.lastWeaponChi[id] = now
 			M.addChi(player, QB.chiPerHit(M.cfg.chi.perWeaponHit, hasCond(player, CONDITION_ATTRIBUTES, QB.cfg().subId.lotus)))
 		end
+		-- Inner Fire (O982, new_spells_monk.lua): a chi every 4th weapon or fist hit while the buff lasts
+		local NSM = rawget(_G, "ChaosNewMonkSpells")
+		if NSM and NSM.onWeaponHit then
+			NSM.onWeaponHit(player)
+		end
 	end
 
 	-- Pressure Points on the target
@@ -277,7 +282,10 @@ local function onDefence(player, attacker, primaryDamage, secondaryDamage, prima
 	-- (O464: with the player defence layer on, it rolled the dodge before this event and this roll is skipped)
 	if attacker and M.isMonkLine(voc) and origin ~= ORIGIN_CONDITION and not (ChaosPlayerDefence and ChaosPlayerDefence.active()) then
 		local isWeapon = origin == ORIGIN_MELEE or origin == ORIGIN_RANGED
-		if M.dodges(voc, isWeapon, math.random(), scar ~= nil, QB.evadeBonus(player)) then
+		-- Still Mind (O982, new_spells_monk.lua): the dodge aura adds to the chance
+		local NSM = rawget(_G, "ChaosNewMonkSpells")
+		local aura = NSM and NSM.dodgeChance and NSM.dodgeChance(player) or 0
+		if M.dodges(voc, isWeapon, math.random(), scar ~= nil, QB.evadeBonus(player) + aura) then
 			if ChaosCombatFx then
 				ChaosCombatFx.dodge(player)
 			end
@@ -305,6 +313,16 @@ local function onDefence(player, attacker, primaryDamage, secondaryDamage, prima
 		local f = M.mantraDamage(amount, deep and CT.fx.ctDeepMantra.reduction or nil) / amount
 		primaryDamage, secondaryDamage = scale(primaryDamage, f), scale(secondaryDamage, f)
 		amount = math.abs(primaryDamage) + math.abs(secondaryDamage)
+	end
+
+	-- Iron Body (O982, the Iron Sage's buff, new_spells_monk.lua): less damage taken
+	local NSM = rawget(_G, "ChaosNewMonkSpells")
+	if NSM and NSM.ironBody and amount > 0 then
+		local f = NSM.ironBody(player)
+		if f ~= 1 then
+			primaryDamage, secondaryDamage = scale(primaryDamage, f), scale(secondaryDamage, f)
+			amount = math.abs(primaryDamage) + math.abs(secondaryDamage)
+		end
 	end
 
 	-- Chi Ward (anyone carrying one): absorbs from the primary damage first
