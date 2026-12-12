@@ -912,6 +912,105 @@
 	<!-- BEGIN new spells Thief line (lot 4: Thief 337-345, Ninja 346-354, Samurai 355-363) -->
 	<!-- END new spells Thief line -->
 	<!-- BEGIN new spells Necromancer line (lot 5: Necromancer 364-372, Lich 373-381, Bone Lord 382-390) -->
+	<instant group="attack" spellid="364" name="Grave Hand" words="kah kadh grund" level="12" mana="20" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/grave_hand.lua">
+		<vocation name="Necromancer" />
+		<vocation name="Lich" />
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="attack" spellid="365" name="Bone Chain" words="kah oss zarn" level="35" mana="60" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/bone_chain.lua">
+		<vocation name="Necromancer" />
+		<vocation name="Lich" />
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="attack" spellid="366" name="Plague Pit" words="drai putr mur" level="75" mana="80" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/plague_pit.lua">
+		<vocation name="Necromancer" />
+		<vocation name="Lich" />
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="attack" spellid="367" name="Soul Lance" words="kah anh lanc" level="150" mana="270" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/soul_lance.lua">
+		<vocation name="Necromancer" />
+		<vocation name="Lich" />
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="attack" spellid="368" name="Requiem of the Hollow" words="drai zar nyx anh" level="450" mana="1245" premium="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/requiem_hollow.lua">
+		<vocation name="Necromancer" />
+		<vocation name="Lich" />
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="support" spellid="369" name="Graveyard Chill" words="vyr kin nyx" level="90" mana="200" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/graveyard_chill.lua">
+		<vocation name="Necromancer" />
+		<vocation name="Lich" />
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="support" spellid="370" name="Dark Pact" words="vyr cruor nyx" level="45" mana="40" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/dark_pact.lua">
+		<vocation name="Necromancer" />
+		<vocation name="Lich" />
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="support" spellid="371" name="Enfeeble" words="hesh tin gro" level="60" mana="70" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/enfeeble.lua">
+		<vocation name="Necromancer" />
+		<vocation name="Lich" />
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="healing" spellid="372" name="Corpse Feast" words="saen kadh" level="20" mana="40" premium="0" aggressive="0" selftarget="1" cooldown="15000" groupcooldown="1000" needlearn="0" script="chaos/necromancer/corpse_feast.lua">
+		<vocation name="Necromancer" />
+		<vocation name="Lich" />
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="attack" spellid="373" name="Frost Wraith Bolt" words="kah wrai hyr" level="110" mana="135" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/lich/frost_wraith_bolt.lua">
+		<vocation name="Lich" />
+	</instant>
+	<instant group="attack" spellid="374" name="Soul Tether" words="kah anh thral" level="170" mana="105" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/lich/soul_tether.lua">
+		<vocation name="Lich" />
+	</instant>
+	<instant group="attack" spellid="375" name="Withering Field" words="drai putr grund" level="260" mana="180" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/lich/withering_field.lua">
+		<vocation name="Lich" />
+	</instant>
+	<instant group="attack" spellid="376" name="Phylactery Burst" words="drai anh orr" level="380" mana="310" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/lich/phylactery_burst.lua">
+		<vocation name="Lich" />
+	</instant>
+	<instant group="attack" spellid="377" name="Eternal Winter of the Grave" words="drai zar hyr krypt" level="700" mana="1494" premium="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/lich/eternal_winter.lua">
+		<vocation name="Lich" />
+	</instant>
+	<instant group="support" spellid="378" name="Necrotic Presence" words="vyr kin putr" level="130" mana="300" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/lich/necrotic_presence.lua">
+		<vocation name="Lich" />
+	</instant>
+	<instant group="support" spellid="379" name="Soul Harvest" words="vyr anh kal" level="220" mana="160" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/lich/soul_harvest.lua">
+		<vocation name="Lich" />
+	</instant>
+	<instant group="support" spellid="380" name="Curse of Frailty" words="hesh vas maled gro" level="320" mana="150" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/lich/curse_of_frailty.lua">
+		<vocation name="Lich" />
+	</instant>
+	<instant group="healing" spellid="381" name="Grave Restoration" words="saen krypt hyr" level="150" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="15000" groupcooldown="1000" needlearn="0" script="chaos/lich/grave_restoration.lua">
+		<vocation name="Lich" />
+	</instant>
+	<instant group="attack" spellid="382" name="Skeletal Volley" words="kah oss volv" level="110" mana="20" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/skeletal_volley.lua">
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="attack" spellid="383" name="Ossuary Wall" words="drai oss mur" level="170" mana="330" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/ossuary_wall.lua">
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="attack" spellid="384" name="Marrow Quake" words="drai oss grund" level="260" mana="150" premium="0" selftarget="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/marrow_quake.lua">
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="attack" spellid="385" name="Legion March" words="drai kal oss ash" level="380" mana="375" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/legion_march.lua">
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="attack" spellid="386" name="Throne of Bones" words="drai zar oss tyr" level="700" mana="1494" premium="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/throne_of_bones.lua">
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="support" spellid="387" name="Marrow Ward" words="tor kin oss" level="130" mana="300" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/marrow_ward.lua">
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="support" spellid="388" name="Calcify" words="vyr kal oss" level="220" mana="160" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/calcify.lua">
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="support" spellid="389" name="Bone Cage" words="hesh oss shak" level="320" mana="150" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/bone_cage.lua">
+		<vocation name="Bone Lord" />
+	</instant>
+	<instant group="healing" spellid="390" name="Bone Mending" words="saen oss kal" level="150" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="15000" groupcooldown="1000" needlearn="0" script="chaos/bonelord/bone_mending.lua">
+		<vocation name="Bone Lord" />
+	</instant>
 	<!-- END new spells Necromancer line -->
 	<!-- BEGIN new spells Monk line (lot 6: Monk 391-399, Shadowfist 400-408, Iron Sage 409-417) -->
 	<!-- END new spells Monk line -->

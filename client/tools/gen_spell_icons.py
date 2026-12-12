@@ -474,7 +474,17 @@ ICONS = [  # (spell name, theme, glyph)
     # the Beastmaster's wolf spells (O332, cells 370-371; they took the free spell ids 35 and 39)
     ('Pack Howl', 'frost', 'howl'), ('Rending Pounce', 'blood', 'pounce'),
     # Raise Bone Archer back (O350, cell 372; spell id 40): the flat bone arrows of its old cell 299, which Splinter Volley kept
-    ('Raise Bone Archer', 'bone', 'arrows')]
+    ('Raise Bone Archer', 'bone', 'arrows'),
+    # Necromancer line (O982): the new spells of the Necromancer, the Lich and the Bone Lord (ids 364-390)
+    ('Grave Hand', 'necrotic', 'palm'), ('Bone Chain', 'bone', 'chain'), ('Plague Pit', 'poison', 'dots'),
+    ('Soul Lance', 'shadow', 'missile'), ('Requiem of the Hollow', 'shadow', 'gravenova'), ('Graveyard Chill', 'frost', 'smoke'),
+    ('Dark Pact', 'blood', 'drop'), ('Enfeeble', 'shadow', 'chain'), ('Corpse Feast', 'necrotic', 'drop'),
+    ('Frost Wraith Bolt', 'frost', 'ghost'), ('Soul Tether', 'necrotic', 'nodes'), ('Withering Field', 'poison', 'leaf'),
+    ('Phylactery Burst', 'necrotic', 'crystal'), ('Eternal Winter of the Grave', 'frost', 'gravenova'),
+    ('Necrotic Presence', 'shadow', 'rift'), ('Soul Harvest', 'necrotic', 'swirl'), ('Curse of Frailty', 'shadow', 'skull'),
+    ('Grave Restoration', 'frost', 'cross'), ('Skeletal Volley', 'bone', 'shrapnel'), ('Ossuary Wall', 'bone', 'thorns'),
+    ('Marrow Quake', 'bone', 'mountain'), ('Legion March', 'necrotic', 'banner'), ('Throne of Bones', 'bone', 'gate'),
+    ('Marrow Ward', 'bone', 'shield'), ('Calcify', 'bone', 'golem'), ('Bone Cage', 'bone', 'ribs'), ('Bone Mending', 'bone', 'ring')]
 
 def render(theme, glyph):
     c = COL[theme]

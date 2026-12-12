@@ -333,7 +333,7 @@ lich,arOpenHand,500,model,1.000,1.000,1.000,1.000,data/scripts/chaos/archetypes_
 lich,arOpenHand,1000,model,1.000,1.000,1.000,1.000,data/scripts/chaos/archetypes_config.lua
 lich,arSanguine,500,model,1.000,1.000,0.866,0.931,data/scripts/chaos/archetypes_config.lua
 lich,arSanguine,1000,model,1.000,1.000,0.871,0.933,data/scripts/chaos/archetypes_config.lua
-lich,arThornbound,500,model,0.927,0.950,1.000,0.938,data/scripts/chaos/archetypes_config.lua
+lich,arThornbound,500,model,0.927,0.949,1.000,0.938,data/scripts/chaos/archetypes_config.lua
 lich,arThornbound,1000,model,0.918,0.938,1.000,0.928,data/scripts/chaos/archetypes_config.lua
 lich,arVigils,500,party,0.900,0.900,1.000,0.900,data/scripts/chaos/vigils_config.lua
 lich,arVigils,1000,party,0.900,0.900,1.000,0.900,data/scripts/chaos/vigils_config.lua

@@ -26,5 +26,18 @@ ChaosSpellbookAreas = {
 	["Snare Trap"] = {shape = "circle", radius = 2},          -- the burst within 2 sqm of the trap
 	["Seeker Mine"] = {shape = "circle", radius = 2},         -- the burst within 2 sqm of the mine
 	["Pack Howl"] = {shape = "circle", radius = 2},           -- every monster within 2 sqm of the target (O332, Chaos.classes.companion.spells.howl)
-	["Rending Pounce"] = {shape = "circle", radius = 1}       -- every monster within 1 sqm of the target (O332, spells.pounce)
+	["Rending Pounce"] = {shape = "circle", radius = 1},      -- every monster within 1 sqm of the target (O332, spells.pounce)
+	-- Necromancer line (O982): the new spells of new_spells_necromancer_config.lua that hit more than their target
+	["Bone Chain"] = {shape = "circle", radius = 3},          -- jumps to 2 more within 3 sqm of the last one hit
+	["Plague Pit"] = {shape = "circle", radius = 1},          -- the 3x3 pit on the target, 4 pulses
+	["Soul Lance"] = {shape = "line", length = 6},            -- 6 tiles in front of you
+	["Requiem of the Hollow"] = {shape = "around", radius = 4}, -- every enemy within 4 sqm of you, 3 phases
+	["Soul Tether"] = {shape = "circle", radius = 3},         -- the target and 2 more within 3 sqm
+	["Withering Field"] = {shape = "circle", radius = 1},     -- the 3x3 field on the target, 4 pulses
+	["Phylactery Burst"] = {shape = "circle", radius = 2},    -- the burst within 2 sqm of the target after 1.5 s
+	["Eternal Winter of the Grave"] = {shape = "around", radius = 4}, -- every enemy within 4 sqm of you, 6 pulses
+	["Ossuary Wall"] = {shape = "line", length = 5},          -- 5 tiles in front of you
+	["Marrow Quake"] = {shape = "around", radius = 2},        -- every enemy within 2 sqm of the golem, or of you without one
+	["Legion March"] = {shape = "line", length = 6},          -- 6 tiles in front of you
+	["Throne of Bones"] = {shape = "around", radius = 3}      -- every enemy within 3 sqm of you, 3 ruptures
 }

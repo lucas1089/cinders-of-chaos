@@ -393,7 +393,7 @@
 		"siege.on": true,
 		"siege.when": "Saturday 20:00",
 		"siege.whenPt": "sábado às 20:00",
-		"spell.count": 172,
+		"spell.count": 199,
 		"store.categories": 38,
 		"store.cosmetic": 653,
 		"store.offers": 785,
@@ -1349,34 +1349,61 @@
 								["Bone Spear", "kah oss lanc", "8", "20", "2 s", "whole line"],
 								["Raise Bone Warrior", "vael oss brak", "8", "30", "4 s", "whole line"],
 								["Raise Bone Archer", "vael oss vex", "12", "35", "4 s", "whole line"],
+								["Grave Hand", "kah kadh grund", "12", "20", "4 s", "whole line"],
 								["Raise Bone Mage", "vael oss mynd", "16", "40", "4 s", "whole line"],
 								["Raise Dead", "vael oss", "20", "35", "2 s", "whole line"],
+								["Corpse Feast", "saen kadh", "20", "40", "15 s", "whole line"],
 								["Hunter's Instinct", "ash senn", "25", "25", "10 s", "whole line"],
 								["Flickerdash", "ash flik", "30", "50", "6 s", "whole line"],
 								["Vigil of Clarity", "vigh lum", "35", "0", "2 s", "whole line"],
+								["Bone Chain", "kah oss zarn", "35", "60", "7 s", "whole line"],
 								["Vigil of Haste", "vigh ruan", "40", "0", "2 s", "whole line"],
 								["Withering Curse", "kah nyx maled", "40", "70", "7 s", "whole line"],
+								["Dark Pact", "vyr cruor nyx", "45", "40", "45 s", "whole line"],
 								["Grave Nova", "drai nyx oss", "50", "80", "6 s", "Necromancer"],
 								["Vigil of Wrath", "vigh vyr", "60", "0", "2 s", "whole line"],
 								["Bone Shrapnel", "drai oss krak", "60", "60", "4 s", "Necromancer"],
 								["Banner Call", "tor vas vant", "60", "150", "35 s", "whole line"],
 								["Vigil of Iron", "vigh tor", "60", "0", "2 s", "whole line"],
+								["Enfeeble", "hesh tin gro", "60", "70", "20 s", "whole line"],
 								["Marrow Bolt", "kah oss sag", "70", "135", "7 s", "whole line"],
+								["Plague Pit", "drai putr mur", "75", "80", "9 s", "whole line"],
 								["Soulward", "tor anh", "80", "90", "40 s", "whole line"],
 								["Wraithwind", "drai nyx vael", "90", "180", "8 s", "whole line"],
+								["Graveyard Chill", "vyr kin nyx", "90", "200", "1 min", "whole line"],
 								["Soul Rot", "kah nyx putr", "100", "130", "11 s", "Lich"],
 								["Bone Golem", "vael gal oss", "100", "300", "30 s", "Bone Lord"],
 								["Gravewail", "drai oss ul", "110", "200", "8 s", "whole line"],
+								["Frost Wraith Bolt", "kah wrai hyr", "110", "135", "4 s", "Lich"],
+								["Skeletal Volley", "kah oss volv", "110", "20", "4 s", "Bone Lord"],
 								["Banner of Bones", "tor vas oss", "120", "180", "30 s", "Bone Lord"],
 								["Life Siphon", "kah sang nyx", "130", "155", "6 s", "Lich"],
+								["Necrotic Presence", "vyr kin putr", "130", "300", "1 min", "Lich"],
+								["Marrow Ward", "tor kin oss", "130", "300", "1 min", "Bone Lord"],
 								["Blightbrand", "kah putr brak", "135", "310", "12 s", "whole line"],
 								["Bone Offering", "drai sang oss", "150", "150", "10 s", "Bone Lord"],
+								["Soul Lance", "kah anh lanc", "150", "270", "11 s", "whole line"],
+								["Grave Restoration", "saen krypt hyr", "150", "120", "15 s", "Lich"],
+								["Bone Mending", "saen oss kal", "150", "120", "15 s", "Bone Lord"],
 								["Corpse Explosion", "drai kadh krak", "160", "240", "4 s", "Lich"],
 								["Soulrend Beam", "kah nyx lanc", "170", "270", "9 s", "whole line"],
+								["Soul Tether", "kah anh thral", "170", "105", "7 s", "Lich"],
+								["Ossuary Wall", "drai oss mur", "170", "330", "7 s", "Bone Lord"],
 								["Crypt Collapse", "drai gal oss", "210", "415", "13 s", "Necromancer, Bone Lord"],
+								["Soul Harvest", "vyr anh kal", "220", "160", "45 s", "Lich"],
+								["Calcify", "vyr kal oss", "220", "160", "45 s", "Bone Lord"],
 								["Ossuary Surge", "drai oss vael", "250", "365", "11 s", "Bone Lord"],
+								["Withering Field", "drai putr grund", "260", "180", "9 s", "Lich"],
+								["Marrow Quake", "drai oss grund", "260", "150", "9 s", "Bone Lord"],
 								["Splinter Volley", "vael oss sag", "270", "400", "13 s", "whole line"],
+								["Curse of Frailty", "hesh vas maled gro", "320", "150", "20 s", "Lich"],
+								["Bone Cage", "hesh oss shak", "320", "150", "20 s", "Bone Lord"],
+								["Phylactery Burst", "drai anh orr", "380", "310", "11 s", "Lich"],
+								["Legion March", "drai kal oss ash", "380", "375", "11 s", "Bone Lord"],
+								["Requiem of the Hollow", "drai zar nyx anh", "450", "1245", "45 s", "whole line"],
 								["Soulflay Wave", "drai oss flay vael", "500", "498", "13 s", "whole line"],
+								["Eternal Winter of the Grave", "drai zar hyr krypt", "700", "1494", "45 s", "Lich"],
+								["Throne of Bones", "drai zar oss tyr", "700", "1494", "45 s", "Bone Lord"],
 								["Dirge of the Legion", "tor oss vael kyng", "800", "300", "90 s", "whole line"],
 								["Funeral of Kings", "drai oss mor kyng", "1200", "1200", "50 s", "whole line"]
 							],
@@ -1385,34 +1412,61 @@
 								"spell:181",
 								"spell:192",
 								"spell:40",
+								"spell:364",
 								"spell:176",
 								"spell:180",
+								"spell:372",
 								"spell:235",
 								"spell:232",
 								"spell:162",
+								"spell:365",
 								"spell:161",
 								"spell:182",
+								"spell:370",
 								"spell:42",
 								"spell:179",
 								"spell:197",
 								"spell:233",
 								"spell:255",
+								"spell:371",
 								"spell:106",
+								"spell:366",
 								"spell:234",
 								"spell:107",
+								"spell:369",
 								"spell:183",
 								"spell:186",
 								"spell:112",
+								"spell:373",
+								"spell:382",
 								"spell:187",
 								"spell:184",
+								"spell:378",
+								"spell:387",
 								"spell:113",
 								"spell:188",
+								"spell:367",
+								"spell:381",
+								"spell:390",
 								"spell:185",
 								"spell:118",
+								"spell:374",
+								"spell:383",
 								"spell:119",
+								"spell:379",
+								"spell:388",
 								"spell:120",
+								"spell:375",
+								"spell:384",
 								"spell:193",
+								"spell:380",
+								"spell:389",
+								"spell:376",
+								"spell:385",
+								"spell:368",
 								"spell:158",
+								"spell:377",
+								"spell:386",
 								"spell:159",
 								"spell:160"
 							]
@@ -1901,6 +1955,34 @@
 					"icon": "wiki/i/sp-215.png"
 				},
 				{
+					"id": "spell:364",
+					"name": "Grave Hand",
+					"sub": "\"kah kadh grund\", level 12, 20 mana, cooldown 4 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A grave hand rises under the target a moment later, deals death damage and holds it for 1 s. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Necromancer's A1); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key grave_hand), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah kadh grund"],
+								["Level", "12"],
+								["Mana", "20"],
+								["Cooldown", "4 s"],
+								["Kind", "Attack"],
+								["Classes", "Necromancer, Lich, Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-necrotic-palm.png"
+				},
+				{
 					"id": "spell:64",
 					"name": "Sundering Palm",
 					"sub": "\"kah gal dhun\", level 14, 30 mana, cooldown 11 s",
@@ -2258,6 +2340,34 @@
 					"icon": "wiki/i/sp-222.png"
 				},
 				{
+					"id": "spell:372",
+					"name": "Corpse Feast",
+					"sub": "\"saen kadh\", level 20, 40 mana, cooldown 15 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Consumes a corpse within 3 squares to heal 12% of your health, or 6% with no corpse. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Necromancer's heal); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key corpse_feast), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "saen kadh"],
+								["Level", "20"],
+								["Mana", "40"],
+								["Cooldown", "15 s"],
+								["Kind", "Healing"],
+								["Classes", "Necromancer, Lich, Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-necrotic-drop.png"
+				},
+				{
 					"id": "spell:98",
 					"name": "Shadow Mend",
 					"sub": "\"saen umh\", level 25, 25 mana, cooldown 1.5 s",
@@ -2407,6 +2517,34 @@
 					"icon": "wiki/i/sp-288.png"
 				},
 				{
+					"id": "spell:365",
+					"name": "Bone Chain",
+					"sub": "\"kah oss zarn\", level 35, 60 mana, cooldown 7 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A spinning bone jumps through up to 3 enemies, dealing physical damage to each. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Necromancer's A2); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key bone_chain), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah oss zarn"],
+								["Level", "35"],
+								["Mana", "60"],
+								["Cooldown", "7 s"],
+								["Kind", "Attack"],
+								["Classes", "Necromancer, Lich, Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-bone-chain.png"
+				},
+				{
 					"id": "spell:66",
 					"name": "Kindled Breath",
 					"sub": "\"saen qhal\", level 40, 60 mana, cooldown 8 s",
@@ -2548,6 +2686,34 @@
 						}
 					],
 					"icon": "wiki/i/sp-238.png"
+				},
+				{
+					"id": "spell:370",
+					"name": "Dark Pact",
+					"sub": "\"vyr cruor nyx\", level 45, 40 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Pay 10% of your health: your spells deal 10% more damage for 15 s. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Necromancer's buff); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key dark_pact), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "vyr cruor nyx"],
+								["Level", "45"],
+								["Mana", "40"],
+								["Cooldown", "45 s"],
+								["Kind", "Support"],
+								["Classes", "Necromancer, Lich, Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-blood-drop.png"
 				},
 				{
 					"id": "spell:42",
@@ -3002,6 +3168,34 @@
 					"icon": "wiki/i/sp-286.png"
 				},
 				{
+					"id": "spell:371",
+					"name": "Enfeeble",
+					"sub": "\"hesh tin gro\", level 60, 70 mana, cooldown 20 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Weakens one enemy: it deals 15% less damage for 10 s. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Necromancer's debuff); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key enfeeble), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "hesh tin gro"],
+								["Level", "60"],
+								["Mana", "70"],
+								["Cooldown", "20 s"],
+								["Kind", "Support"],
+								["Classes", "Necromancer, Lich, Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-chain.png"
+				},
+				{
 					"id": "spell:82",
 					"name": "Hollow Knuckle",
 					"sub": "\"kah hol dhun\", level 70, 45 mana, cooldown 6 s",
@@ -3108,6 +3302,34 @@
 						}
 					],
 					"icon": "wiki/i/sp-228.png"
+				},
+				{
+					"id": "spell:366",
+					"name": "Plague Pit",
+					"sub": "\"drai putr mur\", level 75, 80 mana, cooldown 9 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Opens a plague pit under the target that pulses death damage in radius 1 for 4 s. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Necromancer's A3); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key plague_pit), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai putr mur"],
+								["Level", "75"],
+								["Mana", "80"],
+								["Cooldown", "9 s"],
+								["Kind", "Attack"],
+								["Classes", "Necromancer, Lich, Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-poison-dots.png"
 				},
 				{
 					"id": "spell:121",
@@ -3279,6 +3501,34 @@
 						}
 					],
 					"icon": "wiki/i/sp-345.png"
+				},
+				{
+					"id": "spell:369",
+					"name": "Graveyard Chill",
+					"sub": "\"vyr kin nyx\", level 90, 200 mana, cooldown 1 min",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Aura for 60 s: your minions deal 6% more damage and your party within 4 squares deals 3% more death damage. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Necromancer's aura); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key graveyard_chill), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "vyr kin nyx"],
+								["Level", "90"],
+								["Mana", "200"],
+								["Cooldown", "1 min"],
+								["Kind", "Support"],
+								["Classes", "Necromancer, Lich, Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-frost-smoke.png"
 				},
 				{
 					"id": "spell:45",
@@ -3755,6 +4005,62 @@
 					"icon": "wiki/i/sp-249.png"
 				},
 				{
+					"id": "spell:373",
+					"name": "Frost Wraith Bolt",
+					"sub": "\"kah wrai hyr\", level 110, 135 mana, cooldown 4 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A frost wraith flies at the target, deals ice damage and slows it. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Lich's A1); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key frost_wraith_bolt), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah wrai hyr"],
+								["Level", "110"],
+								["Mana", "135"],
+								["Cooldown", "4 s"],
+								["Kind", "Attack"],
+								["Classes", "Lich"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-frost-ghost.png"
+				},
+				{
+					"id": "spell:382",
+					"name": "Skeletal Volley",
+					"sub": "\"kah oss volv\", level 110, 20 mana, cooldown 4 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Each of your skeletons throws a bone at the target for physical damage. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Bone Lord's A1); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key skeletal_volley), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah oss volv"],
+								["Level", "110"],
+								["Mana", "20"],
+								["Cooldown", "4 s"],
+								["Kind", "Attack"],
+								["Classes", "Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-bone-shrapnel.png"
+				},
+				{
 					"id": "spell:71",
 					"name": "Iron Palm",
 					"sub": "\"kah brak dhun\", level 120, 120 mana, cooldown 12 s",
@@ -4173,6 +4479,62 @@
 						}
 					],
 					"icon": "wiki/i/sp-254.png"
+				},
+				{
+					"id": "spell:378",
+					"name": "Necrotic Presence",
+					"sub": "\"vyr kin putr\", level 130, 300 mana, cooldown 1 min",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Aura for 60 s: your party within 4 squares deals 5% more damage over time. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Lich's aura); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key necrotic_presence), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "vyr kin putr"],
+								["Level", "130"],
+								["Mana", "300"],
+								["Cooldown", "1 min"],
+								["Kind", "Support"],
+								["Classes", "Lich"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-rift.png"
+				},
+				{
+					"id": "spell:387",
+					"name": "Marrow Ward",
+					"sub": "\"tor kin oss\", level 130, 300 mana, cooldown 1 min",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Aura for 60 s: your party within 4 squares takes 4% less physical damage. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Bone Lord's aura); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key marrow_ward), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "tor kin oss"],
+								["Level", "130"],
+								["Mana", "300"],
+								["Cooldown", "1 min"],
+								["Kind", "Support"],
+								["Classes", "Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-bone-shield.png"
 				},
 				{
 					"id": "spell:113",
@@ -4613,6 +4975,90 @@
 					"icon": "wiki/i/sp-277.png"
 				},
 				{
+					"id": "spell:367",
+					"name": "Soul Lance",
+					"sub": "\"kah anh lanc\", level 150, 270 mana, cooldown 11 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A beam of screaming souls deals death damage along a line of 6 squares. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Necromancer's A4); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key soul_lance), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah anh lanc"],
+								["Level", "150"],
+								["Mana", "270"],
+								["Cooldown", "11 s"],
+								["Kind", "Attack"],
+								["Classes", "Necromancer, Lich, Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-missile.png"
+				},
+				{
+					"id": "spell:381",
+					"name": "Grave Restoration",
+					"sub": "\"saen krypt hyr\", level 150, 120 mana, cooldown 15 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Heals you for 12% of your health and your shade for 20% of its health. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Lich's heal); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key grave_restoration), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "saen krypt hyr"],
+								["Level", "150"],
+								["Mana", "120"],
+								["Cooldown", "15 s"],
+								["Kind", "Healing"],
+								["Classes", "Lich"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-frost-cross.png"
+				},
+				{
+					"id": "spell:390",
+					"name": "Bone Mending",
+					"sub": "\"saen oss kal\", level 150, 120 mana, cooldown 15 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Heals you for 8% of your health and each of your minions for 20% of its health. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Bone Lord's heal); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key bone_mending), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "saen oss kal"],
+								["Level", "150"],
+								["Mana", "120"],
+								["Cooldown", "15 s"],
+								["Kind", "Healing"],
+								["Classes", "Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-bone-ring.png"
+				},
+				{
 					"id": "spell:19",
 					"name": "Sunspear",
 					"sub": "\"kah aur lanc\", level 160, 115 mana, cooldown 10 s",
@@ -4805,6 +5251,62 @@
 						}
 					],
 					"icon": "wiki/i/sp-225.png"
+				},
+				{
+					"id": "spell:374",
+					"name": "Soul Tether",
+					"sub": "\"kah anh thral\", level 170, 105 mana, cooldown 7 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Binds the target and 2 neighbours with a soul thread, splitting death damage among them over 3 s. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Lich's A2); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key soul_tether), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "kah anh thral"],
+								["Level", "170"],
+								["Mana", "105"],
+								["Cooldown", "7 s"],
+								["Kind", "Attack"],
+								["Classes", "Lich"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-necrotic-nodes.png"
+				},
+				{
+					"id": "spell:383",
+					"name": "Ossuary Wall",
+					"sub": "\"drai oss mur\", level 170, 330 mana, cooldown 7 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A line of bone spikes 5 squares wide bursts from the ground in front of you for physical damage. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Bone Lord's A2); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key ossuary_wall), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai oss mur"],
+								["Level", "170"],
+								["Mana", "330"],
+								["Cooldown", "7 s"],
+								["Kind", "Attack"],
+								["Classes", "Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-bone-thorns.png"
 				},
 				{
 					"id": "spell:212",
@@ -5304,6 +5806,62 @@
 					"icon": "wiki/i/sp-206.png"
 				},
 				{
+					"id": "spell:379",
+					"name": "Soul Harvest",
+					"sub": "\"vyr anh kal\", level 220, 160 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"For 15 s every kill gives 2% more spell damage, up to 10 stacks. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Lich's buff); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key soul_harvest), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "vyr anh kal"],
+								["Level", "220"],
+								["Mana", "160"],
+								["Cooldown", "45 s"],
+								["Kind", "Support"],
+								["Classes", "Lich"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-necrotic-swirl.png"
+				},
+				{
+					"id": "spell:388",
+					"name": "Calcify",
+					"sub": "\"vyr kal oss\", level 220, 160 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"For 15 s your minions have 25% more health and take 15% less damage. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Bone Lord's buff); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key calcify), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "vyr kal oss"],
+								["Level", "220"],
+								["Mana", "160"],
+								["Cooldown", "45 s"],
+								["Kind", "Support"],
+								["Classes", "Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-bone-golem.png"
+				},
+				{
 					"id": "spell:43",
 					"name": "Dreamrot",
 					"sub": "\"kah mynd putr\", level 230, 470 mana, cooldown 13 s",
@@ -5584,6 +6142,62 @@
 					"icon": "wiki/i/sp-226.png"
 				},
 				{
+					"id": "spell:375",
+					"name": "Withering Field",
+					"sub": "\"drai putr grund\", level 260, 180 mana, cooldown 9 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A withering field of 3x3 squares deals death damage for 4 s; damage over time spreads to a neighbour when its target dies. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Lich's A3); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key withering_field), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai putr grund"],
+								["Level", "260"],
+								["Mana", "180"],
+								["Cooldown", "9 s"],
+								["Kind", "Attack"],
+								["Classes", "Lich"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-poison-leaf.png"
+				},
+				{
+					"id": "spell:384",
+					"name": "Marrow Quake",
+					"sub": "\"drai oss grund\", level 260, 150 mana, cooldown 9 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"The ground cracks in radius 2 around your golem, or around you with no golem, for physical damage. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Bone Lord's A3); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key marrow_quake), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai oss grund"],
+								["Level", "260"],
+								["Mana", "150"],
+								["Cooldown", "9 s"],
+								["Kind", "Attack"],
+								["Classes", "Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-bone-mountain.png"
+				},
+				{
 					"id": "spell:164",
 					"name": "Shuriken Tempest",
 					"sub": "\"kah sai vas hyr\", level 270, 360 mana, cooldown 13 s",
@@ -5752,6 +6366,62 @@
 					"icon": "wiki/i/sp-306.png"
 				},
 				{
+					"id": "spell:380",
+					"name": "Curse of Frailty",
+					"sub": "\"hesh vas maled gro\", level 320, 150 mana, cooldown 20 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Curses enemies in radius 2: they deal 10% less damage and move 20% slower for 8 s. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Lich's debuff); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key curse_of_frailty), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "hesh vas maled gro"],
+								["Level", "320"],
+								["Mana", "150"],
+								["Cooldown", "20 s"],
+								["Kind", "Support"],
+								["Classes", "Lich"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-skull.png"
+				},
+				{
+					"id": "spell:389",
+					"name": "Bone Cage",
+					"sub": "\"hesh oss shak\", level 320, 150 mana, cooldown 20 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"A rib cage holds one enemy for 2 s (a boss is slowed by 20% instead). Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Bone Lord's debuff); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key bone_cage), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "hesh oss shak"],
+								["Level", "320"],
+								["Mana", "150"],
+								["Cooldown", "20 s"],
+								["Kind", "Support"],
+								["Classes", "Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-bone-ribs.png"
+				},
+				{
 					"id": "spell:29",
 					"name": "Bastion Cry",
 					"sub": "\"vok gal rhov kor\", level 340, 80 mana, cooldown 13 s",
@@ -5836,6 +6506,62 @@
 					"icon": "wiki/i/sp-304.png"
 				},
 				{
+					"id": "spell:376",
+					"name": "Phylactery Burst",
+					"sub": "\"drai anh orr\", level 380, 310 mana, cooldown 11 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Marks the target for 1.5 s, then it bursts for death damage in radius 2. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Lich's A4); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key phylactery_burst), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai anh orr"],
+								["Level", "380"],
+								["Mana", "310"],
+								["Cooldown", "11 s"],
+								["Kind", "Attack"],
+								["Classes", "Lich"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-necrotic-crystal.png"
+				},
+				{
+					"id": "spell:385",
+					"name": "Legion March",
+					"sub": "\"drai kal oss ash\", level 380, 375 mana, cooldown 11 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Your skeletons march a line of 6 squares to the target, dealing death damage on the way. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Bone Lord's A4); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key legion_march), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai kal oss ash"],
+								["Level", "380"],
+								["Mana", "375"],
+								["Cooldown", "11 s"],
+								["Kind", "Attack"],
+								["Classes", "Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-necrotic-banner.png"
+				},
+				{
 					"id": "spell:144",
 					"name": "Twin Verdict",
 					"sub": "\"kah gal sol judh vael\", level 400, 540 mana, cooldown 13 s",
@@ -5890,6 +6616,34 @@
 						}
 					],
 					"icon": "wiki/i/sp-305.png"
+				},
+				{
+					"id": "spell:368",
+					"name": "Requiem of the Hollow",
+					"sub": "\"drai zar nyx anh\", level 450, 1245 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Ultimate: three waves of death damage in radius 4, 8% stronger for each corpse nearby (up to 5). Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Necromancer's A5); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key requiem_hollow), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai zar nyx anh"],
+								["Level", "450"],
+								["Mana", "1245"],
+								["Cooldown", "45 s"],
+								["Kind", "Attack"],
+								["Classes", "Necromancer, Lich, Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-shadow-gravenova.png"
 				},
 				{
 					"id": "spell:142",
@@ -6086,6 +6840,62 @@
 						}
 					],
 					"icon": "wiki/i/sp-355.png"
+				},
+				{
+					"id": "spell:377",
+					"name": "Eternal Winter of the Grave",
+					"sub": "\"drai zar hyr krypt\", level 700, 1494 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Ultimate: a storm of ice and death strikes in radius 4 six times over 3 s. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Lich's A5); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key eternal_winter), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai zar hyr krypt"],
+								["Level", "700"],
+								["Mana", "1494"],
+								["Cooldown", "45 s"],
+								["Kind", "Attack"],
+								["Classes", "Lich"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-frost-gravenova.png"
+				},
+				{
+					"id": "spell:386",
+					"name": "Throne of Bones",
+					"sub": "\"drai zar oss tyr\", level 700, 1494 mana, cooldown 45 s",
+					"color": "#9fdc7f",
+					"sections": [
+						{
+							"h": "Effect",
+							"p": [
+								"Ultimate: a throne of bones rises and a ring of spikes in radius 3 erupts three times. Developer note: O982 lot 5, docs/NOVAS_MAGIAS.md 8 (the Bone Lord's A5); numbers in data/scripts/chaos/new_spells_necromancer_config.lua (key throne_of_bones), the cast in data/spells/chaos/_necro_new.lua."
+							]
+						},
+						{
+							"h": "Spell",
+							"cols": ["", ""],
+							"w": [35, 65],
+							"rows": [
+								["Words", "drai zar oss tyr"],
+								["Level", "700"],
+								["Mana", "1494"],
+								["Cooldown", "45 s"],
+								["Kind", "Attack"],
+								["Classes", "Bone Lord"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-bone-gate.png"
 				},
 				{
 					"id": "spell:143",
@@ -10551,9 +11361,9 @@
 								["300", "x1.06"],
 								["500", "x0.98"],
 								["700", "x0.97"],
-								["1000", "x0.69"],
-								["1500", "x0.71"],
-								["2000", "x0.65"]
+								["1000", "x0.71"],
+								["1500", "x0.72"],
+								["2000", "x0.67"]
 							]
 						}
 					],
