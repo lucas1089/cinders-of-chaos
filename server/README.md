@@ -46169,6 +46169,39 @@ casting attack spells in the temple, read as the last server line. `wear_weapon`
 server's answers of the 1.5 s after each drag (`wear_answers`, `WEAR_NOISE`); the next run names the real refusal. Tests: `tools/testers_test.py`
 (the shield rules and a shield bot in `keep_alive`), `tools/tester_checks_test.py` (the drag's answer), `tools/survival_model_test.py`
 (the Mystic's pool with and without the shield).
+O983 b (eighth live run 2026-12-12, artifact of the run: 14 deaths of the level 1000 Mystic in 30 min, 3 in checks). Five findings.
+(1) The shield was cast: "mana potion at 67-74 %" only a shield bot drinks, "flee (mana)" lines, mana falling 72 % to 2 % in 13 s under
+hits, and the tagged "not possible (after spell tor ael)" was the third refused weapon drag that fell in the 1.5 s after a cast. The cast had
+no log line, only a tally, so it read as never cast. Now every cast is an activity line ("mana shield: cast tor ael at N % mana"), the
+server's words as the bot's own speech confirm it (the engine says a spell's words only when the cast went through; `TC.SHIELD_HEARD` 2 s),
+a cast with no words is "not confirmed" with the refusal heard, the report has a section "Mana shield (O983)" and the console a line per bot.
+The real gap: a check holds the bot (`stay`) with the old last-resort flee only, so the check deaths came with the shield drained.
+`TC.stay_flee_due` adds the mana flee of a shield bot there too, and a held bot's old `back_at` no longer blocks the next flee.
+(2) "Sorry, not possible." on weapons 27479, 27476, 48427, three drags each: no level, class, two-hand or capacity rule (each has its own
+text), the engine's `playerMoveItem` found no item at the container and slot named. The bot dragged from container 0 while its backpack was
+open under another id, or a backpack of the same type was container 0 (helper v62-v68 compared the item type, not the container), and its
+"open" use on a backpack open elsewhere closed it (the engine toggles a container on use). Helper v70 `found` says `bagCid`, the id the
+engine finds the backpack open under (`player:getContainerId`, -1 nowhere); the bot drags from 0x40 + that id, reads the weapon's slot again
+before each drag (make_room may move it), opens the backpack only when it is open nowhere, and `open_bag_packets` closes every container id
+0-15 before the use. The note names only sentences the server said (creature and NPC names that came into view were taken for answers) and
+the facts of each refused drag: where the backpack was open and what lay in the slot.
+(3) "no Armor in the Gambler's stock" at levels 1000, 994 and 984: one stock seen three times (`gamble_config.lua` keeps a stock for its 4 h
+window by the level and class of its first look), and the Mystic may wear four armour bases at 984 (movements.xml), so the slot is not empty
+by rule: 14 draws with armour at 2 of 15 weights miss it 13.5 % of the time. No server change.
+(4) The Elite Ice Dragon hit of 27,464 (11,208 landed on 8,591 health, 130 %) was a hole in the hit cap: with the mana shield up the pool
+counts the maximum mana, and with the mana drained the whole hit went to the health under a ceiling of 60 % of health + mana. The health event
+now also holds the health part at most share x maxHealth (`hitcap_core.lua` `H.cutHealth`, used by `rift.lua` capHit for every source: the
+rift guardian, the Nemesis, the hunt and Wandering Paths caps). The mana still pays its part of a hit. The helper's landed hit reads the same
+rule (v70). `onehit_model.py` already counted the health alone.
+(5) "Vexokh, Bane of Tester Aaa" and later "Twice-Slayer": a Nemesis born of the bot's death to the Elite Ice Dragon in a check, then called
+by the bot's kills in two later checks and killing it twice. The comment of O650 said a bot cannot earn one; the code did not hold it.
+`nemesis.lua` now makes no birth on a tester's death and no call on a tester's kill; a bot's Nemesis is born and called only by
+`!tester nemesis born` / `appear` of `nemesis_walk`, which closes it at the end. A person's Nemesis is unchanged.
+Tests: `tools/testers_test.py` (the cast line, the confirmation by the own speech, not confirmed, the report section, `stay_flee_due`, a held
+bot's flee on mana, `open_bag_packets`), `tools/tester_checks_test.py` (the drag from the container the backpack is open under, opened once
+when open nowhere, the slot read again, the note without names and with the facts), `tests/hitcap_test.lua` (`H.cutHealth`, the live case),
+`tests/rift_hitcap_test.lua` (a drained shield: the health takes 60 % of the health), `tests/nemesis_test.lua` (a bot's death and kill),
+`tests/tester_helper_test.lua` (`bagCid`, the landed hit with the shield up, version 70).
 Helper `!tester paths [state | path | mon | camp | expire offer | expire path | hold | release]` (v60, v61, v63, v64, v65, v66; the last five only in closed test mode).
 Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, the walk back to the Pathwarden after the path, a blocked walk names `paths path`, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area); the reach on foot: `tools/audit_path_hunts_test.py` (a sealed camp, a hole to the floor below, Slagmourn Foundry).
 The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.

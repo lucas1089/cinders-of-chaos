@@ -1071,6 +1071,12 @@ do
 	local bot1 = bot("Tester Aaa", 301)
 	local human = player("Ana", 302, {level = 200})
 	local rows0 = #rows
+	-- O983 (live run 8): a bot's death never makes one, at a chance of 100 percent too
+	local rowsD = #rows
+	local killerD = monster("Ghoul")
+	eq(NE.onVictimDeath(bot1, killerD, killerD), "tester", "a bot's death: no birth")
+	R.ChaosNemesisDeath.onDeath(bot1, nil, killerD, killerD)
+	ok(#rows == rowsD and NE.records[301] == nil, "a bot's death: no row, no record")
 	local rec1, why1 = NE.testerBorn(human)
 	ok(rec1 == nil and why1 == "not a tester" and #rows == rows0 and NE.records[302] == nil, "birth: never for a player")
 	local rec2, why2 = NE.testerBorn(bot1)
@@ -1103,6 +1109,10 @@ do
 	ok(pb.has and pb.nemesis.monster == "Ghoul" and pb.nemesis.level == rec.level and #pb.nemesis.traits == 1 and pb.sight == nil, "probe: the record")
 	local again, whyA = NE.testerBorn(bot1)
 	ok(again == nil and whyA == "the bot has a Nemesis already", "birth: one at a time")
+	-- O983: the bot's kills never call it (only `!tester nemesis appear` does)
+	queue = {}
+	eq(NE.onVictimKill(bot1, monster("Ghoul")), false, "a bot's kill: no call")
+	ok(#queue == 0 and not NE.pending[301], "a bot's kill: nothing scheduled")
 	-- the cooldown of a nemesis that ended does not hold a bot back
 	cfgLive.birth.chance = 100
 	-- the appearance: the warning, the arrival after the delay

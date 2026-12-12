@@ -10639,13 +10639,111 @@ class Live662(unittest.TestCase):
 
         io = Pauses(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock(), refuse_wear=True)
         r = run(TX.gear_up(io, 'Tester Aaa', 'Warrior', 800))
-        self.assertIn('not worn after 3 tries (You cannot dress this object there.)', r.detail)
+        self.assertIn('not worn after 3 tries (You cannot dress this object there.;', r.detail)
         self.assertNotIn('protection zone', r.detail)
         self.assertEqual((io.paused[0], io.paused[-1], io.bot.rotation_paused), (True, False, False), 'paused for the drags, then as it was')
         self.assertEqual(TX.wear_answers(Bot(), None), [])
         b = Bot()
         b.hear('Sorry, not possible.')
         self.assertEqual(TX.wear_answers(b, 1), ['Sorry, not possible.'])
+
+    def test_the_drag_names_the_container_the_backpack_is_open_under(self):
+        """O983 (live run 8): three weapons answered "Sorry, not possible." three times each. The bot dragged from container 0 while its
+        backpack was open under another id, and its "open" on a backpack open elsewhere closed it (the engine toggles a container on use).
+        With helper v70 `bagCid` the bot drags from that id and does not open the backpack again"""
+        class Cid(WeaponIO):
+            def __init__(self, cid, **kw):
+                WeaponIO.__init__(self, **kw)
+                self.cid = cid
+                self.containers = []
+
+            def found(self):
+                out = WeaponIO.found(self)
+                out['bagCid'] = self.cid
+                out['bagOpen'] = self.cid == 0
+                return out
+
+            async def open_bag(self, client_id):
+                self.opened.append(client_id)
+                self.cid = -1 if self.cid >= 0 else 0   # the use toggles: an open backpack closes, a closed one opens as container 0
+
+            async def wear(self, index, client_id, slot, container=0):
+                self.containers.append(container)
+                if container != self.cid:
+                    self.worn_slots.append(slot)
+                    return   # the move names another container: "Sorry, not possible."
+                return await WeaponIO.wear(self, index, client_id, slot)
+
+        io = Cid(2, bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
+        r = run(TX.gear_up(io, 'Tester Aaa', 'Warrior', 800))
+        self.assertEqual(io.opened, [], 'a backpack open under container 2 is not used again (that would close it)')
+        self.assertEqual(io.containers[:1], [2])
+        self.assertIn('wore a weapon', r.detail)
+        # open nowhere: the bot opens it once, as container 0, and drags from 0
+        io = Cid(-1, bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
+        r = run(TX.gear_up(io, 'Tester Aaa', 'Warrior', 800))
+        self.assertEqual((len(io.opened), io.containers[:1]), (1, [0]))
+        self.assertIn('wore a weapon', r.detail)
+        # the move packet carries the id: 0x40 + container
+        self.assertEqual(TX.bag_container({'bagCid': 3}), 3)
+        self.assertEqual(TX.bag_container({'bagOpen': True}), 0)
+        self.assertEqual(TX.bag_container({'bagOpen': False}), -1)
+        self.assertIsNone(TX.bag_container({}))
+
+    def test_the_weapon_note_names_what_the_server_held_and_no_creature_names(self):
+        """O983 (live run 8): the note named "Tester Aaa | Trainers | Roulette" and the temple NPCs (names that came into view) as the server's
+        answer. Only a sentence is an answer now, and the note says where the backpack was open and what lay in the slot dragged from"""
+        class Bot:
+            name = 'Tester Aaa'
+            rotation_paused = False
+
+            def __init__(self):
+                self.recent, self.recent_n = [], 0
+
+            def hear(self, line):
+                self.recent.append(line)
+                self.recent_n += 1
+
+        class Names(WeaponIO):
+            def __init__(self, **kw):
+                WeaponIO.__init__(self, **kw)
+                self.bot = Bot()
+
+            def found(self):
+                out = WeaponIO.found(self)
+                out['bagCid'] = 1
+                return out
+
+            async def wear(self, index, client_id, slot, container=0):
+                for line in ('Sorry, not possible.', 'Tester Aaa', 'Mordecai Ashwager', 'Roulette'):
+                    self.bot.hear(line)
+                self.worn_slots.append(slot)
+
+        io = Names(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
+        r = run(TX.gear_up(io, 'Tester Aaa', 'Warrior', 800))
+        self.assertIn('not worn after 3 tries (Sorry, not possible.; backpack open as container 1, slot', r.detail)
+        for word in ('Mordecai', 'Roulette', '| Tester Aaa'):
+            self.assertNotIn(word, r.detail)
+        self.assertEqual(TX.wear_fact({'hands': {'bag': []}}, {'i': 4}, -1), 'backpack not open, slot 4 held no weapon')
+
+    def test_the_slot_is_read_again_before_each_drag(self):
+        """O983: make_room may move the bag's items; the weapon's slot is read again before each drag, not taken from before it"""
+        class Moves(WeaponIO):
+            def __init__(self, **kw):
+                WeaponIO.__init__(self, **kw)
+                self.dragged = []
+
+            async def wear(self, index, client_id, slot, container=0):
+                self.dragged.append(index)
+                return await WeaponIO.wear(self, index, client_id, slot)
+
+        io = Moves(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
+        io.bag_weapons.append({'i': 3, 'id': 77, 'cid': 77, 'wt': 1, 'il': 90, 'sc': 300})
+        g = {'weapon': '', 'worn': 0, 'pieces': [], 'notes': [], 'cls': 'Warrior'}
+        stale = dict(io.bag_weapons[0], i=9)
+        ok = run(TX.wear_weapon(io, g, stale, io.hand))
+        self.assertTrue(ok, g['notes'])
+        self.assertEqual(io.dragged, [3])
 
     def test_a_weapon_that_does_not_move_in_the_first_hand_goes_to_the_other(self):
         io = WeaponIO(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
