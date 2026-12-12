@@ -248,6 +248,20 @@ try:
     check(read(bad) == UNREADABLE, 'a script with no pool block is left alone')
     ok, err = lua_parses(boss)
     check(ok, 'the patched script parses: ' + err)
+    # O987: the strip reads the world place of the action id, the base list on the old map
+    check(R.STRIP_MARK in text and 'positions("roulette.18562", "strip", {' in text and 'Position(1, 1, 7),' in text,
+          'the boss strip reads the world place roulette.18562, the base list kept as the old value')
+    check(R.STRIP_MARK in read(cry2) and '"roulette.18566"' in read(cry2), 'each script by its own action id')
+    if shutil.which('luajit'):
+        probe = os.path.join(root, 'probe.lua')
+        for preset, want in (('', '1'), ('ChaosPlace = {positions = function(n, f, old) return {n, f} end}', 'roulette.18562 strip')):
+            with open(probe, 'w', encoding='utf-8') as f:
+                f.write('Position = function(x, y, z) return {x = x, y = y, z = z} end\n%s\n' % preset
+                        + read(boss).replace('local config = {', 'config = {', 1)
+                        + '\nlocal r = config.roulettePositions\nprint(r.x and r[1] or (r[1].x or (r[1] .. " " .. r[2])))\n')
+            out = subprocess.run(['luajit', probe], capture_output=True, text=True, cwd=root)
+            check(out.returncode == 0 and out.stdout.strip() == want, 'the patched strip runs (%s): %r %s' % (
+                'a world' if preset else 'no chaos_place.lua', out.stdout.strip(), out.stderr.strip()[:200]))
     before = text
     check(R.main([root]) == 0 and read(boss) == before, 'a second run changes nothing')
     check(R.main([root, '--check']) == 0, '--check is quiet after the run')

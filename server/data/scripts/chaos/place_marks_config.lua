@@ -59,8 +59,9 @@ return {
 		roulette = {18562, 18563, 18564, 18565, 18566},
 		forge = {38820, 38821, 38822, 38823, 38824, 38825, 38826},
 	},
-	-- at most this many marks of one action id (a roulette copied into a second town keeps both)
-	findMax = 4,
+	-- at most this many marks of one action id (a roulette copied into a second town keeps both; the campaign world
+	-- has seven cities, each with its crafting tables, O987)
+	findMax = 8,
 	-- the file the install step writes (relative to the server folder)
 	foundFile = "data/lib/chaos_place_marks_found.lua"
 }

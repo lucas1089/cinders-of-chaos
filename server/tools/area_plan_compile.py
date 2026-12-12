@@ -28,6 +28,7 @@ import map_tile_rules as MR      # the tile rules shared with the whole-map audi
 FLAG_PZ = 1
 KNOWN_FLAGS = 1 | 4 | 8 | 16      # pz, no pvp, no logout, pvp zone (the planner writes pz only)
 ATTR_TILE_FLAGS, ATTR_ITEM, ATTR_ACTION, ATTR_UNIQUE, ATTR_TELE = 3, 9, 4, 5, 8
+ATTR_DEPOT = 10     # a depot locker's depot id (u16; world_campaign.py O987: the depot lockers of a campaign city)
 
 
 class CompileError(Exception):
@@ -191,6 +192,8 @@ def otbm_bytes(name, area_id, origin_desc, tiles, spawn_name, house_name):
             if attrs.get('tele'):
                 x, y, z = attrs['tele']
                 p += bytes([ATTR_TELE]) + struct.pack('<HHB', x, y, z)
+            if attrs.get('depot'):
+                p += bytes([ATTR_DEPOT]) + struct.pack('<H', attrs['depot'])
             node.add(AX.Node(6, p))
     md.add(AX.Node(12))
     md.add(AX.Node(15))
@@ -263,6 +266,9 @@ def read_otbm_full(data):
                         elif a == ATTR_TELE:
                             attrs['tele'] = struct.unpack_from('<HHB', buf, k + 1)
                             k += 6
+                        elif a == ATTR_DEPOT:
+                            attrs['depot'] = struct.unpack_from('<H', buf, k + 1)[0]
+                            k += 3
                         else:
                             problems.append('item %d at %s: unknown attribute %d' % (iid, cur, a))
                             break

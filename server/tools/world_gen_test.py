@@ -33,6 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'map'))
 
+import area_plan_compile as PC  # noqa: E402
 import area_plan_core as C  # noqa: E402
 import otbm  # noqa: E402
 import world_gen as WG  # noqa: E402
@@ -633,6 +634,42 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(len(hg) == 1 and hg[0]['city'] == 'ostenvale' and hg[0]['name'] == 'Guia das Sendas' and
        hg[0]['system'] == 'Sendas Errantes' and tuple(hg[0]['at']) in wc['walk'],
        'the Guia das Sendas NPC spot in Ostenvale: %s' % hg)
+    # O987: the city objects the base map held (depot lockers, mailbox, crafting tables, dummies, roulettes)
+    import gen_place_marks as GPM
+    objs = cam['objects']
+    ok(WC.object_faults(wc) == [], 'every city holds its objects: %s' % WC.object_faults(wc)[:4])
+    for crec in cam['cities']:
+        mine = [o for o in objs if o['city'] == crec['id']]
+        kinds = {}
+        for o in mine:
+            kinds[o['kind']] = kinds.get(o['kind'], 0) + 1
+        ok(kinds.get('mailbox') == 1 and kinds.get('crafting') == len(WC.CRAFT_ITEMS) and
+           kinds.get('dummy') == WC.DUMMIES and kinds.get('depot_locker', 0) >= 1,
+           '%s: mailbox, %d crafting tables, %d dummies, depot lockers: %s' % (
+               crec['id'], len(WC.CRAFT_ITEMS), WC.DUMMIES, kinds))
+        ok(all(o.get('depot') == crec['town'] for o in mine if o['kind'] == 'depot_locker'),
+           '%s: the depot lockers carry the town id %d' % (crec['id'], crec['town']))
+        ok(all(tuple(o['at']) not in wc['walk'] and
+               any((o['at'][0] + dx, o['at'][1] + dy, o['at'][2]) in wc['walk']
+                   for dx in (-1, 0, 1) for dy in (-1, 0, 1)) for o in mine),
+           '%s: every object blocks its own tile and has a walkable tile beside it' % crec['id'])
+    roul = [o for o in objs if o['kind'] == 'roulette']
+    ok(len(roul) == len(WC.ROULETTE_ITEMS) and len({o['city'] for o in roul}) == 1,
+       'the %d roulettes stand in one city: %s' % (len(WC.ROULETTE_ITEMS), sorted({o['city'] for o in roul})))
+    for o in roul:
+        pl = cam['places'].get('roulette.%d' % o['aid'])
+        ok(pl and [pl['lever']['x'], pl['lever']['y'], pl['lever']['z']] == list(o['at']) and
+           len(pl['strip']) == WC.ROULETTE_ITEMS[o['aid']][1],
+           'roulette %d: its lever and a strip of %d tiles in the world places' % (o['aid'], WC.ROULETTE_ITEMS[o['aid']][1]))
+    ok('brazier.main' in cam['places'], 'the Great Brazier has a place in the main city')
+    find, fmax = GPM.read_config(open(GPM.CONFIG, encoding='utf-8').read())
+    marks, missing = GPM.find_rows(otbm.load_otbm(pc['otbm']), find, fmax)
+    ok(missing == [] and len(marks) >= sum(len(v) for v in find.values()),
+       'every place mark action id is on the written map (%d rows, missing %s)' % (len(marks), missing))
+    _hdr, rtiles, _probs = PC.read_otbm_full(open(pc['otbm'], 'rb').read())
+    lk = [o for o in objs if o['kind'] == 'depot_locker'][0]
+    ok(any(a.get('depot') == lk['depot'] for i, a in rtiles[tuple(lk['at'])]['items'] if i == lk['item']),
+       'the depot id of a locker survives the map write and read')
     data = json.load(open(pc['campaign'], encoding='utf-8'))
     ok(data['schema'] == 'chaos-campaign/1' and data['entries'] == json.loads(json.dumps(cam['entries'])) and
        data['zones'][0]['copies'][1]['entry'] == cam['zones'][0]['copies'][1]['entry'],
