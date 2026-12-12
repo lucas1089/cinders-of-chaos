@@ -10,7 +10,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 98,
+  "opcode": 99,
   "out": 27,
   "passive": 137,
   "place": 15,
@@ -15545,6 +15545,28 @@
     "professions"
    ]
   },
+  "pvpOptIn": {
+   "actions": [
+    "set",
+    "hello"
+   ],
+   "client": [
+    "game_pvpswitch"
+   ],
+   "dataKeys": [
+    "on"
+   ],
+   "files": [
+    "pvp_optin.lua"
+   ],
+   "opcode": 105,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "pvp_optin"
+   ]
+  },
   "pvpZone": {
    "actions": [],
    "client": [
@@ -16978,7 +17000,8 @@
   },
   "class_auras": {
    "files": [
-    "new_spells_effects.lua"
+    "new_spells_effects.lua",
+    "new_spells_monk.lua"
    ],
    "kind": "passive",
    "opcodes": [],
@@ -18595,6 +18618,17 @@
    "talkactions": [
     "/professions"
    ]
+  },
+  "pvp_optin": {
+   "files": [
+    "chaos_constants.lua",
+    "pvp_optin.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "pvpOptIn"
+   ],
+   "talkactions": []
   },
   "pvp_scale": {
    "files": [],
