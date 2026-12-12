@@ -686,6 +686,10 @@ for free, at the migration.
 - **Ninja guard** (O367, 2026-11-02): a monster's hit that lands on a Ninja is cut by 10% at level 100, 30% at 300 and 40%
   from 650 (`Chaos.classes.guard`). The Ninja's tree lanes have almost no vitality or physical absorb, so it lived about a
   third of the median class's time in a pack of its hunt. PvE only. server/README.md "Hunt survival by class (O367)".
+- **Ranger guard** (O996, 2026-12-12): a monster's hit that lands on a Ranger is cut by 18% at every level
+  (`Chaos.classes.guard` `byVocation[3]`). With no shield and no block it healed under the pack's damage at hunts 200, 670
+  and 1000 (0.87-0.89) and died in the live tester runs; now 1.06-1.09 there, still under the median class. The Deadeye and
+  the Beastmaster are not listed; the Ranger's damage is the same. PvE only. server/README.md "Ranger guard (O996)".
 - **Outfits** (look types 1505-1510, from a third donor sprite set, see `server/data/monster/CUSTOM_MONSTERS.md`): Ninja gets
   Shadow Ninja, Crimson Ninja and Masked Ninja (colourable); Samurai gets Oni Samurai, Ronin and Dark Samurai. Ascending gives the
   class's three (since phase 2b the class's stock look is put on instead, see "Class looks"); characters already in the class get them at their next login (look unchanged). They stay

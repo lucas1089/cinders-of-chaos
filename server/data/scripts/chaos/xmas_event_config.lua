@@ -96,7 +96,9 @@ C.modalId = 7950
 C.monsters = {
 	{name = "Tinsel Wraith", from = 30, to = 160},
 	{name = "Peppermint Sprite", from = 300, to = 650},
-	{name = "Yuletide Marauder", from = 1000, to = 1700}
+	-- O996 (owner 2026-12-12 "Pode fazer o recomendado"): from 1300, its own level, not 1000. In hunts of about level 1020
+	-- the level 1300-1340 Marauder took respawn slots and was the top killer of the tester runs (O992)
+	{name = "Yuletide Marauder", from = 1300, to = 1700}
 }
 C.spawn = {oneIn = 50, maxAlive = 60, perCell = 2, cell = 64, delayMs = 50}
 

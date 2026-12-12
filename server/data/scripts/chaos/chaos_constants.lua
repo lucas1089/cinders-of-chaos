@@ -1462,7 +1462,14 @@ Chaos.classes = {
 	-- (tools/survival_model.py, survival_balance_config.lua; server/README.md "Hunt survival by class (O367)").
 	-- The points follow the tree gap: 0.89 of the median class's health x absorb at 100, 0.76 at 200, 0.70 from 300.
 	-- PvE only: a player's hit, a player's summon and conditions are never cut.
-	guard = {vocations = {[12] = true}, points = {{100, 0.10}, {300, 0.30}, {650, 0.40}}},
+	-- Ranger guard (O996, owner 2026-12-12 "Pode fazer o recomendado"; live tester runs O992 and the Caelith rerun: the
+	-- Ranger died 12 times in the packs of its hunts, every other class 0): the Ranger (3) takes the same cut with its own
+	-- points (`byVocation`). No shield, no block, medium armour and the lowest physical absorb of the no-shield lines left it
+	-- healing 0.87 / 0.88 / 0.89 x the pack damage at hunts 200 / 670 / 1000 (tools/survival_model.py), the median 1.3-2.5.
+	-- A flat 18% puts it at 1.06 / 1.07 / 1.09 there and 1.44 / 1.52 at 750 / 850, still under the median class. Its damage
+	-- is untouched (the cut is on hits taken only), the Deadeye and the Beastmaster are not listed.
+	guard = {vocations = {[12] = true, [3] = true}, points = {{100, 0.10}, {300, 0.30}, {650, 0.40}},
+		byVocation = {[3] = {{100, 0.18}}}},
 	-- Poison Blades: weapon hits poison the target, `share` of the hit as earth damage over `ticks` seconds. A hit
 	-- refreshes the poison (the condition is replaced, the tick clock runs on), so a class that hits every 1-2 s takes one
 	-- tick of the last hit per second: the poison deals about share / ticks of a hit per second. 2026-10-17 (owner:

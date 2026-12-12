@@ -38503,6 +38503,38 @@ Keeper 700), it takes too much damage; is the Thief line's defence normal? Compu
 
 Seen in a client (2026-11-27, V33): a level 757 Ninja with the helper's Auto setup lived 40 s among 5-6 level 750 monsters of a hunt (health 3,000-8,000 of 9,200, about 2,100 damage a second taken, hits after the guard x0.6). Without healing it died in about 10 s among ten, as the model says.
 
+### Ranger guard (O996)
+Owner 2026-12-12 (pt-BR) "Pode fazer o recomendado". Live tester runs (O992 and the Caelith rerun 49001009587): the Ranger
+died 12 times in the packs of its hunts, every other class 0. The model agreed: the Ranger healed under the pack's damage at
+hunts 200, 670 and 1000. Computed, not measured in game; not run live again yet.
+- **Cause.** Medium armour, no shield, no block, the lowest physical absorb of the no-shield lines; Ward of the Mind keeps
+  its pool big (good burst) but its potion and self heal (798-1180 a second) do not cover a late pack.
+- **Fix: the Ranger guard.** `Chaos.classes.guard` lists the Ranger (vocation 3) with its own points `byVocation[3] =
+  {{100, 0.18}}`: a monster's hit that lands on a Ranger is x 0.82 at every level. `classes.lua` `guardReduction` reads a
+  vocation's own points, else the shared Ninja points; `thief_combat.lua` onDefence applies it to a vocation off the Thief
+  line too. PvE only, as the Ninja guard: a player's hit, a player's summon, burns and healing untouched. The Deadeye and
+  the Beastmaster are not listed. The Ranger's damage is untouched (class_dps_model.py, pvp_model.py, boss_model.py,
+  pack_model.py print the same). Not chosen: more self heal (the measured spell table) or a tree lane (refunds every tree).
+- **Before / after** (Ranger, hunt level (player): heal / damage taken; damage taken /s; seconds to die with healing):
+
+  | Hunt | 200 (207) | 400 | 500 | 600 | 670 | 750 | 850 | 1000 (1007) |
+  |---|---|---|---|---|---|---|---|---|
+  | before | 0.87; 2,521; 19.5 | 1.39 | 1.52 | 1.02 | 0.88; 3,834; 47.3 | 1.18 | 1.25 | 0.89; 4,738; 65.7 |
+  | after | 1.06; 2,067; never | 1.70 | 1.85 | 1.25 | 1.08; 3,144; never | 1.44 | 1.53 | 1.09; 3,885; never |
+  | median class | 1.28 | 2.16 | 2.48 | 1.71 | 1.49 | 2.05 | 2.26 | 1.55 |
+
+  Hunts 100 and 300 have no level-scaled pool monsters in the model. With `--today` (upgrades off) the Ranger is 1.04 /
+  1.39 / 1.47 / 1.04 at 670 / 750 / 850 / 1000. Burst x the median class: 0.71 -> 0.87 at 670, 0.88 -> 1.04 at 1000.
+  Still under the median class at every level. The Deadeye (0.85 / 0.92 at 670 / 1000) and the Inquisitor (0.79 / 0.86)
+  stay under 1 too: no deaths in the runs, left for a later call.
+- **Models.** `survival_model.py --before-ranger` prints the state before (overrides `LEGACY_RANGER`); `pvp_model.py` drops
+  the Ranger guard from its layers (PvE only; the Ninja's guard stays in that model as before, a known gap). Moved by it and
+  still passing: `descent_model.py`, `bargain_model.py`, `onehit_model.py`, `guardian_model.py`, `greater_rift_model.py
+  --today` (survival inputs); `keystone_model.py` (data/spells/keystone_model.csv rewritten: Ranger arThornbound survival
+  -5% -> -6%). Tests: `tools/survival_model_test.py` (before under 1 at 670 / 1000, after at least 1.05 at 200-1000, no
+  other class moves), `tests/ninja_guard_test.lua` (the Ranger's points and the hook).
+- **Install:** reload scripts (or restart). No engine, client, database or map change.
+
 ## One hit of a hunt monster (O831) (`tools/onehit_model.py`, `chaos/onehit_balance_config.lua`; the cap: `hunt_hitcap.lua`, `hunt_hitcap_core.lua`, `hunt_hitcap_config.lua`)
 Tester round 3: a level 248 character with 1,407 health died to one hit of 1,509 from a Frost Larva (a stock monster of pool
 level 225, melee max 3,200 in `data/spells/guardian_hits.csv`; hunts "Frost Hydra, Frost Larva (level 220-440)" and "Frosted
@@ -43751,7 +43783,9 @@ write.
   |---|---|---|---|---|---|---|
   | Tinsel Wraith | 30-160 | 70-80 | 1068 white / red / green | 1,900 | 1,700 | tokens 1-2 (80%), christmas garland 0.4%, christmas wreath 0.25% |
   | Peppermint Sprite | 300-650 | 460-480 | 1288 red and white | 7,400 | 1,900 | tokens 1-3 (80%), red christmas garland 0.4%, santa doll 0.25% |
-  | Yuletide Marauder | 1000-1700 | 1300-1340 | 2289 holly green and blood red | 28,000 | 29,000 | tokens 1-4 (85%), blue christmas garland 0.4%, christmas wreath 0.25% |
+  | Yuletide Marauder | 1300-1700 (1000-1700 before O996) | 1300-1340 | 2289 holly green and blood red | 28,000 | 29,000 | tokens 1-4 (85%), blue christmas garland 0.4%, christmas wreath 0.25% |
+  O996 (owner 2026-12-12): the Marauder's band starts at 1300, its own level. From 1000 it took respawn slots in hunts of
+  about level 1020, 280 levels under it, and was the top killer of the tester runs (O992, the Caelith rerun).
   Numbers follow the monsters of each band (Gallows Raven, Marshlight Hollowseer); armour, defence and resistances by
   `tune_monsters.py` and held by `check_content.py`. While the event is open, the spawn hook (an `EventCallback.onSpawn` at
   index -9, after the treasure goblin's -10) replaces one natural respawn in 50 of a pool monster whose hunting level lies

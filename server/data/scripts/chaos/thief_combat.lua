@@ -13,7 +13,8 @@
 --     change server/src-patches/0002-dual-wield-and-vocation-attack-speed.patch, which reads the storage
 --     classes.lua keeps at 1 for Thieves and Ninjas (Chaos.classes.storage.dualWield).
 --   * Ninja guard (O367, Chaos.classes.guard): a monster's hit that lands on a Ninja is cut by a share that grows with the
---     level (the Ninja's tree lanes hold almost no vitality or physical absorb; tools/survival_model.py).
+--     level (the Ninja's tree lanes hold almost no vitality or physical absorb; tools/survival_model.py). O996: the
+--     Ranger takes the same cut by its own points (no shield, no block, it died in the packs of its hunts).
 --   * Samurai Counter Stance (spell): the next melee hit within 2 s is parried and answered.
 --   * Samurai Bushido Focus (spell): crit chance stacks every second without taking damage.
 --   * The class section of the passive tree (class_tree.lua): Twin Fangs (off-hand share), Fleet Shadow (evasion),
@@ -213,6 +214,13 @@ local function onOffence(creature, attacker, primaryDamage, primaryType, seconda
 	end
 	local voc = player:getVocation():getId()
 	if not C.isThiefLine(voc) then
+		-- Ranger guard (O996, Chaos.classes.guard byVocation): a monster's hit is cut as the Ninja's below; every other
+		-- vocation off the Thief line has no reduction (guardFactor 1)
+		local master = attacker:isMonster() and attacker:getMaster() or nil
+		local guard = C.guardFactor(voc, player:getLevel(), attacker:isMonster() and not (master and master:isPlayer()))
+		if guard ~= 1 then
+			return scale(primaryDamage, guard), scale(secondaryDamage, guard)
+		end
 		return primaryDamage, secondaryDamage
 	end
 	local amount = math.abs(primaryDamage) + math.abs(secondaryDamage)
@@ -331,6 +339,13 @@ local function onDefence(player, attacker, primaryDamage, primaryType, secondary
 	end
 	local voc = player:getVocation():getId()
 	if not C.isThiefLine(voc) then
+		-- Ranger guard (O996, Chaos.classes.guard byVocation): a monster's hit is cut as the Ninja's below; every other
+		-- vocation off the Thief line has no reduction (guardFactor 1)
+		local master = attacker:isMonster() and attacker:getMaster() or nil
+		local guard = C.guardFactor(voc, player:getLevel(), attacker:isMonster() and not (master and master:isPlayer()))
+		if guard ~= 1 then
+			return scale(primaryDamage, guard), scale(secondaryDamage, guard)
+		end
 		return primaryDamage, secondaryDamage
 	end
 	local amount = math.abs(primaryDamage) + math.abs(secondaryDamage)

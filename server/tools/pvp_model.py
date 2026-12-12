@@ -165,6 +165,11 @@ def layers(levels):
                 r = cands[len(cands) // 2]
                 out[(cls, lv)] = {k: r[k] for k in ('pool', 'health', 'armourRed', 'absorbPhys', 'absorbElem', 'dodge', 'toughness',
                                                     'guard', 'heal', 'build')}
+                # O996: the Ranger guard (Chaos.classes.guard byVocation) cuts a monster's hit only, never a player's
+                # (thief_combat.lua onDefence), so it is not a PvP layer. The Ninja's guard stays in this model as before
+                # (O367 rows; the game does not cut a player's hit on a Ninja either: a known gap of the model).
+                if ck == 'ranger':
+                    out[(cls, lv)]['guard'] = 0.0
         _CACHE[key] = out
     return _CACHE[key]
 
