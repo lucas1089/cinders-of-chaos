@@ -10147,6 +10147,10 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Seen** by the pair render only (sheets of every line and a before / after MP4 on a pair floor beside a body, never
   committed); not in a client yet. Owner steps: a client package (encrypted pair), Gravar 121, server update.
 
+- **O993 (2026-12-12)**: the server now sends purchased effects of this pair for the new spells (server/README.md
+  "New spells in the purchased effect sets (O993)"). Ids 5442-9267 and missiles 256-363 are reused. No new pair. The
+  code-drawn rows 9309-9756 and 364-419 stay in the pair as the fallback of the door.
+
 ## Pair 120 (O966; 2026-12-11, built here; `PAIR_ASSETS` 120; windows-assets 862220df (owner 2026-12-11 "Sim, os três"))
 - **md5**: dat aeb6c2972b514d0f44e22f0e0e3315d2, spr ad5f35edb6b139e51624d71ba0a37a4e (spr 1,721,056,571 bytes). Built from pair 119
   slim (dat 2e68acf95b7b3810d7226dfad335b11e): 2665 records appended (1828799 -> 1831464), every old thing unchanged; `live` 0
