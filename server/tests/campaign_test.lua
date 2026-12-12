@@ -350,6 +350,21 @@ check(not K.npcNeeded(e, {{name = "Veyra the Apothecary", pos = {x = 40030, y = 
 check(K.npcNeeded(e, {{name = "Veyra the Apothecary", pos = {x = 40051, y = 40010, z = 7}}}, 40), "the same NPC far: placed")
 check(K.npcNeeded(e, {{name = "Veyra the Apothecary", pos = {x = 40010, y = 40010, z = 6}}}, 40), "another floor: placed")
 check(K.npcNeeded(e, {{name = "Loot Buyer", pos = {x = 40010, y = 40011, z = 7}}}, 40), "another NPC near: placed")
+-- O991: a same-name NPC of a temple placer near the spot moves onto it, one on the spot stays
+do
+	local a1 = K.npcAction(e, {}, 40)
+	check(a1 == "place", "npcAction: nobody near: place")
+	local a2, i2 = K.npcAction(e, {{name = "Loot Buyer", pos = {x = 40010, y = 40011, z = 7}},
+		{name = "Veyra the Apothecary", pos = {x = 40030, y = 40000, z = 7}}}, 40)
+	check(a2 == "move" and i2 == 2, "npcAction: the same NPC 20 tiles off: move it")
+	local a3, i3 = K.npcAction(e, {{name = "Veyra the Apothecary", pos = {x = 40030, y = 40000, z = 7}},
+		{name = "Veyra the Apothecary", pos = {x = e.pos.x + 1, y = e.pos.y, z = 7}}}, 40)
+	check(a3 == "keep" and i3 == 2, "npcAction: one beside the spot: keep")
+	check(K.npcAction(e, {{name = "Veyra the Apothecary", pos = {x = 40051, y = 40010, z = 7}}}, 40) == "place",
+		"npcAction: the same NPC far: place")
+	check(K.npcAction(e, {{name = "Veyra the Apothecary", pos = {x = 40010, y = 40010, z = 6}}}, 40) == "place",
+		"npcAction: another floor: place")
+end
 
 -- ---------------------------------------------------------------- act quests (phase 2)
 do

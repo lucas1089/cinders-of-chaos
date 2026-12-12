@@ -31,7 +31,8 @@ PASS when every planned target is ok or a named skip and the console is clean.
 Routes (O988): the live run 48904183289 failed 104 of 143 targets with "no path" in seconds: the plain legs of `path toward` run
 on the straight line to the goal and stop at the first wall, river or zone edge. With ROUTES['router'] set (testers.py loads
 tester_worldroute.Router from the installed map, numpy) every walk first plans its way on the map (A* over the walkable tiles and
-the floor changes) and walks it through waypoints LEG tiles apart; a goal the map itself has no way to is said so ("no way on the
+the floor changes) and walks it through waypoints at most LEG tiles apart (O991: each leg one the engine's own search finds,
+tester_worldroute.legs); a goal the map itself has no way to is said so ("no way on the
 map"), a world fault, not the bot's. The plain legs stay the fallback. An NPC is walked to beside it (the nearest NPC answers a
 greeting: chaos_npc_focus.lua), a boss room only to its edge (NEAR_BOSS) and never by the TEST ONLY step (the act boss killed a
 bot of that run), and after it the bot goes back to the zone's start.
@@ -48,6 +49,7 @@ import os
 import re
 
 import tester_checks as TX
+import tester_core as TC
 import tester_explore as TE
 import tester_journey as TJ
 import tester_worldroute as TWR
@@ -366,10 +368,18 @@ def route_stats(state):
     return state.setdefault('routes', {'planned': 0, 'none': 0, 'walked': 0, 'doors': 0, 'replans': 0, 'plain': 0, 'misread': 0})
 
 
+def route_legs(router, here, goal, near):
+    """the route and its waypoints: legs the engine's own search finds (tester_worldroute.legs, O991); (None, []) with no route"""
+    path = router.route(here, goal, near)
+    if path is None:
+        return None, []
+    return path, TWR.legs(path, router.walkable, router.doors)
+
+
 async def plan_route(router, here, goal, near):
-    """router.route in a worker thread (a long way over a continent takes a few seconds; the other bots walk on meanwhile)"""
+    """route_legs in a worker thread (a long way over a continent takes a few seconds; the other bots walk on meanwhile)"""
     loop = asyncio.get_event_loop()
-    return await loop.run_in_executor(None, router.route, here, goal, near)
+    return await loop.run_in_executor(None, route_legs, router, here, goal, near)
 
 
 async def walk_route(io, ex, state, t, near):
@@ -388,7 +398,7 @@ async def walk_route(io, ex, state, t, near):
             return 'no answer'
         if here[2] == goal[2] and cheb(here, goal) <= max(near, 1):
             return 'foot'
-        path = await plan_route(router, here, goal, near)
+        path, wps = await plan_route(router, here, goal, near)
         rs['planned'] += 1
         if k:
             rs['replans'] += 1
@@ -397,7 +407,7 @@ async def walk_route(io, ex, state, t, near):
             return NO_WAY
         rs['walked'] += 1
         how = 'foot'
-        for wp in TWR.waypoints(path, doors=router.doors):
+        for wp in wps:
             if not io.alive():
                 return 'gone'
             door = router.door(wp)
@@ -476,6 +486,23 @@ async def step_on(io, at):
     return True
 
 
+def heard_since(io, n0):
+    """O991: the newest server text the bot read after its counter stood at n0 ('' when none): a refused
+    portal or hole (campaign.lua X.enter: every copy full, a sealed act) sends the bot back beside it with a
+    line that says why, and the report row carries it"""
+    recent, n = getattr(io, 'recent', None) or [], getattr(io, 'recent_n', 0)
+    new = recent[-(n - n0):] if n > n0 else []
+    for text in reversed(new):
+        if text and TC.classify(text)[0] != 'helper':
+            return text.strip()[:140]
+    return ''
+
+
+def said(io, n0):
+    text = heard_since(io, n0)
+    return '; the server said: %s' % text if text else ''
+
+
 async def judge(io, ex, state, t):
     """what the bot does at a reached target and the verdict there: -> (result, reason)"""
     k = t['kind']
@@ -485,26 +512,29 @@ async def judge(io, ex, state, t):
         TE.add_finding(state['explore'], 'an NPC did not answer hi', (t['x'], t['y'], t['z']), t['n'], ex.name)
         return 'fail', 'stood at %s and it did not answer hi twice' % t['n']
     if k == 'hole':
+        n0 = getattr(io, 'recent_n', 0)
         if not await step_on(io, (t['x'], t['y'], t['z'])):
             return 'fail', 'no step onto the hole from where the walk ended'
         after = await where(io)
         if after is None or after[2] != t['below']:
             TE.add_finding(state['explore'], 'a hole did not take the bot down', (t['x'], t['y'], t['z']), t['n'], ex.name)
-            return 'fail', 'the hole left the bot on floor %s' % (after[2] if after else '?')
+            return 'fail', 'the hole left the bot on floor %s%s' % (after[2] if after else '?', said(io, n0))
         return 'ok', ''
     if k == 'portal':
+        n0 = getattr(io, 'recent_n', 0)
         if not await step_on(io, (t['x'], t['y'], t['z'])):
             return 'fail', 'no step onto the portal from where the walk ended'
         after = await where(io)
         dest = tuple(t['to'])
         lands = [tuple(q) for q in t.get('lands') or [t['to']]]
         ok = after is not None and any(after[2] == q[2] and cheb(after, q) <= LAND for q in lands)
+        why = '' if ok else said(io, n0)
         if not ok:
             TE.add_finding(state['explore'], 'a portal did not lead to its destination', (t['x'], t['y'], t['z']),
                            '%s: landed %s' % (t['n'], after), ex.name)
         await go(io, state, t['back'], 'world walk: back to the portal room after a portal')
-        return ('ok', '') if ok else ('fail', 'landed at %s, not within %d of %s%s' % (
-            after, LAND, list(dest), ' or the start of another copy of its zone' if len(lands) > 1 else ''))
+        return ('ok', '') if ok else ('fail', 'landed at %s, not within %d of %s%s%s' % (
+            after, LAND, list(dest), ' or the start of another copy of its zone' if len(lands) > 1 else '', why))
     if k == 'gate':
         return await judge_gate(io, ex, state, t)
     if k in ('zone', 'temple', 'boss'):

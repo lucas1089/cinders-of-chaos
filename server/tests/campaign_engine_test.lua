@@ -185,6 +185,8 @@ local function mkNpc(name, p)
 	function o:isNpc() return true end
 	function o:getName() return self.name end
 	function o:getPosition() return self.pos end
+	function o:teleportTo(to) self.pos = {x = to.x, y = to.y, z = to.z}; return true end
+	function o:setMasterPos(to) self.master = {x = to.x, y = to.y, z = to.z}; return true end
 	return o
 end
 Game_getSpectators = function(pos, _a, _b, rx, rx2, ry, ry2)
@@ -326,17 +328,21 @@ check(math.max(math.abs(stone.x - 50), math.abs(stone.y - 50)) == 2, "the stone 
 globals.ChaosCampaignStartup.onStartup()
 eq(#created, 1, "a second startup reuses the stone")
 -- the city NPCs: one timer a startup with NPCs (the first startup of another map set none), our own NPCs of the known
--- kinds, the Guia das Sendas left to wandering_paths.lua, a name standing near (the per-temple placement) skipped
+-- kinds, the Guia das Sendas left to wandering_paths.lua, a name standing near (the per-temple placement) moved (O991)
 eq(#timers, 2, "a timer for the city NPCs on each active startup")
 eq(timers[1].ms, cfg.npcs.delayMs, "after the per-temple placements")
 eq(#X.idx.npcs, 3, "the plan: three NPCs of known kinds with a file name")
-standingNpcs[#standingNpcs + 1] = mkNpc("Loot Buyer", {x = 47, y = 51, z = 7})
+local lb = mkNpc("Loot Buyer", {x = 47, y = 51, z = 7})
+standingNpcs[#standingNpcs + 1] = lb
 timers[1].fn()
 local made = {}
 for _, o in ipairs(npcsMade) do made[#made + 1] = o.name .. "@" .. o.pos.x .. "," .. o.pos.y end
 eq(table.concat(made, " "), "Mordecai Ashwager@56,50 Warden Ysolde@50,44", "the city NPCs placed on their spots")
 timers[2].fn()
 eq(#npcsMade, 2, "a second run places none again (they stand there)")
+-- O991: the temple placer's Loot Buyer stood 3 tiles off its spot: it was moved onto the spot, not doubled
+eq(lb.pos.x .. "," .. lb.pos.y, "44,50", "the Loot Buyer of the temple placer moved onto its city spot")
+check(lb.master and lb.master.x == 44 and lb.master.y == 50, "its master position is the spot (it walks home there)")
 
 local step = steps[1].onStepIn
 local function stepOn(p, pos, from, aid)

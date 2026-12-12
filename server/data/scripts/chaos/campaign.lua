@@ -733,7 +733,8 @@ function X.setup()
 	return n
 end
 
--- the NPCs of our own files on the city spots (phase 2): each unless one of the same name stands within cfg.npcs.radius
+-- the NPCs of our own files on the city spots (phase 2): each unless one of the same name stands within
+-- cfg.npcs.radius; that one is moved onto the spot (O991)
 function X.placeNpcs()
 	if not X.active() then
 		return 0
@@ -741,17 +742,29 @@ function X.placeNpcs()
 	if not ChaosNpcPlace then
 		dofile("data/scripts/chaos/npc_place.lua")
 	end
-	local r, placed, missed = cfg.npcs.radius, 0, {}
+	local r, placed, moved, missed = cfg.npcs.radius, 0, 0, {}
 	for _, e in ipairs(X.idx.npcs or {}) do
 		local standing = {}
 		local ok, specs = pcall(Game.getSpectators, P(e.pos), false, false, r, r, r, r)
+		local found = {}
 		for _, c in ipairs(ok and specs or {}) do
 			if c:isNpc() then
 				local p = c:getPosition()
 				standing[#standing + 1] = {name = c:getName(), pos = {x = p.x, y = p.y, z = p.z}}
+				found[#standing] = c
 			end
 		end
-		if K.npcNeeded(e, standing, r) then
+		local act, i = K.npcAction(e, standing, r)
+		if act == "move" then
+			-- O991: the temple placer's copy goes to the city spot, where the bots and the plan greet it
+			local c, to = found[i], P(e.pos)
+			if pcall(c.teleportTo, c, to, true) then
+				pcall(c.setMasterPos, c, to)
+				moved = moved + 1
+			else
+				missed[#missed + 1] = e.name .. " (" .. tostring(e.city) .. ", move)"
+			end
+		elseif act == "place" then
 			local okc, npc = pcall(ChaosNpcPlace.create, e.name, P(e.pos))
 			if okc and npc then
 				placed = placed + 1
@@ -760,7 +773,7 @@ function X.placeNpcs()
 			end
 		end
 	end
-	print(string.format("[ChaosCampaign] %d city NPC(s) placed%s", placed,
+	print(string.format("[ChaosCampaign] %d city NPC(s) placed, %d moved to their spot%s", placed, moved,
 		#missed > 0 and ("; not placed: " .. table.concat(missed, ", ")) or ""))
 	return placed
 end

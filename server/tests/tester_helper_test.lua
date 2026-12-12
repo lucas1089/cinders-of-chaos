@@ -2067,12 +2067,13 @@ do
 	for i = 1, 200 do long[i] = 1 end
 	eq(#H.pathDirections(long), H.RAID_PATH_MAX, "path: at most RAID_PATH_MAX steps")
 	t5.getPathTo = function(self, pos, minD, maxD, full, clear, dist)
-		t5.pathAsked = {pos = pos, maxD = maxD}
+		t5.pathAsked = {pos = pos, maxD = maxD, dist = dist}
 		return {1, 1, 2, 3}
 	end
 	talks["!tester"].onSay(t5, "!tester", "raid path #47")
 	check(last(t5):find('"path":[1,1,2,3]', 1, true) and last(t5):find('"seq":47', 1, true), "raid path: the directions of the path")
 	check(t5.pathAsked.pos.x == 70 and t5.pathAsked.pos.y == 71 and t5.pathAsked.maxD == 1, "raid path: to the portal, a tile next to it")
+	check((t5.pathAsked.dist or 0) >= H.SEARCH.min, "raid path: a search distance (O991: 0 stops the engine after 100 nodes)")
 	t5.getPathTo = function() return false end
 	talks["!tester"].onSay(t5, "!tester", "raid path #48")
 	check(last(t5):find("no path to the raid portal", 1, true), "raid path: no path, the reason")
@@ -2146,7 +2147,7 @@ do
 	ChaosPoi = {all = {{k = "dungeon", x = 50, y = 51, z = 7, n = "Bones Dungeon"}, {k = "temple", x = 60, y = 60, z = 7, n = "Temple"}}}
 	t6.pos = {x = 40, y = 51, z = 7}
 	t6.getPathTo = function(self, pos, minD, maxD, full, clear, dist)
-		t6.pathAsked = {pos = pos, minD = minD, maxD = maxD}
+		t6.pathAsked = {pos = pos, minD = minD, maxD = maxD, dist = dist}
 		return {1, 1, 1, 2}
 	end
 	talks["!tester"].onSay(t6, "!tester", "path dungeon #60")
@@ -2154,6 +2155,7 @@ do
 		"path: the directions to the mark, the name and the number of the command")
 	check(last(t6):find('"dist":10', 1, true), "path: the distance left")
 	check(t6.pathAsked.pos.x == 50 and t6.pathAsked.minD == 0 and t6.pathAsked.maxD == 1, "path: to the tile or next to it")
+	eq(t6.pathAsked.dist, 18, "path: the search distance is the goal's distance + 8 (O991, H.searchDist)")
 	t6.getPathTo = function() return false end
 	talks["!tester"].onSay(t6, "!tester", "path dungeon #61")
 	check(last(t6):find('"err":"no path"', 1, true), "path: no path, the reason (the bot's fallback is the teleport)")
@@ -5113,6 +5115,10 @@ do
 	eq(H.towardFlat({x = 100, y = 100, z = 7}, {x = 200, y = 100, z = 6}, 30).x, 200, "towardFlat: its x")
 	check(H.towardFlat({x = 100, y = 100, z = 7}, {x = 120, y = 100, z = 6}, 30) == nil, "towardFlat: a goal within the search: none")
 	check(H.towardFlat({x = 100, y = 100, z = 7}, {x = 200, y = 100, z = 7}, 30) == nil, "towardFlat: the same floor: none")
+	-- O991 (v74): the search distance of getPathTo: never 0 (the engine stops after 100 closed nodes then), the leg plus a margin
+	eq(H.searchDist({x = 100, y = 100, z = 7}, {x = 110, y = 104, z = 7}), 18, "searchDist: a 10 tile leg searches 18 round the walker")
+	eq(H.searchDist({x = 100, y = 100, z = 7}, {x = 101, y = 100, z = 7}), 12, "searchDist: a near goal still searches 12")
+	eq(H.searchDist(nil, {x = 1, y = 1, z = 7}), 12, "searchDist: no position: the minimum, never 0")
 	ex.getPathTo = plainPath
 	TesterHelper.floorCache = {}
 	-- hunt here / where: no teleport
