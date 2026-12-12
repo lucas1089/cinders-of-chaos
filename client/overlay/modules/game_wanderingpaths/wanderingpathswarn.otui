@@ -1,0 +1,16 @@
+// Wandering Path leave warning (game_wanderingpaths, O978): centred on the map while the character is out of the
+// path's hunt area, "You are leaving the path: N s to return". Server wandering_paths.lua, opcode 100 action "warn"
+// (one a second; {} clears it), hidden on "end". Kit styles only.
+ChaosKitToastWarning
+  id: wanderingPathsWarn
+  anchors.horizontalCenter: parent.horizontalCenter
+  anchors.verticalCenter: parent.verticalCenter
+  margin-top: -64
+  width: 340
+  text-align: center
+  text-offset: 0 0
+  color: #f07a66
+  focusable: false
+  visible: false
+  $mobile:
+    width: 400

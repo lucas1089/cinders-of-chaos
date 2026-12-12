@@ -474,6 +474,113 @@ k.keep_alive(115.8)
 eq('!tester hunt' in said, True, 'back to the hunt after the rest, once the health is back')
 eq(said.count('!tester town'), 1, 'one flee a minute')
 
+# O977 (fifth live run 2026-12-11): a check that holds a Wandering Path sets the flee to `paths camp`: the retreat to the path's arrival,
+# inside its area; the temple flee left the area for leaveSeconds and the server ended the path. No rest in the temple: a second retreat
+# 30 s later; judged by the helper's `camp` answer
+eq((TC.flee_kind(None), TC.flee_kind('town'), TC.flee_kind('paths camp')), ('town', 'town', 'camp'), 'flee_kind: the answer kind of each flee')
+rf = T.Results(1)
+kf = T.TesterBot(4, dict(bot), A(), 1, rf, {'rotation': [hit], 'heal': heal})
+kf.conn, kf.cid = C(), 0x10000004
+kf.helper['info'] = {'potions': {'health': 266}}
+saidf = []
+kf.say = lambda text, kind=1: saidf.append(text)
+kf.stay = True   # a check holds the bot: the old last-resort rule (FLEE_LAST with the heal and the potion on cooldown)
+kf.flee_cmd = 'paths camp'
+kf.read(b'\x8c' + struct.pack('<I', kf.cid) + b'\x09')  # 9 %
+kf.ready.update(heal=999.0, potion=999.0)
+kf.keep_alive(300.0)
+eq(saidf[-1], '!tester paths camp', 'a path held: the flee goes to the path\'s camp, not the temple')
+ok('!tester town' not in saidf, 'no temple flee while the path runs')
+eq(kf.back_at, None, 'no rest in the temple: the check\'s loop goes on')
+eq([c for _t, _h, c in kf.flee_log], ['paths camp'], 'the flee is logged for the check')
+kf.helper['camp'] = {'camp': {'x': 1, 'y': 1, 'z': 7}, 'inside': True}
+kf.keep_alive(300.0 + TC.FLEE_LOOK + 0.1)
+eq(rf.d['behaviours']['flee'].get('ok'), 1, 'judged by the camp answer')
+kf.keep_alive(320.0)
+eq(saidf.count('!tester paths camp'), 1, 'one retreat in 30 s')
+kf.keep_alive(331.0)
+eq(saidf.count('!tester paths camp'), 2, 'a second retreat 30 s on (no temple rest holds it)')
+kf.flee_cmd = None
+kf.ready['flee'] = 0
+kf.keep_alive(400.0)
+eq(saidf[-1], '!tester town', 'the check over: the temple flee again')
+
+# O979 (live run 6, 2026-12-11): the bot died in the path check; the check's `finally` took the camp flee back through `_bot`, which skips a dead
+# bot, so `paths camp` stayed: 8 flees after the check were refused ("no path runs") and the bot stood in the pack. A death forgets the camp
+# flee, CheckIO.flee_to / flees reach a dead bot, and a refused camp retreat flees to the temple
+eq(TC.flee_fallback('paths camp', {'err': 'no path runs'}), 'town', 'flee_fallback: a refused camp retreat goes to the temple')
+eq((TC.flee_fallback('paths camp', {'camp': {}}), TC.flee_fallback('town', {'err': 'x'}), TC.flee_fallback(None, None)), (None, None, None),
+   'flee_fallback: nothing more for a camp answer or a temple flee')
+rd = T.Results(1)
+kd = T.TesterBot(5, dict(bot), A(), 1, rd, {'rotation': [hit], 'heal': heal})
+kd.conn, kd.cid = C(), 0x10000005
+kd.say = lambda text, kind=1: None
+T.ONLINE[kd.cid] = kd
+kdio = T.CheckIO(kd, {'stop': False})
+kdio.flee_to([kd.name], 'paths camp')
+eq(kd.flee_cmd, 'paths camp', 'flee_to sets the camp flee')
+kd.flee_log.append((1.0, 20, 'paths camp'))
+kd.on_death()
+eq(kd.flee_cmd, None, 'a death forgets the camp flee (the path ended with it)')
+kd.flee_cmd = 'paths camp'   # as if set again before the death was seen
+kdio.flee_to([kd.name], None)
+eq(kd.flee_cmd, None, 'flee_to reaches a dead bot: the check\'s finally takes the camp flee back')
+eq([c for _t, _h, c in kdio.flees(kd.name)], ['paths camp'], 'flees: a dead bot\'s flees count for the check')
+del T.ONLINE[kd.cid]
+rg = T.Results(1)
+kg = T.TesterBot(6, dict(bot), A(), 1, rg, {'rotation': [hit], 'heal': heal})
+kg.conn, kg.cid = C(), 0x10000006
+saidg = []
+kg.say = lambda text, kind=1: saidg.append(text)
+kg.stay = True
+kg.flee_cmd = 'paths camp'
+kg.read(b'\x8c' + struct.pack('<I', kg.cid) + b'\x09')  # 9 %
+kg.ready.update(heal=999.0, potion=999.0)
+kg.keep_alive(500.0)
+eq(saidg[-1], '!tester paths camp', 'the camp retreat is tried first')
+kg.helper['camp'] = {'err': 'no path runs'}
+kg.keep_alive(500.0 + TC.FLEE_LOOK + 0.1)
+eq(saidg[-1], '!tester town', 'the camp refused: the bot flees to the temple')
+eq(kg.flee_cmd, None, 'and forgets the camp')
+ok(kg.back_at is not None, 'a rest in the temple before the hunt')
+
+# O983 (live run 7, 2026-12-11): a level 984 Mystic died 11 times with 8,092 health; the survival model counts Ward of the Mind up (the mana in
+# the pool, the mana potion its potion), the bot cast it only before a pinnacle boss. A shield class keeps it up in every fight, drinks mana
+# potions under 75 %, leaves at 15 % mana and goes back only with 70 % of its mana
+shield = {'words': 'tor ael', 'group': 'support', 'cooldown': 14000, 'groupcooldown': 2000, 'mana': 50, 'needlearn': False}
+eq(TC.shield_spell([hit, dict(shield, needlearn=True)]), None, 'shield_spell: one a quest teaches is not cast')
+eq(TC.shield_spell([hit, shield])['words'], 'tor ael', 'shield_spell: Ward of the Mind by its words')
+ok(TC.shield_due(shield, {}, 1.0, None) and TC.shield_due(shield, {}, 1.0, 50), 'shield_due: ready, the mana unknown or enough')
+ok(not TC.shield_due(shield, {}, 1.0, 49), 'shield_due: not with less mana than it costs')
+ok(not TC.shield_due(shield, {'shield': 5.0}, 1.0) and not TC.shield_due(shield, {'support': 5.0}, 1.0), 'shield_due: the refresh or the group waits')
+ok(not TC.shield_due(None, {}, 1.0), 'shield_due: a class without it')
+eq((TC.shield_flee_due(True, 15, 100), TC.shield_flee_due(True, 16, 100), TC.shield_flee_due(False, 1, 100), TC.shield_flee_due(True, None, None)),
+   ('mana', None, None, None), 'shield_flee_due: at FLEE_MANA of a shield bot only')
+eq((TC.mana_potion_due(90, 70, 100), TC.mana_potion_due(90, 70, 100, TC.SHIELD_MANA_POTION_AT)), (False, True),
+   'mana_potion_due: a shield bot drinks under 75 %')
+eq((TC.back_due(30.0, 20.0, 100, 0.0, 40), TC.back_due(30.0, 20.0, 100, 0.0, 70), TC.back_due(130.0, 20.0, 100, 0.0, 10)), (False, True, True),
+   'back_due: a shield bot waits for BACK_MANA, BACK_WAIT_MAX still ends it')
+rs = T.Results(1)
+ks = T.TesterBot(7, dict(bot), A(), 1, rs, {'rotation': [hit], 'heal': heal, 'all': [hit, heal, shield]})
+ks.conn, ks.cid = C(), 0x10000007
+saids = []
+ks.say = lambda text, kind=1: saids.append(text)
+ok(ks.shield_on() and ks.shield['words'] == 'tor ael', 'a Mystic bot has its shield')
+ks.keep_alive(600.0)
+eq(saids, ['tor ael'], 'the shield goes first, before any attack')
+ks.keep_alive(603.0)
+eq(saids[-1], 'exori x', 'then the rotation')
+ks.keep_alive(600.0 + TC.SHIELD_EVERY + 15)
+eq(saids.count('tor ael'), 2, 'and again after SHIELD_EVERY')
+ks.mana, ks.mana_max = 10, 100
+ks.keep_alive(700.0)
+eq(saids[-1], '!tester town', 'a shield bot leaves at 15 % mana (its health hides the fall)')
+eq(ks.shield_mana_pct(), 10, 'shield_mana_pct: the mana percent of a shield bot')
+ks.on_death()
+ok('shield' not in ks.ready, 'a death takes the shield: cast again after the login')
+kn = T.TesterBot(8, dict(bot), A(), 1, T.Results(1), {'rotation': [hit], 'heal': heal, 'all': [hit, heal]})
+ok(not kn.shield_on() and kn.shield_mana_pct() is None, 'a class without the shield: no cast, no mana rule')
+
 # O802: every potion try is judged (the old setdefault judged one of two drunk 1.1 s apart); the drinker's own "Aaaah..." proves
 # the drink under steady damage (no rise seen); a neighbour's does not; a session end leaves the waiting tries expected
 def speech(name, text):
@@ -1710,6 +1817,18 @@ eq(T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--checks']).no_gea
 eq(T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--checks', '--no-gear']).no_gear, True, '--no-gear is a flag of run')
 ok(T.TX.CheckRun('Tester Aaa', 'Warrior', 100).gear is True, 'a CheckRun gears up by default')
 
+# ---------------------------------------------------------------- O981 b: --boss NAME, the boss of boss_copy_walk by name
+_pb = T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--checks', '--only', 'boss_copy_walk', '--boss', 'caelith'])
+eq((_pb.boss, T.TX.BOSS_ASK[0]), ('caelith', 'caelith'), '--boss: the name reaches boss_copy_walk')
+eq(T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--checks']).boss, '', '--boss: none by default')
+eq(T.TX.BOSS_ASK[0], None, '--boss: no name, the highest key boss of the level')
+try:
+    T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--checks', '--boss', 'cael;ith'])
+    ok(False, '--boss: a name with another sign is refused')
+except SystemExit as e:
+    ok('--boss' in str(e), '--boss: a name with another sign is refused')
+T.TX.set_boss(None)
+
 # ---------------------------------------------------------------- O660: the checks run from the temple, a dead bot rests
 class A660:
     host = '10.0.0.1'
@@ -2424,6 +2543,47 @@ _src803 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testers
 ok("TE.report_lines(res['explore'])" in _src803, 'the report has the O803 sections')
 for _name in ('rest', 'back', 'explore'):
     ok(hasattr(T.TesterBot, 'do_' + _name), 'the behaviour %s runs' % _name)
+
+# ---------------------------------------------------------------- O985: the whole-world walk of the campaign map
+_ww = T.parse(['run', '--server-dir', '/x', '--key-file', '/k', '--closed', '--worldwalk'])
+eq((_ww.worldwalk, _ww.count), (True, T.TWW.BOTS), '--worldwalk: 4 bots unless --count N')
+for _bad in (['--worldwalk'], ['--closed', '--worldwalk', '--guided'], ['--closed', '--worldwalk', '--checks']):
+    try:
+        with contextlib.redirect_stderr(io.StringIO()):
+            T.parse(['run', '--server-dir', '/x', '--key-file', '/k'] + _bad)
+        ok(False, '--worldwalk refused with %s' % _bad)
+    except SystemExit:
+        ok(True, '--worldwalk refused with %s' % _bad)
+_wt = tempfile.mkdtemp(prefix='testers_ww_')
+try:
+    os.makedirs(os.path.join(_wt, 'data', 'world'))
+    with open(os.path.join(_wt, 'config.lua'), 'w') as _f:
+        _f.write('mapName = "w1"\n')
+    with open(os.path.join(_wt, 'data', 'world', 'chaos_world.json'), 'w') as _f:
+        json.dump({'schema': 'chaos-world-install/1', 'world': 'w1'}, _f)
+    with open(os.path.join(_wt, 'data', 'world', 'w1.json'), 'w') as _f:
+        json.dump({'mode': 'campaign', 'npcs': [], 'continents': []}, _f)
+    with open(os.path.join(_wt, 'data', 'world', 'w1-campaign.json'), 'w') as _f:
+        json.dump({'cities': [{'id': 'c', 'name': 'C', 'temple': [500, 600, 7], 'npcs': [{'kind': 'smith', 'npc': 'Orsa', 'at': [503, 600, 7]}]}],
+                   'acts': [], 'zones': []}, _f)
+
+    class _WB:
+        def __init__(self, name):
+            self.name = name
+    _res = T.Results(2, None) if hasattr(T, 'Results') else None
+    _clock = {'stop': False}
+    _wa = T.parse(['run', '--server-dir', _wt, '--key-file', '/k', '--closed', '--worldwalk'])
+    with contextlib.redirect_stdout(io.StringIO()):
+        T.worldwalk_setup(_wa, [_WB('Tester Aaa'), _WB('Tester Aab')], _res, _clock)
+    _st = _res.d['worldwalk']
+    eq((_st['world'], _st['planned']), ('w1', 2), 'the world walk plan of the installed world: the temple and the NPC')
+    eq(sorted(r for v in _st['split'].values() for r in v), ['city:c'], 'every region to one bot')
+    T.worldwalk_end([], _res)
+    eq(_st['verdict'], 'INCOMPLETE', 'a run that walked nothing: INCOMPLETE, every target not reached')
+    ok("TWW.report_lines(res['worldwalk'])" in _src803, 'the report has the O985 section')
+    ok(hasattr(T.TesterBot, 'do_worldwalk'), 'the behaviour worldwalk runs')
+finally:
+    shutil.rmtree(_wt)
 
 for f in FAILS:
     print('FAIL ' + f)

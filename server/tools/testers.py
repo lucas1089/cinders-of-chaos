@@ -10,7 +10,7 @@ by hand, as root:
   run      log them in and play until --minutes are over (default 60), then log out
              python3 -I testers.py run --key-file /etc/chaos/tester-client-key --server-dir SERVER
                  [--state DIR] [--minutes 60] [--count N] [--host 127.0.0.1] [--port 7171] [--log SERVER_LOG]
-                 [--scenarios FILE] [--ramp 1.0] [--keystones] [--checks] [--guided]
+                 [--scenarios FILE] [--ramp 1.0] [--keystones] [--checks] [--guided] [--worldwalk]
   report   the bug harvest of the last run (the bots' results and the server log since the run started)
              python3 -I testers.py report [--state DIR] [--log SERVER_LOG] [--scenarios FILE]
   cleanup  delete the tester accounts, their characters and every database row of them; nothing else
@@ -50,6 +50,12 @@ O804-O818 module, the journey's walk, a helper probe, a window per opcode of --s
 a failed row is tried once more, then FAIL with the reason; a closed row with closed mode off is SKIP. The report's "Guided run (O820)" has a line
 per row (FAIL first) and the totals OK / FAIL / SKIP / no test yet. With --closed; not with --journey, --keystones, --checks or --video.
 --only KEY,AREA keeps just those rows (tester_guided.select_rows; the live tester run in CI, tools/ci/live_testers.sh).
+--worldwalk (O985, tester_worldwalk.py, helper v68 `!tester campaign`): 4 bots (or --count N) share the regions of the installed campaign world
+(every city: its temple, NPCs and portal room; every act: its zone starts, cave links, boss rooms and gate; the crossings between continents) and
+walk every target on foot; the report's "Whole-world walk of the campaign map (O985)" gives PASS / FAIL / INCOMPLETE and every failing target.
+With --closed; not with --guided, --journey, --keystones, --checks or --video. --only REGION,KIND keeps those regions (city:ID, act:ID, act ...).
+--boss NAME (O981 b, helper v67; with --checks or --guided): boss_copy_walk asks for the copy of that boss (a part of its name, an act boss of the
+campaign too, e.g. caelith) instead of the highest key boss of the level, and checks an act boss's effect layer in each fight phase.
 --closed (O582, tester_closed.py; the switch data/chaos_testers_closed must be on): closed test mode. Two tester guilds are made
 before the bots log in; the bots then run the closed checks (arena, battleground, the Marches, guild war, market, the bazaar
 lock, the guards the server runs) among themselves, never with a player, and play the raid like a party of people (walk, fight, loot,
@@ -145,6 +151,7 @@ import tester_checks as TX  # noqa: E402  (the system checks, O110)
 import tester_closed as TCL  # noqa: E402  (closed test mode, O582)
 import tester_journey as TJ  # noqa: E402  (the levelling journey on foot, O654)
 import tester_guided as TGD  # noqa: E402  (the guided run: 4 bots walk a fixed checklist of every system, O820)
+import tester_worldwalk as TWW  # noqa: E402  (O985: the whole-world walk of the campaign map)
 import tester_weapons as TW  # noqa: E402  (what a weapon is worth to a class's spells, O665)
 import bot_live as BL  # noqa: E402  (the live state of the bots for the staff map, O727)
 import tester_explore as TE  # noqa: E402  (bots that walk, explore and decide by their needs, O803)
@@ -448,13 +455,22 @@ def setup(a):
     vocs = LT.parse_vocations(LT.read_text(os.path.join(data, 'XML', 'vocations.xml')))
     classes = plan_classes(a.classes, vocs)
     levels = [int(v) for v in a.levels.split(',') if v.strip()]
-    poi = LT.read_text(os.path.join(data, 'chaos_poi.lua'))
-    temples = [m[1:] for m in LT.poi_marks(poi) if m[0] == 'temple']
-    hunts = LT.hunt_marks(poi)
-    if not temples:
-        sys.exit('no temple marks in data/chaos_poi.lua (install step poi)')
+    world = TWW.load_world(a.server_dir)
+    if world is not None:
+        # O985: a generated world (install_world.py): its own temples, zone starts and spawn file; data/chaos_poi.lua and the first
+        # spawn file of data/world are the base map's there
+        temples, hunts = TWW.world_marks(world)
+        spawns = [world['spawn']] if os.path.isfile(world['spawn']) else []
+        if not temples:
+            sys.exit('no temples in the installed world %s (data/world/%s.json, -campaign.json)' % (world['id'], world['id']))
+    else:
+        poi = LT.read_text(os.path.join(data, 'chaos_poi.lua'))
+        temples = [m[1:] for m in LT.poi_marks(poi) if m[0] == 'temple']
+        hunts = LT.hunt_marks(poi)
+        if not temples:
+            sys.exit('no temple marks in data/chaos_poi.lua (install step poi)')
+        spawns = sorted(__import__('glob').glob(os.path.join(data, 'world', '*-spawn.xml')))[:1]
     plan = plan_bots(a.count, classes, levels)
-    spawns = sorted(__import__('glob').glob(os.path.join(data, 'world', '*-spawn.xml')))[:1]
     index = LT.spawn_index(LT.read_text(spawns[0])) if spawns else None
     centres = None
     pool = os.path.join(data, 'scripts', 'chaos', 'bounty_pool.lua')
@@ -467,6 +483,8 @@ def setup(a):
     positions = place_testers([lv for _, lv in plan], hunts, temples, index, centres)
     if a.journey:   # O654: the characters begin where a new one does, in the temple of Cinderhold; the journey takes them to the hunts
         positions = [TJ.start_position(temples) for _ in plan]
+    if getattr(a, 'worldwalk', False):   # O985: the world walk begins in the first temple of the world (each bot then goes to its region)
+        positions = [tuple(temples[0]) for _ in plan]
     # names: the first free "Tester Xxx" (a name a player already has is skipped, never touched)
     taken = {r[0] for r in rows(sql(["SELECT `name` FROM `players` WHERE `name` LIKE 'Tester %';"]))}
     bots, i = [], 0
@@ -1511,6 +1529,10 @@ class CheckIO(KeyIO):
     def _bot(self, name):
         return next((b for b in ONLINE.values() if b.name == name and b.alive and not b.died), None)
 
+    def _any_bot(self, name):
+        """O979: the bot of `name` also while it is dead: what a check leaves on a bot (its flee command) must be taken back after a death too"""
+        return next((b for b in ONLINE.values() if b.name == name), None)
+
     def online(self, name):
         return name if name and self._bot(name) is not None else None
 
@@ -1572,6 +1594,19 @@ class CheckIO(KeyIO):
             if b is not None:
                 b.in_raid = bool(on) and not keep_flee
                 b.stay = bool(on)
+
+    def flee_to(self, names, command=None):
+        """O977: the helper command a flee says (None: `town`, the temple). A Wandering Path ends for a member out of its area for
+        leaveSeconds, so its check retreats the bot to the path's camp (`paths camp`) while the path runs (live run 2026-12-11, fifth)"""
+        for name in names or []:
+            b = self._any_bot(name)   # O979: a dead bot too (live run 6: `_bot` skipped it, `paths camp` stayed after the check)
+            if b is not None:
+                b.flee_cmd = command
+
+    def flees(self, name):
+        """O977: [(monotonic time, health percent, command)] of the bot's flees"""
+        b = self._any_bot(name)   # O979: the flees of a bot that died in the check count too
+        return list(getattr(b, 'flee_log', None) or []) if b is not None else []
 
     def sql(self, statements):
         try:
@@ -2276,7 +2311,9 @@ def spare_entries(names, classes, server_dir):
     tester_auction.SPARE_LEVEL, the class of its ring bot, in a temple): [{'account', 'password', 'name', ...}] for setup_statements"""
     data = os.path.join(server_dir, 'data')
     vocs = LT.parse_vocations(LT.read_text(os.path.join(data, 'XML', 'vocations.xml')))
-    temples = [m[1:] for m in LT.poi_marks(LT.read_text(os.path.join(data, 'chaos_poi.lua'))) if m[0] == 'temple']
+    world = TWW.load_world(server_dir)   # O985: a generated world's temples, not the base map's marks
+    temples = TWW.world_marks(world)[0] if world is not None else \
+        [m[1:] for m in LT.poi_marks(LT.read_text(os.path.join(data, 'chaos_poi.lua'))) if m[0] == 'temple']
     out = []
     for k, (name, cls) in enumerate(zip(names, classes)):
         if cls not in vocs or not temples or not safe_name(name):
@@ -2385,6 +2422,7 @@ class TesterBot(LT.Bot):
         self.rotation = spells['rotation']
         self.all_spells = spells.get('all') or []   # O655: every spell of the class at its level (the support and learned-spell checks)
         self.heal = spells['heal']
+        self.shield = TC.shield_spell(self.all_spells)   # O983: Ward of the Mind of the Mystic, Ranger and Necromancer lines, kept up in every fight
         self.vocation = entry.get('vocation')   # O665: the rotation is rebuilt for the level the character really has (refresh_rotation)
         self.rotation_level = self.level
         self.ready = {}
@@ -2412,6 +2450,8 @@ class TesterBot(LT.Bot):
         self.last_progress = None  # the last experience or loot message (TC.hunt_outcome)
         self.last_move = None  # O689: (helper move 'hunt' / 'town', monotonic time) of the last answer, for the death line
         self.flee_check = None  # (when to judge it, health at the flee) of the flee under way (TC.flee_outcome)
+        self.flee_cmd = None    # O977: the helper command of a flee a check sets (None: `town`, the temple); `paths camp` while a path runs
+        self.flee_log = []      # O977: (monotonic time, health percent, helper command) of each flee, the checks read it
         self.npc_spoke = False
         self.nothing_to_sell = False
         self.walk_until = 0.0  # until when a blind walk is the likely cause of a "not possible"
@@ -2482,6 +2522,7 @@ class TesterBot(LT.Bot):
         self.results.log(self, 'login', 'in game')
         self.alive, self.died, self.health, self.health_at = True, False, 100, None
         self.mana, self.mana_max = None, None
+        self.ready.pop('shield', None)   # O983: a new login has no mana shield up: it is cast again at once
         self.hunt_since, self.flee_check = time.monotonic(), None  # the login spot is the hunt spot
         self.health_hist = []
         self.clock = clock
@@ -2759,10 +2800,25 @@ class TesterBot(LT.Bot):
     logout_town = False
     walk_refused = 0
 
+    shield = None   # O983: the mana shield spell of the class (TC.shield_spell), None for a class without one
+
+    def shield_on(self):
+        """O983: True when the bot keeps a mana shield (its class has Ward of the Mind at its level)"""
+        return bool(getattr(self, 'shield', None))
+
+    def shield_mana_pct(self):
+        """O983: the mana percent of a shield bot (its pool), None for any other bot or while the mana is not known"""
+        if not self.shield_on() or self.mana is None or not self.mana_max:
+            return None
+        return 100 * self.mana // max(1, self.mana_max)
+
     def on_death(self):
         if self.died:
             return
         self.died = self.after_death = True
+        if isinstance(getattr(self, 'ready', None), dict):
+            self.ready.pop('shield', None)   # O983: the death took the shield: it is cast again after the login
+        self.flee_cmd = None   # O979: a death ends the bot's Wandering Path: the next flee is the temple's (live run 6: `paths camp` after the check)
         if self.flee_check:  # the flee did not save it
             self.flee_check = None
             self.results.behaviour('flee', 'failed', self)
@@ -3123,6 +3179,8 @@ class TesterBot(LT.Bot):
                 name, why, score = None, None, None
                 if getattr(self.args, 'guided', False) and not self.guided_done:
                     name = 'guided'   # O820: the checklist of the guided run, row by row (tester_guided.py)
+                elif getattr(self.args, 'worldwalk', False):
+                    name = 'worldwalk'   # O985: the walk of its regions of the campaign world (tester_worldwalk.py), the only thing this run does
                 elif getattr(self.args, 'keystones', False) and not self.keytest_done:
                     name = 'keytest'  # before anything else, until it is through (it goes on after a death and a new login)
                 elif (getattr(self.args, 'checks', False) or getattr(self.args, 'closed', False)) and not self.checks_done:
@@ -3200,14 +3258,26 @@ class TesterBot(LT.Bot):
         if self.flee_check and now >= self.flee_check[0]:
             at_flee = self.flee_check[1]
             self.flee_check = None
-            outcome, why = TC.flee_outcome(at_flee, self.health, self.died, self.helper.get('town'), 100)   # O802: health in percent
+            kind = TC.flee_kind(self.flee_cmd)   # O977: the answer of the command the flee said (`town`, or `camp` of `paths camp`)
+            answer = self.helper.get(kind)
+            outcome, why = TC.flee_outcome(at_flee, self.health, self.died, answer, 100)   # O802: health in percent
             self.results.behaviour('flee', outcome, self)
             if outcome != 'ok':
                 self.results.count('failures', 'flee: ' + why, self)
+            if not self.died and TC.flee_fallback(self.flee_cmd, answer):
+                # O979: the camp is gone (no path runs): the temple, as a person's town portal, and no camp flee again
+                self.results.log(self, 'do', 'the camp retreat was refused (%s): flees to the temple' % str(answer.get('err'))[:60])
+                self.flee_cmd = None
+                self.say('!tester town')
+                self.back_at = now + FLEE_REST
+                self.rest_since = now
+                self.flee_log.append((now, self.health, 'town'))
+                del self.flee_log[:-20]
+                return
         for kind, until in list(self.pending.items()):
             if now > until:
                 self.settle(kind, 'failed')
-        if self.back_at and not self.stay and not self.video() and TC.back_due(now, self.back_at, self.health, self.rest_since):
+        if self.back_at and not self.stay and not self.video() and TC.back_due(now, self.back_at, self.health, self.rest_since, self.shield_mana_pct()):
             # O800: back once the health is up again (or after BACK_WAIT_MAX); after two deaths or flees in a row an easier hunt
             self.back_at, self.rest_since = None, None
             if self.walking():
@@ -3251,7 +3321,8 @@ class TesterBot(LT.Bot):
                 self.pend('potion', now)
                 self.last_potion = 'health'
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
-        if pot and self.cid and self.ready.get('potion', 0) <= now and TC.mana_potion_due(self.health, self.mana, self.mana_max):
+        if pot and self.cid and self.ready.get('potion', 0) <= now and TC.mana_potion_due(
+                self.health, self.mana, self.mana_max, TC.SHIELD_MANA_POTION_AT if self.shield_on() else None):
             self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0) + struct.pack('<I', self.cid))   # O663: a person drinks a mana potion
             self.ready['potion'] = now + 1.1
             self.last_potion = 'mana'   # O802: its speech is not the health potion's
@@ -3261,20 +3332,34 @@ class TesterBot(LT.Bot):
         if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule
             why = 'low' if self.health <= TC.FLEE_LAST and self.ready.get('heal', 0) > now and self.ready.get('potion', 0) > now else None
         else:
-            why = TC.flee_due(self.health, self.health_hist, now)
+            why = TC.flee_due(self.health, self.health_hist, now) or TC.shield_flee_due(self.shield_on(), self.mana, self.mana_max)
         if why and not self.in_raid and not self.back_at and self.ready.get('flee', 0) <= now:
             # O800: at FLEE_AT whatever is ready, or under FLEE_SOFT when the health falls faster than it lasts (was: under 20 %
             # with the heal and the potion both on cooldown, one second from death in a pack)
-            self.helper.pop('town', None)
-            self.say('!tester town')
+            cmd = self.flee_cmd or 'town'   # O977: a check that holds a Wandering Path retreats to the path's camp, not the temple
+            self.helper.pop(TC.flee_kind(cmd), None)
+            self.say('!tester ' + cmd)
+            self.flee_log.append((now, self.health, cmd))
+            del self.flee_log[:-20]
             self.ready['flee'] = now + 30
-            self.back_at = now + FLEE_REST
+            if not self.flee_cmd:   # the camp retreat keeps the check's loop going: no rest in the temple, a second retreat 30 s on
+                self.back_at = now + FLEE_REST
             self.rest_since = now
             self.trouble = (self.trouble or []) + [now]
             del self.trouble[:-10]
             self.flee_check = (now + TC.FLEE_LOOK, self.health)
             self.results.behaviour('flee', 'tried')
-            self.results.log(self, 'do', 'flee at %d %% health (%s)' % (self.health, why))
+            self.results.log(self, 'do', 'flee at %d %% health (%s)%s' % (self.health, why, '' if cmd == 'town' else ': ' + cmd))
+            return
+        if self.shield_on() and TC.shield_due(self.shield, self.ready, now, self.mana):
+            # O983: Ward of the Mind up in every fight, as the survival model counts it (the mana takes the hits first)
+            sp = self.shield
+            self.say(sp['words'])
+            self.mark_act('spell ' + sp['words'])
+            self.tally_count('cast:shield')
+            self.ready['shield'] = now + TC.SHIELD_EVERY
+            self.ready[sp['words']] = now + sp['cooldown'] / 1000.0 + TC.CAST_SLOP
+            self.ready[sp.get('group') or 'support'] = now + sp['groupcooldown'] / 1000.0 + TC.CAST_SLOP
             return
         if self.rotation_paused:   # O686 phase 8: a check casts the pair of spells itself (the rotation would take the attack group between the two)
             return
@@ -3420,6 +3505,7 @@ class TesterBot(LT.Bot):
         spells, model, by_id, auto = ctx
         cs = class_spells(spells, model, by_id.get(self.vocation, ''), level, auto)
         self.rotation, self.heal, self.all_spells = cs['rotation'], cs['heal'], cs.get('all') or []
+        self.shield = TC.shield_spell(self.all_spells)
         self.rotation_level = level
         return True
 
@@ -10021,6 +10107,85 @@ TesterBot.guided_checks = None       # its CheckRun for the check rows (apart fr
 TesterBot.guided_done = False
 
 
+# ------------------------------------------------------------------------------------------------ the whole-world walk (O985)
+WORLDWALK = {'regions': {}, 'bots': set(), 'done': set()}   # the regions of a --worldwalk run by id, its bots, the bots through their list
+WORLDWALK_REST = 20.0   # seconds a bot through its regions walks round its temple before it looks again whether the others are through
+
+
+def worldwalk_setup(a, bots, results, clock):
+    """O985: the campaign world of the server folder (tester_worldwalk.load_world), its plan split among the bots by region;
+    results.d['worldwalk'] holds the plan, every row and the verdict's numbers"""
+    world = TWW.load_world(a.server_dir)
+    regions = TWW.plan(world) if world is not None else []
+    if getattr(a, 'only', ''):   # --only REGION,KIND: those regions (city:ID, act:ID, stairs:ID) or kinds (city, act, stairs)
+        want = {w.strip() for w in a.only.split(',') if w.strip()}
+        regions = [r for r in regions if r['id'] in want or r['kind'] in want]
+    split = TWW.assign(regions, [b.name for b in bots])
+    st = results.d['worldwalk'] = TWW.new_state(regions, split)
+    st['world'] = world['id'] if world is not None else None
+    WORLDWALK['regions'] = {r['id']: r for r in regions}
+    WORLDWALK['bots'] = {b.name for b in bots}
+    WORLDWALK['done'] = set()
+    WORLDWALK['clock'] = clock
+    if world is None:
+        print('world walk (O985): no generated world installed in %s (data/world/chaos_world.json naming the mapName of config.lua): '
+              'nothing to walk' % a.server_dir, flush=True)
+    print('world walk (O985): world %s, %d regions, %d targets, %d bots (%s)' % (
+        st['world'], len(regions), st['planned'], len(bots), ', '.join('%s %d' % (n, len(r)) for n, r in split.items())), flush=True)
+
+
+def worldwalk_end(bots, results):
+    """O985: the targets no bot reached before the run ended are rows 'skip' with "not reached" (INCOMPLETE in the verdict)"""
+    st = results.d.get('worldwalk')
+    if st is None:
+        return
+    TWW.not_reached(st, list(WORLDWALK['regions'].values()))
+    v, why = TWW.verdict(st)
+    st['verdict'], st['why'] = v, why
+    WORLDWALK['regions'] = {}
+
+
+async def worldwalk_do(self, clock):
+    """O985: the bot's regions one after the other (tester_worldwalk.walk_region): every target on foot, judged there; the act gates
+    open for it first (`campaign open`, TEST ONLY), so the walk crosses every act. A bot that left the game goes on with the same target
+    after its next login. Through its list it walks round the temple until every bot is through, then the run ends"""
+    st = self.results.d.get('worldwalk')
+    if st is None:
+        return None
+    self.stay = True
+    io = ExploreIO(self, clock)
+    ex = self.explorer_of()
+    if not getattr(self, 'worldwalk_opened', False):
+        r = await io.helper('campaign open', 'campaign', TWW.ANSWER)
+        if not isinstance(r, dict) or r.get('err'):
+            why = r.get('err') if isinstance(r, dict) else 'no answer'
+            st.setdefault('errors', []).append('%s: campaign open: %s' % (self.name, why))
+            self.results.count('failures', 'world walk: `!tester campaign open` refused: %s (helper v68 and closed test mode)' % why, self)
+            WORLDWALK['done'].add(self.name)
+        else:
+            self.worldwalk_opened = True
+    if self.name not in WORLDWALK['done']:
+        for rid in st['split'].get(self.name, []):
+            region = WORLDWALK['regions'].get(rid)
+            if region is None:
+                continue
+            self.live_set(goal='World walk', why='walks %s on foot (%s)' % (region['name'], rid),
+                          plan=['Every target of the region on foot', 'At each: hi to the NPC, the hole, the portal, the gate sealed and open'])
+            if not await TWW.walk_region(io, ex, st, region):
+                return True   # the bot left the game: the next login goes on with the same target
+        WORLDWALK['done'].add(self.name)
+        self.results.log(self, 'do', 'world walk: its regions are through')
+    if WORLDWALK['done'] >= WORLDWALK['bots']:
+        clock['stop'] = True
+        return True
+    await self.stroll(clock, WORLDWALK_REST, 'its regions are through: waits for the others')
+    return True
+
+
+TesterBot.do_worldwalk = worldwalk_do   # O985: the behaviour `worldwalk` of act()
+TesterBot.worldwalk_opened = False
+
+
 # ------------------------------------------------------------------------------------------------ run
 def class_spells(spells, model, vocation, level, auto=None):
     """{'rotation': attack and support spells (loadtest.rotation_for), 'heal': the best healing spell (or None)}. `auto` (O663): (the Auto setup table of
@@ -10082,6 +10247,8 @@ async def run_bots(a, entries):
         seen_class[e.get('class')] = bots[-1].class_index + 1
     if getattr(a, 'guided', False):
         guided_setup(a, bots, results, clock)   # O820: the checklist split among the bots
+    if getattr(a, 'worldwalk', False):
+        worldwalk_setup(a, bots, results, clock)   # O985: the campaign world's regions split among the bots
     saver = asyncio.ensure_future(save_results_loop(a, results))
     liver = asyncio.ensure_future(live_loop(board)) if board is not None else None
     tasks = []
@@ -10092,6 +10259,7 @@ async def run_bots(a, entries):
         await asyncio.sleep(a.ramp)
     await asyncio.gather(*tasks)
     guided_end(bots, results)   # O820: the rows no bot reached are SKIP "not reached"
+    worldwalk_end(bots, results)   # O985: the targets no bot reached, and the verdict
     for bot in bots:
         bot.flush_keytest('the run ended before the bot was through: it was out of the game or dead')
         if bot.checks is not None and not bot.checks_flushed:
@@ -10377,6 +10545,8 @@ def report_text(a):
         text += '\n'.join(TA.report_lines(res['auction'])) + '\n'
     if res.get('guided'):   # O820: the checklist of the guided run: FAIL rows first, the table, the totals
         text += '\n'.join(TGD.report_lines(res['guided'])) + '\n'
+    if res.get('worldwalk'):   # O985: the whole-world walk: verdict, targets by kind, FAIL rows, the split
+        text += '\n'.join(TWW.report_lines(res['worldwalk'])) + '\n'
     if res.get('daily'):   # O818: daily claims and streaks, pass tiers and claims, tasks done and counted, the findings
         text += '\n'.join(DLY.report_lines(res['daily'])) + '\n'
     if not log:
@@ -10419,10 +10589,11 @@ def parse(argv):
                 '--levels': ','.join(str(v) for v in LEVELS), '--classes': 'auto', '--hash-iterations': 120000, '--town': 1,
                 '--minutes': TC.DEFAULT_MINUTES, '--host': '127.0.0.1', '--port': 7171, '--log': '',
                 '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': '',
+                '--boss': '',
                 '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int}
     vals = dict(defaults)
-    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--teleports': False, '--guided': False}
+    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--teleports': False, '--guided': False, '--worldwalk': False}
     i = 1
     while i < len(argv):
         k = argv[i]
@@ -10457,12 +10628,24 @@ def parse(argv):
     if not 0 <= a.retreat_at <= 99:
         sys.exit('--retreat-at 1..99 (percent health; 0 or no option is the usual 30)')
     TX.set_retreat_at(a.retreat_at)   # O662: the scenario of a second retreat (0 = the usual 30 percent)
+    try:
+        TX.set_boss(a.boss)   # O981 b: boss_copy_walk asks for that boss by name (an act boss too)
+    except ValueError as e:
+        sys.exit(str(e))
     a.guided = flags['--guided']   # O820: 4 bots (or --count N) walk the checklist of tester_guided.py
     if a.guided and (a.journey or a.keystones or a.video or a.checks):
         sys.exit('--guided is a run of its own: not with --journey, --keystones, --video or --checks (it plays the checks as rows; '
                  'server/README.md "Guided tester run (O820)")')
     if a.guided and a.cmd == 'run' and a.count is None:
         a.count = TGD.BOTS
+    a.worldwalk = flags['--worldwalk']   # O985: the bots walk the whole campaign world by region (tester_worldwalk.py)
+    if a.worldwalk and (a.guided or a.journey or a.keystones or a.video or a.checks):
+        sys.exit('--worldwalk is a run of its own: not with --guided, --journey, --keystones, --video or --checks '
+                 '(server/README.md "Whole-world walk of the campaign map (O985)")')
+    if a.worldwalk and a.cmd == 'run' and not a.closed:
+        sys.exit('--worldwalk needs --closed (its gate test and its steps to a region are TEST ONLY)')
+    if a.worldwalk and a.cmd == 'run' and a.count is None:
+        a.count = TWW.BOTS
     a.no_gear = flags['--no-gear']   # O658: no gear-up before the hard checks (the old gearless run, for a comparison)
     if a.journey and (a.keystones or a.checks or a.closed):
         sys.exit('--journey is a run of its own: not with --keystones, --checks or --closed (server/README.md "The levelling journey on foot (O654)")')

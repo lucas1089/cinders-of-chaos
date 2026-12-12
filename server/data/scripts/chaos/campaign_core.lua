@@ -10,7 +10,10 @@
 --              copies = {{copy, area, dx, dy, box = {x1, y1, x2, y2}, start = {x, y, z}, cap}}}}   in play order
 --   gates  = {{id, aid, kind = "hole" | "portal" | "passage", at = {x, y, z}, to = {x, y, z}, from = {x, y, z}, boss,
 --              from_act, to_act, zone}}   (passage, O972: a tile of the foot path across the ridge between two acts;
---              from is the tile before it on the side of the act before, to the tile after it)
+--              from is the tile before it on the side of the act before, to the tile after it; worlds of O974 on have
+--              none: every act is open on foot, owner 2026-12-11)
+--   entries = {{id, act, from_act, at = {x, y, z}, sign = {x, y, z} or nil, sign_id, text}}   (O974: the end of the
+--              open passage into an act and the sign there with its level band in pt-BR; it informs, it never refuses)
 --   cities = {{id, name, act, cont, temple = {x, y, z}, serves = {act id}, waypoint = {x, y, z} or nil,
 --              tp_portals = {{at = {x, y, z}, target = area id, kind = "zone" | ...}}}}
 -- Positions are {x, y, z} lists in the data; the core turns them into {x =, y =, z =}.
@@ -81,7 +84,8 @@ function K.index(data, cfg)
 		return nil, "no acts or zones"
 	end
 	local idx = {world = data.world, name = data.name, acts = {}, actById = {}, zones = {}, zoneById = {}, areaToCopy = {},
-		gates = {}, gateByAid = {}, cities = {}, cityById = {}, actBoss = {}, bossNames = {}, firstZoneOfAct = {}}
+		gates = {}, gateByAid = {}, cities = {}, cityById = {}, actBoss = {}, bossNames = {}, firstZoneOfAct = {},
+		entries = {}, open = not (cfg and cfg.sealed)}
 	local bitsMax = cfg and cfg.storage and (cfg.storage.waypointKeys * cfg.storage.bitsPerKey) or 90
 	if #data.acts > 30 then
 		return nil, "more than 30 acts (one storage bit each)"
@@ -170,6 +174,20 @@ function K.index(data, cfg)
 			idx.actBoss[g.from_act] = g.boss
 		end
 	end
+	-- O974: the entries of the acts (the open passage's end and its sign)
+	for i, e in ipairs(type(data.entries) == "table" and data.entries or {}) do
+		if not idx.actById[e.act] then
+			return nil, "entry " .. i .. ": unknown act " .. tostring(e.act)
+		end
+		local en = {id = e.id, act = e.act, from_act = e.from_act, at = K.pos(e.at)}
+		if not en.at then
+			return nil, "entry " .. tostring(e.id) .. ": no position"
+		end
+		if K.pos(e.sign) and type(e.text) == "string" and e.text ~= "" then
+			en.sign, en.signId, en.text = K.pos(e.sign), tonumber(e.sign_id), e.text
+		end
+		idx.entries[#idx.entries + 1] = en
+	end
 	-- an act without a gate after it (the last act): the boss of its last zone with a boss
 	for _, act in ipairs(idx.acts) do
 		if not idx.actBoss[act.id] then
@@ -246,13 +264,14 @@ function K.actDone(idx, mask, actId)
 	return act ~= nil and K.hasBit(mask, act.index - 1)
 end
 
--- may a character enter the zones of an act? -> true, or false and the boss name that opens it
+-- may a character enter the zones of an act? -> true, or false and the boss name that opens it. O974 (owner
+-- 2026-12-11): every act is open unless campaign_config.lua `sealed` is set (idx.open)
 function K.actOpen(idx, actId, mask, accountDone)
 	local act = idx.actById[actId]
 	if not act then
 		return false, nil
 	end
-	if act.index == 1 or accountDone then
+	if idx.open or act.index == 1 or accountDone then
 		return true
 	end
 	local prev = idx.acts[act.index - 1]
@@ -264,7 +283,7 @@ end
 
 -- a gate tile of the gate block: open when the act before it is done (or the account finished the campaign)
 function K.gatePass(idx, gate, mask, accountDone)
-	if accountDone or K.actDone(idx, mask, gate.from_act) then
+	if idx.open or accountDone or K.actDone(idx, mask, gate.from_act) then
 		return true
 	end
 	return false, gate.boss or idx.actBoss[gate.from_act] or gate.from_act
@@ -658,8 +677,8 @@ end
 
 -- the guide target of a quest step (the quest guide wisp, questguide.lua source "campaign"): -> {pos, n} or nil.
 -- here = the character's position. The places follow the character's instance (the same copy number when the target
--- zone has it). A talk step of an act after the first points at the act gate while the character still stands in the
--- act before (the gate is a door on the foot path); a kill step points nowhere once the character is in its zone
+-- zone has it). A talk step of an act after the first points at the act's entry (O974: the end of the open passage)
+-- while the character still stands in the act before; a kill step points nowhere once the character is in its zone
 function K.questTarget(idx, act, step, here)
 	if type(step) ~= "table" then
 		return nil
@@ -674,6 +693,11 @@ function K.questTarget(idx, act, step, here)
 		return {x = p.x + cp.dx - base.dx, y = p.y + cp.dy - base.dy, z = p.z}
 	end
 	if step.kind == "talk" then
+		for _, e in ipairs(idx.entries) do
+			if e.act == act.id and cpHere and cpHere.zone.act == e.from_act then
+				return {pos = e.at, n = act.name}
+			end
+		end
 		for _, g in ipairs(idx.gates) do
 			if g.to_act == act.id and cpHere and cpHere.zone.act == g.from_act then
 				return {pos = g.at, n = act.name}

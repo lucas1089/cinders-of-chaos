@@ -658,38 +658,167 @@ def drop_orphans(res, found):
 COMPILE_AT = (14400, 14400)     # the planner compiles inside its content block; the world moves the result to its place
 
 
+_compile_cache = {}
+_source_digest = []
+
+
+# the world and campaign layers, the tests and the tester bots: an edit there leaves every compiled plan as it was
+DIGEST_SKIP = {'world_continent.py', 'world_campaign.py', 'campaign_audit.py', 'world_places.py', 'install_world.py'}
+
+
+def source_digest():
+    """one digest of every file the planner reads (the tools, their plans and tables, the generator's Lua, the id
+    files): a cached compile is used only while all of them are the same (O974)"""
+    if not _source_digest:
+        import hashlib
+        h = hashlib.sha256()
+        server = os.path.dirname(HERE)
+        roots = [HERE, os.path.join(server, 'data', 'lib')]
+        for root in roots:
+            for d, dirs, files in sorted(os.walk(root)):
+                dirs[:] = sorted(x for x in dirs if x != '__pycache__')
+                for fn in sorted(files):
+                    if d == HERE and (fn in DIGEST_SKIP or fn.endswith('_test.py') or fn.startswith('tester_')):
+                        continue
+                    if fn.endswith(('.py', '.lua', '.json', '.csv', '.tsv', '.txt')):
+                        path = os.path.join(d, fn)
+                        h.update(os.path.relpath(path, server).encode())
+                        with open(path, 'rb') as f:
+                            h.update(f.read())
+        chaos = os.path.join(server, 'data', 'scripts', 'chaos')
+        for fn in sorted(os.listdir(chaos)) if os.path.isdir(chaos) else ():
+            if fn.startswith(('areagen', 'cryptkit', 'campaign')) and fn.endswith('.lua'):
+                with open(os.path.join(chaos, fn), 'rb') as f:
+                    h.update(fn.encode() + f.read())
+        _source_digest.append(h.hexdigest())
+    return _source_digest[0]
+
+
+def _cache_key(plan, client_pair, tries):
+    import hashlib
+    tag = [(t.__qualname__, t.__code__.co_firstlineno, repr([c.cell_contents for c in (t.__closure__ or ())]))
+           for t in tries]
+    blob = json.dumps([plan, client_pair, tag, SEED_TRIES], sort_keys=True, default=str)
+    return hashlib.sha256(blob.encode()).hexdigest()
+
+
 def compile_or_fail(plan, client_pair, log, tries=()):
     """compile the plan (its origin a world tile: compiled at COMPILE_AT, then moved); on a QA error retry with each
     plan change of `tries` (a function plan -> plan or None), then with up to SEED_TRIES other seeds (the outline and
-    building checks of the planner hold a seed or refuse it; the next seed is as deterministic)"""
-    last, fails = None, []
+    building checks of the planner hold a seed or refuse it; the next seed is as deterministic). The answer at
+    COMPILE_AT is kept by the plan's digest: in memory, and on disk when CINDERS_PLAN_CACHE names a folder (O974;
+    the digest takes the planner's sources, so an edit of any of them compiles again)"""
+    import pickle
+    o = plan['origin']
+    key = _cache_key(dict(plan, origin=dict(x=0, y=0, z=o['z'])), client_pair, tries)
+    folder = os.environ.get('CINDERS_PLAN_CACHE')
+    path = os.path.join(folder, source_digest()[:16], key + '.pickle') if folder else None
+    hit = _compile_cache.get(key)
+    if hit is None and path and os.path.isfile(path):
+        try:
+            with open(path, 'rb') as f:
+                hit = pickle.load(f)
+        except (OSError, EOFError, pickle.UnpicklingError):
+            hit = None
+    if hit is not None:
+        p0, res0 = pickle.loads(hit) if isinstance(hit, bytes) else hit
+        _compile_cache[key] = hit if isinstance(hit, bytes) else pickle.dumps(hit, protocol=4)
+        p0 = dict(p0, origin=dict(o))
+        return p0, shift_result(res0, o['x'] - COMPILE_AT[0], o['y'] - COMPILE_AT[1])
+    p, res0 = _compile_or_fail(plan, client_pair, log, tries)
+    blob = pickle.dumps((p, res0), protocol=4)
+    _compile_cache[key] = blob
+    if path:
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            tmp = path + '.%d.tmp' % os.getpid()
+            with open(tmp, 'wb') as f:
+                f.write(blob)
+            os.replace(tmp, path)
+        except OSError:
+            pass
+    return p, shift_result(res0, o['x'] - COMPILE_AT[0], o['y'] - COMPILE_AT[1])
+
+
+def _try_compile(q, client_pair):
+    """one candidate plan (origin at COMPILE_AT): -> (None, result) when it compiles cleanly, else (errors, None)"""
+    try:
+        res = PC.compile_plan(q, client_pair=client_pair)
+    except PC.CompileError as e:
+        return str(e).splitlines()[:4], None
+    errs = PC.qa_errors(res)
+    if not errs:
+        found = area_audit(res, client_pair)
+        for _round in range(3):
+            if not found or any(c != 'ORPHAN_BORDER' for c, _p, _i in found) or not drop_orphans(res, found):
+                break
+            found = area_audit(res, client_pair)
+        errs = ['%s %d,%d,%d' % ((c,) + tuple(pos)) for c, pos, _i in found[:3]]
+    if not errs:
+        return None, res
+    return errs[:4], None
+
+
+_pool = []
+
+
+def compile_jobs():
+    """how many candidate plans compile at once: CINDERS_PLAN_JOBS, else the processors (at most 4); 1 = one by one"""
+    try:
+        n = int(os.environ.get('CINDERS_PLAN_JOBS') or 0)
+    except ValueError:
+        n = 0
+    return n if n > 0 else max(1, min(4, os.cpu_count() or 1))
+
+
+def _executor():
+    if not _pool:
+        import concurrent.futures as CF
+        import multiprocessing as MP
+        try:
+            ctx = MP.get_context('fork')
+        except ValueError:
+            return None
+        _pool.append(CF.ProcessPoolExecutor(max_workers=compile_jobs(), mp_context=ctx))
+    return _pool[0]
+
+
+def _compile_or_fail(plan, client_pair, log, tries=()):
+    """the compile itself: -> (plan as compiled, result at COMPILE_AT). The candidates (the plan, each change of tries,
+    the other seeds) are tried in their order; with more than one job a window of them compiles at once and the first
+    clean one in that order is taken, so the answer is the one a compile one by one gives (O974)"""
+    fails = []
     last_try = tries[-1] if tries else (lambda p: p)
     reseed = tuple((lambda p, k=k: dict(p if k % 2 else last_try(p), seed=(p['seed'] + 7919 * k) % 1999999999 + 1))
                    for k in range(1, SEED_TRIES + 1))
+    cands = []
     for change in (None,) + tuple(tries) + reseed:
         p = plan if change is None else change(copy.deepcopy(plan))
         if p is None:
             continue
         o = p['origin']
-        q = dict(p, origin=dict(x=COMPILE_AT[0], y=COMPILE_AT[1], z=o['z']))
-        try:
-            res = PC.compile_plan(q, client_pair=client_pair)
-        except PC.CompileError as e:
-            last = str(e).splitlines()[:4]
-            fails.append(last)
-            continue
-        errs = PC.qa_errors(res)
-        if not errs:
-            found = area_audit(res, client_pair)
-            for _round in range(3):
-                if not found or any(c != 'ORPHAN_BORDER' for c, _p, _i in found) or not drop_orphans(res, found):
+        cands.append((p, dict(p, origin=dict(x=COMPILE_AT[0], y=COMPILE_AT[1], z=o['z']))))
+    jobs = compile_jobs()
+    ex = _executor() if jobs > 1 else None
+    i = 0
+    while i < len(cands):
+        window = cands[i:i + (jobs if ex else 1)]
+        if ex:
+            futs = [ex.submit(_try_compile, q, client_pair) for _p, q in window]
+            outs = []
+            for f in futs:
+                outs.append(f.result())
+                if outs[-1][0] is None:
                     break
-                found = area_audit(res, client_pair)
-            errs = ['%s %d,%d,%d' % ((c,) + tuple(pos)) for c, pos, _i in found[:3]]
-        if not errs:
-            return p, shift_result(res, o['x'] - COMPILE_AT[0], o['y'] - COMPILE_AT[1])
-        last = errs[:4]
-        fails.append(last)
+            for f in futs[len(outs):]:
+                f.cancel()
+        else:
+            outs = [_try_compile(window[0][1], client_pair)]
+        for (p, _q), (errs, res) in zip(window, outs):
+            if errs is None:
+                return p, res
+            fails.append(errs)
+        i += len(window)
     raise WorldError('area %s does not compile cleanly in %d tries: %s' % (
         plan['id'], len(fails), ' | '.join('; '.join(map(str, f[:2])) for f in fails)))
 
@@ -993,17 +1122,63 @@ def surface_border_ids(client_pair=None):
 
 
 D4 = ((0, -1), (1, 0), (0, 1), (-1, 0))
+# the stock grounds of areaplan_build.lua addStock: name -> (z, grounds, first id of its 12 edge pieces)
+STOCK_FAMILIES = {'st_grass': (3600, tuple(range(4526, 4542)), 4542), 'st_snow': (3650, (670,), 4737),
+                  'st_ice': (3550, (671, 6683, 6684, 6685, 6686), 6695), 'st_dirt': (3450, (103,), None)}
+MR_PIECE_ORDER = ('n', 'e', 's', 'w', 'cnw', 'cne', 'csw', 'cse', 'dnw', 'dne', 'dsw', 'dse')
+# O980: the coast kinds of a campaign world. Each a band of our own pack ground (art_items.csv ground_<name>, its 12
+# border pieces border_<name>_*) along the sea and the shore set of the same pack on the water (shore_<set>_*):
+# kind -> (ground key, shore set key, z of its family). The z sit round the stock grounds as the editor's (EDITOR_Z of
+# gen_editor_brushes.py): every coast family lays its own edge ('*') on what is lower, the higher land its edge on it
+COAST_KINDS = {'sand': ('fine_sand', 'sand_beach', 3050), 'rock': ('flagstone_floor', 'rock', 3300),
+               'earth': ('loam', 'mud_bank', 3460), 'snow': ('fresh_snow', 'snow_bank', 3660)}
+ART_PIECE = {'n': 'n', 'e': 'e', 's': 's', 'w': 'w', 'cnw': 'nw', 'cne': 'ne', 'csw': 'sw', 'cse': 'se',
+             'dnw': 'in_nw', 'dne': 'in_ne', 'dse': 'in_se', 'dsw': 'in_sw'}
+_COAST = {}
+
+
+def coast_art():
+    """O980: {kind: dict(family, ground, z, pieces {MR name: id}, shore {shore name: id})} from art_items.csv"""
+    if _COAST:
+        return _COAST
+    import csv
+    ids = {}
+    with open(os.path.join(SERVER, 'data', 'items', 'art_items.csv'), encoding='utf-8', newline='') as f:
+        for r in csv.DictReader(f):
+            ids[r['key']] = int(r['server_id'])
+    for kind, (g, sh, z) in COAST_KINDS.items():
+        pieces = {mr: ids['border_%s_%s' % (g, a)] for mr, a in ART_PIECE.items() if 'border_%s_%s' % (g, a) in ids}
+        pre = 'shore_%s_' % sh
+        shore = {k[len(pre):]: v for k, v in ids.items() if k.startswith(pre)}
+        if 'ground_' + g in ids and len(pieces) == 12 and len(shore) == 19:
+            _COAST[kind] = dict(family='coast_' + kind, ground=ids['ground_' + g], z=z, pieces=pieces, shore=shore)
+    return _COAST
 
 
 class Surface:
     """the surface floor of every continent after the merge (O860): roads carved through the land, the frames and the
     rock rims of the areas, and the border pieces of the land, the frames and the roads"""
 
-    def __init__(self, tiles, walk, areas, client_pair):
+    def __init__(self, tiles, walk, areas, client_pair, stock=False):
         cfg = audit_cfg(client_pair)
         self.tiles, self.walk, self.areas, self.client_pair = tiles, walk, areas, client_pair
         self.fam, self.z, self.walkable = {}, {}, {}
         fams = dict(cfg['families'])
+        rules = dict(cfg['borders'])
+        pieces = dict(cfg['pieces'])
+        if stock:
+            # O974: the stock grounds the planner adds in areaplan_build.lua (addStock): a hunt's light grass meets the
+            # land with its own edge pieces, not a plain cut
+            for name, (z_, grounds, first) in STOCK_FAMILIES.items():
+                fams.setdefault(name, dict(z=z_, grounds=[[g, 1] for g in grounds]))
+                if first:
+                    pieces.setdefault(name, dict(zip(MR_PIECE_ORDER, range(first, first + 12))))
+                    rules.setdefault(name, {'*': name})
+            # O980: the coast bands of a campaign world (sand, rock, earth, grass, snow), each with its own edge
+            for kind, d in coast_art().items():
+                fams.setdefault(d['family'], dict(z=d['z'], grounds=[[d['ground'], 1]]))
+                pieces.setdefault(d['family'], dict(d['pieces']))
+                rules.setdefault(d['family'], {'*': d['family']})
         water = set()
         for name, d in ((cfg.get('water') or {}).get('families') or {}).items():
             fams.setdefault(name, d)
@@ -1016,10 +1191,12 @@ class Surface:
                 if isinstance(row[0], int):
                     self.fam.setdefault(row[0], name)
         self.no_carve = water | {'lava'}
+        self.water_fams = water
+        self.shored = 0
         self.water_ids = {i for name in water for row in fams[name].get('grounds', []) for i in row[:1] if isinstance(i, int)}
-        self.pieces = {n: {k: v for k, v in p.items() if isinstance(v, int)} for n, p in cfg['pieces'].items()}
-        self.border_ids = surface_border_ids(client_pair)
-        self.rules = cfg['borders']
+        self.pieces = {n: {k: v for k, v in p.items() if isinstance(v, int)} for n, p in pieces.items()}
+        self.border_ids = surface_border_ids(client_pair) | {i for p in self.pieces.values() for i in p.values()}
+        self.rules = rules
         self.families = fams
         obstacles = set()
         for theme in cfg['themes'].values():
@@ -1037,6 +1214,7 @@ class Surface:
         for a in areas:
             self.core.update(a['res']['tiles'])
         self.road, self.carved = set(), set()
+        self.both = False
 
     def family(self, k):
         t = self.tiles.get(k)
@@ -1160,25 +1338,41 @@ class Surface:
                             path=[list(way[0]), list(way[-1])] if way else []))
         return out
 
+    def edge(self, f, g):
+        """the piece set an f tile carries next to a g tile: the higher family's edge on the lower tile by its rule;
+        with `both` (a campaign world, O974) a higher family with no edge toward the lower one takes the lower
+        family's edge on its own tile, so no two families meet with a plain cut where either has pieces"""
+        zf, zg = self.z.get(f, 0), self.z.get(g, 0)
+        if zg > zf:
+            rule = self.rules.get(g) or {}
+            return self.pieces.get(rule.get(f) or rule.get('*'))
+        if self.both and zg < zf and f not in self.water_fams:   # O980: water never takes a land's edge
+            mine = self.rules.get(f) or {}
+            if self.pieces.get(mine.get(g) or mine.get('*')):
+                return None
+            rule = self.rules.get(g) or {}
+            return self.pieces.get(rule.get(f) or rule.get('*'))
+        return None
+
+    def bordered(self, f, g):
+        """True when two families meet with an edge one way or the other"""
+        return bool(self.edge(f, g) or self.edge(g, f))
+
     def lay(self, k):
         """the border pieces of one land, frame or road tile: of every higher family round it, by its rule"""
         t = self.tiles[k]
         f = self.fam.get(t['ground'])
         if f is None:
             return
-        zf = self.z[f]
         keep = [(i, a) for i, a in t['items'] if i not in self.border_ids]
         hi = {}
         for dx, dy in C.D8:
             g = self.family((k[0] + dx, k[1] + dy, k[2]))
-            if g and g != f and self.z.get(g, 0) > zf:
+            if g and g != f and self.edge(f, g):
                 hi.setdefault(g, set()).add((dx, dy))
         pieces, seen = [], set()
         for g in sorted(hi, key=lambda g_: (self.z[g_], g_)):
-            rule = self.rules.get(g) or {}
-            ps = self.pieces.get(rule.get(f) or rule.get('*'))
-            if not ps:
-                continue
+            ps = self.edge(f, g)
             on = hi[g]
             names = MR.border_pieces((0, -1) in on, (1, 0) in on, (0, 1) in on, (-1, 0) in on, (1, -1) in on,
                                      (-1, -1) in on, (1, 1) in on, (-1, 1) in on)
@@ -1225,10 +1419,13 @@ class Surface:
         for _round in range(3):
             if not near:
                 return 0
-            sub = self.tiles if everywhere else {}
-            for k in (() if everywhere else near):
-                for dx in range(-3, 4):
-                    for dy in range(-3, 4):
+            # an orphan piece depends on its 8 neighbours only (map_tile_rules.PIECE_SIDES): the pieces and the ring
+            # round them are enough, the whole map is not written out (O974)
+            r = 1 if everywhere else 3
+            sub = {}
+            for k in near:
+                for dx in range(-r, r + 1):
+                    for dy in range(-r, r + 1):
                         n = (k[0] + dx, k[1] + dy, k[2])
                         if n in self.tiles:
                             sub[n] = self.tiles[n]
@@ -1241,6 +1438,7 @@ class Surface:
                 t = self.tiles[pos]
                 t['items'] = [it for it in t['items'] if it[0] != pid]
             left = len(found)
+            near = {pos for _c, pos, _i in found}
         return left
 
 

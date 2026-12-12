@@ -901,3 +901,20 @@
 		<vocation name="Sentinel" />
 	</instant>
 <!-- END attack kit -->
+<!-- BEGIN new spells (O982, docs/NOVAS_MAGIAS.md): ids 256-444, 9 a class; the line lots write their rows between their
+     markers. tools/register_spells.py registers them only when config.lua says chaosWideSpellIds = true (engine src-patch 0079). -->
+	<!-- BEGIN new spells Warrior line (lot 1: Warrior 256-264, Juggernaut 265-273, Berserker 274-282) -->
+	<!-- END new spells Warrior line -->
+	<!-- BEGIN new spells Ranger line (lot 2: Ranger 283-291, Deadeye 292-300, Beastmaster 301-309) -->
+	<!-- END new spells Ranger line -->
+	<!-- BEGIN new spells Mystic line (lot 3: Mystic 310-318, Elementalist 319-327, Illusionist 328-336) -->
+	<!-- END new spells Mystic line -->
+	<!-- BEGIN new spells Thief line (lot 4: Thief 337-345, Ninja 346-354, Samurai 355-363) -->
+	<!-- END new spells Thief line -->
+	<!-- BEGIN new spells Necromancer line (lot 5: Necromancer 364-372, Lich 373-381, Bone Lord 382-390) -->
+	<!-- END new spells Necromancer line -->
+	<!-- BEGIN new spells Monk line (lot 6: Monk 391-399, Shadowfist 400-408, Iron Sage 409-417) -->
+	<!-- END new spells Monk line -->
+	<!-- BEGIN new spells Templar line (lot 7: Templar 418-426, Inquisitor 427-435, Sentinel 436-444) -->
+	<!-- END new spells Templar line -->
+<!-- END new spells -->

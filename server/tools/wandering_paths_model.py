@@ -24,10 +24,13 @@ What it checks at levels 400 / 1000 / 1500 / 2000 / 2500:
 """
 import json
 import os
+import statistics
 import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)  # python -I leaves the script's folder out of sys.path (survival_model)
 SERVER = os.path.dirname(HERE)
 
 # the order of the options by price (wandering_paths_config.lua options: raise < addmod < harder)
@@ -120,6 +123,92 @@ def problems(nums):
     return errs
 
 
+# ------------------------------------------------------------------ survival (O979)
+# Live tester run of 2026-12-11 (sixth): a level 984-1000 Mystic died three times on the check's path (every option bought: raise,
+# addmod, harder): one capped hit of 60 % (raw 90 %) of a Dread elite, packs of 108-155 % in 5 s. The model holds the hardest roll
+# the options allow against the median class of tools/survival_model.py in the hunt at the top of the bought window.
+SURVIVAL_LEVELS = [400, 700, 1000, 1500, 2000, 2500]
+SUSTAIN_MIN = 0.9    # the median class heals at least 0.9 x the stacked pack damage (bargain_model.py's rule) ...
+DIE_MIN = 20.0       # ... or lives at least 20 s in the stacked pack (time to retreat: the path is a choice, never a wall)
+WORSE_MAX = 1.85     # every roll: its hardest stack presses at most 1.85 x the plain hunt (hitBudget.pressure 1.5 and the ground)
+GROUND_STAND = 0.4   # share of the time a member stands on Scorched Earth / Rimefloor (two plus patches within 2 sqm of it)
+
+
+def stack_eval(t, st):
+    """the median class in the hunt pack of t (survival_model.table row) under a stack (P.hitFactors: hit = the pack's damage
+    against a hunt's after the budget, ground, heal): sustain (healing / damage), die (seconds with the healing), pressure
+    (damage / healing), each the median of the classes' own, as survival_model and bargain_model take it"""
+    sus, die, press = [], [], []
+    for r in t['rows'].values():
+        damage = r['damage'] * st['hit'] + r['health'] * st['ground'] / 100.0 * GROUND_STAND
+        heal = r['heal'] * st['heal']
+        sus.append(heal / damage if damage > 0 else float('inf'))
+        die.append(float('inf') if heal >= damage else r['pool'] / (damage - heal))
+        press.append(damage / heal if heal > 0 else float('inf'))
+    return {'sustain': statistics.median(sus), 'die': statistics.median(die), 'pressure': statistics.median(press)}
+
+
+def survival_rows(nums, table=None):
+    """per level two rolls: `plain` (no option bought: the hunt at the top of the window, the stacks a roll gives) and `all`
+    (every option: the hunt at the top of the raised window, the stacks of a harder roll); each with the plain hunt's numbers
+    and its worst stack (the shortest life, then the least healing)"""
+    if table is None:
+        import survival_model as SV
+        table = lambda h, gap: SV.table([h], bal_override={'gap': gap})[h]
+    plain_stack = {'hit': 1.0, 'ground': 0.0, 'heal': 1.0, 'mods': []}
+    rows = []
+    for s in nums['survival']:
+        L = s['level']
+        for roll, top, stacks in (('plain', s['top'], s['plain']), ('all', s['raised'], s['harder'])):
+            h = int(L * top + 0.5)
+            t = table(h, L - h)
+            if not t['median']['damage'] or t['median']['damage'] <= 0:
+                rows.append({'level': L, 'hunt': h, 'roll': roll, 'skip': True})
+                continue
+            worst = None
+            for st in stacks:
+                e = stack_eval(t, st)
+                if worst is None or (e['die'], e['sustain']) < (worst['die'], worst['sustain']):
+                    worst = dict(e, stack=st)
+            rows.append({'level': L, 'hunt': h, 'tier': s['tier'], 'roll': roll, 'base': stack_eval(t, plain_stack),
+                         'worst': worst})
+    return rows
+
+
+def survival_problems(rows):
+    """the plain roll (what a person gets without paying): the median class heals SUSTAIN_MIN x its hardest stack or lives
+    DIE_MIN s in it; every roll, the bought ones too: its hardest stack presses at most WORSE_MAX x the plain hunt"""
+    errs = []
+    for r in rows:
+        if r.get('skip'):
+            continue
+        w, b = r['worst'], r['base']
+        names = ', '.join(w['stack']['mods']) or 'no modifier'
+        if r['roll'] == 'plain' and w['sustain'] < SUSTAIN_MIN and w['die'] < DIE_MIN:
+            errs.append('level %d %s (hunt %d): the median class heals %.2f x the damage and dies in %.1f s under %s' % (
+                r['level'], r['roll'], r['hunt'], w['sustain'], w['die'], names))
+        if w['pressure'] > WORSE_MAX * b['pressure'] + 1e-9:
+            errs.append('level %d %s (hunt %d): %s presses %.2f x the plain hunt (at most %.2f)' % (
+                r['level'], r['roll'], r['hunt'], names, w['pressure'] / b['pressure'], WORSE_MAX))
+    if not any(not r.get('skip') for r in rows):
+        errs.append('no level with a hunt pack for the survival check')
+    return errs
+
+
+def survival_report(rows):
+    lines = ['| Level | Roll | Hunt | Plain heals / dmg | Worst heals / dmg | Dies in s | x plain | Worst stack |', '|---|---|---|---|---|---|---|---|']
+    for r in rows:
+        if r.get('skip'):
+            lines.append('| %d | %s | %d | no hunt pack | | | | |' % (r['level'], r['roll'], r['hunt']))
+            continue
+        w = r['worst']
+        lines.append('| %d | %s | %d | %.2f | %.2f | %s | %.2f | %s |' % (
+            r['level'], r['roll'], r['hunt'], r['base']['sustain'], w['sustain'],
+            'never' if w['die'] == float('inf') else '%.1f' % w['die'], w['pressure'] / r['base']['pressure'],
+            ', '.join(w['stack']['mods'])))
+    return '\n'.join(lines)
+
+
 def fmt(n):
     return '{:,}'.format(int(round(n)))
 
@@ -147,13 +236,16 @@ def report(nums, detail=False):
 
 def main(argv):
     nums = numbers()
-    errors = problems(nums)
+    surv = survival_rows(nums)
+    errors = problems(nums) + survival_problems(surv)
     if '--check' in argv:
         for e in errors:
             print('FAIL ' + e)
         print('wandering paths model: %d problems' % len(errors))
         return 1 if errors else 0
     print(report(nums, '--detail' in argv))
+    print()
+    print(survival_report(surv))
     return 0
 
 

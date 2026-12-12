@@ -93,7 +93,16 @@ for _, L in ipairs({400, 1000, 1500, 2000, 2500}) do
 	levels[#levels + 1] = row
 end
 
-print(enc({limit = BC.limit, party = BC.party, around = wc.around, share = wc.share, seeds = wc.seeds,
+-- O979: the survival side, per level: the tier, the top of the window and of the window a bought raise gives (the hunt's
+-- level against the character's), every stack of the hit modifiers at its top value on the plain roll and on a harder one (P.hitStacks)
+local survival = {}
+for _, L in ipairs({400, 700, 1000, 1500, 2000, 2500}) do
+	local t = P.tierOf(cfg, L)
+	survival[#survival + 1] = {level = L, tier = t, top = cfg.window[2], raised = cfg.window[2] + cfg.options.raise.shift,
+		plain = P.hitStacks(cfg, t, false), harder = P.hitStacks(cfg, t, true)}
+end
+
+print(enc({survival = survival, limit = BC.limit, party = BC.party, around = wc.around, share = wc.share, seeds = wc.seeds,
 	minutes = cfg.minutes, options = P.OPTIONS, levels = levels,
 	minutesOf = {raise = cfg.options.raise.minutes, addmod = cfg.options.addmod.minutes,
 		harder = cfg.options.harder.minutes, reroll = cfg.options.reroll.minutes}}))

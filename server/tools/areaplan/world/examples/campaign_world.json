@@ -9,7 +9,7 @@
   ],
   "sea": 60,
   "client_pair": 116,
-  "notes": "Campaign world (O962, new map phase 1; O972 one continuous land): three continents, six acts and a prologue, zones met on foot, act gates are passages on the road, a great stair up to the sky and a descent down to hell, zone copies for the launch crowd.",
+  "notes": "Campaign world (O962, new map phase 1; O972 one continuous land): three continents, six acts and a prologue, zones met on foot; O974: every act open on foot (an open passage and a sign with its level band), acts to every side, plateaus and deep floors, a great stair up to the sky and a descent down to hell, zone copies for the launch crowd.",
   "campaign": {
     "gap": 24,
     "row_width": 620,
@@ -77,7 +77,8 @@
                   168,
                   96
                 ],
-                "minutes": 20
+                "minutes": 20,
+                "plateaus": 2
               },
               {
                 "id": "poco_de_brenmoor",
@@ -136,7 +137,8 @@
                   168
                 ],
                 "minutes": 45,
-                "ruins": 6
+                "ruins": 6,
+                "plateaus": true
               },
               {
                 "id": "fortaleza_do_dizimo",
@@ -196,7 +198,8 @@
                   192
                 ],
                 "minutes": 50,
-                "ruins": 6
+                "ruins": 6,
+                "plateaus": true
               },
               {
                 "id": "catacumbas_da_brasa_negra",
@@ -212,7 +215,8 @@
                   168,
                   168
                 ],
-                "minutes": 55
+                "minutes": 55,
+                "floors": 2
               },
               {
                 "id": "catedral_de_ostenvale",
@@ -280,7 +284,8 @@
                   120,
                   200
                 ],
-                "minutes": 30
+                "minutes": 30,
+                "plateaus": 2
               },
               {
                 "id": "jardins_do_firmamento",
@@ -339,7 +344,8 @@
                   200,
                   168
                 ],
-                "minutes": 55
+                "minutes": 55,
+                "plateaus": true
               },
               {
                 "id": "saloes_do_coro",
@@ -424,7 +430,8 @@
                   144,
                   192
                 ],
-                "minutes": 35
+                "minutes": 35,
+                "floors": 2
               },
               {
                 "id": "rios_de_lava",
@@ -501,7 +508,8 @@
                   192,
                   192
                 ],
-                "minutes": 55
+                "minutes": 55,
+                "floors": 2
               },
               {
                 "id": "trono_sem_rosto",

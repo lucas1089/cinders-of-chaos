@@ -61,6 +61,8 @@ markdown tables of server/data/spells/README.md "Rotation variants (O446)".
 --write-digest: rotation_default_digest.txt, the sha256 of the default block (run it only when the default rows are meant to move).
 """
 import contextlib, csv, functools, io, itertools, math, os, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import new_spells as NEW_SPELLS  # noqa: E402  O982: the class blocks 256-444 (new_spells_config.lua)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, '..', '..'))
@@ -436,6 +438,8 @@ def spell_row(a, vocs, chaos):
         # a line spell quest spell (needlearn="1": only its quest teaches it; server/README.md "Line spell quests")
         'quest': chaos and a.get('needlearn') == '1',
         'cast': cast_ms(a.get('script', '')) if chaos else 0,
+        # O982: the slot of a new spell of the class blocks 256-444 (A1-A5, aura, buff, debuff, heal), None for the others
+        'new': NEW_SPELLS.class_of(a.get('spellid'))[1] if chaos else None,
     }
 
 
@@ -509,6 +513,9 @@ def load_all():
     if missing:
         raise SystemExit('rotation_model.csv has no row for: %s' % ', '.join(sorted(set(missing))))
     for s in spells:
+        # O982: a new A5 (the phased ultimate, 45 s) is out of the rotation of 5 like the line quest ultimates
+        if s.get('new') == 'A5' and s['group'] == 'attack':
+            model[s['words']]['flags'].add(ULTIMATE)
         s['ultimate'] = s['group'] == 'attack' and ULTIMATE in model[s['words']]['flags']
     return spells, model
 
@@ -1214,8 +1221,11 @@ def ladder(spells, model, level=LADDER_LEVEL):
     strongest by the damage of one cast on one target at `level` (rotation_model.csv with the class's stats; an area
     spell by its main-target hit). A spell several classes share has one cooldown: the rung most of them give it (a tie:
     the lower). The cooldown of a rung is LADDER_COOLDOWNS (O176). The line spell quest attacks (needlearn="1") are not ranked: they are the last rung of their classes at QUEST_COOLDOWN. Returns ({name: cooldown ms}, {class: [(name, rung, damage)]}, [(name, {class: rung}, rung)])."""
-    attack = [s for s in spells if s['group'] == 'attack' and not s.get('quest')]
-    quest = [s for s in spells if s['group'] == 'attack' and s.get('quest') and not s.get('ultimate')]
+    # O982: the new spells of the class blocks are not ranked: each sits on the fixed rung of its slot (new_spells_config.lua
+    # RUNGS: A1 4 s, A2 7 s, A3 9 s, A4 11 s), the A5 is an ultimate at 45 s; so adding them moves no old spell's cooldown
+    fixed = [s for s in spells if s['group'] == 'attack' and s.get('new')]
+    attack = [s for s in spells if s['group'] == 'attack' and not s.get('quest') and not s.get('new')]
+    quest = [s for s in spells if s['group'] == 'attack' and s.get('quest') and not s.get('ultimate') and not s.get('new')]
     rungs, per_class = {}, {}
     for cls, _, _ in CLASSES:
         env = stats(cls, level)
@@ -1241,7 +1251,13 @@ def ladder(spells, model, level=LADDER_LEVEL):
         final[n] = QUEST_COOLDOWN if n in {s['name'] for s in quest} else rung_cooldown(rung)
         if len(counts) > 1:
             conflicts.append((n, by, rung))
+    for s in fixed:
+        if s['new'] != 'A5':
+            final[s['name']] = NEW_SPELLS.CFG['rungs'][s['new']]
     return final, per_class, sorted(conflicts)
+
+
+NEW_RUNGS = NEW_SPELLS.CFG['rungs']   # O982: the fixed cooldowns of the new attacks (ms), A5 the ultimate
 
 
 def ladder_report(spells, model, check=False):
@@ -1254,10 +1270,18 @@ def ladder_report(spells, model, check=False):
     for n, by, rung in conflicts:
         print('shared: %s %s -> rung %d (%d s)' % (n, ', '.join('%s %d' % kv for kv in sorted(by.items())), rung,
                                                     rung_cooldown(rung) // 1000))
-    wrong = ['%s: cooldown %d, the ladder %d' % (n, cd[n], c) for n, c in sorted(final.items()) if cd[n] != c]
+    new = {s['name'] for s in spells if s.get('new')}
+    wrong = ['%s: cooldown %d, the ladder %d' % (n, cd[n], c) for n, c in sorted(final.items()) if cd[n] != c and n not in new]
+    for s in spells:
+        if s['group'] == 'attack' and s.get('new'):
+            print('new %s %s %d s, level %d' % (s['new'], s['name'], s['cooldown'] // 1000, s['level']))
+            if s['cooldown'] != NEW_RUNGS[s['new']]:
+                wrong.append('%s: cooldown %d, the fixed rung of %s is %d' % (s['name'], s['cooldown'], s['new'], NEW_RUNGS[s['new']]))
+            if s['level'] != NEW_SPELLS.level_of(s['id']):
+                wrong.append('%s: level %d, slot %s is %d' % (s['name'], s['level'], s['new'], NEW_SPELLS.level_of(s['id'])))
     # an ultimate (line spell quest 3) has no rung: its cooldown is one fixed number between ULT_COOLDOWN
     for s in spells:
-        if s.get('ultimate'):
+        if s.get('ultimate') and not s.get('new'):
             print('ultimate %s %d s, level %d' % (s['name'], s['cooldown'] // 1000, s['level']))
             if not ULT_COOLDOWN[0] <= s['cooldown'] <= ULT_COOLDOWN[1]:
                 wrong.append('%s: ultimate cooldown %d, not %d to %d' % (s['name'], s['cooldown'], *ULT_COOLDOWN))

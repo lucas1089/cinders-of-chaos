@@ -99,7 +99,7 @@
 --     teleport room (hunt_teleports.lua ports, the window of progression_config.lua), the temple's great teleport, the stairs of the hall, the town
 --     portal beside the bot, the depot locker and the nearest monster, as a person sees them; the walk is `path pos`, the steps onto a teleport are
 --     the bot's; `jump` / `hall` are the TEST ONLY teleports of the counted fallback
---   * "!tester pvp [state | path]", "!tester boss [state | spawn | path | close]" (O652): PvP among the testers (ChaosTesters.pvpProbe: the PvP place,
+--   * "!tester pvp [state | path]", "!tester boss [state | spawn | path | close] [NAME]" (O652): PvP among the testers (ChaosTesters.pvpProbe: the PvP place,
 --     the foe the rules allow, the hits a rule cancelled, the arena, battleground and Marches views, the season rows of testers: 0) and the tester
 --     copy of a key boss (ChaosTestersBoss.probe: the copy, its telegraph marks and the safe tile, the kills, the boss points, the boards: no
 --     tester); `boss spawn` is the TEST ONLY grant (a tester only, logged, only while no player is near); inside a PvP place the helper's loop aims
@@ -114,7 +114,7 @@
 --   * "!tester realmwar [state | source KIND LEVEL]" (O864, v57, TEST ONLY): the bot's Realm War week and, in the closed test mode, one content
 --     source credited through ChaosRealmWar.onSource with the state before and after (tester_checks.py closed_realmwar); "realm war off" while
 --     realmwar_config.lua enabled = false
---   * "!tester paths [state | path | mon | expire offer | expire path | hold | release]" (O964, v60): the Wandering Paths as the closed check
+--   * "!tester paths [state | path | mon | camp | expire offer | expire path | hold | release]" (O964, v60): the Wandering Paths as the closed check
 --     wandering_paths reads them (offer storages, gold, prices' config numbers, the running path, the monsters' health multiplier, the guide and
 --     the path to the nearest monster of the path); `expire`, `hold`, `release` are TEST ONLY and closed test mode only; "wandering paths off"
 --     while wandering_paths_config.lua enabled = false; v61: the running path names its arrival (`entry`) and box, and out of the area the
@@ -126,6 +126,14 @@
 --     v65 (O975): before those legs, the route of the map itself (H.routeFind: a search over the tiles of the path's box to the nearest
 --     monster of the floor by walking, or to the arrival) and the engine walks a short leg of it (`route`, `leg`): the engine's own search
 --     gives up about 6 steps out, the camp of a planned hunt is 30-60 steps from its spawns
+--   * v68 (O985): "!tester campaign [state | seal | open | go X Y Z]": the campaign world of the whole-world walk (tester_worldwalk.py);
+--     seal / open / go are TEST ONLY (closed test mode): the act gates for the bot, a step to a region's start
+--   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
+--     (testers_boss_config.lua actBosses, asked by name only); the answer's `layer` names an act boss copy's effect layer: the fight phase,
+--     the outfit shader set now and the one of the phase, and every layer the server set in order ("phase:id", campaign_bosses.lua)
+--     v66 (O977): every way `paths path` gives inside the area keeps to it by the server's own test (wandering_paths_core.lua P.inArea
+--     through P.areaTest, the route and each engine leg), and `paths camp` (TEST ONLY, closed) is the retreat at low health of a bot that
+--     holds a path: to the path's arrival (P.camp), answer kind "camp"; the temple flee (`town`) left the area and ended the path
 --   * v54 (O823): `mount give` writes no storage key of the engine's reserved range (the current mount, 10002011: the engine refused
 --     it with a log line each time); it tames the mount and names its client id (`look`) for the bot's outfit packet
 --   * once a minute it counts the testers in game; the server console gets "[tester-helper] testers online: N" when
@@ -157,7 +165,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 65
+HELPER_VERSION = 68
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -3506,11 +3514,12 @@ function commands.pvp(player, arg)
 	end
 end
 
--- "!tester boss [state | spawn | path | close]": reads ChaosTestersBoss.probe (O652). `spawn` is a copy of a key boss for the bot (TEST ONLY, logged,
+-- "!tester boss [state | spawn | path | close] [NAME]": reads ChaosTestersBoss.probe (O652; NAME, O981 b: that boss, an act boss too).
+-- `spawn` is a copy of a key boss for the bot (TEST ONLY, logged,
 -- only while no player is near and no lair's boss spawn is near: only the testers can hurt it, no board, no kill row), `path` the engine's path to
 -- it, `close` takes it away. `state` gives its telegraph marks and, when the bot stands in one, the safe tile (guide `dodge`).
 function commands.boss(player, arg)
-	local what, usage = H.parseBoss(arg)
+	local what, usage, which = H.parseBoss(arg)
 	if not what then
 		tell(player, "boss", {err = usage})
 		return
@@ -3523,14 +3532,14 @@ function commands.boss(player, arg)
 	if what == "close" then
 		tell(player, "boss", H.cutAnswer(B.probe(player), {closed = B.testerClose(player) and true or false}))
 	elseif what == "spawn" then
-		local m, why = B.testerSpawn(player)
-		tell(player, "boss", H.cutAnswer(B.probe(player), m and {spawned = true} or {err = tostring(why or "refused")}))
+		local m, why = B.testerSpawn(player, which)
+		tell(player, "boss", H.cutAnswer(B.probe(player, which), m and {spawned = true} or {err = tostring(why or "refused")}))
 	elseif what == "path" then
 		local probe = B.probe(player)
 		local got, why = goalPath(player, probe)
 		tell(player, "boss", H.cutAnswer(probe, got or {err = why}))
 	else
-		tell(player, "boss", H.cutAnswer(B.probe(player)))
+		tell(player, "boss", H.cutAnswer(B.probe(player, which)))
 	end
 end
 
@@ -7140,7 +7149,7 @@ end
 
 -- O973 (v64): no way to the guide's goal (the engine's path search gives up on a far goal or one behind a wall): the next monsters of the
 -- bot's floor in the order H.pathsCandidates gives, then one leg of the walk toward the goal (as `path toward`). -> answer or nil, why
-local function pathsDetour(player, probe, list)
+local function pathsDetour(player, probe, list, inside)
 	local g = probe.guide
 	if type(g) ~= "table" or type(g.goal) ~= "table" then
 		return nil, "no goal"
@@ -7156,7 +7165,7 @@ local function pathsDetour(player, probe, list)
 				end
 				tried = tried + 1
 				local dirs = pathTo(player, p, reach[1] or 0, reach[2] or 1)
-				if dirs then
+				if dirs and H.pathStays(here, dirs, inside) then -- O977: never a way out of the path's area
 					return H.pathAnswer(here, p, dirs, {retarget = true, tried = tried})
 				end
 			end
@@ -7173,7 +7182,8 @@ local function pathsDetour(player, probe, list)
 			end
 		end
 	end
-	local box = type(probe.session) == "table" and probe.session.box or nil
+	-- O977: the route keeps to the path's area by the server's own test (P.inArea through P.areaTest), not a box of its own
+	local box = inside or (type(probe.session) == "table" and probe.session.box) or nil
 	local route, reached = H.routeFind(here, goals, reach, function(x, y)
 		local tile = Tile(Position(x, y, here.z))
 		return tile ~= nil and tile:getGround() ~= nil and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:hasFlag(TILESTATE_TELEPORT)
@@ -7185,7 +7195,7 @@ local function pathsDetour(player, probe, list)
 		for _, i in ipairs(H.routeLegs(#route)) do
 			tried = tried + 1
 			local dirs = pathTo(player, route[i], 0, 0)
-			if dirs then
+			if dirs and H.pathStays(here, dirs, inside) then
 				return H.pathAnswer(here, reached, dirs, {route = #route, leg = route[i], tried = tried,
 					retarget = (reached.x ~= g.goal.x or reached.y ~= g.goal.y) or nil})
 			end
@@ -7198,10 +7208,10 @@ local function pathsDetour(player, probe, list)
 		end
 		local tile = Tile(Position(c.x, c.y, c.z))
 		if tile and tile:getGround() and not tile:hasFlag(TILESTATE_BLOCKSOLID) and not tile:hasFlag(TILESTATE_TELEPORT)
-			and not tile:hasFlag(TILESTATE_FLOORCHANGE) and not houseTile(tile) then
+			and not tile:hasFlag(TILESTATE_FLOORCHANGE) and not houseTile(tile) and H.routeInside(inside, c.x, c.y) then
 			tried = tried + 1
 			local dirs = pathTo(player, c, 0, (c.x == g.goal.x and c.y == g.goal.y) and 1 or 0)
-			if dirs then
+			if dirs and H.pathStays(here, dirs, inside) then
 				return H.pathAnswer(here, g.goal, dirs, {leg = c, tried = tried})
 			end
 		end
@@ -7242,7 +7252,7 @@ function commands.paths(player, arg)
 	end
 	local name = player:getName()
 	if H.pathsTestOnly(want.what) and not closedOn() then
-		tell(player, "paths", H.cutAnswer((pathsProbe(X, cfg, P, player)), {err = "closed test mode is off"}))
+		tell(player, want.what == "camp" and "camp" or "paths", H.cutAnswer((pathsProbe(X, cfg, P, player)), {err = "closed test mode is off"}))
 		return
 	end
 	local extra = {}
@@ -7279,14 +7289,39 @@ function commands.paths(player, arg)
 		extra.released = held
 	elseif want.what == "mon" then
 		extra.mon = pathsMonsters(X, player)
+	elseif want.what == "camp" then
+		-- v66 (O977, TEST ONLY): the retreat of a bot at low health that holds a path: to the path's arrival (its camp, inside the area by
+		-- P.camp), never to the temple. The flee of the bots was the helper's `town` teleport: live run 2026-12-11 (fifth), a Mystic at 9 %
+		-- health 20 s into the path went to the temple, stayed out of the area for leaveSeconds and the server ended the path ("left")
+		local s = pathsSession(X, player)
+		local at = s and P.camp(s)
+		if not s then
+			extra.err = "no path runs"
+		elseif not P.inArea(s.area, posOf(player:getPosition())) then
+			extra.err = "out of the path's area"
+		elseif not at then
+			extra.err = "the path has no camp in its area"
+		else
+			player:teleportTo(Position(at.x, at.y, at.z))
+			extra.camp = posOf(player:getPosition())
+			print(string.format("[tester-helper] paths camp %s to %d,%d,%d (TEST ONLY: the retreat at low health)", name, at.x, at.y, at.z))
+		end
+		tell(player, "camp", H.cutAnswer({v = HELPER_VERSION, inside = s and P.inArea(s.area, posOf(player:getPosition())) or false}, extra))
+		return
 	end
 	local probe, list = pathsProbe(X, cfg, P, player)
 	if want.what == "path" then
 		local got, why
 		if probe.session then -- v61: out of the area the way back to the arrival
+			-- v66 (O977): inside the area every way the bot is given keeps to it, by the server's own area test
+			local here = posOf(player:getPosition())
+			local inside = probe.inside and type(probe.session.box) == "table" and P.areaTest(probe.session.box, here.z) or nil
 			got, why = goalPath(player, probe)
+			if got and not H.pathStays(here, got.path, inside) then
+				got, why = nil, "the way leaves the path's area"
+			end
 			if not got and why ~= "no goal" and why ~= "another floor" then
-				got, why = pathsDetour(player, probe, list) -- v64 (O973)
+				got, why = pathsDetour(player, probe, list, inside) -- v64 (O973)
 			end
 		else
 			why = "not on a path"
@@ -7326,4 +7361,67 @@ for _, p in ipairs(Game.getPlayers and Game.getPlayers() or {}) do
 		p:registerEvent("TesterHelperHealth")
 		p:registerEvent("TesterHelperDeath")
 	end
+end
+
+-- O985 (v68): `!tester campaign [state | seal | open | go X Y Z]`, the campaign world of the whole-world walk (tester_worldwalk.py). state: the
+-- map, whether the campaign data runs (ChaosCampaign.active), the bot's act bits and its "finished" mark; seal / open: that mark off / on
+-- (campaign_config.lua storage +4, the account cache of campaign.lua dropped), so the walk sees an act gate refuse and then let through;
+-- go: the TEST ONLY step to a free tile within 3 of a place (the start of a bot's region), counted by the bot as a fallback. seal, open
+-- and go only in the closed test mode; nothing is answered as live content while the map has no campaign
+function commands.campaign(player, arg)
+	local want, usage = H.parseCampaign(arg)
+	if not want then
+		tell(player, "campaign", {err = usage})
+		return
+	end
+	local X = rawget(_G, "ChaosCampaign")
+	local cfg = X and X.config
+	local st = cfg and cfg.storage
+	local okM, mapName = pcall(function() return configManager.getString(configKeys.MAP_NAME) end)
+	local function state(extra)
+		local d = {map = okM and mapName or nil, v = HELPER_VERSION, pos = posOf(player:getPosition()),
+			active = (X and X.active and X.active()) and true or false}
+		if st then
+			d.acts = math.max(0, tonumber(player:getStorageValue(st.base + st.acts)) or 0)
+			d.finished = math.max(0, tonumber(player:getStorageValue(st.base + st.finished)) or 0)
+		end
+		for k, v in pairs(extra or {}) do
+			d[k] = v
+		end
+		return d
+	end
+	if not (X and X.active and X.active() and st) then
+		tell(player, "campaign", state({err = H.CAMPAIGN_OFF}))
+		return
+	end
+	if H.campaignTestOnly(want.what) and not closedOn() then
+		tell(player, "campaign", state({err = "closed test mode is off"}))
+		return
+	end
+	if want.what == "seal" or want.what == "open" then
+		player:setStorageValue(st.base + st.finished, want.what == "open" and 1 or 0)
+		-- the account cache holds the answer (the saved rows of the account may still say finished until the next save)
+		if X.accounts then
+			X.accounts[player:getAccountId()] = {done = want.what == "open", at = os.time()}
+		end
+		print(string.format("[tester-helper] campaign %s for %s (TEST ONLY)", want.what, player:getName()))
+		tell(player, "campaign", state({did = want.what}))
+		return
+	end
+	if want.what == "go" then
+		local spot = freeNear(Position(want.x, want.y, want.z), nil, 3)
+		if not spot then
+			tell(player, "campaign", state({err = "no free tile there", at = {x = want.x, y = want.y, z = want.z}}))
+			return
+		end
+		player:teleportTo(spot)
+		if not landed(player, spot) then
+			tell(player, "campaign", state({err = "the teleport was refused", at = posOf(spot)}))
+			return
+		end
+		print(string.format("[tester-helper] campaign go %d,%d,%d for %s (TEST ONLY)", spot.x, spot.y, spot.z, player:getName()))
+		tell(player, "campaign", state({did = "go"}))
+		return
+	end
+	tell(player, "campaign", state())
 end

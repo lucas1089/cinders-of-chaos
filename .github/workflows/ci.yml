@@ -295,6 +295,8 @@ jobs:
           # the seven act bosses of the campaign, outfits 3766-3772 (O966, joins pair 120): our PixelLab drawings from our words (art_import/campaign_bosses), table, sums, words, the O728 lean and the look map; the test builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_campaign_bosses.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_campaign_bosses_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_campaign_boss_fx.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_campaign_boss_fx_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -611,6 +613,9 @@ jobs:
           # the spell effects and projectiles of pair 106 (O896): a synthetic set built into a synthetic pair and read back (effects, blank missiles 254 / 255, missiles from 256), the cut, the refusals, the committed table, sums, ids file, tags, catalog, HD keep rows and wide missile fallbacks (no pack picture in git)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_spellcraft3_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_spellcraft3_fx.py check
+          # the art of the new spells of every class (O982, pair 121): drawn by code, the line specs, tables, sums, ids file and tags in their blocks (effects 9309-9756, missiles 364-419); the pair builder on a synthetic pair
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx.py check
           python3 -I client/tools/sprites/donor_pick_test.py
 
       - name: Launcher and desktop admin art (gen_launcher_art.py, gen_admin_art.py; pinned Pillow and numpy)
@@ -2323,6 +2328,8 @@ jobs:
         run: |
           python3 -I tools/ci/check_attack_counts.py
           python3 -I tools/ci/check_attack_counts_test.py
+          python3 -I server/tools/new_spells.py --check  # the new spells of every class (O982): 21 blocks of nine ids 256-444, art blocks, pair 121
+          python3 -I server/tools/register_spells_test.py  # a new spell's line waits in a comment until chaosWideSpellIds is on (O982)
 
       - name: A class is offered what its server casts and equips (spell lists, weapon class lists; the client logic test is in the client loop; O329)
         if: env.CI_ALL == 'true'
@@ -2531,6 +2538,7 @@ jobs:
         run: |
           python3 -I tools/ci/live_switches.py check
           python3 -I tools/ci/live_testers_test.py
+          python3 -I tools/ci/live_world_test.py
           shellcheck tools/ci/live_testers.sh
 
       - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks; the sprite pair volumes of --split-things, O901; the encrypted pair in the volumes and --require-pair, O904)'
@@ -3004,6 +3012,10 @@ jobs:
       - name: Tester bots that walk and explore (utility pick, personalities, region spread, anomaly rules, stand watch; O803)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_explore_test.py
+
+      - name: Whole-world walk of the campaign map (installed world read, plan of every city / act / crossing, split by region, fake bots on a fake world, PASS / FAIL / INCOMPLETE; O985)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_worldwalk_test.py
 
       - name: Tester bots in parties and talking (share rule, partner pick, invites, handover, leave rules, lines by context, pace and cap, answers, deliveries, talk packets; O804)
         if: env.CI_ALL == 'true'

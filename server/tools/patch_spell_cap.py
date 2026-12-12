@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The spell cap: every class keeps at most MAX_SPELLS (24) spells of its own (idempotent). install_all.py step `spells`, second
+"""The spell cap: every class keeps at most MAX_SPELLS (42) spells of its own (idempotent). install_all.py step `spells`, second
 (after retire_cure_spells.py, before register_spells.py).
 
 usage: python3 -I patch_spell_cap.py DATA_DIR [--dry-run]       (python3 -I patch_spell_cap.py --list prints the table)
@@ -39,7 +39,9 @@ MARK = 'Chaos: spell cap (patch_spell_cap.py): '
 UNIVERSAL = ("Town Portal", "Bloodtrail", "Ghost Rope", "Wraith Step", "Fleetfoot",
              "Hunter's Instinct", "Flickerdash", "Vigil of Clarity", "Vigil of Haste", "Vigil of Iron", "Vigil of Wrath",
              "Banner Call")
-MAX_SPELLS = 24  # was 20 (2026-10-23): the biggest kit, Bone Lord, has 21 now (22 with its level 800 buff)
+# was 20 (2026-10-23), 24 until O982: the new spells of docs/NOVAS_MAGIAS.md add 9 a class (ids 256-444), so an ascension
+# holds 18 more than today (its line's 9 and its own 9); the biggest kit, Bone Lord, 23 + 18 = 41
+MAX_SPELLS = 42
 # kept by some classes but not counted in their 15 (owner 2026-10-21: the classic Magic Shield back "somente pra mages e
 # rangers", the Necromancer counted as a mage; add_vocations.py LINE_STOCK_SPELLS gives it to the Mystic, Necromancer
 # and Ranger lines, CAP keeps exactly those nine; Soulward, a Chaos spell, lists the same nine and the Templar line in

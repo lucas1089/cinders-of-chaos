@@ -6,7 +6,7 @@
 --   client -> server  hello {on} (game start) | set {on} (the option or the level rule changed)
 --   server -> client  target {x, y, z, n, s} (the place, its name, the source "mainquest" | "quests") | target {} (none)
 --                     sent after an `on` hello / set and then only when the target changed (looked at every cfg.checkMs)
--- Sources (cfg.order, first with a place wins): the open step of the campaign act quest or the act gate on the way
+-- Sources (cfg.order, first with a place wins): the open step of the campaign act quest or the act entry on the way (O974)
 -- (ChaosCampaign.guideTarget, phase 2; nothing off a campaign map), the open main quest step's `where` (ChaosMainQuest.view, the place resolved by
 -- ChaosMainQuest.resolveWhere: an NPC by its map mark, a hunt by its hunting mark), then the first quest goal of the map markers
 -- (ChaosPoi.goalsOf, O410: tales, the spell quest). A picked map marker is the client's own (game_mapmarkers Ctrl+click) and

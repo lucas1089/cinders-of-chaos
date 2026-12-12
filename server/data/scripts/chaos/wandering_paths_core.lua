@@ -324,20 +324,45 @@ function P.toBox(b)
 	return nil
 end
 
--- the area of a hunt: its box, else `area.radius` round its spot and `area.floors` floors up and down
+-- the area of a hunt: its box, else `area.radius` round its spot and `area.floors` floors up and down. O977: a box always holds the
+-- arrival (X.enter teleports the members there; an arrival outside its own box would end the path for "left" after leaveSeconds)
 function P.area(cfg, hunt)
+	local at = hunt.at
 	if hunt.box then
-		return hunt.box
+		local b = hunt.box
+		if not isPos(at) or P.inArea(b, at) then
+			return b
+		end
+		return {x1 = min(b.x1, at.x), y1 = min(b.y1, at.y), x2 = max(b.x2, at.x), y2 = max(b.y2, at.y), z1 = min(b.z1, at.z),
+			z2 = max(b.z2, at.z)}
 	end
 	local a = cfg.area or {}
 	local r, f = a.radius or 60, a.floors or 2
-	return {x1 = hunt.at.x - r, y1 = hunt.at.y - r, x2 = hunt.at.x + r, y2 = hunt.at.y + r, z1 = hunt.at.z - f,
-		z2 = hunt.at.z + f}
+	return {x1 = at.x - r, y1 = at.y - r, x2 = at.x + r, y2 = at.y + r, z1 = at.z - f, z2 = at.z + f}
 end
 
+-- THE area test of a path (O977: the one definition). The server's tick (a member out of it for leaveSeconds leaves the path), its
+-- monsters, rewards and hooks, and the tester helper's guide, monster list and route (P.areaTest) all ask this function.
 function P.inArea(box, pos)
 	return box ~= nil and isPos(pos) and pos.x >= box.x1 and pos.x <= box.x2 and pos.y >= box.y1 and pos.y <= box.y2
 		and pos.z >= box.z1 and pos.z <= box.z2
+end
+
+-- P.inArea for the tiles (x, y) of one floor z: the walk test of a route search (tester_helper_core.lua H.routeFind)
+function P.areaTest(box, z)
+	return function(x, y)
+		return P.inArea(box, {x = x, y = y, z = z})
+	end
+end
+
+-- the arrival of a running path when it lies in the path's area (P.area makes sure it does), else nil: the camp a member falls
+-- back to without leaving the path (the tester helper's `paths camp`, O977)
+function P.camp(s)
+	local at = s and s.path and s.path.hunt and s.path.hunt.at
+	if isPos(at) and P.inArea(s.area, at) then
+		return {x = at.x, y = at.y, z = at.z}
+	end
+	return nil
 end
 
 -- ===================================================================== spawn check (O971)
@@ -453,6 +478,19 @@ function P.pickHunt(cfg, hunts, level, steps, rand)
 end
 
 -- ===================================================================== the path
+-- a modifier's value on a harder path: x options.harder.valueMult, rounded up, at most capMult x the top of its range (the
+-- `capTop` keys at the top of their range: O979, Blighted Mending at 140 % was no healing at all); boons and the `skip` keys
+-- keep theirs
+function P.harderValue(cfg, def, key, value)
+	local h = cfg.options.harder
+	if not def or def.boon or (h.skip and h.skip[key]) then
+		return value
+	end
+	local mult = (h.capTop and h.capTop[key]) and 1 or (h.capMult or 1.5)
+	local top = def.range and floor(def.range[2] * mult) or value
+	return max(value, min(top, math.ceil(value * (h.valueMult or 1.5) - 1e-9)))
+end
+
 -- a path from a seed: the hunt (raise bit: the window shifted up), the tier of the level, 1-3 modifiers of the whole
 -- pool (boons too), then the bought extra modifier (never a boon); the harder bit raises every modifier's value by
 -- options.harder.valueMult (at most capMult x the top of its range) and rolls a boon. rerolls: the reroll count (a new seed each). Deterministic.
@@ -472,11 +510,7 @@ function P.build(cfg, hunts, level, seed, bits, rerolls)
 	if hasBit(bits, o.harder.bit) then
 		-- every modifier rolled harder: its value x valueMult, rounded up (boons keep theirs)
 		for _, m in ipairs(path.mods) do
-			local def = R.modDef(cfg, m.key)
-			if def and not def.boon and not (o.harder.skip and o.harder.skip[m.key]) then
-				local top = def.range and floor(def.range[2] * (o.harder.capMult or 1.5)) or m.value
-				m.value = max(m.value, min(top, math.ceil(m.value * (o.harder.valueMult or 1.5) - 1e-9)))
-			end
+			m.value = P.harderValue(cfg, R.modDef(cfg, m.key), m.key, m.value)
 		end
 		local r2 = P.lcg(base * 5 + 17)
 		if r2(1, 100) <= (o.harder.boonChance or 0) then
@@ -550,8 +584,48 @@ local function fxCfg(cfg)
 	return cfg._fx
 end
 
+-- the expected hit factor of a common monster of these effects: Brutality, Keen Fangs' crits, a brand, the larger hex,
+-- Festering's earth (R.monsterHit in numbers)
+function P.hitFactor(cfg, fx)
+	local crit = (cfg.keen and cfg.keen.critMult or 1.5) - 1
+	local fester = cfg.festering and cfg.festering.share or 0.4
+	return (fx.damage or 1) * (1 + (fx.crit or 0) * crit) * (1 + (fx.brand and fx.brand.share or 0))
+		* (1 + max(fx.hexPhys or 0, fx.hexElem or 0)) * (1 + (fx.fester or 0) / 100 * fester)
+end
+
+-- the elite mix of a path's pack: the share of its hits that come from magic and rare monsters (the hunt's own and the Elites
+-- modifier's, cfg.elites) at their rank damage, x Dread (fx.boss); 1 = a hunt's
+function P.eliteMix(cfg, fx)
+	local e = cfg.elites or {}
+	local rank = e.rankDamage or {magic = 1.3, rare = 1.5}
+	local rare = (e.rareShare or 30) / 100
+	local natural = e.natural or 0
+	local q = min(1 - natural, P.eliteChance(cfg, fx.elite) / 100)
+	local function mix(boss, share)
+		return (1 - natural - share) + natural * (e.naturalDamage or 1) * boss + share * ((1 - rare) * rank.magic + rare * rank.rare) * boss
+	end
+	return mix(fx.boss or 1, q) / mix(1, 0)
+end
+
+-- the pressure of a path's modifiers on a member against the plain hunt: the pack's hits (P.hitFactor x P.eliteMix) over the
+-- healing the member keeps (Blighted Mending)
+function P.pressure(cfg, fx)
+	return P.hitFactor(cfg, fx) * P.eliteMix(cfg, fx) / math.max(0.01, fx.healMult or 1)
+end
+
+-- what the modifiers do (R.effects), held by cfg.hitBudget (O979): the pressure of P.pressure at most `pressure`, the monsters'
+-- damage multiplier cut to fit (every hit, common and elite: the HUD keeps the modifiers' own values)
 function P.effects(cfg, mods, tier)
-	return R.effects(fxCfg(cfg), mods, max(1, min(tonumber(tier) or 1, cfg.maxTier or 15)))
+	local fx = R.effects(fxCfg(cfg), mods, max(1, min(tonumber(tier) or 1, cfg.maxTier or 15)))
+	local b = cfg.hitBudget
+	if type(b) == "table" and b.pressure then
+		local p = P.pressure(cfg, fx)
+		if p > b.pressure then
+			fx.damage = fx.damage * b.pressure / p
+			fx.budget = b.pressure / p
+		end
+	end
+	return fx
 end
 
 -- {quantity, rarity, experience} percent: the modifiers' rewards (R.bonuses) with Echoing Spoils inside the quantity,
@@ -656,6 +730,21 @@ function P.memberTick(cfg, s, id, inside, now)
 		return "left"
 	end
 	return "out"
+end
+
+-- O978: the leave warning of a member outside the hunt's area. outSince: the os.time the member stepped out (the
+-- session's members[id].out, nil while inside). Returns the whole seconds left before the path ends for the member
+-- (1 .. leaveSeconds), or nil when there is nothing to warn of (inside, or the time already ran out)
+function P.leaveWarning(cfg, outSince, now)
+	if type(outSince) ~= "number" or type(now) ~= "number" then
+		return nil
+	end
+	local left = (cfg.leaveSeconds or 20) - (now - outSince)
+	left = floor(left)
+	if left <= 0 then
+		return nil
+	end
+	return min(left, cfg.leaveSeconds or 20)
 end
 
 function P.removeMember(s, id)
@@ -816,6 +905,75 @@ function P.risk(cfg, mods)
 		end
 	end
 	return sum
+end
+
+-- O979: the modifiers that make a path's monsters hit harder or its members heal less (the survival side of the model);
+-- the others make a fight longer or the walk busier, not the damage taken a second
+P.HIT_KEYS = {brutality = true, emberbrand = true, frostbrand = true, stormbrand = true, keen = true, festering = true,
+	dread = true, elites = true, searing = true, flaying = true, blight = true, scorched = true, rimefloor = true}
+
+-- the highest value a modifier rolls on a path of `tier` (harder: P.harderValue on it)
+function P.topValue(cfg, def, tier, harder)
+	local v = R.rollValue(def, function(_, b) return b end, tier, cfg)
+	return harder and P.harderValue(cfg, def, def.key, v) or v
+end
+
+-- what a set of modifiers does to the damage a member takes (the expected hit, R.monsterHit in numbers, after the budget):
+-- hit = the pack's damage against a hunt's (normal x the elite mix), normal = a common monster's hit, boss = Dread, elite =
+-- the percent chance a monster comes as magic or rare (Elites), ground = percent of the maximum health a second standing on
+-- Scorched Earth / Rimefloor, heal = the healing a member keeps (Blighted Mending), pressure = hit / heal, budget = the cut
+function P.hitFactors(cfg, mods, tier)
+	local fx = P.effects(cfg, mods, tier)
+	return {hit = P.hitFactor(cfg, fx) * P.eliteMix(cfg, fx), normal = P.hitFactor(cfg, fx), boss = fx.boss or 1,
+		elite = P.eliteChance(cfg, fx.elite), ground = fx.ground and fx.ground.percent or 0, heal = fx.healMult or 1,
+		pressure = P.pressure(cfg, fx), budget = fx.budget or 1}
+end
+
+-- every legal stack of the hit modifiers a path of `tier` can hold (P.pool: the room of each side, groups, minTier, maxMods),
+-- each at its top value (harder: the harder value), as distinct hitFactors rows with the keys of one stack that gives them.
+-- The model (tools/wandering_paths_model.py) takes the worst for the median class
+function P.hitStacks(cfg, tier, harder)
+	local keys = {}
+	for i, def in ipairs(cfg.mods) do
+		if P.HIT_KEYS[def.key] then
+			keys[#keys + 1] = i
+		end
+	end
+	local out, seen = {}, {}
+	local function record(mods)
+		local f = P.hitFactors(cfg, mods, tier)
+		local id = string.format("%.4f|%.2f|%.4f", f.hit, f.ground, f.heal)
+		if not seen[id] then
+			seen[id] = true
+			local ks = {}
+			for _, m in ipairs(mods) do
+				ks[#ks + 1] = m.key .. " " .. m.value
+			end
+			f.mods = ks
+			out[#out + 1] = f
+		end
+	end
+	local function walk(mods, from)
+		record(mods)
+		if #mods >= (cfg.maxMods or 4) then
+			return
+		end
+		local allowed = {}
+		for _, i in ipairs(P.pool(cfg, tier, mods, false)) do
+			allowed[i] = true
+		end
+		for j = from, #keys do
+			local i = keys[j]
+			if allowed[i] then
+				local def = cfg.mods[i]
+				mods[#mods + 1] = {key = def.key, value = P.topValue(cfg, def, tier, harder)}
+				walk(mods, j + 1)
+				mods[#mods] = nil
+			end
+		end
+	end
+	walk({}, 1)
+	return out
 end
 
 -- one hunt every `step` levels from minHuntLevel to 2600 (the model's stand-in for the map's hunt list)

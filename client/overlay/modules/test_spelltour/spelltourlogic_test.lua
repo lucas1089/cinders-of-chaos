@@ -212,9 +212,65 @@ check(t4 == 'Blessed Earth: Form II, Fire Ascension, for the combo', 'caption of
 check(L.captionText({kind = 'form', spell = 204, tier = 1, pick = 1}, tr):find('%[%%s, Form I: %%s%]') == nil, 'the format key goes through tr, the result is filled')
 -- the pt-BR keys exist for every format the captions use
 local pt = io.open('client/overlay/modules/client_chaos_locale/pt_br.lua'):read('*a')
-for _, key in ipairs({'%s, no Form', '%s, Form I: %s', '%s, Form II: %s, with Form I: %s', '%s: %s, %s, for the combo', 'Combo %s: %s, then %s', 'Form I', 'Form II'}) do
+for _, key in ipairs({'%s, awakened', '%s, no Form', '%s, Form I: %s', '%s, Form II: %s, with Form I: %s', '%s: %s, %s, for the combo', 'Combo %s: %s, then %s', 'Form I', 'Form II'}) do
   check(pt:find('["' .. key .. '"] = "', 1, true) ~= nil, 'pt-BR has the key ' .. key)
 end
+
+-- O982: the new spells of every class, one film a class (CHAOS_SPELLTOUR_MODE=new)
+local nc = L.parseEnv(env(with({CHAOS_SPELLTOUR_MODE = 'new', CHAOS_SPELLTOUR_CLASS = 'BoneLord'})))
+check(nc and nc.mode == 'new' and nc.class == 'bonelord', 'the new mode takes any of the 21 classes')
+check(L.parseEnv(env(base)).mode == 'forms', 'the default mode is the O692 showcase')
+check(L.parseEnv(env(with({CHAOS_SPELLTOUR_MODE = 'new', CHAOS_SPELLTOUR_CLASS = 'nobody'}))) == nil, 'an unknown class is refused')
+check(L.parseEnv(env(with({CHAOS_SPELLTOUR_MODE = 'odd'}))) == nil, 'an unknown mode is refused')
+local seen, firsts = 0, {}
+for _, key in ipairs(L.NEW_CLASS_ORDER) do
+  local c = L.NEW_CLASSES[key]
+  check(c and key:match('^[a-z]+$') and c.title:lower():gsub(' ', '') == key, 'class key ' .. key .. ' is its name in lower case')
+  seen = seen + 1
+  firsts[#firsts + 1] = c.first
+end
+check(seen == 21, '21 classes')
+table.sort(firsts)
+for i, f in ipairs(firsts) do check(f == 256 + (i - 1) * 9, 'the block of nine ids ' .. f) end
+-- the server's blocks agree (new_spells_config.lua)
+ChaosNewSpells = nil
+dofile('server/data/scripts/chaos/new_spells_config.lua')
+for name, c in pairs(ChaosNewSpells.classes) do
+  local key = name:lower():gsub(' ', '')
+  check(L.NEW_CLASSES[key] and L.NEW_CLASSES[key].first == c.first, 'the block of ' .. name .. ' equals the server')
+end
+-- a class with no new spell in spelldata.lua (no lot merged): the film is refused
+local realData, realForms = ChaosSpellData, ChaosFormsData
+local none, why = L.newTimeline('warrior')
+if #L.newSpells('warrior') == 0 then check(none == nil and why:find('no new spell', 1, true), 'no new spell: refused') end
+-- a synthetic block: two spells, one with Forms
+ChaosSpellData = {
+  {id = 256, name = 'Test Cleave', words = 'exori test', cooldown = 4000, groupCooldown = 2000, group = 1},
+  {id = 264, name = 'Test Mend', words = 'exura test', cooldown = 1000, groupCooldown = 1000, group = 2},
+}
+ChaosFormsData = {spells = {[256] = {forms = {{{'ECHO', 'Echo'}, {'CHAIN', 'Chain'}}, {}}}}}
+local list, length = L.newTimeline('warrior')
+check(list and length > 0, 'a film of the new spells')
+local count = {}
+for _, a in ipairs(list) do count[a['do']] = (count[a['do']] or 0) + 1 end
+check(count.seal == 1 and count.rank == 2, 'the set-up: the Seals and a rank for each spell')
+check(count.cast == 6, 'casts: 256 plain, I A, I B, awakened; 264 plain, awakened: ' .. tostring(count.cast))
+check(count.pick == 2 and count.awaken == 2 and count.finish == 1, 'two Form picks, two awakenings, one end')
+local last = -math.huge
+for _, a in ipairs(list) do check(a.at >= last, 'in time order'); last = a.at end
+local cd = {}
+for _, a in ipairs(list) do
+  if a['do'] == 'cast' and a.spell == 256 then
+    if cd.prev then check(a.at - cd.prev >= 4000, 'the cooldown of the A1 is kept') end
+    cd.prev = a.at
+  end
+end
+local ta = L.captionText({kind = 'awaken', spell = 256}, function(k) return k end)
+check(ta == 'Test Cleave, awakened', 'caption of an awakening: ' .. ta)
+local kinds = L.shows('warrior', 'new')
+check(kinds.ECHO and kinds.CHAIN, 'the Form kinds of the new spells')
+check(L.timelineFor({mode = 'new', class = 'warrior'}) ~= nil and L.timelineFor({class = 'elementalist'}) ~= nil, 'timelineFor by mode')
+ChaosSpellData, ChaosFormsData = realData, realForms
 
 print(string.format('spelltourlogic_test: %d checks, %d failures', n, bad))
 if bad > 0 then os.exit(1) end

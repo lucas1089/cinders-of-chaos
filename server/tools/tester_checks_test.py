@@ -6788,8 +6788,12 @@ class BossCopyWorld(LaneWorld):
     """the copy of a boss on one lane: it stands at x = 90 once made; the bot hurts it within 6 tiles; a mark falls on the bot's tile every
     `mark_every` looks while it is in reach: the guide says dodge and the bot has to step off before the next look"""
 
-    def __init__(self, err=None, spawn_err=None, level_ok=True, hits=3, kill=True, mark_every=4, listed=0, pz_first=False, die_after=None, blocked=(), far=True):
+    def __init__(self, err=None, spawn_err=None, level_ok=True, hits=3, kill=True, mark_every=4, listed=0, pz_first=False, die_after=None, blocked=(), far=True,
+                 act=None, layer='ok', pair=120):
         super().__init__(blocked=blocked, die_after=die_after)
+        # O981 b: act='Caelith' makes the copy an act boss with three phases (health over 66, over 33, the rest) and an effect layer each;
+        # layer: 'ok' the server sets 33 / 34 / 35, 'wrong' sets 33 in phase 2, 'skip' sets none in phase 2, 'lost' the outfit drops it
+        self.act, self.layer, self.pair, self.asked, self.layer_log = act, layer, pair, [], []
         if not far:
             self.pos = (86, 5)
         self.err, self.spawn_err, self.level_ok, self.hits, self.kill = err, spawn_err, level_ok, hits, kill
@@ -6800,13 +6804,29 @@ class BossCopyWorld(LaneWorld):
     def near(self):
         return abs(self.pos[0] - 90) <= 6
 
+    def phase(self):
+        return 1 if self.hp > 66 else (2 if self.hp > 33 else 3)
+
+    def layer_facts(self):
+        wants = [33, 34, 35] if self.pair >= 120 else []
+        ph = self.phase()
+        if wants and not any(n.startswith('%d:' % ph) for n in self.layer_log) and not (self.layer == 'skip' and ph == 2):
+            self.layer_log.append('%d:%d' % (ph, 33 if self.layer == 'wrong' and ph == 2 else wants[ph - 1]))
+        shader = int(self.layer_log[-1].split(':')[1]) if self.layer_log else 0
+        if self.layer == 'lost' and ph == 2:
+            shader = 0
+        return {'phase': ph, 'phases': 3, 'shader': shader, 'want': wants[ph - 1] if wants else None, 'wants': wants, 'pair': self.pair,
+                'log': list(self.layer_log)}
+
     def facts(self):
         out = {'level': 700, 'pos': self.at(), 'killed': self.killed, 'listed': self.listed, 'points': self.points,
-               'next': 'Talath' if self.level_ok else None, 'nextLevel': 650}
+               'next': (self.act or 'Talath') if self.level_ok else None, 'nextLevel': 650}
         if not self.made:
             out['guide'] = {'mode': 'wait', 'why': 'no boss copy of its own'}
             return out
-        out['boss'] = {'pos': {'x': 90, 'y': 5, 'z': 7}, 'name': 'Talath', 'hp': self.hp, 'left': 300}
+        out['boss'] = {'pos': {'x': 90, 'y': 5, 'z': 7}, 'name': self.act or 'Talath', 'hp': self.hp, 'left': 300}
+        if self.act:
+            out['layer'] = self.layer_facts()
         if self.marked_at is not None and self.pos[0] == self.marked_at:
             out['danger'] = {'left': 1500, 'labels': ['Frost Lance'], 'count': 1, 'here': True, 'tiles': [[self.marked_at, 5]]}
             side = -3 if self.marked_at >= 90 else 3   # toward the boss: the safe tile stays in reach
@@ -6818,6 +6838,10 @@ class BossCopyWorld(LaneWorld):
         return out
 
     def answer(self, command):
+        for verb in ('boss state ', 'boss spawn '):
+            if command.startswith(verb):
+                self.asked.append(command[len(verb):])
+                command = verb.strip()
         if command == 'boss state':
             if self.err:
                 return {'err': self.err}
@@ -6855,10 +6879,127 @@ class BossCopyWorld(LaneWorld):
 
 class BossCopyWalk(unittest.TestCase):
     def setUp(self):
-        self.keep = (TX.BOSS_BUDGET, TX.SOLO_FIGHT_MIN, TX.SOLO_STUCK)
+        self.keep = (TX.BOSS_BUDGET, TX.BOSS_ACT_BUDGET, TX.SOLO_FIGHT_MIN, TX.SOLO_STUCK)
 
     def tearDown(self):
-        TX.BOSS_BUDGET, TX.SOLO_FIGHT_MIN, TX.SOLO_STUCK = self.keep
+        TX.BOSS_BUDGET, TX.BOSS_ACT_BUDGET, TX.SOLO_FIGHT_MIN, TX.SOLO_STUCK = self.keep
+        TX.set_boss(None)
+
+    def test_o981b_a_boss_by_name(self):
+        TX.set_boss('caelith')
+        self.assertEqual(TX.BOSS_ASK[0], 'caelith')
+        TX.set_boss('')
+        self.assertIsNone(TX.BOSS_ASK[0])
+        for bad in ('a;b', 'x' * 41, 'cael"ith'):
+            with self.assertRaises(ValueError):
+                TX.set_boss(bad)
+        self.assertIsNone(TX.BOSS_ASK[0], 'a refused name leaves the default')
+
+    def test_o981b_the_layer_rules(self):
+        t = {}
+        for ph, log in ((1, ['1:33']), (2, ['1:33', '2:34']), (3, ['1:33', '2:34', '3:35'])):
+            TX.boss_layer_look({'layer': {'phase': ph, 'shader': 32 + ph, 'want': 32 + ph, 'wants': [33, 34, 35], 'pair': 120, 'log': log}}, t)
+        t['killed'] = 1
+        self.assertEqual(TX.boss_layer_problems(t), ([], 'layer: phase 1 shader 33, phase 2 shader 34, phase 3 shader 35'))
+        t = {}
+        TX.boss_layer_look({'layer': {'phase': 2, 'shader': 33, 'want': 34, 'wants': [33, 34, 35], 'pair': 120, 'log': ['1:33', '2:33']}}, t)
+        self.assertIn('phase 2: shader 33 set, wants 34', TX.boss_layer_problems(t)[0])
+        t = {}
+        TX.boss_layer_look({'layer': {'phase': 2, 'shader': 33, 'want': 34, 'wants': [33, 34, 35], 'pair': 120, 'log': ['1:33']}}, t)
+        self.assertIn('phase 2: no effect layer set (wants shader 34)', TX.boss_layer_problems(t)[0])
+        t = {'killed': 1}
+        TX.boss_layer_look({'layer': {'phase': 1, 'shader': 33, 'want': 33, 'wants': [33, 34, 35], 'pair': 120, 'log': ['1:33']}}, t)
+        self.assertIn('killed in phase 1: the layers of phases 2-3 never set', TX.boss_layer_problems(t)[0])
+        t = {}
+        TX.boss_layer_look({'layer': {'phase': 1, 'shader': 0, 'want': None, 'wants': [], 'pair': 119, 'log': []}}, t)
+        self.assertEqual(TX.boss_layer_problems(t), ([], 'no effect layer: client pair 119 is under the act boss pair'))
+        self.assertEqual(TX.boss_layer_problems({}), ([], ''), 'no layer for another boss')
+        t = {}
+        for _ in range(2):
+            TX.boss_layer_look({'layer': {'phase': 1, 'shader': 0, 'want': 33, 'wants': [33], 'pair': 120, 'log': ['1:33']}}, t)
+        self.assertIn('phase 1: the outfit carries shader 0, the server set 33', TX.boss_layer_problems(t)[0])
+
+    def play_act(self, **kw):
+        TX.set_boss('caelith')
+        TX.BOSS_ACT_BUDGET = 120.0
+        TX.BOSS_BUDGET = 5.0   # O981 c: an act boss copy is played on its own budget, never the key bosses' one
+        return self.play(act='Caelith', **dict({'hits': 4}, **kw))
+
+    def test_o981c_an_act_boss_short_of_its_last_phase_is_a_bug(self):
+        # the live run of 2026-12-10: Caelith's copy at 57%, layers of phases 1 and 2, the bot dead in 20 s
+        t = {'level': 500, 'steps': 26, 'secs': 20, 'name': 'Caelith', 'hp': 57, 'died': True, 'marks': 1, 'faults': []}
+        for ph, log in ((1, ['1:33']), (2, ['1:33', '2:34'])):
+            TX.boss_layer_look({'layer': {'phase': ph, 'phases': 3, 'shader': 32 + ph, 'want': 32 + ph, 'wants': [33, 34, 35], 'pair': 120,
+                                          'log': log}}, t)
+        st, text = TX.boss_copy_verdict(t)
+        self.assertEqual(st, TX.FAIL, text)
+        self.assertIn('the copy of Caelith reached phase 2 of 3 (at 57%) in 20 s: the bot died', text)
+        self.assertIn('layer: phase 1 shader 33, phase 2 shader 34', text)
+        st, text = TX.boss_copy_verdict(dict(t, died=False, budget=420))
+        self.assertIn('the budget of 420 s ran out', text)
+        st, text = TX.boss_copy_verdict(dict(t, died=False, gone=True))
+        self.assertIn('life ran out', text)
+        # the server's notes name phase 3 although the bot did not look at it: reached
+        TX.boss_layer_look({'layer': {'phase': 2, 'phases': 3, 'shader': 34, 'want': 34, 'wants': [33, 34, 35], 'pair': 120,
+                                      'log': ['1:33', '2:34', '3:35']}}, t)
+        self.assertEqual(TX.boss_copy_verdict(t)[0], TX.PASS)
+        # under the layers' pair the phase count still holds the rule
+        u = {'name': 'Caelith', 'hp': 50, 'secs': 30, 'faults': []}
+        TX.boss_layer_look({'layer': {'phase': 2, 'phases': 3, 'shader': 0, 'want': 0, 'wants': [], 'pair': 119, 'log': []}}, u)
+        self.assertEqual(TX.boss_copy_verdict(u)[0], TX.FAIL)
+        # a one-phase act boss, a key boss: hurt is enough
+        v = {'name': 'Velkara', 'hp': 80, 'faults': []}
+        TX.boss_layer_look({'layer': {'phase': 1, 'phases': 1, 'shader': 29, 'want': 29, 'wants': [29], 'pair': 120, 'log': ['1:29']}}, v)
+        self.assertEqual(TX.boss_copy_verdict(v)[0], TX.PASS)
+        self.assertIsNone(TX.boss_act_short({'name': 'Talath', 'hp': 40}))
+
+    def test_o981c_a_named_act_boss_fought_to_the_last_phase(self):
+        # 2% a look: a 5 s key boss budget would stop in phase 1; the act budget plays it through phase 3
+        r, io = self.play_act(hits=2, kill=False)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('phase 3 shader 35', r.detail)
+        # a budget too short for the last phase: FAIL, not a PASS of a hurt copy
+        TX.BOSS_ACT_BUDGET = 20.0
+        r, _ = self.play(act='Caelith', hits=2, kill=False)
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('reached phase 1 of 3', r.detail)
+        self.assertIn('the budget of 20 s ran out', r.detail)
+        # the bot dies in phase 2
+        TX.BOSS_ACT_BUDGET = 120.0
+        r, _ = self.play(act='Caelith', hits=5, kill=False, die_after=12)
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('the bot died', r.detail)
+
+    def test_o981b_caelith_by_name_and_its_three_layers(self):
+        r, io = self.play_act()
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('killed the copy of Caelith', r.detail)
+        self.assertIn('layer: phase 1 shader 33, phase 2 shader 34, phase 3 shader 35', r.detail)
+        self.assertIn('boss state caelith', io.cmds)
+        self.assertIn('boss spawn caelith', io.cmds)
+        self.assertEqual(set(io.w.asked), {'caelith'})
+
+    def test_o981b_a_wrong_or_missing_layer_is_a_bug(self):
+        r, _ = self.play_act(layer='wrong')
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('phase 2: shader 33 set, wants 34', r.detail)
+        r, _ = self.play_act(layer='skip')
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('phase 2: no effect layer set', r.detail)
+
+    def test_o981b_a_pair_under_the_layers_is_a_note(self):
+        r, _ = self.play_act(pair=119)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('no effect layer: client pair 119', r.detail)
+
+    def test_o981b_the_named_copy_must_be_that_boss(self):
+        TX.set_boss('caelith')
+        r, io = self.play()   # the world makes Talath
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('asked for caelith, the copy is Talath', r.detail)
+        self.assertEqual(io.cmds[-1], 'boss close')
+        r, _ = self.play(level_ok=False)
+        self.assertEqual((r.status, r.detail), (TX.SKIP, 'no boss "caelith" for level 700'))
 
     def play(self, **kw):
         w = BossCopyWorld(**kw)
@@ -8028,6 +8169,44 @@ class SpellSupport(unittest.TestCase):
         self.assertEqual(self.go(SpellIO([])).status, TX.SKIP)
         self.assertEqual(self.go(SpellIO([spell('exori', 'attack', 1)])).status, TX.SKIP)
         self.assertIn('spell_support', TX.KEYS)
+
+
+class NewSpells(unittest.TestCase):
+    # O982 lot 0: the outline of the new spells check
+    LIST = [spell('exori nova', 'attack', 12, id=256), spell('utito nova', 'support', 45, id=262), spell('exura nova', 'healing', 20, id=264),
+            spell('exori high', 'attack', 450, id=260), spell('old', 'attack', 1, id=40), spell('nameless', 'attack', 1),
+            spell('exori other', 'attack', 12, id=265, params=True)]
+
+    def go(self, io, level=100):
+        return run(TX.check_new_spells(io, 'Tester New', 'Warrior', level))
+
+    def test_the_pick(self):
+        self.assertEqual([s['id'] for s in TX.new_spells_pick(self.LIST, 100)], [256, 262, 264], 'only the O982 blocks, at the level, in id order')
+        self.assertEqual(TX.new_spells_pick(self.LIST, 5), [])
+        self.assertEqual(len(TX.new_spells_pick([spell('a', id=300), spell('a', id=301)], 999)), 1, 'one row per words')
+
+    def test_no_new_spell_is_a_skip(self):
+        r = self.go(SpellIO([spell('old', 'attack', 1, id=40)]))
+        self.assertEqual(r.status, TX.SKIP)
+        self.assertIn('O982', r.detail)
+        self.assertEqual(self.go(SpellIO([])).status, TX.SKIP)
+
+    def test_cast_and_refusals(self):
+        io = SpellIO(self.LIST, {'utito nova': ['You are exhausted.']})
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(io.cast, ['exori nova', 'utito nova', 'exura nova'])
+        self.assertIn('2 of 3 new spell(s)', r.detail)
+        self.assertIn('held back by exhausted', r.detail)
+        r = self.go(SpellIO(self.LIST, {'exura nova': ['You must learn this spell first.']}))
+        self.assertEqual(r.status, TX.FAIL)
+        self.assertIn('264 exura nova (unknown)', r.detail)
+        r = self.go(SpellIO(self.LIST, {w: ['You do not have enough mana.'] for w in ('exori nova', 'utito nova', 'exura nova')}))
+        self.assertEqual(r.status, TX.SKIP)
+
+    def test_listed(self):
+        self.assertIn('new_spells', TX.KEYS)
+        self.assertLess(TX.KEYS.index('new_spells'), TX.KEYS.index('ascension_walk'), 'before the class changes')
 
 
 class TalesIO(FakeIO):
@@ -10417,6 +10596,46 @@ class Live662(unittest.TestCase):
         self.assertNotEqual(r.status, TX.FAIL)
         self.assertIn('not worn after 3 tries', r.detail)
         self.assertEqual([a for a in io.worn_slots if a not in (6,)], [5], 'the same hand twice, then the other hand')
+
+    def test_the_weapon_note_names_the_drag_answer_not_the_rotation_in_the_temple(self):
+        """O983: live run 7 named "This action is not permitted in a protection zone." (the rotation's attack spell in the temple) as why the weapon
+        stayed in the bag; the note now holds only the lines that came after each drag, without the bot's own spells, and the rotation is paused"""
+        class Bot:
+            name = 'Tester Aaa'
+            rotation_paused = False
+
+            def __init__(self):
+                self.recent, self.recent_n = ['You gained 60 mana.'], 1
+
+            def hear(self, line):
+                self.recent.append(line)
+                self.recent_n += 1
+
+        class Pauses(WeaponIO):
+            def __init__(self, **kw):
+                WeaponIO.__init__(self, **kw)
+                self.bot = Bot()
+                self.paused = []
+
+            def pause_rotation(self, name, on):
+                self.paused.append(on)
+                self.bot.rotation_paused = on
+
+            async def wear(self, index, client_id, slot):
+                self.bot.hear('This action is not permitted in a protection zone.')
+                self.bot.hear('You cannot dress this object there.')
+                self.bot.hear('You were healed for 129 hitpoints.')
+                return await WeaponIO.wear(self, index, client_id, slot)
+
+        io = Pauses(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock(), refuse_wear=True)
+        r = run(TX.gear_up(io, 'Tester Aaa', 'Warrior', 800))
+        self.assertIn('not worn after 3 tries (You cannot dress this object there.)', r.detail)
+        self.assertNotIn('protection zone', r.detail)
+        self.assertEqual((io.paused[0], io.paused[-1], io.bot.rotation_paused), (True, False, False), 'paused for the drags, then as it was')
+        self.assertEqual(TX.wear_answers(Bot(), None), [])
+        b = Bot()
+        b.hear('Sorry, not possible.')
+        self.assertEqual(TX.wear_answers(b, 1), ['Sorry, not possible.'])
 
     def test_a_weapon_that_does_not_move_in_the_first_hand_goes_to_the_other(self):
         io = WeaponIO(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
@@ -14697,6 +14916,13 @@ class PathsGame(FakeIO):
         self.walked, self.helped, self.looted = [], [], 0
         self.looks = 0   # `paths state` answers while a path runs
         self.near = False   # beside the Pathwarden (wandering_paths.lua nearNpc): the walk there sets it, a path's arrival clears it
+        self.flee_cmd, self.fled = None, []   # O977: testers.py CheckIO.flee_to / flees; 'flee' a bot at 9 % health on the 2nd look
+
+    def flee_to(self, names, command=None):
+        self.flee_cmd = command
+
+    def flees(self, name):
+        return list(self.fled)
 
     def now(self):
         return 1000000 + int(self.t)
@@ -14856,6 +15082,11 @@ class PathsGame(FakeIO):
                 if self.bug in ('dies', 'left') and self.looks == 3:   # the path ends with a death / the area left for leaveSeconds
                     self.finish()
                     self.up = self.bug != 'dies'
+                if self.bug == 'flee' and self.looks == 2:   # O977, fifth live run: the bot's flee at low health (testers.py keep_alive)
+                    cmd = self.flee_cmd or 'town'
+                    self.fled.append((self.t, 9, cmd))
+                    if cmd == 'town':   # the temple: out of the area for leaveSeconds, the server ends the path
+                        self.finish()
             st = self.state()
             if self.session and self.bug not in ('no_kills', 'empty', 'empty63', 'camp', 'upstairs', 'stuck'):
                 self.kills += 1   # the bot fights between two looks
@@ -14979,6 +15210,28 @@ class WanderingPaths(unittest.TestCase):
         self.assertEqual(TX.paths_walk_note({}), '')
         self.assertEqual(TX.paths_said({'msg': 'Speak to the Pathwarden first.'}), ': Speak to the Pathwarden first.')
         self.assertEqual(TX.paths_said(None), '')
+
+    def test_a_flee_keeps_to_the_path(self):
+        # O977, fifth live run 2026-12-11: "the path ended during the hunt after 0 kill(s) in 42 s: the bot left its area (11 look(s) out of
+        # it)". The Mystic fled at 9 % health by the helper's `town` teleport 20 s in, stayed out of the area for leaveSeconds and the server
+        # ended the path. While the path runs the flee is the retreat to its camp; the temple flee of any other run is untouched
+        io = PathsGame(bug='flee')
+        r = self.go(io)
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual([c for _t, _h, c in io.fled], ['paths camp'])
+        self.assertIn("retreated to the path's camp 1 time(s)", r.detail)
+        self.assertTrue(any(f.startswith('paths camp at 9 % health') for f in r.fallbacks), r.fallbacks)
+        self.assertIsNone(io.flee_cmd, 'the temple flee comes back after the check')
+        # the old check (no camp flee): the verdict names the flee, not only "left its area"
+        orig = TX.paths_flee_to
+        TX.paths_flee_to = lambda *a: None
+        try:
+            r = self.go(PathsGame(bug='flee'))
+        finally:
+            TX.paths_flee_to = orig
+        self.assertEqual(r.status, TX.FAIL, r.detail)
+        self.assertIn('the bot fled to the temple at 9 % health (town)', r.detail)
+        self.assertEqual(TX.paths_left_why({'drifts': 3}), 'the bot left its area (3 look(s) out of it)')
 
     def test_walks_back_into_the_area(self):
         r = self.go(PathsGame(bug='drift'))

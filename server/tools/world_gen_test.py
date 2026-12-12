@@ -16,7 +16,7 @@ and its hunts, the land between the areas blended with its border pieces, the fe
 world byte for byte, and a Sky world on its art pair (O857).
 
 Campaign mode (O962, section 8): a small campaign built and audited (zones in order and on foot, two cities on Terra,
-gates, boss rooms, waypoints, zone copies, the Guia das Sendas spot, the same bytes twice); the full example checked
+act entries, boss rooms, waypoints, zone copies, the Guia das Sendas spot, the same bytes twice); the full example checked
 without a build. Needs luajit (the area generator) and numpy (the audits);
 about two minutes.
 """
@@ -383,9 +383,10 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(not any(c['gaps'] for c in wr['conts']), 'no art gap at pair 98')
 
 # ---- 8. campaign mode (O962, new map phase 1; tools/world_campaign.py): acts in order, zones linked on foot, two cities
-# on Terra, gates and boss rooms recorded, waypoints, zone copies for the launch crowd, the Guia das Sendas NPC spot;
-# O972: one land a continent, the act gates passages on foot, the descent from Terra down to Inferno (floor 8)
+# on Terra, act entries and boss rooms recorded, waypoints, zone copies for the launch crowd, the Guia das Sendas NPC spot;
+# O972: one land a continent, the descent from Terra down to Inferno (floor 8); O974: no act gate, act entries with signs
 import world_campaign as WC  # noqa: E402
+import world_continent as WCN  # noqa: E402
 
 CAMPAIGN = {"schema": "chaos-world/1", "id": "small_campaign", "name": "Small Campaign", "seed": 11, "origin": [40000, 40000],
             "sea": 30, "client_pair": 105, "campaign": {"gap": 20, "row_width": 260, "continents": [
@@ -438,6 +439,104 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     cam = wc['campaign']
     errs = [m for l, m in wc['qa'] if l == 'ERROR']
     ok(not errs and wc['audit'] == {}, 'the campaign world is clean (QA, map tile and house audits): %s %s' % (errs[:3], wc['audit']))
+    # O974: the map faults the owner found on the renders (land cut against the black, two floors with no edge, stray
+    # stair pieces, no ground, a ground as an item) are none on the campaign's floors
+    ok(wc['faults'] and not any(wc['faults'].values()), 'no map fault on the campaign floors: %s' % wc['faults'])
+    import types
+    import world_campaign as WC_
+    ft = {(x, y, 7): dict(ground=3152 if x < 3 else 10766, items=[], flags=0) for x in range(6) for y in range(6)}
+    fw = set(ft)
+    fs = WG.Surface(ft, fw, [], 116, stock=True)
+    fs.both = True
+    f0 = WC_.world_faults(ft, fw, fs, {7})
+    ok(f0['void_edge'][0] == 20 and f0['unbordered'][0] == 12, 'the fault check sees the edge and the plain cut: %s' % f0)
+    new_ = WC_.seal_world(ft, fw, {}, [dict(z=7, layout=dict(rect=(0, 0, 5, 5)))],
+                          [types.SimpleNamespace(ridge_ground=WC_.ROCK_FILL)], {7})
+    painted_ = WC_.unify_floors(fs, ft, fw, {7}, set())
+    f1 = WC_.world_faults(ft, fw, fs, {7})
+    ok(len(new_) == 28 and len(painted_) == 18 and not any(v[0] for v in f1.values()),
+       'sealed with rock, the smaller floor repainted: %d %d %s' % (len(new_), len(painted_), f1))
+    # O976: a water tile beside land with no shore piece, a statue the client draws without its head, the land ending
+    # in the black inside its continent; the shores laid by WCN.lay_shores, the statue swapped by WCN.LAYERED_SWAP
+    wcfg = WG.audit_cfg(116)
+    _sh, wtake, _every = WCN.shore_sets(wcfg)
+    ft[(2, 2, 7)]['ground'] = min(wtake)
+    fw.discard((2, 2, 7))
+    ft[(4, 4, 7)]['items'].append((1452, {}))
+    f2 = WC_.world_faults(ft, fw, fs, {7}, rects=[((-1, -1, 6, 6), 7)])
+    ok(f2['no_shore'][0] == 1 and f2['cut_decor'][0] == 1 and f2['land_black'][0] == 28,
+       'the fault check sees a bare shore, a two-layer statue and land against the black: %s' % f2)
+    shored_ = WCN.lay_shores(ft, {7}, wcfg)
+    ft[(4, 4, 7)]['items'] = [(WCN.LAYERED_SWAP.get(i, i), a) for i, a in ft[(4, 4, 7)]['items']]
+    f3 = WC_.world_faults(ft, fw, fs, {7}, rects=[((0, 0, 5, 5), 7)])
+    ok(shored_ == 1 and len(ft[(2, 2, 7)]['items']) == 1 and not any(v[0] for v in f3.values()),
+       'the shore laid (an in-piece all round), the statue swapped: %d %s %s' % (shored_, ft[(2, 2, 7)]['items'], f3))
+    # O980: a dungeon wall east and south of the mountain with no gravel (the small black triangle of the renders):
+    # mountain_gap until cover_mountain gives every tile that draws a mountain square its pieces
+    mt = {(x, y, 7): dict(ground=3152, items=[], flags=0) for x in range(6) for y in range(6)}
+    for q in ((1, 1, 7), (2, 1, 7), (1, 2, 7), (2, 2, 7)):
+        mt[q] = dict(ground=WCN.MOUNTAIN, items=[], flags=0)
+    mt[(3, 2, 7)]['items'] = [(1050, {})]
+    mt[(2, 3, 7)]['items'] = [(1049, {})]
+    mt[(3, 3, 7)]['items'] = [(1053, {})]
+    mw = {k for k, t in mt.items() if t['ground'] != WCN.MOUNTAIN and not t['items']}
+    ms = WG.Surface(mt, mw, [], 116, stock=True)
+    ms.both = True
+    g0 = WC_.world_faults(mt, mw, ms, {7})
+    covered_ = WCN.cover_mountain(ms, mt, {7})
+    g1 = WC_.world_faults(mt, mw, ms, {7})
+    ok(g0['mountain_gap'][0] >= 3 and covered_ >= 3 and g1['mountain_gap'][0] == 0 and g1['mountain_cut'][0] == 0
+       and any(i in set(WCN.mountain_edge(ms).values()) for i, _a in mt[(3, 2, 7)]['items']),
+       'the walls east and south of the mountain take its gravel: %s -> %d -> %s' % (
+           g0['mountain_gap'], covered_, g1['mountain_gap']))
+    # O980: the coast: a straight sea coast of 14 tiles, a spike of sand into the sea, the band one tile narrow;
+    # coast_mend breaks the run and takes the spike, the shores are the band's kind
+    art = WG.coast_art()
+    ok(sorted(art) == ['earth', 'rock', 'sand', 'snow'] and all(
+        len(d['pieces']) == 12 and len(d['shore']) == 19 for d in art.values()), 'four coast kinds with their pieces')
+    ok([WCN.coast_kind_of(b) for b in ('forest', 'swamp_bog', 'cave', 'crypt', 'snow_field', 'desert', None)] ==
+       ['sand', 'earth', 'rock', 'rock', 'snow', 'sand', 'sand'], 'the coast kind by the biome of the zone')
+    deep = min(wtake)
+    ct = {}
+    for x in range(16):
+        for y in range(14):
+            if x >= 10:
+                ct[(x, y, 7)] = dict(ground=deep, items=[], flags=0, sea=1)
+            elif x >= 7:
+                ct[(x, y, 7)] = dict(ground=art['rock']['ground'], items=[], flags=0, beach='rock')
+            else:
+                ct[(x, y, 7)] = dict(ground=3152, items=[], flags=0)
+    ct[(10, 6, 7)] = dict(ground=art['rock']['ground'], items=[], flags=0, beach='rock')
+    ct[(11, 6, 7)] = dict(ground=art['rock']['ground'], items=[], flags=0, beach='rock')
+    ct[(9, 11, 7)] = dict(ground=3152, items=[], flags=0)
+    cw = {k for k, t in ct.items() if not t.get('sea')}
+    cs = WG.Surface(ct, cw, [], 116, stock=True)
+    cs.both = True
+    c0 = WC_.world_faults(ct, cw, cs, {7})
+    ok(c0['coast_run'][0] >= 1 and c0['coast_notch'][0] >= 1 and c0['coast_thin'][0] == 1,
+       'the fault check sees the straight coast, the spike and the thin band: %s %s %s' % (
+           c0['coast_run'], c0['coast_notch'], c0['coast_thin']))
+    mended_ = WCN.coast_mend(ct, cw, {7}, deep)
+    ct[(9, 11, 7)] = dict(ground=art['rock']['ground'], items=[], flags=0, beach='rock')
+    for k in sorted(ct):
+        cs.lay(k)
+    WCN.lay_shores(ct, {7}, wcfg)
+    c1 = WC_.world_faults(ct, cw, cs, {7})
+    rock_shore = set(art['rock']['shore'].values())
+    ok(mended_ and not any(c1[k][0] for k in ('coast_run', 'coast_notch', 'coast_thin', 'no_shore')) and all(
+        i in rock_shore for k, t in ct.items() if t.get('sea') for i, _a in t['items']),
+       'mended: no run, no notch, the rock shore on the water: %d %s' % (len(mended_), {k: c1[k][0] for k in c1}))
+    import numpy as np
+    sq = np.zeros((40, 40), dtype=bool)
+    sq[10:30, 8:32] = True
+    inner_ = np.zeros_like(sq)
+    inner_[2:38, 2:38] = True
+    out_ = WCN.coast_outline(sq, np.zeros_like(sq), inner_, 7)
+    solid_ = out_
+    n4_ = WCN._n4(solid_)
+    ok(not WCN.coast_runs(solid_, ~solid_ & inner_, WCN.COAST_RUN) and not (~solid_ & inner_ & (n4_ >= 3)).any()
+       and not (solid_ & (n4_ <= 1)).any() and solid_.sum() > 300,
+       'a square island made a coast with no straight run over %d and no notch: %d tiles' % (WCN.COAST_RUN, solid_.sum()))
     order = [z['id'] for c in CAMPAIGN['campaign']['continents'] for a in c['acts'] for z in a['zones']]
     ok([z['id'] for z in cam['zones']] == order, 'the zones in the order of the spec')
     ok([a['id'] for a in cam['acts']] == ['prologo', 'ato1', 'ato5'], 'the acts in order')
@@ -450,19 +549,22 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
        'two cities on Terra, a town each: %s' % [c['id'] for c in terra])
     ok(len(wc['towns']) == 3 and all(any(t[2] == tuple(c['temple']) for t in wc['towns']) for c in cam['cities']),
        'every city temple is a town temple')
-    # gates (O972): passages on foot across the ridge between two acts' lands, action ids of the block (set on the
-    # ground at startup by campaign.lua), the gate tile walkable between its two posts, from and to on either side
-    g = cam['gates']
-    ok([x['id'] for x in g] == ['prologo_to_ato1', 'ato1_to_ato5'] and [x['kind'] for x in g] == ['passage', 'passage'],
-       'two passage gates between the acts: %s' % [(x['id'], x['kind']) for x in g])
-    ok([x['aid'] for x in g] == [WC.GATE_ACTION_BLOCK[0], WC.GATE_ACTION_BLOCK[0] + 1], 'the gates take the action id block')
-    ok(all(tuple(x['at']) in wc['walk'] and tuple(x['from']) in wc['walk'] and tuple(x['to']) in wc['walk'] and
-           max(abs(x['from'][0] - x['to'][0]), abs(x['from'][1] - x['to'][1])) == 2 for x in g),
-       'every gate tile is walkable, its from and to sides one step either way')
-    ok(all(WG.SPECIAL.isdisjoint(i for i, _a in wc['tiles'][tuple(x['at'])]['items']) for x in g),
-       'no hole, ladder or portal on a gate: the acts meet on foot')
-    ok(cam['continuous']['on_foot'] and cam['continuous']['gates_seal'] and cam['continuous']['land_spawns'] > 0 and
-       cam['continuous']['roads'] > 0, 'one land a continent: on foot, gates that seal, land spawns, roads: %s' % cam['continuous'])
+    # O974 (owner 2026-12-11): no gate between two acts: an open passage across the ridge, a sign with the next act's
+    # level band at its end; nothing sealed, every act reached on foot from the first temple
+    ok(cam['gates'] == [], 'no act gate: %s' % cam['gates'])
+    en = cam['entries']
+    ok([x['id'] for x in en] == ['prologo_to_ato1', 'ato1_to_ato5'] and [x['act'] for x in en] == ['ato1', 'ato5'],
+       'an open passage into each act after the first: %s' % [x['id'] for x in en])
+    ok(all(tuple(x['at']) in wc['walk'] for x in en), 'every act entry is walkable')
+    ok(all(x['sign'] and x['sign_id'] == WCN.ACT_SIGN and
+           any(i == WCN.ACT_SIGN for i, _a in wc['tiles'][tuple(x['sign'])]['items']) for x in en),
+       'a sign at every act entry')
+    bands = {a['id']: a['level'] for a in cam['acts']}
+    ok(all(x['text'] == '%s: nível %d-%d' % (next(a['name'] for a in cam['acts'] if a['id'] == x['act']),
+                                             bands[x['act']][0], bands[x['act']][1]) for x in en),
+       'each sign names its act and level band: %s' % [x['text'] for x in en])
+    ok(cam['continuous']['on_foot'] and cam['continuous']['sealed'] is False and cam['continuous']['land_spawns'] > 0 and
+       cam['continuous']['roads'] > 0, 'one land a continent: on foot, nothing sealed, land spawns, roads: %s' % cam['continuous'])
     ok(wc['travel'] == [], 'no travel portal between the continents: they meet on foot')
     st = cam['stairs']
     ok([(x['id'], x['kind'], x['z']) for x in st] == [('link_inferno', 'down', [7, 8])] and st[0]['floors'] == 2,
@@ -494,7 +596,7 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     by = {a['id']: a for a in wc['areas']}
     # the way on to the next act (the hole of a link between two acts, a gate portal, a travel portal) is in copy 0
     # only: a copy's players go back by the exit portal and take their hub's portal room (server/README.md)
-    onward = {tuple(x['at']) for x in cam['gates']}
+    onward = {tuple(x['at']) for x in cam['entries']}
     for z in cam['zones']:
         n = 8 if z['act'] in ('prologo', 'ato1') else 4
         ok(len(z['copies']) == n and [c['copy'] for c in z['copies']] == list(range(n)), '%s: %d copies' % (z['id'], n))
@@ -532,9 +634,9 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
        hg[0]['system'] == 'Sendas Errantes' and tuple(hg[0]['at']) in wc['walk'],
        'the Guia das Sendas NPC spot in Ostenvale: %s' % hg)
     data = json.load(open(pc['campaign'], encoding='utf-8'))
-    ok(data['schema'] == 'chaos-campaign/1' and data['gates'] == json.loads(json.dumps(cam['gates'])) and
+    ok(data['schema'] == 'chaos-campaign/1' and data['entries'] == json.loads(json.dumps(cam['entries'])) and
        data['zones'][0]['copies'][1]['entry'] == cam['zones'][0]['copies'][1]['entry'],
-       'the campaign file holds the gates, zones and copies')
+       'the campaign file holds the act entries, zones and copies')
     # the same bytes for the same seed
     _w2, _p2, dc2 = campaign_bytes(CAMPAIGN, tmp, 'camp2', False)
     ok(dc2 == dc, 'the campaign world: the same bytes for the same seed')

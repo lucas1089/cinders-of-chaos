@@ -223,6 +223,41 @@ class Report(unittest.TestCase):
         self.assertLess(md.index('| FAIL | rift |'), md.index('| PASS | pets |'))
         self.assertIn('none (the shipped switches)', md)
 
+    def test_worldwalk_report(self):
+        # O985: the whole-world walk: the verdict (the server's Lua errors make it FAIL), every target row FAIL first, the split
+        state = os.path.join(self.tmp, 'ws')
+        os.makedirs(state)
+        ww = {'world': 'campaign_world', 'planned': 3, 'not_reached': 0, 'teleports': 1, 'deaths': 0, 'split': {'Tester Aka': ['city:a']},
+              'explore': {'findings': {'an NPC did not answer hi': {'n': 1}}},
+              'rows': [{'key': 'city:a:temple', 'kind': 'temple', 'region': 'city:a', 'name': 'Temple of A', 'at': [1, 2, 7], 'result': 'ok',
+                        'reason': '', 'bot': 'Tester Aka', 'secs': 3, 'tries': 1},
+                       {'key': 'city:a:npc:Orsa', 'kind': 'npc', 'region': 'city:a', 'name': 'Orsa', 'at': [3, 2, 7], 'result': 'fail',
+                        'reason': 'stood at Orsa and it did not answer hi twice', 'bot': 'Tester Aka', 'secs': 9, 'tries': 1},
+                       {'key': 'city:a:npc:Guia', 'kind': 'npc', 'region': 'city:a', 'name': 'Guia das Sendas', 'at': [4, 2, 7], 'result': 'skip',
+                        'reason': 'off', 'bot': 'Tester Aka', 'secs': 1, 'tries': 1}]}
+        with open(os.path.join(state, 'run.json'), 'w') as f:
+            json.dump({'started': 'now', 'worldwalk': ww}, f)
+        out = os.path.join(self.tmp, 'wout')
+        self.assertEqual(LR.build(state, 'worldwalk', self.secrets, out), 0)
+        md = read(os.path.join(out, 'live-testers-report.md'))
+        self.assertIn('**FAIL**: 1 target(s) failed', md)
+        self.assertLess(md.index('| FAIL | city:a | npc | Orsa |'), md.index('| SKIP | city:a | npc | Guia das Sendas |'))
+        self.assertLess(md.index('| SKIP |'), md.index('| OK | city:a | temple |'))
+        self.assertIn('an NPC did not answer hi 1', md)
+        self.assertIn('Tester Aka: city:a', md)
+        data = json.loads(read(os.path.join(out, 'live-testers-report.json')))
+        self.assertEqual((data['worldwalk']['verdict'], data['worldwalk']['totals']['fail']), ('FAIL', 1))
+        ww['rows'][1]['result'] = 'ok'
+        with open(os.path.join(state, 'run.json'), 'w') as f:
+            json.dump({'worldwalk': ww}, f)
+        LR.build(state, 'worldwalk', self.secrets, out)
+        self.assertIn('**PASS**', read(os.path.join(out, 'live-testers-report.md')))
+        log = os.path.join(self.tmp, 'tfs2.log')
+        with open(log, 'w') as f:
+            f.write(CONSOLE)
+        LR.build(state, 'worldwalk', self.secrets, out, log)
+        self.assertIn('Lua error group(s) in the server console', read(os.path.join(out, 'live-testers-report.md')))
+
     def test_no_run(self):
         state = os.path.join(self.tmp, 'empty')
         os.makedirs(state)
@@ -243,14 +278,18 @@ state, live = opt('--state'), opt('--live-dir')
 assert '--closed' in args and opt('--count') == '2' and opt('--minutes') == '5', args
 # the login server of the run, never the default 7171 (2026-12-10: every login refused)
 assert opt('--host') == '127.0.0.1' and opt('--port') == '17171', args
-mode = 'guided' if '--guided' in args else 'checks'
+mode = 'guided' if '--guided' in args else 'worldwalk' if '--worldwalk' in args else 'checks'
 assert opt('--only') == os.environ.get('WANT_ONLY', ''), args
+assert opt('--boss') == os.environ.get('WANT_BOSS', ''), args
 os.makedirs(os.path.join(state, 'runs'), exist_ok=True)
 os.makedirs(live, exist_ok=True)
 json.dump({'name': 'Tester Aka', 'goal': 'guided'}, open(os.path.join(live, 'Tester Aka.json'), 'w'))
 run = {'started': 'now', 'logins': 2}
 if mode == 'guided':
     run['guided'] = {'plan': {'Tester Aka': ['a']}, 'notest': [], 'rows': [{'area': 'combat', 'key': 'a', 'bot': 'Tester Aka', 'result': 'fail', 'reason': 'x'}]}
+elif mode == 'worldwalk':
+    run['worldwalk'] = {'world': 'w', 'planned': 1, 'split': {'Tester Aka': ['act:a']}, 'rows': [{'key': 'act:a:zone:z', 'kind': 'zone',
+                        'region': 'act:a', 'name': 'Z', 'at': [1, 1, 7], 'result': 'fail', 'reason': 'not reached', 'bot': 'Tester Aka'}]}
 else:
     run['checks'] = [{'check': 'pets', 'bot': 'Tester Aka', 'class': 'Mystic', 'status': 'FAIL', 'detail': 'y'}]
 json.dump(run, open(os.path.join(state, 'run.json'), 'w'))
@@ -308,13 +347,27 @@ class Script(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn('| FAIL | pets |', read(os.path.join(out, 'live-testers-report.md')))
 
+    def test_worldwalk_run(self):
+        p, out = self.run_script(LT_MODE='worldwalk', LT_ONLY='act:a,city', WANT_ONLY='act:a,city')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        md = read(os.path.join(out, 'live-testers-report.md'))
+        self.assertIn('| FAIL | act:a | zone | Z |', md)
+        self.assertIn('## Live tester run (worldwalk)', md)
+
+    def test_a_boss_by_name(self):
+        p, out = self.run_script(LT_MODE='checks', LT_ONLY='boss_copy_walk', WANT_ONLY='boss_copy_walk', LT_BOSS='caelith', WANT_BOSS='caelith')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn('boss caelith', p.stdout)
+        p, _ = self.run_script(LT_BOSS="O Carniçal do Poço")
+        self.assertEqual(p.returncode, 2, 'ASCII only: the helper takes a part of the name, so carni asks for that boss')
+
     def test_bots_could_not_run(self):
         p, _ = self.run_script(FAKE_RC='3')
         self.assertEqual(p.returncode, 1)
         self.assertIn('exit 3', p.stdout)
 
     def test_refusals(self):
-        for env in ({'LT_MODE': 'free'}, {'LT_MINUTES': '2'}, {'LT_ONLY': 'a;rm -rf /'}):
+        for env in ({'LT_MODE': 'free'}, {'LT_MINUTES': '2'}, {'LT_ONLY': 'a;rm -rf /'}, {'LT_BOSS': 'a;b'}, {'LT_BOSS': 'x' * 41}):
             p, _ = self.run_script(**env)
             self.assertEqual(p.returncode, 2, env)
 
@@ -340,6 +393,16 @@ class Workflow(unittest.TestCase):
         self.assertIn('setup_tester_run()', text)
         self.assertIn('install_switches\nstart_tfs', text)
         self.assertIn('[ -n "${UL_TESTER_RUN:-}" ] || return 0', text)
+
+    def test_world_wiring(self):
+        # O985: world=campaign builds the campaign world and installs it; mode worldwalk runs the whole-world walk
+        wf = read(os.path.join(REPO, '.github', 'workflows', 'live-testers.yml'))
+        self.assertIn('- worldwalk', wf)
+        self.assertIn('UL_WORLD: ${{ inputs.world }}', wf)
+        text = read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh'))
+        self.assertIn('build_world', text)
+        self.assertIn('CHAOS_WORLD_DIR="$WORLD_DIR"', text)
+        self.assertIn('tools/ci/live_world.py" facts', text)
 
 
 if __name__ == '__main__':

@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 98,
   "out": 27,
-  "passive": 135,
+  "passive": 137,
   "place": 15,
   "staff": 23
  },
@@ -16976,6 +16976,15 @@
    "place": "travel",
    "talkactions": []
   },
+  "class_auras": {
+   "files": [
+    "new_spells_effects.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
   "class_keystones": {
    "files": [],
    "kind": "passive",
@@ -19128,6 +19137,13 @@
    "files": [
     "classes.lua"
    ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "spell_shapes": {
+   "files": [],
    "kind": "passive",
    "opcodes": [],
    "talkactions": [],

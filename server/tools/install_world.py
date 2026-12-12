@@ -24,7 +24,7 @@ What it does, in order (nothing is written before every check passed):
      so. The id may not be the name of a map this tool did not install (the base map is never overwritten).
   2. copies: data/world/<id>.otbm, <id>-spawn.xml, <id>-house.xml, <id>.json, <id>-campaign.json (a campaign world);
      data/npc/*.xml, data/npc/scripts/*.lua; data/scripts/chaos_world/*.lua. A campaign world also gets
-     data/lib/chaos_campaign.lua: the campaign data as a Lua table for the server's campaign.lua (O965: act gates, zone
+     data/lib/chaos_campaign.lua: the campaign data as a Lua table for the server's campaign.lua (O965: act gates, O974: act entries, zone
      copies, waypoints; it is inert while config.lua mapName is another map). A world without campaign data removes an
      earlier data/lib/chaos_campaign.lua (backed up first). A campaign file that does not hold acts, zones with copies and
      gates of the gate block 47110-47129 is a refusal. A file already there with the same bytes is left alone; one with other bytes is
@@ -189,6 +189,9 @@ def check_campaign(world):
             aids.add(aid)
         if isinstance(g, dict) and g.get('from_act') not in act_ids:
             out.append('campaign: gate %r after the unknown act %r' % (g.get('id'), g.get('from_act')))
+    for e in c.get('entries') or []:
+        if not isinstance(e, dict) or e.get('act') not in act_ids or not (isinstance(e.get('at'), list) and len(e['at']) == 3):
+            out.append('campaign: act entry %r of an unknown act or without its tile' % (e.get('id') if isinstance(e, dict) else e))
     return out
 
 
@@ -213,8 +216,10 @@ def campaign_table(c):
     return dict(schema=c.get('schema'), world=c.get('id'), name=c.get('name'), seed=c.get('seed'),
                 gate_block=c.get('gate_block') or list(GATE_BLOCK),
                 acts=[_pick(a, ('id', 'name', 'cont', 'city', 'zones')) for a in c['acts']], zones=zones,
-                gates=[_pick(g, ('id', 'aid', 'kind', 'at', 'to', 'boss', 'from_act', 'to_act', 'zone', 'next_zone'))
+                gates=[_pick(g, ('id', 'aid', 'kind', 'at', 'to', 'from', 'boss', 'from_act', 'to_act', 'zone', 'next_zone'))
                        for g in c.get('gates') or []], cities=cities,
+                entries=[_pick(e, ('id', 'act', 'from_act', 'at', 'sign', 'sign_id', 'text'))
+                         for e in c.get('entries') or [] if isinstance(e, dict)],
                 npcs=[_pick(n, ('kind', 'npc', 'name', 'at', 'city')) for n in c.get('npcs') or [] if isinstance(n, dict)])
 
 

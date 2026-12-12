@@ -196,7 +196,16 @@ end
 
 local function act(a)
   local what = a['do']
-  if what == 'rank' then
+  if what == 'seal' then
+    log('seal ' .. a.seals)
+    g_game.talk(L.SEAL_SAY .. a.seals)
+  elseif what == 'awaken' then
+    local protocol = g_game.getProtocolGame()
+    if protocol then
+      protocol:sendExtendedOpcode(L.OPCODE, json.encode({action = 'awaken', data = {spell = a.spell, slot = a.slot}}))
+    end
+    log(('awaken spell %d slot %d%s'):format(a.spell, a.slot, protocol and '' or ' (not connected)'))
+  elseif what == 'rank' then
     log('rank ' .. a.spell)
     g_game.talk(L.RANK_SAY .. a.spell .. ' ' .. L.RANK)
   elseif what == 'caption' then
@@ -243,12 +252,12 @@ end
 
 local function tour()
   pcall(function() g_game.setChaseMode(DontChase) end)
-  local list, length = L.timeline(cfg.class)
+  local list, length = L.timelineFor(cfg)
   if not list then
     log('fail ' .. tostring(length))
     return T.finish('no timeline', false)
   end
-  local kinds, combos = L.shows(cfg.class)
+  local kinds, combos = L.shows(cfg.class, cfg.mode)
   local names = {}
   for k in pairs(kinds) do names[#names + 1] = k end
   table.sort(names)

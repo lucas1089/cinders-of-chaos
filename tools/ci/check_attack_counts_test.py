@@ -64,6 +64,40 @@ ok(C.problems(full(13) + bm) == [], 'the Beastmaster with 14 passes')
 ok(any('Beastmaster has 13' in b for b in C.problems(full(13))), 'the Beastmaster with 13 fails')
 ok(any('Monk has 14' in b for b in C.problems(full(13) + bm + [{'name': 'X', 'group': 'attack', 'vocations': ['Monk']}])),
    'another class with 14 fails')
+# O982: the new spell blocks (ids 256-444); a block is empty or holds its five attacks, the line follows
+N = C.N
+bm13 = full(13) + bm
+
+
+def block(cls, kinds=('A1', 'A2', 'A3', 'A4', 'A5'), group='attack', vocs=None):
+    meant = vocs if vocs is not None else [cls] + (
+        [c for c, r in N.CFG['classes'].items() if r['line'] == cls and c != cls] if N.CFG['classes'][cls]['tier'] == 'start' else [])
+    return [{'name': '%s %s' % (cls, k), 'id': N.id_of(cls, k), 'group': group, 'vocations': list(meant)} for k in kinds]
+
+
+ok(C.problems(bm13 + block('Warrior')) == [], 'the Warrior block of five, listed for the line, passes (18 / 18 / 18)')
+ok(C.problems(bm13 + block('Warrior') + block('Juggernaut')) == [], 'and the Juggernaut block on top (23)')
+ok(C.problems(bm13 + block('Juggernaut')) == [], 'an ascension block before its line: 18 for that class only')
+ok(any('Warrior block holds 4' in b for b in C.problems(bm13 + block('Warrior', ('A1', 'A2', 'A3', 'A4')))),
+   'a partial block fails')
+ok(any('not listed for Berserker' in b for b in C.problems(bm13 + block('Warrior', vocs=['Warrior', 'Juggernaut']))),
+   'a starting block not listed for an ascension fails')
+ok(any('listed for Berserker' in b for b in C.problems(bm13 + block('Juggernaut', vocs=['Juggernaut', 'Berserker']))),
+   'an ascension block listed for its sibling fails')
+ok(any('slot aura' in b for b in C.problems(bm13 + block('Warrior') + block('Warrior', ('aura',)))),
+   'an attack spell in the aura slot fails')
+ok(any('is an attack spell, not support' in b for b in C.problems(bm13 + block('Warrior', group='support'))),
+   'a support in an attack slot fails')
+ok(C.problems(bm13 + block('Warrior') + block('Warrior', ('aura', 'buff', 'debuff'), 'support') +
+              block('Warrior', ('heal',), 'healing')) == [], 'the aura, buff, debuff and heal slots are not counted')
+ok(any('needs 5' in b for b in C.problems(bm13 + block('Warrior'), complete=True)),
+   'with --complete an empty block fails')
+everything = list(bm13)
+for cls in N.CFG['classes']:
+    everything += block(cls)
+ok(C.problems(everything, complete=True) == [], 'all 21 blocks full pass --complete (18 / 23)')
+ok(len(C.counts(everything)['Berserker']) == 23 and len(C.counts(everything)['Ranger']) == 18 and
+   len(C.counts(everything)['Beastmaster']) == 24, 'the counts are 18, 23 and the Beastmaster 24')
 ok(C.main([]) == 0, 'the repository passes')
 
 if fails:

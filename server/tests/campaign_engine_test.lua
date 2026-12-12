@@ -96,6 +96,7 @@ local function mkItem(id, aid)
 	function it:getId() return self.id end
 	function it:getActionId() return self.aid end
 	function it:setActionId(a) self.aid = a end
+	function it:setAttribute(k, v) self.attr = self.attr or {}; self.attr[k] = v end
 	return it
 end
 local function mkTeleport(x, y, z, dest)
@@ -209,6 +210,8 @@ local cfg = X.config
 local ST = cfg.storage
 local questsOn = cfg.quests.enabled
 cfg.quests.enabled = false -- the boss kill sets the act bit (phase 1); the act quests are looked at at the end
+check(cfg.sealed == false, "O974: every act open by default (owner 2026-12-11)")
+cfg.sealed = true -- the gates of an older world, sealed as in O965 (the open default is checked at the end)
 eq(cfg.opcode, 131, "the campaign opcode")
 eq(ChaosOpcodes.campaign, 131, "ChaosOpcodes.campaign")
 eq(ST.base, Chaos.storage.campaign, "the storage block of chaos_constants.lua")
@@ -264,7 +267,11 @@ local DATA = {
 			from_act = "a1", to_act = "a2", zone = "z2"},
 		{id = "g2", aid = 47111, kind = "hole", at = {96, 96, 7}, to = {96, 96, 8}, boss = "The Rot King",
 			from_act = "a1", to_act = "a2", zone = "z2"},
+		{id = "g3", aid = 47112, kind = "passage", at = {104, 100, 7}, from = {104, 101, 7}, to = {104, 99, 7},
+			boss = "The Rot King", from_act = "a1", to_act = "a2", zone = "z2"},
 	},
+	entries = {{id = "a1_to_a2", act = "a2", from_act = "a1", at = {104, 98, 7}, sign = {106, 101, 7}, sign_id = 1438,
+		text = "Act Two: nível 20-40"}},
 	cities = {{id = "hold", name = "Hold", act = "a1", temple = {50, 50, 7}, serves = {"a1", "a2"},
 		tp_portals = {{at = {52, 52, 7}, target = "z1", kind = "zone"}, {at = {53, 52, 7}, target = "z2", kind = "zone"},
 			{at = {54, 52, 7}, target = "elsewhere", kind = "zone"}}}},
@@ -286,6 +293,8 @@ tiles[key(95, 96, 7)].flags[TILESTATE_BLOCKSOLID] = true -- a wall beside it
 local roomA = mkTeleport(52, 52, 7, {x = 100, y = 100, z = 7})
 local roomB = mkTeleport(53, 52, 7, {x = 210, y = 210, z = 7})
 tiles[key(48, 48, 7)].items[1] = mkItem(1650) -- a statue on the first stone spot
+local gateSign = mkItem(1438)       -- O974: the sign at the entry of act 2
+tiles[key(106, 101, 7)].items[1] = gateSign
 
 local file = os.tmpname()
 local fh = assert(io.open(file, "w"))
@@ -303,6 +312,9 @@ check(X.active(), "the data file of the running map: active")
 eq(gatePortal.aid, 47110, "the gate portal gets its action id")
 check(gatePortal.dest.x == 0 and gatePortal.dest.y == 0 and gatePortal.dest.z == 0, "the gate portal loses its destination")
 eq(tiles[key(96, 96, 8)].ground.aid, 47111, "the hole landing tile gets the gate's action id")
+eq(tiles[key(104, 100, 7)].ground.aid, 47112, "the passage tile gets the gate's action id")
+local signText = gateSign.attr and gateSign.attr[ITEM_ATTRIBUTE_TEXT or "text"]
+check(signText == "Act Two: nível 20-40", "the act entry sign carries its level band (O974)")
 eq(roomA.aid, 47130, "a room portal gets action id 47130")
 check(roomA.dest.x == 0 and roomB.dest.x == 0, "the room portals lose their destination")
 check(X.portals[key(52, 52, 7)] and X.portals[key(52, 52, 7)].id == "z1" and X.portals[key(53, 52, 7)].id == "z2",
@@ -604,6 +616,17 @@ for i = 1, 3 do killAt(Q2, 100 + i, 100) end
 for i = 1, 3 do killAt(Q2, 405 + i, 405) end
 eq(bit(Q2, ST.acts), 1, "a boss killed before its step completes the act once the steps before it are done")
 cfg.quests.enabled = questsOn
+-- O974 (owner 2026-12-11): the open default: a new character goes through the act gates and into act 2's zone
+cfg.sealed = false
+globals.ChaosCampaignStartup.onStartup()
+local O = mkPlayer("Open", 90, {x = 53, y = 53, z = 7})
+registry.ChaosCampaignLogin.onLogin(O)
+stepOn(O, {x = 53, y = 52, z = 7}, {x = 53, y = 53, z = 7}, 47130)
+check(O.pos.x ~= 53 or O.pos.y ~= 53, "open: the room portal of act 2 takes a new character in")
+O.pos = Position(95, 94, 7)
+stepOn(O, {x = 95, y = 95, z = 7}, {x = 95, y = 94, z = 7}, 47110)
+check(O.pos.x == 210 and O.pos.y == 210, "open: an old world's gate portal lets a new character through")
+registry.ChaosCampaignLogout.onLogout(O)
 registry.ChaosCampaignLogout.onLogout(W)
 os.remove(file)
 print(string.format("campaign_engine_test: %d checks, %d failures", count, failures))

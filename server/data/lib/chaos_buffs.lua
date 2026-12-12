@@ -779,6 +779,54 @@ function B.brief(items, limit)
 	return list
 end
 
+-- ------------------------------------------------------------------------------------- the new spells (O982, lot 0)
+-- The buffs and auras of the new spells of every class (data/scripts/chaos/new_spells_config.lua, written by the line lots) get
+-- their rows here, one a spell, key and icon "ns_<spell key>" (client/tools/gen_buff_icons.py draws the icon; server/tools/
+-- new_spells.py bar_keys names the keys it must have):
+--   buff   a condition row: the caster holds CONDITION_ATTRIBUTES with sub id ChaosNewSpells.SUB_BASE + spell id
+--   aura   a source row (newAura): the player stands in that aura now (ChaosClassAuras.state, new_spells_effects.lua: the strongest of
+--          its kind), the caster and the covered party members alike; stacks = the percent
+-- With no lot merged nothing is added. B.addNewSpells is safe to call again: a key already there is left alone.
+function S.newAura(player, now, def)
+	local X = ChaosClassAuras
+	local row = X and X.state and X.state[player:getId()]
+	local s = row and def.auraKind and row[def.auraKind]
+	if not s or s.spellId ~= def.spellId or now >= s.untilMs then
+		return nil
+	end
+	return {item(def, nil, math.floor(s.value * 100 + 0.5))}
+end
+
+function B.addNewSpells(N)
+	if not (N and N.ofKind) then
+		return 0
+	end
+	local n = 0
+	for _, slot in ipairs({"buff", "aura"}) do
+		for _, spec in ipairs(N.ofKind(slot)) do
+			local key = "ns_" .. spec.key
+			if not B.byKey[key] then
+				local name, desc = spec.name or key, spec.buffDesc or spec.desc or spec.name or key
+				if slot == "buff" then
+					cond(key, "CONDITION_ATTRIBUTES", N.subOf(spec.id), "buff", name, "buff:" .. key, desc, 30, {spellId = spec.id})
+				else
+					source(key, "newAura", "buff", name, "buff:" .. key, desc, 24, {spellId = spec.id, auraKind = spec.kind})
+				end
+				n = n + 1
+			end
+		end
+	end
+	return n
+end
+
+if not (ChaosNewSpells and ChaosNewSpells.ofKind) then
+	pcall(dofile, "data/scripts/chaos/new_spells_config.lua")
+	if ChaosNewSpells and ChaosNewSpells.load then
+		ChaosNewSpells.load()
+	end
+end
+B.addNewSpells(ChaosNewSpells)
+
 -- registry check (tests, tools): every key unique, a known kind, an own "buff:<name>" icon, a name and a description
 function B.validate()
 	local problems = {}

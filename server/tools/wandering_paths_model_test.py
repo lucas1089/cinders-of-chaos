@@ -161,5 +161,60 @@ class RealHuntSpawns(unittest.TestCase):
                 self.assertEqual(window, 0, '%s: no spawn within 8 tiles of the arrival on its floor (the camp): the cause of the live SKIP' % pid)
 
 
+class Survival(unittest.TestCase):
+    """O979 (live run 6): the survival rule on a fake survival table, then on the real numbers"""
+
+    @staticmethod
+    def table(damage=100.0, heal=150.0):
+        rows = {c: {'damage': damage, 'heal': heal, 'pool': 1000.0, 'health': 1000.0} for c in ('a', 'b', 'c')}
+        return lambda h, gap: {'rows': rows, 'median': {'damage': damage}}
+
+    @staticmethod
+    def nums(plain, harder):
+        return {'survival': [{'level': 1000, 'tier': 5, 'top': 1.15, 'raised': 1.2, 'plain': plain, 'harder': harder}]}
+
+    @staticmethod
+    def stack(hit, heal=1.0, ground=0.0):
+        return {'hit': hit, 'heal': heal, 'ground': ground, 'mods': ['x %s' % hit]}
+
+    def test_mild_stacks_pass(self):
+        rows = W.survival_rows(self.nums([self.stack(1.2)], [self.stack(1.4)]), self.table())
+        self.assertEqual(W.survival_problems(rows), [])
+        self.assertEqual([r['hunt'] for r in rows], [1150, 1200])
+
+    def test_plain_roll_that_kills(self):
+        # 1.8 x the plain hunt is under the relative cap, but with healing equal to the plain damage the median class heals
+        # 0.56 x the stack and dies in 12.5 s: a failure of the plain roll only
+        rows = W.survival_rows(self.nums([self.stack(1.8)], [self.stack(1.0)]), self.table(heal=100.0))
+        errs = W.survival_problems(rows)
+        self.assertTrue(any('level 1000 plain' in e and 'dies in' in e for e in errs), errs)
+        self.assertFalse(any('level 1000 all' in e for e in errs), errs)
+
+    def test_bought_roll_over_the_relative_cap(self):
+        rows = W.survival_rows(self.nums([self.stack(1.0)], [self.stack(1.5, heal=0.6)]), self.table())
+        errs = W.survival_problems(rows)
+        self.assertTrue(any('level 1000 all' in e and 'presses' in e for e in errs), errs)
+
+    def test_ground_counts(self):
+        st = self.stack(1.0, ground=10.0)
+        e = W.stack_eval(self.table()(0, 0), st)
+        self.assertAlmostEqual(e['pressure'], (100.0 + 1000.0 * 0.10 * W.GROUND_STAND) / 150.0)
+
+    def test_no_pack_is_named(self):
+        rows = W.survival_rows(self.nums([], []), lambda h, gap: {'rows': {}, 'median': {'damage': 0}})
+        self.assertEqual(W.survival_problems(rows), ['no level with a hunt pack for the survival check'])
+
+    @unittest.skipUnless(HAVE_LUA, 'needs luajit')
+    def test_real_numbers_hold(self):
+        nums = W.numbers()
+        self.assertEqual([s['level'] for s in nums['survival']], W.SURVIVAL_LEVELS)
+        rows = W.survival_rows(nums)
+        self.assertEqual(W.survival_problems(rows), [])
+        for r in rows:
+            if not r.get('skip'):
+                for st in nums['survival'][0]['harder']:
+                    self.assertLessEqual(st['pressure'], 1.5 + 1e-6)
+
+
 if __name__ == '__main__':
     unittest.main()
