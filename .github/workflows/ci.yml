@@ -2715,6 +2715,7 @@ jobs:
           python3 -I server/tools/check_hunt_returns_test.py  # every hunt of the hall has a way back (tile rule, map check)
           python3 -I server/tools/patch_reward_chests_test.py
           python3 -I server/tools/patch_spawn_fields_test.py  # small fire under the base spawns in fire lairs
+          python3 -I server/tools/patch_world_base_scripts_test.py  # base-map global events off on a generated world (O988)
           python3 -I server/tools/patch_map_fixes_test.py  # broken teleports, the sea round the hall, the temple portal gallery
           python3 -I server/tools/patch_start_chest_test.py  # the base starter chest cut off the map, its script disabled
           python3 -I server/tools/patch_temple_tidy_test.py  # O386: the east purple teleport and clutter off Cinderhold's temple
@@ -3016,6 +3017,10 @@ jobs:
       - name: Whole-world walk of the campaign map (installed world read, plan of every city / act / crossing, split by region, fake bots on a fake world, PASS / FAIL / INCOMPLETE; O985)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_worldwalk_test.py
+
+      - name: Routes of the world walk over the installed map (A*, doors, holes and ladders, waypoints; O988)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_worldroute_test.py
 
       - name: Tester bots in parties and talking (share rule, partner pick, invites, handover, leave rules, lines by context, pace and cap, answers, deliveries, talk packets; O804)
         if: env.CI_ALL == 'true'

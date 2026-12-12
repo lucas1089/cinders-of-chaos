@@ -38,6 +38,7 @@ KEEP_OFF = {
     'bazaar': ('bazaar_config.lua', 'the bazaar lives on the website (bazaar_lib.php); the CI server has no website'),
     'playintegrity': ('playintegrity_config.lua', 'needs the Google Play Integrity setup and an Android client'),
     'betamode': ('beta_mode_config.lua', 'lifts the weekly and daily limits: the run checks the limits players get'),
+    'waystoneatlas': ('waystone_atlas_config.lua', 'one atlas in the beta (O984): the run checks the Rift Atlas players get'),
 }
 
 LINE = re.compile(r'^\tenabled = (false|true),', re.M)
