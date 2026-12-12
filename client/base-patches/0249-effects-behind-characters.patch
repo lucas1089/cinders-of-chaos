@@ -1,0 +1,566 @@
+# Chaos: magic effects behind the characters (O994, owner 2026-12-12; client/BASE.md "0249"; src/client/chaosfxbehind.h (new,
+# pure), effect.h, luafunctions_client.cpp, map.h, mapview.cpp, tile.cpp, tile.h, mods/client_settings/classes/dataset.lua,
+# mods/client_settings/options/graphics.otui; after 0001-0248).
+# Owner 2026-12-12 (pt-BR): "Algumas artes estão aparecendo na frente do personagem. Coloque o personagem com um z-index mais
+# alto que as artes". The map draws a floor tile by tile in painter order (MapView::drawFloor): the bottom layer of a tile
+# (ground, borders, walls, items; Tile::drawBottom), its creatures (Tile::drawCreatures: outfit, wings, head and cape layers,
+# auras), then its top layer (Tile::drawTop: the effects, then the top items). So an effect covers every creature of its own
+# tile, and a big effect of a tile south or east of a creature (drawn later, its art reaching up and left) covers that
+# creature too; the glow list of 0152 is drawn after the whole floor, over every creature.
+#  * chaosfxbehind.h: a Grid of the floor (the draw order of each tile, a creature there or not) and a Plan; hostFor gives the
+#    earliest tile with a creature in the box of an effect (its tile and the tiles up and left its art reaches, at most 8 x 8).
+#  * MapView::drawFloor, option on: one planning pass over the effects drawTop would draw (the same filter); an effect with a
+#    creature in reach is stamped and drawn on its host tile right after the bottom layer and the floor widget, before the
+#    creatures (in both per-tile loops: the stock one and the negative offset pass); on one host tile the normal ones first,
+#    then the glow list in one additive range of the tile, then glow-listed HD effects with their row's own blend (0243).
+#    Tile::drawTop skips a stamped effect (before the glow deferral of 0152). A planned effect whose host tile the pass never
+#    drew is drawn at the end of the floor: none is lost.
+#  * An effect with no creature in reach keeps its place: nothing changes where there is no one to cover. Missiles stay over
+#    the creatures; the ground effects (0055) and floor widgets (0078) stay under the planned effects.
+#  * Trade-off: the bottom and top layers of the tiles drawn between the host tile and the effect's own tile go over the effect
+#    (a wall or a corpse there covers that part of it), as with the ground effects of 0055.
+#  * Option "Effects behind characters" (dataset effectsBehindCreatures, default on, Options > Graphics after the debuff icons
+#    row of 0246): its apply calls g_map.setEffectsBehindCreatures; the engine default is on too. Lua:
+#    g_map.setEffectsBehindCreatures(on), g_map.isEffectsBehindCreatures().
+# Cost: off, one test per drawn effect. On, a floor without effects costs one pass over its tiles; with effects two more and a
+# box scan (at most 64 cells) per effect; the grid and the plan are function statics reused frame to frame (no allocation once
+# the view has its size). A tile that hosts glow-listed effects costs its own additive range (2 cache flushes). Not measured.
+# Header test: client/tools/chaosfxbehind_test.cpp (ci.yml cuts the header out of this patch); patch test:
+# client/tools/fxbehind_patch_test.py. Not built, linked or run in a client.
+diff -ruN a/src/client/chaosfxbehind.h b/src/client/chaosfxbehind.h
+--- a/src/client/chaosfxbehind.h
++++ b/src/client/chaosfxbehind.h
+@@ -0,0 +1,195 @@
++// Cinders of Chaos (base patch 0249, O994): magic effects behind the characters. Pure and header-only, so
++// client/tools/chaosfxbehind_test.cpp runs it without the engine.
++// The map draws a floor tile by tile in painter order: bottom layer, creatures, then the top layer with the effects. So an
++// effect covers every creature of its own tile, and a big effect drawn up and left of its tile covers the creatures of the
++// earlier tiles it reaches. With the option on, MapView::drawFloor plans each effect before the tile pass: the Grid holds
++// the draw order of the floor's tiles and which hold a creature; hostFor gives the earliest tile with a creature inside the
++// effect's box (its own tile and the tiles up and left that its art reaches). The effect is then drawn on that tile right
++// after the bottom layer, before its creatures, so every creature it could touch is drawn after it. An effect whose box
++// holds no creature keeps its place in the top layer: nothing changes where there is no one to cover.
++#ifndef CHAOSFXBEHIND_H
++#define CHAOSFXBEHIND_H
++
++#include <algorithm>
++#include <cstddef>
++#include <cstdint>
++#include <utility>
++#include <vector>
++
++namespace chaos {
++namespace fxbehind {
++
++constexpr int kNone = -1;
++constexpr int kMaxSpan = 8;      // tiles of an effect's box looked at each way (a bigger effect counts as 8 x 8)
++constexpr int kMaxCells = 8192;  // a floor of more tiles than this is not planned: the stock order
++
++// how the planned effect is drawn on its host tile, in this order: the normal blend; the glow list of base patch 0152 in one
++// additive range of the tile; glow-listed effects drawn from an HD sheet (0220), which keep their row's blend (0243)
++enum Blend : int { BlendNormal = 0, BlendGlowRange = 1, BlendGlowOwn = 2, BlendCount = 3 };
++
++inline int blendFor(bool glowListed, bool drawsHd)
++{
++    if (!glowListed)
++        return BlendNormal;
++    return drawsHd ? BlendGlowOwn : BlendGlowRange;
++}
++
++// the tiles of one floor: draw order and whether a creature stands (or walks) there; reused frame to frame (assign keeps the
++// capacity, so no allocation once the view has had its size)
++class Grid
++{
++public:
++    // false (and an empty grid) for no tiles or a floor of more than kMaxCells tiles
++    bool reset(int minX, int minY, int maxX, int maxY)
++    {
++        m_w = m_h = 0;
++        if (maxX < minX || maxY < minY)
++            return false;
++        const long w = static_cast<long>(maxX) - minX + 1;
++        const long h = static_cast<long>(maxY) - minY + 1;
++        if (w * h > kMaxCells)
++            return false;
++        m_x0 = minX;
++        m_y0 = minY;
++        m_w = static_cast<int>(w);
++        m_h = static_cast<int>(h);
++        m_order.assign(static_cast<size_t>(w * h), kNone);
++        m_creature.assign(static_cast<size_t>(w * h), 0);
++        return true;
++    }
++    bool valid() const { return m_w > 0 && m_h > 0; }
++    void set(int x, int y, int order, bool creature)
++    {
++        const long i = index(x, y);
++        if (i < 0)
++            return;
++        m_order[static_cast<size_t>(i)] = order;
++        m_creature[static_cast<size_t>(i)] = creature ? 1 : 0;
++    }
++    int orderAt(int x, int y) const
++    {
++        const long i = index(x, y);
++        return i < 0 ? kNone : m_order[static_cast<size_t>(i)];
++    }
++    bool creatureAt(int x, int y) const
++    {
++        const long i = index(x, y);
++        return i >= 0 && m_creature[static_cast<size_t>(i)] != 0;
++    }
++    // the earliest draw order among the tiles with a creature in the box of an effect on (x, y) that is w x h tiles big
++    // (its art reaches up and left of its tile); kNone when no creature is in the box
++    int hostFor(int x, int y, int w, int h) const
++    {
++        w = std::max(1, std::min(w, kMaxSpan));
++        h = std::max(1, std::min(h, kMaxSpan));
++        int best = kNone;
++        for (int dy = 0; dy < h; ++dy) {
++            for (int dx = 0; dx < w; ++dx) {
++                const long i = index(x - dx, y - dy);
++                if (i < 0 || !m_creature[static_cast<size_t>(i)])
++                    continue;
++                const int order = m_order[static_cast<size_t>(i)];
++                if (order != kNone && (best == kNone || order < best))
++                    best = order;
++            }
++        }
++        return best;
++    }
++
++private:
++    long index(int x, int y) const
++    {
++        if (x < m_x0 || y < m_y0 || x >= m_x0 + m_w || y >= m_y0 + m_h)
++            return -1;
++        return static_cast<long>(y - m_y0) * m_w + (x - m_x0);
++    }
++    int m_x0 = 0, m_y0 = 0, m_w = 0, m_h = 0;
++    std::vector<int> m_order;
++    std::vector<unsigned char> m_creature;
++};
++
++// the planned effects of one floor, sorted by host; take(order) hands out the slice of one host tile once, pending() the ones
++// whose host the tile pass never reached (drawn at the end of the floor, so no planned effect is ever lost)
++template <class T>
++class Plan
++{
++public:
++    struct Entry {
++        int host;
++        uint32_t seq;
++        bool done;
++        T item;
++    };
++    void clear() { m_entries.clear(); }
++    void add(int host, const T& item)
++    {
++        if (host < 0)
++            return;
++        m_entries.push_back(Entry{ host, static_cast<uint32_t>(m_entries.size()), false, item });
++    }
++    // sorted by host, then in the order they were added (std::sort: no buffer, unlike stable_sort)
++    void finish()
++    {
++        std::sort(m_entries.begin(), m_entries.end(), [](const Entry& a, const Entry& b) {
++            return a.host != b.host ? a.host < b.host : a.seq < b.seq;
++        });
++    }
++    bool empty() const { return m_entries.empty(); }
++    size_t size() const { return m_entries.size(); }
++    const Entry& at(size_t i) const { return m_entries[i]; }
++    // [first, last) of the entries hosted by the tile of `order`; empty once taken (a tile drawn twice draws them once)
++    std::pair<size_t, size_t> take(int order)
++    {
++        if (order < 0 || m_entries.empty())
++            return { 0, 0 };
++        auto lo = std::lower_bound(m_entries.begin(), m_entries.end(), order,
++                                   [](const Entry& e, int o) { return e.host < o; });
++        size_t first = static_cast<size_t>(lo - m_entries.begin());
++        size_t last = first;
++        while (last < m_entries.size() && m_entries[last].host == order)
++            ++last;
++        if (first == last || m_entries[first].done)
++            return { 0, 0 };
++        for (size_t i = first; i < last; ++i)
++            m_entries[i].done = true;
++        return { first, last };
++    }
++    // calls fn(first, last) for every run of one host that was not taken, and marks it taken
++    template <class Fn>
++    void pending(Fn fn)
++    {
++        size_t i = 0;
++        while (i < m_entries.size()) {
++            size_t j = i;
++            while (j < m_entries.size() && m_entries[j].host == m_entries[i].host)
++                ++j;
++            if (!m_entries[i].done) {
++                for (size_t k = i; k < j; ++k)
++                    m_entries[k].done = true;
++                fn(i, j);
++            }
++            i = j;
++        }
++    }
++
++private:
++    std::vector<Entry> m_entries;
++};
++
++// the stamp of a planned floor: an effect whose stamp is the floor's is drawn by the plan, Tile::drawTop skips it; never 0,
++// the stamp of an effect no floor planned
++inline uint32_t nextStamp(uint32_t stamp)
++{
++    ++stamp;
++    return stamp == 0 ? 1 : stamp;
++}
++
++inline bool skipInTop(bool active, uint32_t effectStamp, uint32_t floorStamp)
++{
++    return active && effectStamp != 0 && effectStamp == floorStamp;
++}
++
++} // namespace fxbehind
++} // namespace chaos
++
++#endif
+diff -ruN a/src/client/effect.h b/src/client/effect.h
+--- a/src/client/effect.h
++++ b/src/client/effect.h
+@@ -66,6 +66,8 @@
+     static bool drawHd(int kind, uint32 id, const Point& dest, long elapsedMs, int durationMs, float angle, const Color& color);
+     static void clearHdTextures();
+     static bool drawsHd(int kind, uint32 id);
++    // Chaos (base patch 0249): the stamp of the floor that planned this effect behind the characters (Map::skipsEffectInTop)
++    uint32 chaosBehindStamp = 0;
+ 
+ protected:
+     void onAppear() override;
+diff -ruN a/src/client/luafunctions_client.cpp b/src/client/luafunctions_client.cpp
+--- a/src/client/luafunctions_client.cpp
++++ b/src/client/luafunctions_client.cpp
+@@ -211,6 +211,8 @@
+     g_lua.bindSingletonFunction("g_map", "setLightFlicker", &Map::setLightFlicker, &g_map); // base patch 0149
+     g_lua.bindSingletonFunction("g_map", "isLightFlicker", &Map::isLightFlicker, &g_map);
+     g_lua.bindSingletonFunction("g_map", "setLightGlow", &Map::setLightGlow, &g_map); // base patch 0238
++    g_lua.bindSingletonFunction("g_map", "setEffectsBehindCreatures", &Map::setEffectsBehindCreatures, &g_map); // base patch 0249
++    g_lua.bindSingletonFunction("g_map", "isEffectsBehindCreatures", &Map::isEffectsBehindCreatures, &g_map);
+     g_lua.bindSingletonFunction("g_map", "getOrCreateTile", &Map::getOrCreateTile, &g_map);
+     g_lua.bindSingletonFunction("g_map", "getTiles", &Map::getTiles, &g_map);
+     g_lua.bindSingletonFunction("g_map", "setCentralPosition", &Map::setCentralPosition, &g_map);
+diff -ruN a/src/client/map.h b/src/client/map.h
+--- a/src/client/map.h
++++ b/src/client/map.h
+@@ -36,6 +36,7 @@
+ #include <unordered_map>
+ #include <unordered_set>
+ #include "chaosglow.h"
++#include "chaosfxbehind.h" // Chaos (base patch 0249)
+ 
+ enum OTBM_ItemAttr
+ {
+@@ -352,6 +353,24 @@
+                m_glowBatch.add(GlowDraw{ effect, dest, offsetX, offsetY });
+     }
+     chaos::glow::Batch<GlowDraw>& glowBatch() { return m_glowBatch; }
++    // Chaos (base patch 0249, chaosfxbehind.h): magic effects behind the characters. The option effectsBehindCreatures
++    // (default on) is the switch; while a floor is queued MapView::drawFloor plans its effects and stamps the ones it draws
++    // before the creatures, and Tile::drawTop skips an effect of the floor's stamp.
++    void setEffectsBehindCreatures(bool on) { m_fxBehindOn = on; }
++    bool isEffectsBehindCreatures() const { return m_fxBehindOn; }
++    void beginEffectsBehindFloor()
++    {
++        m_fxBehindActive = m_fxBehindOn;
++        m_fxBehindStamp = chaos::fxbehind::nextStamp(m_fxBehindStamp);
++    }
++    void endEffectsBehindFloor() { m_fxBehindActive = false; }
++    bool isEffectsBehindFloor() const { return m_fxBehindActive; }
++    uint32 getEffectsBehindStamp() const { return m_fxBehindStamp; }
++    bool skipsEffectInTop(uint32 effectStamp) const
++    {
++        return chaos::fxbehind::skipInTop(m_fxBehindActive, effectStamp, m_fxBehindStamp);
++    }
++    bool isGlowListed(int id) const { return m_glowOn && m_glowIds.contains(id); }
+ 
+     const std::vector<AnimatedTextPtr>& getAnimatedTexts() const { return m_animatedTexts; }
+     const std::vector<StaticTextPtr>& getStaticTexts() const { return m_staticTexts; }
+@@ -388,6 +407,9 @@
+     chaos::glow::Batch<GlowDraw> m_glowBatch;
+     bool m_glowOn = false;
+     bool m_glowCollect = false;
++    uint32 m_fxBehindStamp = 0; // Chaos (base patch 0249)
++    bool m_fxBehindOn = true;
++    bool m_fxBehindActive = false;
+     std::vector<AnimatedTextPtr> m_animatedTexts;
+     chaos::deathfade::GhostQueue<DeathGhost> m_deathGhosts;
+     std::vector<StaticTextPtr> m_staticTexts;
+diff -ruN a/src/client/mapview.cpp b/src/client/mapview.cpp
+--- a/src/client/mapview.cpp
++++ b/src/client/mapview.cpp
+@@ -38,6 +38,7 @@
+ #include "lootbeam.h"
+ #include "effect.h"
+ #include "chaoshdfxglow.h" // Chaos (base patch 0243)
++#include "chaosfxbehind.h" // Chaos (base patch 0249)
+ 
+ #include <framework/graphics/graphics.h>
+ #include <framework/graphics/image.h>
+@@ -372,6 +373,95 @@
+         tile->drawFloorWidget(dest);
+     };
+ 
++    // Chaos (base patch 0249, chaosfxbehind.h, O994): magic effects behind the characters (option effectsBehindCreatures,
++    // default on). An effect whose box (its own tile and the tiles up and left that its art reaches) holds a creature is
++    // drawn on the earliest of those tiles, after its bottom layer and before its creatures, so no creature, its outfit
++    // layers, wings, head and cape layers or aura is covered by an effect, also not by one of a tile drawn later. Tile::drawTop
++    // skips a planned effect (its stamp). An effect with no creature in reach keeps its place in the top layer; missiles,
++    // walls and top items keep their order. Cost: off, nothing; on, one pass over the floor's tiles when one has an effect
++    // (the grid and the plan are kept from frame to frame: no allocation once the view has its size).
++    struct FxBehindSlot {
++        Tile* tile;
++        int index;
++        int blend;
++    };
++    static chaos::fxbehind::Grid fxBehindGrid;
++    static chaos::fxbehind::Plan<FxBehindSlot> fxBehindPlan;
++    fxBehindPlan.clear();
++    g_map.beginEffectsBehindFloor();
++    if (g_map.isEffectsBehindFloor()) {
++        const uint32 fxBehindStamp = g_map.getEffectsBehindStamp();
++        bool anyEffect = false, anyTile = false;
++        int minX = 0, minY = 0, maxX = 0, maxY = 0;
++        for (const TilePtr& tile : tiles) {
++            if (!tile)
++                continue;
++            const int x = tile->getPosition().x, y = tile->getPosition().y;
++            if (!anyTile) {
++                minX = maxX = x;
++                minY = maxY = y;
++                anyTile = true;
++            } else {
++                minX = std::min(minX, x);
++                maxX = std::max(maxX, x);
++                minY = std::min(minY, y);
++                maxY = std::max(maxY, y);
++            }
++            anyEffect = anyEffect || tile->chaosEffectCount() > 0;
++        }
++        if (anyEffect && fxBehindGrid.reset(minX, minY, maxX, maxY)) {
++            int order = 0;
++            for (const TilePtr& tile : tiles) {
++                if (tile)
++                    fxBehindGrid.set(tile->getPosition().x, tile->getPosition().y, order, tile->hasCreatureForEffects());
++                ++order;
++            }
++            for (const TilePtr& tile : tiles) {
++                if (!tile || tile->chaosEffectCount() == 0)
++                    continue;
++                const int x = tile->getPosition().x, y = tile->getPosition().y;
++                for (int i = tile->chaosEffectCount() - 1; i >= 0; --i) {
++                    if (!tile->drawsEffectInTop(i))
++                        continue;
++                    const EffectPtr& effect = tile->chaosEffectAt(i);
++                    const int host = fxBehindGrid.hostFor(x, y, effect->getWidth(), effect->getHeight());
++                    if (host == chaos::fxbehind::kNone)
++                        continue;
++                    const int id = effect->getId();
++                    const int blend = chaos::fxbehind::blendFor(g_map.isGlowListed(id),
++                                                                Effect::drawsHd(chaos::hdfx::kKindEffect, (uint32)id));
++                    effect->chaosBehindStamp = fxBehindStamp;
++                    fxBehindPlan.add(host, FxBehindSlot{ tile.get(), i, blend });
++                }
++            }
++            fxBehindPlan.finish();
++        }
++    }
++    // the planned effects of one host tile: the normal ones, then the glow list (0152) in one additive range of the tile,
++    // then the glow-listed ones drawn from an HD sheet with their row's own blend (0243)
++    auto drawBehindSlots = [&](size_t first, size_t last) {
++        for (int blend = 0; blend < chaos::fxbehind::BlendCount; ++blend) {
++            const size_t start = g_drawQueue->size();
++            bool drawn = false;
++            for (size_t k = first; k < last; ++k) {
++                const FxBehindSlot& slot = fxBehindPlan.at(k).item;
++                if (slot.blend != blend)
++                    continue;
++                slot.tile->drawEffectBehind(slot.index, transformPositionTo2D(slot.tile->getPosition(), cameraPosition), m_lightView.get());
++                drawn = true;
++            }
++            if (drawn && blend == chaos::fxbehind::BlendGlowRange)
++                g_drawQueue->setGlow(start);
++        }
++    };
++    auto drawEffectsBehindOf = [&](const TilePtr& tile) {
++        if (fxBehindPlan.empty() || !tile)
++            return;
++        const auto range = fxBehindPlan.take(fxBehindGrid.orderAt(tile->getPosition().x, tile->getPosition().y));
++        if (range.first != range.second)
++            drawBehindSlots(range.first, range.second);
++    };
++
+     // Chaos (base patch 0069): the glow pool of a loot beam, on the floor of the camera, under the creatures, with a
+     // small light of its colour so it still reads at night
+     const bool lootBeams = g_map.hasLootBeams() && floor == cameraPosition.z;
+@@ -456,6 +546,7 @@
+             drawLootBeamPoolOf(tile, tileDrawPos);
+             drawGroundEffectsOf(tile);
+             drawFloorWidgetOf(tile, tileDrawPos);
++            drawEffectsBehindOf(tile); // Chaos (base patch 0249): before the creatures of the tile
+ 
+             if (m_crosshair && tile == crosshairTile) {
+                 g_drawQueue->addTexturedRect(Rect(tileDrawPos, tileDrawPos + g_sprites.spriteSize() - 1),
+@@ -484,6 +575,7 @@
+             drawLootBeamPoolOf(tile, tileDrawPos);
+             drawGroundEffectsOf(tile);
+             drawFloorWidgetOf(tile, tileDrawPos);
++            drawEffectsBehindOf(tile); // Chaos (base patch 0249): before the creatures of the tile
+ 
+             if (m_crosshair && tile == crosshairTile) {
+                 g_drawQueue->addTexturedRect(Rect(tileDrawPos, tileDrawPos + g_sprites.spriteSize() - 1),
+@@ -535,6 +627,10 @@
+         missile->draw(transformPositionTo2D(missile->getPosition(), cameraPosition), true, m_lightView.get());
+     }
+ 
++    // Chaos (base patch 0249): a planned effect whose host tile the pass did not draw is drawn here, so none is lost
++    fxBehindPlan.pending(drawBehindSlots);
++    g_map.endEffectsBehindFloor();
++
+     // Chaos (base patch 0152): the glowing effects of the floor, all in one additive range after everything else of the
+     // floor: the draw queue flushes the cache and changes the blend once before the range and once after it
+     g_map.endGlowFloor();
+diff -ruN a/src/client/tile.cpp b/src/client/tile.cpp
+--- a/src/client/tile.cpp
++++ b/src/client/tile.cpp
+@@ -343,6 +343,8 @@
+             continue;
+         if (g_map.isGroundEffect(m_effects[i]->getId()))
+             continue; // drawn under the creatures (drawGroundEffects)
++        if (g_map.skipsEffectInTop(m_effects[i]->chaosBehindStamp))
++            continue; // Chaos (base patch 0249): drawn before the creatures (MapView::drawFloor, effects behind the characters)
+         // Chaos (base patch 0152): a bright spell effect of the glow list is held and drawn additive with its floor's batch
+         if (g_map.deferGlowEffect(m_effects[i], m_effects[i]->getId(), dest - m_drawElevation * g_sprites.getOffsetFactor(), m_position.x - g_map.getCentralPosition().x, m_position.y - g_map.getCentralPosition().y))
+             continue;
+@@ -386,6 +388,42 @@
+     }
+ }
+ 
++// Chaos (base patch 0249, O994): effects behind the characters. MapView::drawFloor plans the effects drawTop would draw
++// (the same filter: the 0116 limit, hidden, the loot highlight, the ground effects of 0055) and draws a planned one on its
++// host tile before the creatures; drawTop then skips it by its stamp (Map::skipsEffectInTop).
++bool Tile::drawsEffectInTop(int i)
++{
++    if (m_fill != Color::alpha || i < 0 || i >= (int)m_effects.size())
++        return false;
++    const EffectPtr& effect = m_effects[i];
++    if (i < chaosFirstDrawnEffect(m_effects) && !chaosAlwaysDrawEffect(effect))
++        return false;
++    if (effect->isHidden())
++        return false;
++    if (effect->getId() == Otc::LootHighlightEffectId && g_game.getFeature(Otc::GameContainerTypes))
++        return false;
++    return !g_map.isGroundEffect(effect->getId());
++}
++
++void Tile::drawEffectBehind(int i, const Point& dest, LightView* lightView)
++{
++    if (i < 0 || i >= (int)m_effects.size())
++        return;
++    m_effects[i]->draw(dest - m_drawElevation * g_sprites.getOffsetFactor(), m_position.x - g_map.getCentralPosition().x, m_position.y - g_map.getCentralPosition().y, true, lightView);
++}
++
++// a creature that stands here or is drawn here while it walks (Tile::drawCreatures draws both)
++bool Tile::hasCreatureForEffects()
++{
++    if (!m_walkingCreatures.empty())
++        return true;
++    for (const ThingPtr& thing : m_things) {
++        if (thing->isCreature())
++            return true;
++    }
++    return false;
++}
++
+ void Tile::calculateCorpseCorrection() {
+     m_topCorrection = 0;
+ 
+diff -ruN a/src/client/tile.h b/src/client/tile.h
+--- a/src/client/tile.h
++++ b/src/client/tile.h
+@@ -72,6 +72,12 @@
+     // the effects of g_map.isGroundEffect: under the creatures (MapView::drawFloor calls it, drawTop skips them)
+     void drawGroundEffects(const Point& dest, LightView* lightView = nullptr);
+     bool hasGroundEffect();
++    // Chaos (base patch 0249, O994): effects behind the characters (MapView::drawFloor plans them, chaosfxbehind.h)
++    int chaosEffectCount() const { return (int)m_effects.size(); }
++    const EffectPtr& chaosEffectAt(int i) const { return m_effects[i]; }
++    bool drawsEffectInTop(int i);
++    void drawEffectBehind(int i, const Point& dest, LightView* lightView = nullptr);
++    bool hasCreatureForEffects();
+     void drawCreatures(const Point& dest, LightView* lightView = nullptr, bool globalLayerPass = false);
+     void drawTop(const Point& dest, LightView* lightView = nullptr, bool globalLayerPass = false);
+     void drawTexts(Point dest);
+diff -ruN a/mods/client_settings/classes/dataset.lua b/mods/client_settings/classes/dataset.lua
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2455,6 +2455,15 @@
+     end,
+   },
+ 
++  -- Chaos 0249 (O994): magic effects behind the characters: a creature is drawn over every effect that reaches it
++  effectsBehindCreatures = {
++    value = true,
++    apply = function(value)
++      if g_map and g_map.setEffectsBehindCreatures then g_map.setEffectsBehindCreatures(value) end
++      return true
++    end,
++  },
++
+   -- Chaos (base patch 0154): show every entry of the top menu, not only the unlocked systems (client_chaos_topbar)
+   showWholeMenu = {
+     value = false,
+diff -ruN a/mods/client_settings/options/graphics.otui b/mods/client_settings/options/graphics.otui
+--- a/mods/client_settings/options/graphics.otui
++++ b/mods/client_settings/options/graphics.otui
+@@ -1115,6 +1115,40 @@
+         image-source: /images/skin/show-gui-help-grey
+         !tooltip: tr('Small icons under the health bar of a monster show the burns, poisons, bleeds, slows,\nstuns and other debuffs on it, with a thin line for the time left. Yours are bright,\nthose of other players are dim. Up to six a monster.')
+ 
++    FlatPanel
++      size: 505 30
++      anchors.top: prev.bottom
++      anchors.left: parent.left
++      anchors.right: parent.right
++      margin-top: 5
++      margin-left: 4
++      margin-right: 4
++
++      SettingsCheckBox
++        id: effectsBehindCreatures
++        size: 12 12
++        !text: tr('Effects behind characters')
++        font: $var-cip-font
++        text-auto-resize: true
++        color: $var-text-cip-color
++        text-offset: 14 -2
++        anchors.left: parent.left
++        anchors.verticalCenter: parent.verticalCenter
++        margin-left: 16
++        image-source: /images/ui/checkbox
++        image-clip: 0 0 12 12
++        @onSetup: |
++          local value = modules.client_settings.getOption('effectsBehindCreatures')
++          self:setChecked(value ~= false)
++
++      UIWidget
++        size: 12 12
++        anchors.right: parent.right
++        anchors.verticalCenter: parent.verticalCenter
++        margin-right: 5
++        image-source: /images/skin/show-gui-help-grey
++        !tooltip: tr('Spell and hit effects are drawn under the characters and monsters, so an effect\nnever hides who stands there. Effects on empty tiles do not change. Off is the\nold look, with every effect over the characters.')
++
+     Button
+       id: resetButton
+       size: 43 20
