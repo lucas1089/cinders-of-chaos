@@ -2407,6 +2407,7 @@ class ProbeBot(LT.Bot):
 
 
 class TesterBot(LT.Bot):
+    back_at = None  # O990: a bot built without __init__ (tester_scenarios_test) has no flee rest
     def __init__(self, index, entry, args, n_rsa, results, spells):
         self.index = index
         self.account, self.password, self.name = entry['account'], entry['password'], entry['name']
@@ -5095,7 +5096,7 @@ class TesterBot(LT.Bot):
                 await asyncio.sleep(getattr(runner, 'pause', 1.5))
                 continue
             if tuple(step) == TC.SCENARIO_HUNT:
-                how = TC.scenario_hunt_step(bool(getattr(self, "back_at", None)), self.walking())   # O990: not back into the pack before the rest is over
+                how = TC.scenario_hunt_step(bool(self.back_at), self.walking())   # O990: not back into the pack before the rest is over
                 if how != 'say':
                     if how == 'walk':
                         self.want_back, self.hunt_since = True, None
