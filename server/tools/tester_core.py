@@ -497,6 +497,39 @@ def shield_flee_due(shield, mana, mana_max):
     return 'mana' if mana * 100 <= FLEE_MANA * mana_max else None
 
 
+def stay_flee_due(health, heal_ready, potion_ready, shield, mana, mana_max):
+    """O983: why a bot a check holds (`stay`) leaves now, or None. 'low': the old last-resort rule (under FLEE_LAST with the heal and the
+    potion both on cooldown). 'mana': a shield bot at or under FLEE_MANA percent of its mana, as in free play: live run 8, a level 994 Mystic
+    held by the checks drank mana potions from 72 % down to 2 % in 13 s and died in the same second (its health percent showed nothing while
+    the mana took the hits); three of its 14 deaths were in checks with the shield drained"""
+    if health is not None and health <= FLEE_LAST and not heal_ready and not potion_ready:
+        return 'low'
+    return shield_flee_due(shield, mana, mana_max)
+
+
+def shield_cast_line(spell, mana, mana_max):
+    """O983: the activity log line of a mana shield cast: the spell's words and the mana percent at the cast"""
+    pct = '' if mana is None or not mana_max else ' at %d %% mana' % (100 * mana // max(1, mana_max))
+    return 'mana shield: cast %s%s' % ((spell or {}).get('words') or SHIELD_WORDS, pct)
+
+
+SHIELD_HEARD = 2.0   # seconds after a shield cast within which the server says its words as the bot's own speech (only a cast that went through)
+
+
+def shield_report_lines(d):
+    """O983: the report section of the mana shield: per bot the casts, the casts the server confirmed (the words said as the bot's own speech:
+    the engine says a spell's words only when the cast went through), the casts not confirmed, and the flees on mana. d: {bot: {kind: n}}"""
+    if not d:
+        return []
+    out = ['', 'Mana shield (O983): Ward of the Mind kept up by the Mystic, Ranger and Necromancer bots (a cast every %d s, a mana potion '
+               'under %d %%, a flee at %d %% mana)' % (int(SHIELD_EVERY), SHIELD_MANA_POTION_AT, FLEE_MANA)]
+    for name in sorted(d):
+        v = d[name] or {}
+        out.append('  %s: %d cast(s), %d confirmed by the server, %d not confirmed, %d flee(s) on mana' % (
+            name, v.get('cast', 0), v.get('up', 0), v.get('unheard', 0), v.get('flee', 0)))
+    return out
+
+
 def step_down_due(events, now, window=STEP_DOWN_WINDOW, count=STEP_DOWN_COUNT):
     """O800: True when the bot died or fled `count` times within `window` seconds (events: monotonic times)"""
     return len([t for t in events if now - t <= window]) >= count
@@ -592,10 +625,14 @@ def close_container_packet(cid=0):
     return b'\x87' + struct.pack('<B', cid & 0xFF)
 
 
+BAG_CLOSE_IDS = 16   # O983: the container ids a client may hold open (0-15)
+
+
 def open_bag_packets(sprite):
-    """the backpack opened as container 0 whatever was open before: close 0, then use the backpack slot (O832: a backpack that was already
-    open was closed by the use, and a drag from (0xFFFF, 0x40, slot) then named no container)"""
-    return close_container_packet(0) + use_packet((0xFFFF, 3, 0), int(sprite))
+    """the backpack opened as container 0 whatever was open before: close every container id, then use the backpack slot (O832: a backpack that
+    was already open was closed by the use, and a drag from (0xFFFF, 0x40, slot) then named no container; O983, live run 8: closing only 0 was
+    not enough, a backpack open under id 1 or 2 was closed by the use all the same. The engine ignores the close of an id that is not open)"""
+    return b''.join(close_container_packet(c) for c in range(BAG_CLOSE_IDS)) + use_packet((0xFFFF, 3, 0), int(sprite))
 
 
 def use_with_packet(src, sprite, stackpos, dst, dst_sprite, dst_stackpos):

@@ -126,6 +126,9 @@
 --     v65 (O975): before those legs, the route of the map itself (H.routeFind: a search over the tiles of the path's box to the nearest
 --     monster of the floor by walking, or to the arrival) and the engine walks a short leg of it (`route`, `leg`): the engine's own search
 --     gives up about 6 steps out, the camp of a planned hunt is 30-60 steps from its spawns
+--   * v70 (O983 b): `found` names the container id the backpack is open under (`bagCid`, -1: open nowhere; the engine's own search,
+--     so a backpack of the same type is not taken for it); the hit of the health event lands at most share x maxHealth (the hit cap's
+--     health part, hitcap_core.lua H.cutHealth), so a drained mana shield is no longer counted in the ceiling of the health
 --   * v68 (O985): "!tester campaign [state | seal | open | go X Y Z]": the campaign world of the whole-world walk (tester_worldwalk.py);
 --     seal / open / go are TEST ONLY (closed test mode): the act gates for the bot, a step to a region's start
 --   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
@@ -165,7 +168,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 68
+HELPER_VERSION = 70
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -5339,9 +5342,9 @@ function health.onHealthChange(creature, attacker, primaryDamage, primaryType, s
 			if not (attacker and ChaosHitCap and ChaosHitCapCore) then
 				return nil
 			end
-			local shield = creature.hasCondition ~= nil and CONDITION_MANASHIELD ~= nil and creature:hasCondition(CONDITION_MANASHIELD)
-			return ChaosHitCap.shareOf(attacker, creature), ChaosHitCapCore.pool(creature:getMaxHealth(),
-				creature.getMaxMana and creature:getMaxMana() or 0, shield == true)
+			-- O983 (v70): the health part of a hit is at most share x maxHealth (hitcap_core.lua H.cutHealth), shield up or not
+			local poolH = ChaosHitCapCore.pool(creature:getMaxHealth(), 0, false)
+			return ChaosHitCap.shareOf(attacker, creature), poolH
 		end)
 		local dmg = okCap and H.landed(raw, share, pool) or raw
 		local hit = {kind = "taken", damage = dmg, health = creature:getHealth(), maxHealth = creature:getMaxHealth(),
@@ -5842,8 +5845,19 @@ function commands.found(player, arg)
 	local report = H.foundReport(foundRows(player, bag), worn, state)
 	report.bagClientId = ItemType(bag:getId()):getClientId()
 	report.level = player:getLevel()
-	local okB, bagOpen = pcall(function() local c = player:getContainerById(0); return c ~= nil and c:getId() == bag:getId() end)
-	report.bagOpen = okB and bagOpen or false -- O662: the move packet names the backpack as container 0: only when it is open does a drag onto a slot find the item
+	-- O983 (v70): where THIS backpack is open, by the engine's own search of the open containers (player:getContainerId: the same
+	-- container, not one of the same item type), -1 when it is open nowhere. Live run 8: three weapons answered "Sorry, not possible."
+	-- three times each: the bot dragged from container 0 while its backpack was open under another id (or a backpack of the same type
+	-- was container 0), and its "open" use on a backpack open elsewhere closed it (the engine toggles a container on use)
+	local okC, bagCid = pcall(function() return player:getContainerId(bag) end)
+	bagCid = okC and tonumber(bagCid) or nil
+	report.bagCid = bagCid
+	if bagCid ~= nil then
+		report.bagOpen = bagCid == 0
+	else
+		local okB, bagOpen = pcall(function() local c = player:getContainerById(0); return c ~= nil and c:getId() == bag:getId() end)
+		report.bagOpen = okB and bagOpen or false -- O662: the move packet names the backpack as container 0: only when it is open does a drag onto a slot find the item
+	end
 	local okH, hands = pcall(function() return H.handReport(H.handRows(bag), H.handWorn(player)) end) -- O662: the weapons, so the bot can wear what it bought
 	report.hands = okH and hands or nil
 	tell(player, "found", report)

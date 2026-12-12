@@ -55,6 +55,30 @@ do
 	end
 end
 
+-- ------------------------------------------------------------------ cutHealth (O983: the health part at most share x maxHealth)
+do
+	-- live run 8: shield up (pool health + mana), the mana drained, the hit reached the health whole
+	local pool = H.pool(8591, 10000, true)
+	local p, s, limit, capped = H.cutHealth(0.60, -27464, 0, 8591, pool, 0)
+	eq(p, -math.floor(0.60 * 8591), "a drained shield: the health takes 60% of the health, not 60% of health + mana")
+	ok(capped and limit == math.floor(0.60 * 8591), "cut, the limit is the health's")
+	local q = H.cut(0.60, -27464, 0, pool, 0)
+	ok(math.abs(q) > 8591, "the old rule alone let a one-hit through: " .. math.abs(q))
+	-- the mana paid 500 of a hit: the rest is held by the whole ceiling less 500 and by the health's own
+	local p2 = H.cutHealth(0.60, -9000, 0, 3000, H.pool(3000, 2000, true), 500)
+	eq(p2, -1800, "health part: min(3000 - 500, 1800)")
+	local p3 = H.cutHealth(0.60, -9000, 0, 3000, H.pool(3000, 2000, true), 2800)
+	eq(p3, -200, "the whole ceiling is the smaller: 3000 - 2800")
+	-- a hit under both ceilings is untouched; both parts take the same factor
+	local p4, s4, _, c4 = H.cutHealth(0.60, -1000, -500, 3000, 3000, 0)
+	ok(p4 == -1000 and s4 == -500 and not c4, "under the cap: untouched")
+	local p5, s5 = H.cutHealth(0.60, -4000, -2000, 3000, 5000, 0)
+	ok(math.abs(p5) + math.abs(s5) <= 1800, "two parts: at most 60% of the health together")
+	-- no share or no health known: as H.cut
+	local p6, _, l6, c6 = H.cutHealth(nil, -9999, 0, 3000, 3000, 0)
+	ok(p6 == -9999 and l6 == nil and not c6, "no share: untouched")
+end
+
 -- ------------------------------------------------------------------ the numbers of the configs
 do
 	local rift = dofile("data/scripts/chaos/rift_config.lua")

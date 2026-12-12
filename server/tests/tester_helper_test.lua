@@ -970,6 +970,21 @@ do
 	check(line:find('"biggest":' .. math.floor(0.60 * maxH) .. ',', 1, true) and line:find('"biggestRaw":' .. big .. ',', 1, true),
 		"the death line names the landed hit and the hit before the cap: " .. line)
 	check(HELPER_VERSION >= 62, "the helper is version 62 or later (O970: hits after the cap)")
+	-- O983 (v70): with the mana shield up the health part still lands at most share x maxHealth (the real pool counts the mana)
+	dofile("data/scripts/chaos/hitcap_core.lua")
+	ChaosHitCap = {shareOf = function(a) return a == wolf and 0.60 or nil end}
+	local hadCond, hadMana = tester.hasCondition, tester.getMaxMana
+	tester.hasCondition = function() return true end
+	tester.getMaxMana = function() return 10 * maxH end
+	T.hits[tester.id] = nil
+	events.TesterHelperHealth.onHealthChange(tester, wolf, -(2 * maxH), COMBAT_PHYSICALDAMAGE, 0, 0, 0)
+	before = #printed
+	events.TesterHelperDeath.onDeath(tester, nil, wolf, wolf)
+	line = printed[before + 1] or ""
+	check(line:find('"biggest":' .. math.floor(0.60 * maxH) .. ',', 1, true) ~= nil,
+		"a drained mana shield: the landed hit is 60% of the health, not of health + mana: " .. line)
+	tester.hasCondition, tester.getMaxMana = hadCond, hadMana
+	check(HELPER_VERSION >= 70, "the helper is version 70 or later (O983: the health part of the cap, the backpack's container id)")
 	ChaosHitCap, ChaosHitCapCore = oldCap, oldCore
 end
 
@@ -3427,6 +3442,18 @@ do
 	talks["!tester"].onSay(fb, "!tester", "found #8")
 	check(fb.log.msgs[#fb.log.msgs]:find('"bagOpen":true', 1, true) ~= nil, "found: the open backpack says so (O662)")
 	fb.getContainerById = nil
+	-- O983 (v70): the container id the backpack is open under, by the engine's search (another id, or open nowhere)
+	function fb:getContainerId(c) return c == bagOf and 2 or -1 end
+	talks["!tester"].onSay(fb, "!tester", "found #8")
+	local lc = fb.log.msgs[#fb.log.msgs]
+	check(lc:find('"bagCid":2', 1, true) ~= nil and lc:find('"bagOpen":false', 1, true) ~= nil, "found: the backpack open as container 2: " .. lc)
+	function fb:getContainerId() return -1 end
+	talks["!tester"].onSay(fb, "!tester", "found #8")
+	check(fb.log.msgs[#fb.log.msgs]:find('"bagCid":-1', 1, true) ~= nil, "found: the backpack open nowhere")
+	function fb:getContainerId(c) return c == bagOf and 0 or -1 end
+	talks["!tester"].onSay(fb, "!tester", "found #8")
+	check(fb.log.msgs[#fb.log.msgs]:find('"bagOpen":true', 1, true) ~= nil, "found: open as container 0")
+	fb.getContainerId = nil
 	eq(gave, 0, "found: nothing is given")
 	check(talks["!tester"].onSay(fb, "!tester", "found give #8") == false and fb.log.msgs[#fb.log.msgs]:find("usage: found", 1, true) ~= nil, "found: a grant word is the usage")
 	fb.slots[CONST_SLOT_BACKPACK] = nil

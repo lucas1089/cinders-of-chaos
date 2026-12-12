@@ -13949,13 +13949,39 @@ def weapon_held(hands, worn_il, skip=(), fits=None, power=None, worn_power=None)
     return rows[0] if rows else None
 
 
+def bag_container(after):
+    """O983: the container id the backpack is open under, from `!tester found` (helper v70 `bagCid`: the engine's search, -1 open nowhere);
+    an older helper says only `bagOpen` (container 0 or not): 0 / -1 then, None when it says neither"""
+    if not isinstance(after, dict):
+        return None
+    cid = after.get('bagCid')
+    if isinstance(cid, int) and not isinstance(cid, bool):
+        return cid
+    if after.get('bagOpen') is True:
+        return 0
+    if after.get('bagOpen') is False:
+        return -1
+    return None
+
+
+def wear_fact(after, mine, cid):
+    """O983: what the server held at a drag that did not move the weapon: where the backpack was open and what lay in the slot dragged from"""
+    where = 'backpack not open' if cid is not None and cid < 0 else ('backpack open as container %d' % cid if cid is not None else 'backpack state unknown')
+    rows = (((after or {}).get('hands') or {}).get('bag')) or []
+    at = next((w for w in rows if isinstance(w, dict) and w.get('i') == mine.get('i')), None)
+    held = ('slot %s held %s' % (mine.get('i'), at.get('id'))) if at else ('slot %s held no weapon' % mine.get('i'))
+    return '%s, %s' % (where, held)
+
+
 async def wear_weapon(io, g, mine, worn, row=None):
     """drags the backpack weapon `mine` onto a hand, again (and onto the other hand) when it did not move, after the backpack has a free slot for the
-    weapon that is taken off (a full backpack answers "Sorry, not possible."). -> True when it is in a hand; the text goes in g['weapon'], a failure in g['notes']"""
+    weapon that is taken off (a full backpack answers "Sorry, not possible."). -> True when it is in a hand; the text goes in g['weapon'], a failure in g['notes'].
+    O983: before every drag the bot reads `!tester found` again (the slot of the weapon after make_room, where the backpack is open) and drags from the
+    container the backpack is open under; it opens the backpack only when it is open nowhere (the use of a backpack open under another id closes it)"""
     await make_room(io, 'gear_up')
     row = row or mine
     ok, text, after, tried = False, '', None, []
-    heard = []   # O983: the server's lines of the 1.5 s after each drag, not the last two lines of anything
+    heard, facts = [], []   # O983: the server's lines of the 1.5 s after each drag, and what the server held at each refused drag
     bot = getattr(io, 'bot', None)
     pause = getattr(io, 'pause_rotation', None)
     name = getattr(bot, 'name', None)
@@ -13963,22 +13989,32 @@ async def wear_weapon(io, g, mine, worn, row=None):
     if pause is not None and name:
         pause(name, True)   # O983: the rotation's attack spells in the temple answer "not permitted in a protection zone" and hid the drag's own answer
     try:
-        after, _ = await found_look(io)   # the drag names the backpack as container 0: when the helper says it is not open, the bot opens it as a person does
         for slot in WEAPON_TRIES:   # a person drags again when the weapon did not move: the same hand, later, then the other hand
-            if isinstance(after, dict) and after.get('bagOpen') is False and after.get('bagClientId'):
-                await io.open_bag(after['bagClientId'])
+            after, _ = await found_look(io)
+            mine = weapon_in_bag((after or {}).get('hands'), mine.get('id')) or mine   # O983: the slot now, not the one before make_room
+            cid = bag_container(after)
+            if cid is not None and cid < 0 and isinstance(after, dict) and after.get('bagClientId'):
+                await io.open_bag(after['bagClientId'])   # open nowhere: the bot opens it as a person does, as container 0
                 await io.sleep(1.0)
+                again, _ = await found_look(io)
+                if isinstance(again, dict):
+                    after = again
+                    mine = weapon_in_bag(after.get('hands'), mine.get('id')) or mine
+                    cid = bag_container(after)
             n0 = getattr(bot, 'recent_n', None)
-            await io.wear(mine['i'], mine['cid'], slot)
+            if cid is not None and cid > 0:
+                await io.wear(mine['i'], mine['cid'], slot, container=cid)
+            else:
+                await io.wear(mine['i'], mine['cid'], slot)
             await io.sleep(1.5)
             heard.extend(wear_answers(bot, n0))
-            after, _ = await found_look(io)
-            in_hand = next((w for w in ((after or {}).get('hands') or {}).get('worn') or [] if isinstance(w, dict) and w.get('id') == mine.get('id')), None)
+            seen, _ = await found_look(io)
+            in_hand = next((w for w in ((seen or {}).get('hands') or {}).get('worn') or [] if isinstance(w, dict) and w.get('id') == mine.get('id')), None)
             ok, text = weapon_worn_text(worn, in_hand, dict(row, id=mine.get('id'), l=mine.get('il', row.get('l'))))
             tried.append(slot)
             if ok:
                 break
-            mine = weapon_in_bag((after or {}).get('hands'), mine.get('id')) or mine
+            facts.append(wear_fact(after, mine, cid))
     finally:
         if pause is not None and name:
             pause(name, was)
@@ -13990,7 +14026,8 @@ async def wear_weapon(io, g, mine, worn, row=None):
             g['notes'].append('the weapon moved at try %d (slot %s)' % (len(tried), tried[-1]))
         return True
     said = ' | '.join(dict.fromkeys(l[:60] for l in heard))   # O983: what the server answered the drags, each line once
-    g['notes'].append('weapon %s not worn after %d tries (%s)' % (mine.get('id'), len(tried), said or 'no word from the server'))
+    g['notes'].append('weapon %s not worn after %d tries (%s; %s)' % (mine.get('id'), len(tried), said or 'no word from the server',
+                                                                    ' / '.join(dict.fromkeys(facts)) or 'no fact'))
     return False
 
 
@@ -14001,12 +14038,15 @@ WEAR_NOISE = ('[tester-helper]', '{', 'You gained', 'You were healed', 'You are 
 
 
 def wear_answers(bot, n0):
-    """the server's text lines that came since the bot's line count `n0` (bot.recent_n), without WEAR_NOISE"""
+    """the server's text lines that came since the bot's line count `n0` (bot.recent_n), without WEAR_NOISE. O983 (live run 8): only a sentence
+    is an answer ("Sorry, not possible."); a bare name of a creature or an NPC that came into view in the temple ("Tester Aaa", "Mordecai
+    Ashwager", "Roulette") is not"""
     recent = list(getattr(bot, 'recent', None) or [])
     if n0 is None:
         return []
     new = min(max(0, int(getattr(bot, 'recent_n', 0) or 0) - n0), len(recent))
-    return [str(l) for l in (recent[-new:] if new else []) if not str(l).startswith(WEAR_NOISE)]
+    return [str(l) for l in (recent[-new:] if new else []) if not str(l).startswith(WEAR_NOISE) and str(l).rstrip().endswith(('.', '!', '?'))
+            and ' ' in str(l).strip()]
 
 
 async def gear_weapon(io, name, g, found, level):
