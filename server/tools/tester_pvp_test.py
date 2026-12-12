@@ -193,6 +193,12 @@ eq(len(PVP.results_findings([{'name': 'A', 'side': 0, 'result': 'win'}, {'name':
 ok(PVP.match_overdue('arena', 0.0, 400.0, R) and not PVP.match_overdue('arena', 0.0, 300.0, R), 'the arena\'s own clock')
 ok(PVP.match_overdue('bg', 0.0, 1000.0, R) and not PVP.match_overdue('zone', 0.0, 9999.0, R), 'the battleground; the Marches have none')
 ok(PVP.bg_stuck(10, R) and not PVP.bg_stuck(9, R), 'a battleground queue of ten testers that never matched')
+# O997 (live run 49016013793): 5 testers of level 500 and 5 of level 1000 queued; a match forms per level bracket, so no match is no bug
+eq([k for k, _, _ in R['bg']['brackets']], ['b1', 'b2', 'b3', 'b4'], 'O997: the brackets read from battleground_config.lua')
+eq((PVP.bg_bracket(500, R), PVP.bg_bracket(1000, R), PVP.bg_bracket(899, R), PVP.bg_bracket(50, R)), ('b2', 'b4', 'b3', None), 'O997: the bracket of a level')
+eq(PVP.bg_stuck([500] * 5 + [1000] * 5, R, 500), None, 'O997: five a bracket are no stuck queue')
+eq(PVP.bg_stuck([500] * 5 + [1000] * 5, R, 1000), None, 'O997: nor from the other bracket')
+ok(PVP.bg_stuck([1000] * 10, R, 1000) and 'bracket b4' in PVP.bg_stuck([1000] * 10, R, 1000), 'O997: ten of one bracket that never matched')
 eq(PVP.score_finding([100, 50], [120, 60], R), None, 'a score that grows')
 ok(PVP.score_finding([100, 50], [90, 60], R).startswith('the score fell'), 'a score that falls')
 ok(PVP.score_finding(None, [1300, 10], R).startswith('a score of 1300'), 'a score far over the win')

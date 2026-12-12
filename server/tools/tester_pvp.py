@@ -76,7 +76,8 @@ SKULL_RED, SKULL_BLACK = 4, 5
 
 STOCK = {'arena': {'minLevel': 50, 'ratio': 0.8, 'slack': 20, 'modes': {'1v1': 1, '2v2': 2, '3v3': 3}, 'countdown': 10, 'fight': 300,
                    'endDelay': 4},
-         'bg': {'minLevel': 100, 'teamMin': 5, 'winScore': 1000, 'killPoints': 5, 'tickMax': 20, 'prep': 30, 'match': 900, 'endDelay': 12},
+         'bg': {'minLevel': 100, 'teamMin': 5, 'winScore': 1000, 'killPoints': 5, 'tickMax': 20, 'prep': 30, 'match': 900, 'endDelay': 12,
+                'brackets': [('b1', 100, 299), ('b2', 300, 599), ('b3', 600, 899), ('b4', 900, None)]},   # O997: a match forms per bracket
          'zone': {'minLevel': 150, 'ratio': 0.6},
          'healingTaken': 0.70, 'burstMax': 0.90, 'killMin': 4.0, 'burstSeconds': 3.0, 'source': 'the stock numbers (no server file read)'}
 
@@ -129,6 +130,9 @@ def rules(folder=CHAOS):
         bg['prep'] = int(_num(b, r'prepSeconds\s*=\s*(\d+)', bg['prep']))
         bg['match'] = int(_num(b, r'matchSeconds\s*=\s*(\d+)', bg['match']))
         bg['endDelay'] = int(_num(b, r'endDelaySeconds\s*=\s*(\d+)', bg['endDelay']))
+        rows = re.findall(r'\{\s*key\s*=\s*"(\w+)"\s*,\s*min\s*=\s*(\d+)\s*,\s*max\s*=\s*(\d+|nil)', b)
+        if rows:
+            bg['brackets'] = [(k, int(lo), None if hi == 'nil' else int(hi)) for k, lo, hi in rows]
     z = _read(os.path.join(folder, 'pvpzone_config.lua'))
     if z:
         read.append('pvpzone_config.lua')
@@ -473,12 +477,29 @@ def score_finding(prev, cur, rule=None):
     return None
 
 
-def bg_stuck(waiting, rule=None):
+def bg_bracket(level, rule=None):
+    """O997: the battleground level bracket of `level` (battleground_config.lua brackets), None under the lowest"""
+    for key, lo, hi in (rule or STOCK)['bg'].get('brackets') or STOCK['bg']['brackets']:
+        if level >= lo and (hi is None or level <= hi):
+            return key
+    return None
+
+
+def bg_stuck(waiting, rule=None, level=None):
     """a battleground queue that never matched: the bot left after BG_QUEUE_WAIT while `waiting` testers (itself too) of the run's call
-    stood in it, enough for two teams by battleground_config.lua teamMin"""
+    stood in it, enough for two teams by battleground_config.lua teamMin. O997: a match forms per level bracket, so with `waiting` a list
+    of levels only the testers of the bot's own bracket (`level`, else the first) count: 5 of level 500 and 5 of 1000 are no stuck queue"""
     r = rule or STOCK
-    if waiting >= 2 * r['bg']['teamMin']:
-        return '%d testers waited %d s, two teams need %d' % (waiting, BG_QUEUE_WAIT, 2 * r['bg']['teamMin'])
+    need = 2 * r['bg']['teamMin']
+    if isinstance(waiting, (list, tuple)):
+        lv = [int(v) for v in waiting if v]
+        mine = bg_bracket(level if level else (lv[0] if lv else 0), r)
+        n = len([v for v in lv if bg_bracket(v, r) == mine]) if mine else 0
+        if n >= need:
+            return '%d testers of bracket %s waited %d s, two teams need %d' % (n, mine, BG_QUEUE_WAIT, need)
+        return None
+    if waiting >= need:
+        return '%d testers waited %d s, two teams need %d' % (waiting, BG_QUEUE_WAIT, need)
     return None
 
 

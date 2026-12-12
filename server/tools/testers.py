@@ -1446,7 +1446,8 @@ class CheckIO(KeyIO):
         new = min(self.bot.recent_n - n0, len(self.bot.recent))
         return list(self.bot.recent[-new:]) if new > 0 else []
 
-    async def partner(self, min_level=0):
+    async def partner(self, min_level=0, max_level=None):
+        # O997: `max_level` too (the arena pairs only levels its level rule lets meet: a bot of 1000 took one of 500 and waited 40 s for nothing)
         # a bot that is in no other party check: the checks of all bots start together, and when every bot picked the
         # same partner (the lowest id) only one party formed and the others read 0 members (local run 2026-10-31)
         # Every bot also starts its party checks at about the same time: wait up to PARTNER_WAIT_S for a free one
@@ -1457,6 +1458,7 @@ class CheckIO(KeyIO):
                 for cid, other in sorted(ONLINE.items()):
                     if cid != self.bot.cid and other is not self.bot and other.alive and not other.died \
                             and other.name not in PARTY_BUSY and (getattr(other, 'level', 0) or 0) >= min_level \
+                            and (max_level is None or (getattr(other, 'level', 0) or 0) <= max_level) \
                             and guided_free(other.name, self.bot.name):   # O820: in a guided run only the partner its pair row holds
                         PARTY_BUSY.update((self.bot.name, other.name))
                         return other.name
@@ -1808,7 +1810,7 @@ class GroupIO(CheckIO):
     """O809: what the checks' run loops (tester_checks.dungeon_play, raid_play, the solo walks) need of a bot of the walking run. The group was
     chosen before the run (tester_groupcontent.form_group), so partner() takes nobody more; a member goes to the temple on foot like its leader"""
 
-    async def partner(self, min_level=0):
+    async def partner(self, min_level=0, max_level=None):
         return None
 
     async def partners(self, n, min_level=0):
@@ -5084,12 +5086,14 @@ class TesterBot(LT.Bot):
         hub.bg_waiting.add(self.name)
         self.pvp_live('waits in the battleground queue (a call of testers)', 'battleground queue')
         s = await self.pvp_wait_inside(io, 'bg', PVP.BG_QUEUE_WAIT)
-        waiting = len(hub.bg_waiting)
+        # O997: the levels of the testers in the queue (a match forms per level bracket); one not in game counts at this bot's level
+        mine = int(getattr(self, 'level', 0) or 0)
+        waiting = [next((int(getattr(b, 'level', 0) or 0) for b in ONLINE.values() if b.name == n), 0) or mine for n in hub.bg_waiting]
         hub.bg_waiting.discard(self.name)
         if s is None:
             await io.request('battleground', 'leave', {}, ['state'], TX.ANSWER)
             st['left_queue'] += 1
-            d = PVP.bg_stuck(waiting, hub.rule)
+            d = PVP.bg_stuck(waiting, hub.rule, mine) if mine else PVP.bg_stuck(len(waiting), hub.rule)
             if d:
                 hub.finding('a battleground queue that never matched', self.name, d, self.last_pos)
             return None

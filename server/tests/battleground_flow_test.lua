@@ -637,6 +637,28 @@ do
   advance(cfg.endDelaySeconds * 1000)
 end
 
+-- ---------------------------------------------------------------- O997: the queue count is the asker's own level bracket
+-- live run 49016013793: 5 testers of level 500 (b2) and 5 of level 1000 (b4) queued; no match could start (a match is formed
+-- per realm and bracket), yet the probe said 10 of the 10 a match needs
+do
+  local lo, hi = {}, {}
+  for i = 1, 5 do
+    lo[i] = newPlayer("Low" .. i, 500, i % 3 == 0 and 8 or 5); check(B.join(lo[i], nil), "O997: low " .. i .. " queues")
+    hi[i] = newPlayer("High" .. i, 1000, i % 3 == 0 and 8 or 5); check(B.join(hi[i], nil), "O997: high " .. i .. " queues")
+  end
+  advance((cfg.fillSeconds + cfg.matchmakeSeconds + 5) * 1000)
+  check(B.matchOf[lo[1]:getId()] == nil and B.matchOf[hi[1]:getId()] == nil, "O997: five a bracket form no match")
+  local pl, ph = B.probe(lo[1]), B.probe(hi[1])
+  eq(pl.queueMembers, 5, "O997: the low bot counts its own bracket only")
+  eq(ph.queueMembers, 5, "O997: the high bot counts its own bracket only")
+  eq(pl.realmMembers, 10, "O997: the realm count is kept apart")
+  eq(pl.bracket, "b2", "O997: the bracket of level 500")
+  eq(ph.bracket, "b4", "O997: the bracket of level 1000")
+  local idle = newPlayer("Idle", 1000, 5)
+  eq(B.probe(idle).queueMembers, 5, "O997: one not queued reads the group it would join")
+  for i = 1, 5 do B.leaveQueue(lo[i], true); B.leaveQueue(hi[i], true) end
+end
+
 -- ---------------------------------------------------------------- the Frontier Field (O864): a queue that teams by war side
 do
   local function said(p, text) for _, t in ipairs(p.msgs) do if t:find(text, 1, true) then return true end end return false end

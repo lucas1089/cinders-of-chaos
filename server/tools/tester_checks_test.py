@@ -57,7 +57,11 @@ class FakeIO:
         self.partied.append((action, other))
         return True
 
-    async def partner(self, min_level=0):
+    async def partner(self, min_level=0, max_level=None):
+        self.partner_asks = getattr(self, 'partner_asks', []) + [(min_level, max_level)]   # O997: the level window a check asked
+        lv = getattr(self, 'partner_level', None)
+        if lv is not None and (lv < min_level or (max_level is not None and lv > max_level)):
+            return None
         return self.partner_name
 
     def raid_mode(self, names, on, keep_flee=False):
@@ -1817,7 +1821,7 @@ class RaidIO(ClosedIO):
         self.other_asked.append((opname, action, data))
         return self.w.request(other, opname, action)
 
-    async def partner(self, min_level=0):
+    async def partner(self, min_level=0, max_level=None):
         self.partner_levels.append(min_level)
         return self.partner_name if self.partner_name and self.w.levels.get(self.partner_name, self.w.level) >= min_level else None
 
@@ -2322,7 +2326,7 @@ class DungeonIO(ClosedIO):
         self.other_asked.append((opname, action, data))
         return self.w.request(other, opname, action, data)
 
-    async def partner(self, min_level=0):
+    async def partner(self, min_level=0, max_level=None):
         self.partner_levels.append(min_level)
         return self.partner_name if self.partner_name and self.w.levels.get(self.partner_name, self.w.level) >= min_level else None
 
@@ -2734,7 +2738,7 @@ class QueueIO(ClosedIO):
         self.other_asked.append((opname, action, data))
         return self.w.request(other, opname, action, data)
 
-    async def partner(self, min_level=0):
+    async def partner(self, min_level=0, max_level=None):
         self.partner_levels.append(min_level)
         return self.partner_name if self.partner_name and self.w.lvl(self.partner_name) >= min_level else None
 
@@ -7150,7 +7154,9 @@ class PvpWorld:
     """two bots in a PvP place (kind arena | zone | bg): `inside_after` looks to stand inside, the foe's health falls to `hp_floor` from look
     `hp_after`, the match ends (the server puts the bots out) after `end_after` looks; `others` players in the roster, `season` tester rows"""
 
-    def __init__(self, kind='arena', inside_after=1, hp_after=None, hp_floor=60, end_after=None, others=0, season=0, closed=True, queue_members=3):
+    def __init__(self, kind='arena', inside_after=1, hp_after=None, hp_floor=60, end_after=None, others=0, season=0, closed=True, queue_members=3,
+                 realm_members=None, bracket=None):
+        self.realm_members, self.bracket = realm_members, bracket
         self.kind, self.inside_after, self.hp_after, self.hp_floor = kind, inside_after, hp_after, hp_floor
         self.end_after, self.others, self.season, self.closed, self.queue_members = end_after, others, season, closed, queue_members
         self.looks = {'a': 0, 'b': 0}
@@ -7166,6 +7172,8 @@ class PvpWorld:
         else:
             sec = {'queued': not inside, 'inMatch': inside, 'phase': 'fight' if inside else None, 'testers': 1, 'others': self.others,
                    'foes': foes if inside else [], 'queueMembers': self.queue_members, 'need': 10}
+            if self.realm_members is not None:
+                sec['realmMembers'], sec['bracket'] = self.realm_members, self.bracket
         out = {'closed': self.closed, 'place': {'arena': 'arena', 'zone': 'pvp zone', 'bg': 'battleground'}[self.kind] if inside else None, 'level': 500,
                'pos': {'x': 60, 'y': 5, 'z': 7}, 'seasonListed': self.season, 'cancelledPlayer': 0, TX.PVP_SECTION[self.kind]: sec}
         if inside:
@@ -7316,6 +7324,38 @@ class PvpFights(unittest.TestCase):
         self.assertIn('BUG closed_battleground_match', r.bug_line())
         io = PvpIO(PvpWorld('bg'))
         self.assertEqual(run(TX.check_closed_battleground_match(io, 'Tester Aaa', 'Warrior', 500)).status, TX.SKIP, 'no answer from the window')
+
+    def test_o997_the_battleground_counts_the_bracket(self):
+        # live run 49016013793: 5 testers of level 500 and 5 of 1000 queued; the server counts the bot's bracket, the check names both counts
+        TX.BG_QUEUE_WAIT = 10.0
+        r, _ = self.bg(PvpWorld('bg', inside_after=999, queue_members=5, realm_members=10, bracket='b2'))
+        self.assertEqual(r.status, TX.SKIP)
+        self.assertIn('5 of the 10 testers a match needs were queued in its level bracket b2 (10 in the testers\' queue of every bracket', r.detail)
+
+    def test_o997_the_arena_partner_by_the_level_rule(self):
+        self.assertEqual(TX.arena_partner_levels(500), (400, 625))
+        self.assertEqual(TX.arena_partner_levels(1000), (800, 1250))
+        self.assertEqual(TX.arena_partner_levels(60), (50, 80), 'the slack and the arena minimum')
+        import tester_pvp as PVP
+        rule = PVP.rules()['arena']
+        self.assertEqual(TX.ARENA_LEVEL, (rule['ratio'], rule['slack']), 'held to arena_config.lua')
+        self.assertEqual(TX.ARENA_MIN_LEVEL, rule['minLevel'])
+        for lv in (100, 500, 1000, 2500):
+            lo, hi = TX.arena_partner_levels(lv)
+            self.assertTrue(PVP.level_fits([lv, lo], PVP.rules()) and PVP.level_fits([lv, hi], PVP.rules()), lv)
+            self.assertFalse(PVP.level_fits([lv, lo - 1], PVP.rules()) and lo - 1 >= TX.ARENA_MIN_LEVEL, lv)
+            self.assertFalse(PVP.level_fits([lv, hi + 1], PVP.rules()), lv)
+        # a bot of 1000 never takes a free bot of 500 (the two waited 40 s for a match the rule never makes)
+        q = {('arena', 'queue'): {'action': 'state'}, ('arena', 'leave'): {'action': 'state'}}
+        io = PvpIO(PvpWorld('arena', hp_after=3, end_after=12), replies=dict(q), other_replies=dict(q))
+        io.partner_level = 500
+        r = run(TX.check_closed_arena_fight(io, 'Tester Aag', 'Illusionist', 1000))
+        self.assertEqual((r.status, 'no free bot in game of level 800-1250' in r.detail), (TX.SKIP, True), r.detail)
+        self.assertEqual(io.partner_asks[-1], (800, 1250))
+        self.assertEqual(io.asked, [], 'nothing queued')
+        io = PvpIO(PvpWorld('arena', hp_after=3, end_after=12), replies=dict(q), other_replies=dict(q))
+        io.partner_level = 1000
+        self.assertEqual(run(TX.check_closed_arena_fight(io, 'Tester Aag', 'Illusionist', 1000)).status, TX.PASS)
 
 
 

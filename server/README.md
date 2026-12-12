@@ -13312,8 +13312,8 @@ whole task): `!tester pvp [state | path]`, `!tester boss [state | spawn | path |
 - **Rankings** (`arena_season.lua`): `P.record` returns nothing when any guid of a match is a tester (the arena's 1v1 / 2v2 / 3v3 and the battleground `bg`
   bracket both go through it), and `P.processSeason` skips tester rows (no title, frame, cosmetic or honor). `ChaosLeaderboard.record` skipped testers
   already, the season-end reward did not. `P.listedTesters()` counts tester rows of the season ratings for the probe (0 is right).
-- **Probes**: `ChaosArena.probe` (mode, phase, team, foes with health, mates, roster by side), `ChaosBattleground.probe` (queue members of the asker's realm
-  against the `need` of 10, phase, score, team, foes, the braziers with their owner), `ChaosPvpZone.probe` (instance, roster by side, foes, kills, defeats,
+- **Probes**: `ChaosArena.probe` (mode, phase, team, foes with health, mates, roster by side), `ChaosBattleground.probe` (queue members of the asker's realm and
+  level bracket (O997) against the `need` of 10, phase, score, team, foes, the braziers with their owner), `ChaosPvpZone.probe` (instance, roster by side, foes, kills, defeats,
   pledge), `ChaosTesters.pvpProbe` (all of them, the place, the cancelled hits, `seasonListed`, the foe in sight or the nearest a system lists, the guide:
   fight within 5 tiles, walk to the foe, else walk to the nearest brazier the team does not hold, else wait).
 - Already closed in O582 / O592 and kept: the arena queue by side, the battleground and Marches realm of the testers (a match never holds a player: the
@@ -13327,6 +13327,16 @@ How the bots play it (three closed checks before `closed_raid`; the same walk li
 3. `closed_battleground_match`: the bot queues and stays up to 150 s; with 10 testers queued (5v5, level 100 and up) a match of testers only starts and it
    plays it (the 30 s of preparation, the foes, the braziers). SKIP with "N of the 10 testers a match needs were queued" when too few came: it needs a run with
    many bots at level 100 and up in one bracket.
+
+**Level brackets in the tester PvP checks (O997).** Live run 49016013793 (5 bots at level 500, 5 at 1000) played no battleground match: the queue forms a
+match per realm and level bracket (`battleground_config.lua` brackets: 500 is b2, 1000 is b4; `teamMin` 5 a side), so two groups of 5 never start. That is
+the design, players hit it the same way. The bug was the count: `ChaosBattleground.probe` summed every tester of the realm, so the bots read "10 of the 10".
+It now gives `queueMembers` of the asker's own group (the one it is queued in, else the one it would join), `realmMembers` of every bracket and `bracket`;
+the SKIP of `closed_battleground_match` names both, and `tester_pvp.bg_stuck` counts only the bot's bracket (`bg_bracket`, brackets read from the config).
+The arena pairs only levels its rule lets meet (`arena_config.lua` level: ratio 0.8, slack 20): `partner()` took the lowest free bot of any level, a bot of
+1000 queued with one of 500 and both waited 40 s. `partner(min_level, max_level=)` and `tester_checks.arena_partner_levels(level)` (500: 400-625, 1000:
+800-1250) fix that. A live run that should play a battleground match needs 10 bots of one bracket (for example all 10 at level 1000, or 20 bots of two).
+Tests: `battleground_flow_test.lua` (O997 block), `tester_checks_test.py` (`test_o997_*`), `tester_pvp_test.py`.
 
 **The tester copy of a key boss** (`testers_boss.lua`, `testers_boss_config.lua`). A world boss, a lair boss (`bosslair.lua`: Talath, Malgrath) and an island
 boss are the players' content: one boss, damage shares, kill rows, a respawn clock, titles, boards. The arena of a world boss refuses a tester (O595) and the
