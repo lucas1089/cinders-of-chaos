@@ -24,8 +24,10 @@ The rule, per name (its uses read from new_spells_*_config.lua and the spell scr
   look      words of the name and of its spell against the words of the pack name (WORDS), then the size the role likes
   once      every pack effect and missile is taken by one name only, and never one another spell or system sends (a
             m3_ / m4_ / mv_ / sc3_ name in server Lua outside the ids files), so every class line keeps its own look
-  hand      server/data/spells/new_spell_pack_overrides.csv (name, pack, reason) wins over the rule; it must still hold the
-            element, role and once rules
+  hand      server/data/spells/new_spell_pack_overrides.csv (name, pack, reason) wins over the rule; a row `NAME:alt` gives
+            a cone's or beam's plain alt; it must still hold the element, role and once rules. Every hand row came from a
+            review of the rendered picks (O993 b): a pick that read as a floor square, a box, a UI piece or an object, or
+            showed another element, was replaced
 Out: server/data/spells/new_spell_pack_fx.csv (one row a name: line, spell, slot, field, role, pack name, id, element, reason)
 and server/data/lib/chaos_new_spell_pack_ids.lua, read by data/lib/chaos_new_spell_fx.lua (the door: a mapped name sends the
 pack id, an unmapped one the code art; a missile above 255 through ChaosWideMissiles with the row's one-byte fallback).
@@ -54,16 +56,18 @@ DIRS = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']
 LINES = ['warrior', 'ranger', 'mystic', 'thief', 'necromancer', 'monk', 'templar']
 TABLE_FIELDS = ['name', 'line', 'spell', 'slot', 'field', 'role', 'art', 'id', 'alt', 'alt_id', 'element', 'reason']
 
-# role -> list of (pool, family, max tiles a side); sizes are the catalog's WxH of the art canvas
+# role -> list of (pool, family, max tiles a side); sizes are the catalog's WxH of the art canvas. Left out after the review
+# of the rendered picks (O993 b): the sc3 floors, vents, mines and markers (a hard-edged square or a pipe on every tile), the
+# m4 sigils (a big UI disc), the m4 traps (objects) and the mv marker pings (UI pins)
 ROLES = {
     'hit': [('more', 'mv:impact', 3), ('sc3', 'impact', 3)],
-    'tile': [('sc3', 'field', 2), ('more', 'mv:field', 2), ('sc3', 'impact', 2), ('sc3', 'circle', 2), ('more', 'm3:tile', 3)],
-    'warn': [('sc3', 'circle', 2), ('more', 'm4:trap', 3), ('more', 'mv:marker', 3), ('sc3', 'field', 1)],
+    'tile': [('more', 'm3:tile', 3), ('sc3', 'impact', 2), ('more', 'mv:impact', 3), ('sc3', 'burst', 3), ('more', 'mv:field', 2)],
+    'warn': [('more', 'm4:telegraph', 3), ('more', 'mv:circle', 3), ('more', 'm4:feedback', 3), ('sc3', 'impact', 2)],
     'area': [('more', 'm3:area', 7), ('more', 'm4:blast', 6), ('more', 'mv:circle', 5), ('sc3', 'burst', 5), ('sc3', 'circle', 4)],
     'aura': [('more', 'mv:aura', 3), ('more', 'm4:aura', 3), ('sc3', 'aura', 3)],
     'buff': [('more', 'mv:status', 3), ('more', 'm4:status', 3), ('sc3', 'status', 3), ('more', 'm4:aura', 3), ('more', 'mv:aura', 3)],
-    'debuff': [('sc3', 'status', 3), ('more', 'm4:status', 3), ('more', 'm4:sigil', 4), ('more', 'mv:status', 3), ('more', 'm4:trap', 4)],
-    'heal': [('more', 'mv:aura', 3), ('more', 'mv:status', 3), ('more', 'm4:aura', 3), ('sc3', 'status', 3), ('more', 'm4:sigil', 4)],
+    'debuff': [('sc3', 'status', 3), ('more', 'm4:status', 3), ('more', 'mv:status', 3), ('more', 'm4:feedback', 3)],
+    'heal': [('more', 'mv:aura', 3), ('more', 'mv:status', 3), ('more', 'm4:aura', 3), ('sc3', 'status', 3)],
     'cone': [('more', 'm3:cone', 8)],
     'beam': [('more', 'm3:wave', 8)],
     'missile': [('sc3', 'missile', 3)],
@@ -134,7 +138,8 @@ HINTS = [
               'nightfall murk eclipse grave crypt wraith ghoul lich banshee bloodmoon crimson sanguine vampiric gore dusk '
               'hemorrhage scarlet'),
     ('arcane', 'arcane lavender spirit mana magic astral cosmic rune runes runic mystic ethereal psychic eldritch star starlit '
-               'constellation mirage glyph amethyst sorcerous prismatic lavender'),
+               'constellation mirage glyph amethyst sorcerous prismatic lavender singularity graviton gravity collapsing booming '
+               'twinkle'),
     ('physical', 'steel wind physical slash pierce blunt dust iron blade sword cleave sand gale gust zephyr bronze tungsten rivet '
                  'stone rock boulder granite shale bedrock quarry dune khamsin'),
 ]
@@ -363,7 +368,7 @@ def assign(nsf=None, uses=None, cat=None, taken=None, hand=None):
                     by.setdefault(n, []).append(u)
         else:
             by.setdefault(u[0], []).append(u)
-    used = set()
+    used = {art for art, _ in hand.values()}           # a hand pick is never an earlier name's rule pick or alt
     rows = {}
 
     def fam_rank(role, e):
@@ -395,13 +400,18 @@ def assign(nsf=None, uses=None, cat=None, taken=None, hand=None):
         else:
             pick = best(name, role, info['el'], extra, used)
         used.add(pick)
-        alt = ''
-        if role in ('cone', 'beam'):
-            alt = best(name, 'tile', info['el'], extra, used)
-            used.add(alt)
         u0 = us[0] if us else (name, 'nsfx', '', 0, '', None)
         rows[name] = {'name': name, 'line': info['line'], 'spell': ' '.join(spells), 'slot': u0[4], 'field': u0[1],
-                      'role': role, 'art': pick, 'alt': alt, 'element': info['el'], 'reason': reason}
+                      'role': role, 'art': pick, 'alt': '', 'element': info['el'], 'reason': reason}
+    for name in order:                                  # the plain alts last, so they never take a hit or tile pick
+        r = rows[name]
+        if r['role'] in ('cone', 'beam'):
+            if name + ':alt' in hand:                  # a hand row `NAME:alt` gives the plain alt
+                r['alt'] = hand[name + ':alt'][0]
+                r['reason'] = '%s; alt: %s' % (r['reason'], hand[name + ':alt'][1])
+            else:
+                r['alt'] = best(name, 'tile', r['element'], r['spell'].split(), used)
+            used.add(r['alt'])
     for name, r in rows.items():
         if r['role'] in ('cone', 'beam'):
             r['id'] = cat['%s_e' % r['art']]['id']
@@ -492,6 +502,8 @@ def problems(rows, cat, nsf, tagmap, taken):
             if cat.get('%s_e' % r['art'], {}).get('family') != fam:
                 p.append('%s: %s is not a %s set' % (r['name'], r['art'], fam))
             ids.append(cat[r['alt']]['id'] if r['alt'] in cat else 0)
+            if r['alt'] not in cat or cat[r['alt']]['kind'] != 'effect' or head_base(r['alt']):
+                p.append('%s: alt %s is no plain pack effect' % (r['name'], r['alt']))
         else:
             if r['art'] not in cat:
                 p.append('%s: %s is no pack effect' % (r['name'], r['art']))
