@@ -7999,12 +7999,27 @@ async def pvp_wait_inside(io, squad, kind, wait):
     return False
 
 
+ARENA_LEVEL = (0.8, 20)   # O997: arena_config.lua `level` (ratio, slack): the lowest level of a match at least ratio x the highest, or within slack
+ARENA_MIN_LEVEL = 50      # arena_config.lua minLevel
+
+
+def arena_partner_levels(level, rule=ARENA_LEVEL):
+    """O997: (lowest, highest) level of a partner the arena's level rule pairs with a bot of `level` (arena_core.lua): live run 49016013793
+    took the lowest free bot of any level, a bot of 1000 queued with one of 500, and the two waited 40 s for a match the rule never makes"""
+    ratio, slack = rule
+    level = int(level or 0)
+    lo = max(ARENA_MIN_LEVEL, min(int(math.ceil(ratio * level)), level - slack))
+    hi = max(int(math.floor(level / ratio)), level + slack)
+    return lo, hi
+
+
 async def check_closed_arena_fight(io, name, cls, level):
     """two testers queue a 1v1, meet in the arena and fight: the fight is theirs only, nothing of it enters a ranking or a season board"""
     key = 'closed_arena_fight'
-    other = await io.partner()
+    lo, hi = arena_partner_levels(level)
+    other = await io.partner(lo, max_level=hi)
     if not other:
-        return Result(key, name, cls, SKIP, 'no free bot in game')
+        return Result(key, name, cls, SKIP, 'no free bot in game of level %d-%d (the arena pairs those with level %d)' % (lo, hi, level))
     if not await io.go('town') or not await io.go_of(other, 'town'):
         return Result(key, name, cls, SKIP, 'the helper did not bring both bots to the temple')
     await io.sleep(SETTLE)
@@ -8087,8 +8102,12 @@ async def check_closed_battleground_match(io, name, cls, level):
             await io.sleep(LOOK * 2)
             waited += LOOK * 2
         if not inside:
-            return Result(key, name, cls, SKIP, 'no match in %d s: %s of the %s testers a match needs were queued' % (
-                int(BG_QUEUE_WAIT), last.get('queueMembers', '?'), last.get('need', '?')))
+            # O997: the server counts the bot's own level bracket (a match forms per bracket) and the whole testers' queue apart
+            where = ' in its level bracket %s' % last['bracket'] if last.get('bracket') else ''
+            if last.get('realmMembers') is not None and last.get('realmMembers') != last.get('queueMembers'):
+                where += ' (%s in the testers\' queue of every bracket: battleground_config.lua brackets)' % last['realmMembers']
+            return Result(key, name, cls, SKIP, 'no match in %d s: %s of the %s testers a match needs were queued%s' % (
+                int(BG_QUEUE_WAIT), last.get('queueMembers', '?'), last.get('need', '?'), where))
         await pvp_play(io, [r], 'bg', trace, BG_START_WAIT + PVP_BUDGET['bg'], stop=lambda t: t.get('foe_hp') is not None and t['foe_hp'] < 100)
         status, text = pvp_fight_verdict(trace, 'battleground match')
         return Result(key, name, cls, status, text)

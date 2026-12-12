@@ -95,8 +95,8 @@ ranger,arSnarewright,500,model,1.055,1.055,1.000,1.055,data/scripts/chaos/snares
 ranger,arSnarewright,1000,model,1.055,1.055,1.000,1.055,data/scripts/chaos/snares_config.lua
 ranger,arStormstring,500,model,0.969,1.162,1.000,1.066,data/scripts/chaos/archetypes_config.lua
 ranger,arStormstring,1000,model,0.970,1.167,1.000,1.068,data/scripts/chaos/archetypes_config.lua
-ranger,arThornbound,500,model,0.922,0.948,1.000,0.935,data/scripts/chaos/archetypes_config.lua
-ranger,arThornbound,1000,model,0.919,0.947,1.000,0.933,data/scripts/chaos/archetypes_config.lua
+ranger,arThornbound,500,model,0.918,0.940,1.000,0.929,data/scripts/chaos/archetypes_config.lua
+ranger,arThornbound,1000,model,0.916,0.939,1.000,0.927,data/scripts/chaos/archetypes_config.lua
 ranger,ksDeadeye,500,model,1.046,1.025,1.000,1.035,data/scripts/chaos/passivetree_keystones.lua
 ranger,ksDeadeye,1000,model,1.046,1.026,1.000,1.036,data/scripts/chaos/passivetree_keystones.lua
 ranger,ksRicochet,500,model,1.000,1.177,1.000,1.088,data/scripts/chaos/passivetree_keystones.lua

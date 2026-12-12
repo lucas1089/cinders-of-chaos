@@ -43,6 +43,8 @@ dofile("data/scripts/chaos/thief_combat.lua")
 local C = ChaosClasses
 local g = Chaos.classes.guard
 eq(g.vocations[12], true, "the Ninja is listed")
+eq(g.vocations[3], true, "the Ranger is listed (O996)")
+eq(g.vocations[7], nil, "the Deadeye is not") eq(g.vocations[15], nil, "the Beastmaster is not")
 eq(g.vocations[11], nil, "the Thief is not") eq(g.vocations[13], nil, "the Samurai is not")
 -- the reduction by level: linear between the points, flat outside
 local pts = g.points
@@ -56,6 +58,16 @@ for lv = 1, 2000, 7 do
 	if lv > 1 and r + 1e-12 < C.guardReduction(12, lv - 7) then error("the reduction never falls with the level, " .. lv) end
 end
 eq(C.guardReduction(11, 757), 0, "Thief") eq(C.guardReduction(13, 757), 0, "Samurai") eq(C.guardReduction(4, 757), 0, "Warrior")
+-- the Ranger (O996): its own points, not the Ninja's
+local rp = g.byVocation[3]
+near(C.guardReduction(3, 1), rp[1][2], "Ranger below its first point")
+near(C.guardReduction(3, rp[#rp][1]), rp[#rp][2], "Ranger at its last point")
+near(C.guardReduction(3, 5000), rp[#rp][2], "Ranger above its last point")
+for lv = 1, 2000, 7 do
+	local r = C.guardReduction(3, lv)
+	if r < 0 or r > 0.25 then error("Ranger reduction out of 0..0.25 at " .. lv) end
+end
+eq(C.guardReduction(7, 757), 0, "Deadeye") eq(C.guardReduction(15, 757), 0, "Beastmaster")
 eq(C.guardFactor(12, 757, false), 1, "not a monster's hit")
 near(C.guardFactor(12, 757, true), 1 - C.guardReduction(12, 757), "a monster's hit")
 
@@ -85,6 +97,15 @@ eq(hit(mk{id = 4, voc = 11, player = true, level = 757}, monster, -1000), -1000,
 eq(hit(mk{id = 5, voc = 13, player = true, level = 757}, monster, -1000), -1000, "a Samurai is not cut")
 eq(hit(mk{id = 6, voc = 4, player = true, level = 757}, monster, -1000), -1000, "a Warrior is not cut")
 eq(hit(ninja, monster, 300, ORIGIN_NONE, COMBAT_HEALING), 300, "healing is untouched")
+-- the Ranger (O996): off the Thief line, the same cut by its own reduction; PvP, a player's summon and burns untouched
+local ranger = mk{id = 7, voc = 3, player = true, level = 1007}
+local rcut = 1 - C.guardReduction(3, 1007)
+eq(hit(ranger, monster, -1000), -math.floor(1000 * rcut + 0.5), "a monster's melee hit on a level 1007 Ranger")
+eq(hit(ranger, monster, -1000, ORIGIN_SPELL, COMBAT_ICEDAMAGE), -math.floor(1000 * rcut + 0.5), "a monster's ice spell on a Ranger")
+eq(hit(ranger, monster, -500, ORIGIN_CONDITION, COMBAT_FIREDAMAGE), -500, "a burn tick on a Ranger is not cut")
+eq(hit(ranger, enemy, -1000), -1000, "a player's hit on a Ranger is not cut")
+eq(hit(ranger, mk{id = 904, monster = true, master = enemy}, -1000), -1000, "a player's summon on a Ranger is not cut")
+eq(hit(mk{id = 8, voc = 7, player = true, level = 1007}, monster, -1000), -1000, "a Deadeye is not cut")
 -- a dodge still takes the whole hit
 math.random = function(a, b) if a then return realRandom(a, b) end return 0 end
 eq(hit(ninja, monster, -1000), 0, "a dodged hit")

@@ -88,7 +88,10 @@ ok(len(outs) < 2 or outs[0] == outs[1], 'survival_numbers.lua prints the same un
 g = json.loads(outs[0])['guardAt'] if outs else d['guardAt']
 gp = d['guard']['points']
 ok(abs(g['12']['757'] - M.lin(gp, 757)) < 1e-9 and g['11']['757'] == 0 and g['13']['757'] == 0,
-   'the guard: the Ninja only, by its points')
+   'the guard: the Ninja by its points, not the Thief or the Samurai')
+rp = d['guard'].get('byVocation', {}).get('3')
+ok(rp is not None and abs(g['3']['757'] - M.lin(rp, 757)) < 1e-9 and g['7']['757'] == 0 and g['15']['757'] == 0,
+   'O996: the Ranger by its own points, not the Deadeye or the Beastmaster')
 
 # ---- the check: today passes, the state before the guard fails on the Ninja only
 ok(M.check(res, bal) == [], 'the shipped config passes --check: %s' % M.check(res, bal))
@@ -104,6 +107,21 @@ for hl in bal['levels']:
     others = [c for c in M.ORDER if c != 'ninja']
     ok(all(abs(b['rows'][c]['damage'] - a['rows'][c]['damage']) < 1e-6 for c in others), 'hunt %d: no other class changes' % hl)
     ok(a['median']['sustain'] >= bal['sustainMin'], 'hunt %d: the median class out-heals the pack' % hl)
+
+# ---- O996: the Ranger guard; before it the Ranger out-heals the pack under 1 at 670 and 1000, after at least 1.05 at every
+# hunting level 200-1000 with a pack, and no other class's damage taken moves
+pre = M.table(overrides=M.LEGACY_RANGER)
+for hl in (670, 1000):
+    ok(pre[hl]['rows']['ranger']['sustain'] < 1.0, 'before O996: hunt %d, the Ranger heals %.2f x the pack' % (hl, pre[hl]['rows']['ranger']['sustain']))
+wide = M.table([200, 400, 500, 600, 670, 750, 850, 1000])
+for hl, t in sorted(wide.items()):
+    rs = t['rows']['ranger']['sustain']
+    ok(rs >= 1.05, 'O996: hunt %d, the Ranger heals %.2f x the pack' % (hl, rs))
+    ok(rs < t['median']['sustain'], 'O996: hunt %d, the Ranger stays under the median class (%.2f < %.2f)' % (hl, rs, t['median']['sustain']))
+for hl in bal['levels']:
+    b, a = pre[hl], res[hl]
+    others = [c for c in M.ORDER if c != 'ranger']
+    ok(all(abs(b['rows'][c]['damage'] - a['rows'][c]['damage']) < 1e-6 for c in others), 'O996 hunt %d: no other class changes' % hl)
 
 # ---- O983: the Mystic's pool is its health and mana with Ward of the Mind up (the bot that never cast it lived 1.6 s, not 11)
 ns = M.table([977], bal_override={'gap': 7, 'manaShield': []})[977]['rows']['mystic']

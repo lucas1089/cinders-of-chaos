@@ -307,7 +307,8 @@ def survive(d, bal, cls, level, build, pack, gear, varm, overrides=None):
     melee = max(0.0, pack['melee'] * (1 - red) - blocked)
     phys = (melee + pack['physical'] * (1 - red)) * (1 - absp) * (1 - dodge)
     elem = pack['element'] * (1 - abse)
-    guard = 0.0 if o.get('noGuard') else d['guardAt'][str(c['id'])][str(int(level))]
+    ng = o.get('noGuard')
+    guard = 0.0 if (ng is True or (ng and cls in ng)) else d['guardAt'][str(c['id'])][str(int(level))]
     dmg = (phys + elem) * tough * (1 - guard)
     pool = health + (mana if shield else 0.0)
     pot = potion(d, bal, 'health', health)
@@ -361,7 +362,9 @@ def check(res, bal):
 
 
 # the state before O367 (overrides of survive): no Ninja guard (chaos_constants.lua Chaos.classes.guard)
-LEGACY = {'noGuard': True}
+LEGACY = {'noGuard': {'ninja'}}
+# the state before O996: no Ranger guard (Chaos.classes.guard byVocation[3])
+LEGACY_RANGER = {'noGuard': {'ranger'}}
 
 
 def fmt_s(x):
@@ -424,6 +427,10 @@ def main(argv):
         print('# no mana shield up (O983)')
         report(table(levels, bal_override=dict(over, manaShield=[])), '--detail' in argv)
         print('\n# the model (the shield classes with Ward of the Mind up)')
+    if '--before-ranger' in argv:
+        print('# before O996 (no Ranger guard)')
+        report(table(levels, overrides=LEGACY_RANGER), '--detail' in argv)
+        print('\n# now')
     if '--legacy' in argv:
         print('# before O367')
         report(table(levels, overrides=LEGACY), '--detail' in argv)

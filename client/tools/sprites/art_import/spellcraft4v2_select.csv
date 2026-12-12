@@ -1,0 +1,501 @@
+pick,id,family,role,element,tag,kind,size,src,loop,frames,fps,heads,w,h,phases,serves,note
+use,ignis_mantilla,auras,aura,fire,fire,solar_flame,64,0a55a89f9ab3,1,24,12,1,3,3,24,nsf_ranger_wolf_eyes (now mv_aura_phoenix_plume_fire),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,cinder_ribbon_halo,auras,aura,fire,fire,hellfire_ember,64,3090f498e07d,1,24,12,1,3,3,24,nsf_warrior_banner (now mv_aura_berserk_fury_hellfire),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,cobalt_dynamo,auras,aura,energy,energy,blue_plasma,64,5fe60ca722a4,1,24,12,1,3,3,24,pool: auras and buffs,the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,hoarfrost_garland,auras,aura,ice,ice,glacier_frost,32,fe903800cf5c,1,24,12,1,3,3,24,pool: auras and buffs,
+use,kelpie_eddy,auras,aura,ice,ice,abyssal_tide,64,7ff0b426671e,1,24,12,1,3,3,24,pool: auras and buffs,the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,tesla_coil_aura,auras,aura,energy,any,storm_volt,64,75cf04a1b7cd,1,24,12,1,3,3,24,pool: auras and buffs,the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,thornweave_shroud,auras,aura,earth,earth,emerald_briar,64,ee5c85165b47,1,24,12,1,3,3,24,pool: auras and buffs,the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,umbral_eclipse_veil,auras,aura,death,death,void_eclipse,64,262bc38245cf,1,24,12,1,3,3,24,nsf_necromancer_soul_harvest (now m4_aura_void_touch),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,nebula_orrery,auras,aura,arcane,any,astral_nebula,64,dd27da26a62e,1,24,12,1,3,3,24,nsf_mystic_attunement (now m4_aura_mana_flow),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,runestone_orbit,auras,aura,arcane,arcane,arcane_cobalt,32,30e5804da8a9,1,24,12,1,3,3,24,pool: auras and buffs,
+use,seraph_plume_ring,auras,heal,holy,holy,holy_gilded,64,cda692d62b11,1,24,12,1,3,3,24,nsf_mystic_prism_heal (now mv_status_renew_holy),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,sanguine_chalice,auras,aura,death,death,blood_crimson,64,4b277708cc5b,1,24,12,1,3,3,24,nsf_necromancer_chill_mist (now mv_aura_abyssal_gaze_shadow),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,spectral_phylactery,auras,aura,death,any,necrotic_soul,64,8d029e81d402,1,24,12,1,3,3,24,nsf_thief_footsteps (now mv_aura_bone_ward_shadow),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,mycelial_crown,auras,aura,earth,any,spore_biolum,64,ac7fd7d3391f,1,24,12,1,3,3,24,pool: auras and buffs,the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,basalt_armor_ring,auras,aura,fire,fire,obsidian_magma,64,e79436db03f6,1,24,12,1,3,3,24,nsf_templar_kindled_ring (now mv_aura_juggernaut_magma),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,blade_carousel,auras,aura,physical,any,silver_steel,32,29a8f7f01868,1,24,12,1,3,3,24,nsf_thief_brushcircle (now mv_aura_juggernaut_steel),
+use,mirage_dunes,auras,aura,earth,earth,desert_sand,64,34979e4291ff,1,24,12,1,3,3,24,nsf_monk_flowing_mantra (now sc3_verdant_aureole),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,prism_crystal_ward,auras,aura,arcane,arcane,amethyst_crystal,64,f22f7a6dcecd,1,24,12,1,3,3,24,nsf_mystic_resonance (now mv_aura_arcane_orbit_lavender),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,opal_sanctum_veil,auras,aura,arcane,arcane,opal_prism,64,82f50e1ce520,1,24,12,1,3,3,24,nsf_mystic_haven (now mv_aura_prismatic_ribbons_lavender),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,crescent_tidemark,auras,aura,ice,ice,lunar_mist,32,5f22f6377dd0,1,24,12,1,3,3,24,nsf_ranger_calm_breath (now sc3_frost_skin),
+use,ember_ash_whirl,auras,aura,fire,any,ash_soot,64,11279bfe4acb,1,24,12,1,3,3,24,nsf_warrior_drums (now mv_aura_earthen_bulwark_magma),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,garnet_spindle_ward,auras,aura,death,death,ruby_garnet,32,8ed3e8d02ed8,1,24,12,1,3,3,24,nsf_monk_shade_circle (now mv_aura_abyssal_gaze_void),
+use,ribcage_bulwark,auras,aura,death,death,ivory_bone,32,1c138f74c2f1,1,24,12,1,3,3,24,nsf_necromancer_black_runes (now mv_aura_voidbound_helix_necrotic),
+use,pestilent_censer,auras,aura,earth,earth,plague_bile,64,c423c36bacf1,1,24,12,1,3,3,24,pool: auras and buffs,the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,frostburn_spiral,auras,aura,ice,ice,frostfire_cyan,64,10c37a9ad3d2,1,24,12,1,3,3,24,pool: auras and buffs,the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,forge_chain_mantle,auras,aura,fire,fire,hellfire_ember,32,febe69b37759,1,24,12,1,3,2,24,nsf_warrior_forge (now sc3_flame_skin),
+use,plasma_halo_triad,auras,aura,energy,energy,blue_plasma,32,7bf38fa17ddb,1,24,12,1,3,3,24,pool: auras and buffs,
+use,icicle_palisade,auras,aura,ice,ice,glacier_frost,64,6ace8feaa92a,1,24,12,1,3,3,24,pool: auras and buffs,the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,thunderbird_feathers,auras,aura,energy,energy,storm_volt,32,b0ce862ed070,1,24,12,1,3,2,24,pool: auras and buffs,
+use,bramble_cocoon,auras,aura,earth,earth,emerald_briar,64,06fccd2fcf1c,1,24,12,1,3,3,24,nsf_ranger_paw_prints (now mv_aura_sakura_drift_thorn),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,zodiac_constellation,auras,aura,arcane,arcane,astral_nebula,64,a19d672d7f61,1,24,12,1,3,3,24,pool: auras and buffs,the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,bat_swarm_cloak,auras,aura,death,death,blood_crimson,64,c8fb58350c2b,1,24,12,1,3,3,24,nsf_thief_cloak (now mv_aura_bone_ward_blood),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,willow_wisp_procession,auras,aura,death,any,necrotic_soul,64,ed8175e25bbd,1,24,12,1,3,3,24,nsf_thief_intent (now mv_status_shielded_void),the 32 px aura fills the body; the halved 64 px keeps the rings only
+use,pyre_compass,circles,warn,fire,fire,solar_flame,32,5a6585237afe,1,24,12,1,3,3,24,nsf_mystic_rune_fire (now m4_fb_burn_tick),"the mesh rule hits where fine rune lines cross (a false hit, seen at 4x): needs a named allow at import"
+use,brimstone_heptagram,circles,warn,fire,fire,hellfire_ember,64,5293a0ec629b,1,24,12,1,3,3,24,nsf_mystic_meteor_warn (now sc3_flame_crater),the 32 px cut has a mesh frame or fails; the halved 64 px is clean
+use,snowflake_astrolabe,circles,warn,ice,ice,glacier_frost,32,e97c52245161,1,24,12,1,3,3,24,pool: boss and spell warning circles,
+use,abyss_keyhole_seal,circles,warn,death,death,void_eclipse,32,153b89d9a11f,1,24,12,1,3,3,24,nsf_monk_meridian_mark (now m4_fb_weak_point),"the mesh rule hits where fine rune lines cross (a false hit, seen at 4x): needs a named allow at import"
+use,arterial_pact_ring,circles,warn,death,death,blood_crimson,32,6ac9481c8114,1,24,12,1,3,3,24,nsf_necromancer_grave_warn (now mv_circle_necropolis_shadow),"the mesh rule hits where fine rune lines cross (a false hit, seen at 4x): needs a named allow at import"
+use,bone_ossuary_seal,circles,warn,death,any,necrotic_soul,32,eadedd8292b4,1,24,12,1,3,3,24,nsf_necromancer_phylactery_mark (now mv_fx_death_mark_shadow),
+use,crimson_wax_seal,circles,warn,death,death,blood_moon,32,ddb6d965f210,1,24,12,1,3,3,24,nsf_thief_moonshadow (now mv_circle_void_rift_shadow),"the mesh rule hits where fine rune lines cross (a false hit, seen at 4x): needs a named allow at import"
+use,memento_jaw_seal,circles,warn,death,death,ivory_bone,64,bbb54da0d9ae,1,24,12,1,3,3,24,pool: boss and spell warning circles,the 32 px cut has a mesh frame or fails; the halved 64 px is clean
+use,paradox_ice_seal,circles,warn,ice,ice,frostfire_cyan,32,28adbdf533e1,1,24,12,1,3,3,24,pool: boss and spell warning circles,
+use,solar_sundial_ring,circles,warn,fire,fire,solar_flame,64,c7c930a05db7,1,24,12,1,4,4,24,pool: boss and spell warning circles,the 32 px cut has a mesh frame or fails; the halved 64 px is clean
+use,glacier_rune_lock,circles,warn,ice,ice,glacier_frost,32,182f90cd4e96,1,24,12,1,3,3,24,pool: boss and spell warning circles,"the mesh rule hits where fine rune lines cross (a false hit, seen at 4x): needs a named allow at import"
+use,whirlpool_chart,circles,warn,ice,ice,abyssal_tide,32,a3b026944af8,1,24,12,1,4,4,24,pool: boss and spell warning circles,
+use,sapling_grove_seal,circles,warn,earth,earth,emerald_briar,32,ebbd4542ed91,1,24,12,1,3,3,24,pool: boss and spell warning circles,
+use,event_horizon_gate,circles,warn,death,death,void_eclipse,32,6bd8c3c6397b,1,24,12,1,3,3,24,pool: boss and spell warning circles,
+use,pyre_flare_blast,tile_blasts,tile,fire,fire,solar_flame,32,475f02162bdf,0,14,14,1,3,3,12,pool: timeline tiles (chained copies),
+use,rime_crack_blast,tile_blasts,tile,ice,ice,glacier_frost,32,e1e620c330ce,0,14,14,1,2,2,15,pool: timeline tiles (chained copies),
+use,thunderclap_strike,tile_blasts,tile,energy,energy,storm_volt,32,139b18082894,0,12,16,1,4,4,10,nsf_thief_windpath (now sc3_thunder_cross),
+use,caustic_bubble_burst,tile_blasts,tile,earth,earth,venom_acid,32,c8e7608432c0,0,14,14,1,2,2,11,nsf_ranger_thorns (now sc3_thorn_bloom),
+use,miasma_burst,tile_blasts,tile,earth,earth,plague_bile,32,86dd18fb3825,0,16,12,1,3,2,14,pool: timeline tiles (chained copies),
+use,umbral_rupture,tile_blasts,tile,arcane,arcane,twilight_indigo,32,4c722c8f4a05,0,14,14,1,2,2,11,pool: timeline tiles (chained copies),
+use,arcane_shard_pop,tile_blasts,tile,arcane,arcane,arcane_cobalt,32,a63e68a1aace,0,14,14,1,2,2,13,nsf_thief_petals (now sc3_arcane_bloom),
+use,sanguine_spurt,tile_blasts,tile,death,death,blood_crimson,32,3228b084995a,0,14,14,1,2,2,12,nsf_necromancer_plague_pit (now sc3_blood_graze),
+use,thornbriar_snare,tile_blasts,tile,earth,earth,emerald_briar,32,8f183abae6d9,0,14,14,1,2,2,12,pool: timeline tiles (chained copies),
+use,stonefang_spike,tile_blasts,tile,physical,physical,copper_verdigris,32,e94e8a297e98,0,14,14,1,2,2,12,nsf_monk_vanish_kick (now sc3_spirit_flurry_se),
+use,tidal_geyser,tile_blasts,tile,ice,ice,abyssal_tide,32,5e13ecf4b3bb,0,14,14,1,3,3,11,pool: timeline tiles (chained copies),
+use,gale_twist,tile_blasts,tile,ice,ice,lunar_mist,32,5f4002c9ac02,0,16,14,1,2,2,13,nsf_necromancer_eternal_winter (now sc3_frost_graze),
+use,dune_spout,tile_blasts,tile,earth,earth,desert_sand,32,019c9f97b3a1,0,14,14,1,2,2,12,nsf_thief_serpent (now sc3_sandworm_breach),
+use,magma_belch,tile_blasts,tile,fire,fire,obsidian_magma,32,b23d25aac82b,0,14,14,1,2,2,13,nsf_mystic_magma (now mv_field_quicksand_magma),
+use,void_pinhole,tile_blasts,tile,death,death,void_eclipse,32,934bbb850dba,0,14,14,1,2,2,13,nsf_monk_void_rise (now sc3_void_crater),
+use,crystal_bloom,tile_blasts,tile,arcane,arcane,amethyst_crystal,32,7e593f0c89dd,0,14,14,1,2,2,12,pool: timeline tiles (chained copies),
+use,scald_vent,tile_blasts,tile,ice,ice,frostfire_cyan,32,2257ca9f5371,0,14,14,1,2,2,11,pool: timeline tiles (chained copies),
+use,plasma_cell_burst,tile_blasts,tile,energy,energy,blue_plasma,32,74e2fbf7bae1,0,14,16,1,2,2,13,nsf_mystic_kaleido (now m4_fb_shock_jolt),
+use,petal_burst,tile_blasts,tile,arcane,arcane,sakura_petal,32,a7160adec3bf,0,14,12,1,2,2,13,pool: timeline tiles (chained copies),
+use,quicksilver_splash,tile_blasts,tile,physical,any,mercury_chrome,32,3b3ad8cf7a8d,0,14,14,1,2,2,13,nsf_monk_mist_ring (now sc3_spirit_bloom),
+use,gravity_crush,tile_blasts,tile,arcane,arcane,twilight_indigo,32,3335c6507852,0,14,14,1,2,2,13,pool: timeline tiles (chained copies),
+use,quake_fissure,tile_blasts,tile,earth,earth,desert_sand,32,526db5117a97,0,14,14,1,2,2,12,nsf_warrior_quake (now m3_boulder_stomp),
+use,pyre_column,tile_blasts,tile,fire,fire,hellfire_ember,32,399887123de6,0,16,14,1,3,3,16,pool: timeline tiles (chained copies),
+use,glacier_spike,tile_blasts,tile,ice,ice,frostfire_cyan,32,d643093a6193,0,16,14,1,3,3,14,nsf_mystic_frost_lattice (now m4_fb_freeze_crack),
+use,sunbeam_pillar,tile_blasts,tile,holy,holy,holy_gilded,32,ff26116446ad,0,16,14,1,4,4,13,nsf_templar_dawn_pillar (now mv_impact_ultimate_holy_strike_radiant),
+use,skybolt_drop,tile_blasts,tile,energy,energy,storm_volt,32,4216df422264,0,14,16,1,5,5,11,nsf_mystic_reflection (now sc3_thunder_smite),
+use,aurora_veil_column,tile_blasts,tile,energy,energy,aurora_borealis,32,ddd8b14300c2,0,16,12,1,2,2,12,nsf_mystic_cage_bolt (now m4_fbb_hit_lightning),
+use,ossuary_spikes,tile_blasts,tile,death,death,ivory_bone,32,45b683a9bb26,0,14,14,1,2,2,12,nsf_necromancer_grave_hand (now sc3_grave_graze),
+use,naphtha_firebomb,tile_blasts,tile,fire,fire,hellfire_ember,32,5dde375fb165,0,14,14,1,2,2,12,nsf_mystic_wind_fire (now m3_blaze_shard_drop),
+use,vitriol_flask_burst,tile_blasts,tile,earth,earth,venom_acid,32,773eb6793ea3,0,14,14,1,2,2,13,pool: timeline tiles (chained copies),
+use,hoarfrost_bomb,tile_blasts,tile,ice,ice,glacier_frost,32,2a4a35a9459e,0,14,14,1,2,2,13,nsf_mystic_hail (now m3_polar_shard_drop),
+use,cinder_smoke_puff,tile_blasts,tile,death,death,ivory_bone,32,9d3e4c5bbdac,0,16,12,1,2,2,14,nsf_thief_smoke (now mv_fx_smoke_bomb_shadow),
+use,bile_cloud_puff,tile_blasts,tile,earth,earth,plague_bile,32,f5ddf1a571f8,0,16,12,1,3,3,14,nsf_monk_iron_light (now sc3_stone_rupture),
+use,dust_kick_puff,tile_blasts,tile,earth,earth,desert_sand,32,722f9923db01,0,14,12,1,2,2,13,pool: timeline tiles (chained copies),
+use,spore_pod_puff,tile_blasts,tile,earth,any,spore_biolum,32,6fbc3ecf919d,0,16,12,1,2,2,15,pool: timeline tiles (chained copies),
+use,ash_flurry,tile_blasts,tile,fire,fire,ash_soot,32,c6cda3560cac,0,16,12,1,2,2,14,nsf_monk_ash_petals (now sc3_flame_bloom),
+use,chain_blast_link,tile_blasts,tile,fire,fire,hellfire_ember,32,636cafda436d,0,14,14,1,3,3,13,nsf_mystic_blast_fire (now m3_ember_eddy),
+use,arc_node,tile_blasts,tile,energy,energy,blue_plasma,32,5a7c3ea3b7c7,0,14,16,1,2,2,13,nsf_ranger_blue_sparks (now mv_field_energy_thunder),
+use,rune_mine_pop,tile_blasts,tile,death,death,ruby_garnet,32,4d2c5642388f,0,14,14,1,2,2,12,nsf_necromancer_phylactery (now m3_lich_grip),
+use,meteorite_strike,tile_blasts,tile,fire,fire,obsidian_magma,32,6559ffbb0718,0,14,14,1,4,3,14,nsf_mystic_meteor (now m3_lavaflow_impact),
+use,ground_eruption,tile_blasts,tile,physical,physical,copper_verdigris,32,4d0301d86c8a,0,14,14,1,2,2,12,nsf_thief_caltrops (now m3_tungsten_tick),
+use,judgement_smite,tile_blasts,tile,holy,holy,holy_gilded,32,06d217cfefbb,0,14,14,1,4,4,11,nsf_ranger_sunflare (now m3_solar_meteor),
+use,hex_sigil_flare,tile_blasts,tile,death,death,blood_moon,32,1e69d4b4045d,0,14,12,1,2,2,13,nsf_monk_meridian_burst (now sc3_shadow_graze),
+use,blink_flash,tile_blasts,tile,arcane,arcane,astral_nebula,32,f881abfe273e,0,12,14,1,2,2,11,pool: timeline tiles (chained copies),
+use,mending_bloom,tile_blasts,heal,earth,earth,jade_spirit,32,091a715da13d,0,16,12,1,2,2,15,nsf_monk_mountain_breath (now m4_aura_stone_skin),
+use,aegis_ward_flash,tile_blasts,buff,arcane,arcane,rose_quartz,32,b318537729af,0,14,14,1,2,2,13,nsf_mystic_surge (now mv_aura_spirit_familiars_arcane),
+use,sunflare_eruption,bursts,area,fire,fire,solar_flame,32,1157ed22231a,0,18,14,1,3,3,16,pool: area spells,
+use,plasma_arc_pop,bursts,area,energy,energy,blue_plasma,32,3f10102de7e9,0,18,14,1,5,4,15,pool: area spells,
+use,glacial_shatter_cone,bursts,area,ice,ice,glacier_frost,32,ed462533ac1d,0,18,14,1,4,4,15,pool: area spells,
+use,fulminate_bolt_drop,bursts,area,energy,energy,storm_volt,32,adfc7f41599c,0,18,14,1,4,4,16,nsf_mystic_swirl (now m4_blast_lightning_strike),
+use,thorn_spire_erupt,bursts,area,earth,earth,emerald_briar,32,2cd5252da6ad,0,18,14,1,3,3,16,pool: area spells,
+use,petal_tornado_pop,bursts,area,arcane,arcane,sakura_petal,32,d2b271c48b71,0,18,14,1,4,4,18,pool: area spells,
+use,pulsar_flash_burst,bursts,area,arcane,arcane,astral_nebula,32,5f72428b815a,0,18,14,1,5,5,16,pool: area spells,
+use,consecrated_pillar,bursts,area,holy,holy,holy_gilded,32,9f63a01a4dd7,0,18,14,1,3,3,15,nsf_templar_aegis_slam (now sc3_radiant_impale_se),
+use,hemorrhage_geyser,bursts,area,death,death,blood_crimson,32,41ca4729a2bf,0,18,14,1,4,3,15,pool: area spells,
+use,caustic_flask_burst,bursts,area,earth,any,venom_acid,32,b5e0d5cc74b9,0,18,14,1,4,5,16,pool: area spells,
+use,flurry_sword_burst,bursts,area,physical,any,silver_steel,32,e2d8a4ceb2f7,0,18,14,1,5,5,17,nsf_ranger_mark_burst (now sc3_sand_crater),
+use,geode_cluster_erupt,bursts,area,arcane,arcane,amethyst_crystal,32,54020f4e4624,0,18,14,1,4,4,16,pool: area spells,
+use,moonbeam_column,bursts,area,ice,ice,lunar_mist,32,df2f3fffe8ce,0,18,14,1,3,3,16,pool: area spells,
+use,scarlet_crescent_pop,bursts,area,death,death,blood_moon,32,f4c27b97cb03,0,18,14,1,5,4,18,pool: area spells,
+use,amber_resin_splat,bursts,area,holy,holy,amber_honey,32,0d4431f9dfb2,0,18,14,1,4,4,17,nsf_templar_bastion_ring (now m4_blast_holy_smite),
+use,cinder_soot_bloom,bursts,area,fire,any,ash_soot,32,3cb4b0af4f32,0,18,14,1,4,4,17,nsf_templar_censer (now m4_blastb_ember_rain),
+use,garnet_spike_ring,bursts,area,death,death,ruby_garnet,32,a5fbfe59cff3,0,18,14,1,5,5,17,pool: area spells,
+use,bone_cage_snap,bursts,area,death,death,ivory_bone,32,d8caa5adfa03,0,18,14,1,3,3,15,pool: area spells,
+use,moth_dust_flash,bursts,area,arcane,arcane,twilight_indigo,32,6eae896aed62,0,18,14,1,5,5,17,pool: area spells,
+use,quicksilver_splatter,bursts,area,physical,any,mercury_chrome,32,1de3a443c3c3,0,18,14,1,3,3,16,nsf_thief_bow (now sc3_sand_graze),
+use,blight_boil_pop,bursts,area,earth,earth,plague_bile,32,6d3618c0879e,0,18,14,1,4,4,17,nsf_monk_mountain_stomp (now m3_shale_quake),
+use,rimefire_detonation,bursts,area,ice,ice,frostfire_cyan,32,0f30f33803e0,0,18,14,1,5,4,17,pool: area spells,
+use,phoenix_ash_rebirth,bursts,area,fire,fire,solar_flame,32,9feedb8a7fd9,0,18,14,1,3,3,17,nsf_monk_ash_lotus (now sc3_flame_rupture),
+use,railgun_pulse_ring,bursts,area,energy,energy,blue_plasma,32,40ef81214c0a,0,18,14,1,3,3,15,pool: area spells,
+use,frost_coffin_rise,bursts,area,ice,ice,glacier_frost,32,2ee56fd9937c,0,18,14,1,3,3,17,nsf_necromancer_frost_wraith (now sc3_frost_rupture),
+use,sky_static_flare,bursts,area,energy,energy,storm_volt,32,82e67e2fdb6d,0,18,14,1,5,5,14,pool: area spells,
+use,root_grasp_snare,bursts,area,earth,earth,emerald_briar,32,0af0a607a8da,0,18,14,1,4,3,17,pool: area spells,
+use,meteorite_punch,bursts,area,arcane,arcane,astral_nebula,32,0b63a619c286,0,18,14,1,4,4,17,pool: area spells,
+use,crimson_fang_clamp,bursts,area,death,death,blood_crimson,32,22a6b1ac7dc7,0,18,14,1,3,3,16,pool: area spells,
+use,solar_supernova,area_skills,area,fire,fire,solar_flame,32,811cb92aa2c5,0,28,14,1,7,7,25,pool: area spells,
+use,caldera_cataclysm,area_skills,area,fire,fire,hellfire_ember,32,893a3dc6c4fd,0,28,14,1,7,7,25,nsf_mystic_convergence (now m4_blast_lava_fountain),
+use,glacier_calving,area_skills,area,ice,ice,glacier_frost,32,231615fc988a,0,28,14,1,6,6,25,pool: area spells,
+use,elder_treant_canopy,area_skills,area,earth,earth,emerald_briar,32,45b6453d7f83,0,28,14,1,7,7,26,pool: area spells,
+use,sakura_storm_garden,area_skills,area,arcane,arcane,sakura_petal,32,4c3c5a8d0f78,0,28,14,1,7,7,25,pool: area spells,
+use,black_hole_eclipse,area_skills,area,death,death,void_eclipse,32,a3aebd8c96cd,0,28,14,1,6,6,24,pool: area spells,
+use,meteor_shower_field,area_skills,area,arcane,arcane,astral_nebula,32,cf52a7a64bc5,0,28,14,1,8,8,26,pool: area spells,
+use,crimson_blood_tide,area_skills,area,death,death,blood_crimson,64,4f061cf8c7c4,0,28,14,1,5,5,23,pool: area spells,the 32 px cut has a mesh frame or fails; the halved 64 px is clean
+use,blade_storm_circle,area_skills,area,physical,any,silver_steel,32,c49c7303a5ae,0,28,14,1,6,6,26,nsf_necromancer_marrow_quake (now m3_bedrock_geode_field),
+use,crystal_vault_spires,area_skills,area,arcane,arcane,amethyst_crystal,32,90ce5b9a1f72,0,28,14,1,5,6,28,pool: area spells,
+use,jade_dragon_coil,area_skills,area,earth,earth,jade_spirit,32,e7db6eab4922,0,28,14,1,5,5,22,pool: area spells,
+use,bone_monolith_circle,area_skills,area,death,death,ivory_bone,32,397c21fc08d5,0,28,14,1,5,5,26,pool: area spells,
+use,mercury_pool_spikes,area_skills,area,physical,any,mercury_chrome,32,1cfa99e98b7e,0,28,14,1,5,6,25,nsf_ranger_howl_wave (now sc3_gale_crater),
+use,frostfire_cataclysm,area_skills,area,ice,ice,frostfire_cyan,32,84c10ff22257,0,28,14,1,7,7,26,pool: area spells,
+use,world_seed_bloom,area_skills,area,earth,any,emerald_briar,32,22f0b7cc837c,0,28,14,1,5,5,25,pool: area spells,
+use,void_rift_shatter,area_skills,area,death,death,void_eclipse,32,72a98a6c7af3,0,28,14,1,6,6,25,pool: area spells,
+use,seraph_judgment_choir,area_skills,area,holy,holy,holy_gilded,32,67c38dca1ad1,0,28,14,1,7,7,26,pool: area spells,
+use,blazing_comet_orb,projectiles,missile,fire,fire,solar_flame,32,242332122bda,1,8,12,8,1,1,8,nsf_mystic_conv_fire (now sc3_flame_comet),
+use,ion_plasma_dart,projectiles,missile,energy,energy,blue_plasma,32,826b66abb191,1,8,12,8,1,1,8,pool: missiles,
+use,glacial_javelin,projectiles,missile,ice,ice,glacier_frost,32,89dddf08857f,1,8,12,8,1,1,8,nsf_mystic_conv_ice (now sc3_frost_comet),
+use,arc_rail_spear,projectiles,missile,energy,any,storm_volt,32,b69c6c488857,1,8,12,8,1,1,8,nsf_mystic_conv_energy (now sc3_thunder_hawk),
+use,void_crescent_edge,projectiles,missile,death,death,void_eclipse,32,aecb87db875c,1,8,12,8,1,1,8,pool: missiles,
+use,shooting_star_needle,projectiles,missile,arcane,any,astral_nebula,32,bf647db23e36,1,8,12,8,1,1,8,pool: missiles,
+use,seraph_lance_dart,projectiles,missile,holy,holy,holy_gilded,32,3fdebc9464d8,1,8,12,8,1,1,8,nsf_ranger_sunray (now sc3_radiant_comet),
+use,crimson_blood_leech,projectiles,missile,death,death,blood_crimson,32,90b8e0bf1014,1,8,12,8,1,1,8,pool: missiles,
+use,spectral_reaper_head,projectiles,missile,death,any,necrotic_soul,32,2139df176941,1,8,12,8,1,1,8,pool: missiles,
+use,acid_glob_slug,projectiles,missile,earth,earth,venom_acid,32,c601c6bed885,1,8,12,8,1,1,8,nsf_ranger_spirit_hawk (now sc3_venom_arrow),
+use,molten_boulder_shot,projectiles,missile,fire,fire,obsidian_magma,32,7dd23d57915e,1,8,12,8,1,1,8,nsf_mystic_meteor_shot (now sc3_flame_lob),
+use,winged_greatblade,projectiles,missile,physical,any,silver_steel,32,0ddc1f8b856d,1,8,12,8,1,1,8,nsf_necromancer_bone_throw (now sc3_sand_lob),
+use,amethyst_shard_bolt,projectiles,missile,arcane,arcane,amethyst_crystal,32,313f21f47692,1,8,12,8,1,1,8,pool: missiles,
+use,silver_moon_chakram,projectiles,missile,ice,ice,lunar_mist,32,653f1aa0a75a,1,8,12,8,1,1,8,pool: missiles,
+use,scarlet_dagger_bolt,projectiles,missile,death,death,blood_moon,32,4ece045a48a1,1,8,12,8,1,1,8,pool: missiles,
+use,jade_serpent_arrow,projectiles,missile,earth,earth,jade_spirit,32,fb5fbcaa02d7,1,8,12,8,1,1,8,nsf_thief_dart (now sc3_verdant_arrow),
+use,garnet_spike_bolt,projectiles,missile,death,death,ruby_garnet,32,eed18346c823,1,8,12,8,1,1,8,pool: missiles,
+use,quartz_ribbon_dart,projectiles,missile,arcane,arcane,rose_quartz,32,bfd24aadd488,1,8,12,8,1,1,8,pool: missiles,
+use,bone_javelin_dart,projectiles,missile,death,death,ivory_bone,32,3229716f34ff,1,8,12,8,1,1,8,pool: missiles,
+use,aurora_comet_feather,projectiles,missile,energy,energy,aurora_borealis,32,4ceaf085857a,1,8,12,8,1,1,8,nsf_ranger_shock_bolt (now sc3_thunder_arrow),
+use,frostfire_helix_bolt,projectiles,missile,ice,ice,frostfire_cyan,32,dea4f8f9f5bd,1,8,12,8,1,1,8,nsf_necromancer_wraith_shot (now sc3_frost_arrow),
+use,tesla_tri_orb,projectiles,missile,energy,energy,blue_plasma,32,3a7c058f971f,1,8,12,8,1,1,8,nsf_mystic_static_orb (now sc3_thunder_drill),
+use,snow_crystal_shuriken,projectiles,missile,ice,ice,glacier_frost,32,456923134819,1,8,12,8,1,1,8,pool: missiles,
+use,ball_lightning_core,projectiles,missile,energy,energy,storm_volt,32,edaf45d32431,1,8,12,8,1,1,8,nsf_mystic_glass_needle (now sc3_crystal_drill),
+use,vine_whip_tendril,projectiles,missile,earth,earth,emerald_briar,32,7e7efaeb409c,1,8,12,8,1,1,8,pool: missiles,
+use,gravity_lens_orb,projectiles,missile,death,death,void_eclipse,32,718da28c8f8a,1,8,12,8,1,1,8,pool: missiles,
+use,planetoid_comet,projectiles,missile,arcane,arcane,astral_nebula,32,88556cce4eb8,1,8,12,8,1,1,8,pool: missiles,
+use,solar_flare_crack,impacts,hit,fire,fire,solar_flame,32,95c6aff49f55,0,14,16,1,4,4,12,pool: hits,
+use,cinder_anvil_slam,impacts,hit,fire,fire,hellfire_ember,32,6f5d2240d79e,0,14,16,1,3,3,13,nsf_monk_ember_palm (now mv_impact_heavy_smash_fire),
+use,arc_capacitor_snap,impacts,hit,energy,energy,blue_plasma,32,4fb93ac5c028,0,14,16,1,3,4,12,nsf_monk_link_energy (now sc3_thunder_graze),
+use,glacial_spike_crunch,impacts,hit,ice,ice,glacier_frost,32,1022331c3ce3,0,14,16,1,3,3,13,nsf_mystic_wind_ice (now mv_impact_petal_fan_wind),
+use,kelp_splash_burst,impacts,hit,ice,ice,abyssal_tide,32,a8a2b88a9d3f,0,14,16,1,3,3,11,pool: hits,
+use,thunder_spark_cross,impacts,hit,energy,energy,storm_volt,32,b21e93c3c472,0,14,16,1,4,4,11,pool: hits,
+use,leaf_petal_scatter,impacts,hit,earth,earth,emerald_briar,32,bcfb499f565e,0,14,16,1,3,3,13,nsf_mystic_wind_earth (now mv_impact_heavy_smash_earth),
+use,eclipse_mirror_crack,impacts,hit,death,death,void_eclipse,32,33d1759f7759,0,14,16,1,3,3,13,nsf_thief_hundred (now mv_impact_death_strike_shadow),
+use,stardust_chime_hit,impacts,hit,arcane,arcane,astral_nebula,32,0159d98bcfa1,0,14,16,1,3,3,13,pool: hits,
+use,runic_shatter_hit,impacts,hit,arcane,arcane,arcane_cobalt,32,9e04949015e2,0,14,16,1,3,3,13,pool: hits,
+use,halo_bell_clang,impacts,hit,holy,holy,holy_gilded,32,464ef3db4425,0,14,16,1,3,3,13,nsf_ranger_light_shards (now mv_impact_holy_strike_radiant),
+use,arterial_splatter,impacts,hit,death,death,blood_crimson,32,82369924c1f3,0,14,16,1,3,3,12,nsf_monk_shadow_jab (now mv_impact_shadow_burst_necrotic),
+use,wisp_skull_splat,impacts,hit,death,any,necrotic_soul,32,4f0d04a7ce82,0,14,16,1,4,3,13,pool: hits,
+use,vitriol_splash_hit,impacts,hit,earth,earth,venom_acid,32,74b2467e070a,0,14,16,1,3,3,12,nsf_warrior_dressing (now mv_status_shielded_nature),
+use,spore_pop_cloud,impacts,hit,earth,any,spore_biolum,32,7f4099b5e224,0,14,16,1,3,3,14,nsf_ranger_spinning_leaves (now sc3_verdant_skin),
+use,molten_rock_crunch,impacts,hit,fire,fire,obsidian_magma,32,6be0728f6933,0,14,16,1,3,3,13,pool: hits,
+use,parry_steel_clash,impacts,hit,physical,physical,silver_steel,32,cbe043b08b49,0,14,16,1,3,3,12,nsf_monk_vanish_smoke (now sc3_gale_graze),
+use,sand_puff_impact,impacts,hit,earth,earth,desert_sand,32,73a9b8b3a530,0,14,16,1,3,3,12,nsf_monk_iron_gate (now sc3_stone_impale_se),
+use,crystal_gem_shatter,impacts,hit,arcane,arcane,amethyst_crystal,32,3b5462b712d5,0,14,16,1,3,4,13,pool: hits,
+use,moon_ripple_hit,impacts,hit,ice,ice,lunar_mist,64,503a68957b1a,0,14,16,1,3,3,13,pool: hits,the 32 px cut has a mesh frame or fails; the halved 64 px is clean
+use,scarlet_slash_pop,impacts,hit,death,death,blood_moon,32,e2b31a07a067,0,14,16,1,3,3,12,pool: hits,
+use,honey_amber_crust,impacts,hit,holy,holy,amber_honey,32,f14199fce5d8,0,14,16,1,3,3,13,nsf_templar_gleam (now sc3_radiant_rupture),
+use,soot_cinder_puff,impacts,hit,fire,any,ash_soot,32,18f67cabd805,0,14,16,1,3,3,13,pool: hits,
+use,ruby_thorn_break,impacts,hit,death,death,ruby_garnet,32,4fc2d6687126,0,14,16,1,3,3,13,pool: hits,
+use,plague_vial_break,impacts,hit,earth,earth,plague_bile,32,e0d10040d995,0,14,16,1,3,3,13,nsf_thief_drip (now mv_impact_rend_poison),
+use,aurora_arc_flash,impacts,hit,energy,energy,aurora_borealis,32,42625354f238,0,14,16,1,3,3,10,nsf_mystic_blast_energy (now mv_impact_critical_hit_storm),
+use,frostfire_twin_hit,impacts,hit,ice,ice,frostfire_cyan,32,c060e76ed532,0,14,16,1,3,2,13,nsf_mystic_rune_ice (now mv_impact_ice_strike_crystal),
+use,sun_emblem_stamp,impacts,hit,fire,fire,solar_flame,32,3244546de520,0,14,16,1,3,3,11,pool: hits,
+use,hell_chain_snap,impacts,hit,fire,fire,hellfire_ember,32,c411a5ff5c20,0,14,16,1,3,3,13,nsf_monk_link_fire (now sc3_flame_graze),
+use,plasma_ring_pinch,impacts,hit,energy,energy,blue_plasma,32,9ac5a5061479,0,14,16,1,3,3,12,pool: hits,
+use,icicle_crown_break,impacts,hit,ice,ice,glacier_frost,32,721b80410cc6,0,14,16,1,3,3,10,pool: hits,
+use,lightning_cross_x,impacts,hit,energy,energy,storm_volt,32,9d434a1a1eb0,0,14,16,1,3,3,12,nsf_mystic_rune_energy (now mv_impact_energy_strike_thunder),
+use,void_claw_rip,impacts,hit,death,death,void_eclipse,32,fba05481af1a,0,14,16,1,3,3,13,nsf_monk_void_implode (now mv_impact_void_implosion_abyss),
+use,comet_tail_whip,impacts,hit,arcane,arcane,astral_nebula,32,3d7c394463fe,0,14,16,1,3,3,13,pool: hits,
+use,solar_phoenix_cone,waves_cones,cone,fire,fire,solar_flame,32,3b1185f298c4,0,16,14,8,5,4,13,pool: cones (8 headings),
+use,furnace_bellows_jet,waves_cones,cone,fire,fire,hellfire_ember,32,ab75b7d34844,0,16,14,8,3,3,14,pool: cones (8 headings),
+use,ion_cascade_fan,waves_cones,cone,energy,energy,blue_plasma,32,a57871928e56,0,16,14,8,4,4,12,pool: cones (8 headings),
+use,blizzard_fang_cone,waves_cones,cone,ice,ice,glacier_frost,32,51a52aef0cbc,0,16,14,8,3,3,14,pool: cones (8 headings),
+use,tsunami_crest_wave,waves_cones,beam,ice,ice,abyssal_tide,32,11c6e251b353,0,16,14,8,5,4,12,pool: line waves (8 headings),
+use,forked_storm_cone,waves_cones,cone,energy,energy,storm_volt,32,27aadbe0385d,0,16,14,8,5,4,12,nsf_mystic_static_arc (now m3_galvanic_chain_lash),
+use,abyss_ribbon_wave,waves_cones,beam,death,death,void_eclipse,32,e1d0f2eaf495,0,16,14,8,4,4,13,nsf_necromancer_legion_steps (now m3_shadow_column_march),
+use,comet_shower_cone,waves_cones,cone,arcane,arcane,astral_nebula,32,9ad05c64f031,0,16,14,8,3,3,15,pool: cones (8 headings),
+use,chorus_light_cone,waves_cones,cone,holy,holy,holy_gilded,32,91c7972a6361,0,16,14,8,3,3,12,nsf_thief_moonarc (now m3_celestial_exhalation),
+use,crimson_claw_wave,waves_cones,beam,death,death,blood_crimson,32,ed19fd167660,0,16,14,8,4,3,12,nsf_necromancer_soul_lance (now m3_ghoul_rolling_cloud),
+use,banshee_wail_cone,waves_cones,cone,death,any,necrotic_soul,32,3dfcc0182bc8,0,16,14,8,3,3,12,pool: cones (8 headings),
+use,vitriol_spray_cone,waves_cones,cone,earth,earth,venom_acid,32,8bdbab340965,0,16,14,8,3,4,13,nsf_monk_chi_wave (now m3_miasma_swarm),
+use,halberd_shockwave,waves_cones,beam,physical,physical,silver_steel,32,de00a8acad35,0,16,14,8,4,3,11,nsf_monk_dragon_kick (now m3_cyclone_arc_line),
+use,crescent_tide_sweep,waves_cones,beam,ice,ice,lunar_mist,32,fe40cbe016c8,0,16,14,8,4,3,13,pool: line waves (8 headings),
+use,scarlet_scythe_wave,waves_cones,beam,death,death,blood_moon,32,b73969bef06c,0,16,14,8,4,3,11,pool: line waves (8 headings),
+use,ash_ember_billow,waves_cones,cone,fire,any,ash_soot,32,c02b44bc7fd5,0,16,14,8,3,4,14,nsf_templar_inquest_flame (now m3_cinder_gout),
+use,jade_serpent_wave,waves_cones,beam,earth,earth,jade_spirit,32,2761d913f7f7,0,16,14,8,4,3,13,pool: line waves (8 headings),
+use,frostfire_helix_jet,waves_cones,cone,ice,ice,frostfire_cyan,32,e9b0fd9b3dbe,0,16,14,8,2,4,14,pool: cones (8 headings),
+use,sun_chariot_rush,waves_cones,beam,fire,fire,solar_flame,32,adf63f8b8601,0,16,14,8,3,4,12,pool: line waves (8 headings),
+use,glacial_wall_slide,waves_cones,beam,ice,ice,glacier_frost,32,4f0927acd718,0,16,14,8,4,4,14,pool: line waves (8 headings),
+use,whirlpool_jet_spray,waves_cones,cone,ice,ice,abyssal_tide,32,b88a42a3dc37,0,16,14,8,2,4,13,pool: cones (8 headings),
+use,storm_wing_gust,waves_cones,beam,energy,energy,storm_volt,32,5f20cc76d4fa,0,16,14,8,3,3,12,pool: line waves (8 headings),
+use,vine_lashing_wave,waves_cones,beam,earth,earth,emerald_briar,32,87777b96034e,0,16,14,8,4,3,14,pool: line waves (8 headings),
+use,void_singularity_cone,waves_cones,cone,death,death,void_eclipse,32,8d9223310913,0,16,14,8,3,3,15,pool: cones (8 headings),
+use,star_rain_sweep,waves_cones,beam,arcane,arcane,astral_nebula,32,38e7a045961b,0,16,14,8,5,4,11,pool: line waves (8 headings),
+use,reaper_chill_wave,waves_cones,beam,death,any,necrotic_soul,64,d1a25b9f69f8,0,16,14,8,4,3,12,pool: line waves (8 headings),the 32 px cut has a mesh frame or fails; the halved 64 px is clean
+use,branded_cinder,status,debuff,fire,fire,solar_flame,32,7523e6ea4ac4,1,16,12,1,1,1,16,nsf_warrior_roar (now m4_st_burning),
+use,ice_crown_bound,status,debuff,ice,ice,glacier_frost,32,90b80b4735c1,1,16,12,1,1,1,16,pool: status marks (game_statusfx),
+use,static_magnetized,status,debuff,energy,energy,storm_volt,32,31c7aa6f0f90,1,16,12,1,1,1,16,pool: status marks (game_statusfx),
+use,ivy_snared,status,debuff,earth,earth,emerald_briar,32,7450b921c932,1,16,12,1,1,1,16,pool: status marks (game_statusfx),
+use,void_blindfolded,status,debuff,death,death,void_eclipse,32,6229d4a4a30b,1,16,12,1,1,1,16,nsf_warrior_howl (now sc3_blood_siphon),
+use,star_marked,status,buff,arcane,any,astral_nebula,32,4847b4acb882,1,16,12,1,1,1,16,pool: buffs,
+use,mana_silenced,status,debuff,arcane,arcane,arcane_cobalt,32,6e26176034d7,1,16,12,1,2,1,16,nsf_mystic_fog (now sc3_star_siphon),
+use,bleed_exsanguinate,status,debuff,death,death,blood_crimson,32,324d4afda303,1,16,12,1,2,2,16,nsf_thief_bind (now sc3_grave_siphon),
+use,corroding_drip,status,debuff,earth,earth,venom_acid,32,f8dc21eb7090,1,16,12,1,2,2,16,nsf_ranger_scent_trail (now sc3_venom_siphon),
+use,sword_taunted,status,debuff,physical,any,silver_steel,32,7446f3db6a8a,1,16,12,1,1,1,16,nsf_warrior_sunder (now m4_st_marked),
+use,crystal_encased,status,debuff,arcane,arcane,amethyst_crystal,32,599a3644144a,1,16,12,1,1,1,16,nsf_monk_pressure_lock (now mv_status_marked_arcane),
+use,lunar_slumber,status,debuff,ice,ice,lunar_mist,32,1f07a00e2416,1,16,12,1,1,3,16,pool: status marks (game_statusfx),
+use,blood_frenzy,status,buff,death,death,blood_moon,32,a5555ac0432c,1,16,12,1,1,1,16,nsf_monk_hollow_orbit (now mv_aura_blood_moon_void),
+use,jade_warded,status,buff,earth,earth,jade_spirit,32,f36613b8632f,1,16,12,1,1,1,16,pool: buffs,
+use,garnet_spined,status,buff,death,death,ruby_garnet,32,582490048c3b,1,16,12,1,1,1,16,nsf_necromancer_dark_pact (now m4_aura_shadow_veil),
+use,rose_infatuated,status,debuff,arcane,arcane,rose_quartz,32,5980382cab72,1,16,12,1,1,2,16,nsf_mystic_unravel (now sc3_arcane_siphon),
+use,doomed_skull_watch,status,debuff,death,death,ivory_bone,32,2bf9a108abf7,1,16,12,1,1,1,16,nsf_necromancer_frail_skull (now sc3_void_siphon),
+use,twilight_feared,status,debuff,arcane,arcane,twilight_indigo,32,f373ddbb7b52,1,16,12,1,1,1,16,pool: status marks (game_statusfx),
+use,plague_miasma,status,debuff,earth,earth,plague_bile,32,22250ae2b1a7,1,16,12,1,1,1,16,pool: status marks (game_statusfx),
+use,aurora_hasted,status,buff,energy,energy,aurora_borealis,32,5dd2f1c8e6ea,1,16,12,1,1,1,16,nsf_mystic_overflow (now sc3_thunder_skin),
+use,frostfire_volatile,status,debuff,ice,ice,frostfire_cyan,32,270a60c56232,1,16,12,1,1,1,16,pool: status marks (game_statusfx),
+use,sun_beacon_target,status,buff,fire,fire,solar_flame,32,26c538e473eb,1,16,12,1,3,3,16,nsf_monk_inner_fire (now mv_aura_voidbound_helix_hellfire),
+use,shield_hex_dome,status,buff,energy,energy,blue_plasma,32,dd4fa5cc8ce8,1,16,12,1,1,1,16,pool: buffs,
+use,frost_breath_chill,status,debuff,ice,ice,glacier_frost,32,dc57d4447c91,1,16,12,1,1,1,16,nsf_mystic_brittle (now m4_st_frozen),
+use,shocked_spasms,status,debuff,energy,energy,storm_volt,32,ec8985c384ce,1,16,12,1,1,1,16,pool: status marks (game_statusfx),
+use,thorn_crown_vex,status,debuff,earth,earth,emerald_briar,32,92e4e6b1d5e6,1,16,12,1,1,1,16,pool: status marks (game_statusfx),
+use,angel_halo_revive,status,buff,holy,holy,holy_gilded,32,ea1c5b1ac915,1,16,12,1,1,1,16,nsf_mystic_muse (now mv_status_guard_stance_holy),
+use,bat_cursed_mark,status,debuff,death,death,blood_crimson,32,472d93b962d6,1,16,12,1,2,2,16,nsf_necromancer_enfeeble (now sc3_shadow_siphon),
+use,sunblade_cleave,melee,melee,fire,fire,solar_flame,32,7950507cc76b,0,12,16,8,3,3,7,pool: melee hits (8 headings),
+use,cinder_hammer_slam,melee,melee,fire,fire,hellfire_ember,32,c035b4c10418,0,12,16,8,3,3,11,nsf_mystic_ember_hit (now mv_impact_flame_strike_hellfire),
+use,plasma_katana_draw,melee,melee,energy,energy,blue_plasma,32,38dd0f9604f2,0,12,16,8,3,1,10,nsf_mystic_wind_energy (now sc3_thunder_crater),
+use,glacier_axe_chop,melee,melee,ice,ice,glacier_frost,32,c250806acdbd,0,12,16,8,3,3,7,pool: melee hits (8 headings),
+use,harpoon_pike_lunge,melee,melee,ice,ice,abyssal_tide,32,68390be0aeee,0,12,16,8,2,2,10,pool: melee hits (8 headings),
+use,volt_rapier_flurry,melee,melee,energy,energy,storm_volt,32,854b4103dc3f,0,12,16,8,1,3,8,pool: melee hits (8 headings),
+use,petal_iaijutsu_cut,melee,melee,arcane,arcane,sakura_petal,32,132a927a63cb,0,12,16,8,3,1,11,pool: melee hits (8 headings),
+use,eclipse_scythe_hook,melee,melee,death,death,void_eclipse,32,bb6d0487b674,0,12,16,8,3,3,8,pool: melee hits (8 headings),
+use,star_mace_crush,melee,melee,arcane,arcane,astral_nebula,32,1a6707483059,0,12,16,8,3,3,11,pool: melee hits (8 headings),
+use,arcane_halberd_arc,melee,melee,arcane,arcane,arcane_cobalt,32,f4f39d1df2bf,0,12,16,8,3,3,8,pool: melee hits (8 headings),
+use,seraph_lance_thrust,melee,melee,holy,holy,holy_gilded,32,ba8abb2783c2,0,12,16,8,1,3,11,nsf_templar_purge_brand (now sc3_radiant_graze),
+use,crimson_claw_cross,melee,melee,death,death,blood_crimson,32,0c826f3242e6,0,12,16,8,3,1,7,nsf_necromancer_soul_tether (now mv_impact_blood_splatter_void),
+use,spectral_reap_swing,melee,melee,death,any,necrotic_soul,32,2ff46840a004,0,12,16,8,3,2,10,pool: melee hits (8 headings),
+use,spore_knuckle_punch,melee,melee,earth,any,spore_biolum,32,c373bd79f273,0,12,16,8,2,3,11,pool: melee hits (8 headings),
+use,obsidian_maul_drop,melee,melee,fire,any,obsidian_magma,32,5b2e24e4d5ba,0,12,16,8,3,3,11,pool: melee hits (8 headings),
+use,clock_saw_uppercut,melee,melee,physical,physical,clockwork_brass,32,f9957011e4aa,0,12,16,8,3,3,10,nsf_monk_seven_points (now sc3_steel_rupture),
+use,steel_bastard_sweep,melee,melee,physical,physical,silver_steel,32,bb0d685b30a1,0,12,16,8,3,3,7,nsf_necromancer_bone_splinters (now sc3_steel_graze),
+use,khopesh_sand_cut,melee,melee,earth,any,desert_sand,32,305ae43a4eed,0,12,16,8,1,3,9,nsf_monk_link_earth (now mv_impact_tornado_earth),
+use,crystal_twin_fang,melee,melee,arcane,arcane,amethyst_crystal,32,57362895e776,0,12,16,8,1,1,8,pool: melee hits (8 headings),
+use,crescent_glaive_arc,melee,melee,ice,ice,lunar_mist,32,cf32a1d367ba,0,12,16,8,3,3,9,nsf_monk_link_ice (now sc3_tide_graze),
+use,scarlet_sabre_whirl,melee,melee,death,death,blood_moon,32,6b6040132f75,0,12,16,8,3,3,9,pool: melee hits (8 headings),
+use,amber_gauntlet_blow,melee,melee,holy,holy,amber_honey,32,db8c753e1c22,0,12,16,8,2,2,10,nsf_ranger_dawn_glint (now sc3_radiant_crater),
+use,garnet_stiletto_x,melee,melee,death,death,ruby_garnet,32,4b5ac5220e5a,0,12,16,8,2,1,6,pool: melee hits (8 headings),
+use,twilight_tonfa_hit,melee,melee,arcane,arcane,twilight_indigo,32,ea9dc5f5948a,0,12,16,8,2,2,9,pool: melee hits (8 headings),
+use,plague_sickle_rip,melee,melee,earth,earth,plague_bile,32,a7e8e5d10ad0,0,12,16,8,1,2,11,nsf_ranger_green_feathers (now mv_impact_blunt_hit_earth),
+use,aurora_bowblade_arc,melee,melee,energy,energy,aurora_borealis,32,5354c632696f,0,12,16,8,3,3,8,nsf_mystic_needle_hit (now sc3_thunder_rupture),
+use,frostfire_cross_cut,melee,melee,ice,ice,frostfire_cyan,32,910750f1afb0,0,12,16,8,1,1,8,nsf_mystic_blast_ice (now sc3_frost_crater),
+use,solar_pike_impale,melee,melee,fire,fire,solar_flame,32,bda599a97f1c,0,12,16,8,1,4,8,pool: melee hits (8 headings),
+use,icicle_karambit_rip,melee,melee,ice,ice,glacier_frost,32,4622c28cf8f0,0,12,16,8,1,1,8,pool: melee hits (8 headings),
+use,thunder_knuckle_pop,melee,melee,energy,any,storm_volt,32,45c6f6178769,0,12,16,8,2,3,7,pool: melee hits (8 headings),
+use,vine_sickle_hook,melee,melee,earth,earth,emerald_briar,32,b939a170becd,0,12,16,8,3,1,10,pool: melee hits (8 headings),
+use,void_katana_cleave,melee,melee,death,death,void_eclipse,32,3872f053e8e3,0,12,16,8,2,1,9,pool: melee hits (8 headings),
+use,meteor_flail_swing,melee,melee,arcane,arcane,astral_nebula,32,efadc1635b4f,0,12,16,8,2,3,11,pool: melee hits (8 headings),
+use,vampiric_fang_bite,melee,melee,death,death,blood_crimson,32,9618e492e7a9,0,12,16,8,2,3,10,pool: melee hits (8 headings),
+reject,blossom_parade,auras,aura,arcane,any,sakura_petal,32,f58b36429e99,1,24,12,1,,,,,"faint, thin or tiny at 1x"
+reject,alembic_vapors,auras,aura,earth,earth,venom_acid,64,442069529c60,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,chronograph_rings,auras,aura,physical,physical,clockwork_brass,64,c7add80feab9,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,crimson_lanterns,auras,aura,death,death,blood_moon,32,b287bdd8e7c3,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,amber_wax_shields,auras,aura,holy,holy,amber_honey,32,88798a29edf3,1,24,12,1,,,,,"faint, thin or tiny at 1x"
+reject,jade_bell_chime,auras,aura,earth,earth,jade_spirit,32,e3b863eac748,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,quartz_lotus_bloom,auras,aura,arcane,arcane,rose_quartz,32,f3b8910c120e,1,24,12,1,,,,,a filled disc or cloud over the whole body or area
+reject,verdigris_gear_halo,auras,aura,physical,any,copper_verdigris,-,0060a2dd5662,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,twilight_moths,auras,aura,arcane,arcane,twilight_indigo,32,f18036e5aef9,1,24,12,1,,,,,"faint, thin or tiny at 1x"
+reject,quicksilver_beads,auras,aura,physical,any,mercury_chrome,64,bc4077fbb5ac,1,24,12,1,,,,,"faint, thin or tiny at 1x"
+reject,borealis_curtain,auras,aura,energy,energy,aurora_borealis,-,2cb24d688504,1,24,12,1,,,,,a filled disc or cloud over the whole body or area
+reject,sunburst_pendulums,auras,aura,fire,fire,solar_flame,32,cb481d17b0a0,1,24,12,1,,,,,thin straight lines or a lattice: reads as a diagram
+reject,coral_pearl_orbit,auras,aura,ice,ice,abyssal_tide,64,f7bf6b22583a,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,paper_talisman_ring,auras,aura,arcane,any,sakura_petal,32,784b8d3d969a,1,24,12,1,,,,,"faint, thin or tiny at 1x"
+reject,graviton_monoliths,auras,aura,death,death,void_eclipse,64,107a0fc9d39b,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,spellbook_orbit,auras,aura,arcane,arcane,arcane_cobalt,32,19da3883ac28,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,cathedral_bells,auras,aura,holy,holy,holy_gilded,32,80c959ee5693,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,capacitor_seal,circles,warn,energy,energy,blue_plasma,-,3bbf02ccfbd7,1,24,12,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,nautilus_sigil,circles,warn,ice,ice,abyssal_tide,64,4d913fc0f568,1,24,12,1,,,,,"faint, thin or tiny at 1x"
+reject,galvanic_compass,circles,warn,energy,energy,storm_volt,-,1aba7d1b373e,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,druidic_sundial,circles,warn,earth,earth,emerald_briar,32,f7e0b11b6959,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,cherry_fan_mandala,circles,warn,arcane,arcane,sakura_petal,-,1ffa17a23bda,1,24,12,1,,,,,a filled disc or cloud over the whole body or area
+reject,ecliptic_planisphere,circles,warn,arcane,arcane,astral_nebula,-,3068857515f6,1,24,12,1,,,,,thin straight lines or a lattice: reads as a diagram
+reject,archmage_hex_matrix,circles,warn,arcane,arcane,arcane_cobalt,32,25e886fedd9c,1,24,12,1,,,,,thin straight lines or a lattice: reads as a diagram
+reject,vesper_rose_window,circles,warn,holy,holy,holy_gilded,64,e28e46e2d958,1,24,12,1,,,,,a filled disc or cloud over the whole body or area
+reject,distillery_transmute,circles,warn,earth,earth,venom_acid,64,dfcccb16a46a,1,24,12,1,,,,,art cut by the pack frame (O733 rule)
+reject,spore_fairy_compass,circles,warn,earth,any,spore_biolum,32,1c75beaf6e98,1,24,12,1,,,,,"faint, thin or tiny at 1x"
+reject,magma_kiln_hatch,circles,warn,fire,fire,obsidian_magma,32,fde3be2f79c9,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,escapement_dial,circles,warn,physical,physical,clockwork_brass,-,c1867d8153e7,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,duelist_halberd_seal,circles,warn,physical,any,silver_steel,-,385f6d1d312a,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,scarab_cartouche,circles,warn,earth,earth,desert_sand,32,c1d224a5bdd3,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,geode_facet_circle,circles,warn,arcane,arcane,amethyst_crystal,64,83689a360053,1,24,12,1,,,,,the same look as another circle picked here
+reject,refraction_ring,circles,warn,arcane,any,opal_prism,-,07d7d0b3cf74,1,24,12,1,,,,,the same look as another circle picked here
+reject,crescent_tide_dial,circles,warn,ice,ice,lunar_mist,32,1bef16bd47af,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,honeycomb_ritual,circles,warn,holy,holy,amber_honey,-,2f9fc1a8684a,1,24,12,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,cinder_brazier_ring,circles,warn,fire,fire,ash_soot,32,7983d2d37a8d,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,bagua_jade_seal,circles,warn,earth,earth,jade_spirit,-,d7e1a2702599,1,24,12,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,crimson_rose_crest,circles,warn,death,any,ruby_garnet,32,a457a1211c05,1,24,12,1,,,,,the same look as another circle picked here
+reject,mirror_prism_ring,circles,warn,arcane,arcane,rose_quartz,-,119d838d46f2,1,24,12,1,,,,,the same look as another circle picked here
+reject,astrolabe_sextant,circles,warn,physical,physical,copper_verdigris,32,9ebf3242476b,1,24,12,1,,,,,thin straight lines or a lattice: reads as a diagram
+reject,velvet_moth_mandala,circles,warn,arcane,arcane,twilight_indigo,64,62deaa3b385c,1,24,12,1,,,,,the same look as another circle picked here
+reject,mercurial_cipher,circles,warn,physical,physical,mercury_chrome,64,a588846ccc74,1,24,12,1,,,,,thin straight lines or a lattice: reads as a diagram
+reject,cauldron_boil_seal,circles,warn,earth,earth,plague_bile,32,94ae66ef314c,1,24,12,1,,,,,"faint, thin or tiny at 1x"
+reject,polar_star_mandala,circles,warn,energy,energy,aurora_borealis,64,e71a5c0ef532,1,24,12,1,,,,,"faint, thin or tiny at 1x"
+reject,forge_anvil_sigil,circles,warn,fire,fire,hellfire_ember,-,6f152e93a3d1,1,24,12,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,ion_torus_seal,circles,warn,energy,energy,blue_plasma,32,e17ed68b790b,1,24,12,1,,,,,the same look as another circle picked here
+reject,dynamo_tesla_floor,circles,warn,energy,energy,storm_volt,32,dbe6b9d44740,1,24,12,1,,,,,the same look as another circle picked here
+reject,lantern_shrine_seal,circles,warn,arcane,any,sakura_petal,32,8435111d0624,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,comet_orbit_diagram,circles,warn,arcane,any,astral_nebula,32,6d4daf6a2873,1,24,12,1,,,,,thin straight lines or a lattice: reads as a diagram
+reject,glyph_vault_seal,circles,warn,arcane,any,arcane_cobalt,32,ff60754ea2f9,1,24,12,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,covenant_bell_seal,circles,warn,holy,holy,holy_gilded,32,89bbffcde5cf,1,24,12,1,,,,,the same look as another circle picked here
+reject,crimson_chalice_seal,circles,warn,death,death,blood_crimson,-,b4328b25304d,1,24,12,1,,,,,the same look as another circle picked here
+reject,reaper_pendulum_seal,circles,warn,death,any,necrotic_soul,-,f240de889e0a,1,24,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,seraph_glare,tile_blasts,tile,holy,holy,holy_gilded,32,bcacd4ebea81,0,14,14,1,,,,,"faint, thin or tiny at 1x"
+reject,soul_wisp_release,tile_blasts,tile,death,any,necrotic_soul,32,e3fefc395720,0,16,12,1,,,,,"faint, thin or tiny at 1x"
+reject,shrapnel_burst,tile_blasts,tile,physical,any,silver_steel,32,0d43771a617e,0,12,14,1,,,,,"faint, thin or tiny at 1x"
+reject,flashpowder_pop,tile_blasts,tile,arcane,arcane,opal_prism,32,a73d766d451e,0,12,14,1,,,,,"faint, thin or tiny at 1x"
+reject,hellforged_detonation,bursts,area,fire,fire,hellfire_ember,32,6f63019b99f3,0,18,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,depth_charge_plume,bursts,area,ice,ice,abyssal_tide,32,1cb7da68e4aa,0,18,14,1,,,,,a filled disc or cloud over the whole body or area
+reject,void_implosion,bursts,area,death,death,void_eclipse,32,fabbd13e2a17,0,18,14,1,,,,,a filled disc or cloud over the whole body or area
+reject,runic_shatter_seal,bursts,area,arcane,arcane,arcane_cobalt,64,f44e22c2ae42,0,18,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,soul_casket_breach,bursts,area,death,any,necrotic_soul,32,edf6a42e534f,0,18,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,spore_canopy_pop,bursts,area,earth,any,spore_biolum,32,5c62ea68555b,0,18,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,slag_anvil_drop,bursts,area,fire,fire,obsidian_magma,32,7ff4e7f0ba46,0,18,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,mainspring_snap,bursts,area,physical,physical,clockwork_brass,32,36ef3b8bb3e0,0,18,14,1,,,,,thin straight lines or a lattice: reads as a diagram
+reject,dune_geyser_spike,bursts,area,earth,earth,desert_sand,32,d44340a7a974,0,18,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,opal_prism_burst,bursts,area,arcane,any,opal_prism,-,0843741d64c1,0,18,14,1,,,,,"faint, thin or tiny at 1x"
+reject,jade_pagoda_seal,bursts,area,earth,earth,jade_spirit,32,ec14504d8f81,0,18,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,rose_bell_resonance,bursts,area,arcane,arcane,rose_quartz,32,85c888ef75aa,0,18,14,1,,,,,a filled disc or cloud over the whole body or area
+reject,verdigris_steam_vent,bursts,area,physical,any,copper_verdigris,32,d22b8af06e38,0,18,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,aurora_ribbon_snap,bursts,area,energy,energy,aurora_borealis,-,d08d466a630a,0,18,14,1,,,,,"faint, thin or tiny at 1x"
+reject,furnace_grate_blast,bursts,area,fire,fire,hellfire_ember,32,ebe11411d7dd,0,18,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,maelstrom_upwell,bursts,area,ice,ice,abyssal_tide,32,725c4a024303,0,18,14,1,,,,,a filled disc or cloud over the whole body or area
+reject,origami_crane_burst,bursts,area,arcane,arcane,sakura_petal,32,fd52d79fd649,0,18,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,singularity_pinch,bursts,area,death,death,void_eclipse,32,327bb8a65cc0,0,18,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,glyph_keystone_pop,bursts,area,arcane,arcane,arcane_cobalt,32,95cae8d6bc8f,0,18,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,halo_choir_burst,bursts,area,holy,holy,holy_gilded,32,bd6018a2b390,0,18,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,skull_lantern_burst,bursts,area,death,any,necrotic_soul,32,697bf9bc79c2,0,18,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,orbital_ion_cannon,area_skills,area,energy,energy,blue_plasma,32,68d24cb6b461,0,28,14,1,,,,,thin straight lines or a lattice: reads as a diagram
+reject,abyssal_kraken_rise,area_skills,area,ice,ice,abyssal_tide,32,e493b43c6cf2,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,chain_thunderstorm,area_skills,area,energy,energy,storm_volt,32,a79ec92595df,0,28,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,grand_arcane_lattice,area_skills,area,arcane,arcane,arcane_cobalt,32,dc13de6b576a,0,28,14,1,,,,,thin straight lines or a lattice: reads as a diagram
+reject,sanctuary_cathedral,area_skills,area,holy,holy,holy_gilded,-,b762e2219cdf,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,necropolis_pillars,area_skills,area,death,any,necrotic_soul,32,470a0971721f,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,acid_rain_deluge,area_skills,area,earth,any,venom_acid,-,ca5f9f946d2d,0,28,14,1,,,,,a filled disc or cloud over the whole body or area
+reject,mycelial_bloom_ring,area_skills,area,earth,any,spore_biolum,32,0d638632e3ad,0,28,14,1,,,,,"faint, thin or tiny at 1x"
+reject,tectonic_fault_line,area_skills,area,fire,fire,obsidian_magma,32,993211c8e19e,0,28,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,grand_clock_orrery,area_skills,area,physical,any,clockwork_brass,32,19666dcc289b,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,sandstorm_pyramid,area_skills,area,earth,earth,desert_sand,32,3cc9edb7eabc,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,prism_refraction_web,area_skills,area,arcane,arcane,opal_prism,32,e87af56a6409,0,28,14,1,,,,,thin straight lines or a lattice: reads as a diagram
+reject,lunar_tide_mirror,area_skills,area,ice,ice,lunar_mist,32,05e10bb4c57e,0,28,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,crimson_guillotine,area_skills,area,death,death,blood_moon,32,96e3e4b80ffa,0,28,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,amber_hive_swarm,area_skills,area,holy,holy,amber_honey,-,5bd36b04d002,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,volcanic_ash_plume,area_skills,area,fire,any,ash_soot,32,7a4b0d09198d,0,28,14,1,,,,,a filled disc or cloud over the whole body or area
+reject,garnet_meteor_cross,area_skills,area,death,death,ruby_garnet,64,2bd69e31bd68,0,28,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,rose_bell_carillon,area_skills,area,arcane,arcane,rose_quartz,64,e428bbd68c7d,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,brass_steam_foundry,area_skills,area,physical,physical,copper_verdigris,32,278ca284cbd9,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,twilight_curtain_fall,area_skills,area,arcane,arcane,twilight_indigo,32,11f2f96999c1,0,28,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,blight_spore_cauldron,area_skills,area,earth,earth,plague_bile,32,a3e1a3332313,0,28,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,aurora_zenith_curtain,area_skills,area,energy,energy,aurora_borealis,32,d99a1926ae29,0,28,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,hellfire_chain_prison,area_skills,area,fire,fire,hellfire_ember,64,d5a2c9ba20e5,0,28,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,sky_laser_crosshair,area_skills,area,energy,energy,blue_plasma,32,c15f4e31d5f3,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,glacial_maze_pillars,area_skills,area,ice,ice,glacier_frost,32,0e3514738738,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,maelstrom_vortex_pit,area_skills,area,ice,ice,abyssal_tide,32,eac64f0e132f,0,28,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,tesla_pylon_pentagon,area_skills,area,energy,energy,storm_volt,32,5a5b2d527740,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,lantern_festival_rise,area_skills,area,arcane,arcane,sakura_petal,32,63bf29c9e945,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,starfall_barrage,area_skills,area,arcane,arcane,astral_nebula,32,5574a7a9964b,0,28,14,1,,,,,"faint, thin or tiny at 1x"
+reject,runic_library_storm,area_skills,area,arcane,arcane,arcane_cobalt,32,b7fb0235ae0f,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,vampiric_bat_cyclone,area_skills,area,death,death,blood_crimson,32,53fd8dcdbc74,0,28,14,1,,,,,a filled disc or cloud over the whole body or area
+reject,reaper_scythe_circle,area_skills,area,death,any,necrotic_soul,32,b339ef20a673,0,28,14,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,obsidian_forge_drop,area_skills,area,fire,fire,obsidian_magma,32,0156ddfa7766,0,28,14,1,,,,,"an object, tool or UI piece, not a spell"
+reject,cinder_chain_shot,projectiles,missile,fire,fire,hellfire_ember,32,3e5e08a8ce67,1,8,12,8,,,,,"faint, thin or tiny at 1x"
+reject,tidal_anchor_shot,projectiles,missile,ice,ice,abyssal_tide,32,4e269095d3a1,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,briar_seed_pod,projectiles,missile,earth,earth,emerald_briar,32,96dbce0b3009,1,8,12,8,,,,,"faint, thin or tiny at 1x"
+reject,sakura_fan_glaive,projectiles,missile,arcane,any,sakura_petal,32,ce71248692a6,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,scroll_seal_bolt,projectiles,missile,arcane,arcane,arcane_cobalt,32,5f7190811832,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,luminescent_jelly,projectiles,missile,earth,any,spore_biolum,32,d1101140ca66,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,clockwork_buzzsaw,projectiles,missile,physical,physical,clockwork_brass,32,0451f42f1eb1,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,sand_scarab_dart,projectiles,missile,earth,earth,desert_sand,32,56940508c20c,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,opal_prism_arrow,projectiles,missile,arcane,arcane,opal_prism,32,084b3b29fca5,1,8,12,8,,,,,"faint, thin or tiny at 1x"
+reject,amber_hornet_sting,projectiles,missile,holy,holy,amber_honey,32,969d062bd096,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,soot_cannon_shell,projectiles,missile,fire,any,ash_soot,32,94f404ff6d7c,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,copper_harpoon_bolt,projectiles,missile,physical,physical,copper_verdigris,32,d6491b409bf0,1,8,12,8,,,,,art cut by the pack frame (O733 rule)
+reject,twilight_moth_bolt,projectiles,missile,arcane,arcane,twilight_indigo,32,44de3ddf9905,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,mercury_droplet_shot,projectiles,missile,physical,any,mercury_chrome,32,9f5a12e155be,1,8,12,8,,,,,"faint, thin or tiny at 1x"
+reject,bile_flask_bottle,projectiles,missile,earth,earth,plague_bile,32,8e76e6305d1d,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,sun_disk_boomerang,projectiles,missile,fire,fire,solar_flame,32,9cb70c85b336,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,hellfire_bomb_keg,projectiles,missile,fire,fire,hellfire_ember,32,a0e458817bb8,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,whirlpool_nautilus,projectiles,missile,ice,any,abyssal_tide,32,a587170ea287,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,lantern_spark_shot,projectiles,missile,arcane,any,sakura_petal,32,cec4e106365f,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,key_blade_missile,projectiles,missile,arcane,arcane,arcane_cobalt,32,7b562b9ae6de,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,holy_censer_swing,projectiles,missile,holy,holy,holy_gilded,32,fca512c95656,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,crimson_bat_missile,projectiles,missile,death,death,blood_crimson,32,313fe9a6994e,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,phantom_bell_shot,projectiles,missile,death,any,necrotic_soul,32,e1770d8de4e6,1,8,12,8,,,,,"an object, tool or UI piece, not a spell"
+reject,fan_petal_pop,impacts,hit,arcane,arcane,sakura_petal,32,826c42cf720c,0,14,16,1,,,,,"an object, tool or UI piece, not a spell"
+reject,cog_spring_ricochet,impacts,hit,physical,physical,clockwork_brass,32,b8a6af989af9,0,14,16,1,,,,,"an object, tool or UI piece, not a spell"
+reject,prism_rainbow_split,impacts,hit,arcane,any,opal_prism,32,3604aad33a6e,0,14,16,1,,,,,thin straight lines or a lattice: reads as a diagram
+reject,jade_seal_stamp,impacts,hit,earth,earth,jade_spirit,32,f898267c4a82,0,14,16,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,quartz_chime_pop,impacts,hit,arcane,arcane,rose_quartz,32,6bdd0d7ab297,0,14,16,1,,,,,"faint, thin or tiny at 1x"
+reject,steam_rivet_pop,impacts,hit,physical,physical,copper_verdigris,32,4d1b2f1b0503,0,14,16,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,bone_splinter_hit,impacts,hit,death,death,ivory_bone,32,f2241f642f5f,0,14,16,1,,,,,"faint, thin or tiny at 1x"
+reject,moth_wing_scatter,impacts,hit,arcane,arcane,twilight_indigo,32,0aa7c89be31e,0,14,16,1,,,,,"an object, tool or UI piece, not a spell"
+reject,mercury_bead_burst,impacts,hit,physical,any,mercury_chrome,32,a43f520e3d83,0,14,16,1,,,,,"faint, thin or tiny at 1x"
+reject,anchor_water_splash,impacts,hit,ice,ice,abyssal_tide,32,b12c8d7eeacb,0,14,16,1,,,,,"faint, thin or tiny at 1x"
+reject,seed_pod_sprout,impacts,hit,earth,earth,emerald_briar,32,cd95850073b1,0,14,16,1,,,,,thin straight lines or a lattice: reads as a diagram
+reject,blossom_seal_pop,impacts,hit,arcane,arcane,sakura_petal,32,f2592844108e,0,14,16,1,,,,,a filled disc or cloud over the whole body or area
+reject,cipher_lock_crack,impacts,hit,arcane,arcane,arcane_cobalt,32,7c744bfab5c1,0,14,16,1,,,,,"an object, tool or UI piece, not a spell"
+reject,angelic_wing_flash,impacts,hit,holy,holy,holy_gilded,32,55b8069f19d4,0,14,16,1,,,,,"an object, tool or UI piece, not a spell"
+reject,crimson_bite_snap,impacts,hit,death,death,blood_crimson,32,47c486f7ce64,0,14,16,1,,,,,"a square, grid or hard-edged frame or floor"
+reject,grave_bell_ring_hit,impacts,hit,death,any,necrotic_soul,32,317b1c87471d,0,14,16,1,,,,,"faint, thin or tiny at 1x"
+reject,razor_briar_surge,waves_cones,beam,earth,earth,emerald_briar,32,56c26997c7a5,0,16,14,8,,,,,"a square, grid or hard-edged frame or floor"
+reject,sakura_fan_gust,waves_cones,cone,arcane,any,sakura_petal,32,36285a52ea5d,0,16,14,8,,,,,"faint, thin or tiny at 1x"
+reject,runic_beam_fan,waves_cones,cone,arcane,any,arcane_cobalt,32,dc92cf289197,0,16,14,8,,,,,thin straight lines or a lattice: reads as a diagram
+reject,mycelial_mist_wave,waves_cones,beam,earth,any,spore_biolum,32,e7f9eaff5002,0,16,14,8,,,,,a filled disc or cloud over the whole body or area
+reject,magma_earth_breaker,waves_cones,beam,fire,any,obsidian_magma,32,db8d91f4cca1,0,16,14,8,,,,,"a square, grid or hard-edged frame or floor"
+reject,gear_shrapnel_cone,waves_cones,cone,physical,physical,clockwork_brass,32,35d923120057,0,16,14,8,,,,,"an object, tool or UI piece, not a spell"
+reject,scouring_dune_wave,waves_cones,beam,earth,earth,desert_sand,32,28c25ab3b236,0,16,14,8,,,,,"faint, thin or tiny at 1x"
+reject,prism_spike_wave,waves_cones,beam,arcane,arcane,amethyst_crystal,32,f3d22e74e91d,0,16,14,8,,,,,a filled disc or cloud over the whole body or area
+reject,opal_beam_scatter,waves_cones,cone,arcane,any,opal_prism,32,a52851a2be01,0,16,14,8,,,,,thin straight lines or a lattice: reads as a diagram
+reject,amber_bee_stream,waves_cones,cone,holy,holy,amber_honey,32,4621e4ebf482,0,16,14,8,,,,,"an object, tool or UI piece, not a spell"
+reject,garnet_shard_cone,waves_cones,cone,death,death,ruby_garnet,32,c154b6a2918c,0,16,14,8,,,,,"faint, thin or tiny at 1x"
+reject,quartz_echo_wave,waves_cones,beam,arcane,arcane,rose_quartz,32,5e2466a18b72,0,16,14,8,,,,,"faint, thin or tiny at 1x"
+reject,copper_steam_jet,waves_cones,cone,physical,physical,copper_verdigris,32,e01670ca4c8f,0,16,14,8,,,,,"faint, thin or tiny at 1x"
+reject,bone_spear_phalanx,waves_cones,beam,death,death,ivory_bone,32,6590b4c219fc,0,16,14,8,,,,,"a square, grid or hard-edged frame or floor"
+reject,twilight_flock_cone,waves_cones,cone,arcane,arcane,twilight_indigo,32,dd97679361b8,0,16,14,8,,,,,"faint, thin or tiny at 1x"
+reject,mercury_blade_wave,waves_cones,beam,physical,any,mercury_chrome,32,94d7901feea6,0,16,14,8,,,,,"a square, grid or hard-edged frame or floor"
+reject,bile_cloud_roll,waves_cones,beam,earth,earth,plague_bile,32,18e6b9cc1537,0,16,14,8,,,,,"a square, grid or hard-edged frame or floor"
+reject,aurora_banner_wave,waves_cones,beam,energy,energy,aurora_borealis,32,349708789859,0,16,14,8,,,,,"a square, grid or hard-edged frame or floor"
+reject,hell_chains_fan,waves_cones,cone,fire,fire,hellfire_ember,32,74db8f6734f1,0,16,14,8,,,,,thin straight lines or a lattice: reads as a diagram
+reject,tesla_tri_cone,waves_cones,cone,energy,energy,blue_plasma,32,278a8d5fdbe0,0,16,14,8,,,,,thin straight lines or a lattice: reads as a diagram
+reject,lantern_breeze_fan,waves_cones,cone,arcane,arcane,sakura_petal,32,6327f94f12c3,0,16,14,8,,,,,"an object, tool or UI piece, not a spell"
+reject,cipher_pulse_wave,waves_cones,beam,arcane,any,arcane_cobalt,64,2da2e2fa2755,0,16,14,8,,,,,"a square, grid or hard-edged frame or floor"
+reject,cathedral_organ_wave,waves_cones,beam,holy,holy,holy_gilded,32,19d22b5f2454,0,16,14,8,,,,,"an object, tool or UI piece, not a spell"
+reject,blood_fang_surge,waves_cones,beam,death,death,blood_crimson,32,0b6997b7a3b1,0,16,14,8,,,,,"a square, grid or hard-edged frame or floor"
+reject,hell_shackled,status,debuff,fire,fire,hellfire_ember,32,79853caeac58,1,16,12,1,,,,,"faint, thin or tiny at 1x"
+reject,overcharged_halo,status,debuff,energy,energy,blue_plasma,32,f1b9fe9ecb70,1,16,12,1,,,,,"faint, thin or tiny at 1x"
+reject,drowning_bubble,status,debuff,ice,ice,abyssal_tide,32,ce5e6985e58f,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,blossom_blessed,status,debuff,arcane,any,sakura_petal,32,9b0c261d7ad3,1,16,12,1,,,,,"faint, thin or tiny at 1x"
+reject,sanctuary_crowned,status,debuff,holy,holy,holy_gilded,32,22785685799f,1,16,12,1,,,,,"faint, thin or tiny at 1x"
+reject,soul_tethered,status,debuff,death,any,necrotic_soul,32,e15f49ef9675,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,spore_charmed,status,debuff,earth,any,spore_biolum,32,ec9739c2dfaf,1,16,12,1,,,,,"faint, thin or tiny at 1x"
+reject,petrified_slabs,status,debuff,fire,any,obsidian_magma,32,123e952cbd55,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,clock_rewinding,status,debuff,physical,any,clockwork_brass,32,f19c26c2a36b,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,sand_hourglass_curse,status,debuff,earth,earth,desert_sand,32,286ca3d69f70,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,prism_blurred,status,debuff,arcane,any,opal_prism,32,6ac6b9dcd51e,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,amber_cocooned,status,debuff,holy,holy,amber_honey,32,803cafff096c,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,ash_blinded,status,debuff,fire,any,ash_soot,32,10c47f152640,1,16,12,1,,,,,"faint, thin or tiny at 1x"
+reject,copper_rusted,status,debuff,physical,physical,copper_verdigris,32,4016427f4181,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,mercury_mirrored,status,debuff,physical,any,mercury_chrome,32,d284d8cf8416,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,chain_anchor_lock,status,debuff,fire,fire,hellfire_ember,32,997d31ba4369,1,16,12,1,,,,,"faint, thin or tiny at 1x"
+reject,kelp_entangled,status,debuff,ice,any,abyssal_tide,32,72a43b40b594,1,16,12,1,,,,,"faint, thin or tiny at 1x"
+reject,origami_guarded,status,debuff,arcane,arcane,sakura_petal,32,c69d5496e03a,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,silence_key_lock,status,debuff,death,death,void_eclipse,32,68759569a0e7,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,comet_orbit_mark,status,debuff,arcane,arcane,astral_nebula,32,6a6e2fda7b01,1,16,12,1,,,,,"faint, thin or tiny at 1x"
+reject,arcane_book_read,status,debuff,arcane,arcane,arcane_cobalt,32,b1ef8e1c5099,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,bell_toll_curse,status,debuff,death,any,necrotic_soul,32,b03902f499f9,1,16,12,1,,,,,"an object, tool or UI piece, not a spell"
+reject,thorn_whip_snap,melee,melee,earth,earth,emerald_briar,32,caa83b0cfe41,0,12,16,8,,,,,"faint, thin or tiny at 1x"
+reject,acid_dagger_stab,melee,melee,earth,earth,venom_acid,32,9f17a54d8c2c,0,12,16,8,,,,,"faint, thin or tiny at 1x"
+reject,opal_prism_parry,melee,melee,arcane,any,opal_prism,32,dd8f04e1bc75,0,12,16,8,,,,,"a square, grid or hard-edged frame or floor"
+reject,ash_flail_lash,melee,melee,fire,any,ash_soot,32,8fce5cbf1b07,0,12,16,8,,,,,"faint, thin or tiny at 1x"
+reject,jade_staff_spin,melee,melee,earth,earth,jade_spirit,32,326280ab285c,0,12,16,8,,,,,"faint, thin or tiny at 1x"
+reject,quartz_fan_strike,melee,melee,arcane,arcane,rose_quartz,32,3b414aeaafba,0,12,16,8,,,,,"an object, tool or UI piece, not a spell"
+reject,anchor_chain_slam,melee,melee,physical,physical,copper_verdigris,32,2c518e18f9ab,0,12,16,8,,,,,"an object, tool or UI piece, not a spell"
+reject,bone_jaw_crunch,melee,melee,death,death,ivory_bone,32,9b7e58178211,0,12,16,8,,,,,"an object, tool or UI piece, not a spell"
+reject,mercury_whip_blade,melee,melee,physical,physical,mercury_chrome,32,b4f7cdd7cde8,0,12,16,8,,,,,"faint, thin or tiny at 1x"
+reject,forge_tongs_clamp,melee,melee,fire,fire,hellfire_ember,32,52775ddbd28d,0,12,16,8,,,,,"an object, tool or UI piece, not a spell"
+reject,plasma_buckler_bash,melee,melee,energy,energy,blue_plasma,32,659df062eaa5,0,12,16,8,,,,,"an object, tool or UI piece, not a spell"
+reject,trident_fork_jab,melee,melee,ice,ice,abyssal_tide,32,f33d12fc7196,0,12,16,8,,,,,"faint, thin or tiny at 1x"
+reject,paper_blade_fan,melee,melee,arcane,arcane,sakura_petal,32,a8942f143e13,0,12,16,8,,,,,"faint, thin or tiny at 1x"
+reject,glyph_shield_ram,melee,melee,arcane,arcane,arcane_cobalt,32,def58e7f49e3,0,12,16,8,,,,,"an object, tool or UI piece, not a spell"
+reject,bell_clapper_bash,melee,melee,holy,holy,holy_gilded,32,8afe0dfb3e70,0,12,16,8,,,,,"an object, tool or UI piece, not a spell"
+reject,reaper_pommel_smash,melee,melee,death,death,necrotic_soul,32,e361bc9c3267,0,12,16,8,,,,,"an object, tool or UI piece, not a spell"

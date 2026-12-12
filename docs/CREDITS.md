@@ -136,6 +136,10 @@ ask for credit (appreciated, not required). Listed here as thanks.
   - Author: WsT
   - Licence: purchased; credit appreciated, not required; no resale, redistribution or sharing of the assets, even modified (they ship only inside the compiled game); never machine-learning training data
   - Used for: since pair 106 (O896, client/tools/sprites/gen_spellcraft3_fx.py) the oblique 32 px renders of the set: 810 effects (auras, magic circles, tile fields, bursts, impacts, status skins and melee hits, the directional ones in eight headings) and 108 projectiles as 16-bit missiles; the art is not in the repository, only in the sprite pair
+- **Pixel Spellcraft VFX Vol. 4 v2.0**
+  - Author: WsT
+  - Licence: purchased; unlimited personal and commercial use, modified or not, no attribution needed (credit appreciated); no resale, redistribution, sublicensing or sharing of the assets, even modified, alone or in another pack, template or generator; never machine-learning training data; provided as is
+  - Used for: not in a pair yet; 2026-12-12 the selection of 288 of its 500 effects for a later pair (client/tools/sprites/art_import/spellcraft4v2_select.csv: names, roles and source digests only, no picture)
 - **Grid Magic 500**
   - Author: WsT
   - Licence: purchased; credit appreciated, not required; no resale, redistribution or sharing of the assets, even modified (they ship only inside the compiled game); never machine-learning training data

@@ -337,13 +337,22 @@ end
 function B.probe(player)
 	local m = B.matchOf[player:getId()]
 	local out = {queued = B.isQueued(player), inMatch = m ~= nil, queueEntries = #B.queue, need = C().teamMin * 2}
-	local mine, myRealm = 0, realmOf(player)
+	-- O997 (live run 49016013793): a match forms per realm AND level bracket (groupKey below), so the count the bots read is
+	-- the asker's own queue group; before, every tester of the realm was counted, and 5 testers of level 500 (b2) and 5 of
+	-- level 1000 (b4) read "10 of the 10 a match needs" while neither group could ever start
+	local mine, realmAll, myRealm = 0, 0, realmOf(player)
+	local q = B.queued[player:getId()]
+	local bracket = K.bracketOf(C(), player:getLevel())
+	local myGroup = q and q.group or (bracket and (tostring(myRealm) .. ":" .. bracket.key)) or nil
 	for _, e in ipairs(B.queue) do
 		if e.realm == myRealm then
-			mine = mine + #e.members
+			realmAll = realmAll + #e.members
+			if e.group == myGroup then
+				mine = mine + #e.members
+			end
 		end
 	end
-	out.queueMembers = mine
+	out.queueMembers, out.realmMembers, out.bracket = mine, realmAll, bracket and bracket.key or nil
 	if m then
 		local me = m.players[player:getId()]
 		out.phase, out.team, out.score, out.size = m.phase, me and me.team or nil, {m.score[1], m.score[2]}, m.size

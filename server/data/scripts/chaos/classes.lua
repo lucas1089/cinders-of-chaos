@@ -585,14 +585,18 @@ function M.dodgeChance(vocId, extra, scale)
 	return (base + (extra or 0)) * (scale or 1)
 end
 
--- Ninja guard (O367, Chaos.classes.guard): the reduction of a monster's hit on vocation vocId at `level` (0 for a vocation
--- that is not listed), linear between the points, flat outside
+-- Ninja guard (O367, Chaos.classes.guard; the Ranger too since O996, its points in `byVocation`): the reduction of a
+-- monster's hit on vocation vocId at `level` (0 for a vocation that is not listed), linear between the points, flat outside
 function M.guardReduction(vocId, level)
 	local g = cfg().guard
-	if not g or not g.vocations or not g.vocations[vocId] or not g.points or #g.points == 0 then
+	if not g or not g.vocations or not g.vocations[vocId] then
 		return 0
 	end
-	local pts, lv = g.points, tonumber(level) or 0
+	-- a vocation's own points (O996: the Ranger), else the shared ones (the Ninja)
+	local pts, lv = (g.byVocation and g.byVocation[vocId]) or g.points, tonumber(level) or 0
+	if not pts or #pts == 0 then
+		return 0
+	end
 	if lv <= pts[1][1] then
 		return pts[1][2]
 	end
