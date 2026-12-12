@@ -931,7 +931,8 @@ class KeyIO:
         the bot goes there as a person does (the Town Portal; the hall's teleports and stairs), the helper's teleport is the counted fallback"""
         if not self.alive():
             return False
-        self.bot.stay = place == 'town'
+        held = getattr(self.bot, 'held', False)   # O992: a check that holds the bot (raid_mode) keeps it held at the hunt too
+        self.bot.stay = TC.check_stay(place, held)
         walking = getattr(self.bot, 'walking', None)
         if walking is not None and walking() and place in ('town', 'hunt'):
             if place == 'town':
@@ -939,7 +940,7 @@ class KeyIO:
             else:
                 ok = await self.bot.go_hunt(self.clock, 'a check asked for the hunt', budget=TE.CHECK_COMMUTE)
             self.go_err = None if ok else 'the walk and the helper fallback failed'
-            self.bot.stay = place == 'town'
+            self.bot.stay = TC.check_stay(place, held)
             return ok
         r = await self.bot.helper_says(place, place)
         self.go_err = (r.get('err') if r else 'no helper answer') or None
@@ -1001,6 +1002,18 @@ class CheckIO(KeyIO):
         if not self.alive():
             return None
         return await self.bot.helper_says(command, kind, wait)
+
+    def rested(self):
+        """O992: True when a held bot that fled or died has rested as the free play's back rule asks (TC.back_due: BACK_HEALTH,
+        BACK_MANA of a shield bot, or BACK_WAIT_MAX); True with no rest begun"""
+        b = self.bot
+        if not getattr(b, 'back_at', None):
+            return True
+        return TC.back_due(time.monotonic(), b.back_at, b.health, b.rest_since, b.shield_mana_pct())
+
+    def rest_over(self):
+        """O992: the check took the bot back to its fight: the rest of the flee is over"""
+        self.bot.back_at, self.bot.rest_since = None, None
 
     async def open_bag(self, client_id):
         """the own backpack as container 0 (a position inside it is (0xFFFF, 0x40, slot)); nothing without the client id"""
@@ -1550,7 +1563,7 @@ class CheckIO(KeyIO):
         b = self._bot(other)
         if b is None or not self.alive():
             return False
-        b.stay = place == 'town'
+        b.stay = TC.check_stay(place, getattr(b, 'held', False))   # O992
         r = await b.helper_says(place, place)
         return bool(r and not r.get('err'))
 
@@ -1597,6 +1610,7 @@ class CheckIO(KeyIO):
             if b is not None:
                 b.in_raid = bool(on) and not keep_flee
                 b.stay = bool(on)
+                b.held = bool(on)   # O992: io.go('hunt') inside the run keeps the hold (TC.check_stay)
 
     def flee_to(self, names, command=None):
         """O977: the helper command a flee says (None: `town`, the temple). A Wandering Path ends for a member out of its area for
@@ -1806,10 +1820,10 @@ class GroupIO(CheckIO):
             return False
         walking = getattr(b, 'walking', None)
         if walking is not None and walking() and place in ('town', 'hunt'):
-            b.stay = place == 'town'
+            b.stay = TC.check_stay(place, getattr(b, 'held', False))   # O992
             ok = await (b.go_town(self.clock, 'its group run asked for the temple') if place == 'town'
                         else b.go_hunt(self.clock, 'its group run is over', budget=TE.CHECK_COMMUTE))
-            b.stay = place == 'town'
+            b.stay = TC.check_stay(place, getattr(b, 'held', False))
             return ok
         return await CheckIO.go_of(self, other, place)
 
@@ -2477,6 +2491,7 @@ class TesterBot(LT.Bot):
         self.checks_done = False
         self.checks_flushed = False
         self.in_raid = False  # inside the testers' raid (O588): the engine catches a lethal hit there, no flight to the temple
+        self.held = False  # O992: a check holds the bot (raid_mode): io.go('hunt') keeps stay (TC.check_stay)
         self.drag_quiet = False  # O990: a check drags a piece onto the paper doll: no mana potion or shield cast takes the engine's next action
         self.rotation_paused = False  # O686 phase 8: keep_alive casts no attack spell while a check casts a pair itself (heals and potions go on)
         self.heal_at = TC.HEAL_AT  # O681: health percent under which the bot casts its heal spell / drinks a potion (a boss fight sets it higher; O800: 70 / 50)
@@ -2810,6 +2825,7 @@ class TesterBot(LT.Bot):
     logout_town = False
     walk_refused = 0
 
+    held = False   # O992: a check holds the bot (CheckIO.raid_mode); a bare test double has it off
     shield = None   # O983: the mana shield spell of the class (TC.shield_spell), None for a class without one
     shield_sent = None   # O983: the monotonic time of the last shield cast not yet confirmed by its words
     last_fail = None
@@ -2833,6 +2849,7 @@ class TesterBot(LT.Bot):
         if self.died:
             return
         self.died = self.after_death = True
+        self.held = False   # O992: a death ends the check's hold (raid_mode skips a dead bot); the check run again holds it again
         if isinstance(getattr(self, 'ready', None), dict):
             self.ready.pop('shield', None)   # O983: the death took the shield: it is cast again after the login
         self.flee_cmd = None   # O979: a death ends the bot's Wandering Path: the next flee is the temple's (live run 6: `paths camp` after the check)
@@ -3075,7 +3092,7 @@ class TesterBot(LT.Bot):
             r = await self.helper_says('shop Loot Buyer', 'shop')
         if not r or r.get('err') or not r.get('npc'):
             self.failed('keep: sell trip', r)
-            if not self.walking():
+            if not self.walking() and not self.errand_rests():   # O992
                 await self.helper_says('hunt', 'hunt')
             return False
         before = self.results.d.get('keep', {}).get('sold_units', 0)
@@ -3096,7 +3113,7 @@ class TesterBot(LT.Bot):
                 r['npc'], trade_miss(self)), self)
         self.say('bye', NPC_CHANNEL)
         self.shop_npc = None
-        if not self.walking():   # O803: a walking bot walks back to its hunt when its needs say so
+        if not self.walking() and not self.errand_rests():   # O803: a walking bot walks back to its hunt when its needs say so; O992
             await self.helper_says('hunt', 'hunt')
         return self.results.d.get('keep', {}).get('sold_units', 0) > before
 
@@ -3488,10 +3505,19 @@ class TesterBot(LT.Bot):
             if not self.stay and not self.video():
                 if self.walking():
                     await self.hunt_move_walk(clock)   # O803: a person walks on to the next spot
-                else:
+                elif not self.errand_rests():   # O992: a resting bot stood in the temple, not at an empty spot
                     await self.helper_says('hunt move', 'hunt')
             return False
         return True if outcome == 'ok' else None
+
+    def errand_rests(self):
+        """O992: True when an errand (town, depot, shop, the sell trip) skips its closing `!tester hunt`: the rest after a flee or a death is
+        not over (TC.scenario_hunt_step 'rest'), or a check holds the bot. The back rule (TC.back_due) sends it back once its health and its
+        shield's mana are up. Live run 48955050691: 57 of 73 deaths came within 40 s of an errand that ended in that teleport during the rest;
+        the rest's back_at also held the flee rule off, so 49 of them had no flee in their last 30 s (a level 1800 Elementalist went to 1401)"""
+        if self.stay:
+            return True
+        return TC.scenario_hunt_step(bool(self.back_at), self.walking()) == 'rest'
 
     def video(self):
         """O689: the run of the boss video (--video): no hunt, no free activity"""
@@ -3568,6 +3594,8 @@ class TesterBot(LT.Bot):
             return self.failed('town', r)
         await self.wander_near()   # O800: a path, not blind steps
         await asyncio.sleep(8)
+        if self.errand_rests():   # O992: the rest after a flee or a death is not over: the back rule sends it back
+            return True
         r = await self.helper_says('hunt', 'hunt')
         return True if r and not r.get('err') else self.failed('town back to the hunt', r)
 
@@ -3586,7 +3614,7 @@ class TesterBot(LT.Bot):
         self.conn.send(b'\x82' + struct.pack('<HHB', p['x'], p['y'], p['z']) + struct.pack('<HBB', r['clientId'], r.get('stackpos', 1), 0))
         await asyncio.sleep(3)
         self.conn.send(b'\x87\x00')  # close the container
-        if not self.walking():
+        if not self.walking() and not self.errand_rests():   # O992
             await self.helper_says('hunt', 'hunt')
         return True
 
@@ -3631,7 +3659,7 @@ class TesterBot(LT.Bot):
                 r['npc'], trade_miss(self)), self)
         self.say('bye', NPC_CHANNEL)
         self.shop_npc = None
-        if not self.walking():
+        if not self.walking() and not self.errand_rests():   # O992
             await self.helper_says('hunt', 'hunt')
         return ok
 
@@ -9941,6 +9969,7 @@ class GuidedIO(CheckIO):
         b = self.bot
         b.rotation_paused = False
         b.in_raid = False
+        b.held = False   # O992
         b.heal_first = 0
         b.heal_at = TC.HEAL_AT
         release_party(b.name, *(row.get('partners') or []))

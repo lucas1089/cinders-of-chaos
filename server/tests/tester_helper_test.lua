@@ -3153,7 +3153,8 @@ do
 	local wp, up = H.parsePvp("hit")
 	check(wp == nil and up == "usage: pvp [state | path | aim]", "pvp: an unknown word is the usage: " .. tostring(up))
 	eq(H.parseBoss("spawn"), "spawn", "boss: spawn")
-	check(H.parseBoss("kill") == nil and select(2, H.parseBoss("kill")) == "usage: boss [state | spawn | path | close] [NAME]", "boss: the usage")
+	check(H.parseBoss("kill") == nil and select(2, H.parseBoss("kill")) == "usage: boss [state | spawn | path | close | back] [NAME]", "boss: the usage")
+	check(H.parseBoss("back") == "back", "boss back (O992)")
 	-- O981 b: a boss by name (an act boss too)
 	local bw, bu, bn = H.parseBoss("spawn caelith")
 	check(bw == "spawn" and bu == nil and bn == "caelith", "boss: spawn NAME")
@@ -3226,6 +3227,14 @@ do
 	check(bprobed == "caelith", "boss state NAME: the name to the probe")
 	talks["!tester"].onSay(t9, "!tester", "boss close #267")
 	check(HELPER_VERSION >= 67, "the helper is version 67 or later (O981 b: the boss by name, the act boss layer)")
+	-- O992: back to its own copy after a flee
+	local bback = 0
+	ChaosTestersBoss.testerBack = function(p) bback = bback + 1 if bback == 1 then return nil, "no boss copy of its own" end return {x = 1, y = 2, z = 7} end
+	talks["!tester"].onSay(t9, "!tester", "boss back #268")
+	check(bback == 1 and last(t9):find("no boss copy of its own", 1, true), "boss back: the reason of the refusal")
+	talks["!tester"].onSay(t9, "!tester", "boss back #269")
+	check(bback == 2 and last(t9):find('"back":true', 1, true), "boss back: back at the copy")
+	check(HELPER_VERSION >= 75, "the helper is version 75 or later (O992: boss back)")
 	ChaosTestersBoss = nil
 	talks["!tester"].onSay(t9, "!tester", "boss #264")
 	check(last(t9):find("no tester boss system", 1, true), "boss: no system")

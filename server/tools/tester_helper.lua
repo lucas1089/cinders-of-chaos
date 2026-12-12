@@ -140,6 +140,8 @@
 --     48918307807: the helper aimed a level 1800 Elementalist at the hunt pack round its copy of Caelith, the copy never hurt in 342 s)
 --   * v74 (O991): every getPathTo of the helper's path answers passes a search distance (H.searchDist: the goal's distance + 8, at least
 --     12): with 0 the engine stops after 100 closed nodes and a 10 tile leg on open ground was "no path" (live run 48937350021)
+--   * v75 (O992): "!tester boss back": a tester that fled its copy's fight to the temple goes back to a free tile by its own copy, the arena
+--     made quiet first (ChaosTestersBoss.testerBack, TEST ONLY, logged; live run 48955050691: the walk from the temple never reached the copy)
 --   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
 --     (testers_boss_config.lua actBosses, asked by name only); the answer's `layer` names an act boss copy's effect layer: the fight phase,
 --     the outfit shader set now and the one of the phase, and every layer the server set in order ("phase:id", campaign_bosses.lua)
@@ -177,7 +179,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 74
+HELPER_VERSION = 75
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -3527,7 +3529,7 @@ function commands.pvp(player, arg)
 	end
 end
 
--- "!tester boss [state | spawn | path | close] [NAME]": reads ChaosTestersBoss.probe (O652; NAME, O981 b: that boss, an act boss too).
+-- "!tester boss [state | spawn | path | close | back] [NAME]": reads ChaosTestersBoss.probe (O652; NAME, O981 b: that boss, an act boss too).
 -- `spawn` is a copy of a key boss for the bot (TEST ONLY, logged,
 -- only while no player is near and no lair's boss spawn is near: only the testers can hurt it, no board, no kill row), `path` the engine's path to
 -- it, `close` takes it away. `state` gives its telegraph marks and, when the bot stands in one, the safe tile (guide `dodge`).
@@ -3547,6 +3549,15 @@ function commands.boss(player, arg)
 	elseif what == "spawn" then
 		local m, why = B.testerSpawn(player, which)
 		tell(player, "boss", H.cutAnswer(B.probe(player, which), m and {spawned = true} or {err = tostring(why or "refused")}))
+	elseif what == "back" then
+		-- O992: back to its own copy after a flee (TEST ONLY, testers_boss.lua B.testerBack)
+		local spot, why
+		if B.testerBack then
+			spot, why = B.testerBack(player)
+		else
+			why = "no boss back"
+		end
+		tell(player, "boss", H.cutAnswer(B.probe(player), spot and {back = true} or {err = tostring(why or "refused")}))
 	elseif what == "path" then
 		local probe = B.probe(player)
 		local got, why = goalPath(player, probe)

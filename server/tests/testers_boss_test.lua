@@ -187,6 +187,52 @@ do
 	B.testerClose(q)
 end
 
+-- O992 (live run 48955050691): the spawns of the hunt refill the arena; the quiet pass runs again while the copy lives, and a tester that
+-- fled to the temple goes back to its own copy (`!tester boss back`)
+do
+	check((cfg.quietEvery or 0) > 0 and cfg.quietEvery <= 5, "O992: a quiet pass every few seconds")
+	local q = player("Tester Tick", true, {x = 700, y = 700, z = 7}, 650)
+	function q:teleportTo(pos) self.pos = {x = pos.x, y = pos.y, z = pos.z} end
+	spectators = {q}
+	local n0 = #queue
+	local mq = B.testerSpawn(q, "talath")
+	check(mq ~= nil, "O992: a copy")
+	local tick
+	for i = n0 + 1, #queue do if queue[i].fn == B.quietTick then tick = queue[i] end end
+	check(tick ~= nil and tick.delay == cfg.quietEvery * 1000 and tick.args[1] == mq:getId(), "O992: the quiet pass is queued with the copy")
+	check(queue[#queue].delay == cfg.lifeSeconds * 1000, "O992: the life's removal stays the last event queued")
+	-- a respawn in the arena after the creation
+	local back = new("monster", {name = "Distorted Phantom", pos = {x = mq.pos.x + 3, y = mq.pos.y, z = 7}, maxHealth = 9000})
+	spectators = {q, back, mq}
+	local n1 = #queue
+	check(B.quietTick(mq:getId()) >= 1, "O992: the pass removes the respawned hunt monster") -- the mock's spectators keep a removed one
+	check(back.removed and not mq.removed, "O992: the respawn went, the copy stays")
+	check(queue[#queue].fn == B.quietTick and #queue == n1 + 1, "O992: the next pass is queued")
+	-- a person near: nothing goes
+	local person = player("Bea", false, {x = 710, y = 700, z = 7})
+	local back2 = new("monster", {name = "Distorted Phantom", pos = {x = mq.pos.x + 2, y = mq.pos.y, z = 7}, maxHealth = 9000})
+	spectators = {q, back2, mq, person}
+	eq(B.quietTick(mq:getId()), 0, "O992: nothing goes while a person is near")
+	check(not back2.removed, "O992: the monster stays while a person is near")
+	-- back from the temple
+	local okB, whyB = B.testerBack(q)
+	check(okB == nil and whyB == "a player is near the copy", "O992: no return while a person is near: " .. tostring(whyB))
+	q.pos = {x = 100, y = 100, z = 6}
+	spectators = {mq, back2}
+	local spot = B.testerBack(q)
+	check(spot ~= nil and q.pos.z == mq.pos.z, "O992: the tester is back on the copy's floor")
+	local dq = math.max(math.abs(q.pos.x - mq.pos.x), math.abs(q.pos.y - mq.pos.y))
+	check(dq >= cfg.spotDistance - 1 and dq <= cfg.spotDistance + 1, "O992: a few tiles off its copy")
+	check(back2.removed, "O992: the arena is made quiet before the return")
+	local said = false
+	for _, l in ipairs(logged) do if l:find("TEST ONLY: tester Tester Tick back at its copy", 1, true) then said = true end end
+	check(said, "O992: the return is logged")
+	check(select(2, B.testerBack(human)) == "not a tester", "O992: never for a player")
+	B.testerClose(q)
+	eq(B.quietTick(mq:getId()), 0, "O992: a closed copy stops the passes")
+	check(select(2, B.testerBack(q)) == "no boss copy of its own", "O992: no copy, no return")
+end
+
 local before = #logged
 spectators = {bot}
 local boss = B.testerSpawn(bot)

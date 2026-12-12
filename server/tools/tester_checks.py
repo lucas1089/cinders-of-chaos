@@ -8335,6 +8335,10 @@ BOSS_BUDGET = 330.0      # seconds the copy is played at most (its own life is 4
 BOSS_ACT_BUDGET = 420.0  # O981 c: seconds a named act boss copy is played at most: to its kill or its last phase (testers_boss_config.lua
 #                          actHealthShare: about 62 s to the kill for the median class at level 500, about 120 s for a bot under it; life 480 s)
 BOSS_STEPS = 6
+BOSS_FAR = 40             # O992: tiles (or another floor) from its copy past which the bot is off the fight (a flee to the temple, a
+                          # death): `!tester boss back` once it has rested. The copy is made 7 tiles off the bot (spotDistance); 40 is
+                          # testers_boss_config.lua clearRadius, so a walk that strays to the edge of the arena is not taken for a flee
+BOSS_BACKS = 6            # returns to the copy a check makes at most
 BOSS_DODGE_STEPS = 8     # steps of one dodge at most (O683: a mark of radius 2 needs 3 diagonal steps, a ring or a far safe tile more; was 3 axis steps)
 BOSS_DODGE_LOOK = 0.25
 BOSS_DODGE_PACE = 0.2    # seconds between two steps of a dodge (O683: a step of a fast character takes 0.1 to 0.14 s; the walk's 0.3 s wasted a second of 2.5)
@@ -8529,6 +8533,20 @@ def boss_copy_look(s, t):
     return False
 
 
+def boss_copy_far(s):
+    """O992: True when the bot is off its copy's fight: another floor or more than BOSS_FAR tiles from the copy"""
+    b, p = s.get('boss'), s.get('pos')
+    if not (isinstance(b, dict) and isinstance(b.get('pos'), dict) and isinstance(p, dict)):
+        return False
+    q = b['pos']
+    try:
+        if q.get('z') != p.get('z'):
+            return True
+        return max(abs(q['x'] - p['x']), abs(q['y'] - p['y'])) > BOSS_FAR
+    except (KeyError, TypeError):
+        return False
+
+
 async def boss_copy_play(io, r, trace, budget):
     """like chase_play, plus the dodge: when the guide says `dodge` the bot steps to the safe tile at once and looks again quickly"""
     elapsed, misses, fight_since = 0.0, 0, None
@@ -8544,6 +8562,22 @@ async def boss_copy_play(io, r, trace, budget):
         misses = 0
         if boss_copy_look(s, trace):
             break
+        if boss_copy_far(s) and trace.get('backs', 0) < BOSS_BACKS:
+            # O992: fled to the temple (or died): the walk cannot reach the copy from there; back once rested, as the free play goes
+            # back to its hunt (live run 48955050691: the Ranger's copy was 16 steps in 343 s, the bot sent off to another hunt)
+            rested = getattr(io, 'rested', None)
+            if rested is None or rested():
+                got = await io.helper('boss back', 'boss', ANSWER)
+                trace['backs'] = trace.get('backs', 0) + 1
+                if isinstance(got, dict) and got.get('back'):
+                    over = getattr(io, 'rest_over', None)
+                    if over is not None:
+                        over()
+                    r['walker'] = RaidWalker()
+            await io.sleep(RAID_LOOK)
+            elapsed += RAID_LOOK
+            trace['secs'] = int(elapsed)
+            continue
         g = s.get('guide') or {}
         spent = await retreat_check(io, r, s, trace, g)   # O658: under 30 % health the bot heals and steps back before it goes on
         if spent:
@@ -8589,6 +8623,8 @@ def boss_copy_verdict(t):
         return FAIL, '; '.join(t['faults'][:3])
     how = chase_text(t)
     mech = '%d warning(s) seen, %d dodge(s)' % (t.get('marks', 0), t.get('dodged', 0))
+    if t.get('backs'):
+        mech += ', %d return(s) to the copy' % t['backs']   # O992
     pts = ''
     if t.get('points0') is not None and t.get('points') is not None and t['points'] != t['points0']:
         pts = ', boss passive points %s -> %s' % (t['points0'], t['points'])

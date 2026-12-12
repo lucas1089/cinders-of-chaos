@@ -48,6 +48,10 @@ local function cheb(a, b)
 	return math.max(math.abs(a.x - b.x), math.abs(a.y - b.y))
 end
 
+local function plain(pos)
+	return {x = pos.x, y = pos.y, z = pos.z}
+end
+
 local function MM()
 	return rawget(_G, "ChaosBossMech")
 end
@@ -176,6 +180,71 @@ function B.quietArena(spot, keep)
 	return gone
 end
 
+-- true when a person (not a tester) is within clearRadius of the position (one floor)
+local function playerNear(pos)
+	local clear = cfg.clearRadius
+	for _, p in ipairs(Game.getSpectators(pos, false, true, clear, clear, clear, clear) or {}) do
+		if p:isPlayer() and not isTesterPlayer(p) then
+			return true
+		end
+	end
+	return false
+end
+
+-- O992: the arena stays quiet while the copy lives (TEST ONLY): every `quietEvery` seconds the wild monsters within quietRadius of the
+-- copy's spot go again, and those round its tester when it stands within quietRadius of the spot. Live run 48955050691: the spawns of the
+-- hunt refilled the arena (the engine respawns a spawn out of the tester's view; the dynamic respawn runs at 80 % of the spawn time), a
+-- level 500 Ranger died 49 s into the fight to a distorted phantom, a paladin's and a sorcerer's apparition (Caelith 564 of it), and in the
+-- next fight its mana shield was drained from 68 % to 18 % in 2 s by the pack. Nothing goes while a person is near. -> how many went
+function B.quietTick(cid)
+	local c = B.copies[cid]
+	local m = c and Monster(cid)
+	if not (m and c.spot) then
+		return 0
+	end
+	local gone = 0
+	if not playerNear(c.spot) then
+		gone = B.quietArena(c.spot, m)
+		local owner = Player(c.owner)
+		local op = owner and owner:getPosition()
+		if op and op.z == c.spot.z and cheb(op, c.spot) <= (tonumber(cfg.quietRadius) or 0) and cheb(op, c.spot) > 0 then
+			gone = gone + B.quietArena(op, m)
+		end
+	end
+	c.quieted = (c.quieted or 0) + gone
+	local every = tonumber(cfg.quietEvery) or 0
+	if every > 0 then
+		addEvent(B.quietTick, math.floor(every * 1000), cid)
+	end
+	return gone
+end
+
+-- TEST ONLY (`!tester boss back`, O992): a tester that fled its copy's fight (the temple, on its health or its shield's mana) goes back to a
+-- free tile spotDistance from its own copy once the bot has rested; the arena is made quiet first. The walk from the temple cannot reach the
+-- copy (another place of the map). -> the tile, or nil and the reason
+function B.testerBack(player)
+	if not isTesterPlayer(player) then
+		return nil, "not a tester"
+	end
+	local id = B.copyOf(player)
+	local m = id and Monster(id)
+	if not m then
+		return nil, "no boss copy of its own"
+	end
+	local mp = m:getPosition()
+	if playerNear(mp) then
+		return nil, "a player is near the copy"
+	end
+	local spot = freeSpot(mp)
+	if not spot then
+		return nil, "no free tile near the copy"
+	end
+	B.quietArena(mp, m)
+	player:teleportTo(spot)
+	log(string.format("TEST ONLY: tester %s back at its copy of %s", player:getName(), m:getName()))
+	return spot
+end
+
 -- TEST ONLY (`!tester boss spawn [name]`): the copy, or nil and the reason
 function B.testerSpawn(player, which)
 	if not cfg.enabled then
@@ -188,11 +257,8 @@ function B.testerSpawn(player, which)
 		return nil, "the bot has a boss copy already"
 	end
 	local pos = player:getPosition()
-	local clear = cfg.clearRadius
-	for _, p in ipairs(Game.getSpectators(pos, false, true, clear, clear, clear, clear) or {}) do
-		if p:isPlayer() and not isTesterPlayer(p) then
-			return nil, "a player is near: the copy is not made"
-		end
+	if playerNear(pos) then
+		return nil, "a player is near: the copy is not made"
 	end
 	local here = Tile(pos)
 	if here and here:hasFlag(TILESTATE_PROTECTIONZONE) then
@@ -238,9 +304,12 @@ function B.testerSpawn(player, which)
 			players = function() return {player} end})
 	end
 	local id = monster:getId()
-	B.copies[id] = {owner = player:getId(), name = name, at = os.time(), level = level, act = act}
+	B.copies[id] = {owner = player:getId(), name = name, at = os.time(), level = level, act = act, spot = plain(spot)}
 	B.made[id] = true
 	local quiet = B.quietArena(spot, monster)
+	if (tonumber(cfg.quietEvery) or 0) > 0 then
+		addEvent(B.quietTick, math.floor(cfg.quietEvery * 1000), id) -- O992: the arena stays quiet while the copy lives
+	end
 	addEvent(function(cid)
 		local c = B.copies[cid]
 		local m = c and Monster(cid)
@@ -345,10 +414,6 @@ function B.listed()
 	end
 	scan(S.state, 0)
 	return n
-end
-
-local function plain(pos)
-	return {x = pos.x, y = pos.y, z = pos.z}
 end
 
 -- O981 b: the effect layer of an act boss copy: the fight phase, the outfit shader set now, the one of the phase (`want`), every phase's

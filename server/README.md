@@ -13271,7 +13271,7 @@ portal tile being reachable, the pick against the band table the model uses, min
 ##### 12. PvP among the testers and the tester copy of a key boss (O652)
 
 Owner 2026-11-18 (translated): "pode fazer todos os pontos", which includes letting testers fight testers. Helper v21 (`HELPER_VERSION`, bumped once for the
-whole task): `!tester pvp [state | path]`, `!tester boss [state | spawn | path | close]`. Tests: `testers_test.lua`, `testers_pvp_test.lua`, `testers_boss_test.lua`,
+whole task): `!tester pvp [state | path]`, `!tester boss [state | spawn | path | close | back]`. Tests: `testers_test.lua`, `testers_pvp_test.lua`, `testers_boss_test.lua`,
 `arena_flow_test.lua`, `battleground_flow_test.lua`, `tester_helper_test.lua`, `tester_checks_test.py`.
 
 **PvP among the testers.** Server rules:
@@ -44576,6 +44576,19 @@ Heartblood), shaders.xml names the id, client game_chaosshaders draws it.
   (`TC.scenario_hunt_step`), and a walking bot walks back as after any errand. A shield Ranger's mana potions in the temple took the
   engine's one waiting item action, so the open of its backpack was dropped and weapon 27199 stayed in the bag in three gear-ups. The
   drags now hold the mana potion and the shield above 60% health (`TC.drag_hold`).
+- **The copy held and kept quiet (O992).** Live run 48955050691 (Mystic 150, Ranger 500, Warrior 1000, Elementalist 1800). The Ranger
+  died 49 s into its first fight to a distorted phantom, two apparitions of its hunt and Caelith (564 of it). The arena was quiet only
+  at the creation, and the spawns refilled it. In the second fight the check's `io.go('hunt')` cleared the hold, so the free play's
+  back rule sent the bot to "an easier hunt" three times. That gave 16 steps in 343 s and the copy at 73%. Now:
+  - `B.quietTick` runs `quietArena` every `quietEvery` 2 s while the copy lives, round its spot and round its tester when near. Nothing
+    goes while a person is near.
+  - A check's `io.go` keeps a held bot held (`TC.check_stay`, flag `held` of `raid_mode`).
+  - A bot that fled its copy waits in the temple for the free play's rest (`CheckIO.rested`: `TC.back_due`). Then
+    `!tester boss back` (helper v75, `B.testerBack`, TEST ONLY, logged) puts it beside its own copy. At most `BOSS_BACKS` 6 a check.
+  - 58 of the run's 73 deaths came within 40 s of a town, depot or shop errand. The errand's closing `!tester hunt` teleported a
+    resting shield bot into its pack, and the set `back_at` then blocked the flee. Errands now leave a resting bot in the temple
+    (`TesterBot.errand_rests`), as the scenarios do since O990.
+  Tests: `testers_boss_test.lua`, `tester_helper_test.lua`, `testers_test.py`, `tester_checks_test.py` (BossCopyWalk).
 
 ## Campaign phase 2: NPCs, act quests, polish and audit (O968) (`tools/world_campaign.py`, `tools/campaign_audit.py`, `campaign.lua`)
 
