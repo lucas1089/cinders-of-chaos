@@ -49,6 +49,10 @@ local LOW, MID, HIGH, CART = "Low Maps", "Middle Maps", "High Maps", "Cartograph
 
 local cfg = {
 	-- the opcode (chaos_constants.lua ChaosOpcodes.waystoneAtlas) and the table (sql/chaos_waystone_atlas.sql)
+	-- O984 (owner 2026-12-11, the January beta): one atlas in the beta, the Rift Atlas (atlas_config.lua). This one is OFF:
+	-- no window, no Adventure card, no effect on the runs, no message. The first completions are still recorded quietly
+	-- (the goal board's best tier and the Ember Atlas's Waystone region keep them). true brings it back as it was.
+	enabled = false,
 	opcode = 159,
 	table = "chaos_waystone_atlas",
 	requestMs = 400,

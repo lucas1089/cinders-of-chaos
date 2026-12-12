@@ -35,7 +35,7 @@ data, problems = g.build()
 check(not problems, "the sources agree: %s" % problems)
 check(data is not None and data["launch"] == {"open": True, "at": None}, "the shipped launch is open")
 evs = {e["id"]: e for e in data["events"]} if data is not None else {}
-check(data is not None and [e["kind"] for e in data["events"]] == ["beta", "beta", "wipe", "launch", "sale"],
+check(data is not None and [e["kind"] for e in data["events"]] == ["beta", "beta", "beta", "wipe", "launch", "sale"],
       "open: the wipe, the launch and the sale are listed (not dropped), after the dated betas")
 for k in ("wipe", "launch", "founder"):
     e = evs.get(k, {})
@@ -45,6 +45,8 @@ check(evs["launch"]["patchnote"] == "" and evs["launch"]["patchnoteReady"] is Fa
 check("ainda não foi definida" in evs["launch"]["text"]["pt-BR"] and "not set yet" in evs["launch"]["text"]["en"],
       "open: the launch text says the date is not set")
 check(evs["beta1"]["start"] == "2026-10-31T15:00:00-03:00", "beta 1 starts 31 Oct 15:00")
+check(evs["beta3"]["start"] == "2027-01-29T15:00:00-03:00" and evs["beta3"]["end"] == "2027-02-21T23:00:00-03:00",
+      "beta 3 (O984): 29 Jan 15:00 to 21 Feb 23:00")
 s1 = data["seasons"][0]
 check(s1["soon"] is True and s1["start"] is None and s1["finish"] is None and s1["lengthWeeks"] == 13 and s1["lengthDays"] == 91,
       "open: Season 1 has no dates, 13 weeks long")
@@ -75,7 +77,7 @@ d2, p2 = g.build(EXAMPLE)
 check(not p2, "set: the sources agree: %s" % p2)
 check(d2["launch"] == {"open": False, "at": "2031-03-14T15:00:00-03:00"}, "set: the launch")
 ev2 = {e["id"]: e for e in d2["events"]}
-check([e["id"] for e in d2["events"]] == ["beta1", "beta2", "wipe", "launch", "founder"], "set: events in order")
+check([e["id"] for e in d2["events"]] == ["beta1", "beta2", "beta3", "wipe", "launch", "founder"], "set: events in order")
 check(ev2["wipe"]["start"] == "2031-03-12T00:00:00-03:00" and ev2["wipe"]["hasTime"] is False and ev2["wipe"]["soon"] is False,
       "set: the wipe is launch - 2 days, a date without a time")
 check(ev2["launch"]["start"] == "2031-03-14T15:00:00-03:00" and ev2["launch"]["hasTime"] is True and ev2["launch"]["status"] == "confirmed",

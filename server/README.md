@@ -24031,6 +24031,8 @@ the look text; Use in the hideout picks Tier III and Open portals runs it at lev
 
 ## Waystone Atlas (`waystone_atlas.lua`, `waystone_atlas_core.lua`, `waystone_atlas_config.lua`, `sql/chaos_waystone_atlas.sql`, client `game_riftatlas` waystone mode)
 
+**Off for the beta (O984).** `waystone_atlas_config.lua` `enabled = false`: the beta has one atlas, the Rift Atlas. Off, the tree actions answer nothing and the atlas bonuses do not apply, but a boss death still saves the map cell, so turning it on later loses nothing. The endgame actions (`eg_*`) still reach `ChaosWaystoneEndgame`. Login sends `hello` on opcode 159 only when on; the client shows the Waystone card and tabs only after it. `unlocks_config.lua` names the switch (`switch` field): no "New" and no next unlock while off. The bot rows SKIP with the switch named. docs/BETA.md section 3.4.
+
 **Level gate (O368).** `waystone_atlas_config.lua` `minLevel` 1100, the first waystone tier's level (`tests/waystone_atlas_test.lua` checks the two match): below it the opcode answers nothing but a line on `open`. The top menu shows Waystone Atlas from 1100 (`unlocks_config.lua` `waystoneatlas`).
 
 Owner 2026-10-23: the waystone maps get their own atlas, as the maps of the well-known action RPG. Opcode 159, table

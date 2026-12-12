@@ -69,8 +69,8 @@ ok(B.TESTERS_SCHEMA:find("PRIMARY KEY (`account_id`)", 1, true) ~= nil and sql:f
 local policy = readFile("deploy/launch_wipe_tables.json")
 ok(policy:find('"chaos_beta_testers":%s*{%s*"action":%s*"keep"') ~= nil, "the wipe policy keeps the table")
 local betaDoc = readFile("../docs/BETA.md")
-ok(betaDoc:find("`chaos_beta_testers`. The wipe of section 9 keeps that table", 1, true) ~= nil, "docs/BETA.md keeps the table at the wipe")
-ok(betaDoc:find("`chaos_beta_testers` count unchanged", 1, true) ~= nil, "docs/BETA.md: the wipe check counts the testers")
+ok(betaDoc:find("`chaos_beta_testers` fica, para o título \"Beta Tester\"", 1, true) ~= nil, "docs/BETA.md keeps the table at the wipe")
+ok(betaDoc:find("contagem de `chaos_beta_testers` igual", 1, true) ~= nil, "docs/BETA.md: the wipe check counts the testers")
 
 -- ====================================================================== engine
 local rows, cursor, nextId = {}, {}, 0

@@ -290,6 +290,9 @@ do
 	_G.ChaosOpcodes = {waystoneAtlas = 159}
 	_G.ChaosWaystoneAtlasConfig = cfg
 	_G.ChaosWaystoneTiersConfig = tcfg
+	-- O984: the config ships off for the beta (the Rift Atlas is the beta's atlas); the tree is tested switched on
+	eq(cfg.enabled, false, "O984: the Waystone Atlas is off for the beta")
+	cfg.enabled = true
 	dofile("data/scripts/chaos/waystone_atlas.lua")
 	local WA = ChaosWaystoneAtlas
 	local p = mkPlayer(500, 9001, MAP3)
@@ -298,6 +301,8 @@ do
 	for _, pl in ipairs(players) do
 		events.ChaosWaystoneAtlasLogin.onLogin(pl)
 	end
+	eq(#sent, 3, "on: one hello a login")
+	eq(sent[1].action, "hello", "on: the hello shows the client the Waystone tab and card")
 	local function last() return sent[#sent] end
 	local function op(pl, action, data)
 		events.ChaosWaystoneAtlasExtended.onExtendedOpcode(pl, 159, {action = action, data = data})
@@ -405,6 +410,33 @@ do
 	eq(p.orbs, 1, "two orbs (2 nodes x 0.8, rounded up)")
 	events.ChaosWaystoneAtlasLogout.onLogout(p)
 	eq(WA.state[500], nil, "cache cleared")
+	-- O984: switched off (the beta): no hello, no tree answer, no effect on a run; a boss's death saves the cells quietly;
+	-- the endgame atlas's eg_ actions still pass
+	do
+		cfg.enabled = false
+		local before = #sent
+		events.ChaosWaystoneAtlasLogin.onLogin(p)
+		eq(#sent, before, "off: no hello")
+		op(p, "open")
+		op(p, "alloc", {id = 2})
+		eq(#sent, before, "off: the tree actions answer nothing")
+		local egSeen
+		_G.ChaosWaystoneEndgame = {onAction = function(_, action) egSeen = action end}
+		op(p, "eg_open")
+		eq(egSeen, "eg_open", "off: the endgame atlas still answers")
+		_G.ChaosWaystoneEndgame = nil
+		op(p, "alloc", {id = 2})
+		WA.beginRun(3, 3, {opener = 500})
+		eq(WA.fxOfMap(3), nil, "off: the opener's tree shapes no run")
+		eq(WA.runs[3].opener, 500, "off: the run and its opener are still kept (the endgame atlas reads them)")
+		p.msgs = {}
+		eq(WA.onBossDeath({map = 3, run = 3, boss = true}), 3, "off: the cells are still saved (p, q and the stat probe inside)")
+		ok(rows[500].done:find("m3.3", 1, true) ~= nil, "off: tier 3 saved")
+		eq(#p.msgs, 0, "off: no message")
+		eq(#sent, before, "off: no credit, no state")
+		cfg.enabled = false
+		clock = clock + 5000
+	end
 	_G.ChaosWaystoneModsCore, _G.ChaosWaystoneMods = nil, nil
 end
 

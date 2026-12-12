@@ -4,6 +4,7 @@ section, the live view and the CLI flags of testers.py. Standard library only; r
 import asyncio
 import json
 import os
+import re
 import sys
 import unittest
 
@@ -214,6 +215,15 @@ class ChecklistData(unittest.TestCase):
             cfg = {'waystoneAtlas': 'waystone_atlas_config.lua'}[name]
             with open(os.path.join(root, cfg)) as f:
                 self.assertRegex(f.read(), r'\bminLevel = %d,' % level, '%s: the level of its config' % name)
+        # O984: a window a config switch turns off is a SKIP with the switch (the Waystone and Ember Atlas are off for the beta)
+        for name, cfgfile in G.OPCODE_SWITCH.items():
+            self.assertIn(name, TABLE['opcodes'])
+            with open(os.path.join(root, cfgfile)) as f:
+                off = re.search(r'^\s*enabled\s*=\s*false\s*,', f.read(), re.M) is not None
+            self.assertEqual(G.switched_off(name) == cfgfile, off, name)
+            if off:
+                self.assertIn('switched off', rows[name]['quiet'], name)
+        self.assertIsNone(G.switched_off('riftAtlas'), 'the Rift Atlas has no switch: the beta keeps it')
         self.assertEqual((rows['containerTidy'].get('prep'), rows['monsterbar'].get('prep'), rows['monsterbar']['hunt']), ('bag', 'hunt', True))
         self.assertEqual(TABLE['opcodes']['monsterbar']['hints']['query'], {'cid': '$monster'})
         self.assertEqual(TABLE['opcodes']['containerTidy']['hints']['peek'], {'cid': 0})

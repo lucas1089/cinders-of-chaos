@@ -53,6 +53,24 @@
    "end": "2026-11-08T23:00:00-03:00"
   },
   {
+   "id": "beta3",
+   "kind": "beta",
+   "status": "plan",
+   "patchnote": "",
+   "title": {
+    "pt-BR": "Beta aberto de janeiro",
+    "en": "January open beta"
+   },
+   "text": {
+    "pt-BR": "O beta volta no fim de janeiro, no mapa novo da campanha. Data alvo: o dono confirma o dia. O fim recomendado é 21/02, depois de três fins de semana. Doações ficam desligadas e cada conta recebe moedas de teste.",
+    "en": "The beta comes back at the end of January, on the new campaign map. Target date: the owner confirms the day. The recommended end is 21 Feb, after three weekends. Donations are off and every account gets test coins."
+   },
+   "patchnoteReady": false,
+   "start": "2027-01-29T15:00:00-03:00",
+   "hasTime": true,
+   "end": "2027-02-21T23:00:00-03:00"
+  },
+  {
    "id": "wipe",
    "kind": "wipe",
    "status": "open",

@@ -282,7 +282,13 @@ async def check_opcode(io, name, cls, level, check, opname, action, data=None):
 
 
 async def check_waystone(io, name, cls, level):
-    return await check_opcode(io, name, cls, level, 'waystone', 'waystoneAtlas', 'open')
+    r = await check_opcode(io, name, cls, level, 'waystone', 'waystoneAtlas', 'open')
+    if r.status == SKIP:   # O984: the Waystone Atlas is switched off for the beta: no answer is the switch, said by name
+        import tester_guided as TGD
+        off = TGD.switched_off('waystoneAtlas')
+        if off:
+            r.detail = 'the Waystone Atlas is switched off (%s enabled = false, O984)' % off
+    return r
 
 
 # ------------------------------------------------------------------------------------------ O110: runs and rewards
