@@ -1050,6 +1050,14 @@ def scenario_hunt_step(resting, walking):
     return 'walk' if walking else 'say'
 
 
+def check_stay(place, held):
+    """O992: the bot's `stay` after a check's io.go(place): True in the temple, and at the hunt while a check holds it (raid_mode, `held`).
+    io.go('hunt') set stay False inside a held check: live run 48955050691, boss_copy_walk went to the hunt from the temple to make the copy
+    (none in a protection zone), so the free-play back rule ran inside the fight and said `!tester hunt easier` three times (09:23:47,
+    09:26:35, 09:30:47): the Ranger was teleported off its copy of Caelith, made 16 steps in 343 s and left it at 73 %"""
+    return place == 'town' or bool(held)
+
+
 DRAG_HOLD_HEALTH = 60   # O990: percent health at or above which a bot that drags a piece onto its paper doll holds its mana potions and shield
 
 

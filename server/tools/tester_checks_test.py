@@ -6799,8 +6799,10 @@ class BossCopyWorld(LaneWorld):
     `mark_every` looks while it is in reach: the guide says dodge and the bot has to step off before the next look"""
 
     def __init__(self, err=None, spawn_err=None, level_ok=True, hits=3, kill=True, mark_every=4, listed=0, pz_first=False, die_after=None, blocked=(), far=True,
-                 act=None, layer='ok', pair=120):
+                 act=None, layer='ok', pair=120, fled=False):
         super().__init__(blocked=blocked, die_after=die_after)
+        # O992: fled=True puts the bot in the temple (another floor) once the copy is made: only `boss back` takes it to the fight
+        self.fled, self.bot_z, self.backs = fled, 7, 0
         # O981 b: act='Caelith' makes the copy an act boss with three phases (health over 66, over 33, the rest) and an effect layer each;
         # layer: 'ok' the server sets 33 / 34 / 35, 'wrong' sets 33 in phase 2, 'skip' sets none in phase 2, 'lost' the outfit drops it
         self.act, self.layer, self.pair, self.asked, self.layer_log = act, layer, pair, [], []
@@ -6812,7 +6814,10 @@ class BossCopyWorld(LaneWorld):
         self.marked_at, self.dodged_x, self.marks_sent, self.looks_in_reach = None, None, 0, 0
 
     def near(self):
-        return abs(self.pos[0] - 90) <= 6
+        return self.bot_z == 7 and abs(self.pos[0] - 90) <= 6
+
+    def at(self):
+        return {'x': self.pos[0], 'y': 5, 'z': self.bot_z}
 
     def phase(self):
         return 1 if self.hp > 66 else (2 if self.hp > 33 else 3)
@@ -6876,7 +6881,15 @@ class BossCopyWorld(LaneWorld):
                 return dict(self.facts(), err=self.spawn_err)
             self.spawns += 1
             self.made, self.hp = True, 100
+            if self.fled:
+                self.bot_z = 6
             return dict(self.facts(), spawned=True)
+        if command == 'boss back':
+            self.backs += 1
+            if not self.made:
+                return dict(self.facts(), err='no boss copy of its own')
+            self.bot_z, self.pos = 7, (83, 5)
+            return dict(self.facts(), back=True)
         if command == 'boss path':
             g = self.facts()['guide']
             return dict(self.facts(), path=self.path_to(g['goal']['x'], g['reach'][1])) if g['mode'] == 'walk' else dict(self.facts(), err='no goal')
@@ -7052,6 +7065,54 @@ class BossCopyWalk(unittest.TestCase):
         r, _ = self.play(hits=1, kill=False)
         self.assertEqual(r.status, TX.PASS, r.detail)
         self.assertIn('hurt the copy', r.detail)
+
+    def test_o992_a_bot_that_fled_goes_back_to_its_copy_once_rested(self):
+        # live run 48955050691: the Ranger fled its copy on its mana, the check's io.go('hunt') let it go and the free play sent it to
+        # another hunt; held in the temple now, the check takes it back to its own copy once it has rested
+        class RestIO(LaneIO):
+            def __init__(self, w):
+                super().__init__(w)
+                self.asks, self.over = 0, 0
+
+            def rested(self):
+                self.asks += 1
+                return self.asks > 3   # three looks of rest first
+
+            def rest_over(self):
+                self.over += 1
+
+        w = BossCopyWorld(fled=True)
+        io = RestIO(w)
+        r = run(TX.check_boss_copy_walk(io, 'Tester Aaa', 'Warrior', 700))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertIn('killed the copy of Talath', r.detail)
+        self.assertEqual(w.backs, 1, 'one return, after the rest')
+        self.assertEqual(io.asks, 4)
+        self.assertEqual(io.over, 1, 'the rest of the flee ended with the return')
+        self.assertIn('1 return(s) to the copy', r.detail)
+
+    def test_o992_returns_are_capped(self):
+        TX.BOSS_BUDGET = 30.0
+        w = BossCopyWorld(fled=True)
+        w.answer_back = w.answer
+
+        def no_back(command):
+            if command == 'boss back':
+                w.backs += 1
+                return dict(w.facts(), err='a player is near the copy')
+            return w.answer_back(command)
+        w.answer = no_back
+        io = LaneIO(w)   # no rested(): an io without the rest rule asks at once
+        r = run(TX.check_boss_copy_walk(io, 'Tester Aaa', 'Warrior', 700))
+        self.assertEqual(w.backs, TX.BOSS_BACKS, r.detail)
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+
+    def test_o992_far(self):
+        self.assertFalse(TX.boss_copy_far({'pos': {'x': 1, 'y': 1, 'z': 7}}))
+        boss = {'pos': {'x': 90, 'y': 5, 'z': 7}}
+        self.assertTrue(TX.boss_copy_far({'boss': boss, 'pos': {'x': 90, 'y': 5, 'z': 6}}), 'another floor')
+        self.assertTrue(TX.boss_copy_far({'boss': boss, 'pos': {'x': 90 - TX.BOSS_FAR - 1, 'y': 5, 'z': 7}}))
+        self.assertFalse(TX.boss_copy_far({'boss': boss, 'pos': {'x': 90 - TX.BOSS_FAR, 'y': 5, 'z': 7}}))
 
     def test_a_protection_zone_sends_the_bot_to_the_hunt_once(self):
         r, io = self.play(pz_first=True)

@@ -17,6 +17,10 @@ return {
 	-- arena (10) and the bot's place 7 tiles off it, plus a monster's sight. Live run 48918307807: made at the hunt spot, the copy stood
 	-- in a pack; the bot fought the pack, not the copy, and a Ranger died three times to it. 0: none removed
 	quietRadius = 16,
+	-- O992: seconds between two quiet passes while the copy lives (B.quietTick): the spawns of the hunt refill the arena out of the bot's view.
+	-- Live run 48955050691: a level 500 Ranger died 49 s into the fight to a distorted phantom and two apparitions of the hunt, and in the
+	-- next fight the pack drained its mana shield from 68% to 18% in 2 s. 0: only the pass at the creation
+	quietEvery = 2,
 	-- the copy's health as a share of the boss's: a copy is hurt by one tester, so it is made weak enough to fall in a few minutes; its
 	-- telegraphs, adds and enrage are the boss's own (the mechanics read the health the copy has)
 	healthShare = 0.02,

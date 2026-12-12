@@ -2639,6 +2639,52 @@ ok('TC.scenario_hunt_step(bool(self.back_at), self.walking())' in _src990, 'do_o
 ok("quiet = TC.drag_hold(getattr(self, 'drag_quiet', False), self.health)" in _src990 and 'self.shield_on() and not quiet and' in _src990,
    'keep_alive holds the mana potion and the shield while a check drags (O990)')
 
+# O992 (live run 48955050691): a check's io.go('hunt') keeps a held bot held, and an errand does not teleport a resting bot into its pack
+eq((TC.check_stay('town', False), TC.check_stay('hunt', False), TC.check_stay('hunt', True), TC.check_stay('town', True)),
+   (True, False, True, True), 'check_stay: the temple holds, the hunt holds only while a check holds the bot')
+
+
+class _Bot992:
+    def __init__(self, held=False, back_at=None, walk=False, stay=False, health=100, mana=None):
+        self.alive, self.died, self.held, self.back_at, self.stay, self.health = True, False, held, back_at, stay, health
+        self.rest_since, self._walk, self._mana, self.said = None, walk, mana, []
+
+    def walking(self):
+        return self._walk
+
+    def shield_mana_pct(self):
+        return self._mana
+
+    async def helper_says(self, command, kind, wait=4.0):
+        self.said.append(command)
+        return {'ok': True}
+
+
+async def _go992(bot, place):
+    return await T.CheckIO(bot, {'stop': False}).go(place)
+
+_b = _Bot992(held=True)
+asyncio.run(_go992(_b, 'hunt'))
+eq((_b.stay, _b.said), (True, ['hunt']), 'a held check goes to the hunt and stays held (the free play back rule cannot send it off)')
+_b = _Bot992(held=False, stay=True)
+asyncio.run(_go992(_b, 'hunt'))
+eq(_b.stay, False, 'a check that does not hold the bot lets it go at the hunt')
+eq(T.TesterBot.errand_rests(_Bot992(back_at=5.0)), True, 'a bot resting after a flee is not teleported to its hunt by an errand')
+eq(T.TesterBot.errand_rests(_Bot992()), False, 'a rested bot goes back to its hunt after an errand')
+eq(T.TesterBot.errand_rests(_Bot992(back_at=5.0, walk=True)), True, 'a walking bot resting after a flee rests too')
+eq(T.TesterBot.errand_rests(_Bot992(stay=True)), True, 'a held bot is never teleported by an errand')
+_src992 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testers.py'), encoding='utf-8').read()
+eq(_src992.count('not self.errand_rests()'), 5, 'do_depot, do_shop, both sell_trip exits and the hunt move ask errand_rests')
+ok('if self.errand_rests():   # O992: the rest after a flee or a death is not over' in _src992, 'do_town asks errand_rests before its closing teleport')
+_io = T.CheckIO(_Bot992(back_at=_time.monotonic() - 30, health=95, mana=40), {'stop': False})
+_io.bot.rest_since = _time.monotonic() - 30
+eq(_io.rested(), False, 'a shield bot at 40 % mana has not rested (BACK_MANA)')
+_io.bot._mana = 80
+eq(_io.rested(), True, 'at 80 % mana and 95 % health it has')
+_io.rest_over()
+eq((_io.bot.back_at, _io.bot.rest_since), (None, None), 'the return to the copy ends the rest')
+eq(T.CheckIO(_Bot992(), {'stop': False}).rested(), True, 'no rest begun: rested')
+
 for f in FAILS:
     print('FAIL ' + f)
 print('testers_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))
