@@ -148,3 +148,21 @@ id,spell,role,element,shape,cooldown,kind,over,name_en,name_pt
 249,Feral Command,damage,,single,4,ECHO+SHIELD,ECHO.pct=0.2;ECHO.delay=1500;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Primal Command,Comando Primal
 250,Crusader's Sweep,damage,holy,wave,13,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Sweep of the Holy Host,Varredura da Hoste Sagrada
 253,Lay on Hands,heal,,self,60,REFLECT,REFLECT.pct=0.33;REFLECT.radius=4,Hands of the Redeemer,Mãos do Redentor
+256,Chain Haul,damage,physical,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Chain Haul of the Iron Oath,Arrasto de Corrente do Juramento de Ferro
+257,Shieldwall Charge,damage,physical,line,7,LEECH+SHIELD,LEECH.pct=0.04;SHIELD.pct=0.1;SHIELD.secs=4;SHIELD.minHit=1,Shieldwall Charge of the Iron Oath,Investida de Muralha do Juramento de Ferro
+258,Siege Ram,damage,physical,wave,9,LINE+SHIELD,LINE.len=5;LINE.pct=0.23;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Siege Ram of the Iron Oath,Aríete de Cerco do Juramento de Ferro
+259,Warbrand Cleave,damage,physical,circle,11,RINGS+ECHO,RINGS.rings=2;RINGS.pct=0.06;ECHO.pct=0.12;ECHO.delay=1500,Warbrand Cleave of the Iron Oath,Talho Marcado do Juramento de Ferro
+260,Fall of the Iron Keep,damage,physical,around,45,CDCUT+RINGS,CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5;RINGS.rings=3;RINGS.pct=0.05,Fall of the Iron Keep of the Iron Oath,Queda da Fortaleza de Ferro do Juramento de Ferro
+264,Field Dressing,heal,,self,12,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Field Dressing of the Iron Oath,Curativo de Campo do Juramento de Ferro
+265,Anvil Toss,damage,physical,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Anvil Toss of the Iron Oath,Arremesso de Bigorna do Juramento de Ferro
+266,Rampart Shove,damage,physical,wave,7,LINE+SHIELD,LINE.len=5;LINE.pct=0.25;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=3,Rampart Shove of the Iron Oath,Empurrão de Baluarte do Juramento de Ferro
+267,Quake Stride,damage,earth,around,9,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Quake Stride of the Iron Oath,Passo Sísmico do Juramento de Ferro
+268,Colossus Rebound,damage,physical,circle,11,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Colossus Rebound of the Iron Oath,Ricochete do Colosso do Juramento de Ferro
+269,Unbreakable Siege,damage,physical,around,45,CDCUT+RINGS,CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5;RINGS.rings=3;RINGS.pct=0.05,Unbreakable Siege of the Iron Oath,Cerco Inquebrável do Juramento de Ferro
+273,Steel Recovery,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Steel Recovery of the Iron Oath,Recuperação de Aço do Juramento de Ferro
+274,Frenzied Whirl,damage,physical,around,4,RINGS,RINGS.rings=2;RINGS.pct=0.25,Frenzied Whirl of the Iron Oath,Giro Frenético do Juramento de Ferro
+275,Blood Arc,damage,physical,wave,7,LINE+SHIELD,LINE.len=5;LINE.pct=0.25;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=3,Blood Arc of the Iron Oath,Arco de Sangue do Juramento de Ferro
+276,Ravager Leap,damage,physical,circle,9,LEECH+SHIELD,LEECH.pct=0.04;SHIELD.pct=0.1;SHIELD.secs=5;SHIELD.minHit=3,Ravager Leap of the Iron Oath,Salto Devastador do Juramento de Ferro
+277,Red Maelstrom,damage,physical,around,11,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.07;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=3,Red Maelstrom of the Iron Oath,Redemoinho Rubro do Juramento de Ferro
+278,Last Rampage,damage,physical,around,45,CDCUT+RINGS,CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5;RINGS.rings=3;RINGS.pct=0.05,Last Rampage of the Iron Oath,Última Fúria do Juramento de Ferro
+282,Bloodfeast,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Bloodfeast of the Iron Oath,Banquete de Sangue do Juramento de Ferro

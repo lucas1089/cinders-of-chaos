@@ -728,3 +728,90 @@ id,spell,tier,pick,role,element,kind,over,name_en,name_pt
 253,Lay on Hands,I,2,heal,,WARD,,Ward,Resguardo
 253,Lay on Hands,II,1,heal,,LINK,,Link,Elo
 253,Lay on Hands,II,2,heal,,SANCTUARY,,Sanctuary,Santuário
+256,Chain Haul,I,1,damage,physical,CHAIN,,Chaining,Corrente
+256,Chain Haul,I,2,damage,physical,REND,,Rending,Dilacerante
+256,Chain Haul,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+256,Chain Haul,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+256,Chain Haul,II,2,damage,physical,SEEK,,Seeking,Busca
+257,Shieldwall Charge,I,1,damage,physical,PIERCE,,Piercing,Perfurante
+257,Shieldwall Charge,I,2,damage,physical,REND,,Rending,Dilacerante
+257,Shieldwall Charge,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+257,Shieldwall Charge,II,1,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+257,Shieldwall Charge,II,2,damage,physical,SIPHON,,Siphon,Sifão
+258,Siege Ram,I,1,damage,physical,ECHO,,Echo,Eco
+258,Siege Ram,I,2,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+258,Siege Ram,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+258,Siege Ram,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+258,Siege Ram,II,2,damage,physical,SPREAD,,Spreading,Contágio
+259,Warbrand Cleave,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+259,Warbrand Cleave,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+259,Warbrand Cleave,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+259,Warbrand Cleave,II,1,damage,physical,CASCADE,,Cascade,Cascata
+259,Warbrand Cleave,II,2,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+260,Fall of the Iron Keep,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+260,Fall of the Iron Keep,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+260,Fall of the Iron Keep,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+260,Fall of the Iron Keep,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+260,Fall of the Iron Keep,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+264,Field Dressing,I,1,heal,,WARD,,Ward,Resguardo
+264,Field Dressing,I,2,heal,,BLOOM,,Bloom,Florescer
+264,Field Dressing,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+264,Field Dressing,II,2,heal,,CLEANSE,,Cleanse,Purificação
+265,Anvil Toss,I,1,damage,physical,CHAIN,,Chaining,Corrente
+265,Anvil Toss,I,2,damage,physical,REND,,Rending,Dilacerante
+265,Anvil Toss,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+265,Anvil Toss,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+265,Anvil Toss,II,2,damage,physical,SEEK,,Seeking,Busca
+266,Rampart Shove,I,1,damage,physical,ECHO,,Echo,Eco
+266,Rampart Shove,I,2,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+266,Rampart Shove,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+266,Rampart Shove,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+266,Rampart Shove,II,2,damage,physical,SPREAD,,Spreading,Contágio
+267,Quake Stride,I,1,damage,earth,PULL,,Gravity Pull,Atração Gravitacional
+267,Quake Stride,I,2,damage,earth,ECHO,,Echo,Eco
+267,Quake Stride,I,3,damage,earth,SHIFT:fire,,Fire Shift,Mudança de Fogo
+267,Quake Stride,II,1,damage,earth,SPREAD,,Spreading,Contágio
+267,Quake Stride,II,2,damage,earth,AFTERMATH,,Aftermath,Rescaldo
+268,Colossus Rebound,I,1,damage,physical,SPLIT,,Splintering,Fragmentado
+268,Colossus Rebound,I,2,damage,physical,REND,,Rending,Dilacerante
+268,Colossus Rebound,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+268,Colossus Rebound,II,1,damage,physical,SEEK,,Seeking,Busca
+268,Colossus Rebound,II,2,damage,physical,CASCADE,,Cascade,Cascata
+269,Unbreakable Siege,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+269,Unbreakable Siege,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+269,Unbreakable Siege,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+269,Unbreakable Siege,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+269,Unbreakable Siege,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+273,Steel Recovery,I,1,heal,,WARD,,Ward,Resguardo
+273,Steel Recovery,I,2,heal,,BLOOM,,Bloom,Florescer
+273,Steel Recovery,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+273,Steel Recovery,II,2,heal,,CLEANSE,,Cleanse,Purificação
+274,Frenzied Whirl,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+274,Frenzied Whirl,I,2,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+274,Frenzied Whirl,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+274,Frenzied Whirl,II,1,damage,physical,CASCADE,,Cascade,Cascata
+274,Frenzied Whirl,II,2,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+275,Blood Arc,I,1,damage,physical,ECHO,,Echo,Eco
+275,Blood Arc,I,2,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+275,Blood Arc,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+275,Blood Arc,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+275,Blood Arc,II,2,damage,physical,SPREAD,,Spreading,Contágio
+276,Ravager Leap,I,1,damage,physical,PIERCE,,Piercing,Perfurante
+276,Ravager Leap,I,2,damage,physical,REND,,Rending,Dilacerante
+276,Ravager Leap,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+276,Ravager Leap,II,1,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+276,Ravager Leap,II,2,damage,physical,SIPHON,,Siphon,Sifão
+277,Red Maelstrom,I,1,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+277,Red Maelstrom,I,2,damage,physical,ECHO,,Echo,Eco
+277,Red Maelstrom,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+277,Red Maelstrom,II,1,damage,physical,SPREAD,,Spreading,Contágio
+277,Red Maelstrom,II,2,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+278,Last Rampage,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+278,Last Rampage,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+278,Last Rampage,I,3,damage,physical,SHIFT:fire,,Fire Shift,Mudança de Fogo
+278,Last Rampage,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+278,Last Rampage,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+282,Bloodfeast,I,1,heal,,WARD,,Ward,Resguardo
+282,Bloodfeast,I,2,heal,,BLOOM,,Bloom,Florescer
+282,Bloodfeast,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+282,Bloodfeast,II,2,heal,,CLEANSE,,Cleanse,Purificação

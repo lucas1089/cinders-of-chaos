@@ -852,6 +852,7 @@ def client_data_default(spells, model):
            '--   creatures = { n, ... } } },',
            '--   extras = { id, ... } (the attack spells no preset holds, newest first; the helper tops up with them last),',
            '--   ultimate = id (the class line\'s level 1200 ultimate: not one of the 5, the helper casts it when ready),',
+           '--   ultimates = { id, ... } (O982: every ultimate of a class that has more than one, the highest level first),',
            '--   heals = { { id, level }, ... } }; a preset is the best rotation of at most 5 attack spells from its level on',
            '-- (the first spell first), gap = its longest time between two casts in seconds. spells[id] = the spell numbers of every attack spell.',
            'ChaosAutoRotationData = {', '  gcd = %.1f,' % GCD, '  classes = {']
@@ -877,11 +878,15 @@ def client_data_default(spells, model):
         # last, newest first, so every attack spell can be in Auto setup's rotation (O157)
         extra = sorted((x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and x['id'] not in held and
                         not model[x['words']]['flags'] & set(NO_PRESET + (ULTIMATE,))), key=lambda x: (-x['level'], x['id']))
-        # the class's ultimate (one per class line; not one of the 5 of a preset, cast by the helper when it is ready)
+        # the class's ultimate (one per class line; not one of the 5 of a preset, cast by the helper when it is ready). O982: a class
+        # with a new A5 has more than one: `ultimates` lists them all, the highest level first (the helper takes the first one the
+        # character can cast: the quest's at 1200, then the class's own A5, then its starting class's); `ultimate` is the first
         ult = [x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and
                ULTIMATE in model[x['words']]['flags']]
-        out.append('    }, %s%sheals = {' % ('extras = { %s }, ' % ', '.join(str(x['id']) for x in extra) if extra else '',
-                                             'ultimate = %d, ' % ult[0]['id'] if ult else ''))
+        ult.sort(key=lambda x: (-x['level'], x['id']))
+        out.append('    }, %s%s%sheals = {' % ('extras = { %s }, ' % ', '.join(str(x['id']) for x in extra) if extra else '',
+                                               'ultimate = %d, ' % ult[0]['id'] if ult else '',
+                                               'ultimates = { %s }, ' % ', '.join(str(x['id']) for x in ult) if len(ult) > 1 else ''))
         for h in heals(spells, cls)[:3]:
             out.append('      { id = %d, level = %d },' % (h['id'], h['level']))
         out.append('    } },')

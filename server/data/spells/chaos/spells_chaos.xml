@@ -904,6 +904,105 @@
 <!-- BEGIN new spells (O982, docs/NOVAS_MAGIAS.md): ids 256-444, 9 a class; the line lots write their rows between their
      markers. tools/register_spells.py registers them only when config.lua says chaosWideSpellIds = true (engine src-patch 0079). -->
 	<!-- BEGIN new spells Warrior line (lot 1: Warrior 256-264, Juggernaut 265-273, Berserker 274-282) -->
+	<instant group="attack" spellid="256" name="Chain Haul" words="kah thral brak" level="12" mana="10" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/warrior/chain_haul.lua">
+		<vocation name="Warrior" />
+		<vocation name="Juggernaut" />
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="attack" spellid="257" name="Shieldwall Charge" words="ash ghar brak" level="35" mana="20" premium="0" selftarget="1" needweapon="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/warrior/shieldwall_charge.lua">
+		<vocation name="Warrior" />
+		<vocation name="Juggernaut" />
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="attack" spellid="258" name="Siege Ram" words="drai krak ul" level="75" mana="30" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/warrior/siege_ram.lua">
+		<vocation name="Warrior" />
+		<vocation name="Juggernaut" />
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="attack" spellid="259" name="Warbrand Cleave" words="kah hrun xir" level="150" mana="24" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/warrior/warbrand_cleave.lua">
+		<vocation name="Warrior" />
+		<vocation name="Juggernaut" />
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="attack" spellid="260" name="Fall of the Iron Keep" words="drai zar tyr krak" level="450" mana="285" premium="0" selftarget="1" needweapon="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/warrior/fall_of_the_iron_keep.lua">
+		<vocation name="Warrior" />
+		<vocation name="Juggernaut" />
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="support" spellid="261" name="Banner of the Iron Band" words="vyr kin vant brak" level="90" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/warrior/banner_of_the_iron_band.lua">
+		<vocation name="Warrior" />
+		<vocation name="Juggernaut" />
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="support" spellid="262" name="Forge Rhythm" words="vyr brak ira" level="45" mana="60" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/warrior/forge_rhythm.lua">
+		<vocation name="Warrior" />
+		<vocation name="Juggernaut" />
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="support" spellid="263" name="Sunder Cry" words="vok frak rhov" level="60" mana="70" premium="0" aggressive="0" selftarget="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/warrior/sunder_cry.lua">
+		<vocation name="Warrior" />
+		<vocation name="Juggernaut" />
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="healing" spellid="264" name="Field Dressing" words="saen brak ael" level="20" mana="30" premium="0" aggressive="0" selftarget="1" cooldown="12000" groupcooldown="1000" needlearn="0" script="chaos/warrior/field_dressing.lua">
+		<vocation name="Warrior" />
+		<vocation name="Juggernaut" />
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="attack" spellid="265" name="Anvil Toss" words="kah rek tyr" level="110" mana="15" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/anvil_toss.lua">
+		<vocation name="Juggernaut" />
+	</instant>
+	<instant group="attack" spellid="266" name="Rampart Shove" words="drai ghar ul" level="170" mana="15" premium="0" range="2" needweapon="1" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/rampart_shove.lua">
+		<vocation name="Juggernaut" />
+	</instant>
+	<instant group="attack" spellid="267" name="Quake Stride" words="drai grund ash" level="260" mana="33" premium="0" selftarget="1" needweapon="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/quake_stride.lua">
+		<vocation name="Juggernaut" />
+	</instant>
+	<instant group="attack" spellid="268" name="Colossus Rebound" words="kah zarn ghar" level="380" mana="99" premium="0" range="4" needweapon="1" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/colossus_rebound.lua">
+		<vocation name="Juggernaut" />
+	</instant>
+	<instant group="attack" spellid="269" name="Unbreakable Siege" words="drai zar ghar tyr" level="700" mana="285" premium="0" selftarget="1" needweapon="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/unbreakable_siege.lua">
+		<vocation name="Juggernaut" />
+	</instant>
+	<instant group="support" spellid="270" name="Aura of the Wall" words="tor kin mur" level="130" mana="150" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/aura_of_the_wall.lua">
+		<vocation name="Juggernaut" />
+	</instant>
+	<instant group="support" spellid="271" name="Anvilheart" words="tor gal tyr" level="220" mana="140" premium="0" aggressive="0" selftarget="1" cooldown="40000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/anvilheart.lua">
+		<vocation name="Juggernaut" />
+	</instant>
+	<instant group="support" spellid="272" name="Challenging Roar" words="vok vas khar" level="320" mana="140" premium="0" aggressive="0" selftarget="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/challenging_roar.lua">
+		<vocation name="Juggernaut" />
+	</instant>
+	<instant group="healing" spellid="273" name="Steel Recovery" words="saen tor brak" level="150" mana="90" premium="0" aggressive="0" selftarget="1" cooldown="15000" groupcooldown="1000" needlearn="0" script="chaos/juggernaut/steel_recovery.lua">
+		<vocation name="Juggernaut" />
+	</instant>
+	<instant group="attack" spellid="274" name="Frenzied Whirl" words="kah khar spir" level="110" mana="20" premium="0" selftarget="1" needweapon="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/berserker/frenzied_whirl.lua">
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="attack" spellid="275" name="Blood Arc" words="drai sang ul" level="170" mana="16" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/berserker/blood_arc.lua">
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="attack" spellid="276" name="Ravager Leap" words="ash skai hrun" level="260" mana="95" premium="0" range="5" needweapon="1" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/berserker/ravager_leap.lua">
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="attack" spellid="277" name="Red Maelstrom" words="drai cruor spir" level="380" mana="25" premium="0" selftarget="1" needweapon="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/berserker/red_maelstrom.lua">
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="attack" spellid="278" name="Last Rampage" words="kah zar khar ira" level="700" mana="285" premium="0" selftarget="1" needweapon="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/berserker/last_rampage.lua">
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="support" spellid="279" name="War Drums" words="vyr kin khar" level="130" mana="150" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/berserker/war_drums.lua">
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="support" spellid="280" name="Blood Oath" words="vyr cruor sang" level="220" mana="140" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/berserker/blood_oath.lua">
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="support" spellid="281" name="Terrifying Howl" words="vok skre vas" level="320" mana="140" premium="0" aggressive="0" selftarget="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/berserker/terrifying_howl.lua">
+		<vocation name="Berserker" />
+	</instant>
+	<instant group="healing" spellid="282" name="Bloodfeast" words="saen sang cruor" level="150" mana="90" premium="0" aggressive="0" selftarget="1" cooldown="15000" groupcooldown="1000" needlearn="0" script="chaos/berserker/bloodfeast.lua">
+		<vocation name="Berserker" />
+	</instant>
 	<!-- END new spells Warrior line -->
 	<!-- BEGIN new spells Ranger line (lot 2: Ranger 283-291, Deadeye 292-300, Beastmaster 301-309) -->
 	<!-- END new spells Ranger line -->

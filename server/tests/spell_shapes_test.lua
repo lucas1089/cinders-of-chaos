@@ -176,6 +176,8 @@ local function spec(shape, extra)
 	for k, v in pairs(extra or {}) do s[k] = v end
 	return s
 end
+-- the synthetic ids reuse ids of the real lines (their configs may be loaded): clear the registry first
+N.spells, N.byId = {}, {}
 N.register({
 	t_chain = spec("chain", {id = 256, jumps = 3, jumpRadius = 2, falloff = 0.5, shot = "test_shot"}),
 	t_zone = spec("zone", {id = 257, radius = 1, pulses = 3, pulseMs = 1000}),

@@ -719,7 +719,7 @@ def quest_spell_problems(spell, cls, level, spells, table, timers=None):
             out.append('%s (%d) needs level %s' % (spell, sid, s['level']))
         if row:
             ids = {x for p in row['presets'] for x in p['spells']} | set(row.get('extras') or []) | (
-                {row['ultimate']} if row.get('ultimate') else set())
+                set(row.get('ultimates') or ([row['ultimate']] if row.get('ultimate') else [])))
             if timers is not None and sid in timers:
                 continue
             if sid not in ids:
@@ -13281,13 +13281,16 @@ def load_table(path):
         text = f.read()
     head, _, _ = text.partition('  spells = {')
     out = {}
-    for m in re.finditer(r'\[(\d+)\] = \{ name = "([^"]+)", presets = \{(.*?)\}, (?:extras = \{ ([\d, ]*) \}, )?(?:ultimate = (\d+), )?heals', head, re.S):
+    for m in re.finditer(r'\[(\d+)\] = \{ name = "([^"]+)", presets = \{(.*?)\}, (?:extras = \{ ([\d, ]*) \}, )?(?:ultimate = (\d+), )?(?:ultimates = \{ ([\d, ]*) \}, )?heals', head, re.S):
         presets = []
         for p in re.finditer(r'\{ level = (\d+), gap = [\d.]+, spells = \{ ([\d, ]+) \}', m.group(3)):
             presets.append({'level': int(p.group(1)), 'spells': [int(x) for x in p.group(2).split(',')]})
         out[m.group(2)] = {'voc': int(m.group(1)), 'presets': presets,
                            'extras': [int(x) for x in (m.group(4) or '').split(',') if x.strip()],
-                           'ultimate': int(m.group(5)) if m.group(5) else None}
+                           'ultimate': int(m.group(5)) if m.group(5) else None,
+                           # O982: a class with a new A5 has more than one ultimate (the line's 1200 one first)
+                           'ultimates': [int(x) for x in (m.group(6) or '').split(',') if x.strip()] or
+                                        ([int(m.group(5))] if m.group(5) else [])}
     return out
 
 

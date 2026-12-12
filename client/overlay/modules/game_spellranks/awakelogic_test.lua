@@ -50,7 +50,8 @@ eq(A.lowestFree(A.cleanState({ on = true, slots = { 0, 2, 0 } })), 1, 'a freed s
 eq(D.rank, 20, 'rank 20') eq(D.maxSlots, 3, 'three slots') near(D.bonus, 0.1, '+10%')
 eq(D.v, 2, 'data v 2') eq(D.slots[1], 92, 'slot 1 costs 92 Seals') eq(D.slots[3], 229, 'slot 3 costs 229')
 local count = 0
-for id, e in pairs(D.spells) do count = count + 1 end
+-- O982: the new spell blocks (ids 256 and up) add their awakened spells; the 149 of before stay
+for id, e in pairs(D.spells) do if id < 256 then count = count + 1 end end
 eq(count, 149, '149 spells')
 eq(A.nameOf(D, 206), 'Cataclysm of Cinders', 'English name') eq(A.nameOf(D, 206, true), 'Cataclismo de Cinzas', 'pt-BR name')
 eq(A.nameOf(D, 9999), nil, 'no entry') eq(A.nameOf(nil, 206), nil, 'no data')
@@ -133,7 +134,9 @@ if cfg then
       eq(D.spells[tonumber(id)].en, en, 'the English name of ' .. id) eq(D.spells[tonumber(id)].pt, pt, 'the pt-BR name of ' .. id)
     end
   end
-  eq(rows, 149, 'awakened.csv rows read')
+  local total = 0
+  for _ in pairs(D.spells) do total = total + 1 end
+  eq(rows, total, 'awakened.csv rows read: one a spell of the data (149 before O982)')
 end
 local pt = slurp('client/overlay/modules/client_chaos_locale/pt_br.lua')
 if pt then

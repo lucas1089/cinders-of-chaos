@@ -474,7 +474,18 @@ ICONS = [  # (spell name, theme, glyph)
     # the Beastmaster's wolf spells (O332, cells 370-371; they took the free spell ids 35 and 39)
     ('Pack Howl', 'frost', 'howl'), ('Rending Pounce', 'blood', 'pounce'),
     # Raise Bone Archer back (O350, cell 372; spell id 40): the flat bone arrows of its old cell 299, which Splinter Volley kept
-    ('Raise Bone Archer', 'bone', 'arrows')]
+    ('Raise Bone Archer', 'bone', 'arrows'),
+    # Warrior line (O982): Warrior 256-264, Juggernaut 265-273, Berserker 274-282, in spell id order (cells 373-399)
+    ('Chain Haul', 'steel', 'chain'), ('Shieldwall Charge', 'steel', 'shieldwave'), ('Siege Ram', 'bone', 'hammer'),
+    ('Warbrand Cleave', 'ember', 'greataxe'), ('Fall of the Iron Keep', 'steel', 'mountain'),
+    ('Banner of the Iron Band', 'ember', 'banner'), ('Forge Rhythm', 'ember', 'hammer'), ('Sunder Cry', 'steel', 'howl'),
+    ('Field Dressing', 'nature', 'cross'),
+    ('Anvil Toss', 'steel', 'slam'), ('Rampart Shove', 'steel', 'wave'), ('Quake Stride', 'bone', 'slam'),
+    ('Colossus Rebound', 'steel', 'ricochet'), ('Unbreakable Siege', 'steel', 'gate'), ('Aura of the Wall', 'steel', 'shield'),
+    ('Anvilheart', 'ember', 'shield'), ('Challenging Roar', 'ember', 'howl'), ('Steel Recovery', 'steel', 'cross'),
+    ('Frenzied Whirl', 'blood', 'sweep'), ('Blood Arc', 'blood', 'wave'), ('Ravager Leap', 'blood', 'pounce'),
+    ('Red Maelstrom', 'blood', 'swirl'), ('Last Rampage', 'blood', 'greataxe'), ('War Drums', 'ember', 'ring'),
+    ('Blood Oath', 'blood', 'drop'), ('Terrifying Howl', 'shadow', 'howl'), ('Bloodfeast', 'blood', 'fang')]
 
 def render(theme, glyph):
     c = COL[theme]

@@ -457,8 +457,9 @@ do
   -- O474: the Lich's default set moved with the dot rule (Soul Rot x1.5, Blightbrand x1.25), so a one target set now differs from it
   eq(table.concat(A.variantNames(21), ','), 'single,alt,alt2', 'the Lich has one target (it had none before O474) and the alternatives')
   eq(#A.variantNames(999), 0, 'an unknown class has none')
-  local at500 = A.variantsAt(4, 500)
-  eq(#at500, 3, 'three variants of the Warrior at 500'); eq(at500[1].name, 'single', 'in the choice order'); eq(at500[2].name, 'pack', 'then pack')
+  -- O982: the Warrior line's new spells made the Warrior's pack set the default one at 500, so the order is read at 400
+  local at500 = A.variantsAt(4, 400)
+  eq(#at500, 3, 'three variants of the Warrior at 400'); eq(at500[1].name, 'single', 'in the choice order'); eq(at500[2].name, 'pack', 'then pack')
   eq(at500[3].name, 'alt', 'then the alternative (O873)')
 end
 
@@ -495,7 +496,10 @@ end
 -- select with a variant: the variant's set where there is one, the default everywhere else
 do
   local all = function() return true end
-  local noUlt = function(id) return id ~= D.classes[4].ultimate end
+  -- O982: the Warrior has more than one ultimate (`ultimates`): none of them in this check
+  local ults = {}
+  for _, u in ipairs(D.classes[4].ultimates or { D.classes[4].ultimate }) do ults[u] = true end
+  local noUlt = function(id) return not ults[id] end
   local plain = A.select(4, 500, noUlt)
   local single = A.select(4, 500, noUlt, { variant = 'single' })
   local e = A.variantFor(4, 500, 'single')

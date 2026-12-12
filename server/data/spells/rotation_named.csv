@@ -1,53 +1,50 @@
 class,level,rotation,kind,element,spells,dps_1t,dps_5t
 Warrior,100,before,,,Butcher's Gyre;Earthbreaker;Scything Arc;Bonebreaker,137.6,504.4
-Warrior,100,best,,,Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc;Bonebreaker,141.5,488.9
-Warrior,100,default,,physical,Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc;Bonebreaker,141.5,488.9
-Warrior,100,alt,anchor,physical,Earthbreaker;Scything Arc;Bonebreaker,125.6,490.6
-Warrior,100,alt2,anchor,physical,Butcher's Gyre;Scything Arc;Bonebreaker,122.1,362.6
+Warrior,100,best,,,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,175.3,666.8
+Warrior,100,default,,physical,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,175.3,666.8
+Warrior,100,alt,anchor,physical,Siege Ram;Earthbreaker;Scything Arc;Shieldwall Charge;Bonebreaker,154.7,611.2
+Warrior,100,alt2,anchor,physical,Siege Ram;Butcher's Gyre;Scything Arc;Shieldwall Charge;Chain Haul,162.1,567.1
 Warrior,500,before,,,Bastion Cry;Colossus Fall;Scything Arc;Gorehook;Rift Cleaver,514.3,1617.5
-Warrior,500,best,,,Bastion Cry;Colossus Fall;Scything Arc;Gorehook;Rift Cleaver,514.3,1617.5
-Warrior,500,default,,physical,Keepfall;Colossus Fall;Scything Arc;Gorehook;Rift Cleaver,499.4,1766.2
-Warrior,500,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,545.2,1481.5
-Warrior,500,pack,,physical,Keepfall;Colossus Fall;Earthbreaker;Scything Arc;Rift Cleaver,450.1,1917.5
-Warrior,500,alt,anchor,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Rift Cleaver,533.6,1553.5
+Warrior,500,best,,,Warbrand Cleave;Colossus Fall;Siege Ram;Scything Arc;Gorehook,480.5,1669.2
+Warrior,500,default,,physical,Keepfall;Colossus Fall;Earthbreaker;Scything Arc;Rift Cleaver,455.2,1942.9
+Warrior,500,single,,physical,Bastion Cry;Colossus Fall;Headsman's Hurl;Rift Cleaver;Bonebreaker,508.7,1312.0
+Warrior,500,alt,anchor,physical,Keepfall;Colossus Fall;Siege Ram;Scything Arc;Vaulting Cleave,442.3,1858.8
 Warrior,1000,before,,,Bastion Cry;Colossus Fall;Scything Arc;Gorehook;Rift Cleaver,735.0,2292.2
-Warrior,1000,best,,,Bastion Cry;Colossus Fall;Scything Arc;Gorehook;Rift Cleaver,735.0,2292.2
-Warrior,1000,default,,physical,Keepfall;Bastion Cry;Colossus Fall;Scything Arc;Headsman's Hurl,742.9,2536.5
-Warrior,1000,single,,physical,Keepfall;Bastion Cry;Reaping Gyre;Headsman's Hurl;Gorehook,814.0,2040.3
-Warrior,1000,pack,,physical,Keepfall;Colossus Fall;Earthbreaker;Reaping Gyre;Rift Cleaver,666.2,2710.8
-Warrior,1000,alt,anchor,physical,Keepfall;Colossus Fall;Reaping Gyre;Gorehook;Rift Cleaver,753.4,2416.2
+Warrior,1000,best,,,Warbrand Cleave;Colossus Fall;Siege Ram;Scything Arc;Gorehook,699.8,2392.5
+Warrior,1000,default,,physical,Keepfall;Colossus Fall;Earthbreaker;Scything Arc;Gorehook,672.1,2650.6
+Warrior,1000,single,,physical,Warbrand Cleave;Butcher's Gyre;Reaping Gyre;Gorehook;Rift Cleaver,741.2,1845.8
+Warrior,1000,alt,anchor,physical,Bastion Cry;Colossus Fall;Scything Arc;Gorehook;Rift Cleaver,735.0,2292.2
 Juggernaut,100,before,,,Butcher's Gyre;Earthbreaker;Scything Arc;Bonebreaker,137.6,504.4
-Juggernaut,100,best,,,Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc;Bonebreaker,141.5,488.9
-Juggernaut,100,default,,physical,Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc;Bonebreaker,141.5,488.9
-Juggernaut,100,alt,anchor,physical,Earthbreaker;Scything Arc;Bonebreaker,125.6,490.6
-Juggernaut,100,alt2,anchor,physical,Butcher's Gyre;Scything Arc;Bonebreaker,122.1,362.6
+Juggernaut,100,best,,,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,175.3,666.8
+Juggernaut,100,default,,physical,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,175.3,666.8
+Juggernaut,100,alt,anchor,physical,Siege Ram;Earthbreaker;Scything Arc;Shieldwall Charge;Bonebreaker,154.7,611.2
+Juggernaut,100,alt2,anchor,physical,Siege Ram;Butcher's Gyre;Scything Arc;Shieldwall Charge;Chain Haul,162.1,567.1
 Juggernaut,500,before,,,Bastion Cry;Colossus Fall;Earthbreaker;Scything Arc;Rift Cleaver,477.8,1817.2
-Juggernaut,500,best,,,Bastion Cry;Colossus Fall;Earthbreaker;Scything Arc;Rift Cleaver,477.8,1817.2
-Juggernaut,500,default,,physical,Bastion Cry;Colossus Fall;Earthbreaker;Scything Arc;Rift Cleaver,477.8,1817.2
-Juggernaut,500,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,553.8,1490.7
-Juggernaut,500,pack,,physical,Keepfall;Colossus Fall;Earthbreaker;Scything Arc;Rift Cleaver,456.2,1938.6
-Juggernaut,500,alt,anchor,physical,Keepfall;Colossus Fall;Scything Arc;Gorehook;Rift Cleaver,506.8,1783.2
+Juggernaut,500,best,,,Colossus Fall;Anvil Fall;Siege Ram;Quake Stride;Rampart Shove,487.7,2101.5
+Juggernaut,500,default,,physical,Colossus Fall;Anvil Fall;Siege Ram;Quake Stride;Rampart Shove,487.7,2101.5
+Juggernaut,500,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,562.2,1532.6
+Juggernaut,500,alt,anchor,physical,Colossus Fall;Anvil Fall;Siege Ram;Butcher's Gyre;Earthbreaker,474.8,2099.9
 Juggernaut,1000,before,,,Colossus Fall;Anvil Fall;Scything Arc;Headsman's Hurl;Rift Cleaver,705.9,2582.7
-Juggernaut,1000,best,,,Colossus Fall;Anvil Fall;Scything Arc;Headsman's Hurl;Rift Cleaver,705.9,2582.7
-Juggernaut,1000,default,,physical,Keepfall;Colossus Fall;Scything Arc;Gorehook;Rift Cleaver,749.4,2603.5
-Juggernaut,1000,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,808.7,2156.9
-Juggernaut,1000,pack,,physical,Colossus Fall;Anvil Fall;Butcher's Gyre;Earthbreaker;Reaping Gyre,670.8,2855.6
-Juggernaut,1000,alt,anchor,physical,Bastion Cry;Colossus Fall;Earthbreaker;Scything Arc;Gorehook,726.6,2557.6
+Juggernaut,1000,best,,,Colossus Fall;Anvil Fall;Siege Ram;Quake Stride;Rampart Shove,712.6,3064.6
+Juggernaut,1000,default,,physical,Colossus Fall;Anvil Fall;Siege Ram;Quake Stride;Reaping Gyre,706.8,3047.5
+Juggernaut,1000,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Rift Cleaver,785.3,2302.1
+Juggernaut,1000,alt,anchor,physical,Colossus Fall;Anvil Fall;Siege Ram;Butcher's Gyre;Earthbreaker,702.5,3088.8
 Berserker,100,before,,,Butcher's Gyre;Earthbreaker;Scything Arc;Bonebreaker,144.1,528.2
-Berserker,100,best,,,Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc;Bonebreaker,148.2,512.0
-Berserker,100,default,,physical,Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc;Bonebreaker,148.2,512.0
-Berserker,100,alt,anchor,physical,Earthbreaker;Scything Arc;Bonebreaker,131.6,513.9
-Berserker,100,alt2,anchor,physical,Butcher's Gyre;Scything Arc;Bonebreaker,127.9,379.8
+Berserker,100,best,,,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,183.6,698.4
+Berserker,100,default,,physical,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,183.6,698.4
+Berserker,100,alt,anchor,physical,Siege Ram;Earthbreaker;Scything Arc;Shieldwall Charge;Bonebreaker,162.0,640.2
+Berserker,100,alt2,anchor,physical,Siege Ram;Butcher's Gyre;Scything Arc;Shieldwall Charge;Chain Haul,169.8,594.0
 Berserker,500,before,,,Colossus Fall;Rampage Leap;Butcher's Gyre;Skyfall Cleave;Earthbreaker,460.8,2154.7
-Berserker,500,best,,,Colossus Fall;Rampage Leap;Butcher's Gyre;Skyfall Cleave;Earthbreaker,464.7,2141.5
-Berserker,500,default,,physical,Colossus Fall;Rampage Leap;Butcher's Gyre;Skyfall Cleave;Earthbreaker,464.7,2141.5
-Berserker,500,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,575.0,1584.4
-Berserker,500,alt,anchor,physical,Keepfall;Colossus Fall;Rampage Leap;Headsman's Hurl;Bonebreaker,526.2,1876.7
+Berserker,500,best,,,Colossus Fall;Rampage Leap;Ravager Leap;Siege Ram;Blood Arc,493.2,2296.1
+Berserker,500,default,,physical,Colossus Fall;Rampage Leap;Ravager Leap;Siege Ram;Blood Arc,493.2,2296.1
+Berserker,500,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,581.4,1616.1
+Berserker,500,alt,anchor,physical,Colossus Fall;Rampage Leap;Ravager Leap;Butcher's Gyre;Skyfall Cleave,485.6,2246.0
 Berserker,1000,before,,,Colossus Fall;Rampage Leap;Butcher's Gyre;Skyfall Cleave;Reaping Gyre,658.2,2865.6
-Berserker,1000,best,,,Colossus Fall;Rampage Leap;Butcher's Gyre;Skyfall Cleave;Earthbreaker,640.6,2933.6
-Berserker,1000,default,,physical,Colossus Fall;Rampage Leap;Butcher's Gyre;Skyfall Cleave;Earthbreaker,640.6,2933.6
-Berserker,1000,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,788.9,2165.8
-Berserker,1000,alt,anchor,physical,Keepfall;Colossus Fall;Skyfall Cleave;Scything Arc;Gorehook,690.6,2743.0
+Berserker,1000,best,,,Colossus Fall;Rampage Leap;Siege Ram;Ravager Leap;Blood Arc,668.0,3105.3
+Berserker,1000,default,,physical,Keepfall;Bastion Cry;Red Maelstrom;Warbrand Cleave;Colossus Fall,720.0,3019.4
+Berserker,1000,single,,physical,Keepfall;Bastion Cry;Reaping Gyre;Headsman's Hurl;Gorehook,843.4,2187.2
+Berserker,1000,pack,,physical,Red Maelstrom;Warbrand Cleave;Colossus Fall;Rampage Leap;Ravager Leap,693.7,3172.1
+Berserker,1000,alt,anchor,physical,Keepfall;Colossus Fall;Rampage Leap;Reaping Gyre;Gorehook,777.3,2955.1
 Ranger,100,before,,,Blessed Earth;Sanctum Burst;Skewering Line;Dawnpiercer;Phantom Javelin,116.8,368.7
 Ranger,100,best,,,Blessed Earth;Sanctum Burst;Skewering Line;Dawnpiercer;Phantom Javelin,116.8,368.7
 Ranger,100,default,,holy,Blessed Earth;Sanctum Burst;Skewering Line;Dawnpiercer;Phantom Javelin,116.8,368.7

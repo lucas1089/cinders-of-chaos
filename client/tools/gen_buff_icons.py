@@ -871,6 +871,9 @@ SPELL_ICONS = {
     'ironbound_oath': 'vok brak ael ruun', 'unblinking_gaze': 'vyr oth sag ael', 'veil_of_whispers': 'tor zhul vael nyx',
     'shroud_of_knives': 'fen nyx kaen umh', 'dirge_of_the_legion': 'tor oss vael kyng', 'lotus_stance': 'saen qhal mil dhun',
     'mantle_of_dawn': 'tor sol aur emb',
+    # Warrior line (O982): the auras and buffs of new_spells_warrior_config.lua (bar key ns_<spell key>)
+    'ns_anvilheart': 'tor gal tyr', 'ns_aura_of_the_wall': 'tor kin mur', 'ns_banner_of_the_iron_band': 'vyr kin vant brak',
+    'ns_blood_oath': 'vyr cruor sang', 'ns_forge_rhythm': 'vyr brak ira', 'ns_war_drums': 'vyr kin khar',
 }
 
 DEBUFFS = {'poison', 'burning', 'energy', 'bleeding', 'drowning', 'freezing', 'dazzled', 'cursed', 'paralyze', 'drunk',

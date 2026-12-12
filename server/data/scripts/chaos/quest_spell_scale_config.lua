@@ -15,10 +15,13 @@
 -- value in brackets): Elementalist Prismatic Rupture 1.25 (1.06), Eclipse of Ruin 1.60 (1.29); Lich Funeral of Kings 1.20 (1.01);
 -- Templar Pyre of Absolution 0.90 (0.85), Hammer of Ember Dawn 1.00 (0.97); Sentinel Pyre of Absolution a curve (0.78: its
 -- gain fell from 4.7% at 500 to 0.1% at 1200 with one number), Hammer of Ember Dawn 0.95 (0.84).
+-- O982 (Warrior line, 2026-12-12): the line's new spells (ids 256-282) moved the best sets of the three classes; refitted with
+-- rotation_sim.py --check (old value in brackets): Keepfall Warrior 1.00 (0.95), Juggernaut 0.97 (0.89), Berserker the curve +0.06;
+-- Judgment of Iron Warrior 0.91 (0.86), Juggernaut 0.93 (0.84), Berserker 0.91 (0.85).
 -- Plain table, Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 ChaosQuestSpellScale = {
-	["Keepfall"] = {["Warrior"] = 0.95, ["Juggernaut"] = 0.89, ["Berserker"] = {{500, 1.04}, {600, 1.05}, {800, 1.07}, {1000, 1.08}, {1200, 1.03}}},
-	["Judgment of Iron"] = {["Warrior"] = 0.86, ["Juggernaut"] = 0.84, ["Berserker"] = 0.85},
+	["Keepfall"] = {["Warrior"] = 1.00, ["Juggernaut"] = 0.97, ["Berserker"] = {{500, 1.10}, {600, 1.11}, {800, 1.13}, {1000, 1.14}, {1200, 1.09}}},
+	["Judgment of Iron"] = {["Warrior"] = 0.91, ["Juggernaut"] = 0.93, ["Berserker"] = 0.91},
 	["Moonshard Rain"] = {["Ranger"] = {{500, 0.93}, {600, 0.93}, {800, 0.91}, {1000, 0.91}, {1200, 0.82}}, ["Deadeye"] = {{500, 1.89}, {600, 1.88}, {800, 1.86}, {1000, 1.88}, {1200, 1.71}}, ["Beastmaster"] = {{500, 0.70}, {800, 0.61}, {1000, 0.57}, {1200, 0.54}}},
 	["Dawnbreaker Shot"] = {["Ranger"] = 1.14, ["Deadeye"] = 1.66, ["Beastmaster"] = 0.43},
 	["Prismatic Rupture"] = {["Mystic"] = {{500, 1.11}, {600, 1.13}, {800, 0.91}, {1000, 0.93}, {1200, 0.96}}, ["Elementalist"] = {{500, 1.50}, {600, 1.51}, {800, 1.53}, {1000, 1.55}, {1200, 1.59}}, ["Illusionist"] = 1.18},

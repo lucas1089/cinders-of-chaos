@@ -84,6 +84,7 @@ local NO_LEVEL = {} -- (a) the character level
 local NO_ML = {} -- (b) the magic level
 local NOT_A_HIT = { -- the number the mock sees is not damage or a heal: the rules do not apply
 	[247] = "Bloodrage: the number is the health the spell costs its caster (10% of the current health), not a hit",
+	[280] = "Blood Oath (O982, Warrior line): the number is the health the spell costs its caster (10% of the current health), not a hit",
 }
 local NO_VALUE = {} -- a damage spell the mock cannot cast to a number: a PROBES entry reads the number of the helper it calls
 -- the helper a spell's number comes from, for a spell whose cast needs state the mock does not have (a companion out, a
