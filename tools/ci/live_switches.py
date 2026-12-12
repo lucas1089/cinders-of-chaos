@@ -30,6 +30,7 @@ SWITCHES = {
     'altar': ('altar_config.lua', 'Altar of Embers (O874; it acts only in a season of its mechanic)'),
     'realmwar': ('realmwar_config.lua', 'Realm War window, hooks, NPC and bosses (O864; the Frontier map swap is not installed)'),
     'ssfrace': ('ssf_race_config.lua', 'Self-Found race question and ladder (O876; asked at a login at or below level 8)'),
+    'waystoneatlas': ('waystone_atlas_config.lua', 'Waystone Atlas, off for the beta (O984: the Rift Atlas is kept); the run may turn it on to keep it working'),
     'wanderingpaths': ('wandering_paths_config.lua', 'Wandering Paths: the Pathwarden, the offer, gold options and a path (O964; closed check wandering_paths)'),
 }
 
