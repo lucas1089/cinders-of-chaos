@@ -41,7 +41,7 @@ local function sourcesNow(players)
 			if hasTimer(pl, spec.id) then
 				local party = pl:getParty()
 				out[#out + 1] = {id = pl:getId(), pos = pl:getPosition(), party = party and party:getLeader():getId() or nil,
-					radius = spec.radius, kind = spec.kind, value = spec.value, spellId = spec.id}
+					radius = spec.radius, kind = X.auraKey(spec), value = spec.value, spellId = spec.id}
 			end
 		end
 	end
@@ -97,13 +97,39 @@ function X.readDebuffs(monster, t)
 end
 
 -- -------------------------------------------------------------------------------------------- the damage hook
-function X.onHealth(creature, attacker, p, s, origin, t)
+-- the element name of a combat type, for the narrowed aura keys (X.auraKey)
+local function elementOf(ptype)
+	local names = {
+		[COMBAT_PHYSICALDAMAGE or -1] = "physical", [COMBAT_FIREDAMAGE or -2] = "fire", [COMBAT_ICEDAMAGE or -3] = "ice",
+		[COMBAT_ENERGYDAMAGE or -4] = "energy", [COMBAT_EARTHDAMAGE or -5] = "earth", [COMBAT_DEATHDAMAGE or -6] = "death",
+		[COMBAT_HOLYDAMAGE or -7] = "holy",
+	}
+	return ptype and names[ptype]
+end
+X.elementOf = elementOf
+
+-- the value of an aura kind and its narrowed keys that fit this hit (an element aura, a damage over time aura)
+local function auraFor(id, kind, el, dot, t)
+	local v = X.value(id, kind, t)
+	local f = 1 + v
+	if el then
+		f = f * (1 + X.value(id, kind .. ":" .. el, t))
+	end
+	if dot then
+		f = f * (1 + X.value(id, kind .. ":dot", t))
+	end
+	return f - 1
+end
+
+function X.onHealth(creature, attacker, p, s, origin, t, ptype)
 	t = t or now()
+	local el = elementOf(ptype)
+	local dot = ORIGIN_CONDITION ~= nil and origin == ORIGIN_CONDITION
 	local victimPlayer = creature:isPlayer()
 	local attackerPlayer = attacker and attacker.isPlayer and attacker:isPlayer()
 	local f = 1
 	if victimPlayer then
-		local aura = X.value(creature:getId(), "damageTaken", t)
+		local aura = auraFor(creature:getId(), "damageTaken", el, dot, t)
 		if aura > 0 then
 			local templar = 0
 			if ChaosTemplar and ChaosTemplar.activeAura then
@@ -115,7 +141,10 @@ function X.onHealth(creature, attacker, p, s, origin, t)
 	end
 	if attacker and attacker ~= creature then
 		if attackerPlayer then
-			local dealt = X.value(attacker:getId(), "damageDealt", t)
+			local dealt = auraFor(attacker:getId(), "damageDealt", el, dot, t)
+			if el then
+				dealt = (1 + dealt) * (1 + X.value(attacker:getId(), "elemental:" .. el, t)) - 1
+			end
 			if dealt > 0 then
 				f = f * (1 + X.pvp(dealt, victimPlayer))
 			end
@@ -139,7 +168,7 @@ function event.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 	if primaryType == COMBAT_HEALING or (#specs("aura") == 0 and #specs("debuff") == 0) then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
 	end
-	local ok, a, b = pcall(X.onHealth, creature, attacker, primaryDamage, secondaryDamage, origin)
+	local ok, a, b = pcall(X.onHealth, creature, attacker, primaryDamage, secondaryDamage, origin, nil, primaryType)
 	if not ok then
 		print("[ChaosNewSpells] " .. tostring(a))
 		return primaryDamage, primaryType, secondaryDamage, secondaryType

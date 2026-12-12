@@ -283,11 +283,11 @@ do
 	eq(healthPart, 1000, "the health part is the rest, not cut a second time")
 	ok(paid + healthPart <= 3000, "the parts together are at most the cap")
 	ok(next(RF._capMark) == nil, "no mark left when the engine call ends")
-	-- the mana holds only 500: the health part is cap - 500
+	-- the mana holds only 500: the health part is cap - 500, at most 60% of the health (O983)
 	local q = newPlayer(3000, 2000, 3000, 500, true)
 	paid, healthPart = shieldHit(q, g, raw)
 	eq(paid, 500, "500 mana")
-	eq(healthPart, 2500, "the health pays the rest of the cap")
+	eq(healthPart, 1800, "the health pays the rest of the cap, never more than 60% of the health (O983)")
 	ok(paid + healthPart <= 3000, "the sum holds")
 	-- a raising event that acts on the rest only (no mana shield provider): the health event holds cap - paid
 	local r = newPlayer(3000, 2000, 3000, 500, true)
@@ -304,9 +304,12 @@ do
 	paid, healthPart, total = shieldHit(u, g, 1000)
 	eq(total, math.floor(1000 * mult), "a hit under the cap: its multiplier once")
 	eq(paid + healthPart, math.floor(1000 * mult), "mana plus health is the whole hit")
-	-- no mana at all: the mana events do not run, the health event caps against the whole pool (mana counted while the shield is up)
+	-- no mana at all: the mana events do not run; O983 (live run 8: an Elite Ice Dragon took 130% of a Mystic's health with the
+	-- shield up and the mana drained): the health part is at most 60% of the health, not 60% of health + mana
 	local z = newPlayer(3000, 2000, 3000, 0, true)
-	eq(healthHit(z, g, raw), 3000, "shield up, no mana left: the ceiling is still 60% of health + mana")
+	eq(healthHit(z, g, raw), 1800, "shield up, no mana left: the health takes at most 60% of the health")
+	local z2 = newPlayer(8591, 10000, 8591, 0, true)
+	ok(healthHit(z2, g, 30000) <= math.floor(0.60 * 8591), "the live case: never a one-hit through a drained shield")
 	-- the shield is down: mana is not in the pool
 	local d = newPlayer(3000, 2000, 3000, 2000, false)
 	eq(healthHit(d, g, raw), 1800, "no shield up: the pool is the health")
@@ -343,7 +346,7 @@ do
 	eq(math.abs(pd) + math.abs(sd), 2500, "second source, mana shield up: 50% of 5000 as a whole")
 	q.mana = 0
 	local hd = capH(q, nm, -9000, COMBAT_PHYSICALDAMAGE, 0, COMBAT_NONE, 1)
-	eq(math.abs(hd), 2000, "the health event: the ceiling less the 500 the mana paid")
+	eq(math.abs(hd), 1500, "the health event: the ceiling less the 500 the mana paid, at most 50% of the health (O983)")
 	flush()
 	ok(next(RF._capMark) == nil, "no mark left")
 	-- healing, no attacker and a victim that is no player stay untouched for a second source as well

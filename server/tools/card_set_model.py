@@ -194,13 +194,21 @@ def value(cls, cfg, mult, shares, choice, extras, set_element=None):
         if set_element:
             row = cfg['sets'][set_element]
             if row['kind'] in ('damage', 'poison'):
-                part = sum(shares[n][i] for n, e in eff.items() if e == set_element)
+                part = sum(shares[n][i] for n, e in eff.items() if e == set_element and n not in SPLIT_ELEMENTS)
+                part += sum(shares[n][i] / len(els) for n, els in SPLIT_ELEMENTS.items()
+                            if n in shares and eff.get(n) == nat.get(n, PHYS) and set_element in els)
                 gain += row['pct'] / 100.0 * part
         out.append(gain + extras[i])
     return out
 
 
 SPELLS_NAT = {}
+# Mystic line (O982): spells whose hit takes more than one element; a set counts its element's share of them only
+# (Weave Rupture blows up in the element of the caster's last attack, Four Winds sends a fire, an ice, an energy and an earth wave)
+SPLIT_ELEMENTS = {
+    'Weave Rupture': ('fire', 'ice', 'energy'),
+    'Four Winds of the Weave': ('fire', 'ice', 'energy', 'earth'),
+}
 
 
 def class_rows(level=LEVEL):

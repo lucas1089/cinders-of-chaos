@@ -1,0 +1,16 @@
+// PvP by choice (O986): one small kit button at the bottom left of the game screen. Hidden while the server's rule is
+// off (everyone open). The text and colour say the state; a click asks the other one (or takes a waiting change back).
+ChaosKitButton
+  id: pvpSwitch
+  size: 84 20
+  anchors.left: parent.left
+  anchors.bottom: parent.bottom
+  margin-left: 6
+  margin-bottom: 6
+  padding: 0 6 0 6
+  font: chaos-body-12px
+
+  $mobile:
+    size: 104 30
+    margin-left: 8
+    margin-bottom: 8

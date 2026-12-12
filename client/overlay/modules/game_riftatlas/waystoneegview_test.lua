@@ -116,6 +116,16 @@ do
     end
   end
   ok(declared.refreshReset ~= nil, 'refreshReset declared before render')
+  -- O984: the Waystone Atlas card and tabs follow the server's hello (waystone_atlas_config.lua enabled; off in the beta)
+  ok(declared.addWaystoneMenu ~= nil, 'addWaystoneMenu declared before onMessage')
+  local menu = src:match('addWaystoneMenu = function%(%)(.-)\nend')
+  ok(menu and menu:find("text = 'Waystone Atlas'", 1, true) ~= nil, 'the Waystone Atlas card is added by addWaystoneMenu')
+  local plain = src:match('local function addMenu%(%)(.-)\nend')
+  ok(plain and not plain:find('Waystone', 1, true), 'addMenu adds the Rift Atlas only')
+  ok(src:find("msg.action == 'hello' then[^\n]*\n%s*waystoneOn = true") ~= nil, 'the hello switches the Waystone Atlas on')
+  ok(src:find('waystoneTab:setVisible%(waystoneOn%)') and src:find('endgameTab:setVisible%(waystoneOn%)'),
+    'the Waystone and Endgame tabs hide while off')
+  ok(src:find("if m == 'waystone' and not waystoneOn then m = 'rift' end", 1, true) ~= nil, 'off: a Waystone call opens the Rift Atlas')
 end
 
 print(string.format('waystoneegview_test: %d checks, %d failed', checks, fails))

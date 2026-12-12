@@ -15,20 +15,22 @@ return {
 	-- at 1000, 576 -> 464 at 100, 3645 -> 3658 at 500; the pool takes back what the weapon growth gives at low levels).
 	-- O707 (2026-11-21): regenerated for the lower median (weapon style power share 0.20, skill factor max 1.0): 750 5971 -> 5928,
 	-- 1500 14449 -> 14353, 2000 20053 -> 20497, 2500 24884 -> 25436.
+	-- O982 (2026-12-12): regenerated for the 189 new spells of the seven lines: 200 1137 -> 1121, 500 3658 -> 3688,
+	-- 1000 9993 -> 10189, 2500 25436 -> 26260.
 	hitCurve = {
 		{level = 1, hit = 4},
 		{level = 10, hit = 41},
 		{level = 30, hit = 133},
 		{level = 60, hit = 279},
 		{level = 100, hit = 464},
-		{level = 200, hit = 1138},
-		{level = 300, hit = 1816},
-		{level = 500, hit = 3658},
-		{level = 750, hit = 5928},
-		{level = 1000, hit = 9993},
-		{level = 1500, hit = 14353},
-		{level = 2000, hit = 20497},
-		{level = 2500, hit = 25436}
+		{level = 200, hit = 1121},
+		{level = 300, hit = 1837},
+		{level = 500, hit = 3688},
+		{level = 750, hit = 6069},
+		{level = 1000, hit = 10189},
+		{level = 1500, hit = 14747},
+		{level = 2000, hit = 21162},
+		{level = 2500, hit = 26260}
 	},
 
 	-- The median WEAPON hit by monster level (O501): the size of the hit that armour is measured against for a melee or ranged

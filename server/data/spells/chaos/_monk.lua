@@ -109,6 +109,12 @@ function MonkSpell.finisher(player)
 		c:setParameter(CONDITION_PARAM_TICKS, M.cfg.focus.durationMs)
 		player:addCondition(c)
 	end
+	-- Hollow Momentum (O982, the Shadowfist's buff, new_spells_monk_config.lua): a finisher in it gives chi back
+	local N = rawget(_G, "ChaosNewSpells")
+	local hm = N and N.spells and N.spells.hollow_momentum
+	if hm and MonkSpell.hasTimer(player, N.subOf(hm.id)) then
+		M.addChi(player, hm.chiBack)
+	end
 	return spent
 end
 

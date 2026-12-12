@@ -23,7 +23,9 @@ This module is the pure part (standard library only, seeded, unit tested by test
 The engine side (the bot, its walk, its packets) is testers.py: TesterBot.do_guided gives GuidedRun an io (see GuidedRun.run).
 """
 import asyncio
+import os
 import random
+import re
 
 OK, FAIL, SKIP, NOTEST = 'ok', 'fail', 'skip', 'no test yet'
 RESULTS = (OK, FAIL, SKIP, NOTEST)
@@ -77,6 +79,7 @@ LIMIT_ROW = {
     'closed_arena_fight': (480, 'PVP_BUDGET arena 150 s, the queue (ARENA_WAIT 40 s) and the walks of both'),
     'closed_pvp_fight': (420, 'PVP_BUDGET zone 100 s and the walk of both into the Marches'),
     'closed_battleground_match': (600, 'PVP_BUDGET bg 200 s and the call of 10 testers'),
+    'closed_pvp_optin': (180, 'three waits of 10 s plus the pads and the walk of both to the temple'),
     'closed_spell_ranks': (900, 'a hunt long enough for SP against the model\'s pace'),
     'closed_spell_use': (900, 'a real hunt with the signature cast'),
     'closed_spell_formgain': (720, 'six Form variants (FORM_VARIANTS) of FORM_CASTS casts each at the spell\'s own cooldown with the rotation paused, the fresh '
@@ -127,6 +130,7 @@ ROWS = [
     C('closed_arena_fight', A_COMBAT, 'fights a tester in an arena match', 'a foe hurt, no season row of a tester', closed=True, pair=1),
     C('closed_battleground', A_COMBAT, 'queues for the battleground', 'the queue answers (a match needs 10 testers)', closed=True),
     C('closed_battleground_match', A_COMBAT, 'plays a battleground match of testers', 'a match when 10 testers queue (SKIP with fewer)', closed=True),
+    C('closed_pvp_optin', A_COMBAT, 'turns PvP by choice on and off beside another tester in the temple', 'the guard refuses until both are on, the 10 s wait, fight, cooldown and skull refusals (O986)', closed=True, pair=1),
     B('pvp', A_COMBAT, 'pvp', 'tester_pvp', 'one PvP step of O811: a duel invitation answered or sent, a match played', 'the match result against pvp_model.py, no finding', closed=True, pair=1),
     # ---------------------------------------------------------------- classes and spells
     C('beastmaster_wolf', A_SPELLS, 'summons the wolf and watches its target', 'the wolf never targets its owner or an ally', classes=('Beastmaster',)),
@@ -284,6 +288,25 @@ OPCODE_STATE = {
 # live run 2026-12-10: the level a window answers from; a bot under it gets a SKIP with the level, not "no answer" ({opcode name: level}; the
 # test holds each to its config)
 OPCODE_LEVEL = {'waystoneAtlas': 1100}   # waystone_atlas_config.lua minLevel: below it nothing answers (O368)
+# O984: windows a config switch turns off ({opcode name: config file in data/scripts/chaos}). While the file says `enabled = false` the
+# server answers nothing on purpose (the January beta keeps one atlas, the Rift Atlas): the row is a SKIP with the switch, not a FAIL
+OPCODE_SWITCH = {'waystoneAtlas': 'waystone_atlas_config.lua', 'emberAtlas': 'emberatlas_config.lua'}
+SCRIPTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos')
+
+
+def switched_off(opname, root=None):
+    """the config file of an opcode's switch when that file says enabled = false (the first `enabled =` line), else None"""
+    f = OPCODE_SWITCH.get(opname)
+    if not f:
+        return None
+    try:
+        with open(os.path.join(root or SCRIPTS, f), encoding='utf-8') as h:
+            m = re.search(r'^\s*enabled\s*=\s*(true|false)\s*,', h.read(), re.M)
+    except OSError:
+        return None
+    return f if m and m.group(1) == 'false' else None
+
+
 # live run 2026-12-10: what a row does before its requests ({opcode name: step}): 'bag' opens the backpack as container 0 (the peek names an
 # open container), 'hunt' a short hunt first and a fresh `!tester info` (the query names a monster in view: tester_scenarios.py "$monster")
 OPCODE_PREP = {'containerTidy': 'bag', 'monsterbar': 'hunt'}
@@ -319,6 +342,9 @@ def opcode_rows(table):
             out[-1]['acts'] = tuple(a for a in OPCODE_ACTS[name] if a in e['actions'])
         if name in OPCODE_STATE:
             out[-1]['quiet'] = OPCODE_STATE[name]
+        off = switched_off(name)
+        if off:
+            out[-1]['quiet'] = 'switched off (%s enabled = false): the server answers nothing on purpose' % off
         if name in OPCODE_PREP:
             out[-1]['prep'] = OPCODE_PREP[name]
     return out

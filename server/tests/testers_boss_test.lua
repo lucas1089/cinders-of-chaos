@@ -166,6 +166,27 @@ local mf, whyF = B.testerSpawn(far, "talath")
 check(mf ~= nil, "outside the guard: a copy (" .. tostring(whyF) .. ")")
 B.testerClose(far)
 
+-- O990: the hunt monsters round a new copy go; a summon, another system's monster and a boss of the profiles stay
+do
+	local q = player("Tester Quiet", true, {x = 600, y = 600, z = 7}, 650)
+	local wild = new("monster", {name = "Infernal Phantom", pos = {x = 603, y = 600, z = 7}, maxHealth = 9000})
+	local pet = new("monster", {name = "Wolf", pos = {x = 604, y = 600, z = 7}, maxHealth = 900})
+	pet.getMaster = function() return q end
+	local marked = new("monster", {name = "Harvest Sprite", pos = {x = 605, y = 600, z = 7}, maxHealth = 900})
+	X.markWorld(marked, "players") -- a world monster of the players (another system marked it)
+	local bossy = new("monster", {name = cfg.bosses[1], pos = {x = 606, y = 600, z = 7}, maxHealth = 900})
+	spectators = {q, wild, pet, marked, bossy}
+	local mq = B.testerSpawn(q, "talath")
+	check(mq ~= nil, "O990: a copy among hunt monsters")
+	check(wild.removed and not pet.removed and not marked.removed and not bossy.removed and not mq.removed,
+		"O990: the wild hunt monster went; the summon, the marked monster, the boss and the copy stay")
+	local said = false
+	for _, l in ipairs(logged) do if l:find("1 hunt monster(s) round it removed", 1, true) then said = true end end
+	check(said, "O990: the removal is logged")
+	check(cfg.quietRadius >= cfg.arenaRadius + 4, "O990: the quiet radius covers the arena and the bot beside it")
+	B.testerClose(q)
+end
+
 local before = #logged
 spectators = {bot}
 local boss = B.testerSpawn(bot)

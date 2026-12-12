@@ -45,6 +45,20 @@ if not ChaosQuestBuffs then
 	dofile("data/scripts/chaos/quest_buffs_core.lua") -- Mantle of Dawn (level 800 line spell quest buff)
 end
 local QB = ChaosQuestBuffs
+-- O982 lot 7: the new spells of the line (new_spells_templar_config.lua) and the auras' state (class_auras_core.lua, filled by
+-- new_spells_effects.lua in this state)
+if not (ChaosNewSpells and ChaosNewSpells.load) then
+	dofile("data/scripts/chaos/new_spells_config.lua")
+	ChaosNewSpells.load()
+end
+if not ChaosClassAuras then
+	dofile("data/scripts/chaos/class_auras_core.lua")
+end
+local NS = ChaosNewSpells
+local CA = ChaosClassAuras
+local function newSpec(key)
+	return NS.spells and NS.spells[key]
+end
 
 local scripted = false -- guard: true while this file deals its own strikes
 
@@ -243,6 +257,81 @@ local function penitentStrike(playerId, attackerId, amount)
 	end
 end
 
+-- ------------------------------------------------------------------------------------- the new spells (O982 lot 7)
+-- Sentinel's Oath: the answer to a melee hit, dealt like Penitent's Wrath (own guard, ORIGIN_SPELL)
+local function oathStrike(playerId, attackerId, amount)
+	local player, target = Player(playerId), Creature(attackerId)
+	if not player or not target or target:getHealth() <= 0 or player:getHealth() <= 0 then
+		return
+	end
+	if ChaosSpell and not ChaosSpell.canAttack(player, target) then
+		return
+	end
+	scripted = true
+	local ok, err = pcall(doTargetCombat, player, target, COMBAT_HOLYDAMAGE, -amount, -amount, CONST_ME_HOLYDAMAGE, ORIGIN_SPELL)
+	scripted = false
+	if not ok then
+		print("[ChaosTemplar] " .. tostring(err))
+	end
+end
+
+-- the holy bonuses of the new spells on what a player deals: Righteous Fury (buff 433) on its own holy spell hits, Aura of Kindled
+-- Faith (aura 423, kind elemental) on the holy damage of the players it covers. The kind's rule: the strongest elemental aura a
+-- player stands in counts (ChaosClassAuras.state), so the bonus holds only while that one is Kindled Faith.
+local function newSpellOffence(creature, player, p, pType, s, sType, origin)
+	local f = 1
+	local fury = newSpec("righteousfury")
+	if fury and origin == ORIGIN_SPELL and hasTimer(player, NS.subOf(fury.id)) then
+		f = f * (1 + fury.value)
+	end
+	local faith = newSpec("kindledfaith")
+	local row = faith and CA.state[player:getId()]
+	local el = row and row.elemental
+	if el and el.spellId == faith.id and T.now() < el.untilMs then
+		f = f * (1 + CA.pvp(el.value, creature:isPlayer()))
+	end
+	if f == 1 then
+		return p, s
+	end
+	if pType == COMBAT_HOLYDAMAGE then
+		p = T.scale(p, f)
+	end
+	if sType == COMBAT_HOLYDAMAGE then
+		s = T.scale(s, f)
+	end
+	return p, s
+end
+
+-- Aura of Kindled Faith: every manaMs each player it covers wins manaShare of its maximum mana
+local function faithManaTick()
+	local faith = newSpec("kindledfaith")
+	if not faith or next(CA.state) == nil then
+		return
+	end
+	local now = T.now()
+	for id, row in pairs(CA.state) do
+		local el = row.elemental
+		if el and el.spellId == faith.id and now < el.untilMs then
+			local pl = Player(id)
+			local v = pl and math.floor(pl:getMaxMana() * faith.manaShare)
+			if v and v > 0 and pl:getHealth() > 0 then
+				pl:addMana(v)
+			end
+		end
+	end
+end
+
+local faithThink = GlobalEvent("ChaosTemplarFaithMana")
+function faithThink.onThink(interval)
+	local ok, err = pcall(faithManaTick)
+	if not ok then
+		print("[ChaosTemplar] faith: " .. tostring(err))
+	end
+	return true
+end
+faithThink:interval((newSpec("kindledfaith") or {}).manaMs or 2000)
+faithThink:register()
+
 -- damage `creature` takes from a Templar-line attacker: Radiant Strikes
 local function onOffence(creature, player, primaryDamage, secondaryDamage, origin)
 	local voc = player:getVocation():getId()
@@ -255,8 +344,11 @@ local function onOffence(creature, player, primaryDamage, secondaryDamage, origi
 	end
 	local isMeleeHit = origin == ORIGIN_MELEE and not scripted
 	if isMeleeHit then
+		-- Oath of the Pyre (O982, buff 424): the strike of every weapon hit x (1 + value) while its timer holds
+		local oath = newSpec("oathofthepyre")
+		local oathF = (oath and hasTimer(player, NS.subOf(oath.id))) and (1 + oath.value) or 1
 		local value = T.radiantDamage(voc, amount, creature:isPlayer(), CT.value(player, "ctBurningZeal", "share"),
-			QB.holyFactor(hasTimer(player, QB.cfg().subId.mantle)))
+			QB.holyFactor(hasTimer(player, QB.cfg().subId.mantle)) * oathF)
 		if value > 0 and arGate(player:getId(), "radiant") then
 			addEvent(radiantStrike, cfg().radiant.delayMs, player:getId(), creature:getId(), value)
 		end
@@ -275,6 +367,9 @@ function event.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 		local attackerPlayer = attacker and attacker:getPlayer()
 		if attackerPlayer and attackerPlayer ~= creature then
 			p, s = onOffence(creature, attackerPlayer, p, s, origin)
+			if not scripted then
+				p, s = newSpellOffence(creature, attackerPlayer, p, primaryType, s, secondaryType, origin)
+			end
 		end
 		-- Judgement: holy damage on a judged creature, from any source
 		if hasTimer(creature, SUB.judgement) then
@@ -297,6 +392,15 @@ function event.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 			local f = T.damageTakenFactor(aura, aegis, share, QB.takenFactor(hasTimer(creature, QB.cfg().subId.mantle)))
 			if f ~= 1 then
 				p, s = T.scale(p, f), T.scale(s, f)
+			end
+			-- Sentinel's Oath (O982, buff 442): a share of a melee hit taken is struck back as holy damage
+			local oath = newSpec("sentinelsoath")
+			if oath and attacker and attacker ~= creature and not scripted and origin == ORIGIN_MELEE
+					and hasTimer(creature, NS.subOf(oath.id)) then
+				local value = math.floor((math.abs(p) + math.abs(s)) * oath.value)
+				if value > 0 then
+					addEvent(oathStrike, 0, creature:getId(), attacker:getId(), value)
+				end
 			end
 			-- Penitent's Wrath: a melee / ranged hit taken from a creature is answered (what is left of it)
 			if attacker and attacker ~= creature and not scripted and (origin == ORIGIN_MELEE or origin == ORIGIN_RANGED)

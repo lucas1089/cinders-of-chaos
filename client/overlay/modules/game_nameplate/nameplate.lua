@@ -1,6 +1,6 @@
 -- Name plates over players: the active title (coloured by its source), the guild in braces and the name in gold on a
 -- small frame. Server: server/data/scripts/chaos/nameplate.lua, extended opcode 248 (plain text, see nameplatemath.lua).
---   server -> client  one plate per line: cid|title|color|guild|frame
+--   server -> client  one plate per line: cid|title|color|guild|frame[|p] (p: PvP on, O986)
 --   client -> server  q|id,id,...   players that appeared without a plate (or with an old one), batched
 -- Drawn by the engine (base patch 0022: Creature:setNameplate; the title line is the engine's Creature:setTitle).
 -- A client built without patch 0022 shows the title and guild as one block above the name, without the frame.
@@ -24,10 +24,10 @@ end
 
 local function apply(creature, rec)
   if not creature or not creature:isPlayer() then return end
-  local titleColor = rec and rec.color or M.TITLE_COLOR
+  local titleColor = M.titleColor(rec)
   if creature.setNameplate then
-    creature:setTitle(rec and rec.title or '', FONT, titleColor)
-    creature:setNameplate(M.guildText(rec and rec.guild), FONT, M.guildColor(creature:getEmblem()), M.NAME_COLOR,
+    creature:setTitle(M.titleText(rec), FONT, titleColor)
+    creature:setNameplate(M.guildText(rec and rec.guild), FONT, M.guildColor(creature:getEmblem()), M.nameColor(rec),
       M.framePath(rec and rec.frame), BORDER)
   else
     creature:setTitle(M.fallbackText(rec), FONT, titleColor)

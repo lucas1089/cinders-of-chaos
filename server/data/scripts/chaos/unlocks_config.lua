@@ -12,6 +12,8 @@
 --   title   {en, pt}: shown in "New: <title>!" and in the small window
 --   why     {{en, pt}, {en, pt}}: the two lines of the small window
 --   go      {open = "<client module>"}: the "Go" button runs the entry of the top menu (the module is where it opens)
+--   switch  optional (O984): the system's config file in data/scripts/chaos; while it says `enabled = false` the entry is
+--           never announced, never the next unlock and never in `unlocked` (unlocks_core.lua M.off)
 -- NEVER reorder or insert: the storage bits are by index; add new entries at the end (up to 50: bits 1-30 in +0 / +1,
 -- bits 31-50 in +3 / +4, see `storage`).
 return {
@@ -190,6 +192,7 @@ return {
 				{"Bring a group; the bosses scale to it.", "Leve um grupo; os chefes se ajustam a ele."}},
 			go = {open = "game_raid"}},
 		{key = "waystoneatlas", level = 1100, menu = "Waystone Atlas", source = "waystone_atlas_config.lua minLevel",
+			switch = "waystone_atlas_config.lua", -- O984: off for the beta: no "New", not the next unlock
 			title = {"Waystone Atlas", "Waystone Atlas"},
 			why = {{"Waystone maps earn points for the Waystone Atlas.", "Mapas de waystone dão pontos para o Waystone Atlas."},
 				{"Spend them to make your maps richer.", "Gaste para deixar os seus mapas mais ricos."}},

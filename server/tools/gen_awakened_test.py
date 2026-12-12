@@ -30,7 +30,8 @@ class Written(unittest.TestCase):
     def test_one_row_for_each_spell_with_forms(self):
         forms = G.read_forms()
         self.assertEqual([r['id'] for r in ROWS], sorted(forms))
-        self.assertEqual(len(ROWS), 149)
+        # O982: the new spell blocks (ids 256-444) come on top
+        self.assertEqual(len([r for r in ROWS if r['id'] < 256 or r['id'] > 444]), 149)
         for r in ROWS:
             self.assertEqual(r['spell'], forms[r['id']][0])
             self.assertEqual(r['role'], forms[r['id']][1])
@@ -107,7 +108,12 @@ class Kinds(unittest.TestCase):
     def test_one_output_part_a_row(self):
         out = {'PULSE', 'LINE', 'RINGS', 'ECHO', 'REFLECT'}
         for r in ROWS:
-            self.assertEqual(len(out & set(r['kind'].split('+'))), 1, '%d %s' % (r['id'], r['kind']))
+            n = len(out & set(r['kind'].split('+')))
+            if r['id'] in G.DESIGN and r['kind'] in ('LEECH+SHIELD', 'RINGS+ECHO'):
+                # the two O982 design kinds without exactly one output part (docs/NOVAS_MAGIAS.md section 7)
+                self.assertEqual(n, 0 if r['kind'] == 'LEECH+SHIELD' else 2, '%d %s' % (r['id'], r['kind']))
+                continue
+            self.assertEqual(n, 1, '%d %s' % (r['id'], r['kind']))
 
     def test_a_cooldown_cut_needs_a_long_cooldown(self):
         for r in ROWS:

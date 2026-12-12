@@ -66,6 +66,61 @@ return {
 		-- the level 800 buffs (no damage; the parse would call them buffs too): Ironbound Oath, Unblinking Gaze, Veil of Whispers,
 		-- Shroud of Knives, Dirge of the Legion, Lotus Stance, Mantle of Dawn
 		[143] = "buff", [150] = "buff", [153] = "buff", [156] = "buff", [159] = "buff", [173] = "buff", [178] = "buff",
+		-- Monk line (O982): strikes and the chain single, the line, rings, dash, burst, cone and ultimates area, the
+		-- self and group heals heal, auras, buffs and debuffs buff
+		[391] = "single", [394] = "single", [400] = "single", [409] = "single", [412] = "single",
+		[392] = "area", [393] = "area", [395] = "area", [401] = "area", [402] = "area", [403] = "area", [404] = "area",
+		[410] = "area", [411] = "area", [413] = "area",
+		[399] = "heal", [408] = "heal", [417] = "heal",
+		[396] = "buff", [397] = "buff", [398] = "buff", [405] = "buff", [406] = "buff", [407] = "buff", [414] = "buff",
+		[415] = "buff", [416] = "buff",
+		-- Mystic line (O982, data/spells/chaos/_mysticline.lua: the casts go through the shared code, the parse sees no damage
+		-- or heal call): Ember Darts and Mirror Needle one target plus a jump or a copy, the other attacks areas; auras, buffs and
+		-- debuffs buffs; the three heals heals
+		[310] = "single", [328] = "single",
+		[311] = "area", [312] = "area", [313] = "area", [314] = "area", [319] = "area", [320] = "area", [321] = "area",
+		[322] = "area", [323] = "area", [329] = "area", [330] = "area", [331] = "area", [332] = "area",
+		[315] = "buff", [316] = "buff", [317] = "buff", [324] = "buff", [325] = "buff", [326] = "buff", [333] = "buff",
+		[334] = "buff", [335] = "buff",
+		[318] = "heal", [327] = "heal", [336] = "heal",
+		-- Necromancer line (O982): the scripts call _necro_new.lua, so the parse reads every one as a buff; the attacks and the
+		-- heals by their shape (a chain or a delayed blast on one target is single), the auras, buffs and debuffs stay buffs
+		[364] = "single", [365] = "single", [366] = "area", [367] = "area", [368] = "area", [372] = "heal",
+		[373] = "single", [374] = "single", [375] = "area", [376] = "area", [377] = "area", [381] = "heal",
+		[382] = "single", [383] = "area", [384] = "area", [385] = "area", [386] = "area", [390] = "heal",
+		[369] = "buff", [370] = "buff", [371] = "buff", [378] = "buff", [379] = "buff", [380] = "buff",
+		[387] = "buff", [388] = "buff", [389] = "buff",
+		-- Thief line (O982, docs/NOVAS_MAGIAS.md 7): single target and chain single; zone, delay, cross, dash, wave, line and the
+		-- ultimates area; the heals heal; the auras, buffs and debuffs buff
+		[337] = "single", [338] = "area", [339] = "area", [340] = "area", [341] = "area", [342] = "buff", [343] = "buff",
+		[344] = "buff", [345] = "heal",
+		[346] = "area", [347] = "single", [348] = "area", [349] = "area", [350] = "area", [351] = "buff", [352] = "buff",
+		[353] = "buff", [354] = "heal",
+		[355] = "single", [356] = "area", [357] = "area", [358] = "area", [359] = "area", [360] = "buff", [361] = "buff",
+		[362] = "buff", [363] = "heal",
+		-- Templar line (O982): single 418 427 436; area (circle, line, wave, delayed, cross, phased) 419-422 428-431 437-440;
+		-- heal 426 435 444; aura, buff, debuff 423-425 432-434 441-443
+		[418] = "single", [427] = "single", [436] = "single",
+		[419] = "area", [420] = "area", [421] = "area", [422] = "area", [428] = "area", [429] = "area", [430] = "area",
+		[431] = "area", [437] = "area", [438] = "area", [439] = "area", [440] = "area",
+		[426] = "heal", [435] = "heal", [444] = "heal",
+		[423] = "buff", [424] = "buff", [425] = "buff", [432] = "buff", [433] = "buff", [434] = "buff", [441] = "buff",
+		[442] = "buff", [443] = "buff",
+		-- Warrior line (O982, docs/NOVAS_MAGIAS.md 7): single target and chain single, zone / cross / dash / wave / phased area,
+		-- self heals heal, auras, buffs and debuffs buff
+		[256] = "single", [257] = "area", [258] = "area", [259] = "area", [260] = "area",
+		[261] = "buff", [262] = "buff", [263] = "buff", [264] = "heal",
+		[265] = "single", [266] = "area", [267] = "area", [268] = "single", [269] = "area",
+		[270] = "buff", [271] = "buff", [272] = "buff", [273] = "heal",
+		[274] = "area", [275] = "area", [276] = "area", [277] = "area", [278] = "area",
+		[279] = "buff", [280] = "buff", [281] = "buff", [282] = "heal",
+		-- Ranger line (O982): the scripts call _new_spells_ranger.lua, so the parse reads every one as a buff; the attacks and the
+		-- heals by their shape (a chain or an aimed shot on one target is single), the auras, buffs and debuffs stay buffs
+		[283] = "single", [284] = "single", [285] = "area", [286] = "area", [287] = "area", [291] = "heal",
+		[292] = "area", [293] = "single", [294] = "single", [295] = "area", [296] = "area", [300] = "heal",
+		[301] = "area", [302] = "area", [303] = "area", [304] = "single", [305] = "area", [309] = "heal",
+		[288] = "buff", [289] = "buff", [290] = "buff", [297] = "buff", [298] = "buff", [299] = "buff",
+		[306] = "buff", [307] = "buff", [308] = "buff",
 	},
 
 	-- ------------------------------------------------------------------ the supports

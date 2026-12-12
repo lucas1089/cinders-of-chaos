@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Velkara, a Alta Sacerdotisa (O966): the boss of act II, in the Catedral de Ostenvale (zone level 140-180): the high priestess who turned the cathedral's rites to the dead. Spawned by the campaign world (tools/world_campaign.py) in the zone's boss room. Health and level: tools/boss_length_model.py CAMPAIGN_BOSSES (150 s for the median class alone at level 180); the telegraphed mechanics are boss_mechanics_config.lua; the look is a stand-in (server/data/monster/monster_campaign_looks.csv, server/README.md "Act bosses of the campaign (O966)"). -->
-<monster name="Velkara" nameDescription="Velkara, a Alta Sacerdotisa" race="undead" experience="32371" speed="95" manacost="0">
-	<health now="32371" max="32371"/>
+<monster name="Velkara" nameDescription="Velkara, a Alta Sacerdotisa" race="undead" experience="31798" speed="95" manacost="0">
+	<health now="31798" max="31798"/>
 	<look type="1534" corpse="6068"/>
 	<level min="180" max="180"/>
 	<targetchange interval="5000" chance="10"/>
@@ -23,15 +23,15 @@
 		<flag canwalkonpoison="1"/>
 	</flags>
 	<attacks>
-		<attack name="melee" interval="2000" min="-280" max="-490"/>
-		<attack name="death" interval="2000" chance="20" range="7" radius="3" target="1" min="-380" max="-630">
+		<attack name="melee" interval="2000" min="-230" max="-400"/>
+		<attack name="death" interval="2000" chance="20" range="7" radius="3" target="1" min="-310" max="-520">
 			<attribute key="shootEffect" value="suddendeath"/>
 			<attribute key="areaEffect" value="mortarea"/>
 		</attack>
-		<attack name="holy" interval="2000" chance="15" length="6" spread="0" min="-330" max="-550">
+		<attack name="holy" interval="2000" chance="15" length="6" spread="0" min="-270" max="-450">
 			<attribute key="areaEffect" value="holydamage"/>
 		</attack>
-		<attack name="death" interval="2000" chance="15" radius="3" target="0" min="-290" max="-490">
+		<attack name="death" interval="2000" chance="15" radius="3" target="0" min="-240" max="-400">
 			<attribute key="areaEffect" value="blackspark"/>
 		</attack>
 	</attacks>

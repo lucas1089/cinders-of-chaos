@@ -90,12 +90,19 @@ NEEDS = [
      'the goals window\'s mark of the teleport room', 'goals.lua'),
     ('xmas.tree', 'a free 3 x 3 spot on the main town square', 'the giant Christmas tree of the December event',
      'xmas_event.lua'),
+    ('brazier.main', '1 free tile with a clear 3 x 3, beside the main temple',
+     'the Great Brazier of the community goal (O987: community_config.lua brazier.pos; townId is another city on a world)',
+     'community.lua'),
+    ('roulette.*', 'a lever with a walkable free tile beside it and its strip of 5-14 free tiles side by side, on the main '
+     'city\'s plaza', 'the five base roulettes (O987): {lever = pos, strip = {pos, ...}}; patch_roulette.py makes the base '
+     'scripts read the strip (data/lib/chaos_place.lua positions)', 'base roulette scripts, place_marks.lua'),
     ('mainquest.*', 'none: the old main quest rests on a campaign map (mainquest_config.lua campaign.replaced)',
      'the visit and hunting marks of the old main quest steps (18 places); the campaign act quests replace them',
      'mainquest.lua, questguide.lua'),
 ]
 # the campaign generator gives these rows in the campaign json `places` (world_campaign.campaign_places, O968)
-CAMPAIGN_GIVES = ('portal.descent.main', 'portal.raid.main', 'xmas.tree', 'gather.*', 'rumour.*')
+CAMPAIGN_GIVES = ('portal.descent.main', 'portal.raid.main', 'xmas.tree', 'gather.*', 'rumour.*', 'brazier.main',
+                  'roulette.*')
 
 
 def slug(text):

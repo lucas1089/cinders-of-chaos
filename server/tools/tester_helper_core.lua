@@ -3873,4 +3873,46 @@ function H.pathsGuide(a)
 		why = m.far and "out of the camp to the nearest monster of the path's area" or "to the nearest monster of the path"}
 end
 
+-- ---------------------------------------------------------------- O986 `!tester optin` (helper v68, PvP by choice)
+-- state | probe NAME | ask on|off | fight [SECONDS] | skull | clear | reset: what tester_checks.py closed_pvp_optin reads of the switch outside a
+-- PvP place. The flips that wait 10 s are the bot's own (opcode 105 `set`, as the PvP button); `state` is the flag, the waiting change, the
+-- cooldown, the place and the fight / skull facts; `probe NAME` asks the guard's rule (pvp_optin.lua X.guard, the onTargetCombat callback's
+-- own function) both ways between the bot and another tester, never a hit; `ask on|off` is X.ask (the button's server path) with its key.
+-- TEST ONLY, closed test mode only, logged: `fight` (the in-fight condition for 1-10 s), `skull` (a white skull, only on a bot without one),
+-- `clear` (the condition and the helper's own skull off), `reset` (the flag off, no cooldown, no waiting change). While pvp_optin_config.lua
+-- enabled = false every answer is {err = "pvp optin off"}.
+H.COMMANDS.optin = true
+H.OPTIN_USAGE = "usage: optin [state | probe NAME | ask on|off | fight [SECONDS] | skull | clear | reset]"
+H.OPTIN_OFF = "pvp optin off"
+H.OPTIN_FIGHT = {default = 4, max = 10}
+
+function H.parseOptin(arg)
+	local s = tostring(arg or "")
+	local low = s:lower()
+	if low:match("^%s*$") or low:match("^%s*state%s*$") then
+		return {what = "state"}
+	end
+	for _, w in ipairs({"skull", "clear", "reset"}) do
+		if low:match("^%s*" .. w .. "%s*$") then
+			return {what = w}
+		end
+	end
+	local want = low:match("^%s*ask%s+(%a+)%s*$")
+	if want == "on" or want == "off" then
+		return {what = "ask", want = want == "on"}
+	end
+	if low:match("^%s*fight%s*$") then
+		return {what = "fight", secs = H.OPTIN_FIGHT.default}
+	end
+	local secs = tonumber(low:match("^%s*fight%s+(%d+)%s*$"))
+	if secs and secs >= 1 and secs <= H.OPTIN_FIGHT.max then
+		return {what = "fight", secs = secs}
+	end
+	local name = s:match("^%s*[Pp][Rr][Oo][Bb][Ee]%s+(.-)%s*$")
+	if name and name ~= "" and #name <= 30 and name:match("^[%a][%a ']*$") then
+		return {what = "probe", name = name}
+	end
+	return nil, H.OPTIN_USAGE
+end
+
 return H

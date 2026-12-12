@@ -136,7 +136,8 @@ ok(any('not a spell of a class' in b for b in check(GOOD, doc=doc)), 'a doc spel
 spells = C.game_spells()
 bad = C.problems(C.read_rows(), spells, C.spell_elements(), LISTS, numbers, C.doc_rows())
 ok(bad == [], 'the repository passes: %s' % bad[:5])
-ok(len(spells) == 149, '149 attack and healing spells: %d' % len(spells))
+old = [i for i in spells if i < 256 or i > 444]  # O982: the new spell blocks (ids 256-444) come on top
+ok(len(old) == 149, '149 attack and healing spells: %d' % len(old))
 ok(len(C.doc_rows()) == 91, 'the doc wrote 91 spell rows (85 attack, 6 heal): %d' % len(C.doc_rows()))
 
 if fails:

@@ -689,7 +689,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Refresh the apt index (the steps below install -dev packages)
-        run: sudo apt-get update -qq
+        run: |
+          # packages.microsoft.com answered 403 on 2026-12-12 and fails the whole update; this job needs nothing from it
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update -qq
 
       - name: Display scale, pure parts (C++; header from server src-patch 0037)
         if: env.CI_ALL == 'true'
@@ -2715,6 +2718,7 @@ jobs:
           python3 -I server/tools/check_hunt_returns_test.py  # every hunt of the hall has a way back (tile rule, map check)
           python3 -I server/tools/patch_reward_chests_test.py
           python3 -I server/tools/patch_spawn_fields_test.py  # small fire under the base spawns in fire lairs
+          python3 -I server/tools/patch_world_base_scripts_test.py  # base-map global events off on a generated world (O988)
           python3 -I server/tools/patch_map_fixes_test.py  # broken teleports, the sea round the hall, the temple portal gallery
           python3 -I server/tools/patch_start_chest_test.py  # the base starter chest cut off the map, its script disabled
           python3 -I server/tools/patch_temple_tidy_test.py  # O386: the east purple teleport and clutter off Cinderhold's temple
@@ -3016,6 +3020,10 @@ jobs:
       - name: Whole-world walk of the campaign map (installed world read, plan of every city / act / crossing, split by region, fake bots on a fake world, PASS / FAIL / INCOMPLETE; O985)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_worldwalk_test.py
+
+      - name: Routes of the world walk over the installed map (A*, doors, holes and ladders, waypoints; O988)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_worldroute_test.py
 
       - name: Tester bots in parties and talking (share rule, partner pick, invites, handover, leave rules, lines by context, pace and cap, answers, deliveries, talk packets; O804)
         if: env.CI_ALL == 'true'
@@ -3671,7 +3679,7 @@ jobs:
     needs: scope
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.models == 'true') }}
     runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
-    timeout-minutes: 40
+    timeout-minutes: 60  # rotation_sim batched (O982 spells); margin over the ~20 min job
     steps:
       - uses: actions/checkout@v4
 
@@ -3810,6 +3818,12 @@ jobs:
 
       - name: Bosses at their planned length for the typical damage after the round (boss_length_model.py --check and its test; dungeons_difficulty.lua, rift_config.lua, the Omen, Ascended, Cinderheart and raid boss health; O475; the world pocket bosses 300 s alone, 200 s with five, O704)
         run: python3 -I server/tools/boss_length_model.py --check && python3 -I server/tools/boss_length_model_test.py
+
+      - name: Act bosses of the campaign hit within the limits against the median class at their level, under the hit cap 40% / marked 60% (O989, campaign_boss_model.py --check and its test, both modes; campaign_bosses_config.lua hitCap, campaign_boss_balance_config.lua, the seven act boss files, their boss_mechanics_config.lua profiles)
+        run: |
+          python3 -I server/tools/campaign_boss_model.py --check
+          python3 -I server/tools/campaign_boss_model.py --check --today
+          python3 -I server/tools/campaign_boss_model_test.py
 
       - name: Pinnacle bosses (O667) kill in 420 s alone and 300 s with five for the median class, hit within the healing limits, and a set of fragments takes 2.5-7 hours of top content (pinnacle_model.py --check and its test; pinnacle_config.lua, pinnacle_balance_config.lua, the XML of the four bosses, their boss_mechanics_config.lua profiles)
         run: |
@@ -4278,6 +4292,11 @@ jobs:
       - name: The seven act bosses of the campaign sit at their ids (gen_campaign_bosses.py live, pair 120, O966; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_campaign_bosses.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: The new spell effects and missiles sit at their ids (build_pair_new_spells.py live, pair 121, O982)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/build_pair_new_spells.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: Code-drawn wings sit as drawn, the north view level with the south (gen_drawn_wings.py live, pair 89, O770)

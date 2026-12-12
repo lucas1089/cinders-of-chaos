@@ -23,15 +23,15 @@
 		<flag canwalkonpoison="1"/>
 	</flags>
 	<attacks>
-		<attack name="melee" interval="2000" min="-450" max="-900"/>
-		<attack name="physical" interval="2000" chance="20" length="8" spread="0" min="-490" max="-810">
+		<attack name="melee" interval="2000" min="-290" max="-580"/>
+		<attack name="physical" interval="2000" chance="20" length="8" spread="0" min="-320" max="-520">
 			<attribute key="areaEffect" value="redspark"/>
 		</attack>
-		<attack name="holy" interval="2000" chance="15" range="7" target="1" min="-430" max="-720">
+		<attack name="holy" interval="2000" chance="15" range="7" target="1" min="-280" max="-460">
 			<attribute key="shootEffect" value="holy"/>
 			<attribute key="areaEffect" value="holyarea"/>
 		</attack>
-		<attack name="physical" interval="2000" chance="15" radius="3" target="0" min="-410" max="-680">
+		<attack name="physical" interval="2000" chance="15" radius="3" target="0" min="-260" max="-440">
 			<attribute key="areaEffect" value="redspark"/>
 		</attack>
 	</attacks>

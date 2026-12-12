@@ -12,15 +12,15 @@
     },
     {
       "file": "docs/BETA.md",
-      "has": "Sat 31 Oct, 15:00"
+      "has": "**Sex 29/01/2027, 15:00**"
     },
     {
       "file": "docs/BETA.md",
-      "has": "Sat 7 Nov, 15:00"
+      "has": "Dom 21/02/2027, 23:00"
     },
     {
       "file": "docs/BETA.md",
-      "has": "Launch date: on hold"
+      "has": "A data do lançamento segue em aberto"
     },
     {
       "file": "server/data/scripts/chaos/launch_config.lua",
@@ -40,7 +40,7 @@
     },
     {
       "file": "docs/BETA.md",
-      "has": "Decided 2026-10-29"
+      "has": "Decidido em 2026-10-29"
     },
     {
       "file": "server/data/scripts/chaos/season_config.lua",
@@ -98,6 +98,24 @@
       "text": {
         "pt-BR": "Os personagens do primeiro fim de semana continuam. Entre os dois fins de semana saem as correções, com uma nota de patch curta.",
         "en": "Characters from the first weekend stay. Fixes ship between the two weekends, with a short patch note."
+      }
+    },
+    {
+      "id": "beta3",
+      "kind": "beta",
+      "status": "plan",
+      "date": "2027-01-29",
+      "time": "15:00",
+      "endDate": "2027-02-21",
+      "endTime": "23:00",
+      "patchnote": "",
+      "title": {
+        "pt-BR": "Beta aberto de janeiro",
+        "en": "January open beta"
+      },
+      "text": {
+        "pt-BR": "O beta volta no fim de janeiro, no mapa novo da campanha. Data alvo: o dono confirma o dia. O fim recomendado é 21/02, depois de três fins de semana. Doações ficam desligadas e cada conta recebe moedas de teste.",
+        "en": "The beta comes back at the end of January, on the new campaign map. Target date: the owner confirms the day. The recommended end is 21 Feb, after three weekends. Donations are off and every account gets test coins."
       }
     },
     {

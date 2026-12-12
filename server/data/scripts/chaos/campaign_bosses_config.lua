@@ -7,8 +7,17 @@
 --   level    the top of the zone's band: the file's <level min max> and the level H of the spell ranks is read at
 --   look     the stand-in outfit of the file (a worn boss look, no hunt monster's; monster_campaign_looks.csv waits for the art pass)
 -- The health, attacks and loot are the files (tools/tune_monsters.py CAMPAIGN_BAND); the fight's telegraphs are the profiles of
--- boss_mechanics_config.lua; the kill time is tools/boss_length_model.py CAMPAIGN_BOSSES (150 s alone at the level).
+-- boss_mechanics_config.lua; the kill time is tools/boss_length_model.py CAMPAIGN_BOSSES (150 s alone at the level); the hits against the
+-- median class and the hit cap are tools/campaign_boss_model.py (O989).
 return {
+	-- O989 (owner 2026-12-12 "Sim"): one hit of an act boss on a player takes at most `share` x the player's pool (hitcap_core.lua H.pool:
+	-- the maximum health, plus the maximum mana under a mana shield; the health part also at most share x the maximum health, O983), a
+	-- marked attack of its fight (boss_mechanics.lua's scripted hit of a share of the health) at most `telegraph`. The rule and the numbers
+	-- are the pinnacle bosses' (O690, pinnacle_config.lua hitCap); the reasons and the limits: campaign_boss_balance_config.lua `hitCap`,
+	-- the check tools/campaign_boss_model.py. Live run O981 c: Caelith hit a level 500 Mystic for 57% of its health in one hit.
+	-- `enabled = false` switches the cap off (the other sources of ChaosHitCap stay).
+	hitCap = {enabled = true, share = 0.40, telegraph = 0.60},
+
 	bosses = {
 		{name = "O Carniçal do Poço", file = "o_carnical_do_poco.xml", act = 0, zone = "Poço de Brenmoor", level = 15, look = 18},
 		{name = "Grael", file = "grael.xml", act = 1, zone = "Fortaleza do Dízimo", level = 80, look = 1497},

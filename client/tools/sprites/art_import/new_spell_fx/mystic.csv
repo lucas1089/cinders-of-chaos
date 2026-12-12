@@ -1,1 +1,44 @@
-id,name,kind,recipe,element,w,h,phases,ms,seed,dx,dy,size,note
+id,name,kind,recipe,form,element,w,h,phases,ms,seed,dx,dy,size,note
+9437,nsf_mystic_ember_hit,effect,burst,flame,fire,1,1,7,100,1,0,0,0.95,Ember Darts: a dart bursts into embers that rise
+9438,nsf_mystic_frost_lattice,effect,sigil,glyph,ice,1,1,8,100,2,0,0,0.97,Frost Lattice: a frost star on each tile of the cross; crystals fall slowly
+9439,nsf_mystic_static_arc,effect,pulse,aura,energy,1,1,7,100,3,0,0,0.97,Static Orb: blue arcs crackle on the tiles beside the orb path
+9440,nsf_mystic_rune_fire,effect,sigil,glyph,fire,3,3,10,100,4,1,1,0.9,Weave Rupture: the fire rune on the ground; radius 2; before the blast
+9441,nsf_mystic_rune_ice,effect,sigil,glyph,ice,3,3,10,100,5,1,1,0.9,Weave Rupture: the ice rune on the ground; radius 2; before the blast
+9442,nsf_mystic_rune_energy,effect,sigil,glyph,energy,3,3,10,100,6,1,1,0.9,Weave Rupture: the energy rune on the ground; radius 2; before the blast
+9443,nsf_mystic_blast_fire,effect,burst,flame,fire,3,3,9,100,7,1,1,0.8,Weave Rupture: the rune explodes in fire; radius 2
+9444,nsf_mystic_blast_ice,effect,burst,shards,ice,3,3,9,100,8,1,1,0.8,Weave Rupture: the rune explodes in ice; radius 2
+9445,nsf_mystic_blast_energy,effect,burst,sparks,energy,3,3,9,100,9,1,1,0.8,Weave Rupture: the rune explodes in lightning; radius 2
+9446,nsf_mystic_wind_fire,effect,burst,flame,fire,1,1,7,100,10,0,0,0.98,Four Winds: the fire wave sweeps along the arm
+9447,nsf_mystic_wind_ice,effect,burst,shards,ice,1,1,7,100,11,0,0,0.98,Four Winds: the ice wave sweeps along the arm
+9448,nsf_mystic_wind_energy,effect,burst,bolt,energy,1,1,7,100,12,0,0,0.98,Four Winds: the energy wave sweeps along the arm
+9449,nsf_mystic_wind_earth,effect,burst,crack,earth,1,1,7,100,13,0,0,0.98,Four Winds: the earth wave sweeps along the arm
+9450,nsf_mystic_resonance,effect,sigil,glyph,arcane,3,3,12,100,14,1,1,0.9,Arcane Resonance: glyphs turn round the caster
+9451,nsf_mystic_surge,effect,pillar,threads,arcane,1,1,8,100,15,0,0,0.93,Arcane Surge: threads of light rise round the body
+9452,nsf_mystic_unravel,effect,ring,orbit,arcane,1,1,7,100,16,0,0,0.97,Elemental Unravel: coloured threads come loose from the target
+9453,nsf_mystic_mend,effect,pillar,column,arcane,1,1,8,100,17,0,0,0.95,Weave Mend: a column of soft arcane light heals the caster
+9454,nsf_mystic_magma,effect,burst,flame,fire,1,1,8,100,18,0,0,0.98,Magma Spout: magma bubbles up from the tile; embers rise
+9455,nsf_mystic_hail,effect,burst,shards,ice,1,1,7,100,19,0,0,0.95,Hailstorm Spiral: a hailstone shatters on the tile
+9456,nsf_mystic_cage_bolt,effect,pillar,beam,energy,1,1,7,100,20,0,0,0.97,Thunder Cage: a bolt strikes inside the cage of pillars
+9457,nsf_mystic_convergence,effect,burst,flame,fire,1,1,8,100,21,0,0,1.0,Elemental Convergence: the three bolts meet and burst
+9458,nsf_mystic_meteor_warn,effect,ring,shock,fire,3,3,7,100,22,1,1,0.6,Cataclysm Rain: the warning ring where a meteor will land
+9459,nsf_mystic_meteor,effect,burst,crack,fire,3,3,9,100,23,1,1,0.9,Cataclysm Rain: the meteor lands and leaves a crater of fire
+9460,nsf_mystic_attunement,effect,pulse,orbit,arcane,3,3,12,100,24,1,1,0.9,Elemental Attunement: four points of colour turn round the caster
+9461,nsf_mystic_overflow,effect,burst,sparks,energy,1,1,8,100,25,0,0,0.97,Overflow: sparks spill over from the body
+9462,nsf_mystic_brittle,effect,ring,shock,ice,1,1,8,100,26,0,0,0.95,Brittle Frost: ice covers the feet; flakes fall
+9463,nsf_mystic_cocoon,effect,pulse,aura,fire,1,1,10,100,27,0,0,0.97,Cinder Cocoon: a cocoon of embers wraps the caster
+9464,nsf_mystic_needle_hit,effect,burst,shards,energy,1,1,7,100,28,0,0,0.93,Mirror Needle: the glass needle shatters in a bright reflection
+9465,nsf_mystic_swirl,effect,ring,orbit,energy,1,1,8,100,29,0,0,0.98,Phantasm Swirl: faces of mist turn round the illusionist
+9466,nsf_mystic_false_floor,effect,pulse,aura,death,1,1,9,100,30,0,0,0.98,False Floor: the ground turns into a pit that sways up
+9467,nsf_mystic_kaleido,effect,burst,shards,energy,1,1,7,100,31,0,0,0.97,Kaleidoscope Ray: shards of colour along the bent ray
+9468,nsf_mystic_reflection,effect,burst,face,energy,1,1,8,100,32,0,0,1.0,Hall of Endless Reflections: an image strikes; radius 1
+9469,nsf_mystic_haven,effect,sigil,square,arcane,3,3,12,100,33,1,1,0.9,Lucid Haven: a mirror frame on the floor round the caster
+9470,nsf_mystic_muse,effect,pillar,threads,holy,1,1,8,100,34,0,0,0.93,Muses Grace: notes of light rise from the party
+9471,nsf_mystic_fog,effect,pulse,mist,arcane,1,1,9,100,35,0,0,0.97,Mind Fog: a purple mist sways up round the target
+9472,nsf_mystic_prism_heal,effect,pillar,column,holy,1,1,8,100,36,0,0,0.95,Prismatic Renewal: a prism of light heals a party member
+380,nsf_mystic_ember_dart,missile,orb,flame_bolt,fire,1,1,2,100,37,0,0,0.6,Ember Darts: a dart of embers
+381,nsf_mystic_static_orb,missile,orb,spark_orb,energy,1,1,4,100,38,0,0,0.9,Static Orb: a slow orb of static
+382,nsf_mystic_conv_fire,missile,orb,flame_bolt,fire,1,1,2,100,39,0,0,0.8,Elemental Convergence: the fire bolt
+383,nsf_mystic_conv_ice,missile,orb,shard_shot,ice,1,1,2,100,40,0,0,0.8,Elemental Convergence: the ice bolt
+384,nsf_mystic_conv_energy,missile,orb,spark_orb,energy,1,1,2,100,41,0,0,0.8,Elemental Convergence: the energy bolt
+385,nsf_mystic_meteor_shot,missile,orb,meteor,fire,1,1,2,100,42,0,0,1.0,Cataclysm Rain: a meteor falls from the sky
+386,nsf_mystic_glass_needle,missile,orb,shard_shot,energy,1,1,2,100,43,0,0,0.5,Mirror Needle: a needle of glass

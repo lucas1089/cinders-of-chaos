@@ -590,6 +590,49 @@ def speech(name, text):
 
 ok(TC.own_speech(speech('Tester Aac', 'Aaaah...'), 'Tester Aac', b'Aaaah...'), 'own_speech: the bot itself')
 ok(not TC.own_speech(speech('Tester Aad', 'Aaaah...'), 'Tester Aac', b'Aaaah...'), 'own_speech: a neighbour is not')
+# O983 (live run 8, 2026-12-12): the coordinator read "no shield cast" in a run where the bot cast it: the cast had no line of its own
+# (only a tally), and a check held the bot with the old last-resort flee only, so three deaths in checks came with the mana drained. Now
+# every cast is a log line, the server's words as the bot's own speech confirm it (the engine says a spell's words only when the cast went
+# through), a cast with no words within SHIELD_HEARD is "not confirmed", the report and the console have a section, and a held bot leaves
+# on its mana too
+rsh = T.Results(1)
+sh = T.TesterBot(9, dict(bot), A(), 1, rsh, {'rotation': [hit], 'heal': heal, 'all': [hit, heal, shield]})
+sh.conn, sh.cid = C(), 0x10000009
+said_sh, logged_sh = [], []
+sh.say = lambda text, kind=1: said_sh.append(text)
+rsh.log = lambda b, kind, text: logged_sh.append(text)
+sh.mana, sh.mana_max = 900, 1000
+sh.keep_alive(800.0)
+eq(said_sh, ['tor ael'], 'shield log: cast')
+ok(any(l == 'mana shield: cast tor ael at 90 % mana' for l in logged_sh), 'shield log: the cast is a line of the activity log')
+sh.read(speech('Tester Zzz', 'tor ael'))
+ok(sh.shield_sent is not None, 'shield log: a neighbour saying the words confirms nothing')
+sh.read(speech(sh.name, 'tor ael'))
+ok(sh.shield_sent is None and any(l.startswith('mana shield: up') for l in logged_sh), 'shield log: its own words confirm the cast')
+sh.keep_alive(800.0 + TC.SHIELD_EVERY + 1)
+eq(said_sh.count('tor ael'), 2, 'shield log: cast again')
+sh.on_text('You do not have enough mana.')
+sh.keep_alive(800.0 + TC.SHIELD_EVERY + 1 + TC.SHIELD_HEARD + 0.5)
+ok(any(l.startswith('mana shield: cast not confirmed by the server') for l in logged_sh), 'shield log: no words: not confirmed, with the refusal')
+eq(rsh.d['shield'][sh.name], {'cast': 2, 'up': 1, 'unheard': 1}, 'shield log: the run table')
+lines = TC.shield_report_lines(rsh.d['shield'])
+ok(lines[1].startswith('Mana shield (O983)') and '2 cast(s), 1 confirmed by the server, 1 not confirmed, 0 flee(s) on mana' in lines[2],
+   'shield report: the section: %s' % lines)
+eq(TC.shield_report_lines({}), [], 'shield report: no shield bot, no section')
+# a check holds the bot (stay): the old last-resort rule and the mana rule of a shield bot
+eq((TC.stay_flee_due(15, False, False, False, None, None), TC.stay_flee_due(15, True, False, False, None, None),
+    TC.stay_flee_due(90, True, True, True, 20, 1000), TC.stay_flee_due(90, True, True, True, 150, 1000),
+    TC.stay_flee_due(90, True, True, False, 20, 1000)),
+   ('low', None, 'mana', 'mana', None), 'stay_flee_due: low as before, mana for a shield bot only')
+sh.stay = True
+sh.back_at = 10.0   # an earlier flee of the check: the check never clears it
+sh.mana = 20
+sh.keep_alive(900.0)
+eq(said_sh[-1], '!tester town', 'a check holds the shield bot: it leaves at 2 % mana all the same (live run 8: 72 % to 2 % in 13 s, then dead)')
+eq(rsh.d['shield'][sh.name].get('flee'), 1, 'the flee on mana is counted')
+sh.keep_alive(905.0)
+eq(said_sh.count('!tester town'), 1, 'and not again within 30 s')
+
 rp = T.Results(1)
 pb = T.TesterBot(2, dict(bot), A(), 1, rp, {'rotation': [], 'heal': None})
 pb.conn, pb.cid = C(), 0x10000002
@@ -1460,7 +1503,8 @@ sent_k = kb.conn.out
 moves = [b for b in sent_k if b[:1] == b'\x78']
 eq(moves[0], TC.move_packet((0xFFFF, 0x40, 3), 13001, 3, (0xFFFF, 1, 0), 1), 'the better piece is moved to its equipment slot')
 eq(moves[1], TC.move_packet((0xFFFF, 0x40, 5), 13003, 5, (10, 20, 7), 4), 'the junk is moved to the floor of the own tile')
-ok(sent_k[0][:3] == b'\x87\x00\x82', 'the backpack is opened first (close container 0, then the use packet, O832)')
+ok(sent_k[0] == TC.open_bag_packets(sent_k[0][-4] | sent_k[0][-3] << 8) and sent_k[0][:2] == b'\x87\x00',
+   'the backpack is opened first (close every container id, then the use packet, O832, O983)')
 eq((rk.d['keep'].get('equipped'), rk.d['keep'].get('dropped')), (1, 1), 'counted: one worn, one dropped')
 ok(not any(c.startswith('bag wipe') for c in said_k), 'the helper did not wipe')
 # a piece the server will not let it wear: remembered
@@ -1530,7 +1574,8 @@ ib.conn, ib.cid, ib.alive, ib.died = KC(), 0x1000000c, True, False
 cio = T.CheckIO(ib, {'stop': False, 'until': 1e12})
 asyncio.run(cio.open_bag(1988))
 asyncio.run(cio.use_with(0, 111, 1, 222))
-eq(ib.conn.out[0], b'\x87\x00' + TC.use_packet((0xFFFF, 3, 0), 1988), 'open_bag closes container 0, then uses the backpack slot (O832: a second use closed an open backpack)')
+eq(ib.conn.out[0], b''.join(bytes([0x87, c]) for c in range(16)) + TC.use_packet((0xFFFF, 3, 0), 1988),
+   'open_bag closes every container id, then uses the backpack slot (O832: a second use closed an open backpack; O983: open under id 1 or 2 too)')
 eq(TC.close_container_packet(0), b'\x87\x00', 'close container 0')
 eq(ib.conn.out[1][:1], b'\x83', 'use_with sends the use-with packet')
 asyncio.run(cio.open_bag(0))
@@ -2584,6 +2629,15 @@ try:
     ok(hasattr(T.TesterBot, 'do_worldwalk'), 'the behaviour worldwalk runs')
 finally:
     shutil.rmtree(_wt)
+
+# O990 (live run 48918307807): a scenario's closing `!tester hunt` does not send a resting bot back into the pack; a walking bot walks back
+eq(TC.SCENARIO_HUNT, ('say', '!tester hunt'), 'the closing step of the scenarios')
+eq((TC.scenario_hunt_step(True, True), TC.scenario_hunt_step(True, False), TC.scenario_hunt_step(False, True), TC.scenario_hunt_step(False, False)),
+   ('rest', 'rest', 'walk', 'say'), 'scenario_hunt_step: the rest first, then the walk back, the teleport only for a bot that does not walk')
+_src990 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testers.py'), encoding='utf-8').read()
+ok('TC.scenario_hunt_step(bool(self.back_at), self.walking())' in _src990, 'do_opcodes asks scenario_hunt_step before the closing teleport')
+ok("quiet = TC.drag_hold(getattr(self, 'drag_quiet', False), self.health)" in _src990 and 'self.shield_on() and not quiet and' in _src990,
+   'keep_alive holds the mana potion and the shield while a check drags (O990)')
 
 for f in FAILS:
     print('FAIL ' + f)

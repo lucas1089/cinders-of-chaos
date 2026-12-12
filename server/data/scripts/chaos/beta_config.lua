@@ -19,7 +19,8 @@ return {
 	tester = {
 		windows = {
 			{from = "2026-10-31 15:00", to = "2026-11-01 23:00"}, -- beta weekend 1
-			{from = "2026-11-07 15:00", to = "2026-11-08 23:00"} -- beta weekend 2
+			{from = "2026-11-07 15:00", to = "2026-11-08 23:00"}, -- beta weekend 2
+			{from = "2027-01-29 15:00", to = "2027-02-21 23:00"} -- open beta (owner 2026-12-12: opens Fri 29/01/2027 15:00, ends Sun 21/02/2027)
 		},
 		title = {key = "betatester", text = "Beta Tester", color = "#7fd6a8"}
 	}

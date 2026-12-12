@@ -462,13 +462,13 @@ near(CT.damageFactor("necromancer", "necromancer", 1000), 0.704, "Necromancer 10
 near(CT.damageFactor("necromancer", "necromancer", 500), 0.683, "Necromancer 500"); near(CT.damageFactor("bonelord", "necromancer", 500), 0.564)
 near(CT.damageFactor("warrior", "warrior", 500), 0.661, "Warrior 500: the slayer build ran far ahead (+126% of the median)")
 near(CT.damageFactor("sentinel", "templar", 500), 2.512, "Sentinel 500: the weakest class (-68% of the median after the helper fix)")
-near(CT.damageFactor("sentinel", "templar", 1000), 2.033); near(CT.damageFactor("sentinel", "templar", 100), 1.46, "Sentinel 100")
+near(CT.damageFactor("sentinel", "templar", 1000), 2.094); near(CT.damageFactor("sentinel", "templar", 100), 1.46, "Sentinel 100")
 near(CT.damageFactor("berserker", "warrior", 1000), 0.532, "Berserker 1000"); near(CT.damageFactor("beastmaster", "ranger", 1000), 0.39)
 near(CT.damageFactor("beastmaster", nil, 50), 0.97, "Beastmaster below level 60 keeps its old curve")
-near(CT.damageFactor("ranger", "ranger", 50), 1.0, "levels below 60 are untouched"); near(CT.damageFactor("ranger", "ranger", 100), 0.48)
+near(CT.damageFactor("ranger", "ranger", 50), 1.0, "levels below 60 are untouched"); near(CT.damageFactor("ranger", "ranger", 100), 0.4296, "Ranger 100 (O982: the Ranger line spells, power neutral)")
 -- a class entry wins over its line's (the Juggernaut and the Elementalist have their own)
-near(CT.damageFactor("juggernaut", "warrior", 1000), 0.86, "Juggernaut: its own entry")
-near(CT.damageFactor("elementalist", "mystic", 1000), 1.22, "Elementalist: its own entry"); near(CT.damageFactor("mystic", "mystic", 1000), 1.436)
+near(CT.damageFactor("juggernaut", "warrior", 1000), 0.827, "Juggernaut: its own entry (0.86 before the Warrior line of O982)")
+near(CT.damageFactor("elementalist", "mystic", 1000), 1.233, "Elementalist: its own entry (O982: 1.22 -> 1.233)"); near(CT.damageFactor("mystic", "mystic", 1000), 1.465)
 near(CT.damageFactor("deadeye", "ranger", 1000), 0.76, "Deadeye")
 -- every curve rises in level
 for key, pts in pairs(CT.classDamage) do

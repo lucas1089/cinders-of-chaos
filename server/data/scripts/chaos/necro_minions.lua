@@ -369,6 +369,12 @@ function guard.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 		primaryDamage = N.minionDamageTaken(cfg(), primaryDamage, true)
 		secondaryDamage = N.minionDamageTaken(cfg(), secondaryDamage, true)
 	end
+	-- O982: Calcify (the Bone Lord's buff) on the owner: the minion takes less
+	local K = rawget(_G, "ChaosNecroNewCore")
+	if K and owner:isPlayer() and L.hasNewSpell and L.hasNewSpell(owner, "calcify") then
+		primaryDamage = K.calcifyHit(primaryDamage, true)
+		secondaryDamage = K.calcifyHit(secondaryDamage, true)
+	end
 	return primaryDamage, primaryType, secondaryDamage, secondaryType
 end
 guard:register()

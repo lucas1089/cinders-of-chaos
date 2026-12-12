@@ -871,6 +871,27 @@ SPELL_ICONS = {
     'ironbound_oath': 'vok brak ael ruun', 'unblinking_gaze': 'vyr oth sag ael', 'veil_of_whispers': 'tor zhul vael nyx',
     'shroud_of_knives': 'fen nyx kaen umh', 'dirge_of_the_legion': 'tor oss vael kyng', 'lotus_stance': 'saen qhal mil dhun',
     'mantle_of_dawn': 'tor sol aur emb',
+    # Monk line (O982): the new auras and buffs (ns_<spell key>, data/lib/chaos_buffs.lua B.addNewSpells)
+    'ns_hollow_momentum': 'vyr umh qhal', 'ns_inner_fire': 'vyr pyr qhal', 'ns_iron_body': 'tor brak qhal',
+    'ns_mantra_of_flowing_chi': 'reth vas qhal', 'ns_shade_discipline': 'tor umh qhal', 'ns_still_mind': 'tor mynd qhal',
+    # Mystic line (O982): the new auras and buffs (server new_spells_mystic_config.lua, registry keys ns_<spell key>)
+    'ns_arcane_resonance': 'vael aeth kin', 'ns_arcane_surge': 'vyr aeth', 'ns_elemental_attunement': 'vael kin pyr hyr',
+    'ns_lucid_haven': 'vael spek ael', 'ns_muses_grace': 'vyr kin nir', 'ns_overflow': 'vyr gal aeth',
+    # Necromancer line (O982): the auras and buffs of the new spells show their spell's icon
+    'ns_calcify': 'vyr kal oss', 'ns_dark_pact': 'vyr cruor nyx', 'ns_graveyard_chill': 'vyr kin nyx',
+    'ns_marrow_ward': 'tor kin oss', 'ns_necrotic_presence': 'vyr kin putr', 'ns_soul_harvest': 'vyr anh kal',
+    # Thief line (O982): the buffs and auras of the new spells (ns_<spell key>)
+    'ns_cloakoftheguild': 'tor umh kin', 'ns_codeoftheblade': 'tor thyss judh', 'ns_killingintent': 'vyr nyx senn',
+    'ns_quickhand': 'vyr ruan thyss', 'ns_silentstep': 'ruan ves umh', 'ns_unwaveringfocus': 'vyr mynd ghar',
+    # Templar line (O982)
+    'ns_auraoffervor': 'vyr sol khar ael', 'ns_auraoftheunbroken': 'tor sol ghar ael', 'ns_kindledfaith': 'vyr sol pyr ael',
+    'ns_oathofthepyre': 'vyr sol pyr', 'ns_righteousfury': 'vyr sol khar', 'ns_sentinelsoath': 'tor sol ryx',
+    # Warrior line (O982): the auras and buffs of new_spells_warrior_config.lua (bar key ns_<spell key>)
+    'ns_anvilheart': 'tor gal tyr', 'ns_aura_of_the_wall': 'tor kin mur', 'ns_banner_of_the_iron_band': 'vyr kin vant brak',
+    'ns_blood_oath': 'vyr cruor sang', 'ns_forge_rhythm': 'vyr brak ira', 'ns_war_drums': 'vyr kin khar',
+    # Ranger line (O982): the auras and buffs of new_spells_ranger_config.lua (bar key ns_<spell key>)
+    'ns_dead_calm': 'vyr judh senn', 'ns_feral_fury': 'vyr ferh khar', 'ns_hunters_vigil': 'vyr kin sag',
+    'ns_pack_bond': 'vyr kin ferh', 'ns_quiver_of_dawn': 'vyr aurr sag', 'ns_sight_of_the_hunt': 'vyr kin sekh',
 }
 
 DEBUFFS = {'poison', 'burning', 'energy', 'bleeding', 'drowning', 'freezing', 'dazzled', 'cursed', 'paralyze', 'drunk',

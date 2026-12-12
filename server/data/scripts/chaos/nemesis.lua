@@ -580,6 +580,14 @@ local function feed(player, statKey)
 	end
 end
 
+-- a tester bot (O650): no birth on its deaths and no call on its kills (O983, live run 8: Tester Aaa died to an Elite Ice Dragon in the
+-- checks, a Nemesis was born of it, and it came on the bot's kills in two later checks and killed it twice). A bot's Nemesis is born and
+-- called only by `!tester nemesis born` / `appear` of the nemesis_walk check, which closes it at the end
+local function isTesterPlayer(player)
+	return player ~= nil and Chaos.isTester ~= nil and Chaos.isTester(player) == true
+end
+NE.isTesterPlayer = isTesterPlayer
+
 function NE.onVictimDeath(player, killer, mostDamageKiller)
 	local c = cfg()
 	local guid = player:getGuid()
@@ -596,6 +604,9 @@ function NE.onVictimDeath(player, killer, mostDamageKiller)
 			saveRecord(rec)
 		end
 		return "grown"
+	end
+	if isTesterPlayer(player) then
+		return "tester"
 	end
 	local info = birthInfo(player, killer, mostDamageKiller)
 	local ok, why = K.rollBirth(c, info, t, rand)
@@ -635,10 +646,6 @@ death:register()
 -- cleared) and `appear` the TEST ONLY call (the same warning and arrival as a kill's, the dice skipped). The bot then fights it like a person.
 -- Its row is the bot's own (chaos_nemesis.player_id: `testers cleanup` deletes it); the trophy, the title and the gold are its own; the
 -- leaderboard skips testers and nothing is broadcast.
-local function isTesterPlayer(player)
-	return player ~= nil and Chaos.isTester ~= nil and Chaos.isTester(player) == true
-end
-
 -- the nearest regular monster within `radius` tiles on the bot's floor that could have killed it (K.eligible's own rules)
 local function sightMonster(player, radius)
 	local pos = player:getPosition()
@@ -782,6 +789,9 @@ function NE.onVictimKill(player, target)
 	local guid = player:getGuid()
 	local rec = NE.records[guid]
 	if not rec or not target or not target:isMonster() or isNemesis(target) then
+		return false
+	end
+	if isTesterPlayer(player) then   -- O983: a bot's Nemesis comes by `!tester nemesis appear` only
 		return false
 	end
 	if try(function() return target:getMaster() end) then

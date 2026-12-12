@@ -282,7 +282,13 @@ async def check_opcode(io, name, cls, level, check, opname, action, data=None):
 
 
 async def check_waystone(io, name, cls, level):
-    return await check_opcode(io, name, cls, level, 'waystone', 'waystoneAtlas', 'open')
+    r = await check_opcode(io, name, cls, level, 'waystone', 'waystoneAtlas', 'open')
+    if r.status == SKIP:   # O984: the Waystone Atlas is switched off for the beta: no answer is the switch, said by name
+        import tester_guided as TGD
+        off = TGD.switched_off('waystoneAtlas')
+        if off:
+            r.detail = 'the Waystone Atlas is switched off (%s enabled = false, O984)' % off
+    return r
 
 
 # ------------------------------------------------------------------------------------------ O110: runs and rewards
@@ -719,7 +725,7 @@ def quest_spell_problems(spell, cls, level, spells, table, timers=None):
             out.append('%s (%d) needs level %s' % (spell, sid, s['level']))
         if row:
             ids = {x for p in row['presets'] for x in p['spells']} | set(row.get('extras') or []) | (
-                {row['ultimate']} if row.get('ultimate') else set())
+                {row['ultimate']} if row.get('ultimate') else set()) | set(row.get('ultimates') or [])
             if timers is not None and sid in timers:
                 continue
             if sid not in ids:
@@ -8091,6 +8097,236 @@ async def check_closed_battleground_match(io, name, cls, level):
         io.raid_mode([name], False)
 
 
+# ---- PvP by choice (O986): the switch itself outside a PvP place
+# Two testers in the temple (no PvP place: the switch decides there). The flips that wait are the bots' own (opcode 105 `set`, the PvP button's
+# request); the rule of an attack is the guard's own function, asked both ways by `!tester optin probe NAME` (helper v68, pvp_optin.lua X.guard,
+# quiet). No hit is thrown: the testers' own guard (testers.lua) keeps every tester hit outside a PvP place off, so a real hit could not tell the
+# two guards apart. TEST ONLY, closed test mode only: `optin fight` (the in-fight condition), `optin skull` (a white skull), `optin clear`,
+# `optin reset` (the flag off, no cooldown) before and after.
+OPTIN_OFF = 'pvp optin off'
+OPTIN_PAD = 3.0      # seconds past the 10 s wait before the bot reads the flag (the switch's think runs every second)
+OPTIN_FIGHT = 4      # seconds of the TEST ONLY in-fight condition that cancels a waiting change
+OPTIN_PAIR_WAIT = 240.0   # O986 b: seconds a bot whose partner() found none waits while another bot's check holds it as the partner
+OPTIN_HELD = {}      # O986 b: bot name -> the bot whose closed_pvp_optin holds it as the partner now (the second direction runs after it)
+OPTIN_WAITS = {}     # O986 c: bot name -> the bot whose check it waits for (it runs its own direction with that bot next)
+OPTIN_CALM_WAIT = 75.0   # O986 c: seconds the check waits in the temple for both bots to be out of a real fight (the engine's in-fight
+#                          condition lasts 60 s after the last hit; the bots log in at their hunt spot and walk to the temple with it)
+OPTIN_CALM_STEP = 3.0
+
+
+def optin_state(r):
+    """the bot's switch facts of a `!tester optin` answer ({} when none)"""
+    return (r or {}).get('state') or {} if isinstance(r, dict) else {}
+
+
+def optin_probe_problem(p, allowed, why=None, back_why=None):
+    """'' when the probe answer `p` matches (the hit allowed or not, the refusal keys both ways), else what differs"""
+    if not isinstance(p, dict):
+        return 'no answer to optin probe'
+    if p.get('err'):
+        return 'optin probe: %s' % p.get('err')
+    if bool(p.get('allowed')) != allowed:
+        return 'the guard %s the hit' % ('let through' if p.get('allowed') else 'refused')
+    if why and p.get('why') != why:
+        return 'the refusal is %s, not %s' % (p.get('why'), why)
+    if back_why and p.get('backWhy') != back_why:
+        return 'the refusal back is %s, not %s' % (p.get('backWhy'), back_why)
+    if allowed and not p.get('back'):
+        return 'allowed one way only (back: %s)' % p.get('backWhy')
+    return ''
+
+
+async def check_closed_pvp_optin(io, name, cls, level):
+    """PvP by choice outside a PvP place (O986): both off refused, one on refused both ways, the 10 s wait through opcode 105, refused in a fight,
+    a fight cancels a waiting change, both on allowed both ways, the cooldown, no off with a skull; the switches reset before and after"""
+    key = 'closed_pvp_optin'
+    s = await io.helper('optin state', 'optin', ANSWER)
+    if not isinstance(s, dict):
+        return Result(key, name, cls, SKIP, 'no answer to !tester optin (old helper file)')
+    if s.get('err') == OPTIN_OFF:
+        return Result(key, name, cls, SKIP, 'PvP by choice off (pvp_optin_config.lua enabled = false: the open world)')
+    if not s.get('closed'):
+        return Result(key, name, cls, SKIP, 'closed test mode is off')
+    other = await io.partner()
+    holder = None
+    if not other and OPTIN_HELD.get(name):
+        # O986 b (live run 2026-12-12): with two bots both run this check at once; the first takes the other as its partner and the second
+        # found none. It waits while it is the partner of that check and then runs its own, the other direction (the roles swapped)
+        holder = OPTIN_HELD.get(name)
+        OPTIN_WAITS[name] = holder   # O986 c: the first check keeps itself for this one when it ends (below)
+        waited = 0.0
+        try:
+            while OPTIN_HELD.get(name) and waited < OPTIN_PAIR_WAIT and io.alive():
+                await io.sleep(2.0)
+                waited += 2.0
+        finally:
+            if OPTIN_WAITS.get(name) == holder:
+                OPTIN_WAITS.pop(name, None)
+        other = await io.partner()
+    if holder and other != holder and OPTIN_HELD.get(holder) == name:
+        OPTIN_HELD.pop(holder, None)   # O986 c: another bot (or none) became the partner: the first bot's keep for this check ends
+    if not other:
+        return Result(key, name, cls, SKIP, 'no free bot in game')
+    OPTIN_HELD[other] = name
+    keep = False
+    try:
+        return await optin_pair(io, key, name, cls, other)
+    finally:
+        if OPTIN_WAITS.get(other) == name:
+            # O986 c (live run 48933149863): the partner waits to run its own direction with this bot. Before, this bot's checks ended here and it
+            # went off to its shop and its hunt while the partner's direction asked its switch; now it stays held until that direction is over
+            OPTIN_HELD[name] = other
+            keep = True
+        if OPTIN_HELD.get(other) == name:
+            OPTIN_HELD.pop(other, None)
+        free = getattr(io, 'release_partner', None)   # O986 b: both names free again (the second bot's own check takes this one next)
+        if free is not None:
+            free(name, other)
+        if keep:
+            await optin_kept(io, name, other)
+
+
+async def optin_kept(io, name, other):
+    """O986 c: `name` stays in its check (in the temple, no errand, no hunt) while `other` runs its direction with it as the partner, or until that
+    check gives up (it drops the hold) or OPTIN_PAIR_WAIT plus a check's length passes"""
+    waited, budget = 0.0, OPTIN_PAIR_WAIT + OPTIN_CALM_WAIT + 120.0
+    try:
+        while OPTIN_HELD.get(name) == other and waited < budget and io.alive():
+            await io.sleep(2.0)
+            waited += 2.0
+    finally:
+        if OPTIN_HELD.get(name) == other:
+            OPTIN_HELD.pop(name, None)
+
+
+async def optin_calm(io, asks):
+    """O986 c: '' once no bot of `asks` [(ask, name)] is in a fight (the server's in-fight condition, as pvp_optin.lua reads it), else which
+    bot still is after OPTIN_CALM_WAIT seconds. The live run 48933149863: the Mystic logged in at its hunt spot, was hit, walked to the
+    temple and turned its PvP on 20 s later; the server refused it rightly ("fight": the state came back without a waiting change) and the
+    check read that as a broken switch. The partner's real fight had been taken away by the check's own TEST ONLY `clear`, so only the bot
+    that ran first failed"""
+    waited = 0.0
+    while True:
+        busy = []
+        for ask, who in asks:
+            st = optin_state(await ask('state'))
+            if st.get('inFight'):
+                busy.append(who)
+        if not busy:
+            return ''
+        if waited >= OPTIN_CALM_WAIT or not io.alive():
+            return '%s still in a fight %d s in the temple (the switch rightly refuses a change during a fight)' % (
+                ' and '.join(busy), waited)
+        await io.sleep(OPTIN_CALM_STEP)
+        waited += OPTIN_CALM_STEP
+
+
+async def optin_pair(io, key, name, cls, other):
+    """closed_pvp_optin with its partner taken: `name` flips first, `other` is the one in the fight and with the skull"""
+    if not await io.go('town') or not await io.go_of(other, 'town'):
+        return Result(key, name, cls, SKIP, 'the helper did not bring both bots to the temple')
+    await io.sleep(SETTLE)
+    s = await io.helper('optin state', 'optin', ANSWER)
+
+    async def mine(cmd):
+        return await io.helper('optin ' + cmd, 'optin', ANSWER)
+
+    async def theirs(cmd):
+        return await io.helper_of(other, 'optin ' + cmd, 'optin', ANSWER)
+
+    fb = ['optin fight / skull / clear / reset (TEST ONLY, closed test mode: the in-fight condition, a white skull, the flag off before and after)']
+    bad, seen = [], []
+    try:
+        for f, who in ((mine, name), (theirs, other)):
+            r = await f('reset')
+            if not isinstance(r, dict) or r.get('err'):
+                return Result(key, name, cls, SKIP, 'optin reset of %s: %s' % (who, (r or {}).get('err') or 'no answer'))
+            if optin_state(r).get('place'):
+                return Result(key, name, cls, SKIP, '%s stands in a PvP place (%s): the switch has no say there' % (who, optin_state(r)['place']))
+        delay = float(optin_state(s).get('delay') or 10)
+        # 0. O986 c: no flip while either bot is still in the fight it brought from its hunt (the server refuses it: K.request "fight")
+        calm = await optin_calm(io, ((mine, name), (theirs, other)))
+        if calm:
+            return Result(key, name, cls, SKIP, calm)
+        # 1. both off: refused both ways, the attacker's own switch named
+        why = optin_probe_problem(await mine('probe ' + other), False, 'self_off', 'self_off')
+        (bad.append('both off: ' + why) if why else seen.append('both off refused'))
+        # 2. on through the button's request: a waiting change, still refused while it waits, on after the wait
+        await io.request('pvpOptIn', 'hello', {}, ['state'], ANSWER)
+        a = await io.request('pvpOptIn', 'set', {'on': True}, ['state'], ANSWER)
+        d = (a or {}).get('data') or {} if isinstance(a, dict) else {}
+        if not d:
+            bad.append('no state on opcode 105 after set on')
+        elif d.get('p') != 1 or not (delay - 2 <= float(d.get('left') or 0) <= delay):
+            now = optin_state(await mine('state'))   # O986 c: what the server saw (a refusal names no key on opcode 105)
+            bad.append('set on: no waiting change of %d s (p %s, left %s; on %s, in a fight %s, cooldown %s)' % (
+                delay, d.get('p'), d.get('left'), now.get('on'), now.get('inFight'), now.get('cd')))
+        why = optin_probe_problem(await mine('probe ' + other), False, 'self_off')
+        if why:
+            bad.append('while the change waits: ' + why)
+        await io.sleep(delay + OPTIN_PAD)
+        st = optin_state(await mine('state'))
+        if not st.get('on'):
+            bad.append('not on %d s after set on (pending %s)' % (delay + OPTIN_PAD, st.get('pending')))
+        else:
+            seen.append('on after the %d s wait' % delay)
+            if not st.get('shows'):
+                bad.append('on but no PvP mark on the plate')
+        why = optin_probe_problem(await mine('probe ' + other), False, 'target_off', 'self_off')
+        (bad.append('one on: ' + why) if why else seen.append('one on refused both ways'))
+        # 3. refused during a fight; 4. a fight cancels a waiting change
+        f = await theirs('fight %d' % OPTIN_FIGHT)
+        if not optin_state(f).get('inFight'):
+            # O986 b: the helper's fight must be one the server sees (hasCondition(CONDITION_INFIGHT), as pvp_optin.lua reads it)
+            bad.append('optin fight: %s not in a fight after it (%s)' % (other, (f or {}).get('err') if isinstance(f, dict) else 'no answer'))
+        r = await theirs('ask on')
+        if not isinstance(r, dict) or r.get('ok') or r.get('key') != 'fight':
+            bad.append('on during a fight: %s' % ((r or {}).get('key') or (r or {}).get('err') or 'no answer'))
+        else:
+            seen.append('refused in a fight')
+        await theirs('clear')
+        r = await theirs('ask on')
+        if not isinstance(r, dict) or r.get('key') != 'pending_on':
+            bad.append('on out of the fight: %s' % ((r or {}).get('key') or (r or {}).get('err') or 'no answer'))
+        else:
+            await theirs('fight %d' % OPTIN_FIGHT)
+            await io.sleep(OPTIN_PAD)
+            st = optin_state(await theirs('state'))
+            if st.get('pending') or st.get('on'):
+                bad.append('a fight did not cancel the waiting change (pending %s, on %s)' % (st.get('pending'), st.get('on')))
+            else:
+                seen.append('a fight cancelled the wait')
+        await theirs('clear')
+        # 5. both on: allowed both ways
+        await io.request_of(other, 'pvpOptIn', 'set', {'on': True}, ['state'], ANSWER)
+        await io.sleep(delay + OPTIN_PAD)
+        why = optin_probe_problem(await mine('probe ' + other), True)
+        (bad.append('both on: ' + why) if why else seen.append('both on allowed both ways'))
+        # 6. the cooldown: off within a minute of the change
+        r = await mine('ask off')
+        if not isinstance(r, dict) or r.get('ok') or r.get('key') != 'cooldown':
+            bad.append('off within the cooldown: %s' % ((r or {}).get('key') or (r or {}).get('err') or 'no answer'))
+        else:
+            seen.append('cooldown held (%s s left)' % optin_state(r).get('cd'))
+        # 7. no off with a skull
+        k = await theirs('skull')
+        if isinstance(k, dict) and not k.get('err'):
+            r = await theirs('ask off')
+            if not isinstance(r, dict) or r.get('ok') or r.get('key') != 'skull':
+                bad.append('off with a white skull: %s' % ((r or {}).get('key') or (r or {}).get('err') or 'no answer'))
+            else:
+                seen.append('no off with a skull')
+        else:
+            bad.append('optin skull: %s' % ((k or {}).get('err') or 'no answer'))
+    finally:
+        for f in (mine, theirs):
+            await f('clear')
+            await f('reset')
+    if bad:
+        return Result(key, name, cls, FAIL, '; '.join(bad[:4]), fb)
+    return Result(key, name, cls, PASS, '; '.join(seen), fb)
+
+
 # ---- the tester copy of a key boss (O652)
 # A world boss, a lair boss and an island boss are the players' content: the bots do not take their shares, loot, kill rows or boards. They play the
 # fight on a copy made for one bot (`!tester boss spawn`, TEST ONLY, only while no player is near): its telegraphs, its adds, its enrage are the boss's
@@ -12712,6 +12948,7 @@ CLOSED_CHECKS = [
     ('closed_arena_fight', check_closed_arena_fight, lambda c: True),   # O652: two testers fight in the arena, a foe hurt, no season row
     ('closed_pvp_fight', check_closed_pvp_fight, lambda c: True),   # O652: two testers fight in the Marches, only testers inside
     ('closed_battleground_match', check_closed_battleground_match, lambda c: True),   # O652: a match of testers only when 10 queue
+    ('closed_pvp_optin', check_closed_pvp_optin, lambda c: True),   # O986: PvP by choice outside a PvP place, two testers, no hit
     ('closed_greater', check_closed_greater, lambda c: True),   # O668: the Greater Rift boards exist and hold no tester bot
     ('closed_realmwar', check_closed_realmwar, lambda c: True),   # O864 phase 7: one source's war points against realm_war_model.py; SKIP "realm war off"
     ('closed_spell_ranks', check_closed_spell_ranks, lambda c: True),   # O686 phase 8: SP and ranks of a hunt against the model's pace, the state message, H live
@@ -13315,13 +13552,15 @@ def load_table(path):
         text = f.read()
     head, _, _ = text.partition('  spells = {')
     out = {}
-    for m in re.finditer(r'\[(\d+)\] = \{ name = "([^"]+)", presets = \{(.*?)\}, (?:extras = \{ ([\d, ]*) \}, )?(?:ultimate = (\d+), )?heals', head, re.S):
+    for m in re.finditer(r'\[(\d+)\] = \{ name = "([^"]+)", presets = \{(.*?)\}, (?:extras = \{ ([\d, ]*) \}, )?(?:ultimate = (\d+), )?(?:ultimates = \{ ([\d, ]*) \}, )?heals', head, re.S):
         presets = []
         for p in re.finditer(r'\{ level = (\d+), gap = [\d.]+, spells = \{ ([\d, ]+) \}', m.group(3)):
             presets.append({'level': int(p.group(1)), 'spells': [int(x) for x in p.group(2).split(',')]})
         out[m.group(2)] = {'voc': int(m.group(1)), 'presets': presets,
                            'extras': [int(x) for x in (m.group(4) or '').split(',') if x.strip()],
-                           'ultimate': int(m.group(5)) if m.group(5) else None}
+                           'ultimate': int(m.group(5)) if m.group(5) else None,
+                           # O982: a class with a new A5 lists every ultimate (the helper casts the first one it knows)
+                           'ultimates': [int(x) for x in (m.group(6) or '').split(',') if x.strip()]}
     return out
 
 
@@ -13949,39 +14188,80 @@ def weapon_held(hands, worn_il, skip=(), fits=None, power=None, worn_power=None)
     return rows[0] if rows else None
 
 
+def bag_container(after):
+    """O983: the container id the backpack is open under, from `!tester found` (helper v70 `bagCid`: the engine's search, -1 open nowhere);
+    an older helper says only `bagOpen` (container 0 or not): 0 / -1 then, None when it says neither"""
+    if not isinstance(after, dict):
+        return None
+    cid = after.get('bagCid')
+    if isinstance(cid, int) and not isinstance(cid, bool):
+        return cid
+    if after.get('bagOpen') is True:
+        return 0
+    if after.get('bagOpen') is False:
+        return -1
+    return None
+
+
+def wear_fact(after, mine, cid):
+    """O983: what the server held at a drag that did not move the weapon: where the backpack was open and what lay in the slot dragged from"""
+    where = 'backpack not open' if cid is not None and cid < 0 else ('backpack open as container %d' % cid if cid is not None else 'backpack state unknown')
+    rows = (((after or {}).get('hands') or {}).get('bag')) or []
+    at = next((w for w in rows if isinstance(w, dict) and w.get('i') == mine.get('i')), None)
+    held = ('slot %s held %s' % (mine.get('i'), at.get('id'))) if at else ('slot %s held no weapon' % mine.get('i'))
+    return '%s, %s' % (where, held)
+
+
 async def wear_weapon(io, g, mine, worn, row=None):
     """drags the backpack weapon `mine` onto a hand, again (and onto the other hand) when it did not move, after the backpack has a free slot for the
-    weapon that is taken off (a full backpack answers "Sorry, not possible."). -> True when it is in a hand; the text goes in g['weapon'], a failure in g['notes']"""
+    weapon that is taken off (a full backpack answers "Sorry, not possible."). -> True when it is in a hand; the text goes in g['weapon'], a failure in g['notes'].
+    O983: before every drag the bot reads `!tester found` again (the slot of the weapon after make_room, where the backpack is open) and drags from the
+    container the backpack is open under; it opens the backpack only when it is open nowhere (the use of a backpack open under another id closes it)"""
     await make_room(io, 'gear_up')
     row = row or mine
     ok, text, after, tried = False, '', None, []
-    heard = []   # O983: the server's lines of the 1.5 s after each drag, not the last two lines of anything
+    heard, facts = [], []   # O983: the server's lines of the 1.5 s after each drag, and what the server held at each refused drag
     bot = getattr(io, 'bot', None)
     pause = getattr(io, 'pause_rotation', None)
     name = getattr(bot, 'name', None)
     was = bool(getattr(bot, 'rotation_paused', False))
     if pause is not None and name:
         pause(name, True)   # O983: the rotation's attack spells in the temple answer "not permitted in a protection zone" and hid the drag's own answer
+    quiet0 = getattr(bot, 'drag_quiet', False) if bot is not None else False
+    if bot is not None:
+        bot.drag_quiet = True   # O990: no mana potion or shield cast while the bot opens its backpack and drags (they took the engine's next action)
     try:
-        after, _ = await found_look(io)   # the drag names the backpack as container 0: when the helper says it is not open, the bot opens it as a person does
         for slot in WEAPON_TRIES:   # a person drags again when the weapon did not move: the same hand, later, then the other hand
-            if isinstance(after, dict) and after.get('bagOpen') is False and after.get('bagClientId'):
-                await io.open_bag(after['bagClientId'])
+            after, _ = await found_look(io)
+            mine = weapon_in_bag((after or {}).get('hands'), mine.get('id')) or mine   # O983: the slot now, not the one before make_room
+            cid = bag_container(after)
+            if cid is not None and cid < 0 and isinstance(after, dict) and after.get('bagClientId'):
+                await io.open_bag(after['bagClientId'])   # open nowhere: the bot opens it as a person does, as container 0
                 await io.sleep(1.0)
+                again, _ = await found_look(io)
+                if isinstance(again, dict):
+                    after = again
+                    mine = weapon_in_bag(after.get('hands'), mine.get('id')) or mine
+                    cid = bag_container(after)
             n0 = getattr(bot, 'recent_n', None)
-            await io.wear(mine['i'], mine['cid'], slot)
+            if cid is not None and cid > 0:
+                await io.wear(mine['i'], mine['cid'], slot, container=cid)
+            else:
+                await io.wear(mine['i'], mine['cid'], slot)
             await io.sleep(1.5)
             heard.extend(wear_answers(bot, n0))
-            after, _ = await found_look(io)
-            in_hand = next((w for w in ((after or {}).get('hands') or {}).get('worn') or [] if isinstance(w, dict) and w.get('id') == mine.get('id')), None)
+            seen, _ = await found_look(io)
+            in_hand = next((w for w in ((seen or {}).get('hands') or {}).get('worn') or [] if isinstance(w, dict) and w.get('id') == mine.get('id')), None)
             ok, text = weapon_worn_text(worn, in_hand, dict(row, id=mine.get('id'), l=mine.get('il', row.get('l'))))
             tried.append(slot)
             if ok:
                 break
-            mine = weapon_in_bag((after or {}).get('hands'), mine.get('id')) or mine
+            facts.append(wear_fact(after, mine, cid))
     finally:
         if pause is not None and name:
             pause(name, was)
+        if bot is not None:
+            bot.drag_quiet = quiet0
     if ok:
         g['weapon'] = text
         g['worn'] += 1
@@ -13990,7 +14270,8 @@ async def wear_weapon(io, g, mine, worn, row=None):
             g['notes'].append('the weapon moved at try %d (slot %s)' % (len(tried), tried[-1]))
         return True
     said = ' | '.join(dict.fromkeys(l[:60] for l in heard))   # O983: what the server answered the drags, each line once
-    g['notes'].append('weapon %s not worn after %d tries (%s)' % (mine.get('id'), len(tried), said or 'no word from the server'))
+    g['notes'].append('weapon %s not worn after %d tries (%s; %s)' % (mine.get('id'), len(tried), said or 'no word from the server',
+                                                                    ' / '.join(dict.fromkeys(facts)) or 'no fact'))
     return False
 
 
@@ -14001,12 +14282,15 @@ WEAR_NOISE = ('[tester-helper]', '{', 'You gained', 'You were healed', 'You are 
 
 
 def wear_answers(bot, n0):
-    """the server's text lines that came since the bot's line count `n0` (bot.recent_n), without WEAR_NOISE"""
+    """the server's text lines that came since the bot's line count `n0` (bot.recent_n), without WEAR_NOISE. O983 (live run 8): only a sentence
+    is an answer ("Sorry, not possible."); a bare name of a creature or an NPC that came into view in the temple ("Tester Aaa", "Mordecai
+    Ashwager", "Roulette") is not"""
     recent = list(getattr(bot, 'recent', None) or [])
     if n0 is None:
         return []
     new = min(max(0, int(getattr(bot, 'recent_n', 0) or 0) - n0), len(recent))
-    return [str(l) for l in (recent[-new:] if new else []) if not str(l).startswith(WEAR_NOISE)]
+    return [str(l) for l in (recent[-new:] if new else []) if not str(l).startswith(WEAR_NOISE) and str(l).rstrip().endswith(('.', '!', '?'))
+            and ' ' in str(l).strip()]
 
 
 async def gear_weapon(io, name, g, found, level):

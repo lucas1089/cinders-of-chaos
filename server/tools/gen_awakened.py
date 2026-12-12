@@ -72,6 +72,89 @@ VERBATIM = {
     96: ('REFLECT+SHIELD', 'REFLECT.pct=0.5;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1'),
 }
 
+# O982 (docs/NOVAS_MAGIAS.md 8): the signature each new spell's table names (a design pair of two output parts, RINGS+ECHO or
+# LINE+ECHO, keeps its first: one output part a row); the numbers are solved like the rotation's
+DESIGN = {
+    # Mystic line (O982)
+    310: 'ECHO+LEECH', 311: 'RINGS', 312: 'LINE', 313: 'RINGS+MARK', 314: 'RINGS+CDCUT', 319: 'PULSE+SHIELD',
+    320: 'PULSE+MARK', 321: 'RINGS', 322: 'RINGS', 323: 'RINGS+CDCUT', 328: 'ECHO+MARK', 329: 'RINGS', 330: 'PULSE+SHIELD',
+    331: 'LINE', 332: 'RINGS+CDCUT',
+    # Warrior line (O982): two design kinds with no single output part are solved by build_row (LEECH+SHIELD: the shield is
+    # the free number; RINGS+ECHO: the two outputs share the raw output)
+    256: 'ECHO+MARK', 257: 'LEECH+SHIELD', 258: 'LINE+SHIELD', 259: 'RINGS+ECHO', 260: 'CDCUT+RINGS', 264: 'REFLECT+SHIELD',
+    265: 'ECHO+MARK', 266: 'LINE+SHIELD', 267: 'PULSE+SHIELD', 268: 'ECHO+LEECH', 269: 'CDCUT+RINGS', 273: 'REFLECT+SHIELD',
+    274: 'RINGS', 275: 'LINE+SHIELD', 276: 'LEECH+SHIELD', 277: 'PULSE+SHIELD', 278: 'CDCUT+RINGS', 282: 'REFLECT+SHIELD',
+}
+
+
+# O982 (docs/NOVAS_MAGIAS.md 7): the new spells take the signature of their shape's preset, not the rotation, one block per
+# line; a preset the parts cannot carry (one output part a row: LINE+ECHO, LEECH+SHIELD) takes the nearest that can
+NEW_KINDS = {
+    # Monk line (O982)
+    391: 'ECHO+MARK', 392: 'LINE+MARK', 393: 'RINGS', 394: 'ECHO+MARK', 395: 'RINGS+CDCUT', 399: 'REFLECT+SHIELD',
+    400: 'ECHO+MARK', 401: 'ECHO+LEECH', 402: 'RINGS+MARK', 403: 'LINE+SHIELD', 404: 'RINGS+CDCUT', 408: 'REFLECT+SHIELD',
+    409: 'ECHO+MARK', 410: 'LINE+SHIELD', 411: 'RINGS', 412: 'ECHO+LEECH', 413: 'RINGS+CDCUT', 417: 'PULSE+SHIELD',
+}
+
+# O982: a new spell's design names its signature (`awaken = "RINGS+MARK"` in its row of data/scripts/chaos/new_spells_<line>_config.lua);
+# taken when it has one output part (and CDCUT a long enough cooldown), else the rotation's pick stands
+NEW_SPELL_CONFIGS = os.path.join(SERVER, 'data', 'scripts', 'chaos')
+OUTPUT_PARTS = ('PULSE', 'LINE', 'RINGS', 'ECHO', 'REFLECT')
+
+
+def design_kinds(folder=NEW_SPELL_CONFIGS):
+    """{id: kind} of the `awaken` fields of the new spells' configs"""
+    out = {}
+    for name in sorted(os.listdir(folder)):
+        if not re.match(r'^new_spells_[a-z]+_config\.lua$', name):
+            continue
+        text = open(os.path.join(folder, name), encoding='utf-8').read()
+        for row in re.split(r'\n\t(?=\[")', text):
+            m = re.match(r'\["[a-z_]+"\] = \{id = (\d+),', row)
+            a = re.search(r'awaken = "([A-Z+]+)"', row)
+            if m and a:
+                out[int(m.group(1))] = a.group(1)
+    return out
+
+
+def design_kind_ok(kind, cd):
+    parts = kind.split('+')
+    if any(p not in KEYS for p in parts) or len(set(parts)) != len(parts):
+        return False
+    if sum(1 for p in parts if p in OUTPUT_PARTS) != 1:
+        return False
+    return not ('CDCUT' in parts and cd < MIN_CDCUT_SECONDS)
+
+
+# O982: a new spell's design names its signature (`awaken = "RINGS+MARK"` in its row of data/scripts/chaos/new_spells_<line>_config.lua);
+# taken when it has one output part (and CDCUT a long enough cooldown), else the rotation's pick stands
+NEW_SPELL_CONFIGS = os.path.join(SERVER, 'data', 'scripts', 'chaos')
+OUTPUT_PARTS = ('PULSE', 'LINE', 'RINGS', 'ECHO', 'REFLECT')
+
+
+def design_kinds(folder=NEW_SPELL_CONFIGS):
+    """{id: kind} of the `awaken` fields of the new spells' configs"""
+    out = {}
+    for name in sorted(os.listdir(folder)):
+        if not re.match(r'^new_spells_[a-z]+_config\.lua$', name):
+            continue
+        text = open(os.path.join(folder, name), encoding='utf-8').read()
+        for row in re.split(r'\n\t(?=\[")', text):
+            m = re.match(r'\["[a-z_]+"\] = \{id = (\d+),', row)
+            a = re.search(r'awaken = "([A-Z+]+)"', row)
+            if m and a:
+                out[int(m.group(1))] = a.group(1)
+    return out
+
+
+def design_kind_ok(kind, cd):
+    parts = kind.split('+')
+    if any(p not in KEYS for p in parts) or len(set(parts)) != len(parts):
+        return False
+    if sum(1 for p in parts if p in OUTPUT_PARTS) != 1:
+        return False
+    return not ('CDCUT' in parts and cd < MIN_CDCUT_SECONDS)
+
 
 def lua_bin():
     for name in (os.environ.get('LUAJIT', ''), 'luajit', 'lua5.3'):
@@ -101,6 +184,22 @@ def read_forms():
     with open(FORMS, newline='', encoding='utf-8') as f:
         for r in csv.DictReader(f):
             out.setdefault(int(r['id']), (r['spell'], r['role'], r['element']))
+    return out
+
+
+def new_spell_awake():
+    """{id: kind} of the new spells (O982) whose row names its design signature (`awake = "ECHO+MARK"` in
+    data/scripts/chaos/new_spells_<line>_config.lua): the design's kind, not the rotation's"""
+    import glob
+    out = {}
+    for path in sorted(glob.glob(os.path.join(SERVER, 'data', 'scripts', 'chaos', 'new_spells_*_config.lua'))):
+        text = open(path, encoding='utf-8').read()
+        heads = list(re.finditer(r'^\s*\["\w+"\] = \{id = (\d+),', text, re.M))
+        for i, m in enumerate(heads):
+            body = text[m.end():heads[i + 1].start() if i + 1 < len(heads) else len(text)]
+            k = re.search(r'\bawake = "([A-Z+]+)"', body)
+            if k:
+                out[int(m.group(1))] = k.group(1)
     return out
 
 
@@ -244,6 +343,22 @@ def build_row(sid, spell, role, element, shape, cd, kind, S, i, names):
     util = sum(S.utility(p, cd) for p in parts)
     outs = [p for p in parts if p['kind'] in ('PULSE', 'LINE', 'RINGS', 'ECHO', 'REFLECT')]
     target, use, cap = S.c['target'], S.c['use'], S.c['capShare']
+    if not outs and any(p['kind'] == 'LEECH' for p in parts):
+        # no output part (a design kind of O982, LEECH+SHIELD): the leech keeps its share (every LEECH row heals 0.04, the
+        # tester check reads one number) and the shield is the free number
+        free = ([p for p in parts if p['kind'] == 'SHIELD'] or [p for p in parts if p['kind'] == 'LEECH'])[0]
+        rest = sum(S.utility(p, cd) for p in parts if p is not free)
+        worth = S.c['worth.' + free['kind'].lower()]
+        free['pct'] = min(1.0, max(0.01, round(max(0.0, target - rest) / worth * 100) / 100.0))
+        return {'id': sid, 'spell': spell, 'role': role, 'element': element, 'shape': shape, 'cooldown': fmt(cd), 'kind': kind,
+                'over': over_text(parts), 'name_en': names[sid]['name_en'], 'name_pt': names[sid]['name_pt']}
+    if len(outs) == 2:
+        # two output parts (a design kind of O982, RINGS+ECHO): they share the raw output evenly
+        raw = max(0.0, (target - util)) / use
+        for out in outs:
+            out['pct'] = min(1.0, max(0.02, round(raw / 2 / S.per_pct(out, shape, heal) * 100) / 100.0))
+        return {'id': sid, 'spell': spell, 'role': role, 'element': element, 'shape': shape, 'cooldown': fmt(cd), 'kind': kind,
+                'over': over_text(parts), 'name_en': names[sid]['name_en'], 'name_pt': names[sid]['name_pt']}
     if len(outs) != 1:
         raise SystemExit('gen_awakened: %s has %d output parts' % (kind, len(outs)))
     out = outs[0]
@@ -264,6 +379,8 @@ def generate():
     forms, names = read_forms(), read_names()
     shapes, cds = spell_shapes(), cooldowns()
     counter = {k: 0 for k in ROTATION}
+    designed = design_kinds()
+    design = new_spell_awake()
     rows = []
     for sid in sorted(forms):
         spell, role, element = forms[sid]
@@ -278,7 +395,18 @@ def generate():
         if cd is None:
             raise SystemExit('gen_awakened: no cooldown for %d %s' % (sid, spell))
         heal = role == 'heal'
-        kind = pick_kind(shape, heal, cd, counter)
+        # O982: the design signature of a new spell, in the order the lots wrote it: the Monk table, the Mystic table, a
+        # config's `awake` field (taken as it is), a config's `awaken` field (when the parts can carry it)
+        if sid in NEW_KINDS:
+            kind = NEW_KINDS[sid]
+        elif sid in design:
+            kind = design[sid]
+        else:
+            kind = pick_kind(shape, heal, cd, counter)
+            if sid in DESIGN:
+                kind = DESIGN[sid]
+            elif sid in designed and design_kind_ok(designed[sid], cd):
+                kind = designed[sid]
         if sid in VERBATIM:
             kind, over = VERBATIM[sid]
             row = {'id': sid, 'spell': spell, 'role': role, 'element': element, 'shape': shape, 'cooldown': fmt(cd), 'kind': kind,

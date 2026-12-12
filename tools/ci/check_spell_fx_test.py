@@ -108,7 +108,8 @@ class FormRule(unittest.TestCase):
 
     def test_tables(self):
         forms = c.load_forms()
-        self.assertEqual(len(forms), 149)
+        # O982: the new spell blocks (ids 256-444) come on top
+        self.assertEqual(len([s for s in forms if s < 256 or s > 444]), 149)
         self.assertEqual(forms[201][(1, 2)], 'SHIFT:ice')
         elements = c.spell_elements()
         for (sid, tier, pick, eid), reason in c.load_form_allow().items():

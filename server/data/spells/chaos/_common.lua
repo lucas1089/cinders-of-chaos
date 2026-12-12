@@ -601,6 +601,33 @@ function ChaosSpell.spectators(pos, radius, onlyPlayers)
 	return Game.getSpectators(Position(pos), false, onlyPlayers or false, radius, radius, radius, radius) or {}
 end
 
+-- PvP by choice (O986, data/scripts/chaos/pvp_optin.lua): both players must have turned their PvP on, outside the PvP
+-- places and the guild wars. ChaosPvpOptIn when this state has it; else (the spell scripts run in another Lua state) the
+-- stored flags and the mirror pvp_optin.lua keeps (pvp_optin_core.lua K.fromMirror), with the config read once.
+function ChaosSpell.pvpOptInAllows(casterPlayer, targetPlayer)
+	local X = rawget(_G, "ChaosPvpOptIn")
+	if X and X.allows then
+		return X.allows(casterPlayer, targetPlayer)
+	end
+	if ChaosSpell.pvpOptInCfg == nil then
+		local ok, c = pcall(dofile, "data/scripts/chaos/pvp_optin_config.lua")
+		ChaosSpell.pvpOptInCfg = ok and type(c) == "table" and c or false
+		if not rawget(_G, "ChaosPvpOptInCore") then
+			pcall(dofile, "data/scripts/chaos/pvp_optin_core.lua")
+		end
+	end
+	local c, K = ChaosSpell.pvpOptInCfg, rawget(_G, "ChaosPvpOptInCore")
+	if not c or c.enabled == false or not K then
+		return true
+	end
+	local st = c.storage
+	local ga, gb = casterPlayer:getGuild(), targetPlayer:getGuild()
+	local place, war = K.fromMirror(casterPlayer:getStorageValue(st.mirror), targetPlayer:getStorageValue(st.mirror),
+		ga ~= nil and gb ~= nil and ga:getId() == gb:getId())
+	return K.blocks(c, {attackerOn = K.isOn(casterPlayer:getStorageValue(st.flag)),
+		targetOn = K.isOn(targetPlayer:getStorageValue(st.flag)), place = place or nil, atWar = war}) == nil
+end
+
 -- A monster the caster may hit with manually looped spells (never the caster's own summons).
 -- PvP rules for damage the scripts deal themselves (doTargetCombat skips the engine's checks): the same rules as
 -- Combat::canDoCombat plus this server's Creature:onTargetCombat (a player in secure mode cannot be attacked,
@@ -653,6 +680,9 @@ function ChaosSpell.canAttack(caster, target)
 	end
 	local party = casterPlayer:getParty()
 	if party and party == targetPlayer:getParty() then
+		return false
+	end
+	if not ChaosSpell.pvpOptInAllows(casterPlayer, targetPlayer) then
 		return false
 	end
 	if targetPlayer:hasSecureMode() then

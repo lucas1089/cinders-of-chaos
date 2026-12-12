@@ -1,1 +1,33 @@
-id,name,kind,recipe,element,w,h,phases,ms,seed,dx,dy,size,note
+id,name,kind,recipe,form,element,w,h,phases,ms,seed,dx,dy,size,note
+9565,nsf_necromancer_grave_hand,effect,pillar,hand,death,1,2,8,100,9820,0,0,0.95,Grave Hand: a grave hand rises from the floor and grips
+9566,nsf_necromancer_grave_warn,effect,sigil,glyph,death,1,1,8,100,9821,0,0,0.97,Grave Hand: the grave mark on the floor before the hand rises
+9567,nsf_necromancer_bone_chain,effect,burst,bones,physical,1,1,8,100,9822,0,0,0.95,Bone Chain: bone splinters fly off each target
+9568,nsf_necromancer_plague_pit,effect,pulse,bubbles,death,1,1,8,100,9823,0,0,0.97,Plague Pit: the plague bubbles on each tile of the pit
+9569,nsf_necromancer_soul_lance,effect,burst,face,death,1,1,8,100,9824,0,0,0.93,Soul Lance: soul faces flash on each tile of the lance
+9570,nsf_necromancer_requiem,effect,burst,dust,death,1,1,8,100,9825,0,0,0.98,Requiem of the Hollow: the hollow bursts in grave mist
+9571,nsf_necromancer_chill_mist,effect,pulse,mist,death,3,3,9,100,9826,1,1,0.8,Graveyard Chill: low grave mist rolls out round the caster
+9572,nsf_necromancer_dark_pact,effect,pillar,column,death,1,2,8,100,9827,0,0,0.93,Dark Pact: a shadow rises from the body
+9573,nsf_necromancer_enfeeble,effect,sigil,chains,death,1,1,8,100,9828,0,0,0.95,Enfeeble: weak chains close round the target
+9574,nsf_necromancer_corpse_feast,effect,pulse,mist,death,1,1,8,100,9829,0,0,0.95,Corpse Feast: mist flows from the corpse into the body
+9575,nsf_necromancer_frost_wraith,effect,burst,face,ice,1,1,8,100,9830,0,0,0.95,Frost Wraith Bolt: the frost wraith screams and fades
+9576,nsf_necromancer_soul_tether,effect,pulse,aura,death,1,1,8,100,9831,0,0,0.95,Soul Tether: a soul thread binds each target
+9577,nsf_necromancer_withering_field,effect,pulse,aura,death,1,1,8,100,9832,0,0,0.97,Withering Field: the grass withers on each tile of the field
+9578,nsf_necromancer_phylactery,effect,burst,crack,death,1,1,8,100,9833,0,0,0.98,Phylactery Burst: the phylactery cracks and bursts
+9579,nsf_necromancer_phylactery_mark,effect,sigil,glyph,death,1,1,8,100,9834,0,0,0.93,Phylactery Burst: the mark on the target before the burst
+9580,nsf_necromancer_eternal_winter,effect,burst,dust,ice,1,1,8,100,9835,0,0,0.98,Eternal Winter of the Grave: snow and grave mist on each tile
+9581,nsf_necromancer_black_runes,effect,sigil,glyph,death,3,3,9,100,9836,1,1,0.8,Necrotic Presence: black runes turn round the lich
+9582,nsf_necromancer_soul_harvest,effect,pulse,aura,death,1,1,8,100,9837,0,0,0.93,Soul Harvest: small souls flow into the body
+9583,nsf_necromancer_frail_skull,effect,burst,face,death,1,1,8,100,9838,0,0,0.92,Curse of Frailty: a faint skull over each target
+9584,nsf_necromancer_grave_restore,effect,pulse,mist,ice,1,1,8,100,9839,0,0,0.95,Grave Restoration: cold blue mist round the lich and the shade
+9585,nsf_necromancer_bone_splinters,effect,burst,bones,physical,1,1,8,100,9840,0,0,0.91,Skeletal Volley: bone splinters on the target
+9586,nsf_necromancer_bone_spikes,effect,pillar,spikes,physical,1,2,8,100,9841,0,0,0.92,Ossuary Wall: bone spikes rise on each tile of the wall
+9587,nsf_necromancer_marrow_quake,effect,burst,bones,physical,1,1,8,100,9842,0,0,0.97,Marrow Quake: bones jump from the shaken floor
+9588,nsf_necromancer_legion_steps,effect,pulse,mist,death,1,1,8,100,9843,0,0,0.93,Legion March: mist footprints of the marching legion
+9589,nsf_necromancer_throne_spikes,effect,pillar,spikes,physical,1,2,8,100,9844,0,0,0.95,Throne of Bones: the ring of bone spikes breaks the floor
+9590,nsf_necromancer_bone_circle,effect,sigil,square,physical,3,3,9,100,9845,1,1,0.8,Marrow Ward: bones in a circle on the floor round the lord
+9591,nsf_necromancer_calcify,effect,pillar,column,physical,1,2,8,100,9846,0,0,0.93,Calcify: the bones of the minions turn white and shine
+9592,nsf_necromancer_bone_cage,effect,sigil,chains,physical,1,1,8,100,9847,0,0,0.97,Bone Cage: a rib cage rises round the target
+9593,nsf_necromancer_bone_mend,effect,pulse,marks,physical,1,1,8,100,9848,0,0,0.95,Bone Mending: splinters fall back into place
+396,nsf_necromancer_bone_spin,missile,orb,bone_shot,physical,1,1,4,100,9900,0,0,0.75,Bone Chain: a spinning bone
+397,nsf_necromancer_wraith_shot,missile,orb,wraith,ice,1,1,4,100,9901,0,0,0.6,Frost Wraith Bolt: a frost wraith
+398,nsf_necromancer_bone_throw,missile,orb,bone_shot,physical,1,1,4,100,9902,0,0,0.4,Skeletal Volley: a thrown bone

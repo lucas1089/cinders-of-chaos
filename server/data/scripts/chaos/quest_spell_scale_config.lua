@@ -15,6 +15,8 @@
 -- value in brackets): Elementalist Prismatic Rupture 1.25 (1.06), Eclipse of Ruin 1.60 (1.29); Lich Funeral of Kings 1.20 (1.01);
 -- Templar Pyre of Absolution 0.90 (0.85), Hammer of Ember Dawn 1.00 (0.97); Sentinel Pyre of Absolution a curve (0.78: its
 -- gain fell from 4.7% at 500 to 0.1% at 1200 with one number), Hammer of Ember Dawn 0.95 (0.84).
+-- O982: the gain is measured on the kit before the new spell blocks (rotation_sim.py quest_gain), so the new spells move no
+-- factor here (the Thief and Templar lots' refits against the new kit were taken back).
 -- Plain table, Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 ChaosQuestSpellScale = {
 	["Keepfall"] = {["Warrior"] = 0.95, ["Juggernaut"] = 0.89, ["Berserker"] = {{500, 1.04}, {600, 1.05}, {800, 1.07}, {1000, 1.08}, {1200, 1.03}}},

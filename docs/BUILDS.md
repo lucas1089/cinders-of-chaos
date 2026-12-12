@@ -403,7 +403,7 @@ in -15%..+10% of the class's best set, under +40% on one or five targets, and ch
 
 | Keystone | Node | Where | Gain | Price |
 |---|---|---|---|---|
-| Narrow Rite | 709 | past 290 Headsman's Mark (11 nodes from the start) | the class's three attack spells with the longest cooldown come back 40% sooner | every attack spell deals 0% to 32% less, by class |
+| Narrow Rite | 709 | past 290 Headsman's Mark (11 nodes from the start) | the class's three attack spells with the longest cooldown come back 40% sooner | every attack spell deals 0% to 31% less, by class |
 | Echoing Rite | 710 | past 210 Undertow (13 nodes from the start) | one heavy spell of the class strikes again 1 s after each hit for 15% to 100% of it, by class (an echo never echoes) | that spell's cooldown x1.40 |
 
 - The spells and the number of each class: `rotation_rites_config.lua` `classes` (`rotation_sim.py --rites --write`).
@@ -446,13 +446,13 @@ second element is a choice.
 | Set | You get | Number | Cards that carry it | Who can reach it |
 |---|---|---|---|---|
 | Fire | Fire hits deal increased damage | +4 raw in the damage pool (O473), for the Fire part of the hit | tier 1 of 7 lines | Ranger, Mystic, Necromancer, Monk and Templar lines, Elementalist, Illusionist, Thief line (O691) |
-| Earth | Earth hits poison | 3% of the hit over 4 s (O873, was 4) | tier 1 to 3 | Warrior, Ranger and Templar lines |
+| Earth | Earth hits poison | 1.5% of the hit over 4 s (O982, was 3; O873, was 4) | tier 1 to 3 | Warrior, Ranger and Templar lines |
 | Death | Death hits heal you | 1.5% of the damage, at most 1% of your health a hit | tier 3 to 4 | every class |
 | Holy | Holy hits heal you | 0.5% of your health, once every 3 s | tier 1 to 2 | Elementalist, Illusionist, Thief line (O691) |
 | Energy | Energy hits slow the target | 15% for 1.5 s | tier 3 to 4 | Mystic, Necromancer line, Elementalist, Illusionist, Thief line (O691) |
 
 Each number is smaller than the snare of the same element (burn 30%, poison 36% over 6 s, leech 4%, party heal 2%, ice slow
-40% for 3 s). A damage part never goes over +4 of its own element (6% before O473: the Fire set is a raw entry of the one damage pool, at most 4; the Fire set itself gives 3.5 since O475) and never touches another element. Damage over time is
+40% for 3 s). A damage part never goes over +4 of its own element (6% before O473: the Fire set is a raw entry of the one damage pool, at most 4; the Fire set itself gave 3.5 from O475 and gives 1.4 since O982) and never touches another element. Damage over time is
 never changed. Against players the damage and poison are a third; the slow does not work on players.
 
 **Price.** A set takes 3 of your 5 slots and locks the three lines of your class to one element. Most classes have exactly

@@ -2,6 +2,20 @@
 -- opcode ChaosOpcodes.community = 203). Every number of the system lives here. Returned as a table and loaded as
 -- Chaos.communityConfig = dofile("data/scripts/chaos/community_config.lua"). Lua 5.1 / LuaJIT and Lua 5.3.
 -- Item ids are SERVER ids. Overview: server/README.md "Community goals and the weekly world modifier".
+
+-- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
+-- generated world's position of that place when one is installed, else the old value itself
+local place = ChaosPlace and ChaosPlace.place
+if not place then
+	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
+		local ok, P = pcall(dofile, f)
+		if ok and type(P) == "table" and P.place then
+			place = P.place
+			break
+		end
+	end
+	place = place or function(_, p) return p end
+end
 return {
 	enabled = true,
 	opcode = 203,
@@ -68,7 +82,9 @@ return {
 	-- opens the donate dialog of the client; the window's Donate button works only within `range` tiles of it.
 	brazier = {
 		townId = 2, -- the main temple: Cinderhold, the main city (server/README.md "Main city"; nil town: pos must be set)
-		pos = nil, -- {x =, y =, z =} to place it exactly
+		-- {x =, y =, z =} to place it exactly. O987: on a generated world the campaign gives the spot beside the main
+		-- temple (world_campaign.py campaign_places "brazier.main"); townId 2 is another city there. The base map: nil
+		pos = place("brazier.main", nil),
 		-- O386: first the spot of the east purple teleport that patch_temple_tidy.py takes off Cinderhold's temple
 		-- (32373, 32236, the north hall, mirroring the west one; a teleport tile is never taken, so a map without the
 		-- tidy goes on down the list). Before it stood at {4, 0}, on the walk from the temple to the east side room.

@@ -292,6 +292,47 @@ eq(old.sets, 0, "no outfit change below pair 120")
 eq(ChaosCampaignBosses.layers[old:getId()], nil, "no note below pair 120")
 eq(ChaosCampaignBosses.phaseShaders("Caelith"), nil, "X.phaseShaders: nil below pair 120")
 
+-- O989: the hit cap of the act bosses (campaign_bosses_config.lua hitCap, a source of ChaosHitCap). The numbers are the reasoned ones of
+-- campaign_boss_balance_config.lua (tools/campaign_boss_model.py --check holds them); the rule here
+local bal = dofile("data/scripts/chaos/campaign_boss_balance_config.lua")
+check(cfg.hitCap and cfg.hitCap.enabled == true, "O989: the hit cap is on")
+eq(cfg.hitCap.share, bal.hitCap.share, "O989: the plain share is the balance config's")
+eq(cfg.hitCap.telegraph, bal.hitCap.telegraph, "O989: the marked share is the balance config's")
+eq(K.hitCapShare(cfg, false), 0.40, "O989: a plain hit 40% of the pool")
+eq(K.hitCapShare(cfg, true), 0.60, "O989: a marked hit 60%")
+eq(K.hitCapShare({hitCap = {enabled = false, share = 0.4, telegraph = 0.6}}, false), nil, "O989: off: no cap")
+eq(K.hitCapShare({hitCap = {enabled = true, share = 1.5, telegraph = 0.6}}, false), nil, "O989: a share above 1: no cap")
+eq(K.hitCapShare({}, false), nil, "O989: no block: no cap")
+local facts = {victimPlayer = true, attackerMonster = true, attackerMaster = false, name = "Caelith"}
+eq(K.capShare(cfg, facts), 0.40, "O989: Caelith on a player")
+facts.scripted = true
+eq(K.capShare(cfg, facts), 0.60, "O989: Caelith's marked attack")
+eq(K.capShare(cfg, {victimPlayer = true, attackerMonster = true, name = "velkara"}), 0.40, "O989: the name in any case")
+eq(K.capShare(cfg, {victimPlayer = true, attackerMonster = true, name = "Grave Rat"}), nil, "O989: another monster: not this source")
+eq(K.capShare(cfg, {victimPlayer = true, attackerMonster = true, attackerMaster = true, name = "Caelith"}), nil, "O989: a summon: nil")
+eq(K.capShare(cfg, {victimPlayer = false, attackerMonster = true, name = "Caelith"}), nil, "O989: on a monster: nil")
+eq(K.capShare(cfg, {victimPlayer = true, attackerMonster = false, name = "Caelith"}), nil, "O989: a player attacker (PvP): nil")
+eq(K.capShare(cfg, nil), nil, "O989: no facts: nil")
+-- the engine side: the source is registered and reads the creatures
+check(ChaosHitCap and ChaosHitCap.sources and ChaosHitCap.sources.campaign == ChaosCampaignBosses.capShare, "O989: source \"campaign\" registered")
+local function player()
+	local p = {}
+	function p:isPlayer() return true end
+	return p
+end
+local cb = monster("Caelith", 1000, 1000)
+eq(ChaosCampaignBosses.capShare(cb, player()), 0.40, "O989: X.capShare: Caelith on a player")
+ChaosBossMech = {scriptedHit = function(a) return a == cb end}
+eq(ChaosCampaignBosses.capShare(cb, player()), 0.60, "O989: X.capShare: while its scripted hit is dealt")
+ChaosBossMech = nil
+eq(ChaosCampaignBosses.capShare(monster("Caelith", 1000, 1000, player()), player()), nil, "O989: X.capShare: a summon named so: nil")
+eq(ChaosCampaignBosses.capShare(monster("Grave Rat", 10, 10), player()), nil, "O989: X.capShare: another monster: nil")
+eq(ChaosHitCap.shareOf(cb, player()), 0.40, "O989: ChaosHitCap.shareOf sees the campaign source")
+-- the cut itself (hitcap_core.lua): a 57% hit (the O981 c live hit) of a 10,000 health Mystic is cut to 4,000
+local p1, s1, limit, capped = ChaosHitCapCore.cutHealth(0.40, -5700, 0, 10000, 10000, 0)
+eq(p1, -4000, "O989: the 57% hit is cut to 40% of the health")
+check(capped and limit == 4000, "O989: capped at 4,000")
+
 print(string.format("campaign_bosses_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)

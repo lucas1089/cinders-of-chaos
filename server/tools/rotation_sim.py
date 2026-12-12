@@ -592,16 +592,89 @@ def order(spells):
     return sorted(spells, key=lambda s: (not s.keep, not s.area, -s.cd, -score(s.dmg, s.dmg5), s.words))
 
 
-def simulate(rotation, horizon=HORIZON, hits=None):
-    """cast times of a priority rotation; returns (casts, gap, dmg1 per second, dmg5 per second). `hits`, a list, collects
-    (landing time, hit on 1 target, hit on 5 targets, words) of every cast that lands inside the horizon (weakness_model.py)"""
+_TIMELINES = {}
+TIMELINE_CACHE_MAX = 300000  # timelines kept (a few hundred bytes each); the cache starts over when full
+
+
+try:
+    import numpy as _np  # the batch sums of many sets (_batch); without it every set is simulated on its own
+except ImportError:
+    _np = None
+
+
+def _np_rows(casts):
+    """(spell index, chi factor, lands) of a timeline as numpy rows for _batch (None without numpy)"""
+    if _np is None:
+        return None
+    return (_np.array([c[0] for c in casts], dtype=_np.int64), _np.array([1.0 if c[3] is None else c[3] for c in casts]),
+            _np.array([c[4] for c in casts], dtype=bool))
+
+
+def _batch(rots, pool, horizon=HORIZON):
+    """the casts of many rotations of one pool as rows of numpy matrices: (timelines, idx, hit, h5, land), idx the pool index of
+    each cast (len(pool) for an empty slot), hit / h5 the damage of each cast on 1 / 5 targets as simulate() computes it (the same
+    products), 0.0 where the cast does not land or the slot is empty; the sums of a row left to right (cumsum) are simulate()'s"""
+    at = {id(p): j for j, p in enumerate(pool)}
+    n = len(pool)
+    tk = {id(p): _timing(p) for p in pool}  # the pool does not change during the call
+    lines = [_timeline(rot, horizon, (horizon, tuple([tk[id(x)] for x in rot]))) for rot in rots]
+    lens = _np.array([len(t[0]) for t in lines], dtype=_np.int64)
+    width = max(int(lens.max()) if len(lens) else 0, 1)
+    slot = _np.arange(width)[None, :] < lens[:, None]
+    loc = _np.full((len(rots), width), MAX_SPELLS + 1, dtype=_np.int64)
+    fac = _np.ones((len(rots), width))
+    land = _np.zeros((len(rots), width), dtype=bool)
+    if int(lens.sum()):
+        loc[slot] = _np.concatenate([t[2][0] for t in lines])
+        fac[slot] = _np.concatenate([t[2][1] for t in lines])
+        land[slot] = _np.concatenate([t[2][2] for t in lines])
+    big = max([len(r) for r in rots] + [MAX_SPELLS]) + 2
+    loc[~slot] = big - 1
+    maps = _np.full((len(rots), big), n, dtype=_np.int64)
+    for r, rot in enumerate(rots):
+        maps[r, :len(rot)] = [at[id(x)] for x in rot]
+    idx = _np.take_along_axis(maps, loc, axis=1)
+    dmg = _np.array([p.dmg for p in pool] + [0.0], dtype=_np.float64)
+    ratio = _np.array([float(p.dmg5 / p.dmg if p.dmg else 0) for p in pool] + [0.0], dtype=_np.float64)
+    hit = _np.where(land, dmg[idx] * fac, 0.0)
+    h5 = hit * ratio[idx]
+    return lines, idx, hit, h5, land
+
+
+def _row_sums(m, horizon=HORIZON):
+    """the left to right sum of every row / horizon, as Python floats (the order simulate() adds in)"""
+    return (_np.cumsum(m, axis=1)[:, -1] / horizon).tolist() if m.shape[1] else [0.0] * m.shape[0]
+
+
+def simulate_many(rots, pool, horizon=HORIZON):
+    """[(gap, dmg1 per second, dmg5 per second)] of many rotations of one pool: simulate(rot)[1:] of each, bit for bit"""
+    if _np is None or not rots:
+        return [simulate(rot, horizon)[1:] for rot in rots]
+    lines, idx, hit, h5, land = _batch(rots, pool, horizon)
+    return list(zip([t[1] for t in lines], _row_sums(hit, horizon), _row_sums(h5, horizon)))
+
+
+def _timing(s):
+    """what of a spell the cast timeline reads (the key of _TIMELINES)"""
+    return (s.cd, s.gcd, s.sec, s.seccd, s.cast, s.chi, s.gain, s.chi and 'Flurry' in s.name)
+
+
+def _timeline(rotation, horizon, key=None):
+    """the cast timeline of a priority rotation: (casts, gap, numpy rows of _np_rows or None) with casts a tuple of (spell index,
+    cast time, rounded cast time, chi factor or None, lands inside the horizon). It reads only the timing of the spells (cooldowns, groups, cast time, chi), never
+    their damage, so one timeline serves every level and every damage factor of the same timing; simulate() replays the damage
+    over it in the cast order, the same sums in the same order as before"""
+    if key is None:
+        key = (horizon, tuple(map(_timing, rotation)))
+    got = _TIMELINES.get(key)
+    if got is not None:
+        return got
     ready = [0.0] * len(rotation)
     group = {}
     t = 0.0
     chi, chi_t = 0, 0.0
     casts = []
     swing = max(CHI_HIT_INTERVAL, MIN_PLAYER_ATTACK_INTERVAL)
-    d1 = d5 = 0.0
     while t < horizon:
         if chi_t + swing <= t:  # auto-attack chi since the last update
             n = int((t - chi_t) // swing)
@@ -620,30 +693,47 @@ def simulate(rotation, horizon=HORIZON, hits=None):
             t = soonest if soonest is not None else horizon
             continue
         s = rotation[pick]
-        casts.append((round(t, 3), s.words))
         ready[pick] = t + s.cd
         group['attack'] = t + max(s.gcd, s.cast)
         if s.sec:
             group[s.sec] = t + s.seccd
-        hit = s.dmg
+        factor = None
         if s.chi:
             scale = 0.30 + 0.14 * chi
-            hit = s.dmg * ((2 + chi) / 7.0 if 'Flurry' in s.name else scale)
+            factor = (2 + chi) / 7.0 if 'Flurry' in s.name else scale
             chi = 0
         elif s.gain:
             chi = min(5, chi + s.gain)
-        if t + s.cast <= horizon:
-            d1 += hit
-            d5 += hit * (s.dmg5 / s.dmg if s.dmg else 0)
-            if hits is not None:
-                hits.append((t + s.cast, hit, hit * (s.dmg5 / s.dmg if s.dmg else 0), s.words))
+        casts.append((pick, t, round(t, 3), factor, t + s.cast <= horizon))
         t = t + max(s.gcd, s.cast, 1e-3)
-    times = [c[0] for c in casts]
+    times = [c[2] for c in casts]
     gaps = [b - a for a, b in zip(times, times[1:])]
     if times:
         gaps.append(horizon - times[-1] if horizon - times[-1] > GCD else 0.0)
     gap = max(gaps) if gaps else horizon
-    return casts, round(gap, 3), d1 / horizon, d5 / horizon
+    got = (tuple(casts), round(gap, 3), _np_rows(casts))
+    if len(_TIMELINES) >= TIMELINE_CACHE_MAX:
+        _TIMELINES.clear()
+    _TIMELINES[key] = got
+    return got
+
+
+def simulate(rotation, horizon=HORIZON, hits=None):
+    """cast times of a priority rotation; returns (casts, gap, dmg1 per second, dmg5 per second). `hits`, a list, collects
+    (landing time, hit on 1 target, hit on 5 targets, words) of every cast that lands inside the horizon (weakness_model.py)"""
+    timeline, gap, _ = _timeline(rotation, horizon)
+    d1 = d5 = 0.0
+    casts = []
+    for i, t, rt, factor, lands in timeline:
+        s = rotation[i]
+        casts.append((rt, s.words))
+        if lands:
+            hit = s.dmg if factor is None else s.dmg * factor
+            d1 += hit
+            d5 += hit * (s.dmg5 / s.dmg if s.dmg else 0)
+            if hits is not None:
+                hits.append((t + s.cast, hit, hit * (s.dmg5 / s.dmg if s.dmg else 0), s.words))
+    return casts, gap, d1 / horizon, d5 / horizon
 
 
 def best_set(pool, limit=MAX_SPELLS):
@@ -703,17 +793,16 @@ def search(pool, ref, limit, by_rate, by_cast):
     cands = [s for s in cands if not s.keep]
     best = None
     best_free = None  # the best set without a dead gap (GAP_FREE below)
-    for k in range(max(1, len(keep)), min(limit, len(cands) + len(keep)) + 1):
-        for combo in itertools.combinations(cands, k - len(keep)):
-            rot = order(keep + list(combo))
-            _, gap, d1, d5 = simulate(rot)
-            share = min(d1 / ref['dps1'], d5 / ref['dps5']) if ref and ref['dps1'] and ref['dps5'] else 1.0
-            short = share < KEEP_SHARE
-            key = (short, -round(share, 3) if short else 0, -score(d1, d5), k)
-            if best is None or key < best[0]:
-                best = (key, rot, gap, d1, d5)
-            if gap <= GCD + 1e-9 and (best_free is None or key < best_free[0]):
-                best_free = (key, rot, gap, d1, d5)
+    sets = [(k, order(keep + list(combo))) for k in range(max(1, len(keep)), min(limit, len(cands) + len(keep)) + 1)
+            for combo in itertools.combinations(cands, k - len(keep))]
+    for (k, rot), (gap, d1, d5) in zip(sets, simulate_many([rot for _, rot in sets], keep + cands)):
+        share = min(d1 / ref['dps1'], d5 / ref['dps5']) if ref and ref['dps1'] and ref['dps5'] else 1.0
+        short = share < KEEP_SHARE
+        key = (short, -round(share, 3) if short else 0, -score(d1, d5), k)
+        if best is None or key < best[0]:
+            best = (key, rot, gap, d1, d5)
+        if gap <= GCD + 1e-9 and (best_free is None or key < best_free[0]):
+            best_free = (key, rot, gap, d1, d5)
     # no dead gap (O136, owner 2026-10-22: no long gaps in a rotation): a set that casts on every attack group cooldown
     # wins when it keeps GAP_FREE of the best set's score
     if best_free is not None and best_free is not best and \
@@ -852,6 +941,7 @@ def client_data_default(spells, model):
            '--   creatures = { n, ... } } },',
            '--   extras = { id, ... } (the attack spells no preset holds, newest first; the helper tops up with them last),',
            '--   ultimate = id (the class line\'s level 1200 ultimate: not one of the 5, the helper casts it when ready),',
+           '--   ultimates = { id, ... } (O982: every ultimate of a class that has more than one, the first is `ultimate`),',
            '--   heals = { { id, level }, ... } }; a preset is the best rotation of at most 5 attack spells from its level on',
            '-- (the first spell first), gap = its longest time between two casts in seconds. spells[id] = the spell numbers of every attack spell.',
            'ChaosAutoRotationData = {', '  gcd = %.1f,' % GCD, '  classes = {']
@@ -877,11 +967,17 @@ def client_data_default(spells, model):
         # last, newest first, so every attack spell can be in Auto setup's rotation (O157)
         extra = sorted((x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and x['id'] not in held and
                         not model[x['words']]['flags'] & set(NO_PRESET + (ULTIMATE,))), key=lambda x: (-x['level'], x['id']))
-        # the class's ultimate (one per class line; not one of the 5 of a preset, cast by the helper when it is ready)
+        # the class's ultimate (one per class line; not one of the 5 of a preset, cast by the helper when it is ready). O982: a class
+        # with a new A5 has more than one: `ultimates` lists them all, the highest level first (the helper takes the first one the
+        # character can cast: the quest's at 1200, then the class's own A5, then its starting class's); `ultimate` is the first
         ult = [x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and
                ULTIMATE in model[x['words']]['flags']]
-        out.append('    }, %s%sheals = {' % ('extras = { %s }, ' % ', '.join(str(x['id']) for x in extra) if extra else '',
-                                             'ultimate = %d, ' % ult[0]['id'] if ult else ''))
+        # O982: a class with a new A5 has more than one ultimate; `ultimate` stays the one learned last (the line quest's), and
+        # `ultimates` lists them all, the one learned last first: the helper casts the first one the character knows
+        ult.sort(key=lambda x: (-x['level'], x['id']))
+        more = 'ultimates = { %s }, ' % ', '.join(str(x['id']) for x in ult) if len(ult) > 1 else ''
+        out.append('    }, %s%s%sheals = {' % ('extras = { %s }, ' % ', '.join(str(x['id']) for x in extra) if extra else '',
+                                               'ultimate = %d, ' % ult[0]['id'] if ult else '', more))
         for h in heals(spells, cls)[:3]:
             out.append('      { id = %d, level = %d },' % (h['id'], h['level']))
         out.append('    } },')
@@ -1135,7 +1231,10 @@ Q3_GAIN = (0.06, 0.12)                  # the level 1200 ultimate adds this much
 
 def quest_gain(spells, model, cls, level):
     """(gain of the level 500 attack, gain of the ultimate on top of it) as a share of the baseline best-set score (1 target +
-    0.25 x pack) of a character without quests: (S1 - S0) / S0 and (S3 - S1) / S0. The ultimate counts from level 1200 only."""
+    0.25 x pack) of a character without quests: (S1 - S0) / S0 and (S3 - S1) / S0. The ultimate counts from level 1200 only.
+    O982: measured on the kit before the new spell blocks (ids 256-444): the quest spells were sized against it, and a new A5
+    is an ultimate of its own, so with the blocks in the gain would only measure how strong the new spells are"""
+    spells = [x for x in spells if not x.get('new')]
     s = []
     for q in (0, 1, 3):
         b = analyse(spells, model, cls, level, q)['best']
@@ -1367,19 +1466,78 @@ def all_sets(pool, limit=MAX_SPELLS):
 
 def set_stats(rot, cost, cls, level, elem=None):
     """(gap, 1 target per second, 5 targets per second, mana runway in s, the mine's part of the 5 targets per second). `elem`, a dict,
-    collects the score (1 target + PACK_WEIGHT x 5 targets) per element of the hits (O873, spell_elements)"""
-    hits = []
-    casts, gap, d1, d5 = simulate(rot, hits=hits)
-    spent = sum(cost[w] for _, w in casts) / HORIZON
-    net = spent - mana_stats()[cls][2]
+    collects the score (1 target + PACK_WEIGHT x 5 targets) per element of the hits (O873, spell_elements). One pass over the cast
+    timeline (_timeline): the same sums in the same order as simulate(rot, hits=...) and the sums over its casts and hits"""
+    timeline, gap, _ = _timeline(rot, HORIZON)
+    el = spell_elements() if elem is not None else None
+    ratio = [s.dmg5 / s.dmg if s.dmg else 0 for s in rot]
+    d1 = d5 = 0.0
+    spent = []
+    mine = []
+    for i, t, rt, factor, lands in timeline:
+        s = rot[i]
+        spent.append(cost[s.words])
+        if lands:
+            hit = s.dmg if factor is None else s.dmg * factor
+            h5 = hit * ratio[i]
+            d1 += hit
+            d5 += h5
+            if s.words == MINE_WORDS:
+                mine.append(h5)
+            if el is not None:
+                e = el.get(s.words, 'physical')
+                elem[e] = elem.get(e, 0.0) + score(hit, h5)
+    d1, d5 = d1 / HORIZON, d5 / HORIZON
+    net = sum(spent) / HORIZON - mana_stats()[cls][2]
     run = mana_pool(cls, level) / net if net > 0 else float('inf')
-    mine5 = sum(h[2] for h in hits if h[3] == MINE_WORDS) / HORIZON
-    if elem is not None:
-        el = spell_elements()
-        for h in hits:
-            e = el.get(h[3], 'physical')
-            elem[e] = elem.get(e, 0.0) + score(h[1], h[2])
+    mine5 = sum(mine) / HORIZON
     return gap, d1, d5, run, mine5
+
+
+def set_stats_many(rots, pool, cost, cls, level):
+    """[(gap, 1 target per second, 5 targets per second, mana runway, mine part, main element)] of many sets of one pool: set_stats()
+    and main_element() of each, the same numbers bit for bit. With numpy the casts of every set are rows of one matrix: the
+    damage of each cast is the same product, the sums run left to right along a row (cumsum, not the pairwise sum), and an empty
+    slot adds 0.0 (x + 0.0 is x); the mine part goes through the builtin sum of its floats as set_stats has it. Without numpy each
+    set goes through set_stats."""
+    if _np is None or not rots:
+        out = []
+        for rot in rots:
+            el = {}
+            gap, d1, d5, run, mine5 = set_stats(rot, cost, cls, level, el)
+            out.append((gap, d1, d5, run, mine5, main_element(el)))
+        return out
+    np = _np
+    lines, idx, hit, h5, land = _batch(rots, pool)
+    costs = np.array([cost[p.words] for p in pool] + [0], dtype=np.int64)
+    d1 = (np.cumsum(hit, axis=1)[:, -1] / HORIZON).tolist()
+    d5 = (np.cumsum(h5, axis=1)[:, -1] / HORIZON).tolist()
+    spent = costs[idx].sum(axis=1).tolist()
+    el = spell_elements()
+    kinds = sorted({el.get(p.words, 'physical') for p in pool})
+    kind_of = np.array([kinds.index(el.get(p.words, 'physical')) for p in pool] + [-1])
+    sc = hit + PACK_WEIGHT * h5
+    pk = kind_of[idx]
+    sums, seen = [], []
+    for k in range(len(kinds)):
+        m = land & (pk == k)
+        sums.append(np.cumsum(np.where(m, sc, 0.0), axis=1)[:, -1].tolist())
+        seen.append(m.any(axis=1).tolist())
+    mine_at = [j for j, p in enumerate(pool) if p.words == MINE_WORDS]
+    mine_rows = (land & (idx == mine_at[0])).any(axis=1).tolist() if mine_at else [False] * len(rots)
+    regen, cap = mana_stats()[cls][2], mana_pool(cls, level)
+    out = []
+    for r in range(len(rots)):
+        net = spent[r] / HORIZON - regen
+        run = cap / net if net > 0 else float('inf')
+        if mine_rows[r]:
+            m = land[r] & (idx[r] == mine_at[0])
+            mine5 = sum(h5[r][m].tolist()) / HORIZON
+        else:
+            mine5 = sum([]) / HORIZON
+        elem = {kinds[k]: sums[k][r] for k in range(len(kinds)) if seen[k][r]}
+        out.append((lines[r][1], d1[r], d5[r], run, mine5, main_element(elem)))
+    return out
 
 
 FORMS_CSV = os.path.join(SPELLS, 'forms.csv')
@@ -1525,13 +1683,12 @@ def variant_level(spells, model, cls, level):
     # a few defaults hold a longer gap (README O446); a variant never holds a longer one than its default (O873: the Elementalist's
     # cast-time default has 5 s, and a 2 s rule left it no variant at all)
     gap_ok, run_ok = max(GCD, g0) + 1e-9, min(MANA_RUNWAY, r0)
-    for rot in all_sets(pool):
-        el = {}
-        gap, d1, d5, run, mine5 = set_stats(rot, cost, cls, level, el)
+    rots = list(all_sets(pool))
+    for rot, (gap, d1, d5, run, mine5, element) in zip(rots, set_stats_many(rots, pool, cost, cls, level)):
         if gap > gap_ok or run < run_ok or not d1:
             continue
         out['sets'].append({'rot': rot, 'gap': gap, 'd1': d1, 'd5': d5, 'run': run, 'mine5': mine5,
-                            'mine': any(s.words == MINE_WORDS for s in rot), 'element': main_element(el)})
+                            'mine': any(s.words == MINE_WORDS for s in rot), 'element': element})
     out['found'], out['both'] = choose_variants(out['sets'], a1, a5, mines, out['default'], band_caps(cls, level))
     _VARIANT_CACHE[key] = out
     return out

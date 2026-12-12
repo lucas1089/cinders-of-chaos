@@ -5,7 +5,7 @@
 -- * pool: what a ceiling is a share of. The maximum health plus, while a mana shield is up, the maximum mana (the energy shield
 --   is not in it). Maximum values, so a ceiling does not fall as a character loses health.
 -- * cut: one hit cut to share x pool as a whole (health part and mana part together, `spent` = what an earlier part of the
---   same hit already took). A hit is only cut, never scaled up.
+--   same hit already took). A hit is only cut, never scaled up. cutHealth (O983): the health part also at most share x maxHealth.
 -- * sources: who is capped. The two cap events of rift.lua (ChaosRiftHitCapHealth / ChaosRiftHitCapMana, the last health and
 --   mana events of the player) ask every source "is this attacker capped on this victim, and with which share?". A source is a
 --   function (attacker, victim) -> share or nil. The rift guardian is the first source (rift.lua), the Nemesis the second
@@ -38,6 +38,20 @@ function H.cut(share, p, s, pool, spent)
 	local k = limit / total
 	local np, ns = floor(ap * k), floor(as * k)
 	return p < 0 and -np or np, s < 0 and -ns or ns, limit, true
+end
+
+-- The health event of a hit (O983): the cut above against the whole pool (less what the mana paid), then the health part alone at
+-- most share x maxHealth. With a mana shield up the pool counts the mana, so without this a shield with little or no mana left let
+-- the health take share x (health + mana): live run 8 of 2026-12-12, an Elite Ice Dragon took 11,208 of 8,591 health (130%) from a
+-- Mystic whose shield was up and whose mana was drained. The mana can still pay its part of a hit; the health never pays more
+-- than the share of the health. Returns p, s, limit, capped as H.cut.
+function H.cutHealth(share, p, s, maxHealth, pool, spent)
+	local p1, s1, limit, capped = H.cut(share, p, s, pool, spent)
+	local p2, s2, limit2, capped2 = H.cut(share, p1, s1, maxHealth, 0)
+	if limit and limit2 then
+		limit = math.min(limit, limit2)
+	end
+	return p2, s2, limit or limit2, capped or capped2
 end
 
 -- ------------------------------------------------------------------ sources

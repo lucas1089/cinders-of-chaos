@@ -123,25 +123,25 @@ return {
 	-- unique's name (data/lib/chaos_unique_items.lua) and its base id; title = the short name of the titles.
 	bosses = {
 		{key = "malgrath", name = "Ascended Malgrath", short = "Malgrath", level = 1900, minLevel = 1800, refLevel = 1900,
-			health = 4121000, perExtra = 0.661, tokens = 8, orbs = {chaos = 24, divine = 12, exalted = 2},
+			health = 4204000, perExtra = 0.661, tokens = 8, orbs = {chaos = 24, divine = 12, exalted = 2},
 			fragments = {"Drowned Crown Shard", "Tidebroken Pearl", "Saltwrit Sigil", "Tidal Keystone"},
 			unique = {name = "Signet of the Drowned Crown", id = 2216},
-			uber = {name = "Uber Malgrath", sigil = "Drowned Uber Sigil", health = 5887000, perExtra = 0.643, cosmetic = "chat_uber_malgrath"}},
+			uber = {name = "Uber Malgrath", sigil = "Drowned Uber Sigil", health = 6006000, perExtra = 0.643, cosmetic = "chat_uber_malgrath"}},
 		{key = "vhoss", name = "Ascended Vhoss", short = "Vhoss", level = 2100, minLevel = 2000, refLevel = 2100,
-			health = 4654000, perExtra = 0.662, tokens = 10, orbs = {chaos = 32, divine = 16, exalted = 3},
+			health = 4749000, perExtra = 0.662, tokens = 10, orbs = {chaos = 32, divine = 16, exalted = 3},
 			fragments = {"Hexmaw Fang", "Veiled Hex Scrap", "Whispering Idol Chip", "Hex Keystone"},
 			unique = {name = "Seventh Hex Amulet", id = 2196},
-			uber = {name = "Uber Vhoss", sigil = "Hexmaw Uber Sigil", health = 6649000, perExtra = 0.644, cosmetic = "chat_uber_vhoss"}},
+			uber = {name = "Uber Vhoss", sigil = "Hexmaw Uber Sigil", health = 6785000, perExtra = 0.644, cosmetic = "chat_uber_vhoss"}},
 		{key = "talath", name = "Ascended Talath", short = "Talath", level = 2300, minLevel = 2200, refLevel = 2300,
-			health = 4899000, perExtra = 0.663, tokens = 12, orbs = {chaos = 40, divine = 20, exalted = 4},
+			health = 4999000, perExtra = 0.663, tokens = 12, orbs = {chaos = 40, divine = 20, exalted = 4},
 			fragments = {"Rime Crown Splinter", "Frozen Oath Shard", "Winterglass Tear", "Rime Keystone"},
 			unique = {name = "Helm of the Unthawed", id = 5461},
-			uber = {name = "Uber Talath", sigil = "Rime Uber Sigil", health = 6998000, perExtra = 0.645, cosmetic = "chat_uber_talath"}},
+			uber = {name = "Uber Talath", sigil = "Rime Uber Sigil", health = 7142000, perExtra = 0.645, cosmetic = "chat_uber_talath"}},
 		{key = "varkhul", name = "Ascended Varkhul", short = "Varkhul", level = 2500, minLevel = 2400, refLevel = 2500,
-			health = 5508000, perExtra = 0.663, tokens = 14, orbs = {chaos = 48, divine = 24, exalted = 5},
+			health = 5621000, perExtra = 0.663, tokens = 14, orbs = {chaos = 48, divine = 24, exalted = 5},
 			fragments = {"Ashen Sovereign Cinder", "Sepulchre Seal", "Embered Oath Sliver", "Ash Keystone"},
 			unique = {name = "Ring of the Last Verdict", id = 7708},
-			uber = {name = "Uber Varkhul", sigil = "Ashen Uber Sigil", health = 7868000, perExtra = 0.644, cosmetic = "chat_uber_varkhul"}}
+			uber = {name = "Uber Varkhul", sigil = "Ashen Uber Sigil", health = 8030000, perExtra = 0.644, cosmetic = "chat_uber_varkhul"}}
 	},
 
 	-- ------------------------------------------------------------------ rewards

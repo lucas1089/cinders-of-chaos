@@ -13,6 +13,10 @@ return {
 	arenaRadius = 10,
 	-- tiles within which the guide says fight; the bot's own rotation does the rest
 	reach = 6,
+	-- O990: the wild monsters within this many tiles of the copy's spot are removed when it is made (TEST ONLY, no player near): the
+	-- arena (10) and the bot's place 7 tiles off it, plus a monster's sight. Live run 48918307807: made at the hunt spot, the copy stood
+	-- in a pack; the bot fought the pack, not the copy, and a Ranger died three times to it. 0: none removed
+	quietRadius = 16,
 	-- the copy's health as a share of the boss's: a copy is hurt by one tester, so it is made weak enough to fall in a few minutes; its
 	-- telegraphs, adds and enrage are the boss's own (the mechanics read the health the copy has)
 	healthShare = 0.02,
@@ -37,7 +41,7 @@ return {
 	-- tester_checks.py BOSS_ACT_BUDGET (420 s of the copy's 480). At 0.15 (before) the copy fell in about 17 s and a phase lasted one or two looks.
 	actHealthShare = 0.55,
 	-- O981 c: the hits of an act boss copy on its own tester x this (its melee, spells and telegraph shares; nobody else is hit by it, the real
-	-- boss is untouched). The check proves the phases and their layers, not the boss's balance (boss_length_model.py and survival_model.py hold
+	-- boss is untouched). The check proves the phases and their layers, not the boss's balance (boss_length_model.py and campaign_boss_model.py hold
 	-- that): the live run of 2026-12-10 saw a level 500 Mystic (4,120 health) die to Caelith in 20 s, 7 hits of up to 2,357 (57%), with
 	-- the copy at 57% and its third phase never seen by the bot. At 0.25 its biggest hit is about 590 (14% of that health) and a telegraph
 	-- share of 0.4 is 10%, so the bot's heal rule (a spell or a potion a second) keeps it up through all three phases.

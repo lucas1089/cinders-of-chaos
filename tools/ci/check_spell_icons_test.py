@@ -26,9 +26,15 @@ def main():
 
     # a cell past the end of the sheet (the 16-row sheet of before O133 had 320 cells)
     assert any('outside the sheet' in b for b in one(clientId=999)), 'outside'
-    # a cell nobody drew: the filler plate (the last cell of the sheet)
+    # a cell nobody drew: the filler plate (the last cell of the sheet; O982 filled the cells before it)
     last = (sh['32x32'][0][1] // 32) * C.COLS
-    assert any('filler' in b for b in one(clientId=last - 1)), 'filler'
+    # O982: the new spell blocks draw into the cells before the last, so the test takes a free cell that is still the
+    # filler plate (the cell before the last when there is none: then the sheet has no spare filler cell left)
+    png = sh['32x32'][0]
+    used = {x['clientId'] for x in spells}
+    spare = [n for n in range(1, last) if n not in used and C.cell(png, n, 32, 32) == C.cell(png, last, 32, 32)]
+    if spare:
+        assert any('filler' in b for b in one(clientId=spare[-1])), 'filler'
     # an empty cell (Thief-line cells were once transparent): a transparent RGBA cell and a flat RGB cell
     w, h, bpp, rows = sh['32x32'][0]
     blank_sheet = (w, h, bpp, [bytes(len(r)) for r in rows])

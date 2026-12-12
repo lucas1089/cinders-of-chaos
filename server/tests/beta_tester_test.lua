@@ -38,7 +38,7 @@ local cfg = dofile("data/scripts/chaos/beta_config.lua")
 eq(B.parseTime("2026-10-31 15:00"), at(2026, 10, 31, 15), "parse")
 eq(B.parseTime("31/10/2026"), nil, "bad date")
 eq(B.parseTime(nil), nil, "no date")
-eq(#cfg.tester.windows, 2, "two beta weekends")
+eq(#cfg.tester.windows, 3, "two beta weekends and the open beta (29/01 - 21/02/2027)")
 ok(not B.inTesterWindow(cfg, at(2026, 10, 30, 20)), "Friday staff smoke test: not a tester window")
 ok(not B.inTesterWindow(cfg, at(2026, 10, 31, 14, 59)), "a minute before weekend 1")
 ok(B.inTesterWindow(cfg, at(2026, 10, 31, 15)), "weekend 1 opens")
@@ -69,8 +69,8 @@ ok(B.TESTERS_SCHEMA:find("PRIMARY KEY (`account_id`)", 1, true) ~= nil and sql:f
 local policy = readFile("deploy/launch_wipe_tables.json")
 ok(policy:find('"chaos_beta_testers":%s*{%s*"action":%s*"keep"') ~= nil, "the wipe policy keeps the table")
 local betaDoc = readFile("../docs/BETA.md")
-ok(betaDoc:find("`chaos_beta_testers`. The wipe of section 9 keeps that table", 1, true) ~= nil, "docs/BETA.md keeps the table at the wipe")
-ok(betaDoc:find("`chaos_beta_testers` count unchanged", 1, true) ~= nil, "docs/BETA.md: the wipe check counts the testers")
+ok(betaDoc:find("`chaos_beta_testers` fica, para o título \"Beta Tester\"", 1, true) ~= nil, "docs/BETA.md keeps the table at the wipe")
+ok(betaDoc:find("contagem de `chaos_beta_testers` igual", 1, true) ~= nil, "docs/BETA.md: the wipe check counts the testers")
 
 -- ====================================================================== engine
 local rows, cursor, nextId = {}, {}, 0

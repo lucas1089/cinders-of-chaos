@@ -716,6 +716,7 @@ working directory, as with the rest of the base server libs).
 | game_candlemarks | `candlemarks.lua`, `candlemarks_core.lua`, `candlemarks_config.lua`, `sql/chaos_candlemarks.sql`, `tools/install_candlemarks.py`, NPC `data/npc/Osric the Chandler.xml` | **176**, Osric the Chandler (no top menu entry), the counter next to the menu bar, Osric the Chandler next to the temples | Candlemarks: one per 30 minutes online for every online character (2 per IP at most) into the account balance; a shop of pocket boss charges, common orbs, gems, supplies and guarded offers for other systems' APIs, weekly limits, crash-safe purchases (see "Candlemarks"). Unit, mocked-engine and fuzz tests; not run live. |
 | game_conquest | `conquest.lua`, `conquest_core.lua`, `conquest_config.lua`, `sql/chaos_conquest.sql`, `tools/install_conquest.py`, NPC `data/npc/Iselde Varrow.xml` (hooks in `loot.lua`, `itemsets.lua`, `raid.lua`, `rift.lua`, `dungeons.lua`, `descent.lua`, `invasion.lua`, `salvage.lua`, `uber.lua`) | **167**, Iselde Varrow (no top menu entry), Iselde Varrow next to the main temple | Conquest Tokens from every boss and clear, a vendor of every unique and set piece the character has seen, Omen Keys and Ascended Shards of a chosen kind and their conversion, a deterministic rarity step, bad-luck protection on boss, set, raid and monster uniques (see "Conquest Tokens, the Conquest vendor and bad-luck protection"). Unit and mocked-engine tests; not run on a live server. |
 | game_wanderingpaths | `wandering_paths.lua`, `wandering_paths_core.lua`, `wandering_paths_config.lua` | 100 | Sendas Errantes / Wandering Paths (O964): the Pathwarden's offer, the gold options, the path HUD. See "Sendas Errantes (O964)". |
+| game_pvpswitch | `pvp_optin.lua`, `pvp_optin_core.lua`, `pvp_optin_config.lua` (hooks in `nameplate.lua`, `guildwar.lua`, `data/spells/chaos/_common.lua`) | **105**, the PvP button at the bottom left of the game screen, Info & Services > Services > PvP (command id `pvp`) | PvP by choice (O986): PvP only between two players who both turned it on. See "PvP by choice (O986)". |
 | game_monsterbar (cast bar) | `boss_mechanics.lua`, `boss_mechanics_core.lua`, `boss_mechanics_config.lua` (hooks in `worldboss.lua`, `uber.lua`, `guildboss.lua`, `rift.lua`; `raid.lua` sends the cast bar too) | 125 (action `mech`, server -> client; no new opcode) | Boss mechanics: telegraphs, adds phases, soft enrage, debuffs, soak, channels with totems, pillar blasts and the cast bar (see "Boss mechanics"). Unit, grid-simulation and mocked-engine tests; not run on a live server. The floor marks of the telegraphs (O549): see "Floor telegraphs (O549)". |
 
 ### Extended opcodes in use
@@ -734,6 +735,7 @@ collision check") and be added here.
 | 79 | `notifications` | `notifications.lua` (`ChaosNotify`) and many senders | `game_chaosnotify` | toasts, server -> client |
 | 91 | none (base server) | the base crafting script (`tools/patch_base_crafting_ui.py`) | `game_craftingtable` | the base server's own crafting opcode; listed so no module takes it |
 | 100 | `wanderingPaths` | `wandering_paths.lua`, `wandering_paths_core.lua`, `wandering_paths_config.lua` | `game_wanderingpaths` | server -> client `open` (the Pathwarden) / `offer` / `hud` / `end` / `error` / `warn {s, msg}` (O978); client -> server `offer` / `buy {k}` / `enter` / `leave` / `hud` (O964, see "Sendas Errantes (O964)") |
+| 105 | `pvpOptIn` | `pvp_optin.lua`, `pvp_optin_core.lua`, `pvp_optin_config.lua` | `game_pvpswitch` | client -> server `hello` / `set {on}`; server -> client `state {e, on, p?, left?, cd?}` (O986, see "PvP by choice (O986)") |
 | 109 | `dungeons` | `dungeons.lua` | `game_dungeons` | `dungeon` may carry `health = {monsters = {6 %}, boss = {6 %}}` (a dungeon with its own health curves, `dungeons_difficulty.lua` `D.healthCurves`); without it the client shows the table |
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
@@ -945,6 +947,7 @@ No other Chaos opcode collides. The Cinders Anniversary (O925) took **148**: aft
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
 No other Chaos opcode collides. The Wandering Paths / Sendas Errantes (O964) took **100**, the lowest number free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.wanderingPaths`; `tests/wandering_paths_test.lua` checks the number against `chaos_constants.lua`, the reference lists and every other `ChaosOpcodes` value; the client fuzz test holds `game_wanderingpaths` to this row). A parallel branch was told to take the second lowest.
+No other Chaos opcode collides. PvP by choice (O986) took **105**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 101-104 were left to parallel branches (`ChaosOpcodes.pvpOptIn`; `tests/pvp_optin_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_pvpswitch`).
 No other Chaos opcode collides. The Ashen Rite (O922) took **132**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.ashRite`; `tests/ashrite_test.lua` checks it). Its brazier carries action id **47953** (47953 - 47954 reserved in `chaos_constants.lua`).
 No other Chaos opcode collides. The campaign waypoints (O965) took **131**, the second free number from 113 (130 was left to a parallel branch): free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.campaign`; `tests/campaign_test.lua` checks the number, that no two `ChaosOpcodes` share one and that only `game_campaign` names it). Its room portals carry action id **47130**, its waypoint stones **47131** (47130 - 47139 reserved); the act gates keep the gate block 47110 - 47129 of O962.
 No other Chaos opcode collides. The Ember Carnival (O923) took **134**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.carnaval`; `tests/carnaval_test.lua` checks it). 130 and 131 stay free for other branches.
@@ -1033,6 +1036,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103300 - 7103309 | the waystone endgame (`Chaos.storage.waystoneEndgame`, `waystone_endgame_config.lua` `storage`, O666): +0 bit mask of the tiers whose first clear was paid (tiers 1-25, one atlas point each; at most 30 tiers fit an int32), +1 the ranks bought (one decimal place a stat, in `atlas.stats` order), +2 the number of first clears; +3..9 free |
 | 7103310 - 7103319 | orbiting auras (`Chaos.storage.orbitAura`, `cosmetics_config.lua` `storage.orbit`, O927): +0 the chosen orbit cosmetic id (0 none); +1..9 free |
 | 7103320 - 7103329 | fight board (`Chaos.storage.fightBoard`, O928): +0 is 1 while the player turned the board off (no board is sent); +1..9 free |
+| 7103330 - 7103339 | PvP by choice (`Chaos.storage.pvpOptIn`, `pvp_optin_config.lua` `storage`, O986; 7103400 - 7103409 went to the new spells of O982): +0 the flag (1 on; anything else off, the default), +1 the time of the last change, +2 the mirror the spell scripts read (bit 1 in a PvP place, bit 2 the guild at war), +3..+9 free |
 | 7103110 | the damage over time tick flag (`dot_config.lua storage`, O474): the id of the creature a scripted tick hits, -1 outside a tick; written by the spells (`ChaosDot.run`), read by the damage events |
 | 7103120 - 7103129 | effect owner marks (`Chaos.storage.fxOwner`, `data/lib/chaos_fx_owner.lua`, O567): +0 is 1 while the player's client wants the marks of its own effects (set at the client's `hello`, -1 at login and logout); +1..+9 free |
 | 7103150 - 7103159 | Greater Rift (`rift_config.lua` `greater.key.boughtStorage`, O668): +0 Greater Rift Keys bound with omen fragments today, +1 the day (YYYYMMDD); +2..+9 free |
@@ -5046,6 +5050,8 @@ one in its band (`--named` prints the table below: change against the level medi
 **Side effects held by the models.**
 - The Earth card set poison 4 -> 3% (`cards_config.lua`): the Beastmaster's earth set led its best mixed build by +0.57% once
   Packhunter's Dart was lifted (card_set_model.py).
+- O982 (the Ranger line spells): the Earth card set poison 3 -> 1.5% (`cards_config.lua`): Thorned Net and Hawk Dive, two new Earth
+  spells of the Beastmaster at the viability floor, made its earth set lead the best mixed build by +0.95% (card_set_model.py).
 - `pvp_balance_config.lua` exception `Samurai@100` burst 0.92: Gutting Slash (lift 2.24 at 100) opens the set, the burst share
   went from 0.70 to 0.90. Levels 500 and 1000 are unchanged.
 
@@ -5137,7 +5143,7 @@ Two keystones that change what a class casts:
   open to every class, each gained one link, nothing else changed. Both nodes are open to the 21 classes. The cheapest route
   from the root is 11 nodes for Narrow and 13 for Echoing (round 4: 10 to 15). Appended after 708: every old tree and build
   code stays valid (format 6). Icons reuse the cells of `ksHuntersFocus` and `ksArcaneEcho` (no new PNG). Client tooltips
-  give the range by class (Narrow: 40% sooner, 0% to 32% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
+  give the range by class (Narrow: 40% sooner, 0% to 31% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
   `tests/rotation_rites_test.lua` holds them to the config. The Unity tree (`PassiveTree.json`) was rebuilt.
 - **Keystone cap.** An `rt*` flag is a keystone of its own kind `rite` (`passivetree_core.lua` `keystoneKind`): it counts for
   the cap of 3 like the other four kinds (49 keystones now), shows in the loadout and trends lists (`loadouts_core.lua`,
@@ -12129,6 +12135,64 @@ Not covered: the zone exit portals and the open land between zones (not in the e
 Tests: `tester_worldwalk_test.py` (the installed world read back, the plan, the split, fake bots on a fake world: PASS, each broken kind
 FAIL, a short run INCOMPLETE), `tools/ci/live_world_test.py`, the worldwalk cases of `live_testers_test.py` and `testers_test.py`,
 `tests/tester_helper_test.lua` (the campaign command).
+
+### Whole-world walk fixes (O988)
+
+The first live campaign walk (run 48904183289, mode worldwalk, world campaign, 180 minutes) ended after 2.5 minutes with 104 of
+143 targets FAIL. The causes and the fixes:
+
+**The run ended early (bot).** Every target failed in seconds, so each bot was through its regions at once and the run stopped
+when all were. Now a bot through its regions walks the whole world again (round 2, 3, ... from its own index on) until the
+run's minutes are over. Round 1 rows stay the verdict's; the later rounds are counted apart ("later rounds (O988)"), with
+every target whose result changed from round 1 named (CHANGED). A round faster than 2 minutes rests 30 s after it.
+
+**"no path" (bot and world).** `!tester path toward` walks legs on the straight line to the goal and the engine's search
+gives up after 512 nodes: a city wall, a river or the closed temple door ended the walk at once. See "Routes of the world
+walk (O988)" below. Two world faults showed under it, fixed in the build (`world_campaign.reopen_blocked`): the last pass
+laid dirt walls and the mountain's gravel edge (both blocking, `areagen_config.lua` `pieces`) on 42,215 tiles it still
+counted walkable. Those tiles are no longer walkable for the reach QA (one reach from the first temple). A part cut off by
+them of 64 tiles or fewer is dropped too (ground nobody stands on); a bigger one (the link cave of the Great Staircase, and
+with it the Sky and Hell) is joined again by taking the pieces off the fewest tiles between, dirt walls before gravel. The
+tiles of an act passage and of an opening keep walkable and lose their piece (the entry of act I carried a gravel edge).
+On the committed spec: 115 tiles cleared, every walkable tile reached, the build says so in one WARN line. A cleared
+gravel tile shows the black under the mountain's corner; `mountain_gap` and `mountain_cut` leave those tiles out. The
+offline router finds a way to all 143 targets of the plan on the rebuilt world (17 had none before, 109 by the straight
+legs).
+
+**Portals "to the wrong place" (bot).** A portal room portal of a zone has no engine destination: `campaign.lua` puts the
+player in a copy on the step (the party's, else the least full), so the bot landed in copy 0 for a portal named for copy 3.
+The landing is now the start of any copy of the zone.
+
+**NPCs that "did not answer" (bot).** The plaza NPCs stand 3 tiles apart and only the nearest NPC answers a greeting
+(`chaos_npc_focus.lua`). The bot now stands beside the NPC (1 tile), or, with no way beside it (a counter), within 3.
+
+**The act boss killed a bot (bot).** After a boss room it did not reach, the bot took the TEST ONLY step to the boss's own
+tile. A boss room now counts as reached at its edge (9 tiles), the bot never steps into it, and goes back to the zone's start
+after it.
+
+**Server errors (world).** The base server's scripts that run on base-map positions break on a generated world. Install step
+`worldscripts` (after `spawnfields`, `patch_world_base_scripts.py`): on a generated world it comments out every
+`globalevents.xml` event whose script names a base-map position (the spy holes, the oak voices, the flower, Yasir, the
+boss system, Rashid and Cillia), marked `chaosworldoff`; on the base map it puts them back. It also runs
+`patch_base_spawns.py --registry-only`, the monsters.xml case fix that the skipped `spawns` step carried (Charger,
+Grimeleech and the eight others "not found"). The town names of the OTBM are plain ASCII now (`world_gen.town_name`): the
+towns table refused the latin-1 byte of "Bastião dos Irredentos".
+
+Tests: `tester_worldwalk_test.py` (routes, doors, no way, the counter NPC, the boss room, copies, rounds),
+`tester_worldroute_test.py`, `patch_world_base_scripts_test.py`, `world_gen_test.py` (town names, `reopen_blocked`).
+
+### Routes of the world walk (O988)
+
+`server/tools/tester_worldroute.py`: `Router.load(SERVER, WORLD_ID)` reads the installed map (`data/world/<id>.otbm` with
+items.otb and items.xml; numpy). Walkable: a ground, no item that blocks a creature or the path finder, no floor change,
+teleport or house tile. A closed door a person opens (no lock or key in its name) is passable by use. A floor change joins the
+tiles beside it with the tiles round the same x, y one floor down (items.xml floorchange down, the otb flag: holes, the
+cave holes) or up. `route(start, goal, near)` is A* over that; `waypoints(path)` the tiles every 10 steps, both sides of a
+floor change and of a door. testers.py loads it at the start of a world walk ("map routes on"); without numpy or the map the
+walk keeps its plain legs. Each walk plans from where the bot stands, walks waypoint by waypoint by `walk_watch`, opens a
+door on the way (a use packet), plans once more if it got stuck, then falls back to the plain legs. A goal the map has no
+way to is a FAIL "the map has no way on foot there (a world fault)"; when the plain legs reach it anyway the report counts a
+router misread. The report line "routes (O988)" gives planned, walked, no way, replans, doors and misreads.
 
 ### Tester report fixes (O823)
 
@@ -24082,6 +24146,8 @@ the look text; Use in the hideout picks Tier III and Open portals runs it at lev
 
 ## Waystone Atlas (`waystone_atlas.lua`, `waystone_atlas_core.lua`, `waystone_atlas_config.lua`, `sql/chaos_waystone_atlas.sql`, client `game_riftatlas` waystone mode)
 
+**Off for the beta (O984).** `waystone_atlas_config.lua` `enabled = false`: the beta has one atlas, the Rift Atlas. Off, the tree actions answer nothing and the atlas bonuses do not apply, but a boss death still saves the map cell, so turning it on later loses nothing. The endgame actions (`eg_*`) still reach `ChaosWaystoneEndgame`. Login sends `hello` on opcode 159 only when on; the client shows the Waystone card and tabs only after it. `unlocks_config.lua` names the switch (`switch` field): no "New" and no next unlock while off. The bot rows SKIP with the switch named. docs/BETA.md section 3.4.
+
 **Level gate (O368).** `waystone_atlas_config.lua` `minLevel` 1100, the first waystone tier's level (`tests/waystone_atlas_test.lua` checks the two match): below it the opcode answers nothing but a line on `open`. The top menu shows Waystone Atlas from 1100 (`unlocks_config.lua` `waystoneatlas`).
 
 Owner 2026-10-23: the waystone maps get their own atlas, as the maps of the well-known action RPG. Opcode 159, table
@@ -35378,6 +35444,71 @@ so nobody was protected. `tools/prod_config.py` now writes `protectionLevel = 50
 battleground, the siege and the Scorched Marches start at 100-150): below level 50 a player can neither attack a player nor
 be attacked by one (the engine's rule; the script spells ask `ChaosSpell.canAttack`, which reads the same setting).
 `tools/prod_config_test.py` checks it. A server already set up gets it at the next `prod_config.py` run.
+Since O986 (the beta rule "PvP by choice", next section) the level 50 stays, and on top of it a player attacks or is
+attacked by a player only when both turned their PvP on.
+
+## PvP by choice (O986)
+Owner 2026-12-11 (pt-BR, translated): "PvP: in the beta, PvP only by the player's choice (turn on/off outside the cities),
+instead of open for everyone from level 50, so new players are not hunted in their first hour." Files: `pvp_optin.lua`
+(engine), `pvp_optin_core.lua` (pure), `pvp_optin_config.lua` (numbers, texts), client `game_pvpswitch`; hooks in
+`nameplate.lua` / `nameplate_core.lua` (the mark), `guildwar.lua` (`W.atWar`, `W.guildAtWar`), `data/spells/chaos/_common.lua`
+(`ChaosSpell.pvpOptInAllows` in `ChaosSpell.canAttack`).
+
+- **The rule.** `worldType` stays `"pvp"` and `protectionLevel` 50 (`prod_config.py`). With `pvp_optin_config.lua`
+  `enabled = true` (the beta) a player can attack a player, and be attacked by one, only when BOTH have their PvP on. The
+  flag is per character, default OFF (storage 7103330, only 1 is on). `enabled = false` gives the open world of before
+  back with no other change (no guard, no mark, the button hidden, the Services row says PvP is open from level 50).
+- **What keeps its own rules** (the switch has no say, `pvp_optin_core.lua` `K.blocks`): every PvP place
+  `ChaosBlessings.pvpPlace` names (the arena, the battleground and its Frontier Field, the guild siege, the Scorched Marches
+  with its duels, a PvP-zone tile), either side standing in one; and two players whose guilds are in an active war of ours
+  (`ChaosGuildWar.atWar`; a war declared only in the base `guild_wars` table is not seen). The scheduled mini-event
+  free-for-all happens in those places too. Party members, guild mates, secure mode, skulls, frags and the protection level
+  stay the engine's and the base server's: the switch only takes attacks away, it never allows one.
+- **Turning it on or off.** The PvP button at the bottom left of the game screen (`game_pvpswitch`: green "PvP: OFF", red
+  "PvP: ON", gold "PvP: ON in 7s" while it waits; a click while it waits takes the change back) or the Info & Services window, Services page, row PvP (command id `pvp`
+  of `ChaosCommands`, param `on` / `off`, none for the state; `commands_ui_core.lua` `K.PARAM`). No chat command: the owner
+  rule leaves players only `!bless` (`tests/no_player_talkactions_test.lua`). It works anywhere; the owner's "outside the cities"
+  is read as: no change during a fight. The change waits `delay` 10 s; the in-fight condition in that time cancels it
+  ("The PvP change was cancelled by a fight."). Refused: during a fight (the in-fight condition); off with a white, red or
+  black skull or while protection-zone locked; on below `protectionLevel`; a second change within `cooldown` 60 s of the
+  last. A logout drops a waiting change.
+- **The mark.** A player whose PvP is on carries a 6th plate field `p` (`nameplate_core.lua` `N.encode`, "cid|...|frame|p";
+  clients that read 5 fields skip it): `game_nameplate` draws the name in red and `[PvP]` before the title (red when there is
+  no title). The plate is sent again at once when the switch changes (`ChaosNameplate.refresh`).
+- **The guard.** `EventCallback onTargetCombat` refuses `RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER` for a player (or a
+  player's summon) hitting a player when the switch says no, with one line to the attacker every 2 s ("Your PvP is off.
+  Turn it on with the PvP button to attack players." / "That player has PvP off."); melee, distance, runes, the engine's spells and
+  area spells (asked per target) go through it. The Chaos spells that deal damage from their script ask
+  `ChaosSpell.canAttack`, which asks `ChaosPvpOptIn.allows`; the spell scripts run in another Lua state, so where that
+  global is missing they read the two flags and the mirror storage 7103332 that the think refreshes every second for every
+  online player (bit 1 in a PvP place, bit 2 the guild in an active war; two guilds at war pass there even when not at war
+  with each other, the one approximation).
+- **Protocol.** Opcode 105 (`ChaosOpcodes.pvpOptIn`): client -> server `hello` | `set {on}`; server -> client
+  `state {e, on, p?, left?, cd?}` (e 0: the rule is off, the button hides).
+- **Tester bots.** The PvP checks and the O811 / O808 fights hit testers only inside the PvP places (`tester_pvp.py`
+  `PLACES`), where the switch has no say: no tester needs the flag. The switch itself has the closed check `closed_pvp_optin`
+  (`tester_checks.py`, helper v72 `!tester optin [state | probe NAME | ask on|off | fight [SECONDS] | skull | clear | reset]`): two testers
+  in the temple, both off refused both ways, the bot's own `set on` on opcode 105 waits 10 s and is still refused while it waits, one on
+  refused both ways, `on` refused in a fight, a fight cancels a waiting change, both on allowed both ways, `off` refused within the
+  cooldown and with a white skull. The rule is asked through `X.guard` (the callback's own function, quiet), never by a hit: the testers'
+  own guard keeps every tester hit outside a PvP place off. fight, skull, clear and reset are TEST ONLY, closed test mode only, and both
+  switches are reset before and after. Live run: Live testers workflow, mode `checks`, only `closed_pvp_optin`, bots 2.
+  Both bots run it: the second waits while the first holds it as the partner (`OPTIN_HELD`, at most 240 s), then runs its own
+  with the roles swapped; the check frees both names when it ends.
+- **Fight lookup (O986 b, live run 2026-12-12).** A fight's in-fight condition is the engine's `CONDITIONID_DEFAULT`
+  (`Player::addInFightTicks`), and `getCondition(CONDITION_INFIGHT)` without an id asks `CONDITIONID_COMBAT` only: the rule never saw a
+  fight, so a player in a fight could turn PvP on and a fight did not cancel a waiting change. The rule and helper v72 read
+  `hasCondition(CONDITION_INFIGHT)` (any id); the check also fails when the helper's `fight` leaves the bot out of a fight.
+- **A fight brought from the hunt (O986 c, live run 48933149863).** The bots log in at their hunt spot. The Mystic that ran first was
+  hit there and came to the temple in the engine's 60 s fight; its `set on` came back as `state {e, on}` with no `p` and no `cd`, the
+  server's "fight" refusal, and the check reported a broken switch. The partner passed only because the check's TEST ONLY `clear`
+  had taken its real fight away. The check now waits in the temple until neither bot is in a fight (`OPTIN_CALM_WAIT`, 75 s, else a
+  SKIP naming the bot), and a refused `set on` names `on`, the fight and the cooldown. The first bot is kept in its check while the
+  partner runs the second direction with it (`OPTIN_WAITS`; before, it went to its shop and hunt meanwhile). No server or helper change.
+- **Tests:** `tests/pvp_optin_test.lua` (config, opcode, storages against the README table, the core, `pvp_optin.lua` on a
+  mocked engine with `X.guard` and `X.reset`, the spell check with and without the global), `tests/tester_helper_test.lua` (`optin`),
+  `tools/tester_checks_test.py` `PvpOptIn`, `tests/nameplate_test.lua`, client `game_pvpswitch/pvpswitchview_test.lua`,
+  `game_nameplate/nameplatemath_test.lua`. Not run on a live server yet.
 
 ## Server texts in pt-BR (Chaos.t)
 `i18n_core.lua` (ChaosI18n, pure) puts the helpers on `Chaos`: `Chaos.t(player, "English %s pattern", ...)`, the text in
@@ -44298,9 +44429,41 @@ files. The names are the campaign data's, so `world_campaign.py` spawns each in 
 - **H of the spell ranks.** The pace layer skips bosses. `campaign_bosses.lua` multiplies the maximum by H of the boss's level once,
   at its first think, the health share kept (`campaign_bosses_core.lua` K.scaled). boss_mechanics.lua scales by its own factor at the
   same think: the two multiply. The file is in `tools/ci/check_health_paths.py` PATHS.
-- **Hits.** The strongest hit of each file (80 at 15, 490 at 80, 630, 740, 900, 1,030, 1,130 at 400, before the level factor) sits under
+- **Hits.** The strongest hit of each file (80 at 15, 370 at 80, 520, 740, 580, 800, 1,040 at 400 since O989, before the level factor) sits under
   the hunt hits of its level. Telegraphs take a share of the player's health (0.3-0.4, a channel 0.5-0.55), the level bonus taken off.
   Fairness at the zone's level (`fair.refLevel`): the Carniçal's shapes are small, a level 15 character walks slowly.
+- **Hits against the median class (O989).** Live run O981 c: Caelith killed a level 500 Mystic tester in about 20 s, one hit 57% of
+  its health. No model held the act bosses' hits, and the hunt models' damage (`survival_model.monster_dps`) puts the pack pace
+  (`pace_config.lua` damage, 0.6 at level 400) and the tier mean on every monster: `pace.lua` never paces a boss and a boss keeps its
+  stats, so an act boss hit 1.0-1.6 x what those models assume. `tools/campaign_boss_model.py` (numbers `tools/campaign_boss_numbers.lua`,
+  limits and reasons `campaign_boss_balance_config.lua`) measures each boss at its level, one player: the biggest roll of each attack
+  through the engine's level bonus, the physical boost and the boss's own multipliers at their worst in a 360 s fight (soft enrage,
+  every empower add alive, the full debuff stack), against the 21 classes' layers and pool; the biggest marked share; the seconds the
+  median class lives with no heal and its pressure; the solo kill of `boss_length_model.py`. `--hits` / no flag prints the table,
+  `--nocap` without the cap, `--level N` against another player level. Limits: the median class's biggest plain hit at most 25% of
+  its health, with the biggest marked hit at most 85%, it lives 12 s with no heal (the class that dies first 8 s), pressure under 1,
+  the cap leaves 0.95 of the damage on the mean class and 0.75 on the hardest hit one, the kill 120-180 s.
+  Two changes: the strongest file hit of five bosses is lower (`tune_monsters.py` CAMPAIGN_BAND: Grael 490 -> 370, Velkara 630 -> 520,
+  Malchior 900 -> 580, Thraxas 1,030 -> 800, Caelith 1,130 -> 1,040; the other attacks of each file by the same factor), and a hit cap:
+  `campaign_bosses_config.lua` `hitCap` (share 0.40, telegraph 0.60, the pinnacle bosses' O690 rule) is a source `"campaign"` of
+  ChaosHitCap (`campaign_bosses.lua` X.capShare, `campaign_bosses_core.lua` K.capShare: the boss itself, no summon, on a player; its
+  fight's scripted hit by `ChaosBossMech.scriptedHit`). The cut and the events are the rift guardian's (hitcap_core.lua, `H.cutHealth`
+  of O983: the health part at most the share of the health), put last on every character at the login by `hunt_hitcap.lua`.
+  Health, phases (66% / 33%), mechanics and shaders do not change; the kill stays 148-152 s.
+
+  | Boss | Level | Biggest plain hit, median class (hardest hit class) before | after | Marked | Lives, no heal (median / first) before | after | Kill |
+  |---|---|---|---|---|---|---|---|
+  | O Carniçal do Poço | 15 | 24% (Mystic 37%) | 24% (37%) | 30% | 18.2 / 14.0 s | 18.2 / 14.0 s | 150 s |
+  | Grael | 80 | 32% (Elementalist 64%) | 24% (40% capped, 48% raw) | 35% | 10.6 / 7.1 s | 14.8 / 9.8 s | 148 s |
+  | Velkara | 180 | 29% (Illusionist 56%) | 24% (40%, 46%) | 50% | 14.6 / 9.1 s | 17.6 / 11.0 s | 150 s |
+  | Ithrael | 240 | 24% (Elementalist 57%) | 24% (40%, 57%) | 50% | 14.1 / 8.6 s | 14.1 / 8.6 s | 151 s |
+  | Malchior | 300 | 37% (Mystic 94%) | 24% (40%, 60%) | 40% | 16.9 / 9.8 s | 24.2 / 14.7 s | 152 s |
+  | Thraxas | 365 | 31% (Mystic 74%) | 24% (40%, 58%) | 50% | 13.9 / 7.9 s | 17.0 / 10.0 s | 152 s |
+  | Caelith | 400 | 26% (Mystic 62%) | 24% (40%, 57%) | 55% | 13.4 / 8.6 s | 14.3 / 9.3 s | 152 s |
+
+  Shares of the maximum health, spell upgrades on (`--today` passes too). Caelith against a level 500 player (the live tester):
+  before 20% (Elementalist 48%), after 18% (40% capped, 44% raw). The tester copy of an act boss (`testers_boss_config.lua`
+  `actDamageShare` 0.25) is on top of this and is no balance number. Not seen live yet.
 - **Caelith's phases.** A new field of the profiles: `phases = {{at, element, text, hit}, ...}`. G.update emits `phase` at each
   threshold, once and in order (both at once when the health drops past two). A telegraph or timed mechanic with `phases = {n, ...}`
   runs only in those phases. G.elementOf gives the phase's element to the boss's share hits and to the big hit effect.
@@ -44333,7 +44496,8 @@ files. The names are the campaign data's, so `world_campaign.py` spawns each in 
 - **Tests.** `tests/campaign_bosses_test.lua` (config against `campaign_world.json` and the files, a profile each, the solo kill
   120-180 s with the factor, Caelith's phases through G.update, the engine file on a mock); `tests/boss_mechanics_test.lua` runs every
   profile (fairness bot, balance); `tests/i18n_test.lua` (pt-BR of every warning); `tools/boss_length_model_test.py`;
-  `tools/world_gen_test.py` (the small campaign spawns the Carniçal and Caelith, the full example misses no boss).
+  `tools/world_gen_test.py` (the small campaign spawns the Carniçal and Caelith, the full example misses no boss);
+  `tools/campaign_boss_model_test.py` and the hit cap rows of `tests/campaign_bosses_test.lua` (O989).
 
 ## Act boss effect layers (O981) (`data/lib/chaos_campaign_boss_fx.lua`, `campaign_bosses.lua`)
 
@@ -44382,6 +44546,18 @@ Heartblood), shaders.xml names the id, client game_chaosshaders draws it.
   The check plays it for `BOSS_ACT_BUDGET` 420 s, to the kill or the budget. The probe's `layer.phases` names the phase count.
   A copy short of its last phase is a FAIL, with the phase reached, the health and why (died, life, budget, blocked).
   The server's notes count: a phase the bot did not look at is reached.
+- **A copy in a quiet arena (O990).** Live run 48918307807 (bots at 150 / 500 / 1000 / 1800): the copy was made at the bot's hunt spot. The
+  helper aimed the bot at the nearest monster, so a level 1800 Elementalist fought the hunt pack for 342 s, drank its 100 mana potions,
+  fled on its mana and never hurt the copy (100% when its life ran out). A level 491 Ranger died three times to the pack (Infernal
+  Phantom 2,566, Cleftfiend, Infernal Demon); Caelith's own share was 451 of about 6,700 health (7%), so the cap and `actDamageShare` held.
+  Now `testerSpawn` removes the wild monsters within `quietRadius` 16 tiles of the copy's spot (`B.quietArena`: no summon, no copy, no
+  monster another system marked, no boss of the profiles; their spawns refill once the tester is gone), and helper v73 aims a tester
+  at its own copy within `BOSS_AIM` before the nearest monster. Tests: `testers_boss_test.lua`, `tester_helper_test.lua`.
+- **Bot play of the same run (O990).** 120 deaths in 120 minutes. 27 came after a coverage scenario's closing `!tester hunt` teleport
+  sent a resting shield bot back into its pack (a Ranger at 17% mana, 93 s after a mana flee). That step now waits for the rest
+  (`TC.scenario_hunt_step`), and a walking bot walks back as after any errand. A shield Ranger's mana potions in the temple took the
+  engine's one waiting item action, so the open of its backpack was dropped and weapon 27199 stayed in the bag in three gear-ups. The
+  drags now hold the mana potion and the shield above 60% health (`TC.drag_hold`).
 
 ## Campaign phase 2: NPCs, act quests, polish and audit (O968) (`tools/world_campaign.py`, `tools/campaign_audit.py`, `campaign.lua`)
 
@@ -44598,6 +44774,51 @@ run cannot take this world: `live-testers.yml` runs on the base map of `windows-
 
 **Not done.** Never walked in game. The rock band's flagstone reads as paving. Its inner edge against the land keeps
 square steps of the stock border rule. The sea still ends in the black outside the continent's box, as before.
+
+## City objects of the campaign world (O987) (`tools/world_campaign.py`, `tools/campaign_audit.py`, `data/lib/chaos_place.lua`, `tools/patch_roulette.py`)
+
+The base map held objects that systems find by item id, action id or a fixed place. The campaign world had none of them.
+The `placemarks` step found no roulette lever (18562-18566) and no crafting table (38820-38826). The same method over
+every system gave this list:
+
+| object | item | action id | system | before |
+|---|---|---|---|---|
+| depot locker | 2589-2592, depot id = town | - | depot, mail | the planner laid stock lockers 1732-1735 with no depot id |
+| mailbox | 2593 | - | mail | none |
+| crafting tables | 26739, 26620, 26439, 29607, 29613, 29611, 29617 | 38820-38826 | base crafting, place marks | none |
+| exercise dummy | 27750 (4 a city) | - | exercise training (from a PZ tile) | none |
+| roulette levers and strips | 9825 / 1945 | 18562-18566 | boss, exercise, premium and crystal roulettes | none |
+| Great Brazier | runtime | - | community.lua | spawned at town 2, another city on the world |
+
+Not needed on the world: the NPCs (placed by `place_city_npcs` and `npc_place`), the base waypoints (the campaign has
+its own stone), the hunt teleport room (off), boats (travel is by portals), house doors (`world_gen.py`), and the
+objects scripts create at runtime.
+
+**Placement.** `place_city_objects` runs after the city NPCs. Every city gets:
+
+- its depot's stock lockers turned into depot lockers with the town's depot id (OTBM attribute 10; the planner's writer
+  and reader and `world_gen.py` carry it);
+- a mailbox near the depot door;
+- the seven crafting tables near the plaza corner farthest from the temple;
+- four dummies near the other corner.
+
+The main city also gets the five roulettes: a lever and a strip of 14, 12, 12, 5 and 5 free tiles beside it, the strip
+with the fewest turns. Every object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
+keeps `OBJECT_GAP` from other objects and `NPC_GAP` from NPCs, portals, the landing and the temple, and two tiles from
+doors. So no way is closed and every object is reached on foot. The order is fixed: the same seed gives the same bytes.
+
+**World places.** `roulette.<action id>` holds `{lever, strip}` and `brazier.main` a ring spot of the main city.
+`patch_roulette.py` wraps each base roulette's `roulettePositions` in `ChaosPlace.positions("roulette.<id>", "strip",
+{...})`, so a world gives its strip and the base map keeps its own. `community_config.lua` reads `brazier.main`.
+`place_marks_config.lua` `findMax` is 8 (seven cities with crafting tables).
+
+**Audit.** `world_campaign.object_faults` checks each city: depot lockers with its town id, the mailbox, the seven
+tables, the dummies, the roulettes and their places, and a walkable tile beside each. The world build logs a fault as an
+error, and `campaign_audit.py` fails on it (`objects: ...`). `world_gen_test.py` also finds every place mark action id
+on the written map with `gen_place_marks.find_rows`.
+
+Left as they were: `factions_config`, `hunt_warnings_config`, `npc_booths_config` and `temple_portals_config` hold base
+coordinates outside `place()`. They do nothing on the world.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
@@ -46167,6 +46388,39 @@ casting attack spells in the temple, read as the last server line. `wear_weapon`
 server's answers of the 1.5 s after each drag (`wear_answers`, `WEAR_NOISE`); the next run names the real refusal. Tests: `tools/testers_test.py`
 (the shield rules and a shield bot in `keep_alive`), `tools/tester_checks_test.py` (the drag's answer), `tools/survival_model_test.py`
 (the Mystic's pool with and without the shield).
+O983 b (eighth live run 2026-12-12, artifact of the run: 14 deaths of the level 1000 Mystic in 30 min, 3 in checks). Five findings.
+(1) The shield was cast: "mana potion at 67-74 %" only a shield bot drinks, "flee (mana)" lines, mana falling 72 % to 2 % in 13 s under
+hits, and the tagged "not possible (after spell tor ael)" was the third refused weapon drag that fell in the 1.5 s after a cast. The cast had
+no log line, only a tally, so it read as never cast. Now every cast is an activity line ("mana shield: cast tor ael at N % mana"), the
+server's words as the bot's own speech confirm it (the engine says a spell's words only when the cast went through; `TC.SHIELD_HEARD` 2 s),
+a cast with no words is "not confirmed" with the refusal heard, the report has a section "Mana shield (O983)" and the console a line per bot.
+The real gap: a check holds the bot (`stay`) with the old last-resort flee only, so the check deaths came with the shield drained.
+`TC.stay_flee_due` adds the mana flee of a shield bot there too, and a held bot's old `back_at` no longer blocks the next flee.
+(2) "Sorry, not possible." on weapons 27479, 27476, 48427, three drags each: no level, class, two-hand or capacity rule (each has its own
+text), the engine's `playerMoveItem` found no item at the container and slot named. The bot dragged from container 0 while its backpack was
+open under another id, or a backpack of the same type was container 0 (helper v62-v68 compared the item type, not the container), and its
+"open" use on a backpack open elsewhere closed it (the engine toggles a container on use). Helper v70 `found` says `bagCid`, the id the
+engine finds the backpack open under (`player:getContainerId`, -1 nowhere); the bot drags from 0x40 + that id, reads the weapon's slot again
+before each drag (make_room may move it), opens the backpack only when it is open nowhere, and `open_bag_packets` closes every container id
+0-15 before the use. The note names only sentences the server said (creature and NPC names that came into view were taken for answers) and
+the facts of each refused drag: where the backpack was open and what lay in the slot.
+(3) "no Armor in the Gambler's stock" at levels 1000, 994 and 984: one stock seen three times (`gamble_config.lua` keeps a stock for its 4 h
+window by the level and class of its first look), and the Mystic may wear four armour bases at 984 (movements.xml), so the slot is not empty
+by rule: 14 draws with armour at 2 of 15 weights miss it 13.5 % of the time. No server change.
+(4) The Elite Ice Dragon hit of 27,464 (11,208 landed on 8,591 health, 130 %) was a hole in the hit cap: with the mana shield up the pool
+counts the maximum mana, and with the mana drained the whole hit went to the health under a ceiling of 60 % of health + mana. The health event
+now also holds the health part at most share x maxHealth (`hitcap_core.lua` `H.cutHealth`, used by `rift.lua` capHit for every source: the
+rift guardian, the Nemesis, the hunt and Wandering Paths caps). The mana still pays its part of a hit. The helper's landed hit reads the same
+rule (v70). `onehit_model.py` already counted the health alone.
+(5) "Vexokh, Bane of Tester Aaa" and later "Twice-Slayer": a Nemesis born of the bot's death to the Elite Ice Dragon in a check, then called
+by the bot's kills in two later checks and killing it twice. The comment of O650 said a bot cannot earn one; the code did not hold it.
+`nemesis.lua` now makes no birth on a tester's death and no call on a tester's kill; a bot's Nemesis is born and called only by
+`!tester nemesis born` / `appear` of `nemesis_walk`, which closes it at the end. A person's Nemesis is unchanged.
+Tests: `tools/testers_test.py` (the cast line, the confirmation by the own speech, not confirmed, the report section, `stay_flee_due`, a held
+bot's flee on mana, `open_bag_packets`), `tools/tester_checks_test.py` (the drag from the container the backpack is open under, opened once
+when open nowhere, the slot read again, the note without names and with the facts), `tests/hitcap_test.lua` (`H.cutHealth`, the live case),
+`tests/rift_hitcap_test.lua` (a drained shield: the health takes 60 % of the health), `tests/nemesis_test.lua` (a bot's death and kill),
+`tests/tester_helper_test.lua` (`bagCid`, the landed hit with the shield up, version 70).
 Helper `!tester paths [state | path | mon | camp | expire offer | expire path | hold | release]` (v60, v61, v63, v64, v65, v66; the last five only in closed test mode).
 Unit tests: `tools/tester_checks_test.py` class `WanderingPaths` (a mocked server: a whole run passes, eight server faults fail, no kills / no reset read fail, a death or the area left fails, a walk back passes, the walk back to the Pathwarden after the path, a blocked walk names `paths path`, an empty spawn skips, monsters in the area none reached fails, the skips), `tests/tester_helper_test.lua`; the spawn check: `tests/wandering_paths_test.lua` and `tools/wandering_paths_model_test.py` class `RealHuntSpawns` (two real plans compiled: no spawn within 8 tiles of the arrival, 50+ in the area); the reach on foot: `tools/audit_path_hunts_test.py` (a sealed camp, a hole to the floor below, Slagmourn Foundry).
 The run: Actions > Live testers on the branch, mode `checks`, only `wandering_paths`, bots 1, levels 1000, switch_on on, switches `wanderingpaths`.

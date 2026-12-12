@@ -143,10 +143,11 @@ M.classDamage = {
 	-- Illusionist lines now have entries: the Juggernaut and the Elementalist keep a flat 1 under their own keys (a class entry
 	-- wins over the line's).
 	warrior = {{60, 1.01}, {100, 0.97}, {300, 0.767}, {500, 0.661}, {800, 0.759}, {1000, 0.818}},
-	juggernaut = {{60, 1}, {100, 1}, {300, 1}, {500, 1}, {800, 0.913}, {1000, 0.86}},
-	mystic = {{60, 1}, {100, 0.88}, {300, 1.353}, {500, 2.155}, {800, 1.678}, {1000, 1.436}},
-	elementalist = {{60, 1}, {100, 1}, {300, 1.068}, {500, 1.14}, {800, 1.187}, {1000, 1.22}},
-	illusionist = {{60, 1}, {100, 1}, {250, 1.043}, {300, 1.09}, {500, 1.266}, {800, 1.371}, {1000, 1.414}},
+	-- O982 (the Warrior line's new spells): the Juggernaut's level 1000 damage rose about 4% in class_dps_model.py, so 0.86 -> 0.827
+	juggernaut = {{60, 1}, {100, 1}, {300, 1}, {500, 1}, {800, 0.913}, {1000, 0.827}},
+	mystic = {{60, 1}, {100, 0.888}, {300, 1.38}, {500, 2.205}, {800, 1.71}, {1000, 1.465}},  -- O982 Mystic line: +1..2% to stay neutral with the new spells
+	elementalist = {{60, 1}, {100, 1.004}, {300, 1.078}, {500, 1.154}, {800, 1.2}, {1000, 1.233}},  -- O982 Mystic line: neutral with the new spells
+	illusionist = {{60, 1}, {100, 1}, {250, 1.05}, {300, 1.1}, {500, 1.276}, {800, 1.387}, {1000, 1.428}},  -- O982 Mystic line: neutral with the new spells
 	thief = {{60, 0.48}, {100, 0.768}, {250, 0.786}, {300, 0.924}, {500, 1.061}, {800, 0.767}, {1000, 0.608}},
 	ninja = {{60, 0.45}, {100, 0.639}, {300, 0.648}, {500, 0.698}, {800, 0.661}, {1000, 0.638}},
 	-- the duelist off-tank: a burst class now (damage between the Juggernaut's and the Ninja's on one target)
@@ -156,14 +157,20 @@ M.classDamage = {
 	-- masteries and weapons measured in game"); 0.93 / 0.63 until the identity pass (the Bone Lord's boss damage came down:
 	-- 0.88-0.91 of the Deadeye's, a pure area class now)
 	necromancer = {{60, 0.93}, {100, 0.763}, {250, 0.756}, {300, 0.721}, {500, 0.683}, {800, 0.678}, {1000, 0.704}},
-	lich = {{60, 0.5}, {100, 0.5}, {300, 0.505}, {500, 0.522}, {800, 0.534}, {1000, 0.54}},
+	-- O982 (Necromancer line): the Lich x1.02 at 60 / 100 and x1.032 from 300 on (was 0.5 / 0.5 / 0.505 / 0.522 / 0.534 / 0.54), so its
+	-- one target damage stays what it was from 300 to 1500 (the boss and rift derivations hold) and its 5 targets rise under 2%
+	-- (class_dps_model.py; the rotation of five moved when Frost Wraith Bolt, Soul Tether and Withering Field joined the pool)
+	lich = {{60, 0.51}, {100, 0.51}, {300, 0.5213}, {500, 0.5388}, {800, 0.5512}, {1000, 0.5574}},
 	bonelord = {{60, 0.63}, {100, 0.63}, {250, 0.644}, {300, 0.556}, {500, 0.564}, {800, 0.532}, {1000, 0.51}},
 	monk = {{60, 0.63}, {100, 0.63}, {250, 0.644}, {300, 0.618}, {500, 0.759}, {800, 0.832}, {1000, 0.877}},
 	shadowfist = {{60, 0.49}, {100, 0.608}, {300, 0.608}, {500, 0.678}, {800, 0.698}, {1000, 0.704}},
 	ironsage = {{60, 0.61}, {100, 0.769}, {300, 0.888}, {500, 1.233}, {800, 1.132}, {1000, 1.05}}, -- the second healer: damage below the Warrior's at 300, level with it at 1000
-	templar = {{60, 0.78}, {100, 1.295}, {250, 1.34}, {300, 1.217}, {500, 1.318}, {800, 1.12}, {1000, 0.998}},
-	inquisitor = {{60, 0.65}, {100, 1.235}, {300, 1.053}, {500, 0.869}, {800, 0.856}, {1000, 0.847}},
-	sentinel = {{60, 0.73}, {100, 1.46}, {250, 1.745}, {300, 1.929}, {500, 2.512}, {800, 2.197}, {1000, 2.033}},
+	-- O982 (Templar line): the line's new spells moved its level 1000 damage down 3-4% in class_dps_model.py (500 within 2%), so
+	-- 1000 x 1.035 / 1.03 and 800 half that; the best-set gains of rotation_sim.py are left to the integration (lot 8).
+	-- Was templar {800, 1.12} {1000, 0.998}, inquisitor {800, 0.856} {1000, 0.847}, sentinel {800, 2.197} {1000, 2.033}.
+	templar = {{60, 0.78}, {100, 1.295}, {250, 1.34}, {300, 1.217}, {500, 1.318}, {800, 1.14}, {1000, 1.033}},
+	inquisitor = {{60, 0.65}, {100, 1.235}, {300, 1.053}, {500, 0.869}, {800, 0.869}, {1000, 0.872}},
+	sentinel = {{60, 0.73}, {100, 1.46}, {250, 1.745}, {300, 1.929}, {500, 2.512}, {800, 2.23}, {1000, 2.094}},
 	-- the leaders keep a lead of 8-10% (the owner, 2026-10): the Berserker's area damage passed the Elementalist's at
 	-- level 300 with tree builds (3441 against 3349), the Beastmaster's came within 4% at level 1000; the identity pass keeps
 	-- the Elementalist 8% ahead in area damage (boss_model.py / pack_model.py --check)
@@ -175,9 +182,15 @@ M.classDamage = {
 	-- spells and the auto attack; the bites are dealt without an event, so it never touched them) and puts the class
 	-- back into its pack and boss bands (pack_model.py / boss_model.py --check call companion_model.apply).
 	-- Was {{50, 0.90}, {100, 0.90}, {200, 0.92}, {300, 1.05}, {400, 0.99}, {550, 0.95}, {700, 0.91}, {800, 0.87}, {1000, 0.85}, {1200, 0.81}} until O332.
-	beastmaster = {{50, 0.97}, {60, 0.97}, {100, 0.854}, {200, 0.857}, {300, 0.821}, {400, 0.527}, {500, 0.459}, {550, 0.448}, {700, 0.417}, {800, 0.392}, {1000, 0.39}, {1200, 0.365}},
-	ranger = {{60, 1}, {100, 0.48}, {300, 0.604}, {500, 0.749}, {800, 0.673}, {1000, 0.627}},
-	deadeye = {{60, 1}, {100, 0.54}, {300, 0.579}, {500, 0.611}, {800, 0.697}, {1000, 0.76}},
+	-- O982 (Ranger line): level 100 x 0.922, the inverse of the best-set gain of the new spells there (rotation_sim.py); 500 and 1000
+	-- stay (the spell factors of the new spells hold them within 3%); was {100, 0.854}
+	beastmaster = {{50, 0.97}, {60, 0.97}, {100, 0.7874}, {200, 0.857}, {300, 0.821}, {400, 0.527}, {500, 0.459}, {550, 0.448}, {700, 0.417}, {800, 0.392}, {1000, 0.39}, {1200, 0.365}},
+	-- O982 (Ranger line): level 100 x 0.895 for the new spells' gain there (rotation_sim.py; the class band of class_dps_model.py
+	-- holds it from the full 0.857), 200 keeps its old value; was {100, 0.48}, no 200 point
+	ranger = {{60, 1}, {100, 0.4296}, {200, 0.542}, {300, 0.604}, {500, 0.749}, {800, 0.673}, {1000, 0.627}},
+	-- O982 (Ranger line): level 100 x 0.922 for the new spells' gain there (rotation_sim.py), 200 keeps its old value; was
+	-- {100, 0.54}, no 200 point
+	deadeye = {{60, 1}, {100, 0.4979}, {200, 0.5595}, {300, 0.579}, {500, 0.611}, {800, 0.697}, {1000, 0.76}},
 }
 function M.damageFactor(classKey, lineKey, level)
 	local pts = (classKey and M.classDamage[classKey]) or (lineKey and M.classDamage[lineKey])

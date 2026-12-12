@@ -1,5 +1,6 @@
 -- Pure helpers of the name plates (no client API; tested by nameplatemath_test.lua).
--- Wire format (server/data/scripts/chaos/nameplate_core.lua): one plate per line "cid|title|color|guild|frame".
+-- Wire format (server/data/scripts/chaos/nameplate_core.lua): one plate per line "cid|title|color|guild|frame", and a
+-- 6th field "p" when the player's PvP is on (PvP by choice, O986: the name in red and a [PvP] mark on the title line).
 NameplateMath = {}
 
 NameplateMath.FRAMES = { default = true, gold = true, crimson = true, violet = true, frost = true, ember = true,
@@ -13,6 +14,8 @@ NameplateMath.NAME_COLOR = '#e8c372'      -- the name on its plate: gold
 NameplateMath.GUILD_COLOR = '#d9a441'     -- {Guild}: deep gold
 NameplateMath.WAR_GUILD_COLOR = '#e8643c' -- guild of a war enemy (red emblem)
 NameplateMath.TITLE_COLOR = '#d6c9ae'     -- a title without a colour
+NameplateMath.PVP_COLOR = '#e8483c'       -- O986: the name and the [PvP] mark of a player whose PvP is on
+NameplateMath.PVP_MARK = '[PvP]'
 NameplateMath.STALE_SECONDS = 60          -- a plate older than this is asked again when its player reappears
 NameplateMath.BATCH = 30                  -- ids per query
 NameplateMath.RETRY_SECONDS = 3           -- an unanswered query is repeated after this
@@ -45,7 +48,8 @@ function NameplateMath.parse(buffer)
         title = f[2] ~= '' and f[2] or nil,
         color = color:match('^%x%x%x%x%x%x$') and ('#' .. color) or NameplateMath.TITLE_COLOR,
         guild = f[4] ~= '' and f[4] or nil,
-        frame = NameplateMath.FRAMES[f[5]] and f[5] or 'default'
+        frame = NameplateMath.FRAMES[f[5]] and f[5] or 'default',
+        pvp = f[6] == 'p' or nil
       }
     end
   end
@@ -66,10 +70,30 @@ function NameplateMath.framePath(frame, dir)
   return (dir or '/modules/game_nameplate/images/') .. 'plate_' .. (NameplateMath.FRAMES[frame] and frame or 'default')
 end
 
+-- O986: the title line, its colour and the name colour of a plate (a player with PvP on: [PvP] before the title, the
+-- name in red; a [PvP] mark without a title is red too)
+function NameplateMath.titleText(rec)
+  local title = rec and rec.title or ''
+  if rec and rec.pvp then
+    return title ~= '' and (NameplateMath.PVP_MARK .. ' ' .. title) or NameplateMath.PVP_MARK
+  end
+  return title
+end
+
+function NameplateMath.titleColor(rec)
+  if rec and rec.pvp and (rec.title or '') == '' then return NameplateMath.PVP_COLOR end
+  return rec and rec.color or NameplateMath.TITLE_COLOR
+end
+
+function NameplateMath.nameColor(rec)
+  return rec and rec.pvp and NameplateMath.PVP_COLOR or NameplateMath.NAME_COLOR
+end
+
 -- text for clients without the name plate patch: title and guild as one block above the name
 function NameplateMath.fallbackText(rec)
   local lines = {}
-  if rec and rec.title then lines[#lines + 1] = rec.title end
+  local title = NameplateMath.titleText(rec)
+  if title ~= '' then lines[#lines + 1] = title end
   if rec and rec.guild then lines[#lines + 1] = NameplateMath.guildText(rec.guild) end
   return table.concat(lines, '\n')
 end

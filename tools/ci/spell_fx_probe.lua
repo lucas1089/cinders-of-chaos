@@ -131,6 +131,7 @@ _G.Position = Position
 
 ------------------------------------------------------------------ creatures
 local SKELETON
+local WOLF -- O982: a Beastmaster's companion, so the wolf spells of the Ranger line cast in the mock
 local function makeCreature(id, pos, isPlayer)
 	local c = {_id = id, _pos = pos}
 	local voc = setmetatable({getId = function() return vocId end, getBase = function() return Any end, getName = function() return "voc" end}, {__index = function() return function() return Any end end})
@@ -149,7 +150,9 @@ local function makeCreature(id, pos, isPlayer)
 		getSpeed = function() return 200 end, getBaseSpeed = function() return 200 end,
 		getSex = function() return 1 end,
 		getParty = function() return nil end, getGuild = function() return nil end,
-		getMaster = function() return nil end, getSummons = function() return (isPlayer and awake and SKELETON) and {SKELETON} or {} end,
+		getMaster = function() return nil end, getSummons = function()
+			if isPlayer and WOLF and vocId == 15 then return {WOLF} end
+			return (isPlayer and awake and SKELETON) and {SKELETON} or {} end,
 		getOutfit = function() return {lookType = 128} end,
 		getSpectators = function() return {} end,
 		getCondition = function() return nil end, hasCondition = function() return false end,
@@ -187,6 +190,8 @@ if awake then
 	rawset(SKELETON, "getName", function() return "Risen Skeleton" end)
 	rawset(SKELETON, "remove", function() end)
 end
+WOLF = makeCreature(4, {x = TARGET_POS.x - 1, y = TARGET_POS.y + 1, z = 7}, false)
+rawset(WOLF, "getName", function() return "War Wolf" end)
 local caster = makeCreature(1, CASTER_POS, true)
 local target = makeCreature(2, TARGET_POS, false)
 function Player(id) if id == 1 or id == caster or (type(id) == "table" and id._id == 1) then return caster end return nil end
@@ -194,8 +199,12 @@ function Creature(id) if id == 2 or id == target then return target end if id ==
 function Monster(id) if id == 2 or id == target then return target end return nil end
 function Npc() return nil end
 local CORPSE = {getId = function() return 3059 end, isContainer = function() return false end, remove = function() end, isItem = function() return true end}
+-- O982: a plain floor under every tile when check_spell_fx.py sets CHAOS_PROBE_GROUND (the dashes and leaps of GROUND_PROBE), so
+-- they find a free landing tile (ChaosSpell.isFreeTile asks for ground); every other plain run has no ground, as before
+local plainGround = os.getenv("CHAOS_PROBE_GROUND") == "1"
+local FLOOR = {getId = function() return 406 end, isContainer = function() return false end, remove = function() end, isItem = function() return true end}
 tileObj = setmetatable({hasFlag = function() return false end, getTopCreature = function() return nil end, getCreatures = function() return {} end,
-	getItems = function() return awake and {CORPSE} or {} end, getGround = function() return awake and CORPSE or nil end, isWalkable = function() return true end, getItemCount = function() return 0 end,
+	getItems = function() return awake and {CORPSE} or {} end, getGround = function() return awake and CORPSE or (plainGround and FLOOR or nil) end, isWalkable = function() return true end, getItemCount = function() return 0 end,
 	getTopVisibleCreature = function() return nil end, getThingCount = function() return 0 end, getItemById = function() return nil end, queryAdd = function() return 0 end},
 	{__index = function() return function() return nil end end})
 function Tile() return tileObj end

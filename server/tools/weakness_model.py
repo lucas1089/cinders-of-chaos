@@ -354,6 +354,10 @@ def check_facts(t, levels, pins):
     return bad
 
 
+# the most the spells of the two melee lines deal from reach 3+ (weakness_config.lua pins; O982: 0.45 for both before the new spells)
+FAR_SPELLS = {'Warrior': 0.50, 'Templar': 0.66}
+
+
 def intended(t, levels, conf):
     """[(statement, holds, detail)] the intended weaknesses (docs/CLASSES.md "Class weaknesses (measured)") against the numbers,
     judged on the lines (the mean of a line's three classes) at every level"""
@@ -385,7 +389,7 @@ def intended(t, levels, conf):
                     score(t, 'line', 'Ranger', 0, 'health'), ', '.join(ranked(t, 'line', 0, 'health', 'lowest')[:4]),
                     '/'.join('%.0f' % (100 * score(t, 'line', 'Ranger', i, 'far')) for i in n),
                     ', '.join(ranked(t, 'line', 0, 'far', 'highest')[:4]))))
-    ok = all(score(t, 'line', x, i, 'farspells') <= 0.45 and score(t, 'line', x, i, 'far') < 0.5 and all(score(t, 'line', x, i, 'far') < score(t, 'line', y, i, 'far')
+    ok = all(score(t, 'line', x, i, 'farspells') <= FAR_SPELLS[x] and score(t, 'line', x, i, 'far') < 0.5 and all(score(t, 'line', x, i, 'far') < score(t, 'line', y, i, 'far')
                                                           for y in ('Ranger', 'Mystic', 'Necromancer'))
              for x in ('Warrior', 'Templar') for i in n)
     out.append(('Warrior and Templar lines: melee with little range', ok,
@@ -394,13 +398,14 @@ def intended(t, levels, conf):
                     '; '.join('%s %s' % (x, '/'.join('%.0f' % (100 * mean(t[c][i]['exp']['spells']['far'] for c in CLASSES if LINE[c] == x))
                                                       for i in n)) for x in ('Warrior', 'Templar')))))
     slow = [ranked(t, 'line', i, 'ramp', 'highest') for i in n]
-    ok = all(set(s[:2]) == {'Monk', 'Necromancer'} for s in slow) and all(
+    # O982: the new Monk spells need no chi, so only the Necromancer line is held the slowest (weakness_config.lua pins)
+    ok = all(s[0] == 'Necromancer' for s in slow) and all(
         t['Necromancer'][i]['ramp'] >= 3.0 and t['Lich'][i]['strike'] >= 4.0 for i in n)
 
     def cls_ramp(c):
         return '%s %s' % (c, '/'.join('%.1f' % t[c][i]['ramp'] for i in n))
 
-    out.append(('Monk and Necromancer lines: the slowest ramp-up', ok,
+    out.append(('Necromancer line: the slowest ramp-up', ok,
                 'line mean ramp in seconds, slowest first at %d: %s; by class (seconds at %s): %s; the Necromancer line\'s minions are '
                 'out at %.1f s (Necromancer), %.1f s (Lich), %.1f s (Bone Lord) at %d' % (
                     levels[0], ', '.join('%s %.1f' % (x, score(t, 'line', x, 0, 'ramp')) for x in slow[0][:3]), lv,
@@ -449,7 +454,7 @@ def levers(t, levels):
             'the spells of both lines reach 3 or more (Rift Cleaver 4, Bastion Cry 3, Crusader\'s Sweep 3, Sanctum Verdict 3, Lance of '
             'Vigil 5, the 3x3 and wider areas around the caster): cut the range of those kit spells to 1-2 in spells_chaos.xml and '
             'attack_kit_config.lua together (the helper rotation data follows with rotation_sim.py --write)',
-        'Monk and Necromancer lines: the slowest ramp-up':
+        'Necromancer line: the slowest ramp-up':
             'the Necromancer\'s own ramp is covered by its spell opening; a longer Raise cooldown or a first hit delay on the minions '
             'would show it (necro_config.lua), and the Monk\'s chi build is 4 s: a finisher at 5 chi would lengthen it',
     }

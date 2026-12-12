@@ -3,8 +3,8 @@
  "zip": {
   "name": "cinders-of-chaos-media-kit.zip",
   "path": "press/cinders-of-chaos-media-kit.zip",
-  "bytes": 8880869,
-  "sha256": "b2886a2b6110e439479a5c7221451e79b490043671febf5b98c269888e211d76"
+  "bytes": 8880950,
+  "sha256": "2f3f3456f4e3b25053c0e0eb9b550f8d464165dd04d814a222ecbedd208749eb"
  },
  "files": [
   {
@@ -44,13 +44,13 @@
   },
   {
    "name": "fact-sheet.en.txt",
-   "bytes": 1669,
-   "sha256": "b6650dd6cb940a24fe69ec41a9badc598630153fb408912e12d24fc1c89ea489"
+   "bytes": 1707,
+   "sha256": "93acd96f85edc4be0eb08f23c7b579c2a12edd790cb1d2f1d3927fac0e59a61d"
   },
   {
    "name": "ficha-tecnica.pt-BR.txt",
-   "bytes": 1757,
-   "sha256": "df95fc617116594fad16cfd4710dc6e3063d8876df8fec244dfca79862cdd0a1"
+   "bytes": 1800,
+   "sha256": "f2fb61ddb04be3513759cf4223d20092eaa9b6493f88012730ebee421543c684"
   },
   {
    "name": "logo.png",

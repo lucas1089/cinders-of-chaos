@@ -9,7 +9,8 @@
 --   ChaosNameplate.frameOf(title, extra, pact)  frame id: a cosmetic frame (extra) beats the title's own, which beats the frame of an
 --                                           active Chaos Pact (pact, O317), else "default"
 --   ChaosNameplate.clean(s, max)            text safe for the wire (no separators or control characters), trimmed
---   ChaosNameplate.encode(rec)              one plate on the wire: "cid|title|color|guild|frame"
+--   ChaosNameplate.encode(rec)              one plate on the wire: "cid|title|color|guild|frame", "|p" after it when
+--                                           rec.pvp (PvP by choice is on, O986; old clients read 5 fields and skip it)
 --   ChaosNameplate.decodeQuery(buffer, max) "q|id,id,..." from the client -> list of ids (unique, at most max)
 -- Wire format (extended opcode ChaosOpcodes.nameplate):
 --   server -> client  one plate per line: cid|title|color|guild|frame. Empty title / guild = no such line; color is
@@ -230,7 +231,7 @@ function N.encode(rec)
 		title ~= "" and (hexColor(rec.color) or "") or "",
 		N.clean(rec.guild, N.MAX_GUILD),
 		frame or ""
-	}, "|")
+	}, "|") .. (rec.pvp and "|p" or "")
 end
 
 function N.decodeQuery(buffer, max)

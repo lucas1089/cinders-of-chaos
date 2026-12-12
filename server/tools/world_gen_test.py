@@ -33,6 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'tools', 'map'))
 
+import area_plan_compile as PC  # noqa: E402
 import area_plan_core as C  # noqa: E402
 import otbm  # noqa: E402
 import world_gen as WG  # noqa: E402
@@ -69,6 +70,30 @@ ITEMS_XML = '''<?xml version="1.0"?>
 </items>
 '''
 log = lambda *_a: None
+
+# ---- O988: the town names of the OTBM in plain ASCII (the database towns table refused a latin-1 byte)
+ok(WG.town_name('Bastião dos Irredentos') == 'Bastiao dos Irredentos', 'a town name loses its accents in the OTBM')
+ok(WG.town_name('Céu') == 'Ceu' and WG.town_name('Plain') == 'Plain', 'plain names stay')
+
+# ---- O988: a blocking piece on a walkable tile: dropped, or cleared where it cut a part off
+import world_campaign as WCM  # noqa: E402
+_t = {(x, y, 7): {'ground': 351, 'items': [], 'flags': 0} for x in range(40) for y in range(6)}
+for y in range(6):
+    _t[(5, y, 7)]['items'] = [(5633, {})]        # a dirt wall across the corridor: 34 x 6 tiles beyond it
+    _t[(30, y, 7)]['items'] = [(4468, {})]       # and a gravel edge: 9 x 6 beyond that (a pocket)
+_t[(1, 0, 7)]['items'] = [(4468, {})]            # a gravel edge in the open
+_w = set(_t)
+_dr, _cl = WCM.reopen_blocked(_t, _w, {5633, 4468}, [(0, 1, 7)], (0, 0, 0, 0, 0, 0), soft={4468})
+ok(len(_cl) == 1 and next(iter(_cl))[0] == 5, 'one wall tile cleared to join the far part (%s)' % sorted(_cl))
+ok((1, 0, 7) in _dr and (1, 0, 7) not in _w, 'the gravel edge in the open is no longer walkable')
+ok(all((x, y, 7) in _w for x in range(6, 30) for y in range(6)), 'the far part stays walkable')
+ok(not any((x, y, 7) in _w for x in range(31, 40) for y in range(6)), 'a pocket of %d tiles or fewer beyond gravel is dropped' % WCM.POCKET)
+ok(not any(i == 5633 for k in _cl for i, _a in _t[k]['items']), 'the cleared tile lost its wall piece')
+_t2 = {(x, 0, 7): {'ground': 351, 'items': [(4471, {})] if x == 3 else [], 'flags': 0} for x in range(8)}
+_w2 = set(_t2)
+_dr2, _cl2 = WCM.reopen_blocked(_t2, _w2, {4471}, [(0, 0, 7)], (0, 0, 0, 0, 0, 0), keep=[(3, 0, 7)])
+ok((3, 0, 7) in _w2 and _cl2 == {(3, 0, 7)} and _t2[(3, 0, 7)]['items'] == [], 'a tile of a laid way keeps walkable, its piece off')
+ok(WCM.reopen_blocked(_t, _w, set(), [(0, 1, 7)], (0, 0, 0, 0, 0, 0)) == (set(), set()), 'no blocking ids: nothing')
 
 # ---- the spec checks, the schema, the example
 ok(WG.load_schema()['$id'] == WG.SCHEMA_ID, 'the world schema loads')
@@ -633,6 +658,42 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(len(hg) == 1 and hg[0]['city'] == 'ostenvale' and hg[0]['name'] == 'Guia das Sendas' and
        hg[0]['system'] == 'Sendas Errantes' and tuple(hg[0]['at']) in wc['walk'],
        'the Guia das Sendas NPC spot in Ostenvale: %s' % hg)
+    # O987: the city objects the base map held (depot lockers, mailbox, crafting tables, dummies, roulettes)
+    import gen_place_marks as GPM
+    objs = cam['objects']
+    ok(WC.object_faults(wc) == [], 'every city holds its objects: %s' % WC.object_faults(wc)[:4])
+    for crec in cam['cities']:
+        mine = [o for o in objs if o['city'] == crec['id']]
+        kinds = {}
+        for o in mine:
+            kinds[o['kind']] = kinds.get(o['kind'], 0) + 1
+        ok(kinds.get('mailbox') == 1 and kinds.get('crafting') == len(WC.CRAFT_ITEMS) and
+           kinds.get('dummy') == WC.DUMMIES and kinds.get('depot_locker', 0) >= 1,
+           '%s: mailbox, %d crafting tables, %d dummies, depot lockers: %s' % (
+               crec['id'], len(WC.CRAFT_ITEMS), WC.DUMMIES, kinds))
+        ok(all(o.get('depot') == crec['town'] for o in mine if o['kind'] == 'depot_locker'),
+           '%s: the depot lockers carry the town id %d' % (crec['id'], crec['town']))
+        ok(all(tuple(o['at']) not in wc['walk'] and
+               any((o['at'][0] + dx, o['at'][1] + dy, o['at'][2]) in wc['walk']
+                   for dx in (-1, 0, 1) for dy in (-1, 0, 1)) for o in mine),
+           '%s: every object blocks its own tile and has a walkable tile beside it' % crec['id'])
+    roul = [o for o in objs if o['kind'] == 'roulette']
+    ok(len(roul) == len(WC.ROULETTE_ITEMS) and len({o['city'] for o in roul}) == 1,
+       'the %d roulettes stand in one city: %s' % (len(WC.ROULETTE_ITEMS), sorted({o['city'] for o in roul})))
+    for o in roul:
+        pl = cam['places'].get('roulette.%d' % o['aid'])
+        ok(pl and [pl['lever']['x'], pl['lever']['y'], pl['lever']['z']] == list(o['at']) and
+           len(pl['strip']) == WC.ROULETTE_ITEMS[o['aid']][1],
+           'roulette %d: its lever and a strip of %d tiles in the world places' % (o['aid'], WC.ROULETTE_ITEMS[o['aid']][1]))
+    ok('brazier.main' in cam['places'], 'the Great Brazier has a place in the main city')
+    find, fmax = GPM.read_config(open(GPM.CONFIG, encoding='utf-8').read())
+    marks, missing = GPM.find_rows(otbm.load_otbm(pc['otbm']), find, fmax)
+    ok(missing == [] and len(marks) >= sum(len(v) for v in find.values()),
+       'every place mark action id is on the written map (%d rows, missing %s)' % (len(marks), missing))
+    _hdr, rtiles, _probs = PC.read_otbm_full(open(pc['otbm'], 'rb').read())
+    lk = [o for o in objs if o['kind'] == 'depot_locker'][0]
+    ok(any(a.get('depot') == lk['depot'] for i, a in rtiles[tuple(lk['at'])]['items'] if i == lk['item']),
+       'the depot id of a locker survives the map write and read')
     data = json.load(open(pc['campaign'], encoding='utf-8'))
     ok(data['schema'] == 'chaos-campaign/1' and data['entries'] == json.loads(json.dumps(cam['entries'])) and
        data['zones'][0]['copies'][1]['entry'] == cam['zones'][0]['copies'][1]['entry'],
