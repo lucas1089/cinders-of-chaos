@@ -69,7 +69,9 @@ return {
 		-- all damage) per build: a plain bow Beastmaster stays a bow class (the arrows are most of it), a fully invested one
 		-- is a necromancer with wolves (tester report 2026-10-29: a Ranger's main skill is 60-70% of its damage)
 		-- sharePlain high 0.50 -> 0.52 (model 0.505 at level 400, +3% headroom): 2026-11-10, O472 (companion_model.py `GROWTH`): the weapon growth makes the plain bite a bigger hit and the armour of the median monster keeps more of a big hit
-		sharePlain = {0.25, 0.52},
+		-- sharePlain high 0.52 -> 0.55 (model 0.53 at level 1000, +3% headroom): 2026-12-12, O982 (owner to review): the Ranger line's new
+		-- spells moved the Beastmaster's own damage at 1000 so the wolves are a larger share of it
+		sharePlain = {0.25, 0.55},
 		shareTree = {0.35, 0.60},
 		-- shareFull high 0.70 -> 0.74 (model 0.714 at level 400, +3% headroom): 2026-11-10, O468: the bite takes the tree's bonuses now (owner: every bonus counts); review pending in the damage balance round
 		shareFull = {0.55, 0.74},
@@ -80,7 +82,8 @@ return {
 		-- behind (the bows carry it), a full one is ahead for what it invested, not by far (the Trials give every class its
 		-- own boost)
 		-- fullOverTree high 1.40 -> 1.52 (model 1.469 at level 400, +3% headroom): 2026-11-10, O468: the bite takes the tree's bonuses now (owner: every bonus counts); review pending in the damage balance round
-		plainOverTree = {0.75, 1.0}, fullOverTree = {1.0, 1.52},
+		-- fullOverTree high 1.52 -> 1.60 (model 1.55 at level 1000, +3% headroom): 2026-12-12, O982 (owner to review), as sharePlain
+		plainOverTree = {0.75, 1.0}, fullOverTree = {1.0, 1.60},
 		-- the tree build's total after the change against the state before O332 (O306: the class total of that tuning), on a
 		-- pack of 5 (with the pack cleave of each state) and on 1 target (the pack and boss bands of pack_model.py /
 		-- boss_model.py hold the class itself: a pure area class has the lower boss band, and the lead of the Elementalist

@@ -472,7 +472,8 @@ do
   -- Thief line (O982): Caltrop Scatter and Shadow Cut Cross give the Thief a pack set of its own
   eq(table.concat(A.variantNames(11), ','), 'single,pack,alt,alt2,mines', 'the Thief has single, pack, the alternatives and mines')
   -- O474: the Lich's default set moved with the dot rule (Soul Rot x1.5, Blightbrand x1.25), so a one target set now differs from it
-  eq(table.concat(A.variantNames(21), ','), 'single,alt,alt2', 'the Lich has one target (it had none before O474) and the alternatives')
+  -- O982: the Necromancer line's new spells give the Lich a pack set of its own too
+  eq(table.concat(A.variantNames(21), ','), 'single,pack,alt,alt2', 'the Lich has one target (it had none before O474), a pack set (O982) and the alternatives')
   eq(#A.variantNames(999), 0, 'an unknown class has none')
   -- O982: the Warrior line's new spells made the Warrior's pack set the default one at 500, so the order is read at 400
   local at500 = A.variantsAt(4, 400)

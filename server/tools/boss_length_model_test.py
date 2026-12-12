@@ -61,7 +61,7 @@ ok(B.POCKET_SECONDS == (300, 200) and B.POCKET_PLAYERS == 5 and B.POCKET_HEAL_SH
 pn = B.pocket_numbers()
 ok(pn['worldLevel'] == 300 and len(pn['bosses']) == 5 and pn['limit'] == 900, 'five world pocket bosses at level 300, limit 900 s')
 solo, extra = B.pocket_plan(300, 100)
-ok(abs(solo - 300 * (B.one_target(300) * 0.85 - 100)) < 1e-6 and 223000 < solo < 224200 and abs(extra - 0.673) < 0.002, 'the pocket health 223,5xx and the curve 0.673 (%.0f %.4f)' % (solo, extra))
+ok(abs(solo - 300 * (B.one_target(300) * 0.85 - 100)) < 1e-6 and 223000 < solo < 225700 and abs(extra - 0.673) < 0.002, 'the pocket health 223,5xx to 225,2xx (O982: the new spells raised the level 300 median by 0.8%%, the committed 223,500 is inside the check) and the curve 0.673 (%.0f %.4f)' % (solo, extra))
 ok(B.pocket_problems() == [], 'the committed pocket numbers are the plan: %s' % B.pocket_problems()[:3])
 for pb in pn['bosses']:
     ok(pb['xmlHeal'] > B.one_target(300), '%s: the monster file heals %.0f a second, above the median class (%.0f): the reason for the scale' % (pb['name'], pb['xmlHeal'], B.one_target(300)))
