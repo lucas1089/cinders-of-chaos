@@ -166,6 +166,42 @@ id,spell,role,element,shape,cooldown,kind,over,name_en,name_pt
 331,Kaleidoscope Ray,damage,energy,line,11,LINE,LINE.len=7;LINE.pct=0.36,Kaleidoscope Ray of the Torn Weave,Raio Caleidoscópico da Trama Rasgada
 332,Hall of Endless Reflections,damage,energy,circle,45,RINGS+CDCUT,RINGS.rings=3;RINGS.pct=0.05;CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5,Hall of Endless Reflections of the Torn Weave,Salão dos Reflexos Sem Fim da Trama Rasgada
 336,Prismatic Renewal,heal,,self,8,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Prismatic Renewal of the Torn Weave,Renovação Prismática da Trama Rasgada
+337,Venom Dart,damage,earth,single,4,LINE+MARK,LINE.len=6;LINE.pct=0.06;MARK.secs=8;MARK.pct=0.5,Venom Dart of the Last Shadow,Dardo Venenoso da Última Sombra
+338,Backstab Rush,damage,physical,line,7,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Backstab Rush of the Last Shadow,Investida Traiçoeira da Última Sombra
+339,Caltrop Scatter,damage,physical,circle,9,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Caltrop Scatter of the Last Shadow,Estrepes Espalhados da Última Sombra
+340,Shadow Cut Cross,damage,death,around,11,PULSE+LEECH,PULSE.pulses=3;PULSE.pct=0.05;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;LEECH.pct=0.04,Shadow Cut Cross of the Last Shadow,Corte Cruzado Sombrio da Última Sombra
+341,Thousand Cuts,damage,physical,circle,45,RINGS,RINGS.rings=3;RINGS.pct=0.17,Thousand Cuts of the Last Shadow,Mil Cortes da Última Sombra
+345,Bandit's Tonic,heal,,self,12,PULSE,PULSE.pulses=3;PULSE.pct=0.11;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0;PULSE.radius=3,Bandit's Tonic of the Last Shadow,Tônico do Bandido da Última Sombra
+346,Kunai Fan,damage,physical,wave,4,LINE+MARK,LINE.len=5;LINE.pct=0.21;MARK.secs=8;MARK.pct=0.5,Kunai Fan of the Last Shadow,Leque de Kunai da Última Sombra
+347,Shadow Clone Strike,damage,death,single,7,ECHO+SHIELD,ECHO.pct=0.2;ECHO.delay=1500;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Shadow Clone Strike of the Last Shadow,Golpe do Clone Sombrio da Última Sombra
+348,Smoke Serpent,damage,earth,line,9,LINE+SHIELD,LINE.len=7;LINE.pct=0.14;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=1,Smoke Serpent of the Last Shadow,Serpente de Fumaça da Última Sombra
+349,Moonless Drop,damage,death,circle,11,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.07;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=3,Moonless Drop of the Last Shadow,Queda Sem Lua da Última Sombra
+350,Hundred Shadows,damage,death,single,45,PULSE,PULSE.pulses=3;PULSE.pct=0.08;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0.03;PULSE.radius=3,Hundred Shadows of the Last Shadow,Cem Sombras da Última Sombra
+354,Shadow Recovery,heal,,self,15,ECHO+SHIELD,ECHO.pct=0.2;ECHO.delay=2000;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Shadow Recovery of the Last Shadow,Recuperação Sombria da Última Sombra
+355,Rising Draw,damage,physical,single,4,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Rising Draw of the Last Shadow,Saque Ascendente da Última Sombra
+356,Crescent Moon Wave,damage,physical,wave,7,ECHO,ECHO.pct=0.5;ECHO.delay=1500,Crescent Moon Wave of the Last Shadow,Onda da Lua Crescente da Última Sombra
+357,Wind Path Blade,damage,energy,line,9,LINE+MARK,LINE.len=7;LINE.pct=0.13;MARK.secs=8;MARK.pct=0.5,Wind Path Blade of the Last Shadow,Lâmina do Caminho do Vento da Última Sombra
+358,Falling Petal Counter,damage,physical,around,11,PULSE,PULSE.pulses=3;PULSE.pct=0.17;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3,Falling Petal Counter of the Last Shadow,Contragolpe da Pétala da Última Sombra
+359,Final Bow,damage,physical,line,45,LINE,LINE.len=7;LINE.pct=0.36,Final Bow of the Last Shadow,Reverência Final da Última Sombra
+363,Breath of Steel,heal,,self,15,REFLECT,REFLECT.pct=0.33;REFLECT.radius=4,Breath of Steel of the Last Shadow,Fôlego de Aço da Última Sombra
+364,Grave Hand,damage,death,single,4,RINGS+MARK,RINGS.rings=2;RINGS.pct=0.09;MARK.secs=8;MARK.pct=0.5,Grave Hand of the Open Grave,Mão da Cova da Cova Aberta
+365,Bone Chain,damage,physical,circle,7,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Bone Chain of the Open Grave,Corrente de Ossos da Cova Aberta
+366,Plague Pit,damage,death,circle,9,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Plague Pit of the Open Grave,Poço da Peste da Cova Aberta
+367,Soul Lance,damage,death,line,11,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Soul Lance of the Open Grave,Lança de Almas da Cova Aberta
+368,Requiem of the Hollow,damage,death,around,45,CDCUT+RINGS,CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5;RINGS.rings=3;RINGS.pct=0.05,Requiem of the Hollow of the Open Grave,Réquiem dos Vazios da Cova Aberta
+372,Corpse Feast,heal,,self,15,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.05;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Corpse Feast of the Open Grave,Banquete do Cadáver da Cova Aberta
+373,Frost Wraith Bolt,damage,ice,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Frost Wraith Bolt of the Open Grave,Seta do Espectro Gélido da Cova Aberta
+374,Soul Tether,damage,death,circle,7,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Soul Tether of the Open Grave,Elo de Almas da Cova Aberta
+375,Withering Field,damage,death,circle,9,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Withering Field of the Open Grave,Campo Definhante da Cova Aberta
+376,Phylactery Burst,damage,death,circle,11,RINGS+MARK,RINGS.rings=2;RINGS.pct=0.09;MARK.secs=6;MARK.pct=0.5,Phylactery Burst of the Open Grave,Explosão do Filactério da Cova Aberta
+377,Eternal Winter of the Grave,damage,ice,around,45,CDCUT+RINGS,CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5;RINGS.rings=3;RINGS.pct=0.05,Eternal Winter of the Grave of the Open Grave,Inverno Eterno da Cova da Cova Aberta
+381,Grave Restoration,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Grave Restoration of the Open Grave,Restauração Sepulcral da Cova Aberta
+382,Skeletal Volley,damage,physical,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Skeletal Volley of the Open Grave,Rajada Esquelética da Cova Aberta
+383,Ossuary Wall,damage,physical,line,7,LINE+SHIELD,LINE.len=7;LINE.pct=0.15;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Ossuary Wall of the Open Grave,Muralha do Ossário da Cova Aberta
+384,Marrow Quake,damage,physical,around,9,RINGS,RINGS.rings=2;RINGS.pct=0.25,Marrow Quake of the Open Grave,Tremor de Medula da Cova Aberta
+385,Legion March,damage,death,line,11,LINE+MARK,LINE.len=7;LINE.pct=0.13;MARK.secs=6;MARK.pct=0.5,Legion March of the Open Grave,Marcha da Legião da Cova Aberta
+386,Throne of Bones,damage,physical,around,45,CDCUT+RINGS,CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5;RINGS.rings=3;RINGS.pct=0.05,Throne of Bones of the Open Grave,Trono de Ossos da Cova Aberta
+390,Bone Mending,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Bone Mending of the Open Grave,Reparo de Ossos da Cova Aberta
 391,Ember Palm Strike,damage,fire,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Ember Palm Strike of the Ninth Breath,Golpe da Palma em Brasa do Nono Sopro
 392,Rising Dragon Kick,damage,physical,line,7,LINE+MARK,LINE.len=7;LINE.pct=0.13;MARK.secs=6;MARK.pct=0.5,Rising Dragon Kick of the Ninth Breath,Chute do Dragão Ascendente do Nono Sopro
 393,Mist Ring,damage,physical,around,9,RINGS,RINGS.rings=2;RINGS.pct=0.25,Mist Ring of the Ninth Breath,Anel de Névoa do Nono Sopro
@@ -184,42 +220,6 @@ id,spell,role,element,shape,cooldown,kind,over,name_en,name_pt
 412,Five Element Chain,damage,physical,circle,11,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Five Element Chain of the Ninth Breath,Corrente dos Cinco Elementos do Nono Sopro
 413,Gate of the Iron Heaven,damage,earth,around,45,RINGS+CDCUT,RINGS.rings=3;RINGS.pct=0.05;CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5,Gate of the Iron Heaven of the Ninth Breath,Portão do Céu de Ferro do Nono Sopro
 417,Harmony of Breath,heal,,self,8,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.05;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Harmony of the Ninth Breath,Harmonia do Nono Sopro
-364,Grave Hand,damage,death,single,4,RINGS+MARK,RINGS.rings=2;RINGS.pct=0.09;MARK.secs=8;MARK.pct=0.5,Grave Hand of the Open Grave,Mão da Cova da Cova Aberta
-365,Bone Chain,damage,physical,circle,7,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Bone Chain of the Open Grave,Corrente de Ossos da Cova Aberta
-366,Plague Pit,damage,death,circle,9,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Plague Pit of the Open Grave,Poço da Peste da Cova Aberta
-367,Soul Lance,damage,death,line,11,LINE,LINE.len=7;LINE.pct=0.36,Soul Lance of the Open Grave,Lança de Almas da Cova Aberta
-368,Requiem of the Hollow,damage,death,around,45,CDCUT+RINGS,CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5;RINGS.rings=3;RINGS.pct=0.05,Requiem of the Hollow of the Open Grave,Réquiem dos Vazios da Cova Aberta
-372,Corpse Feast,heal,,self,15,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.05;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Corpse Feast of the Open Grave,Banquete do Cadáver da Cova Aberta
-373,Frost Wraith Bolt,damage,ice,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Frost Wraith Bolt of the Open Grave,Seta do Espectro Gélido da Cova Aberta
-374,Soul Tether,damage,death,circle,7,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Soul Tether of the Open Grave,Elo de Almas da Cova Aberta
-375,Withering Field,damage,death,circle,9,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Withering Field of the Open Grave,Campo Definhante da Cova Aberta
-376,Phylactery Burst,damage,death,circle,11,RINGS+MARK,RINGS.rings=2;RINGS.pct=0.09;MARK.secs=6;MARK.pct=0.5,Phylactery Burst of the Open Grave,Explosão do Filactério da Cova Aberta
-377,Eternal Winter of the Grave,damage,ice,around,45,CDCUT+RINGS,CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5;RINGS.rings=3;RINGS.pct=0.05,Eternal Winter of the Grave of the Open Grave,Inverno Eterno da Cova da Cova Aberta
-381,Grave Restoration,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Grave Restoration of the Open Grave,Restauração Sepulcral da Cova Aberta
-382,Skeletal Volley,damage,physical,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Skeletal Volley of the Open Grave,Rajada Esquelética da Cova Aberta
-383,Ossuary Wall,damage,physical,line,7,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Ossuary Wall of the Open Grave,Muralha do Ossário da Cova Aberta
-384,Marrow Quake,damage,physical,around,9,RINGS,RINGS.rings=2;RINGS.pct=0.25,Marrow Quake of the Open Grave,Tremor de Medula da Cova Aberta
-385,Legion March,damage,death,line,11,LINE+SHIELD,LINE.len=7;LINE.pct=0.15;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Legion March of the Open Grave,Marcha da Legião da Cova Aberta
-386,Throne of Bones,damage,physical,around,45,CDCUT+RINGS,CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5;RINGS.rings=3;RINGS.pct=0.05,Throne of Bones of the Open Grave,Trono de Ossos da Cova Aberta
-390,Bone Mending,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Bone Mending of the Open Grave,Reparo de Ossos da Cova Aberta
-337,Venom Dart,damage,earth,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Venom Dart of the Last Shadow,Dardo Venenoso da Última Sombra
-338,Backstab Rush,damage,physical,line,7,LINE,LINE.len=7;LINE.pct=0.36,Backstab Rush of the Last Shadow,Investida Traiçoeira da Última Sombra
-339,Caltrop Scatter,damage,physical,circle,9,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Caltrop Scatter of the Last Shadow,Estrepes Espalhados da Última Sombra
-340,Shadow Cut Cross,damage,death,around,11,RINGS+SHIELD,RINGS.rings=2;RINGS.pct=0.1;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=3,Shadow Cut Cross of the Last Shadow,Corte Cruzado Sombrio da Última Sombra
-341,Thousand Cuts,damage,physical,circle,45,PULSE,PULSE.pulses=3;PULSE.pct=0.17;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3,Thousand Cuts of the Last Shadow,Mil Cortes da Última Sombra
-345,Bandit's Tonic,heal,,self,12,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.05;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Bandit's Tonic of the Last Shadow,Tônico do Bandido da Última Sombra
-346,Kunai Fan,damage,physical,wave,4,LINE+SHIELD,LINE.len=5;LINE.pct=0.23;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Kunai Fan of the Last Shadow,Leque de Kunai da Última Sombra
-347,Shadow Clone Strike,damage,death,single,7,LINE+MARK,LINE.len=6;LINE.pct=0.06;MARK.secs=6;MARK.pct=0.5,Shadow Clone Strike of the Last Shadow,Golpe do Clone Sombrio da Última Sombra
-348,Smoke Serpent,damage,earth,line,9,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Smoke Serpent of the Last Shadow,Serpente de Fumaça da Última Sombra
-349,Moonless Drop,damage,death,circle,11,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=6;MARK.pct=0.5,Moonless Drop of the Last Shadow,Queda Sem Lua da Última Sombra
-350,Hundred Shadows,damage,death,single,45,ECHO+SHIELD,ECHO.pct=0.19;ECHO.delay=1500;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=1,Hundred Shadows of the Last Shadow,Cem Sombras da Última Sombra
-354,Shadow Recovery,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Shadow Recovery of the Last Shadow,Recuperação Sombria da Última Sombra
-355,Rising Draw,damage,physical,single,4,PULSE,PULSE.pulses=3;PULSE.pct=0.08;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0.03;PULSE.radius=3,Rising Draw of the Last Shadow,Saque Ascendente da Última Sombra
-356,Crescent Moon Wave,damage,physical,wave,7,LINE+MARK,LINE.len=5;LINE.pct=0.21;MARK.secs=6;MARK.pct=0.5,Crescent Moon Wave of the Last Shadow,Onda da Lua Crescente da Última Sombra
-357,Wind Path Blade,damage,energy,line,9,LINE+SHIELD,LINE.len=7;LINE.pct=0.14;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=1,Wind Path Blade of the Last Shadow,Lâmina do Caminho do Vento da Última Sombra
-358,Falling Petal Counter,damage,physical,around,11,ECHO+SHIELD,ECHO.pct=0.2;ECHO.delay=1500;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=3,Falling Petal Counter of the Last Shadow,Contragolpe da Pétala da Última Sombra
-359,Final Bow,damage,physical,line,45,LINE+MARK,LINE.len=7;LINE.pct=0.13;MARK.secs=8;MARK.pct=0.5,Final Bow of the Last Shadow,Reverência Final da Última Sombra
-363,Breath of Steel,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Breath of Steel of the Last Shadow,Fôlego de Aço da Última Sombra
 418,Gleaming Strike,damage,holy,single,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Gleaming Strike of the Ember Dawn,Golpe Reluzente da Aurora de Brasa
 419,Censer Flare,damage,fire,around,7,RINGS,RINGS.rings=2;RINGS.pct=0.25,Censer Flare of the Ember Dawn,Chama do Incensário da Aurora de Brasa
 420,Hallowed Spear,damage,holy,line,9,LINE+MARK,LINE.len=7;LINE.pct=0.13;MARK.secs=8;MARK.pct=0.5,Hallowed Spear of the Ember Dawn,Lança Consagrada da Aurora de Brasa
