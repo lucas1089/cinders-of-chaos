@@ -871,6 +871,9 @@ SPELL_ICONS = {
     'ironbound_oath': 'vok brak ael ruun', 'unblinking_gaze': 'vyr oth sag ael', 'veil_of_whispers': 'tor zhul vael nyx',
     'shroud_of_knives': 'fen nyx kaen umh', 'dirge_of_the_legion': 'tor oss vael kyng', 'lotus_stance': 'saen qhal mil dhun',
     'mantle_of_dawn': 'tor sol aur emb',
+    # Mystic line (O982): the new auras and buffs (server new_spells_mystic_config.lua, registry keys ns_<spell key>)
+    'ns_arcane_resonance': 'vael aeth kin', 'ns_arcane_surge': 'vyr aeth', 'ns_elemental_attunement': 'vael kin pyr hyr',
+    'ns_lucid_haven': 'vael spek ael', 'ns_muses_grace': 'vyr kin nir', 'ns_overflow': 'vyr gal aeth',
 }
 
 DEBUFFS = {'poison', 'burning', 'energy', 'bleeding', 'drowning', 'freezing', 'dazzled', 'cursed', 'paralyze', 'drunk',

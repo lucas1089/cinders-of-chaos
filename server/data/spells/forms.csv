@@ -728,3 +728,90 @@ id,spell,tier,pick,role,element,kind,over,name_en,name_pt
 253,Lay on Hands,I,2,heal,,WARD,,Ward,Resguardo
 253,Lay on Hands,II,1,heal,,LINK,,Link,Elo
 253,Lay on Hands,II,2,heal,,SANCTUARY,,Sanctuary,Santuário
+310,Ember Darts,I,1,damage,fire,SPLIT,,Splintering,Fragmentado
+310,Ember Darts,I,2,damage,fire,REND,,Rending,Dilacerante
+310,Ember Darts,I,3,damage,fire,SHIFT:ice,,Ice Shift,Mudança de Gelo
+310,Ember Darts,II,1,damage,fire,SEEK,,Seeking,Busca
+310,Ember Darts,II,2,damage,fire,CASCADE,,Cascade,Cascata
+311,Frost Lattice,I,1,damage,ice,GROUND,,Scorched Ground,Chão Marcado
+311,Frost Lattice,I,2,damage,ice,DELAY,,Delayed Burst,Explosão Retardada
+311,Frost Lattice,I,3,damage,ice,SHIFT:fire,,Fire Shift,Mudança de Fogo
+311,Frost Lattice,II,1,damage,ice,CASCADE,,Cascade,Cascata
+311,Frost Lattice,II,2,damage,ice,TWIN,,Twin Cast,Conjuração Gêmea
+312,Static Orb,I,1,damage,energy,PIERCE,,Piercing,Perfurante
+312,Static Orb,I,2,damage,energy,SPLIT,,Splintering,Fragmentado
+312,Static Orb,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+312,Static Orb,II,1,damage,energy,TWIN,,Twin Cast,Conjuração Gêmea
+312,Static Orb,II,2,damage,energy,SIPHON,,Siphon,Sifão
+313,Weave Rupture,I,1,damage,fire,ECHO,,Echo,Eco
+313,Weave Rupture,I,2,damage,fire,PULL,,Gravity Pull,Atração Gravitacional
+313,Weave Rupture,I,3,damage,fire,SHIFT:ice,,Ice Shift,Mudança de Gelo
+313,Weave Rupture,II,1,damage,fire,OVERCHARGE,,Overcharge,Sobrecarga
+313,Weave Rupture,II,2,damage,fire,CASCADE,,Cascade,Cascata
+314,Four Winds of the Weave,I,1,damage,energy,GROUND,,Scorched Ground,Chão Marcado
+314,Four Winds of the Weave,I,2,damage,energy,DELAY,,Delayed Burst,Explosão Retardada
+314,Four Winds of the Weave,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+314,Four Winds of the Weave,II,1,damage,energy,OVERCHARGE,,Overcharge,Sobrecarga
+314,Four Winds of the Weave,II,2,damage,energy,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+318,Weave Mend,I,1,heal,,WARD,,Ward,Resguardo
+318,Weave Mend,I,2,heal,,BLOOM,,Bloom,Florescer
+318,Weave Mend,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+318,Weave Mend,II,2,heal,,CLEANSE,,Cleanse,Purificação
+319,Magma Spout,I,1,damage,fire,PULL,,Gravity Pull,Atração Gravitacional
+319,Magma Spout,I,2,damage,fire,ECHO,,Echo,Eco
+319,Magma Spout,I,3,damage,fire,SHIFT:ice,,Ice Shift,Mudança de Gelo
+319,Magma Spout,II,1,damage,fire,SPREAD,,Spreading,Contágio
+319,Magma Spout,II,2,damage,fire,AFTERMATH,,Aftermath,Rescaldo
+320,Hailstorm Spiral,I,1,damage,ice,ECHO,,Echo,Eco
+320,Hailstorm Spiral,I,2,damage,ice,PULL,,Gravity Pull,Atração Gravitacional
+320,Hailstorm Spiral,I,3,damage,ice,SHIFT:fire,,Fire Shift,Mudança de Fogo
+320,Hailstorm Spiral,II,1,damage,ice,SPREAD,,Spreading,Contágio
+320,Hailstorm Spiral,II,2,damage,ice,OVERCHARGE,,Overcharge,Sobrecarga
+321,Thunder Cage,I,1,damage,energy,GROUND,,Scorched Ground,Chão Marcado
+321,Thunder Cage,I,2,damage,energy,PULL,,Gravity Pull,Atração Gravitacional
+321,Thunder Cage,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+321,Thunder Cage,II,1,damage,energy,CASCADE,,Cascade,Cascata
+321,Thunder Cage,II,2,damage,energy,AFTERMATH,,Aftermath,Rescaldo
+322,Elemental Convergence,I,1,damage,fire,GROUND,,Scorched Ground,Chão Marcado
+322,Elemental Convergence,I,2,damage,fire,PULL,,Gravity Pull,Atração Gravitacional
+322,Elemental Convergence,I,3,damage,fire,SHIFT:ice,,Ice Shift,Mudança de Gelo
+322,Elemental Convergence,II,1,damage,fire,CASCADE,,Cascade,Cascata
+322,Elemental Convergence,II,2,damage,fire,AFTERMATH,,Aftermath,Rescaldo
+323,Cataclysm Rain,I,1,damage,fire,GROUND,,Scorched Ground,Chão Marcado
+323,Cataclysm Rain,I,2,damage,fire,DELAY,,Delayed Burst,Explosão Retardada
+323,Cataclysm Rain,I,3,damage,fire,SHIFT:ice,,Ice Shift,Mudança de Gelo
+323,Cataclysm Rain,II,1,damage,fire,OVERCHARGE,,Overcharge,Sobrecarga
+323,Cataclysm Rain,II,2,damage,fire,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+327,Cinder Cocoon,I,1,heal,,BLOOM,,Bloom,Florescer
+327,Cinder Cocoon,I,2,heal,,WARD,,Ward,Resguardo
+327,Cinder Cocoon,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+327,Cinder Cocoon,II,2,heal,,CLEANSE,,Cleanse,Purificação
+328,Mirror Needle,I,1,damage,energy,CHAIN,,Chaining,Corrente
+328,Mirror Needle,I,2,damage,energy,REND,,Rending,Dilacerante
+328,Mirror Needle,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+328,Mirror Needle,II,1,damage,energy,OVERCHARGE,,Overcharge,Sobrecarga
+328,Mirror Needle,II,2,damage,energy,SEEK,,Seeking,Busca
+329,Phantasm Swirl,I,1,damage,energy,GROUND,,Scorched Ground,Chão Marcado
+329,Phantasm Swirl,I,2,damage,energy,PULL,,Gravity Pull,Atração Gravitacional
+329,Phantasm Swirl,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+329,Phantasm Swirl,II,1,damage,energy,CASCADE,,Cascade,Cascata
+329,Phantasm Swirl,II,2,damage,energy,AFTERMATH,,Aftermath,Rescaldo
+330,False Floor,I,1,damage,death,PULL,,Gravity Pull,Atração Gravitacional
+330,False Floor,I,2,damage,death,ECHO,,Echo,Eco
+330,False Floor,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+330,False Floor,II,1,damage,death,SPREAD,,Spreading,Contágio
+330,False Floor,II,2,damage,death,AFTERMATH,,Aftermath,Rescaldo
+331,Kaleidoscope Ray,I,1,damage,energy,PIERCE,,Piercing,Perfurante
+331,Kaleidoscope Ray,I,2,damage,energy,SPLIT,,Splintering,Fragmentado
+331,Kaleidoscope Ray,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+331,Kaleidoscope Ray,II,1,damage,energy,TWIN,,Twin Cast,Conjuração Gêmea
+331,Kaleidoscope Ray,II,2,damage,energy,SIPHON,,Siphon,Sifão
+332,Hall of Endless Reflections,I,1,damage,energy,GROUND,,Scorched Ground,Chão Marcado
+332,Hall of Endless Reflections,I,2,damage,energy,DELAY,,Delayed Burst,Explosão Retardada
+332,Hall of Endless Reflections,I,3,damage,energy,SHIFT:ice,,Ice Shift,Mudança de Gelo
+332,Hall of Endless Reflections,II,1,damage,energy,OVERCHARGE,,Overcharge,Sobrecarga
+332,Hall of Endless Reflections,II,2,damage,energy,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+336,Prismatic Renewal,I,1,heal,,RIPPLE,,Ripple,Ondulação
+336,Prismatic Renewal,I,2,heal,,PULSE,,Pulse,Pulso
+336,Prismatic Renewal,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+336,Prismatic Renewal,II,2,heal,,LINK,,Link,Elo

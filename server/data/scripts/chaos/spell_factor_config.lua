@@ -156,6 +156,17 @@ ChaosSpellFactorConfig = {
 		[242] = {[12] = 1.35},  -- Shuriken Barrage
 		[244] = {[13] = {{500, 1.86}, {1000, 1.97}}},  -- Iaijutsu
 		[250] = {[23] = {{500, 1.19}, {1000, 1.21}}, [24] = {{500, 1.16}, {1000, 1.30}}, [25] = {{500, 1.19}, {1000, 1.21}}},  -- Crusader's Sweep
+		-- Mystic line (O982): the new attacks of the Mystic, Elementalist and Illusionist lifted to 0.72 of the class's best
+		-- (damage per second on 1 or 5 targets, rotation_sim.py --spells), each on its own vocation; none above 1
+		[311] = {[1] = {{100, 1.80}, {500, 1.76}, {1000, 1.84}}, [5] = {{100, 1.47}, {500, 2.85}, {1000, 2.69}}, [10] = {{100, 1.80}, {500, 2.24}, {1000, 2.22}}},  -- Frost Lattice
+		[312] = {[1] = {{100, 1.62}, {500, 1.69}, {1000, 1.84}}, [5] = {{100, 1.33}, {500, 2.73}, {1000, 2.70}}, [10] = {{100, 1.62}, {500, 2.14}, {1000, 2.22}}},  -- Static Orb
+		[313] = {[5] = {{500, 1.51}, {1000, 1.55}}, [10] = {{500, 1.00}, {1000, 1.02}}},  -- Weave Rupture
+		[319] = {[5] = {{500, 1.87}, {1000, 1.77}}},  -- Magma Spout
+		[320] = {[5] = {{500, 2.59}, {1000, 2.45}}},  -- Hailstorm Spiral
+		[321] = {[5] = {{500, 3.22}, {1000, 3.09}}},  -- Thunder Cage
+		[322] = {[5] = {{500, 3.33}, {1000, 3.28}}},  -- Elemental Convergence
+		[330] = {[10] = {{500, 1.07}, {1000, 1.11}}},  -- False Floor
+		[331] = {[10] = {{500, 1.09}, {1000, 1.16}}},  -- Kaleidoscope Ray
 	},
 	-- O430 (2026-11-06, owner: "balance the classes that are far from the median DPS"): the extra target factor. A spell
 	-- cast that hits several targets deals its hit on the first target as the factor above says and its hits on every other

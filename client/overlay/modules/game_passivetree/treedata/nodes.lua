@@ -13383,7 +13383,7 @@ function getTreeNodes()
 			orbit = 0, orbitDist = 0, orbitIndex = 0, group = 113, isDivine = true, isKeystone = true,
 			name = "Echoing Rite", icon = "ksArcaneEcho",
 			customStats = {rtEchoRite = 1},
-			stats = {"One heavy attack spell of your class strikes again", "1 s after each hit, for 15% to 100% of that hit by", "class (an echo never echoes). Its cooldown is 40% longer."},
+			stats = {"One heavy attack spell of your class strikes again", "1 s after each hit, for 15% to 99% of that hit by", "class (an echo never echoes). Its cooldown is 40% longer."},
 			classes = {"warrior", "juggernaut", "berserker", "ranger", "deadeye", "beastmaster", "mystic", "elementalist", "illusionist",
 				"thief", "ninja", "samurai", "necromancer", "lich", "bonelord", "monk", "shadowfist", "ironsage", "templar", "inquisitor",
 				"sentinel"},

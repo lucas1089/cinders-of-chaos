@@ -12,3 +12,6 @@ spell_id,spell,effect_id,effect,reason
 228,Shattered Psyche,771,psyche_fracture,a psychic blow drawn as an arcane prism
 231,Tear in the Weave,546,px195_arcane,a tear in the weave drawn as arcane light
 231,Tear in the Weave,775,weave_crush,a tear in the weave drawn as arcane light
+314,Four Winds of the Weave,806,blast_fire6,the Mystic line's ultimate: four waves of fire ice energy and earth one after the other
+314,Four Winds of the Weave,800,blast_ice,the Mystic line's ultimate: four waves of fire ice energy and earth one after the other
+314,Four Winds of the Weave,811,blast_poison,the Mystic line's ultimate: four waves of fire ice energy and earth one after the other

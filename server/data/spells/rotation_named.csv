@@ -91,48 +91,50 @@ Beastmaster,1000,default,,holy,Blessed Earth;Pack Howl;Sanctum Burst;Rending Pou
 Beastmaster,1000,single,,physical,Blessed Earth;Pack Howl;Rending Pounce;Sunspear;Pack Frenzy,778.3,2244.2
 Beastmaster,1000,alt,element,physical,Blessed Earth;Pack Howl;Sanctum Burst;Rending Pounce;Pack Frenzy,659.4,2495.9
 Mystic,100,before,,,Blightswarm;Arcane Ripple;Bewitching Hex;Kindling Spark,352.7,829.5
-Mystic,100,best,,,Briar Prison;Blightswarm;Witchfire Bolt;Bewitching Hex;Kindling Spark,368.5,766.4
-Mystic,100,default,,earth,Briar Prison;Blightswarm;Witchfire Bolt;Bewitching Hex;Kindling Spark,368.5,766.4
-Mystic,100,alt,element,energy,Arcane Ripple;Witchfire Bolt;Bewitching Hex;Kindling Spark,372.9,684.8
-Mystic,100,alt2,element,death,Blightswarm;Rime Bloom;Bewitching Hex;Kindling Spark,317.4,760.8
+Mystic,100,best,,,Static Orb;Briar Prison;Frost Lattice;Blightswarm;Bewitching Hex,323.3,1001.2
+Mystic,100,default,,earth,Static Orb;Briar Prison;Frost Lattice;Blightswarm;Bewitching Hex,323.3,1001.2
+Mystic,100,single,,death,Static Orb;Frost Lattice;Umbral Stride;Witchfire Bolt;Bewitching Hex,399.3,758.8
+Mystic,100,alt,element,death,Static Orb;Briar Prison;Frost Lattice;Witchfire Bolt;Bewitching Hex,377.3,905.7
 Mystic,500,before,,,Falling Pyre;Briar Prison;Blightswarm;Crimson Covenant;Shattered Psyche,799.0,2316.8
-Mystic,500,best,,,Falling Pyre;Briar Prison;Blightswarm;Crimson Covenant;Shattered Psyche,781.3,2299.6
-Mystic,500,default,,energy,Prismatic Rupture;Falling Pyre;Briar Prison;Arcane Ripple;Crimson Covenant,699.5,2806.2
-Mystic,500,single,,death,Falling Pyre;Crimson Covenant;Umbral Stride;Shattered Psyche;Bewitching Hex,855.3,1660.1
-Mystic,500,alt,element,fire,Prismatic Rupture;Falling Pyre;Briar Prison;Rime Bloom;Crimson Covenant,666.5,2770.5
+Mystic,500,best,,,Falling Pyre;Static Orb;Briar Prison;Frost Lattice;Blightswarm,625.1,2879.9
+Mystic,500,default,,fire,Prismatic Rupture;Weave Rupture;Falling Pyre;Arcane Ripple;Rime Bloom,610.5,2936.8
+Mystic,500,single,,death,Falling Pyre;Static Orb;Frost Lattice;Crimson Covenant;Shattered Psyche,848.4,2389.6
+Mystic,500,alt,element,death,Falling Pyre;Static Orb;Briar Prison;Crimson Covenant;Shattered Psyche,842.7,2468.8
 Mystic,1000,before,,,Falling Pyre;Briar Prison;Blightswarm;Arcane Ripple;Crimson Covenant,884.9,3111.2
-Mystic,1000,best,,,Falling Pyre;Briar Prison;Blightswarm;Arcane Ripple;Crimson Covenant,884.9,3111.2
-Mystic,1000,default,,energy,Prismatic Rupture;Falling Pyre;Briar Prison;Arcane Ripple;Crimson Covenant,880.9,3431.7
-Mystic,1000,single,,death,Falling Pyre;Crimson Covenant;Umbral Stride;Shattered Psyche;Witchfire Bolt,1091.3,2094.0
-Mystic,1000,alt,element,death,Falling Pyre;Briar Prison;Blightswarm;Crimson Covenant;Shattered Psyche,1022.8,2930.3
+Mystic,1000,best,,,Falling Pyre;Static Orb;Briar Prison;Frost Lattice;Blightswarm,824.8,3776.0
+Mystic,1000,default,,fire,Falling Pyre;Static Orb;Briar Prison;Frost Lattice;Blightswarm,824.8,3776.0
+Mystic,1000,single,,fire,Falling Pyre;Static Orb;Crimson Covenant;Shattered Psyche;Witchfire Bolt,1126.3,2715.6
+Mystic,1000,alt,element,death,Falling Pyre;Static Orb;Briar Prison;Crimson Covenant;Shattered Psyche,1120.8,3224.4
 Elementalist,100,before,,,Tempest Fan;Forked Storm;Rime Bloom;Pyre Torrent;Witchfire Bolt,114.0,516.2
-Elementalist,100,best,,,Tempest Fan;Forked Storm;Rime Bloom;Witchfire Bolt;Kindling Spark,137.2,466.6
-Elementalist,100,default,,fire,Tempest Fan;Forked Storm;Rime Bloom;Witchfire Bolt;Kindling Spark,137.2,466.6
-Elementalist,100,pack,,fire,Tempest Fan;Forked Storm;Rime Bloom;Pyre Torrent;Kindling Spark,113.6,510.9
-Elementalist,100,alt,element,ice,Forked Storm;Rime Bloom;Witchfire Bolt;Kindling Spark,131.7,423.8
+Elementalist,100,best,,,Static Orb;Tempest Fan;Frost Lattice;Forked Storm;Witchfire Bolt,164.3,535.4
+Elementalist,100,default,,energy,Static Orb;Tempest Fan;Frost Lattice;Forked Storm;Witchfire Bolt,164.3,535.4
+Elementalist,100,pack,,energy,Static Orb;Tempest Fan;Frost Lattice;Forked Storm;Rime Bloom,143.5,594.0
+Elementalist,100,alt,element,fire,Static Orb;Tempest Fan;Frost Lattice;Rime Bloom;Witchfire Bolt,159.2,534.7
 Elementalist,500,before,,,Glacial Doom;Doomtide;Frozen Crypt;Falling Pyre;Crimson Covenant,736.1,3273.6
-Elementalist,500,best,,,Glacial Doom;Doomtide;Frozen Crypt;Falling Pyre;Crimson Covenant,751.3,3210.7
-Elementalist,500,default,,ice,Glacial Doom;Doomtide;Prismatic Rupture;Frozen Crypt;Falling Pyre,720.4,3602.1
-Elementalist,500,alt,element,fire,Glacial Doom;Doomtide;Prismatic Rupture;Falling Pyre;Tempest Fan,677.2,3295.5
-Elementalist,500,alt2,anchor,ice,Glacial Doom;Doomtide;Frozen Crypt;Tempest Fan;Crimson Covenant,741.3,3070.3
+Elementalist,500,best,,,Glacial Doom;Doomtide;Frozen Crypt;Weave Rupture;Elemental Convergence,766.9,3708.5
+Elementalist,500,default,,fire,Glacial Doom;Doomtide;Frozen Crypt;Weave Rupture;Elemental Convergence,766.9,3708.5
+Elementalist,500,alt,element,ice,Glacial Doom;Doomtide;Prismatic Rupture;Frozen Crypt;Weave Rupture,746.4,3731.9
+Elementalist,500,alt2,element,energy,Glacial Doom;Doomtide;Prismatic Rupture;Static Orb;Thunder Cage,692.6,3256.8
 Elementalist,1000,before,,,Glacial Doom;Doomtide;Frozen Crypt;Falling Pyre;Crimson Covenant,976.2,4295.9
-Elementalist,1000,best,,,Glacial Doom;Doomtide;Frozen Crypt;Pyre Torrent;Rime Bloom,910.6,4553.2
-Elementalist,1000,default,,ice,Glacial Doom;Doomtide;Prismatic Rupture;Frozen Crypt;Falling Pyre,1025.5,5127.7
-Elementalist,1000,single,,ice,Glacial Doom;Doomtide;Prismatic Rupture;Frozen Crypt;Crimson Covenant,1089.3,4625.7
-Elementalist,1000,alt,element,fire,Glacial Doom;Doomtide;Prismatic Rupture;Falling Pyre;Crimson Covenant,1027.5,4316.6
+Elementalist,1000,best,,,Glacial Doom;Doomtide;Frozen Crypt;Weave Rupture;Elemental Convergence,1089.1,5268.4
+Elementalist,1000,default,,fire,Glacial Doom;Doomtide;Frozen Crypt;Weave Rupture;Elemental Convergence,1089.1,5268.4
+Elementalist,1000,alt,element,ice,Glacial Doom;Doomtide;Prismatic Rupture;Frozen Crypt;Weave Rupture,1060.3,5301.3
+Elementalist,1000,alt2,element,energy,Glacial Doom;Static Orb;Thunder Cage;Tempest Fan;Crimson Covenant,1097.6,4097.0
 Illusionist,100,before,,,Arcane Ripple;Bewitching Hex;Kindling Spark,191.2,419.9
-Illusionist,100,best,,,Arcane Ripple;Bewitching Hex;Kindling Spark,191.2,419.9
-Illusionist,100,default,,energy,Arcane Ripple;Bewitching Hex;Kindling Spark,191.2,419.9
+Illusionist,100,best,,,Static Orb;Frost Lattice;Arcane Ripple;Bewitching Hex;Ember Darts,239.8,686.4
+Illusionist,100,default,,energy,Static Orb;Frost Lattice;Arcane Ripple;Bewitching Hex;Ember Darts,239.8,686.4
+Illusionist,100,alt,anchor,energy,Frost Lattice;Arcane Ripple;Bewitching Hex;Kindling Spark,238.0,611.0
+Illusionist,100,alt2,anchor,energy,Frost Lattice;Arcane Ripple;Bewitching Hex,238.0,611.0
 Illusionist,500,before,,,Tear in the Weave;Nightburst;Primordial Squall;Dreamrot;Bewitching Hex,671.0,2234.5
-Illusionist,500,best,,,Tear in the Weave;Nightburst;Primordial Squall;Dreamrot;Bewitching Hex,670.7,2233.5
-Illusionist,500,default,,death,Tear in the Weave;Nightburst;Primordial Squall;Dreamrot;Bewitching Hex,670.7,2233.5
-Illusionist,500,alt,element,energy,Tear in the Weave;Prismatic Rupture;Nightburst;Arcane Ripple;Phantom Needles,540.1,2212.2
-Illusionist,500,alt2,element,earth,Mirror Shards;Primordial Squall;Arcane Ripple;Dreamrot;Phantom Needles,618.2,1722.0
+Illusionist,500,best,,,Tear in the Weave;Nightburst;Primordial Squall;Phantasm Swirl;Dreamrot,679.9,2715.4
+Illusionist,500,default,,death,Tear in the Weave;Nightburst;Primordial Squall;Phantasm Swirl;Dreamrot,679.9,2715.4
+Illusionist,500,alt,element,energy,Prismatic Rupture;Primordial Squall;Phantasm Swirl;Frost Lattice;Dreamrot,642.8,2413.4
+Illusionist,500,alt2,element,ice,Mirror Shards;Nightburst;Primordial Squall;Phantasm Swirl;Frost Lattice,580.1,2567.7
 Illusionist,1000,before,,,Tear in the Weave;Nightburst;Primordial Squall;Dreamrot;Bewitching Hex,864.3,2934.9
-Illusionist,1000,best,,,Tear in the Weave;Nightburst;Primordial Squall;Dreamrot;Bewitching Hex,867.1,2920.9
-Illusionist,1000,default,,death,Tear in the Weave;Nightburst;Primordial Squall;Dreamrot;Bewitching Hex,867.1,2920.9
-Illusionist,1000,pack,,death,Tear in the Weave;Nightburst;Primordial Squall;Arcane Ripple;Dreamrot,794.2,3163.2
-Illusionist,1000,alt,element,energy,Tear in the Weave;Prismatic Rupture;Primordial Squall;Arcane Ripple;Crimson Covenant,722.9,2879.9
+Illusionist,1000,best,,,Tear in the Weave;Nightburst;Primordial Squall;Phantasm Swirl;Dreamrot,897.9,3552.8
+Illusionist,1000,default,,death,Tear in the Weave;Nightburst;Primordial Squall;Phantasm Swirl;Dreamrot,897.9,3552.8
+Illusionist,1000,alt,element,energy,Prismatic Rupture;Primordial Squall;Phantasm Swirl;Frost Lattice;Dreamrot,857.1,3189.7
+Illusionist,1000,alt2,element,ice,Mirror Shards;Nightburst;Primordial Squall;Phantasm Swirl;Frost Lattice,771.2,3399.2
 Thief,100,before,,,Fan of Knives;Blade Flurry;Gutting Slash;Shuriken Toss,190.5,421.6
 Thief,100,best,,,Fan of Knives;Blade Flurry;Gutting Slash;Shuriken Toss,197.6,393.9
 Thief,100,default,,physical,Fan of Knives;Blade Flurry;Gutting Slash;Shuriken Toss,197.6,393.9

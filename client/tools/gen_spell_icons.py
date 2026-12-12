@@ -474,7 +474,17 @@ ICONS = [  # (spell name, theme, glyph)
     # the Beastmaster's wolf spells (O332, cells 370-371; they took the free spell ids 35 and 39)
     ('Pack Howl', 'frost', 'howl'), ('Rending Pounce', 'blood', 'pounce'),
     # Raise Bone Archer back (O350, cell 372; spell id 40): the flat bone arrows of its old cell 299, which Splinter Volley kept
-    ('Raise Bone Archer', 'bone', 'arrows')]
+    ('Raise Bone Archer', 'bone', 'arrows'),
+    # Mystic line (O982, cells 373-399): the 27 new spells of the Mystic, Elementalist and Illusionist, spell ids 310-336
+    ('Ember Darts', 'ember', 'missile'), ('Frost Lattice', 'frost', 'cross'), ('Static Orb', 'arcane', 'nodes'),
+    ('Weave Rupture', 'arcane', 'rift'), ('Four Winds of the Weave', 'arcane', 'swirl'), ('Arcane Resonance', 'arcane', 'ring'),
+    ('Arcane Surge', 'arcane', 'arrowup'), ('Elemental Unravel', 'shadow', 'chain'), ('Weave Mend', 'water', 'drop'),
+    ('Magma Spout', 'fire', 'mountain'), ('Hailstorm Spiral', 'frost', 'dots'), ('Thunder Cage', 'light', 'bolt'),
+    ('Elemental Convergence', 'fire', 'twin'), ('Cataclysm Rain', 'fire', 'meteor'), ('Elemental Attunement', 'nature', 'nodes'),
+    ('Overflow', 'water', 'wave'), ('Brittle Frost', 'frost', 'crystal'), ('Cinder Cocoon', 'ember', 'shield'),
+    ('Mirror Needle', 'arcane', 'missile'), ('Phantasm Swirl', 'shadow', 'ghost'), ('False Floor', 'shadow', 'rift'),
+    ('Kaleidoscope Ray', 'arcane', 'ricochet'), ('Hall of Endless Reflections', 'arcane', 'eye'), ('Lucid Haven', 'holy', 'ring'),
+    ("Muse's Grace", 'light', 'arrowup'), ('Mind Fog', 'shadow', 'smoke'), ('Prismatic Renewal', 'holy', 'burst')]
 
 def render(theme, glyph):
     c = COL[theme]

@@ -72,6 +72,15 @@ VERBATIM = {
     96: ('REFLECT+SHIELD', 'REFLECT.pct=0.5;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1'),
 }
 
+# O982 (docs/NOVAS_MAGIAS.md 8): the signature each new spell's table names (a design pair of two output parts, RINGS+ECHO or
+# LINE+ECHO, keeps its first: one output part a row); the numbers are solved like the rotation's
+DESIGN = {
+    # Mystic line (O982)
+    310: 'ECHO+LEECH', 311: 'RINGS', 312: 'LINE', 313: 'RINGS+MARK', 314: 'RINGS+CDCUT', 319: 'PULSE+SHIELD',
+    320: 'PULSE+MARK', 321: 'RINGS', 322: 'RINGS', 323: 'RINGS+CDCUT', 328: 'ECHO+MARK', 329: 'RINGS', 330: 'PULSE+SHIELD',
+    331: 'LINE', 332: 'RINGS+CDCUT',
+}
+
 
 def lua_bin():
     for name in (os.environ.get('LUAJIT', ''), 'luajit', 'lua5.3'):
@@ -279,6 +288,7 @@ def generate():
             raise SystemExit('gen_awakened: no cooldown for %d %s' % (sid, spell))
         heal = role == 'heal'
         kind = pick_kind(shape, heal, cd, counter)
+        kind = DESIGN.get(sid, kind)
         if sid in VERBATIM:
             kind, over = VERBATIM[sid]
             row = {'id': sid, 'spell': spell, 'role': role, 'element': element, 'shape': shape, 'cooldown': fmt(cd), 'kind': kind,

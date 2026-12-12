@@ -26,5 +26,20 @@ ChaosSpellbookAreas = {
 	["Snare Trap"] = {shape = "circle", radius = 2},          -- the burst within 2 sqm of the trap
 	["Seeker Mine"] = {shape = "circle", radius = 2},         -- the burst within 2 sqm of the mine
 	["Pack Howl"] = {shape = "circle", radius = 2},           -- every monster within 2 sqm of the target (O332, Chaos.classes.companion.spells.howl)
-	["Rending Pounce"] = {shape = "circle", radius = 1}       -- every monster within 1 sqm of the target (O332, spells.pounce)
+	["Rending Pounce"] = {shape = "circle", radius = 1},      -- every monster within 1 sqm of the target (O332, spells.pounce)
+	-- Mystic line (O982): shapes of new_spells_mystic_config.lua as the Spellbook draws them
+	["Ember Darts"] = {shape = "circle", radius = 3},         -- the target, then 2 jumps within 3 sqm
+	["Frost Lattice"] = {shape = "circle", radius = 2},       -- a cross of arm 2 on the target
+	["Static Orb"] = {shape = "wave", depth = 5, halfWidth = 1}, -- 5 tiles toward the target, 3 wide
+	["Weave Rupture"] = {shape = "circle", radius = 2},       -- the blast of radius 2 on the target's tile
+	["Four Winds of the Weave"] = {shape = "around", radius = 4}, -- four waves round you, arm 4
+	["Magma Spout"] = {shape = "circle", radius = 1},         -- the 3 x 3 round the target, 3 pulses
+	["Hailstorm Spiral"] = {shape = "circle", radius = 3},    -- a spiral of hail out to radius 3
+	["Thunder Cage"] = {shape = "circle", radius = 2},        -- the cage of radius 2, 3 pulses
+	["Elemental Convergence"] = {shape = "circle", radius = 2}, -- the burst of radius 2 on the target
+	["Cataclysm Rain"] = {shape = "circle", radius = 4},      -- meteors on the disc of radius 4
+	["Phantasm Swirl"] = {shape = "around", radius = 2},      -- every enemy within 2 sqm of you
+	["False Floor"] = {shape = "circle", radius = 1},         -- the 3 x 3 under the target, 3 pulses
+	["Kaleidoscope Ray"] = {shape = "line", length = 6},      -- a ray of 6 tiles that bends to the target
+	["Hall of Endless Reflections"] = {shape = "circle", radius = 2} -- six images round the target, radius 1 each
 }
