@@ -278,9 +278,12 @@ for _f, _L, _dspeed in BANANA_BAND:
 # health is the file value of tools/boss_length_model.py CAMPAIGN_BOSSES (150 s for the median class alone at that level, 0.85 of the
 # time on the boss); the experience is the file health; the strongest hit (file value) stays inside the hunt hits of the level.
 # Columns: file, level, file health, speed, strongest hit.
-CAMPAIGN_BAND = [('o_carnical_do_poco', 15, 5102, 200, 80), ('grael', 80, 19258, 140, 490), ('velkara', 180, 32371, 95, 630),
-                 ('ithrael', 240, 35992, 80, 740), ('malchior', 300, 39371, 70, 900), ('thraxas', 365, 43770, 62, 1030),
-                 ('caelith', 400, 45868, 60, 1130)]
+# O989: the strongest hit of five of them lowered so the median class's biggest plain hit at the boss's level (after the engine's level
+# bonus, the physical boost and the boss's own multipliers; the pack pace never reaches a boss) is at most 25% of its health
+# (tools/campaign_boss_model.py --check; before: Grael 490, Velkara 630, Malchior 900, Thraxas 1030, Caelith 1130).
+CAMPAIGN_BAND = [('o_carnical_do_poco', 15, 5102, 200, 80), ('grael', 80, 19258, 140, 370), ('velkara', 180, 32371, 95, 520),
+                 ('ithrael', 240, 35992, 80, 740), ('malchior', 300, 39371, 70, 580), ('thraxas', 365, 43770, 62, 800),
+                 ('caelith', 400, 45868, 60, 1040)]
 for _f, _L, _hp, _sp, _hit in CAMPAIGN_BAND:
     TUNING['campaign_bosses/' + _f + '.xml'] = dict(health=_hp, experience=_hp, speed=_sp, level=(_L, _L), hit=_hit)
 

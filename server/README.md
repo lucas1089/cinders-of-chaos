@@ -44357,9 +44357,41 @@ files. The names are the campaign data's, so `world_campaign.py` spawns each in 
 - **H of the spell ranks.** The pace layer skips bosses. `campaign_bosses.lua` multiplies the maximum by H of the boss's level once,
   at its first think, the health share kept (`campaign_bosses_core.lua` K.scaled). boss_mechanics.lua scales by its own factor at the
   same think: the two multiply. The file is in `tools/ci/check_health_paths.py` PATHS.
-- **Hits.** The strongest hit of each file (80 at 15, 490 at 80, 630, 740, 900, 1,030, 1,130 at 400, before the level factor) sits under
+- **Hits.** The strongest hit of each file (80 at 15, 370 at 80, 520, 740, 580, 800, 1,040 at 400 since O989, before the level factor) sits under
   the hunt hits of its level. Telegraphs take a share of the player's health (0.3-0.4, a channel 0.5-0.55), the level bonus taken off.
   Fairness at the zone's level (`fair.refLevel`): the Carniçal's shapes are small, a level 15 character walks slowly.
+- **Hits against the median class (O989).** Live run O981 c: Caelith killed a level 500 Mystic tester in about 20 s, one hit 57% of
+  its health. No model held the act bosses' hits, and the hunt models' damage (`survival_model.monster_dps`) puts the pack pace
+  (`pace_config.lua` damage, 0.6 at level 400) and the tier mean on every monster: `pace.lua` never paces a boss and a boss keeps its
+  stats, so an act boss hit 1.0-1.6 x what those models assume. `tools/campaign_boss_model.py` (numbers `tools/campaign_boss_numbers.lua`,
+  limits and reasons `campaign_boss_balance_config.lua`) measures each boss at its level, one player: the biggest roll of each attack
+  through the engine's level bonus, the physical boost and the boss's own multipliers at their worst in a 360 s fight (soft enrage,
+  every empower add alive, the full debuff stack), against the 21 classes' layers and pool; the biggest marked share; the seconds the
+  median class lives with no heal and its pressure; the solo kill of `boss_length_model.py`. `--hits` / no flag prints the table,
+  `--nocap` without the cap, `--level N` against another player level. Limits: the median class's biggest plain hit at most 25% of
+  its health, with the biggest marked hit at most 85%, it lives 12 s with no heal (the class that dies first 8 s), pressure under 1,
+  the cap leaves 0.95 of the damage on the mean class and 0.75 on the hardest hit one, the kill 120-180 s.
+  Two changes: the strongest file hit of five bosses is lower (`tune_monsters.py` CAMPAIGN_BAND: Grael 490 -> 370, Velkara 630 -> 520,
+  Malchior 900 -> 580, Thraxas 1,030 -> 800, Caelith 1,130 -> 1,040; the other attacks of each file by the same factor), and a hit cap:
+  `campaign_bosses_config.lua` `hitCap` (share 0.40, telegraph 0.60, the pinnacle bosses' O690 rule) is a source `"campaign"` of
+  ChaosHitCap (`campaign_bosses.lua` X.capShare, `campaign_bosses_core.lua` K.capShare: the boss itself, no summon, on a player; its
+  fight's scripted hit by `ChaosBossMech.scriptedHit`). The cut and the events are the rift guardian's (hitcap_core.lua, `H.cutHealth`
+  of O983: the health part at most the share of the health), put last on every character at the login by `hunt_hitcap.lua`.
+  Health, phases (66% / 33%), mechanics and shaders do not change; the kill stays 148-152 s.
+
+  | Boss | Level | Biggest plain hit, median class (hardest hit class) before | after | Marked | Lives, no heal (median / first) before | after | Kill |
+  |---|---|---|---|---|---|---|---|
+  | O Carniçal do Poço | 15 | 24% (Mystic 37%) | 24% (37%) | 30% | 18.2 / 14.0 s | 18.2 / 14.0 s | 150 s |
+  | Grael | 80 | 32% (Elementalist 64%) | 24% (40% capped, 48% raw) | 35% | 10.6 / 7.1 s | 14.8 / 9.8 s | 148 s |
+  | Velkara | 180 | 29% (Illusionist 56%) | 24% (40%, 46%) | 50% | 14.6 / 9.1 s | 17.6 / 11.0 s | 150 s |
+  | Ithrael | 240 | 24% (Elementalist 57%) | 24% (40%, 57%) | 50% | 14.1 / 8.6 s | 14.1 / 8.6 s | 151 s |
+  | Malchior | 300 | 37% (Mystic 94%) | 24% (40%, 60%) | 40% | 16.9 / 9.8 s | 24.2 / 14.7 s | 152 s |
+  | Thraxas | 365 | 31% (Mystic 74%) | 24% (40%, 58%) | 50% | 13.9 / 7.9 s | 17.0 / 10.0 s | 152 s |
+  | Caelith | 400 | 26% (Mystic 62%) | 24% (40%, 57%) | 55% | 13.4 / 8.6 s | 14.3 / 9.3 s | 152 s |
+
+  Shares of the maximum health, spell upgrades on (`--today` passes too). Caelith against a level 500 player (the live tester):
+  before 20% (Elementalist 48%), after 18% (40% capped, 44% raw). The tester copy of an act boss (`testers_boss_config.lua`
+  `actDamageShare` 0.25) is on top of this and is no balance number. Not seen live yet.
 - **Caelith's phases.** A new field of the profiles: `phases = {{at, element, text, hit}, ...}`. G.update emits `phase` at each
   threshold, once and in order (both at once when the health drops past two). A telegraph or timed mechanic with `phases = {n, ...}`
   runs only in those phases. G.elementOf gives the phase's element to the boss's share hits and to the big hit effect.
@@ -44392,7 +44424,8 @@ files. The names are the campaign data's, so `world_campaign.py` spawns each in 
 - **Tests.** `tests/campaign_bosses_test.lua` (config against `campaign_world.json` and the files, a profile each, the solo kill
   120-180 s with the factor, Caelith's phases through G.update, the engine file on a mock); `tests/boss_mechanics_test.lua` runs every
   profile (fairness bot, balance); `tests/i18n_test.lua` (pt-BR of every warning); `tools/boss_length_model_test.py`;
-  `tools/world_gen_test.py` (the small campaign spawns the Carniçal and Caelith, the full example misses no boss).
+  `tools/world_gen_test.py` (the small campaign spawns the Carniçal and Caelith, the full example misses no boss);
+  `tools/campaign_boss_model_test.py` and the hit cap rows of `tests/campaign_bosses_test.lua` (O989).
 
 ## Act boss effect layers (O981) (`data/lib/chaos_campaign_boss_fx.lua`, `campaign_bosses.lua`)
 

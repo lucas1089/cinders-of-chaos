@@ -8,6 +8,7 @@
 -- generated; client game_chaosshaders draws it), and boss_mechanics.lua calls X.onPhase when the fight enters a phase: a phase that
 -- turns the accent (Caelith) swaps the shader. Only from config.lua chaosClientPair 120 on (the bosses' outfits of pair 120).
 -- O981 b: every layer set is noted (X.layers, a console line) for the tester bots' boss_copy_walk.
+-- O989: the act bosses are a source of the hit cap (ChaosHitCap "campaign", campaign_bosses_config.lua hitCap).
 
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
@@ -101,6 +102,29 @@ end
 function X.onPhase(boss, phase)
 	return X.applyLayer(boss, phase)
 end
+
+-- ======================================================================== hit cap (O989)
+-- One hit of an act boss on a player takes at most campaign_bosses_config.lua hitCap.share (its fight's marked attacks: .telegraph) x the
+-- player's pool. The cut, the pool, the mana shield bookkeeping and the events are the rift guardian's (hitcap_core.lua, rift.lua
+-- ChaosRiftHitCapHealth / Mana, RF.capLast, O478); hunt_hitcap.lua puts those events last on every character at the login. This file is a
+-- source of ChaosHitCap, as pinnacle.lua (O690). Live run O981 c: Caelith hit a level 500 Mystic for 57% of its health.
+if not ChaosHitCap then
+	dofile("data/scripts/chaos/hitcap_core.lua")
+end
+function X.capShare(attacker, victim)
+	if not attacker or not victim or not victim.isPlayer or not attacker.isMonster then
+		return nil
+	end
+	local facts = {victimPlayer = victim:isPlayer() == true, attackerMonster = attacker:isMonster() == true}
+	if not facts.victimPlayer or not facts.attackerMonster then
+		return nil
+	end
+	facts.attackerMaster = attacker.getMaster and attacker:getMaster() and true or false
+	facts.name = attacker:getName()
+	facts.scripted = ChaosBossMech and ChaosBossMech.scriptedHit and ChaosBossMech.scriptedHit(attacker) or false
+	return K.capShare(Chaos.campaignBossesConfig, facts)
+end
+ChaosHitCap.setSource("campaign", X.capShare)
 
 local healthEv = CreatureEvent("ChaosCampaignBossHealth")
 function healthEv.onThink(creature, interval)

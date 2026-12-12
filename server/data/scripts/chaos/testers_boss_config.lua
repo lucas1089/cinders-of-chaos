@@ -37,7 +37,7 @@ return {
 	-- tester_checks.py BOSS_ACT_BUDGET (420 s of the copy's 480). At 0.15 (before) the copy fell in about 17 s and a phase lasted one or two looks.
 	actHealthShare = 0.55,
 	-- O981 c: the hits of an act boss copy on its own tester x this (its melee, spells and telegraph shares; nobody else is hit by it, the real
-	-- boss is untouched). The check proves the phases and their layers, not the boss's balance (boss_length_model.py and survival_model.py hold
+	-- boss is untouched). The check proves the phases and their layers, not the boss's balance (boss_length_model.py and campaign_boss_model.py hold
 	-- that): the live run of 2026-12-10 saw a level 500 Mystic (4,120 health) die to Caelith in 20 s, 7 hits of up to 2,357 (57%), with
 	-- the copy at 57% and its third phase never seen by the bot. At 0.25 its biggest hit is about 590 (14% of that health) and a telegraph
 	-- share of 0.4 is 10%, so the bot's heal rule (a spell or a potion a second) keeps it up through all three phases.
