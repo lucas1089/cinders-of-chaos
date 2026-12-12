@@ -50,7 +50,7 @@ Um sistema desligado não mostra janela nem cartão no menu, e os testes de bot 
 | Magias novas, lotes 1 a 7 | `new_spells_<linha>_config.lua` de cada lote e a chave do servidor `chaosWideSpellIds` | **só os lotes que passarem** | Seção 3.2. |
 | Altar das Brasas, mecânica da Temporada 1 | `altar_config.lua` `enabled` | **só se passar** | Seção 3.3. |
 | Mapa da campanha, continente contínuo | mundo instalado, `mapName` | **sim, se estável** | Seção 3.5. |
-| PvP | chave do agente de PvP (O986, em construção) | **só opcional, por escolha do jogador** | Seção 3.6. |
+| PvP | `pvp_optin_config.lua` `enabled` (O986) | **só opcional, por escolha do jogador** | Seção 3.6. |
 | Moedas de teste | `beta_config.lua` `enabled` | ligado | Desligar no lançamento. |
 | Modo beta, limites diários e semanais | `beta_mode_config.lua` `enabled` | **O dono decide** | Recomendado: desligado, para medir o ritmo real. |
 | Bazar de personagens | `bazaar_config.lua` | desligado (O868) | |
@@ -138,7 +138,8 @@ Pelo app: AR > Mapa e conteúdo > Mundo gerado > Voltar ao mapa anterior. Pelo s
 ### 3.6 PvP: só opcional
 
 No beta o PvP é **só por escolha do jogador**. Ninguém ataca quem não ligou o PvP.
-Outro agente constrói isso (O986). Até lá, `prod_config.py` escreve `worldType "pvp"` e proteção até o nível 50.
+O986 está pronto: botão PvP no canto inferior esquerdo, troca em 10 s, nunca durante luta (server/README.md "PvP by choice (O986)").
+Falta o teste com bot ao vivo (`closed_pvp_optin`).
 O beta só abre com o PvP opcional pronto e testado. Os testes de PvP dos bots (O811) rodam só entre bots que ligaram o PvP.
 Se o O986 não passar no seu teste até 08/01, o beta abre com `worldType "no-pvp"` e a arena. Nunca com PvP aberto.
 

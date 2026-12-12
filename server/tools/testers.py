@@ -1028,10 +1028,12 @@ class CheckIO(KeyIO):
                                                   (0xFFFF, 0x40, to_slot), int(to_sprite), to_slot))
             await self.bot.conn.w.drain()
 
-    async def wear(self, index, client_id, slot):
-        """moves the backpack item in slot `index` to the equipment slot `slot` (a person drags a piece onto the paper doll, O653)"""
+    async def wear(self, index, client_id, slot, container=0):
+        """moves the backpack item in slot `index` to the equipment slot `slot` (a person drags a piece onto the paper doll, O653); `container` the
+        id the backpack is open under (O983: helper v70 `bagCid`), 0 when it is container 0"""
         if self.alive():
-            self.bot.conn.send(TC.move_packet((0xFFFF, 0x40, int(index)), int(client_id), int(index), (0xFFFF, int(slot), 0), 1))
+            cid = max(0, min(15, int(container or 0)))
+            self.bot.conn.send(TC.move_packet((0xFFFF, 0x40 + cid, int(index)), int(client_id), int(index), (0xFFFF, int(slot), 0), 1))
             await self.bot.conn.w.drain()
 
     async def say(self, text, kind=1):
@@ -2743,6 +2745,11 @@ class TesterBot(LT.Bot):
             # who:say(cfg.sound)): under steady damage the health rise is hidden, the speech is not. The flasks are never
             # used up (O273), so no count drops to read
             self.settle('potion', 'ok')
+        if self.shield_sent is not None and self.shield and TC.own_speech(plain, self.name, self.shield['words'].encode('latin-1')):
+            # O983: the engine says a spell's words as the caster's speech only when the cast went through: the shield is up
+            self.shield_sent = None
+            self.shield_note('up')
+            self.results.log(self, 'do', 'mana shield: up (the server said %s)' % self.shield['words'])
         if b'\xa0' in plain:   # O663: the mana of the stats packet, for the mana potion and the spells the bot can pay
             stats = TC.parse_stats(plain)
             if stats is not None:
@@ -2801,6 +2808,13 @@ class TesterBot(LT.Bot):
     walk_refused = 0
 
     shield = None   # O983: the mana shield spell of the class (TC.shield_spell), None for a class without one
+    shield_sent = None   # O983: the monotonic time of the last shield cast not yet confirmed by its words
+    last_fail = None
+
+    def shield_note(self, kind):
+        """O983: one more `kind` (cast / up / unheard / flee) in the run's mana shield table (results.d['shield'][bot], the report section)"""
+        t = self.results.d.setdefault('shield', {}).setdefault(self.name, {})
+        t[kind] = t.get(kind, 0) + 1
 
     def shield_on(self):
         """O983: True when the bot keeps a mana shield (its class has Ward of the Mind at its level)"""
@@ -2902,6 +2916,8 @@ class TesterBot(LT.Bot):
             self.results.count('lua_errors', text[:200], self)
         elif kind == 'failure':
             now = time.monotonic()
+            if self.shield_sent is not None:
+                self.last_fail = detail   # O983: the refusal that came while a shield cast waits for its words
             if detail == 'not possible' and now < self.walk_until:
                 detail = WALKED_INTO  # a blind step into a wall, a counter or a creature: the engine says so
                 self.walk_refused += 1   # O800: a path walk stops and asks again
@@ -3329,11 +3345,15 @@ class TesterBot(LT.Bot):
             self.mark_act('mana potion')
             self.tally_count('potion:mana')
             self.results.log(self, 'do', 'mana potion at %d %% mana' % (100 * self.mana // max(1, self.mana_max)))
-        if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule
-            why = 'low' if self.health <= TC.FLEE_LAST and self.ready.get('heal', 0) > now and self.ready.get('potion', 0) > now else None
+        if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule, and a
+            # shield bot leaves on its mana as in free play (O983: three check deaths of live run 8 with the shield drained)
+            why = TC.stay_flee_due(self.health, self.ready.get('heal', 0) <= now, self.ready.get('potion', 0) <= now,
+                                   self.shield_on(), self.mana, self.mana_max)
         else:
             why = TC.flee_due(self.health, self.health_hist, now) or TC.shield_flee_due(self.shield_on(), self.mana, self.mana_max)
-        if why and not self.in_raid and not self.back_at and self.ready.get('flee', 0) <= now:
+        if why and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
+            # O983: a check holds the bot, so its back_at of an earlier flee is never cleared (the check walks it back): it no longer
+            # blocks the next flee; ready['flee'] still spaces them 30 s apart
             # O800: at FLEE_AT whatever is ready, or under FLEE_SOFT when the health falls faster than it lasts (was: under 20 %
             # with the heal and the potion both on cooldown, one second from death in a pack)
             cmd = self.flee_cmd or 'town'   # O977: a check that holds a Wandering Path retreats to the path's camp, not the temple
@@ -3349,14 +3369,25 @@ class TesterBot(LT.Bot):
             del self.trouble[:-10]
             self.flee_check = (now + TC.FLEE_LOOK, self.health)
             self.results.behaviour('flee', 'tried')
+            if why == 'mana':
+                self.shield_note('flee')
             self.results.log(self, 'do', 'flee at %d %% health (%s)%s' % (self.health, why, '' if cmd == 'town' else ': ' + cmd))
             return
+        if self.shield_sent is not None and now - self.shield_sent > TC.SHIELD_HEARD:
+            # O983: the server did not say the words: the cast was refused (mana, cooldown, a protection zone) or lost; the next is due in SHIELD_EVERY
+            self.shield_sent = None
+            self.shield_note('unheard')
+            self.results.log(self, 'do', 'mana shield: cast not confirmed by the server (%s)' % (self.last_fail or 'no refusal heard'))
+            self.last_fail = None
         if self.shield_on() and TC.shield_due(self.shield, self.ready, now, self.mana):
             # O983: Ward of the Mind up in every fight, as the survival model counts it (the mana takes the hits first)
             sp = self.shield
             self.say(sp['words'])
             self.mark_act('spell ' + sp['words'])
             self.tally_count('cast:shield')
+            self.shield_note('cast')
+            self.shield_sent, self.last_fail = now, None
+            self.results.log(self, 'do', TC.shield_cast_line(sp, self.mana, self.mana_max))   # O983 (live run 8): every cast is in the log
             self.ready['shield'] = now + TC.SHIELD_EVERY
             self.ready[sp['words']] = now + sp['cooldown'] / 1000.0 + TC.CAST_SLOP
             self.ready[sp.get('group') or 'support'] = now + sp['groupcooldown'] / 1000.0 + TC.CAST_SLOP
@@ -10279,6 +10310,9 @@ async def run_bots(a, entries):
         print('report file not written: %s' % e, flush=True)
     print('run over: %d logins, %d deaths, %d kicks kinds; report: testers.py report' % (
         results.d['logins'], results.d['deaths'], len(results.d['kicks'])), flush=True)
+    for name, v in sorted((results.d.get('shield') or {}).items()):   # O983: the mana shield on the console too
+        print('mana shield %s: %d cast(s), %d confirmed, %d not confirmed, %d flee(s) on mana' % (
+            name, v.get('cast', 0), v.get('up', 0), v.get('unheard', 0), v.get('flee', 0)), flush=True)
 
 
 ONLINE_FRESH = 90  # seconds: an older online count in run.json is from a run that is no longer saving (status says 0)
@@ -10509,6 +10543,8 @@ def report_text(a):
             text += '\n'.join(TJ.report_lines(res['journey'], TJ.curve_for(top))) + '\n'
         except (ValueError, TypeError, OSError, AttributeError) as e:
             text += '(journey section not written: %s)\n' % e
+    if res.get('shield'):   # O983: the mana shield casts, the casts the server confirmed, the flees on mana
+        text += '\n'.join(TC.shield_report_lines(res['shield'])) + '\n'
     if res.get('explore'):   # O803: the walks, the decisions, the map coverage and the exploration findings
         text += '\n'.join(TE.report_lines(res['explore'])) + '\n'
     if res.get('timeuse'):   # O819: field / town / talk / rest / idle, the idle spots, the needs put aside, the guards

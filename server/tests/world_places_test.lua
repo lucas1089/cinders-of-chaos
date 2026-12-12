@@ -186,6 +186,18 @@ P.setData(W, "cinders_world")
 booths = ChaosNpcBoothsCore and ChaosNpcBoothsCore.booths(ChaosNpcBoothsCore.cfg())
 check(type(booths) == "table" and next(booths) == nil, "a world: no hub booths of the old map")
 
+-- ---------------------------------------------------------------- O987: a roulette's strip (ChaosPlace.positions)
+local strip0 = {{x = 32539, y = 32198, z = 7}, {x = 32540, y = 32198, z = 7}}
+P.setData(nil, "cinders")
+check(rawequal(P.positions("roulette.18562", "strip", strip0), strip0), "no world: the base strip itself")
+local W2 = {schema = P.SCHEMA, world = "cinders_world", places = {["roulette.18562"] = {lever = {x = 1, y = 2, z = 7},
+	strip = {{x = 5, y = 6, z = 7}, {x = 6, y = 6, z = 7}, {x = 6, y = 7, z = 7}}}}}
+P.setData(W2, "cinders_world")
+local st = P.positions("roulette.18562", "strip", strip0)
+check(#st == 3 and st[1].x == 5 and st[3].y == 7 and st[3].z == 7, "a world: its strip, in order")
+check(rawequal(P.positions("roulette.18563", "strip", strip0), strip0), "a world without the roulette: the base strip")
+check(P.missing()[1] == "roulette.18563", "the roulette the world lacks is named")
+
 P.setData(nil, "cinders")
 print(string.format("world_places_test: %d checks, %d failures", checks, failures))
 os.exit(failures == 0 and 0 or 1)

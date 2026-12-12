@@ -10639,13 +10639,111 @@ class Live662(unittest.TestCase):
 
         io = Pauses(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock(), refuse_wear=True)
         r = run(TX.gear_up(io, 'Tester Aaa', 'Warrior', 800))
-        self.assertIn('not worn after 3 tries (You cannot dress this object there.)', r.detail)
+        self.assertIn('not worn after 3 tries (You cannot dress this object there.;', r.detail)
         self.assertNotIn('protection zone', r.detail)
         self.assertEqual((io.paused[0], io.paused[-1], io.bot.rotation_paused), (True, False, False), 'paused for the drags, then as it was')
         self.assertEqual(TX.wear_answers(Bot(), None), [])
         b = Bot()
         b.hear('Sorry, not possible.')
         self.assertEqual(TX.wear_answers(b, 1), ['Sorry, not possible.'])
+
+    def test_the_drag_names_the_container_the_backpack_is_open_under(self):
+        """O983 (live run 8): three weapons answered "Sorry, not possible." three times each. The bot dragged from container 0 while its
+        backpack was open under another id, and its "open" on a backpack open elsewhere closed it (the engine toggles a container on use).
+        With helper v70 `bagCid` the bot drags from that id and does not open the backpack again"""
+        class Cid(WeaponIO):
+            def __init__(self, cid, **kw):
+                WeaponIO.__init__(self, **kw)
+                self.cid = cid
+                self.containers = []
+
+            def found(self):
+                out = WeaponIO.found(self)
+                out['bagCid'] = self.cid
+                out['bagOpen'] = self.cid == 0
+                return out
+
+            async def open_bag(self, client_id):
+                self.opened.append(client_id)
+                self.cid = -1 if self.cid >= 0 else 0   # the use toggles: an open backpack closes, a closed one opens as container 0
+
+            async def wear(self, index, client_id, slot, container=0):
+                self.containers.append(container)
+                if container != self.cid:
+                    self.worn_slots.append(slot)
+                    return   # the move names another container: "Sorry, not possible."
+                return await WeaponIO.wear(self, index, client_id, slot)
+
+        io = Cid(2, bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
+        r = run(TX.gear_up(io, 'Tester Aaa', 'Warrior', 800))
+        self.assertEqual(io.opened, [], 'a backpack open under container 2 is not used again (that would close it)')
+        self.assertEqual(io.containers[:1], [2])
+        self.assertIn('wore a weapon', r.detail)
+        # open nowhere: the bot opens it once, as container 0, and drags from 0
+        io = Cid(-1, bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
+        r = run(TX.gear_up(io, 'Tester Aaa', 'Warrior', 800))
+        self.assertEqual((len(io.opened), io.containers[:1]), (1, [0]))
+        self.assertIn('wore a weapon', r.detail)
+        # the move packet carries the id: 0x40 + container
+        self.assertEqual(TX.bag_container({'bagCid': 3}), 3)
+        self.assertEqual(TX.bag_container({'bagOpen': True}), 0)
+        self.assertEqual(TX.bag_container({'bagOpen': False}), -1)
+        self.assertIsNone(TX.bag_container({}))
+
+    def test_the_weapon_note_names_what_the_server_held_and_no_creature_names(self):
+        """O983 (live run 8): the note named "Tester Aaa | Trainers | Roulette" and the temple NPCs (names that came into view) as the server's
+        answer. Only a sentence is an answer now, and the note says where the backpack was open and what lay in the slot dragged from"""
+        class Bot:
+            name = 'Tester Aaa'
+            rotation_paused = False
+
+            def __init__(self):
+                self.recent, self.recent_n = [], 0
+
+            def hear(self, line):
+                self.recent.append(line)
+                self.recent_n += 1
+
+        class Names(WeaponIO):
+            def __init__(self, **kw):
+                WeaponIO.__init__(self, **kw)
+                self.bot = Bot()
+
+            def found(self):
+                out = WeaponIO.found(self)
+                out['bagCid'] = 1
+                return out
+
+            async def wear(self, index, client_id, slot, container=0):
+                for line in ('Sorry, not possible.', 'Tester Aaa', 'Mordecai Ashwager', 'Roulette'):
+                    self.bot.hear(line)
+                self.worn_slots.append(slot)
+
+        io = Names(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
+        r = run(TX.gear_up(io, 'Tester Aaa', 'Warrior', 800))
+        self.assertIn('not worn after 3 tries (Sorry, not possible.; backpack open as container 1, slot', r.detail)
+        for word in ('Mordecai', 'Roulette', '| Tester Aaa'):
+            self.assertNotIn(word, r.detail)
+        self.assertEqual(TX.wear_fact({'hands': {'bag': []}}, {'i': 4}, -1), 'backpack not open, slot 4 held no weapon')
+
+    def test_the_slot_is_read_again_before_each_drag(self):
+        """O983: make_room may move the bag's items; the weapon's slot is read again before each drag, not taken from before it"""
+        class Moves(WeaponIO):
+            def __init__(self, **kw):
+                WeaponIO.__init__(self, **kw)
+                self.dragged = []
+
+            async def wear(self, index, client_id, slot, container=0):
+                self.dragged.append(index)
+                return await WeaponIO.wear(self, index, client_id, slot)
+
+        io = Moves(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
+        io.bag_weapons.append({'i': 3, 'id': 77, 'cid': 77, 'wt': 1, 'il': 90, 'sc': 300})
+        g = {'weapon': '', 'worn': 0, 'pieces': [], 'notes': [], 'cls': 'Warrior'}
+        stale = dict(io.bag_weapons[0], i=9)
+        ok = run(TX.wear_weapon(io, g, stale, io.hand))
+        self.assertTrue(ok, g['notes'])
+        self.assertEqual(io.dragged, [3])
 
     def test_a_weapon_that_does_not_move_in_the_first_hand_goes_to_the_other(self):
         io = WeaponIO(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
@@ -15300,6 +15398,157 @@ class WanderingPaths(unittest.TestCase):
         self.assertEqual(f, [], 'the coffer\'s coins are taken out of the rate')
         f, notes = TX.paths_reward_problems({'money': 0}, ok, {'money': 900000}, 60)
         self.assertEqual(f, [], 'under two minutes the rate is reported only')
+
+
+class PvpOptIn(unittest.TestCase):
+    """O986: closed_pvp_optin on a model of the switch (pvp_optin_core.lua: the wait, the fight cancel, the cooldown, the skull refusal)"""
+
+    class Game:
+        def __init__(self, bugs=()):
+            self.bugs = set(bugs)
+            self.t = 0.0
+            self.bots = {n: {'on': False, 'pend': None, 'changed': None, 'fight': 0.0, 'skull': False} for n in ('Tester Aaa', 'Tester Bbb')}
+            self.resets = 0
+
+        def tick(self):
+            for b in self.bots.values():
+                p = b['pend']
+                if not p:
+                    continue
+                if self.t < b['fight'] and 'no-cancel' not in self.bugs:
+                    b['pend'] = None
+                elif self.t >= p[1]:
+                    b['on'], b['changed'], b['pend'] = p[0], self.t, None
+
+        def state(self, n):
+            b = self.bots[n]
+            cd = max(0, int(b['changed'] + 60 - self.t)) if b['changed'] is not None else 0
+            return {'on': b['on'], 'shows': b['on'], 'place': None, 'delay': 10, 'cooldown': 60, 'cd': cd,
+                    'pending': ('on' if b['pend'][0] else 'off') if b['pend'] else None, 'inFight': self.t < b['fight']}
+
+        def ask(self, n, want):
+            b = self.bots[n]
+            if b['pend']:
+                return b['pend'][0] == want and (False, 'pending_on') or (True, 'withdrawn')
+            if want == b['on']:
+                return False, 'already_on' if want else 'already_off'
+            if self.t < b['fight']:
+                return False, 'fight'
+            if not want and b['skull'] and 'skull' not in self.bugs:
+                return False, 'skull'
+            if b['changed'] is not None and self.t < b['changed'] + 60:
+                return False, 'cooldown'
+            b['pend'] = (want, self.t + 10)
+            return True, 'pending_on' if want else 'pending_off'
+
+        def probe(self, a, b):
+            A, B = self.bots[a], self.bots[b]
+            if 'open' in self.bugs:
+                return {'allowed': True, 'back': True}
+            why = None if A['on'] else 'self_off'
+            why = why or (None if B['on'] else 'target_off')
+            back = None if B['on'] else 'self_off'
+            back = back or (None if A['on'] else 'target_off')
+            return {'allowed': why is None, 'why': why, 'back': back is None, 'backWhy': back, 'name': b}
+
+        def helper(self, who, command, off=False, closed=True):
+            if off:
+                return {'err': 'pvp optin off'}
+            words = command.split()[1:]
+            what = words[0] if words else 'state'
+            out = {'closed': closed, 'v': 68}
+            if what == 'probe':
+                out.update(self.probe(who, ' '.join(words[1:])))
+            elif what == 'ask':
+                out['ok'], out['key'] = self.ask(who, words[1] == 'on')
+            elif what == 'fight':
+                self.bots[who]['fight'] = self.t + int(words[1])
+            elif what == 'skull':
+                self.bots[who]['skull'] = True
+            elif what == 'clear':
+                self.bots[who]['skull'], self.bots[who]['fight'] = False, 0.0
+            elif what == 'reset':
+                self.resets += 1
+                self.bots[who].update({'on': False, 'pend': None, 'changed': None})
+            out['state'] = self.state(who)
+            return out
+
+    class IO(FakeIO):
+        def __init__(self, game, off=False, closed=True, partner='Tester Bbb'):
+            super().__init__(partner=partner)
+            self.game, self.off, self.closed = game, off, closed
+
+        async def sleep(self, seconds):
+            steps = int(seconds)
+            for _ in range(steps):
+                self.game.t += 1
+                self.game.tick()
+            self.game.t += seconds - steps
+
+        async def helper(self, command, kind, wait=4.0):
+            return self.game.helper('Tester Aaa', command, self.off, self.closed)
+
+        async def helper_of(self, other, command, kind, wait=4.0):
+            return self.game.helper(other, command, self.off, self.closed)
+
+        async def go_of(self, other, place):
+            return True
+
+        def set_on(self, who, data):
+            ok, _ = self.game.ask(who, bool(data.get('on')))
+            b = self.game.bots[who]
+            d = {'e': 1, 'on': 1 if b['on'] else 0}
+            if b['pend']:
+                d['p'], d['left'] = 1 if b['pend'][0] else 0, int(b['pend'][1] - self.game.t)
+            return {'action': 'state', 'data': d}
+
+        async def request(self, opname, action, data, expect, timeout):
+            self.asked.append((opname, action, data))
+            if opname != 'pvpOptIn':
+                return None
+            if action == 'set':
+                return self.set_on('Tester Aaa', data)
+            return {'action': 'state', 'data': {'e': 1, 'on': 0}}
+
+        async def request_of(self, other, opname, action, data, expect, timeout):
+            return self.set_on(other, data) if action == 'set' else None
+
+    def check(self, bugs=(), **kw):
+        game = self.Game(bugs)
+        io = self.IO(game, **kw)
+        return run(TX.check_closed_pvp_optin(io, 'Tester Aaa', 'Warrior', 500)), io, game
+
+    def test_the_switch_holds(self):
+        r, io, game = self.check()
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        for part in ('both off refused', 'on after the 10 s wait', 'one on refused both ways', 'refused in a fight',
+                     'a fight cancelled the wait', 'both on allowed both ways', 'cooldown held', 'no off with a skull'):
+            self.assertIn(part, r.detail)
+        self.assertIn(('pvpOptIn', 'set', {'on': True}), io.asked, 'the flip is the bot\'s own request on opcode 105')
+        self.assertEqual(game.resets, 4, 'both switches reset before and after')
+        self.assertFalse(any(b['on'] or b['skull'] for b in game.bots.values()), 'nothing left on')
+
+    def test_bugs_fail(self):
+        for bug, word in (('open', 'both off: the guard let through'), ('no-cancel', 'did not cancel'), ('skull', 'off with a white skull')):
+            r, _, game = self.check((bug,))
+            self.assertEqual(r.status, TX.FAIL, bug)
+            self.assertIn(word, r.detail)
+            self.assertFalse(any(b['on'] or b['skull'] for b in game.bots.values()), 'reset after a FAIL too')
+
+    def test_skips(self):
+        self.assertEqual(self.check(off=True)[0].status, TX.SKIP)
+        self.assertIn('enabled = false', self.check(off=True)[0].detail)
+        self.assertIn('closed test mode is off', self.check(closed=False)[0].detail)
+        self.assertIn('no free bot', self.check(partner=None)[0].detail)
+
+    def test_probe_rule(self):
+        self.assertEqual(TX.optin_probe_problem({'allowed': False, 'why': 'self_off', 'backWhy': 'self_off'}, False, 'self_off', 'self_off'), '')
+        self.assertIn('one way only', TX.optin_probe_problem({'allowed': True, 'back': False, 'backWhy': 'self_off'}, True))
+        self.assertIn('not target_off', TX.optin_probe_problem({'allowed': False, 'why': 'self_off'}, False, 'target_off'))
+        self.assertIn('no answer', TX.optin_probe_problem(None, False))
+
+    def test_registered_closed(self):
+        self.assertIn('closed_pvp_optin', TX.CLOSED_KEYS)
 
 
 if __name__ == '__main__':

@@ -10317,5 +10317,26 @@ return {
 		["Every 2 seconds your party within 4 tiles heals 1% max health."] =
 			"A cada 2 segundos, seu grupo a até 4 sqm cura 1% (vida máxima).",
 		["You take 15% less damage."] = "Você recebe 15% menos dano.",
+		-- PvP by choice (O986, pvp_optin_config.lua messages)
+		["PvP is open for every player from level %d."] = "O PvP está aberto para todos os jogadores a partir do nível %d.",
+		["Your PvP is already on."] = "Seu PvP já está ligado.",
+		["Your PvP is already off."] = "Seu PvP já está desligado.",
+		["Your PvP turns on in %d seconds. A fight cancels it."] = "Seu PvP liga em %d segundos. Uma luta cancela.",
+		["Your PvP turns off in %d seconds. A fight cancels it."] = "Seu PvP desliga em %d segundos. Uma luta cancela.",
+		["PvP opens at level %d."] = "O PvP abre no nível %d.",
+		["You cannot change your PvP during a fight."] = "Você não pode mudar seu PvP durante uma luta.",
+		["You cannot turn PvP off while you carry a PvP skull."] = "Você não pode desligar o PvP enquanto tiver uma caveira de PvP.",
+		["Wait %d seconds before you change your PvP again."] = "Espere %d segundos antes de mudar seu PvP de novo.",
+		["Your PvP is ON: players with PvP on can attack you, and you them."] =
+			"Seu PvP está LIGADO: jogadores com PvP ligado podem te atacar, e você a eles.",
+		["Your PvP is OFF: no player can attack you outside the PvP places."] =
+			"Seu PvP está DESLIGADO: nenhum jogador pode te atacar fora dos lugares de PvP.",
+		["The PvP change was cancelled by a fight."] = "A mudança de PvP foi cancelada por uma luta.",
+		["The PvP change was cancelled."] = "A mudança de PvP foi cancelada.",
+		["Your PvP is on. The PvP button turns it off."] = "Seu PvP está ligado. O botão PvP o desliga.",
+		["Your PvP is off. The PvP button turns it on."] = "Seu PvP está desligado. O botão PvP o liga.",
+		["Your PvP is off. Turn it on with the PvP button to attack players."] =
+			"Seu PvP está desligado. Ligue-o no botão PvP para atacar jogadores.",
+		["That player has PvP off."] = "Esse jogador está com o PvP desligado.",
 	},
 }

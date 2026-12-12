@@ -24,6 +24,14 @@ A script whose playItem is not the config's token is left alone. The two crystal
 the exercise ones and still said "Premium Roulette" / "Exercise Roulette" (messages, broadcast, the label ChaosPrizes
 gets): they are named the Crystal Roulette. --check changes nothing and exits 1 when something is still to do. Line
 endings (LF or CRLF) are kept.
+
+O987: on a generated world the base map's tiles of a roulette's strip are not there. The `roulettePositions = { ... }` of
+each script becomes a call that returns the world place roulette.<actionId> `strip` (world_campaign.py lays the lever
+and the strip in the main city; data/lib/chaos_place.lua ChaosPlace.positions) and the base list itself on the old map:
+    roulettePositions = (...).positions("roulette.18562", "strip", { -- Chaos: world strip (patch_roulette.py)
+    Position(32539, 32198, 7),
+    ...
+    })
 """
 import os
 import re
@@ -44,6 +52,12 @@ WRONG_LABEL = re.compile(r'(rouletteReward\([^\n]*, )"(?:premium|exercise)"\)')
 ENTRY = re.compile(r'^[ \t]*\{id = (\d+), name = "([^"]*)", count = \{(\d+), (\d+)\}, chance = (\d+), kind = "(\w+)"\},?'
                    r'[ \t]*$', re.M)
 THRESHOLD = re.compile(r'(rareItemChance_broadcastThreshold[ \t]*=[ \t]*)(\d+)')
+STRIP_MARK = 'Chaos: world strip (patch_roulette.py)'
+STRIP = re.compile(r'^([ \t]*)roulettePositions[ \t]*=[ \t]*\{[ \t]*\n((?:[ \t]*Position\([^)\n]*\),?[ \t]*\n)+)([ \t]*)\}',
+                   re.M)
+PLACE_CALL = ('((ChaosPlace and ChaosPlace.positions) and ChaosPlace or (function() local ok, P = pcall(dofile, '
+              '"data/lib/chaos_place.lua") return ok and type(P) == "table" and P.positions and P or '
+              '{positions = function(_, _, p) return p end} end)()).positions')
 POOL = re.compile(r'^([ \t]*)prizePool = \{[^\n]*\n(.*?)^\1\},?[ \t]*\n', re.M | re.S)
 
 
@@ -144,7 +158,21 @@ def patch(text, entries, threshold, title='boss'):
     if title == 'crystal':
         text, k = rename(text)
         n += k
-    return text, n
+    text, k = strip(text)
+    return text, n + k
+
+
+def strip(text):
+    """O987: the base list of roulettePositions -> the world place of the script's action id, the list as the old
+    map's value; (new text, 1 or 0). A script with no actionId or no plain Position list is left alone"""
+    if STRIP_MARK in text:
+        return text, 0
+    a = ACTION_ID.search(text)
+    m = STRIP.search(text)
+    if not a or not m:
+        return text, 0
+    head = '%sroulettePositions = %s("roulette.%s", "strip", { -- %s\n' % (m.group(1), PLACE_CALL, a.group(1), STRIP_MARK)
+    return text[:m.start()] + head + m.group(2) + m.group(3) + '})' + text[m.end():], 1
 
 
 def files(root):

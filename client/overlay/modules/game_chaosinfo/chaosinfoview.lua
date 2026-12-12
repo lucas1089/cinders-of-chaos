@@ -68,6 +68,11 @@ V.PAGES = {
                     { text = 'My Frames', id = 'plateframe', param = 'list', hint = 'List the frames you own.' },
                     { text = 'Title Frame', id = 'plateframe', param = 'off', need = 'activeFrame',
                       hint = "Go back to your title's own frame.", why = "Your title's own frame is shown already." } } },
+      -- PvP by choice (O986, server pvp_optin.lua, command id pvp): the same switch as the PvP button of game_pvpswitch
+      { label = 'PvP', hint = 'Attack players and be attacked by them only when both have PvP on. The change waits 10 seconds.',
+        buttons = { { text = 'Turn PvP On', id = 'pvp', param = 'on', hint = 'Turn your PvP on after 10 seconds. Not during a fight.' },
+                    { text = 'Turn PvP Off', id = 'pvp', param = 'off', hint = 'Turn your PvP off after 10 seconds. Not during a fight or with a skull.' },
+                    { text = 'PvP State', id = 'pvp', hint = 'Is your PvP on or off?' } } },
     } },
   { id = 'house', title = 'House',
     text = 'Stand in front of a house door to buy it. Selling hands your house to another player.',

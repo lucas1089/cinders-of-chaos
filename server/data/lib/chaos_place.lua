@@ -17,6 +17,9 @@
 --   ChaosPlace.place(name, old)  the world's value merged into a shallow copy of old (a numeric triple {x, y, z} stays a
 --                                triple), or old itself (no world, or the world lacks the name: the name is recorded)
 --   ChaosPlace.get(name)         the world's raw value, or nil
+--   ChaosPlace.positions(name, field, old)  O987: a list of positions a base script holds (a roulette's strip): the
+--                                world place's `field` list ({x, y, z} tables) as Position objects when a world names
+--                                it, else old itself (patch_roulette.py writes the call into the base roulettes)
 --   ChaosPlace.has(name)         a world is installed and names the place
 --   ChaosPlace.installed()       a generated world is the running map (its places file matches mapName)
 --   ChaosPlace.oldMap()          not installed: the base map's positions hold
@@ -158,6 +161,24 @@ function M.place(name, old)
 	end
 	for k, x in pairs(v) do
 		out[k] = deep(x)
+	end
+	return out
+end
+
+function M.positions(name, field, old)
+	M._asked[name] = true
+	local v = M.get(name)
+	local list = type(v) == "table" and (field and v[field] or v) or nil
+	if type(list) ~= "table" or #list == 0 then
+		if world() then
+			M._missing[name] = true
+		end
+		return old
+	end
+	local out = {}
+	for i, p in ipairs(list) do
+		local x, y, z = p.x or p[1], p.y or p[2], p.z or p[3]
+		out[i] = Position and Position(x, y, z) or {x = x, y = y, z = z}
 	end
 	return out
 end

@@ -199,11 +199,15 @@ do
 	Pmock.getPlayer = function(self) return self end
 	Pmock.getCondition = function() return true end -- the icon stands
 	local realCreature = Creature
+	-- PvP by choice (O986): both players turned their PvP on (ChaosSpell.canAttack asks ChaosPvpOptIn.allows)
+	local realOptIn = rawget(_G, "ChaosPvpOptIn")
 	for _, sp in ipairs(SPELLS) do
 		local level = 500
 		local ml = interp(ANCHORS.ml_caster, level)
 		Creature = function(id) if id == 2 then return Pmock end return realCreature(id) end
+		ChaosPvpOptIn = {allows = function() return true end}
 		local res = cast(sp, level, ml)
+		ChaosPvpOptIn = realOptIn
 		Creature = realCreature
 		ok(not res.err, sp.script .. " casts on a player: " .. tostring(res.err))
 		local ticks = {}

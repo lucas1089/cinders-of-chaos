@@ -3475,6 +3475,8 @@ playerMana:register()
 -- A hit the mana shield took arrives in the mana event with the whole hit: it is capped there (the pool counts the mana),
 -- and the mark (attacker, time, mana paid) lets the health event of the same hit hold the rest to the ceiling less what
 -- the mana paid, so the parts together are at most the ceiling. A hit is never scaled again, only cut.
+-- The health part alone is also at most share x maxHealth (O983, hitcap_core.lua H.cutHealth): a shield with its mana drained
+-- does not lift the ceiling on the health.
 local capMark = {}
 RF._capMark = capMark
 
@@ -3540,7 +3542,12 @@ local function capHit(creature, attacker, pd, pt, sd, st, viaMana)
 		end
 	end
 	local healSecondary = st == COMBAT_HEALING
-	local p, s = ChaosHitCapCore.cut(share, pd, healSecondary and 0 or sd, pool, spent)
+	local p, s
+	if viaMana then
+		p, s = ChaosHitCapCore.cut(share, pd, healSecondary and 0 or sd, pool, spent)
+	else   -- O983: the health part never more than share x maxHealth, shield or not
+		p, s = ChaosHitCapCore.cutHealth(share, pd, healSecondary and 0 or sd, creature:getMaxHealth(), pool, spent)
+	end
 	if viaMana then
 		local total = math.abs(p) + math.abs(s)
 		local mana = creature:getMana()

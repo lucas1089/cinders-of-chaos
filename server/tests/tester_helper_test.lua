@@ -970,6 +970,21 @@ do
 	check(line:find('"biggest":' .. math.floor(0.60 * maxH) .. ',', 1, true) and line:find('"biggestRaw":' .. big .. ',', 1, true),
 		"the death line names the landed hit and the hit before the cap: " .. line)
 	check(HELPER_VERSION >= 62, "the helper is version 62 or later (O970: hits after the cap)")
+	-- O983 (v70): with the mana shield up the health part still lands at most share x maxHealth (the real pool counts the mana)
+	dofile("data/scripts/chaos/hitcap_core.lua")
+	ChaosHitCap = {shareOf = function(a) return a == wolf and 0.60 or nil end}
+	local hadCond, hadMana = tester.hasCondition, tester.getMaxMana
+	tester.hasCondition = function() return true end
+	tester.getMaxMana = function() return 10 * maxH end
+	T.hits[tester.id] = nil
+	events.TesterHelperHealth.onHealthChange(tester, wolf, -(2 * maxH), COMBAT_PHYSICALDAMAGE, 0, 0, 0)
+	before = #printed
+	events.TesterHelperDeath.onDeath(tester, nil, wolf, wolf)
+	line = printed[before + 1] or ""
+	check(line:find('"biggest":' .. math.floor(0.60 * maxH) .. ',', 1, true) ~= nil,
+		"a drained mana shield: the landed hit is 60% of the health, not of health + mana: " .. line)
+	tester.hasCondition, tester.getMaxMana = hadCond, hadMana
+	check(HELPER_VERSION >= 70, "the helper is version 70 or later (O983: the health part of the cap, the backpack's container id)")
 	ChaosHitCap, ChaosHitCapCore = oldCap, oldCore
 end
 
@@ -3427,6 +3442,18 @@ do
 	talks["!tester"].onSay(fb, "!tester", "found #8")
 	check(fb.log.msgs[#fb.log.msgs]:find('"bagOpen":true', 1, true) ~= nil, "found: the open backpack says so (O662)")
 	fb.getContainerById = nil
+	-- O983 (v70): the container id the backpack is open under, by the engine's search (another id, or open nowhere)
+	function fb:getContainerId(c) return c == bagOf and 2 or -1 end
+	talks["!tester"].onSay(fb, "!tester", "found #8")
+	local lc = fb.log.msgs[#fb.log.msgs]
+	check(lc:find('"bagCid":2', 1, true) ~= nil and lc:find('"bagOpen":false', 1, true) ~= nil, "found: the backpack open as container 2: " .. lc)
+	function fb:getContainerId() return -1 end
+	talks["!tester"].onSay(fb, "!tester", "found #8")
+	check(fb.log.msgs[#fb.log.msgs]:find('"bagCid":-1', 1, true) ~= nil, "found: the backpack open nowhere")
+	function fb:getContainerId(c) return c == bagOf and 0 or -1 end
+	talks["!tester"].onSay(fb, "!tester", "found #8")
+	check(fb.log.msgs[#fb.log.msgs]:find('"bagOpen":true', 1, true) ~= nil, "found: open as container 0")
+	fb.getContainerId = nil
 	eq(gave, 0, "found: nothing is given")
 	check(talks["!tester"].onSay(fb, "!tester", "found give #8") == false and fb.log.msgs[#fb.log.msgs]:find("usage: found", 1, true) ~= nil, "found: a grant word is the usage")
 	fb.slots[CONST_SLOT_BACKPACK] = nil
@@ -5680,6 +5707,122 @@ do
 	talks["!tester"].onSay(tp, "!tester", "campaign open #97")
 	check(last(tp):find('"err":"' .. H.CAMPAIGN_OFF .. '"', 1, true), "campaign: inert while the campaign does not run on the map")
 	ChaosCampaign, ChaosTestersCore, configManager, configKeys, Tile = saved[1], saved[2], saved[3], saved[4], saved[5]
+end
+
+-- O986: `!tester optin` (helper v71): PvP by choice outside a PvP place for the closed check closed_pvp_optin; "pvp optin off" while the switch is
+-- off; fight / skull / clear / reset only in the closed test mode; probe asks the guard's rule quietly between two testers
+do
+	check(HELPER_VERSION >= 71, "the helper is version 71 or later (O986: optin)")
+	check(H.COMMANDS.optin and H.parseCommand("optin state #3") == "optin", "optin is a registered command")
+	eq(H.parseOptin("").what, "state", "optin: no word is the state")
+	eq(H.parseOptin(" STATE ").what, "state", "optin state (any case)")
+	local pr = H.parseOptin("probe Tester Opb")
+	check(pr and pr.what == "probe" and pr.name == "Tester Opb", "optin probe NAME keeps the name's case")
+	local ao = H.parseOptin("ask on")
+	check(ao and ao.what == "ask" and ao.want == true, "optin ask on")
+	check(H.parseOptin("ask off").want == false, "optin ask off")
+	eq(H.parseOptin("fight").secs, H.OPTIN_FIGHT.default, "optin fight: the default seconds")
+	eq(H.parseOptin("fight 7").secs, 7, "optin fight 7")
+	for _, w in ipairs({"skull", "clear", "reset"}) do
+		eq(H.parseOptin(w).what, w, "optin " .. w)
+	end
+	check(H.parseOptin("fight 0") == nil and H.parseOptin("fight 11") == nil and H.parseOptin("ask maybe") == nil
+		and H.parseOptin("probe") == nil and H.parseOptin("probe Bob; drop") == nil
+		and select(2, H.parseOptin("kill all")) == H.OPTIN_USAGE, "optin: anything else is the usage")
+
+	local saved = {ChaosPvpOptIn, ChaosTestersCore, Chaos.pvpOptInConfig, Player, Condition, CONDITION_INFIGHT, CONDITIONID_DEFAULT,
+		SKULL_NONE, SKULL_WHITE, RETURNVALUE_NOERROR, RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER}
+	CONDITION_INFIGHT, CONDITIONID_DEFAULT, SKULL_NONE, SKULL_WHITE = 1024, 0, 0, 3
+	RETURNVALUE_NOERROR, RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER = 0, 23
+	local oa = creature(268435493, "Tester Opa", {store = {[ST] = 1}})
+	local ob = creature(268435494, "Tester Opb", {store = {[ST] = 1}})
+	local real = creature(268435495, "Ana Real")
+	for _, p in ipairs({oa, ob, real}) do
+		p.skull, p.cond = SKULL_NONE, {}
+		p.getSkull = function(self) return self.skull end
+		p.setSkull = function(self, v) self.skull = v end
+		p.isPzLocked = function() return false end
+		p.getCondition = function(self, c) return self.cond[c] end
+		p.addCondition = function(self, c) self.cond[c.kind] = c end
+		p.removeCondition = function(self, c) self.cond[c] = nil end
+	end
+	Condition = function(kind) return {kind = kind, setTicks = function(c, ms) c.ms = ms end} end
+	Player = function(id)
+		if type(id) == "string" then
+			for _, p in ipairs({oa, ob, real}) do
+				if p.name == id then return p end
+			end
+			return nil
+		end
+		return saved[4](id)
+	end
+	local cfg = {enabled = true, delay = 10, cooldown = 60, storage = {flag = 7103330, changedAt = 7103331, mirror = 7103332}}
+	Chaos.pvpOptInConfig = cfg
+	local flags, asked, resets = {}, {}, {}
+	local on = false
+	ChaosPvpOptIn = nil
+	talks["!tester"].onSay(oa, "!tester", "optin #60")
+	check(last(oa):find('"err":"pvp optin off"', 1, true), "optin: no switch loaded is off: " .. last(oa))
+	ChaosPvpOptIn = {pending = {}, enabled = function() return on end,
+		isOn = function(p) return flags[p.name] == true end, shows = function(p) return flags[p.name] == true end,
+		place = function() return nil end,
+		guard = function(a, b, quiet)
+			check(quiet == true, "optin probe: the guard asked quietly (no notice)")
+			if not flags[a.name] then return RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, "self_off" end
+			if not flags[b.name] then return RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER, "target_off" end
+			return RETURNVALUE_NOERROR
+		end,
+		ask = function(p, want) asked[#asked + 1] = {p.name, want} return true, want and "pending_on" or "pending_off" end,
+		reset = function(p) resets[#resets + 1] = p.name flags[p.name] = nil end}
+	local closed = false
+	ChaosTestersCore = {closedOn = function() return closed end}
+	talks["!tester"].onSay(oa, "!tester", "optin #61")
+	check(last(oa):find('"err":"pvp optin off"', 1, true), "optin: the switch off (the open world) is off")
+	on = true
+	talks["!tester"].onSay(oa, "!tester", "optin #62")
+	local m = last(oa)
+	check(m:find('"on":false', 1, true) and m:find('"cooldown":60', 1, true) and m:find('"seq":62', 1, true), "optin: the state: " .. m)
+	talks["!tester"].onSay(oa, "!tester", "optin probe Tester Opb #63")
+	m = last(oa)
+	check(m:find('"allowed":false', 1, true) and m:find('"why":"self_off"', 1, true) and m:find('"backWhy":"self_off"', 1, true),
+		"optin probe: both off, refused both ways: " .. m)
+	talks["!tester"].onSay(oa, "!tester", "optin probe Ana Real #64")
+	check(last(oa):find('"err":"not two testers"', 1, true), "optin probe: never a player: " .. last(oa))
+	talks["!tester"].onSay(oa, "!tester", "optin probe Tester Nobody #65")
+	check(last(oa):find('"err":"no such tester online"', 1, true), "optin probe: an unknown name")
+	flags["Tester Opa"] = true
+	talks["!tester"].onSay(oa, "!tester", "optin probe Tester Opb #66")
+	m = last(oa)
+	check(m:find('"why":"target_off"', 1, true) and m:find('"backWhy":"self_off"', 1, true), "optin probe: one on is not enough: " .. m)
+	flags["Tester Opb"] = true
+	talks["!tester"].onSay(oa, "!tester", "optin probe Tester Opb #67")
+	m = last(oa)
+	check(m:find('"allowed":true', 1, true) and m:find('"back":true', 1, true), "optin probe: both on, allowed both ways: " .. m)
+	talks["!tester"].onSay(oa, "!tester", "optin ask off #68")
+	check(asked[1][1] == "Tester Opa" and asked[1][2] == false and last(oa):find('"key":"pending_off"', 1, true), "optin ask: X.ask and its key")
+	for _, w in ipairs({"fight", "skull", "clear", "reset"}) do
+		talks["!tester"].onSay(oa, "!tester", "optin " .. w .. " #69")
+		check(last(oa):find("closed test mode is off", 1, true), "optin " .. w .. ": only in the closed test mode")
+	end
+	check(#resets == 0 and oa.skull == SKULL_NONE and oa.cond[CONDITION_INFIGHT] == nil, "optin: nothing ran with the closed test mode off")
+	closed = true
+	talks["!tester"].onSay(oa, "!tester", "optin fight 6 #70")
+	check(oa.cond[CONDITION_INFIGHT] and oa.cond[CONDITION_INFIGHT].ms == 6000 and last(oa):find('"inFight":true', 1, true),
+		"optin fight: the in-fight condition for 6 s: " .. last(oa))
+	talks["!tester"].onSay(oa, "!tester", "optin skull #71")
+	check(oa.skull == SKULL_WHITE and last(oa):find('"helperSkull":true', 1, true), "optin skull: a white skull of the helper")
+	ob.skull = SKULL_WHITE
+	talks["!tester"].onSay(ob, "!tester", "optin skull #72")
+	check(last(ob):find("a skull of its own", 1, true), "optin skull: never over a skull of the bot's own")
+	talks["!tester"].onSay(ob, "!tester", "optin clear #73")
+	check(ob.skull == SKULL_WHITE, "optin clear: a skull the helper did not give stays")
+	ob.skull = SKULL_NONE
+	talks["!tester"].onSay(oa, "!tester", "optin clear #74")
+	check(oa.skull == SKULL_NONE and oa.cond[CONDITION_INFIGHT] == nil, "optin clear: the helper's skull and the fight off")
+	talks["!tester"].onSay(oa, "!tester", "optin reset #75")
+	check(resets[1] == "Tester Opa" and last(oa):find('"on":false', 1, true), "optin reset: through X.reset")
+	ChaosPvpOptIn, ChaosTestersCore, Chaos.pvpOptInConfig, Player, Condition, CONDITION_INFIGHT, CONDITIONID_DEFAULT,
+		SKULL_NONE, SKULL_WHITE, RETURNVALUE_NOERROR, RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER = (table.unpack or unpack)(saved, 1, 11)
 end
 
 print = origPrint
