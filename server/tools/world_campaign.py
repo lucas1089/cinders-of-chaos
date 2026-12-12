@@ -1333,6 +1333,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                 portals.append(dict(cont=rec['id'], city=crec['id'], kind=kind, at=list(t), to=list(dest), target=name))
             crec['tp_portals'] = [p for p in portals if p.get('city') == crec['id']]
     world_npcs = place_city_npcs(spec, conts, by_id, tiles, walk, E)
+    world_objects, object_places = place_city_objects(conts, by_id, tiles, walk, world_npcs, E)
     for rec in conts:
         for hole, ladder, aid in rec['joints']:
             if not any(i == HOLE for i, _a in tiles[hole]['items']):
@@ -1431,8 +1432,11 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     campaign = dict(acts=acts, zones=zones_out, gates=[],
                     entries=[{k: v for k, v in g.items() if k != 'tiles'} for g in entries],
                     cities=cities_out, waypoints=waypoints, npcs=npcs_out, hunt_teleport_room=False,
-                    places=campaign_places(cities_out, zones_out, tiles, walk), stairs=stairs_out, continuous=continuous,
+                    places=dict(campaign_places(cities_out, zones_out, tiles, walk, keep=object_tiles(world_objects)),
+                                **object_places), objects=world_objects, stairs=stairs_out, continuous=continuous,
                     missing_bosses=missing_bosses(spec), gate_block=list(GATE_ACTION_BLOCK), min_xy=CAMPAIGN_MIN)
+    for m in object_faults(dict(campaign=campaign, tiles=tiles, walk=walk, areas=areas)):
+        E('city objects: %s' % m)
     door_ids = set().union(*[r['door_ids'] for a in areas for r in a['res']['buildings']] or [set()])
     return dict(spec=spec, tiles=tiles, walk=walk, owner=owner, areas=areas, conts=conts, houses=houses, house_of=house_of,
                 doors=doors, towns=towns, portals=portals, travel=[], qa=qa, gaps=gaps, ids=ids, land=land,
@@ -1791,16 +1795,17 @@ FAULTS = ('no_ground', 'void_edge', 'unbordered', 'no_piece', 'stair_like', 'gro
           'cut_decor', 'mountain_cut', 'mountain_gap', 'coast_notch', 'coast_run', 'coast_thin')
 
 
-def campaign_places(cities, zones, tiles, walk):
+def campaign_places(cities, zones, tiles, walk, keep=()):
     """the rooms of the world places table (O969 "Rooms the world needs") the campaign gives, by place name: the
-    Descent and raid portals and the Christmas tree on the first city's plaza (a clear 3 x 3), the gathering grounds by
+    Descent and raid portals, the Christmas tree and the Great Brazier (community_config.lua, O987) on the first city's
+    plaza (a clear 3 x 3, never a tile of `keep`: the city objects and their roulette strips), the gathering grounds by
     their tier's character level and the rumour grounds by their level, each a point off the camp in the zone whose band
     holds the level (the nearest band else). The rest stay NEEDS rows (server/README.md "Campaign phase 2")"""
     used = []
 
     def plain(t):
         tile = tiles.get(t)
-        return bool(t in walk and tile and WG.plain(tiles, t))
+        return bool(t in walk and tile and WG.plain(tiles, t) and t not in keep)
 
     def clear(t, r=1):
         return all(plain((t[0] + dx, t[1] + dy, t[2])) for dx in range(-r, r + 1) for dy in range(-r, r + 1))
@@ -1822,7 +1827,7 @@ def campaign_places(cities, zones, tiles, walk):
     out = {}
     if cities and cities[0].get('temple'):
         tp = tuple(cities[0]['temple'])
-        for name in ('portal.descent.main', 'portal.raid.main', 'xmas.tree'):
+        for name in ('portal.descent.main', 'portal.raid.main', 'xmas.tree', 'brazier.main'):
             p = ring(tp, 24, lambda t: clear(t) and far(t, 4))
             if p:
                 out[name] = p
@@ -1936,6 +1941,272 @@ def place_city_npcs(spec, conts, by_id, tiles, walk, E):
                 if kind == 'quest':
                     n['acts'] = list(crec['serves'])
                 crec['npcs'].append(n)
+    return out
+
+
+# ================================================================================================= city objects (O987)
+# The map objects the systems find on the map by item id or action id, laid in every campaign city (the base map had
+# them; a generated world had none before O987: no roulette lever, crafting table, depot locker, mailbox or exercise
+# dummy). Rows: (kind, where, [(item id, action id or 0)], count). `where`: "city" = every city, "main" = the first city
+# (temple.main) only. Read by place_city_objects() and object_faults() (campaign_audit.py `objects`).
+#   depot_locker  the depot's locker row: the stock lockers 1732-1735 the planner lays become the depot lockers
+#                 2589-2592 (items.xml type "depot", same turn), each with the depot id of the city's town (the engine's
+#                 depot chest and inbox: mail, the market, house moves; depot.lua moves an old depot into the stash)
+#   mailbox       2593 (season_config.lua iso.mailboxIds), on the plaza by the depot door
+#   crafting      the base crafting tables (1crafting_mod.lua categoryAIDs; place_marks_config.lua `find` forge): one
+#                 table a category, the item the base map wore for it, together in a corner of the plaza
+#   dummy         plain exercise dummies 27750 (exercise_config.lua dummies.plain) on the plaza, a protection zone
+#                 (exercise_training.lua trains only from one)
+#   roulette      the five base roulettes (boss_roulette_config.lua and roulette_*_config.lua actionIds;
+#                 place_marks_config.lua `find` roulette): the lever (the base map's item, its `left` state) with the
+#                 action id, and its strip of tiles (the base script's roulettePositions, the same length) in the world
+#                 places as roulette.<action id> = {lever = pos, strip = {pos, ...}} (patch_roulette.py makes the base
+#                 scripts read it); one set, in the main city
+LOCKER_TO_DEPOT = {1732: 2589, 1733: 2590, 1734: 2591, 1735: 2592}
+MAILBOX = 2593
+DUMMY = 27750
+DUMMIES = 4
+CRAFT_ITEMS = {38820: 26739, 38821: 26620, 38822: 26439, 38823: 29607, 38824: 29613, 38825: 29611, 38826: 29617}
+ROULETTE_ITEMS = {18562: (9825, 14), 18563: (9825, 12), 18564: (9825, 12), 18565: (1945, 5), 18566: (1945, 5)}
+TEMPLE_CLEAR = 5    # a roulette strip keeps this far from the temple tile (the runtime placers' offsets)
+ROULETTE_TRIES = 120  # lever spots tried for the straightest strip
+OBJECT_GAP = 2      # tiles between two placed objects (a walkable tile always between them)
+
+
+def _find_aids(kind):
+    """the action ids of place_marks_config.lua `find` for a kind (one source with gen_place_marks.py)"""
+    try:
+        text = open(os.path.join(_SCRIPTS, 'place_marks_config.lua'), encoding='utf-8').read()
+    except OSError:
+        return []
+    m = re.search(r'^[ \t]*%s[ \t]*=[ \t]*\{([\d,\s]*)\}' % kind, text, re.M)
+    return [int(x) for x in re.findall(r'\d+', m.group(1))] if m else []
+
+
+def required_objects():
+    """[(kind, where, [(item, aid)], count)]: what every city (or the main city) holds"""
+    craft = [(CRAFT_ITEMS[a], a) for a in _find_aids('forge') if a in CRAFT_ITEMS]
+    roul = [(ROULETTE_ITEMS[a][0], a) for a in _find_aids('roulette') if a in ROULETTE_ITEMS]
+    return [('depot_locker', 'city', [(i, 0) for i in sorted(set(LOCKER_TO_DEPOT.values()))], 1),
+            ('mailbox', 'city', [(MAILBOX, 0)], 1),
+            ('crafting', 'city', craft, 1),
+            ('dummy', 'city', [(DUMMY, 0)], DUMMIES),
+            ('roulette', 'main', roul, 1)]
+
+
+def place_city_objects(conts, by_id, tiles, walk, world_npcs, E):
+    """lay the objects of required_objects() in every city: the depot lockers in the depot, the rest on the plaza's
+    free tiles (a protection zone; a blocking object only where its eight neighbours are walkable and free, OBJECT_GAP
+    from another object, NPC_GAP from an NPC, a portal, the landing and a door, so no way is ever closed) -> (objects
+    [{city, kind, item, aid, at}], places {name: value}). Deterministic: candidates in a fixed order"""
+    objects, places = [], {}
+    req = {k: (where, pairs, n) for k, where, pairs, n in required_objects()}
+    first = True
+    for rec in conts:
+        for crec in rec['cities']:
+            cres = by_id[crec['area']]['res']
+            town = crec['town']
+            for r in cres['buildings']:
+                if r['kind'] != 'depot':
+                    continue
+                for t in sorted(r['foot']):
+                    tile = tiles.get(t)
+                    if not tile:
+                        continue
+                    new = []
+                    for i, a in tile['items']:
+                        if i in LOCKER_TO_DEPOT:
+                            i, a = LOCKER_TO_DEPOT[i], dict(a, depot=town)
+                            objects.append(dict(city=crec['id'], kind='depot_locker', item=i, aid=0, depot=town, at=list(t)))
+                        new.append((i, a))
+                    tile['items'] = new
+            pz = cres['zrect']['plaza']
+            z = pz[4]
+            busy = [tuple(p['at']) for p in crec['tp_portals']] + [tuple(crec['landing']), tuple(crec['temple'])] \
+                + [tuple(n['at']) for n in crec['npcs']] + [tuple(n['at']) for n in world_npcs if n.get('city') == crec['id']]
+            doors = [tuple(d) for r in cres['buildings'] for d in list(r['door']) + list(r.get('outside') or ())]
+            busy = [b for b in busy if b[2] == z]
+            placed = []
+
+            def free_tile(t):
+                tile = tiles.get(t)
+                return bool(t in walk and tile and not tile['items'] and tile.get('flags', 0) & PC.FLAG_PZ)
+
+            def fits(t, gap=OBJECT_GAP):
+                if not (pz[0] + 1 <= t[0] <= pz[2] - 1 and pz[1] + 1 <= t[1] <= pz[3] - 1):
+                    return False
+                if not free_tile(t) or not all((t[0] + dx, t[1] + dy, z) in walk for dx, dy in C.D8):
+                    return False
+                if any(max(abs(t[0] - b[0]), abs(t[1] - b[1])) < NPC_GAP for b in busy):
+                    return False
+                if any(max(abs(t[0] - d[0]), abs(t[1] - d[1])) < 2 for d in doors if d[2] == z):
+                    return False
+                return all(max(abs(t[0] - p[0]), abs(t[1] - p[1])) >= gap for p in placed)
+
+            def on_strip(s):
+                """a strip tile: free and walkable in the plaza, off the NPCs, doors and the other objects"""
+                return (pz[0] + 1 <= s[0] <= pz[2] - 1 and pz[1] + 1 <= s[1] <= pz[3] - 1 and free_tile(s)
+                        and max(abs(s[0] - tp_[0]), abs(s[1] - tp_[1])) >= TEMPLE_CLEAR
+                        and all(max(abs(s[0] - b[0]), abs(s[1] - b[1])) >= 2 for b in busy + doors + placed))
+
+            def strip_path(lever, n, budget=4000):
+                """n strip tiles in a row of side by side tiles (straight where it can, turning round what stands in
+                the way) starting next to the lever, or None"""
+                seen = [0]
+
+                def ok(q, path):
+                    return q != lever and q not in path and on_strip(q)
+
+                def walk_on(path, d):
+                    if len(path) == n:
+                        return list(path)
+                    seen[0] += 1
+                    if seen[0] > budget:
+                        return None
+                    h = path[-1]
+                    for nd in (d, (d[1], d[0]), (-d[1], -d[0])):
+                        q = (h[0] + nd[0], h[1] + nd[1], z)
+                        if ok(q, path):
+                            path.append(q)
+                            r = walk_on(path, nd)
+                            if r:
+                                return r
+                            path.pop()
+                    return None
+                for dx, dy in C.D8:
+                    s0 = (lever[0] + dx, lever[1] + dy, z)
+                    if not ok(s0, ()):
+                        continue
+                    for d in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+                        seen[0] = 0
+                        r = walk_on([s0], d)
+                        if r:
+                            return r
+                return None
+
+            def cands(anchor):
+                ts = [(x, y, z) for x in range(pz[0] + 1, pz[2]) for y in range(pz[1] + 1, pz[3])]
+                ts.sort(key=lambda t: (max(abs(t[0] - anchor[0]), abs(t[1] - anchor[1])), t[1], t[0]))
+                return ts
+
+            def put(kind, item, aid, t, **extra):
+                attrs = dict(aid=aid) if aid else {}
+                tiles[t]['items'].append((item, attrs))
+                walk.discard(t)
+                placed.append(t)
+                objects.append(dict(city=crec['id'], kind=kind, item=item, aid=aid, at=list(t), **extra))
+
+            depot = next((r for r in cres['buildings'] if r['kind'] == 'depot'), None)
+            corners = [(pz[0], pz[1]), (pz[2], pz[1]), (pz[0], pz[3]), (pz[2], pz[3])]
+            # the mailbox by the depot door
+            if depot and depot['door']:
+                d = tuple(depot['door'][0])
+                t = next((t for t in cands(d) if fits(t)), None)
+                if t is None:
+                    E('%s: no free plaza tile for the mailbox' % crec['area'])
+                else:
+                    put('mailbox', MAILBOX, 0, t)
+            # the crafting tables: a forge corner, the plaza corner farthest from the temple
+            tp_ = crec['temple']
+            corner = max(corners, key=lambda c: (abs(c[0] - tp_[0]) + abs(c[1] - tp_[1]), c[1], c[0]))
+            for item, aid in req['crafting'][1]:
+                t = next((t for t in cands((corner[0], corner[1], z)) if fits(t)), None)
+                if t is None:
+                    E('%s: no free plaza tile for the crafting table %d' % (crec['area'], aid))
+                    continue
+                put('crafting', item, aid, t)
+            # the exercise dummies: the corner opposite the forge (in the protection zone)
+            other = (pz[0] + pz[2] - corner[0], corner[1])
+            for k in range(DUMMIES):
+                t = next((t for t in cands((other[0], other[1], z)) if fits(t)), None)
+                if t is None:
+                    E('%s: no free plaza tile for exercise dummy %d' % (crec['area'], k + 1))
+                    break
+                put('dummy', DUMMY, 0, t)
+            # the roulettes of the main city: the lever, its strip two tiles off in a line across it (walkable: the
+            # prizes roll on it), each set OBJECT_GAP + 1 from the next, round the fourth corner of the plaza
+            if first:
+                anchor = (pz[0] + pz[2] - other[0], pz[1] + pz[3] - other[1], z)
+                for item, aid in req['roulette'][1]:
+                    n = ROULETTE_ITEMS[aid][1]
+                    got = None
+                    # the straightest strip of the first ROULETTE_TRIES levers that fit, then the nearest
+                    tried = 0
+                    for t in cands(anchor):
+                        if tried >= ROULETTE_TRIES:
+                            break
+                        if fits(t, OBJECT_GAP + 1):
+                            strip = strip_path(t, n)
+                            if strip:
+                                tried += 1
+                                turns = sum(1 for k in range(1, n - 1) if (strip[k][0] - strip[k - 1][0], strip[k][1] - strip[k - 1][1])
+                                            != (strip[k + 1][0] - strip[k][0], strip[k + 1][1] - strip[k][1]))
+                                if got is None or turns < got[2]:
+                                    got = (t, strip, turns)
+                                if turns == 0:
+                                    break
+                    if not got:
+                        E('%s: no free plaza line for the roulette %d (%d tiles)' % (crec['area'], aid, n))
+                        continue
+                    t, strip, _turns = got
+                    put('roulette', item, aid, t, strip=[list(s) for s in strip])
+                    placed.extend(strip)
+                    places['roulette.%d' % aid] = dict(lever=dict(x=t[0], y=t[1], z=z),
+                                                       strip=[dict(x=s[0], y=s[1], z=z) for s in strip])
+            first = False
+    return objects, places
+
+
+def object_tiles(objects):
+    """the tiles the city objects hold, their strips with them (no other spot of the world places goes there)"""
+    out = set()
+    for o in objects:
+        out.add(tuple(o['at']))
+        out.update(tuple(t) for t in o.get('strip') or ())
+    return out
+
+
+def object_faults(world):
+    """[message]: every object of required_objects() in every city it belongs to (in the city's area, the item with its
+    action id, the count), each with a walkable tile beside it; the roulettes' strips in the world places"""
+    out = []
+    cam = world['campaign']
+    tiles, walk = world['tiles'], world['walk']
+    by_id = {a['id']: a for a in world['areas']}
+    cities = cam.get('cities') or []
+    places = cam.get('places') or {}
+    for ci, c in enumerate(cities):
+        res = by_id[c['area']]['res']
+        own = set(res['tiles'])
+        have = {}
+        for t in own:
+            tile = tiles.get(t)
+            for i, a in (tile or {}).get('items') or ():
+                have.setdefault((i, a.get('aid') or 0), []).append((t, a))
+        for kind, where, pairs, n in required_objects():
+            if where == 'main' and ci:
+                continue
+            if kind == 'depot_locker':
+                got = [(t, a) for (i, _x), v in have.items() if i in LOCKER_TO_DEPOT.values() for t, a in v]
+                if not got:
+                    out.append('%s: no depot locker' % c['id'])
+                elif any(a.get('depot') != c['town'] for _t, a in got):
+                    out.append('%s: a depot locker without the depot id %d' % (c['id'], c['town']))
+                continue
+            for item, aid in pairs:
+                got = [t for t, _a in have.get((item, aid), ())]
+                if len(got) < n:
+                    out.append('%s: %s %d%s: %d of %d' % (c['id'], kind, item, ' (action id %d)' % aid if aid else '',
+                                                          len(got), n))
+                for t in got:
+                    if not any((t[0] + dx, t[1] + dy, t[2]) in walk for dx, dy in C.D8):
+                        out.append('%s: %s %d at %s has no walkable tile beside it' % (c['id'], kind, item, t))
+                if kind == 'roulette':
+                    p = places.get('roulette.%d' % aid)
+                    lever = p.get('lever') if isinstance(p, dict) else None
+                    if not lever or len(p.get('strip') or ()) != ROULETTE_ITEMS[aid][1] or \
+                            (lever['x'], lever['y'], lever['z']) not in got:
+                        out.append('%s: the roulette %d has no lever and strip in the world places' % (c['id'], aid))
     return out
 
 

@@ -950,6 +950,8 @@ def world_otbm(tiles, house_of, doors, towns, desc, spawn_name, house_name):
             if attrs.get('tele'):
                 x, y, z = attrs['tele']
                 p += bytes([PC.ATTR_TELE]) + struct.pack('<HHB', x, y, z)
+            if attrs.get('depot'):
+                p += bytes([PC.ATTR_DEPOT]) + struct.pack('<H', attrs['depot'])
             if (k, iid) in doors:
                 p += bytes([ATTR_HOUSEDOOR, doors[(k, iid)]])
             node.add(AX.Node(6, p))

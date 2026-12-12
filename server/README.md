@@ -44599,6 +44599,51 @@ run cannot take this world: `live-testers.yml` runs on the base map of `windows-
 **Not done.** Never walked in game. The rock band's flagstone reads as paving. Its inner edge against the land keeps
 square steps of the stock border rule. The sea still ends in the black outside the continent's box, as before.
 
+## City objects of the campaign world (O987) (`tools/world_campaign.py`, `tools/campaign_audit.py`, `data/lib/chaos_place.lua`, `tools/patch_roulette.py`)
+
+The base map held objects that systems find by item id, action id or a fixed place. The campaign world had none of them.
+The `placemarks` step found no roulette lever (18562-18566) and no crafting table (38820-38826). The same method over
+every system gave this list:
+
+| object | item | action id | system | before |
+|---|---|---|---|---|
+| depot locker | 2589-2592, depot id = town | - | depot, mail | the planner laid stock lockers 1732-1735 with no depot id |
+| mailbox | 2593 | - | mail | none |
+| crafting tables | 26739, 26620, 26439, 29607, 29613, 29611, 29617 | 38820-38826 | base crafting, place marks | none |
+| exercise dummy | 27750 (4 a city) | - | exercise training (from a PZ tile) | none |
+| roulette levers and strips | 9825 / 1945 | 18562-18566 | boss, exercise, premium and crystal roulettes | none |
+| Great Brazier | runtime | - | community.lua | spawned at town 2, another city on the world |
+
+Not needed on the world: the NPCs (placed by `place_city_npcs` and `npc_place`), the base waypoints (the campaign has
+its own stone), the hunt teleport room (off), boats (travel is by portals), house doors (`world_gen.py`), and the
+objects scripts create at runtime.
+
+**Placement.** `place_city_objects` runs after the city NPCs. Every city gets:
+
+- its depot's stock lockers turned into depot lockers with the town's depot id (OTBM attribute 10; the planner's writer
+  and reader and `world_gen.py` carry it);
+- a mailbox near the depot door;
+- the seven crafting tables near the plaza corner farthest from the temple;
+- four dummies near the other corner.
+
+The main city also gets the five roulettes: a lever and a strip of 14, 12, 12, 5 and 5 free tiles beside it, the strip
+with the fewest turns. Every object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
+keeps `OBJECT_GAP` from other objects and `NPC_GAP` from NPCs, portals, the landing and the temple, and two tiles from
+doors. So no way is closed and every object is reached on foot. The order is fixed: the same seed gives the same bytes.
+
+**World places.** `roulette.<action id>` holds `{lever, strip}` and `brazier.main` a ring spot of the main city.
+`patch_roulette.py` wraps each base roulette's `roulettePositions` in `ChaosPlace.positions("roulette.<id>", "strip",
+{...})`, so a world gives its strip and the base map keeps its own. `community_config.lua` reads `brazier.main`.
+`place_marks_config.lua` `findMax` is 8 (seven cities with crafting tables).
+
+**Audit.** `world_campaign.object_faults` checks each city: depot lockers with its town id, the mailbox, the seven
+tables, the dummies, the roulettes and their places, and a walkable tile beside each. The world build logs a fault as an
+error, and `campaign_audit.py` fails on it (`objects: ...`). `world_gen_test.py` also finds every place mark action id
+on the written map with `gen_place_marks.find_rows`.
+
+Left as they were: `factions_config`, `hunt_warnings_config`, `npc_booths_config` and `temple_portals_config` hold base
+coordinates outside `place()`. They do nothing on the world.
+
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
 Two small tools the map editor runs with New world's Python (mapeditor/README.md "Link hunts, teleport room and

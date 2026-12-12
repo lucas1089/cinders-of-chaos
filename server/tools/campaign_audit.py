@@ -24,6 +24,9 @@ area (its copies are the same area moved, the world QA checks each copy's reach)
              holds its spawn target (a spawn block per 2 players in the prologue and act I, per 4 after)
   boss       an act's last zone has the act boss's room and its spawn (a monster file of campaign_bosses_config.lua), the
              room at least ARENA_MIN of tools/world_campaign.py and dressed as an arena (ARENA_PIECES pillars and fires)
+  objects    (whole world, O987) every city holds the objects the base map held: depot lockers with its town id, a
+             mailbox, the seven crafting tables, the exercise dummies, and in the main city the five roulette levers with
+             their strips in the world places (tools/world_campaign.py object_faults); a missing one fails
 The table (one row per zone) is the report; --json writes the rows; --check exits 1 on a failure. Needs luajit and numpy.
 """
 import json
@@ -233,6 +236,7 @@ def audit(world, log=print):
     for l, m in world['qa']:
         if l == 'ERROR':
             fails.append('world: %s' % m)
+    fails += ['objects: %s' % m for m in WC.object_faults(world)]
     return rows, fails
 
 

@@ -71,6 +71,14 @@ ok(got == want, 'only the expected failures of the small test world (a placehold
 ok(all(f.split(': hunt: ')[1].split(' ')[0] == 'small' for f in bad if ': hunt: ' in f), 'the tiny zones fail on size only')
 cam = world['campaign']
 zr = {z['id']: z for z in cam['zones']}
+# O987: the city objects; a missing mailbox fails the audit
+mb = [o for o in cam['objects'] if o['kind'] == 'mailbox'][0]
+kept = list(world['tiles'][tuple(mb['at'])]['items'])
+world['tiles'][tuple(mb['at'])]['items'] = [(i, a) for i, a in kept if i != mb['item']]
+_rows, bad2 = CA.audit(world, log=lambda *_a: None)
+ok([f for f in bad2 if f.startswith('objects: ') and mb['city'] in f and 'mailbox' in f],
+   'a city without its mailbox fails on objects: %s' % [f for f in bad2 if f.startswith('objects')][:2])
+world['tiles'][tuple(mb['at'])]['items'] = kept
 ok(zr['trono_sem_rosto']['polish']['arena'] >= CA.ARENA_PIECES, 'the act boss arena holds its pillars and fires')
 ok(zr['poco_de_brenmoor']['polish']['arena'] >= CA.ARENA_PIECES, 'a deep boss arena too')
 b = zr['poco_de_brenmoor']['boss']['room']
