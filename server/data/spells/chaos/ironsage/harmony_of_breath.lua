@@ -1,6 +1,6 @@
 -- Harmony of Breath: the strong group heal of the Iron Sage. You and every party member within 5 tiles heal (level x 1.5 + fist
--- x 14) x the weapon share (O468: the magic level share); green breaths rise from each of them.
--- O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key harmony_of_breath.
+-- x 14) x the weapon share; green breaths rise from each of them.
+-- O982 lot 6 (docs/NOVAS_MAGIAS.md 8). The weapon share is the magic level share of O468. Numbers: data/scripts/chaos/new_spells_monk_config.lua, key harmony_of_breath.
 dofile('data/spells/scripts/chaos/monk/_newspells.lua')
 
 function onCastSpell(creature, variant, isHotkey)

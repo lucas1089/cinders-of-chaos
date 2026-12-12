@@ -1,7 +1,7 @@
--- Nerve Strike: blinking points of light on the target's nerves. A monster is stunned for 1 s (it stands and cannot attack,
--- the Iron Palm rule of monk_combat.lua); a boss is not stunned: it deals 10% less damage for 4 s instead (the debuff timer,
--- read by data/scripts/chaos/new_spells_effects.lua inside the one debuff cap). A stun holds no player (class_auras_core.lua).
--- O982 lot 6 (docs/NOVAS_MAGIAS.md 8). Numbers: data/scripts/chaos/new_spells_monk_config.lua, key nerve_strike.
+-- Nerve Strike: blinking points of light on the target's nerves. A monster is stunned for 1 s (it stands and cannot attack);
+-- a boss is not stunned: it deals 10% less damage for 4 s instead. A stun holds no player.
+-- O982 lot 6 (docs/NOVAS_MAGIAS.md 8). The stun is the Iron Palm rule of monk_combat.lua; the boss debuff is a timer read by
+-- data/scripts/chaos/new_spells_effects.lua inside the one debuff cap; players: class_auras_core.lua. Numbers: data/scripts/chaos/new_spells_monk_config.lua, key nerve_strike.
 dofile('data/spells/scripts/chaos/monk/_newspells.lua')
 
 function onCastSpell(creature, variant, isHotkey)
