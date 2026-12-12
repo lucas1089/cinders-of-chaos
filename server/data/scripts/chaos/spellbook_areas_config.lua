@@ -94,5 +94,19 @@ ChaosSpellbookAreas = {
 	["Bastion Ring"] = {shape = "around", radius = 2, ctype = "holy"}, -- every enemy within 2 sqm of you
 	["Guardian's Lance"] = {shape = "line", length = 3, ctype = "holy"}, -- 3 tiles toward the target
 	["Sanctuary Quake"] = {shape = "around", radius = 3, ctype = "holy"}, -- every enemy within 3 sqm of you, twice
-	["Wall of Dawn"] = {shape = "wave", depth = 1, halfWidth = 3, ctype = "holy"} -- the wall of 7 tiles in front of you
+	["Wall of Dawn"] = {shape = "wave", depth = 1, halfWidth = 3, ctype = "holy"}, -- the wall of 7 tiles in front of you
+	-- Warrior line (O982): the new shape spells of new_spells_warrior_config.lua
+	["Shieldwall Charge"] = {shape = "line", length = 3},     -- the 3 tiles you charge through
+	["Siege Ram"] = {shape = "wave", depth = 3, halfWidth = 1}, -- the 3 x 3 tiles in front of you
+	["Warbrand Cleave"] = {shape = "circle", radius = 2},     -- a cross of arm 2 and its diagonals round the target
+	["Fall of the Iron Keep"] = {shape = "around", radius = 3}, -- three rings round you, out to 3 sqm
+	["Rampart Shove"] = {shape = "wave", depth = 2, halfWidth = 1}, -- the 3 x 2 tiles in front of you
+	["Quake Stride"] = {shape = "around", radius = 1},        -- the 3x3 round you, three pulses
+	["Colossus Rebound"] = {shape = "circle", radius = 3},    -- jumps within 3 sqm of the last one hit
+	["Unbreakable Siege"] = {shape = "around", radius = 3},   -- rings closing in from 3 sqm round you
+	["Frenzied Whirl"] = {shape = "around", radius = 1},      -- the 3x3 round you, twice
+	["Blood Arc"] = {shape = "wave", depth = 3, halfWidth = 1}, -- the 3 x 3 tiles in front of you
+	["Ravager Leap"] = {shape = "circle", radius = 2},        -- every monster within 2 sqm of where you land
+	["Red Maelstrom"] = {shape = "around", radius = 1},       -- the 3x3 round you as you move
+	["Last Rampage"] = {shape = "around", radius = 3}         -- rings round you, out to 3 sqm
 }

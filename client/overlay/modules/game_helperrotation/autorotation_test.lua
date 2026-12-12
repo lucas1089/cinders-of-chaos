@@ -474,8 +474,9 @@ do
   -- O474: the Lich's default set moved with the dot rule (Soul Rot x1.5, Blightbrand x1.25), so a one target set now differs from it
   eq(table.concat(A.variantNames(21), ','), 'single,alt,alt2', 'the Lich has one target (it had none before O474) and the alternatives')
   eq(#A.variantNames(999), 0, 'an unknown class has none')
-  local at500 = A.variantsAt(4, 500)
-  eq(#at500, 3, 'three variants of the Warrior at 500'); eq(at500[1].name, 'single', 'in the choice order'); eq(at500[2].name, 'pack', 'then pack')
+  -- O982: the Warrior line's new spells made the Warrior's pack set the default one at 500, so the order is read at 400
+  local at500 = A.variantsAt(4, 400)
+  eq(#at500, 3, 'three variants of the Warrior at 400'); eq(at500[1].name, 'single', 'in the choice order'); eq(at500[2].name, 'pack', 'then pack')
   eq(at500[3].name, 'alt', 'then the alternative (O873)')
 end
 

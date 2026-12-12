@@ -525,7 +525,18 @@ ICONS = [  # (spell name, theme, glyph)
     ('Righteous Fury', 'light', 'eye'), ("Heretic's Doubt", 'light', 'chain'), ('Purifying Light', 'holy', 'swirl'),
     ('Aegis Slam', 'light', 'slam'), ('Bastion Ring', 'steel', 'ring'), ("Guardian's Lance", 'light', 'missile'),
     ('Sanctuary Quake', 'light', 'mountain'), ('Wall of Dawn', 'light', 'gate'), ('Aura of the Unbroken', 'holy', 'shield'),
-    ("Sentinel's Oath", 'light', 'thorns'), ('Judgment Chains', 'holy', 'chain'), ("Guardian's Embrace", 'holy', 'palm')]
+    ("Sentinel's Oath", 'light', 'thorns'), ('Judgment Chains', 'holy', 'chain'), ("Guardian's Embrace", 'holy', 'palm'),
+    # Warrior line (O982): Warrior 256-264, Juggernaut 265-273, Berserker 274-282, in spell id order (cells 508-534)
+    ('Chain Haul', 'steel', 'chain'), ('Shieldwall Charge', 'steel', 'shieldwave'), ('Siege Ram', 'bone', 'hammer'),
+    ('Warbrand Cleave', 'ember', 'greataxe'), ('Fall of the Iron Keep', 'steel', 'mountain'),
+    ('Banner of the Iron Band', 'ember', 'banner'), ('Forge Rhythm', 'ember', 'hammer'), ('Sunder Cry', 'steel', 'howl'),
+    ('Field Dressing', 'nature', 'cross'),
+    ('Anvil Toss', 'steel', 'slam'), ('Rampart Shove', 'steel', 'wave'), ('Quake Stride', 'bone', 'slam'),
+    ('Colossus Rebound', 'steel', 'ricochet'), ('Unbreakable Siege', 'steel', 'gate'), ('Aura of the Wall', 'steel', 'shield'),
+    ('Anvilheart', 'ember', 'shield'), ('Challenging Roar', 'ember', 'howl'), ('Steel Recovery', 'steel', 'cross'),
+    ('Frenzied Whirl', 'blood', 'sweep'), ('Blood Arc', 'blood', 'wave'), ('Ravager Leap', 'blood', 'pounce'),
+    ('Red Maelstrom', 'blood', 'swirl'), ('Last Rampage', 'blood', 'greataxe'), ('War Drums', 'ember', 'ring'),
+    ('Blood Oath', 'blood', 'drop'), ('Terrifying Howl', 'shadow', 'howl'), ('Bloodfeast', 'blood', 'fang')]
 
 def render(theme, glyph):
     c = COL[theme]

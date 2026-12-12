@@ -157,6 +157,8 @@ local me = creature(1, true)
 local a, b = health.onHealthChange(me, mob, -100, 1, 0, 0, 0)
 eq(a, -100, "no new spell: the hook passes the damage")
 
+-- the effects file loads the line configs (C.load): the synthetic ids reuse ids of the real lines, so clear the registry
+N.spells, N.byId = {}, {}
 N.register({
 	t_aura = {id = 261, kind = "damageTaken", value = 0.10, radius = 3},
 	t_dealt = {id = 270, kind = "damageDealt", value = 0.10, radius = 3},

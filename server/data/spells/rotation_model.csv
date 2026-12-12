@@ -257,3 +257,18 @@ drai sol ghar kal,Bastion Ring,"avg(l+P*0.10+ML*1.0+30,l+P*0.16+ML*1.5+60)*0.56"
 kah sol aeg lanc,Guardian's Lance,"avg(l+P*0.1641+ML*0.5+20,l+P*0.2626+ML*0.8+40)",2,,"chaos/sentinel/guardians_lance.lua (guardianslance: Rampart Quake x 1.00; line 3, pushes)"
 drai sol hal krak,Sanctuary Quake,"2*avg(l+P*0.1641+ML*0.5+20,l+P*0.2626+ML*0.8+40)*0.5",5,,"chaos/sentinel/sanctuary_quake.lua (sanctuaryquake: Rampart Quake x 1.00 in two blasts of half, 0.8 s apart, radius 3 round you)"
 drai zar sol mur,Wall of Dawn,"2*avg(l+P*0.3565+ML*0.5+20,l+P*0.5704+ML*0.8+40)",4,,chaos/sentinel/wall_of_dawn.lua (wallofdawn: Sanctum Verdict x 2.00 in 3 pulses on a wall of 7 in front of you; A5)
+kah thral brak,Chain Haul,"avg(l+P*0.02+4,l+P*0.04+9)",1,,chaos/warrior/chain_haul.lua (O982 Warrior line A1: Bonebreaker x 1; a pull, tagged utility in spell_viability.csv; pulls 2 sqm)
+ash ghar brak,Shieldwall Charge,"avg(l+P*0.030+12,l+P*0.057+21)",2,,chaos/warrior/shieldwall_charge.lua (O982 Warrior line A2: Reaping Gyre x 1 in one hit; a gap closer, tagged utility; dash 3)
+drai krak ul,Siege Ram,"1.45*avg(l+P*0.05+16,l+P*0.10+32)",4,,chaos/warrior/siege_ram.lua (O982 Warrior line A3: Earthbreaker x 1.45 (k tuned); cone 3 deep)
+kah hrun xir,Warbrand Cleave,"1.6387*avg(l+P*0.06+13,l+P*0.11+27)",4,,chaos/warrior/warbrand_cleave.lua (O982 Warrior line A4: Butcher's Gyre x 1.425 (k tuned) and a bleed of 3 x 5%; X of radius 2)
+drai zar tyr krak,Fall of the Iron Keep,"5*avg(l+P*0.052+20,l+P*0.093+40)",5,ultimate,chaos/warrior/fall_of_the_iron_keep.lua (O982 Warrior line A5: Colossus Fall x 2.5; three rings)
+kah rek tyr,Anvil Toss,"0.3226*avg(l+P*0.17+17,l+P*0.20+40)",1,,chaos/juggernaut/anvil_toss.lua (O982 Juggernaut A1: Headsman's Hurl x 0.252 (k tuned: 0.6 at 4 s was twice the class's best); stun 0.5 s)
+drai ghar ul,Rampart Shove,"1.4*avg(l+P*0.04+11,l+P*0.08+21)",3,,chaos/juggernaut/rampart_shove.lua (O982 Juggernaut A2: Scything Arc x 1.4 (k tuned); push and taunt)
+drai grund ash,Quake Stride,"1.43*avg(l+P*0.05+16,l+P*0.10+32)",4,,chaos/juggernaut/quake_stride.lua (O982 Juggernaut A3: Earthbreaker x 1.43 in 3 pulses (k tuned))
+kah zarn ghar,Colossus Rebound,"1.26*avg(l+P*0.085+40,l+P*0.15+80)",3.18,,chaos/juggernaut/colossus_rebound.lua (O982 Juggernaut A4: Anvil Fall x 1.26 (k tuned); 3 jumps x 0.85)
+drai zar ghar tyr,Unbreakable Siege,"1.1*5*avg(l+P*0.052+20,l+P*0.093+40)",5,ultimate,chaos/juggernaut/unbreakable_siege.lua (O982 Juggernaut A5: Colossus Fall x 2.5; the absorbed bonus counted +10%)
+kah khar spir,Frenzied Whirl,"1.65*avg(l+P*0.010+4,l+P*0.019+7)",5,,chaos/berserker/frenzied_whirl.lua (O982 Berserker A1: Reaping Gyre x 0.55 in two spins (k tuned: x 1 passed the class's best))
+drai sang ul,Blood Arc,"1.386*avg(l+P*0.04+11,l+P*0.08+21)",4,,chaos/berserker/blood_arc.lua (O982 Berserker A2: Scything Arc x 1.26 (k tuned); the low life bonus counted +10%)
+ash skai hrun,Ravager Leap,"0.8*avg(l+P*0.095+40,l+P*0.165+80)",5,,chaos/berserker/ravager_leap.lua (O982 Berserker A3: Rampage Leap x 0.8 (k tuned); radius 2 at the landing)
+drai cruor spir,Red Maelstrom,"1.65*avg(l+P*0.06+13,l+P*0.11+27)",4,,chaos/berserker/red_maelstrom.lua (O982 Berserker A4: Butcher's Gyre x 1.65 in 8 pulses (k tuned))
+kah zar khar ira,Last Rampage,"4.8*avg(l+P*0.052+20,l+P*0.093+40)",5,ultimate,chaos/berserker/last_rampage.lua (O982 Berserker A5: Colossus Fall x 2.4; five slashes)

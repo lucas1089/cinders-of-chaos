@@ -34,9 +34,9 @@ ChaosRotationRitesConfig = {
 	-- longest cooldown at level 1000 (no ultimate, no kept debuff, no utility), the echo spell the first of them.
 	-- BEGIN rites (generated)
 	classes = {
-		warrior = {triad = {29, 37, 2}, other = 0.87, echo = 29, share = 0.70},
-		juggernaut = {triad = {29, 37, 2}, other = 0.81, echo = 29, share = 0.15},
-		berserker = {triad = {29, 37, 2}, other = 0.84, echo = 225, share = 0.47},
+		warrior = {triad = {29, 37, 2}, other = 0.82, echo = 2, share = 0.30},
+		juggernaut = {triad = {29, 37, 2}, other = 0.87, echo = 225, share = 0.25},
+		berserker = {triad = {29, 37, 2}, other = 0.88, echo = 225, share = 0.41},
 		ranger = {triad = {219, 134, 19}, other = 0.68, echo = 219, share = 0.37},
 		deadeye = {triad = {219, 144, 218}, other = 0.75, echo = 219, share = 0.64},
 		beastmaster = {triad = {23, 19, 216}, other = 0.92, echo = 19, share = 0.99},

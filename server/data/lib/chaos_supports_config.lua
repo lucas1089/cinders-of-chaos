@@ -106,6 +106,14 @@ return {
 		[426] = "heal", [435] = "heal", [444] = "heal",
 		[423] = "buff", [424] = "buff", [425] = "buff", [432] = "buff", [433] = "buff", [434] = "buff", [441] = "buff",
 		[442] = "buff", [443] = "buff",
+		-- Warrior line (O982, docs/NOVAS_MAGIAS.md 7): single target and chain single, zone / cross / dash / wave / phased area,
+		-- self heals heal, auras, buffs and debuffs buff
+		[256] = "single", [257] = "area", [258] = "area", [259] = "area", [260] = "area",
+		[261] = "buff", [262] = "buff", [263] = "buff", [264] = "heal",
+		[265] = "single", [266] = "area", [267] = "area", [268] = "single", [269] = "area",
+		[270] = "buff", [271] = "buff", [272] = "buff", [273] = "heal",
+		[274] = "area", [275] = "area", [276] = "area", [277] = "area", [278] = "area",
+		[279] = "buff", [280] = "buff", [281] = "buff", [282] = "heal",
 	},
 
 	-- ------------------------------------------------------------------ the supports

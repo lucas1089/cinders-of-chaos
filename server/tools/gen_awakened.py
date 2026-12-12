@@ -79,6 +79,11 @@ DESIGN = {
     310: 'ECHO+LEECH', 311: 'RINGS', 312: 'LINE', 313: 'RINGS+MARK', 314: 'RINGS+CDCUT', 319: 'PULSE+SHIELD',
     320: 'PULSE+MARK', 321: 'RINGS', 322: 'RINGS', 323: 'RINGS+CDCUT', 328: 'ECHO+MARK', 329: 'RINGS', 330: 'PULSE+SHIELD',
     331: 'LINE', 332: 'RINGS+CDCUT',
+    # Warrior line (O982): two design kinds with no single output part are solved by build_row (LEECH+SHIELD: the shield is
+    # the free number; RINGS+ECHO: the two outputs share the raw output)
+    256: 'ECHO+MARK', 257: 'LEECH+SHIELD', 258: 'LINE+SHIELD', 259: 'RINGS+ECHO', 260: 'CDCUT+RINGS', 264: 'REFLECT+SHIELD',
+    265: 'ECHO+MARK', 266: 'LINE+SHIELD', 267: 'PULSE+SHIELD', 268: 'ECHO+LEECH', 269: 'CDCUT+RINGS', 273: 'REFLECT+SHIELD',
+    274: 'RINGS', 275: 'LINE+SHIELD', 276: 'LEECH+SHIELD', 277: 'PULSE+SHIELD', 278: 'CDCUT+RINGS', 282: 'REFLECT+SHIELD',
 }
 
 
@@ -308,6 +313,22 @@ def build_row(sid, spell, role, element, shape, cd, kind, S, i, names):
     util = sum(S.utility(p, cd) for p in parts)
     outs = [p for p in parts if p['kind'] in ('PULSE', 'LINE', 'RINGS', 'ECHO', 'REFLECT')]
     target, use, cap = S.c['target'], S.c['use'], S.c['capShare']
+    if not outs and any(p['kind'] == 'LEECH' for p in parts):
+        # no output part (a design kind of O982, LEECH+SHIELD): the leech keeps its share (every LEECH row heals 0.04, the
+        # tester check reads one number) and the shield is the free number
+        free = ([p for p in parts if p['kind'] == 'SHIELD'] or [p for p in parts if p['kind'] == 'LEECH'])[0]
+        rest = sum(S.utility(p, cd) for p in parts if p is not free)
+        worth = S.c['worth.' + free['kind'].lower()]
+        free['pct'] = min(1.0, max(0.01, round(max(0.0, target - rest) / worth * 100) / 100.0))
+        return {'id': sid, 'spell': spell, 'role': role, 'element': element, 'shape': shape, 'cooldown': fmt(cd), 'kind': kind,
+                'over': over_text(parts), 'name_en': names[sid]['name_en'], 'name_pt': names[sid]['name_pt']}
+    if len(outs) == 2:
+        # two output parts (a design kind of O982, RINGS+ECHO): they share the raw output evenly
+        raw = max(0.0, (target - util)) / use
+        for out in outs:
+            out['pct'] = min(1.0, max(0.02, round(raw / 2 / S.per_pct(out, shape, heal) * 100) / 100.0))
+        return {'id': sid, 'spell': spell, 'role': role, 'element': element, 'shape': shape, 'cooldown': fmt(cd), 'kind': kind,
+                'over': over_text(parts), 'name_en': names[sid]['name_en'], 'name_pt': names[sid]['name_pt']}
     if len(outs) != 1:
         raise SystemExit('gen_awakened: %s has %d output parts' % (kind, len(outs)))
     out = outs[0]

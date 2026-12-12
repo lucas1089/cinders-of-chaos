@@ -143,7 +143,8 @@ M.classDamage = {
 	-- Illusionist lines now have entries: the Juggernaut and the Elementalist keep a flat 1 under their own keys (a class entry
 	-- wins over the line's).
 	warrior = {{60, 1.01}, {100, 0.97}, {300, 0.767}, {500, 0.661}, {800, 0.759}, {1000, 0.818}},
-	juggernaut = {{60, 1}, {100, 1}, {300, 1}, {500, 1}, {800, 0.913}, {1000, 0.86}},
+	-- O982 (the Warrior line's new spells): the Juggernaut's level 1000 damage rose about 4% in class_dps_model.py, so 0.86 -> 0.827
+	juggernaut = {{60, 1}, {100, 1}, {300, 1}, {500, 1}, {800, 0.913}, {1000, 0.827}},
 	mystic = {{60, 1}, {100, 0.888}, {300, 1.38}, {500, 2.205}, {800, 1.71}, {1000, 1.465}},  -- O982 Mystic line: +1..2% to stay neutral with the new spells
 	elementalist = {{60, 1}, {100, 1.004}, {300, 1.078}, {500, 1.154}, {800, 1.2}, {1000, 1.233}},  -- O982 Mystic line: neutral with the new spells
 	illusionist = {{60, 1}, {100, 1}, {250, 1.05}, {300, 1.1}, {500, 1.276}, {800, 1.387}, {1000, 1.428}},  -- O982 Mystic line: neutral with the new spells

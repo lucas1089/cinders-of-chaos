@@ -321,6 +321,19 @@ function ev.onHealthChange(creature, attacker, primaryDamage, primaryType, secon
 		end
 		ctx.A, ctx.Aw = pair[1], pair[2]
 	end
+	-- O982: the armour axis of the class debuffs (Sunder Cry of the Warrior line) takes its share off the armour; the monster's own
+	-- debuff timers are read first, so the order of the healthchange events does not matter
+	local X = ChaosClassAuras
+	if X and X.debuffTotal and X.readDebuffs and X.debuffs then
+		local cut = try(function()
+			local t = (os.mtime and os.mtime()) or os.time() * 1000
+			X.readDebuffs(creature, t)
+			return X.debuffTotal(creature:getId(), "armour", t)
+		end)
+		if tonumber(cut) and cut > 0 and tonumber(ctx.A) and tonumber(ctx.Aw) then
+			ctx.A, ctx.Aw = ctx.A * (1 - cut), ctx.Aw * (1 - cut)
+		end
+	end
 	ctx.weaponCap = C.weaponShareCap(cfg(), class)
 	ctx.bonus = class == "elite" and cfg().rankResistBonus or 0
 	-- penetration (O464): the attacking player's (or its summon's master's) item modifiers. Elemental: points off the capped

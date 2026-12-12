@@ -878,7 +878,9 @@ def client_data_default(spells, model):
         # last, newest first, so every attack spell can be in Auto setup's rotation (O157)
         extra = sorted((x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and x['id'] not in held and
                         not model[x['words']]['flags'] & set(NO_PRESET + (ULTIMATE,))), key=lambda x: (-x['level'], x['id']))
-        # the class's ultimate (one per class line; not one of the 5 of a preset, cast by the helper when it is ready)
+        # the class's ultimate (one per class line; not one of the 5 of a preset, cast by the helper when it is ready). O982: a class
+        # with a new A5 has more than one: `ultimates` lists them all, the highest level first (the helper takes the first one the
+        # character can cast: the quest's at 1200, then the class's own A5, then its starting class's); `ultimate` is the first
         ult = [x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and
                ULTIMATE in model[x['words']]['flags']]
         # O982: a class with a new A5 has more than one ultimate; `ultimate` stays the one learned last (the line quest's), and
