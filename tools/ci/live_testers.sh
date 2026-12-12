@@ -8,7 +8,8 @@
 # usage: tools/ci/live_testers.sh TESTERS_ENV OUT_DIR
 #   TESTERS_ENV  WORK/testers.env of unity_live_check.sh --serve-only (mode 600: the state folder, the key file, the database login of the run)
 #   OUT_DIR      the artifact folder
-#   LT_MODE      guided (default) | checks
+#   LT_MODE      guided (default) | checks | worldwalk (O985: the bots walk every region of the installed campaign world, testers.py --worldwalk;
+#                the server needs UL_WORLD=campaign)
 #   LT_ONLY      optional comma list: guided rows or areas (tester_guided.select_rows), or check names (tester_checks.py)
 #   LT_BOSS      optional boss name for the check boss_copy_walk (testers.py --boss, O981 b: an act boss such as caelith too)
 #   LT_MINUTES   wall minutes of the bots (default 60, 5 to 300); a guided run ends sooner when every row has its verdict
@@ -30,9 +31,9 @@ REPORTER="$REPO/tools/ci/live_testers_report.py"
 [ -f "$ENVF" ] || { echo "no env file $ENVF" >&2; exit 2; }
 [ -f "$TESTERS" ] || { echo "no testers script $TESTERS" >&2; exit 2; }
 case "$MODE" in
-  guided | checks) ;;
+  guided | checks | worldwalk) ;;
   *)
-    echo "LT_MODE must be guided or checks" >&2
+    echo "LT_MODE must be guided, checks or worldwalk" >&2
     exit 2
     ;;
 esac
@@ -40,8 +41,8 @@ if ! [[ "$MINUTES" =~ ^[0-9]+$ ]] || [ "$MINUTES" -lt 5 ] || [ "$MINUTES" -gt 30
   echo "LT_MINUTES must be a number from 5 to 300" >&2
   exit 2
 fi
-if [ -n "$ONLY" ] && ! [[ "$ONLY" =~ ^[A-Za-z0-9_\ ,-]+$ ]]; then
-  echo "LT_ONLY: names of rows, areas or checks separated by commas" >&2
+if [ -n "$ONLY" ] && ! [[ "$ONLY" =~ ^[A-Za-z0-9_:\ ,-]+$ ]]; then
+  echo "LT_ONLY: names of rows, areas, checks or world regions separated by commas" >&2
   exit 2
 fi
 if [ -n "$BOSS" ] && ! [[ "$BOSS" =~ ^[A-Za-z0-9\ \',-]{1,40}$ ]]; then
@@ -109,11 +110,11 @@ SNAPPID=$!
 
 args=(run --key-file "$KEYFILE" --server-dir "$SERVER" --state "$STATE" --count "$COUNT" --minutes "$MINUTES" --live-dir "$LIVE"
   --scenarios "$REPO/server/tools/tester_scenarios.json" --closed)
-if [ "$MODE" = guided ]; then
-  args+=(--guided)
-else
-  args+=(--checks)
-fi
+case "$MODE" in
+  guided) args+=(--guided) ;;
+  worldwalk) args+=(--worldwalk) ;;
+  *) args+=(--checks) ;;
+esac
 if [ -n "$TFS_LOG" ]; then args+=(--log "$TFS_LOG"); fi
 # the login server of the run (unity_live_check.sh puts it on 17171): without this the bots knock on 7171 and every login is refused
 if [ -n "$HOST" ]; then args+=(--host "$HOST"); fi

@@ -126,6 +126,8 @@
 --     v65 (O975): before those legs, the route of the map itself (H.routeFind: a search over the tiles of the path's box to the nearest
 --     monster of the floor by walking, or to the arrival) and the engine walks a short leg of it (`route`, `leg`): the engine's own search
 --     gives up about 6 steps out, the camp of a planned hunt is 30-60 steps from its spawns
+--   * v68 (O985): "!tester campaign [state | seal | open | go X Y Z]": the campaign world of the whole-world walk (tester_worldwalk.py);
+--     seal / open / go are TEST ONLY (closed test mode): the act gates for the bot, a step to a region's start
 --   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
 --     (testers_boss_config.lua actBosses, asked by name only); the answer's `layer` names an act boss copy's effect layer: the fight phase,
 --     the outfit shader set now and the one of the phase, and every layer the server set in order ("phase:id", campaign_bosses.lua)
@@ -163,7 +165,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 67
+HELPER_VERSION = 68
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -7359,4 +7361,67 @@ for _, p in ipairs(Game.getPlayers and Game.getPlayers() or {}) do
 		p:registerEvent("TesterHelperHealth")
 		p:registerEvent("TesterHelperDeath")
 	end
+end
+
+-- O985 (v68): `!tester campaign [state | seal | open | go X Y Z]`, the campaign world of the whole-world walk (tester_worldwalk.py). state: the
+-- map, whether the campaign data runs (ChaosCampaign.active), the bot's act bits and its "finished" mark; seal / open: that mark off / on
+-- (campaign_config.lua storage +4, the account cache of campaign.lua dropped), so the walk sees an act gate refuse and then let through;
+-- go: the TEST ONLY step to a free tile within 3 of a place (the start of a bot's region), counted by the bot as a fallback. seal, open
+-- and go only in the closed test mode; nothing is answered as live content while the map has no campaign
+function commands.campaign(player, arg)
+	local want, usage = H.parseCampaign(arg)
+	if not want then
+		tell(player, "campaign", {err = usage})
+		return
+	end
+	local X = rawget(_G, "ChaosCampaign")
+	local cfg = X and X.config
+	local st = cfg and cfg.storage
+	local okM, mapName = pcall(function() return configManager.getString(configKeys.MAP_NAME) end)
+	local function state(extra)
+		local d = {map = okM and mapName or nil, v = HELPER_VERSION, pos = posOf(player:getPosition()),
+			active = (X and X.active and X.active()) and true or false}
+		if st then
+			d.acts = math.max(0, tonumber(player:getStorageValue(st.base + st.acts)) or 0)
+			d.finished = math.max(0, tonumber(player:getStorageValue(st.base + st.finished)) or 0)
+		end
+		for k, v in pairs(extra or {}) do
+			d[k] = v
+		end
+		return d
+	end
+	if not (X and X.active and X.active() and st) then
+		tell(player, "campaign", state({err = H.CAMPAIGN_OFF}))
+		return
+	end
+	if H.campaignTestOnly(want.what) and not closedOn() then
+		tell(player, "campaign", state({err = "closed test mode is off"}))
+		return
+	end
+	if want.what == "seal" or want.what == "open" then
+		player:setStorageValue(st.base + st.finished, want.what == "open" and 1 or 0)
+		-- the account cache holds the answer (the saved rows of the account may still say finished until the next save)
+		if X.accounts then
+			X.accounts[player:getAccountId()] = {done = want.what == "open", at = os.time()}
+		end
+		print(string.format("[tester-helper] campaign %s for %s (TEST ONLY)", want.what, player:getName()))
+		tell(player, "campaign", state({did = want.what}))
+		return
+	end
+	if want.what == "go" then
+		local spot = freeNear(Position(want.x, want.y, want.z), nil, 3)
+		if not spot then
+			tell(player, "campaign", state({err = "no free tile there", at = {x = want.x, y = want.y, z = want.z}}))
+			return
+		end
+		player:teleportTo(spot)
+		if not landed(player, spot) then
+			tell(player, "campaign", state({err = "the teleport was refused", at = posOf(spot)}))
+			return
+		end
+		print(string.format("[tester-helper] campaign go %d,%d,%d for %s (TEST ONLY)", spot.x, spot.y, spot.z, player:getName()))
+		tell(player, "campaign", state({did = "go"}))
+		return
+	end
+	tell(player, "campaign", state())
 end

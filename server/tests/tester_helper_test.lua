@@ -5620,6 +5620,68 @@ do
 		saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
 end
 
+-- O985 (v66): `!tester campaign` for the whole-world walk: the state of the campaign map, the TEST ONLY seal / open of the bot's "finished"
+-- mark (campaign_config.lua storage +4) and the step to a free tile of the world, only in the closed test mode
+do
+	check(HELPER_VERSION >= 66, "the helper is version 66 or later (O985: campaign)")
+	check(H.COMMANDS.campaign and H.parseCommand("campaign state #4") == "campaign", "campaign is a registered command")
+	eq(H.parseCampaign("").what, "state", "campaign: no word is the state")
+	eq(H.parseCampaign(" OPEN ").what, "open", "campaign open")
+	eq(H.parseCampaign("seal").what, "seal", "campaign seal")
+	local g = H.parseCampaign("go 40100 40200 7")
+	check(g and g.what == "go" and g.x == 40100 and g.y == 40200 and g.z == 7, "campaign go X Y Z")
+	check(H.parseCampaign("go 1 2") == nil and H.parseCampaign("go 1 2 16") == nil and H.parseCampaign("go a b c") == nil
+		and H.parseCampaign("go 1.5 2 7") == nil and select(2, H.parseCampaign("open 5")) == H.CAMPAIGN_USAGE, "campaign: anything else is the usage")
+	check(H.campaignTestOnly("seal") and H.campaignTestOnly("open") and H.campaignTestOnly("go") and not H.campaignTestOnly("state"),
+		"campaign: the TEST ONLY words")
+
+	local saved = {ChaosCampaign, ChaosTestersCore, configManager, configKeys, Tile}
+	local tp = creature(268435497, "Tester Cmp", {store = {[ST] = 1}})
+	ChaosCampaign = nil
+	talks["!tester"].onSay(tp, "!tester", "campaign #90")
+	check(last(tp):find('"err":"' .. H.CAMPAIGN_OFF .. '"', 1, true), "campaign: no campaign on the map: " .. last(tp))
+	local ccfg = dofile("data/scripts/chaos/campaign_config.lua")
+	local fin = ccfg.storage.base + ccfg.storage.finished
+	local active = true
+	ChaosCampaign = {config = ccfg, accounts = {[7] = {done = false, at = os.time()}}, active = function() return active end}
+	configKeys = {MAP_NAME = 1}
+	configManager = {getString = function() return "campaign_world" end, getNumber = function() return 0 end}
+	function tp:getAccountId() return 7 end
+	talks["!tester"].onSay(tp, "!tester", "campaign state #91")
+	local m = last(tp)
+	check(m:find('"active":true', 1, true) and m:find('"map":"campaign_world"', 1, true) and m:find('"finished":0', 1, true)
+		and m:find('"seq":91', 1, true), "campaign state: the map and the marks: " .. m)
+	local closed = false
+	ChaosTestersCore = {closedOn = function() return closed end}
+	talks["!tester"].onSay(tp, "!tester", "campaign open #92")
+	check(last(tp):find('"err":"closed test mode is off"', 1, true) and (tp.store[fin] or 0) < 1, "campaign open: refused while closed mode is off")
+	closed = true
+	talks["!tester"].onSay(tp, "!tester", "campaign open #93")
+	check(tp.store[fin] == 1 and last(tp):find('"did":"open"', 1, true) and last(tp):find('"finished":1', 1, true)
+		and ChaosCampaign.accounts[7] and ChaosCampaign.accounts[7].done == true, "campaign open: the mark on, the account cache open: " .. last(tp))
+	talks["!tester"].onSay(tp, "!tester", "campaign seal #94")
+	check(tp.store[fin] == 0 and last(tp):find('"did":"seal"', 1, true) and ChaosCampaign.accounts[7].done == false,
+		"campaign seal: the mark off, the account cache sealed")
+	Tile = function(p)
+		if p.x == 40100 and p.y == 40200 then
+			return nil -- the asked tile itself is no tile: a free one beside it is taken
+		end
+		return {getGround = function() return true end, hasFlag = function() return false end, getTopCreature = function() return nil end}
+	end
+	talks["!tester"].onSay(tp, "!tester", "campaign go 40100 40200 7 #95")
+	m = last(tp)
+	local at = tp:getPosition()
+	check(m:find('"did":"go"', 1, true) and at.z == 7 and math.max(math.abs(at.x - 40100), math.abs(at.y - 40200)) <= 3
+		and not (at.x == 40100 and at.y == 40200), "campaign go: a free tile beside the place: " .. m)
+	Tile = function() return nil end
+	talks["!tester"].onSay(tp, "!tester", "campaign go 40500 40500 7 #96")
+	check(last(tp):find('"err":"no free tile there"', 1, true), "campaign go: no tile, said: " .. last(tp))
+	active = false
+	talks["!tester"].onSay(tp, "!tester", "campaign open #97")
+	check(last(tp):find('"err":"' .. H.CAMPAIGN_OFF .. '"', 1, true), "campaign: inert while the campaign does not run on the map")
+	ChaosCampaign, ChaosTestersCore, configManager, configKeys, Tile = saved[1], saved[2], saved[3], saved[4], saved[5]
+end
+
 print = origPrint
 print(string.format("tester_helper_test: %d checks, %d failures", count, failures))
 os.exit(failures == 0 and 0 or 1)

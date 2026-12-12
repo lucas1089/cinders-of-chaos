@@ -10,7 +10,7 @@ by hand, as root:
   run      log them in and play until --minutes are over (default 60), then log out
              python3 -I testers.py run --key-file /etc/chaos/tester-client-key --server-dir SERVER
                  [--state DIR] [--minutes 60] [--count N] [--host 127.0.0.1] [--port 7171] [--log SERVER_LOG]
-                 [--scenarios FILE] [--ramp 1.0] [--keystones] [--checks] [--guided]
+                 [--scenarios FILE] [--ramp 1.0] [--keystones] [--checks] [--guided] [--worldwalk]
   report   the bug harvest of the last run (the bots' results and the server log since the run started)
              python3 -I testers.py report [--state DIR] [--log SERVER_LOG] [--scenarios FILE]
   cleanup  delete the tester accounts, their characters and every database row of them; nothing else
@@ -50,6 +50,10 @@ O804-O818 module, the journey's walk, a helper probe, a window per opcode of --s
 a failed row is tried once more, then FAIL with the reason; a closed row with closed mode off is SKIP. The report's "Guided run (O820)" has a line
 per row (FAIL first) and the totals OK / FAIL / SKIP / no test yet. With --closed; not with --journey, --keystones, --checks or --video.
 --only KEY,AREA keeps just those rows (tester_guided.select_rows; the live tester run in CI, tools/ci/live_testers.sh).
+--worldwalk (O985, tester_worldwalk.py, helper v68 `!tester campaign`): 4 bots (or --count N) share the regions of the installed campaign world
+(every city: its temple, NPCs and portal room; every act: its zone starts, cave links, boss rooms and gate; the crossings between continents) and
+walk every target on foot; the report's "Whole-world walk of the campaign map (O985)" gives PASS / FAIL / INCOMPLETE and every failing target.
+With --closed; not with --guided, --journey, --keystones, --checks or --video. --only REGION,KIND keeps those regions (city:ID, act:ID, act ...).
 --boss NAME (O981 b, helper v67; with --checks or --guided): boss_copy_walk asks for the copy of that boss (a part of its name, an act boss of the
 campaign too, e.g. caelith) instead of the highest key boss of the level, and checks an act boss's effect layer in each fight phase.
 --closed (O582, tester_closed.py; the switch data/chaos_testers_closed must be on): closed test mode. Two tester guilds are made
@@ -147,6 +151,7 @@ import tester_checks as TX  # noqa: E402  (the system checks, O110)
 import tester_closed as TCL  # noqa: E402  (closed test mode, O582)
 import tester_journey as TJ  # noqa: E402  (the levelling journey on foot, O654)
 import tester_guided as TGD  # noqa: E402  (the guided run: 4 bots walk a fixed checklist of every system, O820)
+import tester_worldwalk as TWW  # noqa: E402  (O985: the whole-world walk of the campaign map)
 import tester_weapons as TW  # noqa: E402  (what a weapon is worth to a class's spells, O665)
 import bot_live as BL  # noqa: E402  (the live state of the bots for the staff map, O727)
 import tester_explore as TE  # noqa: E402  (bots that walk, explore and decide by their needs, O803)
@@ -450,13 +455,22 @@ def setup(a):
     vocs = LT.parse_vocations(LT.read_text(os.path.join(data, 'XML', 'vocations.xml')))
     classes = plan_classes(a.classes, vocs)
     levels = [int(v) for v in a.levels.split(',') if v.strip()]
-    poi = LT.read_text(os.path.join(data, 'chaos_poi.lua'))
-    temples = [m[1:] for m in LT.poi_marks(poi) if m[0] == 'temple']
-    hunts = LT.hunt_marks(poi)
-    if not temples:
-        sys.exit('no temple marks in data/chaos_poi.lua (install step poi)')
+    world = TWW.load_world(a.server_dir)
+    if world is not None:
+        # O985: a generated world (install_world.py): its own temples, zone starts and spawn file; data/chaos_poi.lua and the first
+        # spawn file of data/world are the base map's there
+        temples, hunts = TWW.world_marks(world)
+        spawns = [world['spawn']] if os.path.isfile(world['spawn']) else []
+        if not temples:
+            sys.exit('no temples in the installed world %s (data/world/%s.json, -campaign.json)' % (world['id'], world['id']))
+    else:
+        poi = LT.read_text(os.path.join(data, 'chaos_poi.lua'))
+        temples = [m[1:] for m in LT.poi_marks(poi) if m[0] == 'temple']
+        hunts = LT.hunt_marks(poi)
+        if not temples:
+            sys.exit('no temple marks in data/chaos_poi.lua (install step poi)')
+        spawns = sorted(__import__('glob').glob(os.path.join(data, 'world', '*-spawn.xml')))[:1]
     plan = plan_bots(a.count, classes, levels)
-    spawns = sorted(__import__('glob').glob(os.path.join(data, 'world', '*-spawn.xml')))[:1]
     index = LT.spawn_index(LT.read_text(spawns[0])) if spawns else None
     centres = None
     pool = os.path.join(data, 'scripts', 'chaos', 'bounty_pool.lua')
@@ -469,6 +483,8 @@ def setup(a):
     positions = place_testers([lv for _, lv in plan], hunts, temples, index, centres)
     if a.journey:   # O654: the characters begin where a new one does, in the temple of Cinderhold; the journey takes them to the hunts
         positions = [TJ.start_position(temples) for _ in plan]
+    if getattr(a, 'worldwalk', False):   # O985: the world walk begins in the first temple of the world (each bot then goes to its region)
+        positions = [tuple(temples[0]) for _ in plan]
     # names: the first free "Tester Xxx" (a name a player already has is skipped, never touched)
     taken = {r[0] for r in rows(sql(["SELECT `name` FROM `players` WHERE `name` LIKE 'Tester %';"]))}
     bots, i = [], 0
@@ -2295,7 +2311,9 @@ def spare_entries(names, classes, server_dir):
     tester_auction.SPARE_LEVEL, the class of its ring bot, in a temple): [{'account', 'password', 'name', ...}] for setup_statements"""
     data = os.path.join(server_dir, 'data')
     vocs = LT.parse_vocations(LT.read_text(os.path.join(data, 'XML', 'vocations.xml')))
-    temples = [m[1:] for m in LT.poi_marks(LT.read_text(os.path.join(data, 'chaos_poi.lua'))) if m[0] == 'temple']
+    world = TWW.load_world(server_dir)   # O985: a generated world's temples, not the base map's marks
+    temples = TWW.world_marks(world)[0] if world is not None else \
+        [m[1:] for m in LT.poi_marks(LT.read_text(os.path.join(data, 'chaos_poi.lua'))) if m[0] == 'temple']
     out = []
     for k, (name, cls) in enumerate(zip(names, classes)):
         if cls not in vocs or not temples or not safe_name(name):
@@ -3161,6 +3179,8 @@ class TesterBot(LT.Bot):
                 name, why, score = None, None, None
                 if getattr(self.args, 'guided', False) and not self.guided_done:
                     name = 'guided'   # O820: the checklist of the guided run, row by row (tester_guided.py)
+                elif getattr(self.args, 'worldwalk', False):
+                    name = 'worldwalk'   # O985: the walk of its regions of the campaign world (tester_worldwalk.py), the only thing this run does
                 elif getattr(self.args, 'keystones', False) and not self.keytest_done:
                     name = 'keytest'  # before anything else, until it is through (it goes on after a death and a new login)
                 elif (getattr(self.args, 'checks', False) or getattr(self.args, 'closed', False)) and not self.checks_done:
@@ -10087,6 +10107,85 @@ TesterBot.guided_checks = None       # its CheckRun for the check rows (apart fr
 TesterBot.guided_done = False
 
 
+# ------------------------------------------------------------------------------------------------ the whole-world walk (O985)
+WORLDWALK = {'regions': {}, 'bots': set(), 'done': set()}   # the regions of a --worldwalk run by id, its bots, the bots through their list
+WORLDWALK_REST = 20.0   # seconds a bot through its regions walks round its temple before it looks again whether the others are through
+
+
+def worldwalk_setup(a, bots, results, clock):
+    """O985: the campaign world of the server folder (tester_worldwalk.load_world), its plan split among the bots by region;
+    results.d['worldwalk'] holds the plan, every row and the verdict's numbers"""
+    world = TWW.load_world(a.server_dir)
+    regions = TWW.plan(world) if world is not None else []
+    if getattr(a, 'only', ''):   # --only REGION,KIND: those regions (city:ID, act:ID, stairs:ID) or kinds (city, act, stairs)
+        want = {w.strip() for w in a.only.split(',') if w.strip()}
+        regions = [r for r in regions if r['id'] in want or r['kind'] in want]
+    split = TWW.assign(regions, [b.name for b in bots])
+    st = results.d['worldwalk'] = TWW.new_state(regions, split)
+    st['world'] = world['id'] if world is not None else None
+    WORLDWALK['regions'] = {r['id']: r for r in regions}
+    WORLDWALK['bots'] = {b.name for b in bots}
+    WORLDWALK['done'] = set()
+    WORLDWALK['clock'] = clock
+    if world is None:
+        print('world walk (O985): no generated world installed in %s (data/world/chaos_world.json naming the mapName of config.lua): '
+              'nothing to walk' % a.server_dir, flush=True)
+    print('world walk (O985): world %s, %d regions, %d targets, %d bots (%s)' % (
+        st['world'], len(regions), st['planned'], len(bots), ', '.join('%s %d' % (n, len(r)) for n, r in split.items())), flush=True)
+
+
+def worldwalk_end(bots, results):
+    """O985: the targets no bot reached before the run ended are rows 'skip' with "not reached" (INCOMPLETE in the verdict)"""
+    st = results.d.get('worldwalk')
+    if st is None:
+        return
+    TWW.not_reached(st, list(WORLDWALK['regions'].values()))
+    v, why = TWW.verdict(st)
+    st['verdict'], st['why'] = v, why
+    WORLDWALK['regions'] = {}
+
+
+async def worldwalk_do(self, clock):
+    """O985: the bot's regions one after the other (tester_worldwalk.walk_region): every target on foot, judged there; the act gates
+    open for it first (`campaign open`, TEST ONLY), so the walk crosses every act. A bot that left the game goes on with the same target
+    after its next login. Through its list it walks round the temple until every bot is through, then the run ends"""
+    st = self.results.d.get('worldwalk')
+    if st is None:
+        return None
+    self.stay = True
+    io = ExploreIO(self, clock)
+    ex = self.explorer_of()
+    if not getattr(self, 'worldwalk_opened', False):
+        r = await io.helper('campaign open', 'campaign', TWW.ANSWER)
+        if not isinstance(r, dict) or r.get('err'):
+            why = r.get('err') if isinstance(r, dict) else 'no answer'
+            st.setdefault('errors', []).append('%s: campaign open: %s' % (self.name, why))
+            self.results.count('failures', 'world walk: `!tester campaign open` refused: %s (helper v68 and closed test mode)' % why, self)
+            WORLDWALK['done'].add(self.name)
+        else:
+            self.worldwalk_opened = True
+    if self.name not in WORLDWALK['done']:
+        for rid in st['split'].get(self.name, []):
+            region = WORLDWALK['regions'].get(rid)
+            if region is None:
+                continue
+            self.live_set(goal='World walk', why='walks %s on foot (%s)' % (region['name'], rid),
+                          plan=['Every target of the region on foot', 'At each: hi to the NPC, the hole, the portal, the gate sealed and open'])
+            if not await TWW.walk_region(io, ex, st, region):
+                return True   # the bot left the game: the next login goes on with the same target
+        WORLDWALK['done'].add(self.name)
+        self.results.log(self, 'do', 'world walk: its regions are through')
+    if WORLDWALK['done'] >= WORLDWALK['bots']:
+        clock['stop'] = True
+        return True
+    await self.stroll(clock, WORLDWALK_REST, 'its regions are through: waits for the others')
+    return True
+
+
+TesterBot.do_worldwalk = worldwalk_do   # O985: the behaviour `worldwalk` of act()
+TesterBot.worldwalk_opened = False
+
+
 # ------------------------------------------------------------------------------------------------ run
 def class_spells(spells, model, vocation, level, auto=None):
     """{'rotation': attack and support spells (loadtest.rotation_for), 'heal': the best healing spell (or None)}. `auto` (O663): (the Auto setup table of
@@ -10148,6 +10247,8 @@ async def run_bots(a, entries):
         seen_class[e.get('class')] = bots[-1].class_index + 1
     if getattr(a, 'guided', False):
         guided_setup(a, bots, results, clock)   # O820: the checklist split among the bots
+    if getattr(a, 'worldwalk', False):
+        worldwalk_setup(a, bots, results, clock)   # O985: the campaign world's regions split among the bots
     saver = asyncio.ensure_future(save_results_loop(a, results))
     liver = asyncio.ensure_future(live_loop(board)) if board is not None else None
     tasks = []
@@ -10158,6 +10259,7 @@ async def run_bots(a, entries):
         await asyncio.sleep(a.ramp)
     await asyncio.gather(*tasks)
     guided_end(bots, results)   # O820: the rows no bot reached are SKIP "not reached"
+    worldwalk_end(bots, results)   # O985: the targets no bot reached, and the verdict
     for bot in bots:
         bot.flush_keytest('the run ended before the bot was through: it was out of the game or dead')
         if bot.checks is not None and not bot.checks_flushed:
@@ -10443,6 +10545,8 @@ def report_text(a):
         text += '\n'.join(TA.report_lines(res['auction'])) + '\n'
     if res.get('guided'):   # O820: the checklist of the guided run: FAIL rows first, the table, the totals
         text += '\n'.join(TGD.report_lines(res['guided'])) + '\n'
+    if res.get('worldwalk'):   # O985: the whole-world walk: verdict, targets by kind, FAIL rows, the split
+        text += '\n'.join(TWW.report_lines(res['worldwalk'])) + '\n'
     if res.get('daily'):   # O818: daily claims and streaks, pass tiers and claims, tasks done and counted, the findings
         text += '\n'.join(DLY.report_lines(res['daily'])) + '\n'
     if not log:
@@ -10489,7 +10593,7 @@ def parse(argv):
                 '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int}
     vals = dict(defaults)
-    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--teleports': False, '--guided': False}
+    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--teleports': False, '--guided': False, '--worldwalk': False}
     i = 1
     while i < len(argv):
         k = argv[i]
@@ -10534,6 +10638,14 @@ def parse(argv):
                  'server/README.md "Guided tester run (O820)")')
     if a.guided and a.cmd == 'run' and a.count is None:
         a.count = TGD.BOTS
+    a.worldwalk = flags['--worldwalk']   # O985: the bots walk the whole campaign world by region (tester_worldwalk.py)
+    if a.worldwalk and (a.guided or a.journey or a.keystones or a.video or a.checks):
+        sys.exit('--worldwalk is a run of its own: not with --guided, --journey, --keystones, --video or --checks '
+                 '(server/README.md "Whole-world walk of the campaign map (O985)")')
+    if a.worldwalk and a.cmd == 'run' and not a.closed:
+        sys.exit('--worldwalk needs --closed (its gate test and its steps to a region are TEST ONLY)')
+    if a.worldwalk and a.cmd == 'run' and a.count is None:
+        a.count = TWW.BOTS
     a.no_gear = flags['--no-gear']   # O658: no gear-up before the hard checks (the old gearless run, for a comparison)
     if a.journey and (a.keystones or a.checks or a.closed):
         sys.exit('--journey is a run of its own: not with --keystones, --checks or --closed (server/README.md "The levelling journey on foot (O654)")')

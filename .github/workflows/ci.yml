@@ -2538,6 +2538,7 @@ jobs:
         run: |
           python3 -I tools/ci/live_switches.py check
           python3 -I tools/ci/live_testers_test.py
+          python3 -I tools/ci/live_world_test.py
           shellcheck tools/ci/live_testers.sh
 
       - name: 'Client pack tool (format 2: round trip, exclusions, compression, determinism, wrong key, tamper, zlib length checks; the sprite pair volumes of --split-things, O901; the encrypted pair in the volumes and --require-pair, O904)'
@@ -3011,6 +3012,10 @@ jobs:
       - name: Tester bots that walk and explore (utility pick, personalities, region spread, anomaly rules, stand watch; O803)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_explore_test.py
+
+      - name: Whole-world walk of the campaign map (installed world read, plan of every city / act / crossing, split by region, fake bots on a fake world, PASS / FAIL / INCOMPLETE; O985)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_worldwalk_test.py
 
       - name: Tester bots in parties and talking (share rule, partner pick, invites, handover, leave rules, lines by context, pace and cap, answers, deliveries, talk packets; O804)
         if: env.CI_ALL == 'true'
