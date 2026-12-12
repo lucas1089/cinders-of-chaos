@@ -384,6 +384,25 @@ for p, q in zip(pool, ech):
 check(pool[0].dmg == R.analyse(spells_r, model_r, 'Warrior', 500)['pool'][0].dmg, 'rite_pool leaves the analysed pool alone')
 check(R.rites_problems(spells_r, model_r) == [], 'rotation_sim.py --rites --check passes')
 
+# the batch sums (simulate_many, set_stats_many: numpy rows, cached timelines) give simulate() / set_stats() bit for bit
+for cls in ('Monk', R.mine_classes(spells_r)[0]):
+    bpool = R.variant_pool(spells_r, model_r, cls, 500, cls in R.mine_classes(spells_r))
+    rots = list(R.all_sets(bpool))
+    cost = {s['words']: s['mana'] for s in spells_r if cls in s['vocations'] and s['group'] == 'attack'}
+    many, sims = R.set_stats_many(rots, bpool, cost, cls, 500), R.simulate_many(rots, bpool)
+    R._TIMELINES.clear()
+    one = []
+    for rot in rots:
+        el = {}
+        one.append(R.set_stats(rot, cost, cls, 500, el) + (R.main_element(el),))
+    check(many == one, '%s: set_stats_many is set_stats of every set (%d sets)' % (cls, len(rots)))
+    check(sims == [R.simulate(rot)[1:] for rot in rots], '%s: simulate_many is simulate of every set' % cls)
+    keep_np, R._np = R._np, None  # the path without numpy
+    try:
+        check(R.set_stats_many(rots, bpool, cost, cls, 500) == one, '%s: set_stats_many without numpy' % cls)
+    finally:
+        R._np = keep_np
+
 if fails:
     for f in fails:
         print('FAIL ' + f)
