@@ -495,7 +495,17 @@ ICONS = [  # (spell name, theme, glyph)
     ('Overflow', 'water', 'wave'), ('Brittle Frost', 'frost', 'crystal'), ('Cinder Cocoon', 'ember', 'shield'),
     ('Mirror Needle', 'arcane', 'missile'), ('Phantasm Swirl', 'shadow', 'ghost'), ('False Floor', 'shadow', 'rift'),
     ('Kaleidoscope Ray', 'arcane', 'ricochet'), ('Hall of Endless Reflections', 'arcane', 'eye'), ('Lucid Haven', 'holy', 'ring'),
-    ("Muse's Grace", 'light', 'arrowup'), ('Mind Fog', 'shadow', 'smoke'), ('Prismatic Renewal', 'holy', 'burst')]
+    ("Muse's Grace", 'light', 'arrowup'), ('Mind Fog', 'shadow', 'smoke'), ('Prismatic Renewal', 'holy', 'burst'),
+    # Necromancer line (O982, cells 427-453): the new spells of the Necromancer, the Lich and the Bone Lord (ids 364-390)
+    ('Grave Hand', 'necrotic', 'palm'), ('Bone Chain', 'bone', 'chain'), ('Plague Pit', 'poison', 'dots'),
+    ('Soul Lance', 'shadow', 'missile'), ('Requiem of the Hollow', 'shadow', 'gravenova'), ('Graveyard Chill', 'frost', 'smoke'),
+    ('Dark Pact', 'blood', 'drop'), ('Enfeeble', 'shadow', 'chain'), ('Corpse Feast', 'necrotic', 'drop'),
+    ('Frost Wraith Bolt', 'frost', 'ghost'), ('Soul Tether', 'necrotic', 'nodes'), ('Withering Field', 'poison', 'leaf'),
+    ('Phylactery Burst', 'necrotic', 'crystal'), ('Eternal Winter of the Grave', 'frost', 'gravenova'),
+    ('Necrotic Presence', 'shadow', 'rift'), ('Soul Harvest', 'necrotic', 'swirl'), ('Curse of Frailty', 'shadow', 'skull'),
+    ('Grave Restoration', 'frost', 'cross'), ('Skeletal Volley', 'bone', 'shrapnel'), ('Ossuary Wall', 'bone', 'thorns'),
+    ('Marrow Quake', 'bone', 'mountain'), ('Legion March', 'necrotic', 'banner'), ('Throne of Bones', 'bone', 'gate'),
+    ('Marrow Ward', 'bone', 'shield'), ('Calcify', 'bone', 'golem'), ('Bone Cage', 'bone', 'ribs'), ('Bone Mending', 'bone', 'ring')]
 
 def render(theme, glyph):
     c = COL[theme]

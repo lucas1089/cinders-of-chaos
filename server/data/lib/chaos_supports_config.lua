@@ -83,6 +83,13 @@ return {
 		[315] = "buff", [316] = "buff", [317] = "buff", [324] = "buff", [325] = "buff", [326] = "buff", [333] = "buff",
 		[334] = "buff", [335] = "buff",
 		[318] = "heal", [327] = "heal", [336] = "heal",
+		-- Necromancer line (O982): the scripts call _necro_new.lua, so the parse reads every one as a buff; the attacks and the
+		-- heals by their shape (a chain or a delayed blast on one target is single), the auras, buffs and debuffs stay buffs
+		[364] = "single", [365] = "single", [366] = "area", [367] = "area", [368] = "area", [372] = "heal",
+		[373] = "single", [374] = "single", [375] = "area", [376] = "area", [377] = "area", [381] = "heal",
+		[382] = "single", [383] = "area", [384] = "area", [385] = "area", [386] = "area", [390] = "heal",
+		[369] = "buff", [370] = "buff", [371] = "buff", [378] = "buff", [379] = "buff", [380] = "buff",
+		[387] = "buff", [388] = "buff", [389] = "buff",
 	},
 
 	-- ------------------------------------------------------------------ the supports

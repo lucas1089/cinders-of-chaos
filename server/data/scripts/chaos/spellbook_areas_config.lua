@@ -53,5 +53,18 @@ ChaosSpellbookAreas = {
 	["Phantasm Swirl"] = {shape = "around", radius = 2},      -- every enemy within 2 sqm of you
 	["False Floor"] = {shape = "circle", radius = 1},         -- the 3 x 3 under the target, 3 pulses
 	["Kaleidoscope Ray"] = {shape = "line", length = 6},      -- a ray of 6 tiles that bends to the target
-	["Hall of Endless Reflections"] = {shape = "circle", radius = 2} -- six images round the target, radius 1 each
+	["Hall of Endless Reflections"] = {shape = "circle", radius = 2}, -- six images round the target, radius 1 each
+	-- Necromancer line (O982): the new spells of new_spells_necromancer_config.lua that hit more than their target
+	["Bone Chain"] = {shape = "circle", radius = 3},          -- jumps to 2 more within 3 sqm of the last one hit
+	["Plague Pit"] = {shape = "circle", radius = 1},          -- the 3x3 pit on the target, 4 pulses
+	["Soul Lance"] = {shape = "line", length = 6},            -- 6 tiles in front of you
+	["Requiem of the Hollow"] = {shape = "around", radius = 4}, -- every enemy within 4 sqm of you, 3 phases
+	["Soul Tether"] = {shape = "circle", radius = 3},         -- the target and 2 more within 3 sqm
+	["Withering Field"] = {shape = "circle", radius = 1},     -- the 3x3 field on the target, 4 pulses
+	["Phylactery Burst"] = {shape = "circle", radius = 2},    -- the burst within 2 sqm of the target after 1.5 s
+	["Eternal Winter of the Grave"] = {shape = "around", radius = 4}, -- every enemy within 4 sqm of you, 6 pulses
+	["Ossuary Wall"] = {shape = "line", length = 5},          -- 5 tiles in front of you
+	["Marrow Quake"] = {shape = "around", radius = 2},        -- every enemy within 2 sqm of the golem, or of you without one
+	["Legion March"] = {shape = "line", length = 6},          -- 6 tiles in front of you
+	["Throne of Bones"] = {shape = "around", radius = 3}      -- every enemy within 3 sqm of you, 3 ruptures
 }

@@ -877,6 +877,9 @@ SPELL_ICONS = {
     # Mystic line (O982): the new auras and buffs (server new_spells_mystic_config.lua, registry keys ns_<spell key>)
     'ns_arcane_resonance': 'vael aeth kin', 'ns_arcane_surge': 'vyr aeth', 'ns_elemental_attunement': 'vael kin pyr hyr',
     'ns_lucid_haven': 'vael spek ael', 'ns_muses_grace': 'vyr kin nir', 'ns_overflow': 'vyr gal aeth',
+    # Necromancer line (O982): the auras and buffs of the new spells show their spell's icon
+    'ns_calcify': 'vyr kal oss', 'ns_dark_pact': 'vyr cruor nyx', 'ns_graveyard_chill': 'vyr kin nyx',
+    'ns_marrow_ward': 'tor kin oss', 'ns_necrotic_presence': 'vyr kin putr', 'ns_soul_harvest': 'vyr anh kal',
 }
 
 DEBUFFS = {'poison', 'burning', 'energy', 'bleeding', 'drowning', 'freezing', 'dazzled', 'cursed', 'paralyze', 'drunk',

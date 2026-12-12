@@ -902,3 +902,90 @@ id,spell,tier,pick,role,element,kind,over,name_en,name_pt
 417,Harmony of Breath,I,2,heal,,PULSE,,Pulse,Pulso
 417,Harmony of Breath,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
 417,Harmony of Breath,II,2,heal,,LINK,,Link,Elo
+364,Grave Hand,I,1,damage,death,ECHO,,Echo,Eco
+364,Grave Hand,I,2,damage,death,PULL,,Gravity Pull,Atração Gravitacional
+364,Grave Hand,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+364,Grave Hand,II,1,damage,death,OVERCHARGE,,Overcharge,Sobrecarga
+364,Grave Hand,II,2,damage,death,CASCADE,,Cascade,Cascata
+365,Bone Chain,I,1,damage,physical,SPLIT,,Splintering,Fragmentado
+365,Bone Chain,I,2,damage,physical,REND,,Rending,Dilacerante
+365,Bone Chain,I,3,damage,physical,SHIFT:ice,,Ice Shift,Mudança de Gelo
+365,Bone Chain,II,1,damage,physical,SEEK,,Seeking,Busca
+365,Bone Chain,II,2,damage,physical,CASCADE,,Cascade,Cascata
+366,Plague Pit,I,1,damage,death,PULL,,Gravity Pull,Atração Gravitacional
+366,Plague Pit,I,2,damage,death,ECHO,,Echo,Eco
+366,Plague Pit,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+366,Plague Pit,II,1,damage,death,SPREAD,,Spreading,Contágio
+366,Plague Pit,II,2,damage,death,AFTERMATH,,Aftermath,Rescaldo
+367,Soul Lance,I,1,damage,death,PIERCE,,Piercing,Perfurante
+367,Soul Lance,I,2,damage,death,SPLIT,,Splintering,Fragmentado
+367,Soul Lance,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+367,Soul Lance,II,1,damage,death,TWIN,,Twin Cast,Conjuração Gêmea
+367,Soul Lance,II,2,damage,death,SIPHON,,Siphon,Sifão
+368,Requiem of the Hollow,I,1,damage,death,GROUND,,Scorched Ground,Chão Marcado
+368,Requiem of the Hollow,I,2,damage,death,DELAY,,Delayed Burst,Explosão Retardada
+368,Requiem of the Hollow,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+368,Requiem of the Hollow,II,1,damage,death,OVERCHARGE,,Overcharge,Sobrecarga
+368,Requiem of the Hollow,II,2,damage,death,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+372,Corpse Feast,I,1,heal,,WARD,,Ward,Resguardo
+372,Corpse Feast,I,2,heal,,BLOOM,,Bloom,Florescer
+372,Corpse Feast,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+372,Corpse Feast,II,2,heal,,CLEANSE,,Cleanse,Purificação
+373,Frost Wraith Bolt,I,1,damage,ice,CHAIN,,Chaining,Corrente
+373,Frost Wraith Bolt,I,2,damage,ice,REND,,Rending,Dilacerante
+373,Frost Wraith Bolt,I,3,damage,ice,SHIFT:fire,,Fire Shift,Mudança de Fogo
+373,Frost Wraith Bolt,II,1,damage,ice,OVERCHARGE,,Overcharge,Sobrecarga
+373,Frost Wraith Bolt,II,2,damage,ice,SEEK,,Seeking,Busca
+374,Soul Tether,I,1,damage,death,SPLIT,,Splintering,Fragmentado
+374,Soul Tether,I,2,damage,death,REND,,Rending,Dilacerante
+374,Soul Tether,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+374,Soul Tether,II,1,damage,death,SEEK,,Seeking,Busca
+374,Soul Tether,II,2,damage,death,CASCADE,,Cascade,Cascata
+375,Withering Field,I,1,damage,death,PULL,,Gravity Pull,Atração Gravitacional
+375,Withering Field,I,2,damage,death,ECHO,,Echo,Eco
+375,Withering Field,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+375,Withering Field,II,1,damage,death,SPREAD,,Spreading,Contágio
+375,Withering Field,II,2,damage,death,AFTERMATH,,Aftermath,Rescaldo
+376,Phylactery Burst,I,1,damage,death,ECHO,,Echo,Eco
+376,Phylactery Burst,I,2,damage,death,PULL,,Gravity Pull,Atração Gravitacional
+376,Phylactery Burst,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+376,Phylactery Burst,II,1,damage,death,OVERCHARGE,,Overcharge,Sobrecarga
+376,Phylactery Burst,II,2,damage,death,CASCADE,,Cascade,Cascata
+377,Eternal Winter of the Grave,I,1,damage,ice,GROUND,,Scorched Ground,Chão Marcado
+377,Eternal Winter of the Grave,I,2,damage,ice,DELAY,,Delayed Burst,Explosão Retardada
+377,Eternal Winter of the Grave,I,3,damage,ice,SHIFT:fire,,Fire Shift,Mudança de Fogo
+377,Eternal Winter of the Grave,II,1,damage,ice,OVERCHARGE,,Overcharge,Sobrecarga
+377,Eternal Winter of the Grave,II,2,damage,ice,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+381,Grave Restoration,I,1,heal,,WARD,,Ward,Resguardo
+381,Grave Restoration,I,2,heal,,BLOOM,,Bloom,Florescer
+381,Grave Restoration,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+381,Grave Restoration,II,2,heal,,CLEANSE,,Cleanse,Purificação
+382,Skeletal Volley,I,1,damage,physical,CHAIN,,Chaining,Corrente
+382,Skeletal Volley,I,2,damage,physical,REND,,Rending,Dilacerante
+382,Skeletal Volley,I,3,damage,physical,SHIFT:ice,,Ice Shift,Mudança de Gelo
+382,Skeletal Volley,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+382,Skeletal Volley,II,2,damage,physical,SEEK,,Seeking,Busca
+383,Ossuary Wall,I,1,damage,physical,PIERCE,,Piercing,Perfurante
+383,Ossuary Wall,I,2,damage,physical,SPLIT,,Splintering,Fragmentado
+383,Ossuary Wall,I,3,damage,physical,SHIFT:ice,,Ice Shift,Mudança de Gelo
+383,Ossuary Wall,II,1,damage,physical,TWIN,,Twin Cast,Conjuração Gêmea
+383,Ossuary Wall,II,2,damage,physical,SIPHON,,Siphon,Sifão
+384,Marrow Quake,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+384,Marrow Quake,I,2,damage,physical,PULL,,Gravity Pull,Atração Gravitacional
+384,Marrow Quake,I,3,damage,physical,SHIFT:ice,,Ice Shift,Mudança de Gelo
+384,Marrow Quake,II,1,damage,physical,CASCADE,,Cascade,Cascata
+384,Marrow Quake,II,2,damage,physical,AFTERMATH,,Aftermath,Rescaldo
+385,Legion March,I,1,damage,death,PIERCE,,Piercing,Perfurante
+385,Legion March,I,2,damage,death,REND,,Rending,Dilacerante
+385,Legion March,I,3,damage,death,SHIFT:ice,,Ice Shift,Mudança de Gelo
+385,Legion March,II,1,damage,death,AFTERMATH,,Aftermath,Rescaldo
+385,Legion March,II,2,damage,death,SIPHON,,Siphon,Sifão
+386,Throne of Bones,I,1,damage,physical,GROUND,,Scorched Ground,Chão Marcado
+386,Throne of Bones,I,2,damage,physical,DELAY,,Delayed Burst,Explosão Retardada
+386,Throne of Bones,I,3,damage,physical,SHIFT:ice,,Ice Shift,Mudança de Gelo
+386,Throne of Bones,II,1,damage,physical,OVERCHARGE,,Overcharge,Sobrecarga
+386,Throne of Bones,II,2,damage,physical,ASCEND:weakest,,Weakest Ascension,Ascensão de Elo Fraco
+390,Bone Mending,I,1,heal,,WARD,,Ward,Resguardo
+390,Bone Mending,I,2,heal,,BLOOM,,Bloom,Florescer
+390,Bone Mending,II,1,heal,,SECONDWIND,,Second Wind,Segundo Fôlego
+390,Bone Mending,II,2,heal,,CLEANSE,,Cleanse,Purificação

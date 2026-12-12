@@ -156,7 +156,10 @@ M.classDamage = {
 	-- masteries and weapons measured in game"); 0.93 / 0.63 until the identity pass (the Bone Lord's boss damage came down:
 	-- 0.88-0.91 of the Deadeye's, a pure area class now)
 	necromancer = {{60, 0.93}, {100, 0.763}, {250, 0.756}, {300, 0.721}, {500, 0.683}, {800, 0.678}, {1000, 0.704}},
-	lich = {{60, 0.5}, {100, 0.5}, {300, 0.505}, {500, 0.522}, {800, 0.534}, {1000, 0.54}},
+	-- O982 (Necromancer line): the Lich x1.02 at 60 / 100 and x1.032 from 300 on (was 0.5 / 0.5 / 0.505 / 0.522 / 0.534 / 0.54), so its
+	-- one target damage stays what it was from 300 to 1500 (the boss and rift derivations hold) and its 5 targets rise under 2%
+	-- (class_dps_model.py; the rotation of five moved when Frost Wraith Bolt, Soul Tether and Withering Field joined the pool)
+	lich = {{60, 0.51}, {100, 0.51}, {300, 0.5213}, {500, 0.5388}, {800, 0.5512}, {1000, 0.5574}},
 	bonelord = {{60, 0.63}, {100, 0.63}, {250, 0.644}, {300, 0.556}, {500, 0.564}, {800, 0.532}, {1000, 0.51}},
 	monk = {{60, 0.63}, {100, 0.63}, {250, 0.644}, {300, 0.618}, {500, 0.759}, {800, 0.832}, {1000, 0.877}},
 	shadowfist = {{60, 0.49}, {100, 0.608}, {300, 0.608}, {500, 0.678}, {800, 0.698}, {1000, 0.704}},

@@ -175,6 +175,13 @@ H.KINDS = {
   [196] = { auto = 'support', kind = 'summon', rank = 3 },
   [197] = { auto = 'support', kind = 'summon', rank = 3 },
   [282] = { auto = 'support', kind = 'summon', rank = 3 },
+  -- Necromancer line (O982): the new auras and buffs come after the army and the line's own buffs (rank 6)
+  [369] = { auto = 'support', fight = true, dur = 60, rank = 6 },  -- Graveyard Chill
+  [370] = { auto = false, fight = true, dur = 15 },                -- Dark Pact (costs health)
+  [378] = { auto = 'support', fight = true, dur = 60, rank = 6 },  -- Necrotic Presence
+  [379] = { auto = 'support', fight = true, dur = 15, rank = 6 },  -- Soul Harvest
+  [387] = { auto = 'support', fight = true, dur = 60, rank = 6 },  -- Marrow Ward
+  [388] = { auto = 'support', fight = true, dur = 15, rank = 6 },  -- Calcify
   -- offered, never set up by Auto setup (they cost health, need a shield, a named target or a party, or give up the fight)
   [247] = { auto = false },                          -- Bloodrage (costs health)
   [252] = { auto = false, fight = true, dur = 5 },   -- Aegis of Faith (needs a shield)

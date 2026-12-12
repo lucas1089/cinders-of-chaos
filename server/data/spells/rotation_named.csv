@@ -69,7 +69,7 @@ Deadeye,500,before,,,Blessed Earth;Hail of Dawn;Twin Verdict;Final Verdict;Gale 
 Deadeye,500,best,,,Hail of Dawn;Twin Verdict;Final Verdict;Gale Volley;Sunspear,1639.3,1778.4
 Deadeye,500,default,,holy,Moonshard Rain;Hail of Dawn;Twin Verdict;Final Verdict;Phantom Javelin,1428.0,1988.0
 Deadeye,500,single,,holy,Hail of Dawn;Twin Verdict;Final Verdict;Sunspear;Phantom Javelin,1540.4,1540.4
-Deadeye,500,alt,anchor,holy,Hail of Dawn;Twin Verdict;Gale Volley;Sunspear;Phantom Javelin,1376.3,1515.3
+Deadeye,500,alt,anchor,holy,Moonshard Rain;Hail of Dawn;Sunspear;Dawnpiercer;Phantom Javelin,1288.4,1848.4
 Deadeye,1000,before,,,Blessed Earth;Hail of Dawn;Twin Verdict;Final Verdict;Gale Volley,2563.4,3434.0
 Deadeye,1000,best,,,Hail of Dawn;Twin Verdict;Final Verdict;Gale Volley;Sunspear,2692.7,2920.8
 Deadeye,1000,default,,holy,Moonshard Rain;Hail of Dawn;Twin Verdict;Final Verdict;Phantom Javelin,2345.1,3260.7
@@ -182,47 +182,52 @@ Samurai,1000,single,,physical,Smoke Bomb;Last Breath;Eclipse Edge;Shuriken Toss,
 Samurai,1000,pack,,physical,Iaido Sweep;Blade Flurry;Crescent Cut;Razor Rain;Gutting Slash,640.5,1995.7
 Samurai,1000,alt,anchor,physical,Smoke Bomb;Blade Flurry;Iaijutsu;Eclipse Edge;Shuriken Toss,888.3,1662.8
 Necromancer,100,before,,,Withering Curse;Wraithwind;Grave Nova;Bone Shrapnel;Bone Spear,129.8,473.5
-Necromancer,100,best,,,Withering Curse;Wraithwind;Grave Nova;Bone Shrapnel;Bone Spear,127.8,482.1
-Necromancer,100,default,,death,Withering Curse;Wraithwind;Grave Nova;Bone Shrapnel;Bone Spear,127.8,482.1
-Necromancer,100,single,,death,Withering Curse;Wraithwind;Bone Shrapnel;Marrow Bolt;Bone Spear,142.8,383.9
-Necromancer,100,alt,element,physical,Withering Curse;Bone Shrapnel;Marrow Bolt;Bone Spear,111.7,410.1
+Necromancer,100,best,,,Withering Curse;Plague Pit;Wraithwind;Grave Nova;Bone Chain,176.3,476.8
+Necromancer,100,default,,death,Withering Curse;Plague Pit;Wraithwind;Grave Nova;Bone Chain,176.3,476.8
+Necromancer,100,single,,death,Withering Curse;Plague Pit;Wraithwind;Bone Chain;Marrow Bolt,187.3,404.9
+Necromancer,100,pack,,physical,Withering Curse;Plague Pit;Bone Shrapnel;Bone Chain;Marrow Bolt,143.7,512.6
+Necromancer,100,alt,element,physical,Withering Curse;Plague Pit;Wraithwind;Bone Shrapnel;Bone Chain,156.6,501.6
 Necromancer,500,before,,,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Blightbrand,425.7,1366.0
-Necromancer,500,best,,,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Blightbrand,425.7,1366.0
-Necromancer,500,default,,death,Withering Curse;Crypt Collapse;Gravewail;Wraithwind;Blightbrand,465.6,1340.9
-Necromancer,500,alt,anchor,death,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Blightbrand,425.7,1366.0
-Necromancer,500,alt2,anchor,death,Withering Curse;Splinter Volley;Gravewail;Grave Nova;Blightbrand,433.1,1171.0
+Necromancer,500,best,,,Withering Curse;Crypt Collapse;Gravewail;Wraithwind;Soul Lance,434.8,1379.5
+Necromancer,500,default,,death,Withering Curse;Crypt Collapse;Gravewail;Wraithwind;Soul Lance,434.8,1379.5
+Necromancer,500,single,,death,Withering Curse;Gravewail;Wraithwind;Blightbrand;Soul Lance,458.0,1037.5
+Necromancer,500,alt,element,physical,Withering Curse;Crypt Collapse;Bone Shrapnel;Soul Lance;Bone Chain,350.5,1244.3
 Necromancer,1000,before,,,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Blightbrand,713.4,2174.7
 Necromancer,1000,best,,,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Blightbrand,713.4,2174.7
 Necromancer,1000,default,,death,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Blightbrand,713.4,2174.7
-Necromancer,1000,alt,element,physical,Withering Curse;Splinter Volley;Bone Shrapnel;Blightbrand;Bone Spear,622.8,1554.9
-Necromancer,1000,alt2,anchor,death,Withering Curse;Crypt Collapse;Gravewail;Grave Nova;Blightbrand,726.0,2129.9
+Necromancer,1000,alt,element,physical,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Bone Chain,607.6,2163.6
+Necromancer,1000,alt2,anchor,death,Withering Curse;Crypt Collapse;Gravewail;Wraithwind;Soul Lance,722.6,2166.1
 Lich,100,before,,,Withering Curse;Wraithwind;Soul Rot;Marrow Bolt;Bone Spear,249.3,387.6
-Lich,100,best,,,Withering Curse;Wraithwind;Soul Rot;Marrow Bolt;Bone Spear,249.8,386.1
-Lich,100,default,,death,Withering Curse;Wraithwind;Soul Rot;Marrow Bolt;Bone Spear,249.8,386.1
+Lich,100,best,,,Withering Curse;Wraithwind;Soul Rot;Bone Chain;Marrow Bolt,270.9,491.0
+Lich,100,default,,death,Withering Curse;Wraithwind;Soul Rot;Bone Chain;Marrow Bolt,270.9,491.0
+Lich,100,alt,element,physical,Withering Curse;Wraithwind;Soul Rot;Bone Chain;Bone Spear,254.7,478.5
+Lich,100,alt2,element,physical,Withering Curse;Soul Rot;Bone Chain;Grave Hand,255.6,385.2
 Lich,500,before,,,Withering Curse;Splinter Volley;Gravewail;Wraithwind;Soul Rot,715.4,1677.9
-Lich,500,best,,,Withering Curse;Splinter Volley;Gravewail;Wraithwind;Soul Rot,715.4,1687.0
-Lich,500,default,,death,Withering Curse;Soulflay Wave;Splinter Volley;Gravewail;Soul Rot,726.9,1846.4
-Lich,500,single,,death,Withering Curse;Blightbrand;Soul Rot;Soulrend Beam;Life Siphon,862.9,1084.6
-Lich,500,alt,anchor,death,Withering Curse;Gravewail;Blightbrand;Soul Rot;Soulrend Beam,853.2,1494.0
+Lich,500,best,,,Withering Curse;Phylactery Burst;Gravewail;Soul Rot;Soul Lance,783.0,1794.4
+Lich,500,default,,death,Withering Curse;Phylactery Burst;Gravewail;Soul Rot;Soulrend Beam,781.3,1791.0
+Lich,500,single,,death,Withering Curse;Phylactery Burst;Wraithwind;Blightbrand;Soul Rot,846.3,1523.1
+Lich,500,alt,element,physical,Withering Curse;Splinter Volley;Soul Tether;Bone Chain;Frost Wraith Bolt,683.3,1328.9
 Lich,1000,before,,,Withering Curse;Splinter Volley;Gravewail;Wraithwind;Soul Rot,1218.6,2655.7
-Lich,1000,best,,,Withering Curse;Gravewail;Blightbrand;Soul Rot;Soulrend Beam,1335.7,2191.4
-Lich,1000,default,,death,Withering Curse;Soulflay Wave;Gravewail;Wraithwind;Blightbrand,1186.5,2808.2
-Lich,1000,single,,death,Withering Curse;Blightbrand;Soul Rot;Marrow Bolt;Bone Spear,1321.6,1488.6
-Lich,1000,alt,anchor,death,Withering Curse;Soulflay Wave;Gravewail;Marrow Bolt;Life Siphon,1197.5,2520.4
+Lich,1000,best,,,Withering Curse;Phylactery Burst;Withering Field;Soul Rot;Soul Tether,1193.1,2342.9
+Lich,1000,default,,death,Withering Curse;Soulflay Wave;Withering Field;Soul Rot;Soul Tether,1263.4,2708.0
+Lich,1000,single,,death,Withering Curse;Phylactery Burst;Blightbrand;Soul Rot;Life Siphon,1411.3,2007.0
+Lich,1000,pack,,death,Withering Curse;Soulflay Wave;Withering Field;Gravewail;Soul Rot,1216.9,2884.0
+Lich,1000,alt,element,physical,Withering Curse;Soulflay Wave;Blightbrand;Bone Chain;Frost Wraith Bolt,1191.7,2194.4
 Bone Lord,100,before,,,Withering Curse;Wraithwind;Marrow Bolt;Bone Spear,101.1,171.5
-Bone Lord,100,best,,,Withering Curse;Wraithwind;Marrow Bolt;Bone Spear,101.1,171.5
-Bone Lord,100,default,,death,Withering Curse;Wraithwind;Marrow Bolt;Bone Spear,101.1,171.5
-Bone Lord,100,alt,element,physical,Withering Curse;Wraithwind;Bone Spear,81.0,156.6
+Bone Lord,100,best,,,Withering Curse;Plague Pit;Wraithwind;Bone Chain;Marrow Bolt,132.6,286.6
+Bone Lord,100,default,,death,Withering Curse;Plague Pit;Wraithwind;Bone Chain;Marrow Bolt,132.6,286.6
+Bone Lord,100,alt,element,physical,Withering Curse;Wraithwind;Bone Chain;Grave Hand;Bone Spear,116.8,239.5
+Bone Lord,100,alt2,anchor,death,Withering Curse;Plague Pit;Wraithwind;Bone Chain;Grave Hand,124.9,279.0
 Bone Lord,500,before,,,Withering Curse;Crypt Collapse;Splinter Volley;Ossuary Surge;Bone Offering,448.1,1612.0
-Bone Lord,500,best,,,Withering Curse;Crypt Collapse;Splinter Volley;Ossuary Surge;Bone Offering,448.1,1612.0
-Bone Lord,500,default,,death,Withering Curse;Crypt Collapse;Splinter Volley;Ossuary Surge;Bone Offering,448.1,1612.0
-Bone Lord,500,single,,death,Withering Curse;Ossuary Surge;Wraithwind;Blightbrand;Soulrend Beam,515.4,1178.5
-Bone Lord,500,alt,element,physical,Withering Curse;Crypt Collapse;Bone Offering;Blightbrand;Bone Spear,439.0,1209.6
+Bone Lord,500,best,,,Withering Curse;Ossuary Surge;Bone Offering;Marrow Quake;Legion March,486.7,1682.4
+Bone Lord,500,default,,physical,Withering Curse;Ossuary Surge;Bone Offering;Marrow Quake;Legion March,486.7,1682.4
+Bone Lord,500,single,,death,Withering Curse;Ossuary Surge;Wraithwind;Blightbrand;Legion March,544.4,1236.6
+Bone Lord,500,alt,element,death,Withering Curse;Ossuary Surge;Bone Offering;Gravewail;Legion March,477.1,1634.1
 Bone Lord,1000,before,,,Withering Curse;Ossuary Surge;Bone Offering;Gravewail;Soulrend Beam,747.3,2528.4
-Bone Lord,1000,best,,,Withering Curse;Ossuary Surge;Bone Offering;Gravewail;Wraithwind,732.3,2590.8
+Bone Lord,1000,best,,,Withering Curse;Bone Offering;Marrow Quake;Plague Pit;Gravewail,707.3,2475.7
 Bone Lord,1000,default,,death,Withering Curse;Soulflay Wave;Crypt Collapse;Ossuary Surge;Bone Offering,783.3,2853.5
-Bone Lord,1000,single,,death,Withering Curse;Soulflay Wave;Bone Offering;Wraithwind;Blightbrand,867.4,2332.6
-Bone Lord,1000,alt,element,physical,Withering Curse;Bone Offering;Gravewail;Blightbrand;Soulrend Beam,814.4,2087.9
+Bone Lord,1000,single,,death,Withering Curse;Soulflay Wave;Bone Offering;Blightbrand;Legion March,888.4,2275.9
+Bone Lord,1000,alt,element,physical,Withering Curse;Soulflay Wave;Bone Offering;Marrow Quake;Blightbrand,861.3,2499.6
 Monk,100,before,,,Whirling Heel;Palm Shockwave;Sundering Palm;Hollow Knuckle;Ashen Fist,198.8,728.9
 Monk,100,best,,,Mist Ring;Whirling Heel;Quaking Stomp;Palm Shockwave;Ashen Fist,205.9,860.7
 Monk,100,default,,physical,Mist Ring;Whirling Heel;Quaking Stomp;Palm Shockwave;Ashen Fist,205.9,860.7
@@ -290,7 +295,7 @@ Inquisitor,500,before,,,Judgement;Consecration;Zealot's Wrath;Bell of Reckoning;
 Inquisitor,500,best,,,Judgement;Crusader's Sweep;Consecration;Zealot's Wrath;Bell of Reckoning,512.7,1697.7
 Inquisitor,500,default,,holy,Judgement;Crusader's Sweep;Consecration;Heretic's Brand;Lance of Vigil,621.5,1384.4
 Inquisitor,500,alt,anchor,holy,Judgement;Crusader's Sweep;Zealot's Wrath;Bell of Reckoning;Heretic's Brand,549.5,1358.2
-Inquisitor,500,alt2,anchor,holy,Judgement;Crusader's Sweep;Zealot's Wrath;Penitent Lash;Lance of Vigil,528.2,1313.1
+Inquisitor,500,alt2,anchor,holy,Judgement;Consecration;Penitent Lash;Lance of Vigil;Hallowed Cut,537.3,1397.5
 Inquisitor,1000,before,,,Judgement;Consecration;Zealot's Wrath;Bell of Reckoning;Radiant Smite,695.0,2570.4
 Inquisitor,1000,best,,,Judgement;Crusader's Sweep;Consecration;Zealot's Wrath;Bell of Reckoning,731.2,2429.1
 Inquisitor,1000,default,,holy,Judgement;Crusader's Sweep;Consecration;Heretic's Brand;Lance of Vigil,881.1,2009.5

@@ -91,6 +91,36 @@ NEW_KINDS = {
     409: 'ECHO+MARK', 410: 'LINE+SHIELD', 411: 'RINGS', 412: 'ECHO+LEECH', 413: 'RINGS+CDCUT', 417: 'PULSE+SHIELD',
 }
 
+# O982: a new spell's design names its signature (`awaken = "RINGS+MARK"` in its row of data/scripts/chaos/new_spells_<line>_config.lua);
+# taken when it has one output part (and CDCUT a long enough cooldown), else the rotation's pick stands
+NEW_SPELL_CONFIGS = os.path.join(SERVER, 'data', 'scripts', 'chaos')
+OUTPUT_PARTS = ('PULSE', 'LINE', 'RINGS', 'ECHO', 'REFLECT')
+
+
+def design_kinds(folder=NEW_SPELL_CONFIGS):
+    """{id: kind} of the `awaken` fields of the new spells' configs"""
+    out = {}
+    for name in sorted(os.listdir(folder)):
+        if not re.match(r'^new_spells_[a-z]+_config\.lua$', name):
+            continue
+        text = open(os.path.join(folder, name), encoding='utf-8').read()
+        for row in re.split(r'\n\t(?=\[")', text):
+            m = re.match(r'\["[a-z_]+"\] = \{id = (\d+),', row)
+            a = re.search(r'awaken = "([A-Z+]+)"', row)
+            if m and a:
+                out[int(m.group(1))] = a.group(1)
+    return out
+
+
+def design_kind_ok(kind, cd):
+    parts = kind.split('+')
+    if any(p not in KEYS for p in parts) or len(set(parts)) != len(parts):
+        return False
+    if sum(1 for p in parts if p in OUTPUT_PARTS) != 1:
+        return False
+    return not ('CDCUT' in parts and cd < MIN_CDCUT_SECONDS)
+
+
 def lua_bin():
     for name in (os.environ.get('LUAJIT', ''), 'luajit', 'lua5.3'):
         if name and subprocess.run(['which', name], capture_output=True).returncode == 0:
@@ -282,6 +312,7 @@ def generate():
     forms, names = read_forms(), read_names()
     shapes, cds = spell_shapes(), cooldowns()
     counter = {k: 0 for k in ROTATION}
+    designed = design_kinds()
     rows = []
     for sid in sorted(forms):
         spell, role, element = forms[sid]
@@ -300,7 +331,10 @@ def generate():
             kind = NEW_KINDS[sid]
         else:
             kind = pick_kind(shape, heal, cd, counter)
-            kind = DESIGN.get(sid, kind)
+            if sid in DESIGN:
+                kind = DESIGN[sid]
+            elif sid in designed and design_kind_ok(designed[sid], cd):
+                kind = designed[sid]
         if sid in VERBATIM:
             kind, over = VERBATIM[sid]
             row = {'id': sid, 'spell': spell, 'role': role, 'element': element, 'shape': shape, 'cooldown': fmt(cd), 'kind': kind,
