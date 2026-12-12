@@ -394,6 +394,21 @@ class Workflow(unittest.TestCase):
         self.assertIn('install_switches\nstart_tfs', text)
         self.assertIn('[ -n "${UL_TESTER_RUN:-}" ] || return 0', text)
 
+    def test_wide_spell_ids_wiring(self):
+        # O998: the new spells (ids 256-444) are registered only with chaosWideSpellIds true, which register_spells.py reads during install_all.py
+        text = read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh'))
+        self.assertIn('record_client_pair\n  record_wide_spell_ids\n', text, 'set before install_all.py')
+        self.assertLess(text.index('record_wide_spell_ids\n  build_world'), text.index('install_all.py" "$SERVER"'))
+        self.assertIn('patch_wide_spell_ids.py" "$SERVER" --on', text)
+        self.assertIn('on widespellids config.lua', text)
+        self.assertIn('cat "$WORK/widespellids.txt" >> "$WORK/switches.txt"', text)
+        wf = read(os.path.join(REPO, '.github', 'workflows', 'live-testers.yml'))
+        block = wf.split('wide_spell_ids:', 1)[1].split('\n\n', 1)[0]
+        self.assertIn('default: true', block)
+        self.assertIn('LT_WIDE: ${{ inputs.wide_spell_ids }}', wf)
+        self.assertIn('export UL_WIDE_SPELL_IDS=1', wf)
+        self.assertLessEqual(wf.split('permissions:', 1)[0].count('description:'), 10, 'a workflow_dispatch has at most 10 inputs')
+
     def test_world_wiring(self):
         # O985: world=campaign builds the campaign world and installs it; mode worldwalk runs the whole-world walk
         wf = read(os.path.join(REPO, '.github', 'workflows', 'live-testers.yml'))

@@ -47,6 +47,9 @@
 #                   pair steps). The start places of the run (TEMPLE_AT) are the world's first temple; WORK/world.env names the world for the bots
 #   UL_SWITCH_ON    `all` or KEY,KEY: the systems that ship OFF (tools/ci/live_switches.py SWITCHES: Realm War, Soul Album, Rarity Forge, ...) are switched ON in this run's
 #                   server copy only, before tfs starts; WORK/switches.txt lists what went on. Unset: the shipped switches
+#   UL_WIDE_SPELL_IDS=1  config.lua chaosWideSpellIds = true in the run copy before install_all.py (O998): register_spells.py then registers the new
+#                   spells of every class (O982, ids 256-444) instead of keeping them as comments; WORK/switches.txt gets "on widespellids config.lua".
+#                   Unset: the install default (false), the new spells are not on the server
 #
 # Modes (O433, the player on the same server: .github/workflows/unity-prototype.yml, unity/README.md "Player on a live server (CI)"):
 #   (none)          the run above: Core.LiveCheck plays, reports, summary, the server goes down at the end
@@ -293,9 +296,20 @@ world_facts() {
   printf '%s\n' "$facts" > "$WORK/world.env"
 }
 
+# record_wide_spell_ids: UL_WIDE_SPELL_IDS=1 (O998): the 16-bit spell ids switch on before install_all.py, since register_spells.py (step spells) reads
+# it and keeps the new spells (ids 256-444) out of spells.xml while it is false; install step widespellids keeps a value that is there
+record_wide_spell_ids() {
+  rm -f "$WORK/widespellids.txt"
+  [ "${UL_WIDE_SPELL_IDS:-0}" = 1 ] || return 0
+  python3 -I "$REPO/server/tools/patch_wide_spell_ids.py" "$SERVER" --on | sed 's/^/   /'
+  [ "${PIPESTATUS[0]}" = 0 ] || die "patch_wide_spell_ids.py --on failed"
+  echo "on widespellids config.lua" > "$WORK/widespellids.txt"
+}
+
 install_chaos() {
   log "install_all.py of this checkout (steps, then the chaos_* tables on the database)"
   record_client_pair
+  record_wide_spell_ids
   build_world
   CHAOS_WORLD_DIR="$WORLD_DIR" CHAOS_DB_PASS="$DBPASS" python3 -I "$REPO/server/tools/install_all.py" "$SERVER" --quiet > "$WORK/install.log" 2>&1 \
     || { tail -n 60 "$WORK/install.log"; die "install_all.py failed (log above)"; }
@@ -336,8 +350,11 @@ install_spell_showcase() {
 # install_switches: the live tester run (UL_SWITCH_ON=all | KEY,...): the systems that ship OFF go ON in this run's copy of their config only (tools/ci/live_switches.py
 # apply refuses a folder inside a git checkout), before tfs starts. WORK/switches.txt keeps its lines for the report.
 install_switches() {
-  [ -n "${UL_SWITCH_ON:-}" ] || return 0
-  python3 -I "$REPO/tools/ci/live_switches.py" apply "$SERVER" --only "$UL_SWITCH_ON" > "$WORK/switches.txt" || { cat "$WORK/switches.txt"; die "live_switches.py apply failed"; }
+  : > "$WORK/switches.txt"
+  if [ -n "${UL_SWITCH_ON:-}" ]; then
+    python3 -I "$REPO/tools/ci/live_switches.py" apply "$SERVER" --only "$UL_SWITCH_ON" > "$WORK/switches.txt" || { cat "$WORK/switches.txt"; die "live_switches.py apply failed"; }
+  fi
+  if [ -f "$WORK/widespellids.txt" ]; then cat "$WORK/widespellids.txt" >> "$WORK/switches.txt"; fi   # O998: set before install_all.py
   sed 's/^/   /' "$WORK/switches.txt"
 }
 
