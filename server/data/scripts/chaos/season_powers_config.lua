@@ -25,7 +25,7 @@ ChaosSeasonPowersConfig = {
 		[1] = {
 			{key = "stormcall", kind = "element", target = "energy", bonus = 6, name = "Stormcall", name_pt = "Chamado da Tempestade", text = "Season characters' energy spells deal 6% more damage.", text_pt = "As magias de energia dos personagens da temporada causam 6% a mais de dano."},
 			{key = "kindled_ash", kind = "element", target = "fire", bonus = 6, name = "Kindled Ash", name_pt = "Cinza Acesa", text = "Season characters' fire spells deal 6% more damage.", text_pt = "As magias de fogo dos personagens da temporada causam 6% a mais de dano."},
-			{key = "forgotten_arts", kind = "spells", spells = {61, 106, 121, 80, 185, 64}, bonus = 10, name = "Forgotten Arts", name_pt = "Artes Esquecidas", text = "Season characters' Bonebreaker, Marrow Bolt, Hallowed Cut, Last Breath, Corpse Explosion and Sundering Palm deal 10% more damage.", text_pt = "Bonebreaker, Marrow Bolt, Hallowed Cut, Last Breath, Corpse Explosion e Sundering Palm dos personagens da temporada causam 10% a mais de dano."},
+			{key = "forgotten_arts", kind = "spells", spells = {61, 106, 121, 185, 64}, bonus = 10, name = "Forgotten Arts", name_pt = "Artes Esquecidas", text = "Season characters' Bonebreaker, Marrow Bolt, Hallowed Cut, Corpse Explosion and Sundering Palm deal 10% more damage.", text_pt = "Bonebreaker, Marrow Bolt, Hallowed Cut, Corpse Explosion e Sundering Palm dos personagens da temporada causam 10% a mais de dano."},
 		},
 	},
 }
