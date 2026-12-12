@@ -3676,7 +3676,7 @@ jobs:
     needs: scope
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.models == 'true') }}
     runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
-    timeout-minutes: 40
+    timeout-minutes: 60  # rotation_sim batched (O982 spells); margin over the ~20 min job
     steps:
       - uses: actions/checkout@v4
 
