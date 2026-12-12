@@ -73,7 +73,7 @@ ChaosNewSpells.register{
 	["quake_stride"] = {id = 267, slot = "A3", cooldown = 9000, name = "Quake Stride", namePt = "Passo Sísmico",
 		words = "drai grund ash", level = 260, mana = 33, vocations = {"Juggernaut"}, school = "melee", power = "melee",
 		ctype = "earth", ref = "Earthbreaker", pMin = 0.05, pMax = 0.10, mMin = 0, mMax = 0, bMin = 16, bMax = 32, scale = 0.4766,
-		shape = "zone", at = "self", radius = 1, pulses = 3, pulseMs = 1000, fx = "ground_slam", nsfx = "nsf_warrior_quake"},
+		shape = "zone", at = "self", radius = 1, pulses = 3, pulseMs = 1000, fx = "poison_burst", nsfx = "nsf_warrior_quake"},
 	["colossus_rebound"] = {id = 268, slot = "A4", cooldown = 11000, name = "Colossus Rebound", namePt = "Ricochete do Colosso",
 		words = "kah zarn ghar", level = 380, mana = 99, vocations = {"Juggernaut"}, school = "melee", power = "melee",
 		ctype = "physical", ref = "Anvil Fall", pMin = 0.085, pMax = 0.15, mMin = 0, mMax = 0, bMin = 40, bMax = 80, scale = 1.26,

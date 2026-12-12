@@ -24,8 +24,12 @@ local function strike(playerId, targetId, n, lo, hi)
 			ChaosCombatFx.crit(tpos, playerId)
 		end
 	end
-	local drawn = NewThief.fx(tpos, spec.nsfx, nil)
-	AttackKit.hit(player, target, spec, lo * m, hi * m, drawn and CONST_ME_NONE or CONST_ME_MORTAREA)
+	-- the strike's effect is sent here (the new art, else the kit's shadow smoke, which a Form's element turns), so the hit
+	-- itself sends none
+	if not NewThief.fx(tpos, spec.nsfx, nil) then
+		ChaosSpell.fx(tpos, spec.fx, CONST_ME_MORTAREA)
+	end
+	AttackKit.hit(player, target, spec, lo * m, hi * m, CONST_ME_NONE)
 	if n < spec.hits then
 		addEvent(strike, spec.hitMs, playerId, targetId, n + 1, lo, hi)
 	end

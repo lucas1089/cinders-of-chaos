@@ -160,13 +160,16 @@ C.lineClasses = {
 -- O982 (2026-12-12, the Ranger line spells): the Earth poison 3 -> 1.5. The Beastmaster's Thorned Net and Hawk Dive are Earth
 -- spells (docs/NOVAS_MAGIAS.md 8); with Blessed Earth they made its earth set lead the best mixed build by +0.95% on 1 target. The
 -- two spells sit at the viability floor (rotation_sim.py --spells), so the set is lowered: at 1.5 no set leads by 0.5.
+-- O982 (2026-12-12, the Mystic line spells): the Fire damage 3.5 -> 1.4. The Mystic's new spells are mostly fire, so its fire set
+-- led its best mixed build by +1.03% on 1 target and +1.10% on 5 (about 0.3 points a point of the set); at 1.5 it still led by
+-- 0.47 points on 5 targets, at 1.4 no set leads by 0.5 (card_set_model.py --check).
 C.sets = {
 	need = 3,
 	damagePartMax = 4,
 	pvpScale = 1 / 3,
 	order = {"Fire", "Earth", "Death", "Holy", "Energy"},
 	by = {
-		Fire = {kind = "damage", pct = 3.5},
+		Fire = {kind = "damage", pct = 1.4},
 		Earth = {kind = "poison", pct = 1.5, ticks = 4},
 		Death = {kind = "leech", pct = 1.5, maxShare = 1},
 		Holy = {kind = "heal", pct = 0.5, cooldownMs = 3000},

@@ -278,7 +278,7 @@ for _f, _L, _dspeed in BANANA_BAND:
 # health is the file value of tools/boss_length_model.py CAMPAIGN_BOSSES (150 s for the median class alone at that level, 0.85 of the
 # time on the boss); the experience is the file health; the strongest hit (file value) stays inside the hunt hits of the level.
 # Columns: file, level, file health, speed, strongest hit.
-CAMPAIGN_BAND = [('o_carnical_do_poco', 15, 5102, 200, 80), ('grael', 80, 19258, 140, 490), ('velkara', 180, 32371, 95, 630),
+CAMPAIGN_BAND = [('o_carnical_do_poco', 15, 4861, 200, 80), ('grael', 80, 19258, 140, 490), ('velkara', 180, 31798, 95, 630),
                  ('ithrael', 240, 35992, 80, 740), ('malchior', 300, 39371, 70, 900), ('thraxas', 365, 43770, 62, 1030),
                  ('caelith', 400, 45868, 60, 1130)]
 for _f, _L, _hp, _sp, _hit in CAMPAIGN_BAND:

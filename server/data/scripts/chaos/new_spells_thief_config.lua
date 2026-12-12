@@ -79,7 +79,7 @@ ChaosNewSpells.register{
 		halfWidth = 1, range = 2, fx = "blood_slash", nsfx = "nsf_thief_moonarc", hitFx = "CONST_ME_DRAWBLOOD"},
 	["windpathblade"] = {id = 357, slot = "A3", name = "Wind Path Blade", cooldown = 9000, school = "spell", power = "blade",
 		ctype = "energy", pMin = 0.0765, pMax = 0.1224, mMin = 0, mMax = 0, bMin = 20, bMax = 40, scale = 1, shape = "dash", length = 4,
-		leap = true, width = 0, range = 4, fx = "crit_burst", nsfx = "nsf_thief_windpath", hitFx = "CONST_ME_ENERGYHIT"},
+		leap = true, width = 0, range = 4, fx = "lightning_hit", nsfx = "nsf_thief_windpath", hitFx = "CONST_ME_ENERGYHIT"},
 	["fallingpetalcounter"] = {id = 358, slot = "A4", name = "Falling Petal Counter", cooldown = 11000, school = "blade",
 		power = "blade", ctype = "physical", pMin = 0.2, pMax = 0.3, mMin = 0, mMax = 0, bMin = 60, bMax = 120, scale = 0.9,
 		shape = "delayed", radius = 1, delayMs = 1500, at = "self", counter = {cuts = 2, checkMs = 250},

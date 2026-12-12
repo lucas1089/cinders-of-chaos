@@ -199,8 +199,12 @@ function Creature(id) if id == 2 or id == target then return target end if id ==
 function Monster(id) if id == 2 or id == target then return target end return nil end
 function Npc() return nil end
 local CORPSE = {getId = function() return 3059 end, isContainer = function() return false end, remove = function() end, isItem = function() return true end}
+-- O982: a plain floor under every tile when check_spell_fx.py sets CHAOS_PROBE_GROUND (the dashes and leaps of GROUND_PROBE), so
+-- they find a free landing tile (ChaosSpell.isFreeTile asks for ground); every other plain run has no ground, as before
+local plainGround = os.getenv("CHAOS_PROBE_GROUND") == "1"
+local FLOOR = {getId = function() return 406 end, isContainer = function() return false end, remove = function() end, isItem = function() return true end}
 tileObj = setmetatable({hasFlag = function() return false end, getTopCreature = function() return nil end, getCreatures = function() return {} end,
-	getItems = function() return awake and {CORPSE} or {} end, getGround = function() return awake and CORPSE or nil end, isWalkable = function() return true end, getItemCount = function() return 0 end,
+	getItems = function() return awake and {CORPSE} or {} end, getGround = function() return awake and CORPSE or (plainGround and FLOOR or nil) end, isWalkable = function() return true end, getItemCount = function() return 0 end,
 	getTopVisibleCreature = function() return nil end, getThingCount = function() return 0 end, getItemById = function() return nil end, queryAdd = function() return 0 end},
 	{__index = function() return function() return nil end end})
 function Tile() return tileObj end

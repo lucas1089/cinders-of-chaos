@@ -4,7 +4,7 @@
      are written by tools/waystone_endgame_model.py (write-bosses: the median class kills it in 190 s and lives 38 s under its
      hits at the tier's level); the loot of its drop table is in content_rewards.lua (branch band), so this file lists a coin only. -->
 <monster name="Sister Morvane of Cinders" nameDescription="Sister Morvane of Cinders" race="undead" experience="66000" speed="260" manacost="0">
-	<health now="1529000" max="1529000" />
+	<health now="1560000" max="1560000" />
 	<look type="229" corpse="6068" />
 	<targetchange interval="8000" chance="5" />
 	<flags>
@@ -25,8 +25,8 @@
 		<flag canwalkonpoison="1" />
 	</flags>
 	<attacks>
-		<attack name="melee" interval="2000" min="-2350" max="-4700" />
-		<attack name="fire" interval="2000" chance="14" length="5" spread="2" min="-1850" max="-3700">
+		<attack name="melee" interval="2000" min="-2250" max="-4500" />
+		<attack name="fire" interval="2000" chance="14" length="5" spread="2" min="-1800" max="-3600">
 			<attribute key="areaEffect" value="firearea" />
 		</attack>
 	</attacks>

@@ -506,7 +506,9 @@ function A.shapeStep(playerId, key, step, z, lo, hi, effect)
 		if step.warn then
 			local door = spec.nswarn and newFx()
 			if not (door and door.at(p, spec.nswarn)) then
-				ChaosSpell.fx(p, spec.warnFx, CONST_ME_HITAREA)
+				-- a warnFx that names an engine effect (CONST_ME_MORTAREA) is sent as it is, a registry name through the fx
+				-- layers; either way the fallback is the hit effect of the spell's element, not the physical puff (O982)
+				ChaosSpell.fx(p, spec.warnFx, const(spec.warnFx, DEFAULT_HIT[spec.ctype]))
 			end
 		else
 			burst(p, spec, nil, true)

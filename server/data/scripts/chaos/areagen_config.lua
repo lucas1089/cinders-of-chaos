@@ -1215,7 +1215,7 @@ return {
 			-- (was x10, 1.13M, 8:40); the
 			-- difficulty multiplies it by bossHealth and the trash by trashHealth, not by the table's 100-1300%. The model:
 			-- dungeons_difficulty.lua D.runSeconds, server/README.md "Solo kill times"
-			-- O475 (2026-11-10): healthMult 2.88 -> 5.00 (and 2.91 -> 5.96, 2.88 -> 5.86, 2.83 -> 5.83, 2.87 -> 6.06 for the deep dungeons below):
+			-- O475 (2026-11-10): healthMult 2.88 -> 5.00 (and 2.91 -> 5.96, 2.88 -> 5.86, 2.83 -> 5.83, 2.87 -> 6.06 for the deep dungeons below; O982: the throne 6.06 -> 6.17):
 			-- 150 s for the typical character of the balance round, D.dps(level + 25) = 3,993 at 850 ... (tools/boss_length_model.py
 			-- --derive); the boss is 567k / 818k / 1.03M / 1.27M / 1.60M (was 327k / 399k / 507k / 615k / 760k)
 			boss = {monster = "Garack", name = "Vault Keeper Ossrim", level = 900, healthMult = 5.00, damageMult = 1.4},
@@ -1326,7 +1326,7 @@ return {
 			-- 16,000 x (1 + 0.0074 x 2100) x 2.87 = 760k: 2:30 at 5,070 (level 2025). Chained: speed 0, it never leaves
 			-- its throne (its look has one facing)
 			boss = {monster = "Azhkarrath the Chained Wyrm", name = "Azhkarrath the Chained Wyrm", level = 2100,
-				healthMult = 6.06, damageMult = 1.4},
+				healthMult = 6.17, damageMult = 1.4},
 			dungeon = {id = 9, level = 2000, party = 1, time = 900, title = "The Pyre Throne",
 				bossHealth = {100, 125, 150, 175, 200, 225}, trashHealth = {72, 78, 84, 89, 95, 101},
 				loot = {{id = 2160, count = 30}},

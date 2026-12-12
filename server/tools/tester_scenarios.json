@@ -10,9 +10,9 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 98,
+  "opcode": 99,
   "out": 27,
-  "passive": 137,
+  "passive": 138,
   "place": 15,
   "staff": 23
  },
@@ -15545,6 +15545,28 @@
     "professions"
    ]
   },
+  "pvpOptIn": {
+   "actions": [
+    "set",
+    "hello"
+   ],
+   "client": [
+    "game_pvpswitch"
+   ],
+   "dataKeys": [
+    "on"
+   ],
+   "files": [
+    "pvp_optin.lua"
+   ],
+   "opcode": 105,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "pvp_optin"
+   ]
+  },
   "pvpZone": {
    "actions": [],
    "client": [
@@ -16978,7 +17000,10 @@
   },
   "class_auras": {
    "files": [
-    "new_spells_effects.lua"
+    "new_spells_effects.lua",
+    "new_spells_monk.lua",
+    "new_spells_mystic.lua",
+    "templar_combat.lua"
    ],
    "kind": "passive",
    "opcodes": [],
@@ -18268,6 +18293,15 @@
    ],
    "talkactions": []
   },
+  "new_spells_necro": {
+   "files": [
+    "new_spells_necro.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
   "newplayer": {
    "files": [
     "chaos_constants.lua",
@@ -18595,6 +18629,17 @@
    "talkactions": [
     "/professions"
    ]
+  },
+  "pvp_optin": {
+   "files": [
+    "chaos_constants.lua",
+    "pvp_optin.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "pvpOptIn"
+   ],
+   "talkactions": []
   },
   "pvp_scale": {
    "files": [],

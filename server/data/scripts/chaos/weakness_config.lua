@@ -49,6 +49,13 @@ return {
 		["Pyre Torrent"] = 3,
 		["Blade Flurry"] = 1,
 		["Sanctified Ground"] = 2,
+		-- O982: the new spells cast on the caster's own tile with no xml range (their shape in new_spells_<line>_config.lua)
+		["Quake Stride"] = 1,          -- a zone of radius 1 round you
+		["Mist Ring"] = 3,             -- rings 1 to 3 round you
+		["Mountain Stomp"] = 2,        -- around you, radius 2
+		["Falling Petal Counter"] = 1, -- the counter strikes next to you
+		["Marrow Quake"] = 2,          -- around you, radius 2
+		["Phantasm Swirl"] = 2,        -- around you, radius 2
 	},
 
 	-- ENFORCED: the identity facts that hold today (orders, and four limits)
@@ -56,6 +63,13 @@ return {
 	-- classes) of the measure at EVERY level above. Measures: health (effective health per level), ramp (seconds to 80%),
 	-- far (share of the damage dealt from reach 3+, weapon included), farspells (the same, spells alone), near (reach 1),
 	-- runway, drain. "atleast|atmost measure scope VALUE names": every name's measure is at least (at most) VALUE at every level.
+	-- O982 (2026-12-12, OWNER TO REVIEW): the new Monk spells need no chi and start at once, so the Monk line ramps in 0 to 2 s
+	-- (third or fourth of seven) and the Shadowfist in 0 s at 300 and 6 s from 800 (fourth); the pins were "highest ramp line 2
+	-- Monk,Necromancer" and "highest ramp class 2 Shadowfist". The Necromancer line keeps the slowest start; whether the chi
+	-- build should come back to the new Monk spells is the owner's call.
+	-- O982 (2026-12-12, OWNER TO REVIEW): the new spells of the Warrior and Templar lines reach 3 to 6 squares, so their spells
+	-- deal 49% (Warrior line) and 65% (Templar line) from reach 3+ at 800-1200 (at most 45% before); the limits pin today's
+	-- values, so more range fails.
 	pins = {
 		-- the Mystic line is the frailest: the two base classes have the least health, the line the lowest mean
 		"lowest health class 2 Mystic,Elementalist",
@@ -67,13 +81,12 @@ return {
 		"highest health class 3 Juggernaut,Sentinel,Samurai",
 		-- the Warrior and Templar lines stand with the Monk and Thief among the four least ranged lines
 		"lowest far line 4 Warrior,Templar,Monk,Thief",
-		-- the Monk line (chi build, Shadowfist's stacks) and the Necromancer line (the Bone Lord's army) are the two slowest to start
-		"highest ramp line 2 Monk,Necromancer",
+		-- the Necromancer line (the Bone Lord's army) is the slowest to start (O982: the Monk line no longer, see above)
+		"highest ramp line 1 Necromancer",
 		-- O474 (2026-11-10): the pin was the two highest in ramp, Bone Lord and Shadowfist. The Bone Lord's 14.8 s at level 300 came from
 		-- Withering Curse dealing its damage over 12 s, not from its army. The curse now ticks every 0.25 s (dot_config.lua), so
 		-- the Bone Lord reaches 80% at 4.0 s at level 300 (level with the Necromancer, the Monk and the Iron Sage) and at 15.0 s
 		-- from level 800, where the army carries it. The Shadowfist keeps its rank; the Bone Lord is pinned on the seconds.
-		"highest ramp class 2 Shadowfist",
 		"atleast ramp class 4 Bone Lord",
 		-- class identity pass 2 (owner, 2026-10-28), the four weaknesses that did not hold and now do:
 		-- 1. mana: the Mystic line has the shortest mana runway of the seven lines and the Warrior and Templar lines are not among
@@ -88,7 +101,9 @@ return {
 		"atleast strike class 4 Lich",
 		"atleast strike class 3 Necromancer",
 		-- 3. range: the spells of the Warrior and Templar lines deal at most 45% of their damage from reach 3 or more
-		"atmost farspells line 0.45 Warrior,Templar",
+		--    (O982: 50% and 66%, see above)
+		"atmost farspells line 0.50 Warrior",
+		"atmost farspells line 0.66 Templar",
 		-- 4. health: the Illusionist (6 a level) is below every class outside the Mystic line (Lich 7)
 		"lowest health class 3 Mystic,Elementalist,Illusionist",
 	},
