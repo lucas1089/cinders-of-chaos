@@ -206,7 +206,8 @@ for flags in (['--today'], [], ['--upgrades']):   # O709: no flag follows the sw
 band = SU.form_band_config()
 check(band['one'] == (-0.05, 0.08) and band['five'] == (-0.05, 0.12) and band['best'] == 0.08, 'the band of the design: %s' % (band,))
 rows = SU.form_rows()
-check(len(rows) == 729, '729 Form rows from the real planner (596 and the 133 element Forms of O873): %d' % len(rows))
+old = [r for r in rows if r['id'] < 256 or r['id'] > 444]  # O982: the new spell blocks (ids 256-444) come on top
+check(len(old) == 729, '729 Form rows from the real planner (596 and the 133 element Forms of O873): %d' % len(old))
 check(SU.form_problems() == [], 'the committed Forms are in the band: %s' % SU.form_problems()[:3])
 by_kind = {}
 for r in rows:
@@ -249,7 +250,7 @@ check(any('counted power' in b for b in bad), 'a mean gain far from +3% fails th
 nums = SU.awakening_numbers()
 good = {'waystoneMinutes': 15.0, 'waystoneIdeal': 11.25, 'riftSeconds': 1200.0, 'pinnacleHours': 2.77}
 check(SU.awakening_check(nums, good) == [], 'the committed awakening passes against the design rates: %s' % SU.awakening_check(nums, good))
-check(len(nums[1]) == 149, '149 awakened rows are counted')
+check(len([i for i in nums[1] if i < 256 or i > 444]) == 149, '149 awakened rows are counted (O982 rows on top)')
 for name, key, value, word in (('a waystone clear 25% longer', 'waystoneMinutes', 18.8, 'pinnacle_model.py minutes.waystone'),
                                ('a deep waystone clear 25% longer', 'waystoneIdeal', 14.1, 'waystone_endgame_model.py'),
                                ('a Greater run 25% longer', 'riftSeconds', 1500.0, 'greater_rift_model.py'),

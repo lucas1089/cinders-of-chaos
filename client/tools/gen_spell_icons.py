@@ -474,7 +474,18 @@ ICONS = [  # (spell name, theme, glyph)
     # the Beastmaster's wolf spells (O332, cells 370-371; they took the free spell ids 35 and 39)
     ('Pack Howl', 'frost', 'howl'), ('Rending Pounce', 'blood', 'pounce'),
     # Raise Bone Archer back (O350, cell 372; spell id 40): the flat bone arrows of its old cell 299, which Splinter Volley kept
-    ('Raise Bone Archer', 'bone', 'arrows')]
+    ('Raise Bone Archer', 'bone', 'arrows'),
+    # Monk line (O982)
+    ('Ember Palm Strike', 'fire', 'palm'), ('Rising Dragon Kick', 'ember', 'kick'), ('Mist Ring', 'water', 'ring'),
+    ('Seven Point Strike', 'light', 'dots'), ('Ascending Ash Lotus', 'ember', 'flame'), ('Still Mind', 'arcane', 'eye'),
+    ('Inner Fire', 'fire', 'flame'), ('Nerve Strike', 'light', 'nodes'), ('Breath of the Mountain', 'nature', 'mountain'),
+    ('Shadow Jab', 'shadow', 'fist'), ('Vanishing Kick', 'shadow', 'dash'), ('Dark Meridian', 'necrotic', 'nodes'),
+    ('Eclipse Fists', 'shadow', 'flurry'), ('Void Palm', 'arcane', 'swirl'), ('Shade Discipline', 'shadow', 'hood'),
+    ('Hollow Momentum', 'shadow', 'swirl'), ('Pressure Lock', 'arcane', 'dots'), ('Shadow Breath', 'shadow', 'smoke'),
+    ('Tempered Palm', 'steel', 'palm'), ('Chi Wave', 'nature', 'wave'), ('Mountain Stomp', 'nature', 'slam'),
+    ('Five Element Chain', 'steel', 'chain'), ('Gate of the Iron Heaven', 'steel', 'gate'),
+    ('Mantra of Flowing Chi', 'nature', 'ring'), ('Iron Body', 'steel', 'shield'), ('Sealing Palm', 'steel', 'cross'),
+    ('Harmony of Breath', 'nature', 'leaf')]
 
 def render(theme, glyph):
     c = COL[theme]

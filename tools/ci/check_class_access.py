@@ -75,7 +75,7 @@ def load_rotation(path=ROTATION):
     """{class name: set of spell ids Auto setup casts or heals with}"""
     text = open(path, encoding='utf-8').read()
     out = {}
-    for m in re.finditer(r'\[(\d+)\] = \{ name = "([^"]+)", presets = \{(.*?)\}, (?:extras = \{ ([\d, ]*) \}, )?(?:ultimate = (\d+), )?heals = \{(.*?)\n    \} \}', text, re.S):
+    for m in re.finditer(r'\[(\d+)\] = \{ name = "([^"]+)", presets = \{(.*?)\}, (?:extras = \{ ([\d, ]*) \}, )?(?:ultimate = (\d+), )?(?:ultimates = \{ [\d, ]* \}, )?heals = \{(.*?)\n    \} \}', text, re.S):
         ids = set()
         for p in re.finditer(r'spells = \{ ([\d, ]+) \}', m.group(3)):
             ids.update(int(x) for x in p.group(1).split(','))

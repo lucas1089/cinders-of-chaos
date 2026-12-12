@@ -26,5 +26,17 @@ ChaosSpellbookAreas = {
 	["Snare Trap"] = {shape = "circle", radius = 2},          -- the burst within 2 sqm of the trap
 	["Seeker Mine"] = {shape = "circle", radius = 2},         -- the burst within 2 sqm of the mine
 	["Pack Howl"] = {shape = "circle", radius = 2},           -- every monster within 2 sqm of the target (O332, Chaos.classes.companion.spells.howl)
-	["Rending Pounce"] = {shape = "circle", radius = 1}       -- every monster within 1 sqm of the target (O332, spells.pounce)
+	["Rending Pounce"] = {shape = "circle", radius = 1},      -- every monster within 1 sqm of the target (O332, spells.pounce)
+	-- Monk line (O982, new_spells_monk_config.lua: the new shapes the Spellbook draws as the nearest of the four)
+	["Rising Dragon Kick"] = {shape = "line", length = 2},    -- the target and the one behind it
+	["Mist Ring"] = {shape = "around", radius = 3},           -- rings 1 to 3 round you
+	["Ascending Ash Lotus"] = {shape = "around", radius = 3}, -- three pulses within 3 sqm of you
+	["Vanishing Kick"] = {shape = "line", length = 3},        -- the leap and the line behind the target
+	["Dark Meridian"] = {shape = "circle", radius = 1},       -- the burst on the mark and next to it
+	["Eclipse Fists"] = {shape = "wave", depth = 2, halfWidth = 1}, -- the cone of 2 in front of you
+	["Void Palm"] = {shape = "circle", radius = 1},           -- the implosion on the target and next to it
+	["Chi Wave"] = {shape = "wave", depth = 3, halfWidth = 1}, -- the 3 x 3 tiles in front of you
+	["Mountain Stomp"] = {shape = "around", radius = 2},      -- everything within 2 sqm of you
+	["Five Element Chain"] = {shape = "circle", radius = 3},  -- links within 3 sqm of the last one hit
+	["Gate of the Iron Heaven"] = {shape = "around", radius = 3} -- three pulses within 3 sqm of you
 }

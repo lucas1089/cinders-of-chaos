@@ -21,7 +21,8 @@ dofile(here .. '../game_chaosspells/spelldata.lua')
 local spells = {}
 for _, s in ipairs(ChaosSpellData) do
   -- no `type`: the kind falls back to the XML group, as for every spell the server sends without one
-  spells[#spells + 1] = { name = s.name, words = s.words, level = s.level, group = s.group, vocations = s.vocations }
+  -- O982: the new spell blocks (ids 256-444) come on top of the 13, as check_attack_counts.py counts them
+  if s.id < 256 or s.id > 444 then spells[#spells + 1] = { name = s.name, words = s.words, level = s.level, group = s.group, vocations = s.vocations } end
 end
 
 local f = assert(io.open(here .. '../../../../server/data/spells/stock_spells.csv', 'r'))

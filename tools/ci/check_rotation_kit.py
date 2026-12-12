@@ -54,14 +54,15 @@ def load_data(path=DATA):
     for m in re.finditer(r'\[(\d+)\] = \{ name = "([^"]+)", words = "([^"]+)".*?area = (true|false)', table):
         spells[int(m.group(1))] = {'name': m.group(2), 'words': m.group(3), 'area': m.group(4) == 'true'}
     classes = {}
-    for m in re.finditer(r'\[(\d+)\] = \{ name = "([^"]+)", presets = \{(.*?)\}, (?:extras = \{ ([\d, ]*) \}, )?(?:ultimate = (\d+), )?heals', head, re.S):
+    for m in re.finditer(r'\[(\d+)\] = \{ name = "([^"]+)", presets = \{(.*?)\}, (?:extras = \{ ([\d, ]*) \}, )?(?:ultimate = (\d+), )?(?:ultimates = \{ ([\d, ]*) \}, )?heals', head, re.S):
         ids = set()
         if m.group(4):
             ids.update(int(x) for x in m.group(4).split(','))
         ult = int(m.group(5)) if m.group(5) else None  # the class's ultimate (line spell quest 3): the helper casts it on top of the 5
         for p in re.finditer(r'spells = \{ ([\d, ]+) \}', m.group(3)):
             ids.update(int(x) for x in p.group(1).split(','))
-        classes[m.group(2)] = {'voc': int(m.group(1)), 'spells': ids | ({ult} if ult else set()), 'slots': ids, 'ultimate': ult}
+        ults = {int(x) for x in m.group(6).split(',')} if m.group(6) else ({ult} if ult else set())  # O982: several ultimates
+        classes[m.group(2)] = {'voc': int(m.group(1)), 'spells': ids | ults, 'slots': ids, 'ultimate': ult, 'ultimates': ults}
     return spells, classes
 
 
@@ -135,8 +136,9 @@ def problems(kit, spells, classes, model_spells, model):
             elif sid not in have['spells']:
                 bad.append('%s (%d) is in no preset or extras of %s: Auto setup never casts it' % (s['name'], sid, cls))
         ults = {sid for sid, s in mine.items() if R.ULTIMATE in model[s['words']]['flags']}
-        if ults != ({have['ultimate']} if have['ultimate'] else set()):
-            bad.append('%s: the rotation data ultimate is %s, the model has %s' % (cls, have['ultimate'], sorted(ults) or None))
+        if ults != have['ultimates']:
+            bad.append('%s: the rotation data ultimates are %s, the model has %s' % (cls, sorted(have['ultimates']) or None,
+                                                                                 sorted(ults) or None))
         for sid in have['slots'] & ults:
             bad.append('%s: the ultimate %d is in a preset or the extras: it takes no slot of the 5' % (cls, sid))
         for sid in have['spells']:

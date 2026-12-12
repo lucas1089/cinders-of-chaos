@@ -26,9 +26,9 @@ def main():
 
     # a cell past the end of the sheet (the 16-row sheet of before O133 had 320 cells)
     assert any('outside the sheet' in b for b in one(clientId=999)), 'outside'
-    # a cell nobody drew: the filler plate (the last cell of the sheet)
+    # a cell nobody drew: the filler plate (the last cell of the sheet; O982 filled the cells before it)
     last = (sh['32x32'][0][1] // 32) * C.COLS
-    assert any('filler' in b for b in one(clientId=last - 1)), 'filler'
+    assert any('filler' in b for b in one(clientId=last)), 'filler'
     # an empty cell (Thief-line cells were once transparent): a transparent RGBA cell and a flat RGB cell
     w, h, bpp, rows = sh['32x32'][0]
     blank_sheet = (w, h, bpp, [bytes(len(r)) for r in rows])

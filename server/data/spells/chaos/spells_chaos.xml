@@ -914,6 +914,105 @@
 	<!-- BEGIN new spells Necromancer line (lot 5: Necromancer 364-372, Lich 373-381, Bone Lord 382-390) -->
 	<!-- END new spells Necromancer line -->
 	<!-- BEGIN new spells Monk line (lot 6: Monk 391-399, Shadowfist 400-408, Iron Sage 409-417) -->
+	<instant group="attack" spellid="391" name="Ember Palm Strike" words="kah pyr dhun" level="12" mana="15" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/monk/ember_palm_strike.lua">
+		<vocation name="Monk" />
+		<vocation name="Shadowfist" />
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="attack" spellid="392" name="Rising Dragon Kick" words="kah skai dhun" level="35" mana="40" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/monk/rising_dragon_kick.lua">
+		<vocation name="Monk" />
+		<vocation name="Shadowfist" />
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="attack" spellid="393" name="Mist Ring" words="drai nebh dhun" level="75" mana="50" premium="0" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/monk/mist_ring.lua">
+		<vocation name="Monk" />
+		<vocation name="Shadowfist" />
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="attack" spellid="394" name="Seven Point Strike" words="kah shur dhun" level="150" mana="30" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/monk/seven_point_strike.lua">
+		<vocation name="Monk" />
+		<vocation name="Shadowfist" />
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="attack" spellid="395" name="Ascending Ash Lotus" words="kah zar pyr dhun" level="450" mana="660" premium="0" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/monk/ascending_ash_lotus.lua">
+		<vocation name="Monk" />
+		<vocation name="Shadowfist" />
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="support" spellid="396" name="Still Mind" words="tor mynd qhal" level="90" mana="200" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/monk/still_mind.lua">
+		<vocation name="Monk" />
+		<vocation name="Shadowfist" />
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="support" spellid="397" name="Inner Fire" words="vyr pyr qhal" level="45" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/monk/inner_fire.lua">
+		<vocation name="Monk" />
+		<vocation name="Shadowfist" />
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="support" spellid="398" name="Nerve Strike" words="shak mynd dhun" level="60" mana="80" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/monk/nerve_strike.lua">
+		<vocation name="Monk" />
+		<vocation name="Shadowfist" />
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="healing" spellid="399" name="Breath of the Mountain" words="saen grund qhal" level="20" mana="60" premium="0" aggressive="0" selftarget="1" cooldown="12000" groupcooldown="1000" needlearn="0" script="chaos/monk/breath_of_the_mountain.lua">
+		<vocation name="Monk" />
+		<vocation name="Shadowfist" />
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="attack" spellid="400" name="Shadow Jab" words="kah nyx dhun" level="110" mana="17" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/shadow_jab.lua">
+		<vocation name="Shadowfist" />
+	</instant>
+	<instant group="attack" spellid="401" name="Vanishing Kick" words="ash umh dhun" level="170" mana="180" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/vanishing_kick.lua">
+		<vocation name="Shadowfist" />
+	</instant>
+	<instant group="attack" spellid="402" name="Dark Meridian" words="hesh umh mynd" level="260" mana="63" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/dark_meridian.lua">
+		<vocation name="Shadowfist" />
+	</instant>
+	<instant group="attack" spellid="403" name="Eclipse Fists" words="drai umh dhun" level="380" mana="162" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/eclipse_fists.lua">
+		<vocation name="Shadowfist" />
+	</instant>
+	<instant group="attack" spellid="404" name="Void Palm" words="kah zar umh dhun" level="700" mana="660" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/void_palm.lua">
+		<vocation name="Shadowfist" />
+	</instant>
+	<instant group="support" spellid="405" name="Shade Discipline" words="tor umh qhal" level="130" mana="200" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/shade_discipline.lua">
+		<vocation name="Shadowfist" />
+	</instant>
+	<instant group="support" spellid="406" name="Hollow Momentum" words="vyr umh qhal" level="220" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/hollow_momentum.lua">
+		<vocation name="Shadowfist" />
+	</instant>
+	<instant group="support" spellid="407" name="Pressure Lock" words="shak umh dhun" level="320" mana="80" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/pressure_lock.lua">
+		<vocation name="Shadowfist" />
+	</instant>
+	<instant group="healing" spellid="408" name="Shadow Breath" words="saen umh qhal" level="150" mana="60" premium="0" aggressive="0" selftarget="1" cooldown="12000" groupcooldown="1000" needlearn="0" script="chaos/shadowfist/shadow_breath.lua">
+		<vocation name="Shadowfist" />
+	</instant>
+	<instant group="attack" spellid="409" name="Tempered Palm" words="kah brak saen" level="110" mana="15" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/tempered_palm.lua">
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="attack" spellid="410" name="Chi Wave" words="drai gor qhal" level="170" mana="75" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/chi_wave.lua">
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="attack" spellid="411" name="Mountain Stomp" words="drai grund krak" level="260" mana="60" premium="0" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/mountain_stomp.lua">
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="attack" spellid="412" name="Five Element Chain" words="kah zarn dhun" level="380" mana="180" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/five_element_chain.lua">
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="attack" spellid="413" name="Gate of the Iron Heaven" words="kah zar brak sol" level="700" mana="792" premium="0" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/gate_of_the_iron_heaven.lua">
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="support" spellid="414" name="Mantra of Flowing Chi" words="reth vas qhal" level="130" mana="200" premium="0" aggressive="0" selftarget="1" cooldown="60000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/mantra_of_flowing_chi.lua">
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="support" spellid="415" name="Iron Body" words="tor brak qhal" level="220" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/iron_body.lua">
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="support" spellid="416" name="Sealing Palm" words="shak brak dhun" level="320" mana="80" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="20000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/sealing_palm.lua">
+		<vocation name="Iron Sage" />
+	</instant>
+	<instant group="healing" spellid="417" name="Harmony of Breath" words="saen vas qhal" level="150" mana="140" premium="0" aggressive="0" selftarget="1" cooldown="8000" groupcooldown="1000" needlearn="0" script="chaos/ironsage/harmony_of_breath.lua">
+		<vocation name="Iron Sage" />
+	</instant>
 	<!-- END new spells Monk line -->
 	<!-- BEGIN new spells Templar line (lot 7: Templar 418-426, Inquisitor 427-435, Sentinel 436-444) -->
 	<!-- END new spells Templar line -->

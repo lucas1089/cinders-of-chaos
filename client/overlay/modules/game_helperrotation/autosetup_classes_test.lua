@@ -67,7 +67,8 @@ local classes = 0
 for name, id in pairs(CLASSES) do
   classes = classes + 1
   local want = 0
-  for _ in pairs(attack[id]) do want = want + 1 end
+  -- O982: the new spell blocks (ids 256-444) come on top, as check_attack_counts.py counts them
+  for sid in pairs(attack[id]) do if sid < 256 or sid > 444 then want = want + 1 end end
   -- 13 attack spells per class; the Beastmaster has 14 (the mines as an extra, owner 2026-11-10: check_attack_counts.py EXCEPTIONS)
   eq(want, name == 'Beastmaster' and 14 or 13, name .. ': attack spells in the data')
   -- the rotation at a high level, with and without the client folding ascension ids onto a base class
@@ -98,8 +99,13 @@ for name, id in pairs(CLASSES) do
   local c = D.classes[id]
   for _, p in ipairs(c.presets) do for _, sid in ipairs(p.spells) do reach[sid] = true end end
   for _, sid in ipairs(c.extras or {}) do reach[sid] = true end
-  eq(reach[c.ultimate], nil, name .. ': the ultimate is in no preset and not in the extras (it takes no slot)')
-  reach[c.ultimate] = true
+  -- O982: a class with more than one ultimate lists them all in `ultimates` (the first is `ultimate`)
+  local ults = c.ultimates or { c.ultimate }
+  eq(ults[1], c.ultimate, name .. ': the first of the ultimates is the ultimate')
+  for _, u in ipairs(ults) do
+    eq(reach[u], nil, name .. ': the ultimate ' .. u .. ' is in no preset and not in the extras (it takes no slot)')
+    reach[u] = true
+  end
   for sid in pairs(attack[id]) do if not CAST_BY_HAND[sid] then eq(reach[sid], true, name .. ': attack spell ' .. sid .. ' reachable by Auto setup') end end
   for sid in pairs(reach) do eq(attack[id][sid], true, name .. ': preset spell ' .. sid .. ' is an attack spell of the class') end
   -- a character that can cast only some (not learned yet) still gets what it can, never fewer than it can cast up to 5
@@ -107,10 +113,13 @@ for name, id in pairs(CLASSES) do
   for sid in pairs(attack[id]) do if not CAST_BY_HAND[sid] and entries[sid].level <= 150 then low = low + 1 end end
   local sel = A.select(id, 150, canCastFor(id, 150, function() return 0 end), { topUp = true })
   eq(sel and #sel.ids or 0, math.min(low, A.MAX_SPELLS), name .. ': level 150 rotation holds what the class can cast')
-  -- the ultimate is learned at level 1200: not before, then on top of the 5 at any level above (also without topping up)
+  -- the ultimate is learned at level 1200: not before, then on top of the 5 at any level above (also without topping up);
+  -- O982: an ultimate of a new spell block learned earlier (an A5) takes its place below 1200
+  local early
+  for _, u in ipairs(ults) do if not early and entries[u].level <= 1199 then early = u end end
   local before = A.select(id, 1199, canCastFor(id, 1199, function() return 0 end), { topUp = true })
-  eq(before.ultimate, nil, name .. ': no ultimate at level 1199')
-  eq(#before.ids, A.MAX_SPELLS, name .. ': 5 spells at level 1199')
+  eq(before.ultimate, early, name .. ': no ultimate of level 1200 at level 1199')
+  eq(#before.ids, A.MAX_SPELLS + (early and 1 or 0), name .. ': 5 spells at level 1199 (and an earlier ultimate)')
   local at = A.select(id, 1200, canCastFor(id, 1200, function() return 0 end), { topUp = false })
   eq(at.ultimate, c.ultimate, name .. ': the ultimate at level 1200, also without topping up')
 end

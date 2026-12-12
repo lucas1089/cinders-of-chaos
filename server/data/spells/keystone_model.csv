@@ -408,8 +408,8 @@ shadowfist,arMomentum,1000,model,1.060,1.060,0.926,1.020,data/scripts/chaos/roun
 shadowfist,arOpenWounds,500,model,1.048,1.021,1.000,1.034,data/scripts/chaos/round4_keystones_config.lua
 shadowfist,arOpenWounds,1000,model,1.048,1.021,1.000,1.034,data/scripts/chaos/round4_keystones_config.lua
 shadowfist,arSanguine,500,model,1.000,1.000,0.918,0.958,data/scripts/chaos/archetypes_config.lua
-shadowfist,arSanguine,1000,model,1.000,1.000,0.978,0.989,data/scripts/chaos/archetypes_config.lua
-shadowfist,arThornbound,500,model,0.916,0.942,1.000,0.929,data/scripts/chaos/archetypes_config.lua
+shadowfist,arSanguine,1000,model,1.000,1.000,0.979,0.989,data/scripts/chaos/archetypes_config.lua
+shadowfist,arThornbound,500,model,0.917,0.942,1.000,0.929,data/scripts/chaos/archetypes_config.lua
 shadowfist,arThornbound,1000,model,0.910,0.927,1.000,0.919,data/scripts/chaos/archetypes_config.lua
 shadowfist,ksHundredHands,500,assumed,1.060,1.060,1.000,1.060,data/scripts/chaos/class_tree.lua
 shadowfist,ksHundredHands,1000,assumed,1.060,1.060,1.000,1.060,data/scripts/chaos/class_tree.lua

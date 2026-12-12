@@ -10308,5 +10308,14 @@ return {
 		["Stand on a city waypoint to travel."] = "Fique sobre o ponto de passagem de uma cidade para viajar.",
 		["You cannot travel during a fight."] = "Você não pode viajar durante uma luta.",
 		["That waypoint is not open to you."] = "Esse ponto de passagem não está aberto para você.",
+		-- Monk line (O982): the buff bar texts of the new auras and buffs (new_spells_monk_config.lua buffDesc)
+		["Your party within 4 tiles dodges 3 points more."] = "Seu grupo a até 4 sqm esquiva 3 pontos a mais.",
+		["Attack speed +12%; every 4th hit gives a chi."] = "Velocidade de ataque +12%; a cada 4 golpes, um chi.",
+		["Your party within 4 tiles has 2 points more critical chance."] =
+			"Seu grupo a até 4 sqm tem 2 pontos a mais de chance crítica.",
+		["Every finisher gives a chi back."] = "Cada finalizador devolve um chi.",
+		["Every 2 seconds your party within 4 tiles heals 1% max health."] =
+			"A cada 2 segundos, seu grupo a até 4 sqm cura 1% (vida máxima).",
+		["You take 15% less damage."] = "Você recebe 15% menos dano.",
 	},
 }

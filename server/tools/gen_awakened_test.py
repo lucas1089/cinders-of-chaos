@@ -30,7 +30,8 @@ class Written(unittest.TestCase):
     def test_one_row_for_each_spell_with_forms(self):
         forms = G.read_forms()
         self.assertEqual([r['id'] for r in ROWS], sorted(forms))
-        self.assertEqual(len(ROWS), 149)
+        # O982: the new spell blocks (ids 256-444) come on top
+        self.assertEqual(len([r for r in ROWS if r['id'] < 256 or r['id'] > 444]), 149)
         for r in ROWS:
             self.assertEqual(r['spell'], forms[r['id']][0])
             self.assertEqual(r['role'], forms[r['id']][1])
