@@ -4291,6 +4291,11 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_campaign_bosses.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
+      - name: The new spell effects and missiles sit at their ids (build_pair_new_spells.py live, pair 121, O982)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/build_pair_new_spells.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
       - name: Code-drawn wings sit as drawn, the north view level with the south (gen_drawn_wings.py live, pair 89, O770)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_drawn_wings.py live \

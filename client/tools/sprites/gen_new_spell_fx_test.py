@@ -38,7 +38,7 @@ ok(G.NS.CFG['lines']['Warrior']['fx'] == (9309, 9372) and G.NS.CFG['lines']['Tem
    'the line blocks of the doc')
 sys.path.insert(0, os.path.join(G.ROOT, 'server', 'tools'))
 import client_pair  # noqa: E402
-ok(client_pair.PAIR_NEW_SPELLS == G.PAIR and client_pair.PAIR_ASSETS < G.PAIR, 'client_pair.PAIR_NEW_SPELLS is 121, not on assets yet')
+ok(client_pair.PAIR_NEW_SPELLS == G.PAIR and client_pair.PAIR_ASSETS >= G.PAIR, 'client_pair.PAIR_NEW_SPELLS is 121, on windows-assets')
 
 # ids in block order, effects and missiles apart
 rows = G.assign('Ranger', [row('nsf_ranger_a'), row('nsf_ranger_m', 'missile'), row('nsf_ranger_b', recipe='ring')])
