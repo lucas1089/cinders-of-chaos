@@ -880,8 +880,12 @@ def client_data_default(spells, model):
         # the class's ultimate (one per class line; not one of the 5 of a preset, cast by the helper when it is ready)
         ult = [x for x in spells if x['group'] == 'attack' and cls in x['vocations'] and
                ULTIMATE in model[x['words']]['flags']]
-        out.append('    }, %s%sheals = {' % ('extras = { %s }, ' % ', '.join(str(x['id']) for x in extra) if extra else '',
-                                             'ultimate = %d, ' % ult[0]['id'] if ult else ''))
+        # O982: a class with a new A5 has more than one ultimate; `ultimate` stays the one learned last (the line quest's), and
+        # `ultimates` lists them all, the one learned last first: the helper casts the first one the character knows
+        ult.sort(key=lambda x: (-x['level'], x['id']))
+        more = 'ultimates = { %s }, ' % ', '.join(str(x['id']) for x in ult) if len(ult) > 1 else ''
+        out.append('    }, %s%s%sheals = {' % ('extras = { %s }, ' % ', '.join(str(x['id']) for x in extra) if extra else '',
+                                               'ultimate = %d, ' % ult[0]['id'] if ult else '', more))
         for h in heals(spells, cls)[:3]:
             out.append('      { id = %d, level = %d },' % (h['id'], h['level']))
         out.append('    } },')
