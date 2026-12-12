@@ -157,6 +157,9 @@ C.lineClasses = {
 -- O873 (2026-12-05, build diversity): the Earth poison 4 -> 3. Packhunter's Dart got a spell factor lift so it is an anchor of
 -- the Beastmaster (spell_factor_config.lua bySpell); its earth share made the Beastmaster's earth set lead its best mixed build
 -- by +0.57% on 1 target. At 3 no set leads by 0.5 (card_set_model.py --check).
+-- O982 (2026-12-12, the Ranger line spells): the Earth poison 3 -> 1.5. The Beastmaster's Thorned Net and Hawk Dive are Earth
+-- spells (docs/NOVAS_MAGIAS.md 8); with Blessed Earth they made its earth set lead the best mixed build by +0.95% on 1 target. The
+-- two spells sit at the viability floor (rotation_sim.py --spells), so the set is lowered: at 1.5 no set leads by 0.5.
 C.sets = {
 	need = 3,
 	damagePartMax = 4,
@@ -164,7 +167,7 @@ C.sets = {
 	order = {"Fire", "Earth", "Death", "Holy", "Energy"},
 	by = {
 		Fire = {kind = "damage", pct = 3.5},
-		Earth = {kind = "poison", pct = 3, ticks = 4},
+		Earth = {kind = "poison", pct = 1.5, ticks = 4},
 		Death = {kind = "leech", pct = 1.5, maxShare = 1},
 		Holy = {kind = "heal", pct = 0.5, cooldownMs = 3000},
 		Energy = {kind = "slow", percent = 15, ms = 1500},

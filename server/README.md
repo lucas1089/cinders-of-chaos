@@ -5046,6 +5046,8 @@ one in its band (`--named` prints the table below: change against the level medi
 **Side effects held by the models.**
 - The Earth card set poison 4 -> 3% (`cards_config.lua`): the Beastmaster's earth set led its best mixed build by +0.57% once
   Packhunter's Dart was lifted (card_set_model.py).
+- O982 (the Ranger line spells): the Earth card set poison 3 -> 1.5% (`cards_config.lua`): Thorned Net and Hawk Dive, two new Earth
+  spells of the Beastmaster at the viability floor, made its earth set lead the best mixed build by +0.95% (card_set_model.py).
 - `pvp_balance_config.lua` exception `Samurai@100` burst 0.92: Gutting Slash (lift 2.24 at 100) opens the set, the burst share
   went from 0.70 to 0.90. Levels 500 and 1000 are unchanged.
 

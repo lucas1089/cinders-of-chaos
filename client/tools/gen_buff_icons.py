@@ -871,6 +871,9 @@ SPELL_ICONS = {
     'ironbound_oath': 'vok brak ael ruun', 'unblinking_gaze': 'vyr oth sag ael', 'veil_of_whispers': 'tor zhul vael nyx',
     'shroud_of_knives': 'fen nyx kaen umh', 'dirge_of_the_legion': 'tor oss vael kyng', 'lotus_stance': 'saen qhal mil dhun',
     'mantle_of_dawn': 'tor sol aur emb',
+    # Ranger line (O982): the auras and buffs of new_spells_ranger_config.lua (bar key ns_<spell key>)
+    'ns_dead_calm': 'vyr judh senn', 'ns_feral_fury': 'vyr ferh khar', 'ns_hunters_vigil': 'vyr kin sag',
+    'ns_pack_bond': 'vyr kin ferh', 'ns_quiver_of_dawn': 'vyr aurr sag', 'ns_sight_of_the_hunt': 'vyr kin sekh',
 }
 
 DEBUFFS = {'poison', 'burning', 'energy', 'bleeding', 'drowning', 'freezing', 'dazzled', 'cursed', 'paralyze', 'drunk',

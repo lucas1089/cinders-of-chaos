@@ -474,7 +474,17 @@ ICONS = [  # (spell name, theme, glyph)
     # the Beastmaster's wolf spells (O332, cells 370-371; they took the free spell ids 35 and 39)
     ('Pack Howl', 'frost', 'howl'), ('Rending Pounce', 'blood', 'pounce'),
     # Raise Bone Archer back (O350, cell 372; spell id 40): the flat bone arrows of its old cell 299, which Splinter Volley kept
-    ('Raise Bone Archer', 'bone', 'arrows')]
+    ('Raise Bone Archer', 'bone', 'arrows'),
+    # Ranger line (O982): Ranger 283-291, Deadeye 292-300, Beastmaster 301-309, in spell id order
+    ('Split Arrow', 'light', 'twin'), ('Dawn Ricochet', 'holy', 'ricochet'), ('Sunflare Trap', 'light', 'burst'),
+    ('Lance of Morning', 'holy', 'missile'), ('Dawnfall Barrage', 'light', 'arrows'), ("Hunter's Vigil", 'light', 'ring'),
+    ('Quiver of Dawn', 'holy', 'arrowup'), ('Pinning Shot', 'steel', 'chain'), ('Sunlit Salve', 'holy', 'cross'),
+    ('Bolt Through', 'steel', 'missile'), ('Mark Detonation', 'blood', 'eye'), ('Heartseeker', 'blood', 'shrapnel'),
+    ('Crossfire', 'arcane', 'twin'), ('Execution Bolt', 'shadow', 'bolt'), ('Sight of the Hunt', 'holy', 'eye'),
+    ('Dead Calm', 'water', 'ring'), ('Expose Weakness', 'light', 'shrapnel'), ('Field Tourniquet', 'blood', 'cross'),
+    ('Wolf Lunge', 'steel', 'pounce'), ('Thorned Net', 'poison', 'thorns'), ("Alpha's Call", 'nature', 'howl'),
+    ('Hawk Dive', 'nature', 'dash'), ('Wild Hunt', 'frost', 'fang'), ('Pack Bond', 'nature', 'paw'),
+    ('Feral Fury', 'ember', 'fang'), ("Hunter's Scent", 'poison', 'smoke'), ('Den Rest', 'nature', 'leaf')]
 
 def render(theme, glyph):
     c = COL[theme]

@@ -446,7 +446,7 @@ second element is a choice.
 | Set | You get | Number | Cards that carry it | Who can reach it |
 |---|---|---|---|---|
 | Fire | Fire hits deal increased damage | +4 raw in the damage pool (O473), for the Fire part of the hit | tier 1 of 7 lines | Ranger, Mystic, Necromancer, Monk and Templar lines, Elementalist, Illusionist, Thief line (O691) |
-| Earth | Earth hits poison | 3% of the hit over 4 s (O873, was 4) | tier 1 to 3 | Warrior, Ranger and Templar lines |
+| Earth | Earth hits poison | 1.5% of the hit over 4 s (O982, was 3; O873, was 4) | tier 1 to 3 | Warrior, Ranger and Templar lines |
 | Death | Death hits heal you | 1.5% of the damage, at most 1% of your health a hit | tier 3 to 4 | every class |
 | Holy | Holy hits heal you | 0.5% of your health, once every 3 s | tier 1 to 2 | Elementalist, Illusionist, Thief line (O691) |
 | Energy | Energy hits slow the target | 15% for 1.5 s | tier 3 to 4 | Mystic, Necromancer line, Elementalist, Illusionist, Thief line (O691) |

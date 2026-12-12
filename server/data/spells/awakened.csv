@@ -148,3 +148,21 @@ id,spell,role,element,shape,cooldown,kind,over,name_en,name_pt
 249,Feral Command,damage,,single,4,ECHO+SHIELD,ECHO.pct=0.2;ECHO.delay=1500;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Primal Command,Comando Primal
 250,Crusader's Sweep,damage,holy,wave,13,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Sweep of the Holy Host,Varredura da Hoste Sagrada
 253,Lay on Hands,heal,,self,60,REFLECT,REFLECT.pct=0.33;REFLECT.radius=4,Hands of the Redeemer,Mãos do Redentor
+283,Split Arrow,damage,physical,circle,4,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=8;MARK.pct=0.5,Split Arrow of the First Light,Flecha Partida da Primeira Luz
+284,Dawn Ricochet,damage,holy,circle,7,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Dawn Ricochet of the First Light,Ricochete da Aurora da Primeira Luz
+285,Sunflare Trap,damage,holy,circle,9,RINGS+MARK,RINGS.rings=2;RINGS.pct=0.09;MARK.secs=8;MARK.pct=0.5,Sunflare Trap of the First Light,Armadilha Solar da Primeira Luz
+286,Lance of Morning,damage,holy,line,11,LINE,LINE.len=7;LINE.pct=0.36,Lance of Morning of the First Light,Lança da Manhã da Primeira Luz
+287,Dawnfall Barrage,damage,holy,circle,45,PULSE+MARK,PULSE.pulses=3;PULSE.pct=0.06;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;MARK.secs=8;MARK.pct=0.5,Dawnfall Barrage of the First Light,Barragem do Amanhecer da Primeira Luz
+291,Sunlit Salve,heal,,self,12,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.05;PULSE.secs=6;PULSE.minHit=2;PULSE.mana=0;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Sunlit Salve of the First Light,Bálsamo Solar da Primeira Luz
+292,Bolt Through,damage,physical,line,4,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Bolt Through of the First Light,Virote Transpassante da Primeira Luz
+293,Mark Detonation,damage,physical,single,7,ECHO+MARK,ECHO.pct=0.18;ECHO.delay=1500;MARK.secs=6;MARK.pct=0.5,Mark Detonation of the First Light,Detonar Marca da Primeira Luz
+294,Heartseeker,damage,physical,single,9,RINGS+MARK,RINGS.rings=2;RINGS.pct=0.09;MARK.secs=8;MARK.pct=0.5,Heartseeker of the First Light,Busca-Coração da Primeira Luz
+295,Crossfire,damage,energy,circle,11,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.07;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=3,Crossfire of the First Light,Fogo Cruzado da Primeira Luz
+296,Execution Bolt,damage,physical,circle,45,CDCUT+RINGS,CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5;RINGS.rings=3;RINGS.pct=0.05,Execution Bolt of the First Light,Virote da Execução da Primeira Luz
+300,Field Tourniquet,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Field Tourniquet of the First Light,Torniquete da Primeira Luz
+301,Wolf Lunge,damage,physical,circle,4,RINGS,RINGS.rings=2;RINGS.pct=0.25,Wolf Lunge of the First Light,Bote do Lobo da Primeira Luz
+302,Thorned Net,damage,earth,circle,7,PULSE+SHIELD,PULSE.pulses=3;PULSE.pct=0.07;PULSE.secs=6;PULSE.minHit=3;PULSE.mana=0.03;PULSE.radius=3;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=3,Thorned Net of the First Light,Rede de Espinhos da Primeira Luz
+303,Alpha's Call,damage,physical,wave,9,LINE+SHIELD,LINE.len=5;LINE.pct=0.23;SHIELD.pct=0.04;SHIELD.secs=5;SHIELD.minHit=3,Alpha's Call of the First Light,Chamado do Alfa da Primeira Luz
+304,Hawk Dive,damage,earth,circle,11,ECHO+LEECH,ECHO.pct=0.15;ECHO.delay=1500;LEECH.pct=0.04,Hawk Dive of the First Light,Mergulho do Falcão da Primeira Luz
+305,Wild Hunt,damage,physical,line,45,CDCUT+RINGS,CDCUT.cut=1;CDCUT.window=8;CDCUT.cap=5;RINGS.rings=3;RINGS.pct=0.05,Wild Hunt of the First Light,Caçada Selvagem da Primeira Luz
+309,Den Rest,heal,,self,15,REFLECT+SHIELD,REFLECT.pct=0.14;REFLECT.radius=4;SHIELD.pct=0.03;SHIELD.secs=4;SHIELD.minHit=1,Den Rest of the First Light,Repouso da Toca da Primeira Luz

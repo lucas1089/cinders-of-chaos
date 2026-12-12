@@ -49,47 +49,51 @@ Berserker,1000,default,,physical,Colossus Fall;Rampage Leap;Butcher's Gyre;Skyfa
 Berserker,1000,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,788.9,2165.8
 Berserker,1000,alt,anchor,physical,Keepfall;Colossus Fall;Skyfall Cleave;Scything Arc;Gorehook,690.6,2743.0
 Ranger,100,before,,,Blessed Earth;Sanctum Burst;Skewering Line;Dawnpiercer;Phantom Javelin,116.8,368.7
-Ranger,100,best,,,Blessed Earth;Sanctum Burst;Skewering Line;Dawnpiercer;Phantom Javelin,116.8,368.7
-Ranger,100,default,,holy,Blessed Earth;Sanctum Burst;Skewering Line;Dawnpiercer;Phantom Javelin,116.8,368.7
+Ranger,100,best,,,Blessed Earth;Sunflare Trap;Sanctum Burst;Skewering Line;Dawnpiercer,127.9,460.6
+Ranger,100,default,,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Skewering Line;Dawnpiercer,127.9,460.6
+Ranger,100,pack,,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Skewering Line;Dawn Ricochet,121.4,484.1
+Ranger,100,alt,anchor,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Split Arrow,106.9,454.9
 Ranger,500,before,,,Arrowstorm;Blessed Earth;Hail of Dawn;Gale Volley;Sunspear,1050.4,1810.2
-Ranger,500,best,,,Arrowstorm;Blessed Earth;Hail of Dawn;Sunspear;Phantom Javelin,1085.4,1654.3
-Ranger,500,default,,holy,Moonshard Rain;Arrowstorm;Hail of Dawn;Sunspear;Phantom Javelin,1137.6,1717.7
+Ranger,500,best,,,Arrowstorm;Blessed Earth;Hail of Dawn;Sunspear;Split Arrow,1086.3,1751.5
+Ranger,500,default,,holy,Blessed Earth;Sunflare Trap;Hail of Dawn;Sunspear;Split Arrow,1079.9,1719.4
 Ranger,500,single,,holy,Hail of Dawn;Gale Volley;Sunspear;Dawnpiercer;Phantom Javelin,1366.5,1514.0
 Ranger,500,alt,element,physical,Moonshard Rain;Hail of Dawn;Gale Volley;Skewering Line;Phantom Javelin,1022.6,1569.8
 Ranger,1000,before,,,Blessed Earth;Sanctum Burst;Hail of Dawn;Gale Volley;Sunspear,1762.0,2926.2
-Ranger,1000,best,,,Arrowstorm;Blessed Earth;Hail of Dawn;Sunspear;Phantom Javelin,1808.2,2746.6
-Ranger,1000,default,,holy,Moonshard Rain;Arrowstorm;Hail of Dawn;Sunspear;Phantom Javelin,1895.2,2851.1
-Ranger,1000,single,,holy,Hail of Dawn;Gale Volley;Sunspear;Dawnpiercer;Phantom Javelin,2279.8,2525.7
+Ranger,1000,best,,,Blessed Earth;Sunflare Trap;Hail of Dawn;Sunspear;Split Arrow,1804.4,2870.8
+Ranger,1000,default,,holy,Blessed Earth;Sunflare Trap;Hail of Dawn;Sunspear;Split Arrow,1804.4,2870.8
+Ranger,1000,single,,holy,Hail of Dawn;Lance of Morning;Sunspear;Dawnpiercer;Phantom Javelin,2285.3,2536.6
 Ranger,1000,alt,element,physical,Moonshard Rain;Hail of Dawn;Gale Volley;Skewering Line;Phantom Javelin,1703.9,2606.2
 Deadeye,100,before,,,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,100.2,326.6
-Deadeye,100,best,,,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,100.2,326.6
-Deadeye,100,default,,holy,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,100.2,326.6
-Deadeye,100,alt,anchor,holy,Blessed Earth;Sanctum Burst;Phantom Javelin,83.7,310.1
+Deadeye,100,best,,,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Dawnpiercer,101.6,383.3
+Deadeye,100,default,,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Dawnpiercer,101.6,383.3
+Deadeye,100,alt,anchor,holy,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,100.2,326.6
+Deadeye,100,alt2,anchor,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Phantom Javelin,84.9,352.1
 Deadeye,500,before,,,Blessed Earth;Hail of Dawn;Twin Verdict;Final Verdict;Gale Volley,1578.6,2104.2
-Deadeye,500,best,,,Hail of Dawn;Twin Verdict;Final Verdict;Gale Volley;Sunspear,1639.3,1778.4
-Deadeye,500,default,,holy,Moonshard Rain;Hail of Dawn;Twin Verdict;Final Verdict;Phantom Javelin,1428.0,1988.0
-Deadeye,500,single,,holy,Hail of Dawn;Twin Verdict;Final Verdict;Sunspear;Phantom Javelin,1540.4,1540.4
-Deadeye,500,alt,anchor,holy,Hail of Dawn;Twin Verdict;Gale Volley;Sunspear;Phantom Javelin,1376.3,1515.3
+Deadeye,500,best,,,Crossfire;Hail of Dawn;Twin Verdict;Final Verdict;Sunspear,1540.0,1942.4
+Deadeye,500,default,,holy,Moonshard Rain;Crossfire;Hail of Dawn;Twin Verdict;Final Verdict,1430.9,2419.0
+Deadeye,500,single,,holy,Hail of Dawn;Twin Verdict;Final Verdict;Sunspear;Heartseeker,1739.4,1739.4
+Deadeye,500,alt,element,physical,Moonshard Rain;Blessed Earth;Hail of Dawn;Heartseeker;Mark Detonation,1311.8,2221.2
 Deadeye,1000,before,,,Blessed Earth;Hail of Dawn;Twin Verdict;Final Verdict;Gale Volley,2563.4,3434.0
-Deadeye,1000,best,,,Hail of Dawn;Twin Verdict;Final Verdict;Gale Volley;Sunspear,2692.7,2920.8
-Deadeye,1000,default,,holy,Moonshard Rain;Hail of Dawn;Twin Verdict;Final Verdict;Phantom Javelin,2345.1,3260.7
-Deadeye,1000,single,,holy,Hail of Dawn;Twin Verdict;Final Verdict;Sunspear;Phantom Javelin,2530.7,2530.7
-Deadeye,1000,alt,anchor,holy,Hail of Dawn;Twin Verdict;Gale Volley;Sunspear;Phantom Javelin,2260.2,2488.3
+Deadeye,1000,best,,,Crossfire;Hail of Dawn;Twin Verdict;Final Verdict;Sunspear,2532.8,3203.0
+Deadeye,1000,default,,holy,Moonshard Rain;Crossfire;Hail of Dawn;Twin Verdict;Final Verdict,2352.4,3978.9
+Deadeye,1000,single,,holy,Hail of Dawn;Twin Verdict;Final Verdict;Sunspear;Heartseeker,2855.1,2855.1
+Deadeye,1000,alt,element,physical,Moonshard Rain;Blessed Earth;Hail of Dawn;Heartseeker;Mark Detonation,2135.0,3614.7
 Beastmaster,100,before,,,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,127.3,414.8
-Beastmaster,100,best,,,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,127.3,414.8
-Beastmaster,100,default,,holy,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,127.3,414.8
-Beastmaster,100,alt,anchor,holy,Blessed Earth;Sanctum Burst;Phantom Javelin,106.3,393.8
-Beastmaster,100,alt2,anchor,holy,Blessed Earth;Dawnpiercer;Phantom Javelin,116.8,274.4
+Beastmaster,100,best,,,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Dawnpiercer,129.0,486.7
+Beastmaster,100,default,,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Dawnpiercer,129.0,486.7
+Beastmaster,100,alt,anchor,holy,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,127.3,414.8
+Beastmaster,100,alt2,anchor,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Phantom Javelin,107.8,447.2
 Beastmaster,500,before,,,Blessed Earth;Pack Howl;Sanctum Burst;Rending Pounce;Sunspear,464.5,1589.8
-Beastmaster,500,best,,,Blessed Earth;Pack Howl;Sanctum Burst;Rending Pounce;Sunspear,464.5,1589.8
-Beastmaster,500,default,,holy,Blessed Earth;Pack Howl;Sanctum Burst;Rending Pounce;Sunspear,464.5,1589.8
-Beastmaster,500,single,,physical,Blessed Earth;Pack Howl;Rending Pounce;Sunspear;Pack Frenzy,493.3,1368.1
-Beastmaster,500,alt,element,physical,Moonshard Rain;Pack Howl;Sanctum Burst;Rending Pounce;Sunspear,435.8,1621.4
+Beastmaster,500,best,,,Blessed Earth;Alpha's Call;Sunflare Trap;Pack Howl;Sanctum Burst,392.5,1879.3
+Beastmaster,500,default,,physical,Moonshard Rain;Pack Howl;Sanctum Burst;Thorned Net;Lance of Morning,413.6,1785.8
+Beastmaster,500,single,,holy,Hawk Dive;Rending Pounce;Packhunter's Dart;Lance of Morning;Sunspear,533.4,1071.4
+Beastmaster,500,pack,,holy,Blessed Earth;Alpha's Call;Sunflare Trap;Pack Howl;Sanctum Burst,392.5,1879.3
+Beastmaster,500,alt,element,holy,Blessed Earth;Alpha's Call;Pack Howl;Sanctum Burst;Sunspear,478.4,1714.6
 Beastmaster,1000,before,,,Blessed Earth;Pack Howl;Sanctum Burst;Rending Pounce;Sunspear,719.7,2540.8
-Beastmaster,1000,best,,,Blessed Earth;Pack Howl;Sanctum Burst;Sunspear;Pack Frenzy,760.9,2377.3
-Beastmaster,1000,default,,holy,Blessed Earth;Pack Howl;Sanctum Burst;Rending Pounce;Sunspear,725.7,2562.2
-Beastmaster,1000,single,,physical,Blessed Earth;Pack Howl;Rending Pounce;Sunspear;Pack Frenzy,778.3,2244.2
-Beastmaster,1000,alt,element,physical,Blessed Earth;Pack Howl;Sanctum Burst;Rending Pounce;Pack Frenzy,659.4,2495.9
+Beastmaster,1000,best,,,Blessed Earth;Alpha's Call;Pack Howl;Thorned Net;Sanctum Burst,619.8,2980.1
+Beastmaster,1000,default,,physical,Blessed Earth;Alpha's Call;Pack Howl;Thorned Net;Rending Pounce,637.2,2847.0
+Beastmaster,1000,single,,holy,Hawk Dive;Blessed Earth;Rending Pounce;Lance of Morning;Sunspear,803.6,2212.6
+Beastmaster,1000,alt,element,holy,Blessed Earth;Alpha's Call;Pack Howl;Thorned Net;Sunspear,738.7,2728.4
 Mystic,100,before,,,Blightswarm;Arcane Ripple;Bewitching Hex;Kindling Spark,352.7,829.5
 Mystic,100,best,,,Briar Prison;Blightswarm;Witchfire Bolt;Bewitching Hex;Kindling Spark,368.5,766.4
 Mystic,100,default,,earth,Briar Prison;Blightswarm;Witchfire Bolt;Bewitching Hex;Kindling Spark,368.5,766.4
@@ -146,7 +150,7 @@ Thief,500,alt,element,earth,Smoke Bomb;Fan of Knives;Crescent Cut;Venom Spiral;S
 Thief,1000,before,,,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,577.4,1784.8
 Thief,1000,best,,,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,614.5,1636.9
 Thief,1000,default,,physical,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,614.5,1636.9
-Thief,1000,single,,physical,Razor Rain;Venom Spiral;Gutting Slash;Shuriken Toss,680.0,1062.8
+Thief,1000,single,,physical,Eclipse Edge;Gutting Slash;Shuriken Toss,685.3,891.1
 Thief,1000,alt,element,earth,Smoke Bomb;Crescent Cut;Razor Rain;Venom Spiral;Shuriken Toss,599.0,1208.7
 Ninja,100,before,,,Blade Flurry;Shadow Step;Gutting Slash;Shuriken Toss,210.1,354.1
 Ninja,100,best,,,Blade Flurry;Shadow Step;Gutting Slash;Shuriken Toss,213.2,341.9
@@ -161,7 +165,7 @@ Ninja,500,alt,element,earth,Smoke Bomb;Razor Rain;Shuriken Barrage;Venom Spiral;
 Ninja,1000,before,,,Shuriken Tempest;Blade Flurry;Razor Rain;Venom Spiral;Shuriken Toss,813.0,3114.3
 Ninja,1000,best,,,Shuriken Tempest;Smoke Bomb;Razor Rain;Venom Spiral;Shuriken Toss,907.6,2735.1
 Ninja,1000,default,,physical,Shuriken Tempest;Razor Rain;Shuriken Barrage;Eclipse Edge;Gutting Slash,836.7,2947.0
-Ninja,1000,single,,physical,Razor Rain;Shadow Step;Venom Spiral;Gutting Slash;Shuriken Toss,946.9,1495.8
+Ninja,1000,single,,physical,Shuriken Tempest;Razor Rain;Venom Spiral;Gutting Slash;Shuriken Toss,956.6,2445.7
 Ninja,1000,alt,element,earth,Smoke Bomb;Razor Rain;Shuriken Barrage;Venom Spiral;Shuriken Toss,885.6,2372.6
 Samurai,100,before,,,Blade Flurry;Gutting Slash;Shuriken Toss,192.3,348.0
 Samurai,100,best,,,Blade Flurry;Gutting Slash;Shuriken Toss,194.9,322.4
@@ -176,7 +180,7 @@ Samurai,500,alt,anchor,physical,Blade Flurry;Razor Rain;Iaijutsu;Last Breath;Shu
 Samurai,1000,before,,,Smoke Bomb;Iaido Sweep;Blade Flurry;Razor Rain;Shuriken Toss,713.3,2271.3
 Samurai,1000,best,,,Smoke Bomb;Blade Flurry;Crescent Cut;Razor Rain;Last Breath,768.5,2052.4
 Samurai,1000,default,,physical,Iaido Sweep;Blade Flurry;Last Breath;Eclipse Edge;Shuriken Toss,845.8,1798.4
-Samurai,1000,single,,physical,Smoke Bomb;Last Breath;Eclipse Edge;Shuriken Toss,929.2,1369.2
+Samurai,1000,single,,physical,Last Breath;Gutting Slash;Shuriken Toss,944.2,944.2
 Samurai,1000,pack,,physical,Iaido Sweep;Blade Flurry;Crescent Cut;Razor Rain;Gutting Slash,640.5,1995.7
 Samurai,1000,alt,anchor,physical,Smoke Bomb;Blade Flurry;Iaijutsu;Eclipse Edge;Shuriken Toss,888.3,1662.8
 Necromancer,100,before,,,Withering Curse;Wraithwind;Grave Nova;Bone Shrapnel;Bone Spear,129.8,473.5

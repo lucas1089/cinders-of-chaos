@@ -66,6 +66,13 @@ return {
 		-- the level 800 buffs (no damage; the parse would call them buffs too): Ironbound Oath, Unblinking Gaze, Veil of Whispers,
 		-- Shroud of Knives, Dirge of the Legion, Lotus Stance, Mantle of Dawn
 		[143] = "buff", [150] = "buff", [153] = "buff", [156] = "buff", [159] = "buff", [173] = "buff", [178] = "buff",
+		-- Ranger line (O982): the scripts call _new_spells_ranger.lua, so the parse reads every one as a buff; the attacks and the
+		-- heals by their shape (a chain or an aimed shot on one target is single), the auras, buffs and debuffs stay buffs
+		[283] = "single", [284] = "single", [285] = "area", [286] = "area", [287] = "area", [291] = "heal",
+		[292] = "area", [293] = "single", [294] = "single", [295] = "area", [296] = "area", [300] = "heal",
+		[301] = "area", [302] = "area", [303] = "area", [304] = "single", [305] = "area", [309] = "heal",
+		[288] = "buff", [289] = "buff", [290] = "buff", [297] = "buff", [298] = "buff", [299] = "buff",
+		[306] = "buff", [307] = "buff", [308] = "buff",
 	},
 
 	-- ------------------------------------------------------------------ the supports

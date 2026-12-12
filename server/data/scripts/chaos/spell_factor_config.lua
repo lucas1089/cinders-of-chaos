@@ -156,6 +156,21 @@ ChaosSpellFactorConfig = {
 		[242] = {[12] = 1.35},  -- Shuriken Barrage
 		[244] = {[13] = {{500, 1.86}, {1000, 1.97}}},  -- Iaijutsu
 		[250] = {[23] = {{500, 1.19}, {1000, 1.21}}, [24] = {{500, 1.16}, {1000, 1.30}}, [25] = {{500, 1.19}, {1000, 1.21}}},  -- Crusader's Sweep
+		-- Ranger line (O982): the new spells at their reference's place among the class's anchors (rotation_sim.py --spells);
+		-- the Ranger's four reach the Deadeye too; Crossfire held to Hail of Dawn on five targets, Wolf Lunge and Thorned Net under Sunspear on one
+		-- (Thorned Net 0.60 and Hawk Dive 0.78 at 500: near the viability floor, so the Beastmaster's earth set stays within card_set_model.py)
+		[283] = {[3] = {{100, 1.18}, {500, 3.80}, {1000, 4.30}}, [7] = {{100, 0.40}, {500, 3.80}, {1000, 4.30}}, [15] = {{100, 0.40}, {500, 1.00}}},  -- Split Arrow
+		[284] = {[3] = {{100, 0.83}, {500, 2.60}, {1000, 3.10}}, [7] = {{100, 0.40}, {500, 2.60}, {1000, 3.10}}, [15] = {{100, 0.40}, {500, 1.00}}},  -- Dawn Ricochet
+		[285] = {[3] = {{100, 0.79}, {500, 1.50}, {1000, 1.86}}, [7] = {{100, 0.40}, {500, 1.50}, {1000, 1.86}}, [15] = {{100, 0.40}, {500, 1.00}}},  -- Sunflare Trap
+		[286] = {[3] = {{100, 1.00}, {500, 2.00}, {1000, 2.60}}, [7] = {{100, 1.00}, {500, 2.00}, {1000, 2.60}}},  -- Lance of Morning
+		[292] = {[7] = {{500, 1.70}, {1000, 2.10}}},  -- Bolt Through
+		[293] = {[7] = {{500, 2.00}, {1000, 2.30}}},  -- Mark Detonation
+		[294] = {[7] = {{500, 1.90}, {1000, 2.25}}},  -- Heartseeker
+		[295] = {[7] = {{500, 0.41}, {1000, 0.495}}},  -- Crossfire
+		[301] = {[15] = {{500, 0.60}, {1000, 0.55}}},  -- Wolf Lunge
+		[302] = {[15] = {{500, 0.60}, {1000, 0.60}}},  -- Thorned Net
+		[303] = {[15] = {{500, 1.00}, {1000, 0.90}}},  -- Alpha's Call
+		[304] = {[15] = {{500, 0.78}, {1000, 0.80}}},  -- Hawk Dive
 	},
 	-- O430 (2026-11-06, owner: "balance the classes that are far from the median DPS"): the extra target factor. A spell
 	-- cast that hits several targets deals its hit on the first target as the factor above says and its hits on every other

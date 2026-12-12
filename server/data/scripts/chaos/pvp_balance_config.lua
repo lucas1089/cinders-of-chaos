@@ -27,7 +27,9 @@ return {
 	-- character there than the weapon growth gives back, and a duel keeps its length.
 	-- O707 (2026-11-21, weapon style power share 0.20 and skill factor max 1.0): the median class damage fell about 2% at 700-1500 (4550 at 700,
 	-- 8689 at 1000, 12481 at 1500), so 700 / 1000 / 1500 are re-fitted to 0.97 / 0.69 / 0.71.
-	damageScale = {{100, 1.24}, {200, 1.09}, {300, 1.06}, {500, 0.98}, {700, 0.97}, {1000, 0.69}, {1500, 0.71}, {2000, 0.65}},
+	-- O982 (Ranger line): the Ranger, Deadeye and Beastmaster class factors at level 100 and their new spells move the fit at 200
+	-- (1.092 -> 1.056) and 700 (0.970 -> 0.953): 200 / 700 re-fitted to 1.06 / 0.96.
+	damageScale = {{100, 1.24}, {200, 1.06}, {300, 1.06}, {500, 0.98}, {700, 0.96}, {1000, 0.69}, {1500, 0.71}, {2000, 0.65}},
 
 	-- the levels of the table and of the check (class_dps_model.py measures 100, 500 and 1000; survival_model.py has builds for them)
 	levels = {100, 500, 1000},
