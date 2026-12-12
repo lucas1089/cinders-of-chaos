@@ -10690,6 +10690,38 @@ class Live662(unittest.TestCase):
         self.assertEqual(TX.bag_container({'bagOpen': False}), -1)
         self.assertIsNone(TX.bag_container({}))
 
+    def test_no_potion_or_shield_while_the_bot_drags_its_weapon(self):
+        """O990 (live run 48918307807): a shield Ranger drank a mana potion every 1.1 s in the temple; the engine keeps one item action
+        waiting and the next potion took its place, so the open of the backpack was dropped ("backpack not open, slot 0 held 27199" in three
+        gear-ups). The drags run with bot.drag_quiet set, and it is put back after"""
+        class Bot:
+            name = 'Tester Aab'
+            rotation_paused = False
+            drag_quiet = False
+
+            def __init__(self):
+                self.recent, self.recent_n = [], 0
+
+        class Quiet(WeaponIO):
+            def __init__(self, **kw):
+                WeaponIO.__init__(self, **kw)
+                self.bot = Bot()
+                self.seen = []
+
+            async def wear(self, index, client_id, slot, container=0):
+                self.seen.append(self.bot.drag_quiet)
+                return await WeaponIO.wear(self, index, client_id, slot)
+
+        io = Quiet(bank=10 ** 7, worn={1: 5, 4: 5, 7: 5, 8: 5}, potions=(100, 100), stock=wstock())
+        r = run(TX.gear_up(io, 'Tester Aab', 'Warrior', 800))
+        self.assertIn('wore a weapon', r.detail)
+        self.assertTrue(io.seen and all(io.seen), 'every drag with the potions and the shield held')
+        self.assertFalse(io.bot.drag_quiet, 'held no longer after the drags')
+        TC = TS.TC
+        self.assertTrue(TC.drag_hold(True, 100) and TC.drag_hold(True, TC.DRAG_HOLD_HEALTH))
+        self.assertFalse(TC.drag_hold(True, TC.DRAG_HOLD_HEALTH - 1), 'a bot that needs its potion drinks it')
+        self.assertFalse(TC.drag_hold(False, 100) or TC.drag_hold(True, None))
+
     def test_the_weapon_note_names_what_the_server_held_and_no_creature_names(self):
         """O983 (live run 8): the note named "Tester Aaa | Trainers | Roulette" and the temple NPCs (names that came into view) as the server's
         answer. Only a sentence is an answer now, and the note says where the backpack was open and what lay in the slot dragged from"""

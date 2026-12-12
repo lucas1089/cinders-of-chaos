@@ -2476,6 +2476,7 @@ class TesterBot(LT.Bot):
         self.checks_done = False
         self.checks_flushed = False
         self.in_raid = False  # inside the testers' raid (O588): the engine catches a lethal hit there, no flight to the temple
+        self.drag_quiet = False  # O990: a check drags a piece onto the paper doll: no mana potion or shield cast takes the engine's next action
         self.rotation_paused = False  # O686 phase 8: keep_alive casts no attack spell while a check casts a pair itself (heals and potions go on)
         self.heal_at = TC.HEAL_AT  # O681: health percent under which the bot casts its heal spell / drinks a potion (a boss fight sets it higher; O800: 70 / 50)
         self.health_hist = []  # O800: (monotonic time, health percent) of the last seconds (TC.flee_due measures the fall)
@@ -3338,7 +3339,8 @@ class TesterBot(LT.Bot):
                 self.pend('potion', now)
                 self.last_potion = 'health'
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
-        if pot and self.cid and self.ready.get('potion', 0) <= now and TC.mana_potion_due(
+        quiet = TC.drag_hold(getattr(self, 'drag_quiet', False), self.health)   # O990: a drag of a check is not cut by a potion or the shield
+        if pot and self.cid and not quiet and self.ready.get('potion', 0) <= now and TC.mana_potion_due(
                 self.health, self.mana, self.mana_max, TC.SHIELD_MANA_POTION_AT if self.shield_on() else None):
             self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0) + struct.pack('<I', self.cid))   # O663: a person drinks a mana potion
             self.ready['potion'] = now + 1.1
@@ -3380,7 +3382,7 @@ class TesterBot(LT.Bot):
             self.shield_note('unheard')
             self.results.log(self, 'do', 'mana shield: cast not confirmed by the server (%s)' % (self.last_fail or 'no refusal heard'))
             self.last_fail = None
-        if self.shield_on() and TC.shield_due(self.shield, self.ready, now, self.mana):
+        if self.shield_on() and not quiet and TC.shield_due(self.shield, self.ready, now, self.mana):
             # O983: Ward of the Mind up in every fight, as the survival model counts it (the mana takes the hits first)
             sp = self.shield
             self.say(sp['words'])
@@ -5092,6 +5094,12 @@ class TesterBot(LT.Bot):
                 await self.walk_to_place(step[1], clock)   # O589: on foot first, the helper's teleport only as the named fallback
                 await asyncio.sleep(getattr(runner, 'pause', 1.5))
                 continue
+            if tuple(step) == TC.SCENARIO_HUNT:
+                how = TC.scenario_hunt_step(bool(self.back_at), self.walking())   # O990: not back into the pack before the rest is over
+                if how != 'say':
+                    if how == 'walk':
+                        self.want_back, self.hunt_since = True, None
+                    continue
             runner.run_step(self, step, ONLINE, send_ext, self.say, use_hotkey)
             await self.conn.w.drain()
             await asyncio.sleep(getattr(runner, 'pause', 1.5))

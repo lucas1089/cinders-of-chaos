@@ -1037,6 +1037,31 @@ def heal_first_hold(health, first_at, heal, healed, potion_ready):
     return bool(first_at) and health is not None and health < first_at and bool((heal and healed) or potion_ready)
 
 
+SCENARIO_HUNT = ('say', '!tester hunt')   # the last step of a coverage scenario (tester_scenarios.py): the helper's teleport back to the hunt
+
+
+def scenario_hunt_step(resting, walking):
+    """O990: what the bot does with a scenario's closing `!tester hunt`: 'rest' while the rest after a flee or a death is not over (the back
+    rule, back_due, sends it back once its health and its shield's mana are up), 'walk' for a walking bot (the walk back is its `back` need,
+    as after any errand), else 'say'. Live run 48918307807: 27 of 120 deaths came after that teleport, e.g. a Ranger fled on its mana at
+    03:00:50, did its errands and was sent back by the scenario 93 s later at 17 % mana, and fled again within a second"""
+    if resting:
+        return 'rest'
+    return 'walk' if walking else 'say'
+
+
+DRAG_HOLD_HEALTH = 60   # O990: percent health at or above which a bot that drags a piece onto its paper doll holds its mana potions and shield
+
+
+def drag_hold(quiet, health):
+    """O990: True while a check drags a piece (tester_checks.wear_weapon sets bot.drag_quiet) and the health needs nothing: no mana potion and no
+    mana shield cast then. The engine runs one item action at a time: a use or a move that comes inside the exhaust of a potion waits as the
+    player's next action, and the next potion takes that slot (Game::playerUseWithCreature, setNextActionTask). Live run 48918307807: a
+    shield Ranger drank mana potions in the temple every 1.1 s, the open of its backpack was dropped each time, and weapon 27199 was not worn
+    in three gear-ups ("backpack not open, slot 0 held 27199")"""
+    return bool(quiet) and health is not None and health >= DRAG_HOLD_HEALTH
+
+
 def mana_potion_due(health, mana, mana_max, at=None):
     """True when the bot should drink a mana potion now: its mana is known, under `at` (MANA_POTION_AT; a mana shield bot passes
     SHIELD_MANA_POTION_AT, O983) percent, and the health does not need the potion (the health potion and the mana potion share one exhaust)"""

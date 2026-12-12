@@ -13,6 +13,10 @@ return {
 	arenaRadius = 10,
 	-- tiles within which the guide says fight; the bot's own rotation does the rest
 	reach = 6,
+	-- O990: the wild monsters within this many tiles of the copy's spot are removed when it is made (TEST ONLY, no player near): the
+	-- arena (10) and the bot's place 7 tiles off it, plus a monster's sight. Live run 48918307807: made at the hunt spot, the copy stood
+	-- in a pack; the bot fought the pack, not the copy, and a Ranger died three times to it. 0: none removed
+	quietRadius = 16,
 	-- the copy's health as a share of the boss's: a copy is hurt by one tester, so it is made weak enough to fall in a few minutes; its
 	-- telegraphs, adds and enrage are the boss's own (the mechanics read the health the copy has)
 	healthShare = 0.02,

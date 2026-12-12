@@ -753,6 +753,46 @@ do
 	byId[boss.id], byId[farBoss.id] = nil, nil
 end
 
+-- O990: a tester with a boss copy of its own is aimed at the copy in reach, not at the nearest monster of the hunt round it
+do
+	check(HELPER_VERSION >= 73, "the helper is version 73 or later (O990: the copy before the nearest monster)")
+	local copy = creature(1073742700, "Caelith", {player = false, monster = true, pos = {x = 106, y = 100, z = 7}, health = 108000})
+	local realTB, realMon = ChaosTestersBoss, rawget(_G, "Monster")
+	local mine, step0 = copy, T.step -- the loop's minute count is put back after (the console line below counts whole minutes)
+	ChaosTestersBoss = {copyOf = function(p) return mine and p == tester and mine.id or nil end}
+	Monster = function(id) return byId[id] end
+	tester.target = wolf
+	for _ = 1, 8 do
+		lastStep().fn()
+	end
+	eq(tester.target, copy, "copy aim: the tester hits its own copy, not the nearest monster it had")
+	local carried = false
+	for _, e in ipairs(copy.log.events) do
+		if e == "TesterHelperDealt" then carried = true end
+	end
+	check(carried, "copy aim: the copy carries the damage event")
+	copy.pos = {x = 140, y = 100, z = 7}
+	tester.target = wolf
+	for _ = 1, 8 do
+		lastStep().fn()
+	end
+	eq(tester.target, wolf, "copy aim: a copy out of reach is not aimed at (the bot walks to it first)")
+	mine = nil
+	tester.target = nil
+	for _ = 1, 8 do
+		lastStep().fn()
+	end
+	eq(tester.target, wolf, "copy aim: no copy, the nearest monster")
+	ChaosTestersBoss = {copyOf = function() error("a probe that breaks") end}
+	tester.target = nil
+	for _ = 1, 8 do
+		lastStep().fn()
+	end
+	eq(tester.target, wolf, "copy aim: a probe that breaks does not stop the loop")
+	ChaosTestersBoss, Monster = realTB, realMon
+	byId[copy.id], T.step = nil, step0
+end
+
 -- O697: the late event, the ledger and the kinds of a hit on the boss
 do
 	check(HELPER_VERSION >= 39, "the helper is version 39 or later (O697: the boss's last event and ledger)")

@@ -44540,6 +44540,18 @@ Heartblood), shaders.xml names the id, client game_chaosshaders draws it.
   The check plays it for `BOSS_ACT_BUDGET` 420 s, to the kill or the budget. The probe's `layer.phases` names the phase count.
   A copy short of its last phase is a FAIL, with the phase reached, the health and why (died, life, budget, blocked).
   The server's notes count: a phase the bot did not look at is reached.
+- **A copy in a quiet arena (O990).** Live run 48918307807 (bots at 150 / 500 / 1000 / 1800): the copy was made at the bot's hunt spot. The
+  helper aimed the bot at the nearest monster, so a level 1800 Elementalist fought the hunt pack for 342 s, drank its 100 mana potions,
+  fled on its mana and never hurt the copy (100% when its life ran out). A level 491 Ranger died three times to the pack (Infernal
+  Phantom 2,566, Cleftfiend, Infernal Demon); Caelith's own share was 451 of about 6,700 health (7%), so the cap and `actDamageShare` held.
+  Now `testerSpawn` removes the wild monsters within `quietRadius` 16 tiles of the copy's spot (`B.quietArena`: no summon, no copy, no
+  monster another system marked, no boss of the profiles; their spawns refill once the tester is gone), and helper v73 aims a tester
+  at its own copy within `BOSS_AIM` before the nearest monster. Tests: `testers_boss_test.lua`, `tester_helper_test.lua`.
+- **Bot play of the same run (O990).** 120 deaths in 120 minutes. 27 came after a coverage scenario's closing `!tester hunt` teleport
+  sent a resting shield bot back into its pack (a Ranger at 17% mana, 93 s after a mana flee). That step now waits for the rest
+  (`TC.scenario_hunt_step`), and a walking bot walks back as after any errand. A shield Ranger's mana potions in the temple took the
+  engine's one waiting item action, so the open of its backpack was dropped and weapon 27199 stayed in the bag in three gear-ups. The
+  drags now hold the mana potion and the shield above 60% health (`TC.drag_hold`).
 
 ## Campaign phase 2: NPCs, act quests, polish and audit (O968) (`tools/world_campaign.py`, `tools/campaign_audit.py`, `campaign.lua`)
 

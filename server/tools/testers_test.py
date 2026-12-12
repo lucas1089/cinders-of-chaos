@@ -2630,6 +2630,15 @@ try:
 finally:
     shutil.rmtree(_wt)
 
+# O990 (live run 48918307807): a scenario's closing `!tester hunt` does not send a resting bot back into the pack; a walking bot walks back
+eq(TC.SCENARIO_HUNT, ('say', '!tester hunt'), 'the closing step of the scenarios')
+eq((TC.scenario_hunt_step(True, True), TC.scenario_hunt_step(True, False), TC.scenario_hunt_step(False, True), TC.scenario_hunt_step(False, False)),
+   ('rest', 'rest', 'walk', 'say'), 'scenario_hunt_step: the rest first, then the walk back, the teleport only for a bot that does not walk')
+_src990 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testers.py'), encoding='utf-8').read()
+ok('TC.scenario_hunt_step(bool(self.back_at), self.walking())' in _src990, 'do_opcodes asks scenario_hunt_step before the closing teleport')
+ok("quiet = TC.drag_hold(getattr(self, 'drag_quiet', False), self.health)" in _src990 and 'self.shield_on() and not quiet and' in _src990,
+   'keep_alive holds the mana potion and the shield while a check drags (O990)')
+
 for f in FAILS:
     print('FAIL ' + f)
 print('testers_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

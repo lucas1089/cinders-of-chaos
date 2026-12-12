@@ -153,6 +153,29 @@ local function freeSpot(pos)
 	return best and best.pos
 end
 
+-- O990: the hunt monsters round a new copy go (TEST ONLY, only where no player is within clearRadius): live run 48918307807 made the copy
+-- at the bot's hunt spot, the helper aimed the bot at the nearest monster of the pack, a level 1800 Elementalist spent its mana on the pack
+-- for 342 s and never hurt the copy, and a level 491 Ranger died three times to Infernal Phantoms (Caelith's biggest hit 451, 7% of its
+-- health). A wild monster within `quietRadius` tiles of the copy's spot is removed; a summon, a copy, a monster another system marked
+-- (ChaosTesters.worldSide) and a boss of the mechanics profiles stay. Their spawns put them back once the tester has left (the engine
+-- holds a respawn while a player is in view). -> how many went
+function B.quietArena(spot, keep)
+	local r = tonumber(cfg.quietRadius) or 0
+	if r <= 0 then
+		return 0
+	end
+	local X, M = rawget(_G, "ChaosTesters"), MM()
+	local gone = 0
+	for _, c in ipairs(Game.getSpectators(spot, false, false, r, r, r, r) or {}) do
+		if c.isMonster and c:isMonster() and c ~= keep and not (c.getMaster and c:getMaster()) and not B.isCopy(c)
+				and not (X and X.worldSide and X.worldSide(c)) and not (M and M.profileOf and M.profileOf(c:getName())) then
+			c:remove()
+			gone = gone + 1
+		end
+	end
+	return gone
+end
+
 -- TEST ONLY (`!tester boss spawn [name]`): the copy, or nil and the reason
 function B.testerSpawn(player, which)
 	if not cfg.enabled then
@@ -217,6 +240,7 @@ function B.testerSpawn(player, which)
 	local id = monster:getId()
 	B.copies[id] = {owner = player:getId(), name = name, at = os.time(), level = level, act = act}
 	B.made[id] = true
+	local quiet = B.quietArena(spot, monster)
 	addEvent(function(cid)
 		local c = B.copies[cid]
 		local m = c and Monster(cid)
@@ -225,7 +249,8 @@ function B.testerSpawn(player, which)
 			m:remove()
 		end
 	end, cfg.lifeSeconds * 1000, id)
-	log(string.format("TEST ONLY: a copy of %s made for tester %s (level %d)", name, player:getName(), player:getLevel()))
+	log(string.format("TEST ONLY: a copy of %s made for tester %s (level %d, %d hunt monster(s) round it removed)", name, player:getName(),
+		player:getLevel(), quiet))
 	return monster
 end
 

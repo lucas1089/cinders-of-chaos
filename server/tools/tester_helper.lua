@@ -136,6 +136,8 @@
 --     test mode only; tester_checks.py closed_pvp_optin)
 --   * v72 (O986 b): `optin state` reads the fight as pvp_optin.lua does now: hasCondition(CONDITION_INFIGHT), any id (a fight's condition
 --     is CONDITIONID_DEFAULT; getCondition without an id asked CONDITIONID_COMBAT and never saw one)
+--   * v73 (O990): a tester with a boss copy of its own is aimed at the copy within BOSS_AIM tiles, before the nearest monster (live run
+--     48918307807: the helper aimed a level 1800 Elementalist at the hunt pack round its copy of Caelith, the copy never hurt in 342 s)
 --   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
 --     (testers_boss_config.lua actBosses, asked by name only); the answer's `layer` names an act boss copy's effect layer: the fight phase,
 --     the outfit shader set now and the one of the phase, and every layer the server set in order ("phase:id", campaign_bosses.lua)
@@ -173,7 +175,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 72
+HELPER_VERSION = 73
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -5660,6 +5662,23 @@ local function stepBody()
 							if (not cur or cur:getId() ~= boss:getId()) and H.withinReach(player:getPosition(), boss:getPosition(), BOSS_AIM) then
 								player:setTarget(boss)
 								player:setDirection(H.directionTo(player:getPosition(), boss:getPosition()))
+							end
+						end
+					end
+				end
+				if not addUp then
+					-- O990: a tester with a boss copy of its own (`!tester boss spawn`) hits the copy, not the nearest monster: live run
+					-- 48918307807 aimed a level 1800 Elementalist at the hunt pack round the copy for 342 s and the copy was never hurt
+					local TBc = rawget(_G, "ChaosTestersBoss")
+					if TBc and TBc.copyOf then
+						local okC, cid = pcall(TBc.copyOf, player)
+						local copy = okC and cid and Monster(cid) or nil
+						if copy then
+							local cur = player:getTarget()
+							if (not cur or cur:getId() ~= copy:getId()) and H.withinReach(player:getPosition(), copy:getPosition(), BOSS_AIM) then
+								copy:registerEvent("TesterHelperDealt")
+								player:setTarget(copy)
+								player:setDirection(H.directionTo(player:getPosition(), copy:getPosition()))
 							end
 						end
 					end

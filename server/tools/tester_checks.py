@@ -14165,6 +14165,9 @@ async def wear_weapon(io, g, mine, worn, row=None):
     was = bool(getattr(bot, 'rotation_paused', False))
     if pause is not None and name:
         pause(name, True)   # O983: the rotation's attack spells in the temple answer "not permitted in a protection zone" and hid the drag's own answer
+    quiet0 = getattr(bot, 'drag_quiet', False) if bot is not None else False
+    if bot is not None:
+        bot.drag_quiet = True   # O990: no mana potion or shield cast while the bot opens its backpack and drags (they took the engine's next action)
     try:
         for slot in WEAPON_TRIES:   # a person drags again when the weapon did not move: the same hand, later, then the other hand
             after, _ = await found_look(io)
@@ -14195,6 +14198,8 @@ async def wear_weapon(io, g, mine, worn, row=None):
     finally:
         if pause is not None and name:
             pause(name, was)
+        if bot is not None:
+            bot.drag_quiet = quiet0
     if ok:
         g['weapon'] = text
         g['worn'] += 1
