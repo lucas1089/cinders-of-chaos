@@ -515,7 +515,17 @@ ICONS = [  # (spell name, theme, glyph)
     ('Killing Intent', 'blood', 'eye'), ('Shadow Bind', 'shadow', 'chain'), ('Shadow Recovery', 'necrotic', 'drop'),
     ('Rising Draw', 'steel', 'katana'), ('Crescent Moon Wave', 'light', 'sweep'), ('Wind Path Blade', 'light', 'dash'),
     ('Falling Petal Counter', 'blood', 'leaf'), ('Final Bow', 'shadow', 'katana'), ('Code of the Blade', 'light', 'banner'),
-    ('Unwavering Focus', 'steel', 'ring'), ('Challenge of Honor', 'ember', 'burst'), ('Breath of Steel', 'steel', 'wave')]
+    ('Unwavering Focus', 'steel', 'ring'), ('Challenge of Honor', 'ember', 'burst'), ('Breath of Steel', 'steel', 'wave'),
+    # Templar line (O982, cells 481-507): the new spells of Templar 418-426, Inquisitor 427-435, Sentinel 436-444, in id order
+    ('Gleaming Strike', 'light', 'sword'), ('Censer Flare', 'fire', 'flame'), ('Hallowed Spear', 'light', 'bonespear'),
+    ('Dawn Seal', 'light', 'ring'), ('Ember Dawn Judgment', 'ember', 'meteor'), ('Aura of Kindled Faith', 'ember', 'flame'),
+    ('Oath of the Pyre', 'fire', 'sword'), ('Brand of Penance', 'light', 'burst'), ('Prayer of Dawn', 'holy', 'cross'),
+    ('Purging Brand', 'fire', 'cross'), ('Wheel of Judgement', 'light', 'shuriken'), ('Pillars of Wrath', 'light', 'arrowup'),
+    ('Inquest Fire', 'fire', 'wave'), ('Last Rite', 'holy', 'burst'), ('Aura of Fervor', 'light', 'flame'),
+    ('Righteous Fury', 'light', 'eye'), ("Heretic's Doubt", 'light', 'chain'), ('Purifying Light', 'holy', 'swirl'),
+    ('Aegis Slam', 'light', 'slam'), ('Bastion Ring', 'steel', 'ring'), ("Guardian's Lance", 'light', 'missile'),
+    ('Sanctuary Quake', 'light', 'mountain'), ('Wall of Dawn', 'light', 'gate'), ('Aura of the Unbroken', 'holy', 'shield'),
+    ("Sentinel's Oath", 'light', 'thorns'), ('Judgment Chains', 'holy', 'chain'), ("Guardian's Embrace", 'holy', 'palm')]
 
 def render(theme, glyph):
     c = COL[theme]

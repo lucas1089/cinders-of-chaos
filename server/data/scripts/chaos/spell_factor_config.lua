@@ -181,6 +181,14 @@ ChaosSpellFactorConfig = {
 		[349] = {[12] = {{500, 1.33}, {1000, 1.33}}},  -- Moonless Drop
 		[355] = {[13] = {{500, 1.14}, {1000, 1.21}}},  -- Rising Draw
 		[357] = {[13] = {{500, 1.67}, {1000, 1.71}}},  -- Wind Path Blade
+		-- Templar line (O982)
+		[419] = {[23] = 1.06, [24] = {{500, 1.00}, {1000, 1.32}}, [25] = 1.06},  -- Censer Flare
+		[420] = {[24] = {{500, 1.24}, {1000, 1.27}}},  -- Hallowed Spear
+		[421] = {[23] = {{500, 1.09}, {1000, 1.00}}},  -- Dawn Seal
+		[427] = {[24] = 1.16},  -- Purging Brand
+		[428] = {[24] = 1.22},  -- Wheel of Judgement
+		[438] = {[25] = 1.07},  -- Guardian's Lance
+		[439] = {[25] = 1.18},  -- Sanctuary Quake
 	},
 	-- O430 (2026-11-06, owner: "balance the classes that are far from the median DPS"): the extra target factor. A spell
 	-- cast that hits several targets deals its hit on the first target as the factor above says and its hits on every other

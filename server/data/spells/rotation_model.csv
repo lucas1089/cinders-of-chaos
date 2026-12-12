@@ -242,3 +242,18 @@ drai kaen ondr,Crescent Moon Wave,"avg(l+P*0.10+30,l+P*0.16+60)*0.8",3,,O982 Thi
 ash ul kaen,Wind Path Blade,"avg(l+P*0.0765+20,l+P*0.1224+40)",2,,O982 Thief line: chaos/samurai/wind_path_blade.lua (windpathblade: dash 4)
 tor ryx rhim,Falling Petal Counter,"avg(l+P*0.20+60,l+P*0.30+120)*0.9",3,,O982 Thief line: chaos/samurai/falling_petal_counter.lua (fallingpetalcounter: one cut at the end of the guard; struck: two)
 kah zar kaen ylth,Final Bow,"avg(l+P*0.20+60,l+P*0.30+120)*2.2",2,ultimate,O982 Thief line: chaos/samurai/final_bow.lua (finalbow: the target and 3 tiles past it; A5 ultimate)
+kah sol lyss,Gleaming Strike,"avg(l+P*0.10+ML*1.0+30,l+P*0.16+ML*1.5+60)*0.56",1,,chaos/templar/gleaming_strike.lua (new_spells_templar_config.lua gleamingstrike: Radiant Smite x 1.00 at the Templar's scale 0.56; single)
+drai pyr sol hrak,Censer Flare,"avg(l+P*0.1246+ML*0.5+20,l+P*0.1994+ML*0.8+40)",3,,chaos/templar/censer_flare.lua (censerflare: Censer Swing x 0.85 around r1 plus a burn of 3 x 0.05 = x 1.00)
+kah sol lanc hal,Hallowed Spear,"avg(l+P*0.1739+ML*0.5+20,l+P*0.2782+ML*0.8+40)*0.99",2,,chaos/templar/hallowed_spear.lua (hallowedspear: Lance of Vigil x 0.90 = scale 0.99; line 4)
+drai sol hal judh,Dawn Seal,"5.5*avg(l+P*0.025+ML*0.4+10,l+P*0.04+ML*0.6+20)",5,,chaos/templar/dawn_seal.lua (dawnseal: Consecration's 6 pulses x 0.92 in one blast 1 s after the warning; radius 2)
+kah zar sol emb judh,Ember Dawn Judgment,"2.3*avg(l+P*0.3565+ML*0.5+20,l+P*0.5704+ML*0.8+40)",3,,"chaos/templar/ember_dawn_judgment.lua (emberdawnjudgment: Sanctum Verdict x 2.30, 1.3 on the target then 1.0 in radius 3; A5)"
+hesh sol pyr putr,Purging Brand,"5*avg(l+P*0.10+ML*1.0+30,l+P*0.16+ML*1.5+60)*0.1518",1,,chaos/inquisitor/purging_brand.lua (purgingbrand: Radiant Smite x 1.10 at the Inquisitor's 0.69 in 5 ticks)
+kah sol spir judh,Wheel of Judgement,"avg(l+P*0.1345+ML*0.5+20,l+P*0.2152+ML*0.8+40)",2,,chaos/inquisitor/wheel_of_judgement.lua (wheelofjudgement: Penitent Lash x 1.00; line 5)
+drai xir sol khar,Pillars of Wrath,"avg(l+P*0.1591+ML*0.5+20,l+P*0.2546+ML*0.8+40)",4,,chaos/inquisitor/pillars_of_wrath.lua (pillarsofwrath: Zealot's Wrath x 1.00; a cross of arm 2 round the target)
+drai gal pyr judh,Inquest Fire,"avg(l+P*0.2154+ML*0.5+20,l+P*0.3446+ML*0.8+40)",4,,"chaos/inquisitor/inquest_fire.lua (inquestfire: Crusader's Sweep x 1.00 as fire; wave 3 deep, 5 wide)"
+kah zar sol absl,Last Rite,"2.2*avg(l+P*0.3565+ML*0.5+20,l+P*0.5704+ML*0.8+40)*0.62",5,,"chaos/inquisitor/last_rite.lua (lastrite: Pyre of Absolution x 2.20 in rings of radius 1, 3, 4; x 1.5 under 25% health not counted; A5)"
+kah aeg sol brak,Aegis Slam,"avg(l+P*0.1443+ML*0.5+20,l+P*0.2309+ML*0.8+40)*0.6",1,,"chaos/sentinel/aegis_slam.lua (aegisslam: Bulwark Slam x 0.60 and a stun of 0.5 s; single, melee)"
+drai sol ghar kal,Bastion Ring,"avg(l+P*0.10+ML*1.0+30,l+P*0.16+ML*1.5+60)*0.56",5,,chaos/sentinel/bastion_ring.lua (bastionring: Shield Wave x 1.00 (a Radiant Smite x 0.56) round you in radius 2; taunts)
+kah sol aeg lanc,Guardian's Lance,"avg(l+P*0.1641+ML*0.5+20,l+P*0.2626+ML*0.8+40)",2,,"chaos/sentinel/guardians_lance.lua (guardianslance: Rampart Quake x 1.00; line 3, pushes)"
+drai sol hal krak,Sanctuary Quake,"2*avg(l+P*0.1641+ML*0.5+20,l+P*0.2626+ML*0.8+40)*0.5",5,,"chaos/sentinel/sanctuary_quake.lua (sanctuaryquake: Rampart Quake x 1.00 in two blasts of half, 0.8 s apart, radius 3 round you)"
+drai zar sol mur,Wall of Dawn,"2*avg(l+P*0.3565+ML*0.5+20,l+P*0.5704+ML*0.8+40)",4,,chaos/sentinel/wall_of_dawn.lua (wallofdawn: Sanctum Verdict x 2.00 in 3 pulses on a wall of 7 in front of you; A5)

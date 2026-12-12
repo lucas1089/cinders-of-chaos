@@ -152,6 +152,22 @@ def read_forms():
     return out
 
 
+def new_spell_awake():
+    """{id: kind} of the new spells (O982) whose row names its design signature (`awake = "ECHO+MARK"` in
+    data/scripts/chaos/new_spells_<line>_config.lua): the design's kind, not the rotation's"""
+    import glob
+    out = {}
+    for path in sorted(glob.glob(os.path.join(SERVER, 'data', 'scripts', 'chaos', 'new_spells_*_config.lua'))):
+        text = open(path, encoding='utf-8').read()
+        heads = list(re.finditer(r'^\s*\["\w+"\] = \{id = (\d+),', text, re.M))
+        for i, m in enumerate(heads):
+            body = text[m.end():heads[i + 1].start() if i + 1 < len(heads) else len(text)]
+            k = re.search(r'\bawake = "([A-Z+]+)"', body)
+            if k:
+                out[int(m.group(1))] = k.group(1)
+    return out
+
+
 def read_names():
     with open(NAMES, newline='', encoding='utf-8') as f:
         return {int(r['id']): r for r in csv.DictReader(f)}
@@ -313,6 +329,7 @@ def generate():
     shapes, cds = spell_shapes(), cooldowns()
     counter = {k: 0 for k in ROTATION}
     designed = design_kinds()
+    design = new_spell_awake()
     rows = []
     for sid in sorted(forms):
         spell, role, element = forms[sid]
@@ -327,8 +344,12 @@ def generate():
         if cd is None:
             raise SystemExit('gen_awakened: no cooldown for %d %s' % (sid, spell))
         heal = role == 'heal'
+        # O982: the design signature of a new spell, in the order the lots wrote it: the Monk table, the Mystic table, a
+        # config's `awake` field (taken as it is), a config's `awaken` field (when the parts can carry it)
         if sid in NEW_KINDS:
             kind = NEW_KINDS[sid]
+        elif sid in design:
+            kind = design[sid]
         else:
             kind = pick_kind(shape, heal, cd, counter)
             if sid in DESIGN:

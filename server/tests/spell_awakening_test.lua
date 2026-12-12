@@ -267,8 +267,8 @@ do
 	for _, k in ipairs(A.healKinds) do
 		ok(used[k], "the heal kind " .. k .. " is used")
 	end
-	eq(roles.heal, 16, "16 heals")
-	eq(roles.damage, 133, "133 attack spells")
+	eq(roles.heal, 19, "19 heals")
+	eq(roles.damage, 148, "148 attack spells")
 end
 -- names: all different in both languages, none equal to the spell's own
 do

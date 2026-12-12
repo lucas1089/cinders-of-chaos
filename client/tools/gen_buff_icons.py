@@ -883,6 +883,9 @@ SPELL_ICONS = {
     # Thief line (O982): the buffs and auras of the new spells (ns_<spell key>)
     'ns_cloakoftheguild': 'tor umh kin', 'ns_codeoftheblade': 'tor thyss judh', 'ns_killingintent': 'vyr nyx senn',
     'ns_quickhand': 'vyr ruan thyss', 'ns_silentstep': 'ruan ves umh', 'ns_unwaveringfocus': 'vyr mynd ghar',
+    # Templar line (O982)
+    'ns_auraoffervor': 'vyr sol khar ael', 'ns_auraoftheunbroken': 'tor sol ghar ael', 'ns_kindledfaith': 'vyr sol pyr ael',
+    'ns_oathofthepyre': 'vyr sol pyr', 'ns_righteousfury': 'vyr sol khar', 'ns_sentinelsoath': 'tor sol ryx',
 }
 
 DEBUFFS = {'poison', 'burning', 'energy', 'bleeding', 'drowning', 'freezing', 'dazzled', 'cursed', 'paralyze', 'drunk',

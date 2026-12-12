@@ -278,44 +278,48 @@ Iron Sage,1000,default,,physical,Whirling Heel;Tidal Palm;Mist Ring;Mountain Sto
 Iron Sage,1000,pack,,physical,Mistborne Strike;Five Element Chain;Tidal Palm;Palm Shockwave;Rising Dragon Kick,732.1,2827.4
 Iron Sage,1000,alt,anchor,physical,Mistborne Strike;Five Element Chain;Tidal Palm;Palm Shockwave;Iron Palm,789.9,2774.1
 Templar,100,before,,,Consecration;Censer Swing;Sanctified Ground;Hallowed Cut;Radiant Smite,173.0,784.5
-Templar,100,best,,,Consecration;Censer Swing;Sanctified Ground;Hallowed Cut;Radiant Smite,172.4,786.6
-Templar,100,default,,holy,Consecration;Censer Swing;Sanctified Ground;Hallowed Cut;Radiant Smite,172.4,786.6
+Templar,100,best,,,Consecration;Censer Flare;Censer Swing;Sanctified Ground;Hallowed Spear,185.8,813.7
+Templar,100,default,,holy,Consecration;Censer Flare;Censer Swing;Sanctified Ground;Hallowed Spear,185.8,813.7
+Templar,100,single,,holy,Consecration;Censer Flare;Censer Swing;Hallowed Spear;Hallowed Cut,216.2,652.4
 Templar,100,alt,element,physical,Consecration;Sanctified Ground;Hallowed Cut;Radiant Smite,141.6,778.7
-Templar,100,alt2,element,physical,Consecration;Sanctified Ground;Radiant Smite,124.0,761.1
 Templar,500,before,,,Crusader's Sweep;Consecration;Sanctified Ground;Sanctum Verdict;Martyr's Pyre,495.5,1821.0
 Templar,500,best,,,Crusader's Sweep;Consecration;Sanctified Ground;Sanctum Verdict;Lance of Vigil,486.5,1852.2
-Templar,500,default,,holy,Pyre of Absolution;Consecration;Sanctified Ground;Sanctum Verdict;Lance of Vigil,461.1,1932.0
-Templar,500,single,,holy,Crusader's Sweep;Consecration;Sanctum Verdict;Lance of Vigil;Radiant Smite,493.4,1169.3
-Templar,500,alt,anchor,holy,Crusader's Sweep;Consecration;Sanctified Ground;Sanctum Verdict;Martyr's Pyre,482.1,1769.8
+Templar,500,default,,holy,Pyre of Absolution;Consecration;Sanctified Ground;Sanctum Verdict;Lance of Vigil,468.9,1971.0
+Templar,500,single,,holy,Consecration;Dawn Seal;Censer Swing;Lance of Vigil;Martyr's Pyre,511.1,1659.3
+Templar,500,alt,anchor,holy,Consecration;Dawn Seal;Penitent Lash;Sanctified Ground;Lance of Vigil,428.5,2043.5
 Templar,1000,before,,,Crusader's Sweep;Consecration;Sanctified Ground;Sanctum Verdict;Martyr's Pyre,705.4,2596.7
-Templar,1000,best,,,Crusader's Sweep;Consecration;Sanctified Ground;Sanctum Verdict;Martyr's Pyre,707.1,2585.4
-Templar,1000,default,,holy,Pyre of Absolution;Consecration;Sanctified Ground;Sanctum Verdict;Lance of Vigil,663.0,2795.5
-Templar,1000,single,,holy,Consecration;Bell of Reckoning;Censer Swing;Lance of Vigil;Martyr's Pyre,729.3,2296.8
-Templar,1000,alt,anchor,holy,Crusader's Sweep;Consecration;Sanctified Ground;Sanctum Verdict;Martyr's Pyre,707.1,2585.4
+Templar,1000,best,,,Crusader's Sweep;Consecration;Sanctified Ground;Sanctum Verdict;Lance of Vigil,702.6,2693.8
+Templar,1000,default,,holy,Pyre of Absolution;Crusader's Sweep;Consecration;Dawn Seal;Bell of Reckoning,699.3,3163.3
+Templar,1000,single,,holy,Pyre of Absolution;Crusader's Sweep;Censer Swing;Sanctum Verdict;Martyr's Pyre,808.3,2084.2
+Templar,1000,alt,anchor,holy,Pyre of Absolution;Consecration;Dawn Seal;Sanctified Ground;Sanctum Verdict,715.3,3224.8
 Inquisitor,100,before,,,Judgement;Consecration;Heretic's Brand;Hallowed Cut;Radiant Smite,207.0,417.4
-Inquisitor,100,best,,,Judgement;Consecration;Heretic's Brand;Hallowed Cut;Radiant Smite,208.4,412.1
-Inquisitor,100,default,,holy,Judgement;Consecration;Heretic's Brand;Hallowed Cut;Radiant Smite,208.4,412.1
+Inquisitor,100,best,,,Judgement;Consecration;Censer Flare;Hallowed Spear;Radiant Smite,211.9,542.6
+Inquisitor,100,default,,holy,Judgement;Consecration;Censer Flare;Hallowed Spear;Radiant Smite,211.9,542.6
+Inquisitor,100,single,,holy,Judgement;Consecration;Heretic's Brand;Hallowed Spear;Hallowed Cut,229.1,473.3
+Inquisitor,100,alt,anchor,holy,Judgement;Consecration;Hallowed Spear;Hallowed Cut;Gleaming Strike,214.4,475.9
 Inquisitor,500,before,,,Judgement;Consecration;Zealot's Wrath;Bell of Reckoning;Radiant Smite,489.0,1800.7
 Inquisitor,500,best,,,Judgement;Crusader's Sweep;Consecration;Zealot's Wrath;Bell of Reckoning,512.7,1697.7
 Inquisitor,500,default,,holy,Judgement;Crusader's Sweep;Consecration;Heretic's Brand;Lance of Vigil,621.5,1384.4
 Inquisitor,500,alt,anchor,holy,Judgement;Crusader's Sweep;Zealot's Wrath;Bell of Reckoning;Heretic's Brand,549.5,1358.2
 Inquisitor,500,alt2,anchor,holy,Judgement;Consecration;Penitent Lash;Lance of Vigil;Hallowed Cut,537.3,1397.5
 Inquisitor,1000,before,,,Judgement;Consecration;Zealot's Wrath;Bell of Reckoning;Radiant Smite,695.0,2570.4
-Inquisitor,1000,best,,,Judgement;Crusader's Sweep;Consecration;Zealot's Wrath;Bell of Reckoning,731.2,2429.1
-Inquisitor,1000,default,,holy,Judgement;Crusader's Sweep;Consecration;Heretic's Brand;Lance of Vigil,881.1,2009.5
-Inquisitor,1000,pack,,holy,Judgement;Crusader's Sweep;Consecration;Zealot's Wrath;Lance of Vigil,793.4,2287.0
-Inquisitor,1000,alt,anchor,holy,Judgement;Consecration;Zealot's Wrath;Lance of Vigil;Hallowed Cut,758.2,2272.7
+Inquisitor,1000,best,,,Judgement;Crusader's Sweep;Consecration;Dawn Seal;Inquest Fire,795.4,2630.6
+Inquisitor,1000,default,,holy,Judgement;Crusader's Sweep;Consecration;Dawn Seal;Inquest Fire,795.4,2630.6
+Inquisitor,1000,single,,holy,Judgement;Crusader's Sweep;Consecration;Heretic's Brand;Lance of Vigil,881.1,2009.5
+Inquisitor,1000,pack,,holy,Judgement;Consecration;Dawn Seal;Inquest Fire;Hallowed Cut,761.1,2763.6
+Inquisitor,1000,alt,element,fire,Judgement;Consecration;Inquest Fire;Censer Flare;Hallowed Cut,722.4,2291.2
 Sentinel,100,before,,,Consecration;Censer Swing;Hallowed Cut;Radiant Smite,173.0,484.1
-Sentinel,100,best,,,Consecration;Censer Swing;Hallowed Cut;Radiant Smite,173.0,484.1
-Sentinel,100,default,,holy,Consecration;Censer Swing;Hallowed Cut;Radiant Smite,173.0,484.1
-Sentinel,100,alt,anchor,holy,Consecration;Censer Swing;Radiant Smite,154.3,465.3
+Sentinel,100,best,,,Consecration;Censer Flare;Censer Swing;Hallowed Spear;Hallowed Cut,219.6,641.6
+Sentinel,100,default,,holy,Consecration;Censer Flare;Censer Swing;Hallowed Spear;Hallowed Cut,219.6,641.6
+Sentinel,100,alt,anchor,holy,Consecration;Censer Swing;Hallowed Spear;Gleaming Strike;Radiant Smite,181.6,535.0
+Sentinel,100,alt2,anchor,holy,Consecration;Censer Flare;Censer Swing;Radiant Smite,173.5,553.2
 Sentinel,500,before,,,Crusader's Sweep;Consecration;Censer Swing;Shield Wave;Sanctum Verdict,485.5,1688.5
-Sentinel,500,best,,,Crusader's Sweep;Consecration;Censer Swing;Shield Wave;Sanctum Verdict,486.3,1683.0
-Sentinel,500,default,,holy,Consecration;Rampart Quake;Bell of Reckoning;Shield Wave;Martyr's Pyre,417.4,1935.0
-Sentinel,500,single,,holy,Crusader's Sweep;Rampart Quake;Sanctum Verdict;Martyr's Pyre;Radiant Smite,517.7,1136.1
-Sentinel,500,alt,anchor,holy,Crusader's Sweep;Consecration;Shield Wave;Sanctum Verdict;Martyr's Pyre,498.7,1673.8
+Sentinel,500,best,,,Consecration;Dawn Seal;Sanctuary Quake;Shield Wave;Guardian's Lance,433.6,2149.8
+Sentinel,500,default,,holy,Pyre of Absolution;Crusader's Sweep;Consecration;Dawn Seal;Sanctuary Quake,512.3,2320.5
+Sentinel,500,single,,holy,Pyre of Absolution;Crusader's Sweep;Censer Swing;Sanctum Verdict;Martyr's Pyre,595.6,1580.0
+Sentinel,500,alt,anchor,holy,Pyre of Absolution;Consecration;Dawn Seal;Shield Wave;Sanctum Verdict,517.8,2213.9
 Sentinel,1000,before,,,Crusader's Sweep;Consecration;Shield Wave;Sanctum Verdict;Martyr's Pyre,716.9,2425.3
-Sentinel,1000,best,,,Crusader's Sweep;Consecration;Shield Wave;Sanctum Verdict;Martyr's Pyre,717.9,2418.4
-Sentinel,1000,default,,holy,Consecration;Rampart Quake;Bell of Reckoning;Shield Wave;Martyr's Pyre,613.0,2799.3
-Sentinel,1000,single,,holy,Crusader's Sweep;Rampart Quake;Sanctum Verdict;Martyr's Pyre;Radiant Smite,735.6,1602.3
-Sentinel,1000,alt,anchor,holy,Crusader's Sweep;Consecration;Shield Wave;Sanctum Verdict;Martyr's Pyre,717.9,2418.4
+Sentinel,1000,best,,,Consecration;Dawn Seal;Sanctuary Quake;Shield Wave;Guardian's Lance,633.0,3143.7
+Sentinel,1000,default,,holy,Pyre of Absolution;Crusader's Sweep;Consecration;Dawn Seal;Sanctuary Quake,744.3,3383.5
+Sentinel,1000,single,,holy,Pyre of Absolution;Crusader's Sweep;Censer Swing;Sanctum Verdict;Martyr's Pyre,844.1,2233.5
+Sentinel,1000,alt,anchor,holy,Pyre of Absolution;Consecration;Dawn Seal;Shield Wave;Sanctum Verdict,749.7,3242.9
