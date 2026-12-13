@@ -229,9 +229,9 @@ diff -ruN a/src/client/chaosfxbehind.h b/src/client/chaosfxbehind.h
 diff -ruN a/src/client/effect.h b/src/client/effect.h
 --- a/src/client/effect.h
 +++ b/src/client/effect.h
-@@ -66,6 +66,8 @@
-     static bool drawHd(int kind, uint32 id, const Point& dest, long elapsedMs, int durationMs, float angle, const Color& color);
-     static void clearHdTextures();
+@@ -68,6 +68,8 @@
+     // Chaos (base patch 0243): true when drawHd would draw this id from its sheet now (switch on, a row, the sheet not found
+     // unreadable); the glow batch draws such an effect with its row's own blend, after its additive range
      static bool drawsHd(int kind, uint32 id);
 +    // Chaos (base patch 0249): the stamp of the floor that planned this effect behind the characters (Map::skipsEffectInTop)
 +    uint32 chaosBehindStamp = 0;
