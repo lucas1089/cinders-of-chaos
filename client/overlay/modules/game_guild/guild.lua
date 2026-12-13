@@ -5,8 +5,10 @@
 --                     none {open, text}          (not in a guild)
 --                     message {ok, text}         (result of an action, shown under the list)
 --                     openModule {name}          (the hall's crafting bench opens game_crafting)
+--                     stash {...} | stashClose {text} (the Guild Stash window, O1006: guildstash.lua)
 --   client -> server  open {tab} | refresh {tab} | deposit {amount} | withdraw {amount} | buyHall {from} |
---                     upgrade {key} | payRent | take {id} | scroll
+--                     upgrade {key} | payRent | scroll, and the Guild Stash actions of guildstash.lua
+-- Registered as a JSON opcode: the Guild Stash payload can pass 8192 bytes and comes in parts (Chaos.sendChunked).
 -- The top menu (Social -> Guild) calls toggle().
 -- UI revamp batch 9 (audit H13): one kit window for the guild and its wars, a rail on the left in place of the tabs. This
 -- file is the host: guildPage(key) gives game_guildwar the panel of the war page, registerPage(key, {onShow, onHide,
@@ -163,17 +165,8 @@ local function fillDepot(d)
     return
   end
   section(tr('Guild Stash (%d / %d)%s', tonumber(dep.used) or 0, tonumber(dep.capacity) or 0, dep.active and '' or tr(' - LOCKED')))
-  text(tr('Drop an item on the large trunk in your guild hall to store it. Take items back here (in the hall).'), kit('text.muted', MUTED))
-  local items = list(dep.items)
-  if #items == 0 then text(tr('Empty.'), kit('text.muted', MUTED)) end
-  for _, it in ipairs(items) do
-    local w = g_ui.createWidget('GuildItemRow', rows())
-    if (tonumber(it.clientId) or 0) > 0 then w.item:setItemId(it.clientId) end
-    if (tonumber(it.count) or 1) > 1 then w.item:setItemCount(it.count) end
-    w.label:setText(string.format('%d x %s', tonumber(it.count) or 1, tostring(it.name or '?')))
-    w.button:setEnabled(dep.active == true)
-    w.button.onClick = function() send('take', { id = it.id }) end
-  end
+  text(tr('Open the Guild Stash at the large trunk in your guild hall: tabs, search, pinned items and permissions.'), kit('text.muted', MUTED))
+  if (tonumber(dep.tabs) or 0) > 0 then text(tr('Tabs: %d', tonumber(dep.tabs) or 0)) end
   section(tr('Stash log'))
   local log = list(dep.log)
   if #log == 0 then text(tr('Nothing yet.'), kit('text.muted', MUTED)) end
@@ -317,12 +310,21 @@ function isGuildOpen(key)
 end
 
 local function onExtendedOpcode(protocol, opcode, buffer)
-  local ok, msg = pcall(json.decode, buffer)
-  if not ok or type(msg) ~= 'table' then
-    g_logger.error('[guild] invalid JSON: ' .. tostring(msg))
+  -- the JSON opcode hands a decoded table; a string (a test, an older path) is decoded here
+  local msg = buffer
+  if type(buffer) == 'string' then
+    local ok, decoded = pcall(json.decode, buffer)
+    msg = ok and decoded or nil
+  end
+  if type(msg) ~= 'table' then
+    g_logger.error('[guild] invalid JSON: ' .. tostring(buffer))
     return
   end
   local data = type(msg.data) == 'table' and msg.data or {}
+  if msg.action == 'stash' or msg.action == 'stashClose' then
+    onStashMessage(msg.action, data)
+    return
+  end
   if msg.action == 'state' then
     -- the parts the window indexes are tables, or left out (game_chaosguard/opcode_fuzz_test.lua)
     for _, k in ipairs({ 'guild', 'perks' }) do
@@ -343,6 +345,7 @@ local function onExtendedOpcode(protocol, opcode, buffer)
     guildPanel.statusLabel:setText(tostring(data.text or ''))
     if data.open then show() end
   elseif msg.action == 'message' then
+    onStashMessage('message', data)
     guildPanel.statusLabel:setText(tostring(data.text or ''))
     guildPanel.statusLabel:setColor(data.ok and kit('success', '#5fb35a') or kit('danger.text', '#f07a66'))
   elseif msg.action == 'openModule' then
@@ -355,6 +358,7 @@ end
 
 local function onGameEnd()
   hide()
+  closeStash()
   state = nil
 end
 
@@ -366,13 +370,14 @@ function init()
   pages.guild = guildPanel
   pages.war = window:recursiveGetChildById('warPage')
   showPage('guild')
-  ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
+  ProtocolGame.registerExtendedJSONOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameEnd = onGameEnd })
 end
 
 function terminate()
   disconnect(g_game, { onGameEnd = onGameEnd })
-  ProtocolGame.unregisterExtendedOpcode(OPCODE)
+  ProtocolGame.unregisterExtendedJSONOpcode(OPCODE)
+  terminateStash()
   if window then window:destroy() window = nil end
   pages, hooks, guildPanel, page = {}, {}, nil, 'guild'
   state = nil

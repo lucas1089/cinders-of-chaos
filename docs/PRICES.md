@@ -335,6 +335,21 @@ The depot is retired and the stash is the only storage. Numbers: `stash_config.l
 - **The Guild Stash is another thing.** The guild hall chest (guild bank / stash upgrade, `guild_config.lua`) is shared
   guild storage and is not the player depot. It stays as it is.
 
+## Guild Stash tabs (O1006, 2026-12-13)
+
+Owner 2026-12-13: extra Guild Stash tabs are bought with Chaos Coins; one tab is free, at most 8. Numbers:
+`guild_config.lua` `depot.tabs`, the offer `service:guildStashTab` in `pact_config.lua` store.storage, the limits
+`store_balance_config.lua` `guildStash` (held by `tools/store_model.lua --check`).
+
+| What | Free | Price | Cap |
+|---|---|---|---|
+| Guild Stash tab | 1 tab | 200 coins (R$ 20), +50 slots for the whole guild | 8 tabs, 7 bought: 1,400 coins |
+
+- **Why 4 coins a slot.** A personal expansion costs 2 coins a slot. A guild tab is shared by every member, so one buy
+  serves many players: 2 to 6 coins a slot is the band. All seven tabs stay under 1,500 coins.
+- **Who buys.** The guild leader, or a vice-leader the leader allows. The tab is the guild's: it is no gift, and the store
+  refunds a buy that cannot be delivered (no hall stash, all tabs bought, another buyer first).
+
 ## Collection score and combat cosmetics (O318, 2026-10-29)
 
 The owner wants players to buy cosmetics without pay-to-win. Three additions, all visual.

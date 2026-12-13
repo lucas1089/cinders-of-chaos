@@ -5266,6 +5266,74 @@ return {
 			"O baú amaldiçoado se desfez antes de você pegar a sua parte.",
 		["The cursed chest vanished. Its hordes fade."] = "O baú amaldiçoado sumiu. As hordas desaparecem.",
 		-- Guild, guild hall and Guild Stash reasons (guild_core.lua, guild.lua, guild_hall.lua)
+		["Your Guild Stash has tab %d now."] =
+			"O Stash da Guild tem a aba %d agora.",
+		["You took %d items today, the most your stash rule allows."] =
+			"Você retirou %d itens hoje, o máximo que a sua regra do Stash permite.",
+		["Use the Guild Stash at the large trunk in your guild hall."] =
+			"Use o Stash da Guild no baú grande do seu guild hall.",
+		["Drag the item from your backpack onto the Guild Stash."] =
+			"Arraste o item da sua mochila para o Stash da Guild.",
+		["That item moved. Drag it again."] =
+			"Esse item mudou de lugar. Arraste de novo.",
+		["That tab does not exist."] =
+			"Essa aba não existe.",
+		["Your stash rule does not let you take that item."] =
+			"A sua regra do Stash não deixa você retirar esse item.",
+		["Only the guild leader (or a vice-leader the leader allows) names the stash tabs."] =
+			"Só o líder da guild (ou um vice-líder que o líder permita) dá nome às abas do Stash.",
+		["The tab name is saved."] =
+			"O nome da aba foi salvo.",
+		["The stash permissions could not be saved. Try again."] =
+			"As permissões do Stash não puderam ser salvas. Tente de novo.",
+		["The stash permissions are saved."] =
+			"As permissões do Stash foram salvas.",
+		["Permanent, for your guild: one more Guild Stash tab (+50 slots)."] =
+			"Permanente, para a sua guild: mais uma aba do Stash da Guild (+50 espaços).",
+		["Up to 8 tabs."] =
+			"Até 8 abas.",
+		["Guild Stash Tab"] =
+			"Aba do Stash da Guild",
+		["That rule is not valid."] =
+			"Essa regra não é válida.",
+		["The guild leader always has full access."] =
+			"O líder da guild sempre tem acesso total.",
+		["That player is not a member of the guild."] =
+			"Esse jogador não é membro da guild.",
+		["That category does not exist."] =
+			"Essa categoria não existe.",
+		["That item does not exist."] =
+			"Esse item não existe.",
+		["Only the guild leader can change the stash permissions."] =
+			"Só o líder da guild pode mudar as permissões do Stash.",
+		["Two rules name the same who, items and tab."] =
+			"Duas regras têm o mesmo quem, itens e aba.",
+		["At most %d stash rules."] =
+			"No máximo %d regras do Stash.",
+		["Vice-leaders may change only the rules of members."] =
+			"Vice-líderes só podem mudar as regras de membros.",
+		["New members can take items from the Guild Stash after %d more day(s)."] =
+			"Membros novos podem retirar itens do Stash da Guild depois de mais %d dia(s).",
+		["Your stash rule does not let you put that item into this tab."] =
+			"A sua regra do Stash não deixa você colocar esse item nesta aba.",
+		["Only the guild leader and vice-leaders pin stash items."] =
+			"Só o líder e os vice-líderes da guild fixam itens do Stash.",
+		["At most %d pinned items."] =
+			"No máximo %d itens fixados.",
+		["Only the guild leader (or a vice-leader the leader allows) buys Guild Stash tabs."] =
+			"Só o líder da guild (ou um vice-líder que o líder permita) compra abas do Stash da Guild.",
+		["Your guild hall has no Guild Stash yet (a hall upgrade)."] =
+			"Seu guild hall ainda não tem o Stash da Guild (uma melhoria do hall).",
+		["Your Guild Stash has all %d tabs."] =
+			"O Stash da Guild já tem todas as %d abas.",
+		["%s is pinned."] =
+			"%s foi fixado.",
+		["%s is no longer pinned."] =
+			"%s não está mais fixado.",
+		["%s moved to tab %d."] =
+			"%s foi para a aba %d.",
+		["%s bought tab %d of the Guild Stash."] =
+			"%s comprou a aba %d do Stash da Guild.",
 		["You are not in a guild."] =
 			"Você não está em uma guild.",
 		["Only the guild leader can buy the guild hall."] =

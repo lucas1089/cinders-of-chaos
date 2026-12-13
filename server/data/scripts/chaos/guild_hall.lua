@@ -30,6 +30,7 @@ if not Chaos.t then
 	dofile("data/scripts/chaos/i18n_core.lua")
 end
 dofile("data/scripts/chaos/guild_core.lua")
+dofile("data/scripts/chaos/guild_stash_core.lua")
 if not ChaosCityPortals then
 	dofile("data/scripts/chaos/cityportals.lua")
 end
@@ -833,6 +834,11 @@ end
 
 function G.onLoginHall(player)
 	G.checkInside(player)
+	-- O1006: the new member wait of the Guild Stash counts from the first login seen in the guild
+	local gid = G.guildOf(player)
+	if gid and G.stashJoinedAt then
+		G.stashJoinedAt(gid, player:getGuid())
+	end
 end
 
 -- no player-versus-player inside the halls
@@ -861,7 +867,8 @@ bench:register()
 
 local depotUse = Action()
 function depotUse.onUse(player, item, fromPosition, target, toPosition, isHotkey)
-	G.sendState(player, true, "depot")
+	-- O1006: the Guild Stash window (guild_stash_core.lua); it opens here only
+	G.sendStash(player, true)
 	return true
 end
 depotUse:aid(H.aid.depot)
@@ -952,20 +959,212 @@ local function writeAttrs(item, list)
 	end
 end
 
+-- ---------------------------------------------------------------- Guild Stash window (O1006)
+-- The rules: guild_stash_core.lua (tests/guild_stash_test.lua); the engine glue on mocks: tests/guild_stash_engine_test.lua.
+-- The window opens at the trunk only (the stash upgrade of the hall); every action checks that the player stands in the
+-- own guild's hall. Entries keep their tab (`tab`, old rows are tab 1) and their pin (`pinned`); categories are read from
+-- the item type (the player stash's classes). Withdrawals a day are counted per rule in chaos_guild_stash_daily (the
+-- Brasilia day of Chaos.dayKey); a reserved count is given back when the take fails.
+local SC = ChaosGuildStashCore
+G.stashTabOf = G.stashTabOf or {} -- guid -> the tab the window shows (a drop on the trunk goes there)
+G.stashCatCache = G.stashCatCache or {} -- item id -> category
+
+local function inOwnHall(player, gid)
+	local slot, hallGid = G.inHall(player:getPosition())
+	return slot ~= nil and gid ~= nil and hallGid == gid
+end
+G.stashInOwnHall = inOwnHall
+
 local function depotUsed(gid)
 	local r = Chaos.select(string.format("SELECT COUNT(*) AS `n` FROM `%s` WHERE `guild_id` = %d", T.depot, gid), {{"n", "n"}})[1]
 	return r and r.n or 0
 end
 
--- put an item into the Guild Stash; the player must stand in their own hall
-function G.depotPut(player, item)
+function G.stashSettings(gid)
+	local r = Chaos.select(string.format("SELECT `vice_edit`, `new_days` FROM `%s` WHERE `guild_id` = %d", T.stashSettings, gid),
+		{{"vice_edit", "n"}, {"new_days", "n"}})[1]
+	return SC.normSettings(r and {viceEdit = r.vice_edit == 1, newDays = r.new_days} or nil, cfg)
+end
+
+-- tab count, names {[tab] = name}
+function G.stashTabs(gid)
+	local bought, names = 0, {}
+	for _, r in ipairs(Chaos.select(string.format("SELECT `tab`, `name` FROM `%s` WHERE `guild_id` = %d", T.stashTabs, gid),
+			{{"tab", "n"}, {"name", "s"}})) do
+		if r.tab >= 2 then
+			bought = bought + 1
+		end
+		if r.name ~= "" then
+			names[r.tab] = r.name
+		end
+	end
+	return SC.tabCount(bought, cfg), names
+end
+
+function G.stashRules(gid)
+	local list = {}
+	for _, r in ipairs(Chaos.select(string.format("SELECT `id`, `who`, `who_id`, `scope`, `scope_id`, `tab`, `can_view`, `can_deposit`, " ..
+			"`can_withdraw`, `daily_limit` FROM `%s` WHERE `guild_id` = %d ORDER BY `id`", T.stashRules, gid),
+			{{"id", "n"}, {"who", "s"}, {"who_id", "n"}, {"scope", "s"}, {"scope_id", "s"}, {"tab", "n"}, {"can_view", "n"},
+			{"can_deposit", "n"}, {"can_withdraw", "n"}, {"daily_limit", "n"}})) do
+		local rule = SC.normRule({id = r.id, who = r.who, whoId = r.who_id, scope = r.scope,
+			scopeId = r.scope == "item" and tonumber(r.scope_id) or r.scope_id, tab = r.tab, view = r.can_view == 1,
+			deposit = r.can_deposit == 1, withdraw = r.can_withdraw == 1, limit = r.daily_limit}, cfg, nil)
+		if rule then
+			list[#list + 1] = rule
+		end
+	end
+	return list
+end
+
+-- the members of a guild {guid -> rank} and the list for the window {{guid, name, rank}}
+function G.stashMembers(gid)
+	local ranks, list = {}, {}
+	for _, r in ipairs(Chaos.select(string.format("SELECT `m`.`player_id` AS `guid`, `p`.`name` AS `name`, `r`.`level` AS `rank` " ..
+			"FROM `guild_membership` `m` JOIN `players` `p` ON `p`.`id` = `m`.`player_id` JOIN `guild_ranks` `r` ON `r`.`id` = `m`.`rank_id` " ..
+			"WHERE `m`.`guild_id` = %d ORDER BY `p`.`name` LIMIT %d", gid, cfg.window.members or 60),
+			{{"guid", "n"}, {"name", "s"}, {"rank", "n"}})) do
+		ranks[r.guid] = r.rank
+		list[#list + 1] = {guid = r.guid, name = r.name, rank = r.rank}
+	end
+	return ranks, list
+end
+
+-- when this character was first seen in this guild (0: a member before O1006, recorded by the migration)
+function G.stashJoinedAt(gid, guid)
+	local r = Chaos.select(string.format("SELECT `guild_id`, `joined_at` FROM `%s` WHERE `player_id` = %d", T.stashMembers, guid),
+		{{"guild_id", "n"}, {"joined_at", "n"}})[1]
+	if r and r.guild_id == gid then
+		return r.joined_at
+	end
+	-- first seen, or seen in another guild before: joins now
+	db.query(string.format("INSERT INTO `%s` (`player_id`, `guild_id`, `joined_at`) VALUES (%d, %d, %d) " ..
+		"ON DUPLICATE KEY UPDATE `guild_id` = VALUES(`guild_id`), `joined_at` = VALUES(`joined_at`)", T.stashMembers, guid, gid, now()))
+	return now()
+end
+
+function G.stashDaily(gid, guid, day)
+	local out = {}
+	for _, r in ipairs(Chaos.select(string.format("SELECT `rule_key`, `count` FROM `%s` WHERE `guild_id` = %d AND `player_id` = %d AND `day` = %d",
+			T.stashDaily, gid, guid, day), {{"rule_key", "s"}, {"count", "n"}})) do
+		out[r.rule_key] = r.count
+	end
+	return out
+end
+
+-- one withdrawal under `key` reserved atomically; false when the limit is reached
+local function reserveDaily(gid, guid, day, key, limit)
+	if limit < 0 then
+		db.query(string.format("INSERT INTO `%s` (`guild_id`, `player_id`, `day`, `rule_key`, `count`) VALUES (%d, %d, %d, %s, 1) " ..
+			"ON DUPLICATE KEY UPDATE `count` = `count` + 1", T.stashDaily, gid, guid, day, db.escapeString(key)))
+		return true
+	end
+	if limit == 0 then
+		return false
+	end
+	-- 1 = inserted, 2 = raised, 0 = left as it was (at the limit)
+	return G.exec(string.format("INSERT INTO `%s` (`guild_id`, `player_id`, `day`, `rule_key`, `count`) VALUES (%d, %d, %d, %s, 1) " ..
+		"ON DUPLICATE KEY UPDATE `count` = IF(`count` < %d, `count` + 1, `count`)", T.stashDaily, gid, guid, day, db.escapeString(key), limit)) > 0
+end
+
+local function releaseDaily(gid, guid, day, key)
+	db.query(string.format("UPDATE `%s` SET `count` = GREATEST(`count`, 1) - 1 WHERE `guild_id` = %d AND `player_id` = %d AND `day` = %d AND `rule_key` = %s",
+		T.stashDaily, gid, guid, day, db.escapeString(key)))
+end
+
+function G.stashCategory(itemId)
+	local c = G.stashCatCache[itemId]
+	if c then
+		return c
+	end
+	local classes
+	if ChaosStash and ChaosStash.typeFacts and ChaosStashCore and ChaosStashCore.classify and Chaos.stashConfig then
+		local okF, f = pcall(ChaosStash.typeFacts, itemId)
+		if okF and f then
+			local okC, list = pcall(ChaosStashCore.classify, Chaos.stashConfig, f)
+			classes = okC and list or nil
+		end
+	end
+	c = SC.categoryOf(classes, cfg)
+	G.stashCatCache[itemId] = c
+	return c
+end
+
+local function memberOf(player)
 	local gid, rank = rankOf(player)
-	local slot, hallGid = G.inHall(player:getPosition())
-	local it = ItemType(item:getId())
+	if not gid then
+		return nil
+	end
+	return gid, {rank = rank, guid = player:getGuid()}
+end
+
+-- the log row of the stash, with the tab and the rule (columns of O1006 when the migration added them)
+function G.stashLog(gid, player, action, itemId, count, name, tab, ruleText)
+	if G.logTabRule then
+		db.query(string.format("INSERT INTO `%s` (`guild_id`, `at`, `player_id`, `player_name`, `action`, `amount`, `item_id`, `count`, `text`, `tab`, `rule`) " ..
+			"VALUES (%d, %d, %d, %s, %s, 0, %d, %d, %s, %d, %s)", T.log, gid, now(), player:getGuid(), db.escapeString(player:getName()),
+			db.escapeString(action), itemId or 0, count or 0, db.escapeString((name or ""):sub(1, 255)), tab or 0, db.escapeString((ruleText or ""):sub(1, 64))))
+	else
+		G.logRow(gid, player, action, 0, itemId, count, ((name or "") .. SC.logSuffix(tab, ruleText)):sub(1, 255))
+	end
+end
+
+function G.stashLogLines(gid, player)
+	local t = function(key, ...) return Chaos.t(player, key, ...) end
+	local cols = G.logTabRule and ", `tab`, `rule`" or ""
+	local spec = {{"at", "n"}, {"player_name", "s"}, {"action", "s"}, {"count", "n"}, {"text", "s"}}
+	if G.logTabRule then
+		spec[#spec + 1] = {"tab", "n"}
+		spec[#spec + 1] = {"rule", "s"}
+	end
+	local out = {}
+	for _, r in ipairs(Chaos.select(string.format("SELECT `at`, `player_name`, `action`, `count`, `text`%s FROM `%s` WHERE `guild_id` = %d " ..
+			"AND `action` IN ('put', 'take', 'stashmove', 'stashpin', 'stashtab', 'stashperm') ORDER BY `id` DESC LIMIT %d",
+			cols, T.log, gid, (cfg.depot.window or {}).logRows or 40), spec)) do
+		local line
+		if r.action == "put" or r.action == "take" then
+			line = C.logLine({at = r.at, name = r.player_name ~= "" and r.player_name or "Guild", action = r.action, count = r.count, item = r.text}, t)
+		else
+			line = string.format("%s %s: %s", ChaosTimezone.date("%d.%m %H:%M", r.at), r.player_name, Chaos.tx(player, r.text))
+		end
+		out[#out + 1] = line .. SC.logSuffix(r.tab, r.rule)
+	end
+	return out
+end
+
+-- the whole context of one member's stash action
+local function stashContext(player)
+	local gid, member = memberOf(player)
+	if not gid then
+		return nil, "You are not in a guild."
+	end
+	local h = G.hallOf(gid)
+	local ctx = {gid = gid, member = member, owned = h ~= nil and (h.upgrades.depot or 0) > 0, active = G.activeOf(gid).depot ~= nil,
+		inHall = inOwnHall(player, gid), settings = G.stashSettings(gid), rules = G.stashRules(gid)}
+	ctx.tabs, ctx.names = G.stashTabs(gid)
+	ctx.base = C.depotCapacity(G.levelOf(gid), cfg)
+	ctx.capacity = SC.capacity(ctx.base, ctx.tabs, cfg)
+	ctx.day = Chaos.dayKey()
+	return ctx
+end
+G.stashContext = stashContext
+
+-- put an item into the Guild Stash; the player must stand in their own hall. tab: the tab (nil = the one the window shows)
+function G.depotPut(player, item, tab)
 	local blocked = G.seasonBlocked(player)
 	if blocked then
 		return false, blocked
 	end
+	local x, why = stashContext(player)
+	if not x then
+		return false, why
+	end
+	local gid = x.gid
+	tab = Chaos.toInt(tab or G.stashTabOf[player:getGuid()] or 1, 1) or 1
+	if tab > x.tabs then
+		tab = 1
+	end
+	local it = ItemType(item:getId())
 	local count = it:isStackable() and item:getCount() or 1
 	local pouch = false
 	if ChaosPouches and ChaosPouches.isPouch then
@@ -979,19 +1178,20 @@ function G.depotPut(player, item)
 	end
 	local decaying = ITEM_ATTRIBUTE_DECAYSTATE and item:hasAttribute(ITEM_ATTRIBUTE_DECAYSTATE)
 		and (tonumber(item:getAttribute(ITEM_ATTRIBUTE_DECAYSTATE)) or 0) > 0 or false
-	local err = C.depotPutError({member = gid ~= nil and gid == hallGid and slot ~= nil, active = gid and G.activeOf(gid).depot ~= nil,
-		used = gid and depotUsed(gid) or 0, capacity = gid and C.depotCapacity(G.levelOf(gid), cfg) or 0,
+	local err = C.depotPutError({member = x.inHall, active = x.active, used = depotUsed(gid), capacity = x.capacity,
 		container = item:isContainer(), pickupable = it:isPickupable(), count = count,
 		store = okS and isStore == true, storeBound = pouch or item:getCustomAttribute("chaos_storebound") ~= nil,
 		locked = (ChaosCrafting and ChaosCrafting.customNumber and ChaosCrafting.customNumber(item, "chaos_locked") or 0) ~= 0,
 		uniqueId = uniqueId, decaying = decaying}, cfg)
+	local itemId = item:getId()
+	local perm = SC.itemPerm(x.rules, x.member, {tab = tab, itemId = itemId, category = G.stashCategory(itemId)}, cfg)
+	err = err or SC.depositError({tabExists = tab >= 1 and tab <= x.tabs, perm = perm}, cfg)
 	if err then
 		return false, err
 	end
 	local list = readAttrs(item)
 	local attrs = C.encodeAttrs(list)
 	local name = item:getName()
-	local itemId = item:getId()
 	-- the item leaves the character, the character is saved, and only then the depot row is written: a crash in
 	-- between cannot leave the item in both places. A failed save or insert gives back a copy (same attributes).
 	local function giveBack()
@@ -1008,19 +1208,18 @@ function G.depotPut(player, item)
 		giveBack()
 		return false, "The Guild Stash is busy. Try again in a moment."
 	end
-	if not db.query(string.format("INSERT INTO `%s` (`guild_id`, `item_id`, `count`, `name`, `attrs`, `added_by`, `added_at`) VALUES (%d, %d, %d, %s, %s, %d, %d)",
-			T.depot, gid, itemId, count, db.escapeString(name), db.escapeString(attrs), player:getGuid(), now())) then
+	if not db.query(string.format("INSERT INTO `%s` (`guild_id`, `item_id`, `count`, `name`, `attrs`, `added_by`, `added_at`, `tab`) VALUES (%d, %d, %d, %s, %s, %d, %d, %d)",
+			T.depot, gid, itemId, count, db.escapeString(name), db.escapeString(attrs), player:getGuid(), now(), tab)) then
 		giveBack()
 		return false, "The Guild Stash could not take it."
 	end
-	G.logRow(gid, player, "put", 0, it:getId(), count, name)
+	G.stashLog(gid, player, "put", it:getId(), count, name, tab, SC.ruleText(perm))
 	return true, string.format("You put %d x %s into the Guild Stash.", count, name)
 end
 
 function G.depotTake(player, id)
-	local gid, rank = rankOf(player)
 	id = Chaos.toInt(id, 1)
-	if not gid or not id then
+	if not id then
 		return false, "Take what?"
 	end
 	if ChaosRateLimit and not ChaosRateLimit.allow(player, "guild.depot", 500) then
@@ -1030,26 +1229,32 @@ function G.depotTake(player, id)
 	if blocked then
 		return false, blocked
 	end
-	local row = Chaos.select(string.format("SELECT `item_id`, `count`, `name`, `attrs` FROM `%s` WHERE `id` = %d AND `guild_id` = %d", T.depot, id, gid),
-		{{"item_id", "n"}, {"count", "n"}, {"name", "s"}, {"attrs", "s"}})[1]
-	local dayStart = ChaosTimezone.time({year = tonumber(ChaosTimezone.date("%Y")), month = tonumber(ChaosTimezone.date("%m")), day = tonumber(ChaosTimezone.date("%d")), hour = 0})
-	local taken = (Chaos.select(string.format("SELECT COUNT(*) AS `n` FROM `%s` WHERE `guild_id` = %d AND `player_id` = %d AND `action` = 'take' AND `at` >= %d",
-		T.log, gid, player:getGuid(), dayStart), {{"n", "n"}})[1] or {n = 0}).n
-	local slot, hallGid = G.inHall(player:getPosition())
-	local err = C.depotTakeError({member = slot ~= nil and hallGid == gid, active = G.activeOf(gid).depot ~= nil, rank = rank,
-		takenToday = taken, exists = row ~= nil}, cfg)
+	local x, why = stashContext(player)
+	if not x then
+		return false, why
+	end
+	local gid, guid = x.gid, player:getGuid()
+	local row = Chaos.select(string.format("SELECT `item_id`, `count`, `name`, `attrs`, `tab`, `pinned` FROM `%s` WHERE `id` = %d AND `guild_id` = %d", T.depot, id, gid),
+		{{"item_id", "n"}, {"count", "n"}, {"name", "s"}, {"attrs", "s"}, {"tab", "n"}, {"pinned", "n"}})[1]
+	local tab = row and ((row.tab >= 1 and row.tab <= x.tabs) and row.tab or 1) or 1
+	local perm = row and SC.itemPerm(x.rules, x.member, {tab = tab, itemId = row.item_id, category = G.stashCategory(row.item_id)}, cfg)
+	local used = row and (G.stashDaily(gid, guid, x.day)[perm.key] or 0) or 0
+	local newLeft = x.member.rank >= 3 and 0 or SC.newLeft(G.stashJoinedAt(gid, guid), now(), x.settings.newDays)
+	local err = SC.withdrawError({member = x.inHall, active = x.active, exists = row ~= nil, perm = perm, used = used, newLeft = newLeft}, cfg)
 	if err then
-		if err:find("members of this guild") then
-			err = "Take items at the Guild Stash in your guild hall."
-		end
 		return false, err
 	end
-	-- the row goes first: a second click finds nothing
+	-- the day's count is reserved first (one conditional write), then the row goes: a second click finds nothing
+	if not reserveDaily(gid, guid, x.day, perm.key, perm.limit) then
+		return false, string.format("You took %d items today, the most your stash rule allows.", math.max(0, perm.limit))
+	end
 	if G.exec(string.format("DELETE FROM `%s` WHERE `id` = %d AND `guild_id` = %d", T.depot, id, gid)) ~= 1 then
+		releaseDaily(gid, guid, x.day, perm.key)
 		return false, "That item is no longer in the Guild Stash."
 	end
 	local item = Game.createItem(row.item_id, row.count)
 	if not item then
+		releaseDaily(gid, guid, x.day, perm.key)
 		G.logRow(gid, player, "error", 0, row.item_id, row.count, "could not create " .. row.name .. " (row deleted)")
 		return false, "The item could not be created. Tell a gamemaster."
 	end
@@ -1060,15 +1265,249 @@ function G.depotTake(player, id)
 		if inbox and inbox:addItemEx(item, INDEX_WHEREEVER or -1, FLAG_NOLIMIT) == RETURNVALUE_NOERROR then
 			where = "inbox"
 		else
-			db.query(string.format("INSERT INTO `%s` (`id`, `guild_id`, `item_id`, `count`, `name`, `attrs`, `added_by`, `added_at`) VALUES (%d, %d, %d, %d, %s, %s, %d, %d)",
-				T.depot, id, gid, row.item_id, row.count, db.escapeString(row.name), db.escapeString(row.attrs), player:getGuid(), now()))
+			db.query(string.format("INSERT INTO `%s` (`id`, `guild_id`, `item_id`, `count`, `name`, `attrs`, `added_by`, `added_at`, `tab`, `pinned`) VALUES (%d, %d, %d, %d, %s, %s, %d, %d, %d, %d)",
+				T.depot, id, gid, row.item_id, row.count, db.escapeString(row.name), db.escapeString(row.attrs), guid, now(), row.tab, row.pinned))
 			item:remove()
+			releaseDaily(gid, guid, x.day, perm.key)
 			return false, "You have no room for it."
 		end
 	end
-	G.logRow(gid, player, "take", 0, row.item_id, row.count, row.name)
+	G.stashLog(gid, player, "take", row.item_id, row.count, row.name, tab, SC.ruleText(perm))
 	return true, string.format("You took %d x %s from the Guild Stash (%s).", row.count, row.name, where)
 end
+
+-- the window's own checks for the actions below: in the own hall with a working stash
+local function stashGate(player)
+	local x, why = stashContext(player)
+	if not x then
+		return nil, why
+	end
+	if not x.inHall then
+		return nil, "Use the Guild Stash at the large trunk in your guild hall."
+	end
+	if not x.active then
+		return nil, "The Guild Stash is locked (no stash upgrade, or the rent is unpaid)."
+	end
+	return x
+end
+
+-- a dragged item onto the window (the client sends where it lies and which item it is)
+function G.stashPutFrom(player, data)
+	local x, why = stashGate(player)
+	if not x then
+		return false, why
+	end
+	local item = ChaosStash and ChaosStash.resolveItem and ChaosStash.resolveItem(player, data.pos)
+	if not item or not item.isItem or not item:isItem() then
+		return false, "Drag the item from your backpack onto the Guild Stash."
+	end
+	local want = Chaos.toInt(data.itemId, 1)
+	if want and ItemType(item:getId()):getClientId() ~= want then
+		return false, "That item moved. Drag it again."
+	end
+	if item:getTopParent() ~= player then
+		return false, "Drag the item from your backpack onto the Guild Stash."
+	end
+	return G.depotPut(player, item, Chaos.toInt(data.tab, 1))
+end
+
+function G.stashSelect(player, tab)
+	tab = Chaos.toInt(tab, 0)
+	if tab then
+		G.stashTabOf[player:getGuid()] = tab
+	end
+end
+
+function G.stashPin(player, id, on)
+	local x, why = stashGate(player)
+	if not x then
+		return false, why
+	end
+	id = Chaos.toInt(id, 1)
+	local row = id and Chaos.select(string.format("SELECT `name`, `tab` FROM `%s` WHERE `id` = %d AND `guild_id` = %d", T.depot, id, x.gid),
+		{{"name", "s"}, {"tab", "n"}})[1]
+	local pinned = (Chaos.select(string.format("SELECT COUNT(*) AS `n` FROM `%s` WHERE `guild_id` = %d AND `pinned` = 1", T.depot, x.gid),
+		{{"n", "n"}})[1] or {n = 0}).n
+	local err = SC.pinError({rank = x.member.rank, exists = row ~= nil, on = on == true, pinned = pinned}, cfg)
+	if err then
+		return false, err
+	end
+	G.exec(string.format("UPDATE `%s` SET `pinned` = %d WHERE `id` = %d AND `guild_id` = %d", T.depot, on and 1 or 0, id, x.gid))
+	G.stashLog(x.gid, player, "stashpin", 0, 0, string.format("%s %s", on and "pinned" or "unpinned", row.name), row.tab, nil)
+	return true, on and string.format("%s is pinned.", row.name) or string.format("%s is no longer pinned.", row.name)
+end
+
+-- move an entry to another tab: the item must be one the member may take, the target a tab the member may put into
+function G.stashMove(player, id, tab)
+	local x, why = stashGate(player)
+	if not x then
+		return false, why
+	end
+	id, tab = Chaos.toInt(id, 1), Chaos.toInt(tab, 1)
+	if not id or not tab or tab > x.tabs then
+		return false, "That tab does not exist."
+	end
+	local row = Chaos.select(string.format("SELECT `item_id`, `name`, `count`, `tab` FROM `%s` WHERE `id` = %d AND `guild_id` = %d", T.depot, id, x.gid),
+		{{"item_id", "n"}, {"name", "s"}, {"count", "n"}, {"tab", "n"}})[1]
+	if not row then
+		return false, "That item is no longer in the Guild Stash."
+	end
+	local cat = G.stashCategory(row.item_id)
+	local from = SC.itemPerm(x.rules, x.member, {tab = (row.tab >= 1 and row.tab <= x.tabs) and row.tab or 1, itemId = row.item_id, category = cat}, cfg)
+	local to = SC.itemPerm(x.rules, x.member, {tab = tab, itemId = row.item_id, category = cat}, cfg)
+	if not from.withdraw then
+		return false, "Your stash rule does not let you take that item."
+	end
+	local err = SC.depositError({tabExists = true, perm = to}, cfg)
+	if err then
+		return false, err
+	end
+	G.exec(string.format("UPDATE `%s` SET `tab` = %d WHERE `id` = %d AND `guild_id` = %d", T.depot, tab, id, x.gid))
+	G.stashLog(x.gid, player, "stashmove", row.item_id, row.count, string.format("moved %d x %s", row.count, row.name), tab, SC.ruleText(to))
+	return true, string.format("%s moved to tab %d.", row.name, tab)
+end
+
+function G.stashRename(player, tab, name)
+	local x, why = stashGate(player)
+	if not x then
+		return false, why
+	end
+	if not SC.canEditRules(x.member, x.settings) then
+		return false, "Only the guild leader (or a vice-leader the leader allows) names the stash tabs."
+	end
+	tab = Chaos.toInt(tab, 1)
+	if not tab or tab > x.tabs then
+		return false, "That tab does not exist."
+	end
+	name = SC.tabName(name, cfg)
+	db.query(string.format("INSERT INTO `%s` (`guild_id`, `tab`, `name`, `bought_at`, `bought_by`) VALUES (%d, %d, %s, 0, 0) " ..
+		"ON DUPLICATE KEY UPDATE `name` = VALUES(`name`)", T.stashTabs, x.gid, tab, db.escapeString(name)))
+	G.stashLog(x.gid, player, "stashtab", 0, 0, string.format("named tab %d %s", tab, name ~= "" and name or "(no name)"), tab, nil)
+	return true, "The tab name is saved."
+end
+
+-- Save of the Permissions window: data = {rules = {...}, settings = {viceEdit, newDays}}
+function G.stashSavePerms(player, data)
+	local x, why = stashGate(player)
+	if not x then
+		return false, why
+	end
+	local ranks = G.stashMembers(x.gid)
+	local function rankOfGuid(guid)
+		return ranks[guid]
+	end
+	local list, err = SC.mergeSave(x.member, x.rules, type(data.rules) == "table" and data.rules or {}, rankOfGuid, cfg, x.settings)
+	if not list then
+		return false, err
+	end
+	if not db.query(string.format("DELETE FROM `%s` WHERE `guild_id` = %d", T.stashRules, x.gid)) then
+		return false, "The stash permissions could not be saved. Try again."
+	end
+	for _, r in ipairs(list) do
+		db.query(string.format("INSERT INTO `%s` (`guild_id`, `who`, `who_id`, `scope`, `scope_id`, `tab`, `can_view`, `can_deposit`, `can_withdraw`, " ..
+			"`daily_limit`, `set_by`, `set_at`) VALUES (%d, %s, %d, %s, %s, %d, %d, %d, %d, %d, %d, %d)", T.stashRules, x.gid, db.escapeString(r.who),
+			r.whoId, db.escapeString(r.scope), db.escapeString(tostring(r.scopeId or "")), r.tab, r.view and 1 or 0, r.deposit and 1 or 0,
+			r.withdraw and 1 or 0, r.limit, player:getGuid(), now()))
+	end
+	if x.member.rank >= 3 and type(data.settings) == "table" then
+		local s = SC.normSettings(data.settings, cfg)
+		db.query(string.format("INSERT INTO `%s` (`guild_id`, `vice_edit`, `new_days`) VALUES (%d, %d, %d) " ..
+			"ON DUPLICATE KEY UPDATE `vice_edit` = VALUES(`vice_edit`), `new_days` = VALUES(`new_days`)", T.stashSettings, x.gid,
+			s.viceEdit and 1 or 0, s.newDays))
+	end
+	G.stashLog(x.gid, player, "stashperm", 0, #list, string.format("saved %d stash rules", #list), 0, nil)
+	return true, "The stash permissions are saved."
+end
+
+-- the window payload (nil, reason when the player may not open it)
+function G.stashState(player)
+	local x, why = stashGate(player)
+	if not x then
+		return nil, why
+	end
+	local guid = player:getGuid()
+	local entries = {}
+	for _, row in ipairs(Chaos.select(string.format("SELECT `id`, `item_id`, `count`, `name`, `tab`, `pinned` FROM `%s` WHERE `guild_id` = %d ORDER BY `id` LIMIT %d",
+			T.depot, x.gid, (cfg.depot.window or {}).items or 600),
+			{{"id", "n"}, {"item_id", "n"}, {"count", "n"}, {"name", "s"}, {"tab", "n"}, {"pinned", "n"}})) do
+		local it = ItemType(row.item_id)
+		entries[#entries + 1] = {id = row.id, itemId = row.item_id, clientId = it and it:getClientId() or 0, name = row.name,
+			count = row.count, tab = row.tab, pinned = row.pinned == 1, category = G.stashCategory(row.item_id)}
+	end
+	local members = {}
+	if SC.canEditRules(x.member, x.settings) then
+		local _, list = G.stashMembers(x.gid)
+		members = list
+	end
+	local view = SC.view({guild = G.nameOf(x.gid), member = x.member, settings = x.settings, rules = x.rules, entries = entries,
+		tabs = x.tabs, names = x.names, base = x.base, daily = G.stashDaily(x.gid, guid, x.day),
+		joinedAt = G.stashJoinedAt(x.gid, guid), now = now(), active = x.active, owned = x.owned, members = members,
+		log = G.stashLogLines(x.gid, player)}, cfg)
+	view.store = cfg.depot.storeCategory
+	view.tab = G.stashTabOf[guid] or 0
+	return view
+end
+
+function G.sendStash(player, open)
+	local view, why = G.stashState(player)
+	if not view then
+		if open then
+			player:sendCancelMessage(Chaos.t(player, why))
+		end
+		Chaos.send(player, OPCODE, "stashClose", {text = Chaos.tx(player, why or "")})
+		return false
+	end
+	view.open = open and true or false
+	Chaos.send(player, OPCODE, "stash", view)
+	return true
+end
+
+-- the store offer (pact_config.lua store.storage, kind "service"): one more tab for the buyer's guild
+G.stashTabService = {
+	check = function(player)
+		local gid, member = memberOf(player)
+		local h = gid and G.hallOf(gid)
+		local tabs = gid and (G.stashTabs(gid)) or 0
+		local err = SC.buyTabError({member = member, settings = gid and G.stashSettings(gid) or nil,
+			owned = h ~= nil and (h.upgrades.depot or 0) > 0, tabs = tabs}, cfg)
+		return err and Chaos.t(player, err) or nil
+	end,
+	apply = function(player)
+		local gid, member = memberOf(player)
+		if not gid then
+			return Chaos.t(player, "You are not in a guild.")
+		end
+		local h = G.hallOf(gid)
+		local tabs = G.stashTabs(gid)
+		local err = SC.buyTabError({member = member, settings = G.stashSettings(gid), owned = h ~= nil and (h.upgrades.depot or 0) > 0, tabs = tabs}, cfg)
+		if err then
+			return Chaos.t(player, err)
+		end
+		-- the next tab's row: the primary key refuses a second buyer of the same tab (the store refunds that one)
+		local nextTab = tabs + 1
+		local okRow = db.query(string.format("INSERT INTO `%s` (`guild_id`, `tab`, `name`, `bought_at`, `bought_by`) VALUES (%d, %d, '', %d, %d) " ..
+			"ON DUPLICATE KEY UPDATE `bought_at` = IF(`bought_at` = 0, VALUES(`bought_at`), `bought_at`), `bought_by` = IF(`bought_by` = 0, VALUES(`bought_by`), `bought_by`)",
+			T.stashTabs, gid, nextTab, now(), player:getGuid()))
+		local check = Chaos.select(string.format("SELECT `bought_by` FROM `%s` WHERE `guild_id` = %d AND `tab` = %d", T.stashTabs, gid, nextTab), {{"bought_by", "n"}})[1]
+		if not okRow or not check or check.bought_by ~= player:getGuid() then
+			return Chaos.t(player, "Something went wrong. Your coins were refunded.")
+		end
+		G.stashLog(gid, player, "stashtab", 0, nextTab, string.format("bought tab %d", nextTab), nextTab, nil)
+		G.tellGuild(gid, string.format("%s bought tab %d of the Guild Stash.", player:getName(), nextTab))
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE or MESSAGE_INFO_DESCR, Chaos.t(player, "Your Guild Stash has tab %d now.", nextTab))
+		return true
+	end
+}
+
+function G.registerStashService()
+	local S2 = ChaosShopServices
+	if S2 and type(S2.services) == "table" then
+		S2.services[cfg.depot.storeService] = G.stashTabService
+		return true
+	end
+	return false
+end
+G.registerStashService() -- a /reload after the store is loaded
 
 -- drop on the depot chest (on its tile, or into it)
 local moved = EventCallback
@@ -1091,10 +1530,10 @@ moved.onItemMoved = function(player, item, count, fromPosition, toPosition, from
 	end
 	local ok, text = G.depotPut(player, item)
 	if ok then
-		player:sendTextMessage(MESSAGE_INFO_DESCR, text)
-		G.sendState(player, false, "depot")
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.tx(player, text))
+		G.sendStash(player, false)
 	else
-		player:sendCancelMessage(text)
+		player:sendCancelMessage(Chaos.tx(player, text))
 		-- back to the player (or it stays where it was dropped)
 		if item:getTopParent() ~= player then
 			item:moveTo(player)
@@ -1135,16 +1574,14 @@ function G.hallView(player, gid, rank, level)
 		hubs[#hubs + 1] = d.name
 	end
 	hall.hub = hubs
+	-- O1006: the items are in the Guild Stash window (the trunk); the Guild window shows the room and the log
 	local depot = {active = active.depot ~= nil, owned = (h.upgrades.depot or 0) > 0, items = {}, used = 0,
-		capacity = C.depotCapacity(level, cfg)}
+		capacity = C.depotCapacity(level, cfg), tabs = 1}
 	if depot.owned then
-		for _, row in ipairs(Chaos.select(string.format("SELECT `id`, `item_id`, `count`, `name` FROM `%s` WHERE `guild_id` = %d ORDER BY `id` LIMIT 200",
-				T.depot, gid), {{"id", "n"}, {"item_id", "n"}, {"count", "n"}, {"name", "s"}})) do
-			local it = ItemType(row.item_id)
-			depot.items[#depot.items + 1] = {id = row.id, name = row.name, count = row.count, clientId = it and it:getClientId() or 0}
-		end
-		depot.used = #depot.items
-		depot.log = G.logLines(gid, {"put", "take"}, nil, player)
+		depot.tabs = G.stashTabs(gid)
+		depot.capacity = ChaosGuildStashCore.capacity(depot.capacity, depot.tabs, cfg)
+		depot.used = depotUsed(gid)
+		depot.log = G.stashLogLines(gid, player)
 	else
 		depot.log = {}
 	end

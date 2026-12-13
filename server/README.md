@@ -22651,6 +22651,45 @@ one conditional `DELETE` first and only then creates the item, so double clicks 
 room in the backpack -> the inbox; no room there either -> the row is put back. The window shows the Guild Stash's put/take
 log. Limitation: a custom attribute that is not in that list is not copied (the engine has no call to list them).
 
+**Guild Stash window (O1006, owner 2026-12-13).** The trunk opens a window of its own (`game_guild`
+`guildstash.lua`): tabs, search, category, sort, a Pinned row and the permissions. Rules: `guild_stash_core.lua`
+(`tests/guild_stash_test.lua`); the engine glue: `guild_hall.lua` "Guild Stash window" (`tests/guild_stash_engine_test.lua`);
+numbers: `guild_config.lua` `depot` (`tabs`, `pins`, `defaults`, `rules`, `newMemberDays`, `categories`, `window`).
+
+- **Where.** Use the trunk inside your own hall. Every stash action checks the hall again. The guild window's Guild Stash page
+  shows only the count, the tabs and the log.
+- **Tabs.** One tab is free, at most 8. Each bought tab adds 50 slots to the stash's room (the depot capacity and the perks
+  stay). A tab is bought in the store with Chaos Coins (`pact_config.lua` store.storage `service:guildStashTab`, 200 coins,
+  no gift) by the leader, or by a vice-leader when the leader allows it. The service writes the next tab's row of
+  `chaos_guild_stash_tabs`; a second buyer of the same tab reads another buyer back and is refunded. Old rows are tab 1.
+  The leader (or an allowed vice-leader) names a tab (20 letters, pt-BR letters kept).
+- **Permissions.** A rule names who (rank 1 member, rank 2 vice-leader, or a player), what (all items, a category, an item)
+  and where (all tabs or one tab), with View, Deposit, Withdraw and a daily limit (-1 unlimited, at most 1,000). The most
+  specific rule wins: player 8, item 4, category 2, tab 1, ties to the older rule. With no rule the rank default of the
+  config holds (members 20 a day, vice-leaders unlimited). The leader always has full access. A tab rule without View
+  closes the tab: it is not sent and its items are not listed. Deposit and Withdraw need View. Only the leader saves rules,
+  unless the leader ticks "Vice-leaders may edit member rules": then a vice-leader may change the rules of members only
+  (any other rule must stay as it was). At most 60 rules a guild.
+- **Daily limit.** Counted per rule per member in `chaos_guild_stash_daily` (Brasilia day, `Chaos.dayKey`). A take reserves
+  the count with one conditional write first and gives it back when the take fails. Rows older than 7 days go at startup.
+- **New members.** "New members cannot withdraw for N days" (0-30, leader only). The join time is
+  `chaos_guild_stash_members`, written at the first login in the guild; the migration records members of before as joined
+  long ago.
+- **Pins.** The leader and the vice-leaders pin up to 8 items; the Pinned row shows them on every tab.
+- **Log.** Each put, take, move, pin, rename, tab bought and rule save logs its tab and the rule that allowed it
+  (columns `tab` and `rule` of `chaos_guild_log`, added by the migration; without them the text carries the same words).
+- **Protocol.** Opcode 252 as before, no new opcode. Client -> server: `stash` (refresh), `stashTab {tab}` (the tab on
+  show: a drop on the trunk goes there), `stashTake {id}`, `stashPut {pos, itemId, tab}` (a dragged item, checked against
+  its client id), `stashPin {id, on}`, `stashMove {id, tab}` (withdraw on the source, deposit on the target), `stashName {tab,
+  name}`, `stashPerms {rules, settings}`. Server -> client: `stash` (the payload of `S.view`, up to 600 items: sent in parts
+  over 8,192 bytes, so `game_guild` listens with `registerExtendedJSONOpcode` now), `stashClose {text}`, `message`.
+- **Tables and migration.** `sql/chaos_guild.sql` and `guild.lua` SCHEMA / ALTERS: `chaos_guild_depot` gains `tab` and
+  `pinned` (`ADD COLUMN IF NOT EXISTS`, MariaDB), `chaos_guild_log` gains `tab` and `rule`; new `chaos_guild_stash_tabs`,
+  `_rules`, `_settings`, `_members`, `_daily`, all wiped at launch (`deploy/launch_wipe_tables.json`). Items and their
+  attributes stay where they are, all in tab 1.
+- **Not checked live yet.** The migration on the VPS database, the window in a client, a real store purchase, the drag and
+  drop from a backpack and the chunked payload. No VPS step: the server creates the tables and columns at startup.
+
 **Weekly top guilds.** The window's Top Guilds tab ranks guilds by the GXP earned in the week (Monday 06:00, like the
 leaderboards; `chaos_guild_contrib` rows with the week key), then level; it also names last week's top guild. The
 Members tab shows every member's GXP this week and in total.

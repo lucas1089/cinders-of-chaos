@@ -1,0 +1,348 @@
+// The Guild Stash window (game_guild, O1006), on the kit (docs/UI_DESIGN_SYSTEM.md). Opened by the large trunk in the
+// guild hall (server action "stash"). Title "Guild Stash - <guild>", the role line top right, a tool row (search with
+// clear, category, sort, show), the Pinned row, the tab caption, the item grid in a kit panel with the tab column on its
+// right (All, the tabs, + to buy, locked places), and the bottom bar (Log, Permissions, Buy Tab, slots, daily
+// withdrawals); the kit X closes it. guildstash.lua fills it; guildstashview.lua holds the rules. Every hex is a token of
+// client/tools/gen_ui_kit.py.
+
+GuildStashCell < UIItem
+  size: 40 40
+  padding: 4
+  image-source: /images/chaos/kit/slot
+  image-clip: 0 0 36 36
+  image-border: 3
+  virtual: true
+  focusable: false
+  $hover:
+    image-clip: 0 36 36 36
+  $disabled:
+    image-clip: 0 108 36 36
+  $mobile:
+    size: 48 48
+    padding: 6
+
+GuildStashPinMark < UIWidget
+  size: 8 8
+  anchors.top: parent.top
+  anchors.right: parent.right
+  margin-top: 1
+  margin-right: 1
+  background-color: #ec8233
+  phantom: true
+
+GuildStashTabButton < ChaosKitTab
+  size: 112 28
+  margin-bottom: 4
+  padding: 0 6 0 6
+  text-align: left
+  $mobile:
+    size: 136 36
+
+GuildStashLogLine < ChaosKitLabel
+  text-align: left
+  text-wrap: true
+  text-auto-resize: true
+  margin-top: 2
+  phantom: true
+
+ChaosKitMainWindow
+  id: guildStashWindow
+  size: 820 540
+  !text: tr('Guild Stash')
+  @onEscape: modules.game_guild.closeStash()
+  $mobile:
+    size: 940 560
+
+  ChaosKitCloseButton
+    id: closeX
+    @onClick: modules.game_guild.closeStash()
+
+  ChaosKitLabelSecondary
+    id: roleLabel
+    anchors.top: parent.top
+    anchors.right: parent.right
+    text-align: right
+    text-auto-resize: true
+
+  ChaosKitLabelMuted
+    id: newLabel
+    anchors.top: parent.top
+    anchors.right: roleLabel.left
+    margin-right: 12
+    text-align: right
+    text-auto-resize: true
+
+  ChaosKitTextEdit
+    id: searchEdit
+    anchors.top: roleLabel.bottom
+    anchors.left: parent.left
+    margin-top: 8
+    width: 196
+    !placeholder: tr('Search item...')
+    placeholder-color: #9b8c77
+    $mobile:
+      width: 220
+
+  ChaosKitIconButton
+    id: clearSearch
+    anchors.left: searchEdit.right
+    anchors.verticalCenter: searchEdit.verticalCenter
+    margin-left: 4
+    !tooltip: tr('Clear')
+    @onClick: modules.game_guild.stashClearSearch()
+
+    UIWidget
+      anchors.centerIn: parent
+      size: 16 16
+      image-source: /images/chaos/kit/close
+      image-clip: 0 0 24 24
+      phantom: true
+
+  ChaosKitComboBox
+    id: categoryBox
+    anchors.left: clearSearch.right
+    anchors.verticalCenter: searchEdit.verticalCenter
+    margin-left: 12
+    width: 168
+    $mobile:
+      width: 188
+
+  ChaosKitComboBox
+    id: sortBox
+    anchors.left: categoryBox.right
+    anchors.verticalCenter: searchEdit.verticalCenter
+    margin-left: 8
+    width: 132
+    $mobile:
+      width: 152
+
+  ChaosKitComboBox
+    id: showBox
+    anchors.left: sortBox.right
+    anchors.verticalCenter: searchEdit.verticalCenter
+    margin-left: 8
+    width: 156
+    $mobile:
+      width: 176
+
+  ChaosKitCaption
+    id: pinnedCaption
+    anchors.top: searchEdit.bottom
+    anchors.left: parent.left
+    margin-top: 10
+    !text: tr('Pinned')
+    text-auto-resize: true
+
+  UIWidget
+    id: pinnedRow
+    anchors.top: pinnedCaption.bottom
+    anchors.left: parent.left
+    anchors.right: tabColumn.left
+    margin-top: 4
+    margin-right: 8
+    height: 40
+    layout:
+      type: horizontalBox
+      spacing: 4
+    $mobile:
+      height: 48
+
+  ChaosKitLabelMuted
+    id: pinnedEmpty
+    anchors.left: pinnedRow.left
+    anchors.verticalCenter: pinnedRow.verticalCenter
+    !text: tr('Leaders and vice-leaders pin items from their menu.')
+    text-auto-resize: true
+
+  ChaosKitHeading
+    id: tabTitle
+    anchors.top: pinnedRow.bottom
+    anchors.left: parent.left
+    margin-top: 10
+    text-auto-resize: true
+
+  ChaosKitButton
+    id: renameButton
+    anchors.left: tabTitle.right
+    anchors.verticalCenter: tabTitle.verticalCenter
+    margin-left: 8
+    !text: tr('Rename')
+    width: 80
+    @onClick: modules.game_guild.stashRename()
+    $mobile:
+      width: 96
+
+  ChaosKitTextEdit
+    id: renameEdit
+    anchors.left: renameButton.right
+    anchors.verticalCenter: tabTitle.verticalCenter
+    margin-left: 8
+    width: 160
+    max-length: 20
+    visible: false
+
+  ChaosKitPanel
+    id: gridFrame
+    anchors.left: parent.left
+    anchors.right: tabColumn.left
+    anchors.top: tabTitle.bottom
+    anchors.bottom: bottomBar.top
+    margin-top: 8
+    margin-right: 8
+    margin-bottom: 8
+    phantom: true
+
+  ScrollablePanel
+    id: itemGrid
+    anchors.left: gridFrame.left
+    anchors.right: itemGridScroll.left
+    anchors.top: gridFrame.top
+    anchors.bottom: gridFrame.bottom
+    padding: 8
+    vertical-scrollbar: itemGridScroll
+    layout:
+      type: grid
+      cell-size: 40 40
+      cell-spacing: 4
+      flow: true
+    $mobile:
+      layout:
+        type: grid
+        cell-size: 48 48
+        cell-spacing: 4
+        flow: true
+
+  ChaosKitScrollBar
+    id: itemGridScroll
+    anchors.top: gridFrame.top
+    anchors.bottom: gridFrame.bottom
+    anchors.right: gridFrame.right
+    margin-top: 4
+    margin-bottom: 4
+    margin-right: 4
+    step: 16
+
+  ChaosKitEmptyHint
+    id: emptyHint
+    anchors.centerIn: gridFrame
+    !text: tr('Drag items from your backpack here to store them.')
+    text-auto-resize: true
+    phantom: true
+
+  UIWidget
+    id: tabColumn
+    anchors.top: pinnedCaption.top
+    anchors.right: parent.right
+    anchors.bottom: bottomBar.top
+    margin-bottom: 8
+    width: 112
+    layout:
+      type: verticalBox
+    $mobile:
+      width: 136
+
+  // the log, over the grid (Log toggles it)
+  ChaosKitCard
+    id: logCard
+    anchors.fill: gridFrame
+    padding: 10
+    visible: false
+
+    ChaosKitHeading
+      id: logTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      !text: tr('Stash log')
+      text-auto-resize: true
+
+    ChaosKitButton
+      id: logClose
+      anchors.top: parent.top
+      anchors.right: parent.right
+      !text: tr('Hide log')
+      @onClick: modules.game_guild.stashToggleLog()
+
+    ScrollablePanel
+      id: logList
+      anchors.top: logClose.bottom
+      anchors.left: parent.left
+      anchors.right: logScroll.left
+      anchors.bottom: parent.bottom
+      margin-top: 6
+      margin-right: 4
+      vertical-scrollbar: logScroll
+      layout:
+        type: verticalBox
+
+    ChaosKitScrollBar
+      id: logScroll
+      anchors.top: logClose.bottom
+      anchors.bottom: parent.bottom
+      anchors.right: parent.right
+      margin-top: 6
+      step: 16
+
+  UIWidget
+    id: bottomBar
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    height: 28
+    $mobile:
+      height: 36
+
+    ChaosKitButton
+      id: logButton
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      !text: tr('Log')
+      width: 64
+      @onClick: modules.game_guild.stashToggleLog()
+      $mobile:
+        width: 80
+
+    ChaosKitButton
+      id: permsButton
+      anchors.left: logButton.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 8
+      !text: tr('Permissions')
+      width: 104
+      @onClick: modules.game_guild.openStashPerms()
+      $mobile:
+        width: 124
+
+    ChaosKitButton
+      id: buyButton
+      anchors.left: permsButton.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 8
+      !text: tr('Buy Tab')
+      width: 88
+      @onClick: modules.game_guild.stashBuyTab()
+      $mobile:
+        width: 104
+
+    ChaosKitLabel
+      id: slotsLabel
+      anchors.left: buyButton.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 16
+      text-auto-resize: true
+
+    ChaosKitLabelSecondary
+      id: remainingLabel
+      anchors.left: slotsLabel.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 16
+      text-auto-resize: true
+
+
+  ChaosKitLabel
+    id: statusLabel
+    anchors.left: renameEdit.right
+    anchors.right: tabColumn.left
+    anchors.verticalCenter: tabTitle.verticalCenter
+    margin-left: 8
+    margin-right: 8
+    text-align: right
