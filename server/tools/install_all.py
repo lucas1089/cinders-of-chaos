@@ -313,9 +313,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                                                  bolt", "dread") in a monster-only form instead (tools/monster_spells.py:
                                                  "###chaos" words, needlearn, no vocation, no spellid) and bring back
                                                  such a spell an earlier run commented out (README "Monster spells")
-               tools/register_spells.py          the Chaos spells (README "Install" 3)
                tools/patch_spell_ids.py          base spells with a spellid over 255 (or used twice) get their own id
-                                                 below 256 (README "Spell ids below 256")
+                                                 below 256 (README "Spell ids below 256"); before register_spells.py,
+                                                 so the O982 ids 256-444 meet no stock id (O1000)
+               tools/register_spells.py          the Chaos spells (README "Install" 3)
                CLASS HOOK: every tools/install_class_*.py (sorted), called as `install_class_X.py DATA_DIR [--dry-run]`;
                the class lines (Necromancer / Monk / Templar) put their own spell or data installers there
                tools/rename_spells.py --sql      Chaos names of the stock spells and runes (+ the player_spells UPDATEs)
@@ -1675,11 +1676,14 @@ def step_spells(server, data, ctx):
     lines += more
     if not ok:
         return False, lines, []
-    ok, more = run_tool([tool('register_spells.py'), data], 'register_spells.py')
+    # O1000: the stock ids over 255 move below 256 first (patch_spell_ids.py), so the O982 ids 256-444 of the Chaos block
+    # never meet a stock id (Headsman's Hurl 261, Hallowed Ground 268, Bewitching Hex 391, Arcane Ripple 394) when
+    # chaosWideSpellIds is true
+    ok, more = run_tool([tool('patch_spell_ids.py'), data], 'patch_spell_ids.py')
     lines += more
     if not ok:
         return False, lines, []
-    ok, more = run_tool([tool('patch_spell_ids.py'), data], 'patch_spell_ids.py')
+    ok, more = run_tool([tool('register_spells.py'), data], 'register_spells.py')
     lines += more
     if not ok:
         return False, lines, []

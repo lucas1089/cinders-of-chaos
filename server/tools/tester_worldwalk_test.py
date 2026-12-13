@@ -747,6 +747,130 @@ ok('at [11, 5, 7]' in r['reason'], 'the silent NPC row names where the bot stood
 s, _ = run(world, broken=('guide',))
 ok('an NPC did not answer hi' not in s['explore']['findings'], 'the NPC of a system that ships off is no finding (12 of the live run)')
 
+# ---------------------------------------------------------------- O999: live run 49034546621, each fault reproduced
+import tester_journey as TJ  # noqa: E402
+
+
+class WallBot(Bot):
+    """a step into a wall is refused (the bot stays), as the engine does"""
+
+    async def step(self, dx, dy):
+        nxt = (self.pos[0] + dx, self.pos[1] + dy, self.pos[2])
+        if nxt in self.m.walls:
+            self.clock += 0.35
+            return True
+        return await Bot.step(self, dx, dy)
+
+
+PORTAL = (1002, 1008, 7)
+m = Map()
+m.walls.add((1002, 1009, 7))   # the blocked tile south of the portal (live: campos_de_varn, its copy 5, ostenvale_d1)
+eq(TJ.step_toward((1001, 1009, 7), PORTAL), [(1, 0), (0, -1)], 'the old steps: east first, into the blocked tile')
+eq(W.step_plan((1001, 1009, 7), PORTAL), [(1, -1)], 'a diagonal goes as one diagonal step')
+wb = WallBot(m, 'D', at=(1001, 1009, 7))
+st = W.new_state([], {})
+asyncio.run(W.step_on(wb, PORTAL, W.STEP_TRIES, st))
+eq(wb.pos, m.portals[PORTAL], 'the diagonal step past the blocked corner lands the portal (%s)' % (wb.pos,))
+wb = WallBot(m, 'D', at=(1001, 1009, 7))
+for dx, dy in TJ.step_toward(wb.pos, PORTAL):
+    asyncio.run(wb.step(dx, dy))
+eq(wb.pos, (1001, 1008, 7), 'the fault reproduced: the two cardinal steps leave the bot west of the portal, as live')
+
+
+class NoDiagBot(WallBot):
+    """an engine that drops a diagonal step: the next try sends the cardinal order whose middle tile is free"""
+
+    async def step(self, dx, dy):
+        if dx and dy:
+            self.clock += 0.35
+            return True
+        return await WallBot.step(self, dx, dy)
+
+
+W.ROUTES['router'] = WR.Router.from_grid({(x, y, 7) for x in range(995, 1010) for y in range(1000, 1015)} - m.walls)
+try:
+    eq(W.step_plan((1001, 1009, 7), PORTAL, 1), [(0, -1), (1, 0)], 'a later try: the order whose middle tile the router walks')
+    nb = NoDiagBot(m, 'D', at=(1001, 1009, 7))
+    st = W.new_state([], {})
+    asyncio.run(W.step_on(nb, PORTAL, W.STEP_TRIES, st))
+    eq(nb.pos, m.portals[PORTAL], 'a dropped diagonal: the walkable order lands the portal (%s)' % (nb.pos,))
+    eq(st.get('steps_again'), 1, 'counted as a step sent again')
+finally:
+    W.ROUTES['router'] = None
+
+# the ladder of a cave left the bot on the hole of the next way (live: trono_sem_rosto_way:1:hole, 0 seconds)
+HOLE = next(iter(Map().holes))
+eq(TJ.step_toward(HOLE, HOLE), [], 'the old steps: none from the hole tile itself')
+hb = Bot(Map(), 'H', at=HOLE)
+st = W.new_state([], {})
+ok(asyncio.run(W.step_on(hb, HOLE, W.STEP_TRIES, st)), 'on the hole: a step is sent')
+eq(hb.pos[2], HOLE[2] + 1, 'off the hole tile and back on: the hole takes the bot down (%s)' % (hb.pos,))
+eq(st.get('steps_off'), 1, 'counted')
+hole_t = W.target('act:p:way:0:hole', 'hole', 'act:p', HOLE, 'cave hole', below=HOLE[2] + 1)
+hb = Bot(Map(), 'H', at=HOLE)
+eq(asyncio.run(W.judge(hb, Ex('H'), W.new_state([], {}), hole_t)), ('ok', ''), 'the hole row from on the hole: ok')
+
+# a refusal line is named before the potion and spell texts of the same seconds (live: "You gained 45 mana" hid the reason)
+io_b = SimpleNamespace(bot=SimpleNamespace(recent=['Every copy of Ash Gate is full (8 players each).', 'You gained 45 mana.',
+                                                    'You are in a protection zone.'], recent_n=3))
+eq(W.heard_since(io_b, 0), 'Every copy of Ash Gate is full (8 players each).', 'the refusal first')
+io_b = SimpleNamespace(bot=SimpleNamespace(recent=['You gained 45 mana.'], recent_n=1))
+eq(W.heard_since(io_b, 0), 'You gained 45 mana.', 'only noise: the newest line still')
+
+
+# a flee between two targets (after the first was judged ok): the next walk would start in the home temple, thousands of tiles off
+async def two_targets(b, drop_anchor=False):
+    st = W.new_state([], {})
+    first = await W.run_target(b, Ex(b.name), st, W.target('act:p:zone:a', 'zone', 'act:p', (1100, 1040, 7), 'A'))
+    b.pos, b.lost = (1000, 1000, 7), True
+    b.flee_log.append((b.clock, 100, 'town'))
+    if drop_anchor:
+        st.pop('anchors', None)
+    second = await W.run_target(b, Ex(b.name), st, W.target('act:p:zone:b', 'zone', 'act:p', (1110, 1040, 7), 'B'))
+    return first, second, st
+
+
+fb = FleeBot(Map(), 'F', at=(1060, 1040, 7), flees=0)
+r1, r2, st = asyncio.run(two_targets(fb))
+eq((r1['result'], r2['result']), ('ok', 'ok'), 'a flee between targets: walked back from, the next target ok (%s)' % r2['reason'])
+eq(st.get('flee_between'), 1, 'counted')
+ok(any(c.startswith('campaign go 1100 ') for c in fb.cmds), 'the TEST ONLY step back goes to where the bot stood after the first')
+ok(any(x.startswith('walk (O999)') for x in W.report_lines(st)), 'the report says so')
+fb = FleeBot(Map(), 'F', at=(1060, 1040, 7), flees=0)
+r1, r2, st = asyncio.run(two_targets(fb, drop_anchor=True))
+eq(r2['result'], 'fail', 'the fault reproduced: without the anchor the flee before the walk is not seen and the target fails')
+
+# the last tiles to a goal by `path pos` refused (a creature or another bot on the tile it aimed at): another tile beside the goal
+class CrowdBot(RBot):
+    """a creature stands on the tile the route ends at: the engine finds no path onto it, nor by `path pos` to the goal (a portal:
+    `path toward` takes none as its goal)"""
+    crowd = None
+
+    async def helper(self, command, kind, wait=4.0):
+        w = command.split()
+        if w[0] == 'path' and (w[1] == 'pos' or tuple(int(v) for v in w[2:5]) in self.crowd):
+            self.cmds.append(command)
+            self.clock += 0.3
+            return {'pos': list(self.pos), 'err': 'no path'}
+        return await RBot.helper(self, command, kind, wait)
+
+
+lake = W.target('city:b:zone:lake', 'zone', 'city:b', (30, 10, 7), 'Lake')
+open_walk = {(x, y, 7) for x in range(41) for y in range(21)}
+CrowdBot.crowd = {tuple(WR.Router.from_grid(open_walk).route((20, 12, 7), (30, 10, 7), 1)[-1]), (30, 10, 7)}
+cb = CrowdBot(open_walk, {}, (20, 12, 7))
+how, st = asyncio.run(walk_once(WR.Router.from_grid(open_walk), cb, lake))
+eq(how, 'foot', 'the last tiles refused: another tile beside the goal reached it (%s)' % how)
+ok(st.get('around_ok') == 1 and st.get('around', 0) >= 1, 'counted (%s)' % st.get('around'))
+old_around = W.AROUND
+W.AROUND = 0
+try:
+    cb = CrowdBot(open_walk, {}, (20, 12, 7))
+    how, st = asyncio.run(walk_once(WR.Router.from_grid(open_walk), cb, lake))
+finally:
+    W.AROUND = old_around
+ok(how != 'foot', 'the fault reproduced: without the other tiles the walk ends "no path" (%s)' % how)
+
 # offline: every target holds on the map (the engine's search on each leg), the same walk order
 holdr = W.hold(WR.Router.from_grid(walk, (), doors), [{'id': 'act:t', 'start': (2, 2, 7), 'targets': [far_target()]}])
 eq([x['result'] for x in holdr], ['ok'], 'hold: a target behind a door holds (%s)' % holdr)

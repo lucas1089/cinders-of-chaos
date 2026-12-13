@@ -2205,7 +2205,7 @@ the 10.98 cooldown packet sends one byte. Fifteen base spells had ids 258-397 an
 Radiant Shard (258) was spell 2: casting it put Deep Mending on its 26 s cooldown; Arcane Ripple (394) locked Smoulder
 Brand (138), Break Glamour (395) Hex of Withering, Gravity Snare (396) Galvanic Mark, Shatterfrost (262) Fleetfoot
 (6); and the client showed the cooldown on the wrong spell. `patch_spell_ids.py DATA_DIR [--dry-run]` (run by the
-`spells` step after `register_spells.py`) finds each of them by its script and gives it a fixed free id: Radiant Shard 34,
+`spells` step before `register_spells.py` since O1000) finds each of them by its script and gives it a fixed free id: Radiant Shard 34,
 Lance of the Grave 35, Headsman's Hurl 37, Shatterfrost 40, Quakeburst 41, Hallowed Ground 46, Fading Step 47, Crossfire
 Hex 52, Bewitching Hex 53, Wash Taint 58, Dread 60, Arcane Ripple 85, Break Glamour 164, Gravity Snare 165, Riftbolt 168,
 Sunder Guard 171 (Earthrend keeps 106). Three base scripts also start their own cooldown condition with the old id as sub
@@ -2214,6 +2214,14 @@ refuses when a new id is taken. The client's spell table uses the same ids (`cli
 spellfix.lua`). Run on the test server: 16 ids and 3 sub ids changed, a second run changed nothing, Radiant Shard came
 back as spell 34 with its 26 s cooldown in the client. Sunder Guard's attack group cooldown was 12 s (base data), so a
 Mystic who cast it had no attack spell for 12 s; 2 s since the rotation pass ("Spell timings" below).
+
+O1000: live tester run 49053432348 (chaosWideSpellIds true) failed at this step on a fresh base: `register_spells.py` ran
+first and refused Banner of the Iron Band 261, Colossus Rebound 268, Ember Palm Strike 391 and Seven Point Strike 394 (O982
+ids), still held by the stock Headsman's Hurl, Hallowed Ground, Bewitching Hex and Arcane Ripple. With the switch off the
+new spells were held back, so nothing collided. Now `patch_spell_ids.py` runs before `register_spells.py`, and
+`register_spells.py` counts a stock spell whose script is in `NEW_IDS` with its new id (any order works). Test:
+`register_spells_test.py` (a synthetic base with every stock id, both orders, a second run changes nothing). On a copy
+of the base: files, lib, vocations, spells, archery pass with the switch on, a second run changes nothing, off then on works.
 
 ### Ids freed by the ammunition conjure spells (2026-10-18)
 
@@ -12245,6 +12253,27 @@ bot's, not the map's:
   a skip and no finding now.
 
 A not reached row names where the walk ended. The report has a line `walk (O995)` with the counts.
+
+### World walk after O995 (O999)
+
+Live run 49034546621 (campaign world, 4 bots at 600, 180 min): ok 93, fail 24, skip 26 of 143. The offline replica still
+holds all 143, and a route exists from where each failing walk ended. The faults were the bot's again:
+
+- **Flee between targets.** Nine rows of acts II to VI ended near Brenmoor, the home temple, as "no path". The flee came
+  after a walk (in a judgement that passed, the step back, the rest), so O995's check missed it. `run_target` keeps where
+  the bot stood after each target (`anchors`). A flee since then, with the bot on another floor or over `FLED_FAR` (20)
+  tiles away, is rested and walked back from by the counted step (`flee_between`). So is a flee after the walk reached a
+  target.
+- **Diagonal onto a portal.** Three portals have a blocked tile south of them. `TJ.step_toward` sent east first into it,
+  then north, and left the bot west of the portal. `step_plan` sends one diagonal step. A later try sends the cardinal order
+  whose middle tile the router walks. A try that left the bot beside the tile is tried again.
+- **On the hole.** A ladder put the bot on the hole of the next way. It steps off to a walkable side and back on
+  (`steps_off`).
+- **Last tiles refused.** `path pos` "no path" near the goal (a creature or a bot on the tile). `around` walks to the other
+  walkable tiles beside the goal, nearest first, at most `AROUND` (3).
+- **Server line.** `heard_since` prefers a refusal over potion, spell and experience texts of the same seconds.
+
+The report has a line `walk (O999)` with the counts.
 
 ### Tester report fixes (O823)
 

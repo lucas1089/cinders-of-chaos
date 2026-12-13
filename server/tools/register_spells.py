@@ -24,12 +24,17 @@ server/tools/new_spells.py). The engine holds such an id only with src-patch 007
 config.lua chaosWideSpellIds = true (patch_wide_spell_ids.py, install step widespellids). So while DATA_DIR/../config.lua
 does not say true, those spells are left out of the block (named in the output: "N new spells wait for chaosWideSpellIds");
 their scripts are copied all the same. An id over 255 outside the O982 blocks is refused.
+O1000: the base server has stock spells with ids over 255 (Headsman's Hurl 261, Hallowed Ground 268, Bewitching Hex 391,
+Arcane Ripple 394 ...) that patch_spell_ids.py moves below 256 (NEW_IDS, by script). The install runs that tool before this
+one; a stock spell whose script is in NEW_IDS counts here with its new id all the same, so an O982 id never collides with
+a stock id the renumbering frees, whatever order the tools run in.
 """
 import os, re, shutil, sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import new_spells as NS  # noqa: E402
 import patch_wide_spell_ids as WIDE  # noqa: E402
+from patch_spell_ids import NEW_IDS as STOCK_NEW_IDS  # noqa: E402
 
 BEGIN = '\t<!-- BEGIN chaos spells (tools/register_spells.py) -->\n'
 END = '\t<!-- END chaos spells -->\n'
@@ -63,6 +68,12 @@ def other_conjure_scripts(data):
             if m:
                 return set(re.findall(r'script\s*=\s*"([^"]+)"', m.group(1)))
     return set()
+
+
+def stock_id(o):
+    """the spellid a spell outside the block holds once patch_spell_ids.py ran (its NEW_IDS id by script, else its own)"""
+    script = o.get('script', '').replace('\\', '/')
+    return str(STOCK_NEW_IDS[script]) if script in STOCK_NEW_IDS else o['spellid']
 
 
 def wide_ids_on(data):
@@ -125,7 +136,7 @@ def main():
     others = [attrs(b) for b in INSTANT.findall(re.sub(r'<!--.*?-->', '', text, flags=re.S))]
     ammo = ammo_conjure_scripts(data)
     conj = other_conjure_scripts(data)
-    used_id = {o['spellid'] for o in others
+    used_id = {stock_id(o) for o in others
                if 'spellid' in o and os.path.basename(o.get('script', '')) not in ammo
                and o.get('script', '').replace('\\', '/') not in conj}
     used_words = {o['words'].lower() for o in others if 'words' in o}
