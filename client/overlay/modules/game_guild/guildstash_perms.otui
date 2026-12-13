@@ -239,16 +239,16 @@ ChaosKitMainWindow
   ChaosKitLabel
     id: newDaysText
     anchors.left: parent.left
-    anchors.verticalCenter: newDays.verticalCenter
+    anchors.bottom: saveButton.top
+    margin-bottom: 12
     !text: tr('New members cannot withdraw for')
     text-auto-resize: true
 
   ChaosKitTextEdit
     id: newDays
     anchors.left: newDaysText.right
-    anchors.bottom: saveButton.top
+    anchors.verticalCenter: newDaysText.verticalCenter
     margin-left: 8
-    margin-bottom: 8
     width: 48
     max-length: 2
 
