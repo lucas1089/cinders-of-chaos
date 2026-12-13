@@ -747,6 +747,60 @@ nb = NpcBot(walk3, {}, (11, 5, 7), npcs)
 r, st = asyncio.run(target_once(WR.Router.from_grid(walk3), nb, dict(ys, others=[])))
 ok(r['result'] == 'fail', 'the fault reproduced: without the other NPC known the bot greets from beside Mordecai and Ysolde is silent')
 ok('at [11, 5, 7]' in r['reason'], 'the silent NPC row names where the bot stood (%s)' % r['reason'])
+# O1007: live run 49094677243. The plain hi went to the nearer NPC; the second greeting names the target
+class NamedBot(NpcBot):
+    """chaos_npc_focus.lua of O1007: a greeting that names an NPC within the talk radius reaches it, nearest or not"""
+
+    async def npc_hi(self, name, wait, greet='hi'):
+        self.clock += wait
+        self.greets = getattr(self, 'greets', []) + [greet]
+        if greet.lower() == ('hi ' + name).lower():
+            return name in self.npcs and cheb_t(self.npcs[name], self.pos) <= 3
+        return focus_answers(self.npcs, name, self.pos)
+
+
+def cheb_t(a, b):
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1]))
+
+
+nb = NamedBot(walk3, {}, (11, 5, 7), npcs)
+r, st = asyncio.run(target_once(WR.Router.from_grid(walk3), nb, dict(ys, others=[])))
+eq(r['result'], 'ok', 'the fault of before fixed: Ysolde answers the greeting that names her (%s)' % r['reason'])
+eq(nb.greets, ['hi', 'hi Ysolde'], 'a plain hi first, then the named one')
+eq(st.get('npc_named'), 1, 'counted as an NPC greeted by name')
+
+# O1007: a tile the map file holds free is taken in game (a creature, an NPC): the bot did not move, the next plan walks round it
+eq(W.taken_next([(1, 1, 7), (2, 1, 7), (3, 1, 7)], (2, 1, 7), (3, 1, 7)), (3, 1, 7), 'taken_next: the tile after the bot')
+eq(W.taken_next([(1, 1, 7), (2, 1, 7)], (5, 5, 7), (2, 1, 7)), None, 'taken_next: a bot off the route names no tile')
+eq(W.taken_next([(1, 1, 7), (2, 1, 7)], (2, 1, 7), (2, 1, 7)), None, 'taken_next: at the waypoint no tile')
+
+
+class TakenBot(RBot):
+    """the engine plans through a taken tile and the step onto it fails (the pocket south of Mordecai of the live run)"""
+
+    def __init__(self, walk, at, taken):
+        RBot.__init__(self, walk, {}, at)
+        self.taken = taken
+
+    async def walk(self, steps):
+        done = 0
+        for i, (dx, dy) in enumerate(steps):
+            self.clock += 0.4
+            nxt = (self.pos[0] + dx, self.pos[1] + dy, self.pos[2])
+            if not self.free(nxt) or nxt == self.taken:
+                return done, i
+            self.pos = nxt
+            done += 1
+        return done, None
+
+
+walk4 = {(x, y, 7) for x in range(13) for y in range(7) if x != 6 or y in (0, 3)}
+goal4 = dict(W.target('act:t:zone:east', 'zone', 'act:t', (10, 3, 7), 'East'))
+tb = TakenBot(walk4, (5, 3, 7), (6, 3, 7))
+how, st = asyncio.run(walk_once(WR.Router.from_grid(walk4), tb, goal4))
+eq(how, 'foot', 'the taken gap walked round by the other gap (%s, at %s)' % (how, tb.pos))
+eq(st['routes'].get('avoided'), 1, 'one tile found taken and avoided')
+
 s, _ = run(world, broken=('guide',))
 ok('an NPC did not answer hi' not in s['explore']['findings'], 'the NPC of a system that ships off is no finding (12 of the live run)')
 
