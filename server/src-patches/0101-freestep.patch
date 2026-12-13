@@ -1,0 +1,489 @@
+# Freestep (O1004, owner 2026-12-13, server/README.md "Freestep (O1004)"). Two player rules, each behind a config.lua key:
+#   * chaosFreestep (default true): outside PvP a player walks through other players and through the summons of its
+#     party (its own summons already pass: patch 0055). Player::canWalkthrough (the server's step, Tile::queryAdd) and
+#     Player::canWalkthroughEx (the creature packets' unpassable byte, so the client predicts the step through: no client
+#     patch for the rule) ask chaosFreestepPass, the rules are src/chaosfreestep.h (pure; server/tools/chaosfreestep_test.cpp).
+#     Blocked: a player a script marked solid (player:setFreestep flag 1: in a PvP place, data/scripts/chaos/freestep.lua
+#     with the place list in freestep_config.lua), both players with the PvP switch on (flag 2, O986) unless one guild,
+#     either on a PvP-zone tile, one attacked the other (Player::hasAttacked: the skull fight), the engine's guild war
+#     (Player::isInWar), a guild war of ours (the rival guild ids of setFreestep), and a tile where the two would stand
+#     stacked against the engine's rules: no ground, a ground without walk stack, a depot tile, a house tile with a door.
+#     The stock bump rule (two tries in 2 s, protection zones and low levels) is used only with chaosFreestep = false.
+#     The byte is sent again when the flags change (setFreestep), when a player changes zone (onChangeZone, both ways)
+#     and when it steps onto or off a tile the others may not share (onCreatureMove).
+#   * playerDiagonalSameStep (default true): a player's diagonal step takes the time of a straight one (patch 0018:
+#     7/5 of it, kept with false). Monsters and NPCs keep theirs. The client predicts the step time (client base patch
+#     0029 waits 7/5): it must wait the straight time too.
+# Lua: player:setFreestep(flags, {guild ids}), player:getFreestep(), configKeys.CHAOS_FREESTEP,
+# configKeys.PLAYER_DIAGONAL_SAME_STEP. Applies after 0001-0100: patch -p1 < 0101-freestep.patch, then rebuild.
+--- a/src/configmanager.cpp
++++ b/src/configmanager.cpp
+@@ -283,6 +283,12 @@
+ 	// capability bit 6) gets feature 152 and reads the spell id of the 0xA4 cooldown packet as a u16, so spell ids
+ 	// above 255 work. false (default): the one-byte id of the 10.98 packet; a spell id above 255 sends no cooldown icon
+ 	boolean[WIDE_SPELL_IDS] = getGlobalBoolean(L, "chaosWideSpellIds", false);
++	// Chaos (patch 0101, O1004 freestep, server/README.md "Freestep (O1004)"): chaosFreestep: a player walks through other
++	// players and its party's summons outside PvP (chaosfreestep.h; the PvP places come from data/scripts/chaos/freestep.lua),
++	// false: the stock protection zone rule. playerDiagonalSameStep: a player's diagonal step takes the time of a straight one
++	// (false: 7/5 of it, patch 0018); monsters and NPCs keep theirs
++	boolean[CHAOS_FREESTEP] = getGlobalBoolean(L, "chaosFreestep", true);
++	boolean[PLAYER_DIAGONAL_SAME_STEP] = getGlobalBoolean(L, "playerDiagonalSameStep", true);
+ 	integer[MAX_MESSAGEBUFFER] = getGlobalNumber(L, "maxMessageBuffer", 4);
+ 	integer[KICK_AFTER_MINUTES] = getGlobalNumber(L, "kickIdlePlayerAfterMinutes", 15);
+ 	integer[PROTECTION_LEVEL] = getGlobalNumber(L, "protectionLevel", 1);
+--- a/src/configmanager.h
++++ b/src/configmanager.h
+@@ -40,6 +40,8 @@
+ 			CLASSIC_ATTACK_SPEED,
+ 			COOLDOWN_CHANNELS, // Chaos (patch 0042): cooldown channels
+ 			WIDE_SPELL_IDS, // Chaos (patch 0079): 16-bit spell ids on the wire
++			CHAOS_FREESTEP, // Chaos (patch 0101): walk through players outside PvP
++			PLAYER_DIAGONAL_SAME_STEP, // Chaos (patch 0101): a player's diagonal step costs a straight one
+ 			SCRIPTS_CONSOLE_LOGS,
+ 			SERVER_SAVE_NOTIFY_MESSAGE,
+ 			SERVER_SAVE_CLEAN_MAP,
+--- a/src/creature.cpp
++++ b/src/creature.cpp
+@@ -9,6 +9,7 @@
+ #include "configmanager.h"
+ #include "scheduler.h"
+ #include "chaosstrip.h"
++#include "chaosfreestep.h"
+ 
+ double Creature::speedA = 857.36;
+ double Creature::speedB = 261.29;
+@@ -1411,7 +1412,9 @@
+ 	int64_t stepDuration = getStepDuration();
+ 	if ((dir & DIRECTION_DIAGONAL_MASK) != 0) {
+ 		if (getPlayer()) {
+-			stepDuration = stepDuration * PLAYER_DIAGONAL_STEP_NUM / PLAYER_DIAGONAL_STEP_DEN; // Chaos (patch 0018)
++			// Chaos (patch 0018; patch 0101: the straight step while playerDiagonalSameStep, the default)
++			stepDuration = ChaosFreestep::playerDiagonalStep(stepDuration, g_config.getBoolean(ConfigManager::PLAYER_DIAGONAL_SAME_STEP),
++				PLAYER_DIAGONAL_STEP_NUM, PLAYER_DIAGONAL_STEP_DEN);
+ 		} else {
+ 			stepDuration *= 1.5;
+ 		}
+@@ -1425,7 +1428,8 @@
+ 	// the same); everything else as stock (floor change x2; a monster's diagonal x1, the stock 1.5 truncated)
+ 	int64_t stepDuration = getStepDuration();
+ 	if (lastStepDiagonal && getPlayer()) {
+-		return stepDuration * PLAYER_DIAGONAL_STEP_NUM / PLAYER_DIAGONAL_STEP_DEN;
++		return ChaosFreestep::playerDiagonalStep(stepDuration, g_config.getBoolean(ConfigManager::PLAYER_DIAGONAL_SAME_STEP),
++			PLAYER_DIAGONAL_STEP_NUM, PLAYER_DIAGONAL_STEP_DEN); // Chaos (patch 0101)
+ 	}
+ 	return stepDuration * lastStepCost;
+ }
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -2137,6 +2137,8 @@
+ 	registerEnumIn("configKeys", ConfigManager::EX_ACTIONS_DELAY_INTERVAL)
+ 	registerEnumIn("configKeys", ConfigManager::COOLDOWN_CHANNELS) // Chaos (src-patch 0042)
+ 	registerEnumIn("configKeys", ConfigManager::WIDE_SPELL_IDS) // Chaos (src-patch 0079)
++	registerEnumIn("configKeys", ConfigManager::CHAOS_FREESTEP) // Chaos (src-patch 0101)
++	registerEnumIn("configKeys", ConfigManager::PLAYER_DIAGONAL_SAME_STEP)
+ 	registerEnumIn("configKeys", ConfigManager::MOVE_ITEM_DELAY)
+ 	registerEnumIn("configKeys", ConfigManager::RUNE_CHANNEL_DELAY)
+ 	registerEnumIn("configKeys", ConfigManager::POTION_CHANNEL_DELAY)
+@@ -2725,6 +2727,8 @@
+ 	registerMethod("Player", "setFistAttack", LuaScriptInterface::luaPlayerSetFistAttack); // Chaos (src-patch 0091)
+ 	registerMethod("Player", "getFistAttack", LuaScriptInterface::luaPlayerGetFistAttack); // Chaos (src-patch 0091)
+ 	registerMethod("Player", "getBotSignals", LuaScriptInterface::luaPlayerGetBotSignals); // Chaos (src-patch 0093)
++	registerMethod("Player", "setFreestep", LuaScriptInterface::luaPlayerSetFreestep); // Chaos (src-patch 0101)
++	registerMethod("Player", "getFreestep", LuaScriptInterface::luaPlayerGetFreestep); // Chaos (src-patch 0101)
+ 
+ 	registerMethod("Player", "getStoreInbox", LuaScriptInterface::luaPlayerGetStoreInbox);
+ 
+@@ -11548,6 +11552,48 @@
+ 	return 1;
+ }
+ 
++int LuaScriptInterface::luaPlayerSetFreestep(lua_State* L)
++{
++	// player:setFreestep(flags, rivalGuilds) (Chaos, src-patch 0101, O1004): flags 1 = solid (in a PvP place: blocks and is
++	// blocked), 2 = PvP switch on (solid toward another player with it on); rivalGuilds = a list of guild ids this player
++	// does not pass or let pass (a guild war of ours), at most 32. Spectators get the new walk-through byte when it changed.
++	// Returns true, nil for a player that is gone.
++	Player* player = getUserdata<Player>(L, 1);
++	if (!player) {
++		lua_pushnil(L);
++		return 1;
++	}
++
++	std::vector<uint32_t> rivals;
++	if (lua_istable(L, 3)) {
++		lua_pushnil(L);
++		while (lua_next(L, 3) != 0) {
++			if (lua_isnumber(L, -1) && rivals.size() < ChaosFreestep::MAX_RIVALS) {
++				const lua_Number id = lua_tonumber(L, -1);
++				if (id > 0 && id < 4294967296.0) {
++					rivals.push_back(static_cast<uint32_t>(id));
++				}
++			}
++			lua_pop(L, 1);
++		}
++	}
++	player->setChaosFreestep(ChaosFreestep::cleanFlags(getNumber<int64_t>(L, 2, 0)), std::move(rivals));
++	pushBoolean(L, true);
++	return 1;
++}
++
++int LuaScriptInterface::luaPlayerGetFreestep(lua_State* L)
++{
++	// player:getFreestep() (Chaos, src-patch 0101): the flags set with setFreestep (0 when none), nil for a player that is gone
++	Player* player = getUserdata<Player>(L, 1);
++	if (player) {
++		lua_pushnumber(L, player->getChaosFreestepFlags());
++	} else {
++		lua_pushnil(L);
++	}
++	return 1;
++}
++
+ int LuaScriptInterface::luaPlayerSetFistAttack(lua_State* L)
+ {
+ 	// player:setFistAttack(attack, multiplier) (Chaos, src-patch 0091): the bare-fist hit of this player is rolled with this attack value
+--- a/src/luascript.h
++++ b/src/luascript.h
+@@ -1088,6 +1088,8 @@
+ 		static int luaPlayerSetFistAttack(lua_State* L); // Chaos (src-patch 0091)
+ 		static int luaPlayerGetFistAttack(lua_State* L); // Chaos (src-patch 0091)
+ 		static int luaPlayerGetBotSignals(lua_State* L); // Chaos (src-patch 0093)
++		static int luaPlayerSetFreestep(lua_State* L); // Chaos (src-patch 0101)
++		static int luaPlayerGetFreestep(lua_State* L); // Chaos (src-patch 0101)
+ 
+ 		static int luaPlayerGetStoreInbox(lua_State* L);
+ 		static int luaPlayerSetCharacterStat(lua_State* L);
+--- a/src/player.cpp
++++ b/src/player.cpp
+@@ -17,8 +17,9 @@
+ #include "scheduler.h"
+ #include "weapons.h"
+ #include "chaosdisplay.h"
+ #include "chaosrunebag.h"
++#include "housetile.h"
+ 
+ #include <fmt/format.h>
+ 
+ extern ConfigManager g_config;
+@@ -852,8 +853,14 @@
+ 	if (creature->getMaster() == this) {
+ 		return true;
+ 	}
+ 
++	// Chaos (src-patch 0101, O1004 freestep): outside PvP a player walks through other players and its party's summons
++	const int8_t freestep = chaosFreestepPass(creature);
++	if (freestep >= 0) {
++		return freestep == 1;
++	}
++
+ 	const Player* player = creature->getPlayer();
+ 	if (!player || !g_config.getBoolean(ConfigManager::ALLOW_WALKTHROUGH)) {
+ 		return false;
+ 	}
+@@ -888,8 +895,14 @@
+ 	if (group->access || creature->isPassable() || creature->getMaster() == this) {
+ 		return true;
+ 	}
+ 
++	// Chaos (src-patch 0101): the same freestep rule, so the client predicts the step through (the unpassable byte)
++	const int8_t freestep = chaosFreestepPass(creature);
++	if (freestep >= 0) {
++		return freestep == 1;
++	}
++
+ 	const Player* player = creature->getPlayer();
+ 	if (!player || !g_config.getBoolean(ConfigManager::ALLOW_WALKTHROUGH)) {
+ 		return false;
+ 	}
+@@ -897,8 +910,107 @@
+ 	const Tile* playerTile = player->getTile();
+ 	return playerTile && (playerTile->hasFlag(TILESTATE_PROTECTIONZONE) || player->getLevel() <= static_cast<uint32_t>(g_config.getNumber(ConfigManager::PROTECTION_LEVEL)));
+ }
+ 
++// Chaos (src-patch 0101, O1004 freestep): the facts of the tile a creature stands on, for chaosfreestep.h
++static ChaosFreestep::TileFacts chaosFreestepTile(const Tile* tile)
++{
++	ChaosFreestep::TileFacts facts;
++	if (!tile) {
++		return facts;
++	}
++	const Item* ground = tile->getGround();
++	facts.hasGround = ground != nullptr;
++	facts.walkStack = ground && ground->hasWalkStack();
++	facts.depot = tile->hasFlag(TILESTATE_DEPOT);
++	facts.pvpZone = tile->hasFlag(TILESTATE_PVPZONE);
++	if (dynamic_cast<const HouseTile*>(tile)) {
++		if (const TileItemVector* items = tile->getItemList()) {
++			for (const Item* item : *items) {
++				if (item->getDoor()) {
++					facts.houseDoor = true;
++					break;
++				}
++			}
++		}
++	}
++	return facts;
++}
++
++static ChaosFreestep::Side chaosFreestepSide(const Player* player, const std::vector<uint32_t>* rivals, uint8_t flags)
++{
++	ChaosFreestep::Side side;
++	side.flags = flags;
++	const Guild* guild = player->getGuild();
++	side.guildId = guild ? guild->getId() : 0;
++	side.rivals = rivals;
++	const Tile* tile = player->getTile();
++	side.pvpZoneTile = tile && tile->hasFlag(TILESTATE_PVPZONE);
++	return side;
++}
++
++int8_t Player::chaosFreestepPass(const Creature* creature) const
++{
++	if (!g_config.getBoolean(ConfigManager::CHAOS_FREESTEP) || !creature || creature == this) {
++		return -1;
++	}
++
++	const ChaosFreestep::Side mover = chaosFreestepSide(this, &chaosFreestepRivals, chaosFreestepFlags);
++	if (const Player* other = creature->getPlayer()) {
++		ChaosFreestep::PairFacts pair;
++		pair.fighting = hasAttacked(other) || other->hasAttacked(this);
++		pair.engineWar = isInWar(other);
++		const Guild* a = getGuild();
++		const Guild* b = other->getGuild();
++		pair.sameGuild = a && b && a->getId() == b->getId();
++		const ChaosFreestep::Side side = chaosFreestepSide(other, &other->chaosFreestepRivals, other->chaosFreestepFlags);
++		return ChaosFreestep::playerPasses(mover, side, pair, chaosFreestepTile(other->getTile())) ? 1 : 0;
++	}
++
++	// a summon of a player of this player's party (its own summons always pass: src-patch 0055)
++	const Creature* master = creature->getMaster();
++	const Player* owner = master ? master->getPlayer() : nullptr;
++	if (owner && owner != this) {
++		const bool sameParty = party && owner->getParty() == party;
++		const Tile* tile = creature->getTile();
++		const ChaosFreestep::Side side = chaosFreestepSide(owner, &owner->chaosFreestepRivals, owner->chaosFreestepFlags);
++		if (ChaosFreestep::partySummonPasses(mover, side, sameParty, tile && tile->hasFlag(TILESTATE_PVPZONE), chaosFreestepTile(tile))) {
++			return 1;
++		}
++	}
++	return -1;
++}
++
++void Player::setChaosFreestep(uint8_t flags, std::vector<uint32_t> rivals)
++{
++	flags = ChaosFreestep::cleanFlags(flags);
++	std::sort(rivals.begin(), rivals.end());
++	rivals.erase(std::unique(rivals.begin(), rivals.end()), rivals.end());
++	if (flags == chaosFreestepFlags && rivals == chaosFreestepRivals) {
++		return;
++	}
++	chaosFreestepFlags = flags;
++	chaosFreestepRivals = std::move(rivals);
++	if (!isRemoved() && getTile()) {
++		g_game.updateCreatureWalkthrough(this);
++		sendChaosWalkthroughView();
++	}
++}
++
++void Player::sendChaosWalkthroughView()
++{
++	if (!client || isRemoved()) {
++		return;
++	}
++	SpectatorVec spectators;
++	g_game.map.getSpectators(spectators, getPosition(), true, false);
++	for (Creature* spectator : spectators) {
++		if (spectator != this) {
++			sendCreatureWalkthrough(spectator, canWalkthroughEx(spectator));
++		}
++	}
++}
++
+ void Player::onReceiveMail() const
+ {
+ 	if (isNearDepotBox()) {
+ 		sendTextMessage(MESSAGE_EVENT_ADVANCE, "New mail has arrived.");
+@@ -1368,8 +1480,11 @@
+ 		}
+ 	}
+ 
+ 	g_game.updateCreatureWalkthrough(this);
++	if (g_config.getBoolean(ConfigManager::CHAOS_FREESTEP)) {
++		sendChaosWalkthroughView(); // Chaos (src-patch 0101): a PvP-zone tile changes this player's view of the others too
++	}
+ 	sendIcons();
+ }
+ 
+ void Player::onAttackedCreatureChangeZone(ZoneType_t zone)
+@@ -1576,8 +1691,15 @@
+ 	if (creature != this) {
+ 		return;
+ 	}
+ 
++	// Chaos (src-patch 0101): onto or off a tile the others may not step on with this player (depot, house door, ground
++	// without walk stack): their walk-through byte of this player changes
++	if (g_config.getBoolean(ConfigManager::CHAOS_FREESTEP) && !teleport &&
++	    ChaosFreestep::tileAllows(chaosFreestepTile(oldTile)) != ChaosFreestep::tileAllows(chaosFreestepTile(newTile))) {
++		g_game.updateCreatureWalkthrough(this);
++	}
++
+ 	if (tradeState != TRADE_TRANSFER) {
+ 		//check if we should close trade
+ 		if (tradeItem && !Position::areInRange<1, 1, 0>(tradeItem->getPosition(), getPosition())) {
+ 			g_game.internalCloseTrade(this);
+--- a/src/player.h
++++ b/src/player.h
+@@ -13,6 +13,7 @@
+ #include "chaostesterscounted.h"
+ #include "chaosfist.h"
+ #include "chaosbotsignals.h"
++#include "chaosfreestep.h"
+ #include "vocation.h"
+ #include "protocolgame.h"
+ #include "party.h"
+@@ -567,6 +568,12 @@
+ 
+ 		bool canWalkthrough(const Creature* creature) const;
+ 		bool canWalkthroughEx(const Creature* creature) const;
++		// Chaos (src-patch 0101, O1004 freestep): the walk-through state a script set (player:setFreestep) and the rule
++		void setChaosFreestep(uint8_t flags, std::vector<uint32_t> rivals);
++		uint8_t getChaosFreestepFlags() const {
++			return chaosFreestepFlags;
++		}
++		void sendChaosWalkthroughView(); // the walk-through byte of every creature in view, as this player sees it now
+ 
+ 		RaceType_t getRace() const override {
+ 			return RACE_BLOOD;
+@@ -753,6 +760,7 @@
+ 		}
+ 
+ 		void addInFightTicks(bool pzlock = false);
++		int8_t chaosFreestepPass(const Creature* creature) const; // Chaos (src-patch 0101): 1 pass, 0 blocked, -1 not decided
+ 
+ 		uint64_t getGainedExperience(Creature* attacker) const override;
+ 
+@@ -1412,6 +1420,8 @@
+ 		float chaosFistAttack = 0.0f; // Chaos (src-patch 0091)
+ 		float chaosFistMultiplier = 1.0f; // Chaos (src-patch 0091)
+ 		ChaosBotSignals::Signals chaosBotSignals; // Chaos (src-patch 0093)
++		std::vector<uint32_t> chaosFreestepRivals; // Chaos (src-patch 0101): guild ids of a war of ours
++		uint8_t chaosFreestepFlags = 0; // Chaos (src-patch 0101): ChaosFreestep::FLAG_*
+ 		int64_t kiteChaseResumeTime = 0; // Chaos (kite walk): chase pathing waits until then after a kite walk
+ 		int64_t skullTicks = 0;
+ 		int64_t lastWalkthroughAttempt = 0;
+new file mode 100644
+--- /dev/null
++++ b/src/chaosfreestep.h
+@@ -0,0 +1,112 @@
++// Chaos (src-patch 0101, O1004 "freestep"): a player walks through other players and through the summons of its party
++// outside PvP, and a player's diagonal step costs what a straight one does. Pure rules, no engine type: the engine
++// (Player::canWalkthrough / canWalkthroughEx, Creature::getStepDuration) gathers the facts and asks these functions.
++// Tests: server/tools/chaosfreestep_test.cpp (cut from the patch by ci.yml). Lua side: data/scripts/chaos/freestep*.lua
++// sets the per-player state (player:setFreestep(flags, rivalGuilds)); server/README.md "Freestep (O1004)".
++#ifndef CHAOS_FREESTEP_H
++#define CHAOS_FREESTEP_H
++
++#include <algorithm>
++#include <cstdint>
++#include <vector>
++
++namespace ChaosFreestep {
++
++// the per-player flags a script sets (player:setFreestep)
++constexpr uint8_t FLAG_SOLID = 1;    // in a PvP place (arena, battleground, siege, Marches, Frontier ...): blocks and is blocked
++constexpr uint8_t FLAG_PVP_OPEN = 2; // the PvP switch is on (O986): solid toward another player whose switch is on
++constexpr uint8_t FLAG_MASK = FLAG_SOLID | FLAG_PVP_OPEN;
++constexpr size_t MAX_RIVALS = 32;    // rival guild ids a script may hand in (a guild at war of ours)
++
++inline uint8_t cleanFlags(int64_t flags)
++{
++	return flags < 0 ? 0 : static_cast<uint8_t>(flags & FLAG_MASK);
++}
++
++// the tile the mover would end on, stacked with the creature that stands there
++struct TileFacts {
++	bool hasGround = false;
++	bool walkStack = false; // the ground's walk stack flag (items.otb): the stock rule of the engine
++	bool depot = false;     // a depot tile: one character at a time
++	bool houseDoor = false; // a house tile with a door: the house door rules keep it single
++	bool pvpZone = false;   // a PvP-zone tile (the map's own PvP)
++};
++
++inline bool tileAllows(const TileFacts& t)
++{
++	return t.hasGround && t.walkStack && !t.depot && !t.houseDoor && !t.pvpZone;
++}
++
++// one player of the pair
++struct Side {
++	uint8_t flags = 0;
++	uint32_t guildId = 0;
++	const std::vector<uint32_t>* rivals = nullptr; // guild ids this player must not pass (a guild war of ours)
++	bool pvpZoneTile = false;                       // standing on a PvP-zone tile
++};
++
++inline bool rivalOf(const Side& a, uint32_t guildId)
++{
++	if (guildId == 0 || !a.rivals) {
++		return false;
++	}
++	return std::find(a.rivals->begin(), a.rivals->end(), guildId) != a.rivals->end();
++}
++
++// facts that bind the two players to each other
++struct PairFacts {
++	bool fighting = false;  // one has attacked the other (Player::hasAttacked, the skull system)
++	bool engineWar = false; // the engine's guild war (Player::isInWar)
++	bool sameGuild = false;
++};
++
++// true: the mover walks onto the other player's tile
++inline bool playerPasses(const Side& mover, const Side& other, const PairFacts& pair, const TileFacts& tile)
++{
++	if (!tileAllows(tile)) {
++		return false;
++	}
++	if ((mover.flags & FLAG_SOLID) || (other.flags & FLAG_SOLID)) {
++		return false;
++	}
++	if (mover.pvpZoneTile || other.pvpZoneTile) {
++		return false;
++	}
++	if ((mover.flags & FLAG_PVP_OPEN) && (other.flags & FLAG_PVP_OPEN) && !pair.sameGuild) {
++		return false;
++	}
++	if (pair.fighting || pair.engineWar) {
++		return false;
++	}
++	if (!pair.sameGuild && (rivalOf(mover, other.guildId) || rivalOf(other, mover.guildId))) {
++		return false;
++	}
++	return true;
++}
++
++// true: the mover walks onto the tile of a summon whose master is a player of the mover's party (its own summons
++// always pass: src-patch 0055). master = the summon's master; the master's flags count as the summon's.
++inline bool partySummonPasses(const Side& mover, const Side& master, bool sameParty, bool summonOnPvpZone, const TileFacts& tile)
++{
++	if (!sameParty || !tileAllows(tile)) {
++		return false;
++	}
++	if ((mover.flags & FLAG_SOLID) || (master.flags & FLAG_SOLID)) {
++		return false;
++	}
++	return !mover.pvpZoneTile && !summonOnPvpZone;
++}
++
++// a player's diagonal step: the straight step when sameStep (config playerDiagonalSameStep, default true), else
++// num / den of it (src-patch 0018: 7 / 5)
++inline int64_t playerDiagonalStep(int64_t straight, bool sameStep, int64_t num, int64_t den)
++{
++	if (sameStep || den <= 0) {
++		return straight;
++	}
++	return straight * num / den;
++}
++
++} // namespace ChaosFreestep
++
++#endif

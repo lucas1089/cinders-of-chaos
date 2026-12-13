@@ -9,7 +9,8 @@
 --                NPCs are not clamped.
 --   step time    the 10.98 formula: step speed = floor(A * ln(speed / 2 + B) + C + 0.5), at least 1;
 --                ms = floor(1000 * ground speed / step speed), rounded up to 10 ms for players (50 ms for monsters / NPCs);
---                a player's diagonal step takes 7/5 of a straight one (monsters / NPCs: the straight one)
+--                a player's diagonal step takes the time of a straight one (patch 0101, config playerDiagonalSameStep,
+--                default true; false: 7/5 of it, patch 0018); monsters / NPCs: the straight one
 --
 -- The config keys are read through configManager when the engine has them (patch 0018); the defaults below are the
 -- patch's own defaults and apply otherwise.
@@ -29,7 +30,20 @@ M.defaults = {
 M.engineMin, M.engineMax = 10, 12000          -- PLAYER_MIN_SPEED / PLAYER_MAX_SPEED of the engine (staff keep these)
 M.formula = {a = 857.36, b = 261.29, c = -4795.01}
 M.playerStepRounding, M.otherStepRounding = 10, 50
-M.diagonalNum, M.diagonalDen = 7, 5
+M.diagonalNum, M.diagonalDen = 7, 5          -- patch 0018, used only while playerDiagonalSameStep is false
+M.diagonalSame = true                        -- patch 0101 (O1004): configKeys.PLAYER_DIAGONAL_SAME_STEP, default true
+
+-- the engine's playerDiagonalSameStep (patch 0101) when it has the key, else the default
+function M.diagonalSameStep()
+	local key = configKeys and configKeys.PLAYER_DIAGONAL_SAME_STEP
+	if key and configManager and configManager.getBoolean then
+		local ok, v = pcall(configManager.getBoolean, key)
+		if ok and type(v) == "boolean" then
+			return v
+		end
+	end
+	return M.diagonalSame
+end
 M.normalGround = 150                         -- the engine's ground speed when a ground has none
 
 local KEYS = {
@@ -122,7 +136,8 @@ function M.stepSpeed(speed)
 end
 
 -- ms of one step: speed = the walk speed (already clamped), ground = the ground's speed (nil: 150), opts.diagonal,
--- opts.monster (the stock rules: 50 ms rounding, diagonal as straight; a monster's x2 near its target is not included)
+-- opts.monster (the stock rules: 50 ms rounding, diagonal as straight; a monster's x2 near its target is not included),
+-- opts.diagonalSame (true / false; nil: M.diagonalSameStep())
 function M.stepDuration(speed, ground, opts)
 	opts = opts or {}
 	ground = (ground and ground > 0) and ground or M.normalGround
@@ -130,7 +145,13 @@ function M.stepDuration(speed, ground, opts)
 	local rounding = opts.monster and M.otherStepRounding or M.playerStepRounding
 	local ms = ceil(duration / rounding) * rounding
 	if opts.diagonal and not opts.monster then
-		ms = floor(ms * M.diagonalNum / M.diagonalDen)
+		local same = opts.diagonalSame
+		if same == nil then
+			same = M.diagonalSameStep()
+		end
+		if not same then
+			ms = floor(ms * M.diagonalNum / M.diagonalDen)
+		end
 	end
 	return ms
 end

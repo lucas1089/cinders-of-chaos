@@ -2870,6 +2870,21 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/creatures_by_id_patch_test.py
 
+      - name: Freestep and the diagonal step (src-patch 0101, O1004)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/freestep_patch_test.py
+
+      - name: Freestep rules (C++; header from server src-patch 0101, O1004)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/src/chaosfreestep.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            server/src-patches/0101-freestep.patch > "$d/chaosfreestep.h"
+          g++ -std=c++17 -Wall -Wextra -Werror -I "$d" server/tools/chaosfreestep_test.cpp -o "$d/chaosfreestep_test"
+          "$d/chaosfreestep_test"
+          g++ -std=c++17 -fsanitize=address,undefined -I "$d" server/tools/chaosfreestep_test.cpp -o "$d/chaosfreestep_asan"
+          "$d/chaosfreestep_asan"
+
       - name: Sprite pair key patches (src-patch 0098 and base patch 0223, O827)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/pair_key_patch_test.py

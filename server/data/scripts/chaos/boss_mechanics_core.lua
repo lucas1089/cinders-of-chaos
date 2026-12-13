@@ -391,7 +391,8 @@ end
 
 -- ===================================================================== fairness
 -- the step costs (ms) of the reference player: straight and diagonal on normal ground. fair = {refLevel, vocationBase}
--- -> ChaosSpeed (data/lib/chaos_speed.lua, patch 0018) when loaded, else its default formula inline
+-- -> ChaosSpeed (data/lib/chaos_speed.lua, patch 0018; a diagonal costs a straight step by patch 0101, O1004) when
+-- loaded, else its default formula inline
 function G.stepCosts(fair)
 	fair = fair or {}
 	local S = ChaosSpeed
@@ -409,7 +410,7 @@ function G.stepCosts(fair)
 	speed = math.max(120, math.min(2600, speed))
 	local step = floor(857.36 * math.log(floor(speed / 2) + 261.29) - 4795.01 + 0.5)
 	local ms = math.ceil(floor(1000 * 150 / step) / 10) * 10
-	return ms, floor(ms * 7 / 5)
+	return ms, ms -- patch 0101: playerDiagonalSameStep (default true)
 end
 
 -- the walking budget of a warning: warnMs - reactionMs (the time to see it and start), at least 0
