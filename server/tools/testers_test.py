@@ -600,6 +600,9 @@ eq(saids[-1], 'exori x', 'then the rotation')
 ks.keep_alive(600.0 + TC.SHIELD_EVERY + 15)
 eq(saids.count('tor ael'), 2, 'and again after SHIELD_EVERY')
 ks.mana, ks.mana_max = 10, 100
+ks.keep_alive(699.0)
+ok('!tester town' not in saids, 'O1009: at 10 % mana and full health with nothing hitting it: no flee')
+ks.on_text('You lose 312 mana due to an attack by a Dragon.')   # O1009: a hit taken, the shield holds it
 ks.keep_alive(700.0)
 eq(saids[-1], '!tester town', 'a shield bot leaves at 15 % mana (its health hides the fall)')
 eq(ks.shield_mana_pct(), 10, 'shield_mana_pct: the mana percent of a shield bot')
@@ -654,11 +657,82 @@ eq((TC.stay_flee_due(15, False, False, False, None, None), TC.stay_flee_due(15, 
 sh.stay = True
 sh.back_at = 10.0   # an earlier flee of the check: the check never clears it
 sh.mana = 20
+sh.hit_at = None
+sh.keep_alive(899.0)
+ok('!tester town' not in said_sh, 'O1009: held at 2 % mana with nothing hitting it (the temple): no flee (live ltww4: 245 flees, most from the temple)')
+sh.on_text('You lose 250 mana due to an attack by a Saltkin Raider.')
+sh.hit_at = 899.5   # the clock of the test, not the monotonic one
 sh.keep_alive(900.0)
 eq(said_sh[-1], '!tester town', 'a check holds the shield bot: it leaves at 2 % mana all the same (live run 8: 72 % to 2 % in 13 s, then dead)')
 eq(rsh.d['shield'][sh.name].get('flee'), 1, 'the flee on mana is counted')
+sh.hit_at = 904.5
 sh.keep_alive(905.0)
 eq(said_sh.count('!tester town'), 1, 'and not again within 30 s')
+
+# O1009 (live campaign world walks ltww3 / ltww4 of 2026-12-13): 291 of 444 flees at 97-100 % health "(mana)"; the Illusionist fled every
+# 30 s from the temple at 11-19 % mana with no potion left, the Deadeye drank 1364 mana potions. The mana rules go by the class role
+# (MANA_ROLE, MANA_RULES): flee on mana only in a fight, a caster only with the health falling or under its mark, the melee and hybrid
+# lines never; the potion mark lower out of a fight; no attack spell in the temple while the bot rests and nothing hits it
+import re as _re  # noqa: E402
+_cls_md = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'docs', 'CLASSES.md'), encoding='utf-8').read()
+_names = set()
+for _row in _cls_md.split('## Roles in a group')[0].splitlines():
+    if _row.startswith('| **'):
+        _names.update(_re.findall(r'\*\*([A-Z][A-Za-z ]+?)\*\*', _row))
+eq(sorted(_names), sorted(TC.MANA_ROLE), 'MANA_ROLE: every base and ascended class of docs/CLASSES.md, nothing else')
+eq(sorted(set(TC.MANA_ROLE.values()) | {'shield'}), sorted(TC.MANA_RULES), 'MANA_RULES: a rule for every role')
+eq([TC.MANA_ROLE[c] for c in ('Warrior', 'Juggernaut', 'Templar', 'Sentinel', 'Monk', 'Ninja', 'Illusionist', 'Lich')],
+   ['melee', 'melee', 'melee', 'melee', 'hybrid', 'hybrid', 'caster', 'caster'], 'MANA_ROLE: the shield and melee lines barely care')
+eq((TC.mana_role('Illusionist', True), TC.mana_role('Illusionist'), TC.mana_role('Juggernaut'), TC.mana_role('Nobody')),
+   ('shield', 'caster', 'melee', 'caster'), 'mana_role: the shield first, else the class, a careful default')
+h_fall = [(10.0, 90), (12.0, 70)]
+eq((TC.health_falling(h_fall, 13.0), TC.health_falling([(10.0, 90), (12.0, 89)], 13.0), TC.health_falling(h_fall, 30.0)),
+   (True, False, False), 'health_falling: 3 points within the window')
+eq((TC.in_fight(13.0, 10.0, []), TC.in_fight(30.0, 10.0, []), TC.in_fight(13.0, None, h_fall), TC.in_fight(13.0, None, [])),
+   (True, False, True, False), 'in_fight: a hit within FIGHT_WINDOW or the health falling')
+eq([TC.mana_flee_due('shield', 100, 10, 100, f, False) for f in (True, False)], ['mana', None],
+   'mana_flee_due: a shield bot at full health leaves on its mana in a fight only')
+eq([TC.mana_flee_due('caster', hp, 5, 100, True, fall) for hp, fall in ((100, False), (100, True), (55, False))], [None, 'mana', 'mana'],
+   'mana_flee_due: a caster leaves on its mana with the health falling or under 60 %')
+eq(TC.mana_flee_due('caster', 30, 5, 100, False, True), None, 'mana_flee_due: never outside a fight')
+eq((TC.mana_flee_due('caster', 30, 11, 100, True, True), TC.mana_flee_due('melee', 30, 0, 100, True, True),
+    TC.mana_flee_due('hybrid', 30, 0, 100, True, True), TC.mana_flee_due('shield', 30, None, None, True, True)),
+   (None, None, None, None), 'mana_flee_due: over the mark, a melee or hybrid class, the mana unknown')
+eq([TC.mana_potion_at(r, f) for r in ('shield', 'caster', 'melee') for f in (True, False)], [75, 50, 40, 30, 20, 0],
+   'mana_potion_at: lower out of a fight, a melee class never out of one')
+eq((TC.mana_potion_due(100, 60, 100, TC.mana_potion_at('shield', False)), TC.mana_potion_due(100, 49, 100, TC.mana_potion_at('shield', False)),
+    TC.mana_potion_due(100, 1, 100, TC.mana_potion_at('melee', False))), (False, True, False),
+   'mana_potion_due: a shield bot in the temple at 60 % regenerates (the Deadeye drank 14 in a row there)')
+eq((TC.rotation_quiet(True, False), TC.rotation_quiet(True, True), TC.rotation_quiet(False, False)), (True, False, False),
+   'rotation_quiet: no attack spell while resting with nothing hitting')
+eq((TC.shield_flee_due(True, 10, 100, False), TC.stay_flee_due(100, True, True, True, 10, 100, False)), (None, None),
+   'shield_flee_due / stay_flee_due: no mana flee outside a fight')
+# the temple loop of ltww4: a held shield bot at full health, 12 % mana, an earlier flee, no potion, nothing hitting it
+rt = T.Results(1)
+tb = T.TesterBot(10, dict(bot), A(), 1, rt, {'rotation': [hit], 'heal': heal, 'all': [hit, heal, shield]})
+tb.conn, tb.cid = C(), 0x1000000A
+said_t = []
+tb.say = lambda text, kind=1: said_t.append(text)
+tb.stay, tb.mana, tb.mana_max = True, 12, 100
+tb.ready['shield'] = 10 ** 9
+tb.back_at, tb.rest_since = 1000.0, 1000.0
+for t in range(0, 117, 3):
+    tb.keep_alive(1000.0 + t)
+eq(said_t, [], 'O1009: two minutes in the temple at 12 %% mana and full health: no flee and no attack spell (said %r)' % said_t[:4])
+tb.hit_at = 1121.0
+tb.read(b'\x8c' + struct.pack('<I', tb.cid) + b'\x5a')  # 90 %
+tb.keep_alive(1121.5)
+eq(said_t[-1:], ['!tester town'], 'O1009: the same bot hit at 12 % mana: it leaves (the shield has nothing left)')
+# a melee class: never on its mana, even in a fight
+rm = T.Results(1)
+mb = T.TesterBot(11, dict(bot, **{'class': 'Juggernaut'}), A(), 1, rm, {'rotation': [hit], 'heal': heal})
+mb.conn, mb.cid = C(), 0x1000000B
+said_m = []
+mb.say = lambda text, kind=1: said_m.append(text)
+mb.mana, mb.mana_max, mb.hit_at = 0, 100, 2000.0
+mb.read(b'\x8c' + struct.pack('<I', mb.cid) + b'\x5a')  # 90 %
+mb.keep_alive(2000.5)
+ok('!tester town' not in said_m, 'O1009: a Juggernaut at 0 %% mana in a fight keeps fighting (said %r)' % said_m)
 
 rp = T.Results(1)
 pb = T.TesterBot(2, dict(bot), A(), 1, rp, {'rotation': [], 'heal': None})

@@ -12367,6 +12367,24 @@ took 1100 to 2750 replica seconds: walking that far between targets is the fault
 The report has a line `walk (O1008)` with these counters. Under each FAIL line, `tries (O1008)` names where every try started,
 with the temple it stood in, and where its route walk gave out: the tile, the waypoint and why.
 
+### Mana flees by class role (O1009)
+
+The live campaign walks of 2026-12-13 (ltww3, ltww4: 3 h, 4 bots of level 600) fled 444 times, 291 at 97-100 % health "(mana)".
+The Illusionist fled 245 times: from 14:10:56 on every 30 s from the temple at 11-19 % mana, its last mana potion at 14:10:37.
+A check holds the bot (`stay`), so the rest's `back_at` did not stop the shield flee, and the mana never came back.
+The Deadeye drank 1364 mana potions, 14 in a row in the temple after one flee.
+
+The rule now lives in `tester_core.py` `MANA_ROLE` and `MANA_RULES`, held to docs/CLASSES.md by `testers_test.py`:
+
+- `shield`: a bot with Ward of the Mind. Flees at 15 % mana only in a fight. Potion under 75 % in a fight, 50 % out of one.
+- `caster`: Mystic, Ranger and Necromancer lines without the shield. Flees at 10 % mana in a fight with the health falling or at 60 % or less.
+- `hybrid`: Thief and Monk lines. Never flees on mana. Potion under 30 % / 15 %.
+- `melee`: Warrior and Templar lines. Never flees on mana. Potion under 20 % in a fight only.
+
+A fight is a damage line taken ("You lose N ... due to an attack by") or 3 health points lost within `TC.FIGHT_WINDOW` 6 s.
+While the bot rests after a flee or a death (up to `TC.BACK_WAIT_MAX`) and nothing hits it, the rotation casts no attack spell.
+The flee line names the mana percent. Tests: `testers_test.py` (the temple loop of ltww4 replayed, a Juggernaut at 0 % mana).
+
 ### Tester report fixes (O823)
 
 From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their
