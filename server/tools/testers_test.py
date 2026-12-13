@@ -474,6 +474,33 @@ k.keep_alive(115.8)
 eq('!tester hunt' in said, True, 'back to the hunt after the rest, once the health is back')
 eq(said.count('!tester town'), 1, 'one flee a minute')
 
+# O1007 (live run 49094677243): in a world walk the back rule sent `!tester hunt` 15-120 s after every flee (429 of them), a teleport to
+# the hunt spot behind the walk's back; the walk of the next target went on from there. The walk steps back by itself (go_back)
+eq((TC.back_move(False, True, False), TC.back_move(True, False, False), TC.back_move(False, False, True), TC.back_move(False, False, False)),
+   ('stay', 'walk', 'easier', 'hunt'), 'back_move: a world walk stays, a walking bot walks, else the helper\'s hunt')
+
+
+class AWW(A):
+    worldwalk = True
+
+
+rw = T.Results(1)
+kw = T.TesterBot(3, dict(bot), AWW(), 1, rw, {'rotation': [hit], 'heal': heal})
+kw.conn, kw.cid = C(), 0x10000003
+kw.helper['info'] = {'potions': {'health': 266}}
+saidw = []
+kw.say = lambda text, kind=1: saidw.append(text)
+kw.read(b'\x8c' + struct.pack('<I', kw.cid) + b'\x0f')  # 15 %
+kw.ready.update(heal=999.0, potion=999.0)
+kw.keep_alive(100.0)
+eq(saidw[-1], '!tester town', 'a world walk bot flees to the temple too')
+kw.read(b'\x8c' + struct.pack('<I', kw.cid) + b'\x5a')  # 90 %
+kw.keep_alive(100.0 + T.FLEE_REST + 1)
+kw.keep_alive(100.0 + TC.BACK_WAIT_MAX + 5)
+ok(not any(x.startswith('!tester hunt') for x in saidw), 'O1007: no `!tester hunt` after the rest in a world walk (the walk steps back)')
+eq(kw.back_at, None, 'the rest is over all the same')
+ok(kw.errand_rests(), 'O1007: an errand in a world walk ends without its `!tester hunt`')
+
 # O977 (fifth live run 2026-12-11): a check that holds a Wandering Path sets the flee to `paths camp`: the retreat to the path's arrival,
 # inside its area; the temple flee left the area for leaveSeconds and the server ended the path. No rest in the temple: a second retreat
 # 30 s later; judged by the helper's `camp` answer

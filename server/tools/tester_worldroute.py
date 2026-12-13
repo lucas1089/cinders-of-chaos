@@ -192,12 +192,14 @@ class Router:
             doors[(int(xs[i]), int(ys[i]), int(zs[i]))] = (int(db.cid[st[k]]), sp)
         return cls(walkable, _jumps(walkable, changes), doors)
 
-    def route(self, start, goal, near=1):
+    def route(self, start, goal, near=1, avoid=None):
         """A* from start (a walkable tile, or one beside the walkable tiles: the bot may stand on a floor change) to a walkable
         tile on goal's floor within max(near, 1) of goal (the goal itself when it is walkable and near is 0); -> the tiles in
-        order, or None"""
+        order, or None. O1007: `avoid`, tiles the walk found taken in game (a creature, an NPC, an item the map file does not
+        hold) are not walked"""
         start, goal = tuple(start), tuple(goal)
         reach = max(1, near)
+        avoid = set(avoid or ())
 
         def done(p):
             return p[2] == goal[2] and cheb(p, goal) <= reach
@@ -230,7 +232,7 @@ class Router:
                 break
             x, y, z = p
             nxt = [(x + dx, y + dy, z) for dx, dy in D8]
-            nxt = [q for q in nxt if self.walkable(q) or q in self.doors]
+            nxt = [q for q in nxt if (self.walkable(q) or q in self.doors) and q not in avoid]
             nxt += self.jumps.get(p, ())
             for q in nxt:
                 nd = d + 1
@@ -366,10 +368,16 @@ def engine_path(walkable, start, goal, max_target=1, search=0, min_target=0):
     return out
 
 
-def legs(path, walkable, doors=(), leg=LEG):
+def legs(path, walkable, doors=(), leg=LEG, avoid=()):
     """the waypoints of `path` (as waypoints()) with each leg on a floor one the engine's search finds from the waypoint
     before it, by the helper's search distance: the farthest tile of the path within `leg` that engine_path reaches (to within
-    one tile, as `path toward` asks), else a nearer one; a step of one tile always goes"""
+    one tile, as `path toward` asks), else a nearer one; a step of one tile always goes. O1007: `avoid`, tiles found taken in
+    game: the engine's search leaves creatures out, so a leg whose engine path crosses one is cut shorter"""
+    avoid = set(avoid or ())
+
+    def finds(a, b):
+        p = engine_path(walkable, a, b, 1, search_dist(a, b))
+        return p is not None and not (avoid and any(t in avoid for t in p))
     if not path:
         return []
     out = []
@@ -385,7 +393,7 @@ def legs(path, walkable, doors=(), leg=LEG):
         j = i + 1
         while j < n - 1 and j - i < leg and path[j + 1][2] == a[2] and path[j + 1] not in doors:
             j += 1
-        while j > i + 1 and engine_path(walkable, a, path[j], 1, search_dist(a, path[j])) is None:
+        while j > i + 1 and not finds(a, path[j]):
             j -= 1
         out.append(path[j])
         i = j

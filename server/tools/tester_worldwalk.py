@@ -386,18 +386,38 @@ def route_stats(state):
                                        'doors_open': 0})
 
 
-def route_legs(router, here, goal, near):
-    """the route and its waypoints: legs the engine's own search finds (tester_worldroute.legs, O991); (None, []) with no route"""
-    path = router.route(here, goal, near)
+def route_legs(router, here, goal, near, avoid=None):
+    """the route and its waypoints: legs the engine's own search finds (tester_worldroute.legs, O991); (None, []) with no route.
+    O1007: `avoid`, tiles found taken in game"""
+    path = router.route(here, goal, near, avoid) if avoid else router.route(here, goal, near)
     if path is None:
         return None, []
-    return path, TWR.legs(path, router.walkable, router.doors)
+    if not avoid:
+        return path, TWR.legs(path, router.walkable, router.doors)
+    # the engine's search would take the taken tile again (it leaves creatures out): legs that do not cross it
+    return path, TWR.legs(path, router.walkable, router.doors, avoid=avoid)
 
 
-async def plan_route(router, here, goal, near):
+async def plan_route(router, here, goal, near, avoid=None):
     """route_legs in a worker thread (a long way over a continent takes a few seconds; the other bots walk on meanwhile)"""
     loop = asyncio.get_event_loop()
-    return await loop.run_in_executor(None, route_legs, router, here, goal, near)
+    return await loop.run_in_executor(None, route_legs, router, here, goal, near, avoid)
+
+
+def taken_next(path, at, wp):
+    """O1007: the tile the bot could not step onto: the one after `at` on the route towards waypoint `wp` (None when `at` is not on
+    it or is the waypoint). Live run 49094677243: in the Ostenvale plaza the bot stood south of Mordecai Ashwager and every plan led
+    out by the same tile; the walk ended there for Warden Ysolde and then for the portal to the suburbs ("stuck" at 40828,40980)"""
+    if at is None or path is None:
+        return None
+    at = tuple(at)
+    try:
+        i = path.index(at)
+    except ValueError:
+        return None
+    if i + 1 >= len(path) or at == tuple(wp):
+        return None
+    return tuple(path[i + 1])
 
 
 async def door_closed(io, wp):
@@ -421,13 +441,14 @@ async def walk_route(io, ex, state, t, near):
     rs = route_stats(state)
     goal = (t['x'], t['y'], t['z'])
     how = 'far'
+    avoid = set()
     for k in range(REPLANS):
         here = await where(io)
         if here is None:
             return 'no answer'
         if here[2] == goal[2] and cheb(here, goal) <= max(near, 1):
             return 'foot'
-        path, wps = await plan_route(router, here, goal, near)
+        path, wps = await plan_route(router, here, goal, near, avoid)
         rs['planned'] += 1
         if k:
             rs['replans'] += 1
@@ -439,6 +460,7 @@ async def walk_route(io, ex, state, t, near):
         for wp in wps:
             if not io.alive():
                 return 'gone'
+            leg_at = await where(io)
             door = router.door(wp)
             if door is not None:
                 if await door_closed(io, wp):
@@ -453,6 +475,11 @@ async def walk_route(io, ex, state, t, near):
                 if at is not None and at[2] == wp[2] and cheb(at, wp) <= WP_NEAR:
                     how = 'foot'
                     continue
+                # O1007: the bot did not leave its tile: the next tile of the route is taken in game; the next plan goes round it
+                nxt = taken_next(path, at, wp) if at is not None and leg_at is not None and tuple(at) == tuple(leg_at) else None
+                if nxt is not None and nxt != goal:
+                    avoid.add(nxt)
+                    rs['avoided'] = rs.get('avoided', 0) + 1
                 break
         if how == 'foot':
             here = await where(io)
@@ -734,12 +761,27 @@ async def focus_spot(io, ex, state, t):
     return here
 
 
+async def hi_named(io, state, name):
+    """O1007: the second greeting names the NPC ('hi Warden Ysolde'): chaos_npc_focus.lua lets a greeting that names an NPC within the
+    talk radius reach it, however near another NPC stands. Live run 49094677243: in the Ostenvale plaza the bot stood beside Mordecai
+    Ashwager, 3 tiles from Warden Ysolde, and the plain hi went to Mordecai twice. Counted in state['npc_named'] when it answered"""
+    try:
+        spoke = await io.npc_hi(name, TE.NPC_WAIT, greet='hi ' + name)
+    except TypeError:   # an io of before (tests): the plain hi again
+        spoke = await io.npc_hi(name, TE.NPC_WAIT)
+    if spoke:
+        state['npc_named'] = state.get('npc_named', 0) + 1
+    return spoke
+
+
 async def judge(io, ex, state, t):
     """what the bot does at a reached target and the verdict there: -> (result, reason)"""
     k = t['kind']
     if k == 'npc':
         here = await focus_spot(io, ex, state, t)
-        if await io.npc_hi(t['n'], TE.NPC_WAIT) or await io.npc_hi(t['n'], TE.NPC_WAIT):
+        if await io.npc_hi(t['n'], TE.NPC_WAIT):
+            return 'ok', ''
+        if await hi_named(io, state, t['n']):
             return 'ok', ''
         if not t.get('optional'):   # O995: a system that ships off is no finding (its NPC is a named skip)
             TE.add_finding(state['explore'], 'an NPC did not answer hi', (t['x'], t['y'], t['z']), t['n'], ex.name)
@@ -1087,6 +1129,8 @@ def report_lines(state, server_errors=0):
                'back sent again, %d that never landed, %d door(s) found open (no use sent)' % (
                    int(state.get('restocks') or 0), int(state.get('restocked') or 0), int(state.get('flee_missed') or 0),
                    int(state.get('back_again') or 0), int(state.get('back_missed') or 0), int((rs or {}).get('doors_open') or 0)))
+    out.append('walk (O1007): %d tile(s) found taken in game and walked round, %d NPC(s) greeted by name' % (
+        int((rs or {}).get('avoided') or 0), int(state.get('npc_named') or 0)))
     rounds = state.get('rounds') or {}
     ac = state.get('again_counts') or {}
     if rounds or ac:

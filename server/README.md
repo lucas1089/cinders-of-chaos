@@ -12302,6 +12302,35 @@ the temple:
 
 The report has a line `walk (O1001)` with the counts.
 
+### World walk after O1001 (O1007)
+
+Live run 49094677243 (after O1001): ok 98, fail 17, skip 28 of 143, 415 TEST ONLY teleports, 7 deaths. The map holds:
+`--hold` holds all 143 targets, before and after these fixes. The faults:
+
+- **Back to the hunt after a flee.** The live run passes `--closed`, so `walking()` is false. The back rule of `keep_alive`
+  then said `!tester hunt` 15 to 120 s after each flee. There were 429 flees, Aad 244 of them on its mana. The helper moved
+  the bot to its hunt spot: the Brenmoor temple, or a hunt mark of its level. That move is no flee, so the O1001 anchors did not
+  see it. The next walks started there: the ato6 holes, `catedral_de_ostenvale_way` and Estrada das Cinzas ended near
+  Brenmoor, c2 and link_inferno on routes from other regions. Aab died in the Catacumbas and at lago_de_fogo on such walks.
+  `tester_core.back_move` now says `stay` for a world walk: the bot rests where it is and the walk steps back itself. The
+  keep errands end without `!tester hunt` too (`errand_rests`).
+- **Only the nearest NPC answers.** In the Ostenvale plaza the bot stood south of Mordecai Ashwager, 3 tiles from Warden
+  Ysolde. `chaos_npc_focus.lua` gave the plain hi to Mordecai. A player had the same trouble. Now a greeting that names an NPC
+  within the talk radius reaches that NPC and no other ("hi ysolde", "oi warden ysolde"). A name word has 3 letters or more and
+  is not a common word. A word two near NPCs share names neither. Only a greeting is read for a name. A player talking to one
+  NPC who greets another by name turns to that one. All 23 NPC scripts pass the line (`ChaosNpcFocus.hears(cid, npcHandler,
+  msg)`). The bot greets plainly first, then by name (`hi_named`, counted in `npc_named`). Tests: `tests/npc_place_test.lua`.
+- **A taken tile.** The tile south of Mordecai is a pocket. Its one way out was taken in game, so the bot stayed there for
+  Ysolde and then for the suburbios portal ("stuck" at 40828,40980). The engine's search leaves creatures out, so the next plan
+  took the same tile. Now a waypoint the bot could not leave its tile for puts the next route tile in `avoid`. The router
+  (`Router.route(..., avoid)`) and the legs (`legs(..., avoid=)`) walk round it.
+
+Rows with no cause of their own: Tobin "no path" and the suburbios portal route hold from the plaza offline. The floor 8 rows
+of ato5 and Bastião, Poço "far", Vilas Dizimadas and Fortaleza "stuck" all started from a teleport of the first fault or met
+creatures on the way. A new live run will show what is left.
+
+The report has a line `walk (O1007)` with the tiles walked round and the NPCs greeted by name.
+
 ### Tester report fixes (O823)
 
 From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their
@@ -21302,7 +21331,8 @@ from both. `item_prices_config.lua` `npc.place.depotFallback = true`: with no sp
 around the town's nearest depot of the map markers (`data/chaos_poi.lua`, same floor first, at most 64 tiles away;
 `ChaosNpcPlaceCore.depotAnchors`, `tests/npc_place_test.lua`). On top of that our NPC scripts answer a player only when he talks to them
 already or no other NPC within the talk radius stands nearer (a tie: the lower creature id), so one greeting never opens
-two windows. "trade": the window lists only what the player
+two windows. A greeting that names an NPC of the radius ("hi ysolde") reaches that one only (O1007, "World walk after
+O1001 (O1007)"). "trade": the window lists only what the player
 carries (backpack and its containers, not the equipped items) at the plain price; a sale pays every copy at its own
 price, takes no locked item (the item lock), no unique and no container with items. "appraise": the most valuable
 copies carried and what the bags are worth. Asked about uniques he sends the player to salvage or the market.

@@ -1785,13 +1785,14 @@ class ExploreIO(JourneyIO):
             self.bot.conn.send(bytes([TE.TURN_BYTES[d]]))
             await self.bot.conn.w.drain()
 
-    async def npc_hi(self, name, wait):
-        """hi to the NPC (a plain say), its answer awaited, bye in the NPC channel; -> True when it spoke"""
+    async def npc_hi(self, name, wait, greet='hi'):
+        """hi to the NPC (a plain say), its answer awaited, bye in the NPC channel; -> True when it spoke. O1007: `greet` 'hi NAME'
+        greets it by its name (chaos_npc_focus.lua: a greeting that names an NPC near reaches it, however near another stands)"""
         bot = self.bot
         if not self.alive():
             return True
         bot.shop_npc, bot.shop, bot.npc_spoke = name, None, False
-        bot.say('hi')
+        bot.say(greet or 'hi')
         spoke = await bot.wait_until(lambda: bot.npc_spoke, wait)
         bot.say('bye', NPC_CHANNEL)
         bot.shop_npc = None
@@ -3322,14 +3323,18 @@ class TesterBot(LT.Bot):
         if self.back_at and not self.stay and not self.video() and TC.back_due(now, self.back_at, self.health, self.rest_since, self.shield_mana_pct()):
             # O800: back once the health is up again (or after BACK_WAIT_MAX); after two deaths or flees in a row an easier hunt
             self.back_at, self.rest_since = None, None
-            if self.walking():
+            move = TC.back_move(self.walking(), bool(getattr(self.args, 'worldwalk', False)), TC.step_down_due(self.trouble or [], now))
+            if move == 'stay':
+                # O1007: the world walk steps back to its own anchor (tester_worldwalk.go_back): no teleport to the hunt spot behind it
+                self.trouble = []
+            elif move == 'walk':
                 # O803: the bot walks back (the `back` need of the next pick); after two deaths or flees in a row the hunt it had is left out
                 self.want_back = True
                 if TC.step_down_due(self.trouble or [], now):
                     self.trouble = []
                     self.results.log(self, 'do', 'leaves its hunt out after two deaths or flees in a row: walks to another of its level')
                     self.route().avoid(getattr(self, 'route_hunt', None), 'deaths', now)
-            elif TC.step_down_due(self.trouble or [], now):
+            elif move == 'easier':
                 self.trouble = []
                 self.results.log(self, 'do', 'steps down to an easier hunt after two deaths or flees in a row')
                 self.say('!tester hunt easier')
@@ -3521,7 +3526,8 @@ class TesterBot(LT.Bot):
         not over (TC.scenario_hunt_step 'rest'), or a check holds the bot. The back rule (TC.back_due) sends it back once its health and its
         shield's mana are up. Live run 48955050691: 57 of 73 deaths came within 40 s of an errand that ended in that teleport during the rest;
         the rest's back_at also held the flee rule off, so 49 of them had no flee in their last 30 s (a level 1800 Elementalist went to 1401)"""
-        if self.stay:
+        if self.stay or getattr(getattr(self, 'args', None), 'worldwalk', False):
+            # O1007: a world walk holds the bot where its walk is (tester_worldwalk.py): the sell trip after a login ended in `!tester hunt`
             return True
         return TC.scenario_hunt_step(bool(self.back_at), self.walking()) == 'rest'
 
