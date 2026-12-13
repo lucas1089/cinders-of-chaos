@@ -212,7 +212,7 @@ check(ut.hitMs >= 1500, "Ascended enraged warning held to 1.5 s")
 -- ================================================================== fairness: the grid simulation
 local straight, diag = G.stepCosts({refLevel = 300})
 eq(straight, ChaosSpeed.stepDuration(ChaosSpeed.clamp(ChaosSpeed.baseSpeed(220, 300))), "level 300 step from ChaosSpeed")
-eq(diag, math.floor(straight * 7 / 5), "a diagonal is 7/5 of a straight step")
+eq(diag, straight, "a diagonal costs a straight step (patch 0101, playerDiagonalSameStep)")
 local s100 = G.stepCosts({refLevel = 100})
 check(s100 > straight, "slower at level 100")
 

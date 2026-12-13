@@ -2087,6 +2087,8 @@ made high speeds come in coarse jumps (a 107 ms step became 150). Patch 0018, fo
   push past it and the client is sent the clamped value. Staff with `PlayerFlag_SetMaxSpeed` keep the stock limits.
   `creature:getStepSpeed()` returns it in Lua; `getSpeed()` stays the raw sum.
 - A player's step is rounded up to 10 ms, not 50. A diagonal step takes 7/5 of a straight one (about sqrt 2).
+  **O1004 (src-patch 0101):** with `playerDiagonalSameStep = true` (config.lua, the default) a player's diagonal step
+  takes the time of a straight one; `false` gives the 7/5 back. Section "Freestep (O1004)".
 - Below speed 16 the step formula went negative and wrapped to a 0 ms step; now at least 1.
 - Monsters and NPCs keep their rules: 50 ms rounding, diagonal at 1x, no clamp. They hardly ever step diagonally anyway
   (seen in game: rats chasing walked only straight).
@@ -46156,6 +46158,63 @@ a tile about 3 east and 3 south of it. The Chi bar is no clue: it is anchored to
   run on a live server, not seen in a client. Guard test: `tools/creatures_by_id_patch_test.py` (a replay of the
   video's case on a model of the client with the 0x6D form read from the code before and after; patch text; an apply
   with `--fuzz=0`; `SRC_TREE=DIR` for a real tree).
+
+## Freestep (O1004) (engine `src-patches/0101-freestep.patch`, `data/scripts/chaos/freestep.lua`, `freestep_core.lua`, `freestep_config.lua`)
+
+Owner 2026-12-13: "freestep". Two player rules, each behind a config.lua key that defaults to on (no install step: a
+missing key is the default).
+
+**Walk through players (`chaosFreestep`, default true).** Outside PvP a player walks through other players and through
+the summons of its party; its own summons already pass (patch 0055). The rule is in the engine, `src/chaosfreestep.h`
+(pure), asked by `Player::canWalkthrough` (the server's step, `Tile::queryAdd`) and by `Player::canWalkthroughEx` (the
+creature packets' unpassable byte). So the client predicts the step through with the stock code (`Tile::isWalkable`
+honours a passable creature), no click on the other player first: the stock bump rule (two tries in 2 s, protection
+zones and players under `protectionLevel` only) is used only with `chaosFreestep = false`.
+- A player is solid (blocks and is blocked) when a script marked it (`player:setFreestep` flag 1): in a PvP place of
+  `freestep_config.lua` `places` (the names of `ChaosBlessings.pvpPlace`: battleground, also the Realm War Frontier Field;
+  arena 1v1 / 2v2 / 3v3; the guild siege; a PvP-zone tile and the Scorched Marches with its duels) and inside a Frontier
+  zone box (`realmwar_config.lua` zones) while the Realm War is on.
+- Pair rules in the engine: both PvP switches on (flag 2, O986) unless one guild; either on a PvP-zone tile (no script
+  lag); one attacked the other (`Player::hasAttacked`, the skull fight); the engine's guild war (`Player::isInWar`); a
+  guild war of ours (`guildwar.lua` `W.wars`, active: the rival guild ids handed in with `setFreestep`, at most 32).
+- Never onto a tile where the two would stand stacked against the engine's rules: no ground, a ground without walk
+  stack (the stock rule), a depot tile, a house tile with a door. Pushing, house entry, floor changes, fields and every
+  other rule of the tile stay.
+- Party summons: a summon whose master is another player of the mover's party passes on the same terms (the master's
+  flags count, no PvP-zone tile, the same tile rules). Other players' summons and monsters still block.
+- The byte is sent again when `setFreestep` changes the state (both ways: the others' view of the player and its view of
+  every creature in sight), on a zone change (`Player::onChangeZone`) and when a player steps onto or off a tile the
+  others may not share. Not refreshed: a party join or leave (a refused step resyncs the client), a skull fight
+  starting (the same).
+- `freestep.lua`: a GlobalEvent every `tickMs` (1000) works out each online player's flags and rivals
+  (`ChaosFreestepCore.flags`, `.rivals`) and calls `player:setFreestep` only on a change; login sets it at once;
+  `ChaosFreestep.refresh(player)` for a system that moves a player into a PvP place. A place entered by teleport is solid
+  within a second. Without the engine patch (`Player.setFreestep` missing) the file does nothing.
+
+**Diagonal step (`playerDiagonalSameStep`, default true).** A player's diagonal step takes the time of a straight one
+(`Creature::getStepDuration(dir)` and `getLastStepDuration`; `false`: 7/5 as patch 0018). Monsters and NPCs keep theirs.
+`data/lib/chaos_speed.lua` follows the key (`ChaosSpeed.diagonalSameStep()`), so the boss mark fairness
+(`boss_mechanics_core.lua` `G.stepCosts`) walks diagonals at a straight step's cost. The engine's A* still costs a
+diagonal 2.5 (`MAP_DIAGONALWALKCOST`): left as is.
+
+**Client.** The walk-through needs no client change (the unpassable byte). The diagonal does: client base patch 0029
+waits 7/5 of a straight step after a player's diagonal; it must wait the straight time while the server key is on, or
+the walk stutters on diagonals (the client agent's half of O1004).
+
+**Lua.** `player:setFreestep(flags, {guild ids})`, `player:getFreestep()`, `configKeys.CHAOS_FREESTEP`,
+`configKeys.PLAYER_DIAGONAL_SAME_STEP`.
+
+**Tests.** `tools/chaosfreestep_test.cpp` (the header cut from the patch in CI, also under sanitizers: tile rules, PvP
+places, the switch, fights, wars of both kinds, party summons, the diagonal), `tools/freestep_patch_test.py` (files, the
+two removed 7/5 lines, keys and defaults, both walk-through checks ask the rule after the own-summon rule and before the
+stock rule, resends, symmetric hunks, an apply with `--fuzz=0` on a tree rebuilt from its context; `SRC_TREE=DIR` for a
+real tree), `tests/freestep_test.lua` (the core, the Lua mirror of the rule, the config against the header and against
+`ChaosBlessings.pvpPlace`'s names, then `freestep.lua` on a mocked engine), `tests/movement_speed_test.lua` and
+`tests/boss_mechanics_test.lua` (the diagonal). **Checked:** the chain 0001-0101 applies with `patch -p1 --fuzz=0` to the
+base server source of `windows-assets`; `player.cpp`, `creature.cpp`, `luascript.cpp`, `configmanager.cpp`, `tile.cpp` and
+`game.cpp` pass `g++ -std=c++17 -fsyntax-only`. **Not done:** a full build, a live server, a client. Install: engine
+rebuild with 0001-0101 (admin app: Painel > Recompilar engine > Recompilar, then Atualizar servidor; shell fallback
+`chaos_update.sh --engine`).
 
 ## Ashen Rite (O922) (`data/scripts/chaos/ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua`, client `game_ashrite`)
 
