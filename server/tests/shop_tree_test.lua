@@ -210,6 +210,11 @@ local function serviceKnown(name)
 	for _, f in ipairs({"pact.lua", "store_food.lua", "potions.lua"}) do
 		if readFile("data/scripts/chaos/" .. f):find("S.services." .. name .. " =", 1, true) then return true end
 	end
+	-- O1006: the Guild Stash tab (guild_hall.lua G.registerStashService, the name of guild_config.lua depot.storeService)
+	if dofile("data/scripts/chaos/guild_config.lua").depot.storeService == name and
+			readFile("data/scripts/chaos/guild_hall.lua"):find("S2.services[cfg.depot.storeService] = G.stashTabService", 1, true) then
+		return true
+	end
 	return dofile("data/scripts/chaos/gentledeath_config.lua").eternal.service == name
 end
 -- unlocks: the systems' store keys

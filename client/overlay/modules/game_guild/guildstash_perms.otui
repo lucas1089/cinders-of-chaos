@@ -1,0 +1,271 @@
+// Guild Stash Permissions (game_guild, O1006), on the kit. A head row, one row per rule (the two rank defaults read
+// only, then the guild's rules: Who, Applies to, Access, View, Deposit, Withdraw, Daily limit, remove), Add rule for
+// rank / player, the precedence text, the vice-leader switch and the new member wait (leader only), Save; the kit X closes it.
+// guildstash.lua fills it; every hex is a token of client/tools/gen_ui_kit.py.
+
+GuildPermHead < ChaosKitCaption
+  anchors.verticalCenter: parent.verticalCenter
+  text-auto-resize: true
+  phantom: true
+
+GuildPermRow < ChaosKitRow
+  height: 30
+  focusable: false
+  margin-bottom: 2
+  $mobile:
+    height: 38
+
+  ChaosKitComboBox
+    id: who
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 4
+    width: 170
+    $mobile:
+      width: 190
+
+  ChaosKitLabel
+    id: whoText
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 8
+    width: 166
+    text-align: left
+    visible: false
+    phantom: true
+
+  ChaosKitComboBox
+    id: applies
+    anchors.left: who.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 6
+    width: 176
+    $mobile:
+      width: 196
+
+  ChaosKitComboBox
+    id: access
+    anchors.left: applies.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 6
+    width: 120
+    $mobile:
+      width: 136
+
+  ChaosKitCheckBox
+    id: view
+    anchors.left: access.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 16
+    width: 40
+
+  ChaosKitCheckBox
+    id: deposit
+    anchors.left: view.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 20
+    width: 40
+
+  ChaosKitCheckBox
+    id: withdraw
+    anchors.left: deposit.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 24
+    width: 40
+
+  ChaosKitTextEdit
+    id: limit
+    anchors.left: withdraw.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 16
+    width: 84
+    max-length: 9
+    !placeholder: tr('Unlimited')
+    placeholder-color: #9b8c77
+
+  ChaosKitIconButton
+    id: remove
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 4
+    !tooltip: tr('Remove rule')
+
+    UIWidget
+      anchors.centerIn: parent
+      size: 16 16
+      image-source: /images/chaos/kit/close
+      image-clip: 0 0 24 24
+      phantom: true
+
+ChaosKitMainWindow
+  id: guildStashPermsWindow
+  size: 860 520
+  !text: tr('Guild Stash Permissions')
+  @onEscape: modules.game_guild.closeStashPerms()
+  $mobile:
+    size: 940 560
+
+  ChaosKitCloseButton
+    id: closeX
+    @onClick: modules.game_guild.closeStashPerms()
+
+  UIWidget
+    id: head
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 20
+
+    GuildPermHead
+      anchors.left: parent.left
+      margin-left: 8
+      !text: tr('Who')
+    GuildPermHead
+      anchors.left: parent.left
+      margin-left: 184
+      !text: tr('Applies to')
+    GuildPermHead
+      anchors.left: parent.left
+      margin-left: 366
+      !text: tr('Access')
+    GuildPermHead
+      anchors.left: parent.left
+      margin-left: 500
+      !text: tr('View')
+    GuildPermHead
+      anchors.left: parent.left
+      margin-left: 552
+      !text: tr('Deposit')
+    GuildPermHead
+      anchors.left: parent.left
+      margin-left: 616
+      !text: tr('Withdraw')
+    GuildPermHead
+      anchors.left: parent.left
+      margin-left: 684
+      !text: tr('Daily limit')
+
+  ChaosKitPanel
+    id: rulesFrame
+    anchors.top: head.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: addRank.top
+    margin-top: 4
+    margin-bottom: 8
+    phantom: true
+
+  ScrollablePanel
+    id: rulesList
+    anchors.top: rulesFrame.top
+    anchors.left: rulesFrame.left
+    anchors.right: rulesScroll.left
+    anchors.bottom: rulesFrame.bottom
+    padding: 4
+    vertical-scrollbar: rulesScroll
+    layout:
+      type: verticalBox
+
+  ChaosKitScrollBar
+    id: rulesScroll
+    anchors.top: rulesFrame.top
+    anchors.bottom: rulesFrame.bottom
+    anchors.right: rulesFrame.right
+    margin-top: 4
+    margin-bottom: 4
+    margin-right: 4
+    step: 16
+
+  ChaosKitButton
+    id: addRank
+    anchors.left: parent.left
+    anchors.bottom: helpText.top
+    margin-bottom: 8
+    !text: tr('Add rule for rank')
+    width: 148
+    @onClick: modules.game_guild.stashAddRule('rank')
+    $mobile:
+      width: 172
+
+  ChaosKitButton
+    id: addPlayer
+    anchors.left: addRank.right
+    anchors.verticalCenter: addRank.verticalCenter
+    margin-left: 8
+    !text: tr('Add rule for player')
+    width: 156
+    @onClick: modules.game_guild.stashAddRule('player')
+    $mobile:
+      width: 180
+
+  ChaosKitLabel
+    id: permStatus
+    anchors.left: addPlayer.right
+    anchors.right: parent.right
+    anchors.verticalCenter: addRank.verticalCenter
+    margin-left: 12
+    text-align: right
+
+  ChaosKitLabelSecondary
+    id: helpText
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: leaderText.top
+    margin-bottom: 4
+    text-wrap: true
+    text-auto-resize: true
+    text-align: left
+    !text: tr('The most specific rule wins: player, item, category, tab, all tabs. A tab rule without View closes that tab completely.')
+
+  ChaosKitLabelMuted
+    id: leaderText
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: viceEdit.top
+    margin-bottom: 6
+    text-wrap: true
+    text-auto-resize: true
+    text-align: left
+    !text: tr('Only the guild leader can change permissions unless vice-leaders are allowed below.')
+
+  ChaosKitCheckBox
+    id: viceEdit
+    anchors.left: parent.left
+    anchors.bottom: newDays.top
+    margin-bottom: 6
+    width: 320
+    !text: tr('Vice-leaders may edit member rules')
+
+  ChaosKitLabel
+    id: newDaysText
+    anchors.left: parent.left
+    anchors.verticalCenter: newDays.verticalCenter
+    !text: tr('New members cannot withdraw for')
+    text-auto-resize: true
+
+  ChaosKitTextEdit
+    id: newDays
+    anchors.left: newDaysText.right
+    anchors.bottom: saveButton.top
+    margin-left: 8
+    margin-bottom: 8
+    width: 48
+    max-length: 2
+
+  ChaosKitLabel
+    id: newDaysUnit
+    anchors.left: newDays.right
+    anchors.verticalCenter: newDays.verticalCenter
+    margin-left: 8
+    !text: tr('days')
+    text-auto-resize: true
+
+  ChaosKitPrimaryButton
+    id: saveButton
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    !text: tr('Save')
+    width: 80
+    @onClick: modules.game_guild.saveStashPerms()
+    $mobile:
+      width: 96
