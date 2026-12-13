@@ -12331,6 +12331,42 @@ creatures on the way. A new live run will show what is left.
 
 The report has a line `walk (O1007)` with the tiles walked round and the NPCs greeted by name.
 
+### World walk after O1007 (O1008)
+
+Live run 49117697622 (after O1007): ok 101, fail 25, skip 17 of 143, 410 TEST ONLY teleports, 10 deaths. Most fails of acts
+II to VI said "no path" and ended by the Brenmoor temple. `--hold` held all 143 targets. The report had no leg log, so the
+walk was rebuilt offline as live walks it.
+
+**The replica.** `tester_worldwalk.py --walk SERVER_DIR [--from X,Y,Z] [REGION or KEY ...]` runs the bot's own `walk_to` on the
+map (`walk_offline`). `tester_worldreplica.HelperIO` answers it as `tester_helper.lua` does: `path toward` with the helper's
+candidates and `pathTo` within one tile, the engine search box (`H.searchDist`), a map door solid until a use from beside it,
+the steps refused on a tile that blocks, the floor changes of the route. Creatures are left out. From the Brenmoor temple
+(40146,40596,7) the walk of before failed as live: trono_sem_rosto and casas_dos_servos stopped at 40158,40620 "no path", Poço
+de Brenmoor at 40190,40773 (live: 40192,40774).
+
+The faults, each seen in the replica:
+
+- **A leg ended a tile short.** `path toward` walks a near goal to within one tile. `tester_worldroute.legs` checks the next leg
+  by the engine search from the waypoint itself. From the tile beside it the search can fail. `snap` now steps onto the
+  waypoint first when the next one is on the same floor (`routes['snapped']`).
+- **A door two tiles off.** Before the plaza door 40155,40610 the bot stood 2 tiles off. The use reaches 1, so the door stayed
+  closed and the leg was "no path". The bot now walks up to the door first (`door_far`).
+- **A diagonal split in two.** `raid_path_steps` cut an engine diagonal into two straight steps. The engine takes a diagonal
+  only where neither L is free, so the straight steps ran into the corner: 807 "blind step into an obstacle" lines, and the Poço
+  walk stuck at 40194,40776. `raid_path_steps(path, diagonal=True)` keeps one diagonal step. `finish` and `walk_watch` use it.
+- **A skip left the bot in the temple.** 11 of the 13 rows that ended near Brenmoor came right after a "fled 3 times" skip of
+  the same bot. After the third flee the walk gave up in the temple with no step back. The flee came before the anchor read,
+  so the temple became the anchor and the next target was walked from there, 1500 to 3900 tiles. Now a skip rests and steps
+  back to the anchor (`skip_back`). A try that would start in a temple with the anchor out in the field steps back first
+  (`temple_starts`). `keep_anchor` keeps a field anchor over a temple tile unless the target is within 60 tiles of that temple
+  (`anchor_kept`).
+
+With the fixes the replica reaches from the Brenmoor temple every target of acts II to VI that failed there live. Each walk
+took 1100 to 2750 replica seconds: walking that far between targets is the fault of the skip, not of the route.
+
+The report has a line `walk (O1008)` with these counters. Under each FAIL line, `tries (O1008)` names where every try started,
+with the temple it stood in, and where its route walk gave out: the tile, the waypoint and why.
+
 ### Tester report fixes (O823)
 
 From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their

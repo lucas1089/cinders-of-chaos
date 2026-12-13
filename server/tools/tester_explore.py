@@ -536,7 +536,7 @@ async def walk_watch(io, ex, world, t, near=1):
                 return 'far'
             if act is None:
                 return 'no way to take the %s' % via.get('how')
-            done, refused_at = await io.walk(TX.raid_path_steps(r.get('path')))
+            done, refused_at = await io.walk(TX.raid_path_steps(r.get('path'), diagonal=True))
             world['walks']['steps'] += done
             if refused_at is None:
                 await floor_change(io, act)
@@ -548,7 +548,7 @@ async def walk_watch(io, ex, world, t, near=1):
         dist = TX.path_left(r)
         if r.get('here') or (r.get('dist') is not None and r['dist'] <= near):
             return 'foot'
-        steps = TX.raid_path_steps(r.get('path'))
+        steps = TX.raid_path_steps(r.get('path'), diagonal=True)   # O1008: a diagonal as one step
         if not steps:
             return 'an empty path'
         if last is not None and dist is not None and dist >= last:

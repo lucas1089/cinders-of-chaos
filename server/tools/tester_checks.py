@@ -1725,13 +1725,22 @@ RAID_DIRS = {0: [(0, -1)], 1: [(1, 0)], 2: [(0, 1)], 3: [(-1, 0)], 4: [(-1, 0), 
              7: [(1, 0), (0, -1)]}
 
 
-def raid_path_steps(path):
-    """the walk steps of a path of engine directions (`!tester raid path`); [] for anything that is not a list of directions"""
+DIAG_DIRS = {4: [(-1, 1)], 5: [(1, 1)], 6: [(-1, -1)], 7: [(1, -1)]}
+
+
+def raid_path_steps(path, diagonal=False):
+    """the walk steps of a path of engine directions (`!tester raid path`); [] for anything that is not a list of directions.
+    O1008: `diagonal` keeps a diagonal of the engine's path one diagonal step (testers.py STEP_BYTES 0x6A-0x6D). The engine takes a
+    diagonal (cost 25) only where neither L of two straight steps (20) is free, so the two straight steps ran into the blocked corner:
+    807 "a blind step into an obstacle" of live run 49117697622, and the offline replica of its walks stuck at 40194,40776 by the
+    Poço de Brenmoor, where that run's row ended"""
     out = []
     if not isinstance(path, list):
         return out
     for d in path[:120]:
-        out.extend(RAID_DIRS.get(d, []) if isinstance(d, int) and not isinstance(d, bool) else [])
+        if not isinstance(d, int) or isinstance(d, bool):
+            continue
+        out.extend((DIAG_DIRS.get(d) if diagonal else None) or RAID_DIRS.get(d, []))
     return out
 
 
