@@ -1,0 +1,473 @@
+# Chaos: continuous walking, "freestep" (O1003, owner request; client/BASE.md "0250"; src/client/chaosfreestep.h (new,
+# pure), localplayer.h, localplayer.cpp, game.h, game.cpp, luafunctions_client.cpp; Lua and OTUI
+# mods/client_settings/classes/dataset.lua, settings.lua, options/controls.otui; after 0001-0249).
+# The character stood for a moment at the end of every step of a held key or a clicked path: without GameNewWalking the
+# client walked one step ahead of the server only, so the next step waited for the server's 0x6D of the last one (a round
+# trip longer than the step left the character standing on each tile), and a clicked path waited for each 0x6D in turn.
+#  * LocalPlayer::canWalk with the option on: the gate of chaosfreestep.h. A key step goes once the step before it has run
+#    its whole time since its send (Creature::getStepDuration, the formula of 0029 = server src-patch 0018; diagonals 7/5),
+#    with at most 2 steps of the prewalk list unconfirmed; Game::walk tries again at the moment the gate opens. The server
+#    never sees two steps closer than its own cooldown, and a step that arrives early waits there (getWalkDelay).
+#  * Diagonal steps chain like straight ones (the stock rule refused a prewalk after a diagonal one).
+#  * A clicked path stays one path command walked by the server (no extra packet); LocalPlayer::updateWalk starts the next
+#    step on the path the moment the current one ends and the server's 0x6D confirms it (Game::autoWalk hands the path in).
+#  * A refused step (0xB5, cancelNewWalk -> stopWalk) clears every predicted step and the character snaps back to the
+#    server's tile; a step the server never confirms (stale(): 2 steps and a second) is dropped the same way. A key ends
+#    the predicted path (Game::walk). No 0190 carry for the own character's predicted steps (it would run ahead of the gate).
+#  * Creature::m_position stays the server's: only the prewalk list runs ahead, so 0242 (own character follows the map
+#    centre) and server src-patch 0100 (creatures by id) work as before; a 0242 repair goes through onAppear (walk or stopWalk).
+#  * Options > Controls "Continuous walking" (chaosFreestep, default on; Reset keeps it on), g_game.setChaosFreestep; off is
+#    the stock walk. pt-BR in client_chaos_locale.
+# Tests: client/tools/chaosfreestep_test.cpp (the header, a held key and a clicked path against a model of the server),
+# client/tools/freestep_patch_test.py (shape, apply on a tree of its own context, BASE_TREE=DIR). Not built or run in a client.
+diff --git a/mods/client_settings/classes/dataset.lua b/mods/client_settings/classes/dataset.lua
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -1403,6 +1403,17 @@ return {
+ 		value = true, -- Chaos (base-patch 0190): two held direction keys walk the diagonal
+ 	},
+ 
++	-- Chaos (base patch 0250, O1003): continuous walking, no stop between steps (chaosfreestep.h); default on
++	chaosFreestep = {
++		value = true,
++        apply = function(value)
++            if g_game.setChaosFreestep then
++                g_game.setChaosFreestep(value ~= false)
++            end
++            return true
++        end,
++	},
++
+ 	walkCtrlTurnDelay = {
+ 		value = 0,
+         apply = function(value)
+diff --git a/mods/client_settings/options/controls.otui b/mods/client_settings/options/controls.otui
+--- a/mods/client_settings/options/controls.otui
++++ b/mods/client_settings/options/controls.otui
+@@ -434,6 +434,26 @@ ControlsWindow < Panel
+       image-source: /images/skin/show-gui-help-grey
+       !tooltip: tr('When enabled, pressing two arrow keys or AWD at the same time\nwill move your character diagonally.')
+ 
++    SettingsCheckBox
++      id: chaosFreestep
++      size: 12 12
++      !text: tr('Continuous walking')
++      !tooltip: tr('When enabled, a held key or a clicked path walks with no stop between\nsteps: the next step starts the moment the last one ends, never\nfaster than the server allows. A refused step puts you back on your tile.')
++      font: $var-cip-font
++      text-auto-resize: true
++      color: $var-text-cip-color
++      text-offset: 14 -2
++      anchors.left: parent.left
++      anchors.top: parent.top
++      margin-top: 5
++      margin-left: 260
++      image-source: /images/ui/checkbox
++      image-clip: 0 0 12 12
++      change-cursor-image: false
++      @onSetup: |
++        local value = modules.client_settings.getOption('chaosFreestep')
++        self:setChecked(value ~= false)
++
+   FlatPanel
+     size: 505 22
+     anchors.top: prev.bottom
+diff --git a/mods/client_settings/settings.lua b/mods/client_settings/settings.lua
+--- a/mods/client_settings/settings.lua
++++ b/mods/client_settings/settings.lua
+@@ -2357,6 +2357,7 @@ function resetControls()
+     setTempOption('walkFirstStepDelay', 50)
+     setTempOption('walkCtrlTurnDelay', 0)
+     setTempOption('smartWalk', false)
++    setTempOption('chaosFreestep', true) -- Chaos (base patch 0250): continuous walking stays on
+     setTempOption('ctrlCheckBox', true)
+     setTempOption('shiftCheckBox', false)
+     setTempOption('altCheckBox', false)
+diff --git a/src/client/chaosfreestep.h b/src/client/chaosfreestep.h
+new file mode 100644
+--- /dev/null
++++ b/src/client/chaosfreestep.h
+@@ -0,0 +1,121 @@
++// Chaos (base patch 0250, O1003 "freestep"): continuous walking of the own character. Pure; LocalPlayer (canWalk,
++// preWalk, updateWalk, stopWalk) and Game (walk, autoWalk) call it, client/tools/chaosfreestep_test.cpp tests it.
++//
++// The stop between steps: a held key or a clicked path stood still for a moment at the end of every step. The client
++// allowed one step ahead of the server only (no GameNewWalking on this server), so a step could start only once the
++// server had confirmed the one before (0x6D): with a round trip longer than the step the character stood at the end of
++// each tile for the rest of the round trip, and a server walk of a clicked path waited for each 0x6D in turn.
++//
++// Now the client walks up to maxAhead steps ahead of the server's confirmation (prediction, as the stock prewalk does for
++// one step) and starts the next step the moment the current one ends:
++//  * a key step is sent when the step before it has run its whole time on the client: never sooner than lastSendMs +
++//    lastStepMs, the step time of the engine formula (Creature::getStepDuration of base patch 0029, the same numbers as
++//    server src-patch 0018), so the server never sees two steps closer than its own cooldown; it queues a step that
++//    arrives early (Creature::getWalkDelay) and never walks faster;
++//  * a clicked path (Game::autoWalk) is still one path command walked by the server; the client predicts its next steps
++//    on the path locally (no packet) and the server's 0x6D confirm them;
++//  * a refused step (0xB5) clears every predicted step and the character snaps back to the server's tile (stock
++//    cancelWalk); a step the server never confirms is dropped after stale() (a step the server lost);
++//  * the own character's position (Creature::m_position) stays the server's: only the prewalk list runs ahead, so base
++//    patch 0242 (the own character follows the server's map centre) compares the same thing as before.
++#ifndef CHAOS_FREESTEP_H
++#define CHAOS_FREESTEP_H
++
++#include <cstddef>
++#include <cstdint>
++#include <deque>
++#include <vector>
++
++namespace chaos {
++namespace freestep {
++
++struct Config {
++    std::size_t maxAhead = 2;   // steps the client walks ahead of the server's confirmation (the prewalk list)
++    int staleExtraMs = 1000;    // a step not confirmed after maxAhead steps and this long was lost: back to the server's tile
++    int floorChangeFactor = 2;  // a step sent with no prewalk (stairs, a hole, an unknown tile) costs the server twice
++    int pollMs = 10;            // the window is full: try again after this long
++};
++
++struct State {
++    bool sent = false;            // a key step was sent in this game
++    int64_t lastSendMs = 0;       // when
++    int lastStepMs = 0;           // the server's cooldown after it (the step time of that step)
++    std::deque<int64_t> pendingAt; // when each step of the prewalk list began, oldest first
++};
++
++enum class Gate {
++    Go,   // send the step now
++    Wait, // the step before it has not run its time: wait waitMs
++    Full  // maxAhead steps wait for the server: try again after waitMs
++};
++
++struct Decision {
++    Gate gate;
++    int waitMs;
++};
++
++// keep the start times in step with the prewalk list: the server confirmed (or a cancel cleared) the oldest ones
++inline void sync(State& s, std::size_t pending, int64_t now)
++{
++    while (s.pendingAt.size() > pending)
++        s.pendingAt.pop_front();
++    while (s.pendingAt.size() < pending)
++        s.pendingAt.push_back(now);
++}
++
++// may the client send (and prewalk) a key step now? pending: steps of the prewalk list not confirmed yet
++inline Decision gate(const State& s, std::size_t pending, int64_t now, const Config& c)
++{
++    if (pending >= c.maxAhead)
++        return {Gate::Full, c.pollMs};
++    if (s.sent) {
++        const int64_t left = s.lastSendMs + s.lastStepMs - now;
++        if (left > 0)
++            return {Gate::Wait, (int)left};
++    }
++    return {Gate::Go, 0};
++}
++
++// a key step was sent; stepMs: the engine's step time of it, prewalked: false for a step the client could not predict
++inline void noteSend(State& s, int64_t now, int stepMs, bool prewalked, const Config& c)
++{
++    s.sent = true;
++    s.lastSendMs = now;
++    s.lastStepMs = prewalked ? stepMs : stepMs * c.floorChangeFactor;
++}
++
++// a predicted step of the server's own walk (a clicked path): no packet, so only the window and the step's time gate it
++inline bool predict(std::size_t pending, int64_t elapsedMs, int stepMs, const Config& c)
++{
++    return pending < c.maxAhead && elapsedMs >= stepMs;
++}
++
++// the oldest step of the prewalk list waits too long for the server's confirmation (the server lost it)
++inline bool stale(const State& s, int64_t now, int stepMs, const Config& c)
++{
++    if (s.pendingAt.empty())
++        return false;
++    return now - s.pendingAt.front() > (int64_t)stepMs * (int64_t)c.maxAhead + c.staleExtraMs;
++}
++
++// a refused step, a teleport, a stop: the predicted steps go, the send time stays (the server's cooldown still holds)
++inline void cancel(State& s)
++{
++    s.pendingAt.clear();
++}
++
++// the index of the step after head on a path of positions (path[0] the start), -1 when head is not on it or at its end
++template <class P>
++inline int nextOnPath(const std::vector<P>& path, const P& head)
++{
++    for (std::size_t i = 0; i < path.size(); ++i) {
++        if (path[i] == head)
++            return i + 1 < path.size() ? (int)(i + 1) : -1;
++    }
++    return -1;
++}
++
++} // namespace freestep
++} // namespace chaos
++
++#endif
+diff --git a/src/client/game.cpp b/src/client/game.cpp
+--- a/src/client/game.cpp
++++ b/src/client/game.cpp
+@@ -772,6 +772,9 @@ void Game::autoWalk(const std::vector<Otc::Direction>& dirs, Position startPos)
+         flags |= 0x01; // prewalk flag
+     }
+ 
++    // Chaos (base patch 0250): the client predicts the server's next steps on this path (no packet, chaosfreestep.h)
++    m_localPlayer->chaosFreestepSetPath(startPos, dirs);
++
+     g_lua.callGlobalField("g_game", "onAutoWalk", dirs);
+ 
+     if (g_game.getFeature(Otc::GameNewWalking))
+@@ -799,7 +802,9 @@ bool Game::walk(Otc::Direction direction, bool isKeyDown)
+     if (!m_localPlayer->canWalk(direction)) {
+         if (m_nextScheduledDir != direction || !m_walkEvent) {
+             const int lateQueueWindow = std::min<int>(std::max<int>(m_localPlayer->getStepDuration() / 3, 1), 250);
+-            const int ticksLeft = m_localPlayer->getStepTicksLeft();
++            // Chaos (base patch 0250): with continuous walking, try again when the send gate opens (chaosfreestep.h)
++            const int chaosWaitMs = m_localPlayer->chaosFreestepWaitMs();
++            const int ticksLeft = chaosWaitMs >= 0 ? chaosWaitMs : m_localPlayer->getStepTicksLeft();
+             const int ticks = std::clamp<int>(ticksLeft, 1, MaxScheduledWalkTicks);
+             if (isKeyDown || ticksLeft <= lateQueueWindow) {
+                 if (m_walkEvent) {
+@@ -874,6 +879,7 @@ bool Game::walk(Otc::Direction direction, bool isKeyDown)
+     if (m_localPlayer->isServerWalking()) {
+         m_protocolGame->sendStop();
+         m_localPlayer->finishServerWalking();
++        m_localPlayer->chaosFreestepEndPath(); // Chaos (base patch 0250): a key ends the predicted path
+     }
+ 
+     if (isFollowing()) {
+@@ -895,6 +901,9 @@ bool Game::walk(Otc::Direction direction, bool isKeyDown)
+         return true;
+     }
+ 
++    // Chaos (base patch 0250): the send time and step time of this step, for the next one's gate (chaosfreestep.h)
++    m_localPlayer->chaosFreestepNoteSend(withPreWalk);
++
+     switch(direction) {
+     case Otc::North:
+         m_protocolGame->sendWalkNorth();
+diff --git a/src/client/game.h b/src/client/game.h
+--- a/src/client/game.h
++++ b/src/client/game.h
+@@ -450,6 +450,9 @@ public:
+     void setMaxPreWalkingSteps(uint) { m_maxPreWalkingSteps = 1; }
+     uint getMaxPreWalkingSteps() { return m_maxPreWalkingSteps; }
+     void cancelWalkQueue();
++    // Chaos (base patch 0250, chaosfreestep.h): continuous walking, Options > Controls (default on)
++    void setChaosFreestep(bool on) { m_chaosFreestep = on; }
++    bool isChaosFreestep() { return m_chaosFreestep; }
+ 
+     void showRealDirection(bool value) { m_showRealDirection = value; }
+     bool shouldShowingRealDirection() { return m_showRealDirection; }
+@@ -502,6 +505,7 @@ private:
+     uint m_walkId = 0;
+     uint m_walkPrediction = 0;
+     uint m_maxPreWalkingSteps = 1;
++    bool m_chaosFreestep = true; // Chaos (base patch 0250)
+     stdext::timer m_pingTimer;
+     std::map<uint32_t, stdext::timer> m_newPingIds;
+     uint m_seq;
+diff --git a/src/client/localplayer.cpp b/src/client/localplayer.cpp
+--- a/src/client/localplayer.cpp
++++ b/src/client/localplayer.cpp
+@@ -36,6 +36,9 @@ namespace {
+ 
+ constexpr int WalkTailToleranceTicks = 9;
+ 
++// Chaos (base patch 0250, chaosfreestep.h): two steps ahead of the server's confirmation at most
++const chaos::freestep::Config ChaosFreestepConfig{};
++
+ }
+ 
+ LocalPlayer::LocalPlayer()
+@@ -96,6 +99,10 @@ bool LocalPlayer::canWalk(Otc::Direction direction, bool ignoreLock)
+     if (m_speed == 0)
+         return false;
+ 
++    // Chaos (base patch 0250): continuous walking has its own gate (the step time since the last send, the window)
++    if (g_game.isChaosFreestep())
++        return chaosFreestepCanWalk();
++
+     // last walk is not done yet; allow a tiny tail tolerance to avoid input repeat lag
+     if (m_walking && (m_walkTimer.ticksElapsed() < std::max<int>(getStepDuration() - WalkTailToleranceTicks, 0)) && !isAutoWalking() && !isServerWalking())
+         return false;
+@@ -188,7 +195,99 @@ void LocalPlayer::preWalk(Otc::Direction direction)
+     if (m_preWalking.size() > 1)
+         g_map.requestVisibleTilesCacheUpdate();
+ 
++    // Chaos (base patch 0250): with continuous walking the step's animation starts at its send, not earlier (no carry of
++    // base patch 0190: the next send waits a whole step time after this one, so a carry would run ahead of the server)
++    if (g_game.isChaosFreestep())
++        m_lastWalkEndTicks = 0;
++
+     Creature::walk(startPos, newPos);
++    m_chaosFreestep.pendingAt.push_back(g_clock.millis());
++}
++
++// Chaos (base patch 0250, chaosfreestep.h): the gate of a key step with continuous walking
++bool LocalPlayer::chaosFreestepCanWalk()
++{
++    const ticks_t now = g_clock.millis();
++    chaos::freestep::sync(m_chaosFreestep, m_preWalking.size(), now);
++    // the server's own walk (a clicked path) gives way to a key at once, as before; Game::walk sends the stop
++    if (!isPreWalking() && isServerWalking())
++        return true;
++    // as the stock rule: no step on from a predicted tile that blocks (a creature stepped onto it)
++    const TilePtr& head = g_map.getTile(getPrewalkingPosition(true));
++    if (isPreWalking() && head && head->isBlocking())
++        return false;
++    return chaos::freestep::gate(m_chaosFreestep, m_preWalking.size(), now, ChaosFreestepConfig).gate ==
++           chaos::freestep::Gate::Go;
++}
++
++// Chaos (base patch 0250): when Game::walk tries a refused key step again (-1: continuous walking is off)
++int LocalPlayer::chaosFreestepWaitMs()
++{
++    if (!g_game.isChaosFreestep())
++        return -1;
++    const ticks_t now = g_clock.millis();
++    if (m_walkLockExpiration != 0 && now < m_walkLockExpiration)
++        return (int)(m_walkLockExpiration - now);
++    chaos::freestep::sync(m_chaosFreestep, m_preWalking.size(), now);
++    const auto d = chaos::freestep::gate(m_chaosFreestep, m_preWalking.size(), now, ChaosFreestepConfig);
++    return d.gate == chaos::freestep::Gate::Go ? ChaosFreestepConfig.pollMs : d.waitMs;
++}
++
++void LocalPlayer::chaosFreestepNoteSend(bool prewalked)
++{
++    chaos::freestep::noteSend(m_chaosFreestep, g_clock.millis(), getStepDuration(), prewalked, ChaosFreestepConfig);
++}
++
++void LocalPlayer::chaosFreestepSetPath(const Position& start, const std::vector<Otc::Direction>& dirs)
++{
++    m_chaosFreestepPath.clear();
++    m_chaosFreestepPath.reserve(dirs.size() + 1);
++    Position pos = start;
++    m_chaosFreestepPath.push_back(pos);
++    for (const Otc::Direction dir : dirs) {
++        pos = pos.translatedToDirection(dir);
++        m_chaosFreestepPath.push_back(pos);
++    }
++}
++
++void LocalPlayer::chaosFreestepEndPath()
++{
++    m_chaosFreestepPath.clear();
++}
++
++// Chaos (base patch 0250): each walk update with continuous walking; true when it took over the end of the step
++bool LocalPlayer::chaosFreestepUpdate()
++{
++    const ticks_t now = g_clock.millis();
++    chaos::freestep::sync(m_chaosFreestep, m_preWalking.size(), now);
++    const int duration = getStepDuration();
++
++    // a step the server never confirmed (it lost it): back to the server's tile, as a refused step
++    if (chaos::freestep::stale(m_chaosFreestep, now, duration, ChaosFreestepConfig)) {
++        if (g_extras.debugWalking)
++            g_logger.info(stdext::format("[%i] freestep: an unconfirmed step was dropped", (int)now));
++        stopWalk();
++        g_map.requestVisibleTilesCacheUpdate();
++        return true;
++    }
++
++    // the server walks a clicked path: the next step on it starts now, the server's 0x6D confirms it
++    if (!isServerWalking() || m_chaosFreestepPath.empty())
++        return false;
++    if (!chaos::freestep::predict(m_preWalking.size(), m_walkTimer.ticksElapsed(), duration, ChaosFreestepConfig))
++        return false;
++    const Position head = getPrewalkingPosition(true);
++    const int next = chaos::freestep::nextOnPath(m_chaosFreestepPath, head);
++    if (next < 0) {
++        m_chaosFreestepPath.clear();
++        return false;
++    }
++    const Position to = m_chaosFreestepPath[next];
++    const TilePtr& tile = g_map.getTile(to);
++    if (!tile || !tile->isWalkable() || to.z != head.z)
++        return false;
++    preWalk(head.getDirectionFromPosition(to));
++    return true;
+ }
+ 
+ void LocalPlayer::cancelNewWalk(Otc::Direction dir)
+@@ -344,6 +443,7 @@ void LocalPlayer::stopAutoWalk()
+     m_autoWalkDestination = Position();
+     m_lastAutoWalkPosition = Position();
+     m_autoWalkPathFindFlags = 0;
++    m_chaosFreestepPath.clear(); // Chaos (base patch 0250)
+ 
+     if (m_autoWalkContinueEvent) {
+         m_autoWalkContinueEvent->cancel();
+@@ -359,6 +459,8 @@ void LocalPlayer::stopWalk() {
+     Creature::stopWalk(); // will call terminateWalk
+ 
+     m_preWalking.clear();
++    chaos::freestep::cancel(m_chaosFreestep); // Chaos (base patch 0250): the predicted steps go with the prewalk list
++    m_chaosFreestepPath.clear();
+ }
+ 
+ void LocalPlayer::updateWalkOffset(uint8 totalPixelsWalked, bool inNextFrame)
+@@ -387,6 +489,10 @@ void LocalPlayer::updateWalk()
+ 
+     Creature::updateWalk();
+ 
++    // Chaos (base patch 0250): continuous walking: a lost step, or the next predicted step of a clicked path
++    if (m_walking && g_game.isChaosFreestep() && chaosFreestepUpdate())
++        return;
++
+     // terminate walk only when client and server side walk are completed
+     if (m_walking && m_walkTimer.ticksElapsed() >= getStepDuration()) {
+         m_lastPrewalkDone = true;
+diff --git a/src/client/localplayer.h b/src/client/localplayer.h
+--- a/src/client/localplayer.h
++++ b/src/client/localplayer.h
+@@ -25,6 +25,7 @@
+ 
+ #include "player.h"
+ #include "walkmatrix.h"
++#include "chaosfreestep.h"
+ 
+ #include <cstdint>
+ #include <map>
+@@ -182,6 +183,12 @@ public:
+     void startServerWalking() { m_serverWalking = true; }
+     void finishServerWalking() { m_serverWalking = false; }
+ 
++    // Chaos (base patch 0250, chaosfreestep.h): continuous walking (Options > Controls "Continuous walking")
++    int chaosFreestepWaitMs();
++    void chaosFreestepNoteSend(bool prewalked);
++    void chaosFreestepSetPath(const Position& start, const std::vector<Otc::Direction>& dirs);
++    void chaosFreestepEndPath();
++
+ protected:
+     void walk(const Position& oldPos, const Position& newPos) override;
+     void cancelWalk(Otc::Direction direction = Otc::InvalidDirection);
+@@ -215,6 +222,11 @@ private:
+     bool m_serverWalking = false;
+     bool m_lastPrewalkDone = false;
+     WalkMatrix m_walkMatrix;
++    // Chaos (base patch 0250): the send gate and the steps of the prewalk list, the clicked path the server walks
++    chaos::freestep::State m_chaosFreestep;
++    std::vector<Position> m_chaosFreestepPath;
++    bool chaosFreestepCanWalk();
++    bool chaosFreestepUpdate();
+ 
+     bool m_premium = false;
+     bool m_known = false;
+diff --git a/src/client/luafunctions_client.cpp b/src/client/luafunctions_client.cpp
+--- a/src/client/luafunctions_client.cpp
++++ b/src/client/luafunctions_client.cpp
+@@ -511,6 +511,8 @@ void Client::registerLuaFunctions()
+ 
+     g_lua.bindSingletonFunction("g_game", "getMaxPreWalkingSteps", &Game::getMaxPreWalkingSteps, &g_game);
+     g_lua.bindSingletonFunction("g_game", "setMaxPreWalkingSteps", &Game::setMaxPreWalkingSteps, &g_game);
++    g_lua.bindSingletonFunction("g_game", "setChaosFreestep", &Game::setChaosFreestep, &g_game); // Chaos (base patch 0250)
++    g_lua.bindSingletonFunction("g_game", "isChaosFreestep", &Game::isChaosFreestep, &g_game);
+     g_lua.bindSingletonFunction("g_game", "ignoreServerDirection", &Game::ignoreServerDirection, &g_game);
+     g_lua.bindSingletonFunction("g_game", "showRealDirection", &Game::showRealDirection, &g_game);
+     g_lua.bindSingletonFunction("g_game", "enableTileThingLuaCallback", &Game::enableTileThingLuaCallback, &g_game);
