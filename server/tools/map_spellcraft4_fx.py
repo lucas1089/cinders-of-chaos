@@ -134,9 +134,9 @@ def assign(base_rows=None, cat=None, old_cat=None, hand=None):
         name, role, el = r['name'], r['role'], r['element']
         words = M.words_of(name, *r['spell'].split()) | set(M.ROLE_WORDS[role].split())
         was = r['art']
-        oe = old_cat['%s_e' % was] if role in ('cone', 'beam') else old_cat[was]
-        orank = next((i for i, (p, f, _) in enumerate(M.ROLES[role]) if p == oe['pool'] and f == oe['family']), 9)
-        was_score = score_of(words, el, role, re.sub(r'^(m3|m4|mv|sc3)_', 'sc3_', was), oe, orank)
+        old_e = old_cat['%s_e' % was] if role in ('cone', 'beam') else old_cat[was]
+        old_rank = next((i for i, (p, f, _) in enumerate(M.ROLES[role]) if p == old_e['pool'] and f == old_e['family']), 9)
+        was_score = score_of(words, el, role, re.sub(r'^(m3|m4|mv|sc3)_', 'sc3_', was), old_e, old_rank)
         cands = []
         for n, e, rank in pools[role]:
             if not M.element_ok(el, e['el']):
