@@ -793,15 +793,29 @@ WIDE_BEGIN = '\t-- BEGIN gen_spellcraft3_fx.py (O896): the projectiles of pair 1
 WIDE_END = '\t-- END gen_spellcraft3_fx.py'
 
 
-def wide_text(rows):
-    """chaos_wide_missiles.lua with the fallback rows of this step's missiles between the markers of C.FALLBACK"""
-    text = open(WIDE, encoding='utf-8', newline='').read()
-    block = [WIDE_BEGIN] + ['\t[%s] = %d,' % (r['id'], fallback(r)) for r in rows if r['kind'] == 'missile'] + [WIDE_END]
+def replace_fallback_block(text, begin, end, block):
+    """C.FALLBACK of chaos_wide_missiles.lua with the rows of one tool between its markers: the block in place when its
+    markers are there, else at the end of the table; the rows of other tools are kept (O1002: two tools write here)"""
     pat = re.compile(r'C\.FALLBACK = \{(?:\}|\n(?:.*\n)*?\})\n')
     m = pat.search(text)
     assert m, 'chaos_wide_missiles.lua: no C.FALLBACK table'
-    new = 'C.FALLBACK = {\n' + '\n'.join(block) + '\n}\n'
+    body = m.group(0)[len('C.FALLBACK = {'):-2].split('\n')
+    body = [l for l in body if l]
+    if begin in body:
+        i = body.index(begin)
+        j = body.index(end, i)
+        body = body[:i] + [begin] + block + [end] + body[j + 1:]
+    else:
+        body = body + [begin] + block + [end]
+    new = 'C.FALLBACK = {\n' + '\n'.join(body) + '\n}\n'
     return text[:m.start()] + new + text[m.end():]
+
+
+def wide_text(rows):
+    """chaos_wide_missiles.lua with the fallback rows of this step's missiles between its markers in C.FALLBACK"""
+    text = open(WIDE, encoding='utf-8', newline='').read()
+    block = ['\t[%s] = %d,' % (r['id'], fallback(r)) for r in rows if r['kind'] == 'missile']
+    return replace_fallback_block(text, WIDE_BEGIN, WIDE_END, block)
 
 
 def ids(check, rows=None):

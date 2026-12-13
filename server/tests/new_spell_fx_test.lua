@@ -138,4 +138,64 @@ C.PACK = false
 ChaosNewSpellFxIds = {pair = 121, effects = {nsf_test_burst = {id = 9309, dx = 0, dy = 0, ms = 100, el = "fire"}}, missiles = {}}
 ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_burst") and sent[6].id == 9309, "the switch off: the code art again")
 
+-- O1002: the Vol. 4 table of pair 122 wins over the O993 pick, only while the pair 122 gate is on
+ChaosSpellcraft4SpellIds = nil
+dofile("data/lib/chaos_spellcraft4_spell_ids.lua")
+local V = ChaosSpellcraft4SpellIds
+eq(V.pair, 122, "the Vol. 4 table is of pair 122")
+local used4, n4 = {}, 0
+local function sc4Ok(name, e, want)
+	ok(e.id >= 9757 and e.id <= 10437, name .. ": a Vol. 4 effect id of pair 122")
+	ok(tags[e.id] == want or tags[e.id] == "any", name .. ": tagged " .. tostring(tags[e.id]) .. ", the spell is " .. want)
+	ok(not used4[e.id], name .. ": effect " .. e.id .. " taken once")
+	used4[e.id] = true
+end
+for name, e in pairs(V.effects) do
+	ok(real[name] and W.effects[name] and not W.heads[name], name .. ": a plain effect name of the O993 table")
+	sc4Ok(name, e, real[name].el)
+	n4 = n4 + 1
+end
+for name, set in pairs(V.heads) do
+	ok(W.heads[name], name .. ": a heading set of the O993 table (its plain alt stays)")
+	for _, d in ipairs({"n", "ne", "e", "se", "s", "sw", "w", "nw"}) do
+		sc4Ok(name .. "_" .. d, set[d], real[name].el)
+	end
+	n4 = n4 + 1
+end
+for name, m in pairs(V.missiles) do
+	ok(W.missiles[name], name .. ": a missile name of the O993 table")
+	ok(m.id >= 420 and m.id <= 446 and m.fb >= 1 and m.fb <= 255, name .. ": a missile of pair 122 with a fallback")
+	n4 = n4 + 1
+end
+ok(n4 > 0, "some names take a Vol. 4 effect")
+
+ChaosWideMissiles = {FALLBACK = {}, id = function(id, fb) return id end}
+ChaosSpellcraft4SpellIds = {pair = 122,
+	effects = {nsf_test_burst = {id = 9800, dx = 1, dy = 1, ms = 100, el = "fire", src = "a"}},
+	heads = {nsf_test_cone = {src = "b", n = {id = 10200, dx = 2, dy = 0}, e = {id = 10202, dx = 3, dy = 1},
+		ne = {id = 10201, dx = 0, dy = 0}, se = {id = 10203, dx = 0, dy = 0}, s = {id = 10204, dx = 0, dy = 0},
+		sw = {id = 10205, dx = 0, dy = 0}, w = {id = 10206, dx = 0, dy = 0}, nw = {id = 10207, dx = 0, dy = 0}}},
+	missiles = {nsf_test_orb = {id = 430, fb = 5, el = "fire", src = "c"}}}
+C.PACK = true
+C.ON = true
+C.ON4 = false
+sent = {}
+ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_burst") and sent[1].id == 6000, "below pair 122: the O993 pick")
+ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone", nil, 1) and sent[2].id == 6102, "below pair 122: the O993 heading")
+ok(C.shoot(from, {x = 2, y = 2, z = 7}, "nsf_test_orb") and sent[3].shot == 300, "below pair 122: the O993 missile")
+eq(C.fallbacks()[430], nil, "below pair 122: no Vol. 4 fallback")
+C.ON4 = true
+ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_burst") and sent[4].id == 9800 and sent[4].x == 101, "pair 122: the Vol. 4 effect")
+ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone", nil, 1) and sent[5].id == 10202 and sent[5].x == 103, "pair 122: east heading")
+ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_cone") and sent[6].id == 6001, "pair 122, no heading: the O993 plain alt")
+ok(C.headed("nsf_test_cone"), "pair 122: still headed")
+ok(C.shoot(from, {x = 2, y = 2, z = 7}, "nsf_test_orb") and sent[7].shot == 430, "pair 122: the Vol. 4 missile")
+eq(C.fallbacks()[430], 5, "pair 122: its fallback")
+C.SC4 = false
+ok(C.at({x = 100, y = 100, z = 7}, "nsf_test_burst") and sent[8].id == 6000, "the switch off: the O993 pick again")
+C.SC4 = true
+C.ON = false
+ok(not C.at({x = 100, y = 100, z = 7}, "nsf_test_burst"), "below pair 121 nothing at all")
+C.ON = true
+
 print("new_spell_fx_test: " .. checks .. " checks ok")

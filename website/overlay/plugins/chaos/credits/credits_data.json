@@ -159,7 +159,7 @@
      "name": "Pixel Spellcraft VFX Vol. 4 v2.0",
      "author": "WsT",
      "licence": "purchased; unlimited personal and commercial use, modified or not, no attribution needed (credit appreciated); no resale, redistribution, sublicensing or sharing of the assets, even modified, alone or in another pack, template or generator; never machine-learning training data; provided as is",
-     "use": "not in a pair yet; 2026-12-12 the selection of 288 of its 500 effects for a later pair (client/tools/sprites/art_import/spellcraft4v2_select.csv: names, roles and source digests only, no picture)"
+     "use": "pair 122 (O1002, client/tools/sprites/gen_spellcraft4_fx.py; prepared, not built yet): the 288 picks of its 500 effects (client/tools/sprites/art_import/spellcraft4v2_select.csv: names, roles and source digests only, no picture) as 681 effects (auras, circles, tile fields, bursts, area spells, impacts, status marks, and melee hits, cones and waves in eight headings) and 27 projectiles as 16-bit missiles; 23 slots of the new spells take one of them; the art is not in the repository, only in the sprite pair"
     },
     {
      "name": "Grid Magic 500",

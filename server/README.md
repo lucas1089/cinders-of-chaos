@@ -46884,3 +46884,32 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
 - **Counts** by line: Mystic 43, Monk 36, Ranger 36, Necromancer 32, Thief 32, Templar 31, Warrior 30.
   By set: 98 of O896 (sc3), 142 of O735 (81 mv, 32 m3, 29 m4); the 19 plain alts 8 sc3, 11 O735.
 - Tests: `tests/new_spell_fx_test.lua` (every id in the sets, tags, no id twice, headings, missiles and the door).
+
+## Spellcraft Vol. 4 effects (O1002) (`data/lib/chaos_spellcraft4_fx.lua`, `tools/map_spellcraft4_fx.py`, gate `chaosClientPair` 122)
+
+Owner 2026-12-13: "Quanto as magias dos zips novos, use as que podem se encaixar". Prepared, not built: the owner waits
+for more changes before pair 122.
+- **Art.** 681 effects 9757-10437 and 27 missiles 420-446 of the purchased Vol. 4 set, cut by
+  `client/tools/sprites/gen_spellcraft4_fx.py` (client/MANIFEST.md "Pair 122 (pending)"). Ids and send offsets:
+  `data/lib/chaos_spellcraft4_fx_ids.lua`; tags `sc4_` in `data/spells/spell_fx_elements.csv`; catalog
+  `data/spells/spellcraft4_fx_catalog.csv`; missile fallbacks in `data/lib/chaos_wide_missiles.lua` (O737).
+- **Gate.** `client_pair.PAIR_SPELLCRAFT4 = 122`. `PAIR_ASSETS` stays 121 until the pair is built and on windows-assets.
+- **Door.** `chaos_spellcraft4_fx.lua` (`ChaosSpellcraft4Fx`, the O896 door shape: `at`, `to`, `headed`, `shoot`,
+  `entry`, `missile`) sends nothing while `chaosClientPair` is below 122. No spell calls it yet: the set is a pool.
+- **New spells.** `tools/map_spellcraft4_fx.py` offers the Vol. 4 effects to the 240 names of the O993 table. A name
+  takes one only when it scores higher than its O993 pick by 1.0 (3.0 for a hand-reviewed O993 pick) and reaches 3.0.
+  The score is the O993 one (words, element, size); role and element stay. Each Vol. 4 effect goes to one name; the
+  melee sets stay out. Words that draw the opposite of a role are avoided: a plague or a brand on a heal, a healing
+  bloom or a revive halo on an attack, a halberd swing as a cone or wave. Every pick was cut and looked at locally.
+  `data/spells/spellcraft4_spell_overrides.csv` holds the hand rows (`keep` keeps the O993 pick). Out:
+  `data/spells/spellcraft4_spell_fx.csv` and `data/lib/chaos_spellcraft4_spell_ids.lua`.
+- **Result.** 23 of 240 names: 11 tiles, 3 buffs, 2 auras, 2 debuffs, 2 hits, 1 heal, 1 area, 1 missile. By line:
+  Monk 6, Mystic 5, Thief 4, Templar 3, Warrior 3, Necromancer 2. No cone or beam: no Vol. 4 set beat its O993 set.
+- **Below pair 122 nothing changes.** `chaos_new_spell_fx.lua` reads the Vol. 4 table only while `C.ON4`
+  (`chaosClientPair` >= `C.PAIR4` 122). Below it the file is never loaded and every name sends its O993 pick, byte for
+  byte. A cone or wave keeps its O993 plain alt. `C.SC4 = false` is a test switch.
+- **Existing spells** keep their ChaosVfx / ChaosFxPass art. Moving them onto Vol. 4 needs a look at each spell in a
+  client; left for later.
+- Tests: `tests/spellcraft4_fx_test.lua`, `tests/new_spell_fx_test.lua` (the Vol. 4 table: ids, tags, once, the gate),
+  `tests/wide_missiles_test.lua` in the server loop; `tools/map_spellcraft4_fx_test.py`;
+  `client/tools/sprites/gen_spellcraft4_fx_test.py`.

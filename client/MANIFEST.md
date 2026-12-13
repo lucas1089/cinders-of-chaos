@@ -10113,6 +10113,32 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
+## Pair 122 (pending) (O1002; prepared 2026-12-13, not built: the owner waits for more changes)
+- **What.** Owner 2026-12-13: "Quanto as magias dos zips novos, use as que podem se encaixar". The 288 picks of the
+  Vol. 4 v2.0 selection (`art_import/spellcraft4v2_select.csv`, O1002 a) cut by `tools/sprites/gen_spellcraft4_fx.py`:
+  681 effects 9757-10437 (33 auras, 14 circles, 46 tile fields, 29 bursts, 17 area spells, 34 impacts, 28 status marks,
+  and 60 sets of 8 headings: 34 melee hits, 13 cones, 13 waves) and 27 missiles 420-446 (16-bit, O737; one-byte
+  fallback by tag in `data/lib/chaos_wide_missiles.lua`). 0 out. No pack picture or name in git: only
+  `art_import/spellcraft4_fx.csv` (src = 12 hex of the sheet file) and `spellcraft4_fx.sums`.
+- **Cut.** The O896 house rules (alpha 0 / 144 / 255, lone pixels, empty and equal frames, loops that close, one-shots
+  end blank), 100 ms a phase for effects and 83 ms for missiles (docs/SPRITE_CRAFT.md). The 64 px picks halved. The
+  pack's foot point is a quarter tile right of and below the tile centre: the body families (aura, circle, impact,
+  status, melee) move by (-8, -4) onto ours (O585); tile, burst, area, cone and wave keep the pack's place. The mesh
+  rule of the selection holds (five named sigils pass).
+- **Generated.** `ids` writes `server/data/lib/chaos_spellcraft4_fx_ids.lua`, the 681 `sc4_` tags of
+  `spell_fx_elements.csv` (element by name, kept when the hue agrees, else `any`), `spells/spellcraft4_fx_catalog.csv`,
+  708 keep rows of `hd_fx_map.csv` and the missile fallback block. `check` holds them all.
+- **Build order** (on the machine that holds the pack, never sent to a service):
+  1. `python3 -I client/tools/sprites/gen_spellcraft4_fx.py build P121/Tibia.dat P121/Tibia.spr OUT --src X1_DIR --src X2_DIR`
+     (pair 121 only, by its dat md5 4512de89...; refused when the cut differs from the committed table).
+  2. `python3 -I client/tools/sprites/gen_spellcraft4_fx.py live OUT/Tibia.dat OUT/Tibia.spr` (the build runs it too).
+  3. Record the md5s here, put the pair on windows-assets (owner first), raise `client_pair.PAIR_ASSETS` to 122.
+  Until then `live` says pending on pair 121 and the server sends none of it (`PAIR_SPELLCRAFT4 = 122`).
+- **Server.** The door `data/lib/chaos_spellcraft4_fx.lua` and the new spell fit of `server/tools/map_spellcraft4_fx.py`
+  (server/README.md "Spellcraft Vol. 4 effects (O1002)").
+- **Tests**: `gen_spellcraft4_fx_test.py` (synthetic 32 and 64 px set, a cone, a missile and a reject, built into a
+  synthetic pair 121 and read back, the refusals; fx venv).
+
 ## Pair 121 (O982; 2026-12-12, built here; `PAIR_ASSETS` 121; windows-assets d3a21a88 (owner "Pode", for the new spell-art pair))
 - **md5**: dat 4512de8992b36c1d3c9ee2bc656814d6 (16,703,426 bytes), spr 07c072731d3d9cfa45036ba632be00b6 (1,724,457,028 bytes).
   Built from pair 120 (dat aeb6c2972b514d0f44e22f0e0e3315d2, rebuilt here from pair 119 slim by `gen_campaign_bosses.py build`

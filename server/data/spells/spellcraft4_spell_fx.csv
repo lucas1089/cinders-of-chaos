@@ -1,0 +1,24 @@
+name,line,role,element,was,was_score,art,id,score,reason
+nsf_monk_ash_petals,Monk,tile,fire,sc3_flame_bloom,-1.6,sc4_ash_flurry,9807,7.4,rule
+nsf_monk_harmony_breath,Monk,heal,earth,mv_impact_holy_heal_nature,-2.8,sc4_bramble_cocoon,9760,4.9,rule
+nsf_monk_hollow_orbit,Monk,buff,death,mv_aura_blood_moon_void,4.3,sc4_ribcage_bulwark,9779,6.2,rule
+nsf_monk_iron_gate,Monk,hit,earth,sc3_stone_impale_se,1.3,sc4_sand_puff_impact,9919,6.5,rule
+nsf_monk_link_fire,Monk,hit,fire,sc3_flame_graze,9.6,sc4_hell_chain_snap,9906,11.5,rule
+nsf_monk_vanish_kick,Monk,tile,physical,sc3_spirit_flurry_se,-9.9,sc4_parry_steel_clash,9914,4.6,rule
+nsf_mystic_blast_fire,Mystic,tile,fire,m3_ember_eddy,6.8,sc4_pyre_flare_blast,9833,14.9,rule
+nsf_mystic_brittle,Mystic,debuff,ice,m4_st_frozen,7.7,sc4_frost_breath_chill,9939,14.9,rule
+nsf_mystic_cage_bolt,Mystic,tile,energy,m4_fbb_hit_lightning,1.6,sc4_plasma_cell_burst,9831,4.9,rule
+nsf_mystic_frost_lattice,Mystic,tile,ice,m4_fb_freeze_crack,1.6,sc4_hoarfrost_bomb,9822,7.4,rule
+nsf_mystic_static_orb,Mystic,missile,energy,sc3_thunder_drill,5.5,sc4_tesla_tri_orb,443,6.8,rule
+nsf_necromancer_enfeeble,Necromancer,debuff,death,sc3_shadow_siphon,8.0,sc4_bat_cursed_mark,9932,10.5,rule
+nsf_necromancer_throne_spikes,Necromancer,tile,physical,sc3_sand_bloom,-8.1,sc4_stonefang_spike,9842,5.9,rule
+nsf_templar_censer,Templar,area,fire,m4_blastb_ember_rain,4.6,sc4_pyre_compass,9799,6.2,rule
+nsf_templar_fervor_ring,Templar,aura,holy,mv_aura_heartbloom_gold,8.0,sc4_seraph_plume_ring,9782,12.4,rule
+nsf_templar_pyre_oath,Templar,buff,fire,m4_st_berserk,-0.3,sc4_ignis_mantilla,9770,3.7,a ring of fire round the body for an oath of fire
+nsf_thief_cloak,Thief,aura,death,mv_aura_bone_ward_blood,10.5,sc4_bat_swarm_cloak,9758,11.5,rule
+nsf_thief_clone,Thief,tile,death,sc3_shadow_rupture,4.0,sc4_eclipse_mirror_crack,9902,7.1,rule
+nsf_thief_moondrop,Thief,tile,death,m3_crypt_thorn_burst,-3.2,sc4_void_pinhole,9849,4.9,rule
+nsf_thief_shadowcut,Thief,tile,death,mv_impact_cross_slash_blood,-3.8,sc4_sanguine_spurt,9838,4.9,rule
+nsf_warrior_forge,Warrior,buff,fire,sc3_flame_skin,7.4,sc4_forge_chain_mantle,9765,17.1,rule
+nsf_warrior_quake,Warrior,tile,earth,m3_boulder_stomp,5.3,sc4_quake_fissure,9834,15.9,rule
+nsf_warrior_rampage,Warrior,tile,physical,sc3_crimson_bloom,-8.1,sc4_ground_eruption,9820,3.4,rule
