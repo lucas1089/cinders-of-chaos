@@ -448,7 +448,10 @@ class RBot(Bot):
             if path is None:
                 return {'pos': list(self.pos), 'err': 'no path'}
             return {'pos': list(self.pos), 'dist': d, 'path': path}
-        return Bot.helper(self, command, kind, wait)
+        if w[0] == 'tile':   # O1001: a door of the map file still closed in game is solid
+            p = tuple(int(v) for v in w[1:4])
+            return {'x': p[0], 'y': p[1], 'z': p[2], 'solid': p in self.closed and p not in self.opened}
+        return await Bot.helper(self, command, kind, wait)
 
     async def walk(self, steps):
         done = 0
@@ -823,7 +826,7 @@ async def two_targets(b, drop_anchor=False):
     st = W.new_state([], {})
     first = await W.run_target(b, Ex(b.name), st, W.target('act:p:zone:a', 'zone', 'act:p', (1100, 1040, 7), 'A'))
     b.pos, b.lost = (1000, 1000, 7), True
-    b.flee_log.append((b.clock, 100, 'town'))
+    b.flee_log.append((b.clock - 0.1, 100, 'town'))
     if drop_anchor:
         st.pop('anchors', None)
     second = await W.run_target(b, Ex(b.name), st, W.target('act:p:zone:b', 'zone', 'act:p', (1110, 1040, 7), 'B'))
@@ -870,6 +873,130 @@ try:
 finally:
     W.AROUND = old_around
 ok(how != 'foot', 'the fault reproduced: without the other tiles the walk ends "no path" (%s)' % how)
+
+# ---------------------------------------------------------------- O1001: live run 49074680966, each fault reproduced
+# the shield bots ran out of mana potions (06:22, 06:25, 07:22) and fled on their mana every 30 s: after a flee the bot tops its
+# potions up in the temple (`!tester bag`, `!tester info`)
+fb = FleeBot(Map(), 'F', at=(1060, 1040, 7))
+r, st = asyncio.run(one_target(fb, zone))
+eq(r['result'], 'ok', 'a flee: walked again, ok (%s)' % r['reason'])
+ok('bag' in fb.cmds and 'info' in fb.cmds, 'the bot tops its potions up after the flee (%s)' % fb.cmds[:8])
+eq(st.get('restocks'), 1, 'the restock is counted')
+ok(any(x.startswith('walk (O1001)') for x in W.report_lines(st)), 'the report says so')
+
+
+class RaceBot(FleeBot):
+    """the flee is said while the bot's tile is read (`campaign state` on its way): the helper answers from the temple"""
+
+    def __init__(self, m, name, at, race_at=1):
+        FleeBot.__init__(self, m, name, at, flees=0)
+        self.reads, self.race_at = 0, race_at
+
+    async def helper(self, command, kind, wait=4.0):
+        if command == 'campaign state':
+            self.reads += 1
+            if self.reads == self.race_at:
+                self.flee_log.append((self.clock + 0.1, 100, 'town'))
+                self.pos, self.lost = (1000, 1000, 7), True
+        return await FleeBot.helper(self, command, kind, wait)
+
+
+async def walked(b, t):
+    st = W.new_state([], {})
+    region = {'id': 'act:p', 'start': (1060, 1040, 7), 'targets': [t]}
+    await W.walk_region(b, Ex(b.name), st, region)
+    return st['rows'][0], st
+
+
+rb = RaceBot(Map(), 'F', at=(1060, 1040, 7), race_at=3)
+r, st = asyncio.run(walked(rb, zone))
+eq(r['result'], 'ok', 'a flee said while the tile is read: seen, walked back from, ok (%s)' % r['reason'])
+ok(st.get('flee_missed', 0) + st.get('flee_resumes', 0) >= 1, 'counted (%s)' % {k: st.get(k) for k in ('flee_missed', 'flee_resumes')})
+old_here = W.here_at
+
+
+async def here_after(io):   # the order of before O1001: the time taken after the read
+    p = await W.where(io)
+    return io.now(), p
+
+
+W.here_at = here_after
+old_far = W.FLED_FAR
+W.FLED_FAR = 10 ** 6   # and no anchor check (O999's own check is far_from as well)
+try:
+    rb = RaceBot(Map(), 'F', at=(1060, 1040, 7), race_at=3)
+    r, st = asyncio.run(walked(rb, zone))
+finally:
+    W.here_at, W.FLED_FAR = old_here, old_far
+eq(r['result'], 'fail', 'the fault reproduced: the time after the read misses the flee, the walk starts in the temple (%s)'
+   % r['reason'])
+ok('1000, 100' in r['reason'] or '1000, 1001' in r['reason'] or 'walk ended' in r['reason'], 'it ends by the temple (%s)' % r['reason'])
+
+
+class MissBot(FleeBot):
+    """the first TEST ONLY step back after a flee finds no free tile (a pack round the spot): the bot stays in the temple"""
+
+    def __init__(self, m, name, at, misses=1):
+        FleeBot.__init__(self, m, name, at, flees=1)
+        self.misses = misses
+
+    async def helper(self, command, kind, wait=4.0):
+        if command.startswith('campaign go') and self.lost and self.misses > 0:
+            self.misses -= 1
+            self.cmds.append(command)
+            self.clock += 0.3
+            return {'pos': list(self.pos), 'err': 'no free tile there'}
+        return await FleeBot.helper(self, command, kind, wait)
+
+
+mb = MissBot(Map(), 'F', at=(1060, 1040, 7))
+r, st = asyncio.run(walked(mb, zone))
+eq(r['result'], 'ok', 'a step back that did not land is sent again: ok (%s)' % r['reason'])
+ok(st.get('back_again', 0) >= 1, 'counted (%s)' % st.get('back_again'))
+old_tries, old_far = W.BACK_TRIES, W.FLED_FAR
+W.BACK_TRIES, W.FLED_FAR = 1, 10 ** 6
+try:
+    mb = MissBot(Map(), 'F', at=(1060, 1040, 7))
+    r, st = asyncio.run(walked(mb, zone))
+finally:
+    W.BACK_TRIES, W.FLED_FAR = old_tries, old_far
+eq(r['result'], 'fail', 'the fault reproduced: one step back and no anchor check, the walk goes on from the temple (%s)' % r['reason'])
+# the step back goes to the anchor, not to a `before` read in the temple (every later step back went to the temple)
+mb = MissBot(Map(), 'F', at=(1060, 1040, 7), misses=W.BACK_TRIES)
+r, st = asyncio.run(walked(mb, zone))
+eq(st.get('back_missed'), 1, 'a step back that never landed is counted')
+ok(r['result'] == 'ok' and st.get('flee_missed', 0) >= 1, 'the next try sees the bot far from its anchor and steps it back (%s, %s)' % (
+    r['reason'], st.get('flee_missed')))
+ok(not any(c.startswith('campaign go 1000 100') for c in mb.cmds), 'no step back to the temple tile (%s)' % mb.cmds)
+
+# a region's anchor is its start, not the last spot of the region before
+st = W.new_state([], {})
+st['anchors'] = {'F': (0.0, (5000, 5000, 7))}
+fb = FleeBot(Map(), 'F', at=(1060, 1040, 7), flees=1)
+asyncio.run(W.walk_region(fb, Ex('F'), st, {'id': 'act:p', 'start': (1060, 1040, 7), 'targets': [zone]}))
+ok(not any(c.startswith('campaign go 5000') for c in fb.cmds), 'a flee in the region goes back inside it (%s)' % fb.cmds)
+eq(st['rows'][0]['result'], 'ok', 'and the target is ok')
+
+# a door the router read closed from the map file but a bot opened before: no use sent (203 "cannot use object" live)
+walk, doors = grid()
+b = RBot(walk, doors, (2, 2, 7))
+b.opened.add((WALL_X, 20, 7))
+uses = []
+real_use = b.use_at
+
+
+async def use_count(pos, cid, stack=0, wait=1.5):
+    uses.append(tuple(pos))
+    return await real_use(pos, cid, stack, wait)
+
+
+b.use_at = use_count
+how, st = asyncio.run(walk_once(WR.Router.from_grid(walk, (), doors), b, far_target()))
+eq(how, 'foot', 'through the open door: reached (%s)' % how)
+eq((uses, st['routes']['doors'], st['routes']['doors_open']), ([], 0, 1), 'no use of an open door, counted as found open')
+b = RBot(walk, doors, (2, 2, 7))
+how, st = asyncio.run(walk_once(WR.Router.from_grid(walk, (), doors), b, far_target()))
+eq((how, st['routes']['doors']), ('foot', 1), 'a closed door is still opened by use')
 
 # offline: every target holds on the map (the engine's search on each leg), the same walk order
 holdr = W.hold(WR.Router.from_grid(walk, (), doors), [{'id': 'act:t', 'start': (2, 2, 7), 'targets': [far_target()]}])

@@ -12275,6 +12275,29 @@ holds all 143, and a route exists from where each failing walk ended. The faults
 
 The report has a line `walk (O999)` with the counts.
 
+### World walk after O999 (O1001)
+
+Live run 49074680966 (after O999): ok 94, fail 22, skip 27 of 143, 7 deaths. The rows of acts II, IV, V and VI still ended
+near Brenmoor as "no path". The map holds: `--hold` holds 143, and the router finds every one of them from the Brenmoor
+temple too (1500 to 3900 tiles on foot; the world is on foot, no boat or travel NPC between). The bot started those walks in
+the temple:
+
+- **No potions.** The three shield bots drank 114 to 134 mana potions and ran out (06:22, 06:25, 07:22). The world walk never
+  asked `!tester bag`, the potion top-up. From then on they fled on their mana every 30 s (Aad 245 flees). After a flee the bot
+  now tops up in the temple: `!tester bag`, then `!tester info` for its potion ids (`restock`).
+- **Flee during a read.** A flee said while `campaign state` was on its way put the bot in the temple before the answer. The
+  time was taken after the read, so the flee was not seen. `here_at` takes it before.
+- **Step back to the temple.** A step back that did not land left the bot in the temple, and its next `before` was the temple.
+  Each later step back went there (console: `campaign go 40184,40588,7` and the like for Aad, round and round). The step back
+  now goes to the anchor (where the bot last stood with no flee since), is checked and sent again (`go_back`, `BACK_TRIES` 3).
+  The anchor is kept at each try and reset at a region's start. A bot far from its anchor after a flee no walk saw is rested
+  and stepped back (`flee_missed`).
+- **Cannot use object.** The router reads the 32 doors of the world closed from the map file. Once a bot opened one it stays
+  open, and the use with the closed door's client id was refused (203 of 222 uses, mostly the two Brenmoor temple doors on the
+  walks out after a flee). A door is used only while `!tester tile` says it is solid (`doors_open` counts the others).
+
+The report has a line `walk (O1001)` with the counts.
+
 ### Tester report fixes (O823)
 
 From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their
