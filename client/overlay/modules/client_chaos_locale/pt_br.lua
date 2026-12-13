@@ -8736,6 +8736,9 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Soaked"] = "Encharcado",
   ["Debuff icons under monster bars"] = "Ícones de debuffs sob as barras dos monstros",
   ["Small icons under the health bar of a monster show the burns, poisons, bleeds, slows,\nstuns and other debuffs on it, with a thin line for the time left. Yours are bright,\nthose of other players are dim. Up to six a monster."] = "Ícones pequenos sob a barra de vida de um monstro mostram as queimaduras, venenos, sangramentos,\nlentidões, atordoamentos e outros debuffs nele, com uma linha fina para o tempo restante. Os seus são\nclaros, os de outros jogadores são apagados. Até seis por monstro.",
+  -- base patch 0250 (O1003): Options > Controls "Continuous walking" (freestep: no stop between steps)
+  ["Continuous walking"] = "Andar contínuo",
+  ["When enabled, a held key or a clicked path walks with no stop between\nsteps: the next step starts the moment the last one ends, never\nfaster than the server allows. A refused step puts you back on your tile."] = "Ligado, uma tecla segurada ou um caminho clicado anda sem parar entre\nos passos: o próximo passo começa no instante em que o anterior termina, nunca\nmais rápido do que o servidor permite. Um passo recusado volta você ao seu piso.",
   -- base patch 0249 (O994): Options > Graphics "Effects behind characters" (the engine draws the effects under the creatures)
   ["Effects behind characters"] = "Efeitos atrás dos personagens",
   ["Spell and hit effects are drawn under the characters and monsters, so an effect\nnever hides who stands there. Effects on empty tiles do not change. Off is the\nold look, with every effect over the characters."] = "Os efeitos de magias e golpes são desenhados por baixo dos personagens e monstros, então um\nefeito nunca esconde quem está ali. Os efeitos em pisos vazios não mudam. Desligado é o\nvisual antigo, com todo efeito por cima dos personagens.",

@@ -1398,6 +1398,18 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosselfsync_test.cpp -o "$d/chaosselfsync_asan"
           "$d/chaosselfsync_asan"
 
+      - name: Continuous walking (base patch 0250, O1003; patch shape and C++ header)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/freestep_patch_test.py
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/client\/chaosfreestep\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0250-continuous-walking.patch > "$d/chaosfreestep.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosfreestep_test.cpp -o "$d/chaosfreestep_test"
+          "$d/chaosfreestep_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosfreestep_test.cpp -o "$d/chaosfreestep_asan"
+          "$d/chaosfreestep_asan"
+
       - name: Damage numbers both ways patch shape (base patch 0241)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/text_row_patch_test.py
