@@ -2205,7 +2205,7 @@ the 10.98 cooldown packet sends one byte. Fifteen base spells had ids 258-397 an
 Radiant Shard (258) was spell 2: casting it put Deep Mending on its 26 s cooldown; Arcane Ripple (394) locked Smoulder
 Brand (138), Break Glamour (395) Hex of Withering, Gravity Snare (396) Galvanic Mark, Shatterfrost (262) Fleetfoot
 (6); and the client showed the cooldown on the wrong spell. `patch_spell_ids.py DATA_DIR [--dry-run]` (run by the
-`spells` step after `register_spells.py`) finds each of them by its script and gives it a fixed free id: Radiant Shard 34,
+`spells` step before `register_spells.py` since O1000) finds each of them by its script and gives it a fixed free id: Radiant Shard 34,
 Lance of the Grave 35, Headsman's Hurl 37, Shatterfrost 40, Quakeburst 41, Hallowed Ground 46, Fading Step 47, Crossfire
 Hex 52, Bewitching Hex 53, Wash Taint 58, Dread 60, Arcane Ripple 85, Break Glamour 164, Gravity Snare 165, Riftbolt 168,
 Sunder Guard 171 (Earthrend keeps 106). Three base scripts also start their own cooldown condition with the old id as sub
@@ -2214,6 +2214,14 @@ refuses when a new id is taken. The client's spell table uses the same ids (`cli
 spellfix.lua`). Run on the test server: 16 ids and 3 sub ids changed, a second run changed nothing, Radiant Shard came
 back as spell 34 with its 26 s cooldown in the client. Sunder Guard's attack group cooldown was 12 s (base data), so a
 Mystic who cast it had no attack spell for 12 s; 2 s since the rotation pass ("Spell timings" below).
+
+O1000: live tester run 49053432348 (chaosWideSpellIds true) failed at this step on a fresh base: `register_spells.py` ran
+first and refused Banner of the Iron Band 261, Colossus Rebound 268, Ember Palm Strike 391 and Seven Point Strike 394 (O982
+ids), still held by the stock Headsman's Hurl, Hallowed Ground, Bewitching Hex and Arcane Ripple. With the switch off the
+new spells were held back, so nothing collided. Now `patch_spell_ids.py` runs before `register_spells.py`, and
+`register_spells.py` counts a stock spell whose script is in `NEW_IDS` with its new id (any order works). Test:
+`register_spells_test.py` (a synthetic base with every stock id, both orders, a second run changes nothing). On a copy
+of the base: files, lib, vocations, spells, archery pass with the switch on, a second run changes nothing, off then on works.
 
 ### Ids freed by the ammunition conjure spells (2026-10-18)
 
