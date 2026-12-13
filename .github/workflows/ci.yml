@@ -1410,6 +1410,20 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosfreestep_test.cpp -o "$d/chaosfreestep_asan"
           "$d/chaosfreestep_asan"
 
+      - name: Diagonal step in a straight step's time (base patch 0251, O1005; patch shape and C++ header with 0250's)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/diagstep_patch_test.py
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/src/client/chaosfreestep.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0250-continuous-walking.patch > "$d/chaosfreestep.h"
+          awk '$0 == "+++ b/src/client/chaosdiagstep.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0251-diagonal-same-step.patch > "$d/chaosdiagstep.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosdiagstep_test.cpp -o "$d/chaosdiagstep_test"
+          "$d/chaosdiagstep_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosdiagstep_test.cpp -o "$d/chaosdiagstep_asan"
+          "$d/chaosdiagstep_asan"
+
       - name: Damage numbers both ways patch shape (base patch 0241)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/text_row_patch_test.py

@@ -10,6 +10,10 @@
 --   tick    a GlobalEvent every cfg.tickMs looks at every online player; player:setFreestep is called only on a change
 --   login   the state is set at once; logout drops the cache
 --   other systems may call ChaosFreestep.refresh(player) right after they move a player into or out of a PvP place
+-- Walk rules (O1005): the engine's playerDiagonalSameStep (a player's diagonal step costs a straight one, src-patch 0101)
+-- goes to the client on extended opcode 112 (ChaosOpcodes.walkRules, client game_walkrules, client base patch 0251), so
+-- the client waits the same step time: state {d = 1 | 0} at login, on the client's hello, and to every online player when
+-- the tick sees the key change (a config reload). Sent with or without Player.setFreestep: d = 0 on an engine without 0101.
 -- Without the engine patch (no Player.setFreestep) the file does nothing. Lua 5.1 / LuaJIT compatible.
 
 if not Chaos then
@@ -21,6 +25,7 @@ dofile("data/scripts/chaos/freestep_core.lua")
 ChaosFreestep = ChaosFreestep or {}
 local X = ChaosFreestep
 local K = ChaosFreestepCore
+local OPCODE = ChaosOpcodes.walkRules -- 112 (O1005): the walk rules for the client; the dispatch files the handler under it
 X.cache = X.cache or {} -- player id -> {flags, rivals} last sent
 
 local function cfg()
@@ -106,6 +111,38 @@ function X.refresh(player)
 	return st
 end
 
+-- the walk rules (O1005): what the engine does now, and the message to one player
+function X.sameStep()
+	return K.sameStepOf(rawget(_G, "configKeys"), rawget(_G, "configManager"))
+end
+
+function X.sendWalkRules(player, sameStep)
+	if not player then
+		return false
+	end
+	if sameStep == nil then
+		sameStep = X.sameStep()
+	end
+	return pcall(Chaos.send, player, OPCODE, "state", K.walkRules(sameStep)) and true or false
+end
+
+-- the tick: the key changed since the last look (a config reload), so every online player hears it
+function X.checkWalkRules()
+	local same = X.sameStep()
+	if X.lastSameStep == nil then
+		X.lastSameStep = same
+		return false
+	end
+	if same == X.lastSameStep then
+		return false
+	end
+	X.lastSameStep = same
+	for _, player in ipairs(Game.getPlayers()) do
+		X.sendWalkRules(player, same)
+	end
+	return true
+end
+
 function X.refreshAll()
 	for _, player in ipairs(Game.getPlayers()) do
 		X.refresh(player)
@@ -116,11 +153,31 @@ if CreatureEvent then
 	local login = CreatureEvent("ChaosFreestepLogin")
 	function login.onLogin(player)
 		player:registerEvent("ChaosFreestepLogout")
+		player:registerEvent("ChaosWalkRulesExtended")
 		X.cache[player:getId()] = nil
 		X.refresh(player)
+		X.sendWalkRules(player)
 		return true
 	end
 	login:register()
+
+	-- the client asks again (a module reload): hello -> state
+	local ext = CreatureEvent("ChaosWalkRulesExtended")
+	function ext.onExtendedOpcode(player, opcode, buffer)
+		if opcode ~= OPCODE then
+			return
+		end
+		local m = Chaos.decode(buffer)
+		if not m or m.action ~= "hello" then
+			return
+		end
+		if Chaos.limited and Chaos.limited(player, "walkrules.hello", 1000) then
+			return
+		end
+		X.sendWalkRules(player)
+	end
+	ext:type("extendedopcode")
+	ext:register()
 
 	local logout = CreatureEvent("ChaosFreestepLogout")
 	function logout.onLogout(player)
@@ -136,6 +193,7 @@ if GlobalEvent then
 		if X.available() then
 			X.refreshAll()
 		end
+		X.checkWalkRules()
 		return true
 	end
 	think:interval(cfg().tickMs or 1000)

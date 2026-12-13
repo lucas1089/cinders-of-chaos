@@ -600,6 +600,12 @@ Chaos.storage.treeJewels = 7103390
 -- change; +2..+9 free); no table
 ChaosOpcodes.pvpOptIn = 105
 Chaos.storage.pvpOptIn = 7103330
+-- Walk rules of the engine for the client (O1005; freestep.lua, client game_walkrules, client base patch 0251): server ->
+-- client state {d = 1 | 0} (d: a player's diagonal step costs a straight one, config.lua playerDiagonalSameStep of
+-- src-patch 0101) at login, on the client's hello, to everyone when the key changes. 112 was free in the reference server
+-- list, the base client's ExtendedIds, every ChaosOpcodes value and every client module (101-104 left to parallel
+-- branches; tests/freestep_test.lua checks it); no storage, no table
+ChaosOpcodes.walkRules = 112
 -- Campaign gates, copies and waypoints (O965, new map phase 1 part C; client game_campaign, the waypoint window;
 -- campaign.lua, campaign_core.lua, campaign_config.lua): opcode 131 was free in the reference server list, the base
 -- client's ExtendedIds, every ChaosOpcodes value and every client module (130, the lowest free one, left to the parallel

@@ -3,7 +3,9 @@
 -- header's constants, the flags of a player by place, Frontier box and PvP switch, the rival guilds of the wars of ours,
 -- the Lua mirror of the engine's rule; then freestep.lua on a mocked engine: a player in the arena gets flag 1, one with
 -- PvP on flag 2, a member of a warring guild the other guild as rival, setFreestep only on a change, nothing without
--- the engine method.
+-- the engine method. Walk rules (O1005): opcode 112 against the other systems, the README and the client module; the
+-- engine key read (false without src-patch 0101), the payload; the message at login, on hello, and to everyone when the
+-- key changes.
 local nconst = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then
@@ -53,6 +55,41 @@ for name in body:gmatch('return "([%w ]+)"') do
 	eq(cfg.places[name], true, "pvpPlace name '" .. name .. "' is in freestep_config.lua places")
 end
 check(seen >= 4, "pvpPlace names read: " .. seen)
+
+-- ---------------------------------------------------------------- walk rules (O1005): opcode, engine key, payload
+eq(ChaosOpcodes.walkRules, 112, "walk rules opcode in chaos_constants.lua")
+for name, op in pairs(ChaosOpcodes) do
+	if name ~= "walkRules" then
+		check(op ~= 112, "opcode 112 also used by " .. name)
+	end
+end
+for _, op in ipairs({1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 201, 202, 144, 145, 146, 210, 212, 213, 230, 246, 140}) do
+	check(op ~= 112, "112 is a reserved opcode " .. op)
+end
+do
+	local readme = io.open("README.md"):read("*a")
+	check(readme:find("| 112 | `walkRules`", 1, true) ~= nil, "README opcode row 112")
+	local mf = io.open("../client/overlay/modules/game_walkrules/walkrules.lua")
+	check(mf ~= nil and mf:read("*a"):find("OPCODE = 112", 1, true) ~= nil, "the client module game_walkrules names 112")
+	if mf then mf:close() end
+	local pipe = io.popen("grep -rlE 'OPCODE[A-Z_]* = 112\\b' ../client/overlay/modules 2>/dev/null")
+	local others = pipe and pipe:read("*a") or ""
+	if pipe then pipe:close() end
+	for line in others:gmatch("[^\n]+") do
+		check(line:find("game_walkrules", 1, true) ~= nil, "112 also named by " .. line)
+	end
+	local cp = io.open("../client/base-patches/0251-diagonal-same-step.patch")
+	check(cp ~= nil and cp:read("*a"):find("opcode 112", 1, true) ~= nil, "client base patch 0251 names opcode 112")
+	if cp then cp:close() end
+end
+local mgrOn = {getBoolean = function(k) return k == 77 end}
+eq(F.sameStepOf({PLAYER_DIAGONAL_SAME_STEP = 77}, mgrOn), true, "the key on")
+eq(F.sameStepOf({PLAYER_DIAGONAL_SAME_STEP = 78}, mgrOn), false, "the key off")
+eq(F.sameStepOf({}, mgrOn), false, "an engine without src-patch 0101: 7/5, so off")
+eq(F.sameStepOf(nil, nil), false, "no config API: off")
+eq(F.sameStepOf({PLAYER_DIAGONAL_SAME_STEP = 77}, {getBoolean = function() error("boom") end}), false, "a failing read: off")
+eq(F.walkRules(true).d, 1, "payload on")
+eq(F.walkRules(false).d, 0, "payload off")
 
 -- ---------------------------------------------------------------- flags
 eq(F.flags(cfg, {}), 0, "open world: no flag")
@@ -134,6 +171,7 @@ local events, globals = {}, {}
 CreatureEvent = function(name)
 	local e = {name = name}
 	function e:register() events[name] = e end
+	function e:type(t) e.kind = t end
 	return e
 end
 GlobalEvent = function(name)
@@ -159,6 +197,10 @@ local function mkPlayer(id, x, guild)
 	end
 	function p:setFreestep(flags, rivals)
 		sent[#sent + 1] = {id = self.id, flags = flags, rivals = rivals}
+	end
+	p.ext = {}
+	function p:sendExtendedOpcode(op, buffer)
+		self.ext[#self.ext + 1] = {op = op, msg = buffer}
 	end
 	return p
 end
@@ -203,7 +245,46 @@ X.refresh(a)
 eq(sent[7].flags, 0, "a back in the open world")
 events.ChaosFreestepLogout.onLogout(a)
 check(X.cache[1] == nil, "logout drops the cache")
+-- ---------------------------------------------------------------- walk rules on the mocked engine (O1005)
+json = {encode = function(x) return x end, decode = function(x) return {action = x} end} -- the buffer names the action
+configKeys = {PLAYER_DIAGONAL_SAME_STEP = 77}
+local sameOn = true
+configManager = {getBoolean = function(k) return k == 77 and sameOn end}
+globals.ChaosFreestepThink.onThink(1000) -- the tick sees the engine key appear (it was missing above): a, b, c hear it
+eq(a.ext[#a.ext].msg.data.d, 1, "the key appeared: everyone hears d = 1")
+local na = #a.ext
+check(events.ChaosWalkRulesExtended and events.ChaosWalkRulesExtended.kind == "extendedopcode", "walk rules handler registered")
+local w = mkPlayer(9, 30, nil)
+players = {a, b, c, w}
+events.ChaosFreestepLogin.onLogin(w)
+check(w.events.ChaosWalkRulesExtended, "the walk rules handler registered at login")
+eq(#w.ext, 1, "login sends the walk rules")
+eq(w.ext[1].op, 112, "on opcode 112")
+eq(w.ext[1].msg.action, "state", "action state")
+eq(w.ext[1].msg.data.d, 1, "the engine key on: d = 1")
+globals.ChaosFreestepThink.onThink(1000)
+globals.ChaosFreestepThink.onThink(1000)
+eq(#w.ext, 1, "no change of the key: nothing more")
+sameOn = false
+globals.ChaosFreestepThink.onThink(1000)
+eq(#w.ext, 2, "the key changed: sent again")
+eq(w.ext[2].msg.data.d, 0, "d = 0")
+eq(#a.ext, na + 1, "every online player hears it")
+globals.ChaosFreestepThink.onThink(1000)
+eq(#w.ext, 2, "once per change")
+events.ChaosWalkRulesExtended.onExtendedOpcode(w, 111, "hello")
+eq(#w.ext, 2, "another opcode: no answer")
+events.ChaosWalkRulesExtended.onExtendedOpcode(w, 112, "nope")
+eq(#w.ext, 2, "an unknown action: no answer")
+events.ChaosWalkRulesExtended.onExtendedOpcode(w, 112, "hello")
+eq(#w.ext, 3, "hello answers")
+eq(w.ext[3].msg.data.d, 0, "with the current rule")
+configKeys = {}
+events.ChaosFreestepLogin.onLogin(c)
+eq(c.ext[#c.ext].msg.data.d, 0, "an engine without src-patch 0101: d = 0")
+configKeys, configManager = nil, nil
 Player = {}
+check(X.sendWalkRules(w) == true, "the walk rules go without Player.setFreestep too")
 local before = #sent
 X.refreshAll()
 eq(#sent, before, "without the engine method nothing is sent")

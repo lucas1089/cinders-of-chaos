@@ -12,6 +12,9 @@
 --   F.playerPasses(mover, other, pair, tile)   the engine's rule (chaosfreestep.h playerPasses), mirrored for tools and
 --                                     tests: mover / other {flags, guild, rivals, pvpTile}, pair {fighting, war, sameGuild},
 --                                     tile {ground, walkStack, depot, houseDoor, pvpZone}
+--   F.sameStepOf(keys, manager)       the engine's playerDiagonalSameStep (src-patch 0101): configKeys / configManager;
+--                                     false when the engine has no such key (an engine without 0101 walks 7/5)
+--   F.walkRules(sameStep)             the payload of the walk rules message (opcode 112, client game_walkrules): {d = 1 | 0}
 -- Lua 5.1 / LuaJIT and Lua 5.3.
 
 ChaosFreestepCore = ChaosFreestepCore or {}
@@ -124,6 +127,19 @@ function F.playerPasses(mover, other, pair, tile)
 		return false
 	end
 	return true
+end
+
+function F.sameStepOf(keys, manager)
+	local key = type(keys) == "table" and keys.PLAYER_DIAGONAL_SAME_STEP or nil
+	if not key or type(manager) ~= "table" or type(manager.getBoolean) ~= "function" then
+		return false
+	end
+	local ok, v = pcall(manager.getBoolean, key)
+	return ok and v == true
+end
+
+function F.walkRules(sameStep)
+	return {d = sameStep and 1 or 0}
 end
 
 return F

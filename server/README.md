@@ -739,6 +739,7 @@ collision check") and be added here.
 | 109 | `dungeons` | `dungeons.lua` | `game_dungeons` | `dungeon` may carry `health = {monsters = {6 %}, boss = {6 %}}` (a dungeon with its own health curves, `dungeons_difficulty.lua` `D.healthCurves`); without it the client shows the table |
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
+| 112 | `walkRules` | `freestep.lua`, `freestep_core.lua` | `game_walkrules` | server -> client `state {d = 1 \| 0}` (a player's diagonal step costs a straight one, config `playerDiagonalSameStep`), at login, on hello, on a change; client -> server `hello` (O1005, see "Freestep (O1004)") |
 | 113 | `npcCurrency` | `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies") |
 | 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234), s = the biome sound "crypt" / "cave" / "forest" / "swamp" / "desert" / "snow" / "lava" / "sky" / "town" / "shore" (optional, O891, read by `game_chaosambience`)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
 | 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu}], unlocked = [key], seen = [key], next? = {key, level}, all? = true}` (login, `hello`, every level change) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
@@ -947,6 +948,7 @@ No other Chaos opcode collides. The Cinders Anniversary (O925) took **148**: aft
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
 No other Chaos opcode collides. The Wandering Paths / Sendas Errantes (O964) took **100**, the lowest number free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.wanderingPaths`; `tests/wandering_paths_test.lua` checks the number against `chaos_constants.lua`, the reference lists and every other `ChaosOpcodes` value; the client fuzz test holds `game_wanderingpaths` to this row). A parallel branch was told to take the second lowest.
+No other Chaos opcode collides. The walk rules for the client (O1005) took **112**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (101-104 stay left to parallel branches, 111 is the retired depot tabs, 113 the NPC currencies) (`ChaosOpcodes.walkRules`; `tests/freestep_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_walkrules`).
 No other Chaos opcode collides. PvP by choice (O986) took **105**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 101-104 were left to parallel branches (`ChaosOpcodes.pvpOptIn`; `tests/pvp_optin_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_pvpswitch`).
 No other Chaos opcode collides. The Ashen Rite (O922) took **132**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.ashRite`; `tests/ashrite_test.lua` checks it). Its brazier carries action id **47953** (47953 - 47954 reserved in `chaos_constants.lua`).
 No other Chaos opcode collides. The campaign waypoints (O965) took **131**, the second free number from 113 (130 was left to a parallel branch): free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.campaign`; `tests/campaign_test.lua` checks the number, that no two `ChaosOpcodes` share one and that only `game_campaign` names it). Its room portals carry action id **47130**, its waypoint stones **47131** (47130 - 47139 reserved); the act gates keep the gate block 47110 - 47129 of O962.
@@ -46199,7 +46201,21 @@ diagonal 2.5 (`MAP_DIAGONALWALKCOST`): left as is.
 
 **Client.** The walk-through needs no client change (the unpassable byte). The diagonal does: client base patch 0029
 waits 7/5 of a straight step after a player's diagonal; it must wait the straight time while the server key is on, or
-the walk stutters on diagonals (the client agent's half of O1004).
+the walk stutters on diagonals. Done by O1005, below.
+
+**Walk rules for the client (O1005).** `freestep.lua` tells the client the engine's `playerDiagonalSameStep` on extended
+opcode **112** (`ChaosOpcodes.walkRules`): `state {d = 1 | 0}` at login, on the client's `hello`, and to every online
+player when the tick (`tickMs`) sees the key change (a config reload). `ChaosFreestepCore.sameStepOf` reads
+`configKeys.PLAYER_DIAGONAL_SAME_STEP`; an engine without src-patch 0101 has no such key and walks 7/5, so it sends
+`d = 0`. It goes with or without `Player.setFreestep`. The client module `game_walkrules` calls
+`g_game.setChaosDiagonalSameStep` (client base patch 0251, `chaosdiagstep.h`): with it, `Creature::getStepDuration` gives
+every player's diagonal a straight step's time (other players walk it on the server too) and the client path finders
+cost a diagonal 1.05 instead of 1.4; the continuous walking gate of 0250 reads the same step time. Without the message
+(an older server) the client keeps 7/5; the flag is reset to off at every game start and end. Monsters and NPCs step
+diagonally in a straight step's time already (0029). Cost: one small message per login and per hello.
+Tests: `tests/freestep_test.lua` (opcode, key read, payload, the messages on a mocked engine), client
+`game_walkrules/walkrules_core_test.lua`, `client/tools/chaosdiagstep_test.cpp`, `client/tools/diagstep_patch_test.py`.
+Not run in a live client.
 
 **Lua.** `player:setFreestep(flags, {guild ids})`, `player:getFreestep()`, `configKeys.CHAOS_FREESTEP`,
 `configKeys.PLAYER_DIAGONAL_SAME_STEP`.
