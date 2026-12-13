@@ -12246,6 +12246,27 @@ bot's, not the map's:
 
 A not reached row names where the walk ended. The report has a line `walk (O995)` with the counts.
 
+### World walk after O995 (O999)
+
+Live run 49034546621 (campaign world, 4 bots at 600, 180 min): ok 93, fail 24, skip 26 of 143. The offline replica still
+holds all 143, and a route exists from where each failing walk ended. The faults were the bot's again:
+
+- **Flee between targets.** Nine rows of acts II to VI ended near Brenmoor, the home temple, as "no path". The flee came
+  after a walk (in a judgement that passed, the step back, the rest), so O995's check missed it. `run_target` keeps where
+  the bot stood after each target (`anchors`). A flee since then, with the bot on another floor or over `FLED_FAR` (20)
+  tiles away, is rested and walked back from by the counted step (`flee_between`). So is a flee after the walk reached a
+  target.
+- **Diagonal onto a portal.** Three portals have a blocked tile south of them. `TJ.step_toward` sent east first into it,
+  then north, and left the bot west of the portal. `step_plan` sends one diagonal step. A later try sends the cardinal order
+  whose middle tile the router walks. A try that left the bot beside the tile is tried again.
+- **On the hole.** A ladder put the bot on the hole of the next way. It steps off to a walkable side and back on
+  (`steps_off`).
+- **Last tiles refused.** `path pos` "no path" near the goal (a creature or a bot on the tile). `around` walks to the other
+  walkable tiles beside the goal, nearest first, at most `AROUND` (3).
+- **Server line.** `heard_since` prefers a refusal over potion, spell and experience texts of the same seconds.
+
+The report has a line `walk (O999)` with the counts.
+
 ### Tester report fixes (O823)
 
 From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their

@@ -84,6 +84,9 @@ FLEE_REST_MAX = 40.0
 REST_MANA = 60         # percent of the mana a shield bot rests to after a flee (the flee was at TC.FLEE_MANA)
 REST_HEALTH = 80       # percent of the health
 STEP_TRIES = 2         # O995: steps onto a hole or a portal while the bot stays on its tile (a step the engine dropped)
+AROUND = 3             # O999: other tiles beside a goal tried when the last tiles to it fail
+FLED_FAR = 20          # O999: tiles (or another floor) from where the bot stood that a flee between targets took it: walked back from
+NOISE = re.compile(r'you gained \d+|you healed|hit points|\bmana\b|protection zone|you are exhausted|you advanced|loot of', re.I)
 KINDS = ('temple', 'npc', 'portal', 'zone', 'boss', 'hole', 'cave', 'ladder', 'gate', 'stairs')
 
 
@@ -444,15 +447,41 @@ async def walk_route(io, ex, state, t, near):
     return how
 
 
+async def around(io, ex, state, router, goal, near, how):
+    """O999: the last tiles failed (`path pos` "no path", stuck): the map's other walkable tiles beside the goal, nearest the bot first,
+    each walked to by `path toward` (it takes a plain tile as its goal), up to AROUND of them. A creature or another bot on the tile the
+    engine aimed at (live run 49034546621: lago_de_fogo in an open plaza, "no path" in 14 s) no longer ends the walk. -> 'foot' or `how`"""
+    here = await where(io)
+    if here is None or here[2] != goal[2] or cheb(here, goal) > FINISH:
+        return how
+    ring = [(goal[0] + dx, goal[1] + dy, goal[2]) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)]
+    ring = sorted((p for p in ring if router.walkable(p) and p != tuple(here)), key=lambda p: (cheb(p, here), p))
+    for p in ring[:AROUND]:
+        state['around'] = state.get('around', 0) + 1
+        got = await TE.walk_watch(io, ex, state['explore'], {'kind': 'spot', 'k': 'spot', 'x': p[0], 'y': p[1], 'z': p[2], 'n': 'beside the goal',
+                                                             'key': 'around'}, 0)
+        here = await where(io)
+        if here is not None and here[2] == goal[2] and cheb(here, goal) <= max(near, 1):
+            state['around_ok'] = state.get('around_ok', 0) + 1
+            return 'foot'
+        if got == 'gone':
+            return got
+    return how
+
+
 async def walk_to(io, ex, state, t, near):
     """the walk on foot to `t`: by the map's route when the run has one (walk_route), else (or when the route was walked and gave
-    out) in up to WALKS calls of tester_explore.walk_watch while each gets nearer, the last tiles by `path pos`; -> 'foot' or why not"""
+    out) in up to WALKS calls of tester_explore.walk_watch while each gets nearer, the last tiles by `path pos`; O999: when those fail
+    near the goal, the other tiles beside it (around); -> 'foot' or why not"""
     routed = await walk_route(io, ex, state, t, near)
     if routed == 'foot' or routed == 'gone':
         return routed
     if routed is not None:
         route_stats(state)['plain'] += 1
     how = await walk_plain(io, ex, state, t, near)
+    router = ROUTES.get('router')
+    if how not in ('foot', 'gone') and routed not in (None, NO_WAY) and router is not None:
+        how = await around(io, ex, state, router, (t['x'], t['y'], t['z']), near, how)
     if routed == NO_WAY:
         if how == 'foot':   # the plain legs found a way the router did not: the router misread a tile (the report counts it)
             route_stats(state)['misread'] += 1
@@ -485,27 +514,61 @@ async def walk_plain(io, ex, state, t, near):
     return how
 
 
+def step_plan(here, at, k=0):
+    """O999: the steps from `here` onto `at` beside it. A diagonal goes as one diagonal step (testers.py STEP_BYTES 0x6A-0x6D): the two
+    cardinal steps of TJ.step_toward ran into a blocked tile beside three portals of live run 49034546621 (the east step refused, the north
+    one left the bot west of the portal). A later try `k` sends the cardinal order whose middle tile the map's router can walk, the other
+    order after it. On the tile itself the bot steps off to a walkable side and back on (a ladder put it on the hole of its cave)"""
+    if here is None:
+        return []
+    at = tuple(at)
+    dx, dy = at[0] - here[0], at[1] - here[1]
+    if here[2] != at[2]:
+        return []
+    router = ROUTES.get('router')
+    if (dx, dy) == (0, 0):
+        sides = [(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1)]
+        free = [d for d in sides if router is None or router.walkable((at[0] + d[0], at[1] + d[1], at[2]))]
+        if not free:
+            return []
+        d = free[k % len(free)]
+        return [d, (-d[0], -d[1])]
+    if max(abs(dx), abs(dy)) > 1:
+        return TJ.step_toward(here, at)
+    if not (dx and dy) or k == 0:
+        return [(dx, dy)]
+    orders = [[(dx, 0), (0, dy)], [(0, dy), (dx, 0)]]
+    if router is not None:
+        orders.sort(key=lambda o: not router.walkable((here[0] + o[0][0], here[1] + o[0][1], here[2])))
+    return orders[(k - 1) % 2]
+
+
 async def step_on(io, at, tries=1, state=None):
     """from beside `at` onto it; -> True when a step was sent. O995: with `tries` > 1 a step that left the bot on its own tile (the
     engine dropped it: live run 48980742083 "landed" three portals one tile west of them, where the walk ended, with no server line)
-    is sent again, counted in state['steps_again']"""
+    is sent again, counted in state['steps_again']. O999: the steps by step_plan (one diagonal step; the bot on the tile itself steps
+    off and back on); a try that moved the bot to another tile beside `at` is also tried again"""
+    sent = False
     for k in range(max(1, tries)):
         here = await where(io)
-        steps = TJ.step_toward(here, tuple(at))
+        steps = step_plan(here, at, k)
         if not steps:
-            return k > 0
+            return sent
+        if here is not None and tuple(here) == tuple(at) and state is not None:
+            state['steps_off'] = state.get('steps_off', 0) + 1
         for dx, dy in steps:
             await io.step(dx, dy)
             await io.sleep(0.35)
+        sent = True
         await io.sleep(SETTLE)
         if k + 1 >= tries:
             break
         after = await where(io)
-        if after is None or after != here:
+        if after is None or tuple(after) == tuple(at) or after[2] != here[2] or cheb(after, at) > 1:
             break
         if state is not None:
             state['steps_again'] = state.get('steps_again', 0) + 1
-    return True
+    return sent
 
 
 def bot_of(io):
@@ -549,10 +612,13 @@ def heard_since(io, n0):
     live run 48980742083 never carried a server line"""
     b = bot_of(io)
     recent, n = getattr(b, 'recent', None) or [], getattr(b, 'recent_n', 0) or 0
-    new = recent[-(n - n0):] if n > n0 else []
+    new = [x for x in (recent[-(n - n0):] if n > n0 else []) if x and TC.classify(x)[0] != 'helper']
+    # O999: a refusal line first: potion, spell and experience texts of the same seconds hid it in live run 49034546621
     for text in reversed(new):
-        if text and TC.classify(text)[0] != 'helper':
+        if TC.classify(text)[0] not in ('xp', 'loot', 'sold', 'advance') and not NOISE.search(text):
             return text.strip()[:140]
+    for text in reversed(new):
+        return text.strip()[:140]
     return ''
 
 
@@ -693,7 +759,46 @@ def near_of(t):
     return {'npc': NEAR_NPC, 'boss': NEAR_BOSS, 'gate': 1}.get(t['kind'], NEAR)
 
 
+def far_from(here, spot):
+    """O999: another floor, or more than FLED_FAR tiles away"""
+    return here is not None and spot is not None and (here[2] != spot[2] or cheb(here, spot) > FLED_FAR)
+
+
+async def back_between(io, ex, state, spot, why):
+    """O999: a flee the walk of a target did not see (it came after the walk: in a judgement that passed, the TEST ONLY step back, the
+    rest, or between two targets): the bot rests and takes the counted TEST ONLY step back to `spot`. Live run 49034546621: nine rows of
+    acts II-VI were walked from Brenmoor, the home temple, thousands of tiles off, and failed as "no path"""
+    state['flee_between'] = state.get('flee_between', 0) + 1
+    await rest_after_flee(io)
+    if io.alive():
+        await go(io, state, spot, why)
+
+
 async def run_target(io, ex, state, t, again=0):
+    """one target (run_target_walk); O999: before it a flee since the last target (the bot far from where it stood then) is walked back
+    from, after it a flee once the walk had reached the target (the bot far from that tile) too; where the bot stands then is kept for the
+    next target in state['anchors']"""
+    anchors = state.setdefault('anchors', {})
+    anc = anchors.get(ex.name)
+    if anc is not None and fled_since(io, anc[0]) and io.alive():
+        here = await where(io)
+        if far_from(here, anc[1]):
+            await back_between(io, ex, state, anc[1], 'world walk: back to where a flee between targets took the bot from')
+    reached = state.setdefault('reached', {})
+    reached.pop(ex.name, None)
+    r = await run_target_walk(io, ex, state, t, again)
+    if io.alive():
+        here = await where(io)
+        got = reached.pop(ex.name, None)
+        if got is not None and fled_since(io, got[0]) and far_from(here, got[1]):
+            await back_between(io, ex, state, got[1], 'world walk: back to a target a flee took the bot from after its walk')
+            here = await where(io)
+        if here is not None:
+            anchors[ex.name] = (io.now(), here)
+    return r
+
+
+async def run_target_walk(io, ex, state, t, again=0):
     """one target: the walk on foot (up to RETRIES walks), then its own judgement; -> the row, or {'gone': True} when the bot left the
     game (the target is tried again after the next login; DEATHS of them make it a skip). `again`: the round of a later walk (row).
     O995: a flee (`!tester town`: the temple, live run 48980742083 fled 325 times on mana) in a walk or a judgement is no result of
@@ -768,6 +873,8 @@ async def run_target(io, ex, state, t, again=0):
                 await go(io, state, (t['x'], t['y'], t['z']), 'world walk: to a target the walk did not reach')
             return r
         before, tj = await where(io), io.now()
+        if before is not None:
+            state.setdefault('reached', {})[ex.name] = (tj, before)
         result, reason = await judge(io, ex, state, t)
         if result == 'fail' and fled_since(io, tj) and flees < FLEES and io.alive():
             await back_from_flee(before)
@@ -888,6 +995,10 @@ def report_lines(state, server_errors=0):
                '%d NPC greeting(s) moved to where that NPC is the nearest' % (
                    int(state.get('chase_off') or 0), int(state.get('flee_resumes') or 0), int(state.get('steps_again') or 0),
                    int(state.get('npc_moved') or 0)))
+    out.append('walk (O999): %d flee(s) between targets or after a walk walked back from, %d step(s) off a hole tile and back on, '
+               '%d other tile(s) beside a goal tried (%d reached it)' % (
+                   int(state.get('flee_between') or 0), int(state.get('steps_off') or 0), int(state.get('around') or 0),
+                   int(state.get('around_ok') or 0)))
     rounds = state.get('rounds') or {}
     ac = state.get('again_counts') or {}
     if rounds or ac:
