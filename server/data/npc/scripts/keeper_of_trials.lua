@@ -11,7 +11,7 @@ function onCreatureDisappear(cid)		npcHandler:onCreatureDisappear(cid)			end
 -- only the nearest NPC answers a greeting (data/lib/chaos_npc_focus.lua)
 if not ChaosNpcFocus then pcall(dofile, "data/lib/chaos_npc_focus.lua") end
 function onCreatureSay(cid, type, msg)
-	if not ChaosNpcFocus or ChaosNpcFocus.hears(cid, npcHandler) then
+	if not ChaosNpcFocus or ChaosNpcFocus.hears(cid, npcHandler, msg) then
 		npcHandler:onCreatureSay(cid, type, msg)
 	end
 end

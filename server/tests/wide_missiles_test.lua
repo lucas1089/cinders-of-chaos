@@ -29,17 +29,21 @@ eq(ChaosWideMissiles, C, "the lib registers itself")
 eq(C.PAIR, 83, "ids above 255 from pair 83")
 eq(C.FIRST_WIDE, 256, "the first wide id")
 eq(C.WEAPON_TYPE, 254, "CONST_ANI_WEAPONTYPE")
--- the rows are the projectiles of pair 106 (O896, gen_spellcraft3_fx.py writes them): one per missile of the ids file, its fb
+-- the rows are the projectiles of pair 106 (O896, gen_spellcraft3_fx.py writes them) and of pair 122 (O1002,
+-- gen_spellcraft4_fx.py): one per missile of the two ids files, its fb
 dofile("data/lib/chaos_spellcraft3_fx_ids.lua")
+dofile("data/lib/chaos_spellcraft4_fx_ids.lua")
 local rows, want = 0, 0
 for id, fb in pairs(C.FALLBACK) do
 	rows = rows + 1
 end
-for name, m in pairs(ChaosSpellcraft3FxIds.missiles) do
-	want = want + 1
-	eq(C.FALLBACK[m.id], m.fb, name .. ": its fallback row")
+for _, I in ipairs({ChaosSpellcraft3FxIds, ChaosSpellcraft4FxIds}) do
+	for name, m in pairs(I.missiles) do
+		want = want + 1
+		eq(C.FALLBACK[m.id], m.fb, name .. ": its fallback row")
+	end
 end
-eq(rows, want, "one fallback row per projectile of pair 106")
+eq(rows, want, "one fallback row per projectile of pairs 106 and 122")
 eq(#C.check(), 0, "the shipped table passes its rule")
 
 -- the numbers held equal elsewhere

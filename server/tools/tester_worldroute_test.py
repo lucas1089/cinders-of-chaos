@@ -127,6 +127,19 @@ logged = []
 eq(R.Router.load(tmp, 'nowhere', log=logged.append), None, 'no map: no router')
 ok(logged and 'no map routes' in logged[0], 'the reason goes to the log (%s)' % logged)
 
+# O1007: tiles found taken in game (live run 49094677243: the pocket south of an NPC in the Ostenvale plaza)
+walk5 = {(x, y, 7) for x in range(13) for y in range(7) if x != 6 or y in (0, 3)}
+r5 = R.Router.from_grid(walk5)
+ok((6, 3, 7) in r5.route((5, 3, 7), (10, 3, 7)), 'the short way goes by the low gap')
+p5 = r5.route((5, 3, 7), (10, 3, 7), avoid={(6, 3, 7)})
+ok(p5 is not None and (6, 3, 7) not in p5 and (6, 0, 7) in p5, 'an avoided tile: the route takes the other gap')
+eq(r5.route((5, 3, 7), (10, 3, 7), avoid={(6, 3, 7), (6, 0, 7)}), None, 'both gaps taken: no way')
+lg5 = R.legs(p5, r5.walkable, avoid={(6, 3, 7)})
+for a, b in zip([p5[0]] + lg5, lg5):
+    ep = R.engine_path(r5.walkable, a, b, 1, R.search_dist(a, b))
+    ok(ep is not None and (6, 3, 7) not in ep, 'legs: the engine path of %s -> %s does not cross the taken tile' % (a, b))
+ok(len(R.legs(p5, r5.walkable)) < len(lg5), 'without avoid the engine would cut back through the taken gap')
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldroute_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

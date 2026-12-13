@@ -260,7 +260,15 @@ for _, cat in ipairs(shop.categories) do
 end
 -- O316: the depot is retired, so no depot tab is sold: the store has the Pact and Storage & Slots offers only
 eq(dofile("data/scripts/chaos/depot_config.lua").store, nil, "depot_config.lua sells nothing")
-eq(#found, #cfg.store.pact.offers + #cfg.store.storage.offers, "every Pact and storage offer is in the store")
+-- O1006: the Guild Stash Tab of Storage & Slots is a service of the guild hall (guild_hall.lua), not of the Pact
+local others = 0
+for _, o in ipairs(cfg.store.storage.offers) do
+	if o.service ~= "pact" and o.service ~= "pactExtra" then
+		others = others + 1
+		check(o.service == "guildStashTab" and o.gift == false, "the only other storage offer is the Guild Stash Tab, not a gift: " .. tostring(o.name))
+	end
+end
+eq(#found, #cfg.store.pact.offers + #cfg.store.storage.offers - others, "every Pact and storage offer is in the store")
 for _, o in ipairs(found) do
 	check(o.extra ~= "stashTabs" and o.extra ~= "depotTabs", "no retired tab offer: " .. o.name)
 	check(not o.name:lower():find("depot", 1, true), "no depot in " .. o.name)

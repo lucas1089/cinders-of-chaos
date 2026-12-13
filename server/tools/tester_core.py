@@ -535,6 +535,19 @@ def step_down_due(events, now, window=STEP_DOWN_WINDOW, count=STEP_DOWN_COUNT):
     return len([t for t in events if now - t <= window]) >= count
 
 
+def back_move(walking, worldwalk, step_down):
+    """the move once the rest after a flee or a death is over (back_due): 'walk' (O803: a walking bot walks back, its `back` need),
+    'stay' (O1007: a world walk steps back by itself, tester_worldwalk.go_back to its anchor; the helper's `!tester hunt` teleported
+    the bot to its hunt spot behind the walk's back: in live run 49094677243 each of the 429 flees was followed 15 to 120 s later
+    by that teleport, and the walk of the next target went on from the hunt spot or the Brenmoor temple), 'easier' (two deaths or
+    flees in a row: `!tester hunt easier`) or 'hunt' (`!tester hunt`)"""
+    if worldwalk:
+        return 'stay'
+    if walking:
+        return 'walk'
+    return 'easier' if step_down else 'hunt'
+
+
 def login_at_hunt(after_death, logout_town):
     """O800: True when the login spot is the bot's hunt (a relog at the hunt, a dropped connection); False after a death (the temple)
     or a relog that logged out in the temple: the hunt is judged only once `!tester hunt` brought it back. The death rest was judged

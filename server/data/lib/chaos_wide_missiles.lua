@@ -9,7 +9,8 @@
 --     (the argument or C.FALLBACK[id]) or nil (send nothing).
 --   * C.FALLBACK: [id above 255] = the one-byte missile a client without 16-bit missiles sees instead. The tool that appends one adds
 --     its row here (254 is never a fallback: it is CONST_ANI_WEAPONTYPE): the projectiles 256.. of pair 106 (O896), written by
---     client/tools/sprites/gen_spellcraft3_fx.py ids between its markers, one fallback by element.
+--     client/tools/sprites/gen_spellcraft3_fx.py ids between its markers, one fallback by element; the projectiles 420.. of pair 122
+--     (O1002), written by client/tools/sprites/gen_spellcraft4_fx.py ids between its own markers after them.
 --   * C.apply(): every row to the engine (Game.setMissileFallback), at startup (data/scripts/chaos/wide_missiles.lua). 0 without the
 --     engine patch.
 -- Plain Lua, no engine call at load (server/tests/wide_missiles_test.lua).
@@ -133,6 +134,35 @@ C.FALLBACK = {
 	[362] = 11,
 	[363] = 36,
 	-- END gen_spellcraft3_fx.py
+	-- BEGIN gen_spellcraft4_fx.py (O1002): the projectiles of pair 122, one-byte fallback by element
+	[420] = 30,
+	[421] = 36,
+	[422] = 36,
+	[423] = 5,
+	[424] = 5,
+	[425] = 4,
+	[426] = 11,
+	[427] = 11,
+	[428] = 29,
+	[429] = 11,
+	[430] = 29,
+	[431] = 11,
+	[432] = 5,
+	[433] = 30,
+	[434] = 4,
+	[435] = 36,
+	[436] = 36,
+	[437] = 11,
+	[438] = 31,
+	[439] = 36,
+	[440] = 29,
+	[441] = 29,
+	[442] = 36,
+	[443] = 5,
+	[444] = 30,
+	[445] = 11,
+	[446] = 36,
+	-- END gen_spellcraft4_fx.py
 }
 
 function C.parsePair(text)

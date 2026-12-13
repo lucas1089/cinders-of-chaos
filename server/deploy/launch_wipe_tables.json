@@ -411,6 +411,26 @@
    "action": "wipe",
    "reason": "guild levels, banks, halls and depots (guilds are wiped, BETA.md section 3)"
   },
+  "chaos_guild_stash_daily": {
+   "action": "wipe",
+   "reason": "Guild Stash tabs, rules and daily counts (O1006; guilds are wiped, BETA.md section 3)"
+  },
+  "chaos_guild_stash_members": {
+   "action": "wipe",
+   "reason": "Guild Stash tabs, rules and daily counts (O1006; guilds are wiped, BETA.md section 3)"
+  },
+  "chaos_guild_stash_rules": {
+   "action": "wipe",
+   "reason": "Guild Stash tabs, rules and daily counts (O1006; guilds are wiped, BETA.md section 3)"
+  },
+  "chaos_guild_stash_settings": {
+   "action": "wipe",
+   "reason": "Guild Stash tabs, rules and daily counts (O1006; guilds are wiped, BETA.md section 3)"
+  },
+  "chaos_guild_stash_tabs": {
+   "action": "wipe",
+   "reason": "Guild Stash tabs, rules and daily counts (O1006; guilds are wiped, BETA.md section 3)"
+  },
   "chaos_guild_stats": {
    "action": "wipe",
    "reason": "guild levels, banks, halls and depots (guilds are wiped, BETA.md section 3)"

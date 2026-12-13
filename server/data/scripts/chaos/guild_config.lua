@@ -165,7 +165,34 @@ return {
 		-- (description, name, text, charges, attack, defense, armor, ...) are always copied.
 		customKeys = {"rarity", "combatPowerLevel", "chaos_unique", "rift_tier", "rift_greater", "rift_mods", "chaos_uses", "chaos_realm",
 			"chaos_sockets", "chaos_tmog"}, -- sockets; the transmog look (transmog.lua)
-		customPrefixes = {"rarity_"} -- every key of ChaosCrafting's modifier lists with these prefixes
+		customPrefixes = {"rarity_"}, -- every key of ChaosCrafting's modifier lists with these prefixes
+
+		-- the Guild Stash window (O1006, guild_stash_core.lua; server/README.md "Guild Stash window (O1006)"). It opens only
+		-- at the trunk in the guild hall. The room is shared by the tabs: slots (+ the perks) + tabs.slots per bought tab.
+		-- Tabs past the free one are bought with Chaos Coins in the store (pact_config.lua store.storage, offer storeKey;
+		-- price limits: store_balance_config.lua guildStash, tools/store_model.lua) by the leader, or a vice-leader when
+		-- the leader lets vice-leaders edit member rules.
+		tabs = {free = 1, max = 8, slots = 50, nameMax = 20},
+		storeKey = "service:guildStashTab", storeService = "guildStashTab", storeCategory = "Storage & Slots",
+		pins = 8, -- pinned items of a guild (the Pinned row); pinRank and up pin
+		pinRank = 2,
+		-- rank defaults (no rule names the member): "Rank default" rows of the Permissions window. The leader always has full
+		-- access. limit = withdrawals a day (Brasilia day), -1 = unlimited. The member limit is takePerDay above.
+		defaults = {
+			[1] = {view = true, deposit = true, withdraw = true, limit = 20},
+			[2] = {view = true, deposit = true, withdraw = true, limit = -1}
+		},
+		rules = {max = 60, limitMax = 1000}, -- rules a guild may save, the highest daily limit of a rule
+		newMemberDays = {default = 0, max = 30}, -- "New members cannot withdraw for N days" (the leader sets N)
+		-- item categories of the filter and of rules "Category X": the player stash's routing classes (stash_config.lua
+		-- affinities, stash_core.lua K.classify), the first one that matches; anything else is "other"
+		categories = {
+			{key = "supplies", name = "Supplies"}, {key = "weapons", name = "Weapons"}, {key = "armor", name = "Armor"},
+			{key = "jewels", name = "Jewellery"}, {key = "orbs", name = "Orbs"}, {key = "gems", name = "Gems"},
+			{key = "keys", name = "Keys"}, {key = "materials", name = "Materials"}, {key = "products", name = "Creature Products"},
+			{key = "cosmetics", name = "Collectibles"}, {key = "other", name = "Other"}
+		},
+		window = {items = 600, logRows = 40} -- entries read for the window (the room is at most 90 + 7 x 50 = 440), log lines
 	},
 
 	-- ------------------------------------------------------------------ the weekly "Top guild" board
@@ -179,6 +206,9 @@ return {
 
 	tables = {
 		guilds = "chaos_guild", contrib = "chaos_guild_contrib", log = "chaos_guild_log", stats = "chaos_guild_stats",
-		hall = "chaos_guild_hall", upgrades = "chaos_guild_upgrades", depot = "chaos_guild_depot"
+		hall = "chaos_guild_hall", upgrades = "chaos_guild_upgrades", depot = "chaos_guild_depot",
+		-- the Guild Stash window (O1006, sql/chaos_guild.sql)
+		stashTabs = "chaos_guild_stash_tabs", stashRules = "chaos_guild_stash_rules", stashSettings = "chaos_guild_stash_settings",
+		stashMembers = "chaos_guild_stash_members", stashDaily = "chaos_guild_stash_daily"
 	}
 }

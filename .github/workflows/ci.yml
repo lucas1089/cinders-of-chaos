@@ -613,11 +613,17 @@ jobs:
           # the spell effects and projectiles of pair 106 (O896): a synthetic set built into a synthetic pair and read back (effects, blank missiles 254 / 255, missiles from 256), the cut, the refusals, the committed table, sums, ids file, tags, catalog, HD keep rows and wide missile fallbacks (no pack picture in git)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_spellcraft3_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_spellcraft3_fx.py check
+          # the spell effects and projectiles of pair 122 (O1002, not built yet): a synthetic Vol. 4 set (32 and 64 px, a cone, a missile, a reject) built into a synthetic pair 121 and read back, the foot shift of the body effects, the refusals, the committed table, sums, ids file, tags, catalog, HD keep rows and wide missile fallbacks (no pack picture in git)
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_spellcraft4_fx_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_spellcraft4_fx.py check
           # the art of the new spells of every class (O982, pair 121): drawn by code, the line specs, tables, sums, ids file and tags in their blocks (effects 9309-9756, missiles 364-419); the pair builder on a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx.py check
           # O993: the new spells send purchased pack effects of pair 121 by role, element and size (table, ids file, no effect sent twice)
           python3 -I server/tools/map_new_spell_pack_fx.py --check
+          # O1002: from pair 122 a new spell name takes a Vol. 4 effect where it scores better than its O993 pick (table, ids file, hand rows of the local review, element, once)
+          python3 -I server/tools/map_spellcraft4_fx_test.py
+          python3 -I server/tools/map_spellcraft4_fx.py --check
           python3 -I client/tools/sprites/donor_pick_test.py
 
       - name: Launcher and desktop admin art (gen_launcher_art.py, gen_admin_art.py; pinned Pillow and numpy)
@@ -1391,6 +1397,32 @@ jobs:
           "$d/chaosselfsync_test"
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosselfsync_test.cpp -o "$d/chaosselfsync_asan"
           "$d/chaosselfsync_asan"
+
+      - name: Continuous walking (base patch 0250, O1003; patch shape and C++ header)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/freestep_patch_test.py
+          d=$(mktemp -d)
+          awk '/^\+\+\+ b\/src\/client\/chaosfreestep\.h/{p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0250-continuous-walking.patch > "$d/chaosfreestep.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosfreestep_test.cpp -o "$d/chaosfreestep_test"
+          "$d/chaosfreestep_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosfreestep_test.cpp -o "$d/chaosfreestep_asan"
+          "$d/chaosfreestep_asan"
+
+      - name: Diagonal step in a straight step's time (base patch 0251, O1005; patch shape and C++ header with 0250's)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/diagstep_patch_test.py
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/src/client/chaosfreestep.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0250-continuous-walking.patch > "$d/chaosfreestep.h"
+          awk '$0 == "+++ b/src/client/chaosdiagstep.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0251-diagonal-same-step.patch > "$d/chaosdiagstep.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosdiagstep_test.cpp -o "$d/chaosdiagstep_test"
+          "$d/chaosdiagstep_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosdiagstep_test.cpp -o "$d/chaosdiagstep_asan"
+          "$d/chaosdiagstep_asan"
 
       - name: Damage numbers both ways patch shape (base patch 0241)
         if: env.CI_ALL == 'true'
@@ -2869,6 +2901,21 @@ jobs:
       - name: Creatures by id on the wire (src-patch 0100, position desync 2026-12-08)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/creatures_by_id_patch_test.py
+
+      - name: Freestep and the diagonal step (src-patch 0101, O1004)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/freestep_patch_test.py
+
+      - name: Freestep rules (C++; header from server src-patch 0101, O1004)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/src/chaosfreestep.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            server/src-patches/0101-freestep.patch > "$d/chaosfreestep.h"
+          g++ -std=c++17 -Wall -Wextra -Werror -I "$d" server/tools/chaosfreestep_test.cpp -o "$d/chaosfreestep_test"
+          "$d/chaosfreestep_test"
+          g++ -std=c++17 -fsanitize=address,undefined -I "$d" server/tools/chaosfreestep_test.cpp -o "$d/chaosfreestep_asan"
+          "$d/chaosfreestep_asan"
 
       - name: Sprite pair key patches (src-patch 0098 and base patch 0223, O827)
         if: env.CI_ALL == 'true'
@@ -4349,6 +4396,11 @@ jobs:
       - name: Spell effects and projectiles of pair 106 sit at their ids (gen_spellcraft3_fx.py live, O896; missiles 254 / 255 blank, 256.. 16-bit; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_spellcraft3_fx.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: Spell effects and projectiles of pair 122 sit at their ids (gen_spellcraft4_fx.py live, O1002; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_spellcraft4_fx.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)

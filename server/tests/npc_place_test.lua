@@ -297,6 +297,49 @@ do
 		"exactly between: the lower id answers")
 end
 
+-- ---------------------------------------------------------------- O1007: a greeting that names an NPC reaches it
+-- Live run 49094677243 (Ostenvale plaza): a player beside Mordecai Ashwager could not greet Warden Ysolde 3 tiles away
+do
+	dofile("data/lib/chaos_npc_focus.lua")
+	local F = ChaosNpcFocus
+	local ys = {id = 40, x = 100, y = 100, name = "Warden Ysolde"}
+	local mo = {id = 41, x = 103, y = 100, name = "Mordecai Ashwager"}
+	local all = {ys, mo}
+	local p = {x = 103, y = 101} -- beside Mordecai, 3 tiles from Ysolde
+	check(not F.answers(ys, all, p, 3, "hi") and F.answers(mo, all, p, 3, "hi"), "the fault: a plain hi goes to Mordecai")
+	check(F.answers(ys, all, p, 3, "hi Warden Ysolde") and not F.answers(mo, all, p, 3, "hi Warden Ysolde"),
+		"hi with her name: Ysolde answers, Mordecai is silent")
+	check(F.answers(ys, all, p, 3, "oi ysolde"), "one name word, any case, pt-BR greeting")
+	check(F.answers(mo, all, p, 3, "hi Mordecai") and not F.answers(ys, all, p, 3, "hi Mordecai"), "the other way round")
+	check(not F.answers(ys, all, p, 3, "trade ysolde"), "only a greeting is read for a name")
+	eq(F.named(ys, {mo}, "hi of the"), nil, "common words name no NPC")
+	local w2 = {id = 42, x = 102, y = 100, name = "Warden Brann"}
+	eq(F.named(ys, {mo, w2}, "hi warden"), nil, "a word two NPCs share names neither")
+	eq(F.named(ys, {mo, w2}, "hi warden brann"), false, "the shared word left out, the other name word counts")
+	local far = {id = 43, x = 120, y = 100, name = "Ysolde Far"}
+	check(F.answers(ys, {ys, mo, far}, p, 3, "hi ysolde"), "an NPC outside the radius does not share a word")
+	check(F.greeting("Hello there") and F.greeting("olá") and not F.greeting("trade"), "greetings by the first word")
+	-- in an NPC script: a player focused on Mordecai who greets Ysolde by name turns to her
+	local meNpc = {id = 41, pos = {x = 103, y = 100, z = 7}, name = "Mordecai Ashwager"}
+	function Npc() return {getId = function() return meNpc.id end, getPosition = function() return meNpc.pos end,
+		getName = function() return meNpc.name end} end
+	function Player() return {getPosition = function() return {x = 103, y = 101, z = 7} end} end
+	Game = {getSpectators = function()
+		local mk = function(id, x, name) return {isNpc = function() return true end, getId = function() return id end,
+			getPosition = function() return {x = x, y = 100, z = 7} end, getName = function() return name end} end
+		return {mk(40, 100, "Warden Ysolde"), mk(41, 103, "Mordecai Ashwager")}
+	end}
+	local handler = {talkRadius = 3, focused = true}
+	function handler:isFocused() return self.focused end
+	check(not F.hears(5, handler, "hi ysolde"), "focused on Mordecai: a greeting naming Ysolde leaves him")
+	check(F.hears(5, handler, "trade"), "focused on Mordecai: the rest of the talk stays with him")
+	check(F.hears(5, handler, "hi"), "focused on Mordecai: a plain hi stays with him")
+	meNpc.id, meNpc.pos, meNpc.name = 40, {x = 100, y = 100, z = 7}, "Warden Ysolde"
+	handler.focused = false
+	check(F.hears(5, handler, "hi warden ysolde"), "Ysolde hears the greeting that names her")
+	check(not F.hears(5, handler, "hi"), "and not a plain hi from beside Mordecai")
+end
+
 -- ---------------------------------------------------------------- no temple arcade any more (2026-10-22)
 do
 	eq(K.templeConfig, nil, "the temple arcade is gone (its NPCs stand in the hub's stalls, npc_booths_config.lua)")

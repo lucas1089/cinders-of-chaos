@@ -243,7 +243,13 @@ return {
 				{kind = "service", service = "pactExtra", extra = "charSlots", key = "service:pactExtra:charSlots", icon = 1949, cost = 250, name = "Character Slot",
 					description = "Permanent: one more character on your account, created on the website. Up to 10."},
 				{kind = "service", service = "pactExtra", extra = "buildSlots", key = "service:pactExtra:buildSlots", icon = 18559, cost = 100, name = "Build Slot",
-					description = "Permanent, account-wide: one more saved passive tree build. Up to 6."}
+					description = "Permanent, account-wide: one more saved passive tree build. Up to 6."},
+				-- the Guild Stash window (O1006, owner decision: extra tabs for Chaos Coins): one more tab (+50 entries) of the
+				-- buyer's Guild Stash, for the whole guild. The guild leader buys, or a vice-leader the leader lets edit member
+				-- rules (guild_stash_core.lua S.buyTabError, guild_hall.lua G.stashTabService). 1 tab free, at most 8
+				-- (guild_config.lua depot.tabs). Not a gift: it goes to the buyer's guild. Limits: store_balance_config.lua guildStash.
+				{kind = "service", service = "guildStashTab", key = "service:guildStashTab", icon = 1750, cost = 200, gift = false, name = "Guild Stash Tab",
+					description = "Permanent, for your guild: one more Guild Stash tab (+50 slots). Up to 8 tabs."}
 			}
 		}
 	},

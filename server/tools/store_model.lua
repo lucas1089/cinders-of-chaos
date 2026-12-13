@@ -28,6 +28,7 @@ function M.load(launchOverride)
 	env.shop = dofile("data/scripts/chaos/shop_config.lua")
 	env.pact = dofile("data/scripts/chaos/pact_config.lua")
 	env.stash = dofile("data/scripts/chaos/stash_config.lua")
+	env.guild = dofile("data/scripts/chaos/guild_config.lua")
 	env.cosmetics = dofile("data/scripts/chaos/cosmetics_config.lua")
 	dofile("data/scripts/chaos/founder_core.lua")
 	env.founderCore = ChaosFounderCore
@@ -644,6 +645,26 @@ function M.problems(env)
 		if sl.free < St.freeSlots or env.stash.generalTabs ~= 1 then bad("stash: the free room must be one tab of at least %d (owner, O316; 75 since O868)", St.freeSlots) end
 	end
 
+	-- the Guild Stash tabs (O1006): one bought for the guild, shared by every member, never a gift, a free tab, a cap
+	if R.guildStash then
+		local Gs, tabs = R.guildStash, env.guild.depot.tabs
+		local o = env.byKey[env.guild.depot.storeKey]
+		if not o then
+			bad("guild stash: no Guild Stash Tab offer (%s)", tostring(env.guild.depot.storeKey))
+		else
+			if o.gift ~= false then bad("guild stash: the tab must not be a gift (it goes to the buyer's guild)") end
+			if o.service ~= env.guild.depot.storeService then bad("guild stash: the offer names service %s, not %s", tostring(o.service), env.guild.depot.storeService) end
+			local per = o.cost / tabs.slots
+			if per < Gs.minCoinsPerSlot or per > Gs.maxCoinsPerSlot then
+				bad("guild stash: a tab costs %.2f coins per slot (outside %.1f-%.1f)", per, Gs.minCoinsPerSlot, Gs.maxCoinsPerSlot)
+			end
+			local all = (tabs.max - tabs.free) * o.cost
+			if all > Gs.maxAllTabsCoins then bad("guild stash: all %d tabs cost %d coins (> %d)", tabs.max - tabs.free, all, Gs.maxAllTabsCoins) end
+		end
+		if tabs.free < Gs.freeTabs then bad("guild stash: at least %d free tab (owner, O1006)", Gs.freeTabs) end
+		if tabs.max > Gs.maxTabs then bad("guild stash: at most %d tabs (owner, O1006)", Gs.maxTabs) end
+	end
+
 	-- season packs
 	for _, pass in pairs(env.season.passes) do
 		local last = 0
@@ -839,6 +860,15 @@ function M.report(env)
 		line("| %s | %d | %s | a tab of %d entries for %s | %.2f |", o.name, o.cost, real(o.cost), a2.size, a2.key, o.cost / a2.size)
 	end
 	line("| An old tab (bought or earned) | - | - | %d expansions = %d slots, outside the cap | - |", sl.legacyPacksPerTab, sl.legacyPacksPerTab * sl.perPack)
+
+	-- the Guild Stash tabs (O1006)
+	local gt, go = env.guild.depot.tabs, env.byKey[env.guild.depot.storeKey]
+	if go then
+		print("\nGuild Stash tabs (O1006): " .. gt.free .. " free tab, up to " .. gt.max .. ", " .. gt.slots .. " slots a bought tab")
+		line("| %s | %d | %s | +%d slots for the whole guild | %.2f |", go.name, go.cost, real(go.cost), gt.slots, go.cost / gt.slots)
+		line("| All %d bought tabs | %d | %s | +%d slots | %.2f |", gt.max - gt.free, (gt.max - gt.free) * go.cost, real((gt.max - gt.free) * go.cost),
+			(gt.max - gt.free) * gt.slots, go.cost / gt.slots)
+	end
 end
 
 function M.main(args)

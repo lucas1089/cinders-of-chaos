@@ -1,0 +1,155 @@
+# Chaos: a player's diagonal step in a straight step's time, while the server says so (O1005; client/BASE.md "0251";
+# src/client/chaosdiagstep.h (new, pure), creature.cpp, game.h, luafunctions_client.cpp, map.cpp; after 0001-0250).
+# Server src-patch 0101 (O1004) makes every player's diagonal step take the time of a straight one while config.lua
+# playerDiagonalSameStep is true (the default); false keeps 7/5 (src-patch 0018). The client predicted 7/5 for every player
+# (base patch 0029, Creature::getStepDuration), so the own character waited 2/5 of a step more after each diagonal one than
+# the server asks: the gate of 0250 (chaosfreestep.h, it reads getStepDuration) held the next key step that long, a
+# clicked path stood on each diagonal tile, and other players' diagonals were drawn slower than they walk (each next move
+# arrived before the drawn step ended).
+#  * The server sends its rule on extended opcode 112 (server data/scripts/chaos/freestep.lua, ChaosOpcodes.walkRules:
+#    {action = "state", data = {d = 1 | 0}} at login, on a client "hello", and to everyone when the key changes); the client
+#    module game_walkrules calls g_game.setChaosDiagonalSameStep. Without the message (an older server) it stays false: 7/5.
+#  * Creature::getStepDuration: a player's diagonal is chaos::diagstep::playerDiagonal(straight, flag, 7, 5), the rule of the
+#    server's ChaosFreestep::playerDiagonalStep. Monsters and NPCs step diagonally in a straight step's time already (0029).
+#  * The path finders (Map::findPath, newFindPath, findEveryPath) cost a diagonal 1.05 with the flag (straight corridors
+#    stay straight, a diagonal beats two straight steps), 1.4 without (0029).
+# Tests: client/tools/chaosdiagstep_test.cpp (the header, the 0250 gate of a held diagonal key with and without the flag),
+# client/tools/diagstep_patch_test.py (shape, apply on a tree of its own context, BASE_TREE=DIR); server tests/freestep_test.lua
+# (the signal), client game_walkrules/walkrules_core_test.lua. Not built or run in a client.
+diff -ruN a/src/client/chaosdiagstep.h b/src/client/chaosdiagstep.h
+--- a/src/client/chaosdiagstep.h
++++ b/src/client/chaosdiagstep.h
+@@ -0,0 +1,37 @@
++// Chaos (base patch 0251, O1005): a player's diagonal step in the time of a straight one, while the server says so.
++// Pure; Creature::getStepDuration and the three path finders of map.cpp call it, client/tools/chaosdiagstep_test.cpp
++// tests it.
++//
++// Server src-patch 0101 (O1004) makes a player's diagonal step take the time of a straight one while config.lua
++// playerDiagonalSameStep is true (the default); with false it is 7/5 of it (src-patch 0018). The client predicted 7/5 for
++// every player (base patch 0029), so the own character's diagonal steps waited 2/5 of a step more than the server asks,
++// and the next step of a held key or a clicked path (the gate of base patch 0250, chaosfreestep.h, reads the same step
++// time) stood still for that long: the diagonals stuttered. The server tells the client its rule at login (extended
++// opcode 112, the client module game_walkrules: g_game.setChaosDiagonalSameStep); without that message (an older server)
++// the client keeps 7/5. Monsters and NPCs step diagonally in a straight step's time already (0029), unchanged.
++#ifndef CHAOS_DIAGSTEP_H
++#define CHAOS_DIAGSTEP_H
++
++namespace chaos {
++namespace diagstep {
++
++// a player's diagonal step: the straight step when sameStep (the server's playerDiagonalSameStep), else num / den of
++// it (0029: 7 / 5). The same rule as the server's ChaosFreestep::playerDiagonalStep (src-patch 0101)
++inline int playerDiagonal(int straight, bool sameStep, int num, int den)
++{
++    if (sameStep || den <= 0)
++        return straight;
++    return straight * num / den;
++}
++
++// the cost of a diagonal step in the client's path finders: a hair over a straight one while it takes the same time
++// (a straight corridor stays straight, a diagonal beats two straight steps), else 1.4 (0029: 7/5; stock 3)
++inline float pathCost(bool sameStep)
++{
++    return sameStep ? 1.05f : 1.4f;
++}
++
++} // namespace diagstep
++} // namespace chaos
++
++#endif
+diff -ruN a/src/client/creature.cpp b/src/client/creature.cpp
+--- a/src/client/creature.cpp
++++ b/src/client/creature.cpp
+@@ -41,6 +41,7 @@
+ #include "chaosshadow.h"
+ #include "chaoswear.h"
+ #include "chaosanimhold.h"
++#include "chaosdiagstep.h" // Chaos (base patch 0251)
+ 
+ #include <framework/graphics/graphics.h>
+ #include <framework/core/eventdispatcher.h>
+@@ -1597,8 +1598,11 @@
+     if (!ignoreDiagonal && (m_lastStepDirection == Otc::NorthWest || m_lastStepDirection == Otc::NorthEast ||
+                             m_lastStepDirection == Otc::SouthWest || m_lastStepDirection == Otc::SouthEast)) {
+         // Chaos (base-patch 0029): a player's diagonal 7/5 of a straight step (stock 3x), the rest 1x like the server
++        // Chaos (base patch 0251, O1005): a straight step's time while the server says playerDiagonalSameStep (opcode
++        // 112, game_walkrules: every player's diagonal costs that on the server, src-patch 0101); 7/5 without the message
+         if (chaosPlayer)
+-            interval = interval * ChaosPlayerDiagonalNum / ChaosPlayerDiagonalDen;
++            interval = chaos::diagstep::playerDiagonal(interval, g_game.isChaosDiagonalSameStep(), ChaosPlayerDiagonalNum,
++                                                       ChaosPlayerDiagonalDen);
+     }
+ 
+     if (!isServerWalking() && g_game.getFeature(Otc::GameSlowerManualWalking)) {
+diff -ruN a/src/client/game.h b/src/client/game.h
+--- a/src/client/game.h
++++ b/src/client/game.h
+@@ -453,6 +453,10 @@
+     // Chaos (base patch 0250, chaosfreestep.h): continuous walking, Options > Controls (default on)
+     void setChaosFreestep(bool on) { m_chaosFreestep = on; }
+     bool isChaosFreestep() { return m_chaosFreestep; }
++    // Chaos (base patch 0251, chaosdiagstep.h): the server's rule that a player's diagonal step costs a straight one
++    // (extended opcode 112, client module game_walkrules); false (7/5, base patch 0029) until the server says so
++    void setChaosDiagonalSameStep(bool on) { m_chaosDiagonalSameStep = on; }
++    bool isChaosDiagonalSameStep() { return m_chaosDiagonalSameStep; }
+ 
+     void showRealDirection(bool value) { m_showRealDirection = value; }
+     bool shouldShowingRealDirection() { return m_showRealDirection; }
+@@ -506,6 +510,7 @@
+     uint m_walkPrediction = 0;
+     uint m_maxPreWalkingSteps = 1;
+     bool m_chaosFreestep = true; // Chaos (base patch 0250)
++    bool m_chaosDiagonalSameStep = false; // Chaos (base patch 0251)
+     stdext::timer m_pingTimer;
+     std::map<uint32_t, stdext::timer> m_newPingIds;
+     uint m_seq;
+diff -ruN a/src/client/luafunctions_client.cpp b/src/client/luafunctions_client.cpp
+--- a/src/client/luafunctions_client.cpp
++++ b/src/client/luafunctions_client.cpp
+@@ -513,6 +513,8 @@
+     g_lua.bindSingletonFunction("g_game", "setMaxPreWalkingSteps", &Game::setMaxPreWalkingSteps, &g_game);
+     g_lua.bindSingletonFunction("g_game", "setChaosFreestep", &Game::setChaosFreestep, &g_game); // Chaos (base patch 0250)
+     g_lua.bindSingletonFunction("g_game", "isChaosFreestep", &Game::isChaosFreestep, &g_game);
++    g_lua.bindSingletonFunction("g_game", "setChaosDiagonalSameStep", &Game::setChaosDiagonalSameStep, &g_game); // Chaos (base patch 0251)
++    g_lua.bindSingletonFunction("g_game", "isChaosDiagonalSameStep", &Game::isChaosDiagonalSameStep, &g_game);
+     g_lua.bindSingletonFunction("g_game", "ignoreServerDirection", &Game::ignoreServerDirection, &g_game);
+     g_lua.bindSingletonFunction("g_game", "showRealDirection", &Game::showRealDirection, &g_game);
+     g_lua.bindSingletonFunction("g_game", "enableTileThingLuaCallback", &Game::enableTileThingLuaCallback, &g_game);
+diff -ruN a/src/client/map.cpp b/src/client/map.cpp
+--- a/src/client/map.cpp
++++ b/src/client/map.cpp
+@@ -33,6 +33,7 @@
+ #include "lootbeam.h"
+ #include "chaostextrow.h"
+ #include "chaosselfsync.h"
++#include "chaosdiagstep.h" // Chaos (base patch 0251)
+ 
+ #include <framework/core/asyncdispatcher.h>
+ #include <framework/core/eventdispatcher.h>
+@@ -1099,7 +1100,7 @@
+ 
+                 Otc::Direction walkDir = currentNode->pos.getDirectionFromPosition(neighborPos);
+                 if(walkDir >= Otc::NorthEast)
+-                    walkFactor += 1.4f; // Chaos (base-patch 0029): a player's diagonal step costs 7/5 (stock 3)
++                    walkFactor += chaos::diagstep::pathCost(g_game.isChaosDiagonalSameStep()); // Chaos (base-patch 0029: 7/5, stock 3; 0251: 1.05 with the server's same step)
+                 else
+                     walkFactor += 1.0f;
+ 
+@@ -1306,7 +1307,7 @@
+                 if (it->second->unseen > 50)
+                     continue;
+ 
+-                float diagonal = ((i == 0 || j == 0) ? 1.0f : 1.4f); // Chaos (base-patch 0029): stock 3
++                float diagonal = ((i == 0 || j == 0) ? 1.0f : chaos::diagstep::pathCost(g_game.isChaosDiagonalSameStep())); // Chaos (base-patch 0029: stock 3; 0251)
+                 float cost = it->second->cost * diagonal;
+                 cost += diagonal * (50.0f * std::max<float>(5.0f, it->second->pos.distance(goal))); // heuristic
+                 if (node->totalCost + cost + 50 < it->second->totalCost) {
+@@ -1510,7 +1511,7 @@
+                     continue;
+                 }
+ 
+-                float diagonal = ((i == 0 || j == 0) ? 1.0f : 1.4f); // Chaos (base-patch 0029): stock 3
++                float diagonal = ((i == 0 || j == 0) ? 1.0f : chaos::diagstep::pathCost(g_game.isChaosDiagonalSameStep())); // Chaos (base-patch 0029: stock 3; 0251)
+                 float cost = it->second->cost * diagonal;
+                 if (ignoreCost)
+                     cost = 1;

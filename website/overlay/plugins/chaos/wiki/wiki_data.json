@@ -396,8 +396,8 @@
 		"spell.count": 361,
 		"store.categories": 38,
 		"store.cosmetic": 653,
-		"store.offers": 785,
-		"store.service": 39,
+		"store.offers": 786,
+		"store.service": 40,
 		"store.unlockCost": 0,
 		"support.count": 20,
 		"support.sockets": 3,
@@ -60710,7 +60710,7 @@
 								["Pacto Completo", "3", "499-2500", "Bundle"],
 								["Premium Time", "3", "299-1500", "Premium time"],
 								["Chaos Pact", "1", "299", "Chaos Pact"],
-								["Storage & Slots", "15", "50-400", "Account storage"],
+								["Storage & Slots", "16", "50-400", "Account storage"],
 								["Season Pass", "4", "500-2500", "Season pass"],
 								["Services", "5", "100-400", "Service"],
 								["Blessings", "2", "60-300", "Boost, Service"],
@@ -60794,7 +60794,7 @@
 								["Pet (small abilities)", "7"],
 								["Convenience", "8"],
 								["Service", "16"],
-								["Account storage", "15"],
+								["Account storage", "16"],
 								["Chaos Pact", "1"],
 								["Season pass", "4"],
 								["Boost", "1"],
@@ -60991,11 +60991,11 @@
 				{
 					"id": "store:7",
 					"name": "Storage & Slots",
-					"sub": "15 offers, 50-400 coins. Account storage.",
+					"sub": "16 offers, 50-400 coins. Account storage.",
 					"color": "#ff70c0",
 					"group": "category",
 					"sections": [
-						{"h": "Category", "p": ["15 offers, 50-400 Chaos Coins. Account storage."]},
+						{"h": "Category", "p": ["16 offers, 50-400 Chaos Coins. Account storage."]},
 						{
 							"h": "Offers",
 							"cols": ["Offer", "Coins", "Type", "What it is"],
@@ -61090,6 +61090,12 @@
 									"100",
 									"Account storage",
 									"Permanent, account-wide: one more saved passive tree build. Up to 6."
+								],
+								[
+									"Guild Stash Tab",
+									"200",
+									"Account storage",
+									"Permanent, for your guild: one more Guild Stash tab (+50 slots). Up to 8 tabs."
 								]
 							],
 							"sprites": [
@@ -61107,7 +61113,8 @@
 								{"item": 5929},
 								{"item": 2365},
 								{"item": 1949},
-								{"item": 18559}
+								{"item": 18559},
+								{"item": 1750}
 							]
 						}
 					],

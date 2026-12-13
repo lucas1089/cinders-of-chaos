@@ -739,6 +739,7 @@ collision check") and be added here.
 | 109 | `dungeons` | `dungeons.lua` | `game_dungeons` | `dungeon` may carry `health = {monsters = {6 %}, boss = {6 %}}` (a dungeon with its own health curves, `dungeons_difficulty.lua` `D.healthCurves`); without it the client shows the table |
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
+| 112 | `walkRules` | `freestep.lua`, `freestep_core.lua` | `game_walkrules` | server -> client `state {d = 1 \| 0}` (a player's diagonal step costs a straight one, config `playerDiagonalSameStep`), at login, on hello, on a change; client -> server `hello` (O1005, see "Freestep (O1004)") |
 | 113 | `npcCurrency` | `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies") |
 | 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234), s = the biome sound "crypt" / "cave" / "forest" / "swamp" / "desert" / "snow" / "lava" / "sky" / "town" / "shore" (optional, O891, read by `game_chaosambience`)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
 | 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu}], unlocked = [key], seen = [key], next? = {key, level}, all? = true}` (login, `hello`, every level change) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
@@ -947,6 +948,7 @@ No other Chaos opcode collides. The Cinders Anniversary (O925) took **148**: aft
 No other Chaos opcode collides. The world sounds (O888) took **124** (123, the first free number after the survey's 122, is the quest guide's `questGuide` of O890; 124 was checked on main and on the open branches o870-o876, o889 and o890): not in the reference server list, not one of the base client's `ExtendedIds`, not a `ChaosOpcodes` value, not named by any other client module (`ChaosOpcodes.worldSound`; `tests/worldsound_test.lua` checks all four, and that no two `ChaosOpcodes` share a number).
 No other Chaos opcode collides. The quality of life items of O889 took **129** (place marks; 161, its first pick, is the Altar of Embers of O874, so it moved at the merge), **162** (container tidy), **175** (server save countdown) and **177** (session recap). None of them is in the reference server list, the base client's `ExtendedIds`, any `ChaosOpcodes` value or any other client module, and 172 (the retired card border) was left alone. `tests/qol_opcodes_test.lua` checks the four numbers against `chaos_constants.lua`, every Chaos script and every client module, and that no two `ChaosOpcodes` share a number.
 No other Chaos opcode collides. The Wandering Paths / Sendas Errantes (O964) took **100**, the lowest number free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.wanderingPaths`; `tests/wandering_paths_test.lua` checks the number against `chaos_constants.lua`, the reference lists and every other `ChaosOpcodes` value; the client fuzz test holds `game_wanderingpaths` to this row). A parallel branch was told to take the second lowest.
+No other Chaos opcode collides. The walk rules for the client (O1005) took **112**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (101-104 stay left to parallel branches, 111 is the retired depot tabs, 113 the NPC currencies) (`ChaosOpcodes.walkRules`; `tests/freestep_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_walkrules`).
 No other Chaos opcode collides. PvP by choice (O986) took **105**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module; 101-104 were left to parallel branches (`ChaosOpcodes.pvpOptIn`; `tests/pvp_optin_test.lua` checks the number against `chaos_constants.lua`, the reference lists, every other `ChaosOpcodes` value and every client module but `game_pvpswitch`).
 No other Chaos opcode collides. The Ashen Rite (O922) took **132**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.ashRite`; `tests/ashrite_test.lua` checks it). Its brazier carries action id **47953** (47953 - 47954 reserved in `chaos_constants.lua`).
 No other Chaos opcode collides. The campaign waypoints (O965) took **131**, the second free number from 113 (130 was left to a parallel branch): free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.campaign`; `tests/campaign_test.lua` checks the number, that no two `ChaosOpcodes` share one and that only `game_campaign` names it). Its room portals carry action id **47130**, its waypoint stones **47131** (47130 - 47139 reserved); the act gates keep the gate block 47110 - 47129 of O962.
@@ -2087,6 +2089,8 @@ made high speeds come in coarse jumps (a 107 ms step became 150). Patch 0018, fo
   push past it and the client is sent the clamped value. Staff with `PlayerFlag_SetMaxSpeed` keep the stock limits.
   `creature:getStepSpeed()` returns it in Lua; `getSpeed()` stays the raw sum.
 - A player's step is rounded up to 10 ms, not 50. A diagonal step takes 7/5 of a straight one (about sqrt 2).
+  **O1004 (src-patch 0101):** with `playerDiagonalSameStep = true` (config.lua, the default) a player's diagonal step
+  takes the time of a straight one; `false` gives the 7/5 back. Section "Freestep (O1004)".
 - Below speed 16 the step formula went negative and wrapped to a 0 ms step; now at least 1.
 - Monsters and NPCs keep their rules: 50 ms rounding, diagonal at 1x, no clamp. They hardly ever step diagonally anyway
   (seen in game: rats chasing walked only straight).
@@ -12275,6 +12279,58 @@ holds all 143, and a route exists from where each failing walk ended. The faults
 
 The report has a line `walk (O999)` with the counts.
 
+### World walk after O999 (O1001)
+
+Live run 49074680966 (after O999): ok 94, fail 22, skip 27 of 143, 7 deaths. The rows of acts II, IV, V and VI still ended
+near Brenmoor as "no path". The map holds: `--hold` holds 143, and the router finds every one of them from the Brenmoor
+temple too (1500 to 3900 tiles on foot; the world is on foot, no boat or travel NPC between). The bot started those walks in
+the temple:
+
+- **No potions.** The three shield bots drank 114 to 134 mana potions and ran out (06:22, 06:25, 07:22). The world walk never
+  asked `!tester bag`, the potion top-up. From then on they fled on their mana every 30 s (Aad 245 flees). After a flee the bot
+  now tops up in the temple: `!tester bag`, then `!tester info` for its potion ids (`restock`).
+- **Flee during a read.** A flee said while `campaign state` was on its way put the bot in the temple before the answer. The
+  time was taken after the read, so the flee was not seen. `here_at` takes it before.
+- **Step back to the temple.** A step back that did not land left the bot in the temple, and its next `before` was the temple.
+  Each later step back went there (console: `campaign go 40184,40588,7` and the like for Aad, round and round). The step back
+  now goes to the anchor (where the bot last stood with no flee since), is checked and sent again (`go_back`, `BACK_TRIES` 3).
+  The anchor is kept at each try and reset at a region's start. A bot far from its anchor after a flee no walk saw is rested
+  and stepped back (`flee_missed`).
+- **Cannot use object.** The router reads the 32 doors of the world closed from the map file. Once a bot opened one it stays
+  open, and the use with the closed door's client id was refused (203 of 222 uses, mostly the two Brenmoor temple doors on the
+  walks out after a flee). A door is used only while `!tester tile` says it is solid (`doors_open` counts the others).
+
+The report has a line `walk (O1001)` with the counts.
+
+### World walk after O1001 (O1007)
+
+Live run 49094677243 (after O1001): ok 98, fail 17, skip 28 of 143, 415 TEST ONLY teleports, 7 deaths. The map holds:
+`--hold` holds all 143 targets, before and after these fixes. The faults:
+
+- **Back to the hunt after a flee.** The live run passes `--closed`, so `walking()` is false. The back rule of `keep_alive`
+  then said `!tester hunt` 15 to 120 s after each flee. There were 429 flees, Aad 244 of them on its mana. The helper moved
+  the bot to its hunt spot: the Brenmoor temple, or a hunt mark of its level. That move is no flee, so the O1001 anchors did not
+  see it. The next walks started there: the ato6 holes, `catedral_de_ostenvale_way` and Estrada das Cinzas ended near
+  Brenmoor, c2 and link_inferno on routes from other regions. Aab died in the Catacumbas and at lago_de_fogo on such walks.
+  `tester_core.back_move` now says `stay` for a world walk: the bot rests where it is and the walk steps back itself. The
+  keep errands end without `!tester hunt` too (`errand_rests`).
+- **Only the nearest NPC answers.** In the Ostenvale plaza the bot stood south of Mordecai Ashwager, 3 tiles from Warden
+  Ysolde. `chaos_npc_focus.lua` gave the plain hi to Mordecai. A player had the same trouble. Now a greeting that names an NPC
+  within the talk radius reaches that NPC and no other ("hi ysolde", "oi warden ysolde"). A name word has 3 letters or more and
+  is not a common word. A word two near NPCs share names neither. Only a greeting is read for a name. A player talking to one
+  NPC who greets another by name turns to that one. All 23 NPC scripts pass the line (`ChaosNpcFocus.hears(cid, npcHandler,
+  msg)`). The bot greets plainly first, then by name (`hi_named`, counted in `npc_named`). Tests: `tests/npc_place_test.lua`.
+- **A taken tile.** The tile south of Mordecai is a pocket. Its one way out was taken in game, so the bot stayed there for
+  Ysolde and then for the suburbios portal ("stuck" at 40828,40980). The engine's search leaves creatures out, so the next plan
+  took the same tile. Now a waypoint the bot could not leave its tile for puts the next route tile in `avoid`. The router
+  (`Router.route(..., avoid)`) and the legs (`legs(..., avoid=)`) walk round it.
+
+Rows with no cause of their own: Tobin "no path" and the suburbios portal route hold from the plaza offline. The floor 8 rows
+of ato5 and Bastião, Poço "far", Vilas Dizimadas and Fortaleza "stuck" all started from a teleport of the first fault or met
+creatures on the way. A new live run will show what is left.
+
+The report has a line `walk (O1007)` with the tiles walked round and the NPCs greeted by name.
+
 ### Tester report fixes (O823)
 
 From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their
@@ -21275,7 +21331,8 @@ from both. `item_prices_config.lua` `npc.place.depotFallback = true`: with no sp
 around the town's nearest depot of the map markers (`data/chaos_poi.lua`, same floor first, at most 64 tiles away;
 `ChaosNpcPlaceCore.depotAnchors`, `tests/npc_place_test.lua`). On top of that our NPC scripts answer a player only when he talks to them
 already or no other NPC within the talk radius stands nearer (a tie: the lower creature id), so one greeting never opens
-two windows. "trade": the window lists only what the player
+two windows. A greeting that names an NPC of the radius ("hi ysolde") reaches that one only (O1007, "World walk after
+O1001 (O1007)"). "trade": the window lists only what the player
 carries (backpack and its containers, not the equipped items) at the plain price; a sale pays every copy at its own
 price, takes no locked item (the item lock), no unique and no container with items. "appraise": the most valuable
 copies carried and what the bags are worth. Asked about uniques he sends the player to salvage or the market.
@@ -22625,6 +22682,45 @@ stash perks; members take at most 20 entries a day (leader and vice-leaders with
 one conditional `DELETE` first and only then creates the item, so double clicks or repeated requests give one item; no
 room in the backpack -> the inbox; no room there either -> the row is put back. The window shows the Guild Stash's put/take
 log. Limitation: a custom attribute that is not in that list is not copied (the engine has no call to list them).
+
+**Guild Stash window (O1006, owner 2026-12-13).** The trunk opens a window of its own (`game_guild`
+`guildstash.lua`): tabs, search, category, sort, a Pinned row and the permissions. Rules: `guild_stash_core.lua`
+(`tests/guild_stash_test.lua`); the engine glue: `guild_hall.lua` "Guild Stash window" (`tests/guild_stash_engine_test.lua`);
+numbers: `guild_config.lua` `depot` (`tabs`, `pins`, `defaults`, `rules`, `newMemberDays`, `categories`, `window`).
+
+- **Where.** Use the trunk inside your own hall. Every stash action checks the hall again. The guild window's Guild Stash page
+  shows only the count, the tabs and the log.
+- **Tabs.** One tab is free, at most 8. Each bought tab adds 50 slots to the stash's room (the depot capacity and the perks
+  stay). A tab is bought in the store with Chaos Coins (`pact_config.lua` store.storage `service:guildStashTab`, 200 coins,
+  no gift) by the leader, or by a vice-leader when the leader allows it. The service writes the next tab's row of
+  `chaos_guild_stash_tabs`; a second buyer of the same tab reads another buyer back and is refunded. Old rows are tab 1.
+  The leader (or an allowed vice-leader) names a tab (20 letters, pt-BR letters kept).
+- **Permissions.** A rule names who (rank 1 member, rank 2 vice-leader, or a player), what (all items, a category, an item)
+  and where (all tabs or one tab), with View, Deposit, Withdraw and a daily limit (-1 unlimited, at most 1,000). The most
+  specific rule wins: player 8, item 4, category 2, tab 1, ties to the older rule. With no rule the rank default of the
+  config holds (members 20 a day, vice-leaders unlimited). The leader always has full access. A tab rule without View
+  closes the tab: it is not sent and its items are not listed. Deposit and Withdraw need View. Only the leader saves rules,
+  unless the leader ticks "Vice-leaders may edit member rules": then a vice-leader may change the rules of members only
+  (any other rule must stay as it was). At most 60 rules a guild.
+- **Daily limit.** Counted per rule per member in `chaos_guild_stash_daily` (Brasilia day, `Chaos.dayKey`). A take reserves
+  the count with one conditional write first and gives it back when the take fails. Rows older than 7 days go at startup.
+- **New members.** "New members cannot withdraw for N days" (0-30, leader only). The join time is
+  `chaos_guild_stash_members`, written at the first login in the guild; the migration records members of before as joined
+  long ago.
+- **Pins.** The leader and the vice-leaders pin up to 8 items; the Pinned row shows them on every tab.
+- **Log.** Each put, take, move, pin, rename, tab bought and rule save logs its tab and the rule that allowed it
+  (columns `tab` and `rule` of `chaos_guild_log`, added by the migration; without them the text carries the same words).
+- **Protocol.** Opcode 252 as before, no new opcode. Client -> server: `stash` (refresh), `stashTab {tab}` (the tab on
+  show: a drop on the trunk goes there), `stashTake {id}`, `stashPut {pos, itemId, tab}` (a dragged item, checked against
+  its client id), `stashPin {id, on}`, `stashMove {id, tab}` (withdraw on the source, deposit on the target), `stashName {tab,
+  name}`, `stashPerms {rules, settings}`. Server -> client: `stash` (the payload of `S.view`, up to 600 items: sent in parts
+  over 8,192 bytes, so `game_guild` listens with `registerExtendedJSONOpcode` now), `stashClose {text}`, `message`.
+- **Tables and migration.** `sql/chaos_guild.sql` and `guild.lua` SCHEMA / ALTERS: `chaos_guild_depot` gains `tab` and
+  `pinned` (`ADD COLUMN IF NOT EXISTS`, MariaDB), `chaos_guild_log` gains `tab` and `rule`; new `chaos_guild_stash_tabs`,
+  `_rules`, `_settings`, `_members`, `_daily`, all wiped at launch (`deploy/launch_wipe_tables.json`). Items and their
+  attributes stay where they are, all in tab 1.
+- **Not checked live yet.** The migration on the VPS database, the window in a client, a real store purchase, the drag and
+  drop from a backpack and the chunked payload. No VPS step: the server creates the tables and columns at startup.
 
 **Weekly top guilds.** The window's Top Guilds tab ranks guilds by the GXP earned in the week (Monday 06:00, like the
 leaderboards; `chaos_guild_contrib` rows with the week key), then level; it also names last week's top guild. The
@@ -46134,6 +46230,77 @@ a tile about 3 east and 3 south of it. The Chi bar is no clue: it is anchored to
   video's case on a model of the client with the 0x6D form read from the code before and after; patch text; an apply
   with `--fuzz=0`; `SRC_TREE=DIR` for a real tree).
 
+## Freestep (O1004) (engine `src-patches/0101-freestep.patch`, `data/scripts/chaos/freestep.lua`, `freestep_core.lua`, `freestep_config.lua`)
+
+Owner 2026-12-13: "freestep". Two player rules, each behind a config.lua key that defaults to on (no install step: a
+missing key is the default).
+
+**Walk through players (`chaosFreestep`, default true).** Outside PvP a player walks through other players and through
+the summons of its party; its own summons already pass (patch 0055). The rule is in the engine, `src/chaosfreestep.h`
+(pure), asked by `Player::canWalkthrough` (the server's step, `Tile::queryAdd`) and by `Player::canWalkthroughEx` (the
+creature packets' unpassable byte). So the client predicts the step through with the stock code (`Tile::isWalkable`
+honours a passable creature), no click on the other player first: the stock bump rule (two tries in 2 s, protection
+zones and players under `protectionLevel` only) is used only with `chaosFreestep = false`.
+- A player is solid (blocks and is blocked) when a script marked it (`player:setFreestep` flag 1): in a PvP place of
+  `freestep_config.lua` `places` (the names of `ChaosBlessings.pvpPlace`: battleground, also the Realm War Frontier Field;
+  arena 1v1 / 2v2 / 3v3; the guild siege; a PvP-zone tile and the Scorched Marches with its duels) and inside a Frontier
+  zone box (`realmwar_config.lua` zones) while the Realm War is on.
+- Pair rules in the engine: both PvP switches on (flag 2, O986) unless one guild; either on a PvP-zone tile (no script
+  lag); one attacked the other (`Player::hasAttacked`, the skull fight); the engine's guild war (`Player::isInWar`); a
+  guild war of ours (`guildwar.lua` `W.wars`, active: the rival guild ids handed in with `setFreestep`, at most 32).
+- Never onto a tile where the two would stand stacked against the engine's rules: no ground, a ground without walk
+  stack (the stock rule), a depot tile, a house tile with a door. Pushing, house entry, floor changes, fields and every
+  other rule of the tile stay.
+- Party summons: a summon whose master is another player of the mover's party passes on the same terms (the master's
+  flags count, no PvP-zone tile, the same tile rules). Other players' summons and monsters still block.
+- The byte is sent again when `setFreestep` changes the state (both ways: the others' view of the player and its view of
+  every creature in sight), on a zone change (`Player::onChangeZone`) and when a player steps onto or off a tile the
+  others may not share. Not refreshed: a party join or leave (a refused step resyncs the client), a skull fight
+  starting (the same).
+- `freestep.lua`: a GlobalEvent every `tickMs` (1000) works out each online player's flags and rivals
+  (`ChaosFreestepCore.flags`, `.rivals`) and calls `player:setFreestep` only on a change; login sets it at once;
+  `ChaosFreestep.refresh(player)` for a system that moves a player into a PvP place. A place entered by teleport is solid
+  within a second. Without the engine patch (`Player.setFreestep` missing) the file does nothing.
+
+**Diagonal step (`playerDiagonalSameStep`, default true).** A player's diagonal step takes the time of a straight one
+(`Creature::getStepDuration(dir)` and `getLastStepDuration`; `false`: 7/5 as patch 0018). Monsters and NPCs keep theirs.
+`data/lib/chaos_speed.lua` follows the key (`ChaosSpeed.diagonalSameStep()`), so the boss mark fairness
+(`boss_mechanics_core.lua` `G.stepCosts`) walks diagonals at a straight step's cost. The engine's A* still costs a
+diagonal 2.5 (`MAP_DIAGONALWALKCOST`): left as is.
+
+**Client.** The walk-through needs no client change (the unpassable byte). The diagonal does: client base patch 0029
+waits 7/5 of a straight step after a player's diagonal; it must wait the straight time while the server key is on, or
+the walk stutters on diagonals. Done by O1005, below.
+
+**Walk rules for the client (O1005).** `freestep.lua` tells the client the engine's `playerDiagonalSameStep` on extended
+opcode **112** (`ChaosOpcodes.walkRules`): `state {d = 1 | 0}` at login, on the client's `hello`, and to every online
+player when the tick (`tickMs`) sees the key change (a config reload). `ChaosFreestepCore.sameStepOf` reads
+`configKeys.PLAYER_DIAGONAL_SAME_STEP`; an engine without src-patch 0101 has no such key and walks 7/5, so it sends
+`d = 0`. It goes with or without `Player.setFreestep`. The client module `game_walkrules` calls
+`g_game.setChaosDiagonalSameStep` (client base patch 0251, `chaosdiagstep.h`): with it, `Creature::getStepDuration` gives
+every player's diagonal a straight step's time (other players walk it on the server too) and the client path finders
+cost a diagonal 1.05 instead of 1.4; the continuous walking gate of 0250 reads the same step time. Without the message
+(an older server) the client keeps 7/5; the flag is reset to off at every game start and end. Monsters and NPCs step
+diagonally in a straight step's time already (0029). Cost: one small message per login and per hello.
+Tests: `tests/freestep_test.lua` (opcode, key read, payload, the messages on a mocked engine), client
+`game_walkrules/walkrules_core_test.lua`, `client/tools/chaosdiagstep_test.cpp`, `client/tools/diagstep_patch_test.py`.
+Not run in a live client.
+
+**Lua.** `player:setFreestep(flags, {guild ids})`, `player:getFreestep()`, `configKeys.CHAOS_FREESTEP`,
+`configKeys.PLAYER_DIAGONAL_SAME_STEP`.
+
+**Tests.** `tools/chaosfreestep_test.cpp` (the header cut from the patch in CI, also under sanitizers: tile rules, PvP
+places, the switch, fights, wars of both kinds, party summons, the diagonal), `tools/freestep_patch_test.py` (files, the
+two removed 7/5 lines, keys and defaults, both walk-through checks ask the rule after the own-summon rule and before the
+stock rule, resends, symmetric hunks, an apply with `--fuzz=0` on a tree rebuilt from its context; `SRC_TREE=DIR` for a
+real tree), `tests/freestep_test.lua` (the core, the Lua mirror of the rule, the config against the header and against
+`ChaosBlessings.pvpPlace`'s names, then `freestep.lua` on a mocked engine), `tests/movement_speed_test.lua` and
+`tests/boss_mechanics_test.lua` (the diagonal). **Checked:** the chain 0001-0101 applies with `patch -p1 --fuzz=0` to the
+base server source of `windows-assets`; `player.cpp`, `creature.cpp`, `luascript.cpp`, `configmanager.cpp`, `tile.cpp` and
+`game.cpp` pass `g++ -std=c++17 -fsyntax-only`. **Not done:** a full build, a live server, a client. Install: engine
+rebuild with 0001-0101 (admin app: Painel > Recompilar engine > Recompilar, then Atualizar servidor; shell fallback
+`chaos_update.sh --engine`).
+
 ## Ashen Rite (O922) (`data/scripts/chaos/ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua`, client `game_ashrite`)
 
 A hunt event (pt-BR "Rito das Cinzas"; design in pt-BR: `docs/RITO_DAS_CINZAS.md`). **Off**: `ashrite_config.lua`
@@ -46861,3 +47028,32 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
 - **Counts** by line: Mystic 43, Monk 36, Ranger 36, Necromancer 32, Thief 32, Templar 31, Warrior 30.
   By set: 98 of O896 (sc3), 142 of O735 (81 mv, 32 m3, 29 m4); the 19 plain alts 8 sc3, 11 O735.
 - Tests: `tests/new_spell_fx_test.lua` (every id in the sets, tags, no id twice, headings, missiles and the door).
+
+## Spellcraft Vol. 4 effects (O1002) (`data/lib/chaos_spellcraft4_fx.lua`, `tools/map_spellcraft4_fx.py`, gate `chaosClientPair` 122)
+
+Owner 2026-12-13: "Quanto as magias dos zips novos, use as que podem se encaixar". Prepared, not built: the owner waits
+for more changes before pair 122.
+- **Art.** 681 effects 9757-10437 and 27 missiles 420-446 of the purchased Vol. 4 set, cut by
+  `client/tools/sprites/gen_spellcraft4_fx.py` (client/MANIFEST.md "Pair 122 (pending)"). Ids and send offsets:
+  `data/lib/chaos_spellcraft4_fx_ids.lua`; tags `sc4_` in `data/spells/spell_fx_elements.csv`; catalog
+  `data/spells/spellcraft4_fx_catalog.csv`; missile fallbacks in `data/lib/chaos_wide_missiles.lua` (O737).
+- **Gate.** `client_pair.PAIR_SPELLCRAFT4 = 122`. `PAIR_ASSETS` stays 121 until the pair is built and on windows-assets.
+- **Door.** `chaos_spellcraft4_fx.lua` (`ChaosSpellcraft4Fx`, the O896 door shape: `at`, `to`, `headed`, `shoot`,
+  `entry`, `missile`) sends nothing while `chaosClientPair` is below 122. No spell calls it yet: the set is a pool.
+- **New spells.** `tools/map_spellcraft4_fx.py` offers the Vol. 4 effects to the 240 names of the O993 table. A name
+  takes one only when it scores higher than its O993 pick by 1.0 (3.0 for a hand-reviewed O993 pick) and reaches 3.0.
+  The score is the O993 one (words, element, size); role and element stay. Each Vol. 4 effect goes to one name; the
+  melee sets stay out. Words that draw the opposite of a role are avoided: a plague or a brand on a heal, a healing
+  bloom or a revive halo on an attack, a halberd swing as a cone or wave. Every pick was cut and looked at locally.
+  `data/spells/spellcraft4_spell_overrides.csv` holds the hand rows (`keep` keeps the O993 pick). Out:
+  `data/spells/spellcraft4_spell_fx.csv` and `data/lib/chaos_spellcraft4_spell_ids.lua`.
+- **Result.** 23 of 240 names: 11 tiles, 3 buffs, 2 auras, 2 debuffs, 2 hits, 1 heal, 1 area, 1 missile. By line:
+  Monk 6, Mystic 5, Thief 4, Templar 3, Warrior 3, Necromancer 2. No cone or beam: no Vol. 4 set beat its O993 set.
+- **Below pair 122 nothing changes.** `chaos_new_spell_fx.lua` reads the Vol. 4 table only while `C.ON4`
+  (`chaosClientPair` >= `C.PAIR4` 122). Below it the file is never loaded and every name sends its O993 pick, byte for
+  byte. A cone or wave keeps its O993 plain alt. `C.SC4 = false` is a test switch.
+- **Existing spells** keep their ChaosVfx / ChaosFxPass art. Moving them onto Vol. 4 needs a look at each spell in a
+  client; left for later.
+- Tests: `tests/spellcraft4_fx_test.lua`, `tests/new_spell_fx_test.lua` (the Vol. 4 table: ids, tags, once, the gate),
+  `tests/wide_missiles_test.lua` in the server loop; `tools/map_spellcraft4_fx_test.py`;
+  `client/tools/sprites/gen_spellcraft4_fx_test.py`.

@@ -1,9 +1,9 @@
 Module
   name: game_guild
-  description: Guild window (guild level, XP, perks, members' contribution, guild bank, guild hall, Guild Stash, weekly top guilds; extended opcode 252)
+  description: Guild window (guild level, XP, perks, members' contribution, guild bank, guild hall, Guild Stash window with tabs, pins and permissions, weekly top guilds; extended opcode 252)
   author: Cinders of Chaos
   sandboxed: true
-  scripts: [ guildmath, guild ]
+  scripts: [ guildmath, guildstashview, guildstash, guild ]
   dependencies:
     - client_chaos_theme
     - game_interface

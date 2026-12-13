@@ -364,6 +364,10 @@ for _, o in ipairs(offers) do
 		want = SERVICES[o.key]
 		eq(want ~= nil, true, "service decided for seasons: " .. o.key)
 	end
+	-- O1006: a Guild Stash tab is for the buyer's guild hall, which a season character cannot use (guild_hall.lua seasonBlocked)
+	if o.key == "service:guildStashTab" then
+		want = false
+	end
 	eq(S.storeRefusal(o, rules) == nil, want, "season character and " .. o.key .. " (" .. o.category .. ")")
 	seen[o.category] = true
 	-- nothing that holds an item ever reaches a season character

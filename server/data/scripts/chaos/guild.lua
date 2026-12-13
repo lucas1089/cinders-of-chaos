@@ -18,9 +18,10 @@
 --
 -- Protocol (JSON {action, data}) on ChaosOpcodes.guild:
 --   client -> server  open {tab?} | refresh | deposit {amount} | withdraw {amount} | buyHall {from} | upgrade {key} |
---                     payRent | take {id} | scroll
+--                     payRent | take {id} | scroll | the Guild Stash window (O1006): stash | stashTab | stashTake |
+--                     stashPut | stashPin | stashMove | stashName | stashPerms (below, `STASH`)
 --   server -> client  state {open, tab, guild, perks, members, hall, depot, log, top} | none {open, text}
---                     message {text, ok} | openModule {name}
+--                     message {text, ok} | openModule {name} | stash {...} (guild_stash_core.lua S.view) | stashClose {text}
 -- Lua 5.1 / LuaJIT compatible.
 
 if not Chaos then
@@ -94,12 +95,56 @@ local SCHEMA = {
 	[[CREATE TABLE IF NOT EXISTS `chaos_guild_depot` (`id` int(11) NOT NULL AUTO_INCREMENT, `guild_id` int(11) NOT NULL,
 	`item_id` int(11) NOT NULL, `count` int(11) NOT NULL DEFAULT 1, `name` varchar(255) NOT NULL DEFAULT '',
 	`attrs` text NOT NULL, `added_by` int(11) NOT NULL DEFAULT 0, `added_at` int(10) unsigned NOT NULL DEFAULT 0,
-	PRIMARY KEY (`id`), KEY `chaos_guild_depot_guild` (`guild_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8]]
+	PRIMARY KEY (`id`), KEY `chaos_guild_depot_guild` (`guild_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8]],
+	-- the Guild Stash window (O1006; sql/chaos_guild.sql has the same, with comments)
+	[[CREATE TABLE IF NOT EXISTS `chaos_guild_stash_tabs` (`guild_id` int(11) NOT NULL, `tab` tinyint(3) unsigned NOT NULL,
+	`name` varchar(32) NOT NULL DEFAULT '', `bought_at` int(10) unsigned NOT NULL DEFAULT 0, `bought_by` int(11) NOT NULL DEFAULT 0,
+	PRIMARY KEY (`guild_id`, `tab`), CONSTRAINT `chaos_guild_stash_tabs_guilds_fk` FOREIGN KEY (`guild_id`) REFERENCES `guilds` (`id`)
+	ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8]],
+	[[CREATE TABLE IF NOT EXISTS `chaos_guild_stash_rules` (`id` int(11) NOT NULL AUTO_INCREMENT, `guild_id` int(11) NOT NULL,
+	`who` varchar(8) NOT NULL, `who_id` int(11) NOT NULL, `scope` varchar(10) NOT NULL DEFAULT 'all', `scope_id` varchar(16) NOT NULL DEFAULT '',
+	`tab` tinyint(3) unsigned NOT NULL DEFAULT 0, `can_view` tinyint(1) unsigned NOT NULL DEFAULT 1, `can_deposit` tinyint(1) unsigned NOT NULL DEFAULT 1,
+	`can_withdraw` tinyint(1) unsigned NOT NULL DEFAULT 1, `daily_limit` int(11) NOT NULL DEFAULT -1, `set_by` int(11) NOT NULL DEFAULT 0,
+	`set_at` int(10) unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`id`), KEY `chaos_guild_stash_rules_guild` (`guild_id`),
+	CONSTRAINT `chaos_guild_stash_rules_guilds_fk` FOREIGN KEY (`guild_id`) REFERENCES `guilds` (`id`) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8]],
+	[[CREATE TABLE IF NOT EXISTS `chaos_guild_stash_settings` (`guild_id` int(11) NOT NULL, `vice_edit` tinyint(1) unsigned NOT NULL DEFAULT 0,
+	`new_days` smallint(5) unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`guild_id`), CONSTRAINT `chaos_guild_stash_settings_guilds_fk`
+	FOREIGN KEY (`guild_id`) REFERENCES `guilds` (`id`) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8]],
+	[[CREATE TABLE IF NOT EXISTS `chaos_guild_stash_members` (`player_id` int(11) NOT NULL, `guild_id` int(11) NOT NULL,
+	`joined_at` int(10) unsigned NOT NULL DEFAULT 0, PRIMARY KEY (`player_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8]],
+	[[CREATE TABLE IF NOT EXISTS `chaos_guild_stash_daily` (`guild_id` int(11) NOT NULL, `player_id` int(11) NOT NULL,
+	`day` int(10) unsigned NOT NULL, `rule_key` varchar(24) NOT NULL, `count` int(11) NOT NULL DEFAULT 0,
+	PRIMARY KEY (`guild_id`, `player_id`, `day`, `rule_key`), KEY `chaos_guild_stash_daily_day` (`day`)) ENGINE=InnoDB DEFAULT CHARSET=utf8]]
 }
+
+-- columns added to older tables (MariaDB ADD COLUMN IF NOT EXISTS; a server that refuses them keeps working: the stash log
+-- then writes the tab and the rule into the text, G.logTabRule)
+local ALTERS = {
+	[[ALTER TABLE `chaos_guild_depot` ADD COLUMN IF NOT EXISTS `tab` tinyint(3) unsigned NOT NULL DEFAULT 1,
+	ADD COLUMN IF NOT EXISTS `pinned` tinyint(1) unsigned NOT NULL DEFAULT 0]],
+	[[ALTER TABLE `chaos_guild_log` ADD COLUMN IF NOT EXISTS `tab` tinyint(3) unsigned NOT NULL DEFAULT 0,
+	ADD COLUMN IF NOT EXISTS `rule` varchar(64) NOT NULL DEFAULT '']]
+}
+
+local function hasColumn(tableName, column)
+	local r = Chaos.select(string.format("SELECT COUNT(*) AS `n` FROM `information_schema`.`COLUMNS` WHERE `TABLE_SCHEMA` = DATABASE() " ..
+		"AND `TABLE_NAME` = %s AND `COLUMN_NAME` = %s", db.escapeString(tableName), db.escapeString(column)), {{"n", "n"}})[1]
+	return r ~= nil and (r.n or 0) > 0
+end
 
 function G.ensureTables()
 	for _, q in ipairs(SCHEMA) do
 		db.query((q:gsub("%s+", " ")))
+	end
+	for _, q in ipairs(ALTERS) do
+		db.query((q:gsub("%s+", " ")))
+	end
+	G.logTabRule = hasColumn(T.log, "rule")
+	-- the members of before O1006 have no join date: they never wait (joined_at 0). Only while the table is empty.
+	local seen = Chaos.select(string.format("SELECT COUNT(*) AS `n` FROM `%s`", T.stashMembers), {{"n", "n"}})[1]
+	if seen and (seen.n or 0) == 0 then
+		db.query(string.format("INSERT IGNORE INTO `%s` (`player_id`, `guild_id`, `joined_at`) SELECT `player_id`, `guild_id`, 0 FROM `guild_membership`",
+			T.stashMembers))
 	end
 end
 
@@ -843,9 +888,30 @@ function G.message(player, ok, text)
 end
 
 -- ---------------------------------------------------------------- protocol
+-- the Guild Stash window's actions (O1006, guild_hall.lua; stash and stashTab are answered at the top of handle): stashTake {id} |
+-- stashPut {pos, itemId, tab} | stashPin {id, on} | stashMove {id, tab} | stashName {tab, name} | stashPerms {rules, settings}
+local STASH = {
+	stashTake = function(player, data) return G.depotTake(player, data.id) end,
+	stashPut = function(player, data) return G.stashPutFrom(player, data) end,
+	stashPin = function(player, data) return G.stashPin(player, data.id, data.on == true) end,
+	stashMove = function(player, data) return G.stashMove(player, data.id, data.tab) end,
+	stashName = function(player, data) return G.stashRename(player, data.tab, data.name) end,
+	stashPerms = function(player, data) return G.stashSavePerms(player, data) end
+}
+
 local function handle(player, action, data)
 	local ok, text
-	if action == "open" or action == "refresh" then
+	if action == "stashTab" then
+		if G.stashSelect then
+			G.stashSelect(player, data.tab) -- the tab the window shows: a drop on the trunk goes there (no answer)
+		end
+		return
+	elseif action == "stash" then
+		if G.sendStash and not limited(player, "guild.state", 300) then
+			G.sendStash(player, false)
+		end
+		return
+	elseif action == "open" or action == "refresh" then
 		if limited(player, "guild.state", 300) then
 			return
 		end
@@ -869,6 +935,12 @@ local function handle(player, action, data)
 		ok, text = G.payRentBy(player)
 	elseif action == "take" and G.depotTake then
 		ok, text = G.depotTake(player, data.id)
+	elseif STASH[action] and G.sendStash then
+		-- the Guild Stash window (O1006): it answers with the stash, not the guild window
+		ok, text = STASH[action](player, data)
+		G.message(player, ok, text)
+		G.sendStash(player, false)
+		return
 	else
 		return
 	end
@@ -1005,6 +1077,11 @@ local startup = GlobalEvent("ChaosGuildStartup")
 function startup.onStartup()
 	G.ensureTables()
 	db.asyncQuery(string.format("DELETE FROM `%s` WHERE `at` < %d", T.log, now() - (cfg.logKeepDays or 180) * 86400))
+	-- O1006: the daily withdrawal counts of the Guild Stash older than a week
+	db.asyncQuery(string.format("DELETE FROM `%s` WHERE `day` < %d", T.stashDaily, Chaos.dayKey(now() - 7 * 86400)))
+	if G.registerStashService and not G.registerStashService() then
+		log("the Guild Stash tab store offer is not registered (no ChaosShopServices)")
+	end
 	G.wrapLeaderboard()
 	G.wrapLoot()
 	G.wrapRespec()

@@ -1,0 +1,10 @@
+Module
+  name: game_walkrules
+  description: Walk rules of the server (O1005) - a player's diagonal step in a straight step's time when the server says so (extended opcode 112, base patch 0251)
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ walkrules_core, walkrules ]
+  autoload: true
+  autoload-priority: 1006
+  @onLoad: init()
+  @onUnload: terminate()

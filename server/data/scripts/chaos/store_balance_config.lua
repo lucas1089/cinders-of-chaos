@@ -94,6 +94,13 @@ return {
 		-- (else one month of Pact would be enough for good) and no more than the Auto Seller, the other convenience the Pact lends
 		remoteMinCoins = 300, remoteMaxCoins = 450
 	},
+	-- the Guild Stash tabs (O1006, owner): one tab free, up to 8, each bought tab +50 slots for the whole guild (guild_config.lua
+	-- depot.tabs). Shared by every member, so a slot may cost more than a personal one, but all seven tabs stay under a big pack.
+	guildStash = {
+		freeTabs = 1, maxTabs = 8,
+		minCoinsPerSlot = 2, maxCoinsPerSlot = 6,   -- 200 coins / 50 slots = 4
+		maxAllTabsCoins = 1500                      -- 7 x 200 = 1400
+	},
 	-- Founder Pack (O322, owner 2026-10-29): two time-limited packs of cosmetics that never return, about R$ 50 and R$ 100
 	-- (one coin is about R$ 0,10). founder_config.lua tiers; store_model.lua --check holds them to these.
 	founder = {

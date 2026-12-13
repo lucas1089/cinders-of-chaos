@@ -261,6 +261,11 @@ PAIR_NEW_SPELLS = 121   # pair 120 plus the effects 9309-9756 and the missiles 3
                     # missiles a line, build_pair_new_spells.py on pair 120). data/lib/chaos_new_spell_fx.lua sends them only from this
                     # pair; the line lots fill the blocks, the pair is built once all seven are in. On windows-assets (2026-12-12):
                     # PAIR_ASSETS 121.
+PAIR_SPELLCRAFT4 = 122   # pair 121 plus the 288 picked effects of the fourth volume of a purchased 32 px spell effect set (O1002, owner
+                    # 2026-12-12 "use as que podem se encaixar"; client/tools/sprites/gen_spellcraft4_fx.py build on the pair 121
+                    # dat 4512de89...): effects 9757-10437 and the 16-bit missiles 420-446, sent only from this pair
+                    # (data/lib/chaos_spellcraft4_fx.lua; the new spells by data/lib/chaos_new_spell_fx.lua and
+                    # chaos_spellcraft4_spell_ids.lua). Not built yet: the owner waits for more changes before a new pair.
 PAIR_ASSETS = 121
 PAIR_ASSETS_DAT_MD5 = '4512de8992b36c1d3c9ee2bc656814d6'
 

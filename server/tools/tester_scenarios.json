@@ -10,9 +10,9 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 99,
+  "opcode": 100,
   "out": 27,
-  "passive": 138,
+  "passive": 139,
   "place": 15,
   "staff": 23
  },
@@ -14456,6 +14456,8 @@
     "hall",
     "id",
     "key",
+    "name",
+    "on",
     "open",
     "tab"
    ],
@@ -14471,7 +14473,6 @@
     "buyHall",
     "payRent",
     "upgrade",
-    "take",
     "refresh",
     "open"
    ],
@@ -14482,7 +14483,6 @@
     "payRent": "out of scope (guild): a tester guild made by the run (closed test mode)",
     "refresh": "out of scope (guild): a tester guild made by the run (closed test mode)",
     "scroll": "out of scope (guild): a tester guild made by the run (closed test mode)",
-    "take": "out of scope (guild): a tester guild made by the run (closed test mode)",
     "upgrade": "out of scope (guild): a tester guild made by the run (closed test mode)",
     "withdraw": "out of scope (guild): a tester guild made by the run (closed test mode)"
    },
@@ -16403,6 +16403,25 @@
    "skipWhy": {},
    "systems": []
   },
+  "walkRules": {
+   "actions": [
+    "hello"
+   ],
+   "client": [
+    "game_walkrules"
+   ],
+   "dataKeys": [],
+   "files": [
+    "freestep.lua"
+   ],
+   "opcode": 112,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "freestep"
+   ]
+  },
   "waystoneAtlas": {
    "actions": [
     "open",
@@ -17524,6 +17543,16 @@
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
+  "freestep": {
+   "files": [
+    "freestep.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "walkRules"
+   ],
+   "talkactions": []
+  },
   "fx_send_offset": {
    "files": [
     "chaos_constants.lua"
@@ -17648,6 +17677,13 @@
     "/guild"
    ],
    "why": "a tester guild made by the run (closed test mode)"
+  },
+  "guild_stash": {
+   "files": [],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "guildboss": {
    "files": [
