@@ -282,9 +282,20 @@ function S.mergeSave(editor, old, sent, rankOf, cfg, settings)
 		return nil, "That rule is not valid."
 	end
 	local max = int((D(cfg).rules or {}).max, 60) or 60
+	local oldByKey = {}
+	for _, r in ipairs(old or {}) do
+		oldByKey[S.ruleKey(r)] = r
+	end
 	local list, seen = {}, {}
 	for i = 1, #sent do
 		local r, err = S.normRule(sent[i], cfg, rankOf)
+		if not r and err == "That player is not a member of the guild." then
+			local nr = S.normRule(sent[i], cfg, nil)
+			local prev = nr and nr.who == "player" and oldByKey[S.ruleKey(nr)] or nil
+			if prev and sameRule(nr, prev) then
+				r, err = nr, nil
+			end
+		end
 		if not r then
 			return nil, err
 		end

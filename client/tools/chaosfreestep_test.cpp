@@ -465,6 +465,57 @@ static void testClickedPath()
     check(idleF < idleS, "clicked path with jitter: freestep stands less than the stock walk");
 }
 
+// interrupting a clicked path (Bug #5): endPath must clear predicted steps so manual walking does not stay ahead
+static void testInterruptedClickedPath()
+{
+    Net net;
+    net.base = 120;
+    net.spread = 0;
+    Server srv;
+    Client cl;
+    cl.freestep = true;
+    std::vector<P> dirs(6, P{1, 0});
+    cl.path.push_back(cl.confirmed);
+    for (auto& d : dirs)
+        cl.path.push_back(add(cl.path.back(), d));
+    cl.prewalk(dirs[0], 0);
+    cl.serverWalking = true;
+    const int64_t arrive = net.delay();
+    bool interrupted = false;
+    bool clearedOnEnd = false;
+    bool movedSouth = false;
+    for (int64_t now = 0; now < 3000; ++now) {
+        if (now == arrive)
+            srv.startPath(dirs, now);
+        for (auto& m : net.take(now, true))
+            srv.receive(m, now);
+        srv.tick(now, net);
+        for (auto& m : net.take(now, false))
+            cl.deliver(m, now);
+        cl.update(now);
+        if (!interrupted && now >= 195 && !cl.pre.empty()) {
+            // mimics LocalPlayer::chaosFreestepEndPath() + Game::stop() when user interrupts autoWalk
+            const bool hadPredicted = !cl.path.empty() && !cl.pre.empty();
+            cl.path.clear();
+            if (hadPredicted) {
+                cl.pre.clear();
+                cancel(cl.st);
+                cl.animStart = -1;
+            }
+            cl.serverWalking = false;
+            clearedOnEnd = cl.pre.empty() && cl.st.pendingAt.empty();
+            net.send(now, 4, P{0, 0});
+            interrupted = true;
+        }
+        if (interrupted && !movedSouth && now >= 400)
+            movedSouth = cl.key(P{0, 1}, now, net);
+    }
+    check(interrupted && clearedOnEnd, "interrupted clicked path: endPath clears predicted prewalks and pending window");
+    check(movedSouth, "interrupted clicked path: player can immediately manual-step afterward");
+    check(cl.pre.empty() && cl.confirmed == srv.pos && cl.drawn() == srv.pos && cl.staleDrops == 0,
+          "interrupted clicked path: client and server settle on the exact same tile without stale drops");
+}
+
 int main()
 {
     testRules();
@@ -473,6 +524,7 @@ int main()
     testJitter();
     testRefused();
     testClickedPath();
+    testInterruptedClickedPath();
     if (g_fail) {
         std::printf("%d of %d checks failed\n", g_fail, g_checks);
         return 1;

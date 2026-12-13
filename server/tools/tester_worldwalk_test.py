@@ -1022,6 +1022,10 @@ eq(st.get('back_missed'), 1, 'a step back that never landed is counted')
 ok(r['result'] == 'ok' and st.get('flee_missed', 0) >= 1, 'the next try sees the bot far from its anchor and steps it back (%s, %s)' % (
     r['reason'], st.get('flee_missed')))
 ok(not any(c.startswith('campaign go 1000 100') for c in mb.cmds), 'no step back to the temple tile (%s)' % mb.cmds)
+mb = MissBot(Map(), 'F', at=(1060, 1040, 7), misses=W.BACK_TRIES * 10)
+r, st = asyncio.run(walked(mb, zone))
+ok(st.get('back_missed', 0) >= 2 and st.get('flee_missed', 0) >= 1, 'missed step-backs counted without overwriting anchor (%s)' % st)
+eq(st['anchors']['F'][1], (1060, 1040, 7), 'failed go_back does not overwrite anchor with the temple tile')
 
 # a region's anchor is its start, not the last spot of the region before
 st = W.new_state([], {})

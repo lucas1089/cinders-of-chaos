@@ -1018,11 +1018,12 @@ function G.stashRules(gid)
 end
 
 -- the members of a guild {guid -> rank} and the list for the window {{guid, name, rank}}
-function G.stashMembers(gid)
+function G.stashMembers(gid, all)
 	local ranks, list = {}, {}
+	local limitSql = all and "" or string.format(" LIMIT %d", cfg.window.members or 60)
 	for _, r in ipairs(Chaos.select(string.format("SELECT `m`.`player_id` AS `guid`, `p`.`name` AS `name`, `r`.`level` AS `rank` " ..
 			"FROM `guild_membership` `m` JOIN `players` `p` ON `p`.`id` = `m`.`player_id` JOIN `guild_ranks` `r` ON `r`.`id` = `m`.`rank_id` " ..
-			"WHERE `m`.`guild_id` = %d ORDER BY `p`.`name` LIMIT %d", gid, cfg.window.members or 60),
+			"WHERE `m`.`guild_id` = %d ORDER BY `p`.`name`%s", gid, limitSql),
 			{{"guid", "n"}, {"name", "s"}, {"rank", "n"}})) do
 		ranks[r.guid] = r.rank
 		list[#list + 1] = {guid = r.guid, name = r.name, rank = r.rank}
@@ -1392,7 +1393,7 @@ function G.stashSavePerms(player, data)
 	if not x then
 		return false, why
 	end
-	local ranks = G.stashMembers(x.gid)
+	local ranks = G.stashMembers(x.gid, true)
 	local function rankOfGuid(guid)
 		return ranks[guid]
 	end
@@ -1400,14 +1401,35 @@ function G.stashSavePerms(player, data)
 	if not list then
 		return false, err
 	end
-	if not db.query(string.format("DELETE FROM `%s` WHERE `guild_id` = %d", T.stashRules, x.gid)) then
-		return false, "The stash permissions could not be saved. Try again."
+	local oldByKey, keptIds = {}, {}
+	for _, r in ipairs(x.rules) do
+		local k = SC.ruleKey(r)
+		if r.id and not oldByKey[k] then
+			oldByKey[k] = r.id
+		end
 	end
 	for _, r in ipairs(list) do
-		db.query(string.format("INSERT INTO `%s` (`guild_id`, `who`, `who_id`, `scope`, `scope_id`, `tab`, `can_view`, `can_deposit`, `can_withdraw`, " ..
-			"`daily_limit`, `set_by`, `set_at`) VALUES (%d, %s, %d, %s, %s, %d, %d, %d, %d, %d, %d, %d)", T.stashRules, x.gid, db.escapeString(r.who),
-			r.whoId, db.escapeString(r.scope), db.escapeString(tostring(r.scopeId or "")), r.tab, r.view and 1 or 0, r.deposit and 1 or 0,
-			r.withdraw and 1 or 0, r.limit, player:getGuid(), now()))
+		local oldId = oldByKey[SC.ruleKey(r)]
+		if oldId then
+			keptIds[oldId] = true
+			if not db.query(string.format("UPDATE `%s` SET `can_view` = %d, `can_deposit` = %d, `can_withdraw` = %d, `daily_limit` = %d, " ..
+					"`set_by` = %d, `set_at` = %d WHERE `id` = %d AND `guild_id` = %d", T.stashRules, r.view and 1 or 0, r.deposit and 1 or 0,
+					r.withdraw and 1 or 0, r.limit, player:getGuid(), now(), oldId, x.gid)) then
+				return false, "The stash permissions could not be saved. Try again."
+			end
+		elseif not db.query(string.format("INSERT INTO `%s` (`guild_id`, `who`, `who_id`, `scope`, `scope_id`, `tab`, `can_view`, `can_deposit`, `can_withdraw`, " ..
+				"`daily_limit`, `set_by`, `set_at`) VALUES (%d, %s, %d, %s, %s, %d, %d, %d, %d, %d, %d, %d)", T.stashRules, x.gid, db.escapeString(r.who),
+				r.whoId, db.escapeString(r.scope), db.escapeString(tostring(r.scopeId or "")), r.tab, r.view and 1 or 0, r.deposit and 1 or 0,
+				r.withdraw and 1 or 0, r.limit, player:getGuid(), now())) then
+			return false, "The stash permissions could not be saved. Try again."
+		end
+	end
+	for _, r in ipairs(x.rules) do
+		if r.id and not keptIds[r.id] then
+			if not db.query(string.format("DELETE FROM `%s` WHERE `id` = %d AND `guild_id` = %d", T.stashRules, r.id, x.gid)) then
+				return false, "The stash permissions could not be saved. Try again."
+			end
+		end
 	end
 	if x.member.rank >= 3 and type(data.settings) == "table" then
 		local s = SC.normSettings(data.settings, cfg)

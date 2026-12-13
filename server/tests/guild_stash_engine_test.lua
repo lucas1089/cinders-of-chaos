@@ -251,5 +251,27 @@ for _, q in ipairs(writes) do
 end
 ok(del and ins, "the rules are written again")
 ok(set and set:find("(5, 1, 2)", 1, true), "the settings (" .. tostring(set) .. ")")
+-- updating an existing rule with the same key keeps its row id (daily withdrawal key) and issues no DELETE
+writes = {}
+okT, text = G.stashSavePerms(leader, {rules = {{who = "rank", whoId = 1, scope = "all", tab = 0, view = true, deposit = true,
+	withdraw = true, limit = 5}}})
+ok(okT, "updating existing rule (" .. tostring(text) .. ")")
+local upd, del2, ins2 = nil, false, false
+for _, q in ipairs(writes) do
+	if q:find("UPDATE `chaos_guild_stash_rules`", 1, true) and q:find("WHERE `id` = 1 AND `guild_id` = 5", 1, true) then upd = q end
+	if q:find("DELETE FROM `chaos_guild_stash_rules`", 1, true) then del2 = true end
+	if q:find("INSERT INTO `chaos_guild_stash_rules`", 1, true) then ins2 = true end
+end
+ok(upd and not del2 and not ins2, "existing rule updated in place without DELETE/INSERT")
+-- G.stashMembers(gid, true) fetches all members without LIMIT
+local lastSelect
+local origSelect = Chaos.select
+Chaos.select = function(q, spec)
+	lastSelect = q
+	return origSelect(q, spec)
+end
+G.stashMembers(5, true)
+ok(lastSelect and not lastSelect:find("LIMIT", 1, true), "stashMembers(gid, true) omits LIMIT")
+Chaos.select = origSelect
 
 print(string.format("guild_stash_engine_test: %d checks OK", checks))

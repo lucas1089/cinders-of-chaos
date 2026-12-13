@@ -14,6 +14,8 @@ local stashItems = {}
 local stashTab = 0 -- 0 = All
 local prefs = { text = '', cat = 'all', sort = 'name', show = 'all' }
 local editRules, editSettings -- the Permissions window's copy
+local permsDirty, permsSaving, permsFilling = false, false, false
+local newDaysInvalid, newDaysText = false, '0'
 
 local function kit(name, hex)
   local K = rawget(_G, 'ChaosKit')
@@ -277,6 +279,7 @@ end
 
 local function fillPerms()
   if not permsWin or not stashView then return end
+  permsFilling = true
   local lst = permsWin.rulesList
   lst:destroyChildren()
   local role = type(stashView.role) == 'table' and stashView.role or {}
@@ -291,33 +294,66 @@ local function fillPerms()
       w.whoText:setVisible(true)
       w.whoText:setText(V.whoText(row, stashView.members))
     else
-      local whos = V.whoOptions(r.who, stashView.members)
+      local whos = V.whoOptions(r.who, stashView.members, role.rank)
       comboPick(w.who, whos, function(o) return o.whoId == r.whoId end)
-      w.who.onOptionChange = function(_, _, i) local o = whos[i] if o then r.whoId = o.whoId end end
+      w.who.onOptionChange = function(_, _, i)
+        local o = whos[i]
+        if o then
+          r.whoId = o.whoId
+          if not permsFilling then permsDirty = true end
+        end
+      end
     end
     comboPick(w.applies, scopes, function(o) return o.scope == row.scope and (o.scopeId == nil or o.scopeId == row.scopeId) end)
     comboPick(w.access, access, function(o) return o.tab == (row.tab or 0) end)
     w.view:setChecked(row.view == true)
     w.deposit:setChecked(row.deposit == true)
     w.withdraw:setChecked(row.withdraw == true)
-    w.limit:setText(row.limit and row.limit >= 0 and tostring(row.limit) or '')
+    local limText = r and r.limitText ~= nil and r.limitText or (row.limit and row.limit >= 0 and tostring(row.limit) or '')
+    w.limit:setText(limText)
     for _, id in ipairs({ 'applies', 'access', 'view', 'deposit', 'withdraw', 'limit' }) do w[id]:setEnabled(editable) end
     w.remove:setVisible(editable)
     if editable then
       w.applies.onOptionChange = function(_, _, i)
         local o = scopes[i]
-        if o then r.scope, r.scopeId = o.scope, o.scopeId end
+        if o then
+          r.scope, r.scopeId = o.scope, o.scopeId
+          if not permsFilling then permsDirty = true end
+        end
       end
-      w.access.onOptionChange = function(_, _, i) local o = access[i] if o then r.tab = o.tab end end
-      w.view.onCheckChange = function(_, on) r.view = on end
-      w.deposit.onCheckChange = function(_, on) r.deposit = on end
-      w.withdraw.onCheckChange = function(_, on) r.withdraw = on end
+      w.access.onOptionChange = function(_, _, i)
+        local o = access[i]
+        if o then
+          r.tab = o.tab
+          if not permsFilling then permsDirty = true end
+        end
+      end
+      w.view.onCheckChange = function(_, on)
+        r.view = on
+        if not permsFilling then permsDirty = true end
+      end
+      w.deposit.onCheckChange = function(_, on)
+        r.deposit = on
+        if not permsFilling then permsDirty = true end
+      end
+      w.withdraw.onCheckChange = function(_, on)
+        r.withdraw = on
+        if not permsFilling then permsDirty = true end
+      end
       w.limit.onTextChange = function(_, text)
+        r.limitText = text
         local n = V.parseLimit(text, 1000)
-        if n then r.limit = n end
+        if n then
+          r.limit = n
+          r.limitInvalid = false
+        else
+          r.limitInvalid = true
+        end
+        if not permsFilling then permsDirty = true end
       end
       w.remove.onClick = function()
         table.remove(editRules, row.index)
+        permsDirty = true
         fillPerms()
       end
     end
@@ -327,23 +363,36 @@ local function fillPerms()
   permsWin.saveButton:setEnabled(role.edit == true)
   permsWin.viceEdit:setChecked(editSettings.viceEdit == true)
   permsWin.viceEdit:setEnabled(role.settings == true)
-  permsWin.newDays:setText(tostring(editSettings.newDays or 0))
+  permsWin.newDays:setText(newDaysText)
   permsWin.newDays:setEnabled(role.settings == true)
+  permsFilling = false
 end
 
 function openStashPerms()
   if not stashView then return end
   if not permsWin then
     permsWin = g_ui.displayUI('guildstash_perms')
-    permsWin.viceEdit.onCheckChange = function(_, on) if editSettings then editSettings.viceEdit = on end end
+    permsWin.viceEdit.onCheckChange = function(_, on)
+      if editSettings then editSettings.viceEdit = on end
+      if not permsFilling then permsDirty = true end
+    end
     permsWin.newDays.onTextChange = function(_, text)
-      local n = tonumber(text)
-      if editSettings and n then editSettings.newDays = math.max(0, math.floor(n)) end
+      newDaysText = text
+      local n = V.parseDays(text, 30)
+      if editSettings and n then
+        editSettings.newDays = n
+        newDaysInvalid = false
+      else
+        newDaysInvalid = true
+      end
+      if not permsFilling then permsDirty = true end
     end
   end
   editRules = V.rules(stashView)
   local s = type(stashView.settings) == 'table' and stashView.settings or {}
   editSettings = { viceEdit = s.viceEdit == true, newDays = tonumber(s.newDays) or 0 }
+  permsDirty, permsSaving = false, false
+  newDaysInvalid, newDaysText = false, tostring(editSettings.newDays)
   permsWin.permStatus:setText('')
   fillPerms()
   permsWin:show()
@@ -357,27 +406,41 @@ end
 
 function stashAddRule(kind)
   if not permsWin or not editRules then return end
-  local first = V.whoOptions(kind, stashView.members)[1]
+  local role = type(stashView.role) == 'table' and stashView.role or {}
+  local first = V.whoOptions(kind, stashView.members, role.rank)[1]
   if not first then
     permsWin.permStatus:setText(tr('No member to give a rule to.'))
     return
   end
   -- a vice-leader starts a rule for members only
-  local role = type(stashView.role) == 'table' and stashView.role or {}
   local whoId = first.whoId
   if (tonumber(role.rank) or 1) < 3 and kind == 'rank' then whoId = 1 end
   editRules[#editRules + 1] = V.newRule(kind, whoId)
+  permsDirty = true
   fillPerms()
 end
 
 function saveStashPerms()
   if not permsWin or not editRules then return end
+  for _, r in ipairs(editRules) do
+    if r.limitInvalid then
+      permsWin.permStatus:setText(tr('Enter a whole number or leave empty for unlimited.'))
+      permsWin.permStatus:setColor(kit('danger.text', '#f07a66'))
+      return
+    end
+  end
+  if newDaysInvalid then
+    permsWin.permStatus:setText(tr('Enter a whole number of days (0 or more).'))
+    permsWin.permStatus:setColor(kit('danger.text', '#f07a66'))
+    return
+  end
   local payload, err = V.permsPayload(editRules, editSettings, 60)
   if not payload then
     permsWin.permStatus:setText(err or '')
     permsWin.permStatus:setColor(kit('danger.text', '#f07a66'))
     return
   end
+  permsSaving = true
   sendStash('stashPerms', payload)
   permsWin.permStatus:setText(tr('Saving...'))
   permsWin.permStatus:setColor(kit('text.muted', '#9b8c77'))
@@ -401,8 +464,11 @@ function onStashMessage(action, data)
       stashWin:raise()
       if data.open then stashWin:focus() end
     end
-    if permsWin and permsWin:isVisible() then
+    if permsWin and permsWin:isVisible() and not permsDirty then
       editRules = V.rules(stashView)
+      local s = type(stashView.settings) == 'table' and stashView.settings or {}
+      editSettings = { viceEdit = s.viceEdit == true, newDays = tonumber(s.newDays) or 0 }
+      newDaysInvalid, newDaysText = false, tostring(editSettings.newDays)
       fillPerms()
     end
   elseif action == 'stashClose' then
@@ -420,6 +486,10 @@ function onStashMessage(action, data)
       permsWin.permStatus:setText(tostring(data.text or ''))
       permsWin.permStatus:setColor(data.ok ~= false and kit('success', '#5fb35a') or kit('danger.text', '#f07a66'))
     end
+    if permsSaving then
+      permsSaving = false
+      if data.ok ~= false then permsDirty = false end
+    end
   end
 end
 
@@ -431,4 +501,5 @@ function terminateStash()
   if permsWin then permsWin:destroy() permsWin = nil end
   if stashWin then stashWin:destroy() stashWin = nil end
   stashView, stashItems, stashTab, editRules, editSettings = nil, {}, 0, nil, nil
+  permsDirty, permsSaving, permsFilling, newDaysInvalid, newDaysText = false, false, false, false, '0'
 end

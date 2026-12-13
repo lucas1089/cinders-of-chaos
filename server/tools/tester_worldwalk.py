@@ -678,19 +678,18 @@ async def go_back(io, state, at, why):
     """O1001: the counted TEST ONLY step back to `at`, tried again when it did not land within BACK_LANDED of it (the helper found no free
     tile, a flee came in between); -> the tile or None. The walk of live run 49074680966 went on from the temple when the step back did
     not land, and every later step back then went to that temple tile"""
-    got = None
     for k in range(BACK_TRIES):
         if not io.alive():
             return None
         if k:
             await io.sleep(2.0)
-        got = await go(io, state, at, why)
+        await go(io, state, at, why)
         here = await where(io)
         if here is not None and here[2] == at[2] and cheb(here, at) <= BACK_LANDED:
             return here
         state['back_again'] = state.get('back_again', 0) + 1
     state['back_missed'] = state.get('back_missed', 0) + 1
-    return got
+    return None
 
 
 def heard_since(io, n0):
@@ -874,7 +873,8 @@ async def back_between(io, ex, state, spot, why):
     state['flee_between'] = state.get('flee_between', 0) + 1
     await rest_after_flee(io, state)
     if io.alive():
-        await go_back(io, state, spot, why)
+        return await go_back(io, state, spot, why)
+    return None
 
 
 def keep_anchor(io, state, name, t, here):
@@ -900,10 +900,18 @@ async def run_target(io, ex, state, t, again=0):
     if io.alive():
         th, here = await here_at(io)
         got = reached.pop(ex.name, None)
+        target_anchor = None
+        landed = here
         if got is not None and fled_since(io, got[0]) and far_from(here, got[1]):
-            await back_between(io, ex, state, got[1], 'world walk: back to a target a flee took the bot from after its walk')
+            target_anchor = got[1]
+            landed = await back_between(io, ex, state, target_anchor,
+                                        'world walk: back to a target a flee took the bot from after its walk')
             th, here = await here_at(io)
-        keep_anchor(io, state, ex.name, th, here)
+        anc = anchors.get(ex.name)
+        if landed is not None and (
+                not far_from(here, target_anchor) if target_anchor is not None
+                else not (anc is not None and fled_since(io, anc[0]) and far_from(here, anc[1]))):
+            keep_anchor(io, state, ex.name, th, here)
     return r
 
 
@@ -950,14 +958,18 @@ async def run_target_walk(io, ex, state, t, again=0):
             tries += 1
             tw, before = await here_at(io)
             anc = state.setdefault('anchors', {}).get(ex.name)
+            target_anchor = None
+            landed = before
             if anc is not None and fled_since(io, anc[0]) and far_from(before, anc[1]) and io.alive():
                 # O1001: a flee no walk saw (said while the bot's tile was read, or a step back that did not land): the bot is in the
                 # temple, thousands of tiles from its target; rested and stepped back to its anchor before the walk
                 state['flee_missed'] = state.get('flee_missed', 0) + 1
                 await rest_after_flee(io, state)
-                await go_back(io, state, anc[1], 'world walk: back to where a flee no walk saw took the bot from')
+                target_anchor = anc[1]
+                landed = await go_back(io, state, target_anchor, 'world walk: back to where a flee no walk saw took the bot from')
                 tw, before = await here_at(io)
-            keep_anchor(io, state, ex.name, tw, before)
+            if landed is not None and (target_anchor is None or not far_from(before, target_anchor)):
+                keep_anchor(io, state, ex.name, tw, before)
             how = await walk_to(io, ex, state, walk_t, near_of(t))
             if how != 'foot' and fled_since(io, tw):
                 fled = True
