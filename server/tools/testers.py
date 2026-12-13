@@ -2835,6 +2835,7 @@ class TesterBot(LT.Bot):
     held = False   # O992: a check holds the bot (CheckIO.raid_mode); a bare test double has it off
     shield = None   # O983: the mana shield spell of the class (TC.shield_spell), None for a class without one
     shield_sent = None   # O983: the monotonic time of the last shield cast not yet confirmed by its words
+    hit_at = None   # O1009: the monotonic time of the last damage line the bot took ("You lose N ... due to an attack by"): the fight signal
     last_fail = None
 
     def shield_note(self, kind):
@@ -2845,6 +2846,14 @@ class TesterBot(LT.Bot):
     def shield_on(self):
         """O983: True when the bot keeps a mana shield (its class has Ward of the Mind at its level)"""
         return bool(getattr(self, 'shield', None))
+
+    def mana_role(self):
+        """O1009: the bot's mana role (TC.mana_role: 'shield', 'caster', 'hybrid' or 'melee')"""
+        return TC.mana_role(getattr(self, 'cls', None), self.shield_on())
+
+    def in_fight(self, now):
+        """O1009: a hit taken or the health falling within TC.FIGHT_WINDOW seconds"""
+        return TC.in_fight(now, getattr(self, 'hit_at', None), self.health_hist, TC.FIGHT_WINDOW)
 
     def shield_mana_pct(self):
         """O983: the mana percent of a shield bot (its pool), None for any other bot or while the mana is not known"""
@@ -2899,6 +2908,8 @@ class TesterBot(LT.Bot):
             self.cast_until = time.monotonic() + bar[1] / 1000.0 + TC.CAST_SLOP if bar[0] == 'start' else 0.0
         self.recent.append(text)
         self.recent_n += 1
+        if TC.HIT_RE.search(text):
+            self.hit_at = time.monotonic()   # O1009: a hit taken, the fight the mana rules ask for
         del self.recent[:-60]
         kind, detail = TC.classify(text)
         if self.grun is not None and kind != 'helper':
@@ -3367,10 +3378,11 @@ class TesterBot(LT.Bot):
                 self.results.behaviour('potion', 'tried')
                 self.pend('potion', now)
                 self.last_potion = 'health'
+        role, fight = self.mana_role(), self.in_fight(now)   # O1009: the mana rules of the class role, in a fight or out of one
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
         quiet = TC.drag_hold(getattr(self, 'drag_quiet', False), self.health)   # O990: a drag of a check is not cut by a potion or the shield
         if pot and self.cid and not quiet and self.ready.get('potion', 0) <= now and TC.mana_potion_due(
-                self.health, self.mana, self.mana_max, TC.SHIELD_MANA_POTION_AT if self.shield_on() else None):
+                self.health, self.mana, self.mana_max, TC.mana_potion_at(role, fight)):
             self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0) + struct.pack('<I', self.cid))   # O663: a person drinks a mana potion
             self.ready['potion'] = now + 1.1
             self.last_potion = 'mana'   # O802: its speech is not the health potion's
@@ -3379,10 +3391,13 @@ class TesterBot(LT.Bot):
             self.results.log(self, 'do', 'mana potion at %d %% mana' % (100 * self.mana // max(1, self.mana_max)))
         if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule, and a
             # shield bot leaves on its mana as in free play (O983: three check deaths of live run 8 with the shield drained)
+            # O1009: on mana only in a fight (the live world walk fled every 30 s from the temple at full health on its mana)
             why = TC.stay_flee_due(self.health, self.ready.get('heal', 0) <= now, self.ready.get('potion', 0) <= now,
-                                   self.shield_on(), self.mana, self.mana_max)
+                                   False, None, None) or TC.mana_flee_due(role, self.health, self.mana, self.mana_max, fight,
+                                                                          TC.health_falling(self.health_hist, now))
         else:
-            why = TC.flee_due(self.health, self.health_hist, now) or TC.shield_flee_due(self.shield_on(), self.mana, self.mana_max)
+            why = TC.flee_due(self.health, self.health_hist, now) or TC.mana_flee_due(
+                role, self.health, self.mana, self.mana_max, fight, TC.health_falling(self.health_hist, now))
         if why and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
             # O983: a check holds the bot, so its back_at of an earlier flee is never cleared (the check walks it back): it no longer
             # blocks the next flee; ready['flee'] still spaces them 30 s apart
@@ -3401,9 +3416,10 @@ class TesterBot(LT.Bot):
             del self.trouble[:-10]
             self.flee_check = (now + TC.FLEE_LOOK, self.health)
             self.results.behaviour('flee', 'tried')
-            if why == 'mana':
+            if why == 'mana' and self.shield_on():
                 self.shield_note('flee')
-            self.results.log(self, 'do', 'flee at %d %% health (%s)%s' % (self.health, why, '' if cmd == 'town' else ': ' + cmd))
+            mp = '' if why != 'mana' or self.mana is None or not self.mana_max else ', %d %% mana' % (100 * self.mana // max(1, self.mana_max))
+            self.results.log(self, 'do', 'flee at %d %% health (%s%s)%s' % (self.health, why, mp, '' if cmd == 'town' else ': ' + cmd))
             return
         if self.shield_sent is not None and now - self.shield_sent > TC.SHIELD_HEARD:
             # O983: the server did not say the words: the cast was refused (mana, cooldown, a protection zone) or lost; the next is due in SHIELD_EVERY
@@ -3424,6 +3440,8 @@ class TesterBot(LT.Bot):
             self.ready[sp['words']] = now + sp['cooldown'] / 1000.0 + TC.CAST_SLOP
             self.ready[sp.get('group') or 'support'] = now + sp['groupcooldown'] / 1000.0 + TC.CAST_SLOP
             return
+        if TC.rotation_quiet(self.rest_since is not None and now - self.rest_since < TC.BACK_WAIT_MAX, fight):
+            return   # O1009: no attack spell in the temple while the bot rests after a flee or a death and nothing hits it
         if self.rotation_paused:   # O686 phase 8: a check casts the pair of spells itself (the rotation would take the attack group between the two)
             return
         if self.rotation and not TC.hold_attack(self.health, self.heal, healed or (

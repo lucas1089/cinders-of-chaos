@@ -1059,6 +1059,157 @@ holdr = W.hold(WR.Router.from_grid(walk2), [{'id': 'act:t', 'start': (2, 2, 7), 
 eq([x['result'] for x in holdr], ['no way'], 'hold: no way on the map is named')
 eq(W.main([]), 2, 'hold: usage without --hold')
 
+# ---------------------------------------------------------------- O1008: the walk as live walks it, from the Brenmoor temple
+import tester_checks as TX  # noqa: E402
+import tester_worldreplica as WRP  # noqa: E402
+
+eq(TX.raid_path_steps([5, 1]), [(1, 0), (0, 1), (1, 0)], 'a diagonal of the engine path is still two straight steps by default')
+eq(TX.raid_path_steps([5, 1], diagonal=True), [(1, 1), (1, 0)], 'O1008: with diagonal it is one diagonal step')
+eq(TX.raid_path_steps([7, 4, 6, True, 'x'], diagonal=True), [(1, -1), (-1, 1), (-1, -1)], 'every diagonal, junk dropped')
+
+# a gap only a diagonal goes through: the two straight steps of before ran into the corner (the Poço de Brenmoor row, 40194,40776)
+corner = ({(x, y, 7) for x in range(10) for y in range(10)} - {(5, y, 7) for y in range(10)} - {(x, 5, 7) for x in range(10)}) | {(5, 5, 7)}
+cr = WR.Router.from_grid(corner)
+creg = [{'id': 'act:t', 'start': (2, 2, 7), 'targets': [W.target('act:t:zone:c', 'zone', 'act:t', (8, 8, 7), 'Corner')]}]
+got = W.walk_offline(cr, creg)
+eq(got[0]['result'], 'ok', 'a diagonal gap: walked in one diagonal step (%s)' % got)
+real_steps = TX.raid_path_steps
+TX.raid_path_steps = lambda p, diagonal=False: real_steps(p)
+try:
+    got = W.walk_offline(cr, creg)
+finally:
+    TX.raid_path_steps = real_steps
+ok(got[0]['result'] != 'ok' and got[0]['gave_out'], 'the fault reproduced: split in two straight steps the walk gives out (%s)' % got)
+
+
+# snap: one step onto the waypoint the leg ended a tile short of, only on one floor and only from one tile off
+class StepIO:
+    def __init__(self, pos, free):
+        self.pos, self.free, self.sent = pos, free, []
+
+    async def walk(self, steps):
+        self.sent.append(list(steps))
+        n = (self.pos[0] + steps[0][0], self.pos[1] + steps[0][1], self.pos[2])
+        if n in self.free:
+            self.pos = n
+            return 1, None
+        return 0, 0
+
+
+sw = {(x, y, 7) for x in range(10) for y in range(10)}
+sr = WR.Router.from_grid(sw)
+rs = {}
+io = StepIO((3, 3, 7), sw)
+eq(asyncio.run(W.snap(io, rs, (3, 3, 7), (4, 4, 7), (8, 4, 7), sr)), True, 'one tile off the waypoint: a step is sent')
+eq((io.sent, io.pos, rs.get('snapped')), ([[(1, 1)]], (4, 4, 7), 1), 'the step is the diagonal onto the waypoint, counted')
+for at, wp, nxt, why in (((4, 4, 7), (4, 4, 7), (8, 4, 7), 'on it'), ((2, 2, 7), (4, 4, 7), (8, 4, 7), 'two tiles off'),
+                         ((3, 3, 7), (4, 4, 7), (8, 4, 6), 'the next waypoint on another floor'),
+                         ((3, 3, 7), (40, 40, 7), (8, 4, 7), 'a waypoint the map does not walk')):
+    io = StepIO(at, sw)
+    eq(asyncio.run(W.snap(io, {}, at, wp, nxt, sr)), False, 'no step: %s' % why)
+io = StepIO((3, 3, 7), set())
+rs = {}
+asyncio.run(W.snap(io, rs, (3, 3, 7), (4, 4, 7), (8, 4, 7), sr))
+eq(rs.get('snap_refused'), 1, 'a refused step is counted')
+
+# the walk replica on the door grid: the door reached from two tiles off is walked up to before the use
+walk, doors = grid()
+dr = WR.Router.from_grid(walk, (), doors)
+dreg = [{'id': 'act:t', 'start': (2, 2, 7), 'targets': [far_target()]}]
+got = W.walk_offline(dr, dreg)
+eq(got[0]['result'], 'ok', 'replica: through the closed door (%s)' % got)
+eq(got[0]['routes'].get('doors'), 1, 'replica: the door was used')
+real_snap, real_finish = W.snap, W.finish
+
+
+async def no_snap(*a, **k):
+    return False
+
+
+async def no_finish(io, goal, near):
+    return 'skipped'
+
+
+W.snap = no_snap
+try:
+    got = W.walk_offline(dr, dreg)
+    eq((got[0]['result'], got[0]['routes'].get('door_far')), ('ok', 1), 'without the snap the waypoint before the door stays 2 tiles off: '
+                                                                         'walked up to the door first (%s)' % got)
+    W.finish = no_finish
+    got = W.walk_offline(dr, dreg)
+    ok(got[0]['result'] != 'ok' or got[0]['routes'].get('replans'), 'the fault reproduced: a use from 2 tiles does nothing (%s)' % got)
+finally:
+    W.snap, W.finish = real_snap, real_finish
+eq(WRP.toward_candidates((0, 0, 7), (5, 5, 7)), [(5, 5, 7)], 'replica: a near goal is its own candidate')
+eq(len(WRP.toward_candidates((0, 0, 7), (100, 0, 7))), 15, 'replica: three lengths of five sides for a far goal')
+eq(WRP.toward_candidates((0, 0, 7), (100, 0, 7))[0], (14, 0, 7), 'replica: the first candidate 14 tiles on the line')
+
+# the temples, the start label and the anchor that a temple tile does not replace
+tst = W.new_state([{'id': 'city:b', 'kind': 'city', 'name': 'Brenmoor', 'start': (100, 100, 7), 'targets': []},
+                   {'id': 'act:a', 'kind': 'act', 'name': 'A', 'start': (900, 900, 7), 'targets': []}], {})
+eq(tst['temples'], [['Brenmoor', [100, 100, 7]]], 'the city temples are kept in the state')
+eq(W.temple_of(tst, (105, 98, 7)), ('Brenmoor', 5), 'a tile in the temple area')
+eq((W.temple_of(tst, (130, 100, 7)), W.temple_of(tst, (100, 100, 6))), (None, None), 'farther, or another floor: no temple')
+eq(W.start_label(tst, (101, 100, 7)), '101,100,7 (in the temple of Brenmoor)', 'a start in the temple is named')
+eq(W.start_label(tst, (900, 900, 7)), '900,900,7', 'a start outside it is the tile')
+
+
+class AIO:
+    flee_log = []
+
+
+tst['anchors'] = {'A': (1.0, (900, 900, 7))}
+W.keep_anchor(AIO(), tst, 'A', 5.0, (100, 100, 7), (950, 900, 7))
+eq((tst['anchors']['A'][1], tst.get('anchor_kept')), ((900, 900, 7), 1), 'a temple tile does not replace an anchor out in the field')
+W.keep_anchor(AIO(), tst, 'A', 6.0, (100, 100, 7), (120, 110, 7))
+eq(tst['anchors']['A'][1], (100, 100, 7), 'unless the target is near the temple (a city target)')
+W.keep_anchor(AIO(), tst, 'A', 7.0, (900, 905, 7), (950, 900, 7))
+eq(tst['anchors']['A'][1], (900, 905, 7), 'a field tile is kept as before')
+
+# a bot that stands in the temple with its anchor out in the field steps back to the anchor before the walk
+temple_world_reg = {'id': 'city:t', 'kind': 'city', 'name': 'Townhall', 'start': (1000, 1000, 7), 'targets': []}
+st = W.new_state([temple_world_reg], {})
+st['anchors'] = {'T': (0.0, (1060, 1040, 7))}
+b = Bot(Map(), 'T', at=(1001, 1000, 7))
+r = asyncio.run(W.run_target(b, Ex('T'), st, zone))
+eq(st.get('temple_starts'), 1, 'a try that would start in the temple is counted')
+ok('campaign go 1060 1040 7' in b.cmds, 'and the bot is stepped back to its anchor first (%s)' % b.cmds[:6])
+eq(r['starts'][0] if r.get('starts') else '1060,1040,7', '1060,1040,7', 'the try started at the anchor')
+st = W.new_state([], {})
+st['anchors'] = {'T': (0.0, (1060, 1040, 7))}
+b = Bot(Map(), 'T', at=(1001, 1000, 7))
+asyncio.run(W.run_target(b, Ex('T'), st, zone))
+ok(not st.get('temple_starts') and 'campaign go 1060 1040 7' not in b.cmds, 'no temples known: the walk starts where the bot stands')
+
+# a skip of three flees steps back to the anchor, so the next target is not walked from the temple
+fb = FleeBot(Map(), 'F', at=(1060, 1040, 7), flees=W.FLEES + 2)
+st = W.new_state([temple_world_reg], {})
+st['anchors'] = {'F': (0.0, (1060, 1040, 7))}
+r = asyncio.run(W.run_target(fb, Ex('F'), st, zone))
+eq((r['result'], st.get('skip_back')), ('skip', 1), 'a skip of %d flees is stepped back after (%s)' % (W.FLEES, r['reason']))
+ok(any(c.startswith('campaign go 1060 104') for c in fb.cmds[-4:]), 'the last step goes back to the anchor (%s)' % fb.cmds[-4:])
+ok(fb.pos != (1000, 1000, 7), 'the bot does not stay in the temple (%s)' % (fb.pos,))
+ok(len(r['starts']) >= r['tries'] and len(r['starts']) == len(r['route_ends']), 'the skip row names the start of every walk (%s)' % r)
+
+# a failing row names the start of every try and where its route gave out; the report prints it under the FAIL line
+b = RBot(walk2, {}, (2, 2, 7))
+r, st = asyncio.run(target_once(WR.Router.from_grid(walk2), b, far_target()))
+eq(r['starts'], ['2,2,7'], 'a no-way row names its start (%s)' % r)
+frow = dict(r, result='fail', starts=['101,100,7 (in the temple of Brenmoor)', '40,2,7'],
+            route_ends=[[[30, 2, 7], [32, 3, 7], 'no path'], None])
+txt = W.try_text(frow)
+eq(txt, 'try 1 from 101,100,7 (in the temple of Brenmoor), the route gave out at 30,2,7 before waypoint 32,3,7 (no path); '
+   'try 2 from 40,2,7, the route walked through', 'the tries text')
+st = W.new_state([], {})
+st['rows'] = [frow]
+st['routes'] = dict(planned=1, walked=1, none=0, replans=0, doors=0, plain=0, misread=0, snapped=3, snap_refused=1, door_far=2)
+st.update(temple_starts=4, skip_back=5, anchor_kept=6)
+lines = W.report_lines(st)
+ok(any(l.startswith('walk (O1008): 3 step(s) onto a waypoint') and '(1 refused), 2 door(s)' in l and '4 try start(s)' in l and
+       '5 skip(s)' in l and '6 temple tile(s)' in l for l in lines), 'the O1008 counters line (%s)' % [l for l in lines if 'O1008' in l])
+ok('    tries (O1008): ' + txt in lines, 'the tries line under the FAIL line')
+eq(W.main(['--walk']), 2, 'walk: usage without a server folder')
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldwalk_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

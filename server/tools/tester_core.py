@@ -489,22 +489,100 @@ def shield_due(spell, ready, now, mana=None):
     return mana is None or int(spell.get('mana') or 0) <= mana
 
 
-def shield_flee_due(shield, mana, mana_max):
+def shield_flee_due(shield, mana, mana_max, fight=True):
     """O983: 'mana' when a shield bot's mana is at or under FLEE_MANA percent (its health percent hides the fall: the mana takes
-    the hits first), else None"""
-    if not shield or mana is None or not mana_max:
+    the hits first), else None. O1009: only in a fight (`fight`, TC.in_fight): in the temple or on a quiet road the low mana is
+    regenerated or topped up, not fled from"""
+    if not shield or mana is None or not mana_max or not fight:
         return None
     return 'mana' if mana * 100 <= FLEE_MANA * mana_max else None
 
 
-def stay_flee_due(health, heal_ready, potion_ready, shield, mana, mana_max):
+# ------------------------------------------------------------------------------------------------ mana by class role (O1009)
+# Live campaign world walks of 2026-12-13 (reports ltww3 / ltww4, 3 h, 4 bots of level 600): 444 flees, 291 of them at 97-100 %
+# health "(mana)". The Illusionist fled 245 times, from 14:10:56 on every 30 s from the temple itself at 11-19 % mana with no
+# potion left (its last mana potion 14:10:37): the check's hold (`stay`) skips the rest's back_at, so the shield rule fled again
+# each time ready['flee'] ran out, and the mana (about 0.3 % a second of regeneration) never came back. The Deadeye drank 1364
+# mana potions, 14 in a row in the temple after one flee (25 -> 71 %). A person flees on health; on mana only when the class needs
+# it to live or to heal in the fight it is in, and otherwise drinks a potion or regenerates. The roles follow docs/CLASSES.md: the
+# three mana shield lines (Ward of the Mind) and the casters hold their pool or their heals in mana, the Thief and Monk lines
+# spend a little, the Warrior and Templar lines barely any.
+MANA_ROLE = {
+    'Mystic': 'caster', 'Elementalist': 'caster', 'Illusionist': 'caster',
+    'Ranger': 'caster', 'Deadeye': 'caster', 'Beastmaster': 'caster',
+    'Necromancer': 'caster', 'Lich': 'caster', 'Bone Lord': 'caster',
+    'Thief': 'hybrid', 'Ninja': 'hybrid', 'Samurai': 'hybrid',
+    'Monk': 'hybrid', 'Shadowfist': 'hybrid', 'Iron Sage': 'hybrid',
+    'Warrior': 'melee', 'Juggernaut': 'melee', 'Berserker': 'melee',
+    'Templar': 'melee', 'Inquisitor': 'melee', 'Sentinel': 'melee',
+}
+# flee: percent mana at or under which the role may leave a fight on its mana (None: never on mana); flee_health: a caster leaves
+# on its mana only with the health falling or at or under this; potion_fight / potion_calm: percent mana under which it drinks a
+# mana potion in a fight / out of one (0: never out of a fight, the regeneration does it)
+MANA_RULES = {
+    'shield': {'flee': FLEE_MANA, 'flee_health': 100, 'potion_fight': SHIELD_MANA_POTION_AT, 'potion_calm': 50},
+    'caster': {'flee': 10, 'flee_health': 60, 'potion_fight': 40, 'potion_calm': 30},
+    'hybrid': {'flee': None, 'flee_health': 0, 'potion_fight': 30, 'potion_calm': 15},
+    'melee':  {'flee': None, 'flee_health': 0, 'potion_fight': 20, 'potion_calm': 0},
+}
+FIGHT_WINDOW = 6.0   # seconds since the last damage line ("You lose N ... due to an attack by") or health fall that count as a fight
+FIGHT_FALL = 3       # health percent points lost within FIGHT_WINDOW that count as a fight (a burn or a field names no attacker)
+
+
+def mana_role(cls, shield=False):
+    """O1009: 'shield' for a bot that keeps a mana shield (its mana is its pool), else the class's role of MANA_ROLE ('caster' for a
+    class not in it: the careful default)"""
+    if shield:
+        return 'shield'
+    return MANA_ROLE.get(cls, 'caster')
+
+
+def health_falling(history, now, window=FIGHT_WINDOW, fall=FIGHT_FALL):
+    """O1009: True when the health percent fell by `fall` points or more within the last `window` seconds"""
+    recent = [h for t, h in (history or []) if now - t <= window]
+    return bool(recent) and max(recent) - recent[-1] >= fall
+
+
+def in_fight(now, hit_at, history, window=FIGHT_WINDOW):
+    """O1009: True when the bot took a hit within `window` seconds (hit_at: the monotonic time of the last damage line) or its
+    health is falling"""
+    return (hit_at is not None and now - hit_at <= window) or health_falling(history, now, window)
+
+
+def mana_flee_due(role, health, mana, mana_max, fight, falling):
+    """O1009: 'mana' when the bot should leave on its mana: the role flees on mana at all, the mana is at or under its mark, it is in
+    a fight, and (a caster) the health is falling or at or under flee_health; a shield bot's mana is its health in a fight. Never at
+    full health on mana outside a fight, never for the melee or hybrid roles"""
+    rule = MANA_RULES.get(role) or MANA_RULES['caster']
+    if rule['flee'] is None or mana is None or not mana_max or not fight:
+        return None
+    if mana * 100 > rule['flee'] * mana_max:
+        return None
+    if role == 'shield' or falling or (health is not None and health <= rule['flee_health']):
+        return 'mana'
+    return None
+
+
+def mana_potion_at(role, fight):
+    """O1009: the percent mana under which the role drinks a mana potion, in a fight or out of one"""
+    rule = MANA_RULES.get(role) or MANA_RULES['caster']
+    return rule['potion_fight' if fight else 'potion_calm']
+
+
+def rotation_quiet(resting, fight):
+    """O1009: True when the rotation holds its spells: the bot rests after a flee or a death (the temple) and nothing hits it; a
+    person does not cast attack spells in the temple, the mana is for the way back"""
+    return bool(resting) and not fight
+
+
+def stay_flee_due(health, heal_ready, potion_ready, shield, mana, mana_max, fight=True):
     """O983: why a bot a check holds (`stay`) leaves now, or None. 'low': the old last-resort rule (under FLEE_LAST with the heal and the
     potion both on cooldown). 'mana': a shield bot at or under FLEE_MANA percent of its mana, as in free play: live run 8, a level 994 Mystic
     held by the checks drank mana potions from 72 % down to 2 % in 13 s and died in the same second (its health percent showed nothing while
     the mana took the hits); three of its 14 deaths were in checks with the shield drained"""
     if health is not None and health <= FLEE_LAST and not heal_ready and not potion_ready:
         return 'low'
-    return shield_flee_due(shield, mana, mana_max)
+    return shield_flee_due(shield, mana, mana_max, fight)
 
 
 def shield_cast_line(spell, mana, mana_max):
