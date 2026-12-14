@@ -12391,6 +12391,13 @@ within 5 tiles every `KILL_SECS` 8 s it waits. Without the fight wait the replic
 of 143 with the wait, 116 without. The one left (Catedral de Ostenvale) gives out by a spawn spot in a corridor: replica
 monsters away from the bot never move, live ones do. The report has a line `walk (O1011)`: the waits and how many cleared.
 
+### World walk at the time limit (O1014)
+
+In run 49261205153 the Great Staircase passed and the Descent failed twice at 41773,40695,5 before 41782,40691,5.
+The server logged zero deaths. The walk counted three when the run stopped during later rounds. The walk now checks
+the stop flag and deadline separately from deaths and disconnects. An interrupted first visit stays in the list of
+targets not reached. An interrupted repeat leaves the previous verdict intact.
+
 ### World walk past distant packs (O1013)
 
 On a local campaign build, the replica reached 143/143 without monsters and 140/143 with spawns. The three misses were

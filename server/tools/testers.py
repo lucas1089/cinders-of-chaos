@@ -1685,8 +1685,11 @@ class JourneyIO(CheckIO):
     """what tester_journey.Journey needs of a bot in game (O654): the clock, the depot locker, the trade window of a shop NPC and the bag
     keeping; the walk steps, the speech, the helper and the loot are CheckIO's"""
 
+    def run_ended(self):
+        return self.clock['stop'] or time.monotonic() >= self.clock['until']
+
     def alive(self):
-        return bool(self.bot.alive and not self.bot.died and not self.clock['stop'] and time.monotonic() < self.clock['until'])
+        return bool(self.bot.alive and not self.bot.died and not self.run_ended())
 
     def now(self):
         return time.monotonic()

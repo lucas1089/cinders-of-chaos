@@ -1076,6 +1076,11 @@ async def run_target(io, ex, state, t, again=0):
     return r
 
 
+def run_ended(io):
+    """An expired run leaves the target for not_reached(), even if the bot is still connected."""
+    return hasattr(io, 'run_ended') and io.run_ended()
+
+
 async def run_target_walk(io, ex, state, t, again=0):
     """one target: the walk on foot (up to RETRIES walks), then its own judgement; -> the row, or {'gone': True} when the bot left the
     game (the target is tried again after the next login; DEATHS of them make it a skip). `again`: the round of a later walk (row).
@@ -1116,6 +1121,8 @@ async def run_target_walk(io, ex, state, t, again=0):
         fled = False
         while tries < RETRIES:
             if not io.alive():
+                if run_ended(io):
+                    return {'gone': True}
                 n = gone[t['key']] = gone.get(t['key'], 0) + 1
                 state['deaths'] += 1
                 if n >= DEATHS:
@@ -1147,6 +1154,8 @@ async def run_target_walk(io, ex, state, t, again=0):
             starts.append(before)
             ends_of.pop(ex.name, None)
             how = await walk_to(io, ex, state, walk_t, near_of(t))
+            if run_ended(io):
+                return {'gone': True}
             ends.append(ends_of.pop(ex.name, None))
             if how != 'foot' and fled_since(io, tw):
                 fled = True
@@ -1175,6 +1184,8 @@ async def run_target_walk(io, ex, state, t, again=0):
                 how = 'foot'
             else:
                 how = await walk_to(io, ex, state, walk_t, TALK_NPC)
+                if run_ended(io):
+                    return {'gone': True}
         if how != 'foot':
             if t.get('optional'):
                 return row(state, t, 'skip', '%s (not reached: %s)' % (t['optional'], how), ex.name, io.now() - t0, tries, again)
@@ -1195,6 +1206,8 @@ async def run_target_walk(io, ex, state, t, again=0):
         if before is not None:
             state.setdefault('reached', {})[ex.name] = (tj, before)
         result, reason = await judge(io, ex, state, t)
+        if run_ended(io):
+            return {'gone': True}
         if result == 'fail' and fled_since(io, tj) and flees < FLEES and io.alive():
             await back_from_flee(before)
             continue

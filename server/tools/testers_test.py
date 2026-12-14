@@ -2782,6 +2782,17 @@ try:
     class _WB:
         def __init__(self, name):
             self.name = name
+    _runner = _WB('Tester Aaa')
+    _runner.alive, _runner.died = True, False
+    _timer = {'stop': False, 'until': _time.monotonic() + 60}
+    _io = T.ExploreIO(_runner, _timer)
+    eq((_io.alive(), _io.run_ended()), (True, False), 'the tester has time left')
+    _runner.died = True
+    eq((_io.alive(), _io.run_ended()), (False, False), 'a death during play')
+    _runner.died, _timer['stop'] = False, True
+    eq((_io.alive(), _io.run_ended()), (False, True), 'the run was stopped')
+    _timer.update(stop=False, until=_time.monotonic() - 1)
+    eq((_io.alive(), _io.run_ended()), (False, True), 'the deadline expired')
     _res = T.Results(2, None) if hasattr(T, 'Results') else None
     _clock = {'stop': False}
     _wa = T.parse(['run', '--server-dir', _wt, '--key-file', '/k', '--closed', '--worldwalk'])

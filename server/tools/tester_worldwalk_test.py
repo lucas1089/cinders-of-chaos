@@ -384,6 +384,34 @@ async def dead():
 eq(asyncio.run(dead()), (False, False), 'a bot out of the game stops its region')
 eq(state['rows'][0]['result'], 'skip', 'twice gone in one target: a skip, not a fault of the map')
 
+# Run 49261205153 counted three deaths on shutdown despite zero deaths on the server.
+async def timed_walk(stop_on, again):
+    bot = Bot(m, 'A')
+    st = W.new_state(regions, {'A': [regions[0]['id']]})
+    attempts = []
+    bot.run_ended = lambda: len(attempts) >= stop_on
+    bot.alive = lambda: not bot.run_ended()
+
+    async def blocked(*args):
+        attempts.append(True)
+        return 'no path'
+
+    saved = W.walk_to
+    W.walk_to = blocked
+    try:
+        result = await W.run_target_walk(bot, Ex('A'), st, regions[0]['targets'][0], again)
+    finally:
+        W.walk_to = saved
+    eq(result, {'gone': True}, 'the timer stops the target without a verdict')
+    eq((st['deaths'], st['rows'], st.get('again_counts', {})), (0, [], {}), 'no death or result on timeout')
+    if not again:
+        eq(W.not_reached(st, regions), st['planned'], 'unfinished first-round targets are reported as not reached')
+
+
+for stop_on in (0, 1, W.RETRIES):
+    for rnd in (0, 2):
+        asyncio.run(timed_walk(stop_on, rnd))
+
 # ---------------------------------------------------------------- O988: routes over the map, doors, no way, NPC counters, bosses, rounds
 import tester_worldroute as WR  # noqa: E402
 
