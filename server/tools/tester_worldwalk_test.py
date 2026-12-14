@@ -1299,6 +1299,70 @@ with open(sx, 'w') as f:
             '<npc name="N" x="0" y="0" z="7"/></spawn></spawns>')
 eq(W.spawn_monsters(sx), {(101, 198, 7)}, 'the spawn file: monster tiles, no NPC')
 
+
+# Run 49202170718: the Descent stopped three tiles south of the waypoint on the floor below.
+class StairBot(WRP.HelperIO):
+    """The helper cannot path to a stair two tiles away. It can step onto it from beside it."""
+    def _floor(self, goal):
+        return goal if goal in self.r.jumps.get(self.pos, ()) else None
+
+
+approach = {(41780, y, 5) for y in range(40691, 40696)}
+landing = {(41780, y, 6) for y in range(40680, 40690)}
+stairs = WR.Router.from_grid(approach | landing, [((41780, 40690, 5), 'down')])
+descend = W.target('stairs:test', 'stairs', 'stairs:test', (41780, 40680, 6), 'Descent')
+sb = StairBot(stairs, (41780, 40695, 5))
+how, st = asyncio.run(walk_once(stairs, sb, descend))
+eq(how, 'foot', 'walk onto the last approach tile before asking the helper to change floor')
+eq(sb.pos[2], 6, 'the bot actually descended')
+sb = StairBot(stairs, (41780, 40692, 5), creatures={(41780, 40691, 5)})
+how, st = asyncio.run(walk_once(stairs, sb, descend))
+eq(how, 'foot', 'a creature blocking the approach to the stairs: fight and try again')
+ok(st['routes'].get('pack_clear', 0) > 0 and sb.pos[2] == 6, 'the approach cleared and the bot changed floors')
+
+# A temporarily occupied choke point is not a missing map connection.
+passage = {(x, 3, 7) for x in range(41)}
+narrow = WR.Router.from_grid(passage)
+far_end = far_target(y=3)
+tb = TakenBot(passage, (5, 3, 7), (6, 3, 7))
+how, st = asyncio.run(walk_once(narrow, tb, far_end))
+ok(how not in ('foot', W.NO_WAY), 'a blocked passage fails the walk without blaming the map')
+eq(st['routes']['none'], 0, 'the unfiltered route still exists')
+
+
+class ClearingBot(TakenBot):
+    async def helper(self, command, kind, wait=4.0):
+        if command.startswith('tile '):
+            self.taken = None
+        return await super().helper(command, kind, wait)
+
+
+tb = ClearingBot(passage, (5, 3, 7), (6, 3, 7))
+how, st = asyncio.run(walk_once(narrow, tb, far_end))
+eq(how, 'foot', 'retry the only passage after a transient refusal')
+eq(st['routes']['plain'], 0, 'the retry uses the map for the rest of the route')
+
+
+class RouteFleeBot(RBot):
+    """Flee during the second leg, after walking the first one on foot."""
+    def __init__(self):
+        super().__init__(passage, {}, (5, 3, 7))
+        self.flee_log = []
+
+    async def walk(self, steps):
+        if self.pos[0] >= 15 and not self.flee_log:
+            self.pos = (1000, 1000, 7)
+            self.flee_log.append((self.clock, 10, 'town'))
+            return 0, 0
+        return await super().walk(steps)
+
+
+rf = RouteFleeBot()
+how, st = asyncio.run(walk_once(narrow, rf, far_end))
+eq(how, 'fled', 'stop the route immediately when the bot flees between waypoints')
+eq(st['anchors']['R'][1], (15, 3, 7), 'only the tile reached before the interrupted leg is saved')
+eq(st['routes']['none'], 0, 'never run the map search from the temple after a flee')
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldwalk_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

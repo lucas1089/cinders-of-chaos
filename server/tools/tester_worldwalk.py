@@ -91,7 +91,7 @@ PACK_WAIT = 90.0       # O1011: seconds a route walk that gave out among monster
 PACK_POLL = 3.0        # ... looking at the tiles beside it every this many seconds
 PACK_WAITS = 3         # ... waits in one walk that end with monsters still beside the bot; each wait is followed by a plan that
 PACK_MAX = 30          # is not counted in REPLANS, at most PACK_MAX of them (a long route crosses hunt after hunt)
-PACK_HOW = ('no path', 'stuck', 'far')   # the ends of a leg a pack beside the bot explains
+PACK_HOW = ('no path', 'stuck', 'far', 'another floor')   # the ends of a leg a pack beside the bot explains
 BACK_TRIES = 3         # O1001: TEST ONLY steps back to a spot before the walk goes on without it (a step that did not land: a full ring)
 BACK_LANDED = 4        # O1001: tiles from the spot a step back counts as landed (the helper puts the bot on a free tile within 3)
 TEMPLE_NEAR = 12       # O1008: tiles round a city temple (its room and plaza) where a flee or a respawn puts the bot
@@ -476,9 +476,12 @@ async def snap(io, rs, at, wp, nxt, router):
     helper's pathTo maxD 1), so every leg ended a tile short, but tester_worldroute.legs checks the next leg by the engine's search
     from the waypoint itself. From the tile beside it the search can fail (the 512 nodes, the search box): the offline replica of live
     run 49117697622 (the bot's own walk_to on the map with the helper's answers) ended 8 legs out of the Brenmoor temple at
-    40193,40623 "no path", as the live walks did. One step (a diagonal in one step) when the next waypoint is on the same floor;
+    40193,40623 "no path", as the live walks did. Step onto the approach tile before changing floors too: otherwise the bot
+    can be two tiles from the stair and the helper answers "another floor" (run 49202170718).
     -> True when a step was sent (counted in routes['snapped'])"""
-    if at is None or nxt is None or at[2] != wp[2] or nxt[2] != wp[2] or cheb(at, wp) != 1:
+    if at is None or nxt is None or at[2] != wp[2] or cheb(at, wp) != 1:
+        return False
+    if nxt[2] != wp[2] and nxt not in router.jumps.get(wp, ()):
         return False
     if not (router.walkable(wp) or router.door(wp) is not None):
         return False
@@ -530,6 +533,7 @@ async def walk_route(io, ex, state, t, near):
     if router is None:
         return None
     rs = route_stats(state)
+    started = io.now()
     goal = (t['x'], t['y'], t['z'])
     how = 'far'
     avoid = set()
@@ -545,6 +549,13 @@ async def walk_route(io, ex, state, t, near):
         rs['planned'] += 1
         if k > 1:
             rs['replans'] += 1
+        if path is None and avoid:
+            # A temporary obstruction can close the only corridor. Retry the original route within the
+            # existing plan budget. Only a search without exclusions can establish a missing connection.
+            avoid.clear()
+            path, wps = await plan_route(router, here, goal, near)
+            rs['planned'] += 1
+            rs['replans'] += 1
         if path is None:
             rs['none'] += 1
             return NO_WAY
@@ -556,6 +567,12 @@ async def walk_route(io, ex, state, t, near):
             leg_at = await where(io)
             if i and await snap(io, rs, leg_at, wps[i - 1], wp, router):
                 leg_at = await where(io)
+            # The beat loop can send the bot back to town during a leg. Save only an observed
+            # position, never the planned waypoint or a temple read after the flee.
+            if fled_since(io, started):
+                return 'fled'
+            if i and leg_at is not None and leg_at[2] == wps[i - 1][2] and cheb(leg_at, wps[i - 1]) <= WP_NEAR:
+                keep_anchor(io, state, ex.name, started, leg_at, goal)
             door = router.door(wp)
             if door is not None:
                 if await door_closed(io, wp):
@@ -570,6 +587,8 @@ async def walk_route(io, ex, state, t, near):
                     rs['doors_open'] = rs.get('doors_open', 0) + 1
             how = await TE.walk_watch(io, ex, state['explore'], dict(t, kind='spot', x=wp[0], y=wp[1], z=wp[2]),
                                       0 if door is not None else WP_NEAR)
+            if fled_since(io, started):
+                return 'fled'
             if how != 'foot':
                 at = await where(io)
                 if at is not None and at[2] == wp[2] and cheb(at, wp) <= WP_NEAR:

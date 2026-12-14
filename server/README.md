@@ -12391,6 +12391,22 @@ within 5 tiles every `KILL_SECS` 8 s it waits. Without the fight wait the replic
 of 143 with the wait, 116 without. The one left (Catedral de Ostenvale) gives out by a spawn spot in a corridor: replica
 monsters away from the bot never move, live ones do. The report has a line `walk (O1011)`: the waits and how many cleared.
 
+### World walk on the two campaign crossings (O1012)
+
+Run 49202170718 reached 123 of 143 targets in round one. Both failed crossings passed in round two. Six targets were
+skipped after flees and twelve ran out of time. The first round still counts. A green workflow only means the bots ran.
+
+- At the Descent the bot stopped at 41780,40692,5 before 41780,40689,6. A leg can stop one tile short of the approach
+  and leave the stair two tiles away. The bot now steps onto the approach when the router links it to the landing.
+  If the helper answers "another floor" with a creature beside the bot, the same bounded fight wait as O1011 applies.
+- The Great Staircase was reported unreachable after a failed leg. When avoiding a temporarily occupied tile cuts off
+  the only corridor, the bot now tries the unfiltered map again within its walk budget. A blocked walk can still fail.
+- A flee during a long route interrupts it. The recovery step goes back to the last observed approach or waypoint
+  reached on foot. No planned position is accepted as a visit, and the three-flee skip still applies.
+
+For a focused live check use Live testers, world `campaign`, mode `worldwalk`, only `stairs:link_ceu,stairs:link_inferno`.
+Check the verdict in `live-testers-report.md`. A full run with the filter empty is needed for the other 141 targets.
+
 ### Mana flees by class role (O1009)
 
 The live campaign walks of 2026-12-13 (ltww3, ltww4: 3 h, 4 bots of level 600) fled 444 times, 291 at 97-100 % health "(mana)".
