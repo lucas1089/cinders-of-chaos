@@ -11,16 +11,29 @@ local YSOLDE, BRANNOC, VELITH, BRAMWYN = "Warden Ysolde", "Forgemaster Brannoc",
 
 -- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
 -- generated world's position of that place when one is installed, else the old value itself
-local place = ChaosPlace and ChaosPlace.place
-if not place then
+local resolve = ChaosPlace and ChaosPlace.place
+if not resolve then
 	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
 		local ok, P = pcall(dofile, f)
 		if ok and type(P) == "table" and P.place then
-			place = P.place
+			resolve = P.place
 			break
 		end
 	end
-	place = place or function(_, p) return p end
+	resolve = resolve or function(_, p) return p end
+end
+
+-- A generated zone replaces both the mark and the old map's directions.
+local function place(key, original)
+	local step = resolve(key, original)
+	local zone = step.campaignZone
+	if zone and step.kind == "elite" then
+		step.text = {en = "Defeat " .. step.name .. " at the marked spot in " .. zone,
+			pt = "Derrote " .. step.name .. " no ponto marcado em " .. zone}
+	elseif zone and step.kind == "visit" then
+		step.text = {en = "Visit the marked spot in " .. zone, pt = "Visite o ponto marcado em " .. zone}
+	end
+	return step
 end
 return {
 	enabled = true,

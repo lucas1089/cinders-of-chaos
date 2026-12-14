@@ -1890,6 +1890,17 @@ FAULTS = ('no_ground', 'void_edge', 'unbordered', 'no_piece', 'stair_like', 'gro
           'cut_decor', 'mountain_cut', 'mountain_gap', 'coast_notch', 'coast_run', 'coast_thin')
 
 
+def tale_levels():
+    """Match a visit or elite only to the minimum level of its own tale."""
+    levels = dict(_config_rows('tales_config.lua', r'\{key = "([a-z0-9_]+)", slot = \d+, minLevel = (\d+)'))
+    try:
+        with open(os.path.join(_SCRIPTS, 'tales_config.lua'), encoding='utf-8') as f:
+            rows = re.findall(r'place\("(tale\.([a-z0-9_]+)\.(?:visit|elite))"', f.read())
+    except OSError:
+        return []
+    return [(name, levels[key]) for name, key in rows if key in levels]
+
+
 def campaign_places(cities, zones, tiles, walk, keep=()):
     """the rooms of the world places table (O969 "Rooms the world needs") the campaign gives, by place name: the
     Descent and raid portals, the Christmas tree and the Great Brazier (community_config.lua, O987) on the first city's
@@ -1956,6 +1967,15 @@ def campaign_places(cities, zones, tiles, walk, keep=()):
         p = point(level)
         if p:
             out[name] = {'point': {'x': p[0], 'y': p[1], 'z': p[2]}}
+    # Leave post-campaign elites out of low-level hunts. Add tale markers
+    # last so gathering, rumours and city objects keep their existing spots.
+    for name, level in tale_levels():
+        zone = zone_of(level)
+        if not zone or not zone['level'][0] <= level <= zone['level'][1]:
+            continue
+        p = point(level)
+        if p:
+            out[name] = {'pos': dict(zip('xyz', p)), 'campaignZone': zone['name']}
     return out
 
 

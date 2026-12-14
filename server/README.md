@@ -44575,6 +44575,13 @@ the file.
 | `hunt_teleports.room` | none: no teleport room on a world | goals window mark | goals.lua |
 | `xmas.tree` | free 3 x 3 on the main square | Christmas tree | xmas_event.lua |
 
+The campaign generator also resolves the visit and elite steps of Archivist Maelis's tales when a hunt
+covers the minimum level of the tale. It adds a `pos` and a `campaignZone` after placing the gathering
+and rumour marks. The tracker and the journal use the zone name in both languages. Rebuild and install
+the world to receive the new marks. Existing worlds without those entries keep the original directions.
+The level 430 and 560 encounters still need higher-level hunts beyond the level 400 campaign.
+These marks refer to the original copy of each hunt. They do not change kill lists or story rewards.
+
 ### Install hook
 
 `install_world.py` writes the places file with the rest of the world (backup, `.tmp` and replace). It stays on a
