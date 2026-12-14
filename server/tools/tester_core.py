@@ -1193,6 +1193,14 @@ class WorldTap:
             self.events.append((at, kind, a, b))
 
 
+def campaign_mana(mana, heal, healed):
+    """Keep one heal available on a continuous walk. The stats packet predates this beat's cast."""
+    if mana is None:
+        return None
+    cost = int((heal or {}).get('mana') or 0)
+    return max(0, mana - cost * (2 if healed else 1))
+
+
 def hold_attack(health, heal, heal_ready):
     """True when the bot spends this beat on its heal and not on an attack spell: under 50 % health with a heal spell that is ready (or was cast
     this beat). The heal and the attack are two spell groups with their own cooldowns: with the heal on cooldown the bot attacks, as a player does"""

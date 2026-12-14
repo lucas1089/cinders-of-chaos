@@ -3373,10 +3373,12 @@ class TesterBot(LT.Bot):
         if self.mana is not None and self.mana_max:
             pct = 100 * self.mana // max(1, self.mana_max)
             self.mana_low = pct if self.mana_low is None else min(self.mana_low, pct)   # O695
+        continuous = getattr(self.args, 'foot_campaign', False)
+        can_heal = self.mana is None or self.mana >= int((self.heal or {}).get('mana') or 0)
         healed = False   # O663: the heal went this beat
         pot_ready = bool(self.heal_first and self.cid and self.ready.get('potion', 0) <= now
                          and (self.helper.get('info') or {}).get('potions', {}).get('health'))   # O684: a potion could go this beat
-        if self.health < self.heal_at[0] and self.heal and self.ready.get('heal', 0) <= now \
+        if self.health < self.heal_at[0] and self.heal and can_heal and self.ready.get('heal', 0) <= now \
                 and self.ready.get(self.heal['group'], 0) <= now:
             healed = True
             self.say(self.heal['words'])
@@ -3449,13 +3451,14 @@ class TesterBot(LT.Bot):
             self.shield_note('unheard')
             self.results.log(self, 'do', 'mana shield: cast not confirmed by the server (%s)' % (self.last_fail or 'no refusal heard'))
             self.last_fail = None
+        available = TC.campaign_mana(self.mana, self.heal, healed) if continuous else self.mana
         keep = TC.shield_keep(self.mana, self.mana_max, bool(pot))   # O1010: no mana potion and under SHIELD_DROP: the shield lapses
         if self.shield_on() and keep == bool(getattr(self, 'shield_lapsed', False)):
             self.shield_lapsed = not keep
             self.results.log(self, 'do', ('mana shield: kept up again at %d %% mana' if keep else 'mana shield: let lapse at %d %% mana, no mana '
                                           'potion (the mana regenerates for the heals, the health takes the hits)')
                              % (100 * (self.mana or 0) // max(1, self.mana_max or 1)))
-        if self.shield_on() and keep and not quiet and TC.shield_due(self.shield, self.ready, now, self.mana):
+        if self.shield_on() and keep and not quiet and TC.shield_due(self.shield, self.ready, now, available):
             # O983: Ward of the Mind up in every fight, as the survival model counts it (the mana takes the hits first)
             sp = self.shield
             self.say(sp['words'])
@@ -3470,12 +3473,14 @@ class TesterBot(LT.Bot):
             return
         if TC.rotation_quiet(self.rest_since is not None and now - self.rest_since < TC.BACK_WAIT_MAX, fight):
             return   # O1009: no attack spell in the temple while the bot rests after a flee or a death and nothing hits it
+        if continuous and not fight:
+            return  # keep mana for the hunt instead of casting attacks on empty paths
         if self.rotation_paused:   # O686 phase 8: a check casts the pair of spells itself (the rotation would take the attack group between the two)
             return
         if self.rotation and not TC.hold_attack(self.health, self.heal, healed or (
-                self.heal and self.ready.get('heal', 0) <= now and self.ready.get(self.heal['group'], 0) <= now)) \
+                self.heal and can_heal and self.ready.get('heal', 0) <= now and self.ready.get(self.heal['group'], 0) <= now)) \
                 and not TC.heal_first_hold(self.health, self.heal_first, self.heal, healed, pot_ready):   # O663: the heal on cooldown, the attack goes
-            spell = LT.next_spell(self.rotation, self.ready, now, mana=self.mana)
+            spell = LT.next_spell(self.rotation, self.ready, now, mana=available)
             if spell:
                 self.say(spell['words'])
                 self.mark_act('spell ' + spell['words'])

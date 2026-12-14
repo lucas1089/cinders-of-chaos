@@ -12116,6 +12116,11 @@ walk. Read the starting and ending positions in the JSON rows. This checks
 navigation at a chosen level. Story flags, leveling, boss kills and rewards
 need separate gameplay checks.
 
+Both continuous modes pause briefly under attack. The bot saves enough
+mana for a heal when choosing attacks and refreshing the shield, and
+does not cast its attack rotation on quiet stretches. These rules apply to
+tester movement only. A death stops the run without an assisted return.
+
 For quest credit, use the same setup with `only=story`. Start a fresh
 character at level 8. Visit each act's quest giver, patrol the hunt zones,
 reach the waypoint and approach the boss. Check the server's quest step,

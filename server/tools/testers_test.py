@@ -2863,6 +2863,34 @@ _io.rest_over()
 eq((_io.bot.back_at, _io.bot.rest_since), (None, None), 'the return to the copy ends the rest')
 eq(T.CheckIO(_Bot992(), {'stop': False}).rested(), True, 'no rest begun: rested')
 
+eq(TC.campaign_mana(None, {'mana': 30}, True), None, 'no stats yet')
+eq(TC.campaign_mana(80, None, False), 80, 'no heal to reserve')
+eq(TC.campaign_mana(80, {'mana': 30}, False), 50, 'leave mana for one heal')
+eq(TC.campaign_mana(80, {'mana': 30}, True), 20, 'account for the pending heal before another cast')
+eq(TC.campaign_mana(20, {'mana': 30}, False), 0, 'save the last mana while regenerating')
+
+
+_walker_args = A()
+_walker_args.foot_campaign = True
+_medic = T.TesterBot(1, dict(bot), _walker_args, 1, T.Results(1), {'rotation': [_cheap663], 'heal': dict(heal, mana=30)})
+_medic.conn, _medic.cid = C(), 42
+_medic.mana, _medic.mana_max = 100, 100
+_sent = []
+_medic.say = lambda text, kind=1: _sent.append(text)
+_medic.keep_alive(500)
+eq(_sent, [], 'no attacks between encounters')
+_medic.hit_at = 501
+_medic.mana = 49
+_medic.keep_alive(501)
+eq(_sent, [], 'do not spend the mana needed for a heal')
+_medic.mana = 50
+_medic.keep_alive(502)
+eq(_sent, ['exori small'], 'attack as soon as the reserve is covered')
+_medic.mana, _medic.health = 0, 45
+_medic.keep_alive(503)
+eq(_sent, ['exori small'], 'do not issue an unaffordable heal')
+
+
 class Skirmish(T.ExploreIO):
     def __init__(self, seconds, foot):
         self.bot = self.args = self
