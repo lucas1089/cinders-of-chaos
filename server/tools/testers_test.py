@@ -604,7 +604,10 @@ ks.keep_alive(699.0)
 ok('!tester town' not in saids, 'O1009: at 10 % mana and full health with nothing hitting it: no flee')
 ks.on_text('You lose 312 mana due to an attack by a Dragon.')   # O1009: a hit taken, the shield holds it
 ks.keep_alive(700.0)
-eq(saids[-1], '!tester town', 'a shield bot leaves at 15 % mana (its health hides the fall)')
+ok('!tester town' not in saids, 'O1010: hit at 10 % mana and full health, the mana sinking slowly: no flee (live ltww6: 353 such flees)')
+ks.mana_hist = [(696.0, 60.0), (700.5, 10.0)]   # O1010: 60 % to 10 % in 4.5 s, the O983 burst
+ks.keep_alive(701.0)
+eq(saids[-1], '!tester town', 'a shield bot leaves at 15 % mana when the shield empties faster than it lasts')
 eq(ks.shield_mana_pct(), 10, 'shield_mana_pct: the mana percent of a shield bot')
 ks.on_death()
 ok('shield' not in ks.ready, 'a death takes the shield: cast again after the login')
@@ -662,6 +665,7 @@ sh.keep_alive(899.0)
 ok('!tester town' not in said_sh, 'O1009: held at 2 % mana with nothing hitting it (the temple): no flee (live ltww4: 245 flees, most from the temple)')
 sh.on_text('You lose 250 mana due to an attack by a Saltkin Raider.')
 sh.hit_at = 899.5   # the clock of the test, not the monotonic one
+sh.mana_hist = [(887.0, 72.0), (895.0, 30.0), (899.5, 2.0)]   # live run 8: 72 % to 2 % in 13 s
 sh.keep_alive(900.0)
 eq(said_sh[-1], '!tester town', 'a check holds the shield bot: it leaves at 2 % mana all the same (live run 8: 72 % to 2 % in 13 s, then dead)')
 eq(rsh.d['shield'][sh.name].get('flee'), 1, 'the flee on mana is counted')
@@ -690,8 +694,10 @@ eq((TC.health_falling(h_fall, 13.0), TC.health_falling([(10.0, 90), (12.0, 89)],
    (True, False, False), 'health_falling: 3 points within the window')
 eq((TC.in_fight(13.0, 10.0, []), TC.in_fight(30.0, 10.0, []), TC.in_fight(13.0, None, h_fall), TC.in_fight(13.0, None, [])),
    (True, False, True, False), 'in_fight: a hit within FIGHT_WINDOW or the health falling')
-eq([TC.mana_flee_due('shield', 100, 10, 100, f, False) for f in (True, False)], ['mana', None],
-   'mana_flee_due: a shield bot at full health leaves on its mana in a fight only')
+eq([TC.mana_flee_due('shield', 100, 10, 100, f, False, True) for f in (True, False)], ['mana', None],
+   'mana_flee_due: a shield bot at full health leaves on its mana in a fight only, the shield emptied fast (O1010)')
+eq([TC.mana_flee_due('shield', hp, 10, 100, True, fall) for hp, fall in ((100, False), (100, True), (60, False))], [None, None, 'mana'],
+   'mana_flee_due O1010: a shield bot at full health with the mana sinking slowly stays; both pools low: it leaves')
 eq([TC.mana_flee_due('caster', hp, 5, 100, True, fall) for hp, fall in ((100, False), (100, True), (55, False))], [None, 'mana', 'mana'],
    'mana_flee_due: a caster leaves on its mana with the health falling or under 60 %')
 eq(TC.mana_flee_due('caster', 30, 5, 100, False, True), None, 'mana_flee_due: never outside a fight')
@@ -721,8 +727,9 @@ for t in range(0, 117, 3):
 eq(said_t, [], 'O1009: two minutes in the temple at 12 %% mana and full health: no flee and no attack spell (said %r)' % said_t[:4])
 tb.hit_at = 1121.0
 tb.read(b'\x8c' + struct.pack('<I', tb.cid) + b'\x5a')  # 90 %
+tb.mana_hist = [(1118.0, 40.0), (1121.0, 12.0)]   # O1010: 40 % to 12 % in 3 s
 tb.keep_alive(1121.5)
-eq(said_t[-1:], ['!tester town'], 'O1009: the same bot hit at 12 % mana: it leaves (the shield has nothing left)')
+eq(said_t[-1:], ['!tester town'], 'O1009: the same bot hit at 12 % mana, the shield emptied fast: it leaves')
 # a melee class: never on its mana, even in a fight
 rm = T.Results(1)
 mb = T.TesterBot(11, dict(bot, **{'class': 'Juggernaut'}), A(), 1, rm, {'rotation': [hit], 'heal': heal})
@@ -733,6 +740,65 @@ mb.mana, mb.mana_max, mb.hit_at = 0, 100, 2000.0
 mb.read(b'\x8c' + struct.pack('<I', mb.cid) + b'\x5a')  # 90 %
 mb.keep_alive(2000.5)
 ok('!tester town' not in said_m, 'O1009: a Juggernaut at 0 %% mana in a fight keeps fighting (said %r)' % said_m)
+
+# O1010 (live campaign world walk 49163868206, ltww6, 5 h): 353 of 418 flees "at 100 % health (mana, 10-14 % mana)"; the Illusionist ran
+# out of its 100 stock mana potions at 21:28:25 (222 drunk in 9 min against about 800 damage a second the shield took), the restock
+# put nothing into its full backpack, and from then on it rested 40 s to about 25 %, walked on, was hit down to 13 % and fled, every
+# 36-50 s for hours. A shield bot stays while only its mana is low and sinks slowly, lets the shield lapse with no mana potion, leaves when
+# both pools are low or the shield empties faster than it lasts, and the flee line names who hit it and how hard
+eq(TC.mana_push([], 1.0, 250, 1000), [(1.0, 25.0)], 'mana_push: the percent')
+eq(TC.mana_push([(1.0, 25.0)], 100.0, None, None), [], 'mana_push: an unknown mana adds nothing, the old ones go')
+eq((TC.mana_falling_fast([(10.0, 25.0), (14.0, 20.0)], 15.0), TC.mana_falling_fast([(10.0, 40.0), (14.0, 13.0)], 15.0),
+    TC.mana_falling_fast([(1.0, 90.0), (14.0, 5.0)], 15.0), TC.mana_falling_fast([(14.0, 0.0)], 15.0)),
+   (False, True, False, False), 'mana_falling_fast: lost within the window at least what is left')
+eq((TC.shield_keep(200, 1000, False), TC.shield_keep(400, 1000, False), TC.shield_keep(100, 1000, True), TC.shield_keep(None, None, False)),
+   (False, True, True, True), 'shield_keep: no mana potion and under SHIELD_DROP: the shield lapses')
+hh = []
+for i, (t, txt) in enumerate(((1.0, 'You lose 812 mana due to an attack by a Thokkar.'), (2.0, 'You lose 300 hitpoints due to an attack by an Ember Hound.'),
+                               (3.0, 'You lose 600 mana due to an attack by a Thokkar.'), (3.5, 'You see a fire field.'))):
+    hh = TC.hit_push(hh, t, txt)
+eq([w for _, _, w in hh], ['Thokkar', 'Ember Hound', 'Thokkar'], 'hit_push: the damage lines, the article off')
+eq(TC.hit_summary(hh, 5.0), '3 hit(s) in 10 s, 171 a second, by Thokkar 2, Ember Hound 1', 'hit_summary: count, damage a second, attackers')
+eq(TC.hit_summary(hh, 30.0), 'no hit in 10 s', 'hit_summary: nothing recent')
+rw = T.Results(1)
+wb = T.TesterBot(12, dict(bot, **{'class': 'Illusionist'}), A(), 1, rw, {'rotation': [hit], 'heal': heal, 'all': [hit, heal, shield]})
+wb.conn, wb.cid = C(), 0x1000000C
+said_w, logged_w = [], []
+wb.say = lambda text, kind=1: said_w.append(text)
+rw.log = lambda b, kind, text: logged_w.append(text)
+wb.helper['info'] = {'potions': {'health': 266, 'mana': 0}}   # out of mana potions, as from 21:28:25
+wb.mana_max = 25000
+wb.read(b'\x8c' + struct.pack('<I', wb.cid) + b'\x64')  # 100 %
+for i in range(12):   # back on the road at 25 %: hit every 1.5 s, the mana sinks a point a second to 13 %
+    t = 3000.0 + 1.5 * i
+    wb.mana = int(25000 * (25 - i) / 100)
+    wb.mana_hist = TC.mana_push(wb.mana_hist, t, wb.mana, wb.mana_max)
+    wb.hits = TC.hit_push(wb.hits, t, 'You lose 1200 mana due to an attack by a Thokkar.')
+    wb.hit_at = t
+    wb.keep_alive(t + 0.1)
+ok('!tester town' not in said_w, 'O1010: the ltww6 road at 100 %% health, the mana down to 14 %% slowly: no flee (said %r)' % said_w[-4:])
+ok(any(l.startswith('mana shield: let lapse at') for l in logged_w), 'O1010: no mana potion, under 30 %: the shield lapses (logged once)')
+eq(sum(1 for l in logged_w if l.startswith('mana shield: let lapse')), 1, 'O1010: the lapse is one line, not one a beat')
+eq(said_w.count('tor ael'), 0, 'O1010: back at 25 %% with no potion: the shield is not cast again under 30 %% (said %r)' % said_w[:6])
+for hp, t in ((80, 3020.0), (62, 3022.0), (55, 3024.0)):   # the mana ran dry: the health takes the hits now
+    wb.read(b'\x8c' + struct.pack('<I', wb.cid) + bytes([hp]))
+    wb.health_hist = TC.health_push(wb.health_hist, t, hp)
+    wb.hits = TC.hit_push(wb.hits, t, 'You lose 900 hitpoints due to an attack by a Thokkar.')
+    wb.hit_at = t
+    wb.keep_alive(t + 0.1)
+eq(said_w[-1], '!tester town', 'O1010: both pools low (14 %% mana, 55 %% health): it leaves (said %r)' % said_w[-3:])
+fl = [l for l in logged_w if l.startswith('flee at')]
+ok(fl and fl[-1].startswith('flee at 55 % health (mana, 14 % mana; ') and 'by Thokkar' in fl[-1] and 'a second' in fl[-1],
+   'O1010: the flee line names the mana, the hits and the attacker: %r' % fl[-1:])
+wb.helper['info']['potions']['mana'] = 268   # a mana potion again (the helper's Everfull flask)
+wb.ready.pop('shield', None)
+wb.ready.pop('tor ael', None)
+wb.ready.pop('support', None)
+wb.ready['potion'] = 10 ** 9   # the potion waits: the shield goes this beat
+wb.ready['flee'] = 10 ** 9
+wb.keep_alive(3100.0)
+ok(any(l.startswith('mana shield: kept up again') for l in logged_w) and said_w[-1] == 'tor ael',
+   'O1010: with a mana potion the shield is cast again (said %r)' % said_w[-2:])
 
 rp = T.Results(1)
 pb = T.TesterBot(2, dict(bot), A(), 1, rp, {'rotation': [], 'heal': None})
@@ -2737,7 +2803,7 @@ eq((TC.scenario_hunt_step(True, True), TC.scenario_hunt_step(True, False), TC.sc
    ('rest', 'rest', 'walk', 'say'), 'scenario_hunt_step: the rest first, then the walk back, the teleport only for a bot that does not walk')
 _src990 = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'testers.py'), encoding='utf-8').read()
 ok('TC.scenario_hunt_step(bool(self.back_at), self.walking())' in _src990, 'do_opcodes asks scenario_hunt_step before the closing teleport')
-ok("quiet = TC.drag_hold(getattr(self, 'drag_quiet', False), self.health)" in _src990 and 'self.shield_on() and not quiet and' in _src990,
+ok("quiet = TC.drag_hold(getattr(self, 'drag_quiet', False), self.health)" in _src990 and 'self.shield_on() and keep and not quiet and' in _src990,
    'keep_alive holds the mana potion and the shield while a check drags (O990)')
 
 # O992 (live run 48955050691): a check's io.go('hunt') keeps a held bot held, and an errand does not teleport a resting bot into its pack

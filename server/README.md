@@ -12385,6 +12385,36 @@ A fight is a damage line taken ("You lose N ... due to an attack by") or 3 healt
 While the bot rests after a flee or a death (up to `TC.BACK_WAIT_MAX`) and nothing hits it, the rotation casts no attack spell.
 The flee line names the mana percent. Tests: `testers_test.py` (the temple loop of ltww4 replayed, a Juggernaut at 0 % mana).
 
+### The shield's potions and its lapse (O1010)
+
+The live campaign world walk 49163868206 (ltww6, 5 h, 4 bots of level 600) still fled 418 times, 353 "at 100 % health (mana, 10-14 % mana)":
+Illusionist 219, Deadeye 72, Mystic 62; 34 targets were skipped after three flees. The log shows why:
+
+- The shield bots held stock mana potions only: 100 of 7620 from the login, 75-125 + 3 % of the pool, about 850 mana of an Illusionist's 25,000.
+  They drank about one a second while the shield took about 800 damage a second on the campaign's roads, with the health at 100 %.
+- They ran out: the Illusionist at 21:28:25 (222 potions in 9 minutes), the Mystic at 22:21:56, the Deadeye at 23:35:46.
+- The restock after a flee (`!tester bag`) counted 166 of 236 as "topped" and put nothing in: the backpack was full of loot
+  (319 "not enough room" for the Illusionist from 21:29 on). Mana potions came back only with a death and a new login.
+- With no potion and about 0.3 % a second of regeneration the cycle was: 40 s in the temple to about 25 %, walk on, hit down to 13 %, flee.
+  Every 36-50 s for hours: the flee and the rest did not help.
+- They did fight back where they could: the helper aims at the nearest monster within 5 tiles; the 4,676 "no target" are casts with nothing that near.
+- Level 600 is not too low: the campaign runs from level 1 to 400 (act VI 395-400, `campaign_world.json`). The bots are above every region.
+
+Now:
+
+- The helper gives a tester the Everfull flasks of the survival model's tier 4 (575-775 + 12 % of the pool, never empty) at the login and
+  on `!tester bag` once its level may drink them (200). `bag` counts only the stacks really added and says `full` when the backpack refused one.
+  Helper v76.
+- A shield bot with no mana potion lets Ward of the Mind lapse under `TC.SHIELD_DROP` 30 % (no spell cancels it: it is not cast again).
+  The mana then regenerates for its heals and the health takes the hits, its potions and heals hold it. One log line each way.
+- A shield bot flees on its mana (15 % or less, in a fight) only when both pools are low (health 60 % or less) or the shield empties
+  faster than it lasts (`TC.mana_falling_fast`: the mana lost in 6 s at least what is left, the O983 burst of 72 % to 2 % in 13 s).
+  The health rules of `TC.flee_due` are unchanged.
+- Every flee line names the hits of the last 10 s: "flee at 55 % health (mana, 14 % mana; 5 hit(s) in 10 s, 510 a second, by Thokkar 5)".
+
+Tests: `testers_test.py` replays the ltww6 road (no potion, hit every 1.5 s, 25 % to 14 % at full health: no flee, the shield lapses once,
+the flee when the health reaches 55 %), `tests/tester_helper_test.lua` the flasks by level and a full backpack.
+
 ### Tester report fixes (O823)
 
 From the tester report of the 150-bot walking run of 2026-11-30. Game fixes: the Bestiary and the achievements keep their

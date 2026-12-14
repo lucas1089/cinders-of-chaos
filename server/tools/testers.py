@@ -2552,6 +2552,7 @@ class TesterBot(LT.Bot):
         self.ready.pop('shield', None)   # O983: a new login has no mana shield up: it is cast again at once
         self.hunt_since, self.flee_check = time.monotonic(), None  # the login spot is the hunt spot
         self.health_hist = []
+        self.mana_hist, self.hits, self.shield_lapsed = [], [], False   # O1010: a new login, a new fight record
         self.clock = clock
         if getattr(self, 'idle_watch', None) is not None:
             self.idle_watch.reset(time.monotonic())   # O803: the login is no stand
@@ -2779,6 +2780,7 @@ class TesterBot(LT.Bot):
             stats = TC.parse_stats(plain)
             if stats is not None:
                 self.mana, self.mana_max = stats
+                self.mana_hist = TC.mana_push(getattr(self, 'mana_hist', None), time.monotonic(), self.mana, self.mana_max)   # O1010
         if self.shop_npc and SPEAK_RE.search(plain) and self.shop_npc.encode('latin-1', 'replace') in plain:
             self.npc_spoke = True
         if self.shop_npc and b'carry nothing I buy' in plain:
@@ -2836,6 +2838,9 @@ class TesterBot(LT.Bot):
     shield = None   # O983: the mana shield spell of the class (TC.shield_spell), None for a class without one
     shield_sent = None   # O983: the monotonic time of the last shield cast not yet confirmed by its words
     hit_at = None   # O1009: the monotonic time of the last damage line the bot took ("You lose N ... due to an attack by"): the fight signal
+    hits = None   # O1010: the damage lines of the last half minute (TC.hit_push): the flee line names who hit and how hard
+    mana_hist = None   # O1010: (time, mana percent) of the last stats packets (TC.mana_push): the shield's fall the flee rule measures
+    shield_lapsed = False   # O1010: the shield is let lapse (no mana potion, under TC.SHIELD_DROP): logged once until it is kept again
     last_fail = None
 
     def shield_note(self, kind):
@@ -2910,6 +2915,7 @@ class TesterBot(LT.Bot):
         self.recent_n += 1
         if TC.HIT_RE.search(text):
             self.hit_at = time.monotonic()   # O1009: a hit taken, the fight the mana rules ask for
+            self.hits = TC.hit_push(getattr(self, 'hits', None), self.hit_at, text)   # O1010: who and how hard, for the flee line
         del self.recent[:-60]
         kind, detail = TC.classify(text)
         if self.grun is not None and kind != 'helper':
@@ -3389,15 +3395,16 @@ class TesterBot(LT.Bot):
             self.mark_act('mana potion')
             self.tally_count('potion:mana')
             self.results.log(self, 'do', 'mana potion at %d %% mana' % (100 * self.mana // max(1, self.mana_max)))
+        mana_fast = TC.mana_falling_fast(getattr(self, 'mana_hist', None), now)   # O1010: the shield emptied faster than it lasts
         if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule, and a
             # shield bot leaves on its mana as in free play (O983: three check deaths of live run 8 with the shield drained)
             # O1009: on mana only in a fight (the live world walk fled every 30 s from the temple at full health on its mana)
             why = TC.stay_flee_due(self.health, self.ready.get('heal', 0) <= now, self.ready.get('potion', 0) <= now,
                                    False, None, None) or TC.mana_flee_due(role, self.health, self.mana, self.mana_max, fight,
-                                                                          TC.health_falling(self.health_hist, now))
+                                                                          TC.health_falling(self.health_hist, now), mana_fast)
         else:
             why = TC.flee_due(self.health, self.health_hist, now) or TC.mana_flee_due(
-                role, self.health, self.mana, self.mana_max, fight, TC.health_falling(self.health_hist, now))
+                role, self.health, self.mana, self.mana_max, fight, TC.health_falling(self.health_hist, now), mana_fast)
         if why and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
             # O983: a check holds the bot, so its back_at of an earlier flee is never cleared (the check walks it back): it no longer
             # blocks the next flee; ready['flee'] still spaces them 30 s apart
@@ -3419,7 +3426,8 @@ class TesterBot(LT.Bot):
             if why == 'mana' and self.shield_on():
                 self.shield_note('flee')
             mp = '' if why != 'mana' or self.mana is None or not self.mana_max else ', %d %% mana' % (100 * self.mana // max(1, self.mana_max))
-            self.results.log(self, 'do', 'flee at %d %% health (%s%s)%s' % (self.health, why, mp, '' if cmd == 'town' else ': ' + cmd))
+            hs = TC.hit_summary(getattr(self, 'hits', None), now)   # O1010: who hit it and how hard (live ltww6 had no word of it)
+            self.results.log(self, 'do', 'flee at %d %% health (%s%s; %s)%s' % (self.health, why, mp, hs, '' if cmd == 'town' else ': ' + cmd))
             return
         if self.shield_sent is not None and now - self.shield_sent > TC.SHIELD_HEARD:
             # O983: the server did not say the words: the cast was refused (mana, cooldown, a protection zone) or lost; the next is due in SHIELD_EVERY
@@ -3427,7 +3435,13 @@ class TesterBot(LT.Bot):
             self.shield_note('unheard')
             self.results.log(self, 'do', 'mana shield: cast not confirmed by the server (%s)' % (self.last_fail or 'no refusal heard'))
             self.last_fail = None
-        if self.shield_on() and not quiet and TC.shield_due(self.shield, self.ready, now, self.mana):
+        keep = TC.shield_keep(self.mana, self.mana_max, bool(pot))   # O1010: no mana potion and under SHIELD_DROP: the shield lapses
+        if self.shield_on() and keep == bool(getattr(self, 'shield_lapsed', False)):
+            self.shield_lapsed = not keep
+            self.results.log(self, 'do', ('mana shield: kept up again at %d %% mana' if keep else 'mana shield: let lapse at %d %% mana, no mana '
+                                          'potion (the mana regenerates for the heals, the health takes the hits)')
+                             % (100 * (self.mana or 0) // max(1, self.mana_max or 1)))
+        if self.shield_on() and keep and not quiet and TC.shield_due(self.shield, self.ready, now, self.mana):
             # O983: Ward of the Mind up in every fight, as the survival model counts it (the mana takes the hits first)
             sp = self.shield
             self.say(sp['words'])

@@ -520,7 +520,7 @@ MANA_ROLE = {
 # on its mana only with the health falling or at or under this; potion_fight / potion_calm: percent mana under which it drinks a
 # mana potion in a fight / out of one (0: never out of a fight, the regeneration does it)
 MANA_RULES = {
-    'shield': {'flee': FLEE_MANA, 'flee_health': 100, 'potion_fight': SHIELD_MANA_POTION_AT, 'potion_calm': 50},
+    'shield': {'flee': FLEE_MANA, 'flee_health': 60, 'potion_fight': SHIELD_MANA_POTION_AT, 'potion_calm': 50},   # O1010: 60, was 100
     'caster': {'flee': 10, 'flee_health': 60, 'potion_fight': 40, 'potion_calm': 30},
     'hybrid': {'flee': None, 'flee_health': 0, 'potion_fight': 30, 'potion_calm': 15},
     'melee':  {'flee': None, 'flee_health': 0, 'potion_fight': 20, 'potion_calm': 0},
@@ -549,18 +549,95 @@ def in_fight(now, hit_at, history, window=FIGHT_WINDOW):
     return (hit_at is not None and now - hit_at <= window) or health_falling(history, now, window)
 
 
-def mana_flee_due(role, health, mana, mana_max, fight, falling):
+def mana_flee_due(role, health, mana, mana_max, fight, falling, mana_fast=False):
     """O1009: 'mana' when the bot should leave on its mana: the role flees on mana at all, the mana is at or under its mark, it is in
-    a fight, and (a caster) the health is falling or at or under flee_health; a shield bot's mana is its health in a fight. Never at
-    full health on mana outside a fight, never for the melee or hybrid roles"""
+    a fight, and (a caster) the health is falling or at or under flee_health. Never on mana outside a fight, never for the melee or
+    hybrid roles. O1010: a shield bot only when both pools are low (the health at or under its flee_health, 60) or the shield is
+    emptied faster than it lasts (`mana_fast`, TC.mana_falling_fast: the O983 burst, 72 % to 2 % in 13 s); at full health with the
+    mana sinking slowly it stays: the shield runs dry, the health takes the hits and its potions and heals hold it"""
     rule = MANA_RULES.get(role) or MANA_RULES['caster']
     if rule['flee'] is None or mana is None or not mana_max or not fight:
         return None
     if mana * 100 > rule['flee'] * mana_max:
         return None
-    if role == 'shield' or falling or (health is not None and health <= rule['flee_health']):
+    low = health is not None and health <= rule['flee_health']
+    if role == 'shield':
+        return 'mana' if (mana_fast or low) else None
+    if falling or low:
         return 'mana'
     return None
+
+
+# ------------------------------------------------------------------------------------------------ the shield's economy (O1010)
+# Live campaign world walk 49163868206 (2026-12-13, ltww6, 5 h, 4 bots of level 600): 418 flees, 353 of them "at 100 % health (mana,
+# 10-14 % mana)" (Illusionist 219, Deadeye 72, Mystic 62). The shield bots held stock mana potions only (100 of 7620 at the login,
+# 75-125 + 3 % of the pool, about 850 mana of an Illusionist's 25,000), drank them about once a second against about 800 damage a
+# second that the shield took on the campaign's roads and ran out: the Illusionist at 21:28:25 (222 potions in 9 min), the Mystic at
+# 22:21:56, the Deadeye at 23:35:46. The restock after a flee (`!tester bag`) said "topped" 166 times but put nothing in: the backpack
+# was full of loot (319 "not enough room" for the Illusionist from 21:29). With no potion and about 0.3 % a second of regeneration
+# the cycle was rest 40 s to about 25 %, walk on, hit down to 13 %, flee: every 36-50 s for hours. The survival model plans the
+# Everfull potion of tier 4 (575-775 + 12 % of the pool, never empties), which the helper now gives a tester of its level at the
+# login; and a shield bot with no mana potion lets the shield lapse under SHIELD_DROP so the mana regenerates for its heals and the
+# health takes the hits (no spell cancels Ward of the Mind: it is not cast again)
+SHIELD_DROP = 30       # percent mana under which a shield bot with no mana potion stops casting its shield
+MANA_FAST_WINDOW = FIGHT_WINDOW   # seconds over which the mana fall is measured
+HIT_WINDOW = 10.0      # seconds of damage lines a flee line sums up
+
+
+def mana_push(history, now, mana, mana_max, keep=FIGHT_WINDOW * 3):
+    """O1010: one more (time, mana percent) in the bot's mana history; the old ones go; an unknown mana adds nothing"""
+    history = history if history is not None else []
+    if mana is not None and mana_max:
+        history.append((now, 100.0 * mana / mana_max))
+    while history and now - history[0][0] > keep:
+        history.pop(0)
+    return history
+
+
+def mana_falling_fast(history, now, window=MANA_FAST_WINDOW):
+    """O1010: True when the mana lost within `window` seconds is at least what is left (another such window empties the shield), as
+    TC.flee_due's 'falling' rule for the health"""
+    recent = [p for t, p in (history or []) if now - t <= window]
+    if not recent:
+        return False
+    lost = max(recent) - recent[-1]
+    return lost > 0 and lost >= recent[-1]
+
+
+def shield_keep(mana, mana_max, has_potion):
+    """O1010: True when a shield bot casts its shield again: it holds a mana potion, or its mana is over SHIELD_DROP percent (unknown:
+    as before). False: the shield lapses, the mana regenerates for the heals and the health takes the hits"""
+    if has_potion or mana is None or not mana_max:
+        return True
+    return mana * 100 > SHIELD_DROP * mana_max
+
+
+def hit_push(hits, now, text, keep=HIT_WINDOW * 3):
+    """O1010: a damage line ("You lose 312 mana due to an attack by a Dragon.") as (time, amount, attacker) in `hits`; other texts add
+    nothing; the old ones go"""
+    hits = hits if hits is not None else []
+    m = HIT_RE.search(str(text))
+    if m:
+        who = m.group(2).strip()
+        who = re.sub(r'^(an?|the)\s+', '', who, flags=re.I)
+        hits.append((now, int(m.group(1)), who[:40]))
+    while hits and now - hits[0][0] > keep:
+        hits.pop(0)
+    return hits
+
+
+def hit_summary(hits, now, window=HIT_WINDOW):
+    """O1010: the hits of the last `window` seconds as the flee line names them: '9 hit(s) in 10 s, 812 a second, by Dragon 5, Orc 4'
+    (the attackers by number of hits, at most 4), or 'no hit in 10 s'"""
+    recent = [(n, who) for t, n, who in (hits or []) if now - t <= window]
+    if not recent:
+        return 'no hit in %d s' % int(window)
+    by = {}
+    for _, who in recent:
+        by[who] = by.get(who, 0) + 1
+    top = sorted(by.items(), key=lambda kv: (-kv[1], kv[0]))[:4]
+    return '%d hit(s) in %d s, %d a second, by %s' % (len(recent), int(window), sum(n for n, _ in recent) // max(1, int(window)),
+                                                     ', '.join('%s %d' % kv for kv in top))
 
 
 def mana_potion_at(role, fight):
