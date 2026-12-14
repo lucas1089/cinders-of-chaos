@@ -30937,7 +30937,8 @@ health; Wild Bond on wolves already out calls them back and heals them. In 10 s 
   enough room.": it looked at ring 1 only (`ChaosSpell.freeAround`). `ChaosSpell.freeNear(center, ref, reach)` in
   `data/spells/chaos/_common.lua` takes the nearest ring with a free tile, up to `reach` rings out, and past ring 1 only
   tiles in sight of the caster (`Position:isSightClear`). Wild Bond calls and brings back its wolves with
-  `CALL_REACH = 3`. Live: 8 rats on ring 1, the cast made the wolf on ring 2. Test: `tests/spell_no_room_test.lua`.
+  `CALL_REACH = 3`. Moonfang Pack and Necromancer minions also search three rings. Hall of Mirrors searches two.
+  Live test of Wild Bond: 8 rats on ring 1, the cast made the wolf on ring 2. Test: `tests/spell_no_room_test.lua`.
 
 O332 (below, "Wolves as the main damage") changed the numbers of this section: the own bite is `0.75 x level + 1.35 x skill`, every wolf hit
 takes the wolf factor (Pack Alpha, the Trials' minion damage), the share limits are per build (plain, tree, full) and the model
@@ -36106,6 +36107,8 @@ the gold carried and then the bank.
   pays for.
 - Only in a protection zone, outside every instance. What was bought back is noted on the hunt session: a second click
   buys nothing until more is used; a session reset starts over. Items go to the backpack, else the inbox.
+  If both destinations refuse an item, its price including the fee goes back to the bank. Only delivered units count
+  toward the session total. Missing supplies can be quoted again, including individual charges of a multi-charge rune.
 - Shares the hunt opcode 241 with `hunt.lua` (actions `restockQuote` / `restock`). No storages.
 - Tests: `tests/restock_test.lua`. Not run on a live server.
 
