@@ -3458,7 +3458,9 @@ class TesterBot(LT.Bot):
             self.results.log(self, 'do', ('mana shield: kept up again at %d %% mana' if keep else 'mana shield: let lapse at %d %% mana, no mana '
                                           'potion (the mana regenerates for the heals, the health takes the hits)')
                              % (100 * (self.mana or 0) // max(1, self.mana_max or 1)))
-        if self.shield_on() and keep and not quiet and TC.shield_due(self.shield, self.ready, now, available):
+        # Keep healing and potions available while isolating the spell probe.
+        hold_shield = TC.drag_hold(getattr(self, 'probing_spells', False), self.health)
+        if self.shield_on() and keep and not quiet and not hold_shield and TC.shield_due(self.shield, self.ready, now, available):
             # O983: Ward of the Mind up in every fight, as the survival model counts it (the mana takes the hits first)
             sp = self.shield
             self.say(sp['words'])

@@ -2891,6 +2891,19 @@ _medic.keep_alive(503)
 eq(_sent, ['exori small'], 'do not issue an unaffordable heal')
 
 
+_medic.shield = shield
+_medic.health, _medic.mana = 100, 79
+_medic.keep_alive(525)
+eq(_sent, ['exori small'], 'a shield must not spend the last healing reserve')
+_medic.mana = 80
+_medic.probing_spells = True
+_medic.keep_alive(526)
+eq(_sent, ['exori small'], 'defer automatic shield casts during healthy spell probes')
+_medic.probing_spells = False
+_medic.keep_alive(527)
+eq(_sent[-1], 'tor ael', 'refresh the shield after the probe with enough mana')
+
+
 class Skirmish(T.ExploreIO):
     def __init__(self, seconds, foot):
         self.bot = self.args = self
