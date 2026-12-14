@@ -44580,7 +44580,10 @@ covers the minimum level of the tale. It adds a `pos` and a `campaignZone` after
 and rumour marks. The tracker and the journal use the zone name in both languages. Rebuild and install
 the world to receive the new marks. Existing worlds without those entries keep the original directions.
 The level 430 and 560 encounters still need higher-level hunts beyond the level 400 campaign.
-These marks refer to the original copy of each hunt. They do not change kill lists or story rewards.
+These marks refer to the original copy of each hunt. The installer also supplies `tale.hunts` from the
+campaign zone lists. For a multi-kill step with no original target in any campaign hunt, Maelis offers
+one extra species from the tale's level band. The original targets, counts, named bosses, elites and
+rewards stay valid. The base map has no substitutions.
 
 ### Install hook
 

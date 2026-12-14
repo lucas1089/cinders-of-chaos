@@ -19,6 +19,9 @@ local lore = M.lore()
 do
 	local previous = ChaosPlace
 	ChaosPlace = {place = function(key, step)
+		if key == "tale.hunts" then
+			return {zones = {{name = "Estrada das Cinzas", low = 5, high = 10, monsters = {"Boar"}}}}
+		end
 		if key == "tale.cinderhold_1.elite" or key == "tale.cellar_teeth.visit" then
 			step.campaignZone = "Estrada das Cinzas"
 			step.pos = {x = 40120, y = 40660, z = 7}
@@ -29,6 +32,15 @@ do
 	ChaosPlace = previous
 	local checked = 0
 	for _, tale in ipairs(current.tales) do
+		if tale.key == "cellar_teeth" then
+			local s = tale.steps[2]
+			eq(s.count, 25)
+			for _, name in ipairs({"Boar", "Rat", "Cave Rat"}) do
+				local _, _, event = M.addKill(tale, 2, 24, name, name)
+				eq(event, "step")
+			end
+			assert(s.text.en:find("Boar", 1, true) and s.text.pt:find("Boar", 1, true))
+		end
 		for _, step in ipairs(tale.steps) do
 			if step.campaignZone then
 				checked = checked + 1
