@@ -360,8 +360,10 @@ async def story_credit(io, ex, state, t):
     """Observe quest credit without advancing storage. Hunt nearby spawns until the server confirms the step."""
     index, step = t['act_index'], t['step']
     patrol = set(t.get('patrol', ()))
-    until = io.now() + (600 if patrol or t['kind'] == 'boss' else 12)
-    while io.alive() and io.now() < until:
+    started = io.now()
+    until = started + (600 if patrol or t['kind'] == 'boss' else 12)
+    blocked = None
+    while io.alive() and (blocked or io.now() < until):
         info = await io.helper('campaign state', 'campaign', ANSWER)
         if not isinstance(info, dict) or not info.get('active') or not info.get('quests') or info.get('err'):
             return 'quest state unavailable'
@@ -377,6 +379,8 @@ async def story_credit(io, ex, state, t):
             return 'unexpected act state'
         if info.get('step', 0) > step:
             return 'foot' if t['kind'] != 'boss' else 'boss credit missing'
+        if blocked:
+            return blocked
         if patrol and info.get('step') == step:
             here = pos(info.get('pos'))
             if not here:
@@ -384,6 +388,11 @@ async def story_credit(io, ex, state, t):
             p = min(patrol, key=lambda q: (cheb(here, q), q))
             patrol.remove(p)
             how = await continuous_leg(io, ex, state, dict(t, kind='spot', x=p[0], y=p[1], z=p[2]), 3)
+            # Combat during a blocked leg may have earned the last kill.
+            # Read the server once more before reporting a movement failure.
+            if how in PACK_HOW and not state['teleports'] and not fled_since(io, started):
+                blocked = 'patrol ' + how
+                continue
             if how != 'foot':
                 return 'patrol ' + how
             await io.sleep(6)

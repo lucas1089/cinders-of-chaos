@@ -1568,6 +1568,25 @@ objective = dict(short['targets'][0], act_index=0, step=1, kind='npc')
 eq(asyncio.run(W.story_credit(quest, quest, W.new_state([], {}), objective)), 'foot', 'server confirms the introduction')
 objective.update(step=2, kind='zone', patrol=[(1004, 1000, 7)])
 eq(asyncio.run(W.story_credit(quest, quest, W.new_state([], {}), objective)), 'quest credit not observed', 'patrolling is not a completed hunt')
+# A kill can complete a hunt while the bot is still trying to reach a spawn.
+original_leg = W.continuous_leg
+
+
+async def blocked_patrol(io, ex, state, t, near):
+    io.step = io.after_kill
+    return 'stuck'
+
+
+try:
+    W.continuous_leg = blocked_patrol
+    for after, result in ((2, 'patrol stuck'), (3, 'foot')):
+        quest.step, quest.after_kill = 2, after
+        state = W.new_state([], {})
+        eq(asyncio.run(W.story_credit(quest, quest, state, objective)), result, 'verify credit after blocked patrol')
+        eq(state['credit'][objective['key']]['step'], after, 'record final confirmed step')
+finally:
+    W.continuous_leg = original_leg
+
 quest.step = 3
 eq(asyncio.run(W.story_credit(quest, quest, W.new_state([], {}), objective)), 'foot', 'confirmed hunt')
 objective.update(kind='boss', step=5, final=True, patrol=[])
