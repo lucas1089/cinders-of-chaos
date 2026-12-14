@@ -69,7 +69,7 @@ local function placeWindow(w)
   if not alive(w) or not alive(root) then return end
   local g, talkAt = L.besideTalk(root:getWidth(), root:getHeight(), 0, talkRect(root))
   if root:getWidth() >= 1080 and root:getHeight() >= 600 and not (g_app and g_app.isMobile and g_app.isMobile()) then
-    g.w = math.min(636, root:getWidth() - 432)
+    g.w = L.WIDTH -- the 440 px list and 236 px detail column need the full design width
     g.h = math.min(666, root:getHeight() - 120)
     g.x, g.y = root:getWidth() - g.w, 0
     talkAt = nil

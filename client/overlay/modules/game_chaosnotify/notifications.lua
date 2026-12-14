@@ -828,6 +828,11 @@ function findFreeNotificationSlot()
 end
 
 -- Função para exibir notificação
+-- Keep routine notices out of the way of windows. Time-sensitive prompts
+-- and area warnings must still be visible while the player is in a menu.
+local immediate = {GM_BROADCAST=true, TIME_LEFT=true, YOUR_TURN=true,
+    INVASION=true, PARTY_INVITE=true, CATACOMB_FREE=true}
+
 function showNotification(data, slot)
     if not data or slot ~= 1 or not findFreeNotificationSlot() then
         return 
@@ -878,7 +883,32 @@ function showNotification(data, slot)
         if activeNotifications[slot] ~= entry then return end
         
         local currentTime = g_clock.millis()
-        local totalPausedTime = activeNotifications[slot].getTotalPausedTime()
+        if not immediate[data.notificationType] and ChaosRightPanel and ChaosRightPanel.isCovered() then
+            if not entry.hiddenAt then
+                entry.hiddenAt = currentTime
+                entry.widget:hide()
+            end
+            -- A time-limited invitation cannot wait for a menu to close.
+            for i, pending in ipairs(notificationQueue) do
+                if immediate[pending.notificationType] then
+                    table.remove(notificationQueue, i)
+                    data.remaining = math.max(1000, duration - math.max(0, entry.hiddenAt - entry.startTime - entry.getTotalPausedTime()))
+                    table.insert(notificationQueue, 1, data)
+                    activeNotifications[slot] = nil
+                    entry.widget:destroy()
+                    showNotification(pending, slot)
+                    return
+                end
+            end
+            scheduleEvent(updateTimer, 100)
+            return
+        elseif entry.hiddenAt then
+            entry.startTime = entry.startTime + currentTime - math.max(entry.hiddenAt, entry.startTime)
+            entry.hiddenAt = nil
+            entry.widget:show()
+            repositionNotifications()
+        end
+        local totalPausedTime = entry.getTotalPausedTime()
         local elapsed = currentTime - activeNotifications[slot].startTime - totalPausedTime
         local timeLeft = duration - elapsed
         
@@ -908,7 +938,7 @@ function showDanger(message, caution)
     if entry and not entry.data.areaWarning then
         local paused = entry.getTotalPausedTime and entry.getTotalPausedTime() or 0
         if entry.duration then
-            entry.data.remaining = math.max(1000, entry.duration - (g_clock.millis() - entry.startTime - paused))
+            entry.data.remaining = math.max(1000, entry.duration - (math.max(0, (entry.hiddenAt or g_clock.millis()) - entry.startTime) - paused))
         end
         table.insert(notificationQueue, 1, entry.data)
     end

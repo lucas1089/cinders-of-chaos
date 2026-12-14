@@ -550,6 +550,6 @@ end
 -- Left rail for desktop conversations. Leave the action bar and the centre free.
 function L.desktopRect(root)
   if root.width < 1080 or root.height < 600 then return nil end
-  return {x = root.x, y = root.y, width = 408, height = math.min(666, root.height - 120)}
+  return {x = root.x, y = root.y, width = math.min(408, root.width - 720 - 8), height = math.min(666, root.height - 120)}
 end
 return L

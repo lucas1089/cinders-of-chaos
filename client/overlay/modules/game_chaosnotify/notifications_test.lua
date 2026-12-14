@@ -19,6 +19,8 @@ local W = {}
 local function widget(style)
   return setmetatable({style = style}, {__index = function(_, key) return W[key] or noop end})
 end
+function W:hide() self.visible = false end
+function W:show() self.visible = true end
 function W:getId() return self.style end
 function W:getWidth() return 100 end
 function W:getTextSize() return {width = 120, height = 20} end
@@ -63,7 +65,27 @@ closeNotification()
 assert(titles[5] == 'INVASION')
 advance(9100)
 assert(not shown)
+local covered = true
+ChaosRightPanel = {isCovered = function() return covered end}
+addNotification('WORLD_EVENT', 'hidden')
+local pendingToast = shown
+assert(shown.visible == false)
+advance(20000)
+covered = false
+advance(100)
+assert(shown == pendingToast and shown.visible == true)
+advance(12000)
+assert(not shown)
+covered = true
+addNotification('WORLD_EVENT','paused')
+addNotification('GM_BROADCAST','urgent')
+advance(100)
+assert(shown.visible ~= false)
+closeNotification()
+assert(shown.visible == false)
+closeNotification()
 addNotification('INVASION', 'd')
+assert(shown.visible ~= false)
 onGameEnd()
 addNotification('GM_BROADCAST', 'e')
 local fresh = shown
