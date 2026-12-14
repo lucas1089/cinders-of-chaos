@@ -492,6 +492,11 @@ function init()
     return
   end
   window = ui
+  if not g_app.isMobile() and rootWidget:getWidth() >= 1080 then
+    window:breakAnchors()
+    window:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+    window:addAnchor(AnchorVerticalCenter, 'parent', AnchorVerticalCenter)
+  end
   window:hide()
   local row = window:recursiveGetChildById('pageSub')
   if row then row:setText('') end

@@ -238,26 +238,53 @@ local function tourEntry(view, item, done, viaMenu)
   end)
 end
 
-local function tourView(view, done)
-  if cfg.only and cfg.only.panels_preview then
-    closeStrayWindows()
-    local panels = modules.game_cinderspanels
-    if ChaosLocale then ChaosLocale.set("pt-BR", true) end
-    modules.game_bagpanel.selectPage("main")
-    return later(1300, function()
-      panels.toggle("C")
-      holdStill(view, "cinders_character", "C", function()
-        panels.toggle("I")
-        holdStill(view, "cinders_compare", "C + I", function()
-          panels.toggle("C")
-          holdStill(view, "cinders_inventory", "I", function()
-            panels.closeAll()
-            done()
-          end)
-        end)
-      end)
-    end)
+-- Explicit opt-in for the desktop panel review. Go through keyboard dispatch
+-- and keep a diagnostic in the log if the game did not receive the key.
+local function panelTour(view, done)
+  closeStrayWindows()
+  local panels = modules.game_cinderspanels
+  local console = modules.game_console
+  local wasChat = console.isChatEnabled()
+  if ChaosLocale then ChaosLocale.set('pt-BR', true) end
+  if wasChat then console.toggleChat() end
+  modules.game_bagpanel.selectPage('main')
+  local function key(k, code)
+    local combo = panels.shortcut(k)
+    if combo then
+      local mod = combo == k and KeyboardNoModifier or KeyboardShiftModifier
+      signalcall(rootWidget.onKeyDown, rootWidget, code, mod, k)
+    end
+    if not panels.isOpen(k) then
+      log('panel shortcut failed: ' .. tostring(combo))
+      panels.toggle(k)
+    end
+    return combo or 'menu'
   end
+  local plan = {
+    {'cinders_character', function() return key('C', KeyC) end},
+    {'cinders_compare', function() return key('I', KeyI) end},
+    {'cinders_inventory', function() panels.toggle('C') end},
+    {'cinders_journal', function() panels.closeAll() topBar().run('Main Quest') end},
+    {'cinders_options', function() modules.game_goals.hide() topBar().run('Options') end},
+    {'cinders_atlas', function() modules.client_chaos_options.closeSettings() topBar().run('Rift Atlas') end},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then
+      modules.game_riftatlas.hide()
+      if wasChat then console.toggleChat() end
+      return done()
+    end
+    local how = shot[2]()
+    holdStill(view, shot[1], how or 'desktop', step)
+  end
+  later(1300, step)
+end
+
+local function tourView(view, done)
+  if cfg.only and cfg.only.panels_preview then return panelTour(view, done) end
   closeStrayWindows()
   local i = 0
   local plan, skipped = L.plan(treeHubs(), cfg.only)

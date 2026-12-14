@@ -1,5 +1,5 @@
 -- Desktop side panels. Both are non-modal and keep the playfield interactive.
-local active, keys = {}, {}
+local active = {}
 local timer
 local width, inside = 384, 360
 local top, bag
@@ -37,7 +37,10 @@ local function icon(p, path, x, y, size)
 end
 
 local function dismiss(k)
-  if active[k] then active[k].window:destroy() active[k] = nil end
+  if not active[k] then return end
+  active[k].window:destroy()
+  active[k] = nil
+  if k == 'I' and ChaosRightPanel then ChaosRightPanel.setCover('game_cinderspanels', false) end
   if not next(active) and timer then removeEvent(timer) timer = nil end
 end
 
@@ -122,7 +125,7 @@ local function sheet(p, h)
     rows[i] = {name = label(p, '', 17, y, 186, nil, muted),
       value = label(p, '', 204, y, 138, AlignRightCenter, '#f0e4d0', 'ChaosKitHeading')}
   end
-  pair(p, h - 36, {tr('Passive Tree') .. '   [P]', 'Passive Tree'}, {tr('Character Info'), 'Character Info'})
+  pair(p, h - 36, {tr('Passive Tree') .. (shortcut('P') and '   [' .. shortcut('P') .. ']' or ''), 'Passive Tree'}, {tr('Character Info'), 'Character Info'})
   return refresh
 end
 
@@ -183,17 +186,50 @@ local function desktop()
   return g_game.isOnline() and not g_app.isMobile() and rootWidget:getWidth() >= 1080 and rootWidget:getHeight() >= 600
 end
 
+-- Never consume a movement, action-bar or classic hotkey. C walks south-east
+-- in the original profile, and some profiles bind M to the map.
+local function taken(combo)
+  local bar = modules.game_actionbar
+  return KeyBinds:hotkeyIsUsed(combo) or (bar and bar.isHotkeyUsed and
+    (bar.isHotkeyUsed(combo) or bar.isHotkeyUsed(combo, true)))
+end
+
+function shortcut(key)
+  if not taken(key) then return key end
+  local fallback = 'Shift+' .. key
+  if not taken(fallback) then return fallback end
+end
+
+local function panelHeight()
+  return math.min(728, rootWidget:getHeight() - 52)
+end
+
 local function tick()
   if not desktop() then return closeAll() end
-  for _, a in pairs(active) do a.refresh(g_game.getLocalPlayer()) end
+  local rebuild = {}
+  for k, a in pairs(active) do
+    if a.window:getHeight() ~= panelHeight() then
+      rebuild[#rebuild + 1] = k
+    else
+      a.refresh(g_game.getLocalPlayer())
+    end
+  end
+  for _, k in ipairs(rebuild) do
+    if active[k].window:getHeight() ~= panelHeight() then
+      dismiss(k)
+      toggle(k)
+    end
+  end
 end
+
+function isOpen(k) return active[k] ~= nil end
 
 function toggle(k)
   if not desktop() then return false end
   if active[k] then dismiss(k) return true end
   if k == 'I' then modules.game_chaosdock.closeDock() end
   local p = g_ui.createWidget('ChaosKitWindow', rootWidget)
-  local height = math.min(728, rootWidget:getHeight() - 52)
+  local height = panelHeight()
   p:setWidth(width)
   p:setHeight(height)
   p:setDraggable(false)
@@ -202,10 +238,12 @@ function toggle(k)
   p:addAnchor(edge, 'parent', edge)
   p:addAnchor(AnchorTop, 'parent', AnchorTop)
   p:setMarginTop(38)
-  p:setText((k == 'C' and tr('Character') or tr('Inventory')) .. '     [ ' .. k .. ' ]')
+  local hint = shortcut(k)
+  p:setText((k == 'C' and tr('Character') or tr('Inventory')) .. (hint and '     [ ' .. hint .. ' ]' or ''))
   g_ui.createWidget('ChaosKitCloseButton', p).onClick = function() dismiss(k) end
   active[k] = {window = p, refresh = (k == 'C' and sheet or inventory)(p, height - 55)}
-  tick()
+  if k == 'I' and ChaosRightPanel then ChaosRightPanel.setCover('game_cinderspanels', true) end
+  active[k].refresh(g_game.getLocalPlayer())
   if not timer then timer = cycleEvent(tick, 300) end
   return true
 end
@@ -218,13 +256,29 @@ function route(text)
 end
 
 local shortcuts = { C = 'Character Info', I = 'Inventory', P = 'Passive Tree', G = 'Rift Atlas',
-  U = 'Quest Log', O = 'Options', M = 'Store', Escape = 'Close' }
+  U = 'Main Quest', O = 'Options', M = 'Store', Escape = 'Close' }
 
-function handle(k)
-  if not desktop() or modules.game_console.isChatEnabled() then return false end
+local windowKeys = { settingsWindow = 'O', goalsWindow = 'U', riftAtlasWindow = 'G', shopWindow = 'M' }
+
+local function onKeyDown(_, code, modifiers)
+  local k = KeyCodeDescs[code]
+  if not shortcuts[k] or not desktop() then return false end
+  if modifiers ~= KeyboardNoModifier and modifiers ~= KeyboardShiftModifier then return false end
   local w = rootWidget:getFocusedChild()
+  if not w then return false end
+  local game = modules.game_interface.getRootPanel()
+  if w ~= game and windowKeys[w:getId()] ~= k then return false end
+  if modules.game_console.isChatEnabled() then return false end
+  if k == 'Escape' then
+    if modifiers ~= KeyboardNoModifier then return false end
+  elseif shortcut(k) ~= (modifiers == KeyboardShiftModifier and 'Shift+' .. k or k) then
+    return false
+  end
   while w do
-    if w:getClassName() == 'UITextEdit' then return false end
+    if w:getClassName() == 'UITextEdit' and w:isEnabled() then return false end
+    if w ~= game and w:getClassName() == 'UIWindow' and windowKeys[w:getId()] ~= k then
+      if k ~= 'P' or w ~= modules.game_passivetree.getTreeWindow() then return false end
+    end
     w = w:getFocusedChild()
   end
   if k == 'Escape' then
@@ -237,15 +291,13 @@ end
 
 function init()
   top, bag = modules.client_chaos_topbar.ChaosTopBar, modules.game_bagpanel
-  for key in pairs(shortcuts) do
-    keys[key] = function() return handle(key) end
-    g_keyboard.bindKeyDown(key, keys[key])
-  end
+  -- Handle Escape before the default StopPlayer action only with a panel open.
+  connect(rootWidget, {onKeyDown = onKeyDown}, true)
   connect(g_game, {onGameEnd = closeAll})
 end
 
 function terminate()
   closeAll()
-  for k, fn in pairs(keys) do g_keyboard.unbindKeyDown(k, fn) end
+  disconnect(rootWidget, {onKeyDown = onKeyDown})
   disconnect(g_game, {onGameEnd = closeAll})
 end

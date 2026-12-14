@@ -5,6 +5,9 @@ Module
   autoload: true
   autoload-priority: 1070
   dependencies:
+    - client_chaos_theme
+    - client_chaos_charselect
+    - game_chaosdock
     - game_bagpanel
     - client_chaos_topbar
   scripts: [ panels ]
