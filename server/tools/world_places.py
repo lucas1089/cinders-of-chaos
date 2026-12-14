@@ -164,6 +164,18 @@ def derive(manifest, campaign=None):
         bp = pos(boss.get('at'))
         if bp:
             out['zone.%s.boss' % z['id']] = bp
+    # Only the campaign install supplies hunt alternatives for the Archivist.
+    hunts = []
+    for z in c.get('zones') or []:
+        if not isinstance(z, dict) or not z.get('name'):
+            continue
+        band = z.get('level')
+        names = z.get('monsters')
+        if (isinstance(band, list) and len(band) == 2 and all(isinstance(n, int) for n in band)
+                and isinstance(names, list) and names and all(isinstance(n, str) and n for n in names)):
+            hunts.append(dict(name=z['name'], low=band[0], high=band[1], monsters=names))
+    if hunts:
+        out['tale.hunts'] = {'zones': hunts}
     for w in c.get('waypoints') or []:
         if isinstance(w, dict) and w.get('zone') and pos(w.get('at')):
             out['waypoint.' + w['zone']] = pos(w['at'])

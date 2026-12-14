@@ -685,6 +685,18 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
         ok(pl and [pl['lever']['x'], pl['lever']['y'], pl['lever']['z']] == list(o['at']) and
            len(pl['strip']) == WC.ROULETTE_ITEMS[o['aid']][1],
            'roulette %d: its lever and a strip of %d tiles in the world places' % (o['aid'], WC.ROULETTE_ITEMS[o['aid']][1]))
+    levels = dict(WC.tale_levels())
+    ok(len(levels) == 19 and levels['tale.cinderhold_1.elite'] == 8, 'the tale marks retain their own levels')
+    for key, level in levels.items():
+        zone = next((a for a in cam['zones'] if a['level'][0] <= level <= a['level'][1]), None)
+        record = cam['places'].get(key)
+        if zone is None:
+            ok(record is None, '%s outside the level range must not spawn in an early zone' % key)
+            continue
+        ok(record and record['campaignZone'] == zone['name'], '%s has its own zone' % key)
+        if record:
+            t = tuple(record['pos'][k] for k in 'xyz')
+            ok(t in wc['walk'] and WG.plain(wc['tiles'], t), '%s has a walkable, empty spot' % key)
     ok('brazier.main' in cam['places'], 'the Great Brazier has a place in the main city')
     find, fmax = GPM.read_config(open(GPM.CONFIG, encoding='utf-8').read())
     marks, missing = GPM.find_rows(otbm.load_otbm(pc['otbm']), find, fmax)
