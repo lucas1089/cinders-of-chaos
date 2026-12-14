@@ -297,7 +297,6 @@ def return_tile(walk, spot, tiles, a):
         if best is None or d < best[0]:
             best = (d, (x, y, z))
     return best[1] if best else None
-    return out
 
 
 # ------------------------------------------------------------------------------------------------ the audit

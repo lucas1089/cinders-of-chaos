@@ -432,7 +432,7 @@ math.random = function(a, b) return a end -- every roll succeeds (token chance)
 local creatures, nextId, players = {}, 1000, {}
 Position = function(x, y, z) return {x = x, y = y, z = z, sendMagicEffect = function() end} end
 local function mkPlayer(name, guid, level, pos)
-	local pl2 = {name = name, guid = guid, level = level, pos = pos, items = {}, msgs = {}, ops = {}, money = 5000000,
+	local pl2 = {name = name, guid = guid, level = level, pos = pos, items = {}, msgs = {}, ops = {}, money = 5000000, bank = 0,
 		auras = {}, mounts = {}, events = {}}
 	nextId = nextId + 1
 	pl2.id = nextId
@@ -452,7 +452,8 @@ local function mkPlayer(name, guid, level, pos)
 	function pl2:addItemEx(item) self.gear = self.gear or {} table.insert(self.gear, item) return RETURNVALUE_NOERROR end
 	function pl2:getInbox() return nil end
 	function pl2:getMoney() return self.money end
-	function pl2:getBankBalance() return 0 end
+	function pl2:getBankBalance() return self.bank or 0 end
+	function pl2:setBankBalance(v) self.bank = v end
 	function pl2:removeTotalMoney(g) if self.money < g then return false end self.money = self.money - g return true end
 	function pl2:removeMoney(g) if self.money < g then return false end self.money = self.money - g return true end
 	function pl2:sendTextMessage(_, text) self.msgs[#self.msgs + 1] = text end
@@ -742,6 +743,119 @@ do
 	eq(#young.msgs, msgs, "quietly")
 	young.level = cfg.minLevel
 	check(F.levelOk(young), "open at the level")
+end
+
+-- craft and deliver rollback on partial item removal, pay failure, or CQ.spend failure
+do
+	local prevCQ = rawget(_G, "ChaosConquest")
+	local cqBal, failSpend, spendCalls = 100, false, 0
+	ChaosConquest = {
+		balance = function() return cqBal end,
+		spend = function(_, amount)
+			spendCalls = spendCalls + 1
+			if failSpend or cqBal < amount then return false end
+			cqBal = cqBal - amount
+			return true
+		end,
+	}
+	local tokId = cfg.tokens.vigil.id
+	local rec = F.idx.offers.vigil_recipe
+	local outId = rec.craft.output[1].id
+	local outCount = rec.craft.output[1].count
+	registry.ChaosFactionsLogin.onLogin(hero)
+	F.players[hero:getGuid()].owned.vigil_recipe = true
+
+	-- happy path
+	hero.items[tokId] = 10
+	local totalGold0 = hero:getMoney() + hero:getBankBalance()
+	local out0 = hero:getItemCount(outId)
+	F.craft(hero, "vigil_recipe", 1)
+	eq(hero:getItemCount(tokId), 10 - rec.craft.tokens, "craft takes faction tokens")
+	eq(hero:getMoney() + hero:getBankBalance(), totalGold0 - rec.craft.gold, "craft takes gold")
+	eq(cqBal, 100 - rec.craft.conquest, "craft spends conquest tokens")
+	eq(hero:getItemCount(outId), out0 + outCount, "craft gives output item")
+
+	-- CQ.spend failure rolls back tokens and gold (refunded to bank)
+	failSpend = true
+	local tok0 = hero:getItemCount(tokId)
+	totalGold0 = hero:getMoney() + hero:getBankBalance()
+	local cq0 = cqBal
+	out0 = hero:getItemCount(outId)
+	F.craft(hero, "vigil_recipe", 1)
+	eq(hero:getItemCount(tokId), tok0, "CQ.spend failure refunds tokens")
+	eq(hero:getMoney() + hero:getBankBalance(), totalGold0, "CQ.spend failure refunds total gold")
+	eq(cqBal, cq0, "CQ.spend failure keeps conquest unchanged")
+	eq(hero:getItemCount(outId), out0, "CQ.spend failure grants no output")
+
+	-- pay failure refunds taken tokens without calling CQ.spend
+	failSpend = false
+	tok0 = hero:getItemCount(tokId)
+	totalGold0 = hero:getMoney() + hero:getBankBalance()
+	cq0 = cqBal
+	out0 = hero:getItemCount(outId)
+	local spends0 = spendCalls
+	local origPay = Chaos.pay
+	Chaos.pay = function() return false end
+	F.craft(hero, "vigil_recipe", 1)
+	Chaos.pay = origPay
+	eq(hero:getItemCount(tokId), tok0, "pay failure refunds tokens")
+	eq(hero:getMoney() + hero:getBankBalance(), totalGold0, "pay failure keeps total gold")
+	eq(spendCalls, spends0, "pay failure never calls CQ.spend")
+	eq(cqBal, cq0, "pay failure keeps conquest unchanged")
+	eq(hero:getItemCount(outId), out0, "pay failure grants no output")
+
+	-- multi-input removeItem failure rolls back prior inputs and leaves gold/conquest untouched
+	local origInputs = rec.craft.inputs
+	rec.craft.inputs = {{id = 9991, count = 2}, {id = 9992, count = 1}}
+	hero.items[9991] = 2
+	hero.items[9992] = 1
+	tok0 = hero:getItemCount(tokId)
+	totalGold0 = hero:getMoney() + hero:getBankBalance()
+	cq0 = cqBal
+	out0 = hero:getItemCount(outId)
+	local origRemove = hero.removeItem
+	hero.removeItem = function(self, id, nn)
+		if id == 9992 then return false end
+		return origRemove(self, id, nn)
+	end
+	F.craft(hero, "vigil_recipe", 1)
+	hero.removeItem = origRemove
+	rec.craft.inputs = origInputs
+	eq(hero:getItemCount(9991), 2, "craft removeItem failure refunds first input")
+	eq(hero:getItemCount(9992), 1, "craft removeItem failure leaves second input")
+	eq(hero:getItemCount(tokId), tok0, "craft removeItem failure keeps tokens")
+	eq(hero:getMoney() + hero:getBankBalance(), totalGold0, "craft removeItem failure keeps gold")
+	eq(cqBal, cq0, "craft removeItem failure keeps conquest")
+	eq(hero:getItemCount(outId), out0, "craft removeItem failure grants no output")
+
+	-- F.deliver partial removeItem failure refunds first taken item
+	local clist = F.contractsOf(hero)
+	local dc = {
+		key = "__test_deliver_rb",
+		kind = "deliver",
+		faction = "vigil",
+		done = false,
+		gold = 5000,
+		items = {{id = 9993, count = 4}, {id = 9994, count = 2}},
+		rep = 10,
+	}
+	clist[#clist + 1] = dc
+	hero.items[9993] = 4
+	hero.items[9994] = 2
+	totalGold0 = hero:getMoney() + hero:getBankBalance()
+	hero.removeItem = function(self, id, nn)
+		if id == 9994 then return false end
+		return origRemove(self, id, nn)
+	end
+	F.deliver(hero, "__test_deliver_rb")
+	hero.removeItem = origRemove
+	clist[#clist] = nil
+	eq(hero:getItemCount(9993), 4, "deliver removeItem failure refunds first item")
+	eq(hero:getItemCount(9994), 2, "deliver removeItem failure leaves second item")
+	eq(hero:getMoney() + hero:getBankBalance(), totalGold0, "deliver removeItem failure keeps gold")
+	eq(dc.done, false, "deliver removeItem failure leaves contract open")
+
+	ChaosConquest = prevCQ
 end
 
 print = print_

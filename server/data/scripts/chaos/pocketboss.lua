@@ -1086,7 +1086,10 @@ local function instanceOf(player)
 	if PB.runOf[player:getId()] then
 		return "a pocket"
 	end
-	local _, label = Chaos.inAnyInstance and Chaos.inAnyInstance(player, "pocketboss")
+	if not Chaos.inAnyInstance then
+		return nil
+	end
+	local _, label = Chaos.inAnyInstance(player, "pocketboss")
 	return label
 end
 

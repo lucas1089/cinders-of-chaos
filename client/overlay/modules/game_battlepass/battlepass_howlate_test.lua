@@ -41,17 +41,57 @@ local function widget()
 end
 
 local sent = {}
-g_ui = { displayUI = function() return widget() end, createWidget = function() return widget() end,
-  importStyle = function() end }
-ProtocolGame = { registerExtendedOpcode = function() end, unregisterExtendedOpcode = function() end }
+local encoded, encN = {}, 0
+local offerRows, extCb = {}, nil
+local inputBoxCalls = {}
+g_ui = {
+  displayUI = function() return widget() end,
+  createWidget = function(style)
+    local w = widget()
+    if style == 'PassOfferRow' then offerRows[#offerRows + 1] = w end
+    return w
+  end,
+  importStyle = function() end,
+}
+ProtocolGame = {
+  registerExtendedOpcode = function(op, cb) if op == 227 then extCb = cb end end,
+  unregisterExtendedOpcode = function() end,
+}
 g_game = { getProtocolGame = function()
   return { sendExtendedOpcode = function(_, op, data) sent[#sent + 1] = { op = op, data = data } end }
 end }
 g_logger = { warning = function() end, error = function() end }
-json = { encode = function(t) return tostring(t.action) end, decode = function() return {} end }
+json = {
+  encode = function(t)
+    encN = encN + 1
+    local k = '__J' .. encN
+    encoded[k] = t
+    return k
+  end,
+  decode = function(s)
+    if type(s) == 'table' then return s end
+    return encoded[s] or {}
+  end,
+}
+UIInputBox = {
+  create = function(title, okCb, cancelCb)
+    local box = { title = title, okCb = okCb, cancelCb = cancelCb, lineEdits = {}, displayed = false }
+    function box:addLineEdit(label, default, maxLen)
+      self.lineEdits[#self.lineEdits + 1] = { label = label, default = default, maxLen = maxLen }
+    end
+    function box:display()
+      self.displayed = true
+    end
+    inputBoxCalls[#inputBoxCalls + 1] = box
+    return box
+  end,
+}
 function connect() end
 function disconnect() end
-function tr(s) return s end
+function tr(s, ...)
+  if select('#', ...) > 0 then return string.format(s, ...) end
+  return s
+end
 function scheduleEvent() return nil end
 function removeEvent() end
 g_clock = { seconds = function() return 0 end }
@@ -76,6 +116,7 @@ end
 local season = load(dir .. 'game_season/season.lua')
 modules.game_season = season
 season.init()
+dofile(dir .. 'game_battlepass/passview.lua')
 local pass = load(dir .. 'game_battlepass/battlepass.lua')
 modules.game_battlepass = pass
 pass.init()
@@ -101,11 +142,45 @@ season.showTab('season')
 eq(attached[#attached], 'season', 'the Season tab: the season card')
 pass.hide()
 eq(season.isSeasonOpen('season'), true, 'hide of the pass leaves the Season tab open')
+
 sent = {}
 season.showTab('pass', true)
 eq(sent[1] and sent[1].op, 227, 'a click on the tab asks the pass server for fresh data')
 pass.toggle()
 eq(season.isSeasonOpen(), false, 'toggle on the open pass closes it')
+
+-- askGift regression: uses UIInputBox instead of nonexistent displayTextInputBox
+offerRows = {}
+eq(type(extCb), 'function', 'battlepass registers extended opcode 227 handler')
+extCb(nil, 227, json.encode({
+  action = 'state',
+  data = {
+    season = { status = 'active', id = 1, name = 'S1', left = 3600 },
+    tier = 1,
+    maxTier = 5,
+    claimed = { '00000', '00000' },
+    offers = { { what = 'premium', name = 'Premium Pass', price = 600, full = 600, owned = false, gift = true } },
+  },
+}))
+eq(#offerRows >= 1, true, 'state renders at least one PassOfferRow')
+local row = offerRows[#offerRows]
+eq(type(row.gift and row.gift.onClick), 'function', 'offer row binds gift.onClick')
+row.gift.onClick()
+local box = inputBoxCalls[#inputBoxCalls]
+eq(box ~= nil, true, 'askGift opens UIInputBox')
+eq(box.title, 'Gift Premium Pass', 'UIInputBox title matches offer name')
+eq(#box.lineEdits, 1, 'askGift adds one line edit')
+eq(box.lineEdits[1].label, 'Character name:', 'line edit label')
+eq(box.lineEdits[1].default, '', 'line edit default')
+eq(box.lineEdits[1].maxLen, 32, 'line edit max length 32')
+eq(box.displayed, true, 'askGift displays the input box')
+sent = {}
+box.okCb('  Ally  ')
+local giftMsg = sent[1] and encoded[sent[1].data]
+eq(sent[1] and sent[1].op, 227, 'giftPrice uses opcode 227')
+eq(giftMsg and giftMsg.action, 'giftPrice', 'gift callback sends giftPrice action')
+eq(giftMsg and giftMsg.data and giftMsg.data.what, 'premium', 'giftPrice carries offer key')
+eq(giftMsg and giftMsg.data and giftMsg.data.gift, 'Ally', 'giftPrice trims character name')
 
 print(string.format('battlepass_howlate: %d checks, %d failed', count, fails))
 if fails > 0 then os.exit(1) end

@@ -82,7 +82,7 @@ end
 
 function chooseFun(i)
   if not current then return end
-  fun = (fun == i) and nil or i
+  if fun == i then fun = nil else fun = i end
   refresh()
 end
 
@@ -150,7 +150,7 @@ local function onOpen(data)
 end
 
 local function onDone(data)
-  if not window or not current then return end
+  if not window or not current or type(data) ~= 'table' or tonumber(data.s) ~= current.stage then return end
   current = nil
   window.sendButton:setEnabled(false)
   window.skipButton:setEnabled(true)

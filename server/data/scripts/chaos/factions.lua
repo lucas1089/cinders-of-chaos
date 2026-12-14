@@ -873,15 +873,21 @@ function F.deliver(player, key)
 	if money(player) < (c.gold or 0) then
 		return msg(player, Chaos.t(player, "You need %s gold (carried or in the bank).", K.thousands(c.gold)))
 	end
-	for _, it in ipairs(c.items or {}) do
-		if not player:removeItem(it.id, it.count) then
-			return msg(player, Chaos.t(player, "The materials could not be taken."))
+	local taken = {}
+	local function refundItems()
+		for _, t in ipairs(taken) do
+			giveStack(player, t.id, t.count)
 		end
 	end
-	if not pay(player, c.gold or 0) then
-		for _, it in ipairs(c.items or {}) do
-			giveStack(player, it.id, it.count)
+	for _, it in ipairs(c.items or {}) do
+		if not player:removeItem(it.id, it.count) then
+			refundItems()
+			return msg(player, Chaos.t(player, "The materials could not be taken."))
 		end
+		taken[#taken + 1] = {id = it.id, count = it.count}
+	end
+	if not pay(player, c.gold or 0) then
+		refundItems()
 		return msg(player, Chaos.t(player, "The gold could not be taken."))
 	end
 	c.progress = c.count
@@ -1018,36 +1024,70 @@ function F.craft(player, key, n)
 	n = Chaos.toInt(n, 1, 20) or 1
 	local cr = o.craft
 	local tok = cfg.tokens[o.faction]
+	local need = {}
 	for _, it in ipairs(cr.inputs or {}) do
-		if player:getItemCount(it.id) < it.count * n then
-			return msg(player, Chaos.t(player, "You need %d %s.", it.count * n, itemName(it.id, it.count * n)))
+		local id, count = it.id, it.count * n
+		need[id] = (need[id] or 0) + count
+		if player:getItemCount(id) < need[id] then
+			return msg(player, Chaos.t(player, "You need %d %s.", need[id], itemName(id, need[id])))
 		end
 	end
-	if (cr.tokens or 0) > 0 and player:getItemCount(tok.id) < cr.tokens * n then
-		return msg(player, Chaos.t(player, "You need %d %s.", cr.tokens * n, tok.plural))
+	if (cr.tokens or 0) > 0 then
+		local count = cr.tokens * n
+		need[tok.id] = (need[tok.id] or 0) + count
+		if player:getItemCount(tok.id) < need[tok.id] then
+			return msg(player, Chaos.t(player, "You need %d %s.", count, tok.plural))
+		end
 	end
-	if money(player) < (cr.gold or 0) * n then
-		return msg(player, Chaos.t(player, "You need %s gold.", K.thousands((cr.gold or 0) * n)))
+	local gold = (cr.gold or 0) * n
+	if money(player) < gold then
+		return msg(player, Chaos.t(player, "You need %s gold.", K.thousands(gold)))
 	end
-	-- O871 phase 4: the Conquest Tokens of the recipe (in place of the Rune Shards), spent last of the checks and first of the
-	-- payments (one conditional UPDATE): nothing else is taken when they are not there
 	local conquest = (cr.conquest or 0) * n
+	local CQ
 	if conquest > 0 then
-		local CQ = rawget(_G, "ChaosConquest")
+		CQ = rawget(_G, "ChaosConquest")
 		if not (CQ and CQ.spend and CQ.balance) then
 			return msg(player, Chaos.t(player, "The quartermaster's forge is cold (crafting is not loaded)."))
 		end
-		if CQ.balance(player) < conquest or not CQ.spend(player, conquest, "faction:" .. o.key) then
+		if CQ.balance(player) < conquest then
 			return msg(player, Chaos.t(player, "You need %d Conquest Tokens.", conquest))
 		end
 	end
+	local taken = {}
+	local function refundItems()
+		for _, t in ipairs(taken) do
+			giveStack(player, t.id, t.count)
+		end
+	end
 	for _, it in ipairs(cr.inputs or {}) do
-		player:removeItem(it.id, it.count * n)
+		local count = it.count * n
+		if not player:removeItem(it.id, count) then
+			refundItems()
+			return msg(player, Chaos.t(player, "The materials could not be taken."))
+		end
+		taken[#taken + 1] = {id = it.id, count = count}
 	end
 	if (cr.tokens or 0) > 0 then
-		player:removeItem(tok.id, cr.tokens * n)
+		local count = cr.tokens * n
+		if not player:removeItem(tok.id, count) then
+			refundItems()
+			return msg(player, Chaos.t(player, "The tokens could not be taken."))
+		end
+		taken[#taken + 1] = {id = tok.id, count = count}
 	end
-	pay(player, (cr.gold or 0) * n)
+	if not pay(player, gold) then
+		refundItems()
+		return msg(player, Chaos.t(player, "The gold could not be taken."))
+	end
+	-- O871 phase 4: spend Conquest Tokens only after local items/gold succeeded, or roll back items/gold on failure
+	if conquest > 0 and not CQ.spend(player, conquest, "faction:" .. o.key) then
+		refundItems()
+		if gold > 0 then
+			player:setBankBalance(math.max(0, player:getBankBalance()) + gold)
+		end
+		return msg(player, Chaos.t(player, "You need %d Conquest Tokens.", conquest))
+	end
 	for _, it in ipairs(cr.output) do
 		giveStack(player, it.id, it.count * n)
 	end

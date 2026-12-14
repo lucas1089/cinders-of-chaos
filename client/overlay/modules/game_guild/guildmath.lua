@@ -73,7 +73,7 @@ function GuildMath.upgradeText(u)
   local tiers = (tonumber(u.max) or 1) > 1 and string.format(' %d/%d', tonumber(u.tier) or 0, u.max) or ''
   local state
   if (tonumber(u.tier) or 0) >= (tonumber(u.max) or 1) then
-    state = u.active and 'owned' or tr('owned, locked')
+    state = u.active and tr('owned') or tr('owned, locked')
   elseif (tonumber(u.tier) or 0) > 0 then
     state = tr('next: %s gold, level %d', GuildMath.money(u.cost), tonumber(u.level) or 0)
   else

@@ -53459,6 +53459,25 @@
 								["Eye of the Hexmaw", "Vhoss the Hexmaw, Varkhul the Ashen Sovereign"],
 								["Crown of the Last Sovereign", "Varkhul the Ashen Sovereign"]
 							]
+						},
+						{
+							"h": "Raid vendor",
+							"cols": ["Offer", "Conquest Tokens", "Per week"],
+							"w": [50, 25, 25],
+							"rows": [
+								["Sepulchre Warden Helm", "120", "1"],
+								["Sepulchre Ashplate", "160", "1"],
+								["Sepulchre Greaves", "140", "1"],
+								["Sepulchre Treads", "100", "1"],
+								["Sepulchre Cleaver", "180", "1"],
+								["Sepulchre Hexwand", "180", "1"],
+								["Sepulchre Pendant", "130", "1"],
+								["Sepulchre Bulwark", "150", "1"],
+								["Ashen Upheaval (10)", "40", "3"],
+								["Sealed Fate (3)", "60", "2"],
+								["Sovereign's Exalted Orb", "150", "1"],
+								["Veilbreaker's Bundle (2)", "90", "1"]
+							]
 						}
 					],
 					"icon": "wiki/i/k-ember-gate.png"

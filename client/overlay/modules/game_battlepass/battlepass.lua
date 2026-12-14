@@ -264,8 +264,8 @@ end
 
 local function askGift(offer)
   closeBox()
-  if not displayTextInputBox then return end
-  box = displayTextInputBox(tr('Gift %s', offer.name), tr('Character name:'), function(name)
+  if not UIInputBox then return end
+  box = UIInputBox.create(tr('Gift %s', offer.name), function(name)
     box = nil
     name = tostring(name or ''):gsub('^%s+', ''):gsub('%s+$', '')
     if name ~= '' then
@@ -273,6 +273,8 @@ local function askGift(offer)
       send('giftPrice', { what = offer.what, gift = name })
     end
   end, function() box = nil end)
+  box:addLineEdit(tr('Character name:'), '', 32)
+  box:display()
 end
 
 local function showPacks()
