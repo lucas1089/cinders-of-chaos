@@ -8376,6 +8376,17 @@ class NewSpells(unittest.TestCase):
         self.assertEqual(TX.new_spells_pick(self.LIST, 5), [])
         self.assertEqual(len(TX.new_spells_pick([spell('a', id=300), spell('a', id=301)], 999)), 1, 'one row per words')
 
+    def test_self_heal_and_retry_after_cooldown(self):
+        class Once(SpellIO):
+            async def said_and_heard(self, text, *args):
+                self.cast.append(text)
+                return ['You are exhausted.'] if len(self.cast) == 1 else []
+        io = Once([spell('saen gal sol ghar', 'healing', 150, id=444, params=True)])
+        r = self.go(io, 150)
+        self.assertEqual(io.cast, ['saen gal sol ghar "Tester New"'] * 2)
+        self.assertEqual(r.status, TX.PASS)
+        self.assertIn('1 of 1', r.detail)
+
     def test_advanced_class_lists_inherited_and_own_ids(self):
         spells = [spell('cast%d' % i, 'attack', 1, id=i) for i in range(310, 328)]
         r = self.go(SpellIO(spells))
@@ -8438,8 +8449,8 @@ class NewSpells(unittest.TestCase):
     def test_cast_and_refusals(self):
         io = SpellIO(self.LIST, {'utito nova': ['You are exhausted.']})
         r = self.go(io)
-        self.assertEqual(r.status, TX.PASS, r.detail)
-        self.assertEqual(io.cast, ['exori nova', 'utito nova', 'exura nova'])
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertEqual(io.cast, ['exori nova', 'utito nova', 'utito nova', 'exura nova'])
         self.assertIn('2 of 3 new spell(s)', r.detail)
         self.assertIn('held back by exhausted', r.detail)
         r = self.go(SpellIO(self.LIST, {'exura nova': ['You must learn this spell first.']}))
