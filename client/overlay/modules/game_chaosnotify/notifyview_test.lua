@@ -1,6 +1,6 @@
 -- Run from the repo root: luajit client/overlay/modules/game_chaosnotify/notifyview_test.lua (also lua5.3)
 -- The toast logic of game_chaosnotify (notifyview.lua): message kinds to toast types (the new "sale" kind), toast
--- heights, the stack (several toasts and toasts with buttons never overlap, pinned first, holes in the slots) and the
+-- heights and the
 -- capped waiting queue.
 local here = (arg and arg[0] or ''):match('^(.*)/[^/]*$') or '.'
 dofile(here .. '/notifyview.lua')
@@ -51,29 +51,6 @@ eq(V.heightOf('PARTY_INVITE'), 140, 'a toast with buttons')
 eq(V.hasButtons('CATACOMB_FREE'), true, 'catacomb has buttons')
 eq(V.hasButtons('ACHIEVEMENT'), false, 'achievement has none')
 
--- ------------------------------------------------------------------ the stack
-local function overlaps(list, heights)
-  for i = 2, #list do
-    if list[i].y < list[i - 1].y + heights[i - 1] then return true end
-  end
-  return false
-end
-local s = V.stack({}, { [1] = { type = 'SALE' }, [2] = { type = 'ACHIEVEMENT' }, [3] = { type = 'MARKET' } }, 70)
-eq(#s, 3, 'three toasts')
-eq(s[1].y .. '/' .. s[2].y .. '/' .. s[3].y, '70/188/306', 'stacked by height + gap')
-eq(overlaps(s, { 110, 110, 110 }), false, 'no overlap')
--- an invitation (140) above a sale: the sale moves down by 148, not by a fixed step
-local inv = V.stack({}, { [1] = { type = 'PARTY_INVITE' }, [2] = { type = 'SALE' } }, 70)
-eq(inv[2].y, 70 + 140 + 8, 'below the taller toast')
-eq(overlaps(inv, { 140, 110 }), false, 'no overlap with a button toast')
--- holes and order: slot 3 and slot 1 shown, slot 2 gone; pinned ones first
-local mix = V.stack({ [2] = { type = 'GM_BROADCAST' } }, { [3] = { type = 'SALE' }, [1] = { type = 'CATACOMB_FREE' } }, 0)
-eq(mix[1].group .. mix[1].slot .. ',' .. mix[2].group .. mix[2].slot .. ',' .. mix[3].group .. mix[3].slot,
-  'pinned2,active1,active3', 'pinned first, then by slot')
-eq(mix[2].y .. '/' .. mix[3].y, '118/266', 'positions')
-eq(overlaps(mix, { 110, 140, 110 }), false, 'no overlap with holes')
-eq(#V.stack(nil, nil, 0), 0, 'nothing shown')
-
 -- ------------------------------------------------------------------ the queue
 local q = {}
 for i = 1, V.QUEUE_MAX do eq(V.enqueue(q, { notificationType = 'SALE', message = 'm' .. i }), nil, 'queued ' .. i) end
@@ -103,9 +80,6 @@ h, lh = V.heightFor('PARTY_INVITE', 13 * 2)
 eq(h .. '/' .. lh, '140/35', 'button toast keeps its base')
 h, lh = V.heightFor('PARTY_INVITE', 13 * 5)
 eq(h, 28 + 65 + 77, 'button toast grows over its buttons')
--- a grown toast pushes the next one down by its own height
-local grown = V.stack({}, { [1] = { type = 'INVASION', height = 160 }, [2] = { type = 'SALE' } }, 0)
-eq(grown[2].y, 160 + 8, 'stacked below the grown toast')
 
 -- O401: phones show only the toasts that need an answer
 eq(V.showOnPhone('PARTY_INVITE'), true, 'phone keeps party invites')
@@ -144,12 +118,6 @@ eq(V.mergedText(queue[3], '+%d more'), 'Bestiary 30\nBestiary 29\nBestiary 28\n+
 eq(V.mergedText(toast('BOUNTY', 'one')), 'one', 'a single toast keeps its text')
 local q4 = queue[4]
 eq(q4.notificationType .. '/' .. q4.count, 'BOUNTY/10', 'ten bounty lines')
--- the next to show: important first, then routine while fewer than two routine toasts are up
-eq(V.nextIndex(queue, 0), 1, 'the milestone first')
-eq(V.nextIndex({ toast('BESTIARY', 'a'), toast('MILESTONE', 'b') }, 2), 2, 'two routine up: the milestone passes the routine one')
-eq(V.nextIndex({ toast('BESTIARY', 'a') }, 2), nil, 'two routine up: the routine one waits')
-eq(V.nextIndex({ toast('BESTIARY', 'a') }, 1), 1, 'one routine up: it goes')
-eq(V.nextIndex({}, 0), nil, 'empty queue')
 -- merging into a shown toast during its first seconds, a new toast after
 local shownBest = { data = toast('BESTIARY', 'first'), shownAt = 1000 }
 local q2 = {}

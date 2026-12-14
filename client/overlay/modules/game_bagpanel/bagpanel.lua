@@ -1278,3 +1278,21 @@ function setDocked(on)
   local parts = { window = window, row = child('tabRow'), contents = window:getChildById('contentsPanel') }
   dockSaved = C.dockChrome(parts, on == true, dockSaved)
 end
+
+-- The desktop inventory follows the same open bag and sort target as the dock.
+function currentBag()
+  local main = mainContainer()
+  return pageContainer(main) or main
+end
+function updateBagSlot(w, c, i)
+  w.position = c and slotPosition(c, i) or nil
+  putCell(w, c and c:getItem(i) or nil)
+end
+function updateGearSlot(w, player, slot)
+  w.position = C.slotPos(slot)
+  putCell(w, player:getInventoryItem(slot))
+end
+function goldText()
+  local gold = child('goldLabel')
+  return gold and gold:getText() or ''
+end

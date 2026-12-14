@@ -238,7 +238,126 @@ local function tourEntry(view, item, done, viaMenu)
   end)
 end
 
+-- Explicit opt-in for the desktop panel review. Go through keyboard dispatch
+-- and keep a diagnostic in the log if the game did not receive the key.
+local function panelTour(view, done)
+  closeStrayWindows()
+  local panels = modules.game_cinderspanels
+  local console = modules.game_console
+  local wasChat = console.isChatEnabled()
+  if ChaosLocale then ChaosLocale.set('pt-BR', true) end
+  if wasChat then console.toggleChat() end
+  modules.game_bagpanel.selectPage('main')
+  local function key(k, code)
+    local combo = panels.shortcut(k)
+    if combo then
+      local mod = combo == k and KeyboardNoModifier or KeyboardShiftModifier
+      signalcall(rootWidget.onKeyDown, rootWidget, code, mod, k)
+    end
+    if not panels.isOpen(k) then
+      log('panel shortcut failed: ' .. tostring(combo))
+      panels.toggle(k)
+    end
+    return combo or 'menu'
+  end
+  local plan = {
+    {'cinders_notice', function() end},
+    {'cinders_next', function() modules.game_chaosnotify.closeNotification() end},
+    {'cinders_character', function()
+      modules.game_chaosnotify.hideAllNotifications()
+      return key('C', KeyC)
+    end},
+    {'cinders_compare', function() return key('I', KeyI) end},
+    {'cinders_inventory', function() panels.toggle('C') end},
+    {'cinders_journal', function() panels.closeAll() topBar().run('Main Quest') end},
+    {'cinders_options', function() modules.game_goals.hide() topBar().run('Options') end},
+    {'cinders_atlas', function()
+      modules.client_chaos_options.closeSettings()
+      assert(topBar().run('Rift Atlas'), 'Adventure has no Rift Atlas entry')
+    end},
+    {'cinders_atlas_hud', function()
+      local atlas = rootWidget:recursiveGetChildById('riftAtlasWindow')
+      assert(atlas and atlas:isVisible(), 'Adventure did not open Rift Atlas')
+      modules.game_riftatlas.hide()
+      local hud = modules.game_interface.getMapPanel():recursiveGetChildById('riftHud')
+      local button = hud and hud:recursiveGetChildById('atlasButton')
+      assert(button and button.onClick, 'Rift HUD has no atlas button')
+      -- The fixture is in town. Exercise the real button callback without
+      -- claiming an active rift or a manual click during combat.
+      signalcall(button.onClick, button)
+      assert(atlas:isVisible(), 'Rift HUD did not reopen Rift Atlas')
+      return 'Rift HUD callback'
+    end},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then
+      modules.game_riftatlas.hide()
+      if wasChat then console.toggleChat() end
+      return done()
+    end
+    local how = shot[2]()
+    holdStill(view, shot[1], how or 'desktop', step)
+  end
+  later(1300, step)
+end
+
+-- Test-only conversation and stock, using the in-game renderer. No messages
+-- or purchase requests are sent to an NPC, and no character data is changed.
+local function npcTour(view, done)
+  local talk, trade = modules.game_npctalk, modules.game_npctradewindow
+  local game = modules.game_interface.getRootPanel()
+  local logic = talk.NpcTalkLogic
+  local function prepare()
+    closeStrayWindows()
+    modules.game_chaosnotify.hideAllNotifications()
+    local layout = logic.desktopRect(game:getRect())
+    local w = g_ui.createWidget('NpcTalkWindow', game)
+    w:setSize({width = layout.width, height = layout.height})
+    w:setPosition({x = layout.x, y = layout.y})
+    local v = talk.NpcTalkView.new(w)
+    v:setNpc({name = 'Maelis', title = 'Mercadora de Cinderhold',
+      outfit = {type = 136, head = 58, body = 94, legs = 76, feet = 95, addons = 0}})
+    local first = ChaosLocaleCore.toCp1252('Bem-vindo a Cinderhold. Veio buscar {suprimentos} ou saber das {missões}?')
+    local reply = ChaosLocaleCore.toCp1252('Posso oferecer {armaduras}, {poções} e {ferramentas}. Quer ver a minha loja?')
+    v:renderLog({{side = 'npc', who = 'Maelis', text = first},
+      {side = 'player', who = 'Tester', text = 'Suprimentos'},
+      {side = 'npc', who = 'Maelis', text = reply}}, false)
+    v:setButtons({trade = true})
+    v:setChips(logic.groups(logic.chips({first, reply}, {})))
+    v:layoutChips(layout.width - 24)
+    v:setQuickWidth(layout.width - 24)
+    w:show()
+    w:raise()
+    holdStill(view, 'cinders_npc', 'sample dialogue', function()
+      local rows = {}
+      for _, item in ipairs({{266, 'Health Potion', 50}, {268, 'Mana Potion', 50}, {2854, 'Backpack', 20},
+          {3003, 'Rope', 50}, {3457, 'Shovel', 10}, {3358, 'Chain Armor', 200}}) do
+        rows[#rows + 1] = {Item.create(item[1]), item[2], 250, item[3], 0}
+      end
+      signalcall(g_game.onOpenNpcTrade, rows)
+      signalcall(g_game.onPlayerGoods, 1200, {})
+      later(900, function()
+        holdStill(view, 'cinders_trade', 'sample stock', function()
+          signalcall(g_game.onCloseNpcTrade)
+          w:destroy()
+          done()
+        end)
+      end)
+    end)
+  end
+  if ChaosLocale then ChaosLocale.set('pt-BR', true) end
+  later(1200, prepare)
+end
+
 local function tourView(view, done)
+  if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
+    return panelTour(view, function() npcTour(view, done) end)
+  end
+  if cfg.only and cfg.only.npc_preview then return npcTour(view, done) end
+  if cfg.only and cfg.only.panels_preview then return panelTour(view, done) end
   closeStrayWindows()
   local i = 0
   local plan, skipped = L.plan(treeHubs(), cfg.only)
@@ -348,6 +467,16 @@ function T.watchDestroy()
   end
 end
 
+-- Only log event names and numeric connection codes. Login messages can
+-- contain private data and must not enter the artifact.
+local entryEvents = {
+  onConnectionError = function(_, code) log('connection error ' .. tostring(tonumber(code) or 'unknown')) end,
+  onLoginError = function() log('login error') end,
+  onGameStart = function() log('game started') end,
+  onGameEnd = function() log('game ended') end,
+  onDeath = function() log('character died') end,
+}
+
 function T.init()
   local err
   cfg, err = L.parseEnv(os.getenv)
@@ -358,12 +487,14 @@ function T.init()
   local names = {}
   for _, v in ipairs(cfg.views) do names[#names + 1] = ('%s %dx%d'):format(v.id, v.width, v.height) end
   log('armed, views ' .. table.concat(names, ', '))
+  connect(g_game, entryEvents)
   T.watchDestroy()
   later(L.WATCHDOG_MS, function() T.finish('watchdog') end)
   later(L.START_MS, start)
 end
 
 function T.terminate()
+  if cfg then disconnect(g_game, entryEvents) end
   for _, e in ipairs(events) do removeEvent(e) end
   events = {}
 end

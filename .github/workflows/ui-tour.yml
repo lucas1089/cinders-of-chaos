@@ -211,7 +211,16 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/ui-tour"
           printf '%s %s\n' "$TOUR_REF" "$(cat "$RUNNER_TEMP/ref-commit.txt")" > "$RUNNER_TEMP/ui-tour/ref.txt"
-          bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$RUNNER_TEMP/ui-tour"
+          out="$RUNNER_TEMP/ui-tour"
+          if ! bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"; then
+            # Retry a single early disconnect in a fresh process. Never retry
+            # failed window checks, and preserve the first redacted log.
+            grep -Fq 'uitour: fail in the game, then out again within 10 s' "$out/client-log.txt" || exit 1
+            cp "$out/client-log.txt" "$out/entry-failure.txt"
+            echo "::warning::Disconnected before the first panel. Retrying entry once."
+            sleep 5
+            bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"
+          fi
 
       - name: Stop the server
         if: always()
@@ -230,5 +239,6 @@ jobs:
             ${{ runner.temp }}/ui-tour/index.json
             ${{ runner.temp }}/ui-tour/ref.txt
             ${{ runner.temp }}/ui-tour/client-log.txt
+            ${{ runner.temp }}/ui-tour/entry-failure.txt
           if-no-files-found: warn
           retention-days: 30

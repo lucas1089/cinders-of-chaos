@@ -3,19 +3,12 @@
 local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
 
 local opcode = 79
-local gameRootPanel = modules.game_interface.getRootPanel()
-local gameRightPanels = gameRootPanel and gameRootPanel:getChildById('gameRightPanels') or nil
-
 local notificationQueue = {}
 local activeNotifications = {}
 local pinnedNotifications = {}
-local maxNotifications = 3
-local maxPinnedNotifications = 2
+local maxPinnedNotifications = 1
 local notificationDuration = 30000 -- 30 segundos para convites
 local isInitialized = false
-local hideDanger                      -- the danger window (showDanger, below)
-local dangerWidget, dangerEvent = nil, nil
-
 -- Tipos de notificação com configurações melhoradas + CATACOMB
 -- the look of each type (plate tone and title colour) is a kit token: notifyview.lua V.tone (UI revamp batch 1)
 local NOTIFICATION_TYPES = {
@@ -181,12 +174,6 @@ local NOTIFICATION_TYPES = {
 }
 
 
-function fitGamePanel()
-    if not gameRightPanels then return end
-    -- Trigger repositioning so notifications move when right panels change
-    repositionNotifications()
-end
-
 -- Função para verificar se widget é válido
 local function isWidgetValid(widget)
     if not widget then return false end
@@ -198,139 +185,19 @@ local function isWidgetValid(widget)
     return success and result
 end
 
--- Função para detectar painéis laterais ativos
-local function getActiveSidePanels()
-    local panels = {}
-    local gameRootPanel = modules.game_interface.getRootPanel()
-    if not gameRootPanel then return panels end
-    
-    local parentSize = gameRootPanel:getSize()
-    
-    -- Lista de módulos que podem ter painéis laterais
-    local sideModules = {
-        'game_inventory',
-        'game_skills', 
-        'game_battle',
-        'game_minimap',
-        'game_outfit',
-        'game_trade',
-        'game_npctrade',
-        'game_market',
-        'game_questlog',
-        'game_console',
-        'game_textbooks',
-        'game_ruleviolation'
-    }
-    
-    local rightPanelCount = 0
-    local rightmostX = parentSize.width
-    
-    for _, moduleName in ipairs(sideModules) do
-        if modules[moduleName] then
-            local modulePanel = nil
-            
-            -- Tentar diferentes formas de obter o painel do módulo
-            if modules[moduleName].getPanel then
-                modulePanel = modules[moduleName].getPanel()
-            elseif modules[moduleName].window then
-                modulePanel = modules[moduleName].window
-            elseif modules[moduleName].panel then
-                modulePanel = modules[moduleName].panel
-            end
-            
-            if modulePanel and modulePanel:isVisible() then
-                local pos = modulePanel:getPosition()
-                local size = modulePanel:getSize()
-                
-                -- Se o painel está no lado direito da tela (mais de 60% da largura)
-                if pos.x > parentSize.width * 0.6 then
-                    rightPanelCount = rightPanelCount + 1
-                    if pos.x < rightmostX then
-                        rightmostX = pos.x
-                    end
-                    
-                    table.insert(panels, {
-                        x = pos.x,
-                        y = pos.y,
-                        width = size.width,
-                        height = size.height,
-                        module = moduleName
-                    })
-                end
-            end
-        end
-    end
-    
-    return panels, rightPanelCount, rightmostX
-end
-
--- Função para calcular posição ideal evitando sobreposição
-local function sidePanelPosition()
-    local gameRootPanel_local = modules.game_interface.getRootPanel()
-    if not gameRootPanel_local then return {marginRight = 30, y = 35} end
-
-    local parentSize = gameRootPanel_local:getSize()
-    local notificationWidth = 340
-    local notificationHeight = 100
-
-    -- Primeiro tente a contagem simples de gameRightPanels (como tutorial)
-    if gameRightPanels then
-        local count = gameRightPanels:getChildCount()
-        if count and count > 0 then
-            local margin = (160 * count) + 40 * count + 30  -- margem base + 30 extra
-            local baseY = 35
-            return {marginRight = margin, y = baseY}
-        end
-    end
-
-    -- Fallback: detectar painéis ativos à direita (módulos individuais)
-    local activePanels, panelCount, rightmostX = getActiveSidePanels()
-    if panelCount and panelCount > 0 and rightmostX then
-        -- calcular marginRight para ancoragem à direita
-        local marginRight = parentSize.width - rightmostX + 50
-        if marginRight < 20 then marginRight = 20 end
-        return {marginRight = marginRight, y = 35}
-    end
-
-    -- Nenhum painel ativo: margem padrão
-    return {marginRight = 30, y = 35}
-end
-
--- the side dock (game_chaosdock, O732) covers the right of the game screen while it is open: the toasts keep left of it
--- (it calls repositionNotifications when the width it covers changes)
-local function calculateOptimalPosition()
-    local pos = sidePanelPosition()
-    local dockModule = modules.game_chaosdock
-    local dock = dockModule and rawget(dockModule, 'ChaosDock')
-    local ok, cover = pcall(function() return dock and dock.coverRight and dock.coverRight() or 0 end)
-    if ok and type(cover) == 'number' and cover > 0 then
-        pos.marginRight = math.max(pos.marginRight, cover + 10)
-    end
-    return pos
-end
-
--- stack the shown toasts (notifyview.lua ChaosNotifyView.stack): pinned first, then by slot, each below the one above
--- by its own height, so toasts with buttons (140) and several toasts at once never overlap
+-- A single top-centre slot, clear of the menu and independent of the side panels.
 function repositionNotifications()
-    local basePos = calculateOptimalPosition()
-    local margin = basePos.marginRight
-    local groups = {pinned = {}, active = {}}
-    local sources = {pinned = pinnedNotifications, active = activeNotifications}
-    for name, list in pairs(sources) do
-        for slot, data in pairs(list) do
-            if data and data.widget and isWidgetValid(data.widget) then
-                groups[name][slot] = {type = data.data and data.data.notificationType, height = data.widget.toastHeight}
-            end
-        end
+    local entry = pinnedNotifications[1] or activeNotifications[1]
+    if not entry or not isWidgetValid(entry.widget) then return end
+    local root = g_ui.getRootWidget()
+    local bar = root:recursiveGetChildById('chaosMenuBar')
+    local bottom
+    if bar and bar:isVisible() then
+        local r = bar:getRect()
+        bottom = r.y + r.height
     end
-    for _, place in ipairs(ChaosNotifyView.stack(groups.pinned, groups.active, basePos.y + 35)) do
-        local data = sources[place.group][place.slot]
-        pcall(function()
-            data.widget:setMarginRight(margin)
-            data.widget:setMarginTop(place.y)
-            data.widget:raise()
-        end)
-    end
+    entry.widget:setMarginTop(ChaosNotifyView.dangerTop(root:getRect().y, nil, bottom, 56))
+    entry.widget:raise()
 end
 
 -- Função para processar fila de notificações
@@ -340,60 +207,20 @@ local function processNotificationQueue()
     local slot = findFreeNotificationSlot()
     if not slot then return end
     
-    -- F49: at most ChaosNotifyView.ROUTINE_SHOWN routine toasts (kill progress) up at once; the rest go first
-    local shownRoutine = 0
-    for _, entry in pairs(activeNotifications) do
-        if entry and entry.data and ChaosNotifyView.isRoutine(entry.data.notificationType) then
-            shownRoutine = shownRoutine + 1
-        end
-    end
-    local index = ChaosNotifyView.nextIndex(notificationQueue, shownRoutine)
-    if not index then return end
-    local notificationData = table.remove(notificationQueue, index)
+    local notificationData = table.remove(notificationQueue, 1)
     if notificationData then
         showNotification(notificationData, slot)
     end
 end
 
 -- Função para animar saída da notificação
-local function animateNotificationOut(notificationData, slot, isPinned)
-    if not notificationData or not notificationData.widget then return end
-    
-    if not isWidgetValid(notificationData.widget) then
-        if isPinned then
-            pinnedNotifications[slot] = nil
-        else
-            activeNotifications[slot] = nil
-        end
-        repositionNotifications()
-        processNotificationQueue()
-        return
-    end
-    
-    -- Animar saída (mover para fora da tela)
-    local parentSize = modules.game_interface.getRootPanel():getSize()
-    
-    pcall(function()
-        notificationData.widget:setX(parentSize.width + 50)
-    end)
-    
-    -- Remover após animação
-    scheduleEvent(function()
-        if isWidgetValid(notificationData.widget) then
-            pcall(function()
-                notificationData.widget:destroy()
-            end)
-        end
-        
-        if isPinned then
-            pinnedNotifications[slot] = nil
-        else
-            activeNotifications[slot] = nil
-        end
-        
-        repositionNotifications()
-        processNotificationQueue()
-    end, 300)
+-- Retire synchronously so the old timer or a second close cannot evict its successor.
+local function animateNotificationOut(entry, slot, isPinned)
+    local list = isPinned and pinnedNotifications or activeNotifications
+    if not entry or list[slot] ~= entry then return end
+    list[slot] = nil
+    if isWidgetValid(entry.widget) then entry.widget:destroy() end
+    processNotificationQueue()
 end
 
 -- Função para inicializar o módulo
@@ -407,14 +234,6 @@ function init()
         onGameStart = onGameStart,
         onGameEnd = onGameEnd
     })
-    -- Conectar gameRightPanels para ajustar posição das notificações
-    gameRootPanel = modules.game_interface.getRootPanel()
-    gameRightPanels = gameRootPanel and gameRootPanel:getChildById('gameRightPanels') or nil
-    if gameRightPanels then
-        connect(gameRightPanels, {onGeometryChange = fitGamePanel})
-    end
-
-    
     -- the toast styles on the kit (notifications.otui: plate, icon well, title, text, close, timer, answer buttons)
     pcall(function() g_ui.importStyle('notifications') end)
 
@@ -428,10 +247,6 @@ end
 
 -- Função para finalizar o módulo
 function terminate()
-    if gameRightPanels then
-        disconnect(gameRightPanels, {onGeometryChange = fitGamePanel})
-    end
-
     if not isInitialized then return end
     
     -- Esconder todas as notificações
@@ -467,7 +282,6 @@ end
 
 -- Função para esconder todas as notificações
 function hideAllNotifications()
-    hideDanger()
     notificationQueue = {}
     
     -- Remover todas as notificações ativas
@@ -555,10 +369,9 @@ local function createCompactNotification(data, isPinned)
         notification:setImageClip(ChaosNotifyView.tone(data.notificationType).clip)
         notification:setVisible(true)
         notification:raise()
-        -- Ancorar notificação no topo e na direita para usar margins (como tutorial)
         notification:addAnchor(AnchorTop, 'parent', AnchorTop)
-        notification:addAnchor(AnchorRight, 'parent', AnchorRight)
-        notification:focus()
+        notification:addAnchor(AnchorHorizontalCenter, 'parent', AnchorHorizontalCenter)
+        notification:setFocusable(false)
     end)
     
     -- Criar container do ícone (esquerda)
@@ -974,10 +787,7 @@ function unpinNotification(notificationWidget)
     -- Encontrar e remover das fixadas
     for slot, data in pairs(pinnedNotifications) do
         if data.widget == notificationWidget then
-            pinnedNotifications[slot] = nil
-            
-            -- Animar saída
-            animateNotificationOut({widget = notificationWidget}, slot, true)
+            animateNotificationOut(data, slot, true)
             break
         end
     end
@@ -1013,42 +823,18 @@ local function updateNotificationTimer(notificationData, timeLeft, totalTime)
 end
 
 -- Função para animar entrada da notificação
-local function animateNotificationIn(notificationData)
-    if not notificationData or not notificationData.widget then return end
-    
-    if not isWidgetValid(notificationData.widget) then return end
-    
-    local gameRootPanel = modules.game_interface.getRootPanel()
-    local parentSize = gameRootPanel:getSize()
-    
-    -- Começar fora da tela (direita)
-    pcall(function()
-        notificationData.widget:setX(parentSize.width + 50)
-        notificationData.widget:setVisible(true)
-        notificationData.widget:raise()
-    end)
-    
-    -- Animar para posição final
-    scheduleEvent(function()
-        if isWidgetValid(notificationData.widget) then
-            repositionNotifications()
-        end
-    end, 50)
-end
-
--- Função para encontrar slot livre para notificação
 function findFreeNotificationSlot()
-    for i = 1, maxNotifications do
-        if not activeNotifications[i] then
-            return i
-        end
-    end
-    return nil
+    if not activeNotifications[1] and not pinnedNotifications[1] then return 1 end
 end
 
 -- Função para exibir notificação
+-- Keep routine notices out of the way of windows. Time-sensitive prompts
+-- and area warnings must still be visible while the player is in a menu.
+local immediate = {GM_BROADCAST=true, TIME_LEFT=true, YOUR_TURN=true,
+    INVASION=true, PARTY_INVITE=true, CATACOMB_FREE=true}
+
 function showNotification(data, slot)
-    if not data or not slot then 
+    if not data or slot ~= 1 or not findFreeNotificationSlot() then
         return 
     end
     
@@ -1059,6 +845,7 @@ function showNotification(data, slot)
         duration = typeData.duration
     end
     
+    duration = data.remaining or duration
     -- Criar widget da notificação
     local notificationWidget = createCompactNotification(data, false)
     if not notificationWidget then
@@ -1088,15 +875,40 @@ function showNotification(data, slot)
         end)
     end
 
-    -- Animar entrada
-    animateNotificationIn(activeNotifications[slot])
+    local entry = activeNotifications[slot]
+    repositionNotifications()
     
     -- Timer para considerar pausas
     local function updateTimer()
-        if not activeNotifications[slot] then return end
+        if activeNotifications[slot] ~= entry then return end
         
         local currentTime = g_clock.millis()
-        local totalPausedTime = activeNotifications[slot].getTotalPausedTime()
+        if not immediate[data.notificationType] and ChaosRightPanel and ChaosRightPanel.isCovered() then
+            if not entry.hiddenAt then
+                entry.hiddenAt = currentTime
+                entry.widget:hide()
+            end
+            -- A time-limited invitation cannot wait for a menu to close.
+            for i, pending in ipairs(notificationQueue) do
+                if immediate[pending.notificationType] then
+                    table.remove(notificationQueue, i)
+                    data.remaining = math.max(1000, duration - math.max(0, entry.hiddenAt - entry.startTime - entry.getTotalPausedTime()))
+                    table.insert(notificationQueue, 1, data)
+                    activeNotifications[slot] = nil
+                    entry.widget:destroy()
+                    showNotification(pending, slot)
+                    return
+                end
+            end
+            scheduleEvent(updateTimer, 100)
+            return
+        elseif entry.hiddenAt then
+            entry.startTime = entry.startTime + currentTime - math.max(entry.hiddenAt, entry.startTime)
+            entry.hiddenAt = nil
+            entry.widget:show()
+            repositionNotifications()
+        end
+        local totalPausedTime = entry.getTotalPausedTime()
         local elapsed = currentTime - activeNotifications[slot].startTime - totalPausedTime
         local timeLeft = duration - elapsed
         
@@ -1118,77 +930,25 @@ function showNotification(data, slot)
     updateTimer()
 end
 
--- ---------------------------------------------------------------- the danger window (owner 2026-11-02)
--- "Danger: much stronger monsters ahead (level N+)" and "Caution: you are in an area of level N+" (server
--- hunt_warnings.lua, action "danger") were a red line over the creatures' names. They are a window of their own now, at
--- the top centre of the game map, in the toast style (like ACHIEVEMENT UNLOCKED): a red header, the text, a close button.
--- One at a time: a new warning replaces the shown one; it closes by itself after DANGER_MS.
-local DANGER_MS = 7000
-
-hideDanger = function()
-    if dangerEvent then removeEvent(dangerEvent) dangerEvent = nil end
-    if dangerWidget and isWidgetValid(dangerWidget) then pcall(function() dangerWidget:destroy() end) end
-    dangerWidget = nil
-end
-
+-- Area warnings use the very same slot. Interrupt an ordinary message and
+-- resume its remaining time afterwards. A newer area supersedes the old one.
 function showDanger(message, caution)
     if type(message) ~= 'string' or message == '' then return end
-    local root = modules.game_interface.getRootPanel()
-    if not root then return end
-    hideDanger()
-    local w = g_ui.createWidget('ChaosNotifyToast', root)
-    if not w then return end
-    dangerWidget = w
-    local map = modules.game_interface.getMapPanel and modules.game_interface.getMapPanel() or nil
-    local ok = pcall(function()
-        w:setId('chaosDangerWindow')
-        w:setSize({width = 380, height = 64})
-        w:setImageClip('0 ' .. ChaosNotifyView.PLATE_ROW.danger .. ' 24 24') -- the kit toast in the danger tone
-        local onRoot = map and map:getParent() == root and map:getId() ~= ''
-        if onRoot then
-            w:addAnchor(AnchorHorizontalCenter, map:getId(), AnchorHorizontalCenter)
-        else
-            w:addAnchor(AnchorHorizontalCenter, 'parent', AnchorHorizontalCenter)
+    local entry = activeNotifications[1] or pinnedNotifications[1]
+    if entry and not entry.data.areaWarning then
+        local paused = entry.getTotalPausedTime and entry.getTotalPausedTime() or 0
+        if entry.duration then
+            entry.data.remaining = math.max(1000, entry.duration - (math.max(0, (entry.hiddenAt or g_clock.millis()) - entry.startTime) - paused))
         end
-        -- V12: from the visible top of the map, below the menu bar (notifyview.lua dangerTop); the map panel can reach
-        -- above the screen, and 40 under its own top cut the DANGER header off
-        w:addAnchor(AnchorTop, 'parent', AnchorTop)
-        local bar = root:recursiveGetChildById('chaosMenuBar')
-        local barBottom = nil
-        if bar and bar:isVisible() then
-            local r = bar:getRect()
-            barBottom = r.y + r.height
-        end
-        w:setMarginTop(ChaosNotifyView.dangerTop(root:getRect().y, onRoot and map:getRect().y or nil, barBottom))
-        local title = g_ui.createWidget('ChaosNotifyTitle', w)
-        title:setText(caution and tr('CAUTION') or tr('DANGER'))
-        title:setColor(ChaosNotifyView.tone('INVASION').color) -- danger text
-        title:setMarginTop(6)
-        title:addAnchor(AnchorTop, 'parent', AnchorTop)
-        title:addAnchor(AnchorLeft, 'parent', AnchorLeft)
-        title:addAnchor(AnchorRight, 'parent', AnchorRight)
-        local text = g_ui.createWidget('ChaosNotifyText', w)
-        text:setText(message)
-        text:setTextAlign(AlignCenter)
-        text:setMarginTop(24)
-        text:setMarginLeft(12)
-        text:setMarginRight(32)
-        text:setMarginBottom(6)
-        text:addAnchor(AnchorTop, 'parent', AnchorTop)
-        text:addAnchor(AnchorLeft, 'parent', AnchorLeft)
-        text:addAnchor(AnchorRight, 'parent', AnchorRight)
-        text:addAnchor(AnchorBottom, 'parent', AnchorBottom)
-        local close = g_ui.createWidget('ChaosNotifyClose', w)
-        close:setTooltip(tr("Close notification"))
-        close:setMarginTop(4)
-        close:setMarginRight(4)
-        close:addAnchor(AnchorTop, 'parent', AnchorTop)
-        close:addAnchor(AnchorRight, 'parent', AnchorRight)
-        close.onClick = hideDanger
-        w:raise()
-    end)
-    if not ok then hideDanger() return end
-    dangerEvent = scheduleEvent(function() dangerEvent = nil hideDanger() end, DANGER_MS)
+        table.insert(notificationQueue, 1, entry.data)
+    end
+    if entry then
+        activeNotifications[1], pinnedNotifications[1] = nil, nil
+        if isWidgetValid(entry.widget) then entry.widget:destroy() end
+    end
+    showNotification({notificationType = 'INVASION', areaWarning = true, remaining = 7000,
+        icon = NOTIFICATION_TYPES.INVASION.icon, title = caution and tr('CAUTION') or tr('DANGER'),
+        message = message}, 1)
 end
 
 -- Função para adicionar notificação à fila
@@ -1216,8 +976,7 @@ function addNotification(notificationType, message, customIcon, monsterLookType,
         catacombData = catacombData
     }
     
-    -- three shown at once, the rest wait in a capped queue; the kill progress toasts merge by type and hold at most
-    -- two places (F49, notifyview.lua ChaosNotifyView.admit)
+    -- Repeated kill progress shares one message. All other messages wait their turn.
     local shown = {}
     for _, entry in pairs(activeNotifications) do
         if entry and entry.data then shown[#shown + 1] = { data = entry.data, shownAt = entry.shownAt or entry.startTime, entry = entry } end

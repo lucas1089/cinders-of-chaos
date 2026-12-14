@@ -68,6 +68,12 @@ local function placeWindow(w)
   local root = rootPanel()
   if not alive(w) or not alive(root) then return end
   local g, talkAt = L.besideTalk(root:getWidth(), root:getHeight(), 0, talkRect(root))
+  if root:getWidth() >= 1080 and root:getHeight() >= 600 and not (g_app and g_app.isMobile and g_app.isMobile()) then
+    g.w = L.WIDTH -- the 440 px list and 236 px detail column need the full design width
+    g.h = math.min(666, root:getHeight() - 120)
+    g.x, g.y = root:getWidth() - g.w, 0
+    talkAt = nil
+  end
   if w:getParent() ~= root then w:setParent(root, true) end
   w:setSize({ width = g.w, height = g.h })
   w:setPosition({ x = root:getX() + g.x, y = root:getY() + g.y })
@@ -550,6 +556,8 @@ end
 
 local function showShop()
   if not (st and session and session.open and alive(window)) then return end
+  local panels = modules.game_cinderspanels
+  if panels and panels.closeAll then panels.closeAll() end
   L.take(currency, now())
   placeWindow(window)
   window:show()

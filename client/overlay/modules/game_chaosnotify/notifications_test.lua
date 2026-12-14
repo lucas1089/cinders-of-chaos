@@ -1,0 +1,96 @@
+-- Controller test: reuse of slot 1, manual dismissal, priority and stale timers.
+local dir = arg[0]:match('^(.*/)') or ''
+local now, pending, shown, titles = 0, {}, nil, {}
+local function noop() end
+function connect() end
+function disconnect() end
+function scheduleEvent(cb, delay)
+  pending[#pending + 1] = {cb, now + delay}
+end
+local function advance(dt)
+  now = now + dt
+  local events = pending
+  pending = {}
+  for _, e in ipairs(events) do
+    if e[2] <= now then e[1]() else pending[#pending + 1] = e end
+  end
+end
+local W = {}
+local function widget(style)
+  return setmetatable({style = style}, {__index = function(_, key) return W[key] or noop end})
+end
+function W:hide() self.visible = false end
+function W:show() self.visible = true end
+function W:getId() return self.style end
+function W:getWidth() return 100 end
+function W:getTextSize() return {width = 120, height = 20} end
+function W:getRect() return {y = 0, height = 48} end
+function W:addAnchor(a, target, b) if a == 6 and b == 6 and target == 'parent' then self.centered = true end end
+function W:setMarginTop(y) self.top = y end
+function W:setText(text) if self.style == 'ChaosNotifyTitle' then titles[#titles + 1] = text end end
+function W:destroy() if shown == self then shown = nil end end
+local root = widget('root')
+g_app = {isMobile = function() return false end}
+modules = {game_interface = {getRootPanel = function() return root end}}
+g_ui = {getRootWidget = function() return root end, createWidget = function(style)
+  local w = widget(style)
+  if style == 'ChaosNotifyToast' then
+    assert(not shown, 'two visible notifications')
+    shown = w
+  end
+  return w
+end}
+AnchorHorizontalCenter, AnchorTop = 6, 1
+g_clock = {millis = function() return now end}
+g_game = {}
+dofile(dir .. 'notifyview.lua')
+dofile(dir .. 'notifications.lua')
+init()
+addNotification('INVASION', 'a')
+addNotification('WORLD_EVENT', 'b')
+addNotification('INVASION', 'c')
+assert(shown and shown.centered == true and shown.top == 56)
+assert(#titles == 1 and titles[1] == 'INVASION')
+advance(1000)
+closeNotification()
+assert(#titles == 2 and titles[2] == 'WORLD EVENT')
+local second = shown
+advance(8100)
+assert(shown == second, 'timer of first message closed the second')
+showDanger('warning')
+assert(titles[3] == 'DANGER')
+advance(7100)
+assert(titles[4] == 'WORLD EVENT')
+closeNotification()
+assert(titles[5] == 'INVASION')
+advance(9100)
+assert(not shown)
+local covered = true
+ChaosRightPanel = {isCovered = function() return covered end}
+addNotification('WORLD_EVENT', 'hidden')
+local pendingToast = shown
+assert(shown.visible == false)
+advance(20000)
+covered = false
+advance(100)
+assert(shown == pendingToast and shown.visible == true)
+advance(12000)
+assert(not shown)
+covered = true
+addNotification('WORLD_EVENT','paused')
+addNotification('GM_BROADCAST','urgent')
+advance(100)
+assert(shown.visible ~= false)
+closeNotification()
+assert(shown.visible == false)
+closeNotification()
+addNotification('INVASION', 'd')
+assert(shown.visible ~= false)
+onGameEnd()
+addNotification('GM_BROADCAST', 'e')
+local fresh = shown
+advance(9050)
+assert(fresh and fresh == shown)
+terminate()
+assert(not shown)
+print('Notification queue OK')
