@@ -2088,7 +2088,7 @@ function calculateStats()
 		end
 	end
 
-	label = g_ui.createWidget("InfoLabel", labels)
+	local label = g_ui.createWidget("InfoLabel", labels)
 
 	label:setText(tr("---------------- CURRENT BONUSES ----------------"))
 

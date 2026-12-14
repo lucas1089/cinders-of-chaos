@@ -386,3 +386,39 @@ fn idle_connections_close() {
     assert!(c.recv().is_none());
     assert!(seen.recv_timeout(Duration::from_secs(10)).unwrap().header_ok);
 }
+
+#[test]
+fn fragment_and_pong_floods_are_rate_limited() {
+    let ip = Ipv4Addr::new(203, 0, 113, 8);
+    let (game, _) = fake_engine(Mode::Echo, ip);
+    let bridge = start(Config {
+        msg_rate: 5,
+        msg_burst: 5,
+        ..cfg_for(game, game)
+    });
+
+    // Fragment flood: 1 non-FIN OP_BINARY + non-FIN empty OP_CONT frames hit --msg-rate
+    let (mut c, _) = Client::open(bridge, "/game", CF);
+    if c.try_send_raw(0x02, b"a", true).is_ok() {
+        for _ in 0..20 {
+            if c.try_send_raw(0x00, b"", true).is_err() {
+                break;
+            }
+        }
+    }
+    assert_eq!(c.expect_close(), 1008, "fragment flood hits rate limit");
+
+    // Unsolicited OP_PONG flood hits --msg-rate
+    let (mut c, _) = Client::open(bridge, "/game", CF);
+    for _ in 0..20 {
+        if c.try_send_raw(0x8a, b"", true).is_err() {
+            break;
+        }
+    }
+    assert_eq!(c.expect_close(), 1008, "unsolicited pong flood hits rate limit");
+
+    // Fragmented OP_TEXT is rejected on the first frame with 1003
+    let (mut c, _) = Client::open(bridge, "/game", CF);
+    c.send_raw(0x01, b"hi", true);
+    assert_eq!(c.expect_close(), 1003, "fragmented text rejected immediately");
+}

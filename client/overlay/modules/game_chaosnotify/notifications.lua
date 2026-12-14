@@ -764,8 +764,15 @@ local function createCompactNotification(data, isPinned)
                 -- Verificar se está em PZ antes de iniciar
                 local localPlayer = g_game.getLocalPlayer()
                 if localPlayer then
-                    local tile = localPlayer:getTile()
-                    if tile and tile:hasFlag(TILESTATE_PROTECTIONZONE) then
+                    local inPz = false
+                    if PlayerStates and PlayerStates.Pz and localPlayer.hasState then
+                        local okPz, resPz = pcall(localPlayer.hasState, localPlayer, PlayerStates.Pz)
+                        inPz = okPz and resPz == true
+                    elseif localPlayer.getStates and bit and bit.band then
+                        local okSt, states = pcall(localPlayer.getStates, localPlayer)
+                        inPz = okSt and type(states) == 'number' and bit.band(states, 16384) ~= 0
+                    end
+                    if inPz then
                         -- Iniciar catacomb automaticamente
                         if g_game and g_game.getProtocolGame then
                             local success, result = pcall(function()

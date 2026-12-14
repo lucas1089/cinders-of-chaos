@@ -994,29 +994,29 @@ fn pump_client(reader: &mut WsReader, mut tcp: &TcpStream, link: &Link, cfg: &Co
                 return;
             }
         };
+        if frame.opcode == OP_CLOSE {
+            // answer with the client's own code (RFC 6455 5.5.1), then end the engine side gracefully
+            let code = if frame.payload.len() >= 2 {
+                u16::from_be_bytes([frame.payload[0], frame.payload[1]])
+            } else {
+                CLOSE_NORMAL
+            };
+            link.send_close(if (1000..5000).contains(&code) {
+                code
+            } else {
+                CLOSE_PROTOCOL
+            });
+            let _ = tcp.shutdown(Shutdown::Write);
+            return;
+        }
+        if !bucket.take(Instant::now()) {
+            state.log("rate", "frames over --msg-rate");
+            link.send_close(CLOSE_POLICY);
+            return;
+        }
         match frame.opcode {
-            OP_CLOSE => {
-                // answer with the client's own code (RFC 6455 5.5.1), then end the engine side gracefully
-                let code = if frame.payload.len() >= 2 {
-                    u16::from_be_bytes([frame.payload[0], frame.payload[1]])
-                } else {
-                    CLOSE_NORMAL
-                };
-                link.send_close(if (1000..5000).contains(&code) {
-                    code
-                } else {
-                    CLOSE_PROTOCOL
-                });
-                let _ = tcp.shutdown(Shutdown::Write);
-                return;
-            }
             OP_PONG => continue,
             OP_PING => {
-                if !bucket.take(Instant::now()) {
-                    state.log("rate", "pings over --msg-rate");
-                    link.send_close(CLOSE_POLICY);
-                    return;
-                }
                 if !link.close_sent.load(Ordering::SeqCst) && link.send(&encode_frame(OP_PONG, &frame.payload)).is_err()
                 {
                     return;
@@ -1025,9 +1025,17 @@ fn pump_client(reader: &mut WsReader, mut tcp: &TcpStream, link: &Link, cfg: &Co
             }
             _ => {}
         }
+        let frame_op = frame.opcode;
         let msg = match asm.push(frame, cfg.max_message) {
             Ok(Some(m)) => m,
-            Ok(None) => continue,
+            Ok(None) => {
+                if frame_op == OP_TEXT {
+                    state.log("text", "a text message (binary only)");
+                    link.send_close(CLOSE_UNSUPPORTED);
+                    return;
+                }
+                continue;
+            }
             Err(FrameError::TooBig) => {
                 link.send_close(CLOSE_TOO_BIG);
                 return;
@@ -1040,11 +1048,6 @@ fn pump_client(reader: &mut WsReader, mut tcp: &TcpStream, link: &Link, cfg: &Co
         if msg.0 != OP_BINARY {
             state.log("text", "a text message (binary only)");
             link.send_close(CLOSE_UNSUPPORTED);
-            return;
-        }
-        if !bucket.take(Instant::now()) {
-            state.log("rate", "messages over --msg-rate");
-            link.send_close(CLOSE_POLICY);
             return;
         }
         if link.close_sent.load(Ordering::SeqCst) {
