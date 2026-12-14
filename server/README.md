@@ -46298,7 +46298,10 @@ the summons of its party; its own summons already pass (patch 0055). The rule is
 creature packets' unpassable byte). So the client predicts the step through with the stock code (`Tile::isWalkable`
 honours a passable creature), no click on the other player first: the stock bump rule (two tries in 2 s, protection
 zones and players under `protectionLevel` only) is used only with `chaosFreestep = false`.
-- A player is solid (blocks and is blocked) when a script marked it (`player:setFreestep` flag 1): in a PvP place of
+- On a protection-zone tile that allows stacking, players can walk through each other even when flagged for PvP
+  or in rival guilds. Depot tiles and house doors remain single occupancy. The server updates the walk-through
+  state when a teleport changes whether a tile allows stacking.
+- Outside protection zones a player is solid (blocks and is blocked) when a script marked it (`player:setFreestep` flag 1): in a PvP place of
   `freestep_config.lua` `places` (the names of `ChaosBlessings.pvpPlace`: battleground, also the Realm War Frontier Field;
   arena 1v1 / 2v2 / 3v3; the guild siege; a PvP-zone tile and the Scorched Marches with its duels) and inside a Frontier
   zone box (`realmwar_config.lua` zones) while the Realm War is on.

@@ -196,6 +196,7 @@ sent = {}
 plain.storage = {}
 opcode(plain, "stashTake", {id = 1})
 eq(lastSent("message").text, "You took 2 items today, the most your stash rule allows.", "at the limit")
+eq(lastSent("message").source, "stashTake", "the client can distinguish a withdrawal from a save")
 ok(lastSent("stash"), "the stash answers")
 DB.daily = {{rule_key = key, count = 1}}
 writes = {}

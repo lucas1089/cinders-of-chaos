@@ -154,6 +154,11 @@ function F.hears(cid, npcHandler, msg)
 				local np = npc:getPosition()
 				local me = {id = npc:getId(), x = np.x, y = np.y, name = npc.getName and npc:getName() or nil}
 				if F.named(me, others, msg) == false then
+					if npcHandler.releaseFocus then
+						npcHandler:releaseFocus(cid)
+					elseif npcHandler.removeFocus then
+						npcHandler:removeFocus(cid)
+					end
 					return false
 				end
 			end

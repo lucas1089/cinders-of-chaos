@@ -195,7 +195,7 @@
  	if (!player || !g_config.getBoolean(ConfigManager::ALLOW_WALKTHROUGH)) {
  		return false;
  	}
-@@ -897,8 +910,107 @@
+@@ -897,8 +910,108 @@
  	const Tile* playerTile = player->getTile();
  	return playerTile && (playerTile->hasFlag(TILESTATE_PROTECTIONZONE) || player->getLevel() <= static_cast<uint32_t>(g_config.getNumber(ConfigManager::PROTECTION_LEVEL)));
  }
@@ -212,6 +212,7 @@
 +	facts.walkStack = ground && ground->hasWalkStack();
 +	facts.depot = tile->hasFlag(TILESTATE_DEPOT);
 +	facts.pvpZone = tile->hasFlag(TILESTATE_PVPZONE);
++	facts.protectionZone = tile->hasFlag(TILESTATE_PROTECTIONZONE);
 +	if (dynamic_cast<const HouseTile*>(tile)) {
 +		if (const TileItemVector* items = tile->getItemList()) {
 +			for (const Item* item : *items) {
@@ -303,7 +304,7 @@
  {
  	if (isNearDepotBox()) {
  		sendTextMessage(MESSAGE_EVENT_ADVANCE, "New mail has arrived.");
-@@ -1368,8 +1480,11 @@
+@@ -1368,8 +1481,11 @@
  		}
  	}
  
@@ -315,14 +316,14 @@
  }
  
  void Player::onAttackedCreatureChangeZone(ZoneType_t zone)
-@@ -1576,8 +1691,15 @@
+@@ -1576,8 +1692,15 @@
  	if (creature != this) {
  		return;
  	}
  
 +	// Chaos (src-patch 0101): onto or off a tile the others may not step on with this player (depot, house door, ground
 +	// without walk stack): their walk-through byte of this player changes
-+	if (g_config.getBoolean(ConfigManager::CHAOS_FREESTEP) && !teleport &&
++	if (g_config.getBoolean(ConfigManager::CHAOS_FREESTEP) &&
 +	    ChaosFreestep::tileAllows(chaosFreestepTile(oldTile)) != ChaosFreestep::tileAllows(chaosFreestepTile(newTile))) {
 +		g_game.updateCreatureWalkthrough(this);
 +	}
@@ -374,7 +375,7 @@
 new file mode 100644
 --- /dev/null
 +++ b/src/chaosfreestep.h
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,116 @@
 +// Chaos (src-patch 0101, O1004 "freestep"): a player walks through other players and through the summons of its party
 +// outside PvP, and a player's diagonal step costs what a straight one does. Pure rules, no engine type: the engine
 +// (Player::canWalkthrough / canWalkthroughEx, Creature::getStepDuration) gathers the facts and asks these functions.
@@ -403,10 +404,11 @@ new file mode 100644
 +// the tile the mover would end on, stacked with the creature that stands there
 +struct TileFacts {
 +	bool hasGround = false;
-+	bool walkStack = false; // the ground's walk stack flag (items.otb): the stock rule of the engine
-+	bool depot = false;     // a depot tile: one character at a time
-+	bool houseDoor = false; // a house tile with a door: the house door rules keep it single
-+	bool pvpZone = false;   // a PvP-zone tile (the map's own PvP)
++	bool walkStack = false;      // the ground's walk stack flag (items.otb): the stock rule of the engine
++	bool depot = false;          // a depot tile: one character at a time
++	bool houseDoor = false;      // a house tile with a door: the house door rules keep it single
++	bool pvpZone = false;        // a PvP-zone tile (the map's own PvP)
++	bool protectionZone = false; // a protection zone tile (temple, PZ): never body-blocked
 +};
 +
 +inline bool tileAllows(const TileFacts& t)
@@ -442,6 +444,9 @@ new file mode 100644
 +{
 +	if (!tileAllows(tile)) {
 +		return false;
++	}
++	if (tile.protectionZone) {
++		return true;
 +	}
 +	if ((mover.flags & FLAG_SOLID) || (other.flags & FLAG_SOLID)) {
 +		return false;
