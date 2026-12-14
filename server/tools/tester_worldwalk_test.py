@@ -1318,6 +1318,45 @@ class StillIO(PackIO):
 
 
 eq(asyncio.run(W.wait_pack(StillIO(many), pst, pr)), 'still', 'a pack that does not die: the wait ends after PACK_WAIT')
+# O1015: one monster stays behind the bot, but the path ahead opens.
+class GapIO(WRP.HelperIO):
+    async def sleep(self, s):
+        self.clock += s
+
+
+gap = GapIO(pr, (4, 5, 7), creatures={(3, 5, 7)})
+gp = W.new_state([], {})
+eq(asyncio.run(W.wait_pack(gap, gp, pr, (12, 5, 7))), 'progress', 'take an opening while another monster remains')
+ok(gap.pos[0] >= 11 and gap.creatures and gap.clock < W.PACK_WAIT, 'the bot walked out before the timeout')
+eq(gp['routes'].get('pack_progress'), 1, 'the gap is counted separately from a cleared pack')
+ok(any('1 checks for a gap, 1 paths tried, 1 fight wait' in l for l in W.report_lines(gp)), 'report gap attempts and progress')
+
+
+class LateGap(GapIO):
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'path' and self.clock < W.PACK_PROBE:
+            return {'pos': list(self.pos), 'err': 'no path'}
+        return await super().helper(command, kind, wait)
+
+
+late = LateGap(WR.Router.from_grid({(x, 3, 7) for x in range(41)}), (4, 3, 7), creatures={(3, 3, 7)})
+how, st = asyncio.run(walk_once(late.r, late, far_target(y=3)))
+eq(how, 'foot', 'the bot follows the rest of the route after a gap opens')
+eq((st['routes'].get('pack_progress'), st['routes']['replans']), (1, 0), 'reaching the waypoint uses no extra plan')
+
+
+class RefusedGap(GapIO):
+    async def walk(self, steps):
+        return 0, 0
+
+
+refused = RefusedGap(pr, (4, 5, 7), creatures={(3, 5, 7)})
+eq(asyncio.run(W.wait_pack(refused, gp, pr, (12, 5, 7))), 'still', 'a suggested path alone is not progress')
+eq(gp['routes']['pack_progress'], 1, 'a refused step does not count as progress')
+gap = GapIO(pr, (4, 5, 7), creatures=many)
+eq(asyncio.run(W.wait_pack(gap, gp, pr, (12, 5, 7))), 'still', 'an encircled bot still times out')
+gap = GapIO(pr, (4, 5, 7), creatures={(3, 5, 7)})
+eq(asyncio.run(W.wait_pack(gap, gp, pr, (12, 5, 6))), 'still', 'do not try to change floor during a fight wait')
 pst['routes'].update(pack_waits=4, pack_clear=3)
 ok(any(l.startswith('walk (O1011): 4 wait(s)') and '(3 cleared)' in l for l in W.report_lines(pst)), 'the O1011 report line')
 eq(W.spawn_monsters('/nonexistent/spawn.xml'), set(), 'no spawn file: no monsters')

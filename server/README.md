@@ -12391,6 +12391,14 @@ within 5 tiles every `KILL_SECS` 8 s it waits. Without the fight wait the replic
 of 143 with the wait, 116 without. The one left (Catedral de Ostenvale) gives out by a spawn spot in a corridor: replica
 monsters away from the bot never move, live ones do. The report has a line `walk (O1011)`: the waits and how many cleared.
 
+### World walk through a gap (O1015)
+
+Run 49267608718 still failed before the Descent despite the shorter approach. Four out of sixteen waits ended
+with the adjacent tiles clear. After 30 seconds of a fight, the bot now asks for a path to the waypoint at each
+poll. This applies on the same floor away from doors. When it reaches the waypoint, it continues the current route.
+The report counts path checks, walks attempted and waits ended by observed progress separately. A refused step,
+a predicted path or a flee cannot count as progress. The original wait and replan limits still apply.
+
 ### World walk at the time limit (O1014)
 
 In run 49261205153 the Great Staircase passed and the Descent failed twice at 41773,40695,5 before 41782,40691,5.

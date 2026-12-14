@@ -88,6 +88,7 @@ STEP_TRIES = 2         # O995: steps onto a hole or a portal while the bot stays
 AROUND = 3             # O999: other tiles beside a goal tried when the last tiles to it fail
 FLED_FAR = 20          # O999: tiles (or another floor) from where the bot stood that a flee between targets took it: walked back from
 PACK_WAIT = 90.0       # O1011: seconds a route walk that gave out among monsters (a creature beside the bot) waits for the fight
+PACK_PROBE = 30.0      # O1015: after this long look for a way forward even with monsters still beside the bot
 PACK_POLL = 3.0        # ... looking at the tiles beside it every this many seconds
 PACK_WAITS = 3         # ... waits in one walk that end with monsters still beside the bot; each wait is followed by a plan that
 PACK_MAX = 30          # is not counted in REPLANS, at most PACK_MAX of them (a long route crosses hunt after hunt)
@@ -523,9 +524,9 @@ async def pack_beside(io, router, at):
     return False
 
 
-async def wait_pack(io, state, router):
+async def wait_pack(io, state, router, wp=None):
     """O1011: the bot stays where it stands while monsters are beside it (it fights them: the rotation, the helper's aim; chase stays
-    off), up to PACK_WAIT seconds, looking every PACK_POLL. -> 'clear', 'still' (the time is up) or 'fled' (a flee or the bot left)"""
+    off), up to PACK_WAIT seconds, looking every PACK_POLL. -> 'clear', 'progress' through a gap, 'still' or 'fled'"""
     rs = route_stats(state)
     rs['pack_waits'] = rs.get('pack_waits', 0) + 1
     t0 = io.now()
@@ -539,6 +540,25 @@ async def wait_pack(io, state, router):
         if not await pack_beside(io, router, here):
             rs['pack_clear'] = rs.get('pack_clear', 0) + 1
             return 'clear'
+        # A sustained fight can leave a way forward long before the last neighbour is gone.
+        # Give the initial pack time to thin out, then ask the engine for a walk at each poll.
+        if wp is None or wp[2] != here[2] or cheb(here, wp) <= WP_NEAR or io.now() - t0 < PACK_PROBE:
+            continue
+        rs['pack_probes'] = rs.get('pack_probes', 0) + 1
+        r = await io.helper('path pos %d %d %d' % tuple(wp), 'path', ANSWER)
+        if not isinstance(r, dict) or r.get('err') or not r.get('path'):
+            continue
+        steps = TX.raid_path_steps(r['path'], diagonal=True)
+        if not steps or fled_since(io, t0) or not io.alive():
+            continue
+        rs['pack_paths'] = rs.get('pack_paths', 0) + 1
+        await io.walk(steps)
+        after = await where(io)
+        if not io.alive() or fled_since(io, t0):
+            return 'fled'
+        if after is not None and after[2] == wp[2] and cheb(after, wp) <= WP_NEAR:
+            rs['pack_progress'] = rs.get('pack_progress', 0) + 1
+            return 'progress'
     return 'still'
 
 
@@ -623,10 +643,13 @@ async def walk_route(io, ex, state, t, near):
                     # O1011: a monster pack round the bot: the engine's search leaves no way (live runs 49142230795 / 49163868206:
                     # among the Werelionesses at 41020,41052,7 and the Elder Bloodjaws at 41776,40701,5, "no path" to a waypoint 2
                     # tiles off, every try). The bot fights where it stands (its rotation, the helper's aim) and plans again after
-                    plans += 1
-                    got = await wait_pack(io, state, router)
+                    got = await wait_pack(io, state, router, wp if door is None else None)
                     if got == 'fled':
                         return 'fled'
+                    if got == 'progress':
+                        how = 'foot'
+                        continue
+                    plans += 1
                     if got == 'still':
                         packs += 1
                     break
@@ -1348,6 +1371,9 @@ def report_lines(state, server_errors=0):
                    int(state.get('temple_starts') or 0), int(state.get('skip_back') or 0), int(state.get('anchor_kept') or 0)))
     out.append('walk (O1011): %d wait(s) for a fight where a monster pack round the bot left no way (%d cleared)' % (
         int((rs or {}).get('pack_waits') or 0), int((rs or {}).get('pack_clear') or 0)))
+    if (rs or {}).get('pack_probes'):
+        out.append('walk (O1015): %d checks for a gap, %d paths tried, %d fight wait(s) reached the waypoint' % (
+            rs['pack_probes'], rs.get('pack_paths', 0), rs.get('pack_progress', 0)))
     rounds = state.get('rounds') or {}
     ac = state.get('again_counts') or {}
     if rounds or ac:
