@@ -1,0 +1,28 @@
+--- a/src/framework/luaengine/luainterface.cpp
++++ b/src/framework/luaengine/luainterface.cpp
+@@ -205,7 +205,12 @@
+     // stack: obj, key
+     LuaObjectPtr obj = lua->toObject(-2);
+     std::string key = lua->toString(-1);
+-    VALIDATE(obj);
++    // A finalizer may have cleared the userdata before module teardown.
++    if(!obj) {
++        lua->pop(2);
++        lua->pushNil();
++        return 1;
++    }
+
+     lua->remove(-1); // removes key
+
+@@ -248,7 +253,10 @@
+     // stack: obj, key, value
+     LuaObjectPtr obj = lua->toObject(-3);
+     std::string key = lua->toString(-2);
+-    VALIDATE(obj);
++    if(!obj) {
++        lua->pop(3);
++        return 0;
++    }
+
+     lua->remove(-2); // removes key
+     lua->insert(-2); // moves obj to the top

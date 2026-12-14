@@ -467,6 +467,16 @@ function T.watchDestroy()
   end
 end
 
+-- Only log event names and numeric connection codes. Login messages can
+-- contain private data and must not enter the artifact.
+local entryEvents = {
+  onConnectionError = function(_, code) log('connection error ' .. tostring(tonumber(code) or 'unknown')) end,
+  onLoginError = function() log('login error') end,
+  onGameStart = function() log('game started') end,
+  onGameEnd = function() log('game ended') end,
+  onDeath = function() log('character died') end,
+}
+
 function T.init()
   local err
   cfg, err = L.parseEnv(os.getenv)
@@ -477,12 +487,14 @@ function T.init()
   local names = {}
   for _, v in ipairs(cfg.views) do names[#names + 1] = ('%s %dx%d'):format(v.id, v.width, v.height) end
   log('armed, views ' .. table.concat(names, ', '))
+  connect(g_game, entryEvents)
   T.watchDestroy()
   later(L.WATCHDOG_MS, function() T.finish('watchdog') end)
   later(L.START_MS, start)
 end
 
 function T.terminate()
+  if cfg then disconnect(g_game, entryEvents) end
   for _, e in ipairs(events) do removeEvent(e) end
   events = {}
 end
