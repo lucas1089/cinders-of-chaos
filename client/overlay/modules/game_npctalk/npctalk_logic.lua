@@ -546,4 +546,10 @@ function L.isDuplicate(last, name, text, at, window)
   return last ~= nil and last.name == name and last.text == text and at - last.at <= (window or 50)
 end
 
+
+-- Left rail for desktop conversations. Leave the action bar and the centre free.
+function L.desktopRect(root)
+  if root.width < 1080 or root.height < 600 then return nil end
+  return {x = root.x, y = root.y, width = 408, height = math.min(666, root.height - 120)}
+end
 return L

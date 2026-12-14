@@ -747,7 +747,17 @@ local function hook_widgetVisibility(self, visible)
   if visible then widgetShown(self) end
 end
 
+-- Coalesce a close + open in one frame to avoid flashing the minimap.
+local coverQueued = false
 local function hook_onVisibilityChange(self, visible)
+  local rp = rawget(_G, 'ChaosRightPanel')
+  if not coverQueued and rp and rp.refreshWindowCover then
+    coverQueued = true
+    addEvent(function()
+      coverQueued = false
+      rp.refreshWindowCover()
+    end)
+  end
   callBase(base.onVisibilityChange, self, visible)
   if visible and alive(self) and not topLevel(self) then widgetShown(self) end
   if visible then

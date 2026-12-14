@@ -288,7 +288,59 @@ local function panelTour(view, done)
   later(1300, step)
 end
 
+-- Test-only conversation and stock, using the in-game renderer. No messages
+-- or purchase requests are sent to an NPC, and no character data is changed.
+local function npcTour(view, done)
+  local talk, trade = modules.game_npctalk, modules.game_npctradewindow
+  local game = modules.game_interface.getRootPanel()
+  local logic = talk.NpcTalkLogic
+  local function prepare()
+    closeStrayWindows()
+    modules.game_chaosnotify.hideAllNotifications()
+    local layout = logic.desktopRect(game:getRect())
+    local w = g_ui.createWidget('NpcTalkWindow', game)
+    w:setSize({width = layout.width, height = layout.height})
+    w:setPosition({x = layout.x, y = layout.y})
+    local v = talk.NpcTalkView.new(w)
+    v:setNpc({name = 'Maelis', title = 'Mercadora de Cinderhold',
+      outfit = {type = 136, head = 58, body = 94, legs = 76, feet = 95, addons = 0}})
+    local first = ChaosLocaleCore.toCp1252('Bem-vindo a Cinderhold. Veio buscar {suprimentos} ou saber das {missões}?')
+    local reply = ChaosLocaleCore.toCp1252('Posso oferecer {armaduras}, {poções} e {ferramentas}. Quer ver a minha loja?')
+    v:renderLog({{side = 'npc', who = 'Maelis', text = first},
+      {side = 'player', who = 'Tester', text = 'Suprimentos'},
+      {side = 'npc', who = 'Maelis', text = reply}}, false)
+    v:setButtons({trade = true})
+    v:setChips(logic.groups(logic.chips({first, reply}, {})))
+    v:layoutChips(layout.width - 24)
+    v:setQuickWidth(layout.width - 24)
+    w:show()
+    w:raise()
+    holdStill(view, 'cinders_npc', 'sample dialogue', function()
+      local rows = {}
+      for _, item in ipairs({{266, 'Health Potion', 50}, {268, 'Mana Potion', 50}, {2854, 'Backpack', 20},
+          {3003, 'Rope', 50}, {3457, 'Shovel', 10}, {3358, 'Chain Armor', 200}}) do
+        rows[#rows + 1] = {Item.create(item[1]), item[2], 250, item[3], 0}
+      end
+      signalcall(g_game.onOpenNpcTrade, rows)
+      signalcall(g_game.onPlayerGoods, 1200, {})
+      later(900, function()
+        holdStill(view, 'cinders_trade', 'sample stock', function()
+          signalcall(g_game.onCloseNpcTrade)
+          w:destroy()
+          done()
+        end)
+      end)
+    end)
+  end
+  if ChaosLocale then ChaosLocale.set('pt-BR', true) end
+  later(1200, prepare)
+end
+
 local function tourView(view, done)
+  if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
+    return panelTour(view, function() npcTour(view, done) end)
+  end
+  if cfg.only and cfg.only.npc_preview then return npcTour(view, done) end
   if cfg.only and cfg.only.panels_preview then return panelTour(view, done) end
   closeStrayWindows()
   local i = 0

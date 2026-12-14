@@ -142,7 +142,7 @@ local rows = { row(potion, 'strong health potion', 3.5, 100, 40), row(mana, 'man
   row(arrow, 'light arrow', 0.7, 3, 1), row(blade, 'cursed blade', 20, 0, 900) }
 open(rows, 1000, { { potion, 5 }, { blade, 2 }, { arrow, 250 } })
 eq(win.visible, true, 'the window opens'); eq(trade.isTrading(), true, 'a shop is open')
-eq(win.size.width, 720, 'its size'); eq(win.size.height, 480, 'its height'); eq(win.position.x, 600, 'centred in x'); eq(win.position.y, 300, 'and in y')
+eq(win.size.width, 636, 'desktop trade width'); eq(win.size.height, 666, 'desktop height'); eq(win.position.x, 1284, 'right edge'); eq(win.position.y, 0, 'top')
 eq(find('buyTab').text, 'Buy (3)', 'three things to buy'); eq(find('sellTab').text, 'Sell (3)', 'V41: three to sell (the seller buys four, the player carries three)')
 eq(find('sellTab').enabled ~= false, true, 'the Sell tab is on')
 eq(find('buyTab').checked, true, 'the Buy tab first')

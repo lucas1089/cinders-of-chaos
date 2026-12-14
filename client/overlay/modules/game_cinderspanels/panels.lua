@@ -40,7 +40,7 @@ local function dismiss(k)
   if not active[k] then return end
   active[k].window:destroy()
   active[k] = nil
-  if k == 'I' and ChaosRightPanel then ChaosRightPanel.setCover('game_cinderspanels', false) end
+  if ChaosRightPanel then ChaosRightPanel.refreshWindowCover() end
   if not next(active) and timer then removeEvent(timer) timer = nil end
 end
 
@@ -248,7 +248,7 @@ function toggle(k)
   p:setText((k == 'C' and tr('Character') or tr('Inventory')) .. (hint and '     [ ' .. hint .. ' ]' or ''))
   g_ui.createWidget('ChaosKitCloseButton', p).onClick = function() dismiss(k) end
   active[k] = {window = p, refresh = (k == 'C' and sheet or inventory)(p, height - 55)}
-  if k == 'I' and ChaosRightPanel then ChaosRightPanel.setCover('game_cinderspanels', true) end
+  if ChaosRightPanel then ChaosRightPanel.refreshWindowCover() end
   active[k].refresh(g_game.getLocalPlayer())
   if not timer then timer = cycleEvent(tick, 300) end
   return true

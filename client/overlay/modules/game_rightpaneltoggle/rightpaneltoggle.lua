@@ -484,11 +484,45 @@ local function migrate()
   if state.hidden then collapse() end
 end
 
+-- Only foreground windows cover the map. HUD widgets, notifications, mini
+-- windows and the overlay's own settings remain usable with the map showing.
+local restoreOverlay = false
+local function hasWindow(parent)
+  if not parent or not parent.getChildren then return false end
+  for _, w in ipairs(parent:getChildren()) do
+    if w:getClassName() == 'UIWindow' and w:isVisible() then
+      local id = w:getId()
+      if id ~= 'mapOverlaySettings' and id ~= 'chaosPerfWindow' and id ~= 'howWindow' then
+        return true
+      end
+    end
+  end
+  return false
+end
+
+function M.refreshWindowCover()
+  if not state or not g_game.isOnline() or isPhone() then return end
+  local root = g_ui.getRootWidget and g_ui.getRootWidget()
+  local d = dock()
+  local covered = hasWindow(root) or hasWindow(gameRoot()) or (d and d.isOpen and d.isOpen()) or false
+  local map = modules.game_mapoverlay
+  if covered and map and map.isShown and map.isShown() then
+    restoreOverlay = true
+    map.setShown(false)
+  end
+  if covered ~= (covers.windows == true) then M.setCover('windows', covered) end
+  if not covered and restoreOverlay then
+    restoreOverlay = false
+    if map and map.setShown and not fullOpen then map.setShown(true) end
+  end
+end
+
 -- ---------------------------------------------------------------- watching
 local function tick()
   tickEvent = nil
   if not g_game.isOnline() then return end
   if fullMapOn() ~= fullOpen then M.onFullMap(fullMapOn()) end
+  M.refreshWindowCover()
   -- the minimap where it belongs (a window opened in another column, a column more or less); while hidden, the one
   -- the login restore put back in a hidden column floats first: it is no new window
   sync()
@@ -548,6 +582,7 @@ local function onGameStart()
 end
 
 local function onGameEnd()
+  restoreOverlay = false
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
   if migrateEvent then removeEvent(migrateEvent) migrateEvent = nil end
   -- the panels and the minimap's place show again for the base layout save and the next login (the saved flag hides

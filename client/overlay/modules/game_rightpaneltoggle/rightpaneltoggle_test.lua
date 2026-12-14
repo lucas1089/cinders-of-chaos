@@ -294,6 +294,23 @@ eq(minimap.height, 160, 'its own height: the view widens')
 eq(panel1.kids[1].id, 'chaosMinimapStandIn', 'the stand-in keeps its place')
 eq(expandBtn.visible, false, 'no expand button while it spans')
 eq(M.minimapRect().width, 1280 - rp.kids[1].x, 'minimapRect for the dock')
+M.refreshWindowCover()
+eq(minimap.visible, false, 'dock covers minimap')
+dockOpen = false
+local talk = widget('UIWindow', 'npcTalkWindow', root)
+local shop = widget('UIWindow', 'tradeWindow', root)
+local mapShown = true
+modules.game_mapoverlay = {isShown = function() return mapShown end, setShown = function(on) mapShown = on end}
+M.refreshWindowCover()
+eq(mapShown, false, 'talk hides Tab')
+talk:hide()
+M.refreshWindowCover()
+eq(minimap.visible, false, 'trade still up')
+shop:hide()
+M.refreshWindowCover()
+eq(mapShown, true, 'Tab restored on last close')
+modules.game_mapoverlay = nil
+eq(minimap.visible, true, 'last window closed')
 -- a window opens in another column: back in its column at its own size
 local other = widget('UIMiniWindow', 'battleWindow', rp.kids[1])
 runEvents()

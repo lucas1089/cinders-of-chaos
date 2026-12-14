@@ -297,6 +297,18 @@ end
 -- conversation: the window is draggable and stays where the player puts it.
 local function placeWindow()
   if not conv or not alive(window) then return end
+  local root = rootPanel()
+  local panel = mapPanel()
+  local area = panel and panel.getPaddingRect and panel:getPaddingRect()
+  local side = area and area.width >= 820 and root and root.getRect and not (g_app and g_app.isMobile and g_app.isMobile()) and L.desktopRect(root:getRect())
+  if side then
+    window:setSize({ width = side.width, height = side.height })
+    window:setPosition({ x = side.x, y = side.y })
+    conv.placed = true
+    layoutContent()
+    clearPartners()
+    return
+  end
   local map = mapPanel()
   local c = conv.creature
   local p = player()
@@ -336,6 +348,8 @@ end
 
 local function showWindow()
   if not alive(window) then return end
+  local panels = modules.game_cinderspanels
+  if panels and panels.closeAll then panels.closeAll() end
   window:show()
   if conv and not conv.placed then placeWindow() else layoutContent() end
   window:raise()
