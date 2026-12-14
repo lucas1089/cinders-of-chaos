@@ -43,6 +43,8 @@ LEG = 10               # tiles between two waypoints on a floor (the helper's `p
 ENGINE_NODES = 512     # the engine's AStarNodes MAX_NODES (map.h): nodes made in one search
 ENGINE_CLOSED = 100    # closed nodes after which a search with no search distance gives up (map.cpp getPathMatching)
 ENGINE_SEARCH = (8, 12)  # the helper's search distance: max(the leg's distance + 8, 12) (tester_helper_core.lua H.searchDist)
+LEG_NODES = 400        # O1011: a leg of `legs` must be found within this many nodes, a margin under the engine's ENGINE_NODES (live run
+                       # 49163868206: the leg 42012,40867 -> 42020,40858 needed all 512 nodes here and the engine gave up there, twice)
 MAX_NODES = 600000     # A* nodes before a route gives up (a whole continent is about 400000 walkable tiles)
 D8 = ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1))
 FLAG_BLOCK_SOLID, FLAG_BLOCK_PATH, FLAG_FLOOR_DOWN = 1, 4, 1 << 8
@@ -288,11 +290,11 @@ def _dir_of(ox, oy):
     return 4 if ox == -1 else 5
 
 
-def engine_path(walkable, start, goal, max_target=1, search=0, min_target=0):
+def engine_path(walkable, start, goal, max_target=1, search=0, min_target=0, nodes_max=ENGINE_NODES):
     """Map::getPathMatching of the engine for a player with fullPathSearch (clear sight taken as given): Dijkstra by f (10 a
     straight step, 25 a diagonal; creatures and fields left out), the lowest f and then the oldest node first, ENGINE_NODES
-    nodes made at most, and with search 0 no more than ENGINE_CLOSED closed nodes. -> [(x, y, z) ...] from start (excluded) to
-    the end tile, [] when start is already in range, None when the engine finds nothing"""
+    nodes made at most (`nodes_max`), and with search 0 no more than ENGINE_CLOSED closed nodes. -> [(x, y, z) ...] from start
+    (excluded) to the end tile, [] when start is already in range, None when the engine finds nothing"""
     sx, sy, z = start
     gx, gy = goal[0], goal[1]
     if goal[2] != z:
@@ -345,7 +347,7 @@ def engine_path(walkable, start, goal, max_target=1, search=0, min_target=0):
                     closed -= 1
                 heapq.heappush(heap, (nf, j))
             else:
-                if len(nodes) >= ENGINE_NODES:
+                if len(nodes) >= nodes_max:
                     stop = True
                     break
                 table[(px, py)] = len(nodes)
@@ -372,11 +374,12 @@ def legs(path, walkable, doors=(), leg=LEG, avoid=()):
     """the waypoints of `path` (as waypoints()) with each leg on a floor one the engine's search finds from the waypoint
     before it, by the helper's search distance: the farthest tile of the path within `leg` that engine_path reaches (to within
     one tile, as `path toward` asks), else a nearer one; a step of one tile always goes. O1007: `avoid`, tiles found taken in
-    game: the engine's search leaves creatures out, so a leg whose engine path crosses one is cut shorter"""
+    game: the engine's search leaves creatures out, so a leg whose engine path crosses one is cut shorter. O1011: found within LEG_NODES
+    nodes, not the engine's last one (a leg at the limit failed live where the search here just found it)"""
     avoid = set(avoid or ())
 
     def finds(a, b):
-        p = engine_path(walkable, a, b, 1, search_dist(a, b))
+        p = engine_path(walkable, a, b, 1, search_dist(a, b), nodes_max=LEG_NODES)
         return p is not None and not (avoid and any(t in avoid for t in p))
     if not path:
         return []

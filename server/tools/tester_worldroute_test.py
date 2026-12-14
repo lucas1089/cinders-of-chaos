@@ -140,6 +140,22 @@ for a, b in zip([p5[0]] + lg5, lg5):
     ok(ep is not None and (6, 3, 7) not in ep, 'legs: the engine path of %s -> %s does not cross the taken tile' % (a, b))
 ok(len(R.legs(p5, r5.walkable)) < len(lg5), 'without avoid the engine would cut back through the taken gap')
 
+# O1011: a leg the engine finds only with its last nodes (live run 49163868206: 42012,40867 -> 42020,40858 needed all 512 here and
+# the engine gave up live, twice) is no leg; legs keeps every leg within LEG_NODES
+a11, b11 = (20, 40, 7), (28, 33, 7)
+ok(R.engine_path(fw, a11, b11, 1, R.search_dist(a11, b11)) is not None, 'the 8 x 7 diagonal is found within the engine\'s 512 nodes')
+eq(R.engine_path(fw, a11, b11, 1, R.search_dist(a11, b11), nodes_max=R.LEG_NODES), None, '... not within LEG_NODES')
+ok(R.LEG_NODES < R.ENGINE_NODES, 'LEG_NODES is a margin under the engine\'s limit')
+p11 = [(20 + i, 40 - i, 7) for i in range(0, 8)] + [(28, 33, 7)]
+lg11 = R.legs(p11, fw)
+ok(lg11[0] != (28, 33, 7) and lg11[-1] == (28, 33, 7), 'legs: the diagonal is cut (%s)' % lg11)
+prev, bad = p11[0], 0
+for w in lg11:
+    if R.engine_path(fw, prev, w, 1, R.search_dist(prev, w), nodes_max=R.LEG_NODES) is None:
+        bad += 1
+    prev = w
+eq(bad, 0, 'legs: every leg is found within LEG_NODES')
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldroute_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))
