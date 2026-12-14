@@ -239,6 +239,25 @@ local function tourEntry(view, item, done, viaMenu)
 end
 
 local function tourView(view, done)
+  if cfg.only and cfg.only.panels_preview then
+    closeStrayWindows()
+    local panels = modules.game_cinderspanels
+    if ChaosLocale then ChaosLocale.set("pt-BR", true) end
+    modules.game_bagpanel.selectPage("main")
+    return later(1300, function()
+      panels.toggle("C")
+      holdStill(view, "cinders_character", "C", function()
+        panels.toggle("I")
+        holdStill(view, "cinders_compare", "C + I", function()
+          panels.toggle("C")
+          holdStill(view, "cinders_inventory", "I", function()
+            panels.closeAll()
+            done()
+          end)
+        end)
+      end)
+    end)
+  end
   closeStrayWindows()
   local i = 0
   local plan, skipped = L.plan(treeHubs(), cfg.only)

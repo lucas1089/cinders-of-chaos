@@ -6,6 +6,14 @@
 -- New texts: add them here (python3 -I tools/ci/check_locales.py --missing prints the lines to fill in).
 ChaosLocaleStrings = ChaosLocaleStrings or {}
 ChaosLocaleStrings['pt-BR'] = {
+  ["Axe Fighting"] = "Machados",
+  ["Capacity"] = "Capacidade",
+  ["Club Fighting"] = "Clavas",
+  ["Distance Fighting"] = "Combate à distância",
+  ["Fist Fighting"] = "Combate desarmado",
+  ["Level progress"] = "Progresso de nível",
+  ["Stamina"] = "Vigor",
+  ["Sword Fighting"] = "Espadas",
   -- client/overlay/data/styles/10-windows.otui
   ["Mode: \"Chat On\""] = "Modo: \"Chat On\"",
   ["Click \"Ok\" to assign the hotkey. Click \"Clear\" to remove the hotkey from \""] = "Clique em \"Ok\" para definir o atalho. Clique em \"Limpar\" para tirar o atalho de \"",

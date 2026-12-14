@@ -1,0 +1,12 @@
+Module
+  name: game_cinderspanels
+  description: Desktop character sheet and equipment panels
+  sandboxed: true
+  autoload: true
+  autoload-priority: 1070
+  dependencies:
+    - game_bagpanel
+    - client_chaos_topbar
+  scripts: [ panels ]
+  @onLoad: init()
+  @onUnload: terminate()
