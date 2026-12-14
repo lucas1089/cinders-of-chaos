@@ -1585,3 +1585,5 @@ No base patch for the login with Google or Discord (O903): `client_chaos_sociall
 `0249` fix (O1005): its `effect.h` hunk carried the three lines before `0243`'s comment of `drawsHd` as context, so it left a `.rej` with `--fuzz=0` on the real chain (the default fuzz of `assemble_client.sh` applied it); the hunk now carries `0243`'s two comment lines (`@@ -68,6 +68,8 @@`), and `0001`-`0250` apply with `--fuzz=0` on the base tree of `windows-assets`.
 
 `0252` for `modules/corelib/keybinds.lua` and `modules/game_walking/walking.lua` limits desktop keyboard walking to WASD with chat off. Existing and new profiles normalize on activation. Smart Walk combines adjacent keys. The arrow keys, keypad and separate diagonals no longer walk. Mobile controls are unchanged.
+
+`0253` for `modules/game_playerdeath/playerdeath.lua` and `modules/client_entergame/characterlist.lua` preserves the death window after a connection timeout. OK retries the selected character even offline. Cancel returns to the character list. A new login releases the old input lock. Run `python3 -I client/tools/death_relog_patch_test.py` to compare the two states under LuaJIT and Lua 5.3.

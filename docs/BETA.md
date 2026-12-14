@@ -113,7 +113,9 @@ Como ficam os outros dois:
 - **Atlas das Brasas** (`emberatlas_config.lua` `enabled = false`): continua como estava. Fase 3 do O871 pronta e desligada.
 
 Portão do Rift Atlas no beta: as fendas precisam abrir no mapa da campanha. As grades de instância seguem como antes.
-O teste: um bot de nível 100 sela uma fenda de tier 1 no mundo instalado e ganha um ponto.
+Em 14/12, um Mystic de nível 100 abriu uma fenda de tier 1 no mundo instalado. O [teste do Atlas](https://github.com/lucas1089/cinders-of-chaos/actions/runs/49330338359)
+confirmou que o saldo disponível passou de zero a três pontos. A configuração concede um por conclusão inédita, um por terminar sem mortes e outro pelo tempo.
+O teste usou o comando de teste para selar a fenda. Falta repetir a conclusão em combate normal e verificar a abertura pelo menu Adventure e pelo HUD.
 
 Para o endgame: o Rift Atlas abre no 100, dentro da faixa de 300 a 500. Não precisa mudar.
 O que fica tarde são os mapas de pedra-guia, do nível 1100 em diante. Nenhum jogador chega lá no beta.
@@ -139,7 +141,7 @@ Pelo app: AR > Mapa e conteúdo > Mundo gerado > Voltar ao mapa anterior. Pelo s
 
 No beta o PvP é **só por escolha do jogador**. Ninguém ataca quem não ligou o PvP.
 O986 está pronto: botão PvP no canto inferior esquerdo, troca em 10 s, nunca durante luta (server/README.md "PvP by choice (O986)").
-Dois bots passaram no [teste de adesão ao PvP](https://github.com/lucas1089/cinders-of-chaos/actions/runs/48968318694) com `closed_pvp_optin`. A equipe ainda precisa conferir o botão e as restrições no cliente do beta.
+Dois bots passaram no [teste de adesão ao PvP](https://github.com/lucas1089/cinders-of-chaos/actions/runs/49329327936) de 14/12 com `closed_pvp_optin`. A equipe ainda precisa conferir o botão e as restrições no cliente do beta.
 O beta só abre com o PvP opcional pronto e testado. Os testes de PvP dos bots (O811) rodam só entre bots que ligaram o PvP.
 Se o O986 não passar no seu teste até 08/01, o beta abre com `worldType "no-pvp"` e a arena. Nunca com PvP aberto.
 

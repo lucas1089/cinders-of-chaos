@@ -9486,6 +9486,7 @@ class Pure658(unittest.TestCase):
             'closed_raid': first('raid_config.lua', r'^\tminLevel = (\d+)'),
             'descent_walk': first('descent_config.lua', r'^\tminLevel = (\d+)'),
             'rift_walk': first('rift_config.lua', r'\{minLevel = (\d+), pick'),
+            'closed_rift_atlas': first('rift_config.lua', r'\{minLevel = (\d+), pick'),
             'nemesis_walk': first('nemesis_config.lua', r'birth = \{.*?minLevel = (\d+)'),
             'pocket_walk': first('pocketboss_config.lua', r'raid = \{minLevel = (\d+)'),
             'wsmap_walk': first('waystone_tiers_config.lua', r'tester = \{minLevel = (\d+)'),
