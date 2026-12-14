@@ -640,6 +640,7 @@ return {
 			"Reabastecer: nada foi usado nesta sessão de caçada ainda.",
 		["Restock: you need %d gold (carried or in the bank)."] =
 			"Reabastecer: você precisa de %d de ouro (com você ou no banco).",
+		["Delivery incomplete. Refunded %d gold to your bank."] = "Entrega incompleta. Devolvemos %d de ouro ao seu banco.",
 		["Restocked %s for %d gold."] = "Reabastecido: %s por %d de ouro.",
 		[" Some went to your inbox (no room or capacity)."] =
 			" Parte foi para sua caixa de entrada (sem espaço ou capacidade).",

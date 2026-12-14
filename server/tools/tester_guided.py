@@ -53,6 +53,7 @@ LIMIT_ROW = {
     'closed_guildboss': (720, 'GB_BUDGET 480 s, GB_ENTER_WAIT 30 s and the walk'),
     'rift': (600, 'a rift key and its tier played on the helper\'s spot (RIFT_BUDGET 420 s)'),
     'rift_walk': (960, 'RIFT_BUDGET_TWO 660 s of a rift of two floors and the walk to the temple'),
+    'closed_rift_atlas': (300, 'a tier-one key, a TEST ONLY seal and the Rift Atlas reply'),
     'greater_rift': (900, 'a Greater Rift Key opened, sealed and failed: two rift budgets'),
     'pinnacle_party': (2400, 'five bots geared, the Recommended tree, the fight (300-420 s by pinnacle_model.py) and the walks of all'),
     'pinnacle_walk': (1200, 'a pinnacle boss alone: 420 s by the model, twice for a weak bot, and the walk to the Keeper'),
@@ -232,6 +233,7 @@ ROWS = [
     C('rift_layout', A_END, 'reads the rift map', 'walkable tiles per monster as the layout model'),
     C('rift_walk', A_END, 'walks a rift on foot to its guardian', 'the guardian falls or the floor is reached'),
     C('greater_rift', A_END, 'opens, seals and fails a Greater Rift Key', 'the key climbs, then drops one'),
+    C('closed_rift_atlas', A_END, 'seals tier one on a fresh level 100 tester (TEST ONLY)', 'new points in the Rift Atlas', closed=True),
     C('closed_greater', A_END, 'reads the Greater Rift boards', 'no tester bot on them', closed=True, systems=('greater_ladder',)),
     # O864 phase 7: the Realm War; while realmwar_config.lua enabled = false the check says SKIP "realm war off"
     C('closed_realmwar', A_END, 'credits one rift of tier 15 to its Realm War side', 'the war points as realm_war_model.py', closed=True),

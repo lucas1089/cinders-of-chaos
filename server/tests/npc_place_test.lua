@@ -334,6 +334,21 @@ do
 	check(not F.hears(5, handler, "hi ysolde"), "focused on Mordecai: a greeting naming Ysolde leaves him")
 	check(F.hears(5, handler, "trade"), "focused on Mordecai: the rest of the talk stays with him")
 	check(F.hears(5, handler, "hi"), "focused on Mordecai: a plain hi stays with him")
+	local releasedCid = nil
+	function handler:releaseFocus(c)
+		releasedCid = c
+		self.focused = false
+	end
+	check(not F.hears(5, handler, "hi ysolde"), "focused on Mordecai with releaseFocus: hi ysolde leaves him")
+	eq(releasedCid, 5, "focused on Mordecai: releaseFocus receives player cid")
+	eq(handler:isFocused(5), false, "focused on Mordecai: focus cleared so later talk is ignored")
+	local removedCid = nil
+	local handler2 = {talkRadius = 3, focused = true}
+	function handler2:isFocused() return self.focused end
+	function handler2:removeFocus(c) removedCid = c; self.focused = false end
+	check(not F.hears(5, handler2, "hi ysolde"), "focused on Mordecai with removeFocus fallback: hi ysolde leaves him")
+	eq(removedCid, 5, "focused on Mordecai: removeFocus fallback receives player cid")
+	eq(handler2:isFocused(5), false, "focused on Mordecai: removeFocus fallback clears focus")
 	meNpc.id, meNpc.pos, meNpc.name = 40, {x = 100, y = 100, z = 7}, "Warden Ysolde"
 	handler.focused = false
 	check(F.hears(5, handler, "hi warden ysolde"), "Ysolde hears the greeting that names her")

@@ -106,6 +106,31 @@ int main()
 	b.rivals = nullptr;
 	a.guildId = b.guildId = 0;
 
+	// protection zone (temple, PZ): rivals, PvP switch, skull fight and solid flag still pass (unless depot/house door)
+	TileFacts pz = tile;
+	pz.protectionZone = true;
+	a.flags = FLAG_SOLID;
+	check(playerPasses(a, b, pair, pz), "PZ: solid flag still passes");
+	a.flags = FLAG_PVP_OPEN;
+	b.flags = FLAG_PVP_OPEN;
+	check(playerPasses(a, b, pair, pz), "PZ: PvP switches still pass");
+	a.flags = b.flags = 0;
+	pair.fighting = true;
+	check(playerPasses(a, b, pair, pz), "PZ: skull fight still passes");
+	pair.fighting = false;
+	a.guildId = 3;
+	b.guildId = 9;
+	a.rivals = &rivals;
+	check(playerPasses(a, b, pair, pz), "PZ: rival guilds still pass");
+	a.rivals = nullptr;
+	a.guildId = b.guildId = 0;
+	t = pz;
+	t.depot = true;
+	check(!playerPasses(a, b, pair, t), "PZ + depot stays single");
+	t = pz;
+	t.houseDoor = true;
+	check(!playerPasses(a, b, pair, t), "PZ + house door stays single");
+
 	// summons of the party
 	Side mover, master;
 	check(partySummonPasses(mover, master, true, false, tile), "a party member's summon passes");

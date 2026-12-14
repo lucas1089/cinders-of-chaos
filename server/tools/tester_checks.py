@@ -3495,6 +3495,63 @@ async def greater_wait_out(io, limit):
     return s
 
 
+async def check_closed_rift_atlas(io, name, cls, level):
+    """Beta F5. A fresh level-100 character opens a tier-one rift and reads the real Atlas after a TEST ONLY seal."""
+    def result(status, text):
+        return Result('closed_rift_atlas', name, cls, status, text)
+
+    async def atlas():
+        msg = await io.request('riftAtlas', 'open', {}, ['state'], ANSWER)
+        return (msg or {}).get('data') or {}
+
+    if level != 100:
+        return result(SKIP, 'the beta threshold check needs a fresh level 100 character')
+    initial = await io.helper('rift state', 'rift', ANSWER)
+    if not initial or initial.get('inside') or initial.get('level') != 100:
+        return result(SKIP, 'need a level 100 tester outside a rift')
+    io.raid_mode([name], True, keep_flee=True)
+    opened = False
+    try:
+        if not initial.get('pz') and not await io.go('town'):
+            return result(SKIP, 'could not reach the temple')
+        before = await atlas()
+        if not isinstance(before.get('earned'), int):
+            return result(FAIL, 'Rift Atlas did not return earned points at level 100')
+        if before['earned'] != 0:
+            return result(SKIP, 'the tester already has Rift Atlas credit')
+        trace = {}
+        greater, key = await greater_open(io, trace, 'rift key 1')
+        if greater is None:
+            return result(SKIP, trace.get('why', 'could not open a tier-one rift'))
+        opened = True
+        probe = await io.helper('rift state', 'rift', ANSWER) or {}
+        run = probe.get('run') or {}
+        if greater or key.get('tier') != 1 or run.get('tier') != 1 or probe.get('level') != 100:
+            return result(FAIL, 'expected level 100 inside a tier-one rift')
+        seal = await io.helper('rift seal', 'rift', ANSWER) or {}
+        if not seal.get('sealing'):
+            return result(FAIL, 'rift seal refused: %s' % seal.get('err', 'no answer'))
+        for _ in range(65):   # testerSeal works for at most three minutes
+            await io.sleep(3.0)
+            if not io.alive():
+                return result(SKIP, 'interrupted during the test seal')
+            state = await io.helper('rift state', 'rift', ANSWER) or {}
+            if (state.get('run') or {}).get('state') == 'success':
+                break
+            if state.get('inside') is False:
+                return result(FAIL, 'left the rift before confirming the seal')
+        else:
+            return result(FAIL, 'tier-one seal timed out')
+        after = await atlas()
+        if not isinstance(after.get('earned'), int) or after['earned'] < 1 or after.get('points') != after['earned']:
+            return result(FAIL, 'sealed tier one but Atlas earned %s, free %s' % (after.get('earned'), after.get('points')))
+        return result(PASS, 'level 100, tier 1 sealed (TEST ONLY), Atlas earned 0 to %d, free %d' % (after['earned'], after['points']))
+    finally:
+        if opened:
+            await io.helper('rift close', 'rift', ANSWER)
+        io.raid_mode([name], False)
+
+
 async def check_greater_rift(io, name, cls, level):
     """a Greater Rift Key of tier 17 (TEST ONLY, `rift greater 2`) opened like any key, sealed (`rift seal`: every monster struck through the real death
     events), the key it leaves climbs; then that key opened and the run failed (`rift fail`): the key drops one tier (rift_config.lua `greater`, O668)"""
@@ -13028,6 +13085,7 @@ CLOSED_CHECKS = [
     ('closed_pvp_fight', check_closed_pvp_fight, lambda c: True),   # O652: two testers fight in the Marches, only testers inside
     ('closed_battleground_match', check_closed_battleground_match, lambda c: True),   # O652: a match of testers only when 10 queue
     ('closed_pvp_optin', check_closed_pvp_optin, lambda c: True),   # O986: PvP by choice outside a PvP place, two testers, no hit
+    ('closed_rift_atlas', check_closed_rift_atlas, lambda c: True),
     ('closed_greater', check_closed_greater, lambda c: True),   # O668: the Greater Rift boards exist and hold no tester bot
     ('closed_realmwar', check_closed_realmwar, lambda c: True),   # O864 phase 7: one source's war points against realm_war_model.py; SKIP "realm war off"
     ('closed_spell_ranks', check_closed_spell_ranks, lambda c: True),   # O686 phase 8: SP and ranks of a hunt against the model's pace, the state message, H live
@@ -13150,7 +13208,7 @@ KEYS = tuple(k for k, _, _ in CHECKS)
 FIGHT_KEYS = frozenset([
     'closed_dungeon', 'dungeon_difficulty', 'weekly_challenge', 'closed_siege', 'closed_guildboss', 'closed_raid',
     'closed_arena_fight', 'closed_pvp_fight', 'closed_battleground_match',
-    'rift_walk', 'tower_walk', 'descent_walk', 'trial_walk', 'ascended_walk', 'omen_walk', 'pinnacle_walk', 'bounty_walk', 'bounty_elite_walk',
+    'closed_rift_atlas', 'rift_walk', 'tower_walk', 'descent_walk', 'trial_walk', 'ascended_walk', 'omen_walk', 'pinnacle_walk', 'bounty_walk', 'bounty_elite_walk',
     'bounty_boss_walk', 'mainquest_walk', 'nemesis_walk', 'pocket_walk', 'wsmap_walk', 'goblin_walk', 'vael_walk', 'boss_copy_walk',
     'kill_task_kills', 'ascension_walk', 'closed_spell_ranks', 'closed_spell_forms', 'closed_spell_combos', 'closed_spell_awaken', 'closed_spell_pvp',
     'closed_spell_dormant', 'closed_spell_signature', 'closed_spell_seals', 'closed_spell_seal_pinnacle', 'closed_spell_formgain', 'closed_spell_wire',
@@ -13165,6 +13223,7 @@ LEVEL_GATES = {
     'closed_siege': 100,         # siege_config.lua minLevel
     'closed_guildboss': 150,     # guildboss_config.lua minLevel
     'closed_raid': 800,          # raid_config.lua minLevel
+    'closed_rift_atlas': 100,
     'rift_walk': 100,            # rift_config.lua tiers[1].minLevel
     'tower_walk': 100,           # weeklychest_config.lua activities: the Infinity Tower run minLevel
     'descent_walk': 100,         # descent_config.lua minLevel

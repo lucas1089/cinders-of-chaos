@@ -232,15 +232,17 @@ diff --git a/src/client/game.cpp b/src/client/game.cpp
              const int ticks = std::clamp<int>(ticksLeft, 1, MaxScheduledWalkTicks);
              if (isKeyDown || ticksLeft <= lateQueueWindow) {
                  if (m_walkEvent) {
-@@ -874,6 +879,7 @@ bool Game::walk(Otc::Direction direction, bool isKeyDown)
-     if (m_localPlayer->isServerWalking()) {
-         m_protocolGame->sendStop();
-         m_localPlayer->finishServerWalking();
-+        m_localPlayer->chaosFreestepEndPath(); // Chaos (base patch 0250): a key ends the predicted path
+@@ -866,6 +871,9 @@ bool Game::walk(Otc::Direction direction, bool isKeyDown)
+         }
      }
  
-     if (isFollowing()) {
-@@ -895,6 +901,9 @@ bool Game::walk(Otc::Direction direction, bool isKeyDown)
++    // Cancel predicted steps before stopAutoWalk clears the path that identifies them.
++    if (isChaosFreestep() && m_localPlayer->isServerWalking())
++        m_localPlayer->chaosFreestepEndPath();
+     if (m_localPlayer->isAutoWalking()) {
+         m_localPlayer->stopAutoWalk();
+         m_protocolGame->sendStop();
+@@ -895,6 +903,9 @@ bool Game::walk(Otc::Direction direction, bool isKeyDown)
          return true;
      }
  
@@ -295,7 +297,7 @@ diff --git a/src/client/localplayer.cpp b/src/client/localplayer.cpp
      // last walk is not done yet; allow a tiny tail tolerance to avoid input repeat lag
      if (m_walking && (m_walkTimer.ticksElapsed() < std::max<int>(getStepDuration() - WalkTailToleranceTicks, 0)) && !isAutoWalking() && !isServerWalking())
          return false;
-@@ -188,7 +195,99 @@ void LocalPlayer::preWalk(Otc::Direction direction)
+@@ -188,7 +195,102 @@ void LocalPlayer::preWalk(Otc::Direction direction)
      if (m_preWalking.size() > 1)
          g_map.requestVisibleTilesCacheUpdate();
  
@@ -356,7 +358,10 @@ diff --git a/src/client/localplayer.cpp b/src/client/localplayer.cpp
 +
 +void LocalPlayer::chaosFreestepEndPath()
 +{
++    const bool hadPredicted = !m_chaosFreestepPath.empty() && isPreWalking();
 +    m_chaosFreestepPath.clear();
++    if (hadPredicted)
++        stopWalk();
 +}
 +
 +// Chaos (base patch 0250): each walk update with continuous walking; true when it took over the end of the step
@@ -395,7 +400,7 @@ diff --git a/src/client/localplayer.cpp b/src/client/localplayer.cpp
  }
  
  void LocalPlayer::cancelNewWalk(Otc::Direction dir)
-@@ -344,6 +443,7 @@ void LocalPlayer::stopAutoWalk()
+@@ -344,6 +446,7 @@ void LocalPlayer::stopAutoWalk()
      m_autoWalkDestination = Position();
      m_lastAutoWalkPosition = Position();
      m_autoWalkPathFindFlags = 0;
@@ -403,7 +408,7 @@ diff --git a/src/client/localplayer.cpp b/src/client/localplayer.cpp
  
      if (m_autoWalkContinueEvent) {
          m_autoWalkContinueEvent->cancel();
-@@ -359,6 +459,8 @@ void LocalPlayer::stopWalk() {
+@@ -359,6 +462,8 @@ void LocalPlayer::stopWalk() {
      Creature::stopWalk(); // will call terminateWalk
  
      m_preWalking.clear();
@@ -412,7 +417,7 @@ diff --git a/src/client/localplayer.cpp b/src/client/localplayer.cpp
  }
  
  void LocalPlayer::updateWalkOffset(uint8 totalPixelsWalked, bool inNextFrame)
-@@ -387,6 +489,10 @@ void LocalPlayer::updateWalk()
+@@ -387,6 +492,10 @@ void LocalPlayer::updateWalk()
  
      Creature::updateWalk();
  

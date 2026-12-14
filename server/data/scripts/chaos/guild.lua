@@ -879,11 +879,11 @@ function G.sendState(player, open, tab)
 	Chaos.send(player, OPCODE, "state", data)
 end
 
-function G.message(player, ok, text)
+function G.message(player, ok, text, source)
 	if text and text ~= "" then
 		text = Chaos.tx(player, text) -- the cores and helpers return English reasons
 		player:sendTextMessage(ok and MESSAGE_INFO_DESCR or MESSAGE_STATUS_SMALL, text)
-		Chaos.send(player, OPCODE, "message", {ok = ok and true or false, text = text})
+		Chaos.send(player, OPCODE, "message", {ok = ok and true or false, text = text, source = source})
 	end
 end
 
@@ -938,7 +938,7 @@ local function handle(player, action, data)
 	elseif STASH[action] and G.sendStash then
 		-- the Guild Stash window (O1006): it answers with the stash, not the guild window
 		ok, text = STASH[action](player, data)
-		G.message(player, ok, text)
+		G.message(player, ok, text, action)
 		G.sendStash(player, false)
 		return
 	else

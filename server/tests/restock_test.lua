@@ -175,6 +175,31 @@ local n = #sent
 say("open")
 eq(#sent, n, "hunt actions ignored")
 
+-- Failure of both destinations must not consume gold or supply credit.
+local oldInbox = p.getInbox
+function p:getInbox() return nil end
+s.supplies = {[7618] = {n = 5}}
+local balance = p.bankGold
+say("restockQuote")
+say("restock")
+eq(p.bankGold, balance, "all refused: full bank refund")
+say("restockQuote")
+eq(sent[#sent].data.gold, 225, "the five supplies can still be bought")
+-- The first rune lands, the second is rejected. Five of seven charges were replaced.
+local delivered = 0
+function p:getInbox()
+	return {addItem = function(_, id, n)
+		if id == 2268 and n == 5 and delivered == 0 then delivered = 1 return {} end
+	end}
+end
+s.supplies = {[2268] = {n = 7}}
+say("restockQuote")
+say("restock")
+eq(p.bankGold, balance - 220, "only the delivered rune was charged")
+say("restockQuote")
+eq(sent[#sent].data.gold, 220, "the last two charges still require one rune")
+p.getInbox = oldInbox
+
 -- the fee in the quote
 ChaosRestockConfig.priceMult = 1.10
 s.supplies = {[7618] = {n = 10}}

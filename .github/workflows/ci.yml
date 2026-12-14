@@ -1398,6 +1398,10 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosselfsync_test.cpp -o "$d/chaosselfsync_asan"
           "$d/chaosselfsync_asan"
 
+      - name: Death window reconnect after a timeout (base patch 0253)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/death_relog_patch_test.py
+
       - name: Continuous walking (base patch 0250, O1003; patch shape and C++ header)
         if: env.CI_ALL == 'true'
         run: |

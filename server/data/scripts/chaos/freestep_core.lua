@@ -111,6 +111,9 @@ function F.playerPasses(mover, other, pair, tile)
 	if not (tile.ground and tile.walkStack) or tile.depot or tile.houseDoor or tile.pvpZone then
 		return false
 	end
+	if tile.protectionZone then
+		return true
+	end
 	if hasBit(mover.flags, F.SOLID) or hasBit(other.flags, F.SOLID) then
 		return false
 	end

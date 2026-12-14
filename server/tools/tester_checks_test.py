@@ -617,6 +617,51 @@ def loot_answer(**over):
     return a
 
 
+class RiftAtlasThreshold(unittest.TestCase):
+    class AtlasIO(FakeIO):
+        def __init__(self):
+            super().__init__()
+            self.entered = self.sealed = self.closed = False
+            self.credit, self.tier = 3, 1
+
+        async def request(self, opname, action, data, expect, timeout):
+            assert (opname, action, expect) == ('riftAtlas', 'open', ['state'])
+            points = self.credit if self.sealed else 0
+            return {'data': {'earned': points, 'points': points}}
+
+        async def use_item(self, cid):
+            self.entered = cid == 42
+
+        async def helper(self, command, kind, wait=4.0):
+            if command == 'rift key 1':
+                return {'tier': 1, 'keyClientId': 42, 'held': True}
+            if command == 'rift seal':
+                self.sealed = True
+                return {'sealing': True}
+            if command == 'rift close':
+                self.closed = True
+                return {}
+            return {'inside': self.entered, 'level': 100, 'pz': True,
+                    'run': {'tier': self.tier, 'state': 'success' if self.sealed else 'running'}}
+
+    def test_credit(self):
+        io = self.AtlasIO()
+        self.assertEqual(run(TX.check_closed_rift_atlas(io, 'A', 'Mystic', 100)).status, TX.PASS)
+        self.assertTrue(io.closed)
+
+    def test_missing_credit_or_wrong_run(self):
+        for field, value in [('credit', 0), ('tier', 2)]:
+            io = self.AtlasIO()
+            setattr(io, field, value)
+            self.assertEqual(run(TX.check_closed_rift_atlas(io, 'A', 'Mystic', 100)).status, TX.FAIL)
+            self.assertTrue(io.closed)
+
+    def test_level_and_closed_mode(self):
+        self.assertEqual(run(TX.check_closed_rift_atlas(self.AtlasIO(), 'A', 'Mystic', 99)).status, TX.SKIP)
+        self.assertNotIn('closed_rift_atlas', TX.CheckRun('A', 'Mystic', 100).todo())
+        self.assertIn('closed_rift_atlas', TX.CheckRun('A', 'Mystic', 100, closed=True).todo())
+
+
 class ContentRewards(unittest.TestCase):
     def io(self, loot=None, rift=None, waystone_err=None):
         way = {'tier': 8, 'loot': loot if loot is not None else loot_answer()}
@@ -9441,6 +9486,7 @@ class Pure658(unittest.TestCase):
             'closed_raid': first('raid_config.lua', r'^\tminLevel = (\d+)'),
             'descent_walk': first('descent_config.lua', r'^\tminLevel = (\d+)'),
             'rift_walk': first('rift_config.lua', r'\{minLevel = (\d+), pick'),
+            'closed_rift_atlas': first('rift_config.lua', r'\{minLevel = (\d+), pick'),
             'nemesis_walk': first('nemesis_config.lua', r'birth = \{.*?minLevel = (\d+)'),
             'pocket_walk': first('pocketboss_config.lua', r'raid = \{minLevel = (\d+)'),
             'wsmap_walk': first('waystone_tiers_config.lua', r'tester = \{minLevel = (\d+)'),
