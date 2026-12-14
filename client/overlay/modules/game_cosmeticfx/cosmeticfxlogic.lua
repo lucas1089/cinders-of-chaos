@@ -371,17 +371,6 @@ function CF.markMargins(U, px, py, size)
   return math.floor(U + px * U / CF.TILE_PX - size / 2 + 0.5), math.floor(U + py * U / CF.TILE_PX - size / 2 + 0.5)
 end
 
--- the screen size of a tile of the map panel: visible dimension and rect; keepAspect = isKeepAspectRatioEnabled
-function CF.tileSize(rectW, rectH, visW, visH, keepAspect)
-  if not rectW or not visW or visW <= 0 or visH <= 0 then return 64, 64 end
-  local w, h = rectW / visW, rectH / visH
-  if keepAspect then
-    local s = math.min(w, h)
-    return s, s
-  end
-  return w, h
-end
-
 -- a glow widget (map pixels: the engine draws creature widgets in the map's own coordinates)
 function CF.glowSize(spriteSize)
   return (spriteSize or 32) * CF.GLOW_TILES

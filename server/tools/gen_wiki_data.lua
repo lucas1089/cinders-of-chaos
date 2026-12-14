@@ -246,6 +246,8 @@ function W.load()
 	local D = Gen.load()
 	D.codex = Gen.build(D)
 	D.raid = cfg("raid_config")
+	D.currencyMerge = cfg("currency_merge_config")
+	dofile("data/scripts/chaos/currency_merge_core.lua")
 	D.uberCfg = cfg("uber_config")
 	D.descent = cfg("descent_config")
 	D.invasion = cfg("invasion_config")
@@ -899,8 +901,11 @@ function W.bossEntries(D)
 		end
 		uRows[#uRows + 1] = {u.name, table.concat(from, ", ")}
 	end
+	local mergeCfg = D.currencyMerge
+	local mergeOn = mergeCfg ~= nil and ChaosCurrencyMergeCore ~= nil
+		and ChaosCurrencyMergeCore.row(mergeCfg, "sepulchre_marks") ~= nil
 	local vRows = {}
-	for _, v in ipairs((rc.vendor and rc.vendor.offers) or {}) do
+	for _, v in ipairs((rc.vendor and (rc.vendor.pool or rc.vendor.offers)) or {}) do
 		vRows[#vRows + 1] = {v.name, num(mergeOn and ChaosCurrencyMergeCore.price(mergeCfg, "sepulchre_marks", v.price) or v.price),
 			num(v.weekly)}
 	end

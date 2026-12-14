@@ -20,6 +20,11 @@ local hud, offerWindow, shopWindow, infoWindow
 local window
 local current = 'info'
 local shopOpen = false
+local data -- the last hud data
+local receivedAt = 0
+local offer -- the open offer
+local offerAt = 0
+local info
 
 local function applyPages()
   if not window then return end
@@ -64,11 +69,6 @@ local function closePage(key)
   end
   applyPages()
 end
-local data -- the last hud data
-local receivedAt = 0
-local offer -- the open offer
-local offerAt = 0
-local info
 local tickEvent, hideEvent
 local handlers = {}
 local reported = {}

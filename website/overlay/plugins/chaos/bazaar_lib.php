@@ -546,9 +546,9 @@ final class ChaosBazaar {
 			$bidId = (int)($bidRow['id'] ?? 0);
 			$snipe = $now + (int)$c['snipeMinutes'] * 60;
 			$ends = $buyout ? $now : max((int)$l['ends_at'], $snipe);
-			// the listing takes the bid only if nobody bid since the bidder read it (current_bid_id unchanged)
+			// the listing takes the bid only if nobody bid since the bidder read it (current_bid_id unchanged) and it is still open
 			$ok = $this->db->exec('UPDATE `chaos_bazaar_listings` SET `current_bid` = ?, `current_bid_id` = ?, `bidder_account_id` = ?, `bids` = `bids` + 1, `ends_at` = ?
-				WHERE `id` = ? AND `status` = \'active\' AND `current_bid_id` = ?;', [$amount, $bidId, $accountId, $ends, $listingId, $prevBidId]);
+				WHERE `id` = ? AND `status` = \'active\' AND `current_bid_id` = ? AND `ends_at` > ?;', [$amount, $bidId, $accountId, $ends, $listingId, $prevBidId, $now]);
 			if ($ok !== 1) {
 				$this->db->rollback();
 				return array(false, 'Someone bid first: look at the new price.');
@@ -631,7 +631,8 @@ final class ChaosBazaar {
 			return false;
 		}
 		if ($l['status'] === 'active') {
-			if ($this->db->exec("UPDATE `chaos_bazaar_listings` SET `status` = 'settling' WHERE `id` = ? AND `status` = 'active';", [$listingId]) !== 1) {
+			if ($this->db->exec("UPDATE `chaos_bazaar_listings` SET `status` = 'settling' WHERE `id` = ? AND `status` = 'active' AND `current_bid_id` = ? AND `ends_at` <= ?;",
+					[$listingId, (int)$l['current_bid_id'], $now]) !== 1) {
 				return false;
 			}
 			$l['status'] = 'settling';

@@ -8,6 +8,7 @@ local leaveButton = nil     -- the panel's Leave button (towerskip.lua TowerSkip
 local lastLeaveMs = nil
 local stateAtMs = 0
 local tickEvent = nil
+local seasonTimerEvent = nil
 local towerState = nil      -- the last {action = 'state'} of the server
 local lastSkipMs = nil
 local AUTO_SKIP_KEY = 'chaosTowerAutoSkip' -- global per client install
@@ -745,8 +746,6 @@ function stopShimmer()
     shimmerEvent = nil
   end
 end
-
-local seasonTimerEvent = nil
 
 local function formatTimeRemaining(seconds)
     if seconds <= 0 then return "Now" end
