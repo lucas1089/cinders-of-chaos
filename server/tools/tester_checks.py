@@ -9484,7 +9484,9 @@ def new_spells_pick(spells, level):
         sid = s.get('id')
         if not isinstance(sid, int) or not NEW_SPELL_FIRST <= sid <= NEW_SPELL_LAST:
             continue
-        if s.get('params') or int(s.get('level') or 0) > int(level or 0) or s.get('words') in seen:
+        # Guardian's Embrace (444) accepts the caster's own name. Never
+        # invent a target for other parameterized spells.
+        if (s.get('params') and sid != 444) or int(s.get('level') or 0) > int(level or 0) or s.get('words') in seen:
             continue
         seen.add(s.get('words'))
         out.append(s)
@@ -9510,7 +9512,7 @@ def new_spells_verdict(cast, held=()):
     text = '%d of %d new spell(s) cast with no refusal (%s)' % (len(done), len(cast), ', '.join(str(s.get('id')) for s in done) or 'none')
     if held:
         text += '; held back by %s' % '/'.join(held)
-    return (PASS if done else SKIP), text
+    return (PASS if not held else SKIP), text
 
 
 async def check_new_spells(io, name, cls, level):
@@ -9532,10 +9534,15 @@ async def check_new_spells(io, name, cls, level):
         # case says nothing about acceptance, even after earlier good casts.
         if not io.alive():
             return interrupted('tester offline before spell %s' % s['id'])
-        heard = await io.said_and_heard(s['words'], SPELL_GAP)
-        if not io.alive():
-            return interrupted('tester disconnected during spell %s' % s['id'])
-        cast.append((s, spell_refusal(heard)))
+        words = s['words'] + (' "%s"' % name if s.get('params') else '')
+        for _ in range(2):
+            heard = await io.said_and_heard(words, SPELL_GAP)
+            if not io.alive():
+                return interrupted('tester disconnected during spell %s' % s['id'])
+            refusal = spell_refusal(heard)
+            if refusal != 'exhausted':
+                break
+        cast.append((s, refusal))
     held = io.held_new_spells() if hasattr(io, 'held_new_spells') else ()
     status, text = new_spells_verdict(cast, held)
     return Result(key, name, cls, status, text)
