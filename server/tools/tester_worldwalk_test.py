@@ -1210,6 +1210,95 @@ ok(any(l.startswith('walk (O1008): 3 step(s) onto a waypoint') and '(1 refused),
 ok('    tries (O1008): ' + txt in lines, 'the tries line under the FAIL line')
 eq(W.main(['--walk']), 2, 'walk: usage without a server folder')
 
+# ---------------------------------------------------------------- O1011: a monster pack round the bot (live runs 49142230795 / 49163868206)
+# replica: monsters are solid, named by `tile`, close in after a step, die one every KILL_SECS of a wait within FIGHT_REACH
+pw = {(x, y, 7) for x in range(40) for y in range(12)}
+pr = WR.Router.from_grid(pw)
+hio = WRP.HelperIO(pr, (5, 5, 7), creatures={(6, 5, 7), (9, 5, 7), (30, 5, 7)})
+eq(hio.free((6, 5, 7)), False, 'replica: a monster tile is not free')
+eq(asyncio.run(hio.helper('tile 6 5 7', 'tile'))['creature'], True, 'replica: `tile` names the creature')
+eq(asyncio.run(hio.helper('tile 7 5 7', 'tile'))['creature'], False, 'replica: an empty tile has none')
+asyncio.run(hio.walk([(0, 1)]))
+ok((9, 5, 7) not in hio.creatures and any(WR.cheb(c, hio.pos) == 1 for c in hio.creatures if c != (6, 5, 7)),
+   'replica: a monster within %d tiles closes in after a step (%s)' % (WRP.AGGRO_REACH, sorted(hio.creatures)))
+ok((30, 5, 7) in hio.creatures, 'replica: a far monster stays')
+asyncio.run(hio.sleep(WRP.KILL_SECS * 2))
+eq((len(hio.killed), (30, 5, 7) in hio.creatures), (2, True), 'replica: two kills in a wait of two kill times, the far one left')
+
+# the bot among a pack: every tile beside it taken but one, the way out blocked
+ring = {(4 + dx, 5 + dy, 7) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)}
+preg = [{'id': 'act:p', 'start': (4, 5, 7), 'targets': [W.target('act:p:zone:far', 'zone', 'act:p', (35, 5, 7), 'Past the pack')]}]
+real_waits = W.PACK_WAITS
+W.PACK_WAITS = 0
+try:
+    got = W.walk_offline(pr, preg, creatures=set(ring))
+finally:
+    W.PACK_WAITS = real_waits
+ok(got[0]['result'] != 'ok' and got[0]['ended'] == [4, 5, 7], 'the fault reproduced: no fight wait, the walk gives out in the pack (%s)'
+   % got[0])
+got = W.walk_offline(pr, preg, creatures=set(ring))
+eq(got[0]['result'], 'ok', 'the bot fights where it stands and walks on (%s)' % got[0])
+ok(got[0]['routes'].get('pack_waits', 0) >= 1, 'the wait is counted (%s)' % got[0]['routes'])
+
+
+class PackIO:
+    """pack_beside / wait_pack: a helper `tile` answer per tile, a clock, a flee log"""
+
+    def __init__(self, taken, pz=False, flee_at=None):
+        self.taken, self.pz, self.clock, self.flee_log, self.asked = set(taken), pz, 0.0, [], []
+        self.flee_at = flee_at
+
+    def alive(self):
+        return True
+
+    def now(self):
+        return self.clock
+
+    async def sleep(self, s):
+        self.clock += s
+        if self.flee_at is not None and self.clock >= self.flee_at:
+            self.flee_log.append((self.clock, 'health'))
+            self.flee_at = None
+        if self.taken:
+            self.taken.pop()
+
+    async def helper(self, command, kind, wait=4.0):
+        w = command.split()
+        if w[0] == 'tile':
+            p = tuple(int(v) for v in w[1:4])
+            self.asked.append(p)
+            return {'creature': p in self.taken, 'pz': self.pz}
+        return {'pos': [4, 5, 7]}
+
+
+eq(asyncio.run(W.pack_beside(PackIO({(5, 5, 7)}), pr, (4, 5, 7))), True, 'a monster beside the bot')
+eq(asyncio.run(W.pack_beside(PackIO(set()), pr, (4, 5, 7))), False, 'nobody beside it')
+eq(asyncio.run(W.pack_beside(PackIO({(5, 5, 7)}, pz=True), pr, (4, 5, 7))), False, 'a creature in a protection zone is an NPC')
+pio = PackIO(set())
+asyncio.run(W.pack_beside(pio, WR.Router.from_grid({(4, 5, 7), (5, 5, 7)}), (4, 5, 7)))
+eq(pio.asked, [(5, 5, 7)], 'only the tiles the map walks are asked')
+pst = W.new_state([], {})
+eq(asyncio.run(W.wait_pack(PackIO({(5, 5, 7), (3, 5, 7)}), pst, pr)), 'clear', 'the pack killed: clear')
+eq((pst['routes']['pack_waits'], pst['routes']['pack_clear']), (1, 1), 'the wait is counted')
+eq(asyncio.run(W.wait_pack(PackIO({(5, 5, 7)}, flee_at=1.0), pst, pr)), 'fled', 'a flee in the wait ends it')
+many = {(4 + dx, 5 + dy, 7) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)}
+
+
+class StillIO(PackIO):
+    async def sleep(self, s):
+        self.clock += s
+
+
+eq(asyncio.run(W.wait_pack(StillIO(many), pst, pr)), 'still', 'a pack that does not die: the wait ends after PACK_WAIT')
+pst['routes'].update(pack_waits=4, pack_clear=3)
+ok(any(l.startswith('walk (O1011): 4 wait(s)') and '(3 cleared)' in l for l in W.report_lines(pst)), 'the O1011 report line')
+eq(W.spawn_monsters('/nonexistent/spawn.xml'), set(), 'no spawn file: no monsters')
+sx = os.path.join(tempfile.mkdtemp(), 'spawn.xml')
+with open(sx, 'w') as f:
+    f.write('<spawns><spawn centerx="100" centery="200" centerz="7" radius="3"><monster name="A" x="1" y="-2" z="7" spawntime="60"/>'
+            '<npc name="N" x="0" y="0" z="7"/></spawn></spawns>')
+eq(W.spawn_monsters(sx), {(101, 198, 7)}, 'the spawn file: monster tiles, no NPC')
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldwalk_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

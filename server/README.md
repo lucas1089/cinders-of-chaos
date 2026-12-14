@@ -12367,6 +12367,30 @@ took 1100 to 2750 replica seconds: walking that far between targets is the fault
 The report has a line `walk (O1008)` with these counters. Under each FAIL line, `tries (O1008)` names where every try started,
 with the temple it stood in, and where its route walk gave out: the tile, the waypoint and why.
 
+### World walk: monster packs and legs at the node limit (O1011)
+
+Live runs 49142230795 and 49163868206 (after O1008) failed the same 3 of 143 targets, all "no path". The replica of O1008 walked
+all three from the live try starts. What live had that the replica lacked:
+
+- **A monster pack round the bot.** Catacumbas da Brasa Negra (act II): the walk gave out at 41008-41020,41052-41054,7, 2 tiles
+  short of its waypoint, inside the Werelioness spawn (16 monsters within 12 tiles). A Descida (stairs link of Inferno): at
+  41771-41776,40697-40701,5, in a dead-end pocket whose 3-tile mouth holds two Elder Bloodjaw spawn spots. The engine's search
+  takes no tile a creature stands on, so every try was "no path" in seconds. The map has the way: not a world fault.
+  Now a route leg that ends "no path", "stuck" or "far" asks `!tester tile` for the walkable tiles beside the bot. A creature outside a
+  protection zone there is a pack: the bot stays and fights (its rotation, the helper's aim; chase stays off), up to `PACK_WAIT`
+  90 s, looking every `PACK_POLL` 3 s, then plans again. That plan is not counted in `REPLANS`. At most `PACK_WAITS` 3 waits that end
+  with the pack still there, `PACK_MAX` 30 in all. A flee in the wait goes to the try's own flee rule.
+- **A leg at the engine's node limit.** Bastião dos Irredentos, the portal to lago_de_fogo (42020,40857,8): the leg 42012,40867 ->
+  42020,40858 needed all 512 nodes of the engine's search here, and the engine gave up live. `tester_worldroute.legs` now keeps
+  every leg within `LEG_NODES` 400. The first leg is now searched from where the bot stands, not from the route's first tile.
+
+The replica now models monsters too: `--walk SERVER_DIR --spawns ...` puts the monsters of the spawn file on their tiles. A monster
+is solid and `tile` names it. One within `AGGRO_REACH` 4 closes in beside the bot after each step. The bot kills the nearest one
+within 5 tiles every `KILL_SECS` 8 s it waits. Without the fight wait the replica gives out where live did (41025,41046,7 and
+41777,40703,5, in 7-11 s). With it, both walks get through. The whole world without `--spawns`: 143 of 143. With `--spawns`: 142
+of 143 with the wait, 116 without. The one left (Catedral de Ostenvale) gives out by a spawn spot in a corridor: replica
+monsters away from the bot never move, live ones do. The report has a line `walk (O1011)`: the waits and how many cleared.
+
 ### Mana flees by class role (O1009)
 
 The live campaign walks of 2026-12-13 (ltww3, ltww4: 3 h, 4 bots of level 600) fled 444 times, 291 at 97-100 % health "(mana)".

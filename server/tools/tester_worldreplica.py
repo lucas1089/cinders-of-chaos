@@ -9,9 +9,13 @@ all 143 targets of live run 49117697622 while 13 walks from the Brenmoor temple 
 HelperIO answers the bot's own walk (tester_worldwalk.walk_to, the same legs, replans, finish and around) as tester_helper.lua does on
 the map of the run: `path toward` (H.towardCandidates, the tile checks, pathTo by tester_worldroute.engine_path with H.searchDist),
 `path pos`, `campaign state` / `go`, `tile` (a door of the map file solid until used), the steps (a refused step on a tile that blocks),
-the use of a door (reach one tile), a floor change of the route's jumps. Creatures are left out (an NPC stands on no tile here).
+the use of a door (reach one tile), a floor change of the route's jumps. Creatures are left out (an NPC stands on no tile here), unless
+O1011 `creatures` is given: tiles a monster stands on, solid to the engine's search and to a step as in game, named by `tile`
+(creature); after each step of the bot a monster within AGGRO_REACH moves onto a free tile beside it (a melee monster closes in, so a
+pack surrounds the bot), and the bot kills the nearest within FIGHT_REACH every KILL_SECS seconds it waits (the fight of the rotation
+and the helper's aim). Live runs 49142230795 / 49163868206 ended two walks among such packs "no path" where the empty replica walked through.
 
-  python3 -I tester_worldwalk.py --walk SERVER_DIR [--from X,Y,Z] [REGION or TARGET KEY ...]
+  python3 -I tester_worldwalk.py --walk SERVER_DIR [--from X,Y,Z] [--spawns] [REGION or TARGET KEY ...]
 
 Standard library only (the router needs numpy).
 """
@@ -29,6 +33,9 @@ TOWARD_TRIES = 8          # the candidates the helper tries
 FLOOR_REACH = 3           # tiles from the route's landing a floor change takes the bot (stairs one tile beside, a ladder below)
 STEP_SECS = 0.35          # seconds a step takes in the replica's clock
 HELPER_SECS = 0.3
+FIGHT_REACH = 5           # O1011: tiles: the helper aims a tester at the nearest monster within 5 tiles
+AGGRO_REACH = 4           # O1011: tiles: a monster this near the bot closes in on it
+KILL_SECS = 8.0           # O1011: seconds of a wait the replica's bot takes to kill one monster
 NAME = 'Replica'   # the walker's name in the walk's state
 
 
@@ -55,12 +62,15 @@ def toward_candidates(fr, dest, seed=0):
 class HelperIO:
     """the io of tester_worldwalk.walk_to on the map of the router (see the module text)"""
 
-    def __init__(self, router, at, name=NAME):
+    def __init__(self, router, at, name=NAME, creatures=None):
         self.r, self.pos, self.clock, self.name = router, tuple(at), 0.0, name
+        self.creatures, self.fought, self.killed = set(creatures or ()), 0.0, []
         self.cmds, self.refused, self.opened = [], [], set()
         self.flee_log, self.recent, self.recent_n = [], [], 0
 
     def free(self, p):
+        if p in self.creatures:
+            return False
         return self.r.walkable(p) or (p in self.r.doors and p in self.opened)
 
     def alive(self):
@@ -71,6 +81,18 @@ class HelperIO:
 
     async def sleep(self, s):
         self.clock += s
+        if not self.creatures:
+            return
+        self.fought += s
+        while self.fought >= KILL_SECS:   # O1011: the bot fights the nearest monster in reach while it waits
+            self.fought -= KILL_SECS
+            near = [c for c in self.creatures if c[2] == self.pos[2] and TWR.cheb(c, self.pos) <= FIGHT_REACH]
+            if not near:
+                self.fought = 0.0
+                return
+            c = min(near, key=lambda c: (TWR.cheb(c, self.pos), c))
+            self.creatures.discard(c)
+            self.killed.append(c)
 
     def plan(self, t, p):
         pass
@@ -111,7 +133,8 @@ class HelperIO:
             return {'pos': list(self.pos)}
         if w[0] == 'tile':
             p = tuple(int(v) for v in w[1:4])
-            return {'x': p[0], 'y': p[1], 'z': p[2], 'solid': p in self.r.doors and p not in self.opened}
+            return {'x': p[0], 'y': p[1], 'z': p[2], 'solid': p in self.r.doors and p not in self.opened, 'creature': p in self.creatures,
+                    'pz': False}
         if w[0] in ('bag', 'info', 'explore'):
             return {'pos': me, 'ground': True}
         if w[0] != 'path' or len(w) < 5:
@@ -145,6 +168,19 @@ class HelperIO:
                 return {'pos': me, 'dist': d, 'path': dirs}
         return {'pos': me, 'dist': d, 'err': 'no path'}
 
+    def close_in(self):
+        """O1011: every monster within AGGRO_REACH of the bot and not beside it moves onto the free tile beside the bot nearest to it"""
+        if not self.creatures:
+            return
+        x, y, z = self.pos
+        for c in sorted(c for c in self.creatures if c[2] == z and 1 < TWR.cheb(c, self.pos) <= AGGRO_REACH):
+            ring = [(x + dx, y + dy, z) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)]
+            ring = [p for p in ring if self.r.walkable(p) and p not in self.creatures]
+            if not ring:
+                return
+            self.creatures.discard(c)
+            self.creatures.add(min(ring, key=lambda p: (TWR.cheb(p, c), p)))
+
     async def walk(self, steps):
         done = 0
         for i, (dx, dy) in enumerate(steps):
@@ -155,6 +191,7 @@ class HelperIO:
                 return done, i
             self.pos = n
             done += 1
+            self.close_in()
         return done, None
 
     async def step(self, dx, dy):
@@ -162,6 +199,7 @@ class HelperIO:
         self.clock += STEP_SECS
         if self.free(n):
             self.pos = n
+            self.close_in()
         return True
 
     async def use_at(self, pos, cid, stack=0, wait=1.5):
