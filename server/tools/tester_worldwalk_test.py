@@ -1419,6 +1419,27 @@ how, st = asyncio.run(walk_once(stairs, sb, descend))
 eq(how, 'foot', 'a creature blocking the approach to the stairs: fight and try again')
 ok(st['routes'].get('pack_clear', 0) > 0 and sb.pos[2] == 6, 'the approach cleared and the bot changed floors')
 
+# Run 49280420695 stopped on 41782,40692,5 with the usual approach occupied.
+base, blocked, side = (41782, 40692, 5), (41782, 40691, 5), (41781, 40691, 5)
+dest = (41780, 40689, 6)
+other = (41783, 40691, 5)
+wide = WR.Router.from_grid({base, blocked, side, other, dest})
+wide.jumps = {blocked: [dest], side: [dest], other: [(41785, 40689, 6)]}
+sb = StairBot(wide, base, creatures={blocked})
+rs = {}
+eq(asyncio.run(W.alternate_approach(sb, wide, rs, base, blocked, dest, 0)), side, 'step to the other approach')
+eq(rs.get('stair_alternates'), 1, 'the position confirms the alternate step')
+eq(sb._floor(dest), dest, 'the other approach serves the same landing')
+sb = StairBot(wide, base, creatures={blocked, side})
+eq(asyncio.run(W.alternate_approach(sb, wide, rs, base, blocked, dest, 0)), base, 'a different landing is never substituted')
+eq(rs.get('stair_alternates'), 1, 'the refused alternative is not a success')
+
+sb = StairBot(wide, base, creatures={blocked})
+wide.route = lambda *args: [base, blocked, dest]   # the planned route in run 49280420695
+how, st = asyncio.run(walk_once(wide, sb, W.target('stairs:wide', 'stairs', 'stairs:wide', dest, 'Wide stair')))
+eq((how, sb.pos), ('foot', dest), 'the complete walk reaches the intended landing')
+eq(st['routes'].get('stair_alternates'), 1, 'the route uses a different approach after the refused step')
+
 # A temporarily occupied choke point is not a missing map connection.
 passage = {(x, 3, 7) for x in range(41)}
 narrow = WR.Router.from_grid(passage)

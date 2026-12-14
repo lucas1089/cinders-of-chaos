@@ -12391,6 +12391,14 @@ within 5 tiles every `KILL_SECS` 8 s it waits. Without the fight wait the replic
 of 143 with the wait, 116 without. The one left (Catedral de Ostenvale) gives out by a spawn spot in a corridor: replica
 monsters away from the bot never move, live ones do. The report has a line `walk (O1011)`: the waits and how many cleared.
 
+### World walk on a wide stair (O1017)
+
+In run 49280420695 both attempts at the Descent stopped at 41782,40692,5 before the landing at 41780,40689,6.
+The mapped route went through 41782,40691,5. The adjacent tile 41781,40691,5 serves the same landing. When the
+bot stays on its tile after an approach step, it now checks adjacent approaches to the exact same landing. It
+stops trying alternatives as soon as its position changes. The crossing still requires the ordinary floor change.
+The report separates attempted alternate steps from arrivals on those tiles.
+
 ### World walk interrupted on the last try (O1016)
 
 In run 49274459336 the Warrior died during the second attempt at the Descent. The next iteration of the retry loop

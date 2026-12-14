@@ -493,6 +493,26 @@ async def snap(io, rs, at, wp, nxt, router):
     return True
 
 
+async def alternate_approach(io, router, rs, at, blocked, landing, started):
+    """After a refused approach step, try neighbouring tiles that serve this exact landing."""
+    if at is None or at[2] == landing[2] or landing in router.jumps.get(at, ()):
+        return at
+    for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0), (-1, -1), (1, -1), (-1, 1), (1, 1)):
+        p = (at[0] + dx, at[1] + dy, at[2])
+        if p == blocked or landing not in router.jumps.get(p, ()):
+            continue
+        if not io.alive() or fled_since(io, started):
+            break
+        await io.walk([(dx, dy)])
+        rs['stair_attempts'] = rs.get('stair_attempts', 0) + 1
+        here = await where(io)
+        if here != at:
+            if here == p and not fled_since(io, started):
+                rs['stair_alternates'] = rs.get('stair_alternates', 0) + 1
+            return here
+    return at
+
+
 async def approach_blocked_leg(io, path, at, wp, previous):
     """A pack can block the far end of a leg before any monster is beside us. Approach along
     this leg by ordinary steps, stopping short of the waypoint. Never cross floors here."""
@@ -603,7 +623,10 @@ async def walk_route(io, ex, state, t, near):
                 return 'gone'
             leg_at = await where(io)
             if i and await snap(io, rs, leg_at, wps[i - 1], wp, router):
+                before_step = leg_at
                 leg_at = await where(io)
+                if wp[2] != before_step[2] and leg_at == before_step:
+                    leg_at = await alternate_approach(io, router, rs, leg_at, wps[i - 1], wp, started)
             # The beat loop can send the bot back to town during a leg. Save only an observed
             # position, never the planned waypoint or a temple read after the flee.
             if fled_since(io, started):
@@ -1387,6 +1410,9 @@ def report_lines(state, server_errors=0):
     if (rs or {}).get('pack_probes'):
         out.append('walk (O1015): %d checks for a gap, %d paths tried, %d fight wait(s) reached the waypoint' % (
             rs['pack_probes'], rs.get('pack_paths', 0), rs.get('pack_progress', 0)))
+    if (rs or {}).get('stair_attempts'):
+        out.append('walk (O1017): %d alternate stair steps tried, %d reached another approach' % (
+            rs['stair_attempts'], rs.get('stair_alternates', 0)))
     rounds = state.get('rounds') or {}
     ac = state.get('again_counts') or {}
     if rounds or ac:
