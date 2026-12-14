@@ -8376,6 +8376,24 @@ class NewSpells(unittest.TestCase):
         self.assertEqual(TX.new_spells_pick(self.LIST, 5), [])
         self.assertEqual(len(TX.new_spells_pick([spell('a', id=300), spell('a', id=301)], 999)), 1, 'one row per words')
 
+    def test_background_casts_restored_on_success_and_exception(self):
+        class Probe(SpellIO):
+            async def said_and_heard(self, text, *args):
+                self.paused = self.bot.rotation_paused, self.bot.probing_spells
+                if self.broken:
+                    raise ConnectionError()
+                return []
+        io = Probe(self.LIST)
+        io.bot = type('Caster', (), {'rotation_paused': False})()
+        io.broken = False
+        self.assertEqual(self.go(io).status, TX.PASS)
+        self.assertEqual(io.paused, (True, True))
+        self.assertEqual((io.bot.rotation_paused, io.bot.probing_spells), (False, False))
+        io.bot.rotation_paused = io.broken = True
+        with self.assertRaises(ConnectionError):
+            self.go(io)
+        self.assertEqual((io.bot.rotation_paused, io.bot.probing_spells), (True, False))
+
     def test_self_heal_and_retry_after_cooldown(self):
         class Once(SpellIO):
             async def said_and_heard(self, text, *args):
