@@ -9507,7 +9507,7 @@ def new_spells_verdict(cast, held=()):
             '%s %s (%s)' % (s.get('id'), s.get('words'), k) for s, k in bad[:4])
     done = [s for s, k in cast if k is None]
     held = sorted({k for s, k in cast if k is not None})
-    text = '%d of %d new spell(s) cast with no refusal (%s)' % (len(done), len(cast), ', '.join(str(s.get('id')) for s in done[:9]) or 'none')
+    text = '%d of %d new spell(s) cast with no refusal (%s)' % (len(done), len(cast), ', '.join(str(s.get('id')) for s in done) or 'none')
     if held:
         text += '; held back by %s' % '/'.join(held)
     return (PASS if done else SKIP), text
@@ -9521,8 +9521,20 @@ async def check_new_spells(io, name, cls, level):
     if not spells:
         return Result(key, name, cls, SKIP, 'no spell list for the class')
     cast = []
+    def interrupted(detail):
+        status, text = new_spells_verdict(cast)
+        if status == FAIL:
+            return Result(key, name, cls, FAIL, text)
+        return Result(key, name, cls, SKIP, detail)
+
     for s in new_spells_pick(spells, level):
+        # CheckIO returns an empty reply when disconnected. Silence in that
+        # case says nothing about acceptance, even after earlier good casts.
+        if not io.alive():
+            return interrupted('tester offline before spell %s' % s['id'])
         heard = await io.said_and_heard(s['words'], SPELL_GAP)
+        if not io.alive():
+            return interrupted('tester disconnected during spell %s' % s['id'])
         cast.append((s, spell_refusal(heard)))
     held = io.held_new_spells() if hasattr(io, 'held_new_spells') else ()
     status, text = new_spells_verdict(cast, held)

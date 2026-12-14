@@ -8376,6 +8376,23 @@ class NewSpells(unittest.TestCase):
         self.assertEqual(TX.new_spells_pick(self.LIST, 5), [])
         self.assertEqual(len(TX.new_spells_pick([spell('a', id=300), spell('a', id=301)], 999)), 1, 'one row per words')
 
+    def test_advanced_class_lists_inherited_and_own_ids(self):
+        spells = [spell('cast%d' % i, 'attack', 1, id=i) for i in range(310, 328)]
+        r = self.go(SpellIO(spells))
+        self.assertEqual(r.status, TX.PASS)
+        self.assertIn(', '.join(map(str, range(310, 328))), r.detail)
+
+    def test_disconnect_is_not_a_successful_cast(self):
+        for states in ([False], [True, True, True, False]):
+            io = SpellIO(self.LIST)
+            io.alive = iter(states).__next__
+            r = self.go(io)
+            self.assertEqual(r.status, TX.SKIP)
+            self.assertEqual(len(io.cast), len(states) // 2)
+        io = SpellIO(self.LIST, {'exori nova': ['You must learn this spell first.']})
+        io.alive = iter([True, True, False]).__next__
+        self.assertEqual(self.go(io).status, TX.FAIL)
+
     def test_no_new_spell_is_a_skip(self):
         r = self.go(SpellIO([spell('old', 'attack', 1, id=40)]))
         self.assertEqual(r.status, TX.SKIP)
