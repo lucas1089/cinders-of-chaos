@@ -21,7 +21,7 @@ Todas as outras datas saem dela. Se o dia mudar, o congelamento anda junto: semp
 | Sex 22/01/2027 | Commit do beta marcado. Instalação no host do beta. Todas as linhas B de BETA_READINESS.md conferidas. |
 | Qui 28/01/2027, 20:00 | Teste de fumaça da equipe, servidor fechado para jogadores. Vai ou não vai. |
 | **Sex 29/01/2027, 15:00** | **Beta abre.** Nota de patch do beta na primeira entrada. |
-| Dom 21/02/2027, 23:00 | Fim recomendado: 3 semanas e 3 fins de semana. **O dono decide** a duração. |
+| Dom 21/02/2027, 23:00 | **Encerramento do beta**, confirmado em 12/12/2026. |
 | Depois do beta | Backup final, wipe (seção 9), instalação do lançamento. A data do lançamento segue em aberto (docs/LAUNCH.md). |
 
 O feriado de fim de ano cai antes do congelamento. Quem tem um portão para passar deve contar com isso.
@@ -32,7 +32,7 @@ O feriado de fim de ano cai antes do congelamento. Quem tem um portão para pass
 - `maxPlayers` 300. Com 300 bots o teste de carga passou; com 400 falhou num host de 4 vCPU (BETA_READINESS.md B6).
 - As regras normais valem: duas contas por IP, a página de Regras, denúncias e banimentos.
 - Título "Beta Tester": `beta_config.lua` `tester.windows` tem a janela do beta aberto, 29/01/2027 15:00 a 21/02/2027 23:00 (datas confirmadas pelo dono em 12/12/2026).
-  Antes do beta, a janela de 29/01 a 21/02 entra ali. Só quem entra dentro de uma janela fica registrado.
+  Só quem entra em uma das janelas configuradas fica registrado.
 
 ## 3. O que o beta liga, e o portão de cada coisa
 
@@ -139,7 +139,7 @@ Pelo app: AR > Mapa e conteúdo > Mundo gerado > Voltar ao mapa anterior. Pelo s
 
 No beta o PvP é **só por escolha do jogador**. Ninguém ataca quem não ligou o PvP.
 O986 está pronto: botão PvP no canto inferior esquerdo, troca em 10 s, nunca durante luta (server/README.md "PvP by choice (O986)").
-Falta o teste com bot ao vivo (`closed_pvp_optin`).
+Dois bots passaram no [teste de adesão ao PvP](https://github.com/lucas1089/cinders-of-chaos/actions/runs/48968318694) com `closed_pvp_optin`. A equipe ainda precisa conferir o botão e as restrições no cliente do beta.
 O beta só abre com o PvP opcional pronto e testado. Os testes de PvP dos bots (O811) rodam só entre bots que ligaram o PvP.
 Se o O986 não passar no seu teste até 08/01, o beta abre com `worldType "no-pvp"` e a arena. Nunca com PvP aberto.
 
