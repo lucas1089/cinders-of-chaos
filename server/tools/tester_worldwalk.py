@@ -492,6 +492,23 @@ async def snap(io, rs, at, wp, nxt, router):
     return True
 
 
+async def approach_blocked_leg(io, path, at, wp, previous):
+    """A pack can block the far end of a leg before any monster is beside us. Approach along
+    this leg by ordinary steps, stopping short of the waypoint. Never cross floors here."""
+    if at is None or at[2] != wp[2] or cheb(at, wp) < 5:
+        return
+    start = path.index(previous) + 1 if previous is not None else 0
+    end = path.index(wp)
+    for gap in (3, 6):
+        if end - start < gap or cheb(at, wp) <= gap + 1:
+            break
+        mid = path[end - gap]
+        if mid[2] != at[2] or cheb(at, mid) >= cheb(at, wp):
+            break
+        if await finish(io, mid, 1) != 'no path':
+            break
+
+
 async def pack_beside(io, router, at):
     """O1011: is a creature on a tile beside `at` the map walks, outside a protection zone (a monster, not an NPC of a plaza)? The
     helper's `tile` answer names a creature on the tile (Tile:getTopCreature). The first one found answers"""
@@ -591,6 +608,11 @@ async def walk_route(io, ex, state, t, near):
                 return 'fled'
             if how != 'foot':
                 at = await where(io)
+                if how == 'no path' and door is None and at == leg_at:
+                    await approach_blocked_leg(io, path, at, wp, wps[i - 1] if i else None)
+                    if fled_since(io, started):
+                        return 'fled'
+                    at = await where(io)
                 if at is not None and at[2] == wp[2] and cheb(at, wp) <= WP_NEAR:
                     how = 'foot'
                     continue

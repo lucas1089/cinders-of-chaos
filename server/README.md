@@ -12391,6 +12391,15 @@ within 5 tiles every `KILL_SECS` 8 s it waits. Without the fight wait the replic
 of 143 with the wait, 116 without. The one left (Catedral de Ostenvale) gives out by a spawn spot in a corridor: replica
 monsters away from the bot never move, live ones do. The report has a line `walk (O1011)`: the waits and how many cleared.
 
+### World walk past distant packs (O1013)
+
+On a local campaign build, the replica reached 143/143 without monsters and 140/143 with spawns. The three misses were
+Catacumbas da Brasa Negra, Catedral de Ostenvale and the Salão do Coro boss room. Monsters blocked the way before the
+bot was close enough to detect a creature beside it. When a same-floor leg fails with "no path" without moving, the
+bot now tries to walk to a tile three or six steps before the waypoint on the same leg. Normal combat waits, replans
+and arrival checks still apply. The replica reached 143/143 with spawns after the change. This checks movement only.
+A live campaign run must still check combat, interactions, escapes and time limits.
+
 ### World walk on the two campaign crossings (O1012)
 
 Run 49202170718 reached 123 of 143 targets in round one. Both failed crossings passed in round two. Six targets were

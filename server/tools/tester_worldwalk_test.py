@@ -1330,6 +1330,15 @@ ok(how not in ('foot', W.NO_WAY), 'a blocked passage fails the walk without blam
 eq(st['routes']['none'], 0, 'the unfiltered route still exists')
 
 
+# O1013: three successive blockages farther away than the adjacent creature check.
+for distance in range(5, 11):
+    blockers = {(x, 3, 7) for x in range(distance, 36, 10)}
+    bot = WRP.HelperIO(narrow, (0, 3, 7), creatures=blockers)
+    how, st = asyncio.run(walk_once(narrow, bot, far_end))
+    eq(how, 'foot', 'walk up to a distant pack at distance %d' % distance)
+    ok(bot.pos[0] >= 37 and not bot.creatures, 'the bot actually passed each pack at distance %d' % distance)
+
+
 class ClearingBot(TakenBot):
     async def helper(self, command, kind, wait=4.0):
         if command.startswith('tile '):
