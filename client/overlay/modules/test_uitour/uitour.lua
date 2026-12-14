@@ -271,7 +271,23 @@ local function panelTour(view, done)
     {'cinders_inventory', function() panels.toggle('C') end},
     {'cinders_journal', function() panels.closeAll() topBar().run('Main Quest') end},
     {'cinders_options', function() modules.game_goals.hide() topBar().run('Options') end},
-    {'cinders_atlas', function() modules.client_chaos_options.closeSettings() topBar().run('Rift Atlas') end},
+    {'cinders_atlas', function()
+      modules.client_chaos_options.closeSettings()
+      assert(topBar().run('Rift Atlas'), 'Adventure has no Rift Atlas entry')
+    end},
+    {'cinders_atlas_hud', function()
+      local atlas = rootWidget:recursiveGetChildById('riftAtlasWindow')
+      assert(atlas and atlas:isVisible(), 'Adventure did not open Rift Atlas')
+      modules.game_riftatlas.hide()
+      local hud = modules.game_interface.getMapPanel():recursiveGetChildById('riftHud')
+      local button = hud and hud:recursiveGetChildById('atlasButton')
+      assert(button and button.onClick, 'Rift HUD has no atlas button')
+      -- The fixture is in town. Exercise the real button callback without
+      -- claiming an active rift or a manual click during combat.
+      signalcall(button.onClick, button)
+      assert(atlas:isVisible(), 'Rift HUD did not reopen Rift Atlas')
+      return 'Rift HUD callback'
+    end},
   }
   local i = 0
   local function step()

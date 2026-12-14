@@ -486,7 +486,7 @@ end
 
 -- Only foreground windows cover the map. HUD widgets, notifications, mini
 -- windows and the overlay's own settings remain usable with the map showing.
-local restoreOverlay = false
+local restoreOverlay, restoreFull = false, false
 local function hasWindow(parent)
   if not parent or not parent.getChildren then return false end
   for _, w in ipairs(parent:getChildren()) do
@@ -505,13 +505,23 @@ function M.refreshWindowCover()
   local root = g_ui.getRootWidget and g_ui.getRootWidget()
   local d = dock()
   local covered = hasWindow(root) or hasWindow(gameRoot()) or (d and d.isOpen and d.isOpen()) or false
+  local minimap = modules.game_minimap
+  if covered and fullMapOn() and minimap.toggleFullMap then
+    restoreFull = true
+    minimap.toggleFullMap()
+  end
   local map = modules.game_mapoverlay
   if covered and map and map.isShown and map.isShown() then
     restoreOverlay = true
     map.setShown(false)
   end
   if covered ~= (covers.windows == true) then M.setCover('windows', covered) end
-  if not covered and restoreOverlay then
+  if M.isCovered() then return end
+  if restoreFull then
+    restoreFull = false
+    if minimap and minimap.toggleFullMap and not fullMapOn() then minimap.toggleFullMap() end
+  end
+  if restoreOverlay then
     restoreOverlay = false
     if map and map.setShown and not fullOpen then map.setShown(true) end
   end
@@ -582,7 +592,7 @@ local function onGameStart()
 end
 
 local function onGameEnd()
-  restoreOverlay = false
+  restoreOverlay, restoreFull = false, false
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
   if migrateEvent then removeEvent(migrateEvent) migrateEvent = nil end
   -- the panels and the minimap's place show again for the base layout save and the next login (the saved flag hides

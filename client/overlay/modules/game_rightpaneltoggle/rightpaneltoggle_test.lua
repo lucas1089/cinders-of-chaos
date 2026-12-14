@@ -300,7 +300,10 @@ dockOpen = false
 local talk = widget('UIWindow', 'npcTalkWindow', root)
 local shop = widget('UIWindow', 'tradeWindow', root)
 local mapShown = true
-modules.game_mapoverlay = {isShown = function() return mapShown end, setShown = function(on) mapShown = on end}
+modules.game_mapoverlay = {isShown = function() return mapShown end, setShown = function(on)
+  mapShown = on
+  M.onMapOverlay(on)
+end}
 M.refreshWindowCover()
 eq(mapShown, false, 'talk hides Tab')
 talk:hide()
@@ -309,8 +312,32 @@ eq(minimap.visible, false, 'trade still up')
 shop:hide()
 M.refreshWindowCover()
 eq(mapShown, true, 'Tab restored on last close')
+eq(minimap.visible, false, 'Tab still owns the minimap')
+modules.game_mapoverlay.setShown(false)
 modules.game_mapoverlay = nil
-eq(minimap.visible, true, 'last window closed')
+eq(minimap.visible, true, 'closing Tab restores the minimap')
+local desktop = widget('UIWidget', 'root')
+g_ui.getRootWidget = function() return desktop end
+local notice = widget('UIWidget', 'notificationPanel', desktop)
+M.refreshWindowCover()
+eq(minimap.visible, true, 'a notification leaves the map in place')
+local sheet = widget('UIWindow', 'cindersSheet', desktop)
+minimap:hide()
+M.refreshWindowCover()
+sheet:hide()
+M.refreshWindowCover()
+eq(minimap.visible, false, 'a manually closed minimap stays closed')
+minimap:show()
+modules.game_minimap.toggleFullMap()
+sheet:show()
+M.refreshWindowCover()
+eq(M.isFullMap(), false, 'sheet suspends full map')
+eq(minimap.visible, false, 'no minimap behind sheet')
+sheet:destroy()
+M.refreshWindowCover()
+eq(M.isFullMap(), true, 'destroying sheet restores full map')
+modules.game_minimap.toggleFullMap()
+g_ui.getRootWidget = nil
 -- a window opens in another column: back in its column at its own size
 local other = widget('UIMiniWindow', 'battleWindow', rp.kids[1])
 runEvents()
