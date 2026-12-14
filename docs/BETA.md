@@ -88,7 +88,11 @@ Nunca foi visto num cliente.
 O Altar liga no beta só se, até 08/01:
 - `tests/altar_test.lua` passa nos dois interpretadores (já passa);
 - um personagem de temporada da equipe acende um altar num cliente, aceita uma das duas ofertas e recebe a recompensa;
-- um bot de teste faz o mesmo ao vivo, em modo fechado. Esse teste de bot ainda não existe: é trabalho antes do congelamento.
+- um bot de teste faz o mesmo ao vivo, em modo fechado.
+
+O [teste fechado de 14/12](https://github.com/lucas1089/cinders-of-chaos/actions/runs/49346010498) passou com um Mystic de nível 100. O servidor descartável simulou a temporada e a morte que dispara o Altar. O bot recebeu duas ofertas, escolheu `orbfire` e confirmou dois monstros marcados e a chance de 250 em 10.000 por 600 segundos. Falta validar a ativação natural e a recompensa no cliente da equipe.
+
+Para repetir, use `live-testers.yml` com `mode=checks`, `world=campaign`, `only=closed_altar`, `bots=1`, `minutes=5`, `levels=100`, `switch_on=true` e `switches=altar`. Confira o resultado de `closed_altar` no relatório. Um teste pulado não vale como aprovação.
 
 Sem isso, o Altar espera a primeira temporada depois do beta. A temporada do beta roda sem mecânica.
 
