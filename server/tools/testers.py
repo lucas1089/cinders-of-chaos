@@ -1761,6 +1761,15 @@ class ExploreIO(JourneyIO):
     """what tester_explore.explore_once needs of a bot in game (O803): steps at a person's pace with a stop now and then, a look round, a
     greeting, the plan for the staff map; the helper, the clock and the single steps are JourneyIO's"""
 
+    async def finish_skirmish(self):
+        """Give the normal rotation time to clear nearby attackers before pulling the next pack."""
+        if not getattr(getattr(self.bot, 'args', None), 'foot_campaign', False):
+            return
+        for _ in range(12):
+            if not self.alive() or not self.bot.in_fight(self.now()):
+                return
+            await self.sleep(1.0)
+
     async def walk(self, steps):
         """the steps of an engine path at a person's pace; -> (steps done, index of the refused step or None)"""
         bot = self.bot
@@ -1768,6 +1777,7 @@ class ExploreIO(JourneyIO):
         refused = bot.walk_refused
         done = 0
         for i, (dx, dy) in enumerate(steps):
+            await self.finish_skirmish()
             if not self.alive():
                 break
             bot.walk_until = time.monotonic() + 1.5
@@ -10269,6 +10279,9 @@ def worldwalk_end(bots, results):
     st = results.d.get('worldwalk')
     if st is None:
         return
+    if st.get('started_foot'):
+        # Only one walker. A death can close the connection before a leg returns.
+        st['deaths'] = results.d.get('deaths', 0)
     TWW.not_reached(st, list(WORLDWALK['regions'].values()))
     v, why = TWW.verdict(st)
     st['verdict'], st['why'] = v, why

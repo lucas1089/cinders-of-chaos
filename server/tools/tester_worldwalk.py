@@ -413,12 +413,14 @@ async def walk_foot(io, ex, state, region):
         end = await where(io) if io.alive() else None
         if run_ended(io):
             return  # the remaining targets are incomplete, not a path failure
-        if not io.alive() or fled_since(io, began) or state['teleports']:
+        if getattr(bot_of(io), 'died', False):
+            how = 'died in combat'
+        elif not io.alive() or fled_since(io, began) or state['teleports']:
             how = 'interrupted'
         elif how == 'foot' and (not end or ('patrol' not in t and (end[2] != goal[2] or cheb(end, goal) > max(1, near)))):
             how = 'arrival not confirmed'
         ok = how == 'foot'
-        row(state, t, 'ok' if ok else 'fail', '' if ok else '%s at %s' % (how, end), ex.name, io.now() - began,
+        row(state, t, 'ok' if ok else 'fail', '' if ok else (how if end is None else '%s at %s' % (how, end)), ex.name, io.now() - began,
             tries=1 + state.get('foot_retries', 0) - retries, extra={'start': start, 'end': end, 'credit': state.get('credit', {}).get(t['key'])})
         if not ok:
             break

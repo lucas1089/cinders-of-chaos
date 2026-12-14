@@ -2863,6 +2863,31 @@ _io.rest_over()
 eq((_io.bot.back_at, _io.bot.rest_since), (None, None), 'the return to the copy ends the rest')
 eq(T.CheckIO(_Bot992(), {'stop': False}).rested(), True, 'no rest begun: rested')
 
+class Skirmish(T.ExploreIO):
+    def __init__(self, seconds, foot):
+        self.bot = self.args = self
+        self.foot_campaign = foot
+        self.seconds, self.elapsed = seconds, 0
+
+    def in_fight(self, now):
+        return self.elapsed < self.seconds
+
+    def alive(self):
+        return True
+
+    async def sleep(self, seconds):
+        self.elapsed += seconds
+
+
+for seconds, foot, expected in [(3, True, 3), (90, True, 12), (0, True, 0), (20, False, 0)]:
+    combat = Skirmish(seconds, foot)
+    T.asyncio.run(combat.finish_skirmish())
+    eq(combat.elapsed, expected, 'bounded combat pause only in continuous walks')
+_res.d['worldwalk'].update(started_foot=True)
+_res.d['deaths'] = 1
+T.worldwalk_end([], _res)
+eq(_res.d['worldwalk']['deaths'], 1, 'a continuous walk reports the session death even without a return packet')
+
 for f in FAILS:
     print('FAIL ' + f)
 print('testers_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))
