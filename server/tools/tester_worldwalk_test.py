@@ -1525,6 +1525,22 @@ asyncio.run(W.walk_foot(walker, walker, st, short))
 W.not_reached(st, [short])
 eq(W.verdict(st)[0], 'INCOMPLETE', 'an expired timer is not a movement failure')
 
+class OneBlock(Bot):
+    blocked = True
+
+    async def helper(self, command, kind, wait=4.0):
+        if command.startswith('path ') and self.blocked:
+            self.blocked = not command.startswith("path pos ")
+            return {'pos': list(self.pos), 'err': 'no path'}
+        return await super().helper(command, kind, wait)
+
+
+walker = OneBlock(Map(), 'Walker')
+st = W.new_state([short], {})
+asyncio.run(W.walk_foot(walker, walker, st, short))
+eq([(r['result'], r['tries']) for r in st['rows']], [('ok', 2), ('ok', 1), ('ok', 1)], 'one transient obstruction, one retry')
+eq(st['teleports'], 0, 'retry on foot')
+
 sample = {'spawn': '/no-such-spawns', 'campaign': {
     'cities': [{'temple': [1000, 1000, 7], 'serves': ['a'], 'npcs': [
         {'kind': 'quest', 'at': [1003, 1000, 7], 'npc': 'Guide'}]}],

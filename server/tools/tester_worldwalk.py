@@ -344,6 +344,18 @@ def story_plan(world):
     return [dict(id='story', kind='story', name='Campaign quests', start=pos(cities[0]['temple']), targets=marks)] if marks else []
 
 
+async def continuous_leg(io, ex, state, t, near):
+    """Allow the same bounded retries as the regional walk, always from the observed tile."""
+    started = io.now()
+    for attempt in range(RETRIES):
+        if attempt:
+            state['foot_retries'] = state.get('foot_retries', 0) + 1
+        how = await walk_to(io, ex, state, t, near)
+        if how not in PACK_HOW or not io.alive() or fled_since(io, started) or state['teleports']:
+            break
+    return how
+
+
 async def story_credit(io, ex, state, t):
     """Observe quest credit without advancing storage. Hunt nearby spawns until the server confirms the step."""
     index, step = t['act_index'], t['step']
@@ -371,7 +383,7 @@ async def story_credit(io, ex, state, t):
                 return 'position unavailable'
             p = min(patrol, key=lambda q: (cheb(here, q), q))
             patrol.remove(p)
-            how = await walk_to(io, ex, state, dict(t, kind='spot', x=p[0], y=p[1], z=p[2]), 3)
+            how = await continuous_leg(io, ex, state, dict(t, kind='spot', x=p[0], y=p[1], z=p[2]), 3)
             if how != 'foot':
                 return 'patrol ' + how
             await io.sleep(6)
@@ -387,12 +399,13 @@ async def walk_foot(io, ex, state, region):
     expected = tuple(region['start'])
     for t in region['targets']:
         began = io.now()
+        retries = state.get('foot_retries', 0)
         start = await where(io)
         goal = (t['x'], t['y'], t['z'])
         how = 'unexpected start'
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
         if start is not None and (start == expected or (not state['rows'] and start[2] == expected[2] and cheb(start, expected) <= 3)):
-            how = await walk_to(io, ex, state, dict(t, kind='spot'), near)
+            how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
         if how == 'foot' and region['id'] == 'story':
             if t['kind'] == 'npc':
                 await io.npc_hi(t['n'], TE.NPC_WAIT)
@@ -406,7 +419,7 @@ async def walk_foot(io, ex, state, region):
             how = 'arrival not confirmed'
         ok = how == 'foot'
         row(state, t, 'ok' if ok else 'fail', '' if ok else '%s at %s' % (how, end), ex.name, io.now() - began,
-            extra={'start': start, 'end': end, 'credit': state.get('credit', {}).get(t['key'])})
+            tries=1 + state.get('foot_retries', 0) - retries, extra={'start': start, 'end': end, 'credit': state.get('credit', {}).get(t['key'])})
         if not ok:
             break
         expected = end
