@@ -229,9 +229,22 @@ end
 
 function isOpen(k) return active[k] ~= nil end
 
+-- A vendor owns the right side, a conversation the left. Do not send
+-- "bye" or discard a typed answer when a shortcut would cover either.
+function occupied(k)
+  local m = k == 'C' and modules.game_npctalk or modules.game_npctradewindow
+  local w = m and m.getWindow and m.getWindow()
+  return w and not w:isDestroyed() and w:isVisible() or false
+end
+
+function releaseInventory()
+  dismiss('I')
+end
+
 function toggle(k)
   if not desktop() then return false end
   if active[k] then dismiss(k) return true end
+  if occupied(k) then return true end
   if k == 'I' then modules.game_chaosdock.closeDock() end
   local p = g_ui.createWidget('ChaosKitWindow', rootWidget)
   local height = panelHeight()
@@ -275,6 +288,7 @@ local function onKeyDown(_, code, modifiers)
   local game = modules.game_interface.getRootPanel()
   if w ~= game and windowKeys[w:getId()] ~= k then return false end
   if modules.game_console.isChatEnabled() then return false end
+  if occupied('C') or occupied('I') then return false end
   if k == 'Escape' then
     if modifiers ~= KeyboardNoModifier then return false end
   elseif shortcut(k) ~= (modifiers == KeyboardShiftModifier and 'Shift+' .. k or k) then

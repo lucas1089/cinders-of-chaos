@@ -54,6 +54,13 @@ chat=true assert(not press('I')) chat=false
 edit=true assert(not press('I')) edit=false
 focused=false assert(not press('I')) focused=true
 mobile=true assert(not press('I')) mobile=false
+local vendor = {getWindow=function() return {isDestroyed=no, isVisible=yes} end}
+modules.game_npctradewindow = vendor
+assert(not press('I') and route('Inventory') and not isOpen('I'))
+modules.game_npctradewindow = nil
+modules.game_npctalk = vendor
+assert(not press('P') and route('Character Info') and not isOpen('C'))
+modules.game_npctalk = nil
 assert(#windows == 0)
 assert(press('C', 4) and windows[1].edge == AnchorLeft and windows[1].text:find('Shift+C',1,true))
 assert(press('I') and windows[2].edge == AnchorRight and not windows[1].dead)
