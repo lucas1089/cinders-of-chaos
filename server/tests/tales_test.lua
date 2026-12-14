@@ -16,6 +16,45 @@ local M = ChaosTalesCore
 local cfg = M.cfg()
 local lore = M.lore()
 
+do
+	local previous = ChaosPlace
+	ChaosPlace = {place = function(key, step)
+		if key == "tale.hunts" then
+			return {zones = {{name = "Estrada das Cinzas", low = 5, high = 10, monsters = {"Boar"}}}}
+		end
+		if key == "tale.cinderhold_1.elite" or key == "tale.cellar_teeth.visit" then
+			step.campaignZone = "Estrada das Cinzas"
+			step.pos = {x = 40120, y = 40660, z = 7}
+		end
+		return step
+	end}
+	local current = dofile("data/scripts/chaos/tales_config.lua")
+	ChaosPlace = previous
+	local checked = 0
+	for _, tale in ipairs(current.tales) do
+		if tale.key == "cellar_teeth" then
+			local s = tale.steps[2]
+			eq(s.count, 25)
+			for _, name in ipairs({"Boar", "Rat", "Cave Rat"}) do
+				local _, _, event = M.addKill(tale, 2, 24, name, name)
+				eq(event, "step")
+			end
+			assert(s.text.en:find("Boar", 1, true) and s.text.pt:find("Boar", 1, true))
+		end
+		for _, step in ipairs(tale.steps) do
+			if step.campaignZone then
+				checked = checked + 1
+				eq(step.pos.x, 40120)
+				for _, text in pairs(step.text) do
+					assert(text:find(step.campaignZone, 1, true))
+					if step.kind == "elite" then assert(text:find("Gnawbone", 1, true)) end
+				end
+			end
+		end
+	end
+	eq(checked, 2)
+end
+
 -- ------------------------------------------------------------------ config and lore data
 eq(type(cfg), "table", "config loaded")
 eq(#M.problems(), 0, "config sound: " .. table.concat(M.problems(), "; "))

@@ -11,18 +11,31 @@ local YSOLDE, BRANNOC, VELITH, BRAMWYN = "Warden Ysolde", "Forgemaster Brannoc",
 
 -- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
 -- generated world's position of that place when one is installed, else the old value itself
-local place = ChaosPlace and ChaosPlace.place
-if not place then
+local resolve = ChaosPlace and ChaosPlace.place
+if not resolve then
 	for _, f in ipairs({"data/lib/chaos_place.lua", "server/data/lib/chaos_place.lua"}) do
 		local ok, P = pcall(dofile, f)
 		if ok and type(P) == "table" and P.place then
-			place = P.place
+			resolve = P.place
 			break
 		end
 	end
-	place = place or function(_, p) return p end
+	resolve = resolve or function(_, p) return p end
 end
-return {
+
+-- A generated zone replaces both the mark and the old map's directions.
+local function place(key, original)
+	local step = resolve(key, original)
+	local zone = step.campaignZone
+	if zone and step.kind == "elite" then
+		step.text = {en = "Defeat " .. step.name .. " at the marked spot in " .. zone,
+			pt = "Derrote " .. step.name .. " no ponto marcado em " .. zone}
+	elseif zone and step.kind == "visit" then
+		step.text = {en = "Visit the marked spot in " .. zone, pt = "Visite o ponto marcado em " .. zone}
+	end
+	return step
+end
+local config = {
 	enabled = true,
 
 	-- player storages (server/README.md "Storage keys"). Block 7101500-7101549: +0 language (1 en, 2 pt); slot s from 1
@@ -1015,3 +1028,38 @@ return {
 				.. "história é tão sua quanto minha."}}
 	}
 }
+
+-- Offer a local species only when no original target appears in the campaign.
+-- Keep all original credit, including kills outside the generated hunts.
+local zones = resolve("tale.hunts", {}).zones or {}
+local present = {}
+for _, zone in ipairs(zones) do
+	for _, name in ipairs(zone.monsters) do
+		present[name:lower()] = true
+	end
+end
+local function hasTarget(step)
+	for _, name in ipairs(step.monsters) do
+		if present[name:lower()] then return true end
+	end
+	return false
+end
+
+for _, tale in ipairs(config.tales) do
+	for _, zone in ipairs(zones) do
+		if zone.low <= tale.minLevel and tale.minLevel <= zone.high then
+			local pick = (tale.slot - 1) % #zone.monsters + 1
+			for _, step in ipairs(tale.steps) do
+				if step.kind == "kill" and step.count > 1 and not hasTarget(step) then
+					local name = zone.monsters[pick]
+					step.monsters[#step.monsters + 1] = name
+					step.text.en = step.text.en .. string.format(" (%s in %s also counts)", name, zone.name)
+					step.text.pt = step.text.pt .. string.format(" (%s em %s também conta)", name, zone.name)
+					pick = pick % #zone.monsters + 1
+				end
+			end
+			break
+		end
+	end
+end
+return config

@@ -29,7 +29,7 @@ CAMP = {'cities': [{'id': 'ashford', 'name': 'Ashford', 'temple': [1101, 1201, 7
                     'npcs': [{'kind': 'Wandering Paths', 'at': [1105, 1205, 7]}, {'kind': 'bank', 'at': [1106, 1206, 7]}]},
                    {'id': 'skyreach', 'name': 'Skyreach Hold', 'temple': [2101, 2201, 6],
                     'npcs': [{'kind': 'bank', 'at': [2106, 2206, 6]}]}],
-        'zones': [{'id': 'z1', 'name': 'Ash Fields', 'level': [8, 30], 'start': [1300, 1300, 7],
+        'zones': [{'id': 'z1', 'name': 'Ash Fields', 'level': [8, 30], 'monsters': ['Boar'], 'start': [1300, 1300, 7],
                    'boss': {'name': 'Cinder Hound', 'at': [1350, 1350, 7]}}],
         'waypoints': [{'zone': 'z2', 'at': [1400, 1400, 7]}],
         'gates': [{'id': 'East Gate', 'at': [1500, 1500, 7]}],
@@ -54,6 +54,7 @@ ok(d['temple.skyreach']['town'] == 2, 'a city takes its town by name')
 ok(d['city.ashford.landing'] == {'x': 1110, 'y': 1210, 'z': 7}, 'the landing')
 ok(d['npc.wandering_paths.ashford']['x'] == 1105 and d['npc.wandering_paths']['x'] == 1105, 'an NPC per city and the first one')
 ok(d['npc.bank'] == {'x': 1106, 'y': 1206, 'z': 7} and d['npc.bank.skyreach']['x'] == 2106, 'the first city keeps the plain name')
+ok(d['tale.hunts']['zones'] == [dict(name='Ash Fields', low=8, high=30, monsters=['Boar'])], 'tale hunt data')
 ok(d['zone.z1.start']['x'] == 1300 and d['waypoint.z1']['x'] == 1300 and d['zone.z1.boss']['x'] == 1350, 'a zone')
 ok(d['waypoint.z2']['x'] == 1400 and d['gate.east_gate']['x'] == 1500, 'a waypoint and a gate')
 ok(d['entry.a2']['x'] == 1600, 'an act entry (O974)')
