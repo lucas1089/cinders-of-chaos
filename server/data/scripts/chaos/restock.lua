@@ -130,7 +130,7 @@ end
 
 local function give(player, r)
 	local t = RS.info(r.id)
-	local toInbox = 0
+	local toInbox, delivered = 0, 0
 	-- the inbox part with FLAG_NOLIMIT (Chaos.giveToInbox / giveOrInbox): the engine refuses a plain inbox:addItem and the
 	-- pcall around it still said yes, so the item was lost (F47)
 	local function add(count, subType)
@@ -142,6 +142,7 @@ local function give(player, r)
 		else
 			given, boxed = Chaos.giveOrInbox(player, r.id, count)
 		end
+		delivered = delivered + given + boxed
 		if boxed > 0 then
 			toInbox = toInbox + 1
 		end
@@ -158,7 +159,7 @@ local function give(player, r)
 			add(1, r.charges > 1 and r.charges or nil)
 		end
 	end
-	return toInbox
+	return toInbox, delivered
 end
 
 -- buy the quote the player saw
@@ -189,20 +190,32 @@ function RS.buy(player)
 		return false
 	end
 	local s = sessionOf(player)
-	local inbox, names = 0, {}
+	local inbox, names, paid = 0, {}, 0
 	for _, r in ipairs(rows) do
-		if s then
-			s.restock.n[r.id] = (s.restock.n[r.id] or 0) + r.units
+		local boxed, delivered = give(player, r)
+		if delivered > 0 then
+			inbox = inbox + boxed
+			paid = paid + r.each * delivered
+			names[#names + 1] = delivered .. "x " .. RS.info(r.id).name
+			if s then
+				local units = math.min(r.units, delivered * r.charges)
+				s.restock.n[r.id] = (s.restock.n[r.id] or 0) + units
+			end
 		end
-		inbox = inbox + give(player, r)
-		names[#names + 1] = r.count .. "x " .. RS.info(r.id).name
 	end
-	local text = Chaos.t(player, "Restocked %s for %d gold.", table.concat(names, ", "), gold)
+	local refund = gold - paid
+	local text = paid > 0 and Chaos.t(player, "Restocked %s for %d gold.", table.concat(names, ", "), paid) or ""
+	if refund > 0 then
+		-- The backpack just refused items, so return the undelivered portion to the bank.
+		player:setBankBalance(player:getBankBalance() + refund)
+		Chaos.goldSink(player, "restock", refund, true)
+		text = text .. (paid > 0 and " " or "") .. Chaos.t(player, "Delivery incomplete. Refunded %d gold to your bank.", refund)
+	end
 	if inbox > 0 then
 		text = text .. Chaos.t(player, " Some went to your inbox (no room or capacity).")
 	end
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE or MESSAGE_INFO_DESCR, text)
-	return true
+	return paid > 0
 end
 
 local ext = CreatureEvent("ChaosRestockExtended")
