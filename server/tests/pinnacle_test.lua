@@ -792,6 +792,18 @@ eq(PN.focus(pb), 3, "the focus is Talath")
 PN.modalAnswer(pb, pcfg.modal.list, 2, 4)
 eq(PN.focus(pb), 4, "the focus is Varkhul")
 eq(PN.modalAnswer(pb, 1, 1, 1), false, "another window is not ours")
+do
+	local previous = Chaos.inAnyInstance
+	Chaos.inAnyInstance = function(_, except)
+		eq(except, "pinnacle", "exclude the current mode")
+		return "rift", "a rift"
+	end
+	local entered, message = PN.enter(pb, "malgrath")
+	Chaos.inAnyInstance = previous
+	eq(entered, false, "cannot enter from another instance")
+	ok(message and message:find("a rift", 1, true), "refusal names the instance")
+	eq(fragOf(pb, 1, 1), 2, "refusal preserves the entry cost")
+end
 -- Open spends the set and takes the player in
 local okE, text = PN.enter(pb, "malgrath")
 eq(okE, true, "opened: " .. tostring(text))

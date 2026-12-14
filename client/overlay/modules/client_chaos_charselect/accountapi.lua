@@ -12,6 +12,7 @@ local Core = CharSelectCore
 
 local token, tokenExpires
 local state            -- the last state answer (account + looks)
+local session = 0
 local busy = false
 local pending = {}     -- callbacks waiting for a login in flight
 
@@ -34,14 +35,18 @@ local function post(body, cb)
     cb(nil, tr('no account API URL'))
     return
   end
+  -- Replies may arrive after logout or after a different account took over.
+  local started = session
   local ok, err = pcall(HTTP.post, url, json.encode(body), function(data, httpErr)
+    if started ~= session then return end
     local decoded
     if type(data) == 'string' and data ~= '' then
       local okj, res = pcall(json.decode, data)
       if okj and type(res) == 'table' then decoded = res end
     end
     if decoded then
-      cb(decoded, decoded.ok and nil or httpErr)
+      if decoded.ok then httpErr = nil end
+      cb(decoded, httpErr)
     else
       cb(nil, httpErr or tr('no answer'))
     end
@@ -53,7 +58,11 @@ local function finishLogin(ok, text)
   busy = false
   local waiting = pending
   pending = {}
-  for _, fn in ipairs(waiting) do fn(ok, text) end
+  local started = session
+  for _, fn in ipairs(waiting) do
+    if session ~= started then break end
+    fn(ok, text)
+  end
 end
 
 -- a valid token, logging in with the game login's account and password when there is none; cb(ok, errorText)
@@ -123,6 +132,8 @@ end
 -- carries it, so the character select works without the password the player never typed
 function Api.adopt(apiToken, expiresIn)
   if type(apiToken) ~= 'string' or not apiToken:match('^%x+$') or #apiToken ~= 64 then return false end
+  session = session + 1
+  busy, pending = false, {}
   token = apiToken
   tokenExpires = os.time() + math.max(60, math.min(tonumber(expiresIn) or 1500, 7200))
   state = nil
@@ -131,6 +142,7 @@ end
 
 -- back to the login screen: the token ends here and on the website
 function Api.reset()
+  session = session + 1
   if token then
     local t = token
     pcall(post, { action = 'logout', token = t }, function() end)

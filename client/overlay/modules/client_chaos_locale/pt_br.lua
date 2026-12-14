@@ -1365,6 +1365,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Rent %s, paid until %s (%s left)."] = "Aluguel %s, pago até %s (faltam %s).",
   ["Rent %s is DUE. The upgrades lock in %s."] = "O aluguel de %s VENCEU. As melhorias travam em %s.",
   ["Rent %s is UNPAID: the upgrades are locked until it is paid."] = "Aluguel de %s NÃO PAGO: as melhorias ficam travadas até o pagamento.",
+  ["owned"] = "seu",
   ["owned, locked"] = "seu, travado",
   ["next: %s gold, level %d"] = "próximo: %s de ouro, nível %d",
   ["%s gold, guild level %d"] = "%s de ouro, nível de guild %d",
