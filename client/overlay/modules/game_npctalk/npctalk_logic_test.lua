@@ -335,3 +335,8 @@ end
 
 print(string.format('npctalk_logic: %d checks, %d failures', checks, fails))
 if fails > 0 then os.exit(1) end
+
+for _, width in ipairs({1080, 1120, 1280, 1920}) do
+  local r = L.desktopRect({x=0,y=0,width=width,height=720})
+  assert(r.width + 8 + 720 <= width and r.width >= 352)
+end

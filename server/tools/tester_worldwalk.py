@@ -879,19 +879,18 @@ async def go_back(io, state, at, why):
     """O1001: the counted TEST ONLY step back to `at`, tried again when it did not land within BACK_LANDED of it (the helper found no free
     tile, a flee came in between); -> the tile or None. The walk of live run 49074680966 went on from the temple when the step back did
     not land, and every later step back then went to that temple tile"""
-    got = None
     for k in range(BACK_TRIES):
         if not io.alive():
             return None
         if k:
             await io.sleep(2.0)
-        got = await go(io, state, at, why)
+        await go(io, state, at, why)
         here = await where(io)
         if here is not None and here[2] == at[2] and cheb(here, at) <= BACK_LANDED:
             return here
         state['back_again'] = state.get('back_again', 0) + 1
     state['back_missed'] = state.get('back_missed', 0) + 1
-    return got
+    return None
 
 
 def heard_since(io, n0):
@@ -1087,6 +1086,11 @@ def keep_anchor(io, state, name, t, here, goal=None):
         return
     anchors = state.setdefault('anchors', {})
     old = anchors.get(name)
+    # After an unsuccessful return, the helper can still report a valid tile in a
+    # distant temple. This applies even when the world has no temple metadata.
+    if old is not None and fled_since(io, old[0]) and far_from(here, old[1]):
+        state['anchor_kept'] = state.get('anchor_kept', 0) + 1
+        return
     tp = temple_of(state, here)
     if tp and old is not None and not temple_of(state, old[1]) and not near_temple_goal(state, here, goal):
         state['anchor_kept'] = state.get('anchor_kept', 0) + 1

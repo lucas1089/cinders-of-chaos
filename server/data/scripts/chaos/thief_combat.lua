@@ -214,13 +214,6 @@ local function onOffence(creature, attacker, primaryDamage, primaryType, seconda
 	end
 	local voc = player:getVocation():getId()
 	if not C.isThiefLine(voc) then
-		-- Ranger guard (O996, Chaos.classes.guard byVocation): a monster's hit is cut as the Ninja's below; every other
-		-- vocation off the Thief line has no reduction (guardFactor 1)
-		local master = attacker:isMonster() and attacker:getMaster() or nil
-		local guard = C.guardFactor(voc, player:getLevel(), attacker:isMonster() and not (master and master:isPlayer()))
-		if guard ~= 1 then
-			return scale(primaryDamage, guard), scale(secondaryDamage, guard)
-		end
 		return primaryDamage, secondaryDamage
 	end
 	local amount = math.abs(primaryDamage) + math.abs(secondaryDamage)

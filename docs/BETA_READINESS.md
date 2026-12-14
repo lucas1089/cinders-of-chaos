@@ -7,7 +7,7 @@ Datas, todas de Brasília (docs/BETA.md seção 1):
 - **Congelamento de features: sex 08/01/2027, 23:59.** Três semanas antes do beta.
 - Commit do beta: sex 22/01/2027.
 - Teste de fumaça: qui 28/01/2027, 20:00.
-- **Beta abre: sex 29/01/2027, 15:00.** Data alvo; o dono confirma.
+- **O beta abre em 29/01/2027, sexta-feira, às 15h e termina em 21/02/2027, domingo, às 23h.** O dono confirmou as duas datas em 12/12/2026.
 
 ## Como ler
 
@@ -29,8 +29,8 @@ Uma linha B aberta: não vai, ou só a equipe joga naquele fim de semana.
 |---|---|---|---|---|
 | F1 | **Mapa da campanha estável.** Instalado no servidor de teste e andado por bots no mundo inteiro. | Dev | `campaign_audit.py --check` sem erro. Bots de jornada e de exploração visitam cada zona e cada cidade no mapa dos bots, sem passo recusado, ponto preso ou teleporte que não leva. A quest principal até o fim do ato 1 por um bot. | O dev **avisa o dono antes** de voltar ao mapa antigo. O dono decide. |
 | F2 | **Cada lote de magias novas.** Figuras e bot (docs/BETA.md seção 3.2). | Dev | Figuras olhadas quadro a quadro, barras de qualidade, MP4, par no windows-assets com o OK do dono. Teste `new_spells` PASS ao vivo para cada magia do lote. CI e modelos `--check` e `--today`. | O lote fica fora do beta. Entra num patch depois. |
-| F3 | **Altar das Brasas, Temporada 1.** | Dev | `tests/altar_test.lua` passa. A equipe acende um altar num cliente e recebe a oferta. Um bot faz o mesmo ao vivo; esse teste de bot ainda precisa ser escrito. | `altar_config.lua` fica `enabled = false`. Espera a primeira temporada depois do beta. |
-| F4 | **PvP só opcional** (O986, outro agente). | Dev | Ninguém ataca quem não ligou o PvP. Os testes de PvP dos bots passam só entre bots que ligaram. | O beta abre com `worldType "no-pvp"` e a arena. Nunca com PvP aberto. |
+| F3 | **Altar das Brasas, Temporada 1.** | Dev | `tests/altar_test.lua` passa. A equipe acende um altar num cliente e recebe a oferta. [Bot aprovado em servidor isolado](https://github.com/lucas1089/cinders-of-chaos/actions/runs/49346010498) com temporada e morte simuladas. Falta a sessão da equipe no cliente. | `altar_config.lua` fica `enabled = false`. Espera a primeira temporada depois do beta. |
+| F4 | **PvP só opcional** (O986). | Dev | Ninguém ataca quem não ligou o PvP. Os testes de PvP dos bots passam só entre bots que ligaram. | O beta abre com `worldType "no-pvp"` e a arena. Nunca com PvP aberto. |
 | F5 | **Rift Atlas no mapa do beta.** | Dev | Um bot de nível 100 sela uma fenda de tier 1 no mundo instalado e ganha um ponto. A janela abre pelo cartão Adventure e pelo HUD. | Achar e corrigir antes do commit do beta: é o único atlas. |
 | F6 | **Sendas Errantes**, só se o dono quiser no beta. | Dev | O teste fechado `wandering_paths` dá PASS ao vivo. | Fica `enabled = false`. |
 | F7 | **Correção da posição (O920).** Motor com 0100 e cliente com 0242. | Dev | Compilados. Testado com a latência real do Brasil. | Bloqueia o beta: é a base do movimento. Vira B. |

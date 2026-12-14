@@ -22867,6 +22867,9 @@ numbers: `guild_config.lua` `depot` (`tabs`, `pins`, `defaults`, `rules`, `newMe
   (any other rule must stay as it was). At most 60 rules a guild.
 - **Daily limit.** Counted per rule per member in `chaos_guild_stash_daily` (Brasilia day, `Chaos.dayKey`). A take reserves
   the count with one conditional write first and gives it back when the take fails. Rows older than 7 days go at startup.
+  A permission save matches rules by subject, scope and tab. Editing a limit or access rights preserves the rule ID and
+  today's usage. Rule changes and settings commit together. The server checks the whole guild even when only the first
+  60 members appear in the window. A former member's saved rule may be kept unchanged or removed by the leader.
 - **New members.** "New members cannot withdraw for N days" (0-30, leader only). The join time is
   `chaos_guild_stash_members`, written at the first login in the guild; the migration records members of before as joined
   long ago.
@@ -31043,7 +31046,8 @@ health; Wild Bond on wolves already out calls them back and heals them. In 10 s 
   enough room.": it looked at ring 1 only (`ChaosSpell.freeAround`). `ChaosSpell.freeNear(center, ref, reach)` in
   `data/spells/chaos/_common.lua` takes the nearest ring with a free tile, up to `reach` rings out, and past ring 1 only
   tiles in sight of the caster (`Position:isSightClear`). Wild Bond calls and brings back its wolves with
-  `CALL_REACH = 3`. Live: 8 rats on ring 1, the cast made the wolf on ring 2. Test: `tests/spell_no_room_test.lua`.
+  `CALL_REACH = 3`. Moonfang Pack and Necromancer minions also search three rings. Hall of Mirrors searches two.
+  Live test of Wild Bond: 8 rats on ring 1, the cast made the wolf on ring 2. Test: `tests/spell_no_room_test.lua`.
 
 O332 (below, "Wolves as the main damage") changed the numbers of this section: the own bite is `0.75 x level + 1.35 x skill`, every wolf hit
 takes the wolf factor (Pack Alpha, the Trials' minion damage), the share limits are per build (plain, tree, full) and the model
@@ -36212,6 +36216,8 @@ the gold carried and then the bank.
   pays for.
 - Only in a protection zone, outside every instance. What was bought back is noted on the hunt session: a second click
   buys nothing until more is used; a session reset starts over. Items go to the backpack, else the inbox.
+  If both destinations refuse an item, its price including the fee goes back to the bank. Only delivered units count
+  toward the session total. Missing supplies can be quoted again, including individual charges of a multi-charge rune.
 - Shares the hunt opcode 241 with `hunt.lua` (actions `restockQuote` / `restock`). No storages.
 - Tests: `tests/restock_test.lua`. Not run on a live server.
 
@@ -46404,7 +46410,10 @@ the summons of its party; its own summons already pass (patch 0055). The rule is
 creature packets' unpassable byte). So the client predicts the step through with the stock code (`Tile::isWalkable`
 honours a passable creature), no click on the other player first: the stock bump rule (two tries in 2 s, protection
 zones and players under `protectionLevel` only) is used only with `chaosFreestep = false`.
-- A player is solid (blocks and is blocked) when a script marked it (`player:setFreestep` flag 1): in a PvP place of
+- On a protection-zone tile that allows stacking, players can walk through each other even when flagged for PvP
+  or in rival guilds. Depot tiles and house doors remain single occupancy. The server updates the walk-through
+  state when a teleport changes whether a tile allows stacking.
+- Outside protection zones a player is solid (blocks and is blocked) when a script marked it (`player:setFreestep` flag 1): in a PvP place of
   `freestep_config.lua` `places` (the names of `ChaosBlessings.pvpPlace`: battleground, also the Realm War Frontier Field;
   arena 1v1 / 2v2 / 3v3; the guild siege; a PvP-zone tile and the Scorched Marches with its duels) and inside a Frontier
   zone box (`realmwar_config.lua` zones) while the Realm War is on.

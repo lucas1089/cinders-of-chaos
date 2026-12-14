@@ -159,8 +159,15 @@ check(not F.playerPasses({guild = 5, rivals = {9}}, {guild = 9}, {}, T), "a war 
 check(not F.playerPasses({guild = 9}, {guild = 5, rivals = {9}}, {}, T), "a war of ours, the other's list")
 check(F.playerPasses({guild = 5, rivals = {9}}, {guild = 7}, {}, T), "another guild")
 check(not F.playerPasses({pvpTile = true}, P(), {}, T), "the mover on a PvP-zone tile")
+local PZ = {ground = true, walkStack = true, protectionZone = true}
+check(F.playerPasses({flags = 1}, P(), {}, PZ), "PZ: mover solid still passes")
+check(F.playerPasses({flags = 2}, {flags = 2}, {}, PZ), "PZ: two PvP switches still pass")
+check(F.playerPasses(P(), P(), {fighting = true}, PZ), "PZ: skull fight still passes")
+check(F.playerPasses({guild = 5, rivals = {9}}, {guild = 9}, {}, PZ), "PZ: rival guilds still pass")
+check(not F.playerPasses(P(), P(), {}, {ground = true, walkStack = true, protectionZone = true, depot = true}), "PZ + depot stays single")
+check(not F.playerPasses(P(), P(), {}, {ground = true, walkStack = true, protectionZone = true, houseDoor = true}), "PZ + house door stays single")
 -- the header holds the same order of checks (a change of one should change the other)
-for _, piece in ipairs({"if (!tileAllows(tile))", "FLAG_SOLID) || (other.flags & FLAG_SOLID)",
+for _, piece in ipairs({"if (!tileAllows(tile))", "if (tile.protectionZone)", "FLAG_SOLID) || (other.flags & FLAG_SOLID)",
 		"mover.pvpZoneTile || other.pvpZoneTile", "FLAG_PVP_OPEN) && (other.flags & FLAG_PVP_OPEN) && !pair.sameGuild",
 		"pair.fighting || pair.engineWar", "rivalOf(mover, other.guildId) || rivalOf(other, mover.guildId)"}) do
 	check(patch:find(piece, 1, true) ~= nil, "the header has: " .. piece)

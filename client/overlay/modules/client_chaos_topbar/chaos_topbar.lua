@@ -423,6 +423,8 @@ end
 -- O732: an entry that has a tab in the side dock (game_chaosdock) opens the dock on that tab instead of its window; the
 -- dock itself opens the window through ChaosTopBar.runRaw. True when the dock took the entry.
 local function dockRoute(text)
+  local panels = modules and modules.game_cinderspanels
+  if panels and panels.route and panels.route(text) then return true end
   local m = modules and modules.game_chaosdock
   local dock = type(m) == 'table' and rawget(m, 'ChaosDock') or nil
   if type(dock) ~= 'table' or type(dock.route) ~= 'function' then return false end

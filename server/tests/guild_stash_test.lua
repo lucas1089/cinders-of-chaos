@@ -255,6 +255,18 @@ list, e = S.mergeSave(v2, old, {{who = "rank", whoId = 1}, {who = "rank", whoId 
 ok(not list and e:find("only the rules of members"), "nor add a rule for a vice-leader player")
 list, e = S.mergeSave(v2, old, {}, rankOf, cfg, {viceEdit = false})
 ok(not list and e:find("leader"), "a vice-leader without the right")
+-- a departed member's rule in old: untouched stays valid so vice-leaders can save member rules; changing or adding fails
+local oldDep = {old[1], old[2], assert(S.normRule({id = 3, who = "player", whoId = 999, view = true, deposit = false, withdraw = false, limit = 1}, cfg, nil))}
+list, e = S.mergeSave(v2, oldDep, {{who = "rank", whoId = 1, limit = 5}, {who = "rank", whoId = 2, tab = 2, view = false, deposit = true, withdraw = true},
+	{who = "player", whoId = 999, view = true, deposit = false, withdraw = false, limit = 1}}, rankOf, cfg, {viceEdit = true})
+ok(list and #list == 3, "vice-leader saves when a departed member rule stays untouched: " .. tostring(e))
+list, e = S.mergeSave(v2, oldDep, {{who = "rank", whoId = 1, limit = 5}, {who = "rank", whoId = 2, tab = 2, view = false, deposit = true, withdraw = true},
+	{who = "player", whoId = 999, view = true, deposit = true, withdraw = false, limit = 1}}, rankOf, cfg, {viceEdit = true})
+ok(not list and e:find("not a member"), "editing a departed member's rule still fails")
+list, e = S.mergeSave(lead, oldDep, {{who = "rank", whoId = 1, limit = 5}, {who = "player", whoId = 888, view = true}}, rankOf, cfg, {})
+ok(not list and e:find("not a member"), "adding a new rule for a non-member still fails")
+list = S.mergeSave(lead, oldDep, {{who = "rank", whoId = 1, limit = 5}}, rankOf, cfg, {})
+ok(list and #list == 1, "the leader can drop a departed member's rule")
 
 local st = S.normSettings({viceEdit = true, newDays = 99}, cfg)
 eq(st.viceEdit, true, "vice edit")

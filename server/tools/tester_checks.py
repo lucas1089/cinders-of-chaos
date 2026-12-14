@@ -3495,6 +3495,99 @@ async def greater_wait_out(io, limit):
     return s
 
 
+async def check_closed_altar(io, name, cls, level):
+    """F3: test-only kill and season fixture. The pickup, packet, choice and effect use the live game."""
+    def result(status, text):
+        return Result('closed_altar', name, cls, status, text)
+
+    if level < 20:
+        return result(SKIP, 'the altar requires level 20')
+    io.raid_mode([name], True, keep_flee=True)
+    try:
+        if not await io.go('hunt'):
+            return result(SKIP, not_at_hunt(io))
+        before = await io.helper('altar light', 'altar', ANSWER)
+        if not before:
+            return result(FAIL, 'no altar fixture response')
+        if before.get('err'):
+            return result(SKIP if before['err'] in ('no pack', 'altar disabled', 'need a fresh tester') else FAIL, before['err'])
+        offer = io.last_message('altar', 'offer') or {}
+        choices = offer.get('c') or []
+        if not before.get('pending') or len(choices) != 2 or choices[0].get('k') == choices[1].get('k'):
+            return result(FAIL, 'no pending altar with two distinct offers')
+        chosen = choices[0]
+        chance, seconds = int(chosen.get('ch') or 0), 60 * int(chosen.get('m') or 0)
+        if not chosen.get('k') or chosen.get('kind') != 'orbs' or min(chance, seconds) <= 0:
+            return result(FAIL, 'the orb offer has no chance or duration')
+        msg = await io.request('altar', 'pick', {'k': chosen['k']}, ['close'], ANSWER)
+        after = await io.helper('altar state', 'altar', ANSWER) or {}
+        if not msg or after.get('pending') is not False or after.get('key') != chosen['k'] or (after.get('count') or 0) < 2:
+            return result(FAIL, 'the selected pack was not activated')
+        if after.get('chance') != chance or not seconds - 15 <= (after.get('seconds') or 0) <= seconds:
+            return result(FAIL, 'the reward does not match the offer')
+        return result(PASS, 'TEST ONLY season and kill, two offers, %s: %d monsters, %d/10000 for %ds' %
+                      (chosen['k'], after['count'], chance, seconds))
+    finally:
+        io.raid_mode([name], False)
+
+
+async def check_closed_rift_atlas(io, name, cls, level):
+    """Beta F5. A fresh level-100 character opens a tier-one rift and reads the real Atlas after a TEST ONLY seal."""
+    def result(status, text):
+        return Result('closed_rift_atlas', name, cls, status, text)
+
+    async def atlas():
+        msg = await io.request('riftAtlas', 'open', {}, ['state'], ANSWER)
+        return (msg or {}).get('data') or {}
+
+    if level != 100:
+        return result(SKIP, 'the beta threshold check needs a fresh level 100 character')
+    initial = await io.helper('rift state', 'rift', ANSWER)
+    if not initial or initial.get('inside') or initial.get('level') != 100:
+        return result(SKIP, 'need a level 100 tester outside a rift')
+    io.raid_mode([name], True, keep_flee=True)
+    opened = False
+    try:
+        if not initial.get('pz') and not await io.go('town'):
+            return result(SKIP, 'could not reach the temple')
+        before = await atlas()
+        if not isinstance(before.get('earned'), int):
+            return result(FAIL, 'Rift Atlas did not return earned points at level 100')
+        if before['earned'] != 0:
+            return result(SKIP, 'the tester already has Rift Atlas credit')
+        trace = {}
+        greater, key = await greater_open(io, trace, 'rift key 1')
+        if greater is None:
+            return result(SKIP, trace.get('why', 'could not open a tier-one rift'))
+        opened = True
+        probe = await io.helper('rift state', 'rift', ANSWER) or {}
+        run = probe.get('run') or {}
+        if greater or key.get('tier') != 1 or run.get('tier') != 1 or probe.get('level') != 100:
+            return result(FAIL, 'expected level 100 inside a tier-one rift')
+        seal = await io.helper('rift seal', 'rift', ANSWER) or {}
+        if not seal.get('sealing'):
+            return result(FAIL, 'rift seal refused: %s' % seal.get('err', 'no answer'))
+        for _ in range(65):   # testerSeal works for at most three minutes
+            await io.sleep(3.0)
+            if not io.alive():
+                return result(SKIP, 'interrupted during the test seal')
+            state = await io.helper('rift state', 'rift', ANSWER) or {}
+            if (state.get('run') or {}).get('state') == 'success':
+                break
+            if state.get('inside') is False:
+                return result(FAIL, 'left the rift before confirming the seal')
+        else:
+            return result(FAIL, 'tier-one seal timed out')
+        after = await atlas()
+        if not isinstance(after.get('earned'), int) or after['earned'] < 1 or after.get('points') != after['earned']:
+            return result(FAIL, 'sealed tier one but Atlas earned %s, free %s' % (after.get('earned'), after.get('points')))
+        return result(PASS, 'level 100, tier 1 sealed (TEST ONLY), Atlas earned 0 to %d, free %d' % (after['earned'], after['points']))
+    finally:
+        if opened:
+            await io.helper('rift close', 'rift', ANSWER)
+        io.raid_mode([name], False)
+
+
 async def check_greater_rift(io, name, cls, level):
     """a Greater Rift Key of tier 17 (TEST ONLY, `rift greater 2`) opened like any key, sealed (`rift seal`: every monster struck through the real death
     events), the key it leaves climbs; then that key opened and the run failed (`rift fail`): the key drops one tier (rift_config.lua `greater`, O668)"""
@@ -9391,7 +9484,9 @@ def new_spells_pick(spells, level):
         sid = s.get('id')
         if not isinstance(sid, int) or not NEW_SPELL_FIRST <= sid <= NEW_SPELL_LAST:
             continue
-        if s.get('params') or int(s.get('level') or 0) > int(level or 0) or s.get('words') in seen:
+        # Guardian's Embrace (444) accepts the caster's own name. Never
+        # invent a target for other parameterized spells.
+        if (s.get('params') and sid != 444) or int(s.get('level') or 0) > int(level or 0) or s.get('words') in seen:
             continue
         seen.add(s.get('words'))
         out.append(s)
@@ -9414,10 +9509,10 @@ def new_spells_verdict(cast, held=()):
             '%s %s (%s)' % (s.get('id'), s.get('words'), k) for s, k in bad[:4])
     done = [s for s, k in cast if k is None]
     held = sorted({k for s, k in cast if k is not None})
-    text = '%d of %d new spell(s) cast with no refusal (%s)' % (len(done), len(cast), ', '.join(str(s.get('id')) for s in done[:9]) or 'none')
+    text = '%d of %d new spell(s) cast with no refusal (%s)' % (len(done), len(cast), ', '.join(str(s.get('id')) for s in done) or 'none')
     if held:
         text += '; held back by %s' % '/'.join(held)
-    return (PASS if done else SKIP), text
+    return (PASS if not held else SKIP), text
 
 
 async def check_new_spells(io, name, cls, level):
@@ -9428,9 +9523,26 @@ async def check_new_spells(io, name, cls, level):
     if not spells:
         return Result(key, name, cls, SKIP, 'no spell list for the class')
     cast = []
+    def interrupted(detail):
+        status, text = new_spells_verdict(cast)
+        if status == FAIL:
+            return Result(key, name, cls, FAIL, text)
+        return Result(key, name, cls, SKIP, detail)
+
     for s in new_spells_pick(spells, level):
-        heard = await io.said_and_heard(s['words'], SPELL_GAP)
-        cast.append((s, spell_refusal(heard)))
+        # CheckIO returns an empty reply when disconnected. Silence in that
+        # case says nothing about acceptance, even after earlier good casts.
+        if not io.alive():
+            return interrupted('tester offline before spell %s' % s['id'])
+        words = s['words'] + (' "%s"' % name if s.get('params') else '')
+        for _ in range(2):
+            heard = await io.said_and_heard(words, SPELL_GAP)
+            if not io.alive():
+                return interrupted('tester disconnected during spell %s' % s['id'])
+            refusal = spell_refusal(heard)
+            if refusal != 'exhausted':
+                break
+        cast.append((s, refusal))
     held = io.held_new_spells() if hasattr(io, 'held_new_spells') else ()
     status, text = new_spells_verdict(cast, held)
     return Result(key, name, cls, status, text)
@@ -13028,6 +13140,8 @@ CLOSED_CHECKS = [
     ('closed_pvp_fight', check_closed_pvp_fight, lambda c: True),   # O652: two testers fight in the Marches, only testers inside
     ('closed_battleground_match', check_closed_battleground_match, lambda c: True),   # O652: a match of testers only when 10 queue
     ('closed_pvp_optin', check_closed_pvp_optin, lambda c: True),   # O986: PvP by choice outside a PvP place, two testers, no hit
+    ('closed_altar', check_closed_altar, lambda c: True),
+    ('closed_rift_atlas', check_closed_rift_atlas, lambda c: True),
     ('closed_greater', check_closed_greater, lambda c: True),   # O668: the Greater Rift boards exist and hold no tester bot
     ('closed_realmwar', check_closed_realmwar, lambda c: True),   # O864 phase 7: one source's war points against realm_war_model.py; SKIP "realm war off"
     ('closed_spell_ranks', check_closed_spell_ranks, lambda c: True),   # O686 phase 8: SP and ranks of a hunt against the model's pace, the state message, H live
@@ -13150,7 +13264,7 @@ KEYS = tuple(k for k, _, _ in CHECKS)
 FIGHT_KEYS = frozenset([
     'closed_dungeon', 'dungeon_difficulty', 'weekly_challenge', 'closed_siege', 'closed_guildboss', 'closed_raid',
     'closed_arena_fight', 'closed_pvp_fight', 'closed_battleground_match',
-    'rift_walk', 'tower_walk', 'descent_walk', 'trial_walk', 'ascended_walk', 'omen_walk', 'pinnacle_walk', 'bounty_walk', 'bounty_elite_walk',
+    'closed_altar', 'closed_rift_atlas', 'rift_walk', 'tower_walk', 'descent_walk', 'trial_walk', 'ascended_walk', 'omen_walk', 'pinnacle_walk', 'bounty_walk', 'bounty_elite_walk',
     'bounty_boss_walk', 'mainquest_walk', 'nemesis_walk', 'pocket_walk', 'wsmap_walk', 'goblin_walk', 'vael_walk', 'boss_copy_walk',
     'kill_task_kills', 'ascension_walk', 'closed_spell_ranks', 'closed_spell_forms', 'closed_spell_combos', 'closed_spell_awaken', 'closed_spell_pvp',
     'closed_spell_dormant', 'closed_spell_signature', 'closed_spell_seals', 'closed_spell_seal_pinnacle', 'closed_spell_formgain', 'closed_spell_wire',
@@ -13165,6 +13279,8 @@ LEVEL_GATES = {
     'closed_siege': 100,         # siege_config.lua minLevel
     'closed_guildboss': 150,     # guildboss_config.lua minLevel
     'closed_raid': 800,          # raid_config.lua minLevel
+    'closed_altar': 20,
+    'closed_rift_atlas': 100,
     'rift_walk': 100,            # rift_config.lua tiers[1].minLevel
     'tower_walk': 100,           # weeklychest_config.lua activities: the Infinity Tower run minLevel
     'descent_walk': 100,         # descent_config.lua minLevel

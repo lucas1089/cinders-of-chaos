@@ -617,6 +617,86 @@ def loot_answer(**over):
     return a
 
 
+class AltarTest(unittest.TestCase):
+    class IO(FakeIO):
+        async def helper(self, command, kind, wait):
+            assert kind == 'altar'
+            if command == 'altar light':
+                return {'pending': True}
+            assert command == 'altar state'
+            return dict({'key': 'orbfire', 'count': 3, 'chance': 250, 'seconds': 599, 'pending': False}, **self.changes)
+
+        def last_message(self, opname, action):
+            assert (opname, action) == ('altar', 'offer')
+            return {'c': [{'k': 'orbfire', 'kind': 'orbs', 'ch': 250, 'm': 10}, {'k': 'smolder'}]}
+
+        async def request(self, opname, action, data, expect, timeout):
+            assert (opname, action, data, expect) == ('altar', 'pick', {'k': 'orbfire'}, ['close'])
+            return {'action': 'close'}
+
+        def raid_mode(self, names, on, keep_flee=False):
+            self.held = on
+
+    def test_offer_and_reward(self):
+        for changes in ({}, {'pending': True}, {'chance': 251}, {'seconds': 510}, {'key': 'smolder'}, {'count': 1}):
+            io = self.IO()
+            io.changes = changes
+            result = run(TX.check_closed_altar(io, 'A', 'Mystic', 100))
+            self.assertEqual(result.status, TX.FAIL if changes else TX.PASS)
+            self.assertFalse(io.held)
+
+    def test_no_offer(self):
+        io = self.IO()
+        io.last_message = lambda *_: None
+        self.assertEqual(run(TX.check_closed_altar(io, 'A', 'Mystic', 100)).status, TX.FAIL)
+        self.assertEqual(run(TX.check_closed_altar(io, 'A', 'Mystic', 19)).status, TX.SKIP)
+
+
+class RiftAtlasThreshold(unittest.TestCase):
+    class AtlasIO(FakeIO):
+        def __init__(self):
+            super().__init__()
+            self.entered = self.sealed = self.closed = False
+            self.credit, self.tier = 3, 1
+
+        async def request(self, opname, action, data, expect, timeout):
+            assert (opname, action, expect) == ('riftAtlas', 'open', ['state'])
+            points = self.credit if self.sealed else 0
+            return {'data': {'earned': points, 'points': points}}
+
+        async def use_item(self, cid):
+            self.entered = cid == 42
+
+        async def helper(self, command, kind, wait=4.0):
+            if command == 'rift key 1':
+                return {'tier': 1, 'keyClientId': 42, 'held': True}
+            if command == 'rift seal':
+                self.sealed = True
+                return {'sealing': True}
+            if command == 'rift close':
+                self.closed = True
+                return {}
+            return {'inside': self.entered, 'level': 100, 'pz': True,
+                    'run': {'tier': self.tier, 'state': 'success' if self.sealed else 'running'}}
+
+    def test_credit(self):
+        io = self.AtlasIO()
+        self.assertEqual(run(TX.check_closed_rift_atlas(io, 'A', 'Mystic', 100)).status, TX.PASS)
+        self.assertTrue(io.closed)
+
+    def test_missing_credit_or_wrong_run(self):
+        for field, value in [('credit', 0), ('tier', 2)]:
+            io = self.AtlasIO()
+            setattr(io, field, value)
+            self.assertEqual(run(TX.check_closed_rift_atlas(io, 'A', 'Mystic', 100)).status, TX.FAIL)
+            self.assertTrue(io.closed)
+
+    def test_level_and_closed_mode(self):
+        self.assertEqual(run(TX.check_closed_rift_atlas(self.AtlasIO(), 'A', 'Mystic', 99)).status, TX.SKIP)
+        self.assertNotIn('closed_rift_atlas', TX.CheckRun('A', 'Mystic', 100).todo())
+        self.assertIn('closed_rift_atlas', TX.CheckRun('A', 'Mystic', 100, closed=True).todo())
+
+
 class ContentRewards(unittest.TestCase):
     def io(self, loot=None, rift=None, waystone_err=None):
         way = {'tier': 8, 'loot': loot if loot is not None else loot_answer()}
@@ -8296,6 +8376,34 @@ class NewSpells(unittest.TestCase):
         self.assertEqual(TX.new_spells_pick(self.LIST, 5), [])
         self.assertEqual(len(TX.new_spells_pick([spell('a', id=300), spell('a', id=301)], 999)), 1, 'one row per words')
 
+    def test_self_heal_and_retry_after_cooldown(self):
+        class Once(SpellIO):
+            async def said_and_heard(self, text, *args):
+                self.cast.append(text)
+                return ['You are exhausted.'] if len(self.cast) == 1 else []
+        io = Once([spell('saen gal sol ghar', 'healing', 150, id=444, params=True)])
+        r = self.go(io, 150)
+        self.assertEqual(io.cast, ['saen gal sol ghar "Tester New"'] * 2)
+        self.assertEqual(r.status, TX.PASS)
+        self.assertIn('1 of 1', r.detail)
+
+    def test_advanced_class_lists_inherited_and_own_ids(self):
+        spells = [spell('cast%d' % i, 'attack', 1, id=i) for i in range(310, 328)]
+        r = self.go(SpellIO(spells))
+        self.assertEqual(r.status, TX.PASS)
+        self.assertIn(', '.join(map(str, range(310, 328))), r.detail)
+
+    def test_disconnect_is_not_a_successful_cast(self):
+        for states in ([False], [True, True, True, False]):
+            io = SpellIO(self.LIST)
+            io.alive = iter(states).__next__
+            r = self.go(io)
+            self.assertEqual(r.status, TX.SKIP)
+            self.assertEqual(len(io.cast), len(states) // 2)
+        io = SpellIO(self.LIST, {'exori nova': ['You must learn this spell first.']})
+        io.alive = iter([True, True, False]).__next__
+        self.assertEqual(self.go(io).status, TX.FAIL)
+
     def test_no_new_spell_is_a_skip(self):
         r = self.go(SpellIO([spell('old', 'attack', 1, id=40)]))
         self.assertEqual(r.status, TX.SKIP)
@@ -8341,8 +8449,8 @@ class NewSpells(unittest.TestCase):
     def test_cast_and_refusals(self):
         io = SpellIO(self.LIST, {'utito nova': ['You are exhausted.']})
         r = self.go(io)
-        self.assertEqual(r.status, TX.PASS, r.detail)
-        self.assertEqual(io.cast, ['exori nova', 'utito nova', 'exura nova'])
+        self.assertEqual(r.status, TX.SKIP, r.detail)
+        self.assertEqual(io.cast, ['exori nova', 'utito nova', 'utito nova', 'exura nova'])
         self.assertIn('2 of 3 new spell(s)', r.detail)
         self.assertIn('held back by exhausted', r.detail)
         r = self.go(SpellIO(self.LIST, {'exura nova': ['You must learn this spell first.']}))
@@ -9441,6 +9549,8 @@ class Pure658(unittest.TestCase):
             'closed_raid': first('raid_config.lua', r'^\tminLevel = (\d+)'),
             'descent_walk': first('descent_config.lua', r'^\tminLevel = (\d+)'),
             'rift_walk': first('rift_config.lua', r'\{minLevel = (\d+), pick'),
+            'closed_altar': first('altar_config.lua', r'^\t\tminLevel = (\d+)'),
+            'closed_rift_atlas': first('rift_config.lua', r'\{minLevel = (\d+), pick'),
             'nemesis_walk': first('nemesis_config.lua', r'birth = \{.*?minLevel = (\d+)'),
             'pocket_walk': first('pocketboss_config.lua', r'raid = \{minLevel = (\d+)'),
             'wsmap_walk': first('waystone_tiers_config.lua', r'tester = \{minLevel = (\d+)'),

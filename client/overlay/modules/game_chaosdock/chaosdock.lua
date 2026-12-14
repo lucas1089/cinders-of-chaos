@@ -796,6 +796,8 @@ end
 
 local function openPanel()
   if not alive(panel) then return end
+  local panels = modules.game_cinderspanels
+  if panels and panels.releaseInventory then panels.releaseInventory() end
   -- the right panel hidden by its edge button (game_rightpaneltoggle): the dock opens on its columns, so they come back
   local rpt = rawget(_G, 'ChaosRightPanel')
   if rpt and rpt.isHidden and rpt.isHidden() and rpt.show then pcall(rpt.show, true) end
@@ -917,6 +919,8 @@ local function bindKeys()
   if not st or not st.enabled or isPhone() then return end
   for _, k in ipairs(L.hotkeys()) do
     local fn = function()
+      local panels = modules.game_cinderspanels
+      if panels and panels.occupied and panels.occupied('I') then return false end
       if k.tab then M.dispatch(L.pickTab(st, k.tab, true)) else M.toggle() end
       return true
     end

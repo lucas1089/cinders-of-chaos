@@ -282,9 +282,30 @@ function S.mergeSave(editor, old, sent, rankOf, cfg, settings)
 		return nil, "That rule is not valid."
 	end
 	local max = int((D(cfg).rules or {}).max, 60) or 60
+	-- A missing or malformed list must never be treated as a request to clear permissions.
+	for k in pairs(sent) do
+		if type(k) ~= "number" or k < 1 or k > #sent or k % 1 ~= 0 then
+			return nil, "That rule is not valid."
+		end
+	end
+	local oldByKey = {}
+	for _, r in ipairs(old or {}) do
+		oldByKey[S.ruleKey(r)] = r
+	end
 	local list, seen = {}, {}
 	for i = 1, #sent do
 		local r, err = S.normRule(sent[i], cfg, rankOf)
+		-- The window sends the full list. An unchanged, now inactive rule must not
+		-- prevent editing other members. Never create or modify a departed player's rule.
+		if not r and rankOf then
+			local candidate = S.normRule(sent[i], cfg, nil)
+			if candidate and candidate.who == "player" and not rankOf(candidate.whoId) then
+				local prev = oldByKey[S.ruleKey(candidate)]
+				if prev and sameRule(prev, candidate) then
+					r = prev
+				end
+			end
+		end
 		if not r then
 			return nil, err
 		end

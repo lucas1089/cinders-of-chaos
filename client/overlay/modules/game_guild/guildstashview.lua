@@ -287,11 +287,15 @@ function V.rules(view)
   return out
 end
 
-function V.memberName(members, guid)
+function V.memberOnPage(members, guid)
   for _, m in ipairs(list(members)) do
-    if num(m.guid, 0) == guid then return tostring(m.name or '?') end
+    if num(m.guid, 0) == num(guid, 0) then return m end
   end
-  return '#' .. tostring(guid)
+end
+
+function V.memberName(members, guid)
+  local m = V.memberOnPage(members, guid)
+  return m and tostring(m.name or '?') or '#' .. tostring(guid)
 end
 
 function V.whoText(r, members)
@@ -337,18 +341,34 @@ function V.parseLimit(text, max)
   return n
 end
 
--- who choices of a new rule or of the who box: the two ranks, or the members who are not the leader
-function V.whoOptions(kind, members)
+-- the new-member days box: empty is 0; else a whole number 0..max
+function V.parseDays(text, max)
+  local s = V.trim(text)
+  if s == '' then return 0 end
+  if not s:match('^%d+$') then return nil end
+  local n = tonumber(s)
+  max = num(max, 30)
+  if n > max then n = max end
+  return n
+end
+
+-- who choices of a new rule or of the who box: the two ranks, or the members who are not the leader;
+-- a vice-leader (editorRank < 3) may only pick member (rank 1) targets
+function V.whoOptions(kind, members, editorRank)
   local out = {}
+  local viceOnly = editorRank ~= nil and num(editorRank, 3) < 3
   if kind == 'player' then
     for _, m in ipairs(list(members)) do
-      if num(m.rank, 1) < 3 then
+      local rank = num(m.rank, 1)
+      if (viceOnly and rank == 1) or (not viceOnly and rank < 3) then
         out[#out + 1] = { whoId = num(m.guid, 0), text = tr('Player: %s', tostring(m.name or '?')) }
       end
     end
   else
     out[#out + 1] = { whoId = 1, text = tr('Rank: %s', V.rankName(1)) }
-    out[#out + 1] = { whoId = 2, text = tr('Rank: %s', V.rankName(2)) }
+    if not viceOnly then
+      out[#out + 1] = { whoId = 2, text = tr('Rank: %s', V.rankName(2)) }
+    end
   end
   return out
 end
@@ -396,10 +416,8 @@ function V.canEditRule(view, r)
   if not role.edit then return false end
   if num(role.rank, 1) >= 3 then return true end
   if r.who == 'rank' then return num(r.whoId, 0) == 1 end
-  for _, m in ipairs(list(view.members)) do
-    if num(m.guid, 0) == num(r.whoId, 0) then return num(m.rank, 1) == 1 end
-  end
-  return false
+  local m = V.memberOnPage(view.members, r.whoId)
+  return m ~= nil and num(m.rank, 1) == 1
 end
 
 -- the stashPerms payload, or nil and the reason the client sees before it sends (the server checks it again)

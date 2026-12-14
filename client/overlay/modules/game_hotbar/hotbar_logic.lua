@@ -264,7 +264,7 @@ end
 --   a slot with the stock key (or a blank one) gets the new key; a slot with no entry gets it (fresh set);
 --   a slot with any other key keeps it (the player's own choice, never replaced);
 --   a key held by another entry is not taken, except Go North-West / Go North-East (Q and E of the stock walking
---   set): their entries are dropped, the numpad keys still walk the diagonals.
+--   set): their entries are dropped, desktop diagonals use WASD chords.
 L.DEFAULT_KEY_SLOTS = {
   { slot = 1, key = '1', stock = 'F1' }, { slot = 2, key = '2', stock = 'F2' }, { slot = 3, key = '3', stock = 'F3' },
   { slot = 4, key = '4', stock = 'F4' }, { slot = 5, key = '5', stock = 'F5' }, { slot = 6, key = '6', stock = 'F6' },

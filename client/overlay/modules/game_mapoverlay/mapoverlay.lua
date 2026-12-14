@@ -645,6 +645,8 @@ function setShown(on)
 end
 
 function toggle()
+  local rp = rawget(_G, 'ChaosRightPanel')
+  if not shown and rp and rp.isCovered and rp.isCovered() then return end
   setShown(not shown)
 end
 

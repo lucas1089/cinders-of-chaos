@@ -1,0 +1,86 @@
+# Desktop movement uses WASD with Chat Off. Keep Smart Walk chords and mobile input.
+--- a/modules/corelib/keybinds.lua
++++ b/modules/corelib/keybinds.lua
+@@ -972,6 +972,40 @@
+ 	end
+ end
+ 
++-- Desktop movement has one owner. Normalize old profiles before binding
++-- them, including secondary keys. Diagonals are chords (Smart Walk).
++local function desktopMovement(profile)
++  if g_app.isMobile() or not profile then return end
++  local actions = { GoNorth = 'W', GoWest = 'A', GoSouth = 'S', GoEast = 'D',
++    GoNorthEast = false, GoSouthEast = false, GoNorthWest = false, GoSouthWest = false }
++  for _, mode in ipairs({'chatOn', 'chatOff'}) do
++    local list = profile[mode]
++    if list then
++      local found = {}
++      for i = #list, 1, -1 do
++        local item = list[i]
++        local action = item.actionsetting and item.actionsetting.action
++        local key = actions[action]
++        if key ~= nil then
++          if mode == 'chatOff' and key and not item.secondary and not found[action] then
++            item.keysequence = key
++            found[action] = true
++          else
++            table.remove(list, i)
++          end
++        end
++      end
++      if mode == 'chatOff' then
++        for _, action in ipairs({'GoNorth', 'GoWest', 'GoSouth', 'GoEast'}) do
++          if not found[action] then
++            list[#list + 1] = {actionsetting = {action = action}, keysequence = actions[action]}
++          end
++        end
++      end
++    end
++  end
++end
++
+ function KeyBinds:setupAndReset(profile, chatType)
+   hotkeys = {}
+   KeyBinds:reset()
+@@ -980,6 +1014,7 @@
+     return
+   end
+ 
++  desktopMovement(Options.hotkeySets[profile])
+   for _, data in pairs(Options.hotkeySets[profile][chatType]) do
+     local setting = data["actionsetting"] and data["actionsetting"]["action"]
+     local hotkey = data["keysequence"]
+@@ -1031,6 +1066,7 @@
+ end
+ 
+ function KeyBinds:setup()
++  desktopMovement(Options.currentHotkeySet)
+ 	for _, data in pairs(Options.currentHotkeySet["chatOn"]) do
+ 		local setting = data["actionsetting"]["action"]
+ 		local hotkey = data["keysequence"]
+--- a/modules/game_walking/walking.lua
++++ b/modules/game_walking/walking.lua
+@@ -306,6 +306,7 @@
+ end
+ 
+ function bindKeys()
++  if not g_app.isMobile() then return end
+   bindWalkKey('Up', North)
+   bindWalkKey('Right', East)
+   bindWalkKey('Down', South)
+@@ -322,6 +323,7 @@
+ end
+ 
+ function unbindKeys()
++  if not g_app.isMobile() then return end
+   unbindWalkKey('Up', North)
+   unbindWalkKey('Right', East)
+   unbindWalkKey('Down', South)
+@@ -361,6 +363,7 @@
+   keybindNorth:active(m_interface.getRootPanel(), true)
+   keybindSouth:active(m_interface.getRootPanel(), true)
+   keybindWest:active(m_interface.getRootPanel(), true)
++  if not g_app.isMobile() then return end
+ 
+   local keybindNorthEast = KeyBind:getKeyBind("Movement", "Go North-East")
+   local keybindNorthWest = KeyBind:getKeyBind("Movement", "Go North-West")

@@ -1,0 +1,83 @@
+-- Exercise the actual controller, including collisions, focus, game exit and resize.
+local dir = arg[0]:match('^(.*/)') or ''
+local function noop() end
+local function yes() return true end
+local function no() return false end
+local height, chat, focused, edit, mobile = 720, false, true, false, false
+local scheduled, launched, used = nil, nil, { C = true, M = true }
+local windows, slots, inventory = {}, {}, {}
+KeyboardNoModifier, KeyboardShiftModifier = 0, 4
+KeyCodeDescs = {C='C', I='I', P='P', Escape='Escape', M='M'}
+AnchorLeft, AnchorRight, AnchorTop = 1, 2, 3
+function tr(t) return t end
+function connect(o, t) for k, fn in pairs(t) do o[k] = fn end end
+function disconnect(o, t) for k, fn in pairs(t) do assert(o[k] == fn) o[k] = nil end end
+function cycleEvent(fn) assert(not scheduled) scheduled = fn return fn end
+function removeEvent(fn) assert(scheduled == fn) scheduled = nil end
+local player = setmetatable({}, {__index=function() return function() return 42 end end})
+g_game = { isOnline = yes, getLocalPlayer = function() return player end }
+g_app = { isMobile = function() return mobile end }
+local editor = {getClassName=function() return 'UITextEdit' end, isEnabled=yes}
+local game = {getClassName=function() return 'UIWidget' end, getFocusedChild=function() if edit then return editor end end}
+rootWidget = {getWidth=function() return 1280 end, getHeight=function() return height end,
+  getFocusedChild=function() if focused then return game end end}
+local W = {}
+function W:setHeight(h) self.height = h end
+function W:getHeight() return self.height end
+function W:setText(text) self.text = text end
+function W:addAnchor(edge) if edge ~= AnchorTop then self.edge = edge end end
+function W:destroy() self.dead = true end
+g_ui = {createWidget=function(style, parent)
+  local w = setmetatable({}, {__index=function(_, k) return W[k] or (k ~= 'dead' and noop or nil) end})
+  if style == 'ChaosKitWindow' then windows[#windows+1] = w end
+  if style == 'ChaosKitButton' then inventory[#inventory+1] = w end
+  return w
+end}
+KeyBinds = {hotkeyIsUsed=function(_, key) return used[key] end}
+dofile(dir .. '../game_bagpanel/bagpanel_core.lua')
+local c = {getCapacity=function() return 62 end, getItemsCount=function() return 22 end, getName=function() return 'Bag' end}
+modules = {
+  game_interface={getRootPanel=function() return game end},
+  game_console={isChatEnabled=function() return chat end},
+  game_chaosdock={closeDock=noop},
+  client_chaos_topbar={ChaosTopBar={runRaw=function(t) launched=t end}},
+  client_chaos_charselect={CharSelectCore={iconPath=function() return 'portrait' end,classText=function() return 'Monk' end}},
+  game_bagpanel={goldText=function() return "Gold" end,BagPanelCore=BagPanelCore,currentBag=function() return c end,
+    updateGearSlot=noop,updateBagSlot=function(_, _, i) slots[#slots+1]=i end}
+}
+dofile(dir .. 'panels.lua')
+init()
+local function press(k, mod) return rootWidget:onKeyDown(k, mod or 0) end
+assert(not press('Escape') and not press('C') and not press('M'))
+assert(not press('I', 2))
+chat=true assert(not press('I')) chat=false
+edit=true assert(not press('I')) edit=false
+focused=false assert(not press('I')) focused=true
+mobile=true assert(not press('I')) mobile=false
+local vendor = {getWindow=function() return {isDestroyed=no, isVisible=yes} end}
+modules.game_npctradewindow = vendor
+assert(not press('I') and route('Inventory') and not isOpen('I'))
+modules.game_npctradewindow = nil
+modules.game_npctalk = vendor
+assert(not press('P') and route('Character Info') and not isOpen('C'))
+modules.game_npctalk = nil
+assert(#windows == 0)
+assert(press('C', 4) and windows[1].edge == AnchorLeft and windows[1].text:find('Shift+C',1,true))
+assert(press('I') and windows[2].edge == AnchorRight and not windows[1].dead)
+assert(#slots==40 and slots[1]==0 and slots[40]==39)
+for _, b in ipairs(inventory) do if b.text == '>' then b.onClick() end end
+assert(#slots==62 and slots[41]==40 and slots[62]==61)
+assert(press('I') and windows[2].dead and not windows[1].dead)
+assert(press('Escape') and windows[1].dead and not scheduled)
+used.C=nil
+assert(press('C') and press('I'))
+height=620 scheduled()
+assert(windows[3].dead and windows[4].dead and windows[5].height==540 and windows[6].height==540)
+assert(press('P') and launched=='Passive Tree' and not scheduled)
+height=540 assert(not press('I') and not route('Inventory'))
+height=720 assert(route('Character Info') and route('Inventory'))
+g_game.onGameEnd()
+assert(not scheduled and windows[7].dead and windows[8].dead)
+terminate()
+assert(not rootWidget.onKeyDown)
+print('Cinders desktop panels OK')

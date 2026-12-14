@@ -1,0 +1,323 @@
+-- Desktop side panels. Both are non-modal and keep the playfield interactive.
+local active = {}
+local timer
+local width, inside = 384, 360
+local top, bag
+local function place(parent, style, x, y, w, h)
+  local a = g_ui.createWidget(style, parent)
+  a:setWidth(w)
+  a:setHeight(h)
+  a:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+  a:addAnchor(AnchorTop, 'parent', AnchorTop)
+  a:setMarginLeft(x)
+  a:setMarginTop(y)
+  return a
+end
+
+local function label(p, text, x, y, w, align, color, style)
+  local a = place(p, style or 'ChaosKitLabel', x, y, w, 22)
+  a:setTextAlign(align or AlignLeftCenter)
+  a:setText(text)
+  if color then a:setColor(color) end
+  a:setPhantom(true)
+  return a
+end
+
+local function button(p, text, x, y, w, fn, style)
+  local a = place(p, style or 'ChaosKitButton', x, y, w, 28)
+  a:setText(text)
+  a.onClick = fn
+  return a
+end
+
+local function icon(p, path, x, y, size)
+  local a = place(p, 'UIWidget', x, y, size, size)
+  a:setImageSource('/images/chaos/' .. path)
+  a:setPhantom(true)
+end
+
+local function dismiss(k)
+  if not active[k] then return end
+  active[k].window:destroy()
+  active[k] = nil
+  if ChaosRightPanel then ChaosRightPanel.refreshWindowCover() end
+  if not next(active) and timer then removeEvent(timer) timer = nil end
+end
+
+function closeAll()
+  dismiss('C')
+  dismiss('I')
+end
+
+local function launch(entry)
+  closeAll()
+  return top.runRaw(entry)
+end
+
+local function pair(p, y, left, right)
+  for i, v in ipairs({left, right}) do
+    button(p, v[1], (i - 1) * 184, y, 176, function() launch(v[2]) end,
+      i == 1 and 'ChaosKitPrimaryButton' or 'ChaosKitButton')
+  end
+end
+
+local amber, muted = '#ec8233', '#b5a68e'
+local function sheet(p, h)
+  local player = g_game.getLocalPlayer()
+  local classes = modules.client_chaos_charselect.CharSelectCore
+  local v = player:getVocation()
+  place(p, 'ChaosKitCard', 0, 0, inside, 82)
+  local emblem = place(p, 'UIWidget', 12, 10, 60, 60)
+  emblem:setImageSource(classes.iconPath(v))
+  icon(p, 'kit/portrait_ring', 10, 8, 64)
+  label(p, player:getName(), 88, 11, 255, nil, nil, 'ChaosKitDisplay')
+  local level = label(p, '', 88, 33, 255, nil, muted)
+  local xp = place(p, 'ChaosKitXpBar', 88, 58, 252, 9)
+  local bars = {}
+  for i, spec in ipairs({{tr('Health'), 'Health'}, {tr('Mana'), 'Mana'}}) do
+    local y = 91 + 36 * (i - 1)
+    label(p, spec[1], 6, y, 126)
+    bars[i] = { value = label(p, '', 136, y, 216, AlignRightCenter),
+      bar = place(p, 'ChaosKit' .. spec[2] .. 'Bar', 6, y + 21, 346, 10) }
+  end
+  local tab, tabs, rows = 1, {}, {}
+  local function refresh(a)
+    level:setText(classes.classText(v) .. '   /   ' .. tr('Level') .. ' ' .. a:getLevel())
+    xp:setPercent(a:getLevelPercent())
+    local function meter(b, current, maximum)
+      b.value:setText(current .. ' / ' .. maximum)
+      b.bar:setPercent(100 * current / math.max(1, maximum))
+    end
+    meter(bars[1], a:getHealth(), a:getMaxHealth())
+    meter(bars[2], a:getMana(), a:getMaxMana())
+    local stamina = a:getStamina()
+    local values
+    if tab == 1 then
+      values = {{tr('Experience'), a:getExperience()}, {tr('Level progress'), a:getLevelPercent() .. '%'},
+        {tr('Magic Level'), a:getMagicLevel()}, {tr('Speed'), a:getSpeed()}, {tr('Capacity'), a:getFreeCapacity()},
+        {tr('Stamina'), string.format('%d:%02d', math.floor(stamina / 60), stamina % 60)}, {tr('Soul'), a:getSoul()}}
+    else
+      values = {}
+      for i, name in ipairs({tr('Fist Fighting'), tr('Club Fighting'), tr('Sword Fighting'), tr('Axe Fighting'),
+          tr('Distance Fighting'), tr('Shielding'), tr('Fishing')}) do
+        values[i] = {name, a:getSkillLevel(i - 1)}
+      end
+    end
+    for i, r in ipairs(rows) do
+      r.name:setText(values[i][1])
+      r.value:setText(tostring(values[i][2]))
+    end
+  end
+  for i, name in ipairs({tr('Attributes'), tr('Skills')}) do
+    tabs[i] = button(p, name, (i - 1) * 182, 175, 178, function()
+      tab = i
+      for j, b in ipairs(tabs) do b:setChecked(j == tab) end
+      refresh(player)
+    end, 'ChaosKitTab')
+    tabs[i]:setChecked(i == tab)
+  end
+  place(p, 'ChaosKitPanel', 0, 207, inside, h - 254)
+  local pitch = math.floor((h - 264) / 7)
+  for i = 1, 7 do
+    local y = 212 + (i - 1) * pitch
+    if i > 1 then place(p, 'ChaosKitSeparator', 12, y, 336, 1) end
+    y = y + math.floor((pitch - 22) / 2)
+    rows[i] = {name = label(p, '', 17, y, 186, nil, muted),
+      value = label(p, '', 204, y, 138, AlignRightCenter, '#f0e4d0', 'ChaosKitHeading')}
+  end
+  pair(p, h - 36, {tr('Passive Tree') .. (shortcut('P') and '   [' .. shortcut('P') .. ']' or ''), 'Passive Tree'}, {tr('Character Info'), 'Character Info'})
+  return refresh
+end
+
+local function inventory(p, h)
+  local gear, cells = {}, {}
+  local core = bag.BagPanelCore
+  place(p, 'ChaosKitCard', 0, 0, inside, 252)
+  for row, slots in ipairs(core.EQUIP_ROWS) do
+    for col, id in ipairs(slots) do
+      if id > 0 then
+        local x, y = 47 + (col - 1) * 108, 10 + (row - 1) * 59
+        local w = place(p, 'BagPanelCell', x, y, 50, 44)
+        gear[id] = w
+        label(p, tr(core.SLOT_NAMES[id]), x - 28, y + 40, 106, AlignCenter, muted, 'ChaosKitCaption')
+      end
+    end
+  end
+  local name = label(p, '', 5, 266, 210, nil, nil, 'ChaosKitHeading')
+  local count = label(p, '', 214, 266, 140, AlignRightCenter, amber)
+  local rows = math.max(2, math.floor((h - 379) / 36))
+  local n, page, last = rows * 10, 0, nil
+  for i = 0, n - 1 do
+    cells[i + 1] = place(p, 'BagPanelCell', 1 + (i % 10) * 36, 296 + math.floor(i / 10) * 36, 34, 34)
+  end
+  local prev, forward, number
+  local details = place(p, 'ChaosKitCard', 0, h - 142, inside, 52)
+  local weight = label(details, '', 6, 7, 184, nil, muted)
+  local money = label(details, '', 182, 7, 155, AlignRightCenter, '#e3c04f')
+  local function refresh(a)
+    for id, w in pairs(gear) do bag.updateGearSlot(w, a, id) end
+    local c = bag.currentBag()
+    if c ~= last then page, last = 0, c end
+    local cap = c and c:getCapacity() or 0
+    local pages = math.max(1, math.ceil(cap / n))
+    page = math.max(0, math.min(pages - 1, page))
+    details:setVisible(h - 142 >= 300 + math.min(rows, math.ceil(cap / 10)) * 36)
+    weight:setText(tr('Capacity') .. '   ' .. a:getFreeCapacity())
+    money:setText(bag.goldText())
+    name:setText(c and c:getName() or tr('Backpack'))
+    count:setText((c and c:getItemsCount() or 0) .. ' / ' .. cap)
+    number:setText((page + 1) .. ' / ' .. pages)
+    prev:setEnabled(page > 0)
+    forward:setEnabled(page + 1 < pages)
+    for j, w in ipairs(cells) do
+      local index = page * n + j - 1
+      w:setVisible(index < cap)
+      if index < cap then bag.updateBagSlot(w, c, index) end
+    end
+  end
+  local function move(delta)
+    page = page + delta
+    refresh(g_game.getLocalPlayer())
+  end
+  prev = button(p, '<', 0, h - 74, 36, function() move(-1) end)
+  number = label(p, '', 38, h - 71, 74, AlignCenter)
+  forward = button(p, '>', 114, h - 74, 36, function() move(1) end)
+  button(p, tr('Sort'), 184, h - 74, 176, bag.sort)
+  button(p, tr('Backpack'), 0, h - 36, 176, function() bag.selectPage('main') end, 'ChaosKitPrimaryButton')
+  button(p, tr('Purse'), 184, h - 36, 176, function() bag.selectPage('purse') end)
+  return refresh
+end
+
+local function desktop()
+  return g_game.isOnline() and not g_app.isMobile() and rootWidget:getWidth() >= 1080 and rootWidget:getHeight() >= 600
+end
+
+-- Never consume a movement, action-bar or classic hotkey. Some profiles bind M to the map.
+local function taken(combo)
+  local bar = modules.game_actionbar
+  return KeyBinds:hotkeyIsUsed(combo) or (bar and bar.isHotkeyUsed and
+    (bar.isHotkeyUsed(combo) or bar.isHotkeyUsed(combo, true)))
+end
+
+function shortcut(key)
+  if not taken(key) then return key end
+  local fallback = 'Shift+' .. key
+  if not taken(fallback) then return fallback end
+end
+
+local function panelHeight()
+  return math.min(666, math.max(540, rootWidget:getHeight() - 120))
+end
+
+local function tick()
+  if not desktop() then return closeAll() end
+  local rebuild = {}
+  for k, a in pairs(active) do
+    if a.window:getHeight() ~= panelHeight() then
+      rebuild[#rebuild + 1] = k
+    else
+      a.refresh(g_game.getLocalPlayer())
+    end
+  end
+  for _, k in ipairs(rebuild) do
+    if active[k].window:getHeight() ~= panelHeight() then
+      dismiss(k)
+      toggle(k)
+    end
+  end
+end
+
+function isOpen(k) return active[k] ~= nil end
+
+-- A vendor owns the right side, a conversation the left. Do not send
+-- "bye" or discard a typed answer when a shortcut would cover either.
+function occupied(k)
+  local m = k == 'C' and modules.game_npctalk or modules.game_npctradewindow
+  local w = m and m.getWindow and m.getWindow()
+  return w and not w:isDestroyed() and w:isVisible() or false
+end
+
+function releaseInventory()
+  dismiss('I')
+end
+
+function toggle(k)
+  if not desktop() then return false end
+  if active[k] then dismiss(k) return true end
+  if occupied(k) then return true end
+  if k == 'I' then modules.game_chaosdock.closeDock() end
+  local p = g_ui.createWidget('ChaosKitWindow', rootWidget)
+  local height = panelHeight()
+  p:setId(k == 'C' and 'cindersSheet' or 'cindersInventory')
+  p:setWidth(width)
+  p:setHeight(height)
+  p:setDraggable(false)
+  p:setFocusable(false)
+  local edge = k == 'C' and AnchorLeft or AnchorRight
+  p:addAnchor(edge, 'parent', edge)
+  p:addAnchor(AnchorTop, 'parent', AnchorTop)
+  p:setMarginTop(0)
+  local hint = shortcut(k)
+  p:setText((k == 'C' and tr('Character') or tr('Inventory')) .. (hint and '     [ ' .. hint .. ' ]' or ''))
+  g_ui.createWidget('ChaosKitCloseButton', p).onClick = function() dismiss(k) end
+  active[k] = {window = p, refresh = (k == 'C' and sheet or inventory)(p, height - 55)}
+  if ChaosRightPanel then ChaosRightPanel.refreshWindowCover() end
+  active[k].refresh(g_game.getLocalPlayer())
+  if not timer then timer = cycleEvent(tick, 300) end
+  return true
+end
+
+function route(text)
+  if text == 'Inventory' then return toggle('I') end
+  if text == 'Character Info' then return toggle('C') end
+  closeAll()
+  return false
+end
+
+local shortcuts = { C = 'Character Info', I = 'Inventory', P = 'Passive Tree', G = 'Rift Atlas',
+  U = 'Main Quest', O = 'Options', M = 'Store', Escape = 'Close' }
+
+local windowKeys = { settingsWindow = 'O', goalsWindow = 'U', riftAtlasWindow = 'G', shopWindow = 'M' }
+
+local function onKeyDown(_, code, modifiers)
+  local k = KeyCodeDescs[code]
+  if not shortcuts[k] or not desktop() then return false end
+  if modifiers ~= KeyboardNoModifier and modifiers ~= KeyboardShiftModifier then return false end
+  local w = rootWidget:getFocusedChild()
+  if not w then return false end
+  local game = modules.game_interface.getRootPanel()
+  if w ~= game and windowKeys[w:getId()] ~= k then return false end
+  if modules.game_console.isChatEnabled() then return false end
+  if occupied('C') or occupied('I') then return false end
+  if k == 'Escape' then
+    if modifiers ~= KeyboardNoModifier then return false end
+  elseif shortcut(k) ~= (modifiers == KeyboardShiftModifier and 'Shift+' .. k or k) then
+    return false
+  end
+  while w do
+    if w:getClassName() == 'UITextEdit' and w:isEnabled() then return false end
+    if w ~= game and w:getClassName() == 'UIWindow' and windowKeys[w:getId()] ~= k then
+      if k ~= 'P' or w ~= modules.game_passivetree.getTreeWindow() then return false end
+    end
+    w = w:getFocusedChild()
+  end
+  if k == 'Escape' then
+    if not next(active) then return false end
+    closeAll()
+  elseif k == 'C' or k == 'I' then return toggle(k)
+  else launch(shortcuts[k]) end
+  return true
+end
+
+function init()
+  top, bag = modules.client_chaos_topbar.ChaosTopBar, modules.game_bagpanel
+  -- Handle Escape before the default StopPlayer action only with a panel open.
+  connect(rootWidget, {onKeyDown = onKeyDown}, true)
+  connect(g_game, {onGameEnd = closeAll})
+end
+
+function terminate()
+  closeAll()
+  disconnect(rootWidget, {onKeyDown = onKeyDown})
+  disconnect(g_game, {onGameEnd = closeAll})
+end
