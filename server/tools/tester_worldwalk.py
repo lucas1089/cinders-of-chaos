@@ -1139,19 +1139,27 @@ async def run_target_walk(io, ex, state, t, again=0):
         if at is not None and io.alive():
             await go_back(io, state, at, 'world walk: back to where a flee took the bot from')
 
+    def interrupted():
+        # The final try has no next loop iteration to notice a death. Apply the same
+        # login and retry policy after every walk, including the NPC fallback and judgement.
+        if run_ended(io):
+            return {'gone': True}
+        if io.alive():
+            return None
+        n = gone[t['key']] = gone.get(t['key'], 0) + 1
+        state['deaths'] += 1
+        if n >= DEATHS:
+            return row(state, t, 'skip', 'the bot died or left the game %d times in this target' % n, ex.name, io.now() - t0,
+                       tries, again)
+        return {'gone': True}
+
     while True:
         tries, how = 0, 'far'
         fled = False
         while tries < RETRIES:
-            if not io.alive():
-                if run_ended(io):
-                    return {'gone': True}
-                n = gone[t['key']] = gone.get(t['key'], 0) + 1
-                state['deaths'] += 1
-                if n >= DEATHS:
-                    return row(state, t, 'skip', 'the bot died or left the game %d times in this target' % n, ex.name, io.now() - t0,
-                               tries, again)
-                return {'gone': True}
+            stopped = interrupted()
+            if stopped:
+                return stopped
             tries += 1
             tw, before = await here_at(io)
             anc = state.setdefault('anchors', {}).get(ex.name)
@@ -1177,8 +1185,9 @@ async def run_target_walk(io, ex, state, t, again=0):
             starts.append(before)
             ends_of.pop(ex.name, None)
             how = await walk_to(io, ex, state, walk_t, near_of(t))
-            if run_ended(io):
-                return {'gone': True}
+            stopped = interrupted()
+            if stopped:
+                return stopped
             ends.append(ends_of.pop(ex.name, None))
             if how != 'foot' and fled_since(io, tw):
                 fled = True
@@ -1207,8 +1216,9 @@ async def run_target_walk(io, ex, state, t, again=0):
                 how = 'foot'
             else:
                 how = await walk_to(io, ex, state, walk_t, TALK_NPC)
-                if run_ended(io):
-                    return {'gone': True}
+                stopped = interrupted()
+                if stopped:
+                    return stopped
         if how != 'foot':
             if t.get('optional'):
                 return row(state, t, 'skip', '%s (not reached: %s)' % (t['optional'], how), ex.name, io.now() - t0, tries, again)
@@ -1229,8 +1239,9 @@ async def run_target_walk(io, ex, state, t, again=0):
         if before is not None:
             state.setdefault('reached', {})[ex.name] = (tj, before)
         result, reason = await judge(io, ex, state, t)
-        if run_ended(io):
-            return {'gone': True}
+        stopped = interrupted()
+        if stopped:
+            return stopped
         if result == 'fail' and fled_since(io, tj) and flees < FLEES and io.alive():
             await back_from_flee(before)
             continue
@@ -1276,6 +1287,8 @@ async def walk_region(io, ex, state, region, again=0, keys=None):
             return False
         if again:
             keys.add(t['key'])
+        if not io.alive():
+            return False   # a skip after the second death must not charge the next target another death
     return True
 
 

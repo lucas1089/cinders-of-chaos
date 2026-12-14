@@ -384,6 +384,38 @@ async def dead():
 eq(asyncio.run(dead()), (False, False), 'a bot out of the game stops its region')
 eq(state['rows'][0]['result'], 'skip', 'twice gone in one target: a skip, not a fault of the map')
 
+eq(state['deaths'], 2, 'the second death does not count against the next target')
+
+
+async def last_try_death():
+    # Live run 49274459336: the helper went silent on the final try when the warrior died.
+    bot = Bot(m, 'A')
+    st = W.new_state(regions, {'A': [regions[0]['id']]})
+    target = regions[0]['targets'][0]
+    attempts = []
+
+    async def interrupted_walk(*args):
+        attempts.append(True)
+        if len(attempts) == W.RETRIES:
+            bot.dead_at = bot.now()
+            return 'no answer'
+        return 'no path'
+
+    saved = W.walk_to
+    W.walk_to = interrupted_walk
+    try:
+        result = await W.run_target_walk(bot, Ex('A'), st, target)
+    finally:
+        W.walk_to = saved
+    eq(result, {'gone': True}, 'a death on the final try pauses the walk')
+    eq((st['deaths'], st['rows'], st['done']), (1, [], {}), 'one death and no map verdict')
+    bot.dead_at = None
+    result = await W.run_target_walk(bot, Ex('A'), st, target)
+    eq(result['result'], 'ok', 'the same target is visited after the next login')
+
+
+asyncio.run(last_try_death())
+
 # Run 49261205153 counted three deaths on shutdown despite zero deaths on the server.
 async def timed_walk(stop_on, again):
     bot = Bot(m, 'A')

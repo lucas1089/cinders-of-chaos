@@ -12391,6 +12391,13 @@ within 5 tiles every `KILL_SECS` 8 s it waits. Without the fight wait the replic
 of 143 with the wait, 116 without. The one left (Catedral de Ostenvale) gives out by a spawn spot in a corridor: replica
 monsters away from the bot never move, live ones do. The report has a line `walk (O1011)`: the waits and how many cleared.
 
+### World walk interrupted on the last try (O1016)
+
+In run 49274459336 the Warrior died during the second attempt at the Descent. The next iteration of the retry loop
+never ran, leaving a "no answer" failure. The walk now checks for interruption after walking and judging a target.
+A first death leaves the target pending for login. A second death skips it and stops the region until login, so the
+same death cannot be counted against another target. The time limit still takes precedence.
+
 ### World walk through a gap (O1015)
 
 Run 49267608718 still failed before the Descent despite the shorter approach. Four out of sixteen waits ended
