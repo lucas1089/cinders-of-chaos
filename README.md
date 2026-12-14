@@ -12,7 +12,7 @@ O guia do jogo para jogadores agora está em [docs/GAME_GUIDE.md](docs/GAME_GUID
 | Sex 29/01/2027 15:00 | Beta aberto de janeiro abre (docs/BETA.md) |
 | Dom 21/02/2027 23:00 | Fim do beta aberto de janeiro |
 | Entre o beta e o lançamento | Wipe completo do beta (a tabela `chaos_beta_testers` fica) |
-| Depois do beta de 29/01 a 21/02/2027 (data em aberto, decisão de 10/11/2026) | Lançamento. Começam a Season 1, a Season 1 de PvP e o Founder Pack. Para fixar a data: uma linha em `launch_config.lua` (docs/LAUNCH.md) |
+| Janeiro de 2027, data a anunciar (decisão de 10/11/2026) | Lançamento. Começam a Season 1, a Season 1 de PvP e o Founder Pack. Para fixar a data: uma linha em `launch_config.lua` (docs/LAUNCH.md) |
 | 4 semanas depois do lançamento | Fim do Founder Pack, nunca mais volta |
 | 30 dias depois do lançamento | Fim do bônus de 15% dos criadores |
 | 8 semanas depois do lançamento | Fim da Season 1 de PvP |
