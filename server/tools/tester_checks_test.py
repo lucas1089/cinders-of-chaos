@@ -617,6 +617,41 @@ def loot_answer(**over):
     return a
 
 
+class AltarTest(unittest.TestCase):
+    class IO(FakeIO):
+        async def helper(self, command, kind, wait):
+            assert kind == 'altar'
+            if command == 'altar light':
+                return {'pending': True}
+            assert command == 'altar state'
+            return dict({'key': 'orbfire', 'count': 3, 'chance': 250, 'seconds': 599, 'pending': False}, **self.changes)
+
+        def last_message(self, opname, action):
+            assert (opname, action) == ('altar', 'offer')
+            return {'c': [{'k': 'orbfire', 'kind': 'orbs', 'ch': 250, 'm': 10}, {'k': 'smolder'}]}
+
+        async def request(self, opname, action, data, expect, timeout):
+            assert (opname, action, data, expect) == ('altar', 'pick', {'k': 'orbfire'}, ['close'])
+            return {'action': 'close'}
+
+        def raid_mode(self, names, on, keep_flee=False):
+            self.held = on
+
+    def test_offer_and_reward(self):
+        for changes in ({}, {'pending': True}, {'chance': 251}, {'seconds': 510}, {'key': 'smolder'}, {'count': 1}):
+            io = self.IO()
+            io.changes = changes
+            result = run(TX.check_closed_altar(io, 'A', 'Mystic', 100))
+            self.assertEqual(result.status, TX.FAIL if changes else TX.PASS)
+            self.assertFalse(io.held)
+
+    def test_no_offer(self):
+        io = self.IO()
+        io.last_message = lambda *_: None
+        self.assertEqual(run(TX.check_closed_altar(io, 'A', 'Mystic', 100)).status, TX.FAIL)
+        self.assertEqual(run(TX.check_closed_altar(io, 'A', 'Mystic', 19)).status, TX.SKIP)
+
+
 class RiftAtlasThreshold(unittest.TestCase):
     class AtlasIO(FakeIO):
         def __init__(self):
@@ -8341,6 +8376,23 @@ class NewSpells(unittest.TestCase):
         self.assertEqual(TX.new_spells_pick(self.LIST, 5), [])
         self.assertEqual(len(TX.new_spells_pick([spell('a', id=300), spell('a', id=301)], 999)), 1, 'one row per words')
 
+    def test_advanced_class_lists_inherited_and_own_ids(self):
+        spells = [spell('cast%d' % i, 'attack', 1, id=i) for i in range(310, 328)]
+        r = self.go(SpellIO(spells))
+        self.assertEqual(r.status, TX.PASS)
+        self.assertIn(', '.join(map(str, range(310, 328))), r.detail)
+
+    def test_disconnect_is_not_a_successful_cast(self):
+        for states in ([False], [True, True, True, False]):
+            io = SpellIO(self.LIST)
+            io.alive = iter(states).__next__
+            r = self.go(io)
+            self.assertEqual(r.status, TX.SKIP)
+            self.assertEqual(len(io.cast), len(states) // 2)
+        io = SpellIO(self.LIST, {'exori nova': ['You must learn this spell first.']})
+        io.alive = iter([True, True, False]).__next__
+        self.assertEqual(self.go(io).status, TX.FAIL)
+
     def test_no_new_spell_is_a_skip(self):
         r = self.go(SpellIO([spell('old', 'attack', 1, id=40)]))
         self.assertEqual(r.status, TX.SKIP)
@@ -9486,6 +9538,7 @@ class Pure658(unittest.TestCase):
             'closed_raid': first('raid_config.lua', r'^\tminLevel = (\d+)'),
             'descent_walk': first('descent_config.lua', r'^\tminLevel = (\d+)'),
             'rift_walk': first('rift_config.lua', r'\{minLevel = (\d+), pick'),
+            'closed_altar': first('altar_config.lua', r'^\t\tminLevel = (\d+)'),
             'closed_rift_atlas': first('rift_config.lua', r'\{minLevel = (\d+), pick'),
             'nemesis_walk': first('nemesis_config.lua', r'birth = \{.*?minLevel = (\d+)'),
             'pocket_walk': first('pocketboss_config.lua', r'raid = \{minLevel = (\d+)'),

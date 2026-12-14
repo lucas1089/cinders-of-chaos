@@ -2357,6 +2357,64 @@ local function closedOn()
 	return ok and on and true or false
 end
 
+-- F3, disposable test server only. Drive the real pickup, offer and pick.
+-- The fixture supplies a season, a qualifying kill underfoot and two orb
+-- offers. Nothing writes the season tables, the pack and reward are real.
+function commands.altar(player, arg)
+	local function reply(data) tell(player, "altar", data) end
+	if not closedOn() or not Chaos.isTester(player) then return reply({err = "closed tester only"}) end
+	local X, cfg, S = ChaosAltar, ChaosAltarConfig, ChaosSeason
+	if not X or not cfg or not cfg.enabled then return reply({err = "altar disabled"}) end
+	local guid, pid = player:getGuid(), player:getId()
+	local st = cfg.storage
+	local function state()
+		local data = {pending = X.pending[pid] ~= nil, seconds = player:getStorageValue(st.base + st.orbUntil) - os.time(),
+			chance = player:getStorageValue(st.base + st.orbChance)}
+		for _, pack in pairs(X.packs) do
+			if pack.pid == pid and pack.guid == guid then data.key, data.count = pack.key, pack.count end
+		end
+		return data
+	end
+	if arg == "state" then return reply(state()) end
+	if arg ~= "light" then return reply({err = "use light or state"}) end
+	local before = state()
+	if before.pending or before.key or before.seconds > 0 then return reply({err = "need a fresh tester"}) end
+	for _, p in ipairs(Game.getPlayers()) do
+		if not Chaos.isTester(p) then return reply({err = "testers only"}) end
+	end
+	local pos = player:getPosition()
+	if not S or not S.rows or not S.rowAt or not ChaosPickups or ChaosPickups.blocked(player) then
+		return reply({err = "need season and pickups at a hunting ground"})
+	end
+	local offers = {}
+	for _, c in ipairs(cfg.choices) do
+		if c.reward.kind == "orbs" then offers[#offers + 1] = c end
+	end
+	if #offers ~= 2 then return reply({err = "expected two orb offers"}) end
+	local r, n = cfg.offer.radius, 0
+	for _, c in ipairs(Game.getSpectators(pos, false, false, r, r, r, r)) do
+		local m = c.getMonster and c:getMonster()
+		if m and not m:getMaster() and m:getHealth() > 0 and not X.markOf[m:getId()] then n = n + 1 end
+	end
+	if n < cfg.offer.packMin then return reply({err = "no pack", nearby = n}) end
+	-- One synchronous engine event. Restore even on an error, before answering
+	-- the bot. No change to the deployed switch, season dates or drop rates.
+	local row, at, ov, odds, choices = S.rows[guid], S.rowAt[guid], S.ov, cfg.spawn.oneIn, cfg.choices
+	local now = os.time()
+	local ok, err = pcall(function()
+		S.ov = {[1] = {start = now - 60, finish = now + 60}}
+		S.rows[guid], S.rowAt[guid] = {season = 1}, now
+		cfg.spawn.oneIn, cfg.choices = 1, offers
+		assert(X.active(player), "season 1 not eligible")
+		X.onKill({getId = function() return -1 end, getMaster = function() end,
+			getMaxHealth = function() return cfg.spawn.minMonsterHealth end},
+			{getCorpseOwner = function() return pid end, getPosition = function() return pos end})
+	end)
+	S.rows[guid], S.rowAt[guid], S.ov, cfg.spawn.oneIn, cfg.choices = row, at, ov, odds, choices
+	if not ok then return reply({err = tostring(err)}) end
+	return reply(state())
+end
+
 -- true when the step may not run (the answer says why): the closed test mode is off, or the tester is inside a pinnacle fight
 local function gearRefused(player, kind, extra)
 	local why
