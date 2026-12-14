@@ -247,6 +247,11 @@ class Report(unittest.TestCase):
         self.assertIn('Tester Aka: city:a', md)
         data = json.loads(read(os.path.join(out, 'live-testers-report.json')))
         self.assertEqual((data['worldwalk']['verdict'], data['worldwalk']['totals']['fail']), ('FAIL', 1))
+        ww['again_counts'] = {'ok': 90, 'fail': 2, 'skip': 1}
+        ww['changed'] = {'ladder': {'first': 'ok', 'result': 'fail', 'round': 3, 'reason': 'stuck'}}
+        facts = LR.worldwalk_facts(ww)
+        self.assertEqual(facts['changed'], ww['changed'])
+        self.assertIn('ladder changed from ok to fail in round 3', LR.markdown('worldwalk', {'worldwalk': facts}, [], []))
         ww['rows'][1]['result'] = 'ok'
         with open(os.path.join(state, 'run.json'), 'w') as f:
             json.dump({'worldwalk': ww}, f)

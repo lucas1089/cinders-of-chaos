@@ -298,6 +298,42 @@ def plan(world):
     return [r for r in regions if r['targets']]
 
 
+def foot_plan(regions):
+    """One continuous itinerary. Preserve the campaign order, including the boss rooms."""
+    city = next((r for r in regions if r['kind'] == 'city'), None)
+    marks = [t for r in regions if r['kind'] == 'act' for t in r['targets'] if t['kind'] in ('zone', 'boss')]
+    if not city or not marks:
+        return []
+    return [dict(id='foot', kind='foot', name='Campaign on foot', start=city['start'], targets=marks)]
+
+
+async def walk_foot(io, ex, state, region):
+    """No region jumps, unlocks, boss exits or recovery commands. Stop at the first interruption."""
+    if hasattr(io, 'chase'):
+        await io.chase(False)
+    expected = tuple(region['start'])
+    for t in region['targets']:
+        began = io.now()
+        start = await where(io)
+        goal = (t['x'], t['y'], t['z'])
+        how = 'unexpected start'
+        if start is not None and (start == expected or (not state['rows'] and start[2] == expected[2] and cheb(start, expected) <= 3)):
+            how = await walk_to(io, ex, state, dict(t, kind='spot'), near_of(t))
+        end = await where(io) if io.alive() else None
+        if run_ended(io):
+            return  # the remaining targets are incomplete, not a path failure
+        if not io.alive() or fled_since(io, began) or state['teleports']:
+            how = 'interrupted'
+        elif how == 'foot' and (not end or end[2] != goal[2] or cheb(end, goal) > max(1, near_of(t))):
+            how = 'arrival not confirmed'
+        ok = how == 'foot'
+        row(state, t, 'ok' if ok else 'fail', '' if ok else '%s at %s' % (how, end), ex.name, io.now() - began,
+            extra={'start': start, 'end': end})
+        if not ok:
+            break
+        expected = end
+
+
 def weight(region):
     """the walk a region asks, in plain units: a target, more for one that crosses a floor or a long way"""
     w = 0
@@ -670,11 +706,11 @@ async def walk_route(io, ex, state, t, near):
                     if got == 'fled':
                         return 'fled'
                     if got == 'progress':
+                        packs = 0  # the next waypoint is a different fight; PACK_MAX still bounds the route
                         how = 'foot'
                         continue
                     plans += 1
-                    if got == 'still':
-                        packs += 1
+                    packs = packs + 1 if got == 'still' else 0
                     break
                 # O1007: the bot did not leave its tile: the next tile of the route is taken in game; the next plan goes round it
                 nxt = taken_next(path, at, wp) if at is not None and leg_at is not None and tuple(at) == tuple(leg_at) else None

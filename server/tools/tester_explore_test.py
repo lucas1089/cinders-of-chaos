@@ -318,6 +318,15 @@ p = list(w3['places'].values())[0]
 eq((p['reached'], p['why']), (0, 'stuck'), 'the place is in the coverage as not reached, with why')
 
 
+class DetourIO(FakeIO):
+    async def helper(self, command, kind, wait):
+        return {'pos': list(self.pos), 'dist': 30, 'here': self.pos[0] >= 106, 'path': [1, 1]}
+
+
+eq(asyncio.run(TE.walk_watch(DetourIO(wall=False), TE.Explorer('Tester Exf', 0, 1), TE.new_world(),
+                             {'kind': 'spot', 'x': 106, 'y': 130, 'z': 7})), 'foot', 'three legs along a wall are not a stall')
+
+
 class FloorsIO(FakeIO):
     """O840 follow-up (helper v58): the place on floor 6, the bot on floor 7: `path toward` answers the walk to a ladder at 104,100 and its
     use (`via` how use); the use takes the bot up unless `broken`; on floor 6 the goal is 3 tiles east"""
@@ -355,7 +364,7 @@ _w = TE.new_world()
 eq(asyncio.run(TE.walk_watch(_fio, TE.Explorer('Tester Exh', 0, 1), _w, _goal)), 'stuck', 'O840: a ladder that does not take the bot up')
 ok('a floor change on the way did not move the bot' in _w['findings'], 'O840: is a finding')
 eq(_w['findings']['a floor change on the way did not move the bot']['first']['pos'], [104, 100, 7], 'O840: with the ladder\'s tile')
-eq(TX.floor_action({'how': 'step', 'x': 1, 'y': 2, 'z': 7, 'last': 4}), ('step', [(-1, 0), (0, 1)]), 'O840: a stair south-west: two steps')
+eq(TX.floor_action({'how': 'step', 'x': 1, 'y': 2, 'z': 7, 'last': 4}), ('step', [(-1, 1)]), 'a stair south-west: one diagonal even beside a wall')
 eq(TX.floor_action({'how': 'rope', 'x': 1, 'y': 2, 'z': 7, 'tool': 3003, 'clientId': 386}),
    ('rope', 3003, {'x': 1, 'y': 2, 'z': 7}, 386, 0), 'O840: the rope on a rope spot')
 eq(TX.floor_action({'how': 'use', 'x': 1, 'y': 2, 'z': 7}), None, 'O840: a use without the client id: nothing to do')

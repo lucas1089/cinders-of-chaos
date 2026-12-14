@@ -3408,7 +3408,8 @@ class TesterBot(LT.Bot):
         else:
             why = TC.flee_due(self.health, self.health_hist, now) or TC.mana_flee_due(
                 role, self.health, self.mana, self.mana_max, fight, TC.health_falling(self.health_hist, now), mana_fast)
-        if why and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
+        # The continuous campaign test must never retreat via a test command.
+        if why and not getattr(self.args, 'foot_campaign', False) and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
             # O983: a check holds the bot, so its back_at of an earlier flee is never cleared (the check walks it back): it no longer
             # blocks the next flee; ready['flee'] still spaces them 30 s apart
             # O800: at FLEE_AT whatever is ready, or under FLEE_SOFT when the health falls faster than it lasts (was: under 20 %
@@ -10236,7 +10237,12 @@ def worldwalk_setup(a, bots, results, clock):
     results.d['worldwalk'] holds the plan, every row and the verdict's numbers"""
     world = TWW.load_world(a.server_dir)
     regions = TWW.plan(world) if world is not None else []
-    if getattr(a, 'only', ''):   # --only REGION,KIND: those regions (city:ID, act:ID, stairs:ID) or kinds (city, act, stairs)
+    a.foot_campaign = getattr(a, 'only', '') == 'foot'
+    if a.foot_campaign:
+        if len(bots) != 1:
+            sys.exit('--only foot requires one walker')
+        regions = TWW.foot_plan(regions)
+    elif getattr(a, 'only', ''):   # --only REGION,KIND: those regions (city:ID, act:ID, stairs:ID) or kinds (city, act, stairs)
         want = {w.strip() for w in a.only.split(',') if w.strip()}
         regions = [r for r in regions if r['id'] in want or r['kind'] in want]
     split = TWW.assign(regions, [b.name for b in bots])
@@ -10280,6 +10286,13 @@ async def worldwalk_do(self, clock):
     self.stay = True
     io = ExploreIO(self, clock)
     ex = self.explorer_of()
+    if getattr(self.args, 'foot_campaign', False):
+        region = WORLDWALK['regions'].get('foot')
+        if region and not st.get('started_foot'):
+            st['started_foot'] = True
+            await TWW.walk_foot(io, ex, st, region)
+        clock['stop'] = True
+        return True
     if not getattr(self, 'worldwalk_opened', False):
         r = await io.helper('campaign open', 'campaign', TWW.ANSWER)
         if not isinstance(r, dict) or r.get('err'):

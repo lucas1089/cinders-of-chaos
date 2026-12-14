@@ -118,6 +118,7 @@ def worldwalk_facts(d, errors=0):
     verdict, why = TWW.verdict(d, errors)
     return {'verdict': verdict, 'why': why, 'world': d.get('world'), 'totals': TWW.totals(d), 'rows': TWW.report_rows(d),
             'split': d.get('split') or {}, 'teleports': int(d.get('teleports') or 0), 'deaths': int(d.get('deaths') or 0),
+            'again_counts': d.get('again_counts') or {}, 'changed': d.get('changed') or {},
             'findings': {k: v.get('n', 0) for k, v in ((d.get('explore') or {}).get('findings') or {}).items()}}
 
 
@@ -166,6 +167,14 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
                     'World %s: %d targets planned, ok %d, fail %d, skip %d (%d not reached); %d TEST ONLY teleports, %d deaths.' % (
                         cell(w['world']), t.get('planned', 0), t.get('ok', 0), t.get('fail', 0), t.get('skip', 0), t.get('not reached', 0),
                         w['teleports'], w['deaths']), '']
+            if w.get('again_counts'):
+                counts = w['again_counts']
+                out += ['Later rounds (outside the first-round verdict): %d ok, %d failed, %d skipped.' %
+                        (counts.get('ok', 0), counts.get('fail', 0), counts.get('skip', 0)), '']
+                for key, r in sorted(w['changed'].items()):
+                    out.append('- %s changed from %s to %s in round %s. %s' %
+                               (cell(key), cell(r.get('first')), cell(r.get('result')), cell(r.get('round')), cell(r.get('reason'))))
+                out.append('')
             if w['findings']:
                 out += ['Findings on the way: %s.' % ', '.join('%s %d' % (k, n) for k, n in sorted(w['findings'].items())), '']
             out += ['| result | region | kind | target | at | bot | secs | reason |', '|---|---|---|---|---|---|---|---|']

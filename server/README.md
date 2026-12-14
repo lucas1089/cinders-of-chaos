@@ -12107,6 +12107,19 @@ fake state, the script with a fake `testers.py`, the workflow rules) and `tools/
 
 ### Whole-world walk of the campaign map (O985)
 
+For a continuous navigation check, select campaign, worldwalk, one bot and
+`only=foot`. Use `--worldwalk` at setup and `--worldwalk --closed --only foot`
+at run time. The first temple is the start. One character walks to the zone
+entrances and boss room edges in campaign order. No region jumps, test
+unlocks, return commands or repeated rounds. The first failed leg ends the
+walk. Read the starting and ending positions in the JSON rows. This checks
+navigation at a chosen level. Story flags, leveling, boss kills and rewards
+need separate gameplay checks.
+
+Regular regional runs report later failures and changed targets separately
+from the first round in the Markdown and JSON reports.
+
+
 Owner 2026-12-11: the beta plays the campaign map (the continuous continent of O968 / O972 / O974 / O976); install it and pass the bot
 test over the whole world. The live tester run can now start its server on that world and walk all of it on foot. If the walk is not
 stable by the feature freeze, say so before the switch.

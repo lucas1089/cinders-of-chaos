@@ -1249,7 +1249,16 @@ local function floorWay(player, here, dest)
 		if dirs then
 			local walkEnd = H.pathEnd(here, dirs)
 			if math.max(math.abs(c.x - walkEnd.x), math.abs(c.y - walkEnd.y)) <= 1 and not (c.how == "step" and not H.dirTo(walkEnd, c)) then
-				local extra = {clientId = c.info.cid, stack = c.info.stack}
+				-- Cache the map geometry, not the use packet. A creature or item
+				-- can change the ladder's stack position between visits.
+				local info = c.info
+				if c.how == "use" then
+					info = floorFacts(c.x, c.y, c.z)
+					if not info or info.use ~= c.info.use then
+						return nil
+					end
+				end
+				local extra = {clientId = info.cid, stack = info.stack}
 				if c.how == "rope" then
 					local it = ItemType(H.FLOOR.ropeTool)
 					extra.tool = it and it:getClientId() or 0

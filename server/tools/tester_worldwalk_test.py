@@ -1496,6 +1496,35 @@ eq(how, 'fled', 'stop the route immediately when the bot flees between waypoints
 eq(st['anchors']['R'][1], (15, 3, 7), 'only the tile reached before the interrupted leg is saved')
 eq(st['routes']['none'], 0, 'never run the map search from the temple after a flee')
 
+# A failed leg stops the itinerary. Never advance to a waypoint by command.
+foot = W.foot_plan(W.plan(world))[0]
+eq(foot['start'], (1000, 1000, 7), 'continuous walk starts at the first temple')
+eq([t['kind'] for t in foot['targets'] if t['kind'] != 'boss'], ['zone'] * 3, 'all zones in order')
+eq(W.foot_plan([]), [], 'no invented route without a campaign')
+short = dict(foot, targets=[W.target(str(i), 'zone', 'act:a', (1000 + i, 1000, 7), 'stop') for i in (5, 10, 15)])
+for blocked in (False, True):
+    walker = Bot(Map(), 'Walker')
+    if blocked:
+        walker.m.walls.add((1010, 1000, 7))
+    st = W.new_state([short], {})
+    asyncio.run(W.walk_foot(walker, walker, st, short))
+    eq([r['result'] for r in st['rows']], ['ok', 'fail'] if blocked else ['ok'] * 3, 'stop on first obstruction')
+    eq(st['rows'][0]['end'], st['rows'][1]['start'], 'continuous position across objectives')
+    eq(st['teleports'], 0, 'no assisted movement')
+    ok(all(c == 'campaign state' or not c.startswith('campaign ') for c in walker.cmds), 'no unlocks or relocation')
+    W.not_reached(st, [short])
+    eq(W.verdict(st)[0], 'FAIL' if blocked else 'PASS', 'unwalked destinations never pass')
+
+walker = Bot(Map(), 'Walker', (1005, 1000, 7))
+st = W.new_state([short], {})
+asyncio.run(W.walk_foot(walker, walker, st, short))
+eq(st['rows'][0]['result'], 'fail', 'refuse a hunt start even on the first target')
+walker.run_ended = lambda: True
+st = W.new_state([short], {})
+asyncio.run(W.walk_foot(walker, walker, st, short))
+W.not_reached(st, [short])
+eq(W.verdict(st)[0], 'INCOMPLETE', 'an expired timer is not a movement failure')
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldwalk_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

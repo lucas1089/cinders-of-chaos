@@ -2217,7 +2217,7 @@ do
 	check(H.floorVia(cands[2], {x = 5, y = 5, z = 8}).last == nil, "O840: a ladder has no last step, it is used")
 
 	-- the command on a mocked map: the bot on floor 8, the mark on floor 7, a stair at 44,51 and a ladder at 38,51
-	local floorTile = Tile
+	local floorTile, ladderStack = Tile, 1
 	TesterHelper.floorCache = {}
 	Tile = function(p)
 		if p.z ~= 8 then return nil end
@@ -2227,7 +2227,7 @@ do
 		return {hasFlag = function(_, f) return stair and f == TILESTATE_FLOORCHANGE end,
 			getGround = function() return {getId = function() return 100 end} end,
 			getItems = function() return ladder and {item} or {} end,
-			getThingIndex = function() return 1 end}
+			getThingIndex = function() return ladderStack end}
 	end
 	t6.pos = {x = 40, y = 51, z = 8}
 	t6.getPathTo = function(self, pos, minD, maxD)
@@ -2242,6 +2242,9 @@ do
 	talks["!tester"].onSay(t6, "!tester", "path dungeon #71")
 	check(last(t6):find('"how":"use"', 1, true) and last(t6):find('"clientId":11386', 1, true) and last(t6):find('"x":38', 1, true),
 		"O840: path: no way to the stair: the ladder, used by its client id: " .. last(t6))
+	ladderStack = 3
+	talks["!tester"].onSay(t6, "!tester", "path dungeon #71")
+	check(last(t6):find('"stack":3', 1, true), "ladder use refreshes its stack after the map block was cached")
 	t6.getPathTo = function() return false end
 	talks["!tester"].onSay(t6, "!tester", "path dungeon #72")
 	check(last(t6):find('"err":"another floor"', 1, true), "O840: path: no way to any floor change: another floor")

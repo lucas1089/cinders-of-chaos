@@ -685,7 +685,10 @@ setup_tester_run() {
   printf 'on\n' > "$SERVER/data/chaos_testers_closed"
   (umask 077; printf '%s\n' "$GUARD_KEY" > "$keyfile")
   export CHAOS_DB_HOST=127.0.0.1 CHAOS_DB_PORT="$DB_PORT" CHAOS_DB_USER=chaos CHAOS_DB_PASS="$DBPASS" CHAOS_DB_NAME=chaos
-  python3 -I "$REPO/server/tools/testers.py" setup --count "$n" --levels "$levels" --classes "$classes" --server-dir "$SERVER" --state "$state" --town 1 | sed 's/^/   /'
+  # A world walk must start at the first temple, never at a level-selected hunt.
+  local -a placement=()
+  if [ "${LT_MODE:-}" = worldwalk ]; then placement+=(--worldwalk); fi
+  python3 -I "$REPO/server/tools/testers.py" setup "${placement[@]}" --count "$n" --levels "$levels" --classes "$classes" --server-dir "$SERVER" --state "$state" --town 1 | sed 's/^/   /'
   [ "${PIPESTATUS[0]}" = 0 ] || die "testers.py setup failed"
   python3 -I - "$state/state.json" <<'PY' | dbq chaos
 import json, sys
