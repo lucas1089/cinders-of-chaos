@@ -9516,6 +9516,20 @@ def new_spells_verdict(cast, held=()):
 
 
 async def check_new_spells(io, name, cls, level):
+    """Keep background casts out of the spell observation window, including the initial group cooldown."""
+    bot = getattr(io, 'bot', None)
+    if bot is None:
+        return await probe_new_spells(io, name, cls, level)
+    previous = getattr(bot, 'rotation_paused', False), getattr(bot, 'probing_spells', False)
+    bot.rotation_paused, bot.probing_spells = True, True
+    try:
+        await io.sleep(SPELL_GAP)
+        return await probe_new_spells(io, name, cls, level)
+    finally:
+        bot.rotation_paused, bot.probing_spells = previous
+
+
+async def probe_new_spells(io, name, cls, level):
     """casts every new spell of the class (O982) by its words, as a person on the hotbar; lot 9 adds the packet, hit, buff bar, debuff icon and aura
     proofs"""
     key = 'new_spells'

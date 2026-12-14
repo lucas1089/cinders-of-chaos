@@ -3427,7 +3427,9 @@ class TesterBot(LT.Bot):
             self.shield_note('unheard')
             self.results.log(self, 'do', 'mana shield: cast not confirmed by the server (%s)' % (self.last_fail or 'no refusal heard'))
             self.last_fail = None
-        if self.shield_on() and not quiet and TC.shield_due(self.shield, self.ready, now, self.mana):
+        # Keep healing and potions available. Only defer the automatic support spell while healthy.
+        hold_shield = TC.drag_hold(getattr(self, 'probing_spells', False), self.health)
+        if self.shield_on() and not quiet and not hold_shield and TC.shield_due(self.shield, self.ready, now, self.mana):
             # O983: Ward of the Mind up in every fight, as the survival model counts it (the mana takes the hits first)
             sp = self.shield
             self.say(sp['words'])
