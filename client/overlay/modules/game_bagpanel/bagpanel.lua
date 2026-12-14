@@ -1292,3 +1292,7 @@ function updateGearSlot(w, player, slot)
   w.position = C.slotPos(slot)
   putCell(w, player:getInventoryItem(slot))
 end
+function goldText()
+  local gold = child('goldLabel')
+  return gold and gold:getText() or ''
+end

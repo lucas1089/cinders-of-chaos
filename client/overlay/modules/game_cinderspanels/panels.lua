@@ -145,12 +145,15 @@ local function inventory(p, h)
   end
   local name = label(p, '', 5, 266, 210, nil, nil, 'ChaosKitHeading')
   local count = label(p, '', 214, 266, 140, AlignRightCenter, amber)
-  local rows = math.floor((h - 379) / 36)
+  local rows = math.max(2, math.floor((h - 379) / 36))
   local n, page, last = rows * 10, 0, nil
   for i = 0, n - 1 do
     cells[i + 1] = place(p, 'BagPanelCell', 1 + (i % 10) * 36, 296 + math.floor(i / 10) * 36, 34, 34)
   end
   local prev, forward, number
+  local details = place(p, 'ChaosKitCard', 0, h - 142, inside, 52)
+  local weight = label(details, '', 6, 7, 184, nil, muted)
+  local money = label(details, '', 182, 7, 155, AlignRightCenter, '#e3c04f')
   local function refresh(a)
     for id, w in pairs(gear) do bag.updateGearSlot(w, a, id) end
     local c = bag.currentBag()
@@ -158,6 +161,9 @@ local function inventory(p, h)
     local cap = c and c:getCapacity() or 0
     local pages = math.max(1, math.ceil(cap / n))
     page = math.max(0, math.min(pages - 1, page))
+    details:setVisible(h - 142 >= 300 + math.min(rows, math.ceil(cap / 10)) * 36)
+    weight:setText(tr('Capacity') .. '   ' .. a:getFreeCapacity())
+    money:setText(bag.goldText())
     name:setText(c and c:getName() or tr('Backpack'))
     count:setText((c and c:getItemsCount() or 0) .. ' / ' .. cap)
     number:setText((page + 1) .. ' / ' .. pages)
@@ -186,8 +192,7 @@ local function desktop()
   return g_game.isOnline() and not g_app.isMobile() and rootWidget:getWidth() >= 1080 and rootWidget:getHeight() >= 600
 end
 
--- Never consume a movement, action-bar or classic hotkey. C walks south-east
--- in the original profile, and some profiles bind M to the map.
+-- Never consume a movement, action-bar or classic hotkey. Some profiles bind M to the map.
 local function taken(combo)
   local bar = modules.game_actionbar
   return KeyBinds:hotkeyIsUsed(combo) or (bar and bar.isHotkeyUsed and
@@ -201,7 +206,7 @@ function shortcut(key)
 end
 
 local function panelHeight()
-  return math.min(728, rootWidget:getHeight() - 52)
+  return math.min(666, math.max(540, rootWidget:getHeight() - 120))
 end
 
 local function tick()
@@ -230,6 +235,7 @@ function toggle(k)
   if k == 'I' then modules.game_chaosdock.closeDock() end
   local p = g_ui.createWidget('ChaosKitWindow', rootWidget)
   local height = panelHeight()
+  p:setId(k == 'C' and 'cindersSheet' or 'cindersInventory')
   p:setWidth(width)
   p:setHeight(height)
   p:setDraggable(false)
@@ -237,7 +243,7 @@ function toggle(k)
   local edge = k == 'C' and AnchorLeft or AnchorRight
   p:addAnchor(edge, 'parent', edge)
   p:addAnchor(AnchorTop, 'parent', AnchorTop)
-  p:setMarginTop(38)
+  p:setMarginTop(0)
   local hint = shortcut(k)
   p:setText((k == 'C' and tr('Character') or tr('Inventory')) .. (hint and '     [ ' .. hint .. ' ]' or ''))
   g_ui.createWidget('ChaosKitCloseButton', p).onClick = function() dismiss(k) end

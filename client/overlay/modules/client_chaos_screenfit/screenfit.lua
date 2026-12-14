@@ -84,7 +84,7 @@ local function fitOpen(w)
 end
 
 -- windows that keep the place their style gives them (a HUD anchored to the top left corner)
-local KEEP_PLACE = { chaosPerfWindow = true }
+local KEEP_PLACE = { chaosPerfWindow = true, cindersSheet = true, cindersInventory = true }
 
 local function isMobile()
   return g_app and g_app.isMobile and g_app.isMobile() == true
@@ -598,7 +598,7 @@ end
 
 -- windows that never hide another one and are never hidden: the card that explains a window (game_howitworks) stands
 -- beside or over it on purpose; the perf HUD
-local NO_COVER = { howWindow = true, chaosPerfWindow = true }
+local NO_COVER = { howWindow = true, chaosPerfWindow = true, cindersSheet = true, cindersInventory = true }
 
 local function overlapArea(a, b)
   local ox = math.min(a.x + a.width, b.x + b.width) - math.max(a.x, b.x)

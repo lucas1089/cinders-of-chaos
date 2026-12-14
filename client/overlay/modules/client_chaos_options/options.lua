@@ -493,6 +493,7 @@ function init()
   end
   window = ui
   if not g_app.isMobile() and rootWidget:getWidth() >= 1080 then
+    window.chaosMoved = true
     window:breakAnchors()
     window:addAnchor(AnchorLeft, 'parent', AnchorLeft)
     window:addAnchor(AnchorVerticalCenter, 'parent', AnchorVerticalCenter)

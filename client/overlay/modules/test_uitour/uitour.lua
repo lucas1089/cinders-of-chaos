@@ -261,7 +261,12 @@ local function panelTour(view, done)
     return combo or 'menu'
   end
   local plan = {
-    {'cinders_character', function() return key('C', KeyC) end},
+    {'cinders_notice', function() end},
+    {'cinders_next', function() modules.game_chaosnotify.closeNotification() end},
+    {'cinders_character', function()
+      modules.game_chaosnotify.hideAllNotifications()
+      return key('C', KeyC)
+    end},
     {'cinders_compare', function() return key('I', KeyI) end},
     {'cinders_inventory', function() panels.toggle('C') end},
     {'cinders_journal', function() panels.closeAll() topBar().run('Main Quest') end},

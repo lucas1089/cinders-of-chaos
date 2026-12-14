@@ -42,7 +42,7 @@ modules = {
   game_chaosdock={closeDock=noop},
   client_chaos_topbar={ChaosTopBar={runRaw=function(t) launched=t end}},
   client_chaos_charselect={CharSelectCore={iconPath=function() return 'portrait' end,classText=function() return 'Monk' end}},
-  game_bagpanel={BagPanelCore=BagPanelCore,currentBag=function() return c end,
+  game_bagpanel={goldText=function() return "Gold" end,BagPanelCore=BagPanelCore,currentBag=function() return c end,
     updateGearSlot=noop,updateBagSlot=function(_, _, i) slots[#slots+1]=i end}
 }
 dofile(dir .. 'panels.lua')
@@ -57,15 +57,15 @@ mobile=true assert(not press('I')) mobile=false
 assert(#windows == 0)
 assert(press('C', 4) and windows[1].edge == AnchorLeft and windows[1].text:find('Shift+C',1,true))
 assert(press('I') and windows[2].edge == AnchorRight and not windows[1].dead)
-assert(#slots==60 and slots[1]==0 and slots[60]==59)
+assert(#slots==40 and slots[1]==0 and slots[40]==39)
 for _, b in ipairs(inventory) do if b.text == '>' then b.onClick() end end
-assert(#slots==62 and slots[61]==60 and slots[62]==61)
+assert(#slots==62 and slots[41]==40 and slots[62]==61)
 assert(press('I') and windows[2].dead and not windows[1].dead)
 assert(press('Escape') and windows[1].dead and not scheduled)
 used.C=nil
 assert(press('C') and press('I'))
 height=620 scheduled()
-assert(windows[3].dead and windows[4].dead and windows[5].height==568 and windows[6].height==568)
+assert(windows[3].dead and windows[4].dead and windows[5].height==540 and windows[6].height==540)
 assert(press('P') and launched=='Passive Tree' and not scheduled)
 height=540 assert(not press('I') and not route('Inventory'))
 height=720 assert(route('Character Info') and route('Inventory'))
