@@ -625,6 +625,18 @@ ok(text:find("protection zone", 1, true), text)
 a.pos = pos(100, 100, 7)
 local low = newPlayer(9, 100)
 eq((PB.enter(low, "world_1")), false, "level 300 for a world boss")
+do
+	local previous = Chaos.inAnyInstance
+	Chaos.inAnyInstance = function(_, except)
+		eq(except, "pocketboss", "exclude the current mode")
+		return "rift", "a rift"
+	end
+	local entered, message = PB.enter(a, "world_1")
+	Chaos.inAnyInstance = previous
+	eq(entered, false, "cannot enter from another instance")
+	ok(message and message:find("a rift", 1, true), "refusal names the instance")
+	eq(PB.charges(a, "world_1").left, 6, "refusal preserves the entry cost")
+end
 okE, text = PB.enter(a, "world_1")
 eq(okE, true, "opened: " .. tostring(text))
 eq(ROWS["101:world_1"].used, 1, "the charge is written before the teleport")

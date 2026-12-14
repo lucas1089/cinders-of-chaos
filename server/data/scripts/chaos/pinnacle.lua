@@ -1087,7 +1087,10 @@ local function instanceOf(player)
 	if PN.runOf[player:getId()] then
 		return "a pinnacle fight"
 	end
-	local _, label = Chaos.inAnyInstance and Chaos.inAnyInstance(player, "pinnacle")
+	if not Chaos.inAnyInstance then
+		return nil
+	end
+	local _, label = Chaos.inAnyInstance(player, "pinnacle")
 	return label
 end
 

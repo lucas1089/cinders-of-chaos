@@ -147,7 +147,7 @@ local function fillHall(d)
   section(tr('Upgrades'))
   for _, u in ipairs(list(h.upgrades)) do
     local maxed = (tonumber(u.tier) or 0) >= (tonumber(u.max) or 1)
-    local row = buttonRow(GuildMath.upgradeText(u), maxed and nil or tr('Buy'), h.canManage and u.canBuy,
+    local row = buttonRow(GuildMath.upgradeText(u), not maxed and tr('Buy'), h.canManage and u.canBuy,
       function() send('upgrade', { key = u.key }) end, nil, u.reason, maxed and (u.active and kit('success', '#5fb35a') or kit('danger.text', '#f07a66')) or nil)
     row:setTooltip(tostring(u.info or ''))
   end
