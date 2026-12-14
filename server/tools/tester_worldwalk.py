@@ -307,6 +307,79 @@ def foot_plan(regions):
     return [dict(id='foot', kind='foot', name='Campaign on foot', start=city['start'], targets=marks)]
 
 
+def story_plan(world):
+    """Mirror the campaign's talk, hunting, waypoint and boss objectives in data order."""
+    camp = (world or {}).get('campaign') or {}
+    cities = camp.get('cities') or []
+    if not cities or not pos(cities[0].get('temple')):
+        return []
+    zones = {z['id']: z for z in camp.get('zones', [])}
+    spawns = spawn_monsters(world['spawn'])
+    marks = []
+    for index, act in enumerate(camp.get('acts', [])):
+        rid = 'act:' + act['id']
+        giver = next((n for c in cities if act['id'] in c.get('serves', [])
+                      for n in c.get('npcs', []) if n.get('kind') == 'quest'), None)
+        if not giver or not pos(giver.get('at')) or not act.get('zones'):
+            return []
+        steps = [target(rid + ':talk', 'npc', rid, pos(giver['at']), giver['npc'])]
+        for zid in act['zones']:
+            z = zones.get(zid)
+            if not z or not pos(z.get('start')):
+                return []
+            at = pos(z['start'])
+            if zid == act['zones'][-1]:
+                boss = z.get('boss')
+                if not boss or not pos(boss.get('at')):
+                    return []
+                steps.append(target(rid + ':reach', 'zone', rid, at, z['name']))
+                steps.append(target(rid + ':boss', 'boss', rid, pos(boss['at']), boss['name']))
+            else:
+                x1, y1, x2, y2 = z['box']
+                patrol = sorted(p for p in spawns if p[2] == at[2] and x1 <= p[0] <= x2 and y1 <= p[1] <= y2)
+                steps.append(target(rid + ':kill:' + zid, 'zone', rid, at, z['name'], patrol=patrol))
+        for step, mark in enumerate(steps, 1):
+            mark.update(act_index=index, step=step, final=index == len(camp['acts']) - 1)
+            marks.append(mark)
+    return [dict(id='story', kind='story', name='Campaign quests', start=pos(cities[0]['temple']), targets=marks)] if marks else []
+
+
+async def story_credit(io, ex, state, t):
+    """Observe quest credit without advancing storage. Hunt nearby spawns until the server confirms the step."""
+    index, step = t['act_index'], t['step']
+    patrol = set(t.get('patrol', ()))
+    until = io.now() + (600 if patrol or t['kind'] == 'boss' else 12)
+    while io.alive() and io.now() < until:
+        info = await io.helper('campaign state', 'campaign', ANSWER)
+        if not isinstance(info, dict) or not info.get('active') or not info.get('quests') or info.get('err'):
+            return 'quest state unavailable'
+        acts = info.get('acts', 0)
+        state.setdefault('credit', {})[t['key']] = {k: info.get(k) for k in ('acts', 'step', 'kills', 'finished')}
+        if acts == (1 << (index + 1)) - 1:
+            if t['kind'] != 'boss':
+                return 'unexpected act completion'
+            if t.get('final') and not info.get('finished'):
+                return 'missing campaign completion'
+            return 'foot'
+        if info.get('finished') or acts != (1 << index) - 1:
+            return 'unexpected act state'
+        if info.get('step', 0) > step:
+            return 'foot' if t['kind'] != 'boss' else 'boss credit missing'
+        if patrol and info.get('step') == step:
+            here = pos(info.get('pos'))
+            if not here:
+                return 'position unavailable'
+            p = min(patrol, key=lambda q: (cheb(here, q), q))
+            patrol.remove(p)
+            how = await walk_to(io, ex, state, dict(t, kind='spot', x=p[0], y=p[1], z=p[2]), 3)
+            if how != 'foot':
+                return 'patrol ' + how
+            await io.sleep(6)
+        else:
+            await io.sleep(2)
+    return 'quest credit not observed'
+
+
 async def walk_foot(io, ex, state, region):
     """No region jumps, unlocks, boss exits or recovery commands. Stop at the first interruption."""
     if hasattr(io, 'chase'):
@@ -317,18 +390,23 @@ async def walk_foot(io, ex, state, region):
         start = await where(io)
         goal = (t['x'], t['y'], t['z'])
         how = 'unexpected start'
+        near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
         if start is not None and (start == expected or (not state['rows'] and start[2] == expected[2] and cheb(start, expected) <= 3)):
-            how = await walk_to(io, ex, state, dict(t, kind='spot'), near_of(t))
+            how = await walk_to(io, ex, state, dict(t, kind='spot'), near)
+        if how == 'foot' and region['id'] == 'story':
+            if t['kind'] == 'npc':
+                await io.npc_hi(t['n'], TE.NPC_WAIT)
+            how = await story_credit(io, ex, state, t)
         end = await where(io) if io.alive() else None
         if run_ended(io):
             return  # the remaining targets are incomplete, not a path failure
         if not io.alive() or fled_since(io, began) or state['teleports']:
             how = 'interrupted'
-        elif how == 'foot' and (not end or end[2] != goal[2] or cheb(end, goal) > max(1, near_of(t))):
+        elif how == 'foot' and (not end or ('patrol' not in t and (end[2] != goal[2] or cheb(end, goal) > max(1, near)))):
             how = 'arrival not confirmed'
         ok = how == 'foot'
         row(state, t, 'ok' if ok else 'fail', '' if ok else '%s at %s' % (how, end), ex.name, io.now() - began,
-            extra={'start': start, 'end': end})
+            extra={'start': start, 'end': end, 'credit': state.get('credit', {}).get(t['key'])})
         if not ok:
             break
         expected = end

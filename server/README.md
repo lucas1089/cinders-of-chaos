@@ -12116,6 +12116,13 @@ walk. Read the starting and ending positions in the JSON rows. This checks
 navigation at a chosen level. Story flags, leveling, boss kills and rewards
 need separate gameplay checks.
 
+For quest credit, use the same setup with `only=story`. Start a fresh
+character at level 8. Visit each act's quest giver, patrol the hunt zones,
+reach the waypoint and approach the boss. Check the server's quest step,
+act bits and final completion flag. The patrol visits nearby spawn positions
+on the entrance floor. No credit after ten minutes of hunting or fighting
+stops the test. A stopped patrol alone cannot diagnose a broken quest.
+
 Regular regional runs report later failures and changed targets separately
 from the first round in the Markdown and JSON reports.
 

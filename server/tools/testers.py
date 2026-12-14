@@ -10237,11 +10237,11 @@ def worldwalk_setup(a, bots, results, clock):
     results.d['worldwalk'] holds the plan, every row and the verdict's numbers"""
     world = TWW.load_world(a.server_dir)
     regions = TWW.plan(world) if world is not None else []
-    a.foot_campaign = getattr(a, 'only', '') == 'foot'
+    a.foot_campaign = getattr(a, 'only', '') in ('foot', 'story')
     if a.foot_campaign:
         if len(bots) != 1:
-            sys.exit('--only foot requires one walker')
-        regions = TWW.foot_plan(regions)
+            sys.exit('continuous campaign runs require one walker')
+        regions = TWW.story_plan(world) if a.only == 'story' else TWW.foot_plan(regions)
     elif getattr(a, 'only', ''):   # --only REGION,KIND: those regions (city:ID, act:ID, stairs:ID) or kinds (city, act, stairs)
         want = {w.strip() for w in a.only.split(',') if w.strip()}
         regions = [r for r in regions if r['id'] in want or r['kind'] in want]
@@ -10287,7 +10287,7 @@ async def worldwalk_do(self, clock):
     io = ExploreIO(self, clock)
     ex = self.explorer_of()
     if getattr(self.args, 'foot_campaign', False):
-        region = WORLDWALK['regions'].get('foot')
+        region = WORLDWALK['regions'].get(self.args.only)
         if region and not st.get('started_foot'):
             st['started_foot'] = True
             await TWW.walk_foot(io, ex, st, region)

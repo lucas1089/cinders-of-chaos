@@ -1525,6 +1525,42 @@ asyncio.run(W.walk_foot(walker, walker, st, short))
 W.not_reached(st, [short])
 eq(W.verdict(st)[0], 'INCOMPLETE', 'an expired timer is not a movement failure')
 
+sample = {'spawn': '/no-such-spawns', 'campaign': {
+    'cities': [{'temple': [1000, 1000, 7], 'serves': ['a'], 'npcs': [
+        {'kind': 'quest', 'at': [1003, 1000, 7], 'npc': 'Guide'}]}],
+    'acts': [{'id': 'a', 'zones': ['one', 'two', 'three']}],
+    'zones': [dict(id=name, name=name, start=[1006+i*3, 1000, 7], box=[1000, 1000, 1020, 1010])
+              for i, name in enumerate(('one', 'two', 'three'))]}}
+eq(W.story_plan(sample), [], 'do not silently omit a missing boss')
+sample['campaign']['zones'][-1]['boss'] = {'name': 'Guardian', 'at': [1015, 1000, 7]}
+story = W.story_plan(sample)[0]
+eq([(t['kind'], t['step']) for t in story['targets']],
+   [('npc', 1), ('zone', 2), ('zone', 3), ('zone', 4), ('boss', 5)], 'campaign order with the quest giver first')
+
+
+class QuestWalker(Bot):
+    async def helper(self, command, kind, wait=4.0):
+        r = await super().helper(command, kind, wait)
+        if command == 'campaign state':
+            r.update(active=True, quests=True, acts=self.acts, finished=self.finished, step=self.step, kills=12)
+        return r
+
+
+quest = QuestWalker(Map(), 'Quest')
+quest.acts, quest.finished, quest.step = 0, 0, 2
+objective = dict(short['targets'][0], act_index=0, step=1, kind='npc')
+eq(asyncio.run(W.story_credit(quest, quest, W.new_state([], {}), objective)), 'foot', 'server confirms the introduction')
+objective.update(step=2, kind='zone', patrol=[(1004, 1000, 7)])
+eq(asyncio.run(W.story_credit(quest, quest, W.new_state([], {}), objective)), 'quest credit not observed', 'patrolling is not a completed hunt')
+quest.step = 3
+eq(asyncio.run(W.story_credit(quest, quest, W.new_state([], {}), objective)), 'foot', 'confirmed hunt')
+objective.update(kind='boss', step=5, final=True, patrol=[])
+quest.acts = 1
+eq(asyncio.run(W.story_credit(quest, quest, W.new_state([], {}), objective)), 'missing campaign completion', 'require the finish flag')
+quest.finished = 1
+eq(asyncio.run(W.story_credit(quest, quest, W.new_state([], {}), objective)), 'foot', 'server confirms the final act and finish')
+ok(all(c == 'campaign state' or not c.startswith('campaign ') for c in quest.cmds), 'read-only quest probe')
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldwalk_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

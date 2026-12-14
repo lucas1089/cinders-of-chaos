@@ -5752,7 +5752,12 @@ do
 	configKeys = {MAP_NAME = 1}
 	configManager = {getString = function() return "campaign_world" end, getNumber = function() return 0 end}
 	function tp:getAccountId() return 7 end
+	ChaosCampaign.questsOn = function() return true end
+	tp:setStorageValue(ccfg.storage.base + ccfg.storage.step, 2)
+	tp:setStorageValue(ccfg.storage.base + ccfg.storage.kills, 13)
 	talks["!tester"].onSay(tp, "!tester", "campaign state #91")
+	check(last(tp):find('"step":2', 1, true) and last(tp):find('"kills":13', 1, true) and last(tp):find('"quests":true', 1, true),
+		"campaign state reads real quest credit")
 	local m = last(tp)
 	check(m:find('"active":true', 1, true) and m:find('"map":"campaign_world"', 1, true) and m:find('"finished":0', 1, true)
 		and m:find('"seq":91', 1, true), "campaign state: the map and the marks: " .. m)

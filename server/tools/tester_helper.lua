@@ -7612,6 +7612,11 @@ function commands.campaign(player, arg)
 		if st then
 			d.acts = math.max(0, tonumber(player:getStorageValue(st.base + st.acts)) or 0)
 			d.finished = math.max(0, tonumber(player:getStorageValue(st.base + st.finished)) or 0)
+			if X.questsOn and X.questsOn() then
+				d.quests = true
+				d.step = math.max(0, tonumber(player:getStorageValue(st.base + st.step)) or 0)
+				d.kills = math.max(0, tonumber(player:getStorageValue(st.base + st.kills)) or 0)
+			end
 		end
 		for k, v in pairs(extra or {}) do
 			d[k] = v
