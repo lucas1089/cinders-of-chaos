@@ -10310,7 +10310,7 @@ async def worldwalk_do(self, clock):
             st['started_foot'] = True
             await TWW.walk_foot(io, ex, st, region)
         clock['stop'] = True
-        return True
+        return TWW.foot_outcome(st)
     if not getattr(self, 'worldwalk_opened', False):
         r = await io.helper('campaign open', 'campaign', TWW.ANSWER)
         if not isinstance(r, dict) or r.get('err'):

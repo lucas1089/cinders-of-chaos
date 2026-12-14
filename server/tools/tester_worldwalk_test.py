@@ -1511,6 +1511,7 @@ for blocked in (False, True):
     eq([r['result'] for r in st['rows']], ['ok', 'fail'] if blocked else ['ok'] * 3, 'stop on first obstruction')
     eq(st['rows'][0]['end'], st['rows'][1]['start'], 'continuous position across objectives')
     eq(st['teleports'], 0, 'no assisted movement')
+    eq(W.foot_outcome(st), not blocked, 'only report success after all legs')
     ok(all(c == 'campaign state' or not c.startswith('campaign ') for c in walker.cmds), 'no unlocks or relocation')
     W.not_reached(st, [short])
     eq(W.verdict(st)[0], 'FAIL' if blocked else 'PASS', 'unwalked destinations never pass')
@@ -1522,6 +1523,7 @@ eq(st['rows'][0]['result'], 'fail', 'refuse a hunt start even on the first targe
 walker.run_ended = lambda: True
 st = W.new_state([short], {})
 asyncio.run(W.walk_foot(walker, walker, st, short))
+eq(W.foot_outcome(st), None, 'timer cannot produce a successful action log')
 W.not_reached(st, [short])
 eq(W.verdict(st)[0], 'INCOMPLETE', 'an expired timer is not a movement failure')
 

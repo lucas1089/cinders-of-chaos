@@ -1489,6 +1489,14 @@ def totals(state):
     return out
 
 
+def foot_outcome(state):
+    """The action log runs before not_reached adds rows for an expired timer."""
+    counts = totals(state)
+    if counts['fail'] or not counts['planned'] or state.get('teleports') or state.get('deaths'):
+        return False
+    return True if counts['ok'] == counts['planned'] else None
+
+
 def verdict(state, server_errors=0):
     """('PASS' | 'FAIL' | 'INCOMPLETE', reasons)"""
     if not state or not state.get('planned'):
