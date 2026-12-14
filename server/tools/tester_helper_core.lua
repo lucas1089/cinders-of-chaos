@@ -3630,6 +3630,7 @@ end
 -- with the path's health multiplier on each. TEST ONLY and closed test mode only: `expire offer` lapses the offer now, `expire path` ends the
 -- running path at the next tick (the 20 and 30 minutes are not waited out), `hold` parks the bot's bank and carried gold (the "not enough
 -- gold" refusal), `release` gives it back. While wandering_paths_config.lua enabled = false every answer is {err = "wandering paths off"}.
+H.COMMANDS.altar = true
 H.COMMANDS.paths = true
 H.PATHS_USAGE = "usage: paths [state | path | mon | camp | expire offer | expire path | hold | release]"
 H.PATHS_OFF = "wandering paths off"

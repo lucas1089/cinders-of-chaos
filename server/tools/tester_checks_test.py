@@ -617,6 +617,41 @@ def loot_answer(**over):
     return a
 
 
+class AltarTest(unittest.TestCase):
+    class IO(FakeIO):
+        async def helper(self, command, kind, wait):
+            assert kind == 'altar'
+            if command == 'altar light':
+                return {'pending': True}
+            assert command == 'altar state'
+            return dict({'key': 'orbfire', 'count': 3, 'chance': 250, 'seconds': 599, 'pending': False}, **self.changes)
+
+        def last_message(self, opname, action):
+            assert (opname, action) == ('altar', 'offer')
+            return {'c': [{'k': 'orbfire', 'kind': 'orbs', 'ch': 250, 'm': 10}, {'k': 'smolder'}]}
+
+        async def request(self, opname, action, data, expect, timeout):
+            assert (opname, action, data, expect) == ('altar', 'pick', {'k': 'orbfire'}, ['close'])
+            return {'action': 'close'}
+
+        def raid_mode(self, names, on, keep_flee=False):
+            self.held = on
+
+    def test_offer_and_reward(self):
+        for changes in ({}, {'pending': True}, {'chance': 251}, {'seconds': 510}, {'key': 'smolder'}, {'count': 1}):
+            io = self.IO()
+            io.changes = changes
+            result = run(TX.check_closed_altar(io, 'A', 'Mystic', 100))
+            self.assertEqual(result.status, TX.FAIL if changes else TX.PASS)
+            self.assertFalse(io.held)
+
+    def test_no_offer(self):
+        io = self.IO()
+        io.last_message = lambda *_: None
+        self.assertEqual(run(TX.check_closed_altar(io, 'A', 'Mystic', 100)).status, TX.FAIL)
+        self.assertEqual(run(TX.check_closed_altar(io, 'A', 'Mystic', 19)).status, TX.SKIP)
+
+
 class RiftAtlasThreshold(unittest.TestCase):
     class AtlasIO(FakeIO):
         def __init__(self):
@@ -9486,6 +9521,7 @@ class Pure658(unittest.TestCase):
             'closed_raid': first('raid_config.lua', r'^\tminLevel = (\d+)'),
             'descent_walk': first('descent_config.lua', r'^\tminLevel = (\d+)'),
             'rift_walk': first('rift_config.lua', r'\{minLevel = (\d+), pick'),
+            'closed_altar': first('altar_config.lua', r'^\t\tminLevel = (\d+)'),
             'closed_rift_atlas': first('rift_config.lua', r'\{minLevel = (\d+), pick'),
             'nemesis_walk': first('nemesis_config.lua', r'birth = \{.*?minLevel = (\d+)'),
             'pocket_walk': first('pocketboss_config.lua', r'raid = \{minLevel = (\d+)'),
