@@ -251,5 +251,85 @@ for _, q in ipairs(writes) do
 end
 ok(del and ins, "the rules are written again")
 ok(set and set:find("(5, 1, 2)", 1, true), "the settings (" .. tostring(set) .. ")")
+-- updating an existing rule with the same key keeps its row id (daily withdrawal key) and issues no DELETE
+writes = {}
+okT, text = G.stashSavePerms(leader, {rules = {{who = "rank", whoId = 1, scope = "all", tab = 0, view = true, deposit = true,
+	withdraw = true, limit = 5}}})
+ok(okT, "updating existing rule (" .. tostring(text) .. ")")
+local upd, del2, ins2 = nil, false, false
+for _, q in ipairs(writes) do
+	if q:find("UPDATE `chaos_guild_stash_rules`", 1, true) and q:find("WHERE `id` = 1 AND `guild_id` = 5", 1, true) then upd = q end
+	if q:find("DELETE FROM `chaos_guild_stash_rules`", 1, true) then del2 = true end
+	if q:find("INSERT INTO `chaos_guild_stash_rules`", 1, true) then ins2 = true end
+end
+ok(upd and not del2 and not ins2, "existing rule updated in place without DELETE/INSERT")
+-- G.stashMembers(gid, true) fetches all members without LIMIT
+local lastSelect
+local origSelect = Chaos.select
+Chaos.select = function(q, spec)
+	lastSelect = q
+	return origSelect(q, spec)
+end
+G.stashMembers(5, true)
+ok(lastSelect and not lastSelect:find("LIMIT", 1, true), "stashMembers(gid, true) omits LIMIT")
+Chaos.select = origSelect
+
+-- Saving the current rule must leave the daily counter and its database id alone.
+local unchanged = {id = 999, who = "rank", whoId = 1, scope = "all", tab = 0, view = true, deposit = true, withdraw = true, limit = 2}
+writes = {}
+ok(G.stashSavePerms(leader, {rules = {unchanged}}), "save after reaching the limit")
+eq(table.concat(writes, "|"), "START TRANSACTION|COMMIT", "unchanged permissions cause no writes to the rules")
+DB.daily = {{rule_key = key, count = 2}}
+eq(G.stashState(plain).remaining, 0, "saving does not refresh today's quota")
+ok(not G.stashSavePerms(leader, {}), "a missing list cannot erase rules")
+ok(not G.stashSavePerms(leader, {rules = {invalid = true}}), "a malformed list cannot erase rules")
+
+-- A failure after another successful statement must roll back everything, including settings.
+local save = {rules = {unchanged, {who = "player", whoId = 77, view = true}}, settings = {viceEdit = true}}
+unchanged.limit = 4
+local query, log, logs = db.query, G.stashLog, 0
+G.stashLog = function() logs = logs + 1 end
+for _, fail in ipairs({"START TRANSACTION", "UPDATE", "INSERT INTO `chaos_guild_stash_rules`", "INSERT INTO `chaos_guild_stash_settings`",
+	"COMMIT", "DELETE", "exception"}) do
+	writes = {}
+	db.query = function(q)
+		if fail == "exception" and q:find("^INSERT") then error("database exception") end
+		if q:sub(1, #fail) == fail then return false end
+		return query(q)
+	end
+	ok(not G.stashSavePerms(leader, fail == "DELETE" and {rules = {}} or save), "refuse a failed " .. fail)
+	if fail == "START TRANSACTION" then
+		eq(#writes, 0, "no changes if transaction did not start")
+	else
+		eq(writes[#writes], "ROLLBACK", "roll back a failed " .. fail)
+	end
+end
+eq(logs, 0, "no success log on a failed save")
+db.query, G.stashLog = query, log
+
+-- Model a guild larger than the window, including a member absent from the first page.
+for i = 1, 61 do DB.members[#DB.members + 1] = {guid = 1000 + i, name = "Z" .. i, rank = 1} end
+Chaos.select = function(q, spec)
+	if q:find("guild_membership", 1, true) and q:find("LIMIT", 1, true) then
+		local rows = {}
+		for i = 1, cfg.window.members do rows[i] = DB.members[i] end
+		return rows
+	end
+	if q:find("chaos_guild_stash_settings", 1, true) then return {{vice_edit = 1, new_days = 0}} end
+	return origSelect(q, spec)
+end
+local _, page = G.stashMembers(5)
+eq(#page, 60, "window stays bounded")
+local lateRule = {who = "player", whoId = 1061, view = true}
+ok(G.stashSavePerms(vice, {rules = {lateRule}}), "a delegated vice may edit a member beyond the first page")
+DB.members[#DB.members] = nil
+DB.rules = {{id = 9, who = "player", who_id = 1061, scope = "all", scope_id = "", tab = 0,
+	can_view = 1, can_deposit = 0, can_withdraw = 0, daily_limit = -1}}
+ok(G.stashSavePerms(vice, {rules = {lateRule, unchanged}}), "keep a departed member's unchanged rule")
+lateRule.withdraw = true
+ok(not G.stashSavePerms(leader, {rules = {lateRule}}), "cannot grant rights to a former member")
+ok(not G.stashSavePerms(vice, {rules = {}}), "vice cannot delete a rule outside current member ranks")
+ok(G.stashSavePerms(leader, {rules = {}}), "the leader can remove the stale rule")
+Chaos.select = origSelect
 
 print(string.format("guild_stash_engine_test: %d checks OK", checks))

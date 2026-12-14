@@ -22758,6 +22758,9 @@ numbers: `guild_config.lua` `depot` (`tabs`, `pins`, `defaults`, `rules`, `newMe
   (any other rule must stay as it was). At most 60 rules a guild.
 - **Daily limit.** Counted per rule per member in `chaos_guild_stash_daily` (Brasilia day, `Chaos.dayKey`). A take reserves
   the count with one conditional write first and gives it back when the take fails. Rows older than 7 days go at startup.
+  A permission save matches rules by subject, scope and tab. Editing a limit or access rights preserves the rule ID and
+  today's usage. Rule changes and settings commit together. The server checks the whole guild even when only the first
+  60 members appear in the window. A former member's saved rule may be kept unchanged or removed by the leader.
 - **New members.** "New members cannot withdraw for N days" (0-30, leader only). The join time is
   `chaos_guild_stash_members`, written at the first login in the guild; the migration records members of before as joined
   long ago.
