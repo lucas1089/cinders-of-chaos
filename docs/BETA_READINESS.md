@@ -46,12 +46,12 @@ O motivo da escolha está em docs/BETA.md seção 3.4.
 | B1 | **Host do beta.** Núcleo rápido, 3 GHz ou mais, 16 GB, MariaDB em NVMe local. | Dono | Teste `fio` de docs/LAUNCH.md seção 2: poucos ms ou menos. |
 | B2 | **Domínio e HTTPS.** | Dono | `curl -I https://<site>` dá 200 com certificado válido. |
 | B3 | **Decisões do dono em docs/BETA.md.** Data do beta, duração, modo beta, cron das moedas, equipe. | Dono | Nenhum "O dono decide" sem resposta. |
-| B4 | **Lista de chaves conferida no commit do beta.** A tabela de docs/BETA.md seção 3.1 bate com os `_config.lua`. | Dev | Pelo app: AR > Servidor > Conferir lançamento. Pelo shell: `chaos-ctl.sh launch-check`. |
-| B5 | **Carga no host do beta.** | Dev | 300 bots: `loadtest.py setup --spread`, `run --hunt --classes`, depois `cleanup`. Lag e p95 como em `01330d01`. |
+| B4 | **Lista de chaves conferida no commit do beta.** A tabela de docs/BETA.md seção 3.1 bate com os `_config.lua`. | Dev | No app, abra Comandos > Ações rápidas > Conferir lançamento e toque em Conferir. No terminal, use `chaos-ctl.sh launch-check`. A consulta lê o servidor instalado. |
+| B5 | **Carga no host do beta.** | Dev | O app não oferece este ensaio. Em ambiente isolado, use `server/tools/loadtest.py` com `--count 300` e os mesmos `--classes` e `--levels` em `setup` e `run`. Informe o caminho de `chaos_poi.lua` em `setup --spread`. Rode `run --hunt` e finalize com `cleanup`. Compare os resultados com a referência B5 abaixo. |
 | B6 | **CI verde e instalação limpa.** | Dev | Todas as checagens do CLAUDE.md. `install_all.py --dry-run`, a real, e uma segunda com 0 mudanças. |
 | B7 | **Motor e cliente da release.** Patches do servidor e do cliente até o último número, par do beta no windows-assets. | Dev, dono inicia | `windows-package.yml` no commit do beta. O cliente Windows e o Linux entram no servidor do beta. |
 | B8 | **Chave do cliente.** `CHAOS_CLIENT_KEY` no GitHub e em `/etc/chaos/chaos.env`. | Dono | Um cliente de release entra. Um cliente de desenvolvimento é recusado. |
-| B9 | **Pagamentos desligados.** | Dono, dev | `worker.php --status` não lista método. Doar some do cliente e do site. |
+| B9 | **Pagamentos desligados.** | Dono, dev | No app, abra Comandos > Ações rápidas > Discord e pagamentos > Pagamentos (doações) e toque em Estado. Na raiz do repositório, `php website/overlay/plugins/chaos/pay/worker.php --status --site /caminho/do/site` deve mostrar `Methods on: none`. Use a pasta que contém `config.local.php`. Confira que Doar sumiu do cliente e do site. |
 | B10 | **Site no ar.** SMTP, reCAPTCHA, nginx com `limit_req`. | Dono, dev | Cadastro com captcha. E-mail de recuperação chega. |
 | B11 | **Título "Beta Tester".** `beta_config.lua` `tester.windows` com a janela de janeiro. | Dev (feito no código 12/12; falta ver ao vivo) | Uma conta que entra na janela aparece em `chaos_beta_testers`. |
 | B12 | **Teste de fumaça, qui 28/01, 20:00.** Servidor fechado para jogadores. | Dev, equipe | Entrar, loja com moedas de teste, orbe de criação, banco, baú, uma fenda e um ponto no Rift Atlas, uma masmorra, um bug reportado por conta normal. |
@@ -59,6 +59,19 @@ O motivo da escolha está em docs/BETA.md seção 3.4.
 | B14 | **Unidades systemd, watchdog, failsafe, alertas.** | Dev | `kill -9` do motor: volta em 5 s com alerta. `chaos_health.py --test-alert` posta. |
 | B15 | **Firewall.** | Dev | `nmap` de fora: só as portas do jogo, 80 e 443. |
 | B16 | **Equipe dos fins de semana.** | Dono | Grade postada. Cada GM abre o painel. |
+
+### Referência histórica de carga (B5)
+
+O [relatório de `01330d01`](https://github.com/lucas1089/cinders-of-chaos/blob/01330d0165aa48eacaa98e64079af6700dd93633/server/README.md#L4542-L4579)
+mediu 300 bots, 73% com classes de área, com `pace` ativo e o filtro de saque corrigido. O servidor e os bots dividiram 4 vCPUs de 2,1 GHz.
+Cada ensaio durou 10 minutos após a entrada dos bots. A medição descartou o primeiro minuto.
+
+| Ensaio | Atraso médio da sonda | Mediana dos p95 de janelas de 5 s | Janelas com atraso de 500 ms ou mais |
+|---|---:|---:|---:|
+| `a+fix` | 59,2 ms | 103 ms | 0 |
+| `a+fix+perf` | 60,5 ms | 107 ms | 0 |
+
+Esses valores servem para comparação. O relatório não define um limite de aprovação para o beta.
 
 ## Deveria (S)
 
