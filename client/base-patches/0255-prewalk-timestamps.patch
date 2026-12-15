@@ -1,0 +1,21 @@
+--- a/src/client/localplayer.cpp
++++ b/src/client/localplayer.cpp
+@@ -197,11 +197,16 @@
+
+     // Chaos (base patch 0250): with continuous walking the step's animation starts at its send, not earlier (no carry of
+     // base patch 0190: the next send waits a whole step time after this one, so a carry would run ahead of the server)
+-    if (g_game.isChaosFreestep())
++    if (g_game.isChaosFreestep()) {
+         m_lastWalkEndTicks = 0;
++        // Creature::walk calls updateWalk synchronously. Record this step before
++        // sync fills the missing timestamp, or the oldest pending step is lost.
++        m_chaosFreestep.pendingAt.push_back(g_clock.millis());
++    } else {
++        chaos::freestep::cancel(m_chaosFreestep);
++    }
+
+     Creature::walk(startPos, newPos);
+-    m_chaosFreestep.pendingAt.push_back(g_clock.millis());
+ }
+
+ // Chaos (base patch 0250, chaosfreestep.h): the gate of a key step with continuous walking

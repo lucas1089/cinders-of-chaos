@@ -236,8 +236,12 @@ struct Client {
     {
         const P from = head();
         pre.push_back(add(from, dir));
-        st.pendingAt.push_back(now);
+        if (freestep)
+            st.pendingAt.push_back(now);
+        else
+            cancel(st);
         startStep(from, add(from, dir), now);
+        update(now); // Creature::walk calls nextWalkUpdate synchronously
     }
     // a held key: returns true when a step went out this millisecond
     bool key(P dir, int64_t now, Net& net)
@@ -516,8 +520,27 @@ static void testInterruptedClickedPath()
           "interrupted clicked path: client and server settle on the exact same tile without stale drops");
 }
 
+static void testPrewalkTimes()
+{
+    Client cl;
+    cl.prewalk({1, 0}, 0);
+    cl.update(100);
+    cl.prewalk({1, 0}, 200);
+    check(cl.st.pendingAt.size() == 2, "one timestamp per prewalk after synchronous updates");
+    cl.update(1401);
+    check(cl.staleDrops == 1 && cl.pre.empty(), "oldest unconfirmed step expires on its own clock");
+    cl.freestep = false;
+    for (int i = 0; i < 10000; ++i) {
+        int now = 2000 + 200 * i;
+        cl.prewalk({1, 0}, now);
+        cl.deliver({now + 100, 2, cl.head()}, now + 100);
+    }
+    check(cl.st.pendingAt.empty(), "stock steps do not accumulate prediction timestamps");
+}
+
 int main()
 {
+    testPrewalkTimes();
     testRules();
     testHeldKey();
     testDiagonals();

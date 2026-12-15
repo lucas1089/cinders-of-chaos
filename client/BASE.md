@@ -1589,3 +1589,6 @@ No base patch for the login with Google or Discord (O903): `client_chaos_sociall
 `0253` for `modules/game_playerdeath/playerdeath.lua` and `modules/client_entergame/characterlist.lua` preserves the death window after a connection timeout. OK retries the selected character even offline. Cancel returns to the character list. A new login releases the old input lock. Run `python3 -I client/tools/death_relog_patch_test.py` to compare the two states under LuaJIT and Lua 5.3.
 
 `0254` protects Lua field reads and writes after a userdata object reference has been reset. A release build omits VALIDATE and crashed in LuaObject::luaGetField during module unload after an early disconnect in UI tour run 49348087084. Reads return nil and writes do nothing for a released object. The callbacks consume their arguments in both debug and release builds.
+
+
+`0255` records a predicted step before Creature::walk calls updateWalk. An unconfirmed second step no longer shifts the timeout of the first. Stock walking clears the timestamp queue. See `client/tools/chaosfreestep_test.cpp`.

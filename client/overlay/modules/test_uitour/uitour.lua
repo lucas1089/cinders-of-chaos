@@ -352,7 +352,60 @@ local function npcTour(view, done)
   later(1200, prepare)
 end
 
+-- Explicit desktop test only. Dispatch the same panel events as the WASD bindings,
+-- then check server positions after prediction and animation have both stopped.
+local function walkTour(view, done)
+  closeStrayWindows()
+  local game = modules.game_interface.getRootPanel()
+  local console = modules.game_console
+  local wasChat = console.isChatEnabled()
+  if wasChat then console.toggleChat() end
+  game:focus()
+  local origin = me():getPosition()
+  local keys = {W = KeyW, A = KeyA, S = KeyS, D = KeyD}
+  local function step(k, dx, dy, nextStep)
+    local from = me():getPosition()
+    local x, y = from.x + dx, from.y + dy
+    signalcall(game.onKeyDown, game, keys[k], KeyboardNoModifier, k)
+    signalcall(game.onKeyPress, game, keys[k], KeyboardNoModifier, 0, k)
+    later(100, function()
+      signalcall(game.onKeyUp, game, keys[k], KeyboardNoModifier)
+      waitFor(function()
+        local player = me()
+        local p = player:getPosition()
+        return p.x == x and p.y == y and p.z == from.z and not player:isPreWalking() and not player:isWalking()
+      end, 4000, function()
+        log(('walk %s confirmed %d,%d,%d'):format(k, x, y, from.z))
+        later(250, nextStep)
+      end, function()
+        local p = me():getPosition()
+        log(('fail walk %s expected %d,%d,%d got %d,%d,%d'):format(k, x, y, from.z, p.x, p.y, p.z))
+        T.finish('movement failed')
+      end)
+    end)
+  end
+  local function axis(a, b, dx, dy, nextAxis)
+    local tile = g_map.getTile({x = origin.x + dx, y = origin.y + dy, z = origin.z})
+    if not tile or not tile:isWalkable(false) then
+      a, b, dx, dy = b, a, -dx, -dy
+      tile = g_map.getTile({x = origin.x + dx, y = origin.y + dy, z = origin.z})
+    end
+    if not tile or not tile:isWalkable(false) then return T.finish('no free tile for ' .. a .. b) end
+    step(a, dx, dy, function() step(b, -dx, -dy, nextAxis) end)
+  end
+  later(600, function()
+    if not g_game.isChaosFreestep() then return T.finish('continuous walking disabled') end
+    axis('W', 'S', 0, -1, function()
+      axis('A', 'D', -1, 0, function()
+        if wasChat then console.toggleChat() end
+        holdStill(view, 'walk_probe', 'four WASD steps confirmed', done)
+      end)
+    end)
+  end)
+end
+
 local function tourView(view, done)
+  if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
     return panelTour(view, function() npcTour(view, done) end)
   end
