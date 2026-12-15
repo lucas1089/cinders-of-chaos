@@ -744,6 +744,13 @@ if okFun and type(FUN) == "table" and FUN.addStore then
 	FUN.addStore(cfg)
 end
 
+-- the six owner outfits of client pair 122 (data/lib/chaos_owner_outfits.lua, O1026; nothing while config.lua chaosClientPair is below 122):
+-- at the end of the Outfits category, 750 coins with both addons
+local okOwnerOutfits, OWNEROUTFITS = pcall(dofile, "data/lib/chaos_owner_outfits.lua")
+if okOwnerOutfits and type(OWNEROUTFITS) == "table" and OWNEROUTFITS.addStore then
+	OWNEROUTFITS.addStore(cfg)
+end
+
 -- the six code-drawn wings of client pair 78 (data/lib/chaos_drawn_wings.lua; nothing while config.lua chaosClientPair is below 78): at the
 -- end of the Wings category (O581 phase 2)
 local okDrawn, DRAWN = pcall(dofile, "data/lib/chaos_drawn_wings.lua")

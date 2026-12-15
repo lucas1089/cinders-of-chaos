@@ -192,6 +192,33 @@ def test_pair78(tmp):
     expect('clientid="3555"' not in open(wings).read(), 'a clashing wings id writes nothing')
 
 
+def test_pair122(tmp):
+    """the six owner outfits (chaos_owner_outfits_ids.lua): their lines come only while config.lua chaosClientPair is 122 or more (O1026)"""
+    srv = os.path.join(tmp, 'srv122')
+    data = os.path.join(srv, 'data')
+    os.makedirs(os.path.join(data, 'XML'))
+    for name, text in BASE.items():
+        open(os.path.join(data, 'XML', name), 'w').write(text)
+    cfg = os.path.join(srv, 'config.lua')
+
+    def run(pair):
+        open(cfg, 'w').write('chaosClientPair = %d\n' % pair)
+        IO.main([data])
+        return open(os.path.join(data, 'XML', 'outfits.xml')).read()
+    xml = run(121)
+    expect(IO.O122BEGIN not in xml and 'looktype="3773"' not in xml, 'pair 121: no owner outfit')
+    xml = run(122)
+    o = IO.owner122_outfits(data)
+    expect(len(o) == 6 and o[0] == (3773, 3773, 'Starlance Seer') and o[-1] == (3778, 3778, 'Grove Warden'), 'pair 122: six outfits read')
+    expect(IO.O122BEGIN in xml and IO.O122END in xml, 'pair 122: the block is written')
+    for m, f, n in o:
+        expect('<outfit type="1" looktype="%d" name="%s" premium="no" unlocked="no"' % (m, n) in xml and
+               '<outfit type="0" looktype="%d" name="%s" premium="no" unlocked="no"' % (f, n) in xml, 'pair 122: %s locked for both sexes' % n)
+    expect(run(122) == xml, 'pair 122: a second run changes nothing')
+    xml = run(121)
+    expect(IO.O122BEGIN not in xml, 'back to pair 121: the block goes')
+
+
 def main():
     test_shipped()
     tmp = tempfile.mkdtemp()
@@ -199,6 +226,7 @@ def main():
         test_switch_on(tmp)
         test_install(tmp)
         test_pair72(tmp)
+        test_pair122(tmp)
         test_pair78(tmp)
     finally:
         shutil.rmtree(tmp)

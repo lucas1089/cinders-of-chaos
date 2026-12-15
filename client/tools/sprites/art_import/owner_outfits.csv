@@ -1,0 +1,7 @@
+key,src,new,disp_x,disp_y,stand_x,stand_y,short_x,short_y,idle,walk,colours,removed,both_diff,both_diff_m,mount_lift,enclosed_grey
+owner_starseer,a5c138182e79,3773,3,6,16.5,19.5,0,0,8,8,7457,8647,0.1499,0.2037,6,12026
+owner_wraith,c90e29f59b88,3774,0,6,9.0,20.5,8,0,8,8,97,0,0.0007,0.0011,7,3322
+owner_brawler,7ce3415cd943,3775,6,6,17.0,20.5,0,0,8,8,604,0,0.0089,0.0119,11,1478
+owner_shade,3754a91e39a0,3776,8,8,17.0,20.0,0,0,8,8,68,0,0.0016,0.0008,12,1407
+owner_pilgrim,fe052d36cc1b,3777,5,6,16.5,20.0,0,0,8,8,557,0,0.0000,0.0000,7.5,2372
+owner_warden,5bb777d25673,3778,6,9,17.0,20.0,0,0,8,8,755,136,0.0364,0.0148,11.5,2047

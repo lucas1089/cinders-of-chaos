@@ -47236,6 +47236,21 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
   By set: 98 of O896 (sc3), 142 of O735 (81 mv, 32 m3, 29 m4); the 19 plain alts 8 sc3, 11 O735.
 - Tests: `tests/new_spell_fx_test.lua` (every id in the sets, tags, no id twice, headings, missiles and the door).
 
+## Owner outfits (O1026) (`data/lib/chaos_owner_outfits.lua`, `data/lib/chaos_owner_outfits_ids.lua`, install step `outfits`, gate `chaosClientPair` 122)
+
+- **What.** Six player outfits from the owner's outfit sheets of 2026-12-15 (client/MANIFEST.md "Owner outfits for pair 122 (O1026)"):
+  3773 Starlance Seer, 3774 Hollow Wraith, 3775 Pit Brawler, 3776 Crimson Shade, 3777 Ember Pilgrim, 3778 Grove Warden (pt-BR names
+  in `namePt`). One look for both sexes, two addons, no colour mask.
+- **Gate.** `config.lua` `chaosClientPair` 122 or more (`client_pair.py PAIR_OWNER_OUTFITS`, `M.PAIR122` read at load). Below it:
+  no outfits.xml lines, no store offers. A client on pair 121 has no outfits past 3772.
+- **How players get them.** The store, Cosmetics > Outfits (end of the category), 750 coins each with both addons (the shop gives
+  both addons of both sexes' looks on purchase, shop.lua). 750 is the store's full outfit price (docs/PRICES.md "Cosmetics": outfits
+  300 / 500 / 750; the pair 37 moon outfits are 750). A placeholder for the owner to confirm.
+- **Install.** `install_outfits.py` writes a locked block "Chaos pair 122 owner outfits" (type 0 and 1, `unlocked="no"`) from the
+  `M.outfits` lines of the ids file, only while the gate is on; a second run changes nothing, a lower pair drops the block.
+- **Tests.** `tests/owner_outfits_test.lua` (looks after 3772, the art table, gate off and on, the store offers),
+  `tools/install_outfits_test.py` `test_pair122`.
+
 ## Spellcraft Vol. 4 effects (O1002) (`data/lib/chaos_spellcraft4_fx.lua`, `tools/map_spellcraft4_fx.py`, gate `chaosClientPair` 122)
 
 Owner 2026-12-13: "Quanto as magias dos zips novos, use as que podem se encaixar". Prepared, not built: the owner waits
