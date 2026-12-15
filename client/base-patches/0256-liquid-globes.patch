@@ -1,0 +1,10 @@
+# Enable liquid globes for fresh settings. A saved false still selects static globes.
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2018,5 +2018,5 @@
+   liquidOrbs = {
+-    value = false,
++    value = true,
+     apply = function(value)
+       local m = modules.game_shaderfx
+       if m and m.onOption then m.onOption('orbs', value) end

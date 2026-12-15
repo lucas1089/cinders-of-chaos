@@ -233,32 +233,22 @@ end
 
 dofile(DIR .. 'rightpaneltoggle.lua')
 local M = ChaosRightPanel
+local left = widget('UIMiniWindowContainer', 'leftPanel', root:getChildById('gameLeftPanels'))
+local arrow = widget('UIButton', 'addRightPanelButton', root)
+local actions = widget('UIWidget', 'gameLeftActionPanel', root)
+settings[C.NODE] = { hidden = false, dock = true }
 M.init()
 eq(gameHandlers ~= nil, true, 'game events connected')
 online = true
 gameHandlers.onGameStart()
 local button = root:getChildById('chaosRightPanelToggle')
-eq(button ~= nil, true, 'the button is made on the game root')
-eq(button.style, 'RightPanelToggle', 'from its own style')
-eq(button.visible, true, 'shown in the game')
-eq(button.tooltip, 'Hide panel', 'panel shown: Hide panel')
-
-runEvents() -- tick and the two column move
-eq(added, 1, 'one column added for Ana')
-eq(#rp.kids, 2, 'two right columns')
-eq(settings[C.NODE].migrated.Ana, true, 'Ana marked')
-
--- hide: every column hides, the dock closes through its own toggle
-dockOpen = true
-eq(M.hide(), true, 'hidden')
-eq(M.isHidden(), true, 'isHidden')
-eq(rp.kids[1].visible or rp.kids[2].visible, false, 'both columns hidden')
-eq(dockOpen, false, 'the dock closed')
-eq(settings[C.NODE].hidden, true, 'saved hidden')
-eq(settings[C.NODE].dock, true, 'saved: the dock was open')
-eq(button.tooltip, 'Show panel', 'hidden: Show panel')
-eq(button:getChildById('glyph').clip, '0 0 16 16', 'hidden: left chevron')
-eq(M.hide(), false, 'hidden twice: nothing')
+eq(button, nil, 'no desktop edge button')
+runEvents()
+eq(added, 0, 'no automatic second column')
+eq(left.visible or panel1.visible, false, 'both sides hidden')
+eq(arrow.visible or actions.visible, false, 'no add buttons or vertical bars')
+eq(M.toggle(), false, 'legacy toggle cannot reopen the bars')
+eq(settings[C.NODE].hidden, false, 'saved configuration unchanged')
 -- the minimap floats over the map's top right corner, a stand-in keeps its place in the column
 eq(minimap.parent, root, 'hidden: the minimap is on the game root')
 eq(minimap.visible, true, 'hidden: the minimap stays visible')
@@ -281,20 +271,9 @@ modules.game_interface.addRightPanel()
 runEvents()
 eq(rp.kids[1].visible, false, 'a new panel hides while hidden')
 
--- the button again: the columns and the dock come back
-button.onClick()
-eq(M.isHidden(), false, 'shown')
-eq(panel1.visible, true, 'the column is back')
-eq(dockOpen, true, 'the dock opens again')
--- shown with three columns, the others empty: the minimap spans them all at its own height
-eq(minimap.parent, root, 'shown, columns empty: the minimap spans them on the root')
-eq(minimap.x, rp.kids[1].x, 'from the left edge of the leftmost column')
-eq(minimap.width, 1280 - rp.kids[1].x, 'to the right edge of the rightmost')
-eq(minimap.height, 160, 'its own height: the view widens')
-eq(panel1.kids[1].id, 'chaosMinimapStandIn', 'the stand-in keeps its place')
-eq(expandBtn.visible, false, 'no expand button while it spans')
-eq(M.minimapRect().width, 1280 - rp.kids[1].x, 'minimapRect for the dock')
-M.refreshWindowCover()
+dockOpen = true
+runEvents()
+eq(M.isHidden(), true, 'a requested window does not restore the columns')
 eq(minimap.visible, false, 'dock covers minimap')
 dockOpen = false
 local talk = widget('UIWindow', 'npcTalkWindow', root)
@@ -338,15 +317,11 @@ M.refreshWindowCover()
 eq(M.isFullMap(), true, 'destroying sheet restores full map')
 modules.game_minimap.toggleFullMap()
 g_ui.getRootWidget = nil
--- a window opens in another column: back in its column at its own size
 local other = widget('UIMiniWindow', 'battleWindow', rp.kids[1])
 runEvents()
-eq(minimap.parent, panel1, 'another column holds a window: the minimap is back in its column')
-eq(panel1.kids[1], minimap, 'at its place')
-eq(minimap.width, 178, 'its own width again')
-eq(panel1:getChildById('chaosMinimapStandIn'), nil, 'the stand-in is gone')
-eq(expandBtn.visible, true, 'its expand button is back')
-eq(M.minimapRect(), nil, 'no minimapRect in its column')
+eq(minimap.parent, root, 'another window leaves the minimap on the root')
+eq(M.minimapRect().width, 178, 'floating map available to container layout')
+eq(panel1.visible, false, 'a legacy window cannot reopen a side panel')
 -- the map overlay with the panel shown: the minimap in its column hides and shows
 M.onMapOverlay(true)
 eq(minimap.visible, false, 'map overlay open: the column minimap hides')
@@ -360,34 +335,13 @@ M.onMapOverlay(true)
 M.onMapOverlay(false)
 eq(minimap.visible, false, 'a closed minimap is not opened by the overlay')
 minimap.visible = true
--- game_minimap's own window is found too (a minimap in a left panel)
-local leftMini = widget('UIMiniWindow', 'minimapWindow', nil)
-modules.game_minimap.minimapWindow = leftMini
-M.onMapOverlay(true)
-eq(leftMini.visible, false, 'game_minimap\'s window hides')
-M.onMapOverlay(false)
-eq(leftMini.visible, true, 'and shows again')
-modules.game_minimap.minimapWindow = minimap
--- the window closes: it spans again; then down to one column: back in it
-other.visible = false
-runEvents()
-eq(minimap.parent, root, 'the other column empty again: it spans')
-for i = 1, #rp.kids - 1 do rp.kids[i].visible = false end
-runEvents()
-eq(minimap.parent, panel1, 'one column: back in it')
-eq(minimap.width, 178, 'narrow again')
-for i = 1, #rp.kids - 1 do rp.kids[i].visible = true end
 other:destroy()
-runEvents()
-eq(minimap.parent, root, 'two columns again: it spans')
-
 -- the full map (game_minimap toggleFullMap): wrapped, the minimap stays hidden while it is open
 local mm = modules.game_minimap
 eq(mm.toggleFullMap ~= baseToggleFullMap, true, 'toggleFullMap wrapped')
 mm.toggleFullMap()
 eq(M.isFullMap(), true, 'full map open: reported at once')
 eq(minimap.visible, false, 'full map open: the minimap is hidden')
-eq(button.visible, false, 'full map open: no edge button')
 runEvents()
 eq(minimap.visible, false, 'the tick leaves it hidden')
 M.onMapOverlay(true)
@@ -396,17 +350,15 @@ eq(minimap.visible, false, 'the map overlay opened and closed over the full map:
 mm.toggleFullMap()
 eq(M.isFullMap(), false, 'full map closed')
 eq(minimap.visible, true, 'the minimap shows again')
-eq(button.visible, true, 'full map closed: the edge button again')
-eq(minimap.parent, root, 'spanning again')
-eq(minimap.width, 1280 - rp.kids[1].x, 'at the span width')
+eq(minimap.parent, root, 'floating again')
+eq(minimap.width, 178, 'floating after closing full map')
 -- the base key holds the original function: the tick finds the full map; hidden meanwhile, it floats after the close
 baseToggleFullMap()
 runEvents()
 eq(M.isFullMap(), true, 'the key: the tick finds the full map')
-eq(button.visible, false, 'the key: no edge button')
 M.hide()
 eq(minimap.visible, false, 'hidden during the full map: the minimap stays hidden')
-eq(minimap.width, 1280 - rp.kids[1].x, 'not moved while the full map is open')
+eq(minimap.width, 178, 'not moved while the full map is open')
 baseToggleFullMap()
 runEvents()
 eq(M.isFullMap(), false, 'the key closed it: the tick finds it')
@@ -422,16 +374,14 @@ eq(minimap.visible, false, 'full map closed, the overlay still open: hidden')
 M.onMapOverlay(false)
 eq(minimap.visible, true, 'the overlay closed: it shows')
 
--- the passive tree covers the game (UI tour 2026-12-10): the spanning minimap and the edge button hide, the tick keeps
+-- the passive tree covers the game (UI tour 2026-12-10): the floating minimap hides, the tick keeps
 -- them hidden and raises nothing over the tree; the close shows them again where they belong
-eq(minimap.parent, root, 'before the tree: it spans on the root')
+eq(minimap.parent, root, 'before the tree: it floats on the root')
 M.setCover('game_passivetree', true)
 eq(M.isCovered(), true, 'the tree open: covered')
 eq(minimap.visible, false, 'the tree open: the minimap hides')
-eq(button.visible, false, 'the tree open: no edge button')
 runEvents()
 eq(minimap.visible, false, 'the tick leaves it hidden under the tree')
-eq(button.visible, false, 'the tick leaves the button hidden under the tree')
 M.onMapOverlay(true)
 M.onMapOverlay(false)
 eq(minimap.visible, false, 'the map overlay opened and closed under the tree: still hidden')
@@ -442,8 +392,7 @@ eq(minimap.visible, false, 'the full map opened and closed under the tree: still
 M.setCover('game_passivetree', false)
 eq(M.isCovered(), false, 'the tree closed')
 eq(minimap.visible, true, 'the tree closed: the minimap shows')
-eq(button.visible, true, 'the tree closed: the edge button again')
-eq(minimap.parent, root, 'the tree closed: spanning again')
+eq(minimap.parent, root, 'the tree closed: floating again')
 -- a minimap the player closed stays closed after the tree
 minimap.visible = false
 M.setCover('game_passivetree', true)
@@ -452,33 +401,9 @@ eq(minimap.visible, false, 'a closed minimap is not opened by the tree')
 minimap.visible = true
 runEvents()
 runEvents()
-eq(settings[C.NODE].hidden, false, 'saved shown')
-eq(button.tooltip, 'Hide panel', 'shown: Hide panel')
-
--- hidden, then the dock opens by its key: the panel comes back (quietly)
-dockOpen = false
-M.hide()
-eq(minimap.width, 178, 'hidden from the span: it floats at its own width')
-eq(minimap.x, 1102 - 178 - 6, 'over the map\'s corner')
-eq(M.minimapRect(), nil, 'floating: no minimapRect for the dock')
-dockOpen = true
-runEvents()
-eq(M.isHidden(), false, 'the dock opened: the panel shows')
-
--- hidden, then a corpse window opens in a column: the panel comes back
-dockOpen = false
-M.hide()
 widget('UIMiniWindow', 'container4', panel1)
 runEvents()
-eq(M.isHidden(), false, 'a window opened in the hidden panel: it shows')
-
--- cinema mode hides the button
-cinema = true
-runEvents()
-eq(button.visible, false, 'cinema: no button')
-cinema = false
-runEvents()
-eq(button.visible, true, 'cinema over: the button again')
+eq(M.isHidden(), true, 'opening a container keeps the column hidden')
 
 -- logout while hidden: the columns show for the base save; the next login hides them again, Ana is not moved twice
 M.hide()
@@ -502,6 +427,12 @@ before = added
 gameHandlers.onGameStart()
 runEvents()
 eq(added, before, 'a phone keeps one column')
+local mobileButton = root:getChildById('chaosRightPanelToggle')
+eq(mobileButton.visible, true, 'phone still has its edge control')
+mobileButton.onClick()
+eq(M.isHidden(), true, 'phone hides columns')
+mobileButton.onClick()
+eq(M.isHidden(), false, 'phone restores columns')
 eq(settings[C.NODE].migrated.Pia, true, 'Pia marked all the same')
 M.terminate()
 eq(modules.game_minimap.toggleFullMap, baseToggleFullMap, 'terminate: toggleFullMap unwrapped')

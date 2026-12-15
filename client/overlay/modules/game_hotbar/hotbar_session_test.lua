@@ -299,6 +299,36 @@ ChaosHotbar.init()
 login()
 expectWorking('first login')
 
+-- The minimap and side panels overlay the world. The entire bar stays on the screen axis.
+do
+  local frame, lp, rp = frameOf(), root:getChildById('gameLeftPanels'), root:getChildById('gameRightPanels')
+  local function layout(width, left, right)
+    root._p.width = width
+    lp._visible, lp._p.width = left > 0, left
+    rp._visible, rp._p.width, rp._p.x = right > 0, right, width - right
+    ChaosHotbar.relayout()
+  end
+  for _, width in ipairs({1280, 960, 1365, 1920}) do
+    layout(width, 0, 0)
+    local wanted = frame._p.width
+    for _, pair in ipairs({{0, 356}, {178, 0}, {178, 356}, {0, 0}}) do
+      layout(width, pair[1], pair[2])
+      check(frame._p.width == wanted and frame._p.ml == math.floor((width - wanted) / 2),
+            'screen centre at ' .. width .. ' with panels ' .. pair[1] .. '/' .. pair[2])
+    end
+  end
+  layout(1280, 0, 356)
+  local handle, centre = frame:getChildById('handle'), frame._p.ml
+  handle.onMousePress(handle, {x = 500, y = 640}, MouseLeftButton)
+  handle.onMouseMove(handle, {x = 550, y = 640})
+  handle.onMouseRelease(handle)
+  layout(1280, 178, 0)
+  check(frame._p.ml == centre + 50, 'changing panels preserves manual position')
+  handle.onDoubleClick()
+  check(frame._p.ml == centre, 'double click restores screen centre')
+  layout(1280, 0, 190)
+end
+
 -- O558: the Q and E sockets have a ring drawn over the base button (a square), above the bar and below the key box and the
 -- cooldown number; the other slots have none
 do

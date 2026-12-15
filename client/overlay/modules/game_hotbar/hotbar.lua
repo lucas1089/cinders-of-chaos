@@ -49,15 +49,10 @@ local function root()
   return gi and gi.getRootPanel and gi.getRootPanel() or nil
 end
 
--- the game area between the side panels
+-- Side panels overlay the world. Fit, centre and drag against the same full root.
 local function region()
-  local r = root()
-  local rect = r:getRect()
-  local left, right = rect.x, rect.x + rect.width
-  local lp, rp = r:getChildById('gameLeftPanels'), r:getChildById('gameRightPanels')
-  if lp and lp:isVisible() and lp:getWidth() > 0 then left = math.max(left, lp:getX() + lp:getWidth()) end
-  if rp and rp:isVisible() and rp:getWidth() > 0 then right = math.min(right, rp:getX()) end
-  return left, right, rect
+  local rect = root():getRect()
+  return rect.x, rect.x + rect.width, rect
 end
 
 -- ---------------------------------------------------------------- finding the base bar
@@ -708,10 +703,7 @@ function M.init()
   local r = root()
   if r then
     lastRoot = r
-    for _, id in ipairs({ false, 'gameLeftPanels', 'gameRightPanels' }) do
-      local w = id and r:getChildById(id) or r
-      if w then connect(w, { onGeometryChange = onGeometry }) end
-    end
+    connect(r, { onGeometryChange = onGeometry })
   end
 end
 
@@ -722,10 +714,7 @@ function M.terminate()
   if ChaosLayoutMode and ChaosLayoutMode.unsubscribe then ChaosLayoutMode.unsubscribe(onMode) end
   local r = lastRoot
   if alive(r) then
-    for _, id in ipairs({ false, 'gameLeftPanels', 'gameRightPanels' }) do
-      local w = id and r:getChildById(id) or r
-      if w then pcall(disconnect, w, { onGeometryChange = onGeometry }) end
-    end
+    pcall(disconnect, r, { onGeometryChange = onGeometry })
   end
   disable()
 end

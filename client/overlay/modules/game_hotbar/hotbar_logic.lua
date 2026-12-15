@@ -150,7 +150,7 @@ end
 
 -- ------------------------------------------------------------------ place
 -- Place the bar sideways and up.
---   regionLeft, regionRight  the game area between the side panels
+--   regionLeft, regionRight  the full game root, including the area behind side panels
 --   width, height            the bar
 --   x                        left edge from regionLeft; nil = centred in the region
 --   lift                     pixels over the window's bottom gap

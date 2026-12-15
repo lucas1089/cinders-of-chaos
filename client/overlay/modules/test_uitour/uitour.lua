@@ -289,6 +289,95 @@ local function panelTour(view, done)
       return 'Rift HUD callback'
     end},
   }
+  if cfg.only and cfg.only.screen_hud then
+    table.insert(plan, 3, {'screen_hud', function()
+      modules.game_chaosnotify.hideAllNotifications()
+      local root = modules.game_interface.getRootPanel()
+      for _, id in ipairs({'gameLeftPanels', 'gameRightPanels'}) do
+        local side = root:getChildById(id)
+        for _, column in ipairs(side:getChildren()) do
+          assert(not column:isVisible(), id .. ' has a visible sidebar')
+        end
+      end
+      for _, id in ipairs({'chaosRightPanelToggle', 'gameLeftActionPanel', 'gameRightActionPanel',
+                            'addLeftPanelButton', 'addRightPanelButton', 'removeLeftPanelButton', 'removeRightPanelButton'}) do
+        local w = root:getChildById(id)
+        assert(not w or not w:isVisible(), id .. ' still visible')
+      end
+      local bar = root:getChildById('chaosHotbar')
+      assert(bar and bar:isVisible(), 'missing hotbar')
+      local offset = bar:getX() - root:getX() + (bar:getWidth() - root:getWidth()) / 2
+      assert(math.abs(offset) <= 0.5, 'hotbar off centre by ' .. offset)
+      return 'no sidebars, hotbar offset ' .. offset
+    end})
+  end
+  if cfg.only and cfg.only.orb_preview and cfg.only.screen_hud and view.id == 'desktop' then
+    -- Change only the test widgets. No player events, damage, purchases or server writes.
+    local saved = {}
+    local function preview(id, fill)
+      local w = modules.game_interface.getRootPanel():getChildById(id)
+      local liquid, label = w:getChildById('liquid'), w:getChildById('value')
+      assert(liquid:getUiShader() == 'chaos_ui_orb', 'missing liquid shader on ' .. id)
+      local phase = liquid:getUiShaderParam(2)
+      if not saved[id] then
+        saved[id] = {liquid:getUiShaderParam(0), label:getText()}
+      end
+      liquid:setUiShaderParams(fill or saved[id][1], fill and 0.32 or 0, phase, 1)
+      label:setText(fill and tostring(math.floor(fill * 100)) .. '%' or saved[id][2])
+    end
+    table.insert(plan, 4, {'orb_sample', function()
+      preview('healthOrb', 0.68)
+      preview('manaOrb', 0.35)
+      return 'simulated widget fills'
+    end})
+    table.insert(plan, 5, {'orb_recovery', function()
+      preview('healthOrb', 0.28)
+      preview('manaOrb', 0.84)
+      return 'simulated widget fills'
+    end})
+    table.insert(plan, 6, {'orb_restored', function()
+      preview('healthOrb')
+      preview('manaOrb')
+    end})
+  end
+  if cfg.only and cfg.only.pouches_preview and view.id == 'desktop' then
+    local bag, purse = modules.game_bagpanel, nil
+    local at = 1
+    while plan[at][1] ~= 'cinders_inventory' do at = at + 1 end
+    table.insert(plan, at + 1, {'store_purse', function()
+      bag.selectPage('purse')
+    end})
+    for i, kind in ipairs({'orbs', 'keys', 'gems', 'runes', 'loot'}) do
+      local id
+      table.insert(plan, at + 1 + i, {'store_' .. kind, function()
+        purse = purse or bag.currentBag()
+        id = tonumber(modules.game_pouches.getState().ids[kind])
+        assert(id and id > 0, 'no server id for ' .. kind)
+        for slot = 0, purse:getCapacity() - 1 do
+          local item = purse:getItem(slot)
+          if item and item:getId() == id then
+            bag.selectPage(bag.BagPanelCore.bagKey('purse', slot))
+            return kind .. ' slot ' .. slot
+          end
+        end
+        error('missing ' .. kind .. ' in purse')
+      end, function()
+        for _, c in pairs(g_game.getContainers()) do
+          local item = c:getContainerItem()
+          if item and item:getId() == id then
+            log('opened ' .. kind .. ' id ' .. id .. ' items ' .. c:getItemsCount())
+            return
+          end
+        end
+        error(kind .. ' was requested but did not open')
+      end})
+    end
+    table.insert(plan, at + 7, {'store_return', function()
+      modules.game_chaosdock.closeDock()
+      if not panels.isOpen('I') then key('I', KeyI) end
+      bag.selectPage('purse')
+    end})
+  end
   local i = 0
   local function step()
     i = i + 1
@@ -299,7 +388,10 @@ local function panelTour(view, done)
       return done()
     end
     local how = shot[2]()
-    holdStill(view, shot[1], how or 'desktop', step)
+    holdStill(view, shot[1], how or 'desktop', function()
+      if shot[3] then shot[3]() end
+      step()
+    end)
   end
   later(1300, step)
 end
