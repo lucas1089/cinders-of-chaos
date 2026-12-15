@@ -12119,7 +12119,20 @@ need separate gameplay checks.
 Both continuous modes pause briefly under attack. The bot saves enough
 mana for a heal when choosing attacks and refreshing the shield, and
 does not cast its attack rotation on quiet stretches. These rules apply to
-tester movement only. A death stops the run without an assisted return.
+tester movement only. For steady damage at 80% health or more, shield
+users drink below 60% mana. A rapid loss of mana or lower health keeps
+the usual 75% combat threshold. A retreat walks back toward the last quest
+giver or starting temple and records the interrupted objective. On death,
+the walker logs back in and attempts the same objective once from its
+natural respawn. A second death there stops the route. Even a successful
+retry leaves the continuous verdict FAIL and preserves the coverage gained.
+
+Choose a vocation with one bot and `only=story:Ranger` or `only=foot:Mystic`
+in Live testers. Without a suffix, setup keeps its automatic choice. For
+local setup use `--classes Ranger` and run with `--only story`. Start the
+disposable server with `LT_MODE=worldwalk` and `LT_ONLY=story` or `foot`
+as in CI. These settings disable automatic login refills and the helper's
+temple jump while preserving the initial kit.
 
 For quest credit, use the same setup with `only=story`. Start a fresh
 character at level 8. Visit each act's quest giver, patrol the hunt zones,
@@ -12127,6 +12140,22 @@ reach the waypoint and approach the boss. Check the server's quest step,
 act bits and final completion flag. The patrol visits nearby spawn positions
 on the entrance floor. No credit after ten minutes of hunting or fighting
 stops the test. A stopped patrol alone cannot diagnose a broken quest.
+
+Before each story objective the walker checks the installed zone's minimum
+level. A lower level stops the run and reports both values. Before a hunt,
+waypoint or boss, fewer than 50 health or mana potions triggers a walk to
+the local apothecary. The second prologue hunt and the first hunt of each
+later act aim for 100 of each, plus a second mana stack when affordable.
+Each type is ordered separately. A short delivery gets one inventory and
+balance recheck and one retry for the missing amount. Unknown inventory
+or fewer than 50 of either type after shopping blocks departure. The JSON
+records the orders, refusals, balances and observed counts.
+
+Read infrastructure status separately from first-round verdict and confirmed
+coverage. Regional PASS can include deaths. Deaths cover all sessions.
+Step refusal signals count movement-window messages, which can overlap
+another action. Observed blockage positions include recorded path refusals,
+blocked patrol destinations and sampled stuck positions.
 
 Regular regional runs report later failures and changed targets separately
 from the first round in the Markdown and JSON reports.

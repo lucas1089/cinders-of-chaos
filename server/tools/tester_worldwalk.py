@@ -328,28 +328,31 @@ def story_plan(world):
             if not z or not pos(z.get('start')):
                 return []
             at = pos(z['start'])
+            minimum = (z.get('level') or [0])[0]
             if zid == act['zones'][-1]:
                 boss = z.get('boss')
                 if not boss or not pos(boss.get('at')):
                     return []
-                steps.append(target(rid + ':reach', 'zone', rid, at, z['name']))
-                steps.append(target(rid + ':boss', 'boss', rid, pos(boss['at']), boss['name']))
+                steps.append(target(rid + ':reach', 'zone', rid, at, z['name'], min_level=minimum))
+                steps.append(target(rid + ':boss', 'boss', rid, pos(boss['at']), boss['name'], min_level=minimum))
             else:
                 x1, y1, x2, y2 = z['box']
                 patrol = sorted(p for p in spawns if p[2] == at[2] and x1 <= p[0] <= x2 and y1 <= p[1] <= y2)
-                steps.append(target(rid + ':kill:' + zid, 'zone', rid, at, z['name'], patrol=patrol))
-        # Brenmoor's camp is between the first two hunts. Walk back through it
-        # for supplies without adding a quest step or using a test refill.
-        if index == 0 and len(steps) > 2 and 'patrol' in steps[2]:
-            for npc in cities[0].get('npcs', []):
-                if npc.get('kind') == 'apothecary' and npc.get('npc') and pos(npc.get('at')):
-                    steps[2]['shop'] = target('camp:potions', 'npc', rid, pos(npc['at']), npc['npc'])
-                    break
-            if 'shop' in steps[2]:
-                for npc in cities[0].get('npcs', []):
-                    if npc.get('kind') == 'loot_buyer' and npc.get('npc') and pos(npc.get('at')):
-                        steps[2]['shop']['buyer'] = target('camp:loot', 'npc', rid, pos(npc['at']), npc['npc'])
-                        break
+                steps.append(target(rid + ':kill:' + zid, 'zone', rid, at, z['name'], patrol=patrol, min_level=minimum))
+        steps[0]['min_level'] = steps[1]['min_level']
+        vendors = {}
+        city = next(c for c in cities if giver in c.get('npcs', []))
+        for npc in city.get('npcs', []):
+            kind = npc.get('kind')
+            if kind in ('apothecary', 'loot_buyer') and npc.get('npc') and pos(npc.get('at')):
+                vendors[kind] = target('camp:' + kind, 'npc', rid, pos(npc['at']), npc['npc'])
+        if 'apothecary' in vendors:
+            shop = vendors['apothecary']
+            if 'loot_buyer' in vendors:
+                shop['buyer'] = vendors['loot_buyer']
+            for mark in steps:
+                mark['supplier'] = shop
+            steps[2 if index == 0 and len(steps) > 2 else 1]['shop'] = shop
         for step, mark in enumerate(steps, 1):
             mark.update(act_index=index, step=step, final=index == len(camp['acts']) - 1)
             marks.append(mark)
@@ -377,6 +380,8 @@ async def story_credit(io, ex, state, t):
     blocked = None
     consecutive_blocks = 0
     while io.alive() and (blocked or io.now() < until):
+        if getattr(bot_of(io), 'retreat_reason', None):
+            raise Retreat(bot_of(io).retreat_reason)
         info = await io.helper('campaign state', 'campaign', ANSWER)
         if not isinstance(info, dict) or not info.get('active') or not info.get('quests') or info.get('err'):
             return 'quest state unavailable'
@@ -426,7 +431,12 @@ async def story_credit(io, ex, state, t):
     return 'quest credit not observed'
 
 
-async def camp_supplies(io, ex, state, shop, record):
+# One regular stack per type, plus a mana stack if the bag and balance allow it.
+MIN_RESERVE = 50
+STACK = 100
+
+
+async def camp_supplies(io, ex, state, shop, record, scheduled=True):
     """Normal NPC transaction. Only the observed inventory changes confirm a purchase."""
     async def stock(stage):
         answer = await io.helper('count 7618 7620', 'count', ANSWER)
@@ -439,8 +449,10 @@ async def camp_supplies(io, ex, state, shop, record):
 
     before = await stock('before')
     record['before'] = before
-    if not before or min(before) >= 100:
+    if before and min(before) >= (STACK if scheduled else MIN_RESERVE):
         return 'foot'
+    if not before or not shop:
+        return 'insufficient supplies: inventory unavailable' if not before else 'insufficient supplies: no local apothecary'
     # Only the regular Loot Buyer can make room here. No bag top-up or item drops.
     buyer = shop.get('buyer')
     if buyer and record['before_bag']['slots'] == 0 and io.alive():
@@ -457,34 +469,93 @@ async def camp_supplies(io, ex, state, shop, record):
         return 'apothecary ' + how
     # The walk back can consume potions too.
     held = await stock('shop')
-    if held and io.alive():
-        record['at_shop'] = held
-        hp, mp = (max(0, 100 - n) for n in held)
-        record['requested'] = hp, mp
-        result = await io.shop_here(shop['n'], order=(hp, mp))
-        record['window'] = bool(result and result.get('window'))
-        filled = await stock('refill')
-        record['refill'] = record['after'] = filled
-        # A partial delivery can look like a successful reserve. Observe the
-        # ordinary refill first, then check the actual space and balance again.
-        bag = record.get('refill_bag', {})
-        if (mp and record['window'] and filled and filled[0] >= 100 and filled[1] == 100
-                and bag['slots'] > 0 and bag['free'] >= 100 * 270
-                and bag['bank'] + bag['money'] >= 100 * 50 and io.alive()):
-            record['requested'] = hp, mp + 100
-            reserve = await io.shop_here(shop['n'], order=(0, 100))
-            record['reserve_window'] = bool(reserve and reserve.get('window'))
-            record['after'] = await stock('after')
-        await io.helper('info', 'info', ANSWER)  # refresh the potion ids after running out
+    record['at_shop'] = held
+    orders = record['orders'] = []
+    requested = [0, 0]
+    bag = record.get('shop_bag', {})
+    for index, goal in ((0, STACK), (1, STACK), (1, STACK * 2)):
+        if not held or not io.alive():
+            break
+        if goal > STACK:
+            if (min(held) < STACK or bag['slots'] < 1 or bag['free'] < STACK * 270
+                    or bag['bank'] + bag['money'] < STACK * 50):
+                break
+        for attempt in range(2):
+            amount = goal - held[index]
+            if amount <= 0 or not io.alive():
+                break
+            order = (0, amount) if index else (amount, 0)
+            requested[index] += amount
+            n0 = heard_n(io)
+            result = await io.shop_here(shop['n'], order=order)
+            opened = bool(result and result.get('window'))
+            previous = held
+            held = await stock('refill')
+            bag = record.get('refill_bag', {}) if held else {}
+            event = dict(order=order, window=opened, before=previous, after=held, bag=bag)
+            orders.append(event)
+            if held and held[index] >= goal:
+                break
+            event['refusal'] = 'short delivery' if opened else 'no trade window'
+            n = heard_n(io) - n0
+            if n > 0:
+                for text in reversed(bot_of(io).recent[-n:]):
+                    kind, detail = TC.classify(text)
+                    if kind == 'failure':
+                        event['refusal'] = detail
+                        break
+            if attempt or not io.alive():
+                break
+            # Let delayed inventory updates arrive before sending another packet.
+            await io.sleep(1)
+            held = await stock('retry')
+            bag = record.get('retry_bag', {})
+            event.update(rechecked=held, rechecked_bag=bag)
+            if not held or (goal > STACK and bag['money'] + bag['bank'] < (goal - held[index]) * 50):
+                break
+        if not held or held[index] < MIN_RESERVE:
+            break
+    record.update(requested=tuple(requested), after=held)
+    if io.alive():
+        await io.helper('info', 'info', ANSWER)
+    if not held or min(held) < MIN_RESERVE:
+        return 'insufficient supplies: need %d of each, observed %s' % (MIN_RESERVE, held)
     return 'foot'
 
 
+class Retreat(Exception):
+    """Return control from a path or patrol to the continuous walk."""
+
+
+async def foot_target(io, ex, state, t, near, supplies, story):
+    if story:
+        level = getattr(bot_of(io), 'level', 0) or 0
+        if level < t.get('min_level', 0):
+            return 'blocked by level: %d, need %d' % (level, t['min_level'])
+        if t['kind'] != 'npc':
+            how = await camp_supplies(io, ex, state, t.get('supplier'), supplies, scheduled='shop' in t)
+            if how != 'foot':
+                return how
+    if not io.alive() or state['teleports']:
+        return 'interrupted'
+    how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
+    if how == 'foot' and story:
+        if t['kind'] == 'npc':
+            await io.npc_hi(t['n'], TE.NPC_WAIT)
+        return await story_credit(io, ex, state, t)
+    return how
+
+
 async def walk_foot(io, ex, state, region):
-    """No region jumps, unlocks, boss exits or recovery commands. Stop at the first interruption."""
+    """Retry the interrupted objective once after a natural respawn, never jump to a target."""
     if hasattr(io, 'chase'):
         await io.chase(False)
+    bot = bot_of(io)
     expected = tuple(region['start'])
     for t in region['targets']:
+        if t['key'] in state['done']:
+            continue
+        resumed = state.get('respawn') == t['key']
         began = io.now()
         retries = state.get('foot_retries', 0)
         start = await where(io)
@@ -493,31 +564,45 @@ async def walk_foot(io, ex, state, region):
         supplies = {}
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
-        if start is not None and (start == expected or (not state['rows'] and start[2] == expected[2] and cheb(start, expected) <= 3)):
-            how = await camp_supplies(io, ex, state, t['shop'], supplies) if t.get('shop') else 'foot'
-            if how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
-                how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
-        if how == 'foot' and region['id'] == 'story':
-            if t['kind'] == 'npc':
-                await io.npc_hi(t['n'], TE.NPC_WAIT)
-            how = await story_credit(io, ex, state, t)
+        if start is not None and (resumed or start == expected or (
+                not state['rows'] and start[2] == expected[2] and cheb(start, expected) <= 3)):
+            try:
+                how = await foot_target(io, ex, state, t, near, supplies, region['id'] == 'story')
+            except Retreat as retreat:
+                # Unwind the old path before sending any steps in the opposite direction.
+                bot.retreating = True
+                bot.retreat_reason = None
+                anchor = state.get('anchor', region['start'])
+                try:
+                    back = await continuous_leg(io, ex, state, dict(t, kind='spot', x=anchor[0], y=anchor[1], z=anchor[2]), 1)
+                finally:
+                    bot.retreating = False
+                state.setdefault('retreats', []).append(dict(key=t['key'], reason=str(retreat), anchor=anchor, result=back))
+                how = 'retreated on foot (%s): %s' % (retreat, back)
         end = await where(io) if io.alive() else None
         if run_ended(io):
             return  # the remaining targets are incomplete, not a path failure
-        if getattr(bot_of(io), 'died', False):
-            how = 'died in combat'
+        if getattr(bot, 'died', False):
+            if not resumed:
+                state['respawn'] = t['key']
+                state.setdefault('death_targets', []).append(dict(key=t['key'], start=start, supplies=supplies))
+                return
+            how = 'died in combat twice'
         elif not io.alive() or fled_since(io, began) or state['teleports']:
             how = 'interrupted'
         elif how == 'foot' and (not end or ('patrol' not in t and (end[2] != goal[2] or cheb(end, goal) > max(1, near)))):
             how = 'arrival not confirmed'
         ok = how == 'foot'
         row(state, t, 'ok' if ok else 'fail', '' if ok else (how if end is None else '%s at %s' % (how, end)), ex.name, io.now() - began,
-            tries=1 + state.get('foot_retries', 0) - retries, extra={'start': start, 'end': end, 'supplies': supplies,
+            tries=1 + int(resumed) + state.get('foot_retries', 0) - retries, extra={'resumed': resumed, 'start': start, 'end': end, 'supplies': supplies,
                           'blocked_spawns': state.get('blocked_spawns', {}).get(t['key'], []),
                           'skirmish_seconds': getattr(io, 'skirmish_seconds', 0) - waited,
                           'credit': state.get('credit', {}).get(t['key'])})
         if not ok:
             break
+        state.pop('respawn', None)
+        if t['kind'] == 'npc':
+            state['anchor'] = end
         expected = end
 
 
@@ -1590,6 +1675,8 @@ def verdict(state, server_errors=0):
     why = []
     if t['fail']:
         why.append('%d target(s) failed' % t['fail'])
+    if state.get('started_foot') and state.get('deaths'):
+        why.append('continuous route interrupted by death')
     if server_errors:
         why.append('%d Lua error group(s) in the server console' % server_errors)
     if why:
@@ -1597,6 +1684,20 @@ def verdict(state, server_errors=0):
     if t['not reached']:
         return 'INCOMPLETE', ['%d of %d target(s) not reached before the run ended' % (t['not reached'], t['planned'])]
     return 'PASS', ['every one of %d target(s) ok or a named skip, the console clean' % t['planned']]
+
+
+def movement_summary(state):
+    explore = state.get('explore') or {}
+    spots = set(explore.get('refused') or {})
+    for attempts in (state.get('blocked_spawns') or {}).values():
+        spots.update('%d:%d:%d' % tuple(item['at']) for item in attempts)
+    for finding, details in (explore.get('findings') or {}).items():
+        if 'stuck' in finding:
+            for sample in [details.get('first')] + (details.get('examples') or []):
+                if sample and sample.get('pos'):
+                    spots.add('%d:%d:%d' % tuple(sample['pos']))
+    return dict(blocked_spots=sorted(spots), step_refused=state.get('step_refused', 0),
+                retreats=state.get('retreats', []), death_targets=state.get('death_targets', []))
 
 
 def report_lines(state, server_errors=0):
@@ -1607,6 +1708,9 @@ def report_lines(state, server_errors=0):
     out = ['', '== Whole-world walk of the campaign map (O985) ==', 'verdict: %s (%s)' % (v, '; '.join(why)),
            'targets: %d planned, %d ok, %d fail, %d skip (%d of them not reached); %d TEST ONLY teleports, %d deaths' % (
                t['planned'], t['ok'], t['fail'], t['skip'], t['not reached'], int(state.get('teleports') or 0), int(state.get('deaths') or 0))]
+    movement = movement_summary(state)
+    out.append('movement: %d step refused signal(s), %d observed blockage location(s), %d walking retreat(s)' %
+               (movement['step_refused'], len(movement['blocked_spots']), len(movement['retreats'])))
     by = {}
     for r in state.get('rows') or []:
         b = by.setdefault(r['kind'], {'ok': 0, 'fail': 0, 'skip': 0})

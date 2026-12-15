@@ -42,7 +42,7 @@ on:
           - base
           - campaign
       only:
-        description: "Optional comma list: guided rows or areas, check names, or world regions (city:ID, act:ID, act, city; empty: all)"
+        description: "Optional comma list: guided rows or areas, check names, or world regions (city:ID, act:ID, city, story:Ranger, foot:Mystic; empty: all)"
         required: false
         default: ""
       boss:
@@ -136,6 +136,14 @@ jobs:
           if [ -n "$LT_ONLY" ] && ! [[ "$LT_ONLY" =~ ^[A-Za-z0-9_:\ ,-]+$ ]]; then
             echo "::error::only must be names of rows, areas, checks or world regions separated by commas"
             exit 1
+          fi
+          if [[ "$LT_MODE" = worldwalk && "$LT_ONLY" =~ ^(story|foot):([A-Za-z][A-Za-z\ ]*)$ ]]; then
+            if [ "$LT_BOTS" != 1 ]; then
+              echo "::error::a continuous campaign requires one walker"
+              exit 1
+            fi
+            echo "LT_ONLY=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
+            echo "UL_TESTER_CLASSES=${BASH_REMATCH[2]}" >> "$GITHUB_ENV"
           fi
           if [ -n "$LT_BOSS" ] && ! [[ "$LT_BOSS" =~ ^[A-Za-z0-9\ \',-]{1,40}$ ]]; then
             echo "::error::boss must be a boss name of letters, spaces and , ' - (at most 40)"

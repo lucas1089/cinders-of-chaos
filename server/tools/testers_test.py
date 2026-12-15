@@ -603,6 +603,8 @@ ks.mana, ks.mana_max = 10, 100
 ks.keep_alive(699.0)
 ok('!tester town' not in saids, 'O1009: at 10 % mana and full health with nothing hitting it: no flee')
 ks.on_text('You lose 312 mana due to an attack by a Dragon.')   # O1009: a hit taken, the shield holds it
+ok(ks.hit_at is not None, 'the hit was recorded')
+ks.hit_at = 700.0  # same simulated clock as keep_alive, even on a freshly booted runner
 ks.keep_alive(700.0)
 ok('!tester town' not in saids, 'O1010: hit at 10 % mana and full health, the mana sinking slowly: no flee (live ltww6: 353 such flees)')
 ks.mana_hist = [(696.0, 60.0), (700.5, 10.0)]   # O1010: 60 % to 10 % in 4.5 s, the O983 burst
@@ -2870,6 +2872,10 @@ eq(TC.campaign_mana(80, {'mana': 30}, True), 20, 'account for the pending heal b
 eq(TC.campaign_mana(20, {'mana': 30}, False), 0, 'save the last mana while regenerating')
 
 
+eq(TC.campaign_potion_at('shield', True, 100, False), 60, 'conserve mana potions on steady damage')
+for health, fast in [(70, False), (100, True)]:
+    eq(TC.campaign_potion_at('shield', True, health, fast), 75, 'preserve the emergency threshold')
+eq(T.plan_classes('Ranger', {'Ranger': {'id': 2}}), [('Ranger', 1)], 'single class for a continuous walk')
 _walker_args = A()
 _walker_args.foot_campaign = True
 _medic = T.TesterBot(1, dict(bot), _walker_args, 1, T.Results(1), {'rotation': [_cheap663], 'heal': dict(heal, mana=30)})
@@ -2893,6 +2899,13 @@ eq(_sent, ['exori small'], 'do not issue an unaffordable heal')
 
 _medic.shield = shield
 _medic.health, _medic.mana = 100, 79
+_medic.hit_at = 524
+_medic.mana, _medic.mana_max = 10, 100
+_medic.mana_hist = [(520, 70), (524, 10)]
+_medic.keep_alive(524)
+eq(_medic.retreat_reason, 'mana', 'a burst requests a walking retreat')
+ok('!tester town' not in _sent, 'never jump home on a continuous walk')
+_medic.hit_at, _medic.mana = None, 79
 _medic.keep_alive(525)
 eq(_sent, ['exori small'], 'a shield must not spend the last healing reserve')
 _medic.mana = 80

@@ -5417,10 +5417,15 @@ function login.onLogin(player)
 		player:setStorageValue(STORE + 3, p.y)
 		player:setStorageValue(STORE + 4, p.z)
 	end
+	-- A continuous walk keeps the ordinary first kit only. A natural respawn
+	-- must not refill the bag or move the character to another temple.
+	local route = os.getenv and os.getenv("LT_MODE") == "worldwalk" and os.getenv("LT_ONLY")
 	pcall(supplies, player)
-	pcall(topUp, player)
 	local id = player:getId()
-	addEvent(function() pcall(loginGuard, id) end, 300)
+	if route ~= "foot" and route ~= "story" then
+		pcall(topUp, player)
+		addEvent(function() pcall(loginGuard, id) end, 300)
+	end
 	addEvent(function()
 		local p = Player(id)
 		if p and eligible(p) then

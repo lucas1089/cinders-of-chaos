@@ -1803,7 +1803,12 @@ class ExploreIO(JourneyIO):
         refused = bot.walk_refused
         done = 0
         for i, (dx, dy) in enumerate(steps):
-            await self.finish_skirmish()
+            if getattr(bot, 'retreat_reason', None):
+                raise TWW.Retreat(bot.retreat_reason)
+            if not getattr(bot, 'retreating', False):
+                await self.finish_skirmish()
+                if getattr(bot, 'retreat_reason', None):
+                    raise TWW.Retreat(bot.retreat_reason)
             if not self.alive():
                 break
             bot.walk_until = time.monotonic() + 1.5
@@ -2586,6 +2591,7 @@ class TesterBot(LT.Bot):
         self.logins_n = getattr(self, 'logins_n', 0) + 1   # O816: a relog inside a Gambler window (tester_wager.StockWatch)
         self.live_set(cls=self.cls, level=self.level)
         self.results.log(self, 'login', 'in game')
+        self.retreat_reason = None
         self.alive, self.died, self.health, self.health_at = True, False, 100, None
         self.mana, self.mana_max = None, None
         self.ready.pop('shield', None)   # O983: a new login has no mana shield up: it is cast again at once
@@ -2604,7 +2610,7 @@ class TesterBot(LT.Bot):
         self.say('!tester info')
         if self.checks_stay() or self.video():   # O660: the checks run from the temple, not from a hunt spot of a bot with no gear; O689: the video run never hunts
             self.stay = True
-            if not self.walking():   # O803: a walking bot goes by the Town Portal when its checks start (io.go('town'))
+            if not self.walking() and not getattr(self.args, 'foot_campaign', False):   # O803: a walking bot goes by the Town Portal when its checks start (io.go('town'))
                 self.say('!tester town')
         if self.after_death:  # a dead tester wakes in the temple and rests there before it goes back to its hunt
             self.after_death = False
@@ -3428,15 +3434,16 @@ class TesterBot(LT.Bot):
         role, fight = self.mana_role(), self.in_fight(now)   # O1009: the mana rules of the class role, in a fight or out of one
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
         quiet = TC.drag_hold(getattr(self, 'drag_quiet', False), self.health)   # O990: a drag of a check is not cut by a potion or the shield
+        mana_fast = TC.mana_falling_fast(getattr(self, 'mana_hist', None), now)
+        threshold = TC.campaign_potion_at(role, fight, self.health, mana_fast) if continuous else TC.mana_potion_at(role, fight)
         if pot and self.cid and not quiet and self.ready.get('potion', 0) <= now and TC.mana_potion_due(
-                self.health, self.mana, self.mana_max, TC.mana_potion_at(role, fight)):
+                self.health, self.mana, self.mana_max, threshold):
             self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0) + struct.pack('<I', self.cid))   # O663: a person drinks a mana potion
             self.ready['potion'] = now + 1.1
             self.last_potion = 'mana'   # O802: its speech is not the health potion's
             self.mark_act('mana potion')
             self.tally_count('potion:mana')
             self.results.log(self, 'do', 'mana potion at %d %% mana' % (100 * self.mana // max(1, self.mana_max)))
-        mana_fast = TC.mana_falling_fast(getattr(self, 'mana_hist', None), now)   # O1010: the shield emptied faster than it lasts
         if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule, and a
             # shield bot leaves on its mana as in free play (O983: three check deaths of live run 8 with the shield drained)
             # O1009: on mana only in a fight (the live world walk fled every 30 s from the temple at full health on its mana)
@@ -3447,7 +3454,9 @@ class TesterBot(LT.Bot):
             why = TC.flee_due(self.health, self.health_hist, now) or TC.mana_flee_due(
                 role, self.health, self.mana, self.mana_max, fight, TC.health_falling(self.health_hist, now), mana_fast)
         # The continuous campaign test must never retreat via a test command.
-        if why and not getattr(self.args, 'foot_campaign', False) and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
+        if why and continuous and not getattr(self, 'retreating', False):
+            self.retreat_reason = why
+        if why and not continuous and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
             # O983: a check holds the bot, so its back_at of an earlier flee is never cleared (the check walks it back): it no longer
             # blocks the next flee; ready['flee'] still spaces them 30 s apart
             # O800: at FLEE_AT whatever is ready, or under FLEE_SOFT when the health falls faster than it lasts (was: under 20 %
@@ -10312,9 +10321,9 @@ def worldwalk_end(bots, results):
     st = results.d.get('worldwalk')
     if st is None:
         return
-    if st.get('started_foot'):
-        # Only one walker. A death can close the connection before a leg returns.
-        st['deaths'] = results.d.get('deaths', 0)
+    # Count real session deaths (regional path interruptions include disconnects).
+    st['deaths'] = results.d.get('deaths', 0)
+    st['step_refused'] = sum(getattr(b, 'walk_refused', 0) for b in bots)
     TWW.not_reached(st, list(WORLDWALK['regions'].values()))
     v, why = TWW.verdict(st)
     st['verdict'], st['why'] = v, why
@@ -10334,9 +10343,22 @@ async def worldwalk_do(self, clock):
     ex = self.explorer_of()
     if getattr(self.args, 'foot_campaign', False):
         region = WORLDWALK['regions'].get(self.args.only)
-        if region and not st.get('started_foot'):
+        if region:
             st['started_foot'] = True
-            await TWW.walk_foot(io, ex, st, region)
+            try:
+                await TWW.walk_foot(io, ex, st, region)
+            except (ConnectionError, OSError, asyncio.IncompleteReadError):
+                if not self.died:
+                    raise
+                # The socket may close before the pending walk sees the death.
+                pending = next((t for t in region['targets'] if t['key'] not in st['done']), None)
+                if pending and st.get('respawn') != pending['key']:
+                    st['respawn'] = pending['key']
+                    st.setdefault('death_targets', []).append(dict(key=pending['key']))
+                elif pending:
+                    TWW.row(st, pending, 'fail', 'died in combat twice', self.name, tries=2)
+            if self.died and st.get('respawn') and st['respawn'] not in st['done']:
+                return None
         clock['stop'] = True
         return TWW.foot_outcome(st)
     if not getattr(self, 'worldwalk_opened', False):

@@ -640,6 +640,13 @@ def hit_summary(hits, now, window=HIT_WINDOW):
                                                      ', '.join('%s %d' % kv for kv in top))
 
 
+def campaign_potion_at(role, fight, health, falling):
+    """Keep the emergency threshold for bursts, use fewer potions during steady chip damage."""
+    if role == 'shield' and fight and health >= 80 and not falling:
+        return 60
+    return mana_potion_at(role, fight)
+
+
 def mana_potion_at(role, fight):
     """O1009: the percent mana under which the role drinks a mana potion, in a fight or out of one"""
     rule = MANA_RULES.get(role) or MANA_RULES['caster']

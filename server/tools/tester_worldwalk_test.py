@@ -1574,64 +1574,77 @@ class Shopper(Bot):
         return {'window': True, 'bought': sum(order)}
 
 
-for after in [(100, 100), (90, 0)]:
-    shopper = Shopper(Map(), 'Buyer')
-    shopper.inventory = [(92, 5), (90, 0), after]
-    report = {}
-    eq(asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], report)), 'foot', 'walk to shop')
-    eq(shopper.order, ('Veyra', (10, 100)), 'order reflects supplies consumed on the way to camp')
-    eq(report['after'], after, 'report actual stock even when purchase failed')
-    ok('info' in shopper.cmds and not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds),
-       'refresh available potions without test grants')
+from unittest.mock import AsyncMock
+
 sample['campaign']['cities'][0]['npcs'].append({'kind': 'loot_buyer', 'at': [1003, 1003, 7], 'npc': 'Loot Buyer'})
 camp = W.story_plan(sample)[0]['targets'][2]['shop']
 
 
-class Seller(Shopper):
-    async def shop_here(self, name, order):
-        self.visits.append((name, order))
-        if name == 'Loot Buyer':
-            self.bag['slots'] = self.released
-        return await super().shop_here(name, order)
-
-
-for start_slots, released in [(0, 1), (0, 0), (1, 0)]:
-    shopper = Seller(Map(), 'Seller')
-    shopper.visits, shopper.released = [], released
-    shopper.bag = dict(slots=start_slots, free=50000, bank=20000)
-    shopper.inventory = [(98, 68)] + ([(97, 57)] * 2 if not start_slots else []) + [(97, 57), (100, 100)]
-    if released or start_slots:
-        shopper.inventory.append((100, 200))
+def purchase(inventory, shop=camp, scheduled=True, **bag):
+    shopper = Shopper(Map(), 'Buyer')
+    shopper.inventory = inventory
+    shopper.bag = dict(dict(slots=1, free=50000, bank=20000), **bag)
+    shopper.shop_here = AsyncMock(return_value={'window': True})
     report = {}
-    eq(asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), camp, report)), 'foot', 'camp stops on foot')
-    visits = [] if start_slots else [('Loot Buyer', (0, 0))]
-    visits.append(('Veyra', (3, 43)))
-    if released or start_slots:
-        visits.append(('Veyra', (0, 100)))
-    eq(shopper.visits, visits, 'visit buyer only when full and verify ordinary refill before reserve')
-    eq(report['after'], (100, 200 if released or start_slots else 100), 'observe final count')
-    if not start_slots:
-        eq((report['buyer_bag']['slots'], report['sale_bag']['slots']), (0, released), 'observe actual slot change')
-    ok(not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds), 'no tester grants on sale')
+    how = asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), shop, report, scheduled))
+    visits = [(c.args[0], c.kwargs['order']) for c in shopper.shop_here.await_args_list]
+    ok(not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds), 'no tester grants')
+    eq(shopper.inventory, [], 'every expected count was checked')
+    return how, visits, report
 
 
-# The regular refill has already been paid for at the time of this check.
-for slots, free, bank, refill, reserve in [(1, 27000, 5000, (100, 100), True), (0, 27000, 5000, (100, 100), False),
-                                        (1, 26999, 5000, (100, 100), False), (1, 27000, 4999, (100, 100), False),
-                                        (1, 27000, 5000, (100, 99), False), (1, 27000, 5000, (99, 100), False)]:
-    shopper = Seller(Map(), 'Buyer')
-    shopper.visits = []
-    shopper.bag = dict(slots=slots, free=free, bank=bank)
-    shopper.inventory = [(97, 84), (97, 77), refill] + ([refill] if reserve else [])
-    report = {}
-    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], report))
-    eq(shopper.visits, [('Veyra', (3, 23))] + ([('Veyra', (0, 100))] if reserve else []), 'reserve requires full refill and room')
-    eq(report['after'], refill, 'never assume a second stack arrived')
-    eq(report['requested'], (3, 123 if reserve else 23), 'total ordered across windows')
-shopper = Shopper(Map(), 'Buyer')
-shopper.inventory = [(100, 100)]
-asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], {}))
-eq(shopper.cmds, ['count 7618 7620'], 'no shopping trip when fully stocked')
+# Live 49588847965: health arrived but the 53 mana potions did not.
+how, visits, report = purchase([(98, 80), (94, 47), (100, 47), (100, 47), (100, 57), (100, 100), (100, 200)])
+eq(visits, [('Veyra', (6, 0)), ('Veyra', (0, 53)), ('Veyra', (0, 43)), ('Veyra', (0, 100))], 'retry only the observed deficit')
+eq(report['orders'][1]['refusal'], 'short delivery', 'name a partial delivery')
+eq((how, report['after']), ('foot', (100, 200)), 'actual inventory after recovery')
+how, visits, report = purchase([(100, 9)] * 5, scheduled=False)
+ok(how.startswith('insufficient supplies') and len(visits) == 2, 'unscheduled return and bounded failure')
+eq(purchase([(100, 50)], scheduled=False)[1], [], 'reserve at threshold')
+eq(purchase([(100, 100)])[1], [], 'no unnecessary shopping')
+how, visits, report = purchase([(100, 9)] * 3 + [(100, 100)], bank=0)
+eq(visits, [('Veyra', (0, 91))], 'delayed delivery never bought twice')
+how, visits, report = purchase([(100, 9)] * 4 + [(100, 100)], slots=0)
+eq(visits, [('Loot Buyer', (0, 0)), ('Veyra', (0, 91))], 'sell first with a full bag')
+for free, bank in [(26999, 5000), (27000, 4999)]:
+    eq(len(purchase([(100, 9)] * 2 + [(100, 100)], free=free, bank=bank)[1]), 1, 'capacity and money gate reserve')
+sample['campaign']['zones'][0]['level'] = [12, 20]
+gated = W.story_plan(sample)[0]
+walker = Bot(Map(), 'Novice')
+walker.level = 8
+st = W.new_state([gated], {})
+asyncio.run(W.walk_foot(walker, walker, st, gated))
+ok(st['rows'][0]['reason'].startswith('blocked by level: 8, need 12'), 'zone gate before movement')
+eq(walker.pos, (1000, 1000, 7), 'stay at temple')
+for twice in (True, False):
+    walker = Bot(Map(), 'Walker')
+    st = W.new_state([short], {})
+    walker.died = True
+    walker.dead_at = 0
+    asyncio.run(W.walk_foot(walker, walker, st, short))
+    eq(st['rows'], [], 'death leaves current target pending')
+    walker = Bot(Map(), 'Walker', (999, 1000, 7))
+    walker.died = twice
+    walker.dead_at = 0 if twice else None
+    asyncio.run(W.walk_foot(walker, walker, st, short))
+    eq([r['result'] for r in st['rows']], ['fail'] if twice else ['ok'] * 3, 'one retry from respawn')
+    eq(st['rows'][0]['tries'], 2, 'report second attempt')
+    eq(st['teleports'], 0, 'no helper after death')
+
+
+class Retreating(Bot):
+    async def walk(self, steps):
+        if not getattr(self, 'retreating', False):
+            self.pos = (1004, 1000, 7)
+            raise W.Retreat('mana')
+        return await super().walk(steps)
+
+
+walker = Retreating(Map(), 'Walker')
+st = W.new_state([short], {})
+asyncio.run(W.walk_foot(walker, walker, st, short))
+eq(st['retreats'][0]['result'], 'foot', 'retreat walks to the anchor')
+ok(W.cheb(walker.pos, short['start']) <= 1 and not st['teleports'], 'near the temple without test commands')
 
 
 class QuestWalker(Bot):
