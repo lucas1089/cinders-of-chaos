@@ -68,7 +68,7 @@ O motivo da escolha está em docs/BETA.md seção 3.4.
 | S2 | **Esconder menus fora do beta.** Todo sistema desligado não mostra cartão. | Dev | `check_topbar_tree.py` e uma volta pelo menu com um personagem novo. | Lista de "ainda não" na nota de patch. |
 | S3 | **Discord e convite.** | Dono | O link da barra do cliente abre o convite. | Link só no site. |
 | S4 | **Fila de espera visível.** | Dev | Com o servidor cheio, o cliente mostra a posição. | Aviso no site. |
-| S5 | **Alerta de fluxo de ouro** para personagem novo. | Dev | Em teste local, o banco registra `gold_alert` a partir de 100 mil de ouro para personagens até o nível 30. Falta validar no servidor de teste. | Revisar os registros do servidor. A tabela `chaos_bank` guarda estrelas, não ouro. |
+| S5 | **Alerta de fluxo de ouro** para personagem novo. | Dev | [Servidor descartável](https://github.com/lucas1089/cinders-of-chaos/pull/699) validou `gold_alert` a partir de 100 mil de ouro até o nível 30, com destinatário conectado e desconectado. A falha de crédito offline gerou `credit_unconfirmed`. | Revisar os registros do servidor. A tabela `chaos_bank` guarda estrelas, não ouro. |
 | S6 | **Nota de patch do beta e lista de problemas conhecidos.** | Dev | A nota abre na primeira entrada. | |
 | S7 | **Atualizador assinado.** | Dono | `make_update_manifest.py verify` passa. | Baixar o cliente inteiro. |
 
