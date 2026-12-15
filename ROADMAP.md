@@ -5,6 +5,8 @@ Status: `todo`, `in progress`, `done`.
 
 ## Now (in progress)
 
+Art tooling (done). [MagicTools](client/tools/art_studio/magictools/README.md) checks walk cycles offline, exports UI sound sketches and provides the seven reference palettes for Pixelorama. Review the Slagback Hound diagonal loops before any art change.
+
 | # | Item | Status | Notes |
 |---|---|---|---|
 | 1 | Store additions: stamina refill (removed 2026-10-15 with the Stamina Extension offer, #164), temple teleport, bottomless loot pouch (retired, replaced by the store pouches, #41), auto seller, training weapons, world buffs, name change, vocation change, extras (double exp potion, blessings, frag/skull removal, sex change, respec) | done | `server/data/scripts/chaos/shop*.lua` |

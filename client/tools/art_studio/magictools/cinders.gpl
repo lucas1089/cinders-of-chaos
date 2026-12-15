@@ -1,0 +1,101 @@
+GIMP Palette
+Name: Cinders of Chaos
+Columns: 6
+# docs/SPRITE_STYLE.md
+ 60  19  14 cinderwrought #3c130e
+ 71  14  16 cinderwrought #470e10
+ 84  13  13 cinderwrought #540d0d
+ 92  21  15 cinderwrought #5c150f
+ 83  27  17 cinderwrought #531b11
+ 95  30  13 cinderwrought #5f1e0d
+128  52  18 cinderwrought #803412
+212  69  18 cinderwrought #d44512
+203  86  34 cinderwrought #cb5622
+227  92  24 cinderwrought #e35c18
+241 105   2 cinderwrought #f16902
+245 148  28 cinderwrought #f5941c
+253 181  29 cinderwrought #fdb51d
+254 223  49 cinderwrought #fedf31
+249 220  88 cinderwrought #f9dc58
+242 227 154 cinderwrought #f2e39a
+ 10  38   7 wyrmscale #0a2607
+ 16  61  26 wyrmscale #103d1a
+ 23  75  28 wyrmscale #174b1c
+ 44 120  52 wyrmscale #2c7834
+ 54 145  59 wyrmscale #36913b
+ 80 142  67 wyrmscale #508e43
+ 54  23  29 wyrmscale #36171d
+ 75  21  18 wyrmscale #4b1512
+ 70  28  15 wyrmscale #461c0f
+ 96  19   0 wyrmscale #601300
+104  32  14 wyrmscale #68200e
+147  40  34 wyrmscale #932822
+ 24  62  66 rimewraith #183e42
+ 35  74  79 rimewraith #234a4f
+ 49  80  89 rimewraith #315059
+ 51  90  94 rimewraith #335a5e
+ 81 144 145 rimewraith #519091
+ 94 156 149 rimewraith #5e9c95
+ 11  31  40 rimewraith #0b1f28
+ 19  30  43 rimewraith #131e2b
+ 25  39  52 rimewraith #192734
+ 35  42  58 rimewraith #232a3a
+ 52  69  75 rimewraith #34454b
+ 65  80  91 rimewraith #41505b
+ 80  63  96 rimewraith #503f60
+ 97  84 116 rimewraith #615474
+116  91 137 rimewraith #745b89
+165  90 204 rimewraith #a55acc
+195 132 237 rimewraith #c384ed
+ 25  48  64 azurevigil #193040
+ 24  60  88 azurevigil #183c58
+ 29  68  94 azurevigil #1d445e
+ 29  83 124 azurevigil #1d537c
+ 33  94 134 azurevigil #215e86
+ 89 176 214 azurevigil #59b0d6
+ 88  65  33 azurevigil #584121
+129  88  36 azurevigil #815824
+159 112  36 azurevigil #9f7024
+178 122  34 azurevigil #b27a22
+190 138  42 azurevigil #be8a2a
+214 162  61 azurevigil #d6a23d
+199 166  81 azurevigil #c7a651
+225 179  69 azurevigil #e1b345
+222 187 110 azurevigil #debb6e
+240 204 106 azurevigil #f0cc6a
+243 233 177 azurevigil #f3e9b1
+ 79  14  22 bloodmoon #4f0e16
+ 61  25  19 bloodmoon #3d1913
+ 63  27  31 bloodmoon #3f1b1f
+ 79  23  22 bloodmoon #4f1716
+104  24  36 bloodmoon #681824
+169  49  50 bloodmoon #a93132
+149  91  49 bloodmoon #955b31
+165 109  63 bloodmoon #a56d3f
+193 127  65 bloodmoon #c17f41
+210 151  91 bloodmoon #d2975b
+229 180  92 bloodmoon #e5b45c
+ 49  21   3 gildcrown #311503
+ 83  46   6 gildcrown #532e06
+ 94  47   8 gildcrown #5e2f08
+101  54  11 gildcrown #65360b
+104  68  12 gildcrown #68440c
+127  77  17 gildcrown #7f4d11
+232 177  47 gildcrown #e8b12f
+248 194  63 gildcrown #f8c23f
+245 200  89 gildcrown #f5c859
+250 210  66 gildcrown #fad242
+247 216  87 gildcrown #f7d857
+249 233 103 gildcrown #f9e967
+ 31  34  37 blightfang #1f2225
+ 38  42  45 blightfang #262a2d
+ 47  45  46 blightfang #2f2d2e
+ 51  56  57 blightfang #333839
+ 66  71  72 blightfang #424748
+ 83  89  88 blightfang #535958
+ 51  94  68 blightfang #335e44
+ 12 152  66 blightfang #0c9842
+ 76 127  92 blightfang #4c7f5c
+130 166 131 blightfang #82a683
+103 204 116 blightfang #67cc74
+157 210 163 blightfang #9dd2a3
