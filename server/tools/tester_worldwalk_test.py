@@ -1583,9 +1583,9 @@ for after in [(100, 100), (90, 0)]:
     eq(report['after'], after, 'report actual stock even when purchase failed')
     ok('info' in shopper.cmds and not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds),
        'refresh available potions without test grants')
-shopper = Shopper(Map(), 'Buyer')
-for slots, free, bank, expected in [(1, 50000, 10000, 123), (0, 50000, 10000, 23),
-                                    (1, 10000, 10000, 23), (1, 50000, 1500, 23)]:
+# 3 health and 123 mana cost 6285 gold and weigh 340.20 oz.
+for slots, free, bank, expected in [(1, 34020, 6285, 123), (0, 34020, 6285, 23),
+                                    (1, 34019, 6285, 23), (1, 34020, 6284, 23)]:
     shopper = Shopper(Map(), 'Buyer')
     shopper.bag = dict(slots=slots, free=free, bank=bank)
     shopper.inventory = [(97, 84), (97, 77), (100, 100)]
