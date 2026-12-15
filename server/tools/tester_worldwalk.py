@@ -467,14 +467,24 @@ async def camp_supplies(io, ex, state, shop, record):
         record['refill'] = record['after'] = filled
         # A partial delivery can look like a successful reserve. Observe the
         # ordinary refill first, then check the actual space and balance again.
-        bag = record.get('refill_bag', {})
-        if (mp and record['window'] and filled and filled[0] >= 100 and filled[1] == 100
-                and bag['slots'] > 0 and bag['free'] >= 100 * 270
-                and bag['bank'] + bag['money'] >= 100 * 50 and io.alive()):
-            record['requested'] = hp, mp + 100
-            reserve = await io.shop_here(shop['n'], order=(0, 100))
-            record['reserve_window'] = bool(reserve and reserve.get('window'))
-            record['after'] = await stock('after')
+        # The return from the Well exhausted two stacks. Buy at most one
+        # more for that leg, using a fresh inventory and balance each time.
+        previous = 'refill'
+        for index, stage in enumerate(('reserve', 'return'), 1):
+            held = record['after']
+            bag = record.get(previous + '_bag', {})
+            if not (record['window'] and held and held[0] >= 100 and held[1] == 100 * index
+                    and bag.get('slots', 0) > 0 and bag.get('free', 0) >= 100 * 270
+                    and bag.get('bank', 0) + bag.get('money', 0) >= 100 * 50 and io.alive()):
+                break
+            record['requested'] = hp, mp + 100 * index
+            order = await io.shop_here(shop['n'], order=(0, 100))
+            record[stage + '_window'] = bool(order and order.get('window'))
+            record[stage] = record['after'] = await stock(stage)
+            record['after_bag'] = record.get(stage + '_bag', {})
+            if not record[stage + '_window']:
+                break
+            previous = stage
         await io.helper('info', 'info', ANSWER)  # refresh the potion ids after running out
     return 'foot'
 

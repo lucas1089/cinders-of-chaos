@@ -1592,6 +1592,10 @@ class Seller(Shopper):
         self.visits.append((name, order))
         if name == 'Loot Buyer':
             self.bag['slots'] = self.released
+        elif order == (0, 100):
+            self.bag['slots'] -= 1
+            self.bag['free'] -= 27000
+            self.bag['bank'] -= 5000
         return await super().shop_here(name, order)
 
 
@@ -1613,6 +1617,23 @@ for start_slots, released in [(0, 1), (0, 0), (1, 0)]:
     if not start_slots:
         eq((report['buyer_bag']['slots'], report['sale_bag']['slots']), (0, released), 'observe actual slot change')
     ok(not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds), 'no tester grants on sale')
+
+
+# The route back to Ysolde needs its own stack. A partial order,
+# spent gold or the last occupied slot must prevent a further purchase.
+for slots, free, bank, delivered, more in [
+        (2, 54000, 10000, 200, True), (1, 54000, 10000, 200, False),
+        (2, 53999, 10000, 200, False), (2, 54000, 9999, 200, False),
+        (2, 54000, 10000, 199, False)]:
+    shopper = Seller(Map(), 'Return')
+    shopper.visits = []
+    shopper.bag = dict(slots=slots, free=free, bank=bank)
+    shopper.inventory = [(95, 74), (95, 71), (100, 100), (100, delivered)] + ([(100, 300)] if more else [])
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), camp, report))
+    eq(shopper.visits, [('Veyra', (5, 29))] + [('Veyra', (0, 100))] * (1 + more), 'recheck each stack')
+    eq(report['after'], (100, 300 if more else delivered), 'count confirmed supplies')
+    eq(report['requested'], (5, 229 if more else 129), 'separate orders on the return trip')
 
 
 # The regular refill has already been paid for at the time of this check.
