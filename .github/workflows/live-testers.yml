@@ -164,7 +164,9 @@ jobs:
 
       - name: Install the tools
         run: |
-          sudo apt-get update -qq
+          mkdir /tmp/s5-sources
+          cp /etc/apt/sources.list.d/ubuntu.sources /tmp/s5-sources/
+          sudo apt-get -o Dir::Etc::sourceparts=/tmp/s5-sources update -qq
           # the private database of the run; numpy and luajit: install step contentareas and the Lua readers of the bots
           sudo apt-get install -y -qq mariadb-server mariadb-client python3-numpy luajit lua5.3
           # the system service is not used; a profile for /usr/sbin/mariadbd would keep the private data folder out
