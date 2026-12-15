@@ -5235,12 +5235,15 @@ do
 	check(H.parseCount("1 2 3 4 5 6 7 8") ~= nil and select(2, H.parseCount("1 2 3 4 5 6 7 8 9")) == H.COUNT_USAGE, "count: at most 8 ids")
 	local tc = creature(268435490, "Tester Cnt", {store = {[ST] = 1}})
 	tc.bank, tc.money, tc.items = 5000, 340, {[7618] = 12}
+	function tc:getFreeCapacity() return 12345 end
+	tc.slots = {[CONST_SLOT_BACKPACK] = {getCapacity = function() return 20 end, getSize = function() return 17 end}}
 	function tc:getMoney() return self.money end
 	function tc:getItemCount(id) return self.items[id] or 0 end
 	talks["!tester"].onSay(tc, "!tester", "count 7618 2160 #31")
 	local m = last(tc)
 	check(m:find('"bank":5000', 1, true) and m:find('"money":340', 1, true) and m:find('"id":7618', 1, true) and m:find('"n":12', 1, true)
 		and m:find('"id":2160', 1, true) and m:find('"seq":31', 1, true), "count: bank, gold carried, each id with its count, the command number")
+	check(m:find('"slots":3', 1, true) and m:find('"free":12345', 1, true), "count: measure slots and weight separately")
 	eq(#tc.log.items, 0, "count: nothing added (no top-up)")
 	talks["!tester"].onSay(tc, "!tester", "count banana")
 	check(last(tc):find(H.COUNT_USAGE, 1, true) ~= nil, "count: the usage for a word")

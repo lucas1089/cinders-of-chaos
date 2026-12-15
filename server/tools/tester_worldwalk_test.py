@@ -1566,7 +1566,7 @@ class Shopper(Bot):
         if kind == 'count':
             self.cmds.append(command)
             hp, mp = self.inventory.pop(0)
-            return {'n': [{'id': 7620, 'n': mp}, {'id': 7618, 'n': hp}]}
+            return dict(getattr(self, 'bag', {}), n=[{'id': 7620, 'n': mp}, {'id': 7618, 'n': hp}])
         return await super().helper(command, kind, wait)
 
     async def shop_here(self, name, order):
@@ -1583,6 +1583,51 @@ for after in [(100, 100), (90, 0)]:
     eq(report['after'], after, 'report actual stock even when purchase failed')
     ok('info' in shopper.cmds and not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds),
        'refresh available potions without test grants')
+sample['campaign']['cities'][0]['npcs'].append({'kind': 'loot_buyer', 'at': [1003, 1003, 7], 'npc': 'Loot Buyer'})
+camp = W.story_plan(sample)[0]['targets'][2]['shop']
+
+
+class Seller(Shopper):
+    async def shop_here(self, name, order):
+        self.visits.append((name, order))
+        if name == 'Loot Buyer':
+            self.bag['slots'] = self.released
+        return await super().shop_here(name, order)
+
+
+for start_slots, released in [(0, 1), (0, 0), (1, 0)]:
+    shopper = Seller(Map(), 'Seller')
+    shopper.visits, shopper.released = [], released
+    shopper.bag = dict(slots=start_slots, free=50000, bank=20000)
+    shopper.inventory = [(98, 68)] + ([(97, 57)] * 2 if not start_slots else []) + [(97, 57), (100, 100)]
+    if released or start_slots:
+        shopper.inventory.append((100, 200))
+    report = {}
+    eq(asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), camp, report)), 'foot', 'camp stops on foot')
+    visits = [] if start_slots else [('Loot Buyer', (0, 0))]
+    visits.append(('Veyra', (3, 43)))
+    if released or start_slots:
+        visits.append(('Veyra', (0, 100)))
+    eq(shopper.visits, visits, 'visit buyer only when full and verify ordinary refill before reserve')
+    eq(report['after'], (100, 200 if released or start_slots else 100), 'observe final count')
+    if not start_slots:
+        eq((report['buyer_bag']['slots'], report['sale_bag']['slots']), (0, released), 'observe actual slot change')
+    ok(not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds), 'no tester grants on sale')
+
+
+# The regular refill has already been paid for at the time of this check.
+for slots, free, bank, refill, reserve in [(1, 27000, 5000, (100, 100), True), (0, 27000, 5000, (100, 100), False),
+                                        (1, 26999, 5000, (100, 100), False), (1, 27000, 4999, (100, 100), False),
+                                        (1, 27000, 5000, (100, 99), False), (1, 27000, 5000, (99, 100), False)]:
+    shopper = Seller(Map(), 'Buyer')
+    shopper.visits = []
+    shopper.bag = dict(slots=slots, free=free, bank=bank)
+    shopper.inventory = [(97, 84), (97, 77), refill] + ([refill] if reserve else [])
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], report))
+    eq(shopper.visits, [('Veyra', (3, 23))] + ([('Veyra', (0, 100))] if reserve else []), 'reserve requires full refill and room')
+    eq(report['after'], refill, 'never assume a second stack arrived')
+    eq(report['requested'], (3, 123 if reserve else 23), 'total ordered across windows')
 shopper = Shopper(Map(), 'Buyer')
 shopper.inventory = [(100, 100)]
 asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], {}))
