@@ -370,6 +370,7 @@ async def story_credit(io, ex, state, t):
     started = io.now()
     until = started + (600 if patrol or t['kind'] == 'boss' else 12)
     blocked = None
+    consecutive_blocks = 0
     while io.alive() and (blocked or io.now() < until):
         info = await io.helper('campaign state', 'campaign', ANSWER)
         if not isinstance(info, dict) or not info.get('active') or not info.get('quests') or info.get('err'):
@@ -387,11 +388,18 @@ async def story_credit(io, ex, state, t):
         if info.get('step', 0) > step:
             return 'foot' if t['kind'] != 'boss' else 'boss credit missing'
         if blocked:
-            return blocked
+            # A kill objective has many possible spawns. Only switch groups
+            # within the same active step, after rechecking the server.
+            if (not patrol or consecutive_blocks >= RETRIES or io.now() >= until
+                    or info.get('step') != step or state['teleports'] or fled_since(io, started)):
+                return blocked
+            blocked = None
         if patrol and info.get('step') == step:
             here = pos(info.get('pos'))
             if not here:
                 return 'position unavailable'
+            if here[2] != t['z']:
+                return 'patrol another floor'
             p = min(patrol, key=lambda q: (cheb(here, q), q))
             patrol.remove(p)
             how = await continuous_leg(io, ex, state, dict(t, kind='spot', x=p[0], y=p[1], z=p[2]), 3)
@@ -399,9 +407,14 @@ async def story_credit(io, ex, state, t):
             # Read the server once more before reporting a movement failure.
             if how in PACK_HOW and not state['teleports'] and not fled_since(io, started):
                 blocked = 'patrol ' + how
+                consecutive_blocks += 1
+                # Adjacent spawns in a pack share the same approach radius.
+                patrol = {q for q in patrol if cheb(p, q) > 3}
+                state.setdefault('blocked_spawns', {}).setdefault(t['key'], []).append({'at': p, 'reason': how})
                 continue
             if how != 'foot':
                 return 'patrol ' + how
+            consecutive_blocks = 0
             await io.sleep(6)
         else:
             await io.sleep(2)
@@ -471,6 +484,7 @@ async def walk_foot(io, ex, state, region):
         ok = how == 'foot'
         row(state, t, 'ok' if ok else 'fail', '' if ok else (how if end is None else '%s at %s' % (how, end)), ex.name, io.now() - began,
             tries=1 + state.get('foot_retries', 0) - retries, extra={'start': start, 'end': end, 'supplies': supplies,
+                          'blocked_spawns': state.get('blocked_spawns', {}).get(t['key'], []),
                           'skirmish_seconds': getattr(io, 'skirmish_seconds', 0) - waited,
                           'credit': state.get('credit', {}).get(t['key'])})
         if not ok:

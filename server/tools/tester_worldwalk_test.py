@@ -1619,6 +1619,25 @@ try:
         state = W.new_state([], {})
         eq(asyncio.run(W.story_credit(quest, quest, state, objective)), result, 'verify credit after blocked patrol')
         eq(state['credit'][objective['key']]['step'], after, 'record final confirmed step')
+
+    async def alternate_patrol(io, ex, state, t, near):
+        attempts.append(t['x'])
+        if len(attempts) == 2 and can_reach:
+            io.step = 3
+            return 'foot'
+        return 'no path'
+
+    W.continuous_leg = alternate_patrol
+    sites = dict(objective, patrol=[(x, 1000, 7) for x in (1004, 1005, 1010, 1020)])
+    for can_reach, result in ((True, 'foot'), (False, 'patrol no path')):
+        attempts = []
+        quest.step = 2
+        quest.pos = (1000, 1000, 7)
+        state = W.new_state([], {})
+        eq(asyncio.run(W.story_credit(quest, quest, state, sites)), result, 'another group needs real credit')
+        eq(attempts, [1004, 1010], 'skip the blocked group, stop after two consecutive groups')
+        eq(state['blocked_spawns'][sites['key']][0]['at'], (1004, 1000, 7), 'keep failed approach for diagnosis')
+        eq(state['teleports'], 0, 'no teleport for a blocked patrol')
 finally:
     W.continuous_leg = original_leg
 
