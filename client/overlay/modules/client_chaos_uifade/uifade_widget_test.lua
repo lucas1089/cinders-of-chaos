@@ -435,7 +435,15 @@ do
   local t = newWindow()
   t:show(); advance(200)
   t:hide(); advance(20)
+  -- The engine can detach widget methods before the fade module unloads.
+  local detached = newWindow()
+  detached:show()
+  local calls = detached.opacityCalls
+  eq(detached.chaosFade ~= nil, true, 'detached window has a pending fade')
+  setmetatable(detached, nil)
   terminate()
+  advance(200)
+  eq(detached.opacityCalls, calls, 'no work on a detached window after shutdown')
   eq(t.visible, false, 'terminate finishes a close')
   eq(t.opacity, 1, 'opacity 1')
   eq(rawget(UIWindow, 'hide'), nil, 'hide hook removed')
