@@ -1826,6 +1826,9 @@ class ExploreIO(JourneyIO):
                     self.step_note(reason, dest)
                     return done, None
             refused = bot.walk_refused
+            # The engine can also answer a blocked move with "not enough
+            # room". That line alone can just as easily concern inventory.
+            room = getattr(bot, 'room_fails', 0)
             bot.walk_until = time.monotonic() + 1.5
             bot.conn.send(bytes([STEP_BYTES[(dx, dy)]]))
             bot.moved()
@@ -1836,7 +1839,8 @@ class ExploreIO(JourneyIO):
             await asyncio.sleep(pause)
             if story:
                 bot.walk_until = 0.0
-            if bot.walk_refused != refused:
+            room_message = story and getattr(bot, 'room_fails', 0) > room
+            if bot.walk_refused != refused or room_message:
                 if origin is not None:
                     actual = await TWW.where(self)
                     if actual == dest:
@@ -1844,7 +1848,10 @@ class ExploreIO(JourneyIO):
                         done += 1
                         origin = dest
                         continue
-                    self.step_note('refused' if actual == origin else 'unconfirmed', dest)
+                    if actual != origin:
+                        self.step_note('unconfirmed', dest)
+                        return done, None  # a floor change is not a refused step
+                    self.step_note('refused', dest)
                 return done, i
             if origin is not None:
                 origin = dest

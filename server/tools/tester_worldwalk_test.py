@@ -1609,10 +1609,10 @@ class Seller(Shopper):
         self.visits.append((name, order))
         if name == 'Loot Buyer':
             self.bag['slots'] = self.released
-        elif order == (0, 100):
+        elif order[0] == 0 and order[1] > 0:
             self.bag['slots'] -= 1
-            self.bag['free'] -= 27000
-            self.bag['bank'] -= 5000
+            self.bag['free'] -= 270 * order[1]
+            self.bag['bank'] -= 50 * order[1]
         return await super().shop_here(name, order)
 
 
@@ -1667,9 +1667,24 @@ for slots, free, bank, refill, reserve in [(1, 27000, 5000, (100, 100), True), (
     eq(report['after'], refill, 'never assume a second stack arrived')
     eq(report['requested'], (3, 123 if reserve else 23), 'total ordered across windows')
 shopper = Shopper(Map(), 'Buyer')
-shopper.inventory = [(100, 100)]
+shopper.inventory = [(100, 300)]
 asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], {}))
 eq(shopper.cmds, ['count 7618 7620'], 'no shopping trip when fully stocked')
+
+
+# A conserved potion at the 99/100 boundary must not cost two stacks.
+for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
+                             (125, 3749, []), (125, 3750, [190]), (200, 5000, [300]),
+                             (299, 50, [300]), (299, 49, [])]:
+    shopper = Seller(Map(), 'Conserve')
+    shopper.visits = []
+    shopper.bag = dict(slots=2, free=54000, bank=bank)
+    shopper.inventory = [(100, left)] * 2 + [(100, n) for n in arrivals]
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), planned[6]['shop'], report))
+    expected = ([200 - left, 100] if left < 200 else [300 - left])[:len(arrivals)]
+    eq(shopper.visits, [('Veyra', (0, n)) for n in expected], 'finish a partial reserve within budget')
+    eq(report['after'], (100, arrivals[-1] if arrivals else left), 'keep actual count on partial delivery')
 
 
 class QuestWalker(Bot):

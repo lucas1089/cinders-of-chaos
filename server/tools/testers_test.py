@@ -2949,11 +2949,24 @@ for _tile, _reason in [(dict(_free, solid=True), 'solid'), (dict(_free, creature
     eq(T.asyncio.run(_probe.walk([(1, -1)])), (0, None), 'replan without reporting a refused step')
     eq((_probe.conn.out, _probe.step_events), ([], {_reason: 1}), 'no movement packet on ' + _reason)
 for _actual, _expected, _outcome in [((101, 99, 7), (1, None), 'message after arrival'),
-                                     ((100, 100, 7), (0, 0), 'refused'), ((99, 99, 7), (0, 0), 'unconfirmed')]:
+                                     ((100, 100, 7), (0, 0), 'refused'), ((99, 99, 7), (0, None), 'unconfirmed')]:
     _probe = StepProbe(_free, _actual)
     eq(T.asyncio.run(_probe.walk([(1, -1)])), _expected, 'verify landing after an ambiguous message')
     eq(_probe.step_events, {_outcome: 1}, 'step attribution')
     eq(len(_probe.conn.out), 1, 'one diagonal packet')
+
+
+class RoomProbe(StepProbe):
+    def moved(self):
+        self.room_fails = 1
+
+
+for _actual, _expected, _event in [((100, 100, 7), (0, 0), 'refused'),
+                                   ((101, 99, 7), (1, None), 'message after arrival'),
+                                   ((101, 99, 8), (0, None), 'unconfirmed')]:
+    _probe = RoomProbe(_free, _actual)
+    eq(T.asyncio.run(_probe.walk([(1, -1)])), _expected, 'verify position on a room message')
+    eq(_probe.step_events, {_event: 1}, 'an ambiguous landing is never a wall finding')
 
 
 class Skirmish(T.ExploreIO):

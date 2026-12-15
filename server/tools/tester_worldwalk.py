@@ -444,7 +444,7 @@ async def camp_supplies(io, ex, state, shop, record):
 
     before = await stock('before')
     record['before'] = before
-    if not before or min(before) >= 100:
+    if not before or (before[0] >= 100 and before[1] >= 300):
         return 'foot'
     # Only the regular Loot Buyer can make room here. No bag top-up or item drops.
     buyer = shop.get('buyer')
@@ -466,28 +466,36 @@ async def camp_supplies(io, ex, state, shop, record):
         record['at_shop'] = held
         hp, mp = (max(0, 100 - n) for n in held)
         record['requested'] = hp, mp
-        result = await io.shop_here(shop['n'], order=(hp, mp))
-        record['window'] = bool(result and result.get('window'))
-        filled = await stock('refill')
-        record['refill'] = record['after'] = filled
-        # A partial delivery can look like a successful reserve. Observe the
-        # ordinary refill first, then check the actual space and balance again.
-        # The return from the Well exhausted two stacks. Buy at most one
-        # more for that leg, using a fresh inventory and balance each time.
-        previous = 'refill'
-        for index, stage in enumerate(('reserve', 'return'), 1):
-            held = record['after']
-            bag = record.get(previous + '_bag', {})
-            if not (record['window'] and held and held[0] >= 100 and held[1] == 100 * index
-                    and bag.get('slots', 0) > 0 and bag.get('free', 0) >= 100 * 270
-                    and bag.get('bank', 0) + bag.get('money', 0) >= 100 * 50 and io.alive()):
+        previous = 'shop'
+        record['after'] = held
+        if hp or mp:
+            result = await io.shop_here(shop['n'], order=(hp, mp))
+            record['window'] = bool(result and result.get('window'))
+            record['refill'] = record['after'] = await stock('refill')
+            if not record['window'] or record['after'] != (held[0] + hp, held[1] + mp):
+                previous = None  # a partial refill must not trigger a second order
+            else:
+                previous = 'refill'
+        # A quieter walk may bring a partial reserve back to town. Finish
+        # each stack before starting the next one, checking the actual cost.
+        for target_mp, stage in ((200, 'reserve'), (300, 'return')):
+            if previous is None or not io.alive():
                 break
-            record['requested'] = hp, mp + 100 * index
-            order = await io.shop_here(shop['n'], order=(0, 100))
+            held = record['after']
+            amount = target_mp - held[1]
+            if amount <= 0:
+                continue
+            bag = record.get(previous + '_bag', {})
+            if (bag.get('slots', 0) <= 0 or bag.get('free', 0) < amount * 270
+                    or bag.get('bank', 0) + bag.get('money', 0) < amount * 50):
+                break
+            mp += amount
+            record['requested'] = hp, mp
+            order = await io.shop_here(shop['n'], order=(0, amount))
             record[stage + '_window'] = bool(order and order.get('window'))
             record[stage] = record['after'] = await stock(stage)
             record['after_bag'] = record.get(stage + '_bag', {})
-            if not record[stage + '_window']:
+            if not record[stage + '_window'] or record['after'] != (held[0], target_mp):
                 break
             previous = stage
         await io.helper('info', 'info', ANSWER)  # refresh the potion ids after running out
