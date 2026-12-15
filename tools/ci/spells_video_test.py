@@ -174,6 +174,8 @@ FAKE_CLIENT = """#!/usr/bin/env bash
 # a client that writes the log lines of test_spelltour, no window
 echo "env: account $CHAOS_LIVE_ACCOUNT password $CHAOS_LIVE_PASSWORD class $CHAOS_SPELLTOUR_CLASS seconds $CHAOS_SPELLTOUR_SECONDS key $CHAOS_CLIENT_KEY"
 if [ "${FAKE_NO_READY:-0}" = 1 ]; then exec sleep 600; fi
+if [ -n "${FAKE_LEAVE_ONCE:-}" ] && [ ! -e "$FAKE_LEAVE_ONCE" ]; then : > "$FAKE_LEAVE_ONCE"; echo "[info] spelltour: fail in the game, then out again within 6 s"; exit 0; fi
+if [ "${FAKE_BROKEN_CLASS:-}" = "$CHAOS_SPELLTOUR_CLASS" ]; then echo "[info] spelltour: fail in the game, then out again within 6 s"; exit 0; fi
 echo "[info] spelltour: armed: account $CHAOS_LIVE_ACCOUNT, class $CHAOS_SPELLTOUR_CLASS, at most $CHAOS_SPELLTOUR_SECONDS s of film"
 sleep 1
 echo "[info] spelltour: class $CHAOS_SPELLTOUR_CLASS: 3 actions, 5 s long; Form kinds: AFTERMATH DELAY; combos: steam_burst"
@@ -256,6 +258,23 @@ class SpellsVideoRun(unittest.TestCase):
         self.assertIn('no ready line', p.stderr)
         self.assertFalse(os.path.exists(os.path.join(self.out, 'elementalist.mp4')))
         self.assertIn('FAILED', read_path(os.path.join(self.out, 'spells-report.txt')))
+
+    def test_a_client_that_leaves_once_gets_one_more_try(self):
+        flag = os.path.join(self.d, 'left-once')
+        p = self.run_script(extra={'FAKE_LEAVE_ONCE': flag}, envs=self.envs[:1])
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn('one more try', p.stdout)
+        self.assertTrue(os.path.isfile(os.path.join(self.out, 'elementalist.mp4')))
+        self.assertIn('out again', read_path(os.path.join(self.out, 'client-log-elementalist-try1.txt')))
+
+    def test_a_broken_class_does_not_stop_the_others(self):
+        p = self.run_script(extra={'FAKE_BROKEN_CLASS': 'elementalist'})
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.out, 'elementalist.mp4')))
+        self.assertTrue(os.path.isfile(os.path.join(self.out, 'deadeye.mp4')), 'the next class is still filmed')
+        report = read_path(os.path.join(self.out, 'spells-report.txt'))
+        self.assertIn('FAILED: elementalist: no ready line', report)
+        self.assertIn('deadeye:', report)
 
     def test_refused_limits(self):
         for key, value in (('SV_SECONDS', '1801'), ('SV_SECONDS', '29'), ('SV_SECONDS', 'x'), ('SV_READY_WAIT', '5'), ('SV_WIDTH', '321')):
