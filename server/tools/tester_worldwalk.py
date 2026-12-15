@@ -318,8 +318,8 @@ def story_plan(world):
     marks = []
     for index, act in enumerate(camp.get('acts', [])):
         rid = 'act:' + act['id']
-        giver = next((n for c in cities if act['id'] in c.get('serves', [])
-                      for n in c.get('npcs', []) if n.get('kind') == 'quest'), None)
+        town, giver = next(((c, n) for c in cities if act['id'] in c.get('serves', [])
+                            for n in c.get('npcs', []) if n.get('kind') == 'quest'), (None, None))
         if not giver or not pos(giver.get('at')) or not act.get('zones'):
             return []
         steps = [target(rid + ':talk', 'npc', rid, pos(giver['at']), giver['npc'])]
@@ -338,18 +338,18 @@ def story_plan(world):
                 x1, y1, x2, y2 = z['box']
                 patrol = sorted(p for p in spawns if p[2] == at[2] and x1 <= p[0] <= x2 and y1 <= p[1] <= y2)
                 steps.append(target(rid + ':kill:' + zid, 'zone', rid, at, z['name'], patrol=patrol))
-        # Brenmoor's camp is between the first two hunts. Walk back through it
-        # for supplies without adding a quest step or using a test refill.
-        if index == 0 and len(steps) > 2 and 'patrol' in steps[2]:
-            for npc in cities[0].get('npcs', []):
-                if npc.get('kind') == 'apothecary' and npc.get('npc') and pos(npc.get('at')):
-                    steps[2]['shop'] = target('camp:potions', 'npc', rid, pos(npc['at']), npc['npc'])
-                    break
-            if 'shop' in steps[2]:
-                for npc in cities[0].get('npcs', []):
-                    if npc.get('kind') == 'loot_buyer' and npc.get('npc') and pos(npc.get('at')):
-                        steps[2]['shop']['buyer'] = target('camp:loot', 'npc', rid, pos(npc['at']), npc['npc'])
-                        break
+        # Walk through camp between the prologue hunts. Later acts start at
+        # the quest giver, so visit that town's vendors before heading out.
+        departure = steps[2 if index == 0 else 1]
+        if 'patrol' in departure:
+            vendors = {}
+            for npc in town.get('npcs', []):
+                if npc.get('kind') in ('apothecary', 'loot_buyer') and npc.get('npc') and pos(npc.get('at')):
+                    vendors.setdefault(npc['kind'], target(rid + ':' + npc['kind'], 'npc', rid, pos(npc['at']), npc['npc']))
+            if 'apothecary' in vendors:
+                departure['shop'] = vendors['apothecary']
+                if 'loot_buyer' in vendors:
+                    departure['shop']['buyer'] = vendors['loot_buyer']
         for step, mark in enumerate(steps, 1):
             mark.update(act_index=index, step=step, final=index == len(camp['acts']) - 1)
             marks.append(mark)

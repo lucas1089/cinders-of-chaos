@@ -1587,6 +1587,23 @@ sample['campaign']['cities'][0]['npcs'].append({'kind': 'loot_buyer', 'at': [100
 camp = W.story_plan(sample)[0]['targets'][2]['shop']
 
 
+# One supply stop at the quest giver's own town before the next act's first hunt.
+next_act = _copy.deepcopy(sample)
+next_act['campaign']['acts'].append({'id': 'b', 'zones': ['one', 'two', 'three']})
+next_act['campaign']['cities'][0]['serves'].append('b')
+planned = W.story_plan(next_act)[0]['targets']
+eq([(t['act_index'], t['step']) for t in planned if 'shop' in t], [(0, 3), (1, 2)], 'return to town before next hunt')
+eq(len(planned), 10, 'the supply stop is not another quest objective')
+eq(planned[6]['shop']['buyer']['n'], 'Loot Buyer', 'local buyer on the way back')
+next_act['campaign']['cities'][0]['serves'].remove('b')
+next_act['campaign']['cities'].append({'serves': ['b'], 'npcs': [
+    {'kind': 'quest', 'at': [1020, 1000, 7], 'npc': 'Second guide'}]})
+eq('shop' in W.story_plan(next_act)[0]['targets'][6], False, 'no detour to a different town')
+next_act['campaign']['cities'][1]['npcs'].append({'kind': 'apothecary', 'at': [1018, 1000, 7], 'npc': 'Local'})
+local_shop = W.story_plan(next_act)[0]['targets'][6]['shop']
+eq((local_shop['n'], 'buyer' in local_shop), ('Local', False), 'only use vendors in the quest town')
+
+
 class Seller(Shopper):
     async def shop_here(self, name, order):
         self.visits.append((name, order))
