@@ -204,7 +204,45 @@ jobs:
           UL_WORK: ${{ runner.temp }}/ul
         run: |
           mkdir -p "$RUNNER_TEMP/live-testers"
+          source "$UL_WORK/testers.env"
+          sql() { mariadb --no-defaults --socket="$(cat "$UL_WORK/run/mariadb.sockpath")" -uroot -N chaos "$@"; }
+          sender=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))["bots"][0]["name"])' "$TESTERS_STATE/state.json")
+          [[ "$sender" =~ ^[A-Za-z[:space:]]+$ ]]
+          sql <<SQL
+          UPDATE players SET balance=1000000 WHERE name='$sender';
+          INSERT INTO players (name,account_id,level,town_id,balance) SELECT 'Gold Probe',account_id,30,town_id,0 FROM players WHERE name='$sender';
+          DELIMITER //
+          CREATE TRIGGER probe BEFORE UPDATE ON players FOR EACH ROW
+          BEGIN
+            IF OLD.name='Gold Probe' AND NEW.balance=OLD.balance+100002 THEN
+              SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='S5 simulated offline credit failure';
+            END IF;
+          END//
+          DELIMITER ;
+          SQL
+          python3 -I - <<'PY'
+          from pathlib import Path
+          p=Path('chaos/server/tools/testers.py')
+          s=p.read_text()
+          at='            await self.act(clock)'
+          assert s.count(at)==1
+          p.write_text(s.replace(at, """            if not getattr(self, 'gold_probe', False):
+                          self.gold_probe = True
+                          for amount in [99999, 100001, 100002]:
+                              await asyncio.sleep(1)
+                              payload = json.dumps(dict(action='transfer', data=['gold','Gold Probe',amount]))
+                              self.conn.send(bytes([50,60]) + LT.string(payload))
+                          await asyncio.sleep(1)
+          """ + at))
+          PY
           bash chaos/tools/ci/live_testers.sh "$UL_WORK/testers.env" "$RUNNER_TEMP/live-testers"
+          grep -E 'Chaos bank|S5 simulated' "$TESTERS_TFS_LOG" || true
+          sql -e "SELECT id,level,balance FROM players WHERE name IN ('$sender','Gold Probe')"
+          test "$(sql -e "SELECT balance FROM players WHERE name='$sender'")" = 699998
+          test "$(sql -e "SELECT balance FROM players WHERE name='Gold Probe'")" = 200000
+          test "$(grep -c 'Chaos bank' "$TESTERS_TFS_LOG")" = 2
+          grep 'gold_alert .*level=30 amount=100001' "$TESTERS_TFS_LOG"
+          grep 'credit_unconfirmed .*amount=100002' "$TESTERS_TFS_LOG"
 
       - name: Stop the server
         if: always()
