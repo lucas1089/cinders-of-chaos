@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from PIL import Image, ImageDraw
 
@@ -40,6 +41,24 @@ class Kit(unittest.TestCase):
             Image.new("RGBA", size).save(path)
             with self.assertRaisesRegex(ValueError, "Empty"):
                 walk.inspect(path, "w8")
+
+    @patch.dict("os.environ", {"GITHUB_STEP_SUMMARY": ""})
+    def test_batch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaises(ValueError):
+                walk.audit(root)
+            for group, size in [("pixellab_monsters", (384, 2208)),
+                                ("autosprite", (1024, 1152)), ("sprgen_w8", (576, 256))]:
+                (root / group).mkdir()
+                Image.new("RGBA", size).save(root / group / "empty.png")
+            report = walk.audit(root)
+            self.assertEqual(len(report), 3)
+            for row in report.values():
+                self.assertIn("Empty walk frame", row["error"])
+            self.assertEqual(walk.summarize(report), 3)
+            flagged = {"seam": "repeat", "holds": [], "jumps": []}
+            self.assertEqual(walk.summarize({"example": {"directions": {"S": flagged}}}), 0)
 
     def test_audio(self):
         with tempfile.TemporaryDirectory() as tmp:

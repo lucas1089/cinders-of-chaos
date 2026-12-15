@@ -17,13 +17,13 @@ node cues.cjs preview
 ## Review movement with [Ludo Toolbox](https://github.com/Ludo-AI/ludo-cli) (MIT)
 
 The wrapper runs the local CLI with offline mode on, telemetry and updates
-off. No key, paid generation, account or upload. It reads 64 px PNG cells:
+off. No key, paid generation, account or upload. It reads square PNG cells:
 
 | Layout | Grid | Direction order | Walk |
 |---|---|---|---|
-| PixelLab monster | 4 × 16 | columns N E S W | last eight rows |
-| AutoSprite | 8 × 9 | columns N E S W NE SE SW NW | last eight rows |
-| Sprgen W8 | 9 × 4 | rows S N E W | last eight columns |
+| PixelLab monster | 4 × 12–40, 64 or 96 px | columns N E S W | last eight rows |
+| AutoSprite | 8 × 9, 64 or 128 px | columns N E S W NE SE SW NW | last eight rows |
+| Sprgen W8 | 9 × 4, 64 px | rows S N E W | last eight columns |
 
 Check the actual ordering before reviewing another export. The tool cannot
 infer direction from pixels. It rejects unsupported sizes and empty frames.
@@ -32,6 +32,24 @@ Each direction gets a separate JSON entry. Look at the transition from frame
 means more similar endpoints, so duplicate endpoints can score well.
 Ground rows are the lowest solid pixels, starting at zero. A moving tail can
 change them. Confirm foot position at game scale before editing a sheet.
+
+## Automatic review
+
+The Walk review workflow runs for pull requests changing this kit, the workflow
+or the watched art directories. Run the same scan from this directory with
+Python 3.10+ and Pillow:
+
+```sh
+python3 -I walk.py --audit ../../sprites/art_import > walk-report.json
+```
+
+The scan includes all PNG sheets in pixellab_monsters and autosprite plus
+any authorized W8 sheets under sprgen_w8. Keep other PNGs outside these
+folders. Only the eight walk frames per direction are checked for emptiness.
+Missing required collections, invalid sheets or failed tools fail the job.
+A repeat means the end resembles the beginning, possibly across several
+frames. It does not prove a pixel-for-pixel duplicate. Review motion warnings
+in the job summary. The JSON artifact retains details for seven days.
 
 ## Edit with [Pixelorama](https://pixelorama.org/user_manual/palettes/) (MIT)
 
