@@ -21,6 +21,12 @@ local function tour()
     later(150, frameScene)
   end
   frameScene()
+  -- A neutral map for colour comparison in this throwaway process only.
+  pcall(function()
+    local map = modules.game_interface.getMapPanel()
+    if map.setDrawLights then map:setDrawLights(false) log('unlit preview') end
+    if map.setShader then map:setShader('') end
+  end)
   pcall(function() g_app.setMaxFps(30) end)
   local function captionAt(at, title)
     later(at, function()
@@ -29,17 +35,19 @@ local function tour()
     end)
   end
   local function walkAt(at)
-    local dirs = {North, East, South, West}
+    local dirs = {East, South, West, North}
+    local counts = {2, 1, 2, 1}
     for i = 0, 3 do
       local dir = dirs[i + 1]
       later(at + i * 1800, function() g_game.turn(dir) end)
-      for j = 1, 3 do
+      for j = 1, counts[i+1] do
         later(at + i * 1800 + j * 400, function() g_game.walk(dir) end)
       end
     end
   end
-  local labels = {'Chuva de brasas', 'Corrente elétrica', 'Bola de fogo'}
+  local labels = {'Chuva de brasas', 'Relampago', 'Bola de fogo'}
   local function spells(at, title)
+    later(at - 300, function() g_game.talk('/artpilot origin') end)
     for i = 1, 3 do
       local n = i
       local start = at + (i - 1) * 4600
@@ -67,7 +75,7 @@ local function tour()
     for i, name in ipairs({'cinder-shower', 'chain-lightning', 'fireball'}) do
       local key = 'artpilot' .. i
       assert(g_client.setHdEffectKey(key, '/data/hdfx/' .. name .. '.png', 4, 3, 12, 14, 128, false))
-      assert(g_client.setHdEffect(0, ({7, 11, 5})[i], key, 4.5, 0, 0, false, 850))
+      assert(g_client.setHdEffect(0, ({7, 11, 5})[i], key, 3.5, 0, 0, false, 850))
     end
     g_client.setHdEffectsEnabled(true)
     log('HD registered ' .. g_client.getHdEffectCount())
@@ -78,7 +86,7 @@ local function tour()
     log('outfit ' .. tostring(me():getOutfit().type))
   end)
   spells(36100, 'Depois   /   SFX Lab')
-  captionAt(50300, 'Warborn   /   Caminhada em quatro direções')
+  captionAt(50300, 'Warborn   /   Caminhada em 4 sentidos')
   walkAt(50700)
   later(58900, function() T.finish('art pilot', true) end)
 end
