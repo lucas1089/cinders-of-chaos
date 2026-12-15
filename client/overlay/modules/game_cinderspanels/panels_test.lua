@@ -21,7 +21,12 @@ local editor = {getClassName=function() return 'UITextEdit' end, isEnabled=yes}
 local game = {getClassName=function() return 'UIWidget' end, getFocusedChild=function() if edit then return editor end end}
 rootWidget = {getWidth=function() return 1280 end, getHeight=function() return height end,
   getFocusedChild=function() if focused then return game end end}
+local widgets = {}
 local W = {}
+function W:setId(id) widgets[id] = self end
+function W:setVisible(v) self.visible = v end
+function W:setItemId(v) self.itemId = v end
+function W:setBorderColor(v) self.border = v end
 function W:setHeight(h) self.height = h end
 function W:getHeight() return self.height end
 function W:setText(text) self.text = text end
@@ -42,7 +47,7 @@ modules = {
   game_chaosdock={closeDock=noop},
   client_chaos_topbar={ChaosTopBar={runRaw=function(t) launched=t end}},
   client_chaos_charselect={CharSelectCore={iconPath=function() return 'portrait' end,classText=function() return 'Monk' end}},
-  game_bagpanel={goldText=function() return "Gold" end,BagPanelCore=BagPanelCore,currentBag=function() return c end,
+  game_bagpanel={desktopTabs=function() return {} end,goldText=function() return "Gold" end,BagPanelCore=BagPanelCore,currentBag=function() return c end,
     updateGearSlot=noop,updateBagSlot=function(_, _, i) slots[#slots+1]=i end}
 }
 dofile(dir .. 'panels.lua')
@@ -67,6 +72,36 @@ assert(press('I') and windows[2].edge == AnchorRight and not windows[1].dead)
 assert(#slots==40 and slots[1]==0 and slots[40]==39)
 for _, b in ipairs(inventory) do if b.text == '>' then b.onClick() end end
 assert(#slots==62 and slots[41]==40 and slots[62]==61)
+local b = modules.game_bagpanel
+local selected, tabs = 'main', {}
+b.desktopTabs = function() return tabs end
+b.selectPage = function(k) selected = k end
+b.currentBag = function()
+  if selected == 'loot' then return c, selected, BagPanelCore.lootView(1, 42, 50) end
+  return c, selected
+end
+MouseLeftButton = 1
+assert(not widgets.inventoryTab_loot.visible)
+widgets.inventoryPurse.onClick()
+assert(selected == 'purse')
+for i, kind in ipairs({'orbs','keys','gems','runes','loot'}) do
+  local w = widgets['inventoryTab_' .. kind]
+  tabs[kind] = {key='pbag' .. i, id=900+i}
+  scheduled()
+  assert(w.visible and w.itemId == 900+i)
+  assert(w.onMouseRelease(w, nil, MouseLeftButton) and selected == 'pbag' .. i)
+  assert(windows[2].dead == nil and isOpen('I'))
+end
+tabs.gems.key = 'pbag8'
+widgets.inventoryTab_gems:onMouseRelease(nil, MouseLeftButton)
+assert(selected == 'pbag8')
+tabs.gems = nil
+selected = 'loot'
+slots = {}
+scheduled()
+assert(not widgets.inventoryTab_gems.visible and widgets.inventoryTab_loot.border == '#ec8233')
+assert(#slots == 20 and slots[1] == 20 and slots[20] == 39)
+selected = 'main'
 assert(press('I') and windows[2].dead and not windows[1].dead)
 assert(press('Escape') and windows[1].dead and not scheduled)
 used.C=nil

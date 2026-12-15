@@ -44,6 +44,7 @@ local handlers = {}
 local reported = {}
 local ensureTries = 0
 local hiddenWindows = {} -- container id -> true for the stock windows this module hid
+local desktopLoot = false -- only the desktop inventory uses loot as its main grid
 local lootShown = false     -- the Loot Bag section is shown (O516)
 local lootWant = 0          -- the client page of the Loot Bag asked for (C.lootView)
 local lootSeek = nil        -- the engine page (first index) asked from the server, until it arrives
@@ -702,6 +703,7 @@ end
 -- window is hidden like the backpack's (onOpen). A use on a container that is open closes it on the server, so an open
 -- purse is only selected.
 function M.openPurse()
+  desktopLoot = false
   local purse = purseItem()
   if not purse then return message(tr('You have no purse.')) end
   if sorting then sorting = nil end
@@ -789,6 +791,10 @@ local function onOpen(c, previous)
   -- (the server answers a seek with a new open of the same bag: the page asked for, lootWant, stays)
   if loot then lootShown = C.lootShownOnOpen(lootShown, restoring() or quiet) end
   -- what the player opened is the page shown; the ones the login restore opens are not; the Loot Bag is no page
+  if not restoring() and not quiet then
+    -- A reply to a page seek must not steal focus from a newer selection.
+    if not loot or not lootSeek then desktopLoot = loot end
+  end
   selected = C.selectOnOpen(selected, kind, slot, restoring() or quiet, loot)
   M.refresh()
   -- a bag the player opened shows the Inventory in the dock (O755: the panel has no window of its own)
@@ -808,7 +814,7 @@ local function onClose(c)
     bagMemo[cid] = nil
     if m.loot then
       -- the Loot Bag closed (a use on it, the purse closing): the section goes, the page shown stays
-      lootShown, lootWant, lootSeek = false, 0, nil
+      desktopLoot, lootShown, lootWant, lootSeek = false, false, 0, nil
     else
       selected = C.selectOnClose(selected, m.fam == 'purse' and 'pbag' or 'bag', m.slot)
     end
@@ -883,6 +889,7 @@ function M.showSlot(c, at)
 end
 
 function M.selectPage(key)
+  desktopLoot = false
   if sorting then sorting = nil end
   local kind, slot = C.parseKey(key)
   if kind == 'main' then
@@ -902,7 +909,14 @@ function M.selectPage(key)
   -- the Loot Bag is a section, not a page (O516)
   if fam == 'purse' then
     local item = parent:getItem(slot)
-    if item and C.isLootBag(item:getId(), lootIds()) then return M.toggleLoot(slot) end
+    if item and C.isLootBag(item:getId(), lootIds()) then
+      local panels = modules.game_cinderspanels
+      if panels and panels.isOpen and panels.isOpen('I') then
+        desktopLoot = true
+        if lootShown and lootContainer() then return M.refresh() end
+      end
+      return M.toggleLoot(slot)
+    end
   end
   selected = key
   if not bagContainer(fam, slot) then
@@ -924,6 +938,7 @@ end
 function M.toggleLoot(slot)
   if sorting then sorting = nil end
   if lootShown and lootContainer() then
+    desktopLoot = false
     lootShown = false
     return M.refresh()
   end
@@ -1178,7 +1193,7 @@ end
 local function onGameStart()
   bagMemo, hiddenWindows, selected, sorting, purseCid = {}, {}, 'main', nil, nil
   stopPins()
-  lootShown, lootWant, lootSeek = false, 0, nil
+  desktopLoot, lootShown, lootWant, lootSeek = false, false, 0, nil
   createWindow()
   if not alive(window) then return end
   buildEquip()
@@ -1214,7 +1229,7 @@ local function onGameEnd()
   stopPins()
   if cycle then removeEvent(cycle) cycle = nil end
   bagMemo, hiddenWindows, purseCid = {}, {}, nil
-  lootShown, lootWant, lootSeek = false, 0, nil
+  desktopLoot, lootShown, lootWant, lootSeek = false, false, 0, nil
   clearLoot()
   clearGrid()
   if alive(window) then window:hide() end
@@ -1279,10 +1294,36 @@ function setDocked(on)
   dockSaved = C.dockChrome(parts, on == true, dockSaved)
 end
 
--- The desktop inventory follows the same open bag and sort target as the dock.
+-- Resolve the current store slots again on every refresh. Store delivery
+-- inserts at the front and changes the slot keys of existing bags.
+function desktopTabs()
+  local purse, ids = purseContainer(), lootIds()
+  if not purse or not ids then return {} end
+  local tabs = {}
+  for slot = 0, purse:getCapacity() - 1 do
+    local item = purse:getItem(slot)
+    if item then
+      for _, kind in ipairs({'loot', 'orbs', 'keys', 'gems', 'runes'}) do
+        if item:getId() == tonumber(ids[kind]) then
+          local key = C.bagKey('purse', slot)
+          tabs[kind] = { id = item:getId(), key = key }
+        end
+      end
+    end
+  end
+  return tabs
+end
+
 function currentBag()
+  local loot = desktopLoot and lootShown and lootContainer()
+  if loot then
+    local cap, first, size = lootCounts(loot)
+    local view = C.lootView(C.lootPageFor(lootWant, first, size, cap), size, cap)
+    view.size = size
+    return loot, 'loot', view
+  end
   local main = mainContainer()
-  return pageContainer(main) or main
+  return pageContainer(main) or main, selected
 end
 function updateBagSlot(w, c, i)
   w.position = c and slotPosition(c, i) or nil

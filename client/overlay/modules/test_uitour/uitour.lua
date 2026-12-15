@@ -341,42 +341,33 @@ local function panelTour(view, done)
     end})
   end
   if cfg.only and cfg.only.pouches_preview and view.id == 'desktop' then
-    local bag, purse = modules.game_bagpanel, nil
+    local bag, inventory = modules.game_bagpanel, nil
+    local function clickPurse()
+      local window = rootWidget:getChildById('cindersInventory')
+      assert(window and window:isVisible() and panels.isOpen('I'), 'inventory closed')
+      inventory = inventory or window
+      assert(window == inventory, 'inventory replaced')
+      window:getChildById('inventoryPurse').onClick()
+    end
     local at = 1
     while plan[at][1] ~= 'cinders_inventory' do at = at + 1 end
-    table.insert(plan, at + 1, {'store_purse', function()
-      bag.selectPage('purse')
-    end})
+    table.insert(plan, at + 1, {'store_purse', clickPurse})
     for i, kind in ipairs({'orbs', 'keys', 'gems', 'runes', 'loot'}) do
-      local id
       table.insert(plan, at + 1 + i, {'store_' .. kind, function()
-        purse = purse or bag.currentBag()
-        id = tonumber(modules.game_pouches.getState().ids[kind])
-        assert(id and id > 0, 'no server id for ' .. kind)
-        for slot = 0, purse:getCapacity() - 1 do
-          local item = purse:getItem(slot)
-          if item and item:getId() == id then
-            bag.selectPage(bag.BagPanelCore.bagKey('purse', slot))
-            return kind .. ' slot ' .. slot
-          end
-        end
-        error('missing ' .. kind .. ' in purse')
+        assert(panels.isOpen('I') and inventory:isVisible(), 'dock replaced inventory')
+        local tab = inventory:getChildById('inventoryTab_' .. kind)
+        assert(tab and tab:isVisible(), 'missing tab ' .. kind)
+        assert(tab.onMouseRelease(tab, tab:getPosition(), MouseLeftButton), 'tab refused ' .. kind)
+        return kind .. ' tab'
       end, function()
-        for _, c in pairs(g_game.getContainers()) do
-          local item = c:getContainerItem()
-          if item and item:getId() == id then
-            log('opened ' .. kind .. ' id ' .. id .. ' items ' .. c:getItemsCount())
-            return
-          end
-        end
-        error(kind .. ' was requested but did not open')
+        local c = bag.currentBag()
+        local id = tonumber(modules.game_pouches.getState().ids[kind])
+        assert(c and c:getContainerItem():getId() == id, 'wrong selection for ' .. kind)
+        assert(inventory:isVisible() and panels.isOpen('I'), 'lost inventory on ' .. kind)
+        log('opened ' .. kind .. ' id ' .. id .. ' items ' .. c:getItemsCount())
       end})
     end
-    table.insert(plan, at + 7, {'store_return', function()
-      modules.game_chaosdock.closeDock()
-      if not panels.isOpen('I') then key('I', KeyI) end
-      bag.selectPage('purse')
-    end})
+    table.insert(plan, at + 7, {'store_return', clickPurse})
   end
   local i = 0
   local function step()
