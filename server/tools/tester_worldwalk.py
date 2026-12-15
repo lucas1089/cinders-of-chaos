@@ -442,6 +442,11 @@ async def camp_supplies(io, ex, state, shop, record):
     async def stock(stage):
         return await potion_stock(io, record, stage)
 
+    def can_buy_mana(stage, amount):
+        bag = record.get(stage + '_bag', {})
+        return (bag.get('slots', 0) > 0 and bag.get('free', 0) >= amount * 270
+                and bag.get('bank', 0) + bag.get('money', 0) >= amount * 50)
+
     before = await stock('before')
     record['before'] = before
     if not before or (before[0] >= 100 and before[1] >= 300):
@@ -472,10 +477,23 @@ async def camp_supplies(io, ex, state, shop, record):
             result = await io.shop_here(shop['n'], order=(hp, mp))
             record['window'] = bool(result and result.get('window'))
             record['refill'] = record['after'] = await stock('refill')
-            if not record['window'] or record['after'] != (held[0] + hp, held[1] + mp):
-                previous = None  # a partial refill must not trigger a second order
-            else:
-                previous = 'refill'
+            previous = 'refill'
+            # Run 49588847965: the NPC delivered all six health potions
+            # but none of the 53 mana potions. Reopen once for mana alone,
+            # after another count in case the delivery was just delayed.
+            if (mp and record['window'] and record['after'] == (held[0] + hp, held[1])
+                    and can_buy_mana(previous, mp) and io.alive()):
+                previous = 'recheck'
+                record['after'] = await stock(previous)
+                if record['after'] == record['refill'] and can_buy_mana(previous, mp) and io.alive():
+                    record['retry_requested'] = (0, mp)
+                    retry = await io.shop_here(shop['n'], order=(0, mp))
+                    record['retry_window'] = bool(retry and retry.get('window'))
+                    previous = 'retry'
+                    record['retry'] = record['after'] = await stock(previous)
+            if (not record['window'] or not record.get('retry_window', True)
+                    or record['after'] != (held[0] + hp, held[1] + mp)):
+                previous = None  # never build a reserve on a partial delivery
         # A quieter walk may bring a partial reserve back to town. Finish
         # each stack before starting the next one, checking the actual cost.
         for target_mp, stage in ((200, 'reserve'), (300, 'return')):
@@ -485,9 +503,7 @@ async def camp_supplies(io, ex, state, shop, record):
             amount = target_mp - held[1]
             if amount <= 0:
                 continue
-            bag = record.get(previous + '_bag', {})
-            if (bag.get('slots', 0) <= 0 or bag.get('free', 0) < amount * 270
-                    or bag.get('bank', 0) + bag.get('money', 0) < amount * 50):
+            if not can_buy_mana(previous, amount):
                 break
             mp += amount
             record['requested'] = hp, mp

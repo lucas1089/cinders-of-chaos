@@ -2956,6 +2956,17 @@ for _actual, _expected, _outcome in [((101, 99, 7), (1, None), 'message after ar
     eq(len(_probe.conn.out), 1, 'one diagonal packet')
 
 
+class SlowStep(StepProbe):
+    async def helper(self, command, kind, wait):
+        return self.tile.pop(0)
+
+
+for _blocked in (True, False):
+    _probe = SlowStep([_free, _free, dict(pos=[101, 99, 7], ground=True, creature=_blocked)])
+    eq(T.asyncio.run(_probe.walk([(1, -1), (1, 0)])), (1 if _blocked else 2, None), 'recheck a delayed step')
+    eq(len(_probe.conn.out), 1 if _blocked else 2, 'never repeat the first step or ignore a new blocker')
+
+
 class RoomProbe(StepProbe):
     def moved(self):
         self.room_fails = 1

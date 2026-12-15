@@ -1672,6 +1672,23 @@ asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['sho
 eq(shopper.cmds, ['count 7618 7620'], 'no shopping trip when fully stocked')
 
 
+# Observed mixed purchase in 49588847965. Never repeat health,
+# double-buy a late delivery or loop when mana is still missing.
+for bank, followup, delivered, retry in [(2650, [47, 100], 100, True), (2650, [47, 47], 47, True),
+                                         (2650, [100], 100, False), (2649, [], 47, False),
+                                         (2650, [60], 60, False), (12650, [47, 100, 200, 300], 300, True)]:
+    shopper = Seller(Map(), 'Retry')
+    shopper.visits = []
+    shopper.bag = dict(slots=15, free=1762380, bank=bank)
+    shopper.inventory = [(98, 80), (94, 47), (100, 47)] + [(100, n) for n in followup]
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), camp, report))
+    orders = [(6, 53)] + ([(0, 53)] if retry else []) + ([(0, 100)] * 2 if delivered == 300 else [])
+    eq(shopper.visits, [('Veyra', order) for order in orders], 'retry only the missing mana once')
+    eq(report['after'], (100, delivered), 'do not infer delivery from an open trade')
+    eq(report.get('retry_requested'), (0, 53) if retry else None, 'track retry separately from planned supplies')
+
+
 # A conserved potion at the 99/100 boundary must not cost two stacks.
 for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
                              (125, 3749, []), (125, 3750, [190]), (200, 5000, [300]),

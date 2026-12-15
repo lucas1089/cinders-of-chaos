@@ -1809,6 +1809,7 @@ class ExploreIO(JourneyIO):
         rng = bot.rng()
         story = getattr(bot.args, 'only', None) == 'story' and getattr(bot.args, 'foot_campaign', False)
         origin = getattr(bot, 'last_pos', None) if story else None
+        previous = None
         done = 0
         for i, (dx, dy) in enumerate(steps):
             await self.finish_skirmish()
@@ -1822,6 +1823,16 @@ class ExploreIO(JourneyIO):
                 if not self.alive():
                     break
                 reason = TE.step_obstacle(origin, tile)
+                # A slow step can still be queued at the next tile read.
+                # Wait once, and recheck both the origin and the destination.
+                if reason == 'position changed' and done and TE.pos_of(tile.get('pos')) == previous:
+                    await asyncio.sleep(0.2)
+                    if not self.alive():
+                        break
+                    tile = await self.helper('tile %d %d %d' % dest, 'tile', 1.0)
+                    if not self.alive():
+                        break
+                    reason = TE.step_obstacle(origin, tile)
                 if reason:
                     self.step_note(reason, dest)
                     return done, None
@@ -1846,7 +1857,7 @@ class ExploreIO(JourneyIO):
                     if actual == dest:
                         self.step_note('message after arrival', dest)
                         done += 1
-                        origin = dest
+                        previous, origin = origin, dest
                         continue
                     if actual != origin:
                         self.step_note('unconfirmed', dest)
@@ -1854,7 +1865,7 @@ class ExploreIO(JourneyIO):
                     self.step_note('refused', dest)
                 return done, i
             if origin is not None:
-                origin = dest
+                previous, origin = origin, dest
             done += 1
             if linger:
                 await bot.look_around(1)

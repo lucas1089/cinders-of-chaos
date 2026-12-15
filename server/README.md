@@ -12145,6 +12145,11 @@ At planned shop stops the walker aims for 100 health and 300 mana
 potions even when it has one full mana stack left. A partial reserve
 only needs the missing units. Check cash, capacity and space again
 before each reserve order and stop on a partial delivery.
+If the initial order supplied all the health potions but no mana
+potions, count again and make at most one mana-only retry. A delayed
+delivery cancels the retry. The JSON records retry_requested separately.
+When the previous move appears to be pending, the walker reads the
+tile again after 200 ms without replaying the step.
 Both "not possible" and "not enough room" trigger a position check
 during a step. An unexpected landing prompts a new path without
 reporting a blocked tile.
