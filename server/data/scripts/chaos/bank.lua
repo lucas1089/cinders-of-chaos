@@ -229,7 +229,8 @@ local function doTransfer(player, currency, targetName, amount)
 	if currency == "gold" and not K.checkAmount(amount, player:getBankBalance()) then
 		return fail(player, "Your bank balance is too low.") -- before the name lookup: no query for a transfer that cannot happen
 	end
-	local targetGuid, canonical, online = Chaos.findPlayer(targetName)
+	local rule = currency == "gold" and cfg.goldAlert or nil
+	local targetGuid, canonical, online, level = Chaos.findPlayer(targetName, rule and amount >= rule.minAmount)
 	if not targetGuid then
 		return fail(player, "A player with that name does not exist.")
 	end
@@ -256,10 +257,19 @@ local function doTransfer(player, currency, targetName, amount)
 		end
 		if online then
 			online:setBankBalance(online:getBankBalance() + amount)
-			Chaos.saveCharacter(online)
+			Chaos.saveCharacter(online) -- the credit stays in memory even if this save fails
 			online:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(online, "%s transferred %d gold to your bank account.", player:getName(), amount))
 		else
-			db.query("UPDATE `players` SET `balance` = `balance` + " .. sqlInt(amount) .. " WHERE `id` = " .. sqlInt(targetGuid))
+			local credited = db.query("UPDATE `players` SET `balance` = `balance` + " .. sqlInt(amount) .. " WHERE `id` = " .. sqlInt(targetGuid))
+			if not credited then
+				-- A lost reply can also mean the credit committed. Reconcile before refunding or retrying.
+				print(string.format("[Chaos bank] credit_unconfirmed from=%d to=%d amount=%d", player:getGuid(), targetGuid, amount))
+				return fail(player, "Transfer unconfirmed. Contact support before trying again.")
+			end
+		end
+		if K.alertGold(amount, level, rule) then
+			print(string.format("[Chaos bank] gold_alert from=%d to=%d level=%d amount=%d",
+				player:getGuid(), targetGuid, level, amount))
 		end
 		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "You transferred %d gold to %s.", amount, canonical))
 	else

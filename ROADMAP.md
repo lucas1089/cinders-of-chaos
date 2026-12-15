@@ -7,6 +7,7 @@ Status: `todo`, `in progress`, `done`.
 
 | # | Item | Status | Notes |
 |---|---|---|---|
+| S5 | Beta gold transfer alerts | in progress | Bank transfers of 100,000+ gold to levels 1–30 log character IDs, level and amount. Offline credit errors get a separate reconciliation notice. Mock tests only, disposable server check pending. |
 | 1 | Store additions: stamina refill (removed 2026-10-15 with the Stamina Extension offer, #164), temple teleport, bottomless loot pouch (retired, replaced by the store pouches, #41), auto seller, training weapons, world buffs, name change, vocation change, extras (double exp potion, blessings, frag/skull removal, sex change, respec) | done | `server/data/scripts/chaos/shop*.lua` |
 | 2 | Passive tree keystones per vocation (knight Cleaving Arc, paladin Ricochet, sorcerer Arcane Echo, druid Overgrowth, illusionist support) | done | measured on the test dummies so the role order holds; the druid pair went to the Iron Sage (Overgrowth, 10%) and the Sentinel (Thorns) on 2026-10-12 (computed, not measured) |
 | 3 | Combat visuals: elemental weapon damage as its own coloured number + element sprite; crit, dodge and reflect sprites | done | server module `ChaosCombatFx` |
