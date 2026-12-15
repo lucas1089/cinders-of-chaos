@@ -7,7 +7,7 @@ One mask and one ring per orb size (shaderfxlogic.lua ORB_SIZES: 76, 150, 190 px
 opening of the ring), each at twice the size it is drawn. At 2x a drawn pixel is the plain average of 2x2 texels (the
 widget draws with image-smooth), and a UI scaled 2x draws it 1:1.
 
-  orb_mask_<L>.png  2L x 2L  white disc, a soft edge of one drawn pixel (the shader cuts the orb by its alpha)
+  orb_mask_<L>.png  2L x 2L  shaded disc, a soft edge of one drawn pixel (the shader cuts the orb by its alpha)
   orb_ring_<S>.png  2S x 2S  made by import_hud_kit.py (S the orb size, L its liquid: round(S * 50 / 76))
 
 Usage: python3 client/tools/gen_orb_art.py [--check]   (Pillow; writes into overlay/modules/game_shaderfx/images/)
@@ -56,7 +56,14 @@ def mask(size):
         for x in range(size):
             a = coverage(math.hypot(x - c, y - c), r, SCALE)
             if a > 0:
-                px[x, y] = (255, 255, 255, int(round(a * 255)))
+                # Static mode tints RGB. The animated shader uses only alpha.
+                u, v = (x - c) / r, (y - c) / r
+                nz = math.sqrt(max(0, 1 - u*u - v*v))
+                light = max(0, 0.78*nz - 0.38*u - 0.48*v)
+                glint = math.exp(-((u + 0.39)**2 + (v + 0.52)**2) * 45)
+                pool = math.exp(-5*(u - 0.14)**2 - 19*(v - 0.55)**2)
+                shade = min(1, 0.24 + 0.63*light + 0.37*glint + 0.52*pool)
+                px[x, y] = (round(255*shade),)*3 + (round(a*255),)
     return img
 
 

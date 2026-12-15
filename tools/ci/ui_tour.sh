@@ -88,6 +88,7 @@ grab() {
 
 ROWS="$WORK/rows.tsv"
 : > "$ROWS"
+recorder=
 done_lines=0
 start=$(date +%s)
 while kill -0 "$CLIENT" 2>/dev/null; do
@@ -96,6 +97,14 @@ while kill -0 "$CLIENT" 2>/dev/null; do
     read -r view name sw sh <<< "${lines[$done_lines]}"
     done_lines=$((done_lines + 1))
     mkdir -p "$OUT/stills/$view"
+    # Opt-in motion proof, only after the HUD appears. Never record login.
+    if [[ "$view/$name" == desktop/screen_hud && ",${UT_ONLY:-}," == *,orb_preview,* && -z "$recorder" ]]; then
+      ffmpeg -nostdin -loglevel error -y -f x11grab -draw_mouse 0 -framerate 24 -video_size "${sw}x${sh}" \
+        -i "$DISPLAY.0+0,0" -t 21 -c:v libx264 -preset ultrafast -crf 16 -threads 2 -pix_fmt yuv420p \
+        "$WORK/orbs.mp4" &
+      recorder=$!
+      PIDS+=("$recorder")
+    fi
     if grab "$view" "$name" "$sw" "$sh"; then
       printf '%s\t%s\t%s\t%s\n' "$view" "$name" "$sw" "$sh" >> "$ROWS"
       echo "still $view/$name ${sw}x${sh}"
@@ -108,6 +117,10 @@ while kill -0 "$CLIENT" 2>/dev/null; do
   sleep 0.1
 done
 
+if [[ -n "$recorder" ]] && grep -aq 'uitour: still desktop/cinders_inventory ' "$LOG"; then
+  wait "$recorder"
+  mv "$WORK/orbs.mp4" "$OUT/stills/desktop/orbs.mp4"
+fi
 redact "$LOG" > "$OUT/client-log.txt"
 grep -a 'uitour:' "$OUT/client-log.txt" | grep -av 'uitour: still ' || true
 

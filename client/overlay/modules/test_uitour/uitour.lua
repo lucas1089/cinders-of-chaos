@@ -311,6 +311,35 @@ local function panelTour(view, done)
       return 'no sidebars, hotbar offset ' .. offset
     end})
   end
+  if cfg.only and cfg.only.orb_preview and cfg.only.screen_hud and view.id == 'desktop' then
+    -- Change only the test widgets. No player events, damage, purchases or server writes.
+    local saved = {}
+    local function preview(id, fill)
+      local w = modules.game_interface.getRootPanel():getChildById(id)
+      local liquid, label = w:getChildById('liquid'), w:getChildById('value')
+      assert(liquid:getUiShader() == 'chaos_ui_orb', 'missing liquid shader on ' .. id)
+      local phase = liquid:getUiShaderParam(2)
+      if not saved[id] then
+        saved[id] = {liquid:getUiShaderParam(0), label:getText()}
+      end
+      liquid:setUiShaderParams(fill or saved[id][1], fill and 0.32 or 0, phase, 1)
+      label:setText(fill and tostring(math.floor(fill * 100)) .. '%' or saved[id][2])
+    end
+    table.insert(plan, 4, {'orb_sample', function()
+      preview('healthOrb', 0.68)
+      preview('manaOrb', 0.35)
+      return 'simulated widget fills'
+    end})
+    table.insert(plan, 5, {'orb_recovery', function()
+      preview('healthOrb', 0.28)
+      preview('manaOrb', 0.84)
+      return 'simulated widget fills'
+    end})
+    table.insert(plan, 6, {'orb_restored', function()
+      preview('healthOrb')
+      preview('manaOrb')
+    end})
+  end
   local i = 0
   local function step()
     i = i + 1

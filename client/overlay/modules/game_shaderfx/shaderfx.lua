@@ -2,7 +2,7 @@
 --   liquid orbs   two orbs beside the chat panel, health at its left edge and mana at its right edge, bottom-aligned
 --                 with it (anchored to bottomSplitter, so they follow its resize and move; game_chatpanel centres the
 --                 group and leaves out the orbs on a window too narrow for them). Health and mana as a moving liquid
---                 (chaos_ui_orb); a change of the value makes it slosh. Option liquidOrbs (off by default), size
+--                 (chaos_ui_orb); a change of the value makes it slosh. Option liquidOrbs (on by default), size
 --                 liquidOrbSize (small / medium / large, medium by default).
 --   frame shine   a light sweep across the rarity frame of legendary-and-up and unique items in inventory and
 --                 container slots (chaos_ui_shine; game_itemrarity calls onRarityFrame). Option rarityFrameShine.
@@ -15,7 +15,7 @@ local L = ShaderFxLogic
 
 local orbs -- {health = widget, mana = widget} while the orbs exist
 local orbsFit = true -- game_chatpanel: false when the window leaves no room for them beside the chat
-local options = { shine = true, orbs = false, orbSize = L.ORB_DEFAULT_SIZE }
+local options = { shine = true, orbs = true, orbSize = L.ORB_DEFAULT_SIZE }
 local orbState = {} -- 'health' / 'mana' -> {fill, slosh}
 local suppressed = false -- docked mode with the globes off: no orbs at all, whatever the liquid option says
 local dock = nil -- {diameter} while the orbs are docked in the central hotbar (game_hotbar, O414)
@@ -323,7 +323,7 @@ local function applyOrbs()
 end
 
 -- game_hotbar: dock the orbs into the hotbar's end caps (diameter in pixels) or give them back (nil). Without the
--- liquid orbs option the docked globes are plain filled discs. suppress: the player turned the globes off, so no orbs
+-- liquid orbs option the docked globes are static shaded globes. suppress: the player turned the globes off, so no orbs
 -- are drawn beside the splitter either.
 function setOrbDock(diameter, suppress)
   local wanted = tonumber(diameter) and { diameter = tonumber(diameter) } or nil

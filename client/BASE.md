@@ -175,7 +175,7 @@ The client is an OTClient-family engine whose wire protocol matches the server: 
     sharing a program keep their own values). An image shader that is not registered now draws the plain image (it drew
     nothing). Options: a new panel at the bottom of Options > Graphics with `rarityOutlineMap` ("Rarity outline on
     dropped items"), `rarityOutlineSlots` ("Rarity outline in bags and inventory"), `rarityFrameShine` ("Shine on
-    legendary and unique frames"), all on, and `liquidOrbs` ("Liquid health and mana orbs", off); each `apply` hands
+    legendary and unique frames"), all on, and `liquidOrbs` ("Liquid health and mana orbs", initially off, on by default since 0256); each `apply` hands
     the value to `game_itemrarity` / `game_shaderfx`. Checked: the chain 0001-0044 applies to the `windows-assets` base
     client with no fuzz and 0048 applies after it (`patch --dry-run`); every changed C++ file compiles
     (`g++ -std=c++20 -fsyntax-only`); the two GLSL programs in the patch compile as desktop GLSL 1.10 and GLSL ES 1.00

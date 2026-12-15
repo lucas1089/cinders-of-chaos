@@ -76,36 +76,40 @@ void main()
     float wave = sin(uv.x * 9.0 + t * 2.1) * amp
                + sin(uv.x * 17.0 - t * 3.3) * amp * 0.45
                + sin(uv.x * 4.0 + t * 0.9 + 1.7) * amp * 0.8;
-    // at 0 or 1 the surface sits outside the orb, so an empty orb is empty and a full one full
-    float level = 1.0 - mix(-0.04, 1.04, fill) + wave * step(0.001, fill) * step(fill, 0.999);
-    // the surface is a disc seen a little from above: it curves down at the sides, most at half full
-    level += 0.06 * (1.0 - (uv.x - 0.5) * (uv.x - 0.5) * 4.0) * sin(3.14159 * fill);
-    float below = smoothstep(level - 0.006, level + 0.006, uv.y);
-
+    // Read height in screen space. Lens distortion applies to the currents only,
+    // so even the first and last few percent remain visible.
+    float span = 4.0 * fill * (1.0 - fill);
+    float meniscus = (0.018 - 0.13 * c.x * c.x) * span;
+    float level = 1.0 - fill + meniscus + wave * span;
+    float dy = v_TexCoord.y - level;
+    float below = smoothstep(-0.009, 0.009, dy);
     vec3 tint = u_Color.rgb;
-    float depth = clamp((uv.y - level) / max(0.05, 1.0 - level), 0.0, 1.0);
+    float depth = clamp(dy / max(0.05, fill), 0.0, 1.0);
     float sw = swirl(uv + vec2(0.0, -t * 0.03), t);
-    vec3 liquid = tint * (0.55 + 0.6 * sw) * (1.05 - 0.45 * depth);
-    // small bubbles rising, lighter the nearer the surface
-    liquid += mix(tint, vec3(1.0), 0.25) * bubbles(uv, t) * 0.5 * (1.0 - depth);
-    // the surface line: a thin light band right under the level
-    float foam = smoothstep(0.03, 0.0, abs(uv.y - level - 0.012));
-    liquid = mix(liquid, mix(tint, vec3(1.0), 0.55), foam * (0.35 + 0.5 * u_Params.w) * below);
-
+    // Light refracted through the lower hemisphere, moving with the current.
+    float focus = length((uv - vec2(0.57, 0.78)) * vec2(1.8, 3.6));
+    float pool = 1.0 - smoothstep(0.0, 0.68, focus + 0.22 * (sw - 0.5));
+    vec3 liquid = tint * (0.64 + 0.86 * sw) * (1.13 - 0.35 * depth);
+    liquid += mix(tint, vec3(1.0), 0.24) * bubbles(uv, t) * (0.62 - 0.36 * depth);
+    liquid += (tint + vec3(0.16)) * pool * (0.35 + sw);
+    float foam = (1.0 - smoothstep(0.0, 0.036, abs(dy - 0.012))) * smoothstep(0.0, 0.18, span);
+    liquid = mix(liquid, mix(tint, vec3(1.0), 0.57), foam * (0.35 + 0.5 * u_Params.w));
     vec3 glass = vec3(0.05, 0.045, 0.06) + tint * (0.06 + 0.05 * (1.0 - nz));
     vec3 col = mix(glass, liquid, below);
     // the ball lit from the upper left, an inner shadow at the rim
     vec2 p = v_TexCoord;
     float lit = clamp(dot(vec3(c * 2.0, nz), vec3(-0.45, -0.55, 0.7)), 0.0, 1.0);
-    col *= 0.35 + 0.75 * lit;
-    col *= 1.0 - 0.65 * smoothstep(0.72, 1.0, r);
+    col *= 0.64 + 0.55 * lit;
+    col *= 1.0 - 0.72 * smoothstep(0.69, 1.0, r);
     // fresnel rim light, stronger at the top
     float fres = pow(1.0 - nz, 3.0) * (0.6 + 0.4 * (1.0 - p.y));
     col += mix(tint, vec3(1.0), 0.5) * fres * 0.5;
     // the window highlight: a sharp oval at the upper left, turned like the noise grid, and a small glint under it
-    vec2 e = vec2((p.x - 0.34) / 0.13, (p.y - 0.27) / 0.085);
-    e = vec2(0.8 * e.x + 0.6 * e.y, -0.6 * e.x + 0.8 * e.y);
-    col += vec3(1.0) * (1.0 - smoothstep(0.75, 1.0, length(e))) * 0.9;
+    vec2 d = p - vec2(0.315, 0.235);
+    float spec = length(vec2(dot(d, vec2(0.82, -0.57)) / 0.143,
+                             dot(d, vec2(0.57, 0.82)) / 0.064));
+    col += vec3(0.23) * (1.0 - smoothstep(0.0, 2.6, spec));
+    col += vec3(0.76) * (1.0 - smoothstep(0.48, 1.1, spec));
     col += vec3(1.0) * (1.0 - smoothstep(0.012, 0.03, length(p - vec2(0.25, 0.38)))) * 0.8;
     // a soft crescent reflection along the bottom of the rim
     float crescent = smoothstep(0.86, 0.92, r) * (1.0 - smoothstep(0.92, 0.98, r)) * smoothstep(0.55, 0.85, p.y)
