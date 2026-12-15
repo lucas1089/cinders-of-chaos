@@ -12142,7 +12142,11 @@ outcome. The text alone cannot prove that a collision occurred.
 potion counts in that order. Departure is after any town purchases.
 A missing reading, including after death, does not mean zero.
 At planned shop stops the walker aims for 100 health and 300 mana
-potions even when it has one full mana stack left. A partial reserve
+potions even when it has one full mana stack left. The Act I trip
+to Grael targets 500 mana potions instead. In run 49606376499 the
+walker reached the fortress with 10 of 300 left. It may buy an extra
+stack for the descent and another for the return, paying the regular
+NPC price and checking each delivery. A partial reserve
 only needs the missing units. Check cash, capacity and space again
 before each reserve order and stop on a partial delivery.
 If the initial order supplied all the health potions but no mana

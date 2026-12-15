@@ -1704,6 +1704,20 @@ for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
     eq(report['after'], (100, arrivals[-1] if arrivals else left), 'keep actual count on partial delivery')
 
 
+eq([t['shop']['mana_target'] for t in planned if 'shop' in t], [300, 500], 'extra stock only on the Act I trip')
+for slots, bank, delivered in [(3, 14750, [300, 400, 500]), (3, 14749, [300, 400]),
+                                (1, 29593, [300]), (3, 29593, [300, 355])]:
+    shopper = Seller(Map(), 'Fortress')
+    shopper.visits = []
+    shopper.bag = dict(slots=slots, free=1708600, bank=bank)
+    shopper.inventory = [(100, 205)] * 2 + [(100, n) for n in delivered]
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), planned[6]['shop'], report))
+    eq(shopper.visits, [('Veyra', (0, n)) for n in [95, 100, 100][:len(delivered)]], 'bounded orders for the fortress')
+    eq(report['after'], (100, delivered[-1]), 'stop when reserves run out or delivery is partial')
+    eq(report['requested'], (0, len(delivered) * 100 - 5), 'subtract the supplies carried home')
+
+
 class QuestWalker(Bot):
     async def helper(self, command, kind, wait=4.0):
         r = await super().helper(command, kind, wait)

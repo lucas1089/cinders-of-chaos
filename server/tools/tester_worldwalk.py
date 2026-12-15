@@ -347,7 +347,9 @@ def story_plan(world):
                 if npc.get('kind') in ('apothecary', 'loot_buyer') and npc.get('npc') and pos(npc.get('at')):
                     vendors.setdefault(npc['kind'], target(rid + ':' + npc['kind'], 'npc', rid, pos(npc['at']), npc['npc']))
             if 'apothecary' in vendors:
-                departure['shop'] = vendors['apothecary']
+                # 49606376499 spent 290 of 300 on the way to Fortaleza.
+                # Act I still has the descent to Grael and the return trip.
+                departure['shop'] = dict(vendors['apothecary'], mana_target=500 if index == 1 else 300)
                 if 'loot_buyer' in vendors:
                     departure['shop']['buyer'] = vendors['loot_buyer']
         for step, mark in enumerate(steps, 1):
@@ -449,7 +451,9 @@ async def camp_supplies(io, ex, state, shop, record):
 
     before = await stock('before')
     record['before'] = before
-    if not before or (before[0] >= 100 and before[1] >= 300):
+    mana_target = shop.get('mana_target', 300)
+    record['mana_target'] = mana_target
+    if not before or (before[0] >= 100 and before[1] >= mana_target):
         return 'foot'
     # Only the regular Loot Buyer can make room here. No bag top-up or item drops.
     buyer = shop.get('buyer')
@@ -496,8 +500,8 @@ async def camp_supplies(io, ex, state, shop, record):
                 previous = None  # never build a reserve on a partial delivery
         # A quieter walk may bring a partial reserve back to town. Finish
         # each stack before starting the next one, checking the actual cost.
-        for target_mp, stage in ((200, 'reserve'), (300, 'return')):
-            if previous is None or not io.alive():
+        for target_mp, stage in ((200, 'reserve'), (300, 'return'), (400, 'boss'), (500, 'home')):
+            if target_mp > mana_target or previous is None or not io.alive():
                 break
             held = record['after']
             amount = target_mp - held[1]
