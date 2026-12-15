@@ -3386,7 +3386,7 @@ function commands.tile(player, arg)
 		return
 	end
 	local info = journeyTile(p.x, p.y, p.z) or {}
-	tell(player, "tile", {x = p.x, y = p.y, z = p.z, ground = tile:getGround() ~= nil, solid = tile:hasFlag(TILESTATE_BLOCKSOLID) or false,
+	tell(player, "tile", {pos = posOf(here), x = p.x, y = p.y, z = p.z, ground = tile:getGround() ~= nil, solid = tile:hasFlag(TILESTATE_BLOCKSOLID) or false,
 		creature = tile:getTopCreature() ~= nil, house = houseTile(tile), pz = tile:hasFlag(TILESTATE_PROTECTIONZONE) or false,
 		dest = info.dest, change = info.change})
 end

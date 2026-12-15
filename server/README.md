@@ -12145,7 +12145,9 @@ Before each story objective the walker checks the installed zone's minimum
 level. A lower level stops the run and reports both values. Before a hunt,
 waypoint or boss, fewer than 50 health or mana potions triggers a walk to
 the local apothecary. The second prologue hunt and the first hunt of each
-later act aim for 100 of each, plus a second mana stack when affordable.
+later act aim for 100 health and up to 300 mana potions, one mana stack
+at a time. Before each further stack the walker checks slots, capacity and
+cash again. It skips that trip when the stacks are full or unaffordable.
 Each type is ordered separately. A short delivery gets one inventory and
 balance recheck and one retry for the missing amount. Unknown inventory
 or fewer than 50 of either type after shopping blocks departure. The JSON
@@ -12156,6 +12158,27 @@ coverage. Regional PASS can include deaths. Deaths cover all sessions.
 Step refusal signals count movement-window messages, which can overlap
 another action. Observed blockage positions include recorded path refusals,
 blocked patrol destinations and sampled stuck positions.
+For long story trips (100 tiles or more), the tester prefers less crowded
+roads. It uses the static spawn file already used to plan hunts. Each
+spawn within five tiles adds one eighth of a step to the route cost,
+capped at half a step per tile. This never closes a route. Short trips
+keep the regular search. This estimate cannot predict actual combat.
+The story walker rechecks the next tile before sending a step. In each
+JSON row, `step_events` separates replans before a packet (occupied, solid,
+changed origin, missing ground or reply) from generic errors during a step.
+A position read distinguishes a refused step, an arrival and an uncertain
+outcome. The text alone cannot prove that a collision occurred.
+`supplies.departure` and `supplies.arrival` hold observed health and mana
+potion counts in that order. Departure is after any town purchases.
+A missing reading, including after death, does not mean zero.
+When the previous move appears to be pending, the walker reads the
+tile again after 200 ms without replaying the step.
+Both "not possible" and "not enough room" trigger a position check
+during a step. An unexpected landing prompts a new path without
+reporting a blocked tile.
+Only the story test uses a shorter recent-hit window for movement and
+attacks and saves potions during quiet periods. A fast mana drain or
+low health restores the regular combat threshold.
 
 Regular regional runs report later failures and changed targets separately
 from the first round in the Markdown and JSON reports.

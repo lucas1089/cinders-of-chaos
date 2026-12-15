@@ -1580,6 +1580,23 @@ sample['campaign']['cities'][0]['npcs'].append({'kind': 'loot_buyer', 'at': [100
 camp = W.story_plan(sample)[0]['targets'][2]['shop']
 
 
+# One supply stop at the quest giver's own town before the next act's first hunt.
+next_act = _copy.deepcopy(sample)
+next_act['campaign']['acts'].append({'id': 'b', 'zones': ['one', 'two', 'three']})
+next_act['campaign']['cities'][0]['serves'].append('b')
+planned = W.story_plan(next_act)[0]['targets']
+eq([(t['act_index'], t['step']) for t in planned if 'shop' in t], [(0, 3), (1, 2)], 'return to town before next hunt')
+eq(len(planned), 10, 'the supply stop is not another quest objective')
+eq(planned[6]['shop']['buyer']['n'], 'Loot Buyer', 'local buyer on the way back')
+next_act['campaign']['cities'][0]['serves'].remove('b')
+next_act['campaign']['cities'].append({'serves': ['b'], 'npcs': [
+    {'kind': 'quest', 'at': [1020, 1000, 7], 'npc': 'Second guide'}]})
+eq('shop' in W.story_plan(next_act)[0]['targets'][6], False, 'no detour to a different town')
+next_act['campaign']['cities'][1]['npcs'].append({'kind': 'apothecary', 'at': [1018, 1000, 7], 'npc': 'Local'})
+local_shop = W.story_plan(next_act)[0]['targets'][6]['shop']
+eq((local_shop['n'], 'buyer' in local_shop), ('Local', False), 'only use vendors in the quest town')
+
+
 def purchase(inventory, shop=camp, scheduled=True, **bag):
     shopper = Shopper(Map(), 'Buyer')
     shopper.inventory = inventory
@@ -1594,14 +1611,13 @@ def purchase(inventory, shop=camp, scheduled=True, **bag):
 
 
 # Live 49588847965: health arrived but the 53 mana potions did not.
-how, visits, report = purchase([(98, 80), (94, 47), (100, 47), (100, 47), (100, 57), (100, 100), (100, 200)])
-eq(visits, [('Veyra', (6, 0)), ('Veyra', (0, 53)), ('Veyra', (0, 43)), ('Veyra', (0, 100))], 'retry only the observed deficit')
+how, visits, report = purchase([(98, 80), (94, 47), (100, 47), (100, 47), (100, 57), (100, 100), (100, 200), (100, 300)])
+eq(visits, [('Veyra', (6, 0)), ('Veyra', (0, 53)), ('Veyra', (0, 43)), ('Veyra', (0, 100)), ('Veyra', (0, 100))], 'retry only the observed deficit')
 eq(report['orders'][1]['refusal'], 'short delivery', 'name a partial delivery')
-eq((how, report['after']), ('foot', (100, 200)), 'actual inventory after recovery')
+eq((how, report['after']), ('foot', (100, 300)), 'actual inventory after recovery')
 how, visits, report = purchase([(100, 9)] * 5, scheduled=False)
 ok(how.startswith('insufficient supplies') and len(visits) == 2, 'unscheduled return and bounded failure')
 eq(purchase([(100, 50)], scheduled=False)[1], [], 'reserve at threshold')
-eq(purchase([(100, 100)])[1], [], 'no unnecessary shopping')
 how, visits, report = purchase([(100, 9)] * 3 + [(100, 100)], bank=0)
 eq(visits, [('Veyra', (0, 91))], 'delayed delivery never bought twice')
 how, visits, report = purchase([(100, 9)] * 4 + [(100, 100)], slots=0)
@@ -1645,6 +1661,19 @@ st = W.new_state([short], {})
 asyncio.run(W.walk_foot(walker, walker, st, short))
 eq(st['retreats'][0]['result'], 'foot', 'retreat walks to the anchor')
 ok(W.cheb(walker.pos, short['start']) <= 1 and not st['teleports'], 'near the temple without test commands')
+
+
+# Up to three mana stacks at a planned stop, one stack at a time, each checked against the bag.
+how, visits, report = purchase([(100, 100), (100, 100), (100, 200), (100, 300)])
+eq(visits, [('Veyra', (0, 100)), ('Veyra', (0, 100))], 'third mana stack on a planned stop')
+eq(report['after'], (100, 300), 'count the confirmed stacks')
+how, visits, report = purchase([(100, 125), (100, 125), (100, 200), (100, 300)])
+eq(visits, [('Veyra', (0, 75)), ('Veyra', (0, 100))], 'finish a partial stack before the next')
+how, visits, report = purchase([(100, 150), (100, 150), (100, 190), (100, 190), (100, 195)])
+eq(visits, [('Veyra', (0, 50)), ('Veyra', (0, 10))], 'never build a stack on a partial delivery')
+eq(purchase([(100, 300)])[1], [], 'no trip with three stacks')
+eq(purchase([(100, 100)], free=26999)[1], [], 'no trip for a stack the bag cannot carry')
+eq(purchase([(100, 100)], scheduled=False)[1], [], 'an unscheduled stop keeps the reserve rule')
 
 
 class QuestWalker(Bot):

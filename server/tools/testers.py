@@ -1773,6 +1773,13 @@ class ExploreIO(JourneyIO):
     """what tester_explore.explore_once needs of a bot in game (O803): steps at a person's pace with a stop now and then, a look round, a
     greeting, the plan for the staff map; the helper, the clock and the single steps are JourneyIO's"""
 
+    def under_attack(self):
+        # The combat state lasts six seconds after a hit. A stale combat
+        # indicator alone should not stop a walker on a clear road.
+        if getattr(self.bot.args, 'only', None) == 'story':
+            return TC.in_fight(self.now(), self.bot.hit_at, self.bot.health_hist, TC.STORY_HIT_WINDOW)
+        return self.bot.in_fight(self.now())
+
     async def finish_skirmish(self):
         """Give the normal rotation time to clear nearby attackers before pulling the next pack."""
         if not getattr(getattr(self.bot, 'args', None), 'foot_campaign', False):
@@ -1781,7 +1788,7 @@ class ExploreIO(JourneyIO):
         # Keep moving after one pause until the fight signal actually clears.
         if not self.alive():
             return
-        if not self.bot.in_fight(self.now()):
+        if not self.under_attack():
             self.skirmish_waited = False
             return
         if getattr(self, 'skirmish_waited', False):
@@ -1792,7 +1799,7 @@ class ExploreIO(JourneyIO):
             self.skirmish_seconds = getattr(self, 'skirmish_seconds', 0) + 1
             if not self.alive():
                 return
-            if not self.bot.in_fight(self.now()):
+            if not self.under_attack():
                 self.skirmish_waited = False
                 return
 
@@ -1800,7 +1807,9 @@ class ExploreIO(JourneyIO):
         """the steps of an engine path at a person's pace; -> (steps done, index of the refused step or None)"""
         bot = self.bot
         rng = bot.rng()
-        refused = bot.walk_refused
+        story = getattr(bot.args, 'only', None) == 'story' and getattr(bot.args, 'foot_campaign', False)
+        origin = getattr(bot, 'last_pos', None) if story else None
+        previous = None
         done = 0
         for i, (dx, dy) in enumerate(steps):
             if getattr(bot, 'retreat_reason', None):
@@ -1811,18 +1820,66 @@ class ExploreIO(JourneyIO):
                     raise TWW.Retreat(bot.retreat_reason)
             if not self.alive():
                 break
+            if origin is not None:
+                # Monsters can move onto a path between the plan and the
+                # step. Give the planner the actual position on the next leg.
+                dest = (origin[0] + dx, origin[1] + dy, origin[2])
+                tile = await self.helper('tile %d %d %d' % dest, 'tile', 1.0)
+                if not self.alive():
+                    break
+                reason = TE.step_obstacle(origin, tile)
+                # A slow step can still be queued at the next tile read.
+                # Wait once, and recheck both the origin and the destination.
+                if reason == 'position changed' and done and TE.pos_of(tile.get('pos')) == previous:
+                    await asyncio.sleep(0.2)
+                    if not self.alive():
+                        break
+                    tile = await self.helper('tile %d %d %d' % dest, 'tile', 1.0)
+                    if not self.alive():
+                        break
+                    reason = TE.step_obstacle(origin, tile)
+                if reason:
+                    self.step_note(reason, dest)
+                    return done, None
+            refused = bot.walk_refused
+            # The engine can also answer a blocked move with "not enough
+            # room". That line alone can just as easily concern inventory.
+            room = getattr(bot, 'room_fails', 0)
             bot.walk_until = time.monotonic() + 1.5
             bot.conn.send(bytes([STEP_BYTES[(dx, dy)]]))
             bot.moved()
             await bot.conn.w.drain()
             pause, linger = TE.step_pause(rng)
+            if story and linger and bot.in_fight(self.now()):
+                pause, linger = TE.STEP_PAUSE[1], False
             await asyncio.sleep(pause)
-            if bot.walk_refused != refused:
+            if story:
+                bot.walk_until = 0.0
+            room_message = story and getattr(bot, 'room_fails', 0) > room
+            if bot.walk_refused != refused or room_message:
+                if origin is not None:
+                    actual = await TWW.where(self)
+                    if actual == dest:
+                        self.step_note('message after arrival', dest)
+                        done += 1
+                        previous, origin = origin, dest
+                        continue
+                    if actual != origin:
+                        self.step_note('unconfirmed', dest)
+                        return done, None  # a floor change is not a refused step
+                    self.step_note('refused', dest)
                 return done, i
+            if origin is not None:
+                previous, origin = origin, dest
             done += 1
             if linger:
                 await bot.look_around(1)
         return done, None
+
+    def step_note(self, reason, dest):
+        stats = self.__dict__.setdefault('step_events', {})
+        stats[reason] = stats.get(reason, 0) + 1
+        self.bot.results.log(self.bot, 'do', 'campaign step %s at %s' % (reason, dest))
 
     async def turn(self, d):
         if self.alive():
@@ -3008,7 +3065,10 @@ class TesterBot(LT.Bot):
             if self.shield_sent is not None:
                 self.last_fail = detail   # O983: the refusal that came while a shield cast waits for its words
             if detail == 'not possible' and now < self.walk_until:
-                detail = WALKED_INTO  # a blind step into a wall, a counter or a creature: the engine says so
+                # A generic refusal can belong to another action in the
+                # same beat. The story walker checks where it actually landed.
+                detail = ('not possible (during campaign step)' if getattr(self.args, 'only', None) == 'story'
+                          else WALKED_INTO)
                 self.walk_refused += 1   # O800: a path walk stops and asks again
             elif detail == 'not possible':
                 # O802: 69575 plain "not possible" in the 4 h run of 2026-11-29 with only the first one's action named (opcodes:usekey);
@@ -3434,8 +3494,12 @@ class TesterBot(LT.Bot):
         role, fight = self.mana_role(), self.in_fight(now)   # O1009: the mana rules of the class role, in a fight or out of one
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
         quiet = TC.drag_hold(getattr(self, 'drag_quiet', False), self.health)   # O990: a drag of a check is not cut by a potion or the shield
-        mana_fast = TC.mana_falling_fast(getattr(self, 'mana_hist', None), now)
-        threshold = TC.campaign_potion_at(role, fight, self.health, mana_fast) if continuous else TC.mana_potion_at(role, fight)
+        mana_fast = TC.mana_falling_fast(getattr(self, 'mana_hist', None), now)   # O1010: the shield emptied faster than it lasts
+        story = continuous and getattr(self.args, 'only', None) == 'story'
+        attacked = TC.in_fight(now, self.hit_at, self.health_hist, TC.STORY_HIT_WINDOW) if story else fight
+        threshold = (TC.story_potion_at(role, attacked, self.health, mana_fast) if story
+                     else TC.campaign_potion_at(role, fight, self.health, mana_fast) if continuous
+                     else TC.mana_potion_at(role, fight))
         if pot and self.cid and not quiet and self.ready.get('potion', 0) <= now and TC.mana_potion_due(
                 self.health, self.mana, self.mana_max, threshold):
             self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0) + struct.pack('<I', self.cid))   # O663: a person drinks a mana potion
@@ -3510,7 +3574,7 @@ class TesterBot(LT.Bot):
             return
         if TC.rotation_quiet(self.rest_since is not None and now - self.rest_since < TC.BACK_WAIT_MAX, fight):
             return   # O1009: no attack spell in the temple while the bot rests after a flee or a death and nothing hits it
-        if continuous and not fight:
+        if continuous and not attacked:
             return  # keep mana for the hunt instead of casting attacks on empty paths
         if self.rotation_paused:   # O686 phase 8: a check casts the pair of spells itself (the rotation would take the attack group between the two)
             return
@@ -3550,7 +3614,8 @@ class TesterBot(LT.Bot):
                 self.helper.pop('error', None)
                 self.results.helper_answer('answered', time.monotonic() - t0)
                 return err
-            await asyncio.sleep(0.2)
+            # Do not spend most of a step waiting to notice a tile reply.
+            await asyncio.sleep(0.03 if kind == 'tile' and getattr(self.args, 'foot_campaign', False) else 0.2)
         if self.alive and not self.died:
             self.results.helper_answer('lost', time.monotonic() - t0)
         return None
@@ -10308,6 +10373,8 @@ def worldwalk_setup(a, bots, results, clock):
     TWW.ROUTES['router'] = None
     if world is not None and regions:   # O988: the way on the map the server runs (tester_worldroute.py); None: the plain legs
         TWW.ROUTES['router'] = TWR.Router.load(a.server_dir, world['id'], log=lambda m: print(m, flush=True))
+        if getattr(a, 'only', '') == 'story' and TWW.ROUTES['router'] is not None:
+            TWW.ROUTES['router'].prefer_quiet_roads(TWW.spawn_monsters(world['spawn']))
         print('world walk (O988): map routes %s' % ('on' if TWW.ROUTES['router'] is not None else 'off (the plain legs)'), flush=True)
     if world is None:
         print('world walk (O985): no generated world installed in %s (data/world/chaos_world.json naming the mapName of config.lua): '

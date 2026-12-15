@@ -318,8 +318,8 @@ def story_plan(world):
     marks = []
     for index, act in enumerate(camp.get('acts', [])):
         rid = 'act:' + act['id']
-        giver = next((n for c in cities if act['id'] in c.get('serves', [])
-                      for n in c.get('npcs', []) if n.get('kind') == 'quest'), None)
+        town, giver = next(((c, n) for c in cities if act['id'] in c.get('serves', [])
+                            for n in c.get('npcs', []) if n.get('kind') == 'quest'), (None, None))
         if not giver or not pos(giver.get('at')) or not act.get('zones'):
             return []
         steps = [target(rid + ':talk', 'npc', rid, pos(giver['at']), giver['npc'])]
@@ -431,26 +431,45 @@ async def story_credit(io, ex, state, t):
     return 'quest credit not observed'
 
 
-# One regular stack per type, plus a mana stack if the bag and balance allow it.
+# One regular stack per type, plus up to two mana stacks if the bag and
+# balance allow them. Run 49588847965 left for the Well with 9 mana potions
+# after two hunts used 20 and 38, and died there.
 MIN_RESERVE = 50
 STACK = 100
+MANA_STACKS = 3
+
+
+async def potion_stock(io, record, stage):
+    """Read the actual bag, not the number of use packets sent."""
+    answer = await io.helper('count 7618 7620', 'count', ANSWER)
+    if not isinstance(answer, dict) or answer.get('err'):
+        return None
+    record[stage + '_bag'] = {k: answer.get(k, 0) for k in ('slots', 'free', 'money', 'bank')}
+    counts = {item['id']: item['n'] for item in answer.get('n', [])}
+    if 7618 in counts and 7620 in counts:
+        return counts[7618], counts[7620]
+
+
+def can_buy_mana(bag, amount):
+    return (bag.get('slots', 0) > 0 and bag.get('free', 0) >= amount * 270
+            and bag.get('bank', 0) + bag.get('money', 0) >= amount * 50)
 
 
 async def camp_supplies(io, ex, state, shop, record, scheduled=True):
     """Normal NPC transaction. Only the observed inventory changes confirm a purchase."""
     async def stock(stage):
-        answer = await io.helper('count 7618 7620', 'count', ANSWER)
-        if not isinstance(answer, dict) or answer.get('err'):
-            return None
-        record[stage + '_bag'] = {k: answer.get(k, 0) for k in ('slots', 'free', 'money', 'bank')}
-        counts = {item['id']: item['n'] for item in answer.get('n', [])}
-        if 7618 in counts and 7620 in counts:
-            return counts[7618], counts[7620]
+        return await potion_stock(io, record, stage)
 
     before = await stock('before')
     record['before'] = before
-    if before and min(before) >= (STACK if scheduled else MIN_RESERVE):
-        return 'foot'
+    if before:
+        hp, mp = before
+        if not scheduled and min(before) >= MIN_RESERVE:
+            return 'foot'
+        # A planned stop with full stacks only walks to town for a mana stack it can pay for and carry.
+        if scheduled and hp >= STACK and mp >= STACK and (
+                mp >= STACK * MANA_STACKS or not can_buy_mana(record['before_bag'], STACK - mp % STACK)):
+            return 'foot'
     if not before or not shop:
         return 'insufficient supplies: inventory unavailable' if not before else 'insufficient supplies: no local apothecary'
     # Only the regular Loot Buyer can make room here. No bag top-up or item drops.
@@ -473,12 +492,13 @@ async def camp_supplies(io, ex, state, shop, record, scheduled=True):
     orders = record['orders'] = []
     requested = [0, 0]
     bag = record.get('shop_bag', {})
-    for index, goal in ((0, STACK), (1, STACK), (1, STACK * 2)):
+    goals = [(0, STACK)] + [(1, STACK * n) for n in range(1, MANA_STACKS + 1 if scheduled else 2)]
+    for index, goal in goals:
         if not held or not io.alive():
             break
         if goal > STACK:
-            if (min(held) < STACK or bag['slots'] < 1 or bag['free'] < STACK * 270
-                    or bag['bank'] + bag['money'] < STACK * 50):
+            # Finish each stack before the next one, with the actual cost; never build on a partial delivery.
+            if held[0] < STACK or held[1] < goal - STACK or not can_buy_mana(bag, goal - held[index]):
                 break
         for attempt in range(2):
             amount = goal - held[index]
@@ -511,7 +531,7 @@ async def camp_supplies(io, ex, state, shop, record, scheduled=True):
             held = await stock('retry')
             bag = record.get('retry_bag', {})
             event.update(rechecked=held, rechecked_bag=bag)
-            if not held or (goal > STACK and bag['money'] + bag['bank'] < (goal - held[index]) * 50):
+            if not held or (goal > STACK and not can_buy_mana(bag, goal - held[index])):
                 break
         if not held or held[index] < MIN_RESERVE:
             break
@@ -538,6 +558,8 @@ async def foot_target(io, ex, state, t, near, supplies, story):
                 return how
     if not io.alive() or state['teleports']:
         return 'interrupted'
+    if story:
+        supplies['departure'] = await potion_stock(io, supplies, 'departure')
     how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
     if how == 'foot' and story:
         if t['kind'] == 'npc':
@@ -562,6 +584,8 @@ async def walk_foot(io, ex, state, region):
         goal = (t['x'], t['y'], t['z'])
         how = 'unexpected start'
         supplies = {}
+        if region['id'] == 'story':
+            io.step_events = {}
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
         if start is not None and (resumed or start == expected or (
@@ -579,6 +603,8 @@ async def walk_foot(io, ex, state, region):
                     bot.retreating = False
                 state.setdefault('retreats', []).append(dict(key=t['key'], reason=str(retreat), anchor=anchor, result=back))
                 how = 'retreated on foot (%s): %s' % (retreat, back)
+        if region['id'] == 'story' and io.alive():
+            supplies['arrival'] = await potion_stock(io, supplies, 'arrival')
         end = await where(io) if io.alive() else None
         if run_ended(io):
             return  # the remaining targets are incomplete, not a path failure
@@ -597,6 +623,7 @@ async def walk_foot(io, ex, state, region):
             tries=1 + int(resumed) + state.get('foot_retries', 0) - retries, extra={'resumed': resumed, 'start': start, 'end': end, 'supplies': supplies,
                           'blocked_spawns': state.get('blocked_spawns', {}).get(t['key'], []),
                           'skirmish_seconds': getattr(io, 'skirmish_seconds', 0) - waited,
+                          'step_events': getattr(io, 'step_events', {}),
                           'credit': state.get('credit', {}).get(t['key'])})
         if not ok:
             break
