@@ -2,9 +2,6 @@
 name: Art pilot
 on:
   workflow_dispatch:
-  push:
-    branches: ['video/w8-sfx-pilot']
-    paths: ['tools/ci/art_pilot/**', '.github/workflows/art-pilot.yml']
 
 permissions:
   contents: read
