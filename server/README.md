@@ -12128,6 +12128,18 @@ act bits and final completion flag. The patrol visits nearby spawn positions
 on the entrance floor. No credit after ten minutes of hunting or fighting
 stops the test. A stopped patrol alone cannot diagnose a broken quest.
 
+The story walker rechecks the next tile before sending a step. In each
+JSON row, `step_events` separates replans before a packet (occupied, solid,
+changed origin, missing ground or reply) from generic errors during a step.
+A position read distinguishes a refused step, an arrival and an uncertain
+outcome. The text alone cannot prove that a collision occurred.
+`supplies.departure` and `supplies.arrival` hold observed health and mana
+potion counts in that order. Departure is after any town purchases.
+A missing reading, including after death, does not mean zero.
+Only the story test uses a shorter recent-hit window for movement and
+attacks and saves potions during quiet periods. A fast mana drain or
+low health restores the regular combat threshold.
+
 Regular regional runs report later failures and changed targets separately
 from the first round in the Markdown and JSON reports.
 

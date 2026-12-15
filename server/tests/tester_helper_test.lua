@@ -5103,6 +5103,7 @@ do
 	say3("explore regions #801")
 	check(last(ex):find('"regions":[', 1, true) and last(ex):find('"key":"1:1:7"', 1, true), "explore regions: the map's places by region")
 	say3("tile 105 105 7 #802")
+	check(last(ex):find('"pos":{"x":100,"y":100,"z":7}', 1, true), "tile includes the walker position")
 	check(last(ex):find('"solid":true', 1, true) and last(ex):find('"creature":false', 1, true), "tile: a wall: " .. last(ex))
 	say3("tile 106 105 7 #803")
 	check(last(ex):find('"creature":true', 1, true) and last(ex):find('"solid":false', 1, true), "tile: a creature in the way")

@@ -2904,6 +2904,58 @@ _medic.keep_alive(527)
 eq(_sent[-1], 'tor ael', 'refresh the shield after the probe with enough mana')
 
 
+# The walker must not send a packet after a stale plan or an occupied tile.
+eq(TC.story_potion_at('shield', False, 100, False), 20, 'regenerate between fights')
+eq(TC.story_potion_at('shield', True, 100, False), 55, 'preserve mana buffer in ordinary combat')
+eq(TC.story_potion_at('shield', True, 100, True), 75, 'keep emergency threshold under burst damage')
+eq(TC.story_potion_at('shield', False, 55, False), 75, 'protect a wounded caster')
+eq(TC.story_potion_at('melee', False, 100, False), 0, 'a resting fighter still does not drink')
+eq(TC.mana_potion_at('shield', True), 75, 'non-campaign shield policy unchanged')
+
+
+class StepProbe(T.ExploreIO):
+    def __init__(self, tile, actual=None):
+        self.bot = self.args = self
+        self.only, self.foot_campaign = 'story', True
+        self.conn, self.walk_refused, self.results = _WConn(), 0, self
+        self.last_pos, self.tile, self.actual = (100, 100, 7), tile, actual
+        self.health_hist, self.hit_at = [], None
+
+    def alive(self):
+        return True
+
+    def rng(self):
+        return random.Random(1)
+
+    def moved(self):
+        if self.actual is not None:
+            self.walk_refused += 1
+
+    def log(self, *args):
+        pass
+
+    async def helper(self, command, kind, wait):
+        if kind == 'campaign':
+            return {'pos': self.actual}
+        eq(command, 'tile 101 99 7', 'check actual diagonal destination')
+        return self.tile
+
+
+_free = dict(pos=[100, 100, 7], ground=True)
+for _tile, _reason in [(dict(_free, solid=True), 'solid'), (dict(_free, creature=True), 'occupied'),
+                       (dict(_free, pos=[99, 99, 7]), 'position changed'), (None, 'no tile reply'),
+                       (dict(_free, ground=False), 'missing ground')]:
+    _probe = StepProbe(_tile)
+    eq(T.asyncio.run(_probe.walk([(1, -1)])), (0, None), 'replan without reporting a refused step')
+    eq((_probe.conn.out, _probe.step_events), ([], {_reason: 1}), 'no movement packet on ' + _reason)
+for _actual, _expected, _outcome in [((101, 99, 7), (1, None), 'message after arrival'),
+                                     ((100, 100, 7), (0, 0), 'refused'), ((99, 99, 7), (0, 0), 'unconfirmed')]:
+    _probe = StepProbe(_free, _actual)
+    eq(T.asyncio.run(_probe.walk([(1, -1)])), _expected, 'verify landing after an ambiguous message')
+    eq(_probe.step_events, {_outcome: 1}, 'step attribution')
+    eq(len(_probe.conn.out), 1, 'one diagonal packet')
+
+
 class Skirmish(T.ExploreIO):
     def __init__(self, seconds, foot):
         self.bot = self.args = self

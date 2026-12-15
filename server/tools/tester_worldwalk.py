@@ -426,16 +426,21 @@ async def story_credit(io, ex, state, t):
     return 'quest credit not observed'
 
 
+async def potion_stock(io, record, stage):
+    """Read the actual bag, not the number of use packets sent."""
+    answer = await io.helper('count 7618 7620', 'count', ANSWER)
+    if not isinstance(answer, dict) or answer.get('err'):
+        return None
+    record[stage + '_bag'] = {k: answer.get(k, 0) for k in ('slots', 'free', 'money', 'bank')}
+    counts = {item['id']: item['n'] for item in answer.get('n', [])}
+    if 7618 in counts and 7620 in counts:
+        return counts[7618], counts[7620]
+
+
 async def camp_supplies(io, ex, state, shop, record):
     """Normal NPC transaction. Only the observed inventory changes confirm a purchase."""
     async def stock(stage):
-        answer = await io.helper('count 7618 7620', 'count', ANSWER)
-        if not isinstance(answer, dict) or answer.get('err'):
-            return None
-        record[stage + '_bag'] = {k: answer.get(k, 0) for k in ('slots', 'free', 'money', 'bank')}
-        counts = {item['id']: item['n'] for item in answer.get('n', [])}
-        if 7618 in counts and 7620 in counts:
-            return counts[7618], counts[7620]
+        return await potion_stock(io, record, stage)
 
     before = await stock('before')
     record['before'] = before
@@ -501,16 +506,22 @@ async def walk_foot(io, ex, state, region):
         goal = (t['x'], t['y'], t['z'])
         how = 'unexpected start'
         supplies = {}
+        if region['id'] == 'story':
+            io.step_events = {}
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
         if start is not None and (start == expected or (not state['rows'] and start[2] == expected[2] and cheb(start, expected) <= 3)):
             how = await camp_supplies(io, ex, state, t['shop'], supplies) if t.get('shop') else 'foot'
             if how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
+                if region['id'] == 'story':
+                    supplies['departure'] = await potion_stock(io, supplies, 'departure')
                 how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
         if how == 'foot' and region['id'] == 'story':
             if t['kind'] == 'npc':
                 await io.npc_hi(t['n'], TE.NPC_WAIT)
             how = await story_credit(io, ex, state, t)
+        if region['id'] == 'story' and io.alive():
+            supplies['arrival'] = await potion_stock(io, supplies, 'arrival')
         end = await where(io) if io.alive() else None
         if run_ended(io):
             return  # the remaining targets are incomplete, not a path failure
@@ -525,6 +536,7 @@ async def walk_foot(io, ex, state, region):
             tries=1 + state.get('foot_retries', 0) - retries, extra={'start': start, 'end': end, 'supplies': supplies,
                           'blocked_spawns': state.get('blocked_spawns', {}).get(t['key'], []),
                           'skirmish_seconds': getattr(io, 'skirmish_seconds', 0) - waited,
+                          'step_events': getattr(io, 'step_events', {}),
                           'credit': state.get('credit', {}).get(t['key'])})
         if not ok:
             break

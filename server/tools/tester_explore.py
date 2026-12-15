@@ -479,6 +479,21 @@ class Explorer:
 
 
 # ------------------------------------------------------------------------------------------------ the exploration walk
+def step_obstacle(origin, tile):
+    '''Reject a stale leg or an obstructed next tile without sending a walk packet.'''
+    if not isinstance(tile, dict) or tile.get('err'):
+        return 'no tile reply'
+    if tile.get('none') or tile.get('ground') is False:
+        return 'missing ground'
+    if pos_of(tile.get('pos')) != origin:
+        return 'position changed'
+    if tile.get('solid'):
+        return 'solid'
+    if tile.get('creature'):
+        return 'occupied'
+    return None
+
+
 def step_target(start, steps, n):
     """the tile the n-th step (0-based) of `steps` leads to from `start`"""
     x, y, z = start
@@ -537,9 +552,11 @@ async def walk_watch(io, ex, world, t, near=1):
                 return 'far'
             if act is None:
                 return 'no way to take the %s' % via.get('how')
-            done, refused_at = await io.walk(TX.raid_path_steps(r.get('path'), diagonal=True))
+            steps = TX.raid_path_steps(r.get('path'), diagonal=True)
+            done, refused_at = await io.walk(steps)
             world['walks']['steps'] += done
-            if refused_at is None:
+            # A preflight interruption is not a refusal or arrival at the stairs.
+            if refused_at is None and done == len(steps):
                 await floor_change(io, act)
                 taken = (here[2] if here is not None else None, (via.get('x'), via.get('y'), via.get('z')))
             last, stalled = None, 0
