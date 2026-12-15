@@ -326,6 +326,9 @@ install_tester_helper() {
   [ -f "$REPO/server/tools/tester_helper.lua" ] && [ -f "$REPO/server/tools/tester_helper_core.lua" ] || die "server/tools/tester_helper.lua is missing"
   cp "$REPO/server/tools/tester_helper.lua" "$SERVER/data/scripts/zz_tester_helper.lua"
   cp "$REPO/server/tools/tester_helper_core.lua" "$SERVER/data/scripts/zz_tester_helper_core.lua"
+  if [[ "${UL_LOOT_TESTER:-0}" == 1 && ",${UT_ONLY:-}," == *,pouches_preview,* ]]; then
+    cp "$REPO/tools/ci/ui_tour_pouches.lua" "$SERVER/data/scripts/zz_ui_tour_pouches.lua"
+  fi
   echo "   tester helper installed (TEST ONLY: data/scripts/zz_tester_helper*.lua)"
 }
 

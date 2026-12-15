@@ -89,6 +89,8 @@ grab() {
 ROWS="$WORK/rows.tsv"
 : > "$ROWS"
 recorder=
+duration=21
+if [[ ",${UT_ONLY:-}," == *,pouches_preview,* ]]; then duration=43; fi
 done_lines=0
 start=$(date +%s)
 while kill -0 "$CLIENT" 2>/dev/null; do
@@ -100,7 +102,7 @@ while kill -0 "$CLIENT" 2>/dev/null; do
     # Opt-in motion proof, only after the HUD appears. Never record login.
     if [[ "$view/$name" == desktop/screen_hud && ",${UT_ONLY:-}," == *,orb_preview,* && -z "$recorder" ]]; then
       ffmpeg -nostdin -loglevel error -y -f x11grab -draw_mouse 0 -framerate 24 -video_size "${sw}x${sh}" \
-        -i "$DISPLAY.0+0,0" -t 21 -c:v libx264 -preset ultrafast -crf 16 -threads 2 -pix_fmt yuv420p \
+        -i "$DISPLAY.0+0,0" -t "$duration" -c:v libx264 -preset ultrafast -crf 16 -threads 2 -pix_fmt yuv420p \
         "$WORK/orbs.mp4" &
       recorder=$!
       PIDS+=("$recorder")

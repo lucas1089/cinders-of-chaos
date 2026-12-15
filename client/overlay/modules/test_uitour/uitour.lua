@@ -340,6 +340,44 @@ local function panelTour(view, done)
       preview('manaOrb')
     end})
   end
+  if cfg.only and cfg.only.pouches_preview and view.id == 'desktop' then
+    local bag, purse = modules.game_bagpanel, nil
+    local at = 1
+    while plan[at][1] ~= 'cinders_inventory' do at = at + 1 end
+    table.insert(plan, at + 1, {'store_purse', function()
+      bag.selectPage('purse')
+    end})
+    for i, kind in ipairs({'orbs', 'keys', 'gems', 'runes', 'loot'}) do
+      local id
+      table.insert(plan, at + 1 + i, {'store_' .. kind, function()
+        purse = purse or bag.currentBag()
+        id = tonumber(modules.game_pouches.getState().ids[kind])
+        assert(id and id > 0, 'no server id for ' .. kind)
+        for slot = 0, purse:getCapacity() - 1 do
+          local item = purse:getItem(slot)
+          if item and item:getId() == id then
+            bag.selectPage(bag.BagPanelCore.bagKey('purse', slot))
+            return kind .. ' slot ' .. slot
+          end
+        end
+        error('missing ' .. kind .. ' in purse')
+      end, function()
+        for _, c in pairs(g_game.getContainers()) do
+          local item = c:getContainerItem()
+          if item and item:getId() == id then
+            log('opened ' .. kind .. ' id ' .. id .. ' items ' .. c:getItemsCount())
+            return
+          end
+        end
+        error(kind .. ' was requested but did not open')
+      end})
+    end
+    table.insert(plan, at + 7, {'store_return', function()
+      modules.game_chaosdock.closeDock()
+      if not panels.isOpen('I') then key('I', KeyI) end
+      bag.selectPage('purse')
+    end})
+  end
   local i = 0
   local function step()
     i = i + 1
@@ -350,7 +388,10 @@ local function panelTour(view, done)
       return done()
     end
     local how = shot[2]()
-    holdStill(view, shot[1], how or 'desktop', step)
+    holdStill(view, shot[1], how or 'desktop', function()
+      if shot[3] then shot[3]() end
+      step()
+    end)
   end
   later(1300, step)
 end
