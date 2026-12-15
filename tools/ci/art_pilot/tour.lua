@@ -1,6 +1,26 @@
 -- Replaces only tour() in the assembled test_spelltour module.
 local function tour()
   fitWindow()
+  -- Keep the test floor readable without changing a player's saved options.
+  local function frameScene()
+    if finished then return end
+    pcall(function()
+      local map = modules.game_interface.getMapPanel()
+      map:setMinimumAmbientLight(1.0)
+      if map.setDrawNames then map:setDrawNames(false) end
+      if map.setDrawHealthBars then map:setDrawHealthBars(false) end
+      if map.setDrawTexts then map:setDrawTexts(false) end
+    end)
+    pcall(function()
+      for _, parent in ipairs({rootWidget, modules.game_interface.getRootPanel()}) do
+        for _, child in ipairs(parent:getChildren()) do
+          if child:getId() == 'notificationPanel' then child:setOpacity(0) end
+        end
+      end
+    end)
+    later(150, frameScene)
+  end
+  frameScene()
   pcall(function() g_app.setMaxFps(30) end)
   local function captionAt(at, title)
     later(at, function()
@@ -27,6 +47,16 @@ local function tour()
       later(start + 250, function() g_game.talk('/artpilot ' .. n) end)
     end
   end
+  local function sample()
+    if finished then return end
+    local player = me()
+    if player then
+      local p = player:getPosition()
+      log(('pose %d %d %d %d'):format(player:getOutfit().type, player:getDirection(), p.x, p.y))
+    end
+    later(300, sample)
+  end
+  sample()
   log('ready')
   captionAt(250, 'Cinders of Chaos   /   Visual inicial')
   walkAt(3500)

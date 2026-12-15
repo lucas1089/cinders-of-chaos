@@ -21,7 +21,7 @@ function action.onSay(player, words, param)
         local fx = n and effects[n]
         if fx then
             for i = 0, 3 do
-                addEvent(pulse, 100 + 950 * i, player:getId(), fx, i % 2 == 0 and -2 or 2, -1)
+                addEvent(pulse, 100 + 950 * i, player:getId(), fx, i % 2 == 0 and -2 or 2, 1)
             end
         end
     end
