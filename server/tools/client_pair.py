@@ -266,7 +266,7 @@ PAIR_SPELLCRAFT4 = 122   # pair 121 plus the 288 picked effects of the fourth vo
                     # dat 4512de89...): effects 9757-10437 and the 16-bit missiles 420-446, sent only from this pair
                     # (data/lib/chaos_spellcraft4_fx.lua; the new spells by data/lib/chaos_new_spell_fx.lua and
                     # chaos_spellcraft4_spell_ids.lua). Not built yet: the owner waits for more changes before a new pair.
-PAIR_OWNER_OUTFITS = 122   # pair 121 plus six player outfits from the owner's outfit sheets of 2026-12-15 (O1024, owner "Importar como
+PAIR_OWNER_OUTFITS = 122   # pair 121 plus six player outfits from the owner's outfit sheets of 2026-12-15 (O1026, owner "Importar como
                     # está": the drawn angle kept; client/tools/sprites/gen_owner_outfits.py build after gen_spellcraft4_fx.py build):
                     # outfits 3773-3778, outfits.xml lines and store offers only from this pair (data/lib/chaos_owner_outfits.lua,
                     # install_outfits.py). Not built yet: the owner waits for more changes before a new pair.

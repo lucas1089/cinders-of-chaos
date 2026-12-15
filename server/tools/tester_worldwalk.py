@@ -345,6 +345,11 @@ def story_plan(world):
                 if npc.get('kind') == 'apothecary' and npc.get('npc') and pos(npc.get('at')):
                     steps[2]['shop'] = target('camp:potions', 'npc', rid, pos(npc['at']), npc['npc'])
                     break
+            if 'shop' in steps[2]:
+                for npc in cities[0].get('npcs', []):
+                    if npc.get('kind') == 'loot_buyer' and npc.get('npc') and pos(npc.get('at')):
+                        steps[2]['shop']['buyer'] = target('camp:loot', 'npc', rid, pos(npc['at']), npc['npc'])
+                        break
         for step, mark in enumerate(steps, 1):
             mark.update(act_index=index, step=step, final=index == len(camp['acts']) - 1)
             marks.append(mark)
@@ -423,29 +428,53 @@ async def story_credit(io, ex, state, t):
 
 async def camp_supplies(io, ex, state, shop, record):
     """Normal NPC transaction. Only the observed inventory changes confirm a purchase."""
-    async def stock():
+    async def stock(stage):
         answer = await io.helper('count 7618 7620', 'count', ANSWER)
         if not isinstance(answer, dict) or answer.get('err'):
             return None
+        record[stage + '_bag'] = {k: answer.get(k, 0) for k in ('slots', 'free', 'money', 'bank')}
         counts = {item['id']: item['n'] for item in answer.get('n', [])}
         if 7618 in counts and 7620 in counts:
             return counts[7618], counts[7620]
 
-    before = await stock()
+    before = await stock('before')
     record['before'] = before
     if not before or min(before) >= 100:
         return 'foot'
+    # Only the regular Loot Buyer can make room here. No bag top-up or item drops.
+    buyer = shop.get('buyer')
+    if buyer and record['before_bag']['slots'] == 0 and io.alive():
+        how = await continuous_leg(io, ex, state, dict(buyer, kind='spot'), NEAR_NPC)
+        if how != 'foot':
+            return 'loot buyer ' + how
+        if io.alive():
+            await stock('buyer')
+            sale = await io.shop_here(buyer['n'], order=(0, 0))
+            record['buyer_window'] = bool(sale and sale.get('window'))
+            await stock('sale')
     how = await continuous_leg(io, ex, state, dict(shop, kind='spot'), NEAR_NPC)
     if how != 'foot':
         return 'apothecary ' + how
     # The walk back can consume potions too.
-    held = await stock()
+    held = await stock('shop')
     if held and io.alive():
         record['at_shop'] = held
-        order = tuple(max(0, 100 - n) for n in held)
-        result = await io.shop_here(shop['n'], order=order)
+        hp, mp = (max(0, 100 - n) for n in held)
+        record['requested'] = hp, mp
+        result = await io.shop_here(shop['n'], order=(hp, mp))
         record['window'] = bool(result and result.get('window'))
-        record['after'] = await stock()
+        filled = await stock('refill')
+        record['refill'] = record['after'] = filled
+        # A partial delivery can look like a successful reserve. Observe the
+        # ordinary refill first, then check the actual space and balance again.
+        bag = record.get('refill_bag', {})
+        if (mp and record['window'] and filled and filled[0] >= 100 and filled[1] == 100
+                and bag['slots'] > 0 and bag['free'] >= 100 * 270
+                and bag['bank'] + bag['money'] >= 100 * 50 and io.alive()):
+            record['requested'] = hp, mp + 100
+            reserve = await io.shop_here(shop['n'], order=(0, 100))
+            record['reserve_window'] = bool(reserve and reserve.get('window'))
+            record['after'] = await stock('after')
         await io.helper('info', 'info', ANSWER)  # refresh the potion ids after running out
     return 'foot'
 

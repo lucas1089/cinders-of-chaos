@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Test of gen_owner_outfits.py (O1024): python3 -I client/tools/sprites/gen_owner_outfits_test.py
+"""Test of gen_owner_outfits.py (O1026): python3 -I client/tools/sprites/gen_owner_outfits_test.py
 
 No real art: synthetic contact sheets of the owner's layout (2278 x 4124, grey 51, label column 230, header 28, 16 x 32 cells of
 128 px, art at 2x) and a small synthetic pair. The committed table, sums and ids file against the rules (each with a failing

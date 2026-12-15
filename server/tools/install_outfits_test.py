@@ -193,7 +193,7 @@ def test_pair78(tmp):
 
 
 def test_pair122(tmp):
-    """the six owner outfits (chaos_owner_outfits_ids.lua): their lines come only while config.lua chaosClientPair is 122 or more (O1024)"""
+    """the six owner outfits (chaos_owner_outfits_ids.lua): their lines come only while config.lua chaosClientPair is 122 or more (O1026)"""
     srv = os.path.join(tmp, 'srv122')
     data = os.path.join(srv, 'data')
     os.makedirs(os.path.join(data, 'XML'))

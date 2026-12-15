@@ -47236,9 +47236,9 @@ Owner 2026-12-12: the new spells use the purchased effect art, not the code draw
   By set: 98 of O896 (sc3), 142 of O735 (81 mv, 32 m3, 29 m4); the 19 plain alts 8 sc3, 11 O735.
 - Tests: `tests/new_spell_fx_test.lua` (every id in the sets, tags, no id twice, headings, missiles and the door).
 
-## Owner outfits (O1024) (`data/lib/chaos_owner_outfits.lua`, `data/lib/chaos_owner_outfits_ids.lua`, install step `outfits`, gate `chaosClientPair` 122)
+## Owner outfits (O1026) (`data/lib/chaos_owner_outfits.lua`, `data/lib/chaos_owner_outfits_ids.lua`, install step `outfits`, gate `chaosClientPair` 122)
 
-- **What.** Six player outfits from the owner's outfit sheets of 2026-12-15 (client/MANIFEST.md "Owner outfits for pair 122 (O1024)"):
+- **What.** Six player outfits from the owner's outfit sheets of 2026-12-15 (client/MANIFEST.md "Owner outfits for pair 122 (O1026)"):
   3773 Starlance Seer, 3774 Hollow Wraith, 3775 Pit Brawler, 3776 Crimson Shade, 3777 Ember Pilgrim, 3778 Grove Warden (pt-BR names
   in `namePt`). One look for both sexes, two addons, no colour mask.
 - **Gate.** `config.lua` `chaosClientPair` 122 or more (`client_pair.py PAIR_OWNER_OUTFITS`, `M.PAIR122` read at load). Below it:

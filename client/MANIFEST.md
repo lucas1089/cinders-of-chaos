@@ -10135,7 +10135,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   2. `python3 -I client/tools/sprites/gen_spellcraft4_fx.py live OUT/Tibia.dat OUT/Tibia.spr` (the build runs it too).
   3. Record the md5s here, put the pair on windows-assets (owner first), raise `client_pair.PAIR_ASSETS` to 122.
   Until then `live` says pending on pair 121 and the server sends none of it (`PAIR_SPELLCRAFT4 = 122`).
-  4. Pair 122 also holds the six owner outfits of O1024 ("Owner outfits for pair 122 (O1024)" below): after step 1, run
+  4. Pair 122 also holds the six owner outfits of O1026 ("Owner outfits for pair 122 (O1026)" below): after step 1, run
      `gen_owner_outfits.py build OUT/Tibia.dat OUT/Tibia.spr OUT2 --src SHEETS_DIR` on its output (this order only: the spellcraft
      build refuses any dat but the pair 121 md5; the outfit build takes any pair with 3,772 outfits and adds outfits only). Both
      `live` lines must pass on the final pair before `PAIR_ASSETS` goes to 122.
@@ -10144,7 +10144,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Tests**: `gen_spellcraft4_fx_test.py` (synthetic 32 and 64 px set, a cone, a missile and a reject, built into a
   synthetic pair 121 and read back, the refusals; fx venv).
 
-## Owner outfits for pair 122 (O1024; prepared 2026-12-15, not built: the owner waits for more changes)
+## Owner outfits for pair 122 (O1026; prepared 2026-12-15, not built: the owner waits for more changes)
 - **What.** Owner 2026-12-15: six outfit sheets, "Importar como está". Outfits 3773-3778 after pair 121's 3,772: Starlance Seer,
   Hollow Wraith, Pit Brawler, Crimson Shade, Ember Pilgrim, Grove Warden (keys `owner_*`, our own words; the sheets' labels name
   looks of another game and are never written here). Tool `tools/sprites/gen_owner_outfits.py`, test `gen_owner_outfits_test.py`.
@@ -10171,7 +10171,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
 - **Build.** See "Pair 122 (pending)" step 4. A dry build on a copy of pair 121 (2026-12-15): 6 outfits, 9216 sprite slots and 2304
   frames read back, 5112 records appended (1835353 -> 1840465), check_pair append-only passed, `live` 0 problems; output deleted.
 - **Server.** `data/lib/chaos_owner_outfits_ids.lua` (`ids`), the gate `data/lib/chaos_owner_outfits.lua`, `PAIR_OWNER_OUTFITS = 122`
-  (server/README.md "Owner outfits (O1024)").
+  (server/README.md "Owner outfits (O1026)").
 
 ## Pair 121 (O982; 2026-12-12, built here; `PAIR_ASSETS` 121; windows-assets d3a21a88 (owner "Pode", for the new spell-art pair))
 - **md5**: dat 4512de8992b36c1d3c9ee2bc656814d6 (16,703,426 bytes), spr 07c072731d3d9cfa45036ba632be00b6 (1,724,457,028 bytes).

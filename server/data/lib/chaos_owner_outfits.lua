@@ -1,4 +1,4 @@
--- chaos_owner_outfits.lua: the six owner outfits of client pair 122 on the server side, behind one gate (O1024). Loaded with
+-- chaos_owner_outfits.lua: the six owner outfits of client pair 122 on the server side, behind one gate (O1026). Loaded with
 -- ChaosOwnerOutfits = dofile("data/lib/chaos_owner_outfits.lua")  (shop_config.lua does so; server/tools/install_outfits.py reads the
 -- M.outfits lines of data/lib/chaos_owner_outfits_ids.lua behind the same gate). Plain Lua, no engine calls at load
 -- (server/tests/owner_outfits_test.lua).

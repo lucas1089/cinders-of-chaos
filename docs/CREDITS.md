@@ -49,7 +49,7 @@ files may not be extracted, decrypted or reused elsewhere: some art is licensed 
   - Used for: 28 monster looks (spirits, beasts, fiends, reptiles, spiders, undead), client pair 70
 - **Owner's outfit sheets, 2026-12-15**
   - Source: six outfit contact sheets given by the owner (2026-12-15, "Importar como está"), origin not recorded
-  - Used for: six player outfits with two addons and a mounted pose, imported as drawn (outfits 3773-3778, client pair 122, O1024); the art is not in the repository, only in the sprite pair
+  - Used for: six player outfits with two addons and a mounted pose, imported as drawn (outfits 3773-3778, client pair 122, O1026); the art is not in the repository, only in the sprite pair
 - **Region music**
   - Author: the Cinders of Chaos team (own work, synthesised by `client/tools/gen_music.py`; no samples)
   - Used for: the music of the login screen, towns, hunting grounds, dungeons and rifts, boss fights and arenas

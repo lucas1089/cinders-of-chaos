@@ -1,5 +1,5 @@
 -- Run from the server/ folder: luajit tests/owner_outfits_test.lua (and lua5.3; CI runs both)
--- The six owner outfits of client pair 122 (O1024, data/lib/chaos_owner_outfits.lua and the generated chaos_owner_outfits_ids.lua):
+-- The six owner outfits of client pair 122 (O1026, data/lib/chaos_owner_outfits.lua and the generated chaos_owner_outfits_ids.lua):
 -- the looks follow pair 121's last outfit (3772) in order and match the art table of client/tools/sprites/gen_owner_outfits.py, the
 -- gate is config.lua chaosClientPair >= 122 (nothing changes below it), and when it is on the store sells them at the end of
 -- Cosmetics > Outfits at 750 coins.

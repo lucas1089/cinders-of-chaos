@@ -28,7 +28,7 @@
 --     bot) that the gear-up of tester_checks.py counts as a fallback when a bot cannot pay for its potions and basic pieces; "bag" also reports the potions held
 --   * "!tester auction expire offer ID | order ID" (O815, v52, TEST ONLY, closed test mode): the bot's own active offer or buy order of the
 --     testers' book (realm 900000001) expires now; the market's own sweep (market_config.lua sweepSeconds) then returns the item or the escrow
---   * "!tester count [ID ...]" (O805, v49): the gold in the backpack, the bank and the count of each item id, read only; the bots read it before and
+--   * "!tester count [ID ...]" (O805, v49): gold, bank, free capacity, backpack slots and item counts, read only; the bots read it before and
 --     after a trade window between two testers and a market buy
 --   * "!tester path <kind> [N] | npc <name> | pos X Y Z" (O589): the way on foot to a map mark, an NPC or a position, the engine's own
 --     pathfinding (Creature:getPathTo) as directions the bot walks; the helper's teleport (`enter`) stays only as the fallback
@@ -791,7 +791,7 @@ function commands.spellquest(player, arg)
 	end
 end
 
--- O805: `!tester count [ID ...]`: the gold in the backpack, the bank and the count of each item id (H.parseCount); nothing changes
+-- O805: `!tester count [ID ...]`: gold, bank, available space and item counts (H.parseCount); nothing changes
 function commands.count(player, arg)
 	local ids, usage = H.parseCount(arg)
 	if not ids then
@@ -804,7 +804,10 @@ function commands.count(player, arg)
 		local okC, c = pcall(function() return player:getItemCount(id) end)
 		n[#n + 1] = {id = id, n = okC and tonumber(c) or 0}
 	end
-	tell(player, "count", {money = okM and tonumber(money) or 0, bank = player:getBankBalance(), n = n})
+	-- Read-only: the bag command also grants supplies, unsuitable on a story walk.
+	local bag = player:getSlotItem(CONST_SLOT_BACKPACK)
+	tell(player, "count", {money = okM and tonumber(money) or 0, bank = player:getBankBalance(), n = n,
+		free = player:getFreeCapacity(), slots = bag and bag:getCapacity() - bag:getSize() or 0})
 end
 
 T.commands = commands
