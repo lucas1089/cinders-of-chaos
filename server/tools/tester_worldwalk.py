@@ -423,15 +423,16 @@ async def story_credit(io, ex, state, t):
 
 async def camp_supplies(io, ex, state, shop, record):
     """Normal NPC transaction. Only the observed inventory changes confirm a purchase."""
-    async def stock():
+    async def stock(stage):
         answer = await io.helper('count 7618 7620', 'count', ANSWER)
         if not isinstance(answer, dict) or answer.get('err'):
             return None
+        record[stage + '_bag'] = {k: answer.get(k, 0) for k in ('slots', 'free', 'money', 'bank')}
         counts = {item['id']: item['n'] for item in answer.get('n', [])}
         if 7618 in counts and 7620 in counts:
             return counts[7618], counts[7620]
 
-    before = await stock()
+    before = await stock('before')
     record['before'] = before
     if not before or min(before) >= 100:
         return 'foot'
@@ -439,13 +440,22 @@ async def camp_supplies(io, ex, state, shop, record):
     if how != 'foot':
         return 'apothecary ' + how
     # The walk back can consume potions too.
-    held = await stock()
+    held = await stock('shop')
     if held and io.alive():
         record['at_shop'] = held
-        order = tuple(max(0, 100 - n) for n in held)
+        hp, mp = (max(0, 100 - n) for n in held)
+        bag = record['shop_bag']
+        # At Veyra, a regular potion weighs 270 hundredths of an ounce.
+        # Keep the original refill when short on space or gold.
+        slots = int(held[0] == 0) + int(held[1] == 0)
+        if (held[1] < 100 and bag['slots'] > slots and bag['free'] >= (hp + mp + 100) * 270
+                and bag['bank'] + bag['money'] >= hp * 45 + (mp + 100) * 50):
+            mp += 100
+        order = hp, mp
+        record['requested'] = order
         result = await io.shop_here(shop['n'], order=order)
         record['window'] = bool(result and result.get('window'))
-        record['after'] = await stock()
+        record['after'] = await stock('after')
         await io.helper('info', 'info', ANSWER)  # refresh the potion ids after running out
     return 'foot'
 

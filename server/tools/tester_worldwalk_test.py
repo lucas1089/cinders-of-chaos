@@ -1566,7 +1566,7 @@ class Shopper(Bot):
         if kind == 'count':
             self.cmds.append(command)
             hp, mp = self.inventory.pop(0)
-            return {'n': [{'id': 7620, 'n': mp}, {'id': 7618, 'n': hp}]}
+            return dict(getattr(self, 'bag', {}), n=[{'id': 7620, 'n': mp}, {'id': 7618, 'n': hp}])
         return await super().helper(command, kind, wait)
 
     async def shop_here(self, name, order):
@@ -1583,6 +1583,16 @@ for after in [(100, 100), (90, 0)]:
     eq(report['after'], after, 'report actual stock even when purchase failed')
     ok('info' in shopper.cmds and not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds),
        'refresh available potions without test grants')
+shopper = Shopper(Map(), 'Buyer')
+for slots, free, bank, expected in [(1, 50000, 10000, 123), (0, 50000, 10000, 23),
+                                    (1, 10000, 10000, 23), (1, 50000, 1500, 23)]:
+    shopper = Shopper(Map(), 'Buyer')
+    shopper.bag = dict(slots=slots, free=free, bank=bank)
+    shopper.inventory = [(97, 84), (97, 77), (100, 100)]
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], report))
+    eq(shopper.order[1], (3, expected), 'reserve limited by available space, capacity and money')
+    eq(report['after'], (100, 100), 'never assume a second stack arrived')
 shopper = Shopper(Map(), 'Buyer')
 shopper.inventory = [(100, 100)]
 asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], {}))

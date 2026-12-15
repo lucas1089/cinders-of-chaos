@@ -1732,10 +1732,14 @@ class JourneyIO(CheckIO):
             for item, amount in zip((hp, mp), amounts):
                 if not item or not amount:
                     continue
-                bot.conn.send(TC.buy_packet(item['id'], item['sub'], amount))
-                await bot.conn.w.drain()
-                bought += amount  # requested quantity, not confirmation
-                await self.sleep(0.7)
+                # Each trade packet buys at most one stack.
+                while amount > 0 and self.alive():
+                    batch = min(amount, 100)
+                    bot.conn.send(TC.buy_packet(item['id'], item['sub'], batch))
+                    await bot.conn.w.drain()
+                    bought += batch  # requested quantity, not confirmation
+                    amount -= batch
+                    await self.sleep(0.7)
             bot.conn.send(b'\x7c')
         elif not bot.nothing_to_sell:
             bot.results.count('failures', 'journey: no trade window from %s (%s)' % (name, trade_miss(bot)), bot)

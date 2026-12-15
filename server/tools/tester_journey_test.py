@@ -665,6 +665,9 @@ class Integration(unittest.TestCase):
         self.assertEqual(sent[-1], b'\x7c')                                  # the window closed
         self.assertEqual([t for t, _ in bot.said], ['hi', 'trade', 'bye'])
         self.assertEqual(bot.said[1][1], T.NPC_CHANNEL)
+        sent.clear()
+        self.patched(w, lambda: asyncio.run(io.shop_here('Veyra the Apothecary', order=(0, 123))))
+        self.assertEqual([m[4] for m in sent if m[:1] == b'\x7a'], [100, 23])
         lk = {'x': 53, 'y': 52, 'z': 7, 'cid': 12589, 'sp': 1}
         self.assertTrue(self.patched(w, lambda: asyncio.run(io.open_locker(lk))))
         self.assertTrue(any(m[:1] == b'\x82' for m in bot.conn.sent) and bot.conn.sent[-1] == b'\x87\x00')

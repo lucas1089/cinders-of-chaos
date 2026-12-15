@@ -804,7 +804,10 @@ function commands.count(player, arg)
 		local okC, c = pcall(function() return player:getItemCount(id) end)
 		n[#n + 1] = {id = id, n = okC and tonumber(c) or 0}
 	end
-	tell(player, "count", {money = okM and tonumber(money) or 0, bank = player:getBankBalance(), n = n})
+	-- Read-only: the bag command also grants supplies, unsuitable on a story walk.
+	local bag = player:getSlotItem(CONST_SLOT_BACKPACK)
+	tell(player, "count", {money = okM and tonumber(money) or 0, bank = player:getBankBalance(), n = n,
+		free = player:getFreeCapacity(), slots = bag and bag:getCapacity() - bag:getSize() or 0})
 end
 
 T.commands = commands
