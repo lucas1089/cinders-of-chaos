@@ -252,6 +252,19 @@ jobs:
           for f in $SV_ENVS; do files+=("$UL_WORK/$f"); done
           bash chaos/tools/ci/spells_video.sh game "$RUNNER_TEMP/spells-video" "${files[@]}"
 
+      - name: What the server said (a failed film)
+        if: failure()
+        env:
+          UL_WORK: ${{ runner.temp }}/ul
+        run: |
+          # the lines of the run server that tell why a showcase character left the game (the env passwords are masked above)
+          log="$UL_WORK/tfs.log"
+          [ -f "$log" ] || { echo "no server log"; exit 0; }
+          if pgrep -x tfs > /dev/null; then echo "tfs is still running"; else echo "tfs is not running: it stopped during the film"; fi
+          grep -n -a -i -E 'showcase|lua script error|error|refused|kick|segmentation|abort|terminate|stack traceback' "$log" | tail -n 80 || true
+          echo "--- last lines"
+          tail -n 30 "$log"
+
       - name: Stop the server
         if: always()
         env:
