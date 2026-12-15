@@ -25,3 +25,16 @@ Each effect has twelve 128px frames, rendered at yaw 0, pitch 34, zoom
 0.92 from t=0.1 in 0.075s steps. Coverage is cut to 0, 144 and 255.
 The demo maps effect IDs 7, 11 and 5 only for the second half.
 The game needs no Rust runtime. Record with the Art pilot workflow.
+
+Rebuild from [rustlab 87ede4e](https://github.com/octopus7/rustlab/tree/87ede4ee19c52bc41bd80ef0ffe1dff2d383757a/sfxlab)
+using its locked dependencies. Run from this directory with NumPy and Pillow.
+The committed reference uses llvmpipe, Pillow 13 and NumPy 2.3.5.
+GPU rendering can vary across machines.
+
+```sh
+python3 -I render.py /path/to/sfxlab /path/to/sfxlab/target/debug/sfxlab new-grids
+sha256sum -c SHA256SUMS
+```
+
+For a replacement, inspect new-grids on light and dark floors before updating
+the three grids and their checksums. Only the film workflow installs them.

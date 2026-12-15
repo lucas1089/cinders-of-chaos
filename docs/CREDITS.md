@@ -1256,3 +1256,10 @@ Sources the art tools record in their `*sources.csv` files. `check_credits.py` c
   (Impact Sounds, RPG Audio, Interface Sounds, Sci-fi Sounds). `client/tools/sfx_sources.csv` names each sound's pack by
   these labels and records the pick, the cut, the peak level and the sha256 of the file in
   `client/overlay/modules/game_chaossound/sounds/` (`client/tools/gen_sfx.py --check`).
+
+## Offline art pilot (test client only)
+
+- **SFX Lab** by octopus7. MIT, 2026. Source https://github.com/octopus7/rustlab/tree/87ede4ee19c52bc41bd80ef0ffe1dff2d383757a/sfxlab
+  (Cinder Shower, Chain Lightning, Fireball). Adapted offline renders. See tools/ci/art_pilot/LICENSE-SFX.txt.
+- **Sprgen** https://sprgen.com/en — W8 strip layout compatibility only. The test uses the Cinders Warborn
+  body listed with the class redraws. No Sprgen gallery artwork or third-party account is used by the film.
