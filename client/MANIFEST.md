@@ -11130,6 +11130,8 @@ today's look exactly.
 
 ## UI tour (UI revamp)
 
+Desktop inventory check: use `only=screen_hud,panels_preview,orb_preview,pouches_preview` with `views=desktop`. The tester opens Purse in I, switches among the five store bags and returns to Purse. Each selection checks the container ID and that the original inventory stays visible. The Loot Bag uses the existing twenty-slot pages and collection settings. The separate equipment dock still opens on bag use outside the desktop inventory.
+
 A picture of every window before and after each change of the UI revamp. Three parts:
 
 - **`test_uitour`** (TEST ONLY, armed only by `CHAOS_UITOUR=1`; see its row in the module table). For each view (`desktop` 1280 x 720,

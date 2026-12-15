@@ -901,6 +901,8 @@ function M.isOpen() return st ~= nil and st.open end
 -- a bag the player opened (game_bagpanel): the dock shows the Inventory, unless it already does (O755: the panel has no
 -- window of its own). restoring / quiet: opened by the login restore or a pinned bag's reopen.
 function M.bagOpened(restoring, quiet)
+  local panels = modules.game_cinderspanels
+  if panels and panels.isOpen and panels.isOpen('I') then return false end
   if not st or not alive(panel) or not g_game.isOnline() then return false end
   if not L.bagOpensDock(st, restoring, quiet, now() - startedAt) then return false end
   return M.openTab('equip')

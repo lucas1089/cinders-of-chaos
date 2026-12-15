@@ -150,41 +150,90 @@ local function inventory(p, h)
   for i = 0, n - 1 do
     cells[i + 1] = place(p, 'BagPanelCell', 1 + (i % 10) * 36, 296 + math.floor(i / 10) * 36, 34, 34)
   end
-  local prev, forward, number
+  local prev, forward, number, action, lootView
+  local backpack = button(p, tr('Backpack'), 0, h - 36, 176, function() bag.selectPage('main') end)
+  local purse = button(p, tr('Purse'), 184, h - 36, 176, function() bag.selectPage('purse') end)
+  purse:setId('inventoryPurse')
+  local order = {'loot', 'orbs', 'keys', 'gems', 'runes'}
+  local titles = {loot='Loot Bag', orbs='Orbs Pouch', keys='Rift Key Pouch', gems='Gem Pouch', runes='Rune Bag'}
+  local icons, iconIds = {}, {}
+  for _, kind in ipairs(order) do
+    local w = place(p, 'BagPanelPage', 0, h - 39, 34, 34)
+    w:setId('inventoryTab_' .. kind)
+    w:setTooltip(tr(titles[kind]))
+    w.onMouseRelease = function(_, _, mouse)
+      if mouse ~= MouseLeftButton then return false end
+      local tab = bag.desktopTabs()[kind]
+      if tab then bag.selectPage(tab.key) end
+      return true
+    end
+    icons[kind] = w
+  end
+  local function refreshTabs(key)
+    local tabs = bag.desktopTabs()
+    local x, title = inside, nil
+    for i = #order, 1, -1 do
+      local kind = order[i]
+      local t, w = tabs[kind], icons[kind]
+      w:setVisible(t ~= nil)
+      if t then
+        x = x - 34
+        w:setMarginLeft(x)
+        if iconIds[kind] ~= t.id then w:setItemId(t.id) iconIds[kind] = t.id end
+        local chosen = kind == 'loot' and key == 'loot' or key == t.key
+        w:setBorderColor(chosen and amber or '#584531')
+        if chosen then title = tr(titles[kind]) end
+        x = x - 3
+      end
+    end
+    local span = math.floor((x - 8) / 2)
+    backpack:setWidth(span)
+    purse:setMarginLeft(span + 8)
+    purse:setWidth(span)
+    backpack:setColor(key == 'main' and amber or '#f0e4d0')
+    purse:setColor(key == 'purse' and amber or '#f0e4d0')
+    return title
+  end
   local details = place(p, 'ChaosKitCard', 0, h - 142, inside, 52)
   local weight = label(details, '', 6, 7, 184, nil, muted)
   local money = label(details, '', 182, 7, 155, AlignRightCenter, '#e3c04f')
   local function refresh(a)
     for id, w in pairs(gear) do bag.updateGearSlot(w, a, id) end
-    local c = bag.currentBag()
+    local c, key, loot = bag.currentBag()
+    local title = refreshTabs(key)
+    lootView = loot
     if c ~= last then page, last = 0, c end
     local cap = c and c:getCapacity() or 0
     local pages = math.max(1, math.ceil(cap / n))
     page = math.max(0, math.min(pages - 1, page))
+    if loot then page, pages = loot.page, loot.pages end
+    action:setEnabled(loot ~= nil or (c ~= nil and key ~= 'purse'))
+    action:setText(loot and tr('Pouch settings') or tr('Sort'))
     details:setVisible(h - 142 >= 300 + math.min(rows, math.ceil(cap / 10)) * 36)
     weight:setText(tr('Capacity') .. '   ' .. a:getFreeCapacity())
     money:setText(bag.goldText())
-    name:setText(c and c:getName() or tr('Backpack'))
-    count:setText((c and c:getItemsCount() or 0) .. ' / ' .. cap)
+    name:setText(title or (key == 'purse' and tr('Purse')) or (c and c:getName()) or tr('Backpack'))
+    count:setText(loot and tostring(loot.size) or ((c and c:getItemsCount() or 0) .. ' / ' .. cap))
     number:setText((page + 1) .. ' / ' .. pages)
     prev:setEnabled(page > 0)
     forward:setEnabled(page + 1 < pages)
     for j, w in ipairs(cells) do
-      local index = page * n + j - 1
-      w:setVisible(index < cap)
-      if index < cap then bag.updateBagSlot(w, c, index) end
+      local index = (loot and loot.first or page * n) + j - 1
+      local visible = index < cap and (not loot or j <= loot.count)
+      w:setVisible(visible)
+      if visible then bag.updateBagSlot(w, c, index) end
     end
   end
   local function move(delta)
-    page = page + delta
+    if lootView then bag.lootArrow(delta) else page = page + delta end
     refresh(g_game.getLocalPlayer())
   end
   prev = button(p, '<', 0, h - 74, 36, function() move(-1) end)
   number = label(p, '', 38, h - 71, 74, AlignCenter)
   forward = button(p, '>', 114, h - 74, 36, function() move(1) end)
-  button(p, tr('Sort'), 184, h - 74, 176, bag.sort)
-  button(p, tr('Backpack'), 0, h - 36, 176, function() bag.selectPage('main') end, 'ChaosKitPrimaryButton')
-  button(p, tr('Purse'), 184, h - 36, 176, function() bag.selectPage('purse') end)
+  action = button(p, tr('Sort'), 184, h - 74, 176, function()
+    if lootView then modules.game_pouches.showSettings() else bag.sort() end
+  end)
   return refresh
 end
 

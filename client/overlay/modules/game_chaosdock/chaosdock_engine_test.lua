@@ -359,6 +359,9 @@ clock = 1000
 eq(D.bagOpened(false, false), false, 'login grace')
 clock = 60000
 eq(D.bagOpened(true, false), false, 'the login restore')
+modules.game_cinderspanels = { isOpen = function(k) return k == 'I' end }
+eq(D.bagOpened(false, false), false, 'the desktop inventory keeps the bag')
+modules.game_cinderspanels = nil
 eq(D.bagOpened(false, false), true, 'a click'); runEvents()
 eq(bag.parent, scroller, 'the Inventory shown')
 eq(D.bagOpened(false, false), false, 'already shown: nothing')
