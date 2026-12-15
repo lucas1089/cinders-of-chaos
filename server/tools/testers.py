@@ -1720,7 +1720,10 @@ class JourneyIO(CheckIO):
         sold = bought = 0
         window = bot.shop is not None
         if bot.shop:
-            for item in [i for i in bot.shop if i['sell'] > 0][:TC.SELL_ITEMS]:
+            # The Loot Buyer offers 9/10 gold for the very potions we need.
+            # Match the trade names since client item ids can differ from server ids.
+            loot = [i for i in bot.shop if i['sell'] > 0 and 'potion' not in str(i.get('name') or '').lower()]
+            for item in loot[:TC.SELL_ITEMS]:
                 bot.conn.send(TC.sale_packet(item['id'], item['sub'], TC.SELL_AMOUNT))
                 await bot.conn.w.drain()
                 sold += 1

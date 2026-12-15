@@ -585,7 +585,11 @@ class Integration(unittest.TestCase):
 
         def say(text, kind=1):
             bot.said.append((text, kind))
-            if text == 'trade':
+            if text == 'trade' and bot.shop_npc == 'Loot Buyer':
+                bot.shop = [{'id': 266, 'sub': 0, 'name': 'Health Potion', 'buy': 0, 'sell': 9},
+                            {'id': 268, 'sub': 0, 'name': 'mana potion', 'buy': 0, 'sell': 10},
+                            {'id': 2148, 'sub': 0, 'name': 'bones', 'buy': 0, 'sell': 5}]
+            elif text == 'trade':
                 bot.shop = [{'id': 8704, 'sub': 0, 'name': 'small health potion', 'buy': 20, 'sell': 0},
                             {'id': 7618, 'sub': 0, 'name': 'health potion', 'buy': 50, 'sell': 0},
                             {'id': 7620, 'sub': 0, 'name': 'mana potion', 'buy': 60, 'sell': 0},
@@ -651,6 +655,14 @@ class Integration(unittest.TestCase):
         self.patched(w, lambda: asyncio.run(bot.do_journey(clock)))
         self.assertIs(bot.journey, j1)
         self.assertEqual(bot.results.d['journey']['Tester Jny']['deaths'], 1)
+
+    def test_loot_buyer_keeps_potions_with_different_client_ids(self):
+        w = World()
+        bot = self.bot(w)
+        io = T.JourneyIO(bot, {'stop': False, 'until': 1e9})
+        self.patched(w, lambda: asyncio.run(io.shop_here('Loot Buyer', order=(0, 0))))
+        trades = [(m[0], int.from_bytes(m[1:3], 'little')) for m in bot.conn.sent if m[0] in (0x7a, 0x7b)]
+        self.assertEqual(trades, [(0x7b, 2148)])
 
     def test_the_shop_and_the_locker(self):
         w = World()
