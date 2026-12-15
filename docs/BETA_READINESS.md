@@ -39,6 +39,12 @@ Feito em 2026-12-11 (O984): **um atlas só no beta.** O Waystone Atlas e o Atlas
 Os testes de bot dos dois dão SKIP com o nome da chave. O cliente esconde a aba e o cartão do Waystone Atlas.
 O motivo da escolha está em docs/BETA.md seção 3.4.
 
+Nota de operação do F4: trocar o servidor de PvP para `no-pvp` no meio do beta não encerra as guerras de guilda ativas.
+Cada uma segue até o prazo escolhido, de até 168 h. No fim, termina sem vencedor, mesmo com placar parcial, e as duas apostas voltam inteiras, sem taxa.
+Ofertas pendentes expiram em 24 h e devolvem a aposta. Em `no-pvp`, declarar e aceitar guerras são recusados.
+Para encerrar antes, a equipe usa `/guildwar end, <id>`, com a mesma devolução.
+Esse comportamento vem de `cac35d6bb` e `f436942f8`, ainda fora da main `933ab94aa`.
+
 ## Bloqueios do beta (B)
 
 | # | O quê | Quem | Como conferir |
