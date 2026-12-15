@@ -1556,6 +1556,39 @@ eq([(t['kind'], t['step']) for t in story['targets']],
    [('npc', 1), ('zone', 2), ('zone', 3), ('zone', 4), ('boss', 5)], 'campaign order with the quest giver first')
 
 
+sample['campaign']['cities'][0]['npcs'].append({'kind': 'apothecary', 'at': [1006, 1000, 7], 'npc': 'Veyra'})
+stops = W.story_plan(sample)[0]['targets']
+eq([t['step'] for t in stops if 'shop' in t], [3], 'stop by camp only between the first two hunts')
+
+
+class Shopper(Bot):
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count':
+            self.cmds.append(command)
+            hp, mp = self.inventory.pop(0)
+            return {'n': [{'id': 7620, 'n': mp}, {'id': 7618, 'n': hp}]}
+        return await super().helper(command, kind, wait)
+
+    async def shop_here(self, name, order):
+        self.order = name, order
+        return {'window': True, 'bought': sum(order)}
+
+
+for after in [(100, 100), (90, 0)]:
+    shopper = Shopper(Map(), 'Buyer')
+    shopper.inventory = [(92, 5), (90, 0), after]
+    report = {}
+    eq(asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], report)), 'foot', 'walk to shop')
+    eq(shopper.order, ('Veyra', (10, 100)), 'order reflects supplies consumed on the way to camp')
+    eq(report['after'], after, 'report actual stock even when purchase failed')
+    ok('info' in shopper.cmds and not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds),
+       'refresh available potions without test grants')
+shopper = Shopper(Map(), 'Buyer')
+shopper.inventory = [(100, 100)]
+asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], {}))
+eq(shopper.cmds, ['count 7618 7620'], 'no shopping trip when fully stocked')
+
+
 class QuestWalker(Bot):
     async def helper(self, command, kind, wait=4.0):
         r = await super().helper(command, kind, wait)

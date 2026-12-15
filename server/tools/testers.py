@@ -1706,9 +1706,9 @@ class JourneyIO(CheckIO):
         bot.results.keep('journey_depot')
         return True
 
-    async def shop_here(self, name):
+    async def shop_here(self, name, order=None):
         """the trade window of the NPC the bot stands at: hi, trade, sell what the window lists as bought (the Loot Buyer), buy potions
-        (the Apothecary), bye. -> {'sold': kinds sold, 'bought': potions bought, 'window': the window opened}"""
+        (the Apothecary), bye. -> {'sold': kinds sold, 'bought': potions requested, 'window': the window opened}"""
         bot = self.bot
         if not self.alive():
             return None
@@ -1725,11 +1725,16 @@ class JourneyIO(CheckIO):
                 await bot.conn.w.drain()
                 sold += 1
                 await self.sleep(0.7)
-            potions = sorted((i for i in bot.shop if i['buy'] > 0 and 'potion' in i['name'].lower()), key=lambda i: i['buy'])[:2]
-            for item in potions:
-                bot.conn.send(b'\x7a' + struct.pack('<HBBBB', item['id'], item['sub'], TJ.POTION_BUY, 0, 0))
+            # The two cheapest potions are both health potions. Use the regular
+            # health and mana rows, whose client ids may differ from server ids.
+            hp, mp = TX.potion_rows(bot.shop)
+            amounts = order if order is not None else (TJ.POTION_BUY, TJ.POTION_BUY)
+            for item, amount in zip((hp, mp), amounts):
+                if not item or not amount:
+                    continue
+                bot.conn.send(TC.buy_packet(item['id'], item['sub'], amount))
                 await bot.conn.w.drain()
-                bought += TJ.POTION_BUY
+                bought += amount  # requested quantity, not confirmation
                 await self.sleep(0.7)
             bot.conn.send(b'\x7c')
         elif not bot.nothing_to_sell:

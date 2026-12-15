@@ -338,6 +338,13 @@ def story_plan(world):
                 x1, y1, x2, y2 = z['box']
                 patrol = sorted(p for p in spawns if p[2] == at[2] and x1 <= p[0] <= x2 and y1 <= p[1] <= y2)
                 steps.append(target(rid + ':kill:' + zid, 'zone', rid, at, z['name'], patrol=patrol))
+        # Brenmoor's camp is between the first two hunts. Walk back through it
+        # for supplies without adding a quest step or using a test refill.
+        if index == 0 and len(steps) > 2 and 'patrol' in steps[2]:
+            for npc in cities[0].get('npcs', []):
+                if npc.get('kind') == 'apothecary' and npc.get('npc') and pos(npc.get('at')):
+                    steps[2]['shop'] = target('camp:potions', 'npc', rid, pos(npc['at']), npc['npc'])
+                    break
         for step, mark in enumerate(steps, 1):
             mark.update(act_index=index, step=step, final=index == len(camp['acts']) - 1)
             marks.append(mark)
@@ -401,6 +408,35 @@ async def story_credit(io, ex, state, t):
     return 'quest credit not observed'
 
 
+async def camp_supplies(io, ex, state, shop, record):
+    """Normal NPC transaction. Only the observed inventory changes confirm a purchase."""
+    async def stock():
+        answer = await io.helper('count 7618 7620', 'count', ANSWER)
+        if not isinstance(answer, dict) or answer.get('err'):
+            return None
+        counts = {item['id']: item['n'] for item in answer.get('n', [])}
+        if 7618 in counts and 7620 in counts:
+            return counts[7618], counts[7620]
+
+    before = await stock()
+    record['before'] = before
+    if not before or min(before) >= 100:
+        return 'foot'
+    how = await continuous_leg(io, ex, state, dict(shop, kind='spot'), NEAR_NPC)
+    if how != 'foot':
+        return 'apothecary ' + how
+    # The walk back can consume potions too.
+    held = await stock()
+    if held and io.alive():
+        record['at_shop'] = held
+        order = tuple(max(0, 100 - n) for n in held)
+        result = await io.shop_here(shop['n'], order=order)
+        record['window'] = bool(result and result.get('window'))
+        record['after'] = await stock()
+        await io.helper('info', 'info', ANSWER)  # refresh the potion ids after running out
+    return 'foot'
+
+
 async def walk_foot(io, ex, state, region):
     """No region jumps, unlocks, boss exits or recovery commands. Stop at the first interruption."""
     if hasattr(io, 'chase'):
@@ -412,9 +448,12 @@ async def walk_foot(io, ex, state, region):
         start = await where(io)
         goal = (t['x'], t['y'], t['z'])
         how = 'unexpected start'
+        supplies = {}
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
         if start is not None and (start == expected or (not state['rows'] and start[2] == expected[2] and cheb(start, expected) <= 3)):
-            how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
+            how = await camp_supplies(io, ex, state, t['shop'], supplies) if t.get('shop') else 'foot'
+            if how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
+                how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
         if how == 'foot' and region['id'] == 'story':
             if t['kind'] == 'npc':
                 await io.npc_hi(t['n'], TE.NPC_WAIT)
@@ -430,7 +469,7 @@ async def walk_foot(io, ex, state, region):
             how = 'arrival not confirmed'
         ok = how == 'foot'
         row(state, t, 'ok' if ok else 'fail', '' if ok else (how if end is None else '%s at %s' % (how, end)), ex.name, io.now() - began,
-            tries=1 + state.get('foot_retries', 0) - retries, extra={'start': start, 'end': end, 'credit': state.get('credit', {}).get(t['key'])})
+            tries=1 + state.get('foot_retries', 0) - retries, extra={'start': start, 'end': end, 'supplies': supplies, 'credit': state.get('credit', {}).get(t['key'])})
         if not ok:
             break
         expected = end

@@ -586,7 +586,8 @@ class Integration(unittest.TestCase):
         def say(text, kind=1):
             bot.said.append((text, kind))
             if text == 'trade':
-                bot.shop = [{'id': 7618, 'sub': 0, 'name': 'health potion', 'buy': 50, 'sell': 0},
+                bot.shop = [{'id': 8704, 'sub': 0, 'name': 'small health potion', 'buy': 20, 'sell': 0},
+                            {'id': 7618, 'sub': 0, 'name': 'health potion', 'buy': 50, 'sell': 0},
                             {'id': 7620, 'sub': 0, 'name': 'mana potion', 'buy': 60, 'sell': 0},
                             {'id': 2148, 'sub': 0, 'name': 'bones', 'buy': 0, 'sell': 5}]
             asyncio.get_event_loop_policy()   # no loop needed: the say of the world is a plain call
@@ -659,7 +660,7 @@ class Integration(unittest.TestCase):
         self.assertEqual(r, {'sold': 0, 'bought': 2 * J.POTION_BUY, 'window': True} if False else r)
         self.assertTrue(r['window'] and r['bought'] == 2 * J.POTION_BUY and r['sold'] == 1)
         sent = bot.conn.sent
-        self.assertEqual(sum(1 for m in sent if m[:1] == b'\x7a'), 2)        # a purchase of each potion
+        self.assertEqual([int.from_bytes(m[1:3], 'little') for m in sent if m[:1] == b'\x7a'], [7618, 7620])
         self.assertEqual(sum(1 for m in sent if m[:1] == b'\x7b'), 1)        # the sale of what the window buys
         self.assertEqual(sent[-1], b'\x7c')                                  # the window closed
         self.assertEqual([t for t, _ in bot.said], ['hi', 'trade', 'bye'])
