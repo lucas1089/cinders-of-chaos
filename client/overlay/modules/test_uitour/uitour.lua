@@ -384,23 +384,24 @@ local function walkTour(view, done)
       end)
     end)
   end
-  local function axis(a, b, dx, dy, nextAxis)
-    local tile = g_map.getTile({x = origin.x + dx, y = origin.y + dy, z = origin.z})
-    if not tile or not tile:isWalkable(false) then
-      a, b, dx, dy = b, a, -dx, -dy
-      tile = g_map.getTile({x = origin.x + dx, y = origin.y + dy, z = origin.z})
-    end
-    if not tile or not tile:isWalkable(false) then return T.finish('no free tile for ' .. a .. b) end
-    step(a, dx, dy, function() step(b, -dx, -dy, nextAxis) end)
-  end
   later(600, function()
     if not g_game.isChaosFreestep() then return T.finish('continuous walking disabled') end
-    axis('W', 'S', 0, -1, function()
-      axis('A', 'D', -1, 0, function()
-        if wasChat then console.toggleChat() end
-        holdStill(view, 'walk_probe', 'four WASD steps confirmed', done)
-      end)
+    local route = L.walkProbe(function(dx, dy)
+      local tile = g_map.getTile({x = origin.x + dx, y = origin.y + dy, z = origin.z})
+      return tile and tile:isWalkable(false) and tile:isPathable()
     end)
+    if not route then return T.finish('no walkable turn nearby') end
+    local i = 0
+    local function advance()
+      i = i + 1
+      local d = route[i]
+      if d then return step(d[1], d[3], d[4], advance) end
+      local p = me():getPosition()
+      if p.x ~= origin.x or p.y ~= origin.y or p.z ~= origin.z then return T.finish('unexpected final tile') end
+      if wasChat then console.toggleChat() end
+      holdStill(view, 'walk_probe', 'all four WASD directions confirmed', done)
+    end
+    advance()
   end)
 end
 
