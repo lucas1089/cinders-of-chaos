@@ -114,7 +114,11 @@ class Static(unittest.TestCase):
         setup = re.search(r"setup_spell_showcase\(\) \{.*?^\}", sh, re.S | re.M).group(0)
         got = dict((c, int(v)) for c, v in re.findall(r'"(\w+) (\d+) \d+"', setup))
         self.assertEqual(got, CLASSES)
-        self.assertIn('CHAOS_SPELLTOUR_CLASS', setup)
+        envf = re.search(r"showcase_env\(\) \{.*?^\}", sh, re.S | re.M).group(0)
+        self.assertIn('CHAOS_SPELLTOUR_CLASS', envf)
+        self.assertIn('CHAOS_SPELLTOUR_MODE', envf)
+        self.assertIn('umask 077', envf)
+        self.assertIn('chmod 600', envf)
         self.assertNotIn('git ', setup)
         # the vocation ids are the server's
         xml = read('server', 'data', 'XML', 'chaos_vocations.xml')
@@ -125,6 +129,30 @@ class Static(unittest.TestCase):
         self.assertRegex(cfg, r'(?m)^\tenabled = true,')
         self.assertIn('^\tenabled = false,', inst)
         self.assertIn('enabled = \\(false\\|true\\),', inst)
+
+    def test_new_spells_film(self):
+        # O982: mode new films the new spells of each class; the vocation ids are the server's, the keys those of the client module
+        sh = read('tools', 'ci', 'unity_live_check.sh')
+        table = re.search(r'NEW_SHOWCASE_VOCATIONS="([^"]*)"', sh).group(1)
+        got = dict((c, int(v)) for c, v in re.findall(r'(\w+):(\d+)', table))
+        self.assertEqual(len(got), 21)
+        xml = ''.join(read('server', 'data', 'XML', f) for f in os.listdir(os.path.join(ROOT, 'server', 'data', 'XML'))
+                      if f.startswith('chaos_vocations') and f.endswith('.xml'))
+        names = dict((name.replace(' ', '').lower(), int(vid)) for vid, name in re.findall(r'<vocation id="(\d+)" clientid="\d+" name="([^"]+)"', xml))
+        for c, v in got.items():
+            self.assertEqual(names.get(c), v, 'vocation of ' + c)
+        logic = read('client', 'overlay', 'modules', 'test_spelltour', 'spelltourlogic.lua')
+        order = re.search(r'L\.NEW_CLASS_ORDER = \{(.*?)\}', logic, re.S).group(1)
+        self.assertEqual(sorted(re.findall(r"'(\w+)'", order)), sorted(got))
+        setup = re.search(r"setup_spell_showcase\(\) \{.*?^\}", sh, re.S | re.M).group(0)
+        self.assertIn('UL_WIDE_SPELL_IDS:-0}" = 1 ] || die', setup, 'the new spells need the wide ids on the run server')
+        self.assertIn('spell-new-$class.env', setup)
+        wf = read('.github', 'workflows', 'spells-video.yml')
+        self.assertIn("UL_WIDE_SPELL_IDS: ${{ inputs.mode == 'new' && '1' || '0' }}", wf)
+        self.assertIn('spell-new-$c.env', wf)
+        self.assertIn('-gt 8', wf, 'at most 8 classes a run: the job has 240 minutes')
+        for c in got:
+            self.assertIn(' %s ' % c, wf)
 
     def test_classes_of_the_module_match(self):
         logic = read('client', 'overlay', 'modules', 'test_spelltour', 'spelltourlogic.lua')
