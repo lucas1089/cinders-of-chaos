@@ -144,18 +144,35 @@ local function columnRect()
   for _, p in ipairs(rp:getChildren()) do
     if p:isVisible() then rects[#rects + 1] = p:getRect() end
   end
-  return L.columns(rects)
+  local col = L.columns(rects)
+  if not col and not isPhone() then
+    -- The desktop has no permanent columns. Reserve room only for the
+    -- requested window; ground containers can float beside it.
+    local rr = gameRoot():getRect()
+    local width = math.min(2 * L.WIDTH, rr.width)
+    return {x = rr.x + rr.width - width, y = rr.y, width = width, height = rr.height}
+  end
+  return col
 end
 
 -- the windows of the right column: { widget } of each side panel's children
 local function columnWindows()
   local out = {}
-  local rp = rightPanels()
-  for _, p in ipairs(rp and rp:getChildren() or {}) do
+  local root = gameRoot()
+  if not root then return out end
+  local function scan(p)
     for _, w in ipairs(p:getChildren()) do
       local class = w.getClassName and w:getClassName() or ''
       if WINDOW_CLASSES[class] then out[#out + 1] = w end
     end
+  end
+  for _, id in ipairs({ 'gameRightPanels', 'gameLeftPanels' }) do
+    local side = root:getChildById(id)
+    for _, p in ipairs(side and side:getChildren() or {}) do scan(p) end
+  end
+  for _, id in ipairs({ 'horizontalLeftPanel', 'horizontalRightPanel' }) do
+    local p = root:getChildById(id)
+    if p then scan(p) end
   end
   return out
 end
@@ -214,15 +231,19 @@ local function lift(w)
 end
 
 local function keepColumn()
-  if not st or not st.enabled or isPhone() or not g_game.isOnline() then return end
+  if not st or isPhone() or not g_game.isOnline() then return end
   local heldIds = {}
   for _, rec in ipairs(held) do
     if alive(rec.widget) then heldIds[tostring(rec.widget:getId())] = true end
   end
   for _, w in ipairs(columnWindows()) do
-    if w:isVisible() and L.liftsFromColumn(w:getId(), asked) then
+    -- The parent column is hidden, so check the window's own visibility.
+    local shown = w:isExplicitlyVisible()
+    if shown and not st.enabled and L.hidesInColumn(w:getId(), heldIds) then
       lift(w)
-    elseif w:isVisible() and L.hidesInColumn(w:getId(), heldIds) then
+    elseif shown and L.liftsFromColumn(w:getId(), asked) then
+      lift(w)
+    elseif shown and L.hidesInColumn(w:getId(), heldIds) then
       local seen = false
       for _, h in ipairs(columnHidden) do
         if same(h.widget, w) then seen = true break end
@@ -798,9 +819,6 @@ local function openPanel()
   if not alive(panel) then return end
   local panels = modules.game_cinderspanels
   if panels and panels.releaseInventory then panels.releaseInventory() end
-  -- the right panel hidden by its edge button (game_rightpaneltoggle): the dock opens on its columns, so they come back
-  local rpt = rawget(_G, 'ChaosRightPanel')
-  if rpt and rpt.isHidden and rpt.isHidden() and rpt.show then pcall(rpt.show, true) end
   local wasShown = panel:isVisible()
   keepColumn()
   relayout()
@@ -856,7 +874,7 @@ local function routeColumnEntry(text)
     end
   end
   for _, w in ipairs(columnWindows()) do
-    if L.entryHas(ids, w:getId()) and (w:isVisible() or takeFromColumn(w)) then
+    if L.entryHas(ids, w:getId()) and (w:isExplicitlyVisible() or takeFromColumn(w)) then
       takeFromColumn(w)
       pcall(w.show, w)
       lift(w)
@@ -982,7 +1000,7 @@ local function onGameStart()
   columnEvent = scheduleEvent(columnCycle, COLUMN_MS)
   -- open again as it was left, after the login has put the windows back
   if reopenEvent then removeEvent(reopenEvent) end
-  if st.enabled and st.wasOpen then
+  if isPhone() and st.enabled and st.wasOpen then
     reopenEvent = scheduleEvent(function()
       reopenEvent = nil
       if st and not st.open and g_game.isOnline() then M.toggle() end

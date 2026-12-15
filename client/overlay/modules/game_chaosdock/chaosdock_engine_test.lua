@@ -462,7 +462,7 @@ eq(bagShown, 1, 'off: the bag panel shows its window again')
 D.setEnabled(true)
 eq(keys['Alt+D'] ~= nil, true, 'on: keys back'); eq(battle.visible, false, 'on: only the minimap again')
 
--- logout with the dock open: everything given back, the dock dropped; the next entry opens it again (per character)
+-- logout with the dock open: everything given back, the dock dropped; the next login starts clear
 D.route('Quest Log'); runEvents()
 eq(questlog.parent, scroller, 'docked before logout')
 online = false
@@ -475,8 +475,17 @@ online = true
 gameHandlers.onGameStart()
 runEvents()
 panel = gameRoot:getChildById('chaosDock')
-eq(D.isOpen(), true, 'open again at the entry'); eq(questlog.parent, panel:getChildById('content'):getChildById('scroller'),
-  'on the character\'s last window')
+eq(D.isOpen(), false, 'a previous session cannot reopen a desktop sidebar')
+container:hide()
+local ground = widget('UIMiniWindow', 'container88', container)
+runEvents()
+eq(ground.parent, gameRoot, 'a corpse floats even when its column is hidden')
+eq(ground:isVisible(), true, 'lifted corpse remains usable')
+ground:destroy()
+D.openTab('quests')
+runEvents()
+eq(D.isOpen(), true, 'requested windows still open')
+eq(container.visible, false, 'the old column stays hidden')
 D.close(); runEvents()
 online = false
 gameHandlers.onGameEnd()

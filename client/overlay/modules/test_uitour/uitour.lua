@@ -289,6 +289,28 @@ local function panelTour(view, done)
       return 'Rift HUD callback'
     end},
   }
+  if cfg.only and cfg.only.screen_hud then
+    table.insert(plan, 3, {'screen_hud', function()
+      modules.game_chaosnotify.hideAllNotifications()
+      local root = modules.game_interface.getRootPanel()
+      for _, id in ipairs({'gameLeftPanels', 'gameRightPanels'}) do
+        local side = root:getChildById(id)
+        for _, column in ipairs(side:getChildren()) do
+          assert(not column:isVisible(), id .. ' has a visible sidebar')
+        end
+      end
+      for _, id in ipairs({'chaosRightPanelToggle', 'gameLeftActionPanel', 'gameRightActionPanel',
+                            'addLeftPanelButton', 'addRightPanelButton', 'removeLeftPanelButton', 'removeRightPanelButton'}) do
+        local w = root:getChildById(id)
+        assert(not w or not w:isVisible(), id .. ' still visible')
+      end
+      local bar = root:getChildById('chaosHotbar')
+      assert(bar and bar:isVisible(), 'missing hotbar')
+      local offset = bar:getX() - root:getX() + (bar:getWidth() - root:getWidth()) / 2
+      assert(math.abs(offset) <= 0.5, 'hotbar off centre by ' .. offset)
+      return 'no sidebars, hotbar offset ' .. offset
+    end})
+  end
   local i = 0
   local function step()
     i = i + 1
