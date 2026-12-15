@@ -32,7 +32,8 @@ local live = {}        -- windows with a running fade (weak), so terminate can f
 local adopted = {}     -- windows made before the hook, given it by adopt() (weak), so terminate can take it off
 
 local function alive(w)
-  return w ~= nil and not w:isDestroyed()
+  -- A detached widget can still be in the fade table during client shutdown.
+  return w ~= nil and type(w.isDestroyed) == 'function' and not w:isDestroyed()
 end
 
 local function nowMs()
