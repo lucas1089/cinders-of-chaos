@@ -133,10 +133,16 @@ check(tip is not None and ('["%s"]' % tip.group(1)) in pt, 'pt-BR of the tooltip
 check(text.count('base patch 0250') >= 8, 'the changes carry a base patch 0250 comment')
 check('0242' in text.split('diff --git')[0] and '0100' in text.split('diff --git')[0],
       'the header comment names 0242 and src-patch 0100')
+TIMESTAMPS = '0255-prewalk-timestamps.patch'
 for f in files:
     if f > NAME:
         other = open(os.path.join(PATCHES, f), encoding='utf-8').read()
         gone = [l for l in other.splitlines() if l.startswith('-') and not l.startswith('---')]
+        if f == TIMESTAMPS:
+            check(gone == ['-    if (g_game.isChaosFreestep())',
+                           '-    m_chaosFreestep.pendingAt.push_back(g_clock.millis());'],
+                  '0255 only moves the timestamp into the freestep branch')
+            continue
         check(not any('Freestep' in l or 'freestep' in l for l in gone), 'no later patch removes it: ' + f)
 
 if shutil.which('patch'):
@@ -156,6 +162,15 @@ if shutil.which('patch'):
         check(r.returncode == 0, 'applies with --fuzz=0 to a tree rebuilt from its context: ' + r.stdout + r.stderr)
         if r.returncode == 0:
             check(os.path.isfile(os.path.join(tmp, 'src/client/chaosfreestep.h')), 'the header is created')
+            r = subprocess.run(['patch', '-p1', '--fuzz=0', '-s', '-i', os.path.join(PATCHES, TIMESTAMPS)],
+                               cwd=tmp, capture_output=True, text=True)
+            check(r.returncode == 0, '0255 applies after 0250: ' + r.stdout + r.stderr)
+            lp = open(os.path.join(tmp, 'src/client/localplayer.cpp'), encoding='utf-8').read()
+            record = 'm_chaosFreestep.pendingAt.push_back(g_clock.millis());'
+            check(lp.count(record) == 1 and 0 <= lp.find('if (g_game.isChaosFreestep()) {') < lp.find(record)
+                  < lp.find('} else {', lp.find(record)) < lp.find('chaos::freestep::cancel(m_chaosFreestep);')
+                  < lp.find('Creature::walk(startPos, newPos);'),
+                  'record once before the synchronous walk update, clear in stock mode')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     tree = os.environ.get('BASE_TREE')

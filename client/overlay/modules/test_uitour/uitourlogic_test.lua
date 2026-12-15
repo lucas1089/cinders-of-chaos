@@ -7,6 +7,20 @@ local n, bad = 0, 0
 local function check(c, what) n = n + 1; if not c then bad = bad + 1; print('FAIL ' .. what) end end
 local function env(t) return function(k) return t[k] end end
 
+local function probe(free, expected)
+  local route = L.walkProbe(free)
+  local x, y, keys = 0, 0, ''
+  for _, d in ipairs(route or {}) do
+    x, y, keys = x + d[3], y + d[4], keys .. d[1]
+    check((x == 0 and y == 0) or free(x, y), 'walk only on free tiles')
+  end
+  check(keys == expected and x == 0 and y == 0, 'return to start via ' .. expected)
+end
+probe(function() return true end, 'WSAD')
+probe(function(x,y) return (x == 0 and y > 0) or (x == 1 and y == 2) end, 'SSDAWW')
+probe(function(x,y) return x == 0 and y == 1 or y == 3 end, '')
+probe(function(x,y) return y == 0 end, '')
+
 -- the switch
 local cfg = L.parseEnv(env({CHAOS_UITOUR = '1', CHAOS_LIVE_ACCOUNT = 'a1', CHAOS_LIVE_PASSWORD = 'p w', CHAOS_LIVE_CHARACTER = 'Tester Uia'}))
 check(cfg and cfg.account == 'a1' and cfg.password == 'p w' and cfg.character == 'Tester Uia', 'armed with account, password and character')

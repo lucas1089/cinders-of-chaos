@@ -349,4 +349,32 @@ function L.worstMs(n, v)
   return L.START_MS + v * (3 * L.RESIZE_MS + n * per) + 4 * 120000
 end
 
+-- Find the closest turn in the visible corridor. The route walks back on the
+-- same tiles, so all four bindings have to work to reach the starting square.
+function L.walkProbe(free)
+  local dirs = {{'W','S',0,-1}, {'S','W',0,1}, {'A','D',-1,0}, {'D','A',1,0}}
+  local blocked = {}
+  for n = 0, 6 do
+    for _, d in ipairs(dirs) do
+      local x, y = n * d[3], n * d[4]
+      if n > 0 and not free(x, y) then blocked[d] = true end
+      if not blocked[d] and (n > 0 or free(d[3], d[4])) then
+        for _, side in ipairs(dirs) do
+          if side[3] * d[3] + side[4] * d[4] == 0 and free(x + side[3], y + side[4]) then
+            local back = {d[2], d[1], -d[3], -d[4]}
+            local across = {side[2], side[1], -side[3], -side[4]}
+            if n == 0 then return {d, back, side, across} end
+            local route = {}
+            for i = 1, n do route[#route+1] = d end
+            route[#route+1] = side
+            route[#route+1] = across
+            for i = 1, n do route[#route+1] = back end
+            return route
+          end
+        end
+      end
+    end
+  end
+end
+
 return L

@@ -2924,6 +2924,19 @@ for seconds, foot, expected in [(3, True, 3), (90, True, 12), (0, True, 0), (20,
     combat = Skirmish(seconds, foot)
     T.asyncio.run(combat.finish_skirmish())
     eq(combat.elapsed, expected, 'bounded combat pause only in continuous walks')
+combat = Skirmish(300, True)
+for _ in range(15):
+    T.asyncio.run(combat.finish_skirmish())
+eq(combat.elapsed, 12, 'fifteen steps under continuous attack share one wait')
+combat.seconds = 0
+T.asyncio.run(combat.finish_skirmish())
+combat.seconds = 15
+T.asyncio.run(combat.finish_skirmish())
+eq(combat.elapsed, 15, 'a new attack gets its own wait after combat ends')
+combat.seconds = 300
+combat.alive = lambda: combat.elapsed < 16
+T.asyncio.run(combat.finish_skirmish())
+eq(combat.skirmish_seconds, 16, 'stop the new wait immediately on death')
 _res.d['worldwalk'].update(started_foot=True)
 _res.d['deaths'] = 1
 T.worldwalk_end([], _res)

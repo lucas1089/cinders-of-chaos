@@ -352,7 +352,61 @@ local function npcTour(view, done)
   later(1200, prepare)
 end
 
+-- Explicit desktop test only. Dispatch the same panel events as the WASD bindings,
+-- then check server positions after prediction and animation have both stopped.
+local function walkTour(view, done)
+  closeStrayWindows()
+  local game = modules.game_interface.getRootPanel()
+  local console = modules.game_console
+  local wasChat = console.isChatEnabled()
+  if wasChat then console.toggleChat() end
+  game:focus()
+  local origin = me():getPosition()
+  local keys = {W = KeyW, A = KeyA, S = KeyS, D = KeyD}
+  local function step(k, dx, dy, nextStep)
+    local from = me():getPosition()
+    local x, y = from.x + dx, from.y + dy
+    signalcall(game.onKeyDown, game, keys[k], KeyboardNoModifier, k)
+    signalcall(game.onKeyPress, game, keys[k], KeyboardNoModifier, 0, k)
+    later(100, function()
+      signalcall(game.onKeyUp, game, keys[k], KeyboardNoModifier)
+      waitFor(function()
+        local player = me()
+        local p = player:getPosition()
+        return p.x == x and p.y == y and p.z == from.z and not player:isPreWalking() and not player:isWalking()
+      end, 4000, function()
+        log(('walk %s confirmed %d,%d,%d'):format(k, x, y, from.z))
+        later(250, nextStep)
+      end, function()
+        local p = me():getPosition()
+        log(('fail walk %s expected %d,%d,%d got %d,%d,%d'):format(k, x, y, from.z, p.x, p.y, p.z))
+        T.finish('movement failed')
+      end)
+    end)
+  end
+  later(600, function()
+    if not g_game.isChaosFreestep() then return T.finish('continuous walking disabled') end
+    local route = L.walkProbe(function(dx, dy)
+      local tile = g_map.getTile({x = origin.x + dx, y = origin.y + dy, z = origin.z})
+      return tile and tile:isWalkable(false) and tile:isPathable()
+    end)
+    if not route then return T.finish('no walkable turn nearby') end
+    local i = 0
+    local function advance()
+      i = i + 1
+      local d = route[i]
+      if d then return step(d[1], d[3], d[4], advance) end
+      local p = me():getPosition()
+      if p.x ~= origin.x or p.y ~= origin.y or p.z ~= origin.z then return T.finish('unexpected final tile') end
+      if wasChat then console.toggleChat() end
+      holdStill(view, 'walk_probe', 'all four WASD directions confirmed', done)
+    end
+    advance()
+  end)
+end
+
 local function tourView(view, done)
+  if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
     return panelTour(view, function() npcTour(view, done) end)
   end
