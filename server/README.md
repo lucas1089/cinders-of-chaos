@@ -12107,6 +12107,31 @@ fake state, the script with a fake `testers.py`, the workflow rules) and `tools/
 
 ### Whole-world walk of the campaign map (O985)
 
+For a continuous navigation check, select campaign, worldwalk, one bot and
+`only=foot`. Use `--worldwalk` at setup and `--worldwalk --closed --only foot`
+at run time. The first temple is the start. One character walks to the zone
+entrances and boss room edges in campaign order. No region jumps, test
+unlocks, return commands or repeated rounds. The first failed leg ends the
+walk. Read the starting and ending positions in the JSON rows. This checks
+navigation at a chosen level. Story flags, leveling, boss kills and rewards
+need separate gameplay checks.
+
+Both continuous modes pause briefly under attack. The bot saves enough
+mana for a heal when choosing attacks and refreshing the shield, and
+does not cast its attack rotation on quiet stretches. These rules apply to
+tester movement only. A death stops the run without an assisted return.
+
+For quest credit, use the same setup with `only=story`. Start a fresh
+character at level 8. Visit each act's quest giver, patrol the hunt zones,
+reach the waypoint and approach the boss. Check the server's quest step,
+act bits and final completion flag. The patrol visits nearby spawn positions
+on the entrance floor. No credit after ten minutes of hunting or fighting
+stops the test. A stopped patrol alone cannot diagnose a broken quest.
+
+Regular regional runs report later failures and changed targets separately
+from the first round in the Markdown and JSON reports.
+
+
 Owner 2026-12-11: the beta plays the campaign map (the continuous continent of O968 / O972 / O974 / O976); install it and pass the bot
 test over the whole world. The live tester run can now start its server on that world and walk all of it on foot. If the walk is not
 stable by the feature freeze, say so before the switch.
@@ -12367,6 +12392,85 @@ took 1100 to 2750 replica seconds: walking that far between targets is the fault
 The report has a line `walk (O1008)` with these counters. Under each FAIL line, `tries (O1008)` names where every try started,
 with the temple it stood in, and where its route walk gave out: the tile, the waypoint and why.
 
+### World walk: monster packs and legs at the node limit (O1011)
+
+Live runs 49142230795 and 49163868206 (after O1008) failed the same 3 of 143 targets, all "no path". The replica of O1008 walked
+all three from the live try starts. What live had that the replica lacked:
+
+- **A monster pack round the bot.** Catacumbas da Brasa Negra (act II): the walk gave out at 41008-41020,41052-41054,7, 2 tiles
+  short of its waypoint, inside the Werelioness spawn (16 monsters within 12 tiles). A Descida (stairs link of Inferno): at
+  41771-41776,40697-40701,5, in a dead-end pocket whose 3-tile mouth holds two Elder Bloodjaw spawn spots. The engine's search
+  takes no tile a creature stands on, so every try was "no path" in seconds. The map has the way: not a world fault.
+  Now a route leg that ends "no path", "stuck" or "far" asks `!tester tile` for the walkable tiles beside the bot. A creature outside a
+  protection zone there is a pack: the bot stays and fights (its rotation, the helper's aim; chase stays off), up to `PACK_WAIT`
+  90 s, looking every `PACK_POLL` 3 s, then plans again. That plan is not counted in `REPLANS`. At most `PACK_WAITS` 3 waits that end
+  with the pack still there, `PACK_MAX` 30 in all. A flee in the wait goes to the try's own flee rule.
+- **A leg at the engine's node limit.** Bastião dos Irredentos, the portal to lago_de_fogo (42020,40857,8): the leg 42012,40867 ->
+  42020,40858 needed all 512 nodes of the engine's search here, and the engine gave up live. `tester_worldroute.legs` now keeps
+  every leg within `LEG_NODES` 400. The first leg is now searched from where the bot stands, not from the route's first tile.
+
+The replica now models monsters too: `--walk SERVER_DIR --spawns ...` puts the monsters of the spawn file on their tiles. A monster
+is solid and `tile` names it. One within `AGGRO_REACH` 4 closes in beside the bot after each step. The bot kills the nearest one
+within 5 tiles every `KILL_SECS` 8 s it waits. Without the fight wait the replica gives out where live did (41025,41046,7 and
+41777,40703,5, in 7-11 s). With it, both walks get through. The whole world without `--spawns`: 143 of 143. With `--spawns`: 142
+of 143 with the wait, 116 without. The one left (Catedral de Ostenvale) gives out by a spawn spot in a corridor: replica
+monsters away from the bot never move, live ones do. The report has a line `walk (O1011)`: the waits and how many cleared.
+
+### World walk on a wide stair (O1017)
+
+In run 49280420695 both attempts at the Descent stopped at 41782,40692,5 before the landing at 41780,40689,6.
+The mapped route went through 41782,40691,5. The adjacent tile 41781,40691,5 serves the same landing. When the
+bot stays on its tile after an approach step, it now checks adjacent approaches to the exact same landing. It
+stops trying alternatives as soon as its position changes. The crossing still requires the ordinary floor change.
+The report separates attempted alternate steps from arrivals on those tiles.
+
+### World walk interrupted on the last try (O1016)
+
+In run 49274459336 the Warrior died during the second attempt at the Descent. The next iteration of the retry loop
+never ran, leaving a "no answer" failure. The walk now checks for interruption after walking and judging a target.
+A first death leaves the target pending for login. A second death skips it and stops the region until login, so the
+same death cannot be counted against another target. The time limit still takes precedence.
+
+### World walk through a gap (O1015)
+
+Run 49267608718 still failed before the Descent despite the shorter approach. Four out of sixteen waits ended
+with the adjacent tiles clear. After 30 seconds of a fight, the bot now asks for a path to the waypoint at each
+poll. This applies on the same floor away from doors. When it reaches the waypoint, it continues the current route.
+The report counts path checks, walks attempted and waits ended by observed progress separately. A refused step,
+a predicted path or a flee cannot count as progress. The original wait and replan limits still apply.
+
+### World walk at the time limit (O1014)
+
+In run 49261205153 the Great Staircase passed and the Descent failed twice at 41773,40695,5 before 41782,40691,5.
+The server logged zero deaths. The walk counted three when the run stopped during later rounds. The walk now checks
+the stop flag and deadline separately from deaths and disconnects. An interrupted first visit stays in the list of
+targets not reached. An interrupted repeat leaves the previous verdict intact.
+
+### World walk past distant packs (O1013)
+
+On a local campaign build, the replica reached 143/143 without monsters and 140/143 with spawns. The three misses were
+Catacumbas da Brasa Negra, Catedral de Ostenvale and the Salão do Coro boss room. Monsters blocked the way before the
+bot was close enough to detect a creature beside it. When a same-floor leg fails with "no path" without moving, the
+bot now tries to walk to a tile three or six steps before the waypoint on the same leg. Normal combat waits, replans
+and arrival checks still apply. The replica reached 143/143 with spawns after the change. This checks movement only.
+A live campaign run must still check combat, interactions, escapes and time limits.
+
+### World walk on the two campaign crossings (O1012)
+
+Run 49202170718 reached 123 of 143 targets in round one. Both failed crossings passed in round two. Six targets were
+skipped after flees and twelve ran out of time. The first round still counts. A green workflow only means the bots ran.
+
+- At the Descent the bot stopped at 41780,40692,5 before 41780,40689,6. A leg can stop one tile short of the approach
+  and leave the stair two tiles away. The bot now steps onto the approach when the router links it to the landing.
+  If the helper answers "another floor" with a creature beside the bot, the same bounded fight wait as O1011 applies.
+- The Great Staircase was reported unreachable after a failed leg. When avoiding a temporarily occupied tile cuts off
+  the only corridor, the bot now tries the unfiltered map again within its walk budget. A blocked walk can still fail.
+- A flee during a long route interrupts it. The recovery step goes back to the last observed approach or waypoint
+  reached on foot. No planned position is accepted as a visit, and the three-flee skip still applies.
+
+For a focused live check use Live testers, world `campaign`, mode `worldwalk`, only `stairs:link_ceu,stairs:link_inferno`.
+Check the verdict in `live-testers-report.md`. A full run with the filter empty is needed for the other 141 targets.
+
 ### Mana flees by class role (O1009)
 
 The live campaign walks of 2026-12-13 (ltww3, ltww4: 3 h, 4 bots of level 600) fled 444 times, 291 at 97-100 % health "(mana)".
@@ -12384,6 +12488,36 @@ The rule now lives in `tester_core.py` `MANA_ROLE` and `MANA_RULES`, held to doc
 A fight is a damage line taken ("You lose N ... due to an attack by") or 3 health points lost within `TC.FIGHT_WINDOW` 6 s.
 While the bot rests after a flee or a death (up to `TC.BACK_WAIT_MAX`) and nothing hits it, the rotation casts no attack spell.
 The flee line names the mana percent. Tests: `testers_test.py` (the temple loop of ltww4 replayed, a Juggernaut at 0 % mana).
+
+### The shield's potions and its lapse (O1010)
+
+The live campaign world walk 49163868206 (ltww6, 5 h, 4 bots of level 600) still fled 418 times, 353 "at 100 % health (mana, 10-14 % mana)":
+Illusionist 219, Deadeye 72, Mystic 62; 34 targets were skipped after three flees. The log shows why:
+
+- The shield bots held stock mana potions only: 100 of 7620 from the login, 75-125 + 3 % of the pool, about 850 mana of an Illusionist's 25,000.
+  They drank about one a second while the shield took about 800 damage a second on the campaign's roads, with the health at 100 %.
+- They ran out: the Illusionist at 21:28:25 (222 potions in 9 minutes), the Mystic at 22:21:56, the Deadeye at 23:35:46.
+- The restock after a flee (`!tester bag`) counted 166 of 236 as "topped" and put nothing in: the backpack was full of loot
+  (319 "not enough room" for the Illusionist from 21:29 on). Mana potions came back only with a death and a new login.
+- With no potion and about 0.3 % a second of regeneration the cycle was: 40 s in the temple to about 25 %, walk on, hit down to 13 %, flee.
+  Every 36-50 s for hours: the flee and the rest did not help.
+- They did fight back where they could: the helper aims at the nearest monster within 5 tiles; the 4,676 "no target" are casts with nothing that near.
+- Level 600 is not too low: the campaign runs from level 1 to 400 (act VI 395-400, `campaign_world.json`). The bots are above every region.
+
+Now:
+
+- The helper gives a tester the Everfull flasks of the survival model's tier 4 (575-775 + 12 % of the pool, never empty) at the login and
+  on `!tester bag` once its level may drink them (200). `bag` counts only the stacks really added and says `full` when the backpack refused one.
+  Helper v76.
+- A shield bot with no mana potion lets Ward of the Mind lapse under `TC.SHIELD_DROP` 30 % (no spell cancels it: it is not cast again).
+  The mana then regenerates for its heals and the health takes the hits, its potions and heals hold it. One log line each way.
+- A shield bot flees on its mana (15 % or less, in a fight) only when both pools are low (health 60 % or less) or the shield empties
+  faster than it lasts (`TC.mana_falling_fast`: the mana lost in 6 s at least what is left, the O983 burst of 72 % to 2 % in 13 s).
+  The health rules of `TC.flee_due` are unchanged.
+- Every flee line names the hits of the last 10 s: "flee at 55 % health (mana, 14 % mana; 5 hit(s) in 10 s, 510 a second, by Thokkar 5)".
+
+Tests: `testers_test.py` replays the ltww6 road (no potion, hit every 1.5 s, 25 % to 14 % at full health: no flee, the shield lapses once,
+the flee when the health reaches 55 %), `tests/tester_helper_test.lua` the flasks by level and a full backpack.
 
 ### Tester report fixes (O823)
 

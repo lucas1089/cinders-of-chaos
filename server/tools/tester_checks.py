@@ -2175,7 +2175,7 @@ def floor_action(via):
     how = via.get('how')
     pos = {'x': via.get('x'), 'y': via.get('y'), 'z': via.get('z')}
     if how == 'step':
-        steps = raid_path_steps([via.get('last')]) if via.get('last') is not None else []
+        steps = raid_path_steps([via.get('last')], diagonal=True) if via.get('last') is not None else []
         return ('step', steps) if steps else None
     if any(v is None for v in pos.values()):
         return None

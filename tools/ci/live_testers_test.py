@@ -228,7 +228,9 @@ class Report(unittest.TestCase):
         state = os.path.join(self.tmp, 'ws')
         os.makedirs(state)
         ww = {'world': 'campaign_world', 'planned': 3, 'not_reached': 0, 'teleports': 1, 'deaths': 0, 'split': {'Tester Aka': ['city:a']},
-              'explore': {'findings': {'an NPC did not answer hi': {'n': 1}}},
+              'explore': {'findings': {'an NPC did not answer hi': {'n': 1},
+                                       'stuck': {'n': 3, 'first': {'pos': [1, 2, 7]}, 'examples': [{'pos': [2, 4, 7]}, {'pos': None}]}
+                                      }},
               'rows': [{'key': 'city:a:temple', 'kind': 'temple', 'region': 'city:a', 'name': 'Temple of A', 'at': [1, 2, 7], 'result': 'ok',
                         'reason': '', 'bot': 'Tester Aka', 'secs': 3, 'tries': 1},
                        {'key': 'city:a:npc:Orsa', 'kind': 'npc', 'region': 'city:a', 'name': 'Orsa', 'at': [3, 2, 7], 'result': 'fail',
@@ -244,9 +246,15 @@ class Report(unittest.TestCase):
         self.assertLess(md.index('| FAIL | city:a | npc | Orsa |'), md.index('| SKIP | city:a | npc | Guia das Sendas |'))
         self.assertLess(md.index('| SKIP |'), md.index('| OK | city:a | temple |'))
         self.assertIn('an NPC did not answer hi 1', md)
+        self.assertIn('stuck at 1,2,7 / 2,4,7', md)
         self.assertIn('Tester Aka: city:a', md)
         data = json.loads(read(os.path.join(out, 'live-testers-report.json')))
         self.assertEqual((data['worldwalk']['verdict'], data['worldwalk']['totals']['fail']), ('FAIL', 1))
+        ww['again_counts'] = {'ok': 90, 'fail': 2, 'skip': 1}
+        ww['changed'] = {'ladder': {'first': 'ok', 'result': 'fail', 'round': 3, 'reason': 'stuck'}}
+        facts = LR.worldwalk_facts(ww)
+        self.assertEqual(facts['changed'], ww['changed'])
+        self.assertIn('ladder changed from ok to fail in round 3', LR.markdown('worldwalk', {'worldwalk': facts}, [], []))
         ww['rows'][1]['result'] = 'ok'
         with open(os.path.join(state, 'run.json'), 'w') as f:
             json.dump({'worldwalk': ww}, f)

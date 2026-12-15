@@ -1219,6 +1219,26 @@ do
 	eq(table.concat(removed, ","), "2160,1987", "bag wipe: the loot is removed, the potions stay")
 	eq(table.concat(added, " "), "7618:70 7620:100", "bag: the potions topped up")
 	check(bt.log.msgs[#bt.log.msgs]:find('bag {"topped":2,"wiped":2}', 1, true) ~= nil or bt.log.msgs[#bt.log.msgs]:find('"wiped":2', 1, true) ~= nil, "bag wipe: the answer line")
+	-- O1010 (live world walk ltww6): the shield bots held stock mana potions only and ran dry; the restock said "topped" into a full bag.
+	-- `bag` (and the login) give the Everfull flasks of the model's tier the level may drink, and count only the stacks really added
+	local realPC = ChaosPotionsConfig
+	ChaosPotionsConfig = {everfull = {{id = 32085, tier = 1, line = "health", level = 0}, {id = 32267, tier = 4, line = "health", level = 200},
+		{id = 32269, tier = 4, line = "mana", level = 200}}}
+	for _, case in ipairs({{600, 1}, {100, 0}}) do
+		local fb = creature(268435480 + case[1], "Tester Ab" .. (case[1] == 600 and "x" or "y"), {store = {[ST] = 1}})
+		local held = {}
+		fb.getLevel = function() return case[1] end
+		function fb:getItemCount(id) return held[id] or 0 end
+		function fb:addItem(id, n) held[id] = (held[id] or 0) + (n or 1) return true end
+		fb.slots = {[CONST_SLOT_BACKPACK] = {getItems = function() return {} end, getSize = function() return 20 end, getItem = function() return nil end,
+			getCapacity = function() return 20 end, getId = function() return 1988 end, addItem = function() return nil end}} -- a full bag refuses
+		talks["!tester"].onSay(fb, "!tester", "bag wipe")
+		eq(held[32269] or 0, case[2], "bag O1010: level " .. case[1] .. ": the Everfull mana flask of tier 4 (level 200)")
+		eq(held[32267] or 0, case[2], "bag O1010: level " .. case[1] .. ": and the health flask")
+		local msg = fb.log.msgs[#fb.log.msgs] or ""
+		check(msg:find('"topped":0', 1, true) and msg:find('"full":true', 1, true), "bag O1010: a full bag tops nothing up and says so: " .. msg:sub(1, 160))
+	end
+	ChaosPotionsConfig = realPC
 	for _, p in ipairs({ana, fake, marked}) do
 		removed = {}
 		check(talks["!tester"].onSay(p, "!tester", "bag") == true, p.name .. ": !tester bag is left to the game")
@@ -2197,7 +2217,7 @@ do
 	check(H.floorVia(cands[2], {x = 5, y = 5, z = 8}).last == nil, "O840: a ladder has no last step, it is used")
 
 	-- the command on a mocked map: the bot on floor 8, the mark on floor 7, a stair at 44,51 and a ladder at 38,51
-	local floorTile = Tile
+	local floorTile, ladderStack = Tile, 1
 	TesterHelper.floorCache = {}
 	Tile = function(p)
 		if p.z ~= 8 then return nil end
@@ -2207,7 +2227,7 @@ do
 		return {hasFlag = function(_, f) return stair and f == TILESTATE_FLOORCHANGE end,
 			getGround = function() return {getId = function() return 100 end} end,
 			getItems = function() return ladder and {item} or {} end,
-			getThingIndex = function() return 1 end}
+			getThingIndex = function() return ladderStack end}
 	end
 	t6.pos = {x = 40, y = 51, z = 8}
 	t6.getPathTo = function(self, pos, minD, maxD)
@@ -2222,6 +2242,9 @@ do
 	talks["!tester"].onSay(t6, "!tester", "path dungeon #71")
 	check(last(t6):find('"how":"use"', 1, true) and last(t6):find('"clientId":11386', 1, true) and last(t6):find('"x":38', 1, true),
 		"O840: path: no way to the stair: the ladder, used by its client id: " .. last(t6))
+	ladderStack = 3
+	talks["!tester"].onSay(t6, "!tester", "path dungeon #71")
+	check(last(t6):find('"stack":3', 1, true), "ladder use refreshes its stack after the map block was cached")
 	t6.getPathTo = function() return false end
 	talks["!tester"].onSay(t6, "!tester", "path dungeon #72")
 	check(last(t6):find('"err":"another floor"', 1, true), "O840: path: no way to any floor change: another floor")
@@ -5729,7 +5752,12 @@ do
 	configKeys = {MAP_NAME = 1}
 	configManager = {getString = function() return "campaign_world" end, getNumber = function() return 0 end}
 	function tp:getAccountId() return 7 end
+	ChaosCampaign.questsOn = function() return true end
+	tp:setStorageValue(ccfg.storage.base + ccfg.storage.step, 2)
+	tp:setStorageValue(ccfg.storage.base + ccfg.storage.kills, 13)
 	talks["!tester"].onSay(tp, "!tester", "campaign state #91")
+	check(last(tp):find('"step":2', 1, true) and last(tp):find('"kills":13', 1, true) and last(tp):find('"quests":true', 1, true),
+		"campaign state reads real quest credit")
 	local m = last(tp)
 	check(m:find('"active":true', 1, true) and m:find('"map":"campaign_world"', 1, true) and m:find('"finished":0', 1, true)
 		and m:find('"seq":91', 1, true), "campaign state: the map and the marks: " .. m)

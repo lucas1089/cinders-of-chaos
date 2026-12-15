@@ -23,7 +23,7 @@
 --     functions, a real rift run opened as a player does; the facts the checks waystone_run, rift_layout and content_rewards
 --     assert (both clean up: the map is put back, the rift closed); "!tester party" also reports the shared experience, "!tester party kill" adds a real shared kill and a solo kill; "!tester unique" wears a unique and
 --     measures its passive on a real hit
---   * "!tester bag": tops the potions up and reports the backpack (O584: it removes nothing; "bag wipe" is the last resort); "!tester shop Loot Buyer" goes to that trader; "!tester give item | orb KEY | gem | rune | charm | card" gives the crafting checks their items
+--   * "!tester bag": tops the potions up (O1010: and the Everfull flasks of the model's tier the level may drink, as the login does; `full` when the backpack refused a stack) and reports the backpack (O584: it removes nothing; "bag wipe" is the last resort); "!tester shop Loot Buyer" goes to that trader; "!tester give item | orb KEY | gem | rune | charm | card" gives the crafting checks their items
 --   * "!tester gold [to N]" (O658): the bank balance and the gold in the backpack; `to N` is the TEST ONLY top-up of the bank (3,000,000 a call, 16,000,000 a
 --     bot) that the gear-up of tester_checks.py counts as a fallback when a bot cannot pay for its potions and basic pieces; "bag" also reports the potions held
 --   * "!tester auction expire offer ID | order ID" (O815, v52, TEST ONLY, closed test mode): the bot's own active offer or buy order of the
@@ -179,7 +179,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 75
+HELPER_VERSION = 76
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -841,21 +841,56 @@ for id in pairs(WANT) do
 	WANT_SUPPLY[id] = true
 end
 
--- potions topped up to their number when under half of it (a tester dies about thirty times an hour and loses some)
+-- the Everfull flasks of the model's potion tier (POTION_TIER; they never empty, one a character): -> {line = client id}, the reasons of
+-- the lines not held. O1010: `levelled` gives only a flask the character's level may drink (the login and `bag`); the gear-up gives both
+local function giveFlasks(player, levelled)
+	local flasks, flaskWhy = {}, {}
+	for line, e in pairs(tierPotions()) do
+		if not levelled or (tonumber(e.level) or 0) <= player:getLevel() then
+			local okC, n = pcall(function() return player:getItemCount(e.id) end)
+			local added
+			if okC and (n or 0) == 0 then
+				local okA, got = pcall(function() return player:addItem(e.id, 1) end)
+				added = okA and got ~= nil and got ~= false
+				okC, n = pcall(function() return player:getItemCount(e.id) end)
+			end
+			if okC and (n or 0) > 0 then
+				local it = ItemType(e.id)
+				flasks[line] = it and it:getClientId() or nil
+			end
+			if not flasks[line] then
+				flaskWhy[#flaskWhy + 1] = line .. " " .. tostring(e.id) .. " count " .. tostring(n) .. (added == false and ", addItem refused" or "")
+			end
+		end
+	end
+	return flasks, flaskWhy
+end
+
+-- potions topped up to their number when under half of it (a tester dies about thirty times an hour and loses some).
+-- O1010: also the Everfull flasks of the model's tier the level may drink (live world walk ltww6: the shield bots held stock mana
+-- potions only, about 850 mana each against about 800 damage a second, and ran out in 9 to 135 minutes); -> the stacks really added
+-- (a full backpack refuses them: ltww6 counted 166 "topped" restocks that put nothing in) and the stacks refused
 local function topUp(player)
+	pcall(giveFlasks, player, true)
 	local bag = player:getSlotItem(CONST_SLOT_BACKPACK)
 	if not bag then
-		return 0
+		return 0, 0
 	end
 	local held = {}
 	for id in pairs(WANT) do
 		held[id] = player:getItemCount(id)
 	end
 	local _, add = H.bagPlan({}, WANT, held)
+	local added, refused = 0, 0
 	for _, a in ipairs(add) do
-		bag:addItem(a.id, a.count)
+		local got = bag:addItem(a.id, a.count)
+		if got ~= nil and got ~= false then
+			added = added + 1
+		else
+			refused = refused + 1
+		end
 	end
-	return #add
+	return added, refused
 end
 
 -- O584: `!tester bag` keeps the drops. It tops the potions up and REPORTS the backpack (the slots, what each is worth to the Loot
@@ -955,14 +990,15 @@ function commands.bag(player, arg)
 		for _, i in ipairs(remove) do
 			rows[i]:remove()
 		end
-		local ok, added = pcall(topUp, player)
-		tell(player, "bag", {wiped = #remove, topped = ok and added or 0})
+		local ok, added, refusedAdd = pcall(topUp, player)
+		tell(player, "bag", {wiped = #remove, topped = ok and added or 0, full = ok and (refusedAdd or 0) > 0 or nil})
 		return
 	end
-	local ok, added = pcall(topUp, player)
+	local ok, added, refusedAdd = pcall(topUp, player)
 	local rows = bagRows(player, bag)
 	local report = H.bagReport(rows, wornScores(player), bag:getCapacity(), nil)
 	report.topped = ok and added or 0
+	report.full = ok and (refusedAdd or 0) > 0 or nil -- O1010: a potion stack the full backpack refused
 	report.pos = posOf(player:getPosition())
 	report.bagClientId = ItemType(bag:getId()):getClientId()
 	report.gold = player:getMoney()
@@ -1213,7 +1249,16 @@ local function floorWay(player, here, dest)
 		if dirs then
 			local walkEnd = H.pathEnd(here, dirs)
 			if math.max(math.abs(c.x - walkEnd.x), math.abs(c.y - walkEnd.y)) <= 1 and not (c.how == "step" and not H.dirTo(walkEnd, c)) then
-				local extra = {clientId = c.info.cid, stack = c.info.stack}
+				-- Cache the map geometry, not the use packet. A creature or item
+				-- can change the ladder's stack position between visits.
+				local info = c.info
+				if c.how == "use" then
+					info = floorFacts(c.x, c.y, c.z)
+					if not info or info.use ~= c.info.use then
+						return nil
+					end
+				end
+				local extra = {clientId = info.cid, stack = info.stack}
 				if c.how == "rope" then
 					local it = ItemType(H.FLOOR.ropeTool)
 					extra.tool = it and it:getClientId() or 0
@@ -2875,23 +2920,7 @@ function commands.gear(player, arg)
 			end
 		end
 	end
-	local flasks, flaskWhy = {}, {}
-	for line, e in pairs(tierPotions()) do -- the flask of the model's potion tier (it never empties; one a character)
-		local okC, n = pcall(function() return player:getItemCount(e.id) end)
-		local added
-		if okC and (n or 0) == 0 then
-			local okA, got = pcall(function() return player:addItem(e.id, 1) end)
-			added = okA and got ~= nil and got ~= false
-			okC, n = pcall(function() return player:getItemCount(e.id) end)
-		end
-		if okC and (n or 0) > 0 then
-			local it = ItemType(e.id)
-			flasks[line] = it and it:getClientId() or nil
-		end
-		if not flasks[line] then
-			flaskWhy[#flaskWhy + 1] = line .. " " .. tostring(e.id) .. " count " .. tostring(n) .. (added == false and ", addItem refused" or "")
-		end
-	end
+	local flasks, flaskWhy = giveFlasks(player, false)
 	player:setCapacity(capWas)
 	print(string.format("[tester-helper] gear set for %s (level %d, %s): %s%s%s", player:getName(), level, className, table.concat(given, ","),
 		#refused > 0 and (" refused " .. #refused) or "", flasks.health and (" + everfull tier " .. POTION_TIER .. " potions") or ""))
@@ -7583,6 +7612,11 @@ function commands.campaign(player, arg)
 		if st then
 			d.acts = math.max(0, tonumber(player:getStorageValue(st.base + st.acts)) or 0)
 			d.finished = math.max(0, tonumber(player:getStorageValue(st.base + st.finished)) or 0)
+			if X.questsOn and X.questsOn() then
+				d.quests = true
+				d.step = math.max(0, tonumber(player:getStorageValue(st.base + st.step)) or 0)
+				d.kills = math.max(0, tonumber(player:getStorageValue(st.base + st.kills)) or 0)
+			end
 		end
 		for k, v in pairs(extra or {}) do
 			d[k] = v

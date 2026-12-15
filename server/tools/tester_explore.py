@@ -510,6 +510,7 @@ async def walk_watch(io, ex, world, t, near=1):
         command = 'path toward %d %d %d' % (t['x'], t['y'], t['z'])
     t0 = io.now()
     last, stalled = None, 0
+    visited = set()
     legs, floors, misses, taken = 0, 0, 0, None
     while legs < LEG_ROUNDS:
         if not io.alive():
@@ -542,6 +543,7 @@ async def walk_watch(io, ex, world, t, near=1):
                 await floor_change(io, act)
                 taken = (here[2] if here is not None else None, (via.get('x'), via.get('y'), via.get('z')))
             last, stalled = None, 0
+            visited.clear()
             await io.sleep(SETTLE)
             continue
         legs += 1
@@ -551,7 +553,11 @@ async def walk_watch(io, ex, world, t, near=1):
         steps = TX.raid_path_steps(r.get('path'), diagonal=True)   # O1008: a diagonal as one step
         if not steps:
             return 'an empty path'
-        if last is not None and dist is not None and dist >= last:
+        # Going around a wall may increase straight-line distance for several legs.
+        # Count non-progress only at a repeated tile. Keep the leg and time bounds.
+        repeated = here is None or here in visited
+        visited.add(here)
+        if repeated and last is not None and dist is not None and dist >= last:
             stalled += 1
             if stalled >= STALL:
                 add_finding(world, 'a stuck spot (no way nearer for two legs)', here, 'toward %s' % label(t), ex.name)
