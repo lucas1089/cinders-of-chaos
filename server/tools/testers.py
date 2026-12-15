@@ -2869,6 +2869,8 @@ class TesterBot(LT.Bot):
             self.settle('potion', 'ok')
         if self.shield_sent is not None and self.shield and TC.own_speech(plain, self.name, self.shield['words'].encode('latin-1')):
             # O983: the engine says a spell's words as the caster's speech only when the cast went through: the shield is up
+            if getattr(self.args, 'only', '') == 'story' and getattr(self.args, 'foot_campaign', False):
+                self.ready['shield'] = self.shield_sent + TC.STORY_SHIELD_REFRESH
             self.shield_sent = None
             self.shield_note('up')
             self.results.log(self, 'do', 'mana shield: up (the server said %s)' % self.shield['words'])

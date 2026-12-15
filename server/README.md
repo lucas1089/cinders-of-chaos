@@ -12155,7 +12155,10 @@ during a step. An unexpected landing prompts a new path without
 reporting a blocked tile.
 Only the story test uses a shorter recent-hit window for movement and
 attacks and saves potions during quiet periods. A fast mana drain or
-low health restores the regular combat threshold.
+low health restores the regular combat threshold. A shield user
+keeps a 65% mana buffer on the road and the regular 75% in combat.
+Only a cast confirmed by the character's own spell words extends the
+story refresh interval from 30 to 150 seconds for the 200-second ward.
 
 Regular regional runs report later failures and changed targets separately
 from the first round in the Markdown and JSON reports.

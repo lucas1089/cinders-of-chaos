@@ -2905,12 +2905,29 @@ eq(_sent[-1], 'tor ael', 'refresh the shield after the probe with enough mana')
 
 
 # The walker must not send a packet after a stale plan or an occupied tile.
-eq(TC.story_potion_at('shield', False, 100, False), 20, 'regenerate between fights')
-eq(TC.story_potion_at('shield', True, 100, False), 55, 'preserve mana buffer in ordinary combat')
+eq(TC.story_potion_at('caster', False, 100, False), 20, 'regenerate between fights without a shield')
+eq(TC.story_potion_at('shield', False, 100, False), 65, 'rebuild the shield before entering another pack')
+eq(TC.story_potion_at('shield', True, 100, False), 75, 'preserve mana buffer in ordinary combat')
 eq(TC.story_potion_at('shield', True, 100, True), 75, 'keep emergency threshold under burst damage')
 eq(TC.story_potion_at('shield', False, 55, False), 75, 'protect a wounded caster')
 eq(TC.story_potion_at('melee', False, 100, False), 0, 'a resting fighter still does not drink')
 eq(TC.mana_potion_at('shield', True), 75, 'non-campaign shield policy unchanged')
+
+
+_ward = T.TesterBot(9, dict(bot), A(), 1, T.Results(1), {'rotation': [], 'heal': heal, 'all': [hit, heal, shield]})
+_ward.args.only, _ward.args.foot_campaign = 'story', True
+_ward.conn, _ward.cid, _ward.mana, _ward.mana_max = C(), 0x10000009, 900, 1000
+_words = []
+_ward.say = lambda text, kind=1: _words.append(text)
+_ward.keep_alive(800.0)
+_ward.read(speech('Tester Zzz', 'tor ael'))
+eq(_ward.ready['shield'], 830.0, 'no extended timer without our own confirmed cast')
+_ward.read(speech(_ward.name, 'tor ael'))
+_ward.keep_alive(949.0)
+eq(_words, ['tor ael'], 'do not spend mana recasting a confirmed ward early')
+_ward.keep_alive(950.0)
+eq(_words, ['tor ael', 'tor ael'], 'leave time to retry before the 200 second expiry')
+eq(_ward.ready['shield'], 980.0, 'unconfirmed recast has the short retry timer')
 
 
 class StepProbe(T.ExploreIO):
