@@ -3,8 +3,8 @@
  "zip": {
   "name": "cinders-of-chaos-media-kit.zip",
   "path": "press/cinders-of-chaos-media-kit.zip",
-  "bytes": 8935679,
-  "sha256": "08434f39ae4e7676b5bc34546c5ba4d089c78e4a6042f60cad721c20cc12989f"
+  "bytes": 8959632,
+  "sha256": "23610c49e893d5ad2ebfe20ff7b87c2a07e490b046c61a6eb937aae4ce3eda27"
  },
  "files": [
   {
@@ -149,13 +149,13 @@
   },
   {
    "name": "social/post/beta-1080.en.jpg",
-   "bytes": 265733,
-   "sha256": "baf3d6a9c75395a25181833aa43ec66a263f1692038067b9203308dad03543dc"
+   "bytes": 271413,
+   "sha256": "a5d46511f9dc7a8028795d737dc395528e534c4ef672575cad66b32977b408fa"
   },
   {
    "name": "social/post/beta-1080.pt-BR.jpg",
-   "bytes": 272420,
-   "sha256": "02518c8930ccb181fcb260a42da2983eb5bf6718aca4a08fd562260c457c1497"
+   "bytes": 278294,
+   "sha256": "4fcf5e0ea9bd331492444ef6145d0fe6b566174a39114133dd7cced766278078"
   },
   {
    "name": "social/post/launch-1080.en.jpg",
@@ -169,13 +169,13 @@
   },
   {
    "name": "social/story/beta-1080x1920.en.jpg",
-   "bytes": 420980,
-   "sha256": "91912d4217c1f0aceb95591a51ce86bbbdfc7c7dccc96f321b176d5a318b0d0e"
+   "bytes": 427025,
+   "sha256": "a427b65dbbe2ac1862bae8e2f62de6f55706ececdcaa06370f42d7138278b7ea"
   },
   {
    "name": "social/story/beta-1080x1920.pt-BR.jpg",
-   "bytes": 428119,
-   "sha256": "e3ba5f7f7f70b6ac12e45c62fe95f960ec90e2b5b47aa8c958bda7d34c31dd91"
+   "bytes": 434473,
+   "sha256": "4241d8e62fb8813f67a994a264f3210412462e880ac5672527a3c4c89aa701e0"
   },
   {
    "name": "streamer/banners/offline.en.png",
