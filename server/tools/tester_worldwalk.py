@@ -449,6 +449,7 @@ async def walk_foot(io, ex, state, region):
         goal = (t['x'], t['y'], t['z'])
         how = 'unexpected start'
         supplies = {}
+        waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
         if start is not None and (start == expected or (not state['rows'] and start[2] == expected[2] and cheb(start, expected) <= 3)):
             how = await camp_supplies(io, ex, state, t['shop'], supplies) if t.get('shop') else 'foot'
@@ -469,7 +470,9 @@ async def walk_foot(io, ex, state, region):
             how = 'arrival not confirmed'
         ok = how == 'foot'
         row(state, t, 'ok' if ok else 'fail', '' if ok else (how if end is None else '%s at %s' % (how, end)), ex.name, io.now() - began,
-            tries=1 + state.get('foot_retries', 0) - retries, extra={'start': start, 'end': end, 'supplies': supplies, 'credit': state.get('credit', {}).get(t['key'])})
+            tries=1 + state.get('foot_retries', 0) - retries, extra={'start': start, 'end': end, 'supplies': supplies,
+                          'skirmish_seconds': getattr(io, 'skirmish_seconds', 0) - waited,
+                          'credit': state.get('credit', {}).get(t['key'])})
         if not ok:
             break
         expected = end

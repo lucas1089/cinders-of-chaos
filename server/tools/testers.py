@@ -1770,10 +1770,24 @@ class ExploreIO(JourneyIO):
         """Give the normal rotation time to clear nearby attackers before pulling the next pack."""
         if not getattr(getattr(self.bot, 'args', None), 'foot_campaign', False):
             return
+        # A sustained attack used to restart a 12 s wait before EVERY step.
+        # Keep moving after one pause until the fight signal actually clears.
+        if not self.alive():
+            return
+        if not self.bot.in_fight(self.now()):
+            self.skirmish_waited = False
+            return
+        if getattr(self, 'skirmish_waited', False):
+            return
+        self.skirmish_waited = True
         for _ in range(12):
-            if not self.alive() or not self.bot.in_fight(self.now()):
-                return
             await self.sleep(1.0)
+            self.skirmish_seconds = getattr(self, 'skirmish_seconds', 0) + 1
+            if not self.alive():
+                return
+            if not self.bot.in_fight(self.now()):
+                self.skirmish_waited = False
+                return
 
     async def walk(self, steps):
         """the steps of an engine path at a person's pace; -> (steps done, index of the refused step or None)"""
