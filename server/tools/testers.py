@@ -10353,6 +10353,8 @@ def worldwalk_setup(a, bots, results, clock):
     TWW.ROUTES['router'] = None
     if world is not None and regions:   # O988: the way on the map the server runs (tester_worldroute.py); None: the plain legs
         TWW.ROUTES['router'] = TWR.Router.load(a.server_dir, world['id'], log=lambda m: print(m, flush=True))
+        if getattr(a, 'only', '') == 'story' and TWW.ROUTES['router'] is not None:
+            TWW.ROUTES['router'].prefer_quiet_roads(TWW.spawn_monsters(world['spawn']))
         print('world walk (O988): map routes %s' % ('on' if TWW.ROUTES['router'] is not None else 'off (the plain legs)'), flush=True)
     if world is None:
         print('world walk (O985): no generated world installed in %s (data/world/chaos_world.json naming the mapName of config.lua): '

@@ -12128,6 +12128,11 @@ act bits and final completion flag. The patrol visits nearby spawn positions
 on the entrance floor. No credit after ten minutes of hunting or fighting
 stops the test. A stopped patrol alone cannot diagnose a broken quest.
 
+For long story trips (100 tiles or more), the tester prefers less crowded
+roads. It uses the static spawn file already used to plan hunts. Each
+spawn within five tiles adds one eighth of a step to the route cost,
+capped at half a step per tile. This never closes a route. Short trips
+keep the regular search. This estimate cannot predict actual combat.
 The story walker rechecks the next tile before sending a step. In each
 JSON row, `step_events` separates replans before a packet (occupied, solid,
 changed origin, missing ground or reply) from generic errors during a step.
