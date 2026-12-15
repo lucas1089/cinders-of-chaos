@@ -1583,6 +1583,32 @@ for after in [(100, 100), (90, 0)]:
     eq(report['after'], after, 'report actual stock even when purchase failed')
     ok('info' in shopper.cmds and not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds),
        'refresh available potions without test grants')
+sample['campaign']['cities'][0]['npcs'].append({'kind': 'loot_buyer', 'at': [1003, 1003, 7], 'npc': 'Loot Buyer'})
+camp = W.story_plan(sample)[0]['targets'][2]['shop']
+
+
+class Seller(Shopper):
+    async def shop_here(self, name, order):
+        self.visits.append((name, order))
+        if name == 'Loot Buyer':
+            self.bag['slots'] = self.released
+        return await super().shop_here(name, order)
+
+
+for start_slots, released in [(0, 1), (0, 0), (1, 0)]:
+    shopper = Seller(Map(), 'Seller')
+    shopper.visits, shopper.released = [], released
+    shopper.bag = dict(slots=start_slots, free=50000, bank=20000)
+    shopper.inventory = [(98, 68)] + ([(97, 57)] * 2 if not start_slots else []) + [(97, 57), (100, 100)]
+    report = {}
+    eq(asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), camp, report)), 'foot', 'camp stops on foot')
+    visits = [] if start_slots else [('Loot Buyer', (0, 0))]
+    eq(shopper.visits, visits + [('Veyra', (3, 143 if released or start_slots else 43))], 'visit buyer only when full')
+    if not start_slots:
+        eq((report['buyer_bag']['slots'], report['sale_bag']['slots']), (0, released), 'observe actual slot change')
+    ok(not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds), 'no tester grants on sale')
+
+
 # 3 health and 123 mana cost 6285 gold and weigh 340.20 oz.
 for slots, free, bank, expected in [(1, 34020, 6285, 123), (0, 34020, 6285, 23),
                                     (1, 34019, 6285, 23), (1, 34020, 6284, 23)]:

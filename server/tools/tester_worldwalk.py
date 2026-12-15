@@ -345,6 +345,11 @@ def story_plan(world):
                 if npc.get('kind') == 'apothecary' and npc.get('npc') and pos(npc.get('at')):
                     steps[2]['shop'] = target('camp:potions', 'npc', rid, pos(npc['at']), npc['npc'])
                     break
+            if 'shop' in steps[2]:
+                for npc in cities[0].get('npcs', []):
+                    if npc.get('kind') == 'loot_buyer' and npc.get('npc') and pos(npc.get('at')):
+                        steps[2]['shop']['buyer'] = target('camp:loot', 'npc', rid, pos(npc['at']), npc['npc'])
+                        break
         for step, mark in enumerate(steps, 1):
             mark.update(act_index=index, step=step, final=index == len(camp['acts']) - 1)
             marks.append(mark)
@@ -436,6 +441,17 @@ async def camp_supplies(io, ex, state, shop, record):
     record['before'] = before
     if not before or min(before) >= 100:
         return 'foot'
+    # Only the regular Loot Buyer can make room here. No bag top-up or item drops.
+    buyer = shop.get('buyer')
+    if buyer and record['before_bag']['slots'] == 0 and io.alive():
+        how = await continuous_leg(io, ex, state, dict(buyer, kind='spot'), NEAR_NPC)
+        if how != 'foot':
+            return 'loot buyer ' + how
+        if io.alive():
+            await stock('buyer')
+            sale = await io.shop_here(buyer['n'], order=(0, 0))
+            record['buyer_window'] = bool(sale and sale.get('window'))
+            await stock('sale')
     how = await continuous_leg(io, ex, state, dict(shop, kind='spot'), NEAR_NPC)
     if how != 'foot':
         return 'apothecary ' + how
