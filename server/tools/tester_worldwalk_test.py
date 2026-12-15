@@ -1600,25 +1600,34 @@ for start_slots, released in [(0, 1), (0, 0), (1, 0)]:
     shopper.visits, shopper.released = [], released
     shopper.bag = dict(slots=start_slots, free=50000, bank=20000)
     shopper.inventory = [(98, 68)] + ([(97, 57)] * 2 if not start_slots else []) + [(97, 57), (100, 100)]
+    if released or start_slots:
+        shopper.inventory.append((100, 200))
     report = {}
     eq(asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), camp, report)), 'foot', 'camp stops on foot')
     visits = [] if start_slots else [('Loot Buyer', (0, 0))]
-    eq(shopper.visits, visits + [('Veyra', (3, 143 if released or start_slots else 43))], 'visit buyer only when full')
+    visits.append(('Veyra', (3, 43)))
+    if released or start_slots:
+        visits.append(('Veyra', (0, 100)))
+    eq(shopper.visits, visits, 'visit buyer only when full and verify ordinary refill before reserve')
+    eq(report['after'], (100, 200 if released or start_slots else 100), 'observe final count')
     if not start_slots:
         eq((report['buyer_bag']['slots'], report['sale_bag']['slots']), (0, released), 'observe actual slot change')
     ok(not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds), 'no tester grants on sale')
 
 
-# 3 health and 123 mana cost 6285 gold and weigh 340.20 oz.
-for slots, free, bank, expected in [(1, 34020, 6285, 123), (0, 34020, 6285, 23),
-                                    (1, 34019, 6285, 23), (1, 34020, 6284, 23)]:
-    shopper = Shopper(Map(), 'Buyer')
+# The regular refill has already been paid for at the time of this check.
+for slots, free, bank, refill, reserve in [(1, 27000, 5000, (100, 100), True), (0, 27000, 5000, (100, 100), False),
+                                        (1, 26999, 5000, (100, 100), False), (1, 27000, 4999, (100, 100), False),
+                                        (1, 27000, 5000, (100, 99), False), (1, 27000, 5000, (99, 100), False)]:
+    shopper = Seller(Map(), 'Buyer')
+    shopper.visits = []
     shopper.bag = dict(slots=slots, free=free, bank=bank)
-    shopper.inventory = [(97, 84), (97, 77), (100, 100)]
+    shopper.inventory = [(97, 84), (97, 77), refill] + ([refill] if reserve else [])
     report = {}
     asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], report))
-    eq(shopper.order[1], (3, expected), 'reserve limited by available space, capacity and money')
-    eq(report['after'], (100, 100), 'never assume a second stack arrived')
+    eq(shopper.visits, [('Veyra', (3, 23))] + ([('Veyra', (0, 100))] if reserve else []), 'reserve requires full refill and room')
+    eq(report['after'], refill, 'never assume a second stack arrived')
+    eq(report['requested'], (3, 123 if reserve else 23), 'total ordered across windows')
 shopper = Shopper(Map(), 'Buyer')
 shopper.inventory = [(100, 100)]
 asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], {}))

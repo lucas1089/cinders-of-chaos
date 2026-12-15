@@ -460,18 +460,21 @@ async def camp_supplies(io, ex, state, shop, record):
     if held and io.alive():
         record['at_shop'] = held
         hp, mp = (max(0, 100 - n) for n in held)
-        bag = record['shop_bag']
-        # At Veyra, a regular potion weighs 270 hundredths of an ounce.
-        # Keep the original refill when short on space or gold.
-        slots = int(held[0] == 0) + int(held[1] == 0)
-        if (held[1] < 100 and bag['slots'] > slots and bag['free'] >= (hp + mp + 100) * 270
-                and bag['bank'] + bag['money'] >= hp * 45 + (mp + 100) * 50):
-            mp += 100
-        order = hp, mp
-        record['requested'] = order
-        result = await io.shop_here(shop['n'], order=order)
+        record['requested'] = hp, mp
+        result = await io.shop_here(shop['n'], order=(hp, mp))
         record['window'] = bool(result and result.get('window'))
-        record['after'] = await stock('after')
+        filled = await stock('refill')
+        record['refill'] = record['after'] = filled
+        # A partial delivery can look like a successful reserve. Observe the
+        # ordinary refill first, then check the actual space and balance again.
+        bag = record.get('refill_bag', {})
+        if (mp and record['window'] and filled and filled[0] >= 100 and filled[1] == 100
+                and bag['slots'] > 0 and bag['free'] >= 100 * 270
+                and bag['bank'] + bag['money'] >= 100 * 50 and io.alive()):
+            record['requested'] = hp, mp + 100
+            reserve = await io.shop_here(shop['n'], order=(0, 100))
+            record['reserve_window'] = bool(reserve and reserve.get('window'))
+            record['after'] = await stock('after')
         await io.helper('info', 'info', ANSWER)  # refresh the potion ids after running out
     return 'foot'
 
