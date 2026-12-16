@@ -5,7 +5,7 @@
      opcode 148). Placed by aniversario.lua only; installed by server/tools/install_aniversario.py. -->
 <npc name="Celebrant Ilwen" script="aniversario_celebrant.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="140" head="78" body="79" legs="94" feet="114" addons="3" />
+	<look type="1218" head="76" body="117" legs="95" feet="114" addons="3" />
 	<parameters>
 		<parameter key="message_greet" value="Happy anniversary, |PLAYERNAME|! Ask for your {gift} or the {candles}." />
 		<parameter key="message_farewell" value="Keep a candle lit for Cinders, |PLAYERNAME|." />

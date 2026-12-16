@@ -487,6 +487,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                coin NPCs, the sweets and token NPCs) announce their currency to the trade window on opcode 113, the
                azure NPC names our classes and where the coins drop, ServerOpcodes move off the monster bar's 125
                (README "NPC currencies"; after worldtexts)
+  npclooks     tools/install_npc_looks.py        new looks of the base NPCs (O1035, owner 2026-12-16 "Pode trocar os looks dos NPCs"): the
+               look line of each NPC file named in data/npc/npc_looks.csv becomes a player outfit that moves while it stands,
+               in colours of its own in its town; no NPC on a hunt monster's look, an item or a hard-leaning stock look; a file
+               on another look is listed and left (README "NPC looks (O1035)"; after npcnames, which gives the names it reads)
   waypoints    tools/patch_base_waypoints.py     the owner's request of 2026-11-03 (README "Waypoints for everyone (O386)"): the base
                waypoint script (scripts/customs/waypoints/waypoint.lua) asks data/scripts/chaos/waypoints_core.lua which
                waypoints are open; waypoints_config.lua unlockAll = true opens every one for every character (after
@@ -1988,6 +1992,14 @@ def step_npccurrency(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('worldtexts') + 1, 'npccurrency')  # after the world names: the set names read as they are shown
+
+
+def step_npclooks(server, data, ctx):
+    args = [tool('install_npc_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_npc_looks.py'))
+
+
+STEPS.insert(STEPS.index('npccurrency') + 1, 'npclooks')  # O1035: after npcnames (the Chaos names it reads), next to the NPC steps
 
 
 def step_tasknpc(server, data, ctx):
