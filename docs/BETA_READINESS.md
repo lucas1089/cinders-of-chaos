@@ -30,7 +30,7 @@ Uma linha B aberta: não vai, ou só a equipe joga naquele fim de semana.
 | F1 | **Mapa da campanha estável.** Instalado no servidor de teste e andado por bots no mundo inteiro. | Dev | `campaign_audit.py --check` sem erro. Bots de jornada e de exploração visitam cada zona e cada cidade no mapa dos bots, sem passo recusado, ponto preso ou teleporte que não leva. A quest principal até o fim do ato 1 por um bot. | O dev **avisa o dono antes** de voltar ao mapa antigo. O dono decide. |
 | F2 | **Cada lote de magias novas.** Figuras e bot (docs/BETA.md seção 3.2). | Dev | Figuras olhadas quadro a quadro, barras de qualidade, MP4, par no windows-assets com o OK do dono. Teste `new_spells` PASS ao vivo para cada magia do lote. CI e modelos `--check` e `--today`. | O lote fica fora do beta. Entra num patch depois. |
 | F3 | **Altar das Brasas, Temporada 1.** | Dev | `tests/altar_test.lua` passa. A equipe acende um altar num cliente e recebe a oferta. [Bot aprovado em servidor isolado](https://github.com/lucas1089/cinders-of-chaos/actions/runs/49346010498) com temporada e morte simuladas. Falta a sessão da equipe no cliente. | `altar_config.lua` fica `enabled = false`. Espera a primeira temporada depois do beta. |
-| F4 | **PvP só opcional** (O986). | Dev | Ninguém ataca quem não ligou o PvP. Os testes de PvP dos bots passam só entre bots que ligaram. | O beta abre com `worldType "no-pvp"` e a arena. Nunca com PvP aberto. |
+| F4 | **PvP só opcional** (O986). O beta abre com `worldType = "pvp"` e a adesão ligada (`pvp_optin_config.lua` `enabled = true`). Decisão do Lucas em 2026-12-15. | Dev | PASS ao vivo, no motor do beta com o patch `0102-pvp-optin`: ninguém ataca quem não ligou o PvP. Os testes de PvP dos bots passam só entre bots que ligaram. O patch ainda não está na main `933ab94aa`. | Contingência: trocar para `worldType = "no-pvp"`, com a arena. Siga o procedimento abaixo. Nunca abrir com PvP aberto. |
 | F5 | **Rift Atlas no mapa do beta.** | Dev | Um bot de nível 100 sela uma fenda de tier 1 no mundo instalado e ganha um ponto. A janela abre pelo cartão Adventure e pelo HUD. | Achar e corrigir antes do commit do beta: é o único atlas. |
 | F6 | **Sendas Errantes**, só se o dono quiser no beta. | Dev | O teste fechado `wandering_paths` dá PASS ao vivo. | Fica `enabled = false`. |
 | F7 | **Correção da posição (O920).** Motor com 0100 e cliente com 0242. | Dev | Compilados. Testado com a latência real do Brasil. | Bloqueia o beta: é a base do movimento. Vira B. |
@@ -39,7 +39,8 @@ Feito em 2026-12-11 (O984): **um atlas só no beta.** O Waystone Atlas e o Atlas
 Os testes de bot dos dois dão SKIP com o nome da chave. O cliente esconde a aba e o cartão do Waystone Atlas.
 O motivo da escolha está em docs/BETA.md seção 3.4.
 
-Nota de operação do F4: trocar o servidor de PvP para `no-pvp` no meio do beta não encerra as guerras de guilda ativas.
+Procedimento da contingência do F4: trocar o servidor de `pvp` para `no-pvp`, antes ou durante o beta.
+Trocar no meio do beta não encerra as guerras de guilda ativas.
 Cada uma segue até o prazo escolhido, de até 168 h. No fim, termina sem vencedor, mesmo com placar parcial, e as duas apostas voltam inteiras, sem taxa.
 Ofertas pendentes expiram em 24 h e devolvem a aposta. Em `no-pvp`, declarar e aceitar guerras são recusados.
 Para encerrar antes, a equipe usa `/guildwar end, <id>`, com a mesma devolução.
@@ -52,7 +53,7 @@ Esse comportamento vem de `cac35d6bb` e `f436942f8`, ainda fora da main `933ab94
 | B1 | **Host do beta.** Núcleo rápido, 3 GHz ou mais, 16 GB, MariaDB em NVMe local. | Dono | Teste `fio` de docs/LAUNCH.md seção 2: poucos ms ou menos. |
 | B2 | **Domínio e HTTPS.** | Dono | `curl -I https://<site>` dá 200 com certificado válido. |
 | B3 | **Decisões do dono em docs/BETA.md.** Data do beta, duração, modo beta, cron das moedas, equipe. | Dono | Nenhum "O dono decide" sem resposta. |
-| B4 | **Lista de chaves conferida no commit do beta.** A tabela de docs/BETA.md seção 3.1 bate com os `_config.lua`. | Dev | No app, abra Comandos > Ações rápidas > Servidor > Conferir lançamento e toque em Conferir. No terminal, use `chaos-ctl.sh launch-check`. A consulta lê o servidor instalado. |
+| B4 | **Lista de chaves conferida no commit do beta.** A tabela de docs/BETA.md seção 3.1 bate com os `_config.lua`. O `config.lua` instalado tem `worldType = "pvp"` (F4). | Dev | No app, abra Comandos > Ações rápidas > Servidor > Conferir lançamento e toque em Conferir. No terminal, use `chaos-ctl.sh launch-check`. A consulta lê o servidor instalado. Na base `933ab94aa`, o launch-check ainda não lê `worldType`. Até ganhar essa checagem, o app não mostra o valor. No terminal, `grep -n "^worldType" <server>/config.lua` deve mostrar `"pvp"`. |
 | B5 | **Carga no host do beta.** | Dev | O app não oferece este ensaio. Com o servidor fechado para jogadores, siga o roteiro B5 abaixo. Registre os resultados para 300 bots e confira a limpeza. |
 | B6 | **CI verde e instalação limpa.** | Dev | Todas as checagens do CLAUDE.md. `install_all.py --dry-run`, a real, e uma segunda com 0 mudanças. |
 | B7 | **Motor e cliente da release.** Patches do servidor e do cliente até o último número, par do beta no windows-assets. | Dev, dono inicia | `windows-package.yml` no commit do beta. O cliente Windows e o Linux entram no servidor do beta. |
@@ -72,13 +73,21 @@ Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acess
 
 1. Confira que não há contas `loadbot` e instale a sonda e o script de caça apenas para o ensaio.
    Registre as versões de `loadtest_probe.lua` e `loadtest_hunt.lua` e mantenha `pace` ativo.
-   Use `server/tools/loadtest_hunt.lua` do commit do beta, sem edição. Em `933ab94aa`, é o blob `98ea920a6`, alterado por último em `45c8fe644`.
-   É a única versão versionada, então o ensaio pode ser repetido e comparado. Copie para `data/scripts/zz_loadtest_hunt.lua`.
-   Ela dá a cada bot o monstro mais próximo a até 5 sqm, cura quem cai abaixo da metade da vida e recusa a morte.
-   Cada bot é conferido a cada 2 s. Ela não repõe mana, não vira o bot para o alvo e não dá a arma da classe.
-   O `loadtest.py` pede esses três itens com `--classes`. Sem eles, os bots lançam menos magias. Registre a contagem do relatório.
-   Se a equipe quiser os três itens, versione-os nesse arquivo antes do ensaio e registre o commit novo.
+   Use `server/tools/loadtest_hunt.lua` do commit do beta, sem edição. Copie para `data/scripts/zz_loadtest_hunt.lua`.
+   **Pré-requisito:** essa versão precisa ter três itens que o `loadtest.py` exige com `--classes`.
+   São a mana cheia a cada conferência, o bot virado para o alvo e a arma da classe nas mãos.
+   Sem eles, as magias falham no servidor, a carga fica menor que a dos jogadores e o resultado vira um falso PASS.
+   A versão de `933ab94aa` não tem os três. É o blob `98ea920a6`, alterado por último em `45c8fe644`.
+   A versão com os três também traz `server/tests/loadtest_hunt_test.lua` e escreve `armed`, `faced` e `mana_used` na linha do minuto.
+   O resto continua igual: alvo a até 5 sqm, cura abaixo da metade da vida, morte recusada e conferência a cada 2 s.
    Não recrie a cópia histórica com vida x3. Ela serve só para explicar a diferença com a referência abaixo.
+   **Conferência antes do ensaio:** rode `setup` e `run` com `--count 30` e as opções dos passos 2 e 3, com `--duration 180`.
+   Em cada linha `[loadtest-hunt]` do log, `armed` deve ser igual a `bots`, e `faced` e `mana_used` devem passar de zero.
+   No relatório, divida `casts` e `support_casts` pelo número de bots e pela duração do `run` em minutos.
+   A referência dá 15,8 ataques e 3,8 suportes por bot por minuto, ou 79 e 19 por segundo com 300 bots.
+   O relatório conta as magias enviadas. O `mana_used` mostra que o servidor aceitou e cobrou as magias.
+   Se algum valor ficar abaixo de 90% da referência, corrija antes do ensaio. Repita a conferência no ensaio de 300 bots.
+   Se o ensaio de 300 ficar abaixo disso, ele não substitui a referência e o B5 continua aberto.
 2. Em `setup` e `run`, use `--count 300 --server-data SERVER_DIR --levels 100,300,600,1000`
    e `--classes "Elementalist:5,Berserker:4,Mystic:3,Beastmaster:3,Inquisitor:2,Bone Lord:2,Lich:1,Illusionist:1,Warrior:1,Deadeye:1,Thief:1,Monk:1,Samurai:1"`.
    `SERVER_DIR` contém a pasta `data`. Com classes, o script lê dali as posições e ignora `--spread`.
