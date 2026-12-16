@@ -8,7 +8,8 @@
 -- Game.setStorageValue(Chaos.multiClient.offStorage, 1) switches the blocks off (not the login limit).
 -- /ipallow (staff): a shared connection (a family, a flat, carrier NAT) may have allowMaxPerIp characters online, none
 -- of them a multi-client, until the allowance ends; they still cannot attack one another (Chaos.mcAttackRefusal).
--- Kept in chaos_ip_allow (sql/chaos_ip_allow.sql), so it outlives restarts. Staff name an online character, never an
+-- Kept in chaos_ip_allow (sql/chaos_ip_allow.sql) under a salted SHA-1 of the IP, never the IP; the salt is the
+-- environment's CHAOS_MC_SALT (/etc/chaos/chaos.env), never the database. Staff name an online character, never an
 -- address. The console never prints an address: one line per masked IP and reason a minute (Chaos.mcReport).
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
@@ -21,9 +22,52 @@ local K = ChaosMultiClientCore
 local mc = Chaos.multiClient
 local TABLE = "chaos_ip_allow"
 local LINE_SECS = 60
+local SALT_MIN = 32
+
+-- ---------------------------------------------------------------- the salt (environment only) and the keys
+local function randomSalt()
+	local f = io and io.open and io.open("/dev/urandom", "rb")
+	local raw = f and f:read(32)
+	if f then f:close() end
+	if raw and #raw == 32 then
+		return (raw:gsub(".", function(c) return string.format("%02x", c:byte()) end))
+	end
+	return K.sha1(table.concat({tostring(os.time()), tostring(os.clock()), tostring(math.random()), tostring({})}, "|"))
+end
+
+if not Chaos.mcSalt then
+	local env = os.getenv and os.getenv("CHAOS_MC_SALT") or ""
+	if #env >= SALT_MIN then
+		Chaos.mcSalt, Chaos.mcSaltDurable = env, true
+	else
+		Chaos.mcSalt, Chaos.mcSaltDurable = randomSalt(), false
+		print(string.format("[ChaosMC] CHAOS_MC_SALT is %s (/etc/chaos/chaos.env, %d characters or more): a random salt " ..
+			"for this run, so /ipallow allowances end at the next restart", env == "" and "not set" or "too short", SALT_MIN))
+	end
+end
+
+-- ip -> key, in this process only, while a character of the connection is online (the logout below drops it)
+local keys, keyCount = {}, 0
+function Chaos.mcIpKey(ip)
+	local key = keys[ip]
+	if key == nil then
+		if keyCount >= 4096 then
+			keys, keyCount = {}, 0
+		end
+		key = K.ipKey(ip, Chaos.mcSalt) or false
+		keys[ip], keyCount = key, keyCount + 1
+	end
+	return key or nil
+end
+
+function Chaos.mcForgetIp(ip)
+	if keys[ip] ~= nil then
+		keys[ip], keyCount = nil, keyCount - 1
+	end
+end
 
 local function mask(ip)
-	return K.maskIp(ip, Chaos.mcSalt)
+	return K.maskIp(ip, Chaos.mcSalt, Chaos.mcIpKey(ip))
 end
 
 -- every character from the IP, blocks or not (the login limit always applies)
@@ -52,7 +96,7 @@ local function report(player, reason, event, online)
 		lastPrune = now
 		K.prune(lines, now, LINE_SECS)
 	end
-	local pass, dropped = K.throttle(lines, ip .. "|" .. reason, now, LINE_SECS)
+	local pass, dropped = K.throttle(lines, (Chaos.mcIpKey(ip) or "none") .. "|" .. reason, now, LINE_SECS)
 	if not pass then
 		return false
 	end
@@ -62,62 +106,93 @@ local function report(player, reason, event, online)
 end
 Chaos.mcReport = report
 
--- ---------------------------------------------------------------- allowances (chaos_ip_allow)
-local function loadSalt()
-	local row = Chaos.select("SELECT `value` FROM `server_config` WHERE `config` = 'chaos_mc_salt'", {{"value", "s"}})[1]
-	if row and row.value ~= "" then
-		Chaos.mcSalt = row.value
-		return
+-- a group entering one instance (dungeons.lua startRun, infinitytower_run.lua, rift.lua enter) with 3 or more
+-- characters of one allowed IP: a line for the staff, no block (a family may play together)
+function Chaos.mcGroupNote(players, where)
+	local byKey = {}
+	for _, p in ipairs(players or {}) do
+		local ip = p.getIp and p:getIp() or 0
+		if ip ~= 0 and Chaos.mcAllowedUntil(ip) > 0 then
+			local key = Chaos.mcIpKey(ip)
+			local g = byKey[key] or {ip = ip, n = 0}
+			g.n = g.n + 1
+			byKey[key] = g
+		end
 	end
-	local salt = string.format("%x%x", os.time(), math.random(0, 2147483646))
-	if db.query("INSERT IGNORE INTO `server_config` (`config`, `value`) VALUES ('chaos_mc_salt', " .. db.escapeString(salt) .. ")") then
-		row = Chaos.select("SELECT `value` FROM `server_config` WHERE `config` = 'chaos_mc_salt'", {{"value", "s"}})[1]
+	for key, g in pairs(byKey) do
+		if g.n >= 3 then
+			local pass, dropped = K.throttle(lines, key .. "|group|" .. tostring(where), os.time(), LINE_SECS)
+			if pass then
+				print(string.format("[ChaosMC] allowed_group ip=%s count=%d where=%s dropped=%d", mask(g.ip), g.n, tostring(where),
+					dropped))
+			end
+		end
 	end
-	Chaos.mcSalt = row and row.value or salt
 end
 
+-- ---------------------------------------------------------------- allowances (chaos_ip_allow)
 local function loadAllowances()
 	local now = os.time()
 	db.query("DELETE FROM `" .. TABLE .. "` WHERE `until_time` <= " .. now)
 	local list = {}
-	for _, r in ipairs(Chaos.select("SELECT `ip`, `until_time`, `by_name`, `reason` FROM `" .. TABLE .. "`",
-			{{"ip", "n"}, {"until_time", "n"}, {"by_name", "s"}, {"reason", "s"}})) do
-		list[r.ip] = {untilTime = r.until_time, by = r.by_name, reason = r.reason}
+	for _, r in ipairs(Chaos.select("SELECT `ip_hash`, `until_time`, `by_name`, `reason` FROM `" .. TABLE .. "`",
+			{{"ip_hash", "s"}, {"until_time", "n"}, {"by_name", "s"}, {"reason", "s"}})) do
+		list[r.ip_hash] = {untilTime = r.until_time, by = r.by_name, reason = r.reason}
 	end
 	Chaos.ipAllow = list
 end
 
--- the online characters of the IP carry the allowance end for the spells' Lua state
-local function markOnline(ip, untilTime)
+-- an allowance past its end goes from the table when it is next seen (a login of its IP, the list), not only at startup
+local function expire(key, now)
+	local a = key and Chaos.ipAllow[key]
+	if a and a.untilTime <= now then
+		db.query("DELETE FROM `" .. TABLE .. "` WHERE `ip_hash` = " .. db.escapeString(key) .. " AND `until_time` <= " .. now)
+		Chaos.ipAllow[key] = nil
+	end
+end
+
+-- the online characters of the connection carry the allowance end for the spells' Lua state
+local function markOnline(key, untilTime)
 	for _, p in ipairs(Game.getPlayers()) do
-		if p:getIp() == ip then
+		if Chaos.mcIpKey(p:getIp()) == key then
 			p:setStorageValue(mc.allowStorage, untilTime)
 		end
 	end
 end
 
-local function grant(ip, hours, by, reason)
+local function onlineOf(key)
+	local n = 0
+	for _, p in ipairs(Game.getPlayers()) do
+		if Chaos.mcIpKey(p:getIp()) == key then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+-- ip: the address behind a named character (for the console mask), nil when the staff gave a #id
+local function grant(key, ip, hours, by, reason)
 	local untilTime = os.time() + hours * 3600
-	local ok = db.query(string.format("INSERT INTO `%s` (`ip`, `until_time`, `by_name`, `reason`, `created`) VALUES (%d, %d, %s, %s, %d) " ..
+	local ok = db.query(string.format("INSERT INTO `%s` (`ip_hash`, `until_time`, `by_name`, `reason`, `created`) VALUES (%s, %d, %s, %s, %d) " ..
 		"ON DUPLICATE KEY UPDATE `until_time` = VALUES(`until_time`), `by_name` = VALUES(`by_name`), `reason` = VALUES(`reason`), " ..
-		"`created` = VALUES(`created`)", TABLE, ip, untilTime, db.escapeString(by), db.escapeString(reason), os.time()))
+		"`created` = VALUES(`created`)", TABLE, db.escapeString(key), untilTime, db.escapeString(by), db.escapeString(reason), os.time()))
 	if not ok then
 		return nil
 	end
-	Chaos.ipAllow[ip] = {untilTime = untilTime, by = by, reason = reason}
-	markOnline(ip, untilTime)
-	print(string.format("[ChaosMC] ip_allow ip=%s hours=%d by=%s", mask(ip), hours, by))
+	Chaos.ipAllow[key] = {untilTime = untilTime, by = by, reason = reason}
+	markOnline(key, untilTime)
+	print(string.format("[ChaosMC] ip_allow ip=%s hours=%d by=%s", ip and mask(ip) or ("#" .. K.keyId(key)), hours, by))
 	return untilTime
 end
 
-local function revoke(ip, by)
-	if not db.query(string.format("DELETE FROM `%s` WHERE `ip` = %d", TABLE, ip)) then
+local function revoke(key, by)
+	if not db.query(string.format("DELETE FROM `%s` WHERE `ip_hash` = %s", TABLE, db.escapeString(key))) then
 		return nil
 	end
-	local had = Chaos.ipAllow[ip] ~= nil
-	Chaos.ipAllow[ip] = nil
-	markOnline(ip, 0)
-	print(string.format("[ChaosMC] ip_revoke ip=%s by=%s", mask(ip), by))
+	local had = Chaos.ipAllow[key] ~= nil
+	Chaos.ipAllow[key] = nil
+	markOnline(key, 0)
+	print(string.format("[ChaosMC] ip_revoke ip=#%s by=%s", K.keyId(key), by))
 	return had
 end
 
@@ -131,6 +206,9 @@ local login = CreatureEvent("ChaosMultiClientLogin")
 function login.onLogin(player)
 	local online = #sameIp(player)
 	local ip = player:getIp()
+	if ip ~= 0 then
+		expire(Chaos.mcIpKey(ip), os.time())
+	end
 	local untilTime = Chaos.mcAllowedUntil(ip)
 	local limit = K.loginLimit(untilTime, os.time(), mc)
 	if online + 1 > limit then
@@ -157,12 +235,25 @@ function login.onLogin(player)
 end
 login:register()
 
+-- the last character of a connection out: its address leaves the key cache
+local logout = CreatureEvent("ChaosMultiClientLogout")
+function logout.onLogout(player)
+	local ip = player:getIp()
+	for _, other in ipairs(Game.getPlayers()) do
+		if other ~= player and other:getIp() == ip then
+			return true
+		end
+	end
+	Chaos.mcForgetIp(ip)
+	return true
+end
+logout:register()
+
 local startup = GlobalEvent("ChaosMultiClientStartup")
 function startup.onStartup()
-	db.query("CREATE TABLE IF NOT EXISTS `" .. TABLE .. "` (`ip` int unsigned NOT NULL, `until_time` int unsigned NOT NULL, " ..
+	db.query("CREATE TABLE IF NOT EXISTS `" .. TABLE .. "` (`ip_hash` char(40) NOT NULL, `until_time` int unsigned NOT NULL, " ..
 		"`by_name` varchar(32) NOT NULL DEFAULT '', `reason` varchar(128) NOT NULL DEFAULT '', `created` int unsigned NOT NULL, " ..
-		"PRIMARY KEY (`ip`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")
-	loadSalt()
+		"PRIMARY KEY (`ip_hash`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4")
 	loadAllowances()
 	return true
 end
@@ -172,19 +263,28 @@ startup:register()
 local USAGE = "/ipallow <online character>, <hours 1-" .. mc.allowMaxHours .. ">, <reason> | /ipallow list | " ..
 	"/ipallow revoke <online character or #id from the list>"
 
--- the IP behind an online character, or behind the #id of a running allowance; the IP itself never comes in or goes out
-local function resolveIp(who)
+-- the key behind an online character (and its IP, for the console mask), or behind the #id of a running allowance; the
+-- address itself never comes in or goes out
+local function resolve(who)
 	local id = who:match("^#(%x%x%x%x%x%x)$")
 	if id then
-		for ip in pairs(Chaos.ipAllow) do
-			if K.ipId(ip, Chaos.mcSalt) == id:lower() then
-				return ip
+		local found
+		for key in pairs(Chaos.ipAllow) do
+			if K.keyId(key) == id:lower() then
+				if found then
+					return nil, nil, "ambiguous"
+				end
+				found = key
 			end
 		end
-		return nil
+		return found, nil
 	end
 	local target = Player(who)
-	return target and target:getIp() ~= 0 and target:getIp() or nil
+	local ip = target and target:getIp() or 0
+	if ip == 0 then
+		return nil
+	end
+	return Chaos.mcIpKey(ip), ip
 end
 
 local talk = TalkAction("/ipallow")
@@ -203,26 +303,27 @@ function talk.onSay(player, words, param)
 	end
 	if args.cmd == "list" then
 		local now, n = os.time(), 0
-		for ip, a in pairs(Chaos.ipAllow) do
+		for key, a in pairs(Chaos.ipAllow) do
 			if a.untilTime > now then
 				n = n + 1
-				say(string.format("#%s (%s): %.1f h left, by %s (%s)", K.ipId(ip, Chaos.mcSalt), mask(ip), (a.untilTime - now) / 3600,
+				say(string.format("#%s: %d online, %.1f h left, by %s (%s)", K.keyId(key), onlineOf(key), (a.untilTime - now) / 3600,
 					a.by, a.reason))
 			else
-				Chaos.ipAllow[ip] = nil
+				expire(key, now)
 			end
 		end
 		if n == 0 then say("No connection is allowed.") end
 		return false
 	end
-	local ip = resolveIp(args.who)
-	if not ip then
-		say("Not an online character or an #id from /ipallow list: " .. args.who)
+	local key, ip, err = resolve(args.who)
+	if not key then
+		say(err == "ambiguous" and ("Two allowances share " .. args.who .. ": name an online character instead.")
+			or ("Not an online character or an #id from /ipallow list: " .. args.who))
 		return false
 	end
-	local id = "#" .. K.ipId(ip, Chaos.mcSalt)
+	local id = "#" .. K.keyId(key)
 	if args.cmd == "revoke" then
-		local had = revoke(ip, player:getName())
+		local had = revoke(key, player:getName())
 		if had == nil then
 			say("The database refused the change. Nothing was revoked.")
 		else
@@ -230,13 +331,14 @@ function talk.onSay(player, words, param)
 		end
 		return false
 	end
-	local untilTime = grant(ip, args.hours, player:getName(), args.reason)
+	local untilTime = grant(key, ip, args.hours, player:getName(), args.reason)
 	if not untilTime then
 		say("The database refused the change. Nothing was allowed.")
 		return false
 	end
-	say(string.format("%s, the connection of %s, may have %d characters online for %d h (until %s).", id, args.who,
-		mc.allowMaxPerIp, args.hours, Chaos.date("%Y-%m-%d %H:%M", untilTime)))
+	say(string.format("%s, the connection of %s, may have %d characters online for %d h (until %s).%s", id, args.who,
+		mc.allowMaxPerIp, args.hours, Chaos.date("%Y-%m-%d %H:%M", untilTime),
+		Chaos.mcSaltDurable and "" or " CHAOS_MC_SALT is not set: it ends at the next restart."))
 	return false
 end
 talk:separator(" ")

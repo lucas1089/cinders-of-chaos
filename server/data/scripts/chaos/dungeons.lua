@@ -1138,6 +1138,7 @@ local function settleMonsters(id, dg, bossName, monsterList, taken)
 end
 
 local function startRun(dungeonId, difficulty, players, side)
+	if Chaos.mcGroupNote then Chaos.mcGroupNote(players, "dungeon") end
 	local dg = baseDungeons()[dungeonId]
 	local extra = extraOf(dungeonId)
 	local bossName = extra.bossName and extra.bossName:lower() or nil

@@ -43,7 +43,7 @@ access flag (gamemaster or higher).
 | `/botreview`, `/botreview <name>`, `/botreview mark <name>, reviewed\|false_positive\|escalate\|note[, note]` | 4+ (changing an escalated day: **5+**) | the bot review list, one character's score and signals, a mark (section 3a) |
 | `/botcheck <name>`, `/botcheck top [N]`, `/botcheck ask <name>` | 4+ | bot detection (O722): the numbers of the six heuristics of one character (live if online, the highest hour of the last 24 otherwise) and the client's signals; the 20 highest scores of the day; the presence check sent now. Reports only: it never bans or kicks, the decision is yours. `chaos-ctl.sh botcheck-top` and the admin apps list the day's top; docs/BOT_DETECTION.md (pt-BR) |
 | `/gmnotify <message>` | 4+ | a toast to every online player |
-| `/ipallow <online character>, <hours 1-720>, <reason>`, `/ipallow list`, `/ipallow revoke <online character or #id>` | 4+ | a shared connection (family, flat, carrier NAT): up to 4 characters online and no multi-client blocks until it ends; its characters still cannot attack one another. Name a character, never type an address: the list shows `#id` and a mask. Only on a ticket that says who shares the connection; the reason is required and is what the next staff member reads. Revoke it when reports show one person playing the characters (server/README.md "Multi-client") |
+| `/ipallow <online character>, <hours 1-720>, <reason>`, `/ipallow list`, `/ipallow revoke <online character or #id>` | 4+ | a shared connection (family, flat, carrier NAT): up to 4 characters online and no multi-client blocks until it ends; its characters still cannot attack one another. Name a character, never type an address: the list shows the `#id`. Only on a ticket that names the players who share the connection; grant a short time (the days asked, not the 720 h maximum); the reason is required and is what the next staff member reads. Revoke it when `[ChaosMC] allowed_group` lines (3 or more of the connection in one dungeon, Tower run or rift) or reports show one player steering the characters (server/README.md "Multi-client") |
 | `/patchnotes reload\|unseen` | 4+ | read the notes folder now; forget your account's last seen week |
 | `/rift status`, `/rift fail` | 4+ | the runs and slots, fail your run |
 | `/rift key <tier> [count \| mods]`, `/rift omen`, `/rift fragments` | **5+** | Rift Keys, Omen Keys and fragments for staff test characters |
@@ -323,5 +323,7 @@ During the beta weekends (docs/BETA.md):
 - Bans in the beta follow the same ladder; cheating in the beta is a reason to keep the ban at launch (bans survive the
   wipe, docs/BETA.md section 3).
 - Write down every manual change you make (level, items, keys) in the handover note, so the test results stay readable.
-- A shared connection asks for more than 2 characters: `/ipallow` (section 2) for the hours asked, 720 at most. The
-  console counts refusals per masked IP (`[ChaosMC]`); never copy an address into a ticket or a channel.
+- A shared connection asks for more than 2 characters: `/ipallow` (section 2), with the names of the players in the
+  ticket, for a short time. No game lock stops one person from playing 4 characters: beta gold and items are wiped at
+  launch, so the check is yours. Watch `[ChaosMC] allowed_group` and revoke when it is one player. The console counts
+  refusals per masked IP (`[ChaosMC]`); never copy an address into a ticket or a channel.

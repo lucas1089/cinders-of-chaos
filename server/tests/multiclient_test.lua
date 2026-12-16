@@ -1,8 +1,8 @@
 -- Run from the server/ folder: luajit tests/multiclient_test.lua (and lua5.3; CI runs both). Mock engine API.
 -- multiclient.lua and multiclient_core.lua: the per-IP login limit, the masked and throttled console lines, the staff
 -- allowance /ipallow (an online character's name in, 4 characters, no multi-client blocks, still no attack between the
--- characters of the IP, kept in chaos_ip_allow across restarts, ends on its own, revoke), and the spells' check in
--- data/spells/chaos/_common.lua.
+-- characters of the IP, kept in chaos_ip_allow under a salted SHA-1 and never the address, the salt from the environment
+-- only, ends on its own, revoke), the allowed_group line, and the spells' check in data/spells/chaos/_common.lua.
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -26,14 +26,26 @@ eq(IP % 256, 189, "first octet in the lowest byte, as Player:getIp()")
 eq(K.ipNumber("256.1.1.1"), nil, "octet out of range")
 eq(K.ipNumber("0.0.0.0"), nil, "no connection")
 eq(K.ipNumber("1.2.3"), nil, "three octets")
-local masked = K.maskIp(IP, "salt")
-eq(masked:match("^189%.40%.x%.x#%x%x%x%x%x%x$") ~= nil, true, "two octets and a hash: " .. masked)
+-- SHA-1 (FIPS 180 vectors and the block edges)
+eq(K.sha1(""), "da39a3ee5e6b4b0d3255bfef95601890afd80709", "sha1 empty")
+eq(K.sha1("abc"), "a9993e364706816aba3e25717850c26c9cd0d89d", "sha1 abc")
+eq(K.sha1("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"), "84983e441c3bd26ebaae4aa1f95129e5e54670f1",
+	"sha1 two blocks")
+eq(K.sha1(string.rep("a", 1000)), "291e9a6c66994949b57ba5e650361e98fc36b1ba", "sha1 1000 a")
+eq(K.sha1(string.rep("a", 55)), "c1c8bbdc22796e28c0e15163d20899b65621d65a", "sha1 55 bytes: one block")
+eq(K.sha1(string.rep("a", 56)), "c2db330f6083854c99d4b5bfb6e8f29f201be699", "sha1 56 bytes: two blocks")
+local SALT = string.rep("5a17", 16)
+local KEY = K.ipKey(IP, SALT)
+eq(KEY, K.sha1(SALT .. "|" .. FULL), "the key is the SHA-1 of salt|address")
+eq(#KEY, 40, "40 hex digits")
+eq(K.ipKey(IP, "other") ~= KEY, true, "the salt changes the key")
+eq(K.ipKey(0, SALT), nil, "no key without a connection")
+eq(K.keyId(KEY), KEY:sub(1, 6), "the id is the key's first 6 digits")
+local masked = K.maskIp(IP, SALT)
+eq(masked, "189.40.x.x#" .. KEY:sub(1, 6), "two octets and the id")
 eq(masked:find("7.33", 1, true), nil, "the last octets are not printed")
-eq(K.maskIp(IP, "salt"), masked, "stable for counting")
-eq(K.maskIp(K.ipNumber("189.40.7.34"), "salt") ~= masked, true, "a neighbour counts apart")
-eq(K.maskIp(IP, "other") ~= masked, true, "the salt changes the hash")
-eq(K.maskIp(0, "salt"), "none", "no IP")
-eq(K.ipId(IP, "salt"), masked:match("#(%x+)$"), "the id is the hash of the mask")
+eq(K.maskIp(K.ipNumber("189.40.7.34"), SALT) ~= masked, true, "a neighbour counts apart")
+eq(K.maskIp(0, SALT), "none", "no IP")
 local cfg = {maxPerIp = 2, allowMaxPerIp = 4, allowMaxHours = 720}
 eq(K.loginLimit(0, 100, cfg), 2, "no allowance")
 eq(K.loginLimit(101, 100, cfg), 4, "allowed")
@@ -85,26 +97,35 @@ EventCallback = object(nil, events)
 result = {getNumber = function() return 0 end, getString = function() return "" end, free = function() end}
 ItemType = function() return {getId = function() return 0 end} end
 
--- the database: chaos_ip_allow and server_config
-local rows, config, dbDown = {}, {}, false
+-- the environment: the salt
+local envSalt = SALT
+local realGetenv = os.getenv
+os.getenv = function(k) if k == "CHAOS_MC_SALT" then return envSalt end return realGetenv(k) end
+
+-- the database: chaos_ip_allow, and every statement kept to look for an address
+local rows, dbDown, queries = {}, false, {}
 db = {escapeString = function(s) return "'" .. tostring(s):gsub("'", "''") .. "'" end, storeQuery = function() return nil end}
 db.query = function(q)
+	queries[#queries + 1] = q
 	if dbDown then return false end
 	if q:find("^CREATE TABLE") then return true end
-	local ip, untilTime, by, reason = q:match("VALUES %((%d+), (%d+), '(.-)', '(.-)', %d+%)")
-	if q:find("^INSERT INTO `chaos_ip_allow`") and ip then
-		rows[tonumber(ip)] = {until_time = tonumber(untilTime), by_name = by, reason = reason}
+	local key, untilTime, by, reason = q:match("VALUES %('(%x+)', (%d+), '(.-)', '(.-)', %d+%)")
+	if q:find("^INSERT INTO `chaos_ip_allow`") and key then
+		rows[key] = {until_time = tonumber(untilTime), by_name = by, reason = reason}
 		return true
 	end
-	local before = q:match("^DELETE FROM `chaos_ip_allow` WHERE `until_time` <= (%d+)")
+	local before = q:match("^DELETE FROM `chaos_ip_allow` WHERE `until_time` <= (%d+)$")
 	if before then
 		for k, r in pairs(rows) do if r.until_time <= tonumber(before) then rows[k] = nil end end
 		return true
 	end
-	local gone = q:match("^DELETE FROM `chaos_ip_allow` WHERE `ip` = (%d+)")
-	if gone then rows[tonumber(gone)] = nil return true end
-	local salt = q:match("^INSERT IGNORE INTO `server_config`.-VALUES %('chaos_mc_salt', '(.-)'%)")
-	if salt then config.chaos_mc_salt = config.chaos_mc_salt or salt return true end
+	local old, upto = q:match("^DELETE FROM `chaos_ip_allow` WHERE `ip_hash` = '(%x+)' AND `until_time` <= (%d+)$")
+	if old then
+		if rows[old] and rows[old].until_time <= tonumber(upto) then rows[old] = nil end
+		return true
+	end
+	local gone = q:match("^DELETE FROM `chaos_ip_allow` WHERE `ip_hash` = '(%x+)'$")
+	if gone then rows[gone] = nil return true end
 	error("unexpected query: " .. q)
 end
 
@@ -115,11 +136,8 @@ dofile("data/scripts/chaos/chaos_constants.lua")
 Chaos.t = function(_, text, ...) return select("#", ...) > 0 and text:format(...) or text end
 Chaos.select = function(q)
 	if dbDown then return {} end
-	if q:find("`server_config`", 1, true) then
-		return config.chaos_mc_salt and {{value = config.chaos_mc_salt}} or {}
-	end
 	local out = {}
-	for ip, r in pairs(rows) do out[#out + 1] = {ip = ip, until_time = r.until_time, by_name = r.by_name, reason = r.reason} end
+	for key, r in pairs(rows) do out[#out + 1] = {ip_hash = key, until_time = r.until_time, by_name = r.by_name, reason = r.reason} end
 	return out
 end
 local mc = Chaos.multiClient
@@ -171,23 +189,27 @@ local function linesWith(word)
 	for _, l in ipairs(lines) do if l:find(word, 1, true) then out[#out + 1] = l end end
 	return out
 end
-local function noAddress()
-	for _, l in ipairs(lines) do
-		if l:find(FULL, 1, true) or l:find("7.33", 1, true) then return false end
+local function noAddress(list)
+	for _, l in ipairs(list) do
+		if l:find(FULL, 1, true) or l:find("7.33", 1, true) or l:find(tostring(IP), 1, true) then return false end
 	end
 	return true
 end
 
-local function load()
+-- a restart: the module and the salt are read again
+local function restart()
 	events, talks = {}, {}
+	Chaos.mcSalt, Chaos.mcSaltDurable, Chaos.ipAllow = nil, nil, {}
 	dofile("data/scripts/chaos/multiclient.lua")
 	events.ChaosMultiClientStartup.onStartup()
 end
-load()
-eq(config.chaos_mc_salt ~= nil, true, "a salt is kept in server_config")
-local salt = config.chaos_mc_salt
-local M = K.maskIp(IP, salt)
-local ID = "#" .. K.ipId(IP, salt)
+restart()
+eq(Chaos.mcSalt, SALT, "the salt comes from CHAOS_MC_SALT")
+eq(Chaos.mcSaltDurable, true, "a durable salt")
+eq(#linesWith("CHAOS_MC_SALT"), 0, "no warning with the salt set")
+eq(Chaos.mcIpKey(IP), KEY, "the key of an address")
+local M = K.maskIp(IP, SALT)
+local ID = "#" .. KEY:sub(1, 6)
 
 local function login(p)
 	local ok = events.ChaosMultiClientLogin.onLogin(p)
@@ -195,7 +217,13 @@ local function login(p)
 	return ok
 end
 local function logout(p)
-	for i, o in ipairs(online) do if o == p then table.remove(online, i) return end end
+	for i, o in ipairs(online) do
+		if o == p then
+			events.ChaosMultiClientLogout.onLogout(p)
+			table.remove(online, i)
+			return
+		end
+	end
 end
 local function say(p, param)
 	return talks["/ipallow"].onSay(p, "/ipallow", param)
@@ -265,9 +293,11 @@ eq(linesWith("[Chaos staff]")[#linesWith("[Chaos staff]")], "[Chaos staff] GM Ad
 
 -- the allowance: 4 characters, no multi-client blocks, the spells' storage
 eq(say(gm, "Kin1, 48, family of four"), false, "grant by an online character's name")
-eq(rows[IP] and rows[IP].until_time, clock + 48 * 3600, "durable row with its end")
-eq(rows[IP] and rows[IP].by_name, "GM Ada", "who allowed it")
-eq(rows[IP] and rows[IP].reason, "family of four", "why")
+eq(rows[KEY] and rows[KEY].until_time, clock + 48 * 3600, "durable row under the key")
+eq(rows[KEY] and rows[KEY].by_name, "GM Ada", "who allowed it")
+eq(rows[KEY] and rows[KEY].reason, "family of four", "why")
+eq(rows[IP], nil, "no row under the address")
+eq(noAddress(queries), true, "no statement to the database carries the address")
 eq(gm.msgs[#gm.msgs], ID .. ", the connection of Kin1, may have 4 characters online for 48 h (until " ..
 	Chaos.date("%Y-%m-%d %H:%M", clock + 48 * 3600) .. ").", "the reply names the id, not the address")
 eq(family[1]:getStorageValue(mc.allowStorage), clock + 48 * 3600, "online characters carry the end")
@@ -292,6 +322,14 @@ eq(hit(plain, family[3]), RETURNVALUE_NOERROR, "and be attacked")
 eq(Chaos.mcAttackRefusal(family[1], family[2]), mc.msgSameIp, "the zones' check refuses the family too")
 eq(Chaos.mcAttackRefusal(family[1], plain), nil, "and lets the rest through")
 
+-- 3 or more of an allowed connection in one instance: a line, no block
+Chaos.mcGroupNote({family[1], family[2], plain}, "dungeon")
+eq(#linesWith("allowed_group"), 0, "two of the connection: no line")
+Chaos.mcGroupNote({family[1], family[2], family[3], plain}, "tower")
+eq(linesWith("allowed_group")[1], "[ChaosMC] allowed_group ip=" .. M .. " count=3 where=tower dropped=0", "three: a line")
+Chaos.mcGroupNote({other, otherKin, other}, "rift")
+eq(#linesWith("allowed_group"), 1, "a connection without an allowance: no line")
+
 -- the spells' check in the other Lua state reads the storage
 ChaosSpell = nil
 Tile = function() return {hasFlag = function() return false end} end
@@ -306,36 +344,42 @@ if okCommon then
 	eq(ChaosSpell.canAttack(other, plain), false, "a multi-client of another IP cannot")
 end
 
--- a restart keeps it
-Chaos.ipAllow = {}
-load()
+-- a restart keeps it: the same salt from the environment gives the same key
+restart()
 eq(Chaos.mcAllowedUntil(IP), clock + 48 * 3600, "loaded from chaos_ip_allow after a restart")
-eq(config.chaos_mc_salt, salt, "the same salt after a restart")
 eq(login(family[5]), false, "still four after the restart")
 
--- list: the id and the mask, never the address
+-- list: the id, never the address
 local seen = #gm.msgs
 eq(say(gm, "list"), false, "list")
-eq(gm.msgs[seen + 1], ID .. " (" .. M .. "): 48.0 h left, by GM Ada (family of four)", "list line")
+eq(gm.msgs[seen + 1], ID .. ": 4 online, 48.0 h left, by GM Ada (family of four)", "list line")
+eq(gm.msgs[seen + 1]:find("189", 1, true), nil, "no octet in the list")
 
--- it ends on its own
+-- it ends on its own; the row goes at the next login of the connection, before any restart
 clock = clock + 48 * 3600
 eq(Chaos.mcAllowedUntil(IP), 0, "ended")
 eq(Chaos.isMultiClient(family[1]), true, "multi-client again at the end")
 if okCommon then
 	eq(ChaosSpell.canAttack(family[1], plain), false, "the spells block again at the end")
 end
+eq(rows[KEY] ~= nil, true, "the row waits for its next use")
 logout(family[4]); logout(family[3])
 eq(login(family[3]), false, "back to two")
-load()
-eq(rows[IP], nil, "expired row deleted at startup")
+eq(rows[KEY], nil, "the expired row deleted at the login")
+eq(Chaos.ipAllow[KEY], nil, "and from memory")
+-- the list deletes the expired rows it meets
+eq(say(gm, "Kin1, 1, short"), false, "a one-hour allowance")
+clock = clock + 3600
+eq(say(gm, "list"), false, "list after its end")
+eq(gm.msgs[#gm.msgs], "No connection is allowed.", "nothing listed")
+eq(rows[KEY], nil, "the expired row deleted by the list")
 
 -- revoke, by name and by the list's id
 eq(say(gm, "Kin1, 2, again"), false, "grant again")
 eq(Chaos.isMultiClient(family[1]), false, "allowed")
 eq(say(gm, "revoke Kin2"), false, "revoke by a character of the IP")
 eq(gm.msgs[#gm.msgs], ID .. " is back to 2 characters.", "revoke reply")
-eq(rows[IP], nil, "row deleted")
+eq(rows[KEY], nil, "row deleted")
 eq(Chaos.mcAllowedUntil(IP), 0, "cache cleared")
 eq(family[1]:getStorageValue(mc.allowStorage), 0, "online storage cleared")
 eq(Chaos.isMultiClient(family[1]), true, "multi-client after the revoke")
@@ -348,6 +392,7 @@ eq(gm.msgs[#gm.msgs], ID .. " is back to 2 characters.", "revoked by the id")
 eq(say(gm, "revoke " .. ID), false, "the id of nothing")
 eq(gm.msgs[#gm.msgs], "Not an online character or an #id from /ipallow list: " .. ID, "an id only names a running allowance")
 eq(#linesWith("ip_revoke"), 3, "a console line per revoke")
+eq(linesWith("ip_revoke")[1], "[ChaosMC] ip_revoke ip=" .. ID .. " by=GM Ada", "the revoke line names the id")
 
 -- the database refuses: nothing changes in memory
 login(family[1])
@@ -368,9 +413,29 @@ eq(hit(gm2, family[1]), RETURNVALUE_NOERROR, "nor refused an attack")
 Chaos.mcReport(family[1], "dungeon")
 eq(linesWith("reason=dungeon")[1], "[ChaosMC] refused reason=dungeon ip=" .. M .. " account=501 online=3 allowed=0 dropped=0",
 	"a dungeon refusal line")
-eq(noAddress(), true, "no console line has the address")
+eq(noAddress(lines), true, "no console line has the address")
+eq(noAddress(queries), true, "no database statement has the address")
+
+-- no salt in the environment: a random one for the run, said once, and the allowances end at the restart
+envSalt = nil
+restart()
+eq(Chaos.mcSaltDurable, false, "no durable salt")
+eq(#Chaos.mcSalt >= 32, true, "a random salt for the run")
+eq(Chaos.mcSalt ~= SALT, true, "not the old one")
+eq(#linesWith("CHAOS_MC_SALT is not set"), 1, "said once in the console")
+events, talks = {}, {}
+dofile("data/scripts/chaos/multiclient.lua") -- a /reload scripts keeps the run's salt and says nothing more
+eq(#linesWith("CHAOS_MC_SALT is not set"), 1, "not again on a reload")
+eq(say(gm, "Kin1, 2, without salt"), false, "a grant still works")
+eq(gm.msgs[#gm.msgs]:find("CHAOS_MC_SALT is not set: it ends at the next restart.", 1, true) ~= nil, true,
+	"the reply says it ends at the restart")
+envSalt = "short"
+restart()
+eq(#linesWith("CHAOS_MC_SALT is too short"), 1, "a short salt is refused")
+eq(Chaos.mcAllowedUntil(IP), 0, "the allowance of the old salt does not match the new one")
 
 print = realPrint
+os.getenv = realGetenv
 if fails > 0 then
 	print(string.format("multiclient_test: %d checks, %d failures", checks, fails))
 	os.exit(1)

@@ -1593,12 +1593,14 @@ Chaos.multiClient = {
 	allowStorage = 7100991,
 }
 
--- ip -> {untilTime, by, reason}: the staff allowances, loaded from chaos_ip_allow by multiclient.lua
+-- salted SHA-1 of the IP -> {untilTime, by, reason}: the staff allowances, loaded from chaos_ip_allow by multiclient.lua,
+-- which also sets Chaos.mcIpKey(ip) (the IP itself is never kept)
 Chaos.ipAllow = Chaos.ipAllow or {}
 
 -- os.time until which the IP is allowed, 0 when it is not
 function Chaos.mcAllowedUntil(ip)
-	local a = Chaos.ipAllow[ip]
+	local key = Chaos.mcIpKey and Chaos.mcIpKey(ip)
+	local a = key and Chaos.ipAllow[key]
 	if a and a.untilTime > os.time() then
 		return a.untilTime
 	end

@@ -2555,6 +2555,7 @@ end
 
 -- teleports the group in and registers the run's events
 local function enter(run, group)
+	if Chaos.mcGroupNote then Chaos.mcGroupNote(group, "rift") end
 	local L = run.L
 	for i, m in ipairs(group) do
 		local entryPos = m:getPosition()

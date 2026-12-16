@@ -156,6 +156,7 @@ set of SQL files before a launch: `python3 -I server/tools/fresh_db_check.py <se
 ```
 sudo install -d -m 0755 /etc/chaos
 sudo cp server/deploy/chaos.env.example /etc/chaos/chaos.env      # fill in CHAOS_DB_* and CHAOS_CLIENT_KEY (never commit it)
+sudo sed -i "s/^CHAOS_MC_SALT=$/CHAOS_MC_SALT=$(openssl rand -hex 32)/" /etc/chaos/chaos.env   # the /ipallow salt, once
 sudo chmod 600 /etc/chaos/chaos.env
 python3 -I server/tools/prod_config.py /opt/chaos/server --public-host play.example.org --name "Cinders of Chaos" \
     --motd "Welcome to Cinders of Chaos." --max-players 400 --pvp pvp --save-time 06:00 --owner "..." --url "https://..." \

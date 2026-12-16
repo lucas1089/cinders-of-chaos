@@ -480,8 +480,8 @@
    "reason": "hideouts, decor and unlocks of beta characters"
   },
   "chaos_ip_allow": {
-   "action": "keep",
-   "reason": "staff allowances for shared connections; each one ends on its own within 30 days"
+   "action": "wipe",
+   "reason": "staff allowances for shared connections of the beta (salted hashes, no address); each ends within 30 days"
   },
   "chaos_leaderboard": {
    "action": "wipe",

@@ -9109,17 +9109,17 @@ refusal of the blocks prints one line, never with the address or a character nam
 `[ChaosMC] <event> reason=<reason> ip=<a.b.x.x#hhhhhh> account=<id> online=<n> allowed=<0|1> dropped=<n>`.
 `event` is `login_refused` (reason `limit`, or `instance` when a character of the IP is inside a dungeon, the tower or a
 rift), `multi_client` (reason `login`) or `refused` (reason `dungeon`, `tower`, `rift`, `pvp`). The mask is the first two
-octets and a 24-bit hash salted by `server_config` `chaos_mc_salt` (made once at the first start, kept across restarts):
-it tells two connections apart without printing either (`multiclient_core.lua` `K.maskIp`). At most one line per IP
-and reason a minute; the next one says how many were `dropped`. The spells' own damage (`ChaosSpell.canAttack`, in
-the spells' Lua state) refuses without a line; the engine's attack check and the Scorched Marches print it.
+octets and the first 6 hex digits of the connection's key (below): it tells two connections apart without printing
+either (`multiclient_core.lua` `K.maskIp`). At most one line per IP and reason a minute; the next one says how many
+were `dropped`. The spells' own damage (`ChaosSpell.canAttack`, in the spells' Lua state) refuses without a line; the
+engine's attack check and the Scorched Marches print it.
 
 **Shared connections: `/ipallow` (staff, group 4+).** A family, a flat or a carrier NAT puts several people behind one
 address. A gamemaster names one of their characters online, never an address:
-`/ipallow <online character>, <hours 1-720>, <reason>`; `/ipallow list` shows each allowance as `#hhhhhh (a.b.x.x#hhhhhh)`
-with the hours left, who gave it and why; `/ipallow revoke <online character or #hhhhhh>`. A grant on an allowed
-connection replaces its end and reason. The address stays out of the chat, the replies and the console; a typed address
-is not accepted, and the admin audit line shows it as `<address>`. While it runs, the connection:
+`/ipallow <online character>, <hours 1-720>, <reason>`; `/ipallow list` shows each allowance as `#hhhhhh` with the
+characters of it online, the hours left, who gave it and why; `/ipallow revoke <online character or #hhhhhh>`. A grant
+on an allowed connection replaces its end and reason. The address stays out of the chat, the replies and the console; a
+typed address is not accepted, and the admin audit line shows it as `<address>`. While it runs, the connection:
 
 - may have `allowMaxPerIp` (4) characters online; the 5th login is refused (the base server's own script allows 4 too);
 - has no multi-client: its characters queue for dungeons, run the Tower and rifts, earn the rewards the multi-client
@@ -9129,15 +9129,29 @@ is not accepted, and the admin audit line shows it as `<address>`. While it runs
   (`Chaos.mcAttackRefusal`; `ChaosSpell.canAttack` reads the end from player storage 7100991). The arena keeps its own
   separation of entries by IP (`arena.lua`).
 
-An allowance ends on its own at its time (the startup deletes the old rows); its characters online stay, as
-multi-clients again, and the next login goes back to 2. It lives in `chaos_ip_allow` (`sql/chaos_ip_allow.sql`, also
-made at startup) with the address, the end, who gave it, the reason and when, so it outlives restarts and
-`/reload scripts`. `launch_wipe_tables.json` keeps the table: each row ends within 30 days. Every grant and revoke
-prints `[ChaosMC] ip_allow|ip_revoke ip=<mask> ... by=<staff>`. No admin app button yet.
+When 3 or more characters of one allowed connection go into one dungeon run, Tower run or rift together, the console
+says so: `[ChaosMC] allowed_group ip=<mask> count=<n> where=<dungeon|tower|rift> dropped=<n>`. Nothing is blocked: the
+staff see the pattern (one person steering a party of its own) without stopping a family.
+
+**What is kept, and for how long.** `chaos_ip_allow` (`sql/chaos_ip_allow.sql`, also made at startup) keeps no address:
+the key is `ip_hash`, the SHA-1 of `CHAOS_MC_SALT .. "|" .. a.b.c.d` (`K.ipKey`; a SHA-1 of our own in
+`multiclient_core.lua`, the engine has none for Lua), with the end, the staff member who gave it (`by_name`), the reason
+and when. The address itself is only in the memory of the running server, while a character of it is online.
+This is pseudonymisation, not anonymisation: whoever has the salt can hash the 2^32 addresses again in minutes and
+find the one behind a key. So the salt is never in the database or its backups: it is `CHAOS_MC_SALT` in the server's
+environment (`/etc/chaos/chaos.env`, mode 600; `server/deploy/chaos.env.example`, docs/LAUNCH.md section 3; the
+Linux package's `start-server.sh` makes it once). Without it (or shorter than 32 characters) the server makes a random
+salt for the run and says so once in the console: the allowances work, and end at the next restart. A new salt ends every
+allowance. A row lives until its end (30 days at most): it is deleted at startup, at the next login of the connection
+and by `/ipallow list`, and stays in the backups for as long as they are kept (`CHAOS_BACKUP_KEEP_DAYS`). The same holds
+for `by_name`, the staff member's character name. `launch_wipe_tables.json` wipes the table at launch. Every grant and
+revoke prints `[ChaosMC] ip_allow|ip_revoke ip=<mask or #id> ... by=<staff>`. No admin app button yet.
+
 **Abuse risk:** one person with an allowance can play 4 characters at once and take 4 shares of party and event
-rewards, and of a dungeon or the Tower. Grant it only on a ticket that explains who shares the connection, for the hours
-asked (30 days at most), and revoke it when reports show one person steering the characters
-(docs/GM_HANDBOOK.md section 2).
+rewards, and of a dungeon or the Tower. In the beta the gold and items are wiped at launch, so the rule is the staff's
+judgement, not a lock: grant it only on a ticket that names the players who share the connection, for a short time, and
+revoke it when the `allowed_group` lines or reports show one person steering the characters (docs/GM_HANDBOOK.md
+section 2).
 `tests/multiclient_test.lua`.
 
 ## Weapon styles (`weapon_styles.lua`, `tools/two_handed.py`)

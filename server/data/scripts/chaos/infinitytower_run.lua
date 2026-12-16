@@ -923,6 +923,7 @@ function ChaosTowerRun.start(player)
 		look = look}
 	run.atlas = atlasOf(player) -- O871 phase 3: the leader's Ember Atlas (pause, floor time); nil while it is off
 	runs[slot] = run
+	if Chaos and Chaos.mcGroupNote then Chaos.mcGroupNote(group, "tower") end
 	ChaosTowerRun.placeExit(slot)
 	local center = math.floor(cfg.inner / 2) + 1
 	for i, m in ipairs(group) do
