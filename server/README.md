@@ -12482,6 +12482,15 @@ The server logged zero deaths. The walk counted three when the run stopped durin
 the stop flag and deadline separately from deaths and disconnects. An interrupted first visit stays in the list of
 targets not reached. An interrupted repeat leaves the previous verdict intact.
 
+### The story bot spends its passive points (O1032)
+
+The Mystic of runs 49618537217, 49879654932 and 49896496256 reached level 36 on foot with every passive point unspent.
+`story_tree` now spends them as a person does in the Auto build window: `autobuildApply`, mode add, no cost, the
+Defense build (`focus_defense`) first and what is left on the damage build (`focus_damage`), through
+`tester_checks.gear_tree` / `gear_tree_rest`. It runs once per level gained: at the start of each story step, in each
+round of a hunt step and in the level wait (O1030). Each row keeps its spends in `tree`. Better gear waits: the Gambler
+opens at level 40 (`gamble_config.lua` minLevel), and the bot spends no test gold. Tests: `tester_worldwalk_test.py`.
+
 ### The retreat on foot (O1031)
 
 Run 49879654932 left Campos de Varn at level 35, so the level wait did nothing. The Mystic died 7 tiles on, at

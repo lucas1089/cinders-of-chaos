@@ -1589,6 +1589,34 @@ class Grinder(Bot):
             self.level += 1
 
 
+
+
+class Treebot(Bot):
+    """the Auto build window's answers: points taken while any are free"""
+    level, free = 9, 3
+
+    async def request(self, opname, action, data, expect, timeout):
+        self.cmds.append((opname, action, data['build'], data['mode'], data['cost']))
+        self.clock += 0.5
+        if self.free:
+            self.free = 0
+            return {'action': 'autobuildApplied', 'data': {'message': 'Applied %s' % data['build']}}
+        return {'action': 'autobuildError', 'data': {'message': 'Nothing would change.'}}
+
+
+tb = Treebot(Map(), 'Tree')
+st = W.new_state([], {})
+entry = asyncio.run(W.story_tree(tb, st))
+eq([c[:2] for c in tb.cmds], [('passivetree', 'autobuildApply')] * 2, 'the Defense build, then the damage build')
+eq([c[2:] for c in tb.cmds], [('focus_defense', 'add', 0), ('focus_damage', 'add', 0)], 'mode add, no cost, as the Auto build window')
+eq((entry['level'], bool(entry['defense']), entry['damage'], entry['notes']), (9, True, None, []), 'points spent, nothing left is no fault')
+eq(asyncio.run(W.story_tree(tb, st)), None, 'once per level')
+tb.level, tb.free = 10, 1
+eq(asyncio.run(W.story_tree(tb, st))['level'], 10, 'again after a level up')
+eq(len(st['tree']), 2, 'every spend recorded')
+ok(not any(isinstance(c, str) and c.startswith(('gold', 'give', 'campaign go')) for c in tb.cmds), 'no test command')
+eq(asyncio.run(W.story_tree(Bot(Map(), 'Plain'), W.new_state([], {}))), None, 'an io without the window: nothing')
+
 g = Grinder(Map(), 'Grinder', at=(1004, 1004, 7))
 rec = {}
 eq(asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), 'foot', 'hunts on until the band floor')

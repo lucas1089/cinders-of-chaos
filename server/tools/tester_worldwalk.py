@@ -396,6 +396,7 @@ async def story_credit(io, ex, state, t):
     blocked = None
     consecutive_blocks = 0
     while io.alive() and (blocked or io.now() < until):
+        await story_tree(io, state)   # O1032: the points of the levels this hunt gave
         info = await io.helper('campaign state', 'campaign', ANSWER)
         if not isinstance(info, dict) or not info.get('active') or not info.get('quests') or info.get('err'):
             return 'quest state unavailable'
@@ -456,6 +457,27 @@ async def potion_stock(io, record, stage):
         return counts[7618], counts[7620]
 
 
+async def story_tree(io, state):
+    """O1032: the free passive points of the story bot, spent as a person does in the Auto build window (autobuildApply, mode add, no
+    cost): the Defense build first, what is left on the damage build (tester_checks.gear_tree / gear_tree_rest). Once per level gained.
+    Live runs 49618537217, 49879654932, 49896496256: the Mystic reached level 36 on foot and never spent a point"""
+    bot = bot_of(io)
+    level = getattr(bot, 'level', None)
+    if not isinstance(level, int) or level <= state.get('tree_level', 0) or not hasattr(io, 'request') or not io.alive():
+        return None
+    state['tree_level'] = level
+    g = {'notes': []}
+    await TX.gear_tree(io, g)
+    if io.alive():
+        await TX.gear_tree_rest(io, g)
+    entry = {'level': level, 'defense': g.get('tree'), 'damage': g.get('tree_rest'), 'notes': g['notes'][:3]}
+    state.setdefault('tree', []).append(entry)
+    log = getattr(getattr(bot, 'results', None), 'log', None)
+    if callable(log) and (entry['defense'] or entry['damage']):
+        log(bot, 'do', '; '.join(t for t in (entry['defense'], entry['damage']) if t))
+    return entry
+
+
 async def level_gate(io, ex, state, t, record):
     """O1030: before a zone above the bot's level, hunt on in the last cleared hunt (t['grind']) until the bot reaches the
     zone's band floor (t['level']), at most GRIND_MAX seconds. Live run 49618537217: the Mystic walked into Vilas Dizimadas
@@ -471,6 +493,7 @@ async def level_gate(io, ex, state, t, record):
     while io.alive() and io.now() - started < GRIND_MAX:
         if getattr(bot, 'level', 0) >= need:
             break
+        await story_tree(io, state)
         here = await where(io)
         if not here:
             return 'grind position unavailable'
@@ -596,6 +619,9 @@ async def walk_foot(io, ex, state, region):
             io.step_events = {}
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
+        trees = len(state.get('tree', []))
+        if region['id'] == 'story':
+            await story_tree(io, state)   # O1032
         if start is not None and (start == expected or (not state['rows'] and start[2] == expected[2] and cheb(start, expected) <= 3)):
             gate = {}
             how = await level_gate(io, ex, state, t, gate) if t.get('level') else 'foot'
@@ -628,7 +654,8 @@ async def walk_foot(io, ex, state, region):
                           'blocked_spawns': state.get('blocked_spawns', {}).get(t['key'], []),
                           'skirmish_seconds': getattr(io, 'skirmish_seconds', 0) - waited,
                           'step_events': getattr(io, 'step_events', {}),
-                          'credit': state.get('credit', {}).get(t['key'])})
+                          'credit': state.get('credit', {}).get(t['key']),
+                          'tree': state.get('tree', [])[trees:]})
         if not ok:
             break
         expected = end
