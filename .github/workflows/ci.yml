@@ -1405,6 +1405,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/death_relog_patch_test.py
 
+      - name: Logout saves the side panel layout without a window's title buttons (base patch 0259)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/logout_window_state_patch_test.py
+
       - name: Continuous walking (base patch 0250, O1003; patch shape and C++ header)
         if: env.CI_ALL == 'true'
         run: |
