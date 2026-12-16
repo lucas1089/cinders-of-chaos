@@ -30,7 +30,17 @@ O feriado de fim de ano cai antes do congelamento. Quem tem um portão para pass
 
 - Beta aberto, sem chave. Conta no site e o cliente oficial. O guarda do cliente fica em `enforce`.
 - `maxPlayers` 300. Com 300 bots o teste de carga passou; com 400 falhou num host de 4 vCPU (BETA_READINESS.md B6).
-- As regras normais valem: duas contas por IP, a página de Regras, denúncias e banimentos.
+- As regras normais valem: a página de Regras, denúncias e banimentos.
+- Até 2 personagens por internet ao mesmo tempo (`Chaos.multiClient.maxPerIp`, multiclient.lua).
+  Dois da mesma internet não entram juntos em masmorras, na Torre nem nas fendas, e o segundo não ataca jogadores.
+  O FAQ do wiki explica isso aos jogadores (`wiki/guides/faq.*.md`). O pedido de liberação temporária chega pelo Discord.
+  A equipe (GM ou acima) libera com `/ipallow <personagem online>, <horas>, <motivo>`, de 1 a 720 h, sem valor padrão.
+  A equipe nunca digita nem vê o IP: `/ipallow list` mostra um `#id`; o console usa uma máscara. `/ipallow revoke <personagem ou #id>` encerra antes.
+  A liberação vale para a conexão: até 4 online, sem as travas de multi-client. Eles ainda não se atacam entre si.
+  A arena mantém a separação por IP e as Candlemarks não mudam. Ao expirar, ninguém cai, e o próximo login volta ao limite de 2.
+  No ticket, a equipe pede os nomes de quem divide a conexão e concede por pouco tempo. O motivo fica registrado.
+  A tabela `chaos_ip_allow` não guarda o IP, só um código derivado dele. O IP fica só na memória enquanto o personagem está online. O código expira em até 30 dias e é apagado no wipe do lançamento.
+  O código usa o sal `CHAOS_MC_SALT` do `chaos.env`, conferido pela linha `mc_salt` do launch-check. Sem ele, toda liberação acaba no próximo reinício.
 - Título "Beta Tester": `beta_config.lua` `tester.windows` tem a janela do beta aberto, 29/01/2027 15:00 a 21/02/2027 23:00 (datas confirmadas pelo dono em 12/12/2026).
   Só quem entra em uma das janelas configuradas fica registrado.
 

@@ -24,7 +24,20 @@ In game, the Codex and the Item Finder show the sources. Here, see the [uniques 
 
 ## Can I play two characters at once?
 
-Up to {{multiclient.perIp}} per connection. The second one cannot attack players, cannot enter dungeons and gets no rewards from bosses, bounties or leaderboards.
+Yes. Up to {{multiclient.perIp}} characters can be online at the same time from the same internet connection.
+Two characters from the same connection cannot go into dungeons, the Infinity Tower or rifts together.
+The second one cannot attack other players and gets no rewards from bosses, bounties or leaderboards.
+
+## I share my internet with other people. What now?
+
+A family, shared housing, a LAN house or mobile internet can put several people on one connection.
+If so, open a request for a temporary exemption on our Discord.
+Say who shares the connection and give the names of each person's characters. The team never asks for your password.
+An exemption lasts a short time, 30 days at most, and you can ask again.
+With the exemption, up to 4 characters from that connection play together, dungeons, the Tower, rifts and PvP included.
+They still cannot attack each other. When it ends, nobody is disconnected: the limit goes back to 2 at the next login.
+The exemption does not store your IP, only a code made from it.
+The code is deleted after the exemption ends; backups keep it for up to 14 days.
 
 ## When does the season start?
 
