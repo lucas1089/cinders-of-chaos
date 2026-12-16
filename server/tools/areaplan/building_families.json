@@ -26,6 +26,11 @@
                 "source": "O740: no bedroll or sleeping mat art exists; the dry grass of the decor kits (walkable) stands in as a straw bed"},
     "barrels": {"group": "barrels"},
     "debris": {"group": "debris_grey",
-               "source": "O740: loose debris of a ruin (walkable); no broken wall piece exists in our art, so a ruin opens gaps in the wall"}
+               "source": "O740: loose debris of a ruin (walkable); no broken wall piece exists in our art, so a ruin opens gaps in the wall"},
+    "anvil": {"block": true, "ids": [2555], "source": "O1030: stock anvil 2555 (items.xml: anvil), the arms stall of a campaign city"},
+    "weapon_rack": {"hang": true, "group_h": "weapons_h", "group_v": "weapons_v",
+                    "source": "O1030: weapons on a wall (decor kits), the arms stall of a campaign city"},
+    "candle": {"hang": true, "group_h": "candle_h", "group_v": "candle_v",
+               "source": "O1030: wall candles (decor kits), the lore and potion stalls of a campaign city"}
   }
 }

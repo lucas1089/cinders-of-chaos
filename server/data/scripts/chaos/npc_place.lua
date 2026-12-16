@@ -6,7 +6,8 @@
 -- opts: radius, spacing, minFromTemple, minOpen (npc_place_core.lua K.DEFAULTS); depotFallback = true: no spot near
 -- the temple -> the same search around the town's nearest depot (ChaosNpcPlaceCore.depotAnchors). Used by item_prices.lua (Loot Buyer),
 -- gamble.lua (the Gambler), ascension_quest.lua (Ascendant Oracle), tales.lua (Archivist Maelis), professions.lua
--- (Material Broker) and factions.lua. An NPC with a stall in the hub (npc_booths_config.lua: the main city's NPCs in
+-- (Material Broker) and factions.lua. On a campaign map an NPC with a stall in a city's market stands in it (O1030,
+-- campaign.lua X.shopSpot). An NPC with a stall in the hub (npc_booths_config.lua: the main city's NPCs in
 -- the market of its teleport room) is placed in its stall when `temple` is the main city's temple
 -- (ChaosNpcBoothsCore.spotForTemple). Lua 5.1 / LuaJIT compatible.
 
@@ -126,8 +127,15 @@ function NP.spot(temple, offsets, name, opts)
 	return Position(temple.x + dx, temple.y + dy, temple.z)
 end
 
--- the NPC's stall in the hub (npc_booths_config.lua), when `temple` is the temple of the hub's town
+-- the NPC's stall in the hub (npc_booths_config.lua), when `temple` is the temple of the hub's town. O1030: on a
+-- campaign map the NPC's stall in the city's market (campaign.lua X.shopSpot, data `shops`) comes first
 local function booth(name, temple)
+	if ChaosCampaign and ChaosCampaign.shopSpot then
+		local okS, s = pcall(ChaosCampaign.shopSpot, name, temple)
+		if okS and s then
+			return s
+		end
+	end
 	if not (ChaosNpcBoothsCore and ChaosNpcBoothsCore.spotForTemple) then
 		pcall(dofile, "data/scripts/chaos/npc_booths_core.lua")
 	end

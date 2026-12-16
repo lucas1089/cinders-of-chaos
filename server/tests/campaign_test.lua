@@ -366,6 +366,34 @@ do
 		"npcAction: another floor: place")
 end
 
+-- ---------------------------------------------------------------- O1030: the stalls of the city NPCs
+do
+	local d = deep(DATA)
+	local temple = d.cities[1].temple
+	d.shops = {
+		{npc = "Iselde Varrow", city = d.cities[1].id, town = 2, trade = "trade", stall = "stall_iselde_varrow",
+			at = {40030, 40002, 7}, talk = {{40029, 40004, 7}, {40030, 40004, 7}}, door = {40030, 40005, 7},
+			sign = {40029, 40005, 7}, sign_id = 5346, text = "Câmbio da Conquista\nConquest Exchange"},
+		{npc = "Keeper of Trials", city = d.cities[1].id, town = 2, at = {40040, 40002, 7}},
+		{npc = "../evil", city = d.cities[1].id, town = 2, at = {40050, 40002, 7}},
+		{npc = "Loot Buyer", city = d.cities[1].id, town = 2, at = {40030, 40002, 7}},
+		{npc = "Pell Ashmere", city = d.cities[1].id, town = 2}}
+	local ix = assert(K.index(d, cfg))
+	eq(#ix.shops, 2, "the stall plan: a file name, a position, one NPC a spot")
+	local s1 = ix.shops[1]
+	check(s1.name == "Iselde Varrow" and s1.pos.x == 40030 and #s1.talk == 2 and s1.talk[2].x == 40030, "a stall keeps its spot and talk tiles")
+	check(s1.sign and s1.sign.x == 40029 and s1.signId == 5346 and s1.text:find("Conquest Exchange", 1, true), "a stall keeps its sign")
+	check(ix.shops[2].sign == nil, "a stall without a sign in the data writes none")
+	check(K.same(s1.temple, K.pos(temple)), "a stall knows its city's temple")
+	check(K.shopFor(ix, "iselde varrow", temple) == s1, "shopFor: by the temple, without case")
+	check(K.shopFor(ix, "Keeper of Trials", nil, 2) == ix.shops[2], "shopFor: by the town id")
+	check(K.shopFor(ix, "Keeper of Trials", nil, 3) == nil, "shopFor: another town has no stall")
+	check(K.shopFor(ix, "Iselde Varrow", {x = 1, y = 2, z = 7}) == nil, "shopFor: another temple has no stall")
+	check(K.shopFor(ix, "Loot Buyer", temple) == nil, "shopFor: an NPC without a stall")
+	check(K.shopFor(nil, "Iselde Varrow", temple) == nil and #(K.index(deep(DATA), cfg).shops) == 0, "no data: no stall")
+	check(type(cfg.npcs.shopRadius) == "number" and cfg.npcs.shopRadius >= cfg.npcs.radius, "the stall search radius")
+end
+
 -- ---------------------------------------------------------------- act quests (phase 2)
 do
 	local d = deep(DATA)
