@@ -1113,6 +1113,9 @@ function onExtendedOpcode(protocol, opcode, buffer)
         journey = function(data)
             if data.message then
                 addNotification("JOURNEY", data.message)
+                -- O1036: the quest step / quest done sound of game_chaossound
+                local snd = modules.game_chaossound
+                if snd and type(snd.onJourney) == "function" then pcall(snd.onJourney, data.message) end
             end
         end,
 

@@ -1,5 +1,7 @@
 -- luajit soundlogic_test.lua && lua5.3 soundlogic_test.lua (from anywhere; CI runs it from the repo root)
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
+dofile(dir .. 'soundlevels.lua')
+dofile(dir .. 'effectsounds.lua')
 dofile(dir .. 'soundlogic.lua')
 dofile(dir .. '../game_visualfx/visualfx_logic.lua')
 local S = ChaosSoundLogic
@@ -90,6 +92,21 @@ eq(ev(1), nil, 'blood is silent')
 eq(ev(2), nil, 'water is silent')
 eq(ev(99999), nil, 'unknown effect is silent')
 eq(ev(nil), nil, 'nil effect is silent')
+-- O1036: the effects after 854 by their element (effectsounds.lua from spell_fx_elements.csv)
+eq(ev(3404), 'ice', 'a glacier breath (ice) plays the ice set')
+eq(ev(2888), 'earth', 'mega venom wasps (earth)')
+eq(ev(3508), 'holy', 'a sunbeam lance (holy)')
+eq(ev(5144), nil, 'the burn loop of the status layer is silent')
+eq(ev(3), 'block', 'feedback ids are unchanged')
+do
+  local n = 0
+  for id, theme in pairs(S.EFFECT_SOUND) do
+    n = n + 1
+    eq(id > 854, true, 'effect sound ' .. id .. ' after 854')
+    eq(S.THEME_SOUND[theme] ~= nil, true, 'effect sound theme ' .. theme .. ' plays a set')
+  end
+  eq(n > 3000, true, 'the newer effects are named: ' .. n)
+end
 eq(ev('x'), nil, 'junk effect is silent')
 do
   local k, own = S.effectEvent(3, themes)
@@ -195,7 +212,7 @@ do
   local m = S.newMixer()
   local path, gain = S.request(m, 'fire', 0, { rand = seq({ 1 }) })
   eq(path, S.DIR .. 'fire_1.ogg', 'first variant')
-  near(gain, 0.60 * S.VOLUMES.normal, 'gain = set gain x volume')
+  near(gain, S.SETS.fire.gains[1] * S.VOLUMES.normal, 'gain = file gain x volume')
   eq(select(2, S.request(m, 'fire', 100, {})), 'gap', 'the same event inside its gap')
   eq(S.request(m, 'fire', 200, { rand = seq({ 1 }) }) ~= nil, true, 'after the gap it plays')
   eq(select(2, S.request(m, 'nothing', 0, {})), 'unknown', 'unknown event')
@@ -449,14 +466,77 @@ do
         end
       end
     else
-      eq(set.ms / 1000 * 44100 * 2 <= 100000, true, key .. ' fits the engine cache (MAX_CACHE_SIZE 100000 bytes)')
+      -- the event sounds (O1036, gen_event_sounds.py) are 22050 Hz, the recorded picks and the heavy layer 44100
+      local rate = (set.dir and set.dir:find('/events/', 1, true)) and 22050 or 44100
+      eq(set.ms / 1000 * rate * 2 <= 100000, true, key .. ' fits the engine cache (MAX_CACHE_SIZE 100000 bytes)')
     end
+  end
+end
+
+-- O1036: the levels and the mix. Every file has a level (soundlevels.lua, gen_sound_levels.py), every file of a set
+-- sounds at the set's db at the normal volume (within the clamp to 1 of a file too quiet for it), and the kinds sit in
+-- their order: footsteps (game_chaosfootsteps) under the hits, the hits under the monster voices, the rewards on top
+do
+  local function key(set, f) return S.levelKey(set, f) end
+  local function loud(set, i)  -- dB the file sounds at in the game, normal volume
+    return ChaosSoundLevels[key(set, set.files[i])] + 20 * math.log(set.gains[i] * 0.7) / math.log(10)
+  end
+  for name, set in pairs(S.SETS) do
+    for i, f in ipairs(set.files) do
+      eq(type(ChaosSoundLevels[key(set, f)]), 'number', name .. ': ' .. f .. ' has a level')
+      eq(set.gains[i] > 0 and set.gains[i] <= 1, true, name .. ': gain of ' .. f .. ' in range')
+      if ChaosSoundLevels[key(set, f)] then
+        local l = loud(set, i)
+        eq(l <= set.db + 0.01, true, name .. ': ' .. f .. ' not over its db (' .. l .. ')')
+        -- a file may fall short of its db only when its gain is already 1 (too quiet a recording for the set)
+        if l < set.db - 0.01 then eq(set.gains[i], 1, name .. ': ' .. f .. ' short of its db only at gain 1') end
+      end
+    end
+  end
+  local function median(names)
+    local all = {}
+    for _, n in ipairs(names) do
+      local set = S.SETS[n]
+      for i = 1, #set.files do all[#all + 1] = loud(set, i) end
+    end
+    table.sort(all)
+    return all[math.floor((#all + 1) / 2)]
+  end
+  local hits = median({ 'hit', 'block', 'dodge', 'hurt' })
+  local voices = median({ 'm_humanoid_attack', 'm_beast_hurt', 'm_undead_death', 'm_demon_attack' })
+  eq(hits > -26.5, true, 'the hits over the own footsteps (-26.5): ' .. hits)
+  eq(voices > hits, true, 'the monster voices over the hits: ' .. voices .. ' > ' .. hits)
+  eq(median({ 'crit', 'kill' }) > hits, true, 'a crit or a kill over a plain hit')
+  eq(S.SETS.loot_unique.db > S.SETS.loot_rare.db, true, 'a unique over a rare drop')
+  eq(S.SETS.ui_click.db < hits, true, 'the interface under the fight')
+  -- the pitch: the fight and the voices bend a little each play, the events and the interface never
+  local m = S.newMixer()
+  local _, _, p1 = S.request(m, 'hit', 0, { pitchRand = function() return 1 end })
+  near(p1, 1 + S.PITCH.combat, 'the top of the hit spread')
+  local _, _, p2 = S.request(S.newMixer(), 'levelup', 0, { pitchRand = function() return 1 end })
+  eq(p2, 1, 'an event keeps its pitch')
+  local _, _, p3 = S.request(S.newMixer(), 'm_humanoid_hurt', 0, { pitchRand = function() return 0 end })
+  near(p3, 1 - S.HUMANOID_PITCH, 'a humanoid bends the most')
+  eq(S.HUMANOID_PITCH > S.PITCH.monsters, true, 'humanoid over the other monsters')
+  -- the cuts: a humanoid says three different grunts
+  eq(#S.SETS.m_humanoid_attack.files, 3, 'three humanoid attack cuts')
+  eq(S.SETS.m_humanoid_attack.files[3], 'monsters/humanoid_attack_3', 'the third cut')
+  eq(#S.SETS.m_golem_attack.files, 1, 'a family with one cut')
+  for _, p in ipairs(S.synthFiles()) do
+    eq(exists(dir .. p:gsub('^/modules/game_chaossound/', '')), true, p .. ' exists')
+  end
+  -- the new moments have their sets
+  for _, k in ipairs({ 'warn', 'potion', 'player_death', 'quest_step', 'quest_done', 'npc_buy', 'npc_sell' }) do
+    eq(S.SETS[k] ~= nil, true, 'event set ' .. k)
   end
 end
 
 -- O872: the heavy layer: synthesised files in synth/ (not in sfx_sources.csv), under your crit and kill only
 do
-  local synth = S.synthFiles()
+  local synth = {}
+  for _, p in ipairs(S.synthFiles()) do
+    if p:find('/synth/', 1, true) then synth[#synth + 1] = p end
+  end
   eq(#synth, 3, 'three heavy variants')
   for _, p in ipairs(synth) do
     eq(p:find('/modules/game_chaossound/synth/', 1, true) == 1, true, p .. ' is in synth/')
