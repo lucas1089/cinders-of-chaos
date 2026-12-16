@@ -1,0 +1,51 @@
+# Line endings: text is stored and checked out with LF on every system, Windows included,
+# so the tests, generators and patches see the same bytes as CI (core.autocrlf no longer matters).
+* text=auto eol=lf
+
+# Images, audio, video, fonts and 3D: never converted, never diffed as text
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.psd binary
+*.rgba binary
+*.ogg binary
+*.wav binary
+*.mp3 binary
+*.mp4 binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.fbx binary
+*.blend binary
+
+# Client and map assets (the compiled pair stays outside the code branch, docs/BETA.md)
+*.spr binary
+*.dat binary
+*.otb binary
+*.otbm binary
+*.otpkg binary
+
+# Archives, executables and encrypted files
+*.zip binary
+*.7z binary
+*.gz binary
+*.tgz binary
+*.xz binary
+*.tar binary
+*.jar binary
+*.apk binary
+*.aab binary
+*.exe binary
+*.dll binary
+*.so binary
+*.dylib binary
+*.enc binary
+client/assets/donor_shaders/**/outfit_ice_*.frag binary
+
+# Fuzz inputs are exact bytes: some HTTP and proxy seeds carry CRLF on purpose
+server/tools/fuzz/corpus/** -text
+server/services/clientservices-rs/fuzz/seeds/** -text
