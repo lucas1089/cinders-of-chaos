@@ -28670,6 +28670,20 @@ sprite pair (gold and readable on dark floors, 2x2, not moveable, not pickupable
 | reward chest (own look: a gold chest overflowing with coins and gems; container 32) | 32311 (client 38758, pair 53; 32310 and client 38657 are the retired 2 x 2 look); falls back to 21584 (the stock gold chest on a stone plinth) while 32311 is not installed | 1740, then 21584 | the rift chest where the guardian died (`rift_config.lua` `chest`), the Ember Descent's treasure room chest (`descent_config.lua` `objects.chest`), the quest chests of every planned area (`tools/areaplan_build.lua` hands the rift chest to the planner), and every quest chest of the base server's map (see "Install") |
 | sealed coffer (the big gold chest of pair 45, 2 x 2; container 32) | 32312 (client 38657); falls back to 12664, the blue and silver treasure chest (container 20), while 32312 is not installed | 12664, 1746 | the rift's Sealed Coffer (`rift_config.lua` `coffer`): it must be a container, its spoils go inside |
 
+**New chest looks of pair 122 (O1032, owner 2026-12-16 "Mude os baús em si").** The quest chests and the event chests get
+looks of their own, drawn by code (`client/tools/sprites/gen_chest_looks.py`, client/MANIFEST.md "Chest presence (O1032)"):
+client **48483** the gilded quest chest (plum wood, gold bands, a ruby sun sigil) and client **48484** the rune-bound event
+chest (blue-black iron, cyan runes, a crystal), one tile each, appended after the items of pair 121. The server ids stay:
+32311 (every quest chest of the maps and the planned areas) wears 48483, the Sealed Coffer 32312 wears 48484, and a new node
+**32313** "event reward chest" (the same flags as 32311) wears 48484; it is the rift chest (`rift_config.lua`
+`chest.eventItemId`) and the Ember Descent's treasure room chest (`descent_config.lua` `objects.chest`, with `chestOld` 32311
+and `chestFallback` 21584 after it). `rift.lua` and `descent.lua` take the first id the server has. No map changes. The looks
+are gated by `client_pair.PAIR_CHEST_LOOKS = 122`: below it `install_reward_chest.py` keeps 32311 on 38758, 32312 on 38657
+and gives 32313 the reward chest's 38758, so a server on pair 121 shows the event chest as the reward chest of before; from
+pair 122 the step moves the three nodes (idempotent both ways, `install_reward_chest_test.py`). The Cursed Chest keeps its
+own look 38642. Under the new looks game_chestaura draws the Cursed Chest's smoke in gold (`quest_smoke`) and in cyan
+(`event_smoke`); game_chestshow draws no light column any more (owner "Pode tirar os feixes de luz").
+
 **The Sealed Coffer wears the big gold chest (O315, owner request 2026-10-29).** The 2 x 2 art of pair 45 (client 38657) is
 still in the sprite pair after the reward chest moved to the one-tile look, and the owner wants the coffer to wear it. The
 coffer is an item of its own: server **32312** "sealed coffer", a third node made by `install_reward_chest.py` (a copy of the
@@ -38383,6 +38397,29 @@ Final Verdict and Skewering Line, and the server refused each cast ("not for you
   Not checked in a live client.
 
 Seen in a client (2026-11-27, V32): a level 747 Beastmaster's Spellbook lists 33 spells, all its own, no Hail of Dawn or Twin Verdict. Dawnpiercer, Lightward, Blessed Earth and Rending Pounce cast from it.
+
+## Chest presence (O1032; `scripts/chaos/chestshow.lua`, `chestshow_core.lua`, `chestshow_config.lua`, client `game_chestshow`)
+
+The light, the name and the opening show of the quest, event and Cursed chests (client/MANIFEST.md "Chest presence (O1032)").
+
+- **Which chests.** Quest chests: items 32311, 32310, 21584 of the map with a base quest action id (`system.lua` ids: the
+  unique id is the storage) or a planned-area chest action id 47960-47999 (its storage from `ChaosAreaChests`, which the
+  generated `data/scripts/chaos_areaplan/<id>_chests.lua` fill; `area_plan_compile.py` writes it). Event chests: the rift
+  chest, the Descent chest (both 32313 "event reward chest" once installed) and the Sealed Coffer of `ChaosRewardSparkle`. The Cursed Chest: `ChaosCursedChest.chests` while idle or running.
+- **Who sees it.** A quest chest is shown while the player's storage for it is under 1; event and Cursed chests while they
+  stand. The map is scanned once per 8 x 8 chunk and cached (static items only); every `thinkMs` (1 s) each player gets the
+  chests in view (9 x 7 round them), at most 16, sent only when the list changes (an empty list once).
+- **Opening.** A quest chest whose storage went from 0 to 1 within 2 tiles of the player sends `chestopen` with the chest's
+  items (or the area chest's reward); `cursedchest.lua` (claim) and `rift.lua` (useChest) call `ChaosChestShow.opened` with
+  the rows they gave. Rows: client id, count, name, rarity (unique / set / rarity orbs, else by sell price: 500 / 5000 /
+  20000 / 100000), at most 12, rarest first.
+- **Wire.** Extended opcode 118 (`ChaosOpcodes.templarAura`), actions `chests` `{a, c = [{p = {x, y, z}, k, o}]}` and
+  `chestopen` `{a, p, k, i = [{id, c, n, r}], g}`; game_chestaura forwards them to game_chestshow. No new opcode, storage or
+  table. Payloads stay far under 8192 bytes (16 chests, 12 rows).
+- **Looks.** From pair 122 the quest chests wear client 48483 and the event chests client 48484 (O1032, owner 2026-12-16;
+  "Reward chests" above, `install_reward_chest.py`, `client_pair.PAIR_CHEST_LOOKS`).
+- **Tests.** `tests/chestshow_test.lua` (the core and the engine file on mocks) runs in the server loop;
+  `tests/cursedchest_test.lua` and the rift tests cover the calls; `tests/reward_sparkle_test.lua` the chest ids.
 
 ## Templar aura on the client (`templar_combat.lua`, `templar_aura_core.lua`, client `game_chestaura`, O315)
 

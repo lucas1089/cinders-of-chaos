@@ -32,6 +32,14 @@ The ids come from the free block 32310-32319 (32301-32309 are the charms, 32351-
 `rewardchests` (patch_reward_chests.py) refuses to run until both ids are in items.otb. A client on a pair before 45 draws
 nothing for client id 38657, one before 47 nothing for 38758: ship pair 47 before this step.
 
+O1032 (client pair 122): a fourth item, server id 32313 "reward chest", is the event reward chest: the rift chest and the Descent's
+chest (rift_config.lua chest.eventItemId, descent_config.lua objects.chest), so they can wear another look than the quest chests.
+Below pair 122 it wears the one-tile look 38758 like 32311. From client_pair.PAIR_CHEST_LOOKS (config.lua chaosClientPair 122 or
+more) the nodes take the chest looks of client/tools/sprites/gen_chest_looks.py: 32311 (every quest chest of the map, the planned
+areas and the base) the gilded quest chest 48483, the coffer 32312 and 32313 the rune-bound event chest 48484. A node that wears
+either look of its id is updated in place, so the step moves a server both ways when the recorded pair changes; the map is not
+touched (the chests keep their server ids).
+
 Idempotent: a second run changes nothing.
 """
 import os
@@ -42,6 +50,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from install_gems import scan, escape, attr, xml_escape, START, END, A_SERVERID, A_CLIENTID  # noqa: E402
+import client_pair  # noqa: E402
 
 STOCK_SID = 21584                # the stock reward chest: container, blocks, not moveable, 2x2
 RANGE = (32310, 32319)           # reserved for this item
@@ -49,7 +58,12 @@ LOOK = (32310, 38657)            # (server id, client id): pair 45, art_import/r
 LOOK_SMALL = (32311, 38758)      # pair 47, art_import/reward_chest_small.csv (1 x 1), redrawn in place by pair 53 (reward_chest_front.csv)
 LOOK_COFFER = (32312, 38657)     # the Sealed Coffer (O315): the 2 x 2 art of pair 45 again, an item of its own so the rift's reward chest
                                  # rules (rift_config.lua chest, patch_reward_chests.py legacy 32310) never see a coffer
-LOOKS = (LOOK, LOOK_SMALL, LOOK_COFFER)
+LOOK_EVENT = (32313, 38758)      # the event reward chest (O1032): the rift chest and the Descent's (rift_config.lua chest.eventItemId,
+                                 # descent_config.lua objects.chest); the one-tile look of the quest chests until pair 122
+LOOKS = (LOOK, LOOK_SMALL, LOOK_COFFER, LOOK_EVENT)
+# O1032 (client pair 122, client_pair.PAIR_CHEST_LOOKS): chest looks of their own (client/tools/sprites/gen_chest_looks.py) -
+# the quest chests (32311) the gilded quest chest 48483, the coffer and the event reward chest the rune-bound event chest 48484
+CHEST_LOOKS = {32311: 48483, 32312: 48484, 32313: 48484}
 NAME = 'reward chest'
 NAMES = {LOOK_COFFER[0]: 'sealed coffer'}                                       # the other looks are named NAME
 DESCRIPTIONS = {LOOK_COFFER[0]: 'A coffer sealed by the rift. Breaking the seal wakes its guards.'}
@@ -57,6 +71,17 @@ DEFAULT_ATTRS = (('description', 'This chest contains your rewards earned in bat
                  ('pickupable', '0'), ('moveable', '0'))
 XML_BEGIN = '\t<!-- Chaos Reward Chest look (server/tools/install_reward_chest.py, do not edit by hand) -->\n'
 XML_END = '\t<!-- end of the Chaos Reward Chest look -->\n'
+
+
+def looks(new_looks):
+    """((server id, client id), ...) of every look: the pair 122 chest looks when the recorded client pair has them"""
+    return tuple((sid, CHEST_LOOKS.get(sid, cid) if new_looks else cid) for sid, cid in LOOKS)
+
+
+def allowed_clients(sid):
+    """the client ids a node of `sid` may wear: its look before pair 122 and the one from it (a server moves both ways)"""
+    base = dict(LOOKS)[sid]
+    return {base, CHEST_LOOKS.get(sid, base)}
 
 
 def node(stock, sid, cid):
@@ -72,8 +97,9 @@ def node(stock, sid, cid):
     return bytes([START]) + escape(bytes([group])) + escape(body) + bytes([END])
 
 
-def patch_otb(data):
+def patch_otb(data, new_looks=False):
     """(new bytes, notes, [wanted node of each look])"""
+    LOOKS = looks(new_looks)
     kids, root_end = scan(data)
     by_sid = {k[2]: k for k in kids}
     stock = by_sid.get(STOCK_SID)
@@ -83,7 +109,7 @@ def patch_otb(data):
     for sid, cid in LOOKS:
         assert RANGE[0] <= sid <= RANGE[1], sid
         k = by_sid.get(sid)
-        if k is not None and k[3] != cid:
+        if k is not None and k[3] not in allowed_clients(sid):
             raise SystemExit('items.otb: server id %d already belongs to client id %s, not %d; nothing written'
                              % (sid, k[3], cid))
     notes, wants = [], []
@@ -112,7 +138,8 @@ def patch_otb(data):
     return bytes(buf), notes, wants
 
 
-def verify_otb(data, wants):
+def verify_otb(data, wants, new_looks=False):
+    LOOKS = looks(new_looks)
     kids, _ = scan(data)
     by_sid = {k[2]: k for k in kids}
     stock = by_sid[STOCK_SID]
@@ -182,9 +209,12 @@ def main(argv):
     if not os.path.exists(otb) or not os.path.exists(xml):
         print('items.otb / items.xml not found in', args[0])
         return 1
+    new_looks, why = client_pair.allows(args[0], client_pair.PAIR_CHEST_LOOKS, 'rewardchest chest looks (O1032)')
+    print(why if new_looks else 'rewardchest: the quest and event chests keep the reward chest looks (the chest looks of O1032 '
+          'need client pair %d)' % client_pair.PAIR_CHEST_LOOKS)
     raw = open(otb, 'rb').read()
-    new, notes, wants = patch_otb(raw)
-    n = verify_otb(new, wants)
+    new, notes, wants = patch_otb(raw, new_looks)
+    n = verify_otb(new, wants, new_looks)
     for note in notes:
         print(note)
     print('items.otb: verified (%d item nodes)' % n)

@@ -8751,6 +8751,14 @@ ChaosLocaleStrings['pt-BR'] = {
   -- base patch 0249 (O994): Options > Graphics "Effects behind characters" (the engine draws the effects under the creatures)
   ["Effects behind characters"] = "Efeitos atrás dos personagens",
   ["Spell and hit effects are drawn under the characters and monsters, so an effect\nnever hides who stands there. Effects on empty tiles do not change. Off is the\nold look, with every effect over the characters."] = "Os efeitos de magias e golpes são desenhados por baixo dos personagens e monstros, então um\nefeito nunca esconde quem está ali. Os efeitos em pisos vazios não mudam. Desligado é o\nvisual antigo, com todo efeito por cima dos personagens.",
+  -- base patch 0257 (O1032): Options > Graphics "Lights over quest and event chests"; game_chestshow
+  ["Lights over quest and event chests"] = "Luzes sobre baús de quest e de evento",
+  ["Quest chests, event chests and the Cursed Chest you have not opened yet glow\nwith a column of light in their colour and show their name. Opening one plays a\nburst and shows what you got. At most eight chests shine at once."] = "Baús de quest, baús de evento e o Baú Amaldiçoado que você ainda não abriu brilham\ncom uma coluna de luz na sua cor e mostram o nome. Abrir um toca uma explosão\nde luz e mostra o que você ganhou. No máximo oito baús brilham ao mesmo tempo.",
+  ["Quest Chest"] = "Baú da Quest",
+  ["Event Chest"] = "Baú do Evento",
+  ["Cursed Chest"] = "Baú Amaldiçoado",
+  ["%s opened!"] = "%s aberto!",
+  ["Your reward is in your backpack."] = "Sua recompensa está na sua mochila.",
   -- base patch 0247 (O952): Options > Interface "Window size" (client_chaos_screenfit applies it)
   ["Window size"] = "Tamanho das janelas",
   ["Automatic (share of the screen)"] = "Automático (% da tela)",

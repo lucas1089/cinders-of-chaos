@@ -1304,6 +1304,9 @@ local ORIGIN = {x = %(ox)d, y = %(oy)d, z = %(oz)d}
 local CHESTS = {
 %(rows)s
 }
+-- the chest presence (chestshow.lua, O1032) reads which storage each chest has
+ChaosAreaChests = ChaosAreaChests or {}
+ChaosAreaChests[%(aid)d] = {origin = ORIGIN, chests = CHESTS}
 
 local action = Action()
 
