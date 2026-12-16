@@ -4588,7 +4588,7 @@ def test_launch_check():
         put(os.path.join(cfg, 'creator_codes_config.lua'),
             'return {launchBonusStart = %s.stamp(0), launchBonusDays = 30}\n' % lc)
         put(os.path.join(server, 'config.lua'),
-            'worldType = "pvp"\nmaxPlayers = 400\nclientGuardMode = "enforce"\nclientGuardKey = os.getenv("CHAOS_CLIENT_KEY") or ""\n'
+            'worldType = "pvp"\nprotectionLevel = 50\nmaxPlayers = 400\nclientGuardMode = "enforce"\nclientGuardKey = os.getenv("CHAOS_CLIENT_KEY") or ""\n'
             'clientGuardAllowDevKey = false\n')
         for n in ('2031-03-14.md', '2031-03-14.pt-br.md'):
             put(os.path.join(server, 'data', 'patchnotes', n), 'x\n')

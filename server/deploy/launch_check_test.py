@@ -135,7 +135,7 @@ try:
        'timezone: UTC is FAIL with the zone, the offset and the fix: ' + r[2])
 
     # --------------------------------------------------------------- maxPlayers
-    cfg_lua = 'worldName = "x"\nworldType = "pvp"\nmaxPlayers = 400 -- the launch cap\nclientGuardMode = "enforce"\n'
+    cfg_lua = 'worldName = "x"\nworldType = "pvp"\nprotectionLevel = 50\nmaxPlayers = 400 -- the launch cap\nclientGuardMode = "enforce"\n'
     r = L.check_max_players(cfg_lua, None)
     ok(status(r) == 'WARN' and '400' in r[2] and 'owner decision: 300 or 400' in r[2], 'maxPlayers: always WARN without the flag')
     ok(status(L.check_max_players(cfg_lua, 400)) == 'OK', 'maxPlayers equal to the flag is OK')
@@ -158,6 +158,19 @@ try:
     r = L.check_world_pvp('worldType = "pvp-enforced"\n', OPTIN_ON)
     ok(status(r) == 'FAIL' and 'pvp-enforced' in r[2], 'world_pvp: pvp-enforced is FAIL: ' + r[2])
     ok(status(L.check_world_pvp('worldType = "x"\n', OPTIN_ON)) == 'FAIL', 'world_pvp: an unknown value is FAIL')
+    r = L.check_world_pvp('worldType = "pvp"\nprotectionLevel = 1\n', OPTIN_ON)
+    ok(status(r) == 'FAIL' and 'protectionLevel = 1' in r[2] and '50' in r[2], 'world_pvp: the base protectionLevel 1 is FAIL: ' + r[2])
+    ok(status(L.check_world_pvp('worldType = "pvp"\nprotectionLevel = 49\n', OPTIN_ON)) == 'FAIL', 'world_pvp: 49 is FAIL')
+    r = L.check_world_pvp('worldType = "pvp"\nprotectionLevel = 80\n', OPTIN_ON)
+    ok(status(r) == 'OK' and 'protectionLevel = 80' in r[2], 'world_pvp: above 50 is OK: ' + r[2])
+    for bad in ('worldType = "pvp"\n', 'worldType = "pvp"\nprotectionLevel = os.getenv("P")\n', 'worldType = "pvp"\nprotectionLevel = true\n'):
+        r = L.check_world_pvp(bad, OPTIN_ON)
+        ok(status(r) == 'FAIL' and "'protectionLevel'" in r[2], 'world_pvp: protectionLevel unreadable is FAIL: %r %s' % (bad, r[2]))
+    ok(status(L.check_world_pvp('worldType = "no-pvp"\nprotectionLevel = 1\n', None)) == 'WARN', 'world_pvp: no-pvp does not read protectionLevel')
+    r = L.check_world_pvp(cfg_lua, 'return {enabled = os.getenv("PVP") == "1"}\n')
+    ok(status(r) == 'FAIL' and 'cannot read' in r[2], 'world_pvp: the opt-in as an expression cannot be read: ' + r[2])
+    r = L.check_world_pvp('worldType = "no-pvp" -- worldType = "pvp"\nprotectionLevel = 50\n', OPTIN_ON)
+    ok(status(r) == 'WARN', 'world_pvp: a comment after worldType is not read: ' + r[2])
     for bad in (None, 'maxPlayers = 1\n', 'worldType = os.getenv("W")\n', '-- worldType = "pvp"\n'):
         r = L.check_world_pvp(bad, OPTIN_ON)
         ok(status(r) == 'FAIL' and 'cannot read' in r[2], 'world_pvp: worldType unreadable is FAIL: %r %s' % (bad, r[2]))
@@ -622,7 +635,7 @@ for fn, name in ((L.check_dates_season, 'season_config.lua'), (L.check_dates_pvp
     r = fn(text, LAUNCH)
     ok('cannot read' not in r[2] and r[0] == 'OK', 'the shipped %s follows an example launch: %s' % (name, r[2]))
 ok(L.CRON_FILE == '/etc/cron.d/chaos-beta-coins', 'the cron file of docs/BETA.md section 4')
-r = L.check_world_pvp('worldType = "pvp"\n', L.read_text(os.path.join(cfgdir, 'pvp_optin_config.lua')))
+r = L.check_world_pvp('worldType = "pvp"\nprotectionLevel = 50\n', L.read_text(os.path.join(cfgdir, 'pvp_optin_config.lua')))
 ok(r[0] == 'OK', 'the shipped pvp_optin_config.lua has PvP by choice on (F4): ' + r[2])
 
 print('launch_check: %d checks passed' % checks)
