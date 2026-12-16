@@ -4577,6 +4577,7 @@ def test_launch_check():
                 f.write(text)
         put(os.path.join(cfg, 'beta_config.lua'), 'return {enabled = false}\n')
         put(os.path.join(cfg, 'beta_mode_config.lua'), 'return {enabled = false}\n')
+        put(os.path.join(cfg, 'pvp_optin_config.lua'), 'return {enabled = true}\n')
         # the configs read the one launch value (O463); an example launch, the owner's date is never pinned here
         put(os.path.join(cfg, 'launch_config.lua'), 'return {\n\tlaunch = "2031-03-14 18:00"\n}\n')
         lc = 'dofile("data/scripts/chaos/launch_core.lua")'
@@ -4587,7 +4588,7 @@ def test_launch_check():
         put(os.path.join(cfg, 'creator_codes_config.lua'),
             'return {launchBonusStart = %s.stamp(0), launchBonusDays = 30}\n' % lc)
         put(os.path.join(server, 'config.lua'),
-            'maxPlayers = 400\nclientGuardMode = "enforce"\nclientGuardKey = os.getenv("CHAOS_CLIENT_KEY") or ""\n'
+            'worldType = "pvp"\nmaxPlayers = 400\nclientGuardMode = "enforce"\nclientGuardKey = os.getenv("CHAOS_CLIENT_KEY") or ""\n'
             'clientGuardAllowDevKey = false\n')
         for n in ('2031-03-14.md', '2031-03-14.pt-br.md'):
             put(os.path.join(server, 'data', 'patchnotes', n), 'x\n')
@@ -4692,6 +4693,11 @@ def test_launch_check():
         put(os.path.join(cfg, 'launch_config.lua'), 'return {\n\tlaunch = "2031-03-14 18:00"\n}\n')
 
         # one thing wrong at a time
+        put(os.path.join(cfg, 'pvp_optin_config.lua'), 'return {enabled = false}\n')
+        r = run('launch-check', '--max-players', '400')
+        check(r.returncode == 1 and st(r).get('world_pvp') == 'FAIL' and 'open to everyone' in r.stdout,
+              'launch-check: worldType pvp with the PvP opt-in off is open PvP: FAIL, exit 1: ' + r.stdout)
+        put(os.path.join(cfg, 'pvp_optin_config.lua'), 'return {enabled = true}\n')
         put(os.path.join(cfg, 'beta_config.lua'), 'return {enabled = true}\n')
         r = run('launch-check', '--max-players', '400')
         check(r.returncode == 1 and st(r).get('beta_config') == 'FAIL', 'launch-check: beta_config true: FAIL, exit 1')

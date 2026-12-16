@@ -26,6 +26,9 @@ Checks (name: FAIL / WARN rule), server/README.md "Launch check (O440)":
   dates_creator   creator_codes_config.lua launch bonus window: the same rule as PvP (WARN); open = the bonus is off
   client_guard    config.lua clientGuardMode and the key (CHAOS_CLIENT_KEY of the env file, clientGuardKey, a key file):
                   FAIL without a key, with mode off or a dev key allowed; WARN in log mode
+  world_pvp       config.lua worldType and pvp_optin_config.lua enabled (F4 of docs/BETA_READINESS.md, owner 2026-12-15):
+                  OK for "pvp" with PvP by choice on; WARN for "no-pvp" (the contingency); FAIL for open PvP ("pvp" with
+                  enabled = false, or "pvp-enforced"), another value, or unreadable
   patch_notes     data/patchnotes/LAUNCHDATE.md and .pt-br.md: WARN when missing; OK "not checked" while no launch date is set
   database        counts only: players, accounts, accounts with coins, players_online, chaos_beta_testers: WARN when
                   there are players or coins (expected before the wipe, not after it)
@@ -559,6 +562,33 @@ def check_client_guard(config_text, env_text, key_file_ok, path='config.lua'):
     return ok(name, 'clientGuardMode = "%s", a client key is set.' % mode)
 
 
+def check_world_pvp(config_text, optin_text, path='config.lua', optin_path='pvp_optin_config.lua'):
+    """F4 (docs/BETA_READINESS.md, owner 2026-12-15): the beta opens with worldType "pvp" and PvP by choice
+    (pvp_optin_config.lua enabled = true: a player fights a player only when both turned their PvP on). "no-pvp" is the
+    contingency. Open PvP never. The engine reads worldType in any case."""
+    name = 'world_pvp'
+    if config_text is None:
+        return unreadable(name, path)
+    wt = lua_value(strip_comments(config_text), 'worldType')
+    if not isinstance(wt, str):
+        return unreadable(name, "'worldType' in %s" % path)
+    wt = wt.lower()
+    if wt == 'no-pvp':
+        return warn(name, 'worldType = "no-pvp": the contingency of F4, no PvP but the arena. The plan is "pvp" with PvP by choice.')
+    if wt != 'pvp':
+        return fail(name, 'worldType = "%s": PvP would be open to everyone. Use "pvp" with PvP by choice, or "no-pvp".' % wt)
+    if optin_text is None:
+        return unreadable(name, optin_path)
+    v = lua_value(strip_comments(optin_text), 'enabled')
+    if v is True:
+        return ok(name, 'worldType = "pvp", %s enabled = true: PvP only between players who turned it on. '
+                  'This is the config only: the live rule is F4, with engine patch 0102-pvp-optin.' % optin_path)
+    if v is False:
+        return fail(name, 'worldType = "pvp" with %s enabled = false: PvP is open to everyone. Set enabled = true, '
+                    'or worldType = "no-pvp".' % optin_path)
+    return unreadable(name, "'enabled' in %s" % optin_path)
+
+
 def patch_note_names(launch):
     d = launch.strftime('%Y-%m-%d')
     return ['%s.md' % d, '%s.pt-br.md' % d]
@@ -786,6 +816,7 @@ def run_all(opts, facts, now, zone_info=None, runner=None):
             p = kf if os.path.isabs(kf) else os.path.join(opts.server, kf)
             key_file_ok = os.path.isfile(p) and os.path.getsize(p) > 0
     res.append(check_client_guard(config_text, env_text, key_file_ok))
+    res.append(check_world_pvp(config_text, read_text(os.path.join(cfg, 'pvp_optin_config.lua'))))
     res.append(check_patch_notes(opts.server, launch))
     res.append(check_database(facts['db']))
     res.append(check_house_store(opts.server))
