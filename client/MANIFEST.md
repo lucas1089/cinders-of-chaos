@@ -10139,10 +10139,39 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
      `gen_owner_outfits.py build OUT/Tibia.dat OUT/Tibia.spr OUT2 --src SHEETS_DIR` on its output (this order only: the spellcraft
      build refuses any dat but the pair 121 md5; the outfit build takes any pair with 3,772 outfits and adds outfits only). Both
      `live` lines must pass on the final pair before `PAIR_ASSETS` goes to 122.
+  5. Pair 122 also carries the new idle breath of 52 monster outfits (O1027, "Idle breath of pair 122 (O1027)" below): last, on the
+     output of step 4, `python3 -I client/tools/sprites/fix_idle_breath.py build OUT2/Tibia.dat OUT2/Tibia.spr OUT3` (no md5 rule:
+     every outfit of its rows must be in its pair 121 form, it rewrites them in place and adds no id). Then `fix_idle_breath.py live`,
+     `gen_apex_monsters.py live`, `gen_drive_monsters.py live`, `gen_owner_monsters.py live`, `gen_pixellab_monsters.py live` and
+     `fix_monster_craft.py live` on OUT3.
 - **Server.** The door `data/lib/chaos_spellcraft4_fx.lua` and the new spell fit of `server/tools/map_spellcraft4_fx.py`
   (server/README.md "Spellcraft Vol. 4 effects (O1002)").
 - **Tests**: `gen_spellcraft4_fx_test.py` (synthetic 32 and 64 px set, a cone, a missile and a reject, built into a
   synthetic pair 121 and read back, the refusals; fx venv).
+
+## Idle breath of pair 122 (O1027; prepared 2026-12-16, not built: the owner waits for more changes)
+- **Why.** The script idle of 4 phases (`fun_costume_motion.breath_cycle`, stretch 1.4 rows) gave 0, 1, 1, 1 rows: the standing
+  picture for one 300 ms phase, then one picture a row taller for three (A B B B). In the game it read as a twitch, not a breath.
+- **What.** `breath_cycle(a, 4, rows=BREATH_ROWS)` (2): rest, half, full, half, 0 / 1 / 2 / 1 rows taller (A B C B), three distinct
+  pictures, the loop closes. Nearest rows of the standing picture: the feet row stays on its line (the O585 / O640 point unchanged),
+  no new colour, hard alpha, the O728 lean of the standing pictures unchanged; the head rises 2 px at the full breath. The default
+  stays 1.4, so the class redraws (gen_class_redraw.py) and the costumes keep their bytes.
+- **Rows.** 52 outfits: art_import/apex_monsters 3734-3743, the 26 redraw rows of art_import/drive_redraw (3561-3588 without the wolf
+  3564 and the crab 3571, pack art with their own idle), the Ghoul Shaman 3747 (art_import/owner_monsters; worn by no monster at
+  pair 121, the shaman moved to 3754 at pair 96: fixed only because it was free) and the 15 man-shaped keys of
+  art_import/pixellab_monsters (3531-3533, 3537, 3539-3541, 3544, 3545, 3547, 3549-3552, 3554: one placed sheet a key, its idle rows
+  made again; the nine SHEAR keys hound, wisp, crawler, maw, bloat, bat, ravager, broodsac, broodqueen keep PixelLab's idle). The sets whose idle is
+  PixelLab's own or already of distinct pictures (oblique, relook, banana, realm, campaign) are untouched.
+- **Tool.** `tools/sprites/fix_idle_breath.py` (`check`, `apply`, `tables`, `build`, `live`), test `fix_idle_breath_test.py`. The idle
+  frames were made again from the committed standing pictures (record art_import/idle_breath.csv: folder digest before and after);
+  the four tables and sums measured again (pixellab: src and pixels, then `table --write`); their pair 121 forms kept as
+  art_import/{apex_monsters,drive_monsters,owner_monsters,pixellab_monsters}
+  .pair121.csv / .sums, which the sets' `live` take while `client_pair.PAIR_ASSETS` is under `PAIR_IDLE_BREATH` (122).
+  fix_monster_craft.py takes the new form of its rimehide, gazer and seraph rows as fixed. New imports (oblique_lean.read_drop,
+  gen_owner_monsters.py sheet-import) make the new breath.
+- **Build.** See "Pair 122 (pending)" step 5. A dry build on pair 121 (2026-12-16): 52 outfits rewritten, 863 records appended
+  (1835353 -> 1836216), every other thing byte for byte; `fix_idle_breath.py live` and the apex, drive, owner, PixelLab and craft `live`
+  (as at pair 122) 0 problems; output deleted.
 
 ## Owner outfits for pair 122 (O1026; prepared 2026-12-15, not built: the owner waits for more changes)
 - **What.** Owner 2026-12-15: six outfit sheets, "Importar como está". Outfits 3773-3778 after pair 121's 3,772: Starlance Seer,

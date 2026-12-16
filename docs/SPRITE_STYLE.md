@@ -196,6 +196,9 @@ The layout `import_art_things.py` reads (its docstring is the reference; `compos
   - Our player looks: idle 2 phases (a 1 px breath, 600 ms) and walking 4 (`--layout 2+4`), or the stock 1 + 8.
   - The owner's 2 x 2 monsters: idle 1, walking 8 (golems, brute, dragon, yeti, behemoth) or 3 (drakes), 100 ms a
     phase. The 4 x 4 lions: idle 1, walking 3.
+  - Our 3 x 3 hunt monsters with a script idle (`fun_costume_motion.breath_cycle`, O1027): 4 phases of 300 ms, rest, half,
+    full, half (0, 1, 2, 1 rows taller, `rows=BREATH_ROWS`), three distinct pictures, the feet row kept. Never a rest picture
+    and one taller picture held for three phases (A B B B): at 1x that reads as a twitch, not a breath.
   - Wings: one group, animated always, 9, 8 or 5 phases of 110 to 140 ms.
 - **Layers:** a player look has 2: the art and the colour mask (template). The mask paints the parts the player
   colours in pure `#ffff00` head, `#ff0000` body, `#00ff00` legs, `#0000ff` feet; nothing else (`check_pair.py`
