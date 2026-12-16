@@ -46195,6 +46195,9 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
   - *Sky:* the grounds and borders of the generated id files `chaos_ruined_heaven_ids.lua` (`sky_*`),
     `chaos_library_realms_ids.lua` (`heaven_*`, not `hell_*`) and `chaos_sky_kit_ids.lua` (`kit_*`), read once at the
     first check. Sky when 3 of the 9 tiles round the player have one; it stays while 1 of the 9 has one.
+  - *Hell (O1036):* the same rule for the `hell_*` grounds and borders of `chaos_library_realms_ids.lua`
+    (`soundscape.detect.hell`); it wins over the sky. The kinds `void` and `plains` (client loops of O1036) have no
+    detection: a `soundscape.areas` row names them (none yet: no map place for them is known).
   - *Shore:* a land tile with water within 3 tiles; it stays while water is within 5. Water is the list of client
     `game_visualfx` `L.LIQUID.water` in server ids (stock 4608-4625, pack 36456-36463 and 38101, nature kit
     50090-50091 and 50119-50133) plus the sand beach pieces 36483-36501. Floors 0-7 only, so a cave lake keeps its cave.
