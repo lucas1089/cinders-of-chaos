@@ -8213,7 +8213,11 @@ Owner request 2026-10-16: "Remove the potion flasks and make the first pots infi
     "melhorar" and "melhoria" as the same keyword (a pt-BR player types them). `tests/veyra_upgrade_test.lua`.
   - **Not done:** the card has no window, so no "?" button opens it (Help Search and the toast point to it); the beginner guide has no tip
     for it (its steps are the first steps of a new character). Not run on a live server or in a client.
-- **Tests:** `tests/potions_test.lua` (the rules and the O245 tiers: config, check rules, swap, rollbacks, store service; drinking on a mocked engine: healed, not consumed, no flask, the exhaust;
+- **Drink effect (O1034).** The stock potion sends CONST_ME_MAGIC_BLUE (13) on the drinker; the Everfull drink sent none. It sends it
+  now when config.lua `chaosClientPair` is 122 or more (`potions_config.lua` `drinkFx = {pair, effect}`, read once by
+  `ChaosPotions.drinkEffect`). Pair 121 draws effect 13 pink (the pack 36 import); pair 122 turns it blue (client/MANIFEST.md
+  "Effect and item fixes of pair 122 (O1034)"), so below 122 nothing goes out.
+- **Tests:** `tests/potions_test.lua` (the rules and the O245 tiers: config, check rules, swap, rollbacks, store service; drinking on a mocked engine: healed, not consumed, no flask, the exhaust; the drink effect by pair;
   the kit and login grant; the restore; the stock potions.lua patched by the tool: no flask, a higher tier still
   used up, the exhaust unchanged), `tools/install_potions_test.py` (a synthetic base server: items, NPCs, the old
   entries and hook removed, idempotent).

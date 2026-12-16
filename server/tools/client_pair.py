@@ -282,6 +282,10 @@ PAIR_CHEST_LOOKS = 122   # pair 121 plus two chest looks of our own drawn by cod
                     # 48484 (rune-bound event chest). install_reward_chest.py (step `rewardchest`) gives the reward chest 32311 (the
                     # quest chests) client 48483 and the coffer 32312 and the event reward chest 32313 (rift, Descent) client 48484
                     # only from this pair; below it they keep 38758 / 38657. Not built yet.
+PAIR_FX_FIXES = 122   # the effect, missile and item art defects of the three pair 121 audits fixed by rule in place (O1034;
+                    # client/tools/sprites/fix_fx_p122.py build, last step of pair 122): stock-id effects of the pack 36 import
+                    # (mesh, cut edges, the pink MAGIC_BLUE, ends at full size), vfx soft alpha, frame times, item loops; no new
+                    # id. The other tools' `live` take the fixed forms (fix_fx_p122.fixed_ids). Not built yet.
 PAIR_ASSETS = 121
 PAIR_ASSETS_DAT_MD5 = '4512de8992b36c1d3c9ee2bc656814d6'
 

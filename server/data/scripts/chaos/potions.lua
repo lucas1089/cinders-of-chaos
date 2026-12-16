@@ -100,6 +100,10 @@ function drink.onUse(player, item, fromPosition, target, toPosition, isHotkey)
 		local v = ChaosPotions.amount(player, who, "mana", r.mana, e.level or 0, tier)
 		doTargetCombat(player, who, COMBAT_MANADRAIN, v, v)
 	end
+	local fx = PT.drinkEffect() -- the stock drink effect, from pair 122 (O1034)
+	if fx then
+		who:getPosition():sendMagicEffect(fx)
+	end
 	who:say(PT.cfg().sound, TALKTYPE_MONSTER_SAY)
 	-- the death advice (deathrecap.lua, O371) counts the potions drunk before a death
 	local onPotion = ChaosDeathRecap and ChaosDeathRecap.onPotion

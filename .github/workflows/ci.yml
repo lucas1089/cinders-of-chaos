@@ -252,6 +252,9 @@ jobs:
           # the idle breath of 52 monster outfits made again (O1028, pair 122): rest, half, full, half; the committed frames, record, pair 121 forms; apply, tables, build and live on a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/fix_idle_breath.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/fix_idle_breath_test.py
+          # the effect, missile and item defects of the pair 121 audits fixed by rule (O1034, pair 122): every op, refusals, idempotence, pending forms on a synthetic pair, the committed table and sums
+          /tmp/fxenv/bin/python -I client/tools/sprites/fix_fx_p122.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/fix_fx_p122_test.py
           # the stipple of the pack effects redrawn solid (O769, pair 88): the fill and drop rule, scan, build, check, the fixed forms of fix_pack_fx.py, the committed table
           /tmp/fxenv/bin/python -I client/tools/sprites/fix_stipple_test.py
           # the bolt from the sky, drawn by code (O614, joins pair 73): the script draws the committed table and sums, ids file, tags; the test holds the drawing to its bar (same bytes twice, alpha, palette, the strike reaches the target tile)
@@ -4377,6 +4380,11 @@ jobs:
       - name: Our monster outfits with the new idle breath sit at their ids (fix_idle_breath.py live, pair 122, O1028; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fix_idle_breath.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: The effect, missile and item fixes of the pair 121 audits sit at their ids (fix_fx_p122.py live, pair 122, O1034; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fix_fx_p122.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: The Crimson Lich and the Stormguard sit at their ids (gen_banana_monsters.py live, pair 118, O948; pending before)
