@@ -1,0 +1,37 @@
+look,layers,npcs,reason
+18,1,2,undead race look: no colour mask
+21,1,2,rat race look: no colour mask
+22,1,2,cyclops race look: no colour mask
+25,1,2,minotaur race look: no colour mask
+32,1,2,dog look: no colour mask (the colours in the files draw nothing)
+37,1,3,skeleton race look: no colour mask
+39,1,2,dragon race look: no colour mask
+48,1,6,ghost race look: no colour mask
+51,1,3,green djinn race look: no colour mask
+61,1,3,goblin race look: no colour mask
+63,1,8,elf race look: no colour mask
+64,1,2,elf scout race look: no colour mask
+65,1,3,elf priest race look: no colour mask
+66,1,13,dwarf race look: no colour mask
+69,1,5,dwarf race look: no colour mask
+70,1,13,dwarf guard race look: no colour mask (the colours in two files draw nothing)
+71,1,2,dwarf soldier race look: no colour mask
+78,1,2,banshee race look: no colour mask
+80,1,8,blue djinn race look: no colour mask
+103,1,2,efreet race look: no colour mask
+104,1,3,marid race look: no colour mask
+114,1,3,lizard race look: no colour mask
+115,1,2,lizard noble race look: no colour mask
+117,1,2,ape race look: no colour mask (the colours in the files draw nothing)
+217,1,2,parrot look: no colour mask
+224,1,2,frog look: no colour mask
+231,1,2,undead dragon look: no colour mask
+285,1,2,earth elemental look: no colour mask
+297,1,4,goblin race look: no colour mask
+338,1,3,lizard legionnaire race look: no colour mask
+339,1,3,lizard priest race look: no colour mask
+493,1,2,gnome race look: no colour mask and no idle look of gnome size (O1035)
+540,1,2,race look: no colour mask
+857,1,2,orc race look: no colour mask
+905,1,2,pixie look: no colour mask
+item:14898,0,2,a rock: an item look, not a person

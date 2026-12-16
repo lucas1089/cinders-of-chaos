@@ -136,9 +136,40 @@ NPC_NAMES = {
                  banker='Orsk Goldbrand', travel='Ferryman Kael Ashwake', tproom='Gatekeeper Smolderjaw',
                  guide='Hollis the Scorched', supplier='Brimm Tinderhide'),
 }
-# the look of each role (stock outfits of the 10.98 pair) and the colours of each theme (head, body, legs, feet)
-NPC_LOOKS = {'temple': 130, 'shop': 128, 'banker': 129, 'travel': 134, 'tproom': 131, 'guide': 132, 'supplier': 136}
-NPC_COLOURS = {'earth': (78, 101, 62, 115), 'sky': (0, 79, 86, 115), 'hell': (94, 94, 76, 114)}
+# the looks of each role and the colour sets of each theme (head, body, legs, feet). O1035 (owner 2026-12-16 "Pode trocar os
+# looks dos NPCs", then "Alguns estão repetidos. Se assegure de não fazer 2 iguais"): player outfits that move while they stand
+# (server/data/npc/npc_look_facts.csv), never a monster look, and no two NPCs of one world on one look and colours: npc_look()
+# takes the first look and colour set of the role that no NPC placed before wears
+NPC_LOOK_POOLS = {'temple': (1219, 1218, 1215, 1214), 'shop': (974, 973, 1221, 1220), 'banker': (1221, 1220, 1219, 1218),
+                  'travel': (915, 916), 'tproom': (917, 918, 1213, 1217), 'guide': (973, 974, 1220, 915),
+                  'supplier': (921, 922, 997, 998)}
+NPC_LOOKS = {r: p[0] for r, p in NPC_LOOK_POOLS.items()}
+# the 22 sets are pairwise apart for a player on every look of the pools (install_npc_looks.apart: the mask pixels of the
+# parts whose colour moves; install_npc_looks_test.py holds it), so two NPCs on one look and two sets never look alike;
+# a theme holds the sets of its body hue: green and brown earth, blue and pale sky, red and purple hell
+NPC_COLOURS = {'earth': ((121, 99, 109, 101), (85, 119, 90, 90), (80, 40, 80, 18), (63, 82, 121, 17), (114, 78, 50, 93),
+                         (132, 44, 110, 1)),
+               'sky': ((16, 3, 120, 66), (8, 50, 104, 74), (71, 125, 5, 15), (118, 88, 106, 74), (107, 104, 9, 105),
+                       (83, 122, 108, 24), (78, 47, 59, 29), (129, 85, 14, 50)),
+               'hell': ((60, 33, 94, 121), (66, 111, 77, 107), (75, 109, 106, 30), (76, 96, 26, 6), (37, 131, 80, 59),
+                        (90, 15, 75, 46), (94, 114, 92, 102), (92, 91, 16, 84))}
+
+
+def npc_look(role, theme, taken):
+    """(look, [head, body, legs, feet]) of a new NPC of `role`: the first pair of the role's looks and the theme's colour sets
+    (then the other themes' sets) that is not in `taken` (a set of (look, (head, body, legs, feet)) of the NPCs placed
+    before)"""
+    sets = list(NPC_COLOURS.get(theme, NPC_COLOURS['earth']))
+    sets += [c for t in sorted(NPC_COLOURS) for c in NPC_COLOURS[t] if c not in sets]
+    pool = NPC_LOOK_POOLS[role]
+    for c in sets:
+        for lk in pool:
+            if (lk, c) not in taken:
+                return lk, list(c)
+    raise ValueError('no free NPC look for %s: %d NPCs of the role on %d looks and %d colour sets' % (
+        role, len(taken), len(pool), len(sets)))
+
+
 # the quest of each theme: its name and reward (item names of our tables or the Apothecary's list, never ids)
 QUESTS = {
     'earth': dict(name='The Rootbound Cache', reward=dict(gold=1500, experience=5000, items=[
@@ -1548,8 +1579,9 @@ def place_npcs(spec, conts, areas, tiles, walk, feat, travel, E):
             used.add(at)
             extra = ', '.join('{%s}' % d['name'] for d in dests)
             job, greet, bye = npc_words(role, rec, extra)
+            look, colours = npc_look(role, rec['theme'], {(n['look'], tuple(n['colours'])) for n in out})
             out.append(dict(role=role, name=name_for(base, rec), cont=rec['id'], continent=rec['name'], at=list(at),
-                            look=NPC_LOOKS[role], colours=list(NPC_COLOURS[rec['theme']]), job=job, greet=greet,
+                            look=look, colours=colours, job=job, greet=greet,
                             farewell=bye, **data))
 
         def inside(r):

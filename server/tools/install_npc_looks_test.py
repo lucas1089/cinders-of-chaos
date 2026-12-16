@@ -48,18 +48,22 @@ for r in rows:
     f = facts.get(lk)
     check(f is not None, '%s: look %d has a row of npc_look_facts.csv' % (r['npc'], lk))
     if f:
-        check(f['idle'] == 'yes', '%s: look %d moves while it stands' % (r['npc'], lk))
         check(int(f['layers']) >= 2, '%s: look %d has a colour mask' % (r['npc'], lk))
         check(r['addons'] == 0 or int(f['addon_patterns']) >= 3, '%s: look %d draws its addons' % (r['npc'], lk))
+    if r['group'] == 'u':
+        # a race NPC on a race look with a colour mask: the look stays, only the colours move
+        check(str(lk) == r['old_look'], '%s: group u keeps its race look %s' % (r['npc'], r['old_look']))
+        continue
+    check(f is not None and f['idle'] == 'yes', '%s: look %d moves while it stands' % (r['npc'], lk))
     check(lk in player, '%s: look %d is a player outfit' % (r['npc'], lk))
     check(lk not in monster and lk not in ours_mon, '%s: look %d is no monster look' % (r['npc'], lk))
     check(all(0 <= r[k] <= 132 for k in ('head', 'body', 'legs', 'feet')) and 0 <= r['addons'] <= 3, r['npc'] + ': colours in range')
     check(re.fullmatch(r'\d+|item:\d+', r['old_look']) is not None, r['npc'] + ': old look form')
     check(r['npc'] + '.xml' not in own, r['npc'] + ': a base NPC (ours are set in the repository)')
-    check(r['group'] in ('a', 'b', 'c', 'd', 'f', 'g') and r['reason'], r['npc'] + ': group and reason')
+    check(r['group'] in ('a', 'b', 'c', 'd', 'f', 'g', 'h', 'u') and r['reason'], r['npc'] + ': group and reason')
 full = defaultdict(list)
 for r in rows:
-    full[(r['look'], r['head'], r['body'], r['legs'], r['feet'])].append(r['npc'])
+    full[(r['look'], r['head'], r['body'], r['legs'], r['feet'], r['addons'])].append(r['npc'])
 check(all(len(v) == 1 for v in full.values()), 'no two NPCs of the table in the same look and colours: %s' %
       [v for v in full.values() if len(v) > 1][:3])
 # our own NPC files: every look a player outfit that moves, or no monster look at least
@@ -71,6 +75,79 @@ for f in sorted(own):
     if m:
         lk = int(m.group(1))
         check(lk not in monster and lk not in ours_mon, '%s: look %d is no monster look' % (f, lk))
+
+# ---------------------------------------------------------------- no two NPCs on one full look (owner 2026-12-16: "Alguns estão
+# repetidos. Se assegure de não fazer 2 iguais"): the base NPCs of npc_look_base.csv (hashed names) with the rows applied, our
+# own NPC files and the NPCs the world generator and the campaign place; only the looks of npc_look_same.csv may repeat
+same = N.read_same()
+by_hash = {N.name_hash(r['npc']): r for r in rows}
+entries = []
+for h, lk in N.read_base():
+    r = by_hash.get(h)
+    if r and str(lk[0]) == r['old_look']:
+        lk = (r['look'], r['head'], r['body'], r['legs'], r['feet'], r['addons'], 0)
+    entries.append((h, lk))
+check(len(entries) >= 900, 'npc_look_base.csv holds the base NPCs (%d)' % len(entries))
+hashes = {h for h, _ in entries}
+check(all(N.name_hash(r['npc']) in hashes for r in rows), 'every row names an NPC of the base: %s' %
+      [r['npc'] for r in rows if N.name_hash(r['npc']) not in hashes][:5])
+for f in sorted(own):
+    if f.endswith('.xml') and '/' not in f:
+        t = open(os.path.join(REPO, 'server', 'data', 'npc', f), encoding='utf-8').read()
+        entries.append((N.NAME.search(t).group(1), N.full_look(t)))
+dups = N.duplicates(entries, same)
+check(dups == [], 'no two NPCs on one look and colours: %d groups, %s' % (len(dups), dups[:3]))
+alike = N.clashes(entries, same)
+check(alike == [], 'no two NPCs on one look in colours alike: %d pairs, %s' % (len(alike), alike[:3]))
+# every exception is a look with no colour mask that NPCs really share, with its count
+all_dups = N.duplicates(entries, {})
+shared = defaultdict(int)
+for lk, names in all_dups:
+    shared[str(lk[0])] += len(names)
+for r in csv.DictReader(open(N.SAME, encoding='utf-8')):
+    check(r['layers'] in ('0', '1') and r['reason'], '%s: an exception is a look with no colour mask' % r['look'])
+    check(shared.get(r['look'], 0) == int(r['npcs']), '%s: the exception names %s NPCs, %d share it' % (
+        r['look'], r['npcs'], shared.get(r['look'], 0)))
+    if r['look'] in facts:
+        check(int(facts[r['look']]['layers']) < 2, r['look'] + ': no colour mask')
+# the world generator and the campaign: every role draws a moving outfit, no two NPCs of a world on one look
+import world_gen as WG  # noqa: E402
+for role, pool in WG.NPC_LOOK_POOLS.items():
+    for lk in pool:
+        check(lk in facts and facts[lk]['idle'] == 'yes' and lk not in monster, 'world NPC %s: look %d moves, no monster' % (role, lk))
+sets = [c for t in sorted(WG.NPC_COLOURS) for c in WG.NPC_COLOURS[t]]
+pool_looks = sorted({lk for p in WG.NPC_LOOK_POOLS.values() for lk in p})
+check(all(N.apart((lk,) + a + (0, 0), (lk,) + b + (0, 0)) for lk in pool_looks for i, a in enumerate(sets) for b in sets[i + 1:]),
+      'the colour sets of the world NPCs are pairwise apart on every look of the pools')
+for theme in WG.NPC_COLOURS:
+    taken, world = set(), []
+    for i in range(60):
+        role = sorted(WG.NPC_LOOK_POOLS)[i % len(WG.NPC_LOOK_POOLS)]
+        lk, c = WG.npc_look(role, theme, taken)
+        check((lk, tuple(c)) not in taken and lk in WG.NPC_LOOK_POOLS[role], 'npc_look: a free look of the role')
+        taken.add((lk, tuple(c)))
+        world.append(('w%d' % i, (lk,) + tuple(c) + (0, 0)))
+    check(N.clashes(world, same) == [], '%s: 60 world NPCs, no two alike: %s' % (theme, N.clashes(world, same)[:2]))
+check(N.apart((128, 76, 40, 95, 114, 0, 0), (128, 76, 120, 95, 114, 0, 0)) and
+      not N.apart((128, 76, 40, 95, 114, 0, 0), (128, 76, 41, 95, 114, 0, 0)) and
+      not N.apart((974, 76, 40, 95, 114, 0, 0), (974, 76, 120, 95, 114, 0, 0)) and
+      N.apart((974, 114, 40, 95, 114, 0, 0), (974, 19, 120, 95, 114, 0, 0)) and
+      N.apart((974, 76, 40, 95, 114, 0, 0), (974, 76, 41, 95, 114, 1, 0)) and
+      not N.apart((1064, 76, 40, 95, 114, 2, 0), (1064, 76, 120, 0, 114, 2, 0)) and
+      N.apart((974, 76, 40, 95, 114, 0, 0), (973, 76, 40, 95, 114, 0, 0)) and
+      not N.apart((66, 0, 0, 0, 0, 0, 0), (66, 10, 20, 30, 40, 0, 0), {'66': 'x'}),
+      'apart: a part a step away is alike, a new body on a hooded look is too little, hood and body tell apart, addons and the '
+      'look tell apart, the golden look by its small mask and a no-mask look by colours not')
+# the facts cover every look compared: the table's, ours, the base NPCs', the world pools'
+fact_looks = set(N.fact_looks(rows))
+check(set(pool_looks) <= fact_looks and set(pool_looks) <= set(facts), 'the world pools have their facts')
+check(fact_looks == set(facts), 'npc_look_facts.csv covers the looks it should (--write-facts): %s' %
+      sorted(fact_looks ^ set(facts))[:5])
+check(N.duplicates([('A', (1, 2, 3, 4, 5, 0, 0)), ('a', (1, 2, 3, 4, 5, 0, 0)), ('B', (1, 2, 3, 4, 6, 0, 0)),
+                    ('C', (7, 0, 0, 0, 0, 0, 0)), ('D', (7, 0, 0, 0, 0, 0, 0)), ('E', (8, 0, 0, 0, 0, 0, 0)),
+                    ('F', (8, 0, 0, 0, 0, 0, 0)), ('G', ('item:5',)), ('H', ('item:5',))], {'8': 'x'}) ==
+      [(('item:5',), ['G', 'H']), ((7, 0, 0, 0, 0, 0, 0), ['C', 'D'])],
+      'duplicates: one name twice is one NPC, colours tell looks apart, an exception look is left out')
 
 # ---------------------------------------------------------------- the step on synthetic files
 TABLE_ROWS = [

@@ -3,7 +3,7 @@
      "Factions"). Placed next to a temple at startup; installed by server/tools/install_factions.py. -->
 <npc name="Cantor Velith" script="cantor_velith.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="1219" head="57" body="31" legs="38" feet="95" addons="3" />
+	<look type="1219" head="57" body="131" legs="38" feet="95" addons="3" />
 	<parameters>
 		<parameter key="message_greet" value="Hush, |PLAYERNAME|. Listen: the rifts are singing. The Veiled Choir hears all who come. Ask about {contracts}, the {quartermaster} or the {lore}." />
 		<parameter key="message_farewell" value="The song goes with you, |PLAYERNAME|." />

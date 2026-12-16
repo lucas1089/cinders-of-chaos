@@ -2015,8 +2015,9 @@ def place_city_npcs(spec, conts, by_id, tiles, walk, E):
                     return
                 used.add(at)
                 job, greet, bye = WG.npc_words(role, dict(name=crec['name']), '')
+                look, colours = WG.npc_look(role, rec['theme'], {(n['look'], tuple(n['colours'])) for n in out})
                 out.append(dict(role=role, name=name_for(base, crec['name']), cont=rec['id'], continent=crec['name'],
-                                city=crec['id'], at=list(at), look=WG.NPC_LOOKS[role], colours=list(WG.NPC_COLOURS[rec['theme']]),
+                                city=crec['id'], at=list(at), look=look, colours=colours,
                                 job=job, greet=greet, farewell=bye, **data))
 
             def inside(r):
