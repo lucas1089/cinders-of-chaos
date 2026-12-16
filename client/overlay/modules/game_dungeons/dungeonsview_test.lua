@@ -212,6 +212,16 @@ eq(t2 == 'Master of the Elements' and f2 == V.TITLE_FONTS[2], true, 'a long name
 local t3, f3 = V.fitTitle('Master of the Elements and the Void', 120, wf)
 eq(f3 == V.TITLE_FONTS[#V.TITLE_FONTS] and t3:sub(-2) == '..' and #t3 * 5 <= 120, true, 'too long even so: cut in the smaller font')
 eq(#V.TITLE_FONTS >= 2 and V.TITLE_FONTS[1] == 'verdana-11px-rounded', true, 'the card font first')
+-- two lines when one is too short (UI audit 21)
+local tl = V.titleLines('Rootmaw', 120, wf)
+eq(#tl.lines == 1 and tl.lines[1] == 'Rootmaw' and tl.font == V.TITLE_FONTS[1], true, 'a short name: one line')
+tl = V.titleLines('Master of the Elements', 80, wf)
+eq(#tl.lines, 2, 'a long name: two lines'); eq(tl.font, V.TITLE_FONTS[2], 'in the caption font')
+eq(tl.lines[1], 'Master of the', 'the first line takes whole words'); eq(tl.lines[2], 'Elements', 'the rest below')
+tl = V.titleLines('Master of the Elements and the Void of All Things', 80, wf)
+eq(#tl.lines == 2 and tl.lines[2]:sub(-2) == '..' and #tl.lines[2] * 5 <= 80, true, 'a very long rest is cut')
+tl = V.titleLines('Supercalifragilisticexpialidocious', 80, wf)
+eq(#tl.lines, 1, 'one long word: one cut line')
 
 -- the difficulty tile: the engine moves only the top-left corner of the text by text-offset, so a centred text with
 -- offset -56 moved 28 px and sat on the icon (seen in a client 2026-11-25); the name is drawn from the top

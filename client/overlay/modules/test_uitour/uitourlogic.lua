@@ -168,6 +168,7 @@ L.SKIP = {
   ['Town Portal'] = 'casts the portal spell',
   ['New Window Look'] = 'switches every window to the other look',
   ['Admin Panel'] = 'staff only',
+  ['DAT Offset Studio'] = 'staff only',
 }
 
 -- entries outside the hub tabs that still open a window

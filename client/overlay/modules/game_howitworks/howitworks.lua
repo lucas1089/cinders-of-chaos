@@ -139,9 +139,17 @@ local function ownWindow(target, parent)
   return target
 end
 
+-- a narrow card: the full title when it fits, else "How it works" alone (audit 25: the card's own title alone, "Chaos
+-- Pact", read as a second copy of the window it explains)
 local function setTitle(narrow)
   if not cardTitle then return end
-  window:setText(narrow and cardTitle or (tr('How it works') .. ': ' .. cardTitle))
+  local full = tr('How it works') .. ': ' .. cardTitle
+  window:setText(full)
+  if narrow then
+    local ok, size = pcall(function() return window:getTextSize() end)
+    local room = window:getWidth() - 72 -- the title bar's ornament, the help and close buttons
+    if not ok or type(size) ~= 'table' or (size.width or 0) > room then window:setText(tr('How it works')) end
+  end
 end
 
 local function setBox(on)

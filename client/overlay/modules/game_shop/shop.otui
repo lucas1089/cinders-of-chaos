@@ -288,6 +288,8 @@ ShopSection < ChaosKitPanel
 StoreTab < ChaosKitTab
   width: 140
   margin-right: 4
+  // 6 px each side: the pt-BR names fit (UI audit 23)
+  padding: 0 6 0 6
   $mobile:
     width: 168
 
@@ -792,7 +794,8 @@ ChaosKitMainWindow
           margin-top: 8
           width: 140
           height: 24
-          !text: tr('Amount to gift: ')
+          // the short label: the pt-BR "Quantidade para presentear: " did not fit 140 px (UI audit 23)
+          !text: tr('Amount:')
           $mobile:
             height: 32
 

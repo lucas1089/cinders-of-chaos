@@ -76,7 +76,7 @@ function V.bracketCard(view, tiers, placementTotal)
     c.tier = tr('Placement %d/%d', total - left, total)
     c.color = '#9b8c77'
     c.image = V.tierImage('ashen')
-    c.rating = '?'
+    c.rating = tr('Not rated') -- audit 25: a bare "?" read as a placeholder
     c.unplaced = true
   end
   if view.decayIn and num(view.decayIn) > 0 then

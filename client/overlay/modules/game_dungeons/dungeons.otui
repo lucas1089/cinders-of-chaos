@@ -10,7 +10,7 @@
 // ---------------------------------------------------------------- the filter chips over the rail
 // a chip: the skin button cell (rest, hover, pressed = chosen); dungeons.lua sets the text and the width
 DungeonFilterChip < UIButton
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #9b8c77
   height: 22
   width: 80
@@ -141,7 +141,7 @@ DungeonCardTitle < UILabel
   phantom: true
 
 DungeonCardLine < UILabel
-  font: Verdana-9px-antialiased
+  font: verdana-9px-rounded
   color: #9b8c77
   height: 12
   anchors.top: prev.bottom
@@ -182,6 +182,19 @@ DungeonCardLock < UIWidget
     margin-top: 6
     text-align: center
     phantom: true
+
+// a difficulty the character has not unlocked: a small padlock badge in the tile's corner over its dimmed text (UI
+// audit 21: the big chain picture hid the numbers)
+ChaosDifficultyLock < UIWidget
+  id: lockImg
+  size: 10 12
+  anchors.top: parent.top
+  anchors.right: parent.right
+  margin-top: 4
+  margin-right: 4
+  image-source: /images/game/depot/lock
+  phantom: true
+  visible: false
 
 // one dungeon: 156 x 168 (phone 128 x 112): the picture with the group tag, the best difficulty and the boss; under it the
 // name, the level and the queue. The frame is the card art (rest, hover, chosen = checked)
@@ -249,7 +262,7 @@ DungeonSectionHeading < UILabel
   phantom: true
 
 DungeonChip < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   height: 20
   margin-right: 6
@@ -307,7 +320,7 @@ DifficultyIcon < Panel
 
 DifficultyInfo < Label
   id: info
-  font: Verdana-9px-antialiased
+  font: verdana-9px-rounded
   anchors.top: prev.bottom
   anchors.left: parent.left
   anchors.right: parent.right
@@ -332,7 +345,7 @@ PlayersTableColumn < TableColumn
   text-align: center
 
 PlayersTableHeaderColumn < UIWidget
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #5e5348
   focusable: true
   text-offset: 0 0
@@ -612,11 +625,7 @@ ChaosKitMainWindow
             margin-top: 1
             visible: false
 
-          Panel
-            id: lockImg
-            anchors.centerIn: parent
-            image-source: /images/dungeons/difficulty_lock
-            visible: false
+          ChaosDifficultyLock
 
         DifficultyButton
           !text: tr('Expert')
@@ -635,11 +644,7 @@ ChaosKitMainWindow
             margin-top: 1
             visible: false
 
-          Panel
-            id: lockImg
-            anchors.centerIn: parent
-            image-source: /images/dungeons/difficulty_lock
-            visible: false
+          ChaosDifficultyLock
 
         DifficultyButton
           !text: tr('Master')
@@ -658,11 +663,7 @@ ChaosKitMainWindow
             margin-top: 1
             visible: false
 
-          Panel
-            id: lockImg
-            anchors.centerIn: parent
-            image-source: /images/dungeons/difficulty_lock
-            visible: false
+          ChaosDifficultyLock
 
         DifficultyButton
           !text: tr('Torment')
@@ -681,11 +682,7 @@ ChaosKitMainWindow
             margin-top: 1
             visible: false
 
-          Panel
-            id: lockImg
-            anchors.centerIn: parent
-            image-source: /images/dungeons/difficulty_lock
-            visible: false
+          ChaosDifficultyLock
 
         DifficultyButton
           !text: tr('Hell')
@@ -704,11 +701,7 @@ ChaosKitMainWindow
             margin-top: 1
             visible: false
 
-          Panel
-            id: lockImg
-            anchors.centerIn: parent
-            image-source: /images/dungeons/difficulty_lock
-            visible: false
+          ChaosDifficultyLock
 
       // requirements: the chips that apply (dungeons.lua hides the rest), then the quests and the items
       UIWidget
@@ -756,7 +749,7 @@ ChaosKitMainWindow
           UILabel
             id: quests
             width: 480
-            font: Verdana-9px-antialiased
+            font: verdana-9px-rounded
             color: #b5a68e
             text-wrap: true
             text-align: topLeft
@@ -1052,7 +1045,7 @@ ChaosKitMainWindow
 
     UILabel
       id: statusCaption
-      font: Verdana-9px-antialiased
+      font: verdana-9px-rounded
       color: #9b8c77
       anchors.top: parent.top
       anchors.left: parent.left
@@ -1075,7 +1068,7 @@ ChaosKitMainWindow
 
     UILabel
       id: timeCaption
-      font: Verdana-9px-antialiased
+      font: verdana-9px-rounded
       color: #9b8c77
       anchors.top: parent.top
       anchors.left: parent.left
@@ -1098,7 +1091,7 @@ ChaosKitMainWindow
 
     UILabel
       id: waitCaption
-      font: Verdana-9px-antialiased
+      font: verdana-9px-rounded
       color: #9b8c77
       anchors.top: parent.top
       anchors.left: parent.left
@@ -1121,7 +1114,7 @@ ChaosKitMainWindow
 
     UILabel
       id: dungeonCaption
-      font: Verdana-9px-antialiased
+      font: verdana-9px-rounded
       color: #9b8c77
       anchors.top: parent.top
       anchors.left: parent.left

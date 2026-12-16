@@ -43,7 +43,7 @@ PatchWeekEntry < UIWidget
     anchors.right: parent.right
     margin-top: 2
     height: 28
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     text-align: topleft
     text-wrap: true
@@ -58,7 +58,7 @@ PatchTitle < UILabel
   phantom: true
 
 PatchDate < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #9b8c77
   text-auto-resize: true
   text-align: left
@@ -66,7 +66,7 @@ PatchDate < UILabel
   phantom: true
 
 PatchIntro < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-wrap: true
   text-auto-resize: true
@@ -94,7 +94,7 @@ PatchSection < UILabel
     phantom: true
 
 PatchParagraph < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-wrap: true
   text-auto-resize: true
@@ -124,7 +124,7 @@ PatchBullet < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     margin-left: 16
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     text-wrap: true
     text-auto-resize: true

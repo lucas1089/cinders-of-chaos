@@ -174,6 +174,16 @@ eq(V.infoText('2026-10-21', nil), 'Server updated: 21 October 2026     Client: v
 eq(V.tagLabel('nope'), 'All', 'unknown tag label')
 eq(V.matches({ tags = { 'server' } }, nil), true, 'no filter')
 
+-- UI audit 15: a menu entry the player just opened counts as a window on screen
+eq(V.recentOpen(100, 101), true, 'opened 1 s ago: wait')
+eq(V.recentOpen(100, 100 + V.QUIET), false, 'QUIET seconds later: free')
+eq(V.recentOpen(nil, 101), false, 'nothing opened')
+eq(V.recentOpen(200, 101), false, 'a clock that went back: no wait')
+local stOpen = { since = 0 }
+eq(V.autoStep(stOpen, false, 1, V.recentOpen(0.5, 1)), 'wait', 'a card just opened: the notes wait')
+eq(V.autoStep(stOpen, false, 2, false), 'wait', 'then a quiet pause')
+eq(V.autoStep(stOpen, false, 2 + V.QUIET, false), 'show', 'and only then they show')
+
 if fails > 0 then
   print(fails .. ' failure(s)')
   os.exit(1)

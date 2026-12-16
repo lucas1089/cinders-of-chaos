@@ -3,7 +3,7 @@
 // tooltip; every other text wraps. Nothing is cut at a widget edge.
 
 MarketText < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-align: left
   phantom: true
@@ -142,7 +142,7 @@ MarketNumber < ChaosKitTextEdit
 // "<style>PopupScrollMenu" and "<style>PopupScrollMenuButton")
 MarketModComboPopupScrollMenuButton < ComboBoxPopupScrollMenuButton
   height: 18
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-offset: 6 1
 

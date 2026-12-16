@@ -11726,3 +11726,23 @@ The UI audit of 2026-12-16 read the tour stills at 1280x720 and 960x540. Overlay
 
 Not done: the mobile Party List in its side panel is a base window. The dock does not lift windows on a phone.
 
+## UI audit fixes, windows (O1042)
+
+UI audit of 2026-12-16 (tour stills, items 13-25). Client overlay only, no base patch.
+
+- **Kit fonts.** The `.otui` files use the kit font set of docs/UI_DESIGN_SYSTEM.md section 4. The antialiased verdana
+  sheets are gone from the overlay windows (they lack the pt-BR letters). Map marker names over the game use
+  `chaos-outline-11px`.
+- **Empty states.** `client_chaos_theme/emptystate.lua` (global `ChaosEmptyState`, test `emptystate_test.lua`):
+  `show(host, {title, hint, action, onAction, over, width})` puts the kit glyph, one line, one hint and at most one
+  button centred over a list; `hide(host)`. Used by the Supply Stash, Market, Item Finder, Guild, Death Recap, Nemesis
+  and Transmog. Not yet: Descent, the Quest Tracker dock and the Loot Splitter (a base window).
+- **Hub.** `ChaosTopBar.run` skips the admin hub for a player (the DAT Offset Studio stays staff only). A window the hub
+  opens sets `ChaosTopBar.lastOpenAt`; Patch Notes do not show by themselves within `PatchNotesView.QUIET` of it.
+- **Passive tree.** The header takes two lines in the small font when one does not fit, with a tooltip when cut; the
+  info headings are kit separators and headings; a "Drawing the tree..." line covers the first build.
+- **Kit.** The slider track ring is `border.strong` (the track was not seen on a card); the knob keeps its ends when the
+  scroll bar stretches it (image-border 3).
+- **Data.** Services: the class list starts with "Pick a class". Infinity Tower: Leave Tower only inside a run. Season
+  Pass and Journey: reward glyphs from the hub menu's bar atlas (`PassView.glyphImage`), not letters. PvP: "Not rated"
+  during placement. How it works: the title keeps "How it works" when the card is narrow.

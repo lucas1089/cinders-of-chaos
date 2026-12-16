@@ -51,7 +51,7 @@ ProfessionRow < ChaosKitCard
     anchors.right: parent.right
     margin-top: 2
     margin-right: 8
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     text-align: left
     phantom: true
 
@@ -90,7 +90,7 @@ AreaRow < ChaosKitRow
     anchors.left: parent.left
     anchors.right: parent.right
     margin: 2 8 0 8
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     text-align: left
     text-wrap: true
@@ -133,7 +133,7 @@ MaterialRow < ChaosKitRow
     anchors.right: sold.left
     margin-top: 3
     margin-right: 6
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     text-align: left
     phantom: true
@@ -156,7 +156,7 @@ MaterialRow < ChaosKitRow
     margin-top: 5
     margin-right: 4
     width: 84
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #e3c04f
     text-align: right
     phantom: true
@@ -168,7 +168,7 @@ MaterialRow < ChaosKitRow
     margin-top: 3
     margin-right: 8
     width: 106
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     text-align: right
     phantom: true

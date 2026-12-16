@@ -337,15 +337,25 @@ local function fillCard(card, entry, groupKey)
   -- width first, so the name is fitted to the card it is drawn on
   local title = card:getChildById('title')
   local full = entry.title or ''
-  local text, font = DungeonsView.fitTitle(full, card:getWidth() - 14, function(t, f)
+  -- a name too long for one line takes two lines of the caption font; the level then moves into the group chip and its
+  -- line folds away, so the card keeps its height (UI audit 21)
+  local fit = DungeonsView.titleLines(full, card:getWidth() - 14, function(t, f)
     title:setFont(f)
     title:setText(t)
     return title:getTextSize().width
   end)
-  title:setFont(font)
-  title:setText(text)
+  local two = #fit.lines > 1
+  title:setFont(fit.font)
+  title:setText(table.concat(fit.lines, '\n'))
+  title:setHeight(two and 26 or 14)
   title:setTooltip(full)
-  card:getChildById('level'):setText(DungeonsView.levelText(entry.level))
+  local level = card:getChildById('level')
+  level:setText(two and '' or DungeonsView.levelText(entry.level))
+  level:setHeight(two and 0 or 12)
+  level:setMarginTop(two and 0 or 2)
+  if two then
+    card:getChildById('group'):setText(chipText(DungeonsView.groupTag(groupKey) .. ' ' .. DungeonsView.levelText(entry.level)))
+  end
   card.dungeonId = entry.id
 end
 
