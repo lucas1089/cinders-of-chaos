@@ -5673,6 +5673,24 @@ the Unity client (invariant culture, English form everywhere).
 Coverage: 3,327 literal keys in 4,115 `tr()` calls, all translated; 152
 `tr()` with a run-time key. Not run in a client yet (no client build or server in the session).
 
+## Boss names in pt-BR (O1045; `client_chaos_locale`, base patch 0258)
+
+Owner 2026-12-16 "Pode criar pra todos os bosses": every boss of ours has a pt-BR name. The source is
+`server/data/monster/boss_names_pt.csv` (name, pt, why); `server/tools/gen_boss_names.py --write` writes
+`client_chaos_locale/boss_names_data.lua` (`ChaosBossNames`, lower-case English name -> pt-BR UTF-8) beside the server's
+table. `locale_core.lua` `L.prepareBossNames` makes it cp1252, `L.bossName(names, name, lang)` gives the pt-BR name for
+pt-BR (any case, with or without a leading article, the level suffix "[15]" kept), else the name as it came.
+`ChaosLocale.bossName(name)` is the call the windows use: `game_bestiary` (list row, tooltip, detail), `game_monsterbar`
+(the bar's name), `game_bossspawns` (the row's name) and `game_deathrecap` (`L.displayName`: the killer and the damage
+rows). Each reads it with `rawget(_G, 'ChaosLocale')`, so their unit tests run without it. The name over the head: base
+patch 0258 (`g_client.setCreatureDisplayName`); `ChaosLocale.set` fills the engine table for pt-BR and clears it for
+English. `creature:getName()` stays the English name every module and the server key by. Proper names stay ("Grael",
+"Talath"), epithets are translated ("Malgrath, a Coroa Afogada"), "Ascended", "Omen", "Rift" and "Cinderheart" stay the
+game terms. Not covered: the Codex and wiki texts (generated from server tables, they name bosses in English), the
+boss names inside server texts built by concatenation, and the stock base bosses under their own names. Checked:
+`locale_core_test.lua` (the table, cp1252, no two bosses alike, the lookup), `deathrecaplogic_test.lua`; not run in a
+client.
+
 ## Monster voices in pt-BR (ROADMAP 147; new module `game_monstervoices`)
 The engine says a monster's voice line in English to everyone near it (a line per listener would need an engine patch).
 The client shows monster speech in Lua: the base `game_console` class method `Chat.onTalk` writes the chat line and puts

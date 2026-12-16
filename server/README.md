@@ -36140,6 +36140,37 @@ test. The `translate` and `Chaos.tx` units (template match, short keys, no entry
   voice in a Chaos monster file needs its row. The stock monsters of the base server are not in the repository: their
   voices stay English.
 
+## Boss names in pt-BR (O1045)
+
+Owner 2026-12-16 "Pode criar pra todos os bosses": every boss of ours has a pt-BR display name. The monster keeps its English
+name for every key (bestiary kills, boss points, loot tables, trophies, the engine, the client modules); only what a pt-BR
+player reads changes.
+
+* **The table:** `data/monster/boss_names_pt.csv` (name, pt, why), by hand. Proper names stay ("Grael", "Talath", "Vael
+  Ashmourn"), epithets and titles are translated ("Malgrath, the Drowned Crown" -> "Malgrath, a Coroa Afogada", "Gravewarden
+  Ulthar" -> "Ulthar, Guardião das Tumbas"), descriptive names too ("The Well Ghoul" -> "O Carniçal do Poço", "Fallen Seraph"
+  -> "Serafim Caído"); "Ascended", "Omen", "Rift" and "Cinderheart" stay the game terms ("Ascended Vhoss" -> "Vhoss
+  Ascended"). 118 bosses.
+* **Which bosses:** `tools/gen_boss_names.py` collects them: every monster file with `<flag isboss="1"/>` and the boss lists of
+  the configs (Boss Spawns tracker, boss points, invasion bosses and their titles, Infinity Tower bosses, world event bosses,
+  dungeon bosses, the bounty pool's boss list, the Trial guardians, Vael Ashmourn, the rift guardians' theme names, the Harvest
+  boss, the campaign act bosses). A config name counts only when it is ours: a monster file of ours, a base monster we renamed
+  (`data/monster/base_monster_names.csv`) or a display name a config gives. Stock base bosses under their own names are left
+  alone; `NOT_BOSSES` names a list entry that is no boss (the Treasure Goblin). `--check` (CI) fails on a boss without a row, a
+  row that names no boss, two bosses with one pt-BR name, a dash or quote in a name, unsorted rows or a stale Lua table;
+  `--missing` lists the bosses without a row; `--write` writes both tables.
+* **Server:** `data/lib/chaos_boss_names.lua` (generated). `ChaosI18n.bossName(lang, name)`; `ChaosI18n.text` (so `Chaos.t`,
+  `ChaosI18n.npcText`, `Chaos.broadcast`, `Chaos.yell` and the deferred texts) swaps every string argument that is a boss name
+  for a pt-BR text, and `ChaosI18n.translate` the captures of a formatted text. A key names a boss through `%s`; never write
+  a boss name into a key. The look text: `look_i18n_core.lua` `K.bossName` turns "You see The Well Ghoul." into "Você vê O
+  Carniçal do Poço." (the name or the file's nameDescription, with or without the article).
+* **Client:** `client_chaos_locale/boss_names_data.lua` (generated), `ChaosLocale.bossName` in the bestiary, the monster bar,
+  the Boss Spawns window and the Death Recap, and the name over the head by base patch 0258 (client/MANIFEST.md "Boss names in
+  pt-BR (O1045)", client/BASE.md "0258").
+* **Not covered:** texts that join a boss name by concatenation instead of `%s`, boss names written inside a pt-BR key, the
+  Codex and wiki texts generated from server tables, chat lines a boss says through `<voice>` (they say no name), stock base
+  bosses. Tests: `tools/gen_boss_names_test.py`, `tests/i18n_test.lua` and `tests/look_i18n_test.lua` (server loop).
+
 ## Smart loot (`smartloot.lua`, `smartloot_core.lua`, `smartloot_config.lua`)
 
 Owner goal (2026-10-15): drops should feel relevant. A gear drop that nobody near the corpse can wear (a wand in a Warrior
@@ -45020,7 +45051,8 @@ New map phase 1 part D. The seven zone bosses of the campaign world (`tools/area
 files. The names are the campaign data's, so `world_campaign.py` spawns each in its zone's boss room and the gates key on them.
 
 **The Well Ghoul (O1044, owner 2026-12-16).** The prologue boss was "O Carniçal do Poço" and is "The Well Ghoul" now (file
-`the_well_ghoul.xml`), the same name in both languages like every boss (i18n_strings.lua: proper names of bosses stay in English).
+`the_well_ghoul.xml`). Since O1045 a pt-BR player reads "O Carniçal do Poço" again, as its display name (section "Boss names in
+pt-BR (O1045)"); the monster's name stays "The Well Ghoul".
 The zone keeps its name. Campaign progress is storage bits, so nothing of it moves; the Bestiary kills of the old name move at
 startup (Bestiary section, "Renamed monsters"). A server that installed the campaign world before must install it again
 (`tools/install_world.py`): its spawn file and `data/lib/chaos_campaign.lua` still name the old boss, which no monster file has now.

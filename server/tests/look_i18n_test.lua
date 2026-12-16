@@ -16,6 +16,13 @@ dofile("data/scripts/chaos/look_i18n_core.lua")
 local K = ChaosLookI18n
 local T = K.translate
 
+-- boss names of ours (O1045): the name, the file's nameDescription, the article; other monsters keep theirs
+eq(T("You see The Well Ghoul."), "Você vê O Carniçal do Poço.", "boss name in pt-BR")
+eq(T("You see the Well Ghoul."), "Você vê O Carniçal do Poço.", "nameDescription with its article")
+eq(T("You see Malgrath, the Drowned Crown."), "Você vê Malgrath, a Coroa Afogada.", "epithet translated")
+eq(T("You see the Ashen Count.\nHe looks hungry."), "Você vê o Conde das Cinzas.\nHe looks hungry.", "the rest kept")
+eq(T("You see a rat."), "Você vê a rat.", "not a boss: kept")
+
 -- items
 eq(T("You see a sword (Atk:20, Def:12).\nIt weighs 35.00 oz."),
 	"Você vê a sword (Atk:20, Def:12).\nPesa 35,00 oz.", "weapon and weight")
