@@ -2,19 +2,23 @@
 """Guard for client base patch 0257: a logout saves the side panel layout even when a window's title buttons are not
 reachable (client/BASE.md "0257"; seen 2026-12-15 in a clean copy of the beta package: a logout about a second after the
 login stopped at bestiary_tracker.lua:389, "attempt to index field 'minimizeButton' (a nil value)", and sidebars.json was
-never written).
+never written; and once in six logouts, boss_tracker.lua:49 in BossTracker.resetWindow, "attempt to index field
+'contentsPanel' (a nil value)", from game_trackers' offline at the end of the game).
 
 Checks on the patch text:
-  * it is the only patch numbered 0257 and touches exactly the five files below, one hunk each, with line counts that
-    match the hunk headers,
-  * no new line of the patch reads a minimizeButton shortcut, and the old lines of each hunk did,
-then rebuilds the old and the new BestiaryTracker.onLogout, BossTracker.onLogout and saveConfigJson from the hunks and
-runs them in LuaJIT and Lua 5.3 on a fake engine:
+  * it is the only patch numbered 0257 and touches exactly the five files below, with line counts that match the hunk
+    headers,
+  * no new line of the patch reads a minimizeButton shortcut, and the old lines of each tracker did,
+  * the new lines of both trackers' showTrackerData skip a destroyed window,
+then rebuilds the old and the new BestiaryTracker.onLogout, BossTracker.onLogout, BossTracker.resetWindow and
+saveConfigJson from the hunks and runs them in LuaJIT and Lua 5.3 on a fake engine:
   * a logout right after the login (the window is there, its minimizeButton shortcut is not): the old functions stop
     with the error of the log and write nothing; the new ones write sidebars.json with the tracker options,
   * two logouts in a row: two writes, the same options both times,
   * a destroyed window gives the defaults, a minimized one is saved minimized with its height,
-  * a module whose onPlayerUnload fails is logged and the others still run and the file is still written.
+  * a module whose onPlayerUnload fails is logged and the others still run and the file is still written,
+  * the end of the game with a destroyed boss window (no child shortcuts): the old resetWindow stops with the error of
+    the log, the new one returns; a live window has its list emptied, with or without the shortcut.
 Run: python3 -I client/tools/logout_window_state_patch_test.py (standard library; skips the Lua part when no Lua is
 found)."""
 import os
@@ -58,19 +62,21 @@ for name in FILES:
     heads = re.findall(r'^@@ -(\d+),(\d+) \+(\d+),(\d+) @@', part, re.M)
     body = re.split(r'^@@ .*@@.*$', part, flags=re.M)[1:]
     hunks = [[l for l in h.split('\n') if l[:1] in (' ', '+', '-') and not l.startswith(('---', '+++'))] for h in body]
-    check(len(hunks) == 1, 'one hunk in %s' % name)
+    check(len(hunks) >= 1, 'a hunk in %s' % name)
     for head, lines in zip(heads, hunks):
         old = sum(1 for l in lines if l[:1] in (' ', '-'))
         new = sum(1 for l in lines if l[:1] in (' ', '+'))
         check((old, new) == (int(head[1]), int(head[3])), 'hunk line counts of %s: %r against %r' % (name, (old, new), head))
-    lines = hunks[0] if hunks else []
+    lines = [l for h in hunks for l in h + [' ']]
     old_text[name] = '\n'.join(l[1:] for l in lines if l[:1] in (' ', '-')) + '\n'
     new_text[name] = '\n'.join(l[1:] for l in lines if l[:1] in (' ', '+')) + '\n'
     added = [l[1:] for l in lines if l.startswith('+')]
     removed = [l[1:] for l in lines if l.startswith('-')]
     check(not any('.minimizeButton' in l for l in added), '%s: no new line reads the minimizeButton shortcut' % name)
-    if name != SIDEBARS:
+    if name in (BESTIARY, BOSS):
         check(any('.minimizeButton:isOn()' in l for l in removed), '%s: the old lines read the shortcut' % name)
+        check(any('TrackerWindow:isDestroyed() or not' in l and 'isVisible()' in l for l in added),
+              '%s: showTrackerData skips a destroyed window' % name)
 
 
 def function(src, head):
@@ -88,6 +94,7 @@ SRC = {}
 for side, texts in (('old', old_text), ('new', new_text)):
     for key, name, head in (('bestiary', BESTIARY, 'function BestiaryTracker.onLogout()'),
                             ('boss', BOSS, 'function BossTracker.onLogout()'),
+                            ('reset', BOSS, 'function BossTracker.resetWindow()'),
                             ('save', SIDEBARS, 'function saveConfigJson(callUnload)')):
         fn = function(texts.get(name, ''), head)
         check(fn is not None, '%s %s holds the whole function %s' % (side, name, head))
@@ -101,12 +108,17 @@ local fails = 0
 local function eq(a, b, what) if a ~= b then fails = fails + 1; print('FAIL ' .. SIDE .. ' ' .. what .. ': ' .. tostring(a) .. ' ~= ' .. tostring(b)) end end
 local function read(name) local f = assert(io.open(DIR .. '/' .. SIDE .. '_' .. name .. '.lua', 'r')); local s = f:read('*a'); f:close(); return s end
 local loadFn = loadstring or load
-local SRC = { bestiary = read('bestiary'), boss = read('boss'), save = read('save') }
+local SRC = { bestiary = read('bestiary'), boss = read('boss'), reset = read('reset'), save = read('save') }
 
 -- a mini window of the engine: the methods work on a destroyed one, its Lua fields (the child shortcuts) do not
 local function miniWindow(o)
-  local w = { height = o.height or 150, on = o.on or false, destroyed = o.destroyed or false }
-  if o.shortcut then w.minimizeButton = { isOn = function() return w.on end } end
+  local w = { height = o.height or 150, on = o.on or false, destroyed = o.destroyed or false, cleared = 0 }
+  local panel = { destroyChildren = function() w.cleared = w.cleared + 1 end }
+  if o.shortcut then
+    w.minimizeButton = { isOn = function() return w.on end }
+    w.contentsPanel = panel
+  end
+  function w:getChildById(id) if id == 'contentsPanel' and not self.destroyed then return panel end end
   function w:getHeight() return self.height end
   function w:isOn() return self.on end
   function w:isDestroyed() return self.destroyed end
@@ -145,8 +157,10 @@ local function engine(o)
       setBosstiaryTrackerOptions = function(opt) SideBars.bossTrackerWidgetOptions = opt end,
     },
   }
-  for _, k in ipairs({ 'bestiary', 'boss', 'save' }) do assert(loadFn(SRC[k]))() end
+  for _, k in ipairs({ 'bestiary', 'boss', 'reset', 'save' }) do assert(loadFn(SRC[k]))() end
   E.logout = function() return pcall(saveConfigJson) end
+  -- game_trackers.lua offline() at the end of the game: cancelRender, the imbuement tracker, then BossTracker.resetWindow
+  E.offline = function() return pcall(BossTracker.resetWindow) end
   return E
 end
 
@@ -166,6 +180,24 @@ else
   eq(tostring(err):find("minimizeButton", 1, true) ~= nil, true, 'old: the error of the log (' .. tostring(err) .. ')')
   eq(#E.writes, 0, 'old: sidebars.json not written')
   eq(E.unloaded[#E.unloaded], 'game_trackers', 'old: the unloads after the trackers did not run')
+end
+
+-- the end of the game with the boss window destroyed: a destroyed widget has no child shortcuts (the log of 2026-12-15)
+E = engine({ bestiary = miniWindow({}), boss = miniWindow({ destroyed = true }) })
+ok, err = E.offline()
+if SIDE == 'new' then
+  eq(ok, true, 'offline, destroyed window: no error (' .. tostring(err) .. ')')
+  E = engine({ boss = miniWindow({}) })
+  eq(select(1, E.offline()), true, 'offline, no shortcut')
+  eq(bossTrackerWindow.cleared, 1, 'offline, no shortcut: the list emptied')
+  E = engine({ boss = miniWindow({ shortcut = true }) })
+  E.offline()
+  eq(bossTrackerWindow.cleared, 1, 'offline, the base case: the list emptied')
+  E = engine({ boss = nil })
+  eq(select(1, E.offline()), true, 'offline, no window')
+else
+  eq(ok, false, 'old: offline with a destroyed window stops with an error')
+  eq(tostring(err):find("contentsPanel", 1, true) ~= nil, true, 'old: the error of the log (' .. tostring(err) .. ')')
 end
 
 if SIDE == 'new' then

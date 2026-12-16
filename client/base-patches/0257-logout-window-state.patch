@@ -11,11 +11,68 @@
 #    now read the window's on state too.
 #  * saveConfigJson runs each module's onPlayerUnload in its own pcall and logs a failure, so one module's error no
 #    longer loses the layout of the others.
+#  * BossTracker.resetWindow (game_trackers offline, the end of the game) stopped once in six logouts at
+#    boss_tracker.lua:49, "attempt to index field 'contentsPanel' (a nil value)": a destroyed widget has no child
+#    shortcuts. It returns for a destroyed window and finds the panel by id. Both trackers' showTrackerData skip a
+#    destroyed window.
 # client/tools/logout_window_state_patch_test.py rebuilds the old and the new functions from these hunks and runs them
-# on a fake engine in LuaJIT and Lua 5.3: a logout right after the login (window there, shortcut not) and two logouts in
-# a row.
+# on a fake engine in LuaJIT and Lua 5.3: a logout right after the login (window there, shortcut not), two logouts in
+# a row and the end of the game with a destroyed boss window.
 --- a/mods/game_trackers/classes/bestiary_tracker.lua
 +++ b/mods/game_trackers/classes/bestiary_tracker.lua
+@@ -198,51 +198,51 @@
+ 			else
+ 				return completionA > completionB
+ 			end
+ 		end
+ 	end)
+ 
+ 	for newIndex, data in ipairs(BestiaryTrackerList) do
+ 		local widget = bestiaryTrackerWindow.contentsPanel:getChildById(data[1])
+ 		if widget then
+ 			bestiaryTrackerWindow.contentsPanel:moveChildToIndex(widget, newIndex)
+ 		end
+ 	end
+ 
+ 	for _, data in pairs(BestiaryTrackerList) do
+ 		local widget = bestiaryTrackerWindow.contentsPanel:getChildById(data[1])
+ 		BestiaryTracker.updateWidgetTracker(data, widget)
+ 	end
+ end
+ 
+ function BestiaryTracker.showTrackerData(update)
+ 	BestiaryTracker.cancelRender()
+ 
+ 	-- The server resends the whole tracker list every time a tracked creature is killed, so
+ 	-- this runs per kill. Everything below only produces widgets, so with the window closed it
+ 	-- is pure waste; toggleBestiaryTracker() re-renders from BestiaryTrackerList on open.
+-	if not bestiaryTrackerWindow or not bestiaryTrackerWindow:isVisible() then
++	if not bestiaryTrackerWindow or bestiaryTrackerWindow:isDestroyed() or not bestiaryTrackerWindow:isVisible() then
+ 		return
+ 	end
+ 
+ 	if not BestiaryTrackerList or #BestiaryTrackerList == 0 then
+ 		bestiaryTrackerWindow.contentsPanel:destroyChildren()
+ 		return
+ 	end
+ 
+ 	local monsterList = getMonsterList()
+ 	table.sort(BestiaryTrackerList, function(a, b)
+ 		local creatureA = getMonster(a, monsterList)
+ 		local creatureB = getMonster(b, monsterList)
+ 		local nameA = creatureA and creatureA[1] or tostring(a[1])
+ 		local nameB = creatureB and creatureB[1] or tostring(b[1])
+ 		local completionA = (a[5] - a[2])
+ 		local completionB = (b[5] - b[2])
+     	local percentA = (a[2] / a[5]) * 100
+     	local percentB = (b[2] / b[5]) * 100
+ 
+ 		if sortOptions[sortTypes.NAME] then
+ 			if sortOptions[sortTypes.ASCENDING] then
+ 				return nameA < nameB
+ 			else
+ 				return nameA > nameB
+ 			end
 @@ -360,55 +360,60 @@
  		if data.type == type then
  			sortOptions[data.type] = true
@@ -81,7 +138,79 @@
  	if not bestiaryTrackerWidgetOptions.sortOrder then
 --- a/mods/game_trackers/classes/boss_tracker.lua
 +++ b/mods/game_trackers/classes/boss_tracker.lua
-@@ -214,54 +214,57 @@
+@@ -19,62 +19,68 @@
+ 	NAME = 1,
+ 	COMPLETATION = 2,
+ 	REMAINING_KILLS = 3,
+ 	ASCENDING = 4,
+ 	DESCENDING = 5
+ }
+ 
+ local function getMonsterList()
+ 	if modules.game_cyclopedia and modules.game_cyclopedia.getCyclopediaMonsterList then
+ 		return modules.game_cyclopedia.getCyclopediaMonsterList()
+ 	end
+ 	return g_things.getMonsterList()
+ end
+ 
+ function BossTracker.initSortFields()
+ 	sortOptions[sortTypes.NAME] = true
+ 	sortOptions[sortTypes.COMPLETATION] = false
+ 	sortOptions[sortTypes.REMAINING_KILLS] = false
+ 	sortOptions[sortTypes.ASCENDING] = true
+ 	sortOptions[sortTypes.DESCENDING] = false
+ 
+ 	sortFirst = sortTypes.NAME
+ 	sortSecond = sortTypes.ASCENDING
+ end
+ 
++-- Chaos (base patch 0257): the logout (game_trackers offline) can find the window destroyed, and a destroyed widget has
++-- no child shortcuts ("attempt to index field 'contentsPanel' (a nil value)"); the panel is looked up by id instead.
+ function BossTracker.resetWindow()
+-	if not bossTrackerWindow then
++	local window = bossTrackerWindow
++	if not window or window:isDestroyed() then
+ 		return
+ 	end
+ 
+-	bossTrackerWindow.contentsPanel:destroyChildren()
++	local panel = window:getChildById('contentsPanel')
++	if panel then
++		panel:destroyChildren()
++	end
+ end
+ 
+ function BossTracker.showTrackerData()
+ 	-- Same as the bestiary tracker: this is driven by a server push and only builds widgets,
+ 	-- so skip it entirely while the window is closed. toggleBossTracker() re-renders on open.
+-	if not bossTrackerWindow or not bossTrackerWindow:isVisible() then
++	if not bossTrackerWindow or bossTrackerWindow:isDestroyed() or not bossTrackerWindow:isVisible() then
+ 		return
+ 	end
+ 
+ 	bossTrackerWindow.contentsPanel:destroyChildren()
+ 
+ 	if not BossTrackerList or #BossTrackerList == 0 then
+ 		return
+ 	end
+ 
+ 	local monsterList = getMonsterList()
+ 	table.sort(BossTrackerList, function(a, b)
+ 		local nameA = monsterList[a[1]] and monsterList[a[1]][1] or tostring(a[1])
+ 		local nameB = monsterList[b[1]] and monsterList[b[1]][1] or tostring(b[1])
+ 		local completionA = (a[5] - a[2])
+ 		local completionB = (b[5] - b[2])
+         local percentA = (a[2] / a[5]) * 100
+         local percentB = (b[2] / b[5]) * 100
+ 
+ 		if sortFirst == sortTypes.NAME then
+ 			if sortSecond == sortTypes.ASCENDING then
+ 				return nameA < nameB
+ 			else
+ 				return nameA > nameB
+ 			end
+ 		end
+@@ -214,54 +220,57 @@
  			sortFirst = type
  		else
  			sortOptions[data.type] = false
