@@ -10144,9 +10144,10 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
      `live` lines must pass on the final pair before `PAIR_ASSETS` goes to 122.
   5. Pair 122 also carries the new idle breath of 52 monster outfits (O1028, "Idle breath of pair 122 (O1028)" below): last, on the
      output of step 4, `python3 -I client/tools/sprites/fix_idle_breath.py build OUT2/Tibia.dat OUT2/Tibia.spr OUT3` (no md5 rule:
-     every outfit of its rows must be in its pair 121 form, it rewrites them in place and adds no id). Then `fix_idle_breath.py live`,
-     `gen_apex_monsters.py live`, `gen_drive_monsters.py live`, `gen_owner_monsters.py live`, `gen_pixellab_monsters.py live` and
-     `fix_monster_craft.py live` on OUT3.
+     every outfit of its rows must be in its pair 121 form, it rewrites them in place and adds no id; also the 18 player looks:
+     class redraws 2060-2063, 2067, 2068 and fun costumes 3511-3522). Then `fix_idle_breath.py live`,
+     `gen_apex_monsters.py live`, `gen_drive_monsters.py live`, `gen_owner_monsters.py live`, `gen_pixellab_monsters.py live`,
+     `fix_monster_craft.py live`, `gen_class_redraw.py live` and `gen_fun_costumes.py live` on OUT3.
 - **Server.** The door `data/lib/chaos_spellcraft4_fx.lua` and the new spell fit of `server/tools/map_spellcraft4_fx.py`
   (server/README.md "Spellcraft Vol. 4 effects (O1002)").
 - **Tests**: `gen_spellcraft4_fx_test.py` (synthetic 32 and 64 px set, a cone, a missile and a reject, built into a
@@ -10157,14 +10158,24 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   picture for one 300 ms phase, then one picture a row taller for three (A B B B). In the game it read as a twitch, not a breath.
 - **What.** `breath_cycle(a, 4, rows=BREATH_ROWS)` (2): rest, half, full, half, 0 / 1 / 2 / 1 rows taller (A B C B), three distinct
   pictures, the loop closes. Nearest rows of the standing picture: the feet row stays on its line (the O585 / O640 point unchanged),
-  no new colour, hard alpha, the O728 lean of the standing pictures unchanged; the head rises 2 px at the full breath. The default
-  stays 1.4, so the class redraws (gen_class_redraw.py) and the costumes keep their bytes.
+  no new colour, hard alpha, the O728 lean of the standing pictures unchanged; the head rises 2 px at the full breath. Every
+  caller now passes BREATH_ROWS (prepare, gen_class_redraw.make_sheet, the monster imports); the default 1.4 stays for the tests.
 - **Rows.** 52 outfits: art_import/apex_monsters 3734-3743, the 26 redraw rows of art_import/drive_redraw (3561-3588 without the wolf
   3564 and the crab 3571, pack art with their own idle), the Ghoul Shaman 3747 (art_import/owner_monsters; worn by no monster at
   pair 121, the shaman moved to 3754 at pair 96: fixed only because it was free) and the 15 man-shaped keys of
   art_import/pixellab_monsters (3531-3533, 3537, 3539-3541, 3544, 3545, 3547, 3549-3552, 3554: one placed sheet a key, its idle rows
   made again; the nine SHEAR keys hound, wisp, crawler, maw, bloat, bat, ravager, broodsac, broodqueen keep PixelLab's idle). The sets whose idle is
   PixelLab's own or already of distinct pictures (oblique, relook, banana, realm, campaign) are untouched.
+- **Player looks** (owner 2026-12-16: the same twitch, fixed too; 18 rows after the monsters in the record). The class redraws of 4
+  idle phases, 600 ms a phase (art_import/class_redraw: Mystic 2060 / 2061, Elementalist 2062 / 2063, Templar 2067 / 2068; the
+  other class redraws have 1 idle phase and stay): idle phases 1-3 made again from phase 0. The art is the breath (phases 1 and 3 come
+  out byte for byte as they were, only phase 2 changes), the colour template follows the same nearest rows with the zones of
+  gen_class_redraw.template laid again, the Templar halo and shards drawn again by its own painters on the new art, so every layer
+  lines up with the body; one mount pattern, no mounted rows. The 12 fun costumes 3511-3522, 500 ms a phase
+  (art_import/fun_costumes): the idle made again from the standing cell (phases 1 and 3 also move by 1-4 pixels in ten directions,
+  where the old breath had the outline pass after it). Sums class_redraw.sums and fun_costumes.sums written again. Pair 121 forms:
+  `gen_class_redraw.pair121_sheet` (idle phase 2 the picture of phase 1, the old A B B B in every layer) and
+  art_import/fun_costumes.pair121.sums; `gen_class_redraw.py live` and `gen_fun_costumes.py live` take them while PAIR_ASSETS < 122.
 - **Tool.** `tools/sprites/fix_idle_breath.py` (`check`, `apply`, `tables`, `build`, `live`), test `fix_idle_breath_test.py`. The idle
   frames were made again from the committed standing pictures (record art_import/idle_breath.csv: folder digest before and after);
   the four tables and sums measured again (pixellab: src and pixels, then `table --write`); their pair 121 forms kept as
@@ -10174,7 +10185,9 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   gen_owner_monsters.py sheet-import) make the new breath.
 - **Build.** See "Pair 122 (pending)" step 5. A dry build on pair 121 (2026-12-16): 52 outfits rewritten, 863 records appended
   (1835353 -> 1836216), every other thing byte for byte; `fix_idle_breath.py live` and the apex, drive, owner, PixelLab and craft `live`
-  (as at pair 122) 0 problems; output deleted.
+  (as at pair 122) 0 problems; output deleted. With the player looks (2026-12-16): 70 outfits rewritten, 1173 records appended
+  (1835353 -> 1836526); `fix_idle_breath.py live`, `gen_class_redraw.py live` and `gen_fun_costumes.py live` 0 problems as at
+  pair 121 and 122; on the real pair 121 the 70 pending below 122 and problems from 122; output deleted.
 
 ## Owner outfits for pair 122 (O1026; prepared 2026-12-15, not built: the owner waits for more changes)
 - **What.** Owner 2026-12-15: six outfit sheets, "Importar como está". Outfits 3773-3778 after pair 121's 3,772: Starlance Seer,

@@ -78,8 +78,9 @@ BREATH_ROWS = 2     # O1028: the stretch of a full breath in rows; 4 phases give
 def breath_cycle(a, n=4, rows=1.4):
     """n phases of a breath: the picture up to `rows` rows taller at the middle phase, the bottom row (the feet) kept. The default 1.4
     is the old breath (4 phases: 0, 1, 1, 1 rows, a rest picture then one taller picture held: a twitch, not a breath); the sets of
-    pair 81 / 84 / 94 that had it take rows=BREATH_ROWS from pair 122 (fix_idle_breath.py, O1028). Other callers keep 1.4, so their
-    committed frames stay byte for byte."""
+    pair 81 / 84 / 94, the class redraws of 4 idle phases and the 12 fun costumes that had it take rows=BREATH_ROWS from pair 122
+    (fix_idle_breath.py, O1028); every caller in the repository passes BREATH_ROWS now (prepare, gen_class_redraw.make_sheet, the
+    monster imports). The default is kept for the tests that hold the old form."""
     h = bbox(a)[3] - bbox(a)[1] + 1
     out = []
     for i in range(n):
@@ -151,7 +152,7 @@ def fit_height(a, h):
 def prepare(dl, out, mode, anim=None, phases=12, scale=1.0, idle_phases=4, match=0):
     """DL (an unzipped PixelLab download) -> OUT/rot/DIR.png, OUT/idle/DIR/frame_NNN.png, OUT/walk/DIR/frame_NNN.png.
     mode 'hop': the walk is hop_cycle of the standing picture; mode 'walk': the walk is PixelLab's animation `anim`, its colours pulled
-    back to the standing pictures. The idle is breath_cycle of the standing picture in both."""
+    back to the standing pictures. The idle is breath_cycle of the standing picture in both (rows BREATH_ROWS, O1028)."""
     import os
     st = find_state(dl)
     refs = {d: _load(os.path.join(st, 'rotations', d + '.png')) for d in DIRS}
@@ -163,7 +164,7 @@ def prepare(dl, out, mode, anim=None, phases=12, scale=1.0, idle_phases=4, match
     allrefs = list(refs.values())
     for d in DIRS:
         _save(lock_palette([refs[d]], allrefs, 1)[0], os.path.join(out, 'rot', d + '.png'))
-        idle = lock_palette(breath_cycle(refs[d], idle_phases), allrefs, 1)
+        idle = lock_palette(breath_cycle(refs[d], idle_phases, BREATH_ROWS), allrefs, 1)
         for i, f in enumerate(idle):
             _save(f, os.path.join(out, 'idle', d, 'frame_%03d.png' % i))
         if mode == 'hop':
