@@ -33,7 +33,8 @@
 # What it does (update): refuses a checkout with uncommitted or untracked files; records the deployed commit; fetches
 # the tag; lists what kind of update it is; server/tools/backup.sh first (stops if it fails); checks out the tag; shows
 # install_all.py --dry-run; asks; waits for the stop (--at-save) or stops (--now); a database dump of the stopped server;
-# the new engine when given; install_all.py; chown to the unit's user; start; then the checks of docs/LAUNCH.md section 9:
+# the new engine when given; install_all.py; CHAOS_MC_SALT in --env when it has none (made once, never replaced);
+# chown to the unit's user; start; then the checks of docs/LAUNCH.md section 9:
 # the status protocol answers, no new "Lua Script Error" lines, chaos_health.py --dry-run. Until the install starts, a
 # failure puts the checkout back and starts nothing new. Exit status: 0 done, 1 failed, 2 installed and started but a
 # check after the start failed (read the log; --rollback if it comes from the update).
@@ -223,6 +224,32 @@ run_backup() {
 }
 # shellcheck disable=SC2086,SC2012 # $1 is a glob on purpose; the backup names are plain
 newest() { ls -1t $1 2>/dev/null | head -n 1 || true; }
+
+# the salt of the /ipallow hashes (server/README.md "Multi-client"): made once in the env file, which the unit reads at the
+# start. A value already there is never replaced (a new one ends every allowance); the value is never printed.
+ensure_mc_salt() {
+	local salt tmp
+	if [ ! -f "$ENV_FILE" ]; then
+		log "note: no $ENV_FILE: CHAOS_MC_SALT not made, /ipallow allowances end at each restart (docs/LAUNCH.md section 3)"
+		return 0
+	fi
+	grep -q '^CHAOS_MC_SALT=.' "$ENV_FILE" && return 0
+	salt=$(openssl rand -hex 32 2>/dev/null || head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
+	if ! printf '%s' "$salt" | grep -q '^[0-9a-f]\{64\}$'; then
+		log "WARN: could not make CHAOS_MC_SALT (openssl, /dev/urandom); /ipallow allowances end at each restart"
+		return 0
+	fi
+	tmp=$(umask 077 && mktemp "$ENV_FILE.salt.XXXXXX") || { log "WARN: could not write $ENV_FILE: no CHAOS_MC_SALT"; return 0; }
+	{ grep -v '^CHAOS_MC_SALT=' "$ENV_FILE" || true; printf 'CHAOS_MC_SALT=%s\n' "$salt"; } > "$tmp"
+	unset salt
+	# the file keeps its inode, owner and group; only the mode is set
+	if cat "$tmp" > "$ENV_FILE" && chmod 600 "$ENV_FILE"; then
+		log "CHAOS_MC_SALT made once at random in $ENV_FILE (mode 600; keep it: a new one ends every /ipallow)"
+	else
+		log "WARN: could not write $ENV_FILE: no CHAOS_MC_SALT, /ipallow allowances end at each restart"
+	fi
+	rm -f "$tmp"
+}
 
 stop_timers() {
 	local t
@@ -515,6 +542,7 @@ log "install_all.py:"
 if ! python3 -I "$REPO/server/tools/install_all.py" "$SERVER"; then
 	die "install_all.py failed: $SERVICE stays down. Either fix and run install_all.py again, or go back: $SELF --rollback --now"
 fi
+ensure_mc_salt
 own_server
 FROM=$(log_size)
 systemctl start "$SERVICE"

@@ -34,6 +34,9 @@ Checks (name: FAIL / WARN rule), server/README.md "Launch check (O440)":
                   longer has; FAIL when the file does not read
   backup          newest file of the backup folder: FAIL when none, WARN when 24 hours old or more
   checkout        git checkout the server was installed from: WARN when dirty or not on main
+  mc_salt         CHAOS_MC_SALT of the env file, the salt of the /ipallow hashes (server/README.md "Multi-client"): FAIL
+                  when missing, empty or below 32 characters (every allowance would end at the next restart); only its
+                  length is read, the value is never printed
 
 The shell tool feeds the facts it can only get as root, on stdin, tab separated: `db NAME COUNT|ERR:reason` (one query
 per count) and `pay NAME VALUE` (the pay-status lines). Nothing here runs SQL or reads the payment env itself.
@@ -63,6 +66,7 @@ SEASON1_DAYS = 91   # season_config.lua lengthDays (Season 1 ends that many days
 LAUNCH_FILE = 'launch_config.lua'
 BACKUP_MAX_HOURS = 24
 LIST_MAX = 5
+MC_SALT_MIN = 32   # multiclient.lua SALT_MIN: a shorter CHAOS_MC_SALT is ignored by the server
 CRON_FILE = '/etc/cron.d/chaos-beta-coins'
 DB_COUNTS = ('players', 'accounts', 'accounts_with_coins', 'players_online', 'beta_testers')
 
@@ -708,6 +712,23 @@ def check_checkout(facts, repo=''):
 
 
 # ------------------------------------------------------------------ the whole run
+def check_mc_salt(env_text, path='the env file'):
+    """/ipallow keeps salted hashes of the addresses (server/README.md "Multi-client"). The salt is CHAOS_MC_SALT of the env
+    file only; without it the server makes one per run and every allowance ends at the next restart (the daily save).
+    Only the length is read: the value is never returned or printed."""
+    name = 'mc_salt'
+    if env_text is None:
+        return unreadable(name, path)
+    n = len(chaos_timezone.env_file_value(env_text, 'CHAOS_MC_SALT').strip())
+    fix = 'chaos_update.sh makes it once at the next update, or docs/LAUNCH.md section 3'
+    if n == 0:
+        return fail(name, 'no CHAOS_MC_SALT in %s: every /ipallow ends at the next restart (%s).' % (path, fix))
+    if n < MC_SALT_MIN:
+        return fail(name, 'CHAOS_MC_SALT in %s is shorter than %d characters: the server ignores it and every /ipallow ends at '
+                    'the next restart (%s).' % (path, MC_SALT_MIN, fix))
+    return ok(name, 'CHAOS_MC_SALT is set: /ipallow allowances outlive a restart.')
+
+
 def read_text(path):
     try:
         with open(path, encoding='utf-8', errors='replace') as f:
@@ -762,6 +783,7 @@ def run_all(opts, facts, now, zone_info=None, runner=None):
     res.append(check_house_store(opts.server))
     res.append(check_backup(opts.backup_dir, now))
     res.append(check_checkout(git_facts(opts.repo, runner or git_runner) if opts.repo else None, opts.repo))
+    res.append(check_mc_salt(env_text, opts.env_file or 'the env file (--env-file)'))
     return res
 
 

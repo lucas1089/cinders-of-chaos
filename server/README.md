@@ -9136,11 +9136,17 @@ staff see the pattern (one person steering a party of its own) without stopping 
 **What is kept, and for how long.** `chaos_ip_allow` (`sql/chaos_ip_allow.sql`, also made at startup) keeps no address:
 the key is `ip_hash`, the SHA-1 of `CHAOS_MC_SALT .. "|" .. a.b.c.d` (`K.ipKey`; a SHA-1 of our own in
 `multiclient_core.lua`, the engine has none for Lua), with the end, the staff member who gave it (`by_name`), the reason
-and when. The address itself is only in the memory of the running server, while a character of it is online.
+and when. The address itself is only in the memory of the running server, while a character of it is online (the last
+logout drops it, a refused login with nobody of it online too, and a sweep every minute catches a logout the engine
+did not report).
 This is pseudonymisation, not anonymisation: whoever has the salt can hash the 2^32 addresses again in minutes and
 find the one behind a key. So the salt is never in the database or its backups: it is `CHAOS_MC_SALT` in the server's
-environment (`/etc/chaos/chaos.env`, mode 600; `server/deploy/chaos.env.example`, docs/LAUNCH.md section 3; the
-Linux package's `start-server.sh` makes it once). Without it (or shorter than 32 characters) the server makes a random
+environment (`/etc/chaos/chaos.env`, mode 600; `server/deploy/chaos.env.example`, docs/LAUNCH.md section 3). It is made
+once and never replaced by `chaos_update.sh` (every update of the repository layout, also from the admin app: Comandos >
+Ações rápidas > versão por tag; its log says "CHAOS_MC_SALT made once") and by the Linux package's `start-server.sh` at
+each start (an update of the kit, Aplicar e reiniciar, installs it and starts it);
+`launch_check.py` line `mc_salt` fails while it is missing or short (it reads only the length). Without it (or shorter
+than 32 characters) the server makes a random
 salt for the run and says so once in the console: the allowances work, and end at the next restart. A new salt ends every
 allowance. A row lives until its end (30 days at most): it is deleted at startup, at the next login of the connection
 and by `/ipallow list`, and stays in the backups for as long as they are kept (`CHAOS_BACKUP_KEEP_DAYS`). The same holds
@@ -39583,6 +39589,7 @@ never a guess.
 | `database` | counts only: players, accounts, accounts with coins, `players_online`, `chaos_beta_testers` | a count cannot be read | players or coins above 0 (expected before the wipe, not after it) |
 | `backup` | the newest file of the backup folder (`CHAOS_BACKUP_DIR`, `backup.sh`) | none | 24 hours old or more |
 | `checkout` | the checkout of `CHAOS_REPO`: branch, short commit, clean or dirty | not a checkout | dirty, or not on `main` (a detached head at the commit `main` points to counts as main) |
+| `mc_salt` | the length of `CHAOS_MC_SALT` in the env file (the /ipallow salt, "Multi-client"; the value is never read out) | missing, empty or below 32 characters (every allowance would end at the next restart), or no env file | |
 
 The launch is the one value of `launch_config.lua` of the server folder (`launch = "open"` or a date, server local time); `--launch` overrides it. The
 dates are printed as the configs say them, in server local time, so a wrong machine zone is the `timezone` line's job. The client

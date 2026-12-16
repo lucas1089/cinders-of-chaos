@@ -11,6 +11,7 @@ check and the rollback (checkout, data archive with the map and logs carried ove
 usage: python3 -I server/deploy/chaos_update_test.py
 """
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -280,6 +281,51 @@ def test_refusals():
         w.close()
 
 
+def salt_lines(w):
+    return [l for l in read(w.envfile).splitlines() if l.startswith('CHAOS_MC_SALT=')]
+
+
+def test_mc_salt():
+    """CHAOS_MC_SALT (/ipallow, server/README.md "Multi-client"): made once in --env by an update, never replaced, never printed"""
+    w = World()
+    try:
+        before = read(w.envfile)
+        os.chmod(w.envfile, 0o644)
+        w.release('v2', {'server/data/scripts/chaos/a.lua': '-- v2\n'})
+        rc = w.update('--ref', 'v2', '--check-only')
+        check(rc == 0 and read(w.envfile) == before, 'check only: the env file is left alone', w)
+        rc = w.update('--ref', 'v2', '--now', '--yes')
+        lines = salt_lines(w)
+        check(rc == 0 and len(lines) == 1 and re.fullmatch(r'CHAOS_MC_SALT=[0-9a-f]{64}', lines[0]) is not None,
+              'an env file of an old example gets one CHAOS_MC_SALT of 64 hex digits: %r' % lines, w)
+        salt = lines[0].split('=', 1)[1] if lines else 'none'
+        check(read(w.envfile).startswith(before), 'the other lines are kept as they were', w)
+        check(stat.S_IMODE(os.stat(w.envfile).st_mode) == 0o600, 'the env file is mode 600', w)
+        check(salt not in w.out and 'CHAOS_MC_SALT made once' in w.out, 'the update says so, without the value', w)
+        check(w.index('install real') < w.index('systemctl start chaos-server'), 'made before the start that reads it', w)
+        w.release('v3', {'server/data/scripts/chaos/a.lua': '-- v3\n'})
+        rc = w.update('--ref', 'v3', '--now', '--yes')
+        check(rc == 0 and salt_lines(w) == lines and 'CHAOS_MC_SALT made once' not in w.out, 'the next update keeps it', w)
+        write(w.envfile, before + 'CHAOS_MC_SALT=\n')
+        w.release('v4', {'server/data/scripts/chaos/a.lua': '-- v4\n'})
+        rc = w.update('--ref', 'v4', '--now', '--yes')
+        lines = salt_lines(w)
+        check(rc == 0 and len(lines) == 1 and re.fullmatch(r'CHAOS_MC_SALT=[0-9a-f]{64}', lines[0]) is not None,
+              'the empty line of the new example is filled, one line: %r' % lines, w)
+        own = 'CHAOS_MC_SALT=the-owners-own-value-of-forty-characters\n'
+        write(w.envfile, before + own)
+        w.release('v5', {'server/data/scripts/chaos/a.lua': '-- v5\n'})
+        rc = w.update('--ref', 'v5', '--now', '--yes')
+        check(rc == 0 and read(w.envfile) == before + own, 'a value already there is never replaced', w)
+        os.remove(w.envfile)
+        w.release('v6', {'server/data/scripts/chaos/a.lua': '-- v6\n'})
+        rc = w.update('--ref', 'v6', '--now', '--yes', extra_env={'CHAOS_BACKUP_DIR': os.path.join(w.root, 'backups')})
+        check(rc == 0 and not os.path.exists(w.envfile) and 'CHAOS_MC_SALT not made' in w.out,
+              'no env file: a note, no file made, the update goes on', w)
+    finally:
+        w.close()
+
+
 def test_engine_and_at_save():
     w = World()
     try:
@@ -312,7 +358,7 @@ def test_engine_and_at_save():
 
 
 def main():
-    for t in (test_update_and_rollback, test_refusals, test_engine_and_at_save):
+    for t in (test_update_and_rollback, test_refusals, test_mc_salt, test_engine_and_at_save):
         t()
     if FAILS:
         print('%d check(s) failed' % len(FAILS))

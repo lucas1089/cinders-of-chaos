@@ -46,7 +46,8 @@ if not Chaos.mcSalt then
 	end
 end
 
--- ip -> key, in this process only, while a character of the connection is online (the logout below drops it)
+-- ip -> key, in this process only, while a character of the connection is online: the last logout drops it, a refused
+-- login that leaves nobody of it online too, and a sweep every minute any address the engine's logout did not report
 local keys, keyCount = {}, 0
 function Chaos.mcIpKey(ip)
 	local key = keys[ip]
@@ -64,6 +65,34 @@ function Chaos.mcForgetIp(ip)
 	if keys[ip] ~= nil then
 		keys[ip], keyCount = nil, keyCount - 1
 	end
+end
+
+-- true while the address is in the cache (tests/multiclient_test.lua)
+function Chaos.mcIpCached(ip)
+	return keys[ip] ~= nil
+end
+
+-- forgets the addresses with nobody online
+local function sweepKeys()
+	local live = {}
+	for _, p in ipairs(Game.getPlayers()) do
+		live[p:getIp()] = true
+	end
+	for ip in pairs(keys) do
+		if not live[ip] then
+			Chaos.mcForgetIp(ip)
+		end
+	end
+end
+
+local function forgetIfAlone(player)
+	local ip = player:getIp()
+	for _, other in ipairs(Game.getPlayers()) do
+		if other ~= player and other:getIp() == ip then
+			return
+		end
+	end
+	Chaos.mcForgetIp(ip)
 end
 
 local function mask(ip)
@@ -214,6 +243,7 @@ function login.onLogin(player)
 	if online + 1 > limit then
 		report(player, "limit", "login_refused", online)
 		player:popupFYI(Chaos.t(player, "Only %d characters from the same connection can be online at once.", limit))
+		forgetIfAlone(player)
 		return false
 	end
 	player:setStorageValue(mc.allowStorage, untilTime)
@@ -222,6 +252,7 @@ function login.onLogin(player)
 		if insideInstance(other) then
 			report(player, "instance", "login_refused", online)
 			player:popupFYI(Chaos.t(player, "%s (same connection) is in a dungeon or the Infinity Tower. Log in again when they are out.", other:getName()))
+			forgetIfAlone(player)
 			return false
 		end
 	end
@@ -238,16 +269,18 @@ login:register()
 -- the last character of a connection out: its address leaves the key cache
 local logout = CreatureEvent("ChaosMultiClientLogout")
 function logout.onLogout(player)
-	local ip = player:getIp()
-	for _, other in ipairs(Game.getPlayers()) do
-		if other ~= player and other:getIp() == ip then
-			return true
-		end
-	end
-	Chaos.mcForgetIp(ip)
+	forgetIfAlone(player)
 	return true
 end
 logout:register()
+
+local sweep = GlobalEvent("ChaosMultiClientSweep")
+function sweep.onThink()
+	sweepKeys()
+	return true
+end
+sweep:interval(60000)
+sweep:register()
 
 local startup = GlobalEvent("ChaosMultiClientStartup")
 function startup.onStartup()

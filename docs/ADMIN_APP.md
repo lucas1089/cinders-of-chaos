@@ -382,7 +382,9 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   definida"), datas da Season 1, da temporada PvP, do Founder Pack e do bônus dos criadores contra ela, chave e modo do guarda do client (só presença: a chave nunca aparece), patch notes do lançamento,
   contagens do banco (sem nomes), backup de menos de 24 horas e a versão instalada. Copiar leva o resultado para o
   clipboard. O app precisa ser recompilado para ter o cartão. No desktop: VPS e manutenção > Conferir lançamento > Conferir
-  (as linhas do próprio comando). Detalhes das regras: server/README.md "Launch check (O440)".
+  (as linhas do próprio comando). Detalhes das regras: server/README.md "Launch check (O440)". A linha `mc_salt` falha
+  sem `CHAOS_MC_SALT` em `/etc/chaos/chaos.env`, o sal do `/ipallow` (só o tamanho é lido). A próxima atualização por tag
+  cria o sal uma vez, e o log da atualização mostra "CHAOS_MC_SALT made once". Sem botão novo.
 - **Servidor como usuário chaos** (`server-user status | fix [--restart 300] | rollback | log`; Comandos > Ações rápidas > cartão
   Servidor como usuário chaos > Ver / Corrigir / Corrigir e reiniciar (5 min) / Log do reinício): o motor avisa "executed
   as root user" quando a unidade do systemd roda o jogo como root. **Ver** mostra com que usuário o motor roda, o `User=` da

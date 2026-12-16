@@ -247,6 +247,8 @@ eq(#refused, 1, "one line per refused login")
 eq(refused[1], "[ChaosMC] login_refused reason=limit ip=" .. M .. " account=503 online=2 allowed=0 dropped=0", "masked refusal")
 eq(refused[1]:find("Kin", 1, true), nil, "no character name")
 eq(family[3].popups[1], "Only 2 characters from the same connection can be online at once.", "popup")
+eq(Chaos.mcIpCached(IP), true, "a refused login with the others of its address online keeps the key cached")
+
 -- the same IP hammering the login: one line a minute, then the count
 for _ = 1, 5 do login(family[3]) end
 eq(#linesWith("login_refused"), 1, "the repeats inside the minute are dropped")
@@ -387,7 +389,9 @@ eq(say(gm, "revoke Kin1"), false, "revoke twice")
 eq(gm.msgs[#gm.msgs], ID .. " had no allowance.", "nothing to revoke")
 eq(say(gm, "Kin1, 2, again"), false, "grant a third time")
 logout(family[1]); logout(family[2])
+eq(Chaos.mcIpCached(IP), false, "the last logout of the address takes it out of the cache")
 eq(say(gm, "revoke " .. ID), false, "revoke by the id when nobody of the IP is online")
+eq(Chaos.mcIpCached(IP), false, "a revoke by the id needs no address")
 eq(gm.msgs[#gm.msgs], ID .. " is back to 2 characters.", "revoked by the id")
 eq(say(gm, "revoke " .. ID), false, "the id of nothing")
 eq(gm.msgs[#gm.msgs], "Not an online character or an #id from /ipallow list: " .. ID, "an id only names a running allowance")
@@ -415,6 +419,24 @@ eq(linesWith("reason=dungeon")[1], "[ChaosMC] refused reason=dungeon ip=" .. M .
 	"a dungeon refusal line")
 eq(noAddress(lines), true, "no console line has the address")
 eq(noAddress(queries), true, "no database statement has the address")
+
+-- a refused login that leaves nobody of its address online takes it out of the cache (limit 0 here, to have one)
+local lone = newPlayer("Lone", K.ipNumber("172.16.0.5"))
+mc.maxPerIp = 0
+eq(login(lone), false, "refused with nobody of its address online")
+mc.maxPerIp = 2
+eq(#linesWith("172.16.x.x#"), 1, "its masked line was printed")
+eq(Chaos.mcIpCached(lone.ip), false, "and its address left the cache at once")
+
+-- the engine drops characters without a logout event (a crash of the client, a kick): the minute sweep forgets them
+eq(Chaos.mcIpCached(IP), true, "cached while characters of it are online")
+Chaos.mcIpKey(plain.ip)
+local kept = online
+online = {plain}
+events.ChaosMultiClientSweep.onThink()
+eq(Chaos.mcIpCached(IP), false, "the sweep forgets an address with nobody online")
+eq(Chaos.mcIpCached(plain.ip), true, "and keeps the ones still online")
+online = kept
 
 -- no salt in the environment: a random one for the run, said once, and the allowances end at the restart
 envSalt = nil
