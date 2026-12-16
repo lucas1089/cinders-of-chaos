@@ -17,6 +17,9 @@ estimated hunting level (see estimate_level). bounty.lua picks the daily contrac
 of DATA_DIR and keeps everything else (levels, spawns, order): for a look change (O533, new looks with an idle animation) on a
 machine that has the monster files but not the loaded map; a rerun on the real server gives the same look fields.
 
+A hunt monster named in server/data/monster/pool_held_out.csv (name, reason) stays out of the pool (its --csv row says
+why): it spawns, but waits for a named fix, such as a look that moves while it stands (O533, O1043).
+
 Rerun it after any change to the spawn file (for example after tools/late_game.py) or to monster experience/health.
 The output is sorted and carries no date, so a rerun without changes gives the same file. --csv writes every
 spawned monster (also the rejected ones, with the reason) for review.
@@ -45,6 +48,18 @@ def _deny_pattern():
 
 
 DENY = _deny_pattern()
+# hunt monsters that spawn on the map but stay out of the pool until a named fix is done (O1043): name, reason
+HELD_OUT_FILE = os.path.join(HERE, '..', 'data', 'monster', 'pool_held_out.csv')
+
+
+def held_out(path=HELD_OUT_FILE):
+    """{monster name: reason} of pool_held_out.csv (lines starting with # are notes)"""
+    import csv
+    if not os.path.isfile(path):
+        return {}
+    with open(path, encoding='utf-8') as f:
+        return {r['name'].strip(): r['reason'].strip() for r in csv.DictReader(l for l in f if not l.startswith('#'))
+                if (r.get('name') or '').strip()}
 
 
 def read(path):
@@ -271,6 +286,7 @@ def estimate_level(m):
 def build(data_dir, spawn_path):
     spawns = parse_spawns(read(spawn_path))
     mons = load_monsters(data_dir)
+    held = held_out()
     hunt, bosses, rows = [], [], []
     for key, s in sorted(spawns.items()):
         m = mons.get(key)
@@ -296,6 +312,8 @@ def build(data_dir, spawn_path):
                     reason = 'boss with respawn %ds (above %d)' % (s['spawntime'], BOSS_MAX_SPAWNTIME)
             elif not reason and s['count'] < MIN_SPAWNS:
                 reason = 'only %d spawn(s)' % s['count']
+            elif not reason and m['name'] in held:
+                reason = 'held out (pool_held_out.csv): ' + held[m['name']]
             elif not reason:
                 hunt.append(entry)
                 reason = 'hunt'

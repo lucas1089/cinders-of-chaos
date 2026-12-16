@@ -104,6 +104,7 @@ OLD_MAP_FILES = {
     'server/tools/teleport_fixes.csv': 'mapfixes',
     'server/tools/hall_hunts.csv': 'contentareas',
     'server/tools/decor_flames_map.csv': 'decorflamesmap',
+    'server/tools/map_audit_fixes.csv': 'auditfixes',
     'server/tools/hunt_annexes.json': 'huntannexes',
     'server/tools/hunt_gates.csv': 'huntgates',
     'server/tools/areaplan/annexes/scaledrake_roost.json': 'huntannexes',
