@@ -25,7 +25,9 @@ The rule, per name (its uses read from new_spells_*_config.lua and the spell scr
   once      every pack effect and missile is taken by one name only, and never one another spell or system sends (a
             m3_ / m4_ / mv_ / sc3_ name in server Lua outside the ids files), so every class line keeps its own look
   hand      server/data/spells/new_spell_pack_overrides.csv (name, pack, reason) wins over the rule; a row `NAME:alt` gives
-            a cone's or beam's plain alt; it must still hold the element, role and once rules. Every hand row came from a
+            a cone's or beam's plain alt; it must still hold the element, role and once rules. Its `element` column (O1039),
+            when set, is the element the pick must hold in place of the code art's (the spell's own element where the
+            code art drew another, owner 2026-12-16 "Troque os efeitos das seis magias"). Every hand row came from a
             review of the rendered picks (O993 b): a pick that read as a floor square, a box, a UI piece or an object, or
             showed another element, was replaced
 Out: server/data/spells/new_spell_pack_fx.csv (one row a name: line, spell, slot, field, role, pack name, id, element, reason)
@@ -254,7 +256,8 @@ def taken_elsewhere():
 def overrides(path=OVERRIDES):
     if not os.path.exists(path):
         return {}
-    return {r['name']: (r['art'], r['reason']) for r in csv.DictReader(open(path, encoding='utf-8'))}
+    return {r['name']: (r['art'], r['reason'], (r.get('element') or '').strip())
+            for r in csv.DictReader(open(path, encoding='utf-8'))}
 
 
 # ----------------------------------------------------------------------------------------------------- choice
@@ -368,7 +371,7 @@ def assign(nsf=None, uses=None, cat=None, taken=None, hand=None):
                     by.setdefault(n, []).append(u)
         else:
             by.setdefault(u[0], []).append(u)
-    used = {art for art, _ in hand.values()}           # a hand pick is never an earlier name's rule pick or alt
+    used = {h[0] for h in hand.values()}           # a hand pick is never an earlier name's rule pick or alt
     rows = {}
 
     def fam_rank(role, e):
@@ -395,14 +398,16 @@ def assign(nsf=None, uses=None, cat=None, taken=None, hand=None):
         spells = sorted({u[2] for u in us})
         extra = spells
         reason = 'rule'
+        el = info['el']
         if name in hand:
-            pick, reason = hand[name]
+            pick, reason = hand[name][0], hand[name][1]
+            el = hand[name][2] or el           # O1039: a hand row may name the spell's element the pick holds
         else:
             pick = best(name, role, info['el'], extra, used)
         used.add(pick)
         u0 = us[0] if us else (name, 'nsfx', '', 0, '', None)
         rows[name] = {'name': name, 'line': info['line'], 'spell': ' '.join(spells), 'slot': u0[4], 'field': u0[1],
-                      'role': role, 'art': pick, 'alt': '', 'element': info['el'], 'reason': reason}
+                      'role': role, 'art': pick, 'alt': '', 'element': el, 'reason': reason}
     for name in order:                                  # the plain alts last, so they never take a hit or tile pick
         r = rows[name]
         if r['role'] in ('cone', 'beam'):

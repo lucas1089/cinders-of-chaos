@@ -386,8 +386,9 @@ class LivePair(unittest.TestCase):
         self.assertEqual(len(left), 1)
 
     def test_open_rows(self):
+        # O1039: every open row was fixed; the file stays with its header (the list may only shrink) and reads empty
         rows = c.load_live_open()
-        self.assertTrue(rows)
+        self.assertEqual(rows, {})
         for key, reason in rows.items():
             self.assertTrue(reason.startswith('open (O1033)'), key)
 
