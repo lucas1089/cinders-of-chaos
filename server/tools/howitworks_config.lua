@@ -68,9 +68,9 @@ P.features = {
 		drops = {"A chest after the boss: gold, orbs and gear. Harder key modifiers give a bigger prize. Seal a tier to get a key for the next one.",
 			"Um baú depois do chefe: ouro, orbes e equipamento. Modificadores mais difíceis dão prêmio maior. Sele um nível para ganhar a chave do próximo."},
 		death = {"Each death costs one shared life: {lives} alone, +{extra} for each extra player. {gentle} With no lives left the rift ends and the key is lost.",
-			"Cada morte gasta uma vida do grupo: {lives} sozinho, +{extra} por jogador extra. {gentle} Sem vidas, a fenda acaba e a chave se perde."},
+			"Cada morte gasta uma vida do grupo: {lives} sozinho, +{extra} por jogador extra. {gentle} Sem vidas, a Rift acaba e a chave se perde."},
 		often = {"Each run needs one Rift Key; monsters drop them. Time limit: {t1} to {t3} minutes, by map size. When time runs out the rift fails and the key is spent.",
-			"Cada corrida pede uma Rift Key; os monstros as soltam. Limite de tempo: {t1} a {t3} minutos, pelo tamanho do mapa. Se o tempo acabar, a fenda falha e a chave é gasta."}},
+			"Cada corrida pede uma Rift Key; os monstros as soltam. Limite de tempo: {t1} a {t3} minutos, pelo tamanho do mapa. Se o tempo acabar, a Rift falha e a chave é gasta."}},
 
 	{key = "arena", title = {"Arena", "Arena"}, window = "game_arena", unlocks = {"arena"}, goals = {"arena1"},
 		values = function(C, H)
@@ -121,14 +121,14 @@ P.features = {
 			return {min = H.unlock("dungeons"), list = table.concat(list, ", ")}
 		end,
 		who = {"Level {min}+, by dungeon: {list}. Enter alone or queue with a group.",
-			"Nível {min}+, conforme a masmorra: {list}. Entre sozinho ou na fila com um grupo."},
+			"Nível {min}+, conforme a dungeon: {list}. Entre sozinho ou na fila com um grupo."},
 		levels = {"The monsters match the dungeon. In a group they get tougher with each extra player.",
 			"Os monstros seguem a masmorra. Em grupo, ficam mais fortes a cada jogador extra."},
 		drops = {"Boss chests. The item level of the loot rises with the difficulty.",
 			"Baús de chefe. O nível dos itens sobe com a dificuldade."},
 		death = {"{gentle}", "{gentle}"},
 		often = {"Each dungeon has its own wait before you can enter again; the window shows it.",
-			"Cada masmorra tem a sua espera antes de entrar de novo; a janela mostra."}},
+			"Cada dungeon tem a sua espera antes de entrar de novo; a janela mostra."}},
 
 	{key = "bosses", title = {"Boss Spawns", "Chefes"}, window = "game_bossspawns", goals = {"wb1", "wb5", "pocket1", "pocket10", "pocket50"},
 		values = function(C, H)
@@ -286,7 +286,7 @@ P.features = {
 			return {need = W.need, total = #W.activities, minNeed = W.minNeed, hour = H.hhmm(W.resetHour, 0)}
 		end,
 		who = {"Every player. Six activities count: a dungeon, a rift, a waystone run, an Infinity Tower floor, a world boss or invasion, and a bounty contract. Ones you have not unlocked are skipped.",
-			"Todo jogador. Seis atividades contam: uma masmorra, uma fenda, uma corrida de waystone, um andar da Infinity Tower, um chefe mundial ou invasão, e um contrato de bounty. As que você ainda não liberou são ignoradas."},
+			"Todo jogador. Seis atividades contam: uma dungeon, uma Rift, uma corrida de waystone, um andar da Infinity Tower, um chefe de mundo ou invasão, e um contrato de bounty. As que você ainda não liberou são ignoradas."},
 		drops = {"Gold (about an hour of hunting) and orbs. Do every activity you have unlocked for a bonus roll.",
 			"Ouro (cerca de uma hora de caça) e orbes. Faça todas as atividades liberadas para ganhar um sorteio extra."},
 		often = {"Once a week, new every Monday at {hour}. Do {need} of the {total} activities to open it (fewer if some are locked, never under {minNeed}).",
@@ -301,10 +301,10 @@ P.features = {
 				x3 = em.tiers[3]}
 		end,
 		who = {"Every player. Any activity gives Ember points: hunting, dungeons, rifts, bounties, bosses, crafting and more.",
-			"Todo jogador. Qualquer atividade dá pontos de Ember: caça, masmorras, fendas, bounties, chefes, criação e mais."},
+			"Todo jogador. Qualquer atividade dá pontos de Ember: caça, dungeons, Rifts, bounties, chefes, criação e mais."},
 		-- O871 phase 2: a part of the season pass while a pass season runs (seasonpass_config.lua sources.ember)
 		drops = {"Daily Spark: a small reward when you earn {goal} points in a day (the first {bonus} count double). Weekly cache: gold and orbs at {t1}, {t2} and {t3} points. While a season pass runs, the Spark also gives {sx} pass XP and the milestones {x1}, {x2} and {x3}.",
-			"Daily Spark: uma recompensa pequena ao ganhar {goal} pontos no dia (os primeiros {bonus} valem em dobro). Cache semanal: ouro e orbes com {t1}, {t2} e {t3} pontos. Com um passe de temporada no ar, o Spark também dá {sx} de XP do passe e os marcos {x1}, {x2} e {x3}."},
+			"Daily Spark: uma recompensa pequena ao ganhar {goal} pontos no dia (os primeiros {bonus} valem em dobro). Cache semanal: ouro e orbes com {t1}, {t2} e {t3} pontos. Com um Season Pass no ar, o Spark também dá {sx} de XP do passe e os marcos {x1}, {x2} e {x3}."},
 		often = {"The day and the week turn at {hour} (the week on Monday).",
 			"O dia e a semana viram às {hour} (a semana na segunda)."}},
 
@@ -341,7 +341,7 @@ P.features = {
 		drops = {"Ranks unlock gear, orb bundles and titles at the faction's quartermaster.",
 			"Os postos liberam equipamento, pacotes de orbes e títulos com o intendente da facção."},
 		often = {"Kills, rifts, bosses and more give reputation, less after {band1} a day, and at most {cap} per faction per week. Each faction has {dc} daily and {wc} weekly contracts. The day turns at {hour}.",
-			"Mortes, fendas, chefes e mais dão reputação, menos depois de {band1} por dia, e no máximo {cap} por facção por semana. Cada facção tem {dc} contratos diários e {wc} semanal. O dia vira às {hour}."}},
+			"Mortes, Rifts, chefes e mais dão reputação, menos depois de {band1} por dia, e no máximo {cap} por facção por semana. Cada facção tem {dc} contratos diários e {wc} semanal. O dia vira às {hour}."}},
 
 	{key = "gamble", title = {"The Gambler", "O Apostador"}, window = "game_gamble", unlocks = {"gamble"},
 		values = function(C, H)
@@ -393,7 +393,7 @@ P.features = {
 		what = {"A spell's damage starts from your level, your magic level and, for a weapon class, your weapon skill and attack. A caster's magic level is its skill. Every magic level adds about {pct}% to the spells of a weapon class. A caster's spells also grow with the level through the wand or rod in its hands. Class, passive tree, gear modifiers, gems, support runes, cards, charms, uniques and sets raise it more.",
 			"O dano de uma magia parte do seu nível, do nível mágico e, numa classe de arma, da skill e do ataque da arma. O nível mágico do conjurador é a skill dele. Cada nível mágico soma cerca de {pct}% às magias de uma classe de arma. As magias de um conjurador também crescem com o nível pela varinha ou bastão nas mãos. Classe, árvore passiva, modificadores, gemas, runas de suporte, cartas, charms, únicos e conjuntos aumentam mais."},
 		who = {"Every class. Mystic, Elementalist, Illusionist and Necromancer lines scale with level and magic level. Warrior, Ranger, Thief and Monk lines scale with level, weapon skill and weapon attack, and a little with magic level. Templar spells use all three.",
-			"Toda classe. As linhas Mystic, Elementalist, Illusionist e Necromancer crescem com o nível e o nível mágico. As linhas Warrior, Ranger, Thief e Monk crescem com o nível, a skill e o ataque da arma, e um pouco com o nível mágico. As magias da linha Templar usam os três."}},
+			"Toda classe. As linhas Místico, Elementalist, Illusionist e Necromante crescem com o nível e o nível mágico. As linhas Guerreiro, Ranger, Gatuno e Monge crescem com o nível, a skill e o ataque da arma, e um pouco com o nível mágico. As magias da linha Templário usam os três."}},
 
 	-- O474: damage over time; every number is read from dot_config.lua
 	{key = "dot", title = {"Damage over time", "Dano ao longo do tempo"},
@@ -492,7 +492,7 @@ P.features = {
 		what = {"A hit is worked out in this order: dodge and block can stop an attack, spell suppression takes {less}% off a spell, then armour and your physical reduction take a share off a physical hit (at most {phys}% together) and your resistance takes a share off the other kinds.",
 			"Um golpe é calculado nesta ordem: esquiva e bloqueio podem parar um ataque, a supressão de magia tira {less}% de um feitiço, depois a armadura e a sua redução física tiram uma parte de um golpe físico (no máximo {phys}% juntas) e a sua resistência tira uma parte dos outros tipos."},
 		who = {"Every character. Four resistances: Fire, Cold (ice, water, drowning), Lightning (energy, holy, arcane) and Chaos (earth, death, life drain, mana drain). Physical has armour instead.",
-			"Todo personagem. Quatro resistências: Fire, Cold (gelo, água, afogamento), Lightning (energia, sagrado, arcano) e Chaos (terra, morte, drenagem de vida e de mana). O físico tem armadura no lugar."},
+			"Todo personagem. Quatro resistências: Fire, Cold (gelo, água, afogamento), Lightning (energia, sagrado, arcano) e Chaos (terra, morte, dreno de vida e de mana). O físico tem armadura no lugar."},
 		levels = {"From level {m1} every resistance loses {p1} points and from level {m2} it loses {p2}. You are told from level {w1} and from level {w2}, and when you cross the mark. A negative resistance makes you take more damage.",
 			"A partir do nível {m1} toda resistência perde {p1} pontos e a partir do nível {m2} perde {p2}. Você é avisado a partir do nível {w1} e do nível {w2}, e quando passa da marca. Uma resistência negativa faz você sofrer mais dano."},
 		drops = {"Resistances, armour, dodge, block and spell suppression come from gear, the passive tree, sets, gems and charms. A resistance counts at most {cap}%. The passive tree counts {share}% of its points toward a resistance, at most {tcap}. Dodge and block count at most {dodge}% and {block}%.",
@@ -511,7 +511,7 @@ P.features = {
 		who = {"Level {min}+. {cells} cells are open from the start; more open from level {next} and with an achievement.",
 			"Nível {min}+. {cells} casas abrem desde o início; mais abrem a partir do nível {next} e com uma conquista."},
 		drops = {"Bounty contracts ({bounty}% chance), invasions, dungeons, the Ember Descent and rifts of tier {rift} and up. A few are uniques with a special power. Salvage a charm into shards; shards reforge the values of another.",
-			"Contratos de bounty ({bounty}% de chance), invasões, masmorras, o Ember Descent e fendas de nível {rift} para cima. Alguns são únicos com um poder especial. Recicle um amuleto em fragmentos; os fragmentos refazem os valores de outro."},
+			"Contratos de bounty ({bounty}% de chance), invasões, dungeons, o Ember Descent e Rifts de nível {rift} para cima. Alguns são únicos com um poder especial. Recicle um amuleto em fragmentos; os fragmentos refazem os valores de outro."},
 		often = {"A charm works only while it sits in an open cell. Place and move charms out of combat, as often as you like.",
 			"Um amuleto só funciona numa casa aberta. Coloque e mova amuletos fora de combate, quantas vezes quiser."}},
 
@@ -527,7 +527,7 @@ P.features = {
 			return {count = #A.list, groups = #A.categories, hidden = hidden}
 		end,
 		what = {"{count} achievements in {groups} groups, from leveling and monsters to bosses, rifts, crafting and PvP. {hidden} stay secret until you earn them.",
-			"{count} conquistas em {groups} grupos, de subir de nível e monstros a chefes, fendas, criação e PvP. {hidden} ficam secretas até você conseguir."},
+			"{count} conquistas em {groups} grupos, de subir de nível e monstros a chefes, Rifts, criação e PvP. {hidden} ficam secretas até você conseguir."},
 		who = {"Every player. Most unlock by themselves while you play.",
 			"Todo jogador. A maioria libera sozinha enquanto você joga."},
 		drops = {"Achievement points; many also give a title, gold, items, an outfit, a mount or a portal style. Finish every achievement of a group for its own title.",
@@ -605,7 +605,7 @@ P.features = {
 
 	{key = "codex", title = {"Codex", "Códex"}, window = "game_codex",
 		what = {"The book of the item system: modifiers, powers, orbs, gems, uniques, sets, rifts, supports, materials, the basics and the lore.",
-			"O livro do sistema de itens: modificadores, poderes, orbes, gemas, únicos, conjuntos, fendas, suportes, materiais, o básico e a história."},
+			"O livro do sistema de itens: modificadores, poderes, orbes, gemas, únicos, conjuntos, Rifts, suportes, materiais, o básico e a história."},
 		who = {"Every player. Search with any word, then use the filters of the tab. Where to find opens the Item Finder.",
 			"Todo jogador. Busque com qualquer palavra e depois use os filtros da aba. Onde achar abre o Item Finder."}},
 
@@ -641,7 +641,7 @@ P.features = {
 		who = {"Apprentice: a character of level {amax} or less, on an account up to {adays} days old. Mentor: an account with a level {mlvl} character, {hours} hours played and {mdays} days of age.",
 			"Aprendiz: um personagem de nível {amax} ou menos, numa conta de até {adays} dias. Mentor: uma conta com um personagem nível {mlvl}, {hours} horas jogadas e {mdays} dias de idade."},
 		drops = {"Milestones (levels, a first rift, dungeon, bounty contract and world boss) give the mentor Mentor Marks for titles, looks and supplies. At level {grad} the apprentice graduates and gets {hp} health and {mp} mana potions.",
-			"Marcos (níveis, a primeira fenda, masmorra, contrato de bounty e chefe mundial) dão ao mentor Mentor Marks para títulos, visuais e suprimentos. No nível {grad} o aprendiz se forma e ganha {hp} poções de vida e {mp} de mana."},
+			"Marcos (níveis, a primeira Rift, dungeon, contrato de bounty e chefe de mundo) dão ao mentor Mentor Marks para títulos, visuais e suprimentos. No nível {grad} o aprendiz se forma e ganha {hp} poções de vida e {mp} de mana."},
 		often = {"A mentor has up to {maxA} apprentices at once. The bonus works only near each other, with the mentor's character close to the apprentice's level.",
 			"Um mentor tem até {maxA} aprendizes ao mesmo tempo. O bônus só funciona perto um do outro, com o personagem do mentor perto do nível do aprendiz."}},
 
@@ -658,7 +658,7 @@ P.features = {
 				cap = G.sources.dailyCapAll}
 		end,
 		what = {"Your guild gains guild levels (up to {max}) from what its members do: experience, bounty contracts, rifts, world bosses, invasions and sieges.",
-			"A sua guilda ganha níveis de guilda (até {max}) com o que os membros fazem: experiência, contratos de bounty, fendas, chefes mundiais, invasões e cercos."},
+			"A sua guilda ganha níveis de guilda (até {max}) com o que os membros fazem: experiência, contratos de bounty, Rifts, chefes de mundo, invasões e cercos."},
 		who = {"Every member of a guild.", "Todo membro de uma guilda."},
 		drops = {"Guild levels give every member perks: up to +{xp}% experience and +{loot}% loot, cheaper respecs and more depot room. At guild level {hall} the guild gets its own guild hall.",
 			"Os níveis da guilda dão vantagens a todos os membros: até +{xp}% de experiência e +{loot}% de saque, redistribuição mais barata e mais espaço no depósito. No nível {hall} a guilda ganha o seu salão."},
@@ -676,7 +676,7 @@ P.features = {
 		drops = {"A free track of gold and potions, and a premium track (sold in the store) with Chaos Coins, titles, outfits and other looks. Looks are yours forever.",
 			"Uma trilha grátis de ouro e poções, e uma trilha premium (vendida na loja) com Chaos Coins, títulos, trajes e outros visuais. Os visuais ficam com você para sempre."},
 		often = {"Pass XP comes from experience, bosses, bounty contracts, rifts, treasure goblins and invasions, each with a daily cap; the caps of {bank} days add up, so a missed day can be caught up. Daily and weekly challenges give more. Claim rewards up to {grace} days after the season ends.",
-			"A XP do passe vem de experiência, chefes, contratos de bounty, fendas, treasure goblins e invasões, cada um com limite diário; os limites de {bank} dias se somam, então um dia perdido pode ser recuperado. Desafios diários e semanais dão mais. Pegue as recompensas até {grace} dias depois do fim da temporada."}},
+			"A XP do passe vem de experiência, chefes, contratos de bounty, Rifts, treasure goblins e invasões, cada um com limite diário; os limites de {bank} dias se somam, então um dia perdido pode ser recuperado. Desafios diários e semanais dão mais. Pegue as recompensas até {grace} dias depois do fim da temporada."}},
 
 	{key = "hideout", title = {"Hideout", "Esconderijo"}, window = "game_hideout",
 		values = function(C, H)

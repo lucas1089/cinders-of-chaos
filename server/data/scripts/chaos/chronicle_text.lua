@@ -48,7 +48,7 @@ T.arcs = {
 					},
 					pt = {
 						"Agora as cinzas caem mornas, e nas ruas da capital o vento já não as leva embora. Além das muralhas, as " ..
-							"fendas pequenas se abrem mais rápido do que os guardiões da Vigília conseguem contar.",
+							"Rifts pequenas se abrem mais rápido do que os guardiões da Vigília conseguem contar.",
 						"A Cronista escreveu uma única linha na primeira página: \"O mundo se lembra do que faz.\" Girem as chaves. " ..
 							"Selem as feridas pequenas antes que aprendam a crescer, e deixem que os novos caçadores descubram a " ..
 							"própria força."
@@ -106,7 +106,7 @@ T.arcs = {
 			},
 			{
 				key = "omens_ashfall",
-				title = {en = "III. Omens in the Ashfall", pt = "III. Presságios na Chuva de Cinzas"},
+				title = {en = "III. Omens in the Ashfall", pt = "III. Omens na Chuva de Cinzas"},
 				text = {
 					en = {
 						"Sangrith's blood moon has been seen over the rifts, Morvane's hollow crown in the ash clouds, Thalcyra's storm " ..
@@ -116,14 +116,14 @@ T.arcs = {
 					},
 					pt = {
 						"A lua de sangue de Sangrith foi vista sobre as fendas, a coroa oca de Morvane nas nuvens de cinza, a " ..
-							"tempestade de Thalcyra nos níveis mais profundos. Os Presságios já não esperam atrás das suas chaves.",
+							"tempestade de Thalcyra nos níveis mais profundos. Os Omens já não esperam atrás das suas chaves.",
 						"Prensem os fragmentos em chaves, entrem nas arenas deles e derrubem-nos antes que chegue o que eles " ..
 							"anunciam. Acendam as fogueiras de guarda quando eles caírem."
 					}
 				},
 				done = {
 					en = "The third chapter is written: the Omens have been answered, and ward-fires burn around the capital's temple.",
-					pt = "O terceiro capítulo está escrito: os Presságios foram respondidos, e fogueiras de guarda queimam em " ..
+					pt = "O terceiro capítulo está escrito: os Omens foram respondidos, e fogueiras de guarda queimam em " ..
 						"volta do templo da capital."
 				},
 				world = {
@@ -132,7 +132,7 @@ T.arcs = {
 				},
 				npc = {
 					en = "The ward-fires hold the Omens' signs away from the city. Something below it is still awake.",
-					pt = "As fogueiras de guarda mantêm os sinais dos Presságios longe da cidade. Algo embaixo dela ainda está acordado."
+					pt = "As fogueiras de guarda mantêm os sinais dos Omens longe da cidade. Algo embaixo dela ainda está acordado."
 				}
 			},
 			{
@@ -148,7 +148,7 @@ T.arcs = {
 					pt = {
 						"Embaixo da capital, o Sepulcro Cinzento respira. O que foi emparedado junto com Varkhul já não dorme " ..
 							"entre uma incursão e outra; de noite, seus ossos batem contra uma escada selada sob a cidade.",
-						"Limpem o Sepulcro, enfrentem as formas Ascendidas dos Presságios, e a escada que os antigos guardiões " ..
+						"Limpem o Sepulcro, enfrentem as formas Ascendidas dos Omens, e a escada que os antigos guardiões " ..
 							"muraram será nossa para descer."
 					}
 				},

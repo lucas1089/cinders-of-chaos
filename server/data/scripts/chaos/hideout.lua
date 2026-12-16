@@ -2,9 +2,9 @@
 -- slot of hideout_config.lua `grid` when someone enters and torn down (its items removed, the slot back in the pool)
 -- when it has been empty for `emptySeconds`. The engine cannot remove tiles: built tiles stay and are reused.
 -- Settings: hideout_config.lua. Pure rules: hideout_core.lua (tests: server/tests/hideout_test.lua). Overview:
--- server/README.md "Hideouts". Client: game_hideout (Character > Hideout).
+-- server/README.md "Hideouts". Client: game_hideout (Hero > Hideout).
 --
---   entry      Character > Hideout (Enter), or the forcefield next to every temple (aid.enter): your own hideout.
+--   entry      Hero > Hideout (Enter), or the forcefield next to every temple (aid.enter): your own hideout.
 --              Visits: the window's Visit tab (friends, party, guild, the public showcase, recent visits). Refused
 --              in a fight (pz-lock or the fight icon), with a skull, and where the Town Portal is refused (arena,
 --              world boss, siege, rifts, dungeons, the tower, the tutorial). The exit forcefield leads back to the
@@ -298,7 +298,7 @@ function M.storeUnlock(unlockName)
 	end
 	return {
 		name = d.name .. " (hideout decoration)",
-		done = "Place it in your hideout: Character > Hideout (every character of your account, cosmetic only).",
+		done = "Place it in your hideout: Hero > Hideout (every character of your account, cosmetic only).",
 		owned = function(player)
 			return storeOwned(player:getAccountId(), d.key)
 		end,
@@ -820,7 +820,7 @@ function M.enter(player, owner, back)
 		ChaosTownPortal.liftSpellCooldown(player)
 	end
 	if owner == player:getGuid() then
-		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Welcome home. Character > Hideout to decorate. The portal south of you, or Leave in that window, takes you back."))
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Welcome home. Hero > Hideout to decorate. The portal south of you, or Leave in that window, takes you back."))
 	else
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "You visit the hideout of %s.", name))
 		countVisit(owner, player)

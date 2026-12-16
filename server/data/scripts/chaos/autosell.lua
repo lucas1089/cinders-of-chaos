@@ -19,7 +19,7 @@
 --   buys, rarities the player keeps. One sale is one container update for the client (Chaos.containerBatch, engine
 --   patch 0054), not one per item. Gold, platinum and crystal coins in the bag go to the bank as they are.
 -- No chat or Info & Services command (owner 2026-10-13: "Tire os comandos do autosell e coloque no topmenu"): the
--- client's Auto Seller window (Economy > Auto Seller, module game_pouches) talks to A.handleAction through the pouches
+-- client's Auto Seller window (Hunt > Auto Seller, module game_pouches) talks to A.handleAction through the pouches
 -- opcode 226 (pouches.lua): as_open | as_sync | sell | asrar {tier, on} | aslist {op = add|remove|clear, item} |
 -- aspause {on} | asevery {minutes = 0|5|10|15|30|60}; the answer is the window state `autoseller` (A.state).
 -- "Sell every X minutes" (owner 2026-10-17, off by default, storage autosellInterval): the same Loot Bag sale as the
@@ -176,8 +176,8 @@ function A.sellItems(owner, items)
 	if total > 0 then
 		owner:setBankBalance(owner:getBankBalance() + total)
 		if ChaosTelemetry and ChaosTelemetry.economy then pcall(ChaosTelemetry.economy, owner, "faucet", "autoseller", total) end
-		owner:sendTextMessage(MESSAGE_LOOT or MESSAGE_INFO_DESCR, Chaos.t(owner, "Auto seller: sold %s for %d gold (to your bank).",
-			table.concat(sold, ", "), total))
+		owner:sendTextMessage(MESSAGE_LOOT or MESSAGE_INFO_DESCR, Chaos.t(owner, "Auto seller: sold %s for %s gold (to your bank).",
+			table.concat(sold, ", "), Chaos.num(owner, total)))
 	end
 	return total, left
 end
@@ -412,7 +412,7 @@ local function listChange(player, d)
 		end
 		list[#list + 1] = id
 		writeList(player, list)
-		return Chaos.t(player, "%s will be sold for %d gold each.", it:getName(), PRICES[id])
+		return Chaos.t(player, "%s will be sold for %s gold each.", it:getName(), Chaos.num(player, PRICES[id]))
 	end
 	if not index then
 		return Chaos.t(player, "%s is not on your list.", it:getName())

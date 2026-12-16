@@ -1,7 +1,7 @@
 // Community window (game_community), on the kit (UI revamp batch 9): the community goal's bar with its four stages,
 // your contribution and the top contributors, the week's world modifiers; and the Brazier dialog (give gold to the Great
 // Brazier, brazier.otui). The kit X and Escape are the only close. Every hex is a token of client/tools/gen_ui_kit.py; icons from client/tools/gen_community_icons.py (/images/game/buffs/community_* and wmod_*).
-// Opened from the menu (Adventure > Community) or by using the Great Brazier in the temple.
+// Opened from the menu (Social > Community) or by using the Great Brazier in the temple.
 
 CommunityStageChip < ChaosKitPanel
   size: 166 58

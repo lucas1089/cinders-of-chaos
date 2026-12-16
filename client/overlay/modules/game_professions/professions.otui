@@ -1,7 +1,7 @@
 // Professions window (game_professions): the four professions with level and experience bar, where to gather (areas
 // with your ready nodes), and the Material Broker's board of the week (price x demand, sold today, carried, Sell).
 // On the kit since UI revamp batch 7: ChaosKit styles and tokens only, title left, the kit X right (the only close).
-// Opened from the menu (Economy > Professions) or by a Material Broker.
+// Opened from the menu (Trade > Professions) or by a Material Broker.
 
 ProfessionRow < ChaosKitCard
   height: 64

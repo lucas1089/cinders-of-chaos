@@ -62,6 +62,26 @@ local I = ChaosI18n
 eq(I.normalize("pt-BR"), "pt-BR", "pt-BR")
 eq(I.normalize("pt_br"), "pt-BR", "pt_br")
 eq(I.normalize("PT"), "pt-BR", "pt")
+-- O1037: the pt-BR words of the NPC keywords reach the handler as the English ones, the rest of the line kept
+eq(I.npcWords("sim"), "yes", "sim -> yes")
+eq(I.npcWords("Troca"), "trade", "troca -> trade")
+eq(I.npcWords("comprar Casa da Colina"), "buy Casa da Colina", "comprar and the house name")
+eq(I.npcWords("vender Aldo"), "sell Aldo", "vender and the buyer")
+eq(I.npcWords("abrir"), "open", "abrir")
+eq(I.npcWords("melhorar"), "upgrade", "melhorar")
+eq(I.npcWords("lista"), "list", "lista")
+eq(I.npcWords("hi"), "hi", "other words kept")
+eq(I.npcWords("simples"), "simples", "whole words only")
+eq(I.npcWords(nil), nil, "nil kept")
+-- O1037: numbers as the language writes them
+eq(I.num(1234567, "en"), "1,234,567", "num: English groups with a comma")
+eq(I.num(1234567, "pt-BR"), "1.234.567", "num: pt-BR groups with a dot")
+eq(I.num(999, "pt-BR"), "999", "num: no group under a thousand")
+eq(I.num(1.5, "en"), "1.5", "num: English decimal point")
+eq(I.num(1.5, "pt-BR"), "1,5", "num: pt-BR decimal comma")
+eq(I.num(-12000.25, "pt-BR"), "-12.000,25", "num: negative with decimals")
+eq(I.num(2.0, "en"), "2", "num: no trailing zeros")
+eq(I.num("x", "en"), "nil", "num: not a number")
 eq(I.normalize("en-US"), "en", "en-US")
 eq(I.normalize("de"), nil, "an unknown language")
 eq(I.normalize(nil), nil, "nil")
@@ -406,12 +426,12 @@ eq(I.translate("pt-BR", "Under your Templar aura: 20% less damage taken"), "Sob 
 eq(I.translate("pt-BR", "Under Ann's Sentinel aura: 25% less damage taken"), "Sob a aura de Ann (Sentinel): 25% menos dano sofrido",
 	"translate: the aura of another player")
 eq(I.text("pt-BR", "Under a Templar's %s aura: %d%% less damage taken", "Inquisitor", 18),
-	"Sob a aura de um Templar (Inquisitor): 18% menos dano sofrido", "text: the aura of an unknown Templar")
+	"Sob a aura de um Templário (Inquisitor): 18% menos dano sofrido", "text: the aura of an unknown Templar")
 
 -- translate: the formatted English text a core returned finds its pt-BR template
 eq(I.translate("pt-BR", "Unknown upgrade."), "Melhoria desconhecida.", "translate: an exact key")
 eq(I.translate("pt-BR", "Your guild needs guild level 7 for a guild hall."),
-	"Sua guild precisa do level de guild 7 para um guild hall.", "translate: a number taken out of the text")
+	"Sua guild precisa do nível da guild 7 para um guild hall.", "translate: a number taken out of the text")
 eq(I.translate("pt-BR", "The guild bank holds 1,500 gold; the hall costs 50,000."),
 	"O banco da guild tem 1,500 de ouro; o hall custa 50,000.", "translate: two texts")
 eq(I.translate("pt-BR", "Ashen Wolf needs level 120."), "Ashen Wolf precisa do nível 120.", "translate: a name in the text")
@@ -919,7 +939,7 @@ do
 		nCh = nCh + 1
 	end
 	check(nCh >= 20, "the charms are checked (" .. nCh .. ")")
-	eq(D.translate("Radiant, item level 12, 2x2 cells. Increased damage to Dragons +3%. Place it in your charm grid (Character > Charms).", trp),
+	eq(D.translate("Radiant, item level 12, 2x2 cells. Increased damage to Dragons +3%. Place it in your charm grid (Hero > Charms).", trp),
 		"Radiant, nível de item 12, 2x2 células. Dano aumentado a Dragões +3%. Coloque na sua grade de charms (Personagem > Charms).", "a charm look in pt-BR")
 
 	-- faction offers: the gear line, the aura and the mount, the recipe gold
@@ -979,12 +999,12 @@ do
 		walk(shopCfg, 0)
 		check(n >= 400, "the store descriptions are checked (" .. n .. ")")
 	end
-	for _, t in ipairs({"Owned. Then use it in Character > Services, in a protection zone.", "Wings for every outfit, yours for good.",
+	for _, t in ipairs({"Owned. Then use it in System > Services, in a protection zone.", "Wings for every outfit, yours for good.",
 			"An aura around your character, yours for good.", "You own 2 of its parts: they are left out of the price.", "+30 days of Chaos Pact."}) do
 		full(t, "store text")
 	end
 	eq(D.translate("Use the chest to get a melee training weapon with 500 charges. Trains melee. Warrior, Thief and Templar lines.", trp),
-		"Use o baú para receber uma arma de treino corpo a corpo com 500 cargas. Treina melee. Linhas Warrior, Thief e Templar.", "a store description")
+		"Use o baú para receber uma arma de treino corpo a corpo com 500 cargas. Treina melee. Linhas Guerreiro, Gatuno e Templário.", "a store description")
 
 	-- the party loot line: each member reads it in own language, all English is the one broadcast
 	local lootMsgs = {}

@@ -3,7 +3,7 @@
 --   client -> server  open | looks {kind} | apply {slot, look} | remove {slot} | close
 --   server -> client  state {open, money, fee, slots, kinds, total, sets}   looks {kind, rows}   result {ok, text}
 -- The look itself reaches every item drawing through the item's custom attribute 8 (client base patch 0030); this
--- page only picks it. Previews use item:setAppearanceId on the page's own items. Menu: Character > Transmog (the
+-- page only picks it. Previews use item:setAppearanceId on the page's own items. Menu: Hero > Transmog (the
 -- Transmog tab of the Wardrobe, game_outfitextras hosts the page since UI revamp batch 12), or right-click an equipped
 -- item > Transmog.
 local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)

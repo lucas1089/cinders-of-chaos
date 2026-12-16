@@ -5372,7 +5372,7 @@ CodexData = {
 					sections = {
 						{
 							h = "What it does",
-							p = {"A splinter of the power bound in salvaged gear. Combine shards into orbs at the crafting bench (Economy > Salvage).", "Shards per item: the rarity's base, up to 50% more by item level, +1 per modifier of T6 or better, +1 per empty socket. Uniques are never salvaged."}
+							p = {"A splinter of the power bound in salvaged gear. Combine shards into orbs at the crafting bench (Trade > Salvage).", "Shards per item: the rarity's base, up to 50% more by item level, +1 per modifier of T6 or better, +1 per empty socket. Uniques are never salvaged."}
 						},
 						{
 							h = "Salvage by rarity",
@@ -7942,7 +7942,7 @@ CodexData = {
 					sections = {
 						{
 							h = "Description",
-							p = {"Say a curse once and it keeps saying itself. Echo Hex: Your spells send 30% of their damage at 1 more monsters within 3 tiles of the target. Costs 1% mana. For: Mystic, Necromancer. (Requires level 470.)"}
+							p = {"Say a curse once and it keeps saying itself. Echo Hex: Your spells send 30% of their damage at 1 more monster within 3 tiles of the target. Costs 1% mana. For: Mystic, Necromancer. (Requires level 470.)"}
 						},
 						{h = "Stats", p = {"Armor 14", "Death Absorb +5%", "Magic Level +3"}},
 						{
@@ -8738,7 +8738,7 @@ CodexData = {
 					sections = {
 						{
 							h = "Description",
-							p = {"The second of a pair. It strikes where the Fang was. Where the Fang Was: Your melee hits send 60% of their damage at 1 more monsters within 2 tiles of the target. Costs 0.5% health, never below 35%. For: Thief. (Meant for level 300.)"}
+							p = {"The second of a pair. It strikes where the Fang was. Where the Fang Was: Your melee hits send 60% of their damage at 1 more monster within 2 tiles of the target. Costs 0.5% health, never below 35%. For: Thief. (Meant for level 300.)"}
 						},
 						{
 							h = "Stats",
@@ -10160,7 +10160,7 @@ CodexData = {
 					sections = {
 						{
 							h = "Description",
-							p = {"They were sewn for a walk among the dead. Grave Walk: Your spells send 30% of their damage at 1 more monsters within 3 tiles of the target. Costs 1% mana. For: Mystic, Necromancer. (Requires level 580.)"}
+							p = {"They were sewn for a walk among the dead. Grave Walk: Your spells send 30% of their damage at 1 more monster within 3 tiles of the target. Costs 1% mana. For: Mystic, Necromancer. (Requires level 580.)"}
 						},
 						{h = "Stats", p = {"Armor 11", "Death Absorb +4%", "Fire Absorb +5%", "Melee +1"}},
 						{
@@ -11481,7 +11481,7 @@ CodexData = {
 					sections = {
 						{
 							h = "Description",
-							p = {"Light enough to run in. Loud enough to be followed. Reed Whistle: Your ranged hits send 40% of their damage at 1 more monsters within 3 tiles of the target. Costs 0.3% health, never below 35%. For: Ranger. (Requires level 14. Ranger line.)"}
+							p = {"Light enough to run in. Loud enough to be followed. Reed Whistle: Your ranged hits send 40% of their damage at 1 more monster within 3 tiles of the target. Costs 0.3% health, never below 35%. For: Ranger. (Requires level 14. Ranger line.)"}
 						},
 						{h = "Stats", p = {"Defense 4", "Health on Hit +10", "Physical Penetration +2%"}},
 						{
@@ -20970,7 +20970,7 @@ CodexData = {
 						},
 						{
 							h = "Selling",
-							p = {"Each week every material gets one of the demand multipliers x1.5, x1.25, x1, x1, x0.75 (Economy > Professions shows the week's board). Per material and day the broker pays the full price for 100 units, then 50% of it up to 200, then takes no more until the next day."}
+							p = {"Each week every material gets one of the demand multipliers x1.5, x1.25, x1, x1, x0.75 (Trade > Professions shows the week's board). Per material and day the broker pays the full price for 100 units, then 50% of it up to 200, then takes no more until the next day."}
 						}
 					}
 				},
@@ -21942,7 +21942,7 @@ CodexData = {
 						},
 						{
 							h = "Em português",
-							p = {"Ninguém concorda sobre a noite em que aconteceu. O céu se partiu e pedras em chamas caíram como uma chuva lenta por uma estação inteira. Onde tocaram, a terra lembrou o fogo: florestas viraram cinza, os mortos se agitaram nos túmulos e as primeiras fendas se abriram como feridas que não fecham.", "As Brasas ainda estão onde caíram. Algumas esfriaram. Outras ainda pulsam."}
+							p = {"Ninguém concorda sobre a noite em que aconteceu. O céu se partiu e pedras em chamas caíram como uma chuva lenta por uma estação inteira. Onde tocaram, a terra lembrou o fogo: florestas viraram cinza, os mortos se agitaram nos túmulos e as primeiras Rifts se abriram como feridas que não fecham.", "As Brasas ainda estão onde caíram. Algumas esfriaram. Outras ainda pulsam."}
 						}
 					}
 				},
@@ -21978,7 +21978,7 @@ CodexData = {
 						},
 						{
 							h = "Em português",
-							p = {"A Arquivista Maelis mantém um registro de cada nome que o fogo devolveu: chefes, fendas, Presságios, as coisas das profundezas. Ela paga por relatos verdadeiros e queima os falsos. Sua tinta é misturada com cinza, para que o que foi escrito não possa ser apagado."}
+							p = {"A Arquivista Maelis mantém um registro de cada nome que o fogo devolveu: chefes, Rifts, Omens, as coisas das profundezas. Ela paga por relatos verdadeiros e queima os falsos. Sua tinta é misturada com cinza, para que o que foi escrito não possa ser apagado."}
 						}
 					}
 				},
@@ -21996,7 +21996,7 @@ CodexData = {
 						},
 						{
 							h = "Em português",
-							p = {"Uma fenda é um lugar que caiu com uma Brasa e nunca terminou de pousar. Atravesse com uma chave e você caminha por um pedaço de outro lugar, enquanto ele durar. Cada uma tem um guardião. Sele-a e a fenda se fecha. Deixe-a aberta e ela lembrará do seu rosto."}
+							p = {"Uma Rift é um lugar que caiu com uma Brasa e nunca terminou de pousar. Atravesse com uma chave e você caminha por um pedaço de outro lugar, enquanto ele durar. Cada uma tem um guardião. Sele-a e a Rift se fecha. Deixe-a aberta e ela lembrará do seu rosto."}
 						}
 					}
 				},
@@ -22014,7 +22014,7 @@ CodexData = {
 						},
 						{
 							h = "Em português",
-							p = {"Pisos de vidro negro sobre o nada. O Coro Velado ouve um canto lá embaixo e responde. O que vive na Fenda Abissal tem olhos demais, e aprendeu a fechar aqueles para os quais você olha."}
+							p = {"Pisos de vidro negro sobre o nada. O Coro Velado ouve um canto lá embaixo e responde. O que vive na Rift Abissal tem olhos demais, e aprendeu a fechar aqueles para os quais você olha."}
 						}
 					}
 				},
@@ -22086,7 +22086,7 @@ CodexData = {
 						},
 						{
 							h = "Em português",
-							p = {"Algumas fendas não guardam um guardião. Guardam um arauto. Os fragmentos que deixam podem ser prensados em uma chave, e a chave abre a porta para o próprio Presságio: Sangrith da Lua de Sangue, Morvane a Coroa Oca, Thalcyra a Vidente da Tempestade. Cada um prevê a mesma coisa com uma voz diferente."}
+							p = {"Algumas Rifts não guardam um guardião. Guardam um arauto. Os fragmentos que deixam podem ser prensados em uma chave, e a chave abre a porta para o próprio Omen: Sangrith da Lua de Sangue, Morvane a Coroa Oca, Thalcyra a Vidente da Tempestade. Cada um prevê a mesma coisa com uma voz diferente."}
 						}
 					}
 				},
@@ -22158,7 +22158,7 @@ CodexData = {
 						},
 						{
 							h = "Em português",
-							p = {"Um Presságio abatido não continua abatido. Una três fragmentos do seu arauto em um sigilo e ele retorna, Ascendido, atrás do Portão de Brasa. Os caídos esperam na antecâmara até que o Portão os deixe voltar. Ele sempre deixa, até o dia em que não deixa."}
+							p = {"Um Omen abatido não continua abatido. Una três fragmentos do seu arauto em um sigilo e ele retorna, Ascendido, atrás do Portão de Brasa. Os caídos esperam na antecâmara até que o Portão os deixe voltar. Ele sempre deixa, até o dia em que não deixa."}
 						}
 					}
 				},
@@ -22176,7 +22176,7 @@ CodexData = {
 						},
 						{
 							h = "Em português",
-							p = {"Todo Presságio canta sobre uma só coisa: a primeira Brasa, a que nunca esfriou. Agora ela tem um nome, Ysgrath, e um batimento que se sente pela sola das botas. Ela lembra a noite vermelha, a corte oca e a tempestade, porque foi ela que os criou. Só quem encerrou os três pode ficar diante dela."}
+							p = {"Todo Omen canta sobre uma só coisa: a primeira Brasa, a que nunca esfriou. Agora ela tem um nome, Ysgrath, e um batimento que se sente pela sola das botas. Ela lembra a noite vermelha, a corte oca e a tempestade, porque foi ela que os criou. Só quem encerrou os três pode ficar diante dela."}
 						}
 					}
 				},
@@ -22212,7 +22212,7 @@ CodexData = {
 						},
 						{
 							h = "Em português",
-							p = {"Kaelgor liderou o primeiro exército através de uma fenda em chamas e não encontrou do outro lado nada que valesse conquistar; então conquista o nosso, de novo e de novo. Seu estandarte é uma cortina de fogo. Seus soldados são quem ele matou da última vez."}
+							p = {"Kaelgor liderou o primeiro exército através de uma Rift em chamas e não encontrou do outro lado nada que valesse conquistar; então conquista o nosso, de novo e de novo. Seu estandarte é uma cortina de fogo. Seus soldados são quem ele matou da última vez."}
 						}
 					}
 				},
@@ -22460,7 +22460,7 @@ CodexData = {
 					sections = {
 						{
 							h = "The Ashen Chronicle",
-							p = {"The ash has always fallen on the broken world. This season it falls heavier and warmer, and Archivist Maelis, the Chronicler, has opened a new book. What the whole realm does together is written in it, and the world answers.", "One chapter is open at a time. The whole realm writes it: every world boss slain, rift sealed, Omen and Ascended Omen defeated, Ashen Sepulchre cleared, character reaching a level and world event won counts for the chapter whose goal it is. When every goal is met the chapter is written and the world changes. Adventure > Chronicle shows the bars, your part and the top contributors."}
+							p = {"The ash has always fallen on the broken world. This season it falls heavier and warmer, and Archivist Maelis, the Chronicler, has opened a new book. What the whole realm does together is written in it, and the world answers.", "One chapter is open at a time. The whole realm writes it: every world boss slain, rift sealed, Omen and Ascended Omen defeated, Ashen Sepulchre cleared, character reaching a level and world event won counts for the chapter whose goal it is. When every goal is met the chapter is written and the world changes. System > Chronicle shows the bars, your part and the top contributors."}
 						},
 						{
 							h = "Chapters",
@@ -22512,7 +22512,7 @@ CodexData = {
 						},
 						{
 							h = "Em português",
-							p = {"I. As Cinzas se Adensam", "Agora as cinzas caem mornas, e nas ruas da capital o vento já não as leva embora. Além das muralhas, as fendas pequenas se abrem mais rápido do que os guardiões da Vigília conseguem contar.", "A Cronista escreveu uma única linha na primeira página: \"O mundo se lembra do que faz.\" Girem as chaves. Selem as feridas pequenas antes que aprendam a crescer, e deixem que os novos caçadores descubram a própria força.", "Montes de cinza e rachaduras queimadas agora marcam o chão em volta do templo da capital."}
+							p = {"I. As Cinzas se Adensam", "Agora as cinzas caem mornas, e nas ruas da capital o vento já não as leva embora. Além das muralhas, as Rifts pequenas se abrem mais rápido do que os guardiões da Vigília conseguem contar.", "A Cronista escreveu uma única linha na primeira página: \"O mundo se lembra do que faz.\" Girem as chaves. Selem as feridas pequenas antes que aprendam a crescer, e deixem que os novos caçadores descubram a própria força.", "Montes de cinza e rachaduras queimadas agora marcam o chão em volta do templo da capital."}
 						}
 					}
 				},
@@ -22573,7 +22573,7 @@ CodexData = {
 						},
 						{
 							h = "Em português",
-							p = {"III. Presságios na Chuva de Cinzas", "A lua de sangue de Sangrith foi vista sobre as fendas, a coroa oca de Morvane nas nuvens de cinza, a tempestade de Thalcyra nos níveis mais profundos. Os Presságios já não esperam atrás das suas chaves.", "Prensem os fragmentos em chaves, entrem nas arenas deles e derrubem-nos antes que chegue o que eles anunciam. Acendam as fogueiras de guarda quando eles caírem.", "Fogueiras de guarda queimam em volta do templo da capital."}
+							p = {"III. Omens na Chuva de Cinzas", "A lua de sangue de Sangrith foi vista sobre as fendas, a coroa oca de Morvane nas nuvens de cinza, a tempestade de Thalcyra nos níveis mais profundos. Os Omens já não esperam atrás das suas chaves.", "Prensem os fragmentos em chaves, entrem nas arenas deles e derrubem-nos antes que chegue o que eles anunciam. Acendam as fogueiras de guarda quando eles caírem.", "Fogueiras de guarda queimam em volta do templo da capital."}
 						}
 					}
 				},
@@ -22605,7 +22605,7 @@ CodexData = {
 						},
 						{
 							h = "Em português",
-							p = {"IV. O Sepulcro Desperta", "Embaixo da capital, o Sepulcro Cinzento respira. O que foi emparedado junto com Varkhul já não dorme entre uma incursão e outra; de noite, seus ossos batem contra uma escada selada sob a cidade.", "Limpem o Sepulcro, enfrentem as formas Ascendidas dos Presságios, e a escada que os antigos guardiões muraram será nossa para descer.", "A Ossuary Stair, embaixo da capital, está aberta: o portão fica junto ao templo da capital."}
+							p = {"IV. O Sepulcro Desperta", "Embaixo da capital, o Sepulcro Cinzento respira. O que foi emparedado junto com Varkhul já não dorme entre uma incursão e outra; de noite, seus ossos batem contra uma escada selada sob a cidade.", "Limpem o Sepulcro, enfrentem as formas Ascendidas dos Omens, e a escada que os antigos guardiões muraram será nossa para descer.", "A Ossuary Stair, embaixo da capital, está aberta: o portão fica junto ao templo da capital."}
 						}
 					}
 				},
@@ -22655,7 +22655,7 @@ CodexData = {
 					sections = {
 						{
 							h = "The Memorial",
-							p = {"A plaza in the capital keeps the season: guardian statues for its realm firsts, statues for its records and memorial stones for the heroes who fell in Hardcore. Look at one to read it. A stone in the middle says what is remembered; when there are more names than statues, they turn every 10 minutes.", "Every name is there by its player's choice (Adventure > Chronicle > Memorial): records and realm firsts are shown unless you turn them off, a Hardcore fall only after your yes, asked at the next login after the fall. You can change it any time. Each season starts a new Memorial; the website keeps the past ones."}
+							p = {"A plaza in the capital keeps the season: guardian statues for its realm firsts, statues for its records and memorial stones for the heroes who fell in Hardcore. Look at one to read it. A stone in the middle says what is remembered; when there are more names than statues, they turn every 10 minutes.", "Every name is there by its player's choice (System > Chronicle > Memorial): records and realm firsts are shown unless you turn them off, a Hardcore fall only after your yes, asked at the next login after the fall. You can change it any time. Each season starts a new Memorial; the website keeps the past ones."}
 						},
 						{
 							h = "Em português",

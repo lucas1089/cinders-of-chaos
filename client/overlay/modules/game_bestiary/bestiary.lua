@@ -420,7 +420,7 @@ local function renderTracker()
   if #trackerRows == 0 then
     local w = g_ui.createWidget('BestiaryTrackerRow', tracker.rows)
     w.kind:setText('')
-    w.label:setText(tr('No task yet: Hunt > Kill Tasks or Adventure > Bounty Board.'))
+    w.label:setText(tr('No task yet: Adventure > Kill Tasks or Adventure > Bounty Board.'))
     w.label:setColor(kit('text.muted', '#9b8c77'))
     w.bar:setVisible(false)
     return

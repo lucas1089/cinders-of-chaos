@@ -1725,6 +1725,12 @@ jobs:
         if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ')
         run: python3 -I tools/ci/check_locales.py
 
+      - name: pt-BR terms (glossary words, no English menu path, every live server text has pt-BR; O1037)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ')
+        run: |
+          python3 -I tools/ci/check_pt_terms.py
+          python3 -I tools/ci/check_pt_terms_test.py
+
       - name: Credits (every art pack of the sources files named in docs/CREDITS.md, pt-BR headings, generated data up to date)
         if: env.CI_ALL == 'true'
         run: |

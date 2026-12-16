@@ -35966,8 +35966,16 @@ HUD is sent.
 NPC scripts run in their own Lua state, which never sees the hello: `ChaosI18n.langOf(player | cid)` reads the stored
 language, `ChaosI18n.npcText(cid, key, ...)` translates a line, and `ChaosI18n.npcMessages(npcHandler)` (called after
 the script's own `setCallback` lines) gives the XML's `message_greet` / `farewell` / `walkaway` / `sendtrade` in the
-language of the player the NPC answers (the XML texts are the keys). `{keywords}` stay English in the translations: the
-client sends them as typed. Archivist Maelis keeps her own bilingual lines.
+language of the player the NPC answers (the XML texts are the keys). Since O1037 a pt-BR line shows the pt-BR keyword
+(`{sim}`, `{troca}`, `{comprar}`, `{vender}`, `{abrir}`, `{melhorar}`, `{lista}`, `{vida}`): every NPC script passes the
+line through `ChaosI18n.npcWords(msg)` before its handler, which turns those whole words into the English keyword the
+script and the base NPC library know (`I.NPC_WORDS` of `i18n_core.lua`). Archivist Maelis keeps her own bilingual lines.
+
+Numbers (O1037): `Chaos.num(player, n [, decimals])` and `ChaosI18n.num(n, lang)` / `ChaosI18n.npcNum(cid, n)` write a
+number the way the language does: English 1,234,567 and 1.5, pt-BR 1.234.567 and 1,5. The bank, the auto seller and the
+service NPCs send their gold amounts through it (keys with `%s`). The unique descriptions (`gen_unique_specs.py`) and the
+Codex (`codextext.lua`) write pt-BR decimals with a comma. The guard `tools/ci/check_pt_terms.py` holds the glossary words
+of the pt-BR values and that every live `Chaos.t` / NPC text has a pt-BR entry.
 
 Converted (about 1,550 keys in all): the boss mechanic warnings (the boss's
 yell stays English), the raid call-outs and messages, Auto Seller, records and leaderboard broadcasts, rift and Omen

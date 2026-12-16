@@ -2,7 +2,7 @@
 --   client -> server  open | sync | claim | marksBuy {key} | buildSave {slot?, name} | buildRename {slot, name} | buildDelete {slot} |
 --                     buildLoad {slot}
 --   server -> client  status {...} (open = true: show the window) | buildCode {slot, code} | message {text, error}
--- Menu: Character > Chaos Pact (added to client_chaos_topbar with ChaosTopBar.addEntry). Loading a saved build opens
+-- Menu: Hero > Chaos Pact (added to client_chaos_topbar with ChaosTopBar.addEntry). Loading a saved build opens
 -- the passive tree and asks the server for the preview of its code (game_passivetree build panel); Apply Build there.
 
 local OPCODE = 222

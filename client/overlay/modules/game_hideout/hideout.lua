@@ -3,7 +3,7 @@
 --                     remove {id} | clear | theme {key} | perm {level} | kick | visits | like {owner}
 --   server -> client  state {open, me, hideout, inside, layout, themes, catalogue, placed, permissions, categories}
 --                     visits {friends, showcase = {likes, visits}, recent}     result {ok, text}
--- The window (Character > Hideout): Decorate (the catalogue with filters and lock reasons, what is placed, move /
+-- The window (Hero > Hideout): Decorate (the catalogue with filters and lock reasons, what is placed, move /
 -- remove), Hideout (theme, who may visit, enter / leave, like), Visit (friends, party, guild, the showcase, recent).
 -- Placing: the window steps aside and the hovered map tile shows the decoration (green: it fits, red: it does not,
 -- HideoutLogic.check); left click places it, the mouse wheel or Rotate turns it, right click or Done ends.

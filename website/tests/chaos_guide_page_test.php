@@ -59,16 +59,16 @@ $broken['steps'][] = array('card' => 'no-such-card', 'tip' => array('en' => 'x')
 check(count(chaos_guide_view($broken)[0]['groups'][0]['cards']) === count($d['steps']), 'an unknown card is left out');
 
 // one card
-$card = array('title' => array('en' => 'A <b>', 'pt-BR' => 'Um <b>'), 'level' => 20, 'menu' => 'Economy > Crafting Bench',
+$card = array('title' => array('en' => 'A <b>', 'pt-BR' => 'Um <b>'), 'level' => 20, 'menu' => 'Trade > Crafting Bench',
 	'rows' => array(array('id' => 'what', 'text' => array('en' => 'Fire & "ice"', 'pt-BR' => 'Fogo'))));
 $html = chaos_guide_card_html('x"y', $card, array('en' => 'Tip', 'pt-BR' => 'Dica'), $d['headings'], 'en');
 check(strpos($html, 'A &lt;b&gt;') !== false && strpos($html, '<b>') === false, 'the title is escaped');
 check(strpos($html, 'id="card-x&quot;y"') !== false, 'the anchor is escaped');
-check(strpos($html, 'Level 20+') !== false && strpos($html, 'In game: Economy &gt; Crafting Bench') !== false, 'level and menu path');
+check(strpos($html, 'Level 20+') !== false && strpos($html, 'In game: Trade &gt; Crafting Bench') !== false, 'level and menu path');
 check(strpos($html, '>Tip<') !== false, 'the tip');
 check(strpos($html, '<dt>What it is</dt><dd>Fire &amp; &quot;ice&quot;</dd>') !== false, 'the row under its heading');
 $pt = chaos_guide_card_html('x', $card, null, $d['headings'], 'pt-BR');
-check(strpos($pt, 'Nível 20+') !== false && strpos($pt, 'No jogo: Economy') !== false && strpos($pt, '<dt>O que é</dt><dd>Fogo</dd>') !== false, 'the card in Portuguese');
+check(strpos($pt, 'Nível 20+') !== false && strpos($pt, 'No jogo: Trade') !== false && strpos($pt, '<dt>O que é</dt><dd>Fogo</dd>') !== false, 'the card in Portuguese');
 check(strpos($pt, 'chaos-guide-card__tip') === false, 'no tip line without a tip');
 check(chaos_guide_data('/no/such/file.json')['cards'] === array(), 'a missing file gives no cards');
 

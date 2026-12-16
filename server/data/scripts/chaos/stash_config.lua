@@ -220,7 +220,7 @@ return {
 			"(take them out in a protection zone and put them into your depot).",
 		toDepotMore = "More of your stash moves into your depot when you open a depot locker again.",
 		depositClosed = "The stash is closed to new items: put them into your depot. It only gives items back.",
-		depotClosed = "The depot boxes are withdraw-only now: everything goes into the stash (Economy > Supply Stash). " ..
+		depotClosed = "The depot boxes are withdraw-only now: everything goes into the stash (Trade > Supply Stash). " ..
 			"You can still take items out.",
 		-- O316: the depot is retired
 		inboxEmpty = "Your inbox is empty.",

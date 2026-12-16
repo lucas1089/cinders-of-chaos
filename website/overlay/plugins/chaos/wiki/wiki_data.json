@@ -30292,7 +30292,7 @@
 						{
 							"h": "Description",
 							"p": [
-								"Say a curse once and it keeps saying itself. Echo Hex: Your spells send 30% of their damage at 1 more monsters within 3 tiles of the target. Costs 1% mana. For: Mystic, Necromancer. (Requires level 470.)"
+								"Say a curse once and it keeps saying itself. Echo Hex: Your spells send 30% of their damage at 1 more monster within 3 tiles of the target. Costs 1% mana. For: Mystic, Necromancer. (Requires level 470.)"
 							]
 						},
 						{"h": "Stats", "p": ["Armor 14", "Death Absorb +5%", "Magic Level +3"]},
@@ -31569,7 +31569,7 @@
 						{
 							"h": "Description",
 							"p": [
-								"The second of a pair. It strikes where the Fang was. Where the Fang Was: Your melee hits send 60% of their damage at 1 more monsters within 2 tiles of the target. Costs 0.5% health, never below 35%. For: Thief. (Meant for level 300.)"
+								"The second of a pair. It strikes where the Fang was. Where the Fang Was: Your melee hits send 60% of their damage at 1 more monster within 2 tiles of the target. Costs 0.5% health, never below 35%. For: Thief. (Meant for level 300.)"
 							]
 						},
 						{
@@ -33879,7 +33879,7 @@
 						{
 							"h": "Description",
 							"p": [
-								"They were sewn for a walk among the dead. Grave Walk: Your spells send 30% of their damage at 1 more monsters within 3 tiles of the target. Costs 1% mana. For: Mystic, Necromancer. (Requires level 580.)"
+								"They were sewn for a walk among the dead. Grave Walk: Your spells send 30% of their damage at 1 more monster within 3 tiles of the target. Costs 1% mana. For: Mystic, Necromancer. (Requires level 580.)"
 							]
 						},
 						{"h": "Stats", "p": ["Armor 11", "Death Absorb +4%", "Fire Absorb +5%", "Melee +1"]},
@@ -35979,7 +35979,7 @@
 						{
 							"h": "Description",
 							"p": [
-								"Light enough to run in. Loud enough to be followed. Reed Whistle: Your ranged hits send 40% of their damage at 1 more monsters within 3 tiles of the target. Costs 0.3% health, never below 35%. For: Ranger. (Requires level 14. Ranger line.)"
+								"Light enough to run in. Loud enough to be followed. Reed Whistle: Your ranged hits send 40% of their damage at 1 more monster within 3 tiles of the target. Costs 0.3% health, never below 35%. For: Ranger. (Requires level 14. Ranger line.)"
 							]
 						},
 						{"h": "Stats", "p": ["Defense 4", "Health on Hit +10", "Physical Penetration +2%"]},
@@ -48921,7 +48921,7 @@
 						{
 							"h": "What it does",
 							"p": [
-								"A splinter of the power bound in salvaged gear. Combine shards into orbs at the crafting bench (Economy > Salvage).",
+								"A splinter of the power bound in salvaged gear. Combine shards into orbs at the crafting bench (Trade > Salvage).",
 								"Shards per item: the rarity's base, up to 50% more by item level, +1 per modifier of T6 or better, +1 per empty socket. Uniques are never salvaged."
 							]
 						},
@@ -59151,7 +59151,7 @@
 						{
 							"h": "Selling",
 							"p": [
-								"Each week every material gets one of the demand multipliers x1.5, x1.25, x1, x1, x0.75 (Economy > Professions shows the week's board). Per material and day the broker pays the full price for 100 units, then 50% of it up to 200, then takes no more until the next day."
+								"Each week every material gets one of the demand multipliers x1.5, x1.25, x1, x1, x0.75 (Trade > Professions shows the week's board). Per material and day the broker pays the full price for 100 units, then 50% of it up to 200, then takes no more until the next day."
 							]
 						}
 					],
@@ -59783,7 +59783,7 @@
 						{
 							"h": "Em português",
 							"p": [
-								"Ninguém concorda sobre a noite em que aconteceu. O céu se partiu e pedras em chamas caíram como uma chuva lenta por uma estação inteira. Onde tocaram, a terra lembrou o fogo: florestas viraram cinza, os mortos se agitaram nos túmulos e as primeiras fendas se abriram como feridas que não fecham.",
+								"Ninguém concorda sobre a noite em que aconteceu. O céu se partiu e pedras em chamas caíram como uma chuva lenta por uma estação inteira. Onde tocaram, a terra lembrou o fogo: florestas viraram cinza, os mortos se agitaram nos túmulos e as primeiras Rifts se abriram como feridas que não fecham.",
 								"As Brasas ainda estão onde caíram. Algumas esfriaram. Outras ainda pulsam."
 							]
 						}
@@ -59828,7 +59828,7 @@
 						{
 							"h": "Em português",
 							"p": [
-								"A Arquivista Maelis mantém um registro de cada nome que o fogo devolveu: chefes, fendas, Presságios, as coisas das profundezas. Ela paga por relatos verdadeiros e queima os falsos. Sua tinta é misturada com cinza, para que o que foi escrito não possa ser apagado."
+								"A Arquivista Maelis mantém um registro de cada nome que o fogo devolveu: chefes, Rifts, Omens, as coisas das profundezas. Ela paga por relatos verdadeiros e queima os falsos. Sua tinta é misturada com cinza, para que o que foi escrito não possa ser apagado."
 							]
 						}
 					],
@@ -59850,7 +59850,7 @@
 						{
 							"h": "Em português",
 							"p": [
-								"Uma fenda é um lugar que caiu com uma Brasa e nunca terminou de pousar. Atravesse com uma chave e você caminha por um pedaço de outro lugar, enquanto ele durar. Cada uma tem um guardião. Sele-a e a fenda se fecha. Deixe-a aberta e ela lembrará do seu rosto."
+								"Uma Rift é um lugar que caiu com uma Brasa e nunca terminou de pousar. Atravesse com uma chave e você caminha por um pedaço de outro lugar, enquanto ele durar. Cada uma tem um guardião. Sele-a e a Rift se fecha. Deixe-a aberta e ela lembrará do seu rosto."
 							]
 						}
 					],
@@ -59872,7 +59872,7 @@
 						{
 							"h": "Em português",
 							"p": [
-								"Pisos de vidro negro sobre o nada. O Coro Velado ouve um canto lá embaixo e responde. O que vive na Fenda Abissal tem olhos demais, e aprendeu a fechar aqueles para os quais você olha."
+								"Pisos de vidro negro sobre o nada. O Coro Velado ouve um canto lá embaixo e responde. O que vive na Rift Abissal tem olhos demais, e aprendeu a fechar aqueles para os quais você olha."
 							]
 						}
 					],
@@ -59960,7 +59960,7 @@
 						{
 							"h": "Em português",
 							"p": [
-								"Algumas fendas não guardam um guardião. Guardam um arauto. Os fragmentos que deixam podem ser prensados em uma chave, e a chave abre a porta para o próprio Presságio: Sangrith da Lua de Sangue, Morvane a Coroa Oca, Thalcyra a Vidente da Tempestade. Cada um prevê a mesma coisa com uma voz diferente."
+								"Algumas Rifts não guardam um guardião. Guardam um arauto. Os fragmentos que deixam podem ser prensados em uma chave, e a chave abre a porta para o próprio Omen: Sangrith da Lua de Sangue, Morvane a Coroa Oca, Thalcyra a Vidente da Tempestade. Cada um prevê a mesma coisa com uma voz diferente."
 							]
 						}
 					],
@@ -60048,7 +60048,7 @@
 						{
 							"h": "Em português",
 							"p": [
-								"Um Presságio abatido não continua abatido. Una três fragmentos do seu arauto em um sigilo e ele retorna, Ascendido, atrás do Portão de Brasa. Os caídos esperam na antecâmara até que o Portão os deixe voltar. Ele sempre deixa, até o dia em que não deixa."
+								"Um Omen abatido não continua abatido. Una três fragmentos do seu arauto em um sigilo e ele retorna, Ascendido, atrás do Portão de Brasa. Os caídos esperam na antecâmara até que o Portão os deixe voltar. Ele sempre deixa, até o dia em que não deixa."
 							]
 						}
 					],
@@ -60070,7 +60070,7 @@
 						{
 							"h": "Em português",
 							"p": [
-								"Todo Presságio canta sobre uma só coisa: a primeira Brasa, a que nunca esfriou. Agora ela tem um nome, Ysgrath, e um batimento que se sente pela sola das botas. Ela lembra a noite vermelha, a corte oca e a tempestade, porque foi ela que os criou. Só quem encerrou os três pode ficar diante dela."
+								"Todo Omen canta sobre uma só coisa: a primeira Brasa, a que nunca esfriou. Agora ela tem um nome, Ysgrath, e um batimento que se sente pela sola das botas. Ela lembra a noite vermelha, a corte oca e a tempestade, porque foi ela que os criou. Só quem encerrou os três pode ficar diante dela."
 							]
 						}
 					],
@@ -60114,7 +60114,7 @@
 						{
 							"h": "Em português",
 							"p": [
-								"Kaelgor liderou o primeiro exército através de uma fenda em chamas e não encontrou do outro lado nada que valesse conquistar; então conquista o nosso, de novo e de novo. Seu estandarte é uma cortina de fogo. Seus soldados são quem ele matou da última vez."
+								"Kaelgor liderou o primeiro exército através de uma Rift em chamas e não encontrou do outro lado nada que valesse conquistar; então conquista o nosso, de novo e de novo. Seu estandarte é uma cortina de fogo. Seus soldados são quem ele matou da última vez."
 							]
 						}
 					],
@@ -60419,7 +60419,7 @@
 							"h": "The Ashen Chronicle",
 							"p": [
 								"The ash has always fallen on the broken world. This season it falls heavier and warmer, and Archivist Maelis, the Chronicler, has opened a new book. What the whole realm does together is written in it, and the world answers.",
-								"One chapter is open at a time. The whole realm writes it: every world boss slain, rift sealed, Omen and Ascended Omen defeated, Ashen Sepulchre cleared, character reaching a level and world event won counts for the chapter whose goal it is. When every goal is met the chapter is written and the world changes. Adventure > Chronicle shows the bars, your part and the top contributors."
+								"One chapter is open at a time. The whole realm writes it: every world boss slain, rift sealed, Omen and Ascended Omen defeated, Ashen Sepulchre cleared, character reaching a level and world event won counts for the chapter whose goal it is. When every goal is met the chapter is written and the world changes. System > Chronicle shows the bars, your part and the top contributors."
 							]
 						},
 						{
@@ -60485,7 +60485,7 @@
 							"h": "Em português",
 							"p": [
 								"I. As Cinzas se Adensam",
-								"Agora as cinzas caem mornas, e nas ruas da capital o vento já não as leva embora. Além das muralhas, as fendas pequenas se abrem mais rápido do que os guardiões da Vigília conseguem contar.",
+								"Agora as cinzas caem mornas, e nas ruas da capital o vento já não as leva embora. Além das muralhas, as Rifts pequenas se abrem mais rápido do que os guardiões da Vigília conseguem contar.",
 								"A Cronista escreveu uma única linha na primeira página: \"O mundo se lembra do que faz.\" Girem as chaves. Selem as feridas pequenas antes que aprendam a crescer, e deixem que os novos caçadores descubram a própria força.",
 								"Montes de cinza e rachaduras queimadas agora marcam o chão em volta do templo da capital."
 							]
@@ -60570,8 +60570,8 @@
 						{
 							"h": "Em português",
 							"p": [
-								"III. Presságios na Chuva de Cinzas",
-								"A lua de sangue de Sangrith foi vista sobre as fendas, a coroa oca de Morvane nas nuvens de cinza, a tempestade de Thalcyra nos níveis mais profundos. Os Presságios já não esperam atrás das suas chaves.",
+								"III. Omens na Chuva de Cinzas",
+								"A lua de sangue de Sangrith foi vista sobre as fendas, a coroa oca de Morvane nas nuvens de cinza, a tempestade de Thalcyra nos níveis mais profundos. Os Omens já não esperam atrás das suas chaves.",
 								"Prensem os fragmentos em chaves, entrem nas arenas deles e derrubem-nos antes que chegue o que eles anunciam. Acendam as fogueiras de guarda quando eles caírem.",
 								"Fogueiras de guarda queimam em volta do templo da capital."
 							]
@@ -60617,7 +60617,7 @@
 							"p": [
 								"IV. O Sepulcro Desperta",
 								"Embaixo da capital, o Sepulcro Cinzento respira. O que foi emparedado junto com Varkhul já não dorme entre uma incursão e outra; de noite, seus ossos batem contra uma escada selada sob a cidade.",
-								"Limpem o Sepulcro, enfrentem as formas Ascendidas dos Presságios, e a escada que os antigos guardiões muraram será nossa para descer.",
+								"Limpem o Sepulcro, enfrentem as formas Ascendidas dos Omens, e a escada que os antigos guardiões muraram será nossa para descer.",
 								"A Ossuary Stair, embaixo da capital, está aberta: o portão fica junto ao templo da capital."
 							]
 						}
@@ -60685,7 +60685,7 @@
 							"h": "The Memorial",
 							"p": [
 								"A plaza in the capital keeps the season: guardian statues for its realm firsts, statues for its records and memorial stones for the heroes who fell in Hardcore. Look at one to read it. A stone in the middle says what is remembered; when there are more names than statues, they turn every 10 minutes.",
-								"Every name is there by its player's choice (Adventure > Chronicle > Memorial): records and realm firsts are shown unless you turn them off, a Hardcore fall only after your yes, asked at the next login after the fall. You can change it any time. Each season starts a new Memorial; the website keeps the past ones."
+								"Every name is there by its player's choice (System > Chronicle > Memorial): records and realm firsts are shown unless you turn them off, a Hardcore fall only after your yes, asked at the next login after the fall. You can change it any time. Each season starts a new Memorial; the website keeps the past ones."
 							]
 						},
 						{
@@ -61199,13 +61199,13 @@
 									"Name Change",
 									"250",
 									"Service",
-									"Then use it in Character > Services, in a protection zone. You are logged out and return renamed."
+									"Then use it in System > Services, in a protection zone. You are logged out and return renamed."
 								],
 								[
 									"Vocation Change",
 									"400",
 									"Service",
-									"Then pick the vocation in Character > Services. Skills are kept, the passive tree is reset for free."
+									"Then pick the vocation in System > Services. Skills are kept, the passive tree is reset for free."
 								],
 								[
 									"Sex Change",
@@ -63181,55 +63181,55 @@
 									"Ember Steps",
 									"200",
 									"Cosmetic",
-									"Glowing ember prints smoulder where you walk. Seen by all. Character > Cosmetics."
+									"Glowing ember prints smoulder where you walk. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Frost Steps",
 									"200",
 									"Cosmetic",
-									"Each step leaves a print of rime. Seen by all. Character > Cosmetics."
+									"Each step leaves a print of rime. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Blood Trail",
 									"200",
 									"Cosmetic",
-									"Drops of blood mark your way. Seen by all. Character > Cosmetics."
+									"Drops of blood mark your way. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Ash Prints",
 									"200",
 									"Cosmetic",
-									"Grey ash settles in your footprints. Seen by all. Character > Cosmetics."
+									"Grey ash settles in your footprints. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Petal Trail",
 									"200",
 									"Cosmetic",
-									"Pink petals fall where you step. Seen by all. Character > Cosmetics."
+									"Pink petals fall where you step. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Venom Drips",
 									"200",
 									"Cosmetic",
-									"Green venom drips from your steps. Seen by all. Character > Cosmetics."
+									"Green venom drips from your steps. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Shadow Wisps",
 									"200",
 									"Cosmetic",
-									"Violet wisps of shadow curl behind you. Seen by all. Character > Cosmetics."
+									"Violet wisps of shadow curl behind you. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Gilded Steps",
 									"200",
 									"Cosmetic",
-									"Golden prints that sparkle a moment. Seen by all. Character > Cosmetics."
+									"Golden prints that sparkle a moment. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Storm Sparks",
 									"200",
 									"Cosmetic",
-									"Crackling sparks jump from every step. Seen by all. Character > Cosmetics."
+									"Crackling sparks jump from every step. Seen by all. Hero > Cosmetics."
 								]
 							],
 							"sprites": [
@@ -63264,55 +63264,55 @@
 									"Gilded Glow",
 									"250",
 									"Cosmetic",
-									"A warm golden line traces your outline. Seen by all. Character > Cosmetics."
+									"A warm golden line traces your outline. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Crimson Glow",
 									"250",
 									"Cosmetic",
-									"A blood-red line traces your outline. Seen by all. Character > Cosmetics."
+									"A blood-red line traces your outline. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Void Glow",
 									"250",
 									"Cosmetic",
-									"A deep violet line traces your outline. Seen by all. Character > Cosmetics."
+									"A deep violet line traces your outline. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Frost Glow",
 									"250",
 									"Cosmetic",
-									"A cold blue line traces your outline. Seen by all. Character > Cosmetics."
+									"A cold blue line traces your outline. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Verdant Glow",
 									"250",
 									"Cosmetic",
-									"A living green line traces your outline. Seen by all. Character > Cosmetics."
+									"A living green line traces your outline. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Ember Gradient",
 									"250",
 									"Cosmetic",
-									"Your outline runs red at your feet, burning gold at your crown. Seen by all. Character > Cosmetics."
+									"Your outline runs red at your feet, burning gold at your crown. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Storm Gradient",
 									"250",
 									"Cosmetic",
-									"Your outline runs deep blue below, white lightning above. Seen by all. Character > Cosmetics."
+									"Your outline runs deep blue below, white lightning above. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Radiant Pulse",
 									"250",
 									"Cosmetic",
-									"A golden outline that breathes in and out. Seen by all. Character > Cosmetics."
+									"A golden outline that breathes in and out. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Abyssal Pulse",
 									"250",
 									"Cosmetic",
-									"A violet outline of darkness that swells and fades. Seen by all. Character > Cosmetics."
+									"A violet outline of darkness that swells and fades. Seen by all. Hero > Cosmetics."
 								]
 							],
 							"sprites": [
@@ -63347,121 +63347,121 @@
 									"Ember Ring",
 									"300",
 									"Cosmetic",
-									"Four embers circle you, sparks trailing behind. Seen by all. Character > Cosmetics."
+									"Four embers circle you, sparks trailing behind. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Circling Skulls",
 									"300",
 									"Cosmetic",
-									"Three small skulls circle you, their eyes flaring green. Seen by all. Character > Cosmetics."
+									"Three small skulls circle you, their eyes flaring green. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Wisp Dance",
 									"300",
 									"Cosmetic",
-									"Pale wisps circle you, their tails waving. Seen by all. Character > Cosmetics."
+									"Pale wisps circle you, their tails waving. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Blade Ring",
 									"300",
 									"Cosmetic",
-									"Three small blades spin as they circle you. Seen by all. Character > Cosmetics."
+									"Three small blades spin as they circle you. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Rune Circle",
 									"300",
 									"Cosmetic",
-									"Violet runes circle you, changing as they glow. Seen by all. Character > Cosmetics."
+									"Violet runes circle you, changing as they glow. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Frost Shards",
 									"300",
 									"Cosmetic",
-									"Ice shards circle you, shedding flakes. Seen by all. Character > Cosmetics."
+									"Ice shards circle you, shedding flakes. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Venom Drops",
 									"300",
 									"Cosmetic",
-									"Green drops circle you and drip as they go. Seen by all. Character > Cosmetics."
+									"Green drops circle you and drip as they go. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Gilded Motes",
 									"300",
 									"Cosmetic",
-									"Five golden motes circle you, twinkling. Seen by all. Character > Cosmetics."
+									"Five golden motes circle you, twinkling. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Prism Rings",
 									"450",
 									"Cosmetic",
-									"Two rainbow rings of prism shards turn against each other, shedding glitter. Seen by all. Character > Cosmetics."
+									"Two rainbow rings of prism shards turn against each other, shedding glitter. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Neon Storm",
 									"300",
 									"Cosmetic",
-									"Neon bolts race round a tilted ring, arcing and throwing sparks. Seen by all. Character > Cosmetics."
+									"Neon bolts race round a tilted ring, arcing and throwing sparks. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Seraph Halo",
 									"300",
 									"Cosmetic",
-									"A golden halo over your head sheds feathers and glitter. Seen by all. Character > Cosmetics."
+									"A golden halo over your head sheds feathers and glitter. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Aurora Helix",
 									"300",
 									"Cosmetic",
-									"Green and pink lights wind up and down round you. Seen by all. Character > Cosmetics."
+									"Green and pink lights wind up and down round you. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Breathing Moons",
 									"300",
 									"Cosmetic",
-									"Five crescents breathe in and out in a shell of stars. Seen by all. Character > Cosmetics."
+									"Five crescents breathe in and out in a shell of stars. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Bluefire Comet",
 									"450",
 									"Cosmetic",
-									"A comet circles you, its fire burning down to blue flame. Seen by all. Character > Cosmetics."
+									"A comet circles you, its fire burning down to blue flame. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Candy Swarm",
 									"300",
 									"Cosmetic",
-									"A swarm of sweets and bright motes buzzes round you. Seen by all. Character > Cosmetics."
+									"A swarm of sweets and bright motes buzzes round you. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Twin Spirits",
 									"300",
 									"Cosmetic",
-									"A crimson and an azure spirit chase each other round you. Seen by all. Character > Cosmetics."
+									"A crimson and an azure spirit chase each other round you. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Ashen Rite Runes",
 									"300",
 									"Cosmetic",
-									"Runes of the Rite flip as they circle you, shedding embers. Seen by all. Character > Cosmetics."
+									"Runes of the Rite flip as they circle you, shedding embers. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Galaxy Spiral",
 									"450",
 									"Cosmetic",
-									"A spiral of stars turns round you and streams to its core. Seen by all. Character > Cosmetics."
+									"A spiral of stars turns round you and streams to its core. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Toxic Bubbles",
 									"300",
 									"Cosmetic",
-									"Bright bubbles rise round you and pop in a splash. Seen by all. Character > Cosmetics."
+									"Bright bubbles rise round you and pop in a splash. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Gold Fountain",
 									"300",
 									"Cosmetic",
-									"Coins and gems leap round you in a fountain of glints. Seen by all. Character > Cosmetics."
+									"Coins and gems leap round you in a fountain of glints. Seen by all. Hero > Cosmetics."
 								]
 							],
 							"sprites": [
@@ -63507,31 +63507,31 @@
 									"Dawn Ascent",
 									"200",
 									"Cosmetic",
-									"A column of dawn light rises round you when you gain a level. Seen by players nearby. Character > Cosmetics."
+									"A column of dawn light rises round you when you gain a level. Seen by players nearby. Hero > Cosmetics."
 								],
 								[
 									"Ember Ascent",
 									"200",
 									"Cosmetic",
-									"A crown of embers burns over you when you gain a level. Seen by players nearby. Character > Cosmetics."
+									"A crown of embers burns over you when you gain a level. Seen by players nearby. Hero > Cosmetics."
 								],
 								[
 									"Frost Ascent",
 									"200",
 									"Cosmetic",
-									"A ring of ice crystals rises round you when you gain a level. Seen by players nearby. Character > Cosmetics."
+									"A ring of ice crystals rises round you when you gain a level. Seen by players nearby. Hero > Cosmetics."
 								],
 								[
 									"Verdant Ascent",
 									"150",
 									"Cosmetic",
-									"Leaves bloom round you when you gain a level. Seen by players nearby. Character > Cosmetics."
+									"Leaves bloom round you when you gain a level. Seen by players nearby. Hero > Cosmetics."
 								],
 								[
 									"Void Ascent",
 									"250",
 									"Cosmetic",
-									"A violet rift opens and closes round you when you gain a level. Seen by players nearby. Character > Cosmetics."
+									"A violet rift opens and closes round you when you gain a level. Seen by players nearby. Hero > Cosmetics."
 								]
 							],
 							"sprites": [{"item": 2145}, {"item": 2187}, {"item": 2146}, {"item": 2149}, {"item": 2153}]
@@ -63556,31 +63556,31 @@
 									"Gilded Glint",
 									"200",
 									"Cosmetic",
-									"A golden burst flares over the corpse when it drops a Legendary item or better. Seen by players nearby. Character > Cosmetics."
+									"A golden burst flares over the corpse when it drops a Legendary item or better. Seen by players nearby. Hero > Cosmetics."
 								],
 								[
 									"Crimson Gleam",
 									"200",
 									"Cosmetic",
-									"A red burst flares over the corpse when it drops a Legendary item or better. Seen by players nearby. Character > Cosmetics."
+									"A red burst flares over the corpse when it drops a Legendary item or better. Seen by players nearby. Hero > Cosmetics."
 								],
 								[
 									"Starfall Find",
 									"250",
 									"Cosmetic",
-									"Stars fall over the corpse when it drops a Legendary item or better. Seen by players nearby. Character > Cosmetics."
+									"Stars fall over the corpse when it drops a Legendary item or better. Seen by players nearby. Hero > Cosmetics."
 								],
 								[
 									"Holy Seal Find",
 									"150",
 									"Cosmetic",
-									"A seal of light glows on the corpse when it drops a Legendary item or better. Seen by players nearby. Character > Cosmetics."
+									"A seal of light glows on the corpse when it drops a Legendary item or better. Seen by players nearby. Hero > Cosmetics."
 								],
 								[
 									"Royal Pyre",
 									"250",
 									"Cosmetic",
-									"A dome of violet fire rises over the corpse when it drops a Legendary item or better. Seen by players nearby. Character > Cosmetics."
+									"A dome of violet fire rises over the corpse when it drops a Legendary item or better. Seen by players nearby. Hero > Cosmetics."
 								]
 							],
 							"sprites": [{"item": 2154}, {"item": 2156}, {"item": 2150}, {"item": 2145}, {"item": 18414}]
@@ -63605,25 +63605,25 @@
 									"Windswept",
 									"200",
 									"Cosmetic",
-									"The monster you finish blows away as sand in the wind, top first. Seen by all. Character > Cosmetics."
+									"The monster you finish blows away as sand in the wind, top first. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Unravelling",
 									"200",
 									"Cosmetic",
-									"The monster you finish comes apart into its own pixels that drift and fade. Seen by all. Character > Cosmetics."
+									"The monster you finish comes apart into its own pixels that drift and fade. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Ashfall",
 									"200",
 									"Cosmetic",
-									"The monster you finish crumbles to grey ash and falls. Seen by all. Character > Cosmetics."
+									"The monster you finish crumbles to grey ash and falls. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Frostmelt",
 									"200",
 									"Cosmetic",
-									"The monster you finish freezes, shatters into shards and melts away. Seen by all. Character > Cosmetics."
+									"The monster you finish freezes, shatters into shards and melts away. Seen by all. Hero > Cosmetics."
 								]
 							],
 							"sprites": [{"item": 2147}, {"item": 2150}, {"item": 2147}, {"item": 2146}]
@@ -63648,157 +63648,157 @@
 									"Voidborn War Cries",
 									"250",
 									"Cosmetic",
-									"Iron Bellow, Red Frenzy and Bloodrage burst in violet; the bellow's rune turns arcane. Seen by all. Character > Cosmetics."
+									"Iron Bellow, Red Frenzy and Bloodrage burst in violet; the bellow's rune turns arcane. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Stormborn War Cries",
 									"250",
 									"Cosmetic",
-									"Iron Bellow, Red Frenzy and Bloodrage burst in storm blue. Seen by all. Character > Cosmetics."
+									"Iron Bellow, Red Frenzy and Bloodrage burst in storm blue. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Sunfire Hunt",
 									"250",
 									"Cosmetic",
-									"Skewering Line flies golden arrows, Feral Command fiery bolts, Wild Bond a storm vortex. Seen by all. Character > Cosmetics."
+									"Skewering Line flies golden arrows, Feral Command fiery bolts, Wild Bond a storm vortex. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Voidfire",
 									"250",
 									"Cosmetic",
-									"Doomtide, Forked Storm and Falling Pyre burn and crackle in violet. Seen by all. Character > Cosmetics."
+									"Doomtide, Forked Storm and Falling Pyre burn and crackle in violet. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Bloodfire",
 									"250",
 									"Cosmetic",
-									"Doomtide and Falling Pyre burn blood red. Seen by all. Character > Cosmetics."
+									"Doomtide and Falling Pyre burn blood red. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Dawnstep",
 									"250",
 									"Cosmetic",
-									"Shadow Veil, Shadow Step and Shadow Mend vanish in a pillar of light. Seen by all. Character > Cosmetics."
+									"Shadow Veil, Shadow Step and Shadow Mend vanish in a pillar of light. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Venom Smoke",
 									"250",
 									"Cosmetic",
-									"Smoke Bomb and Shadow Mend leave a green, venomous smoke. Seen by all. Character > Cosmetics."
+									"Smoke Bomb and Shadow Mend leave a green, venomous smoke. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Crimson Palms",
 									"250",
 									"Cosmetic",
-									"Ashen Fist, Sundering Palm and Pressure Points strike in red. Seen by all. Character > Cosmetics."
+									"Ashen Fist, Sundering Palm and Pressure Points strike in red. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Void Palms",
 									"250",
 									"Cosmetic",
-									"Ashen Fist, Sundering Palm and Pressure Points strike in violet. Seen by all. Character > Cosmetics."
+									"Ashen Fist, Sundering Palm and Pressure Points strike in violet. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Gilded Palms",
 									"250",
 									"Cosmetic",
-									"Sundering Palm, Pressure Points and Shadowfist Flurry strike in gold. Seen by all. Character > Cosmetics."
+									"Sundering Palm, Pressure Points and Shadowfist Flurry strike in gold. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Umbral Rite",
 									"250",
 									"Cosmetic",
-									"Zealotry, Purging Nova and Vow of Mending glow in violet. Seen by all. Character > Cosmetics."
+									"Zealotry, Purging Nova and Vow of Mending glow in violet. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Pyre Rite",
 									"250",
 									"Cosmetic",
-									"Zealotry and Purging Nova burn in red and fire. Seen by all. Character > Cosmetics."
+									"Zealotry and Purging Nova burn in red and fire. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Emberwreath",
 									"250",
 									"Cosmetic",
-									"Witchfire Bolt, Falling Pyre and Doomtide burn in a ring of banked embers. Seen by all. Character > Cosmetics."
+									"Witchfire Bolt, Falling Pyre and Doomtide burn in a ring of banked embers. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Glacial Spikes",
 									"250",
 									"Cosmetic",
-									"Rime Bloom and Frozen Crypt burst in tall spikes of ice. Seen by all. Character > Cosmetics."
+									"Rime Bloom and Frozen Crypt burst in tall spikes of ice. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Umbral Covenant",
 									"250",
 									"Cosmetic",
-									"Crimson Covenant spreads a ring of shadow instead of blood. Seen by all. Character > Cosmetics."
+									"Crimson Covenant spreads a ring of shadow instead of blood. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Aether Storm",
 									"250",
 									"Cosmetic",
-									"Forked Storm throws arcane orbs and violet lightning. Seen by all. Character > Cosmetics."
+									"Forked Storm throws arcane orbs and violet lightning. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Gloomswarm",
 									"250",
 									"Cosmetic",
-									"Blightswarm, Briar Prison and Primordial Squall burst in a cloud of shadow instead of spores. Seen by all. Character > Cosmetics."
+									"Blightswarm, Briar Prison and Primordial Squall burst in a cloud of shadow instead of spores. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Wildfire Pyre",
 									"250",
 									"Cosmetic",
-									"Martyr's Pyre and Pyre of Absolution burn in a flaring ring of fire. Seen by all. Character > Cosmetics."
+									"Martyr's Pyre and Pyre of Absolution burn in a flaring ring of fire. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Violet Verdict",
 									"250",
 									"Cosmetic",
-									"Bell of Reckoning, Rampart Quake and Pyre of Absolution strike in a violet dome. Seen by all. Character > Cosmetics."
+									"Bell of Reckoning, Rampart Quake and Pyre of Absolution strike in a violet dome. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Crimson Verdict",
 									"250",
 									"Cosmetic",
-									"Sanctum Verdict, Zealot's Wrath and Hammer of Ember Dawn flare in red. Seen by all. Character > Cosmetics."
+									"Sanctum Verdict, Zealot's Wrath and Hammer of Ember Dawn flare in red. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Gilded Verdict",
 									"250",
 									"Cosmetic",
-									"Judgment of Iron and Red Frenzy burst in gold instead of red. Seen by all. Character > Cosmetics."
+									"Judgment of Iron and Red Frenzy burst in gold instead of red. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Azure Palms",
 									"250",
 									"Cosmetic",
-									"Thousand-Echo Palm and Tidal Palm strike in cold blue. Seen by all. Character > Cosmetics."
+									"Thousand-Echo Palm and Tidal Palm strike in cold blue. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Golden Lance",
 									"250",
 									"Cosmetic",
-									"Chi Lance and Mistborne Strike strike in gold. Seen by all. Character > Cosmetics."
+									"Chi Lance and Mistborne Strike strike in gold. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Bloodied Knuckles",
 									"250",
 									"Cosmetic",
-									"Hollow Knuckle strikes in red, Chi Lance and Thousand-Echo Palm send a wave of blood. Seen by all. Character > Cosmetics."
+									"Hollow Knuckle strikes in red, Chi Lance and Thousand-Echo Palm send a wave of blood. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Gravefire",
 									"250",
 									"Cosmetic",
-									"Blightbrand burns with grave-light, not venom. Seen by all. Character > Cosmetics."
+									"Blightbrand burns with grave-light, not venom. Seen by all. Hero > Cosmetics."
 								],
 								[
 									"Wail of the Rift",
 									"250",
 									"Cosmetic",
-									"Soulrend Beam opens a rift of arcane light. Seen by all. Character > Cosmetics."
+									"Soulrend Beam opens a rift of arcane light. Seen by all. Hero > Cosmetics."
 								]
 							],
 							"sprites": [
@@ -63850,25 +63850,25 @@
 									"Ember Labels",
 									"150",
 									"Cosmetic",
-									"Your highlighted loot labels sit on smouldering ember. Rarity colours stay. Character > Cosmetics."
+									"Your highlighted loot labels sit on smouldering ember. Rarity colours stay. Hero > Cosmetics."
 								],
 								[
 									"Verdant Labels",
 									"150",
 									"Cosmetic",
-									"Your highlighted loot labels sit on deep green. Rarity colours stay. Character > Cosmetics."
+									"Your highlighted loot labels sit on deep green. Rarity colours stay. Hero > Cosmetics."
 								],
 								[
 									"Azure Labels",
 									"150",
 									"Cosmetic",
-									"Your highlighted loot labels sit on night blue. Rarity colours stay. Character > Cosmetics."
+									"Your highlighted loot labels sit on night blue. Rarity colours stay. Hero > Cosmetics."
 								],
 								[
 									"Royal Labels",
 									"150",
 									"Cosmetic",
-									"Your highlighted loot labels sit on royal violet. Rarity colours stay. Character > Cosmetics."
+									"Your highlighted loot labels sit on royal violet. Rarity colours stay. Hero > Cosmetics."
 								]
 							],
 							"sprites": [{"item": 18420}, {"item": 18415}, {"item": 18418}, {"item": 18414}]
@@ -63893,31 +63893,31 @@
 									"Cinder Name",
 									"200",
 									"Cosmetic",
-									"Your name in chat glows cinder orange for everyone. Character > Cosmetics."
+									"Your name in chat glows cinder orange for everyone. Hero > Cosmetics."
 								],
 								[
 									"Frost Name",
 									"200",
 									"Cosmetic",
-									"Your name in chat shows frost blue for everyone. Character > Cosmetics."
+									"Your name in chat shows frost blue for everyone. Hero > Cosmetics."
 								],
 								[
 									"Verdant Name",
 									"200",
 									"Cosmetic",
-									"Your name in chat shows leaf green for everyone. Character > Cosmetics."
+									"Your name in chat shows leaf green for everyone. Hero > Cosmetics."
 								],
 								[
 									"Amethyst Name",
 									"200",
 									"Cosmetic",
-									"Your name in chat shows amethyst for everyone. Character > Cosmetics."
+									"Your name in chat shows amethyst for everyone. Hero > Cosmetics."
 								],
 								[
 									"Rose Name",
 									"200",
 									"Cosmetic",
-									"Your name in chat shows rose for everyone. Character > Cosmetics."
+									"Your name in chat shows rose for everyone. Hero > Cosmetics."
 								]
 							],
 							"sprites": [{"item": 2147}, {"item": 2146}, {"item": 2149}, {"item": 2150}, {"item": 2145}]
@@ -64053,43 +64053,43 @@
 									"Lantern Wisp",
 									"400",
 									"Pet (small abilities)",
-									"A pet that mends you below half health and later wards you. Call it in Character > Pets from level 25."
+									"A pet that mends you below half health and later wards you. Call it in Hero > Pets from level 25."
 								],
 								[
 									"Hoarder Squirrel",
 									"400",
 									"Pet (small abilities)",
-									"A pet that finds more gold in your kills and later more items. Call it in Character > Pets from level 25."
+									"A pet that finds more gold in your kills and later more items. Call it in Hero > Pets from level 25."
 								],
 								[
 									"Ember Parrot",
 									"400",
 									"Pet (small abilities)",
-									"A pet that mends you below half health and later wards you. Call it in Character > Pets from level 25."
+									"A pet that mends you below half health and later wards you. Call it in Hero > Pets from level 25."
 								],
 								[
 									"Rime Penguin",
 									"400",
 									"Pet (small abilities)",
-									"A pet that finds more gold in your kills and later more items. Call it in Character > Pets from level 25."
+									"A pet that finds more gold in your kills and later more items. Call it in Hero > Pets from level 25."
 								],
 								[
 									"Ashen Hare",
 									"400",
 									"Pet (small abilities)",
-									"A pet that mends you below half health and later wards you. Call it in Character > Pets from level 25."
+									"A pet that mends you below half health and later wards you. Call it in Hero > Pets from level 25."
 								],
 								[
 									"Bog Frog",
 									"400",
 									"Pet (small abilities)",
-									"A pet that finds more gold in your kills and later more items. Call it in Character > Pets from level 25."
+									"A pet that finds more gold in your kills and later more items. Call it in Hero > Pets from level 25."
 								],
 								[
 									"Dusk Moth",
 									"400",
 									"Pet (small abilities)",
-									"A pet that mends you below half health and later wards you. Call it in Character > Pets from level 25."
+									"A pet that mends you below half health and later wards you. Call it in Hero > Pets from level 25."
 								]
 							],
 							"sprites": [
@@ -64122,55 +64122,55 @@
 									"Falconer's Regalia",
 									"300",
 									"Cosmetic",
-									"Transmog looks: a crested circlet, plate and greaves of the old falconers. Character > Transmog."
+									"Transmog looks: a crested circlet, plate and greaves of the old falconers. Hero > Transmog."
 								],
 								[
 									"Lionguard",
 									"350",
 									"Cosmetic",
-									"Transmog looks: the gilded lion helmet, plate, shield and spellbook. Character > Transmog."
+									"Transmog looks: the gilded lion helmet, plate, shield and spellbook. Hero > Transmog."
 								],
 								[
 									"Gravecloak",
 									"350",
 									"Cosmetic",
-									"Transmog looks: hooded skull, bone-ribbed plate, legs and boots. Character > Transmog."
+									"Transmog looks: hooded skull, bone-ribbed plate, legs and boots. Hero > Transmog."
 								],
 								[
 									"Soulforged",
 									"400",
 									"Cosmetic",
-									"Transmog looks: soulshell plate, soulshanks, soulwalkers, soulbastion. Character > Transmog."
+									"Transmog looks: soulshell plate, soulshanks, soulwalkers, soulbastion. Hero > Transmog."
 								],
 								[
 									"Soulstalker",
 									"350",
 									"Cosmetic",
-									"Transmog looks: the soulshroud, soulstrider legs, soulstalker boots. Character > Transmog."
+									"Transmog looks: the soulshroud, soulstrider legs, soulstalker boots. Hero > Transmog."
 								],
 								[
 									"Mothwing",
 									"350",
 									"Cosmetic",
-									"Transmog looks: a green mothwing helmet, plate, legs and boots. Character > Transmog."
+									"Transmog looks: a green mothwing helmet, plate, legs and boots. Hero > Transmog."
 								],
 								[
 									"Cobra Regalia",
 									"300",
 									"Cosmetic",
-									"Transmog looks: the cobra hood, sword, wand and rod. Character > Transmog."
+									"Transmog looks: the cobra hood, sword, wand and rod. Hero > Transmog."
 								],
 								[
 									"Lionguard Arms",
 									"300",
 									"Cosmetic",
-									"Transmog looks: the lion longsword, axe, hammer, longbow, rod and wand. Character > Transmog."
+									"Transmog looks: the lion longsword, axe, hammer, longbow, rod and wand. Hero > Transmog."
 								],
 								[
 									"Grand Sanguine",
 									"350",
 									"Cosmetic",
-									"Transmog looks: grand sanguine blade, cudgel, hatchet, bow and coil. Character > Transmog."
+									"Transmog looks: grand sanguine blade, cudgel, hatchet, bow and coil. Hero > Transmog."
 								]
 							],
 							"sprites": [
@@ -64205,37 +64205,37 @@
 									"Emberforge Gate",
 									"250",
 									"Cosmetic",
-									"Town Portal style: a gate of molten rock that spills embers. Choose it in Character > Portal Style."
+									"Town Portal style: a gate of molten rock that spills embers. Choose it in Hero > Portal Style."
 								],
 								[
 									"Rimeglass Gate",
 									"250",
 									"Cosmetic",
-									"Town Portal style: a frame of blue ice that hums with cold. Choose it in Character > Portal Style."
+									"Town Portal style: a frame of blue ice that hums with cold. Choose it in Hero > Portal Style."
 								],
 								[
 									"Verdant Gate",
 									"250",
 									"Cosmetic",
-									"Town Portal style: a gate overgrown with living green. Choose it in Character > Portal Style."
+									"Town Portal style: a gate overgrown with living green. Choose it in Hero > Portal Style."
 								],
 								[
 									"Gilded Gate",
 									"300",
 									"Cosmetic",
-									"Town Portal style: a golden arch full of sunlight. Choose it in Character > Portal Style."
+									"Town Portal style: a golden arch full of sunlight. Choose it in Hero > Portal Style."
 								],
 								[
 									"Bloodmoon Gate",
 									"300",
 									"Cosmetic",
-									"Town Portal style: a red gate under a blood moon. Choose it in Character > Portal Style."
+									"Town Portal style: a red gate under a blood moon. Choose it in Hero > Portal Style."
 								],
 								[
 									"Sanctum Gate",
 									"300",
 									"Cosmetic",
-									"Town Portal style: a white palace door with a red veil. Choose it in Character > Portal Style."
+									"Town Portal style: a white palace door with a red veil. Choose it in Hero > Portal Style."
 								]
 							],
 							"sprites": [
@@ -64267,55 +64267,55 @@
 									"Stone Seat",
 									"120",
 									"Cosmetic",
-									"Hideout decoration (Furniture), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Character > Hideout."
+									"Hideout decoration (Furniture), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Hero > Hideout."
 								],
 								[
 									"Wyrmbone Throne",
 									"300",
 									"Cosmetic",
-									"Hideout decoration (Furniture), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Character > Hideout."
+									"Hideout decoration (Furniture), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Hero > Hideout."
 								],
 								[
 									"Tall Candelabrum",
 									"150",
 									"Cosmetic",
-									"Hideout decoration (Lights), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Character > Hideout."
+									"Hideout decoration (Lights), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Hero > Hideout."
 								],
 								[
 									"Gargoyle",
 									"200",
 									"Cosmetic",
-									"Hideout decoration (Statues), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Character > Hideout."
+									"Hideout decoration (Statues), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Hero > Hideout."
 								],
 								[
 									"Mourning Angel",
 									"200",
 									"Cosmetic",
-									"Hideout decoration (Statues), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Character > Hideout."
+									"Hideout decoration (Statues), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Hero > Hideout."
 								],
 								[
 									"Black Crystal",
 									"250",
 									"Cosmetic",
-									"Hideout decoration (Statues), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Character > Hideout."
+									"Hideout decoration (Statues), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Hero > Hideout."
 								],
 								[
 									"Wyrm Banner",
 									"150",
 									"Cosmetic",
-									"Hideout decoration (Banners), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Character > Hideout."
+									"Hideout decoration (Banners), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Hero > Hideout."
 								],
 								[
 									"Azure Tapestry",
 									"100",
 									"Cosmetic",
-									"Hideout decoration (Wall), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Character > Hideout."
+									"Hideout decoration (Wall), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Hero > Hideout."
 								],
 								[
 									"Woven Rug",
 									"80",
 									"Cosmetic",
-									"Hideout decoration (Rugs), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Character > Hideout."
+									"Hideout decoration (Rugs), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Hero > Hideout."
 								]
 							],
 							"sprites": [
@@ -64350,73 +64350,73 @@
 									"Cryptbone",
 									"350",
 									"Cosmetic",
-									"Bone and grave iron lit by green soul fire. Appearance set (13 looks), account-wide. Character > Transmog."
+									"Bone and grave iron lit by green soul fire. Appearance set (13 looks), account-wide. Hero > Transmog."
 								],
 								[
 									"Wildroot",
 									"350",
 									"Cosmetic",
-									"Living wood, bark and leaf of the old groves, bound in bronze. Appearance set (13 looks), account-wide. Character > Transmog."
+									"Living wood, bark and leaf of the old groves, bound in bronze. Appearance set (13 looks), account-wide. Hero > Transmog."
 								],
 								[
 									"Moonsilver",
 									"350",
 									"Cosmetic",
-									"Pale silver and night-blue cloth under a crescent moon. Appearance set (13 looks), account-wide. Character > Transmog."
+									"Pale silver and night-blue cloth under a crescent moon. Appearance set (13 looks), account-wide. Hero > Transmog."
 								],
 								[
 									"Rimeglass Warplate",
 									"250",
 									"Cosmetic",
-									"Blue glacier crystal that never melts. Appearance set (6 looks), account-wide. Character > Transmog."
+									"Blue glacier crystal that never melts. Appearance set (6 looks), account-wide. Hero > Transmog."
 								],
 								[
 									"Rimeglass Vestments",
 									"250",
 									"Cosmetic",
-									"Blue glacier crystal that never melts. Appearance set (6 looks), account-wide. Character > Transmog."
+									"Blue glacier crystal that never melts. Appearance set (6 looks), account-wide. Hero > Transmog."
 								],
 								[
 									"Rimeglass Hunter's Garb",
 									"250",
 									"Cosmetic",
-									"Blue glacier crystal that never melts. Appearance set (6 looks), account-wide. Character > Transmog."
+									"Blue glacier crystal that never melts. Appearance set (6 looks), account-wide. Hero > Transmog."
 								],
 								[
 									"Emeraldine Warplate",
 									"250",
 									"Cosmetic",
-									"Royal gold set with cut emeralds. Appearance set (6 looks), account-wide. Character > Transmog."
+									"Royal gold set with cut emeralds. Appearance set (6 looks), account-wide. Hero > Transmog."
 								],
 								[
 									"Emeraldine Vestments",
 									"250",
 									"Cosmetic",
-									"Royal gold set with cut emeralds. Appearance set (6 looks), account-wide. Character > Transmog."
+									"Royal gold set with cut emeralds. Appearance set (6 looks), account-wide. Hero > Transmog."
 								],
 								[
 									"Emeraldine Hunter's Garb",
 									"250",
 									"Cosmetic",
-									"Royal gold set with cut emeralds. Appearance set (6 looks), account-wide. Character > Transmog."
+									"Royal gold set with cut emeralds. Appearance set (6 looks), account-wide. Hero > Transmog."
 								],
 								[
 									"Thornwild Warplate",
 									"250",
 									"Cosmetic",
-									"Green leaf armour on orange heartwood. Appearance set (6 looks), account-wide. Character > Transmog."
+									"Green leaf armour on orange heartwood. Appearance set (6 looks), account-wide. Hero > Transmog."
 								],
 								[
 									"Thornwild Vestments",
 									"250",
 									"Cosmetic",
-									"Green leaf armour on orange heartwood. Appearance set (6 looks), account-wide. Character > Transmog."
+									"Green leaf armour on orange heartwood. Appearance set (6 looks), account-wide. Hero > Transmog."
 								],
 								[
 									"Thornwild Hunter's Garb",
 									"250",
 									"Cosmetic",
-									"Green leaf armour on orange heartwood. Appearance set (6 looks), account-wide. Character > Transmog."
+									"Green leaf armour on orange heartwood. Appearance set (6 looks), account-wide. Hero > Transmog."
 								]
 							],
 							"sprites": [

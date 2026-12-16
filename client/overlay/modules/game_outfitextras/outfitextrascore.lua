@@ -3,8 +3,8 @@
 -- outfit, mount, aura and shader itself; the rows below are its other categories. These cosmetics a character owns were
 -- only reachable elsewhere: wings (the outfit packet's wings list, which the stock
 -- window has no row for), outlines, footprints, kill effects, loot label accents, chat name colours, the spell effect
--- skin of the character's class line (all Character > Cosmetics, server cosmetics.lua), the name plate frame (Info &
--- Services > Services, server shop.lua) and the pet (Character > Pets). Each is one category of the window's card grid
+-- skin of the character's class line (all Hero > Cosmetics, server cosmetics.lua), the name plate frame (Info &
+-- Services > Services, server shop.lua) and the pet (Hero > Pets). Each is one category of the window's card grid
 -- and one card of its Equipped now strip: the owned choices first, then the locked ones greyed out (game_unlocks rule;
 -- "Only mine" hides them). An option or a locked choice also carries the server's row (`row`, for the preview) and a
 -- pet's `look`.
@@ -254,7 +254,7 @@ end
 -- tooltip of a row's value box: what is locked
 function E.tooltip(row)
   if type(row) ~= 'table' or (row.locked or 0) <= 0 then return nil end
-  return tr('%d more not unlocked yet. See Character > Cosmetics and the Store.', row.locked)
+  return tr('%d more not unlocked yet. See Hero > Cosmetics and the Store.', row.locked)
 end
 
 -- ---------------------------------------------------------------- Ok

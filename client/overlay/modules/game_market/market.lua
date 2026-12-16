@@ -1,4 +1,4 @@
--- Market: our own player market for gold and Chaos Coins (Economy > Market in the top menu, Alt+E; the market item
+-- Market: our own player market for gold and Chaos Coins (Trade > Market in the top menu, Alt+E; the market item
 -- of a depot locker opens it too). Server: server/data/scripts/chaos/market.lua, extended opcode 221 (JSON {action,
 -- data}, long answers in parts joined by ProtocolGame.registerExtendedJSONOpcode). The logic without client API is
 -- marketview.lua (marketview_test.lua).

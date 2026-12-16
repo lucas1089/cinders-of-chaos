@@ -348,9 +348,9 @@ local cfg = {
 			name = "Services", parent = P_PREMIUM, icon = {item = 12466},
 			offers = {
 				{kind = "service", service = "nameToken", icon = 25427, cost = 250, name = "Name Change",
-					description = "Then use it in Character > Services, in a protection zone. You are logged out and return renamed."},
+					description = "Then use it in System > Services, in a protection zone. You are logged out and return renamed."},
 				{kind = "service", service = "vocationToken", icon = 2175, cost = 400, name = "Vocation Change",
-					description = "Then pick the vocation in Character > Services. Skills are kept, the passive tree is reset for free."},
+					description = "Then pick the vocation in System > Services. Skills are kept, the passive tree is reset for free."},
 				{kind = "service", service = "sexChange", icon = 9019, cost = 100, name = "Sex Change",
 					description = "Your character changes sex at once. Every outfit and addon you own comes along."},
 				{kind = "service", service = "skullRemover", icon = 2229, cost = 150, name = "Frag & Skull Remover",
@@ -641,20 +641,20 @@ local cfg = {
 			name = "Pets", parent = P_COSMETICS, icon = {outfit = {type = 294, rotating = true}},
 			offers = {
 				{kind = "unlock", unlock = "petLanternWisp", look = 294, icon = 2050, cost = 400, name = "Lantern Wisp",
-					description = "A pet that mends you below half health and later wards you. Call it in Character > Pets from level 25."},
+					description = "A pet that mends you below half health and later wards you. Call it in Hero > Pets from level 25."},
 				{kind = "unlock", unlock = "petHoarderSquirrel", look = 274, icon = 2148, cost = 400, name = "Hoarder Squirrel",
-					description = "A pet that finds more gold in your kills and later more items. Call it in Character > Pets from level 25."},
+					description = "A pet that finds more gold in your kills and later more items. Call it in Hero > Pets from level 25."},
 				-- >>> Wardrobe: five more pets, the same two ability pairs (pets_config.lua; boss pets are never sold)
 				{kind = "unlock", unlock = "petEmberParrot", look = 217, icon = 2050, cost = 400, name = "Ember Parrot",
-					description = "A pet that mends you below half health and later wards you. Call it in Character > Pets from level 25."},
+					description = "A pet that mends you below half health and later wards you. Call it in Hero > Pets from level 25."},
 				{kind = "unlock", unlock = "petRimePenguin", look = 250, icon = 2148, cost = 400, name = "Rime Penguin",
-					description = "A pet that finds more gold in your kills and later more items. Call it in Character > Pets from level 25."},
+					description = "A pet that finds more gold in your kills and later more items. Call it in Hero > Pets from level 25."},
 				{kind = "unlock", unlock = "petAshenHare", look = 262, icon = 2050, cost = 400, name = "Ashen Hare",
-					description = "A pet that mends you below half health and later wards you. Call it in Character > Pets from level 25."},
+					description = "A pet that mends you below half health and later wards you. Call it in Hero > Pets from level 25."},
 				{kind = "unlock", unlock = "petBogFrog", look = 224, icon = 2148, cost = 400, name = "Bog Frog",
-					description = "A pet that finds more gold in your kills and later more items. Call it in Character > Pets from level 25."},
+					description = "A pet that finds more gold in your kills and later more items. Call it in Hero > Pets from level 25."},
 				{kind = "unlock", unlock = "petDuskMoth", look = DUSK_MOTH_LOOK, icon = 2050, cost = 400, name = "Dusk Moth",
-					description = "A pet that mends you below half health and later wards you. Call it in Character > Pets from level 25."}
+					description = "A pet that mends you below half health and later wards you. Call it in Hero > Pets from level 25."}
 				-- <<< Wardrobe
 			}
 		},
@@ -664,24 +664,24 @@ local cfg = {
 			name = "Appearances", parent = P_COSMETICS, icon = {item = 2472},
 			offers = {
 				{kind = "unlock", unlock = "transmog_falconer", icon = 27200, cost = 300, name = "Falconer's Regalia", gift = false,
-					description = "Transmog looks: a crested circlet, plate and greaves of the old falconers. Character > Transmog."},
+					description = "Transmog looks: a crested circlet, plate and greaves of the old falconers. Hero > Transmog."},
 				{kind = "unlock", unlock = "transmog_lionguard", icon = 27402, cost = 350, name = "Lionguard", gift = false,
-					description = "Transmog looks: the gilded lion helmet, plate, shield and spellbook. Character > Transmog."},
+					description = "Transmog looks: the gilded lion helmet, plate, shield and spellbook. Hero > Transmog."},
 				-- >>> Wardrobe: seven more sets (transmog_config.lua; achievement and boss sets are never sold)
 				{kind = "unlock", unlock = "transmog_gravecloak", icon = 26709, cost = 350, name = "Gravecloak", gift = false,
-					description = "Transmog looks: hooded skull, bone-ribbed plate, legs and boots. Character > Transmog."},
+					description = "Transmog looks: hooded skull, bone-ribbed plate, legs and boots. Hero > Transmog."},
 				{kind = "unlock", unlock = "transmog_soulforged", icon = 27389, cost = 400, name = "Soulforged", gift = false,
-					description = "Transmog looks: soulshell plate, soulshanks, soulwalkers, soulbastion. Character > Transmog."},
+					description = "Transmog looks: soulshell plate, soulshanks, soulwalkers, soulbastion. Hero > Transmog."},
 				{kind = "unlock", unlock = "transmog_soulstalker", icon = 27391, cost = 350, name = "Soulstalker", gift = false,
-					description = "Transmog looks: the soulshroud, soulstrider legs, soulstalker boots. Character > Transmog."},
+					description = "Transmog looks: the soulshroud, soulstrider legs, soulstalker boots. Hero > Transmog."},
 				{kind = "unlock", unlock = "transmog_mothwing", icon = 28383, cost = 350, name = "Mothwing", gift = false,
-					description = "Transmog looks: a green mothwing helmet, plate, legs and boots. Character > Transmog."},
+					description = "Transmog looks: a green mothwing helmet, plate, legs and boots. Hero > Transmog."},
 				{kind = "unlock", unlock = "transmog_cobra", icon = 27213, cost = 300, name = "Cobra Regalia", gift = false,
-					description = "Transmog looks: the cobra hood, sword, wand and rod. Character > Transmog."},
+					description = "Transmog looks: the cobra hood, sword, wand and rod. Hero > Transmog."},
 				{kind = "unlock", unlock = "transmog_lionarms", icon = 27400, cost = 300, name = "Lionguard Arms", gift = false,
-					description = "Transmog looks: the lion longsword, axe, hammer, longbow, rod and wand. Character > Transmog."},
+					description = "Transmog looks: the lion longsword, axe, hammer, longbow, rod and wand. Hero > Transmog."},
 				{kind = "unlock", unlock = "transmog_sanguine", icon = 27459, cost = 350, name = "Grand Sanguine", gift = false,
-					description = "Transmog looks: grand sanguine blade, cudgel, hatchet, bow and coil. Character > Transmog."}
+					description = "Transmog looks: grand sanguine blade, cudgel, hatchet, bow and coil. Hero > Transmog."}
 				-- <<< Wardrobe
 			}
 		},
@@ -691,17 +691,17 @@ local cfg = {
 			name = "Portal Styles", parent = P_COSMETICS, icon = {item = 29633},
 			offers = {
 				{kind = "unlock", unlock = "portal_emberforge", icon = 29640, cost = 250, name = "Emberforge Gate",
-					description = "Town Portal style: a gate of molten rock that spills embers. Choose it in Character > Portal Style."},
+					description = "Town Portal style: a gate of molten rock that spills embers. Choose it in Hero > Portal Style."},
 				{kind = "unlock", unlock = "portal_rimeglass", icon = 29641, cost = 250, name = "Rimeglass Gate",
-					description = "Town Portal style: a frame of blue ice that hums with cold. Choose it in Character > Portal Style."},
+					description = "Town Portal style: a frame of blue ice that hums with cold. Choose it in Hero > Portal Style."},
 				{kind = "unlock", unlock = "portal_verdant", icon = 29632, cost = 250, name = "Verdant Gate",
-					description = "Town Portal style: a gate overgrown with living green. Choose it in Character > Portal Style."},
+					description = "Town Portal style: a gate overgrown with living green. Choose it in Hero > Portal Style."},
 				{kind = "unlock", unlock = "portal_gilded", icon = 29630, cost = 300, name = "Gilded Gate",
-					description = "Town Portal style: a golden arch full of sunlight. Choose it in Character > Portal Style."},
+					description = "Town Portal style: a golden arch full of sunlight. Choose it in Hero > Portal Style."},
 				{kind = "unlock", unlock = "portal_bloodmoon", icon = 29631, cost = 300, name = "Bloodmoon Gate",
-					description = "Town Portal style: a red gate under a blood moon. Choose it in Character > Portal Style."},
+					description = "Town Portal style: a red gate under a blood moon. Choose it in Hero > Portal Style."},
 				{kind = "unlock", unlock = "portal_sanctum", icon = 29636, cost = 300, name = "Sanctum Gate",
-					description = "Town Portal style: a white palace door with a red veil. Choose it in Character > Portal Style."}
+					description = "Town Portal style: a white palace door with a red veil. Choose it in Hero > Portal Style."}
 			}
 		},
 		-- >>> Hideouts (hideout.lua): decorations for the character's hideout; offers, prices and texts live in

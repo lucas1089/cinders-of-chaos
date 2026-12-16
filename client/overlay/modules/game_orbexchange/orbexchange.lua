@@ -6,7 +6,7 @@
 --                     book {base, quote, asks, bids, last, open, high, low, change, vol, volQuote, points, trades, mine} |
 --                     mine {open, closed, fills, owed, max} | wallet {gold, have} | done {what, text} | error {text}
 -- The logic without client API is in orbexchangeview.lua (OrbExchangeView, tested by orbexchangeview_test.lua).
--- Menu: Economy > Orb Exchange (ChaosTopBar.addEntry); the Market window gets an "Orb Exchange" button.
+-- Menu: Trade > Orb Exchange (ChaosTopBar.addEntry); the Market window gets an "Orb Exchange" button.
 
 local OPCODE = 209
 local V = OrbExchangeView
