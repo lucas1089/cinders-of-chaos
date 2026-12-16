@@ -10,19 +10,74 @@
 --     it at every hit (measured: about 150 a second at 300 bots, game loop tasks up to 300 ms), so keep the bots
 --     healed and in areas of their level (loadtest.py setup --spread, --area-level). Note: the base server's
 --     creature:addHealth takes (type, value), so the script uses creature:setHealth;
+--   * the casting bots of run --classes (docs/BETA_READINESS.md B5): at login a bot with an empty weapon hand gets the
+--     hand weapons of its class's starter kit (newplayer_config.lua, ChaosNewPlayer.kitFor: wieldable by the class from
+--     level 1, the weapon type its weapon lines need; setup writes lastlogin, so the kit itself never comes). At its
+--     check a bot gets its mana back to full and faces its target (the wave spells go where the caster looks). Without
+--     the three the bots' spells fail on the server and the test makes less load than players do;
 --   * the bots are checked in 4 groups, one group every 500 ms (every bot once in 2 s), so the script itself is a few
---     small tasks and no stall; one console line a minute: [loadtest-hunt] t=<unix time> bots=<n> fighting=<n>.
+--     small tasks and no stall; one console line a minute:
+--     [loadtest-hunt] t=<unix time> bots=<n> fighting=<n> armed=<n> faced=<n> mana_used=<n>
+--     armed: online bots with a weapon in a hand; faced: turns to the target in that minute; mana_used: the mana given
+--     back in that minute: what the bots' spells cost, less their regeneration (a refused spell costs none).
 -- Use: copy to <server>/data/scripts/zz_loadtest_hunt.lua with the probe (loadtest_probe.lua), restart, run the load
 -- test with --hunt, then DELETE both copies and restart again.
 local PREFIX = "Loadbot "
 local GROUPS = 4
 local STEP_MS = 500
 local RANGE = 5
+local HANDS = {left = CONST_SLOT_LEFT, right = CONST_SLOT_RIGHT}
 
 local bots = {} -- player id -> true
 
 local function isBot(player)
 	return player:getName():sub(1, #PREFIX) == PREFIX
+end
+
+-- the hand weapons of the class's starter kit into the empty hands; returns how many were put on
+local function arm(player)
+	if not (ChaosNewPlayer and ChaosNewPlayer.kitFor) then
+		if not Chaos then
+			dofile("data/scripts/chaos/chaos_constants.lua")
+		end
+		dofile("data/scripts/chaos/newplayer_core.lua")
+	end
+	local NP = ChaosNewPlayer
+	local kit = NP.kitFor(player:getVocation():getId())
+	if not kit then
+		return 0
+	end
+	-- the engine takes a sword in the shield hand only while the dual-wield storage is set (newplayer.lua giveWearable)
+	if ChaosClasses and ChaosClasses.syncDualWield then
+		ChaosClasses.syncDualWield(player)
+	end
+	local put = 0
+	for _, e in ipairs(kit.equip) do
+		local slot = HANDS[e.slot]
+		if slot and e.id and not player:getSlotItem(slot) then
+			local id = NP.equipFor(e, player:getLevel())
+			if player:addItem(id, 1, false, 1, slot) then
+				put = put + 1
+			end
+		end
+	end
+	return put
+end
+
+local function armed(player)
+	return player:getSlotItem(CONST_SLOT_LEFT) ~= nil or player:getSlotItem(CONST_SLOT_RIGHT) ~= nil
+end
+
+-- the direction from a to b along the longer axis (the four directions a wave spell uses)
+local function directionTo(a, b)
+	local dx, dy = b.x - a.x, b.y - a.y
+	if dx == 0 and dy == 0 then
+		return nil
+	end
+	if math.abs(dx) >= math.abs(dy) then
+		return dx > 0 and DIRECTION_EAST or DIRECTION_WEST
+	end
+	return dy > 0 and DIRECTION_SOUTH or DIRECTION_NORTH
 end
 
 local noDeath = CreatureEvent("LoadTestHuntNoDeath")
@@ -37,6 +92,7 @@ function login.onLogin(player)
 	if isBot(player) then
 		player:registerEvent("LoadTestHuntNoDeath")
 		bots[player:getId()] = true
+		arm(player)
 	end
 	return true
 end
@@ -57,7 +113,7 @@ local function nearestMonster(player)
 	return best
 end
 
-local stats = {group = 0, since = 0, fighting = 0}
+local stats = {group = 0, since = 0, faced = 0, manaUsed = 0}
 
 local function step()
 	local g = stats.group
@@ -71,17 +127,30 @@ local function step()
 				if player:getHealth() * 2 < player:getMaxHealth() then
 					player:setHealth(player:getMaxHealth())
 				end
-				if not player:getTarget() then
-					local monster = nearestMonster(player)
-					if monster then
-						player:setTarget(monster)
+				local missing = player:getMaxMana() - player:getMana()
+				if missing > 0 then
+					player:addMana(missing)
+					stats.manaUsed = stats.manaUsed + missing
+				end
+				local target = player:getTarget()
+				if not target then
+					target = nearestMonster(player)
+					if target then
+						player:setTarget(target)
+					end
+				end
+				if target then
+					local dir = directionTo(player:getPosition(), target:getPosition())
+					if dir and dir ~= player:getDirection() then
+						player:setDirection(dir)
+						stats.faced = stats.faced + 1
 					end
 				end
 			end
 		end
 	end
 	if os.time() - stats.since >= 60 then
-		local n, fighting = 0, 0
+		local n, fighting, withWeapon = 0, 0, 0
 		for id in pairs(bots) do
 			local player = Player(id)
 			if player then
@@ -89,10 +158,14 @@ local function step()
 				if player:getTarget() then
 					fighting = fighting + 1
 				end
+				if armed(player) then
+					withWeapon = withWeapon + 1
+				end
 			end
 		end
-		print(string.format("[loadtest-hunt] t=%d bots=%d fighting=%d", os.time(), n, fighting))
-		stats.since = os.time()
+		print(string.format("[loadtest-hunt] t=%d bots=%d fighting=%d armed=%d faced=%d mana_used=%d", os.time(), n,
+			fighting, withWeapon, stats.faced, stats.manaUsed))
+		stats.since, stats.faced, stats.manaUsed = os.time(), 0, 0
 	end
 	addEvent(step, STEP_MS)
 end
