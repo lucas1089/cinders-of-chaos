@@ -893,6 +893,15 @@ function CC.giveLoot(player, ch)
 	local level, players = ch.level, ev.players
 	local itemFind = try("itemFind", function() return L and L.itemFindMult and L.itemFindMult(player) or 1 end) or 1
 	local parts, spill = {}, false
+	local rows, goldGiven = {}, 0 -- O1032: the reveal of the chest presence (chestshow.lua)
+	local function row(item, id, n)
+		local r = ChaosChestShow and ChaosChestShow.row and (item and ChaosChestShow.row(item, n)) or nil
+		if not r and id then
+			local it = ItemType(id)
+			r = {clientId = it:getClientId(), name = it:getName(), count = n}
+		end
+		rows[#rows + 1] = r
+	end
 	local function note(where)
 		if where == "ground" or (where and not spill) then
 			spill = where
@@ -902,6 +911,7 @@ function CC.giveLoot(player, ch)
 		if n > 0 then
 			note(giveStack(player, id, n))
 			parts[#parts + 1] = stackText(id, n)
+			row(nil, id, n)
 		end
 	end
 	try("gold", function()
@@ -911,6 +921,7 @@ function CC.giveLoot(player, ch)
 				note(giveStack(player, coin.id, coin.count))
 			end
 			parts[#parts + 1] = value .. " gold"
+			goldGiven = value
 		end
 	end)
 	try("orbs", function()
@@ -950,6 +961,7 @@ function CC.giveLoot(player, ch)
 			end)
 			item = item or Game.createItem(id, 1)
 			if item then
+				row(item, id, 1)
 				note(giveEx(player, item))
 				parts[#parts + 1] = itemName(id)
 			end
@@ -968,6 +980,7 @@ function CC.giveLoot(player, ch)
 				return ChaosCrafting and ChaosCrafting.createItem and ChaosCrafting.createItem(packId, r, ilvl)
 			end) or Game.createItem(packId, 1)
 			if item then
+				row(item, packId, 1)
 				note(giveEx(player, item))
 				parts[#parts + 1] = itemName(packId)
 			end
@@ -982,13 +995,14 @@ function CC.giveLoot(player, ch)
 					if ChaosMakeUnique then
 						ChaosMakeUnique(item)
 					end
+					row(item, e.id, 1)
 					note(giveEx(player, item))
 					parts[#parts + 1] = "{" .. e.name .. "}"
 				end
 			end)
 		end
 	end
-	return parts, spill
+	return parts, spill, rows, goldGiven
 end
 
 -- the one message of a claim, on screen (MESSAGE_LOOT lines are kept off the game screen by game_lootscreen, so the
@@ -1031,7 +1045,7 @@ local function claim(player, ch)
 	if not K.claim(ev, player:getId()) then -- the mark first: nothing below can run twice for one player
 		return
 	end
-	local okLoot, parts, spill = pcall(CC.giveLoot, player, ch)
+	local okLoot, parts, spill, rows, goldGiven = pcall(CC.giveLoot, player, ch)
 	if not okLoot then
 		-- the whole roll broke: the mark goes back so the player can use the chest again, and is told
 		print("[Chaos cursed chest] loot: " .. tostring(parts))
@@ -1041,6 +1055,9 @@ local function claim(player, ch)
 	end
 	claimReport(player, parts, spill)
 	fx(player:getPosition(), c.chest.openEffect)
+	if ChaosChestShow and ChaosChestShow.opened then -- O1032: the burst and the reveal on the client
+		try("chest show", ChaosChestShow.opened, player, ch.pos, "cursed", rows, goldGiven)
+	end
 end
 
 -- ------------------------------------------------------------------ the use

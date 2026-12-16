@@ -35,7 +35,7 @@ C.trFn = function(s, ...)
   if select('#', ...) > 0 then return string.format(s, ...) end
   return s
 end
-for _, text in ipairs({'Cap: at most 15% from all equipped items together.', 'Orb of Awakening', 'T1-T8: 2% to 5%.', '100% sure', ''}) do
+for _, text in ipairs({'Cap: at most 15% from all equipped items together.', 'Orb of Awakening', 'T1-T8: 2% to 5%.', '100% sure', 'Cap: at most 1.5% from all equipped items together.', ''}) do
   eq(C.t(text), text, 'English unchanged: ' .. text)
   eq(C.sub(text), text, 'English sub unchanged: ' .. text)
 end
@@ -47,6 +47,8 @@ local prepared = ChaosLocaleCore.prepare(pt)
 C.trFn = function(s, ...) return ChaosLocaleCore.translate(pt, nil, s, ...) end
 eq(C.t('Cap: at most 15% from all equipped items together.'), 'Limite: no máximo 15% de todos os itens equipados juntos.', 'pt: cap')
 eq(C.t('Armor 16'), 'Armadura 16', 'pt: stat with a number')
+eq(C.t('Cap: at most 1.5% from all equipped items together.'), 'Limite: no máximo 1,5% de todos os itens equipados juntos.',
+  'pt: a decimal comma (O1037)')
 eq(C.t('A unique keeps its stats: no orb changes it. Salvage gives 4 rune shards and 78 Conquest Tokens.'),
   'Um unique mantém seus atributos: nenhum orbe o muda. O salvage dá 4 rune shards e 78 Conquest Tokens.', 'pt: two numbers')
 eq(C.t('Orb of Awakening'), 'Orb of Awakening', 'pt: a name stays English')

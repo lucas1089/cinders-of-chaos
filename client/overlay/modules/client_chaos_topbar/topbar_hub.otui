@@ -101,7 +101,7 @@ ChaosHubCards < UIWidget
   focusable: false
 
 ChaosHubCardText < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-align: left
   phantom: true
@@ -157,7 +157,7 @@ ChaosHubCard < UIWidget
 
   ChaosHubCardText
     id: desc
-    font: Verdana-9px-antialiased
+    font: verdana-9px-rounded
     color: #9b8c77
     text-wrap: true
     anchors.top: prev.bottom
@@ -172,7 +172,7 @@ ChaosHubCard < UIWidget
   // the hotkey chip, bottom right (hidden on a locked card); the NEW chip sits left of it, topbar_hub.lua sets its margin
   ChaosHubCardText
     id: key
-    font: Verdana-9px-antialiased
+    font: verdana-9px-rounded
     color: #b5a68e
     text-align: center
     image-source: /images/chaos/kit/panel
@@ -214,7 +214,7 @@ ChaosHubCard < UIWidget
 
   ChaosHubCardText
     id: lockText
-    font: Verdana-9px-antialiased
+    font: verdana-9px-rounded
     color: #5e5348
     anchors.verticalCenter: prev.verticalCenter
     anchors.left: prev.right
@@ -300,7 +300,7 @@ ChaosHubWindow < ChaosKitWindow
 
     UILabel
       id: hint
-      font: Verdana-9px-antialiased
+      font: verdana-9px-rounded
       color: #9b8c77
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
@@ -308,7 +308,7 @@ ChaosHubWindow < ChaosKitWindow
       phantom: true
 
       $mobile:
-        font: verdana-11px-antialised
+        font: verdana-11px-rounded
 
 // the search box (O718): a text field and the cards that match, in a window the size of the hub window
 ChaosHubSearchBox < ChaosKitTextEdit
@@ -366,7 +366,7 @@ ChaosHubSearchWindow < ChaosKitWindow
 
     UILabel
       id: hint
-      font: Verdana-9px-antialiased
+      font: verdana-9px-rounded
       color: #9b8c77
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
@@ -374,7 +374,7 @@ ChaosHubSearchWindow < ChaosKitWindow
       phantom: true
 
       $mobile:
-        font: verdana-11px-antialised
+        font: verdana-11px-rounded
 
 // phone: a tap outside the window closes it (a plain widget behind the window)
 ChaosHubShade < UIWidget

@@ -26,6 +26,34 @@ local probePair = tonumber(arg[8])
 -- that has passed the cast time (ChaosCasting polls os.mtime), a corpse on every tile, a skeleton of the caster, ground on every tile and the
 -- effect of a doTargetCombat hit recorded. A plain or Form run is mocked as before.
 local awake = formState ~= nil and formState >= 512 and arg[9] == "rich"
+-- O1033: the libraries that read config.lua `chaosClientPair` at load (data/lib/chaos_new_spell_fx.lua and the other pair gates) follow
+-- the run's PAIR: a probe-only io.open hands them a config.lua that holds just that line. Without PAIR the probe folder has no config.lua.
+if probePair then
+	local realOpen = io.open
+	local CONFIG_TEXT = "chaosClientPair = " .. math.floor(probePair) .. "\n"
+	io.open = function(path, mode, ...)
+		if type(path) == "string" and (path == "config.lua" or path:match("/config%.lua$")) and (mode == nil or mode:match("^r")) then
+			local pos = 1
+			local f = {}
+			function f.read(_, fmt)
+				fmt = fmt or "l"
+				if pos > #CONFIG_TEXT then return nil end
+				if fmt == "*a" or fmt == "a" then
+					local t = CONFIG_TEXT:sub(pos)
+					pos = #CONFIG_TEXT + 1
+					return t
+				end
+				local line = CONFIG_TEXT:match("([^\n]*)\n?", pos)
+				pos = pos + #line + 1
+				return line
+			end
+			function f.lines(self) return function() return self:read("l") end end
+			function f.close() return true end
+			return f
+		end
+		return realOpen(path, mode, ...)
+	end
+end
 local probeDir = tonumber(arg[10]) -- the direction the caster faces (0 north 1 east 2 south 3 west), default east: the headings of the kit (O711, pair 77)
 -- A fixed clock: the libraries read the wall clock (ChaosCasting nowMs = os.mtime or os.time() * 1000, the status fx, the buffs).
 -- With the real os.time a second that ticks between two reads of one run changes what it sends (Glacial Doom: the cast effect sent
@@ -65,11 +93,15 @@ anyMT.__tostring = function() return "any" end
 Any = setmetatable({}, anyMT)
 
 ------------------------------------------------------------------ constants
-local CONST_ME = {NONE=0,DRAWBLOOD=1,LOSEENERGY=2,POFF=3,BLOCKHIT=4,EXPLOSIONAREA=5,EXPLOSIONHIT=6,FIREAREA=7,YELLOW_RINGS=8,GREEN_RINGS=9,HITAREA=10,TELEPORT=11,ENERGYHIT=12,MAGIC_BLUE=13,MAGIC_RED=14,MAGIC_GREEN=15,HITBYFIRE=16,HITBYPOISON=17,MORTAREA=18,SOUND_GREEN=19,SOUND_RED=20,POISONAREA=21,SOUND_YELLOW=22,SOUND_PURPLE=23,SOUND_BLUE=24,SOUND_WHITE=25,BUBBLES=26,CRAPS=27,GIFT_WRAPS=28,FIREWORK_YELLOW=29,FIREWORK_RED=30,FIREWORK_BLUE=31,STUN=32,SLEEP=33,WATERCREATURE=34,GROUNDSHAKER=35,HEARTS=36,FIREATTACK=37,ENERGYAREA=38,SMALLCLOUDS=39,HOLYDAMAGE=40,BIGCLOUDS=41,ICEAREA=42,ICETORNADO=43,ICEATTACK=44,STONES=45,SMALLPLANTS=46,CARNIPHILA=47,PURPLEENERGY=48,YELLOWENERGY=49,HOLYAREA=50,BIGPLANTS=51,CAKE=52,GIANTICE=53,WATERSPLASH=54,PLANTATTACK=55,TUTORIALARROW=56,TUTORIALSQUARE=57,MIRRORHORIZONTAL=58,MIRRORVERTICAL=59,SKULLHORIZONTAL=60,SKULLVERTICAL=61,ASSASSIN=62,STEPSHORIZONTAL=63,BLOODYSTEPS=64,STEPSVERTICAL=65,YALAHARIGHOST=66,BATS=67,SMOKE=68,INSECTS=69,DRAGONHEAD=70,ORCSHAMAN=71,ORCSHAMAN_FIRE=72,THUNDER=73,FERUMBRAS=74,CONFETTI_HORIZONTAL=75,CONFETTI_VERTICAL=76,BLACKSMOKE=77,REDSMOKE=78,YELLOWSMOKE=79,GREENSMOKE=80,PURPLESMOKE=81,EARLY_THUNDER=82,RAGIAZ_BONECAPSULE=83,CRITICAL_DAMAGE=173,PLUNGING_FISH=175}
-local CONST_ANI = {NONE=0,SPEAR=1,BOLT=2,ARROW=3,FIRE=4,ENERGY=5,POISONARROW=6,BURSTARROW=7,THROWINGSTAR=8,THROWINGKNIFE=9,SMALLSTONE=10,DEATH=11,LARGEROCK=12,SNOWBALL=13,POWERBOLT=14,POISON=15,INFERNALBOLT=16,HUNTINGSPEAR=17,ENCHANTEDSPEAR=18,REDSTAR=19,GREENSTAR=20,ROYALSPEAR=21,SNIPERARROW=22,ONYXARROW=23,PIERCINGBOLT=24,WHIRLWINDSWORD=25,WHIRLWINDAXE=26,WHIRLWINDCLUB=27,ETHEREALSPEAR=28,ICE=29,EARTH=30,HOLY=31,SUDDENDEATH=32,FLASHARROW=33,FLAMMINGARROW=34,SHIVERARROW=35,ENERGYBALL=36,SMALLICE=37,SMALLHOLY=38,SMALLEARTH=39,EARTHARROW=40,EXPLOSION=41,CAKE=42,TARSALARROW=43,VORTEXBOLT=44,PRISMATICBOLT=45,CRYSTALLINEARROW=46,DRILLBOLT=47,ENVENOMEDARROW=48,GLOOTHSPEAR=49,SIMPLEARROW=50,LEAFSTAR=51,DIAMONDARROW=52,SPECTRALBOLT=53,ROYALSTAR=54}
-CONST_ANI.WEAPONTYPE = 254
-for k, v in pairs(CONST_ME) do _G["CONST_ME_" .. k] = v end
-for k, v in pairs(CONST_ANI) do _G["CONST_ANI_" .. k] = v end
+-- the engine's ids (O1033): tools/ci/engine_consts.lua, generated from the base engine's const.h and luascript.cpp by
+-- tools/ci/gen_engine_consts.py (held by engine_consts_test.py). Only the names the engine registers are set; any other
+-- CONST_ME_* / CONST_ANI_* name is nil, as in a script on the server.
+local PROBE_DIR = (arg and arg[0] or ""):match("^(.*)/[^/]*$") or "."
+local ENGINE = dofile(PROBE_DIR .. "/engine_consts.lua")
+for k, v in pairs(ENGINE.ME) do _G["CONST_ME_" .. k] = v end
+for k, v in pairs(ENGINE.ANI) do _G["CONST_ANI_" .. k] = v end
+-- and the names the server defines before every script (lib.lua -> chaos_unique_items.lua -> chaos_effect_compat.lua)
+pcall(dofile, "data/lib/chaos_effect_compat.lua")
 NORTH, EAST, SOUTH, WEST, SOUTHWEST, SOUTHEAST, NORTHWEST, NORTHEAST = 0, 1, 2, 3, 4, 5, 6, 7
 local nextConst = 1000
 -- area shapes of data/lib/core/constants (TFS 1.4): tile counts by name, a square or a circle of the radius named
@@ -84,6 +116,9 @@ setmetatable(_G, {__index = function(t, k)
 		local v = {_area = true, w = d[1], h = d[2], cells = d[3], name = k}
 		rawset(t, k, v)
 		return v
+	end
+	if k:match("^CONST_ME_") or k:match("^CONST_ANI_") then
+		return nil
 	end
 	if k:match("^[A-Z][A-Z_0-9]*$") then
 		nextConst = nextConst + 1
@@ -110,9 +145,35 @@ local function relT(p) return (p.x - TARGET_POS.x) .. "\t" .. (p.y - TARGET_POS.
 local function relC(p) return (p.x - CASTER_POS.x) .. "\t" .. (p.y - CASTER_POS.y) end
 local delay = 0
 local via = ""
+-- O1033: what the server does to a send before the client sees it, set up below once the libraries are loaded:
+-- fxAt (the send offset of data/lib/chaos_fx_send_offsets.lua, gated by the run's pair, as Position:sendMagicEffect of
+-- chaos_constants.lua or the engine of src-patch 0060 adds it) and wireMissile (a missile above 255 only at the pair of
+-- data/lib/chaos_wide_missiles.lua, else its one-byte fallback or nothing, as the engine of src-patch 0094 sends it)
+local fxAt = function(p) return p end
+local wireMissile = function(id) return id end
+local function sendME(p, id, rel, viaName)
+	local q = fxAt(p, id)
+	if rel then
+		rec("ME", id, relT(q), relC(q), delay, viaName)
+	else
+		rec("ME", id, (q.x - p.x) .. "\t" .. (q.y - p.y), "5\t0", delay, viaName)
+	end
+end
+local function sendANI(from, to, id, viaName, plain)
+	local w = wireMissile(id)
+	if w == nil then
+		rec("NOTE", "missile " .. tostring(id) .. " not sent: above 255 with no fallback below the pair of chaos_wide_missiles.lua")
+		return
+	end
+	if plain then
+		rec("ANI", w, "0\t0", "5\t0", "0\t0", delay, viaName)
+	else
+		rec("ANI", w, relC(from), relC(to), relT(to), delay, viaName)
+	end
+end
 Pmt.__index = {
-	sendMagicEffect = function(self, id) rec("ME", id, relT(self), relC(self), delay, via) end,
-	sendDistanceEffect = function(self, to, id) rec("ANI", id, relC(self), relC(to), relT(to), delay, via) end,
+	sendMagicEffect = function(self, id) sendME(self, id, true, via) end,
+	sendDistanceEffect = function(self, to, id) sendANI(self, to, id, via) end,
 	getDistanceTo = function(a, b) return math.max(math.abs(a.x - b.x), math.abs(a.y - b.y)) end,
 	isSightClear = function() return true end,
 	getTile = function() return tileObj end,
@@ -232,8 +293,8 @@ Cmt.__index = {
 		local d = self.params[COMBAT_PARAM_DISTANCEEFFECT]
 		rec("COMBAT", e or 0, d or 0, cells, w, h, a and a.name or "single", delay, via)
 		-- the engine sends the impact effect on every tile of the area (centre only is shown here): one ME at the target
-		if e and e ~= 0 and e ~= CONST_ME_NONE then rec("ME", e, "0\t0", "5\t0", delay, "combat_area_" .. cells) end
-		if d and d ~= 0 and d ~= CONST_ANI_NONE then rec("ANI", d, "0\t0", "5\t0", "0\t0", delay, "combat_distance") end
+		if e and e ~= 0 and e ~= CONST_ME_NONE then sendME(Position(TARGET_POS), e, false, "combat_area_" .. cells) end
+		if d and d ~= 0 and d ~= CONST_ANI_NONE then sendANI(nil, nil, d, "combat_distance", true) end
 		return true
 	end,
 }
@@ -259,7 +320,7 @@ end
 function doAreaCombatHealth(cid, ct, pos, area, mn, mx, e)
 	local c = (type(area) == "table" and area.cells) or 1
 	rec("COMBAT", e or 0, 0, c, area and area.w or 1, area and area.h or 1, area and area.name or "single", delay, "doAreaCombatHealth")
-	if e and e ~= 0 then rec("ME", e, "0\t0", "5\t0", delay, "combat_area_" .. c) end
+	if e and e ~= 0 then sendME(Position(TARGET_POS), e, false, "combat_area_" .. c) end
 	return true
 end
 doCombat = function() return true end
@@ -325,6 +386,32 @@ if probePair then
 	if okk and rawget(_G, "ChaosAwakenedFx") then
 		ChaosAwakenedFx.on = probePair >= ChaosAwakenedFx.PAIR
 		ChaosAwakenedFx.headings = probePair >= (ChaosAwakenedFx.PAIR_HEADINGS or 77)
+	end
+end
+
+-- O1033: the send offsets and the missile ids above 255 as the server applies them at the run's pair (none: no pair recorded,
+-- so every gated offset row is dropped and no missile above 255 goes out but as its fallback)
+if not rawget(_G, "ChaosFxSendOffsetCore") then pcall(dofile, "data/scripts/chaos/fx_send_offset_core.lua") end
+if rawget(_G, "ChaosFxSendOffsetCore") then
+	local Core = ChaosFxSendOffsetCore
+	Core.pair = probePair
+	Core.engine = false
+	local offsets = Core.load(true)
+	fxAt = function(p, id)
+		if offsets and Core.luaShifts(id, offsets) then
+			local x, y = Core.shift(p.x, p.y, id, offsets)
+			return Position(x, y, p.z)
+		end
+		return p
+	end
+end
+if not rawget(_G, "ChaosWideMissiles") then pcall(dofile, "data/lib/chaos_wide_missiles.lua") end
+if rawget(_G, "ChaosWideMissiles") then
+	ChaosWideMissiles.recorded = probePair or 0
+	Game.setMissileFallback = function() return true end
+	wireMissile = function(id)
+		if type(id) ~= "number" then return id end
+		return ChaosWideMissiles.id(id)
 	end
 end
 

@@ -36,7 +36,7 @@ BestiaryRow < ChaosKitRow
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 6
     text-align: left
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     phantom: true
 
@@ -46,7 +46,7 @@ BestiaryRow < ChaosKitRow
     anchors.verticalCenter: parent.verticalCenter
     width: 48
     text-align: right
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     phantom: true
 
@@ -57,12 +57,12 @@ BestiaryRow < ChaosKitRow
     margin-right: 4
     width: 50
     text-align: right
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     phantom: true
 
 BestiaryInfoLabel < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-align: left
   text-wrap: true
@@ -136,7 +136,7 @@ BestiaryTaskRow < ChaosKitCard
     margin-top: 2
     margin-right: 6
     text-align: left
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     phantom: true
 
@@ -151,7 +151,7 @@ BestiaryTaskRow < ChaosKitCard
     height: 28
     text-wrap: true
     text-align: topLeft
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #e3c04f
     phantom: false
 
@@ -163,7 +163,7 @@ BestiaryTaskRow < ChaosKitCard
     margin-right: 6
     height: 12
     text-offset: 0 0
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
 
   ChaosKitButton
     id: action
@@ -378,7 +378,7 @@ ChaosKitMainWindow
         anchors.right: parent.right
         margin-top: 4
         text-align: left
-        font: verdana-11px-antialised
+        font: verdana-11px-rounded
         color: #f0e4d0
 
       ChaosKitProgressBar

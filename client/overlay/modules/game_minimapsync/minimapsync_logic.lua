@@ -51,7 +51,7 @@ end
 --   reparent:    the minimap widget is not inside its window (and no full map view): put it back;
 --   restore:     the window was open at the death / the end of the session and now it is not shown, or not in a
 --                shown side panel: put it back in a panel and open it (game_minimap.move);
---   recentre:    the camera is not on the character's tile;
+--   recentre:    the camera is not on the character's tile, or a new session starts;
 --   consumeWant: the window is where it should be, so later passes no longer touch it (a close by the player stays).
 function L.plan(s)
   s = s or {}
@@ -72,7 +72,10 @@ function L.plan(s)
       out.restore = true
     end
   end
-  out.recentre = L.validPos(s.pos) and not L.samePos(s.camera, s.pos)
+  -- a new session always puts the camera and the cross on the character, even when the camera already reads the tile:
+  -- the widget kept the camera of the last session while the map of this one was not known yet, so the first frames
+  -- drew the cross off the character on a black, unexplored part of the map (UI audit 2026-12-16)
+  out.recentre = L.validPos(s.pos) and (s.reason == 'start' or not L.samePos(s.camera, s.pos))
   return out
 end
 

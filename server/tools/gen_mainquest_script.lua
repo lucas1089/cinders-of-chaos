@@ -61,7 +61,7 @@ for _, st in ipairs(cfg.steps) do
 end
 w(string.format("São %d etapas em %d capítulos, do nível %d ao 500. Metade ou mais delas é caçar, coletar, explorar ou entregar.", oath, #cfg.chapters - 1, cfg.startLevel))
 w()
-w(string.format("Depois de Vael, o Capítulo 8 (Além do Juramento) tem %d etapas do nível %d ao %d: cada uma aponta um sistema do fim de jogo que já existe (Infinity Tower, Greater Rift, mapas de waystone, Ember Descent, chefes de bolso, dificuldades de masmorra, magias com rank e Formas, fragmentos e chefes de pináculo), uma a cada 75 a 150 níveis. Termina com o epílogo.", #cfg.steps - oath, cfg.chapters[8].from, cfg.chapters[8].to))
+w(string.format("Depois de Vael, o Capítulo 8 (Além do Juramento) tem %d etapas do nível %d ao %d: cada uma aponta um sistema do fim de jogo que já existe (Infinity Tower, Greater Rift, mapas de waystone, Ember Descent, chefes de bolso, dificuldades de dungeon, magias com rank e Formas, fragmentos e chefes de pináculo), uma a cada 75 a 150 níveis. Termina com o epílogo.", #cfg.steps - oath, cfg.chapters[8].from, cfg.chapters[8].to))
 w()
 w("## Itens de quest e grupo")
 w()

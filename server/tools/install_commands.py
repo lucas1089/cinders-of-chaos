@@ -15,7 +15,7 @@ usage: python3 -I install_commands.py DATA_DIR [--dry-run]
    ("To see the commands use: !commands ...") are commented out; the double experience potion's "type: !exp" and the
    task NPCs' "Say {!ancestral}" point to the menu instead.
 4. Base "/" revscripts that answer players too (STAFF_ONLY: /pos shows anyone the position) get a staff guard as the
-   first line of their onSay, so for a player the words are plain chat. The position is in Character > Character Info.
+   first line of their onSay, so for a player the words are plain chat. The position is in Hero > Character Info.
 
 Idempotent: a second run changes nothing. --dry-run prints what would change and writes nothing.
 """
@@ -31,11 +31,11 @@ STRING = re.compile(r'"([^"]*)"|\'([^\']*)\'')
 # exact text swaps in base files: (path relative to DATA_DIR, old, new); a missing file or text is skipped
 TEXTS = [
     ('scripts/customs/actions/double_exp_potion.lua', 'type: !exp to show the remaining time.',
-     'Character > Character Info shows the remaining time.'),
+     'Hero > Character Info shows the remaining time.'),
 ]
 NPC_DIR = 'npc/scripts'
 NPC_OLD = 'Say {!ancestral} to see information about your current task.'
-NPC_NEW = 'Your current task: Character > Character Info, in the menu.'
+NPC_NEW = 'Your current task: Hero > Character Info, in the menu.'
 
 # base revscripts with "/" words that players may use too: the staff guard goes in as the first line of the onSay
 STAFF_ONLY = ['scripts/talkactions/position.lua']

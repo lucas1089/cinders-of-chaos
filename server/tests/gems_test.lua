@@ -762,7 +762,7 @@ do
 			eq(select(2, pt:gsub("%.", ".")) >= 4, true, "a sentence per place and the hint")
 		end
 	end
-	eq(G.gemSummaryTx(32001, tr), "Arma: Dano de Fogo +2%; Armadura: Vida M\195\161xima +20; Joia: Resist\195\170ncia a Fogo +2%",
+	eq(G.gemSummaryTx(32001, tr), "Arma: Dano de Fogo +2%; Armadura: Vida M\195\161xima +20; Joia: Resist\195\170ncia a fogo +2%",
 		"the use message summary in pt-BR")
 	eq(G.gemSummaryTx(32001, function(t) return t end), "Weapon: Fire Damage +2%; Armour: Max Health +20; Jewellery: Fire Resistance +2%",
 		"and without a language: the English words")
@@ -770,7 +770,7 @@ do
 		.. "Joia: Resistência Sagrada +2%. Use em um equipamento com um encaixe livre. Três iguais formam uma da qualidade "
 		.. "seguinte: use a pilha e depois clique nela com o botão esquerdo.", "Chipped Diamond in pt-BR")
 	eq(D.translate(G.describe(4, 5), tr), "Uma gema para encaixe. Arma: Chance de Crítico +3%, Dano Crítico +25%. Armadura: "
-		.. "Resistência a Morte +8%. Joia: Dano de Morte +12%. Use em um equipamento com um encaixe livre.", "Perfect Amethyst in pt-BR")
+		.. "Resistência a morte +8%. Joia: Dano de Morte +12%. Use em um equipamento com um encaixe livre.", "Perfect Amethyst in pt-BR")
 end
 
 print("gems_test: " .. checks .. " checks OK")

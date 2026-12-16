@@ -184,6 +184,15 @@ end
 -- The tree covers the whole game: the minimap of game_rightpaneltoggle (floating or spanning the right columns on the
 -- game root, raised on its tick) and its edge button hide while it is open (UI tour 2026-12-10: "Map View" drew over the
 -- toolbar's right end and the close X). Called by show / hide and by the window's own visibility change.
+-- "Drawing the tree..." over the empty map while the widgets are built a slice per frame (UI audit 16: the first open
+-- showed a blank canvas)
+function setTreeLoading(on)
+	local label = window and window:recursiveGetChildById("treeLoading")
+	if label then
+		label:setVisible(on and true or false)
+	end
+end
+
 local function setTreeCover(on)
 	local rpt = rawget(_G, 'ChaosRightPanel')
 	if rpt and rpt.setCover then
@@ -296,10 +305,27 @@ local function layoutToolbar(bar)
 		local width = bar:getWidth() - points:getMarginLeft() - points:getWidth() - margin - header:getMarginRight()
 		if not headerFit or headerFit.text ~= headerText or headerFit.width ~= width then
 			headerFit = {text = headerText, width = width}
-			local text, cut = TreeToolbar.fit(headerText, math.max(0, width), function(s)
+			-- one line in the body font; when it does not fit, Primary and Secondary on two lines of the caption
+			-- font (UI audit 16: the line was cut at the right)
+			header:setFont("verdana-11px-rounded")
+			local measure = function(s)
 				header:setText(s)
 				return header:getTextSize().width
-			end)
+			end
+			local tooLong = TreeToolbar.fit(headerText, math.max(0, width), measure) ~= headerText
+			local lines, cut = {headerText}, false
+			if tooLong then
+				header:setFont("verdana-9px-rounded")
+				local two = TreeToolbar.fitLines(headerText, math.max(0, width), measure)
+				lines, cut = two.lines, two.cut
+				if #lines == 1 then
+					header:setFont("verdana-11px-rounded")
+					lines = {(TreeToolbar.fit(headerText, math.max(0, width), measure))}
+				end
+			end
+			local text = table.concat(lines, "\n")
+			header:setHeight(#lines > 1 and 26 or 16)
+			header:setMarginTop(#lines > 1 and -5 or 0)
 			header:setText(text)
 			if cut then
 				header:setTooltip(headerText)
@@ -1357,6 +1383,7 @@ local function startBuild(key)
 		syncLayer()
 		decoView:setVisible(true)
 		nodesView:setVisible(true)
+		setTreeLoading(false)
 		builtFor = key
 		treeStats.reuses = treeStats.reuses + 1
 		applyPendingAllocation()
@@ -1380,6 +1407,7 @@ local function startBuild(key)
 	statsShown = false
 	decoView:setVisible(false)
 	nodesView:setVisible(false)
+	setTreeLoading(true)
 	buildSliceStart = nowMs()
 	local started, before = nowMs(), treeStats.widgets
 	local list = buildTree()
@@ -1392,6 +1420,12 @@ local function startBuild(key)
 		buildingFor = nil
 		decoView:setVisible(true)
 		nodesView:setVisible(true)
+		setTreeLoading(false)
+		-- lay the map out again now that its widgets exist: on the first open the view had no size yet when the
+		-- build started, and the canvas stayed blank until the next zoom (UI audit 16)
+		if view and not view:isDestroyed() then
+			view:updateLayout()
+		end
 		treeStats.builds = treeStats.builds + 1
 		treeStats.lastBuildMs = nowMs() - started
 		treeStats.lastBuildWidgets = treeStats.widgets - before
@@ -1608,6 +1642,7 @@ function createNodes()
 		connectorWidgets = connectorWidgets, connectorStyles = connectorStyles, used = layerClock}
 	decoView:setVisible(true)
 	nodesView:setVisible(true)
+	setTreeLoading(false)
 end
 
 function onExtendedOpcode(protocol, code, buffer)
@@ -2068,6 +2103,20 @@ local vocationSpecials = {
 	sentinel = special("Sentinel", "#f0e0a0", {"Tank-support, the strongest aura.", "Class section (top left), keystone", "Bastion; Penitent's Wrath; Radiant", "Rebuke (Wrath); Thorns (Resolve)."})
 }
 
+
+-- a section heading of the Info & Bonuses list: a kit separator line and the heading in the title font, in place of
+-- the "-------- NAME --------" text lines (UI audit 16). `label` is the InfoLabel already made for the heading.
+function addInfoHeading(labels, label, text)
+	local line = g_ui.createWidget("ChaosKitSeparator", labels)
+	if line then
+		line:setMarginTop(4)
+		labels:moveChildToIndex(line, labels:getChildIndex(label))
+	end
+	label:setText(text)
+	label:setFont("chaos-heading-14px")
+	label:setColor("#ec8233") -- ChaosKit accent
+end
+
 function calculateStats()
 	local bonuses = getSkillTreeBonuses()
 	local bonusText = getCustomStatString(bonuses, true)
@@ -2090,7 +2139,7 @@ function calculateStats()
 
 	local label = g_ui.createWidget("InfoLabel", labels)
 
-	label:setText(tr("---------------- CURRENT BONUSES ----------------"))
+	addInfoHeading(labels, label, tr("Current bonuses"))
 
 	for k, v in pairs(bonusText) do
 		label = g_ui.createWidget("InfoLabel", labels)
@@ -2108,7 +2157,7 @@ function calculateStats()
 	local plannedIds = plannerIds and plannerIds() or {}
 	if #plannedIds > 0 then
 		label = g_ui.createWidget("InfoLabel", labels)
-		label:setText(tr("---------------- PLANNED (%d) ----------------", #plannedIds))
+		addInfoHeading(labels, label, tr("Planned (%d)", #plannedIds))
 		for _, v in pairs(getCustomStatString(getSkillTreeBonuses(true), true)) do
 			label = g_ui.createWidget("InfoLabel", labels)
 			label:setText(v)
@@ -2120,7 +2169,7 @@ function calculateStats()
 	local paragon = not viewing and getParagonState and getParagonState()
 	if paragon then
 		label = g_ui.createWidget("InfoLabel", labels)
-		label:setText(tr("---------------- PARAGON ----------------"))
+		addInfoHeading(labels, label, tr("Paragon"))
 		local lines = ParagonMath.bonusLines(paragon)
 		if not paragon.unlocked then
 			lines = {tr("Unlocks at level %d.", paragon.startLevel or 1000)}
@@ -2142,7 +2191,7 @@ function calculateStats()
 	local totalLines = not viewing and treeTotalsLines and treeTotalsLines() or {}
 	if #totalLines > 0 then
 		label = g_ui.createWidget("InfoLabel", labels)
-		label:setText(tr("---------------- TOTALS (raw -> effective) ----------------"))
+		addInfoHeading(labels, label, tr("Totals (raw -> effective)"))
 		for _, line in ipairs(totalLines) do
 			label = g_ui.createWidget("InfoLabel", labels)
 			label:setText(line.text)
@@ -2241,6 +2290,9 @@ function show()
 	-- The widgets are kept between openings: the tree shows the allocation it had (rebuilt only when the zoom went back
 	-- to the default) until the server's sendNodes, which then changes only the nodes that differ. Before the first
 	-- sendNodes the vocation (keystone icons) is not known, so the first build waits for it instead of building twice.
+	if not builtFor then
+		setTreeLoading(true)
+	end
 	if serverVocation then
 		showAllocation(allocatedIds(), true)
 	else

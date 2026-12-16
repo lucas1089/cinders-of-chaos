@@ -297,7 +297,7 @@ local function poll(pid)
 		if castSpell(player) and not NP.hasBit(flagsOf(player), 2) then
 			setFlag(player, 2)
 			if not NP.hasBit(flagsOf(player), 1) then
-				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Well cast! Now open your spellbook: Character > Spellbook (Alt+S)."))
+				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Well cast! Now open your spellbook: Hero > Spellbook (Alt+S)."))
 			end
 		end
 		if NP.spellTaskDone(flagsOf(player), spellOf(player) ~= nil) then
@@ -517,7 +517,7 @@ function NP.tutorialStart(player)
 end
 
 -- the first window on the island: do the tutorial (lesson 1) or skip it at once (Cinderhold, the full kit). The goblin
--- statue beside the arrival, the station 1 lesson's "Skip tutorial" button and Character > Services > Leave Tutorial
+-- statue beside the arrival, the station 1 lesson's "Skip tutorial" button and System > Services > Leave Tutorial
 -- (!skiptutorial) do the same later.
 function NP.showArrival(player)
 	local t = T()

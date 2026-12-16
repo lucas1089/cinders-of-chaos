@@ -12,17 +12,18 @@ CC0). The originals need a Freesound login; the build reads the public HQ previe
   python3 -I client/tools/gen_monster_sfx.py --fetch DIR        # the HQ preview of every recording to DIR/<id>.ogg
   python3 -I client/tools/gen_monster_sfx.py --build DIR        # cuts the files from DIR/<id>.ogg, writes the sha256 column
 
-The cut: mono, 22050 Hz, the row's start and length, fades, -16 LUFS integrated (a sound under 400 ms has no integrated loudness: its peak goes to -3 dBFS) (one measured gain, a peak limiter at
--1 dBFS that may take at most 6 dB), Ogg Vorbis q2, no metadata (gen_world_sfx.chain / measure).
+The cut: mono, 22050 Hz, the row's start and length, the 60 Hz high-pass, fades, then levelled by the loudest 50 ms
+window (RMS, dBFS) to the row's level_db (O1036: a yelp and a long growl of the same LUFS do not sound alike loud; the
+window is what a hit, a step and a voice are matched by), one measured gain, a peak limiter, the cuts of one event evened
+and the true peak of the decoded Ogg under -2 dBTP (gen_world_sfx.build_rows). Ogg Vorbis q2, no metadata.
 
 --check fails when a csv row has no file, a file has no row, a hash differs, a file is not mono Ogg Vorbis at the row's
 rate, a sound decodes past the engine's 100000 byte cache, the folder is over MAX_BYTES, a licence is not CC0 1.0, two
 rows share a file, a file of soundlogic.lua's families (S.FAMILIES x attack / hurt / death, S.IDLE_FAMILIES x idle) has
 no row or a row names no such file, or a recording's page is not in docs/CREDITS.md."""
-import hashlib
+import csv
 import os
 import re
-import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -36,8 +37,8 @@ LOGIC = G.LOGIC
 CREDITS = G.CREDITS
 RATE = 22050
 MAX_BYTES = 700_000
-SHORT_LUFS = -60.0   # a measured loudness under this: the sound is shorter than one 400 ms block
-SHORT_PEAK = -3.0    # dBFS peak of such a sound
+FIELDS = ['file', 'freesound_id', 'author', 'title', 'licence', 'start_ms', 'length_ms', 'rate', 'fade_in_ms', 'highpass_hz',
+          'level_db', 'level_made', 'sha256']
 
 
 def lua_list(text, name):
@@ -53,6 +54,11 @@ def monster_files(text):
             out.add('%s_%s' % (fam, ev))
     for fam in lua_list(text, 'IDLE_FAMILIES'):
         out.add('%s_idle' % fam)
+    m = re.search(r'S\.MONSTER_CUTS = \{([^}]*)\}', text)
+    for name, n in re.findall(r'([a-z]+_[a-z]+) = (\d+)', m.group(1) if m else ''):
+        if name in out:
+            for i in range(2, int(n) + 1):
+                out.add('%s_%d' % (name, i))
     return out
 
 
@@ -85,50 +91,21 @@ def check():
 
 
 def fetch(dest):
-    os.makedirs(dest, exist_ok=True)
-    for sid in sorted({r['freesound_id'] for r in G.read_rows(CSV)}):
-        out = os.path.join(dest, sid + '.ogg')
-        if os.path.isfile(out):
-            continue
-        page = subprocess.run(['curl', '-sSfL', 'https://freesound.org/s/%s/' % sid], capture_output=True, check=True).stdout.decode('utf-8', 'replace')
-        if 'creativecommons.org/publicdomain/zero/1.0/' not in page:
-            raise SystemExit('%s: the page does not state CC0' % sid)
-        prev = re.search(r'(https://cdn\.freesound\.org/previews/\d+/\d+_\d+)-lq\.mp3', page).group(1) + '-hq.ogg'
-        subprocess.run(['curl', '-sSfL', '-o', out, prev], check=True)
-        print('fetched', sid)
-    return 0
+    return G.fetch_rows(G.read_rows(CSV), dest)
+
+
+def write_rows(rows, path=CSV):
+    with open(path, 'w', newline='', encoding='utf-8') as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS, lineterminator='\n')
+        w.writeheader()
+        w.writerows(rows)
 
 
 def build(src):
     rows = G.read_rows(CSV)
-    os.makedirs(OUT, exist_ok=True)
-    for r in rows:
-        inp = os.path.join(src, r['freesound_id'] + '.ogg')
-        cut = ['-ss', '%.3f' % (int(r['start_ms']) / 1000.0), '-t', '%.3f' % (int(r['length_ms']) / 1000.0), '-i', inp]
-        channels = int(subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=channels',
-                                       '-of', 'csv=p=0', inp], capture_output=True, text=True, check=True).stdout.strip())
-        target = float(r['lufs'])
-        raw, raw_peak = G.measure(cut, G.chain(r, channels))
-        top = G.PEAK_CEILING - raw_peak + G.MAX_LIMIT
-        if raw < SHORT_LUFS:
-            # under 400 ms the integrated loudness has no gated block: the peak is set to SHORT_PEAK instead
-            gain = SHORT_PEAK - raw_peak
-        else:
-            gain = min(target - raw, top)
-            for _ in range(2):
-                made, _ = G.measure(cut, G.chain(r, channels, gain))
-                gain = min(gain + (target - made), top)
-        if gain > G.MAX_GAIN:
-            raise SystemExit('%s: needs %+.1f dB (over %+.1f): the recording is too quiet' % (r['file'], gain, G.MAX_GAIN))
-        made, peak = G.measure(cut, G.chain(r, channels, gain))
-        out = os.path.join(OUT, r['file'] + '.ogg')
-        subprocess.run(['ffmpeg', '-v', 'error', '-y'] + cut + ['-af', ','.join(G.chain(r, channels, gain)), '-ac', '1',
-                        '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', '-c:a', 'libvorbis', '-q:a', '2',
-                        out], check=True)
-        r['sha256'] = hashlib.sha256(open(out, 'rb').read()).hexdigest()
-        r['lufs_made'] = ('peak %d' % SHORT_PEAK) if raw < SHORT_LUFS else '%.1f' % made
-        print('%-18s source %6.1f LUFS, gain %+5.1f dB -> %6.1f LUFS, peak %5.1f dBFS' % (r['file'], raw, gain, made, peak))
-    G.write_rows(rows, CSV)
+    for line in G.build_rows(rows, src, OUT, G.window_measure(RATE), 'level_db', 'level_made'):
+        print(line)
+    write_rows(rows)
     return check()
 
 

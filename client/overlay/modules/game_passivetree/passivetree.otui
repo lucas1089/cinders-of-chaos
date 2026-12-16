@@ -682,6 +682,15 @@ UIWindow
       $mobile:
         width: 150
 
+  // over the empty map while the tree is built (UI audit 16)
+  ChaosKitLabelSecondary
+    id: treeLoading
+    anchors.centerIn: parent
+    !text: tr('Drawing the tree...')
+    text-auto-resize: true
+    phantom: true
+    visible: false
+
   // zoom: also the mouse wheel over the map
   TreeButton
     id: zoomLess

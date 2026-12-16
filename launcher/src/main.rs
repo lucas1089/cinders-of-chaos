@@ -109,7 +109,7 @@ fn pick_client(cfg: &Config, given: Option<Client>) -> Client {
     match given {
         Some(c) => c,
         None => match config::load_client(&cfg.dir) {
-            Client::Unity if cfg.unity_manifest.is_none() => Client::Main,
+            Client::Unity if !cfg.unity_offered() => Client::Main,
             c => c,
         },
     }

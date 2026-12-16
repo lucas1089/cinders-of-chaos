@@ -220,6 +220,7 @@ end
 -- stored one (Chaos.setLang keeps it in storage I.STORAGE), read again for every line.
 --   ChaosI18n.langOf(player | cid)              "pt-BR" or "en"
 --   ChaosI18n.npcText(player | cid, key, ...)    the text in that language
+--   ChaosI18n.npcWords(msg)                     the line with the pt-BR keyword words as the English ones (O1037)
 --   ChaosI18n.npcMessages(npcHandler)           the NPC's greet / farewell / walk away / trade lines (its XML
 --                                               message_* parameters are the keys) in the language of the player it
 --                                               answers; call it after the script's own setCallback lines
@@ -233,8 +234,50 @@ function I.langOf(player)
 	return I.fromStorage(player:getStorageValue(I.STORAGE))
 end
 
+-- O1037: the pt-BR answer words of the NPC keywords. A player who reads "Diga {sim}" or clicks {troca} says the pt-BR
+-- word; an NPC script passes the line through ChaosI18n.npcWords before its handler, so the English keyword the
+-- script and the base NPC library know ("yes", "trade", ...) is in the line. Whole words only, the rest kept.
+I.NPC_WORDS = {
+	["sim"] = "yes", ["troca"] = "trade", ["trocar"] = "trade", ["comércio"] = "trade", ["comercio"] = "trade",
+	["comprar"] = "buy", ["vender"] = "sell", ["abrir"] = "open", ["melhorar"] = "upgrade", ["melhoria"] = "upgrade",
+	["lista"] = "list", ["vida"] = "health",
+}
+function I.npcWords(msg)
+	if type(msg) ~= "string" then
+		return msg
+	end
+	return (msg:gsub("[%a\128-\255]+", function(w)
+		return I.NPC_WORDS[w:lower()]
+	end))
+end
+
 function I.npcText(player, key, ...)
 	return I.text(I.langOf(player), key, ...)
+end
+
+-- O1037: a number as the language writes it: English 1,234,567 and 1.5, pt-BR 1.234.567 and 1,5. Up to `decimals`
+-- places (default 2), trailing zeros dropped. Not a number: the value as text.
+function I.num(n, lang, decimals)
+	n = tonumber(n)
+	if not n then
+		return tostring(n)
+	end
+	local pt = I.normalize(lang) == "pt-BR"
+	local group, point = pt and "." or ",", pt and "," or "."
+	local neg = n < 0
+	n = math.abs(n)
+	local text = string.format("%." .. (decimals or 2) .. "f", n)
+	local int, frac = text:match("^(%d+)%.?(%d*)$")
+	frac = (frac or ""):gsub("0+$", "")
+	int = int:reverse():gsub("(%d%d%d)", "%1" .. group):reverse()
+	if int:sub(1, 1) == group then
+		int = int:sub(2)
+	end
+	return (neg and "-" or "") .. int .. (frac ~= "" and (point .. frac) or "")
+end
+
+function I.npcNum(player, n, decimals)
+	return I.num(n, I.langOf(player), decimals)
 end
 
 function I.npcMessages(npcHandler)
@@ -324,6 +367,11 @@ function I.install(C)
 	-- player's language; see ChaosI18n.translate
 	function C.tx(player, text)
 		return I.translate(C.lang(player), text)
+	end
+
+	-- Chaos.num(player, n): a number as the player's language writes it (gold, prices, amounts; O1037)
+	function C.num(player, n, decimals)
+		return I.num(n, C.lang(player), decimals)
 	end
 
 	-- Chaos.yell(creature, what, talktype, ...): a boss shout or a monster's line in each listener's language. `what` is a

@@ -1197,7 +1197,7 @@ impl App {
                 }
                 _ => i18n::client_name(self.client, lang).to_string(),
             };
-            let can = !busy && self.cfg.unity_manifest.is_some() && !modal;
+            let can = !busy && self.cfg.unity_offered() && !modal;
             let resp = ui.interact(
                 chip,
                 egui::Id::new("chip"),
@@ -1225,7 +1225,7 @@ impl App {
                 cf,
                 theme::TEXT_2,
             );
-            if self.cfg.unity_manifest.is_some() {
+            if self.cfg.unity_offered() {
                 theme::ico_chev(
                     &p,
                     Pos2::new(chip.max.x - cv.px(18.0), chip.center().y),

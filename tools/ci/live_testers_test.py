@@ -366,8 +366,8 @@ class Script(unittest.TestCase):
         p, out = self.run_script(LT_MODE='checks', LT_ONLY='boss_copy_walk', WANT_ONLY='boss_copy_walk', LT_BOSS='caelith', WANT_BOSS='caelith')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         self.assertIn('boss caelith', p.stdout)
-        p, _ = self.run_script(LT_BOSS="O Carniçal do Poço")
-        self.assertEqual(p.returncode, 2, 'ASCII only: the helper takes a part of the name, so carni asks for that boss')
+        p, _ = self.run_script(LT_BOSS="Guardião do Poço")
+        self.assertEqual(p.returncode, 2, 'ASCII only: the helper takes a part of the name, so a name with accents is refused')
 
     def test_bots_could_not_run(self):
         p, _ = self.run_script(FAKE_RC='3')

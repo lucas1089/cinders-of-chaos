@@ -51,9 +51,9 @@ local cfg = {
 		{key = "aura", name = "Aura", use = "Choose it in the Outfit window."},
 		{key = "shader", name = "Outfit Shader", use = "Choose it in the Outfit window."},
 		{key = "frame", name = "Name Plate Frame", use = "Switch it in Info & Services > Services > Plate frame."},
-		{key = "portal", name = "Portal Style", use = "Choose it in Character > Portal Style."},
-		{key = "transmog", name = "Transmog Set", use = "Use its looks in Character > Transmog."},
-		{key = "pet", name = "Pet", use = "Call it in Character > Pets."},
+		{key = "portal", name = "Portal Style", use = "Choose it in Hero > Portal Style."},
+		{key = "transmog", name = "Transmog Set", use = "Use its looks in Hero > Transmog."},
+		{key = "pet", name = "Pet", use = "Call it in Hero > Pets."},
 		{key = "cosmetic", name = "Cosmetic", use = "Choose it in its tab of this window."}
 	},
 

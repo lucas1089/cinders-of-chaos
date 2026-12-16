@@ -79,7 +79,7 @@ local function lvl(n, from)
 			"Novo conteúdo, equipamento e objetivos se abrem a cada faixa."),
 		where = W("hunts"),
 		effort = T("Hunt at your level; bounties and kill tasks add experience.",
-			"Cace no seu nível; recompensas e tarefas de abate dão experiência extra.")}
+			"Cace no seu nível; recompensas e tasks de abate dão experiência extra.")}
 end
 
 -- world places (O969, data/lib/chaos_place.lua; server/README.md "World places (phase 3)"): place("name", old) is the
@@ -272,12 +272,12 @@ C.bands = {
 		}},
 	{key = "ascend", from = 100, name = T("Ascension", "Ascensão"),
 		text = T("Ascend, open rifts, take the Vocation Trial and the Ember Descent.",
-			"Ascenda, abra fendas, faça a Prova de Vocação e a Ember Descent."),
+			"Ascenda, abra Rifts, faça a Prova de Vocação e a Ember Descent."),
 		gear = {
-			{text = T("Rift chests: a unique roll at the rift's loot tier.", "Baús de fenda: uma chance de único no nível de saque da fenda."),
+			{text = T("Rift chests: a unique roll at the rift's loot tier.", "Baús de Rift: uma chance de único no nível de saque da Rift."),
 				where = W("info", {page = "rift"})},
 			{text = T("Dungeon boss chests (Alt+J); the item level rises with the difficulty.",
-				"Baús dos chefes de masmorra (Alt+J); o nível do item sobe com a dificuldade."), where = win("game_dungeons")},
+				"Baús dos chefes de dungeon (Alt+J); o nível do item sobe com a dificuldade."), where = win("game_dungeons")},
 			{text = T("Faction quartermasters sell fixed gear at Honored and Revered.",
 				"Os intendentes das facções vendem equipamento fixo em Honrado e Reverenciado."), where = win("game_factions")}
 		}},
@@ -314,7 +314,7 @@ C.bands = {
 				where = W("room")},
 			{text = T("Faction gear at Revered; Orbs of Grafting add a modifier.",
 				"Equipamento de facção em Reverenciado; Orbs of Grafting adicionam um modificador."), where = win("game_factions")},
-			{text = T("Higher rift tiers drop legendary loot.", "Fendas de nível alto soltam saque lendário."),
+			{text = T("Higher rift tiers drop legendary loot.", "Rifts de nível alto soltam saque lendário."),
 				where = W("info", {page = "rift"})}
 		}},
 	{key = "omens", from = 800, name = T("Omens and the raid", "Omens e a raide"),
@@ -403,7 +403,7 @@ C.goals = {
 		effort = T("About 5 minutes of hunting past level 20.", "Cerca de 5 minutos de caça depois do nível 20.")},
 	-- 20-49
 	{key = "task1", level = 20, stat = "bestiary_tasks", target = 1,
-		title = T("Finish a bestiary kill task", "Conclua uma tarefa de abate do Bestiário"),
+		title = T("Finish a bestiary kill task", "Conclua uma task de abate do Bestiário"),
 		why = T("Kill tasks pay gold and bestiary points.", "Tarefas de abate pagam ouro e pontos de bestiário."),
 		where = W("tasks"), effort = T("20-40 minutes in one hunt.", "20-40 minutos numa caçada.")},
 	{key = "orb1", level = 20, stat = "orbs_used", target = 1,
@@ -449,8 +449,8 @@ C.goals = {
 		where = W("npc", {name = "Ascendant Oracle"}), effort = T("The Ascension Trial: about 15 minutes.",
 			"A Prova de Ascensão: cerca de 15 minutos.")},
 	{key = "rift1", level = 100, stat = "rift_tier", target = 1,
-		title = T("Seal a tier 1 rift", "Sele uma fenda de nível 1"),
-		why = T("Rifts drop keys of higher tiers, orbs and uniques.", "Fendas soltam chaves de níveis maiores, orbes e únicos."),
+		title = T("Seal a tier 1 rift", "Sele uma Rift de nível 1"),
+		why = T("Rifts drop keys of higher tiers, orbs and uniques.", "Rifts soltam chaves de níveis maiores, orbes e únicos."),
 		where = W("info", {page = "rift"}), effort = T("A run takes 5-10 minutes.", "Uma corrida leva 5-10 minutos.")},
 	{key = "trial1", level = 100, stat = "trial_tier_1", target = 1,
 		title = T("Clear your Vocation Trial on Normal", "Conclua sua Prova de Vocação no Normal"),
@@ -470,7 +470,7 @@ C.goals = {
 		why = T("Faction ranks unlock gear, orb bundles and titles.", "Postos de facção liberam equipamento, pacotes de orbes e títulos."),
 		where = win("game_factions"), effort = T("A few days of faction contracts.", "Alguns dias de contratos de facção.")},
 	{key = "dungeon1", level = 150, stat = "dungeon_clears", target = 1,
-		title = T("Clear a dungeon", "Conclua uma masmorra"),
+		title = T("Clear a dungeon", "Conclua uma dungeon"),
 		why = T("Every finisher gets the boss chest.", "Todo finalista ganha o baú do chefe."),
 		where = win("game_dungeons"), effort = T("10-15 minutes a run.", "10-15 minutos por corrida.")},
 	{key = "pocket1", level = 150, stat = "pocket_kills", target = 1, requires = "ChaosPocketBoss",
@@ -488,8 +488,8 @@ C.goals = {
 	lvl(200, 100),
 	-- 200-299
 	{key = "rift4", level = 200, stat = "rift_tier", target = 4,
-		title = T("Seal a tier 4 rift", "Sele uma fenda de nível 4"),
-		why = T("Rift tiers 4-6 drop rare loot.", "Fendas de nível 4-6 soltam saque raro."),
+		title = T("Seal a tier 4 rift", "Sele uma Rift de nível 4"),
+		why = T("Rift tiers 4-6 drop rare loot.", "Rifts de nível 4-6 soltam saque raro."),
 		where = W("info", {page = "rift"}), effort = T("A key of each tier from the one before.",
 			"Uma chave de cada nível vem do anterior.")},
 	{key = "unique1", level = 200, stat = "unique_found", target = 1,
@@ -529,7 +529,7 @@ C.goals = {
 		why = T("Honored unlocks the faction's first gear.", "Honrado libera o primeiro equipamento da facção."),
 		where = win("game_factions"), effort = T("One to two weeks of contracts.", "Uma a duas semanas de contratos.")},
 	{key = "rift6", level = 300, stat = "rift_tier", target = 6,
-		title = T("Seal a tier 6 rift", "Sele uma fenda de nível 6"),
+		title = T("Seal a tier 6 rift", "Sele uma Rift de nível 6"),
 		why = T("Better keys, better chests.", "Chaves melhores, baús melhores."),
 		where = W("info", {page = "rift"}), effort = T("A few evenings of rifts.", "Algumas noites de fendas.")},
 	{key = "descentclear", level = 400, stat = "descent_clears", target = 1,
@@ -570,8 +570,8 @@ C.goals = {
 		why = T("Revered gear and the faction mount path.", "Equipamento de Reverenciado e o caminho da montaria."),
 		where = win("game_factions"), effort = T("Several weeks of contracts.", "Várias semanas de contratos.")},
 	{key = "rift8", level = 700, stat = "rift_tier", target = 8,
-		title = T("Seal a tier 8 rift", "Sele uma fenda de nível 8"),
-		why = T("Legendary rift loot and the way to the Omens.", "Saque lendário de fenda e o caminho para os Omens."),
+		title = T("Seal a tier 8 rift", "Sele uma Rift de nível 8"),
+		why = T("Legendary rift loot and the way to the Omens.", "Saque lendário de Rift e o caminho para os Omens."),
 		where = W("info", {page = "rift"}), effort = T("A week of rifts.", "Uma semana de fendas.")},
 	lvl(800, 500),
 	-- 800-899
@@ -603,8 +603,8 @@ C.goals = {
 		why = T("Every boss, every chest.", "Todos os chefes, todos os baús."),
 		where = win("game_raid"), effort = T("A full evening with a group.", "Uma noite inteira com um grupo.")},
 	{key = "rift10", level = 900, stat = "rift_tier", target = 10,
-		title = T("Seal a tier 10 rift", "Sele uma fenda de nível 10"),
-		why = T("The rift's best loot tier below the bosses.", "O melhor nível de saque de fenda abaixo dos chefes."),
+		title = T("Seal a tier 10 rift", "Sele uma Rift de nível 10"),
+		why = T("The rift's best loot tier below the bosses.", "O melhor nível de saque de Rift abaixo dos chefes."),
 		where = W("info", {page = "rift"}), effort = T("Steady rift runs.", "Corridas de fenda constantes.")},
 	lvl(1000, 900),
 	-- 1000-1299
@@ -624,7 +624,7 @@ C.goals = {
 		title = T("Find an item with a legendary power", "Encontre um item com um poder lendário"),
 		why = T("Powers change how your build plays.", "Poderes mudam como sua build joga."),
 		where = win("game_codex"), effort = T("Legendary items from bosses and high rifts.",
-			"Itens lendários de chefes e fendas altas.")},
+			"Itens lendários de chefes e Rifts altas.")},
 	{key = "exalted", level = 1000, stat = "faction_exalted", target = 1, flag = true,
 		title = T("Become Exalted by a faction", "Torne-se Exaltado numa facção"),
 		why = T("The faction's mount, frame and title.", "A montaria, a moldura e o título da facção."),
@@ -661,7 +661,7 @@ C.goals = {
 	-- 2000+
 	{key = "throne", level = 2000, stat = "dungeon_throne", target = 1,
 		title = T("Clear The Pyre Throne", "Conclua o Pyre Throne"),
-		why = T("The last dungeon; its chest drops level 2000 gear.", "A última masmorra; o baú solta equipamento de nível 2000."),
+		why = T("The last dungeon; its chest drops level 2000 gear.", "A última dungeon; o baú solta equipamento de nível 2000."),
 		where = win("game_dungeons"), effort = T("10-15 minutes a run.", "10-15 minutos por corrida.")},
 	{key = "throne6", level = 2000, stat = "dungeon_throne_d6", target = 1, flag = true,
 		title = T("Clear The Pyre Throne on difficulty 6", "Conclua o Pyre Throne na dificuldade 6"),
@@ -732,7 +732,7 @@ C.texts = {
 	hunts = T("hunting grounds of your level", "áreas de caça do seu nível"),
 	unlocks = T("Unlocks at level %d", "Abre no nível %d"),
 	newBand = T("New goals at level %d: %s. Open Adventure > Next Goals.",
-		"Novos objetivos no nível %d: %s. Abra Adventure > Next Goals.")
+		"Novos objetivos no nível %d: %s. Abra Aventura > Próximos objetivos.")
 }
 
 return C

@@ -47,7 +47,7 @@ HelpResult < ChaosKitRow
     text-align: left
     phantom: true
 
-  // as wide as its text (UI tour: a fixed 220 px cut the start of "Level 10+  |  Character > Passive Tree", the text is
+  // as wide as its text (UI tour: a fixed 220 px cut the start of "Level 10+  |  Hero > Passive Tree", the text is
   // right-aligned); the title takes what is left. check_text_fit.py help_rows holds the widest one against the row.
   ChaosKitLabelMuted
     id: where

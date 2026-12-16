@@ -4,7 +4,7 @@
      the rite window (extended opcode 132). Placed by ashrite.lua only; installed by server/tools/install_ashrite.py. -->
 <npc name="Vesk the Ash Tinker" script="ashrite_pedlar.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="133" head="114" body="94" legs="76" feet="114" addons="1" />
+	<look type="997" head="76" body="59" legs="116" feet="76" addons="1" />
 	<parameters>
 		<parameter key="message_greet" value="Ash and coin, |PLAYERNAME|. Look at my {wares} before the embers cool." />
 		<parameter key="message_farewell" value="The road takes me, |PLAYERNAME|." />

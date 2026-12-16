@@ -4090,7 +4090,7 @@ async def solo_to_temple(io, r, trace, fallbacks, need_pz=False, system=None):
 
 
 # ------------------------------------------------------------------------------------------------ the hideout, lived in (O595)
-# The window's own requests, as a person uses Character > Hideout: open, Enter (the room is built for the bot), place a decoration of the
+# The window's own requests, as a person uses Hero > Hideout: open, Enter (the room is built for the bot), place a decoration of the
 # catalogue on a tile the room accepts, take it away again, Leave. The server's rules are the proof: a decoration the bot owns is accepted on
 # some free tile, it is listed afterwards (`placed`, the count of the hideout), it goes when removed, and Leave brings the bot out. The side
 # rule (a tester never visits a player's hideout, a player never a tester's) is in tests/hideout_test.lua: a bot knows no player to ask.

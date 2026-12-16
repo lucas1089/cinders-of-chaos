@@ -54,7 +54,7 @@ local DATA = {
 		{id = "chamas", name = "Brenmoor em chamas", act = "prologo", hub = "brenmoor", level = {1, 5}, start = {40005, 40005, 7},
 			copies = copies("chamas", 3, 2, 40000, 40000)},
 		{id = "poco", name = "Poço de Brenmoor", act = "prologo", hub = "brenmoor", level = {10, 15}, start = {40105, 40005, 7},
-			boss = {name = "O Carniçal do Poço", room = {40130, 40010, 40140, 40020, 8}, at = {40135, 40015, 8}},
+			boss = {name = "The Well Ghoul", room = {40130, 40010, 40140, 40020, 8}, at = {40135, 40015, 8}},
 			copies = copies("poco", 3, 2, 40100, 40000)},
 		{id = "varn", name = "Campos de Varn", act = "ato1", hub = "ostenvale", level = {15, 35}, start = {40205, 40005, 7},
 			boss = {name = "Grael", room = {40230, 40010, 40240, 40020, 7}, at = {40235, 40015, 7}},
@@ -65,7 +65,7 @@ local DATA = {
 	},
 	gates = {
 		{id = "prologo_to_ato1", aid = 47110, kind = "hole", at = {40145, 40030, 7}, to = {40145, 40030, 8},
-			boss = "O Carniçal do Poço", from_act = "prologo", to_act = "ato1", zone = "poco", next_zone = "varn"},
+			boss = "The Well Ghoul", from_act = "prologo", to_act = "ato1", zone = "poco", next_zone = "varn"},
 		{id = "ato1_to_ato5", aid = 47111, kind = "portal", at = {40245, 40030, 7}, to = {40500, 40500, 7}, boss = "Grael",
 			from_act = "ato1", to_act = "ato5", zone = "varn", next_zone = "trono"}
 	},
@@ -142,7 +142,7 @@ eq(idx.acts[2].index, 2, "act places")
 eq(idx.zoneById.poco.index, 2, "zone places")
 eq(#idx.zoneById.poco.copies, 3, "three copies of the well")
 eq(idx.areaToCopy.poco_c2.copy, 2, "area id to copy")
-eq(idx.actBoss.prologo, "O Carniçal do Poço", "act boss from the gate")
+eq(idx.actBoss.prologo, "The Well Ghoul", "act boss from the gate")
 eq(idx.actBoss.ato5, "Caelith", "last act boss from its last boss zone")
 eq(idx.lastAct.id, "ato5", "the last act")
 eq(idx.firstZoneOfAct.prologo.id, "chamas", "first zone of an act")
@@ -193,7 +193,7 @@ eq(K.setBit(K.setBit(0, 29), 0), 2 ^ 29 + 1, "bit 29 of a key")
 -- ---------------------------------------------------------------- act gates
 check(K.actOpen(idx, "prologo", 0, false), "the first act is open")
 local ok, boss = K.actOpen(idx, "ato1", 0, false)
-check(not ok and boss == "O Carniçal do Poço", "act I sealed by the prologue boss")
+check(not ok and boss == "The Well Ghoul", "act I sealed by the prologue boss")
 check(K.actOpen(idx, "ato1", 1, false), "act I open after the prologue boss")
 ok, boss = K.actOpen(idx, "ato5", 1, false)
 check(not ok and boss == "Grael", "act V sealed by Grael")
@@ -202,7 +202,7 @@ check(not K.actOpen(idx, "nowhere", 7, true), "an unknown act is never open")
 
 local hole, portal = idx.gateByAid[47110], idx.gateByAid[47111]
 ok, boss = K.gatePass(idx, hole, 0, false)
-check(not ok and boss == "O Carniçal do Poço", "the hole is sealed")
+check(not ok and boss == "The Well Ghoul", "the hole is sealed")
 check(K.gatePass(idx, hole, 1, false), "the hole opens after the prologue boss")
 check(not K.gatePass(idx, portal, 1, false), "the portal is still sealed")
 check(K.gatePass(idx, portal, 3, false), "the portal opens after Grael")
@@ -220,7 +220,7 @@ eq(K.gateStep(hole, {x = 40145, y = 40030, z = 8}, {x = 40100, y = 40030, z = 8}
 do
 	local d2 = deep(DATA)
 	d2.gates[1] = {id = "prologo_to_ato1", aid = 47110, kind = "passage", at = {40145, 40030, 7}, from = {40144, 40030, 7},
-		to = {40146, 40030, 7}, boss = "O Carniçal do Poço", from_act = "prologo", to_act = "ato1", zone = "poco",
+		to = {40146, 40030, 7}, boss = "The Well Ghoul", from_act = "prologo", to_act = "ato1", zone = "poco",
 		next_zone = "varn"}
 	local idx2 = assert(K.index(d2, sealedCfg))
 	local pass = idx2.gateByAid[47110]
@@ -298,7 +298,7 @@ check(K.canGo(idx, "poco", opened({poco = true}), false, 0) == poco, "go to an u
 local zz, why = K.canGo(idx, "varn", opened({}), false, 0)
 check(zz == nil and why == "closed", "a zone not unlocked")
 zz, why, boss = K.canGo(idx, "varn", opened({varn = true}), false, 0)
-check(zz == nil and why == "sealed" and boss == "O Carniçal do Poço", "unlocked but sealed (bit lost)")
+check(zz == nil and why == "sealed" and boss == "The Well Ghoul", "unlocked but sealed (bit lost)")
 check(K.canGo(idx, "trono", opened({}), true, 0) == idx.zoneById.trono, "the skip opens act V's first zone")
 check(K.canGo(idx, "poco", opened({}), true, 0) == nil, "the skip opens only the first zone of an act")
 check(K.canGo(idx, 42, opened({}), true, 0) == nil, "a bad zone id")
@@ -312,7 +312,7 @@ check(K.nearStone(stones, {x = 102, y = 100, z = 7}, 1) == nil, "too far from a 
 check(K.nearStone(stones, {x = 100, y = 100, z = 6}, 1) == nil, "another floor")
 
 -- ---------------------------------------------------------------- bosses
-local rec = K.bossKill(idx, "o carniçal do poço", {x = 40135, y = 40215, z = 8})
+local rec = K.bossKill(idx, "the well ghoul", {x = 40135, y = 40215, z = 8})
 check(rec and rec.zone == poco and rec.copy.copy == 2 and rec.act.id == "prologo" and rec.isAct and not rec.isLast,
 	"the prologue boss in copy 2")
 rec = K.bossKill(idx, "Caelith", {x = 40335, y = 40015, z = 7})
@@ -427,10 +427,21 @@ do
 	for _, x in ipairs(st) do kinds[#kinds + 1] = x.kind .. (x.zone and (":" .. x.zone.id) or "") end
 	eq(table.concat(kinds, " "), "talk kill:chamas reach:poco boss", "the prologue's steps: giver, hunt zones, the boss zone, the boss")
 	eq(st[2].count, 5, "the kill count of the config")
-	eq(st[#st].name, "O Carniçal do Poço", "the boss step names the act boss")
+	eq(st[#st].name, "The Well Ghoul", "the boss step names the act boss")
 	local a1 = K.questSteps(qi, qi.actById.ato1, Q)
 	eq(a1[1].pos.x, 40160, "act I's giver stands in Ostenvale")
 	eq(#K.questSteps(qi, qi.actById.ato5, Q), 2, "an act no city serves: no talk step (reach, boss)")
+	-- O1031: the mark over the act's giver: gold ! before the talk, grey ? while the act runs, none without a giver
+	do
+		local m = K.npcMarks(qi, pro, st, 0)
+		check(#m == 1 and m[1].npc == "Warden Ysolde" and m[1].mark == "new", "marks: a fresh act, gold ! over its giver")
+		eq(K.npcMarks(qi, pro, st, 1)[1].mark, "new", "marks: step 1 is the talk")
+		eq(K.npcMarks(qi, pro, st, 2)[1].mark, "progress", "marks: the kill step, grey ?")
+		eq(K.npcMarks(qi, pro, st, #st)[1].mark, "progress", "marks: the boss step, grey ?")
+		eq(#K.npcMarks(qi, pro, st, #st + 1), 0, "marks: past the last step, none")
+		eq(#K.npcMarks(qi, qi.actById.ato5, K.questSteps(qi, qi.actById.ato5, Q), 1), 0, "marks: an act with no giver, none")
+		eq(#K.npcMarks(qi, nil, st, 1), 0, "marks: no act, none")
+	end
 	eq(K.currentAct(qi, 0).id, "prologo", "a new character plays the prologue")
 	eq(K.currentAct(qi, 1).id, "ato1", "the prologue done: act I")
 	check(K.currentAct(qi, 7) == nil, "every act done: no act")

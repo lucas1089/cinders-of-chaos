@@ -25,10 +25,14 @@ local function mobileDefault()
   pcall(g_settings.set, L.MOBILE_FLAG, true)
 end
 
--- the settings module calls this when the value is applied (dataset.lua, base patch 0197)
+local loaded = false   -- the atlas is in: HD is switched on only after it, so no frame is drawn HD without swatches
+local wanted = nil     -- the option value the settings module applied before the load
+
+-- the settings module calls this when the value is applied (dataset.lua, base patch 0197); it may come before init
 function onOption(value)
   if not L.hasEngine(g_minimap) then return end
-  g_minimap.setHdEnabled(L.isOn(value))
+  wanted = value
+  if loaded then g_minimap.setHdEnabled(L.isOn(value)) end
 end
 
 function init()
@@ -39,11 +43,16 @@ function init()
     if not ok then g_logger.warning('[minimaphd] shader: ' .. tostring(err)) end
   end
   g_minimap.setHdMinScale(L.MIN_SCALE)
-  g_minimap.setHdEnabled(L.isOn(setting()))
+  -- the swatches first, then the switch (UI audit 2026-12-16: seed the atlas before the first HD draw)
   local count = g_minimap.loadHdAtlas(L.DIR)
+  loaded = true
+  local value = setting()
+  if value == nil then value = wanted end
+  g_minimap.setHdEnabled(L.isOn(value))
   g_logger.info('[minimaphd] ' .. L.summary(count, g_minimap.isHdEnabled()))
 end
 
 function terminate()
+  loaded = false
   if L.hasEngine(g_minimap) and g_minimap.unloadHdAtlas then g_minimap.unloadHdAtlas() end
 end

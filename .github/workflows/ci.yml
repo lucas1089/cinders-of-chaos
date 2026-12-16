@@ -204,7 +204,10 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_topbar_icons_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art.py --check  # prints, glows and foot marks of game_cosmeticfx (O499)
           /tmp/fxenv/bin/python -I client/tools/gen_questguide_art.py --check  # the quest guide wisp, its edge arrows and floor marks (O890)
+          /tmp/fxenv/bin/python -I client/tools/gen_mapmarker_art.py --check  # map marker icons and the quest marks over NPC heads (O415, O1031)
           /tmp/fxenv/bin/python -I client/tools/gen_debuff_icons.py --check  # the debuff icons under the monster bars (O944)
+          /tmp/fxenv/bin/python -I client/tools/gen_chestshow_art.py --check  # chest presence strips of game_chestshow (O1032)
+          /tmp/fxenv/bin/python -I client/tools/gen_chestshow_art_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_ui_kit.py --check  # design system kit: pieces of chaos_kit.otui and kit_tokens.lua (docs/UI_DESIGN_SYSTEM.md)
           /tmp/fxenv/bin/python -I client/tools/gen_ui_kit_test.py  # tokens, styles, doc tables, contrast, touch sizes
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art_test.py
@@ -249,6 +252,9 @@ jobs:
           # the idle breath of 52 monster outfits made again (O1028, pair 122): rest, half, full, half; the committed frames, record, pair 121 forms; apply, tables, build and live on a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/fix_idle_breath.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/fix_idle_breath_test.py
+          # the effect, missile and item defects of the pair 121 audits fixed by rule (O1034, pair 122): every op, refusals, idempotence, pending forms on a synthetic pair, the committed table and sums
+          /tmp/fxenv/bin/python -I client/tools/sprites/fix_fx_p122.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/fix_fx_p122_test.py
           # the stipple of the pack effects redrawn solid (O769, pair 88): the fill and drop rule, scan, build, check, the fixed forms of fix_pack_fx.py, the committed table
           /tmp/fxenv/bin/python -I client/tools/sprites/fix_stipple_test.py
           # the bolt from the sky, drawn by code (O614, joins pair 73): the script draws the committed table and sums, ids file, tags; the test holds the drawing to its bar (same bytes twice, alpha, palette, the strike reaches the target tile)
@@ -303,6 +309,8 @@ jobs:
           # six player outfits from the owner's outfit sheets of 2026-12-15, outfits 3773-3778 (O1026, joins pair 122, imported as drawn): table, sums and the server ids file (no sheet in git); the test cuts synthetic sheets and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_owner_outfits.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_owner_outfits_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_chest_looks.py check  # the quest and event chest looks of pair 122 (O1032)
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_chest_looks_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -1461,6 +1469,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/debufficons_patch_test.py
 
+      - name: Chest presence option (base patch 0257, O1032)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/chestshow_patch_test.py
+
       - name: Window size option (base patch 0247, O952)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/windowsize_patch_test.py
@@ -1712,6 +1724,12 @@ jobs:
       - name: Client localization (every tr() key has pt-BR, no hard-coded UI text)
         if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ')
         run: python3 -I tools/ci/check_locales.py
+
+      - name: pt-BR terms (glossary words, no English menu path, every live server text has pt-BR; O1037)
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ')
+        run: |
+          python3 -I tools/ci/check_pt_terms.py
+          python3 -I tools/ci/check_pt_terms_test.py
 
       - name: Credits (every art pack of the sources files named in docs/CREDITS.md, pt-BR headings, generated data up to date)
         if: env.CI_ALL == 'true'
@@ -2385,6 +2403,12 @@ jobs:
           python3 -I tools/ci/check_npc_prices.py
           python3 -I tools/ci/check_npc_prices_test.py
 
+      - name: Quest marks over NPCs (every quest NPC a mark names has an NPC file, every mark source is known, O1031)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I tools/ci/check_quest_npcs.py
+          python3 -I tools/ci/check_quest_npcs_test.py
+
       - name: Attack spell parity (every class and ascension has the same number of attack spells)
         if: env.CI_ALL == 'true'
         run: |
@@ -2406,6 +2430,7 @@ jobs:
           python3 -I server/tools/gen_item_prices.py --check
           python3 -I server/tools/install_item_prices_test.py
           python3 -I server/tools/install_service_npcs_test.py  # the five service NPCs (hub stalls)
+          python3 -I server/tools/install_npc_looks_test.py  # NPC looks (O1035): the table against the look facts and the monster looks, the step on synthetic NPC files
           python3 -I server/tools/install_apothecary_test.py  # Veyra the Apothecary (hub supplies)
           python3 -I server/tools/patch_bank_payments_test.py  # every gold price of the base scripts pays from the bank too
           python3 -I server/tools/add_vocations_potion_text_test.py
@@ -2513,6 +2538,15 @@ jobs:
       - name: Heavy hit sounds match their generator (gen_heavy_hit_sounds.py, game_chaossound, O872)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/gen_heavy_hit_sounds.py --check
+
+      - name: Sound mix of game_chaossound (O1036) - event sounds, level table, effect sounds, loot filter sounds
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I client/tools/gen_event_sounds.py --check
+          python3 -I client/tools/gen_sound_levels.py --check
+          python3 -I client/tools/gen_effect_sounds.py --check
+          python3 -I client/tools/gen_sound_mix_test.py
+          python3 -I client/tools/gen_lootfilter_sounds.py --check
 
       - name: Liquid orb art is up to date (gen_orb_art.py, one ring and mask per orb size at 2x)
         if: env.CI_ALL == 'true'
@@ -2869,6 +2903,10 @@ jobs:
       - name: Base absorb event leaves a player to the player defence layer (patch_base_absorb_player.py, install_all step absorbplayer, O464)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_base_absorb_player_test.py
+
+      - name: Base quest chest uid 37121 off the ship storage (patch_base_chest_storage.py, install_all step cheststorage, O1038)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_chest_storage_test.py
 
       - name: Base waypoints open for everyone (patch_base_waypoints.py, install_all step waypoints, O386)
         if: env.CI_ALL == 'true'
@@ -3799,6 +3837,8 @@ jobs:
 
       - name: A spell shows no effect of another element, measured with the real scripts (O457; check_spell_fx.py; needs lua5.3)
         run: |
+          python3 -I tools/ci/gen_engine_consts.py --check  # the probe's effect and missile ids are the engine's (O1033, engine_consts.lua)
+          python3 -I tools/ci/engine_consts_test.py
           python3 -I tools/ci/check_spell_fx.py
           python3 -I tools/ci/check_spell_fx_test.py
           python3 -I client/tools/gen_spell_previews.py --check  # the Spellbook's spell preview steps from the same probe (O890)
@@ -4363,6 +4403,11 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fix_idle_breath.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
+      - name: The effect, missile and item fixes of the pair 121 audits sit at their ids (fix_fx_p122.py live, pair 122, O1034; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fix_fx_p122.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
       - name: The Crimson Lich and the Stormguard sit at their ids (gen_banana_monsters.py live, pair 118, O948; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_banana_monsters.py live \
@@ -4421,6 +4466,11 @@ jobs:
       - name: The six owner outfits of pair 122 sit at their ids (gen_owner_outfits.py live, O1026; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_owner_outfits.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: The two chest looks of pair 122 sit at their ids (gen_chest_looks.py live, O1032; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_chest_looks.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)

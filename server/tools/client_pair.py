@@ -277,6 +277,15 @@ PAIR_IDLE_BREATH = 122   # the idle of 52 of our monster outfits rewritten in pl
                     # too) and the fun costumes 3511-3522. No new id; the sets'
                     # `live` take their pair 121 forms (art_import/*.pair121.*, gen_class_redraw.pair121_sheet,
                     # fun_costumes.pair121.sums) while PAIR_ASSETS is under this. Not built yet.
+PAIR_CHEST_LOOKS = 122   # pair 121 plus two chest looks of our own (O1032, redrawn by the Gemini image model from our code chests, owner 2026-12-16 "Mude os baús em si";
+                    # client/tools/sprites/gen_chest_looks.py build after the steps above): items 48483 (gilded quest chest) and
+                    # 48484 (rune-bound event chest). install_reward_chest.py (step `rewardchest`) gives the reward chest 32311 (the
+                    # quest chests) client 48483 and the coffer 32312 and the event reward chest 32313 (rift, Descent) client 48484
+                    # only from this pair; below it they keep 38758 / 38657. Not built yet.
+PAIR_FX_FIXES = 122   # the effect, missile and item art defects of the three pair 121 audits fixed by rule in place (O1034;
+                    # client/tools/sprites/fix_fx_p122.py build, last step of pair 122): stock-id effects of the pack 36 import
+                    # (mesh, cut edges, the pink MAGIC_BLUE, ends at full size), vfx soft alpha, frame times, item loops; no new
+                    # id. The other tools' `live` take the fixed forms (fix_fx_p122.fixed_ids). Not built yet.
 PAIR_ASSETS = 121
 PAIR_ASSETS_DAT_MD5 = '4512de8992b36c1d3c9ee2bc656814d6'
 

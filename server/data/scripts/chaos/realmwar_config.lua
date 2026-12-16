@@ -222,6 +222,13 @@ return {
 	end)({
 		["Realm War"] = "Guerra dos Reinos",
 		["The Frontier is quiet for now."] = "A Fronteira está quieta por enquanto.",
+		-- the Herald of the Frontier (its XML lines and its answer, realmwar_herald.lua; O1037)
+		["Heaven or Hell, |PLAYERNAME|? The Frontier burns either way. Ask me about the {war} or a {side}."] =
+			"Céu ou Inferno, |PLAYERNAME|? A Fronteira queima de um jeito ou de outro. Pergunte sobre a {guerra} ou um {lado}.",
+		["The Frontier waits, |PLAYERNAME|."] = "A Fronteira espera, |PLAYERNAME|.",
+		["Choose before the Frontier chooses for you."] = "Escolha antes que a Fronteira escolha por você.",
+		["Every hunt, every rift, every fallen boss counts for your side. Choose it in the war window."] =
+			"Toda caçada, toda Rift, todo chefe derrotado conta para o seu lado. Escolha-o na janela da guerra.",
 		["Frontier"] = "Fronteira",
 		["Frontier Field"] = "Campo da Fronteira",
 		["Heaven"] = "Céu",

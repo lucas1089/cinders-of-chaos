@@ -196,11 +196,18 @@ end
 -- next column cycle lifts it again)
 local function placeLifted()
   local root = gameRoot()
-  local keep, sizes = {}, {}
+  local keep, entries, others, entrySizes, otherSizes = {}, {}, {}, {}, {}
   for _, w in ipairs(lifted) do
     if alive(w) and w:isVisible() and root and same(w:getParent(), root) then
       keep[#keep + 1] = w
-      sizes[#sizes + 1] = { width = w:getWidth(), height = w:getHeight() }
+      local size = { width = w:getWidth(), height = w:getHeight() }
+      if L.isEntryWindow(w:getId()) then
+        entries[#entries + 1] = w
+        entrySizes[#entrySizes + 1] = size
+      else
+        others[#others + 1] = w
+        otherSizes[#otherSizes + 1] = size
+      end
     end
   end
   lifted = keep
@@ -209,12 +216,18 @@ local function placeLifted()
   local rr = root:getRect()
   local map = mapRect()
   local top = map and (map.y + map.height + 2) or col.y
-  local places = L.liftPlaces(col.x, top, rr.y + rr.height - L.LIFT_GAP, sizes)
-  for i, w in ipairs(lifted) do
-    w:breakAnchors()
-    w:setPosition(places[i])
-    w:raise()
+  local bottom = rr.y + rr.height - L.LIFT_GAP
+  local dockOpen = alive(panel) and panel:isVisible()
+  local right = L.entryRight(rr.x + rr.width, dockOpen, dockOpen and panel:getX() or nil)
+  local function put(list, places)
+    for i, w in ipairs(list) do
+      w:breakAnchors()
+      w:setPosition(places[i])
+      w:raise()
+    end
   end
+  put(entries, L.liftPlaces(right + L.LIFT_GAP, top, bottom, entrySizes))
+  put(others, L.liftPlaces(col.x, top, bottom, otherSizes))
 end
 
 local function lift(w)

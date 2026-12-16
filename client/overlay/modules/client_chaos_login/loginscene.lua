@@ -18,6 +18,7 @@ local ALT_PERIOD, ALT_FADE = 40, 2.5
 local SEED = 1666
 
 local layer, built, shade, logoShade, caption
+local captionHidden = false -- LoginScene.setCaptionVisible
 local tiles = {}        -- every widget of the current build (destroyed on rebuild)
 local creatures, lights = {}, {}
 local stack = {}        -- walls, objects and monsters in drawing order: {w, y, k, x} (a walker's entry moves)
@@ -273,6 +274,7 @@ function LoginScene.create(parent, keep)
   caption:addAnchor(AnchorBottom, 'parent', AnchorBottom)
   caption:setMarginRight(22)
   caption:setMarginBottom(18)
+  caption:setVisible(not captionHidden)
   local th = theme()
   if th and th.applyFont then
     th.applyFont(caption, 'display')
@@ -317,6 +319,13 @@ function LoginScene.setPanelBox(x, y, w, h)
     if cw > 0 and pw > 0 and pw - mr - cw < x + w + 8 then mb = (alive(layer) and layer:getHeight() or 0) - y + 6 end
     caption:setMarginBottom(mb)
   end
+end
+
+-- the map name over the scene: hidden while a screen with its own panel there shows (the character list,
+-- client_chaos_charselect; UI audit 2026-12-16)
+function LoginScene.setCaptionVisible(on)
+  captionHidden = on == false
+  if alive(caption) then caption:setVisible(not captionHidden) end
 end
 
 function LoginScene.relayout()

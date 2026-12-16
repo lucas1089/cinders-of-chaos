@@ -211,9 +211,10 @@ local function trackerEnabled()
 end
 
 -- the tracker's text area is 208 px wide (220 - padding): about 28 characters of verdana 11 per line, 14 px a line.
--- Phone: 184 px wide, verdana 11 (O403, owner 2026-11-04: the 9 px text was too small), 3 rows at most and a "+N more"
--- line, header click folds it, header drag moves it.
-local TRACKER_DESKTOP = { chars = 28, line = 14, width = 220, rowGap = 12, font = 'verdana-11px-antialised', title = 'verdana-11px-rounded', titleH = 16, maxRows = nil }
+-- Phone: 184 px wide, verdana 11 (O403, owner 2026-11-04: the 9 px text was too small). Both: 3 rows at most and a
+-- "+N more" line (UI audit 2026-12-16: the desktop tracker listed every goal down to the chat), header click folds it,
+-- header drag moves it.
+local TRACKER_DESKTOP = { chars = 28, line = 14, width = 220, rowGap = 12, font = 'verdana-11px-antialised', title = 'verdana-11px-rounded', titleH = 16, maxRows = 3 }
 local TRACKER_PHONE = { chars = 23, line = 14, width = 184, rowGap = 8, font = 'verdana-11px-antialised', title = 'verdana-11px-rounded', titleH = 20, maxRows = 3 }
 
 local function isPhone()
@@ -381,6 +382,21 @@ end
 function setHiddenBy(key, on)
   hiddenBy[key] = on and true or nil
   renderTracker()
+end
+
+-- a phone hides the tracker while the floating chat is open (UI audit 2026-12-16)
+function onChatChanged()
+  local open = ChaosFloatChat and ChaosFloatChat.getRect and ChaosFloatChat.getRect() ~= nil
+  local hide = V.hideForChat(isPhone(), open and true or false)
+  if (hiddenBy.mobilechat == true) ~= hide then setHiddenBy('mobilechat', hide) end
+end
+
+-- game_floatchat may load after this module: subscribed at the init and again at each game start
+chatSubscribed = false
+function subscribeChat()
+  if chatSubscribed or not (ChaosFloatChat and ChaosFloatChat.subscribe) then return end
+  ChaosFloatChat.subscribe(onChatChanged)
+  chatSubscribed = true
 end
 
 function toggleTracker()
@@ -576,6 +592,8 @@ local function onGameStart()
   st = V.new()
   buffer = ''
   addMenu()
+  pcall(subscribeChat)
+  pcall(onChatChanged)
   renderTracker()
   scheduleAnchor() -- the dragged place is per character
 end
@@ -650,6 +668,25 @@ local function anchorTracker()
   if x then
     setPos(root, x, y)
     return
+  end
+  -- docked under the minimap while it floats over the map and the side dock is closed (UI audit 2026-12-16)
+  local map0 = root:getChildById('gameMapPanel')
+  local mm = modules.game_minimap
+  local mini = mm and rawget(mm, 'minimapWindow')
+  local dockModule = modules.game_chaosdock
+  local dock = (dockModule and rawget(dockModule, 'ChaosDock')) or rawget(_G, 'ChaosDock')
+  local dockOpen = dock and dock.isOpen and dock.isOpen()
+  if map0 and mini and not mini:isDestroyed() and mini:isVisible() and not dockOpen then
+    local m0 = map0:getRect()
+    local dx, dy = V.trackerDock(m0, mini:getRect(), tracker:getWidth(), tracker:getHeight(), 8, m0.y + m0.height - 120)
+    if dx then
+      tracker:breakAnchors()
+      tracker:addAnchor(AnchorTop, 'parent', AnchorTop)
+      tracker:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+      tracker:setMarginLeft(dx)
+      tracker:setMarginTop(dy)
+      return
+    end
   end
   tracker:breakAnchors()
   for _, a in ipairs(V.trackerAnchors(root:getChildById('gameLeftPanels') ~= nil)) do
@@ -791,6 +828,7 @@ function init()
   end
   anchorTracker()
   watchGeometry(true)
+  subscribeChat()
 
   ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
@@ -802,6 +840,8 @@ function terminate()
   if anchorEvent then removeEvent(anchorEvent); anchorEvent = nil end
   if skipEvent then removeEvent(skipEvent); skipEvent = nil end
   pcall(watchGeometry, false)
+  if chatSubscribed and ChaosFloatChat and ChaosFloatChat.unsubscribe then ChaosFloatChat.unsubscribe(onChatChanged) end
+  chatSubscribed = false
   disconnect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   ProtocolGame.unregisterExtendedOpcode(OPCODE)
   if window then

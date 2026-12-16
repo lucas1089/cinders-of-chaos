@@ -18,7 +18,7 @@ return {
 		article = "a",
 		weight = 5,
 		description = "A splinter of the power bound in salvaged gear. Combine shards into orbs at the crafting bench "
-			.. "(Economy > Salvage)."
+			.. "(Trade > Salvage)."
 	},
 
 	-- shards per rarity at item level 1, in the order Common, Uncommon, Magic, Rare, Legendary, Divine (before the seven

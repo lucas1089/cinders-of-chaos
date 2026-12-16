@@ -441,7 +441,7 @@ local CFG = {
 		-- one player at the top of the zone's band (the file's <level min max>), 150 s for the median class at 85% uptime: ref
 		-- health = the file health x the engine's level factor (1 + 0.0074 x level), dps = tools/boss_length_model.py one_target(level)
 		-- of today, held by its CAMPAIGN_BOSSES check (server/README.md "Act bosses of the campaign (O966)")
-		["o carniçal do poço"] = {
+		["the well ghoul"] = {
 			label = "O Carniçal", size = 1, element = "death", difficulty = 0.1, every = 11000,
 			fair = {refLevel = 15},
 			telegraphs = {

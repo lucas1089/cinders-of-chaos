@@ -364,10 +364,14 @@ def live(dat, spr, table=TABLE, sums=SUMS, pending_ok=None):
     d, s = open_pair(dat, spr)
     want = read_sums(sums)
     bad, pend = [], []
+    import fix_fx_p122                  # O1034: an item in its fixed form of pair 122 is held by fix_fx_p122.py live
+    fixed = fix_fx_p122.fixed_items(dat, spr)
     for r in read_table(table):
         cid = r['client_id']
         if not 100 <= cid < 100 + len(d.items):
             bad.append('item %d is not in the pair' % cid)
+            continue
+        if cid in fixed:
             continue
         t = d.items[cid - 100]
         before, after = want.get(cid, ('', ''))

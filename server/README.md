@@ -990,7 +990,8 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7101030 - 7101039 | campaign (O965, `campaign_config.lua` `storage`, `Chaos.storage.campaign`): +0 acts done (a bit per act: the act's quest done, O968, or its boss killed with quests off), +1..+3 waypoints unlocked (30 bits a key, one per zone, 90 zones), +4 campaign finished (the last act done: the account skip); act quests (O968): +5 act bosses killed, +6 the current act's step, +7 its kills; +8..9 free |
 | 7101040 - 7101069 | line spell quests (`Chaos.storage.spellQuest`, `spellquest_core.lua` `keys(n)`; 10 per quest n = 1..3): +0 step (0 none, 1 hunt, 2 trial open, 3 done), +1 kills, +2 fragments, +3 pity, +4 trial attempts, +5 trial cooldown, +6 done time, +7 lines done (a bit per line), +8 and +9 free |
 | 7101070 - 7101079 | the welcome path (`welcomepath_config.lua` `storage`, `Chaos.storage.welcomePath`, O370): +0 state (-1 never seen, 0 on the path, 1 finished, 2 skipped, 3 quiet), +1 current step, +2 kills of the kill step, +3 flags (bit 1: Next Goals opened); +4..9 free. level milestones below |
-| 7101080 - 7101089 | level milestones (`milestones_config.lua` `storage`, O378): +0 the highest milestone level whose Milestone Cache was given or skipped (-1 = not seen yet; the first login sets the baseline); +1..9 free. 7101090 - 7101099 stays free |
+| 7101080 - 7101089 | level milestones (`milestones_config.lua` `storage`, O378): +0 the highest milestone level whose Milestone Cache was given or skipped (-1 = not seen yet; the first login sets the baseline); +1..9 free |
+| 7101090 - 7101099 | O1038: +0 the looted mark of the base quest chest uid 37121 (`Chaos.storage.chestRemap`, `tools/patch_base_chest_storage.py`, install step `cheststorage`: uid 37121 is also a ship's storage); +1..9 free |
 | 7101110 - 7101139 | the main quest (`mainquest_config.lua` `storage`, `Chaos.storage.mainQuest`, O551): +0 state (-1 never seen, 0 active, 1 done, 2 skipped, 3 quiet), +1 current step index, +2 count of the open step (kills, drops), +3 flag bits 1-30 (bit 1 the talk flag), +4 flag bits 31-60, +5 boss tries, +6 boss door cooldown (os.time), +7 boss won, +8 drop pity counter, +9 free, +10 the step the real quest item rule opened on (O553), +11..+29 free |
 | 7101100 - 7101109 | infinite arrows (`data/lib/chaos_archery_config.lua` `storage`): +0 the ammunition sweep is done, +1 its stash part is done |
 | 7101200 - 7101299 | quest chests of planned areas (`tools/area_planner.py`, one per quest key; action ids 47960-47999) |
@@ -8213,7 +8214,11 @@ Owner request 2026-10-16: "Remove the potion flasks and make the first pots infi
     "melhorar" and "melhoria" as the same keyword (a pt-BR player types them). `tests/veyra_upgrade_test.lua`.
   - **Not done:** the card has no window, so no "?" button opens it (Help Search and the toast point to it); the beginner guide has no tip
     for it (its steps are the first steps of a new character). Not run on a live server or in a client.
-- **Tests:** `tests/potions_test.lua` (the rules and the O245 tiers: config, check rules, swap, rollbacks, store service; drinking on a mocked engine: healed, not consumed, no flask, the exhaust;
+- **Drink effect (O1034).** The stock potion sends CONST_ME_MAGIC_BLUE (13) on the drinker; the Everfull drink sent none. It sends it
+  now when config.lua `chaosClientPair` is 122 or more (`potions_config.lua` `drinkFx = {pair, effect}`, read once by
+  `ChaosPotions.drinkEffect`). Pair 121 draws effect 13 pink (the pack 36 import); pair 122 turns it blue (client/MANIFEST.md
+  "Effect and item fixes of pair 122 (O1034)"), so below 122 nothing goes out.
+- **Tests:** `tests/potions_test.lua` (the rules and the O245 tiers: config, check rules, swap, rollbacks, store service; drinking on a mocked engine: healed, not consumed, no flask, the exhaust; the drink effect by pair;
   the kit and login grant; the restore; the stock potions.lua patched by the tool: no flask, a higher tier still
   used up, the exhaust unchanged), `tools/install_potions_test.py` (a synthetic base server: items, NPCs, the old
   entries and hook removed, idempotent).
@@ -28670,6 +28675,20 @@ sprite pair (gold and readable on dark floors, 2x2, not moveable, not pickupable
 | reward chest (own look: a gold chest overflowing with coins and gems; container 32) | 32311 (client 38758, pair 53; 32310 and client 38657 are the retired 2 x 2 look); falls back to 21584 (the stock gold chest on a stone plinth) while 32311 is not installed | 1740, then 21584 | the rift chest where the guardian died (`rift_config.lua` `chest`), the Ember Descent's treasure room chest (`descent_config.lua` `objects.chest`), the quest chests of every planned area (`tools/areaplan_build.lua` hands the rift chest to the planner), and every quest chest of the base server's map (see "Install") |
 | sealed coffer (the big gold chest of pair 45, 2 x 2; container 32) | 32312 (client 38657); falls back to 12664, the blue and silver treasure chest (container 20), while 32312 is not installed | 12664, 1746 | the rift's Sealed Coffer (`rift_config.lua` `coffer`): it must be a container, its spoils go inside |
 
+**New chest looks of pair 122 (O1032, owner 2026-12-16 "Mude os baús em si").** The quest chests and the event chests get
+looks of their own, redrawn by the Gemini image model from our code-drawn chests (`client/tools/sprites/gen_chest_looks.py`, client/MANIFEST.md "Chest presence (O1032)"):
+client **48483** the gilded quest chest (plum wood, gold bands, a ruby sun sigil) and client **48484** the rune-bound event
+chest (blue-black iron, cyan runes, a crystal), one tile each, appended after the items of pair 121. The server ids stay:
+32311 (every quest chest of the maps and the planned areas) wears 48483, the Sealed Coffer 32312 wears 48484, and a new node
+**32313** "event reward chest" (the same flags as 32311) wears 48484; it is the rift chest (`rift_config.lua`
+`chest.eventItemId`) and the Ember Descent's treasure room chest (`descent_config.lua` `objects.chest`, with `chestOld` 32311
+and `chestFallback` 21584 after it). `rift.lua` and `descent.lua` take the first id the server has. No map changes. The looks
+are gated by `client_pair.PAIR_CHEST_LOOKS = 122`: below it `install_reward_chest.py` keeps 32311 on 38758, 32312 on 38657
+and gives 32313 the reward chest's 38758, so a server on pair 121 shows the event chest as the reward chest of before; from
+pair 122 the step moves the three nodes (idempotent both ways, `install_reward_chest_test.py`). The Cursed Chest keeps its
+own look 38642. Under the new looks game_chestaura draws the Cursed Chest's smoke in gold (`quest_smoke`) and in cyan
+(`event_smoke`); game_chestshow draws no light column any more (owner "Pode tirar os feixes de luz").
+
 **The Sealed Coffer wears the big gold chest (O315, owner request 2026-10-29).** The 2 x 2 art of pair 45 (client 38657) is
 still in the sprite pair after the reward chest moved to the one-tile look, and the owner wants the coffer to wear it. The
 coffer is an item of its own: server **32312** "sealed coffer", a third node made by `install_reward_chest.py` (a copy of the
@@ -31424,6 +31443,12 @@ task (250 kills, 11.1k gold, 2 Orbs of Upheaval, 1.8M experience, 15 points), th
 kill paid 11,144 gold, 2 Orbs of Upheaval, 1,669,959 experience and 15 points. The progress notices came at 25, 50 and
 75%.
 
+
+**Renamed monsters (O1044).** The kills are keyed by the lower-case monster name, so a renamed monster would start again at 0.
+`bestiary_config.lua` `renamed` maps an old key to `{key, name}`; at startup (after the tables exist) `C.renameStatements` adds the
+old key's kills to the new key's row, deletes the old rows and moves an open or finished hunt task (`UPDATE IGNORE`, the label too).
+A second run finds no old row. Today: "o carniçal do poço" -> "the well ghoul" (the prologue boss of the campaign).
+
 ## Pack items and monsters (`tools/install_pack_items.py`, `data/lib/chaos_pack_items.lua`, `scripts/chaos/pack_items.lua`)
 
 Art from the October 2026 art sets, converted to our 32 px format once and kept in `client/tools/sprites/art_import/`
@@ -32155,6 +32180,43 @@ when a quest is ready to turn in".
 - **Tests.** `tests/tales_test.lua` (O415 blocks: the story, the marks, the introduction through the engine),
   `tests/poi_test.lua` (merge, diff), `tests/npcmarks_test.lua` (`poi.lua` on a mocked engine), `tests/spellquest_test.lua`,
   `tests/ascension_quest_test.lua`, client `game_mapmarkers/npcmarkmath_test.lua`. Not run on a live server or in a client.
+
+### Quest marks: in progress, the campaign, the bob (O1031)
+
+Owner 2026-12-16 (pt-BR): "Não se esqueça de colocar a interrogação e a exclamação acima do NPC com quests". The marks of
+O415 (above) stay the system; this adds what the usual convention has and they lacked.
+
+- **Marks.** gold "!" `new` (a quest to start now), gold "?" `ready` (a step to turn in or a talk here), grey "?"
+  `progress` (new: a quest of this NPC the character is on, not ready yet), grey "!" `locked` (a quest that waits for a
+  level, still off: `poi_config.lua` `marks.locked`). One per NPC, the strongest: ready, new, progress, locked
+  (`poi_core.lua` `P.MARK_RANK`). A client older than O1031 drops `progress` (its `M.parse` keeps the kinds it knows).
+- **Sources** (`ChaosPoi.markSources`, each from its own state; no hand list of NPCs):
+  - tales (`tales_core.lua` `M.npcMarks`): a kill, elite or visit step in the field puts `progress` on Archivist Maelis;
+  - line spell quests (`spellquest.lua` `S.npcMarks`): the hunt in the field or a shut trial door, `progress` on
+    Archivist Odrenna (also a started quest after a level loss);
+  - ascension (`ascension_quest.lua` `S.npcMarks`): the proof in the field or a shut trial door, `progress` on the
+    Ascendant Oracle;
+  - main quest (`mainquest.lua` `W.npcMarks`): an open step that is no talk, or a talk above the level, `progress` on
+    Warden Ysolde; nothing on a campaign map (`W.replaced()`: the act quests carry the Oath there);
+  - campaign act quests (new, `campaign.lua` `X.npcMarks`, pure `campaign_core.lua` `K.npcMarks`): the `quest` NPC of
+    the city that serves the current act (`K.questGiver`) gets `new` while the act waits for its first talk, `progress`
+    while its zones and boss are out. An act no city serves has none. `X.questTick` sends the marks at once when the step
+    moves (`ChaosPoi.sendMarks`), else poi.lua's look every `questMs` (4 s).
+- **Not covered.** Faction contracts and tokens, bounties, the daily rewards and the event NPCs: their work is repeatable
+  and turned in through windows, not by a talk at an NPC, so no mark (a blue variant would need such a turn-in).
+- **Client** (`game_mapmarkers`): `npcmark_progress.png` (16x24, `gen_mapmarker_art.py`: the "?" of `ready` in the stone
+  ramp); the marks bob 1.5 art pixels up and down once a second (`npcmarkmath.lua` `M.bob`, scaled with the mark, at
+  most 2 screen pixels at 1x), out of step per NPC (`M.phase`), placed by the 33 ms tick that already follows the NPC.
+  Option "Quest marks over NPCs" as before.
+- **CI.** `tools/ci/check_quest_npcs.py` (+ `_test.py`): the names a mark can carry, read from the configs (the tale
+  giver and every talk step of `tales_config.lua`, `spellquest_config.lua` and `ascension_quest_config.lua` `npc.name`,
+  `mainquest_config.lua` `boss.keeper`) each have a file in `server/data/npc/`; every `ChaosPoi.markSources.NAME =` is one
+  of the check's SOURCES and each still registers; `campaign_config.lua` `npcs.kinds` holds `quest` (the campaign givers
+  are NPC files of the generated world). `gen_mapmarker_art.py --check` holds the pictures.
+- **Tests.** `tests/poi_test.lua` (the rank), `tests/tales_test.lua`, `tests/spellquest_test.lua`,
+  `tests/ascension_quest_test.lua`, `tests/mainquest_test.lua` (the keeper's marks, none on a campaign map),
+  `tests/campaign_test.lua` (`K.npcMarks`), client `game_mapmarkers/npcmarkmath_test.lua` (`progress`, the bob). Not run
+  on a live server or in a client.
 
 ### Hunt teleports on the map (O568) (`poi.lua` action `huntports`, `hunt_teleports_core.lua` `H.ports`, client `game_mapmarkers` `huntports.lua`)
 Owner, 2026-11-14 (pt-BR): "coloque um marcador no mapa onde estão os teleports das hunts. pra saber onde voltar".
@@ -35910,8 +35972,16 @@ HUD is sent.
 NPC scripts run in their own Lua state, which never sees the hello: `ChaosI18n.langOf(player | cid)` reads the stored
 language, `ChaosI18n.npcText(cid, key, ...)` translates a line, and `ChaosI18n.npcMessages(npcHandler)` (called after
 the script's own `setCallback` lines) gives the XML's `message_greet` / `farewell` / `walkaway` / `sendtrade` in the
-language of the player the NPC answers (the XML texts are the keys). `{keywords}` stay English in the translations: the
-client sends them as typed. Archivist Maelis keeps her own bilingual lines.
+language of the player the NPC answers (the XML texts are the keys). Since O1037 a pt-BR line shows the pt-BR keyword
+(`{sim}`, `{troca}`, `{comprar}`, `{vender}`, `{abrir}`, `{melhorar}`, `{lista}`, `{vida}`): every NPC script passes the
+line through `ChaosI18n.npcWords(msg)` before its handler, which turns those whole words into the English keyword the
+script and the base NPC library know (`I.NPC_WORDS` of `i18n_core.lua`). Archivist Maelis keeps her own bilingual lines.
+
+Numbers (O1037): `Chaos.num(player, n [, decimals])` and `ChaosI18n.num(n, lang)` / `ChaosI18n.npcNum(cid, n)` write a
+number the way the language does: English 1,234,567 and 1.5, pt-BR 1.234.567 and 1,5. The bank, the auto seller and the
+service NPCs send their gold amounts through it (keys with `%s`). The unique descriptions (`gen_unique_specs.py`) and the
+Codex (`codextext.lua`) write pt-BR decimals with a comma. The guard `tools/ci/check_pt_terms.py` holds the glossary words
+of the pt-BR values and that every live `Chaos.t` / NPC text has a pt-BR entry.
 
 Converted (about 1,550 keys in all): the boss mechanic warnings (the boss's
 yell stays English), the raid call-outs and messages, Auto Seller, records and leaderboard broadcasts, rift and Omen
@@ -38347,6 +38417,29 @@ Final Verdict and Skewering Line, and the server refused each cast ("not for you
 
 Seen in a client (2026-11-27, V32): a level 747 Beastmaster's Spellbook lists 33 spells, all its own, no Hail of Dawn or Twin Verdict. Dawnpiercer, Lightward, Blessed Earth and Rending Pounce cast from it.
 
+## Chest presence (O1032; `scripts/chaos/chestshow.lua`, `chestshow_core.lua`, `chestshow_config.lua`, client `game_chestshow`)
+
+The light, the name and the opening show of the quest, event and Cursed chests (client/MANIFEST.md "Chest presence (O1032)").
+
+- **Which chests.** Quest chests: items 32311, 32310, 21584 of the map with a base quest action id (`system.lua` ids: the
+  unique id is the storage) or a planned-area chest action id 47960-47999 (its storage from `ChaosAreaChests`, which the
+  generated `data/scripts/chaos_areaplan/<id>_chests.lua` fill; `area_plan_compile.py` writes it). Event chests: the rift
+  chest, the Descent chest (both 32313 "event reward chest" once installed) and the Sealed Coffer of `ChaosRewardSparkle`. The Cursed Chest: `ChaosCursedChest.chests` while idle or running.
+- **Who sees it.** A quest chest is shown while the player's storage for it is under 1; event and Cursed chests while they
+  stand. The map is scanned once per 8 x 8 chunk and cached (static items only); every `thinkMs` (1 s) each player gets the
+  chests in view (9 x 7 round them), at most 16, sent only when the list changes (an empty list once).
+- **Opening.** A quest chest whose storage went from 0 to 1 within 2 tiles of the player sends `chestopen` with the chest's
+  items (or the area chest's reward); `cursedchest.lua` (claim) and `rift.lua` (useChest) call `ChaosChestShow.opened` with
+  the rows they gave. Rows: client id, count, name, rarity (unique / set / rarity orbs, else by sell price: 500 / 5000 /
+  20000 / 100000), at most 12, rarest first.
+- **Wire.** Extended opcode 118 (`ChaosOpcodes.templarAura`), actions `chests` `{a, c = [{p = {x, y, z}, k, o}]}` and
+  `chestopen` `{a, p, k, i = [{id, c, n, r}], g}`; game_chestaura forwards them to game_chestshow. No new opcode, storage or
+  table. Payloads stay far under 8192 bytes (16 chests, 12 rows).
+- **Looks.** From pair 122 the quest chests wear client 48483 and the event chests client 48484 (O1032, owner 2026-12-16;
+  "Reward chests" above, `install_reward_chest.py`, `client_pair.PAIR_CHEST_LOOKS`).
+- **Tests.** `tests/chestshow_test.lua` (the core and the engine file on mocks) runs in the server loop;
+  `tests/cursedchest_test.lua` and the rift tests cover the calls; `tests/reward_sparkle_test.lua` the chest ids.
+
 ## Templar aura on the client (`templar_combat.lua`, `templar_aura_core.lua`, client `game_chestaura`, O315)
 
 Owner request 2026-10-29: the Templar line's aura showed as a holy_spiral map effect on the Templar's tile every 4 s (`aura.fxMs`),
@@ -39683,6 +39776,77 @@ effect that already is in the pair. No art, no pair, no engine patch, no opcode;
 * **Seen in a client (2026-11-27, V38):** a Templar cast Censer Swing, Penitent Lash, Bell of Reckoning and Crusader's Sweep
   on a pack of demons (gold sparks on each tile, no blue blast), and a Beastmaster's Auto rotation threw Seeker Mine with its
   mark. Nothing changed.
+
+## Engine ids of the spell effect probe (O1033)
+
+`tools/ci/spell_fx_probe.lua` (the mock of `check_spell_fx.py` and `client/tools/gen_spell_previews.py`) had its own table of the
+`CONST_ME_*` and `CONST_ANI_*` ids, and it did not match the engine of this base: REDSMOKE was 78 (the engine sends 167), BLACKSMOKE
+to RAGIAZ_BONECAPSULE were 77-83 (engine 158, 167-172), and 12 missiles from TARSALARROW to ROYALSTAR were off (SIMPLEARROW 50, engine
+54). WATER (96) and ARCANE (85) were missing. The real uses it hit: Heartseeker's warning puff (`_new_spells_ranger.lua`,
+`CONST_ME_REDSMOKE`) and the exercise bow (`exercise_config.lua`, `CONST_ANI_SIMPLEARROW`); both are right on the server, which reads
+the engine's own globals.
+
+* **One table, from the source.** `tools/ci/gen_engine_consts.py SRC_DIR` reads the base engine's `src/const.h` (enums
+  `MagicEffectClasses`, `ShootType_t`) and `src/luascript.cpp` (`registerEnum`) and writes `tools/ci/engine_consts.lua`: 86 effects
+  and 57 missiles a script can read. The enum has names the engine does not register; they are nil in a script and kept apart
+  (`ME_UNREGISTERED`, `ANI_UNREGISTERED`): CONST_ME_BEWITCHED 187, CONST_ANI_SPECTRALBOLT 89, WATER_ARROW 92, ARCANE_ARROW 93,
+  WATER_BOLT 94, ARCANE_BOLT 95. A script that names one sends nothing in the game.
+* **The probe** loads the file and leaves every other `CONST_ME_*` / `CONST_ANI_*` name nil. It also does what the server does to a
+  send: the send offset of `data/lib/chaos_fx_send_offsets.lua`, gated by the run's pair (`fx_send_offset_core.lua`, the same rule as
+  `Position:sendMagicEffect` of `chaos_constants.lua` or src-patch 0060), and a missile above 255 through `ChaosWideMissiles.id` at the
+  run's pair (`data/lib/chaos_wide_missiles.lua`: below 83 its one-byte fallback, or a `NOTE` line and nothing).
+* **Guard:** `python3 -I tools/ci/gen_engine_consts.py --check` (CI): the table against `data/spells/effects_catalog.csv` (every
+  `CONST_` row has the id of the table) and the probe (it loads the file and sets no id of its own); with `SRC_DIR` it also holds
+  the file to the source. `tools/ci/engine_consts_test.py`: the reader on synthetic C++, the audit's ids, real probe runs (ids, an
+  unregistered name, the send offset, a missile above 255 at pair 0 and 83); `ENGINE_SRC=DIR` adds the source comparison.
+* **Result:** `check_spell_fx.py --list` is the same before and after (no new flag: no element-checked spell sent one of the moved
+  ids). The Spellbook previews (`game_spellbook/spellpreview_data.lua`) now carry the send offset of 32 spells, as the client sees them.
+* **Names nil on the server, defined once.** `data/lib/chaos_effect_compat.lua` (loaded by `chaos_unique_items.lua` before every
+  script, spell and monster file) now also sets the six unregistered names with the engine's ids (the stock monster files throw
+  `CONST_ANI_SPECTRALBOLT`, which sent nothing) and two names our scripts used that the engine has no effect for:
+  `CONST_ME_BLACKSPARK` (the Whirling Bones area of the Necromancer's skeleton warrior, `necro_lib.lua`, sent nothing) falls back to
+  HITAREA, `CONST_ME_BONE_CAPSULE` (`raid.lua` bone burst, fell back to MORTAREA) to the engine's RAGIAZ_BONECAPSULE 172. A name already
+  set is kept. `gen_engine_consts.py --check` fails on any `CONST_ME_` / `CONST_ANI_` name in `server/data` Lua that is neither
+  registered nor defined there, and holds the compat ids to `engine_consts.lua`. The probe loads the compat file too.
+* **The live pair.** The pair libraries (`chaos_new_spell_fx.lua`, the area, magic, smoke, fire and other `data/lib` gates) read
+  `config.lua` `chaosClientPair` at load. With a PAIR argument the probe answers `io.open("config.lua")` with that one line (probe
+  only; the server is unchanged), so they follow the run's pair. `check_spell_fx.py` runs the plain casts and every Form again at the
+  live pair (`server/tools/client_pair.py` PAIR_ASSETS, 121). It found 7 plain flags and 200 Form flags (80 spell and effect pairs).
+  They are rows of `data/spells/spell_fx_live_open.csv`, counted and not failed. A row no run needs fails, so the list can only
+  shrink. 7 rows are effects of another element at the live pair: Tear in the Weave (5300 arcane), Split Arrow (8191 holy), Four Winds
+  of the Weave (6653 fire, 8186 earth), Backstab Rush (8085 death), Crescent Moon Wave (5701 holy), Falling Petal Counter (8617
+  arcane). The other 73 rows: a Form that converts the element (SHIFT, ASCEND) does not swap the pair 121 effects of the new spells.
+  The pair libraries also reach the awakened runs at pairs 76 and 77: from pair 73 the awakened Lance of Vigil and Soulrend Beam draw
+  the pack beam of `chaos_area_fx.lua` (C.beams) and send no kit effect, so they are rows of NOKIT_ALLOWED in `check_spell_fx.py`, open.
+
+### Live pair effects fixed (O1039)
+
+Owner 2026-12-16 (pt-BR): "Troque os efeitos das seis magias e use o efeito de despertada". `spell_fx_live_open.csv` is empty now and
+NOKIT_ALLOWED too; `check_spell_fx.py` passes with no open row. Looks only: no damage, area, timing or target changes.
+
+* **The six spells** send an effect of their own element (or one with no element) of the same shape and role, all held by pair 121.
+  The new spells' picks are hand rows of `data/spells/new_spell_pack_overrides.csv`; its new `element` column names the element the
+  pick must hold where the code art name had another (`map_new_spell_pack_fx.py` then holds the pick to it). Five rule picks of other
+  spells that would have moved onto the freed effects are held by hand rows as they were.
+
+  | Spell | Before | After |
+  |---|---|---|
+  | Tear in the Weave (death), each implosion | 5300 ab_arcane_clock (arcane) | 647 big_nova_void_7 (our void nova, 7 tiles; `chaos_area_fx.lua` spellBursts) |
+  | Split Arrow (physical), the hit | 8191 mv_impact_holy_strike_radiant (holy) | 8955 sc3_glass_break (a burst of splinters) |
+  | Four Winds of the Weave (energy), fire wave | 6653 m3_blaze_shard_drop (fire) | 7999 mv_aura_wind_cyclone_storm (energy) |
+  | Four Winds of the Weave (energy), earth wave | 8186 mv_impact_heavy_smash_earth (earth) | 8483 sc3_thunder_gyre (energy) |
+  | Backstab Rush (physical), each dash tile | 8085 mv_fx_smoke_bomb_shadow (death) | 8313 mv_status_stealth_wind (no element) |
+  | Crescent Moon Wave (physical), the cone | 5701 m3_celestial_exhalation set (holy) | 6437 m3_steel_fissure set (no element) |
+  | Falling Petal Counter (physical), each tile | 8617 sc3_arcane_bloom (arcane) | 7503 m4_amb_falling_petals (no element) |
+
+* **Forms that convert the element.** `data/lib/chaos_new_spell_fx.lua` C.converted(): while a SHIFT / ASCEND Form converts a cast to
+  an element other than the spell's own (`ChaosSpellForms.castConversion`, `ChaosSpellForms.element`), C.at, C.headed and C.shoot
+  answer false. The spell then draws its fallback (`fx` / `shot`), which the Forms swap to the effects of the new element
+  (`chaos_spell_forms.lua` swapFor), as for every older spell. A Form that keeps the element, and the plain cast, keep the pair 121 art.
+  This closed the 73 Form rows (Void Palm and Requiem of the Hollow with ASCEND, Last Rite and Wall of Dawn, Weave Rupture SHIFT:ice ...).
+* **Awakened beams.** `_attackkit.lua` beam(): while an awakened look runs (`ChaosAwakenedLook.cast()`, pair 76 and up) the pack
+  beam is skipped, so the line goes tile by tile and its first send becomes the kit line (`af_holy_line`, `af_death_line` and their
+  headings). Lance of Vigil and Soulrend Beam left NOKIT_ALLOWED.
 
 ## Donor effects (O525)
 
@@ -41531,7 +41695,7 @@ boss has no pool row. So the walk list never saw them.
   the new looks of `monster_malgrath_looks.csv`. Written from pair 121 (`/var/tmp/p121/Tibia.dat`): 21 rows added, none changed (953 rows).
 - **The list.** The rule is unchanged (one idle phase, 2+ walk pictures, no player look). Ten boss looks join it: 1473 (Malgrath, Ascended Malgrath,
   Ascended Talath in the repository files), 2129 (The Marrow Colossus), 2213-2216 (Vaelith the Fallen Seraph, Ossivane the Gravecage, Forgewarden
-  Kharzun, Azhkarrath the Chained Wyrm), 18, 1497, 1536 and 1537 (O Carniçal do Poço, Grael, Thraxas / Kaelgor / Lord of the Pit, Malchior / Vharok).
+  Kharzun, Azhkarrath the Chained Wyrm), 18, 1497, 1536 and 1537 (The Well Ghoul, Grael, Thraxas / Kaelgor / Lord of the Pit, Malchior / Vharok).
   561 looks.
 - **The check.** `--write-walk-idle --check` (CI) also fails when a boss look of ours has no row of `look_idle.csv` (`missing_boss_rows`): a new boss
   on a new look needs `--write-idle` on the live dat. Tests: `audit_idle_looks_test.py` (synthetic boss files, the committed bosses),
@@ -44855,9 +45019,15 @@ The engine order of a hole step (moved onto the hole, then down) and a cleared t
 New map phase 1 part D. The seven zone bosses of the campaign world (`tools/areaplan/world/examples/campaign_world.json`) as monster
 files. The names are the campaign data's, so `world_campaign.py` spawns each in its zone's boss room and the gates key on them.
 
+**The Well Ghoul (O1044, owner 2026-12-16).** The prologue boss was "O Carniçal do Poço" and is "The Well Ghoul" now (file
+`the_well_ghoul.xml`), the same name in both languages like every boss (i18n_strings.lua: proper names of bosses stay in English).
+The zone keeps its name. Campaign progress is storage bits, so nothing of it moves; the Bestiary kills of the old name move at
+startup (Bestiary section, "Renamed monsters"). A server that installed the campaign world before must install it again
+(`tools/install_world.py`): its spawn file and `data/lib/chaos_campaign.lua` still name the old boss, which no monster file has now.
+
 | Act | Boss | Zone | Level | Look (stand-in) | File health | Fight health | Mechanics |
 |---|---|---|---|---|---|---|---|
-| Prologue | O Carniçal do Poço | Poço de Brenmoor | 15 | 18 | 5,102 | 5,669 | Bile Spew (line), Well Stones (puddles), Grave Rot stacks |
+| Prologue | The Well Ghoul | Poço de Brenmoor | 15 | 18 | 5,102 | 5,669 | Bile Spew (line), Well Stones (puddles), Grave Rot stacks |
 | I | Grael | Fortaleza do Dízimo | 80 | 1497 | 19,258 | 30,659 | Tithe Cleave (cone), Coin Rain (puddles), 2 Tithe Coffers at 50% (shield 60%) |
 | II | Velkara | Catedral de Ostenvale | 180 | 1534 | 32,371 | 75,488 | Profane Cross, Censer Ring, Last Rites soak from 80% |
 | III | Ithrael | Casas dos Servos | 240 | 1538 | 35,992 | 99,914 | Falling Feathers, Fallen Judgement (follow), Seraph's Pyre channel from 70% |
@@ -44900,7 +45070,7 @@ files. The names are the campaign data's, so `world_campaign.py` spawns each in 
 
   | Boss | Level | Biggest plain hit, median class (hardest hit class) before | after | Marked | Lives, no heal (median / first) before | after | Kill |
   |---|---|---|---|---|---|---|---|
-  | O Carniçal do Poço | 15 | 24% (Mystic 37%) | 24% (37%) | 30% | 18.2 / 14.0 s | 18.2 / 14.0 s | 150 s |
+  | The Well Ghoul | 15 | 24% (Mystic 37%) | 24% (37%) | 30% | 18.2 / 14.0 s | 18.2 / 14.0 s | 150 s |
   | Grael | 80 | 32% (Elementalist 64%) | 24% (40% capped, 48% raw) | 35% | 10.6 / 7.1 s | 14.8 / 9.8 s | 148 s |
   | Velkara | 180 | 29% (Illusionist 56%) | 24% (40%, 46%) | 50% | 14.6 / 9.1 s | 17.6 / 11.0 s | 150 s |
   | Ithrael | 240 | 24% (Elementalist 57%) | 24% (40%, 57%) | 50% | 14.1 / 8.6 s | 14.1 / 8.6 s | 151 s |
@@ -44954,7 +45124,7 @@ Heartblood), shaders.xml names the id, client game_chaosshaders draws it.
 
 | Boss | Shader id | Particles | Accent |
 |---|---|---|---|
-| O Carniçal do Poço | 27 | drips fall | yellow-green bile |
+| The Well Ghoul | 27 | drips fall | yellow-green bile |
 | Grael | 28 | embers rise | gold |
 | Velkara | 29 | void motes sway up | violet |
 | Ithrael | 30 | embers rise | pale blue fire |
@@ -45095,6 +45265,46 @@ New map phase 2 (owner approved the plan 2026-12-11). The campaign world of O962
 **Tests.** `campaign_test.lua`, `campaign_engine_test.lua`, `mainquest_test.lua` in the server loop; `world_gen_test.py` section 8 (NPCs, polish); `campaign_audit_test.py`; `install_world_test.py` (the NPC spots in `chaos_campaign.lua`).
 
 **Not done.** No render of the polished world in this change. Céu's own borders between some heaven grounds, mountains on the land and a hand-shaped Ostenvale are left for an art pass. No bot covers the quests yet.
+
+## Quest audit fixes (O1038) (`campaign_core.lua`, `campaign.lua`, `campaign_config.lua`, `mainquest.lua`, `data/lib/chaos_mqgate.lua`)
+
+The quest audit of 2026-12-16 found the campaign map without the main quest's rewards, gates, tracker and pacing. The fixes:
+
+- **Level hold.** A kill or reach step of an act carries the low level of its zone band (the boss step: the last boss
+  zone's band). Below it the step is held (`K.levelHold`, message `qHold` names the zone and the level). Kills still count
+  while held. The guide points at the hold zone. So a step waits for the curve: 955 curve minutes against 960 zone
+  minutes over the acts (`tools/progression_model.lua --check` unchanged).
+- **Act rewards.** `quests.rewards` pays each act once, when its bit is newly set: gold to the bank by the main quest's
+  rule (income of the act's top level x `mins`, rounded to 100) and cheap orbs. The last act adds `quests.final`, Vael's
+  own reward (180000 gold, Fate x2, Sockets, 800 Vigil reputation, achievement Ember-Sworn). The account skip pays nothing.
+  `tools/mainquest_model.lua --check` holds the campaign to the 7% rule: 579,200 gold = 6.56% of the ideal hunt 8 to 400.
+- **Party credit.** A kill counts for every party member on the floor within `quests.partyRange` (30) who dealt damage or
+  shares experience (`K.creditKill`, the main quest's rule), once a kill.
+- **Account skip on an alt.** A character of a finished account standing in a later act's zone plays that act
+  (`K.skipMask`), not the prologue.
+- **Tracker and quest log.** The act step goes to the goals tracker (`welcome` on the goals opcode, `K.trackerView`). The
+  chapter window (`mq`) shows the acts while the campaign runs (`ChaosCampaign.questState`, through `W.state`).
+- **Chapter 8 after the campaign.** The last act done resumes the main quest at `campaign.resumeAt` (`b_rank`,
+  `W.resumeAfterCampaign`, Vael counted as won). `W.replaced(player)` is false for a character whose campaign is finished,
+  so levels 400-2500 have the Oath's Chapter 8 as guidance. This is the smaller change: no new act content.
+- **Gates.** The Badge slot and the Deck of Cards open on the campaign map too (`ChaosMQGate.campaignPassed`): every act
+  before the band of the step's level done, and the level reached.
+- **Warden Ysolde.** "quest" / "oath" / "missão" name the act the character is on (`quests.talk`, pt-BR in
+  `i18n_strings.lua`), then the tracker hint (`chaos_faction_npc.lua`). Typed accents are folded before the word match.
+- **Main quest.** Step `fhydra` hunts Frost Larvae (level 225), not Frost Hydras (436). The markers of `warmasters`,
+  `ironhorn` and `cog` moved to their spawn clusters. `docs/ROTEIRO_QUEST_PRINCIPAL.md` regenerated.
+- **Spell quests.** The bank gold reads the level capped at the quest's band top (`reward.levelCap` 800 / 1200 / 1600).
+  `tools/gold_faucets_model.lua --check` holds a one-off at most `oneOff.maxHours` (2) hours of the hunting curve at the
+  cap: 1.21 / 1.46 / 1.74 h. Before, quest 3 at level 2500 paid 5,000,000 (2.54 h).
+- **Base chest uid 37121.** That uid is also a ship's storage. Install step `cheststorage`
+  (`tools/patch_base_chest_storage.py`) keeps the chest's mark in 7101090. The four aid 2000 pieces without a uid are parts
+  of a large cauldron, not chests: the script returns false for them, as it should.
+- **Christmas decor.** On a campaign map the rows of the old city are skipped for `C.campaign`: twelve 1x1 pieces round
+  each campaign temple (`D.campaignRows`).
+
+Tests: `tests/campaign_test.lua`, `campaign_engine_test.lua`, `campaign_npc_test.lua`, `mainquest_test.lua`,
+`badges_test.lua`, `cards_test.lua`, `spellquest_test.lua`, `xmas_decor_test.lua`, `i18n_test.lua`,
+`tools/patch_base_chest_storage_test.py`.
 
 ## Campaign as one continuous world (O972) (`tools/world_continent.py`, `tools/world_campaign.py`, `campaign.lua`)
 
@@ -46195,6 +46405,9 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
   - *Sky:* the grounds and borders of the generated id files `chaos_ruined_heaven_ids.lua` (`sky_*`),
     `chaos_library_realms_ids.lua` (`heaven_*`, not `hell_*`) and `chaos_sky_kit_ids.lua` (`kit_*`), read once at the
     first check. Sky when 3 of the 9 tiles round the player have one; it stays while 1 of the 9 has one.
+  - *Hell (O1036):* the same rule for the `hell_*` grounds and borders of `chaos_library_realms_ids.lua`
+    (`soundscape.detect.hell`); it wins over the sky. The kinds `void` and `plains` (client loops of O1036) have no
+    detection: a `soundscape.areas` row names them (none yet: no map place for them is known).
   - *Shore:* a land tile with water within 3 tiles; it stays while water is within 5. Water is the list of client
     `game_visualfx` `L.LIQUID.water` in server ids (stock 4608-4625, pack 36456-36463 and 38101, nature kit
     50090-50091 and 50119-50133) plus the sand beach pieces 36483-36501. Floors 0-7 only, so a cave lake keeps its cave.
@@ -47301,3 +47514,62 @@ for more changes before pair 122.
 - Tests: `tests/spellcraft4_fx_test.lua`, `tests/new_spell_fx_test.lua` (the Vol. 4 table: ids, tags, once, the gate),
   `tests/wide_missiles_test.lua` in the server loop; `tools/map_spellcraft4_fx_test.py`;
   `client/tools/sprites/gen_spellcraft4_fx_test.py`.
+
+## NPC looks (O1035) (`tools/install_npc_looks.py` step `npclooks`, `data/npc/npc_looks.csv`, `data/npc/npc_look_facts.csv`, `data/npc/npc_look_same.csv`, `data/npc/npc_look_base.csv`)
+
+Owner 2026-12-16: "Pode trocar os looks dos NPCs." Town NPCs now look alive. They no longer look like monsters.
+
+- `data/npc/npc_looks.csv` has one row per base NPC by shown name. Columns: old look, new look, colours, addons, pair, group and reason.
+- The step runs after `npccurrency`, so after `npcnames` has renamed the files. It rewrites the one `<look .../>` of each file. Tabs and CRLF are kept.
+- It skips our own NPC files. Those are edited in `data/npc/` directly.
+- A file already on its new look counts as done. A file on another look is listed and left alone. A row above the recorded pair waits.
+- Every new look of a person is a player body outfit with a moving idle at pair 121. Each has a colour mask and 3 addon patterns.
+- `data/npc/npc_look_facts.csv` holds the facts of 222 looks: idle, layers, addon patterns and the mask pixels of head, body, legs and feet.
+  - Write it with `install_npc_looks.py --write-facts Tibia.dat`. It reads the `Tibia.spr` beside the dat.
+- No new look is a hunt monster look, a class look or a store look. The test holds that against `look_idle.csv`, `player_looks.csv` and our monster files.
+- Colours are dark or muted.
+
+Groups of the table:
+
+| group | NPCs | what |
+|---|---|---|
+| a | 3 | Royal Guard, Isanne, Magren Blackwater: off the monster looks 1108, 1109, 1187 |
+| b | 2 | Mermod, Permod: off 942 and 504 |
+| c | 5 | Raloth, Morvash, Lynwyn, Brica, Shipwright Trader: an item look before, a person now |
+| d | 36 | placed NPCs on hunt monster looks: the start towns first, then the rest |
+| f | 126 | towns where many NPCs shared one look, spread over the idle outfits and colours |
+| g | 2 | Sevgrim and Adder Eye: the addons their trade asks for |
+| h | 96 | NPCs that looked like another NPC: another moving outfit of the role or another colour set |
+| u | 15 | race NPCs on a race look with a colour mask (dwarves 160, elves 159, a gnome 507): new colours only |
+
+Our own files moved too: 30 NPCs, among them Widow Hessa off monster look 54, and Ember Reveler.
+
+Left on purpose:
+
+- Race NPCs on race looks: dwarves, elves, djinns, lizards, goblins, cyclops, orcs, a minotaur, dragons, elementals, golems, rats, snakes, ghosts and undead. The Dead Bureaucrats and Rattlejaw are among them.
+  - These looks are in the hunt pool and stay on the walk-in-place list (O533). The engine applies that list per look, not per creature.
+  - Taking them off needs a per-creature rule in the client or race NPC art.
+- Gnome 493: no idle look of gnome size exists. Gnome 507 keeps its look with new colours.
+- Gurdgol stays a dwarf on 66. Its addons go with that look, and a fix needs a dwarf look with addons.
+- Things that are not people keep their item look: the rocks, the Stonesayer, The Oracle, A Sleeping Dragon, Cobra, Mysterious Ornate Chest, Eighty, Scrutinon and Vaskis.
+- About 548 base NPCs with no idle stand alone in their towns. They are left for a later pass.
+
+No two NPCs alike (owner 2026-12-16 "Alguns estão repetidos. Se assegure de não fazer 2 iguais"):
+
+- Two NPCs look alike when they share the look type and addons and their colours do not tell them apart.
+  - `install_npc_looks.apart` counts the mask pixels of each part whose colour moves 90 or more in RGB. A move of 150 counts in full.
+  - Two looks are apart at 90 such pixels. A hood of 98 pixels counts, a body of 41 pixels alone does not.
+- Before: 63 groups of NPCs on one full look (190 NPCs), 26 of them on looks with a colour mask, and 590 alike pairs (319 NPCs).
+- After: no alike pair. 37 groups (123 NPCs) stay on one look, all named in `data/npc/npc_look_same.csv`.
+  - Each row is a look with no colour mask, the count of NPCs on it and the reason: race looks, the gnome 493 and the rocks.
+  - The test fails when a new pair looks alike, or an exception's count drifts.
+- `data/npc/npc_look_base.csv` is the base NPCs' look before the step, keyed by the sha256 of the shown name, so no base name is in git.
+  - Write it with `install_npc_looks.py --write-base DATA_DIR` on a base folder before the step.
+  - The test applies the table to it and adds our own files.
+- After an install the step prints a WARNING for each pair that looks alike.
+- Our own files: Keeper of the Pinnacle lost its addons, Cantor Velith and Cassian Auric got new colours.
+- The world generator and the campaign (`world_gen.npc_look`): each role draws from a pool of moving outfits (`NPC_LOOK_POOLS`) and 22 colour sets (`NPC_COLOURS`).
+  - The sets are pairwise apart on every pool look. A theme tries its own sets first.
+  - A new NPC takes the first look and set no NPC of the world wears. The test places 60 NPCs per theme with no pair alike.
+
+VPS step: admin app Painel > Atualizar servidor runs `install_all.py`, which runs this step. Shell fallback: `chaos-ctl.sh update`. The engine reads NPC files at start, so the new looks show after the restart of that update.
