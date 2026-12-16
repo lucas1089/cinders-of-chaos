@@ -371,5 +371,26 @@ class Probe(unittest.TestCase):
         self.assertNotIn(641, ids)
 
 
+class LivePair(unittest.TestCase):
+    """O1033: the runs at the live pair (client_pair.py PAIR_ASSETS) and the open rows of spell_fx_live_open.csv"""
+
+    def test_live_pair(self):
+        self.assertGreaterEqual(c.live_pair(), 121)
+
+    def test_split_open(self):
+        errs = ['at pair 121: Tear in the Weave (231, death) sends ab_arcane_clock (5300, arcane): another element',
+                'at pair 121: Void Palm (404) Form I3 SHIFT:fire sends sc3_void_crater (8995, death) but shows fire',
+                'at pair 121: X (9, fire): effect 77 has no element tag in spell_fx_elements.csv']
+        left, used = c.split_open(errs, {(231, 5300): 'r', (404, 8995): 'r', (1, 1): 'r'})
+        self.assertEqual(used, {(231, 5300), (404, 8995)})
+        self.assertEqual(len(left), 1)
+
+    def test_open_rows(self):
+        rows = c.load_live_open()
+        self.assertTrue(rows)
+        for key, reason in rows.items():
+            self.assertTrue(reason.startswith('open (O1033)'), key)
+
+
 if __name__ == '__main__':
     unittest.main()

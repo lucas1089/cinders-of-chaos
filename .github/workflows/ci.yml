@@ -3818,6 +3818,8 @@ jobs:
 
       - name: A spell shows no effect of another element, measured with the real scripts (O457; check_spell_fx.py; needs lua5.3)
         run: |
+          python3 -I tools/ci/gen_engine_consts.py --check  # the probe's effect and missile ids are the engine's (O1033, engine_consts.lua)
+          python3 -I tools/ci/engine_consts_test.py
           python3 -I tools/ci/check_spell_fx.py
           python3 -I tools/ci/check_spell_fx_test.py
           python3 -I client/tools/gen_spell_previews.py --check  # the Spellbook's spell preview steps from the same probe (O890)
