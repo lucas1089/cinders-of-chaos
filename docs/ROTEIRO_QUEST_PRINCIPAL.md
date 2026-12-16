@@ -519,11 +519,11 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 - Dica: Cada andar cura o chefe antes do próximo. Mantenha seus suprimentos.
 - Conclusão (Ysolde): Dez andares. A Torre agora sabe seu nome.
 
-### 5.4 Mate 30 Frost Hydras (nível 220)
+### 5.4 Mate 30 Frost Larvae (nível 220)
 
-- Objetivo: Mate 30 Frost Hydras (monstros: Frost Hydra).
-- Dica: Frost Hydras congelam. A resistência a gelo importa aqui: veja o Character Info.
-- Conclusão (Ysolde): Hidras de gelo. A água do degelo nunca foi tão limpa.
+- Objetivo: Mate 30 Frost Larvae (monstros: Frost Larva).
+- Dica: Frost Larvae congelam. A resistência a gelo importa aqui: veja o Character Info.
+- Conclusão (Ysolde): Larvas de gelo. A água do degelo nunca foi tão limpa.
 
 ### 5.5 Conheça suas resistências (nível 225)
 

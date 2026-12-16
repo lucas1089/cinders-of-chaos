@@ -10356,11 +10356,35 @@ return {
 		-- campaign gates, copies and waypoints (O965: campaign.lua, campaign_config.lua)
 		["The way is sealed: defeat %s to open it."] = "A passagem está selada: derrote %s para abri-la.",
 		["Chapter %d: %s. %s"] = "Capítulo %d: %s. %s",
-		["Quest: speak with %s in %s."] = "Missão: fale com %s em %s.",
-		["Quest: slay monsters in %s (%d of %d)."] = "Missão: derrote monstros em %s (%d de %d).",
-		["Quest: reach %s."] = "Missão: chegue a %s.",
-		["Quest: defeat %s."] = "Missão: derrote %s.",
-		["%s is defeated. Finish the act's quest to open the way."] = "%s foi derrotado. Termine a missão do ato para abrir o caminho.",
+		["Quest: speak with %s in %s (say \"quest\")."] = "Quest: fale com %s em %s (diga \"quest\").",
+		["Quest: slay monsters in %s (%d of %d)."] = "Quest: derrote monstros em %s (%d de %d).",
+		["Quest: reach %s."] = "Quest: chegue a %s.",
+		["Quest: defeat %s."] = "Quest: derrote %s.",
+		["%s is defeated. Finish the act's quest to open the way."] = "%s foi derrotado. Termine a quest do ato para abrir o caminho.",
+		-- O1038: the level hold, the act rewards, the tracker and Warden Ysolde's campaign lines (campaign_config.lua)
+		["Quest: reach level %d before %s. Hunt in %s meanwhile."] = "Quest: chegue ao nível %d antes de %s. Enquanto isso, cace em %s.",
+		["Quest: reach level %d before %s."] = "Quest: chegue ao nível %d antes de %s.",
+		["Act reward: %s gold to your bank."] = "Recompensa do ato: %s de ouro no seu banco.",
+		["Act reward: %d x %s."] = "Recompensa do ato: %d x %s.",
+		["Campaign"] = "Campanha",
+		["Brenmoor burns and the Oath needs hands. Clear the road and the well, and meet the Ember's first warden at the end of it."] =
+			"Brenmoor arde e o Juramento precisa de mãos. Limpe a estrada e o poço, e enfrente o primeiro guardião da Brasa no fim deles.",
+		["Varn's fields feed the Tithe Fortress. Thin their patrols, grow strong in the villages, then break the fortress gate."] =
+			"Os campos de Varn alimentam a Fortaleza do Dízimo. Rareie as patrulhas, fique forte nas vilas e então quebre o portão da fortaleza.",
+		["Ostenvale's dead do not rest. Walk its suburbs, go down into the Blackember catacombs and end what waits in the cathedral."] =
+			"Os mortos de Ostenvale não descansam. Ande pelos subúrbios, desça às catacumbas da Brasa Negra e acabe com o que espera na catedral.",
+		["The stair to the Firmament is broken, not closed. Climb it, keep to the gardens until you are ready, then find the servants' halls."] =
+			"A escadaria do Firmamento está partida, não fechada. Suba, fique nos jardins até estar pronto e então encontre as casas dos servos.",
+		["The Citadel's choir still sings for something that should not hear it. Silence the walls, then the hall of the choir."] =
+			"O coro da Cidadela ainda canta para algo que não devia ouvir. Cale as muralhas e depois o salão do coro.",
+		["The Wound opens on rivers of fire. Every step down is hotter than the last: go as deep as the furnaces and come back."] =
+			"A Ferida se abre sobre rios de fogo. Cada passo para baixo é mais quente que o anterior: desça até as fornalhas e volte.",
+		["The Lake of Fire, the inverted cathedral and the Faceless Throne. This is the last of the Oath. Go, and come back sworn."] =
+			"O Lago de Fogo, a catedral invertida e o Trono sem Rosto. Este é o fim do Juramento. Vá, e volte jurado.",
+		["You carried the Oath through every act. What waits beyond it is in your quest log: the Oath goes on past level 500."] =
+			"Você levou o Juramento por todos os atos. O que vem depois está no seu registro de quests: o Juramento segue além do nível 500.",
+		["Your next step is in the quest tracker (and the wisp shows the way)."] =
+			"O seu próximo passo está no acompanhamento de quests (e o fogo-fátuo mostra o caminho).",
 		["You move to instance %d of %s."] = "Você passa para a instância %d de %s.",
 		["You are already in that instance."] = "Você já está nessa instância.",
 		["That instance is full. Pick another."] = "Essa instância está cheia. Escolha outra.",

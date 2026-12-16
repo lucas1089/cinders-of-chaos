@@ -2783,8 +2783,11 @@ Chaos.storage.spellQuestCount = 3
 -- "Welcome path (O370)"): 7101070 - 7101079: +0 state, +1 step, +2 kills of the kill step, +3 flags; +4..9 free.
 -- No opcode: the tracker rows go over the goals channel (ChaosOpcodes.goals).
 -- Level milestones (O378; milestones_config.lua `storage`): 7101080 - 7101089, +0 the highest milestone paid; +1..9
--- free. 7101090 - 7101099 stays free.
+-- free.
 Chaos.storage.welcomePath = 7101070
+-- O1038: 7101090 the looted mark of the base quest chest uid 37121 (tools/patch_base_chest_storage.py: that uid is also a
+-- ship's storage); 7101091 - 7101099 free
+Chaos.storage.chestRemap = 7101090
 -- the main quest (O551, mainquest_config.lua `storage`): 7101110 - 7101139
 Chaos.storage.mainQuest = 7101110
 -- Hunting level on screen (owner 2026-10-27): the bounty pool's level (ChaosLoot.monsterLevel) is half of the level

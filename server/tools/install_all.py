@@ -429,6 +429,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                is on: the layer applies the same storages first (README "Player defence (O464)"; after absorbceiling)
   armourlayer  tools/patch_base_armor_percent.py config.lua armorPercentMax = 0: the engine's armour share of a player is off, the player
                defence layer works the armour out by hit size (README "Player defence (O464)")
+  cheststorage tools/patch_base_chest_storage.py base quest chest uid 37121 (also a ship's storage) keeps its looted mark in
+               storage 7101090 (README "Quest audit fixes (O1038)")
   openpotions  tools/patch_open_potions.py       every class drinks every health, mana and spirit potion: the vocation lists
                of the base potions.lua and the class words of the Look texts go, the level gates stay (README "Open
                potions"; after the vocations step)
@@ -1912,6 +1914,14 @@ def step_absorbplayer(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('absorbceiling') + 1, 'absorbplayer')  # the player defence layer takes the absorb (O464): after the ceiling patch
+
+
+def step_cheststorage(server, data, ctx):
+    args = [tool('patch_base_chest_storage.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'patch_base_chest_storage.py'))
+
+
+STEPS.insert(STEPS.index('absorbplayer') + 1, 'cheststorage')  # the quest chest uid 37121 off the ship storage (O1038)
 
 
 def step_armourlayer(server, data, ctx):

@@ -202,6 +202,11 @@ check(Q.trialText(1):find("5 minutes, 3 lives"), Q.trialText(1)); check(Q.trialT
 -- ------------------------------------------------------------------ the reward
 local r = Q.reward(1, 1, 612, -1); eq(r.gold, 612 * 2000); eq(r.spell, "Keepfall")
 r = Q.reward(3, 6, 1250, 0); eq(r.gold, 1250 * 2000); eq(r.spell, "Heaven's Ninth Gate")
+-- O1038: the level is capped at the top of the quest's band (reward.levelCap)
+eq(Q.reward(1, 1, 2500, -1).gold, 800 * 2000, "quest 1 at level 2500: paid as level 800")
+eq(Q.reward(2, 1, 2500, -1).gold, 1200 * 2000, "quest 2: capped at 1200")
+eq(Q.reward(3, 1, 2500, -1).gold, 1600 * 2000, "quest 3: capped at 1600")
+eq(Q.reward(1, 1, 700, -1).gold, 700 * 2000, "inside the band: the level itself")
 r = Q.reward(2, 3, 900, 1700000000); eq(r.gold, 0, "no gold twice"); eq(r.spell, "Veil of Whispers", "the spell again")
 
 -- ------------------------------------------------------------------ vocation change

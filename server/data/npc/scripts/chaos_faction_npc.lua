@@ -106,13 +106,45 @@ end
 if key == "vigil" and (not ChaosMainQuestCore or not ChaosMainQuestCore.talk) then
 	pcall(dofile, "data/scripts/chaos/mainquest_core.lua")
 end
+-- O1038: on a campaign map the main quest rests (its state stays -1) and the acts carry the Oath: Ysolde names the act the
+-- character is on (campaign_config.lua quests.talk, by the first act bit not set; pt-BR in i18n_strings.lua) and the tracker
+local campaignCfg
+if key == "vigil" then
+	local okC, cc = pcall(dofile, "data/scripts/chaos/campaign_config.lua")
+	campaignCfg = okC and type(cc) == "table" and cc.storage and cc.quests and cc.quests.talk and cc or nil
+end
+function CampaignTalkLines(player, cc)
+	cc = cc or campaignCfg
+	if not cc then
+		return nil
+	end
+	local st, q = cc.storage, cc.quests
+	local mask = tonumber(player:getStorageValue(st.base + st.acts)) or -1
+	local step = tonumber(player:getStorageValue(st.base + st.step)) or -1
+	local fin = tonumber(player:getStorageValue(st.base + st.finished)) or -1
+	if mask <= 0 and step < 1 and fin < 1 then
+		return nil
+	end
+	if fin >= 1 then
+		return {q.talkDone}
+	end
+	local a = 1
+	mask = math.max(0, mask)
+	while math.floor(mask / 2 ^ (a - 1)) % 2 == 1 do
+		a = a + 1
+	end
+	return {q.talk[a] or q.talkDone, q.talkHint}
+end
+
 local function questTalk(cid, player, msg)
 	local K = ChaosMainQuestCore
 	local c = K and K.cfg and K.cfg()
 	if key ~= "vigil" or not c or not c.enabled then
 		return false
 	end
-	local s = " " .. msg:lower():gsub("[^%w ]", " ") .. " "
+	-- "missão" / "câmara" as typed: the accents are folded before the word match (O1038)
+	local folded = msg:lower():gsub("\195[\160-\165]", "a"):gsub("\195[\128-\133]", "a")
+	local s = " " .. folded:gsub("[^%w ]", " ") .. " "
 	local door = s:find(" door ", 1, true) or s:find(" porta ", 1, true) or s:find(" chamber ", 1, true) or s:find(" camara ", 1, true)
 	local oath = s:find(" oath ", 1, true) or s:find(" juramento ", 1, true) or s:find(" quest ", 1, true) or s:find(" missao ", 1, true)
 	if not door and not oath then
@@ -130,6 +162,13 @@ local function questTalk(cid, player, msg)
 			put(name, K.setBit(math.max(0, get(name)), bit))
 		end
 		npcHandler:say(K.fill(K.text(c.ysolde.take, lang), vars), cid)
+		return true
+	end
+	local camp = state < 0 and CampaignTalkLines(player) or nil
+	if camp then
+		for _, line in ipairs(camp) do
+			npcHandler:say(t(cid, line), cid)
+		end
 		return true
 	end
 	if state < 0 or state == c.states.skipped then

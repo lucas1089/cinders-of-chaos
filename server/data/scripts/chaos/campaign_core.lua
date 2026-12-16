@@ -621,16 +621,23 @@ function K.questSteps(idx, act, qcfg)
 		steps[#steps + 1] = {kind = "talk", npc = giver.name, city = giver.city, pos = giver.pos}
 	end
 	local n = #act.zones
+	-- O1038: a kill or reach step carries the lowest level of its zone's band, the boss step the band's lowest level of the
+	-- zone that holds the boss (K.levelHold: a character below it is held and sent to a hunt in its own band)
+	local bossLevel
 	for i, zone in ipairs(act.zones) do
+		local lv = math.max(0, math.floor(tonumber(zone.level and zone.level[1]) or 0))
 		if i == n and zone.boss then
-			steps[#steps + 1] = {kind = "reach", zone = zone}
+			steps[#steps + 1] = {kind = "reach", zone = zone, level = lv}
 		else
-			steps[#steps + 1] = {kind = "kill", zone = zone, count = math.max(1, tonumber(qcfg and qcfg.kills) or 30)}
+			steps[#steps + 1] = {kind = "kill", zone = zone, count = math.max(1, tonumber(qcfg and qcfg.kills) or 30), level = lv}
+		end
+		if zone.boss then
+			bossLevel = lv
 		end
 	end
 	local boss = idx.actBoss[act.id]
 	if boss then
-		steps[#steps + 1] = {kind = "boss", name = boss}
+		steps[#steps + 1] = {kind = "boss", name = boss, level = bossLevel or 0}
 	end
 	return steps
 end
@@ -657,6 +664,57 @@ function K.npcMarks(idx, act, steps, step)
 	return {{npc = giver.name, mark = "progress"}}
 end
 
+-- O1038: the zone a character of this level hunts in while a step is above it: the zone whose band holds the level (the
+-- one with the highest lowest level when several do), else the highest zone below the level; nil when no zone is below it
+function K.bandZone(idx, level)
+	level = tonumber(level) or 0
+	local best, below
+	for _, zone in ipairs(idx.zones) do
+		local lo, hi = zone.level[1] or 0, zone.level[2] or 0
+		if level >= lo and level <= hi then
+			if not best or lo > best.level[1] then
+				best = zone
+			end
+		elseif hi < level and (not below or hi > below.level[2]) then
+			below = zone
+		end
+	end
+	return best or below
+end
+
+-- O1038: is the step above the character? -> nil, or {need = the step's level, zone = the zone to hunt in meanwhile (may
+-- be nil)}. A talk step is never held: speaking is safe at any level
+function K.levelHold(idx, step, level)
+	if type(step) ~= "table" or step.kind == "talk" then
+		return nil
+	end
+	local need = tonumber(step.level) or 0
+	if (tonumber(level) or 0) >= need then
+		return nil
+	end
+	return {need = need, zone = K.bandZone(idx, level)}
+end
+
+-- O1038 (owner audit 2026-12-16, an alt with the account skip stayed on the prologue): a character whose account finished
+-- the campaign and who stands in a zone of a later act than its quest's act skips to that act. -> the new act mask (the
+-- bits of every act before the zone's act set, never a reward), or nil when nothing is skipped
+function K.skipMask(idx, mask, here)
+	local cp = K.copyAt(idx, here)
+	local cur = K.currentAct(idx, mask)
+	if not (cp and cur) then
+		return nil
+	end
+	local act = idx.actById[cp.zone.act]
+	if not act or act.index <= cur.index then
+		return nil
+	end
+	local m = tonumber(mask) or 0
+	for i = 1, act.index - 1 do
+		m = K.setBit(m, i - 1)
+	end
+	return m
+end
+
 -- the act a character plays: the first act whose bit is not set, or nil once every act is done
 function K.currentAct(idx, mask)
 	for _, act in ipairs(idx.acts) do
@@ -675,13 +733,18 @@ end
 
 -- moves the quest on while its step is done. state = {step, kills, bosses}; probe = {near(pos) -> bool,
 -- unlocked(zone) -> bool}. -> step index, the steps done now, finished (every step done)
+-- O1038: probe.level (the character's level, optional) holds a kill or reach step whose level is above it: its kills still
+-- count, the step is done once the level is there too
 function K.questAdvance(act, steps, state, probe)
 	local i = math.max(1, math.floor(tonumber(state.step) or 1))
 	local kills = math.max(0, tonumber(state.kills) or 0)
 	local done = {}
 	while steps[i] do
 		local s, ok = steps[i], false
-		if s.kind == "talk" then
+		local held = probe.level ~= nil and (s.kind == "kill" or s.kind == "reach") and (tonumber(s.level) or 0) > probe.level
+		if held then
+			ok = false
+		elseif s.kind == "talk" then
 			ok = probe.near(s.pos) and true or false
 		elseif s.kind == "kill" then
 			ok = kills >= s.count
@@ -709,8 +772,15 @@ function K.killCounts(idx, step, p)
 	return cp ~= nil and cp.zone == step.zone
 end
 
--- the message of a step: text key of cfg.messages and its arguments
-function K.questLine(step, kills)
+-- the message of a step: text key of cfg.messages and its arguments. hold (K.levelHold): the step waits for a level
+function K.questLine(step, kills, hold)
+	if hold then
+		local what = step.zone and step.zone.name or step.name or "?"
+		if hold.zone then
+			return "qHold", {hold.need, what, hold.zone.name}
+		end
+		return "qHoldNo", {hold.need, what}
+	end
 	if step.kind == "talk" then
 		return "qTalk", {step.npc, step.city}
 	elseif step.kind == "kill" then
@@ -725,11 +795,20 @@ end
 -- here = the character's position. The places follow the character's instance (the same copy number when the target
 -- zone has it). A talk step of an act after the first points at the act's entry (O974: the end of the open passage)
 -- while the character still stands in the act before; a kill step points nowhere once the character is in its zone
-function K.questTarget(idx, act, step, here)
+function K.questTarget(idx, act, step, here, hold)
 	if type(step) ~= "table" then
 		return nil
 	end
 	local cpHere = K.copyAt(idx, here)
+	if hold then
+		-- O1038: a step above the character's level points at the hunt of its own band (nowhere once it stands there)
+		local z = hold.zone
+		if not z or (cpHere and cpHere.zone == z) then
+			return nil
+		end
+		local cp = z.byCopy[cpHere and cpHere.copy or 0] or z.copies[1]
+		return {pos = cp.start, n = z.name}
+	end
 	local function inCopy(zone, p)
 		local cp = zone.byCopy[cpHere and cpHere.copy or 0] or zone.copies[1]
 		if not p then
@@ -765,6 +844,111 @@ function K.questTarget(idx, act, step, here)
 		end
 	end
 	return nil
+end
+
+-- ---------------------------------------------------------------- the quest log and tracker (O1038)
+-- the row the goals tracker shows (game_goals "welcome", the main quest's own row) for the open step: line = the text of
+-- the step (K.questLine said in the character's language), target = K.questTarget. -> {title, step, count, chapter,
+-- chapterName, rows = {{key, title, progress, target, state, hint, where}}}
+function K.trackerView(act, steps, i, kills, line, target, title, chapterName, hold)
+	local s = steps[i]
+	if not s then
+		return {rows = {}}
+	end
+	local progress, goal = 0, 1
+	if s.kind == "kill" then
+		progress, goal = math.min(tonumber(kills) or 0, s.count), s.count
+	end
+	local where
+	if target and target.pos then
+		where = {k = "pos", pos = {x = target.pos.x, y = target.pos.y, z = target.pos.z}, label = target.n}
+	end
+	return {title = title, step = i, count = #steps, chapter = act.index, chapterName = chapterName or act.name,
+		rows = {{key = "campaign_" .. act.id .. "_" .. i, title = line, progress = progress, target = goal,
+			state = (not hold and progress >= goal and s.kind == "kill") and "done" or "open", hint = act.name, where = where}}}
+end
+
+-- the whole campaign for the chapter window (game_goals "mq"): every act a chapter, the steps of the open act. lines(act,
+-- step, i) -> the text of a step. -> the shape of mainquest.lua W.state
+function K.questState(idx, mask, stepIndex, stepsOf, lines, chapterNames)
+	local cur = K.currentAct(idx, mask)
+	local out = {state = cur and 0 or 1, step = 1, count = 0, chapters = {}, steps = {}, epilogue = {}}
+	local n = 0
+	for _, act in ipairs(idx.acts) do
+		local steps = stepsOf(act)
+		local done = K.hasBit(mask, act.index - 1)
+		local lo, hi = math.huge, 0
+		for _, z in ipairs(act.zones) do
+			lo, hi = math.min(lo, z.level[1] or 0), math.max(hi, z.level[2] or 0)
+		end
+		local doneSteps = done and #steps or (act == cur and math.max(0, (stepIndex or 1) - 1) or 0)
+		out.chapters[#out.chapters + 1] = {n = act.index, name = chapterNames and chapterNames[act.index] or act.name,
+			intro = act.name, from = lo == math.huge and 0 or lo, to = hi, done = doneSteps, total = #steps}
+		for i, s in ipairs(steps) do
+			n = n + 1
+			local st = (done or (act == cur and i < (stepIndex or 1))) and "done" or ((act == cur and i == (stepIndex or 1)) and "open" or "todo")
+			if st == "open" then
+				out.step = n
+			end
+			out.steps[#out.steps + 1] = {i = n, key = "campaign_" .. act.id .. "_" .. i, ch = act.index, level = s.level or 0,
+				title = lines(act, s, i), hint = act.name, state = st}
+		end
+	end
+	out.count = n
+	if not cur then
+		out.step = n + 1
+	end
+	return out
+end
+
+-- ---------------------------------------------------------------- act rewards (O1038)
+-- the reward of an act: gold = minutes of hunting income at the reward row's level (mainquest_core.lua K.gold, the same
+-- income table), its items; the last act also pays `final` (the act boss of the campaign: the main quest boss's reward).
+-- rewards = quests.rewards, a row per act place. -> {gold, items = {{id, n}}}, or nil for a row that is missing
+function K.actReward(qcfg, act, isLast, goldOf)
+	local row = qcfg and qcfg.rewards and qcfg.rewards[act.index]
+	if not row then
+		return nil
+	end
+	local out = {gold = goldOf(row) or 0, items = {}}
+	for _, it in ipairs(row.items or {}) do
+		out.items[#out.items + 1] = {it[1], it[2] or 1}
+	end
+	local final = isLast and qcfg.final or nil
+	if final then
+		out.gold = out.gold + (tonumber(final.gold) or 0)
+		for _, it in ipairs(final.items or {}) do
+			out.items[#out.items + 1] = {it[1], it[2] or 1}
+		end
+	end
+	return out
+end
+
+-- O1038: the party credit of a kill step. killer = the player of the kill event; members = its party (leader included, or
+-- nil); api: posOf, idOf, dealt(id) -> it damaged the monster, shared -> the party shares experience. The rule of
+-- mainquest_core.lua M.credited (the bounty board's and the spell quests'): a member counts on the killer's floor within
+-- `range` tiles when it dealt damage or the share works. -> the players, the killer first
+function K.creditKill(killer, members, api, range)
+	local out, seen = {killer}, {[api.idOf(killer)] = true}
+	local kp = api.posOf(killer)
+	range = tonumber(range) or 30
+	local list = {}
+	for _, m in ipairs(members or {}) do
+		local id = api.idOf(m)
+		if not seen[id] then
+			local mp = api.posOf(m)
+			local near = kp and mp and kp.z == mp.z and math.max(math.abs(kp.x - mp.x), math.abs(kp.y - mp.y)) <= range
+			if near and (api.dealt(id) or api.shared) then
+				seen[id] = true
+				list[#list + 1] = m
+			end
+		end
+	end
+	table.sort(list, function(a, b) return api.idOf(a) < api.idOf(b) end)
+	for _, m in ipairs(list) do
+		out[#out + 1] = m
+	end
+	return out
 end
 
 -- ---------------------------------------------------------------- staff report

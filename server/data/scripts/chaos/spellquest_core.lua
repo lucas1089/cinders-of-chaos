@@ -319,7 +319,13 @@ end
 function M.reward(questN, lineIdx, level, doneAt)
 	local gold = 0
 	if count(doneAt) == 0 then
-		gold = max(0, floor(tonumber(level) or 0)) * M.cfg().reward.goldPerLevel
+		local rw = M.cfg().reward
+		local cap = rw.levelCap and rw.levelCap[questN] -- O1038: the top of the quest's own band
+		local lvl = max(0, floor(tonumber(level) or 0))
+		if cap then
+			lvl = math.min(lvl, cap)
+		end
+		gold = lvl * rw.goldPerLevel
 	end
 	return {gold = gold, spell = M.spellName(lineIdx, questN)}
 end

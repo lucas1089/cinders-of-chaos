@@ -44,7 +44,7 @@ return {
 	-- new map phase 2: on a campaign map (campaign.lua active: data/lib/chaos_campaign.lua names the running map) the acts
 	-- carry the chapters of the Oath (campaign_config.lua quests) and this quest rests: no start, no step, no kill credit.
 	-- The live map keeps it until the wipe
-	campaign = {replaced = true},
+	campaign = {replaced = true, resumeAt = "b_rank"}, -- O1038: Chapter 8 after the campaign (mainquest.lua W.resumeAfterCampaign)
 	opcode = 178, -- ChaosOpcodes.goals: no new opcode
 	-- storage block 7101110-7101139 (server/README.md "Storage keys"): +0 state, +1 step index, +2 count of the open step,
 	-- +3 flag bits 1-30, +4 flag bits 31-60, +5 boss tries, +6 boss door cooldown (os.time), +7 boss won, +8 pity counter,
@@ -440,7 +440,7 @@ return {
 			title = T("Slay 20 Wyrmblood Warmasters", "Mate 20 Wyrmblood Warmasters"),
 			hint = T("Warmasters call allies. Kill the caster first when you can.", "Warmasters chamam aliados. Mate o conjurador primeiro quando puder."),
 			done = T("Step done.", "Mestres de guerra caídos. Os próximos vão pensar duas vezes."),
-			where = {k = "pos", pos = place("mainquest.wyrmblood_warmaster", {x = 33077, y = 31120, z = 2}), label = "Wyrmblood Warmaster"}},
+			where = {k = "pos", pos = place("mainquest.wyrmblood_warmaster", {x = 33035, y = 31111, z = 2}), label = "Wyrmblood Warmaster"}},
 		{key = "ascend", ch = 4, level = 100, mins = 6, items = {{UPHEAVAL, 3}},
 			conds = {{c = "stat", stat = "ascended", target = 1}},
 			title = T("Ascend through the Ascendant Oracle", "Ascenda com o Oráculo Ascendente"),
@@ -560,13 +560,13 @@ return {
 			title = T("Slay 30 Ironhorn Brutes", "Mate 30 Ironhorn Brutes"),
 			hint = T("The Ironhorn forge is guarded by brutes that shrug off arrows. Use spells.", "A forja Ironhorn é guardada por brutos que ignoram flechas. Use magias."),
 			done = T("Step done.", "A forja ficou desprotegida. Interessante."),
-			where = {k = "pos", pos = place("mainquest.ironhorn_brute", {x = 31766, y = 32407, z = 8}), label = "Ironhorn Brute"}},
+			where = {k = "pos", pos = place("mainquest.ironhorn_brute", {x = 31784, y = 32334, z = 8}), label = "Ironhorn Brute"}},
 		{key = "cog", ch = 4, level = 155, mins = 4, items = {},
 			conds = {{c = "count", mons = {"Ironhorn Brute", "Ironhorn Alchemist"}, target = 6, label = "Ironhorn Cog", item = T("Ironhorn Cog", "Engrenagem Ironhorn"), itemId = 9690, lore = T("A cog from an Ironhorn contraption, warm to the touch.", "Uma engrenagem de engenhoca Ironhorn, morna ao toque.")}},
 			title = T("Collect 6 Ironhorn Cogs", "Colete 6 Engrenagens Ironhorn"),
 			hint = T("Cogs fall from Ironhorn monsters while this step is open.", "As Engrenagens caem dos monstros Ironhorn enquanto esta etapa estiver aberta."),
 			done = T("Step done.", "Engrenagens de uma máquina que não devia existir."),
-			where = {k = "pos", pos = place("mainquest.ironhorn_brute", {x = 31766, y = 32407, z = 8}), label = "Ironhorn Cog"}},
+			where = {k = "pos", pos = place("mainquest.ironhorn_brute", {x = 31784, y = 32334, z = 8}), label = "Ironhorn Cog"}},
 		{key = "cog_in", ch = 4, level = 155, mins = 1, items = {},
 			conds = {{c = "talk", bring = "cog"}},
 			title = T("Bring the Cogs to Ysolde", "Leve as Engrenagens à Ysolde"),
@@ -592,11 +592,12 @@ return {
 			done = T("Step done.", "Dez andares. A Torre agora sabe seu nome."),
 			where = {k = "window", m = "game_infinitytower", f = "toggle"}},
 		{key = "fhydra", ch = 5, level = 220, mins = 4, items = {},
-			conds = {{c = "count", mons = {"Frost Hydra"}, target = 30, label = "Frost Hydra"}},
-			title = T("Slay 30 Frost Hydras", "Mate 30 Frost Hydras"),
-			hint = T("Frost Hydras freeze. Resistance to cold matters here: look at Character Info.", "Frost Hydras congelam. A resistência a gelo importa aqui: veja o Character Info."),
-			done = T("Step done.", "Hidras de gelo. A água do degelo nunca foi tão limpa."),
-			where = {k = "pos", pos = place("mainquest.frost_hydra", {x = 30827, y = 31254, z = 6}), label = "Frost Hydra"}},
+			-- O1038: Frost Larvae (level 225, the hydras' own hunt); the Frost Hydra is level 436, two bands above the step
+			conds = {{c = "count", mons = {"Frost Larva"}, target = 30, label = "Frost Larva"}},
+			title = T("Slay 30 Frost Larvae", "Mate 30 Frost Larvae"),
+			hint = T("Frost Larvae freeze. Resistance to cold matters here: look at Character Info.", "Frost Larvae congelam. A resistência a gelo importa aqui: veja o Character Info."),
+			done = T("Step done.", "Larvas de gelo. A água do degelo nunca foi tão limpa."),
+			where = {k = "pos", pos = place("mainquest.frost_hydra", {x = 30807, y = 31242, z = 6}), label = "Frost Larva"}},
 		{key = "res1a", ch = 5, level = 225, mins = 2, items = {},
 			conds = {{c = "flag", key = "charinfo1"}},
 			title = T("Know your resistances", "Conheça suas resistências"),
