@@ -17,7 +17,7 @@ estimated hunting level (see estimate_level). bounty.lua picks the daily contrac
 of DATA_DIR and keeps everything else (levels, spawns, order): for a look change (O533, new looks with an idle animation) on a
 machine that has the monster files but not the loaded map; a rerun on the real server gives the same look fields.
 
-A hunt monster named in server/data/monster/pool_held_out.csv (name, reason) stays out of the pool (its --csv row says
+A hunt monster or boss named in server/data/monster/pool_held_out.csv (name, reason) stays out of the pool (its --csv row says
 why): it spawns, but waits for a named fix, such as a look that moves while it stands (O533, O1043).
 
 Rerun it after any change to the spawn file (for example after tools/late_game.py) or to monster experience/health.
@@ -304,7 +304,9 @@ def build(data_dir, spawn_path):
             entry = {'name': m['name'], 'level': lvl, 'exp': m['exp'], 'health': m['health'], 'spawns': s['count'],
                      'look': committed_look(m['name'], m['look']), 'outfit': [m.get('look_' + k, 0) for k in ('head', 'body', 'legs', 'feet', 'addons')],
                      'spawntime': s['spawntime']}
-            if not reason and m['boss']:
+            if not reason and m['name'] in held:
+                reason = 'held out (pool_held_out.csv): ' + held[m['name']]
+            elif not reason and m['boss']:
                 if s['spawntime'] <= BOSS_MAX_SPAWNTIME:
                     bosses.append(entry)
                     reason = 'boss'
@@ -312,8 +314,6 @@ def build(data_dir, spawn_path):
                     reason = 'boss with respawn %ds (above %d)' % (s['spawntime'], BOSS_MAX_SPAWNTIME)
             elif not reason and s['count'] < MIN_SPAWNS:
                 reason = 'only %d spawn(s)' % s['count']
-            elif not reason and m['name'] in held:
-                reason = 'held out (pool_held_out.csv): ' + held[m['name']]
             elif not reason:
                 hunt.append(entry)
                 reason = 'hunt'

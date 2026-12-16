@@ -3,7 +3,7 @@
 -- Source: world/<mapName>-spawn.xml and the monster definitions of the same data folder.
 -- level = estimated hunting level (middle of <level min max> for level-scaled monsters, else from experience
 -- and health); spawns = spawn entries on the map; look = outfit look type (window preview).
--- hunt: 829 monsters with at least 6 spawns. bosses: 34 (boss flag, respawn up to 14400 s).
+-- hunt: 829 monsters with at least 6 spawns. bosses: 33 (boss flag, respawn up to 14400 s).
 
 return {
 	hunt = {
@@ -871,6 +871,5 @@ return {
 		{name = "Vharzul the Verdant Eye", level = 700, exp = 32000, health = 96000, spawns = 1, look = 3361},
 		{name = "Vhalkareth Mortal Shell", level = 759, exp = 100000, health = 300000, spawns = 1, look = 229},
 		{name = "Ul'thazmor", level = 2400, exp = 1000000, health = 350000, spawns = 1, look = 591, head = 0, body = 94, legs = 79, feet = 79, addons = 0},
-		{name = "Malgrath, the Drowned Crown", level = 5494, exp = 5240000, health = 5240000, spawns = 1, look = 3530},
 	}
 }

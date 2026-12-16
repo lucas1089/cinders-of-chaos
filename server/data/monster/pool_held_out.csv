@@ -1,4 +1,4 @@
-# Hunt monsters that spawn on the map but stay out of the bounty pool (gen_bounty_pool.py) until the named fix is done
+# Hunt monsters and bosses that spawn on the map but stay out of the bounty pool (gen_bounty_pool.py) until the named fix is done
 # (O1043, map audit of 2026-12-16). Each wears a look with no idle animation (look_idle.csv rule of O533, check_content.py
 # [look.idle]); no_idle_allow.csv may only shrink, so the monster waits for a look that moves while it stands. Take the row
 # out when its look has an idle loop, then rerun gen_bounty_pool.py and audit_idle_looks.py --write-idle on the live dat.
@@ -10,3 +10,4 @@ Gloamgeode Shellback,look 3364 has no idle animation (pair 121 dat: 1 phase)
 Marshlight Hollowseer,look 3368 has no idle animation (pair 121 dat: 1 phase)
 Redmane Anvilbreaker,look 3367 has no idle animation (pair 121 dat: 1 phase)
 Gravecrown Oathbreaker,look 3369 has no idle animation (pair 121 dat: 1 phase)
+"Malgrath, the Drowned Crown","arena boss of the Drowned Throne, spawned for the fight; its health is sized for a party of level 800 (boss_length_model.py ARENA_BOSSES), so the level estimate from experience (5494) means nothing for a band"
