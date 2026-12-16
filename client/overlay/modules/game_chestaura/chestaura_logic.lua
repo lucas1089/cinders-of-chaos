@@ -32,6 +32,9 @@ L.FOOT_DY = 12            -- px (of a 32 px tile) from the creature's tile centr
 -- the left of its tile, so its picture is centred on the corner of the tile (shift -0.5 tile each way).
 L.CHESTS = {
   [38758] = { art = 'reward_sigil', px = 64 },                 -- the reward chest, one tile (server 32311)
+  -- the chest looks of pair 122 (O1032, client/tools/sprites/gen_chest_looks.py): the Cursed Chest's smoke in gold and in cyan
+  [48483] = { art = 'quest_smoke', px = 64 },                  -- the gilded quest chest (server 32311 from pair 122)
+  [48484] = { art = 'event_smoke', px = 64 },                  -- the rune-bound event chest (server 32312 and 32313 from pair 122)
   [38642] = { art = 'cursed_smoke', px = 64 },                 -- the cursed chest (server 32281)
   [38657] = { art = 'coffer_smoke', px = 128, big = true },    -- the Sealed Coffer on the big gold chest (server 32312, the retired 2 x 2 look of pair 45)
   -- the other two looks of the cursed chest (pair 43, 2 x 2 items, server 32282 B a still and 32283 C an 8 phase loop; pair 53 left them in the

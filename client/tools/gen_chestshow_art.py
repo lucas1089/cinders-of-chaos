@@ -1,25 +1,27 @@
 #!/usr/bin/env python3
 """Art of the chest presence (O1032, module game_chestshow; client/MANIFEST.md "Chest presence (O1032)").
 
-Quest chests, event chests (the rift chest, the Sealed Coffer) and the Cursed Chest get a light of their own over the map while
-the viewer has not opened them yet, and a short burst when they open. Everything is drawn here from shapes and noise with a
-fixed seed: no reference art, nothing third-party. A strip is one row of frames of 64 x 128 px (two tiles wide, four high), left
-to right. The foot of the light, the middle of its floor ring, is at (32, 112) of a frame, 4 px below the centre of the chest's
-tile (the same point the loot beams of game_lootbeams use, so lootbeamslogic's box rule places both).
+Quest chests, event chests (the rift and Descent chest, the Sealed Coffer) and the Cursed Chest get a light of their own over
+the map while the viewer has not opened them yet, and a short burst when they open. Everything is drawn here from shapes and noise
+with a fixed seed: no reference art, nothing third-party. A strip is one row of frames of 64 x 128 px (two tiles wide, four high),
+left to right. The foot of the light is at (32, 112) of a frame, 4 px below the centre of the chest's tile (the same point the
+loot beams of game_lootbeams use, so lootbeamslogic's box rule places both).
 
-  idle_quest.png    16 frames  gold: a hollow floor ring with a travelling glint, a soft column that rises from the lid, a gold
-                               star on top that breathes, motes rising, two twinkles
-  idle_event.png    16 frames  cyan and blue: the same column, two thin rings that climb it and fade, cold motes
-  idle_cursed.png   16 frames  blood red and violet: a red column with a violet fringe, violet smoke rising and swaying, embers
-  burst_quest.png   12 frames  the opening: a flash on the lid, a light column that shoots up and fades, sparks that fly out and
-  burst_event.png              fall, a shock ring on the floor; in the kind's colours
+Owner 2026-12-16: "O efeito amarelo você pode usar igual o do cursed só mudando a cor. Pode tirar os feixes de luz." So every
+kind wears the Cursed Chest's effect in its own colours (gen_aura_art.SMOKE: violet, gold, cyan) and no strip has a light column.
+The floor smoke under the chest is game_chestaura's (gen_aura_art.chest_smoke: cursed_smoke, quest_smoke, event_smoke, drawn
+under the item); these strips draw over the map, so they keep off the chest:
+
+  idle_quest.png    24 frames  gold smoke rising from behind the chest and swaying, hard gold motes
+  idle_event.png    24 frames  the same in cyan
+  idle_cursed.png   24 frames  the same in violet, red motes
+  burst_quest.png   12 frames  the opening: a flash on the lid, a puff of smoke, sparks that fly out and fall, a shock ring on
+  burst_event.png              the floor; in the kind's colours (no column)
   burst_cursed.png
 
-The soft light is energy turned into straight alpha (like the loot beams); the motes, embers and sparks are hard pixels with
-alpha 255 and a 144 rim, so they read as pixel art at 1x. The middle of the chest (the 26 x 24 px of the item) is kept light:
-the column starts at the lid, the ring lies round the chest's foot, so the chest stays seen.
-The module plays the idle loop at 100 ms a frame (1.6 s), the burst at 60 ms a frame (720 ms); chestshow_logic.lua holds the
-same counts (chestshow_test.lua reads the files against them).
+The soft smoke is straight alpha; the motes and sparks are hard pixels with alpha 255 and a 144 rim, so they read as pixel art
+at 1x. The module plays the idle loop at 100 ms a frame (2.4 s, the 12 x 200 ms of the floor smoke), the burst at 60 ms a frame
+(720 ms); chestshow_logic.lua holds the same counts (chestshow_test.lua reads the files against them).
 
 python3 -I client/tools/gen_chestshow_art.py                 # write the strips into the module
 python3 -I client/tools/gen_chestshow_art.py --check         # the committed strips are what the generator draws (exit 1 if not)
@@ -35,6 +37,7 @@ import random
 import shutil
 import subprocess
 import sys
+import tempfile
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -47,7 +50,7 @@ SEED = 20261216
 W, H = 64, 128
 FOOT_X, FOOT_Y = 32.0, 112.0
 LID_Y = 96.0          # the top of a one-tile chest in the frame (tile centre 108, the chest about 24 px high)
-IDLE, BURST = 16, 12
+IDLE, BURST = 24, 12
 IDLE_MS, BURST_MS = 100, 60
 TOL = 4
 KINDS = ('quest', 'event', 'cursed')
@@ -154,64 +157,58 @@ def mote(img, x, y, core, rim, big=False):
         put_px(img, x + dx, y + dy, c, 255)
 
 
-# ---------------------------------------------------------------- the idle loop
-def column(E, P, p, gain=1.0, top=10.0):
-    C, D, Hh = rgb(P['color']), rgb(P['deep']), rgb(P['hot'])
-    t = np.clip((LID_Y - Y) / (LID_Y - top), -1, 2)
-    env = np.where(t < 0, 0.0, np.clip(1 - t, 0, 1) ** 1.25) * smooth(-0.05, 0.08, t)
-    widen = 1 + 0.5 * np.clip(t, 0, 1)
-    shimmer = 1 + 0.28 * np.sin(2 * math.pi * (1.4 * t - p))
-    xs = X - FOOT_X
-    add(E, env * shimmer * gauss(xs, 2.6 * widen) * 1.05 * gain, C)
-    add(E, env * shimmer * gauss(xs, 9.0 * widen) * 0.55 * gain, D)
-    add(E, env * shimmer * gauss(xs, 0.8 * widen) * 0.9 * gain, Hh)
+# ---------------------------------------------------------------- the idle loop: the Cursed Chest's smoke in the kind's colours
+# The owner (2026-12-16): "O efeito amarelo você pode usar igual o do cursed só mudando a cor. Pode tirar os feixes de luz." Every
+# kind wears the Cursed Chest's effect, only its colours changed (owner 2026-12-16): the floor smoke is game_chestaura's
+# (gen_aura_art.chest_smoke: cursed_smoke, quest_smoke, event_smoke, drawn under the chest), the taller smoke and the hard motes
+# here, in the same colours (gen_aura_art.SMOKE). No light column, no star, no ring.
+sys.path.insert(0, HERE)
+import gen_aura_art as _aura  # noqa: E402
+
+SMOKE = _aura.SMOKE
 
 
-def floor_ring(E, P, p, ring_on=True):
-    C, D = rgb(P['color']), rgb(P['deep'])
-    breath = 0.85 + 0.15 * math.sin(2 * math.pi * p)
-    if ring_on:
-        add(E, ring(FOOT_X, FOOT_Y, 19.5, 7.0, arc=(2 * math.pi * p, 0.7, 1.6)) * 0.85 * MASK, C)
-    # a soft pool of light round the chest, low and wide, that breathes with the loop
-    add(E, blob(FOOT_X, FOOT_Y - 6, 22, 14) * 0.6 * breath * MASK, D)
-    add(E, blob(FOOT_X, FOOT_Y + 1, 18, 6) * 0.55 * breath * MASK, C)
+def soft_blob(x0, y0, rx, ry, color, a):
+    out = np.zeros((H, W, 4), np.float32)
+    out[..., :3] = np.array(color, np.float32) / 255.0
+    out[..., 3] = np.clip(a * np.exp(-(((X - x0) / rx) ** 2 + ((Y - y0) / ry) ** 2)), 0, 1)
+    return out
+
+
+def over(dst, src):
+    sa, da = src[..., 3:4], dst[..., 3:4]
+    oa = sa + da * (1 - sa)
+    dst[..., :3] = (src[..., :3] * sa + dst[..., :3] * da * (1 - sa)) / np.maximum(oa, 1e-6)
+    dst[..., 3:4] = oa
+
+
+def to_u8(F_):
+    a = np.clip(F_, 0, 1)
+    a[..., 3] *= smooth(0.0, 10.0, np.minimum(X, W - X)) * smooth(0.0, 10.0, np.minimum(Y, H - Y))  # the soft smoke fades before the frame edge
+    a[a[..., 3] < 0.006] = 0
+    return np.clip(np.rint(a * 255.0), 0, 255).astype(np.uint8)
 
 
 def idle_frame(kind, f, rng_seed):
-    P = PAL[kind]
+    P, S = PAL[kind], SMOKE[kind]
     p = f / IDLE
-    E = np.zeros((H, W, 3), np.float32)
-    floor_ring(E, P, p, ring_on=(kind != 'quest'))
-    column(E, P, p, gain=0.9 if kind == 'cursed' else 1.0)
+    F_ = np.zeros((H, W, 4), np.float32)
     rng = random.Random(rng_seed)
-    if kind == 'quest':
-        # a gold star over the column that breathes
-        b = 0.75 + 0.25 * math.sin(2 * math.pi * p)
-        sx, sy = FOOT_X, 26.0
-        star = (gauss(X - sx, 0.9) * gauss(Y - sy, 9.0 * b) + gauss(Y - sy, 0.9) * gauss(X - sx, 9.0 * b)) * 1.1 \
-            + blob(sx, sy, 4.5 * b) * 1.0
-        add(E, star, rgb(P['hot']))
-        add(E, blob(sx, sy, 9.0) * 0.25 * b, rgb(P['color']))
-    elif kind == 'event':
-        for k in range(2):
-            q = (p + k * 0.5) % 1.0
-            cy = LID_Y - 4 - q * 64
-            rx = 13 - q * 6
-            add(E, ring(FOOT_X, cy, rx, rx * 0.36, width=0.7, glow=1.8) * (1 - q) ** 1.4 * 0.9 * MASK, rgb(P['color']))
-    else:
-        # violet smoke: blobs that rise and sway, looping
-        for k in range(6):
-            ph = rng.random()
-            q = (p + ph) % 1.0
-            x0 = FOOT_X + rng.uniform(-9, 9) + 4 * math.sin(2 * math.pi * (q * 1.0 + ph))
-            y0 = FOOT_Y - 4 - q * 74
-            rad = 5 + q * 7
-            add(E, blob(x0, y0, rad * 1.2, rad * 1.4) * 0.75 * math.sin(math.pi * q) ** 1.2 * MASK, rgb(P['deep']))
-    img = finish(E)
+    # the taller smoke of the cursed light: blobs that rise from the chest and sway, kept off the chest itself
+    for k in range(6):
+        ph = rng.random()
+        q = (p + ph) % 1.0
+        x0 = FOOT_X + rng.uniform(-15, 15) + 4 * math.sin(2 * math.pi * (q * 1.0 + ph))
+        y0 = FOOT_Y - 4 - q * 74
+        rad = 5 + q * 7
+        col = tuple(int(S['lo'][i] + (S['hi'][i] - S['lo'][i]) * 0.4 * q) for i in range(3))
+        b = soft_blob(x0, y0, rad * 1.2, rad * 1.4, col, 0.42 * math.sin(math.pi * q) ** 1.2)
+        b[..., 3] *= MASK
+        over(F_, b)
+    img = to_u8(F_)
     # the hard motes, rising (a loop: each mote's height is a phase of the loop)
     core, rim = rgb(P['mote']), rgb(P['rim'])
-    n = 14 if kind != 'cursed' else 16
-    for k in range(n):
+    for k in range(16):
         ph = rng.random()
         spd = rng.choice((1, 1, 2))
         q = (p * spd + ph) % 1.0
@@ -222,46 +219,37 @@ def idle_frame(kind, f, rng_seed):
         if q > 0.92:
             continue
         mote(img, x, y, core, rim, big=(k % 4 == 0))
-    # twinkles: a short plus that lights two frames in sixteen
-    for k in range(3):
-        tx, ty = FOOT_X + rng.choice((-1, 1)) * rng.uniform(12, 20), rng.uniform(40, 80)
-        on = (f + k * 5) % IDLE
-        if on in (0, 1):
-            arm = 2 if on == 0 else 1
-            hot = tuple(int(v * 255) for v in rgb(P['hot']))
-            for d in range(-arm, arm + 1):
-                put_px(img, tx + d, ty, hot, 255 if d == 0 else 144)
-                put_px(img, tx, ty + d, hot, 255 if d == 0 else 144)
     return img
 
 
-# ---------------------------------------------------------------- the opening burst
+# ---------------------------------------------------------------- the opening burst: no light column
 def burst_frame(kind, f, rng_seed):
-    P = PAL[kind]
+    P, S = PAL[kind], SMOKE[kind]
     t = (f + 0.5) / BURST
-    C, D, Hh = rgb(P['color']), rgb(P['deep']), rgb(P['hot'])
+    C, Hh = rgb(P['color']), rgb(P['hot'])
     E = np.zeros((H, W, 3), np.float32)
     # the flash on the lid
     fl = math.exp(-((t - 0.08) / 0.14) ** 2)
     add(E, blob(FOOT_X, LID_Y, 8 + 12 * t, 6 + 8 * t) * 4.0 * fl, Hh)
     add(E, blob(FOOT_X, LID_Y, 22, 14) * 1.4 * fl, C)
-    # the column shooting up
-    reach = 10 + (LID_Y - 10) * (1 - smooth(0.0, 0.35, t))      # its top: from the lid to the frame top
-    life = smooth(0.0, 0.12, t) * (1 - smooth(0.45, 1.0, t))
-    tt = np.clip((LID_Y - Y) / (LID_Y - 6), 0, 1)
-    front = smooth(-6, 6, Y - reach)
-    env = np.where(Y < LID_Y + 2, 1.0, 0.0) * front * (1 - tt * 0.55) * life
-    xs = X - FOOT_X
-    w = 1 + 1.6 * smooth(0.25, 1.0, t)
-    add(E, env * gauss(xs, 4.2 * w) * 2.4, C)
-    add(E, env * gauss(xs, 1.2 * w) * 2.2, Hh)
-    add(E, env * gauss(xs, 11.0 * w) * 0.8, D)
     # the shock ring on the floor
     sr = 6 + 26 * smooth(0.0, 0.7, t)
     add(E, ring(FOOT_X, FOOT_Y, sr, sr * 0.36, width=0.9, glow=2.2) * (1 - smooth(0.3, 0.95, t)) * 1.3, C)
-    img = finish(E)
-    # sparks: out of the lid, up and out, then down
+    light = finish(E).astype(np.float32) / 255.0
+    # a puff of the kind's smoke out of the lid, widening and fading
+    F_ = np.zeros((H, W, 4), np.float32)
     rng = random.Random(rng_seed)
+    for k in range(10):
+        ang = rng.uniform(-math.pi, 0)
+        dist = rng.uniform(6, 20) * smooth(0.0, 0.8, t)
+        x0 = FOOT_X + math.cos(ang) * dist * 1.3
+        y0 = LID_Y - 2 + math.sin(ang) * dist - 10 * t
+        rad = 4 + 7 * t
+        col = tuple(int(S['lo'][i] + (S['hi'][i] - S['lo'][i]) * (0.6 - 0.4 * t)) for i in range(3))
+        over(F_, soft_blob(x0, y0, rad, rad * 0.9, col, 0.6 * (1 - smooth(0.35, 1.0, t)) * smooth(0.0, 0.12, t)))
+    over(F_, light)
+    img = to_u8(F_)
+    # sparks: out of the lid, up and out, then down
     core, rim = rgb(P['mote']), rgb(P['rim'])
     for k in range(26):
         ang = rng.uniform(-math.pi * 0.95, -math.pi * 0.05)
@@ -270,15 +258,14 @@ def burst_frame(kind, f, rng_seed):
         life_k = rng.uniform(0.6, 1.0)
         if t > life_k:
             continue
-        s = t * BURST * BURST_MS / 1000.0
-        x = FOOT_X + math.cos(ang) * v * s
-        y = LID_Y + math.sin(ang) * v * s + 0.5 * g * s * s
-        if not (3 <= x < W - 4 and 3 <= y < H - 4):    # gone before the frame edge: no spark is cut in half
+        s_ = t * BURST * BURST_MS / 1000.0
+        x = FOOT_X + math.cos(ang) * v * s_
+        y = LID_Y + math.sin(ang) * v * s_ + 0.5 * g * s_ * s_
+        if not (6 <= x < W - 7 and 6 <= y < H - 7):    # gone before the frame edge: no spark is cut in half
             continue
         mote(img, x, y, core, rim, big=(k % 2 == 0 and t < 0.6))
-        # a one-pixel trail behind it
         tx = x - math.cos(ang) * 2
-        ty = y - (math.sin(ang) * v + g * s) / max(v, 1) * 2
+        ty = y - (math.sin(ang) * v + g * s_) / max(v, 1) * 2
         put_px(img, tx, ty, tuple(int(c * 255) for c in rim), 144)
     return img
 
@@ -332,90 +319,112 @@ def check():
 
 # ---------------------------------------------------------------- preview on the real sprites (never committed)
 def preview(outdir, pair):
+    """before / after on a floor of the pair: the reward chest every quest and event chest wore with the light of before (the
+    committed strips of git HEAD~ when there, else none), then the gilded quest chest, the rune-bound event chest (both drawn by
+    sprites/gen_chest_looks.py, items of pair 122) and the Cursed Chest with the new smoke; idle, then each opens in turn. 4x
+    nearest with a 1x row under it; an MP4 and two stills (needs Tibia.dat / Tibia.spr and ffmpeg)."""
     sys.path.insert(0, os.path.join(HERE, 'sprites'))
     from datspr import Dat, Spr, render_thing
+    import gen_chest_looks as CL
     d, s = Dat(os.path.join(pair, 'Tibia.dat')), Spr(os.path.join(pair, 'Tibia.spr'))
     os.makedirs(outdir, exist_ok=True)
-    Z = 2
     strips = dict(all_strips())
+    looks = CL.draw_all()
 
-    def item(i, phase=0):
-        return render_thing(d.items[i - 100], s, phase=phase)
+    def item(i):
+        return render_thing(d.items[i - 100], s)
 
-    def fr(name, i, n):
-        a = strips[name]
-        return Image.fromarray(a[:, (i % n) * W:(i % n + 1) * W], 'RGBA')
+    def fr(arr, i, n, w=W):
+        return Image.fromarray(arr[:, (i % n) * w:(i % n + 1) * w], 'RGBA')
 
-    def aura(name, i):
-        path = os.path.join(AURA, name + '.png')
-        if not os.path.exists(path):
-            return None
-        im = Image.open(path).convert('RGBA')
-        n = im.height
-        k = im.width // n
-        return im.crop(((i % k) * n, 0, (i % k + 1) * n, n))
-
-    floor_id = 410
-    tile = item(floor_id).crop((0, 0, 32, 32))
-    # (kind, chest client id, 2 x 2?, the aura strip of game_chestaura under it today)
-    CASES = [('quest', 38758, False, 'reward_sigil', 'Baú da Quest', True), ('event', 38758, False, 'reward_sigil', 'Baú do Evento', False),
-             ('cursed', 38642, False, 'cursed_smoke', 'Baú Amaldiçoado', True)]
+    old = {}
+    for name in ('idle_quest.png', 'burst_quest.png'):
+        try:
+            raw = subprocess.run(['git', '-C', HERE, 'show', 'HEAD:client/overlay/modules/game_chestshow/images/' + name],
+                                 capture_output=True, check=True).stdout
+            import io as _io
+            old[name] = np.asarray(Image.open(_io.BytesIO(raw)).convert('RGBA'))
+        except Exception:  # noqa: BLE001
+            pass
+    sigil = Image.open(os.path.join(AURA, 'reward_sigil.png')).convert('RGBA') if os.path.exists(os.path.join(AURA, 'reward_sigil.png')) else None
+    tile = item(410).crop((0, 0, 32, 32))
+    CASES = [('antes', None, Image.fromarray(np.asarray(item(CL.STOCK).convert('RGBA')))),
+             ('quest', 'quest', Image.fromarray(looks['chest_quest_gilded'], 'RGBA')),
+             ('event', 'event', Image.fromarray(looks['chest_event_runes'], 'RGBA')),
+             ('cursed', 'cursed', item(38642).convert('RGBA'))]
     TW, TH = 3, 5
+    IDLE_N = 48
+    SLOT = BURST + 10
 
-    def cell(kind, cid, big, aname, after, i, opening=None, keep=True):
+    def cell(case, i):
+        label, kind, chest = case
         im = Image.new('RGBA', (TW * 32, TH * 32))
         for x in range(TW):
             for y in range(TH):
                 im.paste(tile, (x * 32, y * 32))
-        cx, cy = 1 * 32, 3 * 32  # the chest's tile (top left)
-        a = aura(aname, i // 2) if (keep or not after) else None
-        off = -16 if big else 0
-        if a is not None:
-            im.alpha_composite(a, (cx + 16 - a.width // 2 + off, cy + 16 - a.height // 2 + off))
-        chest = item(cid)
-        im.alpha_composite(chest, (cx + 32 - chest.width + (0 if not big else 0), cy + 32 - chest.height))
-        if after:
-            name = 'burst_%s.png' % kind if opening is not None else 'idle_%s.png' % kind
-            o = fr(name, opening if opening is not None else i, BURST if opening is not None else IDLE)
-            im.alpha_composite(o, (cx + 16 - 32 + off, cy + 20 - 112 + off))
-        return im
+        cx, cy = 32, 3 * 32
+        j = CASES.index(case)
+        k = i - IDLE_N
+        opening = None
+        opened = False
+        if k >= 0:
+            slot, at = divmod(k, SLOT)
+            if slot == j and at < BURST:
+                opening = at
+            opened = slot > j or (slot == j and at >= BURST)
+        if kind is None:
+            if sigil is not None and not opened:
+                n = sigil.height
+                a = sigil.crop((((i // 2) % (sigil.width // n)) * n, 0, ((i // 2) % (sigil.width // n) + 1) * n, n))
+                im.alpha_composite(a, (cx + 16 - n // 2, cy + 16 - n // 2))
+            im.alpha_composite(chest, (cx + 32 - chest.width, cy + 32 - chest.height))
+            key = 'burst_quest.png' if opening is not None else 'idle_quest.png'
+            if key in old and (opening is not None or not opened):
+                arr = old[key]
+                o = fr(arr, opening if opening is not None else i, arr.shape[1] // 64)
+                im.alpha_composite(o, (cx + 16 - 32, cy + 20 - 112))
+            return im
+        if not opened:  # game_chestaura's floor smoke under the chest, 12 frames of 200 ms
+            fl = Image.open(os.path.join(AURA, '%s_smoke.png' % kind)).convert('RGBA')
+            k2 = (i // 2) % (fl.width // 64)
+            im.alpha_composite(fl.crop((k2 * 64, 0, k2 * 64 + 64, 64)), (cx + 16 - 32, cy + 16 - 32))
+        im.alpha_composite(chest, (cx + 32 - chest.width, cy + 32 - chest.height))
+        if opening is not None:
+            o = fr(strips['burst_%s.png' % kind], opening, BURST)
+        elif not opened:
+            o = fr(strips['idle_%s.png' % kind], i, IDLE)
+        else:
+            return im
+        big = Image.new('RGBA', (im.width, im.height + 64))
+        big.alpha_composite(im, (0, 64))
+        big.alpha_composite(o, (cx + 16 - 32, 64 + cy + 20 - 112))
+        return big.crop((0, 64, im.width, im.height + 64))
 
-    def label(im, text, sub=None):
-        dr = ImageDraw.Draw(im)
-        dr.rectangle((0, 0, im.width, 12), fill=(0, 0, 0, 210))
-        dr.text((3, 0), text, fill=(255, 255, 255, 255))
-        return im
-
-    frames_dir = os.path.join(outdir, 'frames')
-    os.makedirs(frames_dir, exist_ok=True)
-    total = 48 + 3 * (BURST + 8)
+    frames_dir = tempfile.mkdtemp(prefix='chestshow_', dir=outdir)
+    total = IDLE_N + len(CASES) * SLOT + 10
+    gap = 6
     for i in range(total):
-        row = Image.new('RGBA', (len(CASES) * 2 * TW * 32 + 10, TH * 32 + 14), (12, 10, 9, 255))
-        for j, (kind, cid, big, aname, text, keep) in enumerate(CASES):
-            opening = None
-            if i >= 48:
-                k = i - 48
-                slot = k // (BURST + 8)
-                if slot == j and k % (BURST + 8) < BURST:
-                    opening = k % (BURST + 8)
-            b = cell(kind, cid, big, aname, False, i)
-            a = cell(kind, cid, big, aname, True, i, opening, keep)
-            x0 = j * 2 * TW * 32 + (j * 5)
-            row.alpha_composite(b, (x0, 14))
-            row.alpha_composite(a, (x0 + TW * 32, 14))
-            dr = ImageDraw.Draw(row)
-            dr.text((x0 + 2, 1), 'antes', fill=(180, 170, 150, 255))
-            dr.text((x0 + TW * 32 + 2, 1), 'depois: ' + kind, fill=(240, 228, 208, 255))
-        big = row.resize((row.width * Z, row.height * Z), Image.NEAREST).convert('RGB')
-        big.save(os.path.join(frames_dir, 'f%03d.png' % i))
-        if i == 5:
-            big.save(os.path.join(outdir, 'chests_before_after.png'))
-        if i == 48 + 3:
-            big.save(os.path.join(outdir, 'chests_opening.png'))
-    mp4 = os.path.join(outdir, 'chests_preview.mp4')
+        cells = [cell(c, i) for c in CASES]
+        row = Image.new('RGBA', (len(cells) * (TW * 32 + gap), TH * 32), (12, 10, 9, 255))
+        for j, c in enumerate(cells):
+            row.alpha_composite(c, (j * (TW * 32 + gap), 0))
+        Z = 4
+        big = row.resize((row.width * Z, row.height * Z), Image.NEAREST)
+        out = Image.new('RGB', (big.width, big.height + 18 + row.height + 8), (12, 10, 9))
+        out.paste(big.convert('RGB'), (0, 18))
+        out.paste(row.convert('RGB'), (0, 18 + big.height + 4))
+        dr = ImageDraw.Draw(out)
+        for j, c in enumerate(CASES):
+            dr.text((j * (TW * 32 + gap) * Z + 4, 3), {'quest': 'quest 48483', 'event': 'event 48484', 'cursed': 'cursed 38642'}.get(c[0], c[0]) if c[1] else 'antes (reward chest 38758)', fill=(235, 225, 205))
+        out.save(os.path.join(frames_dir, 'f%03d.png' % i))
+        if i == 10:
+            out.save(os.path.join(outdir, 'chests_v2_idle.png'))
+        if i == IDLE_N + SLOT + 4:
+            out.save(os.path.join(outdir, 'chests_v2_opening.png'))
+    mp4 = os.path.join(outdir, 'chests_v2.mp4')
     if shutil.which('ffmpeg'):
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-framerate', '10', '-i', os.path.join(frames_dir, 'f%03d.png'),
-                        '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', mp4],
+                        '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '23', mp4],
                        check=True)
     shutil.rmtree(frames_dir)
     print('preview in %s' % outdir)

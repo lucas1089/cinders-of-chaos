@@ -305,6 +305,8 @@ jobs:
           # six player outfits from the owner's outfit sheets of 2026-12-15, outfits 3773-3778 (O1026, joins pair 122, imported as drawn): table, sums and the server ids file (no sheet in git); the test cuts synthetic sheets and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_owner_outfits.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_owner_outfits_test.py
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_chest_looks.py check  # the quest and event chest looks of pair 122 (O1032)
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_chest_looks_test.py
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -4427,6 +4429,11 @@ jobs:
       - name: The six owner outfits of pair 122 sit at their ids (gen_owner_outfits.py live, O1026; pending before)
         run: |
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_owner_outfits.py live \
+              "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+
+      - name: The two chest looks of pair 122 sit at their ids (gen_chest_looks.py live, O1032; pending before)
+        run: |
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_chest_looks.py live \
               "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
 
       - name: The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)

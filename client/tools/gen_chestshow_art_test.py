@@ -90,14 +90,29 @@ def main():
         ok(mass[-1] < 0.25 * mass[peak], '%s burst fades (%.0f of %.0f)' % (kind, mass[-1], mass[peak]))
         ok(mass[peak] > 1.3 * float(np.mean([f[..., 3].astype(np.float32).sum() for f in fi])),
            '%s burst is louder than the idle' % kind)
+        # no light column (owner 2026-12-16 "Pode tirar os feixes de luz"): no bright vertical band over the lid, in the idle or
+        # the burst; the column of before had a mean alpha of 135 in the 8 px round the middle above the lid
+        for name, fs in (('idle', fi), ('burst', fb)):
+            top = max(float(f[8:int(G.LID_Y) - 14, int(G.FOOT_X) - 4:int(G.FOOT_X) + 4, 3].astype(np.float32).mean()) for f in fs)
+            ok(top < 90, '%s %s has no light column (mean alpha %.1f above the lid)' % (kind, name, top))
         hues[kind] = mean_hue(fi[0])
     ok(hue_gap(hues['quest'], 40) < 25, 'quest is gold (%.0f)' % hues['quest'])
     ok(hue_gap(hues['event'], 200) < 30, 'event is cyan / blue (%.0f)' % hues['event'])
-    ok(hue_gap(hues['cursed'], 325) < 45, 'cursed is blood red / purple (%.0f)' % hues['cursed'])
+    ok(hue_gap(hues['cursed'], 280) < 30, 'cursed is violet, the colour of its smoke (%.0f)' % hues['cursed'])
     for a in G.KINDS:
         for b in G.KINDS:
             if a < b:
                 ok(hue_gap(hues[a], hues[b]) > 40, '%s and %s differ in hue' % (a, b))
+    # every kind wears the Cursed Chest's smoke in its own colours: the colour table is gen_aura_art's, the floor smoke strips
+    # under the chests are its chest_smoke, and the cursed one is the cursed_smoke of before
+    import gen_aura_art as A
+    ok(G.SMOKE is A.SMOKE and sorted(A.SMOKE) == sorted(G.KINDS), 'one smoke colour table for the three kinds')
+    for p in (0.0, 0.25, 0.5, 0.75):
+        ok(np.array_equal(A.chest_smoke(64, p, 'cursed'), A.cursed_smoke(64, p)), 'the cursed smoke is the recipe of before')
+    for kind in ('quest', 'event'):
+        ok(A.CHEST.get('%s_smoke' % kind, (0,))[0] == 64, '%s_smoke is a 64 px floor smoke strip of game_chestaura' % kind)
+        a, b = A.chest_smoke(64, 0.3, kind), A.chest_smoke(64, 0.3, 'cursed')
+        ok(np.array_equal(a[..., 3], b[..., 3]), '%s floor smoke has the cursed shape, only the colours change' % kind)
     # deterministic: the same bytes twice, and the written files pass --check's compare
     again = dict(G.all_strips())
     ok(all(np.array_equal(strips[n], again[n]) for n in strips), 'same pixels twice')

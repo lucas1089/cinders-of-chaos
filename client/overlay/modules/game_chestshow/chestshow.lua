@@ -2,8 +2,9 @@
 -- Coffer) and the Cursed Chest stand out on the map while the viewer has not opened them, and open with a show.
 --   light    ONE widget per chest over its tile (Tile:addOverlayWidget, base patch 0041; screen pixels, so it follows the zoom):
 --            a strip of 64 x 128 frames of client/tools/gen_chestshow_art.py in the kind's colour; the nearest RICH_CAP animate on
---            one timer, the rest up to MAX_DRAW hold a frame. The floor aura of game_chestaura stays under a quest chest, is muted
---            under an event chest (it wears its own light) and under an opened one.
+--            one timer, the rest up to MAX_DRAW hold a frame. The floor aura of game_chestaura stays under the chest (the smoke of the
+--            pair 122 looks, the Cursed Chest's smoke, the old reward chest's sigil), is muted under an event chest of an old look
+--            (it wears this module's smoke only) and under an opened one (chestshow_logic.lua L.muteAura).
 --   name     a label with the kit's tooltip plate over the nearest LABEL_CAP chests, in the kind's colour
 --   opening  the burst strip on the chest (12 frames of 60 ms), the chest sound (game_chaossound 'chest'), the items flying to the
 --            player (game_lootburst.onExplode) and a reveal card in the kit's style with the items in their rarity colours
@@ -86,6 +87,18 @@ local function isBig(pos)
     if def and def.big then return true end
   end
   return false
+end
+
+-- the aura strip game_chestaura draws on a chest's tile, or nil
+local function auraArt(pos)
+  local A = rawget(_G, 'ChestAuraLogic') or (modules.game_chestaura and modules.game_chestaura.ChestAuraLogic)
+  local tile = g_map.getTile(pos)
+  if not A or not tile then return nil end
+  for _, item in ipairs(tile:getItems() or {}) do
+    local def = A.CHESTS and A.CHESTS[item:getId()]
+    if def then return def.art end
+  end
+  return nil
 end
 
 local function aura(pos, on, key)
@@ -199,9 +212,10 @@ local function refresh()
     end
     if not e then lights[key] = newLight(c) end
   end
-  -- game_chestaura's floor aura: kept under quest chests, muted under event chests and opened ones
+  -- game_chestaura's floor aura: the smoke stays under the chest (L.muteAura), muted under an event chest of an old look and
+  -- under opened ones
   for key, c in pairs(chests) do
-    local m = L.muteAura(c)
+    local m = L.muteAura(c, auraArt(c.pos))
     if m and not mutedKeys[key] then aura(c.pos, true, key) elseif not m and mutedKeys[key] then aura(c.pos, false, key) end
   end
   for key, pos in pairs(mutedKeys) do

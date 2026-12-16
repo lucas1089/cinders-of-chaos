@@ -1,7 +1,7 @@
 -- The chest presence (O1032): the rules without client API, tested by chestshow_test.lua with luajit and lua5.3.
 -- Pictures: client/tools/gen_chestshow_art.py (the counts and sizes here are the ones it draws; the test reads the files).
---   idle    a light over every quest, event and Cursed chest in view that the viewer has not opened: a soft column from the
---           lid, a floor glow, motes rising, in the kind's colour (quest gold, event cyan, Cursed blood red and violet)
+--   idle    smoke over every quest, event and Cursed chest in view that the viewer has not opened: the Cursed Chest's smoke and
+--           motes rising, in the kind's colour (quest gold, event cyan, Cursed violet); no light column (owner 2026-12-16)
 --   label   the chest's name over it ("Baú da Quest", "Baú do Evento", "Baú Amaldiçoado") on the kit's tooltip plate
 --   opening a burst on the lid (12 frames), the chest sound, the loot flying out to the player (game_lootburst) and a reveal
 --           card with the items in their rarity colours
@@ -21,7 +21,7 @@ function L.optionOn(value)
 end
 
 -- ---------------------------------------------------------------- the pictures
-L.ART = { w = 64, h = 128, footY = 112, footDrop = 4, lidY = 96, tile = 32, idle = 16, idleMs = 100, burst = 12, burstMs = 60 }
+L.ART = { w = 64, h = 128, footY = 112, footDrop = 4, lidY = 96, tile = 32, idle = 24, idleMs = 100, burst = 12, burstMs = 60 }
 L.KINDS = {
   quest = { color = '#ffb627', label = 'Quest Chest', order = 2 },
   event = { color = '#3fd3ff', label = 'Event Chest', order = 1 },
@@ -188,10 +188,15 @@ function L.pick(chests, playerPos)
   return out
 end
 
--- the floor aura of game_chestaura stays under a quest chest (the gold sigil fits its light); an event chest wears its own light
--- only, and an opened chest no aura at all
-function L.muteAura(c)
-  return c.opened or c.kind == 'event'
+-- the floor aura of game_chestaura under a chest: the smoke of the pair 122 looks (quest_smoke under the gilded quest chest,
+-- event_smoke under the rune-bound event chest, cursed_smoke under the Cursed Chest) and the gold sigil of the old reward chest
+-- stay; an event chest on an older look (the reward chest or the big gold chest) wears this module's smoke only; an opened chest
+-- no aura at all. art: the aura strip game_chestaura draws on the chest's tile (ChestAuraLogic.CHESTS[id].art), or nil
+L.OWN_SMOKE = { quest_smoke = true, event_smoke = true }
+
+function L.muteAura(c, art)
+  if c.opened then return true end
+  return c.kind == 'event' and not L.OWN_SMOKE[art]
 end
 
 -- the reveal card's lines: {title, rows = [{id, name, count, color}], gold}
