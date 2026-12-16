@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Guard for client base patch 0259: a logout saves the side panel layout even when a window's title buttons are not
-reachable (client/BASE.md "0259"; seen 2026-12-15 in a clean copy of the beta package: a logout about a second after the
+"""Guard for client base patch 0257: a logout saves the side panel layout even when a window's title buttons are not
+reachable (client/BASE.md "0257"; seen 2026-12-15 in a clean copy of the beta package: a logout about a second after the
 login stopped at bestiary_tracker.lua:389, "attempt to index field 'minimizeButton' (a nil value)", and sidebars.json was
 never written).
 
 Checks on the patch text:
-  * it is the only patch numbered 0259 and touches exactly the five files below, one hunk each, with line counts that
+  * it is the only patch numbered 0257 and touches exactly the five files below, one hunk each, with line counts that
     match the hunk headers,
   * no new line of the patch reads a minimizeButton shortcut, and the old lines of each hunk did,
 then rebuilds the old and the new BestiaryTracker.onLogout, BossTracker.onLogout and saveConfigJson from the hunks and
@@ -26,7 +26,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
-NAME = '0259-logout-window-state.patch'
+NAME = '0257-logout-window-state.patch'
 BESTIARY = 'mods/game_trackers/classes/bestiary_tracker.lua'
 BOSS = 'mods/game_trackers/classes/boss_tracker.lua'
 SIDEBARS = 'mods/game_sidebars/sidebars.lua'
@@ -44,7 +44,7 @@ def check(cond, what):
 
 
 files = sorted(f for f in os.listdir(PATCHES) if f.endswith('.patch'))
-check([f for f in files if f.startswith('0259-')] == [NAME], 'one patch numbered 0259')
+check([f for f in files if f.startswith('0257-')] == [NAME], 'one patch numbered 0257')
 text = open(os.path.join(PATCHES, NAME), encoding='utf-8').read()
 touched = re.findall(r'^\+\+\+ b/(\S+)', text, re.M)
 check(touched == FILES, 'files: %r' % touched)
