@@ -959,10 +959,11 @@ end
 
 -- ---------------------------------------------------------------- the mark over Ysolde's head (poi.lua O415)
 -- "ready" (gold "?") while the open step wants a talk (or the door of the last page is open to a skipped / veteran character),
--- "new" (gold "!") while the quest waits to be taken again after a skip
+-- "new" (gold "!") while the quest waits to be taken again after a skip, "progress" (grey "?", O1031) while the open step
+-- is out in the field or waits for a level. None on a campaign map (the act quests carry the Oath there, campaign.lua)
 function W.npcMarks(player)
 	local c = C()
-	if not c or not c.enabled or staff(player) then
+	if not c or not c.enabled or W.replaced() or staff(player) then
 		return {}
 	end
 	local name = c.boss.keeper
@@ -975,6 +976,9 @@ function W.npcMarks(player)
 					return {{npc = name, mark = "ready"}}
 				end
 			end
+		end
+		if step then
+			return {{npc = name, mark = "progress"}}
 		end
 	elseif state == c.states.skipped then
 		return {{npc = name, mark = "new"}}

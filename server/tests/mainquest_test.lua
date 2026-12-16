@@ -1210,9 +1210,41 @@ do
 	W.check(cp)
 	eq(cp.store[key("step")], 6, "no step moves on a campaign map")
 	eq(W.creditKill(cp, "Troll", nil), false, "no kill credit on a campaign map")
+	eq(#W.npcMarks(cp), 0, "no mark over the keeper on a campaign map (O1031)")
 	ChaosCampaign = {active = function() return false end}
 	check(not W.replaced(), "the live map (campaign inert): the quest runs")
 	ChaosCampaign = saved
+end
+
+-- O1031: the mark over the keeper's head: gold ? on a talk step, grey ? out in the field, gold ! after a skip
+do
+	local keeper = cfg.boss.keeper
+	local talkStep, fieldStep
+	for i, st in ipairs(cfg.steps) do
+		local talks = false
+		for _, cond in ipairs(st.conds) do if cond.c == "talk" then talks = true end end
+		if talks and not talkStep then talkStep = i end
+		if not talks and not fieldStep and st.level <= 8 then fieldStep = i end
+	end
+	check(fieldStep and talkStep, "the quest has a field step at level 8 and a talk step")
+	local mp = newPlayer(65, 8)
+	mp.store[key("state")] = cfg.states.active
+	if fieldStep then
+		mp.store[key("step")] = fieldStep
+		local m = W.npcMarks(mp)
+		eq(#m, 1, "a field step: one mark"); eq(m[1].mark, "progress", "a field step: grey ?"); eq(m[1].npc, keeper)
+	end
+	if talkStep then
+		mp.store[key("step")] = talkStep
+		mp.level = 3000
+		eq(W.npcMarks(mp)[1].mark, "ready", "a talk step: gold ?")
+		mp.level = 1
+		eq(W.npcMarks(mp)[1].mark, "progress", "a talk step above the level: grey ?")
+	end
+	mp.store[key("state")] = cfg.states.skipped
+	eq(W.npcMarks(mp)[1].mark, "new", "skipped: gold ! to take it again")
+	mp.store[key("state")] = cfg.states.done
+	eq(#W.npcMarks(mp), 0, "done: none")
 end
 
 print(string.format("mainquest_test: %d checks ok", checks))

@@ -348,16 +348,16 @@ do
 	local mk = S.npcMarks(m)
 	eq(#mk, 1, "a quest to start: one mark"); eq(mk[1].mark, "new", "gold !"); eq(mk[1].npc, "Archivist Odrenna", "over the Archivist")
 	m:setStorageValue(k1.step, 1)
-	eq(#S.npcMarks(m), 0, "the hunt is in the field: no mark")
+	eq(S.npcMarks(m)[1].mark, "progress", "the hunt is in the field: grey ? (O1031)")
 	m:setStorageValue(k1.step, 2)
 	eq(S.npcMarks(m)[1].mark, "ready", "the hunt is done and the door is open: gold ?")
 	m:setStorageValue(k1.cooldown, os.time() + 60)
-	eq(#S.npcMarks(m), 0, "the door is shut for now")
+	eq(S.npcMarks(m)[1].mark, "progress", "the door is shut for now: grey ?")
 	m:setStorageValue(k1.cooldown, 0)
 	m.level = 300
-	eq(#S.npcMarks(m), 0, "a quest above the level: no mark by default")
+	eq(S.npcMarks(m)[1].mark, "progress", "a started quest above the level: grey ?")
 	ChaosPoi.cfg = {marks = {locked = true}}
-	eq(#S.npcMarks(m), 0, "a started quest stays quiet below the level")
+	eq(S.npcMarks(m)[1].mark, "progress", "a started quest stays grey ? below the level")
 	local low = newPlayer(JUGG, 300)
 	eq(S.npcMarks(low)[1].mark, "locked", "not started and below the level: grey !, when the option is on")
 	ChaosPoi.cfg = nil

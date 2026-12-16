@@ -264,6 +264,10 @@ function X.questTick(player, announce)
 	end
 	if i ~= before then
 		player:setStorageValue(ST.base + ST.step, i)
+		-- O1031: the giver's mark changes at once, not at poi.lua's next look (a finished act comes back here)
+		if ChaosPoi and ChaosPoi.sendMarks then
+			pcall(ChaosPoi.sendMarks, player)
+		end
 	end
 	if #done > 0 then
 		player:setStorageValue(ST.base + ST.kills, kills)
@@ -288,6 +292,21 @@ function X.guideTarget(player)
 	local i = math.max(1, storage(player, ST.step))
 	return K.questTarget(X.idx, act, steps[i], player:getPosition())
 end
+
+-- O1031: the mark over the current act's quest giver (gold "!" to start, grey "?" while the act runs)
+function X.npcMarks(player)
+	if not X.active() or not X.questsOn() then
+		return {}
+	end
+	local act = K.currentAct(X.idx, actMask(player))
+	if not act then
+		return {}
+	end
+	return K.npcMarks(X.idx, act, stepsOf(act), storage(player, ST.step))
+end
+ChaosPoi = ChaosPoi or {}
+ChaosPoi.markSources = ChaosPoi.markSources or {}
+ChaosPoi.markSources.campaign = X.npcMarks
 
 -- a monster killed inside a copy of the current kill step's zone counts
 function X.onKill(player, target)

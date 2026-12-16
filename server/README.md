@@ -32156,6 +32156,43 @@ when a quest is ready to turn in".
   `tests/poi_test.lua` (merge, diff), `tests/npcmarks_test.lua` (`poi.lua` on a mocked engine), `tests/spellquest_test.lua`,
   `tests/ascension_quest_test.lua`, client `game_mapmarkers/npcmarkmath_test.lua`. Not run on a live server or in a client.
 
+### Quest marks: in progress, the campaign, the bob (O1031)
+
+Owner 2026-12-16 (pt-BR): "Não se esqueça de colocar a interrogação e a exclamação acima do NPC com quests". The marks of
+O415 (above) stay the system; this adds what the usual convention has and they lacked.
+
+- **Marks.** gold "!" `new` (a quest to start now), gold "?" `ready` (a step to turn in or a talk here), grey "?"
+  `progress` (new: a quest of this NPC the character is on, not ready yet), grey "!" `locked` (a quest that waits for a
+  level, still off: `poi_config.lua` `marks.locked`). One per NPC, the strongest: ready, new, progress, locked
+  (`poi_core.lua` `P.MARK_RANK`). A client older than O1031 drops `progress` (its `M.parse` keeps the kinds it knows).
+- **Sources** (`ChaosPoi.markSources`, each from its own state; no hand list of NPCs):
+  - tales (`tales_core.lua` `M.npcMarks`): a kill, elite or visit step in the field puts `progress` on Archivist Maelis;
+  - line spell quests (`spellquest.lua` `S.npcMarks`): the hunt in the field or a shut trial door, `progress` on
+    Archivist Odrenna (also a started quest after a level loss);
+  - ascension (`ascension_quest.lua` `S.npcMarks`): the proof in the field or a shut trial door, `progress` on the
+    Ascendant Oracle;
+  - main quest (`mainquest.lua` `W.npcMarks`): an open step that is no talk, or a talk above the level, `progress` on
+    Warden Ysolde; nothing on a campaign map (`W.replaced()`: the act quests carry the Oath there);
+  - campaign act quests (new, `campaign.lua` `X.npcMarks`, pure `campaign_core.lua` `K.npcMarks`): the `quest` NPC of
+    the city that serves the current act (`K.questGiver`) gets `new` while the act waits for its first talk, `progress`
+    while its zones and boss are out. An act no city serves has none. `X.questTick` sends the marks at once when the step
+    moves (`ChaosPoi.sendMarks`), else poi.lua's look every `questMs` (4 s).
+- **Not covered.** Faction contracts and tokens, bounties, the daily rewards and the event NPCs: their work is repeatable
+  and turned in through windows, not by a talk at an NPC, so no mark (a blue variant would need such a turn-in).
+- **Client** (`game_mapmarkers`): `npcmark_progress.png` (16x24, `gen_mapmarker_art.py`: the "?" of `ready` in the stone
+  ramp); the marks bob 1.5 art pixels up and down once a second (`npcmarkmath.lua` `M.bob`, scaled with the mark, at
+  most 2 screen pixels at 1x), out of step per NPC (`M.phase`), placed by the 33 ms tick that already follows the NPC.
+  Option "Quest marks over NPCs" as before.
+- **CI.** `tools/ci/check_quest_npcs.py` (+ `_test.py`): the names a mark can carry, read from the configs (the tale
+  giver and every talk step of `tales_config.lua`, `spellquest_config.lua` and `ascension_quest_config.lua` `npc.name`,
+  `mainquest_config.lua` `boss.keeper`) each have a file in `server/data/npc/`; every `ChaosPoi.markSources.NAME =` is one
+  of the check's SOURCES and each still registers; `campaign_config.lua` `npcs.kinds` holds `quest` (the campaign givers
+  are NPC files of the generated world). `gen_mapmarker_art.py --check` holds the pictures.
+- **Tests.** `tests/poi_test.lua` (the rank), `tests/tales_test.lua`, `tests/spellquest_test.lua`,
+  `tests/ascension_quest_test.lua`, `tests/mainquest_test.lua` (the keeper's marks, none on a campaign map),
+  `tests/campaign_test.lua` (`K.npcMarks`), client `game_mapmarkers/npcmarkmath_test.lua` (`progress`, the bob). Not run
+  on a live server or in a client.
+
 ### Hunt teleports on the map (O568) (`poi.lua` action `huntports`, `hunt_teleports_core.lua` `H.ports`, client `game_mapmarkers` `huntports.lua`)
 Owner, 2026-11-14 (pt-BR): "coloque um marcador no mapa onde estão os teleports das hunts. pra saber onde voltar".
 - **Where the list comes from.** The hall's slots (which hunt stands on which tile, on which floor) are decided at install

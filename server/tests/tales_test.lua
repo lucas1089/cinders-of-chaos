@@ -939,11 +939,13 @@ do
 	-- everything done or in the field: nothing
 	for _, t in ipairs(cfg.tales) do states[t.key] = 100 end
 	eq(#M.npcMarks(stateOf, 3000, {locked = true}), 0, "all done: no mark")
-	-- a field step (kill, elite, visit): no mark
+	-- a field step (kill, elite, visit): grey "?" (O1031)
 	states.cinderhold_1 = 1
 	eq(#M.npcMarks(stateOf, 8), 0 + #M.npcMarks(function(t) return t.key == "cinderhold_1" and 1 or 100 end, 8), "in the field")
 	local onlyField = function(t) return t.key == "cinderhold_1" and 1 or 100 end
-	eq(#M.npcMarks(onlyField, 8), 0, "an elite step in the field: no mark")
+	list = M.npcMarks(onlyField, 8)
+	eq(#list, 1, "a step in the field: one mark")
+	assert(find(list, "Archivist Maelis", "progress"), "a step in the field: grey ? over the giver (O1031)")
 	-- a report step: gold "?" over the Archivist
 	local report = function(t) return t.key == "cinderhold_1" and #t.steps or 100 end
 	list = M.npcMarks(report, 8)

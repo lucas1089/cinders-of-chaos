@@ -431,6 +431,17 @@ do
 	local a1 = K.questSteps(qi, qi.actById.ato1, Q)
 	eq(a1[1].pos.x, 40160, "act I's giver stands in Ostenvale")
 	eq(#K.questSteps(qi, qi.actById.ato5, Q), 2, "an act no city serves: no talk step (reach, boss)")
+	-- O1031: the mark over the act's giver: gold ! before the talk, grey ? while the act runs, none without a giver
+	do
+		local m = K.npcMarks(qi, pro, st, 0)
+		check(#m == 1 and m[1].npc == "Warden Ysolde" and m[1].mark == "new", "marks: a fresh act, gold ! over its giver")
+		eq(K.npcMarks(qi, pro, st, 1)[1].mark, "new", "marks: step 1 is the talk")
+		eq(K.npcMarks(qi, pro, st, 2)[1].mark, "progress", "marks: the kill step, grey ?")
+		eq(K.npcMarks(qi, pro, st, #st)[1].mark, "progress", "marks: the boss step, grey ?")
+		eq(#K.npcMarks(qi, pro, st, #st + 1), 0, "marks: past the last step, none")
+		eq(#K.npcMarks(qi, qi.actById.ato5, K.questSteps(qi, qi.actById.ato5, Q), 1), 0, "marks: an act with no giver, none")
+		eq(#K.npcMarks(qi, nil, st, 1), 0, "marks: no act, none")
+	end
 	eq(K.currentAct(qi, 0).id, "prologo", "a new character plays the prologue")
 	eq(K.currentAct(qi, 1).id, "ato1", "the prologue done: act I")
 	check(K.currentAct(qi, 7) == nil, "every act done: no act")
