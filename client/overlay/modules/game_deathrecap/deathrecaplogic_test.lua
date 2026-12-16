@@ -40,6 +40,10 @@ eq(L.clock(0), '?', 'no time')
 ok(L.clock(1700000000):match('^%d%d %a+ %d%d:%d%d$') ~= nil, 'clock format')
 eq(L.displayName('War Wolf', 'Varek'), 'War Wolf (Varek)', 'summon name')
 eq(L.displayName(nil), 'Unknown', 'no name')
+ChaosLocale = { bossName = function(n) return n == 'The Well Ghoul' and 'O Carni\231al do Po\231o' or n end }
+eq(L.displayName('The Well Ghoul'), 'O Carni\231al do Po\231o', 'a boss by its name in the client language (O1045)')
+eq(L.displayName('War Wolf', 'Varek'), 'War Wolf (Varek)', 'not a boss: kept')
+ChaosLocale = nil
 eq(L.elementName('lifedrain'), 'Life drain', 'element name')
 eq(L.elementName('weird'), 'Other', 'unknown element')
 

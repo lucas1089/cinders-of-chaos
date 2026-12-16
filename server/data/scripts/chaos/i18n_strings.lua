@@ -1,8 +1,10 @@
 -- Server texts in other languages than English (i18n_core.lua, server/README.md "Server texts in pt-BR (Chaos.t)").
 -- A key is the English text, a string.format pattern; its translation keeps the % conversions in the same order.
 -- {spell} in a boss warning is the spell's name. UTF-8: the client turns it into cp1252 (client base patch 0028).
--- Game terms follow the wiki's pt-BR guides: proper names of classes, spells, items, bosses, orbs and the menus stay
--- in English. tests/i18n_test.lua checks that every key used by the converted sites has a pt-BR entry.
+-- Game terms follow the wiki's pt-BR guides: proper names of classes, spells, items, orbs and the menus stay in
+-- English. Boss names have a pt-BR name each (O1045, data/monster/boss_names_pt.csv): a key names a boss through an
+-- argument (%s), and ChaosI18n.text swaps it for the pt-BR name; never write a boss name into a key or its translation.
+-- tests/i18n_test.lua checks that every key used by the converted sites has a pt-BR entry.
 
 return {
 	["pt-BR"] = {

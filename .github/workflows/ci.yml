@@ -1401,6 +1401,21 @@ jobs:
           g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosanimhold_test.cpp -o "$d/chaosanimhold_asan"
           "$d/chaosanimhold_asan"
 
+      - name: Boss names over their heads patch shape (base patch 0258, O1045)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/dispname_patch_test.py
+
+      - name: Boss names over their heads (C++; header from base patch 0258, O1045)
+        if: env.CI_ALL == 'true'
+        run: |
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/src/client/chaosdispname.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            client/base-patches/0258-boss-display-names.patch > "$d/chaosdispname.h"
+          g++ -std=c++17 -O1 -Wall -Wextra -Werror -I "$d" client/tools/chaosdispname_test.cpp -o "$d/chaosdispname_test"
+          "$d/chaosdispname_test"
+          g++ -std=c++17 -O1 -fsanitize=address,undefined -I "$d" client/tools/chaosdispname_test.cpp -o "$d/chaosdispname_asan"
+          "$d/chaosdispname_asan"
+
       - name: Own character follows the server centre (base patch 0242, O920; patch shape and C++ header)
         if: env.CI_ALL == 'true'
         run: |
@@ -2511,6 +2526,12 @@ jobs:
           python3 -I client/tools/gen_monster_sfx_test.py
           python3 -I server/tools/gen_monster_families.py --check
           python3 -I server/tools/gen_monster_families_test.py
+
+      - name: Every boss of ours has a pt-BR name and both tables are current (gen_boss_names.py, O1045)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/gen_boss_names.py --check
+          python3 -I server/tools/gen_boss_names_test.py
 
       - name: Every Chaos monster voice has its pt-BR line and the client table is current (gen_monster_voices.py, ROADMAP 147)
         if: env.CI_ALL == 'true'
