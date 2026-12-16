@@ -26,6 +26,34 @@ local probePair = tonumber(arg[8])
 -- that has passed the cast time (ChaosCasting polls os.mtime), a corpse on every tile, a skeleton of the caster, ground on every tile and the
 -- effect of a doTargetCombat hit recorded. A plain or Form run is mocked as before.
 local awake = formState ~= nil and formState >= 512 and arg[9] == "rich"
+-- O1033: the libraries that read config.lua `chaosClientPair` at load (data/lib/chaos_new_spell_fx.lua and the other pair gates) follow
+-- the run's PAIR: a probe-only io.open hands them a config.lua that holds just that line. Without PAIR the probe folder has no config.lua.
+if probePair then
+	local realOpen = io.open
+	local CONFIG_TEXT = "chaosClientPair = " .. math.floor(probePair) .. "\n"
+	io.open = function(path, mode, ...)
+		if type(path) == "string" and (path == "config.lua" or path:match("/config%.lua$")) and (mode == nil or mode:match("^r")) then
+			local pos = 1
+			local f = {}
+			function f.read(_, fmt)
+				fmt = fmt or "l"
+				if pos > #CONFIG_TEXT then return nil end
+				if fmt == "*a" or fmt == "a" then
+					local t = CONFIG_TEXT:sub(pos)
+					pos = #CONFIG_TEXT + 1
+					return t
+				end
+				local line = CONFIG_TEXT:match("([^\n]*)\n?", pos)
+				pos = pos + #line + 1
+				return line
+			end
+			function f.lines(self) return function() return self:read("l") end end
+			function f.close() return true end
+			return f
+		end
+		return realOpen(path, mode, ...)
+	end
+end
 local probeDir = tonumber(arg[10]) -- the direction the caster faces (0 north 1 east 2 south 3 west), default east: the headings of the kit (O711, pair 77)
 -- A fixed clock: the libraries read the wall clock (ChaosCasting nowMs = os.mtime or os.time() * 1000, the status fx, the buffs).
 -- With the real os.time a second that ticks between two reads of one run changes what it sends (Glacial Doom: the cast effect sent
@@ -72,6 +100,8 @@ local PROBE_DIR = (arg and arg[0] or ""):match("^(.*)/[^/]*$") or "."
 local ENGINE = dofile(PROBE_DIR .. "/engine_consts.lua")
 for k, v in pairs(ENGINE.ME) do _G["CONST_ME_" .. k] = v end
 for k, v in pairs(ENGINE.ANI) do _G["CONST_ANI_" .. k] = v end
+-- and the names the server defines before every script (lib.lua -> chaos_unique_items.lua -> chaos_effect_compat.lua)
+pcall(dofile, "data/lib/chaos_effect_compat.lua")
 NORTH, EAST, SOUTH, WEST, SOUTHWEST, SOUTHEAST, NORTHWEST, NORTHEAST = 0, 1, 2, 3, 4, 5, 6, 7
 local nextConst = 1000
 -- area shapes of data/lib/core/constants (TFS 1.4): tile counts by name, a square or a circle of the radius named

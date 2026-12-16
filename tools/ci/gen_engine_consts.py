@@ -10,7 +10,9 @@ script, whatever its number. tools/ci/spell_fx_probe.lua loads the generated fil
     python3 -I tools/ci/gen_engine_consts.py --check            # without the source (CI): the committed file against the repo
 
 The check without the source holds the file to server/data/spells/effects_catalog.csv (every CONST_ name of the catalog has the
-id of the file) and to the probe (it loads the file and has no table of its own). The test: tools/ci/engine_consts_test.py.
+id of the file), to the probe (it loads the file and has no table of its own), to server/data/lib/chaos_effect_compat.lua (it
+defines every unregistered name with the engine's id, and its fallbacks name registered ids) and to our server Lua: a CONST_ME_ /
+CONST_ANI_ name that is neither registered nor defined by the compat file is nil on the server and sends nothing, so it fails. The test: tools/ci/engine_consts_test.py.
 Stdlib only.
 """
 import csv
@@ -138,6 +140,61 @@ def probe_problems(path=PROBE):
     return problems
 
 
+COMPAT = os.path.join(ROOT, 'server/data/lib/chaos_effect_compat.lua')
+SCAN = os.path.join(ROOT, 'server/data')
+
+
+def compat_names(path=COMPAT):
+    """({name: fallback name}, {name: id}) of chaos_effect_compat.lua: the names it defines before every script"""
+    with open(path, encoding='utf-8') as f:
+        text = f.read()
+    fallback = dict(re.findall(r'^\s*(CONST_(?:ME|ANI)_\w+) = "(CONST_(?:ME|ANI)_\w+)",', text, re.M))
+    ids = {n: int(v) for n, v in re.findall(r'^\s*(CONST_(?:ME|ANI)_\w+) = (\d+),', text, re.M)}
+    return fallback, ids
+
+
+def compat_problems(tables, path=COMPAT):
+    """a fallback names a registered id; a numbered name is an unregistered name of the engine with its id"""
+    problems = []
+    fallback, ids = compat_names(path)
+    for name, to in sorted(fallback.items()):
+        key, short = to.split('_')[1], to.split('_', 2)[2]
+        if short not in tables.get(key, {}):
+            problems.append('chaos_effect_compat.lua %s falls back to %s, which the engine does not register' % (name, to))
+    for name, v in sorted(ids.items()):
+        key, short = name.split('_')[1], name.split('_', 2)[2]
+        un = tables.get(key + '_UNREGISTERED', {})
+        if un.get(short) != v:
+            problems.append('chaos_effect_compat.lua %s = %d: the engine enum has %s' % (name, v, un.get(short)))
+    for key in ('ME', 'ANI'):
+        for short in sorted(tables.get(key + '_UNREGISTERED', {})):
+            if 'CONST_%s_%s' % (key, short) not in ids:
+                problems.append('chaos_effect_compat.lua does not define CONST_%s_%s (unregistered in the engine)' % (key, short))
+    return problems
+
+
+def nil_uses(tables, scan=SCAN, path=COMPAT):
+    """['file:line NAME'] of every CONST_ME_ / CONST_ANI_ name in our server Lua that is nil on the server: not registered by the
+    engine and not defined by chaos_effect_compat.lua (loaded before every script, spell and monster file)"""
+    fallback, ids = compat_names(path)
+    defined = set(fallback) | set(ids)
+    out = []
+    for root, dirs, files in os.walk(scan):
+        dirs.sort()
+        for fn in sorted(files):
+            if not fn.endswith('.lua'):
+                continue
+            p = os.path.join(root, fn)
+            with open(p, encoding='utf-8', errors='replace') as f:
+                text = f.read()
+            for m in re.finditer(r'\bCONST_(ME|ANI)_([A-Z0-9_]+)\b', text):
+                name = m.group(0)
+                if m.group(2) in tables.get(m.group(1), {}) or name in defined:
+                    continue
+                out.append('%s:%d %s' % (os.path.relpath(p, ROOT), text.count('\n', 0, m.start()) + 1, name))
+    return out
+
+
 def main(argv):
     check = '--check' in argv
     src = [a for a in argv if not a.startswith('--')]
@@ -160,6 +217,8 @@ def main(argv):
     tables = read_committed()
     problems += catalog_problems(tables)
     problems += probe_problems()
+    problems += compat_problems(tables)
+    problems += ['%s is nil on the server: use a registered name or add it to chaos_effect_compat.lua' % u for u in nil_uses(tables)]
     if problems:
         print('gen_engine_consts FAILED:')
         for p in problems:

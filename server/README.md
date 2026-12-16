@@ -39708,6 +39708,23 @@ the engine's own globals.
   unregistered name, the send offset, a missile above 255 at pair 0 and 83); `ENGINE_SRC=DIR` adds the source comparison.
 * **Result:** `check_spell_fx.py --list` is the same before and after (no new flag: no element-checked spell sent one of the moved
   ids). The Spellbook previews (`game_spellbook/spellpreview_data.lua`) now carry the send offset of 32 spells, as the client sees them.
+* **Names nil on the server, defined once.** `data/lib/chaos_effect_compat.lua` (loaded by `chaos_unique_items.lua` before every
+  script, spell and monster file) now also sets the six unregistered names with the engine's ids (the stock monster files throw
+  `CONST_ANI_SPECTRALBOLT`, which sent nothing) and two names our scripts used that the engine has no effect for:
+  `CONST_ME_BLACKSPARK` (the Whirling Bones area of the Necromancer's skeleton warrior, `necro_lib.lua`, sent nothing) falls back to
+  HITAREA, `CONST_ME_BONE_CAPSULE` (`raid.lua` bone burst, fell back to MORTAREA) to the engine's RAGIAZ_BONECAPSULE 172. A name already
+  set is kept. `gen_engine_consts.py --check` fails on any `CONST_ME_` / `CONST_ANI_` name in `server/data` Lua that is neither
+  registered nor defined there, and holds the compat ids to `engine_consts.lua`. The probe loads the compat file too.
+* **The live pair.** The pair libraries (`chaos_new_spell_fx.lua`, the area, magic, smoke, fire and other `data/lib` gates) read
+  `config.lua` `chaosClientPair` at load. With a PAIR argument the probe answers `io.open("config.lua")` with that one line (probe
+  only; the server is unchanged), so they follow the run's pair. `check_spell_fx.py` runs the plain casts and every Form again at the
+  live pair (`server/tools/client_pair.py` PAIR_ASSETS, 121). It found 7 plain flags and 200 Form flags (80 spell and effect pairs).
+  They are rows of `data/spells/spell_fx_live_open.csv`, counted and not failed. A row no run needs fails, so the list can only
+  shrink. 7 rows are effects of another element at the live pair: Tear in the Weave (5300 arcane), Split Arrow (8191 holy), Four Winds
+  of the Weave (6653 fire, 8186 earth), Backstab Rush (8085 death), Crescent Moon Wave (5701 holy), Falling Petal Counter (8617
+  arcane). The other 73 rows: a Form that converts the element (SHIFT, ASCEND) does not swap the pair 121 effects of the new spells.
+  The pair libraries also reach the awakened runs at pairs 76 and 77: from pair 73 the awakened Lance of Vigil and Soulrend Beam draw
+  the pack beam of `chaos_area_fx.lua` (C.beams) and send no kit effect, so they are rows of NOKIT_ALLOWED in `check_spell_fx.py`, open.
 
 ## Donor effects (O525)
 

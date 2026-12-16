@@ -119,6 +119,37 @@ class Committed(unittest.TestCase):
             self.assertEqual(g.render(g.derive(os.environ['ENGINE_SRC'])), f.read())
 
 
+class Compat(unittest.TestCase):
+    """server/data/lib/chaos_effect_compat.lua defines every name the engine leaves nil, with the engine's id (O1033)"""
+
+    def test_compat_and_uses(self):
+        t = g.read_committed()
+        self.assertEqual(g.compat_problems(t), [])
+        self.assertEqual(g.nil_uses(t), [])
+
+    def test_nil_use_found(self):
+        t = g.read_committed()
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        with open(os.path.join(d, 'x.lua'), 'w') as f:
+            f.write('local a = CONST_ME_POFF\nlocal b = CONST_ME_NOSUCH\nlocal c = CONST_ANI_SPECTRALBOLT\n')
+        got = g.nil_uses(t, scan=d)
+        self.assertEqual(len(got), 1)
+        self.assertTrue(got[0].endswith(':2 CONST_ME_NOSUCH'))
+
+    @unittest.skipUnless(shutil.which('lua5.3') or shutil.which('luajit'), 'no lua')
+    def test_compat_runs(self):
+        lua = shutil.which('lua5.3') or shutil.which('luajit')
+        consts = os.path.join(HERE, 'engine_consts.lua')
+        code = ('local E = dofile(%r) for k, v in pairs(E.ME) do _G["CONST_ME_" .. k] = v end '
+                'for k, v in pairs(E.ANI) do _G["CONST_ANI_" .. k] = v end CONST_ME_STORM = 5 dofile(%r) '
+                'print(CONST_ME_BEWITCHED, CONST_ANI_SPECTRALBOLT, CONST_ANI_ARCANE_BOLT, CONST_ME_BONE_CAPSULE, CONST_ME_BLACKSPARK, '
+                'CONST_ME_STORM)') % (consts, g.COMPAT)
+        p = subprocess.run([lua, '-e', code], capture_output=True, text=True, timeout=30)
+        # a name already set (here CONST_ME_STORM) is kept
+        self.assertEqual(p.stdout.split(), ['187', '89', '95', '172', '10', '5'])
+
+
 SCRIPT = '''
 function onCastSpell(creature, variant)
 	local p = creature:getPosition()
@@ -128,7 +159,14 @@ function onCastSpell(creature, variant)
 	p:sendDistanceEffect(t, CONST_ANI_SIMPLEARROW)
 	p:sendDistanceEffect(t, 300)
 	p:sendDistanceEffect(t, 65000)
-	if CONST_ME_BEWITCHED == nil then t:sendMagicEffect(CONST_ME_POFF) end
+	t:sendMagicEffect(CONST_ME_BEWITCHED)
+	if CONST_ME_NOSUCH == nil then t:sendMagicEffect(CONST_ME_POFF) end
+	local f = io.open("config.lua", "r")
+	if f then
+		local pair = tonumber(f:read("*a"):match("chaosClientPair = (%d+)"))
+		f:close()
+		t:sendMagicEffect(pair)
+	end
 	return true
 end
 '''
@@ -152,7 +190,8 @@ class ProbeRun(unittest.TestCase):
     def test_ids_offset_missiles(self):
         low = self.run_probe(None)
         me = [l for l in low if l[0] == 'ME']
-        self.assertEqual([l[1] for l in me], ['167', '415', '3'])
+        # BEWITCHED from chaos_effect_compat.lua; an unknown name is nil; no config.lua without a pair
+        self.assertEqual([l[1] for l in me], ['167', '415', '187', '3'])
         # 415 has the send offset {0, 1} of chaos_fx_send_offsets.lua
         self.assertEqual(me[1][2:4], ['0', '1'])
         self.assertEqual(me[0][2:4], ['0', '0'])
@@ -162,6 +201,8 @@ class ProbeRun(unittest.TestCase):
         self.assertTrue(any(l[0] == 'NOTE' and '65000' in l[1] for l in low))
         high = self.run_probe(83)
         self.assertEqual([l[1] for l in high if l[0] == 'ANI'], ['54', '300', '65000'])
+        # the libraries read the run's pair from config.lua (the probe's io.open)
+        self.assertEqual([l[1] for l in high if l[0] == 'ME'][-1], '83')
 
 
 if __name__ == '__main__':
