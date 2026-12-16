@@ -47338,3 +47338,41 @@ for more changes before pair 122.
 - Tests: `tests/spellcraft4_fx_test.lua`, `tests/new_spell_fx_test.lua` (the Vol. 4 table: ids, tags, once, the gate),
   `tests/wide_missiles_test.lua` in the server loop; `tools/map_spellcraft4_fx_test.py`;
   `client/tools/sprites/gen_spellcraft4_fx_test.py`.
+
+## NPC looks (O1035) (`tools/install_npc_looks.py` step `npclooks`, `data/npc/npc_looks.csv`, `data/npc/npc_look_facts.csv`)
+
+Owner 2026-12-16: "Pode trocar os looks dos NPCs." Town NPCs now look alive. They no longer look like monsters.
+
+- `data/npc/npc_looks.csv` has one row per base NPC by shown name. Columns: old look, new look, colours, addons, pair, group and reason.
+- The step runs after `npccurrency`, so after `npcnames` has renamed the files. It rewrites the one `<look .../>` of each file. Tabs and CRLF are kept.
+- It skips our own NPC files. Those are edited in `data/npc/` directly.
+- A file already on its new look counts as done. A file on another look is listed and left alone. A row above the recorded pair waits.
+- Every new look is one of the 26 player body outfits with a moving idle at pair 121. Each has a colour mask and 3 addon patterns.
+- `data/npc/npc_look_facts.csv` holds those facts. Write it with `install_npc_looks.py --write-facts Tibia.dat`.
+- No new look is a hunt monster look, a class look or a store look. The test holds that against `look_idle.csv`, `player_looks.csv` and our monster files.
+- Colours are dark or muted. They differ per town, so one town shows no two NPCs on the same look and colours.
+
+Groups of the table:
+
+| group | NPCs | what |
+|---|---|---|
+| a | 3 | Royal Guard, Isanne, Magren Blackwater: off the monster looks 1108, 1109, 1187 |
+| b | 2 | Mermod, Permod: off 942 and 504 |
+| c | 5 | Raloth, Morvash, Lynwyn, Brica, Shipwright Trader: an item look before, a person now |
+| d | 36 | placed NPCs on hunt monster looks: the start towns first, then the rest |
+| f | 126 | towns where many NPCs shared one look, spread over the idle outfits and colours |
+| g | 2 | Sevgrim and Adder Eye: the addons their trade asks for |
+
+Our own files moved too: 30 NPCs, among them Widow Hessa off monster look 54, and Ember Reveler.
+
+Left on purpose:
+
+- Race NPCs on race looks: dwarves, elves, djinns, lizards, goblins, cyclops, orcs, a minotaur, dragons, elementals, golems, rats, snakes, ghosts and undead. The Dead Bureaucrats and Rattlejaw are among them.
+  - These looks are in the hunt pool and stay on the walk-in-place list (O533). The engine applies that list per look, not per creature.
+  - Taking them off needs a per-creature rule in the client or race NPC art.
+- Gnomes 493 and 507: no idle look of gnome size exists.
+- Gurdgol stays a dwarf on 66. Its addons go with that look, and a fix needs a dwarf look with addons.
+- Things that are not people keep their item look: the rocks, the Stonesayer, The Oracle, A Sleeping Dragon, Cobra, Mysterious Ornate Chest, Eighty, Scrutinon and Vaskis.
+- About 548 base NPCs with no idle stand alone in their towns. They are left for a later pass.
+
+VPS step: admin app Painel > Atualizar servidor runs `install_all.py`, which runs this step. Shell fallback: `chaos-ctl.sh update`. The engine reads NPC files at start, so the new looks show after the restart of that update.
