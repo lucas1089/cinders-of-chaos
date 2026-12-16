@@ -9415,6 +9415,8 @@ in the task report, not committed). Server side: server/README.md "F49 fixes (O7
 Owner 2026-11-28: adapt what fits of Dotsmith (MIT, Michael Araque, commit 4e33791). docs/SPRITE_FORGE.md has the review,
 what was adapted and skipped, and the order of the steps. No module and no pair change: these are art tools only.
 - `pixel_grid.py clean`: an AI drop back to one art pixel per pixel, before `item_post.py` and `style_check.py`.
+  O1027: the scale from edge peaks over the noise, the blended rim of the backdrop keyed, one pixel per block by a
+  colour vote after a Lab k-means to the cap (`--method auto|vote|median`); blurred JPEG drops on #ff00ff work now.
 - `idle_loop.py make`: layered idle loops for items and decor, held to our alpha, palette, speck and frame rules.
   O783 (X1 preview feedback): `--clamp N`, `--pad` (64 x 64 at the bottom right: the thing becomes 2 x 2), a pair thing
   as the source (`--pair DAT SPR --item ID`, client id and dat md5 in the json), `remake` from the json; drip down the
