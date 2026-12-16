@@ -24,6 +24,13 @@ local function C()
 end
 
 function X.spot(name, townId)
+	-- O1030: on a campaign map the NPC's stall in the city's market (the Keeper of Trials asks here)
+	if ChaosCampaign and ChaosCampaign.shopSpot then
+		local okS, p = pcall(ChaosCampaign.shopSpot, name, nil, townId)
+		if okS and p then
+			return p
+		end
+	end
 	local s = K.spot(C(), name, townId)
 	return s and Position(s.x, s.y, s.z) or nil
 end

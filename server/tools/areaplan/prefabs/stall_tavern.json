@@ -1,0 +1,23 @@
+{
+  "kind": "shop",
+  "note": "O1030: the tavern stall (the Gambler, the rumourmonger): barrels on the back wall, a table beside the keeper (on the side away from the counter gap: the keeper keeps a way out), a torch and a banner.",
+  "width": [6, 8],
+  "height": [6, 7],
+  "stats": "O1030: a trade stall of a campaign city, chosen by us: the smallest walled room where a back row, the keeper, a counter and a row for the customers fit (interior 4 x 4); a shop of shop.json is 8-10 x 7-9",
+  "door_side": "route",
+  "door_width": 1,
+  "wall": "st_stone",
+  "floor": "tiles",
+  "roof": true,
+  "pz": true,
+  "npc": {"dx": "c", "dy": 1, "role": "shopkeeper"},
+  "features": [
+    {"type": "shelf_row", "dx": 0, "dy": 0, "length": "full", "family": "barrels"},
+    {"type": "counter", "dx": 0, "dy": 2, "length": "full", "gap": "end", "family": "counter", "reach": true}
+  ],
+  "slots": [
+    {"dx": 0, "dy": 1, "family": "table", "role": "floor"},
+    {"dx": 1, "dy": 0, "family": "torch", "role": "hang", "wall": "back"},
+    {"dx": 0, "dy": 2, "family": "banner", "role": "hang", "wall": "left"}
+  ]
+}

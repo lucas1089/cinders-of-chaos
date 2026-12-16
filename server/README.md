@@ -45258,6 +45258,90 @@ on the written map with `gen_place_marks.find_rows`.
 Left as they were: `factions_config`, `hunt_warnings_config`, `npc_booths_config` and `temple_portals_config` hold base
 coordinates outside `place()`. They do nothing on the world.
 
+## Trade stalls of the campaign cities (O1030) (`tools/world_campaign.py`, `tools/area_plan_buildings.py`, `tools/campaign_audit.py`, `campaign.lua`, `npc_place.lua`)
+
+Owner 2026-12-16: "coloque os NPCs em lojas próprias com as plaquinhas, atrás de balcões". Before, our own NPCs
+(Veyra, Mordecai, the Loot Buyer and the others) stood on the plaza grass of each campaign city.
+
+**Stalls.** `world_campaign.SHOP_NPCS` names every trading or service NPC: where it stands, a trade, a sign item and
+the sign text in pt-BR and English. "all" gives a stall in every city (Veyra, Mordecai, the Loot Buyer, the Material
+Broker, Warden Ysolde, Osric, the Wandering Merchant). "level" gives one stall, in the last city in play order whose
+level (the first zone of the act it opens) is at most the NPC's start level. `tools/npc_levels.lua` reads that start
+level from the configs: the lowest `minLevel` of the tales an NPC gives or names in a talk step, the spell quests,
+the Trials, the Pinnacle bosses, Conquest, the ascension. So the world maps every NPC to its own city, not to the base
+map's town ids:
+
+| NPC | start level | city of the example |
+|---|---|---|
+| Archivist Maelis, Elder Bramwyn | 8 (tales) | Brenmoor |
+| Forgemaster Brannoc | 15 (tales) | Brenmoor |
+| Cantor Velith, Iselde Varrow | 50 | Brenmoor |
+| the six service NPCs | 1 | Brenmoor |
+| Ascendant Oracle, Keeper of Trials | 100 | Ostenvale |
+| Archivist Odrenna, Keeper of the Pinnacle | 500, 1800 | Bastião dos Irredentos |
+
+Each row becomes a stall: a
+`shop` building with the field `prefab` = `stall_<trade>` (`areaplan/prefabs/stall_potions`, `_arms`, `_trade`,
+`_lore`, `_tavern`, `_bank`). A stall is 6 x 6 with walls, a roof and one door to the street. Inside: a back row of
+shelves, lockers or barrels; the keeper; a counter the whole width with a gap at one end; the customers' row with the
+talk tiles. One piece by trade stands beside the keeper on the side away from the gap (an anvil, a table, crates,
+herbs), so the keeper keeps a way out. `area_plan_buildings.prefab_of` loads the variant and holds its kind; the
+schema takes up to 64 buildings.
+
+**Market.** `add_market` adds a zone `market` (a protection zone) with every stall of the city:
+
+- a large city: north of the teleport room, as wide as the plaza, joined to it by a street;
+- a small city: on the west strip of the box, 28 x 30 for up to 8 stalls, 36 x 36 for up to 10. More than 10 stalls
+  split into `market`, `market_2` (a zone is at most 40 a side), stacked and centred, each joined to the plaza by a
+  street 3 wide. `fit_markets` widens and heightens a small city's box first (margin 8). `seal_land_black` fills
+  the black holes the growth leaves next to land with sea.
+
+`clear_market` makes the market a square after the compile: every tile outside the stalls drops its trees, bushes,
+stones and kit decoration, keeps its ground and border pieces and is walkable. Temple, depot and bank stay on the
+plaza by the temple. Generated shops keep their own buildings.
+
+**Signs.** The sign item (the base sign series 5332-5360, one icon a trade) stands on the wall beside the door.
+`campaign.lua` writes its text at startup, the same way as the act signs. The text has the pt-BR line first, then
+English.
+
+**At runtime.** The world data carries `campaign.shops`: npc, town, stall, keeper tile, talk tiles, door, sign. On
+a campaign world, `ChaosNpcPlace` and `ChaosNpcBooths.spot` ask `ChaosCampaign.shopSpot` first. It answers the stall
+of the asked city, else the NPC's one stall elsewhere: a placer of base town 2 puts the Archivist in Brenmoor. So
+every placer puts its NPC behind its counter. `X.placeNpcs` moves an NPC that already stands elsewhere (radius
+`npcs.shopRadius`) and makes the ones no placer put down: Cantor Velith (base town 11) and the Keeper of the
+Pinnacle where base town 5 is missing. It never makes a second one. On the base map nothing changes.
+
+**Wandering Merchant.** A campaign city is a protection zone end to end, and his random tile of a town area never
+fell there, so he was never placed. `world_places.derive` gives the town areas `merchantSpots` = his stall:
+`invasion.main` (and its alias `invasion.cinderhold`) in the first city, `invasion.thornmere` (alias of
+`invasion.second`) in the second. `worldevents.lua` takes a fixed spot with ground and no creature on it. The
+invasions of those two areas now fall on the first two cities.
+
+**Audit.** `world_campaign.shop_faults` (campaign_audit.py `shops: ...`) checks:
+
+- the keeper stands on the floor of its stall;
+- a counter tile lies between the keeper and each talk tile;
+- each talk tile is within talk range (3) and reached on foot from the temple;
+- the sign stands beside the door and carries both texts;
+- every NPC of a city stands inside a building that is not a house, unless `OUTDOOR_NPCS` names it with a reason;
+- no NPC stands on wild ground (grass, moss, bog, mud and the other `WILD_WORDS` families);
+- no tile of a market outside its stalls holds kit decoration (`market_decor`).
+
+`world_campaign.npc_level_faults` (`npcs: ...`): every NPC of `npc_levels.lua` has a stall on the world, in a city
+whose level is at most its start level.
+
+`OUTDOOR_NPCS` is empty.
+
+**Run time.** `campaign_audit.py --check` builds the whole world first: 15-30 minutes for the example, the audit
+itself seconds. It writes a progress line a stage to stderr, also with `--quiet`, so a long run shows where it is. The
+last pass asks `world_faults` only for the walkable edge checks in its rounds (`edges_only`): the small test world
+builds in about 3 minutes, not 5. Tests: campaign_audit_test.py (the small world, each fault on purpose, SHOP_NPCS against
+service_npcs_config.lua), server/tests/campaign_test.lua and campaign_engine_test.lua.
+
+**On the VPS.** Install the regenerated campaign world. Admin app: Comandos > Ações rápidas > Mapa e conteúdo >
+"Mundo gerado" > Instalar mundo. Fallback: `chaos-ctl.sh world-install NOME --write`. The server finds the stalls in
+the world data at the next start.
+
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
 Two small tools the map editor runs with New world's Python (mapeditor/README.md "Link hunts, teleport room and

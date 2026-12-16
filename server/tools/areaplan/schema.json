@@ -691,7 +691,7 @@
     },
     "buildings": {
       "type": "array",
-      "maxItems": 40,
+      "maxItems": 64,
       "description": "parametric buildings (server/tools/areaplan/prefabs, server/README.md \"Buildings in the planner (O515)\"): each stands inside one zone, stamped with walls, a door on the chosen side, a floor, features, decor and a roof one floor up; the plan never names an item id",
       "items": {
         "type": "object",
@@ -715,6 +715,11 @@
               "camp"
             ],
             "description": "the prefab: areaplan/prefabs/<kind>.json; camp is an open kind (O740): no walls, no door, no roof"
+          },
+          "prefab": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "description": "O1030: a variant of the kind: areaplan/prefabs/<prefab>.json, whose kind is the building's (a trade stall of a campaign city, stall_*.json); default <kind>.json"
           },
           "zone": {
             "type": "string",

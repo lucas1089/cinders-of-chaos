@@ -252,6 +252,224 @@ def big_city_plan(city, cid, box, z, biome, seed, houses, shops, district=False)
                 buildings=bl, entry=dict(zone='plaza'), exit=dict(zone='plaza'))
 
 
+# ================================================================================================= trade stalls (O1030)
+# Owner 2026-12-16: every trading or service NPC of a campaign city stands in a shop of its own: walls, a roof, a door
+# to the street, a counter between the keeper and the customers, a sign with its name at the door. The stalls stand
+# together in the city's market (a protection zone next to the teleport room of a large city, beside the plaza of a
+# small one). Rows: (NPC = data/npc/<name>.xml, where: "all" = a stall in every city, "level" = one stall, in the last
+# city in play order whose level (the first zone of the act it opens) is at most the NPC's start level, the lowest
+# level of the content it gives (tools/npc_levels.lua reads it from the configs: the tales' Archivist at 8 stands in the
+# first city, the Keeper of the Pinnacle at 1800 in the last), trade (areaplan/prefabs/stall_<trade>.json), sign item
+# (a stock shop sign of the base items.xml, `sign`, allowDistRead, its icon), sign words pt-BR, English, config).
+# The world maps every NPC to its own city here, not to the base map's town ids: the runtime placers ask the stall by
+# the NPC's name (npc_place.lua, npc_booths.lua), so an NPC of base town 2 or 11 stands where its content starts.
+# Not here: the Herald of the Frontier (realmwar_config.lua enabled = false), the seasonal event NPCs (Ovidia and the
+# others stand a few weeks a year).
+SHOP_NPCS = (
+    ('Veyra the Apothecary', 'all', 'potions', 5332, 'Botica de Veyra', "Veyra's Apothecary", 'campaign'),
+    ('Mordecai Ashwager', 'all', 'tavern', 5358, 'Casa de Apostas de Mordecai', "Mordecai's Gaming House", 'campaign'),
+    ('Loot Buyer', 'all', 'trade', 5352, 'Comprador de Espólios', 'Loot Buyer', 'item_prices_config.lua'),
+    ('Material Broker', 'all', 'trade', 5354, 'Corretor de Materiais', 'Material Broker', 'professions_config.lua'),
+    ('Warden Ysolde', 'all', 'arms', 5340, 'Posto da Guardiã Ysolde', "Warden Ysolde's Post", 'campaign'),
+    ('Osric the Chandler', 'all', 'lore', 5360, 'Velas de Osric', "Osric's Candles", 'candlemarks_config.lua'),
+    ('Wandering Merchant', 'all', 'trade', 5346, 'Banca do Mercador Errante', "Wandering Merchant's Stand",
+     'invasion_config.lua'),
+    ('Keeper of the Pinnacle', 'level', 'arms', 5350, 'Guardião do Pináculo', 'Keeper of the Pinnacle', 'pinnacle_config.lua'),
+    ('Forgemaster Brannoc', 'level', 'arms', 5356, 'Forja de Brannoc', "Brannoc's Forge", 'factions_config.lua'),
+    ('Elder Bramwyn', 'level', 'lore', 5336, 'Cabana do Ancião Bramwyn', "Elder Bramwyn's Lodge", 'factions_config.lua'),
+    ('Cantor Velith', 'level', 'lore', 5338, 'Coro Velado de Velith', "Velith's Veiled Choir", 'factions_config.lua'),
+    ('Iselde Varrow', 'level', 'trade', 5346, 'Câmbio da Conquista', 'Conquest Exchange', 'conquest_config.lua'),
+    ('Archivist Maelis', 'level', 'lore', 5334, 'Arquivo dos Contos', 'Archive of Tales', 'tales_config.lua'),
+    ('Ascendant Oracle', 'level', 'lore', 5338, 'Oráculo da Ascensão', 'Oracle of Ascension', 'ascension_quest_config.lua'),
+    ('Archivist Odrenna', 'level', 'lore', 5344, 'Arquivo de Magias', 'Spell Archive', 'spellquest_config.lua'),
+    ('Keeper of Trials', 'level', 'arms', 5348, 'Salão das Provações', 'Hall of Trials', 'trials_config.lua'),
+    ('Tavish Coldhand', 'level', 'bank', 5354, 'Guarda-Volumes de Tavish', "Tavish's Stash", 'service_npcs_config.lua'),
+    ('Vessa Hollowmark', 'level', 'arms', 5348, 'Caçada aos Chefes', 'Boss Hunts', 'service_npcs_config.lua'),
+    ('Cassian Auric', 'level', 'bank', 5350, 'Banco de Cassian', "Cassian's Bank", 'service_npcs_config.lua'),
+    ('Halvard Deedkeeper', 'level', 'bank', 5334, 'Escrituras de Casas', 'House Deeds', 'service_npcs_config.lua'),
+    ('Pell Ashmere', 'level', 'lore', 5360, 'Serviços de Pell', "Pell's Services", 'service_npcs_config.lua'),
+    ('Dorrin Alewright', 'level', 'tavern', 5342, 'Boatos e Cerveja', 'Rumours and Ale', 'service_npcs_config.lua'),
+)
+SHOP_PATHWARDEN = ('Pathwarden', 'wandering_paths', 'lore', 5334, 'Guia das Sendas Errantes', 'Wandering Paths Guide',
+                   'wandering_paths_config.lua')
+STALL_SIZE = [6, 6]           # stall_*.json: a 4 x 4 room (back row, keeper, counter, the customers' row)
+STALL_DOOR = 's'              # the door and its sign on the south wall: the south and east walls show under the roof
+SIGN_IDS = frozenset(r[3] for r in SHOP_NPCS + (SHOP_PATHWARDEN,))
+_NPC_LEVELS = None
+
+
+def npc_levels():
+    """{NPC name: (start level, source)} of tools/npc_levels.lua (the configs' content levels)"""
+    global _NPC_LEVELS
+    if _NPC_LEVELS is None:
+        import subprocess
+        server = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        out = subprocess.run([C.lua_bin(), os.path.join('tools', 'npc_levels.lua')], cwd=server, check=True,
+                             capture_output=True, text=True).stdout
+        _NPC_LEVELS = {}
+        for line in out.splitlines():
+            name, lv, src = line.split('\t')
+            _NPC_LEVELS[name] = (int(lv), src)
+    return _NPC_LEVELS
+
+
+def city_levels(spec):
+    """[(city id, level)] in play order: a city's level is the first zone level of the act it opens"""
+    out = []
+    for cont in spec['campaign']['continents']:
+        for act in cont['acts']:
+            if act.get('city') and act.get('zones'):
+                out.append((act['city']['id'], min(z['level'][0] for z in act['zones'])))
+    return out
+
+
+def npc_home(levels, start):
+    """the index of the city that holds an NPC of start level `start`: the last in play order at most that level"""
+    home = 0
+    for i, (_cid, lv) in enumerate(levels):
+        if lv <= start:
+            home = i
+    return home
+
+
+def stall_id(npc):
+    return 'stall_' + re.sub(r'[^a-z0-9]+', '_', npc.lower()).strip('_')
+
+
+def city_shop_rows(levels, ci, wandering_paths=False):
+    """the SHOP_NPCS rows of the campaign city levels[ci] (levels: city_levels), the Pathwarden first where the city
+    has the Sendas"""
+    rows = [SHOP_PATHWARDEN] if wandering_paths else []
+    lv = npc_levels()
+    return rows + [r for r in SHOP_NPCS if r[1] == 'all' or
+                   (r[1] == 'level' and npc_home(levels, lv.get(r[0], (1, ''))[0]) == ci)]
+
+
+def sign_text(row):
+    """the words on a stall's sign: pt-BR, then English"""
+    return '%s\n%s' % (row[4], row[5])
+
+
+def add_market(plan, rows, big):
+    """the market zone of a city plan and a stall per row (O1030). A large city's market lies north of its teleport
+    room (big_city_plan keeps that slot free of quarters), a small one's beside its plaza on a side no quarter takes"""
+    if not rows:
+        return plan
+    byid = {z['id']: z for z in plan['zones']}
+    if big:
+        pz, tp = byid['plaza'], byid['tproom']
+        top = 4
+        h = min(40, tp['at'][1] - C.GAP - top)
+        plan['zones'].append(dict(id='market', floor=1, shape='room', size=[40, h], at=[pz['at'][0], top], role='camp', pz=True))
+        plan['paths'].append({'from': 'tproom', 'to': 'market', 'width': STREET_WIDTH, 'style': 'corridor'})
+    else:
+        # O1030: a market holds up to MARKET_ROWS stalls; more go into a second one below it. The markets stand on the
+        # west strip of the area (fit_markets keeps it free: the plaza stands in the middle of the width, the
+        # quarters take the east side first), at fixed tiles: a compass place fell on the plaza in some seeds
+        W, H = plan['size']
+        parts = market_parts(rows)
+        sizes = [market_size(len(p)) for p in parts]
+        tall = sum(h for _w, h in sizes) + C.GAP * (len(parts) - 1)
+        y = max(C.MARGIN_LO, (H - tall) // 2)
+        for m, part in enumerate(parts):
+            mid = 'market' if m == 0 else 'market_%d' % (m + 1)
+            plan['zones'].append(dict(id=mid, floor=1, shape='room', size=sizes[m], at=[C.MARGIN_LO, y], role='camp',
+                                      pz=True))
+            y += sizes[m][1] + C.GAP
+            plan['paths'].append({'from': 'plaza', 'to': mid, 'width': 3, 'style': 'corridor'})
+            for r in part:
+                plan['buildings'].append(dict(id=stall_id(r[0]), kind='shop', prefab='stall_' + r[2], zone=mid,
+                                              size=list(STALL_SIZE), door=STALL_DOOR))
+        return plan
+    for r in rows:
+        plan['buildings'].append(dict(id=stall_id(r[0]), kind='shop', prefab='stall_' + r[2], zone='market',
+                                      size=list(STALL_SIZE), door=STALL_DOOR))
+    return plan
+
+
+def clear_market(res, client_pair):
+    """O1030: a market is a square, not a thicket. Every tile of a market zone outside the stalls drops its trees,
+    bushes, stones and the rest of its decoration; the ground and its border pieces stay, the tile is walkable.
+    -> the walkable tiles round the cleared ones (their border pieces are laid again)"""
+    if not WCN.WALL_IDS:
+        WCN.WALL_IDS.update(WCN._wall_ids(client_pair))
+    keep = set(WG.SPECIAL) | set(WCN.WALL_IDS)
+    for piece in WG.audit_cfg(client_pair)['pieces'].values():
+        keep.update(v for v in piece.values() if isinstance(v, int))
+    foot = set()
+    for b in res['buildings']:
+        foot.update(tuple(k) for k in b.get('foot') or ())
+    cleared = set()
+    for zid, r in res['zrect'].items():
+        if zid != 'market' and not zid.startswith('market_'):
+            continue
+        for x in range(r[0], r[2] + 1):
+            for y in range(r[1], r[3] + 1):
+                k = (x, y, r[4])
+                t = res['tiles'].get(k)
+                if t is None or k in foot:
+                    continue
+                items = [(i, a) for i, a in t['items'] if i in keep]
+                if len(items) != len(t['items']):
+                    t['items'] = items
+                    cleared.add(k)
+                if not items or all(i not in WCN.WALL_IDS and i not in WG.SPECIAL for i, _a in items):
+                    res['walk'].add(k)
+    return {(k[0] + dx, k[1] + dy, k[2]) for k in cleared for dx in (-1, 0, 1) for dy in (-1, 0, 1)} & res['walk']
+
+
+MARKET_ROWS = 10        # stalls a small city's market holds (36 x 36); more make a second market
+
+
+def market_parts(rows):
+    """the stalls of a small city split into markets of at most MARKET_ROWS, as even as they go"""
+    n = max(1, -(-len(rows) // MARKET_ROWS))
+    k = -(-len(rows) // n)
+    return [rows[i:i + k] for i in range(0, len(rows), k)]
+
+
+def market_size(n):
+    """the market zone of a small city for n stalls (a 6 x 6 stall and its gap of 2 a cell; the sizes the planner's
+    placement filled in tries: 8 stalls in 28 x 30, 12 in 36 x 36; 18 in 40 x 40 only in some seeds: market_parts)"""
+    return [28, 30] if n <= 8 else [36, 36]
+
+
+def fit_markets(spec):
+    """a small city grows wide enough for its market beside the plaza: the plaza stands in the middle of the width,
+    so a side holds the zone gap, the market and the margin (a large city keeps its size: its market takes the slot
+    north of the teleport room)"""
+    levels = city_levels(spec)
+    ci = -1
+    for cont in spec['campaign']['continents']:
+        for act in cont['acts']:
+            city = act.get('city')
+            if not city:
+                continue
+            ci += 1
+            if city.get('houses', 4) > SMALL_CITY_HOUSES:
+                continue
+            parts = market_parts(city_shop_rows(levels, ci, bool(city.get('wandering_paths'))))
+            mw, mh = market_size(max(len(p) for p in parts))
+            pw, ph = city.get('plaza', [40, 40])
+            w, h = city['size']
+            tall = max(ph, mh) if len(parts) == 1 else 2 * mh + C.GAP    # a second market below the first
+            city['size'] = [max(w, pw + 2 * (C.GAP + mw + MARKET_MARGIN)), max(h, tall + 2 * MARKET_MARGIN)]
+
+
+MARKET_MARGIN = 8       # tiles a side of a small city's market for the edge (area_plan_core MARGIN_LO 4) and slack
+
+
+def stall_sign_tile(rec):
+    """the wall tile beside a stall's door that carries its sign: west of the door, else east of it"""
+    d = tuple(rec['door'][0])
+    walls = {tuple(t) for t in rec['walls']}
+    for dx in (-1, 1):
+        t = (d[0] + dx, d[1], d[2])
+        if t in walls and (t[0] + dx, t[1], t[2]) in walls:
+            return t
+    return None
+
+
 def zone_decoration(biome):
     """phase 2: the open biomes whose floor reads as one sheet (bog water, lava, ember, the sky's marble) dress dense"""
     return 'dense' if biome.startswith(DENSE_BIOMES) else 'normal'
@@ -635,6 +853,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
     step = progress or (lambda *_a: None)
     spec = copy.deepcopy(spec)
     spec['_seed'] = seed if seed is not None else spec.get('seed', 1)
+    fit_markets(spec)
     if client_pair is None:
         client_pair = spec.get('client_pair')
         if client_pair is None:
@@ -730,12 +949,15 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             else:
                 plan = big_city_plan(city, '%s_city' % city['id'], boxes[city['id']], z0, cb,
                                      WG.sub_seed(spec['_seed'], city['id'] + ':city'), min(houses, CORE_HOUSES), shops)
+            add_market(plan, city_shop_rows(city_levels(spec), town - 1, bool(city.get('wandering_paths'))),
+                       houses > SMALL_CITY_HOUSES)
             cplan, cres = WG.compile_or_fail(plan, client_pair, log)
+            mrelay = clear_market(cres, client_pair)
             _g, relay = WCN.open_rim(cres, z0, WG.sub_seed(spec['_seed'], cplan['id']), client_pair)
             _g, cleared, relay2 = WCN.organic_outline(cres, z0, boxes[city['id']], WG.sub_seed(spec['_seed'], cplan['id']),
                                                       client_pair)
             add_area(dict(id=cplan['id'], key=city['id'], kind='city', cont=ci, act=act['id'], res=cres, plan=cplan,
-                          relay=relay | relay2, cleared=cleared))
+                          relay=relay | relay2 | mrelay, cleared=cleared))
             tp = cres['zrect']['tproom']
             landing = ((tp[0] + tp[2]) // 2, (tp[1] + tp[3]) // 2, tp[4])
             if landing not in cres['walk']:
@@ -1422,7 +1644,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
             cities_out.append(dict(id=crec['id'], name=crec['name'], cont=rec['id'], act=crec['act'], town=crec['town'],
                                    temple=list(crec['temple']), landing=list(crec['landing']), area=crec['area'],
                                    districts=crec['districts'], serves=crec['serves'], houses=crec['houses'],
-                                   tp_portals=crec['tp_portals'], npcs=crec['npcs']))
+                                   tp_portals=crec['tp_portals'], npcs=crec['npcs'], shops=crec.get('shops', [])))
     waypoints = [dict(zone=z['id'], name=z['name'], act=z['act'], cont=z['cont'], at=z['start'], hub=z['hub'])
                  for z in zones_out]
     acts = []
@@ -1433,6 +1655,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                              zones=[z['id'] for z in zs], level=[min(z['level'][0] for z in zs), max(z['level'][1] for z in zs)],
                              minutes=sum(z['minutes'] or 0 for z in zs)))
     npcs_out = [dict(n, city=c['id'], cont=c['cont']) for c in cities_out for n in c['npcs']]
+    shops_out = [dict(sh, city=c['id'], town=c['town']) for c in cities_out for sh in c['shops']]
     walk_land = sum(len(areas[i]['res']['walk']) for i in land_set)
     continuous = dict(profile=knobs.get('source'), branch=knobs['branch'], openings=knobs['openings'],
                       land_density=knobs['land_density'], land_tiles=land, land_walkable=walk_land, land_spawns=land_spawns,
@@ -1440,7 +1663,7 @@ def build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=No
                       roads=sum(r['tiles'] for rec in conts for r in rec['roads']))
     campaign = dict(acts=acts, zones=zones_out, gates=[],
                     entries=[{k: v for k, v in g.items() if k != 'tiles'} for g in entries],
-                    cities=cities_out, waypoints=waypoints, npcs=npcs_out, hunt_teleport_room=False,
+                    cities=cities_out, waypoints=waypoints, npcs=npcs_out, shops=shops_out, hunt_teleport_room=False,
                     places=dict(campaign_places(cities_out, zones_out, tiles, walk, keep=object_tiles(world_objects)),
                                 **object_places), objects=world_objects, stairs=stairs_out, continuous=continuous,
                     missing_bosses=missing_bosses(spec), gate_block=list(GATE_ACTION_BLOCK), min_xy=CAMPAIGN_MIN)
@@ -1709,7 +1932,7 @@ def mend_world(surf, tiles, walk, owner, conts, grids, floors, skip):
         surf.lay(k)
     laid = 0
     for _round in range(2):
-        f = world_faults(tiles, walk, surf, floors, skip, keep=1 << 30)
+        f = world_faults(tiles, walk, surf, floors, skip, keep=1 << 30, edges_only=True)
         todo = [tuple(p) for p in f['no_piece'][1]]
         if not todo:
             break
@@ -1724,12 +1947,53 @@ def mend_world(surf, tiles, walk, owner, conts, grids, floors, skip):
     surf.coast_mended = WCN.coast_mend(tiles, walk, floors, deep) if deep else set()
     for k in sorted(redo_round(tiles, surf.coast_mended)):
         surf.lay(k)
+    patched = seal_land_black(surf, tiles, owner, conts, grids, deep)
+    for k in sorted(redo_round(tiles, patched)):
+        surf.lay(k)
     surf.shored = WCN.lay_shores(tiles, floors, cfg)
     surf.covered = WCN.cover_mountain(surf, tiles, floors)
-    return sealed, painted, laid
+    return sealed | patched, painted, laid
 
 
-def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None):
+def seal_land_black(surf, tiles, owner, conts, grids, deep):
+    """O1030: the coast mend can leave a notch of the black beside the land (a small test world with wider cities
+    showed two beside a mountain tile): a tile with nothing and no floor below showing, next to land of a continent
+    floor inside its rectangle (the world_faults `land_black` rule), takes the sea of that floor (deep water on earth,
+    the ridge on the others: lava in hell, the void in the sky) -> the new tiles"""
+    rects = {}
+    for ci, rec in enumerate(conts):
+        rects.setdefault(rec['z'], []).append((rec['layout']['rect'],
+                                               deep if rec.get('theme') == 'earth' else grids[ci].ridge_ground))
+
+    def sea_at(k):
+        return next((g for r, g in rects.get(k[2], ()) if r[0] <= k[0] <= r[2] and r[1] <= k[1] <= r[3]), None)
+    sea_fams = {'lava'} | {f for f in surf.families if 'void' in f}
+    cfg = WG.audit_cfg(surf.client_pair)
+    _shore, _take, every = WCN.shore_sets(cfg)
+    sea_fams |= {surf.fam.get(g) for g in every}
+
+    def shows_below(q):
+        return any((q[0] + e, q[1] + e, z) in tiles for z in range(q[2] + 1, 16) for e in (0, z - q[2]))
+    new = set()
+    for k in sorted(tiles):
+        g = tiles[k].get('ground')
+        if not g or surf.fam.get(g) in sea_fams:
+            continue
+        sg = sea_at(k)
+        if not sg:
+            continue
+        for dx, dy in C.D8:
+            q = (k[0] + dx, k[1] + dy, k[2])
+            if q in tiles or q in new or shows_below(q):
+                continue
+            tiles[q] = dict(ground=sg, items=[], flags=0, sea=1)
+            if k in owner:
+                owner[q] = owner[k]
+            new.add(q)
+    return new
+
+
+def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_only=False):
     """O974: the map faults of a campaign world that CI fails on, counted on the given floors: a tile with no ground,
     a walkable floor next to no tile (cut off against the black), two walkable families that meet with no edge either
     way (buildings left out: a house floor meets the street at its door), a contact whose edge pieces the tile does
@@ -1745,6 +2009,8 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None):
     O980: a tile east, south or south-east of the mountain without the edge pieces the border rule gives it
     (`mountain_gap`: the small black triangles where a dungeon wall's corner met the gravel); the coast of the sea
     (coast_faults: `coast_notch`, `coast_run`, `coast_thin`)
+    edges_only (O1030, the last pass's rounds that only ask for `no_piece`): the walkable edge checks alone
+    (`void_edge`, `unbordered`, `no_piece`); the rest stays at 0, and the pass runs in a fraction of the time
     -> {kind: [count, [up to keep positions]]}"""
     out = {k: [0, []] for k in FAULTS}
     opened = getattr(surf, 'opened', None) or set()   # O988: the ways reopen_blocked cut through the gravel edge
@@ -1781,24 +2047,27 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None):
             add('no_ground', k)
             continue
         ids = {i for i, _a in t['items']}
-        if ids & WCN.STAIR_LIKE:
+        if edges_only:
+            if k not in walk:
+                continue
+        elif ids & WCN.STAIR_LIKE:
             add('stair_like', k)
-        if any(i in grounds and i != g for i in ids):
+        if not edges_only and any(i in grounds and i != g for i in ids):
             add('ground_item', k)
-        if g in take and shore_ids:
+        if not edges_only and g in take and shore_ids:
             want = WCN.shore_want(tiles, k, every, WCN.shore_set_of(tiles, k, shore))
             if set(want) - ids:
                 add('no_shore', k)
-        if rect_z and surf.fam.get(g) not in sea_fams and k[2] in rect_z and in_rect(k):
+        if not edges_only and rect_z and surf.fam.get(g) not in sea_fams and k[2] in rect_z and in_rect(k):
             if any((k[0] + dx, k[1] + dy, k[2]) not in tiles and not shows_below((k[0] + dx, k[1] + dy, k[2]))
                    for dx, dy in C.D8):
                 add('land_black', k)
-        if ids & set(WCN.LAYERED_SWAP):
+        if not edges_only and ids & set(WCN.LAYERED_SWAP):
             add('cut_decor', k)
-        if g == WCN.MOUNTAIN and WCN.mountain_cut(tiles, k, m_edge) and (k[0] + 1, k[1] + 1, k[2]) in tiles \
+        if not edges_only and g == WCN.MOUNTAIN and WCN.mountain_cut(tiles, k, m_edge) and (k[0] + 1, k[1] + 1, k[2]) in tiles \
                 and (k[0] + 1, k[1] + 1, k[2]) not in opened:
             add('mountain_cut', k)
-        if m_pieces and k not in opened and WCN.mountain_want(tiles, k, m_pieces) - ids:
+        if not edges_only and m_pieces and k not in opened and WCN.mountain_want(tiles, k, m_pieces) - ids:
             add('mountain_gap', k)
         if k not in walk:
             continue
@@ -1832,7 +2101,8 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None):
             add('unbordered', k)
         elif missing:
             add('no_piece', k)
-    coast_faults(tiles, floors, every, coast_grounds | road_grounds, surf, add)
+    if not edges_only:
+        coast_faults(tiles, floors, every, coast_grounds | road_grounds, surf, add)
     return out
 
 
@@ -2026,30 +2296,37 @@ def place_city_npcs(spec, conts, by_id, tiles, walk, E):
                     add('temple', names['temple'], spot([r['npc']] + [t for t in inside(r) if t not in crec['temple_inner'][:2]]))
             si = 0
             for r in cres['buildings']:
-                if r['kind'] == 'shop':
+                if r['kind'] == 'shop' and not r['id'].startswith('stall_'):
                     kind = 'general' if si % 2 == 0 else 'potions'
                     add('shop', shops[si % len(shops)], spot([r['npc']] + inside(r)), goods=WG.shop_goods(kind, lo), shop=kind)
                     si += 1
             for r in cres['buildings']:
                 if r['kind'] == 'depot':
                     add('banker', names['banker'], spot([r['npc']] + inside(r)))
-            # the plaza: our own NPCs, nearest the middle first, NPC_GAP tiles apart and from every portal and NPC
-            pz = cres['zrect']['plaza']
-            mid = ((pz[0] + pz[2]) // 2, (pz[1] + pz[3]) // 2)
-            busy = [tuple(r['npc']) for r in cres['buildings'] if r.get('npc')] + [tuple(p['at']) for p in crec['tp_portals']] \
-                + [tuple(n['at']) for n in out if n['city'] == crec['id']]
-            free_ = [t for t in sorted(cres['walk']) if t[2] == pz[4] and pz[0] + 2 <= t[0] <= pz[2] - 2
-                     and pz[1] + 2 <= t[1] <= pz[3] - 2 and WG.plain(tiles, t) and PC._simple(walk, t)]
-            free_.sort(key=lambda t: (abs(t[0] - mid[0]) + abs(t[1] - mid[1]), t[1], t[0]))
-            kinds = ([('wandering_paths', PATHWARDEN)] if crec['wandering_paths'] else []) + list(CITY_NPCS)
-            for kind, npc in kinds:
-                at = next((t for t in free_ if t not in used and
-                           all(max(abs(t[0] - b[0]), abs(t[1] - b[1])) >= NPC_GAP for b in busy)), None)
-                if at is None:
-                    E('%s: no free plaza tile for the %s NPC' % (crec['area'], npc))
+            # O1030: our own NPCs, each behind the counter of its stall in the market, its sign at the door
+            stalls = {r['id']: r for r in cres['buildings'] if r['id'].startswith('stall_')}
+            kind_of = {npc: kind for kind, npc in CITY_NPCS}
+            crec['shops'] = []
+            for row in city_shop_rows(city_levels(spec), crec['town'] - 1, crec['wandering_paths']):
+                npc = row[0]
+                r = stalls.get(stall_id(npc))
+                at = tuple(r['npc']) if r and r.get('npc') else None
+                if at is None or at in used:
+                    E('%s: no stall for the NPC %s' % (crec['area'], npc))
                     continue
                 used.add(at)
-                busy.append(at)
+                sign = stall_sign_tile(r)
+                if sign is None:
+                    E('%s: the stall of %s has no wall beside its door for the sign' % (crec['area'], npc))
+                else:
+                    tiles[sign]['items'].append((row[3], {}))
+                shop = dict(npc=npc, trade=row[2], stall=r['id'], at=list(at), talk=sorted(list(t) for t in r['reach']),
+                            door=list(r['door'][0]), outside=list(r['outside'][0]), sign=list(sign) if sign else None,
+                            sign_id=row[3], text=sign_text(row), placer=row[6])
+                crec['shops'].append(shop)
+                kind = 'wandering_paths' if npc == PATHWARDEN else kind_of.get(npc)
+                if kind is None:
+                    continue
                 n = dict(kind=kind, npc=npc, name=npc, at=list(at))
                 if kind == 'wandering_paths':
                     n.update(name='Guia das Sendas', system='Sendas Errantes')
@@ -2325,6 +2602,133 @@ def object_faults(world):
     return out
 
 
+# O1030: the trade stalls of the campaign cities (shop_faults, campaign_audit.py `shops`). An NPC stands on the floor of a
+# building that is not a house; one that stays outside is named here with the reason, and even then never on wild
+# ground. Rows: npc name -> reason. Empty: every NPC of the campaign has its building.
+OUTDOOR_NPCS = {}
+WILD_WORDS = ('grass', 'moss', 'bog', 'mud', 'stubble', 'meadow', 'loam', 'soil', 'earth', 'dirt', 'olive', 'thorn')
+TALK_RANGE = 3      # an NPC hears a player this far (chebyshev tiles)
+
+
+def wild_grounds(client_pair=None):
+    """{ground id}: the grounds of the families named by WILD_WORDS (grass, bush and forest floors)"""
+    fams = C.materials(client_pair=client_pair)['families']
+    return {g for name, f in fams.items() if any(w in name for w in WILD_WORDS) for g in f['grounds']}
+
+
+def _cheb(a, b):
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1])) if a[2] == b[2] else 99
+
+
+def market_decor(client_pair):
+    """the decoration ids a market square may not hold (O1030): the planner's decoration kits, less walls and border
+    pieces"""
+    import area_plan_decor as D
+    keep = set(WCN.WALL_IDS) | set(WG.SPECIAL)
+    for piece in WG.audit_cfg(client_pair)['pieces'].values():
+        keep.update(v for v in piece.values() if isinstance(v, int))
+    return set(D.all_ids()) - keep
+
+
+def shop_faults(world):
+    """[message]: every stall of campaign.shops holds its keeper inside (a building of the city that is not a house), a
+    counter tile between the keeper and each talk tile, the talk tiles in talk range and reached on foot from the
+    temple, the sign item beside the door with its pt-BR and English text; every NPC of a city stands on a building
+    floor or in OUTDOOR_NPCS, never on wild ground"""
+    out = []
+    cam = world['campaign']
+    tiles, walk = world['tiles'], world['walk']
+    by_id = {a['id']: a for a in world['areas']}
+    wild = wild_grounds(world.get('client_pair'))
+    decor = market_decor(world.get('client_pair'))
+    for c in cam.get('cities') or []:
+        res = by_id[c['area']]['res']
+        blds = [r for r in res['buildings'] if r['kind'] != 'house' and not r.get('open')]
+        floor_of = {}
+        for r in blds:
+            for t in r['interior']:
+                floor_of[tuple(t)] = r
+        temple = tuple(c['temple'])
+        own = set(res['tiles'])
+        reach = C.tile_reach({t for t in walk if t in own}, temple)
+        stalls = {r['id']: r for r in res['buildings'] if r['id'].startswith('stall_')}
+        for sh in c.get('shops') or []:
+            at, r = tuple(sh['at']), stalls.get(sh['stall'])
+            if r is None:
+                out.append('%s: %s has no stall %s' % (c['id'], sh['npc'], sh['stall']))
+                continue
+            if floor_of.get(at) is not r:
+                out.append('%s: %s stands at %s, not inside its stall' % (c['id'], sh['npc'], at))
+            counters = {tuple(f['at']) for f in r['features'] if f['what'].split()[0] == 'counter' and f['block']}
+            talk = [tuple(t) for t in sh['talk']]
+            if not talk:
+                out.append('%s: %s has no talk tile' % (c['id'], sh['npc']))
+            for t in talk:
+                if _cheb(at, t) > TALK_RANGE:
+                    out.append('%s: the talk tile %s of %s is out of talk range' % (c['id'], t, sh['npc']))
+                if _cheb(at, t) < 2 or not any(_cheb(k, at) == 1 and _cheb(k, t) == 1 for k in counters):
+                    out.append('%s: no counter between %s and the talk tile %s' % (c['id'], sh['npc'], t))
+                if t not in reach:
+                    out.append('%s: the talk tile %s of %s is not reached on foot from the temple' % (c['id'], t, sh['npc']))
+            sign = tuple(sh['sign']) if sh.get('sign') else None
+            door = tuple(sh['door'])
+            text = (sh.get('text') or '').split('\n')
+            if sign is None or _cheb(sign, door) != 1 or \
+                    sh['sign_id'] not in [i for i, _a in (tiles.get(sign) or {}).get('items') or ()]:
+                out.append('%s: the stall of %s has no sign beside its door' % (c['id'], sh['npc']))
+            elif len(text) != 2 or not all(x.strip() for x in text):
+                out.append('%s: the sign of %s has no pt-BR and English text' % (c['id'], sh['npc']))
+        foot = set()
+        for r in res['buildings']:
+            foot.update(tuple(k) for k in r.get('foot') or ())
+        for zid, zr in sorted(res['zrect'].items()):
+            if zid != 'market' and not zid.startswith('market_'):
+                continue
+            left = [k for k in ((x, y, zr[4]) for x in range(zr[0], zr[2] + 1) for y in range(zr[1], zr[3] + 1))
+                    if k not in foot and k in tiles and any(i in decor for i, _a in tiles[k]['items'])]
+            if left:
+                out.append('%s: the %s holds decoration outside its stalls at %d tiles, first %s'
+                           % (c['id'], zid, len(left), left[0]))
+        npcs = [(n['name'], tuple(n['at'])) for n in c.get('npcs') or []] + \
+               [(n['name'], tuple(n['at'])) for n in world.get('npcs') or [] if n.get('city') == c['id']]
+        for name, at in npcs:
+            if at not in walk:
+                out.append('%s: %s stands at %s on a tile no one can walk' % (c['id'], name, at))
+            ground = (tiles.get(at) or {}).get('ground')
+            if at not in floor_of and name not in OUTDOOR_NPCS:
+                out.append('%s: %s stands at %s outside a building' % (c['id'], name, at))
+            if ground in wild:
+                out.append('%s: %s stands at %s on wild ground %s' % (c['id'], name, at, ground))
+    return out
+
+
+def city_level_of(cam, c):
+    """a campaign city's level: the lowest zone level of the acts it serves"""
+    acts = set(c.get('serves') or ())
+    lv = [z['level'][0] for z in cam.get('zones') or () if z['act'] in acts]
+    return min(lv) if lv else 1
+
+
+def npc_level_faults(world, levels=None):
+    """[message]: every NPC tools/npc_levels.lua reads from a quest, tale, faction or service config stands on the
+    world (a stall of campaign.shops), in a city whose level is at most the NPC's start level (O1030)"""
+    cam = world['campaign']
+    levels = npc_levels() if levels is None else levels
+    lv_of = {c['id']: city_level_of(cam, c) for c in cam.get('cities') or ()}
+    where = {}
+    for c in cam.get('cities') or ():
+        for sh in c.get('shops') or ():
+            where.setdefault(sh['npc'], []).append(c['id'])
+    out = []
+    for name, (start, src) in sorted(levels.items()):
+        cities = where.get(name)
+        if not cities:
+            out.append('%s (%s, level %d) stands in no city of the world' % (name, src, start))
+        elif min(lv_of[c] for c in cities) > start:
+            out.append('%s (%s) starts at level %d, but its nearest city %s opens at level %d' % (
+                name, src, start, min(cities, key=lambda c: lv_of[c]), min(lv_of[c] for c in cities)))
+    return out
+
 def zres_of(areas, area_id):
     return next(a['res'] for a in areas if a['id'] == area_id)
 
@@ -2375,6 +2779,10 @@ def notes_text(world):
                     n['name'], n['kind'], n['npc'], n['at'][0], n['at'][1], n['at'][2]))
             for n in [n for n in world.get('npcs', []) if n.get('city') == c['id']]:
                 L.append('  NPC %s (%s, generated file): %d,%d,%d' % (n['name'], n['role'], n['at'][0], n['at'][1], n['at'][2]))
+            for sh in c.get('shops') or []:
+                L.append('  stall %s (%s) of %s: keeper %s, talk %s, sign %s "%s"' % (
+                    sh['stall'], sh['trade'], sh['npc'], ','.join(map(str, sh['at'])), ','.join(map(str, sh['talk'][0])),
+                    ','.join(map(str, sh['sign'])) if sh['sign'] else 'none', sh['text'].replace('\n', ' / ')))
             for p in c['tp_portals']:
                 L.append('  teleport %s -> %s %s' % (','.join(map(str, p['at'])), p['target'], ','.join(map(str, p['to']))))
         for z in [z for z in cam['zones'] if z['cont'] == rec['id']]:

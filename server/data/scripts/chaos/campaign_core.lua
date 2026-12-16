@@ -16,6 +16,9 @@
 --              open passage into an act and the sign there with its level band in pt-BR; it informs, it never refuses)
 --   cities = {{id, name, act, cont, temple = {x, y, z}, serves = {act id}, waypoint = {x, y, z} or nil,
 --              tp_portals = {{at = {x, y, z}, target = area id, kind = "zone" | ...}}}}
+--   shops  = {{npc, city, town, trade, stall, at = {x, y, z}, talk = {{x, y, z}}, door, outside, sign = {x, y, z} or nil,
+--              sign_id, text, placer}}   (O1030: every trading or service NPC of a city behind the counter of its own
+--              stall in the market; `at` its spot, `talk` the tiles in front of the counter, the sign at the door)
 -- Positions are {x, y, z} lists in the data; the core turns them into {x =, y =, z =}.
 -- Lua 5.1 / LuaJIT and 5.3.
 
@@ -215,6 +218,7 @@ function K.index(data, cfg)
 		end
 	end
 	idx.npcs = K.npcPlan(data, cfg)
+	idx.shops = K.shopPlan(data, idx)
 	return idx
 end
 
@@ -237,6 +241,47 @@ function K.npcPlan(data, cfg)
 		end
 	end
 	return out
+end
+
+-- O1030: the stalls of the data -> {{name, city, town, trade, stall, pos, talk = {pos}, sign, signId, text, temple}} in
+-- data order: an NPC name of letters, spaces and apostrophes, one entry a spot. temple: the city's temple (idx.cityById)
+function K.shopPlan(data, idx)
+	local out, seen = {}, {}
+	for _, s in ipairs(type(data) == "table" and type(data.shops) == "table" and data.shops or {}) do
+		local pos = type(s) == "table" and K.pos(s.at) or nil
+		local name = type(s) == "table" and s.npc or nil
+		if pos and type(name) == "string" and name:match("^[%a][%a '%-]*$") and not seen[K.key(pos)] then
+			seen[K.key(pos)] = true
+			local talk = {}
+			for _, t in ipairs(type(s.talk) == "table" and s.talk or {}) do
+				talk[#talk + 1] = K.pos(t)
+			end
+			local city = idx and idx.cityById and idx.cityById[s.city]
+			local e = {name = name, city = s.city, town = tonumber(s.town), trade = s.trade, stall = s.stall, pos = pos,
+				talk = talk, temple = city and city.temple or nil}
+			if K.pos(s.sign) and type(s.text) == "string" and s.text ~= "" then
+				e.sign, e.signId, e.text = K.pos(s.sign), tonumber(s.sign_id), s.text
+			end
+			out[#out + 1] = e
+		end
+	end
+	return out
+end
+
+-- O1030: the stall of an NPC for a placer that asks by its temple or its town id (npc_place.lua, trials.lua) -> the
+-- entry or nil. The name is matched without case
+function K.shopFor(idx, name, temple, townId)
+	if type(idx) ~= "table" or type(name) ~= "string" then
+		return nil
+	end
+	local want = name:lower()
+	for _, e in ipairs(idx.shops or {}) do
+		if e.name:lower() == want and ((temple and e.temple and K.same(K.pos(temple), e.temple))
+				or (townId and e.town == tonumber(townId))) then
+			return e
+		end
+	end
+	return nil
 end
 
 -- one NPC of the plan is placed unless an NPC of the same name already stands within `radius` tiles on its floor (the

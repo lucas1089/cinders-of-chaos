@@ -53,7 +53,9 @@ return {
 	-- delayMs after the startup (after the per-temple placements: apothecary 4300, gamble 3000, item prices, professions),
 	-- skipped where an NPC of the same name already stands within `radius` tiles. The priest, banker and shopkeepers of a
 	-- city are NPC files of the generated world (data/npc/, spawned by the world's spawn file)
-	npcs = {kinds = {"apothecary", "gambler", "loot_buyer", "broker", "quest"}, delayMs = 9000, radius = 40},
+	-- O1030: shopRadius = tiles round the city's temple searched for an NPC its own system placed that belongs behind
+	-- the counter of its stall in the market (data `shops`); a large city's market lies up to about 70 tiles off
+	npcs = {kinds = {"apothecary", "gambler", "loot_buyer", "broker", "quest"}, delayMs = 9000, radius = 40, shopRadius = 90},
 
 	-- act quests (phase 2): every act is a chapter of the Oath (mainquest_config.lua chapters, by the act's place; acts
 	-- past the seventh take `endgame`). Steps from the data (campaign_core.lua K.questSteps): speak with the act's quest
