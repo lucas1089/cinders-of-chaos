@@ -564,6 +564,15 @@ for _, cfgFile in ipairs({"mentor_config.lua", "referral_config.lua", "stash_con
 		check(pt[v] ~= nil, cfgFile .. " message " .. k .. " without pt-BR")
 	end
 end
+-- O1038: Warden Ysolde's campaign lines (chaos_faction_npc.lua reads them through ChaosI18n.npcText)
+do
+	local cq = dofile("data/scripts/chaos/campaign_config.lua").quests
+	for i, line in ipairs(cq.talk) do check(pt[line] ~= nil, "campaign_config.lua quests.talk " .. i .. " without pt-BR") end
+	check(pt[cq.talkDone] ~= nil and pt[cq.talkHint] ~= nil, "campaign_config.lua talkDone / talkHint without pt-BR")
+	for k, v in pairs(dofile("data/scripts/chaos/campaign_config.lua").messages) do
+		check(k == "off" or pt[v] ~= nil, "campaign_config.lua message " .. k .. " without pt-BR") -- off: staff, English
+	end
+end
 for k, v in pairs(dofile("data/scripts/chaos/stash_config.lua").reasons) do
 	check(pt[v] ~= nil, "stash_config.lua reason " .. k .. " without pt-BR")
 end

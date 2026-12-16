@@ -990,7 +990,8 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7101030 - 7101039 | campaign (O965, `campaign_config.lua` `storage`, `Chaos.storage.campaign`): +0 acts done (a bit per act: the act's quest done, O968, or its boss killed with quests off), +1..+3 waypoints unlocked (30 bits a key, one per zone, 90 zones), +4 campaign finished (the last act done: the account skip); act quests (O968): +5 act bosses killed, +6 the current act's step, +7 its kills; +8..9 free |
 | 7101040 - 7101069 | line spell quests (`Chaos.storage.spellQuest`, `spellquest_core.lua` `keys(n)`; 10 per quest n = 1..3): +0 step (0 none, 1 hunt, 2 trial open, 3 done), +1 kills, +2 fragments, +3 pity, +4 trial attempts, +5 trial cooldown, +6 done time, +7 lines done (a bit per line), +8 and +9 free |
 | 7101070 - 7101079 | the welcome path (`welcomepath_config.lua` `storage`, `Chaos.storage.welcomePath`, O370): +0 state (-1 never seen, 0 on the path, 1 finished, 2 skipped, 3 quiet), +1 current step, +2 kills of the kill step, +3 flags (bit 1: Next Goals opened); +4..9 free. level milestones below |
-| 7101080 - 7101089 | level milestones (`milestones_config.lua` `storage`, O378): +0 the highest milestone level whose Milestone Cache was given or skipped (-1 = not seen yet; the first login sets the baseline); +1..9 free. 7101090 - 7101099 stays free |
+| 7101080 - 7101089 | level milestones (`milestones_config.lua` `storage`, O378): +0 the highest milestone level whose Milestone Cache was given or skipped (-1 = not seen yet; the first login sets the baseline); +1..9 free |
+| 7101090 - 7101099 | O1038: +0 the looted mark of the base quest chest uid 37121 (`Chaos.storage.chestRemap`, `tools/patch_base_chest_storage.py`, install step `cheststorage`: uid 37121 is also a ship's storage); +1..9 free |
 | 7101110 - 7101139 | the main quest (`mainquest_config.lua` `storage`, `Chaos.storage.mainQuest`, O551): +0 state (-1 never seen, 0 active, 1 done, 2 skipped, 3 quiet), +1 current step index, +2 count of the open step (kills, drops), +3 flag bits 1-30 (bit 1 the talk flag), +4 flag bits 31-60, +5 boss tries, +6 boss door cooldown (os.time), +7 boss won, +8 drop pity counter, +9 free, +10 the step the real quest item rule opened on (O553), +11..+29 free |
 | 7101100 - 7101109 | infinite arrows (`data/lib/chaos_archery_config.lua` `storage`): +0 the ammunition sweep is done, +1 its stash part is done |
 | 7101200 - 7101299 | quest chests of planned areas (`tools/area_planner.py`, one per quest key; action ids 47960-47999) |
@@ -45095,6 +45096,46 @@ New map phase 2 (owner approved the plan 2026-12-11). The campaign world of O962
 **Tests.** `campaign_test.lua`, `campaign_engine_test.lua`, `mainquest_test.lua` in the server loop; `world_gen_test.py` section 8 (NPCs, polish); `campaign_audit_test.py`; `install_world_test.py` (the NPC spots in `chaos_campaign.lua`).
 
 **Not done.** No render of the polished world in this change. Céu's own borders between some heaven grounds, mountains on the land and a hand-shaped Ostenvale are left for an art pass. No bot covers the quests yet.
+
+## Quest audit fixes (O1038) (`campaign_core.lua`, `campaign.lua`, `campaign_config.lua`, `mainquest.lua`, `data/lib/chaos_mqgate.lua`)
+
+The quest audit of 2026-12-16 found the campaign map without the main quest's rewards, gates, tracker and pacing. The fixes:
+
+- **Level hold.** A kill or reach step of an act carries the low level of its zone band (the boss step: the last boss
+  zone's band). Below it the step is held (`K.levelHold`, message `qHold` names the zone and the level). Kills still count
+  while held. The guide points at the hold zone. So a step waits for the curve: 955 curve minutes against 960 zone
+  minutes over the acts (`tools/progression_model.lua --check` unchanged).
+- **Act rewards.** `quests.rewards` pays each act once, when its bit is newly set: gold to the bank by the main quest's
+  rule (income of the act's top level x `mins`, rounded to 100) and cheap orbs. The last act adds `quests.final`, Vael's
+  own reward (180000 gold, Fate x2, Sockets, 800 Vigil reputation, achievement Ember-Sworn). The account skip pays nothing.
+  `tools/mainquest_model.lua --check` holds the campaign to the 7% rule: 579,200 gold = 6.56% of the ideal hunt 8 to 400.
+- **Party credit.** A kill counts for every party member on the floor within `quests.partyRange` (30) who dealt damage or
+  shares experience (`K.creditKill`, the main quest's rule), once a kill.
+- **Account skip on an alt.** A character of a finished account standing in a later act's zone plays that act
+  (`K.skipMask`), not the prologue.
+- **Tracker and quest log.** The act step goes to the goals tracker (`welcome` on the goals opcode, `K.trackerView`). The
+  chapter window (`mq`) shows the acts while the campaign runs (`ChaosCampaign.questState`, through `W.state`).
+- **Chapter 8 after the campaign.** The last act done resumes the main quest at `campaign.resumeAt` (`b_rank`,
+  `W.resumeAfterCampaign`, Vael counted as won). `W.replaced(player)` is false for a character whose campaign is finished,
+  so levels 400-2500 have the Oath's Chapter 8 as guidance. This is the smaller change: no new act content.
+- **Gates.** The Badge slot and the Deck of Cards open on the campaign map too (`ChaosMQGate.campaignPassed`): every act
+  before the band of the step's level done, and the level reached.
+- **Warden Ysolde.** "quest" / "oath" / "missão" name the act the character is on (`quests.talk`, pt-BR in
+  `i18n_strings.lua`), then the tracker hint (`chaos_faction_npc.lua`). Typed accents are folded before the word match.
+- **Main quest.** Step `fhydra` hunts Frost Larvae (level 225), not Frost Hydras (436). The markers of `warmasters`,
+  `ironhorn` and `cog` moved to their spawn clusters. `docs/ROTEIRO_QUEST_PRINCIPAL.md` regenerated.
+- **Spell quests.** The bank gold reads the level capped at the quest's band top (`reward.levelCap` 800 / 1200 / 1600).
+  `tools/gold_faucets_model.lua --check` holds a one-off at most `oneOff.maxHours` (2) hours of the hunting curve at the
+  cap: 1.21 / 1.46 / 1.74 h. Before, quest 3 at level 2500 paid 5,000,000 (2.54 h).
+- **Base chest uid 37121.** That uid is also a ship's storage. Install step `cheststorage`
+  (`tools/patch_base_chest_storage.py`) keeps the chest's mark in 7101090. The four aid 2000 pieces without a uid are parts
+  of a large cauldron, not chests: the script returns false for them, as it should.
+- **Christmas decor.** On a campaign map the rows of the old city are skipped for `C.campaign`: twelve 1x1 pieces round
+  each campaign temple (`D.campaignRows`).
+
+Tests: `tests/campaign_test.lua`, `campaign_engine_test.lua`, `campaign_npc_test.lua`, `mainquest_test.lua`,
+`badges_test.lua`, `cards_test.lua`, `spellquest_test.lua`, `xmas_decor_test.lua`, `i18n_test.lua`,
+`tools/patch_base_chest_storage_test.py`.
 
 ## Campaign as one continuous world (O972) (`tools/world_continent.py`, `tools/world_campaign.py`, `campaign.lua`)
 

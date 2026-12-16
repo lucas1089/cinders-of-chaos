@@ -2870,6 +2870,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_base_absorb_player_test.py
 
+      - name: Base quest chest uid 37121 off the ship storage (patch_base_chest_storage.py, install_all step cheststorage, O1038)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_chest_storage_test.py
+
       - name: Base waypoints open for everyone (patch_base_waypoints.py, install_all step waypoints, O386)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_base_waypoints_test.py
