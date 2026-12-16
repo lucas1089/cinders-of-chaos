@@ -291,6 +291,11 @@ L.CURSED_MAX = 64         -- creature ids taken from one message
 L.CURSED_MAX_TILES = 4    -- widest outfit the smoke is scaled to
 
 -- the ids of a 'cursed' message as a set {[id] = true}, nil for any other message
+-- O1032: the chest presence messages of the same opcode (server chestshow.lua), handed to game_chestshow
+function L.isChestShow(msg)
+  return type(msg) == 'table' and (msg.action == 'chests' or msg.action == 'chestopen')
+end
+
 function L.parseCursed(msg)
   if type(msg) ~= 'table' or msg.action ~= 'cursed' then return nil end
   local data = type(msg.data) == 'table' and msg.data or {}

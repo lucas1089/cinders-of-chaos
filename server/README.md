@@ -38347,6 +38347,27 @@ Final Verdict and Skewering Line, and the server refused each cast ("not for you
 
 Seen in a client (2026-11-27, V32): a level 747 Beastmaster's Spellbook lists 33 spells, all its own, no Hail of Dawn or Twin Verdict. Dawnpiercer, Lightward, Blessed Earth and Rending Pounce cast from it.
 
+## Chest presence (O1032; `scripts/chaos/chestshow.lua`, `chestshow_core.lua`, `chestshow_config.lua`, client `game_chestshow`)
+
+The light, the name and the opening show of the quest, event and Cursed chests (client/MANIFEST.md "Chest presence (O1032)").
+
+- **Which chests.** Quest chests: items 32311, 32310, 21584 of the map with a base quest action id (`system.lua` ids: the
+  unique id is the storage) or a planned-area chest action id 47960-47999 (its storage from `ChaosAreaChests`, which the
+  generated `data/scripts/chaos_areaplan/<id>_chests.lua` fill; `area_plan_compile.py` writes it). Event chests: the rift
+  chest and the Sealed Coffer of `ChaosRewardSparkle`. The Cursed Chest: `ChaosCursedChest.chests` while idle or running.
+- **Who sees it.** A quest chest is shown while the player's storage for it is under 1; event and Cursed chests while they
+  stand. The map is scanned once per 8 x 8 chunk and cached (static items only); every `thinkMs` (1 s) each player gets the
+  chests in view (9 x 7 round them), at most 16, sent only when the list changes (an empty list once).
+- **Opening.** A quest chest whose storage went from 0 to 1 within 2 tiles of the player sends `chestopen` with the chest's
+  items (or the area chest's reward); `cursedchest.lua` (claim) and `rift.lua` (useChest) call `ChaosChestShow.opened` with
+  the rows they gave. Rows: client id, count, name, rarity (unique / set / rarity orbs, else by sell price: 500 / 5000 /
+  20000 / 100000), at most 12, rarest first.
+- **Wire.** Extended opcode 118 (`ChaosOpcodes.templarAura`), actions `chests` `{a, c = [{p = {x, y, z}, k, o}]}` and
+  `chestopen` `{a, p, k, i = [{id, c, n, r}], g}`; game_chestaura forwards them to game_chestshow. No new opcode, storage or
+  table. Payloads stay far under 8192 bytes (16 chests, 12 rows).
+- **Tests.** `tests/chestshow_test.lua` (the core and the engine file on mocks) runs in the server loop;
+  `tests/cursedchest_test.lua` and the rift tests cover the calls.
+
 ## Templar aura on the client (`templar_combat.lua`, `templar_aura_core.lua`, client `game_chestaura`, O315)
 
 Owner request 2026-10-29: the Templar line's aura showed as a holy_spiral map effect on the Templar's tile every 4 s (`aura.fxMs`),

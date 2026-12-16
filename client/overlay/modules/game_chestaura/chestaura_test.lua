@@ -341,6 +341,12 @@ local cb = {}
 eq(#L.burnBegin(cb, crowd, 5), L.BURN_MAX, 'a crowd is capped at ' .. L.BURN_MAX)
 eq(L.burnBegin(cb, { [999] = true }, 6)[1], nil, 'no room for one more'); eq(L.burnBegin(cb, { [1] = true }, 7)[1], nil, 'a burning one only restarts'); eq(cb[1], 7, 'restarted')
 
+-- O1032: the chest presence messages of opcode 118 go to game_chestshow
+eq(L.isChestShow({ action = 'chests', data = { c = {} } }), true, 'chests is a chest presence message')
+eq(L.isChestShow({ action = 'chestopen', data = {} }), true, 'chestopen too')
+eq(L.isChestShow({ action = 'cursed', data = {} }), false, 'cursed stays here')
+eq(L.isChestShow(nil), false, 'nil')
+
 if fails > 0 then
   print(string.format('chestaura_test: %d of %d checks failed', fails, checks))
   os.exit(1)

@@ -205,6 +205,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art.py --check  # prints, glows and foot marks of game_cosmeticfx (O499)
           /tmp/fxenv/bin/python -I client/tools/gen_questguide_art.py --check  # the quest guide wisp, its edge arrows and floor marks (O890)
           /tmp/fxenv/bin/python -I client/tools/gen_debuff_icons.py --check  # the debuff icons under the monster bars (O944)
+          /tmp/fxenv/bin/python -I client/tools/gen_chestshow_art.py --check  # chest presence strips of game_chestshow (O1032)
+          /tmp/fxenv/bin/python -I client/tools/gen_chestshow_art_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_ui_kit.py --check  # design system kit: pieces of chaos_kit.otui and kit_tokens.lua (docs/UI_DESIGN_SYSTEM.md)
           /tmp/fxenv/bin/python -I client/tools/gen_ui_kit_test.py  # tokens, styles, doc tables, contrast, touch sizes
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art_test.py
@@ -1460,6 +1462,10 @@ jobs:
       - name: Debuff icons option (base patch 0246, O944)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/debufficons_patch_test.py
+
+      - name: Chest presence option (base patch 0257, O1032)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/chestshow_patch_test.py
 
       - name: Window size option (base patch 0247, O952)
         if: env.CI_ALL == 'true'

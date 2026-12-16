@@ -3143,6 +3143,9 @@ function RF.useChest(player, item)
 	end
 	run.claimed[guid] = true
 	RF.deliver(player, run, false)
+	if ChaosChestShow and ChaosChestShow.opened then -- O1032: the burst on the client; the loot is in the delivery's message
+		pcall(ChaosChestShow.opened, player, item:getPosition(), "event", nil, 0)
+	end
 	return true
 end
 
