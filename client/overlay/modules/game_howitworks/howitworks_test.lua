@@ -31,6 +31,7 @@ local function widget(style, parent)
   function w:getParent() return self.parentWidget end
   function w:getRect() return { x = self.x or 0, y = self.y or 0, width = self.width or 0, height = self.height or 0 } end
   function w:getWidth() return self.width or 0 end
+  function w:getTextSize() return { width = 7 * #(self.text or ''), height = 14 } end
   function w:setWidth(v) self.width = v end
   function w:setHeight(v) self.height = v end
   function w:setVisible(v) self.visible = v end
@@ -160,7 +161,7 @@ show('arena', wide)
 eq(root.x >= 83 + 395 and root.x + root.width <= 83 + 795, true, 'a wide window: the card inside its right part (' .. tostring(root.x) .. ')')
 eq(root.y >= 3 + 200 and root.y + root.height <= 3 + 535, true, 'a wide window: its bottom part')
 eq(root.width < 520 and root.height < 440, true, 'a small card (' .. root.width .. 'x' .. root.height .. ')')
-eq(root.text, 'Arena', 'a small card: the short title')
+eq(root.text, 'How it works: Arena', 'a small card: the full title when it fits (audit 25: never the card title alone)')
 eq(root.ids.autoBox.visible, false, 'a small card: no check box')
 eq(root.chaosMoved, true, 'its place is chosen: client_chaos_screenfit does not centre it over the window')
 -- the "?" of a row names a widget inside the window: the card is placed by the window, not by the row

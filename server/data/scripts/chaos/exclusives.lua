@@ -244,7 +244,7 @@ function M.sync(player)
 		end
 	end
 	if #names > 0 then
-		tell(player, "Exclusive unlocked", Chaos.t(player, "Unlocked for your account: %s. See Character > Cosmetics > Collection.",
+		tell(player, "Exclusive unlocked", Chaos.t(player, "Unlocked for your account: %s. See Hero > Cosmetics > Collection.",
 			table.concat(names, ", ")))
 	end
 	return names

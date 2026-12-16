@@ -1783,7 +1783,7 @@ class ExploreIO(JourneyIO):
     async def finish_skirmish(self):
         """Give the normal rotation time to clear nearby attackers before pulling the next pack."""
         if not getattr(getattr(self.bot, 'args', None), 'foot_campaign', False) or getattr(self, 'retreating', False):
-            return   # O1031: a retreat walks on through the fight
+            return   # O1047: a retreat walks on through the fight
         # A sustained attack used to restart a 12 s wait before EVERY step.
         # Keep moving after one pause until the fight signal actually clears.
         if not self.alive():
@@ -1806,7 +1806,7 @@ class ExploreIO(JourneyIO):
                 return
 
     async def retreat_if_due(self):
-        """O1031: on the campaign walk on foot, a bot whose shield or health is going fast steps back along its own trail (at most
+        """O1047: on the campaign walk on foot, a bot whose shield or health is going fast steps back along its own trail (at most
         TC.FOOT_RETREAT_STEPS), rests until TC.foot_rested or FOOT_RETREAT_REST seconds, then walks the same steps again; the
         potions and the rotation go on all the while (keep_alive). -> True when it stepped back. No test command"""
         bot = self.bot
@@ -1849,7 +1849,7 @@ class ExploreIO(JourneyIO):
         story = getattr(bot.args, 'only', None) == 'story' and getattr(bot.args, 'foot_campaign', False)
         origin = getattr(bot, 'last_pos', None) if story else None
         if origin is not None and origin[2] != getattr(self, 'trail_z', origin[2]):
-            self.__dict__.setdefault('trail', []).clear()   # O1031: the trail of another floor leads nowhere here
+            self.__dict__.setdefault('trail', []).clear()   # O1047: the trail of another floor leads nowhere here
         if origin is not None:
             self.trail_z = origin[2]
         previous = None
@@ -1859,7 +1859,7 @@ class ExploreIO(JourneyIO):
             if not self.alive():
                 break
             if story and await self.retreat_if_due():
-                # O1031: the bot stepped back and walked in again; plan on from the tile it stands on
+                # O1047: the bot stepped back and walked in again; plan on from the tile it stands on
                 return done, None
             if origin is not None:
                 # Monsters can move onto a path between the plan and the

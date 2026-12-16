@@ -177,13 +177,20 @@ local function playCombo(file)
     local ok, there = pcall(g_resources.fileExists, file)
     if ok and not there then return false end
   end
-  local channel = g_sounds.getChannel and SoundChannels and g_sounds.getChannel(SoundChannels.Effect)
-  local ok
-  if channel then
-    ok = pcall(channel.play, channel, file, 0, 1.0)
-  else
-    ok = pcall(g_sounds.play, file, 0, 1.0)
+  -- O1036: through game_chaossound (the game volume and the spells switch of its Sound page; two chimes sound together);
+  -- without it g_sounds.play at the Effect channel's gain (never the channel's play: it cuts the sound before)
+  local snd = modules and modules.game_chaossound
+  if snd and type(snd.playOther) == 'function' then
+    local ok, played = pcall(snd.playOther, file, 1.0, { group = 'spells', volume = true, ms = 1500, key = 'combo' })
+    return ok and played == true
   end
+  local gain = 1.0
+  local channel = g_sounds.getChannel and SoundChannels and g_sounds.getChannel(SoundChannels.Effect)
+  if channel and channel.getGain then
+    local okg, cg = pcall(channel.getGain, channel)
+    if okg and type(cg) == 'number' then gain = math.max(0, math.min(1, cg)) end
+  end
+  local ok = pcall(g_sounds.play, file, 0, gain)
   return ok
 end
 

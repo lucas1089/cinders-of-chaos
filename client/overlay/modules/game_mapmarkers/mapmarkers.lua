@@ -13,7 +13,8 @@
 --   member in view. A member on another floor gets a hint too (MapMarkerMath.gameFloorHint): in view a pin on their
 --   tile, out of view the edge arrow, both with the gold floor triangle and the floors in the text (+1 up, -2 down). Refreshed on a party update and on the player's step, every 150 ms at most.
 -- * NPC marks (O415, npcmarks.lua): a gold "!" over an NPC with a quest you can start, a gold "?" over one you have a step to
---   turn in to, drawn over its head (server action npcmarks); a check box "Quest marks over NPCs" (`npcmarks`).
+--   turn in to, a grey "?" over one whose quest you are on (O1031), drawn over its head with a soft bob (server action
+--   npcmarks); a check box "Quest marks over NPCs" (`npcmarks`).
 -- * Hunt teleports (O568, huntports.lua, huntportmath.lua): a gate on the map for every teleport of the hall into a hunt, the
 --   one you last used or came out of gold and pulsing (where to go back), a door for the way out of each hunt you have
 --   entered, the one of the hunt you stand in blue and pulsing (server action huntports, once after the hello); a check

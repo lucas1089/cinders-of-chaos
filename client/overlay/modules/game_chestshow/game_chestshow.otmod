@@ -1,0 +1,13 @@
+Module
+  name: game_chestshow
+  description: Lights over the quest, event and Cursed chests the player has not opened yet, their names over them and a show when one opens (burst, sound, the loot flying out, a reveal card); the server names the chests on extended opcode 118 (game_chestaura hands the messages on, O1032); switch in Options > Graphics
+  author: Cinders of Chaos
+  sandboxed: true
+  scripts: [ chestshow_logic, chestshow ]
+  dependencies:
+    - client_chaos_theme
+    - game_interface
+  autoload: true
+  autoload-priority: 1007
+  @onLoad: init()
+  @onUnload: terminate()

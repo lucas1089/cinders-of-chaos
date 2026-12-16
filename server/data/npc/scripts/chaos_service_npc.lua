@@ -18,7 +18,7 @@ function onCreatureDisappear(cid)		npcHandler:onCreatureDisappear(cid)			end
 if not ChaosNpcFocus then pcall(dofile, "data/lib/chaos_npc_focus.lua") end
 function onCreatureSay(cid, type, msg)
 	if not ChaosNpcFocus or ChaosNpcFocus.hears(cid, npcHandler, msg) then
-		npcHandler:onCreatureSay(cid, type, msg)
+		npcHandler:onCreatureSay(cid, type, ChaosI18n and ChaosI18n.npcWords and ChaosI18n.npcWords(msg) or msg)
 	end
 end
 function onThink()				npcHandler:onThink()					end
@@ -41,8 +41,13 @@ end
 
 local pending = {} -- house broker: player id -> the house a "yes" buys
 
-local function gold(n)
-	return tostring(math.floor(n))
+-- a gold amount as the player's language writes it (1,234 / 1.234; O1037)
+local function gold(cid, n)
+	n = math.floor(tonumber(n) or 0)
+	if ChaosI18n and ChaosI18n.npcNum then
+		return ChaosI18n.npcNum(cid, n)
+	end
+	return tostring(n)
 end
 
 local ANSWERS = {}
@@ -80,12 +85,12 @@ ANSWERS.banker = {
 		return t(cid, "Cassian Auric. I keep the gold that you cannot carry. Ask to {open} your account.")
 	end,
 	balance = function(cid, player)
-		return t(cid, "Your account holds %s gold coins.", gold(player:getBankBalance()))
+		return t(cid, "Your account holds %s gold coins.", gold(cid, player:getBankBalance()))
 	end,
 	open = function(cid, player)
 		R.open(player, key)
 		return t(cid, "Your account is open. You can deposit, withdraw or transfer gold. Your balance is %s gold coins.",
-			gold(player:getBankBalance()))
+			gold(cid, player:getBankBalance()))
 	end
 }
 
@@ -137,7 +142,7 @@ ANSWERS.broker = {
 		local list, total = K.freeHouses(houses, town.town, R.cfg.broker.listMax, perSqm)
 		local parts = {}
 		for _, h in ipairs(list) do
-			parts[#parts + 1] = string.format("%s (%s gold)", h.name, gold(K.price(h.tiles, perSqm)))
+			parts[#parts + 1] = t(cid, "%s (%s gold)", h.name, gold(cid, K.price(h.tiles, perSqm)))
 		end
 		return t(cid, "%s has %d free houses, the cheapest: %s. Say {buy} and a name.", town.name, total, table.concat(parts, ", "))
 	end,
@@ -162,7 +167,7 @@ ANSWERS.broker = {
 		end
 		pending[cid] = row.id
 		return t(cid, "%s in %s costs %s gold coins, paid from your backpack and then the bank. Do you want it? Say {yes}.",
-			row.name, row.townName, gold(price))
+			row.name, row.townName, gold(cid, price))
 	end,
 	leave = function(cid, player)
 		return R.runBase(player, "leavehouse") or t(cid, "That cannot be done now.")
@@ -251,7 +256,7 @@ ANSWERS.rumours = {
 	end,
 	price = function(cid, player)
 		local fee = ChaosRumoursCore and ChaosRumoursCore.fee(rumourRun().cfg, player:getLevel()) or 0
-		return t(cid, "A rumour costs you %s gold. One per tale: I never sell the same story twice.", gold(fee))
+		return t(cid, "A rumour costs you %s gold. One per tale: I never sell the same story twice.", gold(cid, fee))
 	end,
 	rumour = function(cid, player)
 		local status, r, fee = rumourRun().ask(player)
@@ -260,9 +265,9 @@ ANSWERS.rumours = {
 		elseif status == "nothing" then
 			return t(cid, "Nothing new has reached my ears for you. Come back within the hour.")
 		elseif status == "money" then
-			return t(cid, "A rumour costs %s gold, and your purse and bank cannot spare it.", gold(r))
+			return t(cid, "A rumour costs %s gold, and your purse and bank cannot spare it.", gold(cid, r))
 		end
-		return t(cid, "%s gold, thank you. Lean closer.", gold(fee)) .. " " .. rumourText(cid, r)
+		return t(cid, "%s gold, thank you. Lean closer.", gold(cid, fee)) .. " " .. rumourText(cid, r)
 	end
 }
 

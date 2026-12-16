@@ -121,7 +121,7 @@ ForgeModRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 8
     text-auto-resize: true
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     phantom: true
 
@@ -134,7 +134,7 @@ ForgeModRow < UIWidget
     margin-right: 6
     height: 14
     text-align: left
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     phantom: true
 
@@ -197,7 +197,7 @@ ForgeCard < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 10
     text-auto-resize: true
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     phantom: true
 
@@ -455,7 +455,7 @@ ForgePanel < UIWidget
     height: 14
     text-align: left
     text-auto-resize: true
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     phantom: true
 
@@ -848,6 +848,6 @@ ForgePanel < UIWidget
           anchors.verticalCenter: parent.verticalCenter
           margin-right: 4
           text-auto-resize: true
-          font: verdana-11px-antialised
+          font: verdana-11px-rounded
           color: #9b8c77
           phantom: true

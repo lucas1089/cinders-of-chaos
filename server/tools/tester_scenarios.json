@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 100,
   "out": 27,
-  "passive": 139,
+  "passive": 140,
   "place": 15,
   "staff": 23
  },
@@ -12864,8 +12864,7 @@
     "ledger",
     "tales",
     "story",
-    "lore",
-    "portugues"
+    "lore"
    ],
    "npc": "Archivist Maelis"
   },
@@ -16457,8 +16456,7 @@
     "game_chaosweather"
    ],
    "dataKeys": [
-    "enabled",
-    "sky"
+    "enabled"
    ],
    "files": [
     "weather.lua"
@@ -16993,6 +16991,15 @@
     "/chasepity"
    ],
    "why": "staff command only (/chasepity); testers are never staff"
+  },
+  "chestshow": {
+   "files": [
+    "chestshow.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "chronicle": {
    "files": [

@@ -4,7 +4,7 @@
      from the game menu. -->
 <npc name="Cassian Auric" script="cassian_auric.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="129" head="97" body="114" legs="95" feet="115" addons="3" />
+	<look type="1221" head="58" body="116" legs="95" feet="114" addons="3" />
 	<parameters>
 		<parameter key="message_greet" value="Welcome, |PLAYERNAME|. Your gold is safe with me. Shall I {open} your account?" />
 		<parameter key="message_farewell" value="Your gold sleeps safe, |PLAYERNAME|." />

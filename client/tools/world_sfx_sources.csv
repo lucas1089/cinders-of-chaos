@@ -1,29 +1,29 @@
-file,freesound_id,author,title,licence,start_ms,length_ms,rate,fade_in_ms,lufs,lufs_made,sha256
-door_wood_open_1,125958,Ryding,Wooden door open-close,CC0 1.0,0,1100,44100,5,-16,-18.7,4116828576e3c42c8d13cc72977ef91e08b9ac16026722aabce5ef894e7639ea
-door_wood_open_2,607911,IENBA,Wooden Door Open and Close,CC0 1.0,0,1000,44100,5,-16,-22.5,d2ac5a0209b49e856bb9c0231e550710b2d2afb662919ed3096a0c4633c8b7ea
-door_wood_close_1,397917,nozefian,Close Wooden Door,CC0 1.0,0,1100,44100,5,-16,-24.5,82da6d3cbbc5f25c7916ef0e5dea3e9023624c7c385616c4c976d82edc74a144
-door_wood_close_2,125958,Ryding,Wooden door open-close,CC0 1.0,1800,1050,44100,5,-16,-20.3,806087d7e1975530cc90cb56c49299fe2f6e0ef57f83d7cd25e7c3481bffb34a
-door_iron_open,682776,thomasanthony321,Metal gate opening,CC0 1.0,200,2000,22050,10,-16,-16.0,36ddc637973f8e50a40e53edfe26c8f1ad40258f8f4d0abe8b89da6fc34ce075
-door_iron_close,80449,TurtleLG,JailDoorClose,CC0 1.0,900,2000,22050,10,-16,-16.0,5381f3ec92362d0c9a0e8e6a451e1958a7b1b47bc591ecd62f5428ebfd58ed54
-door_stone_open,844329,NahuelMartinez,Stone Slab Door Grinding - Heavy Rock Scrape (Mono),CC0 1.0,5000,2200,22050,60,-16,-16.0,66f33eaab5e62c03771be4099649da8b352b96933a90d80f534fe9c164d3e36b
-door_stone_close,593489,Scottrex05,Stone slab,CC0 1.0,600,1400,22050,10,-16,-23.5,b851b0d49c32e3445858275f0cb188c032fca0cfc12b59c102dbf36d39ad713f
-door_fence_open,841832,Robo9418,Fence Opening,CC0 1.0,0,2200,22050,10,-16,-18.1,c12a6911a8baae25d51ee2bcbeb9886edf04513292ed136675426e11847f9621
-door_fence_close,88500,shakaharu,fence gate shut,CC0 1.0,0,1400,22050,5,-16,-22.9,c29c3022efc9694b0e98018181cfabc42cf1991c195c781f03f4df6455bb6765
-door_curtain,51139,RutgerMuller,Curtains Opening or Closing 3 Short,CC0 1.0,0,1750,22050,10,-16,-16.0,fb548af5ed37b93b8bbd7cad90ff39958ef080922c0e741f531486a87c64a6fb
-chest_1,771164,steprock,Treasure Chest Open,CC0 1.0,0,1300,22050,5,-16,-19.9,ffe6ff6ef7fb5d8eeeaa50f941585025b66220adc277ec53b0b266554e764111
-chest_2,202092,spookymodem,Chest Opening,CC0 1.0,400,2000,22050,10,-16,-17.9,be753666cd2ce10c81663cd0bfddea01a0d197bc8f54ae20a3dd92f6b511c87f
-crate_1,475294,Sheyvan,Wooden Box: Open / Close 2 (Compilation),CC0 1.0,0,1300,22050,5,-16,-16.4,ced285c523b15358827ccb1617770913c51cdab1ebac50c507ae846f3f1e048b
-crate_2,475294,Sheyvan,Wooden Box: Open / Close 2 (Compilation),CC0 1.0,5000,1200,22050,5,-16,-20.0,170c2c0babfe6f96e39bc480743df47c5e1f89ec9117822d1373e778de893c4d
-drawer_1,541417,mpue76,Opening drawer,CC0 1.0,800,1600,22050,10,-16,-16.0,4d3736945816e9a5396ac29b4756b93b534eb91959652de473b49ddb7c195cb3
-drawer_2,271659,HonorHunter,Drawer open Mid,CC0 1.0,0,840,44100,5,-16,-17.0,e7e141fc02827ad682de66c5d964a07c24fc566ae77384110b86dbf7ad939ff1
-coffin_1,642949,Kneeling,coffin3,CC0 1.0,1600,2200,22050,30,-16,-16.0,90928fc086d32ee08011b1a3eafa2310d6723d4f291ed04513aa7dc0509069ef
-coffin_2,457529,Breviceps,Opening the sarcophagus,CC0 1.0,1000,2200,22050,30,-16,-17.6,0f1e8969f22498fd4722aba57c827a803e7b17722c50958f59f1e980699048fe
-lever_1,696746,Krokulator,lever,CC0 1.0,0,600,44100,5,-16,-16.0,22ff2bbb45923c8f30708184621ac20ea48c9b4a5b910a370f795a379b895c53
-lever_2,828131,Mihacappy,lever,CC0 1.0,0,740,44100,5,-16,-22.3,75518d8ba1c7a51e20178015eed64cd66dae6a70479721b2db8baea896254c01
-animal_cow,546481,invertedturtle,Cow Moo,CC0 1.0,0,1430,22050,20,-16,-16.0,0416ce66c63e43c7afdae459953d9aa6f854f9745638380178364244e0b33cfc
-animal_pig,442906,qubodup,Pig Oink,CC0 1.0,0,740,44100,5,-16,-16.0,69a3046a733626bfb6c7996fa5613aeab94452cc527b598d6f9e9719b38b0d67
-animal_sheep,710300,michaelperfect,Sheep baaing 5 - Norwegian sheep expressing itself concisely,CC0 1.0,0,1830,22050,20,-16,-16.0,2fa40925e25f1aa92d81894a9cccdcaa69b951b394ca6dccec56f95fcad19db2
-animal_chicken,424076,chanyatenn,chicken sound - clucking,CC0 1.0,50,1450,22050,10,-16,-16.0,38b871d2225d442836c690801787c758fb2a665f372e2deb05a8e7d77ba49d0e
-animal_turkey,233126,JarredGibb,Turkey - Gobble 4 - 96kHz,CC0 1.0,0,990,44100,5,-16,-16.4,9f3eb54de73d236172212e6eea4f085fbc3b3e2b8b5770c69a9c272f3b7f9d31
-animal_bison,867549,TheKingOfGeeks360,"Bovines - American Bison; Nasal Huffs, Close Perspective",CC0 1.0,0,2200,22050,30,-16,-16.0,2c1f52b773200eef7c4cce131337110195b690350a7f4c71b9cbe6ecc6cdc32f
-animal_bees,462867,dlp_coasters,Agressive Bees,CC0 1.0,300,2200,22050,150,-16,-16.0,dd4d7577a93ca6b838dd585412a2b61e5b0bcb862c61dd6e3829bab5c813b0ec
+file,freesound_id,author,title,licence,start_ms,length_ms,rate,fade_in_ms,highpass_hz,level_db,level_made,sha256
+door_wood_open_1,125958,Ryding,Wooden door open-close,CC0 1.0,0,1100,44100,5,,-12,-14.2,442bef314c6b8d9e0d2e13f42fc9594fd261b2de20705678e8ee1fc970ab59ab
+door_wood_open_2,607911,IENBA,Wooden Door Open and Close,CC0 1.0,0,450,44100,5,,-12,-14.4,c1e05de8abaaeaa649f5300f002164857f01b00414fabec080c8ca15452dd2bf
+door_wood_close_1,397917,nozefian,Close Wooden Door,CC0 1.0,0,1100,44100,5,120,-12,-12.1,c513860d8bb0d7c0fd95182ea9d434410c7f9d73be32fe6ce0b477f88d7db9e9
+door_wood_close_2,125958,Ryding,Wooden door open-close,CC0 1.0,1800,1050,44100,5,,-12,-12.4,becca278391b05a5daf8a6b1c84da8f58ce1e08305903ab8facba50ae1152aa1
+door_iron_open,682776,thomasanthony321,Metal gate opening,CC0 1.0,200,2000,22050,10,,-12,-11.9,b5302d25df10021fdf6865ae4ba7c6d0403a601d5ea9da15f923fcba5ad1d968
+door_iron_close,80449,TurtleLG,JailDoorClose,CC0 1.0,900,2000,22050,10,,-12,-11.9,23394a7a2715d13f7265cfe835b747df591d22b27d8af1e50dc9e684f5ff49f3
+door_stone_open,844329,NahuelMartinez,Stone Slab Door Grinding - Heavy Rock Scrape (Mono),CC0 1.0,5000,2200,22050,60,,-12,-12.7,ac420d83f3370b96c2160e44fa2c54a6cc9bc7f5eb7b7addc97480d14d923e1c
+door_stone_close,593489,Scottrex05,Stone slab,CC0 1.0,600,1400,22050,10,,-12,-14.2,8db26c66c115c15fc18039549d0f528c9c0402db2f407d6e078697a4e79e7b94
+door_fence_open,841832,Robo9418,Fence Opening,CC0 1.0,0,2200,22050,10,,-12,-13.3,24d664434cd3c414a4526ac010543a938b07d1a1fab740fb99480100d8b9b957
+door_fence_close,88500,shakaharu,fence gate shut,CC0 1.0,0,1400,22050,5,,-12,-12.0,1331aca210d89ae92baec2441a6b9654c193d12dbba87efc228b1cd32fd0141e
+door_curtain,51139,RutgerMuller,Curtains Opening or Closing 3 Short,CC0 1.0,0,1750,22050,10,,-12,-13.2,8734c5bb736c82fc93f3388d5cc238f1debe858007512aa839bed082b85f97a5
+chest_1,771164,steprock,Treasure Chest Open,CC0 1.0,0,1300,22050,5,,-12,-14.7,83251b4629fb15bc15dc7eddcaf692c04fa4cc4ffe169064f2c731d8f53fe984
+chest_2,202092,spookymodem,Chest Opening,CC0 1.0,400,2000,22050,10,,-12,-15.2,99a45bd9fbe549567a16a4e18452566aca49c8c9911b73e07fd9be20be9e70a6
+crate_1,475294,Sheyvan,Wooden Box: Open / Close 2 (Compilation),CC0 1.0,0,1300,22050,5,,-12,-13.0,34d454f70aab93ec9df43299d4094524d6c993978349f173847291ac65e34841
+crate_2,475294,Sheyvan,Wooden Box: Open / Close 2 (Compilation),CC0 1.0,5000,1200,22050,5,,-12,-13.5,8a7a93b002521cf24c9e1e7425cf17c00a455051186e46cfa8a2ff770ec684cf
+drawer_1,541417,mpue76,Opening drawer,CC0 1.0,800,1600,22050,10,,-12,-13.1,f67df8f32bc4751d2a6ba91889e5990f9c3f040b06f68ac3d59496b8fdef5699
+drawer_2,271659,HonorHunter,Drawer open Mid,CC0 1.0,0,840,44100,5,,-12,-13.4,5a06234c9df2232747f8d144859e5796a06bb05901798bd9200ea56de16554c5
+coffin_1,642949,Kneeling,coffin3,CC0 1.0,1600,2200,22050,30,,-12,-13.9,a09a47eb3026f8ef2ba5946c5a43fde0cf627c9d9e6688b20d1d01d73e08763e
+coffin_2,457529,Breviceps,Opening the sarcophagus,CC0 1.0,1000,2200,22050,30,,-12,-14.3,2787aa37c2df310338a931888fdd8b224e21f24cd57a88a467f2509141d5bbb5
+lever_1,696746,Krokulator,lever,CC0 1.0,0,600,44100,5,,-12,-18.2,3a712497820d3721dbba1120579cbdc6fc76c5441f300cfc6e32c5e7157e8fb3
+lever_2,828131,Mihacappy,lever,CC0 1.0,0,740,44100,5,,-12,-18.5,6ad8b8f2fee3f417b88895721b1cc30420b004ced0261a23866da7fccffffc75
+animal_cow,546481,invertedturtle,Cow Moo,CC0 1.0,0,1430,22050,20,,-12,-11.9,cf1a3e33da57a8668ae58330571d84b44d97eb6709f3b654ec91ea49db57158d
+animal_pig,442906,qubodup,Pig Oink,CC0 1.0,0,740,44100,5,,-12,-13.2,eb11df5da99c64d76302255aea32c80e6f6bd50aba4442e2c691219692b2a6f2
+animal_sheep,710300,michaelperfect,Sheep baaing 5 - Norwegian sheep expressing itself concisely,CC0 1.0,0,1830,22050,20,,-12,-11.9,3a791a6442f61a4b3106f447c2e9d638f09d7f2710be8fa5f5de2d5e998e93b0
+animal_chicken,424076,chanyatenn,chicken sound - clucking,CC0 1.0,50,1450,22050,10,,-12,-12.0,0c02a12ab03be3784149241d50a2a0f9f225be8103bb7277975b2f6ccf867de6
+animal_turkey,233126,JarredGibb,Turkey - Gobble 4 - 96kHz,CC0 1.0,0,990,44100,5,,-12,-12.7,4803460632083e2ab98447e14f16eef9a6bf7ee1c105b5042a5a3109d68e0868
+animal_bison,867549,TheKingOfGeeks360,"Bovines - American Bison; Nasal Huffs, Close Perspective",CC0 1.0,0,2200,22050,30,,-12,-12.1,c4a74476ea5c66b72ed248aa2614445ecddca9cc4fc1b7ad2ef282fb82a4f669
+animal_bees,462867,dlp_coasters,Agressive Bees,CC0 1.0,300,2200,22050,150,,-12,-11.7,ee89f4315af63798db7fee25f3968ec0e06f01722f64a44b7c64524bf60efbc5

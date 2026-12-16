@@ -99,5 +99,13 @@ eq(ms[1].glyph, 'T', 'milestone glyph'); eq(ms[1].done, false, 'not reached')
 eq(ms[2].progress, 'Unlocked', 'reached'); eq(ms[2].glyph, 'M', 'mount glyph')
 eq(#V.milestoneRows({}), 0, 'no milestones'); eq(#V.milestoneRows(nil), 0, 'nil state')
 
+-- audit 25: the reward glyph is a cell of the hub menu's bar atlas, never a letter
+local atlas = { bar = { cell = 32, slots = { laurel = { 192, 64 }, star = { 128, 160 } } } }
+local g = V.glyphImage('title', atlas)
+eq(g.clip, '192 64 32 32', 'title: the laurel cell'); eq(g.source, V.GLYPH_ATLAS, 'bar atlas')
+eq(V.glyphImage('unknown', atlas).clip, '128 160 32 32', 'unknown kind: the fallback star')
+eq(V.glyphImage('title', {}), nil, 'no atlas: nil (the letter stays)')
+eq(ms[1].kind, 'title', 'milestone kind kept')
+
 if fails > 0 then error(fails .. ' failure(s)') end
 print('passview_test: OK')

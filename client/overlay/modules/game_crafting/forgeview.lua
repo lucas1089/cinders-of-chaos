@@ -600,11 +600,11 @@ function V.costRow(a)
   return { name = tr('Cost: 1 %s', a.name), have = tr('you have %d: %d purse and bag, %d stash', a.total, a.bag, a.stash) }
 end
 
--- the FORGE button: {title, sub, risky, enabled}
+-- the Forge button: {title, sub, risky, enabled}
 function V.go(ctx)
   local bar = V.bar(ctx)
   local a = ctx.sel and ctx.sel.orb and V.find(V.actions({ info = ctx.info, forge = ctx.forge, state = ctx.state, mod = ctx.sel.mod }), ctx.sel.orb)
-  local out = { title = tr('FORGE'), enabled = bar.can, risky = bar.can and bar.tag == 'risky' }
+  local out = { title = tr('Forge now'), enabled = bar.can, risky = bar.can and bar.tag == 'risky' }
   if not bar.can then out.sub = bar.why
   elseif out.risky then out.sub = tr('risky: asks to confirm')
   else out.sub = tr('spends 1 %s', a and a.name or '') end

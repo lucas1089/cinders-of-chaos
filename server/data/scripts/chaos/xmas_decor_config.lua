@@ -49,6 +49,16 @@ C.keepClear = {
 -- them (a new plan moves almost every row): three on the tiles where the O788 flame braziers now stand (temple north door,
 -- depot north door) and two on or beside the depot's stairs down (ground 8282, a floor change the checker missed until
 -- then). A new plan on the installed map leaves all five out by itself.
+-- O1038 (quest audit 2026-12-16: the rows name Cinderhold of the old map, so a campaign world got none): on a campaign map
+-- (ChaosCampaign.active, campaign.lua) the layer puts these 1x1 pieces round the temple of every campaign city instead
+-- {dx, dy, key} from the temple tile. The usual refusals hold (house tile, teleport, floor change, blocking, a creature),
+-- so a spot the city builds on is skipped and counted.
+C.campaign = {
+	{-4, -4, "tree_tabletop"}, {4, -4, "tree_netted"}, {-4, 4, "tree_gingerbread"}, {4, 4, "tree_stump_sprout"},
+	{-5, -3, "gift_small_red"}, {5, -3, "gift_small_green"}, {-5, 3, "gift_sack"}, {5, 3, "gift_hamper"},
+	{-3, -5, "gift_stack_three"}, {3, -5, "gift_tall_gold"}, {-3, 5, "gift_lantern_box"}, {3, 5, "gift_open_box"},
+}
+
 C.rows = {
 	-- temple
 	{32353, 32234, 7, "lights_string_wall_v", "temple"},

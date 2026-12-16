@@ -93,8 +93,8 @@ PACK_POLL = 3.0        # ... looking at the tiles beside it every this many seco
 PACK_WAITS = 3         # ... waits in one walk that end with monsters still beside the bot; each wait is followed by a plan that
 PACK_MAX = 30          # is not counted in REPLANS, at most PACK_MAX of them (a long route crosses hunt after hunt)
 PACK_HOW = ('no path', 'stuck', 'far', 'another floor')   # the ends of a leg a pack beside the bot explains
-GRIND_MAX = 1800.0     # O1030: seconds a bot hunts on in the last hunt for a zone's band floor before the step fails
-GRIND_BLOCKS = 6       # O1030: blocked patrol legs of one level wait before it gives up
+GRIND_MAX = 1800.0     # O1046: seconds a bot hunts on in the last hunt for a zone's band floor before the step fails
+GRIND_BLOCKS = 6       # O1046: blocked patrol legs of one level wait before it gives up
 BACK_TRIES = 3         # O1001: TEST ONLY steps back to a spot before the walk goes on without it (a step that did not land: a full ring)
 BACK_LANDED = 4        # O1001: tiles from the spot a step back counts as landed (the helper puts the bot on a free tile within 3)
 TEMPLE_NEAR = 12       # O1008: tiles round a city temple (its room and plaza) where a flee or a respawn puts the bot
@@ -310,7 +310,7 @@ def foot_plan(regions):
 
 
 def zone_floor(z):
-    """O1030: the lowest level of a campaign zone's band, or None"""
+    """O1046: the lowest level of a campaign zone's band, or None"""
     band = z.get('level')
     if isinstance(band, (list, tuple)) and band and isinstance(band[0], int) and band[0] > 0:
         return band[0]
@@ -339,7 +339,7 @@ def story_plan(world):
             if not z or not pos(z.get('start')):
                 return []
             at = pos(z['start'])
-            # O1030: a zone is entered at its band floor. Below it the bot
+            # O1046: a zone is entered at its band floor. Below it the bot
             # hunts on in the last hunt it cleared, as a player would.
             floor = zone_floor(z)
             gate = dict(level=floor, grind=last_patrol) if floor and last_patrol else {}
@@ -396,7 +396,7 @@ async def story_credit(io, ex, state, t):
     blocked = None
     consecutive_blocks = 0
     while io.alive() and (blocked or io.now() < until):
-        await story_tree(io, state)   # O1032: the points of the levels this hunt gave
+        await story_tree(io, state)   # O1048: the points of the levels this hunt gave
         info = await io.helper('campaign state', 'campaign', ANSWER)
         if not isinstance(info, dict) or not info.get('active') or not info.get('quests') or info.get('err'):
             return 'quest state unavailable'
@@ -458,7 +458,7 @@ async def potion_stock(io, record, stage):
 
 
 async def story_tree(io, state):
-    """O1032: the free passive points of the story bot, spent as a person does in the Auto build window (autobuildApply, mode add, no
+    """O1048: the free passive points of the story bot, spent as a person does in the Auto build window (autobuildApply, mode add, no
     cost): the Defense build first, what is left on the damage build (tester_checks.gear_tree / gear_tree_rest). Once per level gained.
     Live runs 49618537217, 49879654932, 49896496256: the Mystic reached level 36 on foot and never spent a point"""
     bot = bot_of(io)
@@ -479,7 +479,7 @@ async def story_tree(io, state):
 
 
 async def level_gate(io, ex, state, t, record):
-    """O1030: before a zone above the bot's level, hunt on in the last cleared hunt (t['grind']) until the bot reaches the
+    """O1046: before a zone above the bot's level, hunt on in the last cleared hunt (t['grind']) until the bot reaches the
     zone's band floor (t['level']), at most GRIND_MAX seconds. Live run 49618537217: the Mystic walked into Vilas Dizimadas
     (35-55) at level 33 and died there at 35 to a pack of Mechanical Fighters. No test command, no level grant"""
     need, spots = t.get('level'), list(t.get('grind') or ())
@@ -621,7 +621,7 @@ async def walk_foot(io, ex, state, region):
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
         trees = len(state.get('tree', []))
         if region['id'] == 'story':
-            await story_tree(io, state)   # O1032
+            await story_tree(io, state)   # O1048
         if start is not None and (start == expected or (not state['rows'] and start[2] == expected[2] and cheb(start, expected) <= 3)):
             gate = {}
             how = await level_gate(io, ex, state, t, gate) if t.get('level') else 'foot'
@@ -918,7 +918,7 @@ async def wait_pack(io, state, router, wp=None):
         if not io.alive() or fled_since(io, t0):
             return 'fled'
         if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
-            continue   # O1031: stepped back from the pack and came in again
+            continue   # O1047: stepped back from the pack and came in again
         here = await where(io)
         if here is None:
             return 'fled'

@@ -4,7 +4,7 @@
 -- Server: server/data/scripts/chaos/groupqueue.lua, extended opcode 160 (JSON {action, data}).
 --   client -> server  open | query | join {arena?, bg?, dungeon? {id, difficulty}} | leave | accept | decline | raid
 --   server -> client  state {...}, check {key, label, left, seconds, accepted, total, mine}, checkEnd, msg {text}
--- Pure helpers: gqview.lua (gqview_test.lua). The top menu: Adventure > Group Queue.
+-- Pure helpers: gqview.lua (gqview_test.lua). The top menu: Hunt > Group Queue.
 -- UI revamp batch 9 (audit H13): the window is the Group Queue tab of the Groups window (game_partyfinder is the host:
 -- groupPage, openGroup, isGroupOpen, registerPage, hide); `window` below is that page. The ready check is a kit dialog.
 

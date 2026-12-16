@@ -1,0 +1,286 @@
+npc,old_look,look,head,body,legs,feet,addons,pair,group,reason
+Isanne,1109,1220,95,115,114,95,1,0,a,shopkeeper of Cinderhold: Princess of Lands noble
+Magren Blackwater,1187,915,114,122,114,95,0,0,a,travelling dock hand: Armoured Archer rogue
+Royal Guard,1108,1064,76,127,95,114,2,0,a,royal guard in gold armour: Golden guard
+Mermod,942,974,76,43,76,95,0,0,b,task NPC of the hub: Everblight plain
+Permod,504,974,114,99,114,95,0,0,b,hub trader: Everblight plain
+Brica,item:5811,973,38,42,95,114,0,0,c,a woman of the shore: Everblight plain
+Lynwyn,item:5811,1220,122,98,114,76,1,0,c,a lady waiting by the shore: Princess of Lands noble
+Morvash,item:2229,917,76,124,109,76,0,0,c,rune vendor in a robe: Eternal Mage mage
+Raloth,item:2229,1213,57,108,126,114,0,0,c,rune vendor in a robe: Astral Fire mage
+Shipwright Trader,item:27903,974,59,96,116,76,0,0,c,shipwright: Everblight heavy
+A Dark Priestess,58,1218,38,38,57,76,0,0,d,priestess: Astral priest
+Abrec Ironeye,73,923,57,115,114,95,2,0,d,old hero: Nightglass Evoker guard
+Aldrec,9,917,95,128,127,76,0,0,d,necromancer: Eternal Mage mage
+Anstan,1019,917,76,111,129,95,1,0,d,acolyte: Eternal Mage mage
+Avar Velk,73,923,95,122,76,114,2,0,d,hero: Nightglass Evoker guard
+Bryith,58,1218,76,31,38,95,0,0,d,priestess: Astral priest
+Captain Cookie,96,974,65,114,122,76,0,0,d,ship cook: Everblight rogue
+Captain Kessick,98,915,114,126,95,76,0,0,d,sea captain: Armoured Archer rogue
+Captain Swellborn,96,974,69,122,114,95,0,0,d,sea captain: Everblight rogue
+Captain Thief,1060,915,122,101,114,114,3,0,d,thief captain: Armoured Archer rogue
+Captain Wild,1019,915,115,43,38,95,3,0,d,sea captain: Armoured Archer rogue
+Corham,68,1219,95,115,114,95,2,0,d,pale nobleman: Astral noble
+Crowbeak,96,915,76,117,115,114,0,0,d,pirate: Armoured Archer rogue
+Darian Steelsoul,73,923,19,126,95,76,2,0,d,hero: Nightglass Evoker guard
+Devmar,57,1219,19,57,76,114,0,0,d,monk: Astral priest
+Digger,9,997,116,97,116,114,0,0,d,grave digger: Battle mage heavy
+Dorrik,225,1215,38,38,57,76,0,0,d,dark monk: Astral Earth priest
+Elwen Ravenlock,58,1218,19,76,76,114,0,0,d,priestess: Astral priest
+Esette,54,918,76,111,129,95,0,0,d,witch: Eternal Mage mage
+Gorvin,57,1215,76,31,38,95,0,0,d,temple monk of Cinderhold: Astral Earth priest
+Grohar,29,997,95,116,76,114,0,0,d,Mirewake bruiser: Battle mage heavy
+Halvin,57,1219,21,23,57,76,0,0,d,monk: Astral priest
+Irelda,264,922,116,97,116,114,0,0,d,barbarian trader: Decaying Defender heavy
+Isktan,96,915,25,46,38,95,0,0,d,pirate: Armoured Archer rogue
+Jasor,57,1219,47,38,76,76,0,0,d,monk: Astral priest
+King Ormund,332,1221,95,115,114,95,2,0,d,king: Prince of Lands noble
+Levtor,254,974,132,56,116,114,0,0,d,barbarian trader: Everblight heavy
+Lord Sanguel,330,1221,122,98,114,76,2,0,d,lord: Prince of Lands noble
+Lynna,54,918,57,108,126,114,0,0,d,witch: Eternal Mage mage
+Orman,9,917,114,129,14,114,0,0,d,necromancer: Eternal Mage mage
+Ormwin,57,1219,76,31,57,95,0,0,d,monk: Astral priest
+Sane Mage,394,917,95,52,38,76,0,0,d,mage: Eternal Mage mage
+Stenbert,57,1219,52,23,76,76,0,0,d,monk: Astral priest
+Stenley,194,1219,76,111,34,95,0,0,d,cult defector: Astral mage
+Toben,9,917,57,108,27,114,0,0,d,necromancer: Eternal Mage mage
+Torvak,23,917,38,112,130,76,0,0,d,occultist: Eternal Mage mage
+A Strange Fellow,128,921,57,40,76,95,2,0,f,Citizen look (128) without idle: Decaying Defender plain
+Aela,140,1220,57,118,95,114,1,0,f,Noblewoman look (140) without idle: Princess of Lands noble
+Aelina,140,1065,95,115,114,95,1,0,f,Noblewoman look (140) without idle: Golden noble
+Alica,140,1220,114,131,114,76,3,0,f,Noblewoman look (140) without idle: Princess of Lands noble
+Alina,138,918,114,131,95,114,0,0,f,Mage look (138) without idle: Eternal Mage mage
+Alys,136,1220,57,40,76,95,0,0,f,Citizen look (136) without idle: Princess of Lands plain
+Amia,139,924,76,127,95,114,1,0,f,Knight look (139) without idle: Nightglass Evoker guard
+Ananne,136,1220,95,60,114,76,0,0,f,Citizen look (136) without idle: Princess of Lands plain
+Ansen,128,974,122,56,125,76,0,0,f,Citizen look (128) without idle: Everblight plain
+Belham,128,1221,76,59,95,114,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+Beline,136,922,76,37,95,114,0,0,f,Citizen look (136) without idle: Decaying Defender plain
+Belora,136,922,38,62,76,95,0,0,f,Citizen look (136) without idle: Decaying Defender plain
+Black Osric,151,974,117,119,122,114,0,0,f,Pirate look (151) without idle: Everblight rogue
+Brenin,131,997,76,127,95,114,3,0,f,Knight look (131) without idle: Battle mage guard
+Brielle Gravelgrind,139,924,25,95,95,114,1,0,f,Knight look (139) without idle: Nightglass Evoker guard
+Bromren,128,1221,38,26,76,95,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+Bromvane,128,974,129,35,119,76,0,0,f,Citizen look (128) without idle: Everblight plain
+Bryanne,140,1218,95,132,114,95,3,0,f,Noblewoman look (140) without idle: Astral noble
+Bryina,139,998,76,127,95,114,1,0,f,Knight look (139) without idle: Battle mage guard
+Bryony Gravelgrind,139,916,76,127,95,114,1,0,f,Knight look (139) without idle: Armoured Archer guard
+Bryssa,140,973,57,128,76,95,1,0,f,Noblewoman look (140) without idle: Everblight noble
+Cadon,130,917,57,95,126,114,0,0,f,Mage look (130) without idle: Eternal Mage mage
+Captain Fearless,129,974,35,126,114,95,0,0,f,Hunter look (129) without idle: Everblight rogue
+Cuthulf,132,1221,114,131,114,76,1,0,f,Nobleman look (132) without idle: Prince of Lands noble
+Cuthvin,128,1221,40,63,122,114,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+Cuthwin,128,997,38,42,95,114,0,0,f,Citizen look (128) without idle: Battle mage plain
+Dagwick,130,917,38,117,52,76,0,0,f,Mage look (130) without idle: Eternal Mage mage
+Darvane,128,1221,114,62,114,76,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+"Delgrim, The Guard",131,923,95,112,114,95,2,0,f,Knight look (131) without idle: Nightglass Evoker guard
+Delor,128,1221,120,76,76,95,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+Devric,131,923,57,76,115,95,2,0,f,Knight look (131) without idle: Nightglass Evoker guard
+Dilly McTallow,136,922,120,41,114,76,0,0,f,Citizen look (136) without idle: Decaying Defender plain
+Dormont,146,917,114,123,105,95,1,0,f,Oriental look (146) without idle: Eternal Mage mage
+Druid Yselden,140,924,114,131,114,76,1,0,f,Noblewoman look (140) without idle: Nightglass Evoker noble
+Edda,137,916,114,122,114,95,3,0,f,Hunter look (137) without idle: Armoured Archer rogue
+Elmwyn,128,974,74,104,126,76,0,0,f,Citizen look (128) without idle: Everblight plain
+Garen,131,923,115,118,95,114,2,0,f,Knight look (131) without idle: Nightglass Evoker guard
+Gavham,128,915,19,55,122,114,0,0,f,Citizen look (128) without idle: Armoured Archer plain
+Gilan,128,1221,46,104,95,114,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+Gililde,136,1220,58,117,95,114,0,0,f,Citizen look (136) without idle: Princess of Lands plain
+Gorhelm,146,1219,114,129,128,114,0,0,f,Oriental look (146) without idle: Astral mage
+Guide Adica,140,1065,57,128,76,95,1,0,f,Noblewoman look (140) without idle: Golden noble
+Guide Malric,131,923,122,104,76,114,2,0,f,Knight look (131) without idle: Nightglass Evoker guard
+Gummy Wat,128,921,76,46,114,76,0,0,f,Citizen look (128) without idle: Decaying Defender plain
+Hask,131,923,76,127,95,114,2,0,f,Knight look (131) without idle: Nightglass Evoker guard
+Haskwin,132,923,119,114,114,95,2,0,f,Nobleman look (132) without idle: Nightglass Evoker noble
+Heran,128,923,76,59,95,114,0,0,f,Citizen look (128) without idle: Nightglass Evoker plain
+Hesena,138,1218,114,129,128,114,0,0,f,Mage look (138) without idle: Astral mage
+Hesilde,136,1220,120,62,76,95,0,0,f,Citizen look (136) without idle: Princess of Lands plain
+Ingwyn,132,1219,114,129,114,76,2,0,f,Nobleman look (132) without idle: Astral noble
+Iskdan,129,915,76,114,8,76,0,0,f,Hunter look (129) without idle: Armoured Archer rogue
+Jesra,140,1218,114,131,114,76,1,0,f,Noblewoman look (140) without idle: Astral noble
+Jeswen,136,1220,62,46,114,76,0,0,f,Citizen look (136) without idle: Princess of Lands plain
+Kaelnath,128,997,76,56,95,114,0,0,f,Citizen look (128) without idle: Battle mage plain
+Kasham,128,997,57,66,95,114,0,0,f,Citizen look (128) without idle: Battle mage plain
+Kelgan,633,997,57,117,114,95,0,0,f,Champion look (633) without idle: Battle mage heavy
+Kelhelm,128,1221,115,118,76,95,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+Kelmont,130,1213,114,129,128,114,0,0,f,Mage look (130) without idle: Astral Fire mage
+Kelon,128,1221,128,54,57,95,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+Keltan,128,1221,76,68,114,76,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+Kerenna,140,1220,19,122,95,114,1,0,f,Noblewoman look (140) without idle: Princess of Lands noble
+Kerith,139,924,95,122,76,114,1,0,f,Knight look (139) without idle: Nightglass Evoker guard
+Kestbert,128,997,95,41,57,95,0,0,f,Citizen look (128) without idle: Battle mage plain
+Kestias,146,1213,95,126,127,76,0,0,f,Oriental look (146) without idle: Astral Fire mage
+Korros,132,1221,38,122,95,114,2,0,f,Nobleman look (132) without idle: Prince of Lands noble
+Lanric,128,915,95,60,114,76,0,0,f,Citizen look (128) without idle: Armoured Archer plain
+Lisia,139,664,76,127,95,114,1,0,f,Knight look (139) without idle: Chaos Acolyte guard
+Melilde,140,1220,58,98,114,114,1,0,f,Noblewoman look (140) without idle: Princess of Lands noble
+Melwen,575,998,116,97,116,114,3,0,f,Cave Explorer look (575) without idle: Battle mage heavy
+Melys,138,1212,114,129,128,114,0,0,f,Mage look (138) without idle: Astral Fire mage
+Mordvane,129,997,57,120,114,95,0,0,f,Hunter look (129) without idle: Battle mage rogue
+Mungo McTallow,128,1221,52,123,116,114,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+Nevhelm,132,923,58,98,95,114,2,0,f,Nobleman look (132) without idle: Nightglass Evoker noble
+Odoham,130,1215,114,129,128,114,2,0,f,Mage look (130) without idle: Astral Earth mage
+Odran,130,917,114,58,129,114,0,0,f,Mage look (130) without idle: Eternal Mage mage
+Olith,140,924,19,63,95,114,1,0,f,Noblewoman look (140) without idle: Nightglass Evoker noble
+Ormbert,128,923,38,24,95,95,0,0,f,Citizen look (128) without idle: Nightglass Evoker plain
+Paladin Navrai,140,1218,57,128,76,95,1,0,f,Noblewoman look (140) without idle: Astral noble
+Pellvin,132,1219,57,128,76,95,3,0,f,Nobleman look (132) without idle: Astral noble
+Penith,136,922,126,76,76,95,0,0,f,Citizen look (136) without idle: Decaying Defender plain
+Perara,136,973,76,59,95,114,2,0,f,Citizen look (136) without idle: Everblight plain
+Pernath,128,923,40,73,76,95,0,0,f,Citizen look (128) without idle: Nightglass Evoker plain
+Pervis Silverhand,132,1219,38,122,95,114,1,0,f,Nobleman look (132) without idle: Astral noble
+Pyre Pell,128,923,95,24,25,95,0,0,f,Citizen look (128) without idle: Nightglass Evoker plain
+"Quenham, The Guard",131,923,128,62,95,114,2,0,f,Knight look (131) without idle: Nightglass Evoker guard
+Randan,130,1217,95,128,127,76,0,0,f,Mage look (130) without idle: Astral Electric mage
+Roden,132,1219,95,98,114,76,2,0,f,Nobleman look (132) without idle: Astral noble
+Rodtan,128,923,62,118,95,114,0,0,f,Citizen look (128) without idle: Nightglass Evoker plain
+Rosdan,128,1221,124,98,38,76,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+Rosmar,146,1215,95,128,127,76,0,0,f,Oriental look (146) without idle: Astral Earth mage
+Sathan,129,974,126,115,76,114,0,0,f,Hunter look (129) without idle: Everblight rogue
+Selelle,138,1212,76,128,127,76,0,0,f,Mage look (138) without idle: Astral Fire mage
+Sigbert,128,923,46,62,57,95,0,0,f,Citizen look (128) without idle: Nightglass Evoker plain
+Sigdan,128,997,38,63,114,76,0,0,f,Citizen look (128) without idle: Battle mage plain
+Solan,146,1217,76,111,129,95,0,0,f,Oriental look (146) without idle: Astral Electric mage
+Solius,132,923,126,58,114,76,2,0,f,Nobleman look (132) without idle: Nightglass Evoker noble
+Stavon,128,923,52,76,122,114,0,0,f,Citizen look (128) without idle: Nightglass Evoker plain
+Stavtor,128,1221,48,101,114,76,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+Sylette,140,1220,126,131,38,76,1,0,f,Noblewoman look (140) without idle: Princess of Lands noble
+Tamith,140,924,76,98,114,76,1,0,f,Noblewoman look (140) without idle: Nightglass Evoker noble
+Tavine,137,916,95,121,95,114,0,0,f,Hunter look (137) without idle: Armoured Archer rogue
+Tervane,132,1221,44,100,114,114,2,0,f,Nobleman look (132) without idle: Prince of Lands noble
+Tesenna,136,916,57,59,95,114,0,0,f,Citizen look (136) without idle: Armoured Archer plain
+Tesith,139,1214,38,38,57,76,0,0,f,Knight look (139) without idle: Astral Earth priest
+Thalnath,128,997,76,63,76,95,0,0,f,Citizen look (128) without idle: Battle mage plain
+Tobias Graves,132,923,38,122,95,114,1,0,f,Nobleman look (132) without idle: Nightglass Evoker noble
+Torgar,132,1221,115,130,38,76,2,0,f,Nobleman look (132) without idle: Prince of Lands noble
+Towncryer,131,923,38,126,95,76,1,0,f,Knight look (131) without idle: Nightglass Evoker guard
+Uldan,128,923,115,65,76,95,0,0,f,Citizen look (128) without idle: Nightglass Evoker plain
+Ulenna,139,924,52,116,114,95,1,0,f,Knight look (139) without idle: Nightglass Evoker guard
+Uncle,151,915,57,120,19,95,1,0,f,Pirate look (151) without idle: Armoured Archer rogue
+Valbert,128,997,114,98,95,95,0,0,f,Citizen look (128) without idle: Battle mage plain
+Valell,146,917,114,103,123,95,0,0,f,Oriental look (146) without idle: Eternal Mage mage
+Varon,128,997,76,32,76,95,0,0,f,Citizen look (128) without idle: Battle mage plain
+Varros,151,915,95,123,19,114,2,0,f,Pirate look (151) without idle: Armoured Archer rogue
+Varulf,128,923,19,63,120,114,0,0,f,Citizen look (128) without idle: Nightglass Evoker plain
+Velvet,136,924,57,66,95,114,0,0,f,Citizen look (136) without idle: Nightglass Evoker plain
+Vortor,128,1221,58,104,38,76,0,0,f,Citizen look (128) without idle: Prince of Lands plain
+Waton,129,997,95,123,114,114,0,0,f,Hunter look (129) without idle: Battle mage rogue
+Weaponmaster,140,1218,38,122,95,114,1,0,f,Noblewoman look (140) without idle: Astral noble
+Wengar,130,1217,57,108,126,114,0,0,f,Mage look (130) without idle: Astral Electric mage
+Wenra,140,916,38,109,95,95,1,0,f,Noblewoman look (140) without idle: Armoured Archer noble
+Wilenna,139,924,38,126,95,76,1,0,f,Knight look (139) without idle: Nightglass Evoker guard
+Yornath,128,997,38,32,114,114,0,0,f,Citizen look (128) without idle: Battle mage plain
+"Yorwyn, The Guard",131,923,62,73,114,95,2,0,f,Knight look (131) without idle: Nightglass Evoker guard
+Zela,139,998,57,115,114,95,1,0,f,Knight look (139) without idle: Battle mage guard
+Adder Eye,73,915,76,114,122,76,1,0,g,"hero trader, asks the first addon: Armoured Archer rogue"
+Sevgrim,57,1219,19,76,95,114,3,0,g,"monk trader, asks both addons: Astral priest"
+Barhelm,131,915,116,113,62,114,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Armoured Archer guard
+Brunhild Gravelgrind,139,998,95,46,68,95,0,0,h,looked like another NPC on stock look 139 (owner 2026-12-16): Battle mage guard
+Brunur,160,160,60,34,54,114,0,0,u,"looked like another NPC on stock look 160 (owner 2026-12-16): race look, colours only"
+Calulf,128,974,19,49,109,95,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Everblight plain
+Captain Dagny,140,924,57,60,57,114,0,0,h,looked like another NPC on stock look 140 (owner 2026-12-16): Nightglass Evoker rogue
+Captain Kelpmane,129,974,100,38,38,114,0,0,h,looked like another NPC on stock look 129 (owner 2026-12-16): Everblight rogue
+Captain Seawolf,129,923,97,109,23,95,0,0,h,looked like another NPC on stock look 129 (owner 2026-12-16): Nightglass Evoker rogue
+Captain Tarbeard,134,923,33,130,30,114,0,0,h,looked like another NPC on stock look 134 (owner 2026-12-16): Nightglass Evoker rogue
+Coroth,128,1221,0,109,57,76,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Prince of Lands plain
+Corvel Fate,129,923,57,96,105,114,0,0,h,looked like another NPC on stock look 129 (owner 2026-12-16): Nightglass Evoker plain
+Corwen,1219,915,99,109,98,114,0,0,h,looked like another NPC on stock look 1219 (owner 2026-12-16): Armoured Archer plain
+Cuthbert,128,1221,62,122,27,76,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Prince of Lands plain
+Cuthwick,130,1213,57,119,104,114,0,0,h,looked like another NPC on stock look 130 (owner 2026-12-16): Astral Fire mage
+Dagtor,128,1221,98,111,66,76,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Prince of Lands plain
+Dalley,153,923,100,76,24,114,0,0,h,looked like another NPC on stock look 153 (owner 2026-12-16): Nightglass Evoker rogue
+Darham,131,923,76,130,58,76,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Nightglass Evoker guard
+Dariel,128,1221,69,96,128,95,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Prince of Lands plain
+Delva Key,759,924,57,31,129,114,0,0,h,looked like another NPC on stock look 759 (owner 2026-12-16): Nightglass Evoker plain
+Dornath,128,923,19,118,58,76,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Nightglass Evoker plain
+Dornmar,160,160,75,106,57,114,0,0,u,"looked like another NPC on stock look 160 (owner 2026-12-16): race look, colours only"
+Dream Butterfly,140,973,116,112,42,114,0,0,h,looked like another NPC on stock look 140 (owner 2026-12-16): Everblight plain
+Eldric,160,160,130,113,116,95,0,0,u,"looked like another NPC on stock look 160 (owner 2026-12-16): race look, colours only"
+Elica,140,924,57,69,113,114,0,0,h,looked like another NPC on stock look 140 (owner 2026-12-16): Nightglass Evoker plain
+Falek,128,923,95,52,99,95,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Nightglass Evoker plain
+Fenor,143,923,19,52,104,95,0,0,h,looked like another NPC on stock look 143 (owner 2026-12-16): Nightglass Evoker guard
+Gavan,131,923,57,108,70,114,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Nightglass Evoker guard
+Gnomwidget,507,507,98,113,113,52,0,0,u,"looked like another NPC on stock look 507 (owner 2026-12-16): race look, colours only"
+Gorulf,128,923,98,113,95,76,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Nightglass Evoker plain
+Grell Weyr,129,1221,114,114,34,114,0,0,h,looked like another NPC on stock look 129 (owner 2026-12-16): Prince of Lands plain
+Grimen,154,1219,57,59,31,114,0,0,h,looked like another NPC on stock look 154 (owner 2026-12-16): Astral mage
+"Grimros, The Guard",131,997,116,26,61,114,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Battle mage guard
+Gromnor,160,160,95,127,123,76,0,0,u,"looked like another NPC on stock look 160 (owner 2026-12-16): race look, colours only"
+Gwenna,139,924,95,42,129,95,0,0,h,looked like another NPC on stock look 139 (owner 2026-12-16): Nightglass Evoker guard
+Halbert,128,1221,52,127,35,76,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Prince of Lands plain
+Halric,144,917,98,114,46,76,0,0,h,looked like another NPC on stock look 144 (owner 2026-12-16): Eternal Mage mage
+Haltor The Worker,128,923,76,68,132,76,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Nightglass Evoker plain
+Hargrim,160,160,115,121,60,116,0,0,u,"looked like another NPC on stock look 160 (owner 2026-12-16): race look, colours only"
+Harrok Bloodblade,131,997,97,103,36,95,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Battle mage guard
+Herias,130,1219,114,40,109,114,0,0,h,looked like another NPC on stock look 130 (owner 2026-12-16): Astral mage
+Holtan,574,923,0,59,121,76,0,0,h,looked like another NPC on stock look 574 (owner 2026-12-16): Nightglass Evoker guard
+Hromok,160,160,118,25,21,39,0,0,u,"looked like another NPC on stock look 160 (owner 2026-12-16): race look, colours only"
+Hromvik,160,160,64,51,70,95,0,0,u,"looked like another NPC on stock look 160 (owner 2026-12-16): race look, colours only"
+Ingon,129,923,114,121,119,114,0,0,h,looked like another NPC on stock look 129 (owner 2026-12-16): Nightglass Evoker plain
+Jasek,131,923,97,123,53,95,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Nightglass Evoker guard
+Jesia,136,1220,114,118,60,114,0,0,h,looked like another NPC on stock look 136 (owner 2026-12-16): Princess of Lands plain
+Joroth,131,923,19,68,35,95,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Nightglass Evoker guard
+Kaelen,128,923,126,59,73,95,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Nightglass Evoker plain
+Kesten,128,923,97,62,131,95,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Nightglass Evoker plain
+Korgol,160,160,74,60,97,116,0,0,u,"looked like another NPC on stock look 160 (owner 2026-12-16): race look, colours only"
+Kormar,160,160,19,95,75,95,0,0,u,"looked like another NPC on stock look 160 (owner 2026-12-16): race look, colours only"
+Lanhelm,143,923,114,76,115,114,0,0,h,looked like another NPC on stock look 143 (owner 2026-12-16): Nightglass Evoker guard
+Leven,130,1213,76,20,28,76,0,0,h,looked like another NPC on stock look 130 (owner 2026-12-16): Astral Fire mage
+Levulf,129,1221,97,106,99,114,0,0,h,looked like another NPC on stock look 129 (owner 2026-12-16): Prince of Lands plain
+Lomen,128,923,120,59,98,95,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Nightglass Evoker plain
+Lorley,153,923,39,117,38,76,0,0,h,looked like another NPC on stock look 153 (owner 2026-12-16): Nightglass Evoker rogue
+Marell,133,1217,114,103,127,114,0,0,h,looked like another NPC on stock look 133 (owner 2026-12-16): Astral Electric mage
+Merias,131,997,38,20,65,95,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Battle mage guard
+Morenna,140,916,122,32,29,95,0,0,h,looked like another NPC on stock look 140 (owner 2026-12-16): Armoured Archer plain
+Oil Delva,759,916,19,74,37,95,0,0,h,looked like another NPC on stock look 759 (owner 2026-12-16): Armoured Archer plain
+Olora,138,918,25,53,97,114,0,0,h,looked like another NPC on stock look 138 (owner 2026-12-16): Eternal Mage mage
+Ormnor,160,160,27,104,126,127,0,0,u,"looked like another NPC on stock look 160 (owner 2026-12-16): race look, colours only"
+Ormtan,128,923,122,108,113,95,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Nightglass Evoker plain
+Orsyn,137,916,116,45,57,114,0,0,h,looked like another NPC on stock look 137 (owner 2026-12-16): Armoured Archer plain
+Oskiel,131,923,41,114,58,95,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Nightglass Evoker guard
+Oskmod,128,997,19,43,58,76,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Battle mage plain
+Perhelm,128,1221,112,131,121,95,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Prince of Lands plain
+Perwyn Kaelgan,131,923,98,34,109,76,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Nightglass Evoker guard
+Promo Bug,153,923,64,121,113,76,0,0,h,looked like another NPC on stock look 153 (owner 2026-12-16): Nightglass Evoker rogue
+Quenen,128,1221,125,127,63,114,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Prince of Lands plain
+Quenwyn,128,1221,63,111,42,114,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Prince of Lands plain
+Ragiel,128,923,124,118,102,95,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Nightglass Evoker plain
+Rangar,131,923,34,59,113,76,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Nightglass Evoker guard
+Ravissa,140,1220,124,72,76,95,0,0,h,looked like another NPC on stock look 140 (owner 2026-12-16): Princess of Lands plain
+Reden,251,997,38,131,51,95,0,0,h,looked like another NPC on stock look 251 (owner 2026-12-16): Battle mage guard
+Redmont,268,997,97,32,31,95,0,0,h,looked like another NPC on stock look 268 (owner 2026-12-16): Battle mage guard
+Rednath,131,997,38,70,21,95,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Battle mage guard
+Redrec,131,923,98,58,65,76,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Nightglass Evoker guard
+Renley,128,923,41,76,98,95,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Nightglass Evoker plain
+Rhiora,140,1220,19,127,47,76,0,0,h,looked like another NPC on stock look 140 (owner 2026-12-16): Princess of Lands plain
+Sela,139,916,127,70,21,114,0,0,h,looked like another NPC on stock look 139 (owner 2026-12-16): Armoured Archer guard
+Selra,149,1218,38,67,62,95,0,0,h,looked like another NPC on stock look 149 (owner 2026-12-16): Astral mage
+Serlith,159,159,38,96,98,94,0,0,u,"looked like another NPC on stock look 159 (owner 2026-12-16): race look, colours only"
+Shoddy Beggar,153,923,115,127,65,114,0,0,h,looked like another NPC on stock look 153 (owner 2026-12-16): Nightglass Evoker rogue
+Solath,131,997,38,97,22,95,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Battle mage guard
+Stavath,128,923,121,64,110,114,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Nightglass Evoker plain
+Syllian,159,159,41,131,97,76,0,0,u,"looked like another NPC on stock look 159 (owner 2026-12-16): race look, colours only"
+Tamna,140,916,98,132,38,76,0,0,h,looked like another NPC on stock look 140 (owner 2026-12-16): Armoured Archer plain
+Tavara,136,1220,97,28,101,76,0,0,h,looked like another NPC on stock look 136 (owner 2026-12-16): Princess of Lands plain
+Taviel,129,923,114,131,104,114,0,0,h,looked like another NPC on stock look 129 (owner 2026-12-16): Nightglass Evoker plain
+Tavyn,139,924,57,124,126,114,0,0,h,looked like another NPC on stock look 139 (owner 2026-12-16): Nightglass Evoker guard
+Terin,128,923,69,102,25,114,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Nightglass Evoker plain
+Testserver Assistant,140,924,57,127,66,114,0,0,h,looked like another NPC on stock look 140 (owner 2026-12-16): Nightglass Evoker plain
+Thalgrim,129,923,47,74,110,76,0,0,h,looked like another NPC on stock look 129 (owner 2026-12-16): Nightglass Evoker plain
+The Destiny Seer,140,916,119,105,73,114,0,0,h,looked like another NPC on stock look 140 (owner 2026-12-16): Armoured Archer plain
+Tobin the Pathfinder,128,997,95,67,25,95,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Battle mage plain
+Torrik,131,923,70,107,73,76,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Nightglass Evoker guard
+Torwick,129,997,57,66,67,114,0,0,h,looked like another NPC on stock look 129 (owner 2026-12-16): Battle mage plain
+Tukdun,160,160,119,58,97,95,0,0,u,"looked like another NPC on stock look 160 (owner 2026-12-16): race look, colours only"
+Ulia,157,973,122,68,103,95,0,0,h,looked like another NPC on stock look 157 (owner 2026-12-16): Everblight rogue
+Vash Ilkin,133,1213,116,96,30,114,0,0,h,looked like another NPC on stock look 133 (owner 2026-12-16): Astral Fire mage
+Vaskmar,132,997,25,76,50,114,0,0,h,looked like another NPC on stock look 132 (owner 2026-12-16): Battle mage plain
+Vedis,128,997,57,125,35,114,0,0,h,looked like another NPC on stock look 128 (owner 2026-12-16): Battle mage plain
+Vedmont,153,923,115,96,41,114,0,0,h,looked like another NPC on stock look 153 (owner 2026-12-16): Nightglass Evoker rogue
+Vedvin,131,923,126,124,115,95,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Nightglass Evoker guard
+Veselle,138,918,19,41,73,76,0,0,h,looked like another NPC on stock look 138 (owner 2026-12-16): Eternal Mage mage
+Veseth,140,1220,115,47,98,114,0,0,h,looked like another NPC on stock look 140 (owner 2026-12-16): Princess of Lands plain
+villager,140,916,58,127,129,76,0,0,h,looked like another NPC on stock look 140 (owner 2026-12-16): Armoured Archer plain
+Voggar,160,160,122,38,38,95,0,0,u,"looked like another NPC on stock look 160 (owner 2026-12-16): race look, colours only"
+Watulf,131,997,52,44,38,114,0,0,h,looked like another NPC on stock look 131 (owner 2026-12-16): Battle mage guard
+Wyldan,133,917,57,48,56,114,0,0,h,looked like another NPC on stock look 133 (owner 2026-12-16): Eternal Mage mage
+Yorgan,251,997,114,73,67,114,0,0,h,looked like another NPC on stock look 251 (owner 2026-12-16): Battle mage guard

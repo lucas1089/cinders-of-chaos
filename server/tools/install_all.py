@@ -429,6 +429,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                is on: the layer applies the same storages first (README "Player defence (O464)"; after absorbceiling)
   armourlayer  tools/patch_base_armor_percent.py config.lua armorPercentMax = 0: the engine's armour share of a player is off, the player
                defence layer works the armour out by hit size (README "Player defence (O464)")
+  cheststorage tools/patch_base_chest_storage.py base quest chest uid 37121 (also a ship's storage) keeps its looted mark in
+               storage 7101090 (README "Quest audit fixes (O1038)")
   openpotions  tools/patch_open_potions.py       every class drinks every health, mana and spirit potion: the vocation lists
                of the base potions.lua and the class words of the Look texts go, the level gates stay (README "Open
                potions"; after the vocations step)
@@ -487,6 +489,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                coin NPCs, the sweets and token NPCs) announce their currency to the trade window on opcode 113, the
                azure NPC names our classes and where the coins drop, ServerOpcodes move off the monster bar's 125
                (README "NPC currencies"; after worldtexts)
+  npclooks     tools/install_npc_looks.py        new looks of the base NPCs (O1035, owner 2026-12-16 "Pode trocar os looks dos NPCs"): the
+               look line of each NPC file named in data/npc/npc_looks.csv becomes a player outfit that moves while it stands,
+               in colours of its own in its town; no NPC on a hunt monster's look, an item or a hard-leaning stock look; a file
+               on another look is listed and left (README "NPC looks (O1035)"; after npcnames, which gives the names it reads)
   waypoints    tools/patch_base_waypoints.py     the owner's request of 2026-11-03 (README "Waypoints for everyone (O386)"): the base
                waypoint script (scripts/customs/waypoints/waypoint.lua) asks data/scripts/chaos/waypoints_core.lua which
                waypoints are open; waypoints_config.lua unlockAll = true opens every one for every character (after
@@ -578,12 +584,22 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                refused when a tile is not what the row expects; only the listed tiles change (map write guard); waits
                for chaosClientPair >= 74 like decorflames (after questshowcase, before poi; with --dry-run it reads the
                real map and writes nothing)
+  auditfixes   tools/patch_map_audit_fixes.py    the map audit of 2026-12-16 (README "Map audit fixes (O1043)"): the rows of
+               tools/map_audit_fixes.csv, each drawn on the map first: shop signs with the shop's name on the walls of four
+               shops, a closed door a ramp landed on opened, invisible blockers over a walkway two ramps land on taken off,
+               four street lamps on the Isle of Hush; house tiles are rewritten in place; refused when a tile is not what
+               the row expects; only the listed tiles change (map write guard); a base map step (after decorflamesmap,
+               before xmascheck; with --dry-run it reads the real map and writes nothing)
+  fixhouses    tools/fix_houses.py --write       the safe fixes of the house audit (README "House audit (O513)", fixer O742, run
+               by the install since O1043): the protection zone flag on the house tiles that lack it, a PvP flag cleared on
+               a house tile; only tile flags change (map write guard); the findings for a human are listed, never touched
+               (after auditfixes; with --dry-run it reads the real map and writes nothing)
   xmascheck    tools/check_xmas_decor.py         read only (O792, README "Christmas decor (O792)"): the rows of the seasonal Christmas
                decor of Cinderhold (data/scripts/chaos/xmas_decor_config.lua) against the installed map: no door, teleport, floor
                change, house tile or spawn under or next to a floor piece, a blocking piece only against a wall and never cutting
                the walk, a wall piece on a wall of its side with the street in front, nothing in a keepClear box or next to a place
                a script names; a refused row is a WARNING (the layer checks each tile again at runtime); writes nothing; waits for
-               chaosClientPair >= 93 (after decorflamesmap)
+               chaosClientPair >= 93 (after fixhouses, the last map writer)
   placemarks   tools/gen_place_marks.py          the place marks of the roulettes and the forge (O889, owner 2026-12-06 "faça o
                recomendado", README "Place labels and marks (O889)"): the items of the map with an action id of
                place_marks_config.lua `find` (roulette levers, crafting tables) -> data/lib/chaos_place_marks_found.lua; an
@@ -1388,6 +1404,7 @@ OLD_MAP_STEPS = {
     'waystonetrim': 'spawn fills of the base waystone maps',
     'questshowcase': 'the quest hall showcase of the base map',
     'decorflamesmap': 'flames of tools/decor_flames_map.csv at base map positions',
+    'auditfixes': 'signs, a door, blockers and lamps of tools/map_audit_fixes.csv at base map positions',
     'xmascheck': "Cinderhold's Christmas decor rows (xmas_decor_config.lua) against the map",
     'hubnpcs': "the stalls of Cinderhold's teleport room (npc_booths_config.lua)",
     'poi': 'hunt marks from bestiary_spawns.lua of the base map (data/chaos_poi.lua keeps the old marks)',
@@ -1910,6 +1927,14 @@ def step_absorbplayer(server, data, ctx):
 STEPS.insert(STEPS.index('absorbceiling') + 1, 'absorbplayer')  # the player defence layer takes the absorb (O464): after the ceiling patch
 
 
+def step_cheststorage(server, data, ctx):
+    args = [tool('patch_base_chest_storage.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'patch_base_chest_storage.py'))
+
+
+STEPS.insert(STEPS.index('absorbplayer') + 1, 'cheststorage')  # the quest chest uid 37121 off the ship storage (O1038)
+
+
 def step_armourlayer(server, data, ctx):
     args = [tool('patch_base_armor_percent.py'), server] + (['--dry-run'] if ctx['dry'] else [])
     return tool_result(run_tool(args, 'patch_base_armor_percent.py'))
@@ -1988,6 +2013,14 @@ def step_npccurrency(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('worldtexts') + 1, 'npccurrency')  # after the world names: the set names read as they are shown
+
+
+def step_npclooks(server, data, ctx):
+    args = [tool('install_npc_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_npc_looks.py'))
+
+
+STEPS.insert(STEPS.index('npccurrency') + 1, 'npclooks')  # O1035: after npcnames (the Chaos names it reads), next to the NPC steps
 
 
 def step_tasknpc(server, data, ctx):
@@ -2354,6 +2387,36 @@ def step_placemarks(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('xmascheck') + 1, 'placemarks')  # O889: after the map writers, reads the map only
+
+
+def step_auditfixes(server, data, ctx):
+    if ctx['dry']:
+        # the dry copy has no map: read the real one, write nothing
+        real = os.path.join(ctx['server'], 'data')
+        mp = ctx.get('dry_map') or tool_map_path(real)
+        if not mp:
+            return tool_result((False, ['no map in %s/world' % real]))
+        return tool_result(run_tool([tool('patch_map_audit_fixes.py'), real, '--dry-run', '--map', mp],
+                                    'patch_map_audit_fixes.py'))
+    return tool_result(run_tool([tool('patch_map_audit_fixes.py'), data], 'patch_map_audit_fixes.py'))
+
+
+STEPS.insert(STEPS.index('xmascheck'), 'auditfixes')  # O1043: after decorflamesmap, before the read-only map steps
+
+
+def step_fixhouses(server, data, ctx):
+    # fix_houses.py takes the server folder (config.lua names the map and its house file)
+    if ctx['dry']:
+        real = os.path.join(ctx['server'], 'data')
+        mp = ctx.get('dry_map') or tool_map_path(real)
+        if not mp:
+            return tool_result((False, ['no map in %s/world' % real]))
+        return tool_result(run_tool([tool('fix_houses.py'), ctx['server'], '--dry-run', '--map', mp, '--limit', '5'],
+                                    'fix_houses.py'))
+    return tool_result(run_tool([tool('fix_houses.py'), server, '--write', '--limit', '5'], 'fix_houses.py'))
+
+
+STEPS.insert(STEPS.index('auditfixes') + 1, 'fixhouses')  # O1043: after the map writers that touch house tiles
 
 
 def step_deadholes(server, data, ctx):

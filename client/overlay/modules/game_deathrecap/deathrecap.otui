@@ -6,7 +6,7 @@
 
 // a tab of the combat windows; each module names its own copy, so the four files load in any order
 DeathStatsTab < ChaosKitTab
-  width: 120
+  width: 128
   margin-right: 4
   $mobile:
     width: 150

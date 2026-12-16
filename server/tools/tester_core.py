@@ -604,7 +604,7 @@ def mana_falling_fast(history, now, window=MANA_FAST_WINDOW):
     return lost > 0 and lost >= recent[-1]
 
 
-# ------------------------------------------------------------------------------------------------ the retreat on foot (O1031)
+# ------------------------------------------------------------------------------------------------ the retreat on foot (O1047)
 # Live runs 49618537217 and 49879654932: the level 35 Mystic of the campaign walk on foot died at the end of Campos de Varn to a
 # Mechanical Fighter and a Furious Troll. Each hit took 25-30 % of the shield's mana, the stock mana potion gave back about 10 %,
 # and the walk on foot has no test retreat: the bot stood in the pack drinking until it died (69 % to 39 % in 1 s, then 0 % in
@@ -620,7 +620,7 @@ FOOT_BACK_HEALTH = 80      # percent health a bot that stepped back on its healt
 
 
 def foot_retreat_due(role, health, mana, mana_max, mana_hist, health_hist, now, window=FIGHT_WINDOW):
-    """O1031: 'health' when the health is at or under FOOT_RETREAT_HEALTH and falling; 'mana' when a shield bot's mana is at or
+    """O1047: 'health' when the health is at or under FOOT_RETREAT_HEALTH and falling; 'mana' when a shield bot's mana is at or
     under FOOT_RETREAT_MANA and fell FOOT_RETREAT_DROP points or more within `window`, or a caster's mana is at or under 20 % with
     the health falling; else None"""
     falling = health_falling(health_hist, now, window)
@@ -639,7 +639,7 @@ def foot_retreat_due(role, health, mana, mana_max, mana_hist, health_hist, now, 
 
 
 def foot_rested(why, health, mana, mana_max):
-    """O1031: True when a bot that stepped back on `why` may walk on: a 'mana' retreat at BACK_MANA percent mana, a 'health' one at
+    """O1047: True when a bot that stepped back on `why` may walk on: a 'mana' retreat at BACK_MANA percent mana, a 'health' one at
     FOOT_BACK_HEALTH percent health (unknown: True)"""
     if why == 'mana':
         return mana is None or not mana_max or mana * 100 >= BACK_MANA * mana_max
@@ -647,7 +647,7 @@ def foot_rested(why, health, mana, mana_max):
 
 
 def foot_retreat_steps(trail, n=FOOT_RETREAT_STEPS):
-    """O1031: the steps back along the last `n` steps of the bot's trail ((dx, dy) in the order walked), last step first"""
+    """O1047: the steps back along the last `n` steps of the bot's trail ((dx, dy) in the order walked), last step first"""
     return [(-dx, -dy) for dx, dy in reversed((trail or [])[-n:])]
 
 

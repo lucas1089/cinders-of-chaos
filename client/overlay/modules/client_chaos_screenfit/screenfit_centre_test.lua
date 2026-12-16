@@ -1346,12 +1346,18 @@ show(ew)
 eq(ew:getWidth() == specOf('craftingWindow').width and ew.chaosShare == nil, true, 'an excluded window keeps its designed size')
 onOption('windowSize', 1)
 
--- a phone: no centring, the $mobile rules lay windows out
+-- a phone: no centring (the $mobile rules lay windows out), but the window keeps between the menu bar and the hotbar
+-- with its globes (UI audit 2026-12-16: the Spellbook, Character Info, the Pact and the Wardrobe covered them)
 g_app = { isMobile = function() return true end }
 setup(960, 540, false)
 local phone = newWindow({ id = 'phoneWindow', width = 400, height = 300, anchors = {} })
 show(phone)
-eq(phone.x == 0 and phone.y == 0, true, 'a phone window is left to its $mobile rules')
+eq(phone.x, 0, 'a phone window keeps its x')
+eq(phone.y, BAR_H + 4, 'and moves under the menu bar (' .. tostring(phone.y) .. ')')
+eq(phone.y + phone.h <= healthOrb.y - 4, true, 'and stays above the globes')
+local tallPhone = newWindow({ id = 'phoneTall', width = 400, height = 520, anchors = {} })
+show(tallPhone)
+eq(tallPhone.y, BAR_H + 4, 'a window taller than the band starts under the menu bar')
 
 eq(slotCalls[1] > 0 and slotCalls[1] == slotCalls[2], true, 'each connected visibility slot of the class runs on every change')
 

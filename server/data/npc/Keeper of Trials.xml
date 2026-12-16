@@ -3,7 +3,7 @@
      same door as the Trials button of the passive tree window. Placed at startup (Chaos.trials.npc): in its stall in the hub in the main city (npc_booths_config.lua). -->
 <npc name="Keeper of Trials" script="keeper_of_trials.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="141" head="19" body="114" legs="95" feet="95" addons="3" />
+	<look type="917" head="57" body="31" legs="38" feet="95" addons="3" />
 	<parameters>
 		<parameter key="message_greet" value="Welcome, |PLAYERNAME|. Every road of power asks a price. I keep the doors of the {trials}." />
 		<parameter key="message_farewell" value="May the trials find you ready, |PLAYERNAME|." />

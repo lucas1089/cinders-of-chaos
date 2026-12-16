@@ -65,7 +65,7 @@ MapMarkerGameFloor < UIWidget
 MapMarkerGameLabel < UILabel
   phantom: true
   focusable: false
-  font: Verdana-9px-antialiased
+  font: chaos-outline-11px
   text-auto-resize: true
   visible: false
 
@@ -84,6 +84,8 @@ MapMarkerCategory < ChaosKitCheckBox
 
 MapMarkerTab < ChaosKitTab
   width: 104
+  // pt-BR "Sobreposição" is 89 px: the kit's 12 px sides left 80 (audit, lower items)
+  padding: 0 6 0 6
   margin-right: 4
   $mobile:
     width: 150

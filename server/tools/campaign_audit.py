@@ -27,12 +27,22 @@ area (its copies are the same area moved, the world QA checks each copy's reach)
   objects    (whole world, O987) every city holds the objects the base map held: depot lockers with its town id, a
              mailbox, the seven crafting tables, the exercise dummies, and in the main city the five roulette levers with
              their strips in the world places (tools/world_campaign.py object_faults); a missing one fails
+  shops      (whole world, O1030) every trade stall of a city: the keeper inside its building (not a house), a counter
+             between the keeper and each talk tile, the talk tile in talk range and reached on foot from the temple, the
+             sign with its pt-BR and English text beside the door; no NPC of a city outside a building (unless named in
+             OUTDOOR_NPCS with a reason) or on wild ground (tools/world_campaign.py shop_faults)
+  npcs       (whole world, O1030) every NPC a quest, tale, faction or service config names (tools/npc_levels.lua: its
+             start level, the lowest level of its content) has a stall on the world, in a city whose level (the first
+             zone of the acts it serves) is at most that start level (tools/world_campaign.py npc_level_faults)
 The table (one row per zone) is the report; --json writes the rows; --check exits 1 on a failure. Needs luajit and numpy.
+The world build takes most of the run (15-30 minutes for the example, the audit itself seconds): a progress line a
+stage goes to stderr, also with --quiet (O1030).
 """
 import json
 import os
 import statistics
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -237,6 +247,8 @@ def audit(world, log=print):
         if l == 'ERROR':
             fails.append('world: %s' % m)
     fails += ['objects: %s' % m for m in WC.object_faults(world)]
+    fails += ['shops: %s' % m for m in WC.shop_faults(world)]
+    fails += ['npcs: %s' % m for m in WC.npc_level_faults(world)]
     return rows, fails
 
 
@@ -284,8 +296,18 @@ def main(argv):
     if spec.get('campaign') is None:
         print('%s: not a campaign spec' % pos[0])
         return 2
+    t0 = time.time()
+
+    def progress(cont, conts, stage, k, n, area_id):
+        # O1030: the build takes most of the run (15-30 minutes for the example): a line a stage on stderr, also with
+        # --quiet, so a long run shows where it is
+        sys.stderr.write('campaign_audit: %5ds  continent %d/%d  %s %d/%d  %s\n' % (
+            time.time() - t0, min(cont + 1, conts), conts, stage, k, n, area_id))
+        sys.stderr.flush()
     world = WG.build_world(spec, seed=int(opts['--seed']) if '--seed' in opts else None,
-                           client_pair=int(opts['--client-pair']) if '--client-pair' in opts else None, log=log)
+                           client_pair=int(opts['--client-pair']) if '--client-pair' in opts else None, log=log,
+                           progress=progress)
+    sys.stderr.write('campaign_audit: %5ds  world built, auditing\n' % (time.time() - t0))
     rows, fails = audit(world, log)
     sys.stdout.write(table(rows))
     if opts.get('--json'):

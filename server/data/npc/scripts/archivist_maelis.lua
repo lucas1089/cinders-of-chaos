@@ -27,14 +27,14 @@ local M = ChaosTalesCore
 
 local GREET = {
 	en = "Ash on your boots, |PLAYERNAME|. I keep the {ledger}. Ask me for {tales}, the {story} of Cinderhold, or any {lore} you fear. "
-		.. "(Diga {portugues} para conversar em português.)",
+		.. "(Diga {português} para conversar em português.)",
 	pt = "Cinza nas suas botas, |PLAYERNAME|. Eu guardo o {registro}. Peça {histórias}, a {saga} de Cinderhold ou qualquer {lenda} que você tema. "
 		.. "(Say {english} to talk in English.)"
 }
 local LINES = {
 	job = {en = "I write down what the fire gives back. Bosses, rifts, Omens. Bring me a true account and I pay for it: ask for {tales}. " ..
 		"I also keep this season's {chronicle}.",
-		pt = "Eu anoto o que o fogo devolve. Chefes, fendas, Presságios. Traga um relato verdadeiro e eu pago por ele: peça {histórias}. " ..
+		pt = "Eu anoto o que o fogo devolve. Chefes, Rifts, Omens. Traga um relato verdadeiro e eu pago por ele: peça {histórias}. " ..
 		"Também guardo a {crônica} desta temporada."},
 	lore = {en = "Ask me about any of these: %s.", pt = "Pergunte sobre qualquer um destes: %s."},
 	hunt = {en = "Your map marks the hunting grounds you have walked near, with their levels. The Bestiary (Hunt > Bestiary) "

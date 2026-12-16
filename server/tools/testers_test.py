@@ -2974,7 +2974,7 @@ for _actual, _expected, _outcome in [((101, 99, 7), (1, None), 'message after ar
     eq(len(_probe.conn.out), 1, 'one diagonal packet')
 
 
-# O1031: the retreat on foot, the rule and the walk.
+# O1047: the retreat on foot, the rule and the walk.
 eq(TC.foot_retreat_due('shield', 100, 39, 100, [(13.0, 69.0)], [], 14.0), 'mana', 'shield 69 % to 39 % in a second: step back')
 eq(TC.foot_retreat_due('shield', 100, 39, 100, [(13.0, 55.0)], [], 14.0), None, 'a slow fall: stay (O1010)')
 eq(TC.foot_retreat_due('shield', 100, 50, 100, [(13.0, 90.0)], [], 14.0), None, 'over FOOT_RETREAT_MANA: stay')

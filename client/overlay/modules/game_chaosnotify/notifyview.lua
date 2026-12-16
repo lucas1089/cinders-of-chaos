@@ -67,6 +67,52 @@ function V.heightFor(notificationType, textHeight)
   return height, height - V.TEXT_TOP - bottom, needed > V.MAX_HEIGHT
 end
 
+-- UI audit 2026-12-16: an achievement toast of four or five lines stayed 8 s top centre over the title rows and close
+-- buttons of the windows. Every toast now stands top right in the strip under the minimap (V.toastPlace); a routine
+-- one (an achievement, a task, a pass step: V.ROUTINE_TYPES, defined below) and the welcome toast are compact: at most
+-- COMPACT_LINES lines of text (the rest in its tooltip), gone after COMPACT_MS. Invitations, events, invasions and
+-- staff messages keep their length and time.
+V.COMPACT_LINES = 2
+V.COMPACT_MS = 4000
+V.COMPACT_EXTRA = { NEW_PLAYER = true }
+
+function V.isCompact(notificationType)
+  if V.hasButtons(notificationType) then return false end
+  return V.COMPACT_EXTRA[notificationType] == true or (V.ROUTINE_TYPES or {})[notificationType] == true
+end
+
+-- the time a toast shows: a compact one at most COMPACT_MS
+function V.durationOf(notificationType, duration)
+  duration = tonumber(duration) or V.COMPACT_MS
+  if V.isCompact(notificationType) then return math.min(duration, V.COMPACT_MS) end
+  return duration
+end
+
+-- a compact toast's height for the wrapped text (lineHeight a line): the toast, the label and whether it was cut
+function V.compactHeightFor(textHeight, lineHeight)
+  lineHeight = math.max(1, math.ceil(tonumber(lineHeight) or 13))
+  local text = math.max(lineHeight, math.ceil(tonumber(textHeight) or 0))
+  local most = lineHeight * V.COMPACT_LINES
+  local label = math.min(text, most)
+  return V.TEXT_TOP + label + V.TEXT_BOTTOM, label, text > most
+end
+
+-- the reserved toast strip, top right: under the minimap when it stands at the top right of the screen (right edges
+-- aligned), else under the menu bar at the right edge. Screen rects { x, y, width, height }; returns the toast's margin
+-- from the root's right edge and its top margin from the root's top
+V.STRIP_GAP = 6
+function V.toastPlace(root, minimap, barBottom)
+  root = type(root) == 'table' and root or { x = 0, y = 0, width = 0, height = 0 }
+  local rx, ry, rw = tonumber(root.x) or 0, tonumber(root.y) or 0, tonumber(root.width) or 0
+  local m = type(minimap) == 'table' and minimap or nil
+  if m and (tonumber(m.width) or 0) > 0 and (tonumber(m.height) or 0) > 0 and m.x + m.width >= rx + rw - 48
+      and m.y <= ry + 60 then
+    return math.max(0, rx + rw - (m.x + m.width)), m.y + m.height + V.STRIP_GAP - ry
+  end
+  local top = tonumber(barBottom) and (barBottom + V.STRIP_GAP - ry) or V.STRIP_GAP
+  return 8, math.max(V.STRIP_GAP, top)
+end
+
 -- the waiting queue: at most `max` toasts wait (a login can bring many at once); when it is full the oldest one
 -- without buttons gives way (an invitation is kept). Returns the toast dropped, if any
 V.QUEUE_MAX = 12

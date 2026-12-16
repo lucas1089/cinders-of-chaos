@@ -16,7 +16,7 @@ made and the one kept whose four standing pictures show the held part in every d
 animate_character mode v3 (a held weapon, a staff or wings: above about 92 px a template redraws them batch by batch), the gripping hand
 named in the action, walk 8 a direction. The committed pictures are those results with hard alpha (alpha cut at 128); the standing
 picture of a direction is its idle frame 0. IMPORT records what the import did on top, by code:
-  shear   a row shear by k at import (oblique_lean.shear, feet line of idle frame 0) to bring south or east into 9-26 px: the Carnical
+  shear   a row shear by k at import (oblique_lean.shear, feet line of idle frame 0) to bring south or east into 9-26 px: the Well Ghoul
           -0.06 and Velkara -0.35 lean too far as drawn (the realm bosses' precedent: the Lord of the Pit at k -0.3), Grael +0.08 too
           little; the build itself never shears (table lean 0.00)
   idle    "code" where the v3 idle redrew the held part or the halo in another shape (Velkara's cross, Ithrael's halo, Malchior's spear,
@@ -73,7 +73,7 @@ TILES = 4                           # a boss is 4x4 (CLAUDE.md "Monster art")
 WORDS_HEADER = ['key', 'monster', 'pixellab_id', 'description']
 # key, boss (the campaign data's name), file under campaign_bosses, act (0 the prologue); in act order = outfit order
 MONSTERS = (
-    ('carnical', 'O Carniçal do Poço', 'o_carnical_do_poco.xml', 0),
+    ('carnical', 'The Well Ghoul', 'the_well_ghoul.xml', 0),
     ('grael', 'Grael', 'grael.xml', 1),
     ('velkara', 'Velkara', 'velkara.xml', 2),
     ('ithrael', 'Ithrael', 'ithrael.xml', 3),

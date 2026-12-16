@@ -285,6 +285,12 @@ local function beam(spec, pos, dir)
 	if skinned and ((spec.fx and skinned("fx", spec.fx)) or (spec.vfx and skinned("vfx", spec.vfx))) then
 		return false
 	end
+	-- O1039 (owner 2026-12-16 "use o efeito de despertada"): an awakened cast (client pair 76, data/lib/chaos_awakened_look.lua)
+	-- draws the awakened kit line, not the pack beam: the line goes tile by tile and its first send becomes the kit effect
+	local AL = rawget(_G, "ChaosAwakenedLook")
+	if AL and AL.cast and AL.cast() then
+		return false
+	end
 	return B.sendBeam(pos, spec.id, dir, spec.length)
 end
 

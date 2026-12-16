@@ -36,7 +36,7 @@ return {
 	-- O981 b: the act bosses of the campaign (campaign_bosses_config.lua, open world, solo), asked by name only (`!tester boss spawn caelith`,
 	-- testers.py --boss): the default pick above stays the key bosses. A copy of one shows its effect layer (an outfit shader from client pair
 	-- 120, campaign_bosses.lua) and, for Caelith, the swap of each fight phase; the probe names the shader set in each phase.
-	actBosses = {"O Carniçal do Poço", "Grael", "Velkara", "Ithrael", "Malchior", "Thraxas", "Caelith"},
+	actBosses = {"The Well Ghoul", "Grael", "Velkara", "Ithrael", "Malchior", "Thraxas", "Caelith"},
 	-- an act boss copy keeps this share of its health (O981 c). The act bosses are 150 s solo fights for the median class at the boss's level
 	-- (tools/boss_length_model.py CAMPAIGN_BOSSES); a bot asks for one by name at a higher level, so the copy is sized for the median class
 	-- at level 500 (tools/class_dps_model.py: 3389 a second on one target, x 0.60 kept by a boss's armour and resistances = 2033 a second,

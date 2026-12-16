@@ -225,4 +225,29 @@ function S.ours(current, rec)
   return widths[current.width] == true and heights[current.height] == true
 end
 
+-- UI audit 2026-12-16: on a phone a window covered the hotbar, the globes and the menu bar (the Spellbook, Character
+-- Info, the Pact, the Wardrobe; the Wardrobe cut its colour palette and addon boxes, Skills its Offline Training row).
+-- The band a phone window keeps inside: from under the menu bar (barBottom, else the root's top) to above the hotbar or
+-- the top of a globe standing out of it (hudTop, else the root's bottom), margin pixels inside each. root = { y, height }.
+-- Returns { top, height } or nil when the band has no room.
+function S.mobileBand(root, barBottom, hudTop, margin)
+  if type(root) ~= 'table' or not num(root.y) or not num(root.height) or root.height <= 0 then return nil end
+  margin = num(margin) and margin or S.MARGIN
+  local top = root.y
+  if num(barBottom) and barBottom > root.y and barBottom < root.y + root.height then top = barBottom end
+  local bottom = root.y + root.height
+  if num(hudTop) and hudTop > top and hudTop < bottom then bottom = hudTop end
+  local height = bottom - top - 2 * margin
+  if height <= 0 then return nil end
+  return { top = top + margin, height = height }
+end
+
+-- the y of a phone window of height h at y inside the band: kept when it fits, else moved in; a window taller than the
+-- band starts at its top (its title in view; the screen fit's scroll shows the rest)
+function S.mobileY(y, h, band)
+  if type(band) ~= 'table' or not num(y) or not num(h) then return y end
+  if h >= band.height then return band.top end
+  return math.max(band.top, math.min(y, band.top + band.height - h))
+end
+
 return S

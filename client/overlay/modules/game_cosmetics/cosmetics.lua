@@ -2,7 +2,7 @@
 --   client -> server  open | select {kind, id, line} | preview {id} | hello (once in the game) | close
 --   server -> client  state {open, line, lineName, rows, collection, score}   style {accent}   colors {names, full}
 --                     looks {names, full}   tryfx {kind, art, pulse, look}   result {ok, text}
--- The page (Character > Cosmetics: the Cosmetics tab of the Wardrobe, game_outfitextras hosts it since UI revamp batch
+-- The page (Hero > Cosmetics: the Cosmetics tab of the Wardrobe, game_outfitextras hosts it since UI revamp batch
 -- 12; a rail of kinds, the list, the detail): spell effect skins of the character's class line, kill effects, loot label
 -- accents, chat name colours, footprints and outlines; unlocks are account-wide, the choice per character. Preview
 -- plays the effects for this player only (the server sends them); colours show a sample here; footprints and outlines

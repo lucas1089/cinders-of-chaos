@@ -174,6 +174,24 @@ for _, state in ipairs({MQ.states.done, MQ.states.skipped, MQ.states.quiet}) do
 	ann.storage[mqState] = state
 	eq(B.onMoveItem(ann, badge, inv(13)), nil, "quest state " .. state .. ": open")
 end
+-- O1038: on a campaign map the main quest rests (state -1) and the acts carry the Oath (data/lib/chaos_mqgate.lua campaignPassed)
+do
+	local CC = dofile("data/scripts/chaos/campaign_config.lua").storage
+	ann.storage[mqState], ann.storage[mqStep] = -1, nil
+	local lvl = 10
+	ann.getLevel = function() return lvl end
+	eq(B.onMoveItem(ann, badge, inv(13)), RETURNVALUE_NOTPOSSIBLE, "no campaign progress, quest unseen: refused")
+	ann.storage[CC.base + CC.step] = 1
+	eq(B.onMoveItem(ann, badge, inv(13)), RETURNVALUE_NOTPOSSIBLE, "on the prologue below level 13: refused")
+	lvl = 13
+	eq(B.onMoveItem(ann, badge, inv(13)), nil, "on the prologue at level 13: the badge slot opens (badges.lua:41)")
+	eq(ChaosMQGate.actOf(13), 1, "level 13 is the prologue's band")
+	ann.storage[CC.base + CC.step] = nil
+	ann.storage[CC.base + CC.finished] = 1
+	eq(B.onMoveItem(ann, badge, inv(13)), nil, "a finished campaign: open")
+	ann.storage[CC.base + CC.finished] = nil
+	ann.getLevel = nil
+end
 eq(B.onMoveItem(ann, deck, {x = 0xFFFF, y = 0x41, z = 0}), nil, "a deck into a bag: nothing to say")
 eq(select(2, K.badgeLockedText("pt-BR", "X"):gsub("quest principal", "")) >= 1, true, "pt-BR text")
 

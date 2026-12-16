@@ -61,7 +61,7 @@ TradeCard < UIButton
     margin-left: 4
     height: 14
     width: 120
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #e3c04f
     text-align: left
     phantom: true
@@ -75,7 +75,7 @@ TradeCard < UIButton
     margin-left: 8
     margin-right: 6
     height: 13
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     text-align: left
     phantom: true
@@ -88,14 +88,14 @@ TradeChip < ChaosKitTab
 
 // a row of the side panel: a dim caption on the left, the value on the right
 TradeCaption < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #9b8c77
   text-align: left
   height: 14
   phantom: true
 
 TradeValue < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-align: right
   height: 14
@@ -171,7 +171,7 @@ TradeWindow < ChaosKitWindow
       margin-top: 3
       height: 14
       width: 220
-      font: verdana-11px-antialised
+      font: verdana-11px-rounded
       color: #f0e4d0
       text-align: right
       phantom: false
@@ -203,11 +203,16 @@ TradeWindow < ChaosKitWindow
         margin-top: 3
         margin-right: 4
         size: 16 16
-        font: verdana-11px-rounded
+        font: chaos-body-12px
         text: x
         color: #9b8c77
         $hover:
           color: #f07a66
+        // a 32 px target on a phone (audit 13)
+        $mobile:
+          size: 32 32
+          margin-top: 0
+          margin-right: 0
 
     ChaosKitButton
       id: sortButton
@@ -259,7 +264,7 @@ TradeWindow < ChaosKitWindow
       anchors.centerIn: list
       width: 300
       height: 40
-      font: verdana-11px-antialised
+      font: verdana-11px-rounded
       color: #9b8c77
       text-align: center
       text-wrap: true
@@ -308,7 +313,7 @@ TradeWindow < ChaosKitWindow
       margin-left: 8
       margin-top: 2
       height: 14
-      font: verdana-11px-antialised
+      font: verdana-11px-rounded
       color: #9b8c77
       text-align: left
       phantom: true
@@ -320,7 +325,7 @@ TradeWindow < ChaosKitWindow
       anchors.right: parent.right
       margin-top: 8
       height: 30
-      font: verdana-11px-antialised
+      font: verdana-11px-rounded
       color: #9b8c77
       text-align: topLeft
       text-wrap: true
@@ -508,7 +513,7 @@ TradeWindow < ChaosKitWindow
         margin-top: 6
         margin-bottom: 2
         // down to the options: an NPC's answer to a buy shows here and runs to three or four lines (V35)
-        font: verdana-11px-antialised
+        font: verdana-11px-rounded
         color: #f07a66
         text-align: topLeft
         text-wrap: true
@@ -600,7 +605,7 @@ TradeSellRow < UIWidget
     margin-right: 6
     margin-top: 4
     height: 14
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     text-align: left
     phantom: true
@@ -614,7 +619,7 @@ TradeSellRow < UIWidget
     margin-right: 6
     margin-bottom: 4
     height: 13
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #e3c04f
     text-align: left
     phantom: true
@@ -641,7 +646,7 @@ TradeSellAllWindow < ChaosKitWindow
     anchors.left: parent.left
     anchors.right: parent.right
     height: 28
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     text-align: topLeft
     text-wrap: true
@@ -712,7 +717,7 @@ TradeSellAllWindow < ChaosKitWindow
     anchors.bottom: sellButton.top
     margin-bottom: 8
     height: 28
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f07a66
     text-align: topLeft
     text-wrap: true

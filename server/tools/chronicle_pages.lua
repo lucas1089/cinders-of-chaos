@@ -80,7 +80,7 @@ function CP.entries(color)
 					"One chapter is open at a time. The whole realm writes it: every world boss slain, rift sealed, Omen and " ..
 					"Ascended Omen defeated, Ashen Sepulchre cleared, character reaching a level and world event won counts " ..
 					"for the chapter whose goal it is. When every goal is met the chapter is written and the world changes. " ..
-					"Adventure > Chronicle shows the bars, your part and the top contributors."}},
+					"System > Chronicle shows the bars, your part and the top contributors."}},
 				{h = "Chapters", cols = {"Chapter", "Goals"}, w = {70, 30}, rows = list},
 				{h = "At the season's end", p = {"The Chronicler records the top contributors of every chapter: the client's " ..
 					"Record tab and the website's Chronicle page keep them. The next season starts a new book, and the world " ..
@@ -110,7 +110,7 @@ function CP.entries(color)
 			"for its records and memorial stones for the heroes who fell in Hardcore. Look at one to read it. A stone in the " ..
 			"middle says what is remembered; when there are more names than statues, they turn every " ..
 			fmt(math.floor((mcfg.rotateSeconds or 600) / 60)) .. " minutes.",
-			"Every name is there by its player's choice (Adventure > Chronicle > Memorial): records and realm firsts are " ..
+			"Every name is there by its player's choice (System > Chronicle > Memorial): records and realm firsts are " ..
 			"shown unless you turn them off, a Hardcore fall only after your yes, asked at the next login after the fall. " ..
 			"You can change it any time. Each season starts a new Memorial; the website keeps the past ones."}},
 		{h = "Em portugu\195\170s", p = {"Uma praça na capital guarda a temporada: estátuas de guardião para as primeiras " ..

@@ -4,7 +4,7 @@ Module
   author: Cinders of Chaos
   sandboxed: false
   reloadable: false
-  scripts: [ locale_core, pt_br, locale ]
+  scripts: [ locale_core, pt_br, boss_names_data, locale ]
   autoload: true
   autoload-priority: 5
   @onLoad: init()

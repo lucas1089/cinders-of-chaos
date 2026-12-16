@@ -1555,7 +1555,7 @@ story = W.story_plan(sample)[0]
 eq([(t['kind'], t['step']) for t in story['targets']],
    [('npc', 1), ('zone', 2), ('zone', 3), ('zone', 4), ('boss', 5)], 'campaign order with the quest giver first')
 
-# O1030: a zone above the bot's level waits in the last cleared hunt.
+# O1046: a zone above the bot's level waits in the last cleared hunt.
 banded = _copy.deepcopy(sample)
 for z, band in zip(banded['campaign']['zones'], ([5, 12], [12, 20], [20, 30])):
     z['level'] = band

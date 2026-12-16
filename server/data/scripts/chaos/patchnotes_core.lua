@@ -423,8 +423,8 @@ local function clipWords(s, n)
 end
 
 local DISCORD_TEXT = {
-	en = {title = "Patch notes %s: %s", more = "More in game: Social > Patch Notes.", part = " (%d/%d)"},
-	["pt-BR"] = {title = "Notas de atualização %s: %s", more = "Mais no jogo: Social > Patch Notes.", part = " (%d/%d)"}
+	en = {title = "Patch notes %s: %s", more = "More in game: System > Patch Notes.", part = " (%d/%d)"},
+	["pt-BR"] = {title = "Notas de atualização %s: %s", more = "Mais no jogo: System > Patch Notes.", part = " (%d/%d)"}
 }
 
 -- list of {title, text}; lang "en" or "pt-BR"; `note` is already in that language (PN.localize)

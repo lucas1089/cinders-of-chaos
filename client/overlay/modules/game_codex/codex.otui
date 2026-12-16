@@ -8,7 +8,7 @@ CodexText < UILabel
   text-align: topLeft
   text-wrap: true
   text-vertical-auto-resize: true
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   phantom: true
 
@@ -90,7 +90,7 @@ CodexPage < UIWidget
     margin-top: 4
     width: 60
     height: 16
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #b5a68e
     !text: tr('Topic')
 
@@ -117,7 +117,7 @@ CodexPage < UIWidget
     anchors.left: searchEdit.left
     margin-left: 7
     text-auto-resize: true
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     phantom: true
     !text: tr('Search...')
@@ -141,7 +141,7 @@ CodexPage < UIWidget
     anchors.right: parent.right
     width: 80
     text-align: right
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
 
   // ------------------------------------------------------------ the list

@@ -12,6 +12,10 @@ return {
 	-- board rerolls (2026-10-15, bought with Candlemarks: ChaosBestiary.addRerolls): +0 charges held, +1 the task day of
 	-- +2, the rerolls used that day (the board's seed). Lent from the catchup block 7102400-7102409 (server/README.md)
 	rerollStorage = 7102404,
+	-- renamed monsters (O1044): old lower-case key -> {key = the new lower-case key, name = the new name}. At startup the kills of the old key move to the new one
+	-- (added to a row the new key already has, then the old rows go), and an open or finished hunt task follows; a second
+	-- run finds no old row and changes nothing (bestiary_core.lua C.renameStatements)
+	renamed = {["o carniçal do poço"] = {key = "the well ghoul", name = "The Well Ghoul"}},
 	flushSeconds = 120, -- kills are kept in memory and written every this many seconds, at logout and at a stage
 
 	-- monsters left out of the bestiary: experience below minExp (scenery, summons of spells, test dummies), and these

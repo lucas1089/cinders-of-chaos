@@ -37,9 +37,10 @@ local STAT = {
 	magicLevel = {"magic level", "nível mágico"}, speed = {"speed", "velocidade"},
 	shield = {"shielding skill", "escudo"}, level = {"level", "nível"},
 }
+-- [3] is the pt-BR possessive of the word ("Suas magias", O1037)
 local ORIGIN = {
-	any = {"hits", "golpes"}, melee = {"melee hits", "golpes corpo a corpo"}, ranged = {"ranged hits", "golpes à distância"},
-	spell = {"spells", "magias"},
+	any = {"hits", "golpes", "Seus"}, melee = {"melee hits", "golpes corpo a corpo", "Seus"},
+	ranged = {"ranged hits", "golpes à distância", "Seus"}, spell = {"spells", "magias", "Suas"},
 }
 local KIND = {
 	fire = {"burning", "queimadura"}, poison = {"poison", "veneno"}, bleed = {"bleeding", "sangramento"},
@@ -122,7 +123,7 @@ function F.statscale(e, _, i)
 	local s, o = STAT[e.stat] or {e.stat, e.stat}, ORIGIN[e.origin] or ORIGIN.any
 	return pick(i, string.format("Your %s deal %s%% increased damage per %s %s%s, up to %s%%: %s.", o[1], f(e.bonusPer), f(e.per), s[1],
 		e.from > 0 and (" above " .. f(e.from)) or "", f(e.cap), inc(e.cap, 1)),
-		string.format("Seus %s causam %s%% de dano aumentado a cada %s de %s%s, até %s%%: %s.", o[2], f(e.bonusPer), f(e.per), s[2],
+		string.format("%s %s causam %s%% de dano aumentado a cada %s de %s%s, até %s%%: %s.", o[3], o[2], f(e.bonusPer), f(e.per), s[2],
 		e.from > 0 and (" acima de " .. f(e.from)) or "", f(e.cap), inc(e.cap, 2)))
 end
 
@@ -155,9 +156,10 @@ function F.extra(e, _, i)
 	elseif e.cost == "mana" then
 		cost = pick(i, string.format(" Costs %s%% mana.", f(e.costPct)), string.format(" Custa %s%% de mana.", f(e.costPct)))
 	end
-	return pick(i, string.format("Your %s send %s%% of their damage at %s more monsters within %s tiles of the target.",
-		o[1], f(e.pct), f(e.targets), f(e.radius)),
-		string.format("Seus %s enviam %s%% do dano a mais %s monstros a %s passos do alvo.", o[2], f(e.pct), f(e.targets), f(e.radius)))
+	return pick(i, string.format("Your %s send %s%% of their damage at %s more %s within %s tiles of the target.",
+		o[1], f(e.pct), f(e.targets), tonumber(e.targets) == 1 and "monster" or "monsters", f(e.radius)),
+		string.format("%s %s enviam %s%% do dano a %s %s a mais a %s passos do alvo.", o[3], o[2], f(e.pct), f(e.targets),
+			tonumber(e.targets) == 1 and "monstro" or "monstros", f(e.radius)))
 		.. cost
 end
 

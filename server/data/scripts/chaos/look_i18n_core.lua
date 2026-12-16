@@ -5,8 +5,9 @@
 -- (look_i18n.lua, registered after every other look callback) gives a pt-BR player this text with the fixed engine
 -- phrases rewritten: the "You see" prefix, the weight line, the wield and rune lines, charges and duration, the
 -- element and skill words in the attribute brackets, the player lines (level, vocation, party, guild), the house
--- door and the reading lines. Names (items, monsters, players, classes, guilds, houses) stay as they are; a phrase
--- no rule knows stays English. What a player wrote on an item (after "You read: ") is never touched.
+-- door and the reading lines. Names (items, monsters, players, classes, guilds, houses) stay as they are, but a boss
+-- of ours reads its pt-BR name (O1045, data/lib/chaos_boss_names.lua: "You see The Well Ghoul." -> "Você vê O Carniçal
+-- do Poço."); a phrase no rule knows stays English. What a player wrote on an item (after "You read: ") is never touched.
 -- Pure logic, Lua 5.1 / LuaJIT / 5.3; tests/look_i18n_test.lua.
 ChaosLookI18n = ChaosLookI18n or {}
 local K = ChaosLookI18n
@@ -105,8 +106,46 @@ end
 -- "He is" / "She is" / "You are" of the player lines and their pt-BR
 K.PRONOUNS = {{"He is", "Ele é"}, {"She is", "Ela é"}, {"You are", "Você é"}}
 
+-- O1045: the pt-BR boss names (lower-case English name -> pt-BR), the table ChaosI18n loaded, else the generated file
+local function bossNames()
+	if ChaosI18n and type(ChaosI18n.bossNames) == "table" then
+		return ChaosI18n.bossNames
+	end
+	if K.bossNames == nil then
+		K.bossNames = {}
+		for _, f in ipairs({"data/lib/chaos_boss_names.lua", "server/data/lib/chaos_boss_names.lua"}) do
+			local ok, t = pcall(dofile, f)
+			if ok and type(t) == "table" then
+				K.bossNames = t
+				break
+			end
+		end
+	end
+	return K.bossNames
+end
+
+-- the pt-BR name of a looked-at boss: the creature name the engine wrote ("The Well Ghoul", "the Ashen Count", or the
+-- file's nameDescription), whole, with or without a leading article
+function K.bossName(name)
+	if type(name) ~= "string" or name == "" then
+		return nil
+	end
+	local t = bossNames()
+	local low = name:lower()
+	return t[low] or t[(low:gsub("^the ", ""))] or t["the " .. low]
+end
+
 -- the rules, in order; each is a function of the text (before any player-written part)
 K.RULES = {
+	-- a boss of ours: "You see The Well Ghoul." (O1045)
+	function(t)
+		local name, rest = t:match("^You see ([^%.\n]+)%.(.*)$")
+		local pt = name and K.bossName(name)
+		if pt then
+			return "You see " .. pt .. "." .. rest
+		end
+		return t
+	end,
 	-- "You see yourself. You are a Templar." / "You see " ...
 	function(t)
 		return (t:gsub("^You see yourself%.", "Você vê a si mesmo."))
