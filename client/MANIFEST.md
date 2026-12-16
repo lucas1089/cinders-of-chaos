@@ -10147,6 +10147,12 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
      class redraws 2060-2063, 2067, 2068 and fun costumes 3511-3522). Then `fix_idle_breath.py live`,
      `gen_apex_monsters.py live`, `gen_drive_monsters.py live`, `gen_owner_monsters.py live`, `gen_pixellab_monsters.py live`,
      `fix_monster_craft.py live`, `gen_class_redraw.py live` and `gen_fun_costumes.py live` on OUT3.
+  6. Pair 122 also carries the effect, missile and item fixes of the three pair 121 audits (O1034, "Effect and item fixes of pair
+     122 (O1034)" below): `python3 -I client/tools/sprites/fix_fx_p122.py build OUT3/Tibia.dat OUT3/Tibia.spr OUT4`, then
+     `fix_fx_p122.py live OUT4/Tibia.dat OUT4/Tibia.spr`. Last, after step 5, for two reasons: it has no md5 rule (every thing of its
+     table must be in its pair 121 form, which steps 1-5 leave alone: they add effects, missiles and outfits after the pair's
+     last and rewrite outfits only), and it touches no outfit, so it never meets the idle breath of step 5. The other tools'
+     `live` lines take its fixed form as theirs (`fix_pack_fx.forms`, `fix_fx_p122.later`).
 - **Server.** The door `data/lib/chaos_spellcraft4_fx.lua` and the new spell fit of `server/tools/map_spellcraft4_fx.py`
   (server/README.md "Spellcraft Vol. 4 effects (O1002)").
 - **Tests**: `gen_spellcraft4_fx_test.py` (synthetic 32 and 64 px set, a cone, a missile and a reject, built into a
@@ -10187,6 +10193,55 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   (as at pair 122) 0 problems; output deleted. With the player looks (2026-12-16): 70 outfits rewritten, 1173 records appended
   (1835353 -> 1836526); `fix_idle_breath.py live`, `gen_class_redraw.py live` and `gen_fun_costumes.py live` 0 problems as at
   pair 121 and 122; on the real pair 121 the 70 pending below 122 and problems from 122; output deleted.
+
+## Effect and item fixes of pair 122 (O1034; prepared 2026-12-16, not built: the owner waits for more changes)
+- **Why.** Three audits of pair 121 (effects and missiles by use, item looks, NPC effects; numbers and contact sheets, nothing
+  sent to a service) found: stock effect ids the pack 36 import left with a dotted fringe or a mesh, art cut on the canvas edge,
+  a pink effect 13 (CONST_ME_MAGIC_BLUE), ends that stop at full size, art far off the tile; our vfx effects with soft alpha;
+  frame times out of the craft band (docs/SPRITE_CRAFT.md: effects 83-100 ms, missiles 83 ms, item loops 100-150 ms); item
+  loops that jump at their end or hold one picture.
+- **Tool.** `tools/sprites/fix_fx_p122.py` (`build`, `live`, `check`, `measure`), test `fix_fx_p122_test.py` (every op on a
+  synthetic pair, refusals, idempotence, pending forms). Table `pair_fixes/fx_p122.csv` (kind, id, op, args with the count `n`,
+  reason): 250 rows, 203 things (59 effects, 18 missiles, 126 items); sums `pair_fixes/fx_p122.sums` (before, after).
+  Ops by rule only: unstipple (fix_stipple.redraw), bridge (a dotted line joined), demesh, strays (dark lone pixels; bright
+  sparks stay), quantise (alpha to 0 / 144 / 255), hue, shift (refused when it cuts art), feather (a cut edge fades), fade
+  (two or three phases: the glow level, then the core eroded by a tenth of the art a step), keep, retime (median or floor),
+  pingpong, still (the held picture, phase count kept), shimmer. No animated thing goes to one phase: the server sends a
+  phase byte for an animated item (check_item_wire.py), the build refuses it.
+- **What changed** (the audit numbers, before > after, `measure`):
+  - Stock 19-25: mesh 0.219 > 0.049, art moved onto the tile (centre x -21 > -12 px), 67 > 83 ms. 54: mesh 0.224 > 0.039.
+    8077: mesh 0.484 > 0.016, 83 ms. 11: mesh 0.253 > 0.148, cut edge 5 > 0. 29: mesh 0.155 > 0.085, lone pixels 11.5 > 4.4.
+  - 13 (CONST_ME_MAGIC_BLUE): the pink ramp turned blue. 15: the dark halo of lone pixels 152.9 > 2.2 a frame, cut edge 12 > 0.
+    3, 10, 42, 44: lone pixels 10.9 > 1.0, 15 > 7, 14.8 > 2.6, 14.8 > 1.4. 68: off the tile by 30 px, now 0.4.
+  - Cut edges feathered: 1, 37, 40, 167, 405 (15 > 0), 413 (28 > 2), 5236 (18 > 0), items 38645, 38646.
+  - Ends that stopped at full size (last area over peak): 14 0.58 > 0.30, 32 0.86 > 0.02, 39 0.83 > 0.33, 383 0.88 > 0.35,
+    433 1.00 > 0.57 (and 24 > 14 phases, no soft alpha), 451 0.97 > 0.00, the gx effects 5212-5236 (0.91-1.00 > 0.00-0.43),
+    the Malgrath effects 5326-5333 (0.80-0.96 > 0.09-0.23).
+  - Soft alpha to the house levels: 433, 450, 451, 453, 456, 460, 524-526 (share 0.31-1.00 > 0).
+  - Times: effects 3, 4, 11, 19-25, 173, 415, 416, 3793, 3794, 3822, 3864, 3887, 8077 and 524-526 (50-67 ms) to 83 ms;
+    missiles 5, 37, 46, 136, 144, 161, 170, 172-175, 177-180, 182, 221, 222 (50 ms) to 83 ms; 60 fire decor items of pair 50
+    to 125 ms; 46 item icons of O866 under 83 ms raised to 83 (their hold kept); taint pools 39195, 39196 300 > 150 ms.
+  - Item loops: 3189 closure 3.19 > 0.26, 38531 8.77 > 0.31, 38578 2.00 > 0.62, volcanoes 36596 2.08 > 1.45 and 36616
+    2.07 > 1.44 (played forth and back); the flawless gems, the Everfull mana potion 38649, the lit lantern 38384 and pumpkins
+    38529, 38556 glint over the loop (shimmer).
+- **Skipped.** The slashes of O878 (12-22 phases at 50 ms already play 600-1210 ms, past the 450 ms send gap). The big
+  effects 639, 645, 654 (the ids file holds dx 3, dy 3; the audit probe measured a cast tile). Effects 2, 27, 167: their mesh
+  share comes from 1 px diagonal streaks of the small start and end frames (the metric counts a diagonal line as a checker).
+  Effect 8077's place (3 px of room on the left). Item 33934 (the rule finds nothing). The pingpong of 38646 (the jump is
+  inside its drawn loop). The chipped, flawed and polished gems (identical phases look still already). The Starfield void
+  tiles 42417-42428 (the blip is the stars' twinkle: one held picture is a dead void). Effects of 62-66 ms outside the audit
+  lists (O597 status, O735).
+- **Server.** The Everfull drink sent no effect. It sends the stock potion's CONST_ME_MAGIC_BLUE on the drinker from client pair
+  122 (`potions_config.lua` drinkFx, `ChaosPotions.drinkEffect` reads config.lua chaosClientPair; pair 121 draws 13 pink,
+  so nothing goes out there); `server/tests/potions_test.lua`.
+- **Pending forms.** `live` takes the pair 121 form while `client_pair.PAIR_ASSETS` is under `PAIR_FX_FIXES` (122). Other tools'
+  `live` take the fixed form: `fix_pack_fx.forms` and `fixed_ids` chain the O1034 sums after the stipple stages (fix_stipple,
+  fix_dissolve_tail, gen_gap_fx, gen_area_fx and the other users); `gen_missile_fx` takes the retimed durations;
+  `gen_spell_vfx`, `gen_rune_potion_art` and `gen_item_packs` skip the fixed ids, held by this tool's own `live`;
+  `fix_fx_p122.later(key, digests)` adds the fixed digest to a set of accepted digests.
+  fix_idle_breath.py builds from the output too: its 52 outfits stay in the pair 121 form (checked on the test build).
+- **Build.** See "Pair 122 (pending)" step 6. A dry build on a hard-linked copy of pair 121 (2026-12-16): 203 things rewritten,
+  2294 records appended, every other entry byte for byte, the inputs untouched; output deleted.
 
 ## Owner outfits for pair 122 (O1026; prepared 2026-12-15, not built: the owner waits for more changes)
 - **What.** Owner 2026-12-15: six outfit sheets, "Importar como está". Outfits 3773-3778 after pair 121's 3,772: Starlance Seer,

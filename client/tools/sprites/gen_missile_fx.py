@@ -510,11 +510,22 @@ def source_frames(dat, spr, mid):
     return {d: today_frames(t, spr, d, render_frame) for d in DIRS}
 
 
+def retimed_ms(mid):
+    """the phase time of the O1034 fix of pair 122 (fix_fx_p122.py retimes these missiles to the craft band), or None"""
+    import fix_fx_p122 as F
+    for r in F.read_table():
+        a = F.AF.args_of(r['args'])
+        if r['kind'] == 'missile' and r['id'] == mid and r['op'] == 'retime' and ('ms' in a or 'floor' in a):
+            return int(a.get('ms', a.get('floor')))
+    return None
+
+
 def is_built(dat, mid):
-    """True when the pair already holds the new art at this id (3 x 3, 8 phases of 50 ms): the result pair 67 and later"""
+    """True when the pair already holds the new art at this id (3 x 3, 8 phases of 50 ms, or of the O1034 time of pair 122:
+    fix_fx_p122.py changes the time only, the strips stay): the result pair 67 and later"""
     t = dat.missiles[mid - 1]
     raw = list(t.anim[3]) if t.anim else []
-    return (t.w, t.h, t.phases) == (3, 3, PHASES) and len(raw) == 2 * PHASES and set(raw) == {MS}
+    return (t.w, t.h, t.phases) == (3, 3, PHASES) and len(raw) == 2 * PHASES and set(raw) in ({MS}, {retimed_ms(mid)})
 
 
 def strip_of_pair(dat, spr, mid):

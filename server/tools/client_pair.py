@@ -277,6 +277,10 @@ PAIR_IDLE_BREATH = 122   # the idle of 52 of our monster outfits rewritten in pl
                     # too) and the fun costumes 3511-3522. No new id; the sets'
                     # `live` take their pair 121 forms (art_import/*.pair121.*, gen_class_redraw.pair121_sheet,
                     # fun_costumes.pair121.sums) while PAIR_ASSETS is under this. Not built yet.
+PAIR_FX_FIXES = 122   # the effect, missile and item art defects of the three pair 121 audits fixed by rule in place (O1034;
+                    # client/tools/sprites/fix_fx_p122.py build, last step of pair 122): stock-id effects of the pack 36 import
+                    # (mesh, cut edges, the pink MAGIC_BLUE, ends at full size), vfx soft alpha, frame times, item loops; no new
+                    # id. The other tools' `live` take the fixed forms (fix_fx_p122.fixed_ids). Not built yet.
 PAIR_ASSETS = 121
 PAIR_ASSETS_DAT_MD5 = '4512de8992b36c1d3c9ee2bc656814d6'
 

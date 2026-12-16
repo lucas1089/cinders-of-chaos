@@ -127,6 +127,10 @@ ChaosPotionsConfig = {
 	-- Since O273 the flasks never empty; the percents were set when a flask held 5 to 8 charges and were not changed.
 	amount = {base = 3, perLevel = 0.01, cap = 10, everfullPct = {6, 8, 10, 12}},
 	sound = "Aaaah...",
+	-- the drink effect (O1034): the stock potion sends CONST_ME_MAGIC_BLUE (13) on the drinker; an Everfull drink sent
+	-- none. Pair 121 draws effect 13 pink (the pack 36 import), pair 122 blue again (fix_fx_p122.py), so the Everfull drink
+	-- sends it only when config.lua chaosClientPair is `pair` or more (ChaosPotions.drinkEffect).
+	drinkFx = {pair = 122, effect = 13},
 
 	-- the old empty flasks (strong, great and small/"empty potion flask"): no potion makes them any more and no NPC
 	-- sells them; players who still hold some sell them to NPCs at the old price (sell_prices.lua: 5 gold)
