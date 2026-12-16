@@ -13,6 +13,8 @@ to one that has". A monster draws an idle animation in our client (protocol 10.9
     outfit.cpp plays the phases on a clock), or
   - is on the client list of game_bossanimate (`ThingType:setAnimateAlways`, base patch 0189), or
   - is on the generated walk-in-place list of game_bossanimate (O534, idle_walk_looks.lua): one idle phase, walk phases, no player use.
+    look_idle.csv also has a row for the look of every boss file of ours (isboss, O1029), so a boss that waits for its fight walks
+    in place too; --write-walk-idle --check fails on a boss look with no row.
 A look with one idle phase draws one picture while the creature stands, however many walk phases it has. The phases must also
 differ: `frames` counts the distinct idle pictures (by sprite ids, facing south) and must be 2 or more.
 
@@ -145,9 +147,29 @@ def dat_facts(dat_path, looks, walk=None):
     return out
 
 
+MALGRATH = os.path.join(REPO, 'server', 'data', 'monster', 'monster_malgrath_looks.csv')
+BOSS_FLAG = re.compile(r'<flag\s[^>]*\bisboss\s*=\s*"1"')
+
+
+def boss_looks(root=S.OURS):
+    """{look: [boss names]} of our monster XML files flagged isboss (O1029): a boss is no hunt monster of the pool, and one whose look
+    has one idle phase stood still while it waited for the fight. The look_idle.csv rows let the walk-in-place list cover it."""
+    out = {}
+    for dp, _dn, fs in os.walk(root):
+        for f in sorted(fs):
+            if not f.endswith('.xml'):
+                continue
+            t = open(os.path.join(dp, f), encoding='utf-8', errors='replace').read()
+            m, lk = re.search(r'<monster\s[^>]*\bname="([^"]+)"', t), re.search(r'<look\s[^>]*\btype="(\d+)"', t)
+            if m and lk and BOSS_FLAG.search(t) and int(lk.group(1)):
+                out.setdefault(int(lk.group(1)), []).append(m.group(1))
+    return out
+
+
 def write_idle(dat, pool=POOL, path=IDLE, allow_path=ALLOW):
-    """Write look_idle.csv: one row per look of the pool (hunt list and bosses) and of the allow list (met monsters with 3 to 5
-    spawn points are not in the pool). Returns the number of rows."""
+    """Write look_idle.csv: one row per look of the pool (hunt list and bosses), of the allow list (met monsters with 3 to 5
+    spawn points are not in the pool), of the look maps of the later pairs and of our boss files (boss_looks, O1029). Returns the
+    number of rows."""
     text = open(pool, encoding='utf-8').read()
     looks = {int(x) for x in re.findall(r'\blook = (\d+)', text)}
     looks |= {l for l, _ in load_allow(allow_path).values()}
@@ -164,6 +186,8 @@ def write_idle(dat, pool=POOL, path=IDLE, allow_path=ALLOW):
     looks |= {new for _old, new in S.load_pack().values()}          # O909, pair 109
     looks |= {new for _old, new in S.load_banana().values()}        # O948, pair 118
     looks |= {new for _old, new in S.load_campaign().values()}      # O966, pair 120 (act bosses, no pool)
+    looks |= set(boss_looks())                                      # O1029: our boss files (no pool row)
+    looks |= {new for _old, new in S.load_drive(MALGRATH).values()}  # O637 and O1029, pair 74: Malgrath and its pinnacle form
     walk = {}
     facts = dat_facts(dat, looks, walk)
     with open(path, 'w', newline='', encoding='utf-8') as f:
@@ -259,12 +283,22 @@ def write_walk(path=WALKLIST):
     return len(looks)
 
 
+def missing_boss_rows(idle=None, bosses=None):
+    """Problem lines: a look of one of our boss files with no row of look_idle.csv (O1029). Without the row the walk-in-place list
+    cannot judge the look, and the boss would stand still unseen."""
+    idle = load_idle() if idle is None else idle
+    bosses = boss_looks() if bosses is None else bosses
+    return ['look %d of %s has no row of server/data/monster/look_idle.csv (run server/tools/audit_idle_looks.py --write-idle '
+            'TIBIA.DAT)' % (l, ', '.join(bosses[l])) for l in sorted(bosses) if l not in idle]
+
+
 def check_walk(path=WALKLIST):
-    """CI rule: the generated list is up to date. Returns the problem lines."""
+    """CI rule: every boss look of ours has a row of look_idle.csv and the generated list is up to date. Returns the problem lines."""
+    probs = missing_boss_rows()
     want = render_walk(with_copies(walk_idle_looks(load_idle(), load_walk(), load_player())))
     have = open(path, encoding='utf-8').read() if os.path.exists(path) else ''
-    return [] if have == want else ['%s is not up to date (run server/tools/audit_idle_looks.py --write-walk-idle)'
-                                    % os.path.relpath(path, REPO)]
+    return probs + ([] if have == want else ['%s is not up to date (run server/tools/audit_idle_looks.py --write-walk-idle)'
+                                             % os.path.relpath(path, REPO)])
 
 
 TEMPORARY = 'TEMPORARY'
