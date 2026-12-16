@@ -6017,6 +6017,7 @@ Plans the fixes of the audit that need no judgement and lists the rest for a hum
 - **Write.** `--dry-run` is the default: the plan and the counts by kind, nothing written. `--write` writes `<map>.tmp`, proves it through `map_write_guard.py` (only the planned tiles differ, each exactly the bytes meant, every other tile and node identical), keeps `<map>.bak` when there is none, then replaces the map. A refusal leaves the map as it was and the `.tmp` for inspection. `--out FILE` writes elsewhere. Idempotent: a second run plans nothing.
 - **Run.** `python3 -I server/tools/fix_houses.py SERVER_DIR [--dry-run | --write] [--out FILE] [--known FILE] [--limit N]`, or `--map`, `--items`, `--xml` and `--houses`.
 - **Admin app button (O758, owner 2026-11-24 "Corretor de casas: pode fazer").** Android admin app: Comandos > Ações rápidas > Mapa e conteúdo > card "Casas do mapa", buttons "Ver correções de casas" (the dry run) and "Corrigir casas" (the write, behind a confirm dialog). Desktop admin app: Ajustes do jogo > Mapa, the same two actions. Both run `chaos-ctl.sh house-fix [--write]`. No flag: `fix_houses.py SERVER_DIR --dry-run` of the server's repo (`CHAOS_REPO`) prints the plan, nothing is written and the server keeps running. `--write`: `systemctl stop` (the engine saves), a copy of the world map as `<map>.otbm.house-fix-YYYYmmdd-HHMMSS` (the map of `config.lua` `mapName`, else the one `.otbm` of `data/world`), `fix_houses.py --write` (through `map_write_guard.py`), the new map gets the owner and mode of the copy, `systemctl start` whatever the fixer said, then `house_fix=written|nothing|refused`, `map=`, `backup=`, `server=started|start-failed` and the fixer's lines. Refuses a missing repo or tool, a folder with no world map and any other argument; exit 1 on a refusal of the fixer (the map unchanged) or a failed start. Fallback over ssh: `chaos-ctl.sh house-fix`, then `chaos-ctl.sh house-fix --write`. Tests: `deploy/chaos_ctl_test.py` `test_house_fix` (a stub fixer and systemctl: no stop in the dry run, stop / copy / fixer / start in order, the copy holds the old map, a refusal and a failed start, the refusals), `android/.../HouseFixInfoTest.java` (the result in Portuguese; javac line in ci.yml). Not run on the live map yet.
+- **Install step (O1043).** `install_all.py` step `fixhouses` (after `auditfixes`, a base map step) runs `fix_houses.py SERVER_DIR --write` on every install, the dry run with `--dry-run`; a map with nothing to fix is left as it is. "Map audit fixes (O1043)".
 - **Tests.** `tools/fix_houses_test.py`: six synthetic houses (clean, `PZ_ADD`, `PVP_CLEAR` on a tile whose position byte needs escaping and on an inline ground tile, both, `NO_DOOR`, a known flag fault). Plan 5 tiles (2 `PZ_ADD`, 3 `PVP_CLEAR`), 1 for a human, 1 known left. Dry run writes nothing. A guard refusal when a far item changes, and one when a tile is not the bytes meant. `--out` and `--write` give the same bytes, the audit then has only the human and known findings, a second run plans nothing. In CI (`checks` job).
 
 ### House item store check (O953) (`tools/house_store_check.py`, `chaos-ctl.sh house-store-check`)
@@ -27299,7 +27300,7 @@ the hunts around them. No reward chest.
 | Plan | Name | Band (hunt level) | Floor | Biome | Size | Monsters (walkable tiles) | Display |
 |---|---|---|---|---|---|---|---|
 | thistlewood_hollow | Thistlewood Hollow | 6-12 (9) | 7 | forest | 96 x 80 | 64 (1514): Goblin, Goblin Scavenger, Troll, Swamp Troll, Wolf, Bear | Goblin Scavenger |
-| copperdelve_mine | Copperdelve Mine | 11-17 (14) | 7 | cave | 100 x 84 | 53 (1295): Dwarf, Dwarf Soldier, Dwarf Miner, Larva, Carrion Worm | Dwarf Soldier |
+| copperdelve_mine | Copperdelve Mine | 11-17 (14) | 7 | cave | 100 x 84 | 61 (1295): Dwarf, Dwarf Soldier, Dwarf Miner, Larva, Carrion Worm | Dwarf Soldier |
 | ashgrave_barrow | Ashgrave Barrow | 18-26 (22) | 7 | crypt | 104 x 86 | 88 (2113): Crypt Shambler, Ghost, Bonelord, Mummy, Tomb Servant | Crypt Shambler |
 | murkreed_fen | Murkreed Fen | 24-34 (29) | 7 | swamp | 106 x 88 | 62 (1480): Lancer Beetle, Swarmer, Acid Blob, Death Blob, Sacred Spider | Sacred Spider (Lancer Beetle turns invisible) |
 | chitinmaw_warren | Chitinmaw Warren | 44-56 (50) | 7 | cave | 112 x 92 | 86 (2084): Waspoid, Crawler, Spitter, Drillworm, Brimstone Bug | Waspoid |
@@ -30058,6 +30059,8 @@ the vestibule south of the crystal wall is a sealed showcase and the portal gall
 - **Clutter.** The east side room loses its fallen leaves and the broom. The floating "Collect First Items!" over the
   starter chest that `startchest` took away goes. Kept: the statues, the coal basins and pillars of the hall (mirrored),
   the exercise dummy, the street sign, the stairs.
+- **West pillar (O1043).** The map audit of 2026-12-16 found a marble pillar 1515 on the top piece of the west portal
+  too (32365, 32235, 7): a `tidy` row takes it off; the portal stays. "Map audit fixes (O1043)".
 - **Startup objects** (no map change). The Great Brazier (`community_config.lua` `brazier.offsets`) first takes the
   freed teleport tile 32373, 32236 (before: 32373, 32241, on the walk from the temple spot to the east side room; a map
   without the tidy still has the teleport there, so the list goes on as before). The Chronicle's town decoration
@@ -30074,6 +30077,59 @@ the vestibule south of the crystal wall is a sealed showcase and the portal gall
   client.
 - Texts: "the two great teleports" is now "the great purple teleport" in the welcome window, the first hint, the
   wiki guides and docs/GAME_GUIDE.md.
+
+## Map audit fixes (O1043) (`tools/patch_map_audit_fixes.py`, `tools/map_audit_fixes.csv`, install steps `auditfixes`, `fixhouses`)
+The map audit of 2026-12-16 read the installed base map (pair 121 art, every finding drawn before a fix). Each fix below
+was drawn before and after from the installed map (pictures kept out of the repo); not seen in a client.
+- **The tool.** `patch_map_audit_fixes.py DATA_DIR [--dry-run] [--map] [--out] [--rows]`, install step `auditfixes` (after
+  `decorflamesmap`, before `xmascheck`; a base map step, skipped on a generated world). Rows of `map_audit_fixes.csv`
+  (x, y, z, action, item, with, text, why): `add` puts an item on top of a tile that holds `with` (with a text
+  attribute for a sign), `remove` takes every plain copy of an item off a tile, `swap` turns the one `with` into `item`
+  with its attributes kept. House tiles are rewritten in the map bytes (house id, flags and the other items kept). The
+  whole run is refused when a tile is not what its row expects (no tile, `with` missing, two copies for a swap, an
+  attribute on an item to remove, a door, teleport or floor change put on the map, a blocking item on a spawn spot or
+  one that cuts the walk). Map through `<map>.otbm.tmp` and the map write guard, `<map>.otbm.bak` first. On the base
+  map: 14 tiles rewritten; a second run: 14 rows there already, nothing written. Test: `tools/patch_map_audit_fixes_test.py`
+  (synthetic map: every action, a house tile, an inline ground, an escaped position byte, the refusals, a guard refusal).
+- **Shop signs.** Wall signs with the shop's name as their text: Black Osric (skull flag 5359 on the wall south of his
+  room, 32340, 32208, 6), Varon (scroll 5334 by his door, 32360, 32209, 6), the Shipwright Trader (plain 5360 on his
+  house over the dock, 32382, 32172, 7), Mordvane (sword 5357 on the north wall of his cellar shop, 32334, 32204, 8; the
+  south wall hid it behind the crates). Left: Mungo and Dilly McTallow are farmers who walk the market square and a
+  street (no shop, no door; a standing sign would block the street) and Varros sells lock picks in the smugglers' den
+  (a hidden shop on purpose).
+- **Floor changes.** The ramp up from 32774, 31170, 8 landed on a closed door of the Halls of Stillness (house 1900): the
+  door 5515 becomes the open 5516 of its pair, its attributes kept. The three ramps up from 33473-33475, 31296, 10 landed
+  on a walkway of the Old Sanctuary of the Ash King (house 2463) that invisible blockers 23032 closed between its two
+  doors: the blockers of 33472-33476, 31297, 9 go (the garden south of it stays closed). Their `dead_holes.csv` rows are
+  `none` now (the landing is fixed here). Three lone floor changes over nothing become plain ground in
+  `dead_holes.csv` (step `deadholes`): the stairs at 33234, 31276, 3 (snow 670) and 33480, 32623, 9 (dirt floor 351), the
+  rope spot at 1356, 3298, 0 (dirt floor 351).
+- **Temple.** The west purple portal of Cinderhold's temple kept a marble pillar 1515 on its top piece (32365, 32235, 7),
+  like the east one had: `temple_portals_config.lua` `tidy` takes it off too (step `templetidy`); the portal stays.
+  Left: the gate pieces 9939, 9940 and 9943 at 32410-32412, 32179, 6 are decoration on a storeroom wall over open air, nothing walks there.
+- **Isle of Hush.** The temple island had its five lights inside the temple: four street lamps 1480 on the grass beside
+  the path from the temple and the arrival platform (32311, 31936; 32321, 31937; 32313, 31941; 32319, 31942; floor 7),
+  each checked not to cut the walk. The audit's light share stays low (about 0.5 a 100 tiles) because it counts the
+  walkable shallow sea round the island (about 5600 tiles; the land is about 168).
+- **Houses.** Step `fixhouses` (after `auditfixes`) runs `fix_houses.py SERVER_DIR --write` on every install: on the base
+  map it gives house 2461 the protection zone flag on its two tiles without it; the 430 findings for a human stay
+  listed.
+- **Hunt warnings.** `audit_hunt_transitions.py` written again on the fixed map: 241 places (was 231), only additions,
+  among them the teleport of the Isle of Hush at 32243, 31891, 10 into a level 75-160 hunt (`hunt_warnings_config.lua`,
+  `docs/HUNT_TRANSITIONS.md`). Every low level extreme transition of the audit has a warning now.
+- **Hunts.** The lone stock Hydra on the shore of the Wasp hunt (5-12) becomes a Flamingo like its neighbours
+  (`spawn_tuning.json` area B7-01, a remove and an add at 32937, 32739, 7). Copperdelve Mine had 4.2 monsters a 100 tiles
+  but 37% of its walkable tiles saw no monster (limit 35%): four path spawns of 2 (Dwarf Soldier, Larva, Carrion Worm,
+  Dwarf) on the tunnels between its zones give 4.9 a 100 and 27%, tiles unchanged. Left: the Ice Witch hunt's level 138
+  monsters are the Plaguesmith and Demon hunt next to it on the same cave floor; Dunereach Isle and Rimewind Isle are on
+  `hunt_audit_known.csv` (open islands at 2.0 a 100, a plan change needs a map restore); Rimewrath Steppe's missing
+  display is the O763 apex swap.
+- **Bounty pool and Bestiary.** `bounty_pool.lua` and `bestiary_spawns.lua` written again from the installed spawn file
+  with the repository's spawn changes on top and the pair gated name swaps (apex, owner, pack) taken back: 829 hunt
+  monsters, 34 bosses, 1005 spawned names. Seven late hunt monsters that spawn wear looks without an idle animation
+  (3364-3370, O533): `server/data/monster/pool_held_out.csv` keeps them out of the pool until their looks move.
+- **On the VPS:** admin app Painel > Atualizar servidor first, shell `chaos-ctl.sh update` after (runs install_all, so the
+  steps above).
 
 ## Waypoints for everyone (O386) (`waypoints_config.lua`, `waypoints_core.lua`, `tools/patch_base_waypoints.py`)
 Owner 2026-11-03 (pt-BR): "libere todos os waypoints pra todos os jogadores". The base server has a waypoint system:
@@ -36139,6 +36195,37 @@ test. The `translate` and `Chaos.tx` units (template match, short keys, no entry
   voice without a row, a row no monster says, or a stale table (`--missing` prints the rows to fill in). A new or changed
   voice in a Chaos monster file needs its row. The stock monsters of the base server are not in the repository: their
   voices stay English.
+
+## Boss names in pt-BR (O1045)
+
+Owner 2026-12-16 "Pode criar pra todos os bosses": every boss of ours has a pt-BR display name. The monster keeps its English
+name for every key (bestiary kills, boss points, loot tables, trophies, the engine, the client modules); only what a pt-BR
+player reads changes.
+
+* **The table:** `data/monster/boss_names_pt.csv` (name, pt, why), by hand. Proper names stay ("Grael", "Talath", "Vael
+  Ashmourn"), epithets and titles are translated ("Malgrath, the Drowned Crown" -> "Malgrath, a Coroa Afogada", "Gravewarden
+  Ulthar" -> "Ulthar, Guardião das Tumbas"), descriptive names too ("The Well Ghoul" -> "O Carniçal do Poço", "Fallen Seraph"
+  -> "Serafim Caído"); "Ascended", "Omen", "Rift" and "Cinderheart" stay the game terms ("Ascended Vhoss" -> "Vhoss
+  Ascended"). 118 bosses.
+* **Which bosses:** `tools/gen_boss_names.py` collects them: every monster file with `<flag isboss="1"/>` and the boss lists of
+  the configs (Boss Spawns tracker, boss points, invasion bosses and their titles, Infinity Tower bosses, world event bosses,
+  dungeon bosses, the bounty pool's boss list, the Trial guardians, Vael Ashmourn, the rift guardians' theme names, the Harvest
+  boss, the campaign act bosses). A config name counts only when it is ours: a monster file of ours, a base monster we renamed
+  (`data/monster/base_monster_names.csv`) or a display name a config gives. Stock base bosses under their own names are left
+  alone; `NOT_BOSSES` names a list entry that is no boss (the Treasure Goblin). `--check` (CI) fails on a boss without a row, a
+  row that names no boss, two bosses with one pt-BR name, a dash or quote in a name, unsorted rows or a stale Lua table;
+  `--missing` lists the bosses without a row; `--write` writes both tables.
+* **Server:** `data/lib/chaos_boss_names.lua` (generated). `ChaosI18n.bossName(lang, name)`; `ChaosI18n.text` (so `Chaos.t`,
+  `ChaosI18n.npcText`, `Chaos.broadcast`, `Chaos.yell` and the deferred texts) swaps every string argument that is a boss name
+  for a pt-BR text, and `ChaosI18n.translate` the captures of a formatted text. A key names a boss through `%s`; never write
+  a boss name into a key. The look text: `look_i18n_core.lua` `K.bossName` turns "You see The Well Ghoul." into "Você vê O
+  Carniçal do Poço." (the name or the file's nameDescription, with or without the article).
+* **Client:** `client_chaos_locale/boss_names_data.lua` (generated), `ChaosLocale.bossName` in the bestiary, the monster bar,
+  the Boss Spawns window and the Death Recap, and the name over the head by base patch 0258 (client/MANIFEST.md "Boss names in
+  pt-BR (O1045)", client/BASE.md "0258").
+* **Not covered:** texts that join a boss name by concatenation instead of `%s`, boss names written inside a pt-BR key, the
+  Codex and wiki texts generated from server tables, chat lines a boss says through `<voice>` (they say no name), stock base
+  bosses. Tests: `tools/gen_boss_names_test.py`, `tests/i18n_test.lua` and `tests/look_i18n_test.lua` (server loop).
 
 ## Smart loot (`smartloot.lua`, `smartloot_core.lua`, `smartloot_config.lua`)
 
@@ -45020,7 +45107,8 @@ New map phase 1 part D. The seven zone bosses of the campaign world (`tools/area
 files. The names are the campaign data's, so `world_campaign.py` spawns each in its zone's boss room and the gates key on them.
 
 **The Well Ghoul (O1044, owner 2026-12-16).** The prologue boss was "O Carniçal do Poço" and is "The Well Ghoul" now (file
-`the_well_ghoul.xml`), the same name in both languages like every boss (i18n_strings.lua: proper names of bosses stay in English).
+`the_well_ghoul.xml`). Since O1045 a pt-BR player reads "O Carniçal do Poço" again, as its display name (section "Boss names in
+pt-BR (O1045)"); the monster's name stays "The Well Ghoul".
 The zone keeps its name. Campaign progress is storage bits, so nothing of it moves; the Bestiary kills of the old name move at
 startup (Bestiary section, "Renamed monsters"). A server that installed the campaign world before must install it again
 (`tools/install_world.py`): its spawn file and `data/lib/chaos_campaign.lua` still name the old boss, which no monster file has now.
@@ -45489,6 +45577,90 @@ on the written map with `gen_place_marks.find_rows`.
 
 Left as they were: `factions_config`, `hunt_warnings_config`, `npc_booths_config` and `temple_portals_config` hold base
 coordinates outside `place()`. They do nothing on the world.
+
+## Trade stalls of the campaign cities (O1030) (`tools/world_campaign.py`, `tools/area_plan_buildings.py`, `tools/campaign_audit.py`, `campaign.lua`, `npc_place.lua`)
+
+Owner 2026-12-16: "coloque os NPCs em lojas próprias com as plaquinhas, atrás de balcões". Before, our own NPCs
+(Veyra, Mordecai, the Loot Buyer and the others) stood on the plaza grass of each campaign city.
+
+**Stalls.** `world_campaign.SHOP_NPCS` names every trading or service NPC: where it stands, a trade, a sign item and
+the sign text in pt-BR and English. "all" gives a stall in every city (Veyra, Mordecai, the Loot Buyer, the Material
+Broker, Warden Ysolde, Osric, the Wandering Merchant). "level" gives one stall, in the last city in play order whose
+level (the first zone of the act it opens) is at most the NPC's start level. `tools/npc_levels.lua` reads that start
+level from the configs: the lowest `minLevel` of the tales an NPC gives or names in a talk step, the spell quests,
+the Trials, the Pinnacle bosses, Conquest, the ascension. So the world maps every NPC to its own city, not to the base
+map's town ids:
+
+| NPC | start level | city of the example |
+|---|---|---|
+| Archivist Maelis, Elder Bramwyn | 8 (tales) | Brenmoor |
+| Forgemaster Brannoc | 15 (tales) | Brenmoor |
+| Cantor Velith, Iselde Varrow | 50 | Brenmoor |
+| the six service NPCs | 1 | Brenmoor |
+| Ascendant Oracle, Keeper of Trials | 100 | Ostenvale |
+| Archivist Odrenna, Keeper of the Pinnacle | 500, 1800 | Bastião dos Irredentos |
+
+Each row becomes a stall: a
+`shop` building with the field `prefab` = `stall_<trade>` (`areaplan/prefabs/stall_potions`, `_arms`, `_trade`,
+`_lore`, `_tavern`, `_bank`). A stall is 6 x 6 with walls, a roof and one door to the street. Inside: a back row of
+shelves, lockers or barrels; the keeper; a counter the whole width with a gap at one end; the customers' row with the
+talk tiles. One piece by trade stands beside the keeper on the side away from the gap (an anvil, a table, crates,
+herbs), so the keeper keeps a way out. `area_plan_buildings.prefab_of` loads the variant and holds its kind; the
+schema takes up to 64 buildings.
+
+**Market.** `add_market` adds a zone `market` (a protection zone) with every stall of the city:
+
+- a large city: north of the teleport room, as wide as the plaza, joined to it by a street;
+- a small city: on the west strip of the box, 28 x 30 for up to 8 stalls, 36 x 36 for up to 10. More than 10 stalls
+  split into `market`, `market_2` (a zone is at most 40 a side), stacked and centred, each joined to the plaza by a
+  street 3 wide. `fit_markets` widens and heightens a small city's box first (margin 8). `seal_land_black` fills
+  the black holes the growth leaves next to land with sea.
+
+`clear_market` makes the market a square after the compile: every tile outside the stalls drops its trees, bushes,
+stones and kit decoration, keeps its ground and border pieces and is walkable. Temple, depot and bank stay on the
+plaza by the temple. Generated shops keep their own buildings.
+
+**Signs.** The sign item (the base sign series 5332-5360, one icon a trade) stands on the wall beside the door.
+`campaign.lua` writes its text at startup, the same way as the act signs. The text has the pt-BR line first, then
+English.
+
+**At runtime.** The world data carries `campaign.shops`: npc, town, stall, keeper tile, talk tiles, door, sign. On
+a campaign world, `ChaosNpcPlace` and `ChaosNpcBooths.spot` ask `ChaosCampaign.shopSpot` first. It answers the stall
+of the asked city, else the NPC's one stall elsewhere: a placer of base town 2 puts the Archivist in Brenmoor. So
+every placer puts its NPC behind its counter. `X.placeNpcs` moves an NPC that already stands elsewhere (radius
+`npcs.shopRadius`) and makes the ones no placer put down: Cantor Velith (base town 11) and the Keeper of the
+Pinnacle where base town 5 is missing. It never makes a second one. On the base map nothing changes.
+
+**Wandering Merchant.** A campaign city is a protection zone end to end, and his random tile of a town area never
+fell there, so he was never placed. `world_places.derive` gives the town areas `merchantSpots` = his stall:
+`invasion.main` (and its alias `invasion.cinderhold`) in the first city, `invasion.thornmere` (alias of
+`invasion.second`) in the second. `worldevents.lua` takes a fixed spot with ground and no creature on it. The
+invasions of those two areas now fall on the first two cities.
+
+**Audit.** `world_campaign.shop_faults` (campaign_audit.py `shops: ...`) checks:
+
+- the keeper stands on the floor of its stall;
+- a counter tile lies between the keeper and each talk tile;
+- each talk tile is within talk range (3) and reached on foot from the temple;
+- the sign stands beside the door and carries both texts;
+- every NPC of a city stands inside a building that is not a house, unless `OUTDOOR_NPCS` names it with a reason;
+- no NPC stands on wild ground (grass, moss, bog, mud and the other `WILD_WORDS` families);
+- no tile of a market outside its stalls holds kit decoration (`market_decor`).
+
+`world_campaign.npc_level_faults` (`npcs: ...`): every NPC of `npc_levels.lua` has a stall on the world, in a city
+whose level is at most its start level.
+
+`OUTDOOR_NPCS` is empty.
+
+**Run time.** `campaign_audit.py --check` builds the whole world first: 15-30 minutes for the example, the audit
+itself seconds. It writes a progress line a stage to stderr, also with `--quiet`, so a long run shows where it is. The
+last pass asks `world_faults` only for the walkable edge checks in its rounds (`edges_only`): the small test world
+builds in about 3 minutes, not 5. Tests: campaign_audit_test.py (the small world, each fault on purpose, SHOP_NPCS against
+service_npcs_config.lua), server/tests/campaign_test.lua and campaign_engine_test.lua.
+
+**On the VPS.** Install the regenerated campaign world. Admin app: Comandos > Ações rápidas > Mapa e conteúdo >
+"Mundo gerado" > Instalar mundo. Fallback: `chaos-ctl.sh world-install NOME --write`. The server finds the stalls in
+the world data at the next start.
 
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 

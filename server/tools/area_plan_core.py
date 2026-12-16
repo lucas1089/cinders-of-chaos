@@ -724,11 +724,16 @@ def validate_buildings(plan, zid, biome, nlist, ref, pair24=None):
         if b['id'] in seen:
             E(p + '.id', 'building id "%s" is used twice' % b['id'], 'give every building its own id')
         seen[b['id']] = b
-        pf = BLD.prefab(b['kind'])
-        if b['kind'] not in kinds_done:
-            kinds_done.add(b['kind'])
+        pname = b.get('prefab') or b['kind']
+        try:
+            pf = BLD.prefab_of(b)
+        except (BLD.BuildingError, OSError) as e:
+            E(p + '.prefab', 'building %s: %s' % (b['id'], e), 'name a prefab of areaplan/prefabs/ whose kind is "%s"' % b['kind'])
+            continue
+        if pname not in kinds_done:
+            kinds_done.add(pname)
             for m in BLD.prefab_problems(pf, mats, fams, kit_groups):
-                E(p + '.kind', 'the %s prefab is broken: %s' % (b['kind'], m))
+                E(p + '.kind', 'the %s prefab is broken: %s' % (pname, m))
         z = ref(p + '.zone', b['zone'])
         if z and z.get('role') == 'boss':
             E(p + '.zone', 'a building cannot stand in the boss room %s' % z['id'])

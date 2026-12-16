@@ -100,6 +100,9 @@ end
 -- an attacker's shown name: "War Wolf (Varek)" for a summon
 function L.displayName(n, m)
   n = (type(n) == 'string' and n ~= '') and n or 'Unknown'
+  -- O1045: a boss of ours by its pt-BR name in pt-BR (client_chaos_locale ChaosLocale.bossName)
+  local CL = rawget(_G, 'ChaosLocale')
+  if CL and CL.bossName then n = CL.bossName(n) or n end
   if type(m) == 'string' and m ~= '' then return n .. ' (' .. m .. ')' end
   return n
 end

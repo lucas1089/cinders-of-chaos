@@ -1094,6 +1094,30 @@ do
 	ItemType = savedItemType
 end
 
+-- ---------------------------------------------------------------- boss names in pt-BR (O1045)
+do
+	local BI = ChaosI18n
+	check(type(BI.bossNames) == "table" and BI.bossNames["the well ghoul"] == "O Carniçal do Poço", "boss names loaded")
+	eq(BI.bossName("pt-BR", "The Well Ghoul"), "O Carniçal do Poço", "boss name in pt-BR")
+	eq(BI.bossName("pt-BR", "Malgrath, the Drowned Crown"), "Malgrath, a Coroa Afogada", "epithet translated")
+	eq(BI.bossName("en", "The Well Ghoul"), "The Well Ghoul", "English keeps the name")
+	eq(BI.bossName("pt-BR", "Rat"), "Rat", "not a boss: kept")
+	BI.strings["pt-BR"]["Test O1045: %s has been slain by %s!"] = "Teste O1045: %s foi derrotado por %s!"
+	eq(BI.text("pt-BR", "Test O1045: %s has been slain by %s!", "The Well Ghoul", "Ana"),
+		"Teste O1045: O Carniçal do Poço foi derrotado por Ana!", "a boss argument of a pt-BR text")
+	eq(BI.text("en", "Test O1045: %s has been slain by %s!", "The Well Ghoul", "Ana"),
+		"Test O1045: The Well Ghoul has been slain by Ana!", "English text keeps the English name")
+	eq(BI.text("pt-BR", "Test O1045: %s has %d lives", "The Rotmother", 3), "Test O1045: A Mãe da Podridão has 3 lives",
+		"no translation yet: the pt-BR name in the English line")
+	BI.resetMatchers()
+	eq(BI.translate("pt-BR", "Test O1045: Grael has been slain by Ana!"), "Teste O1045: Grael foi derrotado por Ana!",
+		"a formatted text: a proper name stays")
+	eq(BI.translate("pt-BR", "Test O1045: Vharok the Blood Colossus has been slain by Ana!"),
+		"Teste O1045: Vharok, o Colosso de Sangue foi derrotado por Ana!", "a formatted text: the capture swapped")
+	BI.strings["pt-BR"]["Test O1045: %s has been slain by %s!"] = nil
+	BI.resetMatchers()
+end
+
 print(string.format("i18n_test: %d checks, %d failures", checks, failures))
 if failures > 0 then
 	os.exit(1)

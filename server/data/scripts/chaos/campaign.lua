@@ -943,6 +943,12 @@ function X.setup()
 			n.signs = (n.signs or 0) + 1
 		end
 	end
+	-- O1030: the sign at the door of every stall
+	for _, e in ipairs(idx.shops or {}) do
+		if e.sign and X.writeSign({id = e.stall, sign = e.sign, signId = e.signId, text = e.text}) then
+			n.signs = (n.signs or 0) + 1
+		end
+	end
 	for _, city in ipairs(idx.cities) do
 		for _, tp in ipairs(city.portals) do
 			if takeOver(tp.at, cfg.aid.portal) then
@@ -958,7 +964,7 @@ function X.setup()
 	end
 	print(string.format("[ChaosCampaign] %s: %d acts, %d zones, %d gates, %d room portals, %d waypoint stones", tostring(idx.world),
 		#idx.acts, #idx.zones, n.gates, n.portals, n.stones))
-	if #(idx.npcs or {}) > 0 then
+	if #(idx.npcs or {}) > 0 or #(idx.shops or {}) > 0 then
 		addEvent(function()
 			try("npcs", X.placeNpcs)
 		end, cfg.npcs.delayMs)
@@ -1006,9 +1012,60 @@ function X.placeNpcs()
 			end
 		end
 	end
+	-- O1030: an NPC its own system placed (by the temple, or before the stalls) goes behind its stall's counter
+	local sr = cfg.npcs.shopRadius or r
+	for _, e in ipairs(X.idx.shops or {}) do
+		local ok, specs = pcall(Game.getSpectators, P(e.temple or e.pos), false, false, sr, sr, sr, sr)
+		local standing, found = {}, {}
+		for _, c in ipairs(ok and specs or {}) do
+			if c:isNpc() then
+				local p = c:getPosition()
+				standing[#standing + 1] = {name = c:getName(), pos = {x = p.x, y = p.y, z = p.z}}
+				found[#standing] = c
+			end
+		end
+		local act, i = K.npcAction(e, standing, 2 * sr)
+		if act == "move" then
+			local c, to = found[i], P(e.pos)
+			if pcall(c.teleportTo, c, to, true) then
+				pcall(c.setMasterPos, c, to)
+				moved = moved + 1
+			else
+				missed[#missed + 1] = e.name .. " (" .. tostring(e.city) .. ", stall)"
+			end
+		elseif act == "place" then
+			-- an NPC no placer put down (its base town is not on this world: Cantor Velith of town 11) stands in its stall
+			local okc, npc = pcall(ChaosNpcPlace.create, e.name, P(e.pos))
+			if okc and npc then
+				placed = placed + 1
+			else
+				missed[#missed + 1] = e.name .. " (" .. tostring(e.city) .. ", stall)"
+			end
+		end
+	end
 	print(string.format("[ChaosCampaign] %d city NPC(s) placed, %d moved to their spot%s", placed, moved,
 		#missed > 0 and ("; not placed: " .. table.concat(missed, ", ")) or ""))
 	return placed
+end
+
+-- O1030: the stall spot of an NPC for the placers that ask by temple or town (npc_place.lua, npc_booths.lua) -> a
+-- Position or nil (no campaign map, or no stall of that name there). The world maps an NPC to the city where its
+-- content starts, not to the base map's town: an NPC with no stall in the asked city answers with its stall elsewhere
+-- (the Archivist of base town 2 stands in the first city), so every placer puts it in the one stall.
+function X.shopSpot(name, temple, townId)
+	if not (X.active() and X.idx) then
+		return nil
+	end
+	local e = K.shopFor(X.idx, name, temple, townId)
+	if not e and type(name) == "string" then
+		for _, s in ipairs(X.idx.shops or {}) do
+			if s.name:lower() == name:lower() then
+				e = s
+				break
+			end
+		end
+	end
+	return e and P(e.pos) or nil
 end
 
 local startup = GlobalEvent("ChaosCampaignStartup")

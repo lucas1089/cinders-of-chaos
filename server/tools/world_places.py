@@ -48,7 +48,9 @@ INVASION_HALF = 45  # invasion_config.lua towns: the temple +- 45 tiles
 # old config name -> the derived place it stands for on a generated world
 ALIASES = {
     'invasion.cinderhold': 'invasion.main',
+    'invasion.thornmere': 'invasion.second',   # O1030: the second town area (the Wandering Merchant's second stop)
 }
+MERCHANT = 'Wandering Merchant'     # invasion_config.lua worldEvents.merchant: his stall is the area's merchantSpots
 
 # names derive() can make on any campaign world (the rest of its names are per city / zone / gate)
 DERIVED = ['temple.main', 'town.main', 'invasion.main', 'npc.wandering_paths'] + sorted(ALIASES)
@@ -186,13 +188,24 @@ def derive(manifest, campaign=None):
         if isinstance(e, dict) and e.get('act') and pos(e.get('at')):
             out['entry.' + slug(e['act'])] = pos(e['at'])
     main = out.get('temple.main')
-    if main:
+
+    def town_area(t, ci):
         h = INVASION_HALF
-        out['invasion.main'] = {'from': {'x': main['x'] - h, 'y': main['y'] - h},
-                                'to': {'x': main['x'] + h, 'y': main['y'] + h}, 'z': main['z'],
-                                'target': {'x': main['x'], 'y': main['y'], 'z': main['z']}}
-        if 'town' in main:
-            out['invasion.main']['town'] = main['town']
+        a = {'from': {'x': t['x'] - h, 'y': t['y'] - h}, 'to': {'x': t['x'] + h, 'y': t['y'] + h}, 'z': t['z'],
+             'target': {'x': t['x'], 'y': t['y'], 'z': t['z']}}
+        if 'town' in t:
+            a['town'] = t['town']
+        # O1030: a campaign city is a protection zone end to end, where the merchant's random tile never falls: he
+        # stands in his stall of the city's market (worldevents.lua takes merchantSpots first)
+        spots = [pos(sh.get('at')) for sh in (ci or {}).get('shops') or [] if isinstance(sh, dict) and
+                 sh.get('npc') == MERCHANT and pos(sh.get('at'))]
+        if spots:
+            a['merchantSpots'] = spots
+        return a
+    if main:
+        out['invasion.main'] = town_area(main, cities[0] if cities else None)
+    if len(cities) > 1 and pos(cities[1].get('temple')):
+        out['invasion.second'] = town_area(out.get('temple.' + cities[1]['id']) or pos(cities[1]['temple']), cities[1])
     for old, new in ALIASES.items():
         if new in out:
             out.setdefault(old, json.loads(json.dumps(out[new])))

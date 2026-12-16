@@ -286,6 +286,11 @@ local DATA = {
 		{kind = "quest", npc = "Warden Ysolde", at = {50, 44, 7}, city = "hold"},
 		{kind = "bogus", npc = "Someone", at = {58, 58, 7}, city = "hold"},
 		{kind = "gambler", npc = "Bad<Name>", at = {58, 56, 7}, city = "hold"}},
+	-- O1030: the stalls of the market: one keeper its own system places, one the campaign places (same spot as npcs)
+	shops = {{npc = "Keeper of Trials", city = "hold", town = 1, trade = "arms", stall = "stall_keeper_of_trials",
+		at = {58, 42, 7}, talk = {{58, 44, 7}}, sign = {57, 45, 7}, sign_id = 5348, text = "Salão das Provações\nHall of Trials"},
+		{npc = "Mordecai Ashwager", city = "hold", town = 1, trade = "tavern", stall = "stall_mordecai_ashwager", at = {56, 50, 7}},
+		{npc = "Cantor Velith", city = "hold", town = 1, trade = "lore", stall = "stall_cantor_velith", at = {54, 42, 7}}},
 }
 floor(40, 40, 60, 60, 7)
 floor(90, 90, 110, 110, 7)
@@ -300,6 +305,8 @@ local roomB = mkTeleport(53, 52, 7, {x = 210, y = 210, z = 7})
 tiles[key(48, 48, 7)].items[1] = mkItem(1650) -- a statue on the first stone spot
 local gateSign = mkItem(1438)       -- O974: the sign at the entry of act 2
 tiles[key(106, 101, 7)].items[1] = gateSign
+local stallSign = mkItem(5348)      -- O1030: the sign at the door of a stall
+tiles[key(57, 45, 7)].items[1] = stallSign
 
 local file = os.tmpname()
 local fh = assert(io.open(file, "w"))
@@ -337,15 +344,33 @@ eq(timers[1].ms, cfg.npcs.delayMs, "after the per-temple placements")
 eq(#X.idx.npcs, 3, "the plan: three NPCs of known kinds with a file name")
 local lb = mkNpc("Loot Buyer", {x = 47, y = 51, z = 7})
 standingNpcs[#standingNpcs + 1] = lb
+local kt = mkNpc("Keeper of Trials", {x = 52, y = 49, z = 7}) -- trials.lua put it by the temple (an older world)
+standingNpcs[#standingNpcs + 1] = kt
 timers[1].fn()
 local made = {}
 for _, o in ipairs(npcsMade) do made[#made + 1] = o.name .. "@" .. o.pos.x .. "," .. o.pos.y end
-eq(table.concat(made, " "), "Mordecai Ashwager@56,50 Warden Ysolde@50,44", "the city NPCs placed on their spots")
+eq(table.concat(made, " "), "Mordecai Ashwager@56,50 Warden Ysolde@50,44 Cantor Velith@54,42", "the city NPCs placed on their spots, the stall NPC no placer put down too")
 timers[2].fn()
-eq(#npcsMade, 2, "a second run places none again (they stand there)")
+eq(#npcsMade, 3, "a second run places none again (they stand there)")
 -- O991: the temple placer's Loot Buyer stood 3 tiles off its spot: it was moved onto the spot, not doubled
 eq(lb.pos.x .. "," .. lb.pos.y, "44,50", "the Loot Buyer of the temple placer moved onto its city spot")
 check(lb.master and lb.master.x == 44 and lb.master.y == 50, "its master position is the spot (it walks home there)")
+-- O1030: the stalls
+eq(#X.idx.shops, 3, "the stall plan")
+local st = stallSign.attr and stallSign.attr[ITEM_ATTRIBUTE_TEXT or "text"]
+check(st == "Salão das Provações\nHall of Trials", "the stall's sign carries its words in pt-BR and English")
+eq(kt.pos.x .. "," .. kt.pos.y, "58,42", "the Keeper of Trials its own system placed went behind its stall's counter")
+check(kt.master and kt.master.x == 58, "its master position is the stall")
+eq(#npcsMade, 3, "a stall NPC of its own system is moved, never made twice")
+eq(npcsMade[3].name .. "@" .. npcsMade[3].pos.x .. "," .. npcsMade[3].pos.y, "Cantor Velith@54,42",
+	"Cantor Velith (base town 11, no city of the world) stands in his stall")
+local sp = X.shopSpot("keeper of trials", Position(50, 50, 7))
+check(sp and sp.x == 58 and sp.y == 42 and sp.z == 7, "shopSpot: the stall by the temple")
+local sp2 = X.shopSpot("Keeper of Trials", nil, 1)
+check(sp2 and sp2.x == 58, "shopSpot: the stall by the town id")
+local sp3 = X.shopSpot("Keeper of Trials", Position(1, 1, 7))
+check(sp3 and sp3.x == 58 and sp3.y == 42, "shopSpot: an NPC asked for another town stands in its one stall (the world's map)")
+check(X.shopSpot("Loot Buyer", Position(50, 50, 7)) == nil, "shopSpot: no stall for an NPC with none")
 
 local step = steps[1].onStepIn
 local function stepOn(p, pos, from, aid)
