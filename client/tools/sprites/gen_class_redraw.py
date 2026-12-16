@@ -7,6 +7,7 @@
     python3 -I gen_class_redraw.py numbers                     # the audit numbers of every sheet (lean, height, rim, walk, mask)
     python3 -I gen_class_redraw.py build DAT SPR OUT_DIR       # the looks of the table rewritten in place (import_art_things.py, mode=replace)
     python3 -I gen_class_redraw.py live DAT SPR                # a built pair holds every look of the table as its sheet says
+                                                               # (below pair 122 the pair 121 idle breath passes as pending, O1028)
 
 Owner 2026-11-17: the class outfits that miss the stock bar are drawn again, same name and theme. The O610 audit names them:
 the ten donor B class outfits 1551 to 1560 (upright camera, too tall, 3x3 tiles, no outline, no colour template) and every
@@ -26,7 +27,8 @@ to the tool, and nothing is held in the hands (a held weapon comes and goes betw
   by where they sit along the figure (yellow, red, green, blue; the client multiplies them by the player's colours). `accent`
   is hue ranges joined by +: LO-HI degrees (it may wrap through 0), LO-HI@SATMIN for a range that must stay clear of skin,
   `white` for pale cloth and plate;
-  `idle` 4: a breath of 4 pictures (the standing picture one row taller in the middle phases; the old looks 2060 / 2061, 2062 /
+  `idle` 4: a breath of 4 pictures (rest, half, full, half: the standing picture 0, 1, 2, 1 rows taller, fun_costume_motion.BREATH_ROWS;
+  O1028: until pair 121 it was 0, 1, 1, 1, a twitch, fix_idle_breath.py made phase 2 again; the old looks 2060 / 2061, 2062 /
   2063, 2067 / 2068 had an idle of their own), else one picture;
   `addons` templar | monk: the two addon overlays (pattern y 1 and 2) drawn by script on every placed picture (templar: a halo, two
   ice crystals on the shoulders; monk: a red headband with tails, a staff across the back). The server gives every class look both
@@ -403,7 +405,7 @@ def walk_dir(st, anim, d):
 def make_sheet(r, src):
     """the sheet of a row from the PixelLab download SRC/KEY (rotations/DIR.png, animations/ANIM/DIR/frame_NNN.png)"""
     import numpy as np
-    from fun_costume_motion import find_state, lock_palette, breath_cycle
+    from fun_costume_motion import find_state, lock_palette, breath_cycle, BREATH_ROWS
     st = find_state(os.path.join(src, r['key']))
     refs = {d: load(os.path.join(st, 'rotations', d + '.png')) for d in DIR_NAMES}
     ranges = accents_of(r)
@@ -416,7 +418,7 @@ def make_sheet(r, src):
         if len(names) != WALK:
             raise SystemExit('%s: %s has %d walk pictures, %d wanted' % (r['key'], ad, len(names), WALK))
         walk = lock_palette([load(os.path.join(ad, n)) for n in names], list(refs.values()), 1)
-        idle = breath_cycle(refs[d], ni) if ni > 1 else [refs[d]]
+        idle = breath_cycle(refs[d], ni, BREATH_ROWS) if ni > 1 else [refs[d]]
         todo[d] = [outline(a) for a in idle + walk]
 
     def lost_at(disp):
@@ -572,44 +574,82 @@ def build(dat, spr, out_dir):
         os.remove(things)
 
 
-def live(dat_path, spr_path):
+def look_differs(dat, spr, look, r, s):
+    """cells of a pair's look that differ from sheet `s` of row r (None: not the layout of the table)"""
     import numpy as np
+    from datspr import sprite_index
+    t = dat.outfit(look)
+    gs = t.groups
+    if len(gs) != 2 or (gs[0][0], gs[0][1], gs[0][3], gs[0][4], gs[0][7], gs[1][7]) != (2, 2, 2, 4, n_idle(r), WALK) \
+            or gs[0][5] != n_addons(r) or t.flags.get('displacement') != (int(r['disp']), int(r['disp'])):
+        return None
+
+    class G:
+        pass
+    row, bad = 0, 0
+    for g in gs:
+        o = G()
+        o.w, o.h, o.layers, o.px, o.py, o.pz, o.phases, o.sprites = g[0], g[1], g[3], g[4], g[5], g[6], g[7], g[8]
+        for ph in range(o.phases):
+            for layer in range(2):
+                for x, y in ((x, y) for y in range(o.py) for x in range(4)):
+                    c = np.zeros((CELL, CELL, 4), np.uint8)
+                    for hh in range(2):
+                        for ww in range(2):
+                            a = spr.sprite(o.sprites[sprite_index(o, x, y, 0, layer, ph, ww, hh)])
+                            if a is not None:
+                                c[(1 - hh) * 32:(2 - hh) * 32, (1 - ww) * 32:(2 - ww) * 32] = a
+                    c[c[..., 3] == 0] = 0
+                    if not (c == cell(s, layer, x, row, y)).all():
+                        bad += 1
+            row += 1
+    return bad
+
+
+# O1028: the class rows of 4 idle phases had the old breath (0, 1, 1, 1 rows: phases 1, 2 and 3 one picture, A B B B); from pair 122
+# phase 2 is the full breath (fix_idle_breath.py rewrites the sheets and the looks). Their pair 121 form is the sheet with idle phase 2
+# the picture of phase 1 (art, template and addon layers), which `live` takes while client_pair.PAIR_ASSETS is under PAIR_IDLE_BREATH.
+PAIR_IDLE_BREATH = 122
+
+
+def pair121_sheet(r, s):
+    """the pair 121 form of a row's sheet: a row of 4 idle phases with idle phase 2 the picture of phase 1; any other row as it is"""
+    if n_idle(r) != 4:
+        return s
+    o = s.copy()
+    o[2 * CELL:3 * CELL] = s[1 * CELL:2 * CELL]
+    return o
+
+
+def pair_assets():
+    sys.path.insert(0, os.path.join(HERE, '..', '..', '..', 'server', 'tools'))
+    try:
+        import client_pair
+        return int(client_pair.PAIR_ASSETS)
+    except (ImportError, AttributeError, ValueError):
+        return 0
+
+
+def live(dat_path, spr_path, assets=None):
     sys.path.insert(0, HERE)
-    from datspr import Dat, Spr, sprite_index
+    from datspr import Dat, Spr
     dat, spr = Dat(dat_path), Spr(spr_path)
-    bad = 0
+    pending_ok = (pair_assets() if assets is None else assets) < PAIR_IDLE_BREATH
+    bad, pending = 0, 0
     for r in rows():
         s = read_sheet(r)
         for look in looks_of(r):
-            t = dat.outfit(look)
-            gs = t.groups
-            if len(gs) != 2 or (gs[0][0], gs[0][1], gs[0][3], gs[0][4], gs[0][7], gs[1][7]) != (2, 2, 2, 4, n_idle(r), WALK) \
-                    or gs[0][5] != n_addons(r) or t.flags.get('displacement') != (int(r['disp']), int(r['disp'])):
+            n = look_differs(dat, spr, look, r, s)
+            if n is None:
                 print('look %d: not the layout of the table' % look)
                 bad += 1
                 continue
-
-            class G:
-                pass
-            row = 0
-            for g in gs:
-                o = G()
-                o.w, o.h, o.layers, o.px, o.py, o.pz, o.phases, o.sprites = g[0], g[1], g[3], g[4], g[5], g[6], g[7], g[8]
-                for ph in range(o.phases):
-                    for layer in range(2):
-                        for x, y in ((x, y) for y in range(o.py) for x in range(4)):
-                            c = np.zeros((CELL, CELL, 4), np.uint8)
-                            for hh in range(2):
-                                for ww in range(2):
-                                    a = spr.sprite(o.sprites[sprite_index(o, x, y, 0, layer, ph, ww, hh)])
-                                    if a is not None:
-                                        c[(1 - hh) * 32:(2 - hh) * 32, (1 - ww) * 32:(2 - ww) * 32] = a
-                            c[c[..., 3] == 0] = 0
-                            if not (c == cell(s, layer, x, row, y)).all():
-                                bad += 1
-                    row += 1
+            if n and pending_ok and n_idle(r) == 4 and look_differs(dat, spr, look, r, pair121_sheet(r, s)) == 0:
+                pending += 1        # the pair 121 form of the idle breath (O1028)
+                continue
+            bad += n
     n = sum(len(looks_of(r)) for r in rows())
-    print('class redraw live: %d looks of %d sheets, %d cells differ' % (n, len(rows()), bad))
+    print('class redraw live: %d looks of %d sheets, %d pending (pair 121 idle breath), %d cells differ' % (n, len(rows()), pending, bad))
     return 1 if bad else 0
 
 

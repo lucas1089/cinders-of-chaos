@@ -9,7 +9,10 @@ figure (rest, half, full, half: 0 / 1 / 2 / 1 rows taller, three distinct pictur
 hard alpha; the old default of fun_costume_motion keeps its 0 / 1 / 1 / 1); then the whole way on a synthetic set: a synthetic
 PixelLab drop, an input pair holding it in the old form, `apply` once (a second run leaves it, a folder in neither form refused),
 `tables` (the old forms kept), `build` rewrites the outfit in place (live passes, the old form pending under pair 122 and a problem from
-it, a second build writes nothing, a pair in neither form refused). Needs numpy and Pillow (the fx venv). Nothing drawn here is art."""
+it, a second build writes nothing, a pair in neither form refused). The player looks: the class redraws of 4 idle phases and the 12 fun
+costumes named in the record after the monsters, their committed idle rest / half / full / half with the feet fixed, the template inside
+the art, the Templar halo on the head at the full breath, the pair 121 forms (A B B B sheets, fun_costumes.pair121.sums); the class
+breath on a synthetic templar sheet (template and addons with the art). Needs numpy and Pillow (the fx venv). Nothing drawn here is art."""
 import os
 import shutil
 import sys
@@ -54,6 +57,48 @@ def committed():
         t = F.live_form(set_, assets=121)
         check(t is not None and F.live_form(set_, assets=122) is None, '%s: the pair 121 form under 122 only' % set_)
     check(MC.problems() == [], 'the craft fix takes the new breath of its rows: %s' % MC.problems())
+    players = F.player_rows()
+    check([o for s, _k, o in players if s == 'classredraw'] == [2060, 2061, 2062, 2063, 2067, 2068],
+          'the class redraws of 4 idle phases: Mystic, Elementalist, Templar (%s)' % players)
+    check([o for s, _k, o in players if s == 'costume'] == list(range(3511, 3523)), 'the 12 fun costumes 3511-3522')
+    check(len(F.record_rows()) == len(rows) + len(players), 'the record names the player looks after the monsters')
+    import gen_class_redraw as C
+    import gen_fun_costumes as FC
+    for set_, key, _o in players:
+        if set_ == 'classredraw':
+            r = F.class_row(key)
+            sh = C.read_sheet(r)
+            layers = [(0, 0), (1, 0)] + [(0, y) for y in range(1, C.n_addons(r))]
+            for x in range(4):
+                fr = [C.cell(sh, 0, x, p) for p in range(4)]
+                tops = [int(np.nonzero(a[..., 3])[0].min()) for a in fr]
+                feet = [int(np.nonzero(a[..., 3])[0].max()) for a in fr]
+                if [tops[0] - t for t in tops] != [0, 1, 2, 1] or len(set(feet)) != 1:
+                    check(False, '%s %s %d: tops %s, feet %s' % (set_, key, x, tops, feet))
+                for p in range(4):
+                    if ((C.cell(sh, 1, x, p)[..., 3] > 0) & ~(fr[p][..., 3] > 0)).any():
+                        check(False, '%s %s %d phase %d: template outside the art' % (set_, key, x, p))
+                if len({C.cell(sh, l, x, p, y).tobytes() for p in range(4) for l, y in layers[:1]}) != 3:
+                    check(False, '%s %s %d: A B C B is three pictures' % (set_, key, x))
+                old = C.pair121_sheet(r, sh)
+                if not all(np.array_equal(C.cell(old, l, x, 2, y), C.cell(old, l, x, 1, y)) for l, y in layers):
+                    check(False, '%s %s %d: the pair 121 form is A B B B in every layer' % (set_, key, x))
+            if C.n_addons(r) > 1:
+                (hx, hy), _f, _w = C.anchors(C.cell(sh, 0, 2, 2)[..., 3] > 0)
+                halo = np.nonzero(C.cell(sh, 0, 2, 2, 1)[..., 3])[0]
+                check(halo.max() < hy + 2 and halo.min() >= hy - 6, '%s: the halo sits on the head at the full breath' % key)
+        else:
+            fr = FC.read_sheet(F.costume_row(key))
+            for d in range(4):
+                c = [fr[('idle', d, p)] for p in range(4)]
+                tops = [int(np.nonzero(a[..., 3])[0].min()) for a in c]
+                feet = [int(np.nonzero(a[..., 3])[0].max()) for a in c]
+                if [tops[0] - t for t in tops] != [0, 1, 2, 1] or len(set(feet)) != 1:
+                    check(False, '%s %s %d: tops %s, feet %s' % (set_, key, d, tops, feet))
+    t121 = FC.read_sums(FC.PAIR121_SUMS)
+    check(sorted(t121) == sorted(FC.read_sums()) and all((t121[k] == v) == (int(k) > 3522) for k, v in FC.read_sums().items()),
+          'fun_costumes.pair121.sums: the costumes differ, the moth and the ring are as they were')
+    check(C.PAIR_IDLE_BREATH == FC.PAIR_IDLE_BREATH == F.PAIR, 'the class redraw and costume pending gates are pair 122')
     # every committed idle of the three sets: rest, half, full, half
     for set_, key, _o in rows:
         path = F.folder_of(set_, key)
@@ -95,9 +140,51 @@ def rule():
     check([otops[0] - t for t in otops] == [0, 1, 1, 1], 'the default breath of fun_costume_motion keeps its bytes (0 / 1 / 1 / 1)')
 
 
+def class_rule():
+    """the class breath on a synthetic templar sheet: phases 1 and 3 kept, phase 2 the full breath, the template inside the art and
+    in the zones of gen_class_redraw.template, the addons drawn again on the new art, the pair 121 form A B B B"""
+    import gen_class_redraw as C
+    r = {'key': 'x', 'idle': '4', 'addons': 'templar'}
+    CE = C.CELL
+    sh = np.zeros((12 * CE, 24 * CE, 4), np.uint8)
+    for x in range(4):
+        art = np.zeros((CE, CE, 4), np.uint8)
+        art[20:56, 18:34] = (40, 40, 60, 255)
+        art[30:40, 22:30] = (140, 140, 140, 255)
+        tpl = np.zeros_like(art)
+        tpl[30:35, 22:30] = (255, 0, 0, 255)
+        tpl[35:40, 22:30] = (0, 255, 0, 255)
+        old = [a for a in M.breath_cycle(art, 4)]
+        for p in range(4):
+            col = x * CE
+            sh[p * CE:(p + 1) * CE, col:col + CE] = old[p]
+            for y, paint in enumerate(C.ADDON_KINDS['templar'], 1):
+                sh[p * CE:(p + 1) * CE, (y * 8 + x) * CE:(y * 8 + x + 1) * CE] = paint(old[p], x)
+        sh[0:CE, (4 + x) * CE:(5 + x) * CE] = tpl
+    new = F.class_breath(r, sh)
+    for x in range(4):
+        tops = [int(np.nonzero(C.cell(new, 0, x, p)[..., 3])[0].min()) for p in range(4)]
+        check(tops == [20, 19, 18, 19], 'class breath: 0 / 1 / 2 / 1 rows (%s)' % tops)
+        check(np.array_equal(C.cell(new, 0, x, 1), C.cell(sh, 0, x, 1)) and np.array_equal(C.cell(new, 0, x, 3), C.cell(sh, 0, x, 3)),
+              'class breath: the half phases are the old ones')
+        for p in range(4):
+            t, a = C.cell(new, 1, x, p), C.cell(new, 0, x, p)
+            check(not ((t[..., 3] > 0) & ~(a[..., 3] > 0)).any() and 80 <= (t[..., 3] > 0).sum() <= 96, 'class breath: the template moves with the art')
+            for y, paint in enumerate(C.ADDON_KINDS['templar'], 1):
+                check(np.array_equal(C.cell(new, 0, x, p, y), paint(a, x)), 'class breath: addon %d drawn on the art of phase %d' % (y, p))
+        old = C.pair121_sheet(r, new)
+        check(np.array_equal(C.cell(old, 0, x, 2, 1), C.cell(sh, 0, x, 2, 1)) and np.array_equal(C.cell(old, 1, x, 2), C.cell(old, 1, x, 1)),
+              'the pair 121 form: phase 2 the picture of phase 1 in every layer')
+    check(np.array_equal(F.class_breath(r, new), new), 'class breath: a second run leaves it')
+    fr = {('idle', d, p): a for d in range(4) for p, a in enumerate(M.breath_cycle(blob(), 4))}
+    fr2 = F.costume_breath(fr)
+    tops = [int(np.nonzero(fr2[('idle', 0, p)][..., 3])[0].min()) for p in range(4)]
+    check(tops == [8, 7, 6, 7] and F.player_same(F.costume_breath(fr2), fr2), 'costume breath: 0 / 1 / 2 / 1 rows, once (%s)' % tops)
+
+
 def pipeline():
     tmp = tempfile.mkdtemp(prefix='o1027test')
-    saved = (F.ART, F.RECORD, F.ORDER, A.ROOT)
+    saved = (F.ART, F.RECORD, F.ORDER, A.ROOT, F.PLAYER_ORDER)
     quiet = dict(log=lambda *_: None)
     try:
         dr = os.path.join(tmp, 'drop')
@@ -109,7 +196,7 @@ def pipeline():
         for d, s in zip(F.DIRS, F.STANDING):
             for f, a in zip(F.idle_files(os.path.join(root, 'alpha'), d), M.breath_cycle(F._load(os.path.join(root, 'alpha', s)), 4)):
                 F._save(f, a)
-        F.ART, F.RECORD, F.ORDER, A.ROOT = art, os.path.join(art, 'idle_breath.csv'), ('apex',), root
+        F.ART, F.RECORD, F.ORDER, A.ROOT, F.PLAYER_ORDER = art, os.path.join(art, 'idle_breath.csv'), ('apex',), root, ()
         want = ((None, 'alpha', 'redraw'),)
         ms = A.measured(root, want, first=3)
         table, sums, old_t, old_s = F.set_paths('apex')
@@ -171,13 +258,14 @@ def pipeline():
         else:
             check(False, 'apply did not refuse a folder in neither form')
     finally:
-        F.ART, F.RECORD, F.ORDER, A.ROOT = saved
+        F.ART, F.RECORD, F.ORDER, A.ROOT, F.PLAYER_ORDER = saved
         shutil.rmtree(tmp, ignore_errors=True)
 
 
 def main():
     committed()
     rule()
+    class_rule()
     pipeline()
     check(F.main(['build', 'a']) == 2 and F.main(['nothing']) == 2, 'usage')
     print('fix_idle_breath_test: %s' % ('ok' if not failed else '%d failed' % failed))
