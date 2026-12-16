@@ -32,6 +32,10 @@ in sorted order) before and after; `apply` refuses a folder in neither form. The
 their pair 116 forms are kept as art_import/<set>.pair116.csv / .sums and the sets' `live` takes them while client_pair.PAIR_ASSETS is
 under PAIR (117). `build` rewrites the outfits in a pair 116 in place (gen_pixellab_monsters.rewrite_outfits: new sprite records
 appended, every other thing byte for byte). Needs numpy and Pillow (the fx venv).
+
+O1028 (pair 122): fix_idle_breath.py gave the idle of the apex and drive rows a new breath after this fix; `check` takes its after form
+(art_import/idle_breath.csv) as fixed, `live` passes the fixed form with the old breath while PAIR_ASSETS is under 122, and `build` on
+pair 116 now writes the new breath (the sums are the pair 122 ones; pair 117 is built and live, so it is not built again).
 """
 import csv
 import glob
@@ -498,6 +502,7 @@ def problems():
     before form's outfit; the record names the rows of FIXES in order"""
     import gen_drive_monsters as D
     import gen_wst_outfits as W
+    import fix_idle_breath as IB
     out = []
     rec = record_rows()
     want = [(s, k) for s, k, _o, _m, _p in FIXES]
@@ -508,7 +513,7 @@ def problems():
         if r['outfit'] != str(oid) or r['ops'] != ops_text(ops):
             out.append('%s %s: the record says outfit %s, %s; FIXES says %d, %s' % (set_, key, r['outfit'], r['ops'], oid, ops_text(ops)))
         now = digest(folder_of(set_, key))
-        if now != r['after']:
+        if now != r['after'] and now != IB.after_of(set_, key, r['after']):   # O1028: the new idle breath of a fixed row
             out.append('%s %s: the pictures are %s, not the fixed form %s (run apply)' % (set_, key, now, r['after']))
         table, sums, old_t, old_s = set_paths(set_)
         if not (os.path.exists(old_t) and os.path.exists(old_s)):
@@ -580,6 +585,7 @@ def live(dat, spr, log=print, assets=None):
     """every fixed outfit as the set's sums have it; while client_pair.PAIR_ASSETS is under PAIR its pair 116 form passes as pending.
     The sets' own `live` hold the rest (shape, durations, pixels, standing point)."""
     import gen_wst_outfits as W
+    import fix_idle_breath as IB
     from datspr import Dat, Spr
     a = pair_assets() if assets is None else assets
     out, pending = [], 0
@@ -595,6 +601,8 @@ def live(dat, spr, log=print, assets=None):
         if a < PAIR and got == W.read_sums(old_s).get(str(oid)):
             pending += 1
             continue
+        if a < IB.PAIR and got == IB.old_sum(set_, oid):
+            continue        # O1028: the fixed form with the old idle breath, live until pair 122 (fix_idle_breath.py live holds it)
         out.append('outfit %d (%s): neither the fixed form of %s nor%s the pair 116 one' % (
             oid, key, os.path.basename(sums), '' if a < PAIR else ' (from pair %d)' % PAIR))
     log('live: %d fixed outfits checked, %d pending (pair 116 form, PAIR_ASSETS %d), %d problems' % (len(FIXES), pending, a, len(out)))

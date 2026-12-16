@@ -8,7 +8,7 @@ colours of the standing picture. A figure keeps the limbs PixelLab moved; `lock_
 standing pictures. No third-party code, numpy and Pillow only.
 
     hop_cycle(a, n=12)          # n phases of two hops with a waddle (n a multiple of 6)
-    breath_cycle(a, n=4)        # n phases of a slow stretch
+    breath_cycle(a, n=4)        # n phases of a slow stretch (rows=BREATH_ROWS: rest, half, full, half; O1028)
     lock_palette(frames, refs)  # every pixel the nearest colour of the reference pictures, hard alpha
 """
 import math
@@ -72,13 +72,19 @@ def hop_cycle(a, n=12, scale=1.0):
     return out
 
 
-def breath_cycle(a, n=4):
-    """n phases of a breath: the picture one row taller for the middle phases"""
+BREATH_ROWS = 2     # O1028: the stretch of a full breath in rows; 4 phases give 0, 1, 2, 1 rows (rest, half, full, half)
+
+
+def breath_cycle(a, n=4, rows=1.4):
+    """n phases of a breath: the picture up to `rows` rows taller at the middle phase, the bottom row (the feet) kept. The default 1.4
+    is the old breath (4 phases: 0, 1, 1, 1 rows, a rest picture then one taller picture held: a twitch, not a breath); the sets of
+    pair 81 / 84 / 94 that had it take rows=BREATH_ROWS from pair 122 (fix_idle_breath.py, O1028). Other callers keep 1.4, so their
+    committed frames stay byte for byte."""
     h = bbox(a)[3] - bbox(a)[1] + 1
     out = []
     for i in range(n):
         up = 0.5 - 0.5 * math.cos(2 * math.pi * i / n)
-        out.append(morph(a, 1.0, (h + round(up * 1.4)) / float(h)))
+        out.append(morph(a, 1.0, (h + round(up * rows)) / float(h)))
     return out
 
 
