@@ -353,11 +353,8 @@ RICH_PROBE = {'Glacial Doom', 'Doomtide', 'Primordial Squall', 'Colossus Fall', 
 HEADING_PAIR = 77                 # O711 follow-up: a line and a wave heading north, south and west (effects 5394..5441)
 HEADING_DIRS = {'north': 0, 'south': 2, 'west': 3}    # the direction constants of the engine
 NOKIT_ALLOWED = {
-    # O1033: from client pair 73 the line of these two is one pack beam of data/lib/chaos_area_fx.lua (C.beams), sent to each
-    # spectator (the mock has none), and the awakened cast keeps that beam instead of the kit line. Seen once the probe handed the
-    # pair libraries the run's pair; open: route the beam through the awakened look or keep it by design (owner)
-    'Lance of Vigil': 'pack beam of chaos_area_fx.lua from pair 73 (O1033, open)',
-    'Soulrend Beam': 'pack beam of chaos_area_fx.lua from pair 73 (O1033, open)',
+    # O1039: Lance of Vigil and Soulrend Beam drew the pack beam of chaos_area_fx.lua (C.beams) in an awakened cast; the attack kit
+    # skips the beam while the awakened look runs, so they send the kit line now (owner 2026-12-16 "use o efeito de despertada")
 }
 
 

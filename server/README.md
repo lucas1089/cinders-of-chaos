@@ -39813,6 +39813,35 @@ the engine's own globals.
   The pair libraries also reach the awakened runs at pairs 76 and 77: from pair 73 the awakened Lance of Vigil and Soulrend Beam draw
   the pack beam of `chaos_area_fx.lua` (C.beams) and send no kit effect, so they are rows of NOKIT_ALLOWED in `check_spell_fx.py`, open.
 
+### Live pair effects fixed (O1039)
+
+Owner 2026-12-16 (pt-BR): "Troque os efeitos das seis magias e use o efeito de despertada". `spell_fx_live_open.csv` is empty now and
+NOKIT_ALLOWED too; `check_spell_fx.py` passes with no open row. Looks only: no damage, area, timing or target changes.
+
+* **The six spells** send an effect of their own element (or one with no element) of the same shape and role, all held by pair 121.
+  The new spells' picks are hand rows of `data/spells/new_spell_pack_overrides.csv`; its new `element` column names the element the
+  pick must hold where the code art name had another (`map_new_spell_pack_fx.py` then holds the pick to it). Five rule picks of other
+  spells that would have moved onto the freed effects are held by hand rows as they were.
+
+  | Spell | Before | After |
+  |---|---|---|
+  | Tear in the Weave (death), each implosion | 5300 ab_arcane_clock (arcane) | 647 big_nova_void_7 (our void nova, 7 tiles; `chaos_area_fx.lua` spellBursts) |
+  | Split Arrow (physical), the hit | 8191 mv_impact_holy_strike_radiant (holy) | 8955 sc3_glass_break (a burst of splinters) |
+  | Four Winds of the Weave (energy), fire wave | 6653 m3_blaze_shard_drop (fire) | 7999 mv_aura_wind_cyclone_storm (energy) |
+  | Four Winds of the Weave (energy), earth wave | 8186 mv_impact_heavy_smash_earth (earth) | 8483 sc3_thunder_gyre (energy) |
+  | Backstab Rush (physical), each dash tile | 8085 mv_fx_smoke_bomb_shadow (death) | 8313 mv_status_stealth_wind (no element) |
+  | Crescent Moon Wave (physical), the cone | 5701 m3_celestial_exhalation set (holy) | 6437 m3_steel_fissure set (no element) |
+  | Falling Petal Counter (physical), each tile | 8617 sc3_arcane_bloom (arcane) | 7503 m4_amb_falling_petals (no element) |
+
+* **Forms that convert the element.** `data/lib/chaos_new_spell_fx.lua` C.converted(): while a SHIFT / ASCEND Form converts a cast to
+  an element other than the spell's own (`ChaosSpellForms.castConversion`, `ChaosSpellForms.element`), C.at, C.headed and C.shoot
+  answer false. The spell then draws its fallback (`fx` / `shot`), which the Forms swap to the effects of the new element
+  (`chaos_spell_forms.lua` swapFor), as for every older spell. A Form that keeps the element, and the plain cast, keep the pair 121 art.
+  This closed the 73 Form rows (Void Palm and Requiem of the Hollow with ASCEND, Last Rite and Wall of Dawn, Weave Rupture SHIFT:ice ...).
+* **Awakened beams.** `_attackkit.lua` beam(): while an awakened look runs (`ChaosAwakenedLook.cast()`, pair 76 and up) the pack
+  beam is skipped, so the line goes tile by tile and its first send becomes the kit line (`af_holy_line`, `af_death_line` and their
+  headings). Lance of Vigil and Soulrend Beam left NOKIT_ALLOWED.
+
 ## Donor effects (O525)
 
 Owner 2026-11-12: "Todos" on a sheet of the 40 best effects of the owner's donor client (docs/CREDITS.md "Owner-supplied spell effects"). Client pair 68 appends them as effect ids 4703 to 4742
