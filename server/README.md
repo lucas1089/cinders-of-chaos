@@ -14694,6 +14694,10 @@ Since 2026-12-15 the committed `loadtest_hunt.lua` does three of these too: a fu
 to the target, and the hand weapons of the class's starter kit at login (`tests/loadtest_hunt_test.lua`). Its target range
 (5 sqm), health (no x3, healed below half) and check (every bot once in 2 s) stay as they were. Its minute line gives
 `armed`, `faced` and `mana_used`: a run with `armed` below `bots` or `mana_used` at 0 does not cast as these runs did.
+Two differences from real players remain. The mana top-up goes through the engine's mana change, so the spectators
+may get a "+mana" text for each bot about once in 2 s: a little traffic a player does not make. With `--pull` the
+bot's next step turns it away again, so a high `faced` is expected. The first live run is also the first live check of
+`setDirection` and `addItem` into a hand slot: keep its `[loadtest-hunt]` lines with the report.
 
 Each run holds 10 minutes after the ramp. The numbers cover the steady state, from ramp end + 60 s on (about 530 s).
 - **Lag**: the probe's timer lag. Its floor is about 50 ms.
