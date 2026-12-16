@@ -1,13 +1,17 @@
 -- Pure helpers of the marks over NPC heads (O415; no client API), tested by npcmarkmath_test.lua.
 -- The server (poi.lua action npcmarks) says which NPC, by name, has a quest for this character: new (a gold "!": a quest
--- to start), ready (a gold "?": a step to turn in or report here), locked (a grey "!": a quest that waits for a level).
+-- to start), ready (a gold "?": a step to turn in or report here), progress (a grey "?": a quest of this NPC in progress,
+-- O1031), locked (a grey "!": a quest that waits for a level).
 -- npcmarks.lua draws one small image over each such NPC in view. The screen maths is the same as the NPC dialogue's
 -- (game_npctalk): the visible tiles fill the map widget, a walking creature is drawn back toward the tile it left.
 NpcMarkMath = {}
 local M = NpcMarkMath
 
 M.ICONS = '/images/chaos/mapmarkers/'
-M.MARKS = { new = 'npcmark_new', ready = 'npcmark_ready', locked = 'npcmark_locked' }
+-- O1031: progress (a grey "?": a quest of this NPC the character is on, not ready to turn in yet)
+M.MARKS = { new = 'npcmark_new', ready = 'npcmark_ready', progress = 'npcmark_progress', locked = 'npcmark_locked' }
+M.BOB_MS = 1000              -- O1031: the mark rises and sinks once a second
+M.BOB_PX = 1.5               -- by this many art pixels (times the mark's scale on screen)
 M.WIDTH, M.HEIGHT = 16, 24   -- the art (client/tools/gen_mapmarker_art.py)
 M.TICK_MS = 33               -- how often the marks follow the NPCs and the camera while any is in view
 M.MAX = 40                   -- marks the client keeps
@@ -126,6 +130,21 @@ function M.place(mapRect, stretch, spriteSize, center, dispY, lift, gap)
     return nil
   end
   return x, y, w, h
+end
+
+-- O1031: the soft bob of the marks: a vertical offset in screen pixels at clock `ms` for a mark drawn at `scale` (the
+-- art times the map's stretch, M.size). A sine over M.BOB_MS of M.BOB_PX art pixels, rounded to whole screen pixels;
+-- `phase` (0..1) shifts one NPC's mark so the marks of a crowd do not move as one. Negative is up.
+function M.bob(ms, scale, phase)
+  local t = ((tonumber(ms) or 0) % M.BOB_MS) / M.BOB_MS + (tonumber(phase) or 0)
+  local px = M.BOB_PX * math.max(0.75, math.min(2, tonumber(scale) or 1))
+  local v = -math.sin(2 * math.pi * t) * px
+  return v >= 0 and math.floor(v + 0.5) or -math.floor(-v + 0.5)
+end
+
+-- a phase 0..1 from a creature id, so neighbours bob out of step
+function M.phase(id)
+  return ((tonumber(id) or 0) % 7) / 7
 end
 
 -- which tracked creatures get a widget: {id = {name, ...}} + the marks by name -> list of {id, mark}, ordered by id

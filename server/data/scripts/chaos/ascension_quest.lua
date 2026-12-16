@@ -155,8 +155,11 @@ function S.npcMarks(player)
 	if not ok then
 		if code == "level" then
 			local marks = ChaosPoi and ChaosPoi.cfg and ChaosPoi.cfg.marks or {}
-			if marks.locked == true and stageOf(player) == Q.STAGE.NONE then
+			local stage = stageOf(player)
+			if marks.locked == true and stage == Q.STAGE.NONE then
 				return {{npc = name, mark = "locked"}}
+			elseif stage > Q.STAGE.NONE and stage < Q.STAGE.DONE then
+				return {{npc = name, mark = "progress"}} -- O1031: started, the level fell under it
 			end
 		end
 		return {}
@@ -164,10 +167,13 @@ function S.npcMarks(player)
 	local stage = stageOf(player)
 	if stage == Q.STAGE.NONE then
 		return {{npc = name, mark = "new"}}
+	elseif stage == Q.STAGE.PROOF then
+		return {{npc = name, mark = "progress"}} -- O1031: the proof in the field (grey "?")
 	elseif stage == Q.STAGE.TRIAL then
 		if getS(player, K().cooldown) - now() <= 0 then
 			return {{npc = name, mark = "ready"}}
 		end
+		return {{npc = name, mark = "progress"}} -- O1031: the door is shut after a failed trial
 	elseif stage == Q.STAGE.CHOICE then
 		return {{npc = name, mark = "ready"}}
 	end

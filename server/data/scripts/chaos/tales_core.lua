@@ -529,6 +529,9 @@ function M.npcMarks(stateOf, level, opts)
 				out[#out + 1] = {npc = archivist, mark = "ready"}
 			elseif step and step.kind == "talk" and step.npc then
 				out[#out + 1] = {npc = step.npc, mark = "ready"}
+			elseif step and archivist then
+				-- O1031: a field step (kill, elite, visit): the tale is in progress, grey "?" over its giver
+				out[#out + 1] = {npc = archivist, mark = "progress"}
 			end
 		end
 	end

@@ -635,6 +635,28 @@ function K.questSteps(idx, act, qcfg)
 	return steps
 end
 
+-- O1031: the mark over the act's quest giver (poi.lua mark sources): gold "!" while the act's quest waits for its first
+-- talk (the act to start), grey "?" once it runs (the zones and the boss are out in the field; the act ends at the
+-- boss, not back at the giver). step = the character's step index (0 or 1 before the talk). -> {{npc, mark}} or {}
+function K.npcMarks(idx, act, steps, step)
+	if not act then
+		return {}
+	end
+	local giver = K.questGiver(idx, act)
+	if not giver or not giver.name then
+		return {}
+	end
+	local i = math.max(1, math.floor(tonumber(step) or 1))
+	local s = steps and steps[i]
+	if not s then
+		return {}
+	end
+	if s.kind == "talk" then
+		return {{npc = giver.name, mark = "new"}}
+	end
+	return {{npc = giver.name, mark = "progress"}}
+end
+
 -- the act a character plays: the first act whose bit is not set, or nil once every act is done
 function K.currentAct(idx, mask)
 	for _, act in ipairs(idx.acts) do
