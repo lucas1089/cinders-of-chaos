@@ -47515,7 +47515,7 @@ for more changes before pair 122.
   `tests/wide_missiles_test.lua` in the server loop; `tools/map_spellcraft4_fx_test.py`;
   `client/tools/sprites/gen_spellcraft4_fx_test.py`.
 
-## NPC looks (O1035) (`tools/install_npc_looks.py` step `npclooks`, `data/npc/npc_looks.csv`, `data/npc/npc_look_facts.csv`)
+## NPC looks (O1035) (`tools/install_npc_looks.py` step `npclooks`, `data/npc/npc_looks.csv`, `data/npc/npc_look_facts.csv`, `data/npc/npc_look_same.csv`, `data/npc/npc_look_base.csv`)
 
 Owner 2026-12-16: "Pode trocar os looks dos NPCs." Town NPCs now look alive. They no longer look like monsters.
 
@@ -47523,10 +47523,11 @@ Owner 2026-12-16: "Pode trocar os looks dos NPCs." Town NPCs now look alive. The
 - The step runs after `npccurrency`, so after `npcnames` has renamed the files. It rewrites the one `<look .../>` of each file. Tabs and CRLF are kept.
 - It skips our own NPC files. Those are edited in `data/npc/` directly.
 - A file already on its new look counts as done. A file on another look is listed and left alone. A row above the recorded pair waits.
-- Every new look is one of the 26 player body outfits with a moving idle at pair 121. Each has a colour mask and 3 addon patterns.
-- `data/npc/npc_look_facts.csv` holds those facts. Write it with `install_npc_looks.py --write-facts Tibia.dat`.
+- Every new look of a person is a player body outfit with a moving idle at pair 121. Each has a colour mask and 3 addon patterns.
+- `data/npc/npc_look_facts.csv` holds the facts of 222 looks: idle, layers, addon patterns and the mask pixels of head, body, legs and feet.
+  - Write it with `install_npc_looks.py --write-facts Tibia.dat`. It reads the `Tibia.spr` beside the dat.
 - No new look is a hunt monster look, a class look or a store look. The test holds that against `look_idle.csv`, `player_looks.csv` and our monster files.
-- Colours are dark or muted. They differ per town, so one town shows no two NPCs on the same look and colours.
+- Colours are dark or muted.
 
 Groups of the table:
 
@@ -47538,6 +47539,8 @@ Groups of the table:
 | d | 36 | placed NPCs on hunt monster looks: the start towns first, then the rest |
 | f | 126 | towns where many NPCs shared one look, spread over the idle outfits and colours |
 | g | 2 | Sevgrim and Adder Eye: the addons their trade asks for |
+| h | 96 | NPCs that looked like another NPC: another moving outfit of the role or another colour set |
+| u | 15 | race NPCs on a race look with a colour mask (dwarves 160, elves 159, a gnome 507): new colours only |
 
 Our own files moved too: 30 NPCs, among them Widow Hessa off monster look 54, and Ember Reveler.
 
@@ -47546,9 +47549,27 @@ Left on purpose:
 - Race NPCs on race looks: dwarves, elves, djinns, lizards, goblins, cyclops, orcs, a minotaur, dragons, elementals, golems, rats, snakes, ghosts and undead. The Dead Bureaucrats and Rattlejaw are among them.
   - These looks are in the hunt pool and stay on the walk-in-place list (O533). The engine applies that list per look, not per creature.
   - Taking them off needs a per-creature rule in the client or race NPC art.
-- Gnomes 493 and 507: no idle look of gnome size exists.
+- Gnome 493: no idle look of gnome size exists. Gnome 507 keeps its look with new colours.
 - Gurdgol stays a dwarf on 66. Its addons go with that look, and a fix needs a dwarf look with addons.
 - Things that are not people keep their item look: the rocks, the Stonesayer, The Oracle, A Sleeping Dragon, Cobra, Mysterious Ornate Chest, Eighty, Scrutinon and Vaskis.
 - About 548 base NPCs with no idle stand alone in their towns. They are left for a later pass.
+
+No two NPCs alike (owner 2026-12-16 "Alguns estão repetidos. Se assegure de não fazer 2 iguais"):
+
+- Two NPCs look alike when they share the look type and addons and their colours do not tell them apart.
+  - `install_npc_looks.apart` counts the mask pixels of each part whose colour moves 90 or more in RGB. A move of 150 counts in full.
+  - Two looks are apart at 90 such pixels. A hood of 98 pixels counts, a body of 41 pixels alone does not.
+- Before: 63 groups of NPCs on one full look (190 NPCs), 26 of them on looks with a colour mask, and 590 alike pairs (319 NPCs).
+- After: no alike pair. 37 groups (123 NPCs) stay on one look, all named in `data/npc/npc_look_same.csv`.
+  - Each row is a look with no colour mask, the count of NPCs on it and the reason: race looks, the gnome 493 and the rocks.
+  - The test fails when a new pair looks alike, or an exception's count drifts.
+- `data/npc/npc_look_base.csv` is the base NPCs' look before the step, keyed by the sha256 of the shown name, so no base name is in git.
+  - Write it with `install_npc_looks.py --write-base DATA_DIR` on a base folder before the step.
+  - The test applies the table to it and adds our own files.
+- After an install the step prints a WARNING for each pair that looks alike.
+- Our own files: Keeper of the Pinnacle lost its addons, Cantor Velith and Cassian Auric got new colours.
+- The world generator and the campaign (`world_gen.npc_look`): each role draws from a pool of moving outfits (`NPC_LOOK_POOLS`) and 22 colour sets (`NPC_COLOURS`).
+  - The sets are pairwise apart on every pool look. A theme tries its own sets first.
+  - A new NPC takes the first look and set no NPC of the world wears. The test places 60 NPCs per theme with no pair alike.
 
 VPS step: admin app Painel > Atualizar servidor runs `install_all.py`, which runs this step. Shell fallback: `chaos-ctl.sh update`. The engine reads NPC files at start, so the new looks show after the restart of that update.
