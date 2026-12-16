@@ -11458,17 +11458,23 @@ preview: "Mude os baús em si. O efeito amarelo você pode usar igual o do curse
 So the chests have new looks (pair 122), every kind wears the Cursed Chest's smoke in its own colour, and no light column is
 left.
 
-- **The chests (pair 122).** Two looks drawn by `client/tools/sprites/gen_chest_looks.py` (code only: a ray-marched chest
-  body, faces lit from the top left, plank and lid seams, bevels, grain, a 1 px dark outline, the O887 craft pass; no
-  reference art, nothing sent to a service), one tile each, the same front-on angle and size as the reward chest 38758 and the
-  Cursed Chest 38642:
-  - client **48483** `chest_quest_gilded`: plum wood, gold bands and lock plate, a ruby sun sigil (server 32311, every quest chest);
-  - client **48484** `chest_event_runes`: blue-black iron, cyan runes, a cyan seam under the lid, a crystal (server 32312 the
-    Sealed Coffer, 32313 the rift and Descent chest).
+- **The chests (pair 122).** Two looks of `client/tools/sprites/gen_chest_looks.py`, one tile each. The first form was drawn by
+  code (a ray-marched chest body); owner 2026-12-16 "Os baús novos ficaram péssimos. Faça os sprites deles com o método novo":
+  redrawn by Google's Gemini image model by the O948 method (CLAUDE.md "Redraws with Gemini"). The reference sent was our own
+  code chest only (kept in `art_import/chest_looks/ref/`), 32x on flat magenta, with a prompt in our words
+  (`art_import/chest_looks_words.csv`: key, item, source, the prompt as sent): the same 32 x 32 grid and placement, the oblique
+  view with the lid top and the right end shown, a closed chest, dark low-key body, accent on the edges. Three answers a chest;
+  the pick by eye at 1x and 4x beside the stock chests on a pair 121 floor. `cut MODEL.png KEY` finds the model's 64 px block grid,
+  keys magenta and its fringe out, one median a block (`art_import/chest_looks/raw/`); the art pass by code (alpha 0 / 255, on
+  the tile foot, despeck, pinholes, lone colours) makes the shipped picture:
+  - client **48483** `chest_quest_gilded`: plum wood planks, gold bands and strap, a gold lock plate with a ruby sun sigil (server
+    32311, every quest chest);
+  - client **48484** `chest_event_runes`: blue-black iron with a barrel lid, cyan runes on the front and the right end, a cyan
+    seam under the lid, a cyan crystal lock (server 32312 the Sealed Coffer, 32313 the rift and Descent chest).
   The Cursed Chest keeps its own look 38642. Flags: container, not walkable, not moveable, elevation 4, usable (the reward
   chest's). Table `art_import/chest_looks.csv`, sums `chest_looks.sums`, pictures `art_import/chest_looks/*.png`.
-  `craft_check.py check --kind container`: both PASS, 2 of 15 off (cluster, flat runs; the stock 38758 has 1 off).
-  `check` draws them again and holds the table; `table --write`; `sheet OUT.png [--pair DIR]`; `build DAT SPR OUT` appends
+  `craft_check.py check --kind container`: both PASS, 0 of 15 off (the stock 38758 has 1 off). Still pictures, one phase.
+  `check` makes them again from the raw cuts and holds the table and the words; `table --write`; `sheet OUT.png [--pair DIR]`; `build DAT SPR OUT` appends
   them after the items of pair 121 (items must end at 48482, else refused); `live DAT SPR` (pending while
   `client_pair.PAIR_ASSETS < 122`). Server side: `install_reward_chest.py` behind `client_pair.PAIR_CHEST_LOOKS = 122`
   (server/README.md "Reward chests"). Build step 6 of "Pair 122 (pending)".

@@ -2,8 +2,8 @@
 """python3 -I client/tools/sprites/gen_chest_looks_test.py : the chest looks of pair 122 (O1032). The table (client ids 48483 and
 48484 right after the 48,482 items of pair 121, the server reward chest ids they serve), the drawing (the same bytes twice, alpha
 0 / 255, standing on the tile foot, the craft bar of a container, quest gold and event cyan), the server side held to it
-(install_reward_chest.py, client_pair.PAIR_CHEST_LOOKS, the configs, game_chestaura), `check` on the repository, no art file read,
-and the build on a synthetic pair: appended only, live pixel for pixel, pending before pair 122. Needs numpy and Pillow (the fx venv)."""
+(install_reward_chest.py, client_pair.PAIR_CHEST_LOOKS, the configs, game_chestaura), `check` on the repository, the words of the
+image model request, the cut of a synthetic model picture and the art pass rules, no service, and the build on a synthetic pair: appended only, live pixel for pixel, pending before pair 122. Needs numpy and Pillow (the fx venv)."""
 import os
 import shutil
 import sys
@@ -71,11 +71,61 @@ def test_server():
     ok('[48483]' in aura, 'game_chestaura knows the quest chest look')
 
 
-def test_no_art_read():
+def test_words():
+    ok(C.words_problems() == [], 'the words csv: %s' % C.words_problems())
+    for r in C.ROWS:
+        ok(os.path.isfile(os.path.join(C.REF, r['key'] + '.png')), '%s: the reference sent is committed' % r['key'])
+        ok(os.path.isfile(os.path.join(C.RAW, r['key'] + '.png')), '%s: the raw cut is committed' % r['key'])
+    d = os.path.join(C.ROOT, 'build', 'chest_words_test')
+    os.makedirs(d, exist_ok=True)
+    try:
+        bad = os.path.join(d, 'w.csv')
+        open(bad, 'w', encoding='utf-8').write('key,item,source,prompt\nchest_quest_gilded,gilded quest chest,x.png,short\n')
+        ok(len(C.words_problems(bad)) >= 2, 'a short prompt, a wrong source and a missing row are refused')
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def test_cut():
+    # a synthetic model answer: a 32 x 32 picture at 64 px a block on magenta, soft block edges and a pink fringe
+    rng = np.random.RandomState(3)
+    art = np.zeros((32, 32, 4), np.uint8)
+    art[8:31, 3:29, :3] = rng.randint(20, 200, (23, 26, 3))
+    art[8:31, 3:29, 1] = np.maximum(art[8:31, 3:29, 1], art[8:31, 3:29, 0] // 2 + art[8:31, 3:29, 2] // 2)   # no colour of the art reads as magenta
+    art[8:31, 3:29, 3] = 255
+    big = np.kron(art, np.ones((64, 64, 1), np.uint8))
+    rgb = big[..., :3].copy()
+    rgb[big[..., 3] == 0] = (255, 0, 255)
+    rgb[::64] = (rgb[::64].astype(int) * 3 // 4).astype(np.uint8)      # a dark seam on every block edge
+    rgb[8 * 64 - 2:8 * 64, :] = (230, 40, 220)                          # a pink fringe above the art
+    ok(C.grid(rgb) == (64.0, 0), 'the block grid: %r' % (C.grid(rgb),))
+    got = C.cut(rgb)
+    ok(np.array_equal(got[..., 3], art[..., 3]), 'the cut keys magenta and the fringe out')
+    ok(np.abs(got[..., :3].astype(int) - art[..., :3]).max() <= 1, 'one sample per block, the block colour')
+
+
+def test_art_pass():
+    a = np.zeros((32, 32, 4), np.uint8)
+    a[10:28, 4:28] = (90, 60, 70, 255)
+    a[12, 10] = (0, 0, 0, 0)                     # a pinhole
+    a[15, 15] = (96, 62, 74, 255)                # a colour used once, within 20 luma of its neighbours
+    a[2, 2] = (200, 200, 200, 255)               # a loose speck
+    a[20:22, 6:8, 3] = 100                       # soft alpha: cut to 0, then an enclosed hole of 4 px, filled
+    out = C.art_pass(a)
+    ys = np.nonzero(out[..., 3])[0]
+    ok(ys.max() == 31, 'the art stands on the tile foot')
+    ok(set(np.unique(out[..., 3]).tolist()) <= {0, 255}, 'alpha 0 / 255')
+    ok(out[2 + 4, 2, 3] == 0, 'the loose speck goes')
+    ok(out[20 + 4, 6, 3] == 255, 'the soft pixels are cut, then filled as a hole')
+    ok(out[12 + 31 - 27, 10, 3] == 255, 'the pinhole is filled')
+    ok(tuple(out[15 + 4, 15, :3]) == (90, 60, 70), 'the lone colour merges into its neighbour')
+    ok((out[out[..., 3] == 0] == 0).all(), 'no colour under transparent pixels')
+
+
+def test_no_service():
     src = open(os.path.join(HERE, 'gen_chest_looks.py'), encoding='utf-8').read()
-    body = src[src.index('def top('):src.index('def digest')]
-    ok('open(' not in body and 'Image.open' not in body, 'the drawing reads no file')
-    ok('http' not in src and 'requests' not in src, 'no service')
+    ok('http' not in src.replace('https://', '') and 'urllib' not in src and 'requests' not in src, 'the script sends nothing')
+    ok('api' + '_key' not in src.lower() and 'x-goog' not in src.lower(), 'no key in the script')
 
 
 def test_pair():
@@ -106,6 +156,6 @@ def test_pair():
         shutil.rmtree(c.dir, ignore_errors=True)
 
 
-for f in (test_table, test_draw, test_server, test_no_art_read, test_pair):
+for f in (test_table, test_draw, test_server, test_words, test_cut, test_art_pass, test_no_service, test_pair):
     f()
 print('gen_chest_looks_test: OK (%d checks)' % N[0])

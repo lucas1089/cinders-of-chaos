@@ -28675,7 +28675,7 @@ sprite pair (gold and readable on dark floors, 2x2, not moveable, not pickupable
 | sealed coffer (the big gold chest of pair 45, 2 x 2; container 32) | 32312 (client 38657); falls back to 12664, the blue and silver treasure chest (container 20), while 32312 is not installed | 12664, 1746 | the rift's Sealed Coffer (`rift_config.lua` `coffer`): it must be a container, its spoils go inside |
 
 **New chest looks of pair 122 (O1032, owner 2026-12-16 "Mude os baús em si").** The quest chests and the event chests get
-looks of their own, drawn by code (`client/tools/sprites/gen_chest_looks.py`, client/MANIFEST.md "Chest presence (O1032)"):
+looks of their own, redrawn by the Gemini image model from our code-drawn chests (`client/tools/sprites/gen_chest_looks.py`, client/MANIFEST.md "Chest presence (O1032)"):
 client **48483** the gilded quest chest (plum wood, gold bands, a ruby sun sigil) and client **48484** the rune-bound event
 chest (blue-black iron, cyan runes, a crystal), one tile each, appended after the items of pair 121. The server ids stay:
 32311 (every quest chest of the maps and the planned areas) wears 48483, the Sealed Coffer 32312 wears 48484, and a new node
