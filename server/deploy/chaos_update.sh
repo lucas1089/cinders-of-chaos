@@ -228,7 +228,7 @@ newest() { ls -1t $1 2>/dev/null | head -n 1 || true; }
 # the salt of the /ipallow hashes (server/README.md "Multi-client"): made once in the env file, which the unit reads at the
 # start. A value already there is never replaced (a new one ends every allowance); the value is never printed.
 ensure_mc_salt() {
-	local salt tmp
+	local salt tmp real
 	if [ ! -f "$ENV_FILE" ]; then
 		log "note: no $ENV_FILE: CHAOS_MC_SALT not made, /ipallow allowances end at each restart (docs/LAUNCH.md section 3)"
 		return 0
@@ -239,16 +239,26 @@ ensure_mc_salt() {
 		log "WARN: could not make CHAOS_MC_SALT (openssl, /dev/urandom); /ipallow allowances end at each restart"
 		return 0
 	fi
-	tmp=$(umask 077 && mktemp "$ENV_FILE.salt.XXXXXX") || { log "WARN: could not write $ENV_FILE: no CHAOS_MC_SALT"; return 0; }
-	{ grep -v '^CHAOS_MC_SALT=' "$ENV_FILE" || true; printf 'CHAOS_MC_SALT=%s\n' "$salt"; } > "$tmp"
+	# the file is never written in place: the whole new file is written and checked beside it, then renamed over it
+	# (a write that stops half way, a full disk, leaves the old file whole). A link is followed to the real file.
+	real=$(readlink -f -- "$ENV_FILE") || real=$ENV_FILE
+	tmp=$(umask 077 && mktemp "$real.salt.XXXXXX") || { log "WARN: could not write beside $real: no CHAOS_MC_SALT"; return 0; }
+	if ! { { grep -v '^CHAOS_MC_SALT=' "$real" || true; printf 'CHAOS_MC_SALT=%s\n' "$salt"; } > "$tmp"; } 2>/dev/null \
+			|| [ "$(grep -c -v '^CHAOS_MC_SALT=' "$real")" != "$(grep -c -v '^CHAOS_MC_SALT=' "$tmp")" ] \
+			|| ! grep -qx "CHAOS_MC_SALT=$salt" "$tmp"; then
+		unset salt
+		rm -f -- "$tmp" 2>/dev/null || true
+		log "WARN: could not write the new $real (a full disk?): it is left as it was, no CHAOS_MC_SALT"
+		return 0
+	fi
 	unset salt
-	# the file keeps its inode, owner and group; only the mode is set
-	if cat "$tmp" > "$ENV_FILE" && chmod 600 "$ENV_FILE"; then
+	chown --reference="$real" -- "$tmp" 2>/dev/null || true
+	chmod 600 "$tmp" 2>/dev/null || true
+	if mv -f -- "$tmp" "$real"; then
 		log "CHAOS_MC_SALT made once at random in $ENV_FILE (mode 600; keep it: a new one ends every /ipallow)"
 	else
-		log "WARN: could not write $ENV_FILE: no CHAOS_MC_SALT, /ipallow allowances end at each restart"
+		log "WARN: could not put the new $real in place (no CHAOS_MC_SALT; the old file is unchanged): the full copy with the salt is $tmp (mode 600): mv $tmp $real, or delete it"
 	fi
-	rm -f "$tmp"
 }
 
 stop_timers() {

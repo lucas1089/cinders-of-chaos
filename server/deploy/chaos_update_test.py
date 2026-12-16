@@ -317,6 +317,47 @@ def test_mc_salt():
         w.release('v5', {'server/data/scripts/chaos/a.lua': '-- v5\n'})
         rc = w.update('--ref', 'v5', '--now', '--yes')
         check(rc == 0 and read(w.envfile) == before + own, 'a value already there is never replaced', w)
+        # the new file cannot be written beside the old one (here a directory in the way; on the VPS a full disk): the
+        # old file stays whole, nothing is left behind, the update goes on
+        stub_bin = os.path.join(w.stub, 'bin')
+        write(os.path.join(stub_bin, 'mktemp'), '#!/bin/sh\ncase $1 in */chaos.env.salt.*) ;; *) exec "$(PATH=/usr/bin:/bin command -v mktemp)" "$@" ;; esac\n'
+              'd="$(dirname "$1")/chaos.env.salt.blocked"\nmkdir -p "$d"\necho "$d"\n', 0o755)
+        write(w.envfile, before)
+        w.release('v5b', {'server/data/scripts/chaos/a.lua': '-- v5b\n'})
+        rc = w.update('--ref', 'v5b', '--now', '--yes')
+        os.remove(os.path.join(stub_bin, 'mktemp'))
+        os.rmdir(os.path.join(w.root, 'chaos.env.salt.blocked'))
+        check(rc == 0 and read(w.envfile) == before and 'it is left as it was' in w.out,
+              'a failed write of the new file: the old one is whole, the update goes on', w)
+        check(not [n for n in os.listdir(w.root) if n.startswith('chaos.env.salt.')], 'no partial copy is left behind', w)
+        # the rename fails: the old file is unchanged and the full copy with the salt stays, mode 600, its path told
+        write(os.path.join(stub_bin, 'mv'), '#!/bin/sh\nfor a; do last=$a; done\ncase $last in */chaos.env) exit 1 ;; esac\n'
+              'exec "$(PATH=/usr/bin:/bin command -v mv)" "$@"\n', 0o755)
+        w.release('v5c', {'server/data/scripts/chaos/a.lua': '-- v5c\n'})
+        rc = w.update('--ref', 'v5c', '--now', '--yes')
+        os.remove(os.path.join(stub_bin, 'mv'))
+        kept = [n for n in os.listdir(w.root) if n.startswith('chaos.env.salt.')]
+        copy = read(os.path.join(w.root, kept[0])) if len(kept) == 1 else ''
+        check(rc == 0 and read(w.envfile) == before and 'the full copy with the salt is' in w.out and 'mv ' in w.out,
+              'a failed rename: the old file is unchanged and the update says where the full copy is', w)
+        check(len(kept) == 1 and copy.startswith(before) and re.search(r'^CHAOS_MC_SALT=[0-9a-f]{64}$', copy, re.M) is not None
+              and stat.S_IMODE(os.stat(os.path.join(w.root, kept[0])).st_mode) == 0o600
+              and copy.split('CHAOS_MC_SALT=', 1)[1].strip() not in w.out,
+              'the copy is kept whole, mode 600, its salt not printed: %r' % kept, w)
+        for n in kept:
+            os.remove(os.path.join(w.root, n))
+        # an env file behind a link: the real file gets the salt, the link stays
+        real = os.path.join(w.root, 'real.env')
+        write(real, before)
+        os.remove(w.envfile)
+        os.symlink(real, w.envfile)
+        w.release('v5d', {'server/data/scripts/chaos/a.lua': '-- v5d\n'})
+        rc = w.update('--ref', 'v5d', '--now', '--yes')
+        check(rc == 0 and os.path.islink(w.envfile) and re.search(r'^CHAOS_MC_SALT=[0-9a-f]{64}$', read(real), re.M) is not None
+              and read(real).startswith(before), 'a linked env file: the link stays, the real file gets the salt', w)
+        os.remove(w.envfile)
+        os.remove(real)
+        write(w.envfile, before)
         os.remove(w.envfile)
         w.release('v6', {'server/data/scripts/chaos/a.lua': '-- v6\n'})
         rc = w.update('--ref', 'v6', '--now', '--yes', extra_env={'CHAOS_BACKUP_DIR': os.path.join(w.root, 'backups')})
