@@ -11698,3 +11698,31 @@ about 0.34 GB, in the volumes, the launcher download and the release zips.
   follow the O737 rule. Tests: `gen_new_spell_fx_test.py` (fx venv in CI).
 - **Video.** `test_spelltour` mode `new` (the table row above); `tools/ci/spells_video.sh` writes `new-CLASS.mp4`.
 - **Status:** the seven line lots are in; pair 121 is built and on windows-assets ("Pair 121" above).
+
+## UI audit fixes (O1041)
+
+The UI audit of 2026-12-16 read the tour stills at 1280x720 and 960x540. Overlay code only, no base patch.
+
+- `game_hotbar`: the base bar hid sockets 13 and 14 and showed slots 9 and 10 by its own width, so their F9 and F10
+  labels sat on the wrong cells. `enforceRow()` shows the planned cells, hides every other slot and hides every base
+  key label on each tick. `hotbar_session_test.lua` replays it.
+- `game_chaosspells/spellfix.lua`: `F.renamedSlotText` turns old stock words in a saved slot ("exura") into the current
+  words. The bar then finds the spell icon. Words stay only as a fallback.
+- `game_minimapsync`: the camera is recentred on the player at session start. `game_minimaphd` loads the swatch atlas
+  before it turns HD on.
+- `game_goals`: Next Goals shows 3 rows. It docks under the minimap when the dock is closed. On a phone it hides while
+  the floating chat is open (`V.trackerDock`, `V.hideForChat`).
+- `game_chaosnotify`: routine toasts and the new player tips are 2 lines and last 4 s. Every toast stands top right,
+  under the minimap when that sits at the top right (`V.toastPlace`). screenfit counts the toast strip as HUD.
+- `game_chaoshud/lagspot.lua`: the lag label keeps 4 px from the top and left edges (`L.EDGE`).
+- `game_howitworks`: the help cards keep off the floating chat.
+- `game_bagpanel`: on a phone the combat mode, PvP and Stop boxes are 32 px, in rows of three (`C.controlsLayoutMobile`).
+- `client_chaos_screenfit`: on a phone a hub window is held between the topbar and the hotbar and globes
+  (`S.mobileBand`, `S.mobileY`). It is shortened to the band, so its inner list scrolls.
+- `client_chaos_login`: on a phone the fields start 16 px further in, off the plate's 49 px side blocks.
+- `client_chaos_charselect`: the login scene caption hides while the list is shown. On a phone the hint sits lower.
+- `game_chaosdock`: the lifted Party, VIP and Battle windows dock under the minimap. They stand against the screen
+  edge, or against the dock while it is open (`L.entryRight`). A chest or a corpse still stands left of the column.
+
+Not done: the mobile Party List in its side panel is a base window. The dock does not lift windows on a phone.
+

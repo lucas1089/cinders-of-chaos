@@ -630,6 +630,20 @@ do
   eq(z.fightOffensiveBox[1] >= -C.CONTROLS_MARGIN, true, 'no width: still placed')
 end
 
+-- UI audit 2026-12-16: on a phone the controls are 32 px boxes in rows of three against the right edge
+do
+  local l, span, box = C.controlsLayoutMobile(180)
+  eq(box, 32, 'phone boxes are 32 px')
+  eq(span, 3 * 32 + 2 * C.CONTROLS_GAP, 'three boxes a row')
+  eq(l.fightDefensiveBox[1] + box, 180, 'the row ends at the right edge')
+  eq(l.fightBalancedBox[1] - l.fightOffensiveBox[1] >= box, true, 'boxes do not overlap')
+  eq(l.chaseModeBoxStand[2] - l.fightOffensiveBox[2] >= box, true, 'rows do not overlap')
+  eq(l.stopButton[2], l.safeFightBox[2], 'Stop beside safe fight')
+  eq(l.conditionPanel[2] >= l.stopButton[2] + box, true, 'conditions under Stop')
+  local n = C.controlsLayoutMobile(40)
+  eq(n.fightOffensiveBox[1] >= -C.CONTROLS_MARGIN, true, 'a narrow panel: still right of the slots margin')
+end
+
 -- UI revamp batch 2: 44 px item cells on a phone, 34 on a desktop; a phone grid in the 144 px column has 3 columns
 do
   eq(C.cellSize(false), 34, 'desktop cell')

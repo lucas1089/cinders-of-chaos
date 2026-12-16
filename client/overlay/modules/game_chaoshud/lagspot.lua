@@ -5,6 +5,7 @@ LagSpot = {}
 local L = LagSpot
 
 L.GAP = 6
+L.EDGE = 4  -- pixels kept from the screen's top and left edges
 
 local function num(v) return type(v) == 'number' and v == v and v ~= math.huge and v ~= -math.huge end
 local function rectOk(r) return type(r) == 'table' and num(r.x) and num(r.y) and num(r.width) and num(r.height) and r.width > 0 and r.height > 0 end
@@ -39,11 +40,19 @@ function L.place(rect, plate, hud, root)
   local list = {}
   for _, o in ipairs(type(hud) == 'table' and hud or {}) do if rectOk(o) then list[#list + 1] = o end end
   if rectOk(plate) then list[#list + 1] = plate end
-  if clear(rect, list) then return nil end
-  if not rectOk(plate) then return nil end
   local w, h = rect.width, rect.height
+  -- UI audit 2026-12-16: the label stood at the screen's top edge with its top rows cut; it keeps L.EDGE pixels inside
+  local edgeY = root.y + L.EDGE
+  local clipped = rect.y < edgeY or rect.x < root.x
+  if clipped then
+    local r = { x = math.max(rect.x, root.x + L.EDGE), y = math.max(rect.y, edgeY), width = w, height = h }
+    if inside(r, root) and clear(r, list) then return { x = r.x, y = r.y } end
+  elseif clear(rect, list) then
+    return nil
+  end
+  if not rectOk(plate) then return nil end
   local spots = {
-    { x = plate.x + plate.width + L.GAP, y = plate.y },
+    { x = plate.x + plate.width + L.GAP, y = math.max(plate.y, edgeY) },
     { x = plate.x + plate.width + L.GAP, y = plate.y + plate.height - h },
     { x = plate.x, y = plate.y + plate.height + L.GAP },
   }
