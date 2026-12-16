@@ -31443,6 +31443,12 @@ task (250 kills, 11.1k gold, 2 Orbs of Upheaval, 1.8M experience, 15 points), th
 kill paid 11,144 gold, 2 Orbs of Upheaval, 1,669,959 experience and 15 points. The progress notices came at 25, 50 and
 75%.
 
+
+**Renamed monsters (O1044).** The kills are keyed by the lower-case monster name, so a renamed monster would start again at 0.
+`bestiary_config.lua` `renamed` maps an old key to `{key, name}`; at startup (after the tables exist) `C.renameStatements` adds the
+old key's kills to the new key's row, deletes the old rows and moves an open or finished hunt task (`UPDATE IGNORE`, the label too).
+A second run finds no old row. Today: "o carniçal do poço" -> "the well ghoul" (the prologue boss of the campaign).
+
 ## Pack items and monsters (`tools/install_pack_items.py`, `data/lib/chaos_pack_items.lua`, `scripts/chaos/pack_items.lua`)
 
 Art from the October 2026 art sets, converted to our 32 px format once and kept in `client/tools/sprites/art_import/`
@@ -41689,7 +41695,7 @@ boss has no pool row. So the walk list never saw them.
   the new looks of `monster_malgrath_looks.csv`. Written from pair 121 (`/var/tmp/p121/Tibia.dat`): 21 rows added, none changed (953 rows).
 - **The list.** The rule is unchanged (one idle phase, 2+ walk pictures, no player look). Ten boss looks join it: 1473 (Malgrath, Ascended Malgrath,
   Ascended Talath in the repository files), 2129 (The Marrow Colossus), 2213-2216 (Vaelith the Fallen Seraph, Ossivane the Gravecage, Forgewarden
-  Kharzun, Azhkarrath the Chained Wyrm), 18, 1497, 1536 and 1537 (O Carniçal do Poço, Grael, Thraxas / Kaelgor / Lord of the Pit, Malchior / Vharok).
+  Kharzun, Azhkarrath the Chained Wyrm), 18, 1497, 1536 and 1537 (The Well Ghoul, Grael, Thraxas / Kaelgor / Lord of the Pit, Malchior / Vharok).
   561 looks.
 - **The check.** `--write-walk-idle --check` (CI) also fails when a boss look of ours has no row of `look_idle.csv` (`missing_boss_rows`): a new boss
   on a new look needs `--write-idle` on the live dat. Tests: `audit_idle_looks_test.py` (synthetic boss files, the committed bosses),
@@ -45013,9 +45019,15 @@ The engine order of a hole step (moved onto the hole, then down) and a cleared t
 New map phase 1 part D. The seven zone bosses of the campaign world (`tools/areaplan/world/examples/campaign_world.json`) as monster
 files. The names are the campaign data's, so `world_campaign.py` spawns each in its zone's boss room and the gates key on them.
 
+**The Well Ghoul (O1044, owner 2026-12-16).** The prologue boss was "O Carniçal do Poço" and is "The Well Ghoul" now (file
+`the_well_ghoul.xml`), the same name in both languages like every boss (i18n_strings.lua: proper names of bosses stay in English).
+The zone keeps its name. Campaign progress is storage bits, so nothing of it moves; the Bestiary kills of the old name move at
+startup (Bestiary section, "Renamed monsters"). A server that installed the campaign world before must install it again
+(`tools/install_world.py`): its spawn file and `data/lib/chaos_campaign.lua` still name the old boss, which no monster file has now.
+
 | Act | Boss | Zone | Level | Look (stand-in) | File health | Fight health | Mechanics |
 |---|---|---|---|---|---|---|---|
-| Prologue | O Carniçal do Poço | Poço de Brenmoor | 15 | 18 | 5,102 | 5,669 | Bile Spew (line), Well Stones (puddles), Grave Rot stacks |
+| Prologue | The Well Ghoul | Poço de Brenmoor | 15 | 18 | 5,102 | 5,669 | Bile Spew (line), Well Stones (puddles), Grave Rot stacks |
 | I | Grael | Fortaleza do Dízimo | 80 | 1497 | 19,258 | 30,659 | Tithe Cleave (cone), Coin Rain (puddles), 2 Tithe Coffers at 50% (shield 60%) |
 | II | Velkara | Catedral de Ostenvale | 180 | 1534 | 32,371 | 75,488 | Profane Cross, Censer Ring, Last Rites soak from 80% |
 | III | Ithrael | Casas dos Servos | 240 | 1538 | 35,992 | 99,914 | Falling Feathers, Fallen Judgement (follow), Seraph's Pyre channel from 70% |
@@ -45058,7 +45070,7 @@ files. The names are the campaign data's, so `world_campaign.py` spawns each in 
 
   | Boss | Level | Biggest plain hit, median class (hardest hit class) before | after | Marked | Lives, no heal (median / first) before | after | Kill |
   |---|---|---|---|---|---|---|---|
-  | O Carniçal do Poço | 15 | 24% (Mystic 37%) | 24% (37%) | 30% | 18.2 / 14.0 s | 18.2 / 14.0 s | 150 s |
+  | The Well Ghoul | 15 | 24% (Mystic 37%) | 24% (37%) | 30% | 18.2 / 14.0 s | 18.2 / 14.0 s | 150 s |
   | Grael | 80 | 32% (Elementalist 64%) | 24% (40% capped, 48% raw) | 35% | 10.6 / 7.1 s | 14.8 / 9.8 s | 148 s |
   | Velkara | 180 | 29% (Illusionist 56%) | 24% (40%, 46%) | 50% | 14.6 / 9.1 s | 17.6 / 11.0 s | 150 s |
   | Ithrael | 240 | 24% (Elementalist 57%) | 24% (40%, 57%) | 50% | 14.1 / 8.6 s | 14.1 / 8.6 s | 151 s |
@@ -45112,7 +45124,7 @@ Heartblood), shaders.xml names the id, client game_chaosshaders draws it.
 
 | Boss | Shader id | Particles | Accent |
 |---|---|---|---|
-| O Carniçal do Poço | 27 | drips fall | yellow-green bile |
+| The Well Ghoul | 27 | drips fall | yellow-green bile |
 | Grael | 28 | embers rise | gold |
 | Velkara | 29 | void motes sway up | violet |
 | Ithrael | 30 | embers rise | pale blue fire |

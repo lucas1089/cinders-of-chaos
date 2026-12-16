@@ -1139,7 +1139,12 @@ end
 -- ---------------------------------------------------------------- events
 local startup = GlobalEvent("ChaosBestiaryStartup")
 function startup.onStartup()
-	ensureTables()
+	if ensureTables() then
+		-- O1044: the kills of a renamed monster move to its new name before any login reads them
+		for _, q in ipairs(C.renameStatements(cfg, db.escapeString)) do
+			db.query(q)
+		end
+	end
 	X.build()
 	wrapBounty()
 	return true

@@ -19,7 +19,7 @@ return {
 	hitCap = {enabled = true, share = 0.40, telegraph = 0.60},
 
 	bosses = {
-		{name = "O Carniçal do Poço", file = "o_carnical_do_poco.xml", act = 0, zone = "Poço de Brenmoor", level = 15, look = 18},
+		{name = "The Well Ghoul", file = "the_well_ghoul.xml", act = 0, zone = "Poço de Brenmoor", level = 15, look = 18},
 		{name = "Grael", file = "grael.xml", act = 1, zone = "Fortaleza do Dízimo", level = 80, look = 1497},
 		{name = "Velkara", file = "velkara.xml", act = 2, zone = "Catedral de Ostenvale", level = 180, look = 1534},
 		{name = "Ithrael", file = "ithrael.xml", act = 3, zone = "Casas dos Servos", level = 240, look = 1538},

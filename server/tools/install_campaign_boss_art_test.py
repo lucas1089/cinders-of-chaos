@@ -88,7 +88,7 @@ def looks(mon):
 
 
 # ---- the shipped map
-STAND = [('O Carniçal do Poço', 18), ('Grael', 1497), ('Velkara', 1534), ('Ithrael', 1538), ('Malchior', 1537), ('Thraxas', 1536),
+STAND = [('The Well Ghoul', 18), ('Grael', 1497), ('Velkara', 1534), ('Ithrael', 1538), ('Malchior', 1537), ('Thraxas', 1536),
          ('Caelith', 2126)]
 rows = M.read_map()
 check(rows == [(n, o, 3766 + i) for i, (n, o) in enumerate(STAND)], 'the map: %s' % rows)

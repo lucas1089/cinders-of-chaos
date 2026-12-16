@@ -656,7 +656,6 @@ Nomad,humanoid,word:nomad
 Novice of the Cult,humanoid,word:cult
 Nyxareth the Void Archon,demon,word:void
 Nyxion,ghost,hand
-O Carniçal do Poço,undead,hand
 Oathbroken Colossus,golem,word:colossus
 Obliterath,demon,hand
 Ogre Brute,humanoid,word:ogre
@@ -914,6 +913,7 @@ The Collector,golem,look:261
 The Hollow Colossus,undead,word:hollow
 The Marrow Colossus,undead,word:marrow
 The Rotmother,slime,hand
+The Well Ghoul,undead,hand
 Thokkar,humanoid,hand
 Thornback Tortoise,dragon,word:tortoise
 Thornhex Crone,humanoid,word:crone
