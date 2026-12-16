@@ -880,6 +880,7 @@ function ChaosTowerRun.start(player)
 			return false
 		end
 		if Chaos and Chaos.isMultiClient and Chaos.isMultiClient(m) then
+			if Chaos.mcReport then Chaos.mcReport(m, "tower") end
 			player:sendCancelMessage(m:getName() .. ": " .. Chaos.t(player, Chaos.multiClient.msgDungeon))
 			return false
 		end

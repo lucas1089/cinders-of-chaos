@@ -2728,6 +2728,8 @@ return {
 			"Você não pode entrar enquanto outro personagem da sua conexão está online.",
 		["You cannot attack players while another character from your connection is online."] =
 			"Você não pode atacar jogadores enquanto outro personagem da sua conexão está online.",
+		["You cannot attack a character from your own connection."] =
+			"Você não pode atacar um personagem da sua própria conexão.",
 		["Not with a second character online."] = "Não com um segundo personagem online.",
 		["You cannot attack players now."] = "Você não pode atacar jogadores agora.",
 

@@ -43,6 +43,7 @@ access flag (gamemaster or higher).
 | `/botreview`, `/botreview <name>`, `/botreview mark <name>, reviewed\|false_positive\|escalate\|note[, note]` | 4+ (changing an escalated day: **5+**) | the bot review list, one character's score and signals, a mark (section 3a) |
 | `/botcheck <name>`, `/botcheck top [N]`, `/botcheck ask <name>` | 4+ | bot detection (O722): the numbers of the six heuristics of one character (live if online, the highest hour of the last 24 otherwise) and the client's signals; the 20 highest scores of the day; the presence check sent now. Reports only: it never bans or kicks, the decision is yours. `chaos-ctl.sh botcheck-top` and the admin apps list the day's top; docs/BOT_DETECTION.md (pt-BR) |
 | `/gmnotify <message>` | 4+ | a toast to every online player |
+| `/ipallow <online character>, <hours 1-720>, <reason>`, `/ipallow list`, `/ipallow revoke <online character or #id>` | 4+ | a shared connection (family, flat, carrier NAT): up to 4 characters online and no multi-client blocks until it ends; its characters still cannot attack one another. Name a character, never type an address: the list shows `#id` and a mask. Only on a ticket that says who shares the connection; the reason is required and is what the next staff member reads. Revoke it when reports show one person playing the characters (server/README.md "Multi-client") |
 | `/patchnotes reload\|unseen` | 4+ | read the notes folder now; forget your account's last seen week |
 | `/rift status`, `/rift fail` | 4+ | the runs and slots, fail your run |
 | `/rift key <tier> [count \| mods]`, `/rift omen`, `/rift fragments` | **5+** | Rift Keys, Omen Keys and fragments for staff test characters |
@@ -190,7 +191,7 @@ The page shows each signal, the explanations in plain words, the score by hour, 
 5. Every mark, note and check request is logged with your name (`chaos_bot_actions`). Write what you saw.
 
 **Known false positives** (why one look is never enough): very long sessions of a quiet helper user (12 to 15 hours with
-breaks under 20 minutes and almost no chat); one person on two clients (the multi-client rules allow two), whose
+breaks under 20 minutes and almost no chat); one person on two clients (the multi-client rules allow two, four with `/ipallow`), whose
 helpers act at nearly the same moments; a player who walks the same circle in a spawn for hours; a player who stepped
 away for a short break while the helper kept fighting (only hours with nobody there is the unattended helper case). A
 player who passes a presence check halves the unattended part of the score for 24 hours.
@@ -322,3 +323,5 @@ During the beta weekends (docs/BETA.md):
 - Bans in the beta follow the same ladder; cheating in the beta is a reason to keep the ban at launch (bans survive the
   wipe, docs/BETA.md section 3).
 - Write down every manual change you make (level, items, keys) in the handover note, so the test results stay readable.
+- A shared connection asks for more than 2 characters: `/ipallow` (section 2) for the hours asked, 720 at most. The
+  console counts refusals per masked IP (`[ChaosMC]`); never copy an address into a ticket or a channel.

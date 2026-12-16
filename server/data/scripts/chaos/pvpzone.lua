@@ -1622,8 +1622,10 @@ function Z.targetCombat(creature, target)
 	if party and party == target:getParty() then
 		return RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER
 	end
-	if Chaos.isMultiClient and Chaos.isMultiClient(a) then
-		a:sendCancelMessage(Chaos.t(a, Chaos.multiClient and Chaos.multiClient.msgPvp or "You cannot attack players now."))
+	local mcRefusal = Chaos.mcAttackRefusal and Chaos.mcAttackRefusal(a, target)
+	if mcRefusal then
+		if Chaos.mcReport then Chaos.mcReport(a, "pvp") end
+		a:sendCancelMessage(Chaos.t(a, mcRefusal))
 		return RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER
 	end
 	if K.protected(protectedUntil(a), now()) then

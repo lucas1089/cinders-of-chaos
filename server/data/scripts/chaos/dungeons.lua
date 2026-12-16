@@ -600,6 +600,7 @@ local function entryProblem(player, id, dg, difficulty)
 		return Chaos.t(player, "You cannot enter a dungeon while you are in a fight.")
 	end
 	if Chaos.isMultiClient(player) then
+		if Chaos.mcReport then Chaos.mcReport(player, "dungeon") end
 		return Chaos.t(player, Chaos.multiClient.msgDungeon)
 	end
 	if player:getLevel() < levelOf(dg) then

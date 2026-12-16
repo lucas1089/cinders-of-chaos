@@ -2469,6 +2469,7 @@ local function openerOk(player, t)
 		return false
 	end
 	if Chaos.isMultiClient(player) then
+		if Chaos.mcReport then Chaos.mcReport(player, "rift") end
 		player:sendCancelMessage(Chaos.t(player, Chaos.multiClient.msgDungeon))
 		return false
 	end

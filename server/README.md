@@ -9104,6 +9104,42 @@ refused entry, a third login was refused.
 The IP is the player's own one behind the gateways too: engine patch 0025 takes it from the gateway's PROXY header
 (see "Gateways and the PROXY protocol"; tested: 5 bots from one address through HAProxy, 2 got in).
 
+**Console lines (counting, no address).** Every refused login, every login that makes a multi-client and every
+refusal of the blocks prints one line, never with the address or a character name:
+`[ChaosMC] <event> reason=<reason> ip=<a.b.x.x#hhhhhh> account=<id> online=<n> allowed=<0|1> dropped=<n>`.
+`event` is `login_refused` (reason `limit`, or `instance` when a character of the IP is inside a dungeon, the tower or a
+rift), `multi_client` (reason `login`) or `refused` (reason `dungeon`, `tower`, `rift`, `pvp`). The mask is the first two
+octets and a 24-bit hash salted by `server_config` `chaos_mc_salt` (made once at the first start, kept across restarts):
+it tells two connections apart without printing either (`multiclient_core.lua` `K.maskIp`). At most one line per IP
+and reason a minute; the next one says how many were `dropped`. The spells' own damage (`ChaosSpell.canAttack`, in
+the spells' Lua state) refuses without a line; the engine's attack check and the Scorched Marches print it.
+
+**Shared connections: `/ipallow` (staff, group 4+).** A family, a flat or a carrier NAT puts several people behind one
+address. A gamemaster names one of their characters online, never an address:
+`/ipallow <online character>, <hours 1-720>, <reason>`; `/ipallow list` shows each allowance as `#hhhhhh (a.b.x.x#hhhhhh)`
+with the hours left, who gave it and why; `/ipallow revoke <online character or #hhhhhh>`. A grant on an allowed
+connection replaces its end and reason. The address stays out of the chat, the replies and the console; a typed address
+is not accepted, and the admin audit line shows it as `<address>`. While it runs, the connection:
+
+- may have `allowMaxPerIp` (4) characters online; the 5th login is refused (the base server's own script allows 4 too);
+- has no multi-client: its characters queue for dungeons, run the Tower and rifts, earn the rewards the multi-client
+  rules withhold (bestiary, bounty, invasion, world boss, factions, party keystones) and fight other players in
+  PvP by choice (O986), the Marches and the siege;
+- still cannot attack itself: no character of the IP may attack another one of it, by melee, spells or in the PvP places
+  (`Chaos.mcAttackRefusal`; `ChaosSpell.canAttack` reads the end from player storage 7100991). The arena keeps its own
+  separation of entries by IP (`arena.lua`).
+
+An allowance ends on its own at its time (the startup deletes the old rows); its characters online stay, as
+multi-clients again, and the next login goes back to 2. It lives in `chaos_ip_allow` (`sql/chaos_ip_allow.sql`, also
+made at startup) with the address, the end, who gave it, the reason and when, so it outlives restarts and
+`/reload scripts`. `launch_wipe_tables.json` keeps the table: each row ends within 30 days. Every grant and revoke
+prints `[ChaosMC] ip_allow|ip_revoke ip=<mask> ... by=<staff>`. No admin app button yet.
+**Abuse risk:** one person with an allowance can play 4 characters at once and take 4 shares of party and event
+rewards, and of a dungeon or the Tower. Grant it only on a ticket that explains who shares the connection, for the hours
+asked (30 days at most), and revoke it when reports show one person steering the characters
+(docs/GM_HANDBOOK.md section 2).
+`tests/multiclient_test.lua`.
+
 ## Weapon styles (`weapon_styles.lua`, `tools/two_handed.py`)
 
 - Two-handed weapons (swords, axes, clubs, bows, crossbows) attack 1.5x slower and hit harder: a two-handed sword, axe or club

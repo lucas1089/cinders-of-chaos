@@ -689,11 +689,14 @@ function ChaosSpell.canAttack(caster, target)
 		return false
 	end
 	-- multi-client: a character with another character online from its IP cannot attack players
-	-- (data/scripts/chaos/multiclient.lua; same rule, the settings live in chaos_constants.lua)
+	-- (data/scripts/chaos/multiclient.lua; same rule, the settings live in chaos_constants.lua). Storage 7100991 holds
+	-- the end of a staff allowance of the IP (/ipallow), set at login and by the command: while it runs, only a target
+	-- from the same IP is refused.
 	local ip = casterPlayer:getIp()
 	if ip ~= 0 and casterPlayer:getGroup():getId() < 4 and Game.getStorageValue(7100990) ~= 1 then
+		local allowed = casterPlayer:getStorageValue(7100991) > os.time()
 		for _, other in ipairs(Game.getPlayers()) do
-			if other ~= casterPlayer and other:getIp() == ip then
+			if other ~= casterPlayer and other:getIp() == ip and (not allowed or other == targetPlayer) then
 				return false
 			end
 		end
