@@ -41523,6 +41523,24 @@ Owner 2026-11-12: the hunt monsters that still stand still play their walk anima
   (`with_copies`: a monster that wears its copy at pair 69 walks in place like the original; each id once).
 - Not verified: in a running client (the preview draws the dat groups with the rule of 0195).
 
+### Our bosses walk in place too (O1029; `audit_idle_looks.py` `boss_looks`, `look_idle.csv`, `idle_walk_looks.lua`)
+Coordinator audit of pair 121 (2026-12-16, owner "Veja se o idle dos monstros de 2000+ está certo"): six of our bosses stood as one picture. Their
+looks have one idle phase and a walk group of 2-8 phases, but `look_idle.csv` had no row for them: it was written from pool and map looks only, and a
+boss has no pool row. So the walk list never saw them.
+- **The rows.** `--write-idle` also takes the look of every XML file of ours (`data/monster/monsters/chaos`) flagged `isboss="1"` (`boss_looks`) and
+  the new looks of `monster_malgrath_looks.csv`. Written from pair 121 (`/var/tmp/p121/Tibia.dat`): 21 rows added, none changed (953 rows).
+- **The list.** The rule is unchanged (one idle phase, 2+ walk pictures, no player look). Ten boss looks join it: 1473 (Malgrath, Ascended Malgrath,
+  Ascended Talath in the repository files), 2129 (The Marrow Colossus), 2213-2216 (Vaelith the Fallen Seraph, Ossivane the Gravecage, Forgewarden
+  Kharzun, Azhkarrath the Chained Wyrm), 18, 1497, 1536 and 1537 (O Carniçal do Poço, Grael, Thraxas / Kaelgor / Lord of the Pit, Malchior / Vharok).
+  561 looks.
+- **The check.** `--write-walk-idle --check` (CI) also fails when a boss look of ours has no row of `look_idle.csv` (`missing_boss_rows`): a new boss
+  on a new look needs `--write-idle` on the live dat. Tests: `audit_idle_looks_test.py` (synthetic boss files, the committed bosses),
+  `bossanimatelogic_test.lua`.
+- **The Ascended forms.** Ascended Malgrath and Ascended Talath wore stock 1473 while their plain forms moved to 3530 (pair 74) and 3529 (pair 73).
+  Owner 2026-12-16: they move with them, rows of `monster_malgrath_looks.csv` and `monster_creature_looks.csv` (picks.csv row
+  `creature_ascended_talath`), behind the same pair gates. Both new looks have an idle group.
+- Not verified: in a running client.
+
 ## Blocky hunt monsters move to polished looks (O536; picks.csv rows `relook_*`, `tests/hunt_teleports_test.lua`)
 Owner, 2026-11-12 (translated): move the blocky hunt monsters to looks that are already polished, and fix the hunt hall's showcase monsters or give each a fitting new name.
 Built on the O535 measurements: the blockiness is native art, 32 px cells in 10 to 60 colours, so no filter helps. The fix is another look.
@@ -41659,8 +41677,10 @@ Client pair 73 holds 3 creature outfits, 3527 to 3529, of 4x4 and 5x5 tiles, mad
 
 - **Back to their old looks**: Ink Blob, Aberration of the Depths, Rimecairn, Ashmaw Warlord, Frost Maiden, Elite Ice Witch, Thalcyra, Vaelith,
   Sangrith and the two Ascended forms. Nothing of O605 had shipped, so no installed server changes. The humanoid outfits and the angel are not imported.
-- **Map**: `server/data/monster/monster_creature_looks.csv` (monster, look, new_look), 3 rows. `gen_creature_outfits.py looks` writes it
+- **Map**: `server/data/monster/monster_creature_looks.csv` (monster, look, new_look), 4 rows. `gen_creature_outfits.py looks` writes it
   from the `creature` rows of `client/tools/sprites/monster_looks/picks.csv`. The old look is the monster's file in the repository.
+  The fourth row (O1029, owner 2026-12-16): Ascended Talath, the pinnacle form of Talath, wears 3529 from pair 73 as Talath does. The
+  "two Ascended forms" of O605 that kept their old looks are Ascended Thalcyra and Ascended Sangrith, not these.
 
 | boss | what it is | old look | new look |
 |---|---|---|---|
@@ -41785,6 +41805,8 @@ pair 74 (client/MANIFEST.md "Malgrath, the Drowned Crown (O637)"). Pair 74 is on
   The repository file keeps the old look 1473 (Talath's old look; Talath is on 3529 from pair 73 and the lair is closed below 74, so the two never meet
   on one pair); at pair 74 the installed file gets look 3530. Below pair 74 it prints a WARNING line and changes nothing; a second run changes nothing; a
   file with another look or no file stops it. The name has a comma: the map is quoted.
+  Ascended Malgrath (the pinnacle form, its file says "Look and defences are those of Malgrath") has a row of the same map since O1029
+  (owner 2026-12-16): 1473 in the repository, 3530 from pair 74.
 - **Tests**: `tests/malgrath_fx_test.lua` (gate, ids, timing, hide and show, one at a time, arrival, death, the files that use it, every pose of the profile
   is an effect that ends with the warning), `tests/bosslair_test.lua` and `tools/boss_lair_test.py` (the second lair), `tests/boss_mechanics_test.lua`
   (the profile: fairness simulation, kill time), `python3 -I server/tools/install_monster_malgrath_look_test.py`, `python3 -I server/tools/boss_length_model_test.py`.

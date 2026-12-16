@@ -5,7 +5,8 @@ usage: python3 -I install_monster_malgrath_look.py DATA_DIR [--dry-run] [--map C
 
 Client pair 74 holds outfit 3530, the boss of a purchased pack drawn on 7x7 tiles that always faces the front
 (client/tools/sprites/gen_malgrath_boss.py, README "Malgrath, the Drowned Crown (O637)"). server/data/monster/monster_malgrath_looks.csv
-names its old look (the one its file in the repository has) and its new look. Its lair opens only from pair 74 (bosslair_config.lua), so
+names its old look (the one its file in the repository has) and its new look; Ascended Malgrath, its pinnacle form, has a row of
+the same look (owner 2026-12-16, O1029: the pinnacle file says its look is Malgrath's). Its lair opens only from pair 74 (bosslair_config.lua), so
 a client without the outfit never meets it; the old look is the file's valid fallback and is never drawn on a live server.
 
 The repository file keeps the old look. This step runs after `monsterswaplooks` and does, only when config.lua chaosClientPair is 74 or

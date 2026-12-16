@@ -389,7 +389,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                the installed monster file; the fun costumes' outfits.xml lines come with the `outfits` step, the round Rune Seal with `auras`);
                waits for config.lua chaosClientPair >= 72, README "Client pair guard" and "Fun costumes (O566)"; after monsterwstlooks
   monstercreaturelooks tools/install_monster_creature_looks.py  three bosses (the Rotmother, Vhoss the Hexmaw, Talath) wear a 4x4 or 5x5
-               creature outfit made from three creature packs (O608, after O605; client pair 73, outfits 3527-3529, data/monster/
+               creature outfit made from three creature packs, Ascended Talath wears Talath's (O608, after O605; O1029; client pair 73, outfits 3527-3529, data/monster/
                monster_creature_looks.csv); the installed files get the new look (and a row of the installed bounty pool, were a
                hunt monster on the map); waits for config.lua chaosClientPair >= 73, README "Client pair guard" and "Creature pack
                looks (O608)"; after funlooks
@@ -398,9 +398,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                monster_o619_looks.csv); the installed files, the installed bounty pool and the quest and trial tables that name an old look
                get the new one; waits for config.lua chaosClientPair >= 73, README "Client pair guard" and "Look swaps (O619)"; after
                monstercreaturelooks
-  monstermalgrathlook tools/install_monster_malgrath_look.py  Malgrath, the Drowned Crown (O637, an arena boss in its own lair) wears its 7x7 outfit
+  monstermalgrathlook tools/install_monster_malgrath_look.py  Malgrath, the Drowned Crown (O637, an arena boss in its own lair) and Ascended Malgrath (O1029) wear the 7x7 outfit
                3530 in place of the stock look its repository file keeps (client pair 74, data/monster/monster_malgrath_looks.csv); the
-               installed monster file gets the new look; waits for config.lua chaosClientPair >= 74, README "Client pair guard" and
+               installed monster files get the new look; waits for config.lua chaosClientPair >= 74, README "Client pair guard" and
                "Malgrath, the Drowned Crown (O637)"; after monsterswaplooks
   monsterpixellablooks tools/install_monster_pixellab_looks.py  24 hunt monsters (Lesser Fire Devil, Novice of the Cult, Hunter, ... Thornhex
                Crone) wear the original monsters made with PixelLab (O640; client pair 74, outfits 3531-3554, data/monster/
