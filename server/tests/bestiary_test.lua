@@ -625,8 +625,9 @@ do
 	eq(cfg0.renamed["o carniçal do poço"].key, "the well ghoul", "O1044: the prologue boss renamed")
 	local st = C.renameStatements(cfg0, q)
 	eq(#st, 3, "O1044: three statements a rename")
-	check(st[1]:find("INSERT INTO `chaos_bestiary`", 1, true) and st[1]:find("SELECT `player_id`, 'the well ghoul', `kills`", 1, true)
-		and st[1]:find("WHERE `monster` = 'o carniçal do poço' ON DUPLICATE KEY UPDATE `kills` = `kills` + VALUES(`kills`)", 1, true),
+	check(st[1]:find("INSERT INTO `chaos_bestiary`", 1, true) and st[1]:find("SELECT `src`.`player_id`, 'the well ghoul', `src`.`kills` FROM `chaos_bestiary` AS `src`", 1, true)
+		and st[1]:find("WHERE `src`.`monster` = 'o carniçal do poço' ON DUPLICATE KEY UPDATE " ..
+			"`chaos_bestiary`.`kills` = `chaos_bestiary`.`kills` + VALUES(`kills`)", 1, true),
 		"O1044: the old kills added to the new key")
 	eq(st[2], "DELETE FROM `chaos_bestiary` WHERE `monster` = 'o carniçal do poço'", "O1044: the old rows go")
 	check(st[3]:find("UPDATE IGNORE `chaos_bestiary_tasks` SET `target` = 'the well ghoul', `task` = 'h:the well ghoul', " ..

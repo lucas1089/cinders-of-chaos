@@ -95,6 +95,10 @@ PACK_MAX = 30          # is not counted in REPLANS, at most PACK_MAX of them (a 
 PACK_HOW = ('no path', 'stuck', 'far', 'another floor')   # the ends of a leg a pack beside the bot explains
 GRIND_MAX = 1800.0     # O1046: seconds a bot hunts on in the last hunt for a zone's band floor before the step fails
 GRIND_BLOCKS = 6       # O1046: blocked patrol legs of one level wait before it gives up
+# O1049: health and mana potions under which the level gate walks back to
+# the act's apothecary. Live run 49915813254: the gate took the Mystic from
+# 39 to 50 before the Fortaleza, spent every mana potion and died at 50.
+GRIND_RESTOCK = (20, 100)
 BACK_TRIES = 3         # O1001: TEST ONLY steps back to a spot before the walk goes on without it (a step that did not land: a full ring)
 BACK_LANDED = 4        # O1001: tiles from the spot a step back counts as landed (the helper puts the bot on a free tile within 3)
 TEMPLE_NEAR = 12       # O1008: tiles round a city temple (its room and plaza) where a flee or a respawn puts the bot
@@ -369,6 +373,9 @@ def story_plan(world):
                 departure['shop'] = dict(vendors['apothecary'], mana_target=500 if index == 1 else 300)
                 if 'loot_buyer' in vendors:
                     departure['shop']['buyer'] = vendors['loot_buyer']
+                for s in steps:   # O1049: the gate buys where the act starts
+                    if s.get('grind'):
+                        s['restock'] = dict(departure['shop'])
         for step, mark in enumerate(steps, 1):
             mark.update(act_index=index, step=step, final=index == len(camp['acts']) - 1)
             marks.append(mark)
@@ -497,6 +504,17 @@ async def level_gate(io, ex, state, t, record):
         here = await where(io)
         if not here:
             return 'grind position unavailable'
+        if t.get('restock'):
+            held = await potion_stock(io, {}, 'grind')
+            if held and (held[0] < GRIND_RESTOCK[0] or held[1] < GRIND_RESTOCK[1]):
+                trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
+                record.setdefault('restocks', []).append(trip)
+                how = await camp_supplies(io, ex, state, t['restock'], trip)
+                trip.pop('before_bag', None)
+                if how != 'foot':
+                    return 'grind restock ' + how
+                todo = []
+                continue
         todo = todo or [p for p in spots if p[2] == here[2]]
         if not todo:
             # The last hunt lies on another floor (an act begun in a new

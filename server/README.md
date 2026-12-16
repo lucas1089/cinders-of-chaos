@@ -12488,6 +12488,20 @@ The server logged zero deaths. The walk counted three when the run stopped durin
 the stop flag and deadline separately from deaths and disconnects. An interrupted first visit stays in the list of
 targets not reached. An interrupted repeat leaves the previous verdict intact.
 
+### The level gate restocks on foot (O1049)
+
+Live run 49915813254 went 39 to 50 in the level gate before the Fortaleza (55-80).
+It spent every mana potion and died at 50.
+Every gated story step now carries `restock`: the apothecary of its act (loot buyer too).
+Each gate round reads the bag (`!tester count 7618 7620`).
+Under 20 health or 100 mana potions (`GRIND_RESTOCK`) it walks to the shop and buys with its own gold (`camp_supplies`).
+Then it hunts on from the nearest spot. Each trip is in the row: `supplies.level_gate.restocks`.
+
+The same run showed the O1044 bestiary rename refused by the database.
+`kills` in the `ON DUPLICATE KEY UPDATE` part was ambiguous, since the `INSERT ... SELECT` reads its own table.
+The source is now `src` and the target column is named in full.
+The startup stops at the first failed statement, so the `DELETE` never runs before the kills moved.
+
 ### The story bot spends its passive points (O1048)
 
 The Mystic of runs 49618537217, 49879654932 and 49896496256 reached level 36 on foot with every passive point unspent.

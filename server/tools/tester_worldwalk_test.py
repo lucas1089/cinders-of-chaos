@@ -1665,6 +1665,33 @@ for after in [(100, 100), (90, 0)]:
     eq(report['after'], after, 'report actual stock even when purchase failed')
     ok('info' in shopper.cmds and not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds),
        'refresh available potions without test grants')
+
+# O1049: the level gate restocks at the act's apothecary when its potions run low.
+banded2 = _copy.deepcopy(sample)
+for z, band in zip(banded2['campaign']['zones'], ([5, 12], [12, 20], [20, 30])):
+    z['level'] = band
+W.spawn_monsters = lambda path: {(1004, 1004, 7), (1008, 1004, 7)}
+try:
+    gated2 = W.story_plan(banded2)[0]['targets']
+finally:
+    W.spawn_monsters = W_spawns
+eq([t.get('restock', {}).get('n') for t in gated2], [None, None, 'Veyra', 'Veyra', None], 'every gated zone knows the apothecary')
+
+
+class GrindShop(Grinder, Shopper):
+    """a grinder whose bag runs low once"""
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count' and not self.inventory:
+            self.inventory = [(100, 500)]
+        return await Shopper.helper(self, command, kind, wait)
+
+
+gs = GrindShop(Map(), 'GrindShop', at=(1004, 1004, 7))
+gs.inventory = [(80, 40), (80, 40), (80, 40)]
+rec = {}
+eq(asyncio.run(W.level_gate(gs, gs, W.new_state([], {}), dict(gated2[2]), rec)), 'foot', 'restocks, then hunts on')
+eq((len(rec.get('restocks', [])), rec['restocks'][0]['held'], gs.order[0]), (1, [80, 40], 'Veyra'), 'one trip to the apothecary')
+ok(gs.level >= 12 and not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in gs.cmds), 'a normal purchase, no test grant')
 sample['campaign']['cities'][0]['npcs'].append({'kind': 'loot_buyer', 'at': [1003, 1003, 7], 'npc': 'Loot Buyer'})
 camp = W.story_plan(sample)[0]['targets'][2]['shop']
 
