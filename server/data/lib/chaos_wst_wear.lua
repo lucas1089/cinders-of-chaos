@@ -14,7 +14,7 @@
 --   * wings: 73 of our code-drawn wings get the pack art in place on the client (same look, same wings.xml id: owners keep
 --     them, the server changes nothing); Plasma Fly Wings is new, wings.xml id 128 on look 3589, sold at the end of Wings.
 --   * heads (66) and capes (78): cosmetics of the kinds `head` and `cape` (cosmetics_config.lua; chosen per character in
---     Character > Cosmetics, drawn by every viewer's client round the body: client base patch 0210). Unlocks are account wide.
+--     Hero > Cosmetics, drawn by every viewer's client round the body: client base patch 0210). Unlocks are account wide.
 --     Ids: heads 1000 + n, capes 1100 + n, n the row of the generated list from 1 (the list is in key order and only grows at
 --     its end: a new piece takes the next id; never reuse one).
 --   * twins: 64 heads and 73 capes are the same piece as an aura of pair 33 (chaos_pack33.lua, auras.xml id `aura`). From pair

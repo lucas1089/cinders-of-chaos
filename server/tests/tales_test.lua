@@ -203,6 +203,7 @@ end
 eq(M.lang(-1, nil), "en"); eq(M.lang(2, nil), "pt"); eq(M.lang(1, "pt"), "pt", "the hook wins"); eq(M.lang(2, "en"), "en")
 eq(M.lang(2, "pt-BR"), "pt"); eq(M.langCode("pt"), 2); eq(M.langCode("en"), 1)
 eq(M.langWord("Português, por favor"), "pt"); eq(M.langWord("portugues"), "pt"); eq(M.langWord("english please"), "en")
+eq(M.langWord("portugu\234s"), "pt", "a clicked {português} in cp1252 (O1037)")
 eq(M.langWord("inglês"), "en"); eq(M.langWord("hello"), nil)
 eq(M.t({en = "a", pt = "b"}, "pt"), "b"); eq(M.t({en = "a"}, "pt"), "a"); eq(M.t("x", "pt"), "x")
 assert(M.asksTales("any tales?") and M.asksTales("quero uma missão") and M.asksTales("histórias") and not M.asksTales("hi"))

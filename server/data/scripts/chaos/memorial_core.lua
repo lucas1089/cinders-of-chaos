@@ -424,11 +424,11 @@ end
 function M.savedText(kind, lang)
 	local pt = lang == "pt"
 	if kind == "yes" then
-		return pt and "O Memorial vai lembrar da sua queda. Você pode mudar quando quiser em Aventura > Crônica > Memorial." or
-			"The Memorial will remember your fall. You can change it any time in Adventure > Chronicle > Memorial."
+		return pt and "O Memorial vai lembrar da sua queda. Você pode mudar quando quiser em Sistema > Crônica > Memorial." or
+			"The Memorial will remember your fall. You can change it any time in System > Chronicle > Memorial."
 	elseif kind == "no" then
-		return pt and "O Memorial não vai mostrar a sua queda. Você pode mudar quando quiser em Aventura > Crônica > Memorial." or
-			"The Memorial will not show your fall. You can change it any time in Adventure > Chronicle > Memorial."
+		return pt and "O Memorial não vai mostrar a sua queda. Você pode mudar quando quiser em Sistema > Crônica > Memorial." or
+			"The Memorial will not show your fall. You can change it any time in System > Chronicle > Memorial."
 	end
 	return pt and "Memorial: a sua escolha foi salva." or "Memorial: your choice is saved."
 end

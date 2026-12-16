@@ -12,7 +12,7 @@
 -- UI revamp batch 13: a page of the Help window (game_helpsearch, rail News > Patch Notes); the page keeps the id
 -- patchNotesWindow, so its isVisible() is true only while Help shows this page. Leaving the page or closing Help sends
 -- `closed`; the rail asks the server like the menu does (open {id}).
--- Opened from the top menu (Social > Patch Notes, toggle()). At login the server sends `auto` once
+-- Opened from the top menu (System > Patch Notes, toggle()). At login the server sends `auto` once
 -- per unseen week, in its turn in the server's login window queue (after the Daily Reward). The window also waits
 -- by itself while the Daily Reward window (game_daily) is visible, or expected (PatchNotesView.autoStep), so the two
 -- never stack; game_daily in turn waits while this window (id patchNotesWindow) is on screen. Drawing and that rule are in patchnotesview.lua (tested).

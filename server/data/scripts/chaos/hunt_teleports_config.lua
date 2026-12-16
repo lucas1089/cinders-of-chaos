@@ -341,7 +341,7 @@ return {
 			["Up: floor %d, levels %d-%d"] = "Acima: andar %d, níveis %d-%d",
 			["Floor %d: levels %d+"] = "Andar %d: níveis %d+",
 			["Up: floor %d, levels %d+"] = "Acima: andar %d, níveis %d+",
-			["Quests"] = "Missões",
+			["Quests"] = "Quests",
 			["Back to the teleport room"] = "Voltar à sala de teleportes",
 			["%s is for level %d and above."] = "%s é para nível %d ou mais.",
 			["%s: monsters of level %d-%d. The portal at the camp leads back to the teleport room."] =

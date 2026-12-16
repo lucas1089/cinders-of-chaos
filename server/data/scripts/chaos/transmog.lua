@@ -226,7 +226,7 @@ function T.storeUnlock(unlockName)
 	end
 	return {
 		name = "the " .. s.name .. " appearances",
-		done = "Choose them in Character > Transmog (account-wide, appearance only).",
+		done = "Choose them in Hero > Transmog (account-wide, appearance only).",
 		owned = function(player)
 			return T.ownsSet(player:getAccountId(), s.key)
 		end,

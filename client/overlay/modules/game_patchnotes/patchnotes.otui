@@ -350,4 +350,4 @@ PatchNotesPage < UIWidget
     width: 240
     height: 20
     !text: tr("Don't show automatically")
-    !tooltip: tr('When checked, new patch notes no longer open by themselves at login. Social > Patch Notes still opens them.')
+    !tooltip: tr('When checked, new patch notes no longer open by themselves at login. System > Patch Notes still opens them.')

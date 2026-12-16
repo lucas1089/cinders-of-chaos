@@ -1,5 +1,5 @@
 // Orb Exchange window (game_orbexchange). On the kit since UI revamp batch 7: ChaosKit styles and tokens only, title
-// left, the kit X right (the only close). 900 x 600: fits a 1280x720 screen with the top bar. Opened from Economy > Orb Exchange and from the Market window.
+// left, the kit X right (the only close). 900 x 600: fits a 1280x720 screen with the top bar. Opened from Trade > Orb Exchange and from the Market window.
 
 OrbxText < UILabel
   font: verdana-11px-antialised

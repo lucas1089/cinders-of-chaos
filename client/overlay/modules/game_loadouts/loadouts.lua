@@ -4,7 +4,7 @@
 --   server -> client  state {...} | result {ok, text, lines} | cast {ms, slot} | castEnd {result}
 -- The server decides everything (it reads the build itself; this window never sends nodes or items). Client-side only:
 -- the action bar profile remembered per character and slot (g_settings node 'loadouts'), switched to after a load.
--- Menu: Character > Loadouts (ChaosTopBar.addEntry); a Loadouts button is added at runtime to the passive tree window
+-- Menu: Hero > Loadouts (ChaosTopBar.addEntry); a Loadouts button is added at runtime to the passive tree window
 -- (next to its Trials button) without changing game_passivetree.
 
 local OPCODE = 206

@@ -4,7 +4,7 @@
 -- Chaos.sendChunked and is joined by ProtocolGame.registerExtendedJSONOpcode).
 --   client -> server  open | close | donate {gold}
 --   server -> client  state {...} (communityview.lua has the shape) | msg {text, ok} | brazier {} (the Brazier was used)
--- Menu: Adventure > Community (added with ChaosTopBar.addEntry). Icons: /images/game/buffs/community_<stage> and
+-- Menu: Social > Community (added with ChaosTopBar.addEntry). Icons: /images/game/buffs/community_<stage> and
 -- wmod_<modifier> (client/tools/gen_community_icons.py). Countdowns run on the client between two states.
 
 local OPCODE = 203

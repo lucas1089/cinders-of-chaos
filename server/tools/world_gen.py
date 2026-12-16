@@ -1463,14 +1463,14 @@ def npc_words(role, rec, extra):
     c = rec['name']
     W = {
         'temple': (_txt('I keep the altar of %s. Ask me to {heal} you, or about the {town}.' % c,
-                        'Eu guardo o altar de %s. Peça que eu te {cure}, ou pergunte sobre a {cidade}.' % c),
+                        'Eu guardo o altar de %s. Peça uma {cura}, ou pergunte sobre a {cidade}.' % c),
                    _txt('Peace, |PLAYERNAME|. The altar of %s is open to every soul.' % c,
                         'Paz, |PLAYERNAME|. O altar de %s está aberto a toda alma.' % c),
                    _txt('Walk in the light, |PLAYERNAME|.', 'Ande na luz, |PLAYERNAME|.')),
         'shop': (_txt('I sell what keeps you alive out there. Ask for a {trade}.',
-                      'Vendo o que te mantém vivo lá fora. Peça uma {troca} (trade).'),
+                      'Vendo o que te mantém vivo lá fora. Peça uma {troca}.'),
                  _txt('Welcome, |PLAYERNAME|. Potions and tools; ask for a {trade}.',
-                      'Bem-vindo, |PLAYERNAME|. Poções e ferramentas; peça um {trade}.'),
+                      'Bem-vindo, |PLAYERNAME|. Poções e ferramentas; peça uma {troca}.'),
                  _txt('Come back before the flasks run dry.', 'Volte antes que os frascos sequem.')),
         'banker': (_txt('I keep the gold of %s. Ask to {open} your account, or for your {balance}.' % c,
                         'Eu guardo o ouro de %s. Peça para {abrir} sua conta, ou seu {saldo}.' % c),

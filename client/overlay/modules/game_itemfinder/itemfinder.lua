@@ -6,7 +6,7 @@
 -- (monsters and bosses with the chance, Chaos drops, chests and rewards, recipes, NPC shops with the town, the store,
 -- the Gambler, gathering) and what it is used for (recipes, NPCs that buy it). A linked item (a recipe's product or
 -- material) opens on a click; Back / Backspace goes back. The Codex button opens the item's Codex page when it has one.
--- Opened from the menu (Economy > Item Finder), the right-click menu of an item (inventory, containers, the map:
+-- Opened from the menu (Trade > Item Finder), the right-click menu of an item (inventory, containers, the map:
 -- "Where to find"), a right-click on an item of the market or the loot channel (attach), and the Codex
 -- ("Where to find" on an item's page). Logic without client API: itemfinderlogic.lua (itemfinderlogic_test.lua).
 

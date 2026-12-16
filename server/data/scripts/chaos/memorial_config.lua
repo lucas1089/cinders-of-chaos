@@ -14,7 +14,7 @@ return {
 	-- DB tables (server/sql/chaos_memorial.sql; memorial.lua creates them at startup when missing)
 	tables = {optin = "chaos_memorial_optin", entries = "chaos_memorial_entries"},
 
-	-- the character setting "Show me on the Memorial" (client Adventure > Chronicle > Memorial; off any time). Without a
+	-- the character setting "Show me on the Memorial" (client System > Chronicle > Memorial; off any time). Without a
 	-- row: records and realm firsts are shown (they are on the leaderboards already), a Hardcore fall is not; the fall
 	-- asks at the next login (a modal window, and the client's dialog).
 	defaults = {records = true, fallen = false},

@@ -43,23 +43,23 @@ C.shapes = {
 }
 C.items = {
 	{id = 32301, key = "small", shape = "small", sourceId = 10137, article = "a", name = "small charm", plural = "small charms",
-		weight = 50, description = "A charm for your charm grid (Character > Charms): one cell."},
+		weight = 50, description = "A charm for your charm grid (Hero > Charms): one cell."},
 	{id = 32302, key = "tall", shape = "tall", sourceId = 2122, article = "a", name = "tall charm", plural = "tall charms",
-		weight = 80, description = "A charm for your charm grid (Character > Charms): one cell wide, two tall."},
+		weight = 80, description = "A charm for your charm grid (Hero > Charms): one cell wide, two tall."},
 	{id = 32303, key = "wide", shape = "wide", sourceId = 10141, article = "a", name = "wide charm", plural = "wide charms",
-		weight = 80, description = "A charm for your charm grid (Character > Charms): two cells wide, one tall."},
+		weight = 80, description = "A charm for your charm grid (Hero > Charms): two cells wide, one tall."},
 	{id = 32304, key = "grand", shape = "grand", sourceId = 5799, article = "a", name = "grand charm", plural = "grand charms",
-		weight = 150, description = "A charm for your charm grid (Character > Charms): two by two cells."},
+		weight = 150, description = "A charm for your charm grid (Hero > Charms): two by two cells."},
 	{id = 32305, key = "gravewarden", shape = "tall", unique = true, sourceId = 7289, article = "the", name = "Gravewarden's Seal",
-		plural = "Gravewarden's Seals", weight = 80, description = "A unique charm (Character > Charms)."},
+		plural = "Gravewarden's Seals", weight = 80, description = "A unique charm (Hero > Charms)."},
 	{id = 32306, key = "compass", shape = "wide", unique = true, sourceId = 10138, article = "the", name = "Wanderer's Compass",
-		plural = "Wanderer's Compasses", weight = 80, description = "A unique charm (Character > Charms)."},
+		plural = "Wanderer's Compasses", weight = 80, description = "A unique charm (Hero > Charms)."},
 	{id = 32307, key = "hoard", shape = "grand", unique = true, sourceId = 8974, article = "the", name = "Eye of the Hoard",
-		plural = "Eyes of the Hoard", weight = 150, description = "A unique charm (Character > Charms)."},
+		plural = "Eyes of the Hoard", weight = 150, description = "A unique charm (Hero > Charms)."},
 	{id = 32308, key = "tally", shape = "small", unique = true, sourceId = 10140, article = "the", name = "Ashen Tally",
-		plural = "Ashen Tallies", weight = 50, description = "A unique charm (Character > Charms)."},
+		plural = "Ashen Tallies", weight = 50, description = "A unique charm (Hero > Charms)."},
 	{id = 32309, key = "shard", stackable = true, sourceId = 24849, article = "a", name = "charm shard", plural = "charm shards",
-		weight = 5, description = "Left when a charm is salvaged (Character > Charms). Reforge a charm's values with shards."}
+		weight = 5, description = "Left when a charm is salvaged (Hero > Charms). Reforge a charm's values with shards."}
 }
 
 -- rarity of a rolled charm: name, how many modifiers, the share of the roll range it reaches, its roll weight

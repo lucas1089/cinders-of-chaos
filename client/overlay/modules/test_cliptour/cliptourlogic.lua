@@ -26,7 +26,7 @@ L.WINDOW = {width = 1920, height = 1080}  -- the virtual screen of clip_tour.sh 
 --   staging  'ready' = only windows, said helper lines the tour of the loot explosion already proved (test_loottour) or plain toggles;
 --            'check'  = the helper line is the documented one (tester_helper.lua header) but the run was never filmed: the first run with
 --            CLIP_DRY=1 logs every answer, fix the line here when one says "unknown" or "not here". spell-effects needs the
---            tester's attack spells on F1 to F4 (System > Helper > Auto setup, or the hotkeys window) before the run
+--            tester's attack spells on F1 to F4 (Hunt > Helper > Auto setup, or the hotkeys window) before the run
 L.SHOTS = {
   {id = 'loot-explosion', seconds = 8, staging = 'ready',
    action = {{at = 0, say = '!tester explode run'}, {at = 3600, say = '!tester explode run'}}},

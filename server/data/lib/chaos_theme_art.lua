@@ -155,7 +155,7 @@ function M.storeOffers()
 		if s.source == "store" then
 			out[#out + 1] = {kind = "unlock", unlock = "transmog_" .. s.key, icon = s.looks[1], cost = s.price,
 				name = s.name, gift = false, description = s.desc .. " Appearance set (" .. #s.looks ..
-				" looks), account-wide. Character > Transmog."}
+				" looks), account-wide. Hero > Transmog."}
 		end
 	end
 	return out

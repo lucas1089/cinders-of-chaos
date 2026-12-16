@@ -348,11 +348,11 @@ local function syncAccount(accountId, player)
 		end
 	end
 	if #names > 0 and player then
-		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Cosmetic unlocked: %s. Choose it in Character > Cosmetics.",
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Cosmetic unlocked: %s. Choose it in Hero > Cosmetics.",
 			table.concat(names, ", ")))
 		-- the achievement reward track: a toast too (only names granted now: M.grant is false for an owned one)
 		if ChaosNotify and ChaosNotify.send then
-			pcall(ChaosNotify.send, player, "Reward track", table.concat(names, ", ") .. " unlocked. Choose it in Character > Cosmetics.",
+			pcall(ChaosNotify.send, player, "Reward track", table.concat(names, ", ") .. " unlocked. Choose it in Hero > Cosmetics.",
 				"achievement")
 		end
 	end
@@ -379,7 +379,7 @@ local function grantTwins(player)
 		end
 	end
 	if #names > 0 then
-		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Cosmetic unlocked: %s. Choose it in Character > Cosmetics.",
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Cosmetic unlocked: %s. Choose it in Hero > Cosmetics.",
 			table.concat(names, ", ")))
 	end
 	return names
@@ -597,7 +597,7 @@ function M.storeUnlock(unlockName)
 	end
 	return {
 		name = c.name,
-		done = "Choose it in Character > Cosmetics (account-wide, cosmetic only).",
+		done = "Choose it in Hero > Cosmetics (account-wide, cosmetic only).",
 		owned = function(player)
 			return M.owns(player:getAccountId(), c.key)
 		end,
