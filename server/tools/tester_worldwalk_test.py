@@ -1555,6 +1555,60 @@ story = W.story_plan(sample)[0]
 eq([(t['kind'], t['step']) for t in story['targets']],
    [('npc', 1), ('zone', 2), ('zone', 3), ('zone', 4), ('boss', 5)], 'campaign order with the quest giver first')
 
+# O1030: a zone above the bot's level waits in the last cleared hunt.
+banded = _copy.deepcopy(sample)
+for z, band in zip(banded['campaign']['zones'], ([5, 12], [12, 20], [20, 30])):
+    z['level'] = band
+banded_marks = W.story_plan(banded)[0]['targets']
+eq([t.get('level') for t in banded_marks], [None, None, None, None, None],
+   'no hunt with spawns before them: nothing to wait in (no spawn file here)')
+W_spawns = W.spawn_monsters
+W.spawn_monsters = lambda path: {(1004, 1004, 7), (1008, 1004, 7)}
+try:
+    gated = W.story_plan(banded)[0]['targets']
+finally:
+    W.spawn_monsters = W_spawns
+eq([(t['kind'], t.get('level')) for t in gated],
+   [('npc', None), ('zone', None), ('zone', 12), ('zone', 20), ('boss', None)],
+   'each later zone waits for its band floor')
+ok(gated[2]['grind'] == gated[1]['patrol'] and gated[3]['grind'] == gated[2]['patrol'],
+   'the wait hunts in the hunt cleared before')
+eq(W.zone_floor({'level': [35, 55]}), 35, 'band floor')
+eq([W.zone_floor(z) for z in ({}, {'level': []}, {'level': [0, 5]}, {'level': 'x'})], [None] * 4, 'no band, no gate')
+
+
+class Grinder(Bot):
+    """gains a level every `every` seconds of hunting"""
+    level, every, slept = 9, 40.0, 0.0
+
+    async def sleep(self, s):
+        self.clock += s
+        self.slept += s
+        while self.slept >= self.every:
+            self.slept -= self.every
+            self.level += 1
+
+
+g = Grinder(Map(), 'Grinder', at=(1004, 1004, 7))
+rec = {}
+eq(asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), 'foot', 'hunts on until the band floor')
+eq((rec['from'], rec['need'], rec['to'], g.level >= 12), (9, 12, g.level, True), 'the wait is recorded')
+ok(not any(c.startswith(('campaign go', 'level', 'give', 'bag')) for c in g.cmds), 'the wait uses no test command')
+g = Grinder(Map(), 'Grinder', at=(1004, 1004, 7))
+g.level = 12
+rec = {}
+eq((asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), rec), ('foot', {}), 'at the floor: no wait')
+g = Grinder(Map(), 'Grinder', at=(1004, 1004, 7))
+g.every = 1e9
+rec = {}
+eq(asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), 'grind level 9 of 12', 'the wait has a limit')
+ok(g.clock >= W.GRIND_MAX, 'the limit is GRIND_MAX')
+g = Grinder(Map(), 'Grinder', at=(1004, 1004, 6))
+rec = {}
+eq((asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), rec.get('skipped')), ('foot', 'another floor'),
+   'the last hunt on another floor: no wait')
+
+
 
 sample['campaign']['cities'][0]['npcs'].append({'kind': 'apothecary', 'at': [1006, 1000, 7], 'npc': 'Veyra'})
 stops = W.story_plan(sample)[0]['targets']

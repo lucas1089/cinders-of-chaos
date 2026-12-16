@@ -603,6 +603,7 @@ ks.mana, ks.mana_max = 10, 100
 ks.keep_alive(699.0)
 ok('!tester town' not in saids, 'O1009: at 10 % mana and full health with nothing hitting it: no flee')
 ks.on_text('You lose 312 mana due to an attack by a Dragon.')   # O1009: a hit taken, the shield holds it
+ks.hit_at = 700.0   # on_text stamps the real monotonic clock; this test runs on its own clock (passed only on hosts up over 700 s)
 ks.keep_alive(700.0)
 ok('!tester town' not in saids, 'O1010: hit at 10 % mana and full health, the mana sinking slowly: no flee (live ltww6: 353 such flees)')
 ks.mana_hist = [(696.0, 60.0), (700.5, 10.0)]   # O1010: 60 % to 10 % in 4.5 s, the O983 burst

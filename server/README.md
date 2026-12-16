@@ -12482,6 +12482,17 @@ The server logged zero deaths. The walk counted three when the run stopped durin
 the stop flag and deadline separately from deaths and disconnects. An interrupted first visit stays in the list of
 targets not reached. An interrupted repeat leaves the previous verdict intact.
 
+### Campaign zones wait for their level (O1030)
+
+Run 49618537217 confirmed 7 of 35 story steps on foot. The supply stops worked: the Mystic left for Vilas Dizimadas
+with 385 mana potions. It entered that zone (band 35-55) at level 33 and died there at 35. Mechanical Fighters took
+the mana shield from 70 % to 13 % in two seconds. The on-foot run has no test retreat, so the bot could not leave.
+
+`story_plan` now gives each later zone of the story walk its band floor (`level`) and the last hunt cleared before it
+(`grind`). `level_gate` hunts that hunt's spawns until the bot reaches the floor, at most `GRIND_MAX` (30 min). It uses
+no test command and grants nothing. The row's `supplies.level_gate` records the levels and the seconds. A last hunt on
+another floor skips the wait. The limit fails the step as `grind level N of M`. Tests: `tester_worldwalk_test.py`.
+
 ### World walk past distant packs (O1013)
 
 On a local campaign build, the replica reached 143/143 without monsters and 140/143 with spawns. The three misses were

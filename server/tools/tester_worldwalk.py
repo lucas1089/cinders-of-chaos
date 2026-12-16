@@ -93,6 +93,8 @@ PACK_POLL = 3.0        # ... looking at the tiles beside it every this many seco
 PACK_WAITS = 3         # ... waits in one walk that end with monsters still beside the bot; each wait is followed by a plan that
 PACK_MAX = 30          # is not counted in REPLANS, at most PACK_MAX of them (a long route crosses hunt after hunt)
 PACK_HOW = ('no path', 'stuck', 'far', 'another floor')   # the ends of a leg a pack beside the bot explains
+GRIND_MAX = 1800.0     # O1030: seconds a bot hunts on in the last hunt for a zone's band floor before the step fails
+GRIND_BLOCKS = 6       # O1030: blocked patrol legs of one level wait before it gives up
 BACK_TRIES = 3         # O1001: TEST ONLY steps back to a spot before the walk goes on without it (a step that did not land: a full ring)
 BACK_LANDED = 4        # O1001: tiles from the spot a step back counts as landed (the helper puts the bot on a free tile within 3)
 TEMPLE_NEAR = 12       # O1008: tiles round a city temple (its room and plaza) where a flee or a respawn puts the bot
@@ -307,6 +309,14 @@ def foot_plan(regions):
     return [dict(id='foot', kind='foot', name='Campaign on foot', start=city['start'], targets=marks)]
 
 
+def zone_floor(z):
+    """O1030: the lowest level of a campaign zone's band, or None"""
+    band = z.get('level')
+    if isinstance(band, (list, tuple)) and band and isinstance(band[0], int) and band[0] > 0:
+        return band[0]
+    return None
+
+
 def story_plan(world):
     """Mirror the campaign's talk, hunting, waypoint and boss objectives in data order."""
     camp = (world or {}).get('campaign') or {}
@@ -316,6 +326,7 @@ def story_plan(world):
     zones = {z['id']: z for z in camp.get('zones', [])}
     spawns = spawn_monsters(world['spawn'])
     marks = []
+    last_patrol = None
     for index, act in enumerate(camp.get('acts', [])):
         rid = 'act:' + act['id']
         town, giver = next(((c, n) for c in cities if act['id'] in c.get('serves', [])
@@ -328,16 +339,22 @@ def story_plan(world):
             if not z or not pos(z.get('start')):
                 return []
             at = pos(z['start'])
+            # O1030: a zone is entered at its band floor. Below it the bot
+            # hunts on in the last hunt it cleared, as a player would.
+            floor = zone_floor(z)
+            gate = dict(level=floor, grind=last_patrol) if floor and last_patrol else {}
             if zid == act['zones'][-1]:
                 boss = z.get('boss')
                 if not boss or not pos(boss.get('at')):
                     return []
-                steps.append(target(rid + ':reach', 'zone', rid, at, z['name']))
+                steps.append(target(rid + ':reach', 'zone', rid, at, z['name'], **gate))
                 steps.append(target(rid + ':boss', 'boss', rid, pos(boss['at']), boss['name']))
             else:
                 x1, y1, x2, y2 = z['box']
                 patrol = sorted(p for p in spawns if p[2] == at[2] and x1 <= p[0] <= x2 and y1 <= p[1] <= y2)
-                steps.append(target(rid + ':kill:' + zid, 'zone', rid, at, z['name'], patrol=patrol))
+                steps.append(target(rid + ':kill:' + zid, 'zone', rid, at, z['name'], patrol=patrol, **gate))
+                if patrol:
+                    last_patrol = patrol
         # Walk through camp between the prologue hunts. Later acts start at
         # the quest giver, so visit that town's vendors before heading out.
         departure = steps[2 if index == 0 else 1]
@@ -437,6 +454,47 @@ async def potion_stock(io, record, stage):
     counts = {item['id']: item['n'] for item in answer.get('n', [])}
     if 7618 in counts and 7620 in counts:
         return counts[7618], counts[7620]
+
+
+async def level_gate(io, ex, state, t, record):
+    """O1030: before a zone above the bot's level, hunt on in the last cleared hunt (t['grind']) until the bot reaches the
+    zone's band floor (t['level']), at most GRIND_MAX seconds. Live run 49618537217: the Mystic walked into Vilas Dizimadas
+    (35-55) at level 33 and died there at 35 to a pack of Mechanical Fighters. No test command, no level grant"""
+    need, spots = t.get('level'), list(t.get('grind') or ())
+    bot = bot_of(io)
+    level = getattr(bot, 'level', None)
+    if not need or not spots or not isinstance(level, int) or level >= need:
+        return 'foot'
+    started = io.now()
+    record.update({'from': level, 'need': need})
+    todo = []
+    while io.alive() and io.now() - started < GRIND_MAX:
+        if getattr(bot, 'level', 0) >= need:
+            break
+        here = await where(io)
+        if not here:
+            return 'grind position unavailable'
+        todo = todo or [p for p in spots if p[2] == here[2]]
+        if not todo:
+            # The last hunt lies on another floor (an act begun in a new
+            # town): go on as before rather than fail the step.
+            record['skipped'] = 'another floor'
+            return 'foot'
+        p = min(todo, key=lambda q: (cheb(here, q), q))
+        todo.remove(p)
+        how = await continuous_leg(io, ex, state, dict(t, kind='spot', x=p[0], y=p[1], z=p[2]), 3)
+        if how in PACK_HOW and not state['teleports']:
+            record['blocked'] = record.get('blocked', 0) + 1
+            if record['blocked'] > GRIND_BLOCKS:
+                return 'grind ' + how
+            continue
+        if how != 'foot':
+            return 'grind ' + how
+        await io.sleep(6)
+    record.update({'to': getattr(bot, 'level', level), 'secs': round(io.now() - started)})
+    if getattr(bot, 'level', 0) >= need:
+        return 'foot'
+    return 'grind level %s of %d' % (getattr(bot, 'level', level), need) if io.alive() else 'interrupted'
 
 
 async def camp_supplies(io, ex, state, shop, record):
@@ -539,7 +597,12 @@ async def walk_foot(io, ex, state, region):
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
         if start is not None and (start == expected or (not state['rows'] and start[2] == expected[2] and cheb(start, expected) <= 3)):
-            how = await camp_supplies(io, ex, state, t['shop'], supplies) if t.get('shop') else 'foot'
+            gate = {}
+            how = await level_gate(io, ex, state, t, gate) if t.get('level') else 'foot'
+            if gate:
+                supplies['level_gate'] = gate
+            if how == 'foot' and t.get('shop'):
+                how = await camp_supplies(io, ex, state, t['shop'], supplies)
             if how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
                 if region['id'] == 'story':
                     supplies['departure'] = await potion_stock(io, supplies, 'departure')
