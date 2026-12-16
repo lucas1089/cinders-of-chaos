@@ -72,6 +72,13 @@ Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acess
 
 1. Confira que não há contas `loadbot` e instale a sonda e o script de caça apenas para o ensaio.
    Registre as versões de `loadtest_probe.lua` e `loadtest_hunt.lua` e mantenha `pace` ativo.
+   Use `server/tools/loadtest_hunt.lua` do commit do beta, sem edição. Em `933ab94aa`, é o blob `98ea920a6`, alterado por último em `45c8fe644`.
+   É a única versão versionada, então o ensaio pode ser repetido e comparado. Copie para `data/scripts/zz_loadtest_hunt.lua`.
+   Ela dá a cada bot o monstro mais próximo a até 5 sqm, cura quem cai abaixo da metade da vida e recusa a morte.
+   Cada bot é conferido a cada 2 s. Ela não repõe mana, não vira o bot para o alvo e não dá a arma da classe.
+   O `loadtest.py` pede esses três itens com `--classes`. Sem eles, os bots lançam menos magias. Registre a contagem do relatório.
+   Se a equipe quiser os três itens, versione-os nesse arquivo antes do ensaio e registre o commit novo.
+   Não recrie a cópia histórica com vida x3. Ela serve só para explicar a diferença com a referência abaixo.
 2. Em `setup` e `run`, use `--count 300 --server-data SERVER_DIR --levels 100,300,600,1000`
    e `--classes "Elementalist:5,Berserker:4,Mystic:3,Beastmaster:3,Inquisitor:2,Bone Lord:2,Lich:1,Illusionist:1,Warrior:1,Deadeye:1,Thief:1,Monk:1,Samurai:1"`.
    `SERVER_DIR` contém a pasta `data`. Com classes, o script lê dali as posições e ignora `--spread`.
