@@ -1587,11 +1587,32 @@ sample['campaign']['cities'][0]['npcs'].append({'kind': 'loot_buyer', 'at': [100
 camp = W.story_plan(sample)[0]['targets'][2]['shop']
 
 
+# One supply stop at the quest giver's own town before the next act's first hunt.
+next_act = _copy.deepcopy(sample)
+next_act['campaign']['acts'].append({'id': 'b', 'zones': ['one', 'two', 'three']})
+next_act['campaign']['cities'][0]['serves'].append('b')
+planned = W.story_plan(next_act)[0]['targets']
+eq([(t['act_index'], t['step']) for t in planned if 'shop' in t], [(0, 3), (1, 2)], 'return to town before next hunt')
+eq(len(planned), 10, 'the supply stop is not another quest objective')
+eq(planned[6]['shop']['buyer']['n'], 'Loot Buyer', 'local buyer on the way back')
+next_act['campaign']['cities'][0]['serves'].remove('b')
+next_act['campaign']['cities'].append({'serves': ['b'], 'npcs': [
+    {'kind': 'quest', 'at': [1020, 1000, 7], 'npc': 'Second guide'}]})
+eq('shop' in W.story_plan(next_act)[0]['targets'][6], False, 'no detour to a different town')
+next_act['campaign']['cities'][1]['npcs'].append({'kind': 'apothecary', 'at': [1018, 1000, 7], 'npc': 'Local'})
+local_shop = W.story_plan(next_act)[0]['targets'][6]['shop']
+eq((local_shop['n'], 'buyer' in local_shop), ('Local', False), 'only use vendors in the quest town')
+
+
 class Seller(Shopper):
     async def shop_here(self, name, order):
         self.visits.append((name, order))
         if name == 'Loot Buyer':
             self.bag['slots'] = self.released
+        elif order[0] == 0 and order[1] > 0:
+            self.bag['slots'] -= 1
+            self.bag['free'] -= 270 * order[1]
+            self.bag['bank'] -= 50 * order[1]
         return await super().shop_here(name, order)
 
 
@@ -1615,6 +1636,23 @@ for start_slots, released in [(0, 1), (0, 0), (1, 0)]:
     ok(not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds), 'no tester grants on sale')
 
 
+# The route back to Ysolde needs its own stack. A partial order,
+# spent gold or the last occupied slot must prevent a further purchase.
+for slots, free, bank, delivered, more in [
+        (2, 54000, 10000, 200, True), (1, 54000, 10000, 200, False),
+        (2, 53999, 10000, 200, False), (2, 54000, 9999, 200, False),
+        (2, 54000, 10000, 199, False)]:
+    shopper = Seller(Map(), 'Return')
+    shopper.visits = []
+    shopper.bag = dict(slots=slots, free=free, bank=bank)
+    shopper.inventory = [(95, 74), (95, 71), (100, 100), (100, delivered)] + ([(100, 300)] if more else [])
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), camp, report))
+    eq(shopper.visits, [('Veyra', (5, 29))] + [('Veyra', (0, 100))] * (1 + more), 'recheck each stack')
+    eq(report['after'], (100, 300 if more else delivered), 'count confirmed supplies')
+    eq(report['requested'], (5, 229 if more else 129), 'separate orders on the return trip')
+
+
 # The regular refill has already been paid for at the time of this check.
 for slots, free, bank, refill, reserve in [(1, 27000, 5000, (100, 100), True), (0, 27000, 5000, (100, 100), False),
                                         (1, 26999, 5000, (100, 100), False), (1, 27000, 4999, (100, 100), False),
@@ -1629,9 +1667,55 @@ for slots, free, bank, refill, reserve in [(1, 27000, 5000, (100, 100), True), (
     eq(report['after'], refill, 'never assume a second stack arrived')
     eq(report['requested'], (3, 123 if reserve else 23), 'total ordered across windows')
 shopper = Shopper(Map(), 'Buyer')
-shopper.inventory = [(100, 100)]
+shopper.inventory = [(100, 300)]
 asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], {}))
 eq(shopper.cmds, ['count 7618 7620'], 'no shopping trip when fully stocked')
+
+
+# Observed mixed purchase in 49588847965. Never repeat health,
+# double-buy a late delivery or loop when mana is still missing.
+for bank, followup, delivered, retry in [(2650, [47, 100], 100, True), (2650, [47, 47], 47, True),
+                                         (2650, [100], 100, False), (2649, [], 47, False),
+                                         (2650, [60], 60, False), (12650, [47, 100, 200, 300], 300, True)]:
+    shopper = Seller(Map(), 'Retry')
+    shopper.visits = []
+    shopper.bag = dict(slots=15, free=1762380, bank=bank)
+    shopper.inventory = [(98, 80), (94, 47), (100, 47)] + [(100, n) for n in followup]
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), camp, report))
+    orders = [(6, 53)] + ([(0, 53)] if retry else []) + ([(0, 100)] * 2 if delivered == 300 else [])
+    eq(shopper.visits, [('Veyra', order) for order in orders], 'retry only the missing mana once')
+    eq(report['after'], (100, delivered), 'do not infer delivery from an open trade')
+    eq(report.get('retry_requested'), (0, 53) if retry else None, 'track retry separately from planned supplies')
+
+
+# A conserved potion at the 99/100 boundary must not cost two stacks.
+for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
+                             (125, 3749, []), (125, 3750, [190]), (200, 5000, [300]),
+                             (299, 50, [300]), (299, 49, [])]:
+    shopper = Seller(Map(), 'Conserve')
+    shopper.visits = []
+    shopper.bag = dict(slots=2, free=54000, bank=bank)
+    shopper.inventory = [(100, left)] * 2 + [(100, n) for n in arrivals]
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), planned[6]['shop'], report))
+    expected = ([200 - left, 100] if left < 200 else [300 - left])[:len(arrivals)]
+    eq(shopper.visits, [('Veyra', (0, n)) for n in expected], 'finish a partial reserve within budget')
+    eq(report['after'], (100, arrivals[-1] if arrivals else left), 'keep actual count on partial delivery')
+
+
+eq([t['shop']['mana_target'] for t in planned if 'shop' in t], [300, 500], 'extra stock only on the Act I trip')
+for slots, bank, delivered in [(3, 14750, [300, 400, 500]), (3, 14749, [300, 400]),
+                                (1, 29593, [300]), (3, 29593, [300, 355])]:
+    shopper = Seller(Map(), 'Fortress')
+    shopper.visits = []
+    shopper.bag = dict(slots=slots, free=1708600, bank=bank)
+    shopper.inventory = [(100, 205)] * 2 + [(100, n) for n in delivered]
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), planned[6]['shop'], report))
+    eq(shopper.visits, [('Veyra', (0, n)) for n in [95, 100, 100][:len(delivered)]], 'bounded orders for the fortress')
+    eq(report['after'], (100, delivered[-1]), 'stop when reserves run out or delivery is partial')
+    eq(report['requested'], (0, len(delivered) * 100 - 5), 'subtract the supplies carried home')
 
 
 class QuestWalker(Bot):

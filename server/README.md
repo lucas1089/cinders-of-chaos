@@ -12128,6 +12128,42 @@ act bits and final completion flag. The patrol visits nearby spawn positions
 on the entrance floor. No credit after ten minutes of hunting or fighting
 stops the test. A stopped patrol alone cannot diagnose a broken quest.
 
+For long story trips (100 tiles or more), the tester prefers less crowded
+roads. It uses the static spawn file already used to plan hunts. Each
+spawn within five tiles adds one eighth of a step to the route cost,
+capped at half a step per tile. This never closes a route. Short trips
+keep the regular search. This estimate cannot predict actual combat.
+The story walker rechecks the next tile before sending a step. In each
+JSON row, `step_events` separates replans before a packet (occupied, solid,
+changed origin, missing ground or reply) from generic errors during a step.
+A position read distinguishes a refused step, an arrival and an uncertain
+outcome. The text alone cannot prove that a collision occurred.
+`supplies.departure` and `supplies.arrival` hold observed health and mana
+potion counts in that order. Departure is after any town purchases.
+A missing reading, including after death, does not mean zero.
+At planned shop stops the walker aims for 100 health and 300 mana
+potions even when it has one full mana stack left. The Act I trip
+to Grael targets 500 mana potions instead. In run 49606376499 the
+walker reached the fortress with 10 of 300 left. It may buy an extra
+stack for the descent and another for the return, paying the regular
+NPC price and checking each delivery. A partial reserve
+only needs the missing units. Check cash, capacity and space again
+before each reserve order and stop on a partial delivery.
+If the initial order supplied all the health potions but no mana
+potions, count again and make at most one mana-only retry. A delayed
+delivery cancels the retry. The JSON records retry_requested separately.
+When the previous move appears to be pending, the walker reads the
+tile again after 200 ms without replaying the step.
+Both "not possible" and "not enough room" trigger a position check
+during a step. An unexpected landing prompts a new path without
+reporting a blocked tile.
+Only the story test uses a shorter recent-hit window for movement and
+attacks and saves potions during quiet periods. A fast mana drain or
+low health restores the regular combat threshold. A shield user
+keeps a 65% mana buffer on the road and the regular 75% in combat.
+Only a cast confirmed by the character's own spell words extends the
+story refresh interval from 30 to 150 seconds for the 200-second ward.
+
 Regular regional runs report later failures and changed targets separately
 from the first round in the Markdown and JSON reports.
 

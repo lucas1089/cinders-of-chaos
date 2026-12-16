@@ -318,8 +318,8 @@ def story_plan(world):
     marks = []
     for index, act in enumerate(camp.get('acts', [])):
         rid = 'act:' + act['id']
-        giver = next((n for c in cities if act['id'] in c.get('serves', [])
-                      for n in c.get('npcs', []) if n.get('kind') == 'quest'), None)
+        town, giver = next(((c, n) for c in cities if act['id'] in c.get('serves', [])
+                            for n in c.get('npcs', []) if n.get('kind') == 'quest'), (None, None))
         if not giver or not pos(giver.get('at')) or not act.get('zones'):
             return []
         steps = [target(rid + ':talk', 'npc', rid, pos(giver['at']), giver['npc'])]
@@ -338,18 +338,20 @@ def story_plan(world):
                 x1, y1, x2, y2 = z['box']
                 patrol = sorted(p for p in spawns if p[2] == at[2] and x1 <= p[0] <= x2 and y1 <= p[1] <= y2)
                 steps.append(target(rid + ':kill:' + zid, 'zone', rid, at, z['name'], patrol=patrol))
-        # Brenmoor's camp is between the first two hunts. Walk back through it
-        # for supplies without adding a quest step or using a test refill.
-        if index == 0 and len(steps) > 2 and 'patrol' in steps[2]:
-            for npc in cities[0].get('npcs', []):
-                if npc.get('kind') == 'apothecary' and npc.get('npc') and pos(npc.get('at')):
-                    steps[2]['shop'] = target('camp:potions', 'npc', rid, pos(npc['at']), npc['npc'])
-                    break
-            if 'shop' in steps[2]:
-                for npc in cities[0].get('npcs', []):
-                    if npc.get('kind') == 'loot_buyer' and npc.get('npc') and pos(npc.get('at')):
-                        steps[2]['shop']['buyer'] = target('camp:loot', 'npc', rid, pos(npc['at']), npc['npc'])
-                        break
+        # Walk through camp between the prologue hunts. Later acts start at
+        # the quest giver, so visit that town's vendors before heading out.
+        departure = steps[2 if index == 0 else 1]
+        if 'patrol' in departure:
+            vendors = {}
+            for npc in town.get('npcs', []):
+                if npc.get('kind') in ('apothecary', 'loot_buyer') and npc.get('npc') and pos(npc.get('at')):
+                    vendors.setdefault(npc['kind'], target(rid + ':' + npc['kind'], 'npc', rid, pos(npc['at']), npc['npc']))
+            if 'apothecary' in vendors:
+                # 49606376499 spent 290 of 300 on the way to Fortaleza.
+                # Act I still has the descent to Grael and the return trip.
+                departure['shop'] = dict(vendors['apothecary'], mana_target=500 if index == 1 else 300)
+                if 'loot_buyer' in vendors:
+                    departure['shop']['buyer'] = vendors['loot_buyer']
         for step, mark in enumerate(steps, 1):
             mark.update(act_index=index, step=step, final=index == len(camp['acts']) - 1)
             marks.append(mark)
@@ -426,20 +428,32 @@ async def story_credit(io, ex, state, t):
     return 'quest credit not observed'
 
 
+async def potion_stock(io, record, stage):
+    """Read the actual bag, not the number of use packets sent."""
+    answer = await io.helper('count 7618 7620', 'count', ANSWER)
+    if not isinstance(answer, dict) or answer.get('err'):
+        return None
+    record[stage + '_bag'] = {k: answer.get(k, 0) for k in ('slots', 'free', 'money', 'bank')}
+    counts = {item['id']: item['n'] for item in answer.get('n', [])}
+    if 7618 in counts and 7620 in counts:
+        return counts[7618], counts[7620]
+
+
 async def camp_supplies(io, ex, state, shop, record):
     """Normal NPC transaction. Only the observed inventory changes confirm a purchase."""
     async def stock(stage):
-        answer = await io.helper('count 7618 7620', 'count', ANSWER)
-        if not isinstance(answer, dict) or answer.get('err'):
-            return None
-        record[stage + '_bag'] = {k: answer.get(k, 0) for k in ('slots', 'free', 'money', 'bank')}
-        counts = {item['id']: item['n'] for item in answer.get('n', [])}
-        if 7618 in counts and 7620 in counts:
-            return counts[7618], counts[7620]
+        return await potion_stock(io, record, stage)
+
+    def can_buy_mana(stage, amount):
+        bag = record.get(stage + '_bag', {})
+        return (bag.get('slots', 0) > 0 and bag.get('free', 0) >= amount * 270
+                and bag.get('bank', 0) + bag.get('money', 0) >= amount * 50)
 
     before = await stock('before')
     record['before'] = before
-    if not before or min(before) >= 100:
+    mana_target = shop.get('mana_target', 300)
+    record['mana_target'] = mana_target
+    if not before or (before[0] >= 100 and before[1] >= mana_target):
         return 'foot'
     # Only the regular Loot Buyer can make room here. No bag top-up or item drops.
     buyer = shop.get('buyer')
@@ -461,20 +475,49 @@ async def camp_supplies(io, ex, state, shop, record):
         record['at_shop'] = held
         hp, mp = (max(0, 100 - n) for n in held)
         record['requested'] = hp, mp
-        result = await io.shop_here(shop['n'], order=(hp, mp))
-        record['window'] = bool(result and result.get('window'))
-        filled = await stock('refill')
-        record['refill'] = record['after'] = filled
-        # A partial delivery can look like a successful reserve. Observe the
-        # ordinary refill first, then check the actual space and balance again.
-        bag = record.get('refill_bag', {})
-        if (mp and record['window'] and filled and filled[0] >= 100 and filled[1] == 100
-                and bag['slots'] > 0 and bag['free'] >= 100 * 270
-                and bag['bank'] + bag['money'] >= 100 * 50 and io.alive()):
-            record['requested'] = hp, mp + 100
-            reserve = await io.shop_here(shop['n'], order=(0, 100))
-            record['reserve_window'] = bool(reserve and reserve.get('window'))
-            record['after'] = await stock('after')
+        previous = 'shop'
+        record['after'] = held
+        if hp or mp:
+            result = await io.shop_here(shop['n'], order=(hp, mp))
+            record['window'] = bool(result and result.get('window'))
+            record['refill'] = record['after'] = await stock('refill')
+            previous = 'refill'
+            # Run 49588847965: the NPC delivered all six health potions
+            # but none of the 53 mana potions. Reopen once for mana alone,
+            # after another count in case the delivery was just delayed.
+            if (mp and record['window'] and record['after'] == (held[0] + hp, held[1])
+                    and can_buy_mana(previous, mp) and io.alive()):
+                previous = 'recheck'
+                record['after'] = await stock(previous)
+                if record['after'] == record['refill'] and can_buy_mana(previous, mp) and io.alive():
+                    record['retry_requested'] = (0, mp)
+                    retry = await io.shop_here(shop['n'], order=(0, mp))
+                    record['retry_window'] = bool(retry and retry.get('window'))
+                    previous = 'retry'
+                    record['retry'] = record['after'] = await stock(previous)
+            if (not record['window'] or not record.get('retry_window', True)
+                    or record['after'] != (held[0] + hp, held[1] + mp)):
+                previous = None  # never build a reserve on a partial delivery
+        # A quieter walk may bring a partial reserve back to town. Finish
+        # each stack before starting the next one, checking the actual cost.
+        for target_mp, stage in ((200, 'reserve'), (300, 'return'), (400, 'boss'), (500, 'home')):
+            if target_mp > mana_target or previous is None or not io.alive():
+                break
+            held = record['after']
+            amount = target_mp - held[1]
+            if amount <= 0:
+                continue
+            if not can_buy_mana(previous, amount):
+                break
+            mp += amount
+            record['requested'] = hp, mp
+            order = await io.shop_here(shop['n'], order=(0, amount))
+            record[stage + '_window'] = bool(order and order.get('window'))
+            record[stage] = record['after'] = await stock(stage)
+            record['after_bag'] = record.get(stage + '_bag', {})
+            if not record[stage + '_window'] or record['after'] != (held[0], target_mp):
+                break
+            previous = stage
         await io.helper('info', 'info', ANSWER)  # refresh the potion ids after running out
     return 'foot'
 
@@ -491,16 +534,22 @@ async def walk_foot(io, ex, state, region):
         goal = (t['x'], t['y'], t['z'])
         how = 'unexpected start'
         supplies = {}
+        if region['id'] == 'story':
+            io.step_events = {}
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
         if start is not None and (start == expected or (not state['rows'] and start[2] == expected[2] and cheb(start, expected) <= 3)):
             how = await camp_supplies(io, ex, state, t['shop'], supplies) if t.get('shop') else 'foot'
             if how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
+                if region['id'] == 'story':
+                    supplies['departure'] = await potion_stock(io, supplies, 'departure')
                 how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
         if how == 'foot' and region['id'] == 'story':
             if t['kind'] == 'npc':
                 await io.npc_hi(t['n'], TE.NPC_WAIT)
             how = await story_credit(io, ex, state, t)
+        if region['id'] == 'story' and io.alive():
+            supplies['arrival'] = await potion_stock(io, supplies, 'arrival')
         end = await where(io) if io.alive() else None
         if run_ended(io):
             return  # the remaining targets are incomplete, not a path failure
@@ -515,6 +564,7 @@ async def walk_foot(io, ex, state, region):
             tries=1 + state.get('foot_retries', 0) - retries, extra={'start': start, 'end': end, 'supplies': supplies,
                           'blocked_spawns': state.get('blocked_spawns', {}).get(t['key'], []),
                           'skirmish_seconds': getattr(io, 'skirmish_seconds', 0) - waited,
+                          'step_events': getattr(io, 'step_events', {}),
                           'credit': state.get('credit', {}).get(t['key'])})
         if not ok:
             break

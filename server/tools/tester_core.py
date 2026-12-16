@@ -646,6 +646,26 @@ def mana_potion_at(role, fight):
     return rule['potion_fight' if fight else 'potion_calm']
 
 
+# A fight flag lasts six seconds for retreat decisions. During a story
+# walk a shorter check prevents an old hit from driving idle casts.
+STORY_HIT_WINDOW = 2.5
+STORY_SHIELD_REFRESH = 150.0  # the confirmed 200 s ward leaves 50 s for a retry
+
+
+def story_potion_at(role, attacked, health, draining):
+    """Leave quiet stretches to regeneration. Keep the full combat
+    threshold on a fast drain or when health is already threatened."""
+    if draining or health < HEAL_AT[0]:
+        return mana_potion_at(role, True)
+    if role == 'shield':
+        # Mana absorbs incoming damage. In 49595829706 the next pack
+        # caught the walker at 28% mana despite a full supply of potions.
+        return mana_potion_at(role, True) if attacked else 65
+    if not attacked:
+        return min(20, mana_potion_at(role, False))
+    return mana_potion_at(role, True)
+
+
 def rotation_quiet(resting, fight):
     """O1009: True when the rotation holds its spells: the bot rests after a flee or a death (the temple) and nothing hits it; a
     person does not cast attack spells in the temple, the mana is for the way back"""
