@@ -162,6 +162,15 @@ end
 ok(rowText("tower", "levels", "en"):find("level 100", 1, true), "tower: floor 1 level"); count()
 ok(rowText("tower", "who", "en"):find("up to 4", 1, true), "tower: party size from the run file"); count()
 ok(rowText("rift", "who", "pt"):find("Nível 100+", 1, true), "rift: pt level"); count()
+do -- the unlock card's rule (unlocks_config.lua rifts): a group of warn.partySize or more, solo from warn.levels[1]
+	local w = dofile("data/scripts/chaos/rift_config.lua").warn
+	eq(w.partySize, 2, "the panel's 'two' is warn.partySize"); count()
+	ok(rowText("rift", "who", "en"):find("Go in a group of two or more. Solo, level " .. w.levels[1] .. " is recommended.", 1, true),
+		"rift: en group and solo level"); count()
+	ok(rowText("rift", "who", "pt"):find("Vá em grupo de dois ou mais. Sozinho, o recomendado é o nível " .. w.levels[1] .. ".", 1, true),
+		"rift: pt group and solo level"); count()
+	ok(not rowText("rift", "who", "en"):find("Alone or in a party", 1, true), "rift: the old advice is gone"); count()
+end
 ok(rowText("arena", "often", "en"):find("10 rewarded wins", 1, true), "arena: daily wins"); count()
 ok(rowText("raid", "often", "en"):find("Monday at 06:00", 1, true), "raid: weekly reset"); count()
 ok(rowText("siege", "often", "en"):find("Saturday at 20:00", 1, true), "siege: day and time"); count()

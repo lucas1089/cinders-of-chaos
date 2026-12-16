@@ -565,9 +565,18 @@ function M.resistProgress(cond, sheet, marks, safeMin)
 end
 
 -- the numbers the texts name, read from the configs of the systems: pd = player_defence_config, def = defence_config,
--- gd = gentledeath_config, cfg = this config
-function M.vars(cfg, pd, def, gd, lang)
+-- gd = gentledeath_config, rift = rift_config (the entry level and its `warn` rule: party size, solo level of tier 1),
+-- cfg = this config
+local COUNTS = {en = {"one", "two", "three", "four", "five"}, pt = {"um", "dois", "três", "quatro", "cinco"}}
+function M.vars(cfg, pd, def, gd, lang, rift)
 	local v = {}
+	if rift and rift.tiers and rift.tiers[1] then
+		v.rift_min = rift.tiers[1].minLevel
+	end
+	if rift and rift.warn then
+		v.rift_group = COUNTS[M.lang(lang) == "pt" and "pt" or "en"][rift.warn.partySize]
+		v.rift_solo = rift.warn.levels and rift.warn.levels[1]
+	end
 	local marks = pd and pd.penalty and pd.penalty.marks or {}
 	for i, m in ipairs(marks) do
 		v["m" .. i], v["p" .. i], v["w" .. i] = m.level, m.points, m.warnFrom or m.level

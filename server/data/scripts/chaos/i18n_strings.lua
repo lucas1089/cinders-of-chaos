@@ -8965,8 +8965,8 @@ return {
 			"+%d%% de experiência",
 		["Opens a rift of tier %d (level %d+)"] =
 			"Abre um rift de tier %d (nível %d+)",
-		["Recommended: level %d alone, or a party"] =
-			"Recomendado: nível %d sozinho, ou em grupo",
+		["Recommended: level %d alone, or a party of %d or more"] =
+			"Recomendado: nível %d sozinho, ou em grupo de %d ou mais",
 		["Use it in a protection zone; your party within %d sqm comes along"] =
 			"Use numa zona de proteção; o seu grupo num raio de %d sqm vai junto",
 		["It hums with the name %s"] =

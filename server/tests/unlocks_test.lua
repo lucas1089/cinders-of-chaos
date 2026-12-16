@@ -306,7 +306,9 @@ do
 		eq(#card.why, 2, "rift card keeps its two lines")
 		eq(tonumber(card.why[1]:match("%d+")), tier.tiers[1].minLevel, "rift entry level in " .. lang)
 		eq(tonumber(card.why[2]:match("%d+")), tier.warn.levels[1], "tier 1 solo recommendation in " .. lang)
-		ok(card.why[1]:find(lang == "pt" and "grupo" or "party") and card.why[2]:find("solo"), "rift party advice in " .. lang)
+		eq(tier.warn.partySize, 2, "the card's two or more is warn.partySize")
+		ok(card.why[1]:find(lang == "pt" and "grupo de dois ou mais" or "group of two or more")
+			and card.why[2]:find(lang == "pt" and "^Sozinho" or "^Solo"), "rift party advice in " .. lang)
 	end
 	do local perRun, gap = M.pace(); eq(perRun, 1); eq(gap, 75000, "the first hour's pace") end
 	local fh = dofile("data/scripts/chaos/firsthour_config.lua")

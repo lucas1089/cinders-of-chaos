@@ -136,13 +136,28 @@ eq(K.setBit(0, 4), 4); eq(K.setBit(4, 4), 4); eq(K.hasBit(5, 4), true); eq(K.has
 local pd = dofile("data/scripts/chaos/player_defence_config.lua")
 local def = dofile("data/scripts/chaos/defence_config.lua")
 local gd = dofile("data/scripts/chaos/gentledeath_config.lua")
-local v = K.vars(cfg, pd, def, gd, "en")
+local rift = dofile("data/scripts/chaos/rift_config.lua")
+local v = K.vars(cfg, pd, def, gd, "en", rift)
 eq(v.m1, pd.penalty.marks[1].level); eq(v.p1, pd.penalty.marks[1].points); eq(v.w1, pd.penalty.marks[1].warnFrom)
 eq(v.m2, pd.penalty.marks[2].level); eq(v.p2, pd.penalty.marks[2].points); eq(v.w2, pd.penalty.marks[2].warnFrom)
 eq(v.share, pd.tree.share * 100); eq(v.tcap, pd.tree.cap); eq(v.cap, def.resistCap); eq(v.safe, 0)
 check(v.death_rule:find(tostring(gd.xpLoss[2].level), 1, true), "the death rule names the config's levels: " .. v.death_rule)
 check(K.vars(cfg, pd, def, gd, "pt").death_rule:find("nenhuma", 1, true), "pt death rule")
 eq(K.fill("at {m1} drops {p1}, {nope}", {m1 = 250, p1 = 30}), "at 250 drops 30, {nope}", "fill leaves a gap visible")
+do -- the Rift step names the unlock card's rule (unlocks_config.lua rifts) from rift_config.lua
+	local step
+	for _, s in ipairs(cfg.steps) do
+		if s.key == "rift" then step = s end
+	end
+	for lang, want in pairs({en = "Rifts (level %d): go in a group of two or more, or alone from level %d.",
+		pt = "Fendas (nível %d): vá em grupo de dois ou mais, ou sozinho a partir do nível %d."}) do
+		local text = K.fill(K.text(step.hint, lang), K.vars(cfg, pd, def, gd, lang, rift))
+		check(text:find(string.format(want, rift.tiers[1].minLevel, rift.warn.levels[1]), 1, true), "rift hint in " .. lang .. ": " .. text)
+		check(not text:find("{", 1, true), "rift hint fully filled in " .. lang)
+	end
+	eq(rift.warn.partySize, 2, "the hint's two is warn.partySize")
+	eq(K.vars(cfg, pd, def, gd, "en").rift_min, nil, "no rift config, no rift numbers")
+end
 -- no step text holds a bare number that is one of the configs' values (they must be {places})
 local mustBePlaces = {pd.penalty.marks[1].level, pd.penalty.marks[2].level, pd.penalty.marks[1].points, pd.penalty.marks[2].points,
 	pd.penalty.marks[1].warnFrom, pd.penalty.marks[2].warnFrom}

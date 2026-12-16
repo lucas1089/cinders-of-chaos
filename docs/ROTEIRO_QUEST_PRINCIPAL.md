@@ -374,7 +374,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 4.2 Conclua uma Fenda (nível 100)
 
 - Objetivo: Conclua uma Fenda
-- Dica: Fendas (nível 100): abra uma chave de fenda no Rift Atlas e derrote o guardião.
+- Dica: Fendas (nível {rift_min}): vá em grupo de {rift_group} ou mais, ou sozinho a partir do nível {rift_solo}. Abra uma chave de fenda no Rift Atlas e derrote o guardião.
 - Conclusão (Ysolde): Uma ferida do mundo, costurada.
 
 ### 4.3 Ganhe um ponto no Rift Atlas (nível 100)

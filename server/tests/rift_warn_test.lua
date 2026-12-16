@@ -141,7 +141,8 @@ end
 do
 	local rec = cfg.warn.levels[3]
 	local d = R.describe(cfg, {tier = 3, mods = {}})
-	ok(d:find(string.format("Recommended: level %d alone, or a party.", rec), 1, true), "the key says the level: " .. d)
+	ok(d:find(string.format("Recommended: level %d alone, or a party of %d or more.", rec, cfg.warn.partySize), 1, true),
+		"the key says the level and the party: " .. d)
 	ok(d:find("Opens a rift of tier 3 (level 200+). Recommended", 1, true), "right after the tier line")
 	local off = setmetatable({warn = {enabled = false}}, {__index = cfg})
 	ok(not R.describe(off, {tier = 3, mods = {}}):find("Recommended", 1, true), "no line when the warning is off")
@@ -149,7 +150,8 @@ do
 	dofile("data/scripts/chaos/itemdesc_i18n_core.lua")
 	local tr = function(text) return I.text("pt-BR", text) end
 	local pt = ChaosItemDescI18n.translate(d, tr)
-	ok(pt:find(string.format("Recomendado: nível %d sozinho, ou em grupo.", rec), 1, true), "the key line in pt-BR: " .. pt)
+	ok(pt:find(string.format("Recomendado: nível %d sozinho, ou em grupo de %d ou mais.", rec, cfg.warn.partySize), 1, true),
+		"the key line in pt-BR: " .. pt)
 	ok(not pt:find("Recommended", 1, true), "no English left on the key line")
 end
 
