@@ -39684,6 +39684,31 @@ effect that already is in the pair. No art, no pair, no engine patch, no opcode;
   on a pack of demons (gold sparks on each tile, no blue blast), and a Beastmaster's Auto rotation threw Seeker Mine with its
   mark. Nothing changed.
 
+## Engine ids of the spell effect probe (O1033)
+
+`tools/ci/spell_fx_probe.lua` (the mock of `check_spell_fx.py` and `client/tools/gen_spell_previews.py`) had its own table of the
+`CONST_ME_*` and `CONST_ANI_*` ids, and it did not match the engine of this base: REDSMOKE was 78 (the engine sends 167), BLACKSMOKE
+to RAGIAZ_BONECAPSULE were 77-83 (engine 158, 167-172), and 12 missiles from TARSALARROW to ROYALSTAR were off (SIMPLEARROW 50, engine
+54). WATER (96) and ARCANE (85) were missing. The real uses it hit: Heartseeker's warning puff (`_new_spells_ranger.lua`,
+`CONST_ME_REDSMOKE`) and the exercise bow (`exercise_config.lua`, `CONST_ANI_SIMPLEARROW`); both are right on the server, which reads
+the engine's own globals.
+
+* **One table, from the source.** `tools/ci/gen_engine_consts.py SRC_DIR` reads the base engine's `src/const.h` (enums
+  `MagicEffectClasses`, `ShootType_t`) and `src/luascript.cpp` (`registerEnum`) and writes `tools/ci/engine_consts.lua`: 86 effects
+  and 57 missiles a script can read. The enum has names the engine does not register; they are nil in a script and kept apart
+  (`ME_UNREGISTERED`, `ANI_UNREGISTERED`): CONST_ME_BEWITCHED 187, CONST_ANI_SPECTRALBOLT 89, WATER_ARROW 92, ARCANE_ARROW 93,
+  WATER_BOLT 94, ARCANE_BOLT 95. A script that names one sends nothing in the game.
+* **The probe** loads the file and leaves every other `CONST_ME_*` / `CONST_ANI_*` name nil. It also does what the server does to a
+  send: the send offset of `data/lib/chaos_fx_send_offsets.lua`, gated by the run's pair (`fx_send_offset_core.lua`, the same rule as
+  `Position:sendMagicEffect` of `chaos_constants.lua` or src-patch 0060), and a missile above 255 through `ChaosWideMissiles.id` at the
+  run's pair (`data/lib/chaos_wide_missiles.lua`: below 83 its one-byte fallback, or a `NOTE` line and nothing).
+* **Guard:** `python3 -I tools/ci/gen_engine_consts.py --check` (CI): the table against `data/spells/effects_catalog.csv` (every
+  `CONST_` row has the id of the table) and the probe (it loads the file and sets no id of its own); with `SRC_DIR` it also holds
+  the file to the source. `tools/ci/engine_consts_test.py`: the reader on synthetic C++, the audit's ids, real probe runs (ids, an
+  unregistered name, the send offset, a missile above 255 at pair 0 and 83); `ENGINE_SRC=DIR` adds the source comparison.
+* **Result:** `check_spell_fx.py --list` is the same before and after (no new flag: no element-checked spell sent one of the moved
+  ids). The Spellbook previews (`game_spellbook/spellpreview_data.lua`) now carry the send offset of 32 spells, as the client sees them.
+
 ## Donor effects (O525)
 
 Owner 2026-11-12: "Todos" on a sheet of the 40 best effects of the owner's donor client (docs/CREDITS.md "Owner-supplied spell effects"). Client pair 68 appends them as effect ids 4703 to 4742
