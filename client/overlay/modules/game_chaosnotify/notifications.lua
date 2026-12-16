@@ -185,7 +185,8 @@ local function isWidgetValid(widget)
     return success and result
 end
 
--- A single top-centre slot, clear of the menu and independent of the side panels.
+-- A single slot in the toast strip top right (ChaosNotifyView.toastPlace, UI audit 2026-12-16: the top-centre slot
+-- covered the title rows and close buttons of the windows), clear of the menu and independent of the side panels.
 function repositionNotifications()
     local entry = pinnedNotifications[1] or activeNotifications[1]
     if not entry or not isWidgetValid(entry.widget) then return end
@@ -196,7 +197,13 @@ function repositionNotifications()
         local r = bar:getRect()
         bottom = r.y + r.height
     end
-    entry.widget:setMarginTop(ChaosNotifyView.dangerTop(root:getRect().y, nil, bottom, 56))
+    local mm = modules.game_minimap
+    local mini = mm and rawget(mm, 'minimapWindow')
+    local miniRect = nil
+    if mini and isWidgetValid(mini) and mini:isVisible() then miniRect = mini:getRect() end
+    local right, top = ChaosNotifyView.toastPlace(root:getRect(), miniRect, bottom)
+    entry.widget:setMarginRight(right)
+    entry.widget:setMarginTop(top)
     entry.widget:raise()
 end
 
@@ -370,7 +377,7 @@ local function createCompactNotification(data, isPinned)
         notification:setVisible(true)
         notification:raise()
         notification:addAnchor(AnchorTop, 'parent', AnchorTop)
-        notification:addAnchor(AnchorHorizontalCenter, 'parent', AnchorHorizontalCenter)
+        notification:addAnchor(AnchorRight, 'parent', AnchorRight)
         notification:setFocusable(false)
     end)
     
@@ -470,9 +477,17 @@ local function createCompactNotification(data, isPinned)
             local message = data.message or tr('Notification message')
             messageLabel:setSize({width = TOAST_W - TEXT_LEFT - TEXT_RIGHT, height = 1})
             messageLabel:setText(message)
+            local compact = ChaosNotifyView.isCompact(data.notificationType)
             local function fit()
-                local height, labelHeight, cut = ChaosNotifyView.heightFor(data.notificationType,
-                    messageLabel:getTextSize().height)
+                local height, labelHeight, cut
+                if compact then
+                    local okLine, line = pcall(function() return messageLabel:getFont():getGlyphsSize().height end)
+                    height, labelHeight, cut = ChaosNotifyView.compactHeightFor(messageLabel:getTextSize().height,
+                        okLine and tonumber(line) or 14)
+                else
+                    height, labelHeight, cut = ChaosNotifyView.heightFor(data.notificationType,
+                        messageLabel:getTextSize().height)
+                end
                 local changed = notification.toastHeight ~= nil and notification.toastHeight ~= height
                 notification:setHeight(height)
                 notification.toastHeight = height
@@ -845,7 +860,7 @@ function showNotification(data, slot)
         duration = typeData.duration
     end
     
-    duration = data.remaining or duration
+    duration = ChaosNotifyView.durationOf(data.notificationType, data.remaining or duration)
     -- Criar widget da notificação
     local notificationWidget = createCompactNotification(data, false)
     if not notificationWidget then

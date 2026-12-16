@@ -101,8 +101,11 @@ end
 -- (game_shaderfx, siblings of the hotbar) and the minimap ("Map View"). weight: what covering a pixel of it costs (the
 -- portrait's health and mana bars and the globes most; UI tour 2026-12-10: windows pushed to the right edge covered the
 -- minimap and the top of the mana globe, which were no obstacle).
+-- The toast strip under the minimap (game_chaosnotify, UI audit 2026-12-16) while a toast shows: a window opened then
+-- keeps its title row and close button out of it where room allows.
 local HUD = { { id = 'chaosMenuBar', weight = 1 }, { id = 'chaosHud', weight = 3 }, { id = 'chaosHotbar', weight = 2 },
-  { id = 'healthOrb', weight = 2 }, { id = 'manaOrb', weight = 2 }, { id = 'minimapWindow', weight = 2 } }
+  { id = 'healthOrb', weight = 2 }, { id = 'manaOrb', weight = 2 }, { id = 'minimapWindow', weight = 2 },
+  { id = 'notificationPanel', weight = 1 } }
 
 -- the rects of the HUD pieces that show, each with its weight and id; extra: more { id, weight } to read (the How it
 -- works card also keeps clear of the Next Goals tracker and the chat: game_howitworks calls this as
@@ -315,8 +318,10 @@ end
 -- the window lower so its whole frame shows: above the hotbar, else under the menu bar when it can, else the whole
 -- screen (F.targets). force: try again though the targets did not change (a tab page shown since the fit). Returns true when the
 -- height changed (its place is then chosen again).
-local function fitHeight(w, force)
-  if fitting or not alive(w) or not topLevel(w) or isMobile() or KEEP_PLACE[w:getId()] then return false end
+-- override: the target heights to try in place of F.targets (a phone: the band between the menu bar and the hotbar,
+-- mobileFit); without it a phone is left to its $mobile rules
+local function fitHeight(w, force, override)
+  if fitting or not alive(w) or not topLevel(w) or (isMobile() and not override) or KEEP_PLACE[w:getId()] then return false end
   local root = g_ui.getRootWidget()
   if not root then return false end
   local st = w.chaosFit
@@ -332,6 +337,10 @@ local function fitHeight(w, force)
   local info = screenInfo()
   local clearTop = info and F.clearTop(w:getWidth(), root:getWidth(), info.plate, info.minimap)
   local targets, strict = F.targets(base, root:getHeight(), info and info.barBottom, info and info.hudTop, clearTop)
+  if override then
+    targets, strict = {}, {}
+    for _, t in ipairs(override) do if base > t then targets[#targets + 1] = t end end
+  end
   local spec = F.PARTS[w:getId()]
   -- the same targets keep the fit unless something shows now that did not at the fit: a tab page chosen while the window
   -- was hidden announces itself to no one (widgetShown waits for a visible window), so the window opened again on it
@@ -555,11 +564,33 @@ ornInset = function(w)
   return tonumber(w.chaosOrnInset) or ORN_INSET
 end
 
+-- a phone (UI audit 2026-12-16): the window keeps between the menu bar and the hotbar with its globes
+-- (share_logic.lua S.mobileBand). Made lower to the band when nothing that shows is cut (its lists give the rows and
+-- scroll, the fit rule's verify), then moved inside it; a window still taller starts under the menu bar and the screen
+-- fit's drag and wheel scroll it. A place the player dragged it to is kept.
+local function mobileFit(w)
+  w.chaosCentreDone = true
+  local info = screenInfo()
+  local band = info and S.mobileBand(info.root, info.barBottom, info.hudTop, F.MARGIN)
+  if not band then return end
+  fitHeight(w, false, { band.height })
+  if w.chaosMoved then return end
+  local r = w:getRect()
+  local y = S.mobileY(r.y, r.height, band)
+  local x = math.max(info.root.x, math.min(r.x, info.root.x + info.root.width - r.width))
+  if y == r.y and x == r.x then return end
+  fitting = true
+  w:breakAnchors()
+  w:setPosition({ x = x, y = y })
+  fitting = false
+end
+
 -- once the window has had its layout: placed when nobody chose its place (see centre_logic.lua C.openPosition)
 local function centreNow(w)
   w.chaosCentreQueued = nil
   if fitting or not alive(w) or w.chaosCentreDone or KEEP_PLACE[w:getId()] then return end
-  if not w:isVisible() or not topLevel(w) or isMobile() then return end
+  if not w:isVisible() or not topLevel(w) then return end
+  if isMobile() then return mobileFit(w) end
   local shared = shareSize(w)
   local refit = fitHeight(w)
   if w.chaosShareMoved then shared, w.chaosShareMoved = true, nil end

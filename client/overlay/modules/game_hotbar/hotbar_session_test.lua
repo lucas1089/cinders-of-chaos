@@ -475,4 +475,30 @@ do
   check(consolePanel:getParent() ~= nil and consolePanel:getParent()._id == 'content', 'mid-session: the rebuilt console is in the chat')
 end
 
+-- the base bar shows as many slots as fit its own width and hides the rest: the sockets 13 and 14 hidden, 9 and 10 shown.
+-- The frames F8 and E then drew the base buttons 9 and 10 with their F9 / F10 labels (UI audit 2026-12-16): the row is put
+-- back on the next tick, and no base key label stays visible on any slot button
+do
+  local tab = bars[1].tabBar
+  local function btn(n) return tab:getChildById('1.' .. n) end
+  btn(13):setVisible(false)
+  btn(14):setVisible(false)
+  btn(9):setVisible(true)
+  btn(10):setVisible(true)
+  btn(9):getChildById('text'):setText('F9')
+  btn(9):getChildById('text'):setVisible(true)
+  pump(1500)
+  check(btn(13):isExplicitlyVisible() and btn(14):isExplicitlyVisible(), 'row: the sockets are shown again')
+  check(not btn(9):isExplicitlyVisible() and not btn(10):isExplicitlyVisible(), 'row: slots past the count are hidden')
+  local labels = 0
+  for n = 1, 50 do
+    local t = btn(n):getChildById('text')
+    if t and t:isExplicitlyVisible() then labels = labels + 1 end
+  end
+  check(labels == 0, 'row: no base key label left visible (' .. labels .. ')')
+  logout()
+  check(btn(9):isExplicitlyVisible(), 'row: a slot hidden by the hotbar is shown again when the bar goes back')
+  login()
+end
+
 os.exit(fails == 0 and 0 or 1)
