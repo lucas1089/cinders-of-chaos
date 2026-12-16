@@ -10,6 +10,8 @@
 -- (the config's client id, carried by the client's labels and glint) and an EMPTY bag decays in emptySeconds: the pure
 -- sweep (a bag with items keeps its time, the time is never made longer, a forgotten place) and the engine glue
 -- corpse_empty.lua on a mocked engine (tiles, containers, the timer).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("corpse_bag_test", "ls", "find")
 
 local checks = 0
 local function eq(a, b, m)
@@ -228,6 +230,7 @@ local function listFiles(dir)
 		out[#out + 1] = line
 	end
 	p:close()
+	POSIX.found(#out, "the files of the folder")
 	return out
 end
 local DIR = "data/scripts/chaos/"

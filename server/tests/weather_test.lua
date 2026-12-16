@@ -4,6 +4,8 @@
 -- (startup, the five-minute roll, a late tick), the strength picks, the areas (floors, boxes), the per-player "send only
 -- on change" rule, and the glue against a mocked engine: login, hello, crossing into a cave and out, a weather change,
 -- logout, the tick count of messages (what the base's 100 ms loop sent per minute against this), staff command.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("weather_test", "ls")
 dofile("data/scripts/chaos/chaos_constants.lua")
 dofile("data/scripts/chaos/weather_core.lua")
 local W = ChaosWeather
@@ -41,12 +43,14 @@ local function readFile(path)
 	f:close()
 	return s
 end
+local scanned = 0
 local ls = io.popen("ls ../client/overlay/modules 2>/dev/null")
 local others = 0
 for dir in ls:lines() do
 	if dir ~= "game_chaosweather" then
 		local ph = io.popen("ls ../client/overlay/modules/" .. dir .. "/*.lua 2>/dev/null")
 		for file in ph:lines() do
+			scanned = scanned + 1
 			local s = readFile(file)
 			if s and not file:find("_test.lua", 1, true) and (s:find("[Oo]pcode[%w_]*%s*=%s*114%f[%D]") or s:find("xtended[%w]*Opcode%(%s*114%f[%D]")) then
 				others = others + 1
@@ -56,6 +60,7 @@ for dir in ls:lines() do
 		ph:close()
 	end
 end
+POSIX.found(scanned, "the client module scripts")
 ls:close()
 eq(others, 0, "no other client module on 114")
 local clientMod = readFile("../client/overlay/modules/game_chaosweather/chaosweather.lua")

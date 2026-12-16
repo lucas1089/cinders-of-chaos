@@ -3,6 +3,8 @@
 -- Recipe Cube recipes (imbue, essence, element, unique, packtier, packset) and their refusals, the socket runes inside the
 -- gem sockets (effect, totals, remove cost, no combine), the drops (level bands, installed only) and opcode 183 against
 -- every other ChaosOpcodes value, the reference lists and the client modules. Synthetic items only.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("craftcube_test", "grep")
 
 local checks = 0
 local function eq(a, b, m)
@@ -514,12 +516,15 @@ for _, v in ipairs({1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 201, 202, 144
 	ok(v ~= 183, "not a reference or base client opcode")
 end
 -- no client module but game_craftcube names 183 as an opcode
+local scanned = 0
 local p = io.popen("grep -rlE '(OPCODE|[Oo]pcode)[A-Za-z_]*[[:space:]]*=[[:space:]]*183([^0-9]|$)' ../client/overlay/modules 2>/dev/null")
 if p then
 	for line in p:lines() do
+		scanned = scanned + 1
 		ok(line:find("game_craftcube", 1, true), "only game_craftcube uses 183: " .. line)
 	end
 	p:close()
 end
+POSIX.found(scanned, "the client modules naming 183 (game_craftcube at least)")
 
 print("craftcube_test: " .. checks .. " checks OK")

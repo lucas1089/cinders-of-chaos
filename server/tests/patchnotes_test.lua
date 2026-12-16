@@ -1,6 +1,8 @@
 -- Run from the server/ folder: luajit tests/patchnotes_test.lua (and lua5.3; CI runs both)
 -- Pure logic of the patch notes (patchnotes_core.lua): parsing a notes file, the file list, newest-first order, the
 -- "last seen" key and the login auto-open choice. Also parses every real file of data/patchnotes/.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("patchnotes_test", "ls")
 dofile("data/scripts/chaos/patchnotes_core.lua")
 local PN = ChaosPatchNotes
 

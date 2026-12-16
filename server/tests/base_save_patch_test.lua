@@ -6,6 +6,8 @@
 --   login / logout     the outfit UPDATE runs only when the columns differ from what the login read
 --   player_history     the logout's history row only when what it records changed since the login; deaths unchanged
 -- and: a second run changes nothing, --dry-run writes nothing, a file without the stock lines is an error.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("base_save_patch_test", "mkdir", "rm")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

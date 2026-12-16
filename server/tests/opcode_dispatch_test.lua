@@ -8,6 +8,8 @@
 -- handler of the player for every opcode, so the "not called" checks fail without it.
 -- Also: every handler under data/scripts whose body uses OPCODE starts with its guard, since the dispatch files a
 -- handler under the opcode of its OPCODE upvalue.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("opcode_dispatch_test", "find")
 local checks, fails = 0, 0
 local outPrint = print -- FAIL lines go out even while the test captures print
 local function ok(cond, what)

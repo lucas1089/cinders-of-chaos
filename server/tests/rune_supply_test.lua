@@ -8,6 +8,8 @@
 --   * tools/install_rune_supply.py on a small data folder written here: the conjure spells go (runes, blank rune, food,
 --     the enchanted spear and staff; rune entries, other spells and a commented entry stay), every NPC sells at the config's price, the vendors get every rune, the crafting loader
 --     adds the recipes (once), a second run changes nothing, a missing vendor writes nothing
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("rune_supply_test", "mkdir", "rm")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

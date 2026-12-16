@@ -169,11 +169,15 @@ eq(player(0):getStockVocationId(), 0, "no vocation stays 0")
 eq(player(0):isKnight(), false, "no vocation is no knight")
 eq(player(99):getStockVocationId(), 99, "an unknown id counts as itself")
 -- the Python table and the Lua table agree
+local POSIX = dofile("tests/lib/posix.lua")
+local scanned = 0
 local h = assert(io.popen("python3 -I -c \"import sys; sys.path.insert(0, 'tools'); import patch_base_classes as p; "
 	.. "print(' '.join('%d=%d' % kv for kv in sorted(p.STOCK.items())))\""))
 for k, v in (h:read("*a") or ""):gmatch("(%d+)=(%d+)") do
+	scanned = scanned + 1
 	eq(CHAOS_STOCK_VOCATION[tonumber(k)], tonumber(v), "STOCK[" .. k .. "] in Python and Lua")
 end
+POSIX.found(scanned, "the stock vocations of patch_base_classes.py")
 h:close()
 
 -- ---------------------------------------------------------------- NPC spell teachers (customModules.lua)

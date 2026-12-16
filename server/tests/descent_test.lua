@@ -6,6 +6,8 @@
 -- boons, never one at its maximum, one brand at a time, curses from their depth), picks, stacks and curses, the hit
 -- maths, embers, prices, rewards by depth, the uniques, titles, free runs and payment; then the wiring into the other
 -- systems: opcode, storages, action ids, unique specs, leaderboard board, Boss Spawns row, buff registry and icons.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("descent_test", "ls")
 if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
 	dofile("data/scripts/chaos/timezone_core.lua")
 end
@@ -578,9 +580,11 @@ local function readAll(path)
 	f:close()
 	return s
 end
+local scanned = 0
 local others = io.popen and io.popen('ls data/scripts/chaos/*.lua 2>/dev/null')
 if others then
 	for path in others:lines() do
+		scanned = scanned + 1
 		if not path:find("descent", 1, true) and not path:find("chaos_constants", 1, true) then
 			local text = readAll(path)
 			for _, aid in pairs(cfg.aid) do
@@ -595,6 +599,7 @@ if others then
 	end
 	others:close()
 end
+POSIX.found(scanned, "the Chaos scripts")
 
 -- the uniques: specs generated, not in the drop pool of any monster
 for _, k in ipairs({"ATTACK", "DEFENSE", "EXTRADEFENSE", "ARMOR", "HITCHANCE", "SHOOTRANGE"}) do

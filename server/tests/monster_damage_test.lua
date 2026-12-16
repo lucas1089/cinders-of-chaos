@@ -3,6 +3,8 @@
 -- data/scripts/chaos/monster_damage.lua against a mocked engine: physical vs elemental, origins, monster vs player only,
 -- the level bands, a player's summons excluded, a monster's summons at their master's level, invaders at the area
 -- level, PvP unaffected, the mana shield path (no double scaling), the login registration order and the config switch.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("monster_damage_test", "ls")
 
 local fails, checks = 0, 0
 local function ok(cond, what)

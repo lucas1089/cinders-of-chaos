@@ -4,6 +4,8 @@
 -- (game_damagescatter scatterlogic.lua) agree on the number types, the feature ids, the login capability bit and the
 -- wire layout: the same three fields (u16 percent, u8 type, u32 creature id) in the same order, after the value /
 -- colour pairs and before the text, for every damage, heal, mana and experience mode, on both sides.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("impact_text_test", "ls")
 
 local checks = 0
 local function eq(a, b, m)

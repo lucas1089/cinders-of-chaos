@@ -2,6 +2,8 @@
 -- O135: the leveling journey stays smooth. Unit tests of tools/progression_model.lua and the check itself:
 -- the experience stage table of tools/late_game.py, the minutes per level from 8 to 2200, the hunts of the pool and
 -- of the teleport hall in reach of every level. Also pins the old table's cliff, so the check is known to bite.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("progression_test", "ls")
 ChaosProgressionLib = true
 local M = dofile("tools/progression_model.lua")
 local n = 0

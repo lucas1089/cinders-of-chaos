@@ -3,6 +3,8 @@
 -- Unit checks of the guard, its install through chaos_constants.lua, and static checks over every Chaos script:
 -- a script that keeps doTargetCombat / doTargetCombatHealth in a local at load time loads chaos_constants.lua (and so
 -- the guard) first, and direct health removal (addHealth with a negative amount) is only in the reviewed places.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("pz_guard_test", "find")
 local failures, count = 0, 0
 local function check(cond, label)
 	count = count + 1
