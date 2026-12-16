@@ -890,6 +890,8 @@ async def wait_pack(io, state, router, wp=None):
         await io.sleep(PACK_POLL)
         if not io.alive() or fled_since(io, t0):
             return 'fled'
+        if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
+            continue   # O1031: stepped back from the pack and came in again
         here = await where(io)
         if here is None:
             return 'fled'

@@ -1782,8 +1782,8 @@ class ExploreIO(JourneyIO):
 
     async def finish_skirmish(self):
         """Give the normal rotation time to clear nearby attackers before pulling the next pack."""
-        if not getattr(getattr(self.bot, 'args', None), 'foot_campaign', False):
-            return
+        if not getattr(getattr(self.bot, 'args', None), 'foot_campaign', False) or getattr(self, 'retreating', False):
+            return   # O1031: a retreat walks on through the fight
         # A sustained attack used to restart a 12 s wait before EVERY step.
         # Keep moving after one pause until the fight signal actually clears.
         if not self.alive():
@@ -1802,6 +1802,45 @@ class ExploreIO(JourneyIO):
             if not self.under_attack():
                 self.skirmish_waited = False
                 return
+            if await self.retreat_if_due():
+                return
+
+    async def retreat_if_due(self):
+        """O1031: on the campaign walk on foot, a bot whose shield or health is going fast steps back along its own trail (at most
+        TC.FOOT_RETREAT_STEPS), rests until TC.foot_rested or FOOT_RETREAT_REST seconds, then walks the same steps again; the
+        potions and the rotation go on all the while (keep_alive). -> True when it stepped back. No test command"""
+        bot = self.bot
+        if getattr(self, 'retreating', False) or not getattr(bot.args, 'foot_campaign', False) or not self.alive():
+            return False
+        now = self.now()
+        role = bot.mana_role() if hasattr(bot, 'mana_role') else None
+        why = TC.foot_retreat_due(role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None),
+                                  getattr(bot, 'mana_hist', None), getattr(bot, 'health_hist', None), now)
+        trail = self.__dict__.setdefault('trail', [])
+        recent = [t for t in self.__dict__.setdefault('retreat_times', []) if now - t < TC.FOOT_RETREAT_SPAN]
+        self.retreat_times = recent
+        if not why or len(trail) < 2 or len(recent) >= TC.FOOT_RETREAT_MAX:
+            return False
+        recent.append(now)
+        back = TC.foot_retreat_steps(trail)
+        self.step_note('retreat ' + why, getattr(bot, 'last_pos', None))
+        self.retreating = True
+        try:
+            gone, _ = await self.walk(back)
+            started = self.now()
+            while self.alive() and self.now() - started < TC.FOOT_RETREAT_REST:
+                if TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
+                                  getattr(bot, 'mana_max', None)) and not self.under_attack():
+                    break
+                await self.sleep(1.0)
+            stats = self.__dict__.setdefault('retreat_stats', {})
+            stats['rest'] = stats.get('rest', 0) + round(self.now() - started)
+            again, _ = await self.walk(TC.foot_retreat_steps(back[:gone], gone)) if gone and self.alive() else (0, None)
+        finally:
+            self.retreating = False
+        # Back where it stood when the whole way out came back; else only the steps that are still behind it count.
+        del trail[len(trail) - (gone - again):]
+        return True
 
     async def walk(self, steps):
         """the steps of an engine path at a person's pace; -> (steps done, index of the refused step or None)"""
@@ -1809,12 +1848,19 @@ class ExploreIO(JourneyIO):
         rng = bot.rng()
         story = getattr(bot.args, 'only', None) == 'story' and getattr(bot.args, 'foot_campaign', False)
         origin = getattr(bot, 'last_pos', None) if story else None
+        if origin is not None and origin[2] != getattr(self, 'trail_z', origin[2]):
+            self.__dict__.setdefault('trail', []).clear()   # O1031: the trail of another floor leads nowhere here
+        if origin is not None:
+            self.trail_z = origin[2]
         previous = None
         done = 0
         for i, (dx, dy) in enumerate(steps):
             await self.finish_skirmish()
             if not self.alive():
                 break
+            if story and await self.retreat_if_due():
+                # O1031: the bot stepped back and walked in again; plan on from the tile it stands on
+                return done, None
             if origin is not None:
                 # Monsters can move onto a path between the plan and the
                 # step. Give the planner the actual position on the next leg.
@@ -1866,6 +1912,10 @@ class ExploreIO(JourneyIO):
                 return done, i
             if origin is not None:
                 previous, origin = origin, dest
+            if story and not getattr(self, 'retreating', False):
+                trail = self.__dict__.setdefault('trail', [])
+                trail.append((dx, dy))
+                del trail[:-TC.FOOT_RETREAT_STEPS * 2]
             done += 1
             if linger:
                 await bot.look_around(1)

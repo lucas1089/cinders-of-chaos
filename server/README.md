@@ -12482,6 +12482,20 @@ The server logged zero deaths. The walk counted three when the run stopped durin
 the stop flag and deadline separately from deaths and disconnects. An interrupted first visit stays in the list of
 targets not reached. An interrupted repeat leaves the previous verdict intact.
 
+### The retreat on foot (O1031)
+
+Run 49879654932 left Campos de Varn at level 35, so the level wait did nothing. The Mystic died 7 tiles on, at
+40354,40913,7. Each hit of a Mechanical Fighter took 25-30 % of the shield's mana. The stock mana potion gives back
+about 10 %. With no retreat on foot the bot stood in the pack and drank until it died.
+
+On the campaign walk on foot the bot now steps back the way it came, as a person does (`ExploreIO.retreat_if_due`).
+The rule is `TC.foot_retreat_due`: a shield bot at 40 % mana or less that lost 25 points in 6 s, a caster at 20 % mana
+with its health falling, or any bot at 50 % health or less with its health falling. It walks back along its own trail
+(at most 12 steps, the trail of the floor it stands on), rests until 70 % mana or 80 % health (60 s at most) and walks
+the same steps in again. The potions and the rotation run all the while. At most 2 retreats in 90 s, then it stands
+and fights as before. It is checked before each step, in the fight wait of a step and in the pack wait. No test
+command. The row's `step_events` counts `retreat mana` and `retreat health`. Tests: `testers_test.py`.
+
 ### Campaign zones wait for their level (O1030)
 
 Run 49618537217 confirmed 7 of 35 story steps on foot. The supply stops worked: the Mystic left for Vilas Dizimadas

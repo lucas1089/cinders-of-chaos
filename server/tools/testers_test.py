@@ -2974,6 +2974,70 @@ for _actual, _expected, _outcome in [((101, 99, 7), (1, None), 'message after ar
     eq(len(_probe.conn.out), 1, 'one diagonal packet')
 
 
+# O1031: the retreat on foot, the rule and the walk.
+eq(TC.foot_retreat_due('shield', 100, 39, 100, [(13.0, 69.0)], [], 14.0), 'mana', 'shield 69 % to 39 % in a second: step back')
+eq(TC.foot_retreat_due('shield', 100, 39, 100, [(13.0, 55.0)], [], 14.0), None, 'a slow fall: stay (O1010)')
+eq(TC.foot_retreat_due('shield', 100, 50, 100, [(13.0, 90.0)], [], 14.0), None, 'over FOOT_RETREAT_MANA: stay')
+eq(TC.foot_retreat_due('shield', 100, 30, 100, [(1.0, 90.0)], [], 14.0), None, 'the fall is older than the window')
+eq(TC.foot_retreat_due('melee', 45, 0, 100, [], [(10.0, 60), (13.0, 45)], 14.0), 'health', 'health at 45 % and falling')
+eq(TC.foot_retreat_due('melee', 45, 0, 100, [], [(10.0, 45), (13.0, 45)], 14.0), None, 'low but steady health: stay')
+eq(TC.foot_retreat_due('caster', 90, 15, 100, [], [(10.0, 95), (13.0, 90)], 14.0), 'mana', 'a caster out of mana under fire')
+eq([TC.foot_rested('mana', 50, m, 100) for m in (69, 70)], [False, True], 'a mana retreat waits for BACK_MANA')
+eq([TC.foot_rested('health', h, 0, 100) for h in (79, 80)], [False, True], 'a health retreat waits for FOOT_BACK_HEALTH')
+eq(TC.foot_retreat_steps([(1, 0), (1, 1), (0, 1)], 2), [(0, -1), (-1, -1)], 'back along the trail, last step first')
+
+
+class RetreatProbe(StepProbe):
+    _BYTES = {v: k for k, v in T.STEP_BYTES.items()}
+    health = property(lambda self: self._health, lambda self, v: setattr(self, '_health', v))   # ExploreIO reads its bot's
+
+    def __init__(self):
+        StepProbe.__init__(self, None)
+        self.clock, self.health, self.mana, self.mana_max, self.mana_hist = 10.0, 100, 90, 100, []
+        self.sent = []
+
+    def now(self):
+        return self.clock
+
+    async def sleep(self, seconds):
+        self.clock += seconds
+        self.mana = min(100, self.mana + 10)   # the potions refill it while it rests
+
+    def mana_role(self):
+        return 'shield'
+
+    def moved(self):
+        dx, dy = self._BYTES[self.conn.out[-1][0]]
+        x, y, z = self.last_pos
+        self.last_pos = (x + dx, y + dy, z)
+        self.sent.append((dx, dy))
+        self.clock += 0.5
+        if len(self.sent) == 3:   # a pack hits the shield: 69 % to 35 % in a second
+            self.mana, self.mana_hist = 35, [(self.clock - 1, 69.0)]
+
+    async def helper(self, command, kind, wait):
+        return {'pos': list(self.last_pos), 'ground': True}
+
+
+_pace = T.TE.step_pause
+T.TE.step_pause = lambda rng: (0, False)
+try:
+    _probe = RetreatProbe()
+    eq(T.asyncio.run(_probe.walk([(1, 0)] * 5)), (3, None), 'the walk stops after the retreat and plans on from where it stands')
+    eq(_probe.sent, [(1, 0)] * 3 + [(-1, 0)] * 3 + [(1, 0)] * 3, 'three steps back the way it came, a rest, three steps in again')
+    eq((_probe.last_pos, _probe.step_events), ((103, 100, 7), {'retreat mana': 1}), 'back on its tile, the retreat noted')
+    ok(_probe.mana >= TC.BACK_MANA and not _probe.retreating, 'it walked in again with the shield up')
+    eq(T.asyncio.run(_probe.walk([(1, 0)] * 2)), (2, None), 'no new retreat without a new fall')
+    _probe.mana, _probe.mana_hist = 35, [(_probe.clock - 1, 69.0)]
+    _probe.retreat_times = [_probe.clock - 1] * TC.FOOT_RETREAT_MAX
+    eq(T.asyncio.run(_probe.walk([(1, 0)])), (1, None), 'FOOT_RETREAT_MAX within the span: it walks on and fights')
+    _probe.args.foot_campaign = False
+    _probe.retreat_times = []
+    eq(T.asyncio.run(_probe.retreat_if_due()), False, 'only on the campaign walk on foot')
+finally:
+    T.TE.step_pause = _pace
+
+
 class SlowStep(StepProbe):
     async def helper(self, command, kind, wait):
         return self.tile.pop(0)

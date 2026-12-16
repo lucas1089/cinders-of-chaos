@@ -604,6 +604,53 @@ def mana_falling_fast(history, now, window=MANA_FAST_WINDOW):
     return lost > 0 and lost >= recent[-1]
 
 
+# ------------------------------------------------------------------------------------------------ the retreat on foot (O1031)
+# Live runs 49618537217 and 49879654932: the level 35 Mystic of the campaign walk on foot died at the end of Campos de Varn to a
+# Mechanical Fighter and a Furious Troll. Each hit took 25-30 % of the shield's mana, the stock mana potion gave back about 10 %,
+# and the walk on foot has no test retreat: the bot stood in the pack drinking until it died (69 % to 39 % in 1 s, then 0 % in
+# 20 s). A person steps back the way they came and comes again with the mana up. FLEE_MANA (15 %) is too late for that.
+FOOT_RETREAT_MANA = 40     # percent mana at or under which a shield bot whose mana fell fast steps back
+FOOT_RETREAT_DROP = 25     # percent points of mana lost within FIGHT_WINDOW that count as a fast fall
+FOOT_RETREAT_HEALTH = 50   # percent health at or under which a bot whose health falls steps back
+FOOT_RETREAT_STEPS = 12    # steps of the bot's own trail it walks back at most
+FOOT_RETREAT_REST = 60.0   # seconds it rests at most before it walks the steps again
+FOOT_RETREAT_MAX = 2       # retreats within FOOT_RETREAT_SPAN seconds; more: it stands and fights as before
+FOOT_RETREAT_SPAN = 90.0
+FOOT_BACK_HEALTH = 80      # percent health a bot that stepped back on its health waits for
+
+
+def foot_retreat_due(role, health, mana, mana_max, mana_hist, health_hist, now, window=FIGHT_WINDOW):
+    """O1031: 'health' when the health is at or under FOOT_RETREAT_HEALTH and falling; 'mana' when a shield bot's mana is at or
+    under FOOT_RETREAT_MANA and fell FOOT_RETREAT_DROP points or more within `window`, or a caster's mana is at or under 20 % with
+    the health falling; else None"""
+    falling = health_falling(health_hist, now, window)
+    if health is not None and health <= FOOT_RETREAT_HEALTH and falling:
+        return 'health'
+    if mana is None or not mana_max:
+        return None
+    pct = 100.0 * mana / mana_max
+    if role == 'shield':
+        recent = [p for t, p in (mana_hist or []) if now - t <= window]
+        if pct <= FOOT_RETREAT_MANA and recent and max(recent) - pct >= FOOT_RETREAT_DROP:
+            return 'mana'
+    elif role == 'caster' and pct <= 20 and falling:
+        return 'mana'
+    return None
+
+
+def foot_rested(why, health, mana, mana_max):
+    """O1031: True when a bot that stepped back on `why` may walk on: a 'mana' retreat at BACK_MANA percent mana, a 'health' one at
+    FOOT_BACK_HEALTH percent health (unknown: True)"""
+    if why == 'mana':
+        return mana is None or not mana_max or mana * 100 >= BACK_MANA * mana_max
+    return health is None or health >= FOOT_BACK_HEALTH
+
+
+def foot_retreat_steps(trail, n=FOOT_RETREAT_STEPS):
+    """O1031: the steps back along the last `n` steps of the bot's trail ((dx, dy) in the order walked), last step first"""
+    return [(-dx, -dy) for dx, dy in reversed((trail or [])[-n:])]
+
+
 def shield_keep(mana, mana_max, has_potion):
     """O1010: True when a shield bot casts its shield again: it holds a mana potion, or its mana is over SHIELD_DROP percent (unknown:
     as before). False: the shield lapses, the mana regenerates for the heals and the health takes the hits"""
