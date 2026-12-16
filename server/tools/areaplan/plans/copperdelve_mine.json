@@ -162,6 +162,46 @@
       "count": 3,
       "respawn": 40,
       "pack": 2
+    },
+    {
+      "path": [
+        "ore_gallery",
+        "shaft_head"
+      ],
+      "monster": "Dwarf Soldier",
+      "count": 2,
+      "respawn": 40,
+      "pack": 2
+    },
+    {
+      "path": [
+        "ore_gallery",
+        "larva_seam"
+      ],
+      "monster": "Larva",
+      "count": 2,
+      "respawn": 40,
+      "pack": 2
+    },
+    {
+      "path": [
+        "cart_tunnels",
+        "larva_seam"
+      ],
+      "monster": "Carrion Worm",
+      "count": 2,
+      "respawn": 40,
+      "pack": 2
+    },
+    {
+      "path": [
+        "camp",
+        "cart_tunnels"
+      ],
+      "monster": "Dwarf",
+      "count": 2,
+      "respawn": 40,
+      "pack": 2
     }
   ],
   "notes": "Content plan (O375 hall coverage, 2026-11-03): a cave hunt for levels 11-17 on floor 7 of the teleport hall (server/README.md \"Hall coverage (O375)\"). 4 hunting zones; monsters Dwarf, Dwarf Soldier, Dwarf Miner, Larva, Carrion Worm. Display monster: Dwarf Soldier."

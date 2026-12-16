@@ -565,6 +565,7 @@ jobs:
           python3 -I server/tools/patch_npc_currency_test.py
           python3 -I server/tools/check_dead_holes_test.py   # floor changes that lead nowhere (O263; needs a map to run for real)
           python3 -I server/tools/patch_dead_holes_test.py   # the install step deadholes on a synthetic map
+          python3 -I server/tools/patch_map_audit_fixes_test.py   # the install step auditfixes (O1043) on a synthetic map: add / remove / swap, refusals, a guard refusal
           python3 -I server/tools/patch_lava_edges_test.py   # the install step lavaedges on a synthetic map (O288)
           python3 -I server/tools/patch_crypt_floors_test.py   # the install step cryptfloors on a synthetic map (O288)
           python3 -I server/tools/patch_drops_channel_test.py  # the Drops channel of the drop feed (O260)

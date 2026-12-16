@@ -6017,6 +6017,7 @@ Plans the fixes of the audit that need no judgement and lists the rest for a hum
 - **Write.** `--dry-run` is the default: the plan and the counts by kind, nothing written. `--write` writes `<map>.tmp`, proves it through `map_write_guard.py` (only the planned tiles differ, each exactly the bytes meant, every other tile and node identical), keeps `<map>.bak` when there is none, then replaces the map. A refusal leaves the map as it was and the `.tmp` for inspection. `--out FILE` writes elsewhere. Idempotent: a second run plans nothing.
 - **Run.** `python3 -I server/tools/fix_houses.py SERVER_DIR [--dry-run | --write] [--out FILE] [--known FILE] [--limit N]`, or `--map`, `--items`, `--xml` and `--houses`.
 - **Admin app button (O758, owner 2026-11-24 "Corretor de casas: pode fazer").** Android admin app: Comandos > Ações rápidas > Mapa e conteúdo > card "Casas do mapa", buttons "Ver correções de casas" (the dry run) and "Corrigir casas" (the write, behind a confirm dialog). Desktop admin app: Ajustes do jogo > Mapa, the same two actions. Both run `chaos-ctl.sh house-fix [--write]`. No flag: `fix_houses.py SERVER_DIR --dry-run` of the server's repo (`CHAOS_REPO`) prints the plan, nothing is written and the server keeps running. `--write`: `systemctl stop` (the engine saves), a copy of the world map as `<map>.otbm.house-fix-YYYYmmdd-HHMMSS` (the map of `config.lua` `mapName`, else the one `.otbm` of `data/world`), `fix_houses.py --write` (through `map_write_guard.py`), the new map gets the owner and mode of the copy, `systemctl start` whatever the fixer said, then `house_fix=written|nothing|refused`, `map=`, `backup=`, `server=started|start-failed` and the fixer's lines. Refuses a missing repo or tool, a folder with no world map and any other argument; exit 1 on a refusal of the fixer (the map unchanged) or a failed start. Fallback over ssh: `chaos-ctl.sh house-fix`, then `chaos-ctl.sh house-fix --write`. Tests: `deploy/chaos_ctl_test.py` `test_house_fix` (a stub fixer and systemctl: no stop in the dry run, stop / copy / fixer / start in order, the copy holds the old map, a refusal and a failed start, the refusals), `android/.../HouseFixInfoTest.java` (the result in Portuguese; javac line in ci.yml). Not run on the live map yet.
+- **Install step (O1043).** `install_all.py` step `fixhouses` (after `auditfixes`, a base map step) runs `fix_houses.py SERVER_DIR --write` on every install, the dry run with `--dry-run`; a map with nothing to fix is left as it is. "Map audit fixes (O1043)".
 - **Tests.** `tools/fix_houses_test.py`: six synthetic houses (clean, `PZ_ADD`, `PVP_CLEAR` on a tile whose position byte needs escaping and on an inline ground tile, both, `NO_DOOR`, a known flag fault). Plan 5 tiles (2 `PZ_ADD`, 3 `PVP_CLEAR`), 1 for a human, 1 known left. Dry run writes nothing. A guard refusal when a far item changes, and one when a tile is not the bytes meant. `--out` and `--write` give the same bytes, the audit then has only the human and known findings, a second run plans nothing. In CI (`checks` job).
 
 ### House item store check (O953) (`tools/house_store_check.py`, `chaos-ctl.sh house-store-check`)
@@ -27299,7 +27300,7 @@ the hunts around them. No reward chest.
 | Plan | Name | Band (hunt level) | Floor | Biome | Size | Monsters (walkable tiles) | Display |
 |---|---|---|---|---|---|---|---|
 | thistlewood_hollow | Thistlewood Hollow | 6-12 (9) | 7 | forest | 96 x 80 | 64 (1514): Goblin, Goblin Scavenger, Troll, Swamp Troll, Wolf, Bear | Goblin Scavenger |
-| copperdelve_mine | Copperdelve Mine | 11-17 (14) | 7 | cave | 100 x 84 | 53 (1295): Dwarf, Dwarf Soldier, Dwarf Miner, Larva, Carrion Worm | Dwarf Soldier |
+| copperdelve_mine | Copperdelve Mine | 11-17 (14) | 7 | cave | 100 x 84 | 61 (1295): Dwarf, Dwarf Soldier, Dwarf Miner, Larva, Carrion Worm | Dwarf Soldier |
 | ashgrave_barrow | Ashgrave Barrow | 18-26 (22) | 7 | crypt | 104 x 86 | 88 (2113): Crypt Shambler, Ghost, Bonelord, Mummy, Tomb Servant | Crypt Shambler |
 | murkreed_fen | Murkreed Fen | 24-34 (29) | 7 | swamp | 106 x 88 | 62 (1480): Lancer Beetle, Swarmer, Acid Blob, Death Blob, Sacred Spider | Sacred Spider (Lancer Beetle turns invisible) |
 | chitinmaw_warren | Chitinmaw Warren | 44-56 (50) | 7 | cave | 112 x 92 | 86 (2084): Waspoid, Crawler, Spitter, Drillworm, Brimstone Bug | Waspoid |
@@ -30058,6 +30059,8 @@ the vestibule south of the crystal wall is a sealed showcase and the portal gall
 - **Clutter.** The east side room loses its fallen leaves and the broom. The floating "Collect First Items!" over the
   starter chest that `startchest` took away goes. Kept: the statues, the coal basins and pillars of the hall (mirrored),
   the exercise dummy, the street sign, the stairs.
+- **West pillar (O1043).** The map audit of 2026-12-16 found a marble pillar 1515 on the top piece of the west portal
+  too (32365, 32235, 7): a `tidy` row takes it off; the portal stays. "Map audit fixes (O1043)".
 - **Startup objects** (no map change). The Great Brazier (`community_config.lua` `brazier.offsets`) first takes the
   freed teleport tile 32373, 32236 (before: 32373, 32241, on the walk from the temple spot to the east side room; a map
   without the tidy still has the teleport there, so the list goes on as before). The Chronicle's town decoration
@@ -30074,6 +30077,59 @@ the vestibule south of the crystal wall is a sealed showcase and the portal gall
   client.
 - Texts: "the two great teleports" is now "the great purple teleport" in the welcome window, the first hint, the
   wiki guides and docs/GAME_GUIDE.md.
+
+## Map audit fixes (O1043) (`tools/patch_map_audit_fixes.py`, `tools/map_audit_fixes.csv`, install steps `auditfixes`, `fixhouses`)
+The map audit of 2026-12-16 read the installed base map (pair 121 art, every finding drawn before a fix). Each fix below
+was drawn before and after from the installed map (pictures kept out of the repo); not seen in a client.
+- **The tool.** `patch_map_audit_fixes.py DATA_DIR [--dry-run] [--map] [--out] [--rows]`, install step `auditfixes` (after
+  `decorflamesmap`, before `xmascheck`; a base map step, skipped on a generated world). Rows of `map_audit_fixes.csv`
+  (x, y, z, action, item, with, text, why): `add` puts an item on top of a tile that holds `with` (with a text
+  attribute for a sign), `remove` takes every plain copy of an item off a tile, `swap` turns the one `with` into `item`
+  with its attributes kept. House tiles are rewritten in the map bytes (house id, flags and the other items kept). The
+  whole run is refused when a tile is not what its row expects (no tile, `with` missing, two copies for a swap, an
+  attribute on an item to remove, a door, teleport or floor change put on the map, a blocking item on a spawn spot or
+  one that cuts the walk). Map through `<map>.otbm.tmp` and the map write guard, `<map>.otbm.bak` first. On the base
+  map: 14 tiles rewritten; a second run: 14 rows there already, nothing written. Test: `tools/patch_map_audit_fixes_test.py`
+  (synthetic map: every action, a house tile, an inline ground, an escaped position byte, the refusals, a guard refusal).
+- **Shop signs.** Wall signs with the shop's name as their text: Black Osric (skull flag 5359 on the wall south of his
+  room, 32340, 32208, 6), Varon (scroll 5334 by his door, 32360, 32209, 6), the Shipwright Trader (plain 5360 on his
+  house over the dock, 32382, 32172, 7), Mordvane (sword 5357 on the north wall of his cellar shop, 32334, 32204, 8; the
+  south wall hid it behind the crates). Left: Mungo and Dilly McTallow are farmers who walk the market square and a
+  street (no shop, no door; a standing sign would block the street) and Varros sells lock picks in the smugglers' den
+  (a hidden shop on purpose).
+- **Floor changes.** The ramp up from 32774, 31170, 8 landed on a closed door of the Halls of Stillness (house 1900): the
+  door 5515 becomes the open 5516 of its pair, its attributes kept. The three ramps up from 33473-33475, 31296, 10 landed
+  on a walkway of the Old Sanctuary of the Ash King (house 2463) that invisible blockers 23032 closed between its two
+  doors: the blockers of 33472-33476, 31297, 9 go (the garden south of it stays closed). Their `dead_holes.csv` rows are
+  `none` now (the landing is fixed here). Three lone floor changes over nothing become plain ground in
+  `dead_holes.csv` (step `deadholes`): the stairs at 33234, 31276, 3 (snow 670) and 33480, 32623, 9 (dirt floor 351), the
+  rope spot at 1356, 3298, 0 (dirt floor 351).
+- **Temple.** The west purple portal of Cinderhold's temple kept a marble pillar 1515 on its top piece (32365, 32235, 7),
+  like the east one had: `temple_portals_config.lua` `tidy` takes it off too (step `templetidy`); the portal stays.
+  Left: the gate pieces 9939, 9940 and 9943 at 32410-32412, 32179, 6 are decoration on a storeroom wall over open air, nothing walks there.
+- **Isle of Hush.** The temple island had its five lights inside the temple: four street lamps 1480 on the grass beside
+  the path from the temple and the arrival platform (32311, 31936; 32321, 31937; 32313, 31941; 32319, 31942; floor 7),
+  each checked not to cut the walk. The audit's light share stays low (about 0.5 a 100 tiles) because it counts the
+  walkable shallow sea round the island (about 5600 tiles; the land is about 168).
+- **Houses.** Step `fixhouses` (after `auditfixes`) runs `fix_houses.py SERVER_DIR --write` on every install: on the base
+  map it gives house 2461 the protection zone flag on its two tiles without it; the 430 findings for a human stay
+  listed.
+- **Hunt warnings.** `audit_hunt_transitions.py` written again on the fixed map: 241 places (was 231), only additions,
+  among them the teleport of the Isle of Hush at 32243, 31891, 10 into a level 75-160 hunt (`hunt_warnings_config.lua`,
+  `docs/HUNT_TRANSITIONS.md`). Every low level extreme transition of the audit has a warning now.
+- **Hunts.** The lone stock Hydra on the shore of the Wasp hunt (5-12) becomes a Flamingo like its neighbours
+  (`spawn_tuning.json` area B7-01, a remove and an add at 32937, 32739, 7). Copperdelve Mine had 4.2 monsters a 100 tiles
+  but 37% of its walkable tiles saw no monster (limit 35%): four path spawns of 2 (Dwarf Soldier, Larva, Carrion Worm,
+  Dwarf) on the tunnels between its zones give 4.9 a 100 and 27%, tiles unchanged. Left: the Ice Witch hunt's level 138
+  monsters are the Plaguesmith and Demon hunt next to it on the same cave floor; Dunereach Isle and Rimewind Isle are on
+  `hunt_audit_known.csv` (open islands at 2.0 a 100, a plan change needs a map restore); Rimewrath Steppe's missing
+  display is the O763 apex swap.
+- **Bounty pool and Bestiary.** `bounty_pool.lua` and `bestiary_spawns.lua` written again from the installed spawn file
+  with the repository's spawn changes on top and the pair gated name swaps (apex, owner, pack) taken back: 829 hunt
+  monsters, 34 bosses, 1005 spawned names. Seven late hunt monsters that spawn wear looks without an idle animation
+  (3364-3370, O533): `server/data/monster/pool_held_out.csv` keeps them out of the pool until their looks move.
+- **On the VPS:** admin app Painel > Atualizar servidor first, shell `chaos-ctl.sh update` after (runs install_all, so the
+  steps above).
 
 ## Waypoints for everyone (O386) (`waypoints_config.lua`, `waypoints_core.lua`, `tools/patch_base_waypoints.py`)
 Owner 2026-11-03 (pt-BR): "libere todos os waypoints pra todos os jogadores". The base server has a waypoint system:
