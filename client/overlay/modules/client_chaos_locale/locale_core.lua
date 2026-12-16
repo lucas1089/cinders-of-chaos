@@ -206,13 +206,30 @@ end
 -- the non-English language. A text that two keys share in the reverse direction is left out (not sure which one).
 -- So is, in the reverse direction, a text that is also its own key ("Timers" is "Timers" and "Timer Helper") and a
 -- one-letter text: "E" is "And" and also the key E on the hotbar, which became "AND" after a switch to English (2026-12-15).
+-- The letters are counted as UTF-8 when the text is valid UTF-8 (a raw table), else as cp1252 bytes (a prepared one),
+-- so "É" is one letter both ways. No utf8 library: LuaJIT has none.
+function L.letters(s)
+  local n, i, len = 0, 1, #s
+  while i <= len do
+    local c = s:byte(i)
+    local size = c < 0x80 and 1 or c >= 0xF0 and c < 0xF5 and 4 or c >= 0xE0 and c < 0xF0 and 3 or c >= 0xC2 and c < 0xE0 and 2 or 0
+    if size == 0 or i + size - 1 > len then return len end
+    for j = i + 1, i + size - 1 do
+      local b = s:byte(j)
+      if b < 0x80 or b > 0xBF then return len end
+    end
+    n, i = n + 1, i + size
+  end
+  return n
+end
+
 function L.relabelMap(tbl, from, to)
   from, to = L.normalize(from), L.normalize(to)
   local map = {}
   if not from or not to or from == to or type(tbl) ~= 'table' then return map end
   local dup = {}
   for k, v in pairs(tbl) do
-    if from ~= 'en' and type(k) == 'string' and type(v) == 'string' and (k == v or #v <= 1) then
+    if from ~= 'en' and type(k) == 'string' and type(v) == 'string' and (k == v or L.letters(v) <= 1) then
       dup[v] = true
     elseif type(k) == 'string' and type(v) == 'string' and not k:find('%', 1, true) and k ~= v then
       if from == 'en' then
