@@ -422,7 +422,7 @@ CAMPAIGN = {"schema": "chaos-world/1", "id": "small_campaign", "name": "Small Ca
                      "zones": [{"id": "brenmoor_em_chamas", "name": "Brenmoor em chamas", "level": [1, 5], "biome": ["forest"],
                                 "size": [90, 70], "minutes": 20},
                                {"id": "poco_de_brenmoor", "name": "Poço de Brenmoor", "level": [10, 15], "biome": ["cave"],
-                                "size": [90, 70], "floors": 2, "boss": "O Carniçal do Poço", "minutes": 25}]},
+                                "size": [90, 70], "floors": 2, "boss": "The Well Ghoul", "minutes": 25}]},
                     {"id": "ato1", "name": "Ato I",
                      "city": {"id": "ostenvale", "name": "Ostenvale", "size": [64, 72], "plaza": [40, 40], "shops": 1,
                               "houses": 2, "biome": ["forest"], "wandering_paths": True},

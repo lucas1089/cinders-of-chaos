@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The seven act bosses of the campaign (O966): O Carniçal do Poço, Grael, Velkara, Ithrael, Malchior, Thraxas and Caelith move to
+"""The seven act bosses of the campaign (O966): The Well Ghoul, Grael, Velkara, Ithrael, Malchior, Thraxas and Caelith move to
 their own outfits 3766-3772 once the client has pair 120.
 install_all.py step `campaignbossart`.
 

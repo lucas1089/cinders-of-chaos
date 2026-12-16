@@ -10342,7 +10342,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   duplicate records). Every step of the live-pair job run here on it.
 - **Not seen in a client yet.** Owner steps: a client package (encrypted pair), Gravar 120, server update (step `campaignbossart`).
 - **What it holds**: pair 119 + the seven act bosses of the campaign by `client/tools/sprites/gen_campaign_bosses.py`, in act
-  order: 3766 O Carniçal do Poço, 3767 Grael, 3768 Velkara, 3769 Ithrael, 3770 Malchior, 3771 Thraxas, 3772 Caelith. 4x4, four
+  order: 3766 The Well Ghoul, 3767 Grael, 3768 Velkara, 3769 Ithrael, 3770 Malchior, 3771 Thraxas, 3772 Caelith. 4x4, four
   directions, idle 4 of 300 ms and walk 8 of 100 ms, hard alpha, the O585 standing point.
 - **Art** (ours, no third-party art): PixelLab `create_character` from our words only (`art_import/campaign_bosses_words.csv`:
   key, boss, character id, the description as sent), mode standard, view oblique, size 112, 4 directions; walks by
