@@ -16,7 +16,7 @@ code and given as one sheet: 4 rows (north, east, south, west, the engine order)
 keeps that sheet as art_import/owner_monsters/<key>/sheet.png and writes the layout of art_import/drive_redraw from it: the standing
 picture of a direction is its walk frame 0 (north.png, east.png, south.png, west.png), walk/<dir>/frame_000..007.png the 8 frames, and
 idle/<dir>/frame_000..003.png a breath of 4 made by code from the standing picture (fun_costume_motion.breath_cycle, the idle of
-oblique_lean.read_drop: the picture one row taller in the middle phases; the O533 rule wants an idle that moves). `check` holds the
+oblique_lean.read_drop: rest, half, full, half, 0 / 1 / 2 / 1 rows taller, O1028; the O533 rule wants an idle that moves). `check` holds the
 committed frames to the sheet (sheet_problems). art_import/owner_monsters_sources.csv names each key's monster, the owner's words and
 date and the sha256 of its sheet (sources_problems).
 
@@ -179,13 +179,13 @@ def pictures_of_sheet(path):
     """{'stand': {d: picture}, 'idle': {d: [4]}, 'walk': {d: [8]}} (d the engine order index) of a sheet: standing = walk frame 0, idle the
     breath of 4 of the standing picture"""
     import oblique_lean as L
-    from fun_costume_motion import breath_cycle
+    from fun_costume_motion import breath_cycle, BREATH_ROWS
     walk = read_sheet(path)
     out = {'stand': {}, 'idle': {}, 'walk': {}}
     for d in range(4):
         out['walk'][d] = walk[d]
         out['stand'][d] = walk[d][0]
-        out['idle'][d] = [L.hard(a) for a in breath_cycle(walk[d][0], IDLE)]
+        out['idle'][d] = [L.hard(a) for a in breath_cycle(walk[d][0], IDLE, BREATH_ROWS)]
     return out
 
 
@@ -531,7 +531,9 @@ def main(argv):
         print('built %d outfits %d to %d' % (len(ids), ids[0], ids[-1]))
         return 1 if p else 0
     if cmd == 'live' and len(a) == 2:
-        p = live(*a)
+        import fix_idle_breath as IB       # O1028: the pair 121 form of the old breath while PAIR_ASSETS is under 122
+        form = IB.live_form('owner')
+        p = live(*a, table=form[0], sums=form[1]) if form else live(*a)
         for line in p:
             print('PROBLEM', line)
         return 1 if p else 0

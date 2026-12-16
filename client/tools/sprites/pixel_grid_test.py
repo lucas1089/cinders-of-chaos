@@ -5,7 +5,9 @@ On synthetic pictures drawn here (nothing is anyone's art): an exact nearest ups
 native sprite left alone, a painted render (blocks of 4 and of 6 with noise, a shifted grid, a soft rim and a flat
 backdrop) brought back to its art pixels, the key colour and the flat backdrop keyed from the border, an enclosed hole of
 the backdrop keyed while a near colour stays, specks dropped, the palette clamp and the theme snap, hard alpha, same bytes twice, the
-CLI. Needs numpy and Pillow (the fx venv of CI)."""
+CLI; typical drops (blocks of 3, 4 and 6 on #ff00ff, blur, noise, JPEG, no alpha) and a blurred render with soft alpha:
+the scale and phase found, the silhouette back, the colour error under a bound and under the block median's, a small
+accent kept under a tight colour cap. Needs numpy and Pillow (the fx venv of CI)."""
 import contextlib
 import io
 import os
@@ -54,6 +56,115 @@ def painted(a, s, dy, dx, noise=3, backdrop=(200, 60, 190), seed=7):
     out[..., :3] += rng.integers(-noise, noise + 1, (h, w, 3))
     out = np.roll(out, (dy, dx), (0, 1))
     return out.clip(0, 255).astype(np.uint8)
+
+
+def drop(a, s, dy, dx, blur=0.7, noise=4.0, quality=85, seed=11):
+    """a typical AI drop: the art at s x s on a flat #ff00ff backdrop, the grid shifted by (dy, dx), a Gaussian blur,
+    noise, then a JPEG round trip; no alpha."""
+    from PIL import ImageFilter
+    big = upscale(a, s).astype(float)
+    al = big[..., 3:] / 255.0
+    rgb = big[..., :3] * al + np.array(G.KEY, float) * (1 - al)
+    rgb = np.pad(rgb, ((dy, s), (dx, s), (0, 0)), mode='constant')
+    rgb[:dy] = G.KEY
+    rgb[:, :dx] = G.KEY
+    rgb[dy + big.shape[0]:] = G.KEY
+    rgb[:, dx + big.shape[1]:] = G.KEY
+    im = Image.fromarray(rgb.astype(np.uint8), 'RGB').filter(ImageFilter.GaussianBlur(blur))
+    f = np.array(im).astype(float) + np.random.default_rng(seed).normal(0, noise, rgb.shape)
+    buf = io.BytesIO()
+    Image.fromarray(f.clip(0, 255).astype(np.uint8), 'RGB').save(buf, 'JPEG', quality=quality)
+    buf.seek(0)
+    return np.array(Image.open(buf).convert('RGBA'))
+
+
+def rich_sprite():
+    """the shield with twelve colours: two shades of every part colour, a light and a dark rim"""
+    a = sprite(40)
+    yy, xx = np.mgrid[0:40, 0:40]
+    on = a[..., 3] > 0
+    shade = on & (xx > 20) & ~np.all(a[..., :3] == DARK, -1)
+    a[shade, :3] = (a[shade, :3] * 0.7).astype(np.uint8)
+    rim = on & np.all(a[..., :3] == DARK, -1) & (yy < 12)
+    a[rim, :3] = (120, 90, 80)
+    return a
+
+
+def wrong_share(out, ref):
+    """(shape wrong, colour wrong) as a share of the art pixels at the best whole-pixel offset (colour wrong: the sum of
+    the channel differences over 30)"""
+    vis = ref[..., 3] > 0
+    best = None
+    h, w = ref.shape[:2]
+    for oy in range(-2, 3):
+        for ox in range(-2, 3):
+            mv = np.zeros_like(ref)
+            ys0, xs0 = max(0, oy), max(0, ox)
+            ys1, xs1 = min(h, out.shape[0] + oy), min(w, out.shape[1] + ox)
+            mv[ys0:ys1, xs0:xs1] = out[ys0 - oy:ys1 - oy, xs0 - ox:xs1 - ox]
+            on = mv[..., 3] > 0
+            shape = int((vis != on).sum())
+            col = int((vis & on & (np.abs(mv[..., :3].astype(int) - ref[..., :3].astype(int)).sum(-1) > 30)).sum())
+            if best is None or shape + col < sum(best):
+                best = (shape, col)
+    return best[0] / vis.sum(), best[1] / vis.sum()
+
+
+def check_drop(s, dy, dx, bound):
+    """a blur of 0.7 px reaches the core of a small block, so the colour bound grows as the block shrinks; the vote
+    beats the plain block median (colours 0) on every scale"""
+    a = rich_sprite()
+    pic = drop(a, s, dy, dx)
+    out, facts = G.clean(pic)
+    assert facts['scale'] == s, facts
+    assert facts['phase'] == (dy, dx), facts
+    assert facts['backdrop'] != 'none' and facts['colour'] == 'vote', facts
+    shape, colour = wrong_share(out, a)
+    assert shape <= 0.01, (s, shape)
+    assert colour <= bound, (s, colour)
+    med, _ = G.clean(pic, colours=0)
+    assert colour < wrong_share(med, a)[1] or colour == 0, (s, colour)
+    assert set(np.unique(out[..., 3]).tolist()) <= {0, 255}
+    out2, _ = G.clean(pic)
+    assert out.tobytes() == out2.tobytes(), 'same drop, same bytes'
+    return shape, colour
+
+
+def test_jpeg_drop_3():
+    check_drop(3, 1, 2, 0.20)
+
+
+def test_jpeg_drop_4():
+    check_drop(4, 2, 1, 0.10)
+
+
+def test_jpeg_drop_6():
+    check_drop(6, 4, 3, 0.01)
+
+
+def test_blurred_alpha():
+    """a blurred render with soft alpha and no backdrop: the scale, the silhouette and the colours back"""
+    from PIL import ImageFilter
+    a = rich_sprite()
+    big = np.pad(upscale(a, 4), ((1, 3), (2, 2), (0, 0)))
+    pic = np.array(Image.fromarray(big, 'RGBA').filter(ImageFilter.GaussianBlur(0.5)))
+    out, facts = G.clean(pic)
+    assert facts['scale'] == 4 and facts['colour'] == 'vote', facts
+    shape, colour = wrong_share(out, a)
+    assert shape <= 0.01 and colour <= 0.02, (shape, colour)
+
+
+def test_vote_keeps_small_accents():
+    """k-means over-split and merged: a small accent far from the rest keeps its own colour under a tight cap"""
+    a = sprite(32)
+    a[14:16, 14:16, :3] = (40, 230, 230)          # a small cyan eye
+    pic = drop(a, 4, 1, 1)
+    out, _ = G.clean(pic, colours=6)
+    on = out[..., 3] > 0
+    d = np.abs(out[..., :3].astype(int) - np.array([40, 230, 230])).sum(-1)
+    assert (on & (d <= 60)).sum() >= 4, 'the accent keeps its colour'
+    near = np.abs(out[..., :3].astype(int) - np.array(G.KEY)).sum(-1) < 150
+    assert not (on & near).any(), 'no blend of the backdrop left on the rim'
 
 
 def test_exact_upscale():

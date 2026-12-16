@@ -270,6 +270,13 @@ PAIR_OWNER_OUTFITS = 122   # pair 121 plus six player outfits from the owner's o
                     # está": the drawn angle kept; client/tools/sprites/gen_owner_outfits.py build after gen_spellcraft4_fx.py build):
                     # outfits 3773-3778, outfits.xml lines and store offers only from this pair (data/lib/chaos_owner_outfits.lua,
                     # install_outfits.py). Not built yet: the owner waits for more changes before a new pair.
+PAIR_IDLE_BREATH = 122   # the idle of 52 of our monster outfits rewritten in place (O1028; client/tools/sprites/fix_idle_breath.py build
+                    # after the steps above): the breath of 4 was rest, then one taller picture held three phases (a twitch); now rest,
+                    # half, full, half (0, 1, 2, 1 rows). Apex 3734-3743, the drive redraws, the Ghoul Shaman 3747,
+                    # 15 PixelLab looks of 3531-3554; and 18 player looks: the class redraws 2060-2063, 2067, 2068 (Templar addons
+                    # too) and the fun costumes 3511-3522. No new id; the sets'
+                    # `live` take their pair 121 forms (art_import/*.pair121.*, gen_class_redraw.pair121_sheet,
+                    # fun_costumes.pair121.sums) while PAIR_ASSETS is under this. Not built yet.
 PAIR_ASSETS = 121
 PAIR_ASSETS_DAT_MD5 = '4512de8992b36c1d3c9ee2bc656814d6'
 
