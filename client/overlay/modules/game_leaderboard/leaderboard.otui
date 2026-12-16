@@ -38,7 +38,7 @@ LeaderboardRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 6
     text-auto-resize: true
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     phantom: true
 
@@ -63,7 +63,7 @@ LeaderboardRow < UIWidget
     margin-left: 8
     margin-right: 6
     text-align: left
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #5c93d9
     phantom: true
 
@@ -75,7 +75,7 @@ LeaderboardRow < UIWidget
     width: 130
     margin-right: 6
     text-align: left
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #b5a68e
     phantom: true
 
@@ -87,7 +87,7 @@ LeaderboardRow < UIWidget
     width: 112
     margin-right: 6
     text-align: left
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #b5a68e
     phantom: true
 

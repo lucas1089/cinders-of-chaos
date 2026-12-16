@@ -52,7 +52,7 @@ AchievementRow < ChaosKitCard
     margin-top: 2
     height: 14
     text-align: left
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #5c93d9
     phantom: true
 
@@ -66,7 +66,7 @@ AchievementRow < ChaosKitCard
 AchievementTrackPip < UILabel
   height: 14
   text-align: center
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #9b8c77
   phantom: false
 
@@ -236,5 +236,7 @@ AchievementsPanel < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
+    // off the window's bottom frame (audit 24: the line sat on the border)
+    margin-bottom: 6
     text-align: left
     height: 16

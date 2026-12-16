@@ -50,7 +50,7 @@ CraftTableRow < ChaosKitRow
     anchors.left: name.left
     anchors.right: name.right
     margin-top: 2
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     text-align: left
     phantom: true
@@ -61,7 +61,7 @@ CraftTableRow < ChaosKitRow
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 7
     width: 64
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     text-align: right
     phantom: true
 
@@ -87,7 +87,7 @@ CraftTableMaterial < ChaosKitPanel
     anchors.verticalCenter: parent.verticalCenter
     margin-left: 8
     margin-right: 6
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     text-align: left
     phantom: true
@@ -105,7 +105,7 @@ CraftTableMaterial < ChaosKitPanel
 CraftTableLine < UILabel
   height: 16
   margin-top: 3
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-align: left
   phantom: true
@@ -156,7 +156,7 @@ ChaosKitMainWindow
     anchors.left: searchEdit.left
     margin-left: 7
     text-auto-resize: true
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #5e5348
     phantom: true
     !text: tr('Find a recipe...')
@@ -253,7 +253,7 @@ ChaosKitMainWindow
       anchors.right: parent.right
       margin-top: 2
       height: 16
-      font: verdana-11px-antialised
+      font: verdana-11px-rounded
       color: #9b8c77
       text-align: left
 

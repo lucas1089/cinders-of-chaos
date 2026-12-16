@@ -217,6 +217,15 @@ local function drawResults()
     window.listInfo:setText('')
   end
   window.listInfo:setVisible(not r or #rows == 0)
+  -- the kit empty state when a search found nothing (UI audit 22); the typing hint stays the plain line
+  local ES = rawget(_G, 'ChaosEmptyState')
+  if ES and r and #rows == 0 then
+    window.listInfo:setVisible(false)
+    ES.show(window, { over = 'listFrame', width = 240, title = tr('No item with a known source matches "%s".', r.q),
+      hint = tr('Try a shorter part of the name.') })
+  elseif ES then
+    ES.hide(window)
+  end
   local p, pages = r and r.p or 1, r and r.pages or 1
   window.listPager.pageLabel:setText(L.pageText(p, pages))
   window.listPager.prevButton:setEnabled(r ~= nil and p > 1)

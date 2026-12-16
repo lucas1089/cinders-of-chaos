@@ -8,7 +8,7 @@
 // a tab of the combat windows (Hunt / Combat Log / Deaths / Nemesis); each module names its own copy, so the four
 // files load in any order
 HuntStatsTab < ChaosKitTab
-  width: 120
+  width: 128
   margin-right: 4
   $mobile:
     width: 150

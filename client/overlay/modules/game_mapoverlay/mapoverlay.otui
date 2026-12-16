@@ -50,6 +50,8 @@ MapOverlayCheck < ChaosKitCheckBox
 // the tabs of the Map Settings window (game_mapmarkers has the same row under its own name)
 MapSettingsTab < ChaosKitTab
   width: 104
+  // pt-BR "Sobreposição" is 89 px: the kit's 12 px sides left 80 (audit, lower items)
+  padding: 0 6 0 6
   margin-right: 4
   $mobile:
     width: 150

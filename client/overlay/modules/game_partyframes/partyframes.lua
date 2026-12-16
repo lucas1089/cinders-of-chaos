@@ -445,7 +445,8 @@ function toggle()
     local open = alive(settingsWindow) and settingsWindow:isVisible()
     if not open and not settings.shown then setOption('shown', true) end
     toggleSettings()
-    if not open then say(tr('Party frames on: they show while you are in a party.')) end
+    -- the window's own footer says when the frames show; a status line would sit under the window over the map (UI
+    -- audit 18)
     return
   end
   setOption('shown', not settings.shown)

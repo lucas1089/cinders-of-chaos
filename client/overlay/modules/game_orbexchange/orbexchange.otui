@@ -2,7 +2,7 @@
 // left, the kit X right (the only close). 900 x 600: fits a 1280x720 screen with the top bar. Opened from Economy > Orb Exchange and from the Market window.
 
 OrbxText < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-align: left
   phantom: true
@@ -176,7 +176,7 @@ OrbxOrderRow < ChaosKitPanel
     margin-right: 8
     size: 110 14
     background-color: #e3c04f
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
 
   ChaosKitButton
     id: action
