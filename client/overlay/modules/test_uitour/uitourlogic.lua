@@ -232,6 +232,28 @@ function L.dist(a, b)
   return math.max(math.abs(a.x - b.x), math.abs(a.y - b.y))
 end
 
+-- the next hop of a long walk: a point at most `hop` tiles from p toward target on each axis (the client finds no path
+-- far out of view, so a long walk goes in hops); target itself when it is that close
+function L.hop(p, target, hop)
+  hop = hop or 10
+  local function step(a, b)
+    local d = b - a
+    if d > hop then return a + hop end
+    if d < -hop then return a - hop end
+    return b
+  end
+  return {x = step(p.x, target.x), y = step(p.y, target.y), z = target.z}
+end
+
+-- the walk direction of one step from a to a neighbouring b (the engine's Otc::Direction numbers: North 0, East 1,
+-- South 2, West 3, NorthEast 4, SouthEast 5, SouthWest 6, NorthWest 7), nil when b is not a neighbour
+function L.stepDir(a, b)
+  if not a or not b or a.z ~= b.z then return nil end
+  local dx, dy = b.x - a.x, b.y - a.y
+  local map = {['0,-1'] = 0, ['1,0'] = 1, ['0,1'] = 2, ['-1,0'] = 3, ['1,-1'] = 4, ['1,1'] = 5, ['-1,1'] = 6, ['-1,-1'] = 7}
+  return map[dx .. ',' .. dy]
+end
+
 -- a NAME for any entry text: lower case, [a-z0-9_] only
 function L.slug(text)
   local s = tostring(text or ''):lower():gsub('[^a-z0-9]+', '_'):gsub('^_+', ''):gsub('_+$', '')

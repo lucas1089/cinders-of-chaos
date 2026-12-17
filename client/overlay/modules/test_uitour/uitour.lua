@@ -502,7 +502,23 @@ local function walkTo(target, ms, near, after)
       log(('walk to %d,%d,%d stopped at %d,%d,%d'):format(target.x, target.y, target.z, p.x, p.y, p.z))
       return after(false)
     end
-    if not player:isWalking() and not player:isAutoWalking() then pcall(player.autoWalk, player, target) end
+    if not player:isWalking() and not player:isAutoWalking() then
+      -- a long walk goes in hops the client can path (it finds no path far out of view): the hop's tile, else a
+      -- walkable tile next to it
+      local h = L.hop(p, target, 10)
+      local goal = h
+      for r = 0, 3 do
+        local found
+        for dx = -r, r do
+          for dy = -r, r do
+            local t = not found and g_map.getTile({x = h.x + dx, y = h.y + dy, z = h.z})
+            if t and t:isWalkable(false) then found = {x = h.x + dx, y = h.y + dy, z = h.z} end
+          end
+        end
+        if found then goal = found break end
+      end
+      pcall(player.autoWalk, player, goal)
+    end
     later(1000, poll)
   end
   poll()
@@ -606,13 +622,16 @@ local function waypointTour(view, done)
     end)
   end
   local function toStone()
-    walkTo(cfg.stone, 120000, 0, function(ok)
+    -- next to the stone on foot, then one step onto it (the client paths round a forcefield, never onto it)
+    walkTo(cfg.stone, 120000, 1, function(ok)
       if not ok then
         skips = skips + 1
         log('skip waypoint: the stone was not reached on foot')
         return done()
       end
-      atStone()
+      local d = L.stepDir(me():getPosition(), cfg.stone)
+      if d then g_game.walk(d) end
+      later(1500, atStone)
     end)
   end
   if cfg.start and L.dist(home, cfg.start) < 200 then

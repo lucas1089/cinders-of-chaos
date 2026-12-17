@@ -27011,6 +27011,24 @@ Levels 1-700 are the smooth table since 2026-10-23 ("Progression smoothness (O13
 | before (as the engine used it) | unchanged | 15 | 12 | 9 | 6 | **5** | **5** | **5** |
 | after | unchanged | 15 | 15 | 15 | 14 | 14 | 13 | 13 |
 
+**O1052 (owner 2026-12-17: "quero que a progressão seja cada vez mais lenta ... depois da campanha"): slower and
+slower past level 700.** `LATE_STAGES` falls piecewise linear through 700:15, 800:13, 1000:10, 1300:8, 1700:6, 2100:5
+and 2500:4, in 21 rows of at most a 7% step (one decimal: this engine's `loadLuaStages` reads the multiplier with
+`getField<float>`). Levels 1-700 and the campaign (1-400) do not change. `tools/progression_model.lua` (typical character):
+
+| Levels | before | after |
+|---|---|---|
+| minutes a level at 1000 | 12.7 | 16.5 |
+| minutes a level at 2000 | 11.0 | 28.0 |
+| minutes a level at 2500 | 16.1 | 52.2 |
+| hours 8-1000 | 116.4 | 124.9 |
+| hours 8-2500 | 415.4 | 788.3 |
+
+The spell ranks keep their pace a level: `spell_ranks_config.lua` `refXpPerHour` stays on the curve of before
+(`late_game.py` `SP_PACE_LATE`, never installed; `progression_model.lua --sp-pace`, read by `spell_upgrade_model.py`), so
+a kill still gives the Spell Points of the same share of a level, and the health curve H, the typical gain and every
+model built on them are unchanged. Paragon points still come a level (`Chaos.paragon`), so each one takes longer to earn.
+
 The stock last stage `{ minlevel = 851, multiplier = 3 }` has no maxlevel. This engine's `loadLuaStages` reads a missing
 maxlevel as 0, so the stage never matched and levels 851+ fell back to `rateExp` (5). The new table gives its last stage
 `maxlevel = 999999`. Checked on the test server: `Game.getExperienceStage` 700 -> 15, 750 -> 15, 800 -> 15, 801 -> 14,
