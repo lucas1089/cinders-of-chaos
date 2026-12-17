@@ -731,8 +731,15 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
                         boss=(boss_out['x'], boss_out['y'], boss_out['z']) if boss_out else None, style=style_prof,
                         tops=pres['top'] if pres else None)     # O745: the plateau tops dress with their zone
     if dress:
+        if plan.get('rhythm') or plan.get('alcoves'):
+            dresser.wall_ids = wall_ids
+            dresser.halls()        # the mirrored hall pillars first: rhythm and alcoves fill round them
         if plan.get('rhythm'):     # O1054: paired lights along the paths, before the rest of the dressing takes the edges
             dresser.rhythm(rhythm_routes(lay, absp), plan['rhythm'].get('step', 6))
+        if plan.get('arena'):      # O1054: a mirror-symmetric ring of lights round the boss
+            dresser.arena(plan['arena'].get('ring', 8))
+        if plan.get('alcoves'):    # O1054: the same set of pieces in every bay along the room walls
+            dresser.alcoves(plan['alcoves'].get('step', 5))
         dresser.run(wall_ids)
         if chest_out:   # nothing else next to a quest chest (owner request 2026-10-27; area_plan_decor.Dresser.clear_around)
             dresser.clear_around([c['at'] for c in chest_out], plain | wall_ids | {meta['chest']})

@@ -79,6 +79,22 @@
         "step": {"type": "integer", "minimum": 4, "maximum": 12, "description": "tiles between two pairs along a path (default 6)"}
       }
     },
+    "arena": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "a mirror-symmetric ring of the biome kit's lights in a cave or open boss room, one look; a dungeon boss room of the hall step is left to its pillars (O1054, server/README.md \"Alcoves and the boss arena (O1054)\"); absent: no ring, a held plan keeps its tiles",
+      "properties": {
+        "ring": {"enum": [4, 8, 12, 16], "description": "pieces in the ring (default 8); an orbit of the square's symmetry that does not fit is left out whole"}
+      }
+    },
+    "alcoves": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "the same set of three pieces (a wall piece, a light, a wall piece) in every bay along the straight walls of the zones, one set per area (O1054); absent: no bays, a held plan keeps its tiles",
+      "properties": {
+        "step": {"type": "integer", "minimum": 4, "maximum": 12, "description": "tiles from the start of one bay to the next (default 5)"}
+      }
+    },
     "repair_reach": {
       "type": "boolean",
       "description": "join walkable pockets cut off from the main region to it by the shortest carved link instead of closing them with rock (O738, server/README.md \"Area planner candidates and reach repair (O738)\"); default false, so a held plan keeps its tiles"

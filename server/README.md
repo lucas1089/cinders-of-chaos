@@ -29263,7 +29263,29 @@ where braziers, crystals or pillars stand in pairs along a way, the same distanc
 - it runs before the rest of the dressing, so the edges are its own.
 
 Absent, a plan keeps its bytes. Test: `python3 -I server/tools/area_plan_rhythm_test.py` (the lava example with
-`rhythm`). Next steps of the same list: the alcove repeat in temples and tombs, the symmetric boss arena.
+`rhythm`). The next steps of the same list: "Alcoves and the boss arena (O1054)".
+
+## Alcoves and the boss arena (O1054) (`area_plan_decor.py` Dresser.alcoves and Dresser.arena, plan fields `alcoves`, `arena`)
+
+Two more lessons of the owner's reference maps (docs/MAP_GUIDE.md): temples and tombs repeat one small set along their
+walls, and a boss stands in a ring of braziers that is a mirror image. Both are off by default; absent, a plan keeps
+its bytes.
+
+- `"alcoves": {"step": 5}` (4-12): one set per area, a wall piece, a light and a wall piece of the biome kit
+  (`wall_side`, `light_floor`); along every straight run of edge tiles of each zone with a wall on one side, a bay every
+  `step` tiles. A bay goes down whole or not at all: free tiles, off protected tiles and their ring, the walk joined.
+- `"arena": {"ring": 8}` (4, 8, 12 or 16 points): blocking lights of the kit's `light_floor` in a ring. The points are
+  orbits of the square's symmetry (the axes, the diagonals, the pairs between), each orbit whole, so the ring stays
+  mirrored across both axes and both diagonals. The centre is the tile of the boss room whose ring goes down most whole,
+  then the most open, then the nearest the room's middle (a throne boss stands by a wall, so not round the boss);
+  radius one tile inside the nearest wall on the four axes from it, 3 to 6. The generator's loose detail on a ring tile
+  is cleared, as for the hall pillars.
+- A dungeon boss room that the hall step dresses (mirrored pillars and statues of the kit's `hall`) keeps that and gets
+  no ring: the arena is for caves and open hunts.
+- With `rhythm` or `alcoves` the hall pillars and statues go down first, as many as without the fields.
+
+Test: `python3 -I server/tools/area_plan_arena_test.py` (the lava example with its crater made the boss room, every ring
+size, mirror checks; the crypt example with all three fields: hall pillars kept, bays of the one set, no ring).
 
 ## Rivers, lakes, bridges and fords (O739) (`areagen_core.lua` "water (O739)", plan field `water`)
 

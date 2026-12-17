@@ -116,6 +116,7 @@ class Dresser:
     def __init__(self, tiles, walk, zones, kind, biome, protected, keep_clear, corridor, plain_ids, wall_kind, rng,
                  decoration='normal', light='normal', boss=None, style=None, tops=None):
         self.tiles, self.walk, self.zones, self.kind = tiles, walk, zones, kind
+        self.halls_done = False
         self.protected, self.keep_clear, self.corridor = protected, keep_clear, corridor
         self.plain_ids, self.wall_kind, self.rng, self.boss = plain_ids, wall_kind, rng, boss
         self.dm = DECOR.get(decoration, 1.0)
@@ -317,7 +318,10 @@ class Dresser:
 
     # ------------------------------------------------------------------------------------------------ passes
     def halls(self):
-        hall = self.kit.get('hall')
+        if self.halls_done:
+            return
+        self.halls_done = True
+        hall = (self.kit or {}).get('hall')
         if not hall or self.kind != 'dungeon':
             return
         mw, mh = RATE['hall_min']
@@ -471,6 +475,147 @@ class Dresser:
                 for e in pair:
                     self.put(e, group, 'rhythm')
                 made += 1
+        return made
+
+    def _can_set(self, t):
+        """a set piece of the alcoves or the arena may take t: free, walkable, not on or next to a protected tile, and
+        its neighbours stay joined"""
+        if t not in self.walk or not self.free(t):
+            return False
+        if any((t[0] + dx, t[1] + dy, t[2]) in self.protected for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+            return False
+        return _simple(self.walk, t)
+
+    def alcoves(self, step=5):
+        """O1054: the same short set of pieces in every bay along the walls of a room (the owner's reference temples and
+        tombs: a wall piece, a light, a wall piece, again and again). One set per area, drawn from the biome kit's wall
+        pieces and its lights; along every straight run of edge tiles of a zone (a wall on one side), a bay every
+        `step` tiles. A bay goes down whole or not at all"""
+        side = [r for r in (self.kit.get('wall_side') or []) if r[0] in self.groups and self.groups[r[0]]['size'] < 2]
+        lights = [r for r in (self.kit.get('light_floor') or []) if r[0] in self.groups and self.groups[r[0]]['size'] < 2]
+        if not side:
+            return 0
+        if 'alcove' not in self.fixed:
+            a = self.pick_group(side)
+            rest = [r for r in side if r[0] != a] or side
+            b = self.pick_group(rest)
+            mid = self.pick_group(lights) if lights else a
+            self.fixed['alcove'] = [a, mid, b]
+        seq = self.fixed['alcove']
+        made = 0
+        for z in self.zones:
+            x1, y1, x2, y2, zz = z['rect']
+            runs = []
+            for wx, wy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
+                lines = {}
+                for y in range(y1, y2 + 1):
+                    for x in range(x1, x2 + 1):
+                        t = (x, y, zz)
+                        if t in self.walk and (x + wx, y + wy, zz) not in self.walk and self.zone_of.get(t) is z:
+                            key, pos = (y, wy) if wy else (x, wx)
+                            lines.setdefault(key, []).append(x if wy else y)
+                for key, ps in lines.items():
+                    ps.sort()
+                    run = [ps[0]]
+                    for q in ps[1:] + [None]:
+                        if q is not None and q == run[-1] + 1:
+                            run.append(q)
+                            continue
+                        if len(run) >= len(seq) + 2:
+                            runs.append([((v, key, zz) if wy else (key, v, zz)) for v in run])
+                        if q is not None:
+                            run = [q]
+            for run in sorted(runs):
+                for k in range(1, len(run) - len(seq), step):
+                    bay = run[k:k + len(seq)]
+                    if len(bay) < len(seq) or not all(self._can_set(t) for t in bay):
+                        continue
+                    placed = []
+                    for t, g in zip(bay, seq):
+                        if not self._can_set(t):
+                            break
+                        self.put(t, g, 'alcoves')
+                        placed.append(t)
+                    if len(placed) != len(seq):
+                        for t in placed:
+                            self.withdraw(t)
+                        continue
+                    made += 1
+        return made
+
+    def arena(self, ring=8):
+        """O1054: a ring of lights round the boss, mirror-symmetric (the owner's reference arenas: braziers in a ring
+        round the altar), round the most open tile of the boss room. The points come in orbits of the square's symmetry
+        (the axes, the diagonals, the pairs between); an orbit goes down only whole, so the ring stays a mirror image.
+        Radius: one tile inside the nearest wall on the four axes from that tile, at least 3. A dungeon boss room
+        that halls() dresses (mirrored pillars and statues) is left to it"""
+        if not self.boss:
+            return 0
+        rows = [r for r in (self.kit.get('light_floor') or []) if r[0] in self.groups and self.groups[r[0]]['block']
+                and self.groups[r[0]]['size'] < 2]
+        if not rows:
+            return 0
+        z = self.zone_of.get(self.boss)
+        if z and z['shape'] == 'room' and self.kind == 'dungeon' and (self.kit or {}).get('hall'):
+            return 0    # halls() dresses a dungeon boss room with mirrored pillars and statues already
+        cells = [t for t in self.zone_cells(z)] if z else []
+        if not cells:
+            return 0
+        # the ring stands round the most open tile of the boss room (the room's middle when it is open), not round the
+        # boss: a throne boss stands by a wall
+        bz = self.boss[2]
+
+        def axes(t):
+            out = []
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = 0
+                while (t[0] + dx * (n + 1), t[1] + dy * (n + 1), t[2]) in self.walk and n < 12:
+                    n += 1
+                out.append(n)
+            return out
+        mx = sorted(t[0] for t in cells)[len(cells) // 2]
+        my = sorted(t[1] for t in cells)[len(cells) // 2]
+        mine = {pt for pt, _i, _g, _c in self.placed}
+
+        def orbits_of(t):
+            r = min(min(axes(t)), 7) - 1
+            d = int(round(r * 0.7071))
+            a, b = int(round(r * 0.866)), int(round(r * 0.5))
+            out = []
+            for ox, oy in {4: [(r, 0)], 8: [(r, 0), (d, d)], 12: [(r, 0), (a, b)], 16: [(r, 0), (d, d), (a, b)]}[ring]:
+                pts = sorted({(sx * u, sy * v) for u, v in ((ox, oy), (oy, ox)) for sx in (1, -1) for sy in (1, -1)})
+                out.append([(t[0] + u, t[1] + v, bz) for u, v in pts])
+            return out
+
+        def fits(tiles):
+            # before the clear: walkable, not on or by a protected tile, not a piece of ours, the walk stays joined
+            return all(q in self.walk and q not in mine and _simple(self.walk, q)
+                       and not any((q[0] + dx, q[1] + dy, q[2]) in self.protected for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+                       for q in tiles)
+        open_ = [t for t in cells if min(axes(t)) >= 4]
+        if not open_:
+            return 0
+        # the centre whose ring goes down most whole, then the most open, then the nearest the room's middle
+        best = max(open_, key=lambda t: (sum(len(o) for o in orbits_of(t) if fits(o)), min(min(axes(t)), 7),
+                                        -(abs(t[0] - mx) + abs(t[1] - my)), t))
+        made = 0
+        group = self.fixed.setdefault('arena', self.pick_group(rows))
+        for tiles in orbits_of(best):
+            if not fits(tiles):
+                continue
+            for t in tiles:
+                self.clear(t)     # the generator's loose detail makes way for the ring, as for the hall pillars
+            placed = []
+            for t in tiles:
+                if not self._can_set(t):
+                    break
+                self.put(t, group, 'arena')
+                placed.append(t)
+            if len(placed) != len(tiles):
+                for t in placed:
+                    self.withdraw(t)
+                continue
+            made += len(tiles)
         return made
 
     def zone_cells(self, z):
