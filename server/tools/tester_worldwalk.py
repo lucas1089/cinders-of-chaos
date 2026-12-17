@@ -661,6 +661,15 @@ def gear_buys(rows, worn_l, gold, keep=GEAR_KEEP, order=GEAR_SLOT_ORDER):
     return out
 
 
+def gear_none_note(rows, worn_l, gold, keep=GEAR_KEEP, order=GEAR_SLOT_ORDER):
+    """O1050: why gear_buys picked nothing: the gold against the cheapest piece that would be an upgrade"""
+    ups = [int(e.get('p') or 0) for e in rows or [] if isinstance(e, dict) and e.get('sn') in order and not e.get('sold')
+           and int(e.get('p') or 0) > 0 and int(e.get('l') or 0) > int(worn_l.get(e.get('sn'), 0))]
+    if not ups:
+        return 'no upgrade in the window'
+    return 'gold %d, keep %d, cheapest upgrade %d' % (int(gold or 0), keep, min(ups))
+
+
 async def story_gear(io, ex, state, gambler, record):
     """O1050: on foot to the Gambler, pieces bought with the bot's own gold (gear_buys), then the backpack's best pieces worn
     (tester_checks.gear_wear: the paper doll, the server's class and level rules). No gold grant, no helper walk"""
@@ -687,7 +696,10 @@ async def story_gear(io, ex, state, gambler, record):
         if not isinstance(a, dict):
             trip['notes'].append('no state in the Gambler window')
             return 'foot'
-        for row in gear_buys(a.get('items'), last, gold):
+        buys = gear_buys(a.get('items'), last, gold)
+        if not buys:
+            trip['notes'].append(gear_none_note(a.get('items'), last, gold))
+        for row in buys:
             if not io.alive():
                 break
             await io.sleep(TX.GAMBLE_GAP)

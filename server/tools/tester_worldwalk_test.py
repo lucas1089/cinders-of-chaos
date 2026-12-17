@@ -1701,6 +1701,8 @@ rows = [{'i': 1, 'sn': 'Armor', 'l': 18, 'p': 12000}, {'i': 2, 'sn': 'Armor', 'l
 eq([r['i'] for r in W.gear_buys(rows, {}, 40000)], [2, 3], 'armour first, highest level, the reserve kept')
 eq([r['i'] for r in W.gear_buys(rows, {'Armor': 20}, 40000)], [3, 5], 'no piece at or under the level last bought')
 eq(W.gear_buys(rows, {}, 9000), [], 'no gold over the reserve: nothing')
+eq(W.gear_none_note(rows, {}, 12662), 'gold 12662, keep 10000, cheapest upgrade %d' % min(int(r['p']) for r in rows if r.get('sn') in W.GEAR_SLOT_ORDER and not r.get('sold')), 'the note names the gold and the cheapest upgrade')
+eq(W.gear_none_note([], {}, 5), 'no upgrade in the window', 'an empty window')
 eq(W.gear_buys(None, {}, 10 ** 6), [], 'no stock: nothing')
 lv = SimpleNamespace(level=45)
 eq(W.gear_due({'gambler': {'n': 'M'}}, {}, lv), True, 'due from level 40')

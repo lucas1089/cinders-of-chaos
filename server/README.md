@@ -12498,6 +12498,8 @@ It keeps 10,000 gold for the next potions (`GEAR_KEEP`). It never buys at or und
 The gold is the bot's own: bank and bag of `!tester count`, no grant.
 Then `tester_checks.gear_wear` drags the best backpack piece onto the paper doll; the server's class and level rules decide.
 Each trip is in the row: `supplies.gear` (bought, worn, notes), and a line "gambler: bought ...; wore N" in the activity log.
+A trip that buys nothing notes why: the gold, the 10,000 kept and the cheapest upgrade (`gear_none_note`).
+Live run 49966591100: the trip ran at level 45 and bought nothing. The potion restock had left 12,662 gold, and the cheapest piece costs about 10,000.
 
 ### The level gate restocks on foot (O1049)
 
