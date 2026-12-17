@@ -3210,6 +3210,12 @@ jobs:
       - name: Tester bots act like players (the time budget of field stints and town trips, needs put aside with a growing cool-off, one greeting per pair an hour, the idle and crowd guards, the report; 2 simulated hours of the whole decide loop; O819)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_timeuse_test.py
+      - name: Tester bots know the map (regions, ways between floors, planner, blacklist, door cascade, NPC tiles, lanes, route CSV, valves, offline gate; O1053)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_nav_test.py
+      - name: Tester bots fight like good players (heal ladder, spells by resistance, target hold, lure exits, kiting, refill check, hunt score, the wiring on a fake bot; O1053)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/tester_fight_test.py
       - name: Guided tester run (the checklist of every system, the split of 4 bots by area, pair rows, the row runner, the report; O820)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/tester_guided_test.py

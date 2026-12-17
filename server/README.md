@@ -11961,6 +11961,52 @@ real streak across a Brasilia midnight, the pass state of a tester in an active 
 premium refusal, and the bounty board counting a real kill against the loot filter's monster name (a renamed monster or a party kill may
 count differently).
 
+### Bots know the map and fight like good players (O1053)
+
+Owner 2026-12-17 (pt-BR): "Pode fazer todos os itens dos bots" (the six ideas of the bot review), then "Rode o GitHub a procura de
+melhoria prós nossos bots. Eles devem jogar como prós e usar 100% do jogo". Written from scratch; ideas only, no code of other
+projects.
+
+**How the owner runs it.** Admin app: Painel > Atualizar servidor > Verificar, then Aplicar e reiniciar (the new `server/tools` and
+helper v77), then Comandos > Ações rápidas > Testers e bots > card Testers > Iniciar. Nothing to switch on. No new button, no new
+`chaos-ctl.sh` command. Shell fallback: `chaos-ctl.sh testers start N MINUTOS --checks --restart 300`. `--no-nav` on `testers.py run`
+switches both parts off. The report (card Testers > Relatório) has the lines "Bot map (O1053)" and "Fight (O1053)".
+
+**The bot map (tester_nav.py).** At the start of a run a thread reads the installed map (config.lua `mapName`, items.otb, items.xml):
+every tile a creature stands on, cut into regions (8 ways, per floor), and every way between floors by the rules of
+check_dead_holes.py (stairs, ramps, holes, pitfalls, trapdoors stepped on; ladders, grates used; rope spots) plus the teleports with a
+destination. Closed doors are walkable at a cost. The result is cached in the state folder, keyed by the size and time of the map and
+the item files (the first read of a large map takes about a minute; the bots walk as before meanwhile).
+- A walk to a tile on another floor or in another region goes by the plan (Dijkstra over the ways; the legs inside a region are the
+  helper's engine path). A way that did not move the bot is left out for 10 minutes and the plan is made again. Valves: 30 s a waypoint,
+  5 minutes a route, 15 minutes a trip; then the helper's own floor change pick takes over, as before.
+- A refused walk gets the door cascade once: the door or blocker on the next tile, a closed door beside the bot, the nearest closed door
+  on the map path within 15 tiles; the item is used by the bot's own use packet (helper `tile` names its client id and stack).
+- An NPC whose own tiles are taken: a free tile within 3 of it, in line of sight, one no other bot holds (20 s soft holds).
+- Each bot has its own small cost on each tile (its seed): bots of one route walk side by side, not in lockstep; a loop starts at a
+  bot's own row.
+- Route CSV (`route,seq,kind,x,y,z,arg`; kinds walk, hunt, portal, door, npc, use, wait): `TesterBot.run_route`;
+  `tester_nav.py routes ROUTES.csv [MAP --items DIR]` checks the rows and, with the map, every leg.
+- The offline gate: `tester_nav.py gate MAP.otbm --items DIR --cases CASES.csv` (name,start,goal,expect,max_cost) plans every case and
+  walks every leg tile by tile; CI runs it on a synthetic map (tester_nav_test.py).
+
+**The fight (tester_fight.py, helper v77 `!tester foes`).** In a fight the bot asks every 2 s what a player sees: the monsters in view
+(name, health, distance, the resistances of the monster type, who hits whom) and its own conditions.
+- Heal ladder: at 35 % health, or falling fast under 50 %, the potion and the heal spell at once and no attack that beat; a condition
+  the class's cure spell takes off is cured; else the bot's usual marks.
+- Spells: the rotation ordered by what each attack does to the monsters it hits (area spells count the monsters in reach, each hit
+  worth 1 - resistance); a spell the target resists by 50 % or more goes last.
+- Target: the bot clicks its own target (0xA1, the helper aims only a bot with none) and holds it 1-5 s by the crowd size unless one
+  1.5 times better comes (near, low health, on the bot).
+- Ranged classes step off a monster at their side, back along their own trail first, never into a dead end; any class backs out of a
+  pack of more than 6 on it, or 3 or more under 45 % health. Steps on the bot map only.
+- Also in the module, for the next checks: the refill check of a hunt round (potions, capacity, 50 rounds) and a hunt score 0-100.
+Everything is spent for real: potions, mana, the cure's cooldown.
+
+**Left for later (from the GitHub review).** Wave and beam dodge from the facing of a monster, the best tile for an area rune, movement
+intents by priority, learned monster profiles, a party bus (focus target, mana share, follow), friend heal rules for the healer, loot
+gating by danger and capacity, the skull guard of the PvP bots.
+
 ### Bots act like players (O819)
 
 Owner 2026-11-30 (pt-BR, live run with two screenshots): about 20 testers of level 1200+ stood still in one temple for 30 minutes at full
