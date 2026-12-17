@@ -6,6 +6,7 @@ the bot through, a place no way reaches: FAIL with each reason), a run cut short
 
 Run: python3 -I server/tools/tester_worldwalk_test.py (standard library only; no server)."""
 import asyncio
+from types import SimpleNamespace
 import json
 import os
 import shutil
@@ -1692,8 +1693,73 @@ rec = {}
 eq(asyncio.run(W.level_gate(gs, gs, W.new_state([], {}), dict(gated2[2]), rec)), 'foot', 'restocks, then hunts on')
 eq((len(rec.get('restocks', [])), rec['restocks'][0]['held'], gs.order[0]), (1, [80, 40], 'Veyra'), 'one trip to the apothecary')
 ok(gs.level >= 12 and not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in gs.cmds), 'a normal purchase, no test grant')
+
+# O1050: the Gambler's pieces with the bot's own gold
+rows = [{'i': 1, 'sn': 'Armor', 'l': 18, 'p': 12000}, {'i': 2, 'sn': 'Armor', 'l': 20, 'p': 15000},
+        {'i': 3, 'sn': 'Legs', 'l': 19, 'p': 11000}, {'i': 4, 'sn': 'Helmet', 'l': 19, 'p': 9000, 'sold': True},
+        {'i': 5, 'sn': 'Boots', 'l': 17, 'p': 8000}, {'i': 6, 'sn': 'Weapon', 'l': 20, 'p': 5000}]
+eq([r['i'] for r in W.gear_buys(rows, {}, 40000)], [2, 3], 'armour first, highest level, the reserve kept')
+eq([r['i'] for r in W.gear_buys(rows, {'Armor': 20}, 40000)], [3, 5], 'no piece at or under the level last bought')
+eq(W.gear_buys(rows, {}, 9000), [], 'no gold over the reserve: nothing')
+eq(W.gear_buys(None, {}, 10 ** 6), [], 'no stock: nothing')
+lv = SimpleNamespace(level=45)
+eq(W.gear_due({'gambler': {'n': 'M'}}, {}, lv), True, 'due from level 40')
+eq(W.gear_due({'gambler': {'n': 'M'}}, {'gear_at': 42}, lv), False, 'not again within GEAR_EVERY levels')
+eq(W.gear_due({}, {}, lv), False, 'no Gambler in town: never')
+eq(W.gear_due({'gambler': {'n': 'M'}}, {}, SimpleNamespace(level=39)), False, 'under the gate: never')
+
+
+class GearBot(Bot):
+    level = 45
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.sold, self.reqs, self.worn = set(), [], []
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count':
+            self.cmds.append(command)
+            return {'slots': 5, 'free': 99999, 'money': 1000, 'bank': 40000, 'n': [{'id': 7618, 'n': 100}, {'id': 7620, 'n': 500}]}
+        if kind == 'found':
+            self.cmds.append(command)
+            p = [{'i': 0, 'id': 900, 'cid': 9, 's': 4, 'chase': 50}] if self.sold and not self.worn else []
+            return {'pieces': p, 'best': 0 if p else None, 'worn': [{'s': 4, 'sc': 90}] if self.worn else []}
+        return await super().helper(command, kind, wait)
+
+    async def request(self, op, action, data, expect, timeout):
+        self.reqs.append((op, action))
+        self.clock += 0.2
+        if action == 'buy':
+            self.sold.add(data['i'])
+        items = [dict(r, sold=True if r['i'] in self.sold or r.get('sold') else None) for r in rows]
+        return {'action': 'state', 'data': {'items': items, 'w': 7}}
+
+    async def wear(self, index, client_id, slot, container=0):
+        self.worn.append((index, slot))
+
+
+gb = GearBot(Map(), 'Gear', at=(1004, 1004, 7))
+st, rec = W.new_state([], {}), {}
+eq(asyncio.run(W.story_gear(gb, gb, st, {'n': 'Mordecai Ashwager', 'x': 1004, 'y': 1004, 'z': 7}, rec)), 'foot', 'gear trip on foot')
+eq(rec['gear'][0]['bought'], ['Armor l20 for 15000', 'Legs l19 for 11000'], 'bought with the bank and bag gold')
+eq((gb.worn, rec['gear'][0]['worn'], st['gear_at'], st['gear_l']), ([(0, 4)], 1, 45, {'Armor': 20, 'Legs': 19}), 'worn, and remembered')
+eq(gb.reqs[-1], ('gamble', 'close'), 'the window closed')
+ok(not any(c.startswith(('gold', 'give', 'campaign go', 'bag')) for c in gb.cmds), 'no gold grant, no test command')
+gg = GrindShop(Map(), 'GateGear', at=(1004, 1004, 7))
+gg.level, gg.every, gg.inventory = 45, 40.0, []
+t = dict(gated2[2], level=47, restock=dict(gated2[2]['restock'], gambler={'n': 'Mordecai Ashwager', 'x': 1006, 'y': 1000, 'z': 7}))
+rec = {}
+eq(asyncio.run(W.level_gate(gg, gg, W.new_state([], {}), t, rec)), 'foot', 'the gate visits the Gambler and hunts on')
+eq([r['gear'][0]['level'] for r in rec['restocks']], [45], 'one Gambler visit in the GEAR_EVERY levels, no loop')
+gb2 = GearBot(Map(), 'Low', at=(1004, 1004, 7))
+gb2.level = 39
+st2 = W.new_state([], {})
+eq((asyncio.run(W.story_gear(gb2, gb2, st2, {'n': 'M', 'x': 1004, 'y': 1004, 'z': 7}, {})), gb2.reqs), ('foot', []), 'under 40: no trip')
 sample['campaign']['cities'][0]['npcs'].append({'kind': 'loot_buyer', 'at': [1003, 1003, 7], 'npc': 'Loot Buyer'})
 camp = W.story_plan(sample)[0]['targets'][2]['shop']
+sample['campaign']['cities'][0]['npcs'].append({'kind': 'gambler', 'at': [1009, 1000, 7], 'npc': 'Mordecai Ashwager'})
+eq(W.story_plan(sample)[0]['targets'][2]['shop']['gambler']['n'], 'Mordecai Ashwager', 'the camp stop knows the Gambler (O1050)')
+sample['campaign']['cities'][0]['npcs'].pop()
 
 
 # One supply stop at the quest giver's own town before the next act's first hunt.

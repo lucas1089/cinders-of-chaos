@@ -99,6 +99,12 @@ GRIND_BLOCKS = 6       # O1046: blocked patrol legs of one level wait before it 
 # the act's apothecary. Live run 49915813254: the gate took the Mystic from
 # 39 to 50 before the Fortaleza, spent every mana potion and died at 50.
 GRIND_RESTOCK = (20, 100)
+# O1050: the Gambler of the act's town, with the story bot's own gold (no grant).
+# Live run 49931214440: a level 43 Mystic in its level 8 gear lost 35 % mana to
+# one charger hit. The slots that give the most armour go first.
+GEAR_SLOT_ORDER = ('Armor', 'Legs', 'Helmet', 'Boots')
+GEAR_KEEP = 10000      # gold left in bank and bag after the pieces (the next potion trip)
+GEAR_EVERY = 5         # levels between two visits to the Gambler while the level gate hunts
 BACK_TRIES = 3         # O1001: TEST ONLY steps back to a spot before the walk goes on without it (a step that did not land: a full ring)
 BACK_LANDED = 4        # O1001: tiles from the spot a step back counts as landed (the helper puts the bot on a free tile within 3)
 TEMPLE_NEAR = 12       # O1008: tiles round a city temple (its room and plaza) where a flee or a respawn puts the bot
@@ -365,7 +371,7 @@ def story_plan(world):
         if 'patrol' in departure:
             vendors = {}
             for npc in town.get('npcs', []):
-                if npc.get('kind') in ('apothecary', 'loot_buyer') and npc.get('npc') and pos(npc.get('at')):
+                if npc.get('kind') in ('apothecary', 'loot_buyer', 'gambler') and npc.get('npc') and pos(npc.get('at')):
                     vendors.setdefault(npc['kind'], target(rid + ':' + npc['kind'], 'npc', rid, pos(npc['at']), npc['npc']))
             if 'apothecary' in vendors:
                 # 49606376499 spent 290 of 300 on the way to Fortaleza.
@@ -373,6 +379,8 @@ def story_plan(world):
                 departure['shop'] = dict(vendors['apothecary'], mana_target=500 if index == 1 else 300)
                 if 'loot_buyer' in vendors:
                     departure['shop']['buyer'] = vendors['loot_buyer']
+                if 'gambler' in vendors:   # O1050
+                    departure['shop']['gambler'] = vendors['gambler']
                 for s in steps:   # O1049: the gate buys where the act starts
                     if s.get('grind'):
                         s['restock'] = dict(departure['shop'])
@@ -506,7 +514,7 @@ async def level_gate(io, ex, state, t, record):
             return 'grind position unavailable'
         if t.get('restock'):
             held = await potion_stock(io, {}, 'grind')
-            if held and (held[0] < GRIND_RESTOCK[0] or held[1] < GRIND_RESTOCK[1]):
+            if held and (held[0] < GRIND_RESTOCK[0] or held[1] < GRIND_RESTOCK[1] or gear_due(t['restock'], state, bot)):
                 trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
                 record.setdefault('restocks', []).append(trip)
                 how = await camp_supplies(io, ex, state, t['restock'], trip)
@@ -539,6 +547,16 @@ async def level_gate(io, ex, state, t, record):
 
 
 async def camp_supplies(io, ex, state, shop, record):
+    """The potions of the act's apothecary, then (O1050) the Gambler's pieces from level 40"""
+    how = await camp_potions(io, ex, state, shop, record)
+    if how == 'foot' and shop.get('gambler') and io.alive():
+        how = await story_gear(io, ex, state, shop['gambler'], record)
+        if how != 'foot':
+            return 'gambler ' + how
+    return how
+
+
+async def camp_potions(io, ex, state, shop, record):
     """Normal NPC transaction. Only the observed inventory changes confirm a purchase."""
     async def stock(stage):
         return await potion_stock(io, record, stage)
@@ -618,6 +636,82 @@ async def camp_supplies(io, ex, state, shop, record):
                 break
             previous = stage
         await io.helper('info', 'info', ANSWER)  # refresh the potion ids after running out
+    return 'foot'
+
+
+def gear_due(shop, state, bot):
+    """O1050: a visit to the Gambler is due: one is in the act's town, the bot is past its gate and GEAR_EVERY levels past the last visit"""
+    level = getattr(bot, 'level', None)
+    return bool((shop or {}).get('gambler')) and isinstance(level, int) and level >= TX.GAMBLE_MIN \
+        and level >= state.get('gear_at', 0) + GEAR_EVERY
+
+
+def gear_buys(rows, worn_l, gold, keep=GEAR_KEEP, order=GEAR_SLOT_ORDER):
+    """O1050: the Gambler rows to buy, in slot order: for each slot the unsold piece of the highest item level the gold pays for, above the
+    item level last bought for that slot (`worn_l` {slot name: level}). The window lists only what the character may wear"""
+    out, left = [], int(gold or 0) - keep
+    for name in order:
+        cands = [e for e in rows or [] if isinstance(e, dict) and e.get('sn') == name and not e.get('sold')
+                 and 0 < int(e.get('p') or 0) <= left and int(e.get('l') or 0) > int(worn_l.get(name, 0))]
+        if not cands:
+            continue
+        best = max(cands, key=lambda e: (int(e.get('l') or 0), -int(e['p']), -int(e.get('i') or 0)))
+        out.append(best)
+        left -= int(best['p'])
+    return out
+
+
+async def story_gear(io, ex, state, gambler, record):
+    """O1050: on foot to the Gambler, pieces bought with the bot's own gold (gear_buys), then the backpack's best pieces worn
+    (tester_checks.gear_wear: the paper doll, the server's class and level rules). No gold grant, no helper walk"""
+    bot = bot_of(io)
+    level = getattr(bot, 'level', None)
+    if not isinstance(level, int) or level < TX.GAMBLE_MIN:
+        return 'foot'
+    state['gear_at'] = level   # before any early end, so the level gate never asks again at once
+    trip = {'level': level, 'bought': [], 'notes': []}
+    record.setdefault('gear', []).append(trip)
+    if not hasattr(io, 'request'):
+        trip['notes'].append('no window requests on this client')
+        return 'foot'
+    how = await continuous_leg(io, ex, state, dict(gambler, kind='spot'), NEAR_NPC)
+    if how != 'foot':
+        return how
+    bag = await potion_stock(io, trip, 'gold')
+    gold = sum(trip.get('gold_bag', {}).get(k, 0) for k in ('bank', 'money')) if bag is not None else 0
+    trip.pop('gold_bag', None)
+    last = state.setdefault('gear_l', {})
+    try:
+        reply = await io.request('gamble', 'open', {}, ('state',), ANSWER)
+        a = (reply or {}).get('data') if isinstance(reply, dict) else None
+        if not isinstance(a, dict):
+            trip['notes'].append('no state in the Gambler window')
+            return 'foot'
+        for row in gear_buys(a.get('items'), last, gold):
+            if not io.alive():
+                break
+            await io.sleep(TX.GAMBLE_GAP)
+            got = await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('state', 'result'), ANSWER)
+            await io.sleep(1.0)
+            again = await io.request('gamble', 'open', {}, ('state',), ANSWER)
+            b = (again or {}).get('data') if isinstance(again, dict) else None
+            now = next((e for e in (b or {}).get('items') or [] if e.get('i') == row.get('i')), None) if isinstance(b, dict) else None
+            if now is not None and now.get('sold'):
+                trip['bought'].append('%s l%s for %d' % (row.get('sn'), row.get('l'), int(row['p'])))
+                last[row['sn']] = int(row.get('l') or 0)
+                a = b
+            else:
+                trip['notes'].append('%s not sold (%s)' % (row.get('sn'), TX.gamble_refusal(got, b)))
+    finally:
+        await io.request('gamble', 'close', {}, [], ANSWER)
+    if io.alive() and hasattr(io, 'wear'):
+        g = {'worn': 0, 'pieces': [], 'notes': []}
+        await TX.gear_wear(io, g, set())
+        trip['worn'] = g['worn']
+        trip['notes'].extend(g['notes'][:2])
+    log = getattr(getattr(bot, 'results', None), 'log', None)
+    if callable(log):
+        log(bot, 'do', 'gambler: bought %s; wore %d' % (', '.join(trip['bought']) or 'nothing', trip.get('worn', 0)))
     return 'foot'
 
 

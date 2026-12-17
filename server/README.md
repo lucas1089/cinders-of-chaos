@@ -12488,6 +12488,17 @@ The server logged zero deaths. The walk counted three when the run stopped durin
 the stop flag and deadline separately from deaths and disconnects. An interrupted first visit stays in the list of
 targets not reached. An interrupted repeat leaves the previous verdict intact.
 
+### The story bot buys gear at the Gambler (O1050)
+
+Live run 49931214440: a level 43 Mystic still in its level 8 gear lost 35 % of its mana to one charger hit.
+From level 40 the camp stop also walks to the act's Gambler, Mordecai Ashwager (`shop.gambler` of the plan).
+The level gate makes the trip every 5 levels (`GEAR_EVERY`), with the potion restock of O1049.
+`gear_buys` picks Armor, Legs, Helmet, then Boots: the unsold piece of the highest item level the gold pays for.
+It keeps 10,000 gold for the next potions (`GEAR_KEEP`). It never buys at or under the level it last bought for a slot.
+The gold is the bot's own: bank and bag of `!tester count`, no grant.
+Then `tester_checks.gear_wear` drags the best backpack piece onto the paper doll; the server's class and level rules decide.
+Each trip is in the row: `supplies.gear` (bought, worn, notes), and a line "gambler: bought ...; wore N" in the activity log.
+
 ### The level gate restocks on foot (O1049)
 
 Live run 49915813254 went 39 to 50 in the level gate before the Fortaleza (55-80).
