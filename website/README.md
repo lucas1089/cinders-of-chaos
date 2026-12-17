@@ -1645,7 +1645,7 @@ All three are in the menu The World, the sitemap and the SEO descriptions.
 ### Promo kit
 - `python3 -I website/tools/gen_promo_kit.py` writes 24 files under `website/overlay/plugins/chaos/assets/promo/`. CI runs `--check`
   with the fx venv. Same art as the streamer kit. Texts, the site and the dates: `website/tools/promo_source.json`. An empty date
-  draws no date line.
+  draws no date line. `beta_label` puts a small label over a date that is not final.
   - `post/`: beta and launch squares, 1080x1080, JPEG. `story/`: the beta story, 1080x1920. `classes/`: one card per class line.
   - `forum/`: banner 728x90 and signature 468x60, PNG.
 - The media kit zip carries them under `social/`. Where each one goes: docs/PROMO.md.
