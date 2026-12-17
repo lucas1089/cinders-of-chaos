@@ -313,6 +313,51 @@ def pick_images(attachments):
     return out
 
 
+SHOT_EDGE = 1568                 # longest side sent to Claude: larger pictures are scaled down anyway
+SHOT_MAX_BYTES = 3_500_000       # well under the API's 5 MB a picture once it is base64
+
+
+def prepare_screenshot(data, pil=None):
+    """A player's attachment -> (media_type, bytes) Claude accepts, or None when it is no picture. The bytes are always
+    decoded and written again: the type a Discord attachment claims can differ from its bytes (a JPEG named .png), and a
+    tall or huge screenshot passes the API's limits only scaled down. PNG when small enough, else JPEG."""
+    if not data:
+        return None
+    if pil is None:
+        try:
+            import PIL.Image  # noqa: F401
+            import PIL.ImageOps  # noqa: F401
+            import PIL as pil
+        except ImportError:
+            return None
+    import io
+    Image, ImageOps = pil.Image, pil.ImageOps
+    try:
+        with Image.open(io.BytesIO(bytes(data))) as img:
+            if img.width * img.height > LAUNCHER_IMAGE_SOURCE_PIXELS:
+                return None
+            img.seek(0)
+            img.load()
+            pic = ImageOps.exif_transpose(img)
+            pic = pic.convert('RGBA') if pic.mode in ('RGBA', 'LA', 'P', 'PA') else pic.convert('RGB')
+    except Exception:
+        return None
+    if max(pic.size) > SHOT_EDGE:
+        k = SHOT_EDGE / float(max(pic.size))
+        pic = pic.resize((max(1, round(pic.width * k)), max(1, round(pic.height * k))), Image.LANCZOS)
+    out = io.BytesIO()
+    pic.save(out, 'PNG', optimize=True)
+    if out.tell() <= SHOT_MAX_BYTES:
+        return 'image/png', out.getvalue()
+    rgb = pic.convert('RGB')
+    for q in (85, 70, 55):
+        out = io.BytesIO()
+        rgb.save(out, 'JPEG', quality=q)
+        if out.tell() <= SHOT_MAX_BYTES:
+            return 'image/jpeg', out.getvalue()
+    return None
+
+
 def image_blocks(images):
     """images: [(media_type, bytes)] -> Claude vision content blocks."""
     return [{'type': 'image', 'source': {'type': 'base64', 'media_type': mt,
