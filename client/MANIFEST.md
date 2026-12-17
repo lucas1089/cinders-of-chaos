@@ -10188,6 +10188,10 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
      `python3 -I client/tools/sprites/gen_chest_looks.py build OUT4/Tibia.dat OUT4/Tibia.spr OUT5` (items must end at 48482:
      no earlier step adds an item) appends client 48483 and 48484; then `gen_chest_looks.py live OUT5/Tibia.dat OUT5/Tibia.spr`.
      A dry build on pair 121 (2026-12-16): 2 items appended, 2 sprites, the append-only guard of check_pair passed.
+  8. Pair 122 also carries the owner's five elemental chests ("Elemental chests (pair 122)" below): on the output of step 7,
+     `python3 -I client/tools/sprites/gen_elemental_chests.py build OUT5/Tibia.dat OUT5/Tibia.spr OUT6` (items must end at
+     48484) appends client 48485-48489; then `gen_elemental_chests.py live OUT6/Tibia.dat OUT6/Tibia.spr`. A dry build on
+     pair 121 with step 7 (2026-12-17): 5 items appended, the append-only guard of check_pair passed.
 - **Server.** The door `data/lib/chaos_spellcraft4_fx.lua` and the new spell fit of `server/tools/map_spellcraft4_fx.py`
   (server/README.md "Spellcraft Vol. 4 effects (O1002)").
 - **Tests**: `gen_spellcraft4_fx_test.py` (synthetic 32 and 64 px set, a cone, a missile and a reject, built into a
@@ -11468,6 +11472,28 @@ Owner 2026-12-09 (pt-BR): "adicione também ícones de debuffs embaixo das barra
   `debufficons.lua` on a fake engine (hello, icons only on a message, a row reused, no widget made by the tick, the tick
   stops, the monster bar row and its tooltip, option off). Not run in a client.
 
+
+## Elemental chests (pair 122, `tools/sprites/gen_elemental_chests.py`, `game_chestshow`)
+
+Owner 2026-12-17: "Anime esses baús pra abrirem e fecharem, juntamente com algumas partículas" and "Pode colocar os baús no
+jogo, no lugar dos que a gente já usa". Five chests of the owner's own art, 64 x 64 (2 x 2): void, frost, verdant, shadow,
+ember.
+
+- **Art.** `art_import/elemental_chests/KEY_closed.png` is the owner's chest. `KEY_open1..3.png`, the lid lifted a little, half
+  open and fully open, were drawn by the Gemini image model from that picture alone and our words
+  (`art_import/elemental_chests_words.csv`; owner "Pode mandar os baús pro modelo de imagem, são nossos"), cut by script and set
+  on the closed chest's foot.
+- **In the pair.** Client 48485-48489, the idle loop of the closed chest: 12 phases of 100 ms, the accent pixels pulse and a few
+  particles of the element float by. Code only, alpha 0 / 144 / 255. Table `art_import/elemental_chests.csv`, sums
+  `elemental_chests.sums`. Build step 8 of "Pair 122".
+- **Where.** From `client_pair.PAIR_CHEST_LOOKS = 122`: quest chest 32311 verdant, Sealed Coffer 32312 frost, rift chest 32313
+  void, the Descent's own chest 32314 ember (`descent_config.lua` `objects.chest`), Cursed Chest 32281 shadow
+  (`install_reward_chest.py`, `install_cursed_chest.py`). The nodes carry FLAG_ANIMATION. Below pair 122 nothing changes.
+- **Opening.** When a chest of these looks opens, `game_chestshow` plays `images/open_KEY.png`: 17 frames of 64 x 128 at 100 ms
+  (the lid rises, particles leave the open chest for 1.2 s, the lid goes back down), moved half a tile left so the 2 x 2 art
+  covers its tile (`ChestShowLogic.openBox`). `game_chestaura` draws the smoke of each kind under them.
+- **Tests**: `gen_elemental_chests_test.py` (fx venv), `chestshow_test.lua` and `chestaura_test.lua` in the client loop,
+  `install_reward_chest_test.py`, `install_cursed_chest_test.py`, `tests/reward_sparkle_test.lua` in the server loop.
 
 ## Chest presence (O1032, `game_chestshow`, `tools/gen_chestshow_art.py`, `tools/sprites/gen_chest_looks.py`, base patch 0257)
 

@@ -36,6 +36,9 @@ The art pass by code makes the picture from the raw cut: alpha 0 / 255, standing
 luma. craft_check container passes both. One phase (the light over an unopened chest is game_chestshow's code layer). The script
 reads only our committed pictures and sends nothing anywhere (the request was made by hand with the environment's credential).
 
+2026-12-17: the owner's five elemental chests (gen_elemental_chests.py, items 48485-48489 right after these two) take the place
+of these looks on the server (install_reward_chest.py CHEST_LOOKS); the two stay in the pair, unused.
+
 Ids: two items appended after the 48,482 items of pair 121 (no other pending pair 122 step appends items: O1002 adds effects and
 missiles, O1026 outfits, O1028 rewrites outfits in place), client 48483 (quest) and 48484 (event). The server keeps its reward
 chest ids (server/tools/install_reward_chest.py, step `rewardchest`): from client_pair.PAIR_CHEST_LOOKS = 122 the node 32311 (every

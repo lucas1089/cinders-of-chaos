@@ -35,10 +35,11 @@ def test_table():
     ok(C.EXPECT_ITEMS + 1 == C.FIRST, 'appended right after the items of pair 121')
     ok(client_pair.PAIR_CHEST_LOOKS == C.PAIR == 122, 'the gate is pair 122')
     ok({r['kind'] for r in C.ROWS} == {'quest', 'event'}, 'a quest and an event chest')
-    looks = dict(R.looks(True))
+    # 2026-12-17: the owner's elemental chests (gen_elemental_chests.py) took these looks' place; a node on one of them moves on
     for r in C.ROWS:
         for sid in r['server_ids'].split():
-            ok(looks.get(int(sid)) == r['client_id'], 'server %s wears client %d from pair 122' % (sid, r['client_id']))
+            ok(R.O1032_LOOKS.get(int(sid)) == r['client_id'], 'server %s: client %d is a first pair 122 look' % (sid, r['client_id']))
+            ok(r['client_id'] in R.allowed_clients(int(sid)), 'server %s may still wear client %d' % (sid, r['client_id']))
     old = dict(R.looks(False))
     ok(old[32311] == 38758 and old[32312] == 38657, 'below pair 122 the reward chest and the coffer keep their looks')
 
@@ -66,7 +67,7 @@ def test_server():
     rift = open(os.path.join(root, 'server', 'data', 'scripts', 'chaos', 'rift_config.lua'), encoding='utf-8').read()
     ok('eventItemId = 32313' in rift, 'rift_config.lua: the rift chest is the event reward chest 32313')
     desc = open(os.path.join(root, 'server', 'data', 'scripts', 'chaos', 'descent_config.lua'), encoding='utf-8').read()
-    ok('chest = 32313' in desc, "descent_config.lua: the Descent's chest is the event reward chest 32313")
+    ok('chest = 32314' in desc and 'chestOld = 32313' in desc, "descent_config.lua: the Descent's own chest 32314, then 32313")
     aura = open(os.path.join(root, 'client', 'overlay', 'modules', 'game_chestaura', 'chestaura_logic.lua'), encoding='utf-8').read()
     ok('[48483]' in aura, 'game_chestaura knows the quest chest look')
 

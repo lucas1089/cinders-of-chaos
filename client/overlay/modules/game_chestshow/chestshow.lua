@@ -289,6 +289,56 @@ local function showReveal(open)
   revealEvent = scheduleEvent(safe('reveal', hideReveal), L.REVEAL_MS)
 end
 
+-- the elemental chest on a tile (its key), or nil
+local function elementalAt(pos)
+  local tile = g_map.getTile(pos)
+  if not tile then return nil end
+  for _, item in ipairs(tile:getItems() or {}) do
+    local k = L.elementalKey(item:getId())
+    if k then return k end
+  end
+  return nil
+end
+
+-- the lid of an elemental chest lifts, particles rise out of it, the lid goes back down: one overlay widget on the chest's tile
+local openings = {}
+
+local function playOpening(pos)
+  local key = elementalAt(pos)
+  if not key then return end
+  local tile = g_map.getTile(pos)
+  local w = g_ui.createWidget('ChestShowLight')
+  w:setImageSource(L.openPath(key))
+  w:setImageClip(string.format('0 0 %d %d', L.ART.w, L.ART.h))
+  local tw, th = tileSize()
+  local width, height, ml, mt = L.openBox(tw, th, spriteSize())
+  w:resize(width, height)
+  w:setMarginLeft(ml)
+  w:setMarginTop(mt)
+  tile:addOverlayWidget(w)
+  local o = { w = w, tile = tile, at = now(), frame = 0 }
+  openings[#openings + 1] = o
+  local ev
+  ev = cycleEvent(safe('opening', function()
+    local f = alive(o.w) and L.openFrame(now() - o.at) or nil
+    if not f then
+      removeEvent(ev)
+      if alive(o.w) then
+        pcall(o.tile.removeOverlayWidget, o.tile, o.w)
+        o.w:destroy()
+      end
+      for i, x in ipairs(openings) do
+        if x == o then table.remove(openings, i) break end
+      end
+      return
+    end
+    if f ~= o.frame then
+      o.frame = f
+      o.w:setImageClip(L.clip(f))
+    end
+  end), 50)
+end
+
 local function onOpen(open)
   local key = L.key(open.pos)
   if chests[key] then chests[key].opened = true end
@@ -306,6 +356,7 @@ local function onOpen(open)
     e.frame = nil
     setFrame(e, 0)
     startAnim()
+    safe('opening', playOpening)(open.pos)
   end
   local snd = modules.game_chaossound
   if snd and snd.playEvent then
@@ -398,6 +449,13 @@ function init()
 end
 
 function terminate()
+  for _, o in ipairs(openings) do
+    if alive(o.w) then
+      pcall(o.tile.removeOverlayWidget, o.tile, o.w)
+      o.w:destroy()
+    end
+  end
+  openings = {}
   disconnect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   stop()
 end

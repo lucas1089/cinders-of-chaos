@@ -28819,6 +28819,14 @@ pair 122 the step moves the three nodes (idempotent both ways, `install_reward_c
 own look 38642. Under the new looks game_chestaura draws the Cursed Chest's smoke in gold (`quest_smoke`) and in cyan
 (`event_smoke`); game_chestshow draws no light column any more (owner "Pode tirar os feixes de luz").
 
+**Elemental chests of pair 122 (owner 2026-12-17 "no lugar dos que a gente já usa").** The owner's five 2 x 2 chests replace
+those looks from `client_pair.PAIR_CHEST_LOOKS = 122` (client/MANIFEST.md "Elemental chests (pair 122)"): 32311 the verdant
+chest (48487), the Sealed Coffer 32312 frost (48486), the rift chest 32313 void (48485), and a new node **32314** "descent
+chest" ember (48489), the Ember Descent's treasure room chest (`descent_config.lua` `objects.chest` 32314, `chestOld` 32313,
+`chestFallback` 21584). `install_cursed_chest.py` gives the Cursed Chest 32281 the shadow chest (48488). Every one of these
+nodes carries FLAG_ANIMATION, so the server sends the phase byte of the 12-phase idle loop. Below pair 122 32314 wears 38758
+and nothing else changes.
+
 **The Sealed Coffer wears the big gold chest (O315, owner request 2026-10-29).** The 2 x 2 art of pair 45 (client 38657) is
 still in the sprite pair after the reward chest moved to the one-tile look, and the owner wants the coffer to wear it. The
 coffer is an item of its own: server **32312** "sealed coffer", a third node made by `install_reward_chest.py` (a copy of the
