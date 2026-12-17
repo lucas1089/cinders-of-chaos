@@ -696,6 +696,7 @@ def mana_potion_at(role, fight):
 # A fight flag lasts six seconds for retreat decisions. During a story
 # walk a shorter check prevents an old hit from driving idle casts.
 STORY_HIT_WINDOW = 2.5
+STORY_SHIELD_POTION_AT = 50   # O1050: the story shield bot's mana potion in a steady fight and between packs
 STORY_SHIELD_REFRESH = 150.0  # the confirmed 200 s ward leaves 50 s for a retry
 
 
@@ -707,7 +708,10 @@ def story_potion_at(role, attacked, health, draining):
     if role == 'shield':
         # Mana absorbs incoming damage. In 49595829706 the next pack
         # caught the walker at 28% mana despite a full supply of potions.
-        return mana_potion_at(role, True) if attacked else 65
+        # O1050: run 49966591100 drank at 60-74% all the time and spent
+        # about 20k gold a trip. A steady fight waits for 50%; a fast
+        # drain or a wound keeps the full threshold above.
+        return STORY_SHIELD_POTION_AT
     if not attacked:
         return min(20, mana_potion_at(role, False))
     return mana_potion_at(role, True)

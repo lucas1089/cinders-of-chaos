@@ -103,7 +103,8 @@ GRIND_RESTOCK = (20, 100)
 # Live run 49931214440: a level 43 Mystic in its level 8 gear lost 35 % mana to
 # one charger hit. The slots that give the most armour go first.
 GEAR_SLOT_ORDER = ('Armor', 'Legs', 'Helmet', 'Boots')
-GEAR_KEEP = 10000      # gold left in bank and bag after the pieces (the next potion trip)
+GEAR_KEEP = 2000       # gold left in bank and bag after the pieces and the base potion refill
+POTION_GOLD = (45, 50)  # Veyra's health and mana potion prices: the base refill to 100 / 100 is kept back from the Gambler
 GEAR_EVERY = 5         # levels between two visits to the Gambler while the level gate hunts
 BACK_TRIES = 3         # O1001: TEST ONLY steps back to a spot before the walk goes on without it (a step that did not land: a full ring)
 BACK_LANDED = 4        # O1001: tiles from the spot a step back counts as landed (the helper puts the bot on a free tile within 3)
@@ -547,13 +548,19 @@ async def level_gate(io, ex, state, t, record):
 
 
 async def camp_supplies(io, ex, state, shop, record):
-    """The potions of the act's apothecary, then (O1050) the Gambler's pieces from level 40"""
-    how = await camp_potions(io, ex, state, shop, record)
-    if how == 'foot' and shop.get('gambler') and io.alive():
+    """O1050: the Gambler's pieces first from level 40 (the gold of the base potion refill kept back), then the act's apothecary.
+    Live run 49966591100: the potions first left 12,662 gold, under the cheapest piece and its reserve"""
+    if shop.get('gambler') and io.alive():
         how = await story_gear(io, ex, state, shop['gambler'], record)
         if how != 'foot':
             return 'gambler ' + how
-    return how
+    return await camp_potions(io, ex, state, shop, record)
+
+
+def potion_keep(held, floor=GEAR_KEEP, prices=POTION_GOLD):
+    """O1050: the gold the Gambler leaves: the base refill to 100 health and 100 mana potions at Veyra's prices, and the floor"""
+    h, m = held if held else (0, 0)
+    return floor + max(0, 100 - h) * prices[0] + max(0, 100 - m) * prices[1]
 
 
 async def camp_potions(io, ex, state, shop, record):
@@ -688,6 +695,7 @@ async def story_gear(io, ex, state, gambler, record):
         return how
     bag = await potion_stock(io, trip, 'gold')
     gold = sum(trip.get('gold_bag', {}).get(k, 0) for k in ('bank', 'money')) if bag is not None else 0
+    keep = trip['keep'] = potion_keep(bag)
     trip.pop('gold_bag', None)
     last = state.setdefault('gear_l', {})
     try:
@@ -696,9 +704,9 @@ async def story_gear(io, ex, state, gambler, record):
         if not isinstance(a, dict):
             trip['notes'].append('no state in the Gambler window')
             return 'foot'
-        buys = gear_buys(a.get('items'), last, gold)
+        buys = gear_buys(a.get('items'), last, gold, keep)
         if not buys:
-            trip['notes'].append(gear_none_note(a.get('items'), last, gold))
+            trip['notes'].append(gear_none_note(a.get('items'), last, gold, keep))
         for row in buys:
             if not io.alive():
                 break

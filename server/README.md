@@ -12494,12 +12494,18 @@ Live run 49931214440: a level 43 Mystic still in its level 8 gear lost 35 % of i
 From level 40 the camp stop also walks to the act's Gambler, Mordecai Ashwager (`shop.gambler` of the plan).
 The level gate makes the trip every 5 levels (`GEAR_EVERY`), with the potion restock of O1049.
 `gear_buys` picks Armor, Legs, Helmet, then Boots: the unsold piece of the highest item level the gold pays for.
-It keeps 10,000 gold for the next potions (`GEAR_KEEP`). It never buys at or under the level it last bought for a slot.
+It never buys at or under the level it last bought for a slot.
+The Gambler comes before the apothecary. It keeps back the base refill to 100 health and 100 mana potions at Veyra's prices, plus 2,000 (`potion_keep`, `GEAR_KEEP`).
+The larger mana stacks of 200 to 500 are bought only with the gold left after the pieces.
 The gold is the bot's own: bank and bag of `!tester count`, no grant.
 Then `tester_checks.gear_wear` drags the best backpack piece onto the paper doll; the server's class and level rules decide.
 Each trip is in the row: `supplies.gear` (bought, worn, notes), and a line "gambler: bought ...; wore N" in the activity log.
 A trip that buys nothing notes why: the gold, the 10,000 kept and the cheapest upgrade (`gear_none_note`).
 Live run 49966591100: the trip ran at level 45 and bought nothing. The potion restock had left 12,662 gold, and the cheapest piece costs about 10,000.
+So the order was turned: pieces first, potions after.
+The same run drank a mana potion every few seconds at 60 to 74 % mana, about 20,000 gold a trip.
+The story shield bot now drinks under 50 % in a steady fight and between packs (`STORY_SHIELD_POTION_AT`).
+A fast drain or a wound keeps the full threshold of 75 %.
 
 ### The level gate restocks on foot (O1049)
 
