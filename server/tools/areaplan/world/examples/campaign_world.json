@@ -9,7 +9,7 @@
   ],
   "sea": 60,
   "client_pair": 116,
-  "notes": "Campaign world (O962, new map phase 1; O972 one continuous land): three continents, six acts and a prologue, zones met on foot; O974: every act open on foot (an open passage and a sign with its level band), acts to every side, plateaus and deep floors, a great stair up to the sky and a descent down to hell, zone copies for the launch crowd.",
+  "notes": "Campaign world (O962, new map phase 1; O972 one continuous land): three continents, six acts and a prologue, zones met on foot; O974: every act open on foot (an open passage and a sign with its level band), acts to every side, plateaus and deep floors, a great stair up to the sky and a descent down to hell, zone copies for the launch crowd. O1052: The Reaches (Os Confins), the post-campaign: chapter I, levels 400-700, eight hunts of the old map (their biome, band and monsters) and Vharzul at its end, sealed until Caelith falls.",
   "campaign": {
     "gap": 24,
     "row_width": 620,
@@ -532,6 +532,231 @@
                   "phase",
                   "arena"
                 ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "confins",
+        "name": "Os Confins",
+        "theme": "earth",
+        "z": 7,
+        "coast": 14,
+        "acts": [
+          {
+            "id": "confins1",
+            "name": "Capítulo I: Costa Partida",
+            "post": true,
+            "city": {
+              "id": "marco_das_cinzas",
+              "name": "Marco das Cinzas",
+              "size": [
+                110,
+                96
+              ],
+              "plaza": [
+                40,
+                40
+              ],
+              "shops": 1,
+              "houses": 6,
+              "biome": [
+                "forest"
+              ]
+            },
+            "zones": [
+              {
+                "id": "costa_do_sal",
+                "name": "Costa do Sal",
+                "level": [
+                  400,
+                  440
+                ],
+                "biome": [
+                  "waste"
+                ],
+                "size": [
+                  174,
+                  129
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Bogtusk Cleaver",
+                  "Bony Sea Devil",
+                  "Saltkin Raider",
+                  "Saltkin Looter"
+                ],
+                "from": "brinescar_strand"
+              },
+              {
+                "id": "covas_da_engrenagem",
+                "name": "Covas da Engrenagem",
+                "level": [
+                  430,
+                  465
+                ],
+                "biome": [
+                  "cave"
+                ],
+                "size": [
+                  161,
+                  144
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Bat Goblin",
+                  "Mechanic Goblin",
+                  "Mountain Goblin",
+                  "Mounted Warrior Goblin",
+                  "Enforced Mountain Goblin"
+                ],
+                "from": "rustcog_warrens"
+              },
+              {
+                "id": "emaranhado_de_musgo",
+                "name": "Emaranhado de Musgo",
+                "level": [
+                  455,
+                  490
+                ],
+                "biome": [
+                  "forest"
+                ],
+                "size": [
+                  180,
+                  125
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Rootling Amber Shaper",
+                  "Rootling Bug Tracker",
+                  "Rootling Nutshell",
+                  "Mirethorn Hexer",
+                  "Waterglow Conjurer"
+                ],
+                "from": "mossgrave_tangle",
+                "plateaus": true
+              },
+              {
+                "id": "bosque_afundado",
+                "name": "Bosque Afundado",
+                "level": [
+                  480,
+                  520
+                ],
+                "biome": [
+                  "marsh",
+                  "swamp"
+                ],
+                "size": [
+                  168,
+                  128
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Babayaga",
+                  "Hodag",
+                  "Lochtag",
+                  "Nightfang Widow"
+                ],
+                "from": "sunken_mirewood",
+                "water": true
+              },
+              {
+                "id": "galerias_da_serpe",
+                "name": "Galerias da Serpe",
+                "level": [
+                  500,
+                  540
+                ],
+                "biome": [
+                  "cave"
+                ],
+                "size": [
+                  176,
+                  136
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Ashfang Wrym",
+                  "Shadowvein Wrym",
+                  "Stormvein Wrym",
+                  "Viridscale Wrym"
+                ],
+                "from": "wyrmspine_hollows",
+                "floors": 2
+              },
+              {
+                "id": "viuvamar",
+                "name": "Viúvamar",
+                "level": [
+                  520,
+                  560
+                ],
+                "biome": [
+                  "swamp"
+                ],
+                "size": [
+                  168,
+                  132
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Gloomstinger",
+                  "Shadowcrystal Widow",
+                  "Nightfang Widow"
+                ],
+                "from": "widowmere"
+              },
+              {
+                "id": "ossuario_cinzento",
+                "name": "Ossuário Cinzento",
+                "level": [
+                  555,
+                  620
+                ],
+                "biome": [
+                  "crypt"
+                ],
+                "size": [
+                  168,
+                  129
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Ashmaw Raider",
+                  "Ashmaw Bonecaller",
+                  "Mange Hound",
+                  "Slagborer"
+                ],
+                "from": "sablemourn_ossuary",
+                "floors": 2
+              },
+              {
+                "id": "fenda_das_brasas",
+                "name": "Fenda das Brasas",
+                "level": [
+                  615,
+                  700
+                ],
+                "biome": [
+                  "lava"
+                ],
+                "size": [
+                  176,
+                  127
+                ],
+                "minutes": 60,
+                "monsters": [
+                  "Ashbound Thrall",
+                  "Ashmaw Warlord",
+                  "Slagborer Queen",
+                  "Orclops Ravager",
+                  "Shaper Matriarch"
+                ],
+                "from": "embergut_rift",
+                "boss": "Vharzul the Verdant Eye"
               }
             ]
           }

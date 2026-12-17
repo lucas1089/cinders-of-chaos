@@ -45791,6 +45791,30 @@ service_npcs_config.lua), server/tests/campaign_test.lua and campaign_engine_tes
 "Mundo gerado" > Instalar mundo. Fallback: `chaos-ctl.sh world-install NOME --write`. The server finds the stalls in
 the world data at the next start.
 
+## The Reaches: the post-campaign (O1052) (`tools/world_campaign.py`, `tools/world_continent.py`, `campaign_core.lua`, `campaign.lua`, client `game_campaign`)
+
+Owner 2026-12-17: "Pode fazer dessa forma ... divide os waypoints entre campanha e pós-campanha". After the story, the
+hunts go on in a fourth continent, Os Confins (The Reaches), linked on foot like the campaign. No teleport hall.
+
+- **Spec.** An act with `"post": true` is a post-campaign act. Post acts come after every story act; the first act
+  of the spec is never one (`campaign_errors`). A zone may name its monsters (`monsters`, 1-6 names of the pool,
+  none twice) and the old hunt it comes from (`from`, a planner plan id of docs/LEVANTAMENTO_HUNTS_MAPA_ANTIGO.md).
+- **Chapter I: Costa Partida** (`confins1`, levels 400-700). City Marco das Cinzas. Eight zones from old hunts:
+  Costa do Sal, Covas da Engrenagem, Emaranhado de Musgo, Bosque Afundado, Galerias da Serpe, Viuvamar, Ossuário
+  Cinzento and Fenda das Brasas, whose boss Vharzul the Verdant Eye opens the next chapter.
+- **Copies.** A post act gets `POST_COPIES` = 3 copies and a spawn block per 4 players (`act_defaults`). The story
+  acts keep their counts; the last story act stays at 1.
+- **Layout.** A box that fits at no angle moves out by `FAR_STEP` = 8 tiles, up to `FAR_TRIES` = 20 times. A layout
+  that fitted before keeps every box (the first try has no extra).
+- **Gates.** A post act opens when the act before it is cleared on this character. The account skip never opens one.
+  A character in a sealed post zone is walked back to the start of the last zone before it (`K.sealedHere`). The
+  chapter boss sets the act bit but pays no act reward; its first kill gives a boss point (`bosspoints_config.lua`
+  id 11: a passive point, a Paragon point past the cap, O899). The story bot and the main quest ignore post acts.
+- **Waypoints.** Post zones carry `g = 1`. The Waypoints window shows two tabs, The Journey and The Reaches (pt-BR
+  A Jornada and Os Confins), only when the character has a post zone.
+- **Experience.** The stages fall from x15 at 701 to x4 from 2460 (`late_game.py` LATE_STAGES, see "Experience
+  stages"). Paragon starts at 1000, so past it the boss first kills are the steady Paragon source.
+
 ## Link hunts and Generate here for the map editor (O862) (`tools/link_hunts.py`, `tools/generate_here.py`)
 
 Two small tools the map editor runs with New world's Python (mapeditor/README.md "Link hunts, teleport room and

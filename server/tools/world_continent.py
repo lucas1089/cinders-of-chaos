@@ -63,6 +63,7 @@ COAST_OF = (('rock', ('mountain', 'cave', 'crypt', 'vault', 'catacomb', 'hall', 
             ('snow', ('snow', 'ice', 'frost', 'glacier', 'tundra')))
 MARGIN = OPEN_REACH[1] + COAST_WATER + 4
 CONT_SEP = 2 * (OPEN_REACH[1] + COAST_WATER) + 10   # two continents' areas (not the shared link area) this far apart
+FAR_STEP, FAR_TRIES = 8, 20  # O1052: a box that fits nowhere at its gap tries 8, 16 .. 160 tiles further out
 LINK_SIZE = (60, 52)        # a link area between two continents (the great stair, the descent, a pass)
 LINK_FLOOR = (34, 26)       # its room on each floor
 COPY_GAP = 24
@@ -192,18 +193,21 @@ def grow_layout(spec, districts_of, district_size, knobs):
         offs = [0.0]
         for s in range(1, 10):
             offs += [0.35 * s, -0.35 * s]
-        for o in offs:
-            th = angle + o
-            ux, uy = math.cos(th), math.sin(th)
-            t = 0.0
-            while t < 2000:
-                bx, by = int(round(cx + ux * t - w / 2.0)), int(round(cy + uy * t - h / 2.0))
-                box = (bx, by, bx + w - 1, by + h - 1)
-                if sep(a, box) >= gap:
-                    break
-                t += 1.0
-            if fits(box, key_new, m_new):
-                return box
+        # O1052: when no angle fits at the gap, the box moves out by FAR_STEP tiles at a time (up to FAR_TRIES times),
+        # the open land between growing; a layout that fitted before keeps every box
+        for extra in [0] + [FAR_STEP * k for k in range(1, FAR_TRIES + 1)]:
+            for o in offs:
+                th = angle + o
+                ux, uy = math.cos(th), math.sin(th)
+                t = 0.0
+                while t < 2000:
+                    bx, by = int(round(cx + ux * t - w / 2.0)), int(round(cy + uy * t - h / 2.0))
+                    box = (bx, by, bx + w - 1, by + h - 1)
+                    if sep(a, box) >= gap + extra:
+                        break
+                    t += 1.0
+                if fits(box, key_new, m_new):
+                    return box
         return None
 
     heading = 0.0
