@@ -85,7 +85,7 @@ return {
 		biomes = {
 			ice = "glacial", ice_pack = "glacial",
 			swamp = "swamp", marsh = "swamp", swamp_bog = "jade", swamp_bog_cave = "jade",
-			cave = "nightglow", abyss = "nightglow", sky_isle = "nightglow", sky_isle_cave = "nightglow", sky_ruin = "nightglow",
+			cave = "nightglow", abyss = "nightglow", sky_isle = "nightglow", sky_isle_cave = "nightglow", sky_valley = "nightglow", sky_ruin = "nightglow",
 			sky_hall = "nightglow", sky_rift = "nightglow", sky_heaven = "nightglow", sky_heaven_hall = "nightglow"
 		},
 		sets = {
@@ -632,6 +632,40 @@ return {
 				props = {per100 = 1.5, spacing = 6, items = {{50327, 2}, {50329, 1}, {50330, 1}, {50331, 1}, {50355, 1}, {50356, 1},
 					{50328, 1}, {50346, 1}}},
 				rafts = {per1000 = 4, spacing = 8, items = {{50361, 3}, {50362, 2}}}
+			},
+			-- the sky valley (owner 2026-12-17 "faz o céu com o kit ... um pouco de sangue e destruição"): the kit isle after
+			-- the war, the campaign's open sky. The kit's marble terrace, grass, olive and meander path as above, with the
+			-- O857 blood-soaked floor, ash where fire passed and rot in patches; blood splatter, pools, bloody feathers,
+			-- glass, chains and gold rubble on the floor; only ruined kit pieces in the way (cracked, snapped and scorched
+			-- columns, toppled statues, burnt trees) with the O857 toppled pillars, spears and the shattered bell; the
+			-- fallen giant angel, the collapsed arch and the burnt throne among the props; the broken halo and the lantern
+			-- for light. A new theme: the plans of sky_isle keep their bytes.
+			sky_valley = {
+				floor = "kit_marble", rock = "kit_void", rimWidth = 4, wall = "sky",
+				roomFloors = {"kit_marble", "sky_blood", "kit_goldpath"}, bossFloor = "sky_blood",
+				patches = {
+					{family = "kit_grass", share = 0.07, radius = {2, 4}},
+					{family = "kit_olive", share = 0.04, radius = {2, 3}},
+					{family = "sky_blood", share = 0.06, radius = {2, 3}},
+					{family = "sky_ash", share = 0.05, radius = {2, 3}},
+					{family = "sky_rot", share = 0.02, radius = {1, 3}},
+					{family = "kit_goldpath", share = 0.02, radius = {1, 2}},
+					{family = "kit_cloud", share = 0.02, radius = {1, 2}}
+				},
+				decor = {
+					share = 0.08,
+					scatter = {{49355, 4}, {49356, 3}, {49377, 3}, {49352, 2}, {49354, 2}, {49361, 1}, {49362, 1}, {49353, 1}},
+					clusters = {
+						{per1000 = 5, size = {3, 5}, radius = 1, items = {{49355, 3}, {49377, 2}, {49354, 1}}},
+						{per1000 = 3, size = {2, 4}, radius = 1, items = {{49361, 2}, {49362, 1}, {49353, 1}}}
+					}
+				},
+				obstacles = {share = 0.014, items = {{50349, 3}, {50350, 3}, {50351, 3}, {50352, 2}, {50353, 2}, {50354, 1},
+					{50357, 2}, {50358, 2}, {50359, 2}, {50360, 1}, {49350, 2}, {49376, 2}, {49378, 1}, {50295, 1}, {50309, 1}}},
+				lights = {per100 = 1.5, spacing = 7, items = {{49357, 3}, {50326, 2}}},
+				props = {per100 = 1.5, spacing = 6, items = {{49373, 2}, {49374, 2}, {49375, 1}, {50355, 2}, {50356, 2},
+					{50327, 1}, {50346, 1}}},
+				rafts = {per1000 = 3, spacing = 9, items = {{50361, 3}, {50362, 2}}}
 			}
 		},
 		-- the cells of a cloud raft item (rafts: one item on the rock tile south-east of its cells)

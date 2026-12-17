@@ -519,6 +519,8 @@ if cfg.skykit and cfg.sky and (flags.clientPair or 0) >= cfg.skykit.pair then
 		desc = "a sky isle of the ruined heaven: ashen marble terrace under a cloud rim, withered grass, dead olive floor, broken columns, toppled statues, burnt trees, cloud rafts at the edge"}
 	BIOMES.sky_isle_cave = {kind = "cave", theme = "sky_isle", z = 8, light = "dim", needs = needs,
 		desc = "the broken undercroft of a sky isle: marble and cloud between the dusk void, ruined steps and cracked statues"}
+	BIOMES.sky_valley = {kind = "waste", theme = "sky_valley", z = 7, light = "normal", needs = needs,
+		desc = "a sky isle after the war: the kit's marble terrace and grass with blood-soaked floor, ash and rot, blood and bloody feathers, snapped columns, toppled statues, burnt trees, a fallen giant angel"}
 end
 
 -- the void lips (O906): from their pair on every sky floor over the void lays its own lip set (A.mergeVoidLip); below it

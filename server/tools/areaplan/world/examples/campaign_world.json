@@ -277,6 +277,7 @@
                   195
                 ],
                 "biome": [
+                  "sky_valley",
                   "sky_ruin",
                   "sky_isle"
                 ],
@@ -295,6 +296,7 @@
                   220
                 ],
                 "biome": [
+                  "sky_valley",
                   "sky_ruin"
                 ],
                 "size": [
@@ -313,6 +315,7 @@
                   240
                 ],
                 "biome": [
+                  "sky_valley",
                   "sky_ruin"
                 ],
                 "size": [
@@ -337,6 +340,7 @@
                   260
                 ],
                 "biome": [
+                  "sky_valley",
                   "sky_ruin",
                   "sky_heaven"
                 ],
