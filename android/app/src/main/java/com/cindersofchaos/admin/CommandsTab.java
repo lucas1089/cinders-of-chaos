@@ -2465,6 +2465,17 @@ final class CommandsTab {
             world("Conferir mundo", cmd, 900, null);
         });
         b.addView(ui.evenRow(status, dry));
+        MaterialButton fetch = ui.secondary("Baixar mundo", 0);
+        fetch.setOnClickListener(v -> {
+            String cmd = WorldInfo.fetch(Ui.value(name));
+            if (cmd == null) {
+                name.setError("O nome de uma pasta, ex.: campanha.");
+                return;
+            }
+            name.setError(null);
+            ctl("Baixar mundo", cmd, 1800, null);
+        });
+        b.addView(fetch, ui.gap(4));
         MaterialButton install = ui.primary("Instalar mundo", 0);
         install.setOnClickListener(v -> {
             String cmd = WorldInfo.install(Ui.value(name), true);
@@ -2483,7 +2494,8 @@ final class CommandsTab {
                 + "antes do mundo e o servidor liga de novo se estava ligado. Os arquivos do mundo ficam.", "Voltar", true,
                 () -> world("Voltar ao mapa anterior", WorldInfo.REVERT, 600, null)));
         b.addView(ui.evenRow(install, revert), ui.gap(4));
-        b.addView(ui.help("Um mundo de world_gen.py no lugar do mapa base (O963). Conferir mundo só lê: confere o mapa, as "
+        b.addView(ui.help("Um mundo de world_gen.py no lugar do mapa base (O963). Baixar mundo traz a pasta do release "
+                + "world-NOME do repositório (precisa do token do GitHub). Conferir mundo só lê: confere o mapa, as "
                 + "casas e as grades das instâncias. Passos que mexem nas posições do mapa base ficam de fora no mundo novo."),
                 ui.gap(8));
         add(c, 0).more((View) install.getParent());
@@ -2494,7 +2506,8 @@ final class CommandsTab {
         MaterialCardView c = ui.titledCard("Wipe de lançamento");
         LinearLayout b = Ui.body(c);
         b.addView(ui.help("Apaga todos os personagens e o progresso deles (itens, casas, guildas, mercado, ranking). As contas "
-                + "ficam: login, senha, pagamentos, banimentos e logins do Google / Discord. Premium e coins voltam a 0."));
+                + "ficam: login, senha, pagamentos, banimentos e logins do Google / Discord. O premium volta a 0 e cada conta "
+                + "recebe de volta as coins que comprou."));
         MaterialButton dry = ui.secondary("Ver o que sai", 0);
         dry.setOnClickListener(v -> ctl("Wipe: o que sai", "launch-wipe", 300, null));
         MaterialButton run = ui.danger("Fazer o wipe", 0);

@@ -305,6 +305,11 @@
 #                               world (new map phase 1) (O963)"), read only: world= (empty: no world installed), map=
 #                               (config.lua mapName), worlds_dir= (CHAOS_WORLDS_DIR, default CHAOS_ROOT/worlds), then one
 #                               available=NAME line per folder of it that holds a world manifest (NAME.json)
+#   world-fetch NAME            a generated world from GitHub (owner 2026-12-17 "já pode colocar ele no live"): the asset
+#                               NAME.tar.gz of the release world-NAME of CHAOS_RELEASE_REPO through chaos_github.sh, at most
+#                               2 GB, unpacked into CHAOS_WORLDS_DIR/NAME (regular files only, no path out of the folder; a
+#                               folder already there is replaced only after the new one unpacked). key=value lines:
+#                               world_fetch=fetched|refused, world=, files=, bytes=, then why= on a refusal. Then world-install
 #   world-install NAME [--write]
 #                               a world of world_gen.py in place of the base map: server/tools/install_world.py of the repo.
 #                               NAME is a folder of CHAOS_WORLDS_DIR (letters, digits, . _ -) or an absolute path. No flag:
@@ -4239,6 +4244,67 @@ PY
     if printf '%s\n' "$hsout" | grep -q '^house_store=refused'; then exit 1; fi
     printf '%s\n' "$hsout" | grep -q '^house_store=' || exit 1
     [ "$hsrc" -le 1 ] || exit 1
+    exit 0
+    ;;
+  world-fetch)
+    [ "$#" -eq 1 ] || die "world-fetch NAME"
+    fname=$1
+    [[ $fname =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || die "world-fetch: NAME is letters, digits, . _ -"
+    need_gh
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    fdir=$(setting CHAOS_WORLDS_DIR "$ROOT/worlds")
+    mkdir -p "$fdir" || die "world-fetch: cannot make $fdir"
+    ftmp=$(mktemp -d "$fdir/.fetch-XXXXXX") || die "world-fetch: no temp folder in $fdir"
+    trap 'rm -rf "$ftmp"' EXIT
+    if ! chaos_gh_release_asset "$GH_REPO" "world-$fname" "$fname.tar.gz" "$ftmp/w.tar.gz" 2147483648; then
+      echo "world_fetch=refused"
+      echo "world=$fname"
+      echo "why=${CHAOS_GH_WHY:-download-failed}"
+      exit 1
+    fi
+    frc=0
+    fout=$(python3 -I - "$ftmp/w.tar.gz" "$ftmp/out" 2>&1 <<'PY'
+import os, sys, tarfile
+src, out = sys.argv[1], sys.argv[2]
+os.makedirs(out)
+n = size = 0
+with tarfile.open(src, 'r:gz') as t:
+    for m in t.getmembers():
+        raw = m.name
+        name = raw[2:] if raw.startswith('./') else raw
+        if m.isdir() and not raw.startswith('/') and '..' not in raw.split('/'):
+            continue
+        if not name or not m.isfile() or raw.startswith('/') or '..' in raw.split('/'):
+            sys.exit('refused: %s is not a plain file inside the folder' % m.name)
+        dst = os.path.join(out, name)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with t.extractfile(m) as f, open(dst, 'wb') as w:
+            while True:
+                b = f.read(1 << 20)
+                if not b:
+                    break
+                w.write(b)
+        n += 1
+        size += m.size
+if not any(f.endswith('.json') for f in os.listdir(out)):
+    sys.exit('refused: no world manifest (NAME.json) at the top of the archive')
+print('files=%d' % n)
+print('bytes=%d' % size)
+PY
+) || frc=$?
+    if [ "$frc" -ne 0 ]; then
+      echo "world_fetch=refused"
+      echo "world=$fname"
+      echo "why=$(printf '%s' "$fout" | tail -n 1)"
+      exit 1
+    fi
+    rm -rf "$fdir/$fname.old"
+    [ ! -e "$fdir/$fname" ] || mv "$fdir/$fname" "$fdir/$fname.old"
+    mv "$ftmp/out" "$fdir/$fname"
+    rm -rf "$fdir/$fname.old"
+    echo "world_fetch=fetched"
+    echo "world=$fname"
+    printf '%s\n' "$fout"
     exit 0
     ;;
   world-status|world-install|world-revert)

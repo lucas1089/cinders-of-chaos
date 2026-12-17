@@ -729,6 +729,7 @@ def main():
     test_house_store_check()
     test_launch_wipe()
     test_world()
+    test_world_fetch()
     test_realmwar_swap()
     test_spawn_data()
     test_auto_update()
@@ -5158,6 +5159,101 @@ def test_launch_wipe():
             check(run(*bad).returncode != 0, 'launch-wipe refuses %r' % (bad,))
         check(calls() == '', 'launch-wipe: a refused call runs nothing')
 
+
+WORLD_CURL = r"""#!/usr/bin/env python3
+import os, re, shutil, sys
+stub = os.environ['STUB']
+args = sys.argv[1:]
+cfg = sys.stdin.read() if '-K' in args else ''
+open(os.path.join(stub, 'calls'), 'a').write('curl ' + ' '.join(args) + '\\n')
+out = args[args.index('-o') + 1] if '-o' in args else None
+url = re.search(r'url = "([^"]+)"', cfg).group(1)
+if '/releases/tags/world-camp' in url:
+    open(out, 'w').write('{"tag_name": "world-camp", "assets": [{"id": 77, "name": "camp.tar.gz"}]}')
+    sys.stdout.write('200'); sys.exit(0)
+if '/releases/tags/' in url:
+    open(out, 'w').write('{}'); sys.stdout.write('404'); sys.exit(0)
+if url.endswith('/releases/assets/77'):
+    sys.stdout.write('302 https://objects.example.org/signed/77?sig=S'); sys.exit(0)
+if url.startswith('https://objects.example.org/signed/77'):
+    shutil.copy(os.path.join(stub, 'asset.tar.gz'), out); sys.exit(0)
+sys.exit(22)
+"""
+
+
+def test_world_fetch():
+    """chaos-ctl.sh world-fetch NAME (owner 2026-12-17): the release asset NAME.tar.gz of world-NAME, through chaos_github.sh,
+    unpacked into the worlds dir; a path out of the folder, a link or no manifest refused; a folder there replaced only once
+    the new one unpacked; a missing release refused with its reason; bad names run nothing."""
+    import io
+    import tarfile
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        worlds = os.path.join(tmp, 'worlds')
+        os.makedirs(stub)
+        p = os.path.join(stub, 'curl')
+        with open(p, 'w') as f:
+            f.write(WORLD_CURL)
+        os.chmod(p, 0o755)
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
+                   CHAOS_SERVER_DIR=os.path.join(tmp, 'server'), CHAOS_REPO=os.path.join(tmp, 'repo'),
+                   CHAOS_WORLDS_DIR=worlds, CHAOS_RELEASE_REPO='o/r', CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'),
+                   CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'), CHAOS_LOG=os.path.join(tmp, 'no.log'),
+                   CHAOS_ENV=os.path.join(tmp, 'chaos.env'),
+                   CHAOS_GITHUB_TOKEN_FILE=os.path.join(tmp, 'github.token'))
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR'):
+            env.pop(k, None)
+
+        def tar(files, link=False):
+            buf = io.BytesIO()
+            with tarfile.open(fileobj=buf, mode='w:gz') as t:
+                for name, data in files.items():
+                    info = tarfile.TarInfo(name)
+                    info.size = len(data)
+                    t.addfile(info, io.BytesIO(data))
+                if link:
+                    info = tarfile.TarInfo('evil')
+                    info.type = tarfile.SYMTYPE
+                    info.linkname = '/etc/passwd'
+                    t.addfile(info)
+            with open(os.path.join(stub, 'asset.tar.gz'), 'wb') as f:
+                f.write(buf.getvalue())
+
+        def run(*args):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=env, capture_output=True, text=True, timeout=60)
+
+        def kv(out):
+            return dict(line.split('=', 1) for line in out.splitlines() if '=' in line)
+
+        tar({'camp.json': b'{}', 'camp.otbm': b'OTBM', 'npc/a.xml': b'<npc/>'})
+        r = run('world-fetch', 'camp')
+        d = kv(r.stdout)
+        check(r.returncode == 0 and d.get('world_fetch') == 'fetched' and d.get('files') == '3',
+              'world-fetch: fetched: ' + r.stdout + r.stderr)
+        check(open(os.path.join(worlds, 'camp', 'npc', 'a.xml')).read() == '<npc/>', 'world-fetch: files in place')
+        check('sig=S' not in r.stdout + r.stderr, 'world-fetch: the signed address is never printed')
+        check(not [n for n in os.listdir(worlds) if n.startswith('.fetch')], 'world-fetch: no temp folder left')
+        # a second fetch replaces the folder
+        tar({'camp.json': b'{"v": 2}', 'camp.otbm': b'OTBM2'})
+        r = run('world-fetch', 'camp')
+        check(r.returncode == 0 and not os.path.exists(os.path.join(worlds, 'camp', 'npc')) and
+              open(os.path.join(worlds, 'camp', 'camp.otbm')).read() == 'OTBM2', 'world-fetch: a new fetch replaces the folder')
+        # refusals keep the folder there
+        for files, link, why in (({'../x.json': b'{}'}, False, 'not a plain file'), ({'camp.json': b'{}'}, True, 'not a plain file'),
+                                 ({'camp.otbm': b'OTBM'}, False, 'no world manifest')):
+            tar(files, link)
+            r = run('world-fetch', 'camp')
+            d = kv(r.stdout)
+            check(r.returncode == 1 and d.get('world_fetch') == 'refused' and why in d.get('why', ''),
+                  'world-fetch: refused (%s): %s' % (why, r.stdout + r.stderr))
+            check(open(os.path.join(worlds, 'camp', 'camp.otbm')).read() == 'OTBM2', 'world-fetch: a refusal keeps the folder')
+        check(not os.path.exists(os.path.join(tmp, 'x.json')), 'world-fetch: nothing written out of the folder')
+        r = run('world-fetch', 'other')
+        d = kv(r.stdout)
+        check(r.returncode == 1 and d.get('world_fetch') == 'refused' and d.get('why'), 'world-fetch: no release: ' + r.stdout)
+        for bad in (('world-fetch',), ('world-fetch', '../x'), ('world-fetch', 'a', 'b'), ('world-fetch', '$(id)')):
+            r = run(*bad)
+            check(r.returncode != 0 and 'world_fetch=fetched' not in r.stdout, 'world-fetch: refused %s' % (bad,))
 
 def test_world():
     """chaos-ctl.sh world-status / world-install NAME [--write] / world-revert [--write] (O963): a generated world through
