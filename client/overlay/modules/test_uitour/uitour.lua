@@ -505,7 +505,7 @@ local function walkTo(target, ms, near, after)
     if not player:isWalking() and not player:isAutoWalking() then
       -- a long walk goes in hops the client can path (it finds no path far out of view): the hop's tile, else a
       -- walkable tile next to it
-      local h = L.hop(p, target, 10)
+      local h = L.hop(p, target, 6, 4)
       local goal = h
       for r = 0, 3 do
         local found
@@ -517,7 +517,13 @@ local function walkTo(target, ms, near, after)
         end
         if found then goal = found break end
       end
-      pcall(player.autoWalk, player, goal)
+      local ok, res = pcall(player.autoWalk, player, goal)
+      if not ok or res == false then
+        log(('autowalk to %d,%d,%d from %d,%d,%d refused (%s)'):format(goal.x, goal.y, goal.z, p.x, p.y, p.z, tostring(res)))
+        -- no path to the hop: one plain step toward it, the way a player taps a key
+        local dir = L.stepDir(p, {x = p.x + L.sign(goal.x - p.x), y = p.y + L.sign(goal.y - p.y), z = p.z})
+        if dir then g_game.walk(dir) end
+      end
     end
     later(1000, poll)
   end

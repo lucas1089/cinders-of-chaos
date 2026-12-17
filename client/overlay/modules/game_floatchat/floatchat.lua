@@ -431,6 +431,7 @@ end
 
 -- ---------------------------------------------------------------- polling: typing and fading
 local wasDown = false
+local lastBarKey
 local function poll()
   pollEvent = nil
   if not active then return end
@@ -456,6 +457,15 @@ local function poll()
   -- the base console panel was destroyed and rebuilt, or taken back into its own panel: take it again
   if alive(content) and (not alive(consolePanel) or consolePanel:getParent() ~= content) then pcall(takeConsole) end
   fitTabRow()
+  -- the hotbar came, went or moved: a chat on its first place follows it (owner 2026-12-17: it sat under the globe)
+  if settings.x == nil and not (drag and drag.active) then
+    local hb = hotbarRect()
+    local key = hb and (hb.x .. ',' .. hb.y .. ',' .. hb.width .. ',' .. hb.height) or ''
+    if key ~= lastBarKey then
+      lastBarKey = key
+      place()
+    end
+  end
   pollEvent = scheduleEvent(poll, POLL_MS)
 end
 

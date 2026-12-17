@@ -592,6 +592,8 @@ function tryAdopt(tries)
     M.relayout()
     collapseBottom()
     frame:setVisible(true) -- hidden until the bar is in it: a frame without its bar is an empty box
+    local fc = rawget(_G, 'ChaosFloatChat')
+    if fc and fc.reflow then pcall(fc.reflow) end -- the bar had no rect while it was hidden
     if tickEvent then removeEvent(tickEvent) tickEvent = nil end
     tick()
     return

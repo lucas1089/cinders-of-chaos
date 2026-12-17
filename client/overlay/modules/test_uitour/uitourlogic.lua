@@ -234,15 +234,22 @@ end
 
 -- the next hop of a long walk: a point at most `hop` tiles from p toward target on each axis (the client finds no path
 -- far out of view, so a long walk goes in hops); target itself when it is that close
-function L.hop(p, target, hop)
+-- hop: the most tiles each way (hopY the most north / south, default hop): a hop stays inside the client's view
+-- (8 x 6 tiles round the player), where the map knows the tiles a path needs
+function L.hop(p, target, hop, hopY)
   hop = hop or 10
-  local function step(a, b)
+  hopY = hopY or hop
+  local function step(a, b, h)
     local d = b - a
-    if d > hop then return a + hop end
-    if d < -hop then return a - hop end
+    if d > h then return a + h end
+    if d < -h then return a - h end
     return b
   end
-  return {x = step(p.x, target.x), y = step(p.y, target.y), z = target.z}
+  return {x = step(p.x, target.x, hop), y = step(p.y, target.y, hopY), z = target.z}
+end
+
+function L.sign(v)
+  return v > 0 and 1 or v < 0 and -1 or 0
 end
 
 -- the walk direction of one step from a to a neighbouring b (the engine's Otc::Direction numbers: North 0, East 1,
