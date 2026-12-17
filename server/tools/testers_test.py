@@ -2908,7 +2908,7 @@ eq(_sent[-1], 'tor ael', 'refresh the shield after the probe with enough mana')
 # The walker must not send a packet after a stale plan or an occupied tile.
 eq(TC.story_potion_at('caster', False, 100, False), 20, 'regenerate between fights without a shield')
 eq(TC.story_potion_at('shield', False, 100, False), 50, 'rebuild the shield to half before another pack (O1050)')
-eq(TC.story_potion_at('shield', True, 100, False), 50, 'a steady fight waits for half the mana (O1050)')
+eq(TC.story_potion_at('shield', True, 100, False), 75, 'a fight keeps the full mana buffer (O1050, run 49983809163)')
 eq(TC.story_potion_at('shield', True, 100, True), 75, 'keep emergency threshold under burst damage')
 eq(TC.story_potion_at('shield', False, 55, False), 75, 'protect a wounded caster')
 eq(TC.story_potion_at('melee', False, 100, False), 0, 'a resting fighter still does not drink')

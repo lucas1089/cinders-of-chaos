@@ -12504,8 +12504,8 @@ A trip that buys nothing notes why: the gold, the 10,000 kept and the cheapest u
 Live run 49966591100: the trip ran at level 45 and bought nothing. The potion restock had left 12,662 gold, and the cheapest piece costs about 10,000.
 So the order was turned: pieces first, potions after.
 The same run drank a mana potion every few seconds at 60 to 74 % mana, about 20,000 gold a trip.
-The story shield bot now drinks under 50 % in a steady fight and between packs (`STORY_SHIELD_POTION_AT`).
-A fast drain or a wound keeps the full threshold of 75 %.
+The story shield bot now drinks under 50 % between packs (`STORY_SHIELD_POTION_AT`).
+In a fight it keeps the full threshold of 75 %. Run 49983809163 tried 50 % in a fight too: a charger took the mana from 42 % to 0 in two seconds, and the bot died at level 34.
 
 ### The level gate restocks on foot (O1049)
 
