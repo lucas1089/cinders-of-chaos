@@ -331,6 +331,26 @@ def _simple(walk, t):
     return groups <= 1
 
 
+def rhythm_routes(lay, absp):
+    """O1054: the ordered centre line of every plan path, [(tile, (dx, dy))], as route_cells walks it (horizontal, then
+    vertical between points)"""
+    out = []
+    for f, paths in sorted(lay['paths'].items()):
+        for q in paths:
+            if q.get('kind') != 'path':
+                continue
+            line = []
+            for (ax, ay), (bx, by) in zip(q['points'], q['points'][1:]):
+                sx = 1 if bx >= ax else -1
+                for x in range(ax, bx + sx, sx):
+                    line.append((absp(x, ay, f), (sx, 0)))
+                sy = 1 if by >= ay else -1
+                for y in range(ay, by + sy, sy):
+                    line.append((absp(bx, y, f), (0, sy)))
+            out.append(line)
+    return out
+
+
 def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pair=None):
     """the compiled area: dict(otbm, spawn_xml, manifest, tiles, walk, ...); raises CompileError with the plan's
     errors when it does not validate. client_pair: the client pair the area is drawn for (O746: 83 or more draws the
@@ -711,6 +731,8 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
                         boss=(boss_out['x'], boss_out['y'], boss_out['z']) if boss_out else None, style=style_prof,
                         tops=pres['top'] if pres else None)     # O745: the plateau tops dress with their zone
     if dress:
+        if plan.get('rhythm'):     # O1054: paired lights along the paths, before the rest of the dressing takes the edges
+            dresser.rhythm(rhythm_routes(lay, absp), plan['rhythm'].get('step', 6))
         dresser.run(wall_ids)
         if chest_out:   # nothing else next to a quest chest (owner request 2026-10-27; area_plan_decor.Dresser.clear_around)
             dresser.clear_around([c['at'] for c in chest_out], plain | wall_ids | {meta['chest']})

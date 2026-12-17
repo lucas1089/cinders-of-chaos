@@ -71,6 +71,14 @@
       "type": "boolean",
       "description": "a dungeon floor at ground level or above gets a flat roof on the floor over it (default true, so a held plan keeps its tiles); false leaves it open to the sky (the campaign zones, new map phase 2: a roof of thousands of tiles hid the floors above ground)"
     },
+    "rhythm": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "paired light pieces of the biome's kit at a fixed step on both edges of every path, one look per area (O1054, docs/MAP_GUIDE.md \"Lessons from the owner's reference pictures\"); absent: no pairs, a held plan keeps its tiles",
+      "properties": {
+        "step": {"type": "integer", "minimum": 4, "maximum": 12, "description": "tiles between two pairs along a path (default 6)"}
+      }
+    },
     "repair_reach": {
       "type": "boolean",
       "description": "join walkable pockets cut off from the main region to it by the shortest carved link instead of closing them with rock (O738, server/README.md \"Area planner candidates and reach repair (O738)\"); default false, so a held plan keeps its tiles"

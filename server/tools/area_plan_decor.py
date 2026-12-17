@@ -436,6 +436,43 @@ class Dresser:
                 if self.try_block(t, rows, 'light props', 1):
                     made += 1
 
+    def rhythm(self, routes, step=6):
+        """O1054: paired light pieces at a fixed step on both edges of every path (the owner's reference maps: an
+        avenue reads as built when its braziers or pillars come in pairs, the same distance apart). routes: one ordered
+        centre line per path, [(tile, (dx, dy))] with the heading of the line at that tile. A pair goes down only when
+        both of its tiles are free edge tiles (next to a wall or a drop), so the way between stays open; one look per area"""
+        rows = [r for r in (self.kit.get('light_floor') or []) if r[0] in self.groups and self.groups[r[0]]['block']]
+        if not rows:
+            return 0
+        group = self.fixed.setdefault('rhythm', self.pick_group(rows))
+        made = 0
+        for line in routes:
+            inside = [k for k, (t, _d) in enumerate(line) if t not in self.zone_of]
+            if len(inside) < step + 2:
+                continue
+            for k in inside[step // 2::step]:
+                t, (dx, dy) = line[k]
+                pair = []
+                for sx, sy in ((-dy, dx), (dy, -dx)):
+                    edge, c = None, t
+                    for _ in range(8):
+                        c = (c[0] + sx, c[1] + sy, c[2])
+                        if c not in self.walk:
+                            break
+                        edge = c
+                    if edge and edge != t and self.dist.get(edge) == 1:
+                        pair.append(edge)
+                if len(pair) != 2 or any(not self.free(e) or e in self.protected or e in self.zone_of for e in pair):
+                    continue
+                if any(abs(e[0] - p[0]) <= 1 and abs(e[1] - p[1]) <= 1 and e[2] == p[2] for e in pair for p in self.protected):
+                    continue
+                if not all(_simple(self.walk, e) for e in pair):
+                    continue
+                for e in pair:
+                    self.put(e, group, 'rhythm')
+                made += 1
+        return made
+
     def zone_cells(self, z):
         x1, y1, x2, y2, zz = z['rect']
         return [(x, y, zz) for y in range(y1, y2 + 1) for x in range(x1, x2 + 1) if (x, y, zz) in self.walk] + \

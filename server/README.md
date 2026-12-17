@@ -29249,6 +29249,22 @@ net. Tests add a cut-off path piece: Lua 34 of 536 tiles in 1 pocket, joined by 
 cut off, joined by 7 cells, then 0 out of reach.
 Tests: `tools/area_plan_rank_test.py`, `tests/areagen_reach_test.lua` (server loop).
 
+## Path rhythm (O1054) (`area_plan_decor.py` Dresser.rhythm, plan field `rhythm`)
+
+The owner's reference maps (docs/MAP_GUIDE.md "Lessons from the owner's reference pictures") read as built on purpose
+where braziers, crystals or pillars stand in pairs along a way, the same distance apart. Plan field
+`"rhythm": {"step": 6}` lays that beat on every path of the plan, outside the zones:
+
+- every `step` tiles (4-12, default 6) along the path's centre line, one piece on each edge, across the path;
+- a pair goes down only when both tiles are free edge tiles (next to a wall), off protected tiles and their ring, and
+  each keeps its neighbours joined, so the way between stays open; the compiler's reach check runs after;
+- one look per area: one blocking group of the biome kit's `light_floor` (lava holes or crystals in lava, coal basins
+  in crypts and vaults, ice lights in ice); a biome kit with none lays no pairs;
+- it runs before the rest of the dressing, so the edges are its own.
+
+Absent, a plan keeps its bytes. Test: `python3 -I server/tools/area_plan_rhythm_test.py` (the lava example with
+`rhythm`). Next steps of the same list: the alcove repeat in temples and tombs, the symmetric boss arena.
+
 ## Rivers, lakes, bridges and fords (O739) (`areagen_core.lua` "water (O739)", plan field `water`)
 
 An optional water pass of the area generator. Off by default: a plan or def without `water` compiles to the same
