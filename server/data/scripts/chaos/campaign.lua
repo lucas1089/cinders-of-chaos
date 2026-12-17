@@ -964,6 +964,16 @@ function X.setup()
 	end
 	print(string.format("[ChaosCampaign] %s: %d acts, %d zones, %d gates, %d room portals, %d waypoint stones", tostring(idx.world),
 		#idx.acts, #idx.zones, n.gates, n.portals, n.stones))
+	-- the places of the stones and of each zone's first start, one line each: the UI tour video walks to them (tools/ci/ui_tour.sh)
+	for _, st in ipairs(X.stones) do
+		print(string.format("[ChaosCampaign] stone %s at %d,%d,%d", tostring(st.city and st.city.id), st.pos.x, st.pos.y, st.pos.z))
+	end
+	for _, zone in ipairs(idx.zones) do
+		local s = zone.copies and zone.copies[1] and zone.copies[1].start
+		if s then
+			print(string.format("[ChaosCampaign] start %s at %d,%d,%d", tostring(zone.id), s.x, s.y, s.z))
+		end
+	end
 	if #(idx.npcs or {}) > 0 or #(idx.shops or {}) > 0 then
 		addEvent(function()
 			try("npcs", X.placeNpcs)

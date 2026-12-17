@@ -10,6 +10,9 @@ L.ENV_PASSWORD = 'CHAOS_LIVE_PASSWORD'
 L.ENV_CHARACTER = 'CHAOS_LIVE_CHARACTER'
 L.ENV_VIEWS = 'CHAOS_UITOUR_VIEWS'   -- comma list of view ids (default: every view)
 L.ENV_ONLY = 'CHAOS_UITOUR_ONLY'     -- comma list of NAMEs (default: every window)
+L.ENV_VIDEO = 'CHAOS_UITOUR_VIDEO'   -- 1: the video tour (every window, then the backpacks and the waypoint; the script records it)
+L.ENV_STONE = 'CHAOS_UITOUR_STONE'   -- x,y,z of the city waypoint stone the video walks to (the server's "stone ... at" line)
+L.ENV_START = 'CHAOS_UITOUR_START'   -- x,y,z of a zone start the video walks into first, so the waypoint has a zone to travel to
 
 -- the window sizes of the tour: the client window is resized to each in turn; the script grabs that rectangle at 0,0
 L.VIEWS = {
@@ -209,7 +212,24 @@ function L.parseEnv(getenv)
     only = {}
     for _, n in ipairs(names) do only[n] = true end
   end
-  return {account = account, password = password, character = get(L.ENV_CHARACTER), views = views, only = only}
+  return {account = account, password = password, character = get(L.ENV_CHARACTER), views = views, only = only,
+    video = get(L.ENV_VIDEO) == '1', stone = L.parsePos(get(L.ENV_STONE)), start = L.parsePos(get(L.ENV_START))}
+end
+
+-- "x,y,z" -> {x, y, z}, nil for anything else
+function L.parsePos(s)
+  if type(s) ~= 'string' then return nil end
+  local x, y, z = s:match('^%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$')
+  if not x then return nil end
+  x, y, z = tonumber(x), tonumber(y), tonumber(z)
+  if z > 15 or x > 65535 or y > 65535 then return nil end
+  return {x = x, y = y, z = z}
+end
+
+-- the tiles between two positions on one floor (the larger of the two distances); math.huge across floors
+function L.dist(a, b)
+  if not a or not b or a.z ~= b.z then return math.huge end
+  return math.max(math.abs(a.x - b.x), math.abs(a.y - b.y))
 end
 
 -- a NAME for any entry text: lower case, [a-z0-9_] only

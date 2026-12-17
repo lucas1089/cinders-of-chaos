@@ -35,6 +35,12 @@ local c2 = L.parseEnv(env({CHAOS_UITOUR = '1', CHAOS_LIVE_ACCOUNT = 'a', CHAOS_L
   CHAOS_UITOUR_ONLY = 'game_bank, game_market'}))
 check(c2 and #c2.views == 1 and c2.views[1].id == 'mobile', 'one view by name')
 check(c2 and c2.only.game_bank and c2.only.game_market, 'only some windows')
+local cv = L.parseEnv(env({CHAOS_UITOUR = '1', CHAOS_LIVE_ACCOUNT = 'a', CHAOS_LIVE_PASSWORD = 'x', CHAOS_UITOUR_VIDEO = '1',
+  CHAOS_UITOUR_STONE = '40150,40560,7', CHAOS_UITOUR_START = ' 40112, 40586 ,7'}))
+check(cv and cv.video and cv.stone.x == 40150 and cv.stone.z == 7 and cv.start.y == 40586, 'the video, the stone and the start')
+check(cfg and not cfg.video and cfg.stone == nil, 'no video by default')
+check(L.parsePos('1,2') == nil and L.parsePos('1,2,16') == nil and L.parsePos('a,b,c') == nil and L.parsePos(nil) == nil, 'bad positions refused')
+check(L.dist({x = 1, y = 1, z = 7}, {x = 4, y = 3, z = 7}) == 3 and L.dist({x = 1, y = 1, z = 7}, {x = 1, y = 1, z = 6}) == math.huge, 'distance')
 local c3, why3 = L.parseEnv(env({CHAOS_UITOUR = '1', CHAOS_LIVE_ACCOUNT = 'a', CHAOS_LIVE_PASSWORD = 'x', CHAOS_UITOUR_VIEWS = 'tv'}))
 check(c3 == nil and why3:find('view', 1, true), 'an unknown view is refused')
 
