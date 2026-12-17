@@ -456,10 +456,23 @@ async def story_credit(io, ex, state, t):
             if how != 'foot':
                 return 'patrol ' + how
             consecutive_blocks = 0
-            await io.sleep(6)
+            await fight_hold(io, 6)
         else:
-            await io.sleep(2)
+            await fight_hold(io, 2)
     return 'quest credit not observed'
+
+
+async def fight_hold(io, secs):
+    """the bot stands at a spawn while the rotation fights, checking the step back (O1047) every second. Live runs 49981500837 and
+    50007022507: a level 8 Mystic stood 22 s under crocodiles in Brenmoor in the plain 6 s waits of the patrol, never stepped back
+    and died; the same choke in runs where it stepped back on its health was passed. -> True when it stepped back"""
+    for _ in range(max(1, int(secs))):
+        if not io.alive():
+            break
+        await io.sleep(1.0)
+        if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
+            return True
+    return False
 
 
 async def potion_stock(io, record, stage):
@@ -540,7 +553,7 @@ async def level_gate(io, ex, state, t, record):
             continue
         if how != 'foot':
             return 'grind ' + how
-        await io.sleep(6)
+        await fight_hold(io, 6)
     record.update({'to': getattr(bot, 'level', level), 'secs': round(io.now() - started)})
     if getattr(bot, 'level', 0) >= need:
         return 'foot'

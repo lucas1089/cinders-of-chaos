@@ -12548,6 +12548,10 @@ the same steps in again. The potions and the rotation run all the while. At most
 and fights as before. It is checked before each step, in the fight wait of a step and in the pack wait. No test
 command. The row's `step_events` counts `retreat mana` and `retreat health`. Tests: `testers_test.py`.
 
+The waits at a spawn ask too (O1047b). Live runs 49981500837 and 50007022507 lost the level 8 Mystic in Brenmoor em chamas.
+It stood 22 s under crocodiles in the plain 6 s waits of the patrol, and nothing asked for the step back.
+The patrol of a kill step and the level gate now wait in `fight_hold`: one second at a time, with `retreat_if_due` after each.
+
 ### Campaign zones wait for their level (O1046)
 
 Run 49618537217 confirmed 7 of 35 story steps on foot. The supply stops worked: the Mystic left for Vilas Dizimadas

@@ -1763,6 +1763,27 @@ class GearBotCid(GearBot):
         self.worn.append((index, slot, container))
 
 
+class HoldIO:
+    """the patrol's wait at a spawn: the step back is asked every second (runs 49981500837, 50007022507)"""
+    def __init__(self, due_at):
+        self.t, self.asked, self.due_at = 0.0, 0, due_at
+
+    def alive(self):
+        return True
+
+    async def sleep(self, s):
+        self.t += s
+
+    async def retreat_if_due(self):
+        self.asked += 1
+        return self.asked == self.due_at
+
+
+h = HoldIO(3)
+eq((asyncio.run(W.fight_hold(h, 6)), h.asked, h.t), (True, 3, 3.0), 'the wait at a spawn steps back when it is due')
+h = HoldIO(99)
+eq((asyncio.run(W.fight_hold(h, 6)), h.asked, h.t), (False, 6, 6.0), 'no step back due: the whole wait, asked every second')
+
 gc = GearBotCid(Map(), 'GearCid', at=(1004, 1004, 7))
 rec = {}
 asyncio.run(W.story_gear(gc, gc, W.new_state([], {}), {'n': 'Mordecai Ashwager', 'x': 1004, 'y': 1004, 'z': 7}, rec))
