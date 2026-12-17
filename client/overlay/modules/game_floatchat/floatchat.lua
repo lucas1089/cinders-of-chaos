@@ -183,6 +183,8 @@ function M.getRect()
   if not alive(win) or state.hidden then return nil end
   return win:getRect()
 end
+-- the hotbar moved or changed size: a chat on its first place follows it (a saved place only stays clamped)
+function M.reflow() if active then place() end end
 function M.subscribe(fn) listeners[#listeners + 1] = fn end
 function M.unsubscribe(fn)
   for i = #listeners, 1, -1 do if listeners[i] == fn then table.remove(listeners, i) end end

@@ -329,6 +329,8 @@ local function placeFrame()
   frame:setMarginLeft(placed.left - rect.x)
   frame:setMarginBottom(placed.bottom)
   setStatusMargin(L.statusMargin(placed, metrics.height))
+  local fc = rawget(_G, 'ChaosFloatChat')
+  if fc and fc.reflow then pcall(fc.reflow) end
 end
 
 -- the bottom area of the classic layout makes way: the map takes the height. What it changes is kept (savedBottom) and
