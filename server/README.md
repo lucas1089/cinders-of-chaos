@@ -44929,7 +44929,9 @@ folder of `world_gen.py` (section "World generator (O855)"). The step calls
 Atualização do app). Put the world folder under `CHAOS_ROOT/worlds/<name>/` (`CHAOS_WORLDS_DIR`). "Baixar mundo"
 (`chaos-ctl.sh world-fetch NAME`) does that from the private repository: asset `NAME.tar.gz` of release `world-NAME`
 through chaos_github.sh (the GitHub token), plain files only, a `.json` manifest at the top, the folder there replaced
-only once the new one unpacked (lines `world_fetch=fetched|refused`, `files=`, `bytes=`, `why=`). "Ver estado" shows the
+only once the new one unpacked (lines `world_fetch=fetched|refused`, `files=`, `bytes=`, `why=`). The release is made by the manual workflow
+`world-release.yml` (Actions > World release > Run workflow, spec `campaign_world.json`): it builds the world with
+`world_gen.py` and the items.xml of the newest Linux server package, then uploads `NAME.tar.gz` to `world-NAME`. "Ver estado" shows the
 installed world and the worlds of that folder. "Conferir mundo" runs every check and writes nothing; the server keeps
 running. "Instalar mundo" (asks first) stops the server, installs, and leaves it stopped: run "Itens das casas" and the
 launch wipe, then start it. "Voltar ao mapa anterior" (asks first) reverts and starts the server again when it was
