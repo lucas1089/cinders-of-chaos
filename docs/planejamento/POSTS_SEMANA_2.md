@@ -72,6 +72,6 @@ Semana que vem começa a lore da campanha: Terra, Céu em chamas e Inferno. O be
 
 ## Para conferir antes de postar
 
-- **Plataformas:** o kit e os posts da semana 1 dizem só PC, mas o calendário ainda fala em PC e Android. Estes textos não citam plataforma até você decidir.
+- **Plataforma:** o beta é só no PC (decisão do dono em 17/12). Se quiser citar plataforma, use "no PC".
 - **Gravações:** os diários 2 e 3 precisam de gravação nova. Sem ela, os vídeos do kit ou da pasta Diferenciais servem de plano B.
 - **Região do diário 2:** troque \[nome da região\] pelo nome que a região tem no jogo.

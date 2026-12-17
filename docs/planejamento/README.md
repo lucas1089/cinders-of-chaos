@@ -16,6 +16,7 @@ O dia do lançamento fica em [LAUNCH.md](../LAUNCH.md).
 | Campanha | Terra, Céu em chamas e Inferno. O senhor do Inferno é um anjo traidor, revelado no fim | 11/12 |
 | Vilão | Ashkar é o arcanjo Caelith | 11/12 |
 | Mapa novo | Troca do mapa base inteiro e wipe no beta. Campanha até o nível 400 | 11/12 |
+| Plataforma | O beta é só no PC | 17/12 |
 | Capacidade | Cada spawn do início aguenta pelo menos 400 jogadores no lançamento | 11/12 |
 
 ## Os planos
@@ -33,8 +34,6 @@ O dia do lançamento fica em [LAUNCH.md](../LAUNCH.md).
 
 ## Em aberto
 
-- **Plataforma:** o kit e os posts da semana 1 dizem só PC. O calendário falava em PC e Android.
-  O cliente de Android está pausado desde 09/12 (CLAUDE.md). Falta o dono decidir.
 - **Janela de 15% dos criadores:** os docs antigos ligam a janela a 20/11.
   Falta decidir se conta a partir do beta ou do lançamento.
 - **Título Beta Tester:** se quem jogou os fins de semana de outubro e novembro continua ganhando.

@@ -76,7 +76,7 @@ O convite pede que ninguém mostre o ato VI na primeira semana.
 
 - **Brasil primeiro**, em português. É onde estão as listas, os fóruns e os streamers do kit.
 - **Mensagem de todo post:** grátis, a loja nunca vende vantagem de combate, título Beta Tester para quem jogar o beta.
-- **Plataforma:** o kit diz só PC. O Android está em aberto. Veja o [README](README.md).
+- **Plataforma:** o beta é só no PC (decisão do dono em 17/12).
 
 ## Opções pagas, não escolhidas
 
@@ -102,4 +102,3 @@ A faixa forte faz mais sentido no lançamento completo, quando a retenção do b
 
 - **Janela de 15% dos criadores:** se ela conta a partir do beta ou do lançamento de fevereiro.
 - **Ficha técnica, site e posters:** com a data do beta. Os posters entram com o PR 687.
-- **Plataforma:** PC só, ou PC e Android.

@@ -25,7 +25,7 @@ Quando a data sair, o calendário de quatro semanas é refeito a partir dela.
 
 - A janela de 15% presa a 20/11. Ela terminaria em 20/12.
 - O post de "1 mês de Cinders" em 20/12.
-- A semana de "comece agora no PC ou no celular". O Android está em aberto.
+- A semana de "comece agora no PC ou no celular". O beta é só no PC.
 
 ## Para confirmar quando houver data
 

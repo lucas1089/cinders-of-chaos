@@ -2,7 +2,7 @@
 
 Origem: calendário pré-lançamento do beta, escrito em 11/12/2026. Atualizado em 17/12/2026.
 As datas valem com o beta em 29/01/2027 às 15h. O lançamento completo fica para fevereiro de 2027, data a anunciar.
-A plataforma está em aberto. Veja o [README](README.md).
+O beta é só no PC (decisão do dono em 17/12).
 
 ## Resumo
 
@@ -14,7 +14,7 @@ O beta sai na sexta, 29/01/2027, às 15h (o dia D). Até lá o conteúdo mostra 
 - **Fase 4, D-10 a D+1 (19/01 a 30/01):** a contagem regressiva do Plano de divulgação, com trailer, vídeos curtos diários e o evento do dia D.
 - **Com o dia D em 29/01:** a contagem começa em 19/01, logo depois da fase 3.
 
-**Regras de todo post:** grátis, no PC (Android em aberto, veja o README), e a loja nunca vende equipamento, orbs de sorte, itens aleatórios, níveis, classes ou vantagem de combate. Os posts do beta do kit (post/beta-1080 e story/beta-1080x1920) servem de novo, porque o lançamento agora é um beta. O calendário pós-lançamento anterior fica guardado para depois do beta.
+**Regras de todo post:** grátis, só no PC, e a loja nunca vende equipamento, orbs de sorte, itens aleatórios, níveis, classes ou vantagem de combate. Os posts do beta do kit (post/beta-1080 e story/beta-1080x1920) servem de novo, porque o lançamento agora é um beta. O calendário pós-lançamento anterior fica guardado para depois do beta.
 
 ## Fase 1 (14 a 27/12): diário de desenvolvimento
 
@@ -83,7 +83,7 @@ Esta fase segue o calendário do seu Plano de divulgação, contado a partir do 
 | --- | --- |
 | D-10 (ter 19/01) | Trailer de 60 s gravado no mapa novo. Sugestão para o trecho 4 a 10 s: depois de "O mundo não acabou. Ele quebrou.", um segundo cartão com "Quem governa agora?" e a silhueta do Rei sem Rosto |
 | D-9 (qua 20/01) | Contagem no Discord e no site já ligada; trailer nos fóruns, listas, YouTube e Reddit |
-| D-9 a D-1 (20 a 28/01) | Um vídeo curto por dia, os roteiros 2 a 10 do Plano (Elementalist, Beastmaster, Bone Lord, drop lendário, árvore passiva, "Morri para isso", Torre Infinita, "Roda no celular", arena 1v1). O vídeo "Roda no celular" só vale se o Android entrar no beta. |
+| D-9 a D-1 (20 a 28/01) | Um vídeo curto por dia, os roteiros 2 a 10 do Plano (Elementalist, Beastmaster, Bone Lord, drop lendário, árvore passiva, "Morri para isso", Torre Infinita, arena 1v1). O roteiro "Roda no celular" sai, porque o beta é só no PC. |
 | D-7 e D-2 (22/01 e 27/01) | Grupos de Facebook e WhatsApp |
 | D-1 (qui 28/01) | Lembrete em todos os canais; escala da equipe conferida; criadores com código e kit prontos |
 | D (sex 29/01, 15h) | Anúncio na hora da abertura; à noite, caçada a chefe com GM |

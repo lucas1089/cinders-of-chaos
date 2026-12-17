@@ -1,13 +1,13 @@
 # Posts da semana 1 do beta (14 a 20/12)
 
-Escrito em 15/12/2026. Os textos dizem só PC, porque o cliente de Android está pausado.
+Escrito em 15/12/2026. Os textos dizem só PC. O dono confirmou em 17/12 que o beta é só no PC.
 
 Os 8 posts da fase 1 do calendário pré-lançamento, prontos para copiar. Todos usam a data do beta: sexta, 29/01/2027, às 15h (Brasília), 18h UTC. Nada foi postado nem agendado.
 
 ## Antes de postar
 
 - **Discord:** troque {DISCORD} pelo link do servidor.
-- **Plataforma:** os textos dizem só PC (Windows e Linux), como o kit do beta, porque o cliente de Android está pausado. O calendário ainda diz "PC e Android" nas regras gerais; se o Android entrar no beta, acrescente nos textos.
+- **Plataforma:** os textos dizem só PC (Windows e Linux), como o kit do beta, porque o cliente de Android está pausado. O dono confirmou isso em 17/12.
 - **Imagens com data:** use os arquivos com "29jan" no nome, da pasta Kit de mídia do beta (jan 2027). Os posts do kit de novembro (post/beta-1080 e os posters) só trazem a data depois que o PR 687 for mergeado.
 - **Gravações:** terça (timelapse do mapa) e sexta (antes e depois do Ranger) pedem vídeo novo. Cada um tem um vídeo pronto do kit como plano B.
 - **Novidades da semana:** as listas de quinta e domingo vêm do que entrou no repositório entre 11 e 14/12. Confira se tudo vai estar no beta antes de prometer, principalmente as 27 magias novas por linha de classe.
