@@ -633,38 +633,38 @@ return {
 					{50328, 1}, {50346, 1}}},
 				rafts = {per1000 = 4, spacing = 8, items = {{50361, 3}, {50362, 2}}}
 			},
-			-- the sky valley (owner 2026-12-17 "faz o céu com o kit ... um pouco de sangue e destruição"): the kit isle after
-			-- the war, the campaign's open sky. The kit's marble terrace, grass, olive and meander path as above, with the
-			-- O857 blood-soaked floor, ash where fire passed and rot in patches; blood splatter, pools, bloody feathers,
-			-- glass, chains and gold rubble on the floor; only ruined kit pieces in the way (cracked, snapped and scorched
-			-- columns, toppled statues, burnt trees) with the O857 toppled pillars, spears and the shattered bell; the
-			-- fallen giant angel, the collapsed arch and the burnt throne among the props; the broken halo and the lantern
-			-- for light. A new theme: the plans of sky_isle keep their bytes.
+			-- the sky valley (owner 2026-12-17 "faz o céu com o kit ... um pouco de sangue e destruição"): the campaign's open
+			-- sky. The kit's void, cloud rim, grass, gold path, columns, statues, trees, lanterns, urns and rafts over the
+			-- white O857 marble, with a touch of blood, ash and ruin. A new theme: the plans of sky_isle keep their bytes.
 			sky_valley = {
-				floor = "kit_marble", rock = "kit_void", rimWidth = 4, wall = "sky",
-				roomFloors = {"kit_marble", "sky_blood", "kit_goldpath"}, bossFloor = "sky_blood",
+				-- owner 2026-12-17 "É pra usar os tiles brancos no céu. Juntamente com alguns doodads e decorações douradas":
+				-- the white sky marble of O857 as the floor, the white heaven marble, the gold filigree of the temple and
+				-- the radiant gold of O863 in patches and as room floors; gold rubble, gold piles, gold banners, the sun
+				-- idol, the obelisk, the angel reliefs, the gold disc and the halo; kit columns and statues in the way,
+				-- blood and ash kept as a touch
+				floor = "sky_marble", rock = "kit_void", rimWidth = 4, wall = "sky",
+				roomFloors = {"heaven_marble", "heaven_temple", "sky_marble"}, bossFloor = "heaven_gold",
 				patches = {
-					{family = "kit_grass", share = 0.07, radius = {2, 4}},
-					{family = "kit_olive", share = 0.04, radius = {2, 3}},
-					{family = "sky_blood", share = 0.06, radius = {2, 3}},
-					{family = "sky_ash", share = 0.05, radius = {2, 3}},
-					{family = "sky_rot", share = 0.02, radius = {1, 3}},
-					{family = "kit_goldpath", share = 0.02, radius = {1, 2}},
-					{family = "kit_cloud", share = 0.02, radius = {1, 2}}
+					{family = "heaven_marble", share = 0.06, radius = {2, 4}},
+					{family = "heaven_temple", share = 0.05, radius = {1, 3}},
+					{family = "heaven_gold", share = 0.03, radius = {1, 2}},
+					{family = "kit_cloud", share = 0.03, radius = {1, 3}},
+					{family = "sky_blood", share = 0.01, radius = {1, 1}},
+					{family = "sky_ash", share = 0.01, radius = {1, 2}}
 				},
 				decor = {
-					share = 0.08,
-					scatter = {{49355, 4}, {49356, 3}, {49377, 3}, {49352, 2}, {49354, 2}, {49361, 1}, {49362, 1}, {49353, 1}},
+					share = 0.06,
+					scatter = {{49353, 6}, {49352, 3}, {49415, 1}, {49416, 1}, {49355, 1}, {49377, 1}},
 					clusters = {
-						{per1000 = 5, size = {3, 5}, radius = 1, items = {{49355, 3}, {49377, 2}, {49354, 1}}},
-						{per1000 = 3, size = {2, 4}, radius = 1, items = {{49361, 2}, {49362, 1}, {49353, 1}}}
+						{per1000 = 6, size = {3, 5}, radius = 1, items = {{49353, 3}, {49415, 1}, {49416, 1}}},
+						{per1000 = 2, size = {2, 3}, radius = 1, items = {{49355, 2}, {49377, 2}, {49354, 1}}}
 					}
 				},
-				obstacles = {share = 0.014, items = {{50349, 3}, {50350, 3}, {50351, 3}, {50352, 2}, {50353, 2}, {50354, 1},
-					{50357, 2}, {50358, 2}, {50359, 2}, {50360, 1}, {49350, 2}, {49376, 2}, {49378, 1}, {50295, 1}, {50309, 1}}},
-				lights = {per100 = 1.5, spacing = 7, items = {{49357, 3}, {50326, 2}}},
-				props = {per100 = 1.5, spacing = 6, items = {{49373, 2}, {49374, 2}, {49375, 1}, {50355, 2}, {50356, 2},
-					{50327, 1}, {50346, 1}}},
+				obstacles = {share = 0.008, items = {{49405, 3}, {49406, 3}, {50316, 2}, {50317, 1}, {50349, 1}, {49402, 2},
+					{50353, 1}, {50354, 1}, {49349, 1}}},
+				lights = {per100 = 2, spacing = 6, items = {{49357, 3}, {49420, 2}, {49411, 1}}},
+				props = {per100 = 2, spacing = 5, items = {{49409, 3}, {49411, 2}, {49410, 2}, {49412, 2}, {49413, 2},
+					{49414, 2}, {49408, 1}, {49407, 1}, {49373, 1}}},
 				rafts = {per1000 = 3, spacing = 9, items = {{50361, 3}, {50362, 2}}}
 			}
 		},
