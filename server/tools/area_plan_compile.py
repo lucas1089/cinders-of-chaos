@@ -90,6 +90,9 @@ def job_def(plan, cat, lay):
         out['repairReach'] = True      # O738: pockets joined by a carved link (absent when off: the job text stays the same)
     if plan.get('water'):
         out['water'] = water_def(plan, lay)    # O739: rivers, lakes, bridges and fords (absent when off)
+    if plan.get('veins'):
+        v = plan['veins']    # O1054: crack lines from pool to pool (absent when off: the job text stays the same)
+        out['veins'] = dict(width=v.get('width', 1), reach=v.get('reach', 40))
     return out
 
 

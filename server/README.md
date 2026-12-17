@@ -29287,6 +29287,29 @@ its bytes.
 Test: `python3 -I server/tools/area_plan_arena_test.py` (the lava example with its crater made the boss room, every ring
 size, mirror checks; the crypt example with all three fields: hall pillars kept, bays of the one set, no ring).
 
+## Veins and ring plateaus (O1054) (`areagen_core.lua` veinPass, `area_plan_plateau.py` pool, plan fields `veins`, `plateaus.pool`)
+
+Two more lessons of the owner's reference volcano hunts (docs/MAP_GUIDE.md): thin lava cracks run from pool to pool,
+and rings of plateau hold a pool inside. Both off by default; absent, a plan keeps its bytes.
+
+- `"veins": {"width": 1, "reach": 40}`: in the area generator, after the ground picks, the pools of each floor are
+  joined along the shortest tree of their centres (pools closer than 6 cells count as one group, a vein at most
+  `reach` cells long, 10-80). Each vein is the cheapest way between the two pools' halos over walkable cells, the cost
+  1 plus a coarse noise per 4 x 4 block, so the line winds; it is painted only on the base floor, off pools and their
+  ring, off patches and reserved cells, so it goes under a patch and comes out again. The family is the theme's crack
+  ground (`cracks`, the walkable "small lava cracks" 5815, or `hell_crack`); the generator lays the floor's own edge
+  over it by its border rule. `width` 1 or 2. A stream of its own: no other tile changes. A biome with no crack family
+  or under two pools on a floor gets none.
+- `"plateaus": {..., "pool": true}`: the top of each plateau holds a pool of the biome's lava (or deep water) 3 tiles
+  inside its lip, with a ragged shore, a walkable ring round it; the top's edge lies over every pool tile by the ground.
+  A ground of the top with no edge over the pool takes, round the pool only, the top's ground that has one. A site
+  where no pool fits (or the ring would be cut) is refused and the plateau placed elsewhere; a biome with no pool ground
+  gets plateaus without a pool and a warning. The record and the manifest name the pool's tiles.
+
+Example: `examples/ember_crowns.json` (a volcano hunt, two ring plateaus, veins). Test:
+`python3 -I server/tools/area_plan_veins_test.py` (QA, reach on every floor, border gaps, map tile and look audits, the
+pools, the veins, the same bytes twice, a forest without either, refusals).
+
 ## Rivers, lakes, bridges and fords (O739) (`areagen_core.lua` "water (O739)", plan field `water`)
 
 An optional water pass of the area generator. Off by default: a plan or def without `water` compiles to the same

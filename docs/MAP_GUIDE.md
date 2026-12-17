@@ -1017,10 +1017,11 @@ Lessons from the owner's rounds on Sunken Mirewood. Start every new plan from th
 Nineteen screenshots of other maps, sent by the owner "to learn from". Only the lessons are kept here, in words.
 No picture is in git. Each point says what the planner does today.
 - **Raised islands on a base soil.** Volcano hunts: grey cobble platforms one floor up, rimmed by a dark cliff,
-  over red volcanic soil. Rings of plateau hold a pool or a ring of lava inside. Today: plateaus (O744) exist, but
-  not ring plateaus or a plateau around a pool.
+  over red volcanic soil. Rings of plateau hold a pool or a ring of lava inside. Today: plateaus (O744), and
+  `plateaus.pool` (O1054) puts a lava pool on each top with a walkable ring round it.
 - **Veins between pools.** Thin winding lines of lava or blood cracks run from pool to pool over the floor, as
-  decoration on walkable ground. They tie the rooms together and point the way. Today: none (gap).
+  decoration on walkable ground. They tie the rooms together and point the way. Today: plan field `veins`
+  (O1054) draws the walkable lava cracks from pool to pool.
 - **Pools hug the cliffs.** Lava and blood pools sit at the foot of a wall or cliff, in bays, not in the open middle
   of a room. Today: pools are placed by the zone's patches with no wall rule (gap).
 - **Light pools in a rhythm.** Lit circles overlap evenly. In tombs, braziers stand at a fixed step along every

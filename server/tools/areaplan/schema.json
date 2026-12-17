@@ -76,7 +76,12 @@
       "additionalProperties": false,
       "description": "paired light pieces of the biome's kit at a fixed step on both edges of every path, one look per area (O1054, docs/MAP_GUIDE.md \"Lessons from the owner's reference pictures\"); absent: no pairs, a held plan keeps its tiles",
       "properties": {
-        "step": {"type": "integer", "minimum": 4, "maximum": 12, "description": "tiles between two pairs along a path (default 6)"}
+        "step": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 12,
+          "description": "tiles between two pairs along a path (default 6)"
+        }
       }
     },
     "arena": {
@@ -84,7 +89,15 @@
       "additionalProperties": false,
       "description": "a mirror-symmetric ring of the biome kit's lights in a cave or open boss room, one look; a dungeon boss room of the hall step is left to its pillars (O1054, server/README.md \"Alcoves and the boss arena (O1054)\"); absent: no ring, a held plan keeps its tiles",
       "properties": {
-        "ring": {"enum": [4, 8, 12, 16], "description": "pieces in the ring (default 8); an orbit of the square's symmetry that does not fit is left out whole"}
+        "ring": {
+          "enum": [
+            4,
+            8,
+            12,
+            16
+          ],
+          "description": "pieces in the ring (default 8); an orbit of the square's symmetry that does not fit is left out whole"
+        }
       }
     },
     "alcoves": {
@@ -92,7 +105,31 @@
       "additionalProperties": false,
       "description": "the same set of three pieces (a wall piece, a light, a wall piece) in every bay along the straight walls of the zones, one set per area (O1054); absent: no bays, a held plan keeps its tiles",
       "properties": {
-        "step": {"type": "integer", "minimum": 4, "maximum": 12, "description": "tiles from the start of one bay to the next (default 5)"}
+        "step": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 12,
+          "description": "tiles from the start of one bay to the next (default 5)"
+        }
+      }
+    },
+    "veins": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "thin winding lines of the biome's walkable crack ground (lava cracks) from pool to pool on every floor, along the shortest tree of the pools (O1054, server/README.md \"Veins and ring plateaus (O1054)\"); a biome with no crack family or under two pools on a floor: none; absent: no vein, a held plan keeps its tiles",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2,
+          "description": "cells across (default 1)"
+        },
+        "reach": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 80,
+          "description": "the longest vein between two pool centres, in tiles (default 40)"
+        }
       }
     },
     "repair_reach": {
@@ -286,6 +323,10 @@
           "minimum": 1,
           "maximum": 999,
           "description": "O746: the client pair the area is drawn for; 83 or more draws the cliff with our own pieces (client/tools/sprites/gen_cliff_art.py: rock faces below, a rock lip on top), below it or absent the mountain ground and its gravel edge of O744 (server/README.md \"Plateaus and cliffs (O744)\"); the compile option client_pair overrides it"
+        },
+        "pool": {
+          "type": "boolean",
+          "description": "O1054: a ring plateau: the top holds a pool of the biome's lava (or deep water) 3 tiles inside its lip, a walkable ring round it, the top's edge laid over it (server/README.md \"Veins and ring plateaus (O1054)\"); a plateau with no room or no edge rule for it is placed elsewhere; absent or false: no pool"
         }
       }
     },

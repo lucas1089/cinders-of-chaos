@@ -1639,6 +1639,218 @@ local function chamfer(F, r, cells, is, cut, pct)
 	end
 end
 
+-- veins (O1054, def.veins only): thin winding lines of a walkable crack family over the base floor, from pool to pool
+-- (the owner's reference volcano hunts: lava cracks tie the pools together and point the way). The pools of one floor
+-- are joined along the shortest tree of their centres, an edge at most def.veins.reach cells long; each vein is the
+-- cheapest way between the two pools' halos over cells of the base floor (never on a pool, its ring of one cell, a
+-- patch or a reserved cell), the cost of a cell 1 plus a coarse noise, so the line winds. def.veins.width 1 or 2. The
+-- family: def.veins.family, else theme.vein, else the first patch family of the theme named in VEIN_FAMS; none: no vein.
+local VEIN_FAMS = {"cracks", "hell_crack"}
+local function veinPass(cfg, def, theme, r, F, reserved, base, opts)
+	local V = def.veins
+	local fam = V.family or theme.vein
+	if not fam then
+		for _, want in ipairs(VEIN_FAMS) do
+			for _, pt in ipairs(theme.patches or {}) do
+				if not fam and pt.family == want then
+					fam = want
+				end
+			end
+		end
+	end
+	if not fam or not cfg.families[fam] then
+		return 0
+	end
+	local reach, width = V.reach or 40, V.width or 1
+	-- the pools of this floor, by flood fill, in cell order
+	local poolOf, pools = {}, {}
+	for i = 1, F.w * F.h do
+		T2048()
+		if F.pool[i] and not poolOf[i] then
+			local k = #pools + 1
+			local cells, stack = {}, {i}
+			poolOf[i] = k
+			while #stack > 0 do
+				local c = table.remove(stack)
+				cells[#cells + 1] = c
+				local x, y = xy(F, c)
+				for _, d in ipairs(D4) do
+					local nx, ny = x + d[1], y + d[2]
+					if inside(F, nx, ny) then
+						local j = idx(F, nx, ny)
+						if F.pool[j] and not poolOf[j] then
+							poolOf[j] = k
+							stack[#stack + 1] = j
+						end
+					end
+				end
+			end
+			local sx, sy = 0, 0
+			for _, c in ipairs(cells) do
+				local x, y = xy(F, c)
+				sx, sy = sx + x, sy + y
+			end
+			pools[k] = {cells = cells, x = sx / #cells, y = sy / #cells}
+		end
+	end
+	if #pools < 2 then
+		return 0
+	end
+	-- the shortest tree of the pool centres (Kruskal, ties by index): pools closer than 6 cells count as one group with
+	-- no vein between them; a vein joins two groups at most `reach` cells apart
+	local pairs_ = {}
+	for a = 1, #pools do
+		for b = a + 1, #pools do
+			local dx, dy = pools[a].x - pools[b].x, pools[a].y - pools[b].y
+			pairs_[#pairs_ + 1] = {dx * dx + dy * dy, a, b}
+		end
+	end
+	table.sort(pairs_, function(p, q)
+		if p[1] ~= q[1] then
+			return p[1] < q[1]
+		end
+		if p[2] ~= q[2] then
+			return p[2] < q[2]
+		end
+		return p[3] < q[3]
+	end)
+	local up = {}
+	local function find(a)
+		while up[a] do
+			a = up[a]
+		end
+		return a
+	end
+	local edges = {}
+	for _, pq in ipairs(pairs_) do
+		local ga, gb = find(pq[2]), find(pq[3])
+		if ga ~= gb and pq[1] <= reach * reach then
+			if pq[1] >= 36 then
+				edges[#edges + 1] = {pq[2], pq[3], ga, gb}
+			else
+				up[gb] = ga
+			end
+		end
+	end
+	-- cells a vein may take: walkable base floor, off pools and their ring, off patches and reserved cells
+	local function nearPool(i)
+		local x, y = xy(F, i)
+		for _, d in ipairs(D8) do
+			local nx, ny = x + d[1], y + d[2]
+			if inside(F, nx, ny) and F.pool[idx(F, nx, ny)] then
+				return true
+			end
+		end
+		return false
+	end
+	local function free(i)
+		return F.walk[i] and F.fam[i] == base and not reserved[i] and not F.pool[i] and not nearPool(i)
+	end
+	-- the coarse noise of the cost: one value per 4 x 4 block, the same for every vein of the floor
+	local noise = {}
+	local function cost(i)
+		local x, y = xy(F, i)
+		local k = floor((x - 1) / 4) * 4096 + floor((y - 1) / 4)
+		if not noise[k] then
+			noise[k] = r:int(0, 6)
+		end
+		return 1 + noise[k]
+	end
+	-- the halo of a pool: the free cells two steps from it
+	local function halo(k)
+		local out, seen = {}, {}
+		for _, c in ipairs(pools[k].cells) do
+			local x, y = xy(F, c)
+			for dy = -2, 2 do
+				for dx = -2, 2 do
+					local nx, ny = x + dx, y + dy
+					if inside(F, nx, ny) then
+						local j = idx(F, nx, ny)
+						if not seen[j] and free(j) then
+							seen[j] = true
+							out[#out + 1] = j
+						end
+					end
+				end
+			end
+		end
+		table.sort(out)
+		return out, seen
+	end
+	local made = 0
+	for _, e in ipairs(edges) do
+		if find(e[1]) ~= find(e[2]) then
+			local src = halo(e[1])
+			local _, goal = halo(e[2])
+			-- Dial's algorithm over small integer costs (deterministic: the buckets are filled in cell order)
+			local dist, prev, buckets = {}, {}, {}
+			for _, i in ipairs(src) do
+				dist[i] = 0
+				prev[i] = false
+				buckets[0] = buckets[0] or {}
+				table.insert(buckets[0], i)
+			end
+			local found, d, maxd = nil, 0, reach * 12
+			while not found and d <= maxd do
+				local b = buckets[d]
+				local h = 1
+				while b and h <= #b and not found do
+					T2048()
+					local i = b[h]
+					h = h + 1
+					if dist[i] == d then
+						if goal[i] then
+							found = i
+						else
+							local x, y = xy(F, i)
+							for _, dd in ipairs(D4) do
+								local nx, ny = x + dd[1], y + dd[2]
+								if inside(F, nx, ny) then
+									local j = idx(F, nx, ny)
+									if F.walk[j] and not F.pool[j] and not reserved[j] then
+										-- over a patch or by a pool the line goes under the other ground (dearer, not painted)
+										local nd = d + cost(j) + (free(j) and 0 or 4)
+										if not dist[j] or nd < dist[j] then
+											dist[j] = nd
+											prev[j] = i
+											buckets[nd] = buckets[nd] or {}
+											table.insert(buckets[nd], j)
+										end
+									end
+								end
+							end
+						end
+					end
+				end
+				d = d + 1
+			end
+			if found then
+				local i = found
+				while i do
+					local x, y = xy(F, i)
+					if free(i) then
+						F.fam[i] = fam
+						F.ground[i] = r:weighted(weightedIds(cfg, opts, cfg.families[fam].grounds))
+						made = made + 1
+					end
+					if width >= 2 then
+						-- the second cell beside the line, on the side the line turns away from (east or south)
+						local j = idx(F, x + 1, y)
+						if inside(F, x + 1, y) and free(j) then
+							F.fam[j] = fam
+							F.ground[j] = r:weighted(weightedIds(cfg, opts, cfg.families[fam].grounds))
+						end
+					end
+					i = prev[i]
+				end
+				up[find(e[2])] = find(e[1])
+			end
+		end
+	end
+	F.veins = (F.veins or 0) + made
+	return made
+end
+
 -- grounds, patches, pools: fills F.fam (family name per cell) and F.ground (id per cell)
 local function paintGrounds(cfg, def, theme, opts, r, F, reserved)
 	F.fam, F.ground, F.pool = {}, {}, {}
@@ -1840,6 +2052,10 @@ local function paintGrounds(cfg, def, theme, opts, r, F, reserved)
 			local fd = cfg.families[fam]
 			F.ground[i] = r:weighted(weightedIds(cfg, opts, fd.grounds))
 		end
+	end
+	if def.veins then
+		-- after the ground picks, with a stream of its own: the rest of the floor keeps the tiles it has without veins
+		veinPass(cfg, def, theme, A.rng((def.seed or 1) * 31 + F.w * 977 + F.h + (F.k or 0) * 7), F, reserved, base, opts)
 	end
 end
 
