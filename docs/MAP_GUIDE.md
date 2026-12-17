@@ -1013,6 +1013,36 @@ Lessons from the owner's rounds on Sunken Mirewood. Start every new plan from th
   so the monsters are spread evenly over the area, not packed in some spots and missing in others.
 - Show the rendered picture after each change, then wait for "approve".
 
+### Lessons from the owner's reference pictures (2026-12-17)
+Nineteen screenshots of other maps, sent by the owner "to learn from". Only the lessons are kept here, in words.
+No picture is in git. Each point says what the planner does today.
+- **Raised islands on a base soil.** Volcano hunts: grey cobble platforms one floor up, rimmed by a dark cliff,
+  over red volcanic soil. Rings of plateau hold a pool or a ring of lava inside. Today: plateaus (O744) exist, but
+  not ring plateaus or a plateau around a pool.
+- **Veins between pools.** Thin winding lines of lava or blood cracks run from pool to pool over the floor, as
+  decoration on walkable ground. They tie the rooms together and point the way. Today: none (gap).
+- **Pools hug the cliffs.** Lava and blood pools sit at the foot of a wall or cliff, in bays, not in the open middle
+  of a room. Today: pools are placed by the zone's patches with no wall rule (gap).
+- **Light pools in a rhythm.** Lit circles overlap evenly. In tombs, braziers stand at a fixed step along every
+  corridor wall. Today: lights by density and spacing, no wall rhythm.
+- **Alcoves that repeat.** Long walls of temples hold the same short set of props in every bay: rubble, a vase, a fire,
+  a plant. The repetition reads as built on purpose. Today: decoration is scattered, never repeated by bay (gap).
+- **Symmetry for built places only.** Temples, statue galleries and boss arenas are mirror images: pillars or crystal
+  spikes at the corners, a central altar, stairs in pairs. Open hunts stay asymmetric (rule above). Today: the
+  asymmetry rule applies to everything but the room prefabs; no symmetric arena mode (gap).
+- **Statue gallery.** Statues on pedestals in two rows, each on a patch of a second floor (a grate or a blood net),
+  a lit table at the head. Today: none.
+- **Small decor everywhere, big props in clusters.** Hunts carry a small item (dead bush, ember, crystal, pebble)
+  every few tiles over the whole floor. Trees, rocks and bone piles stand in groups of 2-4. Today: kits and clusters
+  (O743) do this; the reference density of small decor is higher than ours.
+- **Towns live.** Tilled fields fenced off, cut logs, a well, a pond with lily pads, dirt trails between the houses,
+  every house furnished with a carpet in the middle of its main room. Desert towns: houses with broken walls, cracked
+  darker trails, a pyramid at the end of the main street. Today: buildings and ruins (O515, O740), no fields or trails.
+- **Shores have two edges.** Grass meets sand softly, sand meets water with a bright foam line, and grass on a cliff
+  meets water with a brown earth lip. Rocks in the water carry foam too. Today: sand shores (O739); no foam on rocks.
+- **Dark interiors.** A vampire hall is nearly black, lit only by red candles and lamps, with long tables, coffins and
+  a red carpet down the middle. Darkness is part of the look. Today: light is a density, there is no dark theme.
+
 ### What is in git
 Only `plan.json` and `meta.json` (status, the owner's words, a note, level band, size, stats, and the sha256 of each compiled
 file). The `.otbm`, the frame, the spawn xml, the manifest and the pictures are made again from the plan by `build ID
