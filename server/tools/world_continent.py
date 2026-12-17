@@ -63,6 +63,7 @@ COAST_OF = (('rock', ('mountain', 'cave', 'crypt', 'vault', 'catacomb', 'hall', 
             ('snow', ('snow', 'ice', 'frost', 'glacier', 'tundra')))
 MARGIN = OPEN_REACH[1] + COAST_WATER + 4
 CONT_SEP = 2 * (OPEN_REACH[1] + COAST_WATER) + 10   # two continents' areas (not the shared link area) this far apart
+LINK_CLEAR = 100   # O1052: a link area keeps this far from every box but its anchor (a cave way of a zone needs the room)
 FAR_STEP, FAR_TRIES = 8, 20  # O1052: a box that fits nowhere at its gap tries 8, 16 .. 160 tiles further out
 LINK_SIZE = (60, 52)        # a link area between two continents (the great stair, the descent, a pass)
 LINK_FLOOR = (34, 26)       # its room on each floor
@@ -180,6 +181,8 @@ def grow_layout(spec, districts_of, district_size, knobs):
         shared = set(mk['grids']) & set(m_new['grids'])
         if not shared:
             return CONT_SEP
+        if m_new.get('kind') == 'link' and k != m_new.get('anchor'):
+            return LINK_CLEAR
         if mk['act'] == m_new['act']:
             return MIN_SAME
         return ACT_SEP
@@ -220,6 +223,7 @@ def grow_layout(spec, districts_of, district_size, knobs):
             lk = 'link_%s' % cont['id']
             pz_, pzf = camp['continents'][ci - 1].get('z', 7), z0
             m_new = dict(cont=ci, act=cont['acts'][0]['id'], kind='link', grids=[ci - 1, ci], z_from=pz_, z_to=pzf)
+            m_new['anchor'] = prev_last
             meta[lk] = m_new
             box = place(prev_last, LINK_SIZE[0], LINK_SIZE[1], heading + rng.gauss(0, 0.3), ACT_SEP + rng.randint(0, 4),
                         lk, m_new)
