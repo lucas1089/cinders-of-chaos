@@ -584,6 +584,69 @@ eq(#lines, 3, "one line an act")
 check(lines[1]:find("Poço de Brenmoor [c0 2/2, c1 1/2, c2 0/2] 3/6", 1, true) ~= nil, "copy counts: " .. lines[1])
 check(lines[3]:find("Trono sem Rosto [c0 0/50] 0/50", 1, true) ~= nil, "an empty zone: " .. lines[3])
 
+-- ---------------------------------------------------------------- O1052: the post-campaign acts (the Confins)
+do
+	local D = deep(DATA)
+	D.acts[#D.acts + 1] = {id = "confins1", name = "Capítulo I", cont = "confins", city = "marco", zones = {"costa", "fenda"}, post = true}
+	D.acts[#D.acts + 1] = {id = "confins2", name = "Capítulo II", cont = "confins", city = "marco", zones = {"vale"}, post = true}
+	D.zones[#D.zones + 1] = {id = "costa", name = "Costa Partida", act = "confins1", hub = "marco", level = {400, 450},
+		start = {40405, 40005, 7}, copies = copies("costa", 2, 50, 40400, 40000)}
+	D.zones[#D.zones + 1] = {id = "fenda", name = "Fenda Rubra", act = "confins1", hub = "marco", level = {550, 600},
+		start = {40505, 40005, 7}, boss = {name = "Vharzul the Verdant Eye", at = {40535, 40015, 7}},
+		copies = copies("fenda", 2, 50, 40500, 40000)}
+	D.zones[#D.zones + 1] = {id = "vale", name = "Vale", act = "confins2", hub = "marco", level = {600, 800},
+		start = {40605, 40005, 7}, copies = copies("vale", 2, 50, 40600, 40000)}
+	local px = K.index(D, cfg)
+	check(px ~= nil, "an index with post-campaign acts")
+	eq(px.lastAct.id, "ato5", "the campaign's last act is the last act that is not post")
+	check(px.actById.confins1.post and not px.actById.ato5.post, "post flags")
+	eq(px.actBoss.confins1, "Vharzul the Verdant Eye", "a post act's boss")
+	-- sealed whatever `sealed` says (idx.open): the first opens after the campaign's last act, the next after its boss
+	local ato5 = px.actById.ato5.index - 1
+	local c1 = px.actById.confins1.index - 1
+	check(px.open, "the campaign acts stay open (sealed = false)")
+	local ok, boss = K.actOpen(px, "confins1", 0, false)
+	check(not ok and boss == "Caelith", "chapter I is sealed until the campaign's last boss")
+	check(K.actOpen(px, "confins1", K.setBit(0, ato5), false), "the last campaign boss opens chapter I")
+	check(K.actOpen(px, "confins1", 0, true), "an account that finished the campaign skips into chapter I")
+	ok, boss = K.actOpen(px, "confins2", K.setBit(0, ato5), true)
+	check(not ok and boss == "Vharzul the Verdant Eye", "chapter II needs chapter I's boss, account skip or not")
+	check(K.actOpen(px, "confins2", K.setBit(0, c1), false), "chapter I's boss opens chapter II")
+	-- no quest on a post act: the campaign done means no current act
+	local all = 0
+	for i = 1, px.actById.ato5.index do
+		all = K.setBit(all, i - 1)
+	end
+	check(K.currentAct(px, all) == nil, "no act quest after the campaign's last act")
+	eq(K.currentAct(px, 0).id, "prologo", "the quest starts at the prologue")
+	-- the window: g = 1 on post zones, never the account skip row of a post act
+	local rows = K.waypointRows(px, function(z) return z.id == "costa" or z.id == "chamas" end, true)
+	local byZ = {}
+	for _, r in ipairs(rows) do
+		byZ[r.z] = r
+	end
+	check(byZ.costa and byZ.costa.g == 1, "a post zone row carries g = 1")
+	check(byZ.chamas and byZ.chamas.g == nil, "a campaign row carries no g")
+	check(byZ.vale == nil, "no account skip row into a post act")
+	local z, why = K.canGo(px, "vale", function() return false end, true, all)
+	check(z == nil and why == "closed", "the account skip never opens a post waypoint")
+	z, why, boss = K.canGo(px, "costa", function() return true end, false, 0)
+	check(z == nil and why == "sealed" and boss == "Caelith", "a sealed chapter's waypoint")
+	-- on foot: inside a sealed post zone -> its boss and the way back (the same copy of the act before's last zone)
+	local sz, sb, back = K.sealedHere(px, {x = 40410, y = 40110, z = 7}, 0, false)
+	check(sz and sz.id == "costa" and sb == "Caelith", "a sealed post zone on foot")
+	check(back and back.x == 40305 and back.y == 40005, "sent back to the start of the act before's last zone")
+	local asked = false
+	check(K.sealedHere(px, {x = 40010, y = 40010, z = 7}, function() asked = true return 0 end, false) == nil and not asked,
+		"a campaign zone is never sealed and the mask is not asked")
+	check(K.sealedHere(px, {x = 40410, y = 40010, z = 7}, function() return K.setBit(0, ato5) end, false) == nil,
+		"an open chapter")
+	sz, sb, back = K.sealedHere(px, {x = 40610, y = 40110, z = 7}, K.setBit(0, ato5), true)
+	check(sz and sz.id == "vale" and back and back.x == 40505 and back.y == 40105, "chapter II's way back keeps the copy")
+	-- the account skip moves a character over campaign acts, never into a post act
+	check(K.skipMask(px, 0, {x = 40410, y = 40010, z = 7}) == nil, "no skip into a post act")
+end
+
 print(string.format("campaign_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)

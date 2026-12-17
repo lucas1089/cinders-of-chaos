@@ -100,7 +100,8 @@ function K.index(data, cfg)
 		if type(a) ~= "table" or type(a.id) ~= "string" or idx.actById[a.id] then
 			return nil, "act " .. i .. ": no id or the id twice"
 		end
-		local act = {id = a.id, name = a.name or a.id, cont = a.cont, city = a.city, index = i, zones = {}}
+		-- O1052: post = an act of the post-campaign (the Confins): no act quest, sealed by the boss of the act before
+		local act = {id = a.id, name = a.name or a.id, cont = a.cont, city = a.city, index = i, zones = {}, post = a.post == true}
 		idx.acts[i] = act
 		idx.actById[a.id] = act
 	end
@@ -202,7 +203,14 @@ function K.index(data, cfg)
 			end
 		end
 	end
-	idx.lastAct = idx.acts[#idx.acts]
+	-- the campaign's last act: the last act that is not of the post-campaign (O1052)
+	for i = #idx.acts, 1, -1 do
+		if not idx.acts[i].post then
+			idx.lastAct = idx.acts[i]
+			break
+		end
+	end
+	idx.lastAct = idx.lastAct or idx.acts[#idx.acts]
 	for i, c in ipairs(type(data.cities) == "table" and data.cities or {}) do
 		if type(c) == "table" and type(c.id) == "string" then
 			local city = {id = c.id, name = c.name or c.id, act = c.act, cont = c.cont, temple = K.pos(c.temple),
@@ -340,10 +348,19 @@ function K.actOpen(idx, actId, mask, accountDone)
 	if not act then
 		return false, nil
 	end
+	local prev = idx.acts[act.index - 1]
+	-- O1052 (owner 2026-12-17: "alguns lugares com bosses para irem desbloqueando as outras partes"): an act of the
+	-- post-campaign is sealed whatever `sealed` says, until the character killed the boss of the act before it. The
+	-- first one also opens to a character of an account that finished the campaign (the skip); the later ones never skip
+	if act.post and prev then
+		if K.hasBit(mask, prev.index - 1) or (accountDone and not prev.post) then
+			return true
+		end
+		return false, idx.actBoss[prev.id] or prev.name
+	end
 	if idx.open or act.index == 1 or accountDone then
 		return true
 	end
-	local prev = idx.acts[act.index - 1]
 	if K.hasBit(mask, prev.index - 1) then
 		return true
 	end
@@ -426,6 +443,39 @@ function K.copyAt(idx, p)
 		end
 	end
 	return nil
+end
+
+-- O1052: a position inside a copy of a post-campaign zone the character may not enter yet -> zone, the boss that opens
+-- it, and where to send it back (the start of the same copy of the act before's last zone, else nil: the caller sends it
+-- to its temple); nil when the position is open to it. mask and accountDone may be functions, asked only inside a
+-- post-campaign zone (the account check may read the database)
+function K.sealedHere(idx, p, mask, accountDone)
+	local cp = K.copyAt(idx, p)
+	if not cp then
+		return nil
+	end
+	local act = idx.actById[cp.zone.act]
+	if not (act and act.post) then
+		return nil
+	end
+	if type(mask) == "function" then
+		mask = mask()
+	end
+	if type(accountDone) == "function" then
+		accountDone = accountDone()
+	end
+	local ok, boss = K.actOpen(idx, act.id, mask, accountDone)
+	if ok then
+		return nil
+	end
+	local prev = idx.acts[act.index - 1]
+	local back
+	if prev and #prev.zones > 0 then
+		local z = prev.zones[#prev.zones]
+		local bc = z.byCopy[cp.copy] or z.copies[1]
+		back = bc and bc.start or nil
+	end
+	return cp.zone, boss, back
 end
 
 -- players in each copy of a zone: positions = {{x, y, z, id}}; skip = the id not counted (the one who moves)
@@ -547,11 +597,11 @@ function K.waypointRows(idx, isUnlocked, accountDone)
 	local rows = {}
 	for _, zone in ipairs(idx.zones) do
 		local open = isUnlocked(zone)
-		local skip = not open and accountDone and idx.firstZoneOfAct[zone.act] == zone
+		local skip = not open and accountDone and idx.firstZoneOfAct[zone.act] == zone and not idx.actById[zone.act].post
 		if open or skip then
 			local act = idx.actById[zone.act]
 			rows[#rows + 1] = {z = zone.id, n = zone.name, a = act.name, lo = zone.level[1], hi = zone.level[2],
-				s = skip and 1 or nil}
+				s = skip and 1 or nil, g = act.post and 1 or nil}
 		end
 	end
 	return rows
@@ -563,7 +613,7 @@ function K.canGo(idx, zoneId, isUnlocked, accountDone, mask)
 	if not zone then
 		return nil, "closed"
 	end
-	local open = isUnlocked(zone) or (accountDone and idx.firstZoneOfAct[zone.act] == zone)
+	local open = isUnlocked(zone) or (accountDone and idx.firstZoneOfAct[zone.act] == zone and not idx.actById[zone.act].post)
 	if not open then
 		return nil, "closed"
 	end
@@ -750,7 +800,7 @@ function K.skipMask(idx, mask, here)
 		return nil
 	end
 	local act = idx.actById[cp.zone.act]
-	if not act or act.index <= cur.index then
+	if not act or act.post or act.index <= cur.index then
 		return nil
 	end
 	local m = tonumber(mask) or 0
@@ -760,10 +810,11 @@ function K.skipMask(idx, mask, here)
 	return m
 end
 
--- the act a character plays: the first act whose bit is not set, or nil once every act is done
+-- the act a character plays: the first act whose bit is not set, or nil once every act is done. O1052: the acts of the
+-- post-campaign carry no act quest, so they are never the current act
 function K.currentAct(idx, mask)
 	for _, act in ipairs(idx.acts) do
-		if not K.hasBit(mask, act.index - 1) then
+		if not act.post and not K.hasBit(mask, act.index - 1) then
 			return act
 		end
 	end
@@ -920,6 +971,9 @@ function K.questState(idx, mask, stepIndex, stepsOf, lines, chapterNames)
 	local out = {state = cur and 0 or 1, step = 1, count = 0, chapters = {}, steps = {}, epilogue = {}}
 	local n = 0
 	for _, act in ipairs(idx.acts) do
+		if act.post then
+			break -- O1052: the post-campaign acts carry no quest (they come after the last act)
+		end
 		local steps = stepsOf(act)
 		local done = K.hasBit(mask, act.index - 1)
 		local lo, hi = math.huge, 0

@@ -338,7 +338,9 @@ def story_plan(world):
     spawns = spawn_monsters(world['spawn'])
     marks = []
     last_patrol = None
-    for index, act in enumerate(camp.get('acts', [])):
+    # O1052: the acts of the post-campaign carry no quest: the story ends at the campaign's last act
+    story_acts = [a for a in camp.get('acts', []) if not a.get('post')]
+    for index, act in enumerate(story_acts):
         rid = 'act:' + act['id']
         town, giver = next(((c, n) for c in cities if act['id'] in c.get('serves', [])
                             for n in c.get('npcs', []) if n.get('kind') == 'quest'), (None, None))
@@ -386,7 +388,7 @@ def story_plan(world):
                     if s.get('grind'):
                         s['restock'] = dict(departure['shop'])
         for step, mark in enumerate(steps, 1):
-            mark.update(act_index=index, step=step, final=index == len(camp['acts']) - 1)
+            mark.update(act_index=index, step=step, final=index == len(story_acts) - 1)
             marks.append(mark)
     return [dict(id='story', kind='story', name='Campaign quests', start=pos(cities[0]['temple']), targets=marks)] if marks else []
 
