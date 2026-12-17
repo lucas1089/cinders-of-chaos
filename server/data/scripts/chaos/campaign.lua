@@ -112,6 +112,11 @@ function X.active()
 	return cfg.enabled and X.idx ~= nil
 end
 
+-- the town of the first act's city while the campaign world runs, else nil (newplayer.lua NP.settleHome)
+function X.startTown()
+	return X.active() and K.startTown(X.idx) or nil
+end
+
 -- ---------------------------------------------------------------- player state
 local function storage(player, off)
 	return math.max(0, tonumber(player:getStorageValue(ST.base + off)) or 0)

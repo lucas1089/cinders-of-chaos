@@ -152,6 +152,18 @@ eq(idx.cityById.brenmoor.portals[2].zone.id, "chamas", "a room portal names its 
 eq(idx.cityById.ostenvale.waypoint.x, 40152, "a city may name its stone")
 check(idx.bossNames["grael"], "boss names in lower case")
 
+-- the start town of a new character (owner 2026-12-17): the first act's city town, else the first city with a town
+do
+	local d = deep(DATA)
+	d.acts[1].city = "brenmoor"
+	d.cities[1].town, d.cities[2].town = 1, 2
+	eq(K.startTown(K.index(d, cfg)), 1, "start town: the first act's city")
+	d.cities[1].town = nil
+	eq(K.startTown(K.index(d, cfg)), 2, "start town: else the first city with a town")
+	d.cities[2].town = nil
+	eq(K.startTown(K.index(d, cfg)), nil, "start town: none without a town")
+	eq(K.startTown(nil), nil, "start town: none without the campaign")
+end
 check(K.index(nil) == nil, "no data")
 do
 	local d = deep(DATA)

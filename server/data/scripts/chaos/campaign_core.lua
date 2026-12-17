@@ -213,7 +213,7 @@ function K.index(data, cfg)
 	idx.lastAct = idx.lastAct or idx.acts[#idx.acts]
 	for i, c in ipairs(type(data.cities) == "table" and data.cities or {}) do
 		if type(c) == "table" and type(c.id) == "string" then
-			local city = {id = c.id, name = c.name or c.id, act = c.act, cont = c.cont, temple = K.pos(c.temple),
+			local city = {id = c.id, name = c.name or c.id, act = c.act, cont = c.cont, temple = K.pos(c.temple), town = tonumber(c.town),
 				waypoint = K.pos(c.waypoint), serves = type(c.serves) == "table" and c.serves or {}, portals = {}, index = i}
 			for _, tp in ipairs(type(c.tp_portals) == "table" and c.tp_portals or {}) do
 				local at, cp = K.pos(tp.at), type(tp.target) == "string" and idx.areaToCopy[tp.target] or nil
@@ -1245,6 +1245,26 @@ function K.report(idx, countsByZone)
 		lines[#lines + 1] = act.name .. ": " .. table.concat(parts, "; ")
 	end
 	return lines
+end
+
+
+-- the town a new character of the campaign world lives in (owner 2026-12-17 "colocar todos os personagens para já
+-- nascerem no mapa novo"): the town of the city of the first act, else of the first city with a town; nil without one
+function K.startTown(idx)
+	if not idx then
+		return nil
+	end
+	local first = idx.acts and idx.acts[1]
+	local city = first and first.city and idx.cityById[first.city]
+	if city and city.town and city.town > 0 then
+		return city.town
+	end
+	for _, c in ipairs(idx.cities or {}) do
+		if c.town and c.town > 0 then
+			return c.town
+		end
+	end
+	return nil
 end
 
 return K
