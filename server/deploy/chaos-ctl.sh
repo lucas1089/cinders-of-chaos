@@ -282,6 +282,13 @@
 #                               house_fix=dry-run|written|nothing|refused, map=, backup= (--write), server=started|start-failed
 #                               (--write); then the fixer's own lines. Exit 1 when the fixer refused (the map is unchanged) or
 #                               the server did not start again
+#   launch-wipe [--write]       the launch wipe of docs/LAUNCH.md section 7 (server/deploy/launch_wipe.py of the repo, its
+#                               table policy launch_wipe_tables.json): every character and its progress go, the accounts
+#                               stay (premium and coins to 0, payments, bans and links kept). No flag: the dry run, nothing
+#                               written. --write: a backup (backup), the server stopped, the wipe with that dump as its
+#                               backup, then the server started again when it ran (a world just installed stays stopped).
+#                               key=value lines: launch_wipe=dry-run|done|failed, backup=FILE, server=started|left-stopped|
+#                               start-failed; then the tool's lines. Exit 1 when the wipe refuses or a check fails
 #   house-store-check [--rescue [--write]]
 #                               the house item store check (O953, server/README.md "House item store check (O953)"):
 #                               server/tools/house_store_check.py of the repo on the server folder and the database of the
@@ -4140,6 +4147,55 @@ PY
     printf '%s\n' "$hout"
     if [ "$hsrv" != started ] && [ "$hrc" -eq 0 ]; then hrc=1; fi
     exit "$hrc"
+    ;;
+  launch-wipe)
+    lwwrite=0
+    for a in "$@"; do
+      case $a in
+        --write) lwwrite=1 ;;
+        *) die "launch-wipe [--write]" ;;
+      esac
+    done
+    [ -d "$REPO" ] || die "no repo $REPO (CHAOS_REPO)"
+    lwtool="$REPO/server/deploy/launch_wipe.py"
+    [ -f "$lwtool" ] || die "no $lwtool (CHAOS_REPO): update the server's repo first (update-apply)"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    [ -d "$ROOT/mariadb/bin" ] && PATH="$PATH:$ROOT/mariadb/bin"
+    lwdb=$( set -a; . "$ENVFILE"; set +a; echo "${CHAOS_DB_NAME:-chaos}" )
+    if [ "$lwwrite" -eq 0 ]; then
+      echo "launch_wipe=dry-run"
+      lwrc=0
+      python3 -I "$lwtool" --env-file "$ENVFILE" 2>&1 || lwrc=$?
+      [ "$lwrc" -eq 0 ] || exit 1
+      exit 0
+    fi
+    need_unit
+    lwbdir=${BACKUPDIR:-/var/backups/chaos}
+    lwstart=$(date +%s)
+    CHAOS_CTL_NO_SUDO=1 "$SELF" backup || die "launch-wipe: the backup failed; nothing changed"
+    lwdump=""
+    for f in "$lwbdir"/db/chaos-db-"$lwdb"-*.sql.gz; do
+      [ -s "$f" ] || continue
+      [ "$(stat -c %Y "$f")" -ge "$lwstart" ] || continue
+      lwdump=$f
+    done
+    [ -n "$lwdump" ] || die "launch-wipe: no new dump in $lwbdir/db; nothing changed"
+    echo "backup=$lwdump"
+    lwwas=$(systemctl is-active "$UNIT" 2>/dev/null || true)
+    if [ "$lwwas" = active ] || [ "$lwwas" = activating ]; then
+      systemctl stop "$UNIT" || die "launch-wipe: the server did not stop; nothing changed"
+    fi
+    lwrc=0
+    lwout=$(python3 -I "$lwtool" --env-file "$ENVFILE" --execute --confirm "WIPE $lwdb" --backup "$lwdump" 2>&1) || lwrc=$?
+    if [ "$lwrc" -eq 0 ]; then echo "launch_wipe=done"; else echo "launch_wipe=failed"; fi
+    printf '%s\n' "$lwout"
+    if [ "$lwwas" = active ] || [ "$lwwas" = activating ]; then
+      if systemctl start "$UNIT"; then echo "server=started"; else echo "server=start-failed"; exit 1; fi
+    else
+      echo "server=left-stopped"
+    fi
+    [ "$lwrc" -eq 0 ] || exit 1
+    exit 0
     ;;
   house-store-check)
     # O953: the house item store (tile_store) against the installed map. Read only unless --rescue --write; the rescue needs

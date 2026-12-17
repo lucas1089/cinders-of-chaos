@@ -727,6 +727,7 @@ def main():
     test_launch_check()
     test_house_fix()
     test_house_store_check()
+    test_launch_wipe()
     test_world()
     test_realmwar_swap()
     test_spawn_data()
@@ -5051,6 +5052,111 @@ def test_house_store_check():
                     ('house-store-check', '$(id)')):
             check(run(*bad).returncode != 0, 'house-store-check refuses %r' % (bad,))
         check(calls() == '', 'house-store-check: a refused call runs nothing')
+
+
+LAUNCH_WIPE = r"""#!/usr/bin/env python3
+# stub of server/deploy/launch_wipe.py: records its arguments
+import os
+import sys
+with open(os.path.join(os.environ['STUB'], 'calls'), 'a') as f:
+    f.write('launch_wipe ' + ' '.join(sys.argv[1:]) + '\n')
+if os.environ.get('STUB_LW') == 'refuse':
+    print('refused: the game server is running', file=sys.stderr)
+    sys.exit(1)
+print('wiped 216 tables' if '--execute' in sys.argv else 'dry run: 216 tables would be wiped')
+"""
+BACKUP_SH = r"""#!/usr/bin/env bash
+echo "backup.sh $*" >> "$STUB/calls"
+[ -n "${STUB_NOBACKUP:-}" ] && exit 1
+mkdir -p "$CHAOS_BACKUP_DIR/db"
+echo dump > "$CHAOS_BACKUP_DIR/db/chaos-db-chaos-20261217-120000.sql.gz"
+"""
+
+
+def test_launch_wipe():
+    """chaos-ctl.sh launch-wipe [--write]: the dry run touches nothing; --write takes a backup, stops the server, runs the
+    wipe with that dump and starts the server again when it ran; a refusal is exit 1; bad arguments run nothing."""
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        repo = os.path.join(tmp, 'repo')
+        server = os.path.join(tmp, 'server')
+        bdir = os.path.join(tmp, 'backups')
+        for d in (stub, os.path.join(repo, 'server', 'deploy'), os.path.join(repo, 'server', 'tools'), server):
+            os.makedirs(d)
+        p = os.path.join(stub, 'systemctl')
+        with open(p, 'w') as f:
+            f.write(SYSTEMCTL.replace('exit 0\n', '[ -n "${STUB_STARTFAIL:-}" ] && [ "$1" = start ] && exit 1\nexit 0\n').replace('  is-active*)', '  is-active*) [ -n "${STUB_STOPPED:-}" ] && { echo inactive; exit 3; }\n   '))
+        os.chmod(p, 0o755)
+        with open(os.path.join(repo, 'server', 'deploy', 'launch_wipe.py'), 'w') as f:
+            f.write(LAUNCH_WIPE)
+        b = os.path.join(repo, 'server', 'tools', 'backup.sh')
+        with open(b, 'w') as f:
+            f.write(BACKUP_SH)
+        os.chmod(b, 0o755)
+        envfile = os.path.join(tmp, 'chaos.env')
+        with open(envfile, 'w') as f:
+            f.write('CHAOS_DB_NAME=chaos\nCHAOS_BACKUP_DIR=%s\n' % bdir)
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
+                   CHAOS_SERVER_DIR=server, CHAOS_ENV=envfile, CHAOS_REPO=repo, CHAOS_BACKUP_DIR=bdir,
+                   CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'), CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'),
+                   CHAOS_LOG=os.path.join(tmp, 'no.log'))
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR', 'STUB_LW', 'STUB_NOUNIT', 'STUB_STARTFAIL',
+                  'STUB_STOPPED', 'STUB_NOBACKUP'):
+            env.pop(k, None)
+
+        def run(*args, extra=None):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=dict(env, **(extra or {})), capture_output=True,
+                                  text=True, timeout=60)
+
+        def calls():
+            c = os.path.join(stub, 'calls')
+            return open(c).read() if os.path.exists(c) else ''
+
+        def reset():
+            c = os.path.join(stub, 'calls')
+            if os.path.exists(c):
+                os.unlink(c)
+            shutil.rmtree(bdir, ignore_errors=True)
+
+        def kv(r):
+            return dict(line.split('=', 1) for line in r.stdout.splitlines() if '=' in line and ' ' not in line.split('=', 1)[0])
+
+        r = run('launch-wipe')
+        c = calls()
+        check(r.returncode == 0 and kv(r).get('launch_wipe') == 'dry-run' and 'would be wiped' in r.stdout
+              and '--execute' not in c and 'systemctl stop' not in c and 'backup.sh' not in c,
+              'launch-wipe: the dry run touches nothing: ' + r.stdout + r.stderr + c)
+        reset()
+        r = run('launch-wipe', '--write')
+        k = kv(r)
+        lines = calls().splitlines()
+        bk = next((i for i, x in enumerate(lines) if x.startswith('backup.sh')), -1)
+        stop = next((i for i, x in enumerate(lines) if x.startswith('systemctl stop')), -1)
+        tool = next((i for i, x in enumerate(lines) if x.startswith('launch_wipe') and '--execute' in x), -1)
+        start = next((i for i, x in enumerate(lines) if x.startswith('systemctl start')), -1)
+        check(r.returncode == 0 and k.get('launch_wipe') == 'done' and k.get('server') == 'started'
+              and k.get('backup', '').endswith('chaos-db-chaos-20261217-120000.sql.gz'),
+              'launch-wipe --write: done, backup named, server started: ' + r.stdout + r.stderr)
+        check(0 <= bk < stop < tool < start and '--confirm WIPE chaos --backup ' in lines[tool],
+              'launch-wipe --write: backup, stop, wipe with the dump, start: %r' % lines)
+        reset()
+        r = run('launch-wipe', '--write', extra={'STUB_STOPPED': '1'})
+        c = calls()
+        check(r.returncode == 0 and kv(r).get('server') == 'left-stopped' and 'systemctl start' not in c,
+              'launch-wipe --write: a stopped server stays stopped: ' + r.stdout + c)
+        reset()
+        r = run('launch-wipe', '--write', extra={'STUB_LW': 'refuse'})
+        check(r.returncode == 1 and kv(r).get('launch_wipe') == 'failed' and kv(r).get('server') == 'started',
+              'launch-wipe --write: a refusal is exit 1, the server comes back: ' + r.stdout)
+        reset()
+        r = run('launch-wipe', '--write', extra={'STUB_NOBACKUP': '1'})
+        c = calls()
+        check(r.returncode != 0 and 'systemctl stop' not in c and '--execute' not in c,
+              'launch-wipe --write: no backup, nothing changed: ' + r.stdout + r.stderr + c)
+        reset()
+        for bad in (('launch-wipe', 'x'), ('launch-wipe', '--yes'), ('launch-wipe', '$(id)')):
+            check(run(*bad).returncode != 0, 'launch-wipe refuses %r' % (bad,))
+        check(calls() == '', 'launch-wipe: a refused call runs nothing')
 
 
 def test_world():

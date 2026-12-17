@@ -277,6 +277,7 @@ final class CommandsTab {
         buildHouseFix();
         buildHouseStore();
         buildWorld();
+        buildLaunchWipe();
         buildSpawnData();
         buildRealmSwap();
         buildReloadFile();
@@ -2486,6 +2487,23 @@ final class CommandsTab {
                 + "casas e as grades das instâncias. Passos que mexem nas posições do mapa base ficam de fora no mundo novo."),
                 ui.gap(8));
         add(c, 0).more((View) install.getParent());
+    }
+
+    // the launch wipe (chaos-ctl.sh launch-wipe [--write], docs/LAUNCH.md section 7): every character goes, the accounts stay
+    private void buildLaunchWipe() {
+        MaterialCardView c = ui.titledCard("Wipe de lançamento");
+        LinearLayout b = Ui.body(c);
+        b.addView(ui.help("Apaga todos os personagens e o progresso deles (itens, casas, guildas, mercado, ranking). As contas "
+                + "ficam: login, senha, pagamentos, banimentos e logins do Google / Discord. Premium e coins voltam a 0."));
+        MaterialButton dry = ui.secondary("Ver o que sai", 0);
+        dry.setOnClickListener(v -> ctl("Wipe: o que sai", "launch-wipe", 300, null));
+        MaterialButton run = ui.danger("Fazer o wipe", 0);
+        run.setOnClickListener(v -> a.confirm("Apagar todos os personagens?", "Faz um backup, para o servidor (os jogadores "
+                + "caem), apaga os personagens e todo o progresso e liga o servidor de novo se estava ligado. As contas ficam. "
+                + "Não dá para desfazer pelo app: só voltando o backup.", "Apagar tudo", true,
+                () -> ctl("Wipe de lançamento", "launch-wipe --write", 1800, null)));
+        b.addView(ui.evenRow(dry, run), ui.gap(8));
+        add(c, 0);
     }
 
     private void world(String what, String args, int timeout, java.util.function.Consumer<WorldInfo.Result> then) {
