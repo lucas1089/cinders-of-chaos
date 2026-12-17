@@ -12506,6 +12506,10 @@ So the order was turned: pieces first, potions after.
 The same run drank a mana potion every few seconds at 60 to 74 % mana, about 20,000 gold a trip.
 The story shield bot now drinks under 50 % between packs (`STORY_SHIELD_POTION_AT`).
 In a fight it keeps the full threshold of 75 %. Run 49983809163 tried 50 % in a fight too: a charger took the mana from 42 % to 0 in two seconds, and the bot died at level 34.
+Live run 49992616245: the bot reached level 52 with no death, and at level 49 it bought Armor l20 for 14,800 and Legs l19 for 11,900.
+It wore neither: the drag came from container 0 while the backpack was open under another id, and the server said "Sorry, not possible.".
+`tester_checks.gear_wear` now drags from the container the backpack is open under, the same way `wear_weapon` does for weapons (O983).
+It opens the backpack first when it is open nowhere, and it notes why a piece stays in the bag.
 
 ### The level gate restocks on foot (O1049)
 

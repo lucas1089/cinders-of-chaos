@@ -1751,6 +1751,23 @@ eq(rec['gear'][0]['keep'], W.GEAR_KEEP + 70 * 45 + 80 * 50, 'the keep of the tri
 eq((gb.worn, rec['gear'][0]['worn'], st['gear_at'], st['gear_l']), ([(0, 4)], 1, 45, {'Armor': 20, 'Legs': 19}), 'worn, and remembered')
 eq(gb.reqs[-1], ('gamble', 'close'), 'the window closed')
 ok(not any(c.startswith(('gold', 'give', 'campaign go', 'bag')) for c in gb.cmds), 'no gold grant, no test command')
+class GearBotCid(GearBot):
+    """the backpack open under container 3 (run 49992616245: a drag from container 0 was refused)"""
+    async def helper(self, command, kind, wait=4.0):
+        r = await GearBot.helper(self, command, kind, wait)
+        if kind == 'found':
+            r['bagCid'] = 3
+        return r
+
+    async def wear(self, index, client_id, slot, container=0):
+        self.worn.append((index, slot, container))
+
+
+gc = GearBotCid(Map(), 'GearCid', at=(1004, 1004, 7))
+rec = {}
+asyncio.run(W.story_gear(gc, gc, W.new_state([], {}), {'n': 'Mordecai Ashwager', 'x': 1004, 'y': 1004, 'z': 7}, rec))
+eq(gc.worn, [(0, 4, 3)], 'the drag names the container the backpack is open under')
+
 gg = GrindShop(Map(), 'GateGear', at=(1004, 1004, 7))
 gg.level, gg.every, gg.inventory = 45, 40.0, []
 t = dict(gated2[2], level=47, restock=dict(gated2[2]['restock'], gambler={'n': 'Mordecai Ashwager', 'x': 1006, 'y': 1000, 'z': 7}))
