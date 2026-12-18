@@ -171,8 +171,20 @@ function J.lootRows(pool, levelOf, cfg)
 	levelOf = levelOf or function(e) return tonumber(e.level) or 1 end
 	local rows = {}
 	for _, group in ipairs({{pool and pool.hunt or {}, cfg.monsterChance}, {pool and pool.bosses or {}, cfg.bossChance}}) do
+		-- deduplicate repeated monster names (e.g. Demon lv 8 vs lv 137 in bounty_pool.lua): keep highest level
+		local order, best = {}, {}
 		for _, e in ipairs(group[1]) do
-			local level = levelOf(e)
+			local lv = levelOf(e)
+			if not best[e.name] then
+				order[#order + 1] = e.name
+				best[e.name] = {e = e, level = lv}
+			elseif lv > best[e.name].level then
+				best[e.name] = {e = e, level = lv}
+			end
+		end
+		for _, name in ipairs(order) do
+			local rec = best[name]
+			local e, level = rec.e, rec.level
 			for _, kind in ipairs(KINDS) do
 				local list = J.eligible(kind, level, cfg)
 				local total = tonumber(group[2][kind]) or 0
