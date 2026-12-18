@@ -12381,8 +12381,9 @@ towns table refused the latin-1 byte of "Bastião dos Irredentos".
 three `attempt to index a nil value` errors: `griffinclawFlower.lua:16` (`onStartup`, `bloom`), `yasir.lua:84`
 (`onStartup`) and `spyHoles.lua:18` (`onThink`, every 5 s). Each calls `Tile(pos):...` at a base map position. Install step
 `tileguards` (after `worldscripts`, `patch_base_tile_guards.py`) puts a nil check before each of these calls, marked
-`-- Chaos: nil tile guard`. A missing tile is skipped. Yasir also ends when the town's Yasir tile is missing: without
-it the start would load the base town part (`Game.loadMap`) and make the NPC inside the generated world. On the base map the events transform and remove the same items as
+`-- Chaos: nil tile guard`. A missing tile is skipped. Yasir also ends when the town's first `removeItems` tile is
+missing (a tile the base text indexes unchecked; the Yasir tile may come only with the town part): without it the start
+would load the base town part (`Game.loadMap`) and make the NPC inside the generated world. On the base map the events transform and remove the same items as
 before. The other base global events index no tile. Test: `patch_base_tile_guards_test.py` (the patched events under
 LuaJIT and Lua 5.3 with a mocked engine, with and without the tiles; the base text fails without them).
 

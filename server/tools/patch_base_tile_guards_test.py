@@ -171,8 +171,9 @@ CASES = {
     # (script, random value, mocked tiles, entry, log on the base map)
     'flower': ('globalevents/scripts/others/griffinclawFlower.lua', 1, '["32024,32830,4"] = {5687}', 'onStartup()',
                'transform 5687>5659,effect'),
+    # no tile at yasirPosition (its boat may come only with the town part): Yasir still comes on the base map
     'yasir': ('globalevents/scripts/worldchanges/yasir.lua', 1,
-              '["32393,31814,6"] = {9491}, ["32393,31815,6"] = {1, 9491}, ["32400,31815,6"] = {}', 'onStartup(0)',
+              '["32393,31814,6"] = {9491}, ["32393,31815,6"] = {1, 9491}', 'onStartup(0)',
               'remove 9491,remove 9491,loadMap,npc'),
     'spyholes': ('globalevents/scripts/wrath of the emperor quest/spyHoles.lua', 60,
                  '["33385,31139,8"] = {100, 12213}, ["33385,31134,8"] = {100, 12214}', 'onThink(5000, 0)',
