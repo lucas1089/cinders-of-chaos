@@ -23,11 +23,11 @@
 		<flag canwalkonpoison="1"/>
 	</flags>
 	<attacks>
-		<attack name="melee" interval="2000" min="-70" max="-140"/>
-		<attack name="physical" interval="2000" chance="20" length="5" spread="3" min="-80" max="-120">
+		<attack name="melee" interval="2000" min="-180" max="-370"/>
+		<attack name="physical" interval="2000" chance="20" length="5" spread="3" min="-200" max="-330">
 			<attribute key="areaEffect" value="redspark"/>
 		</attack>
-		<attack name="physical" interval="2000" chance="15" range="7" target="1" min="-60" max="-100">
+		<attack name="physical" interval="2000" chance="15" range="7" target="1" min="-170" max="-280">
 			<attribute key="shootEffect" value="largerock"/>
 			<attribute key="areaEffect" value="redspark"/>
 		</attack>

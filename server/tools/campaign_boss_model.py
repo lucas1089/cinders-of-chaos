@@ -28,7 +28,8 @@ the median class alone at the zone level); nothing held its hits. This model doe
 
   sustain   (owner 2026-12-18, live runs AC4 / AC6) the mana a shield class of the Mystic line pays a second for the boss's sustained
             damage at the levels a player reaches the boss at, against the zone's mana potion at the measured drinking pace plus its mana
-            spread over the solo kill (and the add phase) x a margin: campaign_boss_balance_config.lua `sustain`; --sustain prints it
+            spread over the fight x a margin, the drain and the kill scaled by a live run where there is one (Grael: AC7):
+            campaign_boss_balance_config.lua `sustain`; --sustain prints it (the bosses without a live run as a report)
 
 The limits and their reasons are data/scripts/chaos/campaign_boss_balance_config.lua. --hits prints the table before and after the cap,
 --nocap the model without it, --level N every boss against a player of level N (the live tester's 500 for Caelith: --level 500).
@@ -275,14 +276,16 @@ def sustain_rows(nums=None):
         potion = (s['potion'][0] + s['potion'][1]) / 2.0 * s['drinksPerMinute'] / 60.0
         for level in s['levels']:
             r = boss_row(boss, nums['profiles'].get(key, {}), level)
-            kill = health / (BL.one_target(level) * 0.85) + s.get('phaseSeconds', 0)
+            kill = health / (BL.one_target(level) * 0.85) * s.get('killScale', 1.0) + s.get('phaseSeconds', 0)
             for cls in s['classes']:
                 row = next((x for x in r['rows'] if x['class'] == cls), None)
                 if row is None:
                     out.append({'boss': boss['name'], 'level': level, 'class': cls, 'missing': True})
                     continue
-                net = row['damage'] - potion
-                out.append({'boss': boss['name'], 'level': level, 'class': cls, 'drain': row['damage'], 'potion': potion,
+                drain = row['damage'] * s.get('liveScale', 1.0)
+                net = drain - potion
+                out.append({'boss': boss['name'], 'level': level, 'class': cls, 'drain': drain, 'model': row['damage'],
+                            'report': bool(s.get('report')), 'potion': potion,
                             'budget': potion + row['mana'] / (kill * s['margin']), 'mana': row['mana'], 'kill': kill,
                             'lasts': row['mana'] / net if net > 0 else float('inf')})
     return out
@@ -290,14 +293,19 @@ def sustain_rows(nums=None):
 
 def print_sustain(rows):
     print('mana shield against the potions of the zone (campaign_boss_balance_config.lua sustain)')
-    print('boss        level class          drain/s  potions/s  budget/s   mana   lasts s   kill s')
+    print('boss        level class          model/s  drain/s  potions/s  budget/s   mana   lasts s   kill s')
     for x in rows:
         if x.get('missing'):
             print('%-11s %s: not in the model' % (x['boss'], x.get('class', '')))
             continue
         lasts = 'never' if x['lasts'] == float('inf') else '%.0f' % x['lasts']
-        print('%-11s %5d %-13s %8.1f %10.1f %9.1f %6.0f %9s %8.0f' % (x['boss'], x['level'], x['class'], x['drain'], x['potion'],
-                                                                     x['budget'], x['mana'], lasts, x['kill']))
+        state = 'report' if x['report'] else ('ok' if x['drain'] <= x['budget'] + 1e-9 else 'FAIL')
+        print('%-11s %5d %-13s %8.1f %8.1f %10.1f %9.1f %6.0f %9s %8.0f  %s' % (x['boss'], x['level'], x['class'], x['model'], x['drain'],
+                                                                              x['potion'], x['budget'], x['mana'], lasts, x['kill'],
+                                                                              state if x['drain'] <= x['budget'] + 1e-9 or x['report']
+                                                                              else 'FAIL'))
+        if x['report'] and x['drain'] > x['budget'] + 1e-9:
+            print('%-11s       %s over the budget (report only)' % ('', x['class']))
 
 
 def table(player_level=None, nocap=False):
@@ -379,7 +387,7 @@ def problems(nums=None):
     for x in sustain_rows(nums):
         if x.get('missing'):
             bad.append('sustain %s %s: no such act boss or class' % (x['boss'], x.get('class', '')))
-        elif x['drain'] > x['budget'] + 1e-9:
+        elif not x['report'] and x['drain'] > x['budget'] + 1e-9:
             bad.append('%s at level %d: the %s\'s shield pays %.1f mana a second, the potions of the zone and its mana give %.1f (the mana '
                        'lasts %.0f s of a %.0f s kill)' % (x['boss'], x['level'], x['class'], x['drain'], x['budget'], x['lasts'], x['kill']))
     return bad
