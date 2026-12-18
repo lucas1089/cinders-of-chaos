@@ -250,6 +250,12 @@ class Report(unittest.TestCase):
         self.assertIn('Tester Aka: city:a', md)
         data = json.loads(read(os.path.join(out, 'live-testers-report.json')))
         self.assertEqual((data['worldwalk']['verdict'], data['worldwalk']['totals']['fail']), ('FAIL', 1))
+        ww.update(deaths=162, step_refused=25)
+        movement = LR.worldwalk_facts(ww)
+        self.assertEqual(movement['blocked_spots'], ['1:2:7', '2:4:7'])
+        text = LR.markdown('worldwalk', {'worldwalk': movement, 'infrastructure': 'ok'}, [], [])
+        for line in ('Infrastructure: ok', 'Coverage: 1/3', '162 deaths', '25 step refused', '2 observed blockage'):
+            self.assertIn(line, text)
         ww['again_counts'] = {'ok': 90, 'fail': 2, 'skip': 1}
         ww['changed'] = {'ladder': {'first': 'ok', 'result': 'fail', 'round': 3, 'reason': 'stuck'}}
         facts = LR.worldwalk_facts(ww)
@@ -421,6 +427,19 @@ class Workflow(unittest.TestCase):
         # O985: world=campaign builds the campaign world and installs it; mode worldwalk runs the whole-world walk
         wf = read(os.path.join(REPO, '.github', 'workflows', 'live-testers.yml'))
         self.assertIn('- worldwalk', wf)
+        script = wf.split('Check the inputs', 1)[1].split('run: |', 1)[1].split('      - name:', 1)[0]
+        # Windows may have only the WSL stub on PATH; Linux CI always runs this.
+        if shutil.which('bash') and subprocess.run(['bash', '-c', 'true'], capture_output=True).returncode == 0:
+            with tempfile.TemporaryDirectory() as folder:
+                path = os.path.join(folder, 'env')
+                env = dict(os.environ, LT_MODE='worldwalk', LT_WORLD='campaign', LT_BOTS='1', LT_MINUTES='60',
+                           LT_LEVELS='8', LT_ONLY='story:Ranger', LT_BOSS='', LT_SWITCHES='', GITHUB_ENV=path)
+                subprocess.run(['bash', '-c', script], env=env, check=True)
+                self.assertEqual(read(path).splitlines(), ['LT_ONLY=story', 'UL_TESTER_CLASSES=Ranger'])
+                env.update(LT_BOTS='2', GITHUB_ENV=os.path.join(folder, 'env2'))
+                self.assertNotEqual(subprocess.run(['bash', '-c', script], env=env, capture_output=True).returncode, 0)
+        else:
+            print('SKIP story:Ranger inputs check: needs bash')
         self.assertIn('UL_WORLD: ${{ inputs.world }}', wf)
         text = read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh'))
         self.assertIn('build_world', text)

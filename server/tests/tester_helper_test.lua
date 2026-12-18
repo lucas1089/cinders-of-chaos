@@ -412,6 +412,23 @@ events.TesterHelperLogin.onLogin(tester)
 eq(#tester.log.items, n, "supplies only once")
 eq(tester.bank, 20000, "gold only once")
 
+do
+	local getenv = os.getenv
+	local previousCount = tester.getItemCount
+	function tester:getItemCount() return 0 end
+	for _, route in ipairs({"story", "foot"}) do
+		os.getenv = function(key) return ({LT_MODE = "worldwalk", LT_ONLY = route})[key] end
+		local before = #timers
+		events.TesterHelperLogin.onLogin(tester)
+		eq(#tester.log.items, n, route .. ": no free refill on respawn")
+		for i = before + 1, #timers do
+			check(timers[i].ms ~= 300, route .. ": no automatic temple jump")
+		end
+	end
+	tester.getItemCount = previousCount
+	os.getenv = getenv
+end
+
 check(talks["!tester"].onSay(tester, "!tester", "town") == false, "tester: !tester consumed")
 eq(tester.log.teleports[#tester.log.teleports].x, 50, "town: to the temple")
 check(tester.log.msgs[#tester.log.msgs]:find('^%[tester%-helper%] town {"pos":') ~= nil, "town: the answer line")

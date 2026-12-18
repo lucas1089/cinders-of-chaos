@@ -333,6 +333,13 @@ ok(any(c == 'campaign seal' for b in bots_run for c in b.cmds) and any(c == 'cam
 eq(W.verdict(state, server_errors=2)[0], 'FAIL', 'Lua errors in the console: FAIL even when every target is ok')
 lines = W.report_lines(state)
 ok(any('verdict: PASS' in x for x in lines) and any(x.strip().startswith('portal') for x in lines), 'the report: verdict and a line a kind')
+eq(W.movement_summary({}), {'blocked_spots': [], 'step_refused': 0, 'retreats': [], 'death_targets': []}, 'movement: missing keys are 0 / []')
+mv = W.movement_summary({'explore': {'refused': {'1:2:7': 3}, 'findings': {
+    'the bot is stuck': {'first': {'pos': [2, 4, 7]}, 'examples': [{'pos': [1, 2, 7]}]}, 'an NPC did not answer hi': {'first': {'pos': [9, 9, 7]}}}},
+    'blocked_spawns': {'k': [{'at': (5, 6, 7), 'reason': 'stuck'}]}, 'step_refused': 4, 'retreats': [{'result': 'foot'}]})
+eq(mv['blocked_spots'], ['1:2:7', '2:4:7', '5:6:7'], 'movement: refused, stuck and blocked spawn spots, once each')
+eq((mv['step_refused'], len(mv['retreats'])), (4, 1), 'movement: refusals and retreats')
+ok(any(x.startswith('movement: 0 step refused signal(s)') for x in lines), 'the report has the movement line')
 
 for broken, kind, word in (('npc', 'npc', 'did not answer'), ('portal', 'portal', 'landed at'), ('ladder', 'ladder', 'not reached'),
                            ('gate', 'gate', 'sealed it let the bot through'), ('reach', 'boss', 'not reached on foot'),
