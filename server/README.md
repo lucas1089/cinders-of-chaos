@@ -23164,6 +23164,10 @@ surrender), the guild's history; the War Board tab and the website page `page.ph
 README) show the running wars and the latest ended ones of the server. Staff: `/guildwar` (list), `/guildwar end, <id>`,
 `/guildwar expire, <id>`, `/guildwar time, <id>`.
 
+**Non-PvP contingency (F4).** On `WORLD_TYPE_NO_PVP`, declaring and accepting wars are refused, kills do not count,
+pending offers expire normally (returning the stake), and active wars run to their end time (or `/guildwar end, <id>`)
+and finish as a draw with both stakes returned in full and no fee even on a partial score.
+
 **Engine patch 0020** (`src-patches/0020-guild-war-list-lua.patch`): `player:getGuildWarList()` and
 `player:setGuildWarList({guildIds})` (luascript.cpp / .h only); setting the list re-sends the emblem and skull of the
 player to every player in view and theirs to the player.
@@ -31439,6 +31443,11 @@ creature that died or logged out; the caster 0 is the engine's "no caster"), as 
 events: an `addEvent` (a damage over time tick, a delayed strike, a pet or minion hit) fires after its creature is
 gone. The guard covers every such timer at once, since every system reaches the engine through it; nothing that landed
 before is dropped. `ChaosPzGuard.goneDropped` counts them. Tests: `tests/pz_guard_test.lua` section O821.
+
+**PvP by choice on scripted hits (O986).** `ChaosPzGuard.blocksPvpOptIn` also checks `ChaosPvpOptIn.guard(caster, target, true)`
+when `ChaosPvpOptIn.enabled()` is true and a scripted `doTargetCombat` / `doTargetCombatHealth` deals damage to another
+player outside a protection zone, preventing item powers, set procs, weapon styles or summon procs from bypassing PvP
+opt-in. Tests: `tests/pz_guard_test.lua`.
 
 ## Long text messages split (`textsplit_core.lua`, `textsplit.lua`, O821)
 

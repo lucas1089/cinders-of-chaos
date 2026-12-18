@@ -178,6 +178,34 @@ end
 local consts = read("data/scripts/chaos/chaos_constants.lua") or ""
 check(consts:find("ChaosPzGuard%.install%(%)") ~= nil, "chaos_constants.lua installs the guard")
 
+-- ================================================================== O986: PvP by choice blocks scripted PvP hits outside PZ
+do
+	local victim = make(0x10000004, {player = true, pos = cell})
+	local summon = make(0x40000002, {pos = cell, master = hunter})
+	local origOptIn = _G.ChaosPvpOptIn
+	local origNoErr = _G.RETURNVALUE_NOERROR
+	_G.RETURNVALUE_NOERROR = 0
+	local blocked = true
+	_G.ChaosPvpOptIn = {
+		enabled = function() return true end,
+		guard = function(c, t)
+			if c == wyrm then return 0 end
+			return blocked and 55 or 0
+		end
+	}
+	landed = {}
+	check(doTargetCombatHealth(hunter.id, victim.id, COMBAT_EARTHDAMAGE, -40, -40, 0) == false, "PvP opt-in drops scripted player->player hit outside PZ")
+	check(doTargetCombatHealth(summon.id, victim.id, COMBAT_EARTHDAMAGE, -40, -40, 0) == false, "PvP opt-in drops scripted summon->player hit outside PZ")
+	check(#landed == 0, "blocked PvP opt-in hits never reach engine")
+	check(doTargetCombatHealth(wyrm.id, victim.id, COMBAT_EARTHDAMAGE, -40, -40, 0) == true and #landed == 1, "monster->player hit outside PZ still lands")
+	check(doTargetCombatHealth(hunter.id, victim.id, COMBAT_HEALING, 40, 40, 0) == true and #landed == 2, "player->player healing still lands")
+	check(doTargetCombatHealth(hunter.id, hunter.id, COMBAT_EARTHDAMAGE, -10, -10, 0) == true and #landed == 3, "self cost still lands")
+	blocked = false
+	check(doTargetCombatHealth(hunter.id, victim.id, COMBAT_EARTHDAMAGE, -40, -40, 0) == true and #landed == 4, "when both players opt in, scripted PvP hit lands")
+	_G.ChaosPvpOptIn = origOptIn
+	_G.RETURNVALUE_NOERROR = origNoErr
+end
+
 print(string.format("pz_guard_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)
