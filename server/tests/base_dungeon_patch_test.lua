@@ -8,6 +8,8 @@
 --                               tile does nothing; a second step within a second only opens the window (rate limit)
 -- and: dry run, a second run changes nothing, CRLF kept, a step-in of another shape and a script not registered as a
 -- StepIn movevent are left alone, a data folder without the script: nothing to do.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("base_dungeon_patch_test", "mkdir", "rm")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z][A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end

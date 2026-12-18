@@ -120,7 +120,7 @@ def worldwalk_facts(d, errors=0):
     # Preserve distinct observed locations even if the walker later recovered.
     spots = {k: [row['pos'] for row in [v.get('first')] + (v.get('examples') or []) if row and row.get('pos')]
              for k, v in findings.items()}
-    return {'verdict': verdict, 'why': why, 'world': d.get('world'), 'totals': TWW.totals(d), 'rows': TWW.report_rows(d),
+    return {**TWW.movement_summary(d), 'verdict': verdict, 'why': why, 'world': d.get('world'), 'totals': TWW.totals(d), 'rows': TWW.report_rows(d),
             'split': d.get('split') or {}, 'teleports': int(d.get('teleports') or 0), 'deaths': int(d.get('deaths') or 0),
             'again_counts': d.get('again_counts') or {}, 'changed': d.get('changed') or {},
             'finding_spots': {k: ps for k, ps in spots.items() if ps}, 'findings': {k: v.get('n', 0) for k, v in findings.items()}}
@@ -167,10 +167,16 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
             out += ['**No worldwalk section in run.json**: the bots did not get to the world walk.', '']
         else:
             t = w['totals']
-            out += ['**%s**: %s.' % (w['verdict'], '; '.join(w['why'])), '',
+            out += ['Infrastructure: %s. Functional result (first round):' % facts.get('infrastructure', 'unknown'),
+                    '**%s**: %s.' % (w['verdict'], '; '.join(w['why'])), '',
                     'World %s: %d targets planned, ok %d, fail %d, skip %d (%d not reached); %d TEST ONLY teleports, %d deaths.' % (
                         cell(w['world']), t.get('planned', 0), t.get('ok', 0), t.get('fail', 0), t.get('skip', 0), t.get('not reached', 0),
                         w['teleports'], w['deaths']), '']
+            out += ['Coverage: %d/%d targets confirmed. **%d deaths** across all sessions. '
+                    'Movement: %d step refused signals, %d observed blockage locations, %d walking retreats.' %
+                    (t['ok'], t['planned'], w['deaths'], w['step_refused'], len(w['blocked_spots']), len(w['retreats'])), '']
+            if w['blocked_spots']:
+                out += ['Observed positions: ' + ', '.join(w['blocked_spots'][:20]), '']
             if w.get('again_counts'):
                 counts = w['again_counts']
                 out += ['Later rounds (outside the first-round verdict): %d ok, %d failed, %d skipped.' %
@@ -228,7 +234,7 @@ def write(path, text, secrets):
         f.write(BV.redact(text, secrets))
 
 
-def build(state, mode, secrets_file, out, tfs_log='', live_snapshot='', switches_file='', minutes=None):
+def build(state, mode, secrets_file, out, tfs_log='', live_snapshot='', switches_file='', minutes=None, exit_code=None):
     """writes the artifact files; returns 0, or 1 when there is no run.json"""
     os.makedirs(out, exist_ok=True)
     secrets = BV.secrets_of(secrets_file, os.path.join(state, 'state.json'))
@@ -250,10 +256,18 @@ def build(state, mode, secrets_file, out, tfs_log='', live_snapshot='', switches
     errors = [dict(e, lines=[BV.IP_RE.sub('<ip>', BV.redact(l, secrets))[:BV.MAX_LINE] for l in e['lines']]) for e in error_groups(console)]
     if run.get('worldwalk'):
         facts['worldwalk'] = worldwalk_facts(run['worldwalk'], len(errors))
+    infrastructure = 'unknown'
+    if not run or run.get('logins') == 0 or exit_code not in (None, '0', '124'):
+        infrastructure = 'failed'
+    elif exit_code == '124':
+        infrastructure = 'time limit'
+    elif run.get('logins'):
+        infrastructure = 'running confirmed' if exit_code is None else 'ok'
+    facts['infrastructure'] = infrastructure
     summary = {k: run.get(k) for k in ('started', 'ended', 'logins', 'deaths', 'online_peak') if k in run}
     md = markdown(mode, facts, errors, switches, minutes, summary)
     write(os.path.join(out, 'live-testers-report.md'), md, secrets)
-    data = {'mode': mode, 'minutes': minutes, 'run': summary, 'switched_on': switches, 'guided': facts.get('guided'), 'checks': facts.get('checks'), 'worldwalk': facts.get('worldwalk'),
+    data = {'infrastructure': infrastructure, 'mode': mode, 'minutes': minutes, 'run': summary, 'switched_on': switches, 'guided': facts.get('guided'), 'checks': facts.get('checks'), 'worldwalk': facts.get('worldwalk'),
             'server_errors': [{'count': e['count'], 'lines': e['lines']} for e in errors]}
     write(os.path.join(out, 'live-testers-report.json'), json.dumps(data, indent=1, sort_keys=True) + '\n', secrets)
     write(os.path.join(out, 'server-errors.txt'), errors_text(errors), secrets)
@@ -295,7 +309,7 @@ def main(argv):
         print('build --state DIR --mode guided|checks|worldwalk --secrets-file FILE --out DIR', file=sys.stderr)
         return 2
     return build(state, mode, _arg(argv, '--secrets-file'), out, _arg(argv, '--tfs-log'), _arg(argv, '--live-snapshot'),
-                 _arg(argv, '--switches'), _arg(argv, '--minutes') or None)
+                 _arg(argv, '--switches'), _arg(argv, '--minutes') or None, _arg(argv, '--exit-code') or None)
 
 
 if __name__ == '__main__':

@@ -164,6 +164,7 @@ return {
 	-- every kit's backpack also gets these
 	common = {
 		backpackId = 1988, -- backpack
+		backpackSlots = 50, -- containerSize patched into items.xml by tools/patch_starter_backpack.py (owner 2026-12-18)
 		items = {
 			{id = 2789, count = 20}, -- brown mushrooms (light: ham weighs 20 oz a piece)
 			{id = 2120, count = 1}, -- rope
@@ -222,7 +223,7 @@ return {
 		-- %s = character name, %s = vocation name, %s = the gift line (NP.giftLine: the milestone levels still ahead)
 		text = "Welcome, %s the %s.\n\n" ..
 			"Your starter kit is in your backpack. Next steps:\n" ..
-			"- Character > Spellbook (Alt+S): every spell of your class and what it does.\n" ..
+			"- Hero > Spellbook (Alt+S): every spell of your class and what it does.\n" ..
 			"- The passive tree (top menu, Character): a point every 2 levels past level 8, slower later.\n" ..
 			"- Adventure > Bounty Board: daily contracts that pay gold and Orbs of Upheaval.\n" ..
 			"- The store (top menu, Economy): temple scrolls, stamina and services.\n" ..
@@ -345,7 +346,7 @@ return {
 				"Five short stations (5 to 10 minutes, at most %d) teach fighting, spells, the passive tree and orbs. " ..
 				"At the end you arrive at the temple of Cinderhold, the main city, with the rest of your kit and gold.\n\n" ..
 				"Played before? Skip to Cinderhold now: you get the same kit. You can also skip later with the goblin " ..
-				"statue beside you or Character > Services > Leave Tutorial.",
+				"statue beside you or System > Services > Leave Tutorial.",
 			toast = "Tutorial or not? Press Skip to Cinderhold in the window, or use the goblin statue beside you."
 		},
 
@@ -355,16 +356,16 @@ return {
 					"Walk with the arrow keys or by clicking the ground. Attack a creature by clicking it in the battle list " ..
 					"or with ctrl + click / right click on it. Keep an eye on your health bar.\n\n" ..
 					"Task: kill %d of the rats in this pen. The gate to the east opens when you are done.\n\n" ..
-					"Experienced? Use the goblin statue (or Character > Services) to take your kit and leave at once.",
+					"Experienced? Use the goblin statue (or System > Services) to take your kit and leave at once.",
 				toast = "Station 1: kill %d rats in the first pen."},
 			{title = "Station 2: Spells",
-				text = "Every class has its own spells. Character > Spellbook in the top menu (Alt+S) lists them with " ..
+				text = "Every class has its own spells. Hero > Spellbook in the top menu (Alt+S) lists them with " ..
 					"their words, mana, level and what they do.\n\n" ..
-					"Task: open your spellbook (Character > Spellbook)%s",
+					"Task: open your spellbook (Hero > Spellbook)%s",
 				toast = "Station 2: open your spellbook%s"},
 			{title = "Station 3: The passive tree",
 				text = "Every 2 levels past level 8 you get a passive point (slower from level 100). Spend them in the passive tree (top menu, " ..
-					"Character > Passive Tree): start next to the centre and walk outwards. Big nodes are notables; the " ..
+					"Hero > Passive Tree): start next to the centre and walk outwards. Big nodes are notables; the " ..
 					"keystones at the far ends change how your class plays.\n\n" ..
 					"Task: you get one free point now. Open the tree, click a node next to the centre and press Apply Plan.",
 				toast = "Station 3: spend your free passive point (Apply Plan)."},
@@ -374,7 +375,7 @@ return {
 					"Task: you got an Orb of Upheaval and a Common leather armor. Use the orb on the armor (right click the orb, " ..
 					"Use with, then click the armor in your backpack).",
 				toast = "Station 4: use the Orb of Upheaval on the leather armor.",
-				craftHint = " The crafting bench (Economy > Crafting Bench) shows every orb and what it does."},
+				craftHint = " The crafting bench (Trade > Crafting Bench) shows every orb and what it does."},
 			{title = "Station 5: Keystones, bounties and the store",
 				text = "Keystones are the big nodes at the edge of the passive tree: they change your class (Cleaving Arc, " ..
 					"Ricochet, Arcane Echo...). Plan your path towards one.\n\n" ..

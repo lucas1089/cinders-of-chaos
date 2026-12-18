@@ -1601,4 +1601,26 @@ do
 	eq(Shop.refundRetired(P3), 0, "a Pact-lent one is not paid") eq(P3.storage[RA], 2, "left alone")
 end
 
+-- ------------------------------------------------------------------ personalized discount bundle cannot be gifted
+do
+	local S = newPlayer("Bundle Owner", {level = 50})
+	local fullBundle = Shop.byKey["bundle:glacial"]
+	ok(fullBundle and fullBundle.pct and #fullBundle.resolved >= 2, "bundle:glacial is a pct bundle")
+	-- own the first part via normal purchase so personalBundle lowers the price
+	local firstPart = fullBundle.resolved[1]
+	DB.coins[S.account] = firstPart.cost + fullBundle.cost
+	eq(buy(S, firstPart.key), "Purchase complete", "bought first part of bundle")
+	local pb = Shop.personalBundle(S, fullBundle)
+	ok(pb and pb.cost < fullBundle.cost, "personalBundle lowers cost for owned parts")
+	eq(pb.gift, false, "personalized discount bundle cannot be gifted")
+	local coinsBefore = DB.coins[S.account]
+	DB.offline = DB.offline or {}
+	DB.offline["Offline Bundle Alt"] = {guid = 9901, account = 9901, name = "Offline Bundle Alt", group = 1}
+	local giftsBefore = #DB.gifts
+	local title = buy(S, "bundle:glacial", "Offline Bundle Alt")
+	eq(title, "Not possible", "offline gift of personalized bundle is refused")
+	eq(DB.coins[S.account], coinsBefore, "no coins charged for refused bundle gift")
+	eq(#DB.gifts, giftsBefore, "no offline gift row inserted")
+end
+
 print("shop_test: ok")

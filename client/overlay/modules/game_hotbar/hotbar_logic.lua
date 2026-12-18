@@ -13,14 +13,14 @@ L.SLOT_GAP = 4
 L.KEY_W = 30           -- the key label box under a slot
 L.KEY_H = 14
 L.KEY_BORDER = 4
-L.SOCKET = 44          -- the round side slots
+L.SOCKET = 56          -- standalone circular side pods (covering the 36 px square button with transparent outer corners)
 L.SOCKET_WINDOW = 34   -- the round window of the ring over a side slot (smaller than BUTTON: the base button's square frame stays behind the ring)
-L.SOCKET_GAP = 8       -- socket <-> first slot
+L.SOCKET_GAP = 16      -- detached pod <-> main 1-8 bar body
 L.BODY_H = 84          -- the iron frame
 L.BODY_BORDER = 20
 L.CAP_CLOSED_W = 26    -- an end without a globe
 L.CAP_OPEN_W = 22
-L.PAD_X = 14           -- frame edge <-> socket
+L.PAD_X = 12           -- main bar inner edge <-> first/last slot
 L.SLOT_TOP = 14        -- body top <-> slot frame top
 L.LINE_H = 14          -- the event line above the body
 L.ORB_BASE = 110       -- diameter of a globe at 100%
@@ -36,7 +36,9 @@ L.DEFAULT_COUNT = 8
 L.SCALE_MIN = 75
 L.SCALE_MAX = 125
 L.SCALE_STEP = 5
-L.DEFAULT_SCALE = 100
+L.DEFAULT_SCALE = 80   -- smaller since owner 2026-12-17: at 1280 px the chat fits beside the bar
+L.OLD_DEFAULT_SCALE = 100 -- a bar saved before SIZE_VERSION at this scale was never chosen: it takes the new default
+L.SIZE_VERSION = 2
 L.FIT_MIN_SCALE = 60   -- a window too small for the wanted bar shrinks it to this, then drops slots
 L.FIT_MIN_COUNT = 4
 L.SOCKET_SLOTS = { potion = 13, utility = 14 } -- slots of the first action bar, past the 12 that can be shown
@@ -87,19 +89,22 @@ function L.metrics(opts)
   m.keyW, m.keyH = px(L.KEY_W), px(L.KEY_H)
   m.bodyH, m.lineH, m.slotTop = px(L.BODY_H), px(L.LINE_H), px(L.SLOT_TOP)
   m.orb = globes and round(L.ORB_BASE * s) or 0
-  m.capW = globes and (m.orb + px(L.ORB_PAD)) or px(L.CAP_CLOSED_W)
+  m.capW = globes and (m.orb + px(L.ORB_PAD)) or 0
+  m.bodyCap = globes and 0 or px(L.CAP_CLOSED_W)
   m.cellsW = count * m.slot + (count - 1) * m.gap
-  m.innerW = 2 * m.pad + 2 * (m.socket + m.socketGap) + m.cellsW
+  m.bodyW = 2 * (m.bodyCap + m.pad) + m.cellsW
+  m.innerW = m.bodyW + 2 * (m.socket + m.socketGap)
   m.width = m.innerW + 2 * m.capW
   -- the globes rise over the body when they are taller than it
   m.height = math.max(m.lineH + m.bodyH, m.orb)
   m.bodyTop = m.height - m.bodyH
   -- x of the parts from the bar's left edge
-  m.socketLX = m.capW + m.pad
-  m.slotsX = m.socketLX + m.socket + m.socketGap
-  m.socketRX = m.slotsX + m.cellsW + m.socketGap
+  m.socketLX = m.capW
+  m.bodyX = m.socketLX + m.socket + m.socketGap
+  m.slotsX = m.bodyX + m.bodyCap + m.pad
+  m.socketRX = m.bodyX + m.bodyW + m.socketGap
   m.slotY = m.bodyTop + m.slotTop
-  m.socketY = m.slotY + round((m.slot - m.socket) / 2)
+  m.socketY = m.slotY + math.floor((m.slot - m.socket) / 2)
   m.window = round(L.SOCKET_WINDOW * s)
   m.keyY = m.slotY + m.slot - round(4 * s)
   m.lineY = m.bodyTop - m.lineH
@@ -123,7 +128,7 @@ end
 -- A bar with little room above its slots draws them smaller (no less than 12 px).
 function L.cornerButtons(m)
   local size = math.max(12, math.min(L.CORNER_BUTTON, m.slotY - L.CORNER_GAP))
-  local right = m.capW + m.pad -- the right end of the right socket
+  local right = m.width - (m.bodyX + m.bodyW) + m.bodyCap + m.pad
   return { size = size, top = math.max(0, m.slotY - L.CORNER_GAP - size), gearRight = right,
            chatRight = right + size + L.CORNER_SPACING }
 end
@@ -332,6 +337,74 @@ function L.applyToSets(sets, done, current, barNumber)
   return currentChanged, anyChanged, done
 end
 
+-- ------------------------------------------------------------------ default Q/E potions
+L.EVERFULL_HEALTH_ID = 38645
+L.EVERFULL_MANA_ID = 38649
+L.DEFAULT_SOCKET_ITEMS = {
+  { slot = L.SOCKET_SLOTS.potion, itemId = L.EVERFULL_HEALTH_ID, useType = 'UseOnYourself' },
+  { slot = L.SOCKET_SLOTS.utility, itemId = L.EVERFULL_MANA_ID, useType = 'UseOnYourself' },
+}
+L.POTIONS_NODE = 'chaos_hotbar_potions'
+
+function L.hasMappingAction(entry)
+  local a = type(entry) == 'table' and type(entry.actionsetting) == 'table' and entry.actionsetting or nil
+  if not a then return false end
+  if (tonumber(a.useObject) or 0) > 0 then return true end
+  if type(a.chatText) == 'string' and a.chatText ~= '' then return true end
+  if a.passiveAbility ~= nil and a.passiveAbility ~= '' then return true end
+  if type(a.equipmentPreset) == 'table' and next(a.equipmentPreset) ~= nil then return true end
+  if type(a.multiActions) == 'table' and #a.multiActions > 0 then return true end
+  return false
+end
+
+function L.applyDefaultSocketItems(mappings, barNumber)
+  if type(mappings) ~= 'table' then return false end
+  barNumber = math.floor(num(barNumber) or 1)
+  local changed = false
+  for _, d in ipairs(L.DEFAULT_SOCKET_ITEMS) do
+    local existing
+    for _, e in ipairs(mappings) do
+      if type(e) == 'table' and e.actionBar == barNumber and e.actionButton == d.slot then
+        existing = e
+        break
+      end
+    end
+    if not L.hasMappingAction(existing) then
+      local setting = {
+        useObject = d.itemId,
+        useType = d.useType,
+        upgradeTier = 0,
+        useEquipSmartMode = false,
+      }
+      if existing then
+        existing.actionsetting = setting
+      else
+        mappings[#mappings + 1] = { actionBar = barNumber, actionButton = d.slot, actionsetting = setting }
+      end
+      changed = true
+    end
+  end
+  return changed
+end
+
+function L.applySocketItemsToSets(sets, done, current, barNumber)
+  done = type(done) == 'table' and done or {}
+  local anyChanged, currentChanged = false, false
+  if type(sets) ~= 'table' then return false, false, done end
+  for name, set in pairs(sets) do
+    if type(set) == 'table' and not done[name] then
+      if type(set.actionBarOptions) ~= 'table' then set.actionBarOptions = {} end
+      if type(set.actionBarOptions.mappings) ~= 'table' then set.actionBarOptions.mappings = {} end
+      if L.applyDefaultSocketItems(set.actionBarOptions.mappings, barNumber) then
+        anyChanged = true
+        if name == current then currentChanged = true end
+      end
+      done[name] = true
+    end
+  end
+  return currentChanged, anyChanged, done
+end
+
 -- ------------------------------------------------------------------ cooldown number
 -- The big number on a slot: whole seconds left rounded up, one decimal under 2 s, "1m" from 60 s, nothing without a
 -- cooldown. Also the dark fill's share (0..1, the part still to wait).
@@ -388,14 +461,16 @@ function L.settingsFor(saved, name)
   if type(e) ~= 'table' then e = {} end
   local globes = e.globes
   if globes == 'false' or globes == 0 then globes = false end
-  return { count = L.clampCount(e.count), scale = L.clampScale(e.scale), globes = globes ~= false,
+  local scale = e.scale
+  if num(e.v) ~= L.SIZE_VERSION and (scale == nil or num(scale) == L.OLD_DEFAULT_SCALE) then scale = L.DEFAULT_SCALE end
+  return { count = L.clampCount(e.count), scale = L.clampScale(scale), globes = globes ~= false,
            x = num(e.x) and math.floor(num(e.x)) or nil, lift = math.max(0, math.floor(num(e.lift) or 0)) }
 end
 
 function L.store(saved, name, s)
   saved = type(saved) == 'table' and saved or {}
   if not name then return saved end
-  saved[name] = { count = L.clampCount(s.count), scale = L.clampScale(s.scale), globes = s.globes ~= false,
+  saved[name] = { v = L.SIZE_VERSION, count = L.clampCount(s.count), scale = L.clampScale(s.scale), globes = s.globes ~= false,
                   x = s.x and math.floor(s.x) or nil, lift = math.max(0, math.floor(num(s.lift) or 0)) }
   return saved
 end

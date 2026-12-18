@@ -946,27 +946,23 @@ do
 	eq(R.nameOf(R.lookPlan(cfg, "Abyssal Rift", types), "Strong", true), nil, "looks off: own names")
 	L.enabled = true
 	-- a rift name is no monster type's name (so /m, the bestiary and the bounty board never confuse the two)
-	local pn = io.popen("find data/monster -name '*.xml'")
-	for fn in pn:lines() do
-		local f = io.open(fn)
+	local windows = package.config:sub(1, 1) == "\\"
+	local p = assert(io.popen(windows and [[dir /b /s /a-d data\monster\*.xml data\monster\*.lua]]
+		or "find data/monster -type f \\( -name '*.xml' -o -name '*.lua' \\)"))
+	local users = {}
+	for path in p:lines() do
+		local fn = path:gsub("\\", "/")
+		local f = assert(io.open(fn))
 		local t = f:read("*a")
 		f:close()
-		local n = t:match('<monster%s+name="([^"]+)"')
-		if n then
-			eq(shown[n:lower()], nil, "rift name " .. n .. " is not a monster type (" .. fn .. ")")
+		if fn:match("%.xml$") then
+			local n = t:match('<monster%s+name="([^"]+)"')
+			if n then
+				eq(shown[n:lower()], nil, "rift name " .. n .. " is not a monster type (" .. fn .. ")")
+			end
 		end
-	end
-	pn:close()
-	-- exclusive: no monster definition uses a rift family look; each omen look only by its guardian
-	local p = io.popen("find data/monster -name '*.xml' -o -name '*.lua'")
-	local users = {}
-	for fn in p:lines() do
-		-- the Ascended Omens (uber.lua) are their omens ascended and wear the omen's look on purpose
-		local f = not fn:find("/chaos/ascended/", 1, true) and io.open(fn) or nil
-		local t = f and f:read("*a") or ""
-		if f then
-			f:close()
-		end
+		-- Ascended Omens keep their guardian's look, but still need unique names.
+		if fn:find("/chaos/ascended/", 1, true) then t = "" end
 		for v in t:gmatch('<look%s+type="(%d+)"') do
 			users[tonumber(v)] = (users[tonumber(v)] or 0) + 1
 		end
@@ -974,7 +970,7 @@ do
 			users[tonumber(v)] = (users[tonumber(v)] or 0) + 1
 		end
 	end
-	p:close()
+	assert(p:close(), "could not enumerate monster definitions")
 	for v, what in pairs(all) do
 		eq(users[v], nil, what .. " look used by no monster file")
 	end

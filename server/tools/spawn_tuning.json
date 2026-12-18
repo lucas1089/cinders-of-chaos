@@ -53,7 +53,8 @@
     {"id": "H5-06", "box": [33364, 33250, 7, 33416, 33311, 7], "band": "600-1000 (top, levels 900+)", "note": "floor 7, 467 sqm south-east of the town 9 temple; 13 monsters on 1389 walkable tiles (0.9 per 100), +7"},
     {"id": "H5-07", "box": [33398, 33284, 7, 33461, 33341, 7], "band": "600-1000 (top, levels 900+)", "note": "floor 7, 514 sqm south-east of the town 9 temple; 18 monsters on 1802 walkable tiles (1.0 per 100), +10"},
     {"id": "H5-08", "box": [33203, 33433, 7, 33267, 33483, 7], "band": "600-1000 (top, levels 900+)", "note": "floor 7, 608 sqm south of the town 9 temple; 15 monsters on 1855 walkable tiles (0.8 per 100), +9"},
-    {"id": "H5-09", "box": [32958, 33319, 8, 33024, 33377, 8], "band": "600-1000 (top, levels 900+)", "note": "floor 8, 537 sqm south-west of the town 9 temple; 19 monsters on 1703 walkable tiles (1.1 per 100), +7"}
+    {"id": "H5-09", "box": [32958, 33319, 8, 33024, 33377, 8], "band": "600-1000 (top, levels 900+)", "note": "floor 8, 537 sqm south-west of the town 9 temple; 19 monsters on 1703 walkable tiles (1.1 per 100), +7"},
+    {"id": "B7-01", "box": [32930, 32730, 7, 32950, 32750, 7], "band": "5-12", "note": "O1043 map audit: the lone stock Hydra (level 73) of the Wasp hunt's shore (5-12, median 9) becomes a Flamingo like its neighbours"}
   ],
   "_move": "entries on a tile that blocks (wall, no ground), moved to the nearest free walkable tile (no protection zone, house or floor change)",
   "move": [
@@ -157,7 +158,9 @@
     {"at": [32790, 32286, 15], "to": [32789, 32286]},
     {"at": [32791, 32289, 15], "to": [32791, 32288]}
   ],
-  "remove": [],
+  "remove": [
+    {"at": [32937, 32739, 7]}
+  ],
   "_add": "new one-monster spawns on free walkable tiles of the area (at least 3 sqm from any spawn, connected to the area), each a copy of the nearest ordinary entry (no boss, no rare spawn, a monster with 10+ entries on the map)",
   "add": [
     {"area": "H4-01", "at": [33373, 31342, 2], "like": [33379, 31345, 2]},
@@ -343,6 +346,7 @@
     {"area": "H5-09", "at": [32970, 33331, 8], "like": [32969, 33325, 8]},
     {"area": "H5-09", "at": [33003, 33335, 8], "like": [32997, 33339, 8]},
     {"area": "H5-09", "at": [32984, 33336, 8], "like": [32985, 33342, 8]},
-    {"area": "H5-09", "at": [32990, 33336, 8], "like": [32985, 33342, 8]}
+    {"area": "H5-09", "at": [32990, 33336, 8], "like": [32985, 33342, 8]},
+    {"area": "B7-01", "at": [32937, 32739, 7], "like": [32937, 32745, 7]}
   ]
 }

@@ -82,6 +82,30 @@ function V.fitTitle(text, maxW, measure)
   return V.fit(text, maxW, function(t) return measure(t, last) end), last
 end
 
+-- a card name on one line when it fits (V.fitTitle), else on two lines of the caption font (UI audit 21: "Master of the
+-- Eleme.." at the card edge). Returns {lines, font}: the first line takes the most whole words that fit, the second the
+-- rest, cut with '..' when still too long. The card then shows the level in its group chip, so it keeps its height.
+function V.titleLines(text, maxW, measure)
+  text = tostring(text or '')
+  local one, font = V.fitTitle(text, maxW, measure)
+  if one == text then return { lines = { one }, font = font } end
+  local small = V.TITLE_FONTS[#V.TITLE_FONTS]
+  local words = {}
+  for w in text:gmatch('%S+') do words[#words + 1] = w end
+  if #words < 2 then return { lines = { one }, font = font } end
+  local first = words[1]
+  local n = 1
+  for i = 2, #words - 1 do
+    local try = first .. ' ' .. words[i]
+    if measure(try, small) > maxW then break end
+    first, n = try, i
+  end
+  if measure(first, small) > maxW then return { lines = { one }, font = font } end
+  local rest = table.concat(words, ' ', n + 1)
+  local second = V.fit(rest, maxW, function(t) return measure(t, small) end)
+  return { lines = { first, second }, font = small }
+end
+
 function V.panelText(d, health)
   d = clampDifficulty(d)
   local m, b = V.healthOf(health, d)

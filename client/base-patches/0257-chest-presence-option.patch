@@ -1,0 +1,70 @@
+# Chaos: the chest presence option (O1032; client/BASE.md "0257"; mods/client_settings/classes/dataset.lua,
+# options/graphics.otui; after 0001-0256). Lua and OTUI only, no engine code: the overlay module game_chestshow draws a light,
+# a name and an opening show over the quest, event and Cursed chests the player has not opened yet, and reads this option.
+#  * dataset.lua: `chestShow` (default on); its apply tells game_chestshow (`onOption(name, value)`).
+#  * options/graphics.otui: a row with one checkbox "Lights over quest and event chests" right after the effects behind
+#    characters row of 0249 and before the reset button; pt-BR in client_chaos_locale. The test
+#    client/tools/chestshow_patch_test.py reads it.
+# Without the patch the option counts as on (the module's default). Not run in a client; goes live with the next client build.
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2475,6 +2475,16 @@
+     end,
+   },
+ 
++  -- Chaos 0257 (O1032): lights, names and an opening show over the quest, event and Cursed chests (game_chestshow)
++  chestShow = {
++    value = true,
++    apply = function(value)
++      local m = modules.game_chestshow
++      if m and m.onOption then m.onOption('chestShow', value) end
++      return true
++    end,
++  },
++
+   -- Chaos (base patch 0154): show every entry of the top menu, not only the unlocked systems (client_chaos_topbar)
+   showWholeMenu = {
+     value = false,
+--- a/mods/client_settings/options/graphics.otui
++++ b/mods/client_settings/options/graphics.otui
+@@ -1149,6 +1149,40 @@
+         image-source: /images/skin/show-gui-help-grey
+         !tooltip: tr('Spell and hit effects are drawn under the characters and monsters, so an effect\nnever hides who stands there. Effects on empty tiles do not change. Off is the\nold look, with every effect over the characters.')
+ 
++    FlatPanel
++      size: 505 30
++      anchors.top: prev.bottom
++      anchors.left: parent.left
++      anchors.right: parent.right
++      margin-top: 5
++      margin-left: 4
++      margin-right: 4
++
++      SettingsCheckBox
++        id: chestShow
++        size: 12 12
++        !text: tr('Lights over quest and event chests')
++        font: $var-cip-font
++        text-auto-resize: true
++        color: $var-text-cip-color
++        text-offset: 14 -2
++        anchors.left: parent.left
++        anchors.verticalCenter: parent.verticalCenter
++        margin-left: 16
++        image-source: /images/ui/checkbox
++        image-clip: 0 0 12 12
++        @onSetup: |
++          local value = modules.client_settings.getOption('chestShow')
++          self:setChecked(value ~= false)
++
++      UIWidget
++        size: 12 12
++        anchors.right: parent.right
++        anchors.verticalCenter: parent.verticalCenter
++        margin-right: 5
++        image-source: /images/skin/show-gui-help-grey
++        !tooltip: tr('Quest chests, event chests and the Cursed Chest you have not opened yet glow\nwith a column of light in their colour and show their name. Opening one plays a\nburst and shows what you got. At most eight chests shine at once.')
++
+     Button
+       id: resetButton
+       size: 43 20

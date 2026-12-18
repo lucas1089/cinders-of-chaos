@@ -59,7 +59,7 @@ BountyRow < ChaosKitCard
     margin-right: 8
     height: 14
     text-align: left
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #e3c04f
     phantom: false
 
@@ -120,7 +120,7 @@ BountyPanel < UIWidget
     anchors.right: parent.right
     height: 18
     text-auto-resize: true
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #e3c04f
 
   UIWidget

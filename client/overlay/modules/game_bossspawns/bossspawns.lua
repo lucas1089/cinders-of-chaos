@@ -11,6 +11,8 @@
 
 local OPCODE = 217
 local V = BossSpawnsView
+-- O1045: a boss of ours by its pt-BR name in pt-BR (client_chaos_locale ChaosLocale.bossName), else the name as it came
+local function bossName(n) local CL = rawget(_G, 'ChaosLocale'); return (CL and CL.bossName and CL.bossName(n)) or n end
 
 local window
 local data
@@ -135,7 +137,7 @@ local function render()
       for _, r in ipairs(g.rows) do
         local w = g_ui.createWidget('BossSpawnsRow', list)
         setCreature(w.creature, r.o)
-        w.name:setText(tostring(r.n or '?'))
+        w.name:setText(bossName(tostring(r.n or '?')))
         w.level:setText(V.levelText(r))
         w.loc:setText(tostring(r.loc or ''))
         w.coords:setText(V.where(r))

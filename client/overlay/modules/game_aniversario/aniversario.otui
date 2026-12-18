@@ -76,7 +76,7 @@ ChaosKitMainWindow
     anchors.right: parent.right
     text-align: center
     height: 22
-    color: #ffc46a
+    color: #ffd040
 
   ChaosKitDisplay
     id: countdown
@@ -164,7 +164,7 @@ ChaosKitMainWindow
       text-align: left
       height: 18
       phantom: true
-      !text: tr('Memória')
+      !text: tr('Memory board')
 
     UIWidget
       id: memRows

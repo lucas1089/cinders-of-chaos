@@ -28,8 +28,8 @@ eq(A.LEVEL < 1, true, 'the bed stays under the channel')
 eq(A.gain({ enabled = true, volume = 60 }) > A.gain({ enabled = true, volume = 30 }), true, 'louder slider, louder bed')
 
 -- 3. biomes and files: the server's kinds, one file each
-local server = { 'crypt', 'cave', 'forest', 'swamp', 'desert', 'snow', 'lava', 'sky', 'town', 'shore' }
-eq(#A.BIOMES, #server, 'ten biomes')
+local server = { 'crypt', 'cave', 'forest', 'swamp', 'desert', 'snow', 'lava', 'sky', 'town', 'shore', 'hell', 'void', 'plains' }
+eq(#A.BIOMES, #server, 'thirteen biomes')
 for i, b in ipairs(server) do
   eq(A.BIOMES[i], b, 'biome ' .. i)
   eq(A.isBiome(b), true, b .. ' known')

@@ -4,6 +4,8 @@
 -- syncKey / syncDecide: send only on change, tell a viewer that the last Templar is gone; syncPrune; syncDue: at most one
 -- check per second) and the glue in templar_combat.lua against a mocked engine: the 4 s holy_spiral effect is gone, a message
 -- goes out on login / entering view / a party change / a Templar leaving, never twice for the same state.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("templar_aura_sync_test", "ls")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -35,9 +37,11 @@ local function readFile(path)
 end
 -- no other server script and no other client module names 118 as an opcode
 local others = 0
+local scanned = 0
 for _, cmd in ipairs({"ls data/scripts/chaos/*.lua", "ls ../client/overlay/modules/*/*.lua"}) do
 	local ph = io.popen(cmd .. " 2>/dev/null")
 	for file in ph:lines() do
+		scanned = scanned + 1
 		local s = readFile(file)
 		local own = file:find("templar_", 1, true) or file:find("game_chestaura", 1, true) or file:find("chaos_constants", 1, true)
 		if s and not own and not file:find("_test.lua", 1, true)
@@ -48,6 +52,7 @@ for _, cmd in ipairs({"ls data/scripts/chaos/*.lua", "ls ../client/overlay/modul
 	end
 	ph:close()
 end
+POSIX.found(scanned, "the Chaos scripts and client module scripts")
 eq(others, 0, "no other script or module on 118")
 
 -- ------------------------------------------------------------------ the pure rules

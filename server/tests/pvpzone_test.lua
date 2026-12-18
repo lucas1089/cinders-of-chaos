@@ -9,6 +9,8 @@
 -- Part 2, pvpzone.lua on a mocked engine: entering, protection, attack rules, damage scaling, monster embers, a defeat
 -- with the pile, the killer's pickup, reputation, anti-farming, banking at a safe exit, login inside, leaving by a
 -- teleport, the contest with its warden and the faction-wide buff.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("pvpzone_test", "ls", "cat")
 if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
 	dofile("data/scripts/chaos/timezone_core.lua")
 end
@@ -61,27 +63,33 @@ for name, num in pairs(opcodes) do
   if name ~= "pvpZone" then check(num ~= 193, "193 not used by ChaosOpcodes." .. name) end
 end
 -- the client: no other module on 193
+local scanned = 0
 local ls = io.popen("ls ../client/overlay/modules")
 for dir in ls:lines() do
   if dir ~= "game_pvpzone" then
     local p = io.popen("cat ../client/overlay/modules/" .. dir .. "/*.lua 2>/dev/null")
     local text = p:read("*a")
+    scanned = scanned + (text ~= "" and 1 or 0)
     p:close()
     check(not text:find("OPCODE = 193", 1, true), "client module " .. dir .. " does not use 193")
   end
 end
+POSIX.found(scanned, "the client module scripts")
 ls:close()
 -- storages 7100520 - 7100529: inside the Chaos range and used by no other script
 for k, v in pairs(cfg.storage) do
   check(v >= 7100520 and v <= 7100529, "storage " .. k .. " in the reserved block")
 end
+local scanned = 0
 local scripts = io.popen("ls data/scripts/chaos/*.lua data/lib/*.lua data/spells/chaos/*.lua")
 for path in scripts:lines() do
+	scanned = scanned + 1
   if not path:find("pvpzone") then
     local text = (readFile(path) or ""):gsub("[^\n]*pvpZone[^\n]*", ""):gsub("%-%- [^\n]*7100520 %- 7100529[^\n]*", "")
     check(not text:find("71005[2][0-9]"), "storage block 7100520-7100529 free in " .. path)
   end
 end
+POSIX.found(scanned, "the server scripts")
 scripts:close()
 
 -- ====================================================================== the instances and the layout

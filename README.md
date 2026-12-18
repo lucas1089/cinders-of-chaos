@@ -7,10 +7,12 @@ O guia do jogo para jogadores agora está em [docs/GAME_GUIDE.md](docs/GAME_GUID
 
 | Data | O quê |
 |---|---|
-| 31/10/2026 15:00 | Beta, primeiro fim de semana |
-| 07/11/2026 15:00 | Beta, segundo fim de semana |
+| 31/10/2026 15:00 | Beta, primeiro fim de semana (já passou) |
+| 07/11/2026 15:00 | Beta, segundo fim de semana (já passou) |
+| Sex 29/01/2027 15:00 | Abertura prevista do beta (horário de Brasília, docs/BETA.md) |
+| Dom 21/02/2027 23:00 | Encerramento previsto do beta (horário de Brasília) |
 | Entre o beta e o lançamento | Wipe completo do beta (a tabela `chaos_beta_testers` fica) |
-| Em breve (data em aberto, decisão de 10/11/2026) | Lançamento. Começam a Season 1, a Season 1 de PvP e o Founder Pack. Para fixar a data: uma linha em `launch_config.lua` (docs/LAUNCH.md) |
+| Data em aberto | Lançamento. Começam a Season 1, a Season 1 de PvP e o Founder Pack. Para fixar a data: uma linha em `launch_config.lua` (docs/LAUNCH.md) |
 | 4 semanas depois do lançamento | Fim do Founder Pack, nunca mais volta |
 | 30 dias depois do lançamento | Fim do bônus de 15% dos criadores |
 | 8 semanas depois do lançamento | Fim da Season 1 de PvP |
@@ -21,7 +23,7 @@ Patch notes toda quarta. Weekend Ritual toda sexta 18:00 até domingo 23:59, bos
 
 ## Só eu posso fazer
 
-### Antes do beta (31/10, os dois fins de semana já passaram)
+### Antes do beta (abertura prevista para 29/01/2027 15:00; os fins de semana de 31/10 e 07/11 já passaram)
 O que o repositório não prova (estado do VPS, chaves) fica aberto até você confirmar.
 - [ ] Servidor do beta com o código do título "Beta Tester" desde o primeiro fim de semana.
 - [ ] Fuso do VPS em São Paulo: app admin, aba Comandos > Ações rápidas > Sistema (VPS) > Saúde e espaço > Ver fuso horário, depois Ajustar para São Paulo, depois reiniciar o jogo (Painel > Servidor). No shell: `chaos-ctl.sh timezone` e `chaos-ctl.sh timezone set` (ou `sudo timedatectl set-timezone America/Sao_Paulo`).
@@ -36,7 +38,7 @@ O que o repositório não prova (estado do VPS, chaves) fica aberto até você c
 - [ ] Testar "Publicar update" no app admin com um update que troca o `chaos.pack` (timeout de 30 s).
 - [ ] Baixar e testar o app de gestão: GitHub > Releases > a `admin-desktop-v*` mais nova (hoje `admin-desktop-v0.4.1`, de 08/11) > `cinders-admin.exe`.
 - [ ] Advogado: Termos de Doação seção 7 (15% dos criadores na janela de lançamento) e as outras cláusulas de [docs/OWNER_TODO.md](docs/OWNER_TODO.md).
-- [ ] Discord: criar o servidor, ativar Comunidade, colocar o ícone e o banner (`website/art/`), webhooks do jogo, link em `CHAOS_DISCORD_URL`.
+- [ ] Discord: criar o servidor, ativar Comunidade, colocar o ícone e o banner (`website/art/`), webhooks do jogo, link em `CHAOS_DISCORD_URL`. Convite atual: https://discord.gg/xmGEdHxFM (17/12/2026). Ele expira por volta de 16/01/2027, antes do beta: troque por um convite sem validade.
 - [ ] Domínio, hospedagem com proteção DDoS, SMTP, reCAPTCHA, Mercado Pago e PayPal ao vivo, chaves do updater e do client. Lista completa em [docs/OWNER_TODO.md](docs/OWNER_TODO.md).
 - [ ] Lugar no hub para assinantes: precisa de tiles novos no mapa.
 

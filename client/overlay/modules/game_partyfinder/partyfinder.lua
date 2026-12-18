@@ -10,7 +10,7 @@
 --                     | badge {n} | notice {text, kind} | nudge {text, a, n} (players look for a group for the content you
 --                     entered: a toast with [Join] that opens the browse tab)
 -- The server pushes a new list while the window is open; the time left counts down here every second. A new
--- application shows a toast and a badge on the Social menu (also while the window is closed). Menu: Social > Party
+-- application shows a toast and a badge on the Social menu (also while the window is closed). Menu: Hunt > Party
 -- Finder (added with ChaosTopBar.addEntry), hotkey Alt+L (O389). O389 also: hunts (with their level band), a level
 -- band (min and max), a note from a fixed list (init.notes) next to the filtered free note.
 

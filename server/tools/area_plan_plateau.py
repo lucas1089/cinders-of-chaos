@@ -73,7 +73,37 @@ def spec(plan):
         return None
     rng_of = lambda v, d: (v, v) if isinstance(v, int) else tuple(v or d)
     return dict(count=p['count'], size=tuple(p.get('size', (12, 16))), height=rng_of(p.get('height'), (1, 1)),
-                ramps=rng_of(p.get('ramps'), (1, 2)), zones=list(p.get('zones', ())), pair=p.get('pair', 0))
+                ramps=rng_of(p.get('ramps'), (1, 2)), zones=list(p.get('zones', ())), pair=p.get('pair', 0),
+                pool=bool(p.get('pool')))
+
+
+POOL_FAMS = ('lava', 'hell_lava', 'nat_lava', 'nat_redlava', 'p24_lava', 'water_deep')
+POOL_IN = 3         # O1054: the pool of a ring plateau lies this many tiles inside the top's lip (a walkable ring of 2)
+
+
+def pool_family(meta):
+    """O1054: the blocking pool family of the biome for a ring plateau (lava first, then deep water), or None"""
+    fams = meta['families']
+    for f in POOL_FAMS:
+        if f in fams and not fams[f].get('walk', True) and fams[f]['grounds'] and fams[f]['grounds'][0] is not None:
+            return f
+    return None
+
+
+def pool_cells(lv):
+    """O1054: (level, cells) of the pool of a ring plateau: the top level's built cells POOL_IN inside its edge, off the
+    stairs of that level by 2"""
+    L = max(lv)
+    d = lv[L]
+    P = erode(d['built'], POOL_IN) - ring(d['stairs_top'] | d['stairs_low'], 2) - d['stairs_top'] - d['stairs_low']
+    # a ragged shore: about two in five cells of the pool's own edge, picked by position, stay ground (no square pool)
+    P = P - {c for c in rim(P) if (c[0] * 73 + c[1] * 151) % 5 < 2}
+    P = erode(P, 0)
+    if P:
+        P = max(_groups(P), key=lambda g: (len(g), min(g)))
+        # no lone corner: a pool cell keeps two pool sides
+        P = {c for c in P if sum((c[0] + dx, c[1] + dy) in P for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))) >= 2}
+    return L, set(P)
 
 
 def cliff_art(palette, path=CLIFF_ART):
@@ -385,6 +415,13 @@ def place_all(plan, zrect, walk, tiles, special, avoid, arrival, meta, mats, kit
         bd['fz'][LIP_FAM] = bd['fz'][cfam]
         bd['rules'][(LIP_FAM, '*')] = 'cliff_lip_' + cliff_palette(cfam)
         bd['pieces'] = dict(bd['pieces'], **{'cliff_lip_' + cliff_palette(cfam): art['lip']})
+    if sp['pool']:      # O1054: the pool family of a ring plateau
+        pf = pool_family(meta)
+        if pf:
+            bd['pool'], bd['pool_ground'] = pf, meta['families'][pf]['grounds'][0]
+            bd['fam_ground'] = {f: d['grounds'][0] for f, d in meta['families'].items() if d['grounds']}
+        else:
+            Wn('plateaus: the biome has no pool ground (lava or deep water); the plateaus have no pool')
     water = {k for k, t in tiles.items() if (fam_of.get(t['ground']) or '').startswith('water')}
     pick = sp['zones'] or [z['id'] for z in sorted(plan['zones'], key=lambda z: z['id'])
                            if z['floor'] == 1 and z.get('role', 'hunt') not in ('boss', 'camp') and not z.get('pz')]
@@ -549,7 +586,16 @@ def _site(k, zid, height, Gl, G2l, zr, walk, tiles, bad, arrival, bd, sp, rng, r
                 why['no ramp to the upper tier'] = why.get('no ramp to the upper tier', 0) + 1
                 continue
         lv = levels_of(G, r1, G2, r2)
-        st = _stamp_sets(lv, G, z, walk, tiles, bd)
+        st = None
+        if sp.get('pool') and bd.get('pool') and not kitm:     # O1054: a ring round a pool on the top
+            PL_, P = pool_cells(lv)
+            if len(P) >= 4:
+                st = _stamp_sets(lv, G, z, walk, tiles, bd, pool=(PL_, P))
+            if st is None:
+                why['no pool fits on top'] = why.get('no pool fits on top', 0) + 1
+                continue
+        else:
+            st = _stamp_sets(lv, G, z, walk, tiles, bd)
         if st is None:
             why['a ramp tile not walkable'] = why.get('a ramp tile not walkable', 0) + 1
             continue
@@ -570,7 +616,7 @@ def _site(k, zid, height, Gl, G2l, zr, walk, tiles, bad, arrival, bd, sp, rng, r
     return None
 
 
-def _stamp_sets(lv, G, z, walk, tiles, bd):
+def _stamp_sets(lv, G, z, walk, tiles, bd, pool=None):
     """the tiles of the plateau, the walkable tiles after it and the tiles that must be reached; None when a ramp's
     tiles do not come out walkable or a border set is missing"""
     new_walk = set(walk)
@@ -604,7 +650,29 @@ def _stamp_sets(lv, G, z, walk, tiles, bd):
 
         lipc = (solid - d['face'] - hide.get(L, set())) if (L and bd.get('art') and not kit) else set()
 
-        def fam_at(c, L=L, zz=zz, solid=solid, area=area, stairs=stairs, lipc=lipc, kitlip=kitlip):
+        pc = pool[1] if pool and pool[0] == L else set()
+        swap = {}       # O1054: a ground round the pool with no edge over it takes the top's ground that has one
+        if pc:
+            pf = bd['pool']
+            ruled = lambda f: bool(bd['rules'].get((f, pf)) or bd['rules'].get((f, '*')))
+            count = {}
+            for c in d['built'] - pc - solid:
+                f = fam_of.get(tiles[(c[0], c[1], z)]['ground'])
+                if f and ruled(f) and bd['fwalk'].get(f, True):
+                    count[f] = count.get(f, 0) + 1
+            if not count:
+                return None
+            best = max(sorted(count), key=lambda f: count[f])
+            for c in ring(pc, 1) & (d['built'] - solid):
+                f = fam_of.get(tiles[(c[0], c[1], z)]['ground'])
+                if not (f and ruled(f)):
+                    swap[c] = best
+
+        def fam_at(c, L=L, zz=zz, solid=solid, area=area, stairs=stairs, lipc=lipc, kitlip=kitlip, pc=pc, swap=swap):
+            if c in pc:
+                return bd['pool']
+            if c in swap:
+                return swap[c]
             if c in lipc:
                 return LIP_FAM
             if c in kitlip:
@@ -628,6 +696,16 @@ def _stamp_sets(lv, G, z, walk, tiles, bd):
                     return None
                 plan[t] = dict(ground=cground, items=got[0], walk=False, lip=True)
                 continue
+            if c in pc:      # O1054: the pool of a ring plateau, with the top's edge laid over it
+                got = pieces_for(c, fam_at, bd)
+                if got is None:
+                    return None
+                for dx, dy in D8:
+                    g = fam_at((c[0] + dx, c[1] + dy))
+                    if g and g != bd['pool'] and not (bd['rules'].get((g, bd['pool'])) or bd['rules'].get((g, '*'))):
+                        return None     # a ground round the pool with no edge over it: no pool on this plateau
+                plan[t] = dict(ground=bd['pool_ground'], items=got[0], walk=False, pool=True)
+                continue
             if c in solid:
                 own = kit and c in vis.get(L, {})
                 plan[t] = dict(ground=tiles[(c[0], c[1], z)]['ground'] if own else cground, items=[], walk=False)
@@ -643,6 +721,8 @@ def _stamp_sets(lv, G, z, walk, tiles, bd):
                 return None
             pcs, cliff = got
             base_walk = (t in walk) if L == 0 else True
+            if c in swap:
+                ground = bd['fam_ground'][swap[c]]
             plan[t] = dict(ground=ground, items=pcs, walk=base_walk and not cliff)
     if bd.get('art'):        # O746: the face pieces on the visible face tiles, the ends beside them
         for L, d in lv.items():
@@ -735,6 +815,9 @@ def _commit(k, zid, height, lv, G, G2, r1, r2, z, st, walk, tiles, bd, stairs_up
                          feet=sorted(t for t in plan if t[2] == z and plan[t]['items'] and t[:2] not in lv[0]['solid'])),
                faces=sorted((t, plan[t]['face'], plan[t]['items'][0]) for t in plan if plan[t].get('face')),
                kit=bool(bd.get('art') and bd['art'].get('kit')))
+    pool_t = sorted(t for t, p in plan.items() if p.get('pool'))
+    if pool_t:
+        rec['pool'] = pool_t     # O1054: the pool of a ring plateau (only then in the record: a held plan keeps its bytes)
     return rec
 
 
@@ -807,7 +890,7 @@ def manifest_of(rec, dist):
                 footprint=len(rec['foot']), top=[dict(z=lv['z'], tiles=len(lv['built']), walkable=len(lv['walk']))
                                                  for lv in rec['levels']],
                 ramps=[dict(low=list(r['low']), top=list(r['top']), climb=C.CLIMB[r.get('heading', 'n')]) for r in rec['ramps']],
-                entry_to_top=min(steps) if steps else None)
+                entry_to_top=min(steps) if steps else None, **({'pool': len(rec['pool'])} if rec.get('pool') else {}))
 
 
 def border_gaps(result, skip_ids=()):

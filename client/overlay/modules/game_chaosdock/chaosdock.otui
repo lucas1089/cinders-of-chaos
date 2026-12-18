@@ -26,7 +26,7 @@ ChaosDockTab < ChaosKitTab
 
   UILabel
     id: label
-    font: Verdana-9px-antialiased
+    font: verdana-9px-rounded
     color: #b5a68e
     text-align: center
     anchors.bottom: parent.bottom
@@ -38,7 +38,7 @@ ChaosDockTab < ChaosKitTab
     visible: false
 
     $mobile:
-      font: verdana-11px-antialised
+      font: verdana-11px-rounded
       height: 16
       visible: true
 
@@ -114,7 +114,7 @@ ChaosDockPanel < UIWidget
     anchors.top: title.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 8
+    margin-top: 4
     height: 32
     focusable: false
     layout:
@@ -152,7 +152,7 @@ ChaosDockPanel < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-top: 4
+    margin-top: 2
     clipping: true
     focusable: false
 
@@ -178,7 +178,7 @@ ChaosDockPanel < UIWidget
     anchors.top: content.top
     anchors.left: content.left
     anchors.right: content.right
-    margin-top: 16
+    margin-top: 8
     margin-left: 8
     margin-right: 8
     text-align: center

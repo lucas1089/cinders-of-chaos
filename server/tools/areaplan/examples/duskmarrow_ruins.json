@@ -1,0 +1,35 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "duskmarrow_ruins",
+  "name": "Duskmarrow Ruins",
+  "biome": "waste",
+  "size": [110, 88],
+  "floors": 1,
+  "level": [40, 90],
+  "seed": 83022,
+  "repair_reach": true,
+  "ruin": 45,
+  "decoration": "normal",
+  "light": "normal",
+  "town": {"style": "ruins", "gardens": 0},
+  "zones": [
+    {"id": "ruins", "floor": 1, "shape": "room", "size": [40, 32], "place": "center", "role": "camp", "pz": true, "ragged": true},
+    {"id": "dunes", "floor": 1, "size": [22, 16], "place": "northwest", "ragged": true},
+    {"id": "saltway", "floor": 1, "size": [22, 16], "place": "southeast", "ragged": true}
+  ],
+  "paths": [
+    {"from": "ruins", "to": "dunes", "width": 4, "style": "wild"},
+    {"from": "ruins", "to": "saltway", "width": 4, "style": "wild"}
+  ],
+  "buildings": [
+    {"id": "old_shrine", "kind": "temple", "zone": "ruins", "ruin": 0,
+     "npc": {"name": "Warden Sabek", "new": true, "lines": ["The walls fell, |PLAYERNAME|. We stayed."]}},
+    {"id": "sand_store", "kind": "shop", "zone": "ruins", "wall": "ruin", "floor": "flagstone",
+     "npc": {"name": "Trader Ilsa", "new": true, "lines": ["Water costs more than gold here, |PLAYERNAME|."]}},
+    {"id": "broken_house", "kind": "house", "zone": "ruins"},
+    {"id": "fallen_hall", "kind": "house", "zone": "ruins", "ruin": 60}
+  ],
+  "entry": {"zone": "ruins"},
+  "exit": {"zone": "ruins"},
+  "notes": "Example plan of towns (O1054): a desert town of ruined walls. The plan's ruin share breaks the walls; the town field in the ruins style lays cracked trails from the doors, a brazier where each meets the square or a path, a square, a shrine as the landmark, a well and a crate and a barrel by each house."
+}

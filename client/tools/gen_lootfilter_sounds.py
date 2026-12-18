@@ -7,20 +7,29 @@ Every sound is synthesised here from sine waves and noise (no recorded audio): s
   ping.ogg     one short high ping
   drum.ogg     a low thump with a falling pitch and a little noise
   fanfare.ogg  three rising notes, the last one held
-python3 -I client/tools/gen_lootfilter_sounds.py   (needs numpy and ffmpeg with libvorbis; writes into
-client/overlay/modules/game_lootfilter/sounds/). The output is the same on every run (fixed noise seed, bitexact)."""
+python3 -I client/tools/gen_lootfilter_sounds.py           (needs numpy and ffmpeg with libvorbis; writes into
+client/overlay/modules/game_lootfilter/sounds/). The output is the same on every run (fixed noise seed, bitexact).
+python3 -I client/tools/gen_lootfilter_sounds.py --check   exit 1 when a file is missing, is no Ogg file, has an odd size or
+                                                           decodes longer than MAX_SECONDS, or a file is no sound of this
+                                                           generator (no numpy, no ffmpeg; O1036)"""
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import struct
 import wave
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # --check needs no numpy
+    np = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'overlay', 'modules', 'game_lootfilter', 'sounds')
 RATE = 22050
+MIN_BYTES, MAX_BYTES = 1500, 30000
+MAX_SECONDS = 1.2   # the engine keeps a sound of at most 100000 decoded bytes in its cache: 2.26 s at 22050 Hz mono
 
 
 def t_axis(seconds):
@@ -97,7 +106,50 @@ def write_wav(path, sig):
         w.writeframes(data)
 
 
-def main():
+def ogg_seconds(path):
+    """length from the last Ogg page's granule position and the identification header's rate (no decoder needed)"""
+    data = open(path, 'rb').read()
+    i = data.find(b'\x01vorbis')
+    rate = struct.unpack('<I', data[i + 12:i + 16])[0] if i >= 0 else None
+    last = data.rfind(b'OggS')
+    if last < 0 or not rate:
+        return None
+    return struct.unpack('<q', data[last + 6:last + 14])[0] / float(rate)
+
+
+def check():
+    bad = []
+    for name in SOUNDS:
+        path = os.path.join(OUT, name + '.ogg')
+        if not os.path.isfile(path):
+            bad.append(name + '.ogg is missing')
+            continue
+        with open(path, 'rb') as f:
+            head = f.read(4)
+        size = os.path.getsize(path)
+        if head != b'OggS':
+            bad.append(name + '.ogg is not an Ogg file')
+            continue
+        if not MIN_BYTES <= size <= MAX_BYTES:
+            bad.append('%s.ogg has %d bytes, expected %d to %d' % (name, size, MIN_BYTES, MAX_BYTES))
+        secs = ogg_seconds(path)
+        if secs is None or not 0.1 <= secs <= MAX_SECONDS:
+            bad.append('%s.ogg lasts %r s, expected 0.1 to %.1f' % (name, secs, MAX_SECONDS))
+    for f in sorted(os.listdir(OUT)) if os.path.isdir(OUT) else []:
+        if f.endswith('.ogg') and f[:-4] not in SOUNDS:
+            bad.append(f + ' is no sound of this generator')
+    for line in bad:
+        print('FAIL ' + line)
+    if not bad:
+        print('loot filter sounds ok (%s)' % ', '.join(SOUNDS))
+    return 1 if bad else 0
+
+
+def main(argv=()):
+    if '--check' in argv:
+        return check()
+    if np is None:
+        sys.exit('numpy is needed to write the sounds')
     ffmpeg = shutil.which('ffmpeg')
     if not ffmpeg:
         sys.exit('ffmpeg (with libvorbis) is needed to write the .ogg files')
@@ -110,7 +162,8 @@ def main():
             subprocess.run([ffmpeg, '-loglevel', 'error', '-y', '-i', wav, '-map_metadata', '-1', '-fflags', '+bitexact',
                             '-flags:a', '+bitexact', '-c:a', 'libvorbis', '-q:a', '4', ogg], check=True)
             print('wrote', os.path.relpath(ogg), os.path.getsize(ogg), 'bytes')
+    return check()
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main(sys.argv[1:]))

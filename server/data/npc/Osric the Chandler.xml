@@ -4,7 +4,7 @@
      server/tools/install_candlemarks.py. Osric the Chandler opens the window. -->
 <npc name="Osric the Chandler" script="osric_the_chandler.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="133" head="78" body="58" legs="76" feet="115" addons="1" />
+	<look type="1213" head="76" body="111" legs="129" feet="95" addons="1" />
 	<parameters>
 		<parameter key="message_greet" value="Welcome, |PLAYERNAME|. Every half hour you spend among us burns a mark into my candles. Care to see my {wares}?" />
 		<parameter key="message_farewell" value="Keep your wick dry, |PLAYERNAME|." />

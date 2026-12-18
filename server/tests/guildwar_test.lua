@@ -80,6 +80,7 @@ ok(declare({stake = 500000, bank = 400000}):find("400,000"), "a bank too small")
 eq(declare({stake = 500000, bank = 500000}), nil, "a stake the bank holds")
 ok(declare({stake = 500000, bank = 10 ^ 9, seasonBank = true}):find("Season"), "season characters: no bank")
 ok(C.declareError(base, {enabled = false}), "closed")
+ok(declare({noPvp = true}):find("non%-PvP"), "F4 no-pvp contingency refuses declare")
 
 -- ---------------------------------------------------------------- answering
 local function pending(over)
@@ -109,6 +110,9 @@ ok(answer("accept", {now = 1000}):find("expired"), "an expired offer")
 ok(answer("accept", nil, pending({status = "active"})), "not pending any more")
 ok(answer("accept", {wars = cfg.maxWars + 1}), "the accepting guild is full")
 ok(answer("accept", {seasonBank = true}):find("Season"), "season bank")
+ok(answer("accept", {noPvp = true}):find("non%-PvP"), "F4 no-pvp contingency refuses accept")
+eq(answer("decline", {noPvp = true}), nil, "F4 no-pvp contingency still allows decline")
+eq(answer("cancel", {guildId = 1, noPvp = true}), nil, "F4 no-pvp contingency still allows cancel")
 eq(answer("cancel", {guildId = 1}), nil, "the declarer takes it back")
 ok(answer("cancel", {guildId = 2}), "the other guild cannot cancel")
 ok(answer("surrender"), "no surrender of an offer")
@@ -162,6 +166,9 @@ eq((C.outcome(w2, "surrender", 1)), 2, "a surrender: the other side wins whateve
 eq((C.outcome(w2, "disband", 2)), 1, "a disbanded guild loses")
 eq((C.outcome(pending({kills1 = 4, kills2 = 4}), "time")), 0, "a tie at the time is a draw")
 eq((C.outcome(pending({kills1 = 1, kills2 = 4}), "time")), 2, "more kills at the time")
+eq((C.outcome(pending({kills1 = 1, kills2 = 4}), "time", nil, true)), 0, "F4 no-pvp: time end with partial score is a draw")
+eq((C.outcome(pending({kills1 = 4, kills2 = 1}), "staff", nil, true)), 0, "F4 no-pvp: staff end with partial score is a draw")
+eq(select(2, kill({noPvp = true})), "no-pvp", "F4 no-pvp: kills do not count")
 ok(C.timeUp(pending({status = "active", endsAt = 50}), 50), "time up")
 ok(not C.timeUp(pending({status = "active", endsAt = 50}), 49), "not yet")
 ok(C.offerExpired(pending({expiresAt = 50}), 50), "offer expired")
@@ -646,6 +653,73 @@ eq(DB.wars[wid5].status, "ended", "ended by the time")
 eq(DB.wars[wid5].winner, 0, "a draw")
 eq(bank[1], b1 + 100000, "draw: stake 1 back")
 eq(bank[2], b2 + 100000, "draw: stake 2 back")
+
+-- F4 contingency: switching worldType to no-pvp mid-beta
+do
+	WORLD_TYPE_NO_PVP, WORLD_TYPE_PVP = 1, 2
+	local worldType = WORLD_TYPE_PVP
+	local origGetWorldType = Game.getWorldType
+	Game.getWorldType = function() return worldType end
+	-- start one active war with a partial score (3:1) and one pending offer while still on PvP
+	W.lastDeclare = {}
+	NOW = NOW + cfg.pairCooldownHours * 3600
+	eq((W.declare(lead1, {target = "Iron Crows", fragLimit = 25, hours = 6, stake = 150000})), true, "F4 setup: declare on pvp")
+	local activeId = DB.nextId
+	eq((W.accept(lead2, activeId)), true, "F4 setup: accept on pvp")
+	W.wars[activeId].kills1, W.wars[activeId].kills2 = 3, 1
+	-- switch to no-pvp: declare and accept are refused, active war keeps running until time up
+	worldType = WORLD_TYPE_NO_PVP
+	eq(W.isNoPvp(), true, "F4: detects no-pvp")
+	W.lastDeclare = {}
+	local okDecl, whyDecl = W.declare(lead1, {target = "Lone Guild", fragLimit = 25, hours = 6, stake = 0})
+	eq(okDecl, false, "F4: declare refused on no-pvp")
+	ok(whyDecl and whyDecl:find("non%-PvP"), "F4: declare refusal names non-PvP")
+	-- a kill in no-pvp does not count toward the active war
+	W.onKill(lead2, lead1)
+	eq(W.wars[activeId].kills1, 3, "F4: kill in no-pvp does not advance score")
+	-- active war does not end early on tick; at endsAt it finishes as a draw refunding both stakes with 0 fee
+	W.think()
+	eq(DB.wars[activeId].status, "active", "F4: switching to no-pvp does not end active war early")
+	local nb1, nb2 = bank[1], bank[2]
+	NOW = NOW + 6 * 3600
+	W.think()
+	eq(DB.wars[activeId].status, "ended", "F4: active war finishes at its chosen end time")
+	eq(DB.wars[activeId].winner, 0, "F4: finishes as draw despite 3:1 partial score")
+	eq(DB.wars[activeId].fee, 0, "F4: zero fee on no-pvp draw")
+	eq(bank[1], nb1 + 150000, "F4: guild 1 stake returned in full")
+	eq(bank[2], nb2 + 150000, "F4: guild 2 stake returned in full")
+	-- pending offer made before switch: accept is refused on no-pvp, expiry refunds stake
+	worldType = WORLD_TYPE_PVP
+	W.lastDeclare = {}
+	NOW = NOW + cfg.pairCooldownHours * 3600
+	eq((W.declare(lead1, {target = "Iron Crows", fragLimit = 25, hours = 6, stake = 120000})), true, "F4 setup: pending offer on pvp")
+	local pendId = DB.nextId
+	local pb1 = bank[1]
+	worldType = WORLD_TYPE_NO_PVP
+	local okAcc, whyAcc = W.accept(lead2, pendId)
+	eq(okAcc, false, "F4: accept refused on no-pvp")
+	ok(whyAcc and whyAcc:find("non%-PvP"), "F4: accept refusal names non-PvP")
+	NOW = NOW + cfg.offerHours * 3600
+	W.think()
+	eq(DB.wars[pendId].status, "expired", "F4: pending offer expires in 24h")
+	eq(bank[1], pb1 + 120000, "F4: expired offer returns stake")
+	-- staff /guildwar end in no-pvp with partial score also refunds both stakes with 0 fee
+	worldType = WORLD_TYPE_PVP
+	W.lastDeclare = {}
+	NOW = NOW + cfg.pairCooldownHours * 3600
+	eq((W.declare(lead1, {target = "Iron Crows", fragLimit = 25, hours = 6, stake = 110000})), true, "F4 setup: staff-end war")
+	local staffId = DB.nextId
+	eq((W.accept(lead2, staffId)), true, "F4 setup: staff-end accepted")
+	W.wars[staffId].kills1, W.wars[staffId].kills2 = 5, 2
+	worldType = WORLD_TYPE_NO_PVP
+	local sb1, sb2 = bank[1], bank[2]
+	eq(W.finish(W.wars[staffId], "staff"), true, "F4: staff end succeeds")
+	eq(DB.wars[staffId].winner, 0, "F4: staff end on no-pvp is a draw despite 5:2 score")
+	eq(DB.wars[staffId].fee, 0, "F4: staff end on no-pvp charges 0 fee")
+	eq(bank[1], sb1 + 110000, "F4: staff end returns guild 1 stake")
+	eq(bank[2], sb2 + 110000, "F4: staff end returns guild 2 stake")
+	Game.getWorldType = origGetWorldType
+end
 
 -- the opcode: open sends the state through sendChunked on 197
 sent = {}

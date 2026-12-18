@@ -7,6 +7,8 @@ fixed seed (no reference art, nothing third-party). A filmstrip is one row of sq
   chest/reward_sigil.png     64 px x 12   the reward chest (client 38758, one tile): gold pool, fine ring with a travelling glint,
                                           four twinkles, a dashed sigil ring
   chest/cursed_smoke.png     64 px x 12   the cursed chest (client 38642): a dark pool, violet smoke rising, a few embers (no ring)
+  chest/quest_smoke.png     64 px x 12   the gilded quest chest of pair 122 (client 48483, O1032): the cursed smoke in gold
+  chest/event_smoke.png     64 px x 12   the rune-bound event chest of pair 122 (client 48484, O1032): the cursed smoke in cyan
   chest/coffer_smoke.png    128 px x 12   the Sealed Coffer on the big gold chest (client 38657, 2 x 2): golden smoke with coins of
                                           light, a gold pool (no ring); centred on the chest's 2 x 2 footprint
   pickup/portal_glow.png     64 px x 12   the Ember portal on the floor (client 44396, one tile; O456): a violet pool that breathes, two rings that
@@ -155,25 +157,40 @@ def reward_gold(n, p, sigil=False):
     return out
 
 
-def cursed_smoke(n, p):
-    """Cursed chest: a dark pool, smoke rising round the chest, a few embers. No ring under it."""
+# the colours of the cursed chest's smoke, and the same smoke in gold (quest chests) and cyan (event chests) of pair 122 (O1032):
+# owner 2026-12-16 "O efeito amarelo você pode usar igual o do cursed só mudando a cor"
+SMOKE = {
+    'cursed': dict(pool=(14, 4, 24), lo=(70, 24, 120), hi=(170, 110, 235), ember=(255, 140, 40)),
+    'quest': dict(pool=(26, 14, 2), lo=(150, 90, 16), hi=(255, 214, 120), ember=(255, 238, 160)),
+    'event': dict(pool=(2, 12, 26), lo=(18, 72, 128), hi=(120, 222, 255), ember=(200, 250, 255)),
+}
+
+
+def chest_smoke(n, p, kind='cursed'):
+    """A chest's floor smoke: a dark pool, smoke rising round the chest, a few embers. No ring under it."""
+    S = SMOKE[kind]
     out = canvas(n)
     c = n / 2
     cy = c + 7
-    over(out, pool(n, c, cy, 27, 18, (14, 4, 24), 0.62, 0.9))
+    over(out, pool(n, c, cy, 27, 18, S['pool'], 0.62, 0.9))
     rs = random.Random(SEED + 7)
     for _ in range(22):
         off, x0, size, sgn = rs.random(), rs.uniform(-17, 17), rs.uniform(0.7, 1.4), rs.choice((1, -1))
         life = (p + off) % 1.0
         x = c + x0 + sgn * 6 * math.sin(2 * math.pi * life) * size
-        col = tint((70, 24, 120), (170, 110, 235), 0.25 + 0.5 * life)
+        col = tint(S['lo'], S['hi'], 0.25 + 0.5 * life)
         over(out, blob(n, x, cy + 6 - 30 * life, 4 + 6 * life * size, col, 0.72 * math.sin(math.pi * life) ** 1.2))
     re = random.Random(SEED + 8)
     for k in range(7):
         life = (p * 2 + k / 7.0) % 1.0
         x = c + re.uniform(-18, 18) + 4 * math.sin(2 * math.pi * (life + k))
-        over(out, dot(n, x, cy + 4 - 34 * life, (255, 140, 40), (1 - life) * (0.6 + 0.4 * tw(p, 3, k / 7.0))))
+        over(out, dot(n, x, cy + 4 - 34 * life, S['ember'], (1 - life) * (0.6 + 0.4 * tw(p, 3, k / 7.0))))
     return out
+
+
+def cursed_smoke(n, p):
+    """Cursed chest: a dark pool, smoke rising round the chest, a few embers. No ring under it."""
+    return chest_smoke(n, p, 'cursed')
 
 
 def coffer_smoke(n, p):
@@ -334,6 +351,8 @@ def nine_slice(img, tiles):
 CHEST = {
     'reward_sigil': (64, lambda n, p: reward_gold(n, p, True)),
     'cursed_smoke': (64, cursed_smoke),
+    'quest_smoke': (64, lambda n, p: chest_smoke(n, p, 'quest')),
+    'event_smoke': (64, lambda n, p: chest_smoke(n, p, 'event')),
     'coffer_smoke': (128, coffer_smoke),
 }
 

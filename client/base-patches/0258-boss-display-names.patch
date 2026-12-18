@@ -1,0 +1,201 @@
+# Chaos: boss names in the client's language over their heads (O1045; client/BASE.md "0258"; src/client/chaosdispname.h (new,
+# pure), creature.cpp, luafunctions_client.cpp; after 0001-0257).
+# Owner 2026-12-16 "Pode criar pra todos os bosses": every boss of ours has a pt-BR name (server/data/monster/boss_names_pt.csv).
+# g_client.setCreatureDisplayName(name, shown) sets the text a monster of that name shows over its head (any case of the name;
+# an empty text removes it), g_client.clearCreatureDisplayNames() drops them all, g_client.getCreatureDisplayName(name) reads
+# one, g_client.getCreatureDisplayNameCount() counts them. client_chaos_locale fills the table while the client reads pt-BR
+# and clears it for English. Creature::draw puts the text into the creature's name cache (players never); the level the server
+# writes after a monster's name ("The Well Ghoul [15]") is kept. getName() stays the English name. Nothing is read while the
+# table never held an entry.
+diff -ruN a/src/client/chaosdispname.h b/src/client/chaosdispname.h
+--- a/src/client/chaosdispname.h
++++ b/src/client/chaosdispname.h
+@@ -0,0 +1,136 @@
++// Chaos (base patch 0258, O1045): the display name of a monster by its name. A Lua module (client_chaos_locale) sets
++// name -> shown for every boss of ours while the client reads pt-BR; Creature::draw then gives a monster of that name the
++// shown text in its name cache (the text over its head), and the plain name again once the entry is gone. The creature's
++// own name (getName, what every module keys by) never changes. The level the server writes after a monster's name
++// ("The Well Ghoul [15]") is kept after the shown text. Pure logic, tested by client/tools/chaosdispname_test.cpp.
++#ifndef CHAOSDISPNAME_H
++#define CHAOSDISPNAME_H
++
++#include <cstddef>
++#include <cstdint>
++#include <string>
++#include <unordered_map>
++
++namespace chaos {
++namespace dispname {
++
++constexpr std::size_t kMaxNames = 1024; // entries at most; a full table refuses a new name
++constexpr std::size_t kMaxLength = 64;  // bytes of a name or a shown text at most
++
++inline std::string lower(const std::string& s)
++{
++    std::string out(s);
++    for (char& c : out) {
++        if (c >= 'A' && c <= 'Z')
++            c = static_cast<char>(c - 'A' + 'a');
++    }
++    return out;
++}
++
++// "The Well Ghoul [15]" -> base "The Well Ghoul", suffix " [15]"; a name without a level -> the name, ""
++inline void splitLevel(const std::string& name, std::string& base, std::string& suffix)
++{
++    base = name;
++    suffix.clear();
++    if (name.size() < 4 || name.back() != ']')
++        return;
++    const std::size_t open = name.rfind(" [");
++    if (open == std::string::npos || open + 3 > name.size() - 1)
++        return;
++    for (std::size_t i = open + 2; i + 1 < name.size(); ++i) {
++        if (name[i] < '0' || name[i] > '9')
++            return;
++    }
++    base = name.substr(0, open);
++    suffix = name.substr(open);
++}
++
++class Table {
++public:
++    // name -> shown (any case of name matches); an empty shown text removes the entry. -> true when the entry is set
++    bool set(const std::string& name, const std::string& shown)
++    {
++        if (name.empty() || name.size() > kMaxLength)
++            return false;
++        const std::string key = lower(name);
++        if (shown.empty()) {
++            if (m_names.erase(key))
++                ++m_generation;
++            return false;
++        }
++        if (shown.size() > kMaxLength)
++            return false;
++        auto it = m_names.find(key);
++        if (it == m_names.end() && m_names.size() >= kMaxNames)
++            return false;
++        if (it != m_names.end() && it->second == shown)
++            return true;
++        m_names[key] = shown;
++        ++m_generation;
++        return true;
++    }
++
++    void clear()
++    {
++        if (!m_names.empty())
++            ++m_generation;
++        m_names.clear();
++    }
++
++    // the text a creature of `name` shows: the entry's text (plus the level suffix), else the name itself
++    std::string shownFor(const std::string& name) const
++    {
++        if (m_names.empty())
++            return name;
++        std::string base, suffix;
++        splitLevel(name, base, suffix);
++        auto it = m_names.find(lower(base));
++        if (it == m_names.end())
++            return name;
++        return it->second + suffix;
++    }
++
++    // "" when there is no entry
++    std::string get(const std::string& name) const
++    {
++        auto it = m_names.find(lower(name));
++        return it == m_names.end() ? std::string() : it->second;
++    }
++
++    std::size_t size() const { return m_names.size(); }
++    uint32_t generation() const { return m_generation; }
++
++private:
++    std::unordered_map<std::string, std::string> m_names;
++    uint32_t m_generation = 0;
++};
++
++inline Table& table()
++{
++    static Table t;
++    return t;
++}
++
++// the draw: the name cache (anything with getText / setText) of a creature named `name` holds the text it should show.
++// Players are never renamed (eligible = false). Nothing is read while the table never held an entry.
++template <class Cache>
++inline void apply(const std::string& name, bool eligible, Cache& cache)
++{
++    const Table& t = table();
++    if (t.generation() == 0)
++        return;
++    const std::string want = eligible ? t.shownFor(name) : name;
++    if (cache.getText() != want)
++        cache.setText(want);
++}
++
++// the engine glue (luafunctions_client.cpp binds g_client.setCreatureDisplayName and friends)
++inline bool set(const std::string& name, const std::string& shown) { return table().set(name, shown); }
++inline std::string get(const std::string& name) { return table().get(name); }
++inline void clear() { table().clear(); }
++inline int count() { return static_cast<int>(table().size()); }
++
++} // namespace dispname
++} // namespace chaos
++
++#endif
+diff -ruN a/src/client/creature.cpp b/src/client/creature.cpp
+--- a/src/client/creature.cpp
++++ b/src/client/creature.cpp
+@@ -42,6 +42,7 @@
+ #include "chaoswear.h"
+ #include "chaosanimhold.h"
+ #include "chaosdiagstep.h" // Chaos (base patch 0251)
++#include "chaosdispname.h" // Chaos (base patch 0258)
+ 
+ #include <framework/graphics/graphics.h>
+ #include <framework/core/eventdispatcher.h>
+@@ -361,6 +362,9 @@
+         const chaos::wear::Worn worn = isPlayer() ? chaos::wear::of(getName()) : chaos::wear::Worn{};
+         m_outfit.setWear(worn.head, worn.cape);
+     }
++    // Chaos (base patch 0258, O1045): a boss's name over its head in the client's language (chaosdispname.h; the table is
++    // filled by client_chaos_locale); players never, getName() stays the English name
++    chaos::dispname::apply(getName(), isMonster(), m_nameCache);
+     // Chaos (base patch 0231, O872): hit stop holds the creature's picture, the walk frame of the hold's first draw and no
+     // idle animation (chaosanimhold.h; the walk itself goes on)
+     int chaosHeldPhase = static_cast<int>(m_walkAnimationPhase);
+diff -ruN a/src/client/luafunctions_client.cpp b/src/client/luafunctions_client.cpp
+--- a/src/client/luafunctions_client.cpp
++++ b/src/client/luafunctions_client.cpp
+@@ -62,6 +62,7 @@
+ #include "chaospieceshift.h"
+ #include "chaospiecesides.h"
+ #include "chaosanimhold.h"
++#include "chaosdispname.h"
+ #include "healthbars.h"
+ #include "uigrid.h"
+ 
+@@ -1448,6 +1449,19 @@
+     g_lua.bindSingletonFunction("g_client", "clearCreatureAnimationHolds", []() {
+         chaos::animhold::clear();
+     });
++    // Chaos (base patch 0258, O1045): the text a monster of a name shows over its head (client_chaos_locale, chaosdispname.h)
++    g_lua.bindSingletonFunction("g_client", "setCreatureDisplayName", [](const std::string& name, const std::string& shown) {
++        return chaos::dispname::set(name, shown);
++    });
++    g_lua.bindSingletonFunction("g_client", "getCreatureDisplayName", [](const std::string& name) {
++        return chaos::dispname::get(name);
++    });
++    g_lua.bindSingletonFunction("g_client", "clearCreatureDisplayNames", []() {
++        chaos::dispname::clear();
++    });
++    g_lua.bindSingletonFunction("g_client", "getCreatureDisplayNameCount", []() {
++        return chaos::dispname::count();
++    });
+     g_lua.bindSingletonFunction("g_client", "setShowLootHighlightEffect", [](bool enabled) {
+         g_client.setShowLootHighlightEffect(enabled);
+     });

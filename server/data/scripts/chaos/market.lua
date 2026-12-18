@@ -1,4 +1,4 @@
--- Chaos market: our own player market (auction house) for gold and Chaos Coins. Client game_market (Economy > Market,
+-- Chaos market: our own player market (auction house) for gold and Chaos Coins. Client game_market (Trade > Market,
 -- Alt+M), extended opcode ChaosOpcodes.market = 221. Rules and numbers: market_config.lua; pure logic: market_core.lua
 -- (tests/market_test.lua); tables: sql/chaos_market.sql. Overview: server/README.md "Market".
 --
@@ -710,7 +710,7 @@ function MK.deliver(player, away)
 	for _, r in ipairs(done) do
 		marked[#marked + 1] = r.id
 	end
-	if #applied > 0 then
+	if #applied > 0 or #marked > 0 then
 		if not player:save() then
 			-- nothing is marked: the storage sorts it out at the next delivery (or after a crash, nothing was applied)
 			log("save failed while delivering to " .. player:getName())

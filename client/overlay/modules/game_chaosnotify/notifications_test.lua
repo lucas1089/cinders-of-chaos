@@ -25,7 +25,8 @@ function W:getId() return self.style end
 function W:getWidth() return 100 end
 function W:getTextSize() return {width = 120, height = 20} end
 function W:getRect() return {y = 0, height = 48} end
-function W:addAnchor(a, target, b) if a == 6 and b == 6 and target == 'parent' then self.centered = true end end
+function W:addAnchor(a, target, b) if a == 4 and b == 4 and target == 'parent' then self.right = true end end
+function W:setMarginRight(x) self.marginRight = x end
 function W:setMarginTop(y) self.top = y end
 function W:setText(text) if self.style == 'ChaosNotifyTitle' then titles[#titles + 1] = text end end
 function W:destroy() if shown == self then shown = nil end end
@@ -40,7 +41,7 @@ g_ui = {getRootWidget = function() return root end, createWidget = function(styl
   end
   return w
 end}
-AnchorHorizontalCenter, AnchorTop = 6, 1
+AnchorHorizontalCenter, AnchorTop, AnchorRight = 6, 1, 4
 g_clock = {millis = function() return now end}
 g_game = {}
 dofile(dir .. 'notifyview.lua')
@@ -49,7 +50,7 @@ init()
 addNotification('INVASION', 'a')
 addNotification('WORLD_EVENT', 'b')
 addNotification('INVASION', 'c')
-assert(shown and shown.centered == true and shown.top == 56)
+assert(shown and shown.right == true and shown.top == 6 and shown.marginRight == 8, 'top right in the toast strip (UI audit 2026-12-16)')
 assert(#titles == 1 and titles[1] == 'INVASION')
 advance(1000)
 closeNotification()

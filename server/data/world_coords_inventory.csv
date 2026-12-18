@@ -24,7 +24,7 @@ server/data/scripts/chaos/bossspawns_config.lua,227,15880,15517,7,grid:content
 server/data/scripts/chaos/bossspawns_config.lua,231,16641,16021,11,grid:content
 server/data/scripts/chaos/bossspawns_config.lua,236,16038,15509,5,grid:content
 server/data/scripts/chaos/bossspawns_core.lua,58,5000,5000,7,grid:worldboss
-server/data/scripts/chaos/chaos_constants.lua,1008,5000,5000,7,grid:worldboss
+server/data/scripts/chaos/chaos_constants.lua,1021,5000,5000,7,grid:worldboss
 server/data/scripts/chaos/chronicle_config.lua,97,14910,15140,7,grid:areagen
 server/data/scripts/chaos/chronicle_config.lua,99,15100,15140,9,grid:areagen
 server/data/scripts/chaos/descent_config.lua,60,10000,10000,7,grid:descent
@@ -128,7 +128,7 @@ server/data/scripts/chaos/progression_config.lua,28,1300,2500,5,other
 server/data/scripts/chaos/pvpzone_config.lua,24,13312,13312,7,grid:pvpzone
 server/data/scripts/chaos/raid_config.lua,61,10400,10000,7,grid:raid
 server/data/scripts/chaos/realmwar_config.lua,25,15005,16250,7,grid:content
-server/data/scripts/chaos/rift_config.lua,514,20480,20480,7,grid:rifts
+server/data/scripts/chaos/rift_config.lua,517,20480,20480,7,grid:rifts
 server/data/scripts/chaos/siege_config.lua,62,5100,5000,7,grid:siege
 server/data/scripts/chaos/trials_config.lua,84,9000,9000,7,grid:trials
 server/data/scripts/chaos/uber_config.lua,75,7600,7600,7,grid:uber

@@ -13,7 +13,7 @@ nsf_monk_iron_gate,Monk,,,nsfx,hit,sc3_stone_impale_se,9223,,,earth,"hit: a ston
 nsf_monk_iron_light,Monk,gate_of_the_iron_heaven,A5,nsfx,tile,sc3_stone_rupture,8982,,,earth,"tile: a stone burst, not a flat floor square"
 nsf_monk_iron_seal,Monk,sealing_palm,debuff,nsfx,debuff,m4_st_petrified,7815,,,physical,"debuff: the target stiffens to stone, not a big seal disc"
 nsf_monk_iron_skin,Monk,iron_body,buff,nsfx,buff,sc3_steel_skin,9019,,,physical,rule
-nsf_monk_link_earth,Monk,five_element_chain,A,nsfx,hit,mv_impact_tornado_earth,8257,,,earth,rule
+nsf_monk_link_earth,Monk,five_element_chain,A,nsfx,hit,mv_impact_tornado_earth,8257,,,earth,"the rule pick of before, held (O1039: the effects the six spells gave back must not move other spells)"
 nsf_monk_link_energy,Monk,five_element_chain,A,nsfx,hit,sc3_thunder_graze,8985,,,energy,rule
 nsf_monk_link_fire,Monk,five_element_chain,A,nsfx,hit,sc3_flame_graze,8945,,,fire,rule
 nsf_monk_link_ice,Monk,five_element_chain,A,nsfx,hit,sc3_tide_graze,8987,,,ice,rule
@@ -57,7 +57,7 @@ nsf_mystic_haven,Mystic,lucid_haven,aura,nsfx,aura,mv_aura_prismatic_ribbons_lav
 nsf_mystic_kaleido,Mystic,kaleidoscope_ray,A4,nsfx,tile,m4_fb_shock_jolt,7612,,,energy,"tile: an energy jolt, not a brown rock bloom"
 nsf_mystic_magma,Mystic,magma_spout,A1,nsfx,tile,mv_field_quicksand_magma,8047,,,fire,rule
 nsf_mystic_mend,Mystic,weave_mend,heal,nsfx,heal,mv_aura_voidbound_helix_arcane,7992,,,arcane,rule
-nsf_mystic_meteor,Mystic,cataclysm_rain,A5,nsfx,tile,m3_lavaflow_impact,6672,,,fire,rule
+nsf_mystic_meteor,Mystic,cataclysm_rain,A5,nsfx,tile,m3_lavaflow_impact,6672,,,fire,"the rule pick of before, held (O1039: the effects the six spells gave back must not move other spells)"
 nsf_mystic_meteor_shot,Mystic,cataclysm_rain,A5,nsshot,missile,sc3_flame_lob,279,,,fire,"missile: a falling fireball, not a flame bird"
 nsf_mystic_meteor_warn,Mystic,cataclysm_rain,A5,nswarn,warn,sc3_flame_crater,8944,,,fire,rule
 nsf_mystic_muse,Mystic,muses_grace,buff,nsfx,buff,mv_status_guard_stance_holy,8289,,,holy,rule
@@ -74,9 +74,9 @@ nsf_mystic_static_orb,Mystic,static_orb,A3,nsshot,missile,sc3_thunder_drill,340,
 nsf_mystic_surge,Mystic,arcane_surge,buff,nsfx,buff,mv_aura_spirit_familiars_arcane,7977,,,arcane,rule
 nsf_mystic_swirl,Mystic,phantasm_swirl,A2,nsfx,area,m4_blast_lightning_strike,7545,,,energy,rule
 nsf_mystic_unravel,Mystic,elemental_unravel,debuff,nsfx,debuff,sc3_arcane_siphon,8998,,,arcane,rule
-nsf_mystic_wind_earth,Mystic,,,nsfx,hit,mv_impact_heavy_smash_earth,8186,,,earth,rule
+nsf_mystic_wind_earth,Mystic,,,nsfx,hit,sc3_thunder_gyre,8483,,,energy,"tile: a thunder gyre, not an earth smash (O1039, owner: the spell is energy)"
 nsf_mystic_wind_energy,Mystic,,,nsfx,hit,sc3_thunder_crater,8984,,,energy,rule
-nsf_mystic_wind_fire,Mystic,four_winds,A5,nsfx,tile,m3_blaze_shard_drop,6653,,,fire,rule
+nsf_mystic_wind_fire,Mystic,four_winds,A5,nsfx,tile,mv_aura_wind_cyclone_storm,7999,,,energy,"tile: a storm cyclone, not a fire shard drop (O1039, owner: the spell is energy)"
 nsf_mystic_wind_ice,Mystic,,,nsfx,hit,mv_impact_petal_fan_wind,8196,,,ice,rule
 nsf_necromancer_black_runes,Necromancer,necrotic_presence,aura,nsfx,aura,mv_aura_voidbound_helix_necrotic,7995,,,death,rule
 nsf_necromancer_bone_cage,Necromancer,bone_cage,debuff,nsfx,debuff,sc3_ribcage_vault,8761,,,physical,"debuff: a ribcage closes on the target, not a ghost"
@@ -115,7 +115,7 @@ nsf_ranger_black_bolt,Ranger,execution_bolt,A5,nsshot,missile,sc3_clockhand_dagg
 nsf_ranger_blue_sparks,Ranger,crossfire,A4,nsfx,tile,mv_field_energy_thunder,8035,,,energy,rule
 nsf_ranger_calm_breath,Ranger,dead_calm,buff,nsfx,buff,sc3_frost_skin,9005,,,ice,rule
 nsf_ranger_claw_marks,Ranger,wolf_lunge,A1,nsfx,hit,sc3_scythe_reap_se,9159,,,physical,"hit: a hooked raking slash for the claws, not a bomb in a crater"
-nsf_ranger_dawn_glint,Ranger,dawn_ricochet,A2,nsfx,hit,sc3_radiant_crater,8960,,,holy,rule
+nsf_ranger_dawn_glint,Ranger,dawn_ricochet,A2,nsfx,hit,sc3_radiant_crater,8960,,,holy,"the rule pick of before, held (O1039: the effects the six spells gave back must not move other spells)"
 nsf_ranger_dawnfall,Ranger,dawnfall_barrage,A5,nsfx,tile,mv_impact_blade_rain_holy,8114,,,holy,"tile: gold blades raining down, not a holy healing field on an attack"
 nsf_ranger_execution,Ranger,execution_bolt,A5,nsfx,tile,sc3_guillotine_row,8747,,,physical,"tile: a falling blade for the execution, not a dark cloud (reads death)"
 nsf_ranger_eye_of_light,Ranger,sight_of_the_hunt,aura,nsfx,aura,mv_aura_radiant_halo_gold,7960,,,holy,rule
@@ -125,7 +125,7 @@ nsf_ranger_heavy_bolt,Ranger,bolt_through mark_detonation,A1,nsshot,missile,sc3_
 nsf_ranger_howl_wave,Ranger,alphas_call,A3,nsfx,hit,sc3_gale_crater,8951,,,physical,rule
 nsf_ranger_light_cracks,Ranger,expose_weakness,debuff,nsfx,debuff,mv_status_marked_gold,8296,,,holy,rule
 nsf_ranger_light_feathers,Ranger,hunters_vigil,aura,nsfx,aura,mv_aura_radiant_halo_holy,7961,,,holy,rule
-nsf_ranger_light_shards,Ranger,split_arrow,A1,nsfx,hit,mv_impact_holy_strike_radiant,8191,,,holy,rule
+nsf_ranger_light_shards,Ranger,split_arrow,A1,nsfx,hit,sc3_glass_break,8955,,,physical,"hit: a burst of splinters for the split, not a holy strike (O1039, owner: the spell is physical)"
 nsf_ranger_long_bolt,Ranger,heartseeker,A3,nsshot,missile,sc3_spirit_arrow,318,,,physical,"missile: an arrow, not a teal twin blob"
 nsf_ranger_mark_burst,Ranger,mark_detonation,A2,nsfx,hit,sc3_sand_crater,8964,,,physical,rule
 nsf_ranger_morning_lance,Ranger,lance_of_morning,A4,nsfx,beam,m3_radiant_blade_wave,7214,sc3_dawn_cross,8668,holy,"beam: a gold blade of light, not brown debris; alt: golden dawn bursts, not a faint golden ring"
@@ -156,7 +156,7 @@ nsf_templar_doubt_chains,Templar,hereticsdoubt,debuff,nsfx,debuff,sc3_shackled,9
 nsf_templar_embrace_wings,Templar,guardiansembrace,heal,nsfx,heal,mv_status_fortified_gold,8287,,,holy,rule
 nsf_templar_fervor_ring,Templar,auraoffervor,aura,nsfx,aura,mv_aura_heartbloom_gold,7949,,,holy,rule
 nsf_templar_fury_eyes,Templar,righteousfury,buff,nsfx,buff,sc3_radiant_skin,9010,,,holy,rule
-nsf_templar_gleam,Templar,gleamingstrike,A1,nsfx,hit,sc3_radiant_rupture,8962,,,holy,rule
+nsf_templar_gleam,Templar,gleamingstrike,A1,nsfx,hit,sc3_radiant_rupture,8962,,,holy,"the rule pick of before, held (O1039: the effects the six spells gave back must not move other spells)"
 nsf_templar_guardian_lance,Templar,guardianslance,A3,nsfx,beam,m3_temporal_pillar_line,7382,mv_impact_holy_heal_radiant,8189,holy,"beam: gold lances, not blue spikes on a holy spell; alt: a shaft of light, not a stone spout"
 nsf_templar_inquest_flame,Templar,inquestfire,A4,nsfx,cone,m3_cinder_gout,5725,m4_fbb_hit_fire,7623,fire,"cone: flame jets filling the cone, not sparse spouts (55% visible); alt: a fire burst, not a lava square"
 nsf_templar_judgment_chains,Templar,judgmentchains,debuff,nsfx,debuff,sc3_chain_shroud,8461,,,holy,"debuff: chains wrap the target, not a floating weight icon"
@@ -164,7 +164,7 @@ nsf_templar_kindled_ring,Templar,kindledfaith,aura,nsfx,aura,mv_aura_juggernaut_
 nsf_templar_last_rite,Templar,lastrite,A5,nsfx,tile,sc3_radiant_smite,8760,,,holy,"tile: a gold strike, not a teal graze on a holy spell"
 nsf_templar_oath_spikes,Templar,sentinelsoath,buff,nsfx,buff,m4_aura_holy_guard,7522,,,holy,rule
 nsf_templar_penance_brand,Templar,brandofpenance,debuff,nsfx,debuff,m4_fb_armor_break,7596,,,holy,"debuff: a branded armour break, not a big serpent ring disc"
-nsf_templar_purge_brand,Templar,purgingbrand,A1,nsfx,hit,sc3_radiant_graze,8961,,,holy,rule
+nsf_templar_purge_brand,Templar,purgingbrand,A1,nsfx,hit,sc3_radiant_graze,8961,,,holy,"the rule pick of before, held (O1039: the effects the six spells gave back must not move other spells)"
 nsf_templar_purify_light,Templar,purifyinglight,heal,nsfx,heal,mv_impact_healing_burst_holy,8185,,,holy,"heal: a golden healing burst, not a faint blue halo"
 nsf_templar_pyre_oath,Templar,oathofthepyre,buff,nsfx,buff,m4_st_berserk,7802,,,fire,rule
 nsf_templar_quake_crack,Templar,sanctuaryquake,A4,nsfx,tile,m3_stone_spout,6689,,,holy,"tile: stone breaking up for the quake, not a faint golden ring"
@@ -192,10 +192,10 @@ nsf_thief_guard,Thief,fallingpetalcounter,A4,nswarn,warn,m4_fb_perfect_parry,760
 nsf_thief_hundred,Thief,hundredshadows,A5,nsfx,hit,mv_impact_death_strike_shadow,8146,,,death,rule
 nsf_thief_intent,Thief,killingintent,buff,nsfx,buff,mv_status_shielded_void,8308,,,death,rule
 nsf_thief_kunai,Thief,kunaifan,A1,nsshot,missile,sc3_steel_drill,331,,,physical,"missile: a steel point for the kunai, not a sand shell"
-nsf_thief_moonarc,Thief,crescentmoonwave,A2,nsfx,cone,m3_celestial_exhalation,5701,m4_fbb_counter_flash,7618,holy,"rule; alt: a crescent flash, not a faint golden ring"
+nsf_thief_moonarc,Thief,crescentmoonwave,A2,nsfx,cone,m3_steel_fissure,6437,m4_fbb_counter_flash,7618,physical,"cone: a steel fissure spray, not the holy exhalation (O1039, owner: the spell is physical); alt: a crescent flash, not a faint golden ring"
 nsf_thief_moondrop,Thief,moonlessdrop,A4,nsfx,tile,m3_crypt_thorn_burst,6660,,,death,"tile: dark shards rising, not a tombstone object"
 nsf_thief_moonshadow,Thief,moonlessdrop,A4,nswarn,warn,mv_circle_void_rift_shadow,8015,,,death,"warn: a dark rift on each tile, not a boxed marker"
-nsf_thief_petals,Thief,fallingpetalcounter,A4,nsfx,tile,sc3_arcane_bloom,8617,,,arcane,"tile: an arcane bloom, not a flat floor square"
+nsf_thief_petals,Thief,fallingpetalcounter,A4,nsfx,tile,m4_amb_falling_petals,7503,,,physical,"tile: falling petals, not an arcane bloom (O1039, owner: the spell is physical)"
 nsf_thief_powder,Thief,blindingpowder,debuff,nsfx,debuff,m4_fb_dazed_swirl,7602,,,physical,"debuff: a dazed swirl reads as blinding powder, not a big seal disc"
 nsf_thief_quickhand,Thief,quickhand,buff,nsfx,buff,mv_status_unstoppable_steel,8315,,,physical,rule
 nsf_thief_recovery,Thief,shadowrecovery,heal,nsfx,heal,mv_aura_death_shroud_shadow,7931,,,death,rule
@@ -204,7 +204,7 @@ nsf_thief_seal,Thief,challengeofhonor,debuff,nsfx,debuff,mv_status_enraged_hellf
 nsf_thief_serpent,Thief,smokeserpent,A3,nsfx,tile,sc3_sandworm_breach,8781,,,earth,"tile: a burrower bursting from the sand, not a flat sand square"
 nsf_thief_shadowcut,Thief,shadowcutcross,A4,nsfx,tile,mv_impact_cross_slash_blood,8144,,,death,"tile: a cross slash, not a faint spider web"
 nsf_thief_sheathe,Thief,finalbow,A5,nswarn,warn,m4_tele_ring_close,7832,,,physical,"warn: a ring closing on the target, not a green gas trap with a skull"
-nsf_thief_smoke,Thief,backstabrush,A2,nsfx,tile,mv_fx_smoke_bomb_shadow,8085,,,death,"tile: a smoke bomb, not a blood floor square"
+nsf_thief_smoke,Thief,backstabrush,A2,nsfx,tile,mv_status_stealth_wind,8313,,,physical,"tile: a stealth swirl on the dash, not a shadow smoke bomb (O1039, owner: the spell is physical)"
 nsf_thief_steel,Thief,kunaifan,A1,nsfx,cone,m3_blackout_pillar_path,5629,sc3_steel_cross,8830,physical,"cone: grey blades thrown in a fan for the kunai fan, not boulders and chains; alt: steel strikes, not a teal spirit graze"
 nsf_thief_thousand,Thief,thousandcuts,A5,nsfx,hit,sc3_steel_crater,8977,,,physical,rule
 nsf_thief_tonic,Thief,banditstonic,heal,nsfx,heal,sc3_verdant_siphon,9024,,,earth,"heal: green life drawn in, not poison slime"

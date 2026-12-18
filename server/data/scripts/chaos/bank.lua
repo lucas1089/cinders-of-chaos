@@ -108,11 +108,11 @@ local function payGold(player, amount)
 	player:setBankBalance(balance - paid)
 	if paid < amount then
 		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player,
-			"You withdrew %d gold; %d gold did not fit (capacity or free slots) and stays in the bank. Bank balance: %d gold.",
-			paid, amount - paid, balance - paid))
+			"You withdrew %s gold; %s gold did not fit (capacity or free slots) and stays in the bank. Bank balance: %s gold.",
+			Chaos.num(player, paid), Chaos.num(player, amount - paid), Chaos.num(player, balance - paid)))
 	else
-		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "You withdrew %d gold. Bank balance: %d gold.",
-			paid, balance - paid))
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "You withdrew %s gold. Bank balance: %s gold.",
+			Chaos.num(player, paid), Chaos.num(player, balance - paid)))
 	end
 	sendBankState(player)
 end
@@ -125,7 +125,8 @@ local function depositGold(player, amount)
 		return fail(player, "Could not take the gold from you.")
 	end
 	player:setBankBalance(player:getBankBalance() + amount)
-	player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "You deposited %d gold. Bank balance: %d gold.", amount, player:getBankBalance()))
+	player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "You deposited %s gold. Bank balance: %s gold.", Chaos.num(player, amount),
+		Chaos.num(player, player:getBankBalance())))
 	if ChaosMainQuest and ChaosMainQuest.emit then
 		pcall(ChaosMainQuest.emit, player, "bank") -- main quest step (O551)
 	end
@@ -229,7 +230,8 @@ local function doTransfer(player, currency, targetName, amount)
 	if currency == "gold" and not K.checkAmount(amount, player:getBankBalance()) then
 		return fail(player, "Your bank balance is too low.") -- before the name lookup: no query for a transfer that cannot happen
 	end
-	local targetGuid, canonical, online = Chaos.findPlayer(targetName)
+	local rule = currency == "gold" and cfg.goldAlert or nil
+	local targetGuid, canonical, online, level = Chaos.findPlayer(targetName, rule and amount >= rule.minAmount)
 	if not targetGuid then
 		return fail(player, "A player with that name does not exist.")
 	end
@@ -256,12 +258,22 @@ local function doTransfer(player, currency, targetName, amount)
 		end
 		if online then
 			online:setBankBalance(online:getBankBalance() + amount)
-			Chaos.saveCharacter(online)
-			online:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(online, "%s transferred %d gold to your bank account.", player:getName(), amount))
+			Chaos.saveCharacter(online) -- the credit stays in memory even if this save fails
+			online:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(online, "%s transferred %s gold to your bank account.", player:getName(),
+				Chaos.num(online, amount)))
 		else
-			db.query("UPDATE `players` SET `balance` = `balance` + " .. sqlInt(amount) .. " WHERE `id` = " .. sqlInt(targetGuid))
+			local credited = db.query("UPDATE `players` SET `balance` = `balance` + " .. sqlInt(amount) .. " WHERE `id` = " .. sqlInt(targetGuid))
+			if not credited then
+				-- A lost reply can also mean the credit committed. Reconcile before refunding or retrying.
+				print(string.format("[Chaos bank] credit_unconfirmed from=%d to=%d amount=%d", player:getGuid(), targetGuid, amount))
+				return fail(player, "Transfer unconfirmed. Contact support before trying again.")
+			end
 		end
-		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "You transferred %d gold to %s.", amount, canonical))
+		if K.alertGold(amount, level, rule) then
+			print(string.format("[Chaos bank] gold_alert from=%d to=%d level=%d amount=%d",
+				player:getGuid(), targetGuid, level, amount))
+		end
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "You transferred %s gold to %s.", Chaos.num(player, amount), canonical))
 	else
 		if not starsEnabled() then
 			return fail(player, "Stars are not available.")

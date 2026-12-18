@@ -141,7 +141,7 @@ SNAPPID=""
 
 brc=0
 python3 -I "$REPORTER" build --state "$STATE" --mode "$MODE" --secrets-file "$SECRETS" --out "$OUT" --tfs-log "$TFS_LOG" --live-snapshot "$SNAP" \
-  --switches "$SWITCHES" --minutes "$MINUTES" || brc=$?
+  --switches "$SWITCHES" --minutes "$MINUTES" --exit-code "$rc" || brc=$?
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "$OUT/live-testers-report.md" ]; then cat "$OUT/live-testers-report.md" >> "$GITHUB_STEP_SUMMARY"; fi
 head -n 12 "$OUT/live-testers-report.md" 2> /dev/null || true
 

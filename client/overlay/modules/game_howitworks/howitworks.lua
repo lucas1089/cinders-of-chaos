@@ -98,7 +98,10 @@ local cardTitle = nil      -- the card's own title (the window's title bar takes
 -- the HUD the card keeps clear of: the pieces client_chaos_screenfit weighs (menu bar, plate, hotbar, globes, minimap) and
 -- the Next Goals tracker and the chat of the game screen (UI tour 2026-12-10: the card stood over the minimap, over Next
 -- Goals and the chat, and the panels of the game screen drew over it)
-local HUD_EXTRA = { { id = 'goalsTracker', weight = 2 }, { id = 'gameBottomPanel', weight = 2 } }
+-- (UI audit 2026-12-16) the floating chat of the action bar layout too: the cards of Pets, Party Finder, Auto Loot,
+-- Rifts, Battleground and Siege stood bottom left over it and were cut at the screen's edge
+local HUD_EXTRA = { { id = 'goalsTracker', weight = 2 }, { id = 'gameBottomPanel', weight = 2 },
+  { id = 'chaosFloatChat', weight = 2 } }
 local function hudRects(core)
   local m = rawget(_G, 'modules') and modules.client_chaos_screenfit
   local fn = m and m.hudRects
@@ -136,9 +139,17 @@ local function ownWindow(target, parent)
   return target
 end
 
+-- a narrow card: the full title when it fits, else "How it works" alone (audit 25: the card's own title alone, "Chaos
+-- Pact", read as a second copy of the window it explains)
 local function setTitle(narrow)
   if not cardTitle then return end
-  window:setText(narrow and cardTitle or (tr('How it works') .. ': ' .. cardTitle))
+  local full = tr('How it works') .. ': ' .. cardTitle
+  window:setText(full)
+  if narrow then
+    local ok, size = pcall(function() return window:getTextSize() end)
+    local room = window:getWidth() - 72 -- the title bar's ornament, the help and close buttons
+    if not ok or type(size) ~= 'table' or (size.width or 0) > room then window:setText(tr('How it works')) end
+  end
 end
 
 local function setBox(on)

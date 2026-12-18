@@ -3,7 +3,7 @@
 --                     remove {id} | clear | theme {key} | perm {level} | kick | visits | like {owner}
 --   server -> client  state {open, me, hideout, inside, layout, themes, catalogue, placed, permissions, categories}
 --                     visits {friends, showcase = {likes, visits}, recent}     result {ok, text}
--- The window (Character > Hideout): Decorate (the catalogue with filters and lock reasons, what is placed, move /
+-- The window (Hero > Hideout): Decorate (the catalogue with filters and lock reasons, what is placed, move /
 -- remove), Hideout (theme, who may visit, enter / leave, like), Visit (friends, party, guild, the showcase, recent).
 -- Placing: the window steps aside and the hovered map tile shows the decoration (green: it fits, red: it does not,
 -- HideoutLogic.check); left click places it, the mouse wheel or Rotate turns it, right click or Done ends.
@@ -234,8 +234,10 @@ end
 -- ---------------------------------------------------------------- tabs and the window
 local TABS = { { key = 'decorate', name = 'Decorate' }, { key = 'settings', name = 'Hideout' }, { key = 'visit', name = 'Visit' },
   { key = 'trophies', name = 'Trophies' } }
--- the Trophies tab (O932): game_trophies fills window.trophies (trophyPage) and asks the server when it shows
+-- the Trophies tab (O932): game_trophies fills window.trophies (trophyPage) and asks the server when it shows;
+-- hidden until the server sends hello on opcode 182 (trophies_config.lua enabled; off in beta S2)
 local trophyHooks = {}
+local trophiesVisible = false
 
 function trophyPage()
   return window and window.trophies or nil
@@ -251,7 +253,18 @@ function unregisterTrophies(fn)
   end
 end
 
+function setTrophiesVisible(visible)
+  trophiesVisible = visible == true
+  local b = tabButtons.trophies
+  if b then b:setVisible(trophiesVisible) end
+  if not trophiesVisible then
+    if window and window.trophies then window.trophies:setVisible(false) end
+    if currentTab == 'trophies' and window then selectTab('decorate') end
+  end
+end
+
 function selectTab(key)
+  if key == 'trophies' and not trophiesVisible then key = 'decorate' end
   currentTab = key
   for k, b in pairs(tabButtons) do b:setChecked(k == key) end
   window.decorate:setVisible(key == 'decorate')
@@ -541,6 +554,7 @@ function init()
     b:setWidth(100)
     local key = t.key
     b.onClick = function() selectTab(key) end
+    if key == 'trophies' then b:setVisible(trophiesVisible) end
     tabButtons[key] = b
   end
   local p = window.decorate

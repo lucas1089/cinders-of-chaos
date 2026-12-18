@@ -1,0 +1,95 @@
+name: World release
+
+# Builds a generated world (server/tools/world_gen.py) from a spec of server/tools/areaplan/world/examples and publishes
+# the folder as the asset NAME.tar.gz of the prerelease world-NAME (NAME = the spec's id). The VPS takes it with the
+# admin app: Comandos > Ações rápidas > Mapa e conteúdo > Mundo gerado > Baixar mundo (chaos-ctl.sh world-fetch NAME),
+# then Conferir mundo and Instalar mundo. The beds of the houses come from the items.xml of the newest winpkg release
+# with a Linux server; without one the world is built without them (a warning). Manual only.
+
+on:
+  workflow_dispatch:
+    inputs:
+      spec:
+        description: "World spec under server/tools/areaplan/world/examples"
+        required: false
+        default: "campaign_world.json"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: world-release
+  cancel-in-progress: false
+
+jobs:
+  world:
+    name: Build and publish the world
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SPEC: ${{ inputs.spec }}
+    steps:
+      - name: Check out Cinders of Chaos
+        uses: actions/checkout@v4
+
+      - name: Tools (luajit, numpy)
+        run: |
+          for i in 1 2 3; do
+            if sudo apt-get update -qq; then
+              if sudo apt-get install -y -qq luajit python3-numpy; then break; fi
+            fi
+            sleep 15
+          done
+          command -v luajit
+
+      - name: The base items.xml of the newest Linux server package (for the beds)
+        run: |
+          mkdir -p "$RUNNER_TEMP/items"
+          tag=""
+          for t in $(gh release list -R "$GITHUB_REPOSITORY" --limit 20 --json tagName --jq '.[].tagName' | grep '^winpkg-'); do
+            if gh release view "$t" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx 'CindersOfChaos-Server-Linux.tar.gz'; then
+              tag=$t
+              break
+            fi
+          done
+          if [ -z "$tag" ]; then
+            echo "::warning::no winpkg release with a Linux server: the world is built without beds"
+            exit 0
+          fi
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p CindersOfChaos-Server-Linux.tar.gz -D "$RUNNER_TEMP/pkg"
+          tar -xzf "$RUNNER_TEMP/pkg/CindersOfChaos-Server-Linux.tar.gz" -C "$RUNNER_TEMP/items" --wildcards '*data/items/items.xml'
+          f=$(find "$RUNNER_TEMP/items" -name items.xml -path '*data/items/*' | head -n 1)
+          if [ -n "$f" ]; then
+            cp "$f" "$RUNNER_TEMP/items.xml"
+          fi
+          rm -rf "$RUNNER_TEMP/pkg"
+
+      - name: Build the world
+        run: |
+          spec="server/tools/areaplan/world/examples/$SPEC"
+          if [ ! -f "$spec" ] || [[ $SPEC == */* ]]; then
+            echo "::error::no spec $SPEC"
+            exit 1
+          fi
+          id=$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["id"])' "$spec")
+          if [[ ! $id =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]]; then
+            echo "::error::bad world id $id"
+            exit 1
+          fi
+          echo "WORLD_ID=$id" >> "$GITHUB_ENV"
+          extra=()
+          if [ -f "$RUNNER_TEMP/items.xml" ]; then
+            extra=(--items-xml "$RUNNER_TEMP/items.xml")
+          fi
+          python3 -I server/tools/world_gen.py "$spec" --out "$RUNNER_TEMP/world/$id" "${extra[@]}" --quiet
+          tar -czf "$RUNNER_TEMP/$id.tar.gz" -C "$RUNNER_TEMP/world/$id" .
+          sha256sum "$RUNNER_TEMP/$id.tar.gz" | tee "$RUNNER_TEMP/$id.sha256"
+
+      - name: Publish the prerelease world-NAME
+        run: |
+          tag="world-$WORLD_ID"
+          if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "World $WORLD_ID" --notes "Generated world $WORLD_ID (world_gen.py, $SPEC at $GITHUB_SHA). VPS: admin app Mundo gerado > Baixar mundo, or chaos-ctl.sh world-fetch $WORLD_ID."
+          fi
+          gh release upload "$tag" "$RUNNER_TEMP/$WORLD_ID.tar.gz" "$RUNNER_TEMP/$WORLD_ID.sha256" -R "$GITHUB_REPOSITORY" --clobber

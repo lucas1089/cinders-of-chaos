@@ -138,8 +138,56 @@ do
   eq(r.Buscar, nil, 'relabel pt -> en: a text of two keys is left out')
   local c = L.relabelMap({ ['Apply plan'] = 'Aplicar plano', ['Apply Plan'] = 'Aplicar plano' }, 'pt-BR', 'en')
   eq(c['Aplicar plano'], 'Apply Plan', 'relabel pt -> en: two keys that differ only in case give one of them (V39)')
+  -- 2026-12-15: the hotbar key E read "AND" after a switch to English ("E" is "And" in pt-BR); "Timers" is its own key too
+  local short = L.relabelMap({ And = 'E', AND = 'E', hr = 'h', Go = 'Ir', Timers = 'Timers', ['Timer Helper'] = 'Timers' },
+    'pt-BR', 'en')
+  eq(short.E, nil, 'relabel pt -> en: a one-letter text is left out (the hotbar key E)')
+  eq(short.h, nil, 'relabel pt -> en: a one-letter unit is left out')
+  eq(short.Ir, 'Go', 'relabel pt -> en: a two-letter text is still swapped')
+  eq(short.Timers, nil, 'relabel pt -> en: a text that is also its own key is left out')
+  eq(L.relabelMap({ And = 'E' }, 'en', 'pt-BR').And, 'E', 'relabel en -> pt: And still becomes E')
+  -- a one-letter text with an accent is one letter in UTF-8 (two bytes, a raw table) and in cp1252 (a prepared one)
+  eq(L.letters('\195\137'), 1, 'letters: UTF-8 \195\137 is one')
+  eq(L.letters('\201'), 1, 'letters: cp1252 \201 is one')
+  eq(L.letters('N\186'), 2, 'letters: cp1252 N\186 (a lone continuation byte) is two')
+  eq(L.letters('N\195\173vel'), 5, 'letters: UTF-8 N\195\173vel is five')
+  eq(L.letters(''), 0, 'letters: empty')
+  local accent = { Is = '\195\137', ['No.'] = 'N\186' }
+  eq(L.relabelMap(accent, 'pt-BR', 'en')['\195\137'], nil, 'relabel pt -> en: a one-letter UTF-8 text with an accent is left out')
+  local preparedAccent = L.relabelMap(L.prepare(accent), 'pt-BR', 'en')
+  eq(preparedAccent['\201'], nil, 'relabel pt -> en: the same letter prepared (cp1252) is left out')
+  eq(preparedAccent['N\186'], 'No.', 'relabel pt -> en: a two-letter cp1252 text is still swapped')
+  local real = L.relabelMap(L.prepare(pt), 'pt-BR', 'en')
+  for _, key in ipairs({ 'Q', 'E', 'F1', 'F8', '1', '8' }) do
+    eq(real[key], nil, 'relabel pt -> en with pt_br.lua: the hotbar label ' .. key .. ' is kept')
+  end
+  eq(real.Fechar, 'Close', 'relabel pt -> en with pt_br.lua: Fechar')
   eq(next(L.relabelMap(tbl, 'en', 'en')), nil, 'relabel: same language, nothing')
   eq(next(L.relabelMap(nil, 'en', 'pt-BR')), nil, 'relabel: no table, nothing')
+end
+
+-- boss names (O1045): the generated table, cp1252, the lookup by language, case, article and the level suffix
+do
+  dofile(dir .. 'boss_names_data.lua')
+  ok(type(ChaosBossNames) == 'table' and next(ChaosBossNames) ~= nil, 'boss names: the generated table loads')
+  local names = L.prepareBossNames(ChaosBossNames)
+  eq(names['the well ghoul'], 'O Carni\231al do Po\231o', 'boss names: the prologue boss in cp1252')
+  local seen = {}
+  for k, v in pairs(names) do
+    ok(k == k:lower(), 'boss names: key in lower case: ' .. k)
+    ok(not v:find('[\194-\244][\128-\191]'), 'boss names: no UTF-8 left in ' .. k)
+    ok(not seen[v:lower()], 'boss names: two bosses read the same: ' .. v)
+    seen[v:lower()] = true
+  end
+  eq(L.bossName(names, 'The Well Ghoul', 'pt-BR'), 'O Carni\231al do Po\231o', 'bossName: pt-BR')
+  eq(L.bossName(names, 'THE WELL GHOUL', 'pt-BR'), 'O Carni\231al do Po\231o', 'bossName: any case')
+  eq(L.bossName(names, 'The Well Ghoul [15]', 'pt-BR'), 'O Carni\231al do Po\231o [15]', 'bossName: the level kept')
+  eq(L.bossName(names, 'The Ashen Count', 'pt-BR'), 'o Conde das Cinzas', 'bossName: the article of the base name')
+  eq(L.bossName(names, 'Malgrath, the Drowned Crown', 'pt-BR'), 'Malgrath, a Coroa Afogada', 'bossName: epithet')
+  eq(L.bossName(names, 'The Well Ghoul', 'en'), 'The Well Ghoul', 'bossName: English keeps the name')
+  eq(L.bossName(names, 'Rat [2]', 'pt-BR'), 'Rat [2]', 'bossName: not a boss')
+  eq(L.bossName(nil, 'The Well Ghoul', 'pt-BR'), 'The Well Ghoul', 'bossName: no table')
+  eq(L.bossName(names, nil, 'pt-BR'), nil, 'bossName: no name')
 end
 
 if fails > 0 then error(string.format('locale_core_test: %d of %d checks failed', fails, checks)) end

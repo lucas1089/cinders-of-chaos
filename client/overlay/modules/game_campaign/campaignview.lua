@@ -2,7 +2,7 @@
 -- payloads (campaign.lua, O965) become the lines the window shows. A text is {pattern, args...}: the window passes it to
 -- tr(pattern, args...), so every pattern is a key of the client's pt-BR table (client_chaos_locale). Zone, act and city
 -- names come from the world's data (already pt-BR) and are shown as they are.
---   list = {city, skip, rows = {{z, n, a, lo, hi, s}}}
+--   list = {city, skip, rows = {{z, n, a, lo, hi, s, g}}} (g = 1: a zone of the post-campaign, O1052)
 
 local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 
@@ -42,15 +42,50 @@ function V.title(list)
   return { 'Waypoints' }
 end
 
+-- O1052 (owner 2026-12-17): the waypoints in two tabs, the campaign's acts (The Journey) and the hunts of the
+-- post-campaign (The Reaches, rows with g = 1)
+V.TABS = { { key = 'journey', text = 'The Journey' }, { key = 'reaches', text = 'The Reaches' } }
+
+local function groupOf(r)
+  return r.g == 1 and 'reaches' or 'journey'
+end
+
+-- the tabs the list fills: {{key, text, count}} of the groups with at least one row (an empty list: the journey only)
+function V.tabs(list)
+  local n = { journey = 0, reaches = 0 }
+  local rows = type(list) == 'table' and type(list.rows) == 'table' and list.rows or {}
+  for _, r in ipairs(rows) do
+    if type(r) == 'table' and str(r.z) then n[groupOf(r)] = n[groupOf(r)] + 1 end
+  end
+  local out = {}
+  for _, t in ipairs(V.TABS) do
+    if n[t.key] > 0 or (t.key == 'journey' and n.reaches == 0) then
+      out[#out + 1] = { key = t.key, text = t.text, count = n[t.key] }
+    end
+  end
+  return out
+end
+
+-- the tab to show: the one asked when the list fills it, else the first one it fills
+function V.pickTab(list, wanted)
+  local tabs = V.tabs(list)
+  for _, t in ipairs(tabs) do
+    if t.key == wanted then return wanted end
+  end
+  return tabs[1] and tabs[1].key or 'journey'
+end
+
 -- the list: an act heading before the first zone of each act, then one row a zone
 --   {kind = 'act', text} | {kind = 'zone', z, name, level = text, skip}
-function V.rows(list)
+-- tab: 'journey' or 'reaches' (O1052), nil for every row
+function V.rows(list, tab)
   local out = {}
   local rows = type(list) == 'table' and type(list.rows) == 'table' and list.rows or {}
   local lastAct
   for _, r in ipairs(rows) do
     if #out >= V.MAX_ROWS then break end
     local z = type(r) == 'table' and str(r.z) or nil
+    if z and tab and groupOf(r) ~= tab then z = nil end
     if z then
       local act = str(r.a, '')
       if act ~= lastAct then
@@ -72,8 +107,8 @@ function V.skipLine(list)
   return nil
 end
 
-function V.emptyLine(list)
-  if #V.rows(list) == 0 then
+function V.emptyLine(list, tab)
+  if #V.rows(list, tab) == 0 then
     return { 'No waypoint is open yet. Walk into the start area of a zone to open its waypoint.' }
   end
   return nil

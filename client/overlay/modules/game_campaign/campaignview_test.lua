@@ -79,5 +79,29 @@ eq(ir[3].colour, V.COLOR_LOW, 'low colour')
 eq(ir[4].colour, V.COLOR_HIGH, 'an unknown crowd shows as high')
 eq(#V.instanceRows(nil), 0, 'no rows of nothing')
 
+-- O1052: the two tabs of the waypoints
+do
+  local L = { rows = {
+    { z = 'chamas', n = 'Brenmoor em chamas', a = 'Prólogo', lo = 1, hi = 5 },
+    { z = 'costa', n = 'Costa Partida', a = 'Capítulo I', lo = 400, hi = 450, g = 1 },
+    { z = 'fenda', n = 'Fenda Rubra', a = 'Capítulo I', lo = 550, hi = 600, g = 1 } } }
+  local t = V.tabs(L)
+  eq(#t, 2, 'two tabs when both groups have rows')
+  eq(t[1].key .. ',' .. t[2].key, 'journey,reaches', 'the journey first')
+  eq(t[2].count, 2, 'the reaches count')
+  local r = V.rows(L, 'reaches')
+  eq(#r, 3, 'one act heading and two zones in the reaches')
+  eq(r[1].text, 'Capítulo I', 'the chapter heading')
+  eq(#V.rows(L, 'journey'), 2, 'the journey keeps the campaign rows')
+  eq(#V.rows(L), 5, 'no tab: every row')
+  eq(V.pickTab(L, 'reaches'), 'reaches', 'the asked tab')
+  eq(V.pickTab(L, nil), 'journey', 'the default tab')
+  local only = { rows = { { z = 'costa', n = 'Costa Partida', a = 'Capítulo I', lo = 400, hi = 450, g = 1 } } }
+  eq(#V.tabs(only), 1, 'one tab alone')
+  eq(V.pickTab(only, 'journey'), 'reaches', 'a tab with no rows falls to the one filled')
+  eq(#V.tabs({ rows = {} }), 1, 'an empty list: the journey tab only')
+  ok(V.emptyLine(L, 'reaches') == nil, 'no empty line on a filled tab')
+end
+
 print(string.format('campaignview_test: %d checks, %d failures', checks, failures))
 if failures > 0 then os.exit(1) end

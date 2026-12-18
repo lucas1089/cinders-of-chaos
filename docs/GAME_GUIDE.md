@@ -520,8 +520,9 @@ Use a **Rift Key** (Adventure > Rifts) to open a 10-minute instance for you and 
   Hollow Crown and Thalcyra the Stormbound Seer. Their chests are the richest in the game, with two unique rolls each.
 - **Rift monsters** wear their rift's look and a name of their own by theme and rank, from *Abyssal Spawn* up to
   *Abyssal Sovereign*, on the monster bar and in the loot feed.
-- **Bring a party.** Rifts and Omen arenas scale with the players who enter, up to 5. Each extra player adds 100% to
-  the monsters' and the guardian's health and 10% to their damage. In return every finisher gets the whole chest plus
+- **Bring a party.** Rifts open at level 100. Go in a group of two or more; alone, level 180 is recommended for tier 1
+  (each key shows the solo level of its tier). Rifts and Omen arenas scale with the players who enter, up to 5.
+  Each extra player adds 100% to the monsters' and the guardian's health and 10% to their damage. In return every finisher gets the whole chest plus
   12.5% per extra player (+50% for a party of 5) and kill loot rises 5% per extra player (up to +20%). A party clears
   about as fast as one player and earns more per head. The run tells you the numbers when it starts.
 - A server restart or a crash never eats your key.

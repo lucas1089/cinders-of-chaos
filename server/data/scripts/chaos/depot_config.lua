@@ -27,8 +27,8 @@ return {
 
 	messages = {
 		-- a move into the depot chest or a box (the depot is withdraw-only; the stash takes everything)
-		closed = "The depot is retired: store items in the stash (Economy > Supply Stash). You can still take items out.",
+		closed = "The depot is retired: store items in the stash (Trade > Supply Stash). You can still take items out.",
 		-- the line a locker opening shows
-		locker = "The depot is retired: your things are in the stash. Open it from Economy > Supply Stash."
+		locker = "The depot is retired: your things are in the stash. Open it from Trade > Supply Stash."
 	}
 }

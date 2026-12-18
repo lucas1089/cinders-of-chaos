@@ -4,7 +4,7 @@
 // (npctalkview_test.lua checks them against this file). Styles of client_chaos_theme.
 
 NpcTalkLine < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-align: topLeft
   text-wrap: true
@@ -27,7 +27,7 @@ NpcTalkNote < NpcTalkLine
   phantom: true
 
 NpcTalkChip < UIButton
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #e3c04f
   height: 22
   text-offset: 0 1
@@ -50,7 +50,7 @@ NpcTalkQuestChip < NpcTalkChip
   color: #ffffff
 
 NpcTalkGroupLabel < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #9b8c77
   height: 12
   text-align: left
@@ -133,7 +133,7 @@ NpcTalkWindow < ChaosKitWindow
       anchors.right: parent.right
       margin-top: 2
       height: 16
-      font: verdana-11px-antialised
+      font: verdana-11px-rounded
       color: #9b8c77
       text-align: left
 
@@ -143,7 +143,7 @@ NpcTalkWindow < ChaosKitWindow
       anchors.left: npcName.left
       anchors.right: parent.right
       height: 14
-      font: verdana-11px-antialised
+      font: verdana-11px-rounded
       color: #9b8c77
       text-align: left
 

@@ -49,7 +49,10 @@ p = L.plan({ reason = 'start', inWindow = true, windowShown = true, inPanel = tr
   camera = temple })
 eq(p.restore, false, 'open in a panel: left alone')
 eq(p.consumeWant, true, 'wish used up')
-eq(p.recentre, false, 'already on the tile')
+eq(p.recentre, true, 'a new session puts the camera and the cross on the character again')
+p = L.plan({ reason = 'teleport', inWindow = true, windowShown = true, inPanel = true, want = nil, pos = temple,
+  camera = temple })
+eq(p.recentre, false, 'teleport: already on the tile')
 -- closed by the player before the death: nothing wanted, nothing reopened
 p = L.plan({ reason = 'start', inWindow = true, windowShown = false, inPanel = true, want = nil, pos = temple,
   camera = temple })

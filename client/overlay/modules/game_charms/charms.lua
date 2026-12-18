@@ -7,7 +7,7 @@
 -- charms (the ones in your backpack) on the right: drag one onto the grid to place it (the cells it would cover light
 -- up green or red), drag a placed charm to move it or onto the list to take it out. An item dragged in from an open
 -- backpack works as well. Salvage / Reforge act on the selected charm of the list. The server decides everything.
--- Menu: Character > Charms (ChaosTopBar.addEntry).
+-- Menu: Hero > Charms (ChaosTopBar.addEntry).
 
 local OPCODE = 198
 local V = CharmsView

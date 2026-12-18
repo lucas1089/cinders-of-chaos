@@ -85,6 +85,7 @@ class FakeDb:
                         'znote_accounts': {'id', 'points'}, 'server_config': {'config', 'value'}}
         self.hit = {'accounts': 4, 'houses': 2, 'znote_accounts': 1}
         self.dels = 3
+        self.coinbad = 2           # beta coin rows: not refill rows before the wipe
         self.setrow = {'chaos_discord_season': 0}
         self.scripts = []
         self.queries = []
@@ -111,7 +112,9 @@ class FakeDb:
             out = []
             for label in re.findall(r"SELECT '([^']+)', COUNT\(\*\)", sql):
                 kind, _, rest = label.partition(':')
-                if kind == 't':
+                if kind == 'coinbad':
+                    out.append([label, str(self.coinbad)])
+                elif kind == 't':
                     out.append([label, str(self.tables[rest]['rows'])])
                 elif kind == 'hit':
                     out.append([label, str(self.hit[rest])])
@@ -159,6 +162,9 @@ class FakeDb:
                 self.tables[re.search(r'`([^`]+)`', s).group(1)]['rows'] = 0
             elif s.startswith('UPDATE'):
                 self.hit[re.search(r'`([^`]+)`', s).group(1)] = 0
+            elif s.startswith('INSERT INTO `chaos_shop_coins`'):
+                self.tables['chaos_shop_coins']['rows'] = 2   # two accounts that paid get their coins back
+                self.coinbad = 0
             elif s.startswith('INSERT INTO `server_config`'):
                 key = re.search(r"VALUES \('([^']+)'", s).group(1)
                 if not self.setrow.get(key):
@@ -298,9 +304,32 @@ class SqlTests(Base):
         for n in ('chaos_beta_testers', 'chaos_creator_codes', 'chaos_legal_acceptance', 'chaos_coin_orders',
                   'chaos_coin_payments', 'chaos_pay_payers', 'chaos_admin_log', 'chaos_patchnotes',
                   'chaos_referral_codes', 'chaos_discord_state', 'accounts', 'account_bans'):
-            self.assertNotIn('`%s`' % n, sql.replace('UPDATE `accounts`', ''), n)
+            body = sql.replace('UPDATE `accounts`', '')
+            body = re.sub(r'^INSERT INTO `chaos_shop_coins`.*$', '', body, flags=re.M)   # the refill only reads them
+            self.assertNotIn('`%s`' % n, body, n)
         self.assertIn('DELETE FROM `players`;', sql)
         self.assertIn('DELETE FROM `chaos_shop_coins`;', sql)
+
+    def test_refill_gives_the_bought_coins_back(self):
+        sql = lw.wipe_script(self.policy, self.info())
+        i, j = sql.index('DELETE FROM `chaos_shop_coins`;'), sql.index('INSERT INTO `chaos_shop_coins`')
+        self.assertLess(i, j, 'the refill comes after the wipe of the balances')
+        ins = sql[j:sql.index('\n', j)]
+        for need in ("o.`status` = 'credited'", '-p.`reversal_coins`', 'g.`order_id` > 0', 'JOIN `accounts` acc',
+                     'HAVING SUM(x.n) > 0', 'SUM(x.n), SUM(x.n), 0, 1, 0'):
+            self.assertIn(need, ins)
+        info = self.info()
+        for t in ('chaos_coin_payments', 'chaos_coin_gifts'):
+            del info['tables'][t]
+        ins = lw.refill_sql(info)
+        self.assertNotIn('reversal_coins', ins)
+        self.assertNotIn('chaos_coin_gifts', ins)
+        del info['tables']['chaos_coin_orders']
+        self.assertEqual(lw.refill_sql(info), '')
+        bad = dict(self.policy)
+        bad['players'] = dict(bad['players'], refill_bought=True)
+        with self.assertRaises(lw.PolicyError):
+            lw.validate_policy({'tables': bad})
 
     def test_partial_rules_use_only_existing_columns(self):
         sql = lw.wipe_script(self.policy, self.info())
@@ -574,9 +603,10 @@ class ExecuteTests(Base):
         for n, t in self.db.tables.items():
             e = self.policy[n]
             if e['action'] == 'wipe':
-                self.assertEqual(t['rows'], 0, n)
+                self.assertEqual(t['rows'], 2 if e.get('refill_bought') else 0, n)
             elif e['action'] == 'keep':
                 self.assertEqual(t['rows'], keep_before[n], n)
+        self.assertEqual(self.db.coinbad, 0, 'only refill rows in chaos_shop_coins')
         self.assertEqual(self.db.tables['accounts']['rows'], 5)
         self.assertEqual(self.db.hit, {'accounts': 0, 'houses': 0, 'znote_accounts': 0})
         self.assertEqual(self.db.setrow['chaos_discord_season'], 1)
@@ -669,7 +699,7 @@ class VerifyTests(Base):
             (lambda: self.db.tables['accounts'].update(rows=6), 'accounts count unchanged'),
             (lambda: self.db.tables['chaos_beta_testers'].update(rows=4), 'chaos_beta_testers count unchanged'),
             (lambda: self.db.tables['chaos_creator_codes'].update(rows=0), 'every keep and partial table unchanged'),
-            (lambda: self.db.tables['chaos_shop_coins'].update(rows=2), '0 coins: chaos_shop_coins empty'),
+            (lambda: setattr(self.db, 'coinbad', 1), 'coins back: every chaos_shop_coins row is bought coins only'),
             (lambda: self.db.hit.update(houses=1), '0 owned houses'),
             (lambda: self.db.hit.update(accounts=2), '0 premium and 0 coins in accounts'),
             (lambda: setattr(self.db, 'dels', 1), 'server_config beta state rows gone'),
@@ -688,6 +718,7 @@ class VerifyTests(Base):
             self.db.hit.update(snap[1])
             self.db.dels = snap[2]
             self.db.setrow.update(snap[3])
+            self.db.coinbad = 0
         self.assertEqual(run_main(self.args('--verify'), self.db)[0], 0)
 
     def test_baseline_of_another_database_is_ignored(self):

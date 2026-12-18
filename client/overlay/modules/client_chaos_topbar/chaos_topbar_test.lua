@@ -172,6 +172,15 @@ for _, hub in ipairs(ChaosTopBarTree.HUBS) do for _, tab in ipairs(hub.tabs) do
   for _, c in ipairs(tab.cards) do if c == 'DAT Offset Studio' then staffTab = tab.id end end
 end end
 eq(staffTab, 'staff', 'its card sits on the Staff tab (admin entries only for staff)')
+-- UI audit 20: a staff entry never runs for a player, by any road (run is what the hub, search and hotkeys call)
+local offsetsRan = 0
+modules.game_offsets = { toggleDatOffsetEditor = function() offsetsRan = offsetsRan + 1 end }
+ChaosTopBar.setAdmin(false)
+eq(ChaosTopBar.run('DAT Offset Studio'), false, 'a player cannot run the Offset Studio'); eq(offsetsRan, 0, 'nothing opened')
+ChaosTopBar.setAdmin(true)
+ChaosTopBar.run('DAT Offset Studio') -- (offline in this fake: the staff path is only checked not to fail)
+ChaosTopBar.setAdmin(false)
+modules.game_offsets = nil
 eq(ChaosTopBar.open('system'), true, 'open(category) opens the hub of the category'); eq(ChaosTopBarHub.openId(), 'system', 'the System hub')
 ChaosTopBarHub.close()
 eq(ChaosTopBar.open('admin'), true, 'the admin id maps to the System hub'); ChaosTopBarHub.close()

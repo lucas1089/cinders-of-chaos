@@ -97,6 +97,29 @@ function L.prepare(t)
   return out
 end
 
+-- O1045: boss names (boss_names_data.lua, generated from server/data/monster/boss_names_pt.csv): {lower-case English
+-- name = pt-BR utf8} -> {lower-case English name = pt-BR cp1252}
+function L.prepareBossNames(t)
+  local out = {}
+  for k, v in pairs(t or {}) do
+    if type(k) == 'string' and type(v) == 'string' and v ~= '' then out[k:lower()] = L.toCp1252(v) end
+  end
+  return out
+end
+
+-- the name a boss shows in `lang`: its pt-BR name for pt-BR (whole name, any case, with or without a leading article;
+-- the level the server writes after a monster's name, "The Well Ghoul [15]", is kept), else the name as it came. Not a
+-- boss of ours: the name as it came.
+function L.bossName(names, name, lang)
+  if type(name) ~= 'string' or name == '' or lang ~= 'pt-BR' or type(names) ~= 'table' then return name end
+  local base, level = name:match('^(.-)( %[%d+%])$')
+  base = base or name
+  local low = base:lower()
+  local shown = names[low] or names[(low:gsub('^the ', ''))] or names['the ' .. low]
+  if not shown then return name end
+  return shown .. (level or '')
+end
+
 local function format(pattern, ...)
   if select('#', ...) == 0 then return pattern end
   local ok, s = pcall(string.format, pattern, ...)
@@ -204,13 +227,34 @@ end
 -- The texts a window took from tr() when it was built, swapped for the new language without a reload: a map
 -- {old text = new text} of the plain entries (no % conversions). from / to: the languages, tbl: the prepared table of
 -- the non-English language. A text that two keys share in the reverse direction is left out (not sure which one).
+-- So is, in the reverse direction, a text that is also its own key ("Timers" is "Timers" and "Timer Helper") and a
+-- one-letter text: "E" is "And" and also the key E on the hotbar, which became "AND" after a switch to English (2026-12-15).
+-- The letters are counted as UTF-8 when the text is valid UTF-8 (a raw table), else as cp1252 bytes (a prepared one),
+-- so "É" is one letter both ways. No utf8 library: LuaJIT has none.
+function L.letters(s)
+  local n, i, len = 0, 1, #s
+  while i <= len do
+    local c = s:byte(i)
+    local size = c < 0x80 and 1 or c >= 0xF0 and c < 0xF5 and 4 or c >= 0xE0 and c < 0xF0 and 3 or c >= 0xC2 and c < 0xE0 and 2 or 0
+    if size == 0 or i + size - 1 > len then return len end
+    for j = i + 1, i + size - 1 do
+      local b = s:byte(j)
+      if b < 0x80 or b > 0xBF then return len end
+    end
+    n, i = n + 1, i + size
+  end
+  return n
+end
+
 function L.relabelMap(tbl, from, to)
   from, to = L.normalize(from), L.normalize(to)
   local map = {}
   if not from or not to or from == to or type(tbl) ~= 'table' then return map end
   local dup = {}
   for k, v in pairs(tbl) do
-    if type(k) == 'string' and type(v) == 'string' and not k:find('%', 1, true) and k ~= v then
+    if from ~= 'en' and type(k) == 'string' and type(v) == 'string' and (k == v or L.letters(v) <= 1) then
+      dup[v] = true
+    elseif type(k) == 'string' and type(v) == 'string' and not k:find('%', 1, true) and k ~= v then
       if from == 'en' then
         map[k] = v
       elseif map[v] ~= nil and map[v] ~= k then

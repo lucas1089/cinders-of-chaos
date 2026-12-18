@@ -13,7 +13,7 @@ function onCreatureDisappear(cid)		npcHandler:onCreatureDisappear(cid)			end
 if not ChaosNpcFocus then pcall(dofile, "data/lib/chaos_npc_focus.lua") end
 function onCreatureSay(cid, type, msg)
 	if not ChaosNpcFocus or ChaosNpcFocus.hears(cid, npcHandler, msg) then
-		npcHandler:onCreatureSay(cid, type, msg)
+		npcHandler:onCreatureSay(cid, type, ChaosI18n and ChaosI18n.npcWords and ChaosI18n.npcWords(msg) or msg)
 	end
 end
 function onThink()				npcHandler:onThink()					end
@@ -67,7 +67,7 @@ local function creatureSayCallback(cid, type, msg)
 	local text = msg:lower()
 	if has(text, "sell", "material", "demand", "price", "ore", "herb", "hide", "fish", "profession") then
 		openWindow(player)
-		npcHandler:say(t(cid, "Show me what you have. My prices change every week, and I only take so much of one thing a day: see the ledger (Economy > Professions)."), cid)
+		npcHandler:say(t(cid, "Show me what you have. My prices change every week, and I only take so much of one thing a day: see the ledger (Trade > Professions)."), cid)
 		return true
 	elseif has(text, "tool", "pick", "sickle", "knife", "rod") then
 		npcHandler:say(t(cid, "A pick for the veins, a sickle for the herbs, an obsidian knife for hides and a rod for the water. Ask me to {trade}."), cid)

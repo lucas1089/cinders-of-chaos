@@ -561,7 +561,9 @@ ChaosKitComboChevron < UIWidget
 
 ChaosKitComboBoxPopupMenu < ComboBoxPopupMenu
   image-source: /images/chaos/kit/tooltip
+  image-clip: 0 0 16 16
   image-border: 4
+  background-color: #110e0c
   padding: 2
 
 ChaosKitComboBoxPopupMenuButton < ComboBoxPopupMenuButton
@@ -579,7 +581,10 @@ ChaosKitComboBoxPopupMenuButton < ComboBoxPopupMenuButton
 
 ChaosKitComboBoxPopupScrollMenu < ComboBoxPopupScrollMenu
   image-source: /images/chaos/kit/tooltip
+  image-clip: 0 0 16 16
   image-border: 4
+  background-color: #110e0c
+  padding: 2
 
 ChaosKitComboBoxPopupScrollMenuButton < ComboBoxPopupScrollMenuButton
   height: 24
@@ -707,6 +712,8 @@ ChaosKitSliderKnob < UIButton
   size: 12 16
   image-source: /images/chaos/kit/slider_knob
   image-clip: 0 0 12 16
+  // the scroll bar sizes the knob by its range: the ends stay crisp when it is stretched
+  image-border: 3
 
   $focus:
     image-clip: 0 64 12 16

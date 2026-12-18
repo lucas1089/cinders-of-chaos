@@ -346,8 +346,12 @@ local function unlockIsNew(text)
 end
 
 -- the player opened an entry: its "New" badge goes
+-- (lastOpenAt: the clock in seconds of the last one, so a login auto-open such as the patch notes never takes the
+-- screen right after the player opened something, UI audit 15)
 local function unlockOpened(text)
   if ChaosTopBarUnlocks then pcall(ChaosTopBarUnlocks.markOpened, text) end
+  local ok, t = pcall(function() return g_clock.millis() / 1000 end)
+  if ok and type(t) == 'number' then ChaosTopBar.lastOpenAt = t end
 end
 
 -- the usable entries of a list (a category or a sub-menu): {entry, action} items, separators, and {entry, sub} items
@@ -1041,8 +1045,14 @@ end
 -- never the side dock (O732: the dock opens the windows of its tabs this way)
 local function runEntry(text, raw)
   for _, category in ipairs(CATEGORIES) do
-    for _, item in ipairs(flatEntries(category.entries)) do
+    -- the staff entries (Admin Panel, DAT Offset Studio) run only for the staff group, by any road: the hub, the
+    -- command search, a hotkey or another module (UI audit 20: the Offset Studio opened from a player's menu)
+    local allowed = not category.admin or hasAdminAccess()
+    for _, item in ipairs(allowed and flatEntries(category.entries) or {}) do
       if item.entry.text == text then
+        if ChaosTopBarUnlocks and ChaosTopBarUnlocks.blockedMessage(text) then
+          return false
+        end
         if raw or not dockRoute(text) then item.action() end
         unlockOpened(text)
         return true

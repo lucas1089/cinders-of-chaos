@@ -89,6 +89,29 @@ end
 local real = {}
 dofile("data/lib/chaos_new_spell_fx_ids.lua")
 for k, v in pairs(ChaosNewSpellFxIds.effects) do real[k] = v end
+-- O1039: a hand row of new_spell_pack_overrides.csv may name the spell's element where the code art drew another; the table's
+-- element column (new_spell_pack_fx.csv, 11th field) is the one the pick holds
+local pickEl = {}
+do
+	local f = assert(io.open("data/spells/new_spell_pack_fx.csv", "r"))
+	local first = true
+	for line in f:lines() do
+		if not first then
+			local fields, i = {}, 1
+			for v in line:gmatch("([^,]*),") do
+				fields[i] = v
+				i = i + 1
+				if i > 11 then break end
+			end
+			pickEl[fields[1]] = fields[11]
+		end
+		first = false
+	end
+	f:close()
+end
+local function elOf(name)
+	return pickEl[name] or real[name].el
+end
 local used = {}
 local function packOk(name, e, want)
 	ok(e.id >= 5442 and e.id <= 9267, name .. ": a purchased effect id of pair 82 / 106")
@@ -99,14 +122,14 @@ end
 local n = 0
 for name, e in pairs(W.effects) do
 	ok(real[name], name .. ": a name of the code art")
-	packOk(name, e, real[name].el)
+	packOk(name, e, elOf(name))
 	n = n + 1
 end
 for name, set in pairs(W.heads) do
 	ok(W.effects[name], name .. ": a heading set has its plain alt")
 	for _, d in ipairs({"n", "ne", "e", "se", "s", "sw", "w", "nw"}) do
 		ok(set[d], name .. ": heading " .. d)
-		packOk(name .. "_" .. d, set[d], real[name].el)
+		packOk(name .. "_" .. d, set[d], elOf(name))
 	end
 end
 for name, m in pairs(W.missiles) do

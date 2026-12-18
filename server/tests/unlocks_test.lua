@@ -32,6 +32,28 @@ local function readFile(path)
 	return s
 end
 
+-- the names in a folder (its subfolders when dirs is set), with the shell of Linux or Windows
+local windows = package.config:sub(1, 1) == "\\"
+local function names(dir, dirs)
+	local p = io.popen(windows and ('dir /b /a' .. (dirs and "d" or "-d") .. ' "' .. dir:gsub("/", "\\") .. '" 2>nul')
+		or ("ls -1p '" .. dir .. "' 2>/dev/null"))
+	local out = {}
+	for line in p:lines() do
+		line = line:gsub("\r$", "")
+		local isDir = windows and dirs or line:sub(-1) == "/"
+		if line ~= "" and isDir == (dirs == true) then out[#out + 1] = (line:gsub("/$", "")) end
+	end
+	p:close()
+	return out
+end
+local function files(dir, suffix)
+	local out = {}
+	for _, name in ipairs(names(dir)) do
+		if name:sub(-#suffix) == suffix then out[#out + 1] = dir .. "/" .. name end
+	end
+	return out
+end
+
 -- ------------------------------------------------------------------ opcode
 eq(ChaosOpcodes.unlocks, 115, "opcode 115")
 eq(cfg.opcode, 115, "config opcode")
@@ -45,19 +67,18 @@ for _, v in ipairs({1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 201, 202, -- 
 		140, 144, 145, 146, 210, 212, 213, 230, 246}) do -- the reference client's own ExtendedIds
 	ok(ChaosOpcodes.unlocks ~= v, "not an opcode of the reference server or client: " .. v)
 end
-local ls = io.popen("ls ../client/overlay/modules 2>/dev/null")
-for dir in ls:lines() do
-	local ph = io.popen("ls ../client/overlay/modules/" .. dir .. "/*.lua 2>/dev/null")
-	for file in ph:lines() do
+local scanned = 0
+for _, dir in ipairs(names("../client/overlay/modules", true)) do
+	for _, file in ipairs(files("../client/overlay/modules/" .. dir, ".lua")) do
 		local s = readFile(file)
+		scanned = scanned + (s and 1 or 0)
 		if s and not file:find("_test.lua", 1, true) and dir ~= "client_chaos_topbar"
 				and (s:find("[Oo]pcode[%w_]*%s*=%s*115%f[%D]") or s:find("xtended[%w]*Opcode%(%s*115%f[%D]")) then
 			error("opcode 115 also in " .. file)
 		end
 	end
-	ph:close()
 end
-ls:close()
+ok(scanned > 100, "the client module scripts were scanned for 115 (" .. scanned .. ")")
 local topbar = readFile("../client/overlay/modules/client_chaos_topbar/chaos_topbar.lua")
 local topbarUnlocks = readFile("../client/overlay/modules/client_chaos_topbar/topbar_unlocks.lua")
 ok(topbar and topbarUnlocks, "the topbar module files exist")
@@ -67,8 +88,10 @@ ok(topbarUnlocks:find("115", 1, true), "the client listens on 115")
 local s = cfg.storage
 ok(s.base == 7103000 and s.last == 7103009, "block 7103000-7103009")
 ok(s.base + s.unlocked >= s.base and s.base + s.known <= s.last, "storages inside the block")
-local ph = io.popen("ls data/scripts/chaos/*.lua data/lib/*.lua 2>/dev/null")
-for file in ph:lines() do
+local serverFiles = files("data/scripts/chaos", ".lua")
+for _, file in ipairs(files("data/lib", ".lua")) do serverFiles[#serverFiles + 1] = file end
+ok(#serverFiles > 100, "the server scripts were scanned for the storage block (" .. #serverFiles .. ")")
+for _, file in ipairs(serverFiles) do
 	if not file:find("unlocks", 1, true) then
 		local text = readFile(file)
 		if text and text:find("710300%d") and not file:find("chaos_constants") then
@@ -77,16 +100,13 @@ for file in ph:lines() do
 		end
 	end
 end
-ph:close()
 
 -- ------------------------------------------------------------------ the entries
 ok(#cfg.entries >= 1 and #cfg.entries <= 50, "bits fit two storages of 30 (O368)")
 local keys = {}
 local function modules()
 	local out = {}
-	local p = io.popen("ls ../client/overlay/modules")
-	for d in p:lines() do out[d] = true end
-	p:close()
+	for _, d in ipairs(names("../client/overlay/modules", true)) do out[d] = true end
 	return out
 end
 local clientModules = modules()
@@ -103,14 +123,12 @@ for _, e in ipairs(cfg.entries) do
 	ok(type(e.go) == "table" and e.go.open and clientModules[e.go.open], "the client module of Go exists: " .. e.key)
 	-- the menu text is an entry of the top menu, or one the Go module adds itself (ChaosTopBar.addEntry, O368)
 	local added = false
-	local lp = io.popen("ls ../client/overlay/modules/" .. e.go.open .. "/*.lua 2>/dev/null")
-	for file in lp:lines() do
+	for _, file in ipairs(files("../client/overlay/modules/" .. e.go.open, ".lua")) do
 		local src = not file:find("_test.lua", 1, true) and readFile(file) or ""
 		if src:find("addEntry", 1, true) and src:find("text = '" .. e.menu .. "'", 1, true) then
 			added = true
 		end
 	end
-	lp:close()
 	ok(topbar:find("entry('" .. e.menu .. "'", 1, true) or added, "the top menu has an entry '" .. e.menu .. "'")
 end
 
@@ -300,6 +318,16 @@ do
 	local a = M.announcement(indexOf("passive"), "pt")
 	eq(a.title, "Árvore Passiva"); eq(#a.why, 2); eq(a.menu, "Passive Tree"); eq(a.level, 10)
 	eq(M.announcement(indexOf("passive"), "en").title, "Passive Tree")
+	local tier = dofile("data/scripts/chaos/rift_config.lua")
+	for _, lang in ipairs({"en", "pt"}) do
+		local card = M.announcement(indexOf("rifts"), lang)
+		eq(#card.why, 2, "rift card keeps its two lines")
+		eq(tonumber(card.why[1]:match("%d+")), tier.tiers[1].minLevel, "rift entry level in " .. lang)
+		eq(tonumber(card.why[2]:match("%d+")), tier.warn.levels[1], "tier 1 solo recommendation in " .. lang)
+		eq(tier.warn.partySize, 2, "the card's two or more is warn.partySize")
+		ok(card.why[1]:find(lang == "pt" and "grupo de dois ou mais" or "group of two or more")
+			and card.why[2]:find(lang == "pt" and "^Sozinho" or "^Solo"), "rift party advice in " .. lang)
+	end
 	do local perRun, gap = M.pace(); eq(perRun, 1); eq(gap, 75000, "the first hour's pace") end
 	local fh = dofile("data/scripts/chaos/firsthour_config.lua")
 	eq(cfg.pace.gapMs, fh.pace.gapMs, "the same pace as the first hour")

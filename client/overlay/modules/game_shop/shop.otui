@@ -276,7 +276,9 @@ ShopSection < ChaosKitPanel
     anchors.top: title.bottom
     anchors.left: parent.left
     anchors.right: parent.right
-    margin-top: 8
+    margin-top: 10
+    $mobile:
+      margin-top: 16
     height: 72
     layout:
       type: grid
@@ -288,6 +290,8 @@ ShopSection < ChaosKitPanel
 StoreTab < ChaosKitTab
   width: 140
   margin-right: 4
+  // 6 px each side: the pt-BR names fit (UI audit 23)
+  padding: 0 6 0 6
   $mobile:
     width: 168
 
@@ -300,7 +304,7 @@ StorePage < UIWidget
 ChaosKitMainWindow
   id: shopWindow
   !text: tr('Store')
-  size: 960 600
+  size: 860 560
   @onEscape: modules.game_shop.hide()
   $mobile:
     size: 900 520
@@ -792,7 +796,8 @@ ChaosKitMainWindow
           margin-top: 8
           width: 140
           height: 24
-          !text: tr('Amount to gift: ')
+          // the short label: the pt-BR "Quantidade para presentear: " did not fit 140 px (UI audit 23)
+          !text: tr('Amount:')
           $mobile:
             height: 32
 

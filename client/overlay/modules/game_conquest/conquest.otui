@@ -42,7 +42,7 @@ ConquestRow < UIWidget
     anchors.left: name.left
     anchors.right: price.left
     height: 15
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     text-align: left
     phantom: true
@@ -53,7 +53,7 @@ ConquestRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 8
     width: 110
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #e3c04f
     text-align: right
     phantom: true
@@ -68,7 +68,7 @@ ConquestRow < UIWidget
 
 ConquestLine < UILabel
   height: 16
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-align: left
   phantom: true

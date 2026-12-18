@@ -5,6 +5,8 @@
 -- levers and container kinds, the message over a fake item table and its client ids, the client's own reader of it
 -- (game_chaossound soundlogic.lua S.worldIndex), and the glue on a mocked engine: login sends once after the delay, the
 -- list is made once, hello is rate limited, a big list goes in parts.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("worldsound_test", "ls")
 dofile("data/scripts/chaos/chaos_constants.lua")
 dofile("data/scripts/chaos/worldsound_core.lua")
 local W = ChaosWorldSoundCore
@@ -43,8 +45,10 @@ do
 		ok(ChaosOpcodes.worldSound ~= v, "not an opcode of the reference server or client: " .. v)
 	end
 	local others = 0
+	local scanned = 0
 	local p = io.popen("ls data/scripts/chaos/*.lua ../client/overlay/modules/*/*.lua 2>/dev/null")
 	for file in p:lines() do
+		scanned = scanned + 1
 		if not file:find("worldsound", 1, true) and not file:find("chaos_constants", 1, true)
 				and not file:find("game_chaossound/chaossound.lua", 1, true) and not file:find("_test.lua", 1, true) then
 			local s = readFile(file) or ""
@@ -54,6 +58,7 @@ do
 			end
 		end
 	end
+	POSIX.found(scanned, "the server scripts and client modules")
 	p:close()
 	eq(others, 0, "no other script or module on 124")
 	local client = readFile("../client/overlay/modules/game_chaossound/chaossound.lua") or ""

@@ -3,7 +3,7 @@
 --   client -> server  open | looks {kind} | apply {slot, look} | remove {slot} | close
 --   server -> client  state {open, money, fee, slots, kinds, total, sets}   looks {kind, rows}   result {ok, text}
 -- The look itself reaches every item drawing through the item's custom attribute 8 (client base patch 0030); this
--- page only picks it. Previews use item:setAppearanceId on the page's own items. Menu: Character > Transmog (the
+-- page only picks it. Previews use item:setAppearanceId on the page's own items. Menu: Hero > Transmog (the
 -- Transmog tab of the Wardrobe, game_outfitextras hosts the page since UI revamp batch 12), or right-click an equipped
 -- item > Transmog.
 local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
@@ -99,6 +99,19 @@ local function refreshDetail()
 end
 
 -- ---------------------------------------------------------------- wardrobe (right)
+-- the kit empty state over the look grid (audit 22): one line and a hint; nil title hides it. Without the theme helper
+-- the old centred label carries both lines.
+local function setEmpty(p, title, hint)
+  local ES = rawget(_G, 'ChaosEmptyState')
+  if ES then
+    p.emptyLabel:hide()
+    if title then ES.show(p, { title = title, hint = hint, over = 'lookList', width = 240 }) else ES.hide(p) end
+    return
+  end
+  p.emptyLabel:setText(title and (hint and (title .. ' ' .. hint) or title) or '')
+  p.emptyLabel:setVisible(title ~= nil)
+end
+
 local function refreshLooks()
   if not window then return end
   local p = window.wardrobePanel
@@ -111,16 +124,14 @@ local function refreshLooks()
   end
   if not kind then
     p.kindTitle:setText(tr('Looks'))
-    p.emptyLabel:setText(tr('Select an equipped helmet, armor, legs, boots, weapon or shield.'))
-    p.emptyLabel:show()
+    setEmpty(p, tr('No piece picked.'), tr('Select an equipped helmet, armor, legs, boots, weapon or shield.'))
     return
   end
   p.kindTitle:setText(string.format('%s  %s', kindInfo and kindInfo.name or kind,
     kindInfo and V.progressText(kindInfo.unlocked, kindInfo.total) or ''))
   local rows = looksByKind[kind]
   if not rows then
-    p.emptyLabel:setText(tr('Loading...'))
-    p.emptyLabel:show()
+    setEmpty(p, tr('Loading...'))
     if not requested[kind] then
       requested[kind] = true
       send('looks', { kind = kind })
@@ -128,10 +139,13 @@ local function refreshLooks()
     return
   end
   rows = V.filter(rows, p.searchEdit:getText())
-  p.emptyLabel:setVisible(#rows == 0)
-  p.emptyLabel:setText(#looksByKind[kind] == 0
-    and tr('No appearance of this kind unlocked yet. Carry or equip an item once to add its look to your wardrobe.')
-    or tr('Nothing matches the search.'))
+  if #rows > 0 then
+    setEmpty(p, nil)
+  elseif #looksByKind[kind] == 0 then
+    setEmpty(p, tr('No look of this kind yet.'), tr('Carry or equip an item once to add its look to your wardrobe.'))
+  else
+    setEmpty(p, tr('Nothing matches the search.'))
+  end
   for _, r in ipairs(rows) do
     local w = g_ui.createWidget('TransmogLook', p.lookList)
     w:setItemId(tonumber(r.cid) or 0)

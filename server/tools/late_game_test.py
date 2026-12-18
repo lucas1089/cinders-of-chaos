@@ -23,12 +23,16 @@ check(S[0][0] == 1, 'starts at level 1')
 check(S[-1][1] == late_game.OPEN_END, 'explicit open end')
 for (lo, hi, m), (lo2, hi2, m2) in zip(S, S[1:]):
     check(lo2 == hi + 1, 'contiguous at %d' % hi)
-    check(max(m, m2) / min(m, m2) <= 1.08, 'step %d -> %d at level %d is over 8%%' % (m, m2, lo2))
+    check(max(m, m2) / min(m, m2) <= 1.08, 'step %g -> %g at level %d is over 8%%' % (m, m2, lo2))
 check(S[0][2] > 10 and S[0][2] <= 50, 'level 1 stage')
 check(late_game.SMOOTH_STAGES[-1][1] == 700 and late_game.LATE_STAGES[0][0] == 701, 'the smooth table ends at 700')
 # nothing above the stock x50 and the late game keeps its rows
 check(max(m for _, _, m in S) <= 50, 'no stage above x50')
-check([m for lo, _, m in late_game.LATE_STAGES] == [15, 15, 14, 14, 13, 13], 'late game rows')
+# O1052: the stage keeps falling past 700, to x4 at the top, and never rises again
+L = [m for lo, _, m in late_game.LATE_STAGES]
+check(L[0] == 15 and L[-1] == 4, 'late game rows: x15 after 700, x4 at the top')
+check(all(b < a for a, b in zip(L, L[1:])), 'late game rows fall row by row')
+check(next(m for lo, hi, m in S if lo <= 1000 <= hi) == 10, 'x10 at level 1000')
 # the stock table for --remove is the base one
 check(late_game.STOCK_STAGES[:14] == late_game.BASE_STAGES, 'stock table keeps the base rows')
 

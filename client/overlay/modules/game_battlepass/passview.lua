@@ -3,6 +3,23 @@ local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocal
 PassView = {}
 
 local FREE, PREMIUM = 0, 1
+
+-- audit 25: a reward with no item or look showed a letter ("T" for a title, "?" for the rest). It draws a glyph of the
+-- hub menu's bar atlas now (client_chaos_topbar images/glyphs_bar, white, tinted by the reward colour).
+PassView.GLYPH_ATLAS = '/modules/client_chaos_topbar/images/glyphs_bar'
+PassView.GLYPHS = { title = 'laurel', portal = 'rift', frame = 'columns', shader = 'swirl', cosmetic = 'shirt',
+  outfit = 'shirt', addon = 'helm', mount = 'horns', passxp = 'star', milestone = 'trophy' }
+PassView.GLYPH_FALLBACK = 'star'
+
+-- the atlas cell of a reward kind: {source, clip = "x y w h"}; nil without the atlas index (ChaosTopBarGlyphs)
+function PassView.glyphImage(kind, glyphs)
+  glyphs = glyphs or rawget(_G, 'ChaosTopBarGlyphs')
+  local atlas = type(glyphs) == 'table' and glyphs.bar
+  if type(atlas) ~= 'table' or type(atlas.slots) ~= 'table' then return nil end
+  local cell = atlas.slots[PassView.GLYPHS[kind] or PassView.GLYPH_FALLBACK] or atlas.slots[PassView.GLYPH_FALLBACK]
+  if not cell then return nil end
+  return { source = PassView.GLYPH_ATLAS, clip = string.format('%d %d %d %d', cell[1], cell[2], atlas.cell, atlas.cell) }
+end
 PassView.FREE, PassView.PREMIUM = FREE, PREMIUM
 
 -- "0110" (the server's claimed string, tier 1 first) -> {[2] = true, [3] = true}
@@ -53,6 +70,7 @@ function PassView.milestoneRows(state)
       local done = m.unlocked == true
       out[#out + 1] = {
         glyph = glyph[m.kind] or '?',
+        kind = m.kind,
         text = tr('%s: %s', tostring(m.name or '?'), tostring(m.reward or '')),
         progress = done and tr('Unlocked') or string.format('%d / %d', have, goal),
         color = done and '#5fb35a' or '#9b8c77',

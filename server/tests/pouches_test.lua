@@ -1315,4 +1315,36 @@ eq(PO.storeCheck(owed, "keys"), nil, "the other kinds can be bought")
 TYPES[32083] = nil
 ok(PO.storeCheck(owed, "keys"):find("not installed"), "not installed: refused")
 
+-- loot filter guard & opening config window on Loot Bag purchase
+do
+	local openedFor
+	ChaosLootFilter.openWindow = function(p) openedFor = p end
+	ChaosLootFilter.allowsAutoLoot = function(_, it) return it.id == 2148 end -- only coins allowed
+	local buyer = newPlayer(85)
+	local bbp = item(1988); bbp.parent = buyer; buyer.slots[CONST_SLOT_BACKPACK] = bbp
+	local ev0 = #events
+	eq(PO.storeGive(buyer, "loot"), true, "store purchase of Loot Bag succeeds")
+	eq(#events, ev0 + 1, "opens loot filter window via scheduled event")
+	events[#events].fn(buyer.id)
+	eq(openedFor, buyer, "loot filter window opened for buyer")
+	-- legacy migration (why ~= nil) does not pop the window
+	openedFor = nil
+	local legacy = newPlayer(86)
+	local lbp = item(1988); lbp.parent = legacy; legacy.slots[CONST_SLOT_BACKPACK] = lbp
+	local ev1 = #events
+	eq(PO.storeGive(legacy, "loot", "legacy grant"), true, "legacy grant succeeds")
+	eq(#events, ev1, "legacy grant does not open the window")
+	-- Loot Bag respects ChaosLootFilter.allowsAutoLoot (never steals Rare-and-below blocked by filter)
+	local rareBlocked = item(2401, {cat = "equipment", rarity = 4})
+	local commonBlocked = item(2402, {cat = "equipment", rarity = 1})
+	local coinAllowed = item(2148, {count = 15, cat = "currency"})
+	local cBlock = corpse(buyer.id, {rareBlocked, commonBlocked, coinAllowed})
+	drop(nil, cBlock)
+	eq(rareBlocked.parent, cBlock, "Rare blocked by loot filter stays in corpse")
+	eq(commonBlocked.parent, cBlock, "Common blocked by loot filter stays in corpse")
+	eq(coinAllowed.parent, buyer.purse.items[1], "coins allowed by loot filter go to Loot Bag")
+	ChaosLootFilter.openWindow = nil
+	ChaosLootFilter.allowsAutoLoot = nil
+end
+
 print("pouches_test: " .. checks .. " checks OK")

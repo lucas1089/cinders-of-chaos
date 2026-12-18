@@ -13,6 +13,8 @@
 -- toggleTracker().
 -- a ChaosKit token (client_chaos_theme kit_tokens.lua), the hex when the theme is not loaded (UI revamp batch 3)
 local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
+-- O1045: a boss of ours by its pt-BR name in pt-BR (client_chaos_locale ChaosLocale.bossName), else the name as it came
+local function bossName(n) local CL = rawget(_G, 'ChaosLocale'); return (CL and CL.bossName and CL.bossName(n)) or n end
 
 local OPCODE = 253
 local PAGE_SIZE = 60
@@ -142,11 +144,11 @@ end
 local function updateRowWidget(w, r)
   w.dot:setBackgroundColor(V.STAGE_COLORS[r.stage] or kit('text.disabled', '#5e5348'))
   w.dot:setTooltip(V.stageName(r.stage, summary and summary.stages))
-  w.name:setText(r.name)
+  w.name:setText(bossName(r.name))
   w.name:setColor(r.stage >= 1 and kit('text.primary', '#f0e4d0') or kit('text.disabled', '#5e5348'))
   w.level:setText(tr('lv %d', r.level))
   w.kills:setText(r.kills > 0 and comma(r.kills) or '-')
-  w:setTooltip(string.format('%s - %s, %s', r.name, catName(r.cat), diffName(r.diff)))
+  w:setTooltip(string.format('%s - %s, %s', bossName(r.name), catName(r.cat), diffName(r.diff)))
 end
 
 renderList = function()
@@ -229,7 +231,7 @@ local function renderDetail()
   else
     d.creature:setVisible(false)
   end
-  d.name:setText(e.name)
+  d.name:setText(bossName(e.name))
   d.stage:setText(string.format('%s - %s', V.stageName(stage, stages), V.killText(e.kills, e.next)))
   d.stage:setColor(V.STAGE_COLORS[stage] or kit('text.primary', '#f0e4d0'))
   d.stageBar:setVisible(true)
@@ -420,7 +422,10 @@ local function renderTracker()
   if #trackerRows == 0 then
     local w = g_ui.createWidget('BestiaryTrackerRow', tracker.rows)
     w.kind:setText('')
-    w.label:setText(tr('No task yet: Hunt > Kill Tasks or Adventure > Bounty Board.'))
+    -- short enough for the card in both languages; the whole hint on hover (UI audit 17: it ran off the screen)
+    w.label:setText(tr('No task yet.'))
+    w.label:setPhantom(false)
+    w.label:setTooltip(tr('No task yet: Adventure > Kill Tasks or Adventure > Bounty Board.'))
     w.label:setColor(kit('text.muted', '#9b8c77'))
     w.bar:setVisible(false)
     return

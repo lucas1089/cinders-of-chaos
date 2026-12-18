@@ -4,7 +4,7 @@
      (data/scripts/chaos/item_prices.lua); installed by server/tools/install_item_prices.py. -->
 <npc name="Loot Buyer" script="loot_buyer.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="128" head="95" body="116" legs="121" feet="115" addons="2" />
+	<look type="974" head="38" body="62" legs="114" feet="76" addons="2" />
 	<parameters>
 		<parameter key="message_greet" value="Back from the hunt, |PLAYERNAME|? I buy what you carry: ask for a {trade}. Gear with a rarity or a high item level pays more. I can {appraise} your bags. Uniques I leave to you." />
 		<parameter key="message_farewell" value="Bring me more, |PLAYERNAME|." />

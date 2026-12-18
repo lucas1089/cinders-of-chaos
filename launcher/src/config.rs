@@ -9,6 +9,9 @@ pub const FILE: &str = "launcher.json";
 /// The Unity client lives in this sub-folder of the install folder, with its own `.cinders_launcher` state.
 pub const UNITY_DIR: &str = "unity";
 pub const UNITY_GAME: &str = "ChaosUnity.exe";
+/// The Unity client is paused (owner 2026-12-09): the choice "Unity client (beta)" is not shown and a saved Unity
+/// choice starts the main client. `--client unity` still works for a test by hand (O1037).
+pub const UNITY_PAUSED: bool = true;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Config {
@@ -241,6 +244,11 @@ impl Client {
 }
 
 impl Config {
+    /// True when the player is offered the Unity client: a Unity manifest address, and Unity not paused.
+    pub fn unity_offered(&self) -> bool {
+        !UNITY_PAUSED && self.unity_manifest.is_some()
+    }
+
     /// A config with nothing but the folder and the default game name (`--play-local`: no manifest is read).
     pub fn bare(dir: &Path) -> Config {
         Config {
@@ -352,6 +360,23 @@ pub fn save_client(dir: &Path, client: Client) -> Result<(), Error> {
 pub fn load(dir: &Path) -> Result<Config, Error> {
     let text = std::fs::read_to_string(dir.join(FILE)).map_err(|e| Error::Config(format!("{FILE}: {e}")))?;
     parse(&text, dir)
+}
+
+#[cfg(test)]
+mod unity_paused_tests {
+    use super::*;
+
+    #[test]
+    fn the_paused_unity_client_is_not_offered() {
+        let mut cfg = Config::bare(Path::new("."));
+        cfg.unity_manifest = Some("https://x.test/updates/unity/manifest.json".into());
+        assert!(
+            !cfg.unity_offered(),
+            "Unity is paused (owner 2026-12-09): no Unity entry"
+        );
+        cfg.unity_manifest = None;
+        assert!(!cfg.unity_offered());
+    }
 }
 
 #[cfg(test)]

@@ -5,6 +5,8 @@
 -- run changes nothing; a file with neither the old string nor the new text is an error; a missing file is skipped.
 -- config.lua next to data/: only a serverName value that hashes to a row changes; an own name stays.
 -- And the real list (tools/base_server_texts.csv) is well formed.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("base_server_name_patch_test", "mkdir", "rm")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

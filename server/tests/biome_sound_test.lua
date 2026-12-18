@@ -103,6 +103,28 @@ eq(B.detect(sets, detect, at(4, 1), sky, "sky"), "sky", "but enough to stay")
 eq(B.detect(sets, detect, at(2, 1), sky, "sky"), nil, "no sky tile round: leaves")
 eq(B.detect(sets, detect, at(7, 3, 6), sky), nil, "another floor: nothing")
 
+-- hell (O1036): the hell floors of the library realms, the same rule as the sky, before it
+ok(sets.hell and sets.hell[hell], "a hell floor is in the hell set")
+ok(not sets.hell[RH.items.sky_marble_a.id], "sky marble is no hell")
+do
+	local H = {}
+	for y = 1, 5 do
+		for x = 1, 10 do
+			H[x .. "," .. y .. ",7"] = (x >= 4 and x <= 8 and y >= 2 and y <= 4) and {hell} or {GRASS}
+		end
+	end
+	local function pit(x, y, z) return H[x .. "," .. y .. "," .. z] end
+	eq(B.detect(sets, detect, at(6, 3), pit), "hell", "the middle of the pit")
+	eq(B.detect(sets, detect, at(1, 3), pit), nil, "grass beside it")
+	eq(B.detect(sets, detect, at(3, 1), pit, "hell"), "hell", "a corner keeps it while one tile is hell")
+	eq(W.soundAt(cfg, at(6, 3), "hell"), "hell", "soundAt passes the hell reading on")
+	local _, _, nhell = B.sizes(sets)
+	ok(nhell > 20, "hell set size " .. nhell)
+	ok(#B.validate({sky = detect.sky, shore = detect.shore, hell = {enter = 1, leave = 3, families = {"x"}}}) == 1,
+		"hell leave against enter checked")
+	ok(#B.validate({sky = detect.sky, shore = detect.shore}) == 0, "a config with no hell block is valid")
+end
+
 -- shore: a lake with grass round it, a beach piece
 local lake = grid({
 	"....................",

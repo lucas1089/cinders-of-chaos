@@ -3,7 +3,7 @@
      server/data/scripts/chaos/ascension_quest.lua). Placed at startup (Chaos.ascensionQuest.npc): in its stall in the hub in the main city (npc_booths_config.lua). -->
 <npc name="Ascendant Oracle" script="ascendant_oracle.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="141" head="95" body="94" legs="95" feet="95" addons="3" />
+	<look type="1219" head="38" body="38" legs="57" feet="76" addons="3" />
 	<parameters>
 		<parameter key="message_greet" value="The veil parts for you, |PLAYERNAME|. I keep the road of {ascension}. Few walk it to the end." />
 		<parameter key="message_farewell" value="Walk carefully, |PLAYERNAME|. The road remembers." />

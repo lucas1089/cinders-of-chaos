@@ -150,7 +150,7 @@ end
 -- or nil (the client plays town in a protection zone, else nothing). Anything not in SOUND_KINDS is ignored. `biome` is
 -- optional (nil: steps 2 and 4 are skipped).
 W.SOUND_KINDS = {crypt = true, cave = true, forest = true, swamp = true, desert = true, snow = true, lava = true,
-	sky = true, town = true, shore = true}
+	sky = true, town = true, shore = true, hell = true, void = true, plains = true}
 
 function W.soundAt(cfg, pos, biome)
 	local sc = cfg.soundscape
@@ -161,8 +161,8 @@ function W.soundAt(cfg, pos, biome)
 	if a and W.SOUND_KINDS[a.kind] then
 		return a.kind
 	end
-	if biome == "sky" then
-		return "sky"
+	if biome == "sky" or biome == "hell" then
+		return biome
 	end
 	local mood = W.moodAt(cfg, pos)
 	local s = mood and type(sc.fromMood) == "table" and sc.fromMood[mood]

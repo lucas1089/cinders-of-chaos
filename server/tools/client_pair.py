@@ -270,6 +270,22 @@ PAIR_OWNER_OUTFITS = 122   # pair 121 plus six player outfits from the owner's o
                     # está": the drawn angle kept; client/tools/sprites/gen_owner_outfits.py build after gen_spellcraft4_fx.py build):
                     # outfits 3773-3778, outfits.xml lines and store offers only from this pair (data/lib/chaos_owner_outfits.lua,
                     # install_outfits.py). Not built yet: the owner waits for more changes before a new pair.
+PAIR_IDLE_BREATH = 122   # the idle of 52 of our monster outfits rewritten in place (O1028; client/tools/sprites/fix_idle_breath.py build
+                    # after the steps above): the breath of 4 was rest, then one taller picture held three phases (a twitch); now rest,
+                    # half, full, half (0, 1, 2, 1 rows). Apex 3734-3743, the drive redraws, the Ghoul Shaman 3747,
+                    # 15 PixelLab looks of 3531-3554; and 18 player looks: the class redraws 2060-2063, 2067, 2068 (Templar addons
+                    # too) and the fun costumes 3511-3522. No new id; the sets'
+                    # `live` take their pair 121 forms (art_import/*.pair121.*, gen_class_redraw.pair121_sheet,
+                    # fun_costumes.pair121.sums) while PAIR_ASSETS is under this. Not built yet.
+PAIR_CHEST_LOOKS = 122   # pair 121 plus two chest looks of our own (O1032, redrawn by the Gemini image model from our code chests, owner 2026-12-16 "Mude os baús em si";
+                    # client/tools/sprites/gen_chest_looks.py build after the steps above): items 48483 (gilded quest chest) and
+                    # 48484 (rune-bound event chest). install_reward_chest.py (step `rewardchest`) gives the reward chest 32311 (the
+                    # quest chests) client 48483 and the coffer 32312 and the event reward chest 32313 (rift, Descent) client 48484
+                    # only from this pair; below it they keep 38758 / 38657. Not built yet.
+PAIR_FX_FIXES = 122   # the effect, missile and item art defects of the three pair 121 audits fixed by rule in place (O1034;
+                    # client/tools/sprites/fix_fx_p122.py build, last step of pair 122): stock-id effects of the pack 36 import
+                    # (mesh, cut edges, the pink MAGIC_BLUE, ends at full size), vfx soft alpha, frame times, item loops; no new
+                    # id. The other tools' `live` take the fixed forms (fix_fx_p122.fixed_ids). Not built yet.
 PAIR_ASSETS = 121
 PAIR_ASSETS_DAT_MD5 = '4512de8992b36c1d3c9ee2bc656814d6'
 

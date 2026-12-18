@@ -226,6 +226,26 @@ end
 eq(lowest >= 500 - 150, true, "a hunting level of 500 drops no base below 350")
 eq(#L.lootRows(nil), 0, "no pool, no rows")
 
+-- low-level scaling (below level 100) + deduplication of repeated monster names & shared wand/rod ids
+do
+	eq(L.chanceAt("bow", 10) < L.chanceAt("bow", 100), true, "level 10 bow chance scaled below level 100")
+	eq(L.chanceAt("melee1h", 10) < L.chanceAt("melee1h", 100), true, "level 10 melee1h chance scaled below level 100")
+	local dupPool = {hunt = {{name = "Demon", level = 8}, {name = "Demon", level = 137}, {name = "Gutworm", level = 10}}}
+	local dupRows = L.lootRows(dupPool)
+	local seenPair = {}
+	local demonCount, gutworm23719 = 0, 0
+	for _, r in ipairs(dupRows) do
+		local k = r[1] .. ":" .. r[2]
+		eq(seenPair[k], nil, "no duplicate monster+item row: " .. k)
+		seenPair[k] = true
+		if r[1] == "Demon" then demonCount = demonCount + 1 end
+		if r[1] == "Gutworm" and r[2] == 23719 then gutworm23719 = gutworm23719 + 1 end
+	end
+	eq(gutworm23719, 1, "shared wand/rod base 23719 added once per monster")
+	local singleDemon = L.lootRows({hunt = {{name = "Demon", level = 137}}})
+	eq(demonCount, #singleDemon, "duplicate Demon entry in pool only emits highest-level rows")
+end
+
 -- ---------------------------------------------------------------- scaled hunts (rollScaled, loot.lua step 1e)
 local sc = L.config.scaled
 local always = function(a, b) return a end

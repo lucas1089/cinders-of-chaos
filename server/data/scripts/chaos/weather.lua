@@ -55,12 +55,18 @@ function W.biomeSets()
 	end
 	local d = detectCfg() or {}
 	local libs = {}
-	for _, path in ipairs(d.sky and d.sky.libs or {}) do
-		local ok, lib = pcall(dofile, path)
-		if ok and type(lib) == "table" then
-			libs[#libs + 1] = lib
-		else
-			log("sky ids: " .. tostring(path) .. " not read, skipped")
+	local seen = {}
+	for _, kind in ipairs({"sky", "hell"}) do
+		for _, path in ipairs(d[kind] and d[kind].libs or {}) do
+			if not seen[path] then
+				seen[path] = true
+				local ok, lib = pcall(dofile, path)
+				if ok and type(lib) == "table" then
+					libs[#libs + 1] = lib
+				else
+					log(kind .. " ids: " .. tostring(path) .. " not read, skipped")
+				end
+			end
 		end
 	end
 	for _, p in ipairs(BS.validate(d)) do

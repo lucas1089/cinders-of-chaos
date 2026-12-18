@@ -19,6 +19,40 @@ function PT.cfg()
 	return ChaosPotionsConfig
 end
 
+-- the drink effect (potions_config.lua drinkFx, O1034): its id when the client pair recorded in config.lua draws it,
+-- else nil. `text` is a config.lua text (tests); without it the file is read once.
+function PT.parsePair(text)
+	if type(text) ~= "string" then
+		return nil
+	end
+	local v = text:match("^%s*chaosClientPair%s*=%s*(%d+)") or text:match("\n%s*chaosClientPair%s*=%s*(%d+)")
+	return v and tonumber(v) or nil
+end
+
+function PT.drinkEffect(text)
+	local fx = PT.cfg().drinkFx
+	if not fx then
+		return nil
+	end
+	local pair
+	if text ~= nil then
+		pair = PT.parsePair(text)
+	else
+		if PT._pair == nil then
+			local f = io.open("config.lua", "r")
+			PT._pair = f and PT.parsePair(f:read("*a")) or false
+			if f then
+				f:close()
+			end
+		end
+		pair = PT._pair or nil
+	end
+	if pair and pair >= fx.pair then
+		return fx.effect
+	end
+	return nil
+end
+
 function PT.everfull(id)
 	return K.everfull(PT.cfg(), id)
 end

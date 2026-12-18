@@ -1,7 +1,7 @@
 -- Referral window (server data/scripts/chaos/referral.lua, extended opcode 220, JSON {action, data}).
 --   client -> server  open | sync | enter {code}
 --   server -> client  status {...} (open = true: show the window) | message {text, error}
--- Menu: Character > Referral (added to client_chaos_topbar with ChaosTopBar.addEntry). The server decides everything;
+-- Menu: Social > Referral (added to client_chaos_topbar with ChaosTopBar.addEntry). The server decides everything;
 -- this window shows the account's code (Copy code puts it on the clipboard), takes a friend's code while the account
 -- is new, and lists the referred friends with their milestones.
 

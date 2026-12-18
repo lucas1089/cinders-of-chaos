@@ -17,8 +17,13 @@ for c in "$HOME/.cargo/bin/cargo" /root/.cargo/bin/cargo; do
 done
 [ -n "$cargo" ] || { echo "build.sh: cargo not found (install Rust with rustup, https://rustup.rs)" >&2; exit 3; }
 
-target=$(mktemp -d "${TMPDIR:-/var/tmp}/wsbridge-rs-build.XXXXXX")
-trap 'rm -rf "$target"' EXIT
+target=${CHAOS_RS_TARGET_DIR:-${CHAOS_CACHE_DIR:-/var/tmp/chaos-cargo-target}/wsbridge-rs}
+tmp_target=""
+if ! mkdir -p "$target" 2>/dev/null || [ ! -w "$target" ]; then
+  target=$(mktemp -d "${TMPDIR:-/var/tmp}/wsbridge-rs-build.XXXXXX")
+  tmp_target=$target
+  trap 'rm -rf "$tmp_target"' EXIT
+fi
 CARGO_TARGET_DIR=$target "$cargo" build --release --locked --manifest-path "$here/Cargo.toml"
 
 mkdir -p "$(dirname "$out")"

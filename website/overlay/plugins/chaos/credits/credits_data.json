@@ -511,7 +511,7 @@
   {
    "title": "Sounds",
    "pt": "Sons",
-   "note": "Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mono and levelled by client/tools/gen_sfx.py. All four are Creative Commons Zero 1.0 (the licence text in each pack's own download reads \"License: (Creative Commons Zero, CC0)\"): no credit is required, and we credit the author anyway. World sounds (O888: doors, chests, crates, drawers, coffins, levers, animals): one Freesound recording each whose page states Creative Commons 0, cut, set to mono and to -16 LUFS by client/tools/gen_world_sfx.py (client/tools/world_sfx_sources.csv). Monster sounds (O891: attack, hurt, death and idle of each monster family): the same way, one Freesound recording each whose page states Creative Commons 0, by client/tools/gen_monster_sfx.py (client/tools/monster_sfx_sources.csv). Footsteps (O892: two or three steps of each ground class): the same way, one Freesound recording each whose page states Creative Commons 0, by client/tools/gen_footstep_sfx.py (client/tools/footstep_sfx_sources.csv). The biome ambience loops (O891, game_chaosambience) are our own work, synthesised by client/tools/gen_ambience.py: no recording.",
+   "note": "Game sounds (game_chaossound, O238): short picks from four packs and four Freesound recordings, cut, set to mono and levelled by client/tools/gen_sfx.py. All four packs are Creative Commons Zero 1.0 (the licence text in each pack's own download reads \"License: (Creative Commons Zero, CC0)\"): no credit is required, and we credit the author anyway. World sounds (O888: doors, chests, crates, drawers, coffins, levers, animals): one Freesound recording each whose page states Creative Commons 0, cut, set to mono and levelled by its loudest 50 ms (O1036) by client/tools/gen_world_sfx.py (client/tools/world_sfx_sources.csv). Monster sounds (O891: attack, hurt, death and idle of each monster family): the same way, one Freesound recording each whose page states Creative Commons 0, by client/tools/gen_monster_sfx.py (client/tools/monster_sfx_sources.csv). Footsteps (O892: two or three steps of each ground class): the same way, one Freesound recording each whose page states Creative Commons 0, by client/tools/gen_footstep_sfx.py (client/tools/footstep_sfx_sources.csv). The biome ambience loops (O891, game_chaosambience) and the event sounds (O1036: boss warning, potion, death, quest, NPC trade; client/tools/gen_event_sounds.py) are our own work, synthesised: no recording.",
    "entries": [
     {
      "name": "Impact Sounds",
@@ -538,8 +538,36 @@
      "name": "Sci-fi Sounds",
      "author": "Kenney (www.kenney.nl)",
      "licence": "Creative Commons Zero 1.0 (CC0)",
-     "use": "fire, energy and death spell sounds",
+     "use": "energy spell sounds and the death spell sounds death_2, death_3",
      "source": "https://kenney.nl/assets/sci-fi-sounds"
+    },
+    {
+     "name": "Fire Magic",
+     "author": "qubodup (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "fire spell sound fire_1",
+     "source": "https://freesound.org/people/qubodup/sounds/442872/"
+    },
+    {
+     "name": "Fire - Rpg",
+     "author": "colorsCrimsonTears (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "fire spell sound fire_2",
+     "source": "https://freesound.org/people/colorsCrimsonTears/sounds/563541/"
+    },
+    {
+     "name": "Fire 2 - Rpg",
+     "author": "colorsCrimsonTears (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "fire spell sound fire_3",
+     "source": "https://freesound.org/people/colorsCrimsonTears/sounds/563540/"
+    },
+    {
+     "name": "Negative Spell Effect",
+     "author": "qubodup (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "death spell sound death_1",
+     "source": "https://freesound.org/people/qubodup/sounds/827664/"
     },
     {
      "name": "Wooden door open-close",
@@ -731,6 +759,13 @@
      "source": "https://freesound.org/people/3Zander_Games/sounds/680756/"
     },
     {
+     "name": "Zombie Groan 0",
+     "author": "OwNathan (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound undead_attack_2",
+     "source": "https://freesound.org/people/OwNathan/sounds/754438/"
+    },
+    {
      "name": "Zombie Pain 5.wav",
      "author": "tonsil5 (Freesound)",
      "licence": "Creative Commons Zero 1.0 (CC0)",
@@ -738,11 +773,25 @@
      "source": "https://freesound.org/people/tonsil5/sounds/555426/"
     },
     {
+     "name": "Zombie Groan 3",
+     "author": "OwNathan (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound undead_hurt_2",
+     "source": "https://freesound.org/people/OwNathan/sounds/754441/"
+    },
+    {
      "name": "Zombie Death 1.wav",
      "author": "tonsil5 (Freesound)",
      "licence": "Creative Commons Zero 1.0 (CC0)",
      "use": "monster sound undead_death",
      "source": "https://freesound.org/people/tonsil5/sounds/555412/"
+    },
+    {
+     "name": "Decayed Zombie Death 3",
+     "author": "scorpion67890 (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound undead_death_2",
+     "source": "https://freesound.org/people/scorpion67890/sounds/851775/"
     },
     {
      "name": "Zombie Growl 5.wav",
@@ -804,7 +853,7 @@
      "name": "Beast growl",
      "author": "Tesseract31246 (Freesound)",
      "licence": "Creative Commons Zero 1.0 (CC0)",
-     "use": "monster sound beast_idle",
+     "use": "monster sounds beast_idle, beast_idle_2, beast_idle_3",
      "source": "https://freesound.org/people/Tesseract31246/sounds/796440/"
     },
     {
@@ -820,6 +869,13 @@
      "licence": "Creative Commons Zero 1.0 (CC0)",
      "use": "monster sound insect_hurt",
      "source": "https://freesound.org/people/NoisyRedFox/sounds/760564/"
+    },
+    {
+     "name": "Beetle Squark5.wav",
+     "author": "warrenXG (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound insect_hurt_2",
+     "source": "https://freesound.org/people/warrenXG/sounds/502211/"
     },
     {
      "name": "squished.mp3",
@@ -846,7 +902,7 @@
      "name": "DemonGrowl.wav",
      "author": "dragonboi50120 (Freesound)",
      "licence": "Creative Commons Zero 1.0 (CC0)",
-     "use": "monster sound demon_hurt",
+     "use": "monster sounds demon_hurt, demon_hurt_2",
      "source": "https://freesound.org/people/dragonboi50120/sounds/640467/"
     },
     {
@@ -876,6 +932,13 @@
      "licence": "Creative Commons Zero 1.0 (CC0)",
      "use": "monster sound dragon_hurt",
      "source": "https://freesound.org/people/bevibeldesign/sounds/315824/"
+    },
+    {
+     "name": "dragon roar short 3.aiff",
+     "author": "bevibeldesign (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound dragon_hurt_2",
+     "source": "https://freesound.org/people/bevibeldesign/sounds/315798/"
     },
     {
      "name": "Dragons Dying Breath",
@@ -979,7 +1042,7 @@
      "name": "Voice_Male_Attack_Mono.wav",
      "author": "Nox_Sound (Freesound)",
      "licence": "Creative Commons Zero 1.0 (CC0)",
-     "use": "monster sound humanoid_attack",
+     "use": "monster sounds humanoid_attack, humanoid_attack_2, humanoid_attack_3",
      "source": "https://freesound.org/people/Nox_Sound/sounds/474651/"
     },
     {
@@ -995,6 +1058,34 @@
      "licence": "Creative Commons Zero 1.0 (CC0)",
      "use": "monster sound humanoid_death",
      "source": "https://freesound.org/people/Blankened/sounds/554443/"
+    },
+    {
+     "name": "Voice_AdultMale_PainGrunts_09.wav",
+     "author": "MrFossy (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound humanoid_hurt_2",
+     "source": "https://freesound.org/people/MrFossy/sounds/547209/"
+    },
+    {
+     "name": "Man getting hit",
+     "author": "Under7dude (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound humanoid_hurt_3",
+     "source": "https://freesound.org/people/Under7dude/sounds/163441/"
+    },
+    {
+     "name": "Death sound (male)",
+     "author": "Replix (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound humanoid_death_2",
+     "source": "https://freesound.org/people/Replix/sounds/173126/"
+    },
+    {
+     "name": "Male_Death_04",
+     "author": "Artmasterrich (Freesound)",
+     "licence": "Creative Commons Zero 1.0 (CC0)",
+     "use": "monster sound humanoid_death_3",
+     "source": "https://freesound.org/people/Artmasterrich/sounds/345456/"
     },
     {
      "name": "impact-stone-heavy.wav",
@@ -1526,7 +1617,7 @@
     {
      "name": "Google Gemini image model",
      "licence": "the owner's account, under Google's terms for generated content",
-     "use": "redrawing two of our own monsters (the Ice Lich and the Plague Warbringer) as the hunt monsters Crimson Lich and Stormguard of pair 118 (4 directions, an idle and a walk each, from our pictures and text prompts of our own; cleaned and darkened by script, O948)"
+     "use": "redrawing two of our own monsters (the Ice Lich and the Plague Warbringer) as the hunt monsters Crimson Lich and Stormguard of pair 118 (4 directions, an idle and a walk each, from our pictures and text prompts of our own; cleaned and darkened by script, O948), and our two code-drawn chests as the gilded quest chest and the rune-bound event chest of pair 122 (from our pictures and text prompts of our own; cut and cleaned by script, O1032), and the opening lid of the owner's five elemental chests (three open frames each from the owner's closed pictures and text prompts of our own; cut and aligned by script, art_import/elemental_chests)"
     },
     {
      "name": "Dewral Map Editor",
@@ -1569,6 +1660,34 @@
      "licence": "Apache-2.0",
      "use": "the Cloudflare tunnel of the game (O826): installed on the server from Cloudflare's package repository by chaos-ctl.sh cf-tunnel-setup; not shipped in the game packages and not kept in this repository",
      "source": "https://github.com/cloudflare/cloudflared"
+    },
+    {
+     "name": "Ludo Toolbox",
+     "author": "Ludo AI",
+     "licence": "MIT",
+     "use": "reviewing walk cycles of our sprite sheets offline, telemetry and updates off (client/tools/art_studio/magictools/walk.py, test_kit.py); npm package @ludoai/cli 0.4.5, installed by hand for art review; not distributed with the client and not kept in this repository",
+     "source": "https://github.com/Ludo-AI/ludo-cli"
+    },
+    {
+     "name": "jfxr",
+     "author": "Thomas ten Cate",
+     "licence": "BSD-3-Clause",
+     "use": "sketching interface sound cues (client/tools/art_studio/magictools/cues.cjs); npm package jfxr 0.13.0, installed by hand for review; no rendered sound ships; not distributed with the client and not kept in this repository",
+     "source": "https://github.com/ttencate/jfxr"
+    },
+    {
+     "name": "Pixelorama",
+     "author": "Orama Interactive",
+     "licence": "MIT",
+     "use": "an optional desktop editor for our sprite sheets with our palette cinders.gpl (client/tools/art_studio/magictools/README.md); not distributed with the client and not kept in this repository",
+     "source": "https://pixelorama.org/"
+    },
+    {
+     "name": "MagicTools",
+     "author": "Ellison Leão and the MagicTools contributors",
+     "licence": "MIT",
+     "use": "the curated list of game development tools the art review kit was chosen from (client/tools/art_studio/magictools/README.md); not distributed with the client and not kept in this repository",
+     "source": "https://github.com/ellisonleao/magictools"
     }
    ]
   }

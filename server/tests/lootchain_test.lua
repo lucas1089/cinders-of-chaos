@@ -232,32 +232,48 @@ local function kill(p, contents)
 	return corpse, made
 end
 
--- 1. the defaults: basics and gear below Rare autolooted, Rare and better back in the bag for the explosion, junk in the bag
+-- 1. the defaults (coins only): gear Rare and below, supplies, orbs and junk stay in the bag; Legendary flies
 local p = newPlayer(1)
 local corpse, it = kill(p, {{2400, 1, {rarity = 1}}, {7618, 3}, {29856, 2}, {2401, 1, {rarity = 4}}, {2402, 1, {rarity = 5}},
 	{3976, 4}, {2392, 1, {rarity = 3}}})
-eq(where(it[1], corpse, p), "backpack", "Common gear: autolooted")
-eq(where(it[2], corpse, p), "backpack", "potions: autolooted")
-eq(where(it[3], corpse, p), "backpack", "orbs: autolooted")
-eq(where(it[4], corpse, p), "bag", "Rare: held back, back in the bag for the explosion")
+eq(where(it[1], corpse, p), "bag", "Common gear: stays in bag by default")
+eq(where(it[2], corpse, p), "bag", "potions: stay in bag by default")
+eq(where(it[3], corpse, p), "bag", "orbs: stay in bag by default")
+eq(where(it[4], corpse, p), "bag", "Rare: stays in bag by default")
 eq(where(it[5], corpse, p), "bag", "Legendary: back in the bag for the explosion")
 eq(where(it[6], corpse, p), "bag", "junk: stays in the bag (the fallback)")
-eq(where(it[7], corpse, p), "backpack", "Magic gear: autolooted")
+eq(where(it[7], corpse, p), "bag", "Magic gear: stays in bag by default")
 eq(#tile.items, 1, "the hold bags are gone, only the corpse lies there")
-ok(F.flies(it[4], corpse), "the explosion is told: the Rare flies")
+ok(not F.flies(it[4], corpse), "default Rare stays in bag (does not fly)")
 ok(F.flies(it[5], corpse), "the Legendary flies")
 ok(not F.flies(it[6], corpse), "the junk does not")
-local named = false
-for _, m in ipairs(p.msgs) do
-	named = named or (m:find("^Autoloot: ") and m:find("[Common] sword", 1, true) ~= nil)
-end
-ok(named, "one autoloot line names the gear")
+ok(not F.allowsAutoLoot(p, it[1], corpse), "allowsAutoLoot refuses Common under coins-only defaults")
+ok(not F.allowsAutoLoot(p, it[4], corpse), "allowsAutoLoot refuses Rare under coins-only defaults")
 local killMsg
 for _, s in ipairs(sent) do
 	if s.action == "kill" then killMsg = s end
 end
 ok(killMsg and #killMsg.data.items == 7, "the loot row lists every item of the kill")
 eq(p:getStorageValue(Chaos.storage.shopRarityAutoloot), -1, "no store unlock was needed")
+
+-- 1b. explicit autoloot routes: basics and gear below Rare autolooted, Rare explodes
+p.st[cfg.routeStorage] = F.packRoutes({supplies = "loot", materials = "loot", orbs = "loot", other = "show",
+	common = "loot", uncommon = "loot", magic = "loot", rare = "explode"})
+corpse, it = kill(p, {{2400, 1, {rarity = 1}}, {7618, 3}, {29856, 2}, {2401, 1, {rarity = 4}}, {2402, 1, {rarity = 5}},
+	{3976, 4}, {2392, 1, {rarity = 3}}})
+eq(where(it[1], corpse, p), "backpack", "Common gear: autolooted when configured")
+eq(where(it[2], corpse, p), "backpack", "potions: autolooted when configured")
+eq(where(it[3], corpse, p), "backpack", "orbs: autolooted when configured")
+eq(where(it[4], corpse, p), "bag", "Rare: held back, back in the bag for the explosion")
+eq(where(it[7], corpse, p), "backpack", "Magic gear: autolooted when configured")
+ok(F.flies(it[4], corpse), "the explosion is told: the Rare flies")
+ok(F.allowsAutoLoot(p, it[1], corpse), "allowsAutoLoot permits Common when configured to loot")
+ok(not F.allowsAutoLoot(p, it[4], corpse), "allowsAutoLoot refuses Rare when configured to explode")
+local named = false
+for _, m in ipairs(p.msgs) do
+	named = named or (m:find("^Autoloot: ") and m:find("[Common] sword", 1, true) ~= nil)
+end
+ok(named, "one autoloot line names the gear")
 
 -- 2. a full backpack: the loot stays in the bag, nothing is lost
 p.bp.full = true
@@ -268,11 +284,14 @@ eq(where(it[2], corpse, p), "bag", "no room: the potion stays in the bag")
 ok(p.msgs[#p.msgs]:find("left in the loot bag", 1, true), "the player is told")
 p.bp.full = nil
 
--- 3. inside an instance (nothing flies): the Rare and the Legendary are looted (O756)
+-- 3. inside an instance (nothing flies): Rare set to explode and Legendary are looted (O756), default Rare stays in bag
 world.explodes = false
 corpse, it = kill(p, {{2401, 1, {rarity = 4}}, {2402, 1, {rarity = 10}}})
-eq(where(it[1], corpse, p), "backpack", "instance: the Rare is looted")
+eq(where(it[1], corpse, p), "backpack", "instance: Rare set to explode is looted")
 eq(where(it[2], corpse, p), "backpack", "instance: the Divine is looted")
+p.st[cfg.routeStorage] = -1
+corpse, it = kill(p, {{2401, 1, {rarity = 4}}})
+eq(where(it[1], corpse, p), "bag", "instance under coins-only defaults: Rare stays in bag")
 world.explodes = true
 
 -- 4. the endgame preset through the opcode: junk and gear up to Magic sold, the gold to the bank

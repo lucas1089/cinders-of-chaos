@@ -65,3 +65,16 @@ eq(T.statsHeight(400, 50, 80, 492, 8, 120), 404, '960 x 540: up to the search ba
 eq(T.statsHeight(40, 50, 80, 672, 8, 120), 120, 'few lines: never lower than the floor')
 eq(T.statsHeight(330, 50, 80, 150, 8, 120), 120, 'no room: the floor')
 eq(T.statsHeight(nil, nil, nil, nil, nil, nil), 0, 'no numbers')
+
+-- the Primary / Secondary line on two lines when one is too short (UI audit 16)
+local px = function(s) return #s * 6 end
+local fl = T.fitLines('Primary: A, B   Secondary: C, D', 600, px)
+eq(#fl.lines, 1, 'fits: one line'); eq(fl.cut, false, 'fits: nothing hidden')
+fl = T.fitLines('Primary: A, B   Secondary: C, D', 120, px)
+eq(#fl.lines, 2, 'too long: two lines'); eq(fl.lines[1], 'Primary: A, B', 'first part'); eq(fl.lines[2], 'Secondary: C, D', 'second part')
+eq(fl.cut, false, 'both parts fit')
+fl = T.fitLines('Primary: Magic level, Intelligence   Secondary: Mana leech, Life leech', 90, px)
+eq(fl.cut, true, 'a long part keeps its ellipsis'); eq(#fl.lines, 2, 'still two lines')
+eq(#fl.lines[1] * 6 <= 90 and #fl.lines[2] * 6 <= 90, true, 'each line fits')
+fl = T.fitLines('one long part only with no separator', 60, px)
+eq(#fl.lines, 1, 'no separator: one cut line'); eq(fl.cut, true, 'cut')

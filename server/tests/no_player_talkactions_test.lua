@@ -4,6 +4,8 @@
 -- the call to) must check staff rights in its first lines, so for a player the words are plain chat. A new talkaction
 -- fails here until it is added to the allowlist with a guard; a player feature goes into a client window instead
 -- (server/README.md "Player commands: the menu"). Static: the sources are read, nothing is loaded.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("no_player_talkactions_test", "find", "sort")
 local checks, fails = 0, {}
 local function check(cond, msg)
 	checks = checks + 1

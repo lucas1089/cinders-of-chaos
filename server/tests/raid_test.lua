@@ -8,6 +8,8 @@
 -- seal, the tank swap and the Crushing Verdict, a cleave, a caught lethal hit, a wipe, kills with personal loot and the
 -- lockout, helpers without loot, the continuation of a saved raid, the week's reset, the vendor, a full clear for the
 -- board and the guild trophy, the hex and the Font of Ash).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("raid_test", "find")
 if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
 	dofile("data/scripts/chaos/timezone_core.lua")
 end
@@ -256,6 +258,7 @@ local function listXml(dir)
 		end
 		p:close()
 	end
+	POSIX.found(#out, "the monster files")
 	return out
 end
 local files = listXml("data/monster/monsters/chaos")

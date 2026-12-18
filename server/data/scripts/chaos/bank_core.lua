@@ -20,6 +20,10 @@ local function isInt(n)
 	return type(n) == "number" and n == n and n >= 0 and n <= 9007199254740992 and math.floor(n) == n
 end
 
+function K.alertGold(amount, level, rule)
+	return rule ~= nil and amount >= rule.minAmount and isInt(level) and level > 0 and level <= rule.maxLevel
+end
+
 function K.checkAmount(amount, available)
 	if not isInt(amount) or amount < 1 then
 		return nil, "amount"

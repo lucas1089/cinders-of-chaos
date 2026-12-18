@@ -118,6 +118,21 @@ end
 -- ---------------------------------------------------------------- rewards page
 local CELL_TEXT = { claimed = '#5fb35a', claimable = '#e3c04f', premium = '#9b8c77', locked = '#9b8c77', closed = '#5e5348' }
 
+-- the badge of a reward with no item or look: the glyph of its kind, the letter only without the atlas
+local function setBadge(badge, kind, letter, colour)
+  local img = PassView.glyphImage(kind)
+  if img then
+    badge:setText('')
+    badge:setImageSource(img.source)
+    badge:setImageClip(img.clip)
+    badge:setImageColor(colour or '#b48cff')
+  else
+    badge:setText(letter or '')
+    if colour then badge:setColor(colour) end
+  end
+  badge:setVisible(true)
+end
+
 local function fillCell(cell, reward, tier, track)
   cell.item:setVisible(false)
   cell.look:setVisible(false)
@@ -137,9 +152,7 @@ local function fillCell(cell, reward, tier, track)
     cell.look:setVisible(true)
   else
     local glyph = { title = 'T', portal = 'P', frame = 'F', shader = 'S', cosmetic = 'C' }
-    cell.badge:setText(glyph[reward.kind] or '?')
-    if reward.color then cell.badge:setColor(reward.color) end
-    cell.badge:setVisible(true)
+    setBadge(cell.badge, reward.kind, glyph[reward.kind], reward.color)
   end
   cell.text:setText(reward.text or '')
   cell.claim.onClick = function() send('claim', { tier = tier, track = track }) end
@@ -199,7 +212,7 @@ local function buildRows()
     row.tier:setText('*')
     row.tier:setColor(m.color)
     fillCell(row.free, { kind = 'milestone', text = m.text .. '  (' .. m.progress .. ')' }, 0, PassView.FREE)
-    row.free.badge:setText(m.glyph)
+    setBadge(row.free.badge, m.kind, m.glyph, m.color)
     row.free.text:setColor(m.color)
     row.free.claim:setVisible(false)
     fillCell(row.premium, nil, 0, PassView.PREMIUM)

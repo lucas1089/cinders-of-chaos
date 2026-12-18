@@ -37,6 +37,9 @@ eq(L.chestOf(38642).art, 'cursed_smoke', 'cursed chest 38642')
 eq(L.chestOf(38657).art, 'coffer_smoke', 'the Sealed Coffer wears the big gold chest 38657')
 eq(L.chestOf(38657).px, 128, 'the coffer aura is 128 px'); eq(L.chestOf(38657).big, true, 'the coffer is a 2 x 2 item')
 eq(L.chestOf(38758).big, nil, 'the reward chest is one tile')
+eq(L.chestOf(48483).art, 'quest_smoke', 'the gilded quest chest of pair 122 wears the gold smoke')
+eq(L.chestOf(48484).art, 'event_smoke', 'the rune-bound event chest of pair 122 wears the cyan smoke')
+eq(L.chestOf(48484).big, nil, 'the event chest of pair 122 is one tile')
 eq(L.chestOf(4073), nil, 'the old coffer look 4073 has no aura'); eq(L.chestOf(19250), nil, 'the stock reward chest has none'); eq(L.chestOf(nil), nil, 'nil id')
 eq(L.chestPath('reward_sigil'), '/modules/game_chestaura/images/chest/reward_sigil.png', 'chest path')
 eq(L.footPath(1), '/modules/game_chestaura/images/foot/templar_sigil.png', 'foot path templar')
@@ -340,6 +343,12 @@ for i = 1, L.BURN_MAX + 10 do crowd[i] = true end
 local cb = {}
 eq(#L.burnBegin(cb, crowd, 5), L.BURN_MAX, 'a crowd is capped at ' .. L.BURN_MAX)
 eq(L.burnBegin(cb, { [999] = true }, 6)[1], nil, 'no room for one more'); eq(L.burnBegin(cb, { [1] = true }, 7)[1], nil, 'a burning one only restarts'); eq(cb[1], 7, 'restarted')
+
+-- O1032: the chest presence messages of opcode 118 go to game_chestshow
+eq(L.isChestShow({ action = 'chests', data = { c = {} } }), true, 'chests is a chest presence message')
+eq(L.isChestShow({ action = 'chestopen', data = {} }), true, 'chestopen too')
+eq(L.isChestShow({ action = 'cursed', data = {} }), false, 'cursed stays here')
+eq(L.isChestShow(nil), false, 'nil')
 
 if fails > 0 then
   print(string.format('chestaura_test: %d of %d checks failed', fails, checks))

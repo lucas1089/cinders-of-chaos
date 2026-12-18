@@ -4,6 +4,8 @@
 -- against the Ember Cache), the week (equal to the bounty board's), marking, the needed count with locked activities, the
 -- chest and the bonus roll, rewards by level band, the storage round trip; then the engine on a mocked server: the four
 -- hooks, the chest at 4 of 6, the bonus at 6 of 6, a locked-out player, a new week, the window and pt-BR.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("weeklychest_test", "grep")
 
 if not (ChaosTimezone and ChaosTimezone.date) then -- the game clock on Brasilia time (O439)
 	dofile("data/scripts/chaos/timezone_core.lua")
@@ -63,15 +65,18 @@ do
 	for _, v in ipairs({1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 201, 202, 125, 126, 144, 145, 146, 210, 212, 213, 230, 246}) do
 		check(v ~= 117, "117 is not an opcode of the reference server or client: " .. v)
 	end
+	local scanned = 0
 	local p = io.popen("grep -rlE '[Oo]pcode[A-Za-z_]*[ ]*=[ ]*117([^0-9]|$)|xtended[A-Za-z]*Opcode\\([ ]*117[^0-9]' "
 		.. "data ../client/overlay/modules --include=*.lua 2>/dev/null")
 	if p then
 		for file in p:lines() do
+			scanned = scanned + 1
 			check(file:find("weeklychest", 1, true) or file:find("chaos_constants", 1, true) or file:find("_test.lua", 1, true),
 				"opcode 117 named in " .. file)
 		end
 		p:close()
 	end
+	POSIX.found(scanned, "the files naming 117 (the weekly chest at least)")
 end
 
 -- activity gates equal the systems' own levels

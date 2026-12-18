@@ -6,7 +6,8 @@
     python3 -I gen_fun_costumes.py art --check                   # the committed sheets are what the tool draws (the Rune Seal ring is drawn by script)
     python3 -I gen_fun_costumes.py sums [--check]                # art_import/fun_costumes.sums (a digest per outfit) from the sheets
     python3 -I gen_fun_costumes.py build DAT SPR OUT_DIR         # pair 71 in, pair 72 out (OUT_DIR must not exist; written beside, then renamed)
-    python3 -I gen_fun_costumes.py live DAT SPR                  # the pair holds every outfit at its id, as the sums say (CI job "Live sprite pair")
+    python3 -I gen_fun_costumes.py live DAT SPR                  # the pair holds every outfit at its id, as the sums say (CI job "Live sprite pair";
+                                                                 # a costume in its pair 121 idle breath passes as pending below pair 122, O1028)
     python3 -I gen_fun_costumes.py relook DAT SPR OUT_DIR        # pair 86 in, pair 87 out: an outfit in its old form (OLD_SUMS, the cut Dusk Moth)
                                                                  # rewritten in place from its sheet (V9)
 
@@ -66,6 +67,11 @@ OLD_LOOKS = {'dusk_moth': 213, 'rune_seal': 2186}
 # while client_pair.PAIR_ASSETS is older than PAIR_MOTH_FIT (the new pair is not on windows-assets yet: "pending").
 PAIR_MOTH_FIT = 87
 OLD_SUMS = {'3523': 'b7a0e76a1288b07d33232aa93359b6d6afbf97a65d78f3ea79b104e38ae3eccb'}
+# O1028: the idle of the 12 costumes was the old breath (0, 1, 1, 1 rows, A B B B); from pair 122 it is rest, half, full, half
+# (fix_idle_breath.py rewrites the sheets and the outfits). The digests of their pair 121 form are kept in fun_costumes.pair121.sums,
+# taken by `live` while client_pair.PAIR_ASSETS is under PAIR_IDLE_BREATH ("pending").
+PAIR_IDLE_BREATH = 122
+PAIR121_SUMS = os.path.join(ART, 'fun_costumes.pair121.sums')
 
 
 def rows(path=TABLE):
@@ -771,9 +777,10 @@ def relook(dat, spr, out_dir, table=None, sums=None, old=None, log=print):
     return PM.rewrite_outfits(dat, spr, out_dir, changes, log=log)
 
 
-def live(dat, spr, table=None, sums=None, first=FIRST_NEW, log=print, old=None, assets=None):
+def live(dat, spr, table=None, sums=None, first=FIRST_NEW, log=print, old=None, assets=None, breath=None):
     """the pair holds every outfit at its id, its digest the one of the sums file (or, while client_pair.PAIR_ASSETS is older than
-    PAIR_MOTH_FIT, the old form of OLD_SUMS: pending). Returns the problem lines."""
+    PAIR_MOTH_FIT, the old form of OLD_SUMS; a costume, while it is older than PAIR_IDLE_BREATH, its pair 121 form of `breath`
+    (default fun_costumes.pair121.sums): pending). Returns the problem lines."""
     sys.path.insert(0, HERE)
     from datspr import Dat, Spr
     t = rows() if table is None else table
@@ -784,12 +791,17 @@ def live(dat, spr, table=None, sums=None, first=FIRST_NEW, log=print, old=None, 
     out = []
     o = OLD_SUMS if old is None else old
     pending = (pair_assets() if assets is None else assets) < PAIR_MOTH_FIT
+    a = pair_assets() if assets is None else assets
+    breath = (read_sums(PAIR121_SUMS) if breath is None else breath) if a < PAIR_IDLE_BREATH else {}
     for r in t:
         dg = digest(d, sp, int(r['new']))
         if dg == s.get(r['new']):
             continue
         if pending and dg == o.get(r['new']):
             log('outfit %s (%s): the old form, pending (the fix comes with pair %d)' % (r['new'], r['key'], PAIR_MOTH_FIT))
+            continue
+        if r['kind'] == 'costume' and dg == breath.get(r['new']):
+            log('outfit %s (%s): the pair 121 idle breath, pending (the fix comes with pair %d)' % (r['new'], r['key'], PAIR_IDLE_BREATH))
             continue
         out.append('outfit %s (%s): the pictures are not the ones of fun_costumes.sums' % (r['new'], r['key']))
     log('live: %d outfits %d to %d checked, %d problems' % (len(t), first, first + len(t) - 1, len(out)))

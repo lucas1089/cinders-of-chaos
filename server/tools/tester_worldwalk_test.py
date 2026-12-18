@@ -6,6 +6,7 @@ the bot through, a place no way reaches: FAIL with each reason), a run cut short
 
 Run: python3 -I server/tools/tester_worldwalk_test.py (standard library only; no server)."""
 import asyncio
+from types import SimpleNamespace
 import json
 import os
 import shutil
@@ -332,6 +333,13 @@ ok(any(c == 'campaign seal' for b in bots_run for c in b.cmds) and any(c == 'cam
 eq(W.verdict(state, server_errors=2)[0], 'FAIL', 'Lua errors in the console: FAIL even when every target is ok')
 lines = W.report_lines(state)
 ok(any('verdict: PASS' in x for x in lines) and any(x.strip().startswith('portal') for x in lines), 'the report: verdict and a line a kind')
+eq(W.movement_summary({}), {'blocked_spots': [], 'step_refused': 0, 'retreats': [], 'death_targets': []}, 'movement: missing keys are 0 / []')
+mv = W.movement_summary({'explore': {'refused': {'1:2:7': 3}, 'findings': {
+    'the bot is stuck': {'first': {'pos': [2, 4, 7]}, 'examples': [{'pos': [1, 2, 7]}]}, 'an NPC did not answer hi': {'first': {'pos': [9, 9, 7]}}}},
+    'blocked_spawns': {'k': [{'at': (5, 6, 7), 'reason': 'stuck'}]}, 'step_refused': 4, 'retreats': [{'result': 'foot'}]})
+eq(mv['blocked_spots'], ['1:2:7', '2:4:7', '5:6:7'], 'movement: refused, stuck and blocked spawn spots, once each')
+eq((mv['step_refused'], len(mv['retreats'])), (4, 1), 'movement: refusals and retreats')
+ok(any(x.startswith('movement: 0 step refused signal(s)') for x in lines), 'the report has the movement line')
 
 for broken, kind, word in (('npc', 'npc', 'did not answer'), ('portal', 'portal', 'landed at'), ('ladder', 'ladder', 'not reached'),
                            ('gate', 'gate', 'sealed it let the bot through'), ('reach', 'boss', 'not reached on foot'),
@@ -1555,6 +1563,88 @@ story = W.story_plan(sample)[0]
 eq([(t['kind'], t['step']) for t in story['targets']],
    [('npc', 1), ('zone', 2), ('zone', 3), ('zone', 4), ('boss', 5)], 'campaign order with the quest giver first')
 
+# O1046: a zone above the bot's level waits in the last cleared hunt.
+banded = _copy.deepcopy(sample)
+for z, band in zip(banded['campaign']['zones'], ([5, 12], [12, 20], [20, 30])):
+    z['level'] = band
+banded_marks = W.story_plan(banded)[0]['targets']
+eq([t.get('level') for t in banded_marks], [None, None, None, None, None],
+   'no hunt with spawns before them: nothing to wait in (no spawn file here)')
+W_spawns = W.spawn_monsters
+W.spawn_monsters = lambda path: {(1004, 1004, 7), (1008, 1004, 7)}
+try:
+    gated = W.story_plan(banded)[0]['targets']
+finally:
+    W.spawn_monsters = W_spawns
+eq([(t['kind'], t.get('level')) for t in gated],
+   [('npc', None), ('zone', None), ('zone', 12), ('zone', 20), ('boss', None)],
+   'each later zone waits for its band floor')
+ok(gated[2]['grind'] == gated[1]['patrol'] and gated[3]['grind'] == gated[2]['patrol'],
+   'the wait hunts in the hunt cleared before')
+eq(W.zone_floor({'level': [35, 55]}), 35, 'band floor')
+eq([W.zone_floor(z) for z in ({}, {'level': []}, {'level': [0, 5]}, {'level': 'x'})], [None] * 4, 'no band, no gate')
+
+
+class Grinder(Bot):
+    """gains a level every `every` seconds of hunting"""
+    level, every, slept = 9, 40.0, 0.0
+
+    async def sleep(self, s):
+        self.clock += s
+        self.slept += s
+        while self.slept >= self.every:
+            self.slept -= self.every
+            self.level += 1
+
+
+
+
+class Treebot(Bot):
+    """the Auto build window's answers: points taken while any are free"""
+    level, free = 9, 3
+
+    async def request(self, opname, action, data, expect, timeout):
+        self.cmds.append((opname, action, data['build'], data['mode'], data['cost']))
+        self.clock += 0.5
+        if self.free:
+            self.free = 0
+            return {'action': 'autobuildApplied', 'data': {'message': 'Applied %s' % data['build']}}
+        return {'action': 'autobuildError', 'data': {'message': 'Nothing would change.'}}
+
+
+tb = Treebot(Map(), 'Tree')
+st = W.new_state([], {})
+entry = asyncio.run(W.story_tree(tb, st))
+eq([c[:2] for c in tb.cmds], [('passivetree', 'autobuildApply')] * 2, 'the Defense build, then the damage build')
+eq([c[2:] for c in tb.cmds], [('focus_defense', 'add', 0), ('focus_damage', 'add', 0)], 'mode add, no cost, as the Auto build window')
+eq((entry['level'], bool(entry['defense']), entry['damage'], entry['notes']), (9, True, None, []), 'points spent, nothing left is no fault')
+eq(asyncio.run(W.story_tree(tb, st)), None, 'once per level')
+tb.level, tb.free = 10, 1
+eq(asyncio.run(W.story_tree(tb, st))['level'], 10, 'again after a level up')
+eq(len(st['tree']), 2, 'every spend recorded')
+ok(not any(isinstance(c, str) and c.startswith(('gold', 'give', 'campaign go')) for c in tb.cmds), 'no test command')
+eq(asyncio.run(W.story_tree(Bot(Map(), 'Plain'), W.new_state([], {}))), None, 'an io without the window: nothing')
+
+g = Grinder(Map(), 'Grinder', at=(1004, 1004, 7))
+rec = {}
+eq(asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), 'foot', 'hunts on until the band floor')
+eq((rec['from'], rec['need'], rec['to'], g.level >= 12), (9, 12, g.level, True), 'the wait is recorded')
+ok(not any(c.startswith(('campaign go', 'level', 'give', 'bag')) for c in g.cmds), 'the wait uses no test command')
+g = Grinder(Map(), 'Grinder', at=(1004, 1004, 7))
+g.level = 12
+rec = {}
+eq((asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), rec), ('foot', {}), 'at the floor: no wait')
+g = Grinder(Map(), 'Grinder', at=(1004, 1004, 7))
+g.every = 1e9
+rec = {}
+eq(asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), 'grind level 9 of 12', 'the wait has a limit')
+ok(g.clock >= W.GRIND_MAX, 'the limit is GRIND_MAX')
+g = Grinder(Map(), 'Grinder', at=(1004, 1004, 6))
+rec = {}
+eq((asyncio.run(W.level_gate(g, g, W.new_state([], {}), dict(gated[2]), rec)), rec.get('skipped')), ('foot', 'another floor'),
+   'the last hunt on another floor: no wait')
+
+
 
 sample['campaign']['cities'][0]['npcs'].append({'kind': 'apothecary', 'at': [1006, 1000, 7], 'npc': 'Veyra'})
 stops = W.story_plan(sample)[0]['targets']
@@ -1583,8 +1673,177 @@ for after in [(100, 100), (90, 0)]:
     eq(report['after'], after, 'report actual stock even when purchase failed')
     ok('info' in shopper.cmds and not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds),
        'refresh available potions without test grants')
+
+# O1049: the level gate restocks at the act's apothecary when its potions run low.
+banded2 = _copy.deepcopy(sample)
+for z, band in zip(banded2['campaign']['zones'], ([5, 12], [12, 20], [20, 30])):
+    z['level'] = band
+W.spawn_monsters = lambda path: {(1004, 1004, 7), (1008, 1004, 7)}
+try:
+    gated2 = W.story_plan(banded2)[0]['targets']
+finally:
+    W.spawn_monsters = W_spawns
+eq([t.get('restock', {}).get('n') for t in gated2], [None, None, 'Veyra', 'Veyra', None], 'every gated zone knows the apothecary')
+
+
+class GrindShop(Grinder, Shopper):
+    """a grinder whose bag runs low once"""
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count' and not self.inventory:
+            self.inventory = [(100, 500)]
+        return await Shopper.helper(self, command, kind, wait)
+
+
+gs = GrindShop(Map(), 'GrindShop', at=(1004, 1004, 7))
+gs.inventory = [(80, 40), (80, 40), (80, 40)]
+rec = {}
+eq(asyncio.run(W.level_gate(gs, gs, W.new_state([], {}), dict(gated2[2]), rec)), 'foot', 'restocks, then hunts on')
+eq((len(rec.get('restocks', [])), rec['restocks'][0]['held'], gs.order[0]), (1, [80, 40], 'Veyra'), 'one trip to the apothecary')
+ok(gs.level >= 12 and not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in gs.cmds), 'a normal purchase, no test grant')
+
+# O1050: the Gambler's pieces with the bot's own gold
+rows = [{'i': 1, 'sn': 'Armor', 'l': 18, 'p': 12000}, {'i': 2, 'sn': 'Armor', 'l': 20, 'p': 15000},
+        {'i': 3, 'sn': 'Legs', 'l': 19, 'p': 11000}, {'i': 4, 'sn': 'Helmet', 'l': 19, 'p': 9000, 'sold': True},
+        {'i': 5, 'sn': 'Boots', 'l': 17, 'p': 8000}, {'i': 6, 'sn': 'Weapon', 'l': 20, 'p': 5000}]
+eq([r['i'] for r in W.gear_buys(rows, {}, 40000, 10000)], [2, 3], 'armour first, highest level, the reserve kept')
+eq([r['i'] for r in W.gear_buys(rows, {'Armor': 20}, 40000, 10000)], [3, 5], 'no piece at or under the level last bought')
+eq(W.gear_buys(rows, {}, 9000, 10000), [], 'no gold over the reserve: nothing')
+eq(W.gear_none_note(rows, {}, 12662, 10000), 'gold 12662, keep 10000, cheapest upgrade %d' % min(int(r['p']) for r in rows if r.get('sn') in W.GEAR_SLOT_ORDER and not r.get('sold')), 'the note names the gold and the cheapest upgrade')
+eq(W.potion_keep((100, 100)), W.GEAR_KEEP, 'full potions: only the floor kept')
+eq(W.potion_keep((30, 20)), W.GEAR_KEEP + 70 * 45 + 80 * 50, 'the base refill to 100 / 100 kept back')
+eq(W.potion_keep(None), W.GEAR_KEEP + 100 * 45 + 100 * 50, 'no count: the whole base refill kept')
+eq(W.gear_none_note([], {}, 5), 'no upgrade in the window', 'an empty window')
+eq(W.gear_buys(None, {}, 10 ** 6), [], 'no stock: nothing')
+lv = SimpleNamespace(level=45)
+eq(W.gear_due({'gambler': {'n': 'M'}}, {}, lv), True, 'due from level 40')
+eq(W.gear_due({'gambler': {'n': 'M'}}, {'gear_at': 42}, lv), False, 'not again within GEAR_EVERY levels')
+eq(W.gear_due({}, {}, lv), False, 'no Gambler in town: never')
+eq(W.gear_due({'gambler': {'n': 'M'}}, {}, SimpleNamespace(level=39)), False, 'under the gate: never')
+
+
+class GearBot(Bot):
+    level = 45
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.sold, self.reqs, self.worn = set(), [], []
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count':
+            self.cmds.append(command)
+            return {'slots': 5, 'free': 99999, 'money': 1000, 'bank': 40000, 'n': [{'id': 7618, 'n': 30}, {'id': 7620, 'n': 20}]}
+        if kind == 'found':
+            self.cmds.append(command)
+            p = [{'i': 0, 'id': 900, 'cid': 9, 's': 4, 'chase': 50}] if self.sold and not self.worn else []
+            return {'pieces': p, 'best': 0 if p else None, 'worn': [{'s': 4, 'sc': 90}] if self.worn else []}
+        return await super().helper(command, kind, wait)
+
+    async def request(self, op, action, data, expect, timeout):
+        self.reqs.append((op, action))
+        self.clock += 0.2
+        if action == 'buy':
+            self.sold.add(data['i'])
+        items = [dict(r, sold=True if r['i'] in self.sold or r.get('sold') else None) for r in rows]
+        return {'action': 'state', 'data': {'items': items, 'w': 7}}
+
+    async def wear(self, index, client_id, slot, container=0):
+        self.worn.append((index, slot))
+
+
+gb = GearBot(Map(), 'Gear', at=(1004, 1004, 7))
+st, rec = W.new_state([], {}), {}
+eq(asyncio.run(W.story_gear(gb, gb, st, {'n': 'Mordecai Ashwager', 'x': 1004, 'y': 1004, 'z': 7}, rec)), 'foot', 'gear trip on foot')
+eq(rec['gear'][0]['bought'], ['Armor l20 for 15000', 'Legs l19 for 11000'], 'bought with the bank and bag gold, the base potion refill kept (no Boots)')
+eq(rec['gear'][0]['keep'], W.GEAR_KEEP + 70 * 45 + 80 * 50, 'the keep of the trip')
+eq((gb.worn, rec['gear'][0]['worn'], st['gear_at'], st['gear_l']), ([(0, 4)], 1, 45, {'Armor': 20, 'Legs': 19}), 'worn, and remembered')
+eq(gb.reqs[-1], ('gamble', 'close'), 'the window closed')
+ok(not any(c.startswith(('gold', 'give', 'campaign go', 'bag')) for c in gb.cmds), 'no gold grant, no test command')
+class GearBotCid(GearBot):
+    """the backpack open under container 3 (run 49992616245: a drag from container 0 was refused)"""
+    async def helper(self, command, kind, wait=4.0):
+        r = await GearBot.helper(self, command, kind, wait)
+        if kind == 'found':
+            r['bagCid'] = 3
+        return r
+
+    async def wear(self, index, client_id, slot, container=0):
+        self.worn.append((index, slot, container))
+
+
+class HoldIO:
+    """the patrol's wait at a spawn: the step back is asked every second (runs 49981500837, 50007022507)"""
+    def __init__(self, due_at):
+        self.t, self.asked, self.due_at = 0.0, 0, due_at
+
+    def alive(self):
+        return True
+
+    async def sleep(self, s):
+        self.t += s
+
+    async def retreat_if_due(self):
+        self.asked += 1
+        return self.asked == self.due_at
+
+
+h = HoldIO(3)
+eq((asyncio.run(W.fight_hold(h, 6)), h.asked, h.t), (True, 3, 3.0), 'the wait at a spawn steps back when it is due')
+h = HoldIO(99)
+eq((asyncio.run(W.fight_hold(h, 6)), h.asked, h.t), (False, 6, 6.0), 'no step back due: the whole wait, asked every second')
+
+gc = GearBotCid(Map(), 'GearCid', at=(1004, 1004, 7))
+rec = {}
+asyncio.run(W.story_gear(gc, gc, W.new_state([], {}), {'n': 'Mordecai Ashwager', 'x': 1004, 'y': 1004, 'z': 7}, rec))
+eq(gc.worn, [(0, 4, 3)], 'the drag names the container the backpack is open under')
+
+gg = GrindShop(Map(), 'GateGear', at=(1004, 1004, 7))
+gg.level, gg.every, gg.inventory = 45, 40.0, []
+t = dict(gated2[2], level=47, restock=dict(gated2[2]['restock'], gambler={'n': 'Mordecai Ashwager', 'x': 1006, 'y': 1000, 'z': 7}))
+rec = {}
+eq(asyncio.run(W.level_gate(gg, gg, W.new_state([], {}), t, rec)), 'foot', 'the gate visits the Gambler and hunts on')
+eq([r['gear'][0]['level'] for r in rec['restocks']], [45], 'one Gambler visit in the GEAR_EVERY levels, no loop')
+k = list(rec['restocks'][0])
+ok(k.index('gear') < k.index('before'), 'the Gambler before the apothecary')
+gb2 = GearBot(Map(), 'Low', at=(1004, 1004, 7))
+gb2.level = 39
+st2 = W.new_state([], {})
+eq((asyncio.run(W.story_gear(gb2, gb2, st2, {'n': 'M', 'x': 1004, 'y': 1004, 'z': 7}, {})), gb2.reqs), ('foot', []), 'under 40: no trip')
+
+# Run 49992616245: leveling up 40 -> 49 on the walk to town must advance gear_at to 49 so gear_due does not fire again at once.
+class LevelingGearBot(GearBot):
+    level = 40
+
+    async def request(self, op, action, data, expect, timeout):
+        self.level = 49
+        return await GearBot.request(self, op, action, data, expect, timeout)
+
+
+gb3 = LevelingGearBot(Map(), 'LvUp', at=(1004, 1004, 7))
+st3 = W.new_state([], {})
+eq(asyncio.run(W.story_gear(gb3, gb3, st3, {'n': 'M', 'x': 1004, 'y': 1004, 'z': 7}, {})), 'foot', 'gear trip finishes after leveling up')
+eq((st3['gear_at'], W.gear_due({'gambler': {'n': 'M'}}, st3, gb3)), (49, False), 'gear_at tracks arrival level so no duplicate trip')
 sample['campaign']['cities'][0]['npcs'].append({'kind': 'loot_buyer', 'at': [1003, 1003, 7], 'npc': 'Loot Buyer'})
 camp = W.story_plan(sample)[0]['targets'][2]['shop']
+sample['campaign']['cities'][0]['npcs'].append({'kind': 'gambler', 'at': [1009, 1000, 7], 'npc': 'Mordecai Ashwager'})
+eq(W.story_plan(sample)[0]['targets'][2]['shop']['gambler']['n'], 'Mordecai Ashwager', 'the camp stop knows the Gambler (O1050)')
+sample['campaign']['cities'][0]['npcs'].pop()
+
+
+# One supply stop at the quest giver's own town before the next act's first hunt.
+next_act = _copy.deepcopy(sample)
+next_act['campaign']['acts'].append({'id': 'b', 'zones': ['one', 'two', 'three']})
+next_act['campaign']['cities'][0]['serves'].append('b')
+planned = W.story_plan(next_act)[0]['targets']
+eq([(t['act_index'], t['step']) for t in planned if 'shop' in t], [(0, 3), (1, 2)], 'return to town before next hunt')
+eq(len(planned), 10, 'the supply stop is not another quest objective')
+eq(planned[6]['shop']['buyer']['n'], 'Loot Buyer', 'local buyer on the way back')
+next_act['campaign']['cities'][0]['serves'].remove('b')
+next_act['campaign']['cities'].append({'serves': ['b'], 'npcs': [
+    {'kind': 'quest', 'at': [1020, 1000, 7], 'npc': 'Second guide'}]})
+eq('shop' in W.story_plan(next_act)[0]['targets'][6], False, 'no detour to a different town')
+next_act['campaign']['cities'][1]['npcs'].append({'kind': 'apothecary', 'at': [1018, 1000, 7], 'npc': 'Local'})
+local_shop = W.story_plan(next_act)[0]['targets'][6]['shop']
+eq((local_shop['n'], 'buyer' in local_shop), ('Local', False), 'only use vendors in the quest town')
 
 
 class Seller(Shopper):
@@ -1592,6 +1851,10 @@ class Seller(Shopper):
         self.visits.append((name, order))
         if name == 'Loot Buyer':
             self.bag['slots'] = self.released
+        elif order[0] == 0 and order[1] > 0:
+            self.bag['slots'] -= 1
+            self.bag['free'] -= 270 * order[1]
+            self.bag['bank'] -= 50 * order[1]
         return await super().shop_here(name, order)
 
 
@@ -1615,6 +1878,23 @@ for start_slots, released in [(0, 1), (0, 0), (1, 0)]:
     ok(not any(c.startswith(('bag', 'give', 'gold', 'campaign go')) for c in shopper.cmds), 'no tester grants on sale')
 
 
+# The route back to Ysolde needs its own stack. A partial order,
+# spent gold or the last occupied slot must prevent a further purchase.
+for slots, free, bank, delivered, more in [
+        (2, 54000, 10000, 200, True), (1, 54000, 10000, 200, False),
+        (2, 53999, 10000, 200, False), (2, 54000, 9999, 200, False),
+        (2, 54000, 10000, 199, False)]:
+    shopper = Seller(Map(), 'Return')
+    shopper.visits = []
+    shopper.bag = dict(slots=slots, free=free, bank=bank)
+    shopper.inventory = [(95, 74), (95, 71), (100, 100), (100, delivered)] + ([(100, 300)] if more else [])
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), camp, report))
+    eq(shopper.visits, [('Veyra', (5, 29))] + [('Veyra', (0, 100))] * (1 + more), 'recheck each stack')
+    eq(report['after'], (100, 300 if more else delivered), 'count confirmed supplies')
+    eq(report['requested'], (5, 229 if more else 129), 'separate orders on the return trip')
+
+
 # The regular refill has already been paid for at the time of this check.
 for slots, free, bank, refill, reserve in [(1, 27000, 5000, (100, 100), True), (0, 27000, 5000, (100, 100), False),
                                         (1, 26999, 5000, (100, 100), False), (1, 27000, 4999, (100, 100), False),
@@ -1629,9 +1909,55 @@ for slots, free, bank, refill, reserve in [(1, 27000, 5000, (100, 100), True), (
     eq(report['after'], refill, 'never assume a second stack arrived')
     eq(report['requested'], (3, 123 if reserve else 23), 'total ordered across windows')
 shopper = Shopper(Map(), 'Buyer')
-shopper.inventory = [(100, 100)]
+shopper.inventory = [(100, 300)]
 asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), stops[2]['shop'], {}))
 eq(shopper.cmds, ['count 7618 7620'], 'no shopping trip when fully stocked')
+
+
+# Observed mixed purchase in 49588847965. Never repeat health,
+# double-buy a late delivery or loop when mana is still missing.
+for bank, followup, delivered, retry in [(2650, [47, 100], 100, True), (2650, [47, 47], 47, True),
+                                         (2650, [100], 100, False), (2649, [], 47, False),
+                                         (2650, [60], 60, False), (12650, [47, 100, 200, 300], 300, True)]:
+    shopper = Seller(Map(), 'Retry')
+    shopper.visits = []
+    shopper.bag = dict(slots=15, free=1762380, bank=bank)
+    shopper.inventory = [(98, 80), (94, 47), (100, 47)] + [(100, n) for n in followup]
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), camp, report))
+    orders = [(6, 53)] + ([(0, 53)] if retry else []) + ([(0, 100)] * 2 if delivered == 300 else [])
+    eq(shopper.visits, [('Veyra', order) for order in orders], 'retry only the missing mana once')
+    eq(report['after'], (100, delivered), 'do not infer delivery from an open trade')
+    eq(report.get('retry_requested'), (0, 53) if retry else None, 'track retry separately from planned supplies')
+
+
+# A conserved potion at the 99/100 boundary must not cost two stacks.
+for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
+                             (125, 3749, []), (125, 3750, [190]), (200, 5000, [300]),
+                             (299, 50, [300]), (299, 49, [])]:
+    shopper = Seller(Map(), 'Conserve')
+    shopper.visits = []
+    shopper.bag = dict(slots=2, free=54000, bank=bank)
+    shopper.inventory = [(100, left)] * 2 + [(100, n) for n in arrivals]
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), planned[6]['shop'], report))
+    expected = ([200 - left, 100] if left < 200 else [300 - left])[:len(arrivals)]
+    eq(shopper.visits, [('Veyra', (0, n)) for n in expected], 'finish a partial reserve within budget')
+    eq(report['after'], (100, arrivals[-1] if arrivals else left), 'keep actual count on partial delivery')
+
+
+eq([t['shop']['mana_target'] for t in planned if 'shop' in t], [300, 500], 'extra stock only on the Act I trip')
+for slots, bank, delivered in [(3, 14750, [300, 400, 500]), (3, 14749, [300, 400]),
+                                (1, 29593, [300]), (3, 29593, [300, 355])]:
+    shopper = Seller(Map(), 'Fortress')
+    shopper.visits = []
+    shopper.bag = dict(slots=slots, free=1708600, bank=bank)
+    shopper.inventory = [(100, 205)] * 2 + [(100, n) for n in delivered]
+    report = {}
+    asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), planned[6]['shop'], report))
+    eq(shopper.visits, [('Veyra', (0, n)) for n in [95, 100, 100][:len(delivered)]], 'bounded orders for the fortress')
+    eq(report['after'], (100, delivered[-1]), 'stop when reserves run out or delivery is partial')
+    eq(report['requested'], (0, len(delivered) * 100 - 5), 'subtract the supplies carried home')
 
 
 class QuestWalker(Bot):

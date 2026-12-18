@@ -474,13 +474,21 @@ local function playFile(file, gain, rule)
   end
   if not soundThere(file) then return false end
   preloadSounds()
-  local channel = g_sounds.getChannel and SoundChannels and g_sounds.getChannel(SoundChannels.Effect)
-  local ok, err
-  if channel then
-    ok, err = pcall(channel.play, channel, file, 0, gain)
-  else
-    ok, err = pcall(g_sounds.play, file, 0, gain)
+  -- O1036: through game_chaossound (the rule's gain x the game volume and the client's channel gain; two alerts sound
+  -- together); without it g_sounds.play at the Effect channel's gain (never the channel's play: it cuts the sound before)
+  local snd = modules and modules.game_chaossound
+  if snd and type(snd.playOther) == 'function' then
+    local ok, played = pcall(snd.playOther, file, gain, { volume = true, ms = 2000, key = 'lootfilter' })
+    if not ok then g_logger.warning('[lootfilter] sound ' .. file .. ': ' .. tostring(played)) end
+    lastPlayed.played = ok and played == true
+    return ok
   end
+  local channel = g_sounds.getChannel and SoundChannels and g_sounds.getChannel(SoundChannels.Effect)
+  if channel and channel.getGain then
+    local okg, cg = pcall(channel.getGain, channel)
+    if okg and type(cg) == 'number' then gain = (tonumber(gain) or 1) * math.max(0, math.min(1, cg)) end
+  end
+  local ok, err = pcall(g_sounds.play, file, 0, gain)
   if not ok then g_logger.warning('[lootfilter] sound ' .. file .. ': ' .. tostring(err)) end
   lastPlayed.played = ok and err ~= nil -- the source (nil when audio is off or the channel disabled)
   return ok

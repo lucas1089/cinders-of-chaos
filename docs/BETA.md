@@ -221,7 +221,7 @@ O passo a passo, como root no servidor do jogo, depois do fim do beta:
    ```
    Uma transação só. Uma falha desfaz tudo e sai com código 3.
 5. **Conferir.** `sudo python3 -I /opt/chaos/repo/server/deploy/launch_wipe.py --verify`.
-   Zero jogadores, contas iguais, contagem de `chaos_beta_testers` igual, zero moedas, zero casas com dono.
+   Zero jogadores, contas iguais, contagem de `chaos_beta_testers` igual, as moedas compradas de volta em cada conta (o que ela pagou em moedas, menos reembolsos; dono 2026-12-17), zero casas com dono.
 6. **Desligar o beta.** `beta_config.lua` `enabled = false`, apagar o cron das moedas.
 7. **Instalação do lançamento.** docs/LAUNCH.md seções 4, 11 e 13.
 

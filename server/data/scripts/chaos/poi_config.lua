@@ -46,7 +46,8 @@ return {
 	-- O415: the marks over the NPCs' heads (action `npcmarks`, the quest sources `ChaosPoi.markSources`: tales.lua,
 	-- spellquest.lua, ascension_quest.lua), checked every questMs and sent as a difference. gold "!" a quest this character
 	-- can start now, gold "?" a step to turn in or report to this NPC, grey "!" a quest that waits for a level (`locked`,
-	-- off by default). `max`: NPCs marked at once
+	-- off by default); O1031: grey "?" a quest of this NPC in progress (`progress`, the systems send it always; also the
+	-- campaign act quests of campaign.lua and the main quest of mainquest.lua). `max`: NPCs marked at once
 	marks = {locked = false, max = 24},
 
 	-- the portals the systems put next to the temples, found by their action id, read from the owning system's config

@@ -880,7 +880,8 @@ local STD = {
 	{"ITEM_ATTRIBUTE_NAME", "s"}, {"ITEM_ATTRIBUTE_ARTICLE", "s"}, {"ITEM_ATTRIBUTE_PLURALNAME", "s"},
 	{"ITEM_ATTRIBUTE_ACTIONID", "n"}, {"ITEM_ATTRIBUTE_ATTACK", "n"}, {"ITEM_ATTRIBUTE_DEFENSE", "n"},
 	{"ITEM_ATTRIBUTE_EXTRADEFENSE", "n"}, {"ITEM_ATTRIBUTE_ARMOR", "n"}, {"ITEM_ATTRIBUTE_HITCHANCE", "n"},
-	{"ITEM_ATTRIBUTE_SHOOTRANGE", "n"}, {"ITEM_ATTRIBUTE_CHARGES", "n"}, {"ITEM_ATTRIBUTE_DURATION", "n"}
+	{"ITEM_ATTRIBUTE_SHOOTRANGE", "n"}, {"ITEM_ATTRIBUTE_CHARGES", "n"}, {"ITEM_ATTRIBUTE_DURATION", "n"},
+	{"ITEM_ATTRIBUTE_ATTACK_SPEED", "n"}
 }
 
 local customKeys
@@ -918,6 +919,16 @@ local function depotCustomKeys()
 	-- the item level, every modifier and its tier mark (chaos_crafting.lua C.attributeKeys)
 	if ChaosCrafting and ChaosCrafting.attributeKeys then
 		for _, k in ipairs(ChaosCrafting.attributeKeys()) do
+			add(k)
+		end
+	end
+	if ChaosCharms and ChaosCharms.attributeKeys then
+		for _, k in ipairs(ChaosCharms.attributeKeys()) do
+			add(k)
+		end
+	end
+	if ChaosItemCodec and ChaosItemCodec.customKeys then
+		for _, k in ipairs(ChaosItemCodec.customKeys()) do
 			add(k)
 		end
 	end
@@ -1273,6 +1284,8 @@ function G.depotTake(player, id)
 			return false, "You have no room for it."
 		end
 	end
+	-- the depot row is deleted already: persist the character now so a crash cannot lose the withdrawn item
+	Chaos.saveCharacter(player)
 	G.stashLog(gid, player, "take", row.item_id, row.count, row.name, tab, SC.ruleText(perm))
 	return true, string.format("You took %d x %s from the Guild Stash (%s).", row.count, row.name, where)
 end

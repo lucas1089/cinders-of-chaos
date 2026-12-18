@@ -4,7 +4,7 @@
      from the game menu. -->
 <npc name="Vessa Hollowmark" script="vessa_hollowmark.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="136" head="19" body="94" legs="76" feet="115" addons="2" />
+	<look type="916" head="76" body="114" legs="122" feet="76" addons="2" />
 	<parameters>
 		<parameter key="message_greet" value="Hunter, |PLAYERNAME|. I keep the ledger of every boss and the hour it returns. Ask for the {bosses}, or about your daily {charges}." />
 		<parameter key="message_farewell" value="Good hunting, |PLAYERNAME|." />

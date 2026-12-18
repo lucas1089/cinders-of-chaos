@@ -36,6 +36,9 @@
 #                   Elementalist", "Showcase Deadeye" and "Showcase Illusionist" (group 6, level 1000, mana and health of a hunter, the Illusionist half hurt so that a heal
 #                   lands), stand in the rat cave and the TEST ONLY pack helper (server/tools/spell_showcase.lua) keeps six monsters round whichever one is online.
 #                   WORK/spell-CLASS.env (mode 600, one per class: CHAOS_LIVE_*, CHAOS_SPELLTOUR_CLASS, CHAOS_CLIENT_KEY) is what tools/ci/spells_video.sh needs
+#                   UL_SPELL_SHOWCASE_MODE=new (O982): the film of the new spells instead: one staff character per class of UL_SPELL_SHOWCASE_CLASSES (a comma list
+#                   of the keys of test_spelltour NEW_CLASSES, warrior ... sentinel; NEW_SHOWCASE_VOCATIONS below), half hurt so that a heal lands; needs
+#                   UL_WIDE_SPELL_IDS=1. WORK/spell-new-CLASS.env adds CHAOS_SPELLTOUR_MODE=new
 #   UL_TESTER_RUN=N  (--serve-only) the live tester run of .github/workflows/live-testers.yml (server/README.md "Live tester run in CI"): N tester bots (1 to 20) made by
 #                   server/tools/testers.py setup in this run's database (levels UL_TESTER_LEVELS, default 150,500,1000,1800 in turn; classes UL_TESTER_CLASSES, default auto),
 #                   the TEST ONLY tester helper installed, the closed switch on, the guard key file the bots read. WORK/testers.env (mode 600) holds what
@@ -588,32 +591,59 @@ INSERT INTO player_storage (player_id, \`key\`, value) SELECT id, 7100252, 101 F
 SQL
 }
 
-# setup_spell_showcase: the three characters of the spells video and their env files (mode 600, `export NAME=value` lines, what the client of tools/ci/spells_video.sh sources): the classes of
+# NEW_SHOWCASE_VOCATIONS: the 21 classes of the new spells film (O982) and their vocation ids (server/data/XML/chaos_vocations*.xml); the keys are those
+# of client/overlay/modules/test_spelltour/spelltourlogic.lua NEW_CLASSES
+NEW_SHOWCASE_VOCATIONS="warrior:4 juggernaut:8 berserker:14 ranger:3 deadeye:7 beastmaster:15 mystic:1 elementalist:5 illusionist:10 thief:11 ninja:12 samurai:13
+necromancer:20 lich:21 bonelord:22 monk:17 shadowfist:18 ironsage:19 templar:23 inquisitor:24 sentinel:25"
+
+# showcase_env FILE CLASS [MODE]: the env file of one showcase character (mode 600, `export NAME=value` lines, what the client of tools/ci/spells_video.sh sources)
+showcase_env() {
+  local file=$1 class=$2 mode=${3:-}
+  (
+    umask 077
+    {
+      printf 'export CHAOS_LIVE_HOST=%q\n' 127.0.0.1
+      printf 'export CHAOS_LIVE_PORT=%q\n' "$LOGIN_PORT"
+      printf 'export CHAOS_LIVE_ACCOUNT=%q\n' "$PA"
+      printf 'export CHAOS_LIVE_PASSWORD=%q\n' "$PP"
+      printf 'export CHAOS_LIVE_CHARACTER=%q\n' "$PN"
+      printf 'export CHAOS_SPELLTOUR_CLASS=%q\n' "$class"
+      [ -z "$mode" ] || printf 'export CHAOS_SPELLTOUR_MODE=%q\n' "$mode"
+      printf 'export CHAOS_CLIENT_KEY=%q\n' "$GUARD_KEY"
+      printf 'export CHAOS_RSA_PUBLIC=%q\n' "$RSA_PUBLIC"
+    } > "$file"
+  )
+  chmod 600 "$file"
+  echo "   $class: $file"
+}
+
+# setup_spell_showcase: the three characters of the spells video and their env files: the classes of
 # client/overlay/modules/test_spelltour/spelltourlogic.lua CLASSES (vocation ids: Elementalist 5, Deadeye 7, Illusionist 10, server/data/XML/chaos_vocations.xml).
+# UL_SPELL_SHOWCASE_MODE=new (O982): one character per class of UL_SPELL_SHOWCASE_CLASSES instead, for the film of the new spells.
 setup_spell_showcase() {
-  log "spell showcase: three staff characters (Elementalist, Deadeye, Illusionist), the ranks switch is on"
   dbq chaos -e "DELETE FROM player_storage WHERE player_id IN (SELECT id FROM players WHERE name LIKE 'Showcase %');
                 DELETE FROM players WHERE name LIKE 'Showcase %'; DELETE FROM accounts WHERE name LIKE 'lcw%';"
-  local row class voc health file
+  local row class voc health
+  if [ "${UL_SPELL_SHOWCASE_MODE:-forms}" = new ]; then
+    [ "${UL_WIDE_SPELL_IDS:-0}" = 1 ] || die "UL_SPELL_SHOWCASE_MODE=new needs UL_WIDE_SPELL_IDS=1 (the new spells are not on the server without it)"
+    [ -n "${UL_SPELL_SHOWCASE_CLASSES:-}" ] || die "UL_SPELL_SHOWCASE_MODE=new needs UL_SPELL_SHOWCASE_CLASSES (warrior,ranger,...)"
+    log "spell showcase (new spells, O982): ${UL_SPELL_SHOWCASE_CLASSES}"
+    for class in ${UL_SPELL_SHOWCASE_CLASSES//,/ }; do
+      voc=""
+      for row in $NEW_SHOWCASE_VOCATIONS; do
+        [ "${row%%:*}" = "$class" ] && voc=${row#*:}
+      done
+      [ -n "$voc" ] || die "no class $class in NEW_SHOWCASE_VOCATIONS"
+      new_showcase "$class" "$voc" 1000000
+      showcase_env "$WORK/spell-new-$class.env" "$class" new
+    done
+    return 0
+  fi
+  log "spell showcase: three staff characters (Elementalist, Deadeye, Illusionist), the ranks switch is on"
   for row in "elementalist 5 2000000" "deadeye 7 2000000" "illusionist 10 1000000"; do
     read -r class voc health <<< "$row"
     new_showcase "$class" "$voc" "$health"
-    file="$WORK/spell-$class.env"
-    (
-      umask 077
-      {
-        printf 'export CHAOS_LIVE_HOST=%q\n' 127.0.0.1
-        printf 'export CHAOS_LIVE_PORT=%q\n' "$LOGIN_PORT"
-        printf 'export CHAOS_LIVE_ACCOUNT=%q\n' "$PA"
-        printf 'export CHAOS_LIVE_PASSWORD=%q\n' "$PP"
-        printf 'export CHAOS_LIVE_CHARACTER=%q\n' "$PN"
-        printf 'export CHAOS_SPELLTOUR_CLASS=%q\n' "$class"
-        printf 'export CHAOS_CLIENT_KEY=%q\n' "$GUARD_KEY"
-        printf 'export CHAOS_RSA_PUBLIC=%q\n' "$RSA_PUBLIC"
-      } > "$file"
-    )
-    chmod 600 "$file"
-    echo "   $class: $file"
+    showcase_env "$WORK/spell-$class.env" "$class"
   done
 }
 

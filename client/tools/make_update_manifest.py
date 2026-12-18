@@ -88,7 +88,7 @@ The launcher refuses the same things and, for the native section: a path that is
 .exe .dll .pack, a hash or size that does not match, more than NATIVE_MAX_FILES files or a file over NATIVE_MAX_FILE_SIZE.
 Uses the `cryptography` package when installed, else ed25519_ref.py (RFC 8032 reference code).
 """
-import argparse, datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, concurrent.futures, datetime, hashlib, json, os, re, shutil, stat, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FORMAT = 'chaos-update-1'
@@ -390,29 +390,50 @@ NATIVE_CHUNK_MAX = 128 * 1024 * 1024
 NATIVE_MAX_CHUNKS = 4096
 
 
-def chunk_hashes(path, chunk):
-    """SHA-256 of each `chunk`-byte piece of a file (the last one is shorter)."""
-    out = []
+def hash_file_and_chunks(path, chunk=0):
+    """Single-pass (sha256, chunk_hashes) of `path`."""
+    whole = hashlib.sha256()
+    chunks = [] if chunk > 0 else None
+    piece = hashlib.sha256() if chunk > 0 else None
+    rem = chunk
     with open(path, 'rb') as f:
         while True:
-            b = f.read(chunk)
+            want = min(1 << 20, rem) if chunk > 0 else (1 << 20)
+            b = f.read(want)
             if not b:
                 break
-            out.append(hashlib.sha256(b).hexdigest())
-    return out
+            whole.update(b)
+            if chunk > 0:
+                piece.update(b)
+                rem -= len(b)
+                if rem == 0:
+                    chunks.append(piece.hexdigest())
+                    piece = hashlib.sha256()
+                    rem = chunk
+    if chunk > 0 and rem < chunk:
+        chunks.append(piece.hexdigest())
+    return whole.hexdigest(), chunks
 
 
-def make_native(entries, package, game, launcher, chunk=0, src=None):
+def chunk_hashes(path, chunk):
+    """SHA-256 of each `chunk`-byte piece of a file (the last one is shorter)."""
+    return hash_file_and_chunks(path, chunk)[1]
+
+
+def make_native(entries, package, game, launcher, chunk=0, src=None, chunk_map=None):
     """entries: (name, sha256, size). The "native" payload section. With chunk > 0 every file bigger than one piece also
     gets `chunk` and `chunks` (O552): the SHA-256 of each piece, for the launcher's resume, repair and parallel download."""
     files = []
     for p, h, s in entries:
         f = {'path': p, 'sha256': h, 'size': s}
         if chunk and s > chunk:
-            if not src or h not in src:
-                raise ValueError('chunk hashes need the file ' + p)
+            if chunk_map and h in chunk_map:
+                f['chunks'] = chunk_map[h]
+            else:
+                if not src or h not in src:
+                    raise ValueError('chunk hashes need the file ' + p)
+                f['chunks'] = chunk_hashes(src[h], chunk)
             f['chunk'] = chunk
-            f['chunks'] = chunk_hashes(src[h], chunk)
         files.append(f)
     n = {'package': package, 'game': game, 'files_url': NATIVE_DIR + '/', 'files': files}
     if launcher:
@@ -795,6 +816,72 @@ def previous_version(out_dir):
         return 0
 
 
+def _load_reusable_blobs(out, files_dir, uc, ckey, dev):
+    """Verified (sha256, size) -> (blob, blob_size) map from out/manifest.json when key and dev flag match."""
+    mpath = os.path.join(out, 'manifest.json')
+    if not os.path.isfile(mpath):
+        return {}
+    try:
+        env = json.load(open(mpath, encoding='utf-8'))
+        prev = json.loads(env['payload'])
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    files = prev.get('files') if isinstance(prev, dict) else None
+    if not isinstance(files, list):
+        return {}
+    cand, probe = {}, None
+    for entry in files:
+        if not isinstance(entry, dict):
+            continue
+        h, size = entry.get('sha256'), entry.get('size')
+        blob, bsize = entry.get('blob'), entry.get('blob_size')
+        if not (isinstance(h, str) and isinstance(blob, str) and len(blob) >= 2 and _int(size) and _int(bsize)):
+            continue
+        dst = os.path.join(files_dir, blob[:2], blob)
+        try:
+            st = os.stat(dst)
+        except OSError:
+            continue
+        if not stat.S_ISREG(st.st_mode) or st.st_size != bsize:
+            continue
+        key = (h, size)
+        if key not in cand:
+            cand[key] = (blob, bsize)
+            if probe is None or bsize < probe[2]:
+                probe = (dst, h, bsize)
+    if probe is None:
+        return {}
+    try:
+        flags, dec_sha = uc.decrypt_file(probe[0], ckey)
+    except uc.BlobError:
+        return {}
+    if dec_sha != probe[1] or bool(flags & uc.FLAG_DEV) != bool(dev):
+        return {}
+    return cand
+
+
+def _encrypt_blob(files_dir, uc, ckey, dev, h, src, size):
+    """Encrypt one distinct plaintext file into files_dir, returning (h, blob_sha, blob_size, added_count)."""
+    fd, tmp = tempfile.mkstemp(dir=files_dir, prefix='.blob.')
+    try:
+        with os.fdopen(fd, 'wb') as f:
+            c, csize = uc.encrypt_file(src, f, ckey, dev=dev)
+        dst = os.path.join(files_dir, c[:2], c)
+        if os.path.isfile(dst) and os.path.getsize(dst) == csize:
+            os.remove(tmp)
+            added = 0
+        else:
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, dst)
+            added = 1
+        return h, c, csize, added
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+
+
 def build(args):
     client_dir = os.path.abspath(args.client_dir)
     if not os.path.isfile(os.path.join(client_dir, 'init.lua')):
@@ -807,7 +894,7 @@ def build(args):
         sys.exit(f'{len(problems)} file(s) the client would refuse; fix or remove them')
     if not files:
         sys.exit('no files under ' + ', '.join(roots))
-    entries, blobs, total = [], {}, 0
+    checked, total = [], 0
     for rel, full in files:
         size = os.path.getsize(full)
         if size > MAX_FILE_SIZE:
@@ -817,10 +904,18 @@ def build(args):
                         f'{rel.rsplit("/", 1)[-1]} <folder>, then leave the single file out '
                         f'(client/MANIFEST.md "Sharded sprites")')
             sys.exit(f'{rel}: larger than {MAX_FILE_SIZE} bytes (the client updater refuses it){hint}')
-        h = sha256_file(full)
+        checked.append((rel, full, size))
+        total += size
+    workers = min(8, os.cpu_count() or 2)
+    if len(checked) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            hashes = list(pool.map(sha256_file, (full for _, full, _ in checked)))
+    else:
+        hashes = [sha256_file(full) for _, full, _ in checked]
+    entries, blobs = [], {}
+    for (rel, full, size), h in zip(checked, hashes):
         entries.append((rel, h, size))
         blobs.setdefault(h, (full, size))
-        total += size
     overlay = overlay_size(entries)
     if overlay >= MAX_OVERLAY_SIZE:
         sys.exit(f'{len(entries)} files make an update overlay of {overlay} bytes; the client mounts at most '
@@ -834,9 +929,9 @@ def build(args):
         else:
             sys.exit(problem)
 
-    native_entries, native_src = None, {}
+    native_entries, native_src, native = None, {}, None
     if args.native_dir:
-        native_entries, native_src = read_native(args)
+        native_entries, native_src, native = read_native(args)
     prev = previous_version(args.out) if args.out else 0
     # the package's baseline (its release number, Services.update.baseline) IS the version of its files: clients never
     # apply a manifest below their own baseline, so a manifest of these files under another number would either be
@@ -855,9 +950,6 @@ def build(args):
     if min_version > version:
         sys.exit('--min-version cannot be above --version')
     created = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
-    native = (make_native(native_entries, args.native_package, args.native_game, args.native_launcher,
-                          args.native_chunk, native_src)
-              if native_entries is not None else None)
     android = None if args.no_android else tuple(args.android_exclude or ())
     for x in android or ():
         if not re.fullmatch(r'(modules|mods|data|layouts)/[A-Za-z0-9 ._()+,/-]*/', x) or '..' in x:
@@ -903,26 +995,26 @@ def build(args):
         sys.exit(f'refused: {out} is inside the repository; publish to the website folder')
     files_dir = os.path.join(out, 'files')
     os.makedirs(files_dir, exist_ok=True)
-    # encrypt each distinct file once; the blob is addressed by its own SHA-256 (the bytes the web server holds)
-    enc, new = {}, 0
+    # encrypt each distinct file once (reusing verified identical blobs from out/manifest.json); the blob is addressed
+    # by its own SHA-256 (the bytes the web server holds)
+    reuse = _load_reusable_blobs(out, files_dir, uc, ckey, dev)
+    enc, new, pending = {}, 0, []
     for h, (src, size) in sorted(blobs.items()):
-        fd, tmp = tempfile.mkstemp(dir=files_dir, prefix='.blob.')
-        try:
-            with os.fdopen(fd, 'wb') as f:
-                c, csize = uc.encrypt_file(src, f, ckey, dev=dev)
-            dst = os.path.join(files_dir, c[:2], c)
-            if os.path.isfile(dst) and os.path.getsize(dst) == csize:
-                os.remove(tmp)
-            else:
-                os.makedirs(os.path.dirname(dst), exist_ok=True)
-                os.chmod(tmp, 0o644)
-                os.replace(tmp, dst)
-                new += 1
-        except BaseException:
-            if os.path.exists(tmp):
-                os.remove(tmp)
-            raise
-        enc[h] = (c, csize)
+        reused = reuse.get((h, size))
+        if reused is not None:
+            enc[h] = reused
+        else:
+            pending.append((h, src, size))
+    if pending:
+        workers = min(8, os.cpu_count() or 2)
+        if len(pending) > 1:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+                results = list(pool.map(lambda it: _encrypt_blob(files_dir, uc, ckey, dev, *it), pending))
+        else:
+            results = [_encrypt_blob(files_dir, uc, ckey, dev, *pending[0])]
+        for h, c, csize, added in results:
+            enc[h] = (c, csize)
+            new += added
     full = [(p, h, s) + enc[h] for p, h, s in entries]
     payload = make_payload(full, version, min_version, args.min_package, args.parallel, args.channel, created, native,
                            android, apk)
@@ -965,21 +1057,34 @@ def read_native(args):
         sys.exit(f'{len(problems)} native file(s) the launcher would refuse')
     if not files:
         sys.exit(f'{nd}: no .exe .dll .pack files')
-    entries, src = [], {}
+    entries, src, chunk_map = [], {}, {}
+    tasks = []
     for name, full in files:
-        h = sha256_file(full)
-        entries.append((name, h, os.path.getsize(full)))
+        size = os.path.getsize(full)
+        csize = args.native_chunk if args.native_chunk and size > args.native_chunk else 0
+        tasks.append((name, full, size, csize))
+    if len(tasks) > 1:
+        workers = min(8, os.cpu_count() or 2)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            hashed = list(pool.map(lambda it: hash_file_and_chunks(it[1], it[3]), tasks))
+    else:
+        hashed = [hash_file_and_chunks(it[1], it[3]) for it in tasks]
+    for (name, full, size, _), (h, chunks) in zip(tasks, hashed):
+        entries.append((name, h, size))
         src.setdefault(h, full)
+        if chunks is not None:
+            chunk_map.setdefault(h, chunks)
     names = {n.lower() for n, _, _ in entries}
     if args.native_game.lower() not in names:
         sys.exit(f'--native-game {args.native_game}: not in {nd}')
     if args.native_launcher and args.native_launcher.lower() not in names:
         sys.exit(f'--native-launcher {args.native_launcher}: not in {nd}')
-    err = check_native(make_native(entries, args.native_package, args.native_game, args.native_launcher,
-                                   args.native_chunk, src))
+    native = make_native(entries, args.native_package, args.native_game, args.native_launcher,
+                         args.native_chunk, src, chunk_map=chunk_map)
+    err = check_native(native)
     if err:
         sys.exit('refused: ' + err)
-    return entries, src
+    return entries, src, native
 
 
 def publish_native(out, entries, src):
@@ -1037,31 +1142,63 @@ def verify(args):
         sys.exit('refused: ' + err)
     found = blob_key(args, need=False)
     uc = crypt() if found else None
-    bad, plain = 0, {}
+    workers = min(8, os.cpu_count() or 2)
+
+    def check_blob(b):
+        blob = os.path.join(out, 'files', b[:2], b)
+        if not os.path.isfile(blob):
+            return b, -1, None, None
+        dsize = os.path.getsize(blob)
+        dsha = sha256_file(blob)
+        if not found or dsha != b:
+            return b, dsize, dsha, None
+        try:
+            return b, dsize, dsha, uc.decrypt_file(blob, found[0])[1]
+        except uc.BlobError as e:
+            return b, dsize, dsha, 'error: ' + str(e)
+
+    uniq_blobs = list(dict.fromkeys(f['blob'] for f in m['files']))
+    if len(uniq_blobs) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            blob_rows = list(pool.map(check_blob, uniq_blobs))
+    else:
+        blob_rows = [check_blob(b) for b in uniq_blobs]
+    blob_info = {b: (dsize, dsha, plain_res) for b, dsize, dsha, plain_res in blob_rows}
+    bad = 0
     for f in m['files']:
-        blob = os.path.join(out, 'files', f['blob'][:2], f['blob'])
-        if not os.path.isfile(blob) or os.path.getsize(blob) != f['blob_size'] or sha256_file(blob) != f['blob']:
+        dsize, dsha, plain_res = blob_info[f['blob']]
+        if dsize < 0 or dsize != f['blob_size'] or dsha != f['blob']:
             print('bad blob for', f['path'], file=sys.stderr)
             bad += 1
             continue
         if found:
-            if f['blob'] not in plain:
-                try:
-                    plain[f['blob']] = uc.decrypt_file(blob, found[0])[1]
-                except uc.BlobError as e:
-                    plain[f['blob']] = 'error: ' + str(e)
-            if plain[f['blob']] != f['sha256']:
-                why = plain[f['blob']] if plain[f['blob']].startswith('error') else 'another SHA-256'
+            if plain_res != f['sha256']:
+                why = plain_res if plain_res.startswith('error') else 'another SHA-256'
                 print('bad blob for', f['path'], f'(does not decrypt to the signed content: {why})', file=sys.stderr)
                 bad += 1
     nat = m.get('native')
-    for f in (nat or {}).get('files', []):
-        blob = native_blob_path(out, f['sha256'])
-        if not os.path.isfile(blob) or os.path.getsize(blob) != f['size'] or sha256_file(blob) != f['sha256']:
-            print('bad native file', f['path'], file=sys.stderr)
-            bad += 1
-        elif 'chunks' in f and chunk_hashes(blob, f['chunk']) != f['chunks']:
-            print('bad chunk hashes of native file', f['path'], file=sys.stderr)
+    nat_files = (nat or {}).get('files', [])
+
+    def check_nat(nf):
+        blob = native_blob_path(out, nf['sha256'])
+        if not os.path.isfile(blob) or os.path.getsize(blob) != nf['size']:
+            return 'bad native file', nf['path']
+        chunk = nf['chunk'] if 'chunks' in nf else 0
+        whole, chunks = hash_file_and_chunks(blob, chunk)
+        if whole != nf['sha256']:
+            return 'bad native file', nf['path']
+        if 'chunks' in nf and chunks != nf['chunks']:
+            return 'bad chunk hashes of native file', nf['path']
+        return None
+
+    if len(nat_files) > 1:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            nat_results = list(pool.map(check_nat, nat_files))
+    else:
+        nat_results = [check_nat(nf) for nf in nat_files]
+    for err_msg in nat_results:
+        if err_msg is not None:
+            print(err_msg[0], err_msg[1], file=sys.stderr)
             bad += 1
     apk = m.get('android_apk')
     if apk:

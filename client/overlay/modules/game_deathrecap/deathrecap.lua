@@ -155,6 +155,23 @@ local function renderRecap()
     line:setText(e.text)
     if e.time == 'death' then line:setColor(kit('danger.text', '#f07a66')) end
   end
+
+  -- no death yet: one kit empty state in place of the empty header, list and timeline boxes (UI audit 22)
+  local ES = rawget(_G, 'ChaosEmptyState')
+  if ES then
+    local none = current == nil
+    for _, id in ipairs({ 'headPanel', 'window', 'totals', 'elementBar', 'listFrame', 'timelineFrame' }) do
+      local w = window:getChildById(id)
+      if w then w:setVisible(not none) end
+    end
+    if none then
+      window.emptyText:setVisible(false)
+      ES.show(window, { over = 'listFrame', title = tr('No death recorded yet.'),
+        hint = tr('When a monster or a player defeats you, the hits that did it show here.') })
+    else
+      ES.hide(window)
+    end
+  end
 end
 
 local function render()

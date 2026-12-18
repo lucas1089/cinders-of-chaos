@@ -3,6 +3,8 @@
 -- effects of cards.lua failed this way. This scan reads every addEvent call of the chaos revscripts and the chaos libs and
 -- fails when an argument after the function and the delay is a bare name of a game object (player, creature, target, ...).
 -- Pass the id (getId, getGuid, a name) and look the object up inside the event. A plain table of numbers (a position) passes.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("addevent_args_test", "ls")
 
 local checks, failures = 0, 0
 local function ok(cond, label)

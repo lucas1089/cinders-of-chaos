@@ -7,6 +7,8 @@
 --   * a reload copies new values into the live table (identity kept, nested tables too), removes keys the file lost,
 --     adds new ones, and changes nothing when the file has an error, returns no table or has no live copy
 --   * the panel action runs it and the real shipped configs load, track and reload without a change
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("reload_file_test", "ls")
 local checks, fails = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

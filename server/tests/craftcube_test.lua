@@ -3,6 +3,8 @@
 -- Recipe Cube recipes (imbue, essence, element, unique, packtier, packset) and their refusals, the socket runes inside the
 -- gem sockets (effect, totals, remove cost, no combine), the drops (level bands, installed only) and opcode 183 against
 -- every other ChaosOpcodes value, the reference lists and the client modules. Synthetic items only.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("craftcube_test", "grep")
 
 local checks = 0
 local function eq(a, b, m)
@@ -514,12 +516,71 @@ for _, v in ipairs({1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 201, 202, 144
 	ok(v ~= 183, "not a reference or base client opcode")
 end
 -- no client module but game_craftcube names 183 as an opcode
+local scanned = 0
 local p = io.popen("grep -rlE '(OPCODE|[Oo]pcode)[A-Za-z_]*[[:space:]]*=[[:space:]]*183([^0-9]|$)' ../client/overlay/modules 2>/dev/null")
 if p then
 	for line in p:lines() do
+		scanned = scanned + 1
 		ok(line:find("game_craftcube", 1, true), "only game_craftcube uses 183: " .. line)
 	end
 	p:close()
+end
+POSIX.found(scanned, "the client modules naming 183 (game_craftcube at least)")
+
+-- ---------------------------------------------------------------- Regression: path-aliasing exploit in craftcube.lua
+-- Sending "0", "00", "000" (or "0.", "0..") must not satisfy a 3-item recipe with 1 item.
+do
+	local handlers = {}
+	local origCE = _G.CreatureEvent
+	_G.CreatureEvent = function(name)
+		local ev = {name = name}
+		function ev:type() end
+		function ev:register() handlers[name] = self end
+		return ev
+	end
+	_G.CONST_SLOT_BACKPACK = _G.CONST_SLOT_BACKPACK or 3
+	_G.MESSAGE_INFO_DESCR = _G.MESSAGE_INFO_DESCR or 22
+	local origSend = Chaos.send
+	local origDecode = Chaos.decode
+	local sent = {}
+	Chaos.send = function(_, _, action, data) sent[#sent + 1] = {action = action, data = data} end
+	Chaos.decode = function(buf) return buf end
+	Chaos.canPay = function() return true end
+	Chaos.pay = function() return true end
+	dofile("data/scripts/chaos/craftcube.lua")
+	local onOp = handlers.ChaosCraftCubeExtended and handlers.ChaosCraftCubeExtended.onExtendedOpcode
+	ok(type(onOp) == "function", "craftcube opcode handler registered")
+	local single = unique(2342)
+	local bp = {
+		isContainer = function() return true end,
+		getSize = function() return 1 end,
+		getItem = function(_, idx) return idx == 0 and single or nil end,
+	}
+	local pid = 9000
+	local fakePlayer = {
+		getId = function() return pid end,
+		getLevel = function() return 500 end,
+		getSlotItem = function(_, slot) return slot == CONST_SLOT_BACKPACK and bp or nil end,
+		sendTextMessage = function() end,
+	}
+	for _, aliased in ipairs({{"0", "00", "000"}, {"0", "0.", "0.."}}) do
+		pid = pid + 1
+		sent = {}
+		local payload = {
+			action = "combine",
+			data = {
+				recipe = "unique",
+				slots = {{path = aliased[1], id = 2342}, {path = aliased[2], id = 2342}, {path = aliased[3], id = 2342}},
+			}
+		}
+		onOp(fakePlayer, ChaosOpcodes.craftCube, payload)
+		ok(#sent == 1 and sent[1].action == "result" and sent[1].data.ok == false,
+			"craftcube rejects aliased slot paths " .. table.concat(aliased, ","))
+		eq(G.count(single), 1, "single unique item keeps its 1 socket from aliased paths")
+	end
+	Chaos.send = origSend
+	Chaos.decode = origDecode
+	_G.CreatureEvent = origCE
 end
 
 print("craftcube_test: " .. checks .. " checks OK")

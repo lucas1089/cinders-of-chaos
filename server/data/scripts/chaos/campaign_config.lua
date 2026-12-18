@@ -53,7 +53,9 @@ return {
 	-- delayMs after the startup (after the per-temple placements: apothecary 4300, gamble 3000, item prices, professions),
 	-- skipped where an NPC of the same name already stands within `radius` tiles. The priest, banker and shopkeepers of a
 	-- city are NPC files of the generated world (data/npc/, spawned by the world's spawn file)
-	npcs = {kinds = {"apothecary", "gambler", "loot_buyer", "broker", "quest"}, delayMs = 9000, radius = 40},
+	-- O1030: shopRadius = tiles round the city's temple searched for an NPC its own system placed that belongs behind
+	-- the counter of its stall in the market (data `shops`); a large city's market lies up to about 70 tiles off
+	npcs = {kinds = {"apothecary", "gambler", "loot_buyer", "broker", "quest"}, delayMs = 9000, radius = 40, shopRadius = 90},
 
 	-- act quests (phase 2): every act is a chapter of the Oath (mainquest_config.lua chapters, by the act's place; acts
 	-- past the seventh take `endgame`). Steps from the data (campaign_core.lua K.questSteps): speak with the act's quest
@@ -66,7 +68,45 @@ return {
 		endgame = "beyond",
 		kills = 30,
 		talkRange = 3,
-		killNote = 10 -- a kill step says its count every killNote kills
+		killNote = 10, -- a kill step says its count every killNote kills
+		-- O1038: a kill counts for every party member of the killer that has the step: on the killer's floor within
+		-- partyRange tiles, when it dealt damage or the party shares experience (mainquest_core.lua M.credited's rule)
+		partyRange = 30,
+		-- O1038 (owner audit 2026-12-16: the acts paid nothing on the campaign map, where the main quest rests): an act's
+		-- reward when its quest is done, once per character (the act bit is set once). gold = `mins` minutes of hunting
+		-- income (embercache_config.lua income, as the main quest's steps) at `level`, the act's last level; items: the
+		-- cheap orbs and the Orb of Sockets of the main quest (Awakening 29851, Upheaval 29856, Fate 29857, Sockets 24692).
+		-- The whole campaign, final included, stays under mainquest_config.lua reward.maxShareOfHunting (7%) of the ideal
+		-- hunting gold from level 8 to the last act's level (tools/mainquest_model.lua --check holds it). Acts skipped by the
+		-- account skip pay nothing. A row a place: the prologue, acts I-VI
+		rewards = {
+			{level = 15, mins = 10, items = {{29851, 1}}},
+			{level = 80, mins = 10, items = {{29856, 2}}},
+			{level = 180, mins = 10, items = {{29856, 3}, {29857, 1}}},
+			{level = 240, mins = 8, items = {{29857, 1}}},
+			{level = 300, mins = 8, items = {{24692, 1}, {29857, 1}}},
+			{level = 365, mins = 8, items = {{29856, 4}}},
+			{level = 400, mins = 4, items = {{29857, 1}}},
+		},
+		-- the last act's boss is the campaign's Vael (the main quest boss, mainquest_config.lua boss.reward): the same
+		-- gold, orbs, Vigil reputation and the achievement Ember-Sworn (its title), on top of the last act's row
+		final = {gold = 180000, items = {{29857, 2}, {24692, 1}}, repGain = 800, achievement = "mainquest_boss"},
+		-- O1038: what the act's quest giver (Warden Ysolde in every campaign city) says to "quest" / "oath" / "missão"
+		-- (data/npc/scripts/chaos_faction_npc.lua, the NPC's own Lua state: it reads the act mask of the storage): a line
+		-- an act place, pt-BR in i18n_strings.lua. `done` after the last act
+		talk = {
+			"Brenmoor burns and the Oath needs hands. Clear the road and the well, and meet the Ember's first warden at the end of it.",
+			"Varn's fields feed the Tithe Fortress. Thin their patrols, grow strong in the villages, then break the fortress gate.",
+			"Ostenvale's dead do not rest. Walk its suburbs, go down into the Blackember catacombs and end what waits in the cathedral.",
+			"The stair to the Firmament is broken, not closed. Climb it, keep to the gardens until you are ready, then find the servants' halls.",
+			"The Citadel's choir still sings for something that should not hear it. Silence the walls, then the hall of the choir.",
+			"The Wound opens on rivers of fire. Every step down is hotter than the last: go as deep as the furnaces and come back.",
+			"The Lake of Fire, the inverted cathedral and the Faceless Throne. This is the last of the Oath. Go, and come back sworn.",
+		},
+		talkDone = "You carried the Oath through every act. What waits beyond it is in your quest log: the Oath goes on past level 500.",
+		talkHint = "Your next step is in the quest tracker (and the wisp shows the way).",
+		-- O1038: after the last act the main quest's Chapter 8 "Beyond the Oath" (levels 525-2000, the endgame systems,
+		-- no base map place) runs on the campaign map from this step (mainquest_config.lua campaign.resumeAt)
 	},
 
 	-- instances (phase 2, owner 2026-12-11): the copies of an act are instances that open and close by demand. Copy 0
@@ -92,10 +132,15 @@ return {
 		busy = "One moment.",
 		off = "There is no campaign on this map.",
 		qChapter = "Chapter %d: %s. %s",
-		qTalk = "Quest: speak with %s in %s.",
+		qTalk = "Quest: speak with %s in %s (say \"quest\").",
 		qKill = "Quest: slay monsters in %s (%d of %d).",
 		qReach = "Quest: reach %s.",
 		qBoss = "Quest: defeat %s.",
+		qHold = "Quest: reach level %d before %s. Hunt in %s meanwhile.",
+		qHoldNo = "Quest: reach level %d before %s.",
+		reward = "Act reward: %s gold to your bank.",
+		rewardItem = "Act reward: %d x %s.",
+		trackerTitle = "Campaign",
 		qBossDown = "%s is defeated. Finish the act's quest to open the way.",
 		instGo = "You move to instance %d of %s.",
 		instSame = "You are already in that instance.",

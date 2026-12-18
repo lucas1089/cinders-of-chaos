@@ -1,4 +1,4 @@
--- Spell supports: the support sockets of the character's spells. A window (Character > Spell Supports, or
+-- Spell supports: the support sockets of the character's spells. A window (Hero > Spell Supports, or
 -- using a support rune) lists the class kit's spells with their 1-3 sockets and the support runes carried; a rune
 -- goes into a free socket by selecting it and pressing Socket or by dragging it (from the window's rune grid or from a
 -- backpack) onto the socket; Remove gives it back for gold, Shatter destroys it; Combine 3 makes one rune of the next
@@ -30,6 +30,7 @@ local selectedRune     -- rune server id
 local shatterArmed     -- {spell, slot, until}
 local lastBookWords    -- the spell the spellbook shows (its Supports button opens that one)
 local actionbarHooked  -- the original setupButtonTooltip of game_actionbar
+local docked = false
 
 -- ---------------------------------------------------------------- helpers
 local function send(action, data)
@@ -261,7 +262,7 @@ local function applyLayout()
     res:setMarginBottom(4)
   end
   for _, row in ipairs(d.sockets:getChildren()) do socketSizes(row) end
-  window:setHeight(l.window)
+  if not docked then window:setHeight(l.window) end
 end
 
 -- O451: the free support of the held spell modifier mastery (server spell.free), a line under the spell's info. Without one
@@ -545,7 +546,7 @@ function spellbookLine(words)
   if not id then return nil end
   local runes = barRunes(id)
   if not runes or #runes == 0 then
-    return tr('Supports: none socketed (Character > Spell Supports).')
+    return tr('Supports: none socketed (Hero > Spell Supports).')
   end
   local names, effects = {}, {}
   for _, r in ipairs(runes) do
@@ -668,8 +669,28 @@ function toggle()
   end
 end
 
+function setDocked(on)
+  if not window then return end
+  on = on == true
+  docked = on
+  local phone = g_app and g_app.isMobile and g_app.isMobile() or false
+  local title = window:getChildById('listTitle')
+  local frame = window:getChildById('listFrame')
+  if title then
+    title:setVisible(not on)
+    title:setHeight(on and 0 or (phone and 36 or 28))
+  end
+  if frame then
+    frame:removeAnchor(AnchorTop)
+    frame:addAnchor(AnchorTop, on and 'parent' or 'listTitle', on and AnchorTop or AnchorBottom)
+    frame:setMarginTop(on and 0 or 8)
+  end
+  if not on and layout then window:setHeight(layout.window) end
+end
+
 local function onGameEnd()
   hide()
+  docked = false
   parts = {}
   state, selectedRune, shatterArmed = nil, nil, nil
   bar, barWords = {}, {}

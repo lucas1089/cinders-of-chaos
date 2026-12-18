@@ -626,28 +626,31 @@ local function collect(monster, corpse)
 	-- and the kills of one burst share one update (Chaos.containerBurst: 150 ms, one full packet per open window)
 	Chaos.containerBurst(owner, function()
 		for _, item in ipairs(corpse:getItems() or {}) do
-			local info = infoOf(item, list)
-			-- O749: the best drops always fly (loot_explosion.lua at 98); the pouches take only the basics
-			info.explode = ChaosLootExplosion ~= nil and ChaosLootExplosion.mustExplodeItem ~= nil
-				and ChaosLootExplosion.mustExplodeItem(item, corpse) or nil
-			local kinds, spilled = P.plan(info, rules, s, c, pouches)
-			if #kinds > 0 then
-				-- rolled now: the engine's rarity pass only reaches items still in the corpse (loot.lua finalizeRarity)
-				if info.category == "equipment" and ChaosLoot and ChaosLoot.finalizeRarity then
-					item = ChaosLoot.finalizeRarity(item)
-				end
-				local entry = lootEntry(item, info)
-				local where, kind = stowInto(pouches, kinds, item, corpse, notes)
-				if where == "pouch" then
-					looted[#looted + 1] = entry
-					if spilled and kind == "loot" then
-						overflow = overflow + info.count
+			if not (ChaosLootFilter and ChaosLootFilter.allowsAutoLoot)
+					or ChaosLootFilter.allowsAutoLoot(owner, item, corpse) then
+				local info = infoOf(item, list)
+				-- O749: the best drops always fly (loot_explosion.lua at 98); the pouches take only the basics
+				info.explode = ChaosLootExplosion ~= nil and ChaosLootExplosion.mustExplodeItem ~= nil
+					and ChaosLootExplosion.mustExplodeItem(item, corpse) or nil
+				local kinds, spilled = P.plan(info, rules, s, c, pouches)
+				if #kinds > 0 then
+					-- rolled now: the engine's rarity pass only reaches items still in the corpse (loot.lua finalizeRarity)
+					if info.category == "equipment" and ChaosLoot and ChaosLoot.finalizeRarity then
+						item = ChaosLoot.finalizeRarity(item)
 					end
-				elseif intoBags(owner, item) and not stillIn(item, corpse) then
-					looted[#looted + 1] = entry
-					backpack = backpack + 1
-				else
-					left = left + 1
+					local entry = lootEntry(item, info)
+					local where, kind = stowInto(pouches, kinds, item, corpse, notes)
+					if where == "pouch" then
+						looted[#looted + 1] = entry
+						if spilled and kind == "loot" then
+							overflow = overflow + info.count
+						end
+					elseif intoBags(owner, item) and not stillIn(item, corpse) then
+						looted[#looted + 1] = entry
+						backpack = backpack + 1
+					else
+						left = left + 1
+					end
 				end
 			end
 		end
@@ -995,6 +998,19 @@ function PO.storeGive(player, kind, why)
 			"%s: your %s is in your %s. It collects %s from now on, there or in your backpack.",
 			Chaos.t(player, why or "Store"), k.title, Chaos.t(player, where), Chaos.t(player, k.collects)))
 	end
+	if kind == "loot" and not why and ChaosLootFilter and ChaosLootFilter.openWindow then
+		local pid = player:getId()
+		if addEvent then
+			addEvent(function(cid)
+				local p = Player(cid)
+				if p and ChaosLootFilter and ChaosLootFilter.openWindow then
+					ChaosLootFilter.openWindow(p)
+				end
+			end, 200, pid)
+		else
+			ChaosLootFilter.openWindow(player)
+		end
+	end
 	return true
 end
 
@@ -1098,7 +1114,7 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 		player:setStorageValue(cfg().storage.lootRules, P.packRules(rules))
 		sendSettings(player, false)
 	elseif PO.AUTOSELL_ACTIONS[msg.action] then
-		-- the Auto Seller window (client game_pouches autoseller.lua; Economy > Auto Seller): autosell.lua validates and
+		-- the Auto Seller window (client game_pouches autoseller.lua; Hunt > Auto Seller): autosell.lua validates and
 		-- answers with the window state; selling the Loot Bag has its own 30 s cooldown there
 		if ChaosAutoSell and ChaosAutoSell.handleAction
 				and (not ChaosRateLimit or ChaosRateLimit.allow(player, "pouches.autosell", 250)) then

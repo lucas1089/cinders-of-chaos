@@ -1,8 +1,10 @@
 -- Server texts in other languages than English (i18n_core.lua, server/README.md "Server texts in pt-BR (Chaos.t)").
 -- A key is the English text, a string.format pattern; its translation keeps the % conversions in the same order.
 -- {spell} in a boss warning is the spell's name. UTF-8: the client turns it into cp1252 (client base patch 0028).
--- Game terms follow the wiki's pt-BR guides: proper names of classes, spells, items, bosses, orbs and the menus stay
--- in English. tests/i18n_test.lua checks that every key used by the converted sites has a pt-BR entry.
+-- Game terms follow the wiki's pt-BR guides: proper names of classes, spells, items, orbs and the menus stay in
+-- English. Boss names have a pt-BR name each (O1045, data/monster/boss_names_pt.csv): a key names a boss through an
+-- argument (%s), and ChaosI18n.text swaps it for the pt-BR name; never write a boss name into a key or its translation.
+-- tests/i18n_test.lua checks that every key used by the converted sites has a pt-BR entry.
 
 return {
 	["pt-BR"] = {
@@ -31,7 +33,7 @@ return {
 		["The parade is over. See you tomorrow at 20:00!"] =
 			"O desfile acabou. Até amanhã às 20:00!",
 		["You followed the parade to the end: %d confete and %d gold in the bank."] =
-			"Você seguiu o desfile até o fim: %d confete e %d de gold no banco.",
+			"Você seguiu o desfile até o fim: %d confete e %d de ouro no banco.",
 		["You took today's parade gift already."] =
 			"Você já pegou o presente do desfile de hoje.",
 		["You did not follow the parade long enough for a gift."] =
@@ -39,7 +41,7 @@ return {
 		["The reveler bursts in confetti: %d confete (%d held)."] =
 			"O folião explode em confete: %d confete (%d no total).",
 		["The carnival is over: your %d confete turned into %d gold in the bank."] =
-			"O carnaval acabou: seus %d confete viraram %d de gold no banco.",
+			"O carnaval acabou: seus %d confete viraram %d de ouro no banco.",
 		["You need %d confete; you hold %d."] =
 			"Você precisa de %d confete; você tem %d.",
 		["You trade %d confete for %s."] =
@@ -97,13 +99,13 @@ return {
 		["You found %d hidden eggs today. Leave the rest to the others."] =
 			"Você achou %d ovos escondidos hoje. Deixe o resto para os outros.",
 		["Come back at level %d."] =
-			"Volte no level %d.",
+			"Volte no nível %d.",
 		["This egg went cold. Fresh eggs hide every day."] =
 			"Este ovo esfriou. Ovos novos se escondem todo dia.",
 		["The Ancestral Egg stirs! It hatches in %d minutes at %s (levels %d-%d)."] =
-			"O Ovo Ancestral se mexe! Ele choca em %d minutos em %s (levels %d-%d).",
+			"O Ovo Ancestral se mexe! Ele choca em %d minutos em %s (níveis %d-%d).",
 		["The Ancestral Egg has hatched at %s (levels %d-%d)!"] =
-			"O Ovo Ancestral chocou em %s (levels %d-%d)!",
+			"O Ovo Ancestral chocou em %s (níveis %d-%d)!",
 		["The Ancestral Egg crumbles back into ash."] =
 			"O Ovo Ancestral se desfaz de volta em cinzas.",
 		["The Ancestral Egg is broken! Its embers scatter."] =
@@ -303,7 +305,7 @@ return {
 		["The Altar of Embers pays %d gold."] =
 			"O Altar das Brasas paga %d de ouro.",
 		["The Altar of Embers gives you a Rare item."] =
-			"O Altar das Brasas lhe dá um item Rare.",
+			"O Altar das Brasas lhe dá um item Raro.",
 		["The Altar of Embers kindles your luck: an orb roll on your kills for %d minutes."] =
 			"O Altar das Brasas acende a sua sorte: uma chance de orb nos seus abates por %d minutos.",
 		["The embers leave an orb: %s."] =
@@ -316,15 +318,15 @@ return {
 		["An ember pact is offered: choose one, or let it pass."] =
 			"Um pacto de brasa é oferecido: escolha um ou deixe passar.",
 		["%s took an ember pact. Every monster of the rift grows stronger."] =
-			"%s aceitou um pacto de brasa. Todos os monstros da fenda ficam mais fortes.",
+			"%s aceitou um pacto de brasa. Todos os monstros da Rift ficam mais fortes.",
 		["An ember pact is fulfilled: its reward is yours."] =
 			"Um pacto de brasa foi cumprido: a recompensa é sua.",
 		["An ember pact is fulfilled: its reward waits in the rift chest."] =
-			"Um pacto de brasa foi cumprido: a recompensa espera no baú da fenda.",
+			"Um pacto de brasa foi cumprido: a recompensa espera no baú da Rift.",
 		["The rift collapsed: %d unpaid pact(s) lost."] =
-			"A fenda desabou: %d pacto(s) não pago(s) perdido(s).",
+			"A Rift desabou: %d pacto(s) não pago(s) perdido(s).",
 		["No more pacts can be taken in this rift."] =
-			"Não cabem mais pactos nesta fenda.",
+			"Não cabem mais pactos nesta Rift.",
 		["That pact is no longer offered."] =
 			"Esse pacto não está mais em oferta.",
 		-- Spell path milestones (O752: spell_milestones.lua)
@@ -490,7 +492,7 @@ return {
 		["Your trial awaits."] =
 			"Sua prova aguarda.",
 		["That quest does not exist."] =
-			"Essa missão não existe.",
+			"Essa quest não existe.",
 		["You have passed this trial already."] =
 			"Você já passou nesta prova.",
 		["The trial is closed to you until the hunt is done."] =
@@ -506,7 +508,7 @@ return {
 		["The Archivist's Trial"] =
 			"A Prova da Arquivista",
 		["Quest fragment found: %d of %d."] =
-			"Fragmento de missão encontrado: %d de %d.",
+			"Fragmento de quest encontrado: %d de %d.",
 		["The hunt is done. Return to %s and ask for the trial."] =
 			"A caçada terminou. Volte a %s e peça a prova.",
 		["The hunt is done: the trial awaits."] =
@@ -550,7 +552,7 @@ return {
 		["Slay monsters of level %d or higher"] =
 			"Derrote monstros de nível %d ou mais",
 		["Gather quest fragments from your kills"] =
-			"Reúna fragmentos de missão com suas mortes",
+			"Reúna fragmentos de quest com suas mortes",
 		["Win the Archivist's trial"] =
 			"Vença a prova da Arquivista",
 		["Spell Trial I"] =
@@ -597,9 +599,9 @@ return {
 		["No other monster fits this contract."] = "Nenhum outro monstro serve para este contrato.",
 		["Bounty rerolled: now %d x %s."] = "Bounty sorteado de novo: agora %d x %s.",
 		["Kill task rerolls: %d. Use one on the task board of the Bestiary."] =
-			"Novos sorteios de kill task: %d. Use um no quadro de tarefas do Bestiary.",
+			"Novos sorteios de kill task: %d. Use um no quadro de tasks do Bestiary.",
 		["You have no kill task reroll."] = "Você não tem novo sorteio de kill task.",
-		["The task board was drawn again."] = "O quadro de tarefas foi sorteado de novo.",
+		["The task board was drawn again."] = "O quadro de tasks foi sorteado de novo.",
 		["Not sure where to start? Open Next Goals in the top menu."] =
 			"Não sabe por onde começar? Abra Next Goals no menu superior.",
 		["You are rested: +%d%% experience from monsters for about %d minutes of hunting."] =
@@ -607,7 +609,7 @@ return {
 		["Welcome back! For %d days: +%d%% experience, +%d%% loot and +%d%% token drops."] =
 			"Bem-vindo de volta! Por %d dias: +%d%% de experiência, +%d%% de loot e +%d%% de drops de tokens.",
 		["Catch-up: +%d%% experience from monsters until you near level %d, your account's best."] =
-			"Recuperação: +%d%% de experiência de monstros até chegar perto do level %d, o melhor da sua conta.",
+			"Recuperação: +%d%% de experiência de monstros até chegar perto do nível %d, o melhor da sua conta.",
 		["Newcomer bonus: +%d%% experience from monsters. It shrinks with every level and ends at level %d."] =
 			"Bônus de novato: +%d%% de experiência de monstros. Diminui a cada nível e acaba no nível %d.",
 		["Your stamina is below %d hours: monsters give %d%% experience and %d%% loot. Stamina comes back faster while you are offline."] =
@@ -621,7 +623,7 @@ return {
 		-- O871 phase 2: the Ember Cache inside the season pass
 		["Daily Spark lit: +%d pass XP, %s"] = "Daily Spark aceso: +%d de XP do passe, %s",
 		["Ember Cache milestone %d of %d: +%d pass XP, %s"] = "Marco %d de %d do Ember Cache: +%d de XP do passe, %s",
-		["Season pass"] = "Passe de temporada",
+		["Season pass"] = "Season Pass",
 		["Your last day of play (%s): %s experience, %d kills, %s gold of loot, %d Ember points."] =
 			"Seu último dia de jogo (%s): %s de experiência, %d abates, %s de ouro em loot, %d pontos Ember.",
 		["You have offered all the junk orbs the Ember Cache takes today. More tomorrow."] =
@@ -665,9 +667,9 @@ return {
 		["Multikill x%d: +%d%% experience on the chain."] = "Multikill x%d: +%d%% de experiência na sequência.",
 		-- Auto Seller (autosell.lua, autosell_core.lua)
 		["Auto loot: %d gold to your bank."] = "Auto Loot: %d de ouro no seu banco.",
-		["Auto seller: sold %s for %d gold (to your bank)."] = "Auto Seller: vendeu %s por %d de ouro (no seu banco).",
-		["Auto seller: kept an item of a rarity you keep, a unique or a named item (Economy > Auto Seller)."] =
-			"Auto Seller: guardou um item de uma raridade que você guarda, um único ou um item com nome (Economy > Auto Seller).",
+		["Auto seller: sold %s for %s gold (to your bank)."] = "Auto Seller: vendeu %s por %s de ouro (no seu banco).",
+		["Auto seller: kept an item of a rarity you keep, a unique or a named item (Hunt > Auto Seller)."] =
+			"Auto Seller: guardou um item de uma raridade que você guarda, um único ou um item com nome (Caça > Auto Seller).",
 		["Auto seller: kept a locked item."] = "Auto Seller: guardou um item travado.",
 		["List cleared."] = "Lista limpa.",
 		["Unknown list change."] = "Mudança de lista desconhecida.",
@@ -677,7 +679,7 @@ return {
 			"%s nunca é vendido automaticamente (orbes, gemas e chaves ficam).",
 		["No NPC buys %s, so it cannot be auto-sold."] = "Nenhum NPC compra %s, então não pode ser vendido automaticamente.",
 		["Your list is full (%d items)."] = "Sua lista está cheia (%d itens).",
-		["%s will be sold for %d gold each."] = "%s será vendido por %d de ouro cada.",
+		["%s will be sold for %s gold each."] = "%s será vendido por %s de ouro cada.",
 		["%s is not on your list."] = "%s não está na sua lista.",
 		["Removed %s."] = "%s removido.",
 		["Rarities: %s."] = "Raridades: %s.",
@@ -783,14 +785,14 @@ return {
 		["%s begins the Faceless Rite! Destroy the Faceless Idol!"] = "%s começa o Faceless Rite! Destruam o Faceless Idol!",
 		-- the queue dungeons (dungeons.lua unlockBoss)
 		["Boss unlocked! %d%% of the monsters are dead: %s awaits you."] =
-			"Boss liberado! %d%% dos monstros estão mortos: %s espera por você.",
+			"Chefe liberado! %d%% dos monstros estão mortos: %s espera por você.",
 		-- the base boss step tile and levers inside a run (dungeons.lua bossGate, O183 seen in a client)
 		["The boss comes when %d%% of the monsters are dead (now %d%%)."] =
-			"O boss vem quando %d%% dos monstros estiverem mortos (agora %d%%).",
+			"O chefe vem quando %d%% dos monstros estiverem mortos (agora %d%%).",
 		-- stuck safety (dungeons.lua, O180)
 		["%d monsters are left. Nearest: %s"] = "Restam %d monstros. Mais perto: %s",
 		["The last %d monsters could not be found. Boss unlocked: %s awaits you."] =
-			"Os últimos %d monstros não foram encontrados. Boss liberado: %s espera por você.",
+			"Os últimos %d monstros não foram encontrados. Chefe liberado: %s espera por você.",
 		-- the boss chest of a generated dungeon (areagen.lua AG.giveChest)
 		["Boss chest of %s: %d gold to your bank%s%s.%s"] = "Baú do chefe de %s: %d de ouro no seu banco%s%s.%s",
 		[" Your backpack was full: the rest is in your inbox."] = " Sua mochila estava cheia: o resto está na sua caixa de entrada.",
@@ -965,7 +967,7 @@ return {
 		["%s has extinguished the Cinderheart in %s!"] = "%s apagou o Cinderheart em %s!",
 		["%s have extinguished the Cinderheart in %s!"] = "%s apagaram o Cinderheart em %s!",
 		["%s %s has begun! New characters can join in Adventure > Season."] =
-			"%s %s começou! Personagens novos podem entrar em Adventure > Season.",
+			"%s %s começou! Personagens novos podem entrar em Aventura > Temporada.",
 		["%s has ended. Its characters are now standard characters."] =
 			"%s acabou. Os personagens dela agora são personagens padrão.",
 		["%s has fallen in Hardcore at level %d (%s)."] = "%s caiu no Hardcore no nível %d (%s).",
@@ -974,7 +976,7 @@ return {
 		["Chaos Coins"] = "Chaos Coins",
 		["%s ends in %s. Earned Chaos Coins carry %d%%, at most %d, into the next season: you keep %d of your %d earned. Bought coins (%d) never expire."] =
 			"%s acaba em %s. Chaos Coins ganhas passam %d%%, até %d, para a próxima temporada: você fica com %d das suas %d ganhas. Coins compradas (%d) não expiram.",
-		["Season pass coins (%d) are kept whole."] = "As coins do passe de temporada (%d) ficam inteiras.",
+		["Season pass coins (%d) are kept whole."] = "As coins do Season Pass (%d) ficam inteiras.",
 		-- store-bound items kept through a death (death_keep.lua)
 		["Kept through your death: your %s (%s)."] = "Guardado na sua morte: seu %s (%s).",
 		["backpack"] = "mochila",
@@ -1013,7 +1015,7 @@ return {
 		["%s is for characters up to level %s."] = "%s é para personagens até o nível %s.",
 		["Your account already bought %s."] = "Sua conta já comprou %s.",
 		["You bought %s %s times this week; the limit resets on Monday."] =
-			"Você comprou %s %s vezes nesta semana; o limite reinicia na segunda-feira.",
+			"Você comprou %s %s vezes nesta semana; o limite reinicia na segunda.",
 		-- store delivery to the purse (store_delivery.lua, store_delivery_core.lua)
 		["Delivered to your purse (the button under your equipment)."] =
 			"Entregue na sua bolsa (o botão abaixo do seu equipamento).",
@@ -1077,13 +1079,13 @@ return {
 		["+25% Chaos loot (extra loot rolls and currency drops) for every standard character"] =
 			"+25% Chaos loot (rolagens extras de loot e drops de moeda) para todo personagem padrão",
 		["+25% skill and magic level training for every standard character"] =
-			"+25% sobre o treino de skills e magic level para todo personagem padrão",
+			"+25% sobre o treino de skills e nível mágico para todo personagem padrão",
 		["Magic and rare monsters appear 50% more often, everywhere"] =
 			"Monstros mágicos e raros aparecem 50% mais vezes, no mundo todo",
 		["You cannot use this while you are in combat."] = "Você não pode usar isto em combate.",
 		["You cannot use this inside a dungeon."] = "Você não pode usar isto dentro de uma dungeon.",
 		["You cannot use this inside the Infinity Tower."] = "Você não pode usar isto dentro da Infinity Tower.",
-		["You cannot use this inside the world boss arena."] = "Você não pode usar isto dentro da arena do world boss.",
+		["You cannot use this inside the world boss arena."] = "Você não pode usar isto dentro da arena do chefe de mundo.",
 		["You cannot use this inside a rift."] = "Você não pode usar isto dentro de um rift.",
 		["You cannot use this inside %s."] = "Você não pode usar isto dentro de %s.",
 		["name change"] = "troca de nome",
@@ -1120,13 +1122,13 @@ return {
 			"Sua árvore passiva e seus pontos Paragon foram zerados. Todos os pontos estão livres de novo.",
 		["Something went wrong. Your coins were refunded."] = "Algo deu errado. Suas coins foram devolvidas.",
 		["You unlocked %s. %s"] = "Você desbloqueou %s. %s",
-		["Mark the items to sell in Economy > Auto Seller."] = "Marque os itens para vender em Economy > Auto Seller.",
-		["Set it in the Loot Filter (Hunt > Loot Filter)."] = "Configure no Loot Filter (Hunt > Loot Filter).",
+		["Mark the items to sell in Hunt > Auto Seller."] = "Marque os itens para vender em Caça > Auto Seller.",
+		["Set it in the Loot Filter (Hunt > Loot Filter)."] = "Configure no Loot Filter (Caça > Loot Filter).",
 		["World buff active - %s"] = "World buff ativo - %s",
-		["You have an unused name change: Character > Services."] =
-			"Você tem uma troca de nome sem usar: Character > Services.",
-		["You have an unused vocation change: Character > Services."] =
-			"Você tem uma troca de vocação sem usar: Character > Services.",
+		["You have an unused name change: System > Services."] =
+			"Você tem uma troca de nome sem usar: Sistema > Serviços.",
+		["You have an unused vocation change: System > Services."] =
+			"Você tem uma troca de vocação sem usar: Sistema > Serviços.",
 		["No world buff is active. Anyone can start one in the store (World Buffs)."] =
 			"Nenhum world buff está ativo. Qualquer um pode começar um na loja (World Buffs).",
 		["Active world buffs:\n%s"] = "World buffs ativos:\n%s",
@@ -1153,21 +1155,21 @@ return {
 		["%s Your Vocation Change is kept."] = "%s Seu Vocation Change foi mantido.",
 		["You cannot change your vocation in combat."] = "Você não pode trocar de vocação em combate.",
 		["You are now %s. Health, mana and capacity follow the new vocation; skills and magic level are kept; your passive tree was reset for free. Relog if anything looks stale."] =
-			"Agora você é %s. Vida, mana e capacidade seguem a nova vocação; skills e magic level ficam; sua árvore passiva foi zerada de graça. Relogue se algo parecer desatualizado.",
+			"Agora você é %s. Vida, mana e capacidade seguem a nova vocação; skills e nível mágico ficam; sua árvore passiva foi zerada de graça. Relogue se algo parecer desatualizado.",
 		["Your spellbook now lists the spells of your new class. Spells of the old class no longer work: replace them on your action bar, or press Auto setup in the Helper."] =
 			"Seu Spellbook agora lista as magias da sua nova classe. As magias da classe antiga não funcionam mais: troque-as na sua barra de ação ou use o Auto setup no Helper.",
 
 		-- New players: the welcome, the kit, the level gifts and the tutorial island (newplayer.lua, newplayer_core.lua, newplayer_tutorial.lua, newplayer_config.lua)
 		["Welcome to Cinders of Chaos"] = "Bem-vindo a Cinders of Chaos",
-		["Welcome, %s the %s.\n\nYour starter kit is in your backpack. Next steps:\n- Character > Spellbook (Alt+S): every spell of your class and what it does.\n- The passive tree (top menu, Character): a point every 2 levels past level 8, slower later.\n- Adventure > Bounty Board: daily contracts that pay gold and Orbs of Upheaval.\n- The store (top menu, Economy): temple scrolls, stamina and services.\n- Cinderhold is the main city: the great purple teleport north of its temple leads to the teleport room, a portal to a hunt of every level.\n- The top menu holds every game window: dungeons, the tower, dailies, bank and stash.\n\n%s"] =
-			"Bem-vindo, %s, o %s.\n\nSeu kit inicial está na sua mochila. Próximos passos:\n- Character > Spellbook (Alt+S): todas as magias da sua classe e o que cada uma faz.\n- A árvore passiva (menu do topo, Character): um ponto a cada 2 níveis acima do nível 8, mais devagar depois.\n- Adventure > Bounty Board: contratos diários que pagam ouro e Orbs of Upheaval.\n- A loja (menu do topo, Economy): pergaminhos do templo, stamina e serviços.\n- Cinderhold é a cidade principal: o grande teleporte roxo ao norte do templo leva à sala de teleportes, um portal para uma caçada de cada nível.\n- O menu do topo tem todas as janelas do jogo: dungeons, a torre, as diárias, o banco e o stash.\n\n%s",
+		["Welcome, %s the %s.\n\nYour starter kit is in your backpack. Next steps:\n- Hero > Spellbook (Alt+S): every spell of your class and what it does.\n- The passive tree (top menu, Character): a point every 2 levels past level 8, slower later.\n- Adventure > Bounty Board: daily contracts that pay gold and Orbs of Upheaval.\n- The store (top menu, Economy): temple scrolls, stamina and services.\n- Cinderhold is the main city: the great purple teleport north of its temple leads to the teleport room, a portal to a hunt of every level.\n- The top menu holds every game window: dungeons, the tower, dailies, bank and stash.\n\n%s"] =
+			"Bem-vindo, %s, o %s.\n\nSeu kit inicial está na sua mochila. Próximos passos:\n- Herói > Spellbook (Alt+S): todas as magias da sua classe e o que cada uma faz.\n- A árvore passiva (menu do topo, Character): um ponto a cada 2 níveis acima do nível 8, mais devagar depois.\n- Aventura > Bounty Board: contratos diários que pagam ouro e Orbs of Upheaval.\n- A loja (menu do topo, Economy): pergaminhos do templo, stamina e serviços.\n- Cinderhold é a cidade principal: o grande teleporte roxo ao norte do templo leva à sala de teleportes, um portal para uma caçada de cada nível.\n- O menu do topo tem todas as janelas do jogo: dungeons, a torre, as diárias, o banco e o stash.\n\n%s",
 		["Welcome to Cinders of Chaos! Your kit is in your backpack. Everything else is in the menu at the top."] =
 			"Bem-vindo a Cinders of Chaos! Seu kit está na sua mochila. Todo o resto está no menu do topo.",
 		["A gift waits for you at level %s."] = "Um presente espera por você no nível %s.",
 		["Gifts wait for you at levels %s and %s."] = "Presentes esperam por você nos níveis %s e %s.",
 		["You received the %s starter kit.%s"] = "Você recebeu o kit inicial de %s.%s",
 		["Your Thief now fights with a dagger in each hand. You received a second dagger."] =
-			"Seu Thief agora luta com uma adaga em cada mão. Você recebeu uma segunda adaga.",
+			"Seu Gatuno agora luta com uma adaga em cada mão. Você recebeu uma segunda adaga.",
 		[" Some of it did not fit: it is in your inbox."] = " Parte dele não coube: está na sua caixa de entrada.",
 		["Level %d gift: %s.%s"] = "Presente do nível %d: %s.%s",
 		["Ok"] = "Ok",
@@ -1185,45 +1187,45 @@ return {
 		["Set up your helper in one click: press Auto setup."] = "Configure seu helper com um clique: aperte Configuração automática.",
 		["Skip to Cinderhold"] = "Pular para Cinderhold",
 		["Welcome to the Isle of First Blood"] = "Bem-vindo à Isle of First Blood",
-		["You are wearing your class's starter gear, with your Everfull health and mana potions in your backpack.\n\nFive short stations (5 to 10 minutes, at most %d) teach fighting, spells, the passive tree and orbs. At the end you arrive at the temple of Cinderhold, the main city, with the rest of your kit and gold.\n\nPlayed before? Skip to Cinderhold now: you get the same kit. You can also skip later with the goblin statue beside you or Character > Services > Leave Tutorial."] =
-			"Você está usando o equipamento inicial da sua classe, com suas poções Everfull de vida e de mana na mochila.\n\nCinco estações curtas (5 a 10 minutos, no máximo %d) ensinam a lutar, as magias, a árvore passiva e os orbs. No fim você chega ao templo de Cinderhold, a cidade principal, com o resto do seu kit e ouro.\n\nJá jogou antes? Pule para Cinderhold agora: você recebe o mesmo kit. Também dá para pular depois com a estátua do goblin ao seu lado ou em Character > Services > Leave Tutorial.",
+		["You are wearing your class's starter gear, with your Everfull health and mana potions in your backpack.\n\nFive short stations (5 to 10 minutes, at most %d) teach fighting, spells, the passive tree and orbs. At the end you arrive at the temple of Cinderhold, the main city, with the rest of your kit and gold.\n\nPlayed before? Skip to Cinderhold now: you get the same kit. You can also skip later with the goblin statue beside you or System > Services > Leave Tutorial."] =
+			"Você está usando o equipamento inicial da sua classe, com suas poções Everfull de vida e de mana na mochila.\n\nCinco estações curtas (5 a 10 minutos, no máximo %d) ensinam a lutar, as magias, a árvore passiva e os orbs. No fim você chega ao templo de Cinderhold, a cidade principal, com o resto do seu kit e ouro.\n\nJá jogou antes? Pule para Cinderhold agora: você recebe o mesmo kit. Também dá para pular depois com a estátua do goblin ao seu lado ou em Sistema > Serviços > Sair do tutorial.",
 		["Tutorial or not? Press Skip to Cinderhold in the window, or use the goblin statue beside you."] =
 			"Tutorial ou não? Aperte Pular para Cinderhold na janela, ou use a estátua do goblin ao seu lado.",
 		["You are wearing the %s starter gear. Your Everfull potions are in your backpack."] =
 			"Você está usando o equipamento inicial de %s. Suas poções Everfull estão na mochila.",
 		["Station 1: Moving and fighting"] = "Estação 1: Andar e lutar",
-		["Welcome to the Isle of First Blood.\n\nWalk with the arrow keys or by clicking the ground. Attack a creature by clicking it in the battle list or with ctrl + click / right click on it. Keep an eye on your health bar.\n\nTask: kill %d of the rats in this pen. The gate to the east opens when you are done.\n\nExperienced? Use the goblin statue (or Character > Services) to take your kit and leave at once."] =
-			"Bem-vindo à Isle of First Blood.\n\nAnde com as setas ou clicando no chão. Ataque uma criatura clicando nela na battle list ou com ctrl + clique / clique direito nela. Fique de olho na sua barra de vida.\n\nTarefa: mate %d dos ratos deste cercado. O portão a leste abre quando você terminar.\n\nJá tem experiência? Use a estátua do goblin (ou Character > Services) para pegar seu kit e sair na hora.",
+		["Welcome to the Isle of First Blood.\n\nWalk with the arrow keys or by clicking the ground. Attack a creature by clicking it in the battle list or with ctrl + click / right click on it. Keep an eye on your health bar.\n\nTask: kill %d of the rats in this pen. The gate to the east opens when you are done.\n\nExperienced? Use the goblin statue (or System > Services) to take your kit and leave at once."] =
+			"Bem-vindo à Isle of First Blood.\n\nAnde com as setas ou clicando no chão. Ataque uma criatura clicando nela na battle list ou com ctrl + clique / clique direito nela. Fique de olho na sua barra de vida.\n\nTarefa: mate %d dos ratos deste cercado. O portão a leste abre quando você terminar.\n\nJá tem experiência? Use a estátua do goblin (ou Sistema > Serviços) para pegar seu kit e sair na hora.",
 		["Station 1: kill %d rats in the first pen."] = "Estação 1: mate %d ratos no primeiro cercado.",
 		["Station 2: Spells"] = "Estação 2: Magias",
-		["Every class has its own spells. Character > Spellbook in the top menu (Alt+S) lists them with their words, mana, level and what they do.\n\nTask: open your spellbook (Character > Spellbook)%s"] =
-			"Cada classe tem as próprias magias. Character > Spellbook no menu do topo (Alt+S) lista todas com as palavras, a mana, o nível e o que fazem.\n\nTarefa: abra seu spellbook (Character > Spellbook)%s",
+		["Every class has its own spells. Hero > Spellbook in the top menu (Alt+S) lists them with their words, mana, level and what they do.\n\nTask: open your spellbook (Hero > Spellbook)%s"] =
+			"Cada classe tem as próprias magias. Herói > Spellbook no menu do topo (Alt+S) lista todas com as palavras, a mana, o nível e o que fazem.\n\nTarefa: abra seu spellbook (Herói > Spellbook)%s",
 		["Station 2: open your spellbook%s"] = "Estação 2: abra seu spellbook%s",
 		[", then cast %s: say \"%s\" (it heals you)."] = ", depois use %s: diga \"%s\" (ela te cura).",
 		[". Your class learns its first spell at level 20 (Shuriken Toss)."] =
 			". Sua classe aprende a primeira magia no nível 20 (Shuriken Toss).",
 		[" and say \"%s\""] = " e diga \"%s\"",
 		["Station 3: The passive tree"] = "Estação 3: A árvore passiva",
-		["Every 2 levels past level 8 you get a passive point (slower from level 100). Spend them in the passive tree (top menu, Character > Passive Tree): start next to the centre and walk outwards. Big nodes are notables; the keystones at the far ends change how your class plays.\n\nTask: you get one free point now. Open the tree, click a node next to the centre and press Apply Plan."] =
-			"A cada 2 níveis acima do nível 8 você ganha um ponto passivo (mais devagar a partir do nível 100). Gaste na árvore passiva (menu do topo, Character > Passive Tree): comece perto do centro e vá para fora. Nós grandes são notáveis; as keystones nas pontas mudam como sua classe joga.\n\nTarefa: você ganha um ponto grátis agora. Abra a árvore, clique num nó perto do centro e aperte Apply Plan.",
+		["Every 2 levels past level 8 you get a passive point (slower from level 100). Spend them in the passive tree (top menu, Hero > Passive Tree): start next to the centre and walk outwards. Big nodes are notables; the keystones at the far ends change how your class plays.\n\nTask: you get one free point now. Open the tree, click a node next to the centre and press Apply Plan."] =
+			"A cada 2 níveis acima do nível 8 você ganha um ponto passivo (mais devagar a partir do nível 100). Gaste na árvore passiva (menu do topo, Herói > Árvore passiva): comece perto do centro e vá para fora. Nós grandes são notáveis; as keystones nas pontas mudam como sua classe joga.\n\nTarefa: você ganha um ponto grátis agora. Abra a árvore, clique num nó perto do centro e aperte Apply Plan.",
 		["Station 3: spend your free passive point (Apply Plan)."] =
 			"Estação 3: gaste seu ponto passivo grátis (Apply Plan).",
 		["Station 4: Orbs and crafting"] = "Estação 4: Orbes e crafting",
 		["Monsters drop orbs. An Orb of Upheaval rerolls the modifiers of an item with a rarity, an Orb of Fate rolls a new rarity, and the other orbs add or remove modifiers.%s\n\nTask: you got an Orb of Upheaval and a Common leather armor. Use the orb on the armor (right click the orb, Use with, then click the armor in your backpack)."] =
-			"Monstros soltam orbes. Um Orb of Upheaval rerrola os modificadores de um item com raridade, um Orb of Fate rola uma raridade nova, e os outros orbes adicionam ou removem modificadores.%s\n\nTarefa: você ganhou um Orb of Upheaval e uma leather armor Common. Use o orbe na armadura (clique direito no orbe, Use with, depois clique na armadura na sua mochila).",
+			"Monstros soltam orbes. Um Orb of Upheaval rerrola os modificadores de um item com raridade, um Orb of Fate rola uma raridade nova, e os outros orbes adicionam ou removem modificadores.%s\n\nTarefa: você ganhou um Orb of Upheaval e uma leather armor Comum. Use o orbe na armadura (clique direito no orbe, Use with, depois clique na armadura na sua mochila).",
 		["Station 4: use the Orb of Upheaval on the leather armor."] =
 			"Estação 4: use o Orb of Upheaval na leather armor.",
-		[" The crafting bench (Economy > Crafting Bench) shows every orb and what it does."] =
-			" A Crafting Bench (Economy > Crafting Bench) mostra todos os orbes e o que cada um faz.",
+		[" The crafting bench (Trade > Crafting Bench) shows every orb and what it does."] =
+			" A Crafting Bench (Comércio > Crafting Bench) mostra todos os orbes e o que cada um faz.",
 		["Station 5: Keystones, bounties and the store"] = "Estação 5: Keystones, bounties e a loja",
 		["Keystones are the big nodes at the edge of the passive tree: they change your class (Cleaving Arc, Ricochet, Arcane Echo...). Plan your path towards one.\n\nThe bounty board (Adventure > Bounty Board) gives daily contracts per level band that pay gold and orbs. The store (top menu, Economy) sells cosmetics, stamina and services. Dungeons, the Infinity Tower and the dailies are under Adventure in the top menu.\n\nStep into the forcefield to the east: you get your starter kit and arrive at the temple."] =
-			"Keystones são os nós grandes na borda da árvore passiva: elas mudam sua classe (Cleaving Arc, Ricochet, Arcane Echo...). Planeje seu caminho até uma.\n\nO Bounty Board (Adventure > Bounty Board) dá contratos diários por faixa de nível que pagam ouro e orbes. A loja (menu do topo, Economy) vende cosméticos, stamina e serviços. Dungeons, a Infinity Tower e as diárias ficam em Adventure no menu do topo.\n\nEntre no campo de força a leste: você recebe seu kit inicial e chega ao templo.",
+			"Keystones são os nós grandes na borda da árvore passiva: elas mudam sua classe (Cleaving Arc, Ricochet, Arcane Echo...). Planeje seu caminho até uma.\n\nO Bounty Board (Aventura > Bounty Board) dá contratos diários por faixa de nível que pagam ouro e orbes. A loja (menu do topo, Economy) vende cosméticos, stamina e serviços. Dungeons, a Infinity Tower e as diárias ficam em Adventure no menu do topo.\n\nEntre no campo de força a leste: você recebe seu kit inicial e chega ao templo.",
 		["Station 5: step into the forcefield to leave the island."] =
 			"Estação 5: entre no campo de força para sair da ilha.",
 		["Station %d done! The gate to the east is open."] = "Estação %d concluída! O portão a leste está aberto.",
 		["Step into the forcefield to leave the island."] = "Entre no campo de força para sair da ilha.",
-		["Well cast! Now open your spellbook: Character > Spellbook (Alt+S)."] =
-			"Boa magia! Agora abra seu spellbook: Character > Spellbook (Alt+S).",
+		["Well cast! Now open your spellbook: Hero > Spellbook (Alt+S)."] =
+			"Boa magia! Agora abra seu spellbook: Herói > Spellbook (Alt+S).",
 		["You received a free passive point."] = "Você recebeu um ponto passivo grátis.",
 		["Your time on the tutorial island is up: here is your kit. Everything the island shows is also in the menu at the top."] =
 			"Seu tempo na ilha do tutorial acabou: aqui está seu kit. Tudo o que a ilha mostra também está no menu do topo.",
@@ -1261,9 +1263,9 @@ return {
 			" Você é o %s da fila: vai ser avisado quando uma vaga ficar livre.",
 		["instances"] = "instâncias",
 		["rifts"] = "rifts",
-		["trial chambers"] = "câmaras de trial",
+		["trial chambers"] = "câmaras da provação",
 		["halls of the Descent"] = "salões da Descent",
-		["guild boss arenas"] = "arenas de guild boss",
+		["guild boss arenas"] = "arenas de guild chefe",
 		["tower arenas"] = "arenas da torre",
 		["wings of the Sepulchre"] = "alas do Sepulchre",
 		["Ascended arenas"] = "arenas Ascended",
@@ -1278,12 +1280,12 @@ return {
 		["A place in %s is free now. Go ahead before someone else takes it."] =
 			"Abriu uma vaga: %s. Vá antes que outra pessoa pegue.",
 		["the instance"] = "a instância",
-		["the ascension trial rooms"] = "as salas do trial de ascensão",
+		["the ascension trial rooms"] = "as salas da provação de ascensão",
 		["the Ember Descent"] = "a Ember Descent",
-		["the guild boss arenas"] = "as arenas de guild boss",
+		["the guild boss arenas"] = "as arenas de guild chefe",
 		["the Infinity Tower"] = "a Infinity Tower",
 		["the rifts"] = "os rifts",
-		["the trial chambers"] = "as câmaras de trial",
+		["the trial chambers"] = "as câmaras da provação",
 		["the Ascended arenas"] = "as arenas Ascended",
 		["Your turn"] = "Sua vez",
 		["Your run is still going: %s left."] = "Sua run continua: faltam %s.",
@@ -1292,19 +1294,19 @@ return {
 		["%s: you have %s. Then everyone in the room is sent out."] =
 			"%s: vocês têm %s. Depois todos na sala são mandados para fora.",
 		["Time is up: you were sent out of the boss room."] =
-			"O tempo acabou: você foi mandado para fora da sala do boss.",
-		["A gamemaster closed the boss room."] = "Um gamemaster fechou a sala do boss.",
-		["The boss room closes."] = "A sala do boss se fecha.",
-		["The boss room closes for a restart."] = "A sala do boss se fecha para um reinício.",
+			"O tempo acabou: você foi mandado para fora da sala do chefe.",
+		["A gamemaster closed the boss room."] = "Um gamemaster fechou a sala do chefe.",
+		["The boss room closes."] = "A sala do chefe se fecha.",
+		["The boss room closes for a restart."] = "A sala do chefe se fecha para um reinício.",
 		["The boss room you were in has closed: you are at its exit."] =
-			"A sala do boss em que você estava fechou: você está na saída dela.",
+			"A sala do chefe em que você estava fechou: você está na saída dela.",
 		["Stand on the tile in front of the lever to pull it (your group on the tiles behind you)."] =
 			"Fique no piso em frente à alavanca para puxá-la (seu grupo nos pisos atrás de você).",
-		["You are not in a boss room."] = "Você não está em uma sala de boss.",
+		["You are not in a boss room."] = "Você não está em uma sala de chefe.",
 		["You cannot leave the boss room while you are in a fight."] =
-			"Você não pode sair da sala do boss enquanto está em combate.",
-		["You can leave the boss room again in %d s."] = "Você pode sair da sala do boss de novo em %d s.",
-		["You left the boss room."] = "Você saiu da sala do boss.",
+			"Você não pode sair da sala do chefe enquanto está em combate.",
+		["You can leave the boss room again in %d s."] = "Você pode sair da sala do chefe de novo em %d s.",
+		["You left the boss room."] = "Você saiu da sala do chefe.",
 		-- Waystone tiers (waystone_tiers.lua)
 		["%s is shielded: fight it next to its pillar for full damage."] =
 			"%s está protegido: lute ao lado do pilar dele para causar dano total.",
@@ -1345,7 +1347,7 @@ return {
 		["The Trial is closed to you until your strength is proven."] =
 			"O Trial está fechado para você até sua força ser provada.",
 		["You have passed the Trial already."] = "Você já passou no Trial.",
-		["You are in a trial already."] = "Você já está em um trial.",
+		["You are in a trial already."] = "Você já está em uma provação.",
 		["The Trial rejects you for now. Return in %s."] = "O Trial te rejeita por enquanto. Volte em %s.",
 		["1 minute"] = "1 minuto",
 		["%d minutes"] = "%d minutos",
@@ -1417,7 +1419,7 @@ return {
 			"Você ascendeu: agora você é %s. A escolha é definitiva; só o Vocation Change da loja pode desfazê-la.",
 		["You have ascended: %s."] = "Você ascendeu: %s.",
 		["Proof of Strength: complete. Return to the %s and ask for the trial."] =
-			"Proof of Strength: completa. Volte ao %s e peça o trial.",
+			"Proof of Strength: completa. Volte ao %s e peça a provação.",
 		["Proof of Strength complete: the Trial awaits."] = "Proof of Strength completa: o Trial espera.",
 		-- Ascension tracker (ascension_tracker_core.lua)
 		["Hear the Calling of the Ascendant Oracle"] = "Ouça o Chamado do Ascendant Oracle",
@@ -1446,9 +1448,9 @@ return {
 		["You cannot enter the Trial in combat."] = "Você não pode entrar no Trial em combate.",
 		["The Trial is entered at the %s."] = "Entra-se no Trial pelo %s.",
 		["Every trial chamber is in use. Try again in a moment."] =
-			"Todas as câmaras de trial estão em uso. Tente de novo daqui a pouco.",
+			"Todas as câmaras da provação estão em uso. Tente de novo daqui a pouco.",
 		["The trial chambers cannot be opened. Please tell the staff."] =
-			"As câmaras de trial não podem ser abertas. Avise a staff.",
+			"As câmaras da provação não podem ser abertas. Avise a staff.",
 		["The Trial of Ascension: the %s comes in %d seconds. You have %d seconds to defeat it."] =
 			"Trial of Ascension: o %s chega em %d segundos. Você tem %d segundos para derrotá-lo.",
 		["The Oracle waits. Say 'choice' when you are ready."] =
@@ -1458,14 +1460,14 @@ return {
 		["not begun. Speak with the %s in the teleport room's market."] = "não começou. Fale com o %s no mercado da sala de teleportes.",
 		["Proof of Strength, %d / %d (rare and legendary monsters of level %d+)."] =
 			"Proof of Strength, %d / %d (monstros raros e lendários de nível %d+).",
-		["the Trial. Ask the %s for the trial."] = "o Trial. Peça o trial ao %s.",
+		["the Trial. Ask the %s for the trial."] = "o Trial. Peça a provação ao %s.",
 		["the Choice. Tell the %s your choice."] = "a Escolha. Diga sua escolha ao %s.",
 		["complete."] = "completa.",
 		[" You may try again in %s."] = " Você pode tentar de novo em %s.",
 
 		-- NPCs: XML greet / farewell / walk away / trade lines and dialogue (data/npc/*.xml, data/npc/scripts/*.lua; {keywords} stay English)
 		["Back from the hunt, |PLAYERNAME|? I buy what you carry: ask for a {trade}. Gear with a rarity or a high item level pays more. I can {appraise} your bags. Uniques I leave to you."] =
-			"De volta da caçada, |PLAYERNAME|? Eu compro o que você carrega: peça um {trade}. Equipamento com raridade ou item level alto vale mais. Posso fazer um {appraise} das suas bolsas. Únicos eu deixo com você.",
+			"De volta da caçada, |PLAYERNAME|? Eu compro o que você carrega: peça uma {troca}. Equipamento com raridade ou nível do item alto vale mais. Posso fazer um {appraise} das suas bolsas. Únicos eu deixo com você.",
 		["Bring me more, |PLAYERNAME|."] = "Traga mais, |PLAYERNAME|.",
 		["Your loss."] = "Azar o seu.",
 		["Only what you carry is listed. A rare copy pays its own price, whatever the list says."] =
@@ -1490,17 +1492,17 @@ return {
 		["The Material Broker pays better for what you gather; I leave those to him."] =
 			"O Material Broker paga melhor pelo que você coleta; deixo isso com ele.",
 		["A plain piece pays the listed price. Uncommon pays half again, magic three times, rare six, legendary twelve, divine twenty-four; each item level adds half a percent."] =
-			"Uma peça comum paga o preço da lista. Incomum paga uma vez e meia, mágica três vezes, rara seis, lendária doze, divina vinte e quatro; cada item level soma meio por cento.",
+			"Uma peça comum paga o preço da lista. Incomum paga uma vez e meia, mágica três vezes, rara seis, lendária doze, divina vinte e quatro; cada nível do item soma meio por cento.",
 		["Ore, herbs, hides and fish, |PLAYERNAME|: I pay for all of it. Ask me to {sell}, about this week's {demand}, or {trade} for tools."] =
-			"Minério, ervas, couros e peixes, |PLAYERNAME|: eu pago por tudo. Peça para {sell}, pergunte a {demand} desta semana, ou faça {trade} por ferramentas.",
+			"Minério, ervas, couros e peixes, |PLAYERNAME|: eu pago por tudo. Peça para {vender}, pergunte a {demand} desta semana, ou peça uma {troca} por ferramentas.",
 		["Come back with full bags, |PLAYERNAME|."] = "Volte com as bolsas cheias, |PLAYERNAME|.",
 		["Hm. Another time."] = "Hm. Outra hora.",
 		["Picks, sickles, knives and rods. Sell me what you gather with them: ask to {sell}."] =
-			"Picaretas, foices, facas e varas. Venda para mim o que você coleta com elas: peça para {sell}.",
-		["Show me what you have. My prices change every week, and I only take so much of one thing a day: see the ledger (Economy > Professions)."] =
-			"Mostre o que você tem. Meus preços mudam toda semana, e eu só aceito certa quantidade de cada coisa por dia: veja o registro (Economy > Professions).",
+			"Picaretas, foices, facas e varas. Venda para mim o que você coleta com elas: peça para {vender}.",
+		["Show me what you have. My prices change every week, and I only take so much of one thing a day: see the ledger (Trade > Professions)."] =
+			"Mostre o que você tem. Meus preços mudam toda semana, e eu só aceito certa quantidade de cada coisa por dia: veja o registro (Comércio > Profissões).",
 		["A pick for the veins, a sickle for the herbs, an obsidian knife for hides and a rod for the water. Ask me to {trade}."] =
-			"Uma picareta para os veios, uma foice para as ervas, uma faca de obsidiana para os couros e uma vara para a água. Peça um {trade}.",
+			"Uma picareta para os veios, uma foice para as ervas, uma faca de obsidiana para os couros e uma vara para a água. Peça uma {troca}.",
 		["Sealed crates, |PLAYERNAME|. Made for your hands, opened by your gold. Care to {gamble}? Ask about the {odds}, or when the {crates} change."] =
 			"Caixas lacradas, |PLAYERNAME|. Feitas para as suas mãos, abertas pelo seu ouro. Quer {gamble}? Pergunte sobre as {odds}, ou quando as {crates} mudam.",
 		["Luck is a fickle ember, |PLAYERNAME|."] = "A sorte é uma brasa inconstante, |PLAYERNAME|.",
@@ -1554,7 +1556,7 @@ return {
 			"%s\n\n%s\n\nVocê vai sozinho. Uma queda custa uma vida, não sua experiência nem seus itens; nada é perdido se você falhar. A primeira vitória em cada dificuldade abre um par de nós especiais para a sua vocação (escolha na janela da árvore passiva, Trials).\n\n%s",
 		["Trial of the %s"] = "Trial do %s",
 		["Ah, |PLAYERNAME|! Fresh from the broken roads. Ask for a {trade}, I do not stay long."] =
-			"Ah, |PLAYERNAME|! Recém-chegado das estradas quebradas. Peça um {trade}, eu não fico muito tempo.",
+			"Ah, |PLAYERNAME|! Recém-chegado das estradas quebradas. Peça uma {troca}, eu não fico muito tempo.",
 		["May the shards spare you, |PLAYERNAME|."] = "Que os fragmentos te poupem, |PLAYERNAME|.",
 		["Your loss, wanderer."] = "Azar o seu, andarilho.",
 		["Orbs and oddities, found where the world bleeds. One of each per customer, and be quick."] =
@@ -1566,44 +1568,44 @@ return {
 			"Um de cada por cliente, amigo. Não tenho tanto assim pra todo mundo.",
 		["You already bought that from me here. I move on in %d minutes; find me again then."] =
 			"Você já comprou isso de mim aqui. Eu sigo viagem em %d minutos; me ache de novo depois.",
-		["Ask me for a {trade}; one of each per customer."] = "Peça um {trade}; um de cada por cliente.",
+		["Ask me for a {trade}; one of each per customer."] = "Peça uma {troca}; um de cada por cliente.",
 		["Write what you saw, |PLAYERNAME|. Ink outlasts us."] =
 			"Escreva o que você viu, |PLAYERNAME|. A tinta dura mais que nós.",
 		["Another page left blank."] = "Mais uma página deixada em branco.",
 
 		-- The Vocation Trials (trials.lua, trials_core.lua, trials_config.lua stories)
-		["That is not a choice of your trial nodes."] = "Essa não é uma escolha dos seus nós de trial.",
+		["That is not a choice of your trial nodes."] = "Essa não é uma escolha dos seus nós da provação.",
 		["Locked: clear your trial on %s first."] = "Bloqueado: vença seu trial no %s primeiro.",
 		["a higher difficulty"] = "uma dificuldade maior",
 		["Nothing is chosen there."] = "Nada está escolhido aí.",
 		["You already hold that node."] = "Você já tem esse nó.",
 		["Changing a held node costs a Trial Token. Clear a trial you have already cleared to earn one."] =
-			"Trocar um nó escolhido custa um Trial Token. Vença de novo um trial que você já venceu para ganhar um.",
+			"Trocar um nó escolhido custa um Trial Token. Vença de novo uma provação que você já venceu para ganhar um.",
 		["That difficulty does not exist."] = "Essa dificuldade não existe.",
-		["Clear the trial on %s first."] = "Vença o trial no %s primeiro.",
+		["Clear the trial on %s first."] = "Vença a provação no %s primeiro.",
 		["%s needs level %d."] = "%s precisa do nível %d.",
 		["The trial is still closed to you for %d seconds."] = "O trial ainda está fechado para você por %d segundos.",
 		["Vocation Trials"] = "Vocation Trials",
 		["The Vocation Trials are closed."] = "Os Vocation Trials estão fechados.",
 		["Your vocation has no trial."] = "Sua vocação não tem trial.",
-		["You cannot change your nodes during a trial."] = "Você não pode trocar seus nós durante um trial.",
+		["You cannot change your nodes during a trial."] = "Você não pode trocar seus nós durante uma provação.",
 		["You cannot change a held node in combat."] = "Você não pode trocar um nó escolhido em combate.",
 		["You need a Trial Token."] = "Você precisa de um Trial Token.",
 		["Changing a node costs %d gold coins and a Trial Token."] =
-			"Trocar um nó custa %d gold coins e um Trial Token.",
+			"Trocar um nó custa %d moedas de ouro e um Trial Token.",
 		["The choice was given up."] = "A escolha foi desfeita.",
 		["The choice was given up (1 Trial Token and %d gold coins)."] =
-			"A escolha foi desfeita (1 Trial Token e %d gold coins).",
+			"A escolha foi desfeita (1 Trial Token e %d moedas de ouro).",
 		["%s is yours."] = "%s é seu.",
-		["%s is yours (1 Trial Token and %d gold coins)."] = "%s é seu (1 Trial Token e %d gold coins).",
+		["%s is yours (1 Trial Token and %d gold coins)."] = "%s é seu (1 Trial Token e %d moedas de ouro).",
 		-- O871 phase 2: the Trial Tokens are Conquest Tokens (currency_merge_config.lua trial_tokens)
 		["Changing a held node costs %d Conquest Tokens. Clear a trial you have already cleared to earn them."] =
-			"Trocar um nó escolhido custa %d Conquest Tokens. Vença de novo um trial que você já venceu para ganhá-los.",
+			"Trocar um nó escolhido custa %d Conquest Tokens. Vença de novo uma provação que você já venceu para ganhá-los.",
 		["Changing a node costs %d gold coins and %d Conquest Tokens."] =
-			"Trocar um nó custa %d gold coins e %d Conquest Tokens.",
+			"Trocar um nó custa %d moedas de ouro e %d Conquest Tokens.",
 		["The choice was given up (%d Conquest Tokens and %d gold coins)."] =
-			"A escolha foi desfeita (%d Conquest Tokens e %d gold coins).",
-		["%s is yours (%d Conquest Tokens and %d gold coins)."] = "%s é seu (%d Conquest Tokens e %d gold coins).",
+			"A escolha foi desfeita (%d Conquest Tokens e %d moedas de ouro).",
+		["%s is yours (%d Conquest Tokens and %d gold coins)."] = "%s é seu (%d Conquest Tokens e %d moedas de ouro).",
 		["Cleared again: +%d Conquest Tokens."] = "Vencido de novo: +%d Conquest Tokens.",
 		["Cleared again: today's Conquest Token limit for trial repeats is reached."] =
 			"Vencido de novo: o limite de hoje de Conquest Tokens por trial repetido foi atingido.",
@@ -1639,27 +1641,27 @@ return {
 		["Cleared again: +%s Trial Token."] = "Vencido de novo: +%s Trial Token.",
 		["Cleared again: +%s Trial Tokens."] = "Vencido de novo: +%s Trial Tokens.",
 		["%d gold coins to your bank, %d Orb(s) of Upheaval, %d Orb(s) of Fate%s."] =
-			"%d gold coins no seu banco, %d Orb(s) of Upheaval, %d Orb(s) of Fate%s.",
+			"%d moedas de ouro no seu banco, %d Orb(s) of Upheaval, %d Orb(s) of Fate%s.",
 		[" (some in your inbox)"] = " (parte na sua caixa de entrada)",
 		["The weekly repeat rewards are used up; the token is yours."] =
 			"As recompensas semanais de repetição acabaram; o token é seu.",
 		["The trial could not begin. Nothing is lost."] = "O trial não pôde começar. Nada foi perdido.",
 		["%s Nothing is lost."] = "%s Nada foi perdido.",
-		["You have failed the trial."] = "Você falhou no trial.",
-		["A gamemaster closed the trial."] = "Um gamemaster fechou o trial.",
-		["You left the trial."] = "Você saiu do trial.",
-		["Time is up: the trial is lost."] = "O tempo acabou: o trial está perdido.",
+		["You have failed the trial."] = "Você falhou na provação.",
+		["A gamemaster closed the trial."] = "Um gamemaster fechou a provação.",
+		["You left the trial."] = "Você saiu da provação.",
+		["Time is up: the trial is lost."] = "O tempo acabou: a provação está perdido.",
 		["You have fallen with no lives left."] = "Você caiu sem vidas restantes.",
 		["You fall! %d life left. The monsters cannot touch you for %d seconds."] =
 			"Você caiu! Resta %d vida. Os monstros não podem te tocar por %d segundos.",
 		["You fall! %d lives left. The monsters cannot touch you for %d seconds."] =
 			"Você caiu! Restam %d vidas. Os monstros não podem te tocar por %d segundos.",
 		["You are busy in %s."] = "Você está ocupado em %s.",
-		["You cannot enter a trial in combat."] = "Você não pode entrar em um trial em combate.",
-		["Enter the trial from a protection zone."] = "Entre no trial a partir de uma zona de proteção.",
+		["You cannot enter a trial in combat."] = "Você não pode entrar em uma provação em combate.",
+		["Enter the trial from a protection zone."] = "Entre na provação a partir de uma zona de proteção.",
 		["Characters that share a connection with another character cannot enter a trial."] =
-			"Personagens que dividem a conexão com outro personagem não podem entrar em um trial.",
-		["The trial is entered at the %s."] = "Entra-se no trial pelo %s.",
+			"Personagens que dividem a conexão com outro personagem não podem entrar em uma provação.",
+		["The trial is entered at the %s."] = "Entra-se na provação pelo %s.",
 		["%s (%s): %d minutes, %d life. %s"] = "%s (%s): %d minutos, %d vida. %s",
 		["%s (%s): %d minutes, %d lives. %s"] = "%s (%s): %d minutos, %d vidas. %s",
 		["Your last trial was cut short by a server restart. It does not count against you; no waiting is needed."] =
@@ -1683,7 +1685,7 @@ return {
 		["Combat & Leveling"] = "Combate e Níveis",
 		["Level Milestones"] = "Marcos de Nível",
 		["Monsters"] = "Monstros",
-		["World Bosses"] = "World Bosses",
+		["World Bosses"] = "Chefes de mundo",
 		["Rifts"] = "Rifts",
 		["Raids"] = "Raids",
 		["Bounties"] = "Bounties",
@@ -1734,12 +1736,12 @@ return {
 		["Reach level 2100."] = "Alcance o nível 2100.",
 		["Reach level 2200."] = "Alcance o nível 2200.",
 		["Ascend into one of your class's two paths."] = "Ascenda para um dos dois caminhos da sua classe.",
-		["Clear your vocation's trial on Normal."] = "Vença o trial da sua vocação no Normal.",
-		["Clear your vocation's trial on Cruel."] = "Vença o trial da sua vocação no Cruel.",
-		["Clear your vocation's trial on Merciless."] = "Vença o trial da sua vocação no Merciless.",
+		["Clear your vocation's trial on Normal."] = "Vença a provação da sua vocação no Normal.",
+		["Clear your vocation's trial on Cruel."] = "Vença a provação da sua vocação no Cruel.",
+		["Clear your vocation's trial on Merciless."] = "Vença a provação da sua vocação no Merciless.",
 		["Hold a special node from every pair of your vocation."] = "Tenha um nó especial de cada par da sua vocação.",
-		["Clear a trial 10 times."] = "Vença um trial 10 vezes.",
-		["Change a held trial node for another."] = "Troque um nó de trial escolhido por outro.",
+		["Clear a trial 10 times."] = "Vença uma provação 10 vezes.",
+		["Change a held trial node for another."] = "Troque um nó da provação escolhido por outro.",
 		["Earn your first Paragon level."] = "Ganhe seu primeiro nível Paragon.",
 		["Reach Paragon level 50."] = "Alcance o nível Paragon 50.",
 		["Reach Paragon level 100."] = "Alcance o nível Paragon 100.",
@@ -1772,16 +1774,16 @@ return {
 		["Help slay The Rotmother."] = "Ajude a matar The Rotmother.",
 		["Help slay Nyxareth the Void Archon."] = "Ajude a matar Nyxareth the Void Archon.",
 		["Help slay Vharok the Blood Colossus."] = "Ajude a matar Vharok the Blood Colossus.",
-		["Help slay each of the five world bosses."] = "Ajude a matar cada um dos cinco world bosses.",
-		["Deal the most damage of everyone to a world boss."] = "Cause mais dano do que todos a um world boss.",
-		["Deal the most damage to a world boss 5 times."] = "Cause o maior dano a um world boss 5 vezes.",
-		["Be rewarded at 10 world boss kills."] = "Seja recompensado em 10 mortes de world boss.",
-		["Be rewarded at 50 world boss kills."] = "Seja recompensado em 50 mortes de world boss.",
-		["Heal the most of everyone at a world boss kill."] = "Cure mais do que todos na morte de um world boss.",
+		["Help slay each of the five world bosses."] = "Ajude a matar cada um dos cinco chefes de mundo.",
+		["Deal the most damage of everyone to a world boss."] = "Cause mais dano do que todos a um chefe de mundo.",
+		["Deal the most damage to a world boss 5 times."] = "Cause o maior dano a um chefe de mundo 5 vezes.",
+		["Be rewarded at 10 world boss kills."] = "Seja recompensado em 10 mortes de chefe de mundo.",
+		["Be rewarded at 50 world boss kills."] = "Seja recompensado em 50 mortes de chefe de mundo.",
+		["Heal the most of everyone at a world boss kill."] = "Cure mais do que todos na morte de um chefe de mundo.",
 		["Take the most boss damage and live, at a world boss kill."] =
-			"Receba o maior dano do boss e sobreviva, na morte de um world boss.",
+			"Receba o maior dano do chefe e sobreviva, na morte de um chefe de mundo.",
 		["Place in the top 3 for healing or tanking at 5 world boss kills."] =
-			"Fique no top 3 de cura ou tank em 5 mortes de world boss.",
+			"Fique no top 3 de cura ou tank em 5 mortes de chefe de mundo.",
 		["Seal a rift."] = "Sele um rift.",
 		["Seal a tier 5 rift."] = "Sele um rift tier 5.",
 		["Seal a tier 10 rift."] = "Sele um rift tier 10.",
@@ -1809,7 +1811,7 @@ return {
 		["Slay the Cinderheart alone."] = "Mate o Cinderheart sozinho.",
 		["Slay the Cinderheart without losing a life."] = "Mate o Cinderheart sem perder uma vida.",
 		["Slay the Cinderheart 10 times."] = "Mate o Cinderheart 10 vezes.",
-		["Slay a boss of the Ashen Sepulchre."] = "Mate um boss do Ashen Sepulchre.",
+		["Slay a boss of the Ashen Sepulchre."] = "Mate um chefe do Ashen Sepulchre.",
 		["Slay Gravewarden Ulthar."] = "Mate Gravewarden Ulthar.",
 		["Slay Morwen the Ash-Sister."] = "Mate Morwen the Ash-Sister.",
 		["Slay the Marrow Colossus."] = "Mate o Marrow Colossus.",
@@ -1877,8 +1879,8 @@ return {
 		["Win 5 guild sieges."] = "Vença 5 guild sieges.",
 		["Finish the tutorial island."] = "Termine a ilha do tutorial.",
 		["Join a guild."] = "Entre em uma guilda.",
-		["Kill 100 monsters in a party."] = "Mate 100 monstros em party.",
-		["Kill 1,000 monsters in a party."] = "Mate 1.000 monstros em party.",
+		["Kill 100 monsters in a party."] = "Mate 100 monstros em grupo.",
+		["Kill 1,000 monsters in a party."] = "Mate 1.000 monstros em grupo.",
 		["Earn 250 achievement points with this character."] = "Ganhe 250 pontos de conquista com este personagem.",
 		["Earn 750 achievement points with this character."] = "Ganhe 750 pontos de conquista com este personagem.",
 		["Become Exalted with the Ashen Vigil."] = "Fique Exalted com The Ashen Vigil.",
@@ -1961,7 +1963,7 @@ return {
 		["Bounty: %s %d/%d."] = "Bounty: %s %d/%d.",
 		["Bounty %s: %d%% done (%d/%d)."] = "Bounty %s: %d%% feito (%d/%d).",
 		["The bounty board has new contracts (Adventure > Bounty Board)."] =
-			"O Bounty Board tem contratos novos (Adventure > Bounty Board).",
+			"O Bounty Board tem contratos novos (Aventura > Bounty Board).",
 		["That contract is not on today's board."] = "Esse contrato não está no quadro de hoje.",
 		["That contract is not for your level."] = "Esse contrato não é para o seu nível.",
 		["You already completed that contract today."] = "Você já completou esse contrato hoje.",
@@ -1997,18 +1999,18 @@ return {
 		["Your depot moved into your stash: %d item(s); %d did not fit and wait in the Old depot tab (withdraw-only). %d stay in the depot."] =
 			"Seu depot foi para o seu stash: %d item(ns); %d não couberam e esperam na aba Old depot (só retirar). %d ficam no depot.",
 		["More depot items move at your next login."] = "Mais itens do depot vão para o stash no seu próximo login.",
-		["The depot boxes are withdraw-only now: everything goes into the stash (Economy > Supply Stash). You can still take items out."] =
-			"As caixas do depot agora só permitem retirar: tudo vai para o stash (Economy > Supply Stash). Você ainda pode retirar itens.",
+		["The depot boxes are withdraw-only now: everything goes into the stash (Trade > Supply Stash). You can still take items out."] =
+			"As caixas do depot agora só permitem retirar: tudo vai para o stash (Comércio > Supply Stash). Você ainda pode retirar itens.",
 		["Your stash moved into your depot: %d entr(ies). %d stay in the stash because the open depot tabs are full (take them out in a protection zone and put them into your depot)."] =
 			"Seu stash foi para o seu depot: %d entrada(s). %d ficam no stash porque as abas abertas do depot estão cheias (retire-as numa zona de proteção e coloque-as no depot).",
 		["More of your stash moves into your depot when you open a depot locker again."] =
 			"Mais itens do seu stash vão para o depot quando você abrir um depot locker de novo.",
 		["The stash is closed to new items: put them into your depot. It only gives items back."] =
 			"O stash está fechado para novos itens: coloque-os no seu depot. Ele só devolve itens.",
-		["The depot is retired: your things are in the stash. Open it from Economy > Supply Stash."] =
-			"O depot foi aposentado: suas coisas estão no stash. Abra-o em Economy > Supply Stash.",
-		["The depot is retired: store items in the stash (Economy > Supply Stash). You can still take items out."] =
-			"O depot foi aposentado: guarde os itens no stash (Economy > Supply Stash). Você ainda pode retirar itens.",
+		["The depot is retired: your things are in the stash. Open it from Trade > Supply Stash."] =
+			"O depot foi aposentado: suas coisas estão no stash. Abra-o em Comércio > Supply Stash.",
+		["The depot is retired: store items in the stash (Trade > Supply Stash). You can still take items out."] =
+			"O depot foi aposentado: guarde os itens no stash (Comércio > Supply Stash). Você ainda pode retirar itens.",
 		["Your inbox is empty."] = "Seu inbox está vazio.",
 		["You can collect your inbox only in a protection zone."] = "Você só pode coletar o seu inbox numa zona de proteção.",
 		["Inbox: %d item(s) into your stash, %d into your backpack, %d stay in the inbox (%s)."] =
@@ -2028,16 +2030,16 @@ return {
 		["no room"] = "sem espaço",
 		["too many"] = "demais",
 		["busy"] = "ocupado",
-		["You deposited %d gold. Bank balance: %d gold."] = "Você depositou %d de ouro. Saldo no banco: %d de ouro.",
+		["You deposited %s gold. Bank balance: %s gold."] = "Você depositou %s de ouro. Saldo no banco: %s de ouro.",
 		["You deposited %d stars."] = "Você depositou %d estrelas.",
-		["You withdrew %d gold. Bank balance: %d gold."] = "Você sacou %d de ouro. Saldo no banco: %d de ouro.",
+		["You withdrew %s gold. Bank balance: %s gold."] = "Você sacou %s de ouro. Saldo no banco: %s de ouro.",
 		["You withdrew %d stars."] = "Você sacou %d estrelas.",
-		["%s transferred %d gold to your bank account."] = "%s transferiu %d de ouro para a sua conta do banco.",
-		["You transferred %d gold to %s."] = "Você transferiu %d de ouro para %s.",
+		["%s transferred %s gold to your bank account."] = "%s transferiu %s de ouro para a sua conta do banco.",
+		["You transferred %s gold to %s."] = "Você transferiu %s de ouro para %s.",
 		["%s transferred %d stars to your bank account."] = "%s transferiu %d estrelas para a sua conta do banco.",
 		["You transferred %d stars to %s."] = "Você transferiu %d estrelas para %s.",
-		["You withdrew %d gold; %d gold did not fit (capacity or free slots) and stays in the bank. Bank balance: %d gold."] =
-			"Você sacou %d de ouro; %d de ouro não coube (capacidade ou espaço livre) e fica no banco. Saldo no banco: %d de ouro.",
+		["You withdrew %s gold; %s gold did not fit (capacity or free slots) and stays in the bank. Bank balance: %s gold."] =
+			"Você sacou %s de ouro; %s de ouro não coube (capacidade ou espaço livre) e fica no banco. Saldo no banco: %s de ouro.",
 		["Your bank balance is too low."] = "Seu saldo no banco é baixo demais.",
 		["Your bank balance is empty."] = "Seu saldo no banco está vazio.",
 		["You do not have room or capacity for any coins."] = "Você não tem espaço nem capacidade para nenhuma moeda.",
@@ -2050,6 +2052,8 @@ return {
 		["That is not a valid character name."] = "Esse não é um nome de personagem válido.",
 		["A player with that name does not exist."] = "Não existe jogador com esse nome.",
 		["You cannot transfer to yourself."] = "Você não pode transferir para si mesmo.",
+		["Transfer unconfirmed. Contact support before trying again."] =
+			"Transferência sem confirmação. Fale com o suporte antes de tentar de novo.",
 		["The bank is busy. Try again in a moment."] = "O banco está ocupado. Tente de novo em um instante.",
 		["Stars are not available."] = "Estrelas não estão disponíveis.",
 		["You do not carry that many stars."] = "Você não carrega tantas estrelas.",
@@ -2119,25 +2123,25 @@ return {
 		["I have no upgrade for your flask now. Carry your Everfull potion, and come at level 80, 130 or 200 for the next one."] =
 			"Não tenho upgrade para o seu frasco agora. Leve sua poção Everfull e volte no nível 80, 130 ou 200 para o próximo.",
 		["I can turn your flask into an %s, level %d. Bring me %d %s and keep your flask in your backpack, inbox or depot. Say {yes}."] =
-			"Posso transformar seu frasco em uma %s, nível %d. Traga-me %d %s e deixe o frasco na mochila, na caixa de entrada ou no depot. Diga {yes}.",
+			"Posso transformar seu frasco em uma %s, nível %d. Traga-me %d %s e deixe o frasco na mochila, na caixa de entrada ou no depot. Diga {sim}.",
 		["I can turn your flask into an %s. Bring me %d %s and keep your flask in your backpack, inbox or depot. Say {yes}."] =
-			"Posso transformar seu frasco em uma %s. Traga-me %d %s e deixe o frasco na mochila, na caixa de entrada ou no depot. Diga {yes}.",
+			"Posso transformar seu frasco em uma %s. Traga-me %d %s e deixe o frasco na mochila, na caixa de entrada ou no depot. Diga {sim}.",
 		["Your flask can go %d ways: %s. Each needs your flask and the potions named. Which one?"] =
 			"Seu frasco pode seguir %d caminhos: %s. Cada um pede o seu frasco e as poções citadas. Qual?",
 		["You have lost nothing I can give back."] = "Você não perdeu nada que eu possa devolver.",
-		["I can give you back your %s for %d gold. Say {yes}."] = "Posso devolver sua %s por %d de ouro. Diga {yes}.",
+		["I can give you back your %s for %d gold. Say {yes}."] = "Posso devolver sua %s por %d de ouro. Diga {sim}.",
 		["I can give back your {health} or your {mana} flask. Which one?"] =
-			"Posso devolver seu frasco de {health} ou de {mana}. Qual?",
+			"Posso devolver seu frasco de {vida} ou de {mana}. Qual?",
 		["You do not have enough money."] = "Você não tem dinheiro suficiente.",
 		["You have no room for it."] = "Você não tem espaço para ela.",
 		["%d days of the Chaos Pact added: it runs until %s."] = "%d dias de Chaos Pact adicionados: ele vale até %s.",
-		["Your Chaos Pact runs until %s. Claim your %d Pact Marks every day in Character > Chaos Pact."] =
-			"Seu Chaos Pact vale até %s. Pegue seus %d Pact Marks todo dia em Character > Chaos Pact.",
+		["Your Chaos Pact runs until %s. Claim your %d Pact Marks every day in Hero > Chaos Pact."] =
+			"Seu Chaos Pact vale até %s. Pegue seus %d Pact Marks todo dia em Herói > Chaos Pact.",
 		["%s added to your account (%d of %d)."] = "%s adicionado à sua conta (%d de %d).",
-		["Chaos Pact: a cosmetic for you, see Character > Cosmetics."] =
-			"Chaos Pact: um cosmético para você, veja Character > Cosmetics.",
-		["Welcome home. Character > Hideout to decorate. The portal south of you, or Leave in that window, takes you back."] =
-			"Bem-vindo de volta. Character > Hideout para decorar. O portal ao sul de você, ou Leave nessa janela, leva você de volta.",
+		["Chaos Pact: a cosmetic for you, see Hero > Cosmetics."] =
+			"Chaos Pact: um cosmético para você, veja Herói > Cosméticos.",
+		["Welcome home. Hero > Hideout to decorate. The portal south of you, or Leave in that window, takes you back."] =
+			"Bem-vindo de volta. Herói > Hideout para decorar. O portal ao sul de você, ou Leave nessa janela, leva você de volta.",
 		["You visit the hideout of %s."] = "Você visita o hideout de %s.",
 		["Your Town Portal takes you out of the hideout."] = "Seu Town Portal leva você para fora do hideout.",
 		-- City portals: the look text (cityportals_config.lua, cityportals_fx.lua)
@@ -2149,7 +2153,7 @@ return {
 			"Membros de uma guild que tem um guild hall entram por aqui. O portal de saída dele leva ao seu templo.",
 		["Guild Siege Portal"] = "Portal do Guild Siege",
 		["Memorial Portal"] = "Portal do Memorial",
-		["World Boss Portal"] = "Portal do World Boss",
+		["World Boss Portal"] = "Portal do Chefe de mundo",
 		["Chronicle Gate"] = "Portão da Chronicle",
 		["Hunting Area Portal"] = "Portal da Área de Caça",
 		["Idle Hall Exit"] = "Saída do Idle Hall",
@@ -2157,7 +2161,7 @@ return {
 		["Your Hideout"] = "Seu Hideout",
 		["Guild Hall"] = "Guild Hall",
 		["Ember Memorial"] = "Ember Memorial",
-		["World Boss Arena"] = "Arena do World Boss",
+		["World Boss Arena"] = "Arena do Chefe de mundo",
 		["Ashen Chronicle"] = "Ashen Chronicle",
 		["Ember Descent"] = "Ember Descent",
 		["Raid: Ashen Sepulchre"] = "Raid: Ashen Sepulchre",
@@ -2179,17 +2183,17 @@ return {
 		["Step in to go back to your temple. Characters who stand idle in town are moved to this hall."] =
 			"Entre para voltar ao seu templo. Personagens parados na cidade são levados a este salão.",
 		["Step in to enter this hunting area; the portal refuses characters below its level. Its exit portal leads back here."] =
-			"Entre para ir a esta área de caça; o portal recusa personagens abaixo do level dela. O portal de saída dela traz você de volta aqui.",
+			"Entre para ir a esta área de caça; o portal recusa personagens abaixo do nível dela. O portal de saída dela traz você de volta aqui.",
 		["Ember Descent Portal"] = "Portal da Ember Descent",
 		["Step in to open the Ember Descent: a roguelike trial for level 100+, alone or with up to three party members."] =
-			"Entre para abrir a Ember Descent: um desafio roguelike para level 100+, sozinho ou com até três membros da party.",
+			"Entre para abrir a Ember Descent: um desafio roguelike para nível 100+, sozinho ou com até três membros do grupo.",
 		["Raid Portal"] = "Portal da Raid",
 		["Step in to open the raid window: the Ashen Sepulchre alone or with a party of up to 15, level 800+."] =
-			"Entre para abrir a janela da raid: o Ashen Sepulchre sozinho ou com uma party de até 15, level 800+.",
+			"Entre para abrir a janela da raid: o Ashen Sepulchre sozinho ou com um grupo de até 15, nível 800+.",
 		["Step in to reach a chapter area of the Ashen Chronicle that the story has opened. Its exit portal leads to your temple."] =
 			"Entre para chegar a uma área de capítulo da Ashen Chronicle que a história abriu. O portal de saída dela leva ao seu templo.",
 		["Open while a world boss is awake: step in to join the fight in its arena. The arena's exit portal leads to your temple."] =
-			"Aberto enquanto um world boss está desperto: entre para lutar na arena dele. O portal de saída da arena leva ao seu templo.",
+			"Aberto enquanto um chefe de mundo está desperto: entre para lutar na arena dele. O portal de saída da arena leva ao seu templo.",
 		["Step in to visit the Ember Memorial: the season's realm firsts, its records and its fallen. Its exit portal leads to your temple."] =
 			"Entre para visitar o Ember Memorial: as primeiras conquistas do reino na temporada, os recordes e os caídos. O portal de saída dele leva ao seu templo.",
 		["Open while a guild siege runs: members of a signed-up guild step in to reach their base. The base's exit portal leads to your temple."] =
@@ -2204,9 +2208,9 @@ return {
 		["The testers play the siege through the staff helper, not through the sign-up."] = "Os testers jogam o siege pelo helper da equipe, não pela inscrição.",
 		["Your guild owns a guild hall now (free for the test guilds)."] = "Sua guilda tem um guild hall agora (de graça para as guildas de teste).",
 		["Closed test mode went off."] = "O modo teste fechado foi desligado.",
-		["The testers' guild boss waits: the arenas are kept for the players."] = "O guild boss dos testers espera: as arenas ficam reservadas para os jogadores.",
+		["The testers' guild boss waits: the arenas are kept for the players."] = "O guild chefe dos testers espera: as arenas ficam reservadas para os jogadores.",
 		["The testers wait: the halls are kept for the players."] = "Os testers esperam: os salões ficam reservados para os jogadores.",
-		["The world boss is the players' event: the testers do not enter it."] = "O world boss é o evento dos jogadores: os testers não entram nele.",
+		["The world boss is the players' event: the testers do not enter it."] = "O chefe de mundo é o evento dos jogadores: os testers não entram nele.",
 		["Testers do not use this queue: it matches players."] = "Testers não usam esta fila: ela junta jogadores.",
 		["Tester characters cannot send mail."] = "Personagens tester não podem enviar correio.",
 		["Mail to tester characters is not delivered."] = "Correio para personagens tester não é entregue.",
@@ -2222,9 +2226,9 @@ return {
 			"Rarity Autoloot: sem espaço ou capacidade, ficou no corpo.",
 		["Catacombs are not available on this server."] = "As Catacombs não estão disponíveis neste servidor.",
 		["The inviting player is no longer online."] = "O jogador que convidou não está mais online.",
-		["That party no longer exists."] = "Essa party não existe mais.",
-		["You are already in a party."] = "Você já está em uma party.",
-		["You could not join the party."] = "Você não conseguiu entrar na party.",
+		["That party no longer exists."] = "Esse grupo não existe mais.",
+		["You are already in a party."] = "Você já está em um grupo.",
+		["You could not join the party."] = "Você não conseguiu entrar no grupo.",
 		["The %s is unlocked: you can play this character fully now."] =
 			"O %s está desbloqueado: agora você pode jogar com este personagem por completo.",
 		["Every class is open to every account."] = "Todas as classes estão abertas para todas as contas.",
@@ -2242,7 +2246,7 @@ return {
 		["Your unique weapon was renewed and put in your backpack. Put it on again."] =
 			"Sua arma única foi renovada e colocada na sua mochila. Equipe-a de novo.",
 		["Another %s! Yours gains %d pet experience."] = "Outro %s! O seu ganha %d de experiência de pet.",
-		["New pet: %s! Open Character > Pets to call it."] = "Pet novo: %s! Abra Character > Pets para chamá-lo.",
+		["New pet: %s! Open Hero > Pets to call it."] = "Pet novo: %s! Abra Herói > Pets para chamá-lo.",
 		["Your pet mends you (+%.0f)."] = "Seu pet te cura (+%.0f).",
 		["Your minions rest until you leave the protection zone."] =
 			"Seus lacaios descansam até você sair da zona de proteção.",
@@ -2267,11 +2271,11 @@ return {
 			"%s acabou. Este personagem agora é um personagem padrão: ele mantém nível, skills, itens e árvore passiva e pode negociar com todos.",
 		["The season"] = "A temporada",
 		["Welcome to %s! %s is now a season character %s. The season ends in %s. Adventure > Season shows your milestones."] =
-			"Bem-vindo a %s! %s agora é um personagem de temporada %s. A temporada acaba em %s. Adventure > Season mostra seus marcos.",
+			"Bem-vindo a %s! %s agora é um personagem de temporada %s. A temporada acaba em %s. Aventura > Temporada mostra seus marcos.",
 		["%s %s: %s left. Adventure > Season shows your milestones."] =
-			"%s %s: faltam %s. Adventure > Season mostra seus marcos.",
+			"%s %s: faltam %s. Aventura > Temporada mostra seus marcos.",
 		["%s is running. This character can still join it: Adventure > Season in the menu."] =
-			"%s está rolando. Este personagem ainda pode entrar: Adventure > Season no menu.",
+			"%s está rolando. Este personagem ainda pode entrar: Aventura > Temporada no menu.",
 		["Mode: %s. It holds until %s ends."] = "Modo: %s. Ele vale até %s acabar.",
 		["You have fallen. %s is no longer a Hardcore character: it stays on the %s ladder as fallen and plays on as a standard character, with everything it has."] =
 			"Você caiu. %s não é mais um personagem Hardcore: ele fica no ranking de %s como caído e continua como personagem padrão, com tudo o que tem.",
@@ -2286,7 +2290,7 @@ return {
 		["Coming soon"] = "Em breve",
 		["You are already inside the tower."] = "Você já está dentro da torre.",
 		["You need level %d to enter the Infinity Tower."] = "Você precisa do nível %d para entrar na Infinity Tower.",
-		["Only the party leader can start the tower."] = "Só o líder da party pode começar a torre.",
+		["Only the party leader can start the tower."] = "Só o líder do grupo pode começar a torre.",
 		["All tower arenas are busy. Try again in a moment."] =
 			"Todas as arenas da torre estão ocupadas. Tente de novo daqui a pouco.",
 		["Welcome to the Infinity Tower. Floor 1 starts in %d seconds. The exit portal at the south wall or the Leave button of the floor panel takes you out."] =
@@ -2336,8 +2340,8 @@ return {
 			"Nenhum evento está ativo hoje. Veja o calendário na tela de login.",
 		["Your position: %d, %d, %d."] = "Sua posição: %d, %d, %d.",
 		["The spellbook is already opening."] = "O spellbook já está abrindo.",
-		["%s - %s. Fits %s spells. Socket it in the spell supports window (Character > Spell Supports).%s"] =
-			"%s - %s. Serve em magias de %s. Encaixe na janela de spell supports (Character > Spell Supports).%s",
+		["%s - %s. Fits %s spells. Socket it in the spell supports window (Hero > Spell Supports).%s"] =
+			"%s - %s. Serve em magias de %s. Encaixe na janela de spell supports (Herói > Spell Supports).%s",
 		[" To combine three into one of the next level: use the stack, then left-click the same stack."] =
 			" Para juntar três em uma do nível seguinte: use a pilha e depois clique com o botão esquerdo na mesma pilha.",
 		["You need three runes of the same support and level to combine them."] =
@@ -2347,14 +2351,14 @@ return {
 		["This rune is locked. Unlock it at the crafting bench to combine it."] =
 			"Esta runa está trancada. Destranque na bancada de criação para juntá-la.",
 		["Mythic runes are the best there are; they cannot be combined."] =
-			"Runas Mythic são as melhores que existem; não podem ser juntadas.",
+			"Runas Míticas são as melhores que existem; não podem ser juntadas.",
 		["Switching loadout... stand still."] = "Trocando de loadout... fique parado.",
 		["Your last loadout switch was interrupted by a server restart and was undone."] =
 			"Sua última troca de loadout foi interrompida por um reinício do servidor e foi desfeita.",
 		["You found %s, a piece of %s.%s"] = "Você achou %s, uma peça de %s.%s",
 		[" Your backpack was full: it is in your inbox."] = " Sua mochila estava cheia: está na sua caixa de entrada.",
-		["%sUse the %s on an item: choose \"Use with\" on the orb, then click an item or a Rift Key in your backpack. The crafting bench (Economy > Crafting Bench) shows a preview first."] =
-			"%sUse o %s num item: escolha \"Use with\" no orbe, depois clique num item ou numa Rift Key na sua mochila. A Crafting Bench (Economy > Crafting Bench) mostra uma prévia antes.",
+		["%sUse the %s on an item: choose \"Use with\" on the orb, then click an item or a Rift Key in your backpack. The crafting bench (Trade > Crafting Bench) shows a preview first."] =
+			"%sUse o %s num item: escolha \"Use with\" no orbe, depois clique num item ou numa Rift Key na sua mochila. A Crafting Bench (Comércio > Crafting Bench) mostra uma prévia antes.",
 		["That cannot carry modifiers. "] = "Isso não pode ter modificadores. ",
 		["Crafting opens at level %d."] = "O crafting abre no nível %d.",
 		["Rift Atlas: %s completed, +%d point%s."] = "Rift Atlas: %s completado, +%d ponto%s.",
@@ -2363,8 +2367,8 @@ return {
 		["%s is for level %d and above."] = "%s é para o nível %d ou mais.",
 		["%s. The portal beside you leads back to the temple."] = "%s. O portal ao seu lado leva de volta ao templo.",
 		["%s. The portal beside you leads back to the hunt."] = "%s. O portal ao seu lado leva de volta à caçada.",
-		["%s declared war on your guild (%s). Answer it in Social > Guild Wars before it expires in %s."] =
-			"%s declarou guerra à sua guilda (%s). Responda em Social > Guild Wars antes que expire em %s.",
+		["%s declared war on your guild (%s). Answer it in Adventure > Guild Wars before it expires in %s."] =
+			"%s declarou guerra à sua guilda (%s). Responda em Aventura > Guerras de guild antes que expire em %s.",
 		["Leaderboard: %s place on the %s board last week. You hold the title %s this week.%s"] =
 			"Leaderboard: %s lugar no ranking de %s na semana passada. Você tem o título %s nesta semana.%s",
 		[" Reward in your inbox: %s."] = " Recompensa na sua caixa de entrada: %s.",
@@ -2467,7 +2471,7 @@ return {
 		["You carry no hex."] = "Você não carrega nenhuma maldição.",
 		["Your raid was interrupted. Its progress is saved: continue it from the raid window."] =
 			"Sua raid foi interrompida. O progresso está salvo: continue pela janela da raid.",
-		["You cannot leave in the middle of a boss fight."] = "Você não pode sair no meio de uma luta contra boss.",
+		["You cannot leave in the middle of a boss fight."] = "Você não pode sair no meio de uma luta contra chefe.",
 		["You wake up in your guild's base. The gate leads back into the fight."] =
 			"Você acorda na base da sua guilda. O portão leva de volta para a luta.",
 		["You struck down %s: +%d points for %s."] = "Você derrubou %s: +%d pontos para %s.",
@@ -2493,7 +2497,7 @@ return {
 		["The gate opens in %d seconds."] = "O portão abre em %d segundos.",
 		["The gate leads into the arena."] = "O portão leva para a arena.",
 		["World boss reward (%.1f%% of the contribution: %s damage, %s healing, %s tanking%s): %d gold to your bank, %s.%s"] =
-			"Recompensa do world boss (%.1f%% da contribuição: %s de dano, %s de cura, %s de tank%s): %d de ouro no seu banco, %s.%s",
+			"Recompensa do chefe de mundo (%.1f%% da contribuição: %s de dano, %s de cura, %s de tank%s): %d de ouro no seu banco, %s.%s",
 		["You earned the title %s (%s %s) for %d days."] = "Você ganhou o título %s (%s %s) por %d dias.",
 		["You did too little of the damage for a share of the spoils."] =
 			"Você causou pouco dano para receber parte dos espólios.",
@@ -2509,7 +2513,7 @@ return {
 		["Only characters up to level %d can pick a mentor."] =
 			"Só personagens até o nível %d podem escolher um mentor.",
 		["Your referrer's character %s is now your mentor. You can dismiss them in Social > Mentors."] =
-			"%s, personagem de quem te indicou, agora é seu mentor. Você pode dispensá-lo em Social > Mentors.",
+			"%s, personagem de quem te indicou, agora é seu mentor. Você pode dispensá-lo em Social > Mentores.",
 		["This account cannot take part right now."] = "Esta conta não pode participar agora.",
 		["Bought: %s."] = "Comprado: %s.",
 		["You can pick another mentor in %s."] = "Você pode escolher outro mentor em %s.",
@@ -2529,7 +2533,7 @@ return {
 			"+1 Mentor Mark por caçar com seu aprendiz (%d / %d hoje).",
 		["Invitation sent to %s."] = "Convite enviado para %s.",
 		["%s invites you to be their apprentice: Social > Mentors."] =
-			"%s te convida para ser aprendiz: Social > Mentors.",
+			"%s te convida para ser aprendiz: Social > Mentores.",
 		["A character with a mentor cannot mentor."] = "Um personagem com mentor não pode ser mentor.",
 		["A mentor cannot pick a mentor."] = "Um mentor não pode escolher um mentor.",
 		["%s is now your mentor. Hunt together for the bonus: +%d%% experience and %d%% less damage taken."] =
@@ -2563,7 +2567,7 @@ return {
 		["You were linked to this mentor before."] = "Você já foi ligado a este mentor antes.",
 		["This character is already a mentor."] = "Este personagem já é mentor.",
 		["You are a mentor now. New players can find you in Social > Mentors."] =
-			"Agora você é mentor. Jogadores novos podem te achar em Social > Mentors.",
+			"Agora você é mentor. Jogadores novos podem te achar em Social > Mentores.",
 		["You released %s."] = "Você liberou %s.",
 		["Your mentor %s released you."] = "Seu mentor %s te liberou.",
 		["You are no longer a mentor."] = "Você não é mais mentor.",
@@ -2643,11 +2647,11 @@ return {
 		["Battleground: the wards of the enemy base throw you back."] =
 			"Battleground: as proteções da base inimiga te jogam para trás.",
 		["Battleground: you left the queue (time out, or a party member logged out)."] =
-			"Battleground: você saiu da fila (tempo esgotado, ou alguém da party deslogou).",
+			"Battleground: você saiu da fila (tempo esgotado, ou alguém do grupo deslogou).",
 		["Battleground: %s"] = "Battleground: %s",
 		["Battleground: you joined the queue as %s (%s). Stay in a protection zone."] =
 			"Battleground: você entrou na fila como %s (%s). Fique numa zona de proteção.",
-		["Battleground: %s left the queue, so did your party."] = "Battleground: %s saiu da fila, e sua party também.",
+		["Battleground: %s left the queue, so did your party."] = "Battleground: %s saiu da fila, e seu grupo também.",
 		["Battleground: you left the match early (%s). Deserter: no queue for %d minute(s)."] =
 			"Battleground: você saiu da partida antes da hora (%s). Desertor: sem fila por %d minuto(s).",
 		["Battleground: a match was found but could not start, you were removed from the queue: %s"] =
@@ -2659,7 +2663,7 @@ return {
 		["Arena: %s"] = "Arena: %s",
 		["Arena: you joined the %s queue (rating %d). Stay in a protection zone; the Arena window leaves the queue."] =
 			"Arena: você entrou na fila %s (rating %d). Fique numa zona de proteção; a janela da Arena sai da fila.",
-		["Arena: %s left the queue, so did your party."] = "Arena: %s saiu da fila, e sua party também.",
+		["Arena: %s left the queue, so did your party."] = "Arena: %s saiu da fila, e seu grupo também.",
 		["Arena: a match was found but could not start, you were removed from the queue: %s"] =
 			"Arena: uma partida foi encontrada mas não pôde começar, você saiu da fila: %s",
 		["Arena %s against %s. The fight starts in %d seconds; secure mode must be off (the client turns it off for you)."] =
@@ -2688,16 +2692,16 @@ return {
 		["All your build slots are used (%d). Delete one, or get another slot."] =
 			"Todos os seus slots de build estão usados (%d). Apague um, ou pegue outro slot.",
 		["No world boss reward: another character from your connection was online during the fight."] =
-			"Sem recompensa do world boss: outro personagem da sua conexão estava online durante a luta.",
+			"Sem recompensa do chefe de mundo: outro personagem da sua conexão estava online durante a luta.",
 		["No world boss reward: you need a contribution (damage, healing and tanking) of at least %.2f%% of the boss health."] =
-			"Sem recompensa do world boss: você precisa de uma contribuição (dano, cura e tank) de pelo menos %.2f%% da vida do boss.",
+			"Sem recompensa do chefe de mundo: você precisa de uma contribuição (dano, cura e tank) de pelo menos %.2f%% da vida do chefe.",
 		["Another character from your connection is online: you may fight, but you will get no world boss reward."] =
-			"Outro personagem da sua conexão está online: você pode lutar, mas não vai ganhar recompensa do world boss.",
+			"Outro personagem da sua conexão está online: você pode lutar, mas não vai ganhar recompensa do chefe de mundo.",
 		["World boss lobby: the forcefield to the north leads to the arena, the ones on the sides take you home. %s"] =
-			"Lobby do world boss: o campo de força ao norte leva à arena, os dos lados te levam para casa. %s",
-		["The world boss portal is closed."] = "O portal do world boss está fechado.",
-		["You need level %d to face the world boss."] = "Você precisa do nível %d para enfrentar o world boss.",
-		["The world boss arena is full."] = "A arena do world boss está cheia.",
+			"Lobby do chefe de mundo: o campo de força ao norte leva à arena, os dos lados te levam para casa. %s",
+		["The world boss portal is closed."] = "O portal do chefe de mundo está fechado.",
+		["You need level %d to face the world boss."] = "Você precisa do nível %d para enfrentar o chefe de mundo.",
+		["The world boss arena is full."] = "A arena do chefe de mundo está cheia.",
 		["There is no fight in the arena right now."] = "Não há luta na arena agora.",
 		["The siege portal is closed."] = "O portal do siege está fechado.",
 		["%s is not signed up for this siege."] = "%s não está inscrita neste siege.",
@@ -2749,8 +2753,8 @@ return {
 		["Your title is now %s."] = "Seu título agora é %s.",
 		["Your last stand holds: the lethal blow leaves you standing."] =
 			"Sua última resistência aguenta: o golpe letal te deixa de pé.",
-		["Cosmetic unlocked: %s. Choose it in Character > Cosmetics."] =
-			"Cosmético desbloqueado: %s. Escolha em Character > Cosmetics.",
+		["Cosmetic unlocked: %s. Choose it in Hero > Cosmetics."] =
+			"Cosmético desbloqueado: %s. Escolha em Herói > Cosméticos.",
 		["Collection reward unlocked: %s."] = "Prêmio de coleção desbloqueado: %s.",
 		["New appearance unlocked: %s."] = "Nova aparência desbloqueada: %s.",
 		["New appearances unlocked: %s."] = "Novas aparências desbloqueadas: %s.",
@@ -2782,7 +2786,7 @@ return {
 		["The passive tree now holds at most %d points. Your tree has %d; %d nodes were refunded for free and %d points became Paragon points."] =
 			"A árvore passiva agora tem no máximo %d pontos. A sua tem %d; %d nós foram devolvidos de graça e %d pontos viraram pontos Paragon.",
 		["Boss passive points: +%d for bosses you had already slain (%s). %s."] =
-			"Pontos passivos de boss: +%d por bosses que você já tinha matado (%s). %s.",
+			"Pontos passivos de chefe: +%d por chefes que você já tinha matado (%s). %s.",
 		["%s%s - %s. Use it with a piece of gear that has a free socket to socket it. %s"] =
 			"%s%s - %s. Use num equipamento com um encaixe livre para encaixar. %s",
 		["To combine three into one of the next quality: use the stack, then left-click the same stack."] =
@@ -2792,18 +2796,18 @@ return {
 		["A gem for a socket."] = "Uma gema para encaixe.",
 		["Weapon: Fire Damage +%d%%."] = "Arma: Dano de Fogo +%d%%.",
 		["Armour: Max Health +%d."] = "Armadura: Vida Máxima +%d.",
-		["Jewellery: Fire Resistance +%d%%."] = "Joia: Resistência a Fogo +%d%%.",
+		["Jewellery: Fire Resistance +%d%%."] = "Joia: Resistência a fogo +%d%%.",
 		["Weapon: Ice Damage +%d%%."] = "Arma: Dano de Gelo +%d%%.",
 		["Armour: Max Mana +%d."] = "Armadura: Mana Máxima +%d.",
-		["Jewellery: Ice Resistance +%d%%."] = "Joia: Resistência a Gelo +%d%%.",
+		["Jewellery: Ice Resistance +%d%%."] = "Joia: Resistência a gelo +%d%%.",
 		["Weapon: Earth Damage +%d%%."] = "Arma: Dano de Terra +%d%%.",
 		["Armour: Movement Speed +%d%%."] = "Armadura: Velocidade de Movimento +%d%%.",
-		["Jewellery: Earth Resistance +%d%%."] = "Joia: Resistência a Terra +%d%%.",
+		["Jewellery: Earth Resistance +%d%%."] = "Joia: Resistência a terra +%d%%.",
 		["Weapon: Critical Chance +%d%%, Critical Hit +%d%%."] = "Arma: Chance de Crítico +%d%%, Dano Crítico +%d%%.",
-		["Armour: Death Resistance +%d%%."] = "Armadura: Resistência a Morte +%d%%.",
+		["Armour: Death Resistance +%d%%."] = "Armadura: Resistência a morte +%d%%.",
 		["Jewellery: Death Damage +%d%%."] = "Joia: Dano de Morte +%d%%.",
 		["Weapon: Attack Speed +%d%%."] = "Arma: Velocidade de Ataque +%d%%.",
-		["Armour: Energy Resistance +%d%%."] = "Armadura: Resistência a Energia +%d%%.",
+		["Armour: Energy Resistance +%d%%."] = "Armadura: Resistência a energia +%d%%.",
 		["Jewellery: Energy Damage +%d%%."] = "Joia: Dano de Energia +%d%%.",
 		["Weapon: Holy Damage +%d%%."] = "Arma: Dano Sagrado +%d%%.",
 		["Armour: Elemental Resistances +%d%%."] = "Armadura: Resistências Elementais +%d%%.",
@@ -2939,14 +2943,14 @@ return {
 		["You have it."] = "Você já tem.",
 		["Needs %s with %s."] = "Precisa de %s com %s.",
 		["Bought %d of %d this week."] = "Comprado %d de %d nesta semana.",
-		["Slay %d %s of level %d+"] = "Mate %d %s de level %d+",
+		["Slay %d %s of level %d+"] = "Mate %d %s de nível %d+",
 		["Seal a tier %d+ rift of the %s"] = "Sele uma rift de tier %d+ de %s",
 		["Seal %d tier %d+ rifts of the %s"] = "Sele %d rifts de tier %d+ de %s",
 		["Deliver %s"] = "Entregue %s",
-		["Take part in the fall of a world boss"] = "Participe da queda de um world boss",
+		["Take part in the fall of a world boss"] = "Participe da queda de um chefe de mundo",
 		["Stand against an invasion"] = "Enfrente uma invasão",
 		-- Bestiary: kill tasks, stages, refusals (bestiary.lua, bestiary_core.lua, bestiary_config.lua stage names)
-		["%d %s of level %d-%d"] = "%d %s de level %d-%d",
+		["%d %s of level %d-%d"] = "%d %s de nível %d-%d",
 		["Kill task accepted: %s."] = "Kill task aceita: %s.",
 		["Another character from your connection is online: you may hunt, but this task will pay no reward."] =
 			"Outro personagem da sua conexão está online: você pode caçar, mas esta task não dará recompensa.",
@@ -2964,13 +2968,13 @@ return {
 		["mastered"] = "dominado",
 		["Kill task %s: %d%% done (%d/%d)."] = "Kill task %s: %d%% feita (%d/%d).",
 		["That monster is not in the bestiary."] = "Esse monstro não está no bestiário.",
-		["Bosses cannot be taken as kill tasks."] = "Bosses não podem ser pegos como kill tasks.",
+		["Bosses cannot be taken as kill tasks."] = "Chefes não podem ser pegos como kill tasks.",
 		["That monster does not live anywhere you can hunt it."] =
 			"Esse monstro não vive em nenhum lugar onde você possa caçá-lo.",
 		["Kill one first: its bestiary entry must be discovered."] =
 			"Mate um primeiro: a entrada dele no bestiário precisa estar descoberta.",
 		["That monster is not for your level (hunting level %d, yours: %d-%d)."] =
-			"Esse monstro não é para o seu level (level de caça %d, o seu: %d-%d).",
+			"Esse monstro não é para o seu nível (nível de caça %d, o seu: %d-%d).",
 		["That task is not on your board."] = "Essa task não está no seu quadro.",
 		["You already hold that task."] = "Você já tem essa task.",
 		["You already completed that task today."] = "Você já concluiu essa task hoje.",
@@ -2979,19 +2983,19 @@ return {
 		["You can complete at most %d kill tasks a week."] = "Você pode concluir no máximo %d kill tasks por semana.",
 		-- Season pass: tiers, claims, challenges, premium and packs (seasonpass.lua, seasonpass_core.lua, seasonpass_config.lua challenges)
 		["a shader"] = "um shader",
-		["Season pass cosmetics of your account: %s."] = "Cosméticos do season pass da sua conta: %s.",
-		["Season pass tier %d (%s): %s."] = "Season pass tier %d (%s): %s.",
+		["Season pass cosmetics of your account: %s."] = "Cosméticos do Season Pass da sua conta: %s.",
+		["Season pass tier %d (%s): %s."] = "Season Pass tier %d (%s): %s.",
 		["premium"] = "premium",
 		["free"] = "grátis",
-		["Season pass: claimed %d reward%s: %s."] = "Season pass: resgatou %d recompensa%s: %s.",
+		["Season pass: claimed %d reward%s: %s."] = "Season Pass: resgatou %d recompensa%s: %s.",
 		["%s The other items wait for you."] = "%s Os outros itens esperam por você.",
 		["%s: %d reward%s to claim in Adventure > Season Pass."] =
-			"%s: %d recompensa%s para resgatar em Adventure > Season Pass.",
-		["No season pass is running."] = "Nenhum season pass está ativo.",
+			"%s: %d recompensa%s para resgatar em Aventura > Season Pass.",
+		["No season pass is running."] = "Nenhum Season Pass está ativo.",
 		["%s: tier %d reached! Claim your rewards in Adventure > Season Pass."] =
-			"%s: tier %d alcançado! Resgate suas recompensas em Adventure > Season Pass.",
+			"%s: tier %d alcançado! Resgate suas recompensas em Aventura > Season Pass.",
 		["%s: tiers %d to %d reached! Claim your rewards in Adventure > Season Pass."] =
-			"%s: tiers %d a %d alcançados! Resgate suas recompensas em Adventure > Season Pass.",
+			"%s: tiers %d a %d alcançados! Resgate suas recompensas em Aventura > Season Pass.",
 		["Tier %d reached! New rewards to claim."] = "Tier %d alcançado! Novas recompensas para resgatar.",
 		["Daily challenge done: %s (+%d pass XP)."] = "Desafio diário concluído: %s (+%d de XP do pass).",
 		["Weekly challenge done: %s (+%d pass XP)."] = "Desafio semanal concluído: %s (+%d de XP do pass).",
@@ -3010,7 +3014,7 @@ return {
 		["%d premium reward%s unlocked"] = "%d recompensa%s premium para você",
 		["That account already has the premium %s."] = "Essa conta já tem o %s premium.",
 		["The premium %s is unlocked for your whole account. Its rewards wait in Adventure > Season Pass."] =
-			"O %s premium está liberado para toda a sua conta. As recompensas esperam em Adventure > Season Pass.",
+			"O %s premium está liberado para toda a sua conta. As recompensas esperam em Aventura > Season Pass.",
 		["Premium track unlocked!"] = "Trilha premium liberada!",
 		["That account already owns %s."] = "Essa conta já possui %s.",
 		["%s is yours: its cosmetics are on every character of your account."] =
@@ -3023,27 +3027,27 @@ return {
 		["You need %d Chaos Coins (you have %d)."] = "Você precisa de %d Chaos Coins (você tem %d).",
 		["%s gave your account %s."] = "%s deu à sua conta %s.",
 		["Your account gets this for %d Chaos Coins (the difference to what it already owns): buy it in Adventure > Season Pass, Packs."] =
-			"Sua conta recebe isto por %d Chaos Coins (a diferença para o que ela já possui): compre em Adventure > Season Pass, Packs.",
+			"Sua conta recebe isto por %d Chaos Coins (a diferença para o que ela já possui): compre em Aventura > Season Pass, Packs.",
 		["Title: %s"] = "Título: %s",
 		["%s Chaos Coins"] = "%s Chaos Coins",
 		["%s tier skips"] = "%s tier skips",
 		["Premium pass"] = "Pass premium",
 		["Nothing to claim."] = "Nada para resgatar.",
 		["Season pass coins back: %d paid now, %d wait for the next weeks (at most %d a week)."] =
-			"Coins de volta do season pass: %d pagos agora, %d aguardam as próximas semanas (no máximo %d por semana).",
-		["Season pass coins back: %d Chaos Coins paid."] = "Coins de volta do season pass: %d Chaos Coins pagos.",
+			"Coins de volta do Season Pass: %d pagos agora, %d aguardam as próximas semanas (no máximo %d por semana).",
+		["Season pass coins back: %d Chaos Coins paid."] = "Coins de volta do Season Pass: %d Chaos Coins pagos.",
 		["Gift sent."] = "Presente enviado.",
 		["Purchase complete."] = "Compra concluída.",
 		["Already claimed."] = "Já resgatado.",
 		["This pack does not exist."] = "Este pack não existe.",
 		["That tier does not exist."] = "Esse tier não existe.",
 		["Unknown track."] = "Trilha desconhecida.",
-		["The season pass is closed: its season is over."] = "O season pass está fechado: a season acabou.",
+		["The season pass is closed: its season is over."] = "O Season Pass está fechado: a season acabou.",
 		["This reward is on the premium track."] = "Esta recompensa está na trilha premium.",
 		["The store is not available: try again later."] = "A loja não está disponível: tente mais tarde.",
 		["Cosmetics are not available: try again later."] = "Os cosméticos não estão disponíveis: tente mais tarde.",
 		["The season pass can only be bought while its season runs."] =
-			"O season pass só pode ser comprado enquanto a season está ativa.",
+			"O Season Pass só pode ser comprado enquanto a season está ativa.",
 		["That account already has the premium pass."] = "Essa conta já tem o pass premium.",
 		["Season packs can only be bought while their season runs."] =
 			"Os packs de season só podem ser comprados enquanto a season está ativa.",
@@ -3053,7 +3057,7 @@ return {
 		["This season's pass and packs can only be bought while the season runs."] =
 			"O pass e os packs desta season só podem ser comprados enquanto a season está ativa.",
 		["Slay 3000 monsters"] = "Mate 3000 monstros",
-		["Gain two levels' worth of experience"] = "Ganhe o equivalente a dois levels de experiência",
+		["Gain two levels' worth of experience"] = "Ganhe o equivalente a dois níveis de experiência",
 		["Realm War: earn 1500 war points"] = "Guerra dos Reinos: ganhe 1500 pontos de guerra",
 		["Realm War: earn 2500 war points"] = "Guerra dos Reinos: ganhe 2500 pontos de guerra",
 		["Realm War: complete 2 war contracts"] = "Guerra dos Reinos: conclua 2 contratos de guerra",
@@ -3062,17 +3066,17 @@ return {
 		["Complete 10 bounty contracts"] = "Conclua 10 contratos de bounty",
 		["Clear 5 rifts"] = "Limpe 5 rifts",
 		["Clear 2 rifts of tier 8 or higher"] = "Limpe 2 rifts de tier 8 ou maior",
-		["Defeat 3 bosses"] = "Derrote 3 bosses",
+		["Defeat 3 bosses"] = "Derrote 3 chefes",
 		["Defend against an invasion"] = "Defenda contra uma invasão",
 		["Slay a treasure goblin"] = "Mate um treasure goblin",
 		["Slay 300 monsters"] = "Mate 300 monstros",
 		["Slay 500 monsters"] = "Mate 500 monstros",
-		["Gain 30% of a level"] = "Ganhe 30% ou mais de um level",
+		["Gain 30% of a level"] = "Ganhe 30% ou mais de um nível",
 		["Complete 2 bounty contracts"] = "Conclua 2 contratos de bounty",
 		["Clear a rift"] = "Limpe uma rift",
 		["Complete 3 bounty contracts"] = "Conclua 3 contratos de bounty",
 		["Slay 200 monsters"] = "Mate 200 monstros",
-		["Gain 20% of a level"] = "Ganhe 20% ou mais de um level",
+		["Gain 20% of a level"] = "Ganhe 20% ou mais de um nível",
 		["Clear 2 rifts"] = "Limpe 2 rifts",
 		-- Community goal: the Great Brazier, stages, the week's modifiers (community.lua, community_core.lua, community_config.lua texts)
 		["Forgefire: the orb was not used up."] = "Forgefire: o orbe não foi gasto.",
@@ -3092,8 +3096,8 @@ return {
 		["Community goal %d%% reached%s! %s: %s for %d hours."] =
 			"Meta comunitária de %d%% alcançada%s! %s: %s por %d horas.",
 		["The Great Brazier burns at %d%%: keep feeding it!"] = "O Great Brazier queima a %d%%: continue alimentando!",
-		["A new week: the world changes. %s (Adventure > Community)."] =
-			"Uma nova semana: o mundo muda. %s (Adventure > Community).",
+		["A new week: the world changes. %s (Social > Community)."] =
+			"Uma nova semana: o mundo muda. %s (Social > Comunidade).",
 		["Give at least %d gold."] = "Dê pelo menos %d de ouro.",
 		["The Brazier has taken all it will from you today."] =
 			"O Brazier já aceitou tudo o que aceitaria de você hoje.",
@@ -3128,9 +3132,9 @@ return {
 		["You cannot queue from inside the dungeon."] = "Você não pode entrar na fila de dentro da dungeon.",
 		["You cannot enter a dungeon while you are in a fight."] =
 			"Você não pode entrar em uma dungeon enquanto está em luta.",
-		["You need level %s."] = "Você precisa de level %s.",
+		["You need level %s."] = "Você precisa de nível %s.",
 		["You are in cooldown for dungeons. Wait %d minute(s)."] =
-			"Você está em cooldown de dungeons. Espere %d minuto(s).",
+			"Você está em recarga de dungeons. Espere %d minuto(s).",
 		["That difficulty is still locked."] = "Essa dificuldade ainda está bloqueada.",
 		["You were unable to complete the dungeon in time."] = "Você não conseguiu completar a dungeon a tempo.",
 		["You were unable to complete the dungeon in the respective time.\n\nNext time you will do it better!"] =
@@ -3155,22 +3159,22 @@ return {
 		["You %s."] = "Você %s.",
 		["is already inside a rift"] = "já está dentro de uma rift",
 		["are already inside a rift"] = "já está dentro de uma rift",
-		["needs level %d for an omen arena"] = "precisa de level %d para uma omen arena",
-		["need level %d for an omen arena"] = "precisa de level %d para uma omen arena",
-		["needs level %d for a tier %d rift"] = "precisa de level %d para uma rift de tier %d",
-		["need level %d for a tier %d rift"] = "precisa de level %d para uma rift de tier %d",
+		["needs level %d for an omen arena"] = "precisa de nível %d para uma omen arena",
+		["need level %d for an omen arena"] = "precisa de nível %d para uma omen arena",
+		["needs level %d for a tier %d rift"] = "precisa de nível %d para uma rift de tier %d",
+		["need level %d for a tier %d rift"] = "precisa de nível %d para uma rift de tier %d",
 		["has another character from the same connection online"] = "tem outro personagem da mesma conexão online",
 		["have another character from the same connection online"] = "tem outro personagem da mesma conexão online",
 		["is in a fight"] = "está em luta",
 		["are in a fight"] = "está em luta",
 		["is inside a dungeon, the tower or the world boss arena"] =
-			"está dentro de uma dungeon, da tower ou da arena do world boss",
+			"está dentro de uma dungeon, da tower ou da arena do chefe de mundo",
 		["are inside a dungeon, the tower or the world boss arena"] =
-			"está dentro de uma dungeon, da tower ou da arena do world boss",
+			"está dentro de uma dungeon, da tower ou da arena do chefe de mundo",
 		["is already in the Descent"] = "já está na Descent",
 		["are already in the Descent"] = "já está na Descent",
-		["needs level %d"] = "precisa de level %d",
-		["need level %d"] = "precisa de level %d",
+		["needs level %d"] = "precisa de nível %d",
+		["need level %d"] = "precisa de nível %d",
 		["is inside another instance"] = "está dentro de outra instância",
 		["are inside another instance"] = "está dentro de outra instância",
 		["has used the free weekly descent and carries no Ember Sigil"] =
@@ -3186,9 +3190,9 @@ return {
 		["is already inside an Ascended arena"] = "já está dentro de uma Ascended arena",
 		["are already inside an Ascended arena"] = "já está dentro de uma Ascended arena",
 		["is inside a rift, a dungeon, the tower or the world boss arena"] =
-			"está dentro de uma rift, uma dungeon, da tower ou da arena do world boss",
+			"está dentro de uma rift, uma dungeon, da tower ou da arena do chefe de mundo",
 		["are inside a rift, a dungeon, the tower or the world boss arena"] =
-			"está dentro de uma rift, uma dungeon, da tower ou da arena do world boss",
+			"está dentro de uma rift, uma dungeon, da tower ou da arena do chefe de mundo",
 		["%s is in a fight."] = "%s está em luta.",
 		["A sealed coffer waits to the %s."] = "Um cofre selado espera (direção: %s).",
 		["far side"] = "lado oposto",
@@ -3238,7 +3242,7 @@ return {
 		["The raid could not be saved (database)."] = "Não foi possível salvar o raid (banco de dados).",
 		["That raid is not open."] = "Esse raid não está aberto.",
 		["Only its members (or the party of one inside) may join this raid."] =
-			"Só os membros (ou a party de alguém lá dentro) podem entrar neste raid.",
+			"Só os membros (ou o grupo de alguém lá dentro) podem entrar neste raid.",
 		["The raid is full."] = "O raid está cheio.",
 		["You must stand in a protection zone to join the raid."] =
 			"Você precisa estar em uma zona de proteção para entrar no raid.",
@@ -3255,7 +3259,7 @@ return {
 		["Pocket of %s: it comes in %d seconds. %d%% experience and loot; the way out is in the room to the south."] =
 			"Pocket de %s: ele chega em %d segundos. %d%% de experiência e loot; a saída fica na sala ao sul.",
 		["%s falls and is carried out of the pocket."] = "%s cai e é levado para fora do pocket.",
-		["The boss did not answer; your charge is given back."] = "O boss não respondeu; sua carga foi devolvida.",
+		["The boss did not answer; your charge is given back."] = "O chefe não respondeu; sua carga foi devolvida.",
 		["Time is up: %s still stands."] = "O tempo acabou: %s continua de pé.",
 		["A gamemaster closed the pocket."] = "Um gamemaster fechou o pocket.",
 		["Ended by the staff."] = "Encerrado pela equipe.",
@@ -3265,23 +3269,23 @@ return {
 		["The server is restarting: the pocket closes and your charge is given back."] =
 			"O servidor está reiniciando: o pocket fecha e sua carga é devolvida.",
 		["No pocket charges left for this boss today. They come back in %s."] =
-			"Sem cargas de pocket para este boss hoje. Elas voltam em %s.",
-		["You hold the most bonus charges for this boss (%d)."] = "Você já tem o máximo de cargas bônus para este boss (%d).",
-		["No more bonus charges for this boss today (%d a day)."] = "Sem mais cargas bônus para este boss hoje (%d por dia).",
-		["Pocket bosses are switched off."] = "Os pocket bosses estão desligados.",
-		["There is no pocket of that boss."] = "Não existe pocket desse boss.",
-		["You need level %d for the pocket of %s."] = "Você precisa de level %d para o pocket de %s.",
+			"Sem cargas de pocket para este chefe hoje. Elas voltam em %s.",
+		["You hold the most bonus charges for this boss (%d)."] = "Você já tem o máximo de cargas bônus para este chefe (%d).",
+		["No more bonus charges for this boss today (%d a day)."] = "Sem mais cargas bônus para este chefe hoje (%d por dia).",
+		["Pocket bosses are switched off."] = "Os pocket chefes estão desligados.",
+		["There is no pocket of that boss."] = "Não existe pocket desse chefe.",
+		["You need level %d for the pocket of %s."] = "Você precisa de nível %d para o pocket de %s.",
 		["Leave %s first."] = "Saia de %s primeiro.",
 		["Open a pocket from a protection zone."] = "Abra um pocket a partir de uma zona de proteção.",
 		["You are in combat."] = "Você está em combate.",
 		["Wait %d seconds before opening another pocket."] = "Espere %d segundos antes de abrir outro pocket.",
 		["You were rewarded by the %s fight less than an hour ago: its pocket opens for you in %s."] =
 			"Você foi recompensado pela luta de %s há menos de uma hora: o pocket dele abre para você em %s.",
-		["level %d needed"] = "level %d necessário",
+		["level %d needed"] = "nível %d necessário",
 		["inside %s"] = "dentro de %s",
 		["too far away"] = "longe demais",
 		["in combat"] = "em combate",
-		["rewarded by this boss's event within the hour"] = "recompensado pelo evento deste boss nesta hora",
+		["rewarded by this boss's event within the hour"] = "recompensado pelo evento deste chefe nesta hora",
 		["no charges left"] = "sem cargas",
 		-- Conquest Tokens, the Conquest vendor and bad-luck protection (conquest.lua, conquest_core.lua K.reasons, the vendor NPC)
 		["The Conquest vendor is closed."] = "O vendedor de Conquest está fechado.",
@@ -3365,7 +3369,7 @@ return {
 		["You need %d more Conquest Tokens."] = "Você precisa de mais %d Conquest Tokens.",
 		["Bought %s for %d Conquest Tokens.%s"] = "Comprou %s por %d Conquest Tokens.%s",
 		["You leave %s. %d embers banked: +%d Conquest Tokens.%s Spend them at the vendor: Adventure > Scorched Marches."] =
-			"Você sai de %s. %d embers guardadas: +%d Conquest Tokens.%s Gaste-os no vendedor: Adventure > Scorched Marches.",
+			"Você sai de %s. %d embers guardadas: +%d Conquest Tokens.%s Gaste-os no vendedor: Aventura > Scorched Marches.",
 		[" %d embers wait in the bank for tomorrow's token limit."] =
 			" %d embers esperam no banco pelo limite de tokens de amanhã.",
 		["battleground"] = "battleground",
@@ -3374,7 +3378,7 @@ return {
 		["PvP vendor refund"] = "reembolso do vendedor de PvP",
 		["Marches vendor refund"] = "reembolso do vendedor das Marches",
 		["Pocket Boss Charge"] = "Carga de Pocket Boss",
-		["One extra charge for the pocket boss you choose."] = "Uma carga extra para o pocket boss que você escolher.",
+		["One extra charge for the pocket boss you choose."] = "Uma carga extra para o pocket chefe que você escolher.",
 		["Common crafting orbs."] = "Orbes de criação comuns.",
 		["Raises a modifier you choose by one tier."] = "Sobe em um tier um modificador que você escolher.",
 		["Lifts an item one rarity, up to Legendary."] = "Sobe um item em uma raridade, até Lendário.",
@@ -3456,15 +3460,15 @@ return {
 		["Capacity: %s"] = "Capacidade: %s",
 		["Speed: %s"] = "Velocidade: %s",
 		["Experience to next level: %s (%s%% done)"] = "Experiência para o próximo nível: %s (%s%% feito)",
-		["Magic level: %s (%s%%)"] = "Magic level: %s (%s%%)",
+		["Magic level: %s (%s%%)"] = "Nível mágico: %s (%s%%)",
 		["%s: %s (%s%%)"] = "%s: %s (%s%%)",
 		["Soul: %s"] = "Alma: %s",
 		["Stamina: %dh %02dmin"] = "Stamina: %dh %02dmin",
 		["Water"] = "Água",
 		["Arcane"] = "Arcano",
 		["Drowning"] = "Afogamento",
-		["Life drain"] = "Drenagem de vida",
-		["Mana drain"] = "Drenagem de mana",
+		["Life drain"] = "Dreno de vida",
+		["Mana drain"] = "Dreno de mana",
 		-- the four resistances and the defence rows of the character sheet (O464, player_defence.lua)
 		["Cold"] = "Frio",
 		["Lightning"] = "Raio",
@@ -3476,12 +3480,12 @@ return {
 		["Spell suppression: %s%%"] = "Supressão de magia: %s%%",
 		["%s: %s%% (sources %s%%, level penalty -%s%%)"] = "%s: %s%% (fontes %s%%, penalidade de nível -%s%%)",
 		["Maximum resistance: %s%%"] = "Resistência máxima: %s%%",
-		["Fist Fighting"] = "Fist Fighting",
-		["Club Fighting"] = "Club Fighting",
-		["Sword Fighting"] = "Sword Fighting",
-		["Axe Fighting"] = "Axe Fighting",
-		["Distance Fighting"] = "Distance Fighting",
-		["Fishing"] = "Fishing",
+		["Fist Fighting"] = "Combate desarmado",
+		["Club Fighting"] = "Clavas",
+		["Sword Fighting"] = "Espadas",
+		["Axe Fighting"] = "Machados",
+		["Distance Fighting"] = "Combate à distância",
+		["Fishing"] = "Pesca",
 		-- Info & Services: Ancestral Store, Character Info (commands_ui.lua, class_unlocks.lua, ascension_quest.lua)
 		["Wait a moment between purchases."] = "Espere um momento entre as compras.",
 		["The purchase failed. Try again."] = "A compra falhou. Tente de novo.",
@@ -3549,7 +3553,7 @@ return {
 		["Distance skill"] =
 			"Skill de distância",
 		["Magic level"] =
-			"Magic level",
+			"Nível mágico",
 		["Crit chance"] =
 			"Chance de crítico",
 		["Crit amount"] =
@@ -3603,9 +3607,9 @@ return {
 		["Healing"] =
 			"Cura",
 		["Life drain damage"] =
-			"Dano de life drain",
+			"Dano de dreno de vida",
 		["Mana drain damage"] =
-			"Dano de mana drain",
+			"Dano de dreno de mana",
 		["Physical resist"] =
 			"Resistência física",
 		["Fire resist"] =
@@ -3625,9 +3629,9 @@ return {
 		["Water resist"] =
 			"Resistência a água",
 		["Life drain resist"] =
-			"Resistência a life drain",
+			"Resistência a dreno de vida",
 		["Mana drain resist"] =
-			"Resistência a mana drain",
+			"Resistência a dreno de mana",
 		["All resists"] =
 			"Todas as resistências",
 		["Crafting skill"] =
@@ -3673,13 +3677,13 @@ return {
 		["+1 distance skill level per point: bow, crossbow and throwing damage and accuracy."] =
 			"+1 nível de skill de distância por ponto: dano e precisão de arco, besta e arremesso.",
 		["+1 magic level per point: stronger spells, healing and runes."] =
-			"+1 magic level por ponto: magias, curas e runas mais fortes.",
+			"+1 nível mágico por ponto: magias, curas e runas mais fortes.",
 		["Spell modifier"] = "Modificador de magia",
 		["Combo modifier"] = "Modificador de combo",
 		["A mastery effect that changes one number of the spell combos for you: a longer window between the two casts, a shorter wait before the same combo fires on the same target again, or a shorter wait between two combos. Never more than one at a time."] =
 			"Um efeito de maestria que muda um número dos combos de magia para você: uma janela maior entre os dois lançamentos, uma espera menor antes de o mesmo combo disparar de novo no mesmo alvo, ou uma espera menor entre dois combos. Nunca mais de um ao mesmo tempo.",
 		["A mastery effect: one named spell gets a free support effect, the effect of a Common support rune at reduced strength. It takes no rune slot and never adds to a real rune of the same support."] =
-			"Um efeito de maestria: uma magia nomeada ganha um efeito de suporte de graça, o efeito de uma runa de suporte Common com força reduzida. Não ocupa slot de runa e nunca soma a uma runa de verdade do mesmo suporte.",
+			"Um efeito de maestria: uma magia nomeada ganha um efeito de suporte de graça, o efeito de uma runa de suporte Comum com força reduzida. Não ocupa slot de runa e nunca soma a uma runa de verdade do mesmo suporte.",
 		["+1 shielding skill level per point: you block more of the hits you take with a shield."] =
 			"+1 nível de escudo por ponto: você bloqueia mais dos golpes que recebe com um escudo.",
 		["Percent chance that a hit is critical, rolled once against the sum of tree, gear and gems."] =
@@ -3717,9 +3721,9 @@ return {
 		["+percent healing done by your heal spells and potions (mana potions too)."] =
 			"+porcentagem de cura feita pelas suas magias de cura e poções (as de mana também).",
 		["+percent life drain damage."] =
-			"+porcentagem de dano de life drain.",
+			"+porcentagem de dano de dreno de vida.",
 		["+percent mana drain damage."] =
-			"+porcentagem de dano de mana drain.",
+			"+porcentagem de dano de dreno de mana.",
 		["Takes this percent less physical damage, at most 75 percent (gear adds on top)."] =
 			"Recebe essa porcentagem a menos de dano físico, no máximo 75 por cento (o equipamento soma por cima).",
 		["Takes this percent less fire damage, at most 75 percent (gear adds on top)."] =
@@ -3739,9 +3743,9 @@ return {
 		["Takes this percent less water damage, at most 75 percent (gear adds on top)."] =
 			"Recebe essa porcentagem a menos de dano de água, no máximo 75 por cento (o equipamento soma por cima).",
 		["Takes this percent less life drain damage, at most 75%."] =
-			"Recebe essa porcentagem a menos de dano de life drain, no máximo 75%.",
+			"Recebe essa porcentagem a menos de dano de dreno de vida, no máximo 75%.",
 		["Takes this percent less mana drain damage, at most 75%."] =
-			"Recebe essa porcentagem a menos de dano de mana drain, no máximo 75%.",
+			"Recebe essa porcentagem a menos de dano de dreno de mana, no máximo 75%.",
 		["Adds this percent to the resist of every element (fire, ice, energy, earth, death, holy, water, arcane), at most 75 percent each."] =
 			"Soma essa porcentagem à resistência de todos os elementos (fogo, gelo, energia, terra, morte, sagrado, água, arcano), no máximo 75 por cento cada.",
 		-- O464: the tree counts half of a resistance point, at most 30 (passivetree_stats_config.lua TREE_NOTE)
@@ -3762,9 +3766,9 @@ return {
 		["Takes this percent less water damage, at most 75 percent (gear adds on top). In the resistance of its group a point counts as half a point, and the tree gives at most 30."] =
 			"Recebe essa porcentagem a menos de dano de água, no máximo 75 por cento (o equipamento soma por cima). Na resistência do seu grupo, um ponto vale meio ponto, e a árvore dá no máximo 30.",
 		["Takes this percent less life drain damage, at most 75%. In the resistance of its group a point counts as half a point, and the tree gives at most 30."] =
-			"Recebe essa porcentagem a menos de dano de life drain, no máximo 75%. Na resistência do seu grupo, um ponto vale meio ponto, e a árvore dá no máximo 30.",
+			"Recebe essa porcentagem a menos de dano de dreno de vida, no máximo 75%. Na resistência do seu grupo, um ponto vale meio ponto, e a árvore dá no máximo 30.",
 		["Takes this percent less mana drain damage, at most 75%. In the resistance of its group a point counts as half a point, and the tree gives at most 30."] =
-			"Recebe essa porcentagem a menos de dano de mana drain, no máximo 75%. Na resistência do seu grupo, um ponto vale meio ponto, e a árvore dá no máximo 30.",
+			"Recebe essa porcentagem a menos de dano de dreno de mana, no máximo 75%. Na resistência do seu grupo, um ponto vale meio ponto, e a árvore dá no máximo 30.",
 		["Adds this percent to the resist of every element (fire, ice, energy, earth, death, holy, water, arcane), at most 75 percent each. In the resistance of its group a point counts as half a point, and the tree gives at most 30."] =
 			"Soma essa porcentagem à resistência de todos os elementos (fogo, gelo, energia, terra, morte, sagrado, água, arcano), no máximo 75 por cento cada. Na resistência do seu grupo, um ponto vale meio ponto, e a árvore dá no máximo 30.",
 		["Raises your crafting skill; no combat effect."] =
@@ -3797,7 +3801,7 @@ return {
 		["Mana"] =
 			"Mana",
 		["A deeper mana pool and leech for it, mana drain damage and absorb, and magic level."] =
-			"Uma mana maior e roubo de mana, dano e resistência a mana drain, e magic level.",
+			"Uma mana maior e roubo de mana, dano e resistência a dreno de mana, e nível mágico.",
 		["Defense"] =
 			"Defesa",
 		["Health, resistances to every damage type and the shielding skill."] =
@@ -4007,7 +4011,7 @@ return {
 		["Party support"] =
 			"Suporte ao grupo",
 		["Mana, healing spells and magic level, with the keystones that buff and heal your party."] =
-			"Mana, magias de cura e magic level, com os keystones que fortalecem e curam o seu grupo.",
+			"Mana, magias de cura e nível mágico, com os keystones que fortalecem e curam o seu grupo.",
 		["Retaliation"] =
 			"Retaliação",
 		["Hold the line and hit back: health and resistances, with the keystones that reflect, counter and survive."] =
@@ -4155,7 +4159,7 @@ return {
 		["Dawnchain chains holy light, Penitent's Wrath answers every hit. Price: your spells are 10% weaker, your aura is halved."] =
 			"A Dawnchain encadeia luz sagrada, o Penitent's Wrath responde a cada golpe. Preço: suas magias são 10% mais fracas, sua aura é pela metade.",
 		["Shield, resistances and the Templar aura. Price: little damage."] =
-			"Escudo, resistências e a aura do Templar. Preço: pouco dano.",
+			"Escudo, resistências e a aura do Templário. Preço: pouco dano.",
 		["Pyre Oath burns the pack around you. Price: your other damage is 25% weaker and you burn too."] =
 			"O Pyre Oath queima o bando ao seu redor. Preço: seu outro dano é 25% mais fraco e você também queima.",
 		["Shadow Twin sometimes strikes twice, Cascade Edge bursts on crits. Price: you take 6% more damage, non-crits 5% weaker."] =
@@ -4182,11 +4186,11 @@ return {
 		["The price changed since the preview. Open the build again."] =
 			"O preço mudou desde a prévia. Abra a build de novo.",
 		["You need %s gold coins (carried or in the bank) to reset your tree first."] =
-			"Você precisa de %s gold coins (na bolsa ou no banco) para resetar sua árvore primeiro.",
+			"Você precisa de %s moedas de ouro (na bolsa ou no banco) para resetar sua árvore primeiro.",
 		["Auto build: %d nodes now allocated, %d taken back%s."] =
 			"Auto build: %d nós alocados agora, %d devolvidos%s.",
 		["for %s gold coins"] =
-			"por %s gold coins",
+			"por %s moedas de ouro",
 		["(free)"] =
 			"(grátis)",
 		["Auto build: %d nodes added, %d in all."] =
@@ -4203,9 +4207,9 @@ return {
 			"Não foi possível montar a prévia. Tente outra build ou tente mais tarde.",
 		-- Service NPCs (service_npcs*.lua, data/npc/scripts/chaos_service_npc.lua and the five NPC XMLs)
 		["%s has %d free houses, the cheapest: %s. Say {buy} and a name."] =
-			"%s tem %d casas livres, as mais baratas: %s. Diga {buy} e um nome.",
+			"%s tem %d casas livres, as mais baratas: %s. Diga {comprar} e um nome.",
 		["%s in %s costs %s gold coins, paid from your backpack and then the bank. Do you want it? Say {yes}."] =
-			"%s em %s custa %s gold coins, pagos da sua mochila e depois do banco. Quer? Diga {yes}.",
+			"%s em %s custa %s moedas de ouro, pagos da sua mochila e depois do banco. Quer? Diga {sim}.",
 		["%s is yours. Keep the rent in your bank, or the house returns to me."] =
 			"%s é sua. Deixe o aluguel no banco, ou a casa volta para mim.",
 		["A class change takes a token from the store, and you have %d. The window shows the free switch of an old character as well."] =
@@ -4219,7 +4223,7 @@ return {
 		["As you wish."] =
 			"Como quiser.",
 		["Cassian Auric. I keep the gold that you cannot carry. Ask to {open} your account."] =
-			"Cassian Auric. Guardo o ouro que você não consegue carregar. Peça para {open} sua conta.",
+			"Cassian Auric. Guardo o ouro que você não consegue carregar. Peça para {abrir} sua conta.",
 		["Come again, |PLAYERNAME|."] =
 			"Volte sempre, |PLAYERNAME|.",
 		["Come back for it any time, |PLAYERNAME|."] =
@@ -4229,13 +4233,13 @@ return {
 		["Familiars are not on this server."] =
 			"Não há familiares neste servidor.",
 		["Free houses by town: %s. Ask for the {list} of a town."] =
-			"Casas livres por cidade: %s. Peça a {list} de uma cidade.",
+			"Casas livres por cidade: %s. Peça a {lista} de uma cidade.",
 		["Good day, |PLAYERNAME|. A roof of your own? Ask for the {list} of free houses, or say {buy} and a name."] =
-			"Bom dia, |PLAYERNAME|. Um teto só seu? Peça a {list} das casas livres, ou diga {buy} e um nome.",
+			"Bom dia, |PLAYERNAME|. Um teto só seu? Peça a {lista} das casas livres, ou diga {comprar} e um nome.",
 		["Good hunting, |PLAYERNAME|."] =
 			"Boa caçada, |PLAYERNAME|.",
 		["Halvard Deedkeeper. I sell the free houses of the land and take back the ones you leave. Ask for the {list}, or say {buy} and a house name."] =
-			"Halvard Deedkeeper. Vendo as casas livres da terra e recebo de volta as que você deixa. Peça a {list}, ou diga {buy} e o nome da casa.",
+			"Halvard Deedkeeper. Vendo as casas livres da terra e recebo de volta as que você deixa. Peça a {lista}, ou diga {comprar} e o nome da casa.",
 		["Here is the ledger. A boss that is out of reach can be fought in a pocket of its own: the Pocket button spends a charge."] =
 			"Aqui está o registro. Um chefe fora de alcance pode ser enfrentado num bolso só dele: o botão Pocket gasta uma carga.",
 		["Houses are not for sale on this server."] =
@@ -4278,7 +4282,7 @@ return {
 		["Pell Ashmere. I see to your name, your class, your familiar, your plate frame and your web shop orders. Ask what you need."] =
 			"Pell Ashmere. Cuido do seu nome, da sua classe, do seu familiar, da moldura da placa e dos pedidos da loja web. Diga o que precisa.",
 		["Say {sell} and the name of the one who buys it. Both of you must be here."] =
-			"Diga {sell} e o nome de quem compra. Vocês dois precisam estar aqui.",
+			"Diga {vender} e o nome de quem compra. Vocês dois precisam estar aqui.",
 		["Tavish Coldhand. I keep the supply stash of every adventurer. Ask me to open your {stash}."] =
 			"Tavish Coldhand. Guardo o estoque de suprimentos de todo aventureiro. Peça para abrir seu {stash}.",
 		["That cannot be done now."] =
@@ -4306,32 +4310,32 @@ return {
 		["Welcome, |PLAYERNAME|. What you cannot carry, I keep. Shall I open your {stash}?"] =
 			"Bem-vindo, |PLAYERNAME|. O que você não consegue carregar, eu guardo. Abro seu {stash}?",
 		["Welcome, |PLAYERNAME|. Your gold is safe with me. Shall I {open} your account?"] =
-			"Bem-vindo, |PLAYERNAME|. Seu ouro está seguro comigo. Devo {open} sua conta?",
+			"Bem-vindo, |PLAYERNAME|. Seu ouro está seguro comigo. Devo {abrir} sua conta?",
 		-- Veyra the Apothecary (hub supplies; apothecary_config.lua, data/npc/Veyra the Apothecary.xml)
 		["Welcome, |PLAYERNAME|. Draughts for the living, runes for the bold, rope for the deep. Ask for a {trade}, or an {upgrade} for your Everfull flask."] =
-			"Bem-vindo, |PLAYERNAME|. Poções para os vivos, runas para os ousados, corda para as profundezas. Peça uma {trade}, ou um {upgrade} do seu frasco Everfull.",
+			"Bem-vindo, |PLAYERNAME|. Poções para os vivos, runas para os ousados, corda para as profundezas. Peça uma {troca}, ou para {melhorar} o seu frasco Everfull.",
 		["Drink before the dark does, |PLAYERNAME|."] = "Beba antes que a escuridão o faça, |PLAYERNAME|.",
 		["The shelves keep until you return."] = "As prateleiras esperam até você voltar.",
 		["Every potion is sold one at a time. The bulk packs are in the store."] =
 			"Cada poção é vendida uma de cada vez. Os pacotes grandes ficam na loja.",
 		["Veyra, apothecary. I sell potions of every tier one at a time, the runes hunters ask for most, and rope, shovel, torch and backpack. Ask for a {trade}, or an {upgrade} for your Everfull flask."] =
-			"Veyra, boticária. Vendo poções de todos os níveis, uma de cada vez, as runas que os caçadores mais pedem, e corda, pá, tocha e mochila. Peça uma {trade}, ou um {upgrade} do seu frasco Everfull.",
+			"Veyra, boticária. Vendo poções de todos os níveis, uma de cada vez, as runas que os caçadores mais pedem, e corda, pá, tocha e mochila. Peça uma {troca}, ou para {melhorar} o seu frasco Everfull.",
 		["Health, mana and spirit draughts from the small to the supreme, each for a level. In bulk the store sells packs of one hundred for less. Ask for a {trade}, or an {upgrade} for your Everfull flask."] =
-			"Poções de vida, mana e espírito, da pequena à suprema, cada uma para um nível. Em grande quantidade, a loja vende pacotes de cem por menos. Peça uma {trade}, ou um {upgrade} do seu frasco Everfull.",
+			"Poções de vida, mana e espírito, da pequena à suprema, cada uma para um nível. Em grande quantidade, a loja vende pacotes de cem por menos. Peça uma {troca}, ou para {melhorar} o seu frasco Everfull.",
 		["No potion leaves a flask now. Old empty ones I still buy, five gold each. An Everfull flask I can {upgrade}."] =
-			"Nenhuma poção deixa frasco agora. Os velhos frascos vazios eu ainda compro, cinco de ouro cada. Um frasco Everfull eu posso dar {upgrade}.",
+			"Nenhuma poção deixa frasco agora. Os velhos frascos vazios eu ainda compro, cinco de ouro cada. Um frasco Everfull eu posso {melhorar}.",
 		["A %s is for level %d and up, and you are not there yet."] =
 			"Uma %s é para o nível %d ou mais, e você ainda não chegou lá.",
 		["Which house? Say {buy} and its name; ask for the {list} to hear the free ones."] =
-			"Qual casa? Diga {buy} e o nome dela; peça a {list} para ouvir as livres.",
+			"Qual casa? Diga {comprar} e o nome dela; peça a {lista} para ouvir as livres.",
 		["You already own a house. Leave it first."] =
 			"Você já tem uma casa. Deixe-a primeiro.",
 		["You need %d gold coins (carried or in the bank) for that house."] =
-			"Você precisa de %d gold coins (na bolsa ou no banco) para essa casa.",
+			"Você precisa de %d moedas de ouro (na bolsa ou no banco) para essa casa.",
 		["Your account holds %s gold coins."] =
-			"Sua conta guarda %s gold coins.",
+			"Sua conta guarda %s moedas de ouro.",
 		["Your account is open. You can deposit, withdraw or transfer gold. Your balance is %s gold coins."] =
-			"Sua conta está aberta. Você pode depositar, sacar ou transferir ouro. Seu saldo é %s gold coins.",
+			"Sua conta está aberta. Você pode depositar, sacar ou transferir ouro. Seu saldo é %s moedas de ouro.",
 		["Your gold sleeps safe, |PLAYERNAME|."] =
 			"Seu ouro dorme seguro, |PLAYERNAME|.",
 		["Your plate frames are in the window. Pick one, or switch it off."] =
@@ -4380,17 +4384,17 @@ return {
 		["%s has fallen! The harvest is safe... for now."] = "%s caiu! A colheita está a salvo... por enquanto.",
 		["First Hollow King of the day: %d hollow candy."] = "Primeiro Hollow King do dia: %d hollow candy.",
 		["Shh, |PLAYERNAME|. The dead are listening. Bring me hollow candy and I will {trade}; ask me about the {harvest} if you dare."] =
-			"Psiu, |PLAYERNAME|. Os mortos estão ouvindo. Traga hollow candy e eu faço {trade}; pergunte sobre a {harvest} se tiver coragem.",
+			"Psiu, |PLAYERNAME|. Os mortos estão ouvindo. Traga hollow candy e eu faço uma {troca}; pergunte sobre a {harvest} se tiver coragem.",
 		["Keep a lantern lit, |PLAYERNAME|."] = "Mantenha uma lanterna acesa, |PLAYERNAME|.",
 		["The corn whispers your name..."] = "O milharal sussurra seu nome...",
-		["Hollow candy buys: %s. Say {buy} and the number."] = "Hollow candy compra: %s. Diga {buy} e o número.",
+		["Hollow candy buys: %s. Say {buy} and the number."] = "Hollow candy compra: %s. Diga {comprar} e o número.",
 		["That costs %d hollow candy; you carry %d."] = "Isso custa %d hollow candy; você carrega %d.",
-		["I have no such thing. Ask me to {trade}."] = "Não tenho isso. Peça para eu fazer {trade}.",
+		["I have no such thing. Ask me to {trade}."] = "Não tenho isso. Peça para eu fazer uma {troca}.",
 		["A fair trade: %s for %d hollow candy."] = "Uma troca justa: %s por %d hollow candy.",
 		["The harvest moon woke the dead of this village. Pick the pumpkins, dig the graves, and find the sexton's key: the crypt under the chapel leads to the Hollow King."] =
 			"A lua da colheita acordou os mortos desta vila. Colha as abóboras, cave as covas e encontre a sexton's key: a cripta sob a capela leva ao Hollow King.",
 		["Hessa. I buried my husband in that graveyard. Twice. Bring me hollow candy and I will {trade}."] =
-			"Hessa. Enterrei meu marido naquele cemitério. Duas vezes. Traga hollow candy e eu faço {trade}.",
+			"Hessa. Enterrei meu marido naquele cemitério. Duas vezes. Traga hollow candy e eu faço uma {troca}.",
 		-- the Christmas event (O795: xmas_event.lua, xmas_event_config.lua messages, offers and calendar)
 		["Christmas Tree"] = "Árvore de Natal",
 		["Christmas"] = "Natal",
@@ -4539,7 +4543,7 @@ return {
 		["a bow or a crossbow in your left hand"] =
 			"um arco ou uma besta na mão esquerda",
 		["a melee weapon in your left hand (the Monk line: a fist weapon or bare fists)"] =
-			"uma arma corpo a corpo na mão esquerda (a linha do Monk: uma arma de punho ou as mãos nuas)",
+			"uma arma corpo a corpo na mão esquerda (a linha do Monge: uma arma de punho ou as mãos nuas)",
 		-- Prizes into the backpack (prizes_core.lua)
 		["Your prize %s is in your Purse (the store inbox): your backpack had no room."] =
 			"Seu prêmio %s está na sua Purse (a caixa da loja): sua mochila não tinha espaço.",
@@ -4626,7 +4630,7 @@ return {
 		["The guild portal takes you to %s."] =
 			"O portal da guild leva você a %s.",
 		["Spoils of the guild boss: %s."] =
-			"Espólios do guild boss: %s.",
+			"Espólios do guild chefe: %s.",
 		["Your backpack was full: the rest is in your inbox."] =
 			"Sua mochila estava cheia: o resto está na sua caixa de entrada.",
 		["%s: monsters of level %d-%d. The portal beside you leads back."] =
@@ -4637,8 +4641,8 @@ return {
 			"Seu Chaos Pact dura mais %d dia.",
 		["Your Chaos Pact runs for %d more days."] =
 			"Seu Chaos Pact dura mais %d dias.",
-		["Today's %d Pact Marks wait in Character > Chaos Pact."] =
-			"Os %d Pact Marks de hoje esperam em Character > Chaos Pact.",
+		["Today's %d Pact Marks wait in Hero > Chaos Pact."] =
+			"Os %d Pact Marks de hoje esperam em Herói > Chaos Pact.",
 		["Your Chaos Pact has ended. Nothing is lost: stash slots beyond your own expansions are withdraw-only, extra market offers run until they end, extra saved builds can be loaded or deleted."] =
 			"Seu Chaos Pact acabou. Nada se perde: os slots de stash além das suas expansões só permitem retirar, as ofertas extras do mercado correm até terminar e as builds extras salvas podem ser carregadas ou apagadas.",
 		["Event active - %s"] =
@@ -4653,10 +4657,10 @@ return {
 		["Monsters drop 25% more Chaos loot."] = "Os monstros largam 25% mais loot Chaos.",
 		["Ritual of Training"] = "Ritual do Treino",
 		["Skill and magic level training gives 25% more tries."] =
-			"O treino de skill e de magic level dá 25% mais tries.",
-		["Ritual of Rifts"] = "Ritual das Fendas",
+			"O treino de skill e de nível mágico dá 25% mais tries.",
+		["Ritual of Rifts"] = "Ritual das Rifts",
 		["Rift chests are 25% richer."] = "Os baús das rifts ficam 25% mais ricos.",
-		["a world boss"] = "um world boss",
+		["a world boss"] = "um chefe de mundo",
 		["an invasion"] = "uma invasão",
 		["Weekend Ritual - %s: %s Until %s at %s."] =
 			"Ritual do Fim de Semana - %s: %s Até %s às %s.",
@@ -4740,7 +4744,7 @@ return {
 		["Through the Breach"] = "Pela Brecha",
 		["Deeper Wounds"] = "Feridas Mais Fundas",
 		["Edge of Ruin"] = "Beira da Ruína",
-		["Rift Sealer"] = "Selador de Fendas",
+		["Rift Sealer"] = "Selador de Rifts",
 		["Keybearer"] = "Portador da Chave",
 		["Lord of Thresholds"] = "Senhor dos Limiares",
 		["Flawless Seal"] = "Selo Impecável",
@@ -4750,12 +4754,12 @@ return {
 		["Withered, Not Broken"] = "Murcho, Não Quebrado",
 		["Brute Force"] = "Força Bruta",
 		["Swarm Breaker"] = "Quebra-Enxames",
-		["Omen Breaker"] = "Quebra-Presságios",
+		["Omen Breaker"] = "Quebra-Omens",
 		["Red Night Ends"] = "A Noite Rubra Acaba",
 		["Uncrowned"] = "Sem Coroa",
 		["Eye of the Storm"] = "Olho da Tempestade",
-		["Herald of Omens"] = "Arauto dos Presságios",
-		["Beyond the Omen"] = "Além do Presságio",
+		["Herald of Omens"] = "Arauto dos Omens",
+		["Beyond the Omen"] = "Além do Omen",
 		["The Moon Sets Red"] = "A Lua Se Põe Rubra",
 		["Nothing Left to Crown"] = "Nada Resta para Coroar",
 		["The Sky Falls Silent"] = "O Céu Cai em Silêncio",
@@ -4831,7 +4835,7 @@ return {
 		["Living Legend"] = "Lenda Viva",
 		["Keeper of the Pyres"] = "Guardião das Piras",
 		["Hammer of the Compact"] = "Martelo do Pacto",
-		["Chorister of the Rift"] = "Corista da Fenda",
+		["Chorister of the Rift"] = "Corista da Rift",
 		["Bound by Thorn"] = "Preso por Espinhos",
 		["Oath of Four Banners"] = "Juramento dos Quatro Estandartes",
 		["Deep Delver"] = "Explorador das Profundezas",
@@ -4867,91 +4871,91 @@ return {
 		["Out of the Frying Pan"] = "Da Frigideira ao Fogo",
 		["The Ashen Pilgrimage"] = "A Peregrinação das Cinzas",
 		["First Embers"] = "Primeiras Brasas",
-		["Learn the ways of the season: rifts, bounties, the hunt."] = "Aprenda os caminhos da temporada: fendas, recompensas, a caçada.",
+		["Learn the ways of the season: rifts, bounties, the hunt."] = "Aprenda os caminhos da temporada: Rifts, recompensas, a caçada.",
 		["Reach level 100"] = "Chegue ao nível 100",
-		["Seal a tier 1 rift"] = "Sele uma fenda de tier 1",
-		["Defeat a world boss"] = "Derrote um chefe mundial",
+		["Seal a tier 1 rift"] = "Sele uma Rift de tier 1",
+		["Defeat a world boss"] = "Derrote um chefe de mundo",
 		["Complete 5 bounty contracts"] = "Complete 5 contratos de recompensa",
-		["Finish a bestiary kill task"] = "Termine uma tarefa de caça do bestiário",
+		["Finish a bestiary kill task"] = "Termine uma kill task do bestiário",
 		["Slay 50 magic, rare or legendary monsters"] = "Mate 50 monstros mágicos, raros ou lendários",
 		["Use 5 crafting orbs"] = "Use 5 orbes de criação",
 		["Magma Monocle appearance"] = "Aparência Magma Monocle",
 		["Ash and Iron"] = "Cinza e Ferro",
-		["Dungeons, factions and the hunt in numbers."] = "Masmorras, facções e a caçada em números.",
+		["Dungeons, factions and the hunt in numbers."] = "Dungeons, facções e a caçada em números.",
 		["Reach level 200"] = "Chegue ao nível 200",
-		["Seal a tier 4 rift"] = "Sele uma fenda de tier 4",
-		["Clear a dungeon"] = "Conclua uma masmorra",
+		["Seal a tier 4 rift"] = "Sele uma Rift de tier 4",
+		["Clear a dungeon"] = "Conclua uma dungeon",
 		["Become Trusted by a faction"] = "Torne-se Confiável para uma facção",
 		["Fight in an invasion"] = "Lute em uma invasão",
 		["Slay 500 monsters in a party"] = "Mate 500 monstros em grupo",
-		["Earn 10 Rift Atlas points"] = "Ganhe 10 pontos do Atlas de Fendas",
-		["Hardcore: seal a rift without a death"] = "Hardcore: sele uma fenda sem morrer",
+		["Earn 10 Rift Atlas points"] = "Ganhe 10 pontos do Atlas de Rifts",
+		["Hardcore: seal a rift without a death"] = "Hardcore: sele uma Rift sem morrer",
 		["Magma Coat appearance"] = "Aparência Magma Coat",
 		["The Burning Road"] = "A Estrada em Chamas",
 		["The Ember Descent, the Infinity Tower and the world's bosses."] = "A Descida das Brasas, a Torre Infinita e os chefes do mundo.",
 		["Reach level 300"] = "Chegue ao nível 300",
-		["Seal a tier 6 rift"] = "Sele uma fenda de tier 6",
+		["Seal a tier 6 rift"] = "Sele uma Rift de tier 6",
 		["Reach room 6 of the Ember Descent"] = "Chegue à sala 6 da Descida das Brasas",
-		["Defeat 3 world bosses"] = "Derrote 3 chefes mundiais",
+		["Defeat 3 world bosses"] = "Derrote 3 chefes de mundo",
 		["Clear 10 floors of the Infinity Tower in one run"] = "Conclua 10 andares da Torre Infinita em uma só tentativa",
 		["Defend a city from an invasion"] = "Defenda uma cidade de uma invasão",
 		["Find a unique item"] = "Encontre um item único",
 		["Add 500 points to the community goal"] = "Adicione 500 pontos à meta da comunidade",
 		["Self-Found: use 50 crafting orbs"] = "Self-Found: use 50 orbes de criação",
 		["Magma Legs appearance"] = "Aparência Magma Legs",
-		["Omens in the Ash"] = "Presságios na Cinza",
-		["The Omen guardians wake. Bind your craft to the market of orbs."] = "Os guardiões dos Presságios despertam. Una seu ofício ao mercado de orbes.",
+		["Omens in the Ash"] = "Omens na Cinza",
+		["The Omen guardians wake. Bind your craft to the market of orbs."] = "Os guardiões dos Omens despertam. Una seu ofício ao mercado de orbes.",
 		["Reach level 400"] = "Chegue ao nível 400",
-		["Slay an Omen guardian"] = "Mate um guardião de Presságio",
-		["Seal a tier 8 rift"] = "Sele uma fenda de tier 8",
+		["Slay an Omen guardian"] = "Mate um guardião do Omen",
+		["Seal a tier 8 rift"] = "Sele uma Rift de tier 8",
 		["Complete 25 bounty contracts"] = "Complete 25 contratos de recompensa",
 		["Become Honored by a faction"] = "Torne-se Honrado por uma facção",
 		["Clear the Ember Descent"] = "Conclua a Descida das Brasas",
 		["Place an order on the Orb Exchange"] = "Faça uma ordem na Bolsa de Orbes",
 		["Self-Found: use 150 crafting orbs"] = "Self-Found: use 150 orbes de criação",
-		["Earn 30 Rift Atlas points"] = "Ganhe 30 pontos do Atlas de Fendas",
+		["Earn 30 Rift Atlas points"] = "Ganhe 30 pontos do Atlas de Rifts",
 		["Magma Boots appearance"] = "Aparência Magma Boots",
 		["The Ashen Sepulchre"] = "O Sepulcro das Cinzas",
-		["Gather a raid. Hunt every Omen."] = "Reúna uma raid. Cace todos os Presságios.",
+		["Gather a raid. Hunt every Omen."] = "Reúna uma raid. Cace todos os Omens.",
 		["Reach level 500"] = "Chegue ao nível 500",
 		["Defeat a boss of the Ashen Sepulchre"] = "Derrote um chefe do Sepulcro das Cinzas",
-		["Slay 3 Omen guardians"] = "Mate 3 guardiões de Presságio",
-		["Seal a tier 10 rift"] = "Sele uma fenda de tier 10",
+		["Slay 3 Omen guardians"] = "Mate 3 guardiões do Omen",
+		["Seal a tier 10 rift"] = "Sele uma Rift de tier 10",
 		["Complete 10 bestiary entries"] = "Complete 10 entradas do bestiário",
 		["Use an Orb of Grafting"] = "Use um Orb of Grafting",
 		["Clear 25 floors of the Infinity Tower in one run"] = "Conclua 25 andares da Torre Infinita em uma só tentativa",
 		["Hardcore: reach level 550"] = "Hardcore: chegue ao nível 550",
 		["Fiery Spike Sword appearance"] = "Aparência Fiery Spike Sword",
-		["Ascended Omens"] = "Presságios Ascendidos",
-		["The Omens ascend. Clear the Sepulchre to its last door."] = "Os Presságios ascendem. Percorra o Sepulcro até a última porta.",
+		["Ascended Omens"] = "Ascended Omens",
+		["The Omens ascend. Clear the Sepulchre to its last door."] = "Os Omens ascendem. Percorra o Sepulcro até a última porta.",
 		["Reach level 650"] = "Chegue ao nível 650",
-		["Slay an Ascended Omen"] = "Mate um Presságio Ascendido",
+		["Slay an Ascended Omen"] = "Mate um Ascended Omen",
 		["Clear the Ashen Sepulchre"] = "Conclua o Sepulcro das Cinzas",
-		["Earn 50 Rift Atlas points"] = "Ganhe 50 pontos do Atlas de Fendas",
-		["Defeat 10 world bosses"] = "Derrote 10 chefes mundiais",
+		["Earn 50 Rift Atlas points"] = "Ganhe 50 pontos do Atlas de Rifts",
+		["Defeat 10 world bosses"] = "Derrote 10 chefes de mundo",
 		["Reach room 10 of the Ember Descent"] = "Chegue à sala 10 da Descida das Brasas",
 		["Self-Found: own an item with 5 modifiers"] = "Self-Found: tenha um item com 5 modificadores",
 		["Fiery Rainbow Shield appearance"] = "Aparência Fiery Rainbow Shield",
 		["The Cinderheart"] = "O Coração de Cinzas",
 		["Face the heart of the fire."] = "Encare o coração do fogo.",
 		["Reach level 750"] = "Chegue ao nível 750",
-		["Slay 3 Ascended Omens"] = "Mate 3 Presságios Ascendidos",
+		["Slay 3 Ascended Omens"] = "Mate 3 Ascended Omens",
 		["Slay the Cinderheart"] = "Mate o Cinderheart",
 		["Clear the Ashen Sepulchre 3 times"] = "Conclua o Sepulcro das Cinzas 3 vezes",
-		["Seal a tier 12 rift"] = "Sele uma fenda de tier 12",
+		["Seal a tier 12 rift"] = "Sele uma Rift de tier 12",
 		["Become Revered by a faction"] = "Torne-se Reverenciado por uma facção",
 		["Clear 40 floors of the Infinity Tower in one run"] = "Conclua 40 andares da Torre Infinita em uma só tentativa",
-		["Hardcore: seal 5 rifts without a death"] = "Hardcore: sele 5 fendas sem morrer",
+		["Hardcore: seal 5 rifts without a death"] = "Hardcore: sele 5 Rifts sem morrer",
 		["Retro Knight outfit"] = "Outfit Retro Knight",
 		["Ash Eternal"] = "Cinza Eterna",
 		["The end of the pilgrimage. Few walk this far."] = "O fim da peregrinação. Poucos chegam até aqui.",
 		["Reach level 900"] = "Chegue ao nível 900",
 		["Clear the Ashen Sepulchre without a death"] = "Conclua o Sepulcro das Cinzas sem morrer",
-		["Earn 75 Rift Atlas points"] = "Ganhe 75 pontos do Atlas de Fendas",
-		["Seal a tier 15 rift"] = "Sele uma fenda de tier 15",
+		["Earn 75 Rift Atlas points"] = "Ganhe 75 pontos do Atlas de Rifts",
+		["Seal a tier 15 rift"] = "Sele uma Rift de tier 15",
 		["Become Exalted by a faction"] = "Torne-se Exaltado por uma facção",
 		["Complete 100 bounty contracts"] = "Complete 100 contratos de recompensa",
-		["Defeat 25 world bosses"] = "Derrote 25 chefes mundiais",
+		["Defeat 25 world bosses"] = "Derrote 25 chefes de mundo",
 		["Hardcore: reach level 1000"] = "Hardcore: chegue ao nível 1000",
 		["Self-Found: own an item with a legendary power"] = "Self-Found: tenha um item com um poder lendário",
 		["Fire Panther mount"] = "Montaria Fire Panther",
@@ -4968,14 +4972,14 @@ return {
 		["Objective done: %s"] = "Objetivo cumprido: %s",
 		["Chapter complete: %s"] = "Capítulo completo: %s",
 		-- Conquest Tokens source and group labels (conquest_config.lua)
-		["Ascended Omen"] = "Presságio Ascendido",
+		["Ascended Omen"] = "Ascended Omen",
 		["Ascended unique"] = "Único Ascendido",
 		["Boss unique"] = "Único de chefe",
 		["Boss uniques"] = "Únicos de chefe",
 		["Descent boss"] = "chefe da Descida",
 		["Monster unique"] = "Único de monstro",
 		["Monster uniques"] = "Únicos de monstro",
-		["Omen guardian"] = "guardião de Presságio",
+		["Omen guardian"] = "guardião do Omen",
 		["Raid unique"] = "Único de raid",
 		["Raid uniques"] = "Únicos de raid",
 		["Sepulchre boss"] = "chefe do Sepulcro",
@@ -4986,8 +4990,8 @@ return {
 		["Normal"] = "Normal",
 		["Set pieces"] = "Peças de set",
 		["boss"] = "chefe",
-		["dungeon boss"] = "chefe de masmorra",
-		["dungeon clear"] = "masmorra concluída",
+		["dungeon boss"] = "chefe de dungeon",
+		["dungeon clear"] = "dungeon concluída",
 		["goal"] = "meta",
 		["guild boss"] = "chefe de guilda",
 		["invasion"] = "invasão",
@@ -4997,10 +5001,10 @@ return {
 		["pocket boss"] = "chefe de bolso",
 		["raid boss"] = "chefe de raid",
 		["salvage"] = "desmanche",
-		["sealed rift"] = "fenda selada",
+		["sealed rift"] = "Rift selada",
 		["tower boss"] = "chefe da torre",
 		["trial boss"] = "chefe de prova",
-		["world boss"] = "chefe mundial",
+		["world boss"] = "chefe de mundo",
 
 		-- Staff command replies and a few small player lines (O147)
 		["You are opening a town portal."] = "Você está abrindo um portal da cidade.",
@@ -5070,7 +5074,7 @@ return {
 		["%s is not online."] = "%s não está online.",
 		["Unknown faction %s."] = "Facção desconhecida: %s.",
 		["Gamble odds: %s"] = "Chances do gamble: %s",
-		["%s: this week's guild boss row reset."] = "%s: a linha do guild boss desta semana foi zerada.",
+		["%s: this week's guild boss row reset."] = "%s: a linha do guild chefe desta semana foi zerada.",
 		["%s: today's pocket charges are back."] = "%s: as cargas de pocket de hoje voltaram.",
 		["%s gathering nodes on the map."] = "%s nós de coleta no mapa.",
 		["Unknown profession %s."] = "Profissão desconhecida: %s.",
@@ -5211,9 +5215,9 @@ return {
 		["There is no town portal on the island yet: finish or skip the tutorial first."] = "Ainda não há town portal na ilha: termine ou pule o tutorial primeiro.",
 		["You have no home town to open a portal to."] = "Você não tem cidade natal para abrir um portal.",
 		["You cannot open a town portal in an arena match."] = "Você não pode abrir um town portal numa partida de arena.",
-		["You cannot open a town portal in the world boss arena."] = "Você não pode abrir um town portal na arena do world boss.",
+		["You cannot open a town portal in the world boss arena."] = "Você não pode abrir um town portal na arena do chefe de mundo.",
 		["You cannot open a town portal during a guild siege."] = "Você não pode abrir um town portal durante um cerco de guild.",
-		["A rift holds you: leave it through its own exit or finish it."] = "Uma fenda prende você: saia pela saída dela ou termine-a.",
+		["A rift holds you: leave it through its own exit or finish it."] = "Uma Rift prende você: saia pela saída dela ou termine-a.",
 		["A dungeon holds you: leave it through its own exit or finish it."] = "Uma dungeon prende você: saia pela saída dela ou termine-a.",
 		["The Infinity Tower holds you: leave it through its own exit."] = "A Infinity Tower prende você: saia pela saída dela.",
 		["Leave your hideout through its exit portal or Leave in the Hideout window."] = "Saia do seu hideout pelo portal de saída ou por Sair na janela do Hideout.",
@@ -5226,7 +5230,7 @@ return {
 		["Stuff for every class: %s and %s for Warriors, %s for Mystics and %s for Rangers."] =
 			"Equipamento para todas as classes: %s e %s para Warriors, %s para Mystics e %s para Rangers.",
 		["Azure Coins drop from the boss of the Azure portals and the Forbidden Chevalier, and some hunting tasks pay them."] =
-			"Azure Coins caem do chefe dos portais Azure e do Forbidden Chevalier, e algumas tarefas de caça pagam com elas.",
+			"Azure Coins caem do chefe dos portais Azure e do Forbidden Chevalier, e algumas kill tasks pagam com elas.",
 		-- Cursed Chest (cursedchest.lua, O244)
 		["A cursed chest rises where the %s fell! Use it within %d seconds if you dare: five hordes guard its loot."] =
 			"Um baú amaldiçoado surge onde o %s caiu! Use-o em %d segundos, se tiver coragem: cinco hordas guardam o tesouro.",
@@ -5344,7 +5348,7 @@ return {
 		["Your guild already owns a guild hall."] =
 			"Sua guild já tem um guild hall.",
 		["Your guild needs guild level %d for a guild hall."] =
-			"Sua guild precisa do level de guild %d para um guild hall.",
+			"Sua guild precisa do nível da guild %d para um guild hall.",
 		["The guild bank holds %s gold; the hall costs %s."] =
 			"O banco da guild tem %s de ouro; o hall custa %s.",
 		["You have %s gold; the hall costs %s."] =
@@ -5360,7 +5364,7 @@ return {
 		["Pay the hall's rent first."] =
 			"Pague primeiro o aluguel do hall.",
 		["%s needs guild level %d."] =
-			"%s precisa do level de guild %d.",
+			"%s precisa do nível da guild %d.",
 		["%s needs the %s first."] =
 			"%s precisa de %s antes.",
 		["The guild bank holds %s gold; %s costs %s."] =
@@ -5386,7 +5390,7 @@ return {
 		["Season characters cannot use the guild bank or stash while the season runs."] =
 			"Personagens da season não podem usar o banco ou o Stash da Guild enquanto a season durar.",
 		["Your guild %s reached guild level %d!%s"] =
-			"Sua guild %s chegou ao level de guild %d!%s",
+			"Sua guild %s chegou ao nível da guild %d!%s",
 		["Slow down."] =
 			"Mais devagar.",
 		["Deposit at least %s gold."] =
@@ -5410,7 +5414,7 @@ return {
 		["You withdrew %s gold to your bank balance (guild bank now %s)."] =
 			"Você sacou %s de ouro para o saldo do seu banco (banco da guild agora %s).",
 		["Your guild needs guild level %d for the guild hall scroll."] =
-			"Sua guild precisa do level de guild %d para o pergaminho do guild hall.",
+			"Sua guild precisa do nível da guild %d para o pergaminho do guild hall.",
 		["You already took today's guild hall scroll."] =
 			"Você já pegou o pergaminho do guild hall de hoje.",
 		["The scroll could not be created."] =
@@ -5532,7 +5536,7 @@ return {
 		["Each modifier only once per search."] =
 			"Cada modificador só uma vez por busca.",
 		["You need level %d to use the market."] =
-			"Você precisa do level %d para usar o mercado.",
+			"Você precisa do nível %d para usar o mercado.",
 		["This character is not saved by the server, so it cannot use the market."] =
 			"Este personagem não é salvo pelo servidor, então não pode usar o mercado.",
 		["That offer is no longer on the market."] =
@@ -5588,7 +5592,7 @@ return {
 		["Its rarity is too low."] =
 			"A raridade dele é baixa demais.",
 		["Its item level is too low."] =
-			"O item level dele é baixo demais.",
+			"O nível do item dele é baixo demais.",
 		["Its modifiers do not match."] =
 			"Os modificadores dele não combinam.",
 		["Not enough sockets."] =
@@ -5733,7 +5737,7 @@ return {
 		["You already have this build: nothing would change."] =
 			"Você já tem esta build: nada mudaria.",
 		["It takes points back, so it costs the full reset price: %s gold coins."] =
-			"Ela devolve pontos, então custa o preço cheio do reset: %s gold coins.",
+			"Ela devolve pontos, então custa o preço cheio do reset: %s moedas de ouro.",
 		["It takes points back; the reset is free (%s)."] =
 			"Ela devolve pontos; o reset é grátis (%s).",
 		["It only adds nodes: free."] =
@@ -5743,15 +5747,15 @@ return {
 		["The price changed since the preview. Preview the build again."] =
 			"O preço mudou desde a prévia. Veja a prévia da build de novo.",
 		["You need %s gold coins (carried or in the bank) to take points back for this build."] =
-			"Você precisa de %s gold coins (na mochila ou no banco) para devolver pontos nesta build.",
+			"Você precisa de %s moedas de ouro (na mochila ou no banco) para devolver pontos nesta build.",
 		["Build imported: %d nodes allocated%s."] =
 			"Build importada: %d nós alocados%s.",
 		[" for %s gold coins"] =
-			" por %s gold coins",
+			" por %s moedas de ouro",
 		[" %d nodes were left out (not enough points)."] =
 			" %d nós ficaram de fora (pontos insuficientes).",
 		["free below level %d"] =
-			"grátis abaixo do level %d",
+			"grátis abaixo do nível %d",
 		["free once after your class changed"] =
 			"grátis uma vez depois que sua classe mudou",
 		-- Player and bug reports (reports_core.lua, reports.lua)
@@ -5768,7 +5772,7 @@ return {
 		["Describe the problem in the note (reason Other)."] =
 			"Descreva o problema na nota (motivo Outro).",
 		["You need a higher level to send reports."] =
-			"Você precisa de um level maior para enviar denúncias.",
+			"Você precisa de um nível maior para enviar denúncias.",
 		["Please wait a moment before sending another report."] =
 			"Espere um momento antes de enviar outra denúncia.",
 		["You sent the most reports allowed today. Thank you; staff will look at them."] =
@@ -5889,6 +5893,8 @@ return {
 			"A aposta não pode ser negativa.",
 		["Guild wars are closed."] =
 			"As guerras de guild estão fechadas.",
+		["Guild wars are closed on a non-PvP world."] =
+			"As guerras de guild estão fechadas em um mundo sem PvP.",
 		["Only the guild leader or a vice-leader can declare war."] =
 			"Só o líder ou um vice-líder da guild pode declarar guerra.",
 		["There is no guild of that name."] =
@@ -5972,15 +5978,15 @@ return {
 		["realm"] =
 			"realm",
 		["low level"] =
-			"level baixo",
+			"nível baixo",
 		["repeat"] =
 			"repetida",
 		["The declaration could not be saved."] =
 			"A declaração não pôde ser salva.",
 		["%s declared war on %s: %s. The offer is open for %d hours."] =
 			"%s declarou guerra a %s: %s. A oferta fica aberta por %d horas.",
-		["%s declares WAR on your guild: %s. Your leader or a vice-leader can accept or decline it (Social > Guild Wars) within %d hours."] =
-			"%s declara GUERRA à sua guild: %s. Seu líder ou um vice-líder pode aceitar ou recusar em até %d horas (Social > Guild Wars).",
+		["%s declares WAR on your guild: %s. Your leader or a vice-leader can accept or decline it (Adventure > Guild Wars) within %d hours."] =
+			"%s declara GUERRA à sua guild: %s. Seu líder ou um vice-líder pode aceitar ou recusar em até %d horas (Aventura > Guerras de guild).",
 		["War declared on %s. They have %d hours to answer."] =
 			"Guerra declarada a %s. Eles têm %d horas para responder.",
 		["%s declined the war offered by %s%s."] =
@@ -6035,7 +6041,7 @@ return {
 		["You are already in %s."] =
 			"Você já está em %s.",
 		["You need level %d to enter %s."] =
-			"Você precisa do level %d para entrar em %s.",
+			"Você precisa do nível %d para entrar em %s.",
 		["Hardcore characters cannot enter the Marches: a Hardcore life is not staked in open PvP."] =
 			"Personagens Hardcore não podem entrar nas Marches: uma vida Hardcore não é arriscada em PvP aberto.",
 		["Hardcore: confirm that a defeat in the Marches may end your Hardcore run."] =
@@ -6069,7 +6075,7 @@ return {
 		["You need %d more banked embers."] =
 			"Você precisa de mais %d embers no banco.",
 		["level gap"] =
-			"diferença de level",
+			"diferença de nível",
 		["just arrived"] =
 			"acabou de chegar",
 		["The Marches cannot be reached right now."] =
@@ -6097,11 +6103,11 @@ return {
 		["You wake in %s. You are protected while you are brought to a safe exit."] =
 			"Você acorda em %s. Você está protegido enquanto é levado a uma saída segura.",
 		["%s are a PvP zone: enter through Adventure > Scorched Marches and accept the rules first."] =
-			"%s são uma zona de PvP: entre por Adventure > Scorched Marches e aceite as regras primeiro.",
+			"%s são uma zona de PvP: entre por Aventura > Scorched Marches e aceite as regras primeiro.",
 		["You left the Marches without a safe exit: your %d carried embers burned."] =
 			"Você saiu das Marches sem uma saída segura: suas %d embers carregadas queimaram.",
 		["You leave %s. %d embers banked (%d in total)%s. Spend them at the vendor: Adventure > Scorched Marches."] =
-			"Você sai de %s. %d embers guardadas (%d no total)%s. Gaste-as no vendedor: Adventure > Scorched Marches.",
+			"Você sai de %s. %d embers guardadas (%d no total)%s. Gaste-as no vendedor: Aventura > Scorched Marches.",
 		[", %d lost over the bank limit"] =
 			", %d perdidas acima do limite do banco",
 		["You leave %s."] =
@@ -6182,17 +6188,17 @@ return {
 		["%d nodes allocated."] =
 			"%d nós alocados.",
 		["You need %s gold coins (carried or in the bank) to change the effect."] =
-			"Você precisa de %s gold coins (na mochila ou no banco) para mudar o efeito.",
+			"Você precisa de %s moedas de ouro (na mochila ou no banco) para mudar o efeito.",
 		["Mastery effect changed for %s gold coins."] =
-			"Efeito de maestria mudado por %s gold coins.",
+			"Efeito de maestria mudado por %s moedas de ouro.",
 		["Mastery effect changed (free)."] =
 			"Efeito de maestria mudado (grátis).",
 		["There is nothing to reset."] =
 			"Não há nada para resetar.",
 		["You need %d gold coins (carried or in the bank) to reset your passive tree."] =
-			"Você precisa de %d gold coins (na mochila ou no banco) para resetar sua árvore passiva.",
+			"Você precisa de %d moedas de ouro (na mochila ou no banco) para resetar sua árvore passiva.",
 		["Your passive tree was reset for %d gold coins."] =
-			"Sua árvore passiva foi resetada por %d gold coins.",
+			"Sua árvore passiva foi resetada por %d moedas de ouro.",
 		["Mastery node %d is in the request twice."] =
 			"O nó de maestria %d aparece duas vezes no pedido.",
 		["Nothing is planned."] =
@@ -6263,8 +6269,8 @@ return {
 			" O motor deste servidor não tem o patch 0019: o visual foi salvo, mas ainda não aparece.",
 		["Your %s shows its own look again."] =
 			"Seu %s mostra o visual original de novo.",
-		["Choose them in Character > Transmog (account-wide, appearance only)."] =
-			"Escolha-as em Character > Transmog (vale para a conta toda, só aparência).",
+		["Choose them in Hero > Transmog (account-wide, appearance only)."] =
+			"Escolha-as em Herói > Transmog (vale para a conta toda, só aparência).",
 		-- Season join, refusals and messages
 		["%s has not started yet: it starts in %s."] =
 			"%s ainda não começou: começa em %s.",
@@ -6436,7 +6442,7 @@ return {
 		["First rift sealed"] = "Primeiro rift selado",
 		["First dungeon"] = "Primeira dungeon",
 		["First bounty contract"] = "Primeiro contrato de bounty",
-		["First world boss"] = "Primeiro world boss",
+		["First world boss"] = "Primeiro chefe de mundo",
 		["A name plate title for those who light the way."] = "Um título de placa de nome para quem ilumina o caminho.",
 		["A name plate title for a mentor who knows every road."] = "Um título de placa de nome para o mentor que conhece todas as estradas.",
 		["A name plate title for the patient guides of the realm."] = "Um título de placa de nome para os guias pacientes do reino.",
@@ -6480,11 +6486,11 @@ return {
 		["Sign-ups for this siege are closed: the guild can no longer withdraw."] =
 			"As inscrições para este cerco estão encerradas: a guild não pode mais se retirar.",
 		["Sunday"] = "Domingo",
-		["Monday"] = "Segunda-feira",
-		["Tuesday"] = "Terça-feira",
-		["Wednesday"] = "Quarta-feira",
-		["Thursday"] = "Quinta-feira",
-		["Friday"] = "Sexta-feira",
+		["Monday"] = "Segunda",
+		["Tuesday"] = "Terça",
+		["Wednesday"] = "Quarta",
+		["Thursday"] = "Quinta",
+		["Friday"] = "Sexta",
 		["Saturday"] = "Sábado",
 		["%s is signed up for the guild siege on %s (%d guild(s) so far). Members enter through the portals next to the temples when it starts."] =
 			"%s está inscrita no cerco de guilds de %s (%d guild(s) até agora). Os membros entram pelos portais ao lado dos templos quando ele começar.",
@@ -6609,7 +6615,7 @@ return {
 		["Wait %d s before calling a pet again."] = "Espere %d s antes de chamar um pet de novo.",
 		["Unknown pet."] = "Pet desconhecido.",
 		["Could not save the pet. Try again."] = "Não foi possível salvar o pet. Tente de novo.",
-		["Call it in Character > Pets."] = "Chame-o em Personagem > Pets.",
+		["Call it in Hero > Pets."] = "Chame-o em Personagem > Pets.",
 		["Wait %d s before renaming again."] = "Espere %d s antes de renomear de novo.",
 		["Pets are not allowed in %s; yours waits until you leave."] = "Pets não são permitidos em %s; o seu espera até você sair.",
 		["Your pet is now called %s."] = "Seu pet agora se chama %s.",
@@ -6618,9 +6624,9 @@ return {
 		["the arena"] = "a arena",
 		["the siege"] = "o cerco",
 		["a PvP zone"] = "uma zona PvP",
-		["a rift"] = "uma fenda",
-		["the world boss arena"] = "a arena do chefe mundial",
-		["a dungeon"] = "uma masmorra",
+		["a rift"] = "uma Rift",
+		["the world boss arena"] = "a arena do chefe de mundo",
+		["a dungeon"] = "uma dungeon",
 		["Show all"] = "Mostrar tudo",
 		-- Lean loot chain (O869: lootfilter_core.lua presets, lootfilter.lua autoloot and the filter code)
 		["Leveling"] = "Evolução",
@@ -6641,7 +6647,7 @@ return {
 		["Crafting materials, gems, keys"] = "Materiais de criação, gemas, chaves",
 		["Other loot"] = "Outro loot",
 		["Common gear"] = "Equipamento Comum",
-		["Uncommon gear"] = "Equipamento Incomum",
+		["Uncommon gear"] = "Equipamento incomum",
 		["Magic gear"] = "Equipamento Mágico",
 		["Rare gear"] = "Equipamento Raro",
 		["Magic+ glows, nothing is dimmed, autoloot as on your list."] = "Mágico+ brilha, nada é escurecido, autoloot como na sua lista.",
@@ -6794,7 +6800,7 @@ return {
 		["Best drop: rarity"] = "Melhor drop: raridade",
 		["Best drop: value"] = "Melhor drop: valor",
 		["Highest Tower floor"] = "Maior andar da Torre",
-		["Highest rift tier"] = "Maior nível de fenda",
+		["Highest rift tier"] = "Maior nível de Rift",
 		["Fastest: %s"] = "Mais rápido: %s",
 		-- O262: guild log rows and bench history lines (guild_core.lua C.logLine / C.logText, salvage_core.lua K.historyRow):
 		-- stored in English, told in the reader's language when shown
@@ -6918,8 +6924,8 @@ return {
 			"Sua vocação não tem ascensão.",
 		["You already are of that class. Your free switch (to %s) stays."] =
 			"Você já é dessa classe. Sua troca grátis (para %s) continua valendo.",
-		["You may switch once, for free, to %s (Character > Services)."] =
-			"Você pode trocar uma vez, de graça, para %s (Character > Services).",
+		["You may switch once, for free, to %s (System > Services)."] =
+			"Você pode trocar uma vez, de graça, para %s (Sistema > Serviços).",
 		["You have already ascended. Only the store's Vocation Change can change that."] =
 			"Você já ascendeu. Só o Vocation Change da loja pode mudar isso.",
 		["Choose your ascension: %s. The choice is final."] =
@@ -6932,8 +6938,8 @@ return {
 			"As classes foram refeitas: seu %s agora é %s.",
 		[" Your passive tree was reset for free; allocate your points again."] =
 			" Sua árvore passiva foi reiniciada de graça; distribua seus pontos de novo.",
-		[" You may switch to the other ascended class once, for free (%s): Character > Services, in a protection zone."] =
-			" Você pode trocar para a outra classe ascendida uma vez, de graça (%s): Character > Services, em uma zona de proteção.",
+		[" You may switch to the other ascended class once, for free (%s): System > Services, in a protection zone."] =
+			" Você pode trocar para a outra classe ascendida uma vez, de graça (%s): Sistema > Serviços, em uma zona de proteção.",
 		[" From level %d choose your ascended class at the Ascendant Oracle: %s."] =
 			" A partir do nível %d escolha sua classe ascendida no Ascendant Oracle: %s.",
 		["Bows and crossbows need no ammunition any more: %d arrow and bolt left your belongings and %d gold went to your bank account."] =
@@ -6945,7 +6951,7 @@ return {
 		["reach level %d with any character of your account"] =
 			"chegue ao nível %d com qualquer personagem da sua conta",
 		["finish its quest"] =
-			"conclua a missão dela",
+			"conclua a quest dela",
 		["earn the achievement %s"] =
 			"ganhe a conquista %s",
 		["earn %d achievement points on your account"] =
@@ -7006,23 +7012,23 @@ return {
 		["Enter the name of a player."] =
 			"Digite o nome de um jogador.",
 		["You need %s gold coins (carried or in the bank) to reset your passive tree."] =
-			"Você precisa de %s gold coins (na mochila ou no banco) para resetar sua árvore passiva.",
+			"Você precisa de %s moedas de ouro (na mochila ou no banco) para resetar sua árvore passiva.",
 		["Your passive tree was reset for %s gold coins."] =
-			"Sua árvore passiva foi resetada por %s gold coins.",
+			"Sua árvore passiva foi resetada por %s moedas de ouro.",
 		["Your passive tree was reset for free (%s)."] =
 			"Sua árvore passiva foi resetada de graça (%s).",
 		["You need %s gold coins (carried or in the bank) to reset your Paragon points."] =
-			"Você precisa de %s gold coins (na mochila ou no banco) para resetar seus pontos de Paragon.",
+			"Você precisa de %s moedas de ouro (na mochila ou no banco) para resetar seus pontos de Paragon.",
 		["You need %d gold coins (carried or in the bank) to reset your Paragon points."] =
-			"Você precisa de %d gold coins (na mochila ou no banco) para resetar seus pontos de Paragon.",
+			"Você precisa de %d moedas de ouro (na mochila ou no banco) para resetar seus pontos de Paragon.",
 		["Your Paragon points were reset for %s gold coins."] =
-			"Seus pontos de Paragon foram resetados por %s gold coins.",
+			"Seus pontos de Paragon foram resetados por %s moedas de ouro.",
 		["Your Paragon points were reset for %d gold coins."] =
-			"Seus pontos de Paragon foram resetados por %d gold coins.",
+			"Seus pontos de Paragon foram resetados por %d moedas de ouro.",
 		["Your Paragon points were reset for free (%s)."] =
 			"Seus pontos de Paragon foram resetados de graça (%s).",
 		["You need %s gold coins (carried or in the bank) to refund a node."] =
-			"Você precisa de %s gold coins (na mochila ou no banco) para devolver um nó.",
+			"Você precisa de %s moedas de ouro (na mochila ou no banco) para devolver um nó.",
 		["That node is not allocated."] =
 			"Esse nó não está alocado.",
 		["Other allocated nodes depend on that node: refund the nodes further out first."] =
@@ -7146,7 +7152,7 @@ return {
 		["The crate could not reach your backpack or your inbox. Your gold is in your bank account."] =
 			"A caixa não coube na sua mochila nem na sua caixa de entrada. Seu ouro está na sua conta bancária.",
 		["The seal breaks: a [%s] %s (item level %d) for %s gold.%s"] =
-			"O selo se rompe: um [%s] %s (item level %d) por %s de ouro.%s",
+			"O selo se rompe: um [%s] %s (nível do item %d) por %s de ouro.%s",
 		["One crate at a time."] =
 			"Uma caixa de cada vez.",
 		["The Gambler shakes his head. Try again."] =
@@ -7209,8 +7215,8 @@ return {
 			"Todos saíram do pocket.",
 		["This pocket is not yours: you were sent to your temple."] =
 			"Este pocket não é seu: você foi levado ao seu templo.",
-		["Choose it in Character > Portal Style."] =
-			"Escolha em Character > Portal Style.",
+		["Choose it in Hero > Portal Style."] =
+			"Escolha em Herói > Estilo do portal.",
 		["There is no room for a portal here."] =
 			"Não há espaço para um portal aqui.",
 		["The temple is crowded with portals; try again in a moment."] =
@@ -7336,7 +7342,7 @@ return {
 		["There is no modifier left that this Rift Key could get."] =
 			"Não sobrou nenhum modificador que esta Rift Key possa receber.",
 		["Rift Keys have no sockets."] =
-			"Rift Keys não têm sockets.",
+			"Rift Keys não têm encaixes.",
 		["This orb does not work on Rift Keys."] =
 			"Este orbe não funciona em Rift Keys.",
 		["This orb works only on a Normal waystone (no modifiers)."] =
@@ -7348,7 +7354,7 @@ return {
 		["A Magic waystone carries one prefix and one suffix: an Orb of Fate makes it Rare."] =
 			"Um waystone Mágico tem um prefixo e um sufixo: um Orb of Fate o torna Raro.",
 		["Waystones have no sockets."] =
-			"Waystones não têm sockets.",
+			"Waystones não têm encaixes.",
 		["This orb does not work on waystones."] =
 			"Este orbe não funciona em waystones.",
 		["No modifier of this item can rise: bound ones stay and the top tier is the limit."] =
@@ -7362,21 +7368,21 @@ return {
 		["There is no room for the item."] =
 			"Não há espaço para o item.",
 		["This item cannot have sockets."] =
-			"Este item não pode ter sockets.",
+			"Este item não pode ter encaixes.",
 		["A unique item has a fixed socket; orbs cannot change it."] =
-			"Um item único tem socket fixo; orbes não podem alterá-lo.",
+			"Um item único tem encaixe fixo; orbes não podem alterá-lo.",
 		["This item already has the most sockets it can have."] =
-			"Este item já tem o máximo de sockets possível.",
+			"Este item já tem o máximo de encaixes possível.",
 		["This item has no sockets."] =
-			"Este item não tem sockets.",
+			"Este item não tem encaixes.",
 		["There is no gem in that socket."] =
-			"Não há gema nesse socket.",
-		["This item has no free socket. Take a gem out at the crafting bench (Economy > Crafting Bench) first."] =
-			"Este item não tem socket livre. Retire uma gema na crafting bench (Economy > Crafting Bench) primeiro.",
+			"Não há gema nesse encaixe.",
+		["This item has no free socket. Take a gem out at the crafting bench (Trade > Crafting Bench) first."] =
+			"Este item não tem encaixe livre. Retire uma gema na crafting bench (Comércio > Crafting Bench) primeiro.",
 		["That is not a gem."] =
 			"Isso não é uma gema.",
 		["%s socketed into %s (socket %d): %s."] =
-			"%s encaixado em %s (socket %d): %s.",
+			"%s encaixado em %s (encaixe %d): %s.",
 		["Three %s became a %s.%s"] =
 			"Três %s viraram um(a) %s.%s",
 		["Taking the %s out unharmed costs %d gold (bank or backpack)."] =
@@ -7398,23 +7404,23 @@ return {
 		["This spell already has a brand; one brand per spell."] =
 			"Esta magia já tem uma brand; uma brand por magia.",
 		["This spell has no free socket. Take a rune out first."] =
-			"Esta magia não tem socket livre. Retire uma runa primeiro.",
+			"Esta magia não tem encaixe livre. Retire uma runa primeiro.",
 		["That socket is not open yet."] =
-			"Esse socket ainda não está aberto.",
+			"Esse encaixe ainda não está aberto.",
 		["There is no rune in that socket."] =
-			"Não há runa nesse socket.",
+			"Não há runa nesse encaixe.",
 		["The third socket of this spell is open already."] =
-			"O terceiro socket desta magia já está aberto.",
+			"O terceiro encaixe desta magia já está aberto.",
 		["The third socket needs level %d for this spell."] =
-			"O terceiro socket precisa do nível %d para esta magia.",
+			"O terceiro encaixe precisa do nível %d para esta magia.",
 		["You do not carry that rune."] =
 			"Você não carrega essa runa.",
 		["You need level %d to cast %s."] =
 			"Você precisa do nível %d para lançar %s.",
 		["Opening the third socket takes %d %s."] =
-			"Abrir o terceiro socket custa %d %s.",
+			"Abrir o terceiro encaixe custa %d %s.",
 		["The third support socket of %s is open (%d %s used)."] =
-			"O terceiro socket de suporte de %s está aberto (%d %s usados).",
+			"O terceiro encaixe de suporte de %s está aberto (%d %s usados).",
 		["Three %ss became one %s.%s"] =
 			"Três %ss viraram uma %s.%s",
 		-- Buff bar descriptions (lib/chaos_buffs.lua, translated in buffbar.lua; O147 round 5)
@@ -7423,7 +7429,7 @@ return {
 		["More Chaos loot from monsters for everyone."] =
 			"Mais loot Chaos dos monstros para todos.",
 		["Skill and magic level training is faster for everyone."] =
-			"O treino de skills e de magic level está mais rápido para todos.",
+			"O treino de skills e de nível mágico está mais rápido para todos.",
 		["Magic and rare monsters appear more often everywhere."] =
 			"Monstros mágicos e raros aparecem com mais frequência em todo lugar.",
 		["A held invasion rewards extra experience."] =
@@ -7463,7 +7469,7 @@ return {
 		["Your distance skill and critical chance are higher."] =
 			"Seu skill de distância e sua chance de crítico estão maiores.",
 		["Your magic level is higher and mana comes back faster."] =
-			"Seu magic level está maior e a mana volta mais rápido.",
+			"Seu nível mágico está maior e a mana volta mais rápido.",
 		["Your blade and shuriken skill and your evasion are higher."] =
 			"Seu skill de lâmina e shuriken e sua esquiva estão maiores.",
 		["Your minions hit harder and your death spells deal more."] =
@@ -7509,7 +7515,7 @@ return {
 		["Monsters that hit you may be struck back."] =
 			"Monstros que atingem você podem receber o golpe de volta.",
 		["A Templar's aura shields you."] =
-			"A aura de um Templar protege você.",
+			"A aura de um Templário protege você.",
 		["A vigil covers you: more damage dealt."] =
 			"Uma vigília cobre você: mais dano causado.",
 		["A vigil covers you: less damage taken."] =
@@ -7535,7 +7541,7 @@ return {
 		["More experience from monsters."] =
 			"Mais experiência dos monstros.",
 		["More gold coins in your kills' corpses."] =
-			"Mais gold coins nos corpos das suas mortes.",
+			"Mais moedas de ouro nos corpos das suas mortes.",
 		["More damage dealt to monsters."] =
 			"Mais dano causado aos monstros.",
 		["Less damage taken from monsters."] =
@@ -7635,12 +7641,12 @@ return {
 			"De volta ao visual padrão.",
 		["Choose it in the Outfit window (account-wide, cosmetic only)."] =
 			"Escolha na janela de Outfit (vale para a conta toda, só cosmético).",
-		["Choose it in Character > Cosmetics (account-wide, cosmetic only)."] =
-			"Escolha em Character > Cosmetics (vale para a conta toda, só cosmético).",
+		["Choose it in Hero > Cosmetics (account-wide, cosmetic only)."] =
+			"Escolha em Herói > Cosméticos (vale para a conta toda, só cosmético).",
 		["Wait a moment before the next preview."] =
 			"Espere um momento antes da próxima prévia.",
-		["Unlocked for your account: %s. See Character > Cosmetics > Collection."] =
-			"Desbloqueado para a sua conta: %s. Veja Character > Cosmetics > Collection.",
+		["Unlocked for your account: %s. See Hero > Cosmetics > Collection."] =
+			"Desbloqueado para a sua conta: %s. Veja Herói > Cosméticos > Coleção.",
 		["Rare drop from %s: %s (%s), unlocked for your whole account. %s"] =
 			"Drop raro de %s: %s (%s), desbloqueado para a sua conta toda. %s",
 		["Exclusive unlocked"] =
@@ -7653,8 +7659,8 @@ return {
 			"Escolha na janela de Outfit.",
 		["Switch it in Info & Services > Services > Plate frame."] =
 			"Troque em Info & Services > Services > Plate frame.",
-		["Use its looks in Character > Transmog."] =
-			"Use os visuais dele em Character > Transmog.",
+		["Use its looks in Hero > Transmog."] =
+			"Use os visuais dele em Herói > Transmog.",
 		["Choose it in its tab of this window."] =
 			"Escolha na aba correspondente desta janela.",
 		["Mount"] =
@@ -7683,9 +7689,9 @@ return {
 			"Meta da comunidade %d%% (para todos online)",
 		-- World boss status, season info, necromancer and monk refusals, siege, item links, market limits, tutorial, veiled (O147 round 5)
 		["No world boss is active. Next one at %s%s."] =
-			"Nenhum world boss ativo. O próximo é às %s%s.",
+			"Nenhum chefe de mundo ativo. O próximo é às %s%s.",
 		["No world boss is active."] =
-			"Nenhum world boss ativo.",
+			"Nenhum chefe de mundo ativo.",
 		["%s appears in %d seconds. Portals are next to the temples."] =
 			"%s aparece em %d segundos. Os portais ficam ao lado dos templos.",
 		["%s is fighting (%d%% health, %d minutes left).%s"] =
@@ -7693,7 +7699,7 @@ return {
 		[" Portals are open."] =
 			" Os portais estão abertos.",
 		["The world boss event is ending."] =
-			"O evento de world boss está terminando.",
+			"O evento de chefe de mundo está terminando.",
 		["No season is configured."] =
 			"Nenhuma temporada configurada.",
 		["%s %s is running: %s left."] =
@@ -7707,7 +7713,7 @@ return {
 		["This character is a season character."] =
 			"Este personagem é um personagem de temporada.",
 		["This character can join: Adventure > Season."] =
-			"Este personagem pode entrar: Adventure > Season.",
+			"Este personagem pode entrar: Aventura > Temporada.",
 		["Join: %s"] =
 			"Entrar: %s",
 		["Your account already has the premium pass."] =
@@ -7717,7 +7723,7 @@ return {
 		["A siege is running. Sign-ups for the next one open when it is over."] =
 			"Um cerco está em andamento. As inscrições para o próximo abrem quando este terminar.",
 		["%02d:%02d server time: signed-up guilds fight for the Chaos Obelisk. Guild leaders sign up in Adventure > Guild Siege (at least %d members)."] =
-			"%02d:%02d no horário do servidor: as guilds inscritas lutam pelo Chaos Obelisk. Os líderes de guild se inscrevem em Adventure > Guild Siege (pelo menos %d membros).",
+			"%02d:%02d no horário do servidor: as guilds inscritas lutam pelo Chaos Obelisk. Os líderes de guild se inscrevem em Aventura > Guild Siege (pelo menos %d membros).",
 		["Only a necromancer can raise minions."] =
 			"Só um necromante pode erguer lacaios.",
 		["Only a necromancer can raise the dead."] =
@@ -7725,9 +7731,9 @@ return {
 		["Your army is complete."] =
 			"Seu exército está completo.",
 		["The Necromancer is not unlocked for your account."] =
-			"O Necromancer não está desbloqueado na sua conta.",
+			"O Necromante não está desbloqueado na sua conta.",
 		["The Monk is locked. Unlock it in the store."] =
-			"O Monk está bloqueado. Desbloqueie na loja.",
+			"O Monge está bloqueado. Desbloqueie na loja.",
 		["You have no chi. Build it with your strikes first."] =
 			"Você não tem chi. Gere-o com seus golpes primeiro.",
 		["Item links are not allowed in the Help channel."] =
@@ -7763,9 +7769,9 @@ return {
 		["No Ascended arena is open."] =
 			"Nenhuma arena Ascended aberta.",
 		["No guild boss arena is open."] =
-			"Nenhuma arena de guild boss aberta.",
+			"Nenhuma arena de guild chefe aberta.",
 		["No world boss event is running."] =
-			"Nenhum evento de world boss em andamento.",
+			"Nenhum evento de chefe de mundo em andamento.",
 		["That guild has no hall."] =
 			"Essa guild não tem hall.",
 		["No item set pieces worn."] =
@@ -8114,7 +8120,7 @@ return {
 		["Pay 10%% of your current health; for 12 s Rage gets +10%% on top and every melee weapon hit also strikes up to 4 other enemies next to you for 40%% of the hit."] =
 			"Pague 10%% da sua vida atual; por 12 s a Rage ganha +10%% a mais e todo golpe de arma corpo a corpo também atinge até 4 outros inimigos ao seu lado com 40%% do golpe.",
 		["Leap next to the target (range 6) and bring the two-handed weapon down: heavy physical damage to everything in a 5x5 square around the target (about 1.6 times Skyfall Cleave per hit), from weapon attack and skill; every hit gets Rage; the slam staggers (50%% slow, 2.5 s). 10 s cooldown."] =
-			"Salte para junto do alvo (alcance 6) e desça a arma de duas mãos: dano físico pesado em tudo num quadrado 5x5 ao redor do alvo (cerca de 1,6 vez o Skyfall Cleave por golpe), pela força da arma e pela habilidade.",
+			"Salte para junto do alvo (alcance 6) e desça a arma de duas mãos: dano físico pesado em tudo num quadrado 5x5 ao redor do alvo (cerca de 1,6 vez o Skyfall Cleave por golpe), pela força da arma e pela habilidade; cada golpe dá Rage; o impacto atordoa (50%% de lentidão, 2,5 s). Recarga de 10 s.",
 		["Leap next to the target (range 5) and bring the two-handed weapon down on it: physical damage to everything in a 3x3 square around the target, from weapon attack and skill."] =
 			"Salte para junto do alvo (alcance 5) e desça a arma de duas mãos sobre ele: dano físico em tudo num quadrado 3x3 ao redor do alvo, pela força da arma e pela habilidade.",
 		["For 20 s your minions deal 30%% more damage, take 25%% less and regenerate 3%% of their health every second."] =
@@ -8208,7 +8214,7 @@ return {
 		["Rot the target's soul (range 6): heavy death damage every second for 6 s. If the target dies before the rot ends, the rest jumps to the nearest enemy within 3 sqm. A recast on the same target restarts it."] =
 			"Apodreça a alma do alvo (alcance 6): dano de morte pesado a cada segundo por 6 s. Se o alvo morrer antes de a podridão acabar, o resto salta para o inimigo mais próximo a até 3 sqm. Conjurar de novo no mesmo alvo a reinicia.",
 		["A quick strike at the target next to you that builds 2 chi. The Monk's builder."] =
-			"Um golpe rápido no alvo ao seu lado que gera 2 de chi. O gerador do Monk.",
+			"Um golpe rápido no alvo ao seu lado que gera 2 de chi. O gerador do Monge.",
 		["A finisher: all your chi leaves in a line 4 sqm long; the damage grows with the chi spent."] =
 			"Um finalizador: todo o seu chi sai numa linha de 4 sqm; o dano cresce com o chi gasto.",
 		["A heel that cleaves the target next to you and builds 1 chi."] =
@@ -8238,7 +8244,7 @@ return {
 		["The bones of your target burst outward; it and every monster next to it are cut by the shards."] =
 			"Os ossos do alvo estouram para fora; ele e todo monstro ao lado dele são cortados pelos estilhaços.",
 		["Hurl a spear of bone at the target (range 5). Physical damage; the creature right behind the target (seen from you) takes half of it. The Necromancer line's filler."] =
-			"Arremesse uma lança de osso no alvo (alcance 5). Dano físico; a criatura logo atrás do alvo (vista de você) sofre metade dele. O tapa-buraco da linha Necromancer.",
+			"Arremesse uma lança de osso no alvo (alcance 5). Dano físico; a criatura logo atrás do alvo (vista de você) sofre metade dele. O tapa-buraco da linha Necromante.",
 		["The ceiling of a crypt falls on the target and every enemy within 2 sqm of it."] =
 			"O teto de uma cripta desaba sobre o alvo e todo inimigo a até 2 sqm dele.",
 		["The grave breathes out around you; every enemy within 3 sqm takes death damage."] =
@@ -8250,11 +8256,11 @@ return {
 		["Raise minions from the corpses around you (up to 4 sqm), or one from nothing for twice the mana."] =
 			"Erga lacaios dos cadáveres ao seu redor (até 4 sqm), ou um do nada pelo dobro da mana.",
 		["A risen archer joins you: a fragile ranged minion (range 5, physical arrows) that hits harder than a skeleton. One minion per cast. You can have only a few minions of all kinds at once (3 for the Necromancer); at the limit the oldest one crumbles first (no corpse, no loot). Health and hits scale with your level and magic level; the minion hits the creature you target."] =
-			"Um arqueiro erguido se junta a você: um lacaio de longo alcance frágil (alcance 5, flechas físicas) que bate mais forte que um esqueleto. Um lacaio por conjuração. Você só pode ter alguns lacaios de todos os tipos ao mesmo tempo (3 para o Necromancer); no limite, o mais antigo se desfaz primeiro (sem cadáver, sem saque). A vida e os golpes crescem com seu nível e nível mágico; o lacaio ataca a criatura que você mira.",
+			"Um arqueiro erguido se junta a você: um lacaio de longo alcance frágil (alcance 5, flechas físicas) que bate mais forte que um esqueleto. Um lacaio por conjuração. Você só pode ter alguns lacaios de todos os tipos ao mesmo tempo (3 para o Necromante); no limite, o mais antigo se desfaz primeiro (sem cadáver, sem saque). A vida e os golpes crescem com seu nível e nível mágico; o lacaio ataca a criatura que você mira.",
 		["A risen mage joins you: a fragile caster minion (range 4, energy bolts) that hits harder than a skeleton. One minion per cast. You can have only a few minions of all kinds at once (3 for the Necromancer); at the limit the oldest one crumbles first (no corpse, no loot). Health and hits scale with your level and magic level; the minion hits the creature you target."] =
-			"Um mago erguido se junta a você: um lacaio conjurador frágil (alcance 4, raios de energia) que bate mais forte que um esqueleto. Um lacaio por conjuração. Você só pode ter alguns lacaios de todos os tipos ao mesmo tempo (3 para o Necromancer); no limite, o mais antigo se desfaz primeiro (sem cadáver, sem saque). A vida e os golpes crescem com seu nível e nível mágico; o lacaio ataca a criatura que você mira.",
+			"Um mago erguido se junta a você: um lacaio conjurador frágil (alcance 4, raios de energia) que bate mais forte que um esqueleto. Um lacaio por conjuração. Você só pode ter alguns lacaios de todos os tipos ao mesmo tempo (3 para o Necromante); no limite, o mais antigo se desfaz primeiro (sem cadáver, sem saque). A vida e os golpes crescem com seu nível e nível mágico; o lacaio ataca a criatura que você mira.",
 		["A sturdy bone warrior rises next to you: a melee minion (range 1, physical) with the most health of the three. One minion per cast. You can have only a few minions of all kinds at once (3 for the Necromancer); at the limit the oldest one crumbles first (no corpse, no loot). Health and hits scale with your level and magic level; the minion hits the creature you target."] =
-			"Um guerreiro de osso robusto se ergue ao seu lado: um lacaio corpo a corpo (alcance 1, físico) com mais vida dos três. Um lacaio por conjuração. Você só pode ter alguns lacaios de todos os tipos ao mesmo tempo (3 para o Necromancer); no limite, o mais antigo se desfaz primeiro (sem cadáver, sem saque). A vida e os golpes crescem com seu nível e nível mágico; o lacaio ataca a criatura que você mira.",
+			"Um guerreiro de osso robusto se ergue ao seu lado: um lacaio corpo a corpo (alcance 1, físico) com mais vida dos três. Um lacaio por conjuração. Você só pode ter alguns lacaios de todos os tipos ao mesmo tempo (3 para o Necromante); no limite, o mais antigo se desfaz primeiro (sem cadáver, sem saque). A vida e os golpes crescem com seu nível e nível mágico; o lacaio ataca a criatura que você mira.",
 		["A beam that rends everything in a line 6 sqm long towards the target."] =
 			"Um raio que dilacera tudo numa linha de 6 sqm em direção ao alvo.",
 		["Bone shards that burst in a circle at the target."] =
@@ -8340,7 +8346,7 @@ return {
 		["Switches the vigil on or off. While on it reserves 20%% of your maximum mana, and you and your party members within 5 sqm move 15%% faster."] =
 			"Liga ou desliga a vigília. Enquanto ligada, reserva 20%% da sua mana máxima, e você e os membros do grupo a até 5 sqm andam 15%% mais rápido.",
 		["Switches the vigil on or off. While on it reserves 35%% of your maximum mana, and you and your party members within 5 sqm take 6%% less damage (not on top of the Templar line's defence aura: the stronger counts)."] =
-			"Liga ou desliga a vigília. Enquanto ligada, reserva 35%% da sua mana máxima, e você e os membros do grupo a até 5 sqm sofrem 6%% menos dano (não somado à aura de defesa da linha Templar: vale a mais forte).",
+			"Liga ou desliga a vigília. Enquanto ligada, reserva 35%% da sua mana máxima, e você e os membros do grupo a até 5 sqm sofrem 6%% menos dano (não somado à aura de defesa da linha Templário: vale a mais forte).",
 		["Switches the vigil on or off. While on it reserves 35%% of your maximum mana, and you and your party members within 5 sqm deal 5%% more damage (not on top of Inspiring Illusion: the stronger counts)."] =
 			"Liga ou desliga a vigília. Enquanto ligada, reserva 35%% da sua mana máxima, e você e os membros do grupo a até 5 sqm causam 5%% mais dano (não somado ao Inspiring Illusion: vale o mais forte).",
 		["Three waves (fire, energy, fire) rolling out from the caster over 6x6 area."] =
@@ -8364,7 +8370,7 @@ return {
 		["A swung censer; every enemy next to you takes holy damage."] =
 			"Um incensário balançado; todo inimigo ao seu lado sofre dano sagrado.",
 		["Hallows the ground under the Templar for 6 seconds. Each second holy damage hits enemies within 2 sqm of the cast tile, and allies standing in it (party, own summons, the Templar) are healed a little."] =
-			"Santifica o chão sob o Templar por 6 segundos. A cada segundo dano sagrado atinge os inimigos a até 2 sqm do quadrado da conjuração, e os aliados que estiverem nele (grupo, invocados próprios, o Templar) são curados um pouco.",
+			"Santifica o chão sob o Templário por 6 segundos. A cada segundo dano sagrado atinge os inimigos a até 2 sqm do quadrado da conjuração, e os aliados que estiverem nele (grupo, invocados próprios, o Templário) são curados um pouco.",
 		["A blessed cut at the target next to you, holy damage from your weapon."] =
 			"Um corte abençoado no alvo ao seu lado, dano sagrado pela sua arma.",
 		["A lance of light through a line 5 sqm long towards the target."] =
@@ -8374,13 +8380,13 @@ return {
 		["A lash of penance over the 3 x 2 sqm in front of you."] =
 			"Um açoite de penitência sobre os 3 x 2 sqm à sua frente.",
 		["A hammer-blow of light on one target within 3 sqm. The Templar line's holy filler (cooldown 2 s)."] =
-			"Uma martelada de luz em um alvo a até 3 sqm. O tapa-buraco sagrado da linha Templar (recarga de 2 s).",
+			"Uma martelada de luz em um alvo a até 3 sqm. O tapa-buraco sagrado da linha Templário (recarga de 2 s).",
 		["The ground under you flares with holy light three times; everything within 2 sqm is burned."] =
 			"O chão sob você faísca com luz sagrada três vezes; tudo a até 2 sqm é queimado.",
 		["The sanctum passes sentence: one very heavy holy hit on one target."] =
 			"O santuário profere a sentença: um golpe sagrado muito pesado em um alvo.",
 		["The Templar's self heal. Restores 8%% of the maximum health + level / 5 + magic level x 4."] =
-			"A autocura do Templar. Restaura 8%% da vida máxima + nível / 5 + nível mágico x 4.",
+			"A autocura do Templário. Restaura 8%% da vida máxima + nível / 5 + nível mágico x 4.",
 		["Spin with your blades and cut every monster next to you."] =
 			"Gire com suas lâminas e corte todo monstro ao seu lado.",
 		["A wide arc in front of you, towards the target, a melee weapon strike on each."] =
@@ -8457,8 +8463,8 @@ return {
 		["[element] death"] = "de morte",
 		["[element] holy"] = "sagrado",
 		["[element] drown"] = "de afogamento",
-		["[element] life drain"] = "de drenagem de vida",
-		["[element] mana drain"] = "de drenagem de mana",
+		["[element] life drain"] = "de dreno de vida",
+		["[element] mana drain"] = "de dreno de mana",
 		["[shape] beam"] = "raio",
 		["[shape] wave"] = "onda",
 		["[join] and"] = "e",
@@ -8489,7 +8495,7 @@ return {
 		["%s's Aura"] = "Aura de %s",
 		["Under your %s aura: %d%% less damage taken"] = "Sob a sua aura de %s: %d%% menos dano sofrido",
 		["Under %s's %s aura: %d%% less damage taken"] = "Sob a aura de %s (%s): %d%% menos dano sofrido",
-		["Under a Templar's %s aura: %d%% less damage taken"] = "Sob a aura de um Templar (%s): %d%% menos dano sofrido",
+		["Under a Templar's %s aura: %d%% less damage taken"] = "Sob a aura de um Templário (%s): %d%% menos dano sofrido",
 		[", %.1f%% of your maximum health back every second"] = ", %.1f%% da sua vida máxima de volta a cada segundo",
 		[" (Bastion)"] = " (Bastião)",
 		-- Hideout: window texts, results, store unlock (hideout.lua, hideout_core.lua, hideout_config.lua)
@@ -8497,7 +8503,7 @@ return {
 		["Friends"] = "Amigos",
 		["Public"] = "Público",
 		["Only you."] = "Só você.",
-		["You, your VIP list and your party."] = "Você, a sua lista VIP e a sua party.",
+		["You, your VIP list and your party."] = "Você, a sua lista VIP e o seu grupo.",
 		["Friends and your guild."] = "Amigos e a sua guild.",
 		["Everyone; listed in the showcase."] = "Todos; listado na vitrine.",
 		["Cracked flagstones and soot-black walls."] = "Lajes rachadas e paredes negras de fuligem.",
@@ -8530,9 +8536,9 @@ return {
 		["That tile is kept free (a dummy)."] = "Esse quadrado fica livre (um boneco).",
 		["That tile is kept free (the waystone)."] = "Esse quadrado fica livre (a waystone).",
 		["That tile is kept free (%s)."] = "Esse quadrado fica livre (%s).",
-		["Place it in your hideout: Character > Hideout (every character of your account, cosmetic only)."] =
+		["Place it in your hideout: Hero > Hideout (every character of your account, cosmetic only)."] =
 			"Coloque no seu hideout: Personagem > Hideout (todos os personagens da sua conta, só cosmético).",
-		["Hideout decoration (%s), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Character > Hideout."] =
+		["Hideout decoration (%s), for every character of your account. Cosmetic only: it changes how your hideout looks and nothing else. Hero > Hideout."] =
 			"Decoração de hideout (%s), para todos os personagens da sua conta. Só cosmética: muda o visual do seu hideout e nada mais. Personagem > Hideout.",
 		-- Item modifier texts of the look (itemdesc_i18n_core.lua)
 		["Arc Lightning: %d%% chance on hit to arc to %d monsters nearby"] =
@@ -8758,13 +8764,13 @@ return {
 		["A trophy of %s: %s, slain %d times."] =
 			"Um troféu de %s: %s, derrotado %d vezes.",
 		["Use it to return to your temple. Not usable in combat, dungeons, the tower or the world boss arena. 1 use left."] =
-			"Use para voltar ao seu templo. Não pode ser usado em combate, em dungeons, na torre nem na arena do world boss. Resta 1 uso.",
+			"Use para voltar ao seu templo. Não pode ser usado em combate, em dungeons, na torre nem na arena do chefe de mundo. Resta 1 uso.",
 		["Use it to return to your temple. Not usable in combat, dungeons, the tower or the world boss arena. %d uses left."] =
-			"Use para voltar ao seu templo. Não pode ser usado em combate, em dungeons, na torre nem na arena do world boss. Restam %d usos.",
+			"Use para voltar ao seu templo. Não pode ser usado em combate, em dungeons, na torre nem na arena do chefe de mundo. Restam %d usos.",
 		["Use it to read the lesson again."] =
 			"Use para ler a lição de novo.",
 		["It opens the arena of %s. Use it in a protection zone; your party within %d sqm comes along (up to %d). Level %d, %d minutes, shared lives."] =
-			"Abre a arena de %s. Use em uma zona de proteção; a sua party a até %d sqm vai junto (até %d). Nível %d, %d minutos, vidas compartilhadas.",
+			"Abre a arena de %s. Use em uma zona de proteção; o seu grupo a até %d sqm vai junto (até %d). Nível %d, %d minutos, vidas compartilhadas.",
 		["Torn from %s. One relic of each Ascended Omen binds a Cinderheart Sigil: use one while you carry all three."] =
 			"Arrancado de %s. Uma relíquia de cada Ascended Omen forma um Cinderheart Sigil: use uma enquanto carrega as três.",
 		["A clot of the red night that would not die. Four of them bind an Ascended Sigil of the Bloodmoon."] =
@@ -8812,7 +8818,7 @@ return {
 		["Guild Siege wins: %d of %d."] =
 			"Vitórias em Guild Siege: %d de %d.",
 		["World bosses: %d victories shared by the members."] =
-			"World bosses: %d vitórias compartilhadas pelos membros.",
+			"Chefes de mundo: %d vitórias compartilhadas pelos membros.",
 		["The Ashen Sepulchre: %d raid trophies."] =
 			"The Ashen Sepulchre: %d troféus de raid.",
 		["Records: highest rift tier %d, %d rifts sealed, %d bounties, %d invasions defended."] =
@@ -8834,7 +8840,7 @@ return {
 		["Gorvath the Banner-Eater: slain %d times."] =
 			"Gorvath the Banner-Eater: derrotado %d vezes.",
 		["The Summoning Stone. Feed it embers (gold and materials) during the week; when it is full, the guild leader or a vice-leader wakes the guild boss here. Use it to see the fuel."] =
-			"A Summoning Stone. Alimente-a com brasas (ouro e materiais) durante a semana; quando estiver cheia, o líder ou um vice-líder da guild desperta aqui o guild boss. Use para ver o combustível.",
+			"A Summoning Stone. Alimente-a com brasas (ouro e materiais) durante a semana; quando estiver cheia, o líder ou um vice-líder da guild desperta aqui o guild chefe. Use para ver o combustível.",
 		["The Great Brazier. Gold given to it feeds the community goal."] =
 			"O Great Brazier. O ouro dado a ele alimenta a meta da comunidade.",
 		["Bought with Sepulchre Marks."] =
@@ -8861,7 +8867,7 @@ return {
 		["Invasion waves repelled"] =
 			"Ondas de invasão repelidas",
 		["World bosses slain"] =
-			"World bosses mortos",
+			"Chefes de mundo mortos",
 		["Crafting orbs used"] =
 			"Orbs de crafting usados",
 		["Gold given to the Brazier"] =
@@ -8967,8 +8973,8 @@ return {
 			"+%d%% de experiência",
 		["Opens a rift of tier %d (level %d+)"] =
 			"Abre um rift de tier %d (nível %d+)",
-		["Recommended: level %d alone, or a party"] =
-			"Recomendado: nível %d sozinho, ou em grupo",
+		["Recommended: level %d alone, or a party of %d or more"] =
+			"Recomendado: nível %d sozinho, ou em grupo de %d ou mais",
 		["Use it in a protection zone; your party within %d sqm comes along"] =
 			"Use numa zona de proteção; o seu grupo num raio de %d sqm vai junto",
 		["It hums with the name %s"] =
@@ -9001,11 +9007,11 @@ return {
 			"Use-o para pegar a sua parte",
 		["%s, item level %d, %dx%d cells"] =
 			"%s, nível de item %d, %dx%d células",
-		["Place it in your charm grid (Character > Charms)"] =
+		["Place it in your charm grid (Hero > Charms)"] =
 			"Coloque na sua grade de charms (Personagem > Charms)",
 		["%d days: +%d%% XP, stamina x%d.%d, remote stash, +%d slots, Auto Seller, cosmetic"] =
 			"%d dias: +%d%% de XP, stamina x%d.%d, stash remoto, +%d slots, Auto Seller, cosmético",
-		["%d hour of double experience per potion (Character > Character Info)"] =
+		["%d hour of double experience per potion (Hero > Character Info)"] =
 			"%d hora de experiência em dobro por poção (Personagem > Info do personagem)",
 		["%d per week"] =
 			"%d por semana",
@@ -9018,7 +9024,7 @@ return {
 		["+%d%% experience for every standard (not season) character for %d hour"] =
 			"+%d%% de experiência para todo personagem padrão (não de temporada) por %d hora",
 		["+%d%% skill and magic level training for every standard (not season) character for %d hour"] =
-			"+%d%% de treino de skill e magic level para todo personagem padrão (não de temporada) por %d hora",
+			"+%d%% de treino de skill e nível mágico para todo personagem padrão (não de temporada) por %d hora",
 		["A backpack with more room than any other"] =
 			"Uma mochila com mais espaço que qualquer outra",
 		["A black obsidian frame with violet light round your name plate, for good"] =
@@ -9128,27 +9134,27 @@ return {
 		["Leaves bloom round you when you gain a level"] =
 			"Folhas desabrocham em volta de você quando você sobe de nível",
 		["A violet rift opens and closes round you when you gain a level"] =
-			"Uma fenda violeta abre e fecha em volta de você quando você sobe de nível",
+			"Uma Rift violeta abre e fecha em volta de você quando você sobe de nível",
 		["A golden burst flares over the corpse when it drops a Legendary item or better"] =
-			"Uma explosão dourada acende sobre o corpo quando ele solta um item Legendary ou melhor",
+			"Uma explosão dourada acende sobre o corpo quando ele solta um item Lendário ou melhor",
 		["A red burst flares over the corpse when it drops a Legendary item or better"] =
-			"Uma explosão vermelha acende sobre o corpo quando ele solta um item Legendary ou melhor",
+			"Uma explosão vermelha acende sobre o corpo quando ele solta um item Lendário ou melhor",
 		["Stars fall over the corpse when it drops a Legendary item or better"] =
-			"Estrelas caem sobre o corpo quando ele solta um item Legendary ou melhor",
+			"Estrelas caem sobre o corpo quando ele solta um item Lendário ou melhor",
 		["A seal of light glows on the corpse when it drops a Legendary item or better"] =
-			"Um selo de luz brilha no corpo quando ele solta um item Legendary ou melhor",
+			"Um selo de luz brilha no corpo quando ele solta um item Lendário ou melhor",
 		["A dome of violet fire rises over the corpse when it drops a Legendary item or better"] =
-			"Uma cúpula de fogo violeta sobe sobre o corpo quando ele solta um item Legendary ou melhor",
+			"Uma cúpula de fogo violeta sobe sobre o corpo quando ele solta um item Lendário ou melhor",
 		["A red burst and a victory shout after you fell a boss"] =
-			"Uma explosão vermelha e um grito de vitória depois que você derruba um boss",
+			"Uma explosão vermelha e um grito de vitória depois que você derruba um chefe",
 		["A golden burst and a salute for the fallen after you fell a boss"] =
-			"Uma explosão dourada e uma continência aos caídos depois que você derruba um boss",
+			"Uma explosão dourada e uma continência aos caídos depois que você derruba um chefe",
 		["A crown of embers and a flourish after you fell a boss"] =
-			"Uma coroa de brasas e um floreio depois que você derruba um boss",
+			"Uma coroa de brasas e um floreio depois que você derruba um chefe",
 		["A dome of golden light and a cry of glory after you fell a boss"] =
-			"Uma cúpula de luz dourada e um grito de glória depois que você derruba um boss",
+			"Uma cúpula de luz dourada e um grito de glória depois que você derruba um chefe",
 		["You fade in a puff of shadow with a farewell after you fell a boss"] =
-			"Você some numa nuvem de sombra com uma despedida depois que você derruba um boss",
+			"Você some numa nuvem de sombra com uma despedida depois que você derruba um chefe",
 		["Seen by players nearby"] =
 			"Visto pelos jogadores por perto",
 		["A walking box of fries"] =
@@ -9319,13 +9325,13 @@ return {
 			"Numa instância ela também os guarda",
 		["Brotherhood outfit and addons, Cinderhoof mount, title Emberkin, Arboreal transmog"] =
 			"Outfit Brotherhood com addons, mount Cinderhoof, título Emberkin, transmog Arboreal",
-		["Call it in Character > Pets from level %d"] =
+		["Call it in Hero > Pets from level %d"] =
 			"Chame-o em Personagem > Pets a partir do nível %d",
-		["Character > Cosmetics"] =
+		["Hero > Cosmetics"] =
 			"Personagem > Cosméticos",
-		["Character > Hideout"] =
+		["Hero > Hideout"] =
 			"Personagem > Hideout",
-		["Character > Transmog"] =
+		["Hero > Transmog"] =
 			"Personagem > Transmog",
 		["Clears your unjustified kills and removes a red or black skull"] =
 			"Apaga as suas mortes injustificadas e remove uma caveira vermelha ou preta",
@@ -9360,7 +9366,7 @@ return {
 		["Drops of blood mark your way"] =
 			"Gotas de sangue marcam o seu caminho",
 		["Each Whetstone adds %d%% quality to an item with modifiers (up to %d%%, %d%% from Divine rarity)"] =
-			"Cada Whetstone soma %d%% de qualidade a um item com modificadores (até %d%%, %d%% a partir da raridade Divine)",
+			"Cada Whetstone soma %d%% de qualidade a um item com modificadores (até %d%%, %d%% a partir da raridade Divina)",
 		["Each step leaves a print of rime"] =
 			"Cada passo deixa uma marca de geada",
 		["Earth cape, animated"] =
@@ -9444,9 +9450,9 @@ return {
 		["Magic and rare monsters appear %d%% more often everywhere, for everyone, for %d hour"] =
 			"Monstros mágicos e raros aparecem %d%% mais vezes em todo lugar, para todos, por %d hora",
 		["Monk line"] =
-			"Linha Monk",
+			"Linha Monge",
 		["Mystic, Necromancer and Templar lines"] =
-			"Linhas Mystic, Necromancer e Templar",
+			"Linhas Místico, Necromante e Templário",
 		["Nimbus Wings, the Frost Bastion aura, the Frost Pulse shader and the Glacier Wyrm mount"] =
 			"Nimbus Wings, a aura Frost Bastion, o shader Frost Pulse e o mount Glacier Wyrm",
 		["No colours, no addons"] =
@@ -9519,7 +9525,7 @@ return {
 		["Premium track of the Ashen Pass for your whole account: cosmetics only (titles, shaders, a frame, Everblight), %d coins back over the season (up to %d a week)"] =
 			"Trilha premium do Ashen Pass para toda a sua conta: só cosméticos (títulos, shaders, uma moldura, Everblight), com %d coins de volta ao longo da season (até %d por semana)",
 		["Ranger and Thief lines"] =
-			"Linhas Ranger e Thief",
+			"Linhas Ranger e Gatuno",
 		["Rarity colours stay"] =
 			"As cores de raridade continuam",
 		["Red waves rolling over your outfit"] =
@@ -9592,9 +9598,9 @@ return {
 			"O Auto Seller vende tudo",
 		["The charges stay"] =
 			"As cargas continuam",
-		["Then pick the vocation in Character > Services"] =
+		["Then pick the vocation in System > Services"] =
 			"Depois escolha a vocação em Personagem > Serviços",
-		["Then use it in Character > Services, in a protection zone"] =
+		["Then use it in System > Services, in a protection zone"] =
 			"Depois use em Personagem > Serviços, numa zona de proteção",
 		["This character keeps all five blessings for good: they come back after every death"] =
 			"Este personagem mantém as cinco bênçãos para sempre: elas voltam depois de toda morte",
@@ -9615,7 +9621,7 @@ return {
 		["Trains fist fighting"] =
 			"Treina fist fighting",
 		["Trains magic level"] =
-			"Treina magic level",
+			"Treina nível mágico",
 		["Trains melee"] =
 			"Treina melee",
 		["Trains shielding"] =
@@ -9681,7 +9687,7 @@ return {
 		["Vorondor Flames, the Ember Crown aura, the Infernal Pulse shader and the Crimson Fang mount"] =
 			"Vorondor Flames, a aura Ember Crown, o shader Infernal Pulse e o mount Crimson Fang",
 		["Warrior, Thief and Templar lines"] =
-			"Linhas Warrior, Thief e Templar",
+			"Linhas Guerreiro, Gatuno e Templário",
 		["Water cape, animated"] =
 			"Capa de água, animada",
 		["Water head accessory, animated"] =
@@ -9855,8 +9861,8 @@ return {
 			"Sua conta já tem esse cosmético.",
 		["You need %d Pact Marks for that and have %d."] =
 			"Você precisa de %d Pact Marks para isso e tem %d.",
-		["You bought %s with %d Pact Marks. See Character > Cosmetics."] =
-			"Você comprou %s com %d Pact Marks. Veja em Character > Cosmetics.",
+		["You bought %s with %d Pact Marks. See Hero > Cosmetics."] =
+			"Você comprou %s com %d Pact Marks. Veja em Herói > Cosméticos.",
 		["Something went wrong. Your Marks were refunded."] =
 			"Algo deu errado. Seus Marks foram devolvidos.",
 		["Your Chaos Pact ends in %d days. Renew it in Store > Premium & Services."] =
@@ -9875,9 +9881,9 @@ return {
 		["30 days: stamina x1.5, remote stash, +25 slots, Auto Seller, cosmetics"] =
 			"30 dias: stamina x1,5, guardar de qualquer lugar, +25 vagas, Auto Seller, cosméticos",
 		["60 coins up to level 200, 100 up to level 500, 150 above"] =
-			"60 coins até o level 200, 100 até o level 500, 150 acima",
+			"60 coins até o nível 200, 100 até o nível 500, 150 acima",
 		["300 coins up to level 200, 500 up to level 500, 750 above"] =
-			"300 coins até o level 200, 500 até o level 500, 750 acima",
+			"300 coins até o nível 200, 500 até o nível 500, 750 acima",
 		["%s was taken back: the donation that paid for it was refunded or charged back."] =
 			"%s foi retirado: a doação que o pagou foi reembolsada ou contestada.",
 		["2 a week in all Lasting weapons"] =
@@ -9934,7 +9940,7 @@ return {
 		["Tavish Coldhand, the stash keeper, in the market of the teleport room in Cinderhold"] =
 			"Tavish Coldhand, o guardião do stash, no mercado da sala de teleportes de Cinderhold",
 		["Vessa Hollowmark, the pocket boss NPC, in the market of the teleport room in Cinderhold"] =
-			"Vessa Hollowmark, a NPC dos pocket bosses, no mercado da sala de teleportes de Cinderhold",
+			"Vessa Hollowmark, a NPC dos pocket chefes, no mercado da sala de teleportes de Cinderhold",
 		["Cassian Auric, the banker, in the market of the teleport room in Cinderhold"] =
 			"Cassian Auric, o banqueiro, no mercado da sala de teleportes de Cinderhold",
 		["Halvard Deedkeeper, the house broker, in the market of the teleport room in Cinderhold"] =
@@ -9993,9 +9999,9 @@ return {
 			"%s alcançou o nível %d e ganhou o título %s.",
 		-- The Weekly Challenge (O390, weekly_challenge.lua, weekly_challenge_core.lua W.entryProblem)
 		["The Weekly Challenge is closed: its dungeon was not built at this start."] =
-			"O Desafio Semanal está fechado: o calabouço dele não foi construído nesta inicialização.",
+			"O Desafio Semanal está fechado: a dungeon dele não foi construído nesta inicialização.",
 		["This week's Weekly Challenge opens at the next server save (the dungeon still has last week's layout)."] =
-			"O Desafio Semanal desta semana abre no próximo server save (o calabouço ainda tem o mapa da semana passada).",
+			"O Desafio Semanal desta semana abre no próximo server save (a dungeon ainda tem o mapa da semana passada).",
 		["Weekly Challenge %s cleared in %s (%s). Your best this week: %s. See Leaderboards."] =
 			"Desafio Semanal %s concluído em %s (%s). Seu melhor tempo nesta semana: %s. Veja os Leaderboards.",
 		["Weekly Challenge %s cleared in %s: not ranked, no real run is that fast (at least %s)."] =
@@ -10114,7 +10120,7 @@ return {
 		["Blightbrand burns with grave-light, not venom"] =
 			"Blightbrand queima com luz de sepulcro, não com veneno",
 		["Soulrend Beam opens a rift of arcane light"] =
-			"Soulrend Beam abre uma fenda de luz arcana",
+			"Soulrend Beam abre uma Rift de luz arcana",
 		-- Waystone endgame (O666, waystone_endgame.lua)
 		["Waystone endgame: first clear of tier %d, +1 atlas point (%d to spend)."] =
 			"Fim de jogo das waystones: primeira conclusão do tier %d, +1 ponto do atlas (%d para gastar).",
@@ -10227,7 +10233,7 @@ return {
 		["You knocked out %s (+1 kill)."] = "Você nocauteou %s (+1 abate).",
 		["You need level %d for this mini-event."] = "Você precisa do nível %d para este mini-evento.",
 		["a mini-event is already running"] = "um mini-evento já está em andamento",
-		["the world boss"] = "o world boss",
+		["the world boss"] = "o chefe de mundo",
 		["Mini-events"] = "Mini-eventos",
 		-- Recipe Cube, essences and socket runes (O870, craftcube_core.lua, craftcube.lua, chaos_gems.lua)
 		["Unique items cannot be changed by essences."] = "Itens únicos não podem ser mudados por essências.",
@@ -10242,15 +10248,15 @@ return {
 		["Unknown recipe."] = "Receita desconhecida.",
 		["This recipe needs three items."] = "Esta receita precisa de três itens.",
 		["The best essences do not combine."] = "As melhores essências não se combinam.",
-		["This recipe takes three Rare items of one kind."] = "Esta receita leva três itens Rare do mesmo tipo.",
+		["This recipe takes three Rare items of one kind."] = "Esta receita leva três itens Raros do mesmo tipo.",
 		["The three items must be of the same kind."] = "Os três itens precisam ser do mesmo tipo.",
 		["Choose an element first."] = "Escolha um elemento primeiro.",
 		["This recipe takes three copies of the same unique."] = "Esta receita leva três cópias do mesmo único.",
-		["This unique has its sockets already."] = "Este único já tem seus sockets.",
+		["This unique has its sockets already."] = "Este único já tem seus encaixes.",
 		["Pack items are not in the game yet."] = "Os itens de pacote ainda não estão no jogo.",
 		["This recipe takes three pack items of one kind and one loot tier."] =
 			"Esta receita leva três itens de pacote do mesmo tipo e da mesma faixa de loot.",
-		["Boss pieces do not combine further."] = "Peças de boss não se combinam mais.",
+		["Boss pieces do not combine further."] = "Peças de chefe não se combinam mais.",
 		["There is no piece of the next tier for these items."] = "Não há peça da próxima faixa para estes itens.",
 		["This recipe takes three pieces of one pack set."] = "Esta receita leva três peças do mesmo conjunto de pacote.",
 		["A locked item cannot go into the cube."] = "Um item travado não pode ir para o cubo.",
@@ -10258,7 +10264,7 @@ return {
 			"Tire primeiro as gemas e runas dos itens que o cubo vai consumir.",
 		["This item cannot be changed."] = "Este item não pode ser mudado.",
 		["%s is now %s with %s: %s."] = "%s agora é %s com %s: %s.",
-		["%s now has %d sockets."] = "%s agora tem %d sockets.",
+		["%s now has %d sockets."] = "%s agora tem %d encaixes.",
 		["Three essences became a %s."] = "Três essências viraram uma %s.",
 		["The cube made %s."] = "O cubo fez %s.",
 		["a set piece"] = "uma peça de conjunto",
@@ -10297,7 +10303,7 @@ return {
 			"Hunter's Rush: %d%% de chance ao matar de ganhar pressa (4 s)",
 		["Smoldering Aura: while you fight, monsters within 2 sqm take %d fire damage per second"] =
 			"Smoldering Aura: enquanto você luta, monstros a até 2 sqm sofrem %d de dano de fogo por segundo",
-		["Socket runes do not combine: each keeps its one effect."] = "Runas de socket não se combinam: cada uma mantém seu único efeito.",
+		["Socket runes do not combine: each keeps its one effect."] = "Runas de encaixe não se combinam: cada uma mantém seu único efeito.",
 		-- Self-Found race (O876, ssf_race_config.lua texts)
 		["Self-Found race"] = "Corrida Self-Found",
 		["Race Self-Found? You find everything yourself: no trade, no market, no bazaar, no gold transfer, no mail. Party only with other racers, and you loot only your own kills. Your levels go on the Self-Found race board. The choice is final."] =
@@ -10317,7 +10323,7 @@ return {
 		-- Cinders Anniversary (O925: aniversario.lua, aniversario_config.lua messages and calendar, Celebrant Ilwen)
 		["Cinders Anniversary"] = "Aniversário de Cinders",
 		["A week of experience +25%, loot +15%, a daily gift at the Celebrant and the anniversary boss."] =
-			"Uma semana de experiência +25%, loot +15%, um presente por dia com a Celebrante e o boss de aniversário.",
+			"Uma semana de experiência +25%, loot +15%, um presente por dia com a Celebrante e o chefe de aniversário.",
 		["Cinders turns %d! The Anniversary week has begun: +25%% experience, +15%% loot and a daily gift at the Celebrant beside Cinderhold's temple."] =
 			"Cinders faz %d anos! A semana de Aniversário começou: +25%% de experiência, +15%% de loot e um presente por dia com a Celebrante ao lado do templo de Cinderhold.",
 		["The Cinders Anniversary is over. Thank you for another year!"] = "O Aniversário de Cinders acabou. Obrigado por mais um ano!",
@@ -10332,9 +10338,9 @@ return {
 		["You trade %d candle tokens for %s."] = "Você troca %d fichas de vela por %s.",
 		["The anniversary is over: your %d candle tokens became %d gold in the bank."] =
 			"O aniversário acabou: suas %d fichas de vela viraram %d de ouro no banco.",
-		["The anniversary boss comes in %d minutes!"] = "O boss de aniversário chega em %d minutos!",
-		["The anniversary boss is here: stronger than ever, and richer."] = "O boss de aniversário chegou: mais forte do que nunca, e mais rico.",
-		["Anniversary boss: %d candle tokens."] = "Boss de aniversário: %d fichas de vela.",
+		["The anniversary boss comes in %d minutes!"] = "O chefe de aniversário chega em %d minutos!",
+		["The anniversary boss is here: stronger than ever, and richer."] = "O chefe de aniversário chegou: mais forte do que nunca, e mais rico.",
+		["Anniversary boss: %d candle tokens."] = "Chefe de aniversário: %d fichas de vela.",
 		["You earned the title %s for %d days."] = "Você ganhou o título %s por %d dias.",
 		["The Cinders Anniversary runs: experience +25%, loot +15%. The Celebrant waits beside Cinderhold's temple."] =
 			"O Aniversário de Cinders está rolando: experiência +25%, loot +15%. A Celebrante espera ao lado do templo de Cinderhold.",
@@ -10358,11 +10364,35 @@ return {
 		-- campaign gates, copies and waypoints (O965: campaign.lua, campaign_config.lua)
 		["The way is sealed: defeat %s to open it."] = "A passagem está selada: derrote %s para abri-la.",
 		["Chapter %d: %s. %s"] = "Capítulo %d: %s. %s",
-		["Quest: speak with %s in %s."] = "Missão: fale com %s em %s.",
-		["Quest: slay monsters in %s (%d of %d)."] = "Missão: derrote monstros em %s (%d de %d).",
-		["Quest: reach %s."] = "Missão: chegue a %s.",
-		["Quest: defeat %s."] = "Missão: derrote %s.",
-		["%s is defeated. Finish the act's quest to open the way."] = "%s foi derrotado. Termine a missão do ato para abrir o caminho.",
+		["Quest: speak with %s in %s (say \"quest\")."] = "Quest: fale com %s em %s (diga \"quest\").",
+		["Quest: slay monsters in %s (%d of %d)."] = "Quest: derrote monstros em %s (%d de %d).",
+		["Quest: reach %s."] = "Quest: chegue a %s.",
+		["Quest: defeat %s."] = "Quest: derrote %s.",
+		["%s is defeated. Finish the act's quest to open the way."] = "%s foi derrotado. Termine a quest do ato para abrir o caminho.",
+		-- O1038: the level hold, the act rewards, the tracker and Warden Ysolde's campaign lines (campaign_config.lua)
+		["Quest: reach level %d before %s. Hunt in %s meanwhile."] = "Quest: chegue ao nível %d antes de %s. Enquanto isso, cace em %s.",
+		["Quest: reach level %d before %s."] = "Quest: chegue ao nível %d antes de %s.",
+		["Act reward: %s gold to your bank."] = "Recompensa do ato: %s de ouro no seu banco.",
+		["Act reward: %d x %s."] = "Recompensa do ato: %d x %s.",
+		["Campaign"] = "Campanha",
+		["Brenmoor burns and the Oath needs hands. Clear the road and the well, and meet the Ember's first warden at the end of it."] =
+			"Brenmoor arde e o Juramento precisa de mãos. Limpe a estrada e o poço, e enfrente o primeiro guardião da Brasa no fim deles.",
+		["Varn's fields feed the Tithe Fortress. Thin their patrols, grow strong in the villages, then break the fortress gate."] =
+			"Os campos de Varn alimentam a Fortaleza do Dízimo. Rareie as patrulhas, fique forte nas vilas e então quebre o portão da fortaleza.",
+		["Ostenvale's dead do not rest. Walk its suburbs, go down into the Blackember catacombs and end what waits in the cathedral."] =
+			"Os mortos de Ostenvale não descansam. Ande pelos subúrbios, desça às catacumbas da Brasa Negra e acabe com o que espera na catedral.",
+		["The stair to the Firmament is broken, not closed. Climb it, keep to the gardens until you are ready, then find the servants' halls."] =
+			"A escadaria do Firmamento está partida, não fechada. Suba, fique nos jardins até estar pronto e então encontre as casas dos servos.",
+		["The Citadel's choir still sings for something that should not hear it. Silence the walls, then the hall of the choir."] =
+			"O coro da Cidadela ainda canta para algo que não devia ouvir. Cale as muralhas e depois o salão do coro.",
+		["The Wound opens on rivers of fire. Every step down is hotter than the last: go as deep as the furnaces and come back."] =
+			"A Ferida se abre sobre rios de fogo. Cada passo para baixo é mais quente que o anterior: desça até as fornalhas e volte.",
+		["The Lake of Fire, the inverted cathedral and the Faceless Throne. This is the last of the Oath. Go, and come back sworn."] =
+			"O Lago de Fogo, a catedral invertida e o Trono sem Rosto. Este é o fim do Juramento. Vá, e volte jurado.",
+		["You carried the Oath through every act. What waits beyond it is in your quest log: the Oath goes on past level 500."] =
+			"Você levou o Juramento por todos os atos. O que vem depois está no seu registro de quests: o Juramento segue além do nível 500.",
+		["Your next step is in the quest tracker (and the wisp shows the way)."] =
+			"O seu próximo passo está no acompanhamento de quests (e o fogo-fátuo mostra o caminho).",
 		["You move to instance %d of %s."] = "Você passa para a instância %d de %s.",
 		["You are already in that instance."] = "Você já está nessa instância.",
 		["That instance is full. Pick another."] = "Essa instância está cheia. Escolha outra.",
@@ -10409,5 +10439,9 @@ return {
 		["Your PvP is off. Turn it on with the PvP button to attack players."] =
 			"Seu PvP está desligado. Ligue-o no botão PvP para atacar jogadores.",
 		["That player has PvP off."] = "Esse jogador está com o PvP desligado.",
+		-- O1037: live texts that had no pt-BR (spell_ranks.lua, bounty.lua)
+		["%s reached rank %d."] = "%s chegou ao rank %d.",
+		[" No reward (multi-client)."] = " Sem recompensa (multicliente).",
+		["%s (%s gold)"] = "%s (%s de ouro)",
 	},
 }

@@ -50,6 +50,8 @@ local columnHidden = {}  -- the right column's windows the dock hid: { widget, k
 local lifted = {}        -- container windows lifted out of the right column (a chest, a corpse, the depot): widgets
 local asked = {}         -- window ids of the right column a menu entry asked for (L.COLUMN_ENTRIES): lifted, never hidden
 local startedAt = 0
+local hasRightColumn = false
+local desktopInv = false
 
 -- ---------------------------------------------------------------- helpers
 local function alive(w)
@@ -139,19 +141,20 @@ end
 -- left of them in the classic view, so the dock never covers it.
 local function columnRect()
   local rp = rightPanels()
-  if not rp then return nil end
+  if not rp then hasRightColumn = false return nil end
   local rects = {}
   for _, p in ipairs(rp:getChildren()) do
     if p:isVisible() then rects[#rects + 1] = p:getRect() end
   end
   local col = L.columns(rects)
   if not col and not isPhone() then
-    -- The desktop has no permanent columns. Reserve room only for the
-    -- requested window; ground containers can float beside it.
+    hasRightColumn = false
+    -- The desktop has no permanent columns. Size cleanly to the unified desktop width.
     local rr = gameRoot():getRect()
-    local width = math.min(2 * L.WIDTH, rr.width)
+    local width = math.min(L.DESKTOP_WIDTH, rr.width)
     return {x = rr.x + rr.width - width, y = rr.y, width = width, height = rr.height}
   end
+  hasRightColumn = col ~= nil
   return col
 end
 
@@ -196,11 +199,18 @@ end
 -- next column cycle lifts it again)
 local function placeLifted()
   local root = gameRoot()
-  local keep, sizes = {}, {}
+  local keep, entries, others, entrySizes, otherSizes = {}, {}, {}, {}, {}
   for _, w in ipairs(lifted) do
     if alive(w) and w:isVisible() and root and same(w:getParent(), root) then
       keep[#keep + 1] = w
-      sizes[#sizes + 1] = { width = w:getWidth(), height = w:getHeight() }
+      local size = { width = w:getWidth(), height = w:getHeight() }
+      if L.isEntryWindow(w:getId()) then
+        entries[#entries + 1] = w
+        entrySizes[#entrySizes + 1] = size
+      else
+        others[#others + 1] = w
+        otherSizes[#otherSizes + 1] = size
+      end
     end
   end
   lifted = keep
@@ -209,12 +219,18 @@ local function placeLifted()
   local rr = root:getRect()
   local map = mapRect()
   local top = map and (map.y + map.height + 2) or col.y
-  local places = L.liftPlaces(col.x, top, rr.y + rr.height - L.LIFT_GAP, sizes)
-  for i, w in ipairs(lifted) do
-    w:breakAnchors()
-    w:setPosition(places[i])
-    w:raise()
+  local bottom = rr.y + rr.height - L.LIFT_GAP
+  local dockOpen = alive(panel) and panel:isVisible()
+  local right = L.entryRight(rr.x + rr.width, dockOpen, dockOpen and panel:getX() or nil)
+  local function put(list, places)
+    for i, w in ipairs(list) do
+      w:breakAnchors()
+      w:setPosition(places[i])
+      w:raise()
+    end
   end
+  put(entries, L.liftPlaces(right + L.LIFT_GAP, top, bottom, entrySizes))
+  put(others, L.liftPlaces(col.x, top, bottom, otherSizes))
 end
 
 local function lift(w)
@@ -515,8 +531,8 @@ local function release(rec)
   releasing = true
   pcall(function()
     if rec.onVisible then disconnect(w, { onVisibilityChange = rec.onVisible }) end
-    dockedHook(rec, false)
     layoutOut(rec)
+    dockedHook(rec, false)
     frame(rec, false)
     setChrome(w, rec, false)
     if w.setDraggable and rec.draggable ~= nil then w:setDraggable(rec.draggable) end
@@ -543,6 +559,11 @@ local function release(rec)
 end
 
 local function releaseAll()
+  if desktopInv then
+    desktopInv = false
+    local panels = modules.game_cinderspanels
+    if panels and panels.detachInventory then pcall(panels.detachInventory) end
+  end
   local list = held
   held = {}
   for i = #list, 1, -1 do release(list[i]) end
@@ -567,9 +588,9 @@ local function hold(w, spec, wasVisible)
   if w.setDraggable then w:setDraggable(false) end
   w.chaosRmlSkip = true -- the RmlUi mirror (client_chaos_rmlmirror) leaves a docked window in OTUI
   w:setParent(content)
-  dockedHook(rec, true)
   if not isPhone() then frame(rec, true) end
   if layout then layoutIn(rec, layout) end
+  dockedHook(rec, true)
   -- anchored by fit() from relayout(), which knows the room (adopt calls it right after)
   w:breakAnchors()
   w:addAnchor(AnchorTop, 'parent', AnchorTop)
@@ -631,11 +652,28 @@ local function sizeTabs(width)
   local subs = child('subs')
   if subs then
     local list = subs:getChildren()
-    local sw = L.share(math.min(#list, L.SUB_COLS), room)
+    local cols = L.subCols(#list, room)
+    local sw = L.share(cols, room)
     local layout = subs.getLayout and subs:getLayout()
     if layout and layout.setCellSize then pcall(layout.setCellSize, layout, { width = sw, height = L.subHeight(isPhone()) }) end
     for _, b in ipairs(list) do b:setWidth(sw) end
   end
+end
+
+local function dockChromeHeight()
+  local title, tabs, subs, rule = child('title'), child('tabs'), child('subs'), child('rule')
+  if not title or not tabs then return nil end
+  local h = 8 + (title:getHeight() or 24) + (tabs:getMarginTop() or 4) + (tabs:getHeight() or 32)
+  if subs and subs.isExplicitlyVisible and subs:isExplicitlyVisible() then
+    h = h + (subs:getMarginTop() or 4) + (subs:getHeight() or 24)
+  end
+  h = h + (rule and (rule:getMarginTop() or 4) + (rule:getHeight() or 1) or 5) + 4
+  return h
+end
+
+local function currentSpec()
+  local t = st and L.tab(st.tab)
+  return t and t.windows[L.subOf(st, t.id)] or nil
 end
 
 local function relayout()
@@ -651,15 +689,39 @@ local function relayout()
     bottom = L.bottomMargin(left, hotbarRect(), rr.y + rr.height)
     top = math.max(L.topMargin(left, menuBarRect(), rr.y), L.mapMargin(mapRect(), rr.y))
   end
-  local rec = held[1]
-  if rec then
-    local content = child('content')
-    local chrome = content and (panel:getHeight() - content:getHeight()) or nil
-    fit(rec, L.scrolls(rec.mini, rec.height, L.room(rr.height, top, bottom, chrome)))
+  local compact = not phone and not hasRightColumn
+  if compact then
+    pcall(panel.removeAnchor, panel, AnchorBottom)
+    local availH = math.max(200, rr.height - top - bottom)
+    local chrome = dockChromeHeight() or 75
+    local panels = modules.game_cinderspanels
+    local spec = currentSpec()
+    local rec = held[1]
+    local isFloat = floated ~= nil or (spec ~= nil and L.fitOf(spec, false) == 'float')
+    local wantContentH
+    if desktopInv and panels and panels.inventoryHeight then
+      wantContentH = panels.inventoryHeight(availH - chrome)
+    elseif not isFloat then
+      wantContentH = rec and rec.height or 560
+    end
+    local wantH = L.desktopHeight(availH, chrome, wantContentH, isFloat)
+    panel:setHeight(wantH)
+    panel:setWidth(width)
+    panel:setMarginBottom(0)
+    panel:setMarginTop(top)
+    if rec then fit(rec, L.scrolls(rec.mini, rec.height, math.max(0, wantH - chrome))) end
+  else
+    pcall(panel.addAnchor, panel, AnchorBottom, 'parent', AnchorBottom)
+    local rec = held[1]
+    if rec then
+      local content = child('content')
+      local chrome = content and (panel:getHeight() - content:getHeight()) or nil
+      fit(rec, L.scrolls(rec.mini, rec.height, L.room(rr.height, top, bottom, chrome)))
+    end
+    panel:setWidth(width)
+    panel:setMarginBottom(bottom)
+    panel:setMarginTop(top)
   end
-  panel:setWidth(width)
-  panel:setMarginBottom(bottom)
-  panel:setMarginTop(top)
   sizeTabs(width)
   tellToasts()
 end
@@ -706,8 +768,10 @@ local function drawSubs()
   subs:destroyChildren()
   local t = L.tab(st.tab)
   local many = t and #t.windows > 1
+  local room = alive(panel) and (panel:getWidth() - 2 * L.PAD) or 0
   subs:setVisible(many == true)
-  subs:setHeight(many and L.subsHeight(#t.windows, isPhone()) or 0)
+  pcall(subs.setMarginTop, subs, many and 4 or 0)
+  subs:setHeight(many and L.subsHeight(#t.windows, isPhone(), room) or 0)
   if not many then return end
   local current = L.subOf(st, t.id)
   for i, spec in ipairs(t.windows) do
@@ -751,6 +815,18 @@ local function adopt(w, spec, wasVisible)
   relayout()
 end
 
+local function useDesktopInventory(spec)
+  if not spec or spec.entry ~= 'Inventory' or isPhone() or hasRightColumn then return false end
+  local panels = modules.game_cinderspanels
+  return panels and type(panels.isDesktop) == 'function' and type(panels.attachInventory) == 'function' and panels.isDesktop()
+end
+
+local function showDockedSpecPage(spec)
+  if not spec or not spec.page or not spec.module then return end
+  local m = modules[spec.module]
+  if type(m) == 'table' and type(m.showDockedPage) == 'function' then pcall(m.showDockedPage, spec.page) end
+end
+
 local function showCurrent()
   stopPoll()
   releaseAll()
@@ -764,9 +840,29 @@ local function showCurrent()
   setNote(nil)
   relayout()
   if not spec then return end
+  if useDesktopInventory(spec) then
+    local panels = modules.game_cinderspanels
+    desktopInv = true
+    relayout()
+    local hint = panels.shortcut and panels.shortcut('I')
+    if title then title:setText(tr('Inventory') .. (hint and '     [ ' .. hint .. ' ]' or '')) end
+    resetScroll(false)
+    local scroller = child('scroller')
+    local invH = panels.inventoryHeight and panels.inventoryHeight(math.max(0, panel:getHeight() - (dockChromeHeight() or 75))) or 560
+    panels.attachInventory(scroller, invH)
+    return
+  end
   local w = findSpec(spec)
-  if w and not w:isVisible() and takeFromColumn(w) then adopt(w, spec, true) return end
-  if w and (w:isVisible() or spec.hidden) then adopt(w, spec, w:isVisible()) return end
+  if w and not w:isVisible() and takeFromColumn(w) then
+    showDockedSpecPage(spec)
+    adopt(w, spec, true)
+    return
+  end
+  if w and (w:isVisible() or spec.hidden) then
+    showDockedSpecPage(spec)
+    adopt(w, spec, w:isVisible())
+    return
+  end
   -- not open: its menu entry opens it (the module fills it as it always does), then the dock takes it
   local before = windowsNow()
   local bar = topbar()
@@ -777,7 +873,11 @@ local function showCurrent()
     if not st.open then return end
     local found = findSpec(spec)
     if not (found and found:isVisible()) then found = L.pickNew(before, windowsNow(), same) end
-    if found then adopt(found, spec, false) return end
+    if found then
+      showDockedSpecPage(spec)
+      adopt(found, spec, false)
+      return
+    end
     tries = tries + 1
     if tries < POLL_TRIES then pollEvent = scheduleEvent(look, POLL_MS) return end
     setNote(tr('This window is not available now.'))
@@ -815,10 +915,16 @@ local function tick()
   tickEvent = scheduleEvent(tick, TICK_MS)
 end
 
+local function refreshCover()
+  local rpt = rawget(_G, 'ChaosRightPanel')
+  if rpt and rpt.refreshWindowCover then pcall(rpt.refreshWindowCover) end
+end
+
 local function openPanel()
   if not alive(panel) then return end
   local panels = modules.game_cinderspanels
   if panels and panels.releaseInventory then panels.releaseInventory() end
+  refreshCover()
   local wasShown = panel:isVisible()
   keepColumn()
   relayout()
@@ -832,16 +938,18 @@ local function openPanel()
   if not tickEvent then tickEvent = scheduleEvent(tick, TICK_MS) end
 end
 
-function M.close()
+function M.close(keepCover)
   stopPoll()
   if st then st.open = false end
   releaseAll()
   dropFloat()
+  if not keepCover then refreshCover() end
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
   if alive(panel) and panel:isVisible() then
     drawTabs()
     slide(true, function()
       if alive(panel) then panel:hide() end
+      if not keepCover then refreshCover() end
       tellToasts()
     end)
   else
@@ -897,6 +1005,8 @@ function M.toggle() return M.dispatch(st and L.toggle(st)) end
 function M.openTab(id) return M.dispatch(st and L.pickTab(st, id, false)) end
 function M.isEnabled() return st ~= nil and st.enabled end
 function M.isOpen() return st ~= nil and st.open end
+function M.currentTab() return st and st.tab or nil end
+function M.handles(text) return st ~= nil and st.enabled and L.tabOf(text) ~= nil end
 
 -- a bag the player opened (game_bagpanel): the dock shows the Inventory, unless it already does (O755: the panel has no
 -- window of its own). restoring / quiet: opened by the login restore or a pinned bag's reopen.

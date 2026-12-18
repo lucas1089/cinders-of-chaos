@@ -49,6 +49,8 @@ public final class WorldInfoTest {
                 && "world-install realms --write".equals(WorldInfo.install("realms", true)), "install command");
         expect(WorldInfo.install("../x", false) == null && WorldInfo.install("a b", false) == null
                 && WorldInfo.install("", true) == null && WorldInfo.install("$(id)", true) == null, "bad names");
+        expect("world-fetch campanha".equals(WorldInfo.fetch(" campanha ")) && WorldInfo.fetch("../x") == null
+                && WorldInfo.fetch("") == null && WorldInfo.fetch("$(id)") == null, "fetch command");
         expect(WorldInfo.STATUS.equals("world-status") && WorldInfo.REVERT.equals("world-revert --write"), "the commands");
         System.out.println(count + " checks, " + fails + " failed");
         if (fails > 0) {

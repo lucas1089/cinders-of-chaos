@@ -10,6 +10,8 @@
 JournalTab < ChaosKitTab
   width: 122
   margin-right: 4
+  // 6 px each side: the pt-BR names fit (UI audit 23)
+  padding: 0 6 0 6
   $mobile:
     width: 142
 
@@ -78,7 +80,7 @@ GoalRow < ChaosKitCard
     id: bar
     anchors.left: parent.left
     anchors.bottom: parent.bottom
-    width: 160
+    width: 144
     height: 14
     phantom: true
     $mobile:
@@ -287,7 +289,9 @@ ChaosKitMainWindow
     JournalTab
       id: goalsTab
       checked: true
-      !text: tr('Next Goals')
+      // the short name on the tab (pt-BR "Próximos objetivos" did not fit, UI audit 23), the whole one on hover
+      !text: tr('Goals')
+      !tooltip: tr('Next Goals')
       !tooltip: tr('What to do next at your level')
       @onClick: modules.game_goals.openJournal('goals')
 

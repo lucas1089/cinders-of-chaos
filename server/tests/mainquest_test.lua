@@ -136,13 +136,28 @@ eq(K.setBit(0, 4), 4); eq(K.setBit(4, 4), 4); eq(K.hasBit(5, 4), true); eq(K.has
 local pd = dofile("data/scripts/chaos/player_defence_config.lua")
 local def = dofile("data/scripts/chaos/defence_config.lua")
 local gd = dofile("data/scripts/chaos/gentledeath_config.lua")
-local v = K.vars(cfg, pd, def, gd, "en")
+local rift = dofile("data/scripts/chaos/rift_config.lua")
+local v = K.vars(cfg, pd, def, gd, "en", rift)
 eq(v.m1, pd.penalty.marks[1].level); eq(v.p1, pd.penalty.marks[1].points); eq(v.w1, pd.penalty.marks[1].warnFrom)
 eq(v.m2, pd.penalty.marks[2].level); eq(v.p2, pd.penalty.marks[2].points); eq(v.w2, pd.penalty.marks[2].warnFrom)
 eq(v.share, pd.tree.share * 100); eq(v.tcap, pd.tree.cap); eq(v.cap, def.resistCap); eq(v.safe, 0)
 check(v.death_rule:find(tostring(gd.xpLoss[2].level), 1, true), "the death rule names the config's levels: " .. v.death_rule)
 check(K.vars(cfg, pd, def, gd, "pt").death_rule:find("nenhuma", 1, true), "pt death rule")
 eq(K.fill("at {m1} drops {p1}, {nope}", {m1 = 250, p1 = 30}), "at 250 drops 30, {nope}", "fill leaves a gap visible")
+do -- the Rift step names the unlock card's rule (unlocks_config.lua rifts) from rift_config.lua
+	local step
+	for _, s in ipairs(cfg.steps) do
+		if s.key == "rift" then step = s end
+	end
+	for lang, want in pairs({en = "Rifts (level %d): go in a group of two or more, or alone from level %d.",
+		pt = "Rifts (nível %d): vá em grupo de dois ou mais, ou sozinho a partir do nível %d."}) do
+		local text = K.fill(K.text(step.hint, lang), K.vars(cfg, pd, def, gd, lang, rift))
+		check(text:find(string.format(want, rift.tiers[1].minLevel, rift.warn.levels[1]), 1, true), "rift hint in " .. lang .. ": " .. text)
+		check(not text:find("{", 1, true), "rift hint fully filled in " .. lang)
+	end
+	eq(rift.warn.partySize, 2, "the hint's two is warn.partySize")
+	eq(K.vars(cfg, pd, def, gd, "en").rift_min, nil, "no rift config, no rift numbers")
+end
 -- no step text holds a bare number that is one of the configs' values (they must be {places})
 local mustBePlaces = {pd.penalty.marks[1].level, pd.penalty.marks[2].level, pd.penalty.marks[1].points, pd.penalty.marks[2].points,
 	pd.penalty.marks[1].warnFrom, pd.penalty.marks[2].warnFrom}
@@ -1210,9 +1225,86 @@ do
 	W.check(cp)
 	eq(cp.store[key("step")], 6, "no step moves on a campaign map")
 	eq(W.creditKill(cp, "Troll", nil), false, "no kill credit on a campaign map")
+	eq(#W.npcMarks(cp), 0, "no mark over the keeper on a campaign map (O1031)")
+	-- O1038: the campaign done (its storage +4): the Oath goes on from Chapter 8 on the same map
+	local camp = dofile("data/scripts/chaos/campaign_config.lua")
+	local fin = camp.storage.base + camp.storage.finished
+	check(W.replaced(cp), "a character still on the campaign: replaced")
+	local rs = newPlayer(66, 530)
+	players = {cp, rs}
+	rs.store[fin] = 1
+	check(not W.replaced(rs), "the campaign done: the main quest is not replaced for it")
+	check(W.replaced(), "the map itself stays a campaign map")
+	local b8
+	for n, st in ipairs(cfg.steps) do
+		if st.key == cfg.campaign.resumeAt then b8 = n break end
+	end
+	eq(cfg.steps[b8].ch, 8, "resumeAt is the first step of Chapter 8")
+	check(W.resumeAfterCampaign(rs), "the resume runs")
+	eq(rs.store[key("state")], cfg.states.active, "resume: the quest is active")
+	check(rs.store[key("step")] >= b8, "resume: the step is in Chapter 8 or later")
+	eq(rs.store[key("won")], 1, "resume: Vael's win counts (the act 6 boss)")
+	eq(W.resumeAfterCampaign(rs), false, "a second resume does nothing")
+	-- regression: W.check while on campaign clears W.ready; resumeAfterCampaign must re-arm W.ready and show Ysolde's mark
+	local rs2 = newPlayer(69, 530)
+	players = {cp, rs, rs2}
+	W.check(rs2) -- clears W.ready[rs2] while still on campaign
+	eq(W.ready[rs2:getId()], nil, "check on campaign leaves ready unset")
+	rs2.store[fin] = 1
+	local poiCalls = 0
+	local savedPoi = ChaosPoi
+	ChaosPoi = {sendMarks = function() poiCalls = poiCalls + 1 end}
+	check(W.resumeAfterCampaign(rs2), "resume runs after check cleared ready")
+	eq(W.ready[rs2:getId()], true, "resume re-arms W.ready so sweep advances Chapter 8")
+	eq(poiCalls, 1, "resume refreshes NPC POI marks")
+	eq(#W.npcMarks(rs2), 1, "npcMarks shows Warden Ysolde after campaign completion")
+	eq(#W.npcMarks(cp), 0, "npcMarks stays hidden for characters still on campaign")
+	ChaosPoi = savedPoi
+	local alt = newPlayer(67, 530)
+	alt.store[fin] = 1
+	players = {cp, rs, alt}
+	W.firstLook(alt)
+	check(alt.store[key("step")] >= b8 and alt.store[key("state")] == cfg.states.active, "first look of a finished character: Chapter 8")
+	local fresh = newPlayer(68, 8)
+	W.firstLook(fresh)
+	eq(fresh.store[key("state")], nil, "first look on the campaign map: the quest rests for a character on the campaign")
+	ChaosCampaign.questState = function(pl) return {campaign = true, pid = pl:getId()} end
+	eq(W.state(cp).campaign, true, "the chapter window of a campaign character shows the campaign's acts")
+	eq(W.state(rs).campaign, nil, "the chapter window after the campaign shows the Oath")
 	ChaosCampaign = {active = function() return false end}
 	check(not W.replaced(), "the live map (campaign inert): the quest runs")
 	ChaosCampaign = saved
+end
+
+-- O1031: the mark over the keeper's head: gold ? on a talk step, grey ? out in the field, gold ! after a skip
+do
+	local keeper = cfg.boss.keeper
+	local talkStep, fieldStep
+	for i, st in ipairs(cfg.steps) do
+		local talks = false
+		for _, cond in ipairs(st.conds) do if cond.c == "talk" then talks = true end end
+		if talks and not talkStep then talkStep = i end
+		if not talks and not fieldStep and st.level <= 8 then fieldStep = i end
+	end
+	check(fieldStep and talkStep, "the quest has a field step at level 8 and a talk step")
+	local mp = newPlayer(65, 8)
+	mp.store[key("state")] = cfg.states.active
+	if fieldStep then
+		mp.store[key("step")] = fieldStep
+		local m = W.npcMarks(mp)
+		eq(#m, 1, "a field step: one mark"); eq(m[1].mark, "progress", "a field step: grey ?"); eq(m[1].npc, keeper)
+	end
+	if talkStep then
+		mp.store[key("step")] = talkStep
+		mp.level = 3000
+		eq(W.npcMarks(mp)[1].mark, "ready", "a talk step: gold ?")
+		mp.level = 1
+		eq(W.npcMarks(mp)[1].mark, "progress", "a talk step above the level: grey ?")
+	end
+	mp.store[key("state")] = cfg.states.skipped
+	eq(W.npcMarks(mp)[1].mark, "new", "skipped: gold ! to take it again")
+	mp.store[key("state")] = cfg.states.done
+	eq(#W.npcMarks(mp), 0, "done: none")
 end
 
 print(string.format("mainquest_test: %d checks ok", checks))

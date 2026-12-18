@@ -238,6 +238,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   depot        tools/patch_base_depot.py         the retired depot: the old depot boxes pickupable in items.otb and named "depot tab n"
                in items.xml, the locker hook (the depot moves into the stash) and the move hook in Player:onMoveItem
                (README "Depot (retired)")
+  starterbackpack tools/patch_starter_backpack.py  starter backpack (newplayer_config.lua common.backpackId, 1988) gets
+               containerSize = backpackSlots (50) in items.xml
   charms       tools/install_charms.py           the charms and the charm shard in items.otb / items.xml (README "Charms")
   craftlayer   tools/install_craftlayer.py       the essences and socket runes of the Recipe Cube in items.otb / items.xml
                (README "Deterministic crafting (O870)")
@@ -389,7 +391,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                the installed monster file; the fun costumes' outfits.xml lines come with the `outfits` step, the round Rune Seal with `auras`);
                waits for config.lua chaosClientPair >= 72, README "Client pair guard" and "Fun costumes (O566)"; after monsterwstlooks
   monstercreaturelooks tools/install_monster_creature_looks.py  three bosses (the Rotmother, Vhoss the Hexmaw, Talath) wear a 4x4 or 5x5
-               creature outfit made from three creature packs (O608, after O605; client pair 73, outfits 3527-3529, data/monster/
+               creature outfit made from three creature packs, Ascended Talath wears Talath's (O608, after O605; O1029; client pair 73, outfits 3527-3529, data/monster/
                monster_creature_looks.csv); the installed files get the new look (and a row of the installed bounty pool, were a
                hunt monster on the map); waits for config.lua chaosClientPair >= 73, README "Client pair guard" and "Creature pack
                looks (O608)"; after funlooks
@@ -398,9 +400,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                monster_o619_looks.csv); the installed files, the installed bounty pool and the quest and trial tables that name an old look
                get the new one; waits for config.lua chaosClientPair >= 73, README "Client pair guard" and "Look swaps (O619)"; after
                monstercreaturelooks
-  monstermalgrathlook tools/install_monster_malgrath_look.py  Malgrath, the Drowned Crown (O637, an arena boss in its own lair) wears its 7x7 outfit
+  monstermalgrathlook tools/install_monster_malgrath_look.py  Malgrath, the Drowned Crown (O637, an arena boss in its own lair) and Ascended Malgrath (O1029) wear the 7x7 outfit
                3530 in place of the stock look its repository file keeps (client pair 74, data/monster/monster_malgrath_looks.csv); the
-               installed monster file gets the new look; waits for config.lua chaosClientPair >= 74, README "Client pair guard" and
+               installed monster files get the new look; waits for config.lua chaosClientPair >= 74, README "Client pair guard" and
                "Malgrath, the Drowned Crown (O637)"; after monsterswaplooks
   monsterpixellablooks tools/install_monster_pixellab_looks.py  24 hunt monsters (Lesser Fire Devil, Novice of the Cult, Hunter, ... Thornhex
                Crone) wear the original monsters made with PixelLab (O640; client pair 74, outfits 3531-3554, data/monster/
@@ -429,6 +431,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                is on: the layer applies the same storages first (README "Player defence (O464)"; after absorbceiling)
   armourlayer  tools/patch_base_armor_percent.py config.lua armorPercentMax = 0: the engine's armour share of a player is off, the player
                defence layer works the armour out by hit size (README "Player defence (O464)")
+  cheststorage tools/patch_base_chest_storage.py base quest chest uid 37121 (also a ship's storage) keeps its looted mark in
+               storage 7101090 (README "Quest audit fixes (O1038)")
   openpotions  tools/patch_open_potions.py       every class drinks every health, mana and spirit potion: the vocation lists
                of the base potions.lua and the class words of the Look texts go, the level gates stay (README "Open
                potions"; after the vocations step)
@@ -487,6 +491,10 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                coin NPCs, the sweets and token NPCs) announce their currency to the trade window on opcode 113, the
                azure NPC names our classes and where the coins drop, ServerOpcodes move off the monster bar's 125
                (README "NPC currencies"; after worldtexts)
+  npclooks     tools/install_npc_looks.py        new looks of the base NPCs (O1035, owner 2026-12-16 "Pode trocar os looks dos NPCs"): the
+               look line of each NPC file named in data/npc/npc_looks.csv becomes a player outfit that moves while it stands,
+               in colours of its own in its town; no NPC on a hunt monster's look, an item or a hard-leaning stock look; a file
+               on another look is listed and left (README "NPC looks (O1035)"; after npcnames, which gives the names it reads)
   waypoints    tools/patch_base_waypoints.py     the owner's request of 2026-11-03 (README "Waypoints for everyone (O386)"): the base
                waypoint script (scripts/customs/waypoints/waypoint.lua) asks data/scripts/chaos/waypoints_core.lua which
                waypoints are open; waypoints_config.lua unlockAll = true opens every one for every character (after
@@ -578,12 +586,22 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                refused when a tile is not what the row expects; only the listed tiles change (map write guard); waits
                for chaosClientPair >= 74 like decorflames (after questshowcase, before poi; with --dry-run it reads the
                real map and writes nothing)
+  auditfixes   tools/patch_map_audit_fixes.py    the map audit of 2026-12-16 (README "Map audit fixes (O1043)"): the rows of
+               tools/map_audit_fixes.csv, each drawn on the map first: shop signs with the shop's name on the walls of four
+               shops, a closed door a ramp landed on opened, invisible blockers over a walkway two ramps land on taken off,
+               four street lamps on the Isle of Hush; house tiles are rewritten in place; refused when a tile is not what
+               the row expects; only the listed tiles change (map write guard); a base map step (after decorflamesmap,
+               before xmascheck; with --dry-run it reads the real map and writes nothing)
+  fixhouses    tools/fix_houses.py --write       the safe fixes of the house audit (README "House audit (O513)", fixer O742, run
+               by the install since O1043): the protection zone flag on the house tiles that lack it, a PvP flag cleared on
+               a house tile; only tile flags change (map write guard); the findings for a human are listed, never touched
+               (after auditfixes; with --dry-run it reads the real map and writes nothing)
   xmascheck    tools/check_xmas_decor.py         read only (O792, README "Christmas decor (O792)"): the rows of the seasonal Christmas
                decor of Cinderhold (data/scripts/chaos/xmas_decor_config.lua) against the installed map: no door, teleport, floor
                change, house tile or spawn under or next to a floor piece, a blocking piece only against a wall and never cutting
                the walk, a wall piece on a wall of its side with the street in front, nothing in a keepClear box or next to a place
                a script names; a refused row is a WARNING (the layer checks each tile again at runtime); writes nothing; waits for
-               chaosClientPair >= 93 (after decorflamesmap)
+               chaosClientPair >= 93 (after fixhouses, the last map writer)
   placemarks   tools/gen_place_marks.py          the place marks of the roulettes and the forge (O889, owner 2026-12-06 "faça o
                recomendado", README "Place labels and marks (O889)"): the items of the map with an action id of
                place_marks_config.lua `find` (roulette levers, crafting tables) -> data/lib/chaos_place_marks_found.lua; an
@@ -1388,6 +1406,7 @@ OLD_MAP_STEPS = {
     'waystonetrim': 'spawn fills of the base waystone maps',
     'questshowcase': 'the quest hall showcase of the base map',
     'decorflamesmap': 'flames of tools/decor_flames_map.csv at base map positions',
+    'auditfixes': 'signs, a door, blockers and lamps of tools/map_audit_fixes.csv at base map positions',
     'xmascheck': "Cinderhold's Christmas decor rows (xmas_decor_config.lua) against the map",
     'hubnpcs': "the stalls of Cinderhold's teleport room (npc_booths_config.lua)",
     'poi': 'hunt marks from bestiary_spawns.lua of the base map (data/chaos_poi.lua keeps the old marks)',
@@ -1437,6 +1456,13 @@ def step_storefood(server, data, ctx):
 
 def step_depot(server, data, ctx):
     return tool_result(run_tool([tool('patch_base_depot.py'), data], 'patch_base_depot.py'))
+
+
+def step_starterbackpack(server, data, ctx):
+    return tool_result(run_tool([tool('patch_starter_backpack.py'), data], 'patch_starter_backpack.py'))
+
+
+STEPS.insert(STEPS.index('depot') + 1, 'starterbackpack')
 
 
 def step_charms(server, data, ctx):
@@ -1910,6 +1936,14 @@ def step_absorbplayer(server, data, ctx):
 STEPS.insert(STEPS.index('absorbceiling') + 1, 'absorbplayer')  # the player defence layer takes the absorb (O464): after the ceiling patch
 
 
+def step_cheststorage(server, data, ctx):
+    args = [tool('patch_base_chest_storage.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'patch_base_chest_storage.py'))
+
+
+STEPS.insert(STEPS.index('absorbplayer') + 1, 'cheststorage')  # the quest chest uid 37121 off the ship storage (O1038)
+
+
 def step_armourlayer(server, data, ctx):
     args = [tool('patch_base_armor_percent.py'), server] + (['--dry-run'] if ctx['dry'] else [])
     return tool_result(run_tool(args, 'patch_base_armor_percent.py'))
@@ -1988,6 +2022,14 @@ def step_npccurrency(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('worldtexts') + 1, 'npccurrency')  # after the world names: the set names read as they are shown
+
+
+def step_npclooks(server, data, ctx):
+    args = [tool('install_npc_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'install_npc_looks.py'))
+
+
+STEPS.insert(STEPS.index('npccurrency') + 1, 'npclooks')  # O1035: after npcnames (the Chaos names it reads), next to the NPC steps
 
 
 def step_tasknpc(server, data, ctx):
@@ -2354,6 +2396,36 @@ def step_placemarks(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('xmascheck') + 1, 'placemarks')  # O889: after the map writers, reads the map only
+
+
+def step_auditfixes(server, data, ctx):
+    if ctx['dry']:
+        # the dry copy has no map: read the real one, write nothing
+        real = os.path.join(ctx['server'], 'data')
+        mp = ctx.get('dry_map') or tool_map_path(real)
+        if not mp:
+            return tool_result((False, ['no map in %s/world' % real]))
+        return tool_result(run_tool([tool('patch_map_audit_fixes.py'), real, '--dry-run', '--map', mp],
+                                    'patch_map_audit_fixes.py'))
+    return tool_result(run_tool([tool('patch_map_audit_fixes.py'), data], 'patch_map_audit_fixes.py'))
+
+
+STEPS.insert(STEPS.index('xmascheck'), 'auditfixes')  # O1043: after decorflamesmap, before the read-only map steps
+
+
+def step_fixhouses(server, data, ctx):
+    # fix_houses.py takes the server folder (config.lua names the map and its house file)
+    if ctx['dry']:
+        real = os.path.join(ctx['server'], 'data')
+        mp = ctx.get('dry_map') or tool_map_path(real)
+        if not mp:
+            return tool_result((False, ['no map in %s/world' % real]))
+        return tool_result(run_tool([tool('fix_houses.py'), ctx['server'], '--dry-run', '--map', mp, '--limit', '5'],
+                                    'fix_houses.py'))
+    return tool_result(run_tool([tool('fix_houses.py'), server, '--write', '--limit', '5'], 'fix_houses.py'))
+
+
+STEPS.insert(STEPS.index('auditfixes') + 1, 'fixhouses')  # O1043: after the map writers that touch house tiles
 
 
 def step_deadholes(server, data, ctx):
@@ -2807,13 +2879,26 @@ def step_sql(server, data, ctx):
         if before is None:
             return False, ['cannot connect to the database `%s` (check host, user, CHAOS_DB_PASS)' % db['database']], []
         lines = []
-        for path in files:
-            with open(path, 'rb') as f:
-                proc = subprocess.run(base, stdin=f, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            out = proc.stdout.decode('utf-8', 'replace').strip()
-            if proc.returncode != 0:
-                return False, lines + ['%s failed: %s' % (os.path.basename(path), out)], []
-            lines.append('%s: ok' % os.path.basename(path))
+        batch_ok = False
+        if len(files) > 1:
+            batch = bytearray()
+            for path in files:
+                with open(path, 'rb') as f:
+                    batch.extend(f.read())
+                if batch and batch[-1:] != b'\n':
+                    batch.extend(b'\n')
+            proc = subprocess.run(base, input=bytes(batch), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            if proc.returncode == 0:
+                lines.extend('%s: ok' % os.path.basename(path) for path in files)
+                batch_ok = True
+        if not batch_ok:
+            for path in files:
+                with open(path, 'rb') as f:
+                    proc = subprocess.run(base, stdin=f, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                out = proc.stdout.decode('utf-8', 'replace').strip()
+                if proc.returncode != 0:
+                    return False, lines + ['%s failed: %s' % (os.path.basename(path), out)], []
+                lines.append('%s: ok' % os.path.basename(path))
         after = tables(base) or set()
         new = sorted(after - before)
         lines.append('%d new table(s)%s' % (len(new), (': ' + ', '.join(new)) if new else ''))
@@ -2982,6 +3067,10 @@ def main(argv):
     only = {s.strip() for s in (args.get('--only') or '').split(',') if s.strip()}
 
     tmp = tempfile.mkdtemp(prefix='chaos_install_')
+    otbm_cache = os.path.join(tmp, 'otbm_cache')
+    os.makedirs(otbm_cache, exist_ok=True)
+    prev_otbm_cache = os.environ.get('CHAOS_OTBM_CACHE_DIR')
+    os.environ['CHAOS_OTBM_CACHE_DIR'] = otbm_cache
     try:
         target = make_dry_copy(server, tmp) if dry else server
         data = os.path.join(target, 'data')
@@ -2996,9 +3085,11 @@ def main(argv):
         say('  class hook installers: %s' % (', '.join(os.path.basename(h) for h in hooks) or 'none yet'))
         say()
         total_changed, warnings, failed = 0, [], None
+        quiet = bool(args.get('--quiet'))
+        sql_only = steps == ['sql']
         t_start = time.monotonic()
-        marker = restore_map(data, dry, say)
-        snap = snapshot(target)
+        marker = None if sql_only else restore_map(data, dry, say)
+        snap = None if sql_only else snapshot(target)
         t_snap = time.monotonic() - t_start
         times = []  # (step, seconds of the step, seconds of the change report after it)
         gen_skipped = []
@@ -3014,17 +3105,21 @@ def main(argv):
             else:
                 ok, lines, warn = fn(target, data, ctx)
             t1 = time.monotonic()
-            after = snapshot(target)
-            added, changed, removed = diff(snap, after)
-            snap = after
+            if sql_only or quiet:
+                added, changed, removed = [], [], []
+                n = 0
+            else:
+                after = snapshot(target)
+                added, changed, removed = diff(snap, after)
+                snap = after
+                n = len(added) + len(changed) + len(removed)
+                total_changed += n
             t2 = time.monotonic()
             times.append((name, t1 - t0, t2 - t1))
-            n = len(added) + len(changed) + len(removed)
-            total_changed += n
             say('[%s] %s%s (%s)' % ('ok' if ok else 'FAILED', name,
-                                    '' if name == 'sql' else ' - %d file(s) %s' % (n, 'would change' if dry else 'changed'),
+                                    '' if (name == 'sql' or quiet) else ' - %d file(s) %s' % (n, 'would change' if dry else 'changed'),
                                     fmt_seconds(t1 - t0)))
-            if not args.get('--quiet') or not ok:
+            if not quiet or not ok:
                 limit = len(lines) if args.get('--verbose') or not ok else 15
                 for line in lines[:limit]:
                     say('    ' + line)
@@ -3041,6 +3136,9 @@ def main(argv):
             if not ok:
                 failed = name
                 break
+        if quiet and not sql_only and snap is not None:
+            added, changed, removed = diff(snap, snapshot(target))
+            total_changed = len(added) + len(changed) + len(removed)
         say()
         say(time_report(times, t_snap, time.monotonic() - t_start))
         say('Summary: %d file(s) %s%s; %s.' % (total_changed, 'would change' if dry else 'changed',
@@ -3059,6 +3157,10 @@ def main(argv):
             say('Next: restart the server (or /reload scripts) and read the console for Lua errors. See docs/LAUNCH.md.')
         return 1 if failed else 0
     finally:
+        if prev_otbm_cache is None:
+            os.environ.pop('CHAOS_OTBM_CACHE_DIR', None)
+        else:
+            os.environ['CHAOS_OTBM_CACHE_DIR'] = prev_otbm_cache
         shutil.rmtree(tmp, ignore_errors=True)
 
 

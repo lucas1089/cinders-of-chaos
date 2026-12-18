@@ -5,6 +5,8 @@
 -- UTC by hand (Brasilia 20:00 = 23:00 UTC). Then a scan of the server Lua: no os.date without "!" and no os.time of a
 -- table outside the named exceptions (the engine-bound ones), so a new schedule cannot read the machine zone again.
 -- server/README.md "Game clock on Brasilia time (O439)".
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("game_clock_test", "find", "sort")
 local checks, fails = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

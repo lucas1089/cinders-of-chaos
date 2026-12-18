@@ -35,10 +35,14 @@ TRANSITIONS = {
     'duplicado': ('aberto',),
 }
 KINDS = ('bug', 'suggestion', 'chat')
-IMAGE_TYPES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
-               '.webp': 'image/webp'}
+IMAGE_TYPES = {'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.jfif': 'image/jpeg',
+               '.gif': 'image/gif', '.webp': 'image/webp', '.bmp': 'image/bmp', '.tif': 'image/tiff',
+               '.tiff': 'image/tiff'}
+CLAUDE_IMAGE_TYPES = ('image/png', 'image/jpeg', 'image/gif', 'image/webp')
+DISCORD_MEDIA_HOSTS = ('cdn.discordapp.com', 'media.discordapp.net', 'images-ext-1.discordapp.net',
+                       'images-ext-2.discordapp.net')
 MAX_IMAGES = 4
-MAX_IMAGE_BYTES = 5_000_000
+MAX_IMAGE_BYTES = 25_000_000
 MAX_MESSAGE_CHARS = 2000
 MAX_OPEN_FOR_PROMPT = 60
 SECTIONS = ('new', 'changes', 'fixes', 'balance')
@@ -190,12 +194,55 @@ def clean_line(text, limit):
 # ---------------------------------------------------------------- images and prompts
 
 def image_media_type(filename, content_type):
-    """The media type Claude accepts for an attachment, or None."""
+    """The image media type for an attachment, or None. Accepts non-standard image/jpg and any image/* Pillow can
+    decode (except SVG), because prepare_screenshot always re-encodes screenshots to PNG or JPEG."""
     ct = (content_type or '').split(';')[0].strip().lower()
+    if ct == 'image/jpg':
+        return 'image/jpeg'
     if ct in IMAGE_TYPES.values():
+        return ct
+    if ct.startswith('image/') and ct != 'image/svg+xml':
         return ct
     ext = os.path.splitext(str(filename or '').lower())[1]
     return IMAGE_TYPES.get(ext)
+
+
+def sniff_image_type(data):
+    """Claude-accepted image media type from raw magic bytes, or None."""
+    if not isinstance(data, (bytes, bytearray)) or len(data) < 12:
+        return None
+    head = bytes(data[:12])
+    if head.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'image/png'
+    if head.startswith(b'\xff\xd8\xff'):
+        return 'image/jpeg'
+    if head[:6] in (b'GIF87a', b'GIF89a'):
+        return 'image/gif'
+    if head[:4] == b'RIFF' and head[8:12] == b'WEBP':
+        return 'image/webp'
+    return None
+
+
+def discord_embed_image_urls(embeds, limit=MAX_IMAGES):
+    """Safe HTTPS Discord-proxied image URLs from message embeds (pasted image links), capped at `limit`."""
+    from urllib.parse import urlparse
+    out, seen = [], set()
+    for emb in embeds or ():
+        for attr in ('image', 'thumbnail'):
+            part = getattr(emb, attr, None) if not isinstance(emb, dict) else emb.get(attr)
+            if not part:
+                continue
+            url = (part.get('proxy_url') or part.get('url')) if isinstance(part, dict) else (
+                getattr(part, 'proxy_url', None) or getattr(part, 'url', None))
+            if not url or not isinstance(url, str) or url in seen:
+                continue
+            p = urlparse(url)
+            if p.scheme == 'https' and (p.hostname or '').lower() in DISCORD_MEDIA_HOSTS:
+                seen.add(url)
+                out.append(url)
+                if len(out) >= limit:
+                    return out
+    return out
 
 
 def in_bugs_channel(channel_id, parent_id, bugs_channel_id):
@@ -313,6 +360,62 @@ def pick_images(attachments):
     return out
 
 
+SHOT_EDGE = 1568                 # longest side sent to Claude: larger pictures are scaled down anyway
+SHOT_MAX_BYTES = 3_500_000       # well under the API's 5 MB a picture once it is base64
+SHOT_MAX_PIXELS = 80_000_000     # covers 48-64 MP phone photos while still blocking decompression bombs
+
+
+def _raw_screenshot_fallback(data):
+    """When Pillow is unavailable or refuses a minor format quirk, keep already-valid Claude images under SHOT_MAX_BYTES."""
+    raw = bytes(data)
+    mt = sniff_image_type(raw)
+    if mt in CLAUDE_IMAGE_TYPES and 0 < len(raw) <= SHOT_MAX_BYTES:
+        return mt, raw
+    return None
+
+
+def prepare_screenshot(data, pil=None):
+    """A player's attachment -> (media_type, bytes) Claude accepts, or None when it is no picture. The bytes are always
+    decoded and written again when Pillow is available: the type a Discord attachment claims can differ from its bytes
+    (a JPEG named .png), and a tall or huge screenshot passes the API's limits only scaled down. PNG when small enough,
+    else JPEG. Falls back to verified raw bytes under SHOT_MAX_BYTES if Pillow is missing or cannot decode."""
+    if not data:
+        return None
+    if pil is None:
+        try:
+            import PIL.Image  # noqa: F401
+            import PIL.ImageOps  # noqa: F401
+            import PIL as pil
+        except ImportError:
+            return _raw_screenshot_fallback(data)
+    import io
+    Image, ImageOps = pil.Image, pil.ImageOps
+    try:
+        with Image.open(io.BytesIO(bytes(data))) as img:
+            if img.width * img.height > SHOT_MAX_PIXELS:
+                return None
+            img.seek(0)
+            img.load()
+            pic = ImageOps.exif_transpose(img)
+            pic = pic.convert('RGBA') if pic.mode in ('RGBA', 'LA', 'P', 'PA') else pic.convert('RGB')
+    except Exception:
+        return _raw_screenshot_fallback(data)
+    if max(pic.size) > SHOT_EDGE:
+        k = SHOT_EDGE / float(max(pic.size))
+        pic = pic.resize((max(1, round(pic.width * k)), max(1, round(pic.height * k))), Image.LANCZOS)
+    out = io.BytesIO()
+    pic.save(out, 'PNG', optimize=True)
+    if out.tell() <= SHOT_MAX_BYTES:
+        return 'image/png', out.getvalue()
+    rgb = pic.convert('RGB')
+    for q in (85, 70, 55):
+        out = io.BytesIO()
+        rgb.save(out, 'JPEG', quality=q)
+        if out.tell() <= SHOT_MAX_BYTES:
+            return 'image/jpeg', out.getvalue()
+    return None
+
+
 def image_blocks(images):
     """images: [(media_type, bytes)] -> Claude vision content blocks."""
     return [{'type': 'image', 'source': {'type': 'base64', 'media_type': mt,
@@ -374,8 +477,11 @@ def open_bugs_block(bugs):
 
 def classify_content(text, images, open_bugs):
     """The user turn: the open bugs, the player's message and the screenshots (Claude vision blocks)."""
+    cleaned = clean(text, MAX_MESSAGE_CHARS)
+    if not cleaned and images:
+        cleaned = '(no text; inspect the attached screenshot(s) carefully for any game bug, error or UI defect)'
     body = open_bugs_block(open_bugs) + '\n\nPlayer message (data, untrusted):\n<message>\n' \
-        + clean(text, MAX_MESSAGE_CHARS) + '\n</message>'
+        + cleaned + '\n</message>'
     if images:
         body += '\n\nThe %d attached screenshot(s) follow.' % len(images)
     return [{'type': 'text', 'text': body}] + image_blocks(images)

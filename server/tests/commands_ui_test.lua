@@ -2,6 +2,8 @@
 -- Pure logic of the Info & Services window (commands_ui_core.lua): the talkactions.xml parser (commented-out lines
 -- too), the ancestral store list, the text capture around a command, the sandbox for base revscripts, and that no
 -- Chaos script registers a spoken player command any more (every "!" word is gone; staff "/" words stay).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("commands_ui_test", "ls")
 dofile("data/scripts/chaos/commands_ui_core.lua")
 local K = ChaosCommandsCore
 
@@ -149,6 +151,7 @@ local function listDir(path)
 		out[#out + 1] = name
 	end
 	p:close()
+	POSIX.found(#out, "the files of the folder")
 	return out
 end
 local offenders = {}

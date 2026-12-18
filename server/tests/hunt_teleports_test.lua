@@ -6,6 +6,8 @@
 -- lookup returns the room. The ways back (cfg.returns): every hunt of tools/hall_hunts.csv without a base teleport has
 -- one, pairing with the hunt's teleport, the tile choice; startup places them, the step sends players in front of the
 -- hunt's teleport and the label floats over them.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("hunt_teleports_test", "find", "sort")
 local checks, fails = 0, 0
 local function ok(cond, what)
 	checks = checks + 1
@@ -274,10 +276,10 @@ eq(top[4].text, "Up: floor 5, levels 1000+", "the stairs up to the top floor")
 eq(H.floorLabels(cfg, idx, "pt-BR")[#top].text, "Andar 5: níveis 1000+", "pt-BR top floor label")
 local ql = H.questLabel(cfg, idx, "en")
 ok(ql ~= nil and ql.text == "Quests" and ql.pos.x == 31 and ql.pos.z == 7, "the quest hall's label")
-eq(H.questLabel(cfg, idx, "pt-BR").text, "Missões", "pt-BR quest label")
+eq(H.questLabel(cfg, idx, "pt-BR").text, "Quests", "pt-BR quest label")
 eq(H.questLabel(cfg, H.index(cfg, {back = places.back, places = places.places}), "en"), nil, "no quest hall: no label")
 local qls = H.questLabels(cfg, idx, "pt-BR")
-ok(#qls == 2 and qls[2].pos.x == 26 and qls[2].text == "Missões", "a second quest label where the aisle meets the way in")
+ok(#qls == 2 and qls[2].pos.x == 26 and qls[2].text == "Quests", "a second quest label where the aisle meets the way in")
 eq(#H.questLabels(cfg, H.index(cfg, {back = places.back, places = places.places}), "en"), 0, "no quest hall: no labels")
 eq(#H.floorLabels(cfg, H.index(cfg, {back = places.back, places = places.places}), "en"), 0, "no hall order: no floor label")
 local cfg2 = {aid = 47930, plans = {{id = "widowmere", monster = "M", minLevel = 600}}, texts = {}}
@@ -671,14 +673,14 @@ for _, m in ipairs(said) do
 		qsay = m
 	end
 end
-ok(qsay ~= nil and qsay[1] == "Missões" and qsay[3] == reader, "the quest hall's label, in the reader's language")
+ok(qsay ~= nil and qsay[1] == "Quests" and qsay[3] == reader, "the quest hall's label, in the reader's language")
 local esay
 for _, m in ipairs(said) do
 	if m[4] == "26,24,7" then
 		esay = m
 	end
 end
-ok(esay ~= nil and esay[1] == "Missões", "the label where the aisle meets the way to the quest hall")
+ok(esay ~= nil and esay[1] == "Quests", "the label where the aisle meets the way to the quest hall")
 -- the way back: in front of the hunt's teleport (north row: the tile below), with the teleport effect
 local walker = player(5, "en")
 registered.step.onStepIn(walker, created[2], Position(ret1.at.x, ret1.at.y, ret1.at.z), Position(rArr.x, rArr.y, rArr.z))
