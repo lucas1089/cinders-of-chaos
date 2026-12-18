@@ -39289,6 +39289,10 @@ Result of 2026-12-18 (826 pool monsters, 3 without a file skipped; rateLoot 1):
   Hollowspire Warden were out already), and the pool line is gone: the Demon has 187 class rows (0.23 gear a kill) and 25 jewelry
   rows (38); no other monster's rows change. Tests: `tools/gen_bounty_pool_test.py`, `tests/bounty_pool_names_test.lua` (no name
   twice in the pool).
+  Open (owner): the 34 "Demon (Goblin)" spawns of the map still show the name Demon, and `MonsterType:name()` is "Demon", so every
+  system keyed on the type name (pace, loot by level, bounty, bestiary) takes them for the level 137 Demon, before this fix as
+  after it: 50 health x0.095 = about 5, experience 25 x0.10 = 2.5, loot x0.106, notable x0.24 (at level 8 it would be 50, 19.5, 1,
+  1). A rename of the base file (`base_monster_names.csv`) or its removal from the spawns is the choice.
 
 Loot bags (owner 2026-12-18, pt-BR: "alguns monstros estão dropando bags de loot vazias, e outros com loot. é pra eles não droparem
 bag nenhuma"). No loot table holds a bag: the bag the player sees is the corpse itself. Since O435 every monster corpse is the
