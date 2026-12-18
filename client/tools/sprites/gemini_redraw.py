@@ -1,0 +1,542 @@
+#!/usr/bin/env python3
+"""The Gemini redraw pipeline (CLAUDE.md "Redraws with Gemini"; O948, O1032): the reference sheet, the request, the cut of the
+model's answer back to our frames and the art pass by code. One tool for every redraw, so a new monster or NPC is not cut by a
+script of its own.
+
+    python3 -I gemini_redraw.py ref OUT.png FRAME... [--grid 4] [--cell 160] [--tight [--margin 2]]
+    python3 -I gemini_redraw.py send REF.png PROMPT.txt OUT.png [--model M]   # the key from GEMINI_API_KEY, never an argument
+    python3 -I gemini_redraw.py cut MODEL.png OUT_DIR [--layout REF.json] [--block B] [--colours 40]
+    python3 -I gemini_redraw.py check DIR [--kind outfit_3] [--accent LO-HI] [--accent-px 6]
+
+`ref` puts our frames (row-major: a row per direction, north, east, south, west, a column per frame) on a GRID x GRID sheet of
+CELL px cells on flat magenta #FF00FF and writes REF.json beside it (grid, cell, the source canvas, the crop box, the direction and
+the feet point of every frame), then the sheet scaled up by whole pixels to fit MODEL_PX (what goes to the model). With --tight the
+cell is the union box of every frame's figure plus --margin px, the same box for all frames (their placement is kept): a player
+size figure (31 to 39 px in a 64 px canvas, 2 x 2) fills its cell instead of a speck in 160 px of magenta that the model ignores.
+
+`send` posts generateContent (the prompt and the sheet as inline data, responseModalities IMAGE, aspect 1:1, size 2K) and saves
+the first picture of the answer. The key is read from the environment only; nothing here is run in CI.
+
+`cut` (MODEL_PX answer -> frames on the source canvas), in order:
+  1. grid: the block is fixed, MODEL_PX / (GRID x CELL) (3.2 px for 4 x 4 cells of 160 px in 2048; a free search of the size
+     settled on 3.0 and slid the frames off by a pixel every 15); only the phase (0 to the block, a tenth of a px a step, x and
+     y apart) is searched, where the block edges meet most colour edges;
+  2. one sample per block: the median of the pixels whose centres lie in the middle half of the block; a block that is mostly
+     magenta or its pink fringe (key_mask) is clear;
+  3. the key's blended rim out (pixel_grid.drop_rim_backdrop, the fringe colours that only sit on the rim);
+  4. the palette: pixel_grid.reduce_colours over the whole sheet to COLOURS (40) colours, every pixel to its nearest in Lab
+     (over-split then merge: a small far accent, a highlight, keeps its own colour); without it a cut keeps 14,000 to 20,000;
+  5. per frame, the art pass: alpha 0 / 255, loose specks dropped (fix_monster_craft.despeck), enclosed pinholes up to 4 px
+     filled and lone colours merged within 20 luma (gen_chest_looks.fill_pinholes, merge_lone), a filled pixel snapped back to
+     the palette;
+  6. back on the source canvas at the crop box, and each direction's frames moved by one whole pixel shift so their median feet
+     point is the source's (oblique_lean.feet_point): the redraw stands where our frames stood. Never sheared.
+OUT_DIR gets DIRECTION/frame_NNN.png, sheet.png (the frames on the canvas, rows by direction) and cut.json (block, phase, colours).
+
+`check` reads OUT_DIR: the craft bar of the kind for each direction's strip (craft_check), the lean of each direction's first frame
+(oblique_lean.lean; the O728 band 9 to 26 px in south or east), the colour count, and with --accent the pixels of that hue
+(saturation over ACCENT_SAT) in every frame, so a held lantern, staff or weapon that drops out of one frame is found. Exit 1 when
+a rule fails. Needs numpy and Pillow (the fx venv of CI).
+"""
+import argparse
+import base64
+import colorsys
+import json
+import os
+import sys
+
+import numpy as np
+from PIL import Image
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import craft_check as CC  # noqa: E402
+import fix_monster_craft as FM  # noqa: E402
+import gen_chest_looks as CL  # noqa: E402
+import oblique_lean as OL  # noqa: E402
+import pixel_grid as PG  # noqa: E402
+
+KEY = (255, 0, 255)
+MODEL_PX = 2048                     # the model's 2K answer
+GRID = 4
+CELL = 160
+COLOURS = 40
+FAR_DE = 18.0                       # Lab distance past which a pixel group is a highlight the palette lost
+FAR_PX = 12                         # the least pixels of such a group (fewer is noise)
+DIRS = ('north', 'east', 'south', 'west')
+EDGE = 40                           # |dr| + |dg| + |db| of a colour edge between two pixels
+PHASE_STEP = 0.1
+CORE = 0.25                         # a block's sample: the pixels whose centres lie past this share of the block from each side
+ACCENT_SAT = 0.35
+ACCENT_PX = 6                       # the least accent pixels a frame keeps (a held thing that vanishes leaves none)
+MODEL = 'gemini-3-pro-image-preview'
+API = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent'
+KEY_ENV = 'GEMINI_API_KEY'
+
+
+def load(path):
+    return np.array(Image.open(path).convert('RGBA'))
+
+
+def save(a, path):
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    Image.fromarray(np.asarray(a, np.uint8), 'RGBA').save(path)
+
+
+# ------------------------------------------------------------------------------------------------------- the reference
+def union_box(frames, margin=0):
+    """(x0, y0, x1, y1) of every opaque pixel of the frames, grown by margin and kept on the canvas"""
+    h, w = frames[0].shape[:2]
+    m = np.zeros((h, w), bool)
+    for a in frames:
+        m |= a[..., 3] > 0
+    ys, xs = np.nonzero(m)
+    if not len(xs):
+        raise ValueError('the frames are empty')
+    return (max(0, int(xs.min()) - margin), max(0, int(ys.min()) - margin),
+            min(w, int(xs.max()) + 1 + margin), min(h, int(ys.max()) + 1 + margin))
+
+
+def layout(frames, grid=GRID, cell=CELL, tight=False, margin=2, dirs=None):
+    """the sheet's layout (REF.json): grid, cell, the source canvas, the crop box (x0, y0) of the cells in the canvas, the
+    direction and the feet point of each frame. A row of the grid is a direction unless dirs says otherwise."""
+    if len(frames) > grid * grid:
+        raise ValueError('%d frames do not fit a %d x %d grid' % (len(frames), grid, grid))
+    h, w = frames[0].shape[:2]
+    if any(a.shape[:2] != (h, w) for a in frames):
+        raise ValueError('the frames must share one canvas')
+    if tight:
+        x0, y0, x1, y1 = union_box(frames, margin)
+        side = max(x1 - x0, y1 - y0)
+        x0 = max(0, min(w - side, x0 - (side - (x1 - x0)) // 2)) if side <= w else 0
+        y0 = max(0, min(h - side, y1 - side)) if side <= h else 0
+        cell = side
+    else:
+        if cell < max(w, h):
+            raise ValueError('a %d px cell is smaller than the %d x %d canvas' % (cell, w, h))
+        x0, y0 = -((cell - w) // 2), -(cell - h)       # the canvas centred, its foot on the cell's foot
+    dirs = dirs or [DIRS[i // grid % 4] for i in range(len(frames))]
+    feet = [list(OL.feet_point(a)) if (a[..., 3] > 0).any() else None for a in frames]
+    return dict(grid=grid, cell=int(cell), canvas=[w, h], box=[int(x0), int(y0)], dirs=list(dirs), feet=feet)
+
+
+def crop(a, x0, y0, cell):
+    """the cell x cell window of a at (x0, y0); outside the canvas is clear"""
+    h, w = a.shape[:2]
+    out = np.zeros((cell, cell, 4), np.uint8)
+    sx0, sy0, sx1, sy1 = max(0, x0), max(0, y0), min(w, x0 + cell), min(h, y0 + cell)
+    if sx1 > sx0 and sy1 > sy0:
+        out[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0] = a[sy0:sy1, sx0:sx1]
+    return out
+
+
+def ref_sheet(frames, lay):
+    """the reference sheet at one px per art px: the cells on flat magenta, alpha cut at 128"""
+    g, c = lay['grid'], lay['cell']
+    x0, y0 = lay['box']
+    out = np.zeros((g * c, g * c, 3), np.uint8)
+    out[:] = KEY
+    for i, a in enumerate(frames):
+        cut = crop(a, x0, y0, c)
+        r, q = divmod(i, g)
+        on = cut[..., 3] >= 128
+        out[r * c:(r + 1) * c, q * c:(q + 1) * c][on] = cut[..., :3][on]
+    return out
+
+
+def upscale(rgb, size=MODEL_PX):
+    """the sheet scaled up by the largest whole factor that fits size (nearest): the model sees square blocks"""
+    f = max(1, size // max(rgb.shape[:2]))
+    return np.repeat(np.repeat(rgb, f, 0), f, 1)
+
+
+# ------------------------------------------------------------------------------------------------------------- request
+def request_body(prompt, png):
+    """the generateContent body: the prompt and the sheet (PNG bytes) as inline data, an image back, 1:1 at 2K"""
+    return {'contents': [{'parts': [{'text': prompt},
+                                    {'inline_data': {'mime_type': 'image/png', 'data': base64.b64encode(png).decode('ascii')}}]}],
+            'generationConfig': {'responseModalities': ['IMAGE'], 'imageConfig': {'aspectRatio': '1:1', 'imageSize': '2K'}}}
+
+
+def answer_image(resp):
+    """the bytes of the first picture of a generateContent answer, None when it holds none"""
+    for cand in resp.get('candidates') or []:
+        for part in (cand.get('content') or {}).get('parts') or []:
+            data = part.get('inlineData') or part.get('inline_data')
+            if data and data.get('data'):
+                return base64.b64decode(data['data'])
+    return None
+
+
+def send(ref_png, prompt, model=MODEL, timeout=300):
+    """posts the request (the key from the environment) and returns the picture bytes"""
+    import urllib.request
+    key = os.environ.get(KEY_ENV)
+    if not key:
+        raise SystemExit('%s is not set: the key is a credential of the environment' % KEY_ENV)
+    req = urllib.request.Request(API % model, data=json.dumps(request_body(prompt, ref_png)).encode('utf-8'),
+                                 headers={'Content-Type': 'application/json', 'x-goog-api-key': key})
+    with urllib.request.urlopen(req, timeout=timeout) as f:
+        resp = json.load(f)
+    png = answer_image(resp)
+    if png is None:
+        raise SystemExit('the answer holds no picture: %s' % json.dumps(resp)[:600])
+    return png
+
+
+# ----------------------------------------------------------------------------------------------------------------- cut
+def block_of(size, grid=GRID, cell=CELL):
+    return size / float(grid * cell)
+
+
+def edge_counts(rgb):
+    """(per column, per row) count of colour edges between a pixel and the next"""
+    g = rgb[..., :3].astype(int)
+    ex = (np.abs(np.diff(g, axis=1)).sum(-1) > EDGE).sum(0)
+    ey = (np.abs(np.diff(g, axis=0)).sum(-1) > EDGE).sum(1)
+    return ex, ey
+
+
+def best_phase(e, block, n):
+    """the phase (0 to block) whose n - 1 inner block edges meet most of the edges e; ties to the smaller phase"""
+    best = None
+    for t in range(int(round(block / PHASE_STEP))):
+        ph = t * PHASE_STEP
+        xs = np.floor(ph + block * np.arange(1, n) + 0.5).astype(int) - 1
+        xs = xs[(xs >= 0) & (xs < len(e))]
+        sc = int(e[xs].sum())
+        if best is None or sc > best[0]:
+            best = (sc, ph)
+    return best[1]
+
+
+def find_phase(rgb, block, n):
+    """(phase x, phase y) of a grid of n x n blocks of a fixed size"""
+    ex, ey = edge_counts(rgb)
+    return best_phase(ex, block, n), best_phase(ey, block, n)
+
+
+def _core_index(n, block, ph, size, k):
+    """(n, k) pixel indices of the middle of each block (repeated to k when fewer)"""
+    out = np.zeros((n, k), int)
+    for i in range(n):
+        lo = int(np.ceil(ph + (i + CORE) * block - 0.5))
+        hi = int(np.floor(ph + (i + 1 - CORE) * block - 0.5))
+        if hi < lo:
+            lo = hi = int(np.floor(ph + (i + 0.5) * block))
+        idx = np.arange(lo, hi + 1)
+        out[i] = np.resize(idx, k)
+    return out.clip(0, size - 1)
+
+
+def sample(rgb, block, phase, n):
+    """n x n RGBA: each block's sample, the channel median of its middle pixels that are not the key; clear when the key is
+    half of them or more"""
+    k = max(1, int(np.ceil(block * (1 - 2 * CORE))) + 1)
+    ix = _core_index(n, block, phase[0], rgb.shape[1], k)
+    iy = _core_index(n, block, phase[1], rgb.shape[0], k)
+    px = rgb[..., :3][iy[:, None, :, None], ix[None, :, None, :]].reshape(n, n, k * k, 3)
+    key = CL.key_mask(px)
+    out = np.zeros((n, n, 4), np.uint8)
+    on = key.mean(-1) < 0.5
+    v = np.where(key[..., None], np.nan, px.astype(float))
+    with np.errstate(all='ignore'):
+        med = np.nanmedian(v[on], 1)
+    out[on, :3] = np.floor(med + 0.5).clip(0, 255).astype(np.uint8)
+    out[on, 3] = 255
+    return out
+
+
+def to_palette(a, rgb_c, lab_c):
+    """every opaque pixel to its nearest palette colour in Lab"""
+    out = a.copy()
+    on = out[..., 3] > 0
+    if on.any():
+        out[on, :3] = np.asarray(rgb_c, np.uint8)[PG._nearest(PG.to_lab(out[on][:, :3]), np.asarray(lab_c, float))]
+    out[~on] = 0
+    return out
+
+
+def keep_highlights(px, rgb_c, lab_c, colours=COLOURS, far=FAR_DE, least=FAR_PX):
+    """(rgb, Lab) with the highlights put back: while FAR_PX or more pixels lie over FAR_DE (Lab) from every colour, the group
+    around the farthest one gets a colour of its own (its mean) and the two nearest other colours merge, weighted by their
+    pixels, so the count stays at `colours`. reduce_colours alone lets a small light (a flame's core, an eye) fall into the
+    accent beside it."""
+    lab = PG.to_lab(px)
+    rgb_c, lab_c = np.asarray(rgb_c, float), np.asarray(lab_c, float)
+    fixed = []
+    for _ in range(colours):
+        d = np.sqrt(((lab - lab_c[PG._nearest(lab, lab_c)]) ** 2).sum(-1))
+        out = d > far
+        if out.sum() < least:
+            break
+        seed = lab[out][int(d[out].argmax())]
+        grp = out & (np.sqrt(((lab - seed) ** 2).sum(-1)) < far)
+        if grp.sum() < least:
+            break
+        rgb_c = np.vstack([rgb_c, px[grp].astype(float).mean(0)])
+        lab_c = np.vstack([lab_c, lab[grp].mean(0)])
+        fixed.append(len(lab_c) - 1)
+        if len(lab_c) > colours:
+            n = np.bincount(PG._nearest(lab, lab_c), minlength=len(lab_c)).astype(float)
+            dd = ((lab_c[:, None, :] - lab_c[None, :, :]) ** 2).sum(-1)
+            dd[np.diag_indices(len(dd))] = np.inf
+            dd[fixed, :] = np.inf
+            dd[:, fixed] = np.inf
+            i, j = np.unravel_index(int(dd.argmin()), dd.shape)
+            i, j = min(i, j), max(i, j)
+            t = max(1.0, n[i] + n[j])
+            lab_c[i] = (n[i] * lab_c[i] + n[j] * lab_c[j]) / t
+            rgb_c[i] = (n[i] * rgb_c[i] + n[j] * rgb_c[j]) / t
+            keep = np.arange(len(lab_c)) != j
+            lab_c, rgb_c = lab_c[keep], rgb_c[keep]
+            fixed = [k - (k > j) for k in fixed]
+    return np.floor(rgb_c + 0.5).clip(0, 255).astype(int), lab_c
+
+
+def reduce_sheet(a, colours=COLOURS):
+    """(sheet, palette rgb, palette Lab): the key's rim out, then the whole sheet to at most `colours` colours (highlights kept)"""
+    b = PG.drop_rim_backdrop(a, KEY)
+    on = b[..., 3] > 0
+    px = b[on][:, :3]
+    rgb_c, lab_c = PG.reduce_colours(px, colours)
+    rgb_c, lab_c = keep_highlights(px, rgb_c, lab_c, colours)
+    return to_palette(b, rgb_c, lab_c), rgb_c, lab_c
+
+
+def art_pass(a, rgb_c, lab_c):
+    """alpha 0 / 255, specks, pinholes, lone colours; the filled pixels back on the palette"""
+    b = a.copy()
+    b[..., 3] = np.where(b[..., 3] >= 128, 255, 0)
+    b[b[..., 3] == 0] = 0
+    if not b[..., 3].any():
+        return b
+    b = FM.despeck(b)
+    b = CL.fill_pinholes(b)
+    b = CL.merge_lone(b)
+    return to_palette(b, rgb_c, lab_c)
+
+
+def place(cell_a, lay):
+    """a cut cell back on the source canvas at the crop box"""
+    w, h = lay['canvas']
+    x0, y0 = lay['box']
+    c = lay['cell']
+    out = np.zeros((h, w, 4), np.uint8)
+    sx0, sy0, sx1, sy1 = max(0, x0), max(0, y0), min(w, x0 + c), min(h, y0 + c)
+    out[sy0:sy1, sx0:sx1] = cell_a[sy0 - y0:sy1 - y0, sx0 - x0:sx1 - x0]
+    return out
+
+
+def align(frames, lay):
+    """each direction's frames moved by one whole pixel shift: their median feet point onto the source's median"""
+    out = list(frames)
+    for d in sorted(set(lay['dirs'])):
+        idx = [i for i, dd in enumerate(lay['dirs']) if dd == d and i < len(frames)]
+        src = [lay['feet'][i] for i in idx if lay['feet'][i]]
+        got = [OL.feet_point(frames[i]) for i in idx if frames[i][..., 3].any()]
+        if not src or not got:
+            continue
+        dx = int(np.floor(np.median([p[0] for p in src]) - np.median([p[0] for p in got]) + 0.5))
+        dy = int(np.floor(np.median([p[1] for p in src]) - np.median([p[1] for p in got]) + 0.5))
+        for i in idx:
+            try:
+                out[i] = OL.moved(frames[i], dx, dy)
+            except OL.LostPixel:
+                pass
+    return out
+
+
+def default_layout(size_frames=16, grid=GRID, cell=CELL):
+    return dict(grid=grid, cell=cell, canvas=[cell, cell], box=[0, 0],
+                dirs=[DIRS[i // grid % 4] for i in range(size_frames)], feet=[None] * size_frames)
+
+
+def cut(model_rgb, lay, block=None, colours=COLOURS):
+    """(frames on the source canvas, facts) of a model picture"""
+    g, c = lay['grid'], lay['cell']
+    n = g * c
+    rgb = np.asarray(model_rgb)[..., :3]
+    b = block or block_of(rgb.shape[1], g, c)
+    ph = find_phase(rgb, b, n)
+    raw = sample(rgb, b, ph, n)
+    sheet, rgb_c, lab_c = reduce_sheet(raw, colours)
+    frames = []
+    for i in range(len(lay['dirs'])):
+        r, q = divmod(i, g)
+        frames.append(place(art_pass(sheet[r * c:(r + 1) * c, q * c:(q + 1) * c], rgb_c, lab_c), lay))
+    frames = align(frames, lay)
+    facts = dict(block=round(b, 4), phase=[round(ph[0], 2), round(ph[1], 2)], raw_colours=colour_count(raw),
+                 colours=colour_count(np.concatenate([f.reshape(-1, 4) for f in frames])[None]))
+    return frames, facts
+
+
+def colour_count(a):
+    a = np.asarray(a)
+    on = a[..., 3] > 0
+    return int(len(np.unique(a[on][:, :3], axis=0))) if on.any() else 0
+
+
+def write_frames(frames, lay, out_dir):
+    """OUT_DIR/DIRECTION/frame_NNN.png and sheet.png (rows by direction)"""
+    seen = {}
+    for a, d in zip(frames, lay['dirs']):
+        k = seen.get(d, 0)
+        seen[d] = k + 1
+        save(a, os.path.join(out_dir, d, 'frame_%03d.png' % k))
+    save(strip_sheet(read_frames(out_dir)), os.path.join(out_dir, 'sheet.png'))
+
+
+def read_frames(path):
+    """{direction: [frames]} of a cut folder"""
+    out = {}
+    for d in DIRS:
+        p = os.path.join(path, d)
+        if os.path.isdir(p):
+            out[d] = [load(os.path.join(p, f)) for f in sorted(os.listdir(p)) if f.endswith('.png')]
+    return out
+
+
+def strip_sheet(by_dir):
+    rows = [np.concatenate(by_dir[d], 1) for d in DIRS if by_dir.get(d)]
+    w = max(r.shape[1] for r in rows)
+    return np.concatenate([np.pad(r, ((0, 0), (0, w - r.shape[1]), (0, 0))) for r in rows], 0)
+
+
+# --------------------------------------------------------------------------------------------------------------- check
+def parse_range(text):
+    """'LO-HI' -> (lo, hi): hue degrees (a hue range may wrap through 0) or shares of the figure's height"""
+    lo, hi = text.split('-')
+    return float(lo), float(hi)
+
+
+def accent_px(a, hue, sat=ACCENT_SAT, span=(0.0, 1.0)):
+    """opaque pixels of a whose hue lies in the range and whose saturation is over sat, in the span of the figure's height (0 its
+    top, 1 its feet: 0.45-1 is a lantern at the hip, not the trim of the hood)"""
+    lo, hi = hue
+    n = 0
+    on = a[..., 3] > 0
+    ys = np.nonzero(on.any(1))[0]
+    if not len(ys):
+        return 0
+    top, h = int(ys.min()), int(ys.max() - ys.min() + 1)
+    band = np.zeros_like(on)
+    band[top + int(np.floor(span[0] * h)):top + int(np.ceil(span[1] * h))] = True
+    on &= band
+    for r, g, b in a[on][:, :3]:
+        h, s, v = colorsys.rgb_to_hsv(r / 255.0, g / 255.0, b / 255.0)
+        deg = h * 360
+        inside = lo <= deg <= hi if lo <= hi else (deg >= lo or deg <= hi)
+        n += bool(inside and s > sat and v > 0.2)
+    return n
+
+
+def report(by_dir, kind='outfit_3', hue=None, least=ACCENT_PX, allow=3, band=OL.LEAN, span=(0.0, 1.0)):
+    """(lines, ok): craft bar per direction, lean, colours, the accent in every frame"""
+    bar = CC.load_bar()
+    lines, ok = [], True
+    for d in DIRS:
+        fr = by_dir.get(d)
+        if not fr:
+            lines.append('FAIL  %s: no frames' % d)
+            ok = False
+            continue
+        res = CC.measure(fr, kind)
+        rows = CC.check(res, kind, bar)
+        off = [r for r in rows if not r[4]]
+        good = len(off) <= allow
+        ok &= good
+        lines.append('%s  craft %s %s: %d of %d rows off %s' % ('PASS' if good else 'FAIL', kind, d, len(off), len(rows),
+                                                               ' '.join('%s=%g' % (r[0], r[1]) for r in off)))
+    ln = {d: OL.lean(by_dir[d][0]) if by_dir.get(d) else None for d in DIRS}
+    lean_ok = any(ln[d] is not None and band[0] <= ln[d] <= band[1] for d in ('south', 'east'))
+    ok &= lean_ok
+    lines.append('%s  lean %s px (band %g to %g in south or east)' % (
+        'PASS' if lean_ok else 'FAIL', ' / '.join('%s %s' % (d, '-' if ln[d] is None else '%.1f' % ln[d]) for d in DIRS), *band))
+    allf = [a for d in DIRS for a in by_dir.get(d, [])]
+    lines.append('INFO  colours %d, figure height %s px' % (
+        colour_count(np.concatenate([a.reshape(-1, 4) for a in allf])[None]),
+        '/'.join(str(height(by_dir[d][0])) for d in DIRS if by_dir.get(d))))
+    if hue:
+        counts = {d: [accent_px(a, hue, span=span) for a in by_dir.get(d, [])] for d in DIRS}
+        good = all(c >= least for v in counts.values() for c in v)
+        ok &= good
+        lines.append('%s  accent %g-%g in rows %g-%g of every frame (at least %d px): %s' % (
+            'PASS' if good else 'FAIL', hue[0], hue[1], span[0], span[1], least,
+            ' '.join('%s %s' % (d, ','.join(map(str, counts[d]))) for d in DIRS)))
+    return lines, ok
+
+
+def height(a):
+    ys = np.nonzero(a[..., 3].any(1))[0]
+    return int(ys.max() - ys.min() + 1) if len(ys) else 0
+
+
+# ---------------------------------------------------------------------------------------------------------------- main
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0], formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 epilog=__doc__)
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    p = sub.add_parser('ref')
+    p.add_argument('out')
+    p.add_argument('frames', nargs='+')
+    p.add_argument('--grid', type=int, default=GRID)
+    p.add_argument('--cell', type=int, default=CELL)
+    p.add_argument('--tight', action='store_true')
+    p.add_argument('--margin', type=int, default=2)
+    p = sub.add_parser('send')
+    p.add_argument('ref')
+    p.add_argument('prompt')
+    p.add_argument('out')
+    p.add_argument('--model', default=MODEL)
+    p = sub.add_parser('cut')
+    p.add_argument('model')
+    p.add_argument('out_dir')
+    p.add_argument('--layout')
+    p.add_argument('--block', type=float)
+    p.add_argument('--colours', type=int, default=COLOURS)
+    p = sub.add_parser('check')
+    p.add_argument('dir')
+    p.add_argument('--kind', default='outfit_3', choices=CC.KINDS)
+    p.add_argument('--accent')
+    p.add_argument('--accent-px', type=int, default=ACCENT_PX)
+    p.add_argument('--accent-rows', default='0-1')
+    a = ap.parse_args(argv)
+    if a.cmd == 'ref':
+        frames = [load(f) for f in a.frames]
+        lay = layout(frames, a.grid, a.cell, a.tight, a.margin)
+        rgb = ref_sheet(frames, lay)
+        Image.fromarray(upscale(rgb)).save(a.out)
+        with open(os.path.splitext(a.out)[0] + '.json', 'w') as f:
+            json.dump(lay, f, indent=1)
+        print('ref %s: %d frames, cell %d px, sheet %d px, sent at %d px' % (a.out, len(frames), lay['cell'], rgb.shape[0],
+                                                                         upscale(rgb).shape[0]))
+        return 0
+    if a.cmd == 'send':
+        with open(a.prompt, encoding='utf-8') as f:
+            prompt = f.read().strip()
+        with open(a.ref, 'rb') as f:
+            png = send(f.read(), prompt, a.model)
+        with open(a.out, 'wb') as f:
+            f.write(png)
+        print('saved %s (%d bytes)' % (a.out, len(png)))
+        return 0
+    if a.cmd == 'cut':
+        lay = default_layout()
+        if a.layout:
+            with open(a.layout) as f:
+                lay = json.load(f)
+        frames, facts = cut(load(a.model), lay, a.block, a.colours)
+        write_frames(frames, lay, a.out_dir)
+        with open(os.path.join(a.out_dir, 'cut.json'), 'w') as f:
+            json.dump(facts, f, indent=1)
+        print('cut %s: %s' % (a.out_dir, json.dumps(facts)))
+        return 0
+    lines, ok = report(read_frames(a.dir), a.kind, parse_range(a.accent) if a.accent else None, a.accent_px,
+                       span=parse_range(a.accent_rows))
+    print('\n'.join(lines))
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
