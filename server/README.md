@@ -39254,27 +39254,30 @@ The server only needs the items to exist so the map editor can place them. No sp
 Owner 2026-12-18 (pt-BR): the Gutworms drop Legendary items far more often than other monsters; check the loot of every
 monster. Tool: `python3 -I server/tools/audit_monster_loot.py BASE_DATA [--top N] [--max-ratio R] [--json PATH]` on an installed
 server (`install_all.py`), with `tools/audit_monster_loot_rows.lua` (luajit, from the repository) for the rows the startup scripts
-add with `MonsterType:addLoot` (class loot, jewelry, fist weapons, weapons 800, gear sets, item packs), the `notable` curves of
-`pace_config.lua` and the stock rarity roll. Legendary per kill = gear chances (table + added rows) x the Legendary-or-Divine share
-of the stock roll (3.21%) x the `notable` share at the hunting level; per hour x `spawn_tuning.json` `paceKillsPerHour`. An
+add with `MonsterType:addLoot` (class loot, jewelry, fist weapons, weapons 800, gear sets, item packs), the hunting level and
+the notable share of every pool monster as the engine computes them (`pace_core.lua` `P.entryLevel`, `P.factors`: max(loot,
+smooth notable)) and the rarity rolls. Legendary per kill = gear chances (table + added rows, x `rateLoot`, at most 100%) x the
+Legendary-or-Divine share (the stock roll 3.21%, plus from hunting level 450 the level roll `gear.levelRarity`: up to 5.5%) x the
+notable share; normal tier, no item find, no pity; per hour x `spawn_tuning.json` `paceKillsPerHour`. An
 outlier is a monster over R x the median of the pool monsters within 15% of its level. It also lists loot table defects of every
-monster file: a chance outside 1..100000, a container with items inside, a bag as loot, an unknown id. Tests:
+monster file: a chance outside 1..100000, a container with items inside, a bag as loot (by id, or named "bag" / "backpack"),
+an unknown id. Tests:
 `tools/audit_monster_loot_test.py` (synthetic), `tools/monster_loot_bags_test.py` (every monster file of the repository: no bag,
 no container with items, chances in range; CI).
 
-Result of 2026-12-18 (826 pool monsters, normal tier, no item find):
+Result of 2026-12-18 (826 pool monsters, 3 without a file skipped; rateLoot 1):
 * **Gutworm is not an outlier.** Level 10, 1,641 spawns (the most spawned hunt of levels 1-15, 7% of them). Gear per kill 0.291:
   0.075 of its own table (mace 4.5%, sword 3%) and 0.216 of the class loot rows (`chaos_class_loot.lua`: the level 100 anchors hold
   flat below 100, so a level 10 monster gets the same weapon rows as a level 100 one). Legendary per kill 0.0094, 1.09x the median
   of its band; about 8.4 Legendary or Divine an hour at the pack model's 900 kills. Nothing in its file or its rows differs from the
-  monsters around it.
+  monsters around it (keep 1 and no level roll at level 10, as in the engine).
 * **What the player sees is the low band as a whole.** Below level 13 the `notable` share is 1 (nothing is thinned) and the class
-  rows are those of level 100, so a level 10 hunt gives a median 18.5 Rare+ gear an hour (7-9 of them Legendary+), level 100
-  gives 11.0 and level 300 10.4. The top of levels 1-15: Amazon 36 Legendary+ an hour, Bandit 29.5, Poacher 27, Dwarf 26, Troll 22.
+  rows are those of level 100, so a level 10 hunt gives a median 18.5 Rare+ gear an hour (7.7 of them Legendary+), level 100
+  gives 10.5 (4.4) and level 300 9.8 (4.1): the progression runs backwards there. The top of levels 1-15: Amazon 36 Legendary+ an hour, Bandit 29.5, Poacher 27, Dwarf 26, Troll 22.
   A rate is a balance call (owner), not changed here.
-* **Outliers over 4x their band:** Oznik 9.6x, Hodag 8.2x, Infernal Phantom 6.4x, Snallygaster, Nightglass Source, Converter 5.7-5.9x,
-  Cleftfiend, Dybuk, Courage Leech 5.2-5.4x, Amazon 4.3x, Spiked Enforcer, Weeper, Distorted Phantom 4.2x (stock tables with 1.7 to
-  3.4 gear drops a kill).
+* **Outliers over 4x their band:** Oznik 9.9x, Hodag 9.3x, Infernal Phantom 6.4x, Snallygaster 6.2x, Nightglass Source and Dybuk
+  5.9x, Converter 5.7x, Cleftfiend 5.4x, Courage Leech 5.2x, Spiked Enforcer 4.8x, Amazon and Weeper 4.2x, Burster Spectre and
+  Distorted Phantom 4.1x, Herk the Ironhorn 4.0x (stock tables with 1.3 to 3.4 gear drops a kill).
 * **Defects:** two base Lua monsters with a chance over 100000 (Bone Mage 1000000 on the red crystal fragment, Ink Blob 120000:
   always dropped, harmless); the base example file `#example.lua` (not loaded) has a bag with items. No monster of the base or of
   the repository has a bag with items inside or a loot bag as an item.

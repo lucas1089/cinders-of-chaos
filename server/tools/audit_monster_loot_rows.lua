@@ -1,8 +1,10 @@
 -- The run-time half of tools/audit_monster_loot.py (server/README.md "Monster loot audit (O1046)"): prints, from the repository
 -- alone, the loot rows the startup scripts add with MonsterType:addLoot (class_loot.lua, jewelry.lua, fist_weapons.lua,
--- weapons800.lua, gear_sets.lua, item_packs.lua), the notable share curves of pace_config.lua and the stock rarity roll of
--- loot_config.lua. Run from server/:  luajit tools/audit_monster_loot_rows.lua
--- Output lines (tab separated):  row SOURCE MONSTER ID CHANCE  |  notable SET LEVEL SHARE  |  stock ROLLCHANCE C1 C2 ...
+-- weapons800.lua, gear_sets.lua, item_packs.lua), the hunting level and the notable share the engine keeps (pace_core.lua
+-- P.entryLevel, P.factors) of every pool monster, the stock rarity roll and the hunting level's rarity roll of loot_config.lua.
+-- Run from server/:  luajit tools/audit_monster_loot_rows.lua
+-- Output lines (tab separated):  row SOURCE MONSTER ID CHANCE  |  pool MONSTER LEVEL SCALED NOTABLE  |
+-- stock ROLLCHANCE C1 C2 ...  |  levelrarity LEGENDARYSHARE LEVEL:PERCENT ...
 -- Lua 5.1 / LuaJIT and 5.3.
 local pool = dofile("data/scripts/chaos/bounty_pool.lua")
 local paceCfg = dofile("data/scripts/chaos/pace_config.lua")
@@ -51,11 +53,22 @@ try("packs", function()
 	end
 end)
 
-for _, set in ipairs({"base", "scaled"}) do
-	for _, p in ipairs((paceCfg[set] or {}).notable or {}) do
-		lines[#lines + 1] = table.concat({"notable", set, p[1], p[2]}, "\t")
+-- a Rare+ drop is a notable drop (P.levelPlan): the engine keeps P.factors(...).notable of it, max(loot, smooth notable)
+for _, e in ipairs(pool.hunt or {}) do
+	local level, scaled = levelOf(e), false
+	if PC and PC.entryLevel then
+		level, scaled = PC.entryLevel(paceCfg, e)
 	end
+	local keep = PC and PC.factors and PC.factors(paceCfg, level, scaled, false).notable or 1
+	lines[#lines + 1] = table.concat({"pool", e.name, level, scaled and 1 or 0, keep}, "\t")
 end
 local g = dofile("data/scripts/chaos/loot_config.lua").gear
 lines[#lines + 1] = "stock\t" .. g.stockRollChance .. "\t" .. table.concat(g.stockChances, "\t")
+-- the hunting level's rarity roll (loot.lua L.levelRarityChance): legendaryShare, then the points {level, percent}
+local lr = g.levelRarity or {}
+local pts = {}
+for _, p in ipairs(lr.points or {}) do
+	pts[#pts + 1] = p[1] .. ":" .. p[2]
+end
+lines[#lines + 1] = "levelrarity\t" .. (tonumber(lr.legendaryShare) or 0) .. "\t" .. table.concat(pts, "\t")
 io.write(table.concat(lines, "\n"), "\n")

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """No monster of this repository drops a loot bag (owner 2026-12-18, pt-BR: "alguns monstros estão dropando bags de loot
 vazias, e outros com loot. é pra eles não droparem bag nenhuma"; server/README.md "Monster loot audit (O1046)"): no loot
-table of server/data/monster/** holds a container with items inside (<inside> / child =), a plain bag (1987) or a loot bag
-(corpse_config.lua bagId and lootBagIds) as an item, and every chance is 1..100000. The base monsters are checked on an
+table of server/data/monster/** holds a container with items inside (<inside> / child =), a plain bag (1987, or an entry named "bag" / "backpack")
+or a loot bag (corpse_config.lua bagId and lootBagIds) as an item, and every chance is 1..100000. The base monsters are checked on an
 installed server by tools/audit_monster_loot.py.
 python3 -I server/tools/monster_loot_bags_test.py"""
 import os
