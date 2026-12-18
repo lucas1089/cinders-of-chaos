@@ -1308,7 +1308,13 @@ Deploy: script reload is enough (`/reload scripts`), no restart, no SQL, no clie
   credited only after `player:save()` succeeded (`Chaos.saveCharacter`); a failed save gives it back and credits nothing, as the
   market and the orb exchange do. Otherwise a crash between the two duplicated it. The other way round, value credited to
   a character after a row or another saved character paid it (a gold transfer to an online character, a guild bank
-  withdrawal) is saved at once after the credit, so a crash cannot lose it ("Stress test").
+  withdrawal) is saved at once after the credit, so a crash cannot lose it ("Stress test"). Mail (`mail_save.lua`): the
+  base engine saves an offline receiver as it delivers a parcel or letter, never the sender, so a crash before the
+  sender's next save doubled the parcel. A mail item going onto a mailbox now schedules, before the move (the depot move
+  hook of `Player:onMoveItem`, never a refusal), a save of the sender and of an online receiver for the next tick; the
+  save never reads the item, which the engine frees with an offline receiver. At most one save per sender every 2 s, a
+  request inside the gap joins the save at its end (test `tests/mail_save_test.lua`). Not `onItemMoved`: the engine skips
+  it for a removed item (game.cpp `internalMoveItem`), and mail to an offline receiver leaves the item removed.
 - **Staff talkactions.** `Chaos.staffCommand(player, words, param, economy)`: `/coins`, `/charm give` and `/pact` (all but
   `info`) need group 5 (`Chaos.economyMinGroup`), `/market` and `/orbx` staff access; every staff use goes to `ChaosAdmin.log`.
   Staff never give value (docs/GM_HANDBOOK.md section 2, decided): `/rift key|omen|fragments`, `/ascended sigil|relic|shards`,

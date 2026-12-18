@@ -18987,6 +18987,7 @@
   },
   "season": {
    "files": [
+    "mail_save.lua",
     "season.lua"
    ],
    "kind": "opcode",
