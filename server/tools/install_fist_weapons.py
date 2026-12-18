@@ -129,11 +129,13 @@ def replace_block(text, begin, end, block, root, ids, what):
         outside = text[:s] + text[e + len(end):]
     else:
         outside = text
+    taken = {int(x) for x in re.findall(r'(?:\bid|itemid)="(\d+)"', outside)}
+    ranges = [(int(a), int(b)) for a, b in re.findall(r'fromid="(\d+)"\s+toid="(\d+)"', outside)]
     for sid in ids:
-        if re.search(r'(?:\bid|itemid)="%d"' % sid, outside):
+        if sid in taken:
             raise SystemExit('%s: id %d already has an entry outside the fist weapon block; nothing written' % (what, sid))
-        for a, b in re.findall(r'fromid="(\d+)"\s+toid="(\d+)"', outside):
-            if int(a) <= sid <= int(b):
+        for a, b in ranges:
+            if a <= sid <= b:
                 raise SystemExit('%s: id %d is inside a range entry; nothing written' % (what, sid))
     if s >= 0:
         if text[s:e + len(end)] == block:
