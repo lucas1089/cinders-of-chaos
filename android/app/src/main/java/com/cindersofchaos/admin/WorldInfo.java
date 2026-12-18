@@ -9,7 +9,9 @@ import java.util.regex.Pattern;
  * Mundo gerado (O963): the reading of chaos-ctl.sh world-status / world-install NAME [--write] / world-revert [--write]
  * (server/tools/install_world.py). The commands print key=value lines (world=, map=, worlds_dir=, available=NAME,
  * world_install=dry-run|installed|nothing|refused, world_revert=dry-run|reverted|refused,
- * server=stopped|started|start-failed|left-stopped) and then the tool's lines (REFUSED ..., WARNING ...). The one-line
+ * world_scripts=dry-run|off|on|failed (O988: the base global events that name base map positions, off on the world, on
+ * again after a revert), server=stopped|started|start-failed|left-stopped) and then the tools' lines (REFUSED ...,
+ * WARNING ...). The one-line
  * summary in Portuguese. Pure Java, tested by WorldInfoTest on a plain JVM. server/README.md "Installing a generated world
  * (new map phase 1) (O963)".
  */
@@ -46,17 +48,19 @@ final class WorldInfo {
         final String map;
         final List<String> available;
         final String server;
+        final String scripts;
         final String refusal;
         final int warnings;
 
         Result(String install, String revert, String world, String map, List<String> available, String server,
-               String refusal, int warnings) {
+               String scripts, String refusal, int warnings) {
             this.install = install;
             this.revert = revert;
             this.world = world;
             this.map = map;
             this.available = available;
             this.server = server;
+            this.scripts = scripts;
             this.refusal = refusal;
             this.warnings = warnings;
         }
@@ -89,7 +93,7 @@ final class WorldInfo {
             warns++;
         }
         return new Result(value(out, "world_install"), value(out, "world_revert"), value(out, "world"), value(out, "map"),
-                avail, value(out, "server"), refusal, warns);
+                avail, value(out, "server"), value(out, "world_scripts"), refusal, warns);
     }
 
     private static String warn(Result r) {
@@ -104,15 +108,23 @@ final class WorldInfo {
         String start = "start-failed".equals(r.server)
                 ? " O servidor NÃO ligou de novo: ligue em Painel > Servidor > Ligar." : "";
         String why = r.refusal.isEmpty() ? "" : " (" + r.refusal + ")";
+        boolean failed = "failed".equals(r.scripts);
         if (!r.install.isEmpty()) {
+            if (failed && !"refused".equals(r.install)) {
+                return "dry-run".equals(r.install)
+                        ? "A conferência dos eventos do mapa base falhou. Veja os detalhes."
+                        : "Mundo " + r.world + " instalado, mas os eventos do mapa base NÃO foram desligados. Veja os "
+                        + "detalhes e toque em Instalar mundo de novo." + start;
+            }
             switch (r.install) {
                 case "dry-run":
                     return "O mundo " + r.world + " passou em todas as conferências. Nada foi gravado." + warn(r);
                 case "nothing":
-                    return "O mundo " + r.world + " já está instalado: nada a fazer." + warn(r);
+                    return "O mundo " + r.world + " já está instalado"
+                            + ("off".equals(r.scripts) ? ". Eventos do mapa base desligados." : ": nada a fazer.") + warn(r);
                 case "installed":
-                    return "Mundo " + r.world + " instalado. O servidor ficou desligado: rode Itens das casas e o wipe "
-                            + "antes de ligar." + warn(r);
+                    return "Mundo " + r.world + " instalado e eventos do mapa base desligados. O servidor ficou "
+                            + "desligado: rode Itens das casas e o wipe antes de ligar." + warn(r);
                 case "refused":
                     return "Recusado" + why + ": nada mudou." + start;
                 default:
@@ -124,7 +136,8 @@ final class WorldInfo {
                 case "dry-run":
                     return "Voltar ao mapa anterior: dá para fazer. Nada foi gravado.";
                 case "reverted":
-                    return "O servidor voltou ao mapa anterior; os arquivos do mundo ficam." + start;
+                    return "O servidor voltou ao mapa anterior; os arquivos do mundo ficam."
+                            + (failed ? " Os eventos do mapa base NÃO voltaram: veja os detalhes." : "") + start;
                 case "refused":
                     return "Recusado" + why + ": nada mudou." + start;
                 default:

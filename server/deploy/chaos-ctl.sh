@@ -315,14 +315,18 @@
 #                               NAME is a folder of CHAOS_WORLDS_DIR (letters, digits, . _ -) or an absolute path. No flag:
 #                               the dry run, every check (manifest, map scan, header names, instance grids, map tile and
 #                               house audits), nothing written, the server keeps running. --write: stops the server when it
-#                               runs, copies the world (backups in SERVER/world-backups/), sets config.lua mapName and leaves
-#                               the server stopped: run house-store-check and the launch wipe first, then start. key=value
-#                               lines first: world_install=dry-run|installed|nothing|refused, world=, server=stopped|
-#                               left-stopped (--write); then the tool's lines. Exit 1 on a refusal
+#                               runs, copies the world (backups in SERVER/world-backups/), sets config.lua mapName, turns off
+#                               the base global events that name base map positions (server/tools/patch_world_base_scripts.py
+#                               --off, and patch_base_spawns.py --registry-only, as install_all.py step worldscripts; also
+#                               when the world was installed already) and leaves the server stopped: run house-store-check
+#                               and the launch wipe first, then start. key=value lines first: world_install=dry-run|installed|
+#                               nothing|refused, world=, world_scripts=dry-run|off|failed (not after a refusal), server=
+#                               stopped|left-stopped (--write); then the tools' lines. Exit 1 on a refusal or a failed step
 #   world-revert [--write]      config.lua mapName back to the map before the world (the marker's previous_map); the world's
-#                               files stay. No flag: the dry run. --write: stops the server when it runs, reverts, starts it
-#                               again when it was running. key=value lines first: world_revert=dry-run|reverted|refused,
-#                               server=started|start-failed|left-stopped (--write); then the tool's lines
+#                               files stay; the base global events come back (patch_world_base_scripts.py --on). No flag:
+#                               the dry run. --write: stops the server when it runs, reverts, starts it again when it was
+#                               running. key=value lines first: world_revert=dry-run|reverted|refused, world_scripts=dry-run|
+#                               on|failed, server=started|start-failed|left-stopped (--write); then the tools' lines
 #   realmwar-swap [--write]     the weekly Frontier swap of the Realm War (O864; server/README.md "Realm War (O864)"):
 #                               server/tools/install_realm_frontier.py of the repo with --swap on SERVER/data. Refused
 #                               (realmwar_swap=off, exit 1) unless SERVER/data/scripts/chaos/realmwar_config.lua says
@@ -4315,6 +4319,13 @@ PY
     [ -d "$REPO" ] || die "no repo $REPO (CHAOS_REPO)"
     wtool="$REPO/server/tools/install_world.py"
     [ -f "$wtool" ] || die "no $wtool (CHAOS_REPO): update the server's repo first (update-apply)"
+    # O988: the base global events that name base map positions (yasir.lua, the spy holes, ...) go off on a generated world
+    # and come back on a revert, like install_all.py step worldscripts (install_world.py leaves globalevents.xml alone)
+    wgev="$REPO/server/tools/patch_world_base_scripts.py"
+    wreg="$REPO/server/tools/patch_base_spawns.py"
+    for f in "$wgev" "$wreg"; do
+      [ -f "$f" ] || die "no $f (CHAOS_REPO): update the server's repo first (update-apply)"
+    done
     command -v python3 >/dev/null 2>&1 || die "python3-not-found"
     wdir=$(setting CHAOS_WORLDS_DIR "$ROOT/worlds")
     if [ "$wcmd" = world-status ]; then
@@ -4361,6 +4372,20 @@ PY
       wargs+=(--revert)
     fi
     key="world_${wcmd#world-}"
+    wsflag=--off
+    [ "$wcmd" = world-install ] || wsflag=--on
+    wsrc=0
+    wsout=""
+    world_scripts() {
+      # $1: --dry-run or nothing. Sets wsrc and wsout; on a generated world monsters.xml also loses its dead wrong-case
+      # first lines (patch_base_spawns.py --registry-only), as in the install_all.py step
+      local more
+      wsout=$(python3 -I "$wgev" "$SERVER/data" "$wsflag" ${1:+"$1"} 2>&1) || wsrc=$?
+      if [ "$wsrc" -eq 0 ] && [ "$wsflag" = --off ]; then
+        more=$(python3 -I "$wreg" "$SERVER/data" --config "$SERVER/config.lua" --registry-only ${1:+"$1"} 2>&1) || wsrc=$?
+        wsout=$(printf '%s\n%s' "$wsout" "$more")
+      fi
+    }
     if [ "$wwrite" -eq 0 ]; then
       wrc=0
       wout=$(python3 -I "$wtool" "${wargs[@]}" --dry-run 2>&1) || wrc=$?
@@ -4372,8 +4397,13 @@ PY
         echo "$key=dry-run"
       fi
       [ -z "$wname" ] || echo "world=$wname"
+      if [ "$wrc" -eq 0 ]; then
+        world_scripts --dry-run
+        if [ "$wsrc" -eq 0 ]; then echo "world_scripts=dry-run"; else echo "world_scripts=failed"; fi
+      fi
       printf '%s\n' "$wout"
-      [ "$wrc" -eq 0 ] || exit 1
+      [ -z "$wsout" ] || printf '%s\n' "$wsout"
+      [ "$wrc" -eq 0 ] && [ "$wsrc" -eq 0 ] || exit 1
       exit 0
     fi
     need_unit
@@ -4387,10 +4417,12 @@ PY
     wstamp=$(mktemp)
     wrc=0
     wout=$(python3 -I "$wtool" "${wargs[@]}" 2>&1) || wrc=$?
+    # also after "nothing to do": a world installed before this step came keeps the base events until it runs
+    [ "$wrc" -ne 0 ] || world_scripts
     if [ -n "$wown" ] && [ "$wown" != "0:0" ]; then
       chown "$wown" "$SERVER/config.lua" 2>/dev/null || true
-      find "$SERVER/data/world" "$SERVER/data/npc" "$SERVER/data/scripts/chaos_world" -newer "$wstamp" -user 0 \
-        -exec chown "$wown" {} + 2>/dev/null || true
+      find "$SERVER/data/world" "$SERVER/data/npc" "$SERVER/data/scripts/chaos_world" "$SERVER/data/globalevents" \
+        "$SERVER/data/monster" -newer "$wstamp" -user 0 -exec chown "$wown" {} + 2>/dev/null || true
     fi
     [ -z "$wmode" ] || chmod "$wmode" "$SERVER/config.lua" 2>/dev/null || true
     rm -f "$wstamp"
@@ -4404,6 +4436,9 @@ PY
       echo "$key=installed"
     fi
     [ -z "$wname" ] || echo "world=$wname"
+    if [ "$wrc" -eq 0 ]; then
+      if [ "$wsrc" -ne 0 ]; then echo "world_scripts=failed"; elif [ "$wsflag" = --off ]; then echo "world_scripts=off"; else echo "world_scripts=on"; fi
+    fi
     wsrv="left-stopped"
     if [ "$wwas" = active ] || [ "$wwas" = activating ]; then
       if [ "$wcmd" = world-revert ] || [ "$wrc" -ne 0 ]; then
@@ -4415,7 +4450,8 @@ PY
     fi
     echo "server=$wsrv"
     printf '%s\n' "$wout"
-    [ "$wrc" -eq 0 ] || exit 1
+    [ -z "$wsout" ] || printf '%s\n' "$wsout"
+    [ "$wrc" -eq 0 ] && [ "$wsrc" -eq 0 ] || exit 1
     [ "$wsrv" != start-failed ] || exit 1
     exit 0
     ;;
