@@ -60,9 +60,9 @@ class Cases(unittest.TestCase):
         self.assertIn('quick', s['reason'])
 
     def test_docs_read_by_a_check_are_not_plain_text(self):
-        self.assertEqual(whole(run(['docs/CLASSES.md'])), {'server-tests', 'checks', 'models'})
-        self.assertEqual(whole(run(['docs/SPELL_UPGRADES.md'])), {'server-tests', 'checks', 'models'})
-        self.assertEqual(whole(run(['docs/HUNT_AUDIT.md'])), {'server-tests', 'checks', 'models'})
+        self.assertEqual(whole(run(['docs/CLASSES.md'])), {'server-tests', 'checks', 'models', 'areaplan'})
+        self.assertEqual(whole(run(['docs/SPELL_UPGRADES.md'])), {'server-tests', 'checks', 'models', 'areaplan'})
+        self.assertEqual(whole(run(['docs/HUNT_AUDIT.md'])), {'server-tests', 'checks', 'models', 'areaplan'})
         self.assertEqual(run(['docs/ADMIN_APP.md'])['areas'], ['desktop'])
         self.assertEqual(whole(run(['docs/SPRITE_STYLE.md'])), {'art'})
         self.assertEqual(run(['ROADMAP.md'])['areas'], ['news'])
@@ -74,12 +74,12 @@ class Cases(unittest.TestCase):
     def test_server_lua(self):
         s = run(['server/data/scripts/chaos/arena_core.lua', 'server/tests/arena_test.lua'])
         self.assertFalse(s['full'])
-        self.assertEqual(whole(s), {'server-tests', 'art', 'checks', 'models', 'live-pair'})
-        self.assertEqual(ran(s), {'server-tests', 'art', 'checks', 'models', 'live-pair'})
+        self.assertEqual(whole(s), {'server-tests', 'art', 'checks', 'models', 'areaplan', 'live-pair'})
+        self.assertEqual(ran(s), {'server-tests', 'art', 'checks', 'models', 'areaplan', 'live-pair'})
         self.assertFalse(s['jobs']['native'])
 
     def test_server_tools_and_docs(self):
-        game = {'server-tests', 'art', 'checks', 'models', 'live-pair'}
+        game = {'server-tests', 'art', 'checks', 'models', 'areaplan', 'live-pair'}
         self.assertEqual(whole(run(['server/tools/install_all.py', 'server/README.md', 'client/MANIFEST.md'])), game)
         self.assertEqual(whole(run(['server/deploy/chaos_update.sh'])), game)
         # chaos-ctl.sh is read by the desktop app check of the native job
@@ -102,11 +102,11 @@ class Cases(unittest.TestCase):
     def test_client_module(self):
         s = run(['client/overlay/modules/game_hotbar/hotbar.lua', 'client/overlay/modules/game_hotbar/hotbar.otui'])
         self.assertFalse(s['full'])
-        self.assertEqual(whole(s), {'server-tests', 'art', 'checks', 'models', 'live-pair'})
+        self.assertEqual(whole(s), {'server-tests', 'art', 'checks', 'models', 'areaplan', 'live-pair'})
         self.assertFalse(s['jobs']['native'])
 
     def test_client_tools_and_engine(self):
-        self.assertEqual(whole(run(['client/tools/gen_aura_art.py'])), {'server-tests', 'art', 'checks', 'models', 'live-pair'})
+        self.assertEqual(whole(run(['client/tools/gen_aura_art.py'])), {'server-tests', 'art', 'checks', 'models', 'areaplan', 'live-pair'})
         self.assertFull(run(['client/base-patches/0219-head-cape-shift.patch']))
         self.assertFull(run(['client/overlay/src/framework/rml/rmlinputlogic.cpp']))
         self.assertEqual(whole(run(['client/android/app/build.gradle'])), set())
@@ -134,13 +134,13 @@ class Cases(unittest.TestCase):
         self.assertEqual(ran(run(['desktop/src/main.rs'])), {'checks', 'native', 'art'})
         self.assertEqual(run(['launcher/src/ticket.rs'])['areas'], ['launcher'])
         self.assertEqual(run(['crates/selfupdate/src/lib.rs'])['areas'], ['desktop', 'launcher'])
-        self.assertEqual(whole(run(['launcher/assets/app.ico'])), {'checks', 'models'})
+        self.assertEqual(whole(run(['launcher/assets/app.ico'])), {'checks', 'models', 'areaplan'})
         w = run(['website/tests/chaos_seo_test.php'])
         self.assertEqual((w['areas'], whole(w), ran(w)), (['website'], set(), {'checks', 'art'}))
         self.assertEqual(whole(run(['website/overlay/plugins/chaos/legal_lib.php'])), {'server-tests'})
         self.assertEqual(whole(run(['website/tools/gen_sprite_images.py'])), {'art', 'live-pair'})
         self.assertEqual(whole(run(['unity/Client/Assets/Chaos/Core/Protocol.cs'])), set())
-        self.assertEqual(whole(run(['mapeditor/tools/upstream.py'])), {'checks', 'models'})
+        self.assertEqual(whole(run(['mapeditor/tools/upstream.py'])), {'checks', 'models', 'areaplan'})
 
     def test_mixed_takes_the_union(self):
         s = run(['android/app/x.java', 'website/tests/a_test.php', 'docs/IDEAS.md'])
