@@ -12,6 +12,7 @@ local window
 local rows = {}
 local state
 local selected
+local enabled = false -- true once the server sends hello or state (rarityforge_config.lua enabled; off in beta S2)
 local handlers = {}
 
 local V = RarityForgeView
@@ -105,6 +106,12 @@ local function host()
   return modules.game_crafting
 end
 
+local function setEnabled(on)
+  enabled = on == true
+  local h = host()
+  if h and h.setPageVisible then pcall(h.setPageVisible, 'rarity', enabled) end
+end
+
 local function isOpen()
   local h = host()
   return alive(window) and h ~= nil and h.isCraftingOpen ~= nil and h.isCraftingOpen('rarity')
@@ -112,7 +119,7 @@ end
 
 function show()
   local h = host()
-  if not alive(window) or not h then return end
+  if not enabled or not alive(window) or not h then return end
   h.openCrafting('rarity')
 end
 
@@ -126,11 +133,17 @@ function toggle()
   if isOpen() then hide() else show() end
 end
 
-local pageHooks = { onShow = function() send('open') end }
+local pageHooks = { onShow = function() if enabled then send('open') end end }
 
 local function onMessage(protocol, opcode, msg)
-  if type(msg) ~= 'table' or type(msg.data) ~= 'table' then return end
+  if type(msg) ~= 'table' then return end
+  if msg.action == 'hello' then
+    setEnabled(true)
+    return
+  end
+  if type(msg.data) ~= 'table' then return end
   if msg.action == 'state' then
+    setEnabled(true)
     state = msg.data
     rows = V.rows(state)
     if not V.rowOf(rows, selected) then selected = rows[1] and rows[1].slot or nil end
@@ -142,8 +155,13 @@ local function onMessage(protocol, opcode, msg)
   end
 end
 
-local function reset()
+local function clearState()
   state, rows, selected = nil, {}, nil
+end
+
+local function onGameEnd()
+  clearState()
+  setEnabled(false)
 end
 
 function init()
@@ -157,11 +175,12 @@ function init()
   if ok and ui then
     window = ui
     h.registerPage('rarity', pageHooks)
+    setEnabled(false)
     renderDetail()
   else
     g_logger.warning('[rarityforge] window not loaded: ' .. tostring(ui))
   end
-  handlers.game = { onGameStart = safe('start', reset), onGameEnd = safe('end', reset) }
+  handlers.game = { onGameStart = safe('start', clearState), onGameEnd = safe('end', onGameEnd) }
   connect(g_game, handlers.game)
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, safe('opcode', onMessage))
 end
@@ -173,6 +192,6 @@ function terminate()
   if h and h.unregisterPage then pcall(h.unregisterPage, 'rarity', pageHooks) end
   if alive(window) then window:destroy() end
   window = nil
-  reset()
+  onGameEnd()
   handlers = {}
 end

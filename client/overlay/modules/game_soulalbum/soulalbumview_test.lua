@@ -75,5 +75,17 @@ eq(P(V.dustLine({ dust = 0 / 0 })), 'Soul Dust: 0', 'NaN dust')
 local long = string.rep('x', 200)
 eq(#V.pageRows({ pages = { { k = long, c = long, d = 'easy', h = 1, t = 2 } } })[1].family, V.MAX_TEXT, 'long text cut')
 
+-- S2: the Bestiary Album tab appears only after the server sends hello (soulalbum_config.lua enabled)
+local fh = io.open(here .. 'soulalbum.lua', 'r')
+if fh then
+  local src = fh:read('*a'); fh:close()
+  ok(src:find("msg.action == 'hello'", 1, true) ~= nil, 'soulalbum enables on hello')
+  local startFn = src:match('local function onGameStart%(%)(.-)\nend')
+  ok(startFn and startFn:find('if enabled then addBestiaryTab() end', 1, true) ~= nil,
+    'onGameStart adds the Album tab only when enabled')
+  local endFn = src:match('local function onGameEnd%(%)(.-)\nend')
+  ok(endFn and endFn:find('removeBestiaryTab()', 1, true) ~= nil, 'onGameEnd removes the Album tab')
+end
+
 print(string.format('soulalbumview_test: %d checks, %d failures', checks, failures))
 if failures > 0 then os.exit(1) end
