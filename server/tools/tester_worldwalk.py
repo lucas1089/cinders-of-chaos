@@ -1888,6 +1888,21 @@ def verdict(state, server_errors=0):
     return 'PASS', ['every one of %d target(s) ok or a named skip, the console clean' % t['planned']]
 
 
+def movement_summary(state):
+    """blocked spots (refused steps, blocked spawns, stuck findings), step refusals and walking retreats; missing keys count 0 / []"""
+    explore = state.get('explore') or {}
+    spots = set(explore.get('refused') or {})
+    for attempts in (state.get('blocked_spawns') or {}).values():
+        spots.update('%d:%d:%d' % tuple(item['at']) for item in attempts if item.get('at'))
+    for finding, details in (explore.get('findings') or {}).items():
+        if 'stuck' in finding:
+            for sample in [details.get('first')] + (details.get('examples') or []):
+                if sample and sample.get('pos'):
+                    spots.add('%d:%d:%d' % tuple(sample['pos']))
+    return dict(blocked_spots=sorted(spots), step_refused=int(state.get('step_refused') or 0),
+                retreats=state.get('retreats') or [], death_targets=state.get('death_targets') or [])
+
+
 def report_lines(state, server_errors=0):
     if not state:
         return []
@@ -1896,6 +1911,9 @@ def report_lines(state, server_errors=0):
     out = ['', '== Whole-world walk of the campaign map (O985) ==', 'verdict: %s (%s)' % (v, '; '.join(why)),
            'targets: %d planned, %d ok, %d fail, %d skip (%d of them not reached); %d TEST ONLY teleports, %d deaths' % (
                t['planned'], t['ok'], t['fail'], t['skip'], t['not reached'], int(state.get('teleports') or 0), int(state.get('deaths') or 0))]
+    movement = movement_summary(state)
+    out.append('movement: %d step refused signal(s), %d observed blockage location(s), %d walking retreat(s)' %
+               (movement['step_refused'], len(movement['blocked_spots']), len(movement['retreats'])))
     by = {}
     for r in state.get('rows') or []:
         b = by.setdefault(r['kind'], {'ok': 0, 'fail': 0, 'skip': 0})
