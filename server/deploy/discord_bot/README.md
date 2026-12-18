@@ -28,6 +28,8 @@ marcação e responde como a um relato.
 - `@everyone`, `@here` e o aviso de uma resposta ao bot não contam como marcação.
 - Fora do canal de bugs a marcação não faz nada. O limite por hora de cada jogador continua valendo.
 - Só a marcação, sem conversa antes, não chama o Claude.
+- Quem marca o bot sobre um bug já registrado vira mais um relato dele, como uma resposta 🔁. Isso pode subir a gravidade.
+- Um texto que tenta fechar as marcas do pedido ao Claude, como `</history>`, é neutralizado antes de ir.
 
 Ao iniciar, o bot lê o que foi postado no canal de bugs enquanto ele estava desligado. Lê até 48 horas para trás e até
 100 mensagens por canal ou post do fórum. O que ele já respondeu fica de fora. Os **Logs** mostram
