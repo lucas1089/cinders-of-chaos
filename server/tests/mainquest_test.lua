@@ -1210,9 +1210,71 @@ do
 	W.check(cp)
 	eq(cp.store[key("step")], 6, "no step moves on a campaign map")
 	eq(W.creditKill(cp, "Troll", nil), false, "no kill credit on a campaign map")
+	eq(#W.npcMarks(cp), 0, "no mark over the keeper on a campaign map (O1031)")
+	-- O1038: the campaign done (its storage +4): the Oath goes on from Chapter 8 on the same map
+	local camp = dofile("data/scripts/chaos/campaign_config.lua")
+	local fin = camp.storage.base + camp.storage.finished
+	check(W.replaced(cp), "a character still on the campaign: replaced")
+	local rs = newPlayer(66, 530)
+	players = {cp, rs}
+	rs.store[fin] = 1
+	check(not W.replaced(rs), "the campaign done: the main quest is not replaced for it")
+	check(W.replaced(), "the map itself stays a campaign map")
+	local b8
+	for n, st in ipairs(cfg.steps) do
+		if st.key == cfg.campaign.resumeAt then b8 = n break end
+	end
+	eq(cfg.steps[b8].ch, 8, "resumeAt is the first step of Chapter 8")
+	check(W.resumeAfterCampaign(rs), "the resume runs")
+	eq(rs.store[key("state")], cfg.states.active, "resume: the quest is active")
+	check(rs.store[key("step")] >= b8, "resume: the step is in Chapter 8 or later")
+	eq(rs.store[key("won")], 1, "resume: Vael's win counts (the act 6 boss)")
+	eq(W.resumeAfterCampaign(rs), false, "a second resume does nothing")
+	local alt = newPlayer(67, 530)
+	alt.store[fin] = 1
+	players = {cp, rs, alt}
+	W.firstLook(alt)
+	check(alt.store[key("step")] >= b8 and alt.store[key("state")] == cfg.states.active, "first look of a finished character: Chapter 8")
+	local fresh = newPlayer(68, 8)
+	W.firstLook(fresh)
+	eq(fresh.store[key("state")], nil, "first look on the campaign map: the quest rests for a character on the campaign")
+	ChaosCampaign.questState = function(pl) return {campaign = true, pid = pl:getId()} end
+	eq(W.state(cp).campaign, true, "the chapter window of a campaign character shows the campaign's acts")
+	eq(W.state(rs).campaign, nil, "the chapter window after the campaign shows the Oath")
 	ChaosCampaign = {active = function() return false end}
 	check(not W.replaced(), "the live map (campaign inert): the quest runs")
 	ChaosCampaign = saved
+end
+
+-- O1031: the mark over the keeper's head: gold ? on a talk step, grey ? out in the field, gold ! after a skip
+do
+	local keeper = cfg.boss.keeper
+	local talkStep, fieldStep
+	for i, st in ipairs(cfg.steps) do
+		local talks = false
+		for _, cond in ipairs(st.conds) do if cond.c == "talk" then talks = true end end
+		if talks and not talkStep then talkStep = i end
+		if not talks and not fieldStep and st.level <= 8 then fieldStep = i end
+	end
+	check(fieldStep and talkStep, "the quest has a field step at level 8 and a talk step")
+	local mp = newPlayer(65, 8)
+	mp.store[key("state")] = cfg.states.active
+	if fieldStep then
+		mp.store[key("step")] = fieldStep
+		local m = W.npcMarks(mp)
+		eq(#m, 1, "a field step: one mark"); eq(m[1].mark, "progress", "a field step: grey ?"); eq(m[1].npc, keeper)
+	end
+	if talkStep then
+		mp.store[key("step")] = talkStep
+		mp.level = 3000
+		eq(W.npcMarks(mp)[1].mark, "ready", "a talk step: gold ?")
+		mp.level = 1
+		eq(W.npcMarks(mp)[1].mark, "progress", "a talk step above the level: grey ?")
+	end
+	mp.store[key("state")] = cfg.states.skipped
+	eq(W.npcMarks(mp)[1].mark, "new", "skipped: gold ! to take it again")
+	mp.store[key("state")] = cfg.states.done
+	eq(#W.npcMarks(mp), 0, "done: none")
 end
 
 print(string.format("mainquest_test: %d checks ok", checks))

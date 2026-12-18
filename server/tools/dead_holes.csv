@@ -1,8 +1,9 @@
 # dead floor changes of the installed map (check_dead_holes.py --csv), the patch list of patch_dead_holes.py:
 # remove = the item goes; ground = the tile's ground (the item itself) becomes `ground`; positions only
+# none = left as it is (no plain ground to give, or the landing is fixed elsewhere: map_audit_fixes.csv, O1043)
 x,y,z,item,action,ground,kind,why,area
 1348,3419,5,3135,ground,3139,trapdoor/down,void,base map
-1356,3298,0,384,none,,rope/up,void,base map
+1356,3298,0,384,ground,351,rope/up,void,base map
 31193,32566,8,459,ground,424,stairs/down,blocked,base map
 31193,32567,8,459,ground,424,stairs/down,blocked,base map
 31223,32059,8,18974,remove,,ramp/up,void,base map
@@ -211,7 +212,7 @@ x,y,z,item,action,ground,kind,why,area
 32740,33807,8,8278,ground,9021,rope/up,void,base map
 32752,31170,6,459,ground,777,stairs/down,blocked,base map
 32764,31091,6,459,ground,3153,stairs/down,blocked,base map
-32774,31170,8,1388,remove,,ramp/up,blocked,base map
+32774,31170,8,1388,none,,ramp/up,blocked (landing opened by map_audit_fixes.csv O1043),base map
 32784,31267,6,459,ground,9224,stairs/down,blocked,base map
 32800,31256,6,459,ground,9224,stairs/down,blocked,base map
 32801,31256,6,459,ground,9224,stairs/down,blocked,base map
@@ -302,7 +303,7 @@ x,y,z,item,action,ground,kind,why,area
 33219,32108,10,15185,remove,,ramp/up,blocked,base map
 33220,31516,7,5543,remove,,ladder/up,void,base map
 33226,33101,7,6754,remove,,other/down,blocked,base map
-33234,31276,3,459,none,,stairs/down,void,base map
+33234,31276,3,459,ground,670,stairs/down,void,base map
 33234,31489,7,5543,remove,,ladder/up,void,base map
 33241,33360,8,6130,ground,4416,ramp/down,blocked,base map
 33260,31471,5,3681,remove,,ramp/up,blocked,base map
@@ -351,12 +352,12 @@ x,y,z,item,action,ground,kind,why,area
 33452,32630,8,459,ground,12929,stairs/down,void,base map
 33468,31975,7,5259,remove,,stairs/up,void,base map
 33468,32635,9,459,ground,12929,stairs/down,void,base map
-33473,31296,10,15056,remove,,ramp/up,blocked,base map
-33474,31296,10,15059,remove,,ramp/up,blocked,base map
-33475,31296,10,15062,remove,,ramp/up,blocked,base map
+33473,31296,10,15056,none,,ramp/up,blocked (landing opened by map_audit_fixes.csv O1043),base map
+33474,31296,10,15059,none,,ramp/up,blocked (landing opened by map_audit_fixes.csv O1043),base map
+33475,31296,10,15062,none,,ramp/up,blocked (landing opened by map_audit_fixes.csv O1043),base map
 33475,32648,8,459,ground,12929,stairs/down,blocked,base map
 33478,32622,10,459,ground,22161,stairs/down,blocked,base map
-33480,32623,9,459,none,,stairs/down,void,base map
+33480,32623,9,459,ground,351,stairs/down,void,base map
 33492,32615,8,459,ground,12929,stairs/down,void,base map
 33492,32616,8,459,ground,12929,stairs/down,void,base map
 33509,32363,6,459,ground,19827,stairs/down,blocked,base map

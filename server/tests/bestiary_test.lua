@@ -617,4 +617,39 @@ do
 	setmetatable(_G, nil)
 end
 
+-- O1044: a renamed monster keeps its kills and its hunt task
+do
+	local function check(c, m) if not c then error(m, 2) end end
+	local q = function(v) return "'" .. tostring(v):gsub("'", "''") .. "'" end
+	local cfg0 = dofile("data/scripts/chaos/bestiary_config.lua")
+	eq(cfg0.renamed["o carniçal do poço"].key, "the well ghoul", "O1044: the prologue boss renamed")
+	local st = C.renameStatements(cfg0, q)
+	eq(#st, 3, "O1044: three statements a rename")
+	check(st[1]:find("INSERT INTO `chaos_bestiary`", 1, true) and st[1]:find("SELECT `src`.`player_id`, 'the well ghoul', `src`.`kills` FROM `chaos_bestiary` AS `src`", 1, true)
+		and st[1]:find("WHERE `src`.`monster` = 'o carniçal do poço' ON DUPLICATE KEY UPDATE " ..
+			"`chaos_bestiary`.`kills` = `chaos_bestiary`.`kills` + VALUES(`kills`)", 1, true),
+		"O1044: the old kills added to the new key")
+	eq(st[2], "DELETE FROM `chaos_bestiary` WHERE `monster` = 'o carniçal do poço'", "O1044: the old rows go")
+	check(st[3]:find("UPDATE IGNORE `chaos_bestiary_tasks` SET `target` = 'the well ghoul', `task` = 'h:the well ghoul', " ..
+		"`label` = 'The Well Ghoul' WHERE `kind` = 'hunt' AND `target` = 'o carniçal do poço'", 1, true), "O1044: the hunt task follows")
+	eq(#C.renameStatements({tableKills = "a", tableTasks = "b"}, q), 0, "O1044: no renames, nothing to run")
+	eq(#C.renameStatements({tableKills = "a", tableTasks = "b", renamed = {x = {key = "x"}, y = "z", [""] = {key = "w"}}}, q), 0,
+		"O1044: a rename onto itself or a bad row is skipped")
+	local two = C.renameStatements({tableKills = "a", tableTasks = "b", renamed = {zz = {key = "n2"}, aa = {key = "n1"}}}, q)
+	check(two[1]:find("'aa'", 1, true) and two[4]:find("'zz'", 1, true), "O1044: sorted by the old key")
+	-- every new key is a monster of ours
+	for old, new in pairs(cfg0.renamed) do
+		local found = false
+		for _, f in ipairs({"data/monster/monsters/chaos/campaign_bosses/the_well_ghoul.xml"}) do
+			local h = io.open(f, "r")
+			if h then
+				local x = h:read("*a"); h:close()
+				local name = x:match('<monster name="([^"]+)"')
+				if name and name:lower() == new.key and name == new.name then found = true end
+			end
+		end
+		check(found, "O1044: " .. old .. " -> " .. new.key .. " is a monster file's name")
+	end
+end
+
 print("bestiary_test: ok")

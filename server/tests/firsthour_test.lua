@@ -182,9 +182,9 @@ for i, h in ipairs(cfg.hints) do
 	eq(M.has(mask, i), h.level <= 450, "sync hint " .. h.key)
 end
 eq(M.sync(5, 3, 3, function() return 1 end, 10), 5, "nothing new")
--- no Portuguese hint keeps the English name of a menu the client translates (O240)
+-- no Portuguese hint keeps the English name of a menu the client translates (O240); the hubs are pt-BR too (O1037)
 for _, h in ipairs(cfg.hints) do
-	assert(not h.pt:find("Next Goals", 1, true) and not h.pt:find("Aventura >", 1, true) and not h.pt:find("Economia >", 1, true),
+	assert(not h.pt:find("Next Goals", 1, true) and not h.pt:find("Adventure >", 1, true) and not h.pt:find("Economy >", 1, true),
 		"pt menu names: " .. h.key)
 end
 -- the teleport room hunts

@@ -3,6 +3,10 @@
 // zone (name, level band, Travel). Bottom: the account skip line and the server's answer. Every hex is a token of
 // client/tools/gen_ui_kit.py.
 
+CampaignTab < ChaosKitTab
+  width: 150
+  margin-right: 4
+
 CampaignActRow < ChaosKitHeading
   height: 22
   margin-top: 4
@@ -64,6 +68,16 @@ ChaosKitMainWindow
 
   ChaosKitCloseButton
     @onClick: modules.game_campaign.hide()
+
+  // O1052: The Journey (the campaign's acts) and The Reaches (the post-campaign hunts); hidden while one tab alone
+  Panel
+    id: tabBar
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 30
+    layout:
+      type: horizontalBox
 
   ChaosKitPanel
     id: listPanel

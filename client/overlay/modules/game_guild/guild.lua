@@ -192,6 +192,8 @@ local function render()
   if not window then return end
   rows():destroyChildren()
   if page == 'guild' then markRail(currentTab) end
+  local ES = rawget(_G, 'ChaosEmptyState')
+  if ES and guildPanel then ES.hide(guildPanel) end
   if not state then return end
   local g = state.guild or {}
   local gp = guildPanel
@@ -343,6 +345,13 @@ local function onExtendedOpcode(protocol, opcode, buffer)
     guildPanel.xpBar:setText('')
     guildPanel.subLine:setText('')
     guildPanel.statusLabel:setText(tostring(data.text or ''))
+    -- not in a guild: the kit empty state over the empty list, the server's line under it (UI audit 22)
+    local ES = rawget(_G, 'ChaosEmptyState')
+    if ES then
+      ES.show(guildPanel, { over = 'listFrame', title = tr('You are not in a guild.'),
+        hint = tr('Guilds are founded and joined on the website.') })
+      guildPanel.statusLabel:setText('')
+    end
     if data.open then show() end
   elseif msg.action == 'message' then
     onStashMessage('message', data)

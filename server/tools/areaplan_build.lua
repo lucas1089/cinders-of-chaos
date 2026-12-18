@@ -519,6 +519,8 @@ if cfg.skykit and cfg.sky and (flags.clientPair or 0) >= cfg.skykit.pair then
 		desc = "a sky isle of the ruined heaven: ashen marble terrace under a cloud rim, withered grass, dead olive floor, broken columns, toppled statues, burnt trees, cloud rafts at the edge"}
 	BIOMES.sky_isle_cave = {kind = "cave", theme = "sky_isle", z = 8, light = "dim", needs = needs,
 		desc = "the broken undercroft of a sky isle: marble and cloud between the dusk void, ruined steps and cracked statues"}
+	BIOMES.sky_valley = {kind = "waste", theme = "sky_valley", z = 7, light = "normal", needs = needs,
+		desc = "a sky isle of white marble with gold: heaven marble, temple filigree and radiant gold, gold rubble and piles, banners, the sun idol, the obelisk, reliefs and the halo, a touch of blood"}
 end
 
 -- the void lips (O906): from their pair on every sky floor over the void lays its own lip set (A.mergeVoidLip); below it
@@ -1005,24 +1007,74 @@ for id in pairs(A.allowedIds(cfg, def, opts)) do
 end
 table.sort(allowed)
 local fams, borders, sets = materials(theme)
-if def.water then
-	-- rivers, lakes, bridges and fords (O739): the water families (no border rule of their own) and the shore set
-	for _, kind in ipairs({"deep", "ford", "bridge"}) do
-		local name = cfg.water.fams[kind]
-		local d = cfg.families[name]
+local function addSet(set)
+	if not sets[set] then
 		local ids = {}
-		for _, row in ipairs(d.grounds) do
-			ids[#ids + 1] = idOf(row[1])
+		for _, v in pairs(cfg.pieces[set]) do
+			ids[#ids + 1] = idOf(v)
 		end
-		fams[name] = {z = d.z, walk = d.walk ~= false, grounds = ids}
+		table.sort(ids)
+		sets[set] = ids
 	end
-	local ids = {}
-	for _, id in pairs(cfg.water.shore) do
-		ids[#ids + 1] = id
-	end
-	table.sort(ids)
-	sets.water_shore = ids
 end
+local function addFam(name)
+	local d = cfg.families[name]
+	local ids = {}
+	for _, row in ipairs(d.grounds) do
+		ids[#ids + 1] = idOf(row[1])
+	end
+	fams[name] = {z = d.z, walk = d.walk ~= false, grounds = ids}
+end
+if def.water then
+	-- rivers, lakes, bridges and fords (O739): the water families (no border rule of their own) and the shore set; a
+	-- chasm or a lava sea (O1054): the pit, the planks and the lip (or the own edge) of every floor over the pit
+	local skin = def.water.skin
+	local W = skin and type(cfg.water[skin]) == "table" and cfg.water[skin].fams and cfg.water[skin] or cfg.water
+	local walkable = {}
+	for name, d in pairs(fams) do
+		if d.walk then
+			walkable[#walkable + 1] = name
+		end
+	end
+	table.sort(walkable)
+	for _, kind in ipairs({"deep", "ford", "bridge"}) do
+		addFam(W.fams[kind])
+	end
+	if W.shore then
+		local ids = {}
+		for _, id in pairs(W.shore) do
+			ids[#ids + 1] = id
+		end
+		table.sort(ids)
+		sets.water_shore = ids
+	end
+	if W.lip then
+		local pit = W.fams.deep
+		for _, over in ipairs(walkable) do
+			local set = cfg.borders[over] and cfg.borders[over][pit]
+			if set then
+				borders[#borders + 1] = {over = over, under = pit, set = set}
+				addSet(set)
+			end
+		end
+	end
+end
+if def.ridges then
+	-- winding ridges (O1054): the mountain and its rim over any floor
+	local fam = cfg.ridges.family
+	if not fams[fam] then
+		addFam(fam)
+		for under, set in pairs(cfg.borders[fam] or {}) do
+			if under == "*" or fams[under] then
+				borders[#borders + 1] = {over = fam, under = under, set = set}
+				addSet(set)
+			end
+		end
+	end
+end
+table.sort(borders, function(a, b)
+	return a.over .. ":" .. a.under < b.over .. ":" .. b.under
+end)
 -- a biome's thicket (area_plan_compile.py): grounds and blocking items that replace the rock and fill the frame
 local thicket
 if biomeDef.thicket then
@@ -1041,10 +1093,16 @@ if biomeDef.thicket then
 end
 -- the view frame's ground (area_plan_compile.py): bare rock past the rim; in a dungeon earth behind the walls
 local frameFam = def.kind == "dungeon" and "earth" or theme.rock
+if def.water and def.water.sea then
+	-- islands (O1054): the sea runs on past the grid
+	local skin = def.water.skin
+	local W = skin and type(cfg.water[skin]) == "table" and cfg.water[skin].fams and cfg.water[skin] or cfg.water
+	frameFam = W.fams.deep
+end
 local frameDef = frameFam and cfg.families[frameFam]
 local frame = frameDef and {family = frameFam, ground = idOf(frameDef.grounds[1][1]), walk = frameDef.walk ~= false} or nil
 put("J " .. json({allowed = allowed, families = fams, borders = borders, sets = sets, chest = riftCfg.chest.itemId,
-	reach = m.reach, water = m.water,
+	reach = m.reach, water = m.water, ridges = m.ridges,
 	portal = cfg.items.portal, hole = cfg.items.hole, ladder = cfg.items.ladder, exitAction = cfg.aid.exit,
 	kind = def.kind, theme = b.theme, frame = frame, thicket = thicket, walls = theme.wall and cfg.walls[theme.wall] and (function()
 		local w = {}

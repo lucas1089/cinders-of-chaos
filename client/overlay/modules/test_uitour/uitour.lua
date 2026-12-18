@@ -488,6 +488,172 @@ local function walkTour(view, done)
   end)
 end
 
+-- the video tour (CHAOS_UITOUR_VIDEO=1): after every window, the backpacks open and close, then the waypoint stone of the city
+-- (the campaign world): a zone start walked into first so the window has a zone, the stone walked onto, the window, a zone picked,
+-- the travel. A step that cannot run is logged as a skip; the video goes on
+local function walkTo(target, ms, near, after)
+  local start = g_clock.millis()
+  local function poll()
+    local player = me()
+    if not player then return after(false) end
+    local p = player:getPosition()
+    if L.dist(p, target) <= near then return after(true) end
+    if g_clock.millis() - start >= ms then
+      log(('walk to %d,%d,%d stopped at %d,%d,%d'):format(target.x, target.y, target.z, p.x, p.y, p.z))
+      return after(false)
+    end
+    if not player:isWalking() and not player:isAutoWalking() then
+      -- a long walk goes in hops the client can path (it finds no path far out of view): the hop's tile, else a
+      -- walkable tile next to it
+      local h = L.hop(p, target, 6, 4)
+      local goal = h
+      for r = 0, 3 do
+        local found
+        for dx = -r, r do
+          for dy = -r, r do
+            local t = not found and g_map.getTile({x = h.x + dx, y = h.y + dy, z = h.z})
+            if t and t:isWalkable(false) then found = {x = h.x + dx, y = h.y + dy, z = h.z} end
+          end
+        end
+        if found then goal = found break end
+      end
+      local ok, res = pcall(player.autoWalk, player, goal)
+      if not ok or res == false then
+        log(('autowalk to %d,%d,%d from %d,%d,%d refused (%s)'):format(goal.x, goal.y, goal.z, p.x, p.y, p.z, tostring(res)))
+        -- no path to the hop: one plain step toward it, the way a player taps a key
+        local dir = L.stepDir(p, {x = p.x + L.sign(goal.x - p.x), y = p.y + L.sign(goal.y - p.y), z = p.z})
+        if dir then g_game.walk(dir) end
+      end
+    end
+    later(1000, poll)
+  end
+  poll()
+end
+
+local function containers()
+  local out = {}
+  for _, c in pairs(g_game.getContainers() or {}) do out[#out + 1] = c end
+  return out
+end
+
+local function backpackTour(view, done)
+  closeStrayWindows()
+  local player = me()
+  local bag = player and player:getInventoryItem(InventorySlotBack)
+  if not bag then
+    skips = skips + 1
+    log('skip backpack: no backpack worn')
+    return later(L.GAP_MS, done)
+  end
+  for _, c in ipairs(containers()) do pcall(g_game.close, c) end
+  later(800, function()
+    g_game.open(bag, nil)
+    waitFor(function() return #containers() > 0 and containers()[1] end, L.OPEN_WAIT_MS, function(c)
+      holdStill(view, 'backpack_open', 'the backpack opened', function()
+        local inner
+        for _, it in ipairs(c:getItems() or {}) do
+          if it:isContainer() then inner = it break end
+        end
+        local function closeAll()
+          for _, k in ipairs(containers()) do pcall(g_game.close, k) end
+          waitFor(function() return #containers() == 0 end, L.OPEN_WAIT_MS, function()
+            holdStill(view, 'backpack_closed', 'every backpack closed', done)
+          end, function()
+            log('a backpack stayed open')
+            done()
+          end)
+        end
+        if not inner then
+          log('no bag inside the backpack')
+          return closeAll()
+        end
+        local n = #containers()
+        g_game.open(inner, c)
+        waitFor(function() return #containers() > n end, L.OPEN_WAIT_MS, function()
+          holdStill(view, 'backpack_inner', 'a bag inside the backpack opened', closeAll)
+        end, function()
+          log('the inner bag did not open')
+          closeAll()
+        end)
+      end)
+    end, function()
+      skips = skips + 1
+      log('skip backpack: the backpack did not open')
+      done()
+    end)
+  end)
+end
+
+local function campaignWindow()
+  local w = rootWidget:recursiveGetChildById('campaignWindow')
+  return w and w:isVisible() and w or nil
+end
+
+local function waypointTour(view, done)
+  if not cfg.stone then
+    skips = skips + 1
+    log('skip waypoint: no stone position (CHAOS_UITOUR_STONE)')
+    return later(L.GAP_MS, done)
+  end
+  closeStrayWindows()
+  local home = me():getPosition()
+  local function atStone()
+    waitFor(campaignWindow, 15000, function(w)
+      local rows = {}
+      for _, r in ipairs(w.zoneList:getChildren()) do
+        if r.go then rows[#rows + 1] = r end
+      end
+      holdStill(view, 'waypoint_window', ('the waypoint window, %d zones'):format(#rows), function()
+        local row = rows[1]
+        if not row then
+          log('the waypoint window lists no zone yet')
+          w:hide()
+          return later(L.GAP_MS, done)
+        end
+        local from = me():getPosition()
+        signalcall(row.go.onClick, row.go)
+        waitFor(function() return L.dist(me():getPosition(), from) > 8 end, 10000, function()
+          local p = me():getPosition()
+          log(('waypoint travel to %d,%d,%d'):format(p.x, p.y, p.z))
+          later(1500, function() holdStill(view, 'waypoint_travel', 'arrived by the waypoint', done) end)
+        end, function()
+          log('the waypoint did not move the character')
+          done()
+        end)
+      end)
+    end, function()
+      skips = skips + 1
+      log('skip waypoint: no waypoint window on the stone')
+      done()
+    end)
+  end
+  local function toStone()
+    -- next to the stone on foot, then one step onto it (the client paths round a forcefield, never onto it)
+    walkTo(cfg.stone, 120000, 1, function(ok)
+      if not ok then
+        skips = skips + 1
+        log('skip waypoint: the stone was not reached on foot')
+        return done()
+      end
+      local d = L.stepDir(me():getPosition(), cfg.stone)
+      if d then g_game.walk(d) end
+      later(1500, atStone)
+    end)
+  end
+  if cfg.start and L.dist(home, cfg.start) < 200 then
+    log(('walk to the zone start %d,%d,%d'):format(cfg.start.x, cfg.start.y, cfg.start.z))
+    walkTo(cfg.start, 180000, 2, function(ok)
+      if ok then
+        later(4000, function() holdStill(view, 'waypoint_zone', 'the zone start: its waypoint opens', toStone) end)
+      else
+        toStone()
+      end
+    end)
+  else
+    toStone()
+  end
+end
+
 local function tourView(view, done)
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
@@ -575,6 +741,15 @@ local function start()
             if not topBar() or not topBar().runRaw then
               log('fail no ChaosTopBar.runRaw')
               return T.finish('no menu')
+            end
+            if cfg.video then
+              log('video start')
+              return eachView(function(view, done)
+                tourView(view, function() backpackTour(view, function() waypointTour(view, done) end) end)
+              end, function()
+                log('video end')
+                later(1500, function() T.finish('ok') end)
+              end)
             end
             eachView(tourView, function() T.finish('ok') end)
           end)

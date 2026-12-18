@@ -353,6 +353,19 @@ class FloorsIO(FakeIO):
             self.pos = [pos['x'], pos['y'], 6]
 
 
+class InterruptedFloor(FloorsIO):
+    async def walk(self, steps):
+        if not self.used and self.pos[2] == 7:
+            return 0, None
+        return await super().walk(steps)
+
+
+_interrupted = InterruptedFloor()
+asyncio.run(TE.walk_watch(_interrupted, TE.Explorer('Tester Exg', 0, 1), TE.new_world(),
+                          {'kind': 'mark', 'k': 'hunt', 'n': 'Upper Hunt', 'x': 110, 'y': 100, 'z': 6}))
+eq(_interrupted.used, [], 'an interrupted approach never uses a distant ladder')
+
+
 _fio = FloorsIO()
 _w = TE.new_world()
 _goal = {'kind': 'mark', 'k': 'hunt', 'n': 'Upper Hunt', 'x': 110, 'y': 100, 'z': 6}

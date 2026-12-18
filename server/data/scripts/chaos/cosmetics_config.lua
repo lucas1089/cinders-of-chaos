@@ -4,7 +4,7 @@
 --
 -- Cosmetic only, never power: a cosmetic changes a picture or a colour and nothing else (no damage, no area, no drop,
 -- no timing). Unlocks are account-wide (table chaos_cosmetics); what a character shows is chosen per character
--- (storages below) in Character > Cosmetics (client game_cosmetics).
+-- (storages below) in Hero > Cosmetics (client game_cosmetics).
 --
 -- Every cosmetic: {id, key, kind, icon, name, desc, source, ...}
 --   id       stable number, unique (the selection storages hold it); never reuse one

@@ -1,6 +1,6 @@
 -- Footprints and outlines (server cosmetics.lua kinds footprint / outline). Every client draws them itself from the
 -- "looks" the server sends (who wears which art; game_cosmetics forwards them with setLooks), so the server does no
--- work per step and a viewer can hide other players' footprints / outlines (settings, Character > Cosmetics).
+-- work per step and a viewer can hide other players' footprints / outlines (settings, Hero > Cosmetics).
 --   footprints  (O499) one mark under each foot, two per step, put down as the feet land (CF.MODES[CF.MODE].at, a share
 --               of the step time) on the tile the foot is over, at the foot's place (foot_marks.lua: where each look's
 --               feet stand, per direction; a mount's when mounted), turned to the step's direction (45 degrees on a
@@ -86,7 +86,7 @@ function getSettings()
     othersOrbits = settings.othersOrbits }
 end
 
--- key 'othersFootprints' | 'othersOutlines' | 'othersOrbits' (Character > Cosmetics)
+-- key 'othersFootprints' | 'othersOutlines' | 'othersOrbits' (Hero > Cosmetics)
 function setSetting(key, value)
   if key ~= 'othersFootprints' and key ~= 'othersOutlines' and key ~= 'othersOrbits' then return end
   settings[key] = value and true or false

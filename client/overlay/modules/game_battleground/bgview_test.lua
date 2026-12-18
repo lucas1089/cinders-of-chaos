@@ -25,7 +25,7 @@ local c = V.bracketCard({ name = 'Arena 2v2', rating = 1650, placed = true, tier
 eq(c.tier, 'Kindled', 'placed tier'); eq(c.rating, '1650', 'rating'); eq(c.record, '7-2-1', 'record')
 eq(c.image, '/images/chaos/battleground/tier_kindled', 'emblem')
 c = V.bracketCard({ name = 'Battleground', rating = 1580, placed = false, placementLeft = 3 }, tiers, 5)
-eq(c.tier, 'Placement 2/5', 'placement'); eq(c.rating, '?', 'hidden rating'); eq(c.unplaced, true, 'unplaced')
+eq(c.tier, 'Placement 2/5', 'placement'); eq(c.rating, 'Not rated', 'hidden rating'); eq(c.unplaced, true, 'unplaced')
 c = V.bracketCard({ rating = 2100, placed = true, tier = 4, tierName = 'Blazing', decayIn = 3 * 86400 }, tiers, 5)
 eq(c.decay, 'Decay in 3d 0h without a rated match', 'decay warning')
 eq(V.tierKey(tiers, 4), 'blazing', 'tier key'); eq(V.tierKey(nil, 2), 'ashen', 'tier key fallback')

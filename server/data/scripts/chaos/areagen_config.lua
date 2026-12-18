@@ -64,8 +64,46 @@ return {
 		minLand = 12, -- a cut-off land pocket smaller than this (and with no zone centre or required point) drowns
 		spacing = 10, -- an extra crossing stands at least this far (Chebyshev) from the others
 		dry = 2, -- no water within this many tiles of a zone centre, of a required point's ring and of reserved cells
-		corridorBonus = 25 -- score added to a run with no end on a plan path (lower wins; 10 per water tile)
+		corridorBonus = 25, -- score added to a run with no end on a plan path (lower wins; 10 per water tile)
+		sea = {grow = 2}, -- islands (O1054, def.water.sea): the coast reaches this many cells (round) past a zone's cells
+		-- chasms (O1054, a def with water.skin = "chasm"): the same rivers and lakes as black pits. The pit: the stock
+		-- "pitch black gap" (blocking), below every floor, so each walkable floor lays the `lip` set over it (the stock
+		-- mountain rim, a rock edge round the dark); a crossing: plank bridges of the dock floor, never a ford. Every
+		-- other number is the water's.
+		chasm = {
+			families = {
+				water_chasm = {z = 0, grounds = {{9726, 1}}, walk = false},
+				water_chasmbridge = {z = 9010, grounds = {{405, 1}}}
+			},
+			fams = {deep = "water_chasm", ford = "water_chasmbridge", bridge = "water_chasmbridge"},
+			lip = "gravel",
+			shore = false
+		},
+		-- a lava sea round island hunts (O1054, a def with water.skin = "lava"; plan field islands.sea = "lava"): the
+		-- stock lava as a family of its own (water_lavasea, the lava's z and grounds: the lava pools of other areas keep
+		-- their borders), bridges of the stock cobbled pavement, never a ford, no shore. Over the sea a floor lays its
+		-- own edge over lava (`like`: the cave floor its edge over lava pools) or its "*" edge; a floor with neither the
+		-- `lip` (the stock mountain rim).
+		lava = {
+			families = {
+				water_lavasea = {z = 50, grounds = {{598, 7}, {599, 1}, {600, 1}, {601, 1}}, walk = false},
+				water_lavabridge = {z = 9010, grounds = {{724, 1}}}
+			},
+			fams = {deep = "water_lavasea", ford = "water_lavabridge", bridge = "water_lavabridge"},
+			like = "lava",
+			lip = "gravel",
+			shore = false
+		}
 	},
+
+	-- ridges (O1054, a def with `ridges`; areagen_core.lua "ridges (O1054)"): winding lines of the stock mountain, one
+	-- tile wide, over open walkable floor; the mountain rim (borders.mountain, blocking) lies on the tiles beside the
+	-- line, so a ridge stands three tiles wide. A ridge is cut open every `gap` tiles (range) for `cut` tiles, and a ridge
+	-- that would cut the floor in two is not laid. `length`: tiles of a ridge (range); `turn`: chance (%) per tile that
+	-- it steps aside one tile, `straight`: tiles at most without a step; `clear`: tiles kept free round a required point, a zone centre, water and another ridge.
+	-- `edge`: the longest straight walkable edge a ridge's rim may leave (the outline rule's limit); a ridge over it is not laid.
+	ridges = {family = "mountain", count = 3, length = {14, 30}, gap = {8, 12}, cut = 4, turn = 30, straight = 4, clear = 3,
+		minLength = 10, tries = 40, edge = 7},
 
 	-- waterfalls (O943, server/README.md "Waterfalls (O943)"): the six waterfall sets of client pair 116 (O942; ids:
 	-- data/lib/chaos_library_waterfalls_ids.lua, server id = client id + 4000). areagen_core.lua "waterfalls (O943)":
@@ -85,7 +123,7 @@ return {
 		biomes = {
 			ice = "glacial", ice_pack = "glacial",
 			swamp = "swamp", marsh = "swamp", swamp_bog = "jade", swamp_bog_cave = "jade",
-			cave = "nightglow", abyss = "nightglow", sky_isle = "nightglow", sky_isle_cave = "nightglow", sky_ruin = "nightglow",
+			cave = "nightglow", abyss = "nightglow", sky_isle = "nightglow", sky_isle_cave = "nightglow", sky_valley = "nightglow", sky_ruin = "nightglow",
 			sky_hall = "nightglow", sky_rift = "nightglow", sky_heaven = "nightglow", sky_heaven_hall = "nightglow"
 		},
 		sets = {
@@ -632,6 +670,40 @@ return {
 				props = {per100 = 1.5, spacing = 6, items = {{50327, 2}, {50329, 1}, {50330, 1}, {50331, 1}, {50355, 1}, {50356, 1},
 					{50328, 1}, {50346, 1}}},
 				rafts = {per1000 = 4, spacing = 8, items = {{50361, 3}, {50362, 2}}}
+			},
+			-- the sky valley (owner 2026-12-17 "faz o céu com o kit ... um pouco de sangue e destruição"): the campaign's open
+			-- sky. The kit's void, cloud rim, grass, gold path, columns, statues, trees, lanterns, urns and rafts over the
+			-- white O857 marble, with a touch of blood, ash and ruin. A new theme: the plans of sky_isle keep their bytes.
+			sky_valley = {
+				-- owner 2026-12-17 "É pra usar os tiles brancos no céu. Juntamente com alguns doodads e decorações douradas":
+				-- the white sky marble of O857 as the floor, the white heaven marble, the gold filigree of the temple and
+				-- the radiant gold of O863 in patches and as room floors; gold rubble, gold piles, gold banners, the sun
+				-- idol, the obelisk, the angel reliefs, the gold disc and the halo; kit columns and statues in the way,
+				-- blood and ash kept as a touch
+				floor = "sky_marble", rock = "kit_void", rimWidth = 4, wall = "sky",
+				roomFloors = {"heaven_marble", "heaven_temple", "sky_marble"}, bossFloor = "heaven_gold",
+				patches = {
+					{family = "heaven_marble", share = 0.06, radius = {2, 4}},
+					{family = "heaven_temple", share = 0.05, radius = {1, 3}},
+					{family = "heaven_gold", share = 0.03, radius = {1, 2}},
+					{family = "kit_cloud", share = 0.03, radius = {1, 3}},
+					{family = "sky_blood", share = 0.01, radius = {1, 1}},
+					{family = "sky_ash", share = 0.01, radius = {1, 2}}
+				},
+				decor = {
+					share = 0.06,
+					scatter = {{49353, 6}, {49352, 3}, {49415, 1}, {49416, 1}, {49355, 1}, {49377, 1}},
+					clusters = {
+						{per1000 = 6, size = {3, 5}, radius = 1, items = {{49353, 3}, {49415, 1}, {49416, 1}}},
+						{per1000 = 2, size = {2, 3}, radius = 1, items = {{49355, 2}, {49377, 2}, {49354, 1}}}
+					}
+				},
+				obstacles = {share = 0.008, items = {{49405, 3}, {49406, 3}, {50316, 2}, {50317, 1}, {50349, 1}, {49402, 2},
+					{50353, 1}, {50354, 1}, {49349, 1}}},
+				lights = {per100 = 2, spacing = 6, items = {{49357, 3}, {49420, 2}, {49411, 1}}},
+				props = {per100 = 2, spacing = 5, items = {{49409, 3}, {49411, 2}, {49410, 2}, {49412, 2}, {49413, 2},
+					{49414, 2}, {49408, 1}, {49407, 1}, {49373, 1}}},
+				rafts = {per1000 = 3, spacing = 9, items = {{50361, 3}, {50362, 2}}}
 			}
 		},
 		-- the cells of a cloud raft item (rafts: one item on the rock tile south-east of its cells)

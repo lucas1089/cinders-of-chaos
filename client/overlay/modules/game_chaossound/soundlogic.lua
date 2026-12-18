@@ -19,60 +19,83 @@ S.DIR = '/modules/game_chaossound/sounds/'
 -- the groups the window switches
 S.GROUPS = { 'combat', 'spells', 'events', 'world', 'monsters', 'ui' }
 
--- sound sets. files: the names in sounds/ (without .ogg); gain: 0..1 before volume and distance; gap: ms between two of
--- this event; ms: how long the longest file sounds (the cap counts it); prio: 0 quiet fluff .. 5 never missed.
--- The peak of every file is set in client/tools/sfx_sources.csv (hits -8 dBFS, crits -4, spells -8, heal -12, UI -19).
+-- sound sets. files: the names in sounds/ (without .ogg); db: how loud the set sounds in the game at the normal volume
+-- (the loudest 50 ms window, dBFS, after the gain; O1036); gap: ms between two of this event; ms: how long the longest file
+-- sounds (the cap counts it); prio: 0 quiet fluff .. 5 never missed; pitch: each play at 1 +- this (default: the group's).
+-- The level of every file (its loudest 50 ms as it decodes) is in soundlevels.lua (client/tools/gen_sound_levels.py, from
+-- the csv files of the generators); S.fileGain turns the set's db and the file's level into the gain, so two files of a set
+-- and two sets of one kind sound alike whatever the recording. The mix, quiet to loud (O1036): the ambience and the
+-- UI clicks, footsteps (game_chaosfootsteps, own -26.5, others under), the hits, spells and world sounds, the monster
+-- voices, then the rewards and the warnings.
 S.SETS = {
-  hit      = { group = 'combat', files = { 'hit_1', 'hit_2', 'hit_3' }, gain = 0.55, gap = 90,  ms = 140,  prio = 1 },
-  crit     = { group = 'combat', files = { 'crit_1', 'crit_2' },        gain = 0.80, gap = 150, ms = 500,  prio = 3 },
-  hurt     = { group = 'combat', files = { 'hurt_1', 'hurt_2' },        gain = 0.60, gap = 350, ms = 400,  prio = 2 },
-  dodge    = { group = 'combat', files = { 'dodge_1', 'dodge_2' },      gain = 0.60, gap = 300, ms = 450,  prio = 2 },
-  block    = { group = 'combat', files = { 'block_1', 'block_2' },      gain = 0.70, gap = 300, ms = 350,  prio = 2 },
-  kill     = { group = 'combat', files = { 'kill_1', 'kill_2' },        gain = 0.55, gap = 250, ms = 500,  prio = 3 },
+  hit      = { group = 'combat', files = { 'hit_1', 'hit_2', 'hit_3' }, db = -21, gap = 90,  ms = 140,  prio = 1 },
+  crit     = { group = 'combat', files = { 'crit_1', 'crit_2' },        db = -19, gap = 150, ms = 500,  prio = 3 },
+  hurt     = { group = 'combat', files = { 'hurt_1', 'hurt_2' },        db = -20, gap = 350, ms = 400,  prio = 2 },
+  dodge    = { group = 'combat', files = { 'dodge_1', 'dodge_2' },      db = -22, gap = 300, ms = 450,  prio = 2 },
+  block    = { group = 'combat', files = { 'block_1', 'block_2' },      db = -21, gap = 300, ms = 350,  prio = 2 },
+  kill     = { group = 'combat', files = { 'kill_1', 'kill_2' },        db = -19, gap = 250, ms = 500,  prio = 3 },
   -- O872: the low thump under a crit or a kill of yours (synth/, drawn by client/tools/gen_heavy_hit_sounds.py, not a pick)
   heavy    = { group = 'combat', dir = '/modules/game_chaossound/synth/', files = { 'heavy_1', 'heavy_2', 'heavy_3' },
-               gain = 0.70, gap = 180, ms = 500, prio = 3 },
-  fire     = { group = 'spells', files = { 'fire_1', 'fire_2', 'fire_3' },             gain = 0.60, gap = 160, ms = 650, prio = 1 },
-  ice      = { group = 'spells', files = { 'ice_1', 'ice_2', 'ice_3' },                gain = 0.60, gap = 160, ms = 210, prio = 1 },
-  energy   = { group = 'spells', files = { 'energy_1', 'energy_2', 'energy_3' },       gain = 0.60, gap = 160, ms = 600, prio = 1 },
-  holy     = { group = 'spells', files = { 'holy_1', 'holy_2', 'holy_3' },             gain = 0.60, gap = 160, ms = 800, prio = 1 },
-  death    = { group = 'spells', files = { 'death_1', 'death_2', 'death_3' },          gain = 0.60, gap = 160, ms = 800, prio = 1 },
-  earth    = { group = 'spells', files = { 'earth_1', 'earth_2', 'earth_3' },          gain = 0.60, gap = 160, ms = 600, prio = 1 },
-  physical = { group = 'spells', files = { 'physical_1', 'physical_2', 'physical_3' }, gain = 0.70, gap = 160, ms = 480, prio = 1 },
-  heal     = { group = 'spells', files = { 'heal_1', 'heal_2', 'heal_3' },             gain = 0.70, gap = 300, ms = 540, prio = 1 },
-  levelup     = { group = 'events', files = { 'levelup' },     gain = 0.90, gap = 3000, ms = 1000, prio = 5 },
-  loot_rare   = { group = 'events', files = { 'loot_rare' },   gain = 0.70, gap = 400,  ms = 850,  prio = 4 },
-  loot_great  = { group = 'events', files = { 'loot_great' },  gain = 0.80, gap = 400,  ms = 850,  prio = 4 },
-  loot_unique = { group = 'events', files = { 'loot_unique' }, gain = 0.90, gap = 400,  ms = 900,  prio = 4 },
-  goal        = { group = 'events', files = { 'goal' },        gain = 0.80, gap = 800,  ms = 500,  prio = 4 },
-  ui_open  = { group = 'ui', files = { 'ui_open' },  gain = 0.50, gap = 120, ms = 150, prio = 0 },
-  ui_close = { group = 'ui', files = { 'ui_close' }, gain = 0.50, gap = 120, ms = 150, prio = 0 },
-  ui_click = { group = 'ui', files = { 'ui_click' }, gain = 0.50, gap = 60,  ms = 100, prio = 0 },
+               db = -20, gap = 180, ms = 500, prio = 3 },
+  fire     = { group = 'spells', files = { 'fire_1', 'fire_2', 'fire_3' },             db = -22, gap = 160, ms = 950, prio = 1 },
+  ice      = { group = 'spells', files = { 'ice_1', 'ice_2', 'ice_3' },                db = -22, gap = 160, ms = 210, prio = 1 },
+  energy   = { group = 'spells', files = { 'energy_1', 'energy_2', 'energy_3' },       db = -22, gap = 160, ms = 600, prio = 1 },
+  holy     = { group = 'spells', files = { 'holy_1', 'holy_2', 'holy_3' },             db = -22, gap = 160, ms = 800, prio = 1 },
+  death    = { group = 'spells', files = { 'death_1', 'death_2', 'death_3' },          db = -22, gap = 160, ms = 800, prio = 1 },
+  earth    = { group = 'spells', files = { 'earth_1', 'earth_2', 'earth_3' },          db = -22, gap = 160, ms = 600, prio = 1 },
+  physical = { group = 'spells', files = { 'physical_1', 'physical_2', 'physical_3' }, db = -23, gap = 160, ms = 480, prio = 1 },
+  heal     = { group = 'spells', files = { 'heal_1', 'heal_2', 'heal_3' },             db = -23, gap = 300, ms = 540, prio = 1 },
+  levelup     = { group = 'events', files = { 'levelup' },     db = -16, gap = 3000, ms = 1000, prio = 5 },
+  loot_rare   = { group = 'events', files = { 'loot_rare' },   db = -21, gap = 400,  ms = 850,  prio = 4 },
+  loot_great  = { group = 'events', files = { 'loot_great' },  db = -23, gap = 400,  ms = 850,  prio = 4 },
+  loot_unique = { group = 'events', files = { 'loot_unique' }, db = -17, gap = 400,  ms = 900,  prio = 4 },
+  goal        = { group = 'events', files = { 'goal' },        db = -18, gap = 800,  ms = 500,  prio = 4 },
+  ui_open  = { group = 'ui', files = { 'ui_open' },  db = -27, gap = 120, ms = 150, prio = 0 },
+  ui_close = { group = 'ui', files = { 'ui_close' }, db = -27, gap = 120, ms = 150, prio = 0 },
+  ui_click = { group = 'ui', files = { 'ui_click' }, db = -27, gap = 60,  ms = 100, prio = 0 },
+  -- moments that had no sound (O1036): synthesised by client/tools/gen_event_sounds.py into events/
+  warn        = { group = 'combat', dir = '/modules/game_chaossound/events/', files = { 'warn_1', 'warn_2' },
+                  db = -17, gap = 700, ms = 600, prio = 4 },
+  potion      = { group = 'combat', dir = '/modules/game_chaossound/events/', files = { 'potion_1', 'potion_2' },
+                  db = -25, gap = 500, ms = 700, prio = 1 },
+  player_death = { group = 'events', dir = '/modules/game_chaossound/events/', files = { 'death' },
+                  db = -16, gap = 5000, ms = 1400, prio = 5 },
+  quest_step  = { group = 'events', dir = '/modules/game_chaossound/events/', files = { 'quest_step' },
+                  db = -20, gap = 600, ms = 600, prio = 4 },
+  quest_done  = { group = 'events', dir = '/modules/game_chaossound/events/', files = { 'quest_done' },
+                  db = -17, gap = 1500, ms = 1100, prio = 4 },
+  npc_buy     = { group = 'events', dir = '/modules/game_chaossound/events/', files = { 'npc_buy' },
+                  db = -23, gap = 250, ms = 500, prio = 2 },
+  npc_sell    = { group = 'events', dir = '/modules/game_chaossound/events/', files = { 'npc_sell' },
+                  db = -23, gap = 250, ms = 600, prio = 2 },
   -- world sounds (O888): doors by material, containers, levers, farm animals. Files in sounds/world/, cut from CC0
-  -- Freesound recordings by client/tools/gen_world_sfx.py (world_sfx_sources.csv, docs/CREDITS.md "World sounds (O888)"),
-  -- set to -16 LUFS (sharp ones a little under: the csv's lufs_made); the gains here even them out.
-  door_wood_open   = { group = 'world', files = { 'world/door_wood_open_1', 'world/door_wood_open_2' },   gain = 0.70, gap = 250, ms = 1100, prio = 2 },
-  door_wood_close  = { group = 'world', files = { 'world/door_wood_close_1', 'world/door_wood_close_2' }, gain = 0.80, gap = 250, ms = 1100, prio = 2 },
-  door_iron_open   = { group = 'world', files = { 'world/door_iron_open' },   gain = 0.55, gap = 250, ms = 2000, prio = 2 },
-  door_iron_close  = { group = 'world', files = { 'world/door_iron_close' },  gain = 0.55, gap = 250, ms = 2000, prio = 2 },
-  door_stone_open  = { group = 'world', files = { 'world/door_stone_open' },  gain = 0.55, gap = 400, ms = 2200, prio = 2 },
-  door_stone_close = { group = 'world', files = { 'world/door_stone_close' }, gain = 0.65, gap = 400, ms = 1400, prio = 2 },
-  door_fence_open  = { group = 'world', files = { 'world/door_fence_open' },  gain = 0.60, gap = 250, ms = 2200, prio = 2 },
-  door_fence_close = { group = 'world', files = { 'world/door_fence_close' }, gain = 0.65, gap = 250, ms = 1400, prio = 2 },
-  door_curtain     = { group = 'world', files = { 'world/door_curtain' },     gain = 0.50, gap = 250, ms = 1750, prio = 2 },
-  chest  = { group = 'world', files = { 'world/chest_1', 'world/chest_2' },   gain = 0.65, gap = 300, ms = 2000, prio = 2 },
-  crate  = { group = 'world', files = { 'world/crate_1', 'world/crate_2' },   gain = 0.65, gap = 300, ms = 1300, prio = 2 },
-  drawer = { group = 'world', files = { 'world/drawer_1', 'world/drawer_2' }, gain = 0.60, gap = 300, ms = 1600, prio = 2 },
-  coffin = { group = 'world', files = { 'world/coffin_1', 'world/coffin_2' }, gain = 0.65, gap = 400, ms = 2200, prio = 2 },
-  lever  = { group = 'world', files = { 'world/lever_1', 'world/lever_2' },   gain = 0.70, gap = 250, ms = 740,  prio = 2 },
-  animal_cow     = { group = 'world', files = { 'world/animal_cow' },     gain = 0.40, gap = 4000, ms = 1430, prio = 0 },
-  animal_pig     = { group = 'world', files = { 'world/animal_pig' },     gain = 0.40, gap = 3000, ms = 740,  prio = 0 },
-  animal_sheep   = { group = 'world', files = { 'world/animal_sheep' },   gain = 0.40, gap = 4000, ms = 1830, prio = 0 },
-  animal_chicken = { group = 'world', files = { 'world/animal_chicken' }, gain = 0.35, gap = 3000, ms = 1450, prio = 0 },
-  animal_turkey  = { group = 'world', files = { 'world/animal_turkey' },  gain = 0.40, gap = 4000, ms = 990,  prio = 0 },
-  animal_bison   = { group = 'world', files = { 'world/animal_bison' },   gain = 0.45, gap = 5000, ms = 2200, prio = 0 },
-  animal_bees    = { group = 'world', files = { 'world/animal_bees' },    gain = 0.30, gap = 5000, ms = 2200, prio = 0 },
+  -- Freesound recordings by client/tools/gen_world_sfx.py (world_sfx_sources.csv, docs/CREDITS.md "World sounds (O888)").
+  door_wood_open   = { group = 'world', files = { 'world/door_wood_open_1', 'world/door_wood_open_2' },   db = -21, gap = 250, ms = 1100, prio = 2 },
+  door_wood_close  = { group = 'world', files = { 'world/door_wood_close_1', 'world/door_wood_close_2' }, db = -21, gap = 250, ms = 1100, prio = 2 },
+  door_iron_open   = { group = 'world', files = { 'world/door_iron_open' },   db = -21, gap = 250, ms = 2000, prio = 2 },
+  door_iron_close  = { group = 'world', files = { 'world/door_iron_close' },  db = -21, gap = 250, ms = 2000, prio = 2 },
+  door_stone_open  = { group = 'world', files = { 'world/door_stone_open' },  db = -21, gap = 400, ms = 2200, prio = 2 },
+  door_stone_close = { group = 'world', files = { 'world/door_stone_close' }, db = -21, gap = 400, ms = 1400, prio = 2 },
+  door_fence_open  = { group = 'world', files = { 'world/door_fence_open' },  db = -21, gap = 250, ms = 2200, prio = 2 },
+  door_fence_close = { group = 'world', files = { 'world/door_fence_close' }, db = -21, gap = 250, ms = 1400, prio = 2 },
+  door_curtain     = { group = 'world', files = { 'world/door_curtain' },     db = -23, gap = 250, ms = 1750, prio = 2 },
+  chest  = { group = 'world', files = { 'world/chest_1', 'world/chest_2' },   db = -21, gap = 300, ms = 2000, prio = 2 },
+  crate  = { group = 'world', files = { 'world/crate_1', 'world/crate_2' },   db = -21, gap = 300, ms = 1300, prio = 2 },
+  drawer = { group = 'world', files = { 'world/drawer_1', 'world/drawer_2' }, db = -22, gap = 300, ms = 1600, prio = 2 },
+  coffin = { group = 'world', files = { 'world/coffin_1', 'world/coffin_2' }, db = -21, gap = 400, ms = 2200, prio = 2 },
+  lever  = { group = 'world', files = { 'world/lever_1', 'world/lever_2' },   db = -22, gap = 250, ms = 740,  prio = 2 },
+  animal_cow     = { group = 'world', files = { 'world/animal_cow' },     db = -25, gap = 4000, ms = 1430, prio = 0 },
+  animal_pig     = { group = 'world', files = { 'world/animal_pig' },     db = -25, gap = 3000, ms = 740,  prio = 0 },
+  animal_sheep   = { group = 'world', files = { 'world/animal_sheep' },   db = -25, gap = 4000, ms = 1830, prio = 0 },
+  animal_chicken = { group = 'world', files = { 'world/animal_chicken' }, db = -26, gap = 3000, ms = 1450, prio = 0 },
+  animal_turkey  = { group = 'world', files = { 'world/animal_turkey' },  db = -25, gap = 4000, ms = 990,  prio = 0 },
+  animal_bison   = { group = 'world', files = { 'world/animal_bison' },   db = -24, gap = 5000, ms = 2200, prio = 0 },
+  animal_bees    = { group = 'world', files = { 'world/animal_bees' },    db = -27, gap = 5000, ms = 2200, prio = 0 },
 }
+
+-- the pitch spread of each group (a play at 1 +- this, picked at random each time; O1036): the same hit ten times in a
+-- row reads as one sound played again, a small spread reads as ten blows. Events and the interface keep their pitch.
+S.PITCH = { combat = 0.04, spells = 0.04, monsters = 0.06, world = 0.03, events = 0, ui = 0 }
 
 -- monster sounds (O891): one set per family and event, files sounds/monsters/<family>_<event>.ogg, cut from CC0
 -- Freesound recordings by client/tools/gen_monster_sfx.py (monster_sfx_sources.csv, docs/CREDITS.md "Monster sounds
@@ -84,11 +107,16 @@ S.FAMILIES = { 'undead', 'ghost', 'beast', 'insect', 'demon', 'dragon', 'fire', 
 -- the families that also call now and then while they stand in view (growls, moans, chitter); the rest are silent idle
 S.IDLE_FAMILIES = { 'undead', 'ghost', 'beast', 'insect', 'demon', 'dragon', 'slime' }
 S.MONSTER_EVENTS = {
-  attack = { gain = 0.55, gap = 450,  ms = 2000, prio = 1 },
-  hurt   = { gain = 0.45, gap = 700,  ms = 1200, prio = 1 },
-  death  = { gain = 0.60, gap = 300,  ms = 2200, prio = 2 },
-  idle   = { gain = 0.35, gap = 3000, ms = 2200, prio = 0 },
+  attack = { db = -18, gap = 450,  ms = 2000, prio = 1 },
+  hurt   = { db = -19, gap = 700,  ms = 1200, prio = 1 },
+  death  = { db = -17, gap = 300,  ms = 2200, prio = 2 },
+  idle   = { db = -23, gap = 3000, ms = 2200, prio = 0 },
 }
+-- more cuts of one family and event (O1036): monsters/<family>_<event>_2.ogg .. _N; a pack that hits ten times does not
+-- say the same grunt ten times. The humanoids, who say the most, also bend their pitch the most (HUMANOID_PITCH).
+S.MONSTER_CUTS = { humanoid_attack = 3, humanoid_hurt = 3, humanoid_death = 3, undead_attack = 2, undead_hurt = 2,
+  undead_death = 2, beast_idle = 3, demon_hurt = 2, dragon_hurt = 2, insect_hurt = 2 }
+S.HUMANOID_PITCH = 0.08
 S.MAX_VOICES = 3      -- monster sounds sounding at once
 do
   local idle = {}
@@ -97,11 +125,51 @@ do
     for _, ev in ipairs({ 'attack', 'hurt', 'death', 'idle' }) do
       if ev ~= 'idle' or idle[fam] then
         local e = S.MONSTER_EVENTS[ev]
-        S.SETS['m_' .. fam .. '_' .. ev] = { group = 'monsters', files = { 'monsters/' .. fam .. '_' .. ev },
-          gain = e.gain, gap = e.gap, ms = e.ms, prio = e.prio, voice = true }
+        local name = fam .. '_' .. ev
+        local files = { 'monsters/' .. name }
+        for i = 2, S.MONSTER_CUTS[name] or 1 do files[#files + 1] = 'monsters/' .. name .. '_' .. i end
+        S.SETS['m_' .. name] = { group = 'monsters', files = files, db = e.db, gap = e.gap, ms = e.ms, prio = e.prio,
+          voice = true, pitch = fam == 'humanoid' and S.HUMANOID_PITCH or nil }
       end
     end
   end
+end
+
+-- ---------------------------------------------------------------- levels (O1036)
+-- the level of each file (dBFS of its loudest 50 ms as it decodes), by its path under the module: soundlevels.lua
+S.LEVELS = ChaosSoundLevels or {}
+S.REF_DB = 20 * math.log(0.7) / math.log(10)   -- S.VOLUMES.normal (0.7): a set's db is what it sounds at this volume
+S.UNKNOWN_LEVEL = -12   -- a file with no level row (the tests' made-up files): the generators' target
+
+local MODULE_DIR = '/modules/game_chaossound/'
+-- the key of a file in S.LEVELS: 'sounds/hit_1', 'synth/heavy_1', 'sounds/monsters/undead_attack'
+function S.levelKey(set, file)
+  local dir = set.dir or S.DIR
+  if dir:sub(1, #MODULE_DIR) == MODULE_DIR then dir = dir:sub(#MODULE_DIR + 1) end
+  return dir .. file
+end
+
+-- the gain 0..1 of one file of a set, before the volume and the distance: the set's db against the file's level
+function S.fileGain(set, file)
+  local level = S.LEVELS[S.levelKey(set, file)] or S.UNKNOWN_LEVEL
+  local g = 10 ^ (((set.db or -20) - S.REF_DB - level) / 20)
+  return math.max(0, math.min(1, g))
+end
+
+-- every set gets gains[i] (the gain of files[i]) and gain (the loudest of them, the tests read it)
+function S.prepare()
+  for _, set in pairs(S.SETS) do
+    set.gains, set.gain = {}, 0
+    for i, f in ipairs(set.files) do
+      set.gains[i] = S.fileGain(set, f)
+      if set.gains[i] > set.gain then set.gain = set.gains[i] end
+    end
+  end
+end
+
+-- the pitch spread of a set
+function S.pitchOf(set)
+  return set.pitch or S.PITCH[set.group] or 0
 end
 
 -- the limits
@@ -130,14 +198,27 @@ S.FEEDBACK_EFFECTS = {
   [416] = { key = 'dodge', own = true },
 }
 
+-- the effects after id 854 (the packs and spell sets) by their element: effectsounds.lua (client/tools/gen_effect_sounds.py
+-- from server/data/spells/spell_fx_elements.csv, O1036), sound only. The visual table wins where both name an id.
+S.EFFECT_SOUND = {}
+for theme, list in pairs(ChaosEffectSounds or {}) do
+  for _, e in ipairs(list) do
+    if type(e) == 'table' then
+      for id = e[1], e[2] do S.EFFECT_SOUND[id] = theme end
+    else
+      S.EFFECT_SOUND[e] = theme
+    end
+  end
+end
+
 -- the event key of a magic effect id, and whether it counts only on the player's own tile; nil when it is silent.
--- themes: the table effect id -> theme (VisualFxLogic.EFFECT_THEME)
+-- themes: the table effect id -> theme (VisualFxLogic.EFFECT_THEME); S.EFFECT_SOUND after it
 function S.effectEvent(effectId, themes)
   local id = tonumber(effectId)
   if not id then return nil end
   local fb = S.FEEDBACK_EFFECTS[id]
   if fb then return fb.key, fb.own end
-  local theme = themes and themes[id]
+  local theme = (themes and themes[id]) or S.EFFECT_SOUND[id]
   local key = theme and S.THEME_SOUND[theme]
   if key then return key, false end
   return nil
@@ -252,7 +333,8 @@ function S.distanceGain(dist)
 end
 
 -- Ask the mixer for an event. now: ms. opts: dist (tiles from the player, default 0), settings (S.normalize), rand
--- (function(n) -> 1..n), volume (0..1 more, default 1: the client's channel gain). Returns path, gain; or nil, reason.
+-- (function(n) -> 1..n), volume (0..1 more, default 1: the client's channel gain), pitchRand (function() -> 0..1, for
+-- the pitch). Returns path, gain, pitch; or nil, reason.
 function S.request(m, key, now, opts)
   opts = opts or {}
   local set = S.SETS[key]
@@ -294,8 +376,14 @@ function S.request(m, key, now, opts)
   m.last[key] = now
   m.started[#m.started + 1] = now
   m.active[#m.active + 1] = { at = now + set.ms, voice = set.voice or nil }
-  local gain = math.max(0, math.min(1, set.gain * level * fade))
-  return (set.dir or S.DIR) .. set.files[pick] .. '.ogg', gain
+  local gain = math.max(0, math.min(1, (set.gains and set.gains[pick] or set.gain or 1) * level * fade))
+  local spread = S.pitchOf(set)
+  local pitch = 1
+  if spread > 0 then
+    local u = (opts.pitchRand or math.random)()
+    pitch = 1 + spread * (2 * (tonumber(u) or 0.5) - 1)
+  end
+  return (set.dir or S.DIR) .. set.files[pick] .. '.ogg', gain, pitch
 end
 
 -- ---------------------------------------------------------------- live sources
@@ -614,3 +702,43 @@ function S.barkPick(st, list, now, rand)
   st.next[best.id] = now + rand(S.BARK_MIN_MS, S.BARK_MAX_MS)
   return best.key, best.dist
 end
+
+-- ---------------------------------------------------------------- the moments of O1036
+-- a boss telegraph (game_telegraph, the parsed area { z, tiles = { {x, y}, ... } }): tiles from the player to its nearest
+-- tile; another floor is out of reach
+function S.areaDist(pos, area)
+  if type(pos) ~= 'table' or type(area) ~= 'table' or type(area.tiles) ~= 'table' then return S.MAX_DIST + 1 end
+  if tonumber(area.z) ~= tonumber(pos.z) then return S.MAX_DIST + 1 end
+  local best = math.huge
+  for _, t in ipairs(area.tiles) do
+    local d = math.max(math.abs((tonumber(t.x) or 0) - pos.x), math.abs((tonumber(t.y) or 0) - pos.y))
+    if d < best then best = d end
+  end
+  return best == math.huge and S.MAX_DIST + 1 or best
+end
+
+-- a toast of the notifications opcode action `journey` (game_chaosnotify): a main quest step "Title 3/12: step", a
+-- Seasonal Journey objective or chapter. The last step of a count (12/12) is the quest done, the rest a step.
+function S.journeyEvent(text)
+  if type(text) ~= 'string' or text == '' then return nil end
+  local i, n = text:match('(%d+)%s*/%s*(%d+)')
+  if i and tonumber(i) == tonumber(n) and tonumber(n) > 0 then return 'quest_done' end
+  return 'quest_step'
+end
+
+-- the player's money after an NPC trade (g_game.onPlayerGoods while a trade window is open): less is a buy, more a
+-- sale; nil when it did not change or there is nothing to compare with
+function S.goodsEvent(before, after)
+  before, after = tonumber(before), tonumber(after)
+  if not before or not after or before == after then return nil end
+  return after < before and 'npc_buy' or 'npc_sell'
+end
+
+-- the words a creature says when it drinks a potion (server potions_config.lua `sound`)
+S.POTION_WORDS = { ['aaaah...'] = true }
+function S.isPotionTalk(text)
+  return type(text) == 'string' and S.POTION_WORDS[text:lower()] == true
+end
+
+-- the gains of every set from the levels (soundlevels.lua is loaded before this file; game_chaossound.otmod)
+S.prepare()

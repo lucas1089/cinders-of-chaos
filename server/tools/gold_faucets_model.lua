@@ -593,6 +593,20 @@ function M.daily()
 	end
 end
 
+-- ------------------------------------------------------------------ one-off quest gold (O1038)
+-- the spell quests pay goldPerLevel x the level once per quest; the level is capped at the top of the quest's band
+function M.oneOffs()
+	local sq = dofile("data/scripts/chaos/spellquest_config.lua")
+	local out = {}
+	for n, q in ipairs(sq.quests) do
+		local cap = sq.reward.levelCap and sq.reward.levelCap[n] or BC.levels[#BC.levels]
+		local gold = cap * sq.reward.goldPerLevel
+		out[#out + 1] = {name = string.format("Spell quest %d (once), at its level cap %d", n, cap), level = cap, gold = gold,
+			hours = gold / M.hunt(cap)}
+	end
+	return out
+end
+
 function M.build()
 	rows = {}
 	M.rifts()
@@ -651,6 +665,17 @@ function M.main(args)
 		if r.ratio > BC.limit + 1e-9 then
 			bad[#bad + 1] = string.format("%s at level %d: %.2f x the curve (own %s an hour, kills %.2f)", r.name, r.level,
 				r.ratio, fmt(r.own), r.kills)
+		end
+	end
+	for _, o in ipairs(M.oneOffs()) do
+		local over = o.hours > BC.oneOff.maxHours + 1e-9
+		if not check then
+			print(string.format("| %s | %d | %s once | - | %s | %.2f h%s | the spell |", o.name, o.level, fmt(o.gold), fmt(M.hunt(o.level)),
+				o.hours, over and " OVER" or ""))
+		end
+		if over then
+			bad[#bad + 1] = string.format("%s: %s gold once, %.2f hours of the curve (limit %.1f)", o.name, fmt(o.gold), o.hours,
+				BC.oneOff.maxHours)
 		end
 	end
 	if check then

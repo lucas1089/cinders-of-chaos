@@ -47,12 +47,13 @@ def _hull_area(cells):
     return abs(a) / 2.0
 
 
-def longest_straight_run(cells):
-    """longest run of walkable tiles in a line whose same side (north, south, west or east) is not walkable"""
-    cells = set(cells)
+def longest_straight_run(cells, beside=()):
+    """longest run of walkable tiles in a line whose same side (north, south, west or east) is not walkable; a side on
+    a `beside` tile (a bridge over the sea, O1054) is no edge"""
+    cells, beside = set(cells), set(beside)
     best = 0
     for dx, dy in ((0, -1), (0, 1), (-1, 0), (1, 0)):
-        edge = {(x, y) for x, y in cells if (x + dx, y + dy) not in cells}
+        edge = {(x, y) for x, y in cells if (x + dx, y + dy) not in cells and (x + dx, y + dy) not in beside}
         for x, y in edge:
             px, py = (1, 0) if dy else (0, 1)       # along the edge
             if (x - px, y - py) in edge:
@@ -64,7 +65,7 @@ def longest_straight_run(cells):
     return best
 
 
-def scores(cells):
+def scores(cells, beside=()):
     cells = set(cells)
     if not cells:
         return dict(tiles=0, sym_lr=0.0, sym_tb=0.0, bbox_fill=0.0, hull_fill=0.0, straight=0, bbox=(0, 0))
@@ -78,7 +79,7 @@ def scores(cells):
                 sym_tb=round(len(cells & tb) / len(cells | tb), 3),
                 bbox_fill=round(len(cells) / float(w * h), 3),
                 hull_fill=round(len(cells) / _hull_area(cells), 3),
-                straight=longest_straight_run(cells))
+                straight=longest_straight_run(cells, beside))
 
 
 def breaches(sc, cfg=None):
@@ -98,7 +99,7 @@ def breaches(sc, cfg=None):
     return out
 
 
-def check_floors(walk, plan_id, floors_z, cfg=None):
+def check_floors(walk, plan_id, floors_z, cfg=None, beside=()):
     """QA lines [(level, text)] for the walkable (x, y, z) tiles of every floor with enough tiles.
     ERROR for a new plan, WARN for a plan of the legacy list"""
     cfg = cfg or rules()
@@ -108,6 +109,6 @@ def check_floors(walk, plan_id, floors_z, cfg=None):
         cells = {(x, y) for x, y, zz in walk if zz == z}
         if len(cells) < cfg['min_floor_tiles']:
             continue
-        for b in breaches(scores(cells), cfg):
+        for b in breaches(scores(cells, {(x, y) for x, y, zz in beside if zz == z}), cfg):
             out.append((level, 'outline of floor %d: %s (docs/MAP_GUIDE.md "Asymmetric areas")' % (n, b)))
     return out

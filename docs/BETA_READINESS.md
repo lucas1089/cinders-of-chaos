@@ -30,7 +30,7 @@ Uma linha B aberta: não vai, ou só a equipe joga naquele fim de semana.
 | F1 | **Mapa da campanha estável.** Instalado no servidor de teste e andado por bots no mundo inteiro. | Dev | `campaign_audit.py --check` sem erro. Bots de jornada e de exploração visitam cada zona e cada cidade no mapa dos bots, sem passo recusado, ponto preso ou teleporte que não leva. A quest principal até o fim do ato 1 por um bot. | O dev **avisa o dono antes** de voltar ao mapa antigo. O dono decide. |
 | F2 | **Cada lote de magias novas.** Figuras e bot (docs/BETA.md seção 3.2). | Dev | Figuras olhadas quadro a quadro, barras de qualidade, MP4, par no windows-assets com o OK do dono. Teste `new_spells` PASS ao vivo para cada magia do lote. CI e modelos `--check` e `--today`. | O lote fica fora do beta. Entra num patch depois. |
 | F3 | **Altar das Brasas, Temporada 1.** | Dev | `tests/altar_test.lua` passa. A equipe acende um altar num cliente e recebe a oferta. [Bot aprovado em servidor isolado](https://github.com/lucas1089/cinders-of-chaos/actions/runs/49346010498) com temporada e morte simuladas. Falta a sessão da equipe no cliente. | `altar_config.lua` fica `enabled = false`. Espera a primeira temporada depois do beta. |
-| F4 | **PvP só opcional** (O986). | Dev | Ninguém ataca quem não ligou o PvP. Os testes de PvP dos bots passam só entre bots que ligaram. | O beta abre com `worldType "no-pvp"` e a arena. Nunca com PvP aberto. |
+| F4 | **PvP só opcional** (O986). O beta abre com `worldType = "pvp"` e a adesão ligada (`pvp_optin_config.lua` `enabled = true`). Decisão do Lucas em 2026-12-15. | Dev | PASS ao vivo, no motor do beta com o patch `0102-pvp-optin`: ninguém ataca quem não ligou o PvP. Os testes de PvP dos bots passam só entre bots que ligaram. O patch ainda não está na main `933ab94aa`. | Contingência: trocar para `worldType = "no-pvp"`, com a arena. Siga o procedimento abaixo. Nunca abrir com PvP aberto. |
 | F5 | **Rift Atlas no mapa do beta.** | Dev | Um bot de nível 100 sela uma fenda de tier 1 no mundo instalado e ganha um ponto. A janela abre pelo cartão Adventure e pelo HUD. | Achar e corrigir antes do commit do beta: é o único atlas. |
 | F6 | **Sendas Errantes**, só se o dono quiser no beta. | Dev | O teste fechado `wandering_paths` dá PASS ao vivo. | Fica `enabled = false`. |
 | F7 | **Correção da posição (O920).** Motor com 0100 e cliente com 0242. | Dev | Compilados. Testado com a latência real do Brasil. | Bloqueia o beta: é a base do movimento. Vira B. |
@@ -39,6 +39,13 @@ Feito em 2026-12-11 (O984): **um atlas só no beta.** O Waystone Atlas e o Atlas
 Os testes de bot dos dois dão SKIP com o nome da chave. O cliente esconde a aba e o cartão do Waystone Atlas.
 O motivo da escolha está em docs/BETA.md seção 3.4.
 
+Procedimento da contingência do F4: trocar o servidor de `pvp` para `no-pvp`, antes ou durante o beta.
+Trocar no meio do beta não encerra as guerras de guilda ativas.
+Cada uma segue até o prazo escolhido, de até 168 h. No fim, termina sem vencedor, mesmo com placar parcial, e as duas apostas voltam inteiras, sem taxa.
+Ofertas pendentes expiram em 24 h e devolvem a aposta. Em `no-pvp`, declarar e aceitar guerras são recusados.
+Para encerrar antes, a equipe usa `/guildwar end, <id>`, com a mesma devolução.
+Esse comportamento vem de `cac35d6bb` e `f436942f8`, ainda fora da main `933ab94aa`.
+
 ## Bloqueios do beta (B)
 
 | # | O quê | Quem | Como conferir |
@@ -46,12 +53,12 @@ O motivo da escolha está em docs/BETA.md seção 3.4.
 | B1 | **Host do beta.** Núcleo rápido, 3 GHz ou mais, 16 GB, MariaDB em NVMe local. | Dono | Teste `fio` de docs/LAUNCH.md seção 2: poucos ms ou menos. |
 | B2 | **Domínio e HTTPS.** | Dono | `curl -I https://<site>` dá 200 com certificado válido. |
 | B3 | **Decisões do dono em docs/BETA.md.** Data do beta, duração, modo beta, cron das moedas, equipe. | Dono | Nenhum "O dono decide" sem resposta. |
-| B4 | **Lista de chaves conferida no commit do beta.** A tabela de docs/BETA.md seção 3.1 bate com os `_config.lua`. | Dev | Pelo app: AR > Servidor > Conferir lançamento. Pelo shell: `chaos-ctl.sh launch-check`. |
-| B5 | **Carga no host do beta.** | Dev | 300 bots: `loadtest.py setup --spread`, `run --hunt --classes`, depois `cleanup`. Lag e p95 como em `01330d01`. |
+| B4 | **Lista de chaves conferida no commit do beta.** A tabela de docs/BETA.md seção 3.1 bate com os `_config.lua`. O `config.lua` instalado tem `worldType = "pvp"` (F4). | Dev | No app, abra Comandos > Ações rápidas > Servidor > Conferir lançamento e toque em Conferir. No terminal, use `chaos-ctl.sh launch-check`. A consulta lê o servidor instalado. Na base `933ab94aa`, o launch-check ainda não lê `worldType`. Até ganhar essa checagem, o app não mostra o valor. No terminal, `grep -n "^worldType" <server>/config.lua` deve mostrar `"pvp"`. |
+| B5 | **Carga no host do beta.** | Dev | O app não oferece este ensaio. Com o servidor fechado para jogadores, siga o roteiro B5 abaixo. Registre os resultados para 300 bots e confira a limpeza. |
 | B6 | **CI verde e instalação limpa.** | Dev | Todas as checagens do CLAUDE.md. `install_all.py --dry-run`, a real, e uma segunda com 0 mudanças. |
 | B7 | **Motor e cliente da release.** Patches do servidor e do cliente até o último número, par do beta no windows-assets. | Dev, dono inicia | `windows-package.yml` no commit do beta. O cliente Windows e o Linux entram no servidor do beta. |
 | B8 | **Chave do cliente.** `CHAOS_CLIENT_KEY` no GitHub e em `/etc/chaos/chaos.env`. | Dono | Um cliente de release entra. Um cliente de desenvolvimento é recusado. |
-| B9 | **Pagamentos desligados.** | Dono, dev | `worker.php --status` não lista método. Doar some do cliente e do site. |
+| B9 | **Pagamentos desligados.** | Dono, dev | No app, abra Comandos > Ações rápidas > Discord e pagamentos > Pagamentos (doações) e toque em Estado. Confira `pix_provider=off` e `paypal_provider=off`. No site instalado, `php <site>/plugins/chaos/pay/worker.php --status --site <site>` deve mostrar `Methods on: none`. Substitua `<site>` pela pasta que contém `config.local.php`. Revise a saída antes de compartilhar. Confira que Doar sumiu do cliente e do site. |
 | B10 | **Site no ar.** SMTP, reCAPTCHA, nginx com `limit_req`. | Dono, dev | Cadastro com captcha. E-mail de recuperação chega. |
 | B11 | **Título "Beta Tester".** `beta_config.lua` `tester.windows` com a janela de janeiro. | Dev (feito no código 12/12; falta ver ao vivo) | Uma conta que entra na janela aparece em `chaos_beta_testers`. |
 | B12 | **Teste de fumaça, qui 28/01, 20:00.** Servidor fechado para jogadores. | Dev, equipe | Entrar, loja com moedas de teste, orbe de criação, banco, baú, uma fenda e um ponto no Rift Atlas, uma masmorra, um bug reportado por conta normal. |
@@ -59,6 +66,54 @@ O motivo da escolha está em docs/BETA.md seção 3.4.
 | B14 | **Unidades systemd, watchdog, failsafe, alertas.** | Dev | `kill -9` do motor: volta em 5 s com alerta. `chaos_health.py --test-alert` posta. |
 | B15 | **Firewall.** | Dev | `nmap` de fora: só as portas do jogo, 80 e 443. |
 | B16 | **Equipe dos fins de semana.** | Dono | Grade postada. Cada GM abre o painel. |
+
+### Ensaio de carga e referência histórica (B5)
+
+Use `python3 -I server/tools/loadtest.py` no host do beta antes de abrir o acesso aos jogadores.
+
+1. Confira que não há contas `loadbot` e instale a sonda e o script de caça apenas para o ensaio.
+   Registre as versões de `loadtest_probe.lua` e `loadtest_hunt.lua` e mantenha `pace` ativo.
+   Use `server/tools/loadtest_hunt.lua` do commit do beta, sem edição. Copie para `data/scripts/zz_loadtest_hunt.lua`.
+   **Pré-requisito:** essa versão precisa ter três itens que o `loadtest.py` exige com `--classes`.
+   São a mana cheia a cada conferência, o bot virado para o alvo e a arma da classe nas mãos.
+   Sem eles, as magias falham no servidor, a carga fica menor que a dos jogadores e o resultado vira um falso PASS.
+   A versão de `933ab94aa` não tem os três. É o blob `98ea920a6`, alterado por último em `45c8fe644`.
+   A versão com os três também traz `server/tests/loadtest_hunt_test.lua` e escreve `armed`, `faced` e `mana_used` na linha do minuto.
+   O resto continua igual: alvo a até 5 sqm, cura abaixo da metade da vida, morte recusada e conferência a cada 2 s.
+   Não recrie a cópia histórica com vida x3. Ela serve só para explicar a diferença com a referência abaixo.
+   **Conferência antes do ensaio:** rode `setup` e `run` com `--count 30` e as opções dos passos 2 e 3, com `--duration 180`.
+   Em cada linha `[loadtest-hunt]` do log, `armed` deve ser igual a `bots`, e `faced` e `mana_used` devem passar de zero.
+   No relatório, divida `casts` e `support_casts` pelo número de bots e pela duração do `run` em minutos.
+   A referência dá 15,8 ataques e 3,8 suportes por bot por minuto, ou 79 e 19 por segundo com 300 bots.
+   O relatório conta as magias enviadas. O `mana_used` mostra que o servidor aceitou e cobrou as magias.
+   Se algum valor ficar abaixo de 90% da referência, corrija antes do ensaio. Repita a conferência no ensaio de 300 bots.
+   Se o ensaio de 300 ficar abaixo disso, ele não substitui a referência e o B5 continua aberto.
+2. Em `setup` e `run`, use `--count 300 --server-data SERVER_DIR --levels 100,300,600,1000`
+   e `--classes "Elementalist:5,Berserker:4,Mystic:3,Beastmaster:3,Inquisitor:2,Bone Lord:2,Lich:1,Illusionist:1,Warrior:1,Deadeye:1,Thief:1,Monk:1,Samurai:1"`.
+   `SERVER_DIR` contém a pasta `data`. Com classes, o script lê dali as posições e ignora `--spread`.
+3. Em `setup`, acrescente `--power 1.6 --town-share 0.1`. Em `run`, use `--hunt --pull 8,6 --duration 600`
+   e informe `--server-pid PID --server-log ARQUIVO` para medir a CPU da thread do jogo e ler a sonda.
+   Use a chave de B8 pela variável protegida `CHAOS_CLIENT_KEY` e a versão da release em `--client-build N`.
+   A chave de desenvolvimento do ensaio antigo é recusada em B8.
+4. A duração começa após a entrada gradual dos bots. Descarte o primeiro minuto dos dez medidos.
+   Calcule a mediana, o p90 e o pior valor dos `lag_p95_ms` das janelas restantes no log da sonda.
+   O resumo automático usa outro recorte e omite o p90 dessas janelas.
+   Registre a máquina que executou os bots, o mapa, os patches, `slowTaskLogMs` e os indicadores abaixo.
+5. Ao terminar, execute `cleanup`, confirme que restam zero contas `loadbot` e retire os scripts de teste antes da abertura.
+
+O [relatório de `01330d01`](https://github.com/lucas1089/cinders-of-chaos/blob/01330d0165aa48eacaa98e64079af6700dd93633/server/README.md#L4542-L4579)
+mediu 300 bots, 73% com classes de área, com `pace` ativo e o filtro de saque corrigido. O servidor e os bots dividiram 4 vCPUs de 2,1 GHz.
+O mapa completo tinha cerca de 98,5 mil monstros vivos. O motor usava os patches 0001 a 0039 e `slowTaskLogMs = 50`.
+O beta usa o mapa da campanha, motor com patches até 0101 ou posteriores e o host de B1.
+A cópia histórica do script de caça triplicava a vida e curava abaixo de 75% a cada 250 ms.
+Na base `933ab94aa`, o script cura abaixo de 50% e impede a morte. A frequência de golpes letais muda o custo do ensaio.
+
+| Ensaio | Atraso médio | p95 por janela de 5 s em ms (mediana / p90 / pior) | Máximo | Janelas ≥ 500 ms | CPU da thread do jogo em um núcleo (média / p95) |
+|---|---:|---:|---:|---:|---:|
+| `a+fix` | 59,2 ms | 103 / 153 / 191 | 364 ms | 0 | 77,0% / 94,9% |
+| `a+fix+perf` | 60,5 ms | 107 / 169 / 252 | 327 ms | 0 | 79,2% / 96,8% |
+
+Esses valores servem para comparação. O relatório não define um limite de aprovação para o beta.
 
 ## Deveria (S)
 

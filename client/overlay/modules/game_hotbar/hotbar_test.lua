@@ -22,7 +22,7 @@ eq(L.metrics({ count = 9, scale = 100 }).count, 8, 'a count off the list goes to
 eq(L.metrics({ count = 7, scale = 100 }).count, 6, 'a tie goes to the smaller count')
 eq(L.metrics({ count = 99 }).count, 12, 'count cap')
 eq(L.clampScale(10), 75, 'scale floor'); eq(L.clampScale(400), 125, 'scale cap'); eq(L.clampScale(103), 105, 'scale step')
-eq(L.clampScale(nil), 100, 'scale default')
+eq(L.clampScale(nil), 80, 'scale default')
 
 -- globes on: caps hold the globes; off: the caps close and the bar is narrower
 local on = L.metrics({ count = 8, scale = 100, globes = true })
@@ -138,7 +138,7 @@ eq((L.eventLine(nil, 5)), '', 'no event')
 
 -- settings: defaults, clamps, round trip through g_settings
 local d = L.settingsFor(nil, 'A')
-eq(d.count, 8, 'default count'); eq(d.scale, 100, 'default scale'); eq(d.globes, true, 'globes on by default'); eq(d.x, nil, 'centred')
+eq(d.count, 8, 'default count'); eq(d.scale, 80, 'default scale'); eq(d.globes, true, 'globes on by default'); eq(d.x, nil, 'centred')
 local node = L.store(nil, 'A', { count = 12, scale = 85, globes = false, x = 30, lift = 20 })
 node = L.store(node, 'B', { count = 6, scale = 120, globes = true })
 local back = ChaosSettings.roundTrip(node)
@@ -149,6 +149,12 @@ eq(L.settingsFor({ A = { count = 5, scale = 9, lift = -4 } }, 'A').count, 6, 'sa
 eq(L.settingsFor({ A = { scale = 9 } }, 'A').scale, 75, 'saved scale clamped')
 eq(L.settingsFor({ A = { lift = -4 } }, 'A').lift, 0, 'saved lift clamped')
 eq(L.settingsFor({ A = { globes = 'false' } }, 'A').globes, false, 'globes as a string')
+
+-- the smaller default bar (owner 2026-12-17): an old save at the old default takes the new one, a chosen size stays
+eq(L.settingsFor({ A = { scale = 100 } }, 'A').scale, 80, 'old default save moves to the new default')
+eq(L.settingsFor({ A = { scale = 110 } }, 'A').scale, 110, 'a chosen size stays')
+eq(L.settingsFor({ A = { v = 2, scale = 100 } }, 'A').scale, 100, 'a size saved after the change stays')
+eq(L.store({}, 'A', { count = 8, scale = 100 }).A.v, 2, 'the save carries the size version')
 
 -- the bar and the other HUD at 1280x720 and 1920x1080 (right panel 190 px wide, as the party frames test assumes)
 local overlaps = L.overlap

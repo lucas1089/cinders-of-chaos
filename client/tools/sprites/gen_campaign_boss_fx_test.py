@@ -145,7 +145,7 @@ def test_void_motes():
     text = open(F.shader_file(vel), encoding='utf-8').read()
     expect('const float SIZE = 2.0;' in text, 'the Velkara shader draws 2 px motes')
     car = open(F.shader_file(t[0]), encoding='utf-8').read()
-    expect('const float SIZE = 1.0;' in car, 'the Carnical shader keeps 1 px drops')
+    expect('const float SIZE = 1.0;' in car, 'the Well Ghoul shader keeps 1 px drops')
     try:
         import numpy as np
     except ImportError:

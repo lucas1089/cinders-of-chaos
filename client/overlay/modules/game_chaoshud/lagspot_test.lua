@@ -46,6 +46,15 @@ eq(L.place({ x = 14, y = 14, width = 110, height = 16 }, plate, { wall }, root),
 p = L.place({ x = 14, y = 14, width = 110, height = 16 }, plate, { plate }, root)
 eq(p and p.x, 266, 'the plate listed as HUD as well')
 eq(L.place(nil, plate, {}, root), nil, 'no label rect')
+-- UI audit 2026-12-16: the label at the screen's top edge (its top rows cut) moves L.EDGE pixels in
+p = L.place({ x = 0, y = -2, width = 110, height = 16 }, plate, {}, root)
+eq(p and p.x, 266, 'clipped at the top over the plate: right of the plate')
+eq(p and p.y, 12, 'level with its top, inside the margin')
+p = L.place({ x = -3, y = 300, width = 110, height = 16 }, plate, {}, root)
+eq(p and p.x, L.EDGE, 'cut at the left edge: moved in')
+p = L.place({ x = 400, y = 0, width = 110, height = 16 }, plate, {}, root)
+eq(p and p.y, L.EDGE, 'a label at y 0 away from the HUD: moved down too')
+eq(L.place({ x = 400, y = L.EDGE, width = 110, height = 16 }, plate, {}, root), nil, 'at the margin already: left')
 eq(L.place({ x = 14, y = 14, width = 110, height = 16 }, nil, {}, root), nil, 'no plate: nothing covered')
 
 print(string.format('lagspot: %d checks, %d failed', count, fails))

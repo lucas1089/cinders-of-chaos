@@ -103,12 +103,15 @@ local function describe(kind, area, endsAt)
 		area.name, until_)
 end
 
--- a random free spot for the merchant: the area's merchantSpots, else a walkable tile of the area
+-- a random free spot for the merchant: the area's merchantSpots, else a walkable tile of the area. A fixed spot is
+-- chosen by hand or by the world (O1030: his stall in a campaign city's market, a protection zone): it needs only its
+-- ground and no creature on it
 local function merchantSpot(area)
 	local tileOk = ChaosInvasion and ChaosInvasion.tileOk
 	for _, s in ipairs(area.merchantSpots or {}) do
 		local p = Position(s.x, s.y, s.z or area.z or 7)
-		if not tileOk or tileOk(p, area) then
+		local tile = Tile(p)
+		if tile and tile:getGround() and tile:getCreatureCount() == 0 then
 			return p
 		end
 	end

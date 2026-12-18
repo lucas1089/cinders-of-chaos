@@ -603,6 +603,7 @@ ks.mana, ks.mana_max = 10, 100
 ks.keep_alive(699.0)
 ok('!tester town' not in saids, 'O1009: at 10 % mana and full health with nothing hitting it: no flee')
 ks.on_text('You lose 312 mana due to an attack by a Dragon.')   # O1009: a hit taken, the shield holds it
+ks.hit_at = 700.0   # on_text stamps the real monotonic clock; this test runs on its own clock (passed only on hosts up over 700 s)
 ks.keep_alive(700.0)
 ok('!tester town' not in saids, 'O1010: hit at 10 % mana and full health, the mana sinking slowly: no flee (live ltww6: 353 such flees)')
 ks.mana_hist = [(696.0, 60.0), (700.5, 10.0)]   # O1010: 60 % to 10 % in 4.5 s, the O983 burst
@@ -2902,6 +2903,163 @@ eq(_sent, ['exori small'], 'defer automatic shield casts during healthy spell pr
 _medic.probing_spells = False
 _medic.keep_alive(527)
 eq(_sent[-1], 'tor ael', 'refresh the shield after the probe with enough mana')
+
+
+# The walker must not send a packet after a stale plan or an occupied tile.
+eq(TC.story_potion_at('caster', False, 100, False), 20, 'regenerate between fights without a shield')
+eq(TC.story_potion_at('shield', False, 100, False), 50, 'rebuild the shield to half before another pack (O1050)')
+eq(TC.story_potion_at('shield', True, 100, False), 75, 'a fight keeps the full mana buffer (O1050, run 49983809163)')
+eq(TC.story_potion_at('shield', True, 100, True), 75, 'keep emergency threshold under burst damage')
+eq(TC.story_potion_at('shield', False, 55, False), 75, 'protect a wounded caster')
+eq(TC.story_potion_at('melee', False, 100, False), 0, 'a resting fighter still does not drink')
+eq(TC.mana_potion_at('shield', True), 75, 'non-campaign shield policy unchanged')
+
+
+_ward = T.TesterBot(9, dict(bot), A(), 1, T.Results(1), {'rotation': [], 'heal': heal, 'all': [hit, heal, shield]})
+_ward.args.only, _ward.args.foot_campaign = 'story', True
+_ward.conn, _ward.cid, _ward.mana, _ward.mana_max = C(), 0x10000009, 900, 1000
+_words = []
+_ward.say = lambda text, kind=1: _words.append(text)
+_ward.keep_alive(800.0)
+_ward.read(speech('Tester Zzz', 'tor ael'))
+eq(_ward.ready['shield'], 830.0, 'no extended timer without our own confirmed cast')
+_ward.read(speech(_ward.name, 'tor ael'))
+_ward.keep_alive(949.0)
+eq(_words, ['tor ael'], 'do not spend mana recasting a confirmed ward early')
+_ward.keep_alive(950.0)
+eq(_words, ['tor ael', 'tor ael'], 'leave time to retry before the 200 second expiry')
+eq(_ward.ready['shield'], 980.0, 'unconfirmed recast has the short retry timer')
+
+
+class StepProbe(T.ExploreIO):
+    def __init__(self, tile, actual=None):
+        self.bot = self.args = self
+        self.only, self.foot_campaign = 'story', True
+        self.conn, self.walk_refused, self.results = _WConn(), 0, self
+        self.last_pos, self.tile, self.actual = (100, 100, 7), tile, actual
+        self.health_hist, self.hit_at = [], None
+
+    def alive(self):
+        return True
+
+    def rng(self):
+        return random.Random(1)
+
+    def moved(self):
+        if self.actual is not None:
+            self.walk_refused += 1
+
+    def log(self, *args):
+        pass
+
+    async def helper(self, command, kind, wait):
+        if kind == 'campaign':
+            return {'pos': self.actual}
+        eq(command, 'tile 101 99 7', 'check actual diagonal destination')
+        return self.tile
+
+
+_free = dict(pos=[100, 100, 7], ground=True)
+for _tile, _reason in [(dict(_free, solid=True), 'solid'), (dict(_free, creature=True), 'occupied'),
+                       (dict(_free, pos=[99, 99, 7]), 'position changed'), (None, 'no tile reply'),
+                       (dict(_free, ground=False), 'missing ground')]:
+    _probe = StepProbe(_tile)
+    eq(T.asyncio.run(_probe.walk([(1, -1)])), (0, None), 'replan without reporting a refused step')
+    eq((_probe.conn.out, _probe.step_events), ([], {_reason: 1}), 'no movement packet on ' + _reason)
+for _actual, _expected, _outcome in [((101, 99, 7), (1, None), 'message after arrival'),
+                                     ((100, 100, 7), (0, 0), 'refused'), ((99, 99, 7), (0, None), 'unconfirmed')]:
+    _probe = StepProbe(_free, _actual)
+    eq(T.asyncio.run(_probe.walk([(1, -1)])), _expected, 'verify landing after an ambiguous message')
+    eq(_probe.step_events, {_outcome: 1}, 'step attribution')
+    eq(len(_probe.conn.out), 1, 'one diagonal packet')
+
+
+# O1047: the retreat on foot, the rule and the walk.
+eq(TC.foot_retreat_due('shield', 100, 39, 100, [(13.0, 69.0)], [], 14.0), 'mana', 'shield 69 % to 39 % in a second: step back')
+eq(TC.foot_retreat_due('shield', 100, 39, 100, [(13.0, 55.0)], [], 14.0), None, 'a slow fall: stay (O1010)')
+eq(TC.foot_retreat_due('shield', 100, 50, 100, [(13.0, 90.0)], [], 14.0), None, 'over FOOT_RETREAT_MANA: stay')
+eq(TC.foot_retreat_due('shield', 100, 30, 100, [(1.0, 90.0)], [], 14.0), None, 'the fall is older than the window')
+eq(TC.foot_retreat_due('melee', 45, 0, 100, [], [(10.0, 60), (13.0, 45)], 14.0), 'health', 'health at 45 % and falling')
+eq(TC.foot_retreat_due('melee', 45, 0, 100, [], [(10.0, 45), (13.0, 45)], 14.0), None, 'low but steady health: stay')
+eq(TC.foot_retreat_due('caster', 90, 15, 100, [], [(10.0, 95), (13.0, 90)], 14.0), 'mana', 'a caster out of mana under fire')
+eq([TC.foot_rested('mana', 50, m, 100) for m in (69, 70)], [False, True], 'a mana retreat waits for BACK_MANA')
+eq([TC.foot_rested('health', h, 0, 100) for h in (79, 80)], [False, True], 'a health retreat waits for FOOT_BACK_HEALTH')
+eq(TC.foot_retreat_steps([(1, 0), (1, 1), (0, 1)], 2), [(0, -1), (-1, -1)], 'back along the trail, last step first')
+
+
+class RetreatProbe(StepProbe):
+    _BYTES = {v: k for k, v in T.STEP_BYTES.items()}
+    health = property(lambda self: self._health, lambda self, v: setattr(self, '_health', v))   # ExploreIO reads its bot's
+
+    def __init__(self):
+        StepProbe.__init__(self, None)
+        self.clock, self.health, self.mana, self.mana_max, self.mana_hist = 10.0, 100, 90, 100, []
+        self.sent = []
+
+    def now(self):
+        return self.clock
+
+    async def sleep(self, seconds):
+        self.clock += seconds
+        self.mana = min(100, self.mana + 10)   # the potions refill it while it rests
+
+    def mana_role(self):
+        return 'shield'
+
+    def moved(self):
+        dx, dy = self._BYTES[self.conn.out[-1][0]]
+        x, y, z = self.last_pos
+        self.last_pos = (x + dx, y + dy, z)
+        self.sent.append((dx, dy))
+        self.clock += 0.5
+        if len(self.sent) == 3:   # a pack hits the shield: 69 % to 35 % in a second
+            self.mana, self.mana_hist = 35, [(self.clock - 1, 69.0)]
+
+    async def helper(self, command, kind, wait):
+        return {'pos': list(self.last_pos), 'ground': True}
+
+
+_pace = T.TE.step_pause
+T.TE.step_pause = lambda rng: (0, False)
+try:
+    _probe = RetreatProbe()
+    eq(T.asyncio.run(_probe.walk([(1, 0)] * 5)), (3, None), 'the walk stops after the retreat and plans on from where it stands')
+    eq(_probe.sent, [(1, 0)] * 3 + [(-1, 0)] * 3 + [(1, 0)] * 3, 'three steps back the way it came, a rest, three steps in again')
+    eq((_probe.last_pos, _probe.step_events), ((103, 100, 7), {'retreat mana': 1}), 'back on its tile, the retreat noted')
+    ok(_probe.mana >= TC.BACK_MANA and not _probe.retreating, 'it walked in again with the shield up')
+    eq(T.asyncio.run(_probe.walk([(1, 0)] * 2)), (2, None), 'no new retreat without a new fall')
+    _probe.mana, _probe.mana_hist = 35, [(_probe.clock - 1, 69.0)]
+    _probe.retreat_times = [_probe.clock - 1] * TC.FOOT_RETREAT_MAX
+    eq(T.asyncio.run(_probe.walk([(1, 0)])), (1, None), 'FOOT_RETREAT_MAX within the span: it walks on and fights')
+    _probe.args.foot_campaign = False
+    _probe.retreat_times = []
+    eq(T.asyncio.run(_probe.retreat_if_due()), False, 'only on the campaign walk on foot')
+finally:
+    T.TE.step_pause = _pace
+
+
+class SlowStep(StepProbe):
+    async def helper(self, command, kind, wait):
+        return self.tile.pop(0)
+
+
+for _blocked in (True, False):
+    _probe = SlowStep([_free, _free, dict(pos=[101, 99, 7], ground=True, creature=_blocked)])
+    eq(T.asyncio.run(_probe.walk([(1, -1), (1, 0)])), (1 if _blocked else 2, None), 'recheck a delayed step')
+    eq(len(_probe.conn.out), 1 if _blocked else 2, 'never repeat the first step or ignore a new blocker')
+
+
+class RoomProbe(StepProbe):
+    def moved(self):
+        self.room_fails = 1
+
+
+for _actual, _expected, _event in [((100, 100, 7), (0, 0), 'refused'),
+                                   ((101, 99, 7), (1, None), 'message after arrival'),
+                                   ((101, 99, 8), (0, None), 'unconfirmed')]:
+    _probe = RoomProbe(_free, _actual)
+    eq(T.asyncio.run(_probe.walk([(1, -1)])), _expected, 'verify position on a room message')
+    eq(_probe.step_events, {_event: 1}, 'an ambiguous landing is never a wall finding')
 
 
 class Skirmish(T.ExploreIO):

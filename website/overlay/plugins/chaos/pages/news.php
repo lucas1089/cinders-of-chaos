@@ -19,7 +19,7 @@ $lang = chaos_lang();
 	<div class="chaos-box">
 		<h1 class="chaos-heading"><?= chaos_h(chaos_t('What is new')) ?></h1>
 		<p class="chaos-muted chaos-lang-row"><?= chaos_lang_link($self) ?></p>
-		<p class="chaos-lead"><?= chaos_h(chaos_t('What changed in the game, week by week, newest first. The full weekly notes are on the Patch Notes page and in the game (Social > Patch Notes).')) ?></p>
+		<p class="chaos-lead"><?= chaos_h(chaos_t('What changed in the game, week by week, newest first. The full weekly notes are on the Patch Notes page and in the game (System > Patch Notes).')) ?></p>
 		<?php if (!$split['recent']): ?>
 			<p class="chaos-empty"><?= chaos_h(chaos_t('No news yet')) ?></p>
 		<?php else: ?>

@@ -1,0 +1,165 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "pyreholm_isles",
+  "name": "Pyreholm Isles",
+  "biome": "lava",
+  "size": [
+    112,
+    88
+  ],
+  "floors": 1,
+  "level": [
+    300,
+    480
+  ],
+  "seed": 51377,
+  "decoration": "normal",
+  "zones": [
+    {
+      "id": "landing",
+      "floor": 1,
+      "size": "small",
+      "place": "southwest",
+      "role": "camp",
+      "pz": true,
+      "shape": "lobes"
+    },
+    {
+      "id": "flow",
+      "floor": 1,
+      "size": [
+        30,
+        24
+      ],
+      "place": "northwest"
+    },
+    {
+      "id": "crown",
+      "floor": 1,
+      "size": [
+        28,
+        24
+      ],
+      "place": "north"
+    },
+    {
+      "id": "vents",
+      "floor": 1,
+      "size": [
+        30,
+        26
+      ],
+      "place": "northeast"
+    },
+    {
+      "id": "slag",
+      "floor": 1,
+      "size": [
+        32,
+        26
+      ],
+      "place": "southeast"
+    },
+    {
+      "id": "forge",
+      "floor": 1,
+      "size": [
+        24,
+        20
+      ],
+      "place": "south",
+      "role": "treasure"
+    }
+  ],
+  "paths": [
+    {
+      "from": "landing",
+      "to": "flow",
+      "width": 3
+    },
+    {
+      "from": "flow",
+      "to": "crown",
+      "width": 3
+    },
+    {
+      "from": "crown",
+      "to": "vents",
+      "width": 3
+    },
+    {
+      "from": "vents",
+      "to": "slag",
+      "width": 3
+    },
+    {
+      "from": "slag",
+      "to": "forge",
+      "width": 3
+    },
+    {
+      "from": "landing",
+      "to": "forge",
+      "width": 3
+    }
+  ],
+  "entry": {
+    "zone": "landing"
+  },
+  "exit": {
+    "zone": "landing"
+  },
+  "spawns": [
+    {
+      "zone": "flow",
+      "monster": "Cinderclaw",
+      "count": 10,
+      "pack": 2,
+      "respawn": 90
+    },
+    {
+      "zone": "crown",
+      "monster": "Infernal Demon",
+      "count": 8,
+      "pack": 2,
+      "respawn": 120
+    },
+    {
+      "zone": "vents",
+      "monster": "Blazefang",
+      "count": 10,
+      "pack": 2,
+      "respawn": 120
+    },
+    {
+      "zone": "slag",
+      "monster": "Ashfang Wrym",
+      "count": 10,
+      "pack": 2,
+      "respawn": 120
+    },
+    {
+      "zone": "forge",
+      "monster": "Hellhunter Pyrarch",
+      "count": 6,
+      "respawn": 120
+    }
+  ],
+  "chests": [
+    {
+      "zone": "forge",
+      "quest": "pyreholm_cache",
+      "reward": {
+        "gold": 40000,
+        "message": "A smith's strongbox, still warm from the lava round the isle."
+      }
+    }
+  ],
+  "notes": "Example plan (O1054): an island hunt for levels 300-480: six islands of grey rock in a lava sea, joined by bridges of cobbled pavement, winding ridges that cut the larger islands into terraces.",
+  "islands": {
+    "sea": "lava"
+  },
+  "ridges": {
+    "count": 3
+  }
+}

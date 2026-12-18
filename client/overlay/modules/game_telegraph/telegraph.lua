@@ -246,6 +246,9 @@ local function onFloor(data)
   dirty = true
   sync()
   startAnim()
+  -- O1036: the warning sound of game_chaossound (its distance, its switches); silent without the module
+  local snd = modules.game_chaossound
+  if snd and type(snd.onTelegraph) == 'function' then pcall(snd.onTelegraph, area) end
 end
 
 local function onClear(data)

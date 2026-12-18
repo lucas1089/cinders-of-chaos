@@ -1,0 +1,3 @@
+key,kind,client_id,server_ids,name,words,flags
+chest_quest_gilded,quest,48483,32311,gilded quest chest,"dark plum wood planks, gold corner bands and a gold strap over the barrel lid, gold lock plate with a ruby sun sigil",container notwalkable notmoveable elevation:4 usable
+chest_event_runes,event,48484,32312 32313,rune-bound event chest,"blue-black iron plates, blackened iron bands, cyan runes on the front and the right end, cyan seam, cyan crystal lock",container notwalkable notmoveable elevation:4 usable

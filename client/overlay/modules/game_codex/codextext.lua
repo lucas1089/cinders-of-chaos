@@ -39,10 +39,14 @@ end
 local function lookup(text)
   local fn = C.trFn or globalTr
   local key, nums = C.key(text)
-  local shown = fn(key, unpack(nums))
-  local plain = (#nums > 0) and string.format(key, unpack(nums)) or key
+  -- a translated text writes its decimals with a comma (pt-BR 1,4%; O1037); an untranslated one keeps the dot
+  local comma = {}
+  for i = 1, #nums do comma[i] = (nums[i]:gsub('%.', ',')) end
+  local shown = fn(key, unpack(comma))
+  local plain = (#nums > 0) and string.format(key, unpack(comma)) or key
   if type(shown) ~= 'string' then return text, false end
-  return shown, shown ~= plain
+  if shown == plain then return text, false end
+  return shown, true
 end
 
 function C.t(text)

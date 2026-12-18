@@ -31,9 +31,17 @@ Outputs are never committed by the tools.
 
 Picture to a clean pixel grid. For AI drops that come back larger than their art.
 - Keys the exact key colour and a flat border backdrop. Flood fill from the border. Enclosed holes only when nearly exact.
+- Keys the blended rim too (O1027). A rim pixel that reads as less than half art goes. Art is its inner neighbour.
 - Finds the scale. Exact nearest upscale first. Else the period where colour edges gather. A multiple of the true size scores about half, so the largest strong period wins.
-- Finds the phase where blocks are flattest. One pixel per block by median. Alpha 0 or 255.
+- Counts only the peak of each edge, over the noise (O1027). A blur or JPEG no longer spreads it. Before, drops on #ff00ff fell to scale 1 or 2.
+- Finds the phase where blocks are flattest. Alpha 0 or 255.
+- One pixel per block by vote on a painted render (O1027). The picture goes to the colour cap first.
+  - K-means in Lab on each block's core median. Starts from the median cut. Three times the cap, then nearest centres merge.
+  - Each block takes the colour most of its pixels hit. The core counts 1, the rim 0.25.
+  - A rim colour near the backdrop goes. No seed: same input, same bytes.
+- Median per block stays for an exact upscale, a native picture or `--colours 0`. `--method vote|median` forces one.
 - Drops specks under 3 px. Clamps the palette by median cut, or snaps to a theme of `style_palettes.json`.
+- Bench of O1027, six of our own sprites at 4x, wrong colours: mild blur 10.7% to 0.3%; blur, noise, JPEG with alpha 20.3% to 5.2%; the same on #ff00ff 0 of 6 scales found to 6 of 6, 15.0% wrong.
 - Why: our drops already go through `item_post.py`, but that tool assumes native 32 px art. A 4x or 6x painted render needed a step before it.
 - Skipped from PixelOE: Apache-2.0 code inside an MIT port, a large pipeline, and it targets photos. Our drops are pixel art at a scale. The grid median is enough.
 

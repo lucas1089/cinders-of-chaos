@@ -109,7 +109,7 @@ function PP.apply(player)
 	for _, key in ipairs(plan.grant) do
 		if C and C.grant then
 			C.grant(acc, key, "pact")
-			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Chaos Pact: a cosmetic for you, see Character > Cosmetics."))
+			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Chaos Pact: a cosmetic for you, see Hero > Cosmetics."))
 		end
 	end
 	for _, key in ipairs(plan.revoke) do

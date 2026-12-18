@@ -50,6 +50,12 @@ def main():
     assert len(M.hop_cycle(a, 12, scale=0.5)) == 12
     br = M.breath_cycle(a, 4)
     assert len(br) == 4 and not np.array_equal(br[0], br[2]) and np.array_equal(br[0], a)
+    # O1028: rows=BREATH_ROWS is rest, half, full, half (three distinct pictures); the default keeps its old bytes (0, 1, 1, 1)
+    full = M.breath_cycle(a, 4, M.BREATH_ROWS)
+    top = [M.bbox(x)[1] for x in full]
+    assert [top[0] - t for t in top] == [0, 1, 2, 1] and np.array_equal(full[1], full[3]) and not np.array_equal(full[1], full[2])
+    assert all(M.bbox(x)[3] == M.bbox(a)[3] for x in full), 'the feet stay on their row'
+    assert [M.bbox(a)[1] - M.bbox(x)[1] for x in br] == [0, 1, 1, 1], 'the default breath is the old one'
     # palette lock: a noisy frame is pulled to the colours of the references and gets hard alpha
     noisy = a.copy()
     noisy[15, 20, :3] = (203, 58, 61)

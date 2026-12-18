@@ -140,6 +140,9 @@
 --     48918307807: the helper aimed a level 1800 Elementalist at the hunt pack round its copy of Caelith, the copy never hurt in 342 s)
 --   * v74 (O991): every getPathTo of the helper's path answers passes a search distance (H.searchDist: the goal's distance + 8, at least
 --     12): with 0 the engine stops after 100 closed nodes and a 10 tile leg on open ground was "no path" (live run 48937350021)
+--   * v77 (O1053): "!tester foes": the monsters in view (name, id, health percent, distance, resistances of the monster type, whether it
+--     targets the tester) and the tester's own conditions (poison, fire, ...): what a player sees and knows from the bestiary; `tile` names
+--     the item a person clicks there (`use`: client id, stack: a door, a crate). Nothing moves
 --   * v75 (O992): "!tester boss back": a tester that fled its copy's fight to the temple goes back to a free tile by its own copy, the arena
 --     made quiet first (ChaosTestersBoss.testerBack, TEST ONLY, logged; live run 48955050691: the walk from the temple never reached the copy)
 --   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
@@ -179,7 +182,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 76
+HELPER_VERSION = 77
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -407,6 +410,41 @@ local commands = {}
 
 function commands.info(player)
 	info(player)
+end
+
+-- O1053: "!tester foes": the monsters within H.FOE_RANGE on the tester's floor, nearest first, and its own conditions
+function commands.foes(player)
+	local here = player:getPosition()
+	local rows = {}
+	local okS, seen = pcall(Game.getSpectators, here, false, false, H.FOE_RANGE, H.FOE_RANGE, H.FOE_RANGE, H.FOE_RANGE)
+	for _, c in ipairs(okS and seen or {}) do
+		local ok, row = pcall(function()
+			if not c:isMonster() or c:getMaster() then
+				return nil
+			end
+			local cp = c:getPosition()
+			if cp.z ~= here.z then
+				return nil
+			end
+			local mt = c:getType()
+			local tgt = c:getTarget()
+			return H.foeRow({name = c:getName(), id = c:getId(), hp = c:getHealth(), max = c:getMaxHealth(), x = cp.x, y = cp.y, z = cp.z,
+				elements = mt and mt.getElementList and mt:getElementList() or {}, target = tgt and tgt:getId() or nil}, here, player:getId())
+		end)
+		if ok and row then
+			rows[#rows + 1] = row
+		end
+	end
+	table.sort(rows, function(a, b) return a.dist < b.dist or (a.dist == b.dist and a.id < b.id) end)
+	local conds = {}
+	for _, name in ipairs(H.FOE_CONDITIONS) do
+		local ct = _G["CONDITION_" .. name:upper()]
+		local okC, has = pcall(function() return ct and player:getCondition(ct) ~= nil end)
+		if okC and has then
+			conds[#conds + 1] = name
+		end
+	end
+	tell(player, "foes", {foes = rows, conds = conds, hp = player:getHealth(), max = player:getMaxHealth(), v = HELPER_VERSION})
 end
 
 function commands.town(player)
@@ -3367,6 +3405,20 @@ function commands.explore(player, arg)
 		ground = tile ~= nil and tile:getGround() ~= nil, pz = tile ~= nil and tile:hasFlag(TILESTATE_PROTECTIONZONE) or false})
 end
 
+-- O1053: the item a person clicks on a tile (its top thing that is an item: a door, a crate, a lever): client id and stack position
+local function topUse(tile)
+	local ok, got = pcall(function()
+		local it = tile:getTopDownItem() or tile:getTopTopItem() or tile:getGround()
+		if not it then
+			return nil
+		end
+		local t = ItemType(it:getId())
+		return {cid = t and t:getClientId() or 0, stack = tile:getThingIndex(it) or 0, id = it:getId()}
+	end)
+	return ok and got or nil
+end
+
+
 -- "!tester tile X Y Z": the facts of one tile, for the bot's verdict on a refused step or a landing (a creature in the way is no bug, a wall
 -- the engine path led into is). Within 30 tiles of the bot only. Nothing moves
 function commands.tile(player, arg)
@@ -3386,9 +3438,9 @@ function commands.tile(player, arg)
 		return
 	end
 	local info = journeyTile(p.x, p.y, p.z) or {}
-	tell(player, "tile", {x = p.x, y = p.y, z = p.z, ground = tile:getGround() ~= nil, solid = tile:hasFlag(TILESTATE_BLOCKSOLID) or false,
+	tell(player, "tile", {pos = posOf(here), x = p.x, y = p.y, z = p.z, ground = tile:getGround() ~= nil, solid = tile:hasFlag(TILESTATE_BLOCKSOLID) or false,
 		creature = tile:getTopCreature() ~= nil, house = houseTile(tile), pz = tile:hasFlag(TILESTATE_PROTECTIONZONE) or false,
-		dest = info.dest, change = info.change})
+		dest = info.dest, change = info.change, use = topUse(tile)})
 end
 
 -- O806 "!tester npcs [list [PAGE] | wallet]": the map's NPCs (Game.getNpcs when the engine has it, else the NPCs round every map mark,

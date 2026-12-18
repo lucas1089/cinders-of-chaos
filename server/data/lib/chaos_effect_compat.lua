@@ -12,7 +12,26 @@ local FALLBACK = {
 	CONST_ME_GREEN_ENERGY_SPARK = "CONST_ME_GREEN_RINGS",
 	CONST_ME_WHITE_ENERGY_SPARK = "CONST_ME_HOLYDAMAGE",
 	CONST_ME_YELLOW_ENERGY_SPARK = "CONST_ME_YELLOWENERGY",
+	-- O1033: names our own scripts used that the engine has no effect for (necro_lib.lua Whirling Bones, raid.lua bone burst)
+	CONST_ME_BLACKSPARK = "CONST_ME_HITAREA",
+	CONST_ME_BONE_CAPSULE = "CONST_ME_RAGIAZ_BONECAPSULE",
 }
+-- O1033: names of the engine's own enums (src/const.h) that luascript.cpp does not register, so a script read nil and sent
+-- nothing (stock monster files throw CONST_ANI_SPECTRALBOLT). The ids are the engine's: tools/ci/engine_consts.lua
+-- ME_UNREGISTERED / ANI_UNREGISTERED, held equal by tools/ci/engine_consts_test.py.
+local UNREGISTERED = {
+	CONST_ME_BEWITCHED = 187,
+	CONST_ANI_SPECTRALBOLT = 89,
+	CONST_ANI_WATER_ARROW = 92,
+	CONST_ANI_ARCANE_ARROW = 93,
+	CONST_ANI_WATER_BOLT = 94,
+	CONST_ANI_ARCANE_BOLT = 95,
+}
+for name, id in pairs(UNREGISTERED) do
+	if _G[name] == nil then
+		_G[name] = id
+	end
+end
 for name, to in pairs(FALLBACK) do
 	if _G[name] == nil then
 		_G[name] = _G[to] or 0

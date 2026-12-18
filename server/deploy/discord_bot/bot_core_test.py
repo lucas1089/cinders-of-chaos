@@ -711,6 +711,18 @@ def test_launcher_image():
         PIL.Image.new('P', (20, 20)).save(gif, 'GIF')
         check(raises(lambda: core.encode_launcher_image(gif.getvalue(), PIL), 'PNG, JPEG ou WebP'), 'encode: gif refused')
         check(raises(lambda: core.encode_launcher_image(b'not a picture', PIL), 'ler a imagem'), 'encode: garbage refused')
+        # the bug channel's screenshots: decoded and written again, the true type, under the API's limits
+        jbuf = io.BytesIO()
+        PIL.Image.new('RGB', (300, 200), (10, 90, 200)).save(jbuf, 'JPEG')
+        mt, data = core.prepare_screenshot(jbuf.getvalue(), PIL)
+        check(mt == 'image/png' and data.startswith(b'\x89PNG'), 'shot: a JPEG named .png goes as the PNG it now is')
+        mt, data = core.prepare_screenshot(png(1080, 9000), PIL)
+        check(max(PIL.Image.open(io.BytesIO(data)).size) == core.SHOT_EDGE, 'shot: a tall screenshot scaled down')
+        mt, data = core.prepare_screenshot(buf.getvalue(), PIL)
+        check(len(data) <= core.SHOT_MAX_BYTES, 'shot: noise under the byte limit: %s %d' % (mt, len(data)))
+        check(core.prepare_screenshot(b'not a picture', PIL) is None and core.prepare_screenshot(b'', PIL) is None,
+              'shot: no picture -> None')
+        check(core.prepare_screenshot(gif.getvalue(), PIL)[0] == 'image/png', 'shot: a gif goes as png')
 
     p = core.parse_patch(json.dumps(NOTES_JSON))
     md = core.render_site_md(p['pt'], '2026-12-10', 'pt', '2026-12-10.jpg')

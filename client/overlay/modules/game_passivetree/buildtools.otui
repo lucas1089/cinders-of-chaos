@@ -48,13 +48,14 @@ ChaosKitWindow
     BuildTab
       id: autoTab
       checked: true
-      !text: tr('Auto build')
+      // short tab names: the pt-BR "Build automática" / "Código da build" did not fit 100 px (UI audit 23)
+      !text: tr('Automatic')
       !tooltip: tr('Pick a recommended build or a focus theme for your class and apply it')
       @onClick: modules.game_passivetree.openAutoBuild()
 
     BuildTab
       id: codeTab
-      !text: tr('Build Code')
+      !text: tr('Code')
       !tooltip: tr('Export your build as a code, or import a code (preview first)')
       @onClick: modules.game_passivetree.openBuildShare()
 

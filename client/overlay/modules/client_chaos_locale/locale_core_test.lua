@@ -142,5 +142,29 @@ do
   eq(next(L.relabelMap(nil, 'en', 'pt-BR')), nil, 'relabel: no table, nothing')
 end
 
+-- boss names (O1045): the generated table, cp1252, the lookup by language, case, article and the level suffix
+do
+  dofile(dir .. 'boss_names_data.lua')
+  ok(type(ChaosBossNames) == 'table' and next(ChaosBossNames) ~= nil, 'boss names: the generated table loads')
+  local names = L.prepareBossNames(ChaosBossNames)
+  eq(names['the well ghoul'], 'O Carni\231al do Po\231o', 'boss names: the prologue boss in cp1252')
+  local seen = {}
+  for k, v in pairs(names) do
+    ok(k == k:lower(), 'boss names: key in lower case: ' .. k)
+    ok(not v:find('[\194-\244][\128-\191]'), 'boss names: no UTF-8 left in ' .. k)
+    ok(not seen[v:lower()], 'boss names: two bosses read the same: ' .. v)
+    seen[v:lower()] = true
+  end
+  eq(L.bossName(names, 'The Well Ghoul', 'pt-BR'), 'O Carni\231al do Po\231o', 'bossName: pt-BR')
+  eq(L.bossName(names, 'THE WELL GHOUL', 'pt-BR'), 'O Carni\231al do Po\231o', 'bossName: any case')
+  eq(L.bossName(names, 'The Well Ghoul [15]', 'pt-BR'), 'O Carni\231al do Po\231o [15]', 'bossName: the level kept')
+  eq(L.bossName(names, 'The Ashen Count', 'pt-BR'), 'o Conde das Cinzas', 'bossName: the article of the base name')
+  eq(L.bossName(names, 'Malgrath, the Drowned Crown', 'pt-BR'), 'Malgrath, a Coroa Afogada', 'bossName: epithet')
+  eq(L.bossName(names, 'The Well Ghoul', 'en'), 'The Well Ghoul', 'bossName: English keeps the name')
+  eq(L.bossName(names, 'Rat [2]', 'pt-BR'), 'Rat [2]', 'bossName: not a boss')
+  eq(L.bossName(nil, 'The Well Ghoul', 'pt-BR'), 'The Well Ghoul', 'bossName: no table')
+  eq(L.bossName(names, nil, 'pt-BR'), nil, 'bossName: no name')
+end
+
 if fails > 0 then error(string.format('locale_core_test: %d of %d checks failed', fails, checks)) end
 print('locale_core_test: ok (' .. checks .. ' checks)')

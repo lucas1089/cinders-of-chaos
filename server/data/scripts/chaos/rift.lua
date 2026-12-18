@@ -1423,14 +1423,16 @@ local function success(run, pos)
 	-- the chest (on the boss's tile, or the guardian's spawn)
 	local chestPos = pos or P(run.L.bossSpawn)
 	run.chestPos = chestPos
-	-- the chest's own look while it is installed (32311), else the stock reward chest (cfg.chest.fallbackId)
-	local chestId = cfg.chest.itemId
-	do
-		local ok, tid = pcall(function() return ItemType(chestId):getId() end)
-		if not (ok and tid ~= nil and tid ~= 0) then
-			chestId = cfg.chest.fallbackId or chestId
+	-- the event reward chest while it is installed (32313, O1032), else the reward chest (32311), else the stock one (fallbackId)
+	local chestId
+	for _, id in ipairs({cfg.chest.eventItemId, cfg.chest.itemId, cfg.chest.fallbackId}) do
+		local ok, tid = pcall(function() return ItemType(id):getId() end)
+		if ok and tid ~= nil and tid ~= 0 then
+			chestId = id
+			break
 		end
 	end
+	chestId = chestId or cfg.chest.fallbackId or cfg.chest.itemId
 	local chest = Game.createItem(chestId, 1, chestPos)
 	if chest then
 		chest:setActionId(cfg.chest.actionId)
@@ -3143,6 +3145,9 @@ function RF.useChest(player, item)
 	end
 	run.claimed[guid] = true
 	RF.deliver(player, run, false)
+	if ChaosChestShow and ChaosChestShow.opened then -- O1032: the burst on the client; the loot is in the delivery's message
+		pcall(ChaosChestShow.opened, player, item:getPosition(), "event", nil, 0)
+	end
 	return true
 end
 

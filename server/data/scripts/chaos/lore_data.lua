@@ -9,7 +9,7 @@ return {
 	kinds = {
 		{key = "world", en = "The world", pt = "O mundo"},
 		{key = "rift", en = "Rifts", pt = "Fendas"},
-		{key = "omen", en = "Omens", pt = "Presságios"},
+		{key = "omen", en = "Omens", pt = "Omens"},
 		{key = "raid", en = "The Ashen Sepulchre", pt = "O Sepulcro Cinzento"},
 		{key = "worldboss", en = "World bosses", pt = "Chefes do mundo"},
 		{key = "deep", en = "The deep places", pt = "Os lugares profundos"}
@@ -24,7 +24,7 @@ return {
 				"The Cinders still lie where they fell. Some are cold. Some still beat."},
 			pt = {"Ninguém concorda sobre a noite em que aconteceu. O céu se partiu e pedras em chamas caíram como uma chuva lenta "
 				.. "por uma estação inteira. Onde tocaram, a terra lembrou o fogo: florestas viraram cinza, os mortos se agitaram nos "
-				.. "túmulos e as primeiras fendas se abriram como feridas que não fecham.",
+				.. "túmulos e as primeiras Rifts se abriram como feridas que não fecham.",
 				"As Brasas ainda estão onde caíram. Algumas esfriaram. Outras ainda pulsam."}},
 		{id = "first_blood", kind = "world", name = "The Isle of First Blood",
 			keywords = {"isle", "first blood", "ilha", "primeiro sangue"},
@@ -39,7 +39,7 @@ return {
 			en = {"Archivist Maelis keeps a ledger of every name the fire gave back: bosses, rifts, Omens, the things in the "
 				.. "deep. She pays for true accounts and burns the false ones. Her ink is mixed with ash, so that what is written "
 				.. "cannot be unwritten."},
-			pt = {"A Arquivista Maelis mantém um registro de cada nome que o fogo devolveu: chefes, fendas, Presságios, as "
+			pt = {"A Arquivista Maelis mantém um registro de cada nome que o fogo devolveu: chefes, Rifts, Omens, as "
 				.. "coisas das profundezas. Ela paga por relatos verdadeiros e queima os falsos. Sua tinta é misturada com cinza, "
 				.. "para que o que foi escrito não possa ser apagado."}},
 
@@ -49,14 +49,14 @@ return {
 			en = {"A rift is a place that fell with a Cinder and never finished landing. Step through with a key and you walk "
 				.. "a piece of somewhere else, for as long as it holds. Each one has a guardian. Seal it, and the rift closes. "
 				.. "Leave it open, and it remembers your face."},
-			pt = {"Uma fenda é um lugar que caiu com uma Brasa e nunca terminou de pousar. Atravesse com uma chave e você "
-				.. "caminha por um pedaço de outro lugar, enquanto ele durar. Cada uma tem um guardião. Sele-a e a fenda se fecha. "
+			pt = {"Uma Rift é um lugar que caiu com uma Brasa e nunca terminou de pousar. Atravesse com uma chave e você "
+				.. "caminha por um pedaço de outro lugar, enquanto ele durar. Cada uma tem um guardião. Sele-a e a Rift se fecha. "
 				.. "Deixe-a aberta e ela lembrará do seu rosto."}},
 		{id = "rift_abyssal", kind = "rift", name = "Abyssal Rift",
 			keywords = {"abyssal", "abyss", "abissal", "abismo"},
 			en = {"Floors of black glass over nothing at all. The Veiled Choir hears singing down there and answers it. What "
 				.. "lives in the Abyssal Rift has too many eyes, and it has learned to close the ones you are looking at."},
-			pt = {"Pisos de vidro negro sobre o nada. O Coro Velado ouve um canto lá embaixo e responde. O que vive na Fenda "
+			pt = {"Pisos de vidro negro sobre o nada. O Coro Velado ouve um canto lá embaixo e responde. O que vive na Rift "
 				.. "Abissal tem olhos demais, e aprendeu a fechar aqueles para os quais você olha."}},
 		{id = "rift_obsidian", kind = "rift", name = "Obsidian Hall",
 			keywords = {"obsidian", "hall", "obsidiana", "salao", "salão"},
@@ -83,8 +83,8 @@ return {
 			en = {"Some rifts do not hold a guardian. They hold a herald. The fragments they leave can be pressed into a key, "
 				.. "and the key opens a door to the Omen itself: Sangrith of the Bloodmoon, Morvane the Hollow Crown, Thalcyra the "
 				.. "Stormbound Seer. Each one foretells the same thing in a different voice."},
-			pt = {"Algumas fendas não guardam um guardião. Guardam um arauto. Os fragmentos que deixam podem ser prensados em "
-				.. "uma chave, e a chave abre a porta para o próprio Presságio: Sangrith da Lua de Sangue, Morvane a Coroa Oca, "
+			pt = {"Algumas Rifts não guardam um guardião. Guardam um arauto. Os fragmentos que deixam podem ser prensados em "
+				.. "uma chave, e a chave abre a porta para o próprio Omen: Sangrith da Lua de Sangue, Morvane a Coroa Oca, "
 				.. "Thalcyra a Vidente da Tempestade. Cada um prevê a mesma coisa com uma voz diferente."}},
 		{id = "omen_bloodmoon", kind = "omen", name = "Sangrith the Bloodmoon Herald",
 			keywords = {"sangrith", "bloodmoon", "lua de sangue"},
@@ -109,7 +109,7 @@ return {
 			en = {"An Omen that is slain does not stay slain. Bind three shards of its herald into a sigil and it returns, "
 				.. "Ascended, behind the Ember Gate. The fallen wait in the antechamber for the Gate to let them back. It always does, "
 				.. "until it does not."},
-			pt = {"Um Presságio abatido não continua abatido. Una três fragmentos do seu arauto em um sigilo e ele retorna, "
+			pt = {"Um Omen abatido não continua abatido. Una três fragmentos do seu arauto em um sigilo e ele retorna, "
 				.. "Ascendido, atrás do Portão de Brasa. Os caídos esperam na antecâmara até que o Portão os deixe voltar. Ele sempre "
 				.. "deixa, até o dia em que não deixa."}},
 		{id = "cinderheart", kind = "omen", name = "Ysgrath the Cinderheart",
@@ -117,7 +117,7 @@ return {
 			en = {"Every Omen sings of one thing: the first Cinder, the one that never cooled. It has a name now, Ysgrath, and a "
 				.. "heartbeat you can feel through the soles of your boots. It remembers the red night, the hollow court and the "
 				.. "storm, because it made them. Only those who have ended all three may stand before it."},
-			pt = {"Todo Presságio canta sobre uma só coisa: a primeira Brasa, a que nunca esfriou. Agora ela tem um nome, "
+			pt = {"Todo Omen canta sobre uma só coisa: a primeira Brasa, a que nunca esfriou. Agora ela tem um nome, "
 				.. "Ysgrath, e um batimento que se sente pela sola das botas. Ela lembra a noite vermelha, a corte oca e a "
 				.. "tempestade, porque foi ela que os criou. Só quem encerrou os três pode ficar diante dela."}},
 
@@ -138,7 +138,7 @@ return {
 			keywords = {"kaelgor", "warlord", "senhor da guerra"},
 			en = {"Kaelgor led the first army through a burning rift and found nothing on the other side worth conquering, so "
 				.. "he conquers ours, again and again. His banner is a sheet of flame. His soldiers are whoever he killed last time."},
-			pt = {"Kaelgor liderou o primeiro exército através de uma fenda em chamas e não encontrou do outro lado nada que "
+			pt = {"Kaelgor liderou o primeiro exército através de uma Rift em chamas e não encontrou do outro lado nada que "
 				.. "valesse conquistar; então conquista o nosso, de novo e de novo. Seu estandarte é uma cortina de fogo. Seus "
 				.. "soldados são quem ele matou da última vez."}},
 		{id = "wb_skaldra", kind = "worldboss", name = "Skaldra the Rime Queen",

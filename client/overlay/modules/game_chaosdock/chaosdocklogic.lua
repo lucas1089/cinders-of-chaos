@@ -294,6 +294,23 @@ end
 
 L.LIFT_GAP = 4
 
+-- a window of a column entry (Party, VIP List, Battle List) docks in the right column itself, under the minimap and
+-- against the screen's right edge, or against the dock's left edge while the dock is open (UI audit 2026-12-16: Party
+-- List and VIP stood in the middle of the map, left of an empty reserved column). Other lifted windows (a chest, a
+-- corpse) keep standing left of the column. -> the right edge the entry windows stack against
+function L.entryRight(rootRight, dockOpen, dockLeft)
+  if dockOpen and dockLeft and dockLeft < rootRight then return dockLeft end
+  return rootRight
+end
+
+-- true when a lifted window belongs to a column entry
+function L.isEntryWindow(id)
+  for _, ids in pairs(L.COLUMN_ENTRIES) do
+    if L.entryHas(ids, id) then return true end
+  end
+  return false
+end
+
 -- the places of the lifted windows: right-aligned against the column's left edge (colX), stacked down from top; a window
 -- that would reach below bottom starts a new stack further left. sizes: { { width, height } } in order -> { { x, y } }
 function L.liftPlaces(colX, top, bottom, sizes)

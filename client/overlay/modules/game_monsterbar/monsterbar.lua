@@ -6,6 +6,8 @@
 
 local OPCODE = 125
 local S = MonsterBarStyle
+-- O1045: a boss of ours by its pt-BR name in pt-BR (client_chaos_locale ChaosLocale.bossName), else the name as it came
+local function bossName(n) local CL = rawget(_G, 'ChaosLocale'); return (CL and CL.bossName and CL.bossName(n)) or n end
 local TRAIL_TICK = 30 -- ms
 
 local window, current
@@ -94,7 +96,7 @@ local function paint(creature)
     return
   end
   local id = creature:getId()
-  paintInfo({ name = creature:getName(), tier = tierOf[id] or 'normal', role = roleOf[id], label = labelOf[id],
+  paintInfo({ name = bossName(creature:getName()), tier = tierOf[id] or 'normal', role = roleOf[id], label = labelOf[id],
     level = levelOf[id], mods = modsOf[id] })
 end
 

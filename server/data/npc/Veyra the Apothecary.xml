@@ -11,7 +11,7 @@
      list over several lines starts with spaces and "buy <name>" never matches (O188; tests/apothecary_test.lua). -->
 <npc name="Veyra the Apothecary" script="veyra_the_apothecary.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="136" head="78" body="94" legs="113" feet="115" addons="3" />
+	<look type="1216" head="114" body="129" legs="128" feet="114" addons="3" />
 	<parameters>
 		<parameter key="module_shop" value="1" />
 		<parameter key="message_greet" value="Welcome, |PLAYERNAME|. Draughts for the living, runes for the bold, rope for the deep. Ask for a {trade}, or an {upgrade} for your Everfull flask." />

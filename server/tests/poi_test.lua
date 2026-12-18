@@ -198,6 +198,15 @@ do
 	local n = 0
 	for _ in pairs(merged) do n = n + 1 end
 	eq(n, 3, "three NPCs")
+	-- O1031: progress (grey ?) sits under new and ready, over locked
+	local pm = P.mergeMarks({
+		{npc = "A", mark = "progress"}, {npc = "A", mark = "locked"},
+		{npc = "B", mark = "progress"}, {npc = "B", mark = "new"},
+		{npc = "C", mark = "ready"}, {npc = "C", mark = "progress"},
+		{npc = "D", mark = "progress"}
+	}, cfg)
+	eq(pm.a.m, "progress", "progress over locked"); eq(pm.b.m, "new", "new over progress")
+	eq(pm.c.m, "ready", "ready over progress"); eq(pm.d.m, "progress", "progress alone stays")
 	local many = {}
 	for i = 1, 40 do many[#many + 1] = {npc = "Npc " .. string.format("%02d", i), mark = i <= 3 and "ready" or "new"} end
 	local capped = P.mergeMarks(many, {marks = {max = 5}})

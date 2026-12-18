@@ -202,6 +202,11 @@ check(Q.trialText(1):find("5 minutes, 3 lives"), Q.trialText(1)); check(Q.trialT
 -- ------------------------------------------------------------------ the reward
 local r = Q.reward(1, 1, 612, -1); eq(r.gold, 612 * 2000); eq(r.spell, "Keepfall")
 r = Q.reward(3, 6, 1250, 0); eq(r.gold, 1250 * 2000); eq(r.spell, "Heaven's Ninth Gate")
+-- O1038: the level is capped at the top of the quest's band (reward.levelCap)
+eq(Q.reward(1, 1, 2500, -1).gold, 800 * 2000, "quest 1 at level 2500: paid as level 800")
+eq(Q.reward(2, 1, 2500, -1).gold, 1200 * 2000, "quest 2: capped at 1200")
+eq(Q.reward(3, 1, 2500, -1).gold, 1600 * 2000, "quest 3: capped at 1600")
+eq(Q.reward(1, 1, 700, -1).gold, 700 * 2000, "inside the band: the level itself")
 r = Q.reward(2, 3, 900, 1700000000); eq(r.gold, 0, "no gold twice"); eq(r.spell, "Veil of Whispers", "the spell again")
 
 -- ------------------------------------------------------------------ vocation change
@@ -348,16 +353,16 @@ do
 	local mk = S.npcMarks(m)
 	eq(#mk, 1, "a quest to start: one mark"); eq(mk[1].mark, "new", "gold !"); eq(mk[1].npc, "Archivist Odrenna", "over the Archivist")
 	m:setStorageValue(k1.step, 1)
-	eq(#S.npcMarks(m), 0, "the hunt is in the field: no mark")
+	eq(S.npcMarks(m)[1].mark, "progress", "the hunt is in the field: grey ? (O1031)")
 	m:setStorageValue(k1.step, 2)
 	eq(S.npcMarks(m)[1].mark, "ready", "the hunt is done and the door is open: gold ?")
 	m:setStorageValue(k1.cooldown, os.time() + 60)
-	eq(#S.npcMarks(m), 0, "the door is shut for now")
+	eq(S.npcMarks(m)[1].mark, "progress", "the door is shut for now: grey ?")
 	m:setStorageValue(k1.cooldown, 0)
 	m.level = 300
-	eq(#S.npcMarks(m), 0, "a quest above the level: no mark by default")
+	eq(S.npcMarks(m)[1].mark, "progress", "a started quest above the level: grey ?")
 	ChaosPoi.cfg = {marks = {locked = true}}
-	eq(#S.npcMarks(m), 0, "a started quest stays quiet below the level")
+	eq(S.npcMarks(m)[1].mark, "progress", "a started quest stays grey ? below the level")
 	local low = newPlayer(JUGG, 300)
 	eq(S.npcMarks(low)[1].mark, "locked", "not started and below the level: grey !, when the option is on")
 	ChaosPoi.cfg = nil

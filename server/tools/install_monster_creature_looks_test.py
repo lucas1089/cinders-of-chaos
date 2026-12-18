@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """python3 -I server/tools/install_monster_creature_looks_test.py : install_monster_creature_looks.py (O608, after O605; install step
-`monstercreaturelooks`) on the shipped map and on a synthetic server folder: the map (3 rows, ids 3527-3529, three bosses of ours,
-each on a look of its own, the old looks are our files', none of them a hunt monster of the pool or a monster of an earlier map),
+`monstercreaturelooks`) on the shipped map and on a synthetic server folder: the map (4 rows, ids 3527-3529, three bosses of ours and Ascended Talath on Talath's look (O1029),
+the bosses each on a look of its own, the old looks are our files', none of them a hunt monster of the pool or a monster of an earlier map),
 the client pair guard end to end (pair 72 or missing: nothing written and a WARNING line; pair 73: our XML, a base XML, a base Lua
 monster and the pool rows move, colours stay, a boss with no pool row moves too), a monster that wears the look an earlier pair's
 step gave it moves on from it, idempotent, a file with another look stops the step, a missing file stops it, --dry-run writes
@@ -91,8 +91,9 @@ def looks(mon):
 
 # ---- the shipped map: three bosses (owner, O608: the hunt monsters of O605 keep their old looks)
 rows = M.read_map()
-check([r[0] for r in rows] == ['The Rotmother', 'Vhoss the Hexmaw', 'Talath'], 'the map has the three bosses (%s)' % [r[0] for r in rows])
-check([r[2] for r in rows] == [3527, 3528, 3529], 'the new looks are the outfits 3527-3529, one boss on each')
+check([r[0] for r in rows] == ['The Rotmother', 'Vhoss the Hexmaw', 'Talath', 'Ascended Talath'],
+      'the map has the three bosses and the pinnacle form of Talath (%s)' % [r[0] for r in rows])
+check([r[2] for r in rows] == [3527, 3528, 3529, 3529], 'the new looks are the outfits 3527-3529; Ascended Talath wears Talath\'s (owner 2026-12-16, O1029)')
 check(C.PAIR_CREATURE == 73 and C.PAIR_CREATURE > C.PAIR_FUN and C.PAIR_ASSETS >= C.PAIR_CREATURE, 'the step needs pair 73, which windows-assets carries')
 pool = G.read(G.DEFAULT_OUT)
 chaos = os.path.join(REPO, 'server', 'data', 'monster', 'monsters', 'chaos')
@@ -120,7 +121,7 @@ check(I.check_pool(pair=C.PAIR_CREATURE) == [], 'every hunt monster moves while 
 check(I.check_crowded(pair=C.PAIR_CREATURE) == [], 'no crowded look at pair 73')
 idle = I.load_idle()
 check(all(idle.get(n, (False,))[0] and idle[n][3] == 'idle group' for n in range(3527, 3530)), 'look_idle.csv: the three looks have an idle group that moves')
-check(3530 not in idle, 'look_idle.csv: outfit 3530 (Malgrath, O637, no hunt monster) has no row; the six outfits of O605 that are gone left their ids to Malgrath and the PixelLab monsters (O640)')
+check(idle.get(3530, (False,))[0], 'look_idle.csv: outfit 3530 (Malgrath, O637, no hunt monster; its row since O1029) moves; the six outfits of O605 that are gone left their ids to Malgrath and the PixelLab monsters (O640)')
 _swapped = set(S.load_swap())   # the look swaps of O619 ride with pair 73 as well: they are not this map's monsters
 check([r['look'] for r in I.donor_rows(S.pool_rows(), C.PAIR_CREATURE)[0] if r['name'] not in _swapped]
       == [r['look'] for r in I.donor_rows(S.pool_rows(), C.PAIR_FUN)[0] if r['name'] not in _swapped],
@@ -168,7 +169,7 @@ for start in (copy, 1531):
     rc, out = run(os.path.join(dn, 'data'), '--map', one)
     check(rc == 0 and '1 moved to their new look' in out and '1 rows moved' in out and looks(os.path.join(dn, 'data', 'monster')) == {'Rimecairn': 3529},
           'a monster on look %d moves to 3529 (%s)' % (start, out.strip()))
-check(R.creature_looks() == {'The Rotmother': 3527, 'Vhoss the Hexmaw': 3528, 'Talath': 3529}, 'the recolour step reads the creature map')
+check(R.creature_looks() == {'The Rotmother': 3527, 'Vhoss the Hexmaw': 3528, 'Talath': 3529, 'Ascended Talath': 3529}, 'the recolour step reads the creature map')
 check(R.creature_looks(one) == {'Rimecairn': 3529}, 'and a map it is given')
 check(M.retype_pool(pool_text([('A', 3394, '')]), [('A', 100, 3529)], {'A': {3394}})[1:] == (1, 0), 'pool: an earlier pair\'s look moves too')
 check(M.retype_pool(pool_text([('A', 7, '')]), [('A', 100, 3529)], {})[1:] == (0, 0), 'pool: another look stays')

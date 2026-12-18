@@ -1,4 +1,4 @@
--- In-game guild wars: the leader or a vice-leader declares war from the client (game_guildwar, Social > Guild Wars):
+-- In-game guild wars: the leader or a vice-leader declares war from the client (game_guildwar, Adventure > Guild Wars):
 -- target guild, frag limit, duration and an optional gold stake (escrowed from the guild bank); the other guild sees
 -- the terms and accepts or declines in game. An accepted war is a row of the base server's `guild_wars` (status 1),
 -- so the engine's war rules (no skull for war kills, the war emblems) work; our own rows (chaos_guildwar) hold the
@@ -521,7 +521,7 @@ function W.declare(player, data)
 			c.offerHours)
 	end)
 	G().tellGuild(tid, function(lang)
-		return L(lang, "%s declares WAR on your guild: %s. Your leader or a vice-leader can accept or decline it (Social > Guild Wars) within %d hours.",
+		return L(lang, "%s declares WAR on your guild: %s. Your leader or a vice-leader can accept or decline it (Adventure > Guild Wars) within %d hours.",
 			gname, C.termsText(war, lang), c.offerHours)
 	end)
 	notify(tid, "War declared", string.format("%s declares war: %s.", gname, C.termsText(war)))
@@ -938,7 +938,7 @@ function login.onLogin(player)
 	if gid and rank >= cfg().rank then
 		for _, w in pairs(wars()) do
 			if w.status == "pending" and w.guild2 == gid then
-				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s declared war on your guild (%s). Answer it in Social > Guild Wars before it expires in %s.", w.name1, C.termsText(w, Chaos.lang(player)), C.durationText(w.expiresAt - now())))
+				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s declared war on your guild (%s). Answer it in Adventure > Guild Wars before it expires in %s.", w.name1, C.termsText(w, Chaos.lang(player)), C.durationText(w.expiresAt - now())))
 			end
 		end
 	end

@@ -576,21 +576,52 @@ function F.slotIsRetired(text, set, lookup)
   return type(spell) == 'table' and spell.notOnServer == true
 end
 
--- removes the mappings (action bar slots and hotkeys: Options.actionBarMappings) that say a retired spell; returns how many.
--- The arguments default to the client's globals, so the base patch calls it with the mappings only.
-function F.pruneRetiredSlots(mappings, lookup, set)
+-- the current words of a slot saved with the stock words of a renamed spell ("exura" -> "saen"), the quoted parameter kept;
+-- nil when the text is no old stock entry or already says a Chaos spell's current words. names: ChaosSpellNames,
+-- current: a set of the Chaos spells' current words (lower case)
+function F.renamedSlotText(text, names, current)
+  if type(text) ~= 'string' or text == '' or type(names) ~= 'table' then return nil end
+  local lower = text:lower()
+  local base, rest = lower:match('^%s*(.-)%s*(".*)$')
+  if not base then base, rest = lower:match('^%s*(.-)%s*$'), '' end
+  if current and current[base] then return nil end
+  for old, e in pairs(names) do
+    if type(e) == 'table' and type(e.words) == 'string' and old:lower() == base and e.words:lower() ~= base then
+      return rest ~= '' and (e.words .. ' ' .. rest) or e.words
+    end
+  end
+  return nil
+end
+
+-- removes the mappings (action bar slots and hotkeys: Options.actionBarMappings) that say a retired spell, and gives a slot
+-- saved with the stock words of a renamed spell its current words, so the bar finds the spell and draws its icon instead
+-- of the old words (UI audit 2026-12-16: a slot showed "exura" as text); returns how many mappings changed. The arguments
+-- default to the client's globals, so the base patch calls it with the mappings only.
+function F.pruneRetiredSlots(mappings, lookup, set, names, chaosSpells)
   if type(mappings) ~= 'table' then return 0 end
   lookup = lookup or (rawget(_G, 'Spells') and Spells.getSpellDataByParamWords)
   set = set or F.retiredWordSet(rawget(_G, 'ChaosRemovedSpells'), rawget(_G, 'ChaosCappedSpells'),
     rawget(_G, 'ChaosRetiredSpells'), rawget(_G, 'ChaosSpellNames'), rawget(_G, 'ChaosSpellData'))
-  local removed = 0
+  names = names or rawget(_G, 'ChaosSpellNames')
+  chaosSpells = chaosSpells or rawget(_G, 'ChaosSpellData')
+  local current = {}
+  for _, c in ipairs(type(chaosSpells) == 'table' and chaosSpells or {}) do
+    if type(c) == 'table' and type(c.words) == 'string' then current[c.words:lower()] = true end
+  end
+  local changed = 0
   for i = #mappings, 1, -1 do
     local setting = type(mappings[i]) == 'table' and mappings[i]['actionsetting']
     local text = type(setting) == 'table' and setting['chatText']
     if text and F.slotIsRetired(text, set, lookup) then
       table.remove(mappings, i)
-      removed = removed + 1
+      changed = changed + 1
+    elseif text then
+      local renamed = F.renamedSlotText(text, names, current)
+      if renamed then
+        setting['chatText'] = renamed
+        changed = changed + 1
+      end
     end
   end
-  return removed
+  return changed
 end

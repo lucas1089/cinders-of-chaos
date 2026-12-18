@@ -187,7 +187,7 @@ def align_to_standing(standing, frames):
 # ---------------------------------------------------------------- PixelLab oblique drops (the O618 recipe)
 
 DROP_DIRS = ('north', 'east', 'south', 'west')
-DROP_IDLE = 4       # the breath of gen_class_redraw (`idle` 4): the standing picture one row taller in the middle phases
+DROP_IDLE = 4       # a breath of 4 (O1028: rest, half, full, half: 0, 1, 2, 1 rows taller, fun_costume_motion.BREATH_ROWS)
 DROP_WALK = 8       # the v3 walk: frame_000 is the standing reference, frame_001..008 the walk
 
 
@@ -230,10 +230,10 @@ def read_drop(path, margin=0):
     128, every picture on one square canvas (the largest, centred: PixelLab grows a canvas around one middle), the walk without its
     standing reference frame_000 when it has 9, its colours pulled to the standing pictures (fun_costume_motion.lock_palette) and moved
     by one whole pixel shift onto the standing picture by the feet (align_to_standing); the idle a breath of DROP_IDLE pictures made
-    from the standing picture (fun_costume_motion.breath_cycle). margin: clear px round the canvas on every side (room for the move
+    from the standing picture (fun_costume_motion.breath_cycle, rows BREATH_ROWS: O1028). margin: clear px round the canvas on every side (room for the move
     onto the standing picture of a figure that fills its canvas, O768)."""
     import json
-    from fun_costume_motion import find_state, lock_palette, breath_cycle
+    from fun_costume_motion import find_state, lock_palette, breath_cycle, BREATH_ROWS
     st = find_state(path)
     stand = {d: _load_hard(os.path.join(st, 'rotations', d + '.png')) for d in DROP_DIRS}
     walk = {}
@@ -254,7 +254,7 @@ def read_drop(path, margin=0):
     for d in DROP_DIRS:
         w = lock_palette([_on(a, side) for a in walk[d]], refs, 1)
         out['walk'][d] = align_to_standing(stand[d], w)[0]
-        out['idle'][d] = [hard(a) for a in breath_cycle(stand[d], DROP_IDLE)]
+        out['idle'][d] = [hard(a) for a in breath_cycle(stand[d], DROP_IDLE, BREATH_ROWS)]
     meta = os.path.join(path, 'metadata.json')
     if os.path.isfile(meta):
         try:

@@ -413,7 +413,7 @@ function P.grant(player, key, source, quiet)
 	rows[key] = {id = got.id, species = key, name = got.name, xp = K.capXp(got.xp, cfg), active = got.active,
 		source = source or "", obtained = t}
 	if not quiet then
-		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "New pet: %s! Open Character > Pets to call it.",
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "New pet: %s! Open Hero > Pets to call it.",
 			species.name))
 		player:getPosition():sendMagicEffect(CONST_ME_FIREWORK_BLUE or CONST_ME_MAGIC_BLUE)
 	end
@@ -457,7 +457,7 @@ function P.storeUnlock(unlockName)
 	end
 	return {
 		name = "the pet " .. species.name,
-		done = "Call it in Character > Pets.",
+		done = "Call it in Hero > Pets.",
 		owned = function(player)
 			return rowsOf(player)[key] ~= nil
 		end,

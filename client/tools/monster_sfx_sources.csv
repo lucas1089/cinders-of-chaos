@@ -1,47 +1,61 @@
-file,freesound_id,author,title,licence,start_ms,length_ms,rate,fade_in_ms,lufs,lufs_made,sha256
-undead_attack,680756,3Zander_Games,zombie attack.mp3,CC0 1.0,0,700,22050,5,-16,-16.0,d5918f36a016a51c7418627b26be9a3f454848b1332403f5a149f5bc61a84215
-undead_hurt,555426,tonsil5,Zombie Pain 5.wav,CC0 1.0,20,650,22050,5,-16,-16.0,dc7b62194f4bb7e90b74ec35b8c090441cf9aa1c9eaf923c17f831e49e6869db
-undead_death,555412,tonsil5,Zombie Death 1.wav,CC0 1.0,0,700,22050,5,-16,-16.0,0b9b93444b28561c6750f41c7b2a5892ca2626c02d28d112b05f265ee37f8d90
-undead_idle,555417,tonsil5,Zombie Growl 5.wav,CC0 1.0,20,2200,22050,20,-16,-16.0,30076e2dcf204a81f751eb6cee17267e6f1f8c31b8e5c47f4f9dcf948057959d
-ghost_attack,546507,szegvari,Ghost Creature Monster Scream SFX 201129_0079.wav,CC0 1.0,0,1600,22050,10,-16,-16.0,ed123bf05b4639de501d34c93800c52a9b8bb9b8020eca2af9c6f9948f8e6b68
-ghost_hurt,676314,rubberduck9999,synthetic eerie scream 04,CC0 1.0,20,1000,22050,10,-16,-16.0,7462664ea1a9e57c83fafe76f2ace7e458cf3607af23e2a29202611511641a33
-ghost_death,618111,NachtmahrTV,Banshee Scream Monster 2,CC0 1.0,120,2200,22050,10,-16,-16.0,e741ba5d4008dd6cae789a7afcae73d735d7586c39f8eb3abcf9e7bbb95a8931
-ghost_idle,329519,SirBedlam,Ghost Moan 1.wav,CC0 1.0,0,2200,22050,40,-16,-16.0,d40db91d7bdd0a96a3de94921bd121b994c92d688588b00887ff1ff5248b1683
-beast_attack,342204,Christopherderp,Beast Snarling,CC0 1.0,0,1500,22050,5,-16,-17.4,9ffacab1bdb36769de3abe4e0e12336327fd9af8cfe7f54fa1bfc7f5b0058999
-beast_hurt,452180,kyles,bark yelp dog small int.flac,CC0 1.0,750,550,22050,5,-16,-16.0,3d18f9545c5e659e6fe1ceeebe4ff6e0b48132537da2219cfd5312bb57ea8fd8
-beast_death,724927,greyfeather,Dog death cry - video game quality / bad-ish quality,CC0 1.0,0,1050,22050,5,-16,-16.0,677a8eb6ab92cc056a53fe0d4301aac7fff6d88dbe558280121ca15a921c14fc
-beast_idle,796440,Tesseract31246,Beast growl,CC0 1.0,6650,1450,22050,20,-16,-16.0,148126b2d2137c7243f3a1f23231855c32f51fc129049701bedbd77b7075c013
-insect_attack,800277,SecureSubset,Insect Animal Growl Chitter,CC0 1.0,300,1200,22050,5,-16,-16.1,c274231daf433f1bdcd469ea496f7729948338d794d32b127cecbd59df723839
-insect_hurt,760564,NoisyRedFox,Insect,CC0 1.0,0,300,22050,5,-16,peak -3,ae96afebccb75c1eb44e179bfa2ebbf38ad92f065b3490cd2ee869225e001503
-insect_death,686363,FairCashew,squished.mp3,CC0 1.0,30,450,22050,5,-16,-17.6,bcba44cc1b96c3fa62c1c70e06e39b9f26c0b21962e64416ce7deab38b98078d
-insect_idle,417299,guitar_paul1,Insect chittering.wav,CC0 1.0,0,2200,22050,30,-16,-16.0,b5bc4941d8cb02059a9818de7d3c414d77a23625d099beddac7a8b2942d61e94
-demon_attack,444445,Voices_Of_Marz,Demon Growl for Halloween Spooky Creepy Scary Monster Ghoul Ghost Sounds,CC0 1.0,250,1700,22050,5,-16,-16.0,65664c15a6663677d6b5af823a700370b536f0d94310844e3c36823f21fdb7fd
-demon_hurt,640467,dragonboi50120,DemonGrowl.wav,CC0 1.0,320,900,22050,5,-16,-16.0,0d699597bd2cdf41bd118ab35f255f2fb5c2aa192e1c7d05cafccba6aef56127
-demon_death,515856,Wenpire,Demonic Roar,CC0 1.0,0,2200,22050,5,-16,-16.0,32ddff0b8a69d34482fb335f189039c4b19bf7494640b27b3126a7775853d77a
-demon_idle,414498,Mr_KeybOred,Demon/Monster Awoken,CC0 1.0,100,2200,22050,40,-16,-16.0,35f1ccbf42e28cbc2cf196e4a1b92c92cb631a8e95d9798b7a00a6edaab5a48d
-dragon_attack,442964,qubodup,Dragon Roar,CC0 1.0,30,2000,22050,5,-16,-16.0,62355de6eb72d5f173b71cb2715d0592f9f58b45375010e869f745ddae7f72c5
-dragon_hurt,315824,bevibeldesign,dragon roar mild 17.aiff,CC0 1.0,80,1200,22050,5,-16,-16.0,3f8ff917d52f7c24dd976973ee56bd2bda1f1896f9957fa8aef3b0c1865bd17f
-dragon_death,276577,MickBoere,Dragons Dying Breath,CC0 1.0,1280,2200,22050,10,-16,-16.0,907e75af83551b32cde1a37b459232be323d19527814248e9e61212e427e0cb3
-dragon_idle,320345,999999990,Dino Hiss Dragon Roar,CC0 1.0,2950,2200,22050,20,-16,-16.0,9b7b86f62b250d8c4906f348f454feba8b81f1a6cc488eec3170e5b4212a37c2
-fire_attack,260555,LookIMadeAThing,Basic Fire Whoosh 2,CC0 1.0,50,1100,22050,10,-16,-16.0,11569ae8f372cccf5f21ad02f0f145aba641fa58995b355d96813e431648d985
-fire_hurt,539972,Za-Games,Fire Burst Flash,CC0 1.0,0,500,22050,5,-16,-19.2,e141e5ab3699f05e6bf6e40df1adc3d96d91afa31226febd9e9ca304b8f95a39
-fire_death,855898,qubodup,Fire Explosion,CC0 1.0,0,900,22050,5,-16,-16.0,30464f233c690327cce32f51ddf34e74fac423a52cf426812496c7da9ed3da73
-ice_attack,262635,j_p_higgins,Ice Crack 1,CC0 1.0,100,900,22050,5,-16,-23.6,fa5b8164ac2e6d690f357cfeb9f39ce2eba0997ee963f9ec6025d212d1f7ead3
-ice_hurt,719973,InMotionAudio,ICEBrk_Break04_InMotionAudio_FREESampleSunday,CC0 1.0,10,450,22050,5,-16,-16.8,4a0cb0fb3eeb6bf598876e35215bdb359867b7e6fda3f7da440d937c079313fd
-ice_death,608685,eben-frostey,Wham n Shatter,CC0 1.0,0,1200,22050,5,-16,-16.0,75664bc38683ca0436edefbdcb833aad142bb1afd886b27ea2cbf62c3493e623
-earth_attack,33940,scarbelly25,Rocks hit.wav,CC0 1.0,450,900,22050,5,-16,-16.0,63673de2843b380ff3c3f814e093518c828a15da583363d10f38543abc9dd8ec
-earth_hurt,414853,Link-Boy,rock hit.mp3,CC0 1.0,0,550,22050,5,-16,-21.0,1f3f7af4e96b900516a3c4dbdf154e7ac860389eadf6a7087997d1902c2aa93d
-earth_death,391919,Trancox,PiedraDesmoronandose.wav,CC0 1.0,0,2200,22050,5,-16,-25.8,4033276048a5eb4cddd0e72dbbeed4c40a703f819d915ebde0be046a68d369fd
-energy_attack,853286,el_boss,Tesla Tower Zap - Electric Zap Short - Game SFX,CC0 1.0,60,1300,22050,5,-16,-20.2,c165387dfa5be88d0db095a0390cf96a3c00a660197b6e2352feedb512c11238
-energy_hurt,136542,JoelAudio,ELECTRIC_ZAP_001.wav,CC0 1.0,0,600,22050,5,-16,-16.0,085f174b67067af65194012d4547f53df7a813d483ad71cdd3ac56a3353ffd95
-energy_death,160421,BigKahuna360,Electrical Shock (Zap).wav,CC0 1.0,0,2200,22050,5,-16,-16.0,44a021a949ae1519a073537d50ae01f778d0883538202aba1b7ad4a1c9fdfe2d
-humanoid_attack,474651,Nox_Sound,Voice_Male_Attack_Mono.wav,CC0 1.0,4650,600,22050,5,-16,-16.0,a461e524af1106120d85962333db51f7daa195a8bb2059cdbca6e328e8b66777
-humanoid_hurt,464486,elynch0901,Male Grunting In Pain,CC0 1.0,60,400,22050,5,-16,-16.0,b7dfbea06ba8bee45c62e5fcebe9f1ff30385050d07317fb930c8976e4e2f87f
-humanoid_death,554443,Blankened,Male Death Sound,CC0 1.0,60,800,22050,5,-16,-16.1,255ce91df98e2594d46763c85b6dee5c34960cacef41a777fa252f876ecc9d68
-golem_attack,513694,kasparsj,impact-stone-heavy.wav,CC0 1.0,80,600,22050,2,-16,-23.4,8d1c80e7dd94342c063749b835738c8e6056cac9aa9f7dd60765dd63b7e24a7c
-golem_hurt,569510,Sheyvan,Stone Impact Rubble Debris 14,CC0 1.0,0,500,22050,2,-16,-21.2,70fa2d913020a02647a6e5d5cbb20b90e07d3c889eb9db8ea631303d7ef0a3be
-golem_death,711657,discofield,Stone crash,CC0 1.0,0,1500,22050,2,-16,-20.3,86c6ebfb00a6a11412c83a3123e7ea02b735be8760d4e986b816d5ca5c85501e
-slime_attack,433840,Archos,Slime 27.wav,CC0 1.0,50,500,22050,5,-16,-19.2,c85043600a5f8d9a3f2d539ca83d0aa1df88185673cf4d7760ade90389b852bc
-slime_hurt,515621,mrickey13,Splat/Squish 4,CC0 1.0,0,400,22050,5,-16,-16.0,6961a80af1bcdb27605cd17ebe15e6045097b70c500dbd9cd063bda54ccfd365
-slime_death,751340,qubodup,Slime Death,CC0 1.0,0,300,22050,5,-16,peak -3,c9a9f7ffb3d09eda0d37a208fee226e52177802559c8b57a31c9c1c1e93cacf0
-slime_idle,837146,e_r_r_1012,Gelatinous Cube Approach,CC0 1.0,4000,1500,22050,20,-16,-25.8,e00170c6bdfbf022392d5df34d35ce5aeaad97fa5a762631f414d7db63c274c9
+file,freesound_id,author,title,licence,start_ms,length_ms,rate,fade_in_ms,highpass_hz,level_db,level_made,sha256
+undead_attack,680756,3Zander_Games,zombie attack.mp3,CC0 1.0,0,700,22050,5,,-12,-13.9,fe2b75db2ba301c7216c639db3609997852c72dba7e14864c2a724a7247877be
+undead_attack_2,754438,OwNathan,Zombie Groan 0,CC0 1.0,0,1000,22050,5,,-12,-13.4,5114356ec3184324455b723bf77ef3e4d3132f94306e16b74073d17fa21f1b95
+undead_hurt,555426,tonsil5,Zombie Pain 5.wav,CC0 1.0,20,650,22050,5,,-12,-13.5,79c4fadb1421dcd02c8f2d051ca32a81257fe4012a9e81b098555afb24fd19c2
+undead_hurt_2,754441,OwNathan,Zombie Groan 3,CC0 1.0,0,850,22050,5,,-12,-14.0,30ccc649241bc8234f267c424df2e0d29ee5d697f109bbd8d6fed75e072c92d6
+undead_death,555412,tonsil5,Zombie Death 1.wav,CC0 1.0,0,700,22050,5,,-12,-11.9,cbb60fdd77e561a61de6a136f006fde13c14c8675bfc902871d87f329ed4b42a
+undead_death_2,851775,scorpion67890,Decayed Zombie Death 3,CC0 1.0,0,1200,22050,5,,-12,-12.0,742d8d65338f91ddc52595b410df3ea722e13e3a10a94704e97cc972c8270f3b
+undead_idle,555417,tonsil5,Zombie Growl 5.wav,CC0 1.0,20,2200,22050,20,,-12,-12.0,ef38aafd57d176312adeb6a1d35411ba6aab39a7dfe19515137edbf8bf13e809
+ghost_attack,546507,szegvari,Ghost Creature Monster Scream SFX 201129_0079.wav,CC0 1.0,0,1600,22050,10,,-12,-12.0,10b6d24f9491305a17c8440dd511709e7b3748a6ef76157363a764e5d1085780
+ghost_hurt,676314,rubberduck9999,synthetic eerie scream 04,CC0 1.0,20,1000,22050,10,,-12,-13.8,7b1f90556c470a051b7b61d0db6a64afcbcc1920afc3007230b1470499b15f96
+ghost_death,618111,NachtmahrTV,Banshee Scream Monster 2,CC0 1.0,120,2200,22050,10,,-12,-12.5,26d50cccef8b713cbcf87277e6958e1500a5af60f9cfe050a928144e125353ce
+ghost_idle,329519,SirBedlam,Ghost Moan 1.wav,CC0 1.0,0,2200,22050,40,,-12,-11.9,198b4ee050e023548251fa09c327b1b3471cab105aea894b9a7bd3cb84893222
+beast_attack,342204,Christopherderp,Beast Snarling,CC0 1.0,0,1500,22050,5,,-12,-16.3,0d30a18db6fb9ae87af79f9eb75b92ebbcbe6f52a68cb2b4228816535fb4f3c5
+beast_hurt,452180,kyles,bark yelp dog small int.flac,CC0 1.0,750,550,22050,5,,-12,-11.9,19ad77227c07c83b2fed78cfa19d2eece274a31f802e975a02326208291b5643
+beast_death,724927,greyfeather,Dog death cry - video game quality / bad-ish quality,CC0 1.0,0,1050,22050,5,,-12,-11.9,2c2af8f5ccada928239eac146ef145f13b438e21b23a9551c2f4628ddddc603e
+beast_idle,796440,Tesseract31246,Beast growl,CC0 1.0,6650,1450,22050,20,,-12,-11.9,8be4a0fa84ee26da62b04b901548c4d09df5d6b8f1deae05ade9999214ef250e
+beast_idle_2,796440,Tesseract31246,Beast growl,CC0 1.0,8300,900,22050,5,,-12,-11.9,0a34048cdeb3f06f3518fe5348d19d708ee063c29930315a293c231126ee7a3f
+beast_idle_3,796440,Tesseract31246,Beast growl,CC0 1.0,10150,700,22050,5,,-12,-12.0,a815fd5bffd14e32de5e34e74d5f992ac116872d36920f87cac0ddbab47344be
+insect_attack,800277,SecureSubset,Insect Animal Growl Chitter,CC0 1.0,300,1200,22050,5,,-12,-21.0,22201ecd6395456c877f59d407338f992f0483de4a388107ba451bb21f486ac9
+insect_hurt,760564,NoisyRedFox,Insect,CC0 1.0,0,300,22050,5,,-12,-15.1,f640a65b42e5407937ccbed0be70845b84a4154e67a76efe87faa313dc2f7f93
+insect_hurt_2,502211,warrenXG,Beetle Squark5.wav,CC0 1.0,0,480,22050,5,,-12,-14.7,8c92f32a82b021b6ccdac513f2253884ef48900d56d89cfdc9c4dbfb39f250ac
+insect_death,686363,FairCashew,squished.mp3,CC0 1.0,30,450,22050,5,,-12,-16.5,b32b3d6c6ca98d5b32913fd6f431d5badc2e27010fdc699d82ecdf42310efed4
+insect_idle,417299,guitar_paul1,Insect chittering.wav,CC0 1.0,0,2200,22050,30,,-12,-13.4,401836860466c646e426abae03d12f3969f81e9d36ce9dc1866d0999d5fca754
+demon_attack,444445,Voices_Of_Marz,Demon Growl for Halloween Spooky Creepy Scary Monster Ghoul Ghost Sounds,CC0 1.0,250,1700,22050,5,,-12,-12.6,c19b676d9ec940e3754fa332c2698f0901d4c8f91545e4d4e1e9a66df3400b30
+demon_hurt,640467,dragonboi50120,DemonGrowl.wav,CC0 1.0,320,900,22050,5,,-12,-11.9,8b813872b5b09d3e2f2e80af51e9ab6aaa7b764bb2ff04326620ffbc4789f69e
+demon_hurt_2,640467,dragonboi50120,DemonGrowl.wav,CC0 1.0,1260,950,22050,5,,-12,-12.0,af51073914d856f2aeaa548ee33fe40d2b631336b758e37cdfc0b650c9401759
+demon_death,515856,Wenpire,Demonic Roar,CC0 1.0,0,2200,22050,5,,-12,-12.0,5204e099aa5ef23e8e43520fa4f7c62066945bb88e1373bcc3a5c789037adb8a
+demon_idle,414498,Mr_KeybOred,Demon/Monster Awoken,CC0 1.0,100,2200,22050,40,,-12,-12.0,38c3e88288e2957fbcad6a9c7310755500902fb6d0145ffc6576349be161a886
+dragon_attack,442964,qubodup,Dragon Roar,CC0 1.0,30,2000,22050,5,,-12,-11.9,177d22ade7a75356be86a806d485a829068e778e3389b2dcdeee250b15ac9368
+dragon_hurt,315824,bevibeldesign,dragon roar mild 17.aiff,CC0 1.0,80,1200,22050,5,,-12,-13.4,2b958a1c1359fad1b53f904a0d335cdac6f241116194e6fe02c13145b55dfbb6
+dragon_hurt_2,315798,bevibeldesign,dragon roar short 3.aiff,CC0 1.0,0,1200,22050,5,,-12,-13.0,f692831a3bf493f469d65ebce2f17d6f7950921ebeef6318ce93116fc8cf52ab
+dragon_death,276577,MickBoere,Dragons Dying Breath,CC0 1.0,1280,2200,22050,10,,-12,-13.1,08163677a0d71e8f0473c50df9d41ecbc4147fae3e03044f4b0239a6014cb53e
+dragon_idle,320345,999999990,Dino Hiss Dragon Roar,CC0 1.0,2950,2200,22050,20,,-12,-11.9,b556592b45014578f201bc65a91deadcdb32c2dbe4a002847f9357fed3860c1c
+fire_attack,260555,LookIMadeAThing,Basic Fire Whoosh 2,CC0 1.0,50,1100,22050,10,,-12,-12.0,cd7aca3cc7a44dfd688521d9b0f7d2a26e497d6a22f97e002889d0cc78543077
+fire_hurt,539972,Za-Games,Fire Burst Flash,CC0 1.0,0,500,22050,5,,-12,-12.0,0cdcf1800f2e6be654f81452c1d4406094140ad9d2404014e80950efb9ce1e6c
+fire_death,855898,qubodup,Fire Explosion,CC0 1.0,0,900,22050,5,,-12,-12.0,a8469db57e5f619f4b007eb5fe634d8304a042ed910e74b9fc8c1c400c41d166
+ice_attack,262635,j_p_higgins,Ice Crack 1,CC0 1.0,100,900,22050,5,,-12,-20.3,1bdbc90df6ae24d36e52cb7bbed415fdd4e482ed15076473cf63947741f54ff4
+ice_hurt,719973,InMotionAudio,ICEBrk_Break04_InMotionAudio_FREESampleSunday,CC0 1.0,10,450,22050,5,,-12,-14.8,a9d0543576aa8bdc316dc876a4970eb469c7bddc43c9cfa1261fe297d63be14b
+ice_death,608685,eben-frostey,Wham n Shatter,CC0 1.0,0,1200,22050,5,,-12,-11.6,a5ede2de4184d1003d4797adb072b962f8d53817e8b05d5ff2627a9755dfb87a
+earth_attack,33940,scarbelly25,Rocks hit.wav,CC0 1.0,450,900,22050,5,,-12,-12.8,bfd98f2e19dd1726f380f5d94672403b361915c23cafb50b37b5dba1f47e460e
+earth_hurt,414853,Link-Boy,rock hit.mp3,CC0 1.0,0,550,22050,5,,-12,-19.4,0330263734eab52dd011d553a765bd95a44e11b722fa9b5acdef144e140ab84f
+earth_death,391919,Trancox,PiedraDesmoronandose.wav,CC0 1.0,0,2200,22050,5,,-12,-20.8,b0063f7c0963a0dbf88557b1bbf3f5164d2b4604a4b002e69fdc712e2dba0c01
+energy_attack,853286,el_boss,Tesla Tower Zap - Electric Zap Short - Game SFX,CC0 1.0,60,1300,22050,5,,-12,-23.9,d9c91a7a1a5ed72512a98c82c870a79ea9a4ad8f5afe7d8a7451d4db29b395a1
+energy_hurt,136542,JoelAudio,ELECTRIC_ZAP_001.wav,CC0 1.0,0,600,22050,5,,-12,-15.7,4724ec86c6e7fe653934640eb76dd9a1a9c027757aa1811d9c655407d4754223
+energy_death,160421,BigKahuna360,Electrical Shock (Zap).wav,CC0 1.0,0,2200,22050,5,,-12,-13.2,6cf013837085e95dc3a233404256fb5c549cf25392ce62cea5f5365b02ff18aa
+humanoid_attack,474651,Nox_Sound,Voice_Male_Attack_Mono.wav,CC0 1.0,4650,600,22050,5,,-12,-11.9,45bae518e275d3b0501414adf6c10a166f39b90e3657b548c4c4614d30b0c115
+humanoid_attack_2,474651,Nox_Sound,Voice_Male_Attack_Mono.wav,CC0 1.0,200,500,22050,5,,-12,-12.0,67909e8bd7eb2fd04955d82d899c4296e6ab9f09de4fb066e8e710790e6ae379
+humanoid_attack_3,474651,Nox_Sound,Voice_Male_Attack_Mono.wav,CC0 1.0,3560,600,22050,5,,-12,-12.2,ee9f471c971ddd9e049a9e7beff9e944aa8e2ef6249f7dfff48d9daf7dda6d15
+humanoid_hurt,464486,elynch0901,Male Grunting In Pain,CC0 1.0,60,400,22050,5,,-12,-12.7,d59c6268fef616feecdaf131188cb82256e322a099915a67cb3ab9d95af34a4c
+humanoid_hurt_2,547209,MrFossy,Voice_AdultMale_PainGrunts_09.wav,CC0 1.0,0,320,22050,5,,-12,-13.2,636bc64c2f3741d1b3ef6758fa6c2c05aadc3665c359f76b9e5218abc2b2e257
+humanoid_hurt_3,163441,Under7dude,Man getting hit,CC0 1.0,0,280,22050,5,,-12,-12.8,aa092f552bf0e453ff52c215bebb2c9ea3c9ff56b729afff4be310397529ec0a
+humanoid_death,554443,Blankened,Male Death Sound,CC0 1.0,60,800,22050,5,,-12,-12.7,dbc236b8998ac34224037f3f1a6ddaa6c1ad3fa0e6c474702232599e6b0d3825
+humanoid_death_2,173126,Replix,Death sound (male),CC0 1.0,400,900,22050,5,,-12,-12.3,aef9c6614bb08cdb98b095fecc99979b493fd03199fdaca10566ce30be456f22
+humanoid_death_3,345456,Artmasterrich,Male_Death_04,CC0 1.0,0,1000,22050,5,,-12,-12.3,cbc3fe881c4ea293b2f87465c8e72a42e4e39f023393ca3a0be61ff55bb07306
+golem_attack,513694,kasparsj,impact-stone-heavy.wav,CC0 1.0,80,600,22050,2,,-12,-15.0,19be397b0ab840a7cdff5423832fb6eb6d028cb088ec225490eefc472a1f06df
+golem_hurt,569510,Sheyvan,Stone Impact Rubble Debris 14,CC0 1.0,0,500,22050,2,,-12,-15.8,673d96cd476b0eb5ddcd42a936c523beba3ee0e979db51c4e014d6e52e37b1b8
+golem_death,711657,discofield,Stone crash,CC0 1.0,0,1500,22050,2,,-12,-12.7,c214a4adda2082027d750df4a9c87f163db8109e12d11462daf42422522e7ec5
+slime_attack,433840,Archos,Slime 27.wav,CC0 1.0,50,500,22050,5,,-12,-18.6,e8924336333ddd5cb8464a17a85f970740e150eef51663a0adc0cc7250db4616
+slime_hurt,515621,mrickey13,Splat/Squish 4,CC0 1.0,0,400,22050,5,,-12,-13.3,a0ea64491370ed4ba99db0ad032412da84de181da12855e044b90ec59be8af7c
+slime_death,751340,qubodup,Slime Death,CC0 1.0,0,300,22050,5,,-12,-14.7,0f724baf5b5ca26785c0fd9817efea09e26285d0b55de1f55404b4a4f0d7ceef
+slime_idle,837146,e_r_r_1012,Gelatinous Cube Approach,CC0 1.0,4000,1500,22050,20,,-12,-18.7,3a80396b86deddeba42a99c2da2b043cf4e2e473c26cb497c92939eaf0d0f1d6

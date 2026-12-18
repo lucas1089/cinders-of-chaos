@@ -19,11 +19,11 @@ with much stronger monsters and high density. This table is the audit. It is mad
 
 ## Totals
 
-8357 transitions at a monster area: 8126 ok, 135 danger, 96 extreme.
+8781 transitions at a monster area: 8540 ok, 139 danger, 102 extreme.
 
 Hall hunts with a dangerous entry: Demon Skeleton (4), Haunted Treeling (1).
 
-Dangerous entries outside every hall hunt: 226, in 226 areas of their own.
+Dangerous entries outside every hall hunt: 236, in 236 areas of their own.
 
 ## What was done
 
@@ -33,7 +33,7 @@ Dangerous entries outside every hall hunt: 226, in 226 areas of their own.
 - After arriving by a floor change or teleport a second red message says the player is in a level N+ area.
 - The entries stay. No level gate was added and no one is blocked.
 
-## Dangerous entries (231)
+## Dangerous entries (241)
 
 | Source area (level) | Position | Kind | Destination | Destination band (median) | Monsters | Density (source) | Verdict |
 |---|---|---|---|---|---|---|---|
@@ -41,9 +41,11 @@ Dangerous entries outside every hall hunt: 226, in 226 areas of their own.
 | area 33446,31338,14 (2) | 33446,31338,14 | ramp/up | 33447,31338,13 | 20-55 (51) | Drownkin Scout, Drownkin Spellsinger, Drownkin Warrior | 4.2 (2.9) | extreme |
 | area 33446,31339,14 (2) | 33446,31339,14 | ramp/up | 33447,31339,13 | 20-55 (51) | Drownkin Scout, Drownkin Spellsinger, Drownkin Warrior | 4.3 (3.1) | extreme |
 | area 33488,31153,14 (2) | 33488,31153,14 | stairs/down | 33488,31153,15 | 1-55 (51) | Fish, Drownkin Spellsinger, Drownkin Warrior | 4.2 (7.5) | extreme |
+| area 33558,32440,15 (2) | 33558,32440,15 | teleport | 33676,32281,10 | 105-125 (106) | Feverdream, Terrordream | 2.8 (4.2) | extreme |
 | area 32387,31075,7 (4) | 32387,31075,7 | hole/down | 32387,31075,8 | 25-30 (27) | Ice Golem | 0.2 (2.9) | danger |
 | area 31616,31383,6 (5) | 31616,31383,6 | ladder/up | 31616,31383,5 | 425-465 (426) | Hedgehog, Velomire | 9.5 (2.8) | extreme |
 | area 31616,31387,6 (5) | 31616,31387,6 | stairs/down | 31616,31387,7 | 425-465 (436) | Demibeast, Hedgehog, Velomire | 0.6 (2.6) | extreme |
+| area 32243,31891,10 (5) | 32243,31891,10 | teleport | 31654,32269,7 | 75-160 (126) | Azure Guard, Behemoth, Blightwalker | 3.2 (3.3) | extreme |
 | area 32089,32181,10 (6) | 32089,32181,10 | trapdoor/down | 32089,32181,11 | 5-65 (63) | Wyrm, Poison Spider, Spider | 4.8 (3.6) | extreme |
 | area 31570,33043,7 (7) | 31570,33043,7 | ladder/up | 31570,33043,6 | 120-130 (120) | Bone Ruthless, Bone Knight, Bone Mage | 0.0 (4.2) | extreme |
 | area 32148,31180,2 (7) | 32148,31180,2 | stairs/down | 32149,31180,3 | 25-30 (27) | Ice Golem, Crystal Spider | 1.4 (2.3) | danger |
@@ -124,6 +126,7 @@ Dangerous entries outside every hall hunt: 226, in 226 areas of their own.
 | area 32613,31390,12 (11) | 32613,31390,12 | stairs/down | 32613,31390,13 | 10-65 (36) | Wyrm, Wyvern, Gutworm | 1.4 (2.0) | danger |
 | area 32621,31381,12 (11) | 32621,31381,12 | ramp/up | 32622,31381,11 | 20-50 (39) | Bonebeast, Bonelord, Lich | 2.3 (1.2) | danger |
 | area 32621,31382,12 (11) | 32621,31382,12 | ramp/up | 32622,31382,11 | 20-50 (39) | Bonebeast, Bonelord, Lich | 1.5 (1.2) | danger |
+| area 32763,32345,7 (11) | 32763,32345,7 | teleport | 31632,32269,7 | 25-85 (46) | Behemoth, Blightwalker, Crypt Shambler | 8.2 (2.4) | danger |
 | area 32846,32165,5 (11) | 32846,32165,5 | stairs/down | 32846,32165,6 | 5-45 (42) | Dragon, Scorpion, Wolf | 0.0 (6.7) | danger |
 | area 32847,32165,5 (11) | 32847,32165,5 | stairs/down | 32847,32165,6 | 5-45 (42) | Dragon, Scorpion, Wolf | 0.0 (6.1) | danger |
 | area 32978,32635,7 (11) | 32978,32635,7 | ramp/up | 32978,32634,6 | 40-75 (73) | Dragon Lord, Dragon | 0.0 (1.5) | extreme |
@@ -205,6 +208,7 @@ Dangerous entries outside every hall hunt: 226, in 226 areas of their own.
 | area 33314,31553,6 (22) | 33314,31553,6 | stairs/up | 33314,31552,5 | 60-70 (66) | Lizard Warbound, Lizard High Guard | 3.0 (5.7) | extreme |
 | area 33336,31553,6 (22) | 33336,31553,6 | stairs/up | 33336,31552,5 | 60-70 (66) | Lizard Warbound, Lizard High Guard | 3.6 (5.4) | extreme |
 | area 33150,31595,12 (23) | 33150,31595,12 | rope/up | 33150,31595,11 | 20-45 (42) | Dragon, Dragon Hatchling, Demon | 2.5 (5.0) | danger |
+| area 33208,31641,13 (23) | 33208,31641,13 | teleport | 31634,32266,7 | 25-90 (53) | Behemoth, Blightwalker, Crypt Shambler | 5.2 (1.8) | danger |
 | area 33265,31669,15 (23) | 33265,31669,15 | ramp/up | 33264,31669,14 | 25-80 (80) | Behemoth, Cyclops Smith | 3.8 (3.8) | extreme |
 | area 33285,31700,13 (23) | 33285,31700,13 | stairs/up | 33285,31699,12 | 20-45 (42) | Dragon, Fire Elemental, Dragon Lord | 3.2 (5.9) | danger |
 | area 33300,31743,14 (23) | 33300,31743,14 | stairs/down | 33299,31743,15 | 20-80 (80) | Behemoth, Cyclops Drone | 2.8 (4.6) | extreme |
@@ -225,6 +229,10 @@ Dangerous entries outside every hall hunt: 226, in 226 areas of their own.
 | area 32241,31920,14 (25) | 32241,31920,14 | trapdoor/down | 32241,31920,15 | 45-75 (48) | Banshee, Dragon Lord, Fire Devil | 0.0 (5.5) | danger |
 | area 32911,31184,12 (25) | 32911,31184,12 | stairs/down | 32910,31184,13 | 45-55 (55) | Saltkin Pincher, Saltkin Hydromancer, Saltkin Predator | 6.0 (3.0) | danger |
 | area 32915,31193,12 (25) | 32915,31193,12 | stairs/down | 32914,31193,13 | 45-65 (55) | Saltkin Pincher, Saltkin Hydromancer, Saltkin Predator | 5.3 (3.8) | danger |
+| area 34145,31201,10 (25) | 34145,31201,10 | teleport | 34271,31240,10 | 335-820 (349) | Nightglass Construct, Frost Maiden, Oozing Corpus | 2.8 (6.5) | extreme |
+| area 34150,31220,10 (25) | 34150,31220,10 | teleport | 34538,31300,9 | 265-720 (358) | Ayana the crimson curse, Blazebringer, Garack | 5.6 (5.6) | extreme |
+| area 34170,31202,10 (25) | 34170,31202,10 | teleport | 33771,31493,7 | 140-165 (147) | Crypt warden, Sphinx, Feral Sphinx | 5.1 (2.5) | extreme |
+| area 34179,31179,10 (25) | 34179,31179,10 | teleport | 34357,31297,10 | 100-820 (342) | Werecrocodile, Meandering Mushroom, Oozing Carcass | 2.5 (4.5) | extreme |
 | area 33265,31721,15 (26) | 33265,31721,15 | ramp/up | 33264,31721,14 | 25-80 (80) | Behemoth, Cyclops Smith | 4.1 (4.2) | extreme |
 | area 32024,31076,10 (27) | 32024,31076,10 | ramp/up | 32025,31076,9 (Hellspawn) | 5-130 (81) | Hellspawn, Frost Troll, Ghastly Dragon | 5.2 (1.8) | extreme |
 | area 32241,31045,10 (27) | 32241,31045,10 | hole/down | 32242,31045,11 | 35-50 (48) | Crystal Spider, Enlightened of the Cult, Nightmare | 3.7 (2.4) | danger |
@@ -242,6 +250,7 @@ Dangerous entries outside every hall hunt: 226, in 226 areas of their own.
 | area 33002,32432,12 (32) | 33002,32432,12 | stairs/down | 33002,32432,13 | 45-120 (52) | Grim Reaper, Banshee, Gravedigger | 1.7 (3.2) | danger |
 | area 32083,31031,5 (36) | 32083,31031,5 | ramp/down | 32083,31031,6 | 35-75 (73) | Frost Dragon, Frost Dragon Hatchling, Frost Giantess | 2.0 (5.7) | danger |
 | area 32784,31049,7 (36) | 32784,31049,7 | stairs/down | 32785,31049,8 | 40-120 (119) | Grim Reaper, Mutated Bat, Banshee | 0.7 (1.0) | extreme |
+| area 32158,31344,14 (38) | 32158,31344,14 | teleport | 32113,31357,13 | 75-90 (88) | Dread Intruder, Breach Brood, Reality Reaver | 2.8 (3.3) | danger |
 | area 32783,31059,8 (40) | 32783,31059,8 | trapdoor/down | 32783,31059,9 | 115-120 (119) | Grim Reaper | 0.7 (0.8) | danger |
 | area 32784,31023,8 (40) | 32784,31023,8 | trapdoor/down | 32784,31023,9 | 115-120 (119) | Grim Reaper | 5.0 (1.0) | danger |
 | area 33157,31270,6 (42) | 33157,31270,6 | ramp/up | 33158,31270,5 | 70-75 (73) | Dragon Lord, Dragon Lord Hatchling | 1.6 (1.7) | danger |
@@ -261,17 +270,18 @@ Dangerous entries outside every hall hunt: 226, in 226 areas of their own.
 | area 31782,33127,9 (58) | 31782,33127,9 | stairs/down | 31783,33127,10 | 85-140 (130) | Ghastly Dragon, Undead Dragon, Demon | 2.6 (3.4) | danger |
 | area 31782,33129,9 (58) | 31782,33129,9 | stairs/down | 31783,33129,10 | 85-140 (130) | Ghastly Dragon, Undead Dragon, Demon | 2.6 (1.4) | danger |
 | area 32785,31035,7 (59) | 32785,31035,7 | stairs/down | 32785,31035,8 | 40-120 (119) | Grim Reaper, Mutated Bat, Banshee | 0.8 (0.8) | danger |
+| area 31648,32253,7 (88) | 31648,32253,7 | stairs/up | 31648,32252,6 | 670-910 (790) | Blazebringer, Blight Bloom, Blight Hound | 13.1 (5.8) | extreme |
 | area 31720,32921,12 (125) | 31720,32921,12 | hole/down | 31720,32921,13 | 80-285 (284) | Juggernaut, Magma Crawler | 8.6 (13.0) | danger |
-| area 31648,32253,7 (130) | 31648,32253,7 | stairs/up | 31648,32252,6 | 710-920 (790) | Azure Dragon, Black Stag, Blazebringer | 13.1 (5.8) | extreme |
+| area 31680,32695,11 (127) | 31680,32695,11 | teleport | 31789,32675,11 | 150-360 (338) | Wandering Pillar, Lava Golem, Elder Bloodjaw | 3.3 (7.1) | danger |
 | area 31722,32926,15 (142) | 31722,32926,15 | ladder/up | 31722,32926,14 | 160-285 (284) | Juggernaut, Feral Sphinx | 8.9 (5.1) | danger |
 | area 30798,31209,7 (225) | 30798,31209,7 | stairs/up | 30799,31209,6 | 225-440 (436) | Frost Hydra, Frost Larva | 5.0 (1.1) | danger |
 | area 30875,31252,7 (225) | 30875,31252,7 | stairs/up | 30876,31252,6 | 360-440 (436) | Frost Hydra, Frosted Dragon | 0.8 (2.2) | danger |
 | area 34276,31058,14 (346) | 34276,31058,14 | stairs/up | 34276,31057,13 | 340-960 (880) | Azure Dragon, Jungle Beasts, Nightglass Matter | 5.7 (3.4) | danger |
-| area 31648,32257,6 (790) | 31648,32257,6 | stairs/up | 31648,32256,5 | 1180-1800 (1280) | Bloodantler Fiend, Bonepicker, Carrion Drake | 13.4 (13.1) | danger |
+| area 31648,32257,6 (790) | 31648,32257,6 | stairs/up | 31648,32256,5 | 1220-1800 (1550) | Blightcrown Matron, Bloodantler Fiend, Bonepicker | 13.4 (13.1) | danger |
 
-## Entries that are ok (8126)
+## Entries that are ok (8540)
 
-Too many to list (mostly the stairs of a cave to its own next floor). By kind: grate/down 19, hole/down 720, ladder/down 5, ladder/up 727, other/down 42, pitfall/down 71, ramp/down 198, ramp/up 1481, rope/up 783, stairs/down 2020, stairs/up 1456, teleport 2, trapdoor/down 602.
+Too many to list (mostly the stairs of a cave to its own next floor). By kind: grate/down 19, hole/down 720, ladder/down 5, ladder/up 727, other/down 42, pitfall/down 71, ramp/down 198, ramp/up 1481, rope/up 783, stairs/down 2023, stairs/up 1461, teleport 408, trapdoor/down 602.
 
 ## Limits
 

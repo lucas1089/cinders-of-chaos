@@ -152,12 +152,16 @@ function player:getId() return 5 end
 function player:getSpecialSkill(i) return self.skills[i] end
 ChaosPassiveCache = {[5] = bon}
 local h = ChaosPassiveTree.extraActions.statTotals
+-- a fixed clock: os.time() * 1000 could tick over a second between the two requests (CI run 49941533847)
+local realMtime = os.mtime
+os.mtime = function() return 5000000 end
 eq(h(player), true, "handled"); eq(#player.sent, 1, "one answer"); eq(player.sent[1].action, "statTotals", "action")
 local d = player.sent[1].data
 eq(d.crit.chance.total, 28, "chance from the engine"); eq(d.crit.chance.other, 16, "gear share"); eq(d.attributes[1].n, "Strength", "named")
 eq(d.damage[1].n, "Physical damage", "damage named")
 eq(h(player), true, "second request"); eq(#player.sent, 1, "inside the rate limit: no second answer")
 ChaosPassiveTotals.last = {}
+os.mtime = realMtime
 player.getSpecialSkill = nil
 h(player); eq(#player.sent, 2, "answered again"); eq(player.sent[2].data.crit.chance.total, 12, "no engine binding: the tree share only")
 

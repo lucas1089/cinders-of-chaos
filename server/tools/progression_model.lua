@@ -19,7 +19,8 @@ local function readAll(path)
 end
 
 -- experienceStages of tools/late_game.py: {{lo, hi, mult}, ...}
-function M.stagesFromText(text)
+-- spPace (O1052): the late rows of SP_PACE_LATE in place of LATE_STAGES (the Spell Point pace of spell_ranks_config.lua)
+function M.stagesFromText(text, spPace)
 	local out = {}
 	if not text:find("SMOOTH_STAGES", 1, true) then
 		-- the table before O135: BASE_STAGES + the late list inside STAGES
@@ -31,9 +32,9 @@ function M.stagesFromText(text)
 		end
 		return out
 	end
-	for _, name in ipairs({"SMOOTH_STAGES", "LATE_STAGES"}) do
+	for _, name in ipairs({"SMOOTH_STAGES", spPace and "SP_PACE_LATE" or "LATE_STAGES"}) do
 		local body = text:match(name .. " = %[(.-)%]\n") or ""
-		for lo, hi, mult in body:gmatch("%((%d+), ([%w_]+), (%d+)%)") do
+		for lo, hi, mult in body:gmatch("%((%d+), ([%w_]+), ([%d%.]+)%)") do
 			out[#out + 1] = {tonumber(lo), hi == "OPEN_END" and 999999 or tonumber(hi), tonumber(mult)}
 		end
 	end
@@ -228,7 +229,7 @@ function M.problems(env)
 		end
 		local r = st[i][3] / st[i - 1][3]
 		if r > lim.stageStep or r < 1 / lim.stageStep then
-			out[#out + 1] = string.format("stages: x%d from level %d is a step of %.0f%% after x%d", st[i][3], st[i][1],
+			out[#out + 1] = string.format("stages: x%g from level %d is a step of %.0f%% after x%g", st[i][3], st[i][1],
 				(r - 1) * 100, st[i - 1][3])
 		end
 	end
@@ -406,7 +407,7 @@ function M.load(opts)
 		local ccfg = dofile("data/scripts/chaos/catchup_config.lua")
 		env.newcomer = function(L) return 1 + K.newcomerPct(ccfg, L) / 100 end
 	end
-	env.stages = M.stagesFromText(readAll(opts.stagesFile or "tools/late_game.py"))
+	env.stages = M.stagesFromText(readAll(opts.stagesFile or "tools/late_game.py"), opts.spPace)
 	-- paceKillsPerHour out of tools/spawn_tuning.json (two arrays of {level, kills})
 	local js = readAll("tools/spawn_tuning.json")
 	local blk = js:match('"paceKillsPerHour"%s*:%s*(%b{})')
@@ -451,20 +452,22 @@ end
 --                  `health`), the character's damage has the typical gain G (spell_upgrade_balance_config.lua `typical`, held to the derivation by
 --                  spell_upgrade_model.py), so a level takes H / G of the minutes (within 3% of 1: the design's promise) and --check holds the same
 --                  smoothness limits
+--   --sp-pace      (O1052) the stages of late_game.py SP_PACE_LATE in place of LATE_STAGES: the Spell Point pace that
+--                  spell_ranks_config.lua refXpPerHour holds (spell_upgrade_model.py reads the curve with it)
 --   --today        the numbers with the switch off (what the model said before O709): no H, no gain
 --   --no-upgrades  the character with no ranks, no Forms, no combos, no awakening: the monsters have H and the damage has nothing, a level
 --                  takes H x the minutes; prints the hours to reach levels against the typical character (design 5.6), or with --check the
 --                  same limits on that curve (it is slower, so the "minutes a level" ceilings may not hold: the report says which)
 local flags, args = {}, {}
 for _, a in ipairs(arg or {}) do
-	if a == "--no-newcomer" or a == "--upgrades" or a == "--no-upgrades" or a == "--today" or a == "--detail" then
+	if a == "--no-newcomer" or a == "--upgrades" or a == "--no-upgrades" or a == "--today" or a == "--detail" or a == "--sp-pace" then
 		flags[a] = true
 	else
 		args[#args + 1] = a
 	end
 end
 local mode = args[1]
-local env = M.load({noNewcomer = flags["--no-newcomer"]})
+local env = M.load({noNewcomer = flags["--no-newcomer"], spPace = flags["--sp-pace"]})
 local rcfg = dofile("data/scripts/chaos/spell_ranks_config.lua")
 if not flags["--today"] and not flags["--no-upgrades"] and rcfg.enabled then
 	flags["--upgrades"] = true
@@ -559,7 +562,7 @@ for i = 1, #cuts - 1 do
 	local a, b = cuts[i], cuts[i + 1]
 	local hmin = math.huge
 	for L = a, b - 1 do hmin = math.min(hmin, M.hallCount(env.bands, L, env.cfg.hall)) end
-	print(string.format("| %d-%d | x%d to x%d | %.2f - %.2f | %.1f | %d | %d (fewest) |", a, b, M.stage(env.stages, a),
+	print(string.format("| %d-%d | x%g to x%g | %.2f - %.2f | %.1f | %d | %d (fewest) |", a, b, M.stage(env.stages, a),
 		M.stage(env.stages, b - 1), M.blockMean(curve, a, 5), M.blockMean(curve, b - 5, 5), M.hours(curve, a, b),
 		curve[math.floor((a + b) / 2)].hunts, hmin))
 end
