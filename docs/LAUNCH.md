@@ -284,6 +284,17 @@ sudo systemctl enable --now chaos-server chaos-clientservices chaos-backup.timer
   answers from the game's dispatcher; after 3 misses in a row it restarts `chaos-server` and notes it in
   `/var/log/chaos/crashes/watchdog.log`. The first 5 minutes after a start are skipped (map load). Check:
   `systemctl list-timers chaos-watchdog.timer`, `journalctl -u chaos-watchdog`.
+- **A stop that waits for the database.** The base engine retries a query every second while the database does not
+  answer (`Database::executeQuery`), during a shutdown too. With MariaDB down when `systemctl stop` or the daily save
+  shuts the engine down, the console repeats `[Error - mysql_real_query]` with `Lost connection` or `Can't connect`, and
+  the save waits. Admin app: Logs > Console shows it; the failsafe restarts a fallen database within a minute
+  (Comandos > Ações rápidas > Sistema (VPS) > Failsafe (volta sozinho)). Shell fallback: `sudo systemctl start mariadb`.
+  Once the database answers, the save finishes and the engine exits cleanly. Otherwise systemd kills it after 180 s
+  (`TimeoutStopSec`) and records a crash; what the database never got is lost either way, so the retry stays. Our
+  units stop the engine before the database (`After=mariadb.service`; the Linux package's `start-server.sh` and
+  `stop-server.sh` stop the database only after the engine has exited), so this takes a database that fell by itself.
+  A test server that stops its database with or before the engine waits the same way: the one stuck SIGTERM in the
+  disposable runs (2026-12-16) was that, and needed `kill -9`.
 - `chaos-clientservices.service`: the login-screen endpoint (`server/tools/clientservices.py`, port 8090) that serves
   `data/chaos_clientservices.json`, which the game server rewrites every 5 minutes.
   A client built with `site_url` asks `https://<site>/clientservices`: forward that path to it in the site's web server
