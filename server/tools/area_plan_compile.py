@@ -93,6 +93,9 @@ def job_def(plan, cat, lay):
     if plan.get('veins'):
         v = plan['veins']    # O1054: crack lines from pool to pool (absent when off: the job text stays the same)
         out['veins'] = dict(width=v.get('width', 1), reach=v.get('reach', 40))
+    if plan.get('tones'):
+        t = plan['tones']    # O1054: big blobs of the biome's second grounds (absent when off: the job text stays the same)
+        out['tones'] = dict(count=t.get('count', 3), share=t.get('share', 30), size=list(t.get('size', [3, 8])))
     if plan.get('ridges'):
         out['ridges'] = {k: plan['ridges'][k] for k in ('count', 'length', 'gap', 'floor') if k in plan['ridges']}
     if plan.get('chasms') and not plan.get('water'):

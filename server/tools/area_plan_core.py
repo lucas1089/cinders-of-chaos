@@ -665,6 +665,11 @@ def validate(plan, cat=None, pair24=None):
             E('plan.ridges.' + key, 'the lowest comes first')
     if rdg and biome['kind'] == 'dungeon':
         W('plan.ridges', 'ridges in a dungeon biome: the rock meets the walls; an open biome (waste, cave) reads better')
+    ton = plan.get('tones') or {}      # O1054: big blobs of the biome's second grounds
+    if 'size' in ton and ton['size'][0] > ton['size'][1]:
+        E('plan.tones.size', 'the lowest comes first')
+    if ton and biome['kind'] == 'dungeon':
+        W('plan.tones', 'tones in a dungeon biome: only the corridors take them; rooms keep their own floor')
     issues.extend(validate_plateaus(plan, zid, biome, ref))
     issues.extend(validate_waterfalls(plan))
     rewards = reward_items()

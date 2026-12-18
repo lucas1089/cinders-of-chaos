@@ -132,6 +132,36 @@
         }
       }
     },
+    "tones": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "a few big organic blobs, 6-20 tiles across, of the biome's own second grounds (light and dark rock, basalt, ash, ice, mud) on every floor, laid before the small patches (O1054, server/README.md \"Tone patches (O1054)\"); a biome with no second ground: none; absent: no blob, a held plan keeps its tiles",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 4,
+          "description": "tones a floor (default 3, at most as many as the biome has)"
+        },
+        "share": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 50,
+          "description": "percent of the walkable floor the blobs cover together (default 30)"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 10
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "smallest and largest lobe radius in tiles (default [3, 8])"
+        }
+      }
+    },
     "ridges": {
       "type": "object",
       "additionalProperties": false,

@@ -29310,6 +29310,28 @@ Example: `examples/ember_crowns.json` (a volcano hunt, two ring plateaus, veins)
 `python3 -I server/tools/area_plan_veins_test.py` (QA, reach on every floor, border gaps, map tile and look audits, the
 pools, the veins, the same bytes twice, a forest without either, refusals).
 
+## Tone patches (O1054) (`areagen_core.lua` `tonePass`, plan field `tones`)
+
+A lesson of the owner's reference pictures (docs/MAP_GUIDE.md "Large tone patches"): a biome lays 2-4 tones of its own
+ground in big organic blobs, 6-20 tiles across; the variety comes from the blobs, not from noise per tile. Off by
+default; absent, a plan keeps its bytes.
+
+- `"tones": {"count": 3, "share": 30, "size": [3, 8]}` (all optional): on every floor, before the small patches, the
+  generator lays `count` tones (2-4, at most as many as the biome has) that together cover `share` percent of the
+  walkable floor, with a stream of its own. The tones are the theme's `tones` list, else the families of its `patches`
+  in their order: snow takes ice sheets and grey rock, the lava cave and the waste basalt and lava cracks, the cave mud
+  and cracks, the forest dirt only.
+- A blob is a chain of 3-5 lobes of radius `size` with a rough rim, smoothed twice (a cell stays with 4 of its 8
+  neighbours), laid only on base floor that is walkable and not reserved, never beside another family (the patch
+  rule), so every edge is one the theme already borders. No straight edge: a blob side run of more than 5 cells gets a
+  bump out where the blob may grow, else a bite of two cells in; then the patch chamfer.
+- A dungeon biome warns: only the corridors take tones, rooms keep their floor.
+
+Example: `examples/frostmere_drifts.json` (a snow field for levels 900-1000, ice sheets and grey rock). Test:
+`python3 -I server/tools/area_plan_tones_test.py` (QA, reach, border gaps, map tile and look audits, the same bytes
+twice and in Lua 5.3, two tones, big blobs, no straight blob edge over 8 tiles, the field off, a lava cave with tones,
+the refusals and the dungeon warning).
+
 ## Island hunts (O1054) (`areagen_core.lua` `def.water.sea` and `water.lava`, plan field `islands`)
 
 A lesson of the owner's reference volcano hunts (docs/MAP_GUIDE.md "Island hunt in a lava sea"): a whole hunt as land

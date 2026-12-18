@@ -1994,6 +1994,163 @@ local function veinPass(cfg, def, theme, r, F, reserved, base, opts)
 	return made
 end
 
+-- tone patches (O1054, def.tones only; docs/MAP_GUIDE.md "Large tone patches"): a few big organic blobs, 6-20 tiles
+-- across, of the theme's own second grounds (theme.tones, else the families of theme.patches, in their order), laid
+-- before the small patches so the variety of a floor comes from the blobs. def.tones.count tones (2-4, at most as many
+-- as the list holds), together def.tones.share percent of the walkable cells (default 30), radius def.tones.size
+-- (default 3-8). A blob is a chain of 3-5 lobes with a rough rim, smoothed by its neighbours, only on base floor that
+-- is walkable and not reserved, never next to another family (the patch rule), so every edge is one the theme already
+-- borders. Integer maths only; a stream of its own. Returns the cells painted.
+local function tonePass(def, theme, r, F, reserved, base, walkList, otherNear)
+	local T = def.tones
+	local list, seen = {}, {}
+	for _, f in ipairs(theme.tones or {}) do
+		if not seen[f] and f ~= base then
+			seen[f] = true
+			list[#list + 1] = f
+		end
+	end
+	if #list == 0 then
+		for _, pt in ipairs(theme.patches or {}) do
+			if not seen[pt.family] and pt.family ~= base then
+				seen[pt.family] = true
+				list[#list + 1] = pt.family
+			end
+		end
+	end
+	local n = min(T.count or 3, #list)
+	local nWalk = #walkList
+	if n == 0 or nWalk == 0 then
+		return 0
+	end
+	local size = T.size or {3, 8}
+	local lo, hi = size[1], size[2]
+	local per = floor(nWalk * (T.share or 30) / (100 * n))
+	local total = 0
+	for k = 1, n do
+		local fam = list[k]
+		local painted, guard = 0, 0
+		while painted < per and guard < 80 do
+			guard = guard + 1
+			T2048()
+			local c = walkList[r:int(1, nWalk)]
+			if F.fam[c] == base and not reserved[c] then
+				local cx, cy = xy(F, c)
+				local inB, cells = {}, {}
+				for _ = 1, r:int(3, 5) do
+					local lr = r:int(lo, hi)
+					for dy = -lr - 1, lr + 1 do
+						for dx = -lr - 1, lr + 1 do
+							local x, y = cx + dx, cy + dy
+							if inside(F, x, y) and dx * dx + dy * dy <= lr * lr + r:int(0, lr) then
+								local i = idx(F, x, y)
+								if not inB[i] then
+									inB[i] = true
+									cells[#cells + 1] = i
+								end
+							end
+						end
+					end
+					local d = D8[r:int(1, 8)]
+					local step = r:int(max(1, floor(lr / 2)), lr)
+					cx, cy = cx + d[1] * step, cy + d[2] * step
+				end
+				-- smooth twice: a cell stays with 4 or more of its 8 neighbours in the blob (no spikes, no thin necks)
+				for _ = 1, 2 do
+					local drop = {}
+					for _, i in ipairs(cells) do
+						if inB[i] then
+							local x, y = xy(F, i)
+							local m = 0
+							for _, d in ipairs(D8) do
+								if inside(F, x + d[1], y + d[2]) and inB[idx(F, x + d[1], y + d[2])] then
+									m = m + 1
+								end
+							end
+							if m < 4 then
+								drop[#drop + 1] = i
+							end
+						end
+					end
+					for _, i in ipairs(drop) do
+						inB[i] = nil
+					end
+				end
+				local got = {}
+				for _, i in ipairs(cells) do
+					if inB[i] and F.walk[i] and F.fam[i] == base and not reserved[i] and not otherNear(i, fam) then
+						got[#got + 1] = i
+					end
+				end
+				for _, i in ipairs(got) do
+					F.fam[i] = fam
+				end
+				painted = painted + #got
+				-- no straight edge: a side run over 5 cells gets a bump out (where the blob may grow) or a bite of two in
+				local function isIn(i)
+					return F.fam[i] == fam
+				end
+				local function canAdd(i)
+					return F.walk[i] and F.fam[i] == base and not reserved[i] and not otherNear(i, fam)
+				end
+				for _ = 1, 40 do
+					local fixed = false
+					for _, d in ipairs(D4) do
+						local ax, ay = d[2], d[1]   -- along the side
+						if ax < 0 or ay < 0 then
+							ax, ay = -ax, -ay
+						end
+						for _, i in ipairs(got) do
+							local x, y = xy(F, i)
+							local function side(px, py)
+								return inside(F, px, py) and isIn(idx(F, px, py))
+									and not (inside(F, px + d[1], py + d[2]) and isIn(idx(F, px + d[1], py + d[2])))
+							end
+							-- a run starts here when the cell before it along the side is not a side cell
+							if side(x, y) and not side(x - ax, y - ay) then
+								local len = 1
+								while side(x + ax * len, y + ay * len) do
+									len = len + 1
+								end
+								if len > 5 then
+									local h = floor(len / 2)
+									local mx, my = x + ax * h, y + ay * h
+									local o = idx(F, mx + d[1], my + d[2])
+									if inside(F, mx + d[1], my + d[2]) and canAdd(o) and r:chance(50) then
+										F.fam[o] = fam
+										got[#got + 1] = o
+										painted = painted + 1
+									else
+										for t = 0, 1 do
+											local bx, by = mx - d[1] * t, my - d[2] * t
+											local b = idx(F, bx, by)
+											if inside(F, bx, by) and isIn(b) then
+												F.fam[b] = base
+												painted = painted - 1
+											end
+										end
+									end
+									fixed = true
+								end
+							end
+						end
+					end
+					if not fixed then
+						break
+					end
+				end
+				chamfer(F, r, got, function(i) return F.fam[i] == fam end, function(i)
+					F.fam[i] = base
+					painted = painted - 1
+				end, 60)
+			end
+		end
+		total = total + painted
+	end
+	F.tones = (F.tones or 0) + total
+	return total
+end
+
 -- grounds, patches, pools: fills F.fam (family name per cell) and F.ground (id per cell)
 local function paintGrounds(cfg, def, theme, opts, r, F, reserved)
 	F.fam, F.ground, F.pool = {}, {}, {}
@@ -2064,6 +2221,10 @@ local function paintGrounds(cfg, def, theme, opts, r, F, reserved)
 		end
 	end
 	local nWalk = #walkList
+	if def.tones then
+		tonePass(def, theme, A.rng((def.seed or 1) * 37 + F.w * 631 + F.h * 3 + (F.k or 0) * 11), F, reserved, base,
+			walkList, otherNear)
+	end
 	for _, pt in ipairs(theme.patches or {}) do
 		local target = floor(nWalk * pt.share)
 		local painted, guard = 0, 0

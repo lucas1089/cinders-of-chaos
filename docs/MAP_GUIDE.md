@@ -1054,7 +1054,7 @@ Second batch (19 pictures and a video, same day):
   the corners. A built floor is never a clean rectangle. Today: ruin share breaks walls (O740), not the floor edges.
 - **Large tone patches.** Every biome lays 2-4 tones of its own ground (light and dark sand, light and dark ice, three
   earth shades) in big organic blobs, 6-20 tiles across. The variety comes from the blobs, not from noise per tile.
-  Today: patches exist; the reference blobs are larger and use more tones.
+  Today: plan field `tones` (O1054), 2-4 tones of the biome's second grounds in blobs 6-20 tiles across.
 - **Ridges that wind.** Desert and canyon hunts are cut by long winding rock ridges, one tile of cliff with a rim, with
   boardwalks crossing between them. Today: plan field `ridges` (O1054), one tile of mountain with its rim, cut open
   every few tiles; no boardwalk yet.

@@ -1,0 +1,128 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "frostmere_drifts",
+  "name": "Frostmere Drifts",
+  "biome": "ice",
+  "size": [
+    124,
+    96
+  ],
+  "floors": 1,
+  "level": [
+    900,
+    1000
+  ],
+  "seed": 51924,
+  "repair_reach": true,
+  "tones": {
+    "count": 3
+  },
+  "decoration": "normal",
+  "light": "bright",
+  "zones": [
+    {
+      "id": "camp",
+      "floor": 1,
+      "shape": "room",
+      "size": "small",
+      "place": "southwest",
+      "role": "camp",
+      "pz": true
+    },
+    {
+      "id": "ridge",
+      "floor": 1,
+      "size": [
+        34,
+        28
+      ],
+      "place": "northwest",
+      "shape": "room",
+      "ragged": true
+    },
+    {
+      "id": "crags",
+      "floor": 1,
+      "size": [
+        36,
+        30
+      ],
+      "place": "northeast",
+      "shape": "room",
+      "ragged": true
+    },
+    {
+      "id": "tor",
+      "floor": 1,
+      "size": [
+        34,
+        28
+      ],
+      "place": "southeast",
+      "role": "treasure",
+      "shape": "room",
+      "ragged": true
+    }
+  ],
+  "paths": [
+    {
+      "from": "camp",
+      "to": "ridge",
+      "width": 3
+    },
+    {
+      "from": "ridge",
+      "to": "crags",
+      "width": 3
+    },
+    {
+      "from": "crags",
+      "to": "tor",
+      "width": 3
+    },
+    {
+      "from": "camp",
+      "to": "tor",
+      "width": 3
+    }
+  ],
+  "entry": {
+    "zone": "camp"
+  },
+  "exit": {
+    "zone": "camp"
+  },
+  "spawns": [
+    {
+      "zone": "ridge",
+      "monster": "Elite Yeti",
+      "count": 32,
+      "pack": 2,
+      "respawn": 120
+    },
+    {
+      "zone": "crags",
+      "monster": "Elite Ice Witch",
+      "count": 30,
+      "pack": 2,
+      "respawn": 120
+    },
+    {
+      "zone": "tor",
+      "monster": "Elite Ice Dragon",
+      "count": 24,
+      "respawn": 150
+    }
+  ],
+  "chests": [
+    {
+      "zone": "tor",
+      "quest": "frostmere_cache",
+      "reward": {
+        "gold": 40000,
+        "message": "A frozen pack, half buried in the drift."
+      }
+    }
+  ],
+  "notes": "Example plan (O1054): a one-floor snow field hunt for levels 900-1000 laid in big blobs of its own grounds: snow, ice sheets and grey rock, 6-20 tiles across (the owner's reference pictures, docs/MAP_GUIDE.md \"Large tone patches\")."
+}

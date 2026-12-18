@@ -2783,6 +2783,7 @@ jobs:
           python3 -I server/tools/area_plan_veins_test.py   # veins and ring plateaus (O1054): lava cracks from pool to pool, a lava pool on each plateau top, examples/ember_crowns.json audits
           python3 -I server/tools/area_plan_ridges_test.py   # ridges and chasms (O1054): winding mountain ridges cut open, black chasm pits with a rock rim and plank bridges, examples/cinderwake_canyon.json audits
           python3 -I server/tools/area_plan_islands_test.py   # island hunts (O1054): the zones as islands in a water or lava sea, the paths as bridges, examples/pyreholm_isles.json audits
+          python3 -I server/tools/area_plan_tones_test.py   # tone patches (O1054): big blobs of the biome's second grounds, examples/frostmere_drifts.json audits
           python3 -I server/tools/area_plan_buildings2_test.py   # buildings phase 2 (O740): floors above, ruins, camps, cellars, the ruined hamlet example
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
           python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops

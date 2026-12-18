@@ -154,8 +154,8 @@ ok(len(wsea) >= 3000 and not wsea & rw['walk'], 'water sea: deep water that bloc
 shore = [t for t in wsea if any((t[0] + dx, t[1] + dy, t[2]) in rw['walk'] and rw['tiles'][(t[0] + dx, t[1] + dy, t[2])]['ground']
                                 not in (PLANKS, FORD) for dx, dy in D4)]
 ok(shore and all(ids(rw['tiles'][t]) & SHORE for t in shore), 'water sea: a shore piece on every water tile by an island')
-wst = rw['manifest']['stats']['islands']
-ok(wst['bridges'] >= 5 and wst['fords'] <= 1, 'water sea: plank bridges and at most one ford %s' % wst)
+sea_st = rw['manifest']['stats']['islands']
+ok(sea_st['bridges'] >= 5 and sea_st['fords'] <= 1, 'water sea: plank bridges and at most one ford %s' % sea_st)
 ok(rw['manifest']['frame']['ground'] == DEEP, 'water sea: the view frame runs on as deep water')
 ok(not PL.border_gaps(rw, STAIRS), 'water sea: every ground contact in view has its border piece')
 
