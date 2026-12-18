@@ -96,6 +96,35 @@ check(I.look_dry_flag(os.path.join(os.sep, 'tmp', 'copy', 'data'), {'dry': True,
 check(I.look_dry_flag(os.path.join(srv, 'data'), {'dry': True, 'server': srv}) == ['--dry-run'], '--dry-run on the real folder')
 check(I.look_dry_flag(os.path.join(srv, 'data'), {'dry': False, 'server': srv}) == [], 'no flag in a real run')
 
+# a copy whose look folder is a symbolic link out of it keeps --dry-run (make_dry_copy copies links as links): its writes would land
+# in the real server's files. Skipped where the system lets no link be made
+root = tempfile.mkdtemp(prefix='install_lookchain_link_')
+try:
+    outside = os.path.join(root, 'elsewhere', 'monster')
+    os.makedirs(outside)
+    open(os.path.join(outside, 'banshee.xml'), 'w').write('<monster><look type="3744"/></monster>\n')
+    copy = os.path.join(root, 'copy', 'data')
+    os.makedirs(os.path.join(copy, 'scripts', 'chaos'))
+    try:
+        os.symlink(outside, os.path.join(copy, 'monster'), target_is_directory=True)
+        os.symlink(os.path.join(outside, 'banshee.xml'), os.path.join(copy, 'scripts', 'chaos', 'bounty_pool.lua'))
+        linked = True
+    except (OSError, NotImplementedError, AttributeError):
+        linked = False
+        print('SKIP: no symbolic link on this system')
+    if linked:
+        ctx = {'dry': True, 'server': srv}
+        check(I.look_links_out(copy) == ['monster', 'scripts/chaos/bounty_pool.lua'], 'both links out are found: %s' % I.look_links_out(copy))
+        check(I.look_dry_flag(copy, ctx) == ['--dry-run'] and ctx['look_links_out'], 'a copy that links out keeps --dry-run')
+        os.makedirs(os.path.join(root, 'copy2', 'data', 'monster'))
+        inside = os.path.join(root, 'copy2', 'data', 'monster', 'real.xml')
+        open(inside, 'w').write('x')
+        os.symlink(inside, os.path.join(root, 'copy2', 'data', 'monster', 'alias.xml'))
+        check(I.look_links_out(os.path.join(root, 'copy2', 'data')) == [], 'a link inside the copy is fine')
+        check(I.look_dry_flag(os.path.join(root, 'copy2', 'data'), {'dry': True, 'server': srv}) == [], 'no flag on that copy')
+finally:
+    shutil.rmtree(root, ignore_errors=True)
+
 # every look step is on the list and asks look_dry_flag, and the list is in install order
 uses = {n for n in I.STEPS if 'look_dry_flag' in inspect.getsource(getattr(I, 'step_' + n))}
 check(uses == set(I.LOOK_STEPS), 'the steps that ask look_dry_flag are LOOK_STEPS: %s' % sorted(uses ^ set(I.LOOK_STEPS)))

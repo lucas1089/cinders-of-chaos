@@ -38566,7 +38566,9 @@ met the look an earlier one had only reported. The dry run of an installed serve
 3744 of pair 86, Infernal Phantom on 3588 of pair 81), although the real run passed. Now these steps write on the throwaway copy
 of a dry run (`look_dry_flag`), as in a real run. The real folder is never their data folder in a dry run, and it is left as it
 was. Their file counts in the report include the files `baselooks` puts back and a later step moves on again, as a real run's
-do. `tools/install_all_lookchain_test.py` holds the chain, the flag and the list. Checked on a copy of an installed pair 121
+do: the dry run's total is a sum over the steps, not the number of distinct files. `make_dry_copy` keeps symbolic links, so a
+copy whose `data/monster`, `data/scripts` or `data/lib` holds a link out of the copy (`look_links_out`) keeps `--dry-run` on the
+look steps and prints one WARNING: they cannot write the real server's files through it. `tools/install_all_lookchain_test.py` holds the chain, the flag and the list. Checked on a copy of an installed pair 121
 server: the whole `install_all.py --dry-run --no-sql` passes, and the copied folder hashes the same before and after.
 
 ## Client pair guard (`config.lua` `chaosClientPair`, `tools/client_pair.py`, `chaos-ctl.sh client-pair`)

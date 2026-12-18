@@ -1640,11 +1640,41 @@ def look_dry_flag(data, ctx):
     look back, then every later map moves it on. With --dry-run on each of them a later step met the look an earlier one only
     reported, and the dry run of an installed server stopped where the real run passes (monsterdonorlooks: Banshee on 3744 of
     pair 86, Infernal Phantom on 3588 of pair 81). So in a dry run they write: DATA_DIR is then the throwaway copy of
-    make_dry_copy, and the change report counts their files as it counts a real run's. A dry run on the real folder keeps the flag."""
+    make_dry_copy, and the change report counts their files as it counts a real run's. A dry run on the real folder keeps the flag,
+    and so does a copy whose look folders lead out of it (look_links_out: make_dry_copy keeps symbolic links)."""
     if not ctx['dry']:
         return []
     real = os.path.realpath(os.path.join(ctx['server'], 'data'))
-    return ['--dry-run'] if os.path.realpath(data) == real else []
+    if os.path.realpath(data) == real:
+        return ['--dry-run']
+    if 'look_links_out' not in ctx:
+        ctx['look_links_out'] = look_links_out(data)
+        if ctx['look_links_out']:
+            say('    WARNING: the dry copy links out of itself (%s): the look steps only report, as before O1055, and a later one'
+                ' may stop on a look an earlier one did not write' % ', '.join(ctx['look_links_out'][:3]))
+    return ['--dry-run'] if ctx['look_links_out'] else []
+
+
+LOOK_FOLDERS = ('monster', 'scripts', 'lib')   # what the look steps write: monster files, scripts/chaos/bounty_pool.lua
+
+
+def look_links_out(data):
+    """the paths (relative to data) under LOOK_FOLDERS that are symbolic links resolving outside data: a step that writes through
+    one would write the real server's file"""
+    root = os.path.realpath(data)
+    out = []
+    for top in LOOK_FOLDERS:
+        start = os.path.join(data, top)
+        cands = [start] if os.path.lexists(start) else []
+        if os.path.isdir(start) and not os.path.islink(start):
+            for dp, dn, fs in os.walk(start):
+                cands += [os.path.join(dp, n) for n in dn + fs]
+        for c in cands:
+            if os.path.islink(c):
+                r = os.path.realpath(c)
+                if r != root and not r.startswith(root + os.sep):
+                    out.append(os.path.relpath(c, data).replace(os.sep, '/'))
+    return sorted(out)
 
 
 LOOK_STEPS = ('monsterrecolour', 'baselooks', 'monsterdonorlooks', 'monsterwstlooks', 'funlooks', 'monstercreaturelooks',
