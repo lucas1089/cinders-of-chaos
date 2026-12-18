@@ -84,7 +84,7 @@ ChaosPoi.questSources = ChaosPoi.questSources or {}
 ChaosPoi.questSources.spellquest = S.questGoals
 
 -- O415: the mark over the Archivist's head: a quest to start ("new"), the trial that waits once the hunt is done and the
--- door is open ("ready"), a quest that waits for a level ("locked", only when poi_config.lua marks.locked is on)
+-- door is open ("ready"), the hunt in the field or a shut door ("progress", O1031), a quest that waits for a level ("locked", only when poi_config.lua marks.locked is on)
 function S.npcMarks(player)
 	local n, step, code = S.current(player)
 	local name = C().npc.name
@@ -94,11 +94,14 @@ function S.npcMarks(player)
 		if getS(player, Q.keys(n).cooldown) - os.time() <= 0 then
 			return {{npc = name, mark = "ready"}}
 		end
+		return {{npc = name, mark = "progress"}} -- O1031: the door is shut for now
 	elseif code == "level" and step == Q.STEP.NONE then
 		local marks = ChaosPoi and ChaosPoi.cfg and ChaosPoi.cfg.marks or {}
 		if marks.locked == true then
 			return {{npc = name, mark = "locked"}}
 		end
+	elseif (code == "ok" or code == "level") and step and step > Q.STEP.NONE and step < Q.STEP.DONE then
+		return {{npc = name, mark = "progress"}} -- O1031: the hunt in the field (grey "?")
 	end
 	return {}
 end

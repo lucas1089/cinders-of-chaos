@@ -101,7 +101,7 @@ eq(sql[6], "UPDATE `players` SET `vocation` = 10 WHERE `vocation` = 6", "elder d
 eq(sql[7], "UPDATE `players` SET `vocation` = 1 WHERE `vocation` = 9", "illusionist -> mystic")
 for i = 1, 4 do assert(sql[i]:find("vocation") and sql[i]:find("players"), "storages and tree run before the ids move") end
 local text = C.migrationMessage("Elite Knight", "Juggernaut", "berserker", true)
-eq(text:find("Elite Knight is now Juggernaut") ~= nil, true, text); eq(text:find("(berserker): Character > Services", 1, true) ~= nil, true, text)
+eq(text:find("Elite Knight is now Juggernaut") ~= nil, true, text); eq(text:find("(berserker): System > Services", 1, true) ~= nil, true, text)
 eq(text:find("passive tree") ~= nil, true, "mentions the reset")
 eq(C.migrationMessage("Druid", "Mystic", nil, true):find("ascend") == nil, true, "no switch offered")
 

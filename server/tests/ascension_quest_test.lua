@@ -480,12 +480,12 @@ do
 	ChaosPoi.cfg = {marks = {locked = true}}
 	eq(marks(who(4, 99)), "locked", "grey ! when the option is on")
 	store[K.stage] = STAGE.PROOF
-	eq(marks(who(4, 99)), nil, "a quest in progress is not locked")
+	eq(marks(who(4, 99)), "progress", "a quest in progress is not locked: grey ? (O1031)")
 	ChaosPoi.cfg = nil
-	eq(marks(who(4, 100)), nil, "the proof is in the field")
+	eq(marks(who(4, 100)), "progress", "the proof is in the field: grey ?")
 	store[K.stage] = STAGE.TRIAL
 	store[K.cooldown] = os.time() + 100
-	eq(marks(who(4, 100)), nil, "the door is shut after a failed trial")
+	eq(marks(who(4, 100)), "progress", "the door is shut after a failed trial: grey ?")
 	store[K.cooldown] = 0
 	eq(marks(who(4, 100)), "ready", "strength proven: gold ?")
 	store[K.stage] = STAGE.CHOICE

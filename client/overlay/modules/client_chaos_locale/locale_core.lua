@@ -97,6 +97,29 @@ function L.prepare(t)
   return out
 end
 
+-- O1045: boss names (boss_names_data.lua, generated from server/data/monster/boss_names_pt.csv): {lower-case English
+-- name = pt-BR utf8} -> {lower-case English name = pt-BR cp1252}
+function L.prepareBossNames(t)
+  local out = {}
+  for k, v in pairs(t or {}) do
+    if type(k) == 'string' and type(v) == 'string' and v ~= '' then out[k:lower()] = L.toCp1252(v) end
+  end
+  return out
+end
+
+-- the name a boss shows in `lang`: its pt-BR name for pt-BR (whole name, any case, with or without a leading article;
+-- the level the server writes after a monster's name, "The Well Ghoul [15]", is kept), else the name as it came. Not a
+-- boss of ours: the name as it came.
+function L.bossName(names, name, lang)
+  if type(name) ~= 'string' or name == '' or lang ~= 'pt-BR' or type(names) ~= 'table' then return name end
+  local base, level = name:match('^(.-)( %[%d+%])$')
+  base = base or name
+  local low = base:lower()
+  local shown = names[low] or names[(low:gsub('^the ', ''))] or names['the ' .. low]
+  if not shown then return name end
+  return shown .. (level or '')
+end
+
 local function format(pattern, ...)
   if select('#', ...) == 0 then return pattern end
   local ok, s = pcall(string.format, pattern, ...)

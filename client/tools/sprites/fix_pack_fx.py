@@ -126,6 +126,12 @@ def stipple_sums():
     return read_sums(fix_stipple.SUMS)
 
 
+def p122_sums():
+    """fix_fx_p122.py's sums (O1034): the effect, missile and item fixes of pair 122 on the pair 121 forms"""
+    import fix_fx_p122
+    return read_sums(fix_fx_p122.SUMS) if os.path.exists(fix_fx_p122.SUMS) else {}
+
+
 def stipple2_sums():
     """fix_stipple.py's stage 2 sums (O777): the 1/16 stage and the glow lattice redrawn on pair 89"""
     import fix_stipple
@@ -139,15 +145,17 @@ def stipple3_sums():
 
 
 def forms(dat_path, spr_path, sums=None, raw=False, stipple=True):
-    """{(kind, id): 'after' | 'before' | None} of every thing of the sums file in this pair (cached per path and size). A thing
-    whose fixed form later lost its dissolve tail (fix_dissolve_tail.py, O766) counts as 'after' unless `raw`; a thing whose
-    form of this table (or its tail cut form) later had its stipple redrawn (fix_stipple.py: O769, then the stage 2 of O777
-    and the stage 3 of O786 on that form or on its own) counts as 'after'. `stipple` False chains no redraw, 'late' the
-    stages 2 and 3 (the forms of the O769 sums themselves), 'last' the stage 3 only (the forms of the O777 sums)."""
+    """{(kind, id): 'after' | 'before' | None} of every thing of the sums file in this pair (cached per path and size). A
+    thing whose fixed form later lost its dissolve tail (fix_dissolve_tail.py, O766) counts as 'after' unless `raw`; a
+    thing whose form of this table (or its tail cut form) later had its stipple redrawn (fix_stipple.py: O769, then the
+    stage 2 of O777 and the stage 3 of O786 on that form or on its own) counts as 'after', and so does the O1034 form of
+    pair 122 of any of those (fix_fx_p122.py). `stipple` False chains no redraw, 'late' the stages 2 and 3 (the forms of
+    the O769 sums themselves), 'last' the stage 3 only (the forms of the O777 sums)."""
     sums = read_sums() if sums is None else sums
     tails = {} if raw else tail_sums()
     chain = ([] if not stipple else [stipple3_sums()] if stipple == 'last' else [stipple2_sums(), stipple3_sums()]
              if stipple == 'late' else [stipple_sums(), stipple2_sums(), stipple3_sums()])
+    chain = chain + [p122_sums()]               # the O1034 fixes of pair 122 on the last of those forms
     key = (os.path.abspath(dat_path), os.path.getsize(dat_path), os.path.abspath(spr_path), os.path.getsize(spr_path),
            tuple(sorted(sums.items())), tuple(sorted(tails.items())), tuple(tuple(sorted(c.items())) for c in chain))
     if key in _FORMS:
@@ -171,7 +179,8 @@ def forms(dat_path, spr_path, sums=None, raw=False, stipple=True):
 
 def fixed_ids(dat_path, spr_path):
     """{(kind, id)} of the things this pair holds in their fixed (`after`) form, with the things whose dissolve tail
-    fix_dissolve_tail.py cut (O766) and the things whose stipple fix_stipple.py redrew (O769, O777, O786): the live
+    fix_dissolve_tail.py cut (O766), the things whose stipple fix_stipple.py redrew (O769, O777, O786) and the things
+    fix_fx_p122.py fixed (O1034, pair 122): the live
     checks of the import tools take that form as theirs"""
     import fix_dissolve_tail
     out = {k for k, v in forms(dat_path, spr_path).items() if v == 'after'}
@@ -179,6 +188,8 @@ def fixed_ids(dat_path, spr_path):
     out |= {k for k, v in fix_dissolve_tail.forms(dat_path, spr_path).items() if v == 'after'}
     for st in sorted(fix_stipple.STAGES):
         out |= {k for k, v in fix_stipple.forms(dat_path, spr_path, stage=st).items() if v == 'after'}
+    import fix_fx_p122             # O1034: the effect, missile and item fixes of pair 122 (fix_fx_p122.py live holds them)
+    out |= fix_fx_p122.fixed_ids(dat_path, spr_path)
     return out
 
 
@@ -289,7 +300,7 @@ def build(dat_path, spr_path, out_dir=None, dry_run=False, write=False, fixes=FI
     return got
 
 
-def verify(d, out, things, edited, store, spr, spr_path, got, log):
+def verify(d, out, things, edited, store, spr, spr_path, got, log, same_time=True):
     ms = Spr(spr_path)
     assert ms.count == spr.count + len(store.recs) and ms.signature == spr.signature
     nt = idt.parse_dat(out, idt.OUR_KINDS)
@@ -306,7 +317,7 @@ def verify(d, out, things, edited, store, spr, spr_path, got, log):
             for gn, ge, go in zip(tn.groups, ts.groups, to.groups):
                 assert list(gn['sprites']) == ge['sprites'] and gn['anim'] == ge['anim'], (cat, to.id)
                 assert all(gn[k] == go[k] for k in ('w', 'h', 'layers', 'px', 'py', 'pz')), (cat, to.id)
-                if gn['phases'] != go['phases']:      # only `merge` changes a phase count, and the total time stays
+                if same_time and gn['phases'] != go['phases']:   # only `merge` changes a phase count, and the total time stays
                     assert sum(x[1] for x in AF.durations(gn)) == sum(x[1] for x in AF.durations(go)), (cat, to.id)
     for sid, pix in store.pix.items():
         g2 = ms.sprite(sid)

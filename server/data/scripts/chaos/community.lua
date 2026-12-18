@@ -392,7 +392,7 @@ function X.currentWeek(force)
 		"`texts` = VALUES(`texts`), `source` = VALUES(`source`), `finish` = VALUES(`finish`), `updated_at` = VALUES(`updated_at`)",
 		T.week, key, q(table.concat(keys, ",")), q(table.concat(names, "|")), q(table.concat(texts, "|")), q(source), w.finish, now()))
 	if fresh and X.started then
-		broadcast(ChaosI18n.msg("A new week: the world changes. %s (Adventure > Community).", table.concat(names, ", ")))
+		broadcast(ChaosI18n.msg("A new week: the world changes. %s (Social > Community).", table.concat(names, ", ")))
 	end
 	return w
 end

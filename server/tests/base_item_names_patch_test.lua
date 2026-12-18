@@ -3,6 +3,8 @@
 -- by id (name, article, plural), monster loot that named them becomes loot by id (Lua and XML), other mentions in the
 -- base data are renamed whole words only, the repository's own folders are left alone, a second run changes nothing.
 -- The fixture names are placeholders.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("base_item_names_patch_test", "mkdir", "rm")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

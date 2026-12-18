@@ -1013,6 +1013,118 @@ Lessons from the owner's rounds on Sunken Mirewood. Start every new plan from th
   so the monsters are spread evenly over the area, not packed in some spots and missing in others.
 - Show the rendered picture after each change, then wait for "approve".
 
+### Lessons from the owner's reference pictures (2026-12-17)
+Nineteen screenshots of other maps, sent by the owner "to learn from". Only the lessons are kept here, in words.
+No picture is in git. Each point says what the planner does today.
+- **Raised islands on a base soil.** Volcano hunts: grey cobble platforms one floor up, rimmed by a dark cliff,
+  over red volcanic soil. Rings of plateau hold a pool or a ring of lava inside. Today: plateaus (O744), and
+  `plateaus.pool` (O1054) puts a lava pool on each top with a walkable ring round it.
+- **Veins between pools.** Thin winding lines of lava or blood cracks run from pool to pool over the floor, as
+  decoration on walkable ground. They tie the rooms together and point the way. Today: plan field `veins`
+  (O1054) draws the walkable lava cracks from pool to pool.
+- **Pools hug the cliffs.** Lava and blood pools sit at the foot of a wall or cliff, in bays, not in the open middle
+  of a room. Today: pools are placed by the zone's patches with no wall rule (gap).
+- **Light pools in a rhythm.** Lit circles overlap evenly. In tombs, braziers stand at a fixed step along every
+  corridor wall. Today: lights by density and spacing, no wall rhythm.
+- **Alcoves that repeat.** Long walls of temples hold the same short set of props in every bay: rubble, a vase, a fire,
+  a plant. The repetition reads as built on purpose. Today: decoration is scattered, never repeated by bay (gap).
+- **Symmetry for built places only.** Temples, statue galleries and boss arenas are mirror images: pillars or crystal
+  spikes at the corners, a central altar, stairs in pairs. Open hunts stay asymmetric (rule above). Today: the
+  asymmetry rule applies to everything but the room prefabs; no symmetric arena mode (gap).
+- **Statue gallery.** Statues on pedestals in two rows, each on a patch of a second floor (a grate or a blood net),
+  a lit table at the head. Today: none.
+- **Small decor everywhere, big props in clusters.** Hunts carry a small item (dead bush, ember, crystal, pebble)
+  every few tiles over the whole floor. Trees, rocks and bone piles stand in groups of 2-4. Today: kits and clusters
+  (O743) do this; the reference density of small decor is higher than ours.
+- **Towns live.** Tilled fields fenced off, cut logs, a well, a pond with lily pads, dirt trails between the houses,
+  every house furnished with a carpet in the middle of its main room. Desert towns: houses with broken walls, cracked
+  darker trails, a pyramid at the end of the main street. Today: buildings and ruins (O515, O740), no fields or trails.
+- **Shores have two edges.** Grass meets sand softly, sand meets water with a bright foam line, and grass on a cliff
+  meets water with a brown earth lip. Rocks in the water carry foam too. Today: sand shores (O739); no foam on rocks.
+- **Dark interiors.** A vampire hall is nearly black, lit only by red candles and lamps, with long tables, coffins and
+  a red carpet down the middle. Darkness is part of the look. Today: light is a density, there is no dark theme.
+
+Second batch (19 pictures and a video, same day):
+- **Avenues with a beat.** A walkway on top of a wall crosses a lava field with paired braziers at a fixed step on both
+  sides. A snow temple has two rows of lit pillars along a carpet runner with inlays. Each pair sits the same distance
+  from the last. This is the strongest pattern of the batch. Today: none (gap, joins "Alcoves that repeat").
+- **Built over the hazard.** Halls stand on arches over lava, with lava running under every arch. Raised platforms of
+  an arena are joined by short bridges over the lower ground. Today: bridges and fords over water only (O739).
+- **Nature takes the edges of built floors.** Snow drifts, ice and moss spill over the temple tiles at the edges and in
+  the corners. A built floor is never a clean rectangle. Today: ruin share breaks walls (O740), not the floor edges.
+- **Large tone patches.** Every biome lays 2-4 tones of its own ground (light and dark sand, light and dark ice, three
+  earth shades) in big organic blobs, 6-20 tiles across. The variety comes from the blobs, not from noise per tile.
+  Today: plan field `tones` (O1054), 2-4 tones of the biome's second grounds in blobs 6-20 tiles across.
+- **Ridges that wind.** Desert and canyon hunts are cut by long winding rock ridges, one tile of cliff with a rim, with
+  boardwalks crossing between them. Today: plan field `ridges` (O1054), one tile of mountain with its rim, cut open
+  every few tiles; no boardwalk yet.
+- **Arena of four biomes.** One square boss arena whose four corners each melt into a different biome: lava, bones,
+  ice and a swamp with water. Today: one theme per zone.
+- **Floating ruins.** Pieces of a built dungeon float over black void, with big crystal spikes sticking out of the void
+  around them. Today: the sky kit has a void with a lip (O906); no spikes in the void.
+- **A village round a square.** A small island village: four houses with different roofs round a cobbled crossroads,
+  a fountain or a compass rose in the middle, gardens and rocks to the shore. Today: buildings stand along the paths.
+- **Frozen lakes.** Deep dark water with a ring of lighter ice shelf, snow banks on the shelf. Trees stand in dense
+  clumps on snow mounds and the rest stays open. Today: lakes have one shore ring.
+
+Third batch (20 pictures, same day):
+- **A ring of lights round the boss.** A square arena floating on a blood sea: 12 braziers in a ring round a caged
+  altar, tall bone spikes on every outer pillar, black root shadows where the platform meets the sea. The ring is the
+  shape players read as "boss here". Today: none (joins "Symmetry for built places only").
+- **Shrine of four.** A statue on a patch of cracked tiles with a brazier at each corner of the patch. Small, easy to
+  drop into any hunt as a landmark or a quest spot. Today: none (gap; a prefab would do).
+- **Guards at the crossing.** Every bridge and gate is flanked by a pair of statues or obelisks at its ends. Today:
+  bridges stand bare.
+- **Chasms crossed by wood.** Desert canyons hold black chasm pits between the ridges, crossed by plank bridges,
+  boardwalks that turn at right angles, and long logs laid over the gap. Today: plan field `chasms` (O1054), black pits with a rock rim and straight plank
+  bridges; no turning boardwalk or log yet.
+- **Vents in the lava.** A lava corridor has walls on both sides and diagonal grates over lava channels below them.
+  Today: none.
+- **Ruins on four sides.** A ruined temple in a forest is a square with stairs up from every side and a dark pit in the
+  middle; an octagon ruin has a checker floor broken by dirt. Today: ruins are houses with gaps (O740).
+- **Cliffs as thin ridges.** Ice and rock cliffs run as one-tile winding ridges with a stair cut through them, so a
+  plain floor is split into terraces without blocking the view. Same lesson as "Ridges that wind"; seen again in the
+  owner's own "after" pictures. Today: plan field `ridges` (O1054).
+- **Trophy plaza.** A cross-shaped plaza on arches over the sea, a cage on every arm holding a monster on show, a
+  waterfall under one arch. A good shape for a hall of bosses beaten. Today: the trophy system (O932) has no hall.
+- **Two water tones.** Shallow turquoise and deep blue in big blobs, a rope bridge over the deep channel between two
+  green shores. Today: water families exist; the planner lays one tone per lake.
+
+Fourth and fifth batches (39 pictures, same day):
+- **Island hunt in a lava sea.** A whole hunt as land masses in a lava sea, joined by stone bridges, each mass cut by
+  winding ridges into terraces, with a temple, a grate pit and a chasm as landmarks. A clear shape for a full hunt.
+  Today: plan field `islands` (O1054) floods a floor as a water or lava sea round the zones, the paths as bridges of
+  planks or cobbled pavement, and ridges cut the large islands; no temple or grate pit yet.
+- **Pits and chasms framed by walls.** Dark chasm or tar fields inside a built floor, ringed by a wall, crossed by
+  a plank bridge, logs or a grate. Today: none (joins "Chasms crossed by wood").
+- **Boss on a skull dais.** A huge skull prop over a circle dais at the head of a carpet runner, a pair of crystal
+  spikes and orbs at its sides, the hall floor broken by void cracks at the edges. Today: boss floor is a ground family
+  (O940s `bossFloor`), no dais or runner.
+- **Scaffolds and wrecks as landmarks.** Wooden scaffolds, a beached ship on a dock, a dock with barrels: big built
+  props that tell a story, one per area. Today: decoration kits hold small props only.
+- **Plazas with a centre.** A statue on a raised pedestal ringed by four pillars, a grid of tiles round it; a fountain
+  between two guard statues at a water gate. Same family as "Shrine of four" and "Guards at the crossing".
+- **Treasure spots.** A pile of gold coins spilling out of a ruined corner, a chest and weapon racks in a side room.
+  Small rewards for looking around. Today: chests exist (O1032), gold piles as decor do not.
+- **Water ruins.** A broken stone pier into shallow water, lily pads and rocks in the water, a ruined wall half sunk.
+  Today: water has no ruin pieces.
+- **Lava falls over a wall.** Lava runs down the outside of a built wall in long streaks. Today: waterfalls only (O943).
+
+Sixth batch (20 pictures, same day):
+- **Light pools as the look.** Volcano and swamp hunts at night: every few tiles a light source (red crystal, ember,
+  torch) casts a soft pool, and the map reads as warm islands on a dark ground. Grey stone plateaus with a dark rim
+  sit on red soil, rings of plateau enclose lava. Same as "Raised islands" and "Light pools in a rhythm"; the strongest
+  example of both.
+- **Streams in the forest.** A one-tile stream winds across a clearing, a fallen giant log in the middle, flowers and
+  bushes on the stream banks. Today: rivers are wide (O739); no one-tile stream.
+- **Desert town of ruined walls.** Sandstone wall stubs, not whole houses, make rooms along a cracked red trail,
+  braziers at the crossings, a pyramid at the top of the main street, palms and the sea at the edges. Same as
+  "Towns live" (desert line).
+- **Tomb in rings.** A square tomb of nested corridors: an outer ring of alcoves with fires, rubble and plants, an
+  inner ring, a treasure room in the centre. Lights at every corner. Same as "Alcoves that repeat".
+- **Temple of three crosses.** Three red cross mosaics in a row on a stone floor, guard statues at the gate. A pattern
+  laid three times reads as made on purpose.
+
 ### What is in git
 Only `plan.json` and `meta.json` (status, the owner's words, a note, level band, size, stats, and the sha256 of each compiled
 file). The `.otbm`, the frame, the spawn xml, the manifest and the pictures are made again from the plan by `build ID

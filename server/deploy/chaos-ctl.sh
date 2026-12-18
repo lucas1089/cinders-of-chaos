@@ -282,6 +282,13 @@
 #                               house_fix=dry-run|written|nothing|refused, map=, backup= (--write), server=started|start-failed
 #                               (--write); then the fixer's own lines. Exit 1 when the fixer refused (the map is unchanged) or
 #                               the server did not start again
+#   launch-wipe [--write]       the launch wipe of docs/LAUNCH.md section 7 (server/deploy/launch_wipe.py of the repo, its
+#                               table policy launch_wipe_tables.json): every character and its progress go, the accounts
+#                               stay (premium and coins to 0, payments, bans and links kept). No flag: the dry run, nothing
+#                               written. --write: a backup (backup), the server stopped, the wipe with that dump as its
+#                               backup, then the server started again when it ran (a world just installed stays stopped).
+#                               key=value lines: launch_wipe=dry-run|done|failed, backup=FILE, server=started|left-stopped|
+#                               start-failed; then the tool's lines. Exit 1 when the wipe refuses or a check fails
 #   house-store-check [--rescue [--write]]
 #                               the house item store check (O953, server/README.md "House item store check (O953)"):
 #                               server/tools/house_store_check.py of the repo on the server folder and the database of the
@@ -298,6 +305,11 @@
 #                               world (new map phase 1) (O963)"), read only: world= (empty: no world installed), map=
 #                               (config.lua mapName), worlds_dir= (CHAOS_WORLDS_DIR, default CHAOS_ROOT/worlds), then one
 #                               available=NAME line per folder of it that holds a world manifest (NAME.json)
+#   world-fetch NAME            a generated world from GitHub (owner 2026-12-17 "já pode colocar ele no live"): the asset
+#                               NAME.tar.gz of the release world-NAME of CHAOS_RELEASE_REPO through chaos_github.sh, at most
+#                               2 GB, unpacked into CHAOS_WORLDS_DIR/NAME (regular files only, no path out of the folder; a
+#                               folder already there is replaced only after the new one unpacked). key=value lines:
+#                               world_fetch=fetched|refused, world=, files=, bytes=, then why= on a refusal. Then world-install
 #   world-install NAME [--write]
 #                               a world of world_gen.py in place of the base map: server/tools/install_world.py of the repo.
 #                               NAME is a folder of CHAOS_WORLDS_DIR (letters, digits, . _ -) or an absolute path. No flag:
@@ -4141,6 +4153,55 @@ PY
     if [ "$hsrv" != started ] && [ "$hrc" -eq 0 ]; then hrc=1; fi
     exit "$hrc"
     ;;
+  launch-wipe)
+    lwwrite=0
+    for a in "$@"; do
+      case $a in
+        --write) lwwrite=1 ;;
+        *) die "launch-wipe [--write]" ;;
+      esac
+    done
+    [ -d "$REPO" ] || die "no repo $REPO (CHAOS_REPO)"
+    lwtool="$REPO/server/deploy/launch_wipe.py"
+    [ -f "$lwtool" ] || die "no $lwtool (CHAOS_REPO): update the server's repo first (update-apply)"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    [ -d "$ROOT/mariadb/bin" ] && PATH="$PATH:$ROOT/mariadb/bin"
+    lwdb=$( set -a; . "$ENVFILE"; set +a; echo "${CHAOS_DB_NAME:-chaos}" )
+    if [ "$lwwrite" -eq 0 ]; then
+      echo "launch_wipe=dry-run"
+      lwrc=0
+      python3 -I "$lwtool" --env-file "$ENVFILE" 2>&1 || lwrc=$?
+      [ "$lwrc" -eq 0 ] || exit 1
+      exit 0
+    fi
+    need_unit
+    lwbdir=${BACKUPDIR:-/var/backups/chaos}
+    lwstart=$(date +%s)
+    CHAOS_CTL_NO_SUDO=1 "$SELF" backup || die "launch-wipe: the backup failed; nothing changed"
+    lwdump=""
+    for f in "$lwbdir"/db/chaos-db-"$lwdb"-*.sql.gz; do
+      [ -s "$f" ] || continue
+      [ "$(stat -c %Y "$f")" -ge "$lwstart" ] || continue
+      lwdump=$f
+    done
+    [ -n "$lwdump" ] || die "launch-wipe: no new dump in $lwbdir/db; nothing changed"
+    echo "backup=$lwdump"
+    lwwas=$(systemctl is-active "$UNIT" 2>/dev/null || true)
+    if [ "$lwwas" = active ] || [ "$lwwas" = activating ]; then
+      systemctl stop "$UNIT" || die "launch-wipe: the server did not stop; nothing changed"
+    fi
+    lwrc=0
+    lwout=$(python3 -I "$lwtool" --env-file "$ENVFILE" --execute --confirm "WIPE $lwdb" --backup "$lwdump" 2>&1) || lwrc=$?
+    if [ "$lwrc" -eq 0 ]; then echo "launch_wipe=done"; else echo "launch_wipe=failed"; fi
+    printf '%s\n' "$lwout"
+    if [ "$lwwas" = active ] || [ "$lwwas" = activating ]; then
+      if systemctl start "$UNIT"; then echo "server=started"; else echo "server=start-failed"; exit 1; fi
+    else
+      echo "server=left-stopped"
+    fi
+    [ "$lwrc" -eq 0 ] || exit 1
+    exit 0
+    ;;
   house-store-check)
     # O953: the house item store (tile_store) against the installed map. Read only unless --rescue --write; the rescue needs
     # the server stopped (the engine keeps houses and mailboxes in memory), so this stops it and starts it again only when
@@ -4183,6 +4244,67 @@ PY
     if printf '%s\n' "$hsout" | grep -q '^house_store=refused'; then exit 1; fi
     printf '%s\n' "$hsout" | grep -q '^house_store=' || exit 1
     [ "$hsrc" -le 1 ] || exit 1
+    exit 0
+    ;;
+  world-fetch)
+    [ "$#" -eq 1 ] || die "world-fetch NAME"
+    fname=$1
+    [[ $fname =~ ^[A-Za-z0-9_][A-Za-z0-9._-]*$ ]] || die "world-fetch: NAME is letters, digits, . _ -"
+    need_gh
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    fdir=$(setting CHAOS_WORLDS_DIR "$ROOT/worlds")
+    mkdir -p "$fdir" || die "world-fetch: cannot make $fdir"
+    ftmp=$(mktemp -d "$fdir/.fetch-XXXXXX") || die "world-fetch: no temp folder in $fdir"
+    trap 'rm -rf "$ftmp"' EXIT
+    if ! chaos_gh_release_asset "$GH_REPO" "world-$fname" "$fname.tar.gz" "$ftmp/w.tar.gz" 2147483648; then
+      echo "world_fetch=refused"
+      echo "world=$fname"
+      echo "why=${CHAOS_GH_WHY:-download-failed}"
+      exit 1
+    fi
+    frc=0
+    fout=$(python3 -I - "$ftmp/w.tar.gz" "$ftmp/out" 2>&1 <<'PY'
+import os, sys, tarfile
+src, out = sys.argv[1], sys.argv[2]
+os.makedirs(out)
+n = size = 0
+with tarfile.open(src, 'r:gz') as t:
+    for m in t.getmembers():
+        raw = m.name
+        name = raw[2:] if raw.startswith('./') else raw
+        if m.isdir() and not raw.startswith('/') and '..' not in raw.split('/'):
+            continue
+        if not name or not m.isfile() or raw.startswith('/') or '..' in raw.split('/'):
+            sys.exit('refused: %s is not a plain file inside the folder' % m.name)
+        dst = os.path.join(out, name)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with t.extractfile(m) as f, open(dst, 'wb') as w:
+            while True:
+                b = f.read(1 << 20)
+                if not b:
+                    break
+                w.write(b)
+        n += 1
+        size += m.size
+if not any(f.endswith('.json') for f in os.listdir(out)):
+    sys.exit('refused: no world manifest (NAME.json) at the top of the archive')
+print('files=%d' % n)
+print('bytes=%d' % size)
+PY
+) || frc=$?
+    if [ "$frc" -ne 0 ]; then
+      echo "world_fetch=refused"
+      echo "world=$fname"
+      echo "why=$(printf '%s' "$fout" | tail -n 1)"
+      exit 1
+    fi
+    rm -rf "$fdir/$fname.old"
+    [ ! -e "$fdir/$fname" ] || mv "$fdir/$fname" "$fdir/$fname.old"
+    mv "$ftmp/out" "$fdir/$fname"
+    rm -rf "$fdir/$fname.old"
+    echo "world_fetch=fetched"
+    echo "world=$fname"
+    printf '%s\n' "$fout"
     exit 0
     ;;
   world-status|world-install|world-revert)

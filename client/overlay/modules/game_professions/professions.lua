@@ -6,7 +6,7 @@
 -- Left: the four gathering professions (level, experience bar, the tier they gather) and where to gather (areas with the
 -- nodes that are ready for you). Right: the Material Broker's board of the week (price x demand, sold today, carried) with
 -- Sell per material and Sell All; selling works next to a broker only, the server checks it.
--- Menu: Economy > Professions (ChaosTopBar.addEntry).
+-- Menu: Trade > Professions (ChaosTopBar.addEntry).
 
 local OPCODE = 195
 local V = ProfessionsView

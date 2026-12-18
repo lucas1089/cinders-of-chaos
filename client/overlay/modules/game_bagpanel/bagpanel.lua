@@ -1118,13 +1118,25 @@ end
 local function moveControls()
   local stock, controls, equipPanel = stockWindow(), child('controls'), child('equipPanel')
   if not stock or not controls or not equipPanel then return end
-  local layout, span = C.controlsLayout(controls:getWidth())
+  local phone = isPhone()
+  local layout, span, box
+  if phone then
+    layout, span, box = C.controlsLayoutMobile(controls:getWidth())
+  else
+    layout, span = C.controlsLayout(controls:getWidth())
+  end
   for id, at in pairs(layout) do
     local w = stock:recursiveGetChildById(id) or controls:getChildById(id)
-    if alive(w) then place(w, controls, 'parent', at[1], at[2]) end
+    if alive(w) then
+      place(w, controls, 'parent', at[1], at[2])
+      -- a phone: every box 32 x 32 (UI audit 2026-12-16), the panels keep their own height
+      if box and id ~= 'conditionPanel' and id ~= 'pvpModesPanel' then w:setSize({ width = box, height = box }) end
+    end
   end
   local stop = controls:getChildById('stopButton')
-  if alive(stop) then stop:setWidth(span) end
+  if alive(stop) then
+    if phone then stop:setSize({ width = span - box - C.CONTROLS_GAP, height = box }) else stop:setWidth(span) end
+  end
   local cond = controls:getChildById('conditionPanel')
   if alive(cond) then cond:setWidth(span) end
   if handlers.controlsOn ~= controls then

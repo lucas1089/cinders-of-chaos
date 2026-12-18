@@ -3,6 +3,8 @@
 -- epithets (en / pt-BR), level and growth, traits, appearing, who it may hurt, rewards and the anti-farm rules,
 -- expiry, the SQL, the client view, then nemesis.lua against a mocked engine (birth on a death, the kill that calls it,
 -- the warning and the spawn, growth, the guard, the avenge with the trophy, the party's bounty, logout, the opcode).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("nemesis_test", "grep")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -52,12 +54,15 @@ for name, v in pairs(ChaosOpcodes) do
 	ok(name == "nemesis" or v ~= ChaosOpcodes.nemesis, "opcode not shared with " .. name)
 end
 do
+	local scanned = 0
 	local p = io.popen("grep -rlE '(OPCODE|Opcode|opcode)[^0-9]{0,12}163\\b' ../client/overlay/modules data/scripts 2>/dev/null")
 	local out = p and p:read("*a") or ""
 	if p then p:close() end
 	for line in out:gmatch("[^\n]+") do
+		scanned = scanned + 1
 		ok(line:find("nemesis", 1, true) ~= nil or line:find("chaos_constants", 1, true) ~= nil, "163 only for the nemesis: " .. line)
 	end
+	POSIX.found(scanned, "the files naming 163 (the nemesis at least)")
 end
 -- the storage block is free: no other Chaos.storage value and no other config names 7102300 - 7102309
 for name, v in pairs(Chaos.storage) do
@@ -66,12 +71,15 @@ for name, v in pairs(Chaos.storage) do
 	end
 end
 do
+	local scanned = 0
 	local p = io.popen("grep -rlE '\\b710230[0-9]\\b' data/scripts data/lib 2>/dev/null")
 	local out = p and p:read("*a") or ""
 	if p then p:close() end
 	for line in out:gmatch("[^\n]+") do
+		scanned = scanned + 1
 		ok(line:find("nemesis", 1, true) ~= nil or line:find("chaos_constants", 1, true) ~= nil, "7102300 only for the nemesis: " .. line)
 	end
+	POSIX.found(scanned, "the files naming 7102300-7102309 (the nemesis at least)")
 end
 -- the SQL file and the core's CREATE TABLE describe the same columns
 do

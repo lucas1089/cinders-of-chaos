@@ -675,7 +675,7 @@ logout:register()
 -- Using an orb without a target (a plain "use", e.g. from a hotkey) only explains how to use it.
 local function useHint(player, orb, prefix)
 	player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player,
-		"%sUse the %s on an item: choose \"Use with\" on the orb, then click an item or a Rift Key in your backpack. The crafting bench (Economy > Crafting Bench) shows a preview first.", prefix and Chaos.t(player, prefix) or "", orb.name))
+		"%sUse the %s on an item: choose \"Use with\" on the orb, then click an item or a Rift Key in your backpack. The crafting bench (Trade > Crafting Bench) shows a preview first.", prefix and Chaos.t(player, prefix) or "", orb.name))
 end
 
 function ChaosCraftingUseOrb(player, orbItem, target, orbKey)

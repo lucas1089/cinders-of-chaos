@@ -6,6 +6,8 @@
 --   * the catalog of the highest group goes out in S/P/E parts under 8192 bytes that join back to the JSON
 --   * the stash actions go through the stash API (ChaosStash.staff*), never the stock Player:addItemStash or raw SQL
 --   * a few Chaos actions run against mocked systems
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("admin_panel_test", "ls")
 local checks, failures = 0, 0
 local realPrint = print
 local function check(c, m)
@@ -60,15 +62,18 @@ local FILES = {"actions_players", "actions_server", "actions_world", "actions_ec
 	"actions_chaos_player", "actions_chaos_bosses", "actions_chaos_instances", "actions_chaos_social", "actions_staff_tools",
 	"actions_pack30_gallery"}
 for _, f in ipairs(FILES) do dofile("data/scripts/chaos/admin/" .. f .. ".lua") end
+local scanned = 0
 local okLs, ls = pcall(io.popen, "ls data/scripts/chaos/admin")
 if okLs and ls then
 	local listed = {}
 	for _, f in ipairs(FILES) do listed[f .. ".lua"] = true end
 	for name in ls:lines() do
+		scanned = scanned + 1
 		if name:match("^actions_.*%.lua$") then check(listed[name], "every actions file is loaded by this test: " .. name) end
 	end
 	ls:close()
 end
+POSIX.found(scanned, "the admin action files")
 
 -- ---------------------------------------------------------------- players
 local online = {}

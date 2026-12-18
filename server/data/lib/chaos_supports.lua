@@ -781,7 +781,7 @@ function S.description(typeIndex, level)
 	if note ~= "" then
 		text = text .. " " .. note
 	end
-	return text .. " Use it to open the spell supports (Character > Spell Supports)."
+	return text .. " Use it to open the spell supports (Hero > Spell Supports)."
 end
 
 return S

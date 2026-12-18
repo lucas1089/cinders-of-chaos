@@ -4,6 +4,8 @@
 -- wings and validate with the real cores; the generated decoration ids match the manifest; the monster looks match the
 -- picks file and the twelve monster files carry them; forced off, no config names a pair 26 look and the decoration
 -- helper falls back.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("owner_art_test", "grep")
 CONST_ME_FIREWORK_YELLOW = CONST_ME_FIREWORK_YELLOW or 29 -- shop_config.lua reads it
 dofile("data/scripts/chaos/chaos_constants.lua")
 dofile("data/scripts/chaos/transmog_core.lua")

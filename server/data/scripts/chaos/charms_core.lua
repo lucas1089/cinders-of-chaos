@@ -556,7 +556,7 @@ function C.describe(cfg, charm)
 	if u then
 		lines[#lines + 1] = u.signatureText
 	end
-	lines[#lines + 1] = "Place it in your charm grid (Character > Charms)."
+	lines[#lines + 1] = "Place it in your charm grid (Hero > Charms)."
 	return lines
 end
 

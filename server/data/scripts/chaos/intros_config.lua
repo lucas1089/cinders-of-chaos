@@ -44,12 +44,12 @@ return {
 	-- NEVER reorder or insert: the bits are by index; add new introductions at the end (up to 30)
 	intros = {
 		{key = "outfit", after = "warden", level = 10, system = "outfit",
-			text = T("Make the character yours: the Customise Character window (Character > Outfit) changes your look, colours and effects.",
+			text = T("Make the character yours: the Customise Character window (Hero > Outfit) changes your look, colours and effects.",
 				"Deixe o personagem com a sua cara: a janela Personalizar Personagem (Personagem > Outfit) muda a aparência, as cores e os efeitos.")},
 		{key = "tips", after = "trolls", level = 10, system = "firsthour", text = nil},
 		{key = "unlocks", after = "tusks_in", level = 11, system = "unlocks", text = nil},
 		{key = "goals", after = "gear", level = 12, system = "goals",
 			text = T("Next Goals is open: the tracker on the left now also lists what to do at your level (Adventure > Next Goals).",
-				"Próximos objetivos liberado: o rastreador à esquerda agora também mostra o que fazer no seu nível (Adventure > Próximos objetivos).")}
+				"Próximos objetivos liberado: o rastreador à esquerda agora também mostra o que fazer no seu nível (Aventura > Próximos objetivos).")}
 	}
 }

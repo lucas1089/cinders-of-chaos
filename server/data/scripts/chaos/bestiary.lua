@@ -1139,7 +1139,16 @@ end
 -- ---------------------------------------------------------------- events
 local startup = GlobalEvent("ChaosBestiaryStartup")
 function startup.onStartup()
-	ensureTables()
+	if ensureTables() then
+		-- O1044: the kills of a renamed monster move to its new name before any login reads them
+		-- O1049: stop at the first failure; the DELETE after a refused INSERT would lose the kills. The next start tries again.
+		for _, q in ipairs(C.renameStatements(cfg, db.escapeString)) do
+			if not db.query(q) then
+				print("[ChaosBestiary] rename stopped: " .. q:sub(1, 120))
+				break
+			end
+		end
+	end
 	X.build()
 	wrapBounty()
 	return true

@@ -251,7 +251,18 @@ local function tickPanel()
   tickEvent = scheduleEvent(tickPanel, 250)
 end
 
+-- the window's Leave Tower shows only inside a run (audit 25: it was offered in town), Enter Tower only outside one
+local function updateWindowButtons()
+  if not infinityTowerWindow then return end
+  local inRun = type(towerState) == 'table' and towerState.inRun == true
+  local leave = infinityTowerWindow:recursiveGetChildById('leaveButton')
+  if leave then leave:setVisible(inRun) end
+  local enter = infinityTowerWindow:recursiveGetChildById('enterButton')
+  if enter then enter:setEnabled(not inRun) end
+end
+
 function updateSkipButton()
+  updateWindowButtons()
   local view = TowerSkip.view(towerState)
   if view.visible and not skipPanel then
     local root = gameRoot()
@@ -487,6 +498,7 @@ function show(data)
     populatePodium()
   end
 
+  updateWindowButtons()
   infinityTowerWindow:show()
   infinityTowerWindow:raise()
   infinityTowerWindow:focus()

@@ -1,0 +1,18 @@
+# Map audit fixes of 2026-12-16 on the base map (patch_map_audit_fixes.py, install step auditfixes, server/README.md
+# "Map audit fixes (O1043)"). Each row was drawn from the installed map before it was written; see the README for the
+# rows of the audit that were looked at and left.
+x,y,z,action,item,with,text,why
+32340,32208,6,add,5359,5152,"Black Osric, curios bought",shop sign of Black Osric: the skull flag wall sign on the wall south of his room
+32360,32209,6,add,5334,1025,"Varon, scrolls and notebooks",shop sign of Varon: the scroll wall sign beside his door on the hallway
+32382,32172,7,add,5360,1025,Shipwright Trader,shop sign of the Shipwright Trader: the plain wall sign on his house facing the dock
+32334,32204,8,add,5357,1037,"Mordvane, weapons",shop sign of Mordvane: the sword wall sign on the north wall of his cellar shop, the west corner clear of the ladder
+32775,31170,7,swap,5516,5515,,the ramp up from 32774 31170 8 landed on a closed door of the Halls of Stillness: the open door of its pair
+33472,31297,9,remove,23032,,,"the walkway between the two doors of the Old Sanctuary of the Ash King, where the ramps up from 33473-33475 31296 10 land, was closed by invisible blockers"
+33473,31297,9,remove,23032,,,invisible blockers over the walkway where a ramp up from floor 10 lands
+33474,31297,9,remove,23032,,,invisible blockers over the walkway where a ramp up from floor 10 lands
+33475,31297,9,remove,23032,,,invisible blockers over the walkway where a ramp up from floor 10 lands
+33476,31297,9,remove,23032,,,invisible blocker over the walkway between the two doors
+32311,31936,7,add,1480,4539,,Isle of Hush: street lamp west of the path from the temple
+32321,31937,7,add,1480,4526,,Isle of Hush: street lamp east of the path by the fountain
+32313,31941,7,add,1480,4526,,Isle of Hush: street lamp west of the arrival platform
+32319,31942,7,add,1480,4540,,Isle of Hush: street lamp east of the arrival platform

@@ -107,5 +107,28 @@ try:
 finally:
     shutil.rmtree(d)
 
+# client pair 122: the Cursed Chest 32281 wears the shadow chest 48488 (animated), and back below it
+srv = tempfile.mkdtemp()
+try:
+    d = os.path.join(srv, 'data')
+    os.makedirs(os.path.join(d, 'items'))
+    stock = item_node(12664, 4073, flags=9, group=2, extra=((0x2A, b'\x03\x00\x1d\x00'),))
+    open(os.path.join(d, 'items', 'items.otb'), 'wb').write(otb([stock, item_node(2160, 3031)]))
+    open(os.path.join(d, 'items', 'items.xml'), 'w').write('<items>\n</items>\n')
+    open(os.path.join(srv, 'config.lua'), 'w').write('chaosClientPair = 121\n')
+    check(C.main([d]) == 0, 'pair 121: install')
+    old = open(os.path.join(d, 'items', 'items.otb'), 'rb').read()
+    open(os.path.join(srv, 'config.lua'), 'w').write('chaosClientPair = 122\n')
+    check(C.main([d]) == 0, 'pair 122: install')
+    new = open(os.path.join(d, 'items', 'items.otb'), 'rb').read()
+    kk = {x[2]: x for x in scan(new)[0]}
+    check(kk[32281][3] == 48488 and kk[32281][5] == 9 | (1 << 24), 'pair 122: the shadow chest 48488, animated')
+    check(kk[32282][3] == 38643 and kk[32283][3] == 38644, 'pair 122: the older looks unchanged')
+    check(C.main([d]) == 0 and open(os.path.join(d, 'items', 'items.otb'), 'rb').read() == new, 'pair 122: second run changes nothing')
+    open(os.path.join(srv, 'config.lua'), 'w').write('chaosClientPair = 121\n')
+    check(C.main([d]) == 0 and open(os.path.join(d, 'items', 'items.otb'), 'rb').read() == old, 'back to pair 121: the one-tile look')
+finally:
+    shutil.rmtree(srv)
+
 print('install_cursed_chest_test: %s' % ('OK' if not failed else 'FAILED %d' % failed))
 sys.exit(1 if failed else 0)

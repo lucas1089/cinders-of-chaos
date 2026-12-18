@@ -1,5 +1,5 @@
 -- Town Portal: every character can open a portal home, from the action bar (the spell "Town Portal", words
--- "ash domh", data/spells/chaos/shared/town_portal.lua) or from the menu (Character > Town Portal, client
+-- "ash domh", data/spells/chaos/shared/town_portal.lua) or from the menu (Hero > Town Portal, client
 -- game_townportal). Numbers and the portal styles: townportal_config.lua; pure logic: townportal_core.lua
 -- (server/tests/townportal_test.lua). Overview: server/README.md "Town Portal".
 --
@@ -157,7 +157,7 @@ function T.storeUnlock(unlockName)
 	end
 	return {
 		name = "the portal style " .. s.name,
-		done = "Choose it in Character > Portal Style.",
+		done = "Choose it in Hero > Portal Style.",
 		owned = function(player)
 			return player:getStorageValue(ST.storeOwnedBase + s.id) > 0
 		end,

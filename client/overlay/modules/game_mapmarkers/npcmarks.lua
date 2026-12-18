@@ -5,7 +5,8 @@
 -- the map panel, placed every frame from the camera and the walk offsets (npcmarkmath.lua, the same maths as the NPC
 -- dialogue's bubble), so it follows the NPC and the camera while either walks, is hidden on another floor and when the
 -- NPC leaves the screen, and costs nothing while no marked NPC is in view. Switched by the setting `npcmarks` of the map
--- marker settings (mapmarkers.lua setNpcMarks).
+-- marker settings (mapmarkers.lua setNpcMarks). O1031: a grey "?" for a quest in progress and a soft bob of the marks
+-- (M.bob: 1.5 art pixels, once a second).
 NpcMarks = {}
 local N = NpcMarks
 local M = NpcMarkMath
@@ -15,6 +16,7 @@ local creatures = {}  -- creature id -> {name, creature}: the NPCs the client kn
 local widgets = {}    -- creature id -> widget
 local tracks = {}     -- creature id -> {pos, from}: the last step of a creature (its walk offset)
 local enabled = true
+local bobOn = true    -- O1031: the marks bob softly (N.setBob; the live check turns it off for still pictures)
 local tickEvent
 
 local DIRS = { ['0,-1'] = 0, ['1,0'] = 1, ['0,1'] = 2, ['-1,0'] = 3, ['1,-1'] = 4, ['1,1'] = 5, ['-1,1'] = 6, ['-1,-1'] = 7 }
@@ -108,6 +110,7 @@ local function tick()
   local stretch = M.stretch(rect, vis, spriteSize)
   local cam = map:getCameraPosition() or player:getPosition()
   local camOff = walkOffset(player, spriteSize)
+  local now = g_clock and g_clock.millis and g_clock.millis() or 0
   local shown = {}
   for _, e in ipairs(list) do
     local entry = creatures[e.id]
@@ -121,6 +124,9 @@ local function tick()
         if okType and thingType and thingType.getDisplacementY then dispY = thingType:getDisplacementY() end
         local lift = c.getInformationLift and c:getInformationLift() or 0
         local x, y, w, h = M.place(rect, stretch, spriteSize, center, dispY, lift, 2)
+        if x and bobOn then
+          y = y + M.bob(now, stretch, M.phase(e.id)) -- O1031: the soft bob
+        end
         if x then
           local widget = widgetFor(e.id, e.mark, map)
           widget:setSize({ width = w, height = h })
@@ -188,6 +194,10 @@ function N.setEnabled(on)
     if tickEvent then removeEvent(tickEvent) tickEvent = nil end
     clearWidgets()
   end
+end
+
+function N.setBob(on)
+  bobOn = on ~= false
 end
 
 function N.reset()

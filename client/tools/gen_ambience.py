@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Biome ambience loops of game_chaosambience (O891): ten quiet beds synthesised here, our own work (no samples, no
+"""Biome ambience loops of game_chaosambience (O891): thirteen quiet beds synthesised here, our own work (no samples, no
 recorded audio).
 
   crypt    a low stone rumble, a slow moan of air, far drips in a long echo
@@ -12,6 +12,9 @@ recorded audio).
   sky      high thin air, slow glass chimes far apart
   town     a far crowd murmur, a smith's hammer in the distance, a bird
   shore    waves that roll in and pull back, gulls far off
+  hell     a furnace roar under the floor, slow low groans, chains and crackle far off (O1036)
+  void     almost nothing: a wide low hum that drifts, a thin airy shimmer, rare soft tones that fall (O1036)
+  plains   an open breeze over grass, a far bird now and then, crickets in the grass (O1036)
 
 Everything is rendered circular: filtered noise is shaped in the frequency domain of the whole loop, slow swells are
 whole numbers of cycles of the loop, events that run past the end wrap to the start and the echo is a circular
@@ -56,6 +59,7 @@ FIELDS = ['file', 'biome', 'seconds', 'lufs', 'peak_db', 'recipe', 'sha256']
 LOOPS = {
     'crypt': (32, 11), 'cave': (30, 12), 'forest': (36, 13), 'swamp': (32, 14), 'desert': (30, 15),
     'snow': (30, 16), 'lava': (28, 17), 'sky': (36, 18), 'town': (34, 19), 'shore': (32, 20),
+    'hell': (30, 21), 'void': (36, 22), 'plains': (34, 23),
 }
 
 
@@ -431,8 +435,68 @@ def synth_module():
             put(x, s, gull(rng), pan=rng.uniform(-0.9, 0.9), gain=rng.uniform(0.08, 0.15))
         return echo(rng, x, 1.2, 100, 7000, wet=0.2)
 
+    def chain(rng):
+        parts = []
+        for _ in range(rng.integers(3, 6)):
+            m = int(rng.uniform(0.05, 0.09) * RATE)
+            t = np.arange(m) / RATE
+            f0 = rng.uniform(900, 1400)
+            s = sum(np.sin(2 * np.pi * f0 * r * t) * np.exp(-t * (40 + 20 * i)) for i, r in enumerate([1.0, 2.6, 4.1]))
+            parts.append(s + 0.5 * filt(rng.standard_normal(m), 1500, 7000) * env(m, 0.0005, 0.008))
+            parts.append(np.zeros(int(rng.uniform(0.04, 0.14) * RATE)))
+        return np.concatenate(parts)
+
+    def groan(rng):
+        m = int(rng.uniform(1.6, 2.6) * RATE)
+        t = np.arange(m) / RATE
+        f = rng.uniform(70, 95) * (1 - 0.25 * t / t[-1])
+        ph = 2 * np.pi * np.cumsum(f) / RATE
+        s = np.sin(ph) + 0.6 * np.sin(2 * ph) + 0.35 * np.sin(3 * ph) + 0.2 * np.sin(5 * ph)
+        return filt(s, 50, 900) * np.sin(np.pi * np.arange(m) / m) ** 2
+
+    def fall(rng):
+        m = int(4.0 * RATE)
+        t = np.arange(m) / RATE
+        f = rng.uniform(300, 520) * (1 - 0.18 * t / t[-1])
+        ph = 2 * np.pi * np.cumsum(f) / RATE
+        return (np.sin(ph) + 0.3 * np.sin(1.5 * ph)) * env(m, 0.6, 3.0)
+
+    def hell(rng, n):
+        x = stereo(rng, n, lambda r: noise(r, n, 18, 120, tilt=-6)) * (0.55 + 0.45 * lfo(n, 5))
+        x += 0.4 * stereo(rng, n, lambda r: noise(r, n, 120, 700, tilt=-3)) * (0.3 + 0.7 * slow(rng, n, 0.15))
+        k = int(n / RATE * 6)
+        for s in rng.integers(0, n, k):
+            put(x, s, crackle(rng), pan=rng.uniform(-1, 1), gain=rng.uniform(0.2, 0.9))
+        for s in times(rng, n, 5, jitter=1.2):
+            put(x, s, groan(rng), pan=rng.uniform(-0.7, 0.7), gain=rng.uniform(0.25, 0.4))
+        for s in times(rng, n, 3, jitter=1.2):
+            put(x, s, chain(rng), pan=rng.uniform(-0.9, 0.9), gain=rng.uniform(0.06, 0.12))
+        return echo(rng, x, 2.2, 40, 3000, wet=0.45)
+
+    def void(rng, n):
+        t = np.arange(n) / RATE
+        secs = n / RATE
+        hum = np.sin(2 * np.pi * 41.0 * t) + 0.7 * np.sin(2 * np.pi * (41.0 + 5.0 / secs) * t) + \
+            0.3 * np.sin(2 * np.pi * 82.0 * t)
+        x = 0.35 * np.vstack([hum, np.roll(hum, RATE // 2)]) * (0.5 + 0.5 * slow(rng, n, 0.05))
+        x += 0.3 * stereo(rng, n, lambda r: noise(r, n, 2500, 9000, tilt=-3)) * slow(rng, n, 0.04)
+        x += 0.25 * stereo(rng, n, lambda r: noise(r, n, 60, 300, tilt=-6))
+        for s in times(rng, n, 4, jitter=1.0):
+            put(x, s, fall(rng), pan=rng.uniform(-0.8, 0.8), gain=rng.uniform(0.08, 0.14))
+        return echo(rng, x, 5.0, 60, 6000, wet=0.6)
+
+    def plains(rng, n):
+        gust = 0.3 + 0.7 * slow(rng, n, 0.09)
+        x = stereo(rng, n, lambda r: noise(r, n, 200, 4500, tilt=-4)) * gust
+        x += 0.2 * stereo(rng, n, lambda r: noise(r, n, 30, 200, tilt=-6))
+        for s in times(rng, n, 6, jitter=1.4):
+            put(x, s, chirp(rng), pan=rng.uniform(-1, 1), gain=rng.uniform(0.08, 0.2))
+        for s in times(rng, n, 9, jitter=1.4):
+            put(x, s, cricket(rng), pan=rng.uniform(-1, 1), gain=rng.uniform(0.08, 0.14))
+        return echo(rng, x, 0.8, 200, 7000, wet=0.15)
+
     beds = {'crypt': crypt, 'cave': cave, 'forest': forest, 'swamp': swamp, 'desert': desert, 'snow': snow,
-            'lava': lava, 'sky': sky, 'town': town, 'shore': shore}
+            'lava': lava, 'sky': sky, 'town': town, 'shore': shore, 'hell': hell, 'void': void, 'plains': plains}
 
     def render(biome):
         secs, seed = LOOPS[biome]

@@ -22,7 +22,7 @@ return function()
 			category.offers[#category.offers + 1] = {kind = "unlock", unlock = "hideout_" .. d.key, icon = icon,
 				cost = d.source.price, name = d.name, gift = true,
 				description = string.format("Hideout decoration (%s), for every character of your account. Cosmetic only: " ..
-					"it changes how your hideout looks and nothing else. Character > Hideout.", CAT[d.cat] or d.cat)}
+					"it changes how your hideout looks and nothing else. Hero > Hideout.", CAT[d.cat] or d.cat)}
 		end
 	end
 	return category

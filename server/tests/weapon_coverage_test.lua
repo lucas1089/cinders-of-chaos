@@ -1,6 +1,8 @@
 -- Run from the server/ folder: luajit tests/weapon_coverage_test.lua (and lua5.3; CI runs both)
 -- The weapon coverage audit (tools/weapon_coverage.lua, weapon_coverage_config.lua): bands, who may wield what, the
 -- flags (zero, too few, too weak), known gaps, the gear set curves equal the installer's, and the real data passes.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("weapon_coverage_test", "find", "sort")
 
 local n = 0
 local function eq(a, b, m)
@@ -12,6 +14,7 @@ end
 
 WEAPON_COVERAGE_NO_MAIN = true
 local C = dofile("tools/weapon_coverage.lua")
+POSIX.found(next(C.chaosMonsterLoot()) and 1 or 0, "the loot of the Chaos monster files")
 local cfg = dofile("tools/weapon_coverage_config.lua")
 
 -- ---------------------------------------------------------------- bands

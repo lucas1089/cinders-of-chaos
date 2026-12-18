@@ -183,6 +183,8 @@ function M.getRect()
   if not alive(win) or state.hidden then return nil end
   return win:getRect()
 end
+-- the hotbar moved or changed size: a chat on its first place follows it (a saved place only stays clamped)
+function M.reflow() if active then place() end end
 function M.subscribe(fn) listeners[#listeners + 1] = fn end
 function M.unsubscribe(fn)
   for i = #listeners, 1, -1 do if listeners[i] == fn then table.remove(listeners, i) end end
@@ -429,6 +431,7 @@ end
 
 -- ---------------------------------------------------------------- polling: typing and fading
 local wasDown = false
+local lastBarKey
 local function poll()
   pollEvent = nil
   if not active then return end
@@ -454,6 +457,15 @@ local function poll()
   -- the base console panel was destroyed and rebuilt, or taken back into its own panel: take it again
   if alive(content) and (not alive(consolePanel) or consolePanel:getParent() ~= content) then pcall(takeConsole) end
   fitTabRow()
+  -- the hotbar came, went or moved: a chat on its first place follows it (owner 2026-12-17: it sat under the globe)
+  if settings.x == nil and not (drag and drag.active) then
+    local hb = hotbarRect()
+    local key = hb and (hb.x .. ',' .. hb.y .. ',' .. hb.width .. ',' .. hb.height) or ''
+    if key ~= lastBarKey then
+      lastBarKey = key
+      place()
+    end
+  end
   pollEvent = scheduleEvent(poll, POLL_MS)
 end
 

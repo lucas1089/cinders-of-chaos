@@ -21,7 +21,10 @@ return {
 	-- used while 32311 is not installed. legacyItemIds: the 2 x 2 look of pair 45 (32310, client 38657) that earlier installs
 	-- put on the map; it stays an item type, and the map step moves every chest of it to 32311 (read by
 	-- tools/patch_reward_chests.py only). server/README.md "Reward chests"
-	chest = {itemId = 32311, fallbackId = 21584, legacyItemIds = {32310}, actionId = 47402},
+	-- eventItemId (O1032): the rift chest itself is the event reward chest 32313 (tools/install_reward_chest.py; the one-tile look
+	-- below client pair 122, the rune-bound event chest 48484 from it), so the quest chests (itemId) can look otherwise; while 32313
+	-- is not installed the rift falls back to itemId, then fallbackId
+	chest = {itemId = 32311, eventItemId = 32313, fallbackId = 21584, legacyItemIds = {32310}, actionId = 47402},
 	maxTier = 15,
 
 	-- ------------------------------------------------------------------ opening

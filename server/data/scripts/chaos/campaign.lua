@@ -112,6 +112,11 @@ function X.active()
 	return cfg.enabled and X.idx ~= nil
 end
 
+-- the town of the first act's city while the campaign world runs, else nil (newplayer.lua NP.settleHome)
+function X.startTown()
+	return X.active() and K.startTown(X.idx) or nil
+end
+
 -- ---------------------------------------------------------------- player state
 local function storage(player, off)
 	return math.max(0, tonumber(player:getStorageValue(ST.base + off)) or 0)
@@ -200,8 +205,27 @@ local function stepsOf(act)
 	return X.steps[act.id]
 end
 
+local function levelOf(player)
+	local ok, lv = pcall(function() return player:getLevel() end)
+	return ok and tonumber(lv) or nil
+end
+
+-- O1038: the hold of a step above the character's level (K.levelHold), nil when the level is there
+local function holdOf(player, step)
+	local lv = levelOf(player)
+	if not lv then
+		return nil
+	end
+	return K.levelHold(X.idx, step, lv)
+end
+
+local function stepText(player, step, kills, hold)
+	local key, args = K.questLine(step, kills, hold)
+	return Chaos.t(player, M[key], (table.unpack or unpack)(args))
+end
+
 local function sayStep(player, step, kills)
-	local key, args = K.questLine(step, kills)
+	local key, args = K.questLine(step, kills, holdOf(player, step))
 	return say(player, true, M[key], (table.unpack or unpack)(args))
 end
 
@@ -217,18 +241,100 @@ local function sayChapter(player, act)
 	return say(player, true, M.qChapter, ch.n or act.index, T(ch.name), T(ch.intro))
 end
 
--- the act done: its bit (the gate after it), the campaign finished after the last act
+-- O1038: the act's reward (K.actReward), once: only when its bit is set now. Gold to the bank, items through the inbox
+local function income()
+	if X.income == nil then
+		local ok, e = pcall(dofile, "data/scripts/chaos/embercache_config.lua")
+		X.income = ok and type(e) == "table" and e.income or false
+	end
+	return X.income or nil
+end
+
+local function goldOf(row)
+	local MQ = rawget(_G, "ChaosMainQuestCore")
+	if not (MQ and MQ.income) then
+		pcall(dofile, "data/scripts/chaos/mainquest_core.lua")
+		MQ = rawget(_G, "ChaosMainQuestCore")
+	end
+	local points = income()
+	if not (MQ and MQ.income and points) then
+		return 0
+	end
+	return math.floor(MQ.income(points, row.level) * (tonumber(row.mins) or 0) / 60 / 100 + 0.5) * 100
+end
+X.goldOf = goldOf
+
+local function itemName(id)
+	local ok, n = pcall(function() return ItemType(id):getName() end)
+	return ok and n and n ~= "" and n or tostring(id)
+end
+
+function X.payAct(player, act)
+	local isLast = act == X.idx.lastAct
+	local rw = K.actReward(Q, act, isLast, goldOf)
+	if not rw then
+		return nil
+	end
+	if rw.gold > 0 then
+		player:setBankBalance(player:getBankBalance() + rw.gold)
+		say(player, true, M.reward, tostring(rw.gold))
+	end
+	for _, it in ipairs(rw.items) do
+		if Chaos.giveOrInbox then
+			Chaos.giveOrInbox(player, it[1], it[2])
+		else
+			player:addItem(it[1], it[2])
+		end
+		say(player, true, M.rewardItem, it[2], itemName(it[1]))
+	end
+	local final = isLast and Q.final or nil
+	if final then
+		if ChaosFactions and ChaosFactions.gain and final.repGain then
+			pcall(ChaosFactions.gain, player, "vigil", final.repGain, "mainquest", true)
+		end
+		if ChaosAchievements and ChaosAchievements.set and final.achievement then
+			pcall(ChaosAchievements.set, player, final.achievement, 1)
+		end
+	end
+	return rw
+end
+
+-- the act done: its bit (the gate after it), its reward (O1038, with quests on), the campaign finished after the last act
 function X.completeAct(player, act)
 	local mask = actMask(player)
 	if not K.hasBit(mask, act.index - 1) then
 		player:setStorageValue(ST.base + ST.acts, K.setBit(mask, act.index - 1))
 		say(player, true, M.actDone, X.idx.actBoss[act.id] or act.name)
+		if X.questsOn() and not act.post then
+			try("reward", X.payAct, player, act)
+		end
 	end
 	if act == X.idx.lastAct and storage(player, ST.finished) < 1 then
 		player:setStorageValue(ST.base + ST.finished, 1)
 		X.accounts[player:getAccountId()] = {done = true, at = os.time()}
 		say(player, true, M.finished)
+		-- O1038: the main quest's Chapter 8 takes over on this map (mainquest.lua W.resumeAfterCampaign)
+		local MQ = rawget(_G, "ChaosMainQuest")
+		if MQ and MQ.resumeAfterCampaign then
+			try("chapter 8", MQ.resumeAfterCampaign, player)
+		end
 	end
+end
+
+-- O1038: the account skip on the quest: a character of a finished account standing in a later act's zone plays that act
+function X.questSkip(player)
+	if storage(player, ST.finished) >= 1 then
+		return false
+	end
+	local mask = actMask(player)
+	local m = K.skipMask(X.idx, mask, player:getPosition())
+	if not m or not X.accountDone(player) then
+		return false
+	end
+	player:setStorageValue(ST.base + ST.acts, m)
+	player:setStorageValue(ST.base + ST.step, 0)
+	player:setStorageValue(ST.base + ST.kills, 0)
+	return true
 end
 
 -- one look at a character's quest: done steps move on, the act completes after its last step. announce: say the step
@@ -236,8 +342,10 @@ function X.questTick(player, announce)
 	if not X.questsOn() then
 		return nil
 	end
+	X.questSkip(player)
 	local act = K.currentAct(X.idx, actMask(player))
 	if not act then
+		X.refresh(player)
 		return nil
 	end
 	local steps = stepsOf(act)
@@ -247,7 +355,8 @@ function X.questTick(player, announce)
 		near = function(p)
 			return p and here.z == p.z and math.abs(here.x - p.x) <= r and math.abs(here.y - p.y) <= r
 		end,
-		unlocked = isUnlocked(player)
+		unlocked = isUnlocked(player),
+		level = levelOf(player)
 	}
 	local before = storage(player, ST.step)
 	local state = {step = before, kills = storage(player, ST.kills), bosses = storage(player, ST.bosses)}
@@ -264,14 +373,90 @@ function X.questTick(player, announce)
 	end
 	if i ~= before then
 		player:setStorageValue(ST.base + ST.step, i)
+		-- O1031: the giver's mark changes at once, not at poi.lua's next look (a finished act comes back here)
+		if ChaosPoi and ChaosPoi.sendMarks then
+			pcall(ChaosPoi.sendMarks, player)
+		end
 	end
 	if #done > 0 then
 		player:setStorageValue(ST.base + ST.kills, kills)
 	end
-	if announce or #done > 0 then
+	local hold = holdOf(player, steps[i])
+	local held = hold and hold.need or 0
+	X.holds = X.holds or {}
+	local wasHeld = X.holds[player:getId()]
+	X.holds[player:getId()] = held
+	if announce or #done > 0 or (wasHeld ~= nil and wasHeld ~= held) then
 		sayStep(player, steps[i], kills)
 	end
-	return {act = act, step = i, kills = kills}
+	X.refresh(player)
+	return {act = act, step = i, kills = kills, hold = hold}
+end
+
+-- ---------------------------------------------------------------- the quest log and the tracker (O1038)
+-- the goals tracker row of the open step (game_goals "welcome", sent on the goals opcode as the main quest's row is) and
+-- the chapter window (game_goals "mq", mainquest.lua W.sendState asks X.questState while the campaign replaces the quest)
+local function chapterNames(player)
+	local names = {}
+	local pt = Chaos.lang and Chaos.lang(player) == "pt-BR"
+	for _, act in ipairs(X.idx.acts) do
+		local ch = chapters()[K.chapterOf(Q, act) or ""]
+		local nm = ch and ch.name
+		names[act.index] = type(nm) == "table" and (pt and nm.pt or nm.en) or act.name
+	end
+	return names
+end
+
+function X.view(player)
+	if not X.questsOn() then
+		return nil
+	end
+	local act = K.currentAct(X.idx, actMask(player))
+	if not act then
+		return {rows = {}}
+	end
+	local steps = stepsOf(act)
+	local i = math.max(1, storage(player, ST.step))
+	local step = steps[i]
+	if not step then
+		return {rows = {}}
+	end
+	local kills = storage(player, ST.kills)
+	local hold = holdOf(player, step)
+	local target = K.questTarget(X.idx, act, step, player:getPosition(), hold)
+	return K.trackerView(act, steps, i, kills, stepText(player, step, kills, hold), target, Chaos.t(player, M.trackerTitle),
+		chapterNames(player)[act.index], hold)
+end
+
+X.sent = X.sent or {}
+function X.refresh(player, force)
+	local v = X.view(player)
+	if not v then
+		return false
+	end
+	local r = v.rows[1]
+	local sig = r and string.format("%s|%d|%s|%d/%d|%s", tostring(r.key), v.step or 0, r.title, r.progress, r.target,
+		r.where and r.where.pos and K.key(r.where.pos) or "") or "hidden"
+	local pid = player:getId()
+	if not force and X.sent[pid] == sig then
+		return false
+	end
+	X.sent[pid] = sig
+	local op = ChaosOpcodes and ChaosOpcodes.goals
+	if op then
+		Chaos.send(player, op, "welcome", v)
+	end
+	return true
+end
+
+function X.questState(player)
+	if not X.questsOn() then
+		return nil
+	end
+	local function line(act, s, i)
+		return stepText(player, s, 0, nil)
+	end
+	return K.questState(X.idx, actMask(player), math.max(1, storage(player, ST.step)), stepsOf, line, chapterNames(player))
 end
 
 -- the quest guide target of the character's open act quest step (questguide.lua source "campaign"); nil off a
@@ -286,14 +471,26 @@ function X.guideTarget(player)
 	end
 	local steps = stepsOf(act)
 	local i = math.max(1, storage(player, ST.step))
-	return K.questTarget(X.idx, act, steps[i], player:getPosition())
+	return K.questTarget(X.idx, act, steps[i], player:getPosition(), holdOf(player, steps[i]))
 end
 
--- a monster killed inside a copy of the current kill step's zone counts
-function X.onKill(player, target)
-	if not X.questsOn() or not target or not target:isMonster() or target:getMaster() then
-		return false
+-- O1031: the mark over the current act's quest giver (gold "!" to start, grey "?" while the act runs)
+function X.npcMarks(player)
+	if not X.active() or not X.questsOn() then
+		return {}
 	end
+	local act = K.currentAct(X.idx, actMask(player))
+	if not act then
+		return {}
+	end
+	return K.npcMarks(X.idx, act, stepsOf(act), storage(player, ST.step))
+end
+ChaosPoi = ChaosPoi or {}
+ChaosPoi.markSources = ChaosPoi.markSources or {}
+ChaosPoi.markSources.campaign = X.npcMarks
+
+-- a monster killed inside a copy of the current kill step's zone counts for one character
+local function countKill(player, target)
 	local act = K.currentAct(X.idx, actMask(player))
 	if not act then
 		return false
@@ -308,8 +505,49 @@ function X.onKill(player, target)
 		X.questTick(player)
 	elseif kills % (Q.killNote or 10) == 0 then
 		sayStep(player, step, kills)
+	else
+		X.refresh(player)
 	end
 	return true
+end
+
+-- the kill event (last hit and most damage both get it): the killer and its party members around it (O1038,
+-- K.creditKill), each once a monster (X.counted keeps the last monster counted for each character)
+X.counted = X.counted or {}
+function X.onKill(player, target)
+	if not X.questsOn() or not target or not target:isMonster() or target:getMaster() then
+		return false
+	end
+	local members
+	local okP, party = pcall(function() return player:getParty() end)
+	local shared = false
+	if okP and party then
+		members = {party:getLeader()}
+		for _, m in ipairs(party:getMembers() or {}) do
+			members[#members + 1] = m
+		end
+		local okS, v = pcall(function() return party:isSharedExperienceActive() end)
+		shared = okS and v == true
+	end
+	local dealt = {}
+	local okD, map = pcall(function() return target:getDamageMap() end)
+	for id in pairs(okD and type(map) == "table" and map or {}) do
+		dealt[id] = true
+	end
+	local api = {posOf = function(p) return p:getPosition() end, idOf = function(p) return p:getId() end,
+		dealt = function(id) return dealt[id] == true end, shared = shared}
+	local tid = target:getId()
+	local any = false
+	for _, p in ipairs(K.creditKill(player, members, api, Q.partyRange)) do
+		local pid = p:getId()
+		if X.counted[pid] ~= tid then
+			X.counted[pid] = tid
+			if countKill(p, target) then
+				any = true
+			end
+		end
+	end
+	return any
 end
 
 -- ---------------------------------------------------------------- copies
@@ -710,6 +948,12 @@ function X.setup()
 			n.signs = (n.signs or 0) + 1
 		end
 	end
+	-- O1030: the sign at the door of every stall
+	for _, e in ipairs(idx.shops or {}) do
+		if e.sign and X.writeSign({id = e.stall, sign = e.sign, signId = e.signId, text = e.text}) then
+			n.signs = (n.signs or 0) + 1
+		end
+	end
 	for _, city in ipairs(idx.cities) do
 		for _, tp in ipairs(city.portals) do
 			if takeOver(tp.at, cfg.aid.portal) then
@@ -725,7 +969,17 @@ function X.setup()
 	end
 	print(string.format("[ChaosCampaign] %s: %d acts, %d zones, %d gates, %d room portals, %d waypoint stones", tostring(idx.world),
 		#idx.acts, #idx.zones, n.gates, n.portals, n.stones))
-	if #(idx.npcs or {}) > 0 then
+	-- the places of the stones and of each zone's first start, one line each: the UI tour video walks to them (tools/ci/ui_tour.sh)
+	for _, st in ipairs(X.stones) do
+		print(string.format("[ChaosCampaign] stone %s at %d,%d,%d", tostring(st.city and st.city.id), st.pos.x, st.pos.y, st.pos.z))
+	end
+	for _, zone in ipairs(idx.zones) do
+		local s = zone.copies and zone.copies[1] and zone.copies[1].start
+		if s then
+			print(string.format("[ChaosCampaign] start %s at %d,%d,%d", tostring(zone.id), s.x, s.y, s.z))
+		end
+	end
+	if #(idx.npcs or {}) > 0 or #(idx.shops or {}) > 0 then
 		addEvent(function()
 			try("npcs", X.placeNpcs)
 		end, cfg.npcs.delayMs)
@@ -773,9 +1027,60 @@ function X.placeNpcs()
 			end
 		end
 	end
+	-- O1030: an NPC its own system placed (by the temple, or before the stalls) goes behind its stall's counter
+	local sr = cfg.npcs.shopRadius or r
+	for _, e in ipairs(X.idx.shops or {}) do
+		local ok, specs = pcall(Game.getSpectators, P(e.temple or e.pos), false, false, sr, sr, sr, sr)
+		local standing, found = {}, {}
+		for _, c in ipairs(ok and specs or {}) do
+			if c:isNpc() then
+				local p = c:getPosition()
+				standing[#standing + 1] = {name = c:getName(), pos = {x = p.x, y = p.y, z = p.z}}
+				found[#standing] = c
+			end
+		end
+		local act, i = K.npcAction(e, standing, 2 * sr)
+		if act == "move" then
+			local c, to = found[i], P(e.pos)
+			if pcall(c.teleportTo, c, to, true) then
+				pcall(c.setMasterPos, c, to)
+				moved = moved + 1
+			else
+				missed[#missed + 1] = e.name .. " (" .. tostring(e.city) .. ", stall)"
+			end
+		elseif act == "place" then
+			-- an NPC no placer put down (its base town is not on this world: Cantor Velith of town 11) stands in its stall
+			local okc, npc = pcall(ChaosNpcPlace.create, e.name, P(e.pos))
+			if okc and npc then
+				placed = placed + 1
+			else
+				missed[#missed + 1] = e.name .. " (" .. tostring(e.city) .. ", stall)"
+			end
+		end
+	end
 	print(string.format("[ChaosCampaign] %d city NPC(s) placed, %d moved to their spot%s", placed, moved,
 		#missed > 0 and ("; not placed: " .. table.concat(missed, ", ")) or ""))
 	return placed
+end
+
+-- O1030: the stall spot of an NPC for the placers that ask by temple or town (npc_place.lua, npc_booths.lua) -> a
+-- Position or nil (no campaign map, or no stall of that name there). The world maps an NPC to the city where its
+-- content starts, not to the base map's town: an NPC with no stall in the asked city answers with its stall elsewhere
+-- (the Archivist of base town 2 stands in the first city), so every placer puts it in the one stall.
+function X.shopSpot(name, temple, townId)
+	if not (X.active() and X.idx) then
+		return nil
+	end
+	local e = K.shopFor(X.idx, name, temple, townId)
+	if not e and type(name) == "string" then
+		for _, s in ipairs(X.idx.shops or {}) do
+			if s.name:lower() == name:lower() then
+				e = s
+				break
+			end
+		end
+	end
+	return e and P(e.pos) or nil
 end
 
 local startup = GlobalEvent("ChaosCampaignStartup")
@@ -837,7 +1142,15 @@ function X.watch()
 	try("instances", X.instancesTick)
 	X.atStart = X.atStart or {}
 	for _, player in ipairs(Game.getPlayers() or {}) do
-		local zone = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
+		-- O1052: a character inside a post-campaign zone it may not enter yet (on foot from the zone before) goes back
+		local sz, sboss, back = K.sealedHere(X.idx, player:getPosition(), function() return actMask(player) end,
+			function() return X.accountDone(player) end)
+		if sz then
+			player:teleportTo(back and P(back) or player:getTown():getTemplePosition(), true)
+			say(player, false, M.sealed, sboss or "?")
+			player:getPosition():sendMagicEffect(cfg.effects.refuse)
+		end
+		local zone = not sz and K.startArea(X.idx, player:getPosition(), cfg.startRadius) or nil
 		if zone then
 			X.unlock(player, zone)
 		end
@@ -933,7 +1246,11 @@ function X.onBossDeath(creature, killer, mostDamage)
 	end
 	local list = credited(creature, killer, mostDamage, rec)
 	for _, p in ipairs(list) do
-		if X.questsOn() then
+		if rec.act.post then
+			-- O1052: an act of the post-campaign has no quest: its boss opens the next one (and its first-kill point is
+			-- bosspoints.lua's)
+			X.completeAct(p, rec.act)
+		elseif X.questsOn() then
 			-- phase 2: the kill is the act quest's boss step; the act completes when its quest does
 			local bosses = storage(p, ST.bosses)
 			if not K.hasBit(bosses, rec.act.index - 1) then
@@ -1056,6 +1373,10 @@ kill:register()
 local logout = CreatureEvent("ChaosCampaignLogout")
 function logout.onLogout(player)
 	X.busy[player:getGuid()] = nil
+	X.sent[player:getId()], X.counted[player:getId()] = nil, nil
+	if X.holds then
+		X.holds[player:getId()] = nil
+	end
 	if X.atStart then
 		X.atStart[player:getGuid()] = nil
 	end

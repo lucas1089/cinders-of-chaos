@@ -4,7 +4,7 @@
      from the game menu. -->
 <npc name="Halvard Deedkeeper" script="halvard_deedkeeper.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="130" head="78" body="38" legs="95" feet="76" addons="3" />
+	<look type="1219" head="76" body="117" legs="95" feet="114" addons="3" />
 	<parameters>
 		<parameter key="message_greet" value="Good day, |PLAYERNAME|. A roof of your own? Ask for the {list} of free houses, or say {buy} and a name." />
 		<parameter key="message_farewell" value="A roof keeps the rain off, |PLAYERNAME|." />

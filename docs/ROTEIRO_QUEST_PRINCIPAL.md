@@ -9,7 +9,7 @@ As Brasas levaram os Guardiões da Vigília Cinzenta um a um. Quem sai vivo do t
 
 São 105 etapas em 7 capítulos, do nível 8 ao 500. Metade ou mais delas é caçar, coletar, explorar ou entregar.
 
-Depois de Vael, o Capítulo 8 (Além do Juramento) tem 17 etapas do nível 501 ao 2000: cada uma aponta um sistema do fim de jogo que já existe (Infinity Tower, Greater Rift, mapas de waystone, Ember Descent, chefes de bolso, dificuldades de masmorra, magias com rank e Formas, fragmentos e chefes de pináculo), uma a cada 75 a 150 níveis. Termina com o epílogo.
+Depois de Vael, o Capítulo 8 (Além do Juramento) tem 17 etapas do nível 501 ao 2000: cada uma aponta um sistema do fim de jogo que já existe (Infinity Tower, Greater Rift, mapas de waystone, Ember Descent, chefes de bolso, dificuldades de dungeon, magias com rank e Formas, fragmentos e chefes de pináculo), uma a cada 75 a 150 níveis. Termina com o epílogo.
 
 ## Itens de quest e grupo
 
@@ -74,7 +74,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 1.9 Equipe uma peça nova (nível 8)
 
 - Objetivo: Equipe uma peça nova
-- Dica: Equipe algo que não seja do kit inicial: monstros soltam, as lojas vendem. Economy > Item Finder mostra onde.
+- Dica: Equipe algo que não seja do kit inicial: monstros soltam, as lojas vendem. Comércio > Item Finder mostra onde.
 - Conclusão (Ysolde): Isso sim é uma armadura. O kit inicial era só para sair do templo.
 
 ### 1.10 Venda saque ao Comprador de Saque (nível 9)
@@ -86,7 +86,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 1.11 Configure o Autoloot (nível 9)
 
 - Objetivo: Configure o Autoloot
-- Dica: Economy > Auto Loot: escolha os itens que você sempre quer. O Filtro de Saque cuida do resto.
+- Dica: Caça > Auto Loot: escolha os itens que você sempre quer. O Filtro de Saque cuida do resto.
 - Conclusão (Ysolde): Mãos livres. Cadeira confortável para quem caça muito.
 
 ### 1.12 Mate 15 Minotauros (nível 10)
@@ -98,13 +98,13 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 1.13 Conclua um contrato do Bounty Board (nível 10)
 
 - Objetivo: Conclua um contrato do Bounty Board
-- Dica: Adventure > Bounty Board: aceite um contrato do seu nível, cumpra e receba o pagamento.
+- Dica: Aventura > Bounty Board: aceite um contrato do seu nível, cumpra e receba o pagamento.
 - Conclusão (Ysolde): Contrato cumprido. Nome limpo no quadro.
 
 ### 1.14 Pegue a Recompensa Diária e use o Market (nível 11)
 
 - Objetivo: Pegue a Recompensa Diária e use o Market
-- Dica: Adventure > Recompensa Diária uma vez por dia; Economy > Market: faça uma venda ou uma oferta de compra.
+- Dica: Aventura > Recompensa diária uma vez por dia; Comércio > Mercado: faça uma venda ou uma oferta de compra.
 - Conclusão (Ysolde): Constância e comércio: duas coisas que mantêm um guardião vivo.
 
 ### 1.15 Gaste seu primeiro ponto passivo (nível 12)
@@ -162,7 +162,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 2.6 Use o banco e o Supply Stash (nível 17)
 
 - Objetivo: Use o banco e o Supply Stash
-- Dica: Economy > Bank: deposite ouro. Tavish Coldhand cuida do seu Stash.
+- Dica: Comércio > Banco: deposite ouro. Tavish Coldhand cuida do seu Stash.
 - Conclusão (Ysolde): Ouro guardado e suprimento à mão. Metade da guerra é logística.
 
 ### 2.7 Mate 25 Gárgulas (nível 20)
@@ -189,10 +189,10 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 - Dica: As profissões abrem no nível 20. Pegue uma ferramenta com o Material Broker e colete um ponto.
 - Conclusão (Ysolde): Calos nas mãos. Bom sinal.
 
-### 2.11 Conclua uma tarefa do Bestiary (nível 20)
+### 2.11 Conclua uma task do Bestiary (nível 20)
 
-- Objetivo: Conclua uma tarefa do Bestiary
-- Dica: Bestiary: tarefas de abate dão experiência extra e revelam o que cada monstro solta.
+- Objetivo: Conclua uma task do Bestiary
+- Dica: Bestiary: tasks de abate dão experiência extra e revelam o que cada monstro solta.
 - Conclusão (Ysolde): Conhecer o inimigo é metade da vitória. A outra metade é matá-lo.
 
 ### 2.12 Colete 4 Corações de Pedra (nível 22)
@@ -232,7 +232,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 3.1 Cace em grupo (nível 30)
 
 - Objetivo: Cace em grupo
-- Dica: Convide alguém ou use o Party Finder (Hunt > Party Finder): o grupo divide experiência e saque.
+- Dica: Convide alguém ou use o Party Finder (Caça > Party Finder): o grupo divide experiência e saque.
 - Conclusão (Ysolde): Um guardião sozinho é uma vela ao vento.
 
 ### 3.2 Lute numa invasão (nível 30)
@@ -310,7 +310,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 3.14 Vença um duelo na Arena (nível 50)
 
 - Objetivo: Vença um duelo na Arena
-- Dica: Arena (nível 50): PvP justo, sem perda de itens. Adventure > Arena.
+- Dica: Arena (nível 50): PvP justo, sem perda de itens. Aventura > Arena.
 - Conclusão (Ysolde): Sangue de gente é diferente do de monstro. Agora você sabe.
 
 ### 3.15 Ganhe Conquest Tokens (nível 50)
@@ -363,7 +363,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 
 ## Capítulo 4: O Juramento da Ascensão (níveis 100 a 199)
 
-*Abertura:* O terceiro voto é subir. No nível 100 o Oráculo oferece uma segunda forma, e os lugares profundos se abrem: fendas, torre, descida, masmorras.
+*Abertura:* O terceiro voto é subir. No nível 100 o Oráculo oferece uma segunda forma, e os lugares profundos se abrem: Rifts, torre, descida, dungeons.
 
 ### 4.1 Ascenda com o Oráculo Ascendente (nível 100)
 
@@ -371,16 +371,16 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 - Dica: No nível 100 você pode ascender: passe na prova do Oráculo e escolha sua nova classe.
 - Conclusão (Ysolde): Uma forma nova. A Vigília não via isso há muito tempo.
 
-### 4.2 Conclua uma Fenda (nível 100)
+### 4.2 Conclua uma Rift (nível 100)
 
-- Objetivo: Conclua uma Fenda
-- Dica: Fendas (nível 100): abra uma chave de fenda no Rift Atlas e derrote o guardião.
+- Objetivo: Conclua uma Rift
+- Dica: Rifts (nível 100): abra uma chave de Rift no Rift Atlas e derrote o guardião.
 - Conclusão (Ysolde): Uma ferida do mundo, costurada.
 
 ### 4.3 Ganhe um ponto no Rift Atlas (nível 100)
 
 - Objetivo: Ganhe um ponto no Rift Atlas
-- Dica: O Atlas guarda seu progresso nas fendas e dá bônus.
+- Dica: O Atlas guarda seu progresso nas Rifts e dá bônus.
 - Conclusão (Ysolde): O Atlas lembra de tudo. Seja digno.
 
 ### 4.4 Suba a Infinity Tower (nível 100)
@@ -452,19 +452,19 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 4.15 Faça uma atividade do Baú Semanal (nível 130)
 
 - Objetivo: Faça uma atividade do Baú Semanal
-- Dica: Quatro atividades por semana abrem o baú: masmorra, fenda, chefe, recompensa.
+- Dica: Quatro atividades por semana abrem o baú: dungeon, Rift, chefe, recompensa.
 - Conclusão (Ysolde): O baú conta o que você fez. Faça mais.
 
-### 4.16 Conclua uma Masmorra (nível 150)
+### 4.16 Conclua uma Dungeon (nível 150)
 
-- Objetivo: Conclua uma Masmorra
-- Dica: Masmorras (nível 150): sozinho ou em grupo, com baú de chefe (Alt+J). Observe as marcas no chão.
-- Conclusão (Ysolde): Masmorra limpa. A Vigília ainda precisa de você.
+- Objetivo: Conclua uma Dungeon
+- Dica: Dungeons (nível 150): sozinho ou em grupo, com baú de chefe (Alt+J). Observe as marcas no chão.
+- Conclusão (Ysolde): Dungeon limpa. A Vigília ainda precisa de você.
 
 ### 4.17 Enfrente um Chefe de Bolso (nível 150)
 
 - Objetivo: Enfrente um Chefe de Bolso
-- Dica: Chefes de Bolso são chefes mundiais numa cópia privada, com cargas diárias (Vessa Hollowmark).
+- Dica: Chefes de Bolso são chefes de mundo numa cópia privada, com cargas diárias (Vessa Hollowmark).
 - Conclusão (Ysolde): Um chefe de bolso. Treino para o de verdade.
 
 ### 4.18 Conheça o Cerco de Guilda e as Scorched Marches (nível 150)
@@ -519,11 +519,11 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 - Dica: Cada andar cura o chefe antes do próximo. Mantenha seus suprimentos.
 - Conclusão (Ysolde): Dez andares. A Torre agora sabe seu nome.
 
-### 5.4 Mate 30 Frost Hydras (nível 220)
+### 5.4 Mate 30 Frost Larvae (nível 220)
 
-- Objetivo: Mate 30 Frost Hydras (monstros: Frost Hydra).
-- Dica: Frost Hydras congelam. A resistência a gelo importa aqui: veja o Character Info.
-- Conclusão (Ysolde): Hidras de gelo. A água do degelo nunca foi tão limpa.
+- Objetivo: Mate 30 Frost Larvae (monstros: Frost Larva).
+- Dica: Frost Larvae congelam. A resistência a gelo importa aqui: veja o Character Info.
+- Conclusão (Ysolde): Larvas de gelo. A água do degelo nunca foi tão limpa.
 
 ### 5.5 Conheça suas resistências (nível 225)
 
@@ -569,7 +569,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 
 ## Capítulo 6: O Juramento da Ruína (níveis 300 a 500)
 
-*Abertura:* O quinto voto é ficar de pé onde outros caem: chefes mundiais, as três provas, a descida completa. No nível 500 o fogo cobra o dobro.
+*Abertura:* O quinto voto é ficar de pé onde outros caem: chefes de mundo, as três provas, a descida completa. No nível 500 o fogo cobra o dobro.
 
 ### 6.1 Enfrente um Chefe Mundial (nível 300)
 
@@ -589,11 +589,11 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 - Dica: Slinkhides atacam do escuro. Mantenha as costas cobertas.
 - Conclusão (Ysolde): Escuridão ficou mais limpa. Por enquanto.
 
-### 6.4 Abra uma Fenda de nível 6 (nível 350)
+### 6.4 Abra uma Rift de nível 6 (nível 350)
 
-- Objetivo: Abra uma Fenda de nível 6
-- Dica: Fendas altas soltam saque lendário.
-- Conclusão (Ysolde): Fenda alta, risco alto. Saque também.
+- Objetivo: Abra uma Rift de nível 6
+- Dica: Rifts altas soltam saque lendário.
+- Conclusão (Ysolde): Rift alta, risco alto. Saque também.
 
 ### 6.5 Mate 20 Mould Phantoms (nível 365)
 
@@ -635,7 +635,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 
 - Objetivo: Complete a Ember Descent
 - Dica: Leve a Descent até o fim.
-- Conclusão (Ysolde): O fim da Descent. Poucos vêem.
+- Conclusão (Ysolde): O fim da Descent. Poucos veem.
 
 ### 6.12 Ande até a costa dos Pyrarchs (nível 440)
 
@@ -679,7 +679,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 
 ## Capítulo 8: Além do Juramento (níveis 501 a 2000)
 
-*Abertura:* O Juramento acaba, o reino não. Vael pediu a Ysolde que dissesse aos outros que ele cumpriu a promessa, e a cinza da Câmara do Juramento disse quem são: os Ascendidos, que aceitaram o fogo que Vael recusou. Quem é Ember-Sworn mantém a vigia: a Torre, as fendas, os mapas de waystone e, no topo, os próprios Ascendidos.
+*Abertura:* O Juramento acaba, o reino não. Vael pediu a Ysolde que dissesse aos outros que ele cumpriu a promessa, e a cinza da Câmara do Juramento disse quem são: os Ascendidos, que aceitaram o fogo que Vael recusou. Quem é Ember-Sworn mantém a vigia: a Torre, as Rifts, os mapas de waystone e, no topo, os próprios Ascendidos.
 
 ### 8.1 Leve uma magia ao rank 7 (nível 525)
 
@@ -708,13 +708,13 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 8.5 Derrote 25 Chefes de Bolso (nível 900)
 
 - Objetivo: Derrote 25 Chefes de Bolso
-- Dica: Vessa Hollowmark guarda as cópias dos chefes mundiais. Toda morte conta, inclusive as de antes desta etapa.
+- Dica: Vessa Hollowmark guarda as cópias dos chefes de mundo. Toda morte conta, inclusive as de antes desta etapa.
 - Conclusão (Ysolde): Vinte e cinco. Vessa diz que você está gastando os chefes dela. É elogio.
 
-### 8.6 Vença uma masmorra na dificuldade 4 (nível 1000)
+### 8.6 Vença uma dungeon na dificuldade 4 (nível 1000)
 
-- Objetivo: Vença uma masmorra na dificuldade 4
-- Dica: As masmorras profundas guardam túmulos de Guardiões. Escolha a dificuldade 4 ou mais na entrada e vença a corrida.
+- Objetivo: Vença uma dungeon na dificuldade 4
+- Dica: As dungeons profundas guardam túmulos de Guardiões. Escolha a dificuldade 4 ou mais na entrada e vença a corrida.
 - Conclusão (Ysolde): Dificuldade quatro. Os túmulos estão em paz. Por enquanto.
 
 ### 8.7 Limpe um mapa de waystone (nível 1100)
@@ -726,8 +726,8 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 8.8 Sele uma Greater Rift (nível 1200)
 
 - Objetivo: Sele uma Greater Rift
-- Dica: Fendas de nível 15 soltam Greater Rift Keys. Uma Greater Rift sobe além do nível 15 contra o relógio: sele uma.
-- Conclusão (Ysolde): Selada. As fendas maiores sangram Brasa pura. Alguém está alimentando isso.
+- Dica: Rifts de nível 15 soltam Greater Rift Keys. Uma Greater Rift sobe além do nível 15 contra o relógio: sele uma.
+- Conclusão (Ysolde): Selada. As Rifts maiores sangram Brasa pura. Alguém está alimentando isso.
 
 ### 8.9 Leve uma magia ao rank 16 (nível 1300)
 
@@ -744,14 +744,14 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 8.11 Vença 70 andares da Infinity Tower numa só corrida (nível 1500)
 
 - Objetivo: Vença 70 andares da Infinity Tower numa só corrida
-- Dica: Depois do andar 60 os guardiões da Torre batem como chefes mundiais. Leve o equipamento, as Formas e a paciência.
+- Dica: Depois do andar 60 os guardiões da Torre batem como chefes de mundo. Leve o equipamento, as Formas e a paciência.
 - Conclusão (Ysolde): Setenta. Lá de cima dá para ver a coroa afogada no mar. Ela está acordando.
 
 ### 8.12 Sele uma Greater Rift de nível 35 (nível 1600)
 
 - Objetivo: Sele uma Greater Rift de nível 35
 - Dica: Cada nível soma vida, dano e recompensa. Uma corrida selada paga o seu melhor pessoal da temporada.
-- Conclusão (Ysolde): Trinta e cinco. Quem alimenta as fendas sabe seu nome agora.
+- Conclusão (Ysolde): Trinta e cinco. Quem alimenta as Rifts sabe seu nome agora.
 
 ### 8.13 Limpe um mapa de waystone de nível 6 (nível 1700)
 
@@ -768,7 +768,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 8.15 Encontre um fragmento de pináculo (nível 1850)
 
 - Objetivo: Encontre um fragmento de pináculo
-- Dica: Malgrath, a Coroa Afogada, voltou como Ascendido. Os fragmentos dele caem de mapas de waystone de nível 12, fendas de nível 15, guardiões Omen e Greater Rifts. Escolha seu foco no Guardião do Pináculo.
+- Dica: Malgrath, a Coroa Afogada, voltou como Ascendido. Os fragmentos dele caem de mapas de waystone de nível 12, Rifts de nível 15, guardiões Omen e Greater Rifts. Escolha seu foco no Guardião do Pináculo.
 - Conclusão (Ysolde): Um caco da coroa. Ainda está molhado. Não deveria estar.
 
 ### 8.16 Tenha um conjunto inteiro de fragmentos de pináculo (nível 1925)
@@ -795,7 +795,7 @@ No nível 800 o Sepulchre abre: cinco chefes para um time, com únicos de raide.
 
 #### Omens e o Hollow Vault (a partir do nível 800)
 
-Os guardiões Omen e a masmorra Hollow Vault esperam no nível 800.
+Os guardiões Omen e a dungeon Hollow Vault esperam no nível 800.
 
 #### Os Ascended Omens (a partir do nível 900)
 
@@ -815,7 +815,7 @@ Uma magia no rank 20 com as duas Formas pode despertar: Selos de mapas de waysto
 
 #### O Iron Crucible, o Fallen Sanctum, o Trono (a partir do nível 1300)
 
-As últimas masmorras esperam em 1300, 1600 e 2000. Adventure > Next Goals lista cada faixa.
+As últimas dungeons esperam em 1300, 1600 e 2000. Aventura > Próximos objetivos lista cada faixa.
 
 ## Falas da Guardiã Ysolde
 

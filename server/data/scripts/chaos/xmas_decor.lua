@@ -110,9 +110,32 @@ local function refused(row)
 	return nil
 end
 
+-- O1038: on a campaign map the rows of the old city name tiles that are not there: the campaign rows round its temples
+function X.activeRows()
+	local CC = rawget(_G, "ChaosCampaign")
+	local on = CC and CC.active and pcall(CC.active) and CC.active() == true
+	if not on then
+		return X.rows
+	end
+	if not X.campRows then
+		local temples = {}
+		for _, c in ipairs(CC.idx and CC.idx.cities or {}) do
+			if c.temple then
+				temples[#temples + 1] = c.temple
+			end
+		end
+		local rows, problems = D.campaignRows(cfg, okIds and ids or {}, temples)
+		for _, p in ipairs(problems) do
+			log("campaign rows: " .. p)
+		end
+		X.campRows = rows
+	end
+	return X.campRows
+end
+
 function X.place()
 	local n, skipped = 0, 0
-	for _, row in ipairs(X.rows) do
+	for _, row in ipairs(X.activeRows()) do
 		local tile = tileFor(row)
 		if tile and hasOwn(tile, row.id) then
 			n = n + 1
@@ -133,7 +156,7 @@ end
 
 function X.remove()
 	local n = 0
-	for _, row in ipairs(X.rows) do
+	for _, row in ipairs(X.activeRows()) do
 		local tile = tileFor(row)
 		local item = tile and hasOwn(tile, row.id)
 		while item do

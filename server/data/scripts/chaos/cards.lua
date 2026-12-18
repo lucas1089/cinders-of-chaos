@@ -7,7 +7,7 @@
 --        the store inbox and empties every deck item. A new card gets the chat line and the toast "New card: NAME".
 --   ChaosCards.toggle(player, id)   the window turns a card on or off (the card's own storage 37000-37080 = 1, which the base bonus
 --        scripts read): the Deck must be open (a main quest step, data/lib/chaos_mqgate.lua), a copy owned, at most five on
---   ChaosCommands "deck"           Character > Character Info: the Deck of Cards, the cards on with what each gives and the set line
+--   ChaosCommands "deck"           Hero > Character Info: the Deck of Cards, the cards on with what each gives and the set line
 --        (replaces the base !deck dialog)
 --   login and every cfg.reconcileMs   a card that is on but has no copy, or while the Deck is locked, or beyond five, is turned off
 --   ChaosCards.push(player, plan, force)   the window (client game_carddeck, extended opcode 173 ChaosOpcodes.cardDeck): `cards` (the
@@ -606,7 +606,7 @@ function M.toggle(player, id)
 	return action == "on" or action == "off"
 end
 
--- Character > Character Info: the `deck` command
+-- Hero > Character Info: the `deck` command
 ChaosCommands.register("deck", function(player)
 	M.push(player, M.reconcile(player, true))
 	player:sendTextMessage(MESSAGE_INFO_DESCR, K.statusText(langOf(player), {unlocked = Deck.unlocked(player),

@@ -63,7 +63,18 @@ local function render()
   end
   window.traitsTitle:setVisible(#v.traits > 0)
   window.empty:setText(text(v.empty))
-  window.empty:setVisible(not v.has)
+  -- the kit empty state (audit 22): one line, one hint; the whole rule stays as the tooltip of the head card
+  local ES = rawget(_G, 'ChaosEmptyState')
+  if ES and not v.has then
+    window.empty:setVisible(false)
+    window.headCard:setTooltip(text(v.empty))
+    ES.show(window, { title = tr('No Nemesis yet.'),
+      hint = tr('A monster that kills you at level 50 or more may come back for you.'), over = 'empty' })
+  else
+    if ES then ES.hide(window) end
+    window.headCard:setTooltip('')
+    window.empty:setVisible(not v.has)
+  end
   window.rowsFrame:setVisible(v.has)
   window.footer:setText(text(v.footer))
 end

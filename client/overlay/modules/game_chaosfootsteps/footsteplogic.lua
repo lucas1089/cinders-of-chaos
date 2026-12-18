@@ -36,9 +36,12 @@ F.FILES = {
 }
 -- the longest file of each class sounds about this long (the voice cap counts it)
 F.STEP_MS = 520
--- per class a gain before the volume: soft grounds a little under, the hard clacks a little under too
-F.CLASS_GAIN = { stone = 0.85, wood = 0.85, grass = 0.80, dirt = 0.85, sand = 0.80, snow = 0.85, water = 0.80, mud = 0.85,
-  metal = 0.70, marble = 0.75, cloud = 0.75, lavarock = 0.85 }
+-- per class a gain before the volume (O1036): the files of a class end at one level (the loudest 50 ms, column level_made of
+-- footstep_sfx_sources.csv), the classes not; this evens them, so your own step sounds at about -26.5 dB at the default
+-- slider (60) and the normal Effect channel: under the hits (-21) and the monster voices (-18) of game_chaossound. Water and
+-- mud are the quietest recordings and stay about 1 dB under at gain 1.
+F.CLASS_GAIN = { stone = 0.98, wood = 0.63, grass = 0.57, dirt = 0.70, sand = 0.97, snow = 0.55, water = 1.00, mud = 1.00,
+  metal = 0.59, marble = 0.81, cloud = 0.72, lavarock = 0.97 }
 
 F.PITCH_SPREAD = 0.06   -- a step plays at 1 +- this (a random pick each step)
 F.OTHER_GAIN = 0.45     -- other players and creatures, before the distance fade
@@ -47,7 +50,7 @@ F.NEAR = 1              -- no fade up to here
 F.MIN_FADE = 0.25       -- share left at OTHER_DIST
 F.MAX_OTHERS = 3        -- steps of others sounding at once
 F.MIN_GAP_MS = 120      -- one creature: no second step inside this (a step of a fast runner, a stutter of positions)
-F.LEVEL = 0.8           -- the full slider: this much of the effect channel
+F.LEVEL = 1.0           -- the full slider: the whole effect channel (the class gains hold the level, O1036)
 
 local known = {}
 for _, c in ipairs(F.CLASSES) do known[c] = true end

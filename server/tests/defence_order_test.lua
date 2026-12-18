@@ -9,6 +9,8 @@
 -- Creature::getCreatureEvents hands the list over in that order. So the player's events run in the order of
 -- (login event name, position of the registerEvent call in its onLogin). An event registered later (not at login) is last.
 -- This test reads the Lua sources the same way and lists that order.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("defence_order_test", "find")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

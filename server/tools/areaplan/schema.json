@@ -71,6 +71,256 @@
       "type": "boolean",
       "description": "a dungeon floor at ground level or above gets a flat roof on the floor over it (default true, so a held plan keeps its tiles); false leaves it open to the sky (the campaign zones, new map phase 2: a roof of thousands of tiles hid the floors above ground)"
     },
+    "rhythm": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "paired light pieces of the biome's kit at a fixed step on both edges of every path, one look per area (O1054, docs/MAP_GUIDE.md \"Lessons from the owner's reference pictures\"); absent: no pairs, a held plan keeps its tiles",
+      "properties": {
+        "step": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 12,
+          "description": "tiles between two pairs along a path (default 6)"
+        }
+      }
+    },
+    "arena": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "a mirror-symmetric ring of the biome kit's lights in a cave or open boss room, one look; a dungeon boss room of the hall step is left to its pillars (O1054, server/README.md \"Alcoves and the boss arena (O1054)\"); absent: no ring, a held plan keeps its tiles",
+      "properties": {
+        "ring": {
+          "enum": [
+            4,
+            8,
+            12,
+            16
+          ],
+          "description": "pieces in the ring (default 8); an orbit of the square's symmetry that does not fit is left out whole"
+        }
+      }
+    },
+    "alcoves": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "the same set of three pieces (a wall piece, a light, a wall piece) in every bay along the straight walls of the zones, one set per area (O1054); absent: no bays, a held plan keeps its tiles",
+      "properties": {
+        "step": {
+          "type": "integer",
+          "minimum": 4,
+          "maximum": 12,
+          "description": "tiles from the start of one bay to the next (default 5)"
+        }
+      }
+    },
+    "veins": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "thin winding lines of the biome's walkable crack ground (lava cracks) from pool to pool on every floor, along the shortest tree of the pools (O1054, server/README.md \"Veins and ring plateaus (O1054)\"); a biome with no crack family or under two pools on a floor: none; absent: no vein, a held plan keeps its tiles",
+      "properties": {
+        "width": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2,
+          "description": "cells across (default 1)"
+        },
+        "reach": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 80,
+          "description": "the longest vein between two pool centres, in tiles (default 40)"
+        }
+      }
+    },
+    "tones": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "a few big organic blobs, 6-20 tiles across, of the biome's own second grounds (light and dark rock, basalt, ash, ice, mud) on every floor, laid before the small patches (O1054, server/README.md \"Tone patches (O1054)\"); a biome with no second ground: none; absent: no blob, a held plan keeps its tiles",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 4,
+          "description": "tones a floor (default 3, at most as many as the biome has)"
+        },
+        "share": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 50,
+          "description": "percent of the walkable floor the blobs cover together (default 30)"
+        },
+        "size": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 10
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "smallest and largest lobe radius in tiles (default [3, 8])"
+        }
+      }
+    },
+    "ridges": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "winding ridges of the stock mountain, one tile of rock with its rim, cut open every few tiles, that split a floor into terraces (O1054, server/README.md \"Ridges and chasms (O1054)\"); a ridge that would cut a region in two is not laid; absent: no ridge, a held plan keeps its tiles",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "description": "ridges a floor (default areagen_config.lua ridges.count, 3)"
+        },
+        "length": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 60
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "tiles of a ridge, lowest and highest (default 14-30)"
+        },
+        "gap": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 20
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "tiles between two cuts, lowest and highest (default 8-12)"
+        },
+        "floor": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
+          "description": "only this floor (default every floor)"
+        }
+      }
+    },
+    "chasms": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "black chasm pits crossed by plank bridges (O1054, server/README.md \"Ridges and chasms (O1054)\"): the rivers and lakes of `water` (O739) in the stock pitch black gap, the mountain rim round the dark, every cut-off land piece joined by a bridge, never a ford; not with `water` in the same plan; absent: no chasm, a held plan keeps its tiles",
+      "properties": {
+        "rifts": {
+          "type": "array",
+          "maxItems": 3,
+          "description": "bands of chasm that wander from one edge of the floor to the other",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "course"
+            ],
+            "properties": {
+              "course": {
+                "enum": [
+                  "west-east",
+                  "north-south"
+                ],
+                "description": "the edges it runs between"
+              },
+              "floor": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 6,
+                "description": "default 1"
+              },
+              "width": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 8
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "tiles across, lowest and highest (default areagen_config.lua water.river.width)"
+              },
+              "at": {
+                "type": "integer",
+                "minimum": 10,
+                "maximum": 90,
+                "description": "its line, in percent across the floor (default a seeded 35-65)"
+              }
+            }
+          }
+        },
+        "pits": {
+          "type": "array",
+          "maxItems": 6,
+          "description": "irregular chasm pits in a zone",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "zone"
+            ],
+            "properties": {
+              "zone": {
+                "type": "string"
+              },
+              "place": {
+                "enum": [
+                  "north",
+                  "south",
+                  "east",
+                  "west",
+                  "northeast",
+                  "northwest",
+                  "southeast",
+                  "southwest",
+                  "center"
+                ],
+                "description": "a quarter of the zone off its centre (default a seeded diagonal; the centre itself stays dry)"
+              },
+              "radius": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 9
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        }
+      }
+    },
+    "islands": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "the zones of one floor as islands in a sea (O1054, server/README.md \"Island hunts (O1054)\"): every tile the zones and paths leave closed is deep water or lava, the paths off the zones are straight bridges, an island no path reaches gets a crossing like a cut-off pocket; not with `water` or `chasms` in the same plan; absent: no sea, a held plan keeps its tiles",
+      "properties": {
+        "sea": {
+          "enum": [
+            "water",
+            "lava"
+          ],
+          "description": "water: the pack's deep water with its sand shore and plank bridges (default); lava: the stock lava, the floors' own edge over it (else the mountain rim), bridges of cobbled pavement"
+        },
+        "floor": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
+          "description": "the floor of the sea (default 1)"
+        },
+        "fords": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "shallow walkable crossings beside the bridges, water only (default 0)"
+        }
+      }
+    },
     "repair_reach": {
       "type": "boolean",
       "description": "join walkable pockets cut off from the main region to it by the shortest carved link instead of closing them with rock (O738, server/README.md \"Area planner candidates and reach repair (O738)\"); default false, so a held plan keeps its tiles"
@@ -262,6 +512,10 @@
           "minimum": 1,
           "maximum": 999,
           "description": "O746: the client pair the area is drawn for; 83 or more draws the cliff with our own pieces (client/tools/sprites/gen_cliff_art.py: rock faces below, a rock lip on top), below it or absent the mountain ground and its gravel edge of O744 (server/README.md \"Plateaus and cliffs (O744)\"); the compile option client_pair overrides it"
+        },
+        "pool": {
+          "type": "boolean",
+          "description": "O1054: a ring plateau: the top holds a pool of the biome's lava (or deep water) 3 tiles inside its lip, a walkable ring round it, the top's edge laid over it (server/README.md \"Veins and ring plateaus (O1054)\"); a plateau with no room or no edge rule for it is placed elsewhere; absent or false: no pool"
         }
       }
     },
@@ -691,7 +945,7 @@
     },
     "buildings": {
       "type": "array",
-      "maxItems": 40,
+      "maxItems": 64,
       "description": "parametric buildings (server/tools/areaplan/prefabs, server/README.md \"Buildings in the planner (O515)\"): each stands inside one zone, stamped with walls, a door on the chosen side, a floor, features, decor and a roof one floor up; the plan never names an item id",
       "items": {
         "type": "object",
@@ -715,6 +969,11 @@
               "camp"
             ],
             "description": "the prefab: areaplan/prefabs/<kind>.json; camp is an open kind (O740): no walls, no door, no roof"
+          },
+          "prefab": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$",
+            "description": "O1030: a variant of the kind: areaplan/prefabs/<prefab>.json, whose kind is the building's (a trade stall of a campaign city, stall_*.json); default <kind>.json"
           },
           "zone": {
             "type": "string",

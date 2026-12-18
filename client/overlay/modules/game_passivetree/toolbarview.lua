@@ -73,6 +73,26 @@ function T.fit(text, maxWidth, measure)
   return cut .. T.ELLIPSIS, true
 end
 
+-- the Primary / Secondary line on at most two lines (UI audit 16: one line was cut at the right). sep splits the parts
+-- (statinfoview's three spaces). Returns {lines, cut}: one line when the whole text fits, else the parts on two lines
+-- (the first part, then the rest), each fitted with "..." when still too long; cut = some text is hidden.
+function T.fitLines(text, maxWidth, measure, sep)
+  text = tostring(text or '')
+  local one, cut = T.fit(text, maxWidth, measure)
+  if not cut then
+    return {lines = {one}, cut = false}
+  end
+  sep = sep or '   '
+  local at = text:find(sep, 1, true)
+  if not at then
+    return {lines = {one}, cut = true}
+  end
+  local a, cutA = T.fit(text:sub(1, at - 1), maxWidth, measure)
+  local rest = (text:sub(at + #sep):gsub('^%s+', ''))
+  local b, cutB = T.fit(rest, maxWidth, measure)
+  return {lines = {a, b}, cut = cutA or cutB}
+end
+
 -- O899: the tree budget the server sends with every sendPoints (treeBudget {total, cap, over}): the counter part
 -- "Tree 180/250", its tooltip and whether the tree is full. `tr` is the locale function (the test passes a stub).
 -- Returns nil for a missing or broken budget (the counter then shows the free points alone).

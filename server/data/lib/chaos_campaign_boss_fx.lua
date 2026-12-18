@@ -6,7 +6,7 @@
 return {
 	pair = 120,
 	bosses = {
-		{key = "carnical", name = "O Carniçal do Poço", phases = {{id = 27, shader = "chaos_boss_carnical", element = "own", theme = "drip"}}},
+		{key = "carnical", name = "The Well Ghoul", phases = {{id = 27, shader = "chaos_boss_carnical", element = "own", theme = "drip"}}},
 		{key = "grael", name = "Grael", phases = {{id = 28, shader = "chaos_boss_grael", element = "own", theme = "ember"}}},
 		{key = "velkara", name = "Velkara", phases = {{id = 29, shader = "chaos_boss_velkara", element = "own", theme = "void"}}},
 		{key = "ithrael", name = "Ithrael", phases = {{id = 30, shader = "chaos_boss_ithrael", element = "own", theme = "ember"}}},

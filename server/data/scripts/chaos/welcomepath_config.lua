@@ -68,7 +68,7 @@ return {
 		{key = "spell", check = "spell",
 			title = T("Cast a spell", "Lance uma magia"),
 			hint = T("Press Auto setup in the Helper: it puts your spells on hotkeys and casts them for you. "
-				.. "Character > Spellbook (Alt+S) lists them all.",
+				.. "Hero > Spellbook (Alt+S) lists them all.",
 				"Clique em Auto setup no Helper: ele põe suas magias nos atalhos e lança por você. "
 				.. "Personagem > Spellbook (Alt+S) lista todas."),
 			where = win("game_helper"), reward = {gold = 300}},
@@ -80,13 +80,13 @@ return {
 		{key = "gear", check = "gear",
 			title = T("Wear a new piece of gear", "Equipe uma peça nova"),
 			hint = T("Wear a weapon, armour piece or jewel that is not from your starter kit: monsters drop them, the town "
-				.. "shops sell them. Economy > Item Finder tells where.",
+				.. "shops sell them. Trade > Item Finder tells where.",
 				"Equipe uma arma, armadura ou joia que não seja do kit inicial: monstros soltam, as lojas da cidade vendem. "
-				.. "Economy > Item Finder mostra onde."),
+				.. "Trade > Item Finder mostra onde."),
 			where = {k = "npc", name = "Loot Buyer"}, reward = {gold = 500}},
 		{key = "passive", check = "stat", stat = "passive_spent", target = 1, level = 12,
 			title = T("Spend your first passive point", "Gaste seu primeiro ponto passivo"),
-			hint = T("Level 10 gives your first point. Character > Passive Tree: pick a node next to the centre and "
+			hint = T("Level 10 gives your first point. Hero > Passive Tree: pick a node next to the centre and "
 				.. "press Apply Plan.",
 				"O nível 10 dá o primeiro ponto. Personagem > Árvore Passiva: escolha um nó perto do centro e clique "
 				.. "em Aplicar Plano."),
@@ -94,7 +94,7 @@ return {
 		{key = "bounty", check = "stat", stat = "bounty_done", target = 1,
 			title = T("Finish a Bounty contract", "Conclua um contrato do Bounty Board"),
 			hint = T("Adventure > Bounty Board: take a contract of your level, hunt it down and claim the pay.",
-				"Adventure > Bounty Board: aceite um contrato do seu nível, cumpra e receba o pagamento."),
+				"Aventura > Bounty Board: aceite um contrato do seu nível, cumpra e receba o pagamento."),
 			where = win("game_bounty"), reward = {gold = 1000, items = {{AWAKENING, 2}}}},
 		-- the Crafting Bench opens at level 20 (data/lib/chaos_crafting.lua config.minLevel; unlocks_config.lua)
 		{key = "orb", check = "stat", stat = "orbs_used", target = 1, level = 20,
@@ -107,7 +107,7 @@ return {
 		{key = "goals", check = "goals",
 			title = T("Open Next Goals", "Abra os Próximos objetivos"),
 			hint = T("Adventure > Next Goals (or a click on this row) shows what to do at every level from here on.",
-				"Adventure > Next Goals (ou um clique nesta linha) mostra o que fazer em cada nível daqui em diante."),
+				"Aventura > Próximos objetivos (ou um clique nesta linha) mostra o que fazer em cada nível daqui em diante."),
 			where = win("game_goals", "show"), reward = {gold = 1000, potions = true}}
 	},
 
@@ -122,9 +122,9 @@ return {
 			"Seu caminho de boas-vindas começou: alguns primeiros passos, cada um com uma pequena recompensa. Eles aparecem "
 			.. "no rastreador de objetivos (lado esquerdo da tela); \"Pular caminho de boas-vindas\" ali encerra."),
 		finished = T("Welcome path complete! From here on, Adventure > Next Goals shows the way.",
-			"Caminho de boas-vindas concluído! Daqui em diante, Adventure > Next Goals mostra o caminho."),
+			"Caminho de boas-vindas concluído! Daqui em diante, Aventura > Próximos objetivos mostra o caminho."),
 		skipped = T("Welcome path skipped. Adventure > Next Goals shows what to do at every level.",
-			"Caminho de boas-vindas pulado. Adventure > Next Goals mostra o que fazer em cada nível."),
+			"Caminho de boas-vindas pulado. Aventura > Próximos objetivos mostra o que fazer em cada nível."),
 		reachLevel = T("%s (level %d)", "%s (nível %d)"),
 		gold = T("%s gold to your bank", "%s de ouro no seu banco"),
 		items = T("%d %s", "%d %s"),

@@ -1,0 +1,149 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "cinderwake_canyon",
+  "name": "Cinderwake Canyon",
+  "biome": "forest",
+  "size": [
+    124,
+    96
+  ],
+  "floors": 1,
+  "level": [
+    80,
+    180
+  ],
+  "seed": 74519,
+  "repair_reach": true,
+  "decoration": "normal",
+  "light": "bright",
+  "zones": [
+    {
+      "id": "camp",
+      "floor": 1,
+      "shape": "room",
+      "size": "small",
+      "place": "southwest",
+      "role": "camp",
+      "pz": true
+    },
+    {
+      "id": "terraces",
+      "floor": 1,
+      "size": [
+        34,
+        28
+      ],
+      "place": "northwest",
+      "shape": "room",
+      "ragged": true
+    },
+    {
+      "id": "scarps",
+      "floor": 1,
+      "size": [
+        36,
+        30
+      ],
+      "place": "northeast",
+      "shape": "room",
+      "ragged": true
+    },
+    {
+      "id": "hollow",
+      "floor": 1,
+      "size": [
+        34,
+        28
+      ],
+      "place": "southeast",
+      "role": "treasure",
+      "shape": "room",
+      "ragged": true
+    }
+  ],
+  "paths": [
+    {
+      "from": "camp",
+      "to": "terraces",
+      "width": 3
+    },
+    {
+      "from": "terraces",
+      "to": "scarps",
+      "width": 3
+    },
+    {
+      "from": "scarps",
+      "to": "hollow",
+      "width": 3
+    },
+    {
+      "from": "camp",
+      "to": "hollow",
+      "width": 3
+    }
+  ],
+  "entry": {
+    "zone": "camp"
+  },
+  "exit": {
+    "zone": "camp"
+  },
+  "spawns": [
+    {
+      "zone": "terraces",
+      "monster": "Werecrocodile",
+      "count": 18,
+      "pack": 2,
+      "respawn": 90
+    },
+    {
+      "zone": "scarps",
+      "monster": "Hydra",
+      "count": 18,
+      "pack": 2,
+      "respawn": 120
+    },
+    {
+      "zone": "hollow",
+      "monster": "Feral Werecrocodile",
+      "count": 14,
+      "respawn": 120
+    }
+  ],
+  "chests": [
+    {
+      "zone": "hollow",
+      "quest": "cinderwake_cache",
+      "reward": {
+        "gold": 20000,
+        "message": "A miner's strongbox, wedged in a crack by the chasm."
+      }
+    }
+  ],
+  "notes": "Example plan (O1054): a one-floor canyon hunt for levels 80-180, split from north to south by a black chasm crossed by plank bridges, a chasm pit in the treasure zone, and winding rock ridges cut open every few tiles that split the wide zones into terraces.",
+  "chasms": {
+    "rifts": [
+      {
+        "course": "west-east",
+        "width": [
+          4,
+          5
+        ],
+        "at": 22
+      }
+    ],
+    "pits": [
+      {
+        "zone": "hollow",
+        "radius": [
+          3,
+          4
+        ]
+      }
+    ]
+  },
+  "ridges": {
+    "count": 4
+  }
+}

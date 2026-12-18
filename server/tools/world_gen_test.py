@@ -20,6 +20,7 @@ act entries, boss rooms, waypoints, zone copies, the Guia das Sendas spot, the s
 without a build. Needs luajit (the area generator) and numpy (the audits);
 about two minutes.
 """
+import copy
 import hashlib
 import json
 import os
@@ -422,7 +423,7 @@ CAMPAIGN = {"schema": "chaos-world/1", "id": "small_campaign", "name": "Small Ca
                      "zones": [{"id": "brenmoor_em_chamas", "name": "Brenmoor em chamas", "level": [1, 5], "biome": ["forest"],
                                 "size": [90, 70], "minutes": 20},
                                {"id": "poco_de_brenmoor", "name": "Poço de Brenmoor", "level": [10, 15], "biome": ["cave"],
-                                "size": [90, 70], "floors": 2, "boss": "O Carniçal do Poço", "minutes": 25}]},
+                                "size": [90, 70], "floors": 2, "boss": "The Well Ghoul", "minutes": 25}]},
                     {"id": "ato1", "name": "Ato I",
                      "city": {"id": "ostenvale", "name": "Ostenvale", "size": [64, 72], "plaza": [40, 40], "shops": 1,
                               "houses": 2, "biome": ["forest"], "wandering_paths": True},
@@ -720,11 +721,30 @@ full = json.load(open(os.path.join(HERE, 'areaplan', 'world', 'examples', 'campa
 ok(WG.spec_errors(full) == [] and WC.layout_errors(full) == [], 'the campaign example is valid: %s %s' % (
     WG.spec_errors(full)[:3], WC.layout_errors(full)[:3]))
 fc = full['campaign']['continents']
-ok([c['theme'] for c in fc] == ['earth', 'sky', 'hell'] and
-   [len(c['acts']) for c in fc] == [3, 2, 2] and sum(len(a['zones']) for c in fc for a in c['acts']) == 21,
-   'the example: Terra (prologue, I, II), Ceu (III, IV), Inferno (V, VI), 21 zones')
+ok([c['theme'] for c in fc] == ['earth', 'sky', 'hell', 'earth'] and
+   [len(c['acts']) for c in fc] == [3, 2, 2, 1] and sum(len(a['zones']) for c in fc for a in c['acts']) == 29 and
+   [a.get('post') is True for c in fc for a in c['acts']] == [False] * 7 + [True],
+   'the example: Terra (prologue, I, II), Ceu (III, IV), Inferno (V, VI), the Reaches (post chapter I), 29 zones')
+# O1052: the post-campaign act (The Reaches): last, three copies, a spawn block per 4 players, old hunts' monsters
+dfl = WC.act_defaults(full)
+ok(dfl['confins1'] == (WC.POST_COPIES, 0.25) and dfl['prologo'][0] == 8 and
+   dfl[full['campaign']['continents'][2]['acts'][-1]['id']][0] == 1,
+   'post act: 3 copies; the last story act keeps 1 copy: %s' % dfl)
+ok(all(z.get('monsters') and z.get('from') for z in full['campaign']['continents'][3]['acts'][0]['zones']),
+   'every zone of the Reaches names its old hunt and its monsters')
+bad = copy.deepcopy(full)
+bad['campaign']['continents'].insert(0, bad['campaign']['continents'].pop())
+ok(any('first act is a post-campaign act' in e for e in WC.campaign_errors(bad)), 'a post act first is refused')
+bad = copy.deepcopy(full)
+bad['campaign']['continents'][3]['acts'].append(copy.deepcopy(bad['campaign']['continents'][0]['acts'][0]))
+bad['campaign']['continents'][3]['acts'][-1]['id'] = 'late_story'
+ok(any('late_story come after a post-campaign act' in e for e in WC.campaign_errors(bad)), 'a story act after a post act is refused')
+bad = copy.deepcopy(full)
+z0 = bad['campaign']['continents'][3]['acts'][0]['zones'][0]
+z0['monsters'] = [z0['monsters'][0], z0['monsters'][0].upper()]
+ok(any('monster named twice' in e for e in WC.campaign_errors(bad)), 'a monster named twice in a zone is refused')
 ok([c['name'] for _c, _a, c in WC.city_specs(full)] == ['Acampamento de Brenmoor', 'Ostenvale', 'O Mirante',
-                                                         'Bastião dos Irredentos'], 'the example cities')
+                                                         'Bastião dos Irredentos', 'Marco das Cinzas'], 'the example cities')
 ost = next(c for _c, _a, c in WC.city_specs(full) if c['id'] == 'ostenvale')
 ok(ost['houses'] >= 100 and len(WC.districts_of(ost)) >= 2 and ost.get('wandering_paths'),
    'Ostenvale: %d houses in a core and %d districts, the Guia das Sendas' % (ost['houses'], len(WC.districts_of(ost))))

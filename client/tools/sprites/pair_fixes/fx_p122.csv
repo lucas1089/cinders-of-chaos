@@ -1,0 +1,251 @@
+kind,id,op,args,reason
+effect,11,unstipple,stage=2;n=400,"audit: 25% mesh of the pack 36 redraw, a stock id the stipple stages of O777 left out (STOCK guard) (the dashed trails)"
+effect,11,bridge,n=58,audit: the dashed trails and the dotted ring of the end: the gaps between their dots joined
+effect,11,strays,luma=median;n=6,"audit: 7 lone pixels a frame, dim dots of the cut trail"
+effect,11,retime,from=67;floor=83;n=11,"audit: 67 ms a phase, under the craft band of an effect (83-100 ms)"
+effect,11,feather,width=2;sides=se;n=20,audit: art cut by the canvas edge (5 px of hard pixels on one side): the cut line takes the glow level
+effect,13,hue,from=270-350;to=215;sat=0.12;n=3715,"audit: MAGIC_BLUE is drawn pink / magenta (hue 300): the ramp turned to blue, value and saturation kept"
+effect,14,fade,of=9;steps=2;n=775,"audit: the effect stops at 58% of its peak: two phases fade it out (glow level, then its core) (a full blob)"
+effect,15,unstipple,stage=2;n=2940,audit: a dithered halo round the ring (stipple of the cut glow)
+effect,15,strays,luma=median;n=58,"audit: 153 lone pixels a frame, the dots of the halo"
+effect,15,feather,width=2;sides=se;n=122,audit: art cut by the canvas edge (12 px of hard pixels on one side): the cut line takes the glow level (the ring)
+effect,19,unstipple,stage=2;n=300,"audit: 22% mesh of the pack 36 redraw, a stock id the stipple stages of O777 left out (STOCK guard) (SOUND_GREEN notes)"
+effect,19,bridge,n=94,audit: the dotted ring round the notes: the gaps between its dots joined
+effect,19,shift,dx=10;dy=6;n=3791,"audit: the notes sit 21 px left and 13 px above the target and leave the canvas top: moved by the slack the canvas has (10 right, 6 down)"
+effect,19,retime,from=67;floor=83;n=16,"audit: 67 ms a phase, under the craft band of an effect (83-100 ms)"
+effect,20,unstipple,stage=2;n=300,"audit: 22% mesh of the pack 36 redraw, a stock id the stipple stages of O777 left out (STOCK guard) (SOUND_RED notes)"
+effect,20,bridge,n=94,audit: the dotted ring round the notes: the gaps between its dots joined
+effect,20,shift,dx=10;dy=6;n=3791,"audit: the notes sit 21 px left and 13 px above the target and leave the canvas top: moved by the slack the canvas has (10 right, 6 down)"
+effect,20,retime,from=67;floor=83;n=16,"audit: 67 ms a phase, under the craft band of an effect (83-100 ms)"
+effect,22,unstipple,stage=2;n=300,"audit: 22% mesh of the pack 36 redraw, a stock id the stipple stages of O777 left out (STOCK guard) (SOUND_YELLOW notes)"
+effect,22,bridge,n=94,audit: the dotted ring round the notes: the gaps between its dots joined
+effect,22,shift,dx=10;dy=6;n=3791,"audit: the notes sit 21 px left and 13 px above the target and leave the canvas top: moved by the slack the canvas has (10 right, 6 down)"
+effect,22,retime,from=67;floor=83;n=16,"audit: 67 ms a phase, under the craft band of an effect (83-100 ms)"
+effect,23,unstipple,stage=2;n=300,"audit: 22% mesh of the pack 36 redraw, a stock id the stipple stages of O777 left out (STOCK guard) (SOUND_PURPLE notes)"
+effect,23,bridge,n=94,audit: the dotted ring round the notes: the gaps between its dots joined
+effect,23,shift,dx=10;dy=6;n=3791,"audit: the notes sit 21 px left and 13 px above the target and leave the canvas top: moved by the slack the canvas has (10 right, 6 down)"
+effect,23,retime,from=67;floor=83;n=16,"audit: 67 ms a phase, under the craft band of an effect (83-100 ms)"
+effect,24,unstipple,stage=2;n=300,"audit: 22% mesh of the pack 36 redraw, a stock id the stipple stages of O777 left out (STOCK guard) (SOUND_BLUE notes)"
+effect,24,bridge,n=94,audit: the dotted ring round the notes: the gaps between its dots joined
+effect,24,shift,dx=10;dy=6;n=3791,"audit: the notes sit 21 px left and 13 px above the target and leave the canvas top: moved by the slack the canvas has (10 right, 6 down)"
+effect,24,retime,from=67;floor=83;n=16,"audit: 67 ms a phase, under the craft band of an effect (83-100 ms)"
+effect,25,unstipple,stage=2;n=300,"audit: 22% mesh of the pack 36 redraw, a stock id the stipple stages of O777 left out (STOCK guard) (SOUND_WHITE notes)"
+effect,25,bridge,n=94,audit: the dotted ring round the notes: the gaps between its dots joined
+effect,25,shift,dx=10;dy=6;n=3791,"audit: the notes sit 21 px left and 13 px above the target and leave the canvas top: moved by the slack the canvas has (10 right, 6 down)"
+effect,25,retime,from=67;floor=83;n=16,"audit: 67 ms a phase, under the craft band of an effect (83-100 ms)"
+effect,39,fade,of=8;steps=2;n=644,"audit: the effect stops at 83% of its peak: two phases fade it out (glow level, then its core)"
+effect,39,feather,width=2;sides=se;n=40,audit: art cut by the canvas edge (5 px of hard pixels on one side): the cut line takes the glow level
+effect,1,feather,width=2;sides=se;n=106,audit: art cut by the canvas edge (7 px of hard pixels on one side): the cut line takes the glow level
+effect,40,feather,width=2;sides=se;n=34,audit: art cut by the canvas edge (5 px of hard pixels on one side): the cut line takes the glow level
+effect,167,bridge,n=30,audit: the dotted fringe of the body: the gaps between its dots joined
+effect,167,unstipple,stage=2;n=67,"audit: 73% mesh of the pack 36 redraw, a stock id the stipple stages of O777 left out (STOCK guard) (the cloud is a checker)"
+effect,167,feather,width=2;sides=se;n=55,audit: art cut by the canvas edge (5 px of hard pixels on one side): the cut line takes the glow level
+effect,68,shift,dx=30;n=3926,audit: SMOKE sits 30 px left of the target and is cut on the left edge: moved 30 px right (31 px slack)
+effect,37,feather,width=2;sides=se;n=36,audit: art cut by the canvas edge (6 px of hard pixels on one side): the cut line takes the glow level
+effect,2,bridge,n=17,audit: the dotted fringe of the body: the gaps between its dots joined
+effect,2,unstipple,stage=2;n=14,"audit: 22% mesh of the pack 36 redraw, a stock id the stipple stages of O777 left out (STOCK guard)"
+effect,54,bridge,n=18,audit: the dotted fringe of the body: the gaps between its dots joined
+effect,54,unstipple,stage=2;n=10,"audit: 22% mesh of the pack 36 redraw, a stock id the stipple stages of O777 left out (STOCK guard) (WATERSPLASH)"
+effect,29,bridge,n=22,audit: the dotted fringe of the body: the gaps between its dots joined
+effect,29,unstipple,stage=2;n=16,audit: 16% mesh of a stock 1x1 effect (FIREWORK_YELLOW)
+effect,29,strays,luma=median;n=52,audit: 12 lone pixels a frame
+effect,29,feather,width=1;sides=nsw;n=19,audit: art cut by the canvas edge (5 px of hard pixels on one side): the cut line takes the glow level (a 1x1 burst on every side)
+effect,3,strays,luma=median;n=79,audit: 11 lone pixels a frame (POFF)
+effect,3,retime,from=67;floor=83;n=8,"audit: 67 ms a phase, under the craft band of an effect (83-100 ms)"
+effect,10,strays,luma=median;n=72,"audit: 15 lone pixels a frame (HITAREA), dim dots of a cut glow"
+effect,42,strays,luma=median;n=97,"audit: 15 lone pixels a frame (ICEAREA), dim dots of a cut glow"
+effect,44,strays,luma=median;n=120,"audit: 15 lone pixels a frame (ICEATTACK), dim dots of a cut glow"
+effect,32,fade,of=13;steps=2;n=214,"audit: the effect stops at 86% of its peak: two phases fade it out (glow level, then its core) (STUN)"
+effect,4,retime,floor=83;n=11,"audit: a pack 36 effect at 67 ms a phase, under the craft band (83-100 ms)"
+effect,173,retime,floor=83;n=14,"audit: a pack 36 effect at 67 ms a phase, under the craft band (83-100 ms)"
+effect,415,retime,floor=83;n=8,"audit: a pack 36 effect at 67 ms a phase, under the craft band (83-100 ms)"
+effect,416,retime,floor=83;n=13,"audit: a pack 36 effect at 67 ms a phase, under the craft band (83-100 ms)"
+effect,3793,retime,floor=83;n=13,"audit: a pack 36 effect at 67 ms a phase, under the craft band (83-100 ms)"
+effect,3794,retime,floor=83;n=12,"audit: a pack 36 effect at 67 ms a phase, under the craft band (83-100 ms)"
+effect,3822,retime,floor=83;n=14,"audit: a pack 36 effect at 67 ms a phase, under the craft band (83-100 ms)"
+effect,3864,retime,floor=83;n=13,"audit: a pack 36 effect at 67 ms a phase, under the craft band (83-100 ms)"
+effect,3887,retime,floor=83;n=15,"audit: a pack 36 effect at 67 ms a phase, under the craft band (83-100 ms)"
+effect,460,quantise,lo=64;hi=200;n=20812,"audit: shadow_eruption has soft alpha on most pixels: quantised to 0 / 144 / 255, the core keeps 255"
+effect,456,quantise,lo=64;hi=200;n=23505,"audit: holy_smite has soft alpha on most pixels: quantised to 0 / 144 / 255, the core keeps 255"
+effect,453,quantise,lo=64;hi=200;n=10995,"audit: fire_explosion has soft alpha on most pixels: quantised to 0 / 144 / 255, the core keeps 255"
+effect,456,demesh,n=23,audit: 13-14% mesh left in the quantised glow
+effect,524,quantise,lo=64;hi=200;n=21870,audit: aura_burst_gold 85% soft alpha: quantised to the house levels (like stipple stage 3)
+effect,524,retime,from=50;floor=83;n=11,"audit: 50 ms a phase, under the craft band of an effect (83-100 ms)"
+effect,525,quantise,lo=64;hi=200;n=21870,audit: aura_burst_red 85% soft alpha: quantised to the house levels (like stipple stage 3)
+effect,525,retime,from=50;floor=83;n=11,"audit: 50 ms a phase, under the craft band of an effect (83-100 ms)"
+effect,526,quantise,lo=64;hi=200;n=21870,audit: aura_burst_violet 85% soft alpha: quantised to the house levels (like stipple stage 3)
+effect,526,retime,from=50;floor=83;n=12,"audit: 50 ms a phase, under the craft band of an effect (83-100 ms)"
+effect,8077,bridge,n=36,audit: the dotted fringe of the body: the gaps between its dots joined
+effect,8077,unstipple,stage=2;n=53,audit: 48% mesh of the dust cloud (64 px variant halved)
+effect,8077,retime,from=67;floor=83;n=11,"audit: 67 ms a phase, under the craft band of an effect (83-100 ms)"
+effect,383,fade,of=9;steps=2;n=1630,"audit: the effect stops at 88% of its peak: two phases fade it out (glow level, then its core) (frost_ripple)"
+effect,383,feather,width=2;sides=se;n=444,audit: art cut by the canvas edge (10 px of hard pixels on one side): the cut line takes the glow level
+effect,433,keep,of=24;keep=0-11;n=12,audit: frost_bastion holds one picture 24 phases with no motion: the first 12 stay
+effect,433,quantise,lo=64;hi=200;n=37486,audit: 92% soft alpha
+effect,433,fade,of=12;steps=2;n=3945,audit: it ends at full size: two phases fade it out
+effect,413,feather,width=3;sides=nw;n=818,"audit: art cut by the canvas edge (28 px of hard pixels on one side): the cut line takes the glow level (ground_slam rocks; the 4x4 canvas cannot grow over the target, the art fills it)"
+effect,405,feather,width=3;sides=nw;n=627,audit: art cut by the canvas edge (15 px of hard pixels on one side): the cut line takes the glow level (holy_spiral)
+effect,5212,fade,of=8;steps=3;n=7359,"audit: the effect stops at 100% of its peak: three phases fade it out (glow level, then its core) (gx_tele_zone)"
+effect,5213,fade,of=5;steps=3;n=7150,"audit: the effect stops at 94% of its peak: three phases fade it out (glow level, then its core) (gx_tele_fill)"
+effect,5215,fade,of=16;steps=3;n=1996,"audit: the effect stops at 91% of its peak: three phases fade it out (glow level, then its core) (gx_chase)"
+effect,5216,fade,of=24;steps=3;n=8852,"audit: the effect stops at 100% of its peak: three phases fade it out (glow level, then its core) (gx_safe_zone)"
+effect,5234,fade,of=24;steps=3;n=6944,"audit: the effect stops at 98% of its peak: three phases fade it out (glow level, then its core) (gx_boss_beacon)"
+effect,5235,fade,of=24;steps=3;n=15356,"audit: the effect stops at 96% of its peak: three phases fade it out (glow level, then its core) (gx_summon_gate)"
+effect,5236,fade,of=24;steps=3;n=15476,"audit: the effect stops at 100% of its peak: three phases fade it out (glow level, then its core) (gx_rift_seal)"
+effect,5326,fade,of=22;steps=3;n=36460,"audit: the effect stops at 90% of its peak: three phases fade it out (glow level, then its core) (Malgrath arrival)"
+effect,5328,fade,of=24;steps=3;n=36361,"audit: the effect stops at 96% of its peak: three phases fade it out (glow level, then its core) (mg_eye_laser)"
+effect,5329,fade,of=20;steps=3;n=32931,"audit: the effect stops at 84% of its peak: three phases fade it out (glow level, then its core) (mg_crown_inferno)"
+effect,5330,fade,of=20;steps=3;n=36168,"audit: the effect stops at 85% of its peak: three phases fade it out (glow level, then its core) (mg_summon)"
+effect,5331,fade,of=20;steps=3;n=36963,"audit: the effect stops at 93% of its peak: three phases fade it out (glow level, then its core) (mg_earthquake_stomp)"
+effect,5333,fade,of=24;steps=3;n=36583,"audit: the effect stops at 80% of its peak: three phases fade it out (glow level, then its core) (mg_spawn_rise)"
+effect,5236,feather,width=2;sides=nesw;n=4296,audit: art cut by the canvas edge (18 px of hard pixels on one side): the cut line takes the glow level (gx_rift_seal)
+effect,451,quantise,lo=64;hi=200;n=95040,audit: warning_zone 100% soft alpha
+effect,451,fade,of=16;steps=2;n=2845,"audit: the effect stops at 97% of its peak: two phases fade it out (glow level, then its core) (warning_zone)"
+effect,450,quantise,lo=64;hi=200;n=54446,audit: warning_fill 100% soft alpha
+missile,5,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,37,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,136,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,161,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,170,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,172,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,173,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,174,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,175,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,177,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,178,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,179,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,180,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,182,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,221,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,222,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,144,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+missile,46,retime,floor=83;n=8,"audit: a missile at 50 ms a phase, under the craft band of a missile (83 ms)"
+item,40360,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40363,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40366,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40368,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40610,retime,ms=125;n=12,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40611,retime,ms=125;n=12,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40629,retime,ms=125;n=5,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40911,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40913,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40915,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40917,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40919,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40921,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40923,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40925,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40927,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40929,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40931,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40933,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40935,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40937,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40938,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40939,retime,ms=125;n=4,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40941,retime,ms=125;n=4,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40943,retime,ms=125;n=4,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40945,retime,ms=125;n=4,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40947,retime,ms=125;n=4,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40949,retime,ms=125;n=4,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40951,retime,ms=125;n=4,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40953,retime,ms=125;n=6,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40954,retime,ms=125;n=6,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40955,retime,ms=125;n=6,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40956,retime,ms=125;n=6,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40957,retime,ms=125;n=6,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40958,retime,ms=125;n=5,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40959,retime,ms=125;n=5,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40963,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40964,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40967,retime,ms=125;n=4,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40968,retime,ms=125;n=4,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40982,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40984,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40986,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40988,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40990,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40992,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40994,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40996,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40997,retime,ms=125;n=6,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40998,retime,ms=125;n=6,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,40999,retime,ms=125;n=6,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,41001,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,41002,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,41008,retime,ms=125;n=4,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,41013,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,41014,retime,ms=125;n=8,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,41015,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,41016,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,41021,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,41022,retime,ms=125;n=2,"audit: pair 50 fire decor at 450-500 ms a phase (a slide show): 125 ms, the craft band of a flame loop (100-150 ms)"
+item,45498,retime,floor=83;n=24,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45509,retime,floor=83;n=12,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45515,retime,floor=83;n=35,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45529,retime,floor=83;n=10,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45536,retime,floor=83;n=15,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45557,retime,floor=83;n=7,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45576,retime,floor=83;n=16,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45579,retime,floor=83;n=11,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45581,retime,floor=83;n=16,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45589,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45590,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45592,unstipple,stage=2;n=19,audit: mesh on the composite bow glint
+item,45592,retime,floor=83;n=9,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45593,retime,floor=83;n=16,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45595,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45596,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45597,retime,floor=83;n=10,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45598,retime,floor=83;n=13,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45599,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45600,retime,floor=83;n=22,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45601,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45602,retime,floor=83;n=10,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45604,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45605,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45606,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45609,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45610,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45611,retime,floor=83;n=17,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45612,retime,floor=83;n=20,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45613,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45614,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45615,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45616,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45617,retime,floor=83;n=140,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45659,retime,floor=83;n=7,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45783,retime,floor=83;n=10,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45788,retime,floor=83;n=17,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45789,retime,floor=83;n=16,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45790,retime,floor=83;n=11,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45803,retime,floor=83;n=12,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45805,retime,floor=83;n=17,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45807,retime,floor=83;n=18,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45808,retime,floor=83;n=10,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45810,retime,floor=83;n=28,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45811,retime,floor=83;n=15,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45936,retime,floor=83;n=8,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,45991,retime,floor=83;n=8,"audit: an O866 item pack icon whose glint runs at 40-70 ms: raised to 83 ms, the hold before it kept"
+item,38649,shimmer,amp=0.45;top=0.3;n=795,audit: the Everfull mana potion twinkle moves 6 px: the bright third of the flask glints over the loop
+item,38645,feather,width=2;sides=n;n=11,audit: the heart of the Everfull health potion rises into the top edge and is cut there
+item,38646,feather,width=2;sides=w;n=114,audit: the ribbon of the Everfull great health potion runs into the left edge
+item,3189,pingpong,of=16;n=30,audit: the Cinder Orb Rune loop jumps at its end: played forth and back
+item,33908,shimmer,amp=0.3;top=0.25;n=1102,audit: the flawless ruby twinkle is 9 px with a held frame: the facets glint over the loop
+item,33913,shimmer,amp=0.3;top=0.25;n=1201,audit: the flawless sapphire twinkle is 9 px with a held frame: the facets glint over the loop
+item,33918,shimmer,amp=0.3;top=0.25;n=920,audit: the flawless emerald twinkle is 9 px with a held frame: the facets glint over the loop
+item,33923,shimmer,amp=0.3;top=0.25;n=1172,audit: the flawless amethyst twinkle is 9 px with a held frame: the facets glint over the loop
+item,33928,shimmer,amp=0.3;top=0.25;n=1248,audit: the flawless topaz twinkle is 9 px with a held frame: the facets glint over the loop
+item,33933,shimmer,amp=0.3;top=0.25;n=971,audit: the flawless diamond twinkle is 9 px with a held frame: the facets glint over the loop
+item,33938,shimmer,amp=0.3;top=0.25;n=941,audit: the flawless onyx twinkle is 9 px with a held frame: the facets glint over the loop
+item,38384,shimmer,amp=0.25;top=0.25;n=1526,audit: the lit lantern post has 8 identical phases with animateAlways: its light flickers over the loop
+item,38529,shimmer,amp=0.25;top=0.25;n=1694,audit: the lit waking pumpkin has 8 identical phases with animateAlways: its light flickers over the loop
+item,38556,shimmer,amp=0.25;top=0.25;n=714,audit: the lit pumpkin lamp string has 8 identical phases with animateAlways: its light flickers over the loop
+item,38531,pingpong,of=12;n=22,audit: the kindling ritual circle loop snaps back at its end: played forth and back
+item,38578,pingpong,of=8;n=14,audit: the creaking coffin loop snaps back at its end: played forth and back
+item,36596,pingpong,of=9;n=16,audit: the volcano 3 loop snaps back at its end: played forth and back
+item,36616,pingpong,of=7;n=12,audit: the volcano 8 loop snaps back at its end: played forth and back
+item,39195,shimmer,amp=0.3;top=0.35;n=765,audit: the purple taint pool moves 3 px: its bright third pulses over the loop
+item,39195,retime,from=300;ms=150;n=4,"audit: 300 ms a phase: 150 ms, the craft band of a liquid loop"
+item,39196,shimmer,amp=0.3;top=0.35;n=765,audit: the green taint pool moves 3 px: its bright third pulses over the loop
+item,39196,retime,from=300;ms=150;n=4,"audit: 300 ms a phase: 150 ms, the craft band of a liquid loop"

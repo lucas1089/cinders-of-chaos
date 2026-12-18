@@ -308,7 +308,14 @@ end
 function NP.settleHome(player, teleport)
 	local okT, town = pcall(function() return player:getTown() end)
 	local cur = okT and town and town:getId() or 0
-	local id = NP.homeTownFor(cur, NP.isSet(getS(player, "kit")))
+	-- the campaign world (campaign.lua): a new character lives in the town of the first act's city, not the base map's
+	-- main city (owner 2026-12-17 "colocar todos os personagens para já nascerem no mapa novo")
+	local c = NP.cfg()
+	local okC, start = pcall(function() return ChaosCampaign and ChaosCampaign.startTown and ChaosCampaign.startTown() end)
+	if okC and start then
+		c = setmetatable({homeTown = {id = start, keep = {}}}, {__index = c})
+	end
+	local id = NP.homeTownFor(cur, NP.isSet(getS(player, "kit")), c)
 	local home = id and Town(id)
 	if not home then
 		return false

@@ -4,6 +4,8 @@
 -- lists against the config; every price against the rules (no gold loop with the item price table, runes at the rune
 -- supply's price, potions at the hunt supplies' base price or above, the store packs stay the bulk way); her stall in the
 -- hub; the NPC script's level gate and talk on a mocked NPC library; the startup placement on a mocked engine.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("apothecary_test", "ls")
 local checks, failures = 0, 0
 local function check(cond, label)
 	checks = checks + 1
@@ -317,8 +319,10 @@ eq(say(1, 1, "weather"), false, "anything else is for the library")
 eq(#said, 3, "three answers")
 
 -- no NPC XML of the repo has a shop list without module_shop or with names that keep whitespace, and a script that makes a ShopModule by hand fills it (addBuyableItem, or the list the Loot Buyer sets at each request)
+local scanned = 0
 local ls = io.popen('ls data/npc/*.xml')
 for path in ls:lines() do
+	scanned = scanned + 1
 	local text = fileText(path) or ""
 	if text:find('key="shop_buyable"', 1, true) or text:find('key="shop_sellable"', 1, true) then
 		check(text:find('key="module_shop"%s+value="1"') ~= nil, path .. ": a shop list needs module_shop (empty trade window otherwise)")
@@ -338,6 +342,7 @@ for path in ls:lines() do
 			path .. ": a hand-made ShopModule with no items to sell (empty trade window)")
 	end
 end
+POSIX.found(scanned, "the NPC files")
 ls:close()
 
 -- every line she says, and her XML lines, have a pt-BR text

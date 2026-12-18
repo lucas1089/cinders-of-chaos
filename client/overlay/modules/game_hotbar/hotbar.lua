@@ -87,12 +87,37 @@ local function hotkeyOf(b)
     if type(b.hotkey) == 'string' then return b.hotkey end
     local label = b:getChildById('text') or b:getChildById('hotkey') or b.hotkeyLabel
     if label and label.getText then
-      if label.isVisible and label:isVisible() and label.setVisible then label:setVisible(false) end -- our key box shows it
+      if label.setVisible and shown(label) then label:setVisible(false) end -- our key box shows it
       return label:getText()
     end
     return ''
   end)
   return ok and tostring(v or '') or ''
+end
+
+-- the row the frames draw: every cell button shown, every other slot button hidden, and no base key label left on any of
+-- them. The base bar shows as many slots as fit its own width and hides the rest, so the sockets (13, 14) were hidden while
+-- 9 and 10 took their places: the frames F8 and E drew the base buttons 9 and 10 with their own F9 / F10 labels (UI audit
+-- 2026-12-16). Only flags that differ are set; a button hidden here is shown again when the bar is given back.
+local rowHidden = {}
+local function enforceRow()
+  if not buttons or not plan then return end
+  local want = {}
+  if plan.potion then want[plan.potion] = true end
+  if plan.utility then want[plan.utility] = true end
+  for _, i in ipairs(plan.shown) do want[i] = true end
+  for i, b in ipairs(buttons) do
+    if alive(b) then
+      local on = shown(b)
+      if want[i] and not on then
+        b:setVisible(true)
+      elseif not want[i] and on then
+        b:setVisible(false)
+        rowHidden[#rowHidden + 1] = b
+      end
+      hotkeyOf(b)
+    end
+  end
 end
 
 local function hasAction(b)
@@ -152,6 +177,7 @@ local function styleRow()
   end
   if plan.potion then buttons[plan.potion]:setMarginRight(pad + extra) end
   if plan.utility then buttons[plan.utility]:setMarginLeft(pad + extra) end
+  enforceRow()
   return order
 end
 
@@ -303,6 +329,8 @@ local function placeFrame()
   frame:setMarginLeft(placed.left - rect.x)
   frame:setMarginBottom(placed.bottom)
   setStatusMargin(L.statusMargin(placed, metrics.height))
+  local fc = rawget(_G, 'ChaosFloatChat')
+  if fc and fc.reflow then pcall(fc.reflow) end
 end
 
 -- the bottom area of the classic layout makes way: the map takes the height. What it changes is kept (savedBottom) and
@@ -417,6 +445,7 @@ local function tick()
     lostBar()
     return
   end
+  enforceRow()
   for _, c in ipairs(cells) do
     if alive(c.button) then
       local d, e = cooldownOf(c.button)
@@ -563,6 +592,8 @@ function tryAdopt(tries)
     M.relayout()
     collapseBottom()
     frame:setVisible(true) -- hidden until the bar is in it: a frame without its bar is an empty box
+    local fc = rawget(_G, 'ChaosFloatChat')
+    if fc and fc.reflow then pcall(fc.reflow) end -- the bar had no rect while it was hidden
     if tickEvent then removeEvent(tickEvent) tickEvent = nil end
     tick()
     return
@@ -640,7 +671,10 @@ local function releaseBar()
   for _, w in ipairs(hiddenKids) do
     if alive(w) then w:setVisible(true) end
   end
-  hiddenKids, barIndex = {}, nil
+  for _, w in ipairs(rowHidden) do
+    if alive(w) then w:setVisible(true) end
+  end
+  hiddenKids, rowHidden, barIndex = {}, {}, nil
 end
 
 local function disable()

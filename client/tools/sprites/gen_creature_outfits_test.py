@@ -83,13 +83,13 @@ def main():
     assert set(G.read_sums()) == {r['new'] for r in t} and all(len(v) == 64 for v in G.read_sums().values())
     assert len(set(G.read_sums().values())) == 3, 'two outfits with one digest'
     picks = G.picks_rows()
-    assert len(picks) == 3 and G.map_problems() == [] and G.write_map(check=True) == []
+    assert len(picks) == 4 and G.map_problems() == [] and G.write_map(check=True) == []
     assert G.map_text(G.map_rows()) == open(G.MAP, encoding='utf-8', newline='').read()
     # bosses only (owner, O608): no monster of the bounty pool hunt list wears one, each boss has a file of ours and its own look
     hunt = set(W.pool_looks())
     own = G.own_looks()
     assert not [m for m, _n, _d in picks if m in hunt], 'a hunt monster on a boss look'
-    assert all(m in own for m, _n, _d in picks) and len({n for _m, n, _d in picks}) == 3
+    assert all(m in own for m, _n, _d in picks) and len({n for _m, n, _d in picks}) == 3   # Ascended Talath wears Talath's (O1029)
     # no pack name in the tool, the table, the rows of picks.csv or the map (docs/CREDITS.md names them)
     words = ('jelly', 'eldritch', 'organism', 'glacial', 'chieftain', 'magister', 'academy', 'silverstorm', 'defender', 'sanctuary',
              'axemaiden', 'automata')

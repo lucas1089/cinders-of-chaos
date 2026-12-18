@@ -17,6 +17,8 @@
 --             with one room of another shape left alone whole; on the mocked engine each room locks on its own (the
 --             other room of the file stays free), the script's kick timer is stopped, a monster on the tile starts
 --             nothing, time up sends everyone to the room's exit and removes its monsters
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("instance_limits_test", "mkdir", "rm")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z][A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end

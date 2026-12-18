@@ -8,6 +8,8 @@
 -- Momo placed, a respawn turned into a recoloured reveler, its fall pays confete, the parade at 20:00 walks and pays the
 -- followers once a day, the exchange and the fireworks, the event shuts (revelers and King Momo gone) and the leftover
 -- confete turns into bank gold.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("carnaval_test", "ls")
 local checks, failures = 0, 0
 local function check(c, m)
 	checks = checks + 1
@@ -72,14 +74,17 @@ if logic then
 		check(logic:find(o.key .. " = ", 1, true) ~= nil, "client names the offer " .. o.key)
 	end
 end
+local scanned = 0
 local mods = io.popen("ls ../client/overlay/modules/*/*.lua 2>/dev/null")
 for path in mods:lines() do
+	scanned = scanned + 1
 	if not path:find("game_carnaval", 1, true) then
 		local text = readFile(path) or ""
 		check(not text:find("OPCODE = 134", 1, true) and not text:find("registerExtendedOpcode(134", 1, true),
 			path .. " does not take opcode 134")
 	end
 end
+POSIX.found(scanned, "the client module scripts")
 mods:close()
 -- the shop: pair 83 wear (head pieces and a cape), cheap orbs, fireworks; no coins
 ChaosWstWearOn = true

@@ -118,6 +118,16 @@ return {
 				enter = 3, -- sky ground on at least 3 of the 9 tiles round the player
 				leave = 1  -- once sky, it stays while one of the 9 is still sky ground
 			},
+			-- hell: the hell grounds and borders of the library realms (hell_*, O1036), the same rule as the sky; it wins
+			-- over the sky. The kinds void and plains (O1036 loops) have no detection: name them in `areas`.
+			hell = {
+				libs = {"data/lib/chaos_library_realms_ids.lua"},
+				families = {"hell_"},
+				groups = {"ground", "border"},
+				ids = {},
+				enter = 3,
+				leave = 1
+			},
 			-- shore: water within `enter` tiles of a land tile (stays while within `leave`), surface floors only. The water
 			-- grounds of client game_visualfx visualfx_logic.lua L.LIQUID.water in server ids: the stock shallow water
 			-- 4608-4625, the pack's lake and shallows 36456-36463, sewer water 38101, the nature kit's bog, black and

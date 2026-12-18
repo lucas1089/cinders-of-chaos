@@ -6,7 +6,7 @@ CandlemarkCounter < UIButton
   // the widget grows with its text (the text is longer in pt-BR; a fixed 200 px cut it off)
   text-auto-resize: true
   padding: 0 12
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #e3c04f
   text-align: center
   image-source: /images/chaos/skin/button

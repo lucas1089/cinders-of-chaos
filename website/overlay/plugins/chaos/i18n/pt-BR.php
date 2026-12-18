@@ -476,7 +476,7 @@ return array(
 	'New in the game' => 'Novidade no jogo',
 	'In the guide' => 'No guia',
 	'On the server info page' => 'Na página de informações do servidor',
-	'What changed in the game, week by week, newest first. The full weekly notes are on the Patch Notes page and in the game (Social > Patch Notes).' => 'O que mudou no jogo, semana a semana, da mais nova para a mais antiga. As notas completas de cada semana estão na página Patch Notes e no jogo (Social > Patch Notes).',
+	'What changed in the game, week by week, newest first. The full weekly notes are on the Patch Notes page and in the game (System > Patch Notes).' => 'O que mudou no jogo, semana a semana, da mais nova para a mais antiga. As notas completas de cada semana estão na página Patch Notes e no jogo (Sistema > Notas de atualização).',
 	'Passive tree and Paragon' => 'Árvore passiva e Paragon',
 	'Over 600 nodes, and never enough points for all of them' => 'Mais de 600 nós, e nunca pontos para todos',
 	'Class keystones: Cleaving Arc, Ricochet, Arcane Echo, party auras' => 'Keystones de classe: Cleaving Arc, Ricochet, Arcane Echo, auras de grupo',

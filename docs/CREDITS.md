@@ -408,16 +408,18 @@ SIL Open Font License 1.1. The licence texts ship with the client in `data/fonts
 
 ## Sounds {pt-BR: Sons}
 
-Game sounds (game_chaossound, O238): short picks from four packs, cut, set to mono and levelled by
-`client/tools/gen_sfx.py`. All four are Creative Commons Zero 1.0 (the licence text in each pack's own download reads
-"License: (Creative Commons Zero, CC0)"): no credit is required, and we credit the author anyway. World sounds (O888: doors,
-chests, crates, drawers, coffins, levers, animals): one Freesound recording each whose page states Creative Commons 0,
-cut, set to mono and to -16 LUFS by `client/tools/gen_world_sfx.py` (`client/tools/world_sfx_sources.csv`). Monster sounds
+Game sounds (game_chaossound, O238): short picks from four packs and four Freesound recordings, cut, set to mono and
+levelled by `client/tools/gen_sfx.py`. All four packs are Creative Commons Zero 1.0 (the licence text in each pack's own
+download reads "License: (Creative Commons Zero, CC0)"): no credit is required, and we credit the author anyway. World
+sounds (O888: doors, chests, crates, drawers, coffins, levers, animals): one Freesound recording each whose page states
+Creative Commons 0, cut, set to mono and levelled by its loudest 50 ms (O1036) by `client/tools/gen_world_sfx.py`
+(`client/tools/world_sfx_sources.csv`). Monster sounds
 (O891: attack, hurt, death and idle of each monster family): the same way, one Freesound recording each whose page states
 Creative Commons 0, by `client/tools/gen_monster_sfx.py` (`client/tools/monster_sfx_sources.csv`). Footsteps (O892: two or
 three steps of each ground class): the same way, one Freesound recording each whose page states Creative Commons 0, by
 `client/tools/gen_footstep_sfx.py` (`client/tools/footstep_sfx_sources.csv`). The biome ambience loops
-(O891, game_chaosambience) are our own work, synthesised by `client/tools/gen_ambience.py`: no recording.
+(O891, game_chaosambience) and the event sounds (O1036: boss warning, potion, death, quest, NPC trade;
+`client/tools/gen_event_sounds.py`) are our own work, synthesised: no recording.
 
 - **Impact Sounds**
   - Author: Kenney (www.kenney.nl)
@@ -437,8 +439,28 @@ three steps of each ground class): the same way, one Freesound recording each wh
 - **Sci-fi Sounds**
   - Author: Kenney (www.kenney.nl)
   - Licence: Creative Commons Zero 1.0 (CC0)
-  - Used for: fire, energy and death spell sounds
+  - Used for: energy spell sounds and the death spell sounds death_2, death_3
   - Source: https://kenney.nl/assets/sci-fi-sounds
+- **Fire Magic**
+  - Author: qubodup (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: fire spell sound fire_1
+  - Source: https://freesound.org/people/qubodup/sounds/442872/
+- **Fire - Rpg**
+  - Author: colorsCrimsonTears (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: fire spell sound fire_2
+  - Source: https://freesound.org/people/colorsCrimsonTears/sounds/563541/
+- **Fire 2 - Rpg**
+  - Author: colorsCrimsonTears (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: fire spell sound fire_3
+  - Source: https://freesound.org/people/colorsCrimsonTears/sounds/563540/
+- **Negative Spell Effect**
+  - Author: qubodup (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: death spell sound death_1
+  - Source: https://freesound.org/people/qubodup/sounds/827664/
 - **Wooden door open-close**
   - Author: Ryding (Freesound)
   - Licence: Creative Commons Zero 1.0 (CC0)
@@ -574,16 +596,31 @@ three steps of each ground class): the same way, one Freesound recording each wh
   - Licence: Creative Commons Zero 1.0 (CC0)
   - Used for: monster sound undead_attack
   - Source: https://freesound.org/people/3Zander_Games/sounds/680756/
+- **Zombie Groan 0**
+  - Author: OwNathan (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound undead_attack_2
+  - Source: https://freesound.org/people/OwNathan/sounds/754438/
 - **Zombie Pain 5.wav**
   - Author: tonsil5 (Freesound)
   - Licence: Creative Commons Zero 1.0 (CC0)
   - Used for: monster sound undead_hurt
   - Source: https://freesound.org/people/tonsil5/sounds/555426/
+- **Zombie Groan 3**
+  - Author: OwNathan (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound undead_hurt_2
+  - Source: https://freesound.org/people/OwNathan/sounds/754441/
 - **Zombie Death 1.wav**
   - Author: tonsil5 (Freesound)
   - Licence: Creative Commons Zero 1.0 (CC0)
   - Used for: monster sound undead_death
   - Source: https://freesound.org/people/tonsil5/sounds/555412/
+- **Decayed Zombie Death 3**
+  - Author: scorpion67890 (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound undead_death_2
+  - Source: https://freesound.org/people/scorpion67890/sounds/851775/
 - **Zombie Growl 5.wav**
   - Author: tonsil5 (Freesound)
   - Licence: Creative Commons Zero 1.0 (CC0)
@@ -627,7 +664,7 @@ three steps of each ground class): the same way, one Freesound recording each wh
 - **Beast growl**
   - Author: Tesseract31246 (Freesound)
   - Licence: Creative Commons Zero 1.0 (CC0)
-  - Used for: monster sound beast_idle
+  - Used for: monster sounds beast_idle, beast_idle_2, beast_idle_3
   - Source: https://freesound.org/people/Tesseract31246/sounds/796440/
 - **Insect Animal Growl Chitter**
   - Author: SecureSubset (Freesound)
@@ -639,6 +676,11 @@ three steps of each ground class): the same way, one Freesound recording each wh
   - Licence: Creative Commons Zero 1.0 (CC0)
   - Used for: monster sound insect_hurt
   - Source: https://freesound.org/people/NoisyRedFox/sounds/760564/
+- **Beetle Squark5.wav**
+  - Author: warrenXG (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound insect_hurt_2
+  - Source: https://freesound.org/people/warrenXG/sounds/502211/
 - **squished.mp3**
   - Author: FairCashew (Freesound)
   - Licence: Creative Commons Zero 1.0 (CC0)
@@ -657,7 +699,7 @@ three steps of each ground class): the same way, one Freesound recording each wh
 - **DemonGrowl.wav**
   - Author: dragonboi50120 (Freesound)
   - Licence: Creative Commons Zero 1.0 (CC0)
-  - Used for: monster sound demon_hurt
+  - Used for: monster sounds demon_hurt, demon_hurt_2
   - Source: https://freesound.org/people/dragonboi50120/sounds/640467/
 - **Demonic Roar**
   - Author: Wenpire (Freesound)
@@ -679,6 +721,11 @@ three steps of each ground class): the same way, one Freesound recording each wh
   - Licence: Creative Commons Zero 1.0 (CC0)
   - Used for: monster sound dragon_hurt
   - Source: https://freesound.org/people/bevibeldesign/sounds/315824/
+- **dragon roar short 3.aiff**
+  - Author: bevibeldesign (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound dragon_hurt_2
+  - Source: https://freesound.org/people/bevibeldesign/sounds/315798/
 - **Dragons Dying Breath**
   - Author: MickBoere (Freesound)
   - Licence: Creative Commons Zero 1.0 (CC0)
@@ -752,7 +799,7 @@ three steps of each ground class): the same way, one Freesound recording each wh
 - **Voice_Male_Attack_Mono.wav**
   - Author: Nox_Sound (Freesound)
   - Licence: Creative Commons Zero 1.0 (CC0)
-  - Used for: monster sound humanoid_attack
+  - Used for: monster sounds humanoid_attack, humanoid_attack_2, humanoid_attack_3
   - Source: https://freesound.org/people/Nox_Sound/sounds/474651/
 - **Male Grunting In Pain**
   - Author: elynch0901 (Freesound)
@@ -764,6 +811,26 @@ three steps of each ground class): the same way, one Freesound recording each wh
   - Licence: Creative Commons Zero 1.0 (CC0)
   - Used for: monster sound humanoid_death
   - Source: https://freesound.org/people/Blankened/sounds/554443/
+- **Voice_AdultMale_PainGrunts_09.wav**
+  - Author: MrFossy (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound humanoid_hurt_2
+  - Source: https://freesound.org/people/MrFossy/sounds/547209/
+- **Man getting hit**
+  - Author: Under7dude (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound humanoid_hurt_3
+  - Source: https://freesound.org/people/Under7dude/sounds/163441/
+- **Death sound (male)**
+  - Author: Replix (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound humanoid_death_2
+  - Source: https://freesound.org/people/Replix/sounds/173126/
+- **Male_Death_04**
+  - Author: Artmasterrich (Freesound)
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: monster sound humanoid_death_3
+  - Source: https://freesound.org/people/Artmasterrich/sounds/345456/
 - **impact-stone-heavy.wav**
   - Author: kasparsj (Freesound)
   - Licence: Creative Commons Zero 1.0 (CC0)
@@ -1161,7 +1228,7 @@ three steps of each ground class): the same way, one Freesound recording each wh
   - Used for: drawing and animating the boss Vharzul the Verdant Eye and the Ashbound Thrall and Slagback Hound of the Embergut Rift
 - **Google Gemini image model**
   - Licence: the owner's account, under Google's terms for generated content
-  - Used for: redrawing two of our own monsters (the Ice Lich and the Plague Warbringer) as the hunt monsters Crimson Lich and Stormguard of pair 118 (4 directions, an idle and a walk each, from our pictures and text prompts of our own; cleaned and darkened by script, O948)
+  - Used for: redrawing two of our own monsters (the Ice Lich and the Plague Warbringer) as the hunt monsters Crimson Lich and Stormguard of pair 118 (4 directions, an idle and a walk each, from our pictures and text prompts of our own; cleaned and darkened by script, O948), and our two code-drawn chests as the gilded quest chest and the rune-bound event chest of pair 122 (from our pictures and text prompts of our own; cut and cleaned by script, O1032), and the opening lid of the owner's five elemental chests (three open frames each from the owner's closed pictures and text prompts of our own; cut and aligned by script, art_import/elemental_chests)
 - **Dewral Map Editor**
   - Author: Dewral and the Dewral Map Editor contributors; parts derived from Tibia ImGui Map Editor (its contributors); built-in brush, tileset, item and creature lists derived from OTAcademy/RME
   - Licence: GNU Affero General Public License v3.0 (LICENSE and NOTICE next to the program). Shipped in the Windows package (mapeditor) as our modified build, named Cinders Map Editor: in English, with our speed patches and a self-updater that installs our releases (mapeditor/patches), with the patched source zip of the same build (our patches inside); its About window names this editor, its authors and licence and says that we modified it. Without a build of ours the package ships their release with its source zip and leaves out its self-updater; the package replaces its 10.98 creatures.xml and items.xml with the game's (mapeditor/CHANGES.txt). It brings Qt 6 (LGPL-3.0) and a public-domain part of the LZMA SDK; from patch 0012 (O789) also the JPEG and WebP image plugins of Qt with libjpeg-turbo (IJG and BSD-3-Clause licences) and libwebp (BSD-3-Clause), for the minimap export
@@ -1255,7 +1322,8 @@ Sources the art tools record in their `*sources.csv` files. `check_credits.py` c
   are never committed; the art ships only inside the pair (and the website's outfit images, tier donor).
 - **set35 icons**: the free Raven Fantasy Icons set above (its 32 x 32 full sheet). Pair 35 ring and necklace looks,
   `client/tools/sprites/gen_jewelry_art.py`; `art_import/jewelry_sources.csv` names each pick by this label.
-- **sfx impact**, **sfx rpg**, **sfx interface**, **sfx scifi**: the internal labels of the four sound packs above
-  (Impact Sounds, RPG Audio, Interface Sounds, Sci-fi Sounds). `client/tools/sfx_sources.csv` names each sound's pack by
-  these labels and records the pick, the cut, the peak level and the sha256 of the file in
+- **sfx impact**, **sfx rpg**, **sfx interface**, **sfx scifi**, **freesound**: the internal labels of the four sound packs above
+  (Impact Sounds, RPG Audio, Interface Sounds, Sci-fi Sounds), and of the Freesound recordings among them (O1036, the source column is
+  the Freesound sound id). `client/tools/sfx_sources.csv` names each sound's pack by
+  these labels and records the pick, the cut, the level and the sha256 of the file in
   `client/overlay/modules/game_chaossound/sounds/` (`client/tools/gen_sfx.py --check`).

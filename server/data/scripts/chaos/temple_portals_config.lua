@@ -60,6 +60,8 @@ return {
 	-- text floated over the starter chest the `startchest` step took away. Kept: the waypoint portal (the "Waypoint"
 	-- text, east), the dungeon portal (west), the exercise dummy, the statues and the coal basins, the pillars of the
 	-- main hall, the stairs. The Great Brazier takes the freed spot (community_config.lua brazier.offsets).
+	-- O1043 (map audit of 2026-12-16): the west portal kept a marble pillar 1515 on its top piece 28017 (32365, 32235),
+	-- drawn over the portal like the east one had; it goes too, the portal stays.
 	-- world-places: old-map-only templetidy {
 	tidy = {
 		{
@@ -70,6 +72,8 @@ return {
 				{x = 32373, y = 32235, item = 1515},
 				{x = 32372, y = 32236, item = 28013}, {x = 32373, y = 32236, item = 28014},
 				{x = 32374, y = 32236, item = 28015},
+				-- the pillar on the top piece of the west purple teleport (O1043); the teleport stays
+				{x = 32365, y = 32235, item = 1515},
 				-- the east side room: leaves and a broom on the floor
 				{x = 32377, y = 32239, item = 12768}, {x = 32378, y = 32239, item = 12764},
 				{x = 32379, y = 32239, item = 12760}, {x = 32379, y = 32239, item = 2551},

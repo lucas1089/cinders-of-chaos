@@ -133,7 +133,9 @@ eachWhere(function(w, label, requires)
 		if otmod then
 			otmod:close()
 		else
-			local p = io.popen("ls ../client/overlay/modules/" .. w.m .. "/*.otmod 2>/dev/null")
+			local p = io.popen(package.config:sub(1, 1) == "\\"
+				and ('dir /b "..\\client\\overlay\\modules\\' .. w.m .. '\\*.otmod" 2>nul')
+				or ("ls ../client/overlay/modules/" .. w.m .. "/*.otmod 2>/dev/null"))
 			any = p and p:read("*a") ~= ""
 			if p then
 				p:close()

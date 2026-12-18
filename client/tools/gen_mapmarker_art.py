@@ -2,6 +2,7 @@
 """Art of the map markers (client module game_mapmarkers): party member pins and edge arrows, the floor arrows and one
 icon per kind of point of interest. Run: python3 client/tools/gen_mapmarker_art.py [OUTDIR] [--sheet SHEET.png]
 (default OUTDIR: client/overlay/data/images/chaos/mapmarkers; --sheet also writes a contact sheet at 4x, not shipped).
+--check: draws every picture again and fails when a committed one differs in pixels or is missing or extra (CI, O1031).
 
 House look (gen_buff_icons.py, gen_toast_art.py): blackened iron plates lit from the top left, a thin gold rim
 (#b8923a, the client's buff border), motifs in the five-shade ramps of gen_buff_icons.py (ember, gold, frost, blood,
@@ -15,6 +16,7 @@ outline so they stay visible over water, grass and the black of unexplored map.
   npcmark_new.png         16x24  (O415) a gold exclamation mark with a dark outline: drawn over the head of an NPC that has
   npcmark_ready.png              a quest this character can start now; a gold question mark: a step to turn in or
   npcmark_locked.png             report to this NPC; a grey exclamation mark: a quest that waits for a level
+  npcmark_progress.png           (O1031) a grey question mark: a quest of this NPC in progress, not ready to turn in
   huntport.png            14x14  (O568) a stone gate with an ember opening: a hunt teleport of the hall
   huntport_last.png       18x18  the same in gold on a glowing plate: the one you last used, your way back
   huntexit.png            14x14  a frost door with an arrow out: the way out of a hunt you have entered
@@ -361,7 +363,7 @@ def question(ramp):
 
 
 MARKS = {'npcmark_new': lambda: bang('gold'), 'npcmark_ready': lambda: question('gold'),
-         'npcmark_locked': lambda: bang('stone')}
+         'npcmark_locked': lambda: bang('stone'), 'npcmark_progress': lambda: question('stone')}
 
 
 def all_art():
@@ -394,7 +396,33 @@ def sheet(art, path):
     img.save(path)
 
 
+def check(out):
+    art = all_art()
+    bad = []
+    have = set(n[:-4] for n in os.listdir(out) if n.endswith('.png')) if os.path.isdir(out) else set()
+    for name, img in sorted(art.items()):
+        path = os.path.join(out, name + '.png')
+        if not os.path.exists(path):
+            bad.append('missing ' + name + '.png')
+            continue
+        old = Image.open(path).convert('RGBA')
+        if old.size != img.size or old.tobytes() != img.convert('RGBA').tobytes():
+            bad.append('differs ' + name + '.png')
+    for name in sorted(have - set(art)):
+        bad.append('extra ' + name + '.png')
+    for line in bad:
+        print('gen_mapmarker_art: ' + line)
+    if bad:
+        print('gen_mapmarker_art: run python3 -I client/tools/gen_mapmarker_art.py and commit the pictures')
+        return 1
+    print('gen_mapmarker_art: %d pictures current' % len(art))
+    return 0
+
+
 def main(argv):
+    if '--check' in argv:
+        rest = [a for a in argv if not a.startswith('--')]
+        sys.exit(check(rest[0] if rest else DEFAULT_OUT))
     args = [a for a in argv if not a.startswith('--')]
     out = DEFAULT_OUT
     sheet_path = None

@@ -3,6 +3,8 @@
 -- build on the real config files: every feature has its card, every unlock entry too, windows are real client modules,
 -- both languages use the same {places}, a changed config changes the text (the numbers are derived, not typed), and the
 -- output is byte-stable and equal to the committed client file.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("howitworks_gen_test", "ls")
 
 local function eq(a, b, m)
 	if a ~= b then

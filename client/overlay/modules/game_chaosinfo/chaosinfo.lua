@@ -209,7 +209,7 @@ local function buildRows(page)
         c:setHeight(line:getHeight())
         if row.hint then c:setTooltip(tr(row.hint)) end
         if row.combo == 'vocations' then
-          fillCombo(c, V.vocationOptions(catalog and catalog.vocations))
+          fillCombo(c, V.vocationOptions(catalog and catalog.vocations, tr('Pick a class')))
         elseif row.combo == 'frames' then
           fillCombo(c, V.frameOptions(services and services.frames), tr('No frames yet'))
         end

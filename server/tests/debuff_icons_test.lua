@@ -4,6 +4,8 @@
 -- list, marks and owners, merge by kind, the watcher's view (own first, cap), what a watcher is told (only changes, the
 -- end slack), batches, the hello answer, and the glue on a mocked engine (only a client that said hello is told, monsters
 -- only, only changes, a tick names the owner, a monster that leaves the view is cleared).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("debuff_icons_test", "ls")
 dofile("data/scripts/chaos/chaos_constants.lua")
 local boxes = {}
 json = {
