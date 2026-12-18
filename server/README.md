@@ -1315,6 +1315,8 @@ Deploy: script reload is enough (`/reload scripts`), no restart, no SQL, no clie
   save never reads the item, which the engine frees with an offline receiver. At most one save per sender every 2 s, a
   request inside the gap joins the save at its end (test `tests/mail_save_test.lua`). Not `onItemMoved`: the engine skips
   it for a removed item (game.cpp `internalMoveItem`), and mail to an offline receiver leaves the item removed.
+  `/reload scripts` runs `depot.lua` again first, which puts the plain hook back; `mail_save.lua` then wraps the new
+  hook, so the save survives a reload.
 - **Staff talkactions.** `Chaos.staffCommand(player, words, param, economy)`: `/coins`, `/charm give` and `/pact` (all but
   `info`) need group 5 (`Chaos.economyMinGroup`), `/market` and `/orbx` staff access; every staff use goes to `ChaosAdmin.log`.
   Staff never give value (docs/GM_HANDBOOK.md section 2, decided): `/rift key|omen|fragments`, `/ascended sigil|relic|shards`,
