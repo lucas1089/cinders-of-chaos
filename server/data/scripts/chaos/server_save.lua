@@ -42,6 +42,21 @@ local function cancel()
 	end
 end
 
+-- no attack while held (pacified: the engine refuses melee, distance hits, aggressive spells and runes), so nobody deals
+-- free damage while immune. It lasts at most to the release time (K.pacifyMs) and is taken off at the release, the
+-- logout and a login outside the lock: it never outlives the lock.
+local pacify = Condition and CONDITION_PACIFIED and Condition(CONDITION_PACIFIED, CONDITIONID_DEFAULT) or nil
+if pacify then
+	pacify:setParameter(CONDITION_PARAM_SUBID, K.PACIFY_SUBID)
+end
+
+local function unpacify(player)
+	if CONDITION_PACIFIED and player.removeCondition then
+		player:removeCondition(CONDITION_PACIFIED, CONDITIONID_DEFAULT, K.PACIFY_SUBID, true)
+	end
+end
+X.unpacify = unpacify
+
 local function lockPlayer(player)
 	local id = player:getId()
 	if X.locked[id] then
@@ -52,14 +67,25 @@ local function lockPlayer(player)
 		player:changeSpeed(delta)
 	end
 	X.locked[id] = delta
-	-- the shield too for a character online since before a script reload (a second register is refused, harmless)
-	player:registerEvent("ChaosServerSaveShield")
-	player:registerEvent("ChaosServerSaveShieldMana")
+	local ms = K.pacifyMs(X.cd, now())
+	if pacify and ms > 0 then
+		pacify:setTicks(ms)
+		player:addCondition(pacify)
+	end
+	-- the shield last in the character's event list, so a damage event that runs after it cannot add to the zeroed hit;
+	-- also on a character online since before a script reload
+	for _, name in ipairs({"ChaosServerSaveShield", "ChaosServerSaveShieldMana"}) do
+		if player.unregisterEvent then
+			player:unregisterEvent(name)
+		end
+		player:registerEvent(name)
+	end
 end
 
 local function unlockPlayer(player)
 	local id = player:getId()
 	local delta = X.locked[id]
+	unpacify(player)
 	if delta == nil then
 		return
 	end
@@ -168,9 +194,23 @@ function X.isImmune(creature)
 	return K.immune(X.locked[creature:getId()], X.cd, now())
 end
 
+-- a hit from a held character or from its summon: no damage either (the pacify stops its own attacks; this covers
+-- what is already on its way, a summon, a hit the engine lets through)
+function X.attackerImmune(attacker)
+	if not attacker then
+		return false
+	end
+	if X.isImmune(attacker) then
+		return true
+	end
+	local master = attacker.getMaster and attacker:getMaster() or nil
+	return master ~= nil and X.isImmune(master)
+end
+
 local healing = COMBAT_HEALING
 local function shieldHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	return K.shield(X.isImmune(creature), primaryDamage, primaryType, secondaryDamage, secondaryType, healing)
+	local immune = X.isImmune(creature) or X.attackerImmune(attacker)
+	return K.shield(immune, primaryDamage, primaryType, secondaryDamage, secondaryType, healing)
 end
 
 local shield = CreatureEvent("ChaosServerSaveShield")
@@ -197,6 +237,10 @@ function login.onLogin(player)
 			Chaos.send(player, OPCODE, "locked", {s = msg["in"]})
 		end
 	end
+	-- a pacify left from a lock this character logged out of (the condition is saved with it) goes outside a lock
+	if K.phase(X.cd, t) ~= "lock" then
+		unpacify(player)
+	end
 	return true
 end
 login:type("login")
@@ -204,8 +248,9 @@ login:register()
 
 local logout = CreatureEvent("ChaosServerSaveLogout")
 function logout.onLogout(player)
-	-- the speed change is not saved with the character: forgetting it is enough
+	-- the speed change is not saved with the character: forgetting it is enough; the pacify is saved, so it goes
 	X.locked[player:getId()] = nil
+	unpacify(player)
 	return true
 end
 logout:type("logout")

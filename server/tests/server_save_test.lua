@@ -74,12 +74,36 @@ CreatureEvent = function(name)
 	return e
 end
 local function player(id, speed)
-	local p = {id = id, speed = speed, events = {}}
+	local p = {id = id, speed = speed, events = {}, order = {}, conds = {}}
 	function p:getId() return self.id end
 	function p:getSpeed() return self.speed end
 	function p:changeSpeed(d) self.speed = self.speed + d end
-	function p:registerEvent(n) self.events[n] = true end
+	function p:registerEvent(n)
+		if self.events[n] then return false end
+		self.events[n] = true
+		self.order[#self.order + 1] = n
+		return true
+	end
+	function p:unregisterEvent(n)
+		self.events[n] = nil
+		for i = #self.order, 1, -1 do if self.order[i] == n then table.remove(self.order, i) end end
+	end
+	function p:addCondition(c) self.conds[c.type .. "/" .. c.id .. "/" .. c.sub] = c.ticks end
+	function p:removeCondition(t, id, sub) self.conds[t .. "/" .. id .. "/" .. sub] = nil end
+	function p:pacified() return self.conds[CONDITION_PACIFIED .. "/" .. CONDITIONID_DEFAULT .. "/" .. K.PACIFY_SUBID] end
+	function p:getMaster() return nil end
 	return p
+end
+-- a summon of master
+local function summon(id, master)
+	return {getId = function() return id end, getMaster = function() return master end}
+end
+CONDITION_PACIFIED, CONDITIONID_DEFAULT, CONDITION_PARAM_SUBID = 17, 0, 99
+Condition = function(t, id)
+	local c = {type = t, id = id, sub = 0, ticks = 0}
+	function c:setParameter(k, v) if k == CONDITION_PARAM_SUBID then self.sub = v end end
+	function c:setTicks(ms) self.ticks = ms end
+	return c
 end
 local a, b = player(1, 220), player(2, 310)
 local online = {a, b}
@@ -113,6 +137,17 @@ p1, t1, p2 = hit(a, nil, 300, PHYS, 40, FIRE, 0)
 eq(p1, 0, "held: a takes no damage"); eq(p2, 0, "nor its element part")
 eq((hitMana(b, nil, 90, PHYS, 0, 0, 0)), 0, "held: no mana loss either")
 eq((hit(a, nil, 250, HEAL, 0, 0, 0)), 250, "held: a heal still heals")
+-- a held attacker deals nothing (reviewer 2026-12-18: 9 s of free damage while immune); the engine's pacify stops its attacks
+local free = player(9, 200) -- a character not held (staff, a login the lock missed)
+eq((hit(free, a, 300, PHYS, 40, FIRE, 0)), 0, "a held attacker: no damage to a target outside the lock")
+eq((hitMana(free, a, 90, PHYS, 0, 0, 0)), 0, "nor mana")
+eq((hit(free, summon(50, a), 120, PHYS, 0, 0, 0)), 0, "nor its summon")
+eq((hit(free, summon(51, free), 120, PHYS, 0, 0, 0)), 120, "a free character's summon hits as before")
+eq((hit(free, a, 200, HEAL, 0, 0, 0)), 200, "a held healer still heals")
+eq((hit(free, nil, 300, PHYS, 0, 0, 0)), 300, "no attacker, target free: the hit lands")
+check(a:pacified() and a:pacified() > 0 and a:pacified() <= (cfg.lockSeconds + cfg.releaseSeconds) * 1000, "held: pacified to the release time at most")
+eq(a.order[#a.order], "ChaosServerSaveShieldMana", "the shield is last in the event list (no event after it adds to 0)")
+eq(a.order[#a.order - 1], "ChaosServerSaveShield", "both shields")
 -- a player logs in during the lock
 local c = player(3, 150)
 online[3] = c
@@ -128,6 +163,8 @@ eq(sent[#sent].action, "clear", "clear told"); eq(X.cd, nil, "countdown over")
 eq((hit(a, nil, 300, PHYS, 0, 0, 0)), 300, "released: a takes damage again"); eq((hit(c, nil, 300, PHYS, 0, 0, 0)), 300, "c too")
 eq((hitMana(b, nil, 90, PHYS, 0, 0, 0)), 90, "released: mana loss again")
 eq(X.isImmune(a), false, "released: not immune")
+eq(a:pacified(), nil, "released: no pacify left"); eq(c:pacified(), nil, "c neither")
+eq((hit(free, a, 300, PHYS, 0, 0, 0)), 300, "released: a hits again")
 registry.ChaosServerSaveLogin.onLogin(player(4, 100))
 eq(sent[#sent].action, "clear", "a login after: nothing sent")
 
@@ -186,9 +223,18 @@ clock = clock + 120 - cfg.lockSeconds
 X.lock()
 registry.ChaosServerSaveLogout.onLogout(b)
 eq(X.isImmune(b), false, "a logout in the lock ends the shield")
-X.release()
+eq(b:pacified(), nil, "and the pacify (saved with the character otherwise)")X.release()
 eq(X.isImmune(a), false, "release: no shield left")
-eq(a.speed, 220, "and a walks at its own speed")
+eq(a:pacified(), nil, "release: no pacify left")
+-- a pacify saved by a crash in the lock goes at the next login outside a lock
+local back = player(10, 180)
+back.conds[CONDITION_PACIFIED .. "/" .. CONDITIONID_DEFAULT .. "/" .. K.PACIFY_SUBID] = 4000
+registry.ChaosServerSaveLogin.onLogin(back)
+eq(back:pacified(), nil, "a login outside the lock takes a left pacify off")
+eq(K.pacifyMs(nil, 0), 0, "no countdown: no pacify")
+local pc = K.countdown(cfg, 0, 60, "save")
+eq(K.pacifyMs(pc, pc.lockAt), (cfg.lockSeconds + cfg.releaseSeconds) * 1000, "pacify from the lock to the release")
+eq(K.pacifyMs(pc, pc.lockAt - 1), 0, "none before the lock"); eq(K.pacifyMs(pc, pc.releaseAt), 0, "none from the release")eq(a.speed, 220, "and a walks at its own speed")
 
 os.time = realTime
 print(string.format("server_save_test: %d checks, %d failures", checks, failures))

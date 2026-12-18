@@ -101,7 +101,20 @@ function K.immune(locked, cd, now)
 	return locked ~= nil and K.phase(cd, now) == "lock"
 end
 
--- a hit's values (onHealthChange / onManaChange): every part but healing is 0 while `immune`, unchanged otherwise
+-- the condition sub id of the lock's pacify (server_save.lua), so only that one is ever taken off
+K.PACIFY_SUBID = 889
+
+-- how long the pacify of a character locked at `now` lasts (ms): to the release time, never past it, 0 outside the lock
+function K.pacifyMs(cd, now)
+	if K.phase(cd, now) ~= "lock" then
+		return 0
+	end
+	return math.max(0, (cd.releaseAt - now) * 1000)
+end
+
+-- a hit's values (onHealthChange / onManaChange): every part but healing is 0 while `immune`, unchanged otherwise.
+-- `immune` is true for a held target and for a hit from a held attacker (or its summon): nobody deals free damage
+-- while the lock makes them immune
 function K.shield(immune, primary, primaryType, secondary, secondaryType, healingType)
 	if immune then
 		if primaryType ~= healingType then

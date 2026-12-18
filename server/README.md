@@ -47091,6 +47091,16 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
   (manachange), on every player at login and at the lock: every hit but healing is 0 while `ChaosServerSaveCore.immune`
   holds, read at each hit from the character's lock entry and the countdown phase. It ends with the release, the logout
   or the release time itself (phase over), so a lost release timer leaves nobody immune.
+- **A held character deals no damage either.** The lock adds `CONDITION_PACIFIED` (subid
+  `ChaosServerSaveCore.PACIFY_SUBID`, ticks to the release time at most): no melee, no aggressive spell or rune. It is
+  removed at the release, at the logout and at a login outside a lock. A hit whose attacker, or whose summon's master,
+  is held is also 0. The lock re-registers both shield events so they run last, after every other healthchange and
+  manachange event.
+- **Audit (2026-12-18), damage added after the shield or past it.** `supports.lua` brands hits on monsters only.
+  `ORIGIN_NONE` hits (berserker, thief, monk, weapon families, pace, guild boss, uber) come from a player's own hit on a
+  monster, which the pacify blocks. `rarity_elements.lua` `dealExtra` checks `ChaosServerSave.isImmune` itself. Rift,
+  wandering paths, waystone mods, monster tier reflect and blood oath costs use the default `ORIGIN_SPELL`, so the
+  shield sees them. The descent shrine cost (`addHealth`) is only taken when the player uses the shrine.
 - **Tests:** `tests/server_save_test.lua`, `tests/stop_request_test.lua`; client `game_savewatch/savewatchlogic_test.lua`.
   Not run against a live save.
 
