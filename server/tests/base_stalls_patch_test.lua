@@ -17,6 +17,8 @@
 -- and: a second run changes nothing, --dry-run writes nothing, a removal loop (not a player scan) is left alone, CRLF
 -- files stay CRLF, a script patched by an older tool (slot cache only, steps 2 and 3, or 2 to 4) gets the missing
 -- steps.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("base_stalls_patch_test", "mkdir", "rm")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

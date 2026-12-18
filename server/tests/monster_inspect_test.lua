@@ -3,6 +3,8 @@
 -- the opcode, who may be inspected (monsters only, range, floor, view, display spots), the request budget, the monster file
 -- reading, attack / ability / resistance / armour / experience / loot rows, the bestiary stage that opens loot and places,
 -- the payload size, and the handler end to end (a result for a monster in view, a refusal for everything else).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("monster_inspect_test", "ls")
 local checks = 0
 local function eq(a, b, m)
 	checks = checks + 1
@@ -36,12 +38,14 @@ local function readFile(path)
 	f:close()
 	return s
 end
+local scanned = 0
 local ls = io.popen("ls ../client/overlay/modules 2>/dev/null")
 local others = 0
 for dir in ls:lines() do
 	if dir ~= "game_monsterinspect" then
 		local ph = io.popen("ls ../client/overlay/modules/" .. dir .. "/*.lua 2>/dev/null")
 		for file in ph:lines() do
+			scanned = scanned + 1
 			local s = readFile(file)
 			if s and not file:find("_test.lua", 1, true) and (s:find("[Oo]pcode[%w_]*%s*=%s*166%f[%D]") or s:find("xtended[%w]*Opcode%(%s*166%f[%D]")) then
 				others = others + 1
@@ -51,6 +55,7 @@ for dir in ls:lines() do
 		ph:close()
 	end
 end
+POSIX.found(scanned, "the client module scripts")
 ls:close()
 eq(others, 0, "no other client module on 166")
 

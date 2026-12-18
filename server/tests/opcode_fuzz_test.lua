@@ -12,6 +12,8 @@
 -- answers on the opcode chaos_constants.lua names (no two modules on one opcode).
 -- Every failure is listed with the payload that found it (one per handler and place). FUZZ_VERBOSE=1 also lists the
 -- actions and fields found per handler and the engine calls the mock does not know.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("opcode_fuzz_test", "ls", "find", "sort")
 
 local VERBOSE = os.getenv("FUZZ_VERBOSE") == "1"
 local realPrint = print

@@ -4,6 +4,8 @@
 -- NPC files, shown names, spawn entries and Game.createNpc names; dialogue, keywords, travel, quest log, raids,
 -- achievements, item descriptions and the map's item texts; house names by id; quotes escaped for their Lua string;
 -- paths, identifiers, comments, item names and the repository's own files untouched; a second run changes nothing.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("base_world_names_patch_test", "mkdir", "rm")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

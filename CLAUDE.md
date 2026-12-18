@@ -32,6 +32,10 @@ All checks CI runs (`.github/workflows/ci.yml`):
 # server unit tests: run FROM server/, each under both interpreters
 cd server && for t in tests/*_test.lua; do luajit "$t" && lua5.3 "$t"; done
 cd server && luajit tests/arena_test.lua          # one test
+# Windows: the same loop runs in PowerShell; a test that lists files with ls, find or grep prints
+# "SKIP <test>: needs the POSIX ..." (tests/lib/posix.lua). A scan of zero files fails. .gitattributes keeps LF.
+# Known: tester_helper_test fails only under Lua 5.3 on Windows ("kill: the pity counts"): Lua 5.3's math.random
+# is the C library's (random() on Linux, rand() on Windows) and the Windows draw drops a fragment. Left as it is.
 
 # client unit tests: run from the repo root
 for t in client/overlay/modules/*/*_test.lua; do luajit "$t" && lua5.3 "$t"; done

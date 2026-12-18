@@ -4,6 +4,8 @@
 -- movements.xml with the launchers' vocations), the conjure spells go, arrows and bolts leave monster loot, NPC shops
 -- and script rewards; the might ring gets the key chaosMightRing (with the ids it turns into); base_rarity.lua keeps
 -- both rings of a ring slot swap; a second run changes nothing.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("base_archery_patch_test", "mkdir", "rm")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

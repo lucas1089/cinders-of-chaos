@@ -5,6 +5,8 @@
 -- to stock spells. Put such notes on comment lines AFTER the description (the description ends at the first line that
 -- ends in a full stop or "!", or after 3 comment lines). Plain player facts in parentheses are fine.
 -- Files that start with "_" are helper libraries of the spell scripts, not spells: the Spellbook never reads them.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("spellbook_player_text_test", "find", "sort")
 
 -- the engine API the Spellbook file touches when it loads
 function CreatureEvent() local o = {}; function o:register() end; function o:type() end; return o end

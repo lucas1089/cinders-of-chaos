@@ -3,6 +3,8 @@
 -- went out as byte 0 (the engine's lua_tonumber of a string), which the client draws black: the legendary power labels
 -- were unreadable. This test runs combat_fx.lua against a strict engine whose addByte errors on anything but a byte,
 -- checks the hex -> palette mapping, and scans the Chaos scripts and libs for label calls with a hex string colour.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("label_colors_test", "ls")
 
 local checks = 0
 local function eq(a, b, m)

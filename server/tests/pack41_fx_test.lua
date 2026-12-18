@@ -7,6 +7,8 @@
 -- Pair 42 (the same tool, art_import/pack42_missiles.csv): six in-use stock ids redrawn without a name (1 22 34 35 7 6) and
 -- fifteen named swaps of free ids (100 108 111 115 137-146 and 75; 62-74 and 76 are sent by number in the base data),
 -- registered in the same ids file after 251-253 with the spec's send offsets; none is a pair 41 id or a second name.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("pack41_fx_test", "find")
 local failures = 0
 local function ok(c, msg)
 	if not c then

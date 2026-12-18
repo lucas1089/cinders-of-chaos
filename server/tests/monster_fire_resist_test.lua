@@ -4,6 +4,8 @@
 -- fire resistance of FIRE_RESIST_PERCENT (30: they take 70% of the fire damage). The pets (monsters/chaos/pets) are
 -- allies, never targets of the aura, and keep their immunity. Rules: tools/monster_fire_resist.py (chaos files by
 -- tools/tune_monsters.py, the base server's by tools/patch_base_monsters.py).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("monster_fire_resist_test", "find", "sort")
 local checks = 0
 local function eq(a, b, m)
 	checks = checks + 1

@@ -8,6 +8,8 @@
 --                                   member counts their own task
 -- and: a second run changes nothing, --dry-run writes nothing, a file without the stock lines is left alone.
 -- TASK_NPC_DATA=<installed data dir>: the same checks on that server's real NPC and kill scripts (patched copies).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("task_names_test", "mkdir", "rm")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

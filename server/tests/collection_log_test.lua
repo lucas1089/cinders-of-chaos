@@ -2,6 +2,8 @@
 -- Collection log (O753): the opcode (free in every list), the core (groups, catalog, states, summary, merge, SQL), the real
 -- catalog of chaos_unique_items.lua, and collection_log.lua on a mocked engine: note at drop time, the sync handler, the
 -- payload (rows, groups, pity), the rate limit and another opcode ignored. server/README.md "Collection log (O753)".
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("collection_log_test", "grep")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -49,14 +51,17 @@ for _ in read("data/scripts/chaos/chaos_constants.lua"):gmatch("ChaosOpcodes%.[%
 end
 eq(count170, 1, "the constants name 170 once")
 -- no client module but game_collectionlog names 170 as its opcode
+local scanned = 0
 local p = io.popen('grep -rlE "OPCODE *= *170([^0-9]|$)" ../client/overlay/modules 2>/dev/null')
 if p then
 	local found = p:read("*a") or ""
 	p:close()
 	for line in found:gmatch("[^\n]+") do
+		scanned = scanned + 1
 		ok(line:find("game_collectionlog", 1, true) ~= nil, "only game_collectionlog uses 170: " .. line)
 	end
 end
+POSIX.found(scanned, "the client modules naming 170 (game_collectionlog at least)")
 eq(Chaos.storage.chasePity, 7106600, "the chase pity block")
 ok(read("sql/chaos_collection_log.sql"):find("chaos_collection_log", 1, true) ~= nil, "the sql file has the table")
 ok(read("deploy/launch_wipe_tables.json"):find('"chaos_collection_log"', 1, true) ~= nil, "the launch wipe names the table")

@@ -4,6 +4,8 @@
 -- gate steps, the way back beside a hole, copy counts, the copy choice with caps and parties, waypoint bits, the start
 -- areas, the window rows with the account skip, travel checks, boss kills and boss rooms, the staff report; the opcode
 -- and storage block against chaos_constants.lua, the reference lists and the client modules; pt-BR of every message.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("campaign_test", "grep")
 dofile("data/scripts/chaos/chaos_constants.lua")
 dofile("data/scripts/chaos/campaign_core.lua")
 local K = ChaosCampaignCore

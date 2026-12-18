@@ -1,6 +1,8 @@
 -- new_spells_test.lua: the reservation of the new spells of every class (O982 lot 0, docs/NOVAS_MAGIAS.md 10.1): the id blocks,
 -- slots, levels and cooldown rungs of data/scripts/chaos/new_spells_config.lua, the registry a lot fills, the sub ids and storage
 -- keys no other system uses, and the line markers of spells_chaos.xml. Run from server/: luajit tests/new_spells_test.lua
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("new_spells_test", "find")
 package.path = "./?.lua;" .. package.path
 
 local checks = 0
@@ -115,6 +117,7 @@ local function lines(cmd)
 	local h = io.popen(cmd)
 	for l in h:lines() do out[#out + 1] = l end
 	h:close()
+	POSIX.found(#out, "the listed files")
 	return out
 end
 for _, file in ipairs(lines("find data -name '*.lua'")) do

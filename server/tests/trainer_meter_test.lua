@@ -7,6 +7,8 @@
 -- runs (never per hit), players on different trainers and on the same one, the party list, `watch` / `open` / `reset`,
 -- the trainer that disappears, logout, the profile hooks of the monster defence. Part 3, the opcode (147: free, unique,
 -- named by the client module). All data is synthetic.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("trainer_meter_test", "ls")
 local checks = 0
 local function eq(a, b, m)
 	checks = checks + 1
@@ -553,8 +555,10 @@ do
 		return s
 	end
 	local others = 0
+	local scanned = 0
 	local p = io.popen('ls data/scripts/chaos/*.lua ../client/overlay/modules/*/*.lua 2>/dev/null')
 	for file in p:lines() do
+		scanned = scanned + 1
 		if not file:find("trainer_meter", 1, true) and not file:find("trainerdps", 1, true)
 			and not file:find("chaos_constants", 1, true) then
 			local s = readFile(file) or ""
@@ -564,6 +568,7 @@ do
 			end
 		end
 	end
+	POSIX.found(scanned, "the server scripts and client modules")
 	p:close()
 	eq(others, 0, "no other script or module on 147")
 	local client = readFile("../client/overlay/modules/game_trainerdps/trainerdps.lua") or ""

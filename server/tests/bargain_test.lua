@@ -5,6 +5,8 @@
 -- kills, the turned rares, checkpoints, the guardian), failure, the chest (gold, rolls, orbs, rarity up to the cap, every
 -- finisher alike), the party share, no gold loop, the faucet bound, the client keys; then bargain.lua on a mocked engine:
 -- start sends an offer, a pick buffs the living monsters and the run's effects, kills pay, the bar lines, the end.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("bargain_test", "grep")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -57,12 +59,15 @@ for _, op in ipairs({1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 201, 202, 14
 end
 do
 	-- no other client module names 139
+	local scanned = 0
 	local p = io.popen("grep -rlE 'OPCODE *= *139\\b|registerExtendedOpcode\\(139\\b' ../client/overlay/modules 2>/dev/null")
 	local out = p and p:read("*a") or ""
 	if p then p:close() end
 	for line in out:gmatch("[^\n]+") do
+		scanned = scanned + 1
 		check(line:find("game_bargain", 1, true) ~= nil, "opcode 139 named by " .. line)
 	end
+	POSIX.found(scanned, "the client modules naming 139 (game_bargain at least)")
 	local readme = io.open("README.md"):read("*a")
 	check(readme:find("Ember Pacts (O921)", 1, true) ~= nil, "README section")
 	check(readme:find("| 139 | `bargain`", 1, true) ~= nil, "README opcode row")
