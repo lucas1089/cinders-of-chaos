@@ -39069,8 +39069,19 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
   the owner once. Status changes follow `TRANSITIONS` in `bot_core.py`; `duplicado` needs the original, moves the reports and the count
   there, and refuses an original that is itself a duplicate. A message is handled once (unique message id). One Claude call per author
   per hour is capped (`DISCORD_BOT_USER_LIMIT_HOUR`, default 20), and messages are handled one at a time so two reports in a row see each other.
+- **Tagging the bot reads the conversation (O1057).** Owner 2026-12-18: "se ele for tagado, faça ele ler o histórico". A bugs channel
+  message (or forum post reply) whose text tags the bot (`<@bot>`, or the bot's managed role) is classified with the conversation
+  before it: the message it replies to (fetched when Discord does not send it; a forward is not a reply) and the last
+  `HISTORY_LIMIT` (20) messages of the channel or post, none older than `HISTORY_HOURS` (24 h) except the reply. Other bots are left
+  out, the bot's own answers come as `bot`, the authors become pseudonyms (`autor`, `jogador 2`...) and mentions too, so no Discord id
+  reaches Claude. Each line is capped at 600 characters and the whole block at 6000 (the oldest go first, the reply stays). The 4
+  screenshots of a call are the message's own first, then the reply's, then the newest messages'; the prompt numbers them per line.
+  `@everyone`, `@here` and the ping of a reply are not a tag. Only the bugs channel and its threads count, as before, and the hourly
+  limit applies. A tag alone with no history is skipped. `bot_core.select_history`, `history_block`, `tags_bot`; tests in
+  `test_mention_history`. The log line gains `history=N` (`-` without a tag).
 - **Privacy.** The text of a message is never stored or logged: a bug keeps Claude's title, summary and steps, the author id, the
-  message id and its link. Logs hold ids and counters. The message text and the screenshots go to the Anthropic API.
+  message id and its link. Logs hold ids and counters. The message text and the screenshots go to the Anthropic API, and after a tag
+  the conversation before it with pseudonyms.
 - **Patch notes.** `/patch gerar` takes the fixed bugs without a patch (`patched_in`) and the owner's extras and asks for Portuguese and
   English notes together; `/patch escrever` is a modal (Lead :: text, one per line) and the English twin is translated at Publicar.
   Publishing posts the embed(s) to `DISCORD_PATCH_CHANNEL_ID` and writes `<id>.md` and `<id>.pt-br.md` (format of

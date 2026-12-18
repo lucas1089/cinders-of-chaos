@@ -15,6 +15,22 @@ No canal de bugs o bot lê toda mensagem, inclusive prints anexados. O Claude v�
 | Bug crítico | Manda DM para você na hora. Vale para crash, exploit e perda de item |
 | Sugestão ou conversa | Não faz nada. O bot fica em silêncio |
 
+### Marcar o bot para ele ler a conversa
+
+Marque o bot no canal de bugs ou num post do fórum, por exemplo `@Cinders Bugs esse bug aí em cima`. Ele lê a conversa antes da
+marcação e responde como a um relato.
+
+- Lê a mensagem que você respondeu e as últimas 20 mensagens do canal ou do post, de até 24 horas antes. A mensagem respondida
+  entra mesmo se for mais antiga.
+- Vê até 4 prints por vez. Primeiro os da sua mensagem, depois os da respondida e os das mensagens mais novas.
+- Mensagens de outros bots ficam de fora. As respostas do próprio bot entram, para ele saber que bug já registrou.
+- Os nomes viram apelidos, como "autor" e "jogador 2". Nenhum id do Discord vai para o Claude.
+- `@everyone`, `@here` e o aviso de uma resposta ao bot não contam como marcação.
+- Fora do canal de bugs a marcação não faz nada. O limite por hora de cada jogador continua valendo.
+- Só a marcação, sem conversa antes, não chama o Claude.
+- Quem marca o bot sobre um bug já registrado vira mais um relato dele, como uma resposta 🔁. Isso pode subir a gravidade.
+- Um texto que tenta fechar as marcas do pedido ao Claude, como `</history>`, é neutralizado antes de ir.
+
 Ao iniciar, o bot lê o que foi postado no canal de bugs enquanto ele estava desligado. Lê até 48 horas para trás e até
 100 mensagens por canal ou post do fórum. O que ele já respondeu fica de fora. Os **Logs** mostram
 `catch-up: N message(s) read`.
@@ -200,7 +216,7 @@ O `/patch gerar` e o `/patch escrever` aceitam um anexo opcional `imagem`. Ele v
 - O banco é um arquivo SQLite: `/var/lib/chaos/discord-bot/bugs.sqlite3`, modo 600. Inclua esse arquivo no seu backup.
 - O texto das mensagens dos jogadores não é guardado. O bot guarda o título, o resumo e os passos que o Claude escreveu, o id do autor, o id da mensagem e o link dela.
 - Os logs têm só ids e contadores. Nunca o texto de uma mensagem, o token ou a chave.
-- O texto de cada mensagem do canal de bugs e seus prints vão para a API da Anthropic. Avise isso na política de privacidade e no topo do canal de bugs.
+- O texto de cada mensagem do canal de bugs e seus prints vão para a API da Anthropic. Quando alguém marca o bot, a conversa antes da marcação também vai, com apelidos no lugar dos nomes. Avise isso na política de privacidade e no topo do canal de bugs.
 - Um jogador gera no máximo 20 chamadas ao Claude por hora. Muda com `DISCORD_BOT_USER_LIMIT_HOUR`.
 - O bot nunca menciona ninguém além do autor da mensagem que ele responde. `@everyone` e menções vindas do Claude são neutralizadas.
 
@@ -216,7 +232,7 @@ O `claude-sonnet-5-5` custa US$ 2 por milhão de tokens de entrada e US$ 10 por 
 | 50 | US$ 15 a 30 |
 | 200 | US$ 60 a 120 |
 
-Mensagens curtas demais e sem print não chamam o Claude. Cada `/patch gerar` e `/bugs resumo` custa uns US$ 0,03. O resumo diário não usa o Claude. Para gastar menos, troque o modelo por um menor em `DISCORD_BOT_MODEL` e ponha um limite de gasto no console.
+Mensagens curtas demais e sem print não chamam o Claude. Uma marcação do bot leva a conversa junto: soma até uns 2.000 tokens de entrada, cerca de US$ 0,004. Cada `/patch gerar` e `/bugs resumo` custa uns US$ 0,03. O resumo diário não usa o Claude. Para gastar menos, troque o modelo por um menor em `DISCORD_BOT_MODEL` e ponha um limite de gasto no console.
 
 ## 8. Problemas comuns
 

@@ -79,6 +79,14 @@ def main():
     check(content[1]['type'] == 'image' and content[1]['source']['media_type'] == 'image/png', 'screenshot sent as vision')
     check(kw['system'] == core.CLASSIFY_SYSTEM and kw['max_tokens'] >= 1000, 'system prompt')
 
+    # O1057: a message that tags the bot sends the conversation before it
+    sdk = FakeSDK(CLS)
+    hist = [{'id': 1, 'who': 'jogador 2', 'at': None, 'text': 'o baú não abre', 'reply': True, 'images': []}]
+    run(ClaudeClient(sdk).classify('esse aí', [], open_bugs, hist))
+    t = sdk.calls[0][1]['messages'][0]['content'][0]['text']
+    check('<history>' in t and 'jogador 2 (the message it replies to): o baú não abre' in t
+          and t.index('</history>') < t.index('esse aí'), 'classify sends the conversation')
+
     sdk = FakeSDK(CLS)
     c = ClaudeClient(sdk, model='claude-opus-5-5', fallbacks=False)
     run(c.classify('x' * 10, [], []))

@@ -45,10 +45,11 @@ class ClaudeClient:
             raise ClaudeError('o Claude respondeu vazio')
         return text
 
-    async def classify(self, text, images, open_bugs):
-        """One player message (and its screenshots: [(media_type, bytes)]) -> the parsed classification."""
+    async def classify(self, text, images, open_bugs, history=None, tz=None):
+        """One player message (and its screenshots: [(media_type, bytes)]) -> the parsed classification. history: the
+        conversation before a message that tags the bot (core.select_history), or None."""
         ids = [b['id'] for b in open_bugs]
-        raw = await self._ask(core.CLASSIFY_SYSTEM, core.classify_content(text, images, open_bugs),
+        raw = await self._ask(core.CLASSIFY_SYSTEM, core.classify_content(text, images, open_bugs, history, tz),
                               core.CLASSIFY_SCHEMA, effort='low', max_tokens=3000)
         return core.parse_classification(raw, ids)
 
