@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Guard for client base patches 0261 (a child takes the mouse where it is drawn) and 0262 (the mana shield arc only while
-the shield is up); client/BASE.md "0261", "0262".
+"""Guard for client base patches 0261 (a child takes the mouse where it is drawn) and 0264 (the mana shield arc only while
+the shield is up); client/BASE.md "0261", "0264".
 
 Checks that
   * each number has one patch, and each touches only its files,
   * 0261 adds UIWidget::containsChildPoint (padding rect while clipping, own rect otherwise) and the five mouse lookups of
     uiwidget.cpp (propagateOnMouseEvent, propagateOnMouseMove, getChildByPos, recursiveGetChildByPos,
     recursiveGetChildrenByPos) use it, and nothing else of the file changes,
-  * 0262 drops "or remainingShield > 0" from game_healthcircle's shield test and keeps useMagicShield(),
+  * 0264 drops "or remainingShield > 0" from game_healthcircle's shield test and keeps useMagicShield(),
   * every hunk has its line counts right,
 and applies each patch to a tree rebuilt from its own context with patch -p1 --fuzz=0. With BASE_TREE=<client source root
-with 0001-0260 applied> it also runs patch --dry-run on the real tree.
+with the patches before each applied> it also runs patch --dry-run on the real tree.
 Run: python3 -I client/tools/ui_hit_patch_test.py (standard library only)."""
 import os
 import re
@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PATCHES = os.path.join(HERE, '..', 'base-patches')
 SPECS = {
     '0261-title-bar-clicks.patch': ['src/framework/ui/uiwidget.h', 'src/framework/ui/uiwidget.cpp'],
-    '0262-mana-shield-arc.patch': ['modules/game_healthcircle/game_healthcircle.lua'],
+    '0264-mana-shield-arc.patch': ['modules/game_healthcircle/game_healthcircle.lua'],
 }
 fails = 0
 
@@ -83,6 +83,8 @@ for name, files in SPECS.items():
             check(old == oc and new == nc, '%s %s @%d: hunk counts' % (name, fname, start))
     added = [l[1:] for _, hunks in secs for h in hunks for l in h[4] if l.startswith('+')]
     removed = [l[1:] for _, hunks in secs for h in hunks for l in h[4] if l.startswith('-')]
+    check(all(l.startswith('--- a/') for l in text.splitlines() if '--- a/' in l),
+          name + ': every --- a/ header starts its own line (git apply)')
     if num == '0261':
         joined = '\n'.join(added)
         check('bool containsChildPoint(const Point& point) { return m_clipping ? containsPaddingPoint(point) : containsPoint(point); }'
@@ -100,9 +102,9 @@ for name, files in SPECS.items():
         check(not any('recursiveGetChildrenByMarginPos' in l for h in cpp for l in h[4] if l[:1] in '+-'),
               '0261: the margin lookup (drag and drop) unchanged')
     else:
-        check(any('or remainingShield > 0' in l for l in removed), '0262: the mana as a shield is gone')
+        check(any('or remainingShield > 0' in l for l in removed), '0264: the mana as a shield is gone')
         check(any(l.strip() == "local hasManaShield = type(player.useMagicShield) == 'function' and player:useMagicShield()"
-                  for l in added), '0262: the shield state decides')
+                  for l in added), '0264: the shield state decides')
     tmp = tempfile.mkdtemp(prefix='uihit-')
     try:
         rebuild(secs, tmp)

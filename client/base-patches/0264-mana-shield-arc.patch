@@ -1,8 +1,9 @@
-# Chaos: the mana shield arc only while the mana shield is up (client/BASE.md "0262"; modules/game_healthcircle/
-# game_healthcircle.lua; after 0001-0261). Owner 2026-12-18: a Thief showed a purple arc beside the blue mana arc, both
-# rising and falling together. On 10.98 gamelib's LocalPlayer:getMagicShield() returns the mana (the old shield draws on
+# Chaos: the mana shield arc only while the mana shield is up (client/BASE.md "0264"; modules/game_healthcircle/
+# game_healthcircle.lua; after 0001-0263, of which 0262 and 0263 come from another branch). Owner 2026-12-18: a Thief
+# showed a purple arc beside the blue mana arc, both rising and falling together. On 10.98 gamelib's LocalPlayer:getMagicShield() returns the mana (the old shield draws on
 # it), and updateManaShieldDisplay took "useMagicShield() or getMagicShield() > 0", so every character with mana had the
-# shield arc. Now only useMagicShield() (the ManaShield / NewMagicShield state, the same test game_topbar uses).--- a/modules/game_healthcircle/game_healthcircle.lua
+# shield arc. Now only useMagicShield() (the ManaShield / NewMagicShield state, the same test game_topbar uses).
+--- a/modules/game_healthcircle/game_healthcircle.lua
 +++ b/modules/game_healthcircle/game_healthcircle.lua
 @@ -511,7 +511,10 @@
      end

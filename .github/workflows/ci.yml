@@ -1419,7 +1419,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/dispname_patch_test.py
 
-      - name: Title bar clicks and mana shield arc patch shape (base patches 0261, 0262)
+      - name: Title bar clicks and mana shield arc patch shape (base patches 0261, 0264)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/ui_hit_patch_test.py
 
