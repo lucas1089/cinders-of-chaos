@@ -269,6 +269,10 @@ do
   eq(#ll[2].missions, 2, 'Chapter 8: its step and the epilogue card')
   eq(ll[2].missions[2].name, 'Raid (from level 800)', 'the epilogue card')
   eq(#V.mqQuestLines(nil), 0, 'no data yet: no line')
+  -- a chapter without a number never takes the id of a numbered one (review 2026-12-18)
+  local odd = V.mqQuestLines({ chapters = { { n = 1, name = 'A', done = 0, total = 1 }, { name = 'B', done = 0, total = 1 } },
+    steps = { { ch = 1, title = 'x', state = 'open' }, { ch = 0, title = 'y', state = 'open' } }, epilogue = {} })
+  eq(#odd, 2, 'both lines'); eq(odd[1].id, -1, 'chapter 1: -1'); eq(odd[2].id, -1002, 'no number: past every chapter')
 end
 -- the quest items of the open step (O553): the held count after the title
 V.onMQ(mqs, { state = 0, step = 1, count = 2, chapters = {}, epilogue = {},

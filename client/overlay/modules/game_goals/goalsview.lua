@@ -169,7 +169,8 @@ function V.mqQuestLines(mq)
       end
     end
     if #missions > 0 then
-      out[#out + 1] = { id = -(n > 0 and n or #out + 1), name = tostring(c.name or ''),
+      -- a chapter without a number gets an id past every chapter's (-1 .. -n stay the chapters', saved pins keep them)
+      out[#out + 1] = { id = n > 0 and -n or -(1000 + #out + 1), name = tostring(c.name or ''),
         completed = num(c.total) > 0 and num(c.done) >= num(c.total), missions = missions }
     end
   end
