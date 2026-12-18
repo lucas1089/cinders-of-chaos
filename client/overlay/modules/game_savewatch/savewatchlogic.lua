@@ -9,7 +9,8 @@ local L = SaveWatchLogic
 
 L.OPCODE = 175
 L.TICK_MS = 250
-L.SAVING_MS = 45000     -- the "server is saving" overlay stays at most this long after the save time with no word
+L.SAVING_MS = 20000     -- the "server is saving" overlay stays at most this long after the save time with no word
+                        -- (the server releases at 15 s, server_save_config.lua releaseSeconds; was 45 s, O889 live)
 L.TOAST_AT = { 300, 60, 30 }   -- a toast when the countdown first reaches one of these seconds (and at the first warning)
 
 local function num(v)

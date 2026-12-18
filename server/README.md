@@ -47077,11 +47077,13 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
 - **Sources.** `Game.broadcastMessage` is wrapped once: the text goes out as before, then a save warning ("Server is
   saving game in N minute(s)", config `patterns`) starts the countdown. The stop file (`stop_request.lua`) calls
   `ChaosServerSave.announce(grace, "stop")`. That covers the daily save, the daily restart of `serverSaveShutdown`
-  and the automatic update at the save (O767, `chaos_update.sh --at-save`). A stop with `--now`
+  and the automatic update at the save (O767, `chaos_update.sh --at-save`). A save that keeps the server open gets no
+  countdown and holds nobody: the hourly autosave (`save.lua`, "you can continue playing", config`n  `keepPlayingPatterns`) and a daily save while `serverSaveShutdown` and `serverSaveClose` are both false. Before this,
+  a live autosave held every character for 40 s in combat behind the overlay. A stop with `--now`
   (`systemctl stop`) sends no warning and has no countdown.
 - **Opcode 175, pushed to every online player.** `save {in, lock, kind}` at every warning and at a login during a
   countdown. `locked {s}` when the walk lock starts, `lockSeconds` (10) before the save: every online character gets
-  `changeSpeed(-speed)` and stands still. `clear {}` when no shutdown came, `releaseSeconds` (30) after the save time:
+  `changeSpeed(-speed)` and stands still. `clear {}` when no shutdown came, `releaseSeconds` (15) after the save time:
   the same speed is given back. A logout during the lock forgets that character; a login during it is held too.
 - **Tests:** `tests/server_save_test.lua`, `tests/stop_request_test.lua`; client `game_savewatch/savewatchlogic_test.lua`.
   Not run against a live save.

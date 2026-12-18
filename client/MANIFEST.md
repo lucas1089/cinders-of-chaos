@@ -11143,8 +11143,9 @@ None of them was run in a client: the engine calls follow the base modules they 
   `game_chaosnotify` danger toast (at the first warning, at 5 min, 1 min and 30 s) and a timer at the top of the map
   ("Server save in 4:32" / "Server restart in 0:03"; a `$mobile` size). In the last 10 s the walk is locked: the server
   holds the speed, and `LocalPlayer:lockWalk` keeps the client from predicting steps. A dark overlay over the map says
-  "The server is saving" / "is restarting". It goes at `clear`, at the disconnect of the restart, or 45 s after the save
-  time. Test: `savewatchlogic_test.lua`.
+  "The server is saving" / "is restarting". It goes at `clear`, at the disconnect of the restart, or 20 s after the save
+  time (the server releases at 15 s). The hourly autosave keeps the server open and sends no countdown. Test:
+  `savewatchlogic_test.lua`.
 - **`game_recap`: session recap at login** (opcode 177; server/README.md "Session recap (O889)"). UI revamp batch 5: Welcome back is a kit window (the kit X its only close, no Close button), the session in a card, Show at login and Open Journal (the Journal's Next Goals page).
   After a relog a small window (`recapWindow`, ChaosCloseX, Close, a `$mobile` size) shows the last hunt from the hunt
   tracker: time, experience, loot value, profit (red when a loss), kills, the most killed monster, the best drop. It also

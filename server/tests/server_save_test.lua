@@ -108,6 +108,37 @@ registry.ChaosServerSaveLogout.onLogout(logoutP)
 eq(X.locked[5], nil, "logout forgets the lock")
 X.config.enabled = false
 eq(X.announce(60, "save"), nil, "switched off: nothing")
+X.config.enabled = true
+
+-- the hourly autosave keeps the server open: no countdown, nobody held (a live autosave held characters 40 s in combat)
+X.release()
+local autosave = {"Server is saving game in 5 minutes, you can continue playing.",
+	"Server is saving game in 3 minutes, you can continue playing.", "Server is saving game in one minute, you can continue playing."}
+eq(K.keepsPlaying(cfg, autosave[1], nil), true, "the autosave text keeps playing")
+eq(K.keepsPlaying(cfg, "Server is saving game in 5  minute(s). Please logout.", nil), false, "the daily save, closing unknown")
+eq(K.keepsPlaying(cfg, "Server is saving game in 5  minute(s). Please logout.", false), true, "a daily save that stays open")
+eq(K.keepsPlaying(cfg, "Server is saving game in 5  minute(s). Please logout.", true), false, "a daily save that closes")
+eq(#K.validate({patterns = cfg.patterns, keepPlayingPatterns = "x", lockSeconds = 10, releaseSeconds = 30}), 1, "a bad keep list")
+local before, beforeEvents = #sent, #events
+for _, text in ipairs(autosave) do
+	eq(Game.broadcastMessage(text, 18), true, "the autosave broadcast still goes out")
+end
+eq(said[#said], autosave[3], "its text unchanged")
+eq(#sent, before, "autosave: no client told"); eq(#events, beforeEvents, "autosave: no lock timed"); eq(X.cd, nil, "autosave: no countdown")
+eq(a.speed, 220, "autosave: a keeps walking")
+-- the daily save on a server that stays open (serverSaveShutdown and serverSaveClose false)
+local bools = {}
+configKeys = {SERVER_SAVE_SHUTDOWN = "shutdown", SERVER_SAVE_CLOSE = "close"}
+configManager = {getBoolean = function(key) return bools[key] == true end}
+Game.broadcastMessage("Server is saving game in 5  minute(s). Please logout.", 18)
+eq(#sent, before, "open daily save: no client told"); eq(X.cd, nil, "open daily save: no countdown")
+bools.shutdown = true
+Game.broadcastMessage("Server is saving game in 5  minute(s). Please logout.", 18)
+eq(sent[#sent].action, "save", "a daily save that shuts down counts down"); eq(sent[#sent].data["in"], 300, "its 300 s")
+Game.broadcastMessage(autosave[1], 18)
+eq(sent[#sent].data["in"], 300, "an autosave during it moves nothing")
+X.release()
+configKeys, configManager = nil, nil
 
 os.time = realTime
 print(string.format("server_save_test: %d checks, %d failures", checks, failures))

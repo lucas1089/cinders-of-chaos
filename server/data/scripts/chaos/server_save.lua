@@ -116,9 +116,27 @@ function X.announce(seconds, kind)
 	return X.cd
 end
 
--- the broadcast hook: the text goes out first, then a save warning starts or moves the countdown
+-- whether the daily save closes the server (config.lua serverSaveShutdown / serverSaveClose); nil when unknown
+local function saveCloses()
+	if not (configManager and configManager.getBoolean and configKeys) then
+		return nil
+	end
+	local ok, closes = pcall(function()
+		return configManager.getBoolean(configKeys.SERVER_SAVE_SHUTDOWN) or configManager.getBoolean(configKeys.SERVER_SAVE_CLOSE)
+	end)
+	if not ok then
+		return nil
+	end
+	return closes and true or false
+end
+
+-- the broadcast hook: the text goes out first, then a save warning starts or moves the countdown. A save that keeps
+-- the server open (the hourly autosave, a daily save without shutdown) is no countdown: nobody is held.
 function X.onBroadcast(text)
 	local m = K.minutesOf(cfg, text)
+	if m and K.keepsPlaying(cfg, text, saveCloses()) then
+		return nil
+	end
 	if m then
 		X.announce(m * 60, "save")
 	end

@@ -22,6 +22,9 @@ function K.validate(cfg)
 			out[#out + 1] = "patterns " .. i .. ": needs a (%d+) capture"
 		end
 	end
+	if cfg.keepPlayingPatterns ~= nil and type(cfg.keepPlayingPatterns) ~= "table" then
+		out[#out + 1] = "keepPlayingPatterns: a list"
+	end
 	if type(cfg.lockSeconds) ~= "number" or cfg.lockSeconds < 0 or cfg.lockSeconds > 60 then
 		out[#out + 1] = "lockSeconds: 0-60"
 	end
@@ -44,6 +47,23 @@ function K.minutesOf(cfg, text)
 		end
 	end
 	return nil
+end
+
+-- true when a save warning keeps the server open (the hourly autosave, or a daily save with `closes` false): such a
+-- save gets no countdown and never holds a character. `closes` nil = unknown, taken as closing (the old behaviour).
+function K.keepsPlaying(cfg, text, closes)
+	if closes == false then
+		return true
+	end
+	if type(text) ~= "string" then
+		return false
+	end
+	for _, p in ipairs(cfg.keepPlayingPatterns or {}) do
+		if text:find(p) then
+			return true
+		end
+	end
+	return false
 end
 
 -- the countdown after a warning of `seconds` at `now`: {saveAt, lockAt, releaseAt, kind}
