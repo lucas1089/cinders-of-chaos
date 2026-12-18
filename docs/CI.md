@@ -67,6 +67,7 @@ The merge flow counts a check as fine when its conclusion is success or skipped.
 - A step that reads only what its job reads needs nothing new.
 - A step a job holds for an area gets `if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' AREA ')`.
   The area must be in `JOB_AREAS` of `ci_scope.py`. The test holds that.
+- The only other step `if:` compares outputs of the job's own steps (`steps.A.outputs.X != steps.B.outputs.Y`), as the plan cache save of `campaign-audit`.
 - A new kind of path gets a rule in `RULES` and a case in the test.
 
 ### Compiled plan cache (campaign-audit)

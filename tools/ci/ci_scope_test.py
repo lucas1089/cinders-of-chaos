@@ -250,7 +250,9 @@ class HeldToWorkflow(unittest.TestCase):
     def test_step_ifs_have_one_form(self):
         for line in self.text.split('\n'):
             if line.startswith('        if: '):
-                self.assertRegex(line, r"^        if: env\.CI_ALL == 'true'( \|\| contains\(env\.CI_AREAS, ' \w+ '\))*$")
+                # the scope form, or a test of the outputs of the job's own steps only (the plan cache save of campaign-audit)
+                self.assertRegex(line, r"^        if: (env\.CI_ALL == 'true'( \|\| contains\(env\.CI_AREAS, ' \w+ '\))*"
+                                       r"|steps\.[\w-]+\.outputs\.[\w-]+ != steps\.[\w-]+\.outputs\.[\w-]+)$")
 
     def test_quick_steps_always_run(self):
         checks = self.jobs['checks']
