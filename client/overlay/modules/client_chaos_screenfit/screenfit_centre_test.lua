@@ -1346,6 +1346,67 @@ show(ew)
 eq(ew:getWidth() == specOf('craftingWindow').width and ew.chaosShare == nil, true, 'an excluded window keeps its designed size')
 onOption('windowSize', 1)
 
+-- the Store at 800 x 600 (owner 2026-12-18): 860 wide it ran past the right edge with its X. game_shop gives it the
+-- screen's width less 4 px each side before it shows (ShopView.fitWidth, shop.lua fitScreenWidth): on its real tree the
+-- whole frame, the X and the bottom stay on the screen
+do
+  dofile(MOD .. 'game_shop/shopview.lua')
+  local spec = specOf('shopWindow')
+  setup(800, 600, true)
+  local wide = newWindow(spec)
+  show(wide)
+  eq(wide.x + wide.w > 800, true, 'the 860 Store at 800 x 600: past the right edge')
+  hide(wide)
+  local store = newWindow(spec)
+  store.w = ShopView.fitWidth(spec.width, 800, 4, 760)
+  show(store)
+  local r = store:getRect()
+  eq(r.width, 792, 'the Store at 800 x 600: 792 wide')
+  eq(r.x >= 0 and r.x + r.width <= 800, true, 'the Store at 800 x 600: inside the width (' .. r.x .. ')')
+  eq(r.y >= 0 and r.y + r.height <= 600, true, 'the Store at 800 x 600: inside the height (' .. r.y .. ', ' .. r.height .. ')')
+  local x = findNode(store, 'closeX')
+  eq(x ~= nil and x.x >= 0 and x.x + x.w <= 800 and x.y >= 0, true, 'the Store at 800 x 600: its X on the screen')
+  local cut = cutWidgets(store)
+  eq(#cut, 0, 'the Store at 800 x 600: nothing under the bottom edge (' .. table.concat(cut, ',') .. ')')
+  hide(store)
+  -- the whole cycle with the Store open: 1490 x 714 (grown by its share), 800 x 600, 1490 x 714 again. game_shop's
+  -- onScreenResize runs on the root's signal, before the screen fit's pass one event later: it sets the size and clears
+  -- the share record (shop.lua fitScreenWidth); a window with no resize border is never hand sized
+  local function onScreen(w, rw, rh, tag)
+    local q = w:getRect()
+    eq(q.x >= 0 and q.y >= 0 and q.x + q.width <= rw and q.y + q.height <= rh, true, tag .. ': the frame on the screen')
+    local cx = findNode(w, 'closeX')
+    eq(cx ~= nil and cx.x >= 0 and cx.x + cx.w <= rw and cx.y >= 0, true, tag .. ': its X on the screen')
+  end
+  setup(1490, 714, true)
+  local cyc = newWindow(spec)
+  show(cyc)
+  local grown = cyc:getRect()
+  eq(grown.width >= spec.width, true, 'the Store at 1490 x 714: its share width (' .. grown.width .. ')')
+  onScreen(cyc, 1490, 714, 'the Store at 1490 x 714')
+  local function shopFit(w, width)
+    w:setWidth(width)
+    w:setHeight(spec.height)
+    w.chaosShare = nil
+  end
+  shopFit(cyc, ShopView.fitWidth(spec.width, 800, 4, 760))
+  resizeTo(800, 600, true, { cyc })
+  eq(cyc:getWidth(), 792, 'resized to 800 x 600 while open: 792 wide')
+  eq(cyc.chaosShare ~= nil and cyc.chaosShare.off ~= true, true, 'still under the share rule')
+  onScreen(cyc, 800, 600, 'resized to 800 x 600')
+  eq(#cutWidgets(cyc), 0, 'resized to 800 x 600: nothing under the bottom edge')
+  -- made lower at 800 x 600: the next size game_shop sets is not the fitted height, so fitHeight gives its lists their
+  -- rows back and drops the fit record ("the module set its own height"); shareSize's restoreFit is followed by the
+  -- designed size, so no old height comes back
+  eq(cyc.chaosFit ~= nil, true, 'resized to 800 x 600: made lower by the fit rule')
+  shopFit(cyc, spec.width)
+  resizeTo(1490, 714, true, { cyc })
+  eq(cyc:getWidth(), grown.width, 'back to 1490 x 714: the share width again')
+  eq(cyc:getHeight(), grown.height, 'back to 1490 x 714: the same height')
+  onScreen(cyc, 1490, 714, 'back to 1490 x 714')
+  hide(cyc)
+end
+
 -- a phone: no centring (the $mobile rules lay windows out), but the window keeps between the menu bar and the hotbar
 -- with its globes (UI audit 2026-12-16: the Spellbook, Character Info, the Pact and the Wardrobe covered them)
 g_app = { isMobile = function() return true end }

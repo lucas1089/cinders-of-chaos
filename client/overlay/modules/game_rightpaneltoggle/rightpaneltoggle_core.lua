@@ -118,8 +118,10 @@ end
 -- the minimap while the columns are hidden (owner 2026-12-08: it stays visible): its own size over the map's top right
 -- corner, gap px in; when it would reach the edge button (a tall minimap, a short map) it stands left of the button.
 -- map: the map panel's rect; size: { width, height } of the minimap window; btn: the button's rect or nil -> { x, y }
+-- avoid: rects it keeps under (the menu bar); it never ends under the map's bottom when it fits, and its title row, with
+-- the size button, stays on the map.
 C.FLOAT_GAP = 6
-function C.floatPlace(map, size, btn, gap)
+function C.floatPlace(map, size, btn, gap, avoid)
   gap = gap or C.FLOAT_GAP
   local w, h = size.width or 0, size.height or 0
   local x = map.x + map.width - w - gap
@@ -129,7 +131,40 @@ function C.floatPlace(map, size, btn, gap)
     local overlapY = y < btn.y + btn.height and y + h > btn.y
     if overlapX and overlapY then x = btn.x - gap - w end
   end
-  return { x = math.max(map.x, x), y = y }
+  for _, r in ipairs(avoid or {}) do
+    if r.width and r.width > 0 and r.height and r.height > 0 and x < r.x + r.width and x + w > r.x
+        and y < r.y + r.height and y + h > r.y then
+      y = r.y + r.height + gap
+    end
+  end
+  if map.height and y + h > map.y + map.height - gap then y = map.y + map.height - gap - h end
+  return { x = math.max(map.x, x), y = math.max(map.y, y) }
+end
+
+-- the part of the map panel inside the screen (bounds: the root's rect). At 1490 x 714 and 800 x 600 the map panel
+-- reached above the screen's top edge: the floating minimap stood with its title row, the size button in it, off the
+-- screen (owner 2026-12-18). map, bounds: rects -> a rect (map when bounds is not a rect or nothing of map shows)
+function C.visibleMap(map, bounds)
+  if type(map) ~= 'table' then return nil end
+  local b = bounds
+  if type(b) ~= 'table' or not (tonumber(b.width) and tonumber(b.height)) or b.width <= 0 or b.height <= 0 then
+    return map
+  end
+  local x1, y1 = math.max(map.x, b.x or 0), math.max(map.y, b.y or 0)
+  local x2 = math.min(map.x + map.width, (b.x or 0) + b.width)
+  local y2 = math.min(map.y + map.height, (b.y or 0) + b.height)
+  if x2 <= x1 or y2 <= y1 then return map end
+  return { x = x1, y = y1, width = x2 - x1, height = y2 - y1 }
+end
+
+-- the width the floating minimap takes when its left edge is dragged by dx px (left: dx < 0, it grows); the height
+-- keeps its proportion. Its right edge stands at the map's right edge, so the base border on its right could only shrink
+-- it (owner 2026-12-18: "arrastar a borda não redimensionou"). -> a size inside C.clampFloatSize
+function C.dragFloatSize(size, dx, map)
+  local s = C.clampFloatSize(size, map)
+  local w = math.max(C.FLOAT_MIN.width, s.width - math.floor(tonumber(dx) or 0))
+  local h = math.floor(s.height * w / s.width + 0.5)
+  return C.clampFloatSize({ width = w, height = h }, map)
 end
 
 -- a window that opened in a hidden right panel (a corpse, a chest, a bag): the panel comes back so the player sees it.
