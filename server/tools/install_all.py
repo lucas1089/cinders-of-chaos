@@ -308,6 +308,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                positions (yasir.lua, the Wrath of the Emperor spy holes, ...) commented out with a marker, and
                patch_base_spawns.py --registry-only (monsters.xml dead wrong-case lines); on the base map the events come
                back (O988, README "Base scripts on a generated world (O988)")
+  tileguards   tools/patch_base_tile_guards.py   the base global events griffinclawFlower.lua, yasir.lua and spyHoles.lua skip
+               a missing tile (Tile(pos) nil on a generated world: "attempt to index a nil value" in the server log); on
+               the base map they work as before (README "Whole-world walk fixes (O988)"; after worldscripts)
   spells       tools/retire_cure_spells.py       the stock cure (status cleansing) spells, Hawkeye, Bulwark,
                                                  Windrunner and the three light spells go; their ids are free
                                                  (C6, 2026-10-20; the light spells 2026-10-28)
@@ -1748,6 +1751,14 @@ def step_worldscripts(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('spawnfields') + 1, 'worldscripts')  # after spawns (its registry fix on the base map); not in OLD_MAP_STEPS
+
+
+def step_tileguards(server, data, ctx):
+    args = [tool('patch_base_tile_guards.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result(run_tool(args, 'patch_base_tile_guards.py'))
+
+
+STEPS.insert(STEPS.index('worldscripts') + 1, 'tileguards')  # next to worldscripts (the same events); runs on every map
 
 
 def step_spells(server, data, ctx):
