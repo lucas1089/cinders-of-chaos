@@ -39283,7 +39283,9 @@ Result of 2026-12-18 (826 pool monsters, 3 without a file skipped; rateLoot 1):
   the repository has a bag with items inside or a loot bag as an item.
 * **Pool:** `bounty_pool.lua` lists `Demon` twice, level 137 (`demon.xml`, the type the engine loads) and level 8 (the base file
   `demon_(goblin).xml`, which also says name="Demon" but is not in monsters.xml). `loot.lua` keys the pool by name and keeps the level 137 one;
-  the level 8 row only reaches the lists built from the pool (hunts, bounties). The audit takes the two lines in turn.
+  but the startup rows are built per pool line, so the one Demon type gets the class loot and jewelry rows of both levels
+  (221 class rows, 0.45 gear a kill, level 0-20 bases among them). Open: drop the level 8 line in `tools/gen_bounty_pool.py` (a file that
+  monsters.xml does not register). The audit takes the two lines in turn.
 
 Loot bags (owner 2026-12-18, pt-BR: "alguns monstros estão dropando bags de loot vazias, e outros com loot. é pra eles não droparem
 bag nenhuma"). No loot table holds a bag: the bag the player sees is the corpse itself. Since O435 every monster corpse is the
