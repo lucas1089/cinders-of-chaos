@@ -1259,6 +1259,26 @@ three steps of each ground class): the same way, one Freesound recording each wh
   - Licence: Apache-2.0
   - Used for: the Cloudflare tunnel of the game (O826): installed on the server from Cloudflare's package repository by chaos-ctl.sh cf-tunnel-setup; not shipped in the game packages and not kept in this repository
   - Source: https://github.com/cloudflare/cloudflared
+- **Ludo Toolbox**
+  - Author: Ludo AI
+  - Licence: MIT
+  - Used for: reviewing walk cycles of our sprite sheets offline, telemetry and updates off (client/tools/art_studio/magictools/walk.py, test_kit.py); npm package @ludoai/cli 0.4.5, installed by hand for art review; not distributed with the client and not kept in this repository
+  - Source: https://github.com/Ludo-AI/ludo-cli
+- **jfxr**
+  - Author: Thomas ten Cate
+  - Licence: BSD-3-Clause
+  - Used for: sketching interface sound cues (client/tools/art_studio/magictools/cues.cjs); npm package jfxr 0.13.0, installed by hand for review; no rendered sound ships; not distributed with the client and not kept in this repository
+  - Source: https://github.com/ttencate/jfxr
+- **Pixelorama**
+  - Author: Orama Interactive
+  - Licence: MIT
+  - Used for: an optional desktop editor for our sprite sheets with our palette cinders.gpl (client/tools/art_studio/magictools/README.md); not distributed with the client and not kept in this repository
+  - Source: https://pixelorama.org/
+- **MagicTools**
+  - Author: Ellison Leão and the MagicTools contributors
+  - Licence: MIT
+  - Used for: the curated list of game development tools the art review kit was chosen from (client/tools/art_studio/magictools/README.md); not distributed with the client and not kept in this repository
+  - Source: https://github.com/ellisonleao/magictools
 
 <!-- credits:end -->
 

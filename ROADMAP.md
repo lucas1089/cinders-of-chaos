@@ -5,6 +5,8 @@ Status: `todo`, `in progress`, `done`.
 
 ## Now (in progress)
 
+Art tooling (done). [MagicTools](client/tools/art_studio/magictools/README.md) checks walk cycles offline, exports UI sound sketches and provides the seven reference palettes for Pixelorama. Review the Slagback Hound diagonal loops before any art change.
+
 | # | Item | Status | Notes |
 |---|---|---|---|
 | S5 | Beta gold transfer alerts | in progress | Bank transfers of 100,000+ gold to levels 1–30 log character IDs, level and amount. Offline credit errors get a separate reconciliation notice. [Disposable server check](https://github.com/lucas1089/cinders-of-chaos/pull/699) passed with online and offline recipients and a forced offline credit error. |

@@ -1,5 +1,7 @@
 # Pixel art studio
 
+[MagicTools](magictools/README.md) checks walk cycles, shares the Cinders palette with Pixelorama and renders UI sound previews.
+
 Three commands, in Tibia's oblique perspective:
 
 | command | example |
