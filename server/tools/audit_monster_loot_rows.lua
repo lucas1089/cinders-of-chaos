@@ -54,14 +54,16 @@ try("packs", function()
 end)
 
 -- a Rare+ drop is a notable drop (P.levelPlan): the engine keeps P.factors(...).notable of it, max(loot, smooth notable)
-for _, e in ipairs(pool.hunt or {}) do
-	local level, scaled = levelOf(e), false
-	if PC and PC.entryLevel then
-		level, scaled = PC.entryLevel(paceCfg, e)
+try("pool", function()
+	for _, e in ipairs(pool.hunt or {}) do
+		local level, scaled = levelOf(e), false
+		if PC and PC.entryLevel then
+			level, scaled = PC.entryLevel(paceCfg, e)
+		end
+		local keep = PC and PC.factors and PC.factors(paceCfg, level, scaled, false).notable or 1
+		lines[#lines + 1] = table.concat({"pool", e.name, level, scaled and 1 or 0, keep}, "\t")
 	end
-	local keep = PC and PC.factors and PC.factors(paceCfg, level, scaled, false).notable or 1
-	lines[#lines + 1] = table.concat({"pool", e.name, level, scaled and 1 or 0, keep}, "\t")
-end
+end)
 local g = dofile("data/scripts/chaos/loot_config.lua").gear
 lines[#lines + 1] = "stock\t" .. g.stockRollChance .. "\t" .. table.concat(g.stockChances, "\t")
 -- the hunting level's rarity roll (loot.lua L.levelRarityChance): legendaryShare, then the points {level, percent}
