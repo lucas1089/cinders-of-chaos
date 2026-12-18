@@ -130,7 +130,8 @@ end
 --  * 'span': two or more columns are shown and the others hold no window (the dock keeps them to the minimap); it spans
 --    every column at its own height (owner 2026-12-08 "faça o mapa acompanhar o tamanho da barra": the view widens,
 --    the height stays, so the dock under it does not move down; C.spanPlace).
--- Otherwise it is in its column as the base client lays it. Its expand buttons hide while it is out of its column.
+-- Otherwise it is in its column as the base client lays it. Out of its column its vertical expansion hides; over the
+-- map its expand button steps its size (C.nextFloatSize) and its resize border moves to the left edge (floatBorder).
 local MAP_BUTTONS = { 'expandMap', 'expandMapVertical' } -- the base expansion would act on the window out of its panel
 
 -- the minimap window when it stands in a right side panel (not one the base expansion detached)
@@ -175,6 +176,32 @@ local function columnsNow(home)
   return rects, othersEmpty
 end
 
+-- the screen: the root widget, else the game root
+local function screenRect()
+  local ui = g_ui.getRootWidget and g_ui.getRootWidget()
+  local r = alive(ui) and rectOf(ui) or nil
+  if r and (r.width or 0) > 0 and (r.height or 0) > 0 then return r end
+  local gr = gameRoot()
+  return alive(gr) and rectOf(gr) or nil
+end
+
+-- the map the player sees: the map panel inside the screen (C.visibleMap), or nil
+local function mapArea()
+  local gi = iface()
+  local map = gi and gi.getMapPanel and gi.getMapPanel()
+  local mr = alive(map) and rectOf(map)
+  if not mr then return nil end
+  return C.visibleMap(mr, screenRect())
+end
+
+-- what the floating minimap keeps under: the menu bar (client_chaos_topbar) where it reaches the minimap's corner
+local function topBars()
+  local ui = g_ui.getRootWidget and g_ui.getRootWidget()
+  local bar = alive(ui) and ui.recursiveGetChildById and ui:recursiveGetChildById('chaosMenuBar')
+  if alive(bar) and bar:isVisible() then return { rectOf(bar) } end
+  return {}
+end
+
 local function place(forceSize)
   if fullOpen or C.covered(covers) or not floating or not alive(floating.widget) then return end
   local w = floating.widget
@@ -187,9 +214,7 @@ local function place(forceSize)
       w:setPosition({ x = r.x, y = r.y })
     end
   else
-    local gi = iface()
-    local map = gi and gi.getMapPanel and gi.getMapPanel()
-    local mr = alive(map) and rectOf(map)
+    local mr = mapArea()
     local cur = not forceSize and w.getSize and w:getSize()
     if cur and floating.lastSize and (cur.width ~= floating.lastSize.width or cur.height ~= floating.lastSize.height) then
       floating.size = C.clampFloatSize(cur, mr)
@@ -200,11 +225,61 @@ local function place(forceSize)
     floating.lastSize = { width = floating.size.width, height = floating.size.height }
     w:setSize(floating.size)
     if mr then
-      w:setPosition(C.floatPlace(mr, floating.size, alive(button) and button:isVisible() and rectOf(button) or nil))
+      w:setPosition(C.floatPlace(mr, floating.size, alive(button) and button:isVisible() and rectOf(button) or nil, nil,
+        topBars()))
     end
   end
   w:raise()
   if alive(button) and button:isVisible() then button:raise() end
+end
+
+-- the base resize border of the minimap stands on its right edge; floating, that edge is held at the map's right edge,
+-- so a drag there could not make it bigger. Over the map the border moves to the left edge and a drag to the left grows
+-- the minimap, its height in proportion (C.dragFloatSize); the size is saved as the size button's is. In its column
+-- the border is the base one again (unFloatBorder).
+local BORDER_ID = 'resizeBorder'
+
+local function floatBorder(w)
+  local rb = w:getChildById(BORDER_ID)
+  if not rb or not floating then return end
+  floating.border = {
+    min = rb.getMinimum and rb:getMinimum() or nil,
+    max = rb.getMaximum and rb:getMaximum() or nil,
+  }
+  if rb.breakAnchors and rb.addAnchor then
+    rb:breakAnchors()
+    rb:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+    rb:addAnchor(AnchorTop, 'parent', AnchorTop)
+    rb:addAnchor(AnchorBottom, 'parent', AnchorBottom)
+  end
+  -- equal limits hide the base border (UIResizeBorder.checkBoundary)
+  if rb.setMinimum then rb:setMinimum(C.FLOAT_MIN.width) end
+  if rb.setMaximum then rb:setMaximum(4000) end
+  rb.onMouseMove = function(self, mousePos)
+    if not (floating and floating.mode == 'float' and self:isPressed()) then return false end
+    local dx = mousePos.x - (self:getX() + math.floor(self:getWidth() / 2))
+    if dx == 0 then return true end
+    floating.size = C.dragFloatSize(floating.size, dx, mapArea())
+    if state then state.floatSize = floating.size; saveFloatSize() end
+    place(true)
+    return true
+  end
+  rb:show()
+end
+
+local function unFloatBorder(w, f)
+  local rb = w:getChildById(BORDER_ID)
+  local saved = f and f.border
+  if not rb or not saved then return end
+  rb.onMouseMove = nil -- the class's (minimap.otui gives the border no handler of its own)
+  if rb.breakAnchors and rb.addAnchor then
+    rb:breakAnchors()
+    rb:addAnchor(AnchorRight, 'parent', AnchorRight)
+    rb:addAnchor(AnchorTop, 'parent', AnchorTop)
+    rb:addAnchor(AnchorBottom, 'parent', AnchorBottom)
+  end
+  if saved.min and rb.setMinimum then rb:setMinimum(saved.min) end
+  if saved.max and rb.setMaximum then rb:setMaximum(saved.max) end
 end
 
 -- out of its column, a stand-in at its place
@@ -214,9 +289,7 @@ local function detach(mode)
   if not (w and home and root) then return false end
   local index = home:getChildIndex(w)
   local colSize = w:getSize()
-  local gi = iface()
-  local map = gi and gi.getMapPanel and gi.getMapPanel()
-  local mr = alive(map) and rectOf(map)
+  local mr = mapArea()
   local floatSize = mode == 'float' and C.clampFloatSize((state and state.floatSize) or (not isPhone() and C.FLOAT_DEFAULT or colSize), mr) or colSize
   return pcall(function()
     local ph = g_ui.createWidget('UIWidget')
@@ -239,22 +312,29 @@ local function detach(mode)
       if b then
         floating.buttons[id] = b:isExplicitlyVisible()
         if mode == 'float' and id == 'expandMap' then
-          floating.buttonHooks[id] = b.onClick
+          -- the base click and tooltip, read once: a float left without attach() (a drag into a panel) would else
+          -- hand ours back to the column
+          if b.chaosBaseClick == nil then
+            b.chaosBaseClick = b.onClick or false
+            b.chaosBaseTip = b.getTooltip and b:getTooltip() or false
+          end
+          floating.buttonHooks[id] = b.chaosBaseClick or nil
+          floating.tooltip = b.chaosBaseTip or nil
+          floating.grows = true
           b.onClick = function()
             if not floating or floating.mode ~= 'float' then return end
-            local g = iface()
-            local mp = g and g.getMapPanel and g.getMapPanel()
-            local r = alive(mp) and rectOf(mp)
-            floating.size = C.nextFloatSize(floating.size, r)
+            floating.size = C.nextFloatSize(floating.size, mapArea())
             if state then state.floatSize = floating.size; saveFloatSize() end
             place(true)
           end
+          b:setTooltip(tr('Bigger map (click again: back to the smallest)'))
           b:show()
         else
           b:hide()
         end
       end
     end
+    if mode == 'float' then floatBorder(w) end
   end)
 end
 
@@ -278,6 +358,9 @@ local function attach()
       local b = w:getChildById(id)
       if b then b.onClick = orig end
     end
+    local grow = f.grows and w:getChildById('expandMap')
+    if grow then grow:setTooltip(f.tooltip or tr('Expand minimap')) end
+    unFloatBorder(w, f)
     for id, shown in pairs(f.buttons) do
       local b = w:getChildById(id)
       if b then

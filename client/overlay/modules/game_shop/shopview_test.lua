@@ -98,6 +98,21 @@ eq(V.columns(540, 170, 6), 3, 'three columns in 540 px')
 eq(V.columns(212, 170, 6), 1, 'one column on the phone')
 eq(V.columns(0, 170, 6), 1, 'width unknown: one')
 eq(V.gridHeight(5, 3, 68, 6), 142, 'five cards, three columns: two rows')
+-- the cards widen to fill their row (owner 2026-12-18: an empty strip right of them)
+do
+  -- the offers panel of the 860 Store: 452 less the scroll bar room (14) holds two cards, widened from 168 to 215
+  local w, c = V.cellWidth(438, 168, 8, 232); eq(w, 215, '438: two cards of 215'); eq(c, 2, 'in two columns')
+  eq(2 * w + 8 <= 438, true, 'the row fits')
+  w, c = V.cellWidth(522, 168, 8, 232); eq(w, 168, '522: cards of 168'); eq(c, 3, 'in three columns')
+  w, c = V.cellWidth(778, 168, 8, 232); eq(w, 188, '778: four cards of 188'); eq(c, 4, 'four columns')
+  eq(4 * w + 3 * 8 <= 778, true, 'the row fits')
+  w, c = V.cellWidth(286, 168, 8, 232); eq(w, 232, 'one column: at most 232'); eq(c, 1, 'one')
+  w = V.cellWidth(120, 168, 8, 232); eq(w, 168, 'narrower than a card: the card keeps its size')
+  eq(V.fitWidth(860, 1920, 4, 760), 860, 'a wide screen: the window as it is')
+  eq(V.fitWidth(860, 800, 4, 760), 792, '800 wide: 4 px free each side')
+  eq(V.fitWidth(860, 640, 4, 760), 760, 'never under the minimum')
+  eq(V.fitWidth(860, nil, 4, 760), 860, 'screen unknown')
+end
 eq(V.gridHeight(0, 3, 68, 6), 0, 'none: no height')
 eq(V.gridHeight(3, 3, 68, 6), 68, 'one row')
 

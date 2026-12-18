@@ -1346,6 +1346,31 @@ show(ew)
 eq(ew:getWidth() == specOf('craftingWindow').width and ew.chaosShare == nil, true, 'an excluded window keeps its designed size')
 onOption('windowSize', 1)
 
+-- the Store at 800 x 600 (owner 2026-12-18): 860 wide it ran past the right edge with its X. game_shop gives it the
+-- screen's width less 4 px each side before it shows (ShopView.fitWidth, shop.lua fitScreenWidth): on its real tree the
+-- whole frame, the X and the bottom stay on the screen
+do
+  dofile(MOD .. 'game_shop/shopview.lua')
+  local spec = specOf('shopWindow')
+  setup(800, 600, true)
+  local wide = newWindow(spec)
+  show(wide)
+  eq(wide.x + wide.w > 800, true, 'the 860 Store at 800 x 600: past the right edge')
+  hide(wide)
+  local store = newWindow(spec)
+  store.w = ShopView.fitWidth(spec.width, 800, 4, 760)
+  show(store)
+  local r = store:getRect()
+  eq(r.width, 792, 'the Store at 800 x 600: 792 wide')
+  eq(r.x >= 0 and r.x + r.width <= 800, true, 'the Store at 800 x 600: inside the width (' .. r.x .. ')')
+  eq(r.y >= 0 and r.y + r.height <= 600, true, 'the Store at 800 x 600: inside the height (' .. r.y .. ', ' .. r.height .. ')')
+  local x = findNode(store, 'closeX')
+  eq(x ~= nil and x.x >= 0 and x.x + x.w <= 800 and x.y >= 0, true, 'the Store at 800 x 600: its X on the screen')
+  local cut = cutWidgets(store)
+  eq(#cut, 0, 'the Store at 800 x 600: nothing under the bottom edge (' .. table.concat(cut, ',') .. ')')
+  hide(store)
+end
+
 -- a phone: no centring (the $mobile rules lay windows out), but the window keeps between the menu bar and the hotbar
 -- with its globes (UI audit 2026-12-16: the Spellbook, Character Info, the Pact and the Wardrobe covered them)
 g_app = { isMobile = function() return true end }
