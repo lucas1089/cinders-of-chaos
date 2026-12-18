@@ -31,6 +31,8 @@ import launch_wipe as lw  # noqa: E402
 
 POLICY_FILE = os.path.join(HERE, 'launch_wipe_tables.json')
 CREATE = re.compile(r'CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"]?([A-Za-z_][A-Za-z_0-9]*)', re.I)
+# Windows keeps only a read-only bit (a new file reads 666), so the owner-only mode is checked on POSIX only.
+POSIX_MODES = os.name == 'posix'
 
 
 def source_tables():
@@ -478,7 +480,8 @@ class ClientTests(Base):
         self.assertTrue(seen['argv'][1].startswith('--defaults-extra-file='))
         self.assertNotIn('S3cret-pass', ' '.join(seen['argv']))
         self.assertIn('S3cret-pass', seen['cnf_text'])
-        self.assertEqual(seen['mode'], 0o600)
+        if POSIX_MODES:
+            self.assertEqual(seen['mode'], 0o600)
         self.assertEqual(seen['argv'][-1], 'chaos_test')
         self.assertFalse(os.path.exists(seen['cnf']), 'option file removed after the call')
         m.script('DELETE FROM x;', force=True)
@@ -620,7 +623,8 @@ class ExecuteTests(Base):
         for n in ('players', 'chaos_bazaar_log', 'chaos_shop_purchases'):
             self.assertNotIn(n, self.db.resets)
         # baseline file: private, counts before the wipe
-        self.assertEqual(stat.S_IMODE(os.stat(self.baseline).st_mode), 0o600)
+        if POSIX_MODES:
+            self.assertEqual(stat.S_IMODE(os.stat(self.baseline).st_mode), 0o600)
         with open(self.baseline) as f:
             data = json.load(f)
         self.assertEqual(data['db'], 'chaos_test')
