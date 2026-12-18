@@ -2,11 +2,14 @@
 -- dropped on a mailbox from Mailbox::sendItem, inside the move: to an online receiver it goes into that player's inbox
 -- in memory; to an offline one the engine loads the receiver, moves it into the inbox and saves the receiver at once.
 -- The sender is not saved, so a crash before the sender's next save brought the sender back with the parcel while the
--- offline receiver's row kept it too: the parcel and everything in it twice. Here, after the move (EventCallback
--- onItemMoved, the engine runs it only for a move that succeeded), the sender is saved, then an online receiver.
--- Stamped ids are the unstamped ones + 1 (the engine stamps what it sent); the receiver is the first line of the
--- letter or of a label in the parcel, the engine's rule (season_core.lua S.mailReceiver).
--- Tests: server/tests/mail_save_test.lua. Lua 5.1 / LuaJIT and Lua 5.3 compatible.
+-- offline receiver's row kept it too: the parcel and everything in it twice.
+-- Here, BEFORE the move (the depot move hook of Player:onMoveItem, chained as testers.lua does; it never refuses), a mail
+-- item going onto a mailbox schedules a save of the sender and of an online receiver for the next dispatcher tick, after
+-- the move. Nothing reads the item after the move: delivered to an offline receiver, the engine frees it with that
+-- receiver. A move refused later only costs a harmless save. One save per sender every MS.GAP_MS: a request inside the
+-- gap joins the save at its end, so mail in a loop cannot keep the dispatcher saving.
+-- Stamped ids are the unstamped ones + 1; the receiver is the first line of the letter or of a label in the parcel, the
+-- engine's rule (season_core.lua S.mailReceiver). Tests: server/tests/mail_save_test.lua. Lua 5.1 / LuaJIT and 5.3.
 
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
@@ -17,6 +20,7 @@ local MS = ChaosMailSave
 
 local iso = (Chaos.seasonConfig or dofile("data/scripts/chaos/season_config.lua")).isolation
 local CONTAINER_POS = CONTAINER_POSITION or 0xFFFF
+MS.GAP_MS = 2000
 
 local mailboxes = {}
 for _, id in ipairs(iso.mailboxIds) do
@@ -24,6 +28,10 @@ for _, id in ipairs(iso.mailboxIds) do
 end
 local parcels = {[iso.parcelId] = true, [iso.parcelId + 1] = true}
 local letters = {[iso.letterId] = true, [iso.letterId + 1] = true}
+
+local function nowMs()
+	return os.mtime and os.mtime() or os.time() * 1000
+end
 
 local function firstLine(text)
 	if type(text) ~= "string" then
@@ -60,29 +68,71 @@ function MS.receiverOf(item)
 	return nil
 end
 
--- after a move: a mail item dropped on a mailbox saves the sender, then an online receiver; returns the saves made
-function MS.onMoved(player, item, toPosition)
-	if not player or not item or not toPosition or not isMailbox(toPosition) then
-		return 0
-	end
-	local id = item:getId()
-	if not parcels[id] and not letters[id] then
-		return 0
-	end
-	local saves = Chaos.saveCharacter(player) and 1 or 0
-	local okR, name = pcall(MS.receiverOf, item)
-	local receiver = okR and name and Player(name) or nil
-	if receiver and receiver:getGuid() ~= player:getGuid() and Chaos.saveCharacter(receiver) then
+MS.last = MS.last or {} -- sender guid -> nowMs of its last save
+MS.queued = MS.queued or {} -- sender guid -> {receiver name = true} of the save waiting for its tick
+
+-- the scheduled save: the sender (by creature id, checked against its guid), then every online receiver it mailed (by
+-- name); no item and no creature is kept between the move and the save
+function MS.flush(guid, cid)
+	local names = MS.queued[guid] or {}
+	MS.queued[guid] = nil
+	MS.last[guid] = nowMs()
+	local saves = 0
+	local sender = Player(cid)
+	if sender and sender:getGuid() == guid and Chaos.saveCharacter(sender) then
 		saves = saves + 1
+	end
+	for name in pairs(names) do
+		local receiver = Player(name)
+		if receiver and receiver:getGuid() ~= guid and Chaos.saveCharacter(receiver) then
+			saves = saves + 1
+		end
 	end
 	return saves
 end
 
-local moved = EventCallback
-moved.onItemMoved = function(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
-	local ok, err = pcall(MS.onMoved, player, item, toPosition)
-	if not ok then
-		print("[Chaos mail save] " .. tostring(err))
+-- before a move: a mail item going onto a mailbox schedules the save; returns true when one was scheduled or joined
+function MS.beforeMove(player, item, toPosition)
+	if not player or not item or not toPosition or not isMailbox(toPosition) then
+		return false
 	end
+	local id = item:getId()
+	if not parcels[id] and not letters[id] then
+		return false
+	end
+	local guid, cid = player:getGuid(), player:getId()
+	local name = MS.receiverOf(item)
+	local q = MS.queued[guid]
+	if q then
+		if name then
+			q[name] = true
+		end
+		return true
+	end
+	MS.queued[guid] = name and {[name] = true} or {}
+	local wait = math.max(0, (MS.last[guid] or -math.huge) + MS.GAP_MS - nowMs())
+	addEvent(function()
+		local ok, err = pcall(MS.flush, guid, cid)
+		if not ok then
+			MS.queued[guid] = nil
+			print("[Chaos mail save] " .. tostring(err))
+		end
+	end, wait)
+	return true
 end
-moved:register(60) -- after the season, season mode and SSF race tags (50-52)
+
+if ChaosDepot and ChaosDepot.onMoveItem and not MS.rawDepotMove then
+	MS.rawDepotMove = ChaosDepot.onMoveItem
+	ChaosDepot.onMoveItem = function(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
+		local ret = MS.rawDepotMove(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
+		if ret == nil or ret == (RETURNVALUE_NOERROR or 0) then
+			local ok, err = pcall(MS.beforeMove, player, item, toPosition)
+			if not ok then
+				print("[Chaos mail save] " .. tostring(err))
+			end
+		end
+		return ret
+	end
+elseif not ChaosDepot then
+	print("[Chaos mail save] ChaosDepot is not loaded (depot.lua): mail does not save the sender")
+end
