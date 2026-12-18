@@ -559,6 +559,9 @@ ChaosKitComboChevron < UIWidget
   image-clip: 0 0 16 16
   phantom: true
 
+// the list plate: the base ComboBoxPopupMenu clips 0 60 98 20 of combobox_square, a rect outside the 16 x 16 tooltip
+// plate, so the list drew nothing (or the plate's stretched edge in stripes) over the rows under it (owner 2026-12-18:
+// Options > Atmosphere, Build > Auto build). The whole plate, and its fill as background, so a list is never see-through.
 ChaosKitComboBoxPopupMenu < ComboBoxPopupMenu
   image-source: /images/chaos/kit/tooltip
   image-clip: 0 0 16 16

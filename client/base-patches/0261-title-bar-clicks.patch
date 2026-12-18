@@ -1,6 +1,7 @@
 # Chaos: a child takes the mouse where it is drawn (client/BASE.md "0261"; src/framework/ui/uiwidget.h, uiwidget.cpp; after
 # 0001-0258). Owner 2026-12-18: the X of the Rewards window (and of every kit window) did not close it. UIWidget::
-# propagateOnMouseEvent and propagateOnMouseMove looked for a child under the mouse only inside the parent's padding rect.
+# propagateOnMouseEvent / propagateOnMouseMove and the pressed and hovered widget lookups (getChildByPos, recursiveGetChildByPos,
+# recursiveGetChildrenByPos) looked for a child under the mouse only inside the parent's padding rect.
 # The kit close X (ChaosKitCloseButton, margin-top -39 in a window of padding-top 43), the ? of game_howitworks beside it,
 # the X of the hub, dock and Chaos windows sit on the title bar, in that padding: drawn, never pressed or hovered, so the
 # press went to the window under them (a drag). Now a widget that does not clip (clipping: false, the default) hands the
@@ -21,6 +22,33 @@
      std::string getId() { return m_id; }
 --- a/src/framework/ui/uiwidget.cpp
 +++ b/src/framework/ui/uiwidget.cpp
+@@ -1264,7 +1264,7 @@
+ 
+ UIWidgetPtr UIWidget::getChildByPos(const Point& childPos)
+ {
+-    if(!containsPaddingPoint(childPos))
++    if(!containsChildPoint(childPos))
+         return nullptr;
+ 
+     for(auto it = m_children.rbegin(); it != m_children.rend(); ++it) {
+@@ -1299,7 +1299,7 @@
+ 
+ UIWidgetPtr UIWidget::recursiveGetChildByPos(const Point& childPos, bool wantsPhantom)
+ {
+-    if(!containsPaddingPoint(childPos))
++    if(!containsChildPoint(childPos))
+         return nullptr;
+ 
+     if (isPixelTesting() && isPixelTransparent(childPos))
+@@ -1333,7 +1333,7 @@
+ UIWidgetList UIWidget::recursiveGetChildrenByPos(const Point& childPos)
+ {
+     UIWidgetList children;
+-    if(!containsPaddingPoint(childPos))
++    if(!containsChildPoint(childPos))
+         return children;
+ 
+     for(auto it = m_children.rbegin(); it != m_children.rend(); ++it) {
 @@ -1883,7 +1883,7 @@
  bool UIWidget::propagateOnMouseEvent(const Point& mousePos, UIWidgetList& widgetList)
  {
