@@ -10397,7 +10397,7 @@ return {
 		["You are already in that instance."] = "Você já está nessa instância.",
 		["That instance is full. Pick another."] = "Essa instância está cheia. Escolha outra.",
 		["That instance has closed. Pick another."] = "Essa instância fechou. Escolha outra.",
-		["Stand at a zone's entrance or a city waypoint to change instance."] = "Fique na entrada de uma zona ou num ponto de viagem da cidade para trocar de instância.",
+		["Stand at a zone's entrance or a city waypoint to change instance."] = "Fique na entrada de uma zona ou num ponto de passagem da cidade para trocar de instância.",
 		["Instance %d of %s opened."] = "A instância %d de %s abriu.",
 		["Every copy of %s is full (%d players each). Try again in a moment."] =
 			"Todas as cópias de %s estão cheias (%d jogadores cada). Tente de novo em instantes.",
