@@ -279,12 +279,15 @@ dockOpen = false
 local talk = widget('UIWindow', 'npcTalkWindow', root)
 local shop = widget('UIWindow', 'tradeWindow', root)
 local mapShown = true
+local minimapVisibleDuringHide = nil
 modules.game_mapoverlay = {isShown = function() return mapShown end, setShown = function(on)
   mapShown = on
   M.onMapOverlay(on)
+  if not on then minimapVisibleDuringHide = minimap.visible end
 end}
 M.refreshWindowCover()
 eq(mapShown, false, 'talk hides Tab')
+eq(minimapVisibleDuringHide, false, 'minimap does not flash visible when window covers Tab')
 talk:hide()
 M.refreshWindowCover()
 eq(minimap.visible, false, 'trade still up')

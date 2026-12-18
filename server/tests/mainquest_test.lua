@@ -1245,6 +1245,21 @@ do
 	check(rs.store[key("step")] >= b8, "resume: the step is in Chapter 8 or later")
 	eq(rs.store[key("won")], 1, "resume: Vael's win counts (the act 6 boss)")
 	eq(W.resumeAfterCampaign(rs), false, "a second resume does nothing")
+	-- regression: W.check while on campaign clears W.ready; resumeAfterCampaign must re-arm W.ready and show Ysolde's mark
+	local rs2 = newPlayer(69, 530)
+	players = {cp, rs, rs2}
+	W.check(rs2) -- clears W.ready[rs2] while still on campaign
+	eq(W.ready[rs2:getId()], nil, "check on campaign leaves ready unset")
+	rs2.store[fin] = 1
+	local poiCalls = 0
+	local savedPoi = ChaosPoi
+	ChaosPoi = {sendMarks = function() poiCalls = poiCalls + 1 end}
+	check(W.resumeAfterCampaign(rs2), "resume runs after check cleared ready")
+	eq(W.ready[rs2:getId()], true, "resume re-arms W.ready so sweep advances Chapter 8")
+	eq(poiCalls, 1, "resume refreshes NPC POI marks")
+	eq(#W.npcMarks(rs2), 1, "npcMarks shows Warden Ysolde after campaign completion")
+	eq(#W.npcMarks(cp), 0, "npcMarks stays hidden for characters still on campaign")
+	ChaosPoi = savedPoi
 	local alt = newPlayer(67, 530)
 	alt.store[fin] = 1
 	players = {cp, rs, alt}

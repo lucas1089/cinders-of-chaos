@@ -3034,6 +3034,40 @@ try:
     _probe.args.foot_campaign = False
     _probe.retreat_times = []
     eq(T.asyncio.run(_probe.retreat_if_due()), False, 'only on the campaign walk on foot')
+
+    # Real Bot.moved() never mutates bot.last_pos; walk() and retreat_if_due() must keep position in sync
+    # instead of aborting retreat step 0 with "position changed" (live runs 49966591100, 49983809163, 50060072375).
+    class StalePosRetreatProbe(RetreatProbe):
+        def __init__(self, block_retreat=False):
+            RetreatProbe.__init__(self)
+            self.server_pos = self.last_pos
+            self.block_retreat = block_retreat
+
+        def moved(self):
+            dx, dy = self._BYTES[self.conn.out[-1][0]]
+            x, y, z = self.server_pos
+            self.server_pos = (x + dx, y + dy, z)
+            self.sent.append((dx, dy))
+            self.clock += 0.5
+            if len(self.sent) == 3:
+                self.mana, self.mana_hist = 35, [(self.clock - 1, 69.0)]
+
+        async def helper(self, command, kind, wait):
+            if kind == 'campaign':
+                return {'pos': list(self.server_pos)}
+            return {'pos': list(self.server_pos), 'ground': True, 'creature': self.block_retreat and self.retreating}
+
+    _stale = StalePosRetreatProbe()
+    eq(T.asyncio.run(_stale.walk([(1, 0)] * 5)), (3, None), 'stale bot.last_pos still retreats mid-walk')
+    eq(_stale.sent, [(1, 0)] * 3 + [(-1, 0)] * 3 + [(1, 0)] * 3, 'stepped back all 3 tiles without position changed')
+    eq(_stale.step_events, {'retreat mana': 1}, 'no position changed abort on retreat')
+
+    _blocked_retreat = StalePosRetreatProbe(block_retreat=True)
+    _blocked_retreat.trail = [(1, 0), (1, 0), (1, 0)]
+    _blocked_retreat.mana, _blocked_retreat.mana_hist = 35, [(_blocked_retreat.clock - 1, 69.0)]
+    t0 = _blocked_retreat.clock
+    eq(T.asyncio.run(_blocked_retreat.retreat_if_due()), False, 'blocked retreat at step 0 returns False')
+    eq(_blocked_retreat.clock, t0, 'blocked retreat never freezes motionless in the 60 s rest loop')
 finally:
     T.TE.step_pause = _pace
 

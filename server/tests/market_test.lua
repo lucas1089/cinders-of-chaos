@@ -2096,5 +2096,42 @@ local function o868market()
 end
 o868market()
 
+-- Regression: if player:save() fails during MK.deliver, a subsequent deliver() must not mark the unsaved
+-- rows delivered=1 until player:save() actually succeeds.
+local function deliverSaveFailureRegression()
+	local M3 = ChaosMarket
+	local deliv = tbl("chaos_market_deliveries")
+	local rowId = #deliv + 500
+	deliv[#deliv + 1] = {
+		id = rowId, player_id = A:getGuid(), kind = "gold", offer_id = -99, amount = 1234,
+		reason = "refund", delivered = 0, delivered_at = 0, created_at = now
+	}
+	local origSave = A.save
+	local saveCalls = 0
+	A.save = function()
+		saveCalls = saveCalls + 1
+		return false
+	end
+	local balBefore = A:getBankBalance()
+	M3.deliver(A)
+	eq(A:getBankBalance(), balBefore + 1234, "first deliver credits gold in memory")
+	eq(deliv[#deliv].delivered, 0, "failed save leaves delivery row unmarked")
+	-- Second deliver while save() still fails: must retry save() and NOT mark delivered=1
+	M3.deliver(A)
+	eq(saveCalls, 2, "second deliver retries player:save() before marking done rows")
+	eq(deliv[#deliv].delivered, 0, "second failed save still leaves delivery row unmarked")
+	-- Once save() succeeds, delivery row is safely marked delivered=1
+	A.save = function()
+		saveCalls = saveCalls + 1
+		return true
+	end
+	M3.deliver(A)
+	eq(saveCalls, 3, "third deliver saves before marking")
+	eq(deliv[#deliv].delivered, 1, "row marked delivered only after player:save() succeeded")
+	eq(A:getBankBalance(), balBefore + 1234, "gold is never credited twice across retries")
+	A.save = origSave
+end
+deliverSaveFailureRegression()
+
 print(string.format("market_test: %d checks, %d failed", checks, fails))
 os.exit(fails == 0 and 0 or 1)

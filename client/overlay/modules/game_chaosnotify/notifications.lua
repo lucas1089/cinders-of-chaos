@@ -170,6 +170,12 @@ local NOTIFICATION_TYPES = {
         icon = "images/toast/catacomb_invite.png",
         title = "CATACOMB AVAILABLE",
         duration = 30000, -- 30 segundos
+    },
+    -- spell quests (server data/scripts/chaos/spellquest.lua): hunt complete and new line spell unlocked
+    SPELL_QUEST = {
+        icon = "images/toast/announce.png",
+        title = "SPELL UNLOCKED",
+        duration = 9000,
     }
 }
 
@@ -1079,6 +1085,13 @@ function onExtendedOpcode(protocol, opcode, buffer)
         achievement = function(data)
             if data.message then
                 addNotification("ACHIEVEMENT", data.message)
+            end
+        end,
+
+        -- spell quests (server data/scripts/chaos/spellquest.lua)
+        spellquest = function(data)
+            if data.message then
+                addNotification("SPELL_QUEST", data.message)
             end
         end,
 

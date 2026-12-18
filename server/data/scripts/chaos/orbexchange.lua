@@ -467,7 +467,7 @@ function X.deliver(player, away)
 	for _, r in ipairs(done) do
 		marked[#marked + 1] = r.id
 	end
-	if #applied > 0 then
+	if #applied > 0 or #marked > 0 then
 		if not player:save() then
 			log("save failed while delivering to " .. player:getName())
 			return #applied

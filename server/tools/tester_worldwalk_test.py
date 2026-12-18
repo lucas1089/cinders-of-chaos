@@ -1808,6 +1808,20 @@ gb2 = GearBot(Map(), 'Low', at=(1004, 1004, 7))
 gb2.level = 39
 st2 = W.new_state([], {})
 eq((asyncio.run(W.story_gear(gb2, gb2, st2, {'n': 'M', 'x': 1004, 'y': 1004, 'z': 7}, {})), gb2.reqs), ('foot', []), 'under 40: no trip')
+
+# Run 49992616245: leveling up 40 -> 49 on the walk to town must advance gear_at to 49 so gear_due does not fire again at once.
+class LevelingGearBot(GearBot):
+    level = 40
+
+    async def request(self, op, action, data, expect, timeout):
+        self.level = 49
+        return await GearBot.request(self, op, action, data, expect, timeout)
+
+
+gb3 = LevelingGearBot(Map(), 'LvUp', at=(1004, 1004, 7))
+st3 = W.new_state([], {})
+eq(asyncio.run(W.story_gear(gb3, gb3, st3, {'n': 'M', 'x': 1004, 'y': 1004, 'z': 7}, {})), 'foot', 'gear trip finishes after leveling up')
+eq((st3['gear_at'], W.gear_due({'gambler': {'n': 'M'}}, st3, gb3)), (49, False), 'gear_at tracks arrival level so no duplicate trip')
 sample['campaign']['cities'][0]['npcs'].append({'kind': 'loot_buyer', 'at': [1003, 1003, 7], 'npc': 'Loot Buyer'})
 camp = W.story_plan(sample)[0]['targets'][2]['shop']
 sample['campaign']['cities'][0]['npcs'].append({'kind': 'gambler', 'at': [1009, 1000, 7], 'npc': 'Mordecai Ashwager'})

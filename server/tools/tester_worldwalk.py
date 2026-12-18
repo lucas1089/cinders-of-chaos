@@ -739,6 +739,9 @@ async def story_gear(io, ex, state, gambler, record):
                 trip['notes'].append('%s not sold (%s)' % (row.get('sn'), TX.gamble_refusal(got, b)))
     finally:
         await io.request('gamble', 'close', {}, [], ANSWER)
+        now_lv = getattr(bot, 'level', level)
+        if isinstance(now_lv, int) and now_lv > state.get('gear_at', 0):
+            state['gear_at'] = now_lv
     if io.alive() and hasattr(io, 'wear'):
         g = {'worn': 0, 'pieces': [], 'notes': []}
         await TX.gear_wear(io, g, set())

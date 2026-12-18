@@ -510,16 +510,22 @@ function M.refreshWindowCover()
   local d = dock()
   local covered = hasWindow(root) or hasWindow(gameRoot()) or (d and d.isOpen and d.isOpen()) or false
   local minimap = modules.game_minimap
-  if covered and fullMapOn() and minimap.toggleFullMap then
-    restoreFull = true
-    minimap.toggleFullMap()
-  end
   local map = modules.game_mapoverlay
-  if covered and map and map.isShown and map.isShown() then
-    restoreOverlay = true
-    map.setShown(false)
+  if covered then
+    -- Set the window cover before hiding Full Map / Map Overlay so their hide callbacks
+    -- see covers.windows == true and never flash the minimap back on screen.
+    if covered ~= (covers.windows == true) then M.setCover('windows', true) end
+    if fullMapOn() and minimap.toggleFullMap then
+      restoreFull = true
+      minimap.toggleFullMap()
+    end
+    if map and map.isShown and map.isShown() then
+      restoreOverlay = true
+      map.setShown(false)
+    end
+    return
   end
-  if covered ~= (covers.windows == true) then M.setCover('windows', covered) end
+  if covered ~= (covers.windows == true) then M.setCover('windows', false) end
   if M.isCovered() then return end
   if restoreFull then
     restoreFull = false

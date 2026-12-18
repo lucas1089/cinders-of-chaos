@@ -1848,21 +1848,28 @@ class ExploreIO(JourneyIO):
             return False
         recent.append(now)
         back = TC.foot_retreat_steps(trail)
+        here = await TWW.where(self)
+        if here is not None:
+            bot.last_pos = here
         self.step_note('retreat ' + why, getattr(bot, 'last_pos', None))
         self.retreating = True
+        gone, again = 0, 0
         try:
             gone, _ = await self.walk(back)
-            started = self.now()
-            while self.alive() and self.now() - started < TC.FOOT_RETREAT_REST:
-                if TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
-                                  getattr(bot, 'mana_max', None)) and not self.under_attack():
-                    break
-                await self.sleep(1.0)
-            stats = self.__dict__.setdefault('retreat_stats', {})
-            stats['rest'] = stats.get('rest', 0) + round(self.now() - started)
-            again, _ = await self.walk(TC.foot_retreat_steps(back[:gone], gone)) if gone and self.alive() else (0, None)
+            if gone:
+                started = self.now()
+                while self.alive() and self.now() - started < TC.FOOT_RETREAT_REST:
+                    if TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
+                                      getattr(bot, 'mana_max', None)) and not self.under_attack():
+                        break
+                    await self.sleep(1.0)
+                stats = self.__dict__.setdefault('retreat_stats', {})
+                stats['rest'] = stats.get('rest', 0) + round(self.now() - started)
+                again, _ = await self.walk(TC.foot_retreat_steps(back[:gone], gone)) if self.alive() else (0, None)
         finally:
             self.retreating = False
+        if not gone:
+            return False
         # Back where it stood when the whole way out came back; else only the steps that are still behind it count.
         del trail[len(trail) - (gone - again):]
         return True
@@ -1894,16 +1901,20 @@ class ExploreIO(JourneyIO):
                 if not self.alive():
                     break
                 reason = TE.step_obstacle(origin, tile)
-                # A slow step can still be queued at the next tile read.
-                # Wait once, and recheck both the origin and the destination.
-                if reason == 'position changed' and done and TE.pos_of(tile.get('pos')) == previous:
-                    await asyncio.sleep(0.2)
+                # A slow step (e.g. diagonal or heavy ground) can still be queued at the next tile read.
+                # Wait up to two short ticks and recheck both the origin and the destination.
+                for _ in range(2):
+                    if not (reason == 'position changed' and done and TE.pos_of(tile.get('pos')) == previous):
+                        break
+                    await asyncio.sleep(0.25)
                     if not self.alive():
                         break
                     tile = await self.helper('tile %d %d %d' % dest, 'tile', 1.0)
                     if not self.alive():
                         break
                     reason = TE.step_obstacle(origin, tile)
+                if not self.alive():
+                    break
                 if reason:
                     self.step_note(reason, dest)
                     return done, None
@@ -1929,14 +1940,18 @@ class ExploreIO(JourneyIO):
                         self.step_note('message after arrival', dest)
                         done += 1
                         previous, origin = origin, dest
+                        bot.last_pos = dest
                         continue
                     if actual != origin:
+                        if actual is not None:
+                            bot.last_pos = actual
                         self.step_note('unconfirmed', dest)
                         return done, None  # a floor change is not a refused step
                     self.step_note('refused', dest)
                 return done, i
             if origin is not None:
                 previous, origin = origin, dest
+                bot.last_pos = dest
             if story and not getattr(self, 'retreating', False):
                 trail = self.__dict__.setdefault('trail', [])
                 trail.append((dx, dy))

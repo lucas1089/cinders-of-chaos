@@ -38,22 +38,24 @@ local function icon(p, path, x, y, size)
   a:setPhantom(true)
 end
 
-local function dismiss(k)
+local function dismiss(k, keepCover)
   if not active[k] then return end
   active[k].window:destroy()
   active[k] = nil
-  if ChaosRightPanel then ChaosRightPanel.refreshWindowCover() end
+  if not keepCover and ChaosRightPanel then ChaosRightPanel.refreshWindowCover() end
   if not next(active) and timer then removeEvent(timer) timer = nil end
 end
 
-function closeAll()
-  dismiss('C')
-  dismiss('I')
+function closeAll(keepCover)
+  dismiss('C', keepCover)
+  dismiss('I', keepCover)
 end
 
 local function launch(entry)
-  closeAll()
-  return top.runRaw(entry)
+  closeAll(true)
+  local ok = top.runRaw(entry)
+  if ChaosRightPanel then ChaosRightPanel.refreshWindowCover() end
+  return ok
 end
 
 local function pair(p, y, left, right)

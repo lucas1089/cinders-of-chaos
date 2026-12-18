@@ -333,4 +333,77 @@ ok(not G.stashSavePerms(vice, {rules = {}}), "vice cannot delete a rule outside 
 ok(G.stashSavePerms(leader, {rules = {}}), "the leader can remove the stale rule")
 Chaos.select = origSelect
 
+-- Regression: Guild Stash must preserve weapon growth mark (chaos_wgrow), gems, set/endgame attrs,
+-- attack speed, and save the character on withdrawal (G.depotTake).
+do
+	local origSave = Chaos.saveCharacter
+	local saves = 0
+	Chaos.saveCharacter = function(p)
+		saves = saves + 1
+		return origSave(p)
+	end
+	ITEM_ATTRIBUTE_ATTACK_SPEED = ITEM_ATTRIBUTE_ATTACK_SPEED or 17
+	local custom = {
+		chaos_wgrow = 1,
+		chaos_sockets = 2,
+		chaos_gem1 = 30001,
+		chaos_gem2 = 30002,
+		chaos_set = "infernal",
+		chaos_faction = "ash",
+		chaos_raid = "sepulchre",
+		omen_kind = "pyre",
+		ascended_kind = "ember",
+		descent_sigil = 1,
+		ws_mods = "m1",
+		ws_corrupt = "c1",
+	}
+	local std = {[ITEM_ATTRIBUTE_ATTACK_SPEED] = 1500}
+	local gear = {
+		getId = function() return 2400 end,
+		getCount = function() return 1 end,
+		isContainer = function() return false end,
+		isStoreItem = function() return false end,
+		hasAttribute = function(_, k) return std[k] ~= nil end,
+		getAttribute = function(_, k) return std[k] or 0 end,
+		getCustomAttribute = function(_, k) return custom[k] end,
+		getName = function() return "magic sword" end,
+		remove = function() return true end,
+		isItem = function() return true end,
+		getTopParent = function() return leader end,
+	}
+	ChaosStash = {resolveItem = function() return gear end}
+	writes = {}
+	local okP, msgP = G.stashPutFrom(leader, {pos = {x = 65535, y = 64, z = 0}, itemId = 3400, tab = 1})
+	ok(okP, "deposit gemmed/grown weapon: " .. tostring(msgP))
+	local inserted
+	for _, q in ipairs(writes) do
+		if q:find("INSERT INTO `chaos_guild_depot`", 1, true) then inserted = q end
+	end
+	ok(inserted, "depot row inserted")
+	local encodedAttrs = inserted and inserted:match("VALUES %(5, 2400, 1, 'magic sword', '([^']*)',")
+	ok(encodedAttrs and encodedAttrs ~= "", "encoded attrs captured")
+	local origCreate = Game.createItem
+	local createdStd, createdCustom = {}, {}
+	Game.createItem = function(id, count)
+		createdStd, createdCustom = {}, {}
+		return {
+			id = id, count = count,
+			setAttribute = function(_, k, v) createdStd[k] = v end,
+			setCustomAttribute = function(_, k, v) createdCustom[k] = v end,
+			remove = function() end,
+		}
+	end
+	DB.depot = {{id = 99, item_id = 2400, count = 1, name = "magic sword", attrs = encodedAttrs, added_by = 10, added_at = 1, tab = 1, pinned = 0}}
+	saves = 0
+	local okW, msgW = G.depotTake(leader, 99)
+	ok(okW, "withdraw gemmed/grown weapon: " .. tostring(msgW))
+	eq(saves, 1, "depotTake saves the character after adding the withdrawn item")
+	eq(createdStd[ITEM_ATTRIBUTE_ATTACK_SPEED], 1500, "ITEM_ATTRIBUTE_ATTACK_SPEED preserved")
+	for k, v in pairs(custom) do
+		eq(createdCustom[k], v, "Guild Stash preserves custom attribute " .. k)
+	end
+	Game.createItem = origCreate
+	Chaos.saveCharacter = origSave
+end
+
 print(string.format("guild_stash_engine_test: %d checks OK", checks))
