@@ -15,8 +15,8 @@ A pull request runs only what its changed files need.
 - A step with an `if:` runs when its job runs whole (`env.CI_ALL`), or when its area is asked (`contains(env.CI_AREAS, ' website ')`).
 - A step with no `if:` runs whenever its job runs.
 
-Jobs: `server-tests`, `art`, `native`, `checks`, `models`, `areaplan`, `mapeditor`, `live-pair`.
-`models` holds the balance models and server audits split out of `checks` (O799). `areaplan` holds the area planner and world generator tests and `mapeditor` holds the map editor C++ core and brush tests split out of `checks`. All three run whenever `checks` runs whole. Heavy independent checks inside `art`, `checks` (tester bots and syntax), `models`, `areaplan`, `mapeditor` and `live-pair` run across all runner CPU cores via `tools/ci/run_parallel.py`.
+Jobs: `server-tests`, `art`, `native`, `checks`, `models`, `audits`, `areaplan`, `campaign-audit`, `mapeditor`, `live-pair`.
+`models` and `audits` hold the balance models, spell FX checks, upgrade/today parity checks and server audits split out of `checks` (O799). `areaplan` holds the area planner and world generator tests, `campaign-audit` runs the full campaign world audit on its own runner with parallel zone compilation, and `mapeditor` holds the map editor C++ core and brush tests split out of `checks`. All five run whenever `checks` runs whole. Heavy independent checks inside `art`, `checks` (tester bots and syntax), `models`, `audits`, `areaplan`, `mapeditor` and `live-pair` run across all runner CPU cores via `tools/ci/run_parallel.py`.
 
 ### Rules
 
@@ -34,8 +34,8 @@ The first rule that matches a path wins. A path no rule names runs everything.
 | `crates/**` | the desktop and launcher steps |
 | `website/**` | the website steps; `website/overlay/**` and `website/setup/**` also `server-tests`; `website/tools/**` also `art` and `live-pair` |
 | `unity/**`, `client/android/**` (out of CI, O842 / O843) | the quick steps only |
-| `mapeditor/**` | `checks`, `models`, `areaplan`, `mapeditor` |
-| docs a check reads: `docs/CLASSES.md`, `BETA.md`, `HUNT_*.md`, `SPELL_UPGRADES.md`, `ROTEIRO_QUEST_PRINCIPAL.md` | `server-tests`, `checks`, `models`, `areaplan`, `mapeditor` |
+| `mapeditor/**` | `checks`, `models`, `audits`, `areaplan`, `campaign-audit`, `mapeditor` |
+| docs a check reads: `docs/CLASSES.md`, `BETA.md`, `HUNT_*.md`, `SPELL_UPGRADES.md`, `ROTEIRO_QUEST_PRINCIPAL.md` | `server-tests`, `checks`, `models`, `audits`, `areaplan`, `campaign-audit`, `mapeditor` |
 | `docs/SPRITE_STYLE.md` | `art` |
 | `docs/PROMO.md`, `docs/legal/**`, root `README.md` | the website steps (`docs/legal` also `server-tests`) |
 | `ROADMAP.md` | the news page check |
