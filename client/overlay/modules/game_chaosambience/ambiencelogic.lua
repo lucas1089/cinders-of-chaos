@@ -14,7 +14,7 @@ local A = ChaosAmbienceLogic
 
 A.DIR = '/modules/game_chaosambience/ambience/'
 -- the biomes (the server's weather_core.lua W.SOUND_KINDS); each has one loop amb_<biome>.ogg (client/tools/gen_ambience.py)
-A.BIOMES = { 'crypt', 'cave', 'forest', 'swamp', 'desert', 'snow', 'lava', 'sky', 'town', 'shore' }
+A.BIOMES = { 'crypt', 'cave', 'forest', 'swamp', 'desert', 'snow', 'lava', 'sky', 'town', 'shore', 'hell', 'void', 'plains' }
 A.OPEN_AIR = { forest = true, desert = true, snow = true, shore = true, sky = true }
 
 A.CROSSFADE = 3.0     -- seconds: the old loop fades out while the new one fades in

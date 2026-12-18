@@ -318,6 +318,30 @@ local okS, st = quiet(act.handler, {}, {mode = "status"})
 check(okS and st:find("dentro da janela", 1, true), "the panel's status")
 os.time = realTime
 
+-- O1038: a campaign map: the rows round the campaign temples, not the old city's
+do
+	quiet(talk.onSay, player(5), "/natal", "off")
+	X.campRows = nil
+	ChaosCampaign = {active = function() return true end, idx = {cities = {{name = "A", temple = {x = 110, y = 110, z = 7}}}}}
+	local rows = X.activeRows()
+	eq(#rows, #realCfg.campaign, "a row an offset round the one temple")
+	eq(rows[1].x, 110 + realCfg.campaign[1][1], "the offset from the temple")
+	local before = created
+	quiet(talk.onSay, player(5), "/natal", "on")
+	check(X.placed and created - before == #realCfg.campaign, "every campaign row placed round the temple: " .. (created - before))
+	quiet(talk.onSay, player(5), "/natal", "off")
+	check(not X.placed, "and taken away")
+	local r2, probs = ChaosXmasDecorCore.campaignRows(realCfg, ids, {})
+	eq(#r2, 0, "no temple, no row")
+	for _, o in ipairs(realCfg.campaign) do
+		local it = ids.items[o[3]]
+		check(it and it.fw == 1 and it.fh == 1 and it.kind == "solid", "a campaign piece is a 1x1 floor item: " .. o[3])
+	end
+	ChaosCampaign = nil
+	X.campRows = nil
+	eq(X.activeRows(), X.rows, "off a campaign map: the city rows")
+end
+
 print(string.format("xmas_decor_test: %d checks, %d failures", checks, failures))
 if failures > 0 then
 	os.exit(1)

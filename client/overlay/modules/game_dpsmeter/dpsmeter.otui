@@ -281,7 +281,7 @@ DpsTab < ChaosKitTab
 
 // a tab of the combat windows (Hunt / Combat Log / Deaths / Nemesis): the same row as game_hunt's
 DpsStatsTab < ChaosKitTab
-  width: 120
+  width: 128
   margin-right: 4
   $mobile:
     width: 150

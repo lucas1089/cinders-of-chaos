@@ -383,7 +383,7 @@ try:
             req = json.loads(pkt[4:].decode())
             if req['action'] == 'transfer':
                 A.on_text('You transferred %d gold to %s.' % (req['data'][2], req['data'][1]))
-                Bb.on_text('Tester Aaa transferred %d gold to your bank account.' % req['data'][2])
+                Bb.on_text('Tester Aaa transferred %s gold to your bank account.' % '{:,}'.format(req['data'][2]))
     A.conn.server = transfer_server
     for seed in range(50):
         if TH.bank_plan(keep, 100000, A.level, random.Random(seed), partner='Tester Bbb')['kind'] == 'transfer':
@@ -545,6 +545,11 @@ finally:
     asyncio.sleep, T.KeyIO.sleep = _real_sleep, _real_io_sleep
     T.ONLINE.clear()
     T.PARTY_BUSY.clear()
+
+# O1037: the game groups thousands in the gold lines
+ok(TH.balance_said('Your account holds 1,234,567 gold coins.') == 1234567, 'a grouped balance')
+ok(TH.incoming(['Tester Bbb transferred 12,000 gold to your bank account.']) == 12000, 'a grouped transfer')
+ok(TH.credits(['Auto seller: sold a sword for 1,500 gold (to your bank).']) == 1500, 'a grouped credit')
 
 print('tester_home_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))
 for f in FAILS:

@@ -2333,7 +2333,7 @@ function Gen.materialEntries(D)
 				end
 				return rows
 			end)()},
-			{h = "Selling", p = {string.format("Each week every material gets one of the demand multipliers %s (Economy > " ..
+			{h = "Selling", p = {string.format("Each week every material gets one of the demand multipliers %s (Trade > " ..
 				"Professions shows the week's board). Per material and day the broker pays the full price for %d units, " ..
 				"then %s of it up to %d, then takes no more until the next day.", table.concat(slots, ", "), b.fullPerDay,
 				Gen.num(b.lateMult * 100) .. "%", b.capPerDay)}}

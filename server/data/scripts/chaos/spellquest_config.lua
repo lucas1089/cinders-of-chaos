@@ -55,7 +55,11 @@ return {
 
 	-- the reward: the spell, a message, an effect, gold to the bank (goldPerLevel x the character's level) once per quest
 	-- (never again for another line or a repeat)
-	reward = {goldPerLevel = 2000},
+	-- O1038 (quest audit 2026-12-16): the level is capped at the top of the quest's own band (the next quest's gate, the third
+	-- quest at 1600), so a character who comes late is not paid for the levels past it: 1.6 M / 2.4 M / 3.2 M gold at most,
+	-- at most 2 hours of the hunting curve at the cap (tools/gold_faucets_model.lua --check, gold_faucets_balance_config.lua
+	-- oneOff.maxHours)
+	reward = {goldPerLevel = 2000, levelCap = {800, 1200, 1600}},
 
 	-- the third quest's spell is exempt from the 5-spell rotation cap (phase 3: rotation_sim.py flag `ultimate` and the helper's
 	-- autorotation.lua do it; nothing reads this flag, it documents the rule)

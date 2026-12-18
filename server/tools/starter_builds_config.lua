@@ -25,9 +25,9 @@ S.howTo = {
 	{"The same builds are in the passive tree under Auto build. There, Save to a loadout slot keeps a build in a loadout slot without touching your live tree: only the tree of the slot is written, its gear and runes stay.",
 		"As mesmas builds estão na árvore passiva em Auto build. Lá, Save to a loadout slot guarda uma build em um slot de loadout sem mexer na sua árvore atual: só a árvore do slot é gravada, o equipamento e as runas ficam."},
 	{"Each mastery in a build has an effect picked for it. You can change an effect later for the price of one node. Some effects give one spell of your class a free support effect; they take no rune socket.",
-		"Cada maestria de uma build já vem com um efeito escolhido. Você pode trocar o efeito depois pelo preço de um nó. Alguns efeitos dão a uma magia da sua classe um efeito de suporte de graça; eles não ocupam socket de runa."},
+		"Cada maestria de uma build já vem com um efeito escolhido. Você pode trocar o efeito depois pelo preço de um nó. Alguns efeitos dão a uma magia da sua classe um efeito de suporte de graça; eles não ocupam encaixe de runa."},
 	{"A code of another class is refused. Monk, Necromancer and Templar lines share one class mark in the code: the game still stops nodes your class cannot hold.",
-		"O código de outra classe é recusado. As linhas Monk, Necromancer e Templar compartilham uma só marca de classe no código: o jogo ainda barra os nós que a sua classe não pode ter."}
+		"O código de outra classe é recusado. As linhas Monge, Necromante e Templário compartilham uma só marca de classe no código: o jogo ainda barra os nós que a sua classe não pode ter."}
 }
 
 S.headings = {
@@ -53,22 +53,22 @@ S.kinds = {
 S.classes = {
 	{key = "warrior", name = "Warrior", line = {"Melee, heavy armour, the most health. Ascends to Juggernaut or Berserker.", "Corpo a corpo, armadura pesada, a maior vida. Ascende a Juggernaut ou Berserker."}},
 	{key = "juggernaut", name = "Juggernaut", line = {"The Warrior who stands: the toughest class.", "O Warrior que aguenta: a classe mais resistente."}},
-	{key = "berserker", name = "Berserker", line = {"The Warrior who hits: two-handers, rage and leech.", "O Warrior que bate: duas mãos, fúria e roubo de vida."}},
+	{key = "berserker", name = "Berserker", line = {"The Warrior who hits: two-handers, rage and leech.", "O Guerreiro que bate: duas mãos, fúria e roubo de vida."}},
 	{key = "ranger", name = "Ranger", line = {"Bows and crossbows from range. Ascends to Deadeye or Beastmaster.", "Arcos e bestas à distância. Ascende a Deadeye ou Beastmaster."}},
 	{key = "deadeye", name = "Deadeye", line = {"The Ranger who aims: crossbows, one target at a time.", "O Ranger que mira: bestas, um alvo de cada vez."}},
 	{key = "beastmaster", name = "Beastmaster", line = {"The Ranger with wolves: a companion fights beside you.", "O Ranger com lobos: um companheiro luta ao seu lado."}},
 	{key = "mystic", name = "Mystic", line = {"Spells and mana. Ascends to Elementalist or Illusionist.", "Magias e mana. Ascende a Elementalist ou Illusionist."}},
 	{key = "elementalist", name = "Elementalist", line = {"The Mystic of fire, ice and energy.", "O Mystic do fogo, do gelo e da energia."}},
-	{key = "illusionist", name = "Illusionist", line = {"The Mystic of curses, illusions and the party.", "O Mystic das maldições, das ilusões e do grupo."}},
+	{key = "illusionist", name = "Illusionist", line = {"The Mystic of curses, illusions and the party.", "O Místico das maldições, das ilusões e do grupo."}},
 	{key = "thief", name = "Thief", line = {"Fast blades, poison, traps. Ascends to Ninja or Samurai.", "Lâminas rápidas, veneno, armadilhas. Ascende a Ninja ou Samurai."}},
 	{key = "ninja", name = "Ninja", line = {"The Thief of shadows and dodging.", "O Thief das sombras e da esquiva."}},
 	{key = "samurai", name = "Samurai", line = {"The Thief of the duel and the parry.", "O Thief do duelo e da defesa."}},
 	{key = "monk", name = "Monk", line = {"Fists and chi. Ascends to Shadowfist or Iron Sage.", "Punhos e chi. Ascende a Shadowfist ou Iron Sage."}},
-	{key = "shadowfist", name = "Shadowfist", line = {"The Monk of crits and speed.", "O Monk dos críticos e da velocidade."}},
+	{key = "shadowfist", name = "Shadowfist", line = {"The Monk of crits and speed.", "O Monge dos críticos e da velocidade."}},
 	{key = "ironsage", name = "Iron Sage", line = {"The Monk of healing and stone.", "O Monk da cura e da pedra."}},
 	{key = "necromancer", name = "Necromancer", line = {"Minions, curses and corpses. Ascends to Lich or Bone Lord.", "Lacaios, maldições e cadáveres. Ascende a Lich ou Bone Lord."}},
-	{key = "lich", name = "Lich", line = {"The Necromancer of curses and the shade.", "O Necromancer das maldições e da sombra."}},
-	{key = "bonelord", name = "Bone Lord", line = {"The Necromancer of the great army.", "O Necromancer do grande exército."}},
+	{key = "lich", name = "Lich", line = {"The Necromancer of curses and the shade.", "O Necromante das maldições e da sombra."}},
+	{key = "bonelord", name = "Bone Lord", line = {"The Necromancer of the great army.", "O Necromante do grande exército."}},
 	{key = "templar", name = "Templar", line = {"Holy melee and an aura. Ascends to Inquisitor or Sentinel.", "Corpo a corpo sagrado e uma aura. Ascende a Inquisitor ou Sentinel."}},
 	{key = "inquisitor", name = "Inquisitor", line = {"The Templar who judges and burns.", "O Templar que julga e queima."}},
 	{key = "sentinel", name = "Sentinel", line = {"The Templar who guards the party.", "O Templar que guarda o grupo."}}
@@ -279,7 +279,7 @@ S.builds = {
 		style = {"Make the party stronger. Shared Phantasm marks the enemy so your party hits it harder and heals from it, and Inspiring Illusion adds damage to everyone near you. You need a party; alone you do little.",
 			"Deixe o grupo mais forte. O Shared Phantasm marca o inimigo para o grupo bater mais forte e se curar, e o Inspiring Illusion soma dano a todos perto de você. Você precisa de um grupo; sozinho você faz pouco."},
 		price = "needsParty", spells = {"Hall of Mirrors", "Lucid Reverie", "Mirror Mend", "Verdant Sanctuary"}, cards = "Death",
-		gear = {"A wand or rod, and robes with mana and magic level: your heals and marks are the build.", "Uma varinha ou cajado, e vestes com mana e magic level: suas curas e marcas são a build."}},
+		gear = {"A wand or rod, and robes with mana and magic level: your heals and marks are the build.", "Uma varinha ou cajado, e vestes com mana e nível mágico: suas curas e marcas são a build."}},
 	illusionist_vigil_keeper = {
 		style = {"Vigils for the group. Covenant of Vigils makes them cheaper, wider and stronger for the party, and the mana nodes pay for them. Turn them on, stay close to your friends and cast between pulses.",
 			"Vigílias para o grupo. O Covenant of Vigils as deixa mais baratas, mais largas e mais fortes para o grupo, e os nós de mana pagam por elas. Ligue, fique perto dos amigos e lance entre os pulsos."},
@@ -441,7 +441,7 @@ S.builds = {
 			"Uma espada e um escudo: o Dawnchain lê golpes corpo a corpo, e o Tempo da espada combina com uma corrente de um alvo após o outro. Armadura pesada."}},
 	templar_shield_wall = {
 		style = {"No keystone, only walls. A shield, health, resistances and the Templar aura make a Templar who does not fall. There is little damage, so it suits a party that needs someone to stand in front.",
-			"Sem keystone, só muralhas. Um escudo, vida, resistências e a aura do Templar fazem um Templar que não cai. O dano é pouco, então serve a um grupo que precisa de alguém na frente."},
+			"Sem keystone, só muralhas. Um escudo, vida, resistências e a aura do Templário fazem um Templário que não cai. O dano é pouco, então serve a um grupo que precisa de alguém na frente."},
 		price = "littleDamage", spells = {"Mantle of Dawn", "Vow of Mending", "Consecration", "Sanctified Ground"}, cards = "Death",
 		gear = {"A club and a shield: the club's Impact can daze the monster in front of you. The heaviest armour you can find.",
 			"Uma clava e um escudo: o Impact da clava pode atordoar o monstro à sua frente. A armadura mais pesada que você achar."}},
@@ -478,7 +478,7 @@ S.builds = {
 		style = {"A warden for the party. Reliquary Vow sends a Reliquary Warden after you that heals and buffs the group and burns enemies. Walk with your party and let the warden work.",
 			"Um guardião para o grupo. O Reliquary Vow manda um Reliquary Warden atrás de você que cura e fortalece o grupo e queima inimigos. Ande com o grupo e deixe o guardião trabalhar."},
 		price = "ownDamageWeaker", spells = {"Lay on Hands", "Vow of Mending", "Aegis of Faith", "Mantle of Dawn"}, cards = "Death",
-		gear = {"A sword or club and a shield, with magic level on your armour: the warden heals better for it.", "Uma espada ou clava e um escudo, com magic level na armadura: o guardião cura melhor assim."}},
+		gear = {"A sword or club and a shield, with magic level on your armour: the warden heals better for it.", "Uma espada ou clava e um escudo, com nível mágico na armadura: o guardião cura melhor assim."}},
 	sentinel_retributor = {
 		style = {"Make them pay. Thorns, Thornbound Oath and Penitent's Wrath send damage back at everyone who hits you, in melee or at range. Hold a shield, take the hits and let the monsters kill themselves.",
 			"Faça-os pagar. O Thorns, o Thornbound Oath e o Penitent's Wrath devolvem dano a todo mundo que bate em você, de perto ou de longe. Segure um escudo, aguente os golpes e deixe os monstros se matarem."},

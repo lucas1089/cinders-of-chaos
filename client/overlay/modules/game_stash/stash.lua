@@ -284,6 +284,7 @@ Stash.Reveal = function()
 	if Stash.UI then
 		Stash.UI:show()
 		Stash.AttachHow()
+		Stash.QueueEmpty()
 	end
 	local after = Stash.AfterOpen -- Find my item: the Inbox button flashed once the window is there
 	Stash.AfterOpen = nil
@@ -445,6 +446,7 @@ Stash.Define = function()
 				end
 			end
 		end
+		Stash.QueueEmpty()
 	end
 
 	Stash.UI.Filter:addOption("Amount", 1)
@@ -634,6 +636,7 @@ Stash.UpdateAccess = function()
 	end
 	if Stash.UI.TabInfo then
 		Stash.UI.TabInfo:setText(Stash.TabInfoText())
+		Stash.QueueEmpty()
 	end
 	Stash.UpdateButtons()
 	-- Stow Everything: greyed out with the unlock hint while depositing is locked here
@@ -642,6 +645,41 @@ Stash.UpdateAccess = function()
 		Stash.UI.StashAllButton:setOpacity(dep and 1 or 0.45)
 		Stash.UI.StashAllButton:setTooltip(V.stowTooltip(dep, Stash.Tabs))
 	end
+end
+
+-- the kit empty state over the list (UI audit 22: a black box and "0 entries"): nothing stored, or nothing matches the
+-- search. Run after the list is drawn (addEvent), so a list being filled never shows it.
+Stash.UpdateEmpty = function()
+	local ES = rawget(_G, "ChaosEmptyState")
+	if not (ES and Stash.UI and Stash.UI.SupplyList) or Stash.UI:isDestroyed() then
+		return
+	end
+	local shown = 0
+	for _, w in ipairs(Stash.UI.SupplyList:getChildren()) do
+		if w.data then
+			shown = shown + 1
+		end
+	end
+	if shown > 0 or not Stash.Data then
+		ES.hide(Stash.UI)
+		return
+	end
+	local search = Stash.UI.Search and Stash.UI.Search:getText() or ""
+	if #Stash.Data > 0 and search ~= "" then
+		ES.show(Stash.UI, {over = "SupplyFrame", title = tr("No item matches the search."),
+			hint = tr("Clear the search to see every item.")})
+	elseif #Stash.Data > 0 then
+		ES.show(Stash.UI, {over = "SupplyFrame", title = tr("Nothing in this tab."),
+			hint = tr("Pick another tab, or All.")})
+	else
+		ES.show(Stash.UI, {over = "SupplyFrame", title = tr("Your stash is empty."),
+			hint = tr("Stow the supplies of your backpack to keep them here."),
+			action = tr("Stow Everything"), onAction = function() stashAll() end})
+	end
+end
+
+Stash.QueueEmpty = function()
+	addEvent(function() Stash.UpdateEmpty() end)
 end
 
 Stash.OnStatesChange = function(localPlayer, now, old)
@@ -657,6 +695,7 @@ Stash.SelectTab = function(id)
 			b:setChecked(b.tabId == Stash.SelectedTab)
 		end
 		Stash.UI.TabInfo:setText(Stash.TabInfoText())
+		Stash.QueueEmpty()
 	end
 	if Stash.UI and Stash.Data and Stash.CreateList then
 		Stash.UI.SupplyList:destroyChildren()
@@ -745,6 +784,7 @@ Stash.FillTabs = function()
 		b:setChecked(b.tabId == Stash.SelectedTab)
 	end
 	Stash.UI.TabInfo:setText(Stash.TabInfoText())
+	Stash.QueueEmpty()
 end
 
 Stash.StashAll = function(Data)

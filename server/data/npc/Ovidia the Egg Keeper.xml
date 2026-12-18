@@ -5,7 +5,7 @@
      server/tools/install_easter.py. -->
 <npc name="Ovidia the Egg Keeper" script="easter_keeper.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="136" head="79" body="77" legs="0" feet="79" addons="1" />
+	<look type="922" head="38" body="42" legs="95" feet="114" addons="1" />
 	<parameters>
 		<parameter key="message_greet" value="Happy Easter, |PLAYERNAME|! Bring me ember {eggs} and pick a gift." />
 		<parameter key="message_farewell" value="May the old fire keep you warm, |PLAYERNAME|." />

@@ -81,6 +81,21 @@ class Router:
         self.jumps = jumps         # (x, y, z) -> [(x, y, z) landing] : from a walkable tile beside a floor change
         self.doors = doors or {}   # (x, y, z) -> (client id, stack position) of a closed door a person opens by use
         self.nodes = 0
+        self.density = {}
+
+    def prefer_quiet_roads(self, spawns):
+        """Story only. Static spawn locations, never the live locations of monsters.
+        Use sparse rows of bytes rather than a dictionary entry for every tile."""
+        rows = {}
+        for x, y, z in spawns:
+            for j in range(y - 5, y + 6):
+                for i in range(x - 5, x + 6):
+                    key = (i // 256, j, z)
+                    if key not in rows:
+                        rows[key] = bytearray(256)
+                    row = rows[key]
+                    row[i % 256] = min(4, row[i % 256] + 1)
+        self.density = rows
 
     @classmethod
     def from_grid(cls, walk, changes=(), doors=None):
@@ -202,6 +217,9 @@ class Router:
         start, goal = tuple(start), tuple(goal)
         reach = max(1, near)
         avoid = set(avoid or ())
+        # Keep short approaches and patrols direct. On longer journeys
+        # prefer a detour over pulling several groups. No tile is banned.
+        density = self.density if cheb(start, goal) >= 10 * LEG else None
 
         def done(p):
             return p[2] == goal[2] and cheb(p, goal) <= reach
@@ -238,6 +256,10 @@ class Router:
             nxt += self.jumps.get(p, ())
             for q in nxt:
                 nd = d + 1
+                if density:
+                    row = density.get((q[0] // 256, q[1], q[2]))
+                    if row:
+                        nd += row[q[0] % 256] / 8
                 if nd < g.get(q, 1 << 60):
                     g[q] = nd
                     came[q] = p

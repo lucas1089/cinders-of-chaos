@@ -38,10 +38,29 @@ local function C()
 end
 
 -- new map phase 2: the campaign's act quests carry the Oath on a campaign map (mainquest_config.lua campaign.replaced)
-function W.replaced()
+-- O1038: a character that finished the campaign (campaign storage +4) plays the quest again from Chapter 8 (campaign.resumeAt)
+local function campaignFinished(player)
+	if not player or not player.getStorageValue then
+		return false
+	end
+	local cc = ChaosCampaign and ChaosCampaign.cfg
+	local st = cc and cc.storage
+	if not st then
+		local ok, cfg = pcall(dofile, "data/scripts/chaos/campaign_config.lua")
+		st = ok and type(cfg) == "table" and cfg.storage or nil
+	end
+	return st ~= nil and player:getStorageValue(st.base + st.finished) >= 1
+end
+W.campaignFinished = campaignFinished
+
+function W.replaced(player)
 	local c = C()
-	return c ~= nil and c.campaign ~= nil and c.campaign.replaced == true and ChaosCampaign ~= nil and
+	local on = c ~= nil and c.campaign ~= nil and c.campaign.replaced == true and ChaosCampaign ~= nil and
 		ChaosCampaign.active ~= nil and ChaosCampaign.active() == true
+	if on and player and c.campaign.resumeAt and campaignFinished(player) then
+		return false
+	end
+	return on
 end
 
 local function log(text)
@@ -349,6 +368,9 @@ end
 
 function W.refresh(player, force)
 	local pid = player:getId()
+	if W.replaced(player) then
+		return false -- the campaign's act quests hold the tracker on this map
+	end
 	local v, lang = W.view(player)
 	local sig = K.sig(v, lang)
 	if not force and W.sent[pid] == sig then
@@ -485,6 +507,40 @@ function W.giveQuestItem(player, step, cond, corpse, lang)
 	return where
 end
 
+-- O1038: the campaign done on a campaign map: the Oath goes on from Chapter 8 (mainquest_config.lua campaign.resumeAt),
+-- its earlier chapters counted as the campaign's acts; Vael's win is the act 6 boss (campaign_config.lua quests.final)
+function W.resumeAfterCampaign(player)
+	local c = C()
+	if not c or not c.enabled or staff(player) or not (c.campaign and c.campaign.resumeAt) then
+		return false
+	end
+	local from
+	for i, st in ipairs(c.steps) do
+		if st.key == c.campaign.resumeAt then
+			from = i
+			break
+		end
+	end
+	local state = get(player, "state")
+	if not from or state == c.states.done or (state == c.states.active and get(player, "step") >= from) then
+		return false
+	end
+	set(player, "state", c.states.active)
+	set(player, "won", 1)
+	clearStepState(player)
+	local start = K.skipDone(c, from, function(i) return W.facts(player, i) end, true)
+	setStep(player, start)
+	if start > #c.steps then
+		set(player, "state", c.states.done)
+		return true
+	end
+	local lang = langOf(player)
+	tell(player, K.text(c.texts.reopened, lang))
+	announceStep(player, start, lang)
+	W.refresh(player, true)
+	return true
+end
+
 -- a character whose step opened before the real items: the counter it earned becomes the items (once), so nothing is lost. A
 -- bring step of that kind stays legacy until it is done: Warden Ysolde takes no items there (mainquest_core.lua M.talk).
 function W.migrate(player)
@@ -520,7 +576,7 @@ end
 -- (and of its bring step while items are missing). corpse = the loot bag of the kill.
 function W.creditKill(player, name, corpse)
 	local c = C()
-	if not c or not c.enabled or W.replaced() or staff(player) or get(player, "state") ~= c.states.active then
+	if not c or not c.enabled or W.replaced(player) or staff(player) or get(player, "state") ~= c.states.active then
 		return false
 	end
 	pcall(W.migrate, player)
@@ -621,7 +677,7 @@ local CREDIT_API = {partyOf = partyMembers, posOf = function(p) return p:getPosi
 -- a monster of the quest died: the killers and the party members around them (K.credited), each on its own
 function W.onDeath(creature, corpse, killer, mostDamageKiller)
 	local c = C()
-	if not c or not c.enabled or W.replaced() or not creature or creature:getMaster() then
+	if not c or not c.enabled or not creature or creature:getMaster() then
 		return
 	end
 	if ChaosRift and ChaosRift.isHusk and ChaosRift.isHusk(creature) then
@@ -692,7 +748,7 @@ end
 -- one look at a character on the quest: a done step moves on (one per look), the rows follow
 function W.check(player)
 	local c = C()
-	if not c.enabled or W.replaced() then
+	if not c.enabled or W.replaced(player) then
 		W.ready[player:getId()] = nil
 		return
 	end
@@ -731,10 +787,17 @@ function W.firstLook(player)
 	local c = C()
 	local pid = player:getId()
 	W.ready[pid] = true
-	if not c.enabled or W.replaced() or staff(player) then
+	if not c.enabled or staff(player) then
 		return
 	end
+	if W.replaced(player) then
+		return -- the campaign's act quests run the tracker (campaign.lua X.refresh)
+	end
 	local state = get(player, "state")
+	if W.replaced() == true and campaignFinished(player) and state ~= c.states.active and state ~= c.states.done then
+		W.resumeAfterCampaign(player) -- O1038: a campaign done before this look, or an alt of the account
+		return
+	end
 	if state == c.states.fresh or state < 0 then
 		state = K.firstState(c, player:getLevel())
 		set(player, "state", state)
@@ -792,7 +855,7 @@ function W.emit(who, flag)
 		return false
 	end
 	local c = C()
-	if not c or not c.enabled or W.replaced() or get(player, "state") < 0 then
+	if not c or not c.enabled or W.replaced(player) or get(player, "state") < 0 then
 		return false
 	end
 	return K.emitFlag(c, player, flag)
@@ -863,6 +926,12 @@ end
 -- ---------------------------------------------------------------- the whole quest (the chapter window)
 function W.state(player)
 	local c = C()
+	if W.replaced(player) and ChaosCampaign and ChaosCampaign.questState then
+		local ok, cs = pcall(ChaosCampaign.questState, player) -- O1038: the chapter window shows the campaign's acts
+		if ok and cs then
+			return cs
+		end
+	end
 	local lang = langOf(player)
 	local v = vars(lang)
 	local i = math.max(1, get(player, "step"))
@@ -959,10 +1028,11 @@ end
 
 -- ---------------------------------------------------------------- the mark over Ysolde's head (poi.lua O415)
 -- "ready" (gold "?") while the open step wants a talk (or the door of the last page is open to a skipped / veteran character),
--- "new" (gold "!") while the quest waits to be taken again after a skip
+-- "new" (gold "!") while the quest waits to be taken again after a skip, "progress" (grey "?", O1031) while the open step
+-- is out in the field or waits for a level. None on a campaign map (the act quests carry the Oath there, campaign.lua)
 function W.npcMarks(player)
 	local c = C()
-	if not c or not c.enabled or staff(player) then
+	if not c or not c.enabled or W.replaced() or staff(player) then
 		return {}
 	end
 	local name = c.boss.keeper
@@ -975,6 +1045,9 @@ function W.npcMarks(player)
 					return {{npc = name, mark = "ready"}}
 				end
 			end
+		end
+		if step then
+			return {{npc = name, mark = "progress"}}
 		end
 	elseif state == c.states.skipped then
 		return {{npc = name, mark = "new"}}

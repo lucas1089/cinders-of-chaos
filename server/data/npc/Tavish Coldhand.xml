@@ -4,7 +4,7 @@
      from the game menu. -->
 <npc name="Tavish Coldhand" script="tavish_coldhand.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="132" head="95" body="79" legs="38" feet="115" addons="1" />
+	<look type="1064" head="57" body="128" legs="76" feet="95" addons="1" />
 	<parameters>
 		<parameter key="message_greet" value="Welcome, |PLAYERNAME|. What you cannot carry, I keep. Shall I open your {stash}?" />
 		<parameter key="message_farewell" value="Come back for it any time, |PLAYERNAME|." />

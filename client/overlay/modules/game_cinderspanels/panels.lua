@@ -2,6 +2,8 @@
 local active = {}
 local timer
 local width, inside = 384, 360
+local DOLL_PITCH = 88
+local DOLL_X = math.floor((inside - (2 * DOLL_PITCH + 44)) / 2)
 local top, bag
 local function place(parent, style, x, y, w, h)
   local a = g_ui.createWidget(style, parent)
@@ -136,10 +138,12 @@ local function inventory(p, h)
   for row, slots in ipairs(core.EQUIP_ROWS) do
     for col, id in ipairs(slots) do
       if id > 0 then
-        local x, y = 47 + (col - 1) * 108, 10 + (row - 1) * 59
-        local w = place(p, 'BagPanelCell', x, y, 50, 44)
+        -- a tight doll in the middle of the card (owner 2026-12-17: the old 108 px pitch left a blank strip
+        -- between the columns)
+        local x, y = DOLL_X + (col - 1) * DOLL_PITCH, 10 + (row - 1) * 59
+        local w = place(p, 'BagPanelCell', x, y, 44, 44)
         gear[id] = w
-        label(p, tr(core.SLOT_NAMES[id]), x - 28, y + 40, 106, AlignCenter, muted, 'ChaosKitCaption')
+        label(p, tr(core.SLOT_NAMES[id]), x + 22 - DOLL_PITCH / 2, y + 40, DOLL_PITCH, AlignCenter, muted, 'ChaosKitCaption')
       end
     end
   end

@@ -8,7 +8,7 @@
 --   client -> server  open {tab} | refresh {tab} | close | declare {target, fragLimit, hours, stake} | accept {id} |
 --                     decline {id} | cancel {id} | surrender {id} | log {id} | bossGold {amount} | bossItem {key} |
 --                     bossSummon
--- Menu: Social > Guild Wars (ChaosTopBar.addEntry); the guild hall's Summoning Stone opens the Guild Boss tab.
+-- Menu: Adventure > Guild Wars (ChaosTopBar.addEntry); the guild hall's Summoning Stone opens the Guild Boss tab.
 -- UI revamp batch 9 (audit H13): the war page of the Guild window (game_guild is the host: guildPage, registerPage,
 -- openGuildPage, isGuildOpen, closeGuild, markRail); Wars / Declare War / War Board / Guild Boss are entries of its
 -- rail. `window` below is that page. Closing the page (the window, or another rail entry) sends close.

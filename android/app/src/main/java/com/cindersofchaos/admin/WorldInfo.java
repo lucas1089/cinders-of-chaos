@@ -30,6 +30,14 @@ final class WorldInfo {
         return "world-install " + name.trim() + (write ? " --write" : "");
     }
 
+    /** world-fetch NAME: the world folder from the release world-NAME of the private repository, or null for a bad name. */
+    static String fetch(String name) {
+        if (name == null || !NAME.matcher(name.trim()).matches()) {
+            return null;
+        }
+        return "world-fetch " + name.trim();
+    }
+
     /** What one run said. */
     static final class Result {
         final String install;

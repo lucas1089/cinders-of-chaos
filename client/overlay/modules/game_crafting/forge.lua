@@ -76,10 +76,6 @@ local function ctx()
   return { info = info, forge = forgeInfo, state = state or {}, sel = sel, explain = lastExplain, mod = sel.mod }
 end
 
-local function spaced(text)
-  return (tostring(text):gsub('.', '%0 '):gsub(' $', ''))
-end
-
 -- ---------------------------------------------------------------- answers
 local function ask()
   local item = state and state.item
@@ -485,7 +481,7 @@ local function renderBar()
     label:setText('')
   end
   local b = w('forgeButton')
-  b:setText(spaced(go.title))
+  b:setText(go.title)
   b:setEnabled(go.enabled and not pending)
   local sub = w('goSub')
   sub:setText(go.sub)
@@ -731,11 +727,10 @@ function F.init()
   g_ui.importStyle('forge')
   fw = g_ui.createWidget('ForgePanel', craftPage('forge'))
   registerPage('forge', pageHooks)
-  -- the Chaos fonts (client_chaos_theme ChaosTheme.fonts): the item's name as in the item tooltip, the button's word
+  -- the Chaos fonts (client_chaos_theme ChaosTheme.fonts): the item's name as in the item tooltip; the button keeps the kit label font (audit 24)
   local theme = modules.client_chaos_theme and modules.client_chaos_theme.ChaosTheme
   if theme and theme.applyFont then
     pcall(theme.applyFont, w('itemName'), 'subtitle')
-    pcall(theme.applyFont, w('forgeButton'), 'title')
   end
   local slot = w('itemSlot')
   slot.onDrop = onSlotDrop

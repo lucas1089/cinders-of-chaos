@@ -12,17 +12,17 @@ local cfg = dofile("data/scripts/chaos/cosmetics_config.lua")
 local ICONS = {spellskin = 7762, killfx = 5944, lootbeam = 18418, chatcolor = 2146, footprint = 2187, outline = 2154,
 	levelfx = 2145, rarefx = 2154, head = 2145, cape = 2153, orbit = 2187}
 local NOTES = {
-	spellskin = " Seen by all. Character > Cosmetics.",
-	killfx = " Seen by all. Character > Cosmetics.",
-	lootbeam = " Character > Cosmetics.",
-	chatcolor = " Character > Cosmetics.",
-	footprint = " Seen by all. Character > Cosmetics.",
-	outline = " Seen by all. Character > Cosmetics.",
-	orbit = " Seen by all. Character > Cosmetics.",
-	levelfx = " Seen by players nearby. Character > Cosmetics.",
-	rarefx = " Seen by players nearby. Character > Cosmetics.",
-	head = " Seen by all. Character > Cosmetics.",
-	cape = " Seen by all. Character > Cosmetics."
+	spellskin = " Seen by all. Hero > Cosmetics.",
+	killfx = " Seen by all. Hero > Cosmetics.",
+	lootbeam = " Hero > Cosmetics.",
+	chatcolor = " Hero > Cosmetics.",
+	footprint = " Seen by all. Hero > Cosmetics.",
+	outline = " Seen by all. Hero > Cosmetics.",
+	orbit = " Seen by all. Hero > Cosmetics.",
+	levelfx = " Seen by players nearby. Hero > Cosmetics.",
+	rarefx = " Seen by players nearby. Hero > Cosmetics.",
+	head = " Seen by all. Hero > Cosmetics.",
+	cape = " Seen by all. Hero > Cosmetics."
 }
 
 local function outfitShaders()

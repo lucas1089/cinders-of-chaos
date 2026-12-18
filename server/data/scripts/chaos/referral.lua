@@ -2,7 +2,7 @@
 --
 -- An account gets a referral code (chaos_referral_codes) once one of its characters reached cfg.minReferrerLevel. A new
 -- account enters a friend's code at creation on the website (written as a `pending` link, checked here at its first
--- login) or in game in Character > Referral within cfg.entryDays of its creation (checked at once). The checks
+-- login) or in game in Social > Referral within cfg.entryDays of its creation (checked at once). The checks
 -- (ChaosReferralCore.linkCheck): one referrer per account, not the own code, no staff on either side, referrer not
 -- banned, no referring back, no shared IP, no shared private e-mail domain, at most monthlyLinks new friends per
 -- referrer and month. An accepted link (`active`) fixes the referred account's first character (lowest character id)

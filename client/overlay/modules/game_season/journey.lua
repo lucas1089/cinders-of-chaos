@@ -37,8 +37,18 @@ local function drawRewards(detail)
       cell.look:setOutfit({ type = tonumber(r.look), head = 78, body = 94, legs = 114, feet = 0 })
       cell.look:setVisible(true)
     else
+      -- a glyph of the hub menu's bar atlas (audit 25: the letters "T" / "?" read as placeholders)
       local glyph = { passxp = 'XP', title = 'T' }
-      cell.badge:setText(glyph[r.kind] or '?')
+      local atlas = rawget(_G, 'ChaosTopBarGlyphs') and ChaosTopBarGlyphs.bar
+      local slot = atlas and atlas.slots[({ passxp = 'star', title = 'laurel' })[r.kind] or 'star']
+      if slot then
+        cell.badge:setText('')
+        cell.badge:setImageSource('/modules/client_chaos_topbar/images/glyphs_bar')
+        cell.badge:setImageClip(string.format('%d %d %d %d', slot[1], slot[2], atlas.cell, atlas.cell))
+        cell.badge:setImageColor('#b48cff')
+      else
+        cell.badge:setText(glyph[r.kind] or '')
+      end
       cell.badge:setVisible(true)
     end
   end

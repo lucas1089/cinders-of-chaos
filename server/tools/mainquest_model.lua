@@ -94,6 +94,40 @@ end
 for _, it in ipairs(cfg.boss.reward.items) do
 	if not LIMITS.allowed[it[1]] then bad("the boss reward holds a store or coin item") end
 end
+-- O1038: the campaign map, where the main quest rests and the acts carry the Oath (campaign_config.lua quests.rewards and
+-- final): the same share of the ideal hunt from level 8 to the last act's top, the same cheap items, the act boss as Vael
+local camp = dofile("data/scripts/chaos/campaign_config.lua").quests
+local campGold, campTop = 0, 8
+for a, row in ipairs(camp.rewards or {}) do
+	campGold = campGold + math.floor(K.income(income, row.level) * row.mins / 60 / 100 + 0.5) * 100
+	campTop = math.max(campTop, row.level)
+	if a > 1 and row.level <= camp.rewards[a - 1].level then bad("campaign reward row " .. a .. ": levels must rise") end
+	for _, it in ipairs(row.items or {}) do
+		if not LIMITS.allowed[it[1]] then bad("campaign act " .. a .. ": item " .. it[1] .. " is not a cheap orb") end
+		if it[2] > LIMITS.itemMax then bad("campaign act " .. a .. ": more than " .. LIMITS.itemMax .. " of an item") end
+	end
+end
+local final = camp.final or {gold = 0, items = {}}
+campGold = campGold + (final.gold or 0)
+if (final.gold or 0) ~= cfg.boss.reward.gold or (final.repGain or 0) ~= (cfg.boss.reward.repGain or 0) then
+	bad("the campaign's last act boss does not pay what Vael pays (gold and reputation)")
+end
+for _, it in ipairs(final.items or {}) do
+	if not LIMITS.allowed[it[1]] then bad("the campaign's final reward holds a store or coin item") end
+end
+local idealCamp = 0
+for L = 8, campTop - 1 do
+	idealCamp = idealCamp + (curve[L].min / 60) * K.income(income, L)
+end
+local campShare = idealCamp > 0 and campGold / idealCamp or math.huge
+if campShare > cfg.reward.maxShareOfHunting then
+	bad(string.format("the campaign acts pay %.2f%% of the ideal hunting gold from 8 to %d (limit %.0f%%)", campShare * 100, campTop,
+		cfg.reward.maxShareOfHunting * 100))
+end
+if campShare < cfg.reward.maxShareOfHunting / 2 then
+	bad(string.format("the campaign acts pay %.2f%% of the ideal hunting gold: under half the main quest's share", campShare * 100))
+end
+
 -- no coin: nothing in the config names Chaos Coins
 local f = assert(io.open("data/scripts/chaos/mainquest_config.lua"))
 local src = f:read("*a")
@@ -114,6 +148,8 @@ if mode == "--table" or mode ~= "--check" then
 		LIMITS.partySize, LIMITS.partySize, partyLow * 100, LIMITS.partyMin * 100))
 	print(string.format("total with the boss reward %s gold = %.1f%% of the %s gold of an ideal hunt from level 8 to 500 (%.1f hours)", K.int(total), share * 100,
 		K.int(ideal), PM.hours(curve, 8, 500)))
+	print(string.format("campaign map (O1038): the acts pay %s gold with the last act boss = %.2f%% of the %s gold of an ideal hunt from level 8 to %d",
+		K.int(campGold), campShare * 100, K.int(idealCamp), campTop))
 	print(string.format("Chapter 8 (O750): %s gold = %.2f%% of the %s gold of an ideal hunt from level 501 to %d (%.1f hours)", K.int(late),
 		lateShare * 100, K.int(idealLate), LATE_TO, PM.hours(curve, 501, LATE_TO)))
 end

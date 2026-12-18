@@ -1098,7 +1098,7 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 		player:setStorageValue(cfg().storage.lootRules, P.packRules(rules))
 		sendSettings(player, false)
 	elseif PO.AUTOSELL_ACTIONS[msg.action] then
-		-- the Auto Seller window (client game_pouches autoseller.lua; Economy > Auto Seller): autosell.lua validates and
+		-- the Auto Seller window (client game_pouches autoseller.lua; Hunt > Auto Seller): autosell.lua validates and
 		-- answers with the window state; selling the Loot Bag has its own 30 s cooldown there
 		if ChaosAutoSell and ChaosAutoSell.handleAction
 				and (not ChaosRateLimit or ChaosRateLimit.allow(player, "pouches.autosell", 250)) then

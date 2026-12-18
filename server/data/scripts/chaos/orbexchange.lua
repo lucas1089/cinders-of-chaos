@@ -1,5 +1,5 @@
 -- Orb Exchange: a currency order book for the crafting orbs (orb for orb, orb for gold). Client game_orbexchange
--- (Economy > Orb Exchange, and a button in the Market window), extended opcode ChaosOpcodes.orbExchange = 209. Rules
+-- (Trade > Orb Exchange, and a button in the Market window), extended opcode ChaosOpcodes.orbExchange = 209. Rules
 -- and numbers: orbexchange_config.lua; pure logic: orbexchange_core.lua (tests/orbexchange_test.lua); tables:
 -- sql/chaos_orbx.sql. Overview: server/README.md "Orb Exchange".
 --

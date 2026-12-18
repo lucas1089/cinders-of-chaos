@@ -86,7 +86,7 @@ eq(pt("The banner of Ashes."), "O estandarte de Ashes.", "guild banner")
 eq(pt("Teleport to Vale (level 80+)."), "Teleporte para Vale (nível 80+).", "hub portal")
 -- several sentences, some with a variable part
 eq(pt("Guild Siege wins: 3 of 5. World bosses: 12 victories shared by the members. The Ashen Sepulchre: 2 raid trophies."),
-	"Vitórias em Guild Siege: 3 de 5. World bosses: 12 vitórias compartilhadas pelos membros. The Ashen Sepulchre: 2 troféus de raid.",
+	"Vitórias em Guild Siege: 3 de 5. Chefes de mundo: 12 vitórias compartilhadas pelos membros. The Ashen Sepulchre: 2 troféus de raid.",
 	"statue text, sentence by sentence")
 eq(pt("Guild level 4 (1.2k GXP). Top contributors: Ann (5k), Bob (2k)."),
 	"Nível de guild 4 (1.2k GXP). Maiores contribuintes: Ann (5k), Bob (2k).", "statue text with a decimal")

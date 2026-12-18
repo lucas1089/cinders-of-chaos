@@ -543,7 +543,8 @@ def scroll_thumb(s, state):
 
 
 def slider_track(s):
-    img = box(16 * s, 6 * s, s, ['border.subtle', 'surface.inset'], c=1)
+    # the ring in border.strong: on a card (surface.raised) a border.subtle ring did not show (audit 24)
+    img = box(16 * s, 6 * s, s, ['border.strong', 'surface.inset'], c=1)
     return img
 
 

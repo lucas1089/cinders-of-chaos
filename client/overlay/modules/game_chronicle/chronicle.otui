@@ -2,14 +2,14 @@
 // Chronicle). It keeps the id chronicleWindow; the kit X and Escape of the Help window close it: the Ashen Chronicle's chapters with their goal bars, the record of past seasons,
 // and the Capital Memorial (the "Show me on the Memorial" choice and what it remembers this season). Styles from
 // client_chaos_theme. Every text wraps and takes the height it needs; the list and the page scroll. Opened from the
-// menu (Adventure > Chronicle).
+// menu (System > Chronicle).
 
 ChronicleText < UILabel
   height: 14
   text-align: topLeft
   text-wrap: true
   text-vertical-auto-resize: true
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   phantom: true
 
@@ -89,7 +89,7 @@ ChronicleTopRow < UIWidget
     anchors.right: value.left
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 6
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     text-align: left
 

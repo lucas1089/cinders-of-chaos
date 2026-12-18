@@ -63,6 +63,7 @@ local myId
 local ticks = 0
 local handlers = {}
 local reported = {}
+local muted = {}               -- tile key -> true: game_chestshow draws its own light there, or the viewer opened that chest (O1032)
 
 local function safe(name, fn)
   return function(...)
@@ -461,6 +462,7 @@ local function placeChest(c)
   if alive(c.widget) then return end
   c.widget = nil
   if not floorApi() then return end
+  if muted[L.tileKey(c.pos)] then return end -- O1032: game_chestshow asked for no floor aura on this chest
   if c.def.pickup and pickupWidgets() >= L.PICKUP_CAP then return end -- the nearest ones win at the next check (maintainChests)
   local tile = g_map.getTile(c.pos)
   if not tile then return end
@@ -621,6 +623,7 @@ local function forgetAll()
   cursed = {}
   pyre = {}
   burning = {}
+  muted = {}
   lastFloor = nil
   myId = nil
 end
@@ -699,6 +702,11 @@ local function onBurn(set)
 end
 
 local function onSync(_, _, msg)
+  if L.isChestShow(msg) then -- O1032: the chest presence messages belong to game_chestshow (one opcode, one listener)
+    local cs = modules.game_chestshow
+    if cs and cs.onServer then cs.onServer(msg) end
+    return
+  end
   local cl = L.parseCursed(msg)
   if cl then return onCursed(cl) end
   local pl = L.parsePyre(msg)
@@ -782,6 +790,27 @@ end
 local function onGameEnd()
   stop()
   forgetAll()
+end
+
+-- O1032: game_chestshow mutes the floor aura of a chest it lights itself (an event chest) or that the viewer opened
+function setChestMuted(pos, on)
+  if type(pos) ~= 'table' then return end
+  local key = L.tileKey(pos)
+  on = on and true or nil
+  if muted[key] == on then return end
+  muted[key] = on
+  local c = chests[key]
+  if c and on then dropChestWidget(c) elseif c and enabled then placeChest(c) end
+end
+
+function clearChestMutes()
+  local keys = {}
+  for key in pairs(muted) do keys[#keys + 1] = key end
+  muted = {}
+  for _, key in ipairs(keys) do
+    local c = chests[key]
+    if c and enabled then placeChest(c) end
+  end
 end
 
 function getStats()

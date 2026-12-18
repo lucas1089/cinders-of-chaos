@@ -211,7 +211,7 @@ function M.ascensionFor(vocId, level, word, inPz, inFight, freeSwitchTo, lang)
 				return nil, T(lang, "You already are of that class. Your free switch (to %s) stays.", tostring(freeWord))
 			end
 			if not id or id ~= freeSwitchTo then
-				return nil, T(lang, "You may switch once, for free, to %s (Character > Services).", tostring(freeWord))
+				return nil, T(lang, "You may switch once, for free, to %s (System > Services).", tostring(freeWord))
 			end
 			free = true
 		else
@@ -260,7 +260,7 @@ function M.migrationMessage(oldName, newName, freeWord, treeReset, lang)
 		text = text .. T(lang, " Your passive tree was reset for free; allocate your points again.")
 	end
 	if freeWord then
-		text = text .. T(lang, " You may switch to the other ascended class once, for free (%s): Character > Services, in a protection zone.", freeWord)
+		text = text .. T(lang, " You may switch to the other ascended class once, for free (%s): System > Services, in a protection zone.", freeWord)
 	end
 	return text
 end

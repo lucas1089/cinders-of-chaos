@@ -75,7 +75,10 @@ local function plain(msg)
 	-- the accented letters of Portuguese, as the NPC channel may send them, folded to plain ASCII
 	local fold = {["á"] = "a", ["à"] = "a", ["â"] = "a", ["ã"] = "a", ["é"] = "e", ["ê"] = "e", ["í"] = "i", ["ó"] = "o",
 		["ô"] = "o", ["õ"] = "o", ["ú"] = "u", ["ç"] = "c", ["Á"] = "a", ["É"] = "e", ["Í"] = "i", ["Ó"] = "o",
-		["Ú"] = "u", ["Ç"] = "c", ["Ã"] = "a", ["Õ"] = "o", ["Â"] = "a", ["Ê"] = "e", ["Ô"] = "o"}
+		["Ú"] = "u", ["Ç"] = "c", ["Ã"] = "a", ["Õ"] = "o", ["Â"] = "a", ["Ê"] = "e", ["Ô"] = "o",
+		-- the same letters as single cp1252 bytes, as the client sends a clicked {português} (O1037)
+		["\225"] = "a", ["\224"] = "a", ["\226"] = "a", ["\227"] = "a", ["\233"] = "e", ["\234"] = "e", ["\237"] = "i",
+		["\243"] = "o", ["\244"] = "o", ["\245"] = "o", ["\250"] = "u", ["\231"] = "c"}
 	for k, v in pairs(fold) do
 		s = s:gsub(k, v)
 	end
@@ -529,6 +532,9 @@ function M.npcMarks(stateOf, level, opts)
 				out[#out + 1] = {npc = archivist, mark = "ready"}
 			elseif step and step.kind == "talk" and step.npc then
 				out[#out + 1] = {npc = step.npc, mark = "ready"}
+			elseif step and archivist then
+				-- O1031: a field step (kill, elite, visit): the tale is in progress, grey "?" over its giver
+				out[#out + 1] = {npc = archivist, mark = "progress"}
 			end
 		end
 	end

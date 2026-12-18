@@ -49,7 +49,7 @@ local cfg = {
 		time = {"+%s%% time", "+%s%% de tempo"},
 		keyChance = {"+%s%% chance of the next key or waystone", "+%s%% de chance da próxima chave ou Pedra-Guia"},
 		goldMult = {"+%s%% gold", "+%s%% de ouro"},
-		omenKey = {"+%s%% chance of an Omen key", "+%s%% de chance de uma chave de Presságio"},
+		omenKey = {"+%s%% chance of an Omen key", "+%s%% de chance de uma chave de Omen"},
 		modReward = {"+%s%% modifier reward bonuses", "+%s%% nos bônus de recompensa dos modificadores"},
 		embers = {"+%s%% embers in the Descent", "+%s%% de brasas na Descida"},
 		boonChoice = {"+%s boon to pick from", "+%s bênção para escolher"},
@@ -226,24 +226,24 @@ end
 
 -- Rifts: packs, elites, Omen keys
 branch(1, {
-	{"Rift Gate", "Portão da Fenda", stats = {st("density", 4)}, glyph = "density"},
+	{"Rift Gate", "Portão da Rift", stats = {st("density", 4)}, glyph = "density"},
 	{"Rift Attunement", "Sintonia da Fenda", stats = {st("density", 5), st("elite", 5)}, glyph = "elite"},
 	{"Abyssal Pull", "Atração Abissal", stats = {st("elite", 5)}, glyph = "elite"},
 	{"Abyssal Pull", "Atração Abissal", stats = {st("elite", 5)}, glyph = "elite"},
 	{"Seal Breaker", "Quebra-Selos", stats = {st("keyChance", 4), st("time", 4)}, glyph = "key"},
-	{"Omen Sense", "Sentido do Presságio", stats = {st("omenKey", 5)}, glyph = "fragment"},
-	{"Omen Sense", "Sentido do Presságio", stats = {st("omenKey", 5)}, glyph = "fragment"},
-	{"Eye of the Omen", "Olho do Presságio", stats = {st("omenKey", 10), st("elite", 6)}, glyph = "fragment"},
+	{"Omen Sense", "Sentido do Omen", stats = {st("omenKey", 5)}, glyph = "fragment"},
+	{"Omen Sense", "Sentido do Omen", stats = {st("omenKey", 5)}, glyph = "fragment"},
+	{"Eye of the Omen", "Olho do Omen", stats = {st("omenKey", 10), st("elite", 6)}, glyph = "fragment"},
 	{"Widening Tear", "Fenda Crescente", stats = {st("density", 3)}, glyph = "density"},
 	{"Lingering Dark", "Escuro Demorado", stats = {st("time", 3)}, glyph = "time"},
 	{"Endless Tide", "Maré Sem Fim", stats = {st("density", 8), st("goldMult", 5)}, glyph = "density"},
 	{"Keyfinder", "Achador de Chaves", stats = {st("keyChance", 3)}, glyph = "key"},
 	{"Lone Cinder", "Cinza Solitária", keystone = "lone_cinder", glyph = "ks_ember",
 		text = {"Your rifts have one shared life. Every finisher's chest +60% gold and item rolls.",
-			"Suas Fendas têm uma vida compartilhada. O baú de quem termina tem +60% de ouro e de rolagens de item."}},
-	{"Omen Pull", "Chamado do Presságio", keystone = "omen_pull", glyph = "ks_crown",
+			"Suas Rifts têm uma vida compartilhada. O baú de quem termina tem +60% de ouro e de rolagens de item."}},
+	{"Omen Pull", "Chamado do Omen", keystone = "omen_pull", glyph = "ks_crown",
 		text = {"Guardians of your rifts have +100% health and damage. Omen keys drop 50% more often.",
-			"Os guardiões das suas Fendas têm +100% de vida e de dano. Chaves de Presságio caem 50% mais."}}
+			"Os guardiões das suas Rifts têm +100% de vida e de dano. Chaves de Omen caem 50% mais."}}
 })
 
 -- Waystone ladder: modifiers, new waystones, gold
@@ -349,7 +349,7 @@ local JUNCTIONS = {
 		pinnacle = "talath"},
 	{name = "Warden's Gate", pt = "Portão do Guardião", stats = {st("elite", 6), st("goldMult", 4)}, glyph = "gold",
 		pinnacle = "varkhul"},
-	{name = "Hunter's Rift", pt = "Fenda do Caçador", stats = {st("density", 4), st("keyChance", 3)}, glyph = "key"}
+	{name = "Hunter's Rift", pt = "Rift do Caçador", stats = {st("density", 4), st("keyChance", 3)}, glyph = "key"}
 }
 for i, j in ipairs(JUNCTIONS) do
 	local a = cfg.regions[i]

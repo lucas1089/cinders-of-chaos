@@ -755,3 +755,22 @@ function C.controlsLayout(width)
     pvpModesPanel = { x1, 68 },   -- opens over safe fight and Stop
   }, x2 + C.BOX - x1
 end
+
+-- a phone (UI audit 2026-12-16: the stance, chase, PvP and Stop boxes were about 14 px, under the 32 px touch rule):
+-- 32 px boxes in rows of three against the right edge, the stances first, stand / chase / PvP button under them, then
+-- safe fight and Stop, the conditions last. Returns the places, the span of a row and the box size.
+C.BOX_MOBILE, C.ROW_MOBILE = 32, 34
+function C.controlsLayoutMobile(width)
+  width = tonumber(width) or 0
+  if width ~= width then width = 0 end
+  local b, g, r = C.BOX_MOBILE, C.CONTROLS_GAP, C.ROW_MOBILE
+  local span = 3 * b + 2 * g
+  local x0 = math.max(-C.CONTROLS_MARGIN, math.floor(width) - span)
+  local x = { x0, x0 + b + g, x0 + 2 * (b + g) }
+  return {
+    fightOffensiveBox = { x[1], 0 }, fightBalancedBox = { x[2], 0 }, fightDefensiveBox = { x[3], 0 },
+    chaseModeBoxStand = { x[1], r }, chaseModeBoxChase = { x[2], r }, openPvpButton = { x[3], r },
+    safeFightBox = { x[1], 2 * r }, stopButton = { x[2], 2 * r }, conditionPanel = { x[1], 3 * r },
+    pvpModesPanel = { x[1], 2 * r },
+  }, span, b
+end

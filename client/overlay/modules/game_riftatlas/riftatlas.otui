@@ -38,13 +38,13 @@ RiftAtlasCell < UIWidget
   focusable: false
 
 RiftAtlasGridLabel < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #9b8c77
   text-auto-resize: true
   phantom: true
 
 RiftAtlasTotal < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   text-align: left
   text-wrap: true
@@ -86,7 +86,7 @@ RiftAtlasEgStat < ChaosKitCard
     anchors.top: parent.top
     anchors.left: rank.right
     margin-left: 10
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #5fb35a
     text-auto-resize: true
     phantom: true
@@ -99,7 +99,7 @@ RiftAtlasEgStat < ChaosKitCard
     margin-top: 3
     margin-right: 8
     height: 30
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     text-align: left
     text-wrap: true
@@ -115,14 +115,14 @@ RiftAtlasEgStat < ChaosKitCard
       width: 88
 
 RiftAtlasEgLine < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #9b8c77
   height: 17
   text-align: left
   phantom: true
 
 RiftAtlasEgBoss < UILabel
-  font: verdana-11px-antialised
+  font: verdana-11px-rounded
   color: #f0e4d0
   height: 30
   margin-bottom: 2

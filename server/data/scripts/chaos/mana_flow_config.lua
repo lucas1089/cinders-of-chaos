@@ -2,7 +2,7 @@
 -- "Fixed spell costs"). Pure data. Rules: mana_flow_core.lua (tested by server/tests/mana_flow_test.lua), engine glue:
 -- mana_flow.lua. Beta report (Juggernaut, level 800): every skill only ran on infinite mana potions.
 --
--- Spell costs are FIXED (owner 2026-10-21: "Mas o custo de mana das skills ainda tá escalando com o level do char";
+-- Spell costs are FIXED (owner 2026-10-21: "Mas o custo de mana das skills ainda tá escalando com o nível do char";
 -- server/README.md "Fixed spell costs"): every player spell costs the one number of its spells.xml entry at every
 -- level, for every class. Only percentages of that number change it (Thrift runes, Mana Cost Reduction, trial nodes).
 -- The pool grows with the level, so the same cost is a smaller share of it as the character levels; the regeneration

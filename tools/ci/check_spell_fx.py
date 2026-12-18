@@ -57,6 +57,8 @@ FORMS = os.path.join(ROOT, 'server/data/spells/forms.csv')
 FORM_ALLOW = os.path.join(ROOT, 'server/data/spells/spell_fx_forms.csv')
 AWAKENED = os.path.join(ROOT, 'server/data/spells/awakened.csv')
 PROBE = os.path.join(ROOT, 'tools/ci/spell_fx_probe.lua')
+CLIENT_PAIR = os.path.join(ROOT, 'server/tools/client_pair.py')
+LIVE_OPEN = os.path.join(ROOT, 'server/data/spells/spell_fx_live_open.csv')
 
 ELEMENTS = ('physical', 'fire', 'ice', 'energy', 'earth', 'holy', 'death', 'arcane')
 ANY = 'any'
@@ -189,6 +191,37 @@ def violations(sent, spells, tags, allow):
     return errors, used
 
 
+def live_pair(path=CLIENT_PAIR):
+    """PAIR_ASSETS of server/tools/client_pair.py: the pair the shipped client has (O1033)"""
+    with open(path, encoding='utf-8') as f:
+        m = re.search(r'^PAIR_ASSETS = (\d+)', f.read(), re.M)
+    return int(m.group(1))
+
+
+def load_live_open(path=LIVE_OPEN):
+    """{(spell id, effect id): reason} of spell_fx_live_open.csv: flags of the live pair runs that are open (O1033), counted, not
+    failed; the list may only shrink (a row no run needs fails)"""
+    if not os.path.exists(path):
+        return {}
+    return {(int(r['spell_id']), int(r['effect_id'])): r['reason'] for r in read_csv(path)}
+
+
+ERR_KEY = re.compile(r'^.*?\((\d+)(?:, \w+)?\).*? sends \w+ \((\d+), \w+\)')
+
+
+def split_open(errors, open_rows):
+    """(errors not open, open keys used): an error line is open when its (spell id, effect id) is a row of spell_fx_live_open.csv"""
+    left, used = [], set()
+    for e in errors:
+        m = ERR_KEY.match(e)
+        key = (int(m.group(1)), int(m.group(2))) if m else None
+        if key in open_rows:
+            used.add(key)
+        else:
+            left.append(e)
+    return left, used
+
+
 def make_root():
     root = tempfile.mkdtemp(prefix='spellfx_')
     for sub in ('data/scripts', 'data/spells/scripts'):
@@ -218,7 +251,7 @@ def parse_probe(lines):
 
 def run_probe(root, spell, voc, dx, state=0, weakest='', pair=0, rich=False, direction=None):
     cmd = ['lua5.3', PROBE, str(VOC[voc]), str(spell['id']), spell['script'], '300', str(dx)]
-    if state:
+    if state or pair:
         cmd += [str(state), weakest]
         if pair or rich:
             cmd += [str(pair)]
@@ -247,7 +280,7 @@ def probe_spell(root, spell, state=0, weakest='', pair=0, rich=False, direction=
     return ids
 
 
-def probe_forms(spells, wanted, forms):
+def probe_forms(spells, wanted, forms, pair=0):
     """{(spell id, tier, pick, weakest element, expected element): effect ids} for every Form of the wanted spells"""
     root = make_root()
     try:
@@ -258,7 +291,7 @@ def probe_forms(spells, wanted, forms):
                     for state, weak, want in form_cases(forms[s['id']], tier, pick):
                         jobs.append((s, tier, pick, state, weak, want))
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
-            results = list(ex.map(lambda j: probe_spell(root, j[0], j[3], j[4]), jobs))
+            results = list(ex.map(lambda j: probe_spell(root, j[0], j[3], j[4], pair), jobs))
         return {(j[0]['id'], j[1], j[2], j[4], j[5]): r for j, r in zip(jobs, results)}
     finally:
         shutil.rmtree(root, ignore_errors=True)
@@ -319,7 +352,10 @@ RICH_PROBE = {'Glacial Doom', 'Doomtide', 'Primordial Squall', 'Colossus Fall', 
               'Umbral Stride'}
 HEADING_PAIR = 77                 # O711 follow-up: a line and a wave heading north, south and west (effects 5394..5441)
 HEADING_DIRS = {'north': 0, 'south': 2, 'west': 3}    # the direction constants of the engine
-NOKIT_ALLOWED = {}
+NOKIT_ALLOWED = {
+    # O1039: Lance of Vigil and Soulrend Beam drew the pack beam of chaos_area_fx.lua (C.beams) in an awakened cast; the attack kit
+    # skips the beam while the awakened look runs, so they send the kit line now (owner 2026-12-16 "use o efeito de despertada")
+}
 
 
 KIT_ROW = re.compile(r'af_\w+ = \{id = (\d+), dx = -?\d+, dy = -?\d+, ms = \d+, element = "(\w+)", shape = "(\w+)", heading = "(\w+)"\}')
@@ -431,12 +467,13 @@ def form_violations(sent, spells, tags, allow, forms, base_allow=None):
     return errors, used
 
 
-def probe_all(spells, wanted):
+def probe_all(spells, wanted, pair=0):
+    """{spell id: effect ids} of the plain casts; pair: the client pair of the run (0: none, the probe folder has no config.lua)"""
     root = make_root()
     try:
         todo = [s for s in spells if s['id'] in wanted]
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
-            results = list(ex.map(lambda s: probe_spell(root, s), todo))
+            results = list(ex.map(lambda s: probe_spell(root, s, pair=pair), todo))
         return {s['id']: r for s, r in zip(todo, results)}
     finally:
         shutil.rmtree(root, ignore_errors=True)
@@ -478,8 +515,6 @@ def main(argv):
         return 0
     errors, used = violations(sent, elements, tags, allow)
     problems.extend(errors)
-    for key in sorted(set(allow) - used):
-        problems.append('allow row %d / %d is not needed any more: remove it' % key)
     form_sent = probe_forms(spells, set(elements), forms)
     form_errors, form_used = form_violations(form_sent, elements, tags, form_allow, forms, allow)
     problems.extend(form_errors)
@@ -513,6 +548,24 @@ def main(argv):
         problems.append('NOKIT_ALLOWED row %s is not needed any more: remove it' % name)
     for sid in sorted(set(forms) - set(awakened)):
         problems.append('spell %d has Forms but no row in awakened.csv' % sid)
+    # O1033: the plain casts and the Forms again at the live pair (client_pair.py PAIR_ASSETS): the probe hands the libraries a
+    # config.lua with that pair, so the pair gates (chaos_new_spell_fx.lua and the others) send what players get
+    live = live_pair()
+    live_open = load_live_open()
+    live_sent = probe_all(spells, set(elements), live)
+    live_errors, live_used_allow = violations(live_sent, elements, tags, allow)
+    live_form = probe_forms(spells, set(elements), forms, live)
+    live_form_errors, live_form_used = form_violations(live_form, elements, tags, form_allow, forms, allow)
+    form_used |= live_form_used
+    live_left, open_used = split_open(['at pair %d: %s' % (live, e) for e in live_errors + live_form_errors], live_open)
+    problems.extend(live_left)
+    for key in sorted(set(live_open) - open_used):
+        problems.append('spell_fx_live_open.csv row %d / %d is not needed any more: remove it' % key)
+    for (sid, eid), reason in sorted(live_open.items()):
+        if not reason.strip():
+            problems.append('spell_fx_live_open.csv row %d / %d: a reason is needed' % (sid, eid))
+    for key in sorted(set(allow) - used - live_used_allow):
+        problems.append('allow row %d / %d is not needed any more: remove it' % key)
     for key in sorted(set(form_allow) - form_used):
         problems.append('Form allow row %d / %d / %d / %d is not needed any more: remove it' % key)
     if len(unprobed) > UNPROBED_MAX:
@@ -528,9 +581,9 @@ def main(argv):
             print('  ' + p)
         return 1
     print('check_spell_fx: ok (%d spells with an element, %d probed, %d not probed, %d effect ids tagged, %d reasons; %d Form runs, '
-          '%d Form reasons; %d awakened runs, %d at pair %d)' % (len(elements), len(elements) - len(unprobed), len(unprobed), len(tags),
-                                                                     len(allow), len(form_sent), len(form_allow), len(awake_sent), len(kit_sent),
-                                                                     KIT_PAIR))
+          '%d Form reasons; %d awakened runs, %d at pair %d; live pair %d: %d plain and %d Form runs, %d open rows)' % (
+              len(elements), len(elements) - len(unprobed), len(unprobed), len(tags), len(allow), len(form_sent), len(form_allow),
+              len(awake_sent), len(kit_sent), KIT_PAIR, live, len(live_sent), len(live_form), len(live_open)))
     return 0
 
 

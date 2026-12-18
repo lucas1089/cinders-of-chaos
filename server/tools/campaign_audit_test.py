@@ -28,7 +28,7 @@ def ok(cond, label):
         print('FAIL ' + label)
 
 
-SMALL = {'schema': 'chaos-world/1', 'id': 'small_campaign', 'name': 'Small Campaign', 'seed': 11, 'origin': [40000, 40000], 'sea': 30, 'client_pair': 105, 'campaign': {'gap': 20, 'row_width': 260, 'continents': [{'id': 'terra', 'name': 'Terra', 'theme': 'earth', 'coast': 12, 'acts': [{'id': 'prologo', 'name': 'Prólogo', 'city': {'id': 'brenmoor', 'name': 'Acampamento de Brenmoor', 'size': [64, 72], 'plaza': [40, 40], 'shops': 1, 'houses': 2, 'biome': ['forest']}, 'zones': [{'id': 'brenmoor_em_chamas', 'name': 'Brenmoor em chamas', 'level': [1, 5], 'biome': ['forest'], 'size': [90, 70], 'minutes': 20}, {'id': 'poco_de_brenmoor', 'name': 'Poço de Brenmoor', 'level': [10, 15], 'biome': ['cave'], 'size': [90, 70], 'floors': 2, 'boss': 'O Carniçal do Poço', 'minutes': 25}]}, {'id': 'ato1', 'name': 'Ato I', 'city': {'id': 'ostenvale', 'name': 'Ostenvale', 'size': [64, 72], 'plaza': [40, 40], 'shops': 1, 'houses': 2, 'biome': ['forest'], 'wandering_paths': True}, 'zones': [{'id': 'campos_de_varn', 'name': 'Campos de Varn', 'level': [15, 35], 'biome': ['swamp_bog', 'marsh'], 'size': [90, 70], 'boss': 'O Sem Nome', 'minutes': 30}]}]}, {'id': 'inferno', 'name': 'Inferno', 'theme': 'hell', 'coast': 12, 'acts': [{'id': 'ato5', 'name': 'Ato V', 'city': {'id': 'bastiao', 'name': 'Bastião dos Irredentos', 'size': [64, 72], 'plaza': [40, 40], 'shops': 1, 'houses': 2, 'biome': ['hell_pit', 'waste']}, 'zones': [{'id': 'a_ferida', 'name': 'A Ferida', 'level': [300, 320], 'biome': ['hell_pit', 'waste'], 'size': [80, 64], 'minutes': 30}, {'id': 'trono_sem_rosto', 'name': 'Trono sem Rosto', 'level': [395, 400], 'biome': ['lava_field_cave', 'lava'], 'size': [80, 64], 'boss': 'Caelith', 'minutes': 40}]}]}]}}
+SMALL = {'schema': 'chaos-world/1', 'id': 'small_campaign', 'name': 'Small Campaign', 'seed': 11, 'origin': [40000, 40000], 'sea': 30, 'client_pair': 105, 'campaign': {'gap': 20, 'row_width': 260, 'continents': [{'id': 'terra', 'name': 'Terra', 'theme': 'earth', 'coast': 12, 'acts': [{'id': 'prologo', 'name': 'Prólogo', 'city': {'id': 'brenmoor', 'name': 'Acampamento de Brenmoor', 'size': [64, 72], 'plaza': [40, 40], 'shops': 1, 'houses': 2, 'biome': ['forest']}, 'zones': [{'id': 'brenmoor_em_chamas', 'name': 'Brenmoor em chamas', 'level': [1, 5], 'biome': ['forest'], 'size': [90, 70], 'minutes': 20}, {'id': 'poco_de_brenmoor', 'name': 'Poço de Brenmoor', 'level': [10, 15], 'biome': ['cave'], 'size': [90, 70], 'floors': 2, 'boss': 'The Well Ghoul', 'minutes': 25}]}, {'id': 'ato1', 'name': 'Ato I', 'city': {'id': 'ostenvale', 'name': 'Ostenvale', 'size': [64, 72], 'plaza': [40, 40], 'shops': 1, 'houses': 2, 'biome': ['forest'], 'wandering_paths': True}, 'zones': [{'id': 'campos_de_varn', 'name': 'Campos de Varn', 'level': [15, 35], 'biome': ['swamp_bog', 'marsh'], 'size': [90, 70], 'boss': 'O Sem Nome', 'minutes': 30}]}]}, {'id': 'inferno', 'name': 'Inferno', 'theme': 'hell', 'coast': 12, 'acts': [{'id': 'ato5', 'name': 'Ato V', 'city': {'id': 'bastiao', 'name': 'Bastião dos Irredentos', 'size': [64, 72], 'plaza': [40, 40], 'shops': 1, 'houses': 2, 'biome': ['hell_pit', 'waste']}, 'zones': [{'id': 'a_ferida', 'name': 'A Ferida', 'level': [300, 320], 'biome': ['hell_pit', 'waste'], 'size': [80, 64], 'minutes': 30}, {'id': 'trono_sem_rosto', 'name': 'Trono sem Rosto', 'level': [395, 400], 'biome': ['lava_field_cave', 'lava'], 'size': [80, 64], 'boss': 'Caelith', 'minutes': 40}]}]}]}}
 
 # ---------------------------------------------------------------------------------------- pieces
 occ = np.zeros((9, 9), dtype=bool)
@@ -123,6 +123,99 @@ for c in cities:
     spots = [tuple(n['at']) for n in c['npcs']] + [tuple(n['at']) for n in npcs if n['city'] == c['id']]
     ok(len(spots) == len(set(spots)), '%s: one NPC a spot' % c['id'])
     ok(all(s in world['walk'] for s in spots), '%s: every NPC on walkable ground' % c['id'])
+# O1030: our NPCs in their stalls of the market, behind a counter, the sign at the door
+ok(not [f for f in bad if f.startswith('shops: ')], 'the stalls of the small world pass: %s' % [f for f in bad if f.startswith('shops')][:3])
+ok(not WC.shop_faults(world), 'shop_faults is empty on the small world: %s' % WC.shop_faults(world)[:3])
+lv_small = WC.city_levels(SMALL)
+ok([c for c, _l in lv_small] == ['brenmoor', 'ostenvale', 'bastiao'] and [l for _c, l in lv_small] == [1, 15, 300],
+   'the city levels in play order: %s' % lv_small)
+for i, c in enumerate(cities):
+    rows_c = WC.city_shop_rows(lv_small, i, c['id'] == 'ostenvale')
+    ok(sorted(sh['npc'] for sh in c['shops']) == sorted(r[0] for r in rows_c), '%s: a stall per row of SHOP_NPCS' % c['id'])
+    ok(any(z['id'] == 'market' for z in areas[c['area']]['plan']['zones']), '%s: a market zone' % c['id'])
+    for sh in c['shops']:
+        ok(sh['text'].count('\n') == 1 and sh['sign'] is not None, '%s: %s has a sign in pt-BR and English' % (c['id'], sh['npc']))
+by_city = {c['id']: {sh['npc'] for sh in c['shops']} for c in cities}
+ok({'Veyra the Apothecary', 'Mordecai Ashwager', 'Wandering Merchant', 'Keeper of Trials', 'Cantor Velith',
+    'Ascendant Oracle', 'Pathwarden'} <= by_city['ostenvale'], 'Ostenvale (level 15) holds the NPCs whose content starts there')
+ok({'Archivist Maelis', 'Elder Bramwyn', 'Tavish Coldhand'} <= by_city['brenmoor'] and
+   'Keeper of Trials' not in by_city['brenmoor'], 'the first city holds the tales (level 8) and the services, not the Trials')
+ok({'Keeper of the Pinnacle', 'Archivist Odrenna'} <= by_city['bastiao'], 'the deepest city holds the level 500+ NPCs')
+ost = [c for c in cities if c['id'] == 'ostenvale'][0]
+# O1030: every NPC a config names stands on the world, in a city at most its start level
+lv = WC.npc_levels()
+ok(lv['Archivist Maelis'][0] == 8 and lv['Cantor Velith'][0] == 50 and lv['Keeper of the Pinnacle'][0] >= 1800,
+   'npc_levels.lua: the start levels of the configs (%s)' % {k: lv[k] for k in ('Archivist Maelis', 'Cantor Velith')})
+ok(not WC.npc_level_faults(world), 'every config NPC stands on the small world: %s' % WC.npc_level_faults(world)[:3])
+ok([f for f in WC.npc_level_faults(world, dict(lv, Nobody=(1, 'test'))) if f.startswith('Nobody')],
+   'an NPC with no stall fails')
+ok([f for f in WC.npc_level_faults(world, dict(lv, **{'Keeper of Trials': (5, 'test')})) if 'Keeper of Trials' in f],
+   'an NPC in a city above its start level fails')
+ok(WC.npc_home([('a', 1), ('b', 80), ('c', 300)], 100) == 1 and WC.npc_home([('a', 1), ('b', 80)], 8) == 0,
+   'npc_home: the last city at most the start level')
+sh0 = ost['shops'][0]
+sg = tuple(sh0['sign'])
+keep_sign = list(world['tiles'][sg]['items'])
+world['tiles'][sg]['items'] = [(i, a) for i, a in keep_sign if i != sh0['sign_id']]
+ok([f for f in WC.shop_faults(world) if sh0['npc'] in f and 'no sign' in f], 'a stall without its sign fails')
+world['tiles'][sg]['items'] = keep_sign
+keep_text = sh0['text']
+sh0['text'] = 'Botica'
+ok([f for f in WC.shop_faults(world) if 'English text' in f], 'a sign without its English line fails')
+sh0['text'] = keep_text
+stall = [r for r in areas[ost['area']]['res']['buildings'] if r['id'] == sh0['stall']][0]
+keep_feat = stall['features']
+stall['features'] = [f for f in keep_feat if not f['what'].startswith('counter')]
+ok([f for f in WC.shop_faults(world) if 'no counter between %s' % sh0['npc'] in f], 'a stall without its counter fails')
+stall['features'] = keep_feat
+far = tuple(sh0['talk'][0])
+sh0['talk'].append([far[0] + 9, far[1] + 9, far[2]])
+ok([f for f in WC.shop_faults(world) if 'out of talk range' in f], 'a talk tile out of range fails')
+sh0['talk'].pop()
+grass = sorted(WC.wild_grounds(world.get('client_pair')))
+ok(grass, 'wild grounds known')
+wtile = next(t for t in sorted(world['walk']) if t in set(areas[ost['area']]['res']['tiles']) and
+             world['tiles'][t]['ground'] in set(grass))
+n0 = ost['npcs'][0]
+keep_at = n0['at']
+n0['at'] = list(wtile)
+got = WC.shop_faults(world)
+ok([f for f in got if n0['name'] in f and 'outside a building' in f] and [f for f in got if 'wild ground' in f],
+   'an NPC on the grass of the city fails twice: %s' % got[:2])
+WC.OUTDOOR_NPCS[n0['name']] = 'test'
+got = WC.shop_faults(world)
+ok(not [f for f in got if 'outside a building' in f] and [f for f in got if 'wild ground' in f],
+   'a named outdoor NPC may stand outside, never on wild ground')
+del WC.OUTDOOR_NPCS[n0['name']]
+n0['at'] = keep_at
+# the market is a square: no tree, bush or kit decoration between its stalls
+ores = areas[ost['area']]['res']
+mz = ores['zrect']['market']
+mfoot = {tuple(k) for r in ores['buildings'] for k in r.get('foot') or ()}
+mt = next(k for k in ((x, y, mz[4]) for x in range(mz[0], mz[2] + 1) for y in range(mz[1], mz[3] + 1))
+          if k not in mfoot and k in world['tiles'])
+keep_mt = list(world['tiles'][mt]['items'])
+world['tiles'][mt]['items'] = keep_mt + [(min(WC.market_decor(world.get('client_pair'))), {})]
+ok([f for f in WC.shop_faults(world) if 'holds decoration outside its stalls' in f], 'a bush in the market fails')
+world['tiles'][mt]['items'] = keep_mt
+# the Wandering Merchant stands in his stall: the town areas of the world places name it as merchantSpots
+der2 = WPL.derive({'towns': []}, cam)
+mer = {c['id']: [list(sh['at']) for sh in c['shops'] if sh['npc'] == 'Wandering Merchant'] for c in cities}
+spots = lambda a: [[p['x'], p['y'], p['z']] for p in (a or {}).get('merchantSpots') or ()]
+ok(mer['brenmoor'] and spots(der2.get('invasion.main')) == mer['brenmoor'] and
+   spots(der2.get('invasion.cinderhold')) == mer['brenmoor'], 'the main town area holds the merchant stall')
+ok(mer['ostenvale'] and spots(der2.get('invasion.thornmere')) == mer['ostenvale'], 'the second stop: the second city')
+# SHOP_NPCS against the runtime placers: the towns where each NPC is placed (one source of the town lists)
+import re as _re  # noqa: E402
+SCR = os.path.join(ROOT, 'server', 'data', 'scripts', 'chaos')
+svc = open(os.path.join(SCR, 'service_npcs_config.lua'), encoding='utf-8').read()
+for row in WC.SHOP_NPCS:
+    if row[6] == 'service_npcs_config.lua':
+        ok(row[0] in svc and row[1] == 'level', '%s: a service NPC placed by its level' % row[0])
+    ok(row[1] in ('all', 'level') and (row[1] == 'all' or row[0] in lv), '%s: placed in every city or by a known level' % row[0])
+    ok(row[3] in WC.SIGN_IDS, '%s: a sign item of the base sign series' % row[0])
+ok(set(lv) <= {r[0] for r in WC.SHOP_NPCS}, 'every NPC of npc_levels.lua has a SHOP_NPCS row: %s' % sorted(set(lv) - {r[0] for r in WC.SHOP_NPCS}))
+ok(len({WC.stall_id(r[0]) for r in WC.SHOP_NPCS}) == len(WC.SHOP_NPCS), 'one stall id an NPC')
 # generated shops: no gold loop against the NPCs of this repository
 import check_npc_prices as P  # noqa: E402
 import item_prices_base as IB  # noqa: E402

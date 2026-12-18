@@ -9,7 +9,7 @@
 --                     track {ap, steps, cats}   the reward track (cosmetics_core.lua trackView): account point
 --                            milestones and category completion, each with its cosmetic; sent after state
 --   client -> server  open | get
--- The top menu (Character > Achievements) calls toggle().
+-- The top menu (Hero > Achievements) calls toggle().
 -- UI revamp batch 5 (audit H2): a page of the Rewards window (game_daily rewardsPage('achievements')), no window of its own.
 
 local OPCODE = 250

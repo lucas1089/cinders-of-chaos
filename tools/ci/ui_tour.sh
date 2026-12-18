@@ -11,6 +11,9 @@
 #             and client-log.txt (the account and the password cut out)
 # Options (environment): UT_VIEWS (comma list, default every view), UT_ONLY (comma list of NAMEs, default every window),
 # UT_SECONDS (the longest run, default 4500), UT_DISPLAY (default 97).
+# UT_VIDEO=1: the video tour (test_uitour cfg.video): every window opens and closes, then the backpacks, then the city waypoint
+# stone (UT_STONE x,y,z, and UT_START x,y,z of a zone start walked into first); the whole screen from "uitour: video start" to
+# "uitour: video end" is recorded into OUT_DIR/tour.mp4 (H.264, 24 fps). The login is never recorded.
 # Needs Xvfb and ffmpeg (x11grab). Software OpenGL, no sound device, the updater off (CHAOS_UPDATE_OFF).
 #
 # The client module test_uitour (armed by CHAOS_UITOUR=1, never for a player) writes "uitour: still VIEW/NAME WxH ..." once the
@@ -62,6 +65,7 @@ done
   set +a
   export CHAOS_UITOUR=1 CHAOS_UPDATE_OFF=1 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null HOME="$WORK/home"
   export CHAOS_UITOUR_VIEWS="${UT_VIEWS:-}" CHAOS_UITOUR_ONLY="${UT_ONLY:-}"
+  export CHAOS_UITOUR_VIDEO="${UT_VIDEO:-}" CHAOS_UITOUR_STONE="${UT_STONE:-}" CHAOS_UITOUR_START="${UT_START:-}"
   mkdir -p "$HOME"
   cd "$GAME"
   exec ./chaos-client
@@ -114,6 +118,20 @@ while kill -0 "$CLIENT" 2>/dev/null; do
       echo "could not grab $view/$name" >&2
     fi
   done
+  if [[ "${UT_VIDEO:-}" == 1 && -z "${video:-}" ]] && grep -aq 'uitour: video start' "$LOG"; then
+    ffmpeg -nostdin -loglevel error -y -f x11grab -draw_mouse 0 -framerate 24 -video_size "${W}x${H}" -i "$DISPLAY.0+0,0" \
+      -c:v libx264 -preset veryfast -crf 23 -threads 2 -pix_fmt yuv420p "$WORK/tour.mp4" &
+    video=$!
+    PIDS+=("$video")
+    echo "recording the video tour"
+  fi
+  if [[ -n "${video:-}" && -z "${video_done:-}" ]] && grep -aq 'uitour: video end' "$LOG"; then
+    kill -INT "$video" 2>/dev/null || true
+    wait "$video" || true
+    video_done=1
+    mv "$WORK/tour.mp4" "$OUT/tour.mp4"
+    echo "video: $OUT/tour.mp4"
+  fi
   if grep -aq 'uitour: done ' "$LOG" 2>/dev/null; then sleep 3; break; fi
   if [ $(($(date +%s) - start)) -gt "$SECS" ]; then echo "the tour ran over $SECS s" >&2; break; fi
   sleep 0.1
@@ -122,6 +140,11 @@ done
 if [[ -n "$recorder" ]] && grep -aq 'uitour: still desktop/cinders_inventory ' "$LOG"; then
   wait "$recorder"
   mv "$WORK/orbs.mp4" "$OUT/stills/desktop/orbs.mp4"
+fi
+if [[ -n "${video:-}" && -z "${video_done:-}" ]]; then
+  kill -INT "$video" 2>/dev/null || true
+  wait "$video" || true
+  [ -f "$WORK/tour.mp4" ] && mv "$WORK/tour.mp4" "$OUT/tour.mp4"
 fi
 redact "$LOG" > "$OUT/client-log.txt"
 grep -a 'uitour:' "$OUT/client-log.txt" | grep -av 'uitour: still ' || true

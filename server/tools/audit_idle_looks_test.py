@@ -84,6 +84,20 @@ def main():
         pl = I.player_looks(t0)
         check(pl[136] == 'outfits.xml' and pl[140] == 'outfits.xml' and pl[368] == 'mounts.xml' and pl[937] == 'wings.xml', pl)
         check(2235 in pl, 'class outfits of chaos_constants.lua (gated ones are not in outfits.xml) are player looks')
+    # our boss files (O1029): the looks of the files flagged isboss, a boss look with no row of look_idle.csv is a problem
+    with tempfile.TemporaryDirectory() as tb:
+        os.makedirs(os.path.join(tb, 'sub'))
+        open(os.path.join(tb, 'a.xml'), 'w').write('<monster name="Big Boss">\n<look type="700" head="1"/>\n<flags>\n<flag isboss="1" />\n</flags></monster>')
+        open(os.path.join(tb, 'sub', 'b.xml'), 'w').write('<monster name="Twin" race="x">\n<look type="700"/>\n<flags><flag summonable="0"/><flag isboss="1"/></flags></monster>')
+        open(os.path.join(tb, 'c.xml'), 'w').write('<monster name="Grunt">\n<look type="701"/>\n<flags><flag isboss="0"/></flags></monster>')
+        open(os.path.join(tb, 'd.xml'), 'w').write('<monster name="Item Boss">\n<look typeex="2000"/>\n<flags><flag isboss="1"/></flags></monster>')
+        bl = I.boss_looks(tb)
+        check(bl == {700: ['Big Boss', 'Twin']}, 'boss files only, by look, no item look: %s' % bl)
+        probs = I.missing_boss_rows({}, bl)
+        check(len(probs) == 1 and 'look 700 of Big Boss, Twin' in probs[0] and '--write-idle' in probs[0], probs)
+        check(I.missing_boss_rows({700: (False, 1, 1, 'none')}, bl) == [], 'a row: no problem')
+        # a still boss look with walk pictures walks in place, like a hunt look
+        check(I.walk_idle_looks({700: (False, 1, 1, 'none')}, {700: (3, 2)}, {}) == [700], 'a still boss look walks in place')
     # check_pool: a look of the walk list is a mover
     with tempfile.TemporaryDirectory() as t1:
         pool1 = os.path.join(t1, 'pool.lua')
@@ -278,6 +292,16 @@ def main():
     check(all(new in walked for new, old in copies.items() if old in walked) and len(walked) == len(set(walked)), 'every copy of a walking look is on the list once')
     check(len(allow) < 60, 'the allow list holds only the player looks and one picture walks (%d rows)' % len(allow))
     check(os.path.exists(os.path.join(I.REPO, 'client', 'base-patches', '0195-walk-in-place-looks.patch')), 'base patch 0195')
+    # O1029: our bosses that stood still (audit of pair 121) walk in place now; every boss look of ours has its facts
+    bosses = I.boss_looks()
+    check(I.missing_boss_rows() == [], I.missing_boss_rows())
+    for look in (1473, 2129, 2213, 2214, 2215, 2216):
+        check(look in bosses and look in idle and look in walked, 'boss look %d walks in place' % look)
+    for look in bosses:
+        if look not in player and not idle[look][0] and walk[look][1] >= 2:
+            check(look in walked, 'boss look %d stands still' % look)
+    malgrath = I.S.load_drive(I.MALGRATH)
+    check(malgrath.get('Ascended Malgrath') == (1473, 3530) and idle[3530][0], 'Ascended Malgrath moves to 3530 at pair 74, which has an idle group')
     code = subprocess.run([sys.executable, '-I', TOOL, '--write-walk-idle', '--check'], capture_output=True, text=True).returncode
     check(code == 0, 'the CLI check of the generated list')
     print('audit_idle_looks_test: OK')

@@ -10,6 +10,9 @@ L.ENV_PASSWORD = 'CHAOS_LIVE_PASSWORD'
 L.ENV_CHARACTER = 'CHAOS_LIVE_CHARACTER'
 L.ENV_VIEWS = 'CHAOS_UITOUR_VIEWS'   -- comma list of view ids (default: every view)
 L.ENV_ONLY = 'CHAOS_UITOUR_ONLY'     -- comma list of NAMEs (default: every window)
+L.ENV_VIDEO = 'CHAOS_UITOUR_VIDEO'   -- 1: the video tour (every window, then the backpacks and the waypoint; the script records it)
+L.ENV_STONE = 'CHAOS_UITOUR_STONE'   -- x,y,z of the city waypoint stone the video walks to (the server's "stone ... at" line)
+L.ENV_START = 'CHAOS_UITOUR_START'   -- x,y,z of a zone start the video walks into first, so the waypoint has a zone to travel to
 
 -- the window sizes of the tour: the client window is resized to each in turn; the script grabs that rectangle at 0,0
 L.VIEWS = {
@@ -168,6 +171,7 @@ L.SKIP = {
   ['Town Portal'] = 'casts the portal spell',
   ['New Window Look'] = 'switches every window to the other look',
   ['Admin Panel'] = 'staff only',
+  ['DAT Offset Studio'] = 'staff only',
 }
 
 -- entries outside the hub tabs that still open a window
@@ -208,7 +212,53 @@ function L.parseEnv(getenv)
     only = {}
     for _, n in ipairs(names) do only[n] = true end
   end
-  return {account = account, password = password, character = get(L.ENV_CHARACTER), views = views, only = only}
+  return {account = account, password = password, character = get(L.ENV_CHARACTER), views = views, only = only,
+    video = get(L.ENV_VIDEO) == '1', stone = L.parsePos(get(L.ENV_STONE)), start = L.parsePos(get(L.ENV_START))}
+end
+
+-- "x,y,z" -> {x, y, z}, nil for anything else
+function L.parsePos(s)
+  if type(s) ~= 'string' then return nil end
+  local x, y, z = s:match('^%s*(%d+)%s*,%s*(%d+)%s*,%s*(%d+)%s*$')
+  if not x then return nil end
+  x, y, z = tonumber(x), tonumber(y), tonumber(z)
+  if z > 15 or x > 65535 or y > 65535 then return nil end
+  return {x = x, y = y, z = z}
+end
+
+-- the tiles between two positions on one floor (the larger of the two distances); math.huge across floors
+function L.dist(a, b)
+  if not a or not b or a.z ~= b.z then return math.huge end
+  return math.max(math.abs(a.x - b.x), math.abs(a.y - b.y))
+end
+
+-- the next hop of a long walk: a point at most `hop` tiles from p toward target on each axis (the client finds no path
+-- far out of view, so a long walk goes in hops); target itself when it is that close
+-- hop: the most tiles each way (hopY the most north / south, default hop): a hop stays inside the client's view
+-- (8 x 6 tiles round the player), where the map knows the tiles a path needs
+function L.hop(p, target, hop, hopY)
+  hop = hop or 10
+  hopY = hopY or hop
+  local function step(a, b, h)
+    local d = b - a
+    if d > h then return a + h end
+    if d < -h then return a - h end
+    return b
+  end
+  return {x = step(p.x, target.x, hop), y = step(p.y, target.y, hopY), z = target.z}
+end
+
+function L.sign(v)
+  return v > 0 and 1 or v < 0 and -1 or 0
+end
+
+-- the walk direction of one step from a to a neighbouring b (the engine's Otc::Direction numbers: North 0, East 1,
+-- South 2, West 3, NorthEast 4, SouthEast 5, SouthWest 6, NorthWest 7), nil when b is not a neighbour
+function L.stepDir(a, b)
+  if not a or not b or a.z ~= b.z then return nil end
+  local dx, dy = b.x - a.x, b.y - a.y
+  local map = {['0,-1'] = 0, ['1,0'] = 1, ['0,1'] = 2, ['-1,0'] = 3, ['1,-1'] = 4, ['1,1'] = 5, ['-1,1'] = 6, ['-1,-1'] = 7}
+  return map[dx .. ',' .. dy]
 end
 
 -- a NAME for any entry text: lower case, [a-z0-9_] only

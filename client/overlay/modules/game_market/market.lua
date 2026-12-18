@@ -1,4 +1,4 @@
--- Market: our own player market for gold and Chaos Coins (Economy > Market in the top menu, Alt+E; the market item
+-- Market: our own player market for gold and Chaos Coins (Trade > Market in the top menu, Alt+E; the market item
 -- of a depot locker opens it too). Server: server/data/scripts/chaos/market.lua, extended opcode 221 (JSON {action,
 -- data}, long answers in parts joined by ProtocolGame.registerExtendedJSONOpcode). The logic without client API is
 -- marketview.lua (marketview_test.lua).
@@ -581,7 +581,20 @@ local function onPage(data)
   clearList(p.offerList)
   pageInfo = { page = data.page or 1, pages = data.pages or 1, total = data.total or 0 }
   for _, offer in ipairs(data.rows or {}) do addRow(p.offerList, offer, 'browse') end
-  p.emptyLabel:setVisible(#(data.rows or {}) == 0)
+  -- the kit empty state over the list, with the Reset action (UI audit 22); the old label is the fallback
+  local ES = rawget(_G, 'ChaosEmptyState')
+  local none = #(data.rows or {}) == 0
+  if ES then
+    p.emptyLabel:setVisible(false)
+    if none then
+      ES.show(p, { over = 'listFrame', title = tr('No offers match the search and the filters.'),
+        hint = tr('Try other words, or clear every filter.'), action = tr('Reset'), onAction = function() resetFilters() end })
+    else
+      ES.hide(p)
+    end
+  else
+    p.emptyLabel:setVisible(none)
+  end
   p.pageLabel:setText(V.pageText(pageInfo.page, pageInfo.pages, pageInfo.total))
   p.pagePrev:setEnabled(pageInfo.page > 1)
   p.pageNext:setEnabled(pageInfo.page < pageInfo.pages)

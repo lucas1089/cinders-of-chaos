@@ -816,6 +816,27 @@ do
 	end
 	eq(n, 10, "one store offer per upgrade")
 end
+-- the drink effect (O1034): the stock CONST_ME_MAGIC_BLUE only from client pair 122 (pair 121 draws effect 13 pink)
+do
+	eq(cfg.drinkFx.effect, 13, "the stock potion's effect, CONST_ME_MAGIC_BLUE")
+	eq(PT.drinkEffect("chaosClientPair = 121 -- pair"), nil, "pair 121: no drink effect")
+	eq(PT.drinkEffect("x = 1\nchaosClientPair = 122"), 13, "pair 122: the stock effect")
+	eq(PT.drinkEffect("ip = 1"), nil, "no pair recorded: none")
+	local sent = {}
+	local cara = mkPlayer(31)
+	function cara:getPosition()
+		return {sendMagicEffect = function(_, id) sent[#sent + 1] = id end}
+	end
+	local keep = PT._pair
+	PT._pair = false
+	drink.onUse(cara, mkItem(HEALTH.id), {}, cara, {}, true)
+	eq(#sent, 0, "no config.lua pair: a drink sends nothing")
+	PT._pair = 122
+	drink.onUse(cara, mkItem(MANA.id), {}, cara, {}, true)
+	eq(#sent, 1, "pair 122: one effect a drink")
+	eq(sent[1], 13, "on the drinker, the stock effect")
+	PT._pair = keep
+end
 print(string.format("potions_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)

@@ -8,7 +8,7 @@
 -- A Hardcore fall asks the Memorial question with the server's modal window; the Memorial tab answers it too.
 -- UI revamp batch 13: a page of the Help window (game_helpsearch, rail News > Chronicle); the page keeps the id
 -- chronicleWindow. Showing the page sends open and mem, leaving it or closing Help sends close.
--- Menu: Adventure > Chronicle (added with ChaosTopBar.addEntry). The story comes in English and Portuguese; the window
+-- Menu: System > Chronicle (added with ChaosTopBar.addEntry). The story comes in English and Portuguese; the window
 -- shows the client's language.
 
 local OPCODE = 171

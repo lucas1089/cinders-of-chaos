@@ -4090,7 +4090,7 @@ async def solo_to_temple(io, r, trace, fallbacks, need_pz=False, system=None):
 
 
 # ------------------------------------------------------------------------------------------------ the hideout, lived in (O595)
-# The window's own requests, as a person uses Character > Hideout: open, Enter (the room is built for the bot), place a decoration of the
+# The window's own requests, as a person uses Hero > Hideout: open, Enter (the room is built for the bot), place a decoration of the
 # catalogue on a tile the room accepts, take it away again, Leave. The server's rules are the proof: a decoration the bot owns is accepted on
 # some free tile, it is listed afterwards (`placed`, the count of the hideout), it goes when removed, and Leave brings the bot out. The side
 # rule (a tester never visits a player's hideout, a player never a tester's) is in tests/hideout_test.lua: a bot knows no player to ask.
@@ -13416,7 +13416,21 @@ async def gear_wear(io, g, refused):
         p = chase_pick(a)
         if p is None or (p.get('id'), p.get('i')) in refused:
             return a
-        await io.wear(p['i'], p['cid'], p['s'])
+        # O1050: drag from the container the backpack is open under (bag_container, as wear_weapon of O983). Live run 49992616245:
+        # two Gambler pieces dragged from container 0 answered "Sorry, not possible." and stayed in the bag
+        cid = bag_container(a)
+        if cid is not None and cid < 0 and a.get('bagClientId'):
+            await io.open_bag(a['bagClientId'])
+            await io.sleep(1.0)
+            again, _ = await found_look(io)
+            if isinstance(again, dict):
+                a = again
+                p = next((q for q in a.get('pieces') or [] if q.get('id') == p.get('id')), p)
+                cid = bag_container(a)
+        if cid is not None and cid > 0:
+            await io.wear(p['i'], p['cid'], p['s'], container=cid)
+        else:
+            await io.wear(p['i'], p['cid'], p['s'])
         await io.sleep(1.2)
         b, _ = await found_look(io)
         status, text = gear_chase_verdict(p, a, b)
@@ -13424,9 +13438,14 @@ async def gear_wear(io, g, refused):
         if status == PASS:
             g['worn'] += 1
             g['pieces'].append(chase_kind(p))
-        elif status == FAIL:
-            g['notes'].append(text)
+        else:
+            g['notes'].append(text + ('; %s' % wear_fact_piece(a, cid) if status != PASS else ''))
     return None
+
+
+def wear_fact_piece(a, cid):
+    """O1050: where the backpack was open at a piece's drag that did not take"""
+    return 'backpack not open' if cid is not None and cid < 0 else ('backpack open as container %d' % cid if cid is not None else 'backpack state unknown')
 
 
 async def gear_potions(io, name, g):

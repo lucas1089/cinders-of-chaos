@@ -15,6 +15,14 @@
 --                             rule sound already played for that kill
 --   goals                     game_goals forwards "done" (onGoalDone)
 --   windows, buttons          UIWindow.onVisibilityChange and UIButton.onMouseRelease (off by default)
+--   boss warning (O1036)      game_telegraph calls onTelegraph(area) when a danger area is drawn on the floor
+--   potion (O1036)            a creature says the potion words ("Aaaah...", server potions_config.lua) in reach (g_game.onTalk)
+--   your death (O1036)        LocalPlayer.onHealthChange to 0
+--   quest step / done (O1036) game_chaosnotify calls onJourney(text) for a `journey` toast (a main quest step "3/12",
+--                             the last of a count is the quest done; the Seasonal Journey's objectives)
+--   NPC buy / sell (O1036)    g_game.onPlayerGoods while an NPC trade is open: the money went down (buy) or up (sale)
+--   other modules' sounds     playOther(path, gain, opts): the combo chimes (game_spellranks) and the loot filter's rule
+--                             sounds (game_lootfilter) play through the engine like these, at the game volume
 --   monster voices (O891)     the family of each monster by name (the server's `families` on opcode 124): a creature
 --                             you hit yelps (hurt), the nearest one when you are hit snarls (attack), any monster that
 --                             dies in reach cries (death), idle families call now and then; at most 3 voices at once
@@ -124,7 +132,7 @@ local function fileThere(path)
   return false
 end
 
-local function playFile(path, gain, ms)
+local function playFile(path, gain, ms, pitch)
   if not fileThere(path) then return false end
   local ok, src = pcall(g_sounds.play, path, 0, gain)
   if not ok then
@@ -134,6 +142,7 @@ local function playFile(path, gain, ms)
     end
     return false
   end
+  if src ~= nil and pitch and pitch ~= 1 and src.setPitch then pcall(src.setPitch, src, pitch) end -- O1036: the spread
   if src ~= nil then S.track(live, src, nowMs(), ms) end
   return src ~= nil
 end
@@ -166,10 +175,10 @@ local function fire(key, dist)
   if not hasSounds() then return false end
   local volume = clientVolume(set.group)
   if volume <= 0 then return false end
-  local path, gain = S.request(mixer, key, nowMs(), { dist = dist, settings = settings, volume = volume })
+  local path, gain, pitch = S.request(mixer, key, nowMs(), { dist = dist, settings = settings, volume = volume })
   if not path then return false end
-  lastPlayed = { key = key, file = path, gain = gain, at = nowMs() }
-  local played = playFile(path, gain, set.ms)
+  lastPlayed = { key = key, file = path, gain = gain, pitch = pitch, at = nowMs() }
+  local played = playFile(path, gain, set.ms, pitch)
   -- O872: the heavy thump under a crit or a kill of yours (its own gap and burst rules, so a spray is one thump)
   local layer = S.layerOf(key)
   if played and layer then fire(layer, dist) end
@@ -359,6 +368,31 @@ local function keepTileCallback()
   end
 end
 
+-- ---------------------------------------------------------------- O1036: potion, death, NPC trade
+local function onTalk(name, level, mode, text, channelId, pos)
+  if not S.isPotionTalk(text) or type(pos) ~= 'table' then return end
+  fire('potion', distanceTo(pos))
+end
+
+local lastHealth
+local function onHealthChange(player, health, maxHealth)
+  health = tonumber(health)
+  if not health then return end
+  local was = lastHealth
+  lastHealth = health
+  if health <= 0 and was and was > 0 then fire('player_death', 0) end
+end
+
+local trade = { open = false, money = nil }
+local function onOpenNpcTrade() trade.open, trade.money = true, nil end
+local function onCloseNpcTrade() trade.open, trade.money = false, nil end
+local function onPlayerGoods(money)
+  if not trade.open then return end
+  local key = S.goodsEvent(trade.money, money)
+  trade.money = tonumber(money)
+  if key then fire(key, 0) end
+end
+
 -- ---------------------------------------------------------------- level up
 local function onLevelChange(player, level, percent, oldLevel)
   level = tonumber(level)
@@ -399,6 +433,32 @@ end
 -- game_goals: a goal was completed
 function onGoalDone()
   fire('goal', 0)
+end
+
+-- game_telegraph: a danger area was drawn on the floor (its parsed area: z, tiles); warns when it is in reach
+function onTelegraph(area)
+  return fire('warn', S.areaDist(playerPos(), area))
+end
+
+-- game_chaosnotify: a `journey` toast (a main quest step or the Seasonal Journey)
+function onJourney(text)
+  local key = S.journeyEvent(text)
+  return key and fire(key, 0) or false
+end
+
+-- any module: a file of its own played the way the game sounds are (O1036). g_sounds.play, so two of them sound together
+-- (the Effect channel's play cut the one before); the client's audio switch and channel gain; opts.volume: also the
+-- game sound volume of the Sound page; opts.group: that switch and the master switch must be on. Returns true when it played.
+function playOther(path, gain, opts)
+  opts = type(opts) == 'table' and opts or {}
+  if type(path) ~= 'string' or not hasSounds() then return false end
+  if opts.group and not (settings.enabled and settings[opts.group]) then return false end
+  local g = (tonumber(gain) or 1) * clientVolume(opts.group or 'events')
+  if opts.volume then g = g * (S.VOLUMES[settings.volume] or 0) end
+  g = math.max(0, math.min(1, g))
+  if g <= 0 then return false end
+  lastPlayed = { key = opts.key or 'other', file = path, gain = g, at = nowMs() }
+  return playFile(path, g, tonumber(opts.ms) or 2000)
 end
 
 -- any module: play an event of the sets by name (a sound for a feature that has its own hook), dist in tiles
@@ -597,6 +657,8 @@ local function reset()
   mixer = S.newMixer()
   myHits = S.newHits()
   lastLevel = nil
+  lastHealth = nil
+  trade = { open = false, money = nil }
   gameStartedAt = nowMs()
   worldWatch = S.newWatch()
   animals = S.newAnimals()
@@ -616,6 +678,7 @@ local function onGameStart()
   preload()
   local p = g_game.getLocalPlayer()
   lastLevel = p and p:getLevel() or nil
+  lastHealth = p and p.getHealth and p:getHealth() or nil
   keepTileCallback()
   if not next(worldIndex) or not next(familyIndex) then
     events.ask = scheduleEvent(safe('ask', function()
@@ -648,8 +711,10 @@ function init()
   handlers.creature = { onHealthPercentChange = safe('health', onHealthPercentChange) }
   handlers.tile = { onAddThing = safe('effect', onAddThing), onRemoveThing = safe('remove', onRemoveThing) }
   handlers.container = { onOpen = safe('container', onContainerOpen) }
-  handlers.player = { onLevelChange = safe('level', onLevelChange) }
-  handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd) }
+  handlers.player = { onLevelChange = safe('level', onLevelChange), onHealthChange = safe('health', onHealthChange) }
+  handlers.game = { onGameStart = safe('start', onGameStart), onGameEnd = safe('end', onGameEnd),
+    onTalk = safe('talk', onTalk), onOpenNpcTrade = safe('trade', onOpenNpcTrade),
+    onCloseNpcTrade = safe('trade', onCloseNpcTrade), onPlayerGoods = safe('goods', onPlayerGoods) }
   handlers.window = { onVisibilityChange = safe('window', onVisibilityChange) }
   handlers.button = { onMouseRelease = safe('click', onMouseRelease) }
   local h = host()

@@ -52,6 +52,16 @@ def prefab(kind):
     return _cache[kind]
 
 
+def prefab_of(b):
+    """O1030: the prefab of a plan building: areaplan/prefabs/<prefab>.json when the building names a variant of its kind
+    (field `prefab`, a trade stall of a campaign city: its own sizes, features and slots), else <kind>.json"""
+    name = b.get('prefab') or b['kind']
+    pf = prefab(name)
+    if pf.get('kind') != b['kind']:
+        raise BuildingError('the prefab %s is a %s, not a %s' % (name, pf.get('kind'), b['kind']))
+    return pf
+
+
 def families():
     if 'fam' not in _cache:
         with open(FAMILIES_PATH, encoding='utf-8') as f:
@@ -626,7 +636,11 @@ def place_all(plan, zrect, walk, tiles, special, corridor, arrival, origin, mats
     ring = {i: (k, len(idx)) for idx in autos.values() for k, i in enumerate(idx)}
     for i, b in enumerate(plan['buildings']):
         bid = b['id']
-        pf = prefab(b['kind'])
+        try:
+            pf = prefab_of(b)
+        except (BuildingError, OSError) as e:
+            E('building %s: %s' % (bid, e))
+            continue
         zx1, zy1, zx2, zy2, zz = zrect[b['zone']]
         zone_rect = (zx1, zy1, zx2, zy2)
         rng = random.Random(seed * 211 + i * 17 + 3)

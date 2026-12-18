@@ -9,6 +9,9 @@
 -- content gives. Every number below is a model input, computed or read elsewhere, not measured in game.
 return {
 	limit = 1.5,
+	-- O1038: one-off quest rewards (the spell quests' bank gold, spellquest_config.lua reward) at the most a character can get:
+	-- at most maxHours hours of the hunting curve at the quest's level cap
+	oneOff = {maxHours = 2},
 	low = 0.8,
 	-- the levels a faucet is checked at (inside its own range); a faucet with flat gold is worst at the bottom of its range,
 	-- one with gold x level at the top

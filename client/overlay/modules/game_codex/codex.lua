@@ -11,7 +11,7 @@
 --                       art = an image path shown at the top of the page (a gem's five tiers, gen_gem_art.py)}]}]}
 --   section = {h, p = [paragraphs], cols = [names], w = [relative widths], rows = [[cells]], links = [entry id | ""],
 --              tiers = true (rows are T1..T8: the item level filter marks the ones that roll)} | {ref = shared key}
--- Opened from the top menu (Economy > Codex, Alt+K) and from the crafting bench (right-click a modifier: open(id)).
+-- Opened from the top menu (System > Codex, Alt+K) and from the crafting bench (right-click a modifier: open(id)).
 -- Every text wraps; the tooltips are broken into lines with SupportsText.wrap (game_spellsupports/supportstext.lua).
 
 local theme -- ChaosTheme of client_chaos_theme (fonts), set in init

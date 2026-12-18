@@ -171,7 +171,7 @@ function V.rewardTooltip(r, ap)
     end
   end
   if r.ti then lines[#lines + 1] = 'Title: ' .. r.ti end
-  lines[#lines + 1] = r.o and tr('Owned: choose it in Character > Cosmetics.') or tr('Earned by playing, never sold.')
+  lines[#lines + 1] = r.o and tr('Owned: choose it in Hero > Cosmetics.') or tr('Earned by playing, never sold.')
   return table.concat(lines, '\n')
 end
 

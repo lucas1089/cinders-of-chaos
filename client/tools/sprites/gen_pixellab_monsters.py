@@ -843,11 +843,13 @@ def old_form():
     return {r['key']: r for r in rows(OLD_TABLE)}, read_sums(OLD_SUMS)
 
 
-def live(dat_path, spr_path, table=None, sums=None, first=FIRST_NEW, root=None, log=print, accept_old=None, lean_check=None):
+def live(dat_path, spr_path, table=None, sums=None, first=FIRST_NEW, root=None, log=print, accept_old=None, lean_check=None, prev=None):
     """The pair holds every outfit at its id: its digest the one of the sums, the sheet's pictures (as built: leaned()) in every cell, its
     size, one layer, an idle and a walk group, the displacement as its only flag, every phase its duration, the standing point of the rule
     on the tile, the O728 lean. While client_pair.PAIR_ASSETS is under PAIR_LEAN (accept_old None) an outfit may also be the one pair 74
-    built (pixellab_monsters.pair74.*): then it is held to that row and digest. Returns the problem lines."""
+    built (pixellab_monsters.pair74.*): then it is held to that row and digest. `prev` (table rows, sums), O1028: the pair 121 form
+    of the outfits whose idle breath fix_idle_breath.py made again, taken the same way (its sheet is gone: no sheet compare). Returns
+    the problem lines."""
     sys.path.insert(0, HERE)
     from datspr import Dat, Spr
     from import_outfits import parse_body
@@ -861,6 +863,7 @@ def live(dat_path, spr_path, table=None, sums=None, first=FIRST_NEW, root=None, 
     if accept_old is None:
         accept_old = pair_assets() < PAIR_LEAN and os.path.exists(OLD_TABLE)
     old_rows, old_sums = old_form() if accept_old else ({}, {})
+    prev_rows, prev_sums = ({r['key']: r for r in prev[0]}, prev[1]) if prev else ({}, {})
     out, n_old = [], 0
     for r in t:
         nid, k = int(r['new']), r['key']
@@ -868,6 +871,8 @@ def live(dat_path, spr_path, table=None, sums=None, first=FIRST_NEW, root=None, 
         is_old = accept_old and k in old_rows and dg != s.get(r['new']) and dg == old_sums.get(r['new'])
         if is_old:
             r, s, n_old = old_rows[k], dict(s, **{r['new']: old_sums[r['new']]}), n_old + 1
+        elif k in prev_rows and dg != s.get(r['new']) and dg == prev_sums.get(r['new']):
+            r, s, is_old, n_old = prev_rows[k], dict(s, **{r['new']: prev_sums[r['new']]}), True, n_old + 1
         n = tiles_of_text(r['tiles'])
         th = d.outfit(nid)
         if dict(th.flags) != flags_of(r)[1]:
@@ -903,7 +908,8 @@ def live(dat_path, spr_path, table=None, sums=None, first=FIRST_NEW, root=None, 
         if r['float'] == '0' and m['hang'] > HANG:
             out.append('outfit %d (%s): the lowest pixel hangs %d rows under the tile' % (nid, k, m['hang']))
     log('live: %d outfits %d to %d checked, %d problems%s' % (len(t), int(t[0]['new']), last, len(out),
-                                                              ', %d in the pair 74 form (before O728)' % n_old if n_old else ''))
+                                                              ', %d in an earlier form (pair 74 before O728, or pair 121 before O1028)'
+                                                              % n_old if n_old else ''))
     return out
 
 
@@ -1212,7 +1218,8 @@ def main(argv):
         print('drop-import: %s; remove them from REDRAW_PENDING, then `relook` a pair' % ', '.join(keys))
         return 1 if bad else 0
     if cmd == 'live' and len(a) == 2:
-        p = live(*a)
+        import fix_idle_breath as IB       # O1028: the pair 121 form of the old breath while PAIR_ASSETS is under 122
+        p = live(*a, prev=IB.live_form('pixellab'))
         for line in p:
             print('PROBLEM', line)
         return 1 if p else 0

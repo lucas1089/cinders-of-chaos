@@ -97,12 +97,26 @@ LoadoutsWindow < ChaosKitMainWindow
     margin-top: 4
     margin-bottom: 8
 
+  // the slots past the frame scroll with a bar you can see (audit 24: the last row was cut with no sign of more)
   ScrollablePanel
     id: slotList
-    anchors.fill: listFrame
+    anchors.top: listFrame.top
+    anchors.left: listFrame.left
+    anchors.right: slotScroll.left
+    anchors.bottom: listFrame.bottom
     margin: 4
+    vertical-scrollbar: slotScroll
     layout:
       type: verticalBox
+
+  ChaosKitScrollBar
+    id: slotScroll
+    anchors.top: listFrame.top
+    anchors.right: listFrame.right
+    anchors.bottom: listFrame.bottom
+    margin: 3
+    step: 52
+    pixels-scroll: true
 
   UIWidget
     id: detailPlate

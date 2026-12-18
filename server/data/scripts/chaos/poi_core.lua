@@ -337,10 +337,12 @@ end
 
 -- ---------------------------------------------------------------- marks over NPC heads (O415)
 -- The quest systems say which NPC a character has something with (poi.lua asks them through ChaosPoi.markSources):
--- {npc = name, mark = "new" | "ready" | "locked"}. "new": a quest the character can start now (gold "!"), "ready": a
--- step to turn in or report to this NPC (gold "?"), "locked": a quest that waits for a level (grey "!"). An NPC with
--- several keeps the strongest (ready, then new, then locked). The client matches by the NPC's name.
-P.MARK_RANK = {locked = 1, new = 2, ready = 3}
+-- {npc = name, mark = "new" | "ready" | "progress" | "locked"}. "new": a quest the character can start now (gold "!"),
+-- "ready": a step to turn in or report to this NPC (gold "?"), "progress": a quest of this NPC the character is on, not
+-- ready to turn in yet (grey "?", O1031), "locked": a quest that waits for a level (grey "!"). An NPC with several keeps
+-- the strongest (ready, then new, then progress, then locked). The client matches by the NPC's name; a client older
+-- than O1031 drops "progress" (npcmarkmath.lua M.parse keeps the kinds it knows).
+P.MARK_RANK = {locked = 1, progress = 2, new = 3, ready = 4}
 
 -- entries -> {[lower case name] = {n = name, m = mark}}, at most cfg.marks.max NPCs (the strongest, then by name)
 function P.mergeMarks(entries, cfg)

@@ -460,7 +460,7 @@ check(hero.msgs[1] and hero.msgs[1]:find("I%. The Ash Thickens is open"), "login
 local luso = mkPlayer("Luso", 504, 1, 99)
 Chaos.lang = function(p) return p == luso and "pt-BR" or "en" end
 registry.ChaosChronicleLogin.onLogin(luso)
-check(luso.msgs[1] and luso.msgs[1]:find("I%. As Cinzas se Adensam está aberto") and luso.msgs[1]:find("Aventura > Crônica"),
+check(luso.msgs[1] and luso.msgs[1]:find("I%. As Cinzas se Adensam está aberto") and luso.msgs[1]:find("Sistema > Crônica"),
 	"login line in Portuguese")
 -- broadcasts go out in each player's language when i18n.lua is there
 local perLang = {}

@@ -36,7 +36,19 @@ SMOOTH_STAGES = [(1, 17, 26), (18, 22, 27), (23, 47, 28), (48, 433, 30),
                  (434, 450, 29), (451, 466, 28), (467, 483, 27), (484, 500, 26), (501, 516, 25),
                  (517, 533, 24), (534, 550, 23), (551, 566, 22), (567, 583, 21), (584, 600, 20), (601, 616, 19),
                  (617, 633, 18), (634, 650, 17), (651, 666, 16), (667, 700, 15)]
-LATE_STAGES = [(701, 750, 15), (751, 800, 15), (801, 850, 14), (851, 900, 14), (901, 950, 13), (951, OPEN_END, 13)]
+# O1052 (owner 2026-12-17: "quero que a progressão seja cada vez mais lenta ... depois da campanha"): after level 700
+# the stage keeps falling (it was x13 from level 951 on), piecewise linear through 700:15  800:13  1000:10  1300:8
+# 1700:6  2100:5  2500:4, in steps of at most 7% (progression_config.lua stageStep 1.08), so a level past 1000 takes
+# longer and longer and the time goes into gear, Paragon and the min-max. The engine reads a multiplier as a float
+# (configmanager loadLuaStages getField<float>), so the steps carry one decimal.
+LATE_STAGES = [(701, 725, 15), (726, 772, 14), (773, 823, 13.1), (824, 880, 12.2), (881, 930, 11.4), (931, 976, 10.7),
+               (977, 1044, 10), (1045, 1134, 9.4), (1135, 1225, 8.8), (1226, 1310, 8.2), (1311, 1410, 7.7),
+               (1411, 1510, 7.2), (1511, 1600, 6.7), (1601, 1679, 6.3), (1680, 1820, 5.9), (1821, 1980, 5.5),
+               (1981, 2120, 5.1), (2121, 2240, 4.8), (2241, 2359, 4.5), (2360, 2459, 4.2), (2460, OPEN_END, 4)]
+# the late rows of O135, kept as the Spell Point pace (O1052): spell_ranks_config.lua refXpPerHour stays on this curve,
+# so a kill gives the Spell Points of the same share of a level as before and the spell ranks keep their pace a level
+# while the hours a level grow (tools/progression_model.lua --sp-pace, read by spell_upgrade_model.py). Never installed.
+SP_PACE_LATE = [(701, 750, 15), (751, 800, 15), (801, 850, 14), (851, 900, 14), (901, 950, 13), (951, OPEN_END, 13)]
 STAGES = SMOOTH_STAGES + LATE_STAGES
 STOCK_STAGES = BASE_STAGES + [(701, 750, 12), (751, 800, 9), (801, 850, 6), (851, None, 3)]
 
@@ -44,7 +56,7 @@ STOCK_STAGES = BASE_STAGES + [(701, 750, 12), (751, 800, 9), (801, 850, 6), (851
 def stages_lua(stages, marker, eol='\n'):
     rows = []
     for lo, hi, mult in stages:
-        rows.append('\t{ minlevel = %d, %smultiplier = %d }' % (lo, '' if hi is None else 'maxlevel = %d, ' % hi, mult))
+        rows.append('\t{ minlevel = %d, %smultiplier = %g }' % (lo, '' if hi is None else 'maxlevel = %d, ' % hi, mult))
     return (marker + eol if marker else '') + 'experienceStages = {' + eol + (',' + eol).join(rows) + eol + '}'
 
 

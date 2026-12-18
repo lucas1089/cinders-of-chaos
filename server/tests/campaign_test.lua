@@ -54,7 +54,7 @@ local DATA = {
 		{id = "chamas", name = "Brenmoor em chamas", act = "prologo", hub = "brenmoor", level = {1, 5}, start = {40005, 40005, 7},
 			copies = copies("chamas", 3, 2, 40000, 40000)},
 		{id = "poco", name = "Poço de Brenmoor", act = "prologo", hub = "brenmoor", level = {10, 15}, start = {40105, 40005, 7},
-			boss = {name = "O Carniçal do Poço", room = {40130, 40010, 40140, 40020, 8}, at = {40135, 40015, 8}},
+			boss = {name = "The Well Ghoul", room = {40130, 40010, 40140, 40020, 8}, at = {40135, 40015, 8}},
 			copies = copies("poco", 3, 2, 40100, 40000)},
 		{id = "varn", name = "Campos de Varn", act = "ato1", hub = "ostenvale", level = {15, 35}, start = {40205, 40005, 7},
 			boss = {name = "Grael", room = {40230, 40010, 40240, 40020, 7}, at = {40235, 40015, 7}},
@@ -65,7 +65,7 @@ local DATA = {
 	},
 	gates = {
 		{id = "prologo_to_ato1", aid = 47110, kind = "hole", at = {40145, 40030, 7}, to = {40145, 40030, 8},
-			boss = "O Carniçal do Poço", from_act = "prologo", to_act = "ato1", zone = "poco", next_zone = "varn"},
+			boss = "The Well Ghoul", from_act = "prologo", to_act = "ato1", zone = "poco", next_zone = "varn"},
 		{id = "ato1_to_ato5", aid = 47111, kind = "portal", at = {40245, 40030, 7}, to = {40500, 40500, 7}, boss = "Grael",
 			from_act = "ato1", to_act = "ato5", zone = "varn", next_zone = "trono"}
 	},
@@ -142,7 +142,7 @@ eq(idx.acts[2].index, 2, "act places")
 eq(idx.zoneById.poco.index, 2, "zone places")
 eq(#idx.zoneById.poco.copies, 3, "three copies of the well")
 eq(idx.areaToCopy.poco_c2.copy, 2, "area id to copy")
-eq(idx.actBoss.prologo, "O Carniçal do Poço", "act boss from the gate")
+eq(idx.actBoss.prologo, "The Well Ghoul", "act boss from the gate")
 eq(idx.actBoss.ato5, "Caelith", "last act boss from its last boss zone")
 eq(idx.lastAct.id, "ato5", "the last act")
 eq(idx.firstZoneOfAct.prologo.id, "chamas", "first zone of an act")
@@ -152,6 +152,18 @@ eq(idx.cityById.brenmoor.portals[2].zone.id, "chamas", "a room portal names its 
 eq(idx.cityById.ostenvale.waypoint.x, 40152, "a city may name its stone")
 check(idx.bossNames["grael"], "boss names in lower case")
 
+-- the start town of a new character (owner 2026-12-17): the first act's city town, else the first city with a town
+do
+	local d = deep(DATA)
+	d.acts[1].city = "brenmoor"
+	d.cities[1].town, d.cities[2].town = 1, 2
+	eq(K.startTown(K.index(d, cfg)), 1, "start town: the first act's city")
+	d.cities[1].town = nil
+	eq(K.startTown(K.index(d, cfg)), 2, "start town: else the first city with a town")
+	d.cities[2].town = nil
+	eq(K.startTown(K.index(d, cfg)), nil, "start town: none without a town")
+	eq(K.startTown(nil), nil, "start town: none without the campaign")
+end
 check(K.index(nil) == nil, "no data")
 do
 	local d = deep(DATA)
@@ -193,7 +205,7 @@ eq(K.setBit(K.setBit(0, 29), 0), 2 ^ 29 + 1, "bit 29 of a key")
 -- ---------------------------------------------------------------- act gates
 check(K.actOpen(idx, "prologo", 0, false), "the first act is open")
 local ok, boss = K.actOpen(idx, "ato1", 0, false)
-check(not ok and boss == "O Carniçal do Poço", "act I sealed by the prologue boss")
+check(not ok and boss == "The Well Ghoul", "act I sealed by the prologue boss")
 check(K.actOpen(idx, "ato1", 1, false), "act I open after the prologue boss")
 ok, boss = K.actOpen(idx, "ato5", 1, false)
 check(not ok and boss == "Grael", "act V sealed by Grael")
@@ -202,7 +214,7 @@ check(not K.actOpen(idx, "nowhere", 7, true), "an unknown act is never open")
 
 local hole, portal = idx.gateByAid[47110], idx.gateByAid[47111]
 ok, boss = K.gatePass(idx, hole, 0, false)
-check(not ok and boss == "O Carniçal do Poço", "the hole is sealed")
+check(not ok and boss == "The Well Ghoul", "the hole is sealed")
 check(K.gatePass(idx, hole, 1, false), "the hole opens after the prologue boss")
 check(not K.gatePass(idx, portal, 1, false), "the portal is still sealed")
 check(K.gatePass(idx, portal, 3, false), "the portal opens after Grael")
@@ -220,7 +232,7 @@ eq(K.gateStep(hole, {x = 40145, y = 40030, z = 8}, {x = 40100, y = 40030, z = 8}
 do
 	local d2 = deep(DATA)
 	d2.gates[1] = {id = "prologo_to_ato1", aid = 47110, kind = "passage", at = {40145, 40030, 7}, from = {40144, 40030, 7},
-		to = {40146, 40030, 7}, boss = "O Carniçal do Poço", from_act = "prologo", to_act = "ato1", zone = "poco",
+		to = {40146, 40030, 7}, boss = "The Well Ghoul", from_act = "prologo", to_act = "ato1", zone = "poco",
 		next_zone = "varn"}
 	local idx2 = assert(K.index(d2, sealedCfg))
 	local pass = idx2.gateByAid[47110]
@@ -298,7 +310,7 @@ check(K.canGo(idx, "poco", opened({poco = true}), false, 0) == poco, "go to an u
 local zz, why = K.canGo(idx, "varn", opened({}), false, 0)
 check(zz == nil and why == "closed", "a zone not unlocked")
 zz, why, boss = K.canGo(idx, "varn", opened({varn = true}), false, 0)
-check(zz == nil and why == "sealed" and boss == "O Carniçal do Poço", "unlocked but sealed (bit lost)")
+check(zz == nil and why == "sealed" and boss == "The Well Ghoul", "unlocked but sealed (bit lost)")
 check(K.canGo(idx, "trono", opened({}), true, 0) == idx.zoneById.trono, "the skip opens act V's first zone")
 check(K.canGo(idx, "poco", opened({}), true, 0) == nil, "the skip opens only the first zone of an act")
 check(K.canGo(idx, 42, opened({}), true, 0) == nil, "a bad zone id")
@@ -312,7 +324,7 @@ check(K.nearStone(stones, {x = 102, y = 100, z = 7}, 1) == nil, "too far from a 
 check(K.nearStone(stones, {x = 100, y = 100, z = 6}, 1) == nil, "another floor")
 
 -- ---------------------------------------------------------------- bosses
-local rec = K.bossKill(idx, "o carniçal do poço", {x = 40135, y = 40215, z = 8})
+local rec = K.bossKill(idx, "the well ghoul", {x = 40135, y = 40215, z = 8})
 check(rec and rec.zone == poco and rec.copy.copy == 2 and rec.act.id == "prologo" and rec.isAct and not rec.isLast,
 	"the prologue boss in copy 2")
 rec = K.bossKill(idx, "Caelith", {x = 40335, y = 40015, z = 7})
@@ -364,6 +376,34 @@ do
 		"npcAction: the same NPC far: place")
 	check(K.npcAction(e, {{name = "Veyra the Apothecary", pos = {x = 40010, y = 40010, z = 6}}}, 40) == "place",
 		"npcAction: another floor: place")
+end
+
+-- ---------------------------------------------------------------- O1030: the stalls of the city NPCs
+do
+	local d = deep(DATA)
+	local temple = d.cities[1].temple
+	d.shops = {
+		{npc = "Iselde Varrow", city = d.cities[1].id, town = 2, trade = "trade", stall = "stall_iselde_varrow",
+			at = {40030, 40002, 7}, talk = {{40029, 40004, 7}, {40030, 40004, 7}}, door = {40030, 40005, 7},
+			sign = {40029, 40005, 7}, sign_id = 5346, text = "Câmbio da Conquista\nConquest Exchange"},
+		{npc = "Keeper of Trials", city = d.cities[1].id, town = 2, at = {40040, 40002, 7}},
+		{npc = "../evil", city = d.cities[1].id, town = 2, at = {40050, 40002, 7}},
+		{npc = "Loot Buyer", city = d.cities[1].id, town = 2, at = {40030, 40002, 7}},
+		{npc = "Pell Ashmere", city = d.cities[1].id, town = 2}}
+	local ix = assert(K.index(d, cfg))
+	eq(#ix.shops, 2, "the stall plan: a file name, a position, one NPC a spot")
+	local s1 = ix.shops[1]
+	check(s1.name == "Iselde Varrow" and s1.pos.x == 40030 and #s1.talk == 2 and s1.talk[2].x == 40030, "a stall keeps its spot and talk tiles")
+	check(s1.sign and s1.sign.x == 40029 and s1.signId == 5346 and s1.text:find("Conquest Exchange", 1, true), "a stall keeps its sign")
+	check(ix.shops[2].sign == nil, "a stall without a sign in the data writes none")
+	check(K.same(s1.temple, K.pos(temple)), "a stall knows its city's temple")
+	check(K.shopFor(ix, "iselde varrow", temple) == s1, "shopFor: by the temple, without case")
+	check(K.shopFor(ix, "Keeper of Trials", nil, 2) == ix.shops[2], "shopFor: by the town id")
+	check(K.shopFor(ix, "Keeper of Trials", nil, 3) == nil, "shopFor: another town has no stall")
+	check(K.shopFor(ix, "Iselde Varrow", {x = 1, y = 2, z = 7}) == nil, "shopFor: another temple has no stall")
+	check(K.shopFor(ix, "Loot Buyer", temple) == nil, "shopFor: an NPC without a stall")
+	check(K.shopFor(nil, "Iselde Varrow", temple) == nil and #(K.index(deep(DATA), cfg).shops) == 0, "no data: no stall")
+	check(type(cfg.npcs.shopRadius) == "number" and cfg.npcs.shopRadius >= cfg.npcs.radius, "the stall search radius")
 end
 
 -- ---------------------------------------------------------------- act quests (phase 2)
@@ -427,10 +467,21 @@ do
 	for _, x in ipairs(st) do kinds[#kinds + 1] = x.kind .. (x.zone and (":" .. x.zone.id) or "") end
 	eq(table.concat(kinds, " "), "talk kill:chamas reach:poco boss", "the prologue's steps: giver, hunt zones, the boss zone, the boss")
 	eq(st[2].count, 5, "the kill count of the config")
-	eq(st[#st].name, "O Carniçal do Poço", "the boss step names the act boss")
+	eq(st[#st].name, "The Well Ghoul", "the boss step names the act boss")
 	local a1 = K.questSteps(qi, qi.actById.ato1, Q)
 	eq(a1[1].pos.x, 40160, "act I's giver stands in Ostenvale")
 	eq(#K.questSteps(qi, qi.actById.ato5, Q), 2, "an act no city serves: no talk step (reach, boss)")
+	-- O1031: the mark over the act's giver: gold ! before the talk, grey ? while the act runs, none without a giver
+	do
+		local m = K.npcMarks(qi, pro, st, 0)
+		check(#m == 1 and m[1].npc == "Warden Ysolde" and m[1].mark == "new", "marks: a fresh act, gold ! over its giver")
+		eq(K.npcMarks(qi, pro, st, 1)[1].mark, "new", "marks: step 1 is the talk")
+		eq(K.npcMarks(qi, pro, st, 2)[1].mark, "progress", "marks: the kill step, grey ?")
+		eq(K.npcMarks(qi, pro, st, #st)[1].mark, "progress", "marks: the boss step, grey ?")
+		eq(#K.npcMarks(qi, pro, st, #st + 1), 0, "marks: past the last step, none")
+		eq(#K.npcMarks(qi, qi.actById.ato5, K.questSteps(qi, qi.actById.ato5, Q), 1), 0, "marks: an act with no giver, none")
+		eq(#K.npcMarks(qi, nil, st, 1), 0, "marks: no act, none")
+	end
 	eq(K.currentAct(qi, 0).id, "prologo", "a new character plays the prologue")
 	eq(K.currentAct(qi, 1).id, "ato1", "the prologue done: act I")
 	check(K.currentAct(qi, 7) == nil, "every act done: no act")
@@ -544,6 +595,69 @@ local lines = K.report(idx, {poco = {[0] = 2, [1] = 1}})
 eq(#lines, 3, "one line an act")
 check(lines[1]:find("Poço de Brenmoor [c0 2/2, c1 1/2, c2 0/2] 3/6", 1, true) ~= nil, "copy counts: " .. lines[1])
 check(lines[3]:find("Trono sem Rosto [c0 0/50] 0/50", 1, true) ~= nil, "an empty zone: " .. lines[3])
+
+-- ---------------------------------------------------------------- O1052: the post-campaign acts (the Confins)
+do
+	local D = deep(DATA)
+	D.acts[#D.acts + 1] = {id = "confins1", name = "Capítulo I", cont = "confins", city = "marco", zones = {"costa", "fenda"}, post = true}
+	D.acts[#D.acts + 1] = {id = "confins2", name = "Capítulo II", cont = "confins", city = "marco", zones = {"vale"}, post = true}
+	D.zones[#D.zones + 1] = {id = "costa", name = "Costa Partida", act = "confins1", hub = "marco", level = {400, 450},
+		start = {40405, 40005, 7}, copies = copies("costa", 2, 50, 40400, 40000)}
+	D.zones[#D.zones + 1] = {id = "fenda", name = "Fenda Rubra", act = "confins1", hub = "marco", level = {550, 600},
+		start = {40505, 40005, 7}, boss = {name = "Vharzul the Verdant Eye", at = {40535, 40015, 7}},
+		copies = copies("fenda", 2, 50, 40500, 40000)}
+	D.zones[#D.zones + 1] = {id = "vale", name = "Vale", act = "confins2", hub = "marco", level = {600, 800},
+		start = {40605, 40005, 7}, copies = copies("vale", 2, 50, 40600, 40000)}
+	local px = K.index(D, cfg)
+	check(px ~= nil, "an index with post-campaign acts")
+	eq(px.lastAct.id, "ato5", "the campaign's last act is the last act that is not post")
+	check(px.actById.confins1.post and not px.actById.ato5.post, "post flags")
+	eq(px.actBoss.confins1, "Vharzul the Verdant Eye", "a post act's boss")
+	-- sealed whatever `sealed` says (idx.open): the first opens after the campaign's last act, the next after its boss
+	local ato5 = px.actById.ato5.index - 1
+	local c1 = px.actById.confins1.index - 1
+	check(px.open, "the campaign acts stay open (sealed = false)")
+	local ok, boss = K.actOpen(px, "confins1", 0, false)
+	check(not ok and boss == "Caelith", "chapter I is sealed until the campaign's last boss")
+	check(K.actOpen(px, "confins1", K.setBit(0, ato5), false), "the last campaign boss opens chapter I")
+	check(K.actOpen(px, "confins1", 0, true), "an account that finished the campaign skips into chapter I")
+	ok, boss = K.actOpen(px, "confins2", K.setBit(0, ato5), true)
+	check(not ok and boss == "Vharzul the Verdant Eye", "chapter II needs chapter I's boss, account skip or not")
+	check(K.actOpen(px, "confins2", K.setBit(0, c1), false), "chapter I's boss opens chapter II")
+	-- no quest on a post act: the campaign done means no current act
+	local all = 0
+	for i = 1, px.actById.ato5.index do
+		all = K.setBit(all, i - 1)
+	end
+	check(K.currentAct(px, all) == nil, "no act quest after the campaign's last act")
+	eq(K.currentAct(px, 0).id, "prologo", "the quest starts at the prologue")
+	-- the window: g = 1 on post zones, never the account skip row of a post act
+	local rows = K.waypointRows(px, function(z) return z.id == "costa" or z.id == "chamas" end, true)
+	local byZ = {}
+	for _, r in ipairs(rows) do
+		byZ[r.z] = r
+	end
+	check(byZ.costa and byZ.costa.g == 1, "a post zone row carries g = 1")
+	check(byZ.chamas and byZ.chamas.g == nil, "a campaign row carries no g")
+	check(byZ.vale == nil, "no account skip row into a post act")
+	local z, why = K.canGo(px, "vale", function() return false end, true, all)
+	check(z == nil and why == "closed", "the account skip never opens a post waypoint")
+	z, why, boss = K.canGo(px, "costa", function() return true end, false, 0)
+	check(z == nil and why == "sealed" and boss == "Caelith", "a sealed chapter's waypoint")
+	-- on foot: inside a sealed post zone -> its boss and the way back (the same copy of the act before's last zone)
+	local sz, sb, back = K.sealedHere(px, {x = 40410, y = 40110, z = 7}, 0, false)
+	check(sz and sz.id == "costa" and sb == "Caelith", "a sealed post zone on foot")
+	check(back and back.x == 40305 and back.y == 40005, "sent back to the start of the act before's last zone")
+	local asked = false
+	check(K.sealedHere(px, {x = 40010, y = 40010, z = 7}, function() asked = true return 0 end, false) == nil and not asked,
+		"a campaign zone is never sealed and the mask is not asked")
+	check(K.sealedHere(px, {x = 40410, y = 40010, z = 7}, function() return K.setBit(0, ato5) end, false) == nil,
+		"an open chapter")
+	sz, sb, back = K.sealedHere(px, {x = 40610, y = 40110, z = 7}, K.setBit(0, ato5), true)
+	check(sz and sz.id == "vale" and back and back.x == 40505 and back.y == 40105, "chapter II's way back keeps the copy")
+	-- the account skip moves a character over campaign acts, never into a post act
+	check(K.skipMask(px, 0, {x = 40410, y = 40010, z = 7}) == nil, "no skip into a post act")
+end
 
 print(string.format("campaign_test: %d checks, %d failures", count, failures))
 if failures > 0 then

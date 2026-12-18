@@ -137,6 +137,22 @@ eq(a[2][2], 'gameMapPanel', 'centred on the map')
 a = V.trackerAnchors(false)
 eq(a[1][2], 'gameMapPanel', 'no left panels: map'); eq(a[1][3], 'left', 'map left edge')
 
+-- UI audit 2026-12-16: docked under the minimap when it floats over the map and there is room
+do
+  local map = { x = 0, y = 0, width = 1280, height = 720 }
+  local x, y = V.trackerDock(map, { x = 1100, y = 0, width = 180, height = 137 }, 220, 120, 8, 600)
+  eq(x, 1060, 'right aligned with the minimap'); eq(y, 145, 'under it with the gap')
+  eq(V.trackerDock(map, { x = 1290, y = 0, width = 180, height = 137 }, 220, 120, 8, 600), nil, 'minimap in a side panel: not docked')
+  eq(V.trackerDock(map, { x = 1100, y = 0, width = 180, height = 137 }, 220, 500, 8, 600), nil, 'too tall for the room under it')
+  eq(V.trackerDock(map, nil, 220, 120, 8, 600), nil, 'no minimap')
+  eq(V.trackerDock(map, { x = 1100, y = 0, width = 0, height = 0 }, 220, 120, 8, 600), nil, 'a closed minimap')
+  local x2 = V.trackerDock(map, { x = 10, y = 0, width = 100, height = 100 }, 220, 120, 8, 600)
+  eq(x2, 0, 'never left of the map')
+  eq(V.hideForChat(true, true), true, 'phone with the chat open: hidden')
+  eq(V.hideForChat(true, false), false, 'phone, chat closed: shown')
+  eq(V.hideForChat(false, true), false, 'desktop: shown')
+end
+
 -- V38: a tall tracker stays under the character plate and buff bar
 eq(V.trackerTopMargin(-80, 720, 200, 150), nil, 'short tracker: centred')
 eq(V.trackerTopMargin(-80, 720, 440, 150), 230, 'tall tracker: top under the plate')

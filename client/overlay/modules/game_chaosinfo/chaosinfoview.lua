@@ -167,9 +167,12 @@ function V.param(template, field)
   return (template:gsub('%$', function() return value end))
 end
 
--- "warrior|juggernaut" -> {"Warrior", "Juggernaut"} (choice list), values in lower case
-function V.vocationOptions(words)
+-- "warrior|juggernaut" -> {"Warrior", "Juggernaut"} (choice list), values in lower case; `first` (optional) is a
+-- leading entry with the value '' so the list does not read as the character's own class (audit 25: a Necromancer saw
+-- "Warrior"), and Change Vocation asks for a pick
+function V.vocationOptions(words, first)
   local out = {}
+  if first then out[1] = { text = first, value = '' } end
   for w in tostring(words or ''):gmatch('[^|]+') do
     out[#out + 1] = { text = w:sub(1, 1):upper() .. w:sub(2), value = w:lower() }
   end

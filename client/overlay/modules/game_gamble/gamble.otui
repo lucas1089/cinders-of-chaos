@@ -57,7 +57,7 @@ GambleCell < UIWidget
     margin-top: 3
     margin-left: 6
     width: 56
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #9b8c77
     text-align: left
     phantom: true
@@ -68,7 +68,7 @@ GambleCell < UIWidget
     anchors.left: slot.right
     anchors.right: parent.right
     margin-right: 6
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #f0e4d0
     text-align: right
     phantom: true
@@ -81,7 +81,7 @@ GambleCell < UIWidget
     margin-top: 2
     margin-left: 6
     margin-right: 6
-    font: verdana-11px-antialised
+    font: verdana-11px-rounded
     color: #e3c04f
     text-align: right
     phantom: true

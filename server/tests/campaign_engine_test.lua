@@ -161,6 +161,9 @@ local function mkPlayer(name, account, pos, group)
 	function p:getParty() return self.party end
 	function p:getGroup() local g = self.group return {getId = function() return g end} end
 	function p:teleportTo(q) self.pos = Position(q.x, q.y, q.z) end
+	p.bank = 0
+	function p:getBankBalance() return self.bank end
+	function p:setBankBalance(v) self.bank = v end
 	creatures[p.id] = p
 	players[#players + 1] = p
 	return p
@@ -252,7 +255,8 @@ local function lua(v, ind)
 end
 local DATA = {
 	schema = "chaos-campaign/1", world = MAP, name = "Test Realm",
-	acts = {{id = "a1", name = "Act One", zones = {"z1"}}, {id = "a2", name = "Act Two", zones = {"z2"}}},
+	acts = {{id = "a1", name = "Act One", zones = {"z1"}}, {id = "a2", name = "Act Two", zones = {"z2"}},
+		{id = "a3", name = "Chapter One", zones = {"z4"}, post = true}},
 	zones = {
 		{id = "z1", name = "Ash Fields", act = "a1", level = {8, 20}, start = {100, 100, 7},
 			boss = {name = "The Rot King", room = {104, 104, 110, 110, 7}, at = {107, 107, 7}},
@@ -263,6 +267,10 @@ local DATA = {
 				{copy = 1, area = "z2#1", dx = 100, box = {300, 200, 320, 220}, start = {310, 210, 7}, cap = 2}}},
 		{id = "z3", name = "Cinder Road", act = "a1", level = {12, 20}, start = {410, 410, 7},
 			copies = {{copy = 0, area = "z3", box = {400, 400, 420, 420}, start = {410, 410, 7}, cap = 50}}},
+		-- O1052: a post-campaign act after the last act, sealed by the last act's boss
+		{id = "z4", name = "Broken Coast", act = "a3", level = {400, 450}, start = {610, 610, 7},
+			boss = {name = "Vharzul the Verdant Eye", room = {612, 612, 618, 618, 7}, at = {615, 615, 7}},
+			copies = {{copy = 0, area = "z4", box = {600, 600, 620, 620}, start = {610, 610, 7}, cap = 50}}},
 	},
 	gates = {
 		{id = "g1", aid = 47110, kind = "portal", at = {95, 95, 7}, to = {210, 210, 7}, boss = "The Rot King",
@@ -283,6 +291,11 @@ local DATA = {
 		{kind = "quest", npc = "Warden Ysolde", at = {50, 44, 7}, city = "hold"},
 		{kind = "bogus", npc = "Someone", at = {58, 58, 7}, city = "hold"},
 		{kind = "gambler", npc = "Bad<Name>", at = {58, 56, 7}, city = "hold"}},
+	-- O1030: the stalls of the market: one keeper its own system places, one the campaign places (same spot as npcs)
+	shops = {{npc = "Keeper of Trials", city = "hold", town = 1, trade = "arms", stall = "stall_keeper_of_trials",
+		at = {58, 42, 7}, talk = {{58, 44, 7}}, sign = {57, 45, 7}, sign_id = 5348, text = "Salão das Provações\nHall of Trials"},
+		{npc = "Mordecai Ashwager", city = "hold", town = 1, trade = "tavern", stall = "stall_mordecai_ashwager", at = {56, 50, 7}},
+		{npc = "Cantor Velith", city = "hold", town = 1, trade = "lore", stall = "stall_cantor_velith", at = {54, 42, 7}}},
 }
 floor(40, 40, 60, 60, 7)
 floor(90, 90, 110, 110, 7)
@@ -297,6 +310,8 @@ local roomB = mkTeleport(53, 52, 7, {x = 210, y = 210, z = 7})
 tiles[key(48, 48, 7)].items[1] = mkItem(1650) -- a statue on the first stone spot
 local gateSign = mkItem(1438)       -- O974: the sign at the entry of act 2
 tiles[key(106, 101, 7)].items[1] = gateSign
+local stallSign = mkItem(5348)      -- O1030: the sign at the door of a stall
+tiles[key(57, 45, 7)].items[1] = stallSign
 
 local file = os.tmpname()
 local fh = assert(io.open(file, "w"))
@@ -334,15 +349,33 @@ eq(timers[1].ms, cfg.npcs.delayMs, "after the per-temple placements")
 eq(#X.idx.npcs, 3, "the plan: three NPCs of known kinds with a file name")
 local lb = mkNpc("Loot Buyer", {x = 47, y = 51, z = 7})
 standingNpcs[#standingNpcs + 1] = lb
+local kt = mkNpc("Keeper of Trials", {x = 52, y = 49, z = 7}) -- trials.lua put it by the temple (an older world)
+standingNpcs[#standingNpcs + 1] = kt
 timers[1].fn()
 local made = {}
 for _, o in ipairs(npcsMade) do made[#made + 1] = o.name .. "@" .. o.pos.x .. "," .. o.pos.y end
-eq(table.concat(made, " "), "Mordecai Ashwager@56,50 Warden Ysolde@50,44", "the city NPCs placed on their spots")
+eq(table.concat(made, " "), "Mordecai Ashwager@56,50 Warden Ysolde@50,44 Cantor Velith@54,42", "the city NPCs placed on their spots, the stall NPC no placer put down too")
 timers[2].fn()
-eq(#npcsMade, 2, "a second run places none again (they stand there)")
+eq(#npcsMade, 3, "a second run places none again (they stand there)")
 -- O991: the temple placer's Loot Buyer stood 3 tiles off its spot: it was moved onto the spot, not doubled
 eq(lb.pos.x .. "," .. lb.pos.y, "44,50", "the Loot Buyer of the temple placer moved onto its city spot")
 check(lb.master and lb.master.x == 44 and lb.master.y == 50, "its master position is the spot (it walks home there)")
+-- O1030: the stalls
+eq(#X.idx.shops, 3, "the stall plan")
+local st = stallSign.attr and stallSign.attr[ITEM_ATTRIBUTE_TEXT or "text"]
+check(st == "Salão das Provações\nHall of Trials", "the stall's sign carries its words in pt-BR and English")
+eq(kt.pos.x .. "," .. kt.pos.y, "58,42", "the Keeper of Trials its own system placed went behind its stall's counter")
+check(kt.master and kt.master.x == 58, "its master position is the stall")
+eq(#npcsMade, 3, "a stall NPC of its own system is moved, never made twice")
+eq(npcsMade[3].name .. "@" .. npcsMade[3].pos.x .. "," .. npcsMade[3].pos.y, "Cantor Velith@54,42",
+	"Cantor Velith (base town 11, no city of the world) stands in his stall")
+local sp = X.shopSpot("keeper of trials", Position(50, 50, 7))
+check(sp and sp.x == 58 and sp.y == 42 and sp.z == 7, "shopSpot: the stall by the temple")
+local sp2 = X.shopSpot("Keeper of Trials", nil, 1)
+check(sp2 and sp2.x == 58, "shopSpot: the stall by the town id")
+local sp3 = X.shopSpot("Keeper of Trials", Position(1, 1, 7))
+check(sp3 and sp3.x == 58 and sp3.y == 42, "shopSpot: an NPC asked for another town stands in its one stall (the world's map)")
+check(X.shopSpot("Loot Buyer", Position(50, 50, 7)) == nil, "shopSpot: no stall for an NPC with none")
 
 local step = steps[1].onStepIn
 local function stepOn(p, pos, from, aid)
@@ -621,6 +654,128 @@ globals.ChaosCampaignWatch.onThink()
 for i = 1, 3 do killAt(Q2, 100 + i, 100) end
 for i = 1, 3 do killAt(Q2, 405 + i, 405) end
 eq(bit(Q2, ST.acts), 1, "a boss killed before its step completes the act once the steps before it are done")
+
+-- ---------------------------------------------------------------- O1038: levels, rewards, party credit, skip, tracker
+do
+	ChaosOpcodes.goals = ChaosOpcodes.goals or 99
+	local gave = {}
+	Chaos.giveOrInbox = function(p, id, n) gave[#gave + 1] = {p = p, id = id, n = n} end
+	ItemType = function(id) return {getName = function() return "item " .. id end} end
+	local resumed = {}
+	ChaosMainQuest = ChaosMainQuest or {}
+	local oldResume = ChaosMainQuest.resumeAfterCampaign
+	ChaosMainQuest.resumeAfterCampaign = function(p) resumed[#resumed + 1] = p end
+	local function leveled(name, acc, pos, lv)
+		local p = mkPlayer(name, acc, pos)
+		p.level = lv
+		function p:getLevel() return self.level end
+		return p
+	end
+	-- Q1 (above) finished both acts: act 1 paid its row, act 2 its row and the final (the campaign's Vael)
+	-- a fresh character at level 5: the first kill step (Ash Fields, band 8-20) is held, no zone below: no hunt named
+	local L = leveled("Lowe", 110, {x = 50, y = 44, z = 7}, 5)
+	registry.ChaosCampaignLogin.onLogin(L)
+	globals.ChaosCampaignWatch.onThink()
+	eq(bit(L, ST.step), 2, "the talk step is never held")
+	check(last(L):find("level 8", 1, true) and last(L):find("Ash Fields", 1, true), "the kill step waits for level 8: " .. last(L))
+	for i = 1, 3 do killAt(L, 100 + i, 100) end
+	eq(bit(L, ST.step), 2, "held: the kills count, the step waits")
+	eq(bit(L, ST.kills), 3, "the kills are kept")
+	L.level = 9
+	globals.ChaosCampaignWatch.onThink()
+	eq(bit(L, ST.step), 3, "the level reached: the step is done at the next look")
+	-- step 3 (Cinder Road, 12): held at 9, the hunt of its band named (Ash Fields holds 9)
+	check(last(L):find("level 12", 1, true) and last(L):find("Ash Fields", 1, true) and last(L):find("Cinder Road", 1, true),
+		"the next step names the hunt of the character's band: " .. last(L))
+	local g = X.guideTarget(L)
+	check(g and g.n == "Ash Fields", "the wisp points at the hunt of the band")
+	L.pos = Position(100, 100, 7)
+	check(X.guideTarget(L) == nil, "standing there: nowhere")
+	-- the tracker: a welcome row on the goals opcode with the step's text and the place
+	local row
+	for i = #sent, 1, -1 do
+		if sent[i].player == L and sent[i].action == "welcome" then row = sent[i].data.rows[1] break end
+	end
+	check(row and row.title:find("level 12", 1, true), "the tracker row of the open step")
+	eq(sent[#sent].opcode, ChaosOpcodes.goals, "on the goals opcode")
+	local st = X.questState(L)
+	check(st and #st.chapters == 2 and st.steps[3].state == "open" and st.steps[1].state == "done" and st.steps[5].state == "todo",
+		"the chapter window: two acts, the open step")
+	eq(st.steps[3].level, 12, "a step carries its level")
+	-- party credit: a member in range that dealt damage counts, one too far or idle does not, each kill once
+	L.level = 20
+	globals.ChaosCampaignWatch.onThink()
+	local M1 = leveled("Mena", 111, {x = 50, y = 44, z = 7}, 20)
+	local M2 = leveled("Moss", 112, {x = 50, y = 44, z = 7}, 20)
+	local M3 = leveled("Mute", 113, {x = 50, y = 44, z = 7}, 20)
+	for _, p in ipairs({M1, M2, M3}) do
+		registry.ChaosCampaignLogin.onLogin(p)
+		globals.ChaosCampaignWatch.onThink()
+		p.storage[ST.base + ST.step] = 3
+	end
+	L.pos, M1.pos, M2.pos, M3.pos = Position(405, 410, 7), Position(408, 410, 7), Position(405, 410, 6), Position(409, 409, 7)
+	mkParty(L, {M1, M2, M3})
+	local before = {bit(L, ST.kills), bit(M1, ST.kills), bit(M2, ST.kills), bit(M3, ST.kills)}
+	local mon = mkMonster("Rat", {x = 406, y = 410, z = 7})
+	mon.damage[M1.id] = {total = 5}
+	mon.damage[M2.id] = {total = 5}
+	registry.ChaosCampaignKill.onKill(L, mon)
+	registry.ChaosCampaignKill.onKill(M1, mon) -- the most damage event of the same kill
+	eq(bit(L, ST.kills), before[1] + 1, "the killer counts once")
+	eq(bit(M1, ST.kills), before[2] + 1, "a member in range that dealt damage counts once")
+	eq(bit(M2, ST.kills), before[3], "a member on another floor does not")
+	eq(bit(M3, ST.kills), before[4], "a member that did nothing (no shared experience) does not")
+	L.party, M1.party, M2.party, M3.party = nil, nil, nil, nil
+	-- act rewards: Q1 finished both acts with quests on
+	local r1, r2 = cfg.quests.rewards[1], cfg.quests.rewards[2]
+	local want = X.goldOf(r1) + X.goldOf(r2) + cfg.quests.final.gold
+	check(X.goldOf(r1) > 0, "an act row pays gold")
+	eq(Q1.bank, want, "Q1: act 1, act 2 and the final gold")
+	local n1 = 0
+	for _, it in ipairs(gave) do if it.p == Q1 then n1 = n1 + it.n end end
+	check(n1 == 0, "Q1 finished before the items mock (the items went through the inbox path)")
+	-- a new run: the reward is paid once, the final calls the main quest's Chapter 8
+	local R = leveled("Rook", 120, {x = 107, y = 106, z = 7}, 30)
+	R.storage[ST.base + ST.step] = 4
+	local rk = mkMonster("The Rot King", {x = 107, y = 107, z = 7})
+	rk.damage[R.id] = {total = 10}
+	R.storage[ST.base + ST.step] = 1
+	R.pos = Position(50, 44, 7)
+	globals.ChaosCampaignWatch.onThink()
+	for i = 1, 3 do killAt(R, 100 + i, 100) end
+	for i = 1, 3 do killAt(R, 405 + i, 405) end
+	R.pos = Position(106, 106, 7)
+	registry.ChaosCampaignBossDeath.onDeath(rk, nil, R, R)
+	eq(bit(R, ST.acts), 1, "act 1 done")
+	eq(R.bank, X.goldOf(r1), "act 1 paid its gold")
+	local items = 0
+	for _, it in ipairs(gave) do if it.p == R then items = items + it.n end end
+	eq(items, 1, "and its Orb of Awakening")
+	registry.ChaosCampaignBossDeath.onDeath(rk, nil, R, R)
+	eq(R.bank, X.goldOf(r1), "never twice")
+	R.pos = Position(50, 44, 7)
+	globals.ChaosCampaignWatch.onThink()
+	R.pos = Position(310, 210, 7)
+	globals.ChaosCampaignWatch.onThink()
+	local gr = mkMonster("Grael", {x = 312, y = 212, z = 7})
+	gr.damage[R.id] = {total = 10}
+	registry.ChaosCampaignBossDeath.onDeath(gr, nil, R, R)
+	eq(bit(R, ST.acts), 3, "the last act done")
+	eq(R.bank, X.goldOf(r1) + X.goldOf(r2) + cfg.quests.final.gold, "the last act pays its row and the final")
+	check(resumed[#resumed] == R, "the main quest's Chapter 8 is asked to take over")
+	-- the account skip: an alt of R's account standing in act 2's zone plays act 2 (act 1 skipped, unpaid)
+	local alt2 = leveled("Rook Alt", 120, {x = 210, y = 210, z = 7}, 25)
+	registry.ChaosCampaignLogin.onLogin(alt2)
+	eq(bit(alt2, ST.acts), 1, "the skip sets the bits of the acts before")
+	eq(alt2.bank, 0, "a skipped act pays nothing")
+	local stx = X.questState(alt2)
+	check(stx.steps[1].state == "done" and stx.chapters[2].done < stx.chapters[2].total, "the quest is on act 2")
+	local plainAlt = leveled("Newbie", 121, {x = 210, y = 210, z = 7}, 25)
+	registry.ChaosCampaignLogin.onLogin(plainAlt)
+	eq(bit(plainAlt, ST.acts), 0, "no skip for an account that did not finish")
+	ChaosMainQuest.resumeAfterCampaign = oldResume
+	for _, p in ipairs({alt2, plainAlt, R, L, M1, M2, M3}) do p.pos = Position(1, 1, 7) end -- out of the copies
+end
 cfg.quests.enabled = questsOn
 -- O974 (owner 2026-12-11): the open default: a new character goes through the act gates and into act 2's zone
 cfg.sealed = false
@@ -634,6 +789,31 @@ stepOn(O, {x = 95, y = 95, z = 7}, {x = 95, y = 94, z = 7}, 47110)
 check(O.pos.x == 210 and O.pos.y == 210, "open: an old world's gate portal lets a new character through")
 registry.ChaosCampaignLogout.onLogout(O)
 registry.ChaosCampaignLogout.onLogout(W)
+-- ---------------------------------------------------------------- O1052: a post-campaign act
+do
+	X.accounts[91] = {done = false, at = os.time()}
+	local R = mkPlayer("Reacher", 91, {x = 605, y = 605, z = 7})
+	globals.ChaosCampaignWatch.onThink()
+	check(R.pos.x == 210 and R.pos.y == 210, "on foot into a sealed chapter: back to the last zone of the act before")
+	local named = false
+	for _, m in ipairs(R.msgs) do
+		named = named or m:find("Grael", 1, true) ~= nil
+	end
+	check(named, "the refusal names the boss that opens it")
+	R.storage[actBit] = 3 -- the campaign's two acts done
+	R.pos = Position(605, 605, 7)
+	globals.ChaosCampaignWatch.onThink()
+	check(R.pos.x == 605 and R.pos.y == 605, "an open chapter keeps the character")
+	local vh = mkMonster("Vharzul the Verdant Eye", {x = 615, y = 615, z = 7})
+	callbacks.onSpawn(vh, vh.pos)
+	check(vh.events.ChaosCampaignBossDeath, "the chapter boss gets the death event")
+	vh.damage[R.id] = {total = 100}
+	R.bank = 0
+	registry.ChaosCampaignBossDeath.onDeath(vh, nil, R, R)
+	eq(R.storage[actBit], 7, "the chapter boss completes the chapter (no quest)")
+	eq(R.bank, 0, "a chapter pays no act reward (its point is bosspoints.lua's)")
+	registry.ChaosCampaignLogout.onLogout(R)
+end
 os.remove(file)
 print(string.format("campaign_engine_test: %d checks, %d failures", count, failures))
 if failures > 0 then

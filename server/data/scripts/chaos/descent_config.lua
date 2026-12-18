@@ -66,9 +66,10 @@ return {
 	wallId = "darkstone", -- dark stone bricks, a piece per wall tile (A.WALL_SETS; was 5648, a cave rock piece); the obsidian wall of the dark tile set when it is installed
 	basinId = 1481, -- coal basin in the hub corners
 	aid = {portal = 47701, exit = 47702, chest = 47703, shrine = 47704, merchant = 47705},
-	-- forcefield, reward chest (32311, the rift's own one-tile look; chestFallback 21584, the stock one, while 32311 is not
-	-- installed; was the plain chest 1740), blazing altar basin, stand
-	objects = {exit = 1387, chest = 32311, chestFallback = 21584, shrine = 12458, merchant = 10014},
+	-- forcefield, reward chest (32314, the Descent's own chest: the ember chest from client pair 122, 2026-12-17; chestOld 32313, the
+	-- event reward chest of O1032, then chestFallback 21584, the stock one, while it is not installed; was the plain chest 1740),
+	-- blazing altar basin, stand
+	objects = {exit = 1387, chest = 32314, chestOld = 32313, chestFallback = 21584, shrine = 12458, merchant = 10014},
 
 	-- ------------------------------------------------------------------ the run
 	rooms = {min = 8, max = 12},

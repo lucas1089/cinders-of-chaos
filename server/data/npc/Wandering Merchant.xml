@@ -4,7 +4,7 @@
      character and stop (perStop), said when the trade window opens (V35). -->
 <npc name="Wandering Merchant" script="wandering_merchant.lua" walkinterval="0" floorchange="0">
 	<health now="100" max="100" />
-	<look type="129" head="114" body="94" legs="113" feet="76" addons="3" />
+	<look type="974" head="76" body="59" legs="114" feet="114" addons="3" />
 	<parameters>
 		<parameter key="message_greet" value="Ah, |PLAYERNAME|! Fresh from the broken roads. Ask for a {trade}, I do not stay long." />
 		<parameter key="message_farewell" value="May the shards spare you, |PLAYERNAME|." />

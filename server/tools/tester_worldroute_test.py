@@ -156,6 +156,25 @@ for w in lg11:
     prev = w
 eq(bad, 0, 'legs: every leg is found within LEG_NODES')
 
+# Cross a block boundary. Two turns are possible, but only the upper
+# road stays clear. The sole route must still work when both are busy.
+roads = {(x, y, 7) for x in range(195, 316) for y in (0, 14)}
+roads.update((x, y, 7) for y in range(15) for x in (195, 315))
+start, goal = (195, 7, 7), (315, 7, 7)
+r = R.Router.from_grid(roads)
+direct = r.route(start, goal)
+spawns = [(x, 0, 7) for x in range(240, 270)]
+r.prefer_quiet_roads(spawns)
+quiet = r.route(start, goal)
+ok((255, 0, 7) in direct and (255, 14, 7) in quiet, 'take the quieter road')
+ok(steps_ok(quiet, r) and R.cheb(quiet[-1], goal) <= 1, 'continuous steps to the same goal')
+ok((255, 0, 7) in r.route(start, goal, avoid={(255, 14, 7)}), 'a pack cannot close the only road')
+r.prefer_quiet_roads([(x, y, 8) for x, y, z in spawns])
+eq(r.route(start, goal), direct, 'ignore other floors')
+r.prefer_quiet_roads(spawns)
+eq(r.route((240, 0, 7), (270, 0, 7)), R.Router.from_grid(roads).route((240, 0, 7), (270, 0, 7)), 'patrol stays direct')
+
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldroute_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

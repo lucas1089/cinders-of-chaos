@@ -20,11 +20,11 @@
     },
     {
       "en": "Each mastery in a build has an effect picked for it. You can change an effect later for the price of one node. Some effects give one spell of your class a free support effect; they take no rune socket.",
-      "pt-BR": "Cada maestria de uma build já vem com um efeito escolhido. Você pode trocar o efeito depois pelo preço de um nó. Alguns efeitos dão a uma magia da sua classe um efeito de suporte de graça; eles não ocupam socket de runa."
+      "pt-BR": "Cada maestria de uma build já vem com um efeito escolhido. Você pode trocar o efeito depois pelo preço de um nó. Alguns efeitos dão a uma magia da sua classe um efeito de suporte de graça; eles não ocupam encaixe de runa."
     },
     {
       "en": "A code of another class is refused. Monk, Necromancer and Templar lines share one class mark in the code: the game still stops nodes your class cannot hold.",
-      "pt-BR": "O código de outra classe é recusado. As linhas Monk, Necromancer e Templar compartilham uma só marca de classe no código: o jogo ainda barra os nós que a sua classe não pode ter."
+      "pt-BR": "O código de outra classe é recusado. As linhas Monge, Necromante e Templário compartilham uma só marca de classe no código: o jogo ainda barra os nós que a sua classe não pode ter."
     }
   ],
   "headings": {
@@ -561,7 +561,7 @@
       "name": "Berserker",
       "line": {
         "en": "The Warrior who hits: two-handers, rage and leech.",
-        "pt-BR": "O Warrior que bate: duas mãos, fúria e roubo de vida."
+        "pt-BR": "O Guerreiro que bate: duas mãos, fúria e roubo de vida."
       },
       "builds": [
         {
@@ -1875,7 +1875,7 @@
       "name": "Illusionist",
       "line": {
         "en": "The Mystic of curses, illusions and the party.",
-        "pt-BR": "O Mystic das maldições, das ilusões e do grupo."
+        "pt-BR": "O Místico das maldições, das ilusões e do grupo."
       },
       "builds": [
         {
@@ -1910,7 +1910,7 @@
           "spells": ["Hall of Mirrors", "Lucid Reverie", "Mirror Mend", "Verdant Sanctuary"],
           "gear": {
             "en": "A wand or rod, and robes with mana and magic level: your heals and marks are the build.",
-            "pt-BR": "Uma varinha ou cajado, e vestes com mana e magic level: suas curas e marcas são a build."
+            "pt-BR": "Uma varinha ou cajado, e vestes com mana e nível mágico: suas curas e marcas são a build."
           },
           "cards": {
             "set": "Death",
@@ -2985,7 +2985,7 @@
       "name": "Shadowfist",
       "line": {
         "en": "The Monk of crits and speed.",
-        "pt-BR": "O Monk dos críticos e da velocidade."
+        "pt-BR": "O Monge dos críticos e da velocidade."
       },
       "builds": [
         {
@@ -3647,7 +3647,7 @@
       "name": "Lich",
       "line": {
         "en": "The Necromancer of curses and the shade.",
-        "pt-BR": "O Necromancer das maldições e da sombra."
+        "pt-BR": "O Necromante das maldições e da sombra."
       },
       "builds": [
         {
@@ -3865,7 +3865,7 @@
       "name": "Bone Lord",
       "line": {
         "en": "The Necromancer of the great army.",
-        "pt-BR": "O Necromancer do grande exército."
+        "pt-BR": "O Necromante do grande exército."
       },
       "builds": [
         {
@@ -4171,11 +4171,11 @@
           },
           "what": {
             "en": "Shield, resistances and the Templar aura.",
-            "pt-BR": "Escudo, resistências e a aura do Templar."
+            "pt-BR": "Escudo, resistências e a aura do Templário."
           },
           "style": {
             "en": "No keystone, only walls. A shield, health, resistances and the Templar aura make a Templar who does not fall. There is little damage, so it suits a party that needs someone to stand in front.",
-            "pt-BR": "Sem keystone, só muralhas. Um escudo, vida, resistências e a aura do Templar fazem um Templar que não cai. O dano é pouco, então serve a um grupo que precisa de alguém na frente."
+            "pt-BR": "Sem keystone, só muralhas. Um escudo, vida, resistências e a aura do Templário fazem um Templário que não cai. O dano é pouco, então serve a um grupo que precisa de alguém na frente."
           },
           "price": {
             "en": "Little damage of your own.",
@@ -4617,7 +4617,7 @@
           "spells": ["Lay on Hands", "Vow of Mending", "Aegis of Faith", "Mantle of Dawn"],
           "gear": {
             "en": "A sword or club and a shield, with magic level on your armour: the warden heals better for it.",
-            "pt-BR": "Uma espada ou clava e um escudo, com magic level na armadura: o guardião cura melhor assim."
+            "pt-BR": "Uma espada ou clava e um escudo, com nível mágico na armadura: o guardião cura melhor assim."
           },
           "cards": {
             "set": "Death",
