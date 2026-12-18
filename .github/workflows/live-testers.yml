@@ -92,7 +92,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       LT_MODE: ${{ inputs.mode }}
       LT_WORLD: ${{ inputs.world }}
-      LT_ONLY: ${{ inputs.only }}
       LT_BOSS: ${{ inputs.boss }}
       LT_BOTS: ${{ inputs.bots }}
       LT_MINUTES: ${{ inputs.minutes }}
@@ -102,6 +101,9 @@ jobs:
       LT_WIDE: ${{ inputs.wide_spell_ids }}
     steps:
       - name: Check the inputs
+        # LT_ONLY only here: a job env name would beat the value this step writes to GITHUB_ENV.
+        env:
+          LT_ONLY: ${{ inputs.only }}
         run: |
           case "$LT_MODE" in
             guided | checks | worldwalk) ;;
@@ -144,6 +146,8 @@ jobs:
             fi
             echo "LT_ONLY=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
             echo "UL_TESTER_CLASSES=${BASH_REMATCH[2]}" >> "$GITHUB_ENV"
+          elif [ -n "$LT_ONLY" ]; then
+            echo "LT_ONLY=$LT_ONLY" >> "$GITHUB_ENV"
           fi
           if [ -n "$LT_BOSS" ] && ! [[ "$LT_BOSS" =~ ^[A-Za-z0-9\ \',-]{1,40}$ ]]; then
             echo "::error::boss must be a boss name of letters, spaces and , ' - (at most 40)"

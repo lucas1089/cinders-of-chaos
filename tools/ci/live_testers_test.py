@@ -428,6 +428,9 @@ class Workflow(unittest.TestCase):
         wf = read(os.path.join(REPO, '.github', 'workflows', 'live-testers.yml'))
         self.assertIn('- worldwalk', wf)
         script = wf.split('Check the inputs', 1)[1].split('run: |', 1)[1].split('      - name:', 1)[0]
+        # a job env LT_ONLY would beat the step's GITHUB_ENV line in every later step
+        job_env = wf.split('\n    env:\n', 1)[1].split('\n    steps:', 1)[0]
+        self.assertNotIn('LT_ONLY', job_env)
         # Windows may have only the WSL stub on PATH; Linux CI always runs this.
         if shutil.which('bash') and subprocess.run(['bash', '-c', 'true'], capture_output=True).returncode == 0:
             with tempfile.TemporaryDirectory() as folder:
@@ -436,7 +439,10 @@ class Workflow(unittest.TestCase):
                            LT_LEVELS='8', LT_ONLY='story:Ranger', LT_BOSS='', LT_SWITCHES='', GITHUB_ENV=path)
                 subprocess.run(['bash', '-c', script], env=env, check=True)
                 self.assertEqual(read(path).splitlines(), ['LT_ONLY=story', 'UL_TESTER_CLASSES=Ranger'])
-                env.update(LT_BOTS='2', GITHUB_ENV=os.path.join(folder, 'env2'))
+                env.update(LT_ONLY='act:a,city', GITHUB_ENV=os.path.join(folder, 'plain'))
+                subprocess.run(['bash', '-c', script], env=env, check=True)
+                self.assertEqual(read(env['GITHUB_ENV']).splitlines(), ['LT_ONLY=act:a,city'])
+                env.update(LT_ONLY='story:Ranger', LT_BOTS='2', GITHUB_ENV=os.path.join(folder, 'env2'))
                 self.assertNotEqual(subprocess.run(['bash', '-c', script], env=env, capture_output=True).returncode, 0)
         else:
             print('SKIP story:Ranger inputs check: needs bash')
