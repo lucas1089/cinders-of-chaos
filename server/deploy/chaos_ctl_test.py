@@ -177,14 +177,26 @@ TESTS = ('test_journey', 'test_testers', 'test_auto_update', 'test_engine_build'
          'test_realmwar_swap', 'test_spawn_data', 'test_failsafe', 'test_season_builds')
 
 
-def run_one(name):
+TEST_TIMEOUT = 600  # seconds for one test function (the slowest takes ~40 s); a stuck one fails instead of hanging the run
+
+
+def run_one(name, timeout=TEST_TIMEOUT):
     """`this file --one NAME`: (exit status, output). The output goes to a file, not a pipe: a test leaves processes
-    behind (a fake engine's sleep 600, the background commands of chaos-ctl.sh) that would hold a pipe open"""
+    behind (a fake engine's sleep 600, the background commands of chaos-ctl.sh) that would hold a pipe open. Past the
+    timeout the test process is killed (what it started may live on) and the run gets a FAIL line with its output"""
     with tempfile.TemporaryFile('w+') as out:
-        code = subprocess.run([sys.executable, '-I', os.path.abspath(__file__), '--one', name], stdin=subprocess.DEVNULL,
-                              stdout=out, stderr=subprocess.STDOUT).returncode
+        try:
+            code = subprocess.run([sys.executable, '-I', os.path.abspath(__file__), '--one', name],
+                                  stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, timeout=timeout).returncode
+        except subprocess.TimeoutExpired:
+            code = None
         out.seek(0)
-        return code, out.read()
+        text = out.read()
+    if code is None:
+        text += '%sFAIL %s: still running after %d s, killed\n' % ('' if not text or text.endswith('\n') else '\n',
+                                                                   name, timeout)
+        code = 1
+    return code, text
 
 
 def start_tests():
