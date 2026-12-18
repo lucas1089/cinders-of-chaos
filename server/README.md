@@ -29332,6 +29332,38 @@ Example: `examples/frostmere_drifts.json` (a snow field for levels 900-1000, ice
 twice and in Lua 5.3, two tones, big blobs, no straight blob edge over 8 tiles, the field off, a lava cave with tones,
 the refusals and the dungeon warning).
 
+## Small set pieces (O1054) (`area_plan_decor.py` `Dresser.set_pieces`, plan field `set_pieces`)
+
+Lessons of the owner's reference pictures (docs/MAP_GUIDE.md "Shrine of four", "Guards at the crossing", "Statue
+gallery", "Plazas with a centre", "Treasure spots"): small built pieces a player reads as made on purpose. Off by
+default; absent, a plan keeps its bytes.
+
+- `"set_pieces": {"shrines": 1, "plazas": 0, "galleries": 0, "guards": true, "treasure": 2}` (all optional, the
+  defaults shown). Only decoration kit groups (`decor_kits.json`), no new id: `statues`, `guardians`, `altars`,
+  `stone_pillars` / `marble_pillar`, `cracks`, `crates`, `barrels` and the biome kit's blocking lights (else
+  `coal_basin`).
+- Shrine of four: a statue on a 3 x 3 patch of cracks, a light at each corner of the 5 x 5 square round it. Plaza: a
+  guardian statue in the middle, a diamond of cracks round it, four pillars of one look on the axes three tiles out.
+  Gallery: two rows of three statues two tiles off the aisle, a crack patch on the aisle in front of each, an altar at
+  the head with a light on each side; west-east or north-south, the aisle open end to end.
+- Where: the open tiles of the zones (no boss room, off the paths), the zone with the fewest pieces first, then the
+  most open, then the nearest the zone's middle; 14 tiles (shrines) or 16 tiles (plazas, galleries) apart.
+- Guards: a pair of statues of one look two tiles past each end of a bridge (three when two is taken), beside its
+  width, and on both sides of the outside row of each walled building's door. They may stand on a path or by a door.
+- Treasure: a crate in a nook (a zone tile walled on five sides or more, off the paths), a barrel beside it when it
+  fits, 8 tiles apart, one a zone first. Nothing a player can pick up.
+- Every piece goes down whole or not at all: free tiles (the generator's loose grass makes way, a piece of another
+  pass does not), not on a protected tile (spawn, door outside, teleport, crossing, NPC, chest), not next to one (but the
+  guards), no blocking piece on a lane, and after the piece every tile the walk reached before is still reached, else it
+  is taken back. One look per group inside a piece.
+- The manifest's `stats.set_pieces`: `placed` (kind, zone, at, pieces; guards with `by` bridge or door) and `refused`
+  (kind, wanted / laid or the pair's tiles, why).
+
+Example: `examples/ashvigil_reliquary.json` (an open waste cut by a river for levels 120-220: three shrines, a plaza,
+a gallery, guards at three bridge ends, four treasure nooks). Test: `python3 -I server/tools/area_plan_setpieces_test.py`
+(QA, reach, border gaps, map tile and look audits, the same bytes twice and in Lua 5.3, the shape of every piece, the
+village with door guards, the refusals and the schema).
+
 ## Island hunts (O1054) (`areagen_core.lua` `def.water.sea` and `water.lava`, plan field `islands`)
 
 A lesson of the owner's reference volcano hunts (docs/MAP_GUIDE.md "Island hunt in a lava sea"): a whole hunt as land

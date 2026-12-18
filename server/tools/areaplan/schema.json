@@ -321,6 +321,18 @@
         }
       }
     },
+    "set_pieces": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "small set pieces of the decoration kit groups, each whole or not at all, none on a path, a spawn or a special tile, none cutting a way (O1054, server/README.md \"Small set pieces (O1054)\"); placements and refusals go to the manifest's stats.set_pieces; absent: none, a held plan keeps its tiles",
+      "properties": {
+        "shrines": {"type": "integer", "minimum": 0, "maximum": 4, "description": "a statue on a cracked patch with a light at each corner (default 1)"},
+        "plazas": {"type": "integer", "minimum": 0, "maximum": 3, "description": "a focal statue ringed by four pillars on a diamond of cracked tiles (default 0)"},
+        "galleries": {"type": "integer", "minimum": 0, "maximum": 2, "description": "two rows of three statues on cracked patches, a lit altar at the head (default 0)"},
+        "guards": {"type": "boolean", "description": "a pair of guardian statues at each bridge end and beside each building door (default true)"},
+        "treasure": {"type": "integer", "minimum": 0, "maximum": 8, "description": "crates and a barrel in nooks off the paths (default 2)"}
+      }
+    },
     "repair_reach": {
       "type": "boolean",
       "description": "join walkable pockets cut off from the main region to it by the shortest carved link instead of closing them with rock (O738, server/README.md \"Area planner candidates and reach repair (O738)\"); default false, so a held plan keeps its tiles"
