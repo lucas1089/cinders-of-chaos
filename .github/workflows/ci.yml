@@ -3420,6 +3420,11 @@ jobs:
       - name: Area planner, O1054, world generator, campaign audit and imports (parallel)
         run: |
           python3 -I tools/ci/run_parallel.py --name areaplan <<'EOF'
+          # World generator, campaign audit and world install (longest first so all 4 cores start heavy work at t=0)
+          python3 -I server/tools/campaign_audit.py server/tools/areaplan/world/examples/campaign_world.json --check --quiet   # every zone of the campaign example passes the map audits (O968, about 3 min)
+          python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
+          python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops
+          python3 -I server/tools/install_world_test.py   # install a generated world in place of the base map (O963): checks, audits, copy, config, marker, backups, revert, install_all step world and the skipped base map steps; the campaign data of O965 (data/lib/chaos_campaign.lua)
           # Area planner core, buildings, water, plateaus and O1054 steps 1-6
           python3 -I server/tools/area_planner_test.py
           python3 -I server/tools/area_plan_buildings_test.py   # parametric buildings (O515): prefabs, layouts, door sides, the village example, QA
@@ -3434,11 +3439,6 @@ jobs:
           python3 -I server/tools/area_plan_rank_test.py   # candidate ranking and reach numbers (O738)
           python3 -I server/tools/area_plan_plateau_test.py   # plateaus and cliffs over several floors with ramps (O744): shapes, cliff and lip, the highland example, QA
           python3 -I server/tools/area_plan_waterfall_test.py   # waterfalls down the plateau cliffs (O943): sets by biome, the pair 116 gate, the waterfall highland example, QA, reach, tile and look audits
-          # World generator, campaign audit and world install
-          python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
-          python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops
-          python3 -I server/tools/campaign_audit.py server/tools/areaplan/world/examples/campaign_world.json --check --quiet   # every zone of the campaign example passes the map audits (O968, about 3 min)
-          python3 -I server/tools/install_world_test.py   # install a generated world in place of the base map (O963): checks, audits, copy, config, marker, backups, revert, install_all step world and the skipped base map steps; the campaign data of O965 (data/lib/chaos_campaign.lua)
           # Map editor world and layout tools, style learning, imports and event NPCs
           python3 -I mapeditor/tools/world_form_test.py   # the map editor's New world specs (O856, worldgen_core_test.cpp vectors) taken by the generator; the small form builds clean
           python3 -I mapeditor/tools/pack_worldgen_test.py   # the generator files the editor package ships (O856): a world built from the pack alone, the runtime unpack and pins
@@ -3482,9 +3482,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install numpy
-        # python3-numpy: brush_from_sample_test reads synthetic OTBM samples with tools/map/otbm.py (O741)
-        run: bash tools/ci/apt_install.sh python3-numpy
+      - name: Install Lua 5.3, LuaJIT and numpy
+        # lua5.3 / luajit: plan_export_test and gen_editor_brushes_test; python3-numpy: brush_from_sample_test (O741)
+        run: bash tools/ci/apt_install.sh lua5.3 luajit python3-numpy
 
       - name: Map editor cores, tools and brushes (parallel)
         run: |
