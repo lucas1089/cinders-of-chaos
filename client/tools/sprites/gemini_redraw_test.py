@@ -276,11 +276,31 @@ def test_provenance():
         G.save(figure(3, canvas=64, x=26, y=22, w=12, h=36), own[1])
         ok(refused(ref, d, [], 'differs from HEAD'), 'a committed file changed on disk is refused')
 
+        G.write_ref(ref, own, repo=d)
+        git(d, 'checkout', '-q', '--', OWN + 'npc_1.png')
+        lay = G.write_ref(ref, own, repo=d)
+        forged = figure(3, canvas=64, x=26, y=22, w=12, h=36)          # stands in for a purchased picture
+        rgb = G.upscale(G.ref_sheet([forged, forged], lay))
+        G.save(np.dstack([rgb, np.full(rgb.shape[:2], 255, np.uint8)]), ref)
+        lay['sent_sha256'] = G.sha256_file(ref)
+        with open(os.path.splitext(ref)[0] + '.json', 'w') as f:
+            json.dump(lay, f)
+        ok(refused(ref, d, [], 'not the sheet its sources make'), 'a REF.json written by hand over another sheet is refused')
+
+        for bad in (OWN + '../pack30_looks/pack.png', '/' + OWN + 'npc_0.png', OWN.replace('/', '\\') + 'npc_0.png',
+                    './' + OWN + 'npc_0.png'):
+            lay = G.write_ref(ref, own, repo=d)
+            lay['sources'][0]['path'] = bad
+            with open(os.path.splitext(ref)[0] + '.json', 'w') as f:
+                json.dump(lay, f)
+            ok(refused(ref, d, [], 'not a clean repository path'), 'the path %r is refused' % bad)
+        ok(G.clean_path(OWN + 'npc_0.png') == OWN + 'npc_0.png', 'a clean path passes')
+
         outside = os.path.join(tempfile.gettempdir(), 'gemini_redraw_outside.png')
         G.save(figure(7, canvas=64, x=26, y=22, w=12, h=36), outside)
         try:
             G.write_ref(ref, [outside], repo=d)
-            ok(refused(ref, d, [], 'not our own art'), 'a picture outside the repository is refused')
+            ok(refused(ref, d, [], 'not a clean repository path'), 'a picture outside the repository is refused')
         finally:
             os.remove(outside)
     ok(all(d.startswith('client/tools/sprites/art_import/') for d in G.OWN_ART), 'the own art folders are art_import folders')

@@ -19,7 +19,9 @@ size figure (31 to 39 px in a 64 px canvas, 2 x 2) fills its cell instead of a s
 `send` posts generateContent (the prompt and the sheet as inline data, responseModalities IMAGE, aspect 1:1, size 2K) and saves
 the first picture of the answer. The key is read from the environment only; nothing here is run in CI. Only OUR committed art goes
 out (AGENTS.md, CLAUDE.md "Monster art" Sources): `send` refuses a sheet without its REF.json, a sheet whose sha256 is not the
-recorded one, and a source frame that is not under OWN_ART (the folders of art drawn by us or for us from our words), not tracked by
+recorded one or not the sheet its sources make (it is built again from the HEAD bytes of every source with the recorded layout and
+compared pixel for pixel: a REF.json written by hand does not pass), and a source frame whose path is not a clean repository path
+(no absolute path, no '..', no backslash) under OWN_ART (the folders of art drawn by us or for us from our words), not tracked by
 git, or whose file differs from HEAD or from the recorded sha256. Purchased, donor, library and Drive art lies outside OWN_ART and is
 refused by the positive list. Every request is a row of LOG (date, model, the sheet and prompt sha256, the sources, the prompt) for
 the CREDITS row "Google Gemini image model".
@@ -51,8 +53,10 @@ import colorsys
 import csv
 import datetime
 import hashlib
+import io
 import json
 import os
+import posixpath
 import subprocess
 import sys
 
@@ -84,7 +88,9 @@ ACCENT_PX = 6                       # the least accent pixels a frame keeps (a h
 MODEL = 'gemini-3-pro-image-preview'
 API = 'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent'
 KEY_ENV = 'GEMINI_API_KEY'
-# the folders of our own art (repository paths): PixelLab drawings from our words, our earlier redraws, our code-drawn references
+# the folders of our own art (repository paths): PixelLab drawings from our words, our earlier redraws, our code-drawn references.
+# The list is the whole guard of `send`: a folder joins it only after a review of where every file in it came from, and a folder of
+# the list never takes an import of a pack, a donor client, the Drive or a library (those keep folders of their own)
 OWN_ART = tuple('client/tools/sprites/art_import/%s/' % d for d in (
     'class_redraw', 'oblique_monsters', 'pixellab_monsters', 'apex_monsters', 'campaign_bosses', 'fun_costumes', 'banana_monsters',
     'chest_looks/ref'))
@@ -156,6 +162,36 @@ def head_bytes(rel, repo=REPO):
         return None
 
 
+def clean_path(rel):
+    """the repository path when it is clean (relative, '/' separated, no '..', already normal), else None"""
+    if not rel or '\\' in rel or ':' in rel or rel.startswith('/') or os.path.isabs(rel):
+        return None
+    if '..' in rel.split('/') or posixpath.normpath(rel) != rel:
+        return None
+    return rel
+
+
+def rebuilt(lay, repo=REPO):
+    """the sheet (RGB) as `ref` makes it from the HEAD bytes of the recorded sources and the recorded layout, None when a source
+    cannot be read"""
+    frames = []
+    for s in lay['sources']:
+        b = head_bytes(s['path'], repo)
+        if b is None:
+            return None
+        a = np.array(Image.open(io.BytesIO(b)).convert('RGBA'))
+        if s.get('crop'):
+            x, y, w, h = s['crop']
+            if x < 0 or y < 0 or x + w > a.shape[1] or y + h > a.shape[0]:
+                return None
+            a = a[y:y + h, x:x + w]
+        frames.append(a)
+    try:
+        return upscale(ref_sheet(frames, lay))
+    except (ValueError, IndexError, KeyError):
+        return None
+
+
 def provenance_problems(ref_path, repo=REPO, own=OWN_ART):
     """why the sheet may not go to the model ([] when every frame is our committed art)"""
     lay_path = os.path.splitext(ref_path)[0] + '.json'
@@ -170,7 +206,10 @@ def provenance_problems(ref_path, repo=REPO, own=OWN_ART):
     if not src:
         out.append('%s names no source frames' % os.path.basename(lay_path))
     for s in src:
-        rel = s.get('path') or ''
+        rel = clean_path(s.get('path') or '')
+        if rel is None:
+            out.append('%r: not a clean repository path (absolute, .., or a backslash)' % s.get('path'))
+            continue
         if not any(rel.startswith(d) for d in own):
             out.append('%s: not our own art (only %s go to a generator)' % (rel, ', '.join(d.rstrip('/').split('art_import/', 1)[-1] for d in own)))
             continue
@@ -181,6 +220,11 @@ def provenance_problems(ref_path, repo=REPO, own=OWN_ART):
         disk = os.path.join(repo, rel)
         if sha256_bytes(head) != s.get('sha256') or not os.path.exists(disk) or sha256_file(disk) != s.get('sha256'):
             out.append('%s: differs from HEAD or from the recorded sha256' % rel)
+    if not out:
+        want = rebuilt(lay, repo)
+        got = np.array(Image.open(ref_path).convert('RGB'))
+        if want is None or want.shape != got.shape or not np.array_equal(want, got):
+            out.append('%s is not the sheet its sources make (built again from HEAD with the recorded layout)' % ref_path)
     return out
 
 

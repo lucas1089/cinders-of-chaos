@@ -580,7 +580,10 @@ Client: `client/tools/assemble_client.sh <base-client-dir> <out>` applies `base-
     The API key is a credential of the environment (request_credential for the Google host), never in a file, a command line or the repo.
   - One tool for every redraw: `client/tools/sprites/gemini_redraw.py` (`ref`, `send`, `cut`, `check`; test `gemini_redraw_test.py`, no service). Never a cut script of its own.
   - `send` holds the Sources rule by code: REF.json records each frame's repository path, crop and sha256 and the sha256 of the sheet.
-    It refuses a sheet without REF.json or changed after `ref`, and a frame outside `OWN_ART`, not tracked at HEAD or changed since.
+    It refuses a sheet without REF.json, changed after `ref` or not the one its sources make (built again from HEAD, pixel for pixel),
+    and a frame whose path is not clean (absolute, `..`, backslash), outside `OWN_ART`, not tracked at HEAD or changed since.
+    `OWN_ART` is the whole guard: a folder joins it only after a review of every file's origin, and a listed folder never takes an
+    import of purchased, donor, library or Drive art.
     Give frames as crops of the committed sheet (`SHEET.png@x,y,w,h`), never copies. Each request is a row of art_import/gemini_requests.csv.
   - Scale: the sheet goes out at the largest whole multiple under 2048 (640 x 3 = 1920 for 160 px cells), and the model answers at 2048.
     The cut takes the block from the answer's width and searches the phase. A cell of 128, 64 or 32 px gives a whole block (4, 8 or 16 px).
