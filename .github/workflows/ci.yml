@@ -1452,6 +1452,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/logout_window_state_patch_test.py
 
+      - name: One folder per character under characterdata, by name and server (base patch 0260)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/character_data_folder_patch_test.py
+
       - name: Continuous walking (base patch 0250, O1003; patch shape and C++ header)
         if: env.CI_ALL == 'true'
         run: |
