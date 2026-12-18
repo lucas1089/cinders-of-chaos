@@ -214,14 +214,16 @@ local function place(forceSize)
       w:setPosition({ x = r.x, y = r.y })
     end
   else
+    -- floating.want: the size the player chose (drag, size button, a resize, the saved one); floating.size: what the
+    -- screen allows of it now. A smaller screen shrinks the minimap, a larger one gives the chosen size back
+    -- (392 x 330 at 1490 x 714, 356 x 328 at 800 x 600, 392 x 330 again)
     local mr = mapArea()
     local cur = not forceSize and w.getSize and w:getSize()
     if cur and floating.lastSize and (cur.width ~= floating.lastSize.width or cur.height ~= floating.lastSize.height) then
-      floating.size = C.clampFloatSize(cur, mr)
-      if state then state.floatSize = floating.size; saveFloatSize() end
-    else
-      floating.size = C.clampFloatSize(floating.size, mr)
+      floating.want = C.clampFloatSize(cur, mr)
+      if state then state.floatSize = floating.want; saveFloatSize() end
     end
+    floating.size = C.clampFloatSize(floating.want or floating.size, mr)
     floating.lastSize = { width = floating.size.width, height = floating.size.height }
     w:setSize(floating.size)
     if mr then
@@ -259,8 +261,8 @@ local function floatBorder(w)
     if not (floating and floating.mode == 'float' and self:isPressed()) then return false end
     local dx = mousePos.x - (self:getX() + math.floor(self:getWidth() / 2))
     if dx == 0 then return true end
-    floating.size = C.dragFloatSize(floating.size, dx, mapArea())
-    if state then state.floatSize = floating.size; saveFloatSize() end
+    floating.want = C.dragFloatSize(floating.size, dx, mapArea())
+    if state then state.floatSize = floating.want; saveFloatSize() end
     place(true)
     return true
   end
@@ -290,7 +292,8 @@ local function detach(mode)
   local index = home:getChildIndex(w)
   local colSize = w:getSize()
   local mr = mapArea()
-  local floatSize = mode == 'float' and C.clampFloatSize((state and state.floatSize) or (not isPhone() and C.FLOAT_DEFAULT or colSize), mr) or colSize
+  local want = mode == 'float' and ((state and state.floatSize) or (not isPhone() and C.FLOAT_DEFAULT or colSize)) or nil
+  local floatSize = want and C.clampFloatSize(want, mr) or colSize
   return pcall(function()
     local ph = g_ui.createWidget('UIWidget')
     ph:setId('chaosMinimapStandIn')
@@ -300,7 +303,7 @@ local function detach(mode)
     ph.isLocked = function() return w.isLocked and w:isLocked() or false end
     ph.minimized = w.minimized
     ph.save = true
-    floating = { widget = w, home = home, placeholder = ph, size = floatSize, columnSize = colSize,
+    floating = { widget = w, home = home, placeholder = ph, size = floatSize, want = want, columnSize = colSize,
       lastSize = { width = floatSize.width, height = floatSize.height }, buttons = {}, buttonHooks = {}, mode = mode }
     home:removeChild(w)
     home:insertChild(math.max(1, math.min(index, home:getChildCount() + 1)), ph)
@@ -323,8 +326,8 @@ local function detach(mode)
           floating.grows = true
           b.onClick = function()
             if not floating or floating.mode ~= 'float' then return end
-            floating.size = C.nextFloatSize(floating.size, mapArea())
-            if state then state.floatSize = floating.size; saveFloatSize() end
+            floating.want = C.nextFloatSize(floating.size, mapArea())
+            if state then state.floatSize = floating.want; saveFloatSize() end
             place(true)
           end
           b:setTooltip(tr('Bigger map (click again: back to the smallest)'))
