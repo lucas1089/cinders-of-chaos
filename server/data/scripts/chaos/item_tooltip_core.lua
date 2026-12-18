@@ -677,8 +677,8 @@ end
 -- Warrior Helmet is worn by everybody), and an empty string printed nothing. Now every worn item says who may use it:
 --   1. a unique with an own equip rule (spec.equip.lines) names those class lines, the rule onEquip enforces;
 --   2. else the engine's vocation string, named as T.vocationText does;
---   3. else, for an item with a worn slot (helmet, armour, legs, boots, ring, amulet, weapon, shield, quiver), "all
---      classes": the equip event lets every class wear it. A container (backpack) and a badge show nothing.
+--   3. else, for an item with a worn slot (helmet, armour, legs, boots, ring, amulet, weapon, shield, quiver, badge),
+--      "all classes": the equip event lets every class wear it. A container (backpack) shows nothing.
 -- slotName = tip.slot (T.slotsOf); returns nil for any other item.
 T.ALL_CLASSES = "all classes"
 T.CLASS_ROW_MAX = 120
