@@ -31,7 +31,7 @@ local function levelOf(e)
 			return level
 		end
 	end
-	return (tonumber(e.level) or 1) * 2
+	return tonumber(e.level) or 1
 end
 
 -- adds the loot rows once per server run; returns added, skipped

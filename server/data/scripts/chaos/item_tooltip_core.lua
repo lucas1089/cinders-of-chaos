@@ -690,14 +690,34 @@ local function clipRow(s)
 	local cut = s:sub(1, T.CLASS_ROW_MAX + 1):match("^(.*),[^,]*$")
 	return cut or s:sub(1, T.CLASS_ROW_MAX)
 end
-function T.classLine(vocString, info, slotName, equip)
+-- Lua-gated class items that have no <vocation> entry in movements.xml / weapons.xml (exercise weapons from
+-- exercise_config.lua and strengthening buff potions from add_vocations.py): their tooltips still show their classes.
+T.LUA_CLASS_ITEMS = {
+	[7439] = "Warrior, Thief, Templar", -- berserk potion
+	[7440] = "Mystic, Necromancer, Templar", -- mastermind potion
+	[7443] = "Ranger, Thief, Monk", -- bullseye potion
+	[27732] = "Warrior, Thief, Templar", [27734] = "Warrior, Thief, Templar",
+	[27738] = "Warrior, Thief, Templar", [27740] = "Warrior, Thief, Templar",
+	[27744] = "Warrior, Thief, Templar", [27746] = "Warrior, Thief, Templar",
+	[27733] = "Monk", [27739] = "Monk", [27745] = "Monk",
+	[27735] = "Ranger, Thief", [27741] = "Ranger, Thief", [27747] = "Ranger, Thief",
+	[27736] = "Mystic, Necromancer, Templar", [27742] = "Mystic, Necromancer, Templar", [27748] = "Mystic, Necromancer, Templar",
+	[27737] = "Mystic, Necromancer, Templar", [27743] = "Mystic, Necromancer, Templar", [27749] = "Mystic, Necromancer, Templar",
+	[27758] = T.ALL_CLASSES, [27759] = T.ALL_CLASSES, [27760] = T.ALL_CLASSES
+}
+
+function T.classLine(vocString, info, slotName, equip, itemId)
 	if type(equip) == "table" and type(equip.lines) == "table" and #equip.lines > 0 then
 		return clipRow(table.concat(equip.lines, ", "))
 	end
 	if type(vocString) == "string" and vocString ~= "" then
 		return clipRow(T.vocationText(vocString, info))
 	end
-	if slotName and slotName ~= "Container" and slotName ~= "Badge" then
+	local luaClass = itemId and T.LUA_CLASS_ITEMS[itemId]
+	if luaClass then
+		return clipRow(luaClass)
+	end
+	if slotName and slotName ~= "Container" then
 		return T.ALL_CLASSES
 	end
 	return nil
@@ -1180,9 +1200,11 @@ function T.build(item, opts)
 		ammoType = int(call(it, "getAmmoType"))
 	}
 	-- O490 (the same bug on other items): the generated rules table is what the server holds the item to (Equip entry and
-	-- weapon entry, every class of the list); a unique copy with a rule of its own shows that rule below
-	local ownEquip = unique and uniqueEntry and ChaosUniqueSpecs and ChaosUniqueSpecs[id] and ChaosUniqueSpecs[id].equip or nil
-	local rule = not ownEquip and T.equipRuleOf(id) or nil
+	-- weapon entry, every class of the list); a unique copy with a class rule of its own shows that rule below, while an
+	-- equipLevel-only unique still inherits its base item's class rule from chaos_equip_rules.lua.
+	local ownEquip = unique and ChaosUniqueSpecs and ChaosUniqueSpecs[id] and ChaosUniqueSpecs[id].equip or nil
+	local hasOwnLines = type(ownEquip) == "table" and type(ownEquip.lines) == "table" and #ownEquip.lines > 0
+	local rule = not hasOwnLines and T.equipRuleOf(id) or nil
 	local magic = int(call(it, "getMinReqMagicLevel"))
 	if rule then
 		reqLevel, magic = rule.level, rule.magic
@@ -1194,7 +1216,7 @@ function T.build(item, opts)
 	-- O510 (owner 2026-11-11: "the tag lies"): the level of a unique copy is what the server asks. That is the level of its
 	-- own equip rule (spec.equip, held by chaos_unique_equip.lua), else the item's rule above. The unique's own level
 	-- (ChaosUniqueItems[].level: when it drops, its power) is no requirement and is not shown here; the description says it.
-	if ownEquip and int(ownEquip.level) > reqLevel then
+	if ownEquip and int(ownEquip.level) > 0 then
 		reqLevel = int(ownEquip.level)
 	end
 	if reqLevel > 0 then
@@ -1203,7 +1225,7 @@ function T.build(item, opts)
 	if magic > 0 then
 		req.magic = magic
 	end
-	req.voc = T.classLine(vocString, weaponInfo, tip.slot, unique and uniqueEntry and ChaosUniqueSpecs and ChaosUniqueSpecs[id] and ChaosUniqueSpecs[id].equip or nil)
+	req.voc = T.classLine(vocString, weaponInfo, tip.slot, ownEquip, id)
 	if next(req) then
 		tip.req = req
 	end

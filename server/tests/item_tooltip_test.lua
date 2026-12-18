@@ -826,4 +826,26 @@ do
 	eq(sl.text, "Fire Damage +9%", "and the text as before (an old client)")
 end
 
+-- missing class labels regression: badges, Lua-gated exercise/potions, and equipLevel-only uniques
+do
+	eq(T.classLine("", {}, "Badge", nil, 27803), "all classes", "badge shows all classes")
+	eq(T.classLine("", {}, nil, nil, 7439), "Warrior, Thief, Templar", "berserk potion shows allowed classes")
+	eq(T.classLine("", {}, nil, nil, 7440), "Mystic, Necromancer, Templar", "mastermind potion shows allowed classes")
+	eq(T.classLine("", {}, nil, nil, 7443), "Ranger, Thief, Monk", "bullseye potion shows allowed classes")
+	eq(T.classLine("", {}, nil, nil, 27733), "Monk", "exercise fist weapon shows Monk")
+	eq(T.classLine("", {}, nil, nil, 27732), "Warrior, Thief, Templar", "exercise melee weapon shows classes")
+	eq(T.classLine("", {}, nil, nil, 27758), "all classes", "exercise shield shows all classes")
+	-- equipLevel-only unique (empty lines) still inherits base class rules from chaos_equip_rules.lua
+	local savedSpecs = ChaosUniqueSpecs
+	ChaosUniqueSpecs = {[2466] = {name = "Level Only Plate", description = "test", equip = {level = 45, lines = {}, vocations = {}}}}
+	T.setEquipRules({sets = {{"Warrior", "Juggernaut", "Berserker"}}, rules = {[2466] = {10, 1, 0}}})
+	local uItem = newItem(2466)
+	uItem:setCustomAttribute("chaos_unique", 1)
+	local utip = T.build(uItem)
+	eq(utip.req.level, 45, "equipLevel-only unique keeps its own level")
+	eq(utip.req.voc, "Warrior, Juggernaut, Berserker", "equipLevel-only unique inherits base class rule")
+	ChaosUniqueSpecs = savedSpecs
+	T.setEquipRules(nil)
+end
+
 print(string.format("item_tooltip_test: %d checks OK", checks))
