@@ -1308,7 +1308,7 @@ Deploy: script reload is enough (`/reload scripts`), no restart, no SQL, no clie
   credited only after `player:save()` succeeded (`Chaos.saveCharacter`); a failed save gives it back and credits nothing, as the
   market and the orb exchange do. Otherwise a crash between the two duplicated it. The other way round, value credited to
   a character after a row or another saved character paid it (a gold transfer to an online character, a guild bank
-  withdrawal) is saved at once after the credit, so a crash cannot lose it ("Stress test"). Mail (`mail_save.lua`): the
+  withdrawal, a Guild Stash take) is saved at once after the credit, so a crash cannot lose it ("Stress test"). Mail (`mail_save.lua`): the
   base engine saves an offline receiver as it delivers a parcel or letter, never the sender, so a crash before the
   sender's next save doubled the parcel. A mail item going onto a mailbox now schedules, before the move (the depot move
   hook of `Player:onMoveItem`, never a refusal), a save of the sender and of an online receiver for the next tick; the
@@ -40262,7 +40262,7 @@ never a guess.
 | `client_guard` | `config.lua` `clientGuardMode`, `clientGuardAllowDevKey`; the key: `CHAOS_CLIENT_KEY` of the env file, `clientGuardKey`, `clientGuardKeyFile` | mode off or not set; a dev key allowed; no key | mode `log` |
 | `patch_notes` | `data/patchnotes/LAUNCHDATE.md` and `.pt-br.md` | | either missing; skipped (OK, "not checked") while no launch date is set |
 | `database` | counts only: players, accounts, accounts with coins, `players_online`, `chaos_beta_testers` | a count cannot be read | players or coins above 0 (expected before the wipe, not after it) |
-| `backup` | the newest file of the backup folder (`CHAOS_BACKUP_DIR`, `backup.sh`) | none | 24 hours old or more |
+| `backup` | the newest database dump of the backup folder (`CHAOS_BACKUP_DIR/db/chaos-db-*.sql.gz`, `backup.sh`); a `.partial` of a killed run, the data archive and other files do not count | none | 24 hours old or more |
 | `checkout` | the checkout of `CHAOS_REPO`: branch, short commit, clean or dirty | not a checkout | dirty, or not on `main` (a detached head at the commit `main` points to counts as main) |
 | `mc_salt` | the length of `CHAOS_MC_SALT` in the env file (the /ipallow salt, "Multi-client"; the value is never read out) | missing, empty or below 32 characters (every allowance would end at the next restart), or no env file | |
 

@@ -328,15 +328,22 @@ try:
     r = L.check_backup(os.path.join(tmp, 'nobackups'), NOW)
     ok(status(r) == 'FAIL' and 'cannot read the backup folder' in r[2], 'no backup folder is FAIL')
     os.makedirs(os.path.join(bdir, 'db'))
-    ok(status(L.check_backup(bdir, NOW)) == 'FAIL' and 'no backup file' in L.check_backup(bdir, NOW)[2], 'an empty backup folder is FAIL')
+    ok(status(L.check_backup(bdir, NOW)) == 'FAIL' and 'no database dump' in L.check_backup(bdir, NOW)[2], 'an empty backup folder is FAIL')
 
     def stamp(path, hours):
         open(path, 'w').close()
         os.utime(path, (NOW - hours * 3600, NOW - hours * 3600))
+    # only a finished dump counts: a .partial of a killed backup.sh run, the data archive and other files are no backup
+    os.makedirs(os.path.join(bdir, 'data'))
+    stamp(os.path.join(bdir, 'db', 'chaos-db-x-0.sql.gz.partial'), 1)
+    stamp(os.path.join(bdir, 'data', 'chaos-data-0.tar.gz'), 1)
+    stamp(os.path.join(bdir, 'notes.txt'), 1)
+    r = L.check_backup(bdir, NOW)
+    ok(status(r) == 'FAIL' and 'no database dump' in r[2], 'a .partial, the data archive and a stray file alone are FAIL: ' + r[2])
     stamp(os.path.join(bdir, 'db', 'chaos-db-x-1.sql.gz'), 30)
     stamp(os.path.join(bdir, '.offsite_last'), 1)           # a hidden stamp file is not a backup
     r = L.check_backup(bdir, NOW)
-    ok(status(r) == 'WARN' and '30.0 hours' in r[2], 'a 30 hour old backup is WARN: ' + r[2])
+    ok(status(r) == 'WARN' and '30.0 hours' in r[2], 'a 30 hour old dump is WARN beside fresh non-dump files: ' + r[2])
     stamp(os.path.join(bdir, 'db', 'chaos-db-x-2.sql.gz'), 23.5)
     ok(status(L.check_backup(bdir, NOW)) == 'OK', 'a 23.5 hour old backup is OK')
     stamp(os.path.join(bdir, 'db', 'chaos-db-x-3.sql.gz'), 24.5)

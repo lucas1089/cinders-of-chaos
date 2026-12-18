@@ -32,7 +32,8 @@ Checks (name: FAIL / WARN rule), server/README.md "Launch check (O440)":
   house_store     the last chaos-ctl.sh house-store-check (data/chaos_house_store_check.json, O953): WARN when it never ran,
                   when the world map is newer than that run, or when rows of tile_store point at houses or tiles the map no
                   longer has; FAIL when the file does not read
-  backup          newest file of the backup folder: FAIL when none, WARN when 24 hours old or more
+  backup          newest database dump of the backup folder (db/chaos-db-*.sql.gz; a .partial or the data archive does
+                  not count): FAIL when none, WARN when 24 hours old or more
   checkout        git checkout the server was installed from: WARN when dirty or not on main
   mc_salt         CHAOS_MC_SALT of the env file, the salt of the /ipallow hashes (server/README.md "Multi-client"): FAIL
                   when missing, empty or below 32 characters (every allowance would end at the next restart); only its
@@ -592,25 +593,32 @@ def check_database(db):
     return ok(name, line + ' (counts only).')
 
 
-def newest_file(folder):
-    """(mtime, relative path) of the newest regular file of folder and of its direct subfolders, or None."""
+def is_dump_name(f):
+    """backup.sh's finished dump: db/chaos-db-<name>-YYYYmmdd-HHMMSS.sql.gz (its .partial is renamed only when checked)"""
+    return f.startswith('chaos-db-') and f.endswith('.sql.gz')
+
+
+def newest_dump(folder):
+    """(mtime, relative path) of the newest finished database dump in folder/db, or None. Only the dump name counts, as in
+    chaos_health.py: a .partial left by a killed run, the data archive or any other file is no backup."""
     best = None
-    for root, dirs, files in os.walk(folder):
-        rel = os.path.relpath(root, folder)
-        if rel != '.':
-            dirs[:] = []           # the folder itself and its direct subfolders (db/, data/), no deeper
-        for f in files:
-            if f.startswith('.'):
+    db = os.path.join(folder, 'db')
+    try:
+        names = os.listdir(db)
+    except OSError:
+        return None
+    for f in names:
+        if not is_dump_name(f):
+            continue
+        p = os.path.join(db, f)
+        try:
+            if os.path.islink(p) or not os.path.isfile(p):
                 continue
-            p = os.path.join(root, f)
-            try:
-                if os.path.islink(p) or not os.path.isfile(p):
-                    continue
-                m = os.path.getmtime(p)
-            except OSError:
-                continue
-            if best is None or m > best[0]:
-                best = (m, os.path.relpath(p, folder))
+            m = os.path.getmtime(p)
+        except OSError:
+            continue
+        if best is None or m > best[0]:
+            best = (m, os.path.join('db', f))
     return best
 
 
@@ -618,9 +626,9 @@ def check_backup(folder, now, max_hours=BACKUP_MAX_HOURS):
     name = 'backup'
     if not folder or not os.path.isdir(folder):
         return fail(name, 'cannot read the backup folder %s' % (folder or '(none)'))
-    best = newest_file(folder)
+    best = newest_dump(folder)
     if best is None:
-        return fail(name, 'no backup file in %s. Run chaos-ctl.sh backup.' % folder)
+        return fail(name, 'no database dump (db/chaos-db-*.sql.gz) in %s. Run chaos-ctl.sh backup.' % folder)
     hours = (now - best[0]) / 3600.0
     if hours >= max_hours:
         return warn(name, 'the newest backup is %.1f hours old (limit %d). Run chaos-ctl.sh backup.' % (hours, max_hours))
