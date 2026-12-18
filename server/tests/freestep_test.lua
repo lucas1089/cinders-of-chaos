@@ -6,6 +6,8 @@
 -- the engine method. Walk rules (O1005): opcode 112 against the other systems, the README and the client module; the
 -- engine key read (false without src-patch 0101), the payload; the message at login, on hello, and to everyone when the
 -- key changes.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("freestep_test", "grep")
 local nconst = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then
@@ -72,12 +74,15 @@ do
 	local mf = io.open("../client/overlay/modules/game_walkrules/walkrules.lua")
 	check(mf ~= nil and mf:read("*a"):find("OPCODE = 112", 1, true) ~= nil, "the client module game_walkrules names 112")
 	if mf then mf:close() end
+	local scanned = 0
 	local pipe = io.popen("grep -rlE 'OPCODE[A-Z_]* = 112\\b' ../client/overlay/modules 2>/dev/null")
 	local others = pipe and pipe:read("*a") or ""
 	if pipe then pipe:close() end
 	for line in others:gmatch("[^\n]+") do
+		scanned = scanned + 1
 		check(line:find("game_walkrules", 1, true) ~= nil, "112 also named by " .. line)
 	end
+	POSIX.found(scanned, "the client modules naming 112 (game_walkrules at least)")
 	local cp = io.open("../client/base-patches/0251-diagonal-same-step.patch")
 	check(cp ~= nil and cp:read("*a"):find("opcode 112", 1, true) ~= nil, "client base patch 0251 names opcode 112")
 	if cp then cp:close() end

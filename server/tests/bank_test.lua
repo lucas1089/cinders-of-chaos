@@ -102,6 +102,7 @@ Chaos.decode = function(b) return b end
 Chaos.send = function(_, op, action, data) sent[#sent + 1] = {op = op, action = action, data = data}; return true end
 Chaos.saveCharacter = function() return true end
 local players = {}
+local findPlayer = Chaos.findPlayer
 Chaos.findPlayer = function(name)
 	queries[#queries + 1] = "findPlayer " .. tostring(name)
 	local p = players[name]
@@ -258,6 +259,47 @@ for _, bad in ipairs({2.5, -5, 0, 0 / 0, math.huge, -math.huge, "1; DROP TABLE p
 	call(ana, "transfer", {"star", "Dora", bad})
 	eq(#queries, 0, "no query for star transfer amount " .. tostring(bad))
 end
+
+-- Use the real resolver for the alert, including an offline character.
+Chaos.findPlayer = findPlayer
+Player = function(name) if name == "Cara" then return cara end end
+local level = 30
+function cara:getLevel() return level end
+local alerts, output = {}, print
+print = function(line) alerts[#alerts + 1] = line end
+local limit = Chaos.bank.goldAlert.minAmount
+call(ana, "transfer", {"gold", "Cara", limit - 1})
+level = 31
+call(ana, "transfer", {"gold", "Cara", limit})
+level = 30
+call(ana, "transfer", {"gold", "Cara", 99999999})
+eq(#alerts, 0, "small, higher level and refused transfers")
+call(ana, "transfer", {"gold", "Cara", limit})
+eq(alerts[1], "[Chaos bank] gold_alert from=1 to=2 level=30 amount=" .. limit, "inclusive thresholds")
+local lookups, freed = 0, 0
+db.storeQuery = function(q)
+	lookups = lookups + 1
+	eq(q:find("`level`", 1, true) ~= nil, true, "level in existing lookup")
+	return {id = 3, name = "Dora", level = 8}
+end
+result.getNumber = function(row, key) return row[key] end
+result.getString = result.getNumber
+result.free = function() freed = freed + 1 end
+call(ana, "transfer", {"gold", "Dora", limit + 1})
+eq(lookups, 1, "one offline lookup")
+eq(freed, 1, "offline result freed")
+eq(alerts[2], "[Chaos bank] gold_alert from=1 to=3 level=8 amount=" .. (limit + 1), "offline")
+local query, messages = db.query, #ana.msgs
+db.query = function() return false end
+call(ana, "transfer", {"gold", "Dora", limit})
+db.query = query
+print = output
+eq(#ana.msgs, messages, "no success message on failed update")
+eq(last(ana.cancels), "Transfer unconfirmed. Contact support before trying again.", "request reconciliation")
+eq(alerts[3], "[Chaos bank] credit_unconfirmed from=1 to=3 amount=" .. limit, "separate reconciliation log")
+eq(#alerts, 3, "no successful credit alert on failed update")
+eq(K.alertGold(limit, 8, nil), false, "disabled")
+eq(K.alertGold(limit, nil, Chaos.bank.goldAlert), false, "unknown level")
 
 -- rate limit: every money request shares one key, nothing runs on spam
 local before = ana.bank

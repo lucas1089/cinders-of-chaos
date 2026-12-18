@@ -48,7 +48,7 @@ S.SHARES = {
   craftingTableWindow = { width = 0.62, height = 0.78 },-- the recipe list and the materials
   itemFinderWindow = { width = 0.62, height = 0.75 },   -- the results and the item page
   chaosMarketWindow = { width = 0.65, height = 0.78 },  -- the offer list
-  shopWindow = { width = 0.65, height = 0.78 },         -- the rail and the offers
+  shopWindow = { width = 0.58, height = 0.72, max = { width = 960, height = 620 } }, -- the rail and the offers
   helpWindow = { width = 0.65, height = 0.78 },         -- the help list
   adminWindow = { width = 0.65, height = 0.80 },        -- categories, actions and parameters
 }

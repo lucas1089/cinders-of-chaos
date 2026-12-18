@@ -3,6 +3,8 @@
 -- deleted the item. A login reward with a full backpack (the community goal token) was lost that way.
 -- Checks Chaos.giveToInbox / Chaos.giveOrInbox on a mock with the engine's rules, and that no server script adds to an
 -- inbox without the flag. Run from server/: luajit tests/inbox_flag_test.lua (also lua5.3).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("inbox_flag_test", "find")
 local checks, failures = 0, 0
 local function check(cond, label)
 	checks = checks + 1

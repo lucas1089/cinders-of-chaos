@@ -18,7 +18,7 @@ string literals with a space, a URL or given to tr(); OTUI/OTML text, tooltip, p
 values and any URL; .otmod name and description; every JSON key and value with a space or a URL. Comments,
 identifiers, settings keys, .otmod author / website (attribution) and the C++ sources are not read
 (client/BASE.md "Names check of the assembled client")."""
-import hashlib, json, os, re, subprocess, sys
+import concurrent.futures, hashlib, json, os, re, subprocess, sys
 
 DENY = re.compile(r'hellgrave|tenkaiser|drakantos|exodus|evolisca|black ?talon|magic ?heard|luminaris|zerion|fonticak|\bastra(?!l)|archlight|'
                   r'demolidores|crystalserver|fortibia|balrog|rubinot|medivia|ravendawn|otservbr|mordragor|'
@@ -40,32 +40,76 @@ SKIP = ('client/base-patches/', 'mapeditor/patches/', 'tools/ci/check_names.py')
 WORD = re.compile(r'[A-Z]+(?![a-z])|[A-Z]?[a-z]+')
 
 
+_HASH_CACHE = {}
+
+
+def _is_denied_hash(s):
+    hit = _HASH_CACHE.get(s)
+    if hit is None:
+        if len(_HASH_CACHE) >= 250000:
+            _HASH_CACHE.clear()
+        hit = hashlib.sha256(s.encode()).hexdigest()[:16] in DENY_HASHES
+        _HASH_CACHE[s] = hit
+    return hit
+
+
 def hashed_hit(text):
     words = [w.lower() for w in WORD.findall(text)]
-    return any(hashlib.sha256(''.join(words[i:i + n]).encode()).hexdigest()[:16] in DENY_HASHES
-               for i in range(len(words)) for n in (1, 2, 3))
+    m = len(words)
+    for i in range(m):
+        w0 = words[i]
+        if _is_denied_hash(w0):
+            return True
+        if i + 1 < m:
+            w01 = w0 + words[i + 1]
+            if _is_denied_hash(w01):
+                return True
+            if i + 2 < m and _is_denied_hash(w01 + words[i + 2]):
+                return True
+    return False
 
 
 def name_hit(text, art_ok=False):
     return bool(DENY.search(text) or (not art_ok and ART_PACKS.search(text)) or hashed_hit(text))
 
 
-def check_repo():
-    files = subprocess.check_output(['git', 'ls-files'], text=True).split('\n')
-    bad = 0
+def _check_chunk(files):
+    hits = []
     for f in files:
-        if not f or f.startswith(SKIP) or f.endswith(('.png', '.jpg', '.dat', '.spr', '.ico')):
-            continue
         try:
             text = open(f, encoding='utf-8').read()
         except (UnicodeDecodeError, FileNotFoundError):
             continue
+        art_ok = f in CREDITS_FILES
         for i, line in enumerate(text.split('\n'), 1):
-            if name_hit(line, art_ok=f in CREDITS_FILES):
-                print(f'{f}:{i}: {line.strip()[:100]}'); bad += 1
+            if name_hit(line, art_ok=art_ok):
+                hits.append(f'{f}:{i}: {line.strip()[:100]}')
         if name_hit(f):
-            print(f'{f}: file name'); bad += 1
-    return bad
+            hits.append(f'{f}: file name')
+    return hits
+
+
+def check_repo():
+    files = [
+        f for f in subprocess.check_output(['git', 'ls-files'], text=True).split('\n')
+        if f and not f.startswith(SKIP) and not f.endswith(('.png', '.jpg', '.dat', '.spr', '.ico'))
+    ]
+    workers = min(os.cpu_count() or 1, 8)
+    hits = []
+    if workers > 1 and len(files) >= 64:
+        chunk = max(16, (len(files) + workers * 4 - 1) // (workers * 4))
+        chunks = [files[i:i + chunk] for i in range(0, len(files), chunk)]
+        try:
+            with concurrent.futures.ProcessPoolExecutor(max_workers=workers) as ex:
+                for part in ex.map(_check_chunk, chunks):
+                    hits.extend(part)
+        except (OSError, PermissionError):
+            hits = _check_chunk(files)
+    else:
+        hits = _check_chunk(files)
+    for h in hits:
+        print(h)
+    return len(hits)
 
 
 # ---------------------------------------------------------------- assembled client tree

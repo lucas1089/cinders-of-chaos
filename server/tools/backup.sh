@@ -78,7 +78,12 @@ exec 9>"$DIR/.lock"
 flock -n 9 || die "another backup is running ($DIR/.lock)"
 
 OPT=$(mktemp)
-trap 'rm -f "$OPT" "$DBFILE.partial" "${TARTMP:-}"' EXIT
+TAILFIFO=""
+TAILFILE=""
+trap 'rm -f "$OPT" "$DBFILE.partial" "${TARTMP:-}" "$TAILFIFO" "$TAILFILE"' EXIT
+COMP=(gzip -1)
+command -v pigz >/dev/null 2>&1 && COMP=(pigz -1)
+COMP_STR="${COMP[*]}"
 quote() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
 {
 	echo "[client]"
@@ -124,10 +129,24 @@ elif [ -n "$SAVE_PID" ]; then
 fi
 
 # 2. the database: one consistent InnoDB snapshot, without locking the game
-"$DUMP" --defaults-extra-file="$OPT" --single-transaction --quick --routines --triggers --events --hex-blob \
-	--default-character-set=utf8mb4 "$DB" | gzip -6 > "$DBFILE.partial"
+TAILFIFO="$DBFILE.fifo"
+TAILFILE="$DBFILE.tail"
+rm -f "$TAILFIFO" "$TAILFILE"
+mkfifo "$TAILFIFO" || die "cannot create fifo $TAILFIFO"
+tail -n 1 < "$TAILFIFO" > "$TAILFILE" &
+TPID=$!
+if ! "$DUMP" --defaults-extra-file="$OPT" --single-transaction --quick --routines --triggers --events --hex-blob \
+	--default-character-set=utf8mb4 "$DB" | tee "$TAILFIFO" | "${COMP[@]}" > "$DBFILE.partial"; then
+	wait "$TPID" 2>/dev/null || true
+	die "database dump failed"
+fi
+wait "$TPID" || true
+rm -f "$TAILFIFO"
+TAILFIFO=""
 gzip -t "$DBFILE.partial" || die "the dump is not a valid gzip file"
-zcat "$DBFILE.partial" | tail -n 1 | grep -q 'Dump completed' || die "the dump is incomplete (no 'Dump completed' line)"
+grep -q 'Dump completed' "$TAILFILE" || die "the dump is incomplete (no 'Dump completed' line)"
+rm -f "$TAILFILE"
+TAILFILE=""
 mv "$DBFILE.partial" "$DBFILE"
 log "database \`$DB\`: $DBFILE ($(du -h "$DBFILE" | cut -f1))"
 
@@ -145,7 +164,7 @@ if [ "$DATA" = 1 ] && [ -n "$SERVER" ]; then
 		try=1
 		while :; do
 			rc=0
-			tar -C "$SERVER" --exclude='*.otbm' --exclude='data/logs' --exclude='data/reports' -czf "$TARTMP" config.lua data || rc=$?
+			tar -C "$SERVER" --exclude='*.otbm' --exclude='data/logs' --exclude='data/reports' -I "$COMP_STR" -cf "$TARTMP" config.lua data || rc=$?
 			[ "$rc" = 0 ] && break
 			[ "$rc" = 1 ] || die "tar failed (status $rc)"
 			gzip -t "$TARTMP" || die "the data archive is not a valid gzip file"

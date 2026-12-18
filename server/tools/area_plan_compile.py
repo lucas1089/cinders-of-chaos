@@ -90,6 +90,23 @@ def job_def(plan, cat, lay):
         out['repairReach'] = True      # O738: pockets joined by a carved link (absent when off: the job text stays the same)
     if plan.get('water'):
         out['water'] = water_def(plan, lay)    # O739: rivers, lakes, bridges and fords (absent when off)
+    if plan.get('veins'):
+        v = plan['veins']    # O1054: crack lines from pool to pool (absent when off: the job text stays the same)
+        out['veins'] = dict(width=v.get('width', 1), reach=v.get('reach', 40))
+    if plan.get('tones'):
+        t = plan['tones']    # O1054: big blobs of the biome's second grounds (absent when off: the job text stays the same)
+        out['tones'] = dict(count=t.get('count', 3), share=t.get('share', 30), size=list(t.get('size', [3, 8])))
+    if plan.get('ridges'):
+        out['ridges'] = {k: plan['ridges'][k] for k in ('count', 'length', 'gap', 'floor') if k in plan['ridges']}
+    if plan.get('chasms') and not plan.get('water'):
+        c = plan['chasms']   # O1054: the water's rivers and lakes as black pits with plank bridges
+        out['water'] = water_def(dict(plan, water=dict(rivers=c.get('rifts', []), lakes=c.get('pits', []))), lay)
+        out['water'].update(skin='chasm', fords=0)
+    if plan.get('islands') and not plan.get('water') and not plan.get('chasms'):
+        i_ = plan['islands']   # O1054: the zones of one floor as islands in a sea (water or lava), the paths bridges
+        out['water'] = dict(rivers=[], lakes=[], fords=i_.get('fords', 0), sea=dict(floor=i_.get('floor', 1)))
+        if i_.get('sea', 'water') == 'lava':
+            out['water'].update(skin='lava', fords=0)
     return out
 
 
@@ -331,6 +348,26 @@ def _simple(walk, t):
     return groups <= 1
 
 
+def rhythm_routes(lay, absp):
+    """O1054: the ordered centre line of every plan path, [(tile, (dx, dy))], as route_cells walks it (horizontal, then
+    vertical between points)"""
+    out = []
+    for f, paths in sorted(lay['paths'].items()):
+        for q in paths:
+            if q.get('kind') != 'path':
+                continue
+            line = []
+            for (ax, ay), (bx, by) in zip(q['points'], q['points'][1:]):
+                sx = 1 if bx >= ax else -1
+                for x in range(ax, bx + sx, sx):
+                    line.append((absp(x, ay, f), (sx, 0)))
+                sy = 1 if by >= ay else -1
+                for y in range(ay, by + sy, sy):
+                    line.append((absp(bx, y, f), (0, sy)))
+            out.append(line)
+    return out
+
+
 def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pair=None):
     """the compiled area: dict(otbm, spawn_xml, manifest, tiles, walk, ...); raises CompileError with the plan's
     errors when it does not validate. client_pair: the client pair the area is drawn for (O746: 83 or more draws the
@@ -424,7 +461,7 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
     near_special = lambda t, d=1: any(max(abs(t[0] - s[0]), abs(t[1] - s[1])) <= d and t[2] == s[2] for s in special)
 
     bprot = set()        # the tiles of the plan's buildings, their doors' outsides and reach tiles (O515): no spawn, chest or NPC pick
-    water_g, crossing = (water_grounds(meta) if plan.get('water') else {}), set()
+    water_g, crossing = (water_grounds(meta) if plan.get('water') or plan.get('chasms') or plan.get('islands') else {}), set()
     for k, t in tiles.items():
         if water_g.get(t['ground']) in ('ford', 'bridge'):
             crossing.add(k)
@@ -711,6 +748,26 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
                         boss=(boss_out['x'], boss_out['y'], boss_out['z']) if boss_out else None, style=style_prof,
                         tops=pres['top'] if pres else None)     # O745: the plateau tops dress with their zone
     if dress:
+        if plan.get('rhythm') or plan.get('alcoves') or plan.get('set_pieces') or plan.get('town'):
+            dresser.wall_ids = wall_ids
+            dresser.halls()        # the mirrored hall pillars first: rhythm and alcoves fill round them
+        if plan.get('rhythm'):     # O1054: paired lights along the paths, before the rest of the dressing takes the edges
+            dresser.rhythm(rhythm_routes(lay, absp), plan['rhythm'].get('step', 6))
+        if plan.get('arena'):      # O1054: a mirror-symmetric ring of lights round the boss
+            dresser.arena(plan['arena'].get('ring', 8))
+        if plan.get('alcoves'):    # O1054: the same set of pieces in every bay along the room walls
+            dresser.alcoves(plan['alcoves'].get('step', 5))
+        if plan.get('set_pieces'):     # O1054: shrines, plazas, galleries, guards at bridges and doors, treasure nooks
+            dresser.reach = lambda: set(C.tile_reach(walk, arrival, (), edges))
+            dresser.set_pieces(plan['set_pieces'],
+                               bridges=sorted(k for k in crossing if water_g.get(tiles[k]['ground']) == 'bridge'),
+                               doors=[(r_['door'], r_['outside']) for r_ in (bres['records'] if bres else []) if not r_.get('open')])
+        if plan.get('town'):     # O1054: square, trails, braziers, landmark, well, gardens, yards, pond
+            dresser.reach = lambda: set(C.tile_reach(walk, arrival, (), edges))
+            deep = {k for k, t_ in tiles.items() if water_g.get(t_['ground']) == 'deep'}
+            dresser.town(plan['town'], buildings=bres['records'] if bres else [],
+                         shore=sorted(t for t in walk if any((t[0] + dx, t[1] + dy, t[2]) in deep
+                                                             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))))
         dresser.run(wall_ids)
         if chest_out:   # nothing else next to a quest chest (owner request 2026-10-27; area_plan_decor.Dresser.clear_around)
             dresser.clear_around([c['at'] for c in chest_out], plain | wall_ids | {meta['chest']})
@@ -984,7 +1041,11 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
         if mons and not 1.0 <= 100.0 * mons / max(1, len(hunt)) <= 6.0:
             Wn('floor %d: %.2f monsters per 100 walkable tiles (the guide asks 1.5-5)' % (f, 100.0 * mons / max(1, len(hunt))))
     footprint = walk | dresser.blocked | special | (bres['foot'] if bres else set()) | (pres['foot'] if pres else set()) | (wres['foot'] if wres else set())     # walkable before the trees and bushes took tiles: the outline
-    qa.extend(SH.check_floors(footprint, plan['id'], [oz + f for f in range(plan['floors'])]))
+    beside = set()
+    if plan.get('islands'):
+        # O1054: a bridge over the sea is built: the coasts of the islands are the outline, a coast on a bridge no edge
+        footprint, beside = footprint - crossing, crossing
+    qa.extend(SH.check_floors(footprint, plan['id'], [oz + f for f in range(plan['floors'])], beside=beside))
     stats = dict(tiles=len(tiles), walkable=len(walk), monsters=total_mon, spawn_points=len(spawn_out),
                  per100=round(100.0 * total_mon / max(1, len(walk - pz)), 2), floors=floors,
                  entry_to_boss=boss_steps, zone_steps=zone_steps,
@@ -993,14 +1054,21 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
                  decoration=deco_stats(tiles, walk, plain, dresser, oz, plan['floors']), roof_tiles=roofs,
                  checksum=area.get('checksum'), frame_tiles=len(frame))
     reach = reach_stats(meta.get('reach'), len(unreached), len(walk))
-    if plan.get('water'):
-        stats['water'] = water_qa(meta.get('water'), tiles, spawn_out, boss_out, npc_out, chest_out, water_g, E, qa)
+    if plan.get('water') or plan.get('chasms') or plan.get('islands'):
+        stats['water' if plan.get('water') else 'chasms' if plan.get('chasms') else 'islands'] = water_qa(
+            meta.get('water'), tiles, spawn_out, boss_out, npc_out, chest_out, water_g, E, qa)
+    if plan.get('ridges'):
+        stats['ridges'] = meta.get('ridges') or dict(ridges=0, rock=0, gaps=0, refused=0)    # O1054
     if pres:
         stats['plateaus'] = [PL.manifest_of(r_, dist) for r_ in pres['records']]
     if wres and wres['records']:
         stats['waterfalls'] = [WF.manifest_of(r_) for r_ in wres['records']]
     if plan.get('repair_reach'):
         stats['reach'] = reach      # in the manifest only when asked: a held plan keeps its bytes
+    if dresser.setlog is not None:
+        stats['set_pieces'] = dresser.setlog     # O1054: only with `set_pieces`
+    if dresser.townlog is not None:
+        stats['town'] = dresser.townlog     # O1054: only with `town`
     if style_prof:
         import area_plan_style as ST
         stats['style'] = ST.manifest_entry(plan['style'], style_prof, style_job, dresser)    # O743: only with `style`
@@ -1100,11 +1168,17 @@ def tile_rule_errors(back, walk, ground_ids, block_ids, portal):
     return out
 
 
+WATER_KINDS = {'water_deep': 'deep', 'water_ford': 'ford', 'water_bridge': 'bridge', 'water_chasm': 'deep',
+               'water_chasmbridge': 'bridge',     # O1054: a chasm's pit is its deep water, its planks a bridge
+               'water_lavasea': 'deep', 'water_lavabridge': 'bridge'}     # O1054: the lava sea round islands
+
+
 def water_grounds(meta):
-    """{ground id: 'deep' | 'ford' | 'bridge'} of the generator's water families (O739; the J line names them)"""
+    """{ground id: 'deep' | 'ford' | 'bridge'} of the generator's water families (O739, the chasms of O1054; the J line
+    names them)"""
     out = {}
-    for kind in ('deep', 'ford', 'bridge'):
-        for g in meta['families'].get('water_' + kind, {}).get('grounds', []):
+    for name, kind in WATER_KINDS.items():
+        for g in meta['families'].get(name, {}).get('grounds', []):
             out[g] = kind
     return out
 
@@ -1130,9 +1204,12 @@ def water_qa(gen, tiles, spawns, boss, npcs, chests, water_g, E, qa):
         k = water_g.get(t['ground'])
         if k:
             kinds[k] = kinds.get(k, 0) + 1
-    return dict(rivers=g.get('rivers', 0), lakes=g.get('lakes', 0), deep=kinds.get('deep', 0), ford=kinds.get('ford', 0),
-                bridge=kinds.get('bridge', 0), bridges=g.get('bridges', 0), fords=g.get('fords', 0),
-                drowned=g.get('drowned', 0), crossings=len(g.get('crossings', [])))
+    out = dict(rivers=g.get('rivers', 0), lakes=g.get('lakes', 0), deep=kinds.get('deep', 0), ford=kinds.get('ford', 0),
+               bridge=kinds.get('bridge', 0), bridges=g.get('bridges', 0), fords=g.get('fords', 0),
+               drowned=g.get('drowned', 0), crossings=len(g.get('crossings', [])))
+    if g.get('seas'):
+        out['seas'] = g['seas']     # O1054: floors flooded as the sea round islands
+    return out
 
 
 def reach_stats(gen, unreached, walkable):

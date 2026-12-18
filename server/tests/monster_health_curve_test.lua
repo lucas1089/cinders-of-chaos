@@ -13,6 +13,8 @@
 -- was x2.3); (2) no fall of more than the pool medians' lumps; (3) up to 600 within 10% of the values of before O470 (a table
 -- in this file), 1000 and up unchanged; (4) the base and the level-scaled set meet at the seam within 10%; (5) the planned
 -- kills per hour of the two sets meet at the seam too, and the scaled plan only falls from there to 1000.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("monster_health_curve_test", "ls")
 dofile("data/scripts/chaos/pace_core.lua")
 local P = ChaosPaceCore
 local cfg = dofile("data/scripts/chaos/pace_config.lua")
@@ -52,14 +54,17 @@ end
 -- the names of the level-scaled Chaos monsters (a <level min=..> in their file): pack_model.py monsters()
 local scaledNames = {}
 do
+	local scanned = 0
 	local p = io.popen("ls data/monster/monsters/chaos/*.xml")
 	for path in p:lines() do
+		scanned = scanned + 1
 		local t = readFile(path)
 		local name = t:match('<monster%s[^>]-name="([^"]+)"')
 		if name and t:find('<level%s+min="%d+"') then
 			scaledNames[name:lower()] = true
 		end
 	end
+	POSIX.found(scanned, "the Chaos monster files")
 	p:close()
 end
 

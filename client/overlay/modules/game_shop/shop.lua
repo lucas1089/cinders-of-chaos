@@ -321,7 +321,27 @@ function createShop()
   for _, id in ipairs(IDS) do ui[id] = shop:recursiveGetChildById(id) end
   createPreview()
 
-  ui.pageControls:show()
+  ui.pageControls:hide()
+  local lastHomeW, lastChipsW = 0, 0
+  if ui.home then
+    ui.home.onGeometryChange = function(self)
+      local w = self:getWidth()
+      if w > 0 and w ~= lastHomeW then
+        lastHomeW = w
+        if view == 'home' then renderHome() end
+      end
+    end
+  end
+  if ui.chips then
+    ui.chips.onGeometryChange = function(self)
+      local w = self:getWidth()
+      if w > 0 and w ~= lastChipsW then
+        lastChipsW = w
+        local n = self:getChildCount()
+        if n > 0 then setChipsHeight(n) end
+      end
+    end
+  end
   ui.nextPage.onClick = function()
     local id = selectedCategory
     if not id or searching or browsingHistory or view ~= 'category' then return end
@@ -707,8 +727,9 @@ function renderHome()
     local section = g_ui.createWidget('ShopSection', ui.home)
     section.title:setText(tr(s.name))
     if s.endsIn then
-      -- the weekly strip, highlighted, with the time left
-      section:setImageSource('/images/chaos/panel_highlight')
+      -- the weekly strip, highlighted with kit border (no legacy 8px border image), with the time left
+      section:setBorderWidth(1)
+      section:setBorderColor('#7c3a0f')
       section.rotationEndsAt = g_clock.seconds() + s.endsIn
       section.note:setText(tr('Ends in %s', RotationView.left(s.endsIn)))
     end
@@ -722,7 +743,7 @@ function renderHome()
     end
     local gridHeight = ShopView.gridHeight(#pick, cols, CARD_H, CARD_GAP)
     section.grid:setHeight(gridHeight)
-    section:setHeight(34 + gridHeight)
+    section:setHeight(48 + gridHeight)
   end
   updateRotationLabels()
 end

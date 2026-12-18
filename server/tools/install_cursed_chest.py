@@ -22,6 +22,10 @@ The ids come from the free block 32281-32299 (32251-32267 are the orbs and potio
 config falls back to 12664 while the ids are not installed. A client on a pair before 43 draws nothing for the new
 client ids: ship pair 43 before this step.
 
+From client pair 122 (client_pair.PAIR_CHEST_LOOKS) the node 32281 wears the owner's shadow chest, client 48488
+(client/tools/sprites/gen_elemental_chests.py), animated, with FLAG_ANIMATION; below it the one-tile look again. A node on
+either look of 32281 is updated in place, so the step moves a server both ways when the recorded pair changes.
+
 Idempotent: a second run changes nothing.
 """
 import os
@@ -32,6 +36,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from install_gems import scan, escape, attr, xml_escape, START, END, A_SERVERID, A_CLIENTID  # noqa: E402
+import client_pair  # noqa: E402
 
 STOCK_SID = 12664                # the Sealed Coffer's treasure chest: container, blocks, not moveable, 2x2
 RANGE = (32281, 32299)           # reserved for this item set
@@ -40,6 +45,14 @@ RANGE = (32281, 32299)           # reserved for this item set
 # any more. An animated node carries FLAG_ANIMATION, so the server sends the phase byte the client reads for the item; a still
 # must not carry it (the client would read a phase byte the item does not have).
 LOOKS = ((32281, 38642, False), (32282, 38643, False), (32283, 38644, True))
+# client pair 122 (client_pair.PAIR_CHEST_LOOKS, owner 2026-12-17 "no lugar dos que a gente já usa"): the Cursed Chest wears the
+# owner's shadow chest (client 48488, client/tools/sprites/gen_elemental_chests.py), a 2 x 2 idle loop of 12 phases
+NEW_LOOKS = {32281: (48488, True)}
+
+
+def looks(new_looks):
+    """((server id, client id, animated), ...): the pair 122 look of 32281 when the recorded client pair has it"""
+    return tuple((sid,) + NEW_LOOKS[sid] if new_looks and sid in NEW_LOOKS else (sid, cid, anim) for sid, cid, anim in LOOKS)
 FLAG_ANIMATION = 1 << 24
 NAME = 'cursed chest'
 DEFAULT_SIZE = 20                # containerSize of the stock entry (the base items.xml: 12664-12665 "treasure chest")
@@ -61,10 +74,11 @@ def node(stock, sid, cid, animated=False):
     return bytes([START]) + escape(bytes([group])) + escape(body) + bytes([END])
 
 
-def patch_otb(data):
+def patch_otb(data, new_looks=False):
     notes, wanted = [], {}
     out = bytes(data)
-    for sid, cid, anim in LOOKS:
+    allowed = {sid: {cid} | ({NEW_LOOKS[sid][0]} if sid in NEW_LOOKS else set()) for sid, cid, _a in LOOKS}
+    for sid, cid, anim in looks(new_looks):
         assert RANGE[0] <= sid <= RANGE[1], sid
         kids, root_end = scan(out)
         by_sid = {k[2]: k for k in kids}
@@ -77,7 +91,7 @@ def patch_otb(data):
         if k is None:
             buf[root_end:root_end] = want
             notes.append('items.otb: %s added (server id %d, client id %d)' % (NAME, sid, cid))
-        elif k[3] != cid:
+        elif k[3] not in allowed[sid]:
             raise SystemExit('items.otb: server id %d already belongs to client id %s, not %d; nothing written'
                              % (sid, k[3], cid))
         elif out[k[0]:k[1]] != want:
@@ -157,8 +171,11 @@ def main(argv):
     if not os.path.exists(otb) or not os.path.exists(xml):
         print('items.otb / items.xml not found in', args[0])
         return 1
+    new_looks, why = client_pair.allows(args[0], client_pair.PAIR_CHEST_LOOKS, 'cursedchest shadow chest look')
+    print(why if new_looks else 'cursedchest: the Cursed Chest keeps its one-tile look (the shadow chest needs client pair %d)'
+          % client_pair.PAIR_CHEST_LOOKS)
     raw = open(otb, 'rb').read()
-    new, notes, wanted = patch_otb(raw)
+    new, notes, wanted = patch_otb(raw, new_looks)
     n = verify_otb(new, wanted)
     for note in notes:
         print(note)

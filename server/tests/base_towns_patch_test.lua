@@ -3,6 +3,8 @@
 -- (longer and shorter names, temple coordinates that need escape bytes), ids, temples and every other byte stay,
 -- the tree still parses, a town without a CSV row keeps its name, --dry-run writes nothing, a second run changes nothing.
 -- The fixture names are placeholders.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("base_towns_patch_test", "mkdir", "rm")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

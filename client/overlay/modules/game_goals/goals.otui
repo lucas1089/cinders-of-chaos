@@ -80,7 +80,7 @@ GoalRow < ChaosKitCard
     id: bar
     anchors.left: parent.left
     anchors.bottom: parent.bottom
-    width: 160
+    width: 144
     height: 14
     phantom: true
     $mobile:

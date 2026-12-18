@@ -10,6 +10,7 @@ local OPCODE = 182
 local panel
 local state
 local rows = {}
+local enabled = false -- true once the server sends hello or state (trophies_config.lua enabled; off in beta S2)
 local handlers = {}
 
 local V = TrophiesView
@@ -76,13 +77,25 @@ local function render()
   panel.totals:setText(state and text(V.totals(state)) or '')
 end
 
+local function setEnabled(on)
+  enabled = on == true
+  local h = modules.game_hideout
+  if h and h.setTrophiesVisible then pcall(h.setTrophiesVisible, enabled) end
+end
+
 local function onShow()
-  send('open')
+  if enabled then send('open') end
 end
 
 local function onMessage(protocol, opcode, msg)
-  if type(msg) ~= 'table' or type(msg.data) ~= 'table' then return end
+  if type(msg) ~= 'table' then return end
+  if msg.action == 'hello' then
+    setEnabled(true)
+    return
+  end
+  if type(msg.data) ~= 'table' then return end
   if msg.action == 'state' then
+    setEnabled(true)
     state = msg.data
     rows = V.rows(state)
     render()
@@ -93,8 +106,13 @@ local function onMessage(protocol, opcode, msg)
   end
 end
 
-local function reset()
+local function clearState()
   state, rows = nil, {}
+end
+
+local function onGameEnd()
+  clearState()
+  setEnabled(false)
 end
 
 function init()
@@ -108,11 +126,12 @@ function init()
   if ok and ui then
     panel = ui
     h.registerTrophies(onShow)
+    setEnabled(false)
     render()
   else
     g_logger.warning('[trophies] tab not loaded: ' .. tostring(ui))
   end
-  handlers.game = { onGameStart = safe('start', reset), onGameEnd = safe('end', reset) }
+  handlers.game = { onGameStart = safe('start', clearState), onGameEnd = safe('end', onGameEnd) }
   connect(g_game, handlers.game)
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, safe('opcode', onMessage))
 end
@@ -124,6 +143,6 @@ function terminate()
   if h and h.unregisterTrophies then pcall(h.unregisterTrophies, onShow) end
   if alive(panel) then panel:destroy() end
   panel = nil
-  reset()
+  onGameEnd()
   handlers = {}
 end

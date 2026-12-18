@@ -1,8 +1,20 @@
 -- Desktop side panels. Both are non-modal and keep the playfield interactive.
 local active = {}
+local hosted
 local timer
 local width, inside = 384, 360
+local INV_HEAD = 380
+local DOLL_PITCH = 88
+local DOLL_X = math.floor((inside - (2 * DOLL_PITCH + 44)) / 2)
 local top, bag
+local function dockApi()
+  local m = modules and modules.game_chaosdock
+  local d = m and (rawget(m, 'ChaosDock') or m) or nil
+  if d and type(d.isEnabled) == 'function' and d.isEnabled() and type(d.openTab) == 'function' and type(d.close) == 'function' then
+    return d
+  end
+  return nil
+end
 local function place(parent, style, x, y, w, h)
   local a = g_ui.createWidget(style, parent)
   a:setWidth(w)
@@ -36,22 +48,30 @@ local function icon(p, path, x, y, size)
   a:setPhantom(true)
 end
 
-local function dismiss(k)
+local function stopTimerIfIdle()
+  if not next(active) and not hosted and timer then removeEvent(timer) timer = nil end
+end
+
+local function dismiss(k, keepCover)
   if not active[k] then return end
   active[k].window:destroy()
   active[k] = nil
-  if ChaosRightPanel then ChaosRightPanel.refreshWindowCover() end
-  if not next(active) and timer then removeEvent(timer) timer = nil end
+  if not keepCover and ChaosRightPanel then ChaosRightPanel.refreshWindowCover() end
+  stopTimerIfIdle()
 end
 
-function closeAll()
-  dismiss('C')
-  dismiss('I')
+function closeAll(keepCover)
+  dismiss('C', keepCover)
+  dismiss('I', keepCover)
+  local dock = dockApi()
+  if dock and dock.isOpen and dock.isOpen() then dock.close(keepCover) end
 end
 
 local function launch(entry)
-  closeAll()
-  return top.runRaw(entry)
+  closeAll(true)
+  local ok = top.runRaw(entry)
+  if ChaosRightPanel then ChaosRightPanel.refreshWindowCover() end
+  return ok
 end
 
 local function pair(p, y, left, right)
@@ -132,33 +152,38 @@ end
 local function inventory(p, h)
   local gear, cells = {}, {}
   local core = bag.BagPanelCore
-  place(p, 'ChaosKitCard', 0, 0, inside, 252)
+  local rawW = p.getWidth and p:getWidth()
+  local pw = tonumber(rawW) or inside
+  local ox = math.max(0, math.floor((pw - inside) / 2))
+  place(p, 'ChaosKitCard', ox, 0, inside, 244)
   for row, slots in ipairs(core.EQUIP_ROWS) do
     for col, id in ipairs(slots) do
       if id > 0 then
-        local x, y = 47 + (col - 1) * 108, 10 + (row - 1) * 59
-        local w = place(p, 'BagPanelCell', x, y, 50, 44)
+        -- a tight doll in the middle of the card (owner 2026-12-17: the old 108 px pitch left a blank strip
+        -- between the columns)
+        local x, y = ox + DOLL_X + (col - 1) * DOLL_PITCH, 8 + (row - 1) * 57
+        local w = place(p, 'BagPanelCell', x, y, 44, 44)
         gear[id] = w
-        label(p, tr(core.SLOT_NAMES[id]), x - 28, y + 40, 106, AlignCenter, muted, 'ChaosKitCaption')
+        label(p, tr(core.SLOT_NAMES[id]), x + 22 - DOLL_PITCH / 2, y + 39, DOLL_PITCH, AlignCenter, muted, 'ChaosKitCaption')
       end
     end
   end
-  local name = label(p, '', 5, 266, 210, nil, nil, 'ChaosKitHeading')
-  local count = label(p, '', 214, 266, 140, AlignRightCenter, amber)
-  local rows = math.max(2, math.floor((h - 379) / 36))
+  local name = label(p, '', ox + 5, 250, 210, nil, nil, 'ChaosKitHeading')
+  local count = label(p, '', ox + 214, 250, 140, AlignRightCenter, amber)
+  local rows = math.max(2, math.floor((h - INV_HEAD) / 36))
   local n, page, last = rows * 10, 0, nil
   for i = 0, n - 1 do
-    cells[i + 1] = place(p, 'BagPanelCell', 1 + (i % 10) * 36, 296 + math.floor(i / 10) * 36, 34, 34)
+    cells[i + 1] = place(p, 'BagPanelCell', ox + 1 + (i % 10) * 36, 274 + math.floor(i / 10) * 36, 34, 34)
   end
   local prev, forward, number, action, lootView
-  local backpack = button(p, tr('Backpack'), 0, h - 36, 176, function() bag.selectPage('main') end)
-  local purse = button(p, tr('Purse'), 184, h - 36, 176, function() bag.selectPage('purse') end)
+  local backpack = button(p, tr('Backpack'), ox, h - 34, 176, function() bag.selectPage('main') end)
+  local purse = button(p, tr('Purse'), ox + 184, h - 34, 176, function() bag.selectPage('purse') end)
   purse:setId('inventoryPurse')
   local order = {'loot', 'orbs', 'keys', 'gems', 'runes'}
   local titles = {loot='Loot Bag', orbs='Orbs Pouch', keys='Rift Key Pouch', gems='Gem Pouch', runes='Rune Bag'}
   local icons, iconIds = {}, {}
   for _, kind in ipairs(order) do
-    local w = place(p, 'BagPanelPage', 0, h - 39, 34, 34)
+    local w = place(p, 'BagPanelPage', ox, h - 37, 34, 34)
     w:setId('inventoryTab_' .. kind)
     w:setTooltip(tr(titles[kind]))
     w.onMouseRelease = function(_, _, mouse)
@@ -178,7 +203,7 @@ local function inventory(p, h)
       w:setVisible(t ~= nil)
       if t then
         x = x - 34
-        w:setMarginLeft(x)
+        w:setMarginLeft(ox + x)
         if iconIds[kind] ~= t.id then w:setItemId(t.id) iconIds[kind] = t.id end
         local chosen = kind == 'loot' and key == 'loot' or key == t.key
         w:setBorderColor(chosen and amber or '#584531')
@@ -188,15 +213,15 @@ local function inventory(p, h)
     end
     local span = math.floor((x - 8) / 2)
     backpack:setWidth(span)
-    purse:setMarginLeft(span + 8)
+    purse:setMarginLeft(ox + span + 8)
     purse:setWidth(span)
     backpack:setColor(key == 'main' and amber or '#f0e4d0')
     purse:setColor(key == 'purse' and amber or '#f0e4d0')
     return title
   end
-  local details = place(p, 'ChaosKitCard', 0, h - 142, inside, 52)
-  local weight = label(details, '', 6, 7, 184, nil, muted)
-  local money = label(details, '', 182, 7, 155, AlignRightCenter, '#e3c04f')
+  local details = place(p, 'ChaosKitCard', ox, h - 100, inside, 26)
+  local weight = label(details, '', 8, 2, 184, nil, muted)
+  local money = label(details, '', 196, 2, 152, AlignRightCenter, '#e3c04f')
   local function refresh(a)
     for id, w in pairs(gear) do bag.updateGearSlot(w, a, id) end
     local c, key, loot = bag.currentBag()
@@ -209,7 +234,7 @@ local function inventory(p, h)
     if loot then page, pages = loot.page, loot.pages end
     action:setEnabled(loot ~= nil or (c ~= nil and key ~= 'purse'))
     action:setText(loot and tr('Pouch settings') or tr('Sort'))
-    details:setVisible(h - 142 >= 300 + math.min(rows, math.ceil(cap / 10)) * 36)
+    details:setVisible(h - 100 >= 274 + math.min(rows, math.ceil(cap / 10)) * 36)
     weight:setText(tr('Capacity') .. '   ' .. a:getFreeCapacity())
     money:setText(bag.goldText())
     name:setText(title or (key == 'purse' and tr('Purse')) or (c and c:getName()) or tr('Backpack'))
@@ -228,10 +253,10 @@ local function inventory(p, h)
     if lootView then bag.lootArrow(delta) else page = page + delta end
     refresh(g_game.getLocalPlayer())
   end
-  prev = button(p, '<', 0, h - 74, 36, function() move(-1) end)
-  number = label(p, '', 38, h - 71, 74, AlignCenter)
-  forward = button(p, '>', 114, h - 74, 36, function() move(1) end)
-  action = button(p, tr('Sort'), 184, h - 74, 176, function()
+  prev = button(p, '<', ox, h - 68, 36, function() move(-1) end)
+  number = label(p, '', ox + 38, h - 65, 74, AlignCenter)
+  forward = button(p, '>', ox + 114, h - 68, 36, function() move(1) end)
+  action = button(p, tr('Sort'), ox + 184, h - 68, 176, function()
     if lootView then modules.game_pouches.showSettings() else bag.sort() end
   end)
   return refresh
@@ -274,9 +299,60 @@ local function tick()
       toggle(k)
     end
   end
+  if hosted and hosted.widget and not hosted.widget:isDestroyed() then
+    local rawH = hosted.parent and hosted.parent.getHeight and hosted.parent:getHeight()
+    local pw = tonumber(rawH) or hosted.height
+    local wantH = inventoryHeight(pw)
+    if wantH ~= hosted.height and pw >= 200 then
+      attachInventory(hosted.parent, pw)
+    else
+      hosted.refresh(g_game.getLocalPlayer())
+    end
+  end
 end
 
-function isOpen(k) return active[k] ~= nil end
+function isDesktop() return desktop() end
+
+function inventoryHeight(availH)
+  availH = tonumber(availH) or 560
+  local rows = math.min(5, math.max(2, math.floor((availH - INV_HEAD) / 36)))
+  return INV_HEAD + rows * 36
+end
+
+function detachInventory()
+  if not hosted then return end
+  if hosted.widget and not hosted.widget:isDestroyed() then hosted.widget:destroy() end
+  hosted = nil
+  stopTimerIfIdle()
+end
+
+function attachInventory(parent, height)
+  detachInventory()
+  if not parent then return nil end
+  local rawH = parent.getHeight and parent:getHeight()
+  local h = inventoryHeight(tonumber(height) or tonumber(rawH) or 560)
+  local w = g_ui.createWidget('UIWidget', parent)
+  w:setId('cindersInventory')
+  local rawW = parent.getWidth and parent:getWidth()
+  local pw = tonumber(rawW) or inside
+  w:setWidth(pw)
+  w:setHeight(h)
+  w:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+  w:addAnchor(AnchorTop, 'parent', AnchorTop)
+  w:addAnchor(AnchorRight, 'parent', AnchorRight)
+  local refresh = inventory(w, h)
+  hosted = { widget = w, parent = parent, height = h, refresh = refresh }
+  refresh(g_game.getLocalPlayer())
+  if not timer then timer = cycleEvent(tick, 300) end
+  return w
+end
+
+function isOpen(k)
+  if k == 'I' and hosted and hosted.widget and not hosted.widget:isDestroyed() and hosted.widget:isVisible() then
+    return true
+  end
+  return active[k] ~= nil
+end
 
 -- A vendor owns the right side, a conversation the left. Do not send
 -- "bye" or discard a typed answer when a shortcut would cover either.
@@ -292,6 +368,19 @@ end
 
 function toggle(k)
   if not desktop() then return false end
+  if k == 'I' then
+    if occupied('I') then return true end
+    local dock = dockApi()
+    if dock then
+      dismiss('I', true)
+      if dock.isOpen() and dock.currentTab and dock.currentTab() == 'equip' then
+        dock.close()
+      else
+        dock.openTab('equip')
+      end
+      return true
+    end
+  end
   if active[k] then dismiss(k) return true end
   if occupied(k) then return true end
   if k == 'I' then modules.game_chaosdock.closeDock() end
@@ -319,6 +408,11 @@ end
 function route(text)
   if text == 'Inventory' then return toggle('I') end
   if text == 'Character Info' then return toggle('C') end
+  local dock = dockApi()
+  if dock and dock.handles and dock.handles(text) then
+    dismiss('I', true)
+    return false
+  end
   closeAll()
   return false
 end
@@ -351,7 +445,8 @@ local function onKeyDown(_, code, modifiers)
     w = w:getFocusedChild()
   end
   if k == 'Escape' then
-    if not next(active) then return false end
+    local dock = dockApi()
+    if not next(active) and not (dock and dock.isOpen and dock.isOpen()) then return false end
     closeAll()
   elseif k == 'C' or k == 'I' then return toggle(k)
   else launch(shortcuts[k]) end

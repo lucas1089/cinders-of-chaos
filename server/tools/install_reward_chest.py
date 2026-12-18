@@ -40,6 +40,12 @@ areas and the base) the gilded quest chest 48483, the coffer 32312 and 32313 the
 either look of its id is updated in place, so the step moves a server both ways when the recorded pair changes; the map is not
 touched (the chests keep their server ids).
 
+2026-12-17 (owner "no lugar dos que a gente já usa"): the owner's five elemental chests take the place of the O1032 looks.
+A fifth item, server id 32314 "reward chest", is the Descent's own chest (descent_config.lua objects.chest; chestOld 32313
+then the older ones while it is not installed). From pair 122: 32311 the verdant treasure chest 48487, 32312 the frost chest
+48486, 32313 the void crystal chest 48485, 32314 the ember chest 48489 (the shadow chest 48488 is the Cursed Chest's,
+install_cursed_chest.py). They are animated: their nodes carry FLAG_ANIMATION, the others do not.
+
 Idempotent: a second run changes nothing.
 """
 import os
@@ -53,17 +59,23 @@ from install_gems import scan, escape, attr, xml_escape, START, END, A_SERVERID,
 import client_pair  # noqa: E402
 
 STOCK_SID = 21584                # the stock reward chest: container, blocks, not moveable, 2x2
-RANGE = (32310, 32319)           # reserved for this item
+RANGE = (32310, 32319)           # reserved for these items
 LOOK = (32310, 38657)            # (server id, client id): pair 45, art_import/reward_chest.csv (2 x 2); a legacy look since pair 53
 LOOK_SMALL = (32311, 38758)      # pair 47, art_import/reward_chest_small.csv (1 x 1), redrawn in place by pair 53 (reward_chest_front.csv)
 LOOK_COFFER = (32312, 38657)     # the Sealed Coffer (O315): the 2 x 2 art of pair 45 again, an item of its own so the rift's reward chest
                                  # rules (rift_config.lua chest, patch_reward_chests.py legacy 32310) never see a coffer
 LOOK_EVENT = (32313, 38758)      # the event reward chest (O1032): the rift chest and the Descent's (rift_config.lua chest.eventItemId,
                                  # descent_config.lua objects.chest); the one-tile look of the quest chests until pair 122
-LOOKS = (LOOK, LOOK_SMALL, LOOK_COFFER, LOOK_EVENT)
-# O1032 (client pair 122, client_pair.PAIR_CHEST_LOOKS): chest looks of their own (client/tools/sprites/gen_chest_looks.py) -
-# the quest chests (32311) the gilded quest chest 48483, the coffer and the event reward chest the rune-bound event chest 48484
-CHEST_LOOKS = {32311: 48483, 32312: 48484, 32313: 48484}
+LOOK_DESCENT = (32314, 38758)    # the Descent's own reward chest (2026-12-17): the one-tile look until pair 122, the ember chest from it
+LOOKS = (LOOK, LOOK_SMALL, LOOK_COFFER, LOOK_EVENT, LOOK_DESCENT)
+# client pair 122 (client_pair.PAIR_CHEST_LOOKS): the owner's elemental chests (client/tools/sprites/gen_elemental_chests.py,
+# owner 2026-12-17 "no lugar dos que a gente já usa") - the quest chests (32311) the verdant treasure chest 48487, the Sealed
+# Coffer the frost chest 48486, the rift chest the void crystal chest 48485, the Descent's chest the ember chest 48489. They
+# replace the two chest looks of O1032 (48483, 48484), which stay in the pair unused. Each is a 2 x 2 idle loop of 12 phases.
+CHEST_LOOKS = {32311: 48487, 32312: 48486, 32313: 48485, 32314: 48489}
+O1032_LOOKS = {32311: 48483, 32312: 48484, 32313: 48484}   # the first pair 122 looks: a node on one of them is moved on
+ANIMATED = set(CHEST_LOOKS.values())   # these nodes carry FLAG_ANIMATION: the server sends the phase byte the client reads
+FLAG_ANIMATION = 1 << 24
 NAME = 'reward chest'
 NAMES = {LOOK_COFFER[0]: 'sealed coffer'}                                       # the other looks are named NAME
 DESCRIPTIONS = {LOOK_COFFER[0]: 'A coffer sealed by the rift. Breaking the seal wakes its guards.'}
@@ -81,12 +93,18 @@ def looks(new_looks):
 def allowed_clients(sid):
     """the client ids a node of `sid` may wear: its look before pair 122 and the one from it (a server moves both ways)"""
     base = dict(LOOKS)[sid]
-    return {base, CHEST_LOOKS.get(sid, base)}
+    return {base, CHEST_LOOKS.get(sid, base), O1032_LOOKS.get(sid, base)}
+
+
+def flags_of(stock_flags, cid):
+    """the stock flags, with FLAG_ANIMATION for an animated look and without it for a still one"""
+    return stock_flags | FLAG_ANIMATION if cid in ANIMATED else stock_flags & ~FLAG_ANIMATION
 
 
 def node(stock, sid, cid):
     """a copy of the stock node (group, flags, every attribute) with the new server and client id"""
     _s, _e, _sid, _cid, group, flags, attrs = stock
+    flags = flags_of(flags, cid)
     body = struct.pack('<I', flags)
     for k, v in attrs:
         if k == A_SERVERID:
@@ -146,7 +164,7 @@ def verify_otb(data, wants, new_looks=False):
     for (sid, cid), want in zip(LOOKS, wants):
         k = by_sid.get(sid)
         assert k and k[3] == cid and data[k[0]:k[1]] == want, 'reward chest node %d' % sid
-        assert k[4] == stock[4] and k[5] == stock[5], 'reward chest %d keeps the stock group and flags' % sid
+        assert k[4] == stock[4] and k[5] == flags_of(stock[5], cid), 'reward chest %d keeps the stock group and flags' % sid
     sids = [x[2] for x in kids]
     assert len(sids) == len(set(sids)), 'duplicate server ids in items.otb'
     return len(kids)

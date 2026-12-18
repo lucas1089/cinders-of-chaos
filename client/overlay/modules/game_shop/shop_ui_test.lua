@@ -57,6 +57,8 @@ function Widget:destroyChildren(child)
   end
 end
 function Widget:setImageSource(s) self.props.image = s end
+function Widget:setBorderWidth(w) self.props.borderWidth = w end
+function Widget:setBorderColor(c) self.props.borderColor = c end
 function Widget:destroy() self.destroyed = true end
 function Widget:raise() end
 function Widget:focus() end
@@ -236,7 +238,8 @@ eq(#sent, before, 'every page came: nothing asked again')
 local sections = id('home'):getChildren()
 eq(#sections, 3, 'three sections on the home page')
 eq(sections[1].title:getText(), 'This week', 'the weekly strip on top')
-eq(sections[1].props.image, '/images/chaos/panel_highlight', 'highlighted')
+eq(sections[1].props.borderWidth, 1, 'highlighted border width')
+eq(sections[1].props.borderColor, '#7c3a0f', 'highlighted border color')
 eq(sections[1].note:getText(), 'Ends in 1d 01h', 'with its timer')
 eq(#sections[1].grid:getChildren(), 5, 'the five weekly offers')
 eq(sections[1].grid:getChildren()[1].oldPrice:isVisible(), true, 'an old price shows')

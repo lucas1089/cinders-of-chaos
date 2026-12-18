@@ -9,6 +9,8 @@
 -- the boss announced at 18:50 and hatched at 19:00 with its band's health, its bonus once a day, the exchange (eggs
 -- taken, an owned cosmetic refused, too far from the keeper), testers refused, the event shut by /pascoa off and the
 -- left-over eggs turned into gold once.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("easter_event_test", "ls", "grep", "cat")
 local checks, failures = 0, 0
 local function check(c, m)
 	checks = checks + 1
@@ -71,25 +73,31 @@ eq(sameOp, 1, "no other ChaosOpcodes value is 143")
 for _, taken in ipairs({1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 201, 202, 140, 144, 145, 146, 210, 212, 213, 230, 246}) do
 	check(cfg.opcode ~= taken, "not a reference or base client opcode " .. taken)
 end
+local scanned = 0
 local f = io.popen("ls -d ../client/overlay/modules/*/")
 for dir in f:lines() do
 	if not dir:find("game_easter", 1, true) then
 		local g = io.popen("cat " .. dir .. "*.lua 2>/dev/null")
 		local text = g:read("*a")
+		scanned = scanned + (text ~= "" and 1 or 0)
 		g:close()
 		check(not text:find("OPCODE%s*=%s*143%f[%D]") and not text:find("registerExtendedOpcode%(%s*143%f[%D]"),
 			dir .. " does not use opcode 143")
 	end
 end
+POSIX.found(scanned, "the client module scripts")
 f:close()
 local aidHits = 0
+local scanned = 0
 local s = io.popen("grep -rln '4798[0-9]' data/scripts data/lib 2>/dev/null")
 for path in s:lines() do
+	scanned = scanned + 1
 	if not path:find("easter_event", 1, true) and not path:find("chaos_constants", 1, true) then
 		aidHits = aidHits + 1
 		print("action id block also in " .. path)
 	end
 end
+POSIX.found(scanned, "the files naming 4798x (the event at least)")
 s:close()
 eq(aidHits, 0, "action ids 47980-47989 free")
 -- the boss file

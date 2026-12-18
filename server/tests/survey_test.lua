@@ -5,6 +5,8 @@
 -- login window, the account's rows); the answer parsing; the rate limit; the SQL (INSERT IGNORE, escaped, no name); and
 -- survey.lua on a mocked engine: level 20 -> window out of combat -> answer -> row -> never again, skip, logout before an
 -- answer, another character of the same account, staff and testers. All data is synthetic.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("survey_test", "ls")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -107,8 +109,10 @@ do
 	end
 	-- no other script or client module on 122
 	local others = 0
+	local scanned = 0
 	local p = io.popen('ls data/scripts/chaos/*.lua ../client/overlay/modules/*/*.lua 2>/dev/null')
 	for file in p:lines() do
+		scanned = scanned + 1
 		if not file:find("survey", 1, true) and not file:find("chaos_constants", 1, true) then
 			local s = readFile(file) or ""
 			if s:find("[Oo][Pp][Cc][Oo][Dd][Ee][%w_]*%s*=%s*122%f[%D]") or s:find("xtended[%w]*Opcode%(%s*122%f[%D]") then
@@ -117,6 +121,7 @@ do
 			end
 		end
 	end
+	POSIX.found(scanned, "the server scripts and client modules")
 	p:close()
 	eq(others, 0, "no other script or module on 122")
 	local client = readFile("../client/overlay/modules/game_chaossurvey/survey.lua") or ""

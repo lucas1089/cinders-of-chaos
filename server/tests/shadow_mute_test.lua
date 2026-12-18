@@ -1,5 +1,7 @@
 -- Run from the server/ folder: luajit tests/shadow_mute_test.lua (and lua5.3; CI runs both).
 -- shadow_mute_core.lua (the pure state) and the channel patch tool (tools/patch_shadow_mute.py) output shape.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("shadow_mute_test", "mkdir", "rm")
 local fails = 0
 local function eq(a, b, what)
 	if a ~= b then print("FAIL " .. what .. ": " .. tostring(a) .. " ~= " .. tostring(b)); fails = fails + 1 end

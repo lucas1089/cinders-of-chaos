@@ -6,6 +6,8 @@
 -- stock file back byte for byte (also with CRLF line ends), bad positions are reported with exit status 1, --report
 -- prints the band table. The fill file (tools/spawn_density.json, by gen_spawn_density.py) adds spawns per hunt
 -- with the monster and final spawntime of a like entry.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("base_spawns_patch_test", "mkdir", "rm")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

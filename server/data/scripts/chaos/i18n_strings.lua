@@ -2052,6 +2052,8 @@ return {
 		["That is not a valid character name."] = "Esse não é um nome de personagem válido.",
 		["A player with that name does not exist."] = "Não existe jogador com esse nome.",
 		["You cannot transfer to yourself."] = "Você não pode transferir para si mesmo.",
+		["Transfer unconfirmed. Contact support before trying again."] =
+			"Transferência sem confirmação. Fale com o suporte antes de tentar de novo.",
 		["The bank is busy. Try again in a moment."] = "O banco está ocupado. Tente de novo em um instante.",
 		["Stars are not available."] = "Estrelas não estão disponíveis.",
 		["You do not carry that many stars."] = "Você não carrega tantas estrelas.",
@@ -5889,6 +5891,8 @@ return {
 			"A aposta não pode ser negativa.",
 		["Guild wars are closed."] =
 			"As guerras de guild estão fechadas.",
+		["Guild wars are closed on a non-PvP world."] =
+			"As guerras de guild estão fechadas em um mundo sem PvP.",
 		["Only the guild leader or a vice-leader can declare war."] =
 			"Só o líder ou um vice-líder da guild pode declarar guerra.",
 		["There is no guild of that name."] =
@@ -8967,8 +8971,8 @@ return {
 			"+%d%% de experiência",
 		["Opens a rift of tier %d (level %d+)"] =
 			"Abre um rift de tier %d (nível %d+)",
-		["Recommended: level %d alone, or a party"] =
-			"Recomendado: nível %d sozinho, ou em grupo",
+		["Recommended: level %d alone, or a party of %d or more"] =
+			"Recomendado: nível %d sozinho, ou em grupo de %d ou mais",
 		["Use it in a protection zone; your party within %d sqm comes along"] =
 			"Use numa zona de proteção; o seu grupo num raio de %d sqm vai junto",
 		["It hums with the name %s"] =

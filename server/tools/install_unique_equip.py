@@ -162,10 +162,12 @@ def patch_moves(text, rules):
         back += stock_entry(iid, st)
         notes.append('movements.xml: %d is no unique base any more: stock Equip entry put back (level %d, %s)' % (
             iid, st['level'], ', '.join(st['vocations']) if st['vocations'] else 'everyone'))
+    ranges = [(int(a), int(b)) for a, b in re.findall(r'fromid="(\d+)"\s+toid="(\d+)"', outside)]
+    deequips = {int(x) for x in re.findall(r'<movevent\s+event="DeEquip"\s[^>]*?\bitemid="(\d+)"', outside)}
     for u in rules:
         iid = u['id']
-        for a, b in re.findall(r'fromid="(\d+)"\s+toid="(\d+)"', outside):
-            if int(a) <= iid <= int(b):
+        for a, b in ranges:
+            if a <= iid <= b:
                 raise SystemExit('movements.xml: %d is inside a range entry; nothing written' % iid)
         found = equip_entries(outside, iid)
         if len(found) > 1:
@@ -180,7 +182,7 @@ def patch_moves(text, rules):
         else:
             st = None
         stock[iid] = st
-        deequip = re.search(r'<movevent\s+event="DeEquip"\s[^>]*?\bitemid="%d"' % iid, outside) is None
+        deequip = iid not in deequips
         parts.append(stock_comment(iid, st) + block_entry(u, st, deequip))
     new = outside.replace(mark, back + BEGIN + ''.join(parts) + END)
     if new == text:

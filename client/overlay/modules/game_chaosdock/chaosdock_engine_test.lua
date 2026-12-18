@@ -130,7 +130,10 @@ local bagShown = 0   -- the calls of game_bagpanel.showWindow (the dock turned o
 local function makeDock(parent)
   local p = widget('UIWidget', 'chaosDock', parent)
   p.width, p.height = 178, 720
-  for _, id in ipairs({ 'title', 'closeX', 'tabs', 'subs', 'rule', 'note' }) do widget('UIWidget', id, p) end
+  local heights = { title = 24, closeX = 24, tabs = 32, subs = 24, rule = 1, note = 20 }
+  for _, id in ipairs({ 'title', 'closeX', 'tabs', 'subs', 'rule', 'note' }) do
+    widget('UIWidget', id, p).height = heights[id]
+  end
   local content = widget('UIWidget', 'content', p)
   content.width, content.height = 170, 600
   local scroller = widget('UIScrollArea', 'scroller', content)
@@ -182,7 +185,9 @@ end
 function tr(s) return s end
 
 -- the windows the menu entries open (a module that keeps its window local: the dock finds it as the new one)
-local spellbook, store960, questlog
+local spellbook, store960, questlog, goalsWin, supportsWin
+local goalsPages, goalsDocked, spellbookDocked, supportsDocked = {}, {}, {}, {}
+local coverRefreshes = 0
 local ran = {}
 local function part(parent, id, w, h)
   local p = widget('UIWidget', id, parent)
@@ -206,6 +211,36 @@ local fakeTopbar = { runRaw = function(text)
     end
     spellbook.width, spellbook.height = 640, 460
     spellbook:show()
+  elseif text == 'Spell Supports' then
+    if not supportsWin then
+      supportsWin = widget('UIWindow', 'spellSupportsWindow', root)
+      part(supportsWin, 'listTitle', 240, 28)
+      part(supportsWin, 'listFrame', 240, 400)
+      part(supportsWin, 'details', 400, 400)
+      part(supportsWin, 'runesTitle', 200, 18)
+      part(supportsWin, 'noRunes', 200, 20)
+    end
+    supportsWin.width, supportsWin.height = 760, 616
+    supportsWin:show()
+  elseif text == 'Main Quest' or text == 'Next Goals' then
+    if not goalsWin then
+      goalsWin = widget('UIWindow', 'goalsWindow', root)
+      part(goalsWin, 'journalTabs', 760, 28)
+      part(goalsWin, 'pages', 760, 480)
+      part(goalsWin, 'chapterFrame', 236, 300)
+      part(goalsWin, 'stepFrame', 500, 300)
+      part(goalsWin, 'skipChapterButton', 150, 28)
+      part(goalsWin, 'journeyButton', 150, 28)
+      part(goalsWin, 'listFrame', 400, 300)
+      part(goalsWin, 'side', 256, 300)
+      part(goalsWin, 'trackerBox', 176, 20)
+      part(goalsWin, 'tasksButton', 160, 28)
+      part(goalsWin, 'taskTrackerButton', 160, 28)
+      part(goalsWin, 'questLogButton', 160, 28)
+      part(goalsWin, 'questTrackerButton', 160, 28)
+    end
+    goalsWin.width, goalsWin.height = 800, 560
+    goalsWin:show()
   elseif text == 'Quest Log' then
     if not questlog then
       questlog = widget('UIWindow', 'questLogWindow', root)
@@ -232,6 +267,13 @@ modules = {
   client_chaos_topbar = { ChaosTopBar = fakeTopbar, ChaosTopBarGlyphs = dofile(here .. '../client_chaos_topbar/topbar_glyph_index.lua') },
   game_bagpanel = { getWindow = function() return bag end, setDocked = function(on) bagDocked[#bagDocked + 1] = on end,
     showWindow = function() bagShown = bagShown + 1 bag:show() end },
+  game_goals = {
+    getWindow = function() return goalsWin end,
+    setDocked = function(on) goalsDocked[#goalsDocked + 1] = on end,
+    showDockedPage = function(p) goalsPages[#goalsPages + 1] = p end,
+  },
+  game_spellbook = { setDocked = function(on) spellbookDocked[#spellbookDocked + 1] = on end },
+  game_spellsupports = { setDocked = function(on) supportsDocked[#supportsDocked + 1] = on end },
   game_chaosnotify = {},
   game_skills = { skillsWindow = skillsMini },
 }
@@ -311,7 +353,8 @@ eq(list:anchorOf(AnchorBottom), nil, 'the list no longer reaches the bottom')
 eq(details:anchorOf(AnchorTop), 'listFrame:' .. AnchorBottom, 'the details under the list')
 eq(details.marginLeft, 0, 'the details at the left edge')
 eq(spellbook:recursiveGetChildById('spellsTab').width, 70, 'its tabs share the column')
-eq(spellbook.height, 860, 'the stacked height')
+eq(spellbook.height, 760, 'the stacked height')
+eq(spellbookDocked[#spellbookDocked], true, 'spellbook notified when docked')
 eq(spellbook.text, '', 'no title of its own: the dock has it'); eq(spellbook.image, '', 'no frame of its own')
 eq(spellbook.padTop, 2, 'no title bar room'); eq(spellbook.padLeft, 2, 'narrow padding'); eq(scrollBar.visible, true, 'it scrolls')
 eq(scroller.marginRight, L.SCROLL, 'room for the bar')
@@ -478,8 +521,13 @@ online = true
 gameHandlers.onGameStart()
 runEvents()
 panel = gameRoot:getChildById('chaosDock')
+scroller = panel:getChildById('content'):getChildById('scroller')
 eq(D.isOpen(), false, 'a previous session cannot reopen a desktop sidebar')
 container:hide()
+ChaosRightPanel = { refreshWindowCover = function()
+  coverRefreshes = coverRefreshes + 1
+  if ChaosDock and ChaosDock.isOpen and ChaosDock.isOpen() then minimap:hide() else minimap:show() end
+end }
 local ground = widget('UIMiniWindow', 'container88', container)
 runEvents()
 eq(ground.parent, gameRoot, 'a corpse floats even when its column is hidden')
@@ -489,7 +537,41 @@ D.openTab('quests')
 runEvents()
 eq(D.isOpen(), true, 'requested windows still open')
 eq(container.visible, false, 'the old column stays hidden')
+eq(panel.width, L.DESKTOP_WIDTH, 'desktop unified dock uses 384 px width')
+eq(panel.marginTop, 0, 'minimap hid synchronously so dock starts at top without gap')
+eq(panel.height < 720, true, 'compact desktop height avoids blank vertical space')
+eq(D.route('Main Quest'), true, 'Main Quest routed')
+runEvents()
+eq(goalsWin.parent, scroller, 'Main Quest docked inside Quests tab')
+eq(goalsDocked[#goalsDocked], true, 'Journal notified to hide duplicate tab bar')
+eq(goalsPages[#goalsPages], 'mainquest', 'Main Quest page activated when docked')
+eq(D.route('Next Goals'), true, 'Next Goals sub tab routed')
+runEvents()
+eq(goalsPages[#goalsPages], 'goals', 'Next Goals page activated on sub tab switch')
+eq(D.route('Spell Supports'), true, 'Spell Supports routed')
+runEvents()
+eq(supportsDocked[#supportsDocked], true, 'Spell Supports notified to hide duplicate tab bar')
+eq(supportsWin:recursiveGetChildById('listTitle').visible, false, 'listTitle hidden by column rule')
+eq(D.route('Store'), true, 'Shop tab routed')
+runEvents()
+eq(panel.height < 260, true, 'Shop tab note uses compact dock height instead of full screen')
+-- desktop unified Equip. attaches game_cinderspanels inventory view when available
+local invAttached, invDetached = 0, 0
+modules.game_cinderspanels = {
+  isDesktop = function() return true end,
+  inventoryHeight = function() return 560 end,
+  shortcut = function(k) return k end,
+  attachInventory = function() invAttached = invAttached + 1 end,
+  detachInventory = function() invDetached = invDetached + 1 end,
+}
+eq(D.openTab('equip'), true, 'open unified Equip. tab')
+runEvents()
+eq(invAttached, 1, 'desktop inventory mounted in unified dock')
 D.close(); runEvents()
+eq(invDetached, 1, 'desktop inventory detached on dock close')
+eq(coverRefreshes >= 2, true, 'window cover synced synchronously on dock open/close')
+modules.game_cinderspanels = nil
+ChaosRightPanel = nil
 online = false
 gameHandlers.onGameEnd()
 runEvents()

@@ -3,6 +3,8 @@
 -- A missing name does not fail at runtime: Fx() quietly returns the stock fallback, so only this test catches it.
 -- Forms checked: Fx("name", ...), ChaosFx.name, ChaosFx["name"], ChaosSpell.fx(pos, "name", ...), the third argument of
 -- ChaosSpell.vfxOr(pos, vname, "name", ...) and the cast effect of a chaos_casting spec (fx = {"name", ...}).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("spell_fx_names_test", "find", "sort")
 local failures, checks = 0, 0
 local function ok(c, msg)
 	checks = checks + 1

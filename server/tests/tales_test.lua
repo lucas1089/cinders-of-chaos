@@ -4,6 +4,8 @@
 -- NPCs of ours), language choice, states, kill credit (type and shown name, steps, party share, no double credit),
 -- visit and talk steps, chains, accept and turn in (next to the NPC only, deliveries), rewards (experience share capped
 -- at the band, bank, items, faction hook, the lore book) and the windows.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("tales_test", "ls")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end

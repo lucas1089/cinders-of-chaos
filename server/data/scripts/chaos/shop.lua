@@ -468,6 +468,7 @@ function Shop.personalBundle(player, o)
 	end
 	c.resolved, c.listSum, c.ownedParts = parts, sum, owned
 	c.cost = K.bundleCost({pct = o.pct}, sum)
+	c.gift = false
 	c.description = (o.description or "") .. string.format(" You own %d of its parts: they are left out of the price.", owned)
 	return c
 end

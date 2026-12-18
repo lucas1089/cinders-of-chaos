@@ -1,0 +1,4 @@
+node_modules/
+preview/
+walk-report.json
+__pycache__/

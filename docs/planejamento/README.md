@@ -17,6 +17,7 @@ O dia do lançamento fica em [LAUNCH.md](../LAUNCH.md).
 | Vilão | Ashkar é o arcanjo Caelith | 11/12 |
 | Mapa novo | Troca do mapa base inteiro e wipe no beta. Campanha até o nível 400 | 11/12 |
 | Plataforma | O beta é só no PC | 17/12 |
+| Discord | Convite: https://discord.gg/xmGEdHxFM. Expira em 30 dias, por volta de 16/01/2027 | 17/12 |
 | Capacidade | Cada spawn do início aguenta pelo menos 400 jogadores no lançamento | 11/12 |
 
 ## Os planos
@@ -34,6 +35,8 @@ O dia do lançamento fica em [LAUNCH.md](../LAUNCH.md).
 
 ## Em aberto
 
+- **Convite do Discord:** o link de 17/12 expira por volta de 16/01/2027, antes do beta de 29/01.
+  Antes disso, crie um convite sem validade e troque o link aqui, nos posts e em `CHAOS_DISCORD_URL`.
 - **Janela de 15% dos criadores:** os docs antigos ligam a janela a 20/11.
   Falta decidir se conta a partir do beta ou do lançamento.
 - **Título Beta Tester:** se quem jogou os fins de semana de outubro e novembro continua ganhando.

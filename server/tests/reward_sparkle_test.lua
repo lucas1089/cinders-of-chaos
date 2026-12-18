@@ -92,7 +92,8 @@ check(type(cfg.effect) == "string" and cfg.effect:match("^CONST_ME_") ~= nil, "e
 -- 12664 "treasure chest" (2x2, blue and silver, container 20, not moveable): the coffer's fallback while 32312 is not installed
 -- 32313 "event reward chest" (O1032, install_reward_chest.py): the rift and Descent chest; the rune-bound event chest of pair 122
 -- (client 48484), the reward chest's look 38758 below it; a server without it takes 32311, then 21584
-local REWARD, STOCK, COFFER, COFFER_FALLBACK, EVENT = 32311, 21584, 32312, 12664, 32313
+-- 32314 the Descent's own chest (2026-12-17): the ember chest of pair 122; a server without it takes 32313, then 21584
+local REWARD, STOCK, COFFER, COFFER_FALLBACK, EVENT, DESCENT = 32311, 21584, 32312, 12664, 32313, 32314
 local rift = dofile("data/scripts/chaos/rift_config.lua")
 eq(rift.chest.itemId, REWARD, "rift chest: the reward chest")
 eq(rift.chest.eventItemId, EVENT, "rift chest: the event reward chest first")
@@ -107,8 +108,8 @@ for _, id in ipairs(rift.chest.legacyItemIds) do
 	check(id ~= rift.coffer.itemId, "the coffer is not a legacy reward chest id (the map step moves those to 32311)")
 end
 local descent = dofile("data/scripts/chaos/descent_config.lua")
-eq(descent.objects.chest, EVENT, "Descent treasure room chest: the event reward chest")
-eq(descent.objects.chestOld, REWARD, "Descent treasure room chest: the reward chest while 32313 is not installed")
+eq(descent.objects.chest, DESCENT, "Descent treasure room chest: the Descent's own chest")
+eq(descent.objects.chestOld, EVENT, "Descent treasure room chest: the event reward chest while 32314 is not installed")
 eq(descent.objects.chestFallback, STOCK, "Descent treasure room chest: falls back to the stock reward chest")
 check(rift.chest.itemId ~= rift.coffer.itemId, "chest and coffer differ (the coffer is looked up by id on its tile)")
 check(rift.chest.fallbackId ~= rift.coffer.itemId and rift.chest.fallbackId ~= rift.coffer.fallbackId,

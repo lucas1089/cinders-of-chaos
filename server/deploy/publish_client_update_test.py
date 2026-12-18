@@ -401,6 +401,15 @@ sys.exit(22)
         check(r.returncode != 0 and 'is not the one of' in r.stderr, 'a wrong public key setting refused')
         r = run('--version', '50', good, extra={'CHAOS_UPDATE_PUBLIC': public})
         check(r.returncode == 0 and payload()['version'] == 50, 'the right public key setting accepted')
+        for n in ('urls', 'cfg.log', 'args.log'):
+            if os.path.exists(os.path.join(stub, n)):
+                os.remove(os.path.join(stub, n))
+        pref_sha = hashlib.sha256(open(good, 'rb').read()).hexdigest()
+        r = run('winpkg-51', extra={'CHAOS_PREFETCHED_WIN_ZIP': good, 'CHAOS_PREFETCHED_WIN_SHA256': pref_sha})
+        check(r.returncode == 0 and '(prefetched)' in r.stdout and ('sha256 ' + pref_sha) in r.stdout,
+              'prefetched tag publishes without downloading: ' + r.stdout + r.stderr)
+        check(not os.path.exists(os.path.join(stub, 'urls')), 'prefetched tag makes no release download calls')
+        check(payload()['version'] == 51 and verify(), 'prefetched tag winpkg-51 verifies')
         before = open(os.path.join(live, 'manifest.json')).read()
 
         other = os.path.join(zips, 'other.zip')

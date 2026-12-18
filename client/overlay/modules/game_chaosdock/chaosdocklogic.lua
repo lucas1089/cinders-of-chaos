@@ -11,6 +11,7 @@ local L = ChaosDockLogic
 
 L.WIDTH = 178          -- the column when the right panel cannot be measured: a side panel's width, the Inventory
                        -- panel's width in the right column before O755 (game_interface GameSidePanel)
+L.DESKTOP_WIDTH = 384  -- desktop unified dock width (matches cindersInventory, center doll + 10 bag cols)
 L.SCROLL = 16          -- the scroll bar and its gap, right of a window taller than the dock (owner 2026-11-24)
 L.CHROME = 135         -- the dock's frame, title, tabs, sub tabs and rule above its content, when it cannot be measured
 L.PAD = 4              -- the dock frame around the hosted window, each side (chaosdock.otui padding)
@@ -43,9 +44,9 @@ L.TABS = {
     { entry = 'Inventory', module = 'game_bagpanel', getter = 'getWindow', docked = 'setDocked', hidden = true },
   } },
   { id = 'quests', name = 'Quests', glyph = 'book', key = 'Alt+Q', windows = {
+    { entry = 'Main Quest', module = 'game_goals', getter = 'getWindow', docked = 'setDocked', shared = true, page = 'mainquest' },
+    { entry = 'Next Goals', module = 'game_goals', getter = 'getWindow', docked = 'setDocked', shared = true, page = 'goals' },
     { entry = 'Quest Log', module = 'game_questlog', vars = { 'questLogWindow', 'questlogWindow' } },
-    -- the Main Quest is a page of the Journal (game_goals, UI revamp batch 5): no dock window of its own
-    { entry = 'Quest Tracker', module = 'game_questlog', vars = { 'trackerWindow', 'questTrackerWindow' } },
   } },
   { id = 'attributes', name = 'Attributes', glyph = 'bolt', key = 'Alt+A', windows = {
     { entry = 'Skills', module = 'game_skills', vars = { 'skillsWindow' } },
@@ -53,8 +54,8 @@ L.TABS = {
   } },
   -- no key of its own: Alt+S (Spellbook) and Alt+E (Market) are entry keys of the menu, and they open these tabs
   { id = 'spells', name = 'Spells', glyph = 'tome', windows = {
-    { entry = 'Spellbook', module = 'game_spellbook' },
-    { entry = 'Spell Supports', module = 'game_spellsupports' },
+    { entry = 'Spellbook', module = 'game_spellbook', docked = 'setDocked' },
+    { entry = 'Spell Supports', module = 'game_spellsupports', docked = 'setDocked' },
   } },
   { id = 'shop', name = 'Shop', glyph = 'scales', windows = {
     { entry = 'Market', module = 'game_market', fit = 'float' },
@@ -233,20 +234,35 @@ function L.share(n, room)
   return math.max(0, math.floor(((room or 0) - L.TAB_GAP * (n - 1)) / n))
 end
 
--- the sub tab rows of a tab with n windows, and their height
-function L.subRows(n)
+-- the sub tab columns and rows of a tab with n windows in `room` px, and their height
+function L.subCols(n, room)
+  if not n or n < 1 then return 1 end
+  if room and room >= 300 and n >= 3 then return math.min(n, 3) end
+  return math.min(n, L.SUB_COLS)
+end
+
+function L.subRows(n, room)
   if not n or n < 2 then return 0 end
-  return math.ceil(n / L.SUB_COLS)
+  return math.ceil(n / L.subCols(n, room))
 end
 
 function L.subHeight(mobile)
   return mobile and L.SUB_H_MOBILE or L.SUB_H
 end
 
-function L.subsHeight(n, mobile)
-  local rows = L.subRows(n)
+function L.subsHeight(n, mobile, room)
+  local rows = L.subRows(n, room)
   if rows == 0 then return 0 end
   return rows * L.subHeight(mobile) + (rows - 1) * L.TAB_GAP
+end
+
+-- compact desktop height: fit content cleanly without full-screen empty whitespace
+function L.desktopHeight(availH, chrome, contentH, isFloat)
+  availH = math.max(0, tonumber(availH) or 0)
+  chrome = tonumber(chrome) or 75
+  if isFloat then return math.min(availH, chrome + 64) end
+  local target = chrome + (tonumber(contentH) or 560)
+  return math.min(availH, math.min(680, math.max(320, target)))
 end
 
 -- a window of the right column that hides while the dock is enabled: every one but the minimap and the dock's own

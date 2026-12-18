@@ -77,15 +77,22 @@ def run(data_dir, dry=False, map_path=None, out=None, rects=None, log=print):
         raise EdgeError('no world map in %s/world' % data_dir)
     if open(map_path, 'rb').read(2) == b'\x1f\x8b':
         raise EdgeError('the world map is compressed; unpack it first')
+    import numpy as np
     import otbm
     m = otbm.load_otbm(map_path)
     world = IC.World(m)
     tiles = PM.Tiles(world, map_path)
     rects = lava_rects() if rects is None else rects
-    pos = [(int(x), int(y), int(z)) for x, y, z in zip(m.tiles['x'], m.tiles['y'], m.tiles['z'])]
+    xs, ys, zs = m.tiles['x'], m.tiles['y'], m.tiles['z']
+    mask = np.zeros(len(xs), dtype=bool)
+    for r in rects:
+        mask |= (xs >= r[1]) & (xs <= r[3]) & (ys >= r[2]) & (ys <= r[4]) & (zs >= r[5]) & (zs <= r[6])
     # only tiles that hold an edge item are parsed: the rest of the rectangles is skipped by the stack check
-    near = [p for p in pos if any(r[1] <= p[0] <= r[3] and r[2] <= p[1] <= r[4] and r[5] <= p[2] <= r[6] for r in rects)
-            and EDGES & set(world.stack(p))]
+    near = []
+    for idx in np.flatnonzero(mask):
+        p = (int(xs[idx]), int(ys[idx]), int(zs[idx]))
+        if EDGES & set(world.stack(p)):
+            near.append(p)
     removed, n, left = plan(tiles, near, rects, log)
     log('lava edges: %d strip(s) removed on %d tile(s) of %d lava hunt(s), %d tile(s) left alone'
         % (removed, n, len(rects), left))

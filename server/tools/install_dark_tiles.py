@@ -68,50 +68,66 @@ def node_bytes(r):
     return bytes([START]) + escape(bytes([r['otb_group']])) + escape(body) + bytes([END])
 
 
+_OTB_TOKEN = re.compile(rb'\xfd.|\xfe|\xff', re.S)
+
+
 def scan(data):
     """root children of an items.otb: list of (start, end, server id, client id, group, flags); root end offset"""
     assert data[4] == START, 'not an items.otb (no root node)'
     i = 6
-    # root props: escaped bytes up to the first child START
-    while data[i] != START:
-        i += 2 if data[i] == ESC else 1
+    # root props: escaped bytes up to the first child START (or END if empty)
+    for m in _OTB_TOKEN.finditer(data, i):
+        b = m.group(0)[0]
+        if b == START:
+            i = m.start()
+            break
+        if b == END:
+            return [], m.start()
+    else:
+        raise AssertionError('not an items.otb (no root node end)')
     kids = []
-    while data[i] == START:
-        s = i
-        i += 1
-        props = bytearray()
-        depth = 0
-        while True:
-            b = data[i]
-            if b == ESC:
-                if depth == 0:
-                    props.append(data[i + 1])
-                i += 2
-            elif b == START:
-                depth += 1; i += 1
-            elif b == END:
-                i += 1
-                if depth == 0:
-                    break
-                depth -= 1
-            else:
-                if depth == 0:
-                    props.append(b)
-                i += 1
-        group = props[0]
-        flags = struct.unpack_from('<I', props, 1)[0]
-        j, sid, cid = 5, None, None
-        while j + 3 <= len(props):
-            k = props[j]; ln = struct.unpack_from('<H', props, j + 1)[0]
-            v = props[j + 3:j + 3 + ln]
-            if k == A_SERVERID:
-                sid = struct.unpack('<H', v)[0]
-            elif k == A_CLIENTID:
-                cid = struct.unpack('<H', v)[0]
-            j += 3 + ln
-        kids.append((s, i, sid, cid, group, flags))
-    assert data[i] == END, 'unexpected byte after the item nodes'
-    return kids, i
+    pos = i
+    props = bytearray()
+    depth = 0
+    s = -1
+    root_end = -1
+    for m in _OTB_TOKEN.finditer(data, i):
+        if depth == 1 and m.start() > pos:
+            props.extend(data[pos:m.start()])
+        elif depth == 0 and m.start() != pos:
+            raise AssertionError('unexpected byte after the item nodes')
+        tok = m.group(0)
+        b = tok[0]
+        pos = m.end()
+        if b == ESC:
+            if depth == 1:
+                props.append(tok[1])
+        elif b == START:
+            if depth == 0:
+                s = m.start()
+                props.clear()
+            depth += 1
+        else:  # END
+            if depth == 0:
+                root_end = m.start()
+                break
+            depth -= 1
+            if depth == 0:
+                group = props[0]
+                flags = struct.unpack_from('<I', props, 1)[0]
+                j, sid, cid = 5, None, None
+                plen = len(props)
+                while j + 3 <= plen:
+                    k = props[j]; ln = struct.unpack_from('<H', props, j + 1)[0]
+                    v = props[j + 3:j + 3 + ln]
+                    if k == A_SERVERID:
+                        sid = struct.unpack('<H', v)[0]
+                    elif k == A_CLIENTID:
+                        cid = struct.unpack('<H', v)[0]
+                    j += 3 + ln
+                kids.append((s, pos, sid, cid, group, flags))
+    assert root_end >= 0 and data[root_end] == END, 'unexpected byte after the item nodes'
+    return kids, root_end
 
 
 def patch_otb(data, rows):
@@ -178,10 +194,11 @@ def patch_xml(text, rows):
         outside = text[:s] + text[e + len(XML_END):]
     else:
         outside = text
+    taken = {int(x) for x in re.findall(r'<item\s+id="(\d+)"', outside)}
     ranges = [(int(a), int(b)) for a, b in re.findall(r'fromid="(\d+)"\s+toid="(\d+)"', outside)]
     for r in rows:
         sid = r['server_id']
-        if re.search(r'<item\s+id="%d"' % sid, outside) or any(a <= sid <= b for a, b in ranges):
+        if sid in taken or any(a <= sid <= b for a, b in ranges):
             raise SystemExit('items.xml: id %d already has an entry outside the dark tile block; nothing written' % sid)
     if s >= 0:
         if text[s:e + len(XML_END)] == block:

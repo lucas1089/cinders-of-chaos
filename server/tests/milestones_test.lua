@@ -4,6 +4,8 @@
 -- category "milestones" each), the cosmetics, the storage block, the caches (small against hunting), the plan (login
 -- baseline, live advance, a jump, staff, a death and the way back), the toast and the Next Goals lines; then
 -- milestones.lua on a mocked engine: login, advance, cache, toast, broadcast, inbox. All data is synthetic.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("milestones_test", "grep")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -92,10 +94,13 @@ do
 	check(readme:find("| 7101080 - 7101089 |", 1, true) ~= nil, "README storage table names the block")
 	check(readme:find("Level milestones (O378)", 1, true) ~= nil, "README section")
 	-- no other script uses the key
+	local scanned = 0
 	local p = io.popen("grep -l 7101080 data/scripts/chaos/*.lua data/lib/*.lua 2>/dev/null")
 	for file in p:lines() do
+		scanned = scanned + 1
 		check(file:find("milestones_config", 1, true) ~= nil or file:find("chaos_constants", 1, true) ~= nil, "7101080 only in milestones_config.lua (and the block comment of chaos_constants.lua): " .. file)
 	end
+	POSIX.found(scanned, "the files naming 7101080 (its config at least)")
 	p:close()
 end
 

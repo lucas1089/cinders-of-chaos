@@ -1541,11 +1541,29 @@ end
 DeathEvent:type("death")
 DeathEvent:register()
 
+local manaScaled = {}
+local function hitNowMs()
+	return os.mtime and os.mtime() or os.time() * 1000
+end
+
 -- difficulty: damage of the run's monsters to its players
-local function scaleHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+local function scaleHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, viaMana)
 	local run = attacker and attacker:isMonster() and scaledBy[attacker:getId()]
 	if run and not run.ended and primaryType ~= COMBAT_HEALING
 		and not (ChaosBossMech and ChaosBossMech.scriptedHit and ChaosBossMech.scriptedHit(attacker)) then
+		local cid = creature:getId()
+		local mark = manaScaled[cid]
+		manaScaled[cid] = nil
+		if mark and not viaMana and mark.attacker == attacker:getId() and math.abs(hitNowMs() - mark.at) <= 10 and creature:getMana() == 0 then
+			return primaryDamage, primaryType, secondaryDamage, secondaryType
+		end
+		if viaMana then
+			local m = {attacker = attacker:getId(), at = hitNowMs()}
+			manaScaled[cid] = m
+			if addEvent then
+				addEvent(function(id, mk) if manaScaled[id] == mk then manaScaled[id] = nil end end, 1, cid, m)
+			end
+		end
 		-- (a boss mechanic's hit is a share of the victim's max health: not scaled again, boss_mechanics.lua)
 		local party = DIFF.partyDamage(run.size or 1, cfg.party)
 		primaryDamage = DIFF.damage(primaryDamage, run.difficulty, party)
@@ -1556,13 +1574,13 @@ end
 
 local HitEvent = CreatureEvent("ChaosDungeonHit")
 function HitEvent.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	return scaleHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+	return scaleHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, false)
 end
 HitEvent:register()
 
 local ManaEvent = CreatureEvent("ChaosDungeonMana")
 function ManaEvent.onManaChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	return scaleHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+	return scaleHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, true)
 end
 ManaEvent:register()
 

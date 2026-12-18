@@ -3,6 +3,8 @@
 -- marks, 162 container tidy, 175 server save countdown, 177 session recap. Each is in chaos_constants.lua once, no two
 -- ChaosOpcodes share a number, none is an opcode of the reference server or the base client's ExtendedIds, no other
 -- Chaos script or client module names it, and the client module listens on it.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("qol_opcodes_test", "ls")
 local failures, checks = 0, 0
 local function check(cond, label)
 	checks = checks + 1

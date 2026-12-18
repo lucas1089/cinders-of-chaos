@@ -12,6 +12,8 @@
 --     list or the world event that creates it.
 -- Plus the quest NPCs: every step a tale needs can be reached in dialogue (the NPC of a talk step is a faction NPC
 -- whose script runs the tales' talk step; the Archivist takes every deliver and report step).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("npc_review_test", "ls")
 local checks, failures = 0, 0
 local function check(cond, label)
 	checks = checks + 1

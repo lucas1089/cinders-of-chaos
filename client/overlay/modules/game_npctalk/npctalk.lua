@@ -349,10 +349,11 @@ end
 local function showWindow()
   if not alive(window) then return end
   local panels = modules.game_cinderspanels
-  if panels and panels.closeAll then panels.closeAll() end
+  if panels and panels.closeAll then panels.closeAll(true) end
   window:show()
   if conv and not conv.placed then placeWindow() else layoutContent() end
   window:raise()
+  if ChaosRightPanel then ChaosRightPanel.refreshWindowCover() end
 end
 
 -- ---------------------------------------------------------------- conversation

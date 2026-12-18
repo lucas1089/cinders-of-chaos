@@ -5,6 +5,8 @@
 --   base_rarity.lua  the stock onEquip, run against a mocked Condition: a rolled melee modifier (club, sword or axe)
 --                    sets all three melee skills, fist and distance only their own
 -- and: a second run changes nothing, --dry-run writes nothing, a file without the stock lines is refused.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("melee_skill_patch_test", "mkdir", "rm")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

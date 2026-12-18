@@ -2,6 +2,8 @@
 -- Covers the combat stat rows of the Skills window (combat_stats_core.lua, combat_stats.lua): armour sum and percent, the
 -- engine's defence formula, mitigation, the weapon hit with the tree factor and the display scale, the message of a mocked
 -- player (weapon, shield, armour, tree, gear modifiers) and when it is sent (login, equip, advance, tree, `get`).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("combat_stats_test", "ls")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -30,9 +32,11 @@ local function readFile(path)
 	return s
 end
 local others = 0
+local scanned = 0
 for _, cmd in ipairs({"ls data/scripts/chaos/*.lua", "ls ../client/overlay/modules/*/*.lua"}) do
 	local ph = io.popen(cmd .. " 2>/dev/null")
 	for file in ph:lines() do
+		scanned = scanned + 1
 		local s = readFile(file)
 		local own = file:find("combat_stats", 1, true) or file:find("game_skillstats", 1, true) or file:find("chaos_constants", 1, true)
 		if s and not own and not file:find("_test.lua", 1, true)
@@ -43,6 +47,7 @@ for _, cmd in ipairs({"ls data/scripts/chaos/*.lua", "ls ../client/overlay/modul
 	end
 	ph:close()
 end
+POSIX.found(scanned, "the Chaos scripts and client module scripts")
 eq(others, 0, "no other script or module on 119")
 
 -- ------------------------------------------------------------------ the pure rules

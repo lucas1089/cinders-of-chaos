@@ -10,6 +10,8 @@
 --     in the block, the movement script, a second run changes nothing, add_vocations.py leaves the block alone;
 --   * a base id that is no unique's any more gets its stock Equip entry back (O520: the Misericorde of the Pale Vow
 --     left the wand 27193 for the dagger 7408; tests/unique_weapon_base_test.lua holds every unique weapon to its base).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("unique_equip_test", "mkdir", "rm")
 local count, failures = 0, 0
 local function check(cond, what)
 	count = count + 1
