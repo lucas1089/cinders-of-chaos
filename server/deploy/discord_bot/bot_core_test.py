@@ -105,11 +105,42 @@ def test_clean():
 def test_images():
     check(core.image_media_type('a.PNG', None) == 'image/png', 'png by name')
     check(core.image_media_type('a.bin', 'image/webp; x=1') == 'image/webp', 'webp by type')
+    check(core.image_media_type('a.bin', 'image/jpg') == 'image/jpeg', 'non-standard image/jpg accepted')
+    check(core.image_media_type('shot.jfif', None) == 'image/jpeg', 'jfif accepted')
+    check(core.image_media_type('shot.bmp', None) == 'image/bmp', 'bmp accepted')
+    check(core.image_media_type('a.svg', 'image/svg+xml') is None, 'svg refused')
     check(core.image_media_type('a.txt', 'text/plain') is None, 'text is no image')
+    check(core.MAX_IMAGE_BYTES >= 20_000_000, 'large phone/4k screenshots accepted before resize')
     atts = [('a.png', 'image/png', 100), ('b.txt', 'text/plain', 5), ('c.jpg', None, core.MAX_IMAGE_BYTES + 1),
-            ('d.gif', 'image/gif', 10), ('e.png', 'image/png', 0)] + [('f%d.png' % i, 'image/png', 9) for i in range(8)]
+            ('d.gif', 'image/gif', 10), ('e.png', 'image/png', 0), ('big.jpg', 'image/jpeg', 12_000_000)] + [
+            ('f%d.png' % i, 'image/png', 9) for i in range(8)]
     idx = core.pick_images(atts)
-    check(idx[:2] == [0, 3] and len(idx) == core.MAX_IMAGES and 2 not in idx and 4 not in idx, 'images picked: %s' % idx)
+    check(idx[:3] == [0, 3, 5] and len(idx) == core.MAX_IMAGES and 2 not in idx and 4 not in idx, 'images picked: %s' % idx)
+    # raw magic-byte fallback when Pillow is missing or fails on a small valid image
+    raw_png = b'\x89PNG\r\n\x1a\n' + b'\x00' * 32
+    check(core.sniff_image_type(raw_png) == 'image/png', 'sniff png')
+    check(core.sniff_image_type(b'\xff\xd8\xff\xe0' + b'\x00' * 20) == 'image/jpeg', 'sniff jpeg')
+    check(core.sniff_image_type(b'not an image at all') is None, 'sniff rejects garbage')
+    class BrokenPil:
+        class Image:
+            @staticmethod
+            def open(_): raise RuntimeError('broken')
+        class ImageOps:
+            pass
+    fb = core.prepare_screenshot(raw_png, BrokenPil)
+    check(fb == ('image/png', raw_png), 'prepare_screenshot falls back to valid raw image when Pillow fails')
+    check(core.prepare_screenshot(b'garbage bytes!!', BrokenPil) is None, 'fallback rejects non-image')
+    # Discord-proxied embed image URLs (pasted links); untrusted hosts are ignored
+    urls = core.discord_embed_image_urls([
+        {'image': {'url': 'https://evil.example/a.png', 'proxy_url': 'https://images-ext-1.discordapp.net/external/abc/a.png'}},
+        {'image': {'url': 'https://evil.example/only-untrusted.png'}},
+        {'thumbnail': {'url': 'https://cdn.discordapp.com/attachments/1/2/shot.png'}},
+    ])
+    check(len(urls) == 2 and urls[0].startswith('https://images-ext-1.discordapp.net/')
+          and urls[1].startswith('https://cdn.discordapp.com/'), 'embed image urls: %s' % urls)
+    # photo-only message prompt explicitly asks Claude to inspect the screenshot
+    photo_only = core.classify_content('', [('image/png', raw_png)], [])
+    check('inspect the attached screenshot' in photo_only[0]['text'] and len(photo_only) == 2, 'photo-only prompt')
     blocks = core.image_blocks([('image/png', b'\x89PNG')])
     check(blocks[0]['type'] == 'image' and blocks[0]['source']['type'] == 'base64'
           and blocks[0]['source']['media_type'] == 'image/png' and blocks[0]['source']['data'] == 'iVBORw==', 'vision block')
