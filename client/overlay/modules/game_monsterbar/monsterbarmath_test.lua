@@ -21,6 +21,18 @@ local limits = M.screenLimits(root, rects({
   gameRightPanels = { x = 1103, y = 0, width = 177, height = 720 },
 }))
 eq(limits.top, 38, '1280x720: below the menu bar')
+-- the server save timer under the menu bar: the bar goes under the timer (owner 2026-12-18)
+local withTimer = M.screenLimits(root, rects({
+  chaosMenuBar = { x = 346, y = 0, width = 588, height = 38 },
+  saveWatchTimer = { x = 525, y = 44, width = 230, height = 20 },
+}))
+eq(withTimer.top, 64, 'the save timer: below it')
+local topT = M.place({ x = 0, y = 0, width = 1103, height = 720 }, withTimer, 360, 101)
+eq(topT >= 64, true, 'the bar starts under the timer')
+eq(M.screenLimits(root, rects({ pvpZoneHud = { x = 400, y = 44, width = 320, height = 90 } })).top, 134,
+  'the PvP zone HUD: below it')
+eq(M.screenLimits(root, rects({ saveWatchTimer = { x = 525, y = 600, width = 230, height = 20 } })).top, 0,
+  'a notice low on the screen is no top limit')
 eq(limits.right, 1103, '1280x720: left of the right panels')
 local top, offset = M.place(panel, limits, W, H)
 eq(panel.y + top, 38 + M.GAP, '1280x720: bar top on screen, under the menu bar')

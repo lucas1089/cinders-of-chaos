@@ -45,6 +45,16 @@ function mqState()
   return st
 end
 
+-- the Quest Log (mods/game_questlog, base patch 0263): the campaign as its quest lines (GoalsView.mqQuestLines), and a
+-- fresh state asked when it opens (its refreshCampaign draws it when the answer comes)
+function campaignQuestLines()
+  return V.mqQuestLines(st and st.mq)
+end
+
+function requestCampaign()
+  if g_game.isOnline() then sendData('mqOpen') end
+end
+
 local function kit(name, hex) local K = rawget(_G, 'ChaosKit'); return (K and K.color and K.color(name, hex)) or hex end
 
 local function status(text)
@@ -574,6 +584,9 @@ local function onMessage(msg)
   elseif msg.action == 'mq' then
     V.onMQ(st, msg.data)
     if drawMainQuest then drawMainQuest() end
+    -- the Quest Log lists the campaign too (base patch 0263)
+    local ql = modules.game_questlog
+    if ql and ql.refreshCampaign then pcall(ql.refreshCampaign) end
   elseif msg.action == 'done' then
     status(V.doneText(msg.data))
     local cs = modules.game_chaossound -- O238: the goal sound

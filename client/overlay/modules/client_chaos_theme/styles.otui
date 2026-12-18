@@ -365,6 +365,7 @@ ChaosComboBoxPopupMenu < ComboBoxPopupMenu
   image-source: /images/chaos/panel_dark
   image-clip: 0 0 0 0
   image-border: 6
+  background-color: #120c08
   padding: 3
 
 ChaosComboBoxPopupMenuButton < ComboBoxPopupMenuButton
@@ -381,6 +382,7 @@ ChaosComboBoxPopupScrollMenu < ComboBoxPopupScrollMenu
   image-source: /images/chaos/panel_dark
   image-clip: 0 0 0 0
   image-border: 6
+  background-color: #120c08
 
 ChaosComboBoxPopupScrollMenuButton < ComboBoxPopupScrollMenuButton
   height: 18

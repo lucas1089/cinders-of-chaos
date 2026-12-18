@@ -355,9 +355,13 @@ function attach(target, key, moduleName)
   if alive(target.howButton) then target.howButton:destroy() end
   local b = makeButton(target, card)
   -- a kit window keeps its X (ChaosKitCloseButton, id closeX) in the top right socket: the ? stands left of it, on its
-  -- line (the fixed corner margin put the ? against the X, UI tour: Rewards > Achievements)
+  -- line (the fixed corner margin put the ? against the X, UI tour: Rewards > Achievements). The X's own flag, not
+  -- isVisible: a window attaches before it shows (Rewards selectPage, then show), and a hidden window hides its X, so
+  -- the ? fell to the corner margin over the X's left edge (owner 2026-12-18, Collection Log)
   local closeX = target.getChildById and target:getChildById('closeX')
-  if alive(closeX) and closeX:isVisible() then
+  local xShown = alive(closeX) and (closeX.isExplicitlyVisible and closeX:isExplicitlyVisible() or
+    not closeX.isExplicitlyVisible and closeX:isVisible())
+  if xShown then
     b:addAnchor(AnchorVerticalCenter, 'closeX', AnchorVerticalCenter)
     b:addAnchor(AnchorRight, 'closeX', AnchorLeft)
     b:setMarginRight(H.CLOSE_GAP)

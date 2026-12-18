@@ -1,0 +1,187 @@
+# Chaos: the campaign's quest lines in the Quest Log (client/BASE.md "0263"; mods/game_questlog/questlog.lua; after
+# 0001-0262). Lua only, no engine code. Owner 2026-12-18 ("questline n?o aparece aqui"): the Quest Log of the side dock
+# showed only its empty state (0244) and two empty wells, the server's quest log has no Chaos line.
+#  * updateQuestList lists the server's lines and those of game_goals campaignQuestLines (GoalsView.mqQuestLines: one line
+#    an act or chapter of the Main Quest, its steps as the missions; negative ids), sorted, searched, pinned and hidden as
+#    the others; the empty state shows only when both are empty.
+#  * A campaign line's missions are drawn here (showCampaignMissions), no requestQuestLine; its tracker box is off (the
+#    Journal's tracker follows the campaign) and onTrackQuest leaves a mission without a server id alone.
+#  * show asks game_goals requestCampaign (mqOpen); refreshCampaign draws the list again when the state comes, the line
+#    and the campaign mission read before stay focused (keptChild, campaignFocus).
+# Without game_goals the log is the server's as before. Test: game_goals/goalsview_test.lua, client/tools/questlog_patch_test.py.
+--- a/mods/game_questlog/questlog.lua
++++ b/mods/game_questlog/questlog.lua
+@@ -12,6 +12,34 @@
+ local filterWidget = nil
+ local trackerButton = nil
+ 
++-- base patch 0263: the campaign's quest lines from the Journal (game_goals campaignQuestLines: one line an act or chapter,
++-- its steps as missions); the server's quest log has no Chaos line, so the log showed only its empty state (owner
++-- 2026-12-18, "questline não aparece aqui")
++local function campaignLines()
++	local goals = modules.game_goals
++	if not goals or not goals.campaignQuestLines then return {} end
++	local ok, lines = pcall(goals.campaignQuestLines)
++	return ok and type(lines) == 'table' and lines or {}
++end
++
++-- the mission picked in a campaign line, kept when the list is drawn again (a step that advances while the log is open)
++local campaignFocus = {quest = nil, index = nil}
++
++-- the quest line to focus after a new list: the one focused before when it is still there, else the first
++function keptChild(children, questId)
++	if questId ~= nil then
++		for _, child in ipairs(children) do
++			if child.questId == questId then return child end
++		end
++	end
++	return children[1]
++end
++
++-- game_goals calls this when the campaign's state comes (the answer to the request of show)
++function refreshCampaign()
++	if questlog and questlog:isVisible() then updateQuestList() end
++end
++
+ -- base patch 0244: the window is on the ChaosKit; a row's text takes the kit's text tokens (client_chaos_theme)
+ local function kitColor(name)
+ 	local kit = rawget(_G, 'ChaosKit')
+@@ -142,6 +170,9 @@
+ 	questlog:focus()
+ 	updateQuestList()
+ 	g_client.setInputLockWidget(questlog)
++	-- the campaign's state, newer than the one the Journal holds (refreshCampaign when it comes); base patch 0263
++	local goals = modules.game_goals
++	if goals and goals.requestCampaign then pcall(goals.requestCampaign) end
+ end
+ 
+ -- the Journal (game_goals) holds the game's quests: the empty state's button opens it on the Main Quest (base patch 0244)
+@@ -260,10 +291,20 @@
+ 		return false
+ 	end
+ 
++	-- the line read now stays focused when the list is drawn again (base patch 0263)
++	local focused = questList:getFocusedChild()
++	local keepId = focused and focused.questId
+ 	questList:destroyChildren()
+ 	local selectedIndex = filterWidget.currentIndex
+ 
+-    table.sort(questsData, function(a, b)
++	-- the server's lines and the campaign's (base patch 0263)
++	local allQuests = {}
++	for _, data in ipairs(questsData) do table.insert(allQuests, data) end
++	for _, line in ipairs(campaignLines()) do
++		table.insert(allQuests, {id = line.id, name = line.name, completed = line.completed, missions = line.missions})
++	end
++
++    table.sort(allQuests, function(a, b)
+         if isQuestPinned(a.id) ~= isQuestPinned(b.id) then
+             return isQuestPinned(a.id)
+         end
+@@ -284,7 +325,7 @@
+ 	local completedCount = 0
+ 	local hiddenCount = 0
+ 
+-	for k, data in pairs(questsData) do
++	for k, data in pairs(allQuests) do
+ 		local isPinned = isQuestPinned(data.id)
+ 		local isHidden = isQuestHidden(data.id)
+ 
+@@ -313,6 +354,7 @@
+ 
+ 		widget.questId = data.id
+ 		widget.questName = data.name
++		widget.campaignMissions = data.missions
+ 
+ 		local pinWidget = widget:recursiveGetChildById("pinIcon")
+ 		local hiddenWidget = widget:recursiveGetChildById("hideIcon")
+@@ -340,13 +382,13 @@
+ 	-- no quest line from the server: the empty state points to the Journal (base patch 0244)
+ 	local emptyState = questlog:recursiveGetChildById("emptyState")
+ 	if emptyState then
+-		emptyState:setVisible(#questsData == 0)
++		emptyState:setVisible(#allQuests == 0)
+ 	end
+ 
+ 	questlog:recursiveGetChildById("completQuestsValue"):setText(completedCount)
+ 	questlog:recursiveGetChildById("hiddenQuestsValue"):setText(hiddenCount)
+ 	questList.onChildFocusChange = function(self, selected, oldFocus) onQuestListFocus(selected, oldFocus) end
+-	questList:focusChild(questList:getFirstChild())
++	questList:focusChild(keptChild(questList:getChildren(), keepId))
+ 
+ 	showCompletedButton:setChecked(canShowCompletedQuest(), true)
+ 	showHiddenButton:setChecked(canShowHiddenQuest(), true)
+@@ -504,16 +546,50 @@
+ 		selected:recursiveGetChildById("hideIcon"):setVisible(true)
+ 		selected:recursiveGetChildById("noteText"):setColor(kitColor('text.primary'))
+ 
++		questlog:recursiveGetChildById("questTitle"):setText(selected.questName)
++		if selected.campaignMissions then
++			-- a campaign line: its missions are here, the Journal's tracker follows it (base patch 0263)
++			showCampaignMissions(selected.campaignMissions, selected.questId)
++			trackerButton:setEnabled(false)
++			trackerButton:setTooltip(tr("The Journal's tracker follows the campaign."))
++			return
++		end
++
+ 		g_game.doThing(false)
+ 		g_game.requestQuestLine(selected.questId)
+ 		g_game.doThing(true)
+ 
+-		questlog:recursiveGetChildById("questTitle"):setText(selected.questName)
+ 		trackerButton:setEnabled(freeTrackerSlots > 0)
+ 		trackerButton:setTooltip(freeTrackerSlots == 0 and "You reached the maximum number of tracked quests." or "")
+ 	end
+ end
+ 
++-- the missions of a campaign line, as onGameQuestLine lays out the server's (base patch 0263)
++function showCampaignMissions(missions, questId)
++	local missionList = questlog:recursiveGetChildById("missionTitle")
++	if not missionList then
++		return false
++	end
++
++	missionList:destroyChildren()
++	for k, mission in ipairs(missions) do
++		local widget = g_ui.createWidget("QuestLabel", missionList)
++		widget:setActionId(k)
++		widget:recursiveGetChildById("noteText"):setText(mission.name)
++		widget:recursiveGetChildById("completeIcon"):setVisible(mission.completed == true)
++		widget.missionDescription = mission.description
++	end
++
++	-- the mission read in this line stays picked (a step that advanced redraws the list)
++	local index = campaignFocus.quest == questId and campaignFocus.index or nil
++	local keep = index and missionList:getChildByIndex(index) or nil
++	campaignFocus.quest = questId
++	missionList.onChildFocusChange = function(self, selected, oldFocus) onMissionListFocus(selected, oldFocus) end
++	questlog:recursiveGetChildById("missionDesc"):setText("")
++	trackerButton:setChecked(false, true)
++	missionList:focusChild(keep or missionList:getFirstChild())
++end
++
+ function onMissionListFocus(selected, oldFocus)
+ 	if oldFocus then
+ 		oldFocus:recursiveGetChildById("noteText"):setColor(kitColor('text.secondary'))
+@@ -522,9 +598,11 @@
+ 	if selected then
+ 		selected:recursiveGetChildById("noteText"):setColor(kitColor('text.primary'))
+ 		questlog:recursiveGetChildById("missionDesc"):setText(selected.missionDescription)
++		if not selected.missionId then campaignFocus.index = selected:getActionId() end -- a campaign mission (0263)
+ 	end
+ 
+-	trackerButton:setChecked(isMissionTracked(selected.missionId), true)
++	-- a campaign mission has no server id: nothing to track (base patch 0263)
++	trackerButton:setChecked(selected ~= nil and selected.missionId ~= nil and isMissionTracked(selected.missionId), true)
+ end
+ 
+ function onVisibleCheck(widgetId, checked)
+@@ -574,7 +652,7 @@
+ 	end
+ 
+ 	local selectedWidget = missionList:getFocusedChild()
+-	if not selectedWidget then
++	if not selectedWidget or not selectedWidget.missionId then
+ 		return false
+ 	end
+ 

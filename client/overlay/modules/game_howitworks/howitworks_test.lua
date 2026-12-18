@@ -24,7 +24,8 @@ local function widget(style, parent)
   function w:setOpacity(v) self.opacity = v end
   function w:focus() end
   function w:isDestroyed() return self.destroyed end
-  function w:isVisible() return self.visible end
+  function w:isExplicitlyVisible() return self.visible end
+  function w:isVisible() return self.visible and (not self.parent or self.parent:isVisible()) end
   function w:destroy() self.destroyed = true end
   function w:destroyChildren() self.children = {} end
   function w:getChildById(id) return self.ids[id] end
@@ -93,6 +94,10 @@ eq(kb.anchors[2][1] == AnchorRight and kb.anchors[2][2] == 'closeX' and kb.ancho
   'kit window: left of the X')
 eq(kb.mr, HowCore.CLOSE_GAP, 'kit window: a gap to the X')
 eq(kb.mt, nil, 'kit window: no corner margin')
+-- a window attaches while it is still hidden (Rewards: selectPage before show): its X counts as shown
+kitWin.visible = false
+eq(attach(kitWin, 'arena').anchors[1][2], 'closeX', 'a hidden window: still left of its X')
+kitWin.visible = true
 kitWin.ids.closeX.visible = false
 eq(attach(kitWin, 'arena').anchors[1][2], 'parent', 'a hidden X: the corner')
 local dead = widget('Gone'); dead.destroyed = true

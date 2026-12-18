@@ -77,5 +77,13 @@ eq(L.apply(nil, { action = 'locked', data = { s = 3 } }, t), nil, 'locked with n
 eq(L.apply(nil, nil, t), nil, 'nil')
 eq(L.view(nil, t).phase, 'none', 'no state')
 
+-- the timer under the menu bar and the PvP zone HUD (owner 2026-12-18)
+local scr = { x = 0, y = 0, width = 1280, height = 720 }
+eq(L.timerTop(scr, 46, {}), 46, 'nothing above: the style margin')
+eq(L.timerTop(scr, 46, { { x = 346, y = 4, width = 588, height = 36 } }), 46, 'a menu bar above 46: the style margin')
+eq(L.timerTop(scr, 46, { { x = 346, y = 4, width = 588, height = 52 } }), 60, 'a tall menu bar: under it')
+eq(L.timerTop(scr, 46, { { x = 400, y = 44, width = 320, height = 90 } }), 138, 'the PvP zone HUD: under it')
+eq(L.timerTop(scr, 46, { { x = 400, y = 650, width = 320, height = 30 } }), 46, 'a panel low on the screen: ignored')
+
 print(string.format('savewatchlogic_test: %d checks, %d failures', checks, fails))
 if fails > 0 then os.exit(1) end

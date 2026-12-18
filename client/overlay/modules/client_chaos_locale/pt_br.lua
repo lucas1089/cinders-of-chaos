@@ -8548,6 +8548,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Always show this quest line in this list."] = "Mostra sempre esta linha de quest na lista.",
   ["Quest Lines"] = "Linhas de quest",
   ["No quest lines in this log."] = "Nenhuma linha de quest neste log.",
+  ["The Journal's tracker follows the campaign."] = "O rastreador do Diário acompanha a campanha.",
   ["The quests of this world live in the Journal: the Main Quest, your goals and your tasks."] = "As quests deste mundo ficam no Diário: a Quest Principal, seus objetivos e suas tasks.",
   ["Alphabetically (A-Z)"] = "Em ordem alfabética (A-Z)",
   ["Alphabetically (Z-A)"] = "Em ordem alfabética (Z-A)",

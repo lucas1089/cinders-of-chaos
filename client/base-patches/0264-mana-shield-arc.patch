@@ -1,0 +1,19 @@
+# Chaos: the mana shield arc only while the mana shield is up (client/BASE.md "0264"; modules/game_healthcircle/
+# game_healthcircle.lua; after 0001-0263, of which 0262 and 0263 come from another branch). Owner 2026-12-18: a Thief
+# showed a purple arc beside the blue mana arc, both rising and falling together. On 10.98 gamelib's LocalPlayer:getMagicShield() returns the mana (the old shield draws on
+# it), and updateManaShieldDisplay took "useMagicShield() or getMagicShield() > 0", so every character with mana had the
+# shield arc. Now only useMagicShield() (the ManaShield / NewMagicShield state, the same test game_topbar uses).
+--- a/modules/game_healthcircle/game_healthcircle.lua
++++ b/modules/game_healthcircle/game_healthcircle.lua
+@@ -511,7 +511,10 @@
+     end
+ 
+     local remainingShield = player:getMagicShield() or 0
+-    local hasManaShield = (type(player.useMagicShield) == 'function' and player:useMagicShield()) or remainingShield > 0
++    -- Cinders (base patch 0262): only while the mana shield is up. On 10.98 gamelib's getMagicShield() is the mana (the
++    -- shield draws on it), so "or remainingShield > 0" showed a purple arc beside the mana arc for every character with
++    -- mana, the same height as it, Thief included (owner 2026-12-18)
++    local hasManaShield = type(player.useMagicShield) == 'function' and player:useMagicShield()
+     if not hasManaShield then
+         manaShieldCircle:setVisible(false)
+         manaShieldCircleFront:setVisible(false)

@@ -165,4 +165,21 @@ do
   end
 end
 
+-- every drop-down list of our combo boxes is opaque (owner 2026-12-18: Options > Atmosphere and Build > Auto build opened
+-- see-through over the rows under them). The base ComboBoxPopupMenu / ScrollMenu clip 0 60 98 20 of combobox_square: a
+-- list style with another picture must set its own clip, and a background so the plate never shows what lies under it.
+do
+  for _, file in ipairs({ 'chaos_kit.otui', 'styles.otui' }) do
+    local f = assert(io.open(here .. file, 'r')); local text = f:read('*a'); f:close()
+    local found = 0
+    for name, body in text:gmatch('\n(%w+Popup%w*Menu) < ComboBoxPopup%w*Menu\n(.-)\n\n') do
+      found = found + 1
+      eq(body:find('image%-clip:') ~= nil, true, name .. ' clips its own picture')
+      eq(body:find('background%-color: #%x%x%x%x%x%x\n') ~= nil or body:find('background%-color: #%x%x%x%x%x%x$') ~= nil, true,
+        name .. ' has an opaque background')
+    end
+    eq(found, 2, file .. ': both list styles checked')
+  end
+end
+
 print('chaos_theme_test: ' .. n .. ' checks ok')

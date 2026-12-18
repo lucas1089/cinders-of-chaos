@@ -385,5 +385,14 @@ eq(L.usesAnchors(panelWith('UIHorizontalLayout')), false, 'box layout: no anchor
 eq(L.usesAnchors(panelWith(nil)), false, 'no layout: no anchors')
 eq(L.usesAnchors(nil), false, 'no panel')
 
+-- the layout menu only off the slots: a right click on a slot keeps the slot's own menu
+local slotRects = { { x = 100, y = 500, width = 36, height = 36 }, { x = 140, y = 500, width = 36, height = 36 } }
+eq(L.menuOffSlots({ x = 110, y = 510 }, slotRects), false, 'right click on slot 1: its own menu')
+eq(L.menuOffSlots({ x = 175, y = 535 }, slotRects), false, 'right click on the last pixel of slot 2')
+eq(L.menuOffSlots({ x = 137, y = 510 }, slotRects), true, 'between the slots: the layout menu')
+eq(L.menuOffSlots({ x = 110, y = 490 }, slotRects), true, 'on the frame above: the layout menu')
+eq(L.menuOffSlots({ x = 110, y = 510 }, {}), true, 'no slots: the layout menu')
+eq(L.menuOffSlots(nil, slotRects), false, 'no position: no menu')
+
 if fails == 0 then print('hotbar_test: ok') end
 os.exit(fails == 0 and 0 or 1)

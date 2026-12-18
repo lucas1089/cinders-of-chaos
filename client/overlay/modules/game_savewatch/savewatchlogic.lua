@@ -97,6 +97,20 @@ function L.lockMs(view)
   return 0
 end
 
+-- the timer's margin-top in the game root panel: `base` (the style's own), or under the menu bar and the PvP zone HUD
+-- when they reach lower (rects of the root panel's children; root: the panel's rect). Owner 2026-12-18: the timer lay
+-- across the menu bar and the monster bar.
+L.TIMER_GAP = 4
+function L.timerTop(root, base, rects)
+  local top = tonumber(base) or 0
+  for _, r in ipairs(rects or {}) do
+    if r and r.height and r.height > 0 and r.y < root.y + root.height / 3 then
+      top = math.max(top, r.y + r.height - root.y + L.TIMER_GAP)
+    end
+  end
+  return top
+end
+
 -- the timer's colour: calm, then hot in the last minute
 function L.color(view)
   if view.phase ~= 'count' then return '#ff6b5a' end
