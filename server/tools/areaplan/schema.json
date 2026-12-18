@@ -132,6 +132,139 @@
         }
       }
     },
+    "ridges": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "winding ridges of the stock mountain, one tile of rock with its rim, cut open every few tiles, that split a floor into terraces (O1054, server/README.md \"Ridges and chasms (O1054)\"); a ridge that would cut a region in two is not laid; absent: no ridge, a held plan keeps its tiles",
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8,
+          "description": "ridges a floor (default areagen_config.lua ridges.count, 3)"
+        },
+        "length": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 60
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "tiles of a ridge, lowest and highest (default 14-30)"
+        },
+        "gap": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 20
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "tiles between two cuts, lowest and highest (default 8-12)"
+        },
+        "floor": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
+          "description": "only this floor (default every floor)"
+        }
+      }
+    },
+    "chasms": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "black chasm pits crossed by plank bridges (O1054, server/README.md \"Ridges and chasms (O1054)\"): the rivers and lakes of `water` (O739) in the stock pitch black gap, the mountain rim round the dark, every cut-off land piece joined by a bridge, never a ford; not with `water` in the same plan; absent: no chasm, a held plan keeps its tiles",
+      "properties": {
+        "rifts": {
+          "type": "array",
+          "maxItems": 3,
+          "description": "bands of chasm that wander from one edge of the floor to the other",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "course"
+            ],
+            "properties": {
+              "course": {
+                "enum": [
+                  "west-east",
+                  "north-south"
+                ],
+                "description": "the edges it runs between"
+              },
+              "floor": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 6,
+                "description": "default 1"
+              },
+              "width": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 8
+                },
+                "minItems": 2,
+                "maxItems": 2,
+                "description": "tiles across, lowest and highest (default areagen_config.lua water.river.width)"
+              },
+              "at": {
+                "type": "integer",
+                "minimum": 10,
+                "maximum": 90,
+                "description": "its line, in percent across the floor (default a seeded 35-65)"
+              }
+            }
+          }
+        },
+        "pits": {
+          "type": "array",
+          "maxItems": 6,
+          "description": "irregular chasm pits in a zone",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "zone"
+            ],
+            "properties": {
+              "zone": {
+                "type": "string"
+              },
+              "place": {
+                "enum": [
+                  "north",
+                  "south",
+                  "east",
+                  "west",
+                  "northeast",
+                  "northwest",
+                  "southeast",
+                  "southwest",
+                  "center"
+                ],
+                "description": "a quarter of the zone off its centre (default a seeded diagonal; the centre itself stays dry)"
+              },
+              "radius": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 2,
+                  "maximum": 9
+                },
+                "minItems": 2,
+                "maxItems": 2
+              }
+            }
+          }
+        }
+      }
+    },
     "repair_reach": {
       "type": "boolean",
       "description": "join walkable pockets cut off from the main region to it by the shortest carved link instead of closing them with rock (O738, server/README.md \"Area planner candidates and reach repair (O738)\"); default false, so a held plan keeps its tiles"

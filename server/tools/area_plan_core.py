@@ -624,6 +624,28 @@ def validate(plan, cat=None, pair24=None):
             E('plan.water.lakes[%d].radius' % i, 'the lowest radius comes first')
     if wtr and biome['kind'] == 'dungeon':
         W('plan.water', 'water in a dungeon biome: the shores meet the walls; an open biome (waste, cave) reads better')
+    chs = plan.get('chasms') or {}     # O1054: the water's rivers and lakes as black pits
+    if chs and wtr:
+        E('plan.chasms', 'chasms and water in one plan: both use the generator\'s water pass', 'keep one of them')
+    for i, q in enumerate(chs.get('rifts', [])):
+        if q.get('floor', 1) > floors:
+            E('plan.chasms.rifts[%d].floor' % i, 'floor %d: the plan has %d' % (q['floor'], floors))
+        if 'width' in q and q['width'][0] > q['width'][1]:
+            E('plan.chasms.rifts[%d].width' % i, 'the lowest width comes first')
+    for i, q in enumerate(chs.get('pits', [])):
+        ref('plan.chasms.pits[%d].zone' % i, q['zone'])
+        if 'radius' in q and q['radius'][0] > q['radius'][1]:
+            E('plan.chasms.pits[%d].radius' % i, 'the lowest radius comes first')
+    if chs and not (chs.get('rifts') or chs.get('pits')):
+        W('plan.chasms', 'no rift and no pit: nothing is laid')
+    rdg = plan.get('ridges') or {}     # O1054: winding ridges of the mountain
+    if rdg.get('floor', 1) > floors:
+        E('plan.ridges.floor', 'floor %d: the plan has %d' % (rdg['floor'], floors))
+    for key in ('length', 'gap'):
+        if key in rdg and rdg[key][0] > rdg[key][1]:
+            E('plan.ridges.' + key, 'the lowest comes first')
+    if rdg and biome['kind'] == 'dungeon':
+        W('plan.ridges', 'ridges in a dungeon biome: the rock meets the walls; an open biome (waste, cave) reads better')
     issues.extend(validate_plateaus(plan, zid, biome, ref))
     issues.extend(validate_waterfalls(plan))
     rewards = reward_items()

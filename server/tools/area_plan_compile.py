@@ -93,6 +93,12 @@ def job_def(plan, cat, lay):
     if plan.get('veins'):
         v = plan['veins']    # O1054: crack lines from pool to pool (absent when off: the job text stays the same)
         out['veins'] = dict(width=v.get('width', 1), reach=v.get('reach', 40))
+    if plan.get('ridges'):
+        out['ridges'] = {k: plan['ridges'][k] for k in ('count', 'length', 'gap', 'floor') if k in plan['ridges']}
+    if plan.get('chasms') and not plan.get('water'):
+        c = plan['chasms']   # O1054: the water's rivers and lakes as black pits with plank bridges
+        out['water'] = water_def(dict(plan, water=dict(rivers=c.get('rifts', []), lakes=c.get('pits', []))), lay)
+        out['water'].update(skin='chasm', fords=0)
     return out
 
 
@@ -447,7 +453,7 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
     near_special = lambda t, d=1: any(max(abs(t[0] - s[0]), abs(t[1] - s[1])) <= d and t[2] == s[2] for s in special)
 
     bprot = set()        # the tiles of the plan's buildings, their doors' outsides and reach tiles (O515): no spawn, chest or NPC pick
-    water_g, crossing = (water_grounds(meta) if plan.get('water') else {}), set()
+    water_g, crossing = (water_grounds(meta) if plan.get('water') or plan.get('chasms') else {}), set()
     for k, t in tiles.items():
         if water_g.get(t['ground']) in ('ford', 'bridge'):
             crossing.add(k)
@@ -1025,8 +1031,11 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
                  decoration=deco_stats(tiles, walk, plain, dresser, oz, plan['floors']), roof_tiles=roofs,
                  checksum=area.get('checksum'), frame_tiles=len(frame))
     reach = reach_stats(meta.get('reach'), len(unreached), len(walk))
-    if plan.get('water'):
-        stats['water'] = water_qa(meta.get('water'), tiles, spawn_out, boss_out, npc_out, chest_out, water_g, E, qa)
+    if plan.get('water') or plan.get('chasms'):
+        stats['chasms' if plan.get('chasms') and not plan.get('water') else 'water'] = water_qa(
+            meta.get('water'), tiles, spawn_out, boss_out, npc_out, chest_out, water_g, E, qa)
+    if plan.get('ridges'):
+        stats['ridges'] = meta.get('ridges') or dict(ridges=0, rock=0, gaps=0, refused=0)    # O1054
     if pres:
         stats['plateaus'] = [PL.manifest_of(r_, dist) for r_ in pres['records']]
     if wres and wres['records']:
@@ -1132,11 +1141,16 @@ def tile_rule_errors(back, walk, ground_ids, block_ids, portal):
     return out
 
 
+WATER_KINDS = {'water_deep': 'deep', 'water_ford': 'ford', 'water_bridge': 'bridge', 'water_chasm': 'deep',
+               'water_chasmbridge': 'bridge'}     # O1054: a chasm's pit is its deep water, its planks a bridge
+
+
 def water_grounds(meta):
-    """{ground id: 'deep' | 'ford' | 'bridge'} of the generator's water families (O739; the J line names them)"""
+    """{ground id: 'deep' | 'ford' | 'bridge'} of the generator's water families (O739, the chasms of O1054; the J line
+    names them)"""
     out = {}
-    for kind in ('deep', 'ford', 'bridge'):
-        for g in meta['families'].get('water_' + kind, {}).get('grounds', []):
+    for name, kind in WATER_KINDS.items():
+        for g in meta['families'].get(name, {}).get('grounds', []):
             out[g] = kind
     return out
 

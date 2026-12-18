@@ -1639,6 +1639,19 @@ local function chamfer(F, r, cells, is, cut, pct)
 	end
 end
 
+-- the water table of a def: cfg.water, or for def.water.skin == "chasm" (O1054) cfg.water.chasm read over cfg.water
+-- (its own families, kinds, lip and no shore; every other number the water's)
+local function waterOf(cfg, def)
+	local W = cfg.water
+	if def and def.water and def.water.skin == "chasm" then
+		if getmetatable(W.chasm) == nil then
+			setmetatable(W.chasm, {__index = W})
+		end
+		return W.chasm
+	end
+	return W
+end
+
 -- veins (O1054, def.veins only): thin winding lines of a walkable crack family over the base floor, from pool to pool
 -- (the owner's reference volcano hunts: lava cracks tie the pools together and point the way). The pools of one floor
 -- are joined along the shortest tree of their centres, an edge at most def.veins.reach cells long; each vein is the
@@ -1885,13 +1898,16 @@ local function paintGrounds(cfg, def, theme, opts, r, F, reserved)
 		end
 	end
 	if F.water then
-		local W = cfg.water
+		local W = waterOf(cfg, def)
 		for i = 1, F.w * F.h do
 			local kind = F.water[i]
 			if kind then
 				F.fam[i] = W.fams[kind]
 			end
 		end
+	end
+	for i in pairs(F.ridge or {}) do
+		F.fam[i] = cfg.ridges.family
 	end
 	-- patches of a second walkable ground (blobs on walkable cells, never next to another patch family)
 	local function otherNear(i, fam)
@@ -2734,12 +2750,29 @@ function A.shorePieces(n, e, s, w, ne, nw, se, sw)
 	return out
 end
 
--- the water families of cfg.water, added to cfg.families on first use (a def without water never touches cfg)
-local function waterFamilies(cfg)
-	local W = cfg.water
+-- the water families of a def's water table, added to cfg.families on first use (a def without water never touches
+-- cfg); a chasm's lip joins cfg.borders as the rule of every walkable family over the pit
+local function waterFamilies(cfg, def)
+	local W = waterOf(cfg, def)
 	for name, d in pairs(W.families) do
 		if not cfg.families[name] then
 			cfg.families[name] = d
+		end
+	end
+	if W.lip then
+		local pit = W.fams.deep
+		local names = {}
+		for name, d in pairs(cfg.families) do
+			if d.walk ~= false and name ~= W.fams.bridge then
+				names[#names + 1] = name
+			end
+		end
+		table.sort(names)
+		for _, name in ipairs(names) do
+			cfg.borders[name] = cfg.borders[name] or {}
+			if not cfg.borders[name][pit] then
+				cfg.borders[name][pit] = W.lip
+			end
 		end
 	end
 	return W
@@ -2963,7 +2996,7 @@ local function riverCells(F, r, q, W)
 end
 
 local function waterPass(cfg, def, F, r, reserved, safe)
-	local W = waterFamilies(cfg)
+	local W = waterFamilies(cfg, def)
 	local wd = def.water
 	local dry = {}
 	for i in pairs(reserved) do
@@ -3259,8 +3292,11 @@ local function waterPass(cfg, def, F, r, reserved, safe)
 end
 
 -- the shore pieces on every water tile (deep or ford) next to land (a tile of any family that is no water)
-local function paintShores(cfg, F)
-	local W = cfg.water
+local function paintShores(cfg, def, F)
+	local W = waterOf(cfg, def)
+	if not W.shore then
+		return
+	end
 	local function land(x, y)
 		if not inside(F, x, y) then
 			return false
@@ -3283,6 +3319,184 @@ local function paintShores(cfg, F)
 			end
 		end
 	end
+end
+
+-- ====================================================================== ridges (O1054)
+-- Winding ridges of the stock mountain, only for a def with `ridges` (off when absent: no draw, no change), from the
+-- owner's reference canyon and ice hunts: one tile of rock with its rim splits a floor into terraces and the eye still
+-- sees across. def.ridges = {count = n, length = {a, b}, gap = {a, b}, floor = k} (cfg.ridges gives what is missing;
+-- floor: only that floor, default every floor). A ridge starts on a free cell and runs in one of the four directions,
+-- stepping aside one tile at cfg.ridges.turn per cent (and after cfg.ridges.straight tiles without a step), so it winds as a staircase of whole tiles; it stops where the next
+-- cell or one of its 8 neighbours is no free floor (rock, water, a reserved cell, cfg.ridges.clear of a required point,
+-- a zone centre, the water or another ridge). Every `gap` tiles it is cut open for cfg.ridges.cut tiles (no piece of
+-- rock under 3 tiles is kept). The rim lies on the 8 neighbours of each rock cell, so those are blocked too (their
+-- ground stays the floor's). A ridge whose rock and rim would cut a walkable region in two is not laid. Own stream:
+-- with ridges off nothing changes. F.ridge[i] = true on the rock cells; F.ridgeStats the numbers (model.ridges).
+local function ridgePass(cfg, def, F, r, reserved)
+	local R, rd = cfg.ridges, def.ridges
+	local st = {ridges = 0, rock = 0, gaps = 0, refused = 0}
+	if rd.floor and rd.floor ~= F.k then
+		return st
+	end
+	local lenR, gapR = rd.length or R.length, rd.gap or R.gap
+	local keep = {}
+	for i in pairs(reserved) do
+		keep[i] = true
+	end
+	for _, q in ipairs(F.req or {}) do
+		ring(F, q.x, q.y, (q.r or 1) + R.clear, keep)
+	end
+	for _, q in ipairs(F.rooms or {}) do
+		ring(F, q.cx, q.cy, R.clear, keep)
+	end
+	for i in pairs(F.water or {}) do
+		local x, y = xy(F, i)
+		ring(F, x, y, R.clear, keep)
+	end
+	local function free(i)
+		if keep[i] or not F.walk[i] then
+			return false
+		end
+		local x, y = xy(F, i)
+		for _, d in ipairs(D8) do
+			local nx, ny = x + d[1], y + d[2]
+			if not inside(F, nx, ny) or not F.walk[idx(F, nx, ny)] then
+				return false
+			end
+		end
+		return true
+	end
+	local dirs = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}}
+	F.ridge = F.ridge or {}
+	local laid = 0
+	for _ = 1, R.tries do
+		if laid >= (rd.count or R.count) then
+			break
+		end
+		T()
+		-- the start: a free cell, drawn among the free cells left
+		local starts = {}
+		for c = 1, F.w * F.h do
+			if free(c) then
+				starts[#starts + 1] = c
+			end
+		end
+		if #starts == 0 then
+			break
+		end
+		local i = starts[r:int(1, #starts)]
+		local d = dirs[r:int(1, 4)]
+		local len = r:int(lenR[1], lenR[2])
+		local side, sgn = (d[1] == 0) and {1, 0} or {0, 1}, r:int(0, 1) * 2 - 1
+		if free(i) then
+			local cells, x, y = {i}, xy(F, i)
+			local seen, run = {[i] = true}, 0
+			while #cells < len do
+				local nx, ny
+				run = run + 1
+				if run > R.straight or r:int(1, 100) <= R.turn then
+					run = 0
+					if r:int(1, 100) <= 25 then
+						sgn = -sgn
+					end
+					nx, ny = x + side[1] * sgn, y + side[2] * sgn
+				else
+					nx, ny = x + d[1], y + d[2]
+				end
+				local j = inside(F, nx, ny) and idx(F, nx, ny)
+				if not j or seen[j] or not free(j) then
+					break
+				end
+				cells[#cells + 1], seen[j], x, y = j, true, nx, ny
+			end
+			if #cells >= R.minLength then
+				-- the cuts along the line, then no piece of rock under 3 tiles
+				local cut, gaps = {}, 0
+				local p = r:int(3, gapR[1])
+				while p + R.cut - 1 <= #cells - 2 do
+					for q = p, p + R.cut - 1 do
+						cut[q] = true
+					end
+					gaps = gaps + 1
+					p = p + R.cut + r:int(gapR[1], gapR[2])
+				end
+				if gaps == 0 then
+					local m = floor((#cells - R.cut) / 2) + 1
+					for q = m, m + R.cut - 1 do
+						cut[q] = true
+					end
+					gaps = 1
+				end
+				local q = 1
+				while q <= #cells do
+					if cut[q] then
+						q = q + 1
+					else
+						local e = q
+						while e + 1 <= #cells and not cut[e + 1] do
+							e = e + 1
+						end
+						if e - q + 1 < 3 then
+							for t = q, e do
+								cut[t] = true
+							end
+						end
+						q = e + 1
+					end
+				end
+				local rock, shut = {}, {}
+				for t, c in ipairs(cells) do
+					if not cut[t] then
+						rock[#rock + 1] = c
+						shut[c] = true
+						local cx, cy = xy(F, c)
+						for _, dd in ipairs(D8) do
+							shut[idx(F, cx + dd[1], cy + dd[2])] = true
+						end
+					end
+				end
+				-- no walkable region cut in two by the rock and its rim
+				local before = {}
+				for k2, g in ipairs(regions(F, function(c) return F.walk[c] end)) do
+					for c in pairs(g.set) do
+						before[c] = k2
+					end
+				end
+				local after = {}
+				for k2, g in ipairs(regions(F, function(c) return F.walk[c] and not shut[c] end)) do
+					for c in pairs(g.set) do
+						after[c] = k2
+					end
+				end
+				local split, seenAfter = false, {}
+				for c, b in pairs(before) do
+					local a = after[c]
+					if a then
+						if seenAfter[b] and seenAfter[b] ~= a then
+							split = true
+							break
+						end
+						seenAfter[b] = a
+					end
+				end
+				if split or #rock == 0 then
+					st.refused = st.refused + 1
+				else
+					for c in pairs(shut) do
+						blockCell(F, c)
+					end
+					for _, c in ipairs(rock) do
+						F.ridge[c] = true
+						local cx, cy = xy(F, c)
+						ring(F, cx, cy, R.clear + 1, keep)
+					end
+					laid = laid + 1
+					st.ridges, st.rock, st.gaps = st.ridges + 1, st.rock + #rock, st.gaps + gaps
+				end
+			end
+		end
+	end
+	return st
 end
 
 local generate
@@ -3459,12 +3673,16 @@ generate = function(cfg, def, opts)
 			-- rivers, lakes, bridges and fords (O739): before the paths, so they cross the water where it is crossed
 			F.waterStats = waterPass(cfg, def, F, A.rng(seed + k * 15485863), reserved, safe)
 		end
+		if def.ridges then
+			-- winding ridges (O1054): after the water, before the paths, so the paths go through the cuts
+			F.ridgeStats = ridgePass(cfg, def, F, A.rng(seed * 3 + k * 104729 + 17), reserved)
+		end
 		local from = idx(F, entry.x, entry.y)
 		markPaths(F, from, targets, def.fastPaths)
 		paintGrounds(cfg, def, theme, opts, fr, F, reserved)
 		paintBorders(cfg, def, theme, opts, F)
 		if F.water then
-			paintShores(cfg, F)
+			paintShores(cfg, def, F)
 		end
 		local stats = model.stats
 		if def.decorFit or theme.fit then
@@ -3600,6 +3818,16 @@ generate = function(cfg, def, opts)
 		end
 		model.water = ws
 	end
+	-- ridges (O1054, def.ridges only): ridges laid, rock tiles, cuts, ridges refused (they would cut a region in two)
+	if def.ridges then
+		local rs = {ridges = 0, rock = 0, gaps = 0, refused = 0}
+		for _, F in ipairs(Fs) do
+			for f, v in pairs(F.ridgeStats or {}) do
+				rs[f] = rs[f] + v
+			end
+		end
+		model.ridges = rs
+	end
 	-- the walkable cells per floor (absolute keys) for the validator and the tests
 	model.walk = {}
 	for k, F in ipairs(Fs) do
@@ -3690,12 +3918,24 @@ function A.allowedIds(cfg, def, opts)
 	addRows(theme.rafts and theme.rafts.items)
 	ok[cfg.items.hole], ok[cfg.items.ladder], ok[cfg.items.portal] = true, true, true
 	if def.water then
-		local W = waterFamilies(cfg)
+		local W = waterFamilies(cfg, def)
 		for _, kind in ipairs({"deep", "ford", "bridge"}) do
 			addRows(cfg.families[W.fams[kind]].grounds)
 		end
-		for _, id in pairs(W.shore) do
+		for _, id in pairs(W.shore or {}) do
 			ok[id] = true
+		end
+		for _, v in pairs(W.lip and cfg.pieces[W.lip] or {}) do
+			ok[idOf(cfg, opts, v)] = true
+		end
+	end
+	if def.ridges then
+		local R = cfg.ridges
+		addRows(cfg.families[R.family].grounds)
+		for _, set in pairs(cfg.borders[R.family] or {}) do
+			for _, v in pairs(cfg.pieces[set]) do
+				ok[idOf(cfg, opts, v)] = true
+			end
 		end
 	end
 	return ok

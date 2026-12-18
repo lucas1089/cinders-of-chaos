@@ -29310,6 +29310,36 @@ Example: `examples/ember_crowns.json` (a volcano hunt, two ring plateaus, veins)
 `python3 -I server/tools/area_plan_veins_test.py` (QA, reach on every floor, border gaps, map tile and look audits, the
 pools, the veins, the same bytes twice, a forest without either, refusals).
 
+## Ridges and chasms (O1054) (`areagen_core.lua` ridgePass and `water.chasm`, plan fields `ridges`, `chasms`)
+
+Two more lessons of the owner's reference canyon and ice hunts (docs/MAP_GUIDE.md "Ridges that wind", "Chasms crossed
+by wood"): thin winding ridges split a floor into terraces, and black chasms cut it, crossed by plank bridges. Both
+off by default; absent, a plan keeps its bytes.
+
+- `"ridges": {"count": 4, "length": [14, 30], "gap": [8, 12], "floor": 1}` (all optional; defaults in
+  `areagen_config.lua` `ridges`): in the area generator, after the water and before the paths, each ridge starts on a
+  free cell and runs one tile wide in one of the four directions. It steps aside one tile at `turn` per cent and after
+  at most `straight` tiles, so it winds as a staircase of whole tiles. It stops where the next cell or one of its 8
+  neighbours is no free floor: rock, water, a reserved cell, within `clear` of a required point, a zone centre, the
+  water or another ridge. The rock is the stock mountain (919). Its rim, the mountain's gravel border (blocking), lies
+  on the 8 neighbours, so a ridge stands three tiles wide. The ground under the rim stays the floor's. Every `gap`
+  tiles it is cut open for `cut` (4) tiles, and no piece of rock under 3 tiles is kept. A ridge whose rock and rim
+  would cut a walkable region in two is refused (`refused` in the manifest). The paths are marked after the ridges,
+  so they go through the cuts. A stream of its own. The manifest's `ridges` counts the ridges, rock tiles, cuts and
+  refusals.
+- `"chasms": {"rifts": [{"course": "west-east", "width": [4, 5], "at": 22}], "pits": [{"zone": "hollow"}]}`: the
+  rivers and lakes of `water` (below), with `skin` chasm. The pit is the stock "pitch black gap" (9726, blocking),
+  below every floor. Each walkable floor lays the mountain's gravel rim over it (`water.chasm.lip`, a rule added to
+  `cfg.borders` only for a chasm def). A crossing is plank bridges of the dock floor (405), never a ford, and there
+  are no shore pieces. Every cut-off land piece gets its bridge, as with water. The QA lists each bridge as a
+  chokepoint. Not with `water` in the same plan (one water pass). The map tile audit reads `water.chasm`: a lip piece
+  on a pit ground is owned by any walkable ground on the side it names.
+
+Example: `examples/cinderwake_canyon.json` (a forest canyon, a west-east chasm, a pit in the treasure zone, four
+ridges). Test: `python3 -I server/tools/area_plan_ridges_test.py` (QA, reach, border gaps, map tile and look audits,
+the pits, rims and bridges, the ridges' rock, rim, cuts and windings, the same bytes twice, each field alone, the lava
+cave with ridges, refusals).
+
 ## Rivers, lakes, bridges and fords (O739) (`areagen_core.lua` "water (O739)", plan field `water`)
 
 An optional water pass of the area generator. Off by default: a plan or def without `water` compiles to the same

@@ -1007,24 +1007,73 @@ for id in pairs(A.allowedIds(cfg, def, opts)) do
 end
 table.sort(allowed)
 local fams, borders, sets = materials(theme)
-if def.water then
-	-- rivers, lakes, bridges and fords (O739): the water families (no border rule of their own) and the shore set
-	for _, kind in ipairs({"deep", "ford", "bridge"}) do
-		local name = cfg.water.fams[kind]
-		local d = cfg.families[name]
+local function addSet(set)
+	if not sets[set] then
 		local ids = {}
-		for _, row in ipairs(d.grounds) do
-			ids[#ids + 1] = idOf(row[1])
+		for _, v in pairs(cfg.pieces[set]) do
+			ids[#ids + 1] = idOf(v)
 		end
-		fams[name] = {z = d.z, walk = d.walk ~= false, grounds = ids}
+		table.sort(ids)
+		sets[set] = ids
 	end
-	local ids = {}
-	for _, id in pairs(cfg.water.shore) do
-		ids[#ids + 1] = id
-	end
-	table.sort(ids)
-	sets.water_shore = ids
 end
+local function addFam(name)
+	local d = cfg.families[name]
+	local ids = {}
+	for _, row in ipairs(d.grounds) do
+		ids[#ids + 1] = idOf(row[1])
+	end
+	fams[name] = {z = d.z, walk = d.walk ~= false, grounds = ids}
+end
+if def.water then
+	-- rivers, lakes, bridges and fords (O739): the water families (no border rule of their own) and the shore set; a
+	-- chasm (O1054): the pit, the planks and the lip of every floor over the pit
+	local W = def.water.skin == "chasm" and cfg.water.chasm or cfg.water
+	local walkable = {}
+	for name, d in pairs(fams) do
+		if d.walk then
+			walkable[#walkable + 1] = name
+		end
+	end
+	table.sort(walkable)
+	for _, kind in ipairs({"deep", "ford", "bridge"}) do
+		addFam(W.fams[kind])
+	end
+	if W.shore then
+		local ids = {}
+		for _, id in pairs(W.shore) do
+			ids[#ids + 1] = id
+		end
+		table.sort(ids)
+		sets.water_shore = ids
+	end
+	if W.lip then
+		local pit = W.fams.deep
+		for _, over in ipairs(walkable) do
+			local set = cfg.borders[over] and cfg.borders[over][pit]
+			if set then
+				borders[#borders + 1] = {over = over, under = pit, set = set}
+				addSet(set)
+			end
+		end
+	end
+end
+if def.ridges then
+	-- winding ridges (O1054): the mountain and its rim over any floor
+	local fam = cfg.ridges.family
+	if not fams[fam] then
+		addFam(fam)
+		for under, set in pairs(cfg.borders[fam] or {}) do
+			if under == "*" or fams[under] then
+				borders[#borders + 1] = {over = fam, under = under, set = set}
+				addSet(set)
+			end
+		end
+	end
+end
+table.sort(borders, function(a, b)
+	return a.over .. ":" .. a.under < b.over .. ":" .. b.under
+end)
 -- a biome's thicket (area_plan_compile.py): grounds and blocking items that replace the rock and fill the frame
 local thicket
 if biomeDef.thicket then
@@ -1046,7 +1095,7 @@ local frameFam = def.kind == "dungeon" and "earth" or theme.rock
 local frameDef = frameFam and cfg.families[frameFam]
 local frame = frameDef and {family = frameFam, ground = idOf(frameDef.grounds[1][1]), walk = frameDef.walk ~= false} or nil
 put("J " .. json({allowed = allowed, families = fams, borders = borders, sets = sets, chest = riftCfg.chest.itemId,
-	reach = m.reach, water = m.water,
+	reach = m.reach, water = m.water, ridges = m.ridges,
 	portal = cfg.items.portal, hole = cfg.items.hole, ladder = cfg.items.ladder, exitAction = cfg.aid.exit,
 	kind = def.kind, theme = b.theme, frame = frame, thicket = thicket, walls = theme.wall and cfg.walls[theme.wall] and (function()
 		local w = {}

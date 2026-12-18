@@ -1056,7 +1056,8 @@ Second batch (19 pictures and a video, same day):
   earth shades) in big organic blobs, 6-20 tiles across. The variety comes from the blobs, not from noise per tile.
   Today: patches exist; the reference blobs are larger and use more tones.
 - **Ridges that wind.** Desert and canyon hunts are cut by long winding rock ridges, one tile of cliff with a rim, with
-  boardwalks crossing between them. Today: plateaus are blobs, not ridges (gap).
+  boardwalks crossing between them. Today: plan field `ridges` (O1054), one tile of mountain with its rim, cut open
+  every few tiles; no boardwalk yet.
 - **Arena of four biomes.** One square boss arena whose four corners each melt into a different biome: lava, bones,
   ice and a swamp with water. Today: one theme per zone.
 - **Floating ruins.** Pieces of a built dungeon float over black void, with big crystal spikes sticking out of the void
@@ -1075,14 +1076,15 @@ Third batch (20 pictures, same day):
 - **Guards at the crossing.** Every bridge and gate is flanked by a pair of statues or obelisks at its ends. Today:
   bridges stand bare.
 - **Chasms crossed by wood.** Desert canyons hold black chasm pits between the ridges, crossed by plank bridges,
-  boardwalks that turn at right angles, and long logs laid over the gap. Today: no chasm, crossings over water only.
+  boardwalks that turn at right angles, and long logs laid over the gap. Today: plan field `chasms` (O1054), black pits with a rock rim and straight plank
+  bridges; no turning boardwalk or log yet.
 - **Vents in the lava.** A lava corridor has walls on both sides and diagonal grates over lava channels below them.
   Today: none.
 - **Ruins on four sides.** A ruined temple in a forest is a square with stairs up from every side and a dark pit in the
   middle; an octagon ruin has a checker floor broken by dirt. Today: ruins are houses with gaps (O740).
 - **Cliffs as thin ridges.** Ice and rock cliffs run as one-tile winding ridges with a stair cut through them, so a
   plain floor is split into terraces without blocking the view. Same lesson as "Ridges that wind"; seen again in the
-  owner's own "after" pictures.
+  owner's own "after" pictures. Today: plan field `ridges` (O1054).
 - **Trophy plaza.** A cross-shaped plaza on arches over the sea, a cage on every arm holding a monster on show, a
   waterfall under one arch. A good shape for a hall of bosses beaten. Today: the trophy system (O932) has no hall.
 - **Two water tones.** Shallow turquoise and deep blue in big blobs, a rope bridge over the deep channel between two

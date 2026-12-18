@@ -64,8 +64,29 @@ return {
 		minLand = 12, -- a cut-off land pocket smaller than this (and with no zone centre or required point) drowns
 		spacing = 10, -- an extra crossing stands at least this far (Chebyshev) from the others
 		dry = 2, -- no water within this many tiles of a zone centre, of a required point's ring and of reserved cells
-		corridorBonus = 25 -- score added to a run with no end on a plan path (lower wins; 10 per water tile)
+		corridorBonus = 25, -- score added to a run with no end on a plan path (lower wins; 10 per water tile)
+		-- chasms (O1054, a def with water.skin = "chasm"): the same rivers and lakes as black pits. The pit: the stock
+		-- "pitch black gap" (blocking), below every floor, so each walkable floor lays the `lip` set over it (the stock
+		-- mountain rim, a rock edge round the dark); a crossing: plank bridges of the dock floor, never a ford. Every
+		-- other number is the water's.
+		chasm = {
+			families = {
+				water_chasm = {z = 0, grounds = {{9726, 1}}, walk = false},
+				water_chasmbridge = {z = 9010, grounds = {{405, 1}}}
+			},
+			fams = {deep = "water_chasm", ford = "water_chasmbridge", bridge = "water_chasmbridge"},
+			lip = "gravel",
+			shore = false
+		}
 	},
+
+	-- ridges (O1054, a def with `ridges`; areagen_core.lua "ridges (O1054)"): winding lines of the stock mountain, one
+	-- tile wide, over open walkable floor; the mountain rim (borders.mountain, blocking) lies on the tiles beside the
+	-- line, so a ridge stands three tiles wide. A ridge is cut open every `gap` tiles (range) for `cut` tiles, and a ridge
+	-- that would cut the floor in two is not laid. `length`: tiles of a ridge (range); `turn`: chance (%) per tile that
+	-- it steps aside one tile, `straight`: tiles at most without a step; `clear`: tiles kept free round a required point, a zone centre, water and another ridge.
+	ridges = {family = "mountain", count = 3, length = {14, 30}, gap = {8, 12}, cut = 4, turn = 30, straight = 4, clear = 3,
+		minLength = 10, tries = 40},
 
 	-- waterfalls (O943, server/README.md "Waterfalls (O943)"): the six waterfall sets of client pair 116 (O942; ids:
 	-- data/lib/chaos_library_waterfalls_ids.lua, server id = client id + 4000). areagen_core.lua "waterfalls (O943)":
