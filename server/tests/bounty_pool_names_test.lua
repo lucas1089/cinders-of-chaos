@@ -16,6 +16,30 @@ for _, group in ipairs({"hunt", "bosses"}) do
 		seen[key] = seen[key] or i
 	end
 end
+-- O1048: the base copy is "Goblin Demon" (tools/patch_base_goblin_demon.py), a level 8 hunt of its own; the Demon line is the
+-- level 137 type alone, and the bestiary counts the 34 copies under their own name
+local function lines(name)
+	local out = {}
+	for _, e in ipairs(pool.hunt or {}) do
+		if e.name == name then
+			out[#out + 1] = e
+		end
+	end
+	return out
+end
+local function want(cond, what)
+	if not cond then
+		fails = fails + 1
+		print("FAIL " .. what)
+	end
+end
+local gd, demon = lines("Goblin Demon"), lines("Demon")
+want(#gd == 1 and gd[1].level == 8 and gd[1].exp == 25 and gd[1].health == 50, "Goblin Demon: one line at level 8")
+want(#demon == 1 and demon[1].level == 137, "Demon: one line, the level 137 type")
+want(#lines("Demon (Goblin)") == 0, "no Demon (Goblin) line")
+local spawns = dofile("data/scripts/chaos/bestiary_spawns.lua")
+want(spawns["goblin demon"] and spawns["goblin demon"].spawns == 34, "bestiary spawns: goblin demon, 34")
+want(spawns["demon (goblin)"] == nil, "bestiary spawns: no demon (goblin) key")
 if #(pool.hunt or {}) < 100 then
 	fails = fails + 1
 	print("FAIL the pool has " .. #(pool.hunt or {}) .. " hunt monsters")

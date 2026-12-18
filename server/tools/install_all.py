@@ -24,6 +24,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   monsternames tools/patch_base_monster_names.py Chaos names of the base monsters (data/monster/base_monster_names.csv,
                keyed by the sha256 of the old name): registrations, monster files, spawns, raids, scripts, a few outfit and
                mount names (README "Base monster names"; before lategame and spawns, which name monsters by the new names)
+  goblindemon  tools/patch_base_goblin_demon.py the base quest copy "Demon (Goblin)" (its file says "Demon") becomes "Goblin Demon":
+               registration, file name and description, spawns and raids, so bounty, bestiary and pace stop taking its 34 spawns for the
+               level 137 Demon (O1048; README "Monster loot audit (O1046)"; after monsternames, before every reader of monster names)
   weapontypes  tools/patch_stock_weapon_types.py  a stock weapon is the kind its name says (O500, owner 2026-11-11: "The item counts as an
                axe, but it is not."): weaponType in items.xml for the ids of data/items/stock_weapon_types.csv (the Twin Hooks become a
                sword, the Dawnforged Great Axe an axe, the Skull Crusher a club, the scythes and sickles swords, the glaive and trident
@@ -1010,6 +1013,14 @@ def step_weapontypes(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('monsternames') + 1, 'weapontypes')  # O500: before vocations (which reads the weapon types) and every later reader
+
+
+def step_goblindemon(server, data, ctx):
+    args = [tool('patch_base_goblin_demon.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'patch_base_goblin_demon.py'))
+
+
+STEPS.insert(STEPS.index('monsternames') + 1, 'goblindemon')  # O1048: right after the base names, before every reader of a monster name
 
 
 def step_vocations(server, data, ctx):
