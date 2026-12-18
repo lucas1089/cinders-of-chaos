@@ -141,6 +141,19 @@ if [ ! -f "$DATA/chaos-setup-done.txt" ]; then
 fi
 
 [ -f "$ENVF" ] || { echo "chaos.env is missing (it is written at the first start; database/ was made without it)"; exit 1; }
+# the salt of the /ipallow hashes (server/README.md "Multi-client"): made once, kept only in chaos.env (mode 600); a value
+# already there is never replaced
+if ! grep -q '^CHAOS_MC_SALT=.' "$ENVF"; then
+  salt=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  [ "${#salt}" -eq 64 ] || { echo "could not make CHAOS_MC_SALT"; exit 1; }
+  tmp="$ENVF.tmp.$$"
+  umask 077
+  { grep -v '^CHAOS_MC_SALT=' "$ENVF" || true; echo "CHAOS_MC_SALT=$salt"; } > "$tmp" && mv "$tmp" "$ENVF"
+  umask 022
+  chmod 600 "$ENVF"
+  unset salt tmp
+  echo "chaos.env: CHAOS_MC_SALT made once at random (keep it: a new one ends every /ipallow)"
+fi
 set -a
 # shellcheck disable=SC1090
 . "$ENVF"

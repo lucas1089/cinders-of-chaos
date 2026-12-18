@@ -9110,6 +9110,62 @@ refused entry, a third login was refused.
 The IP is the player's own one behind the gateways too: engine patch 0025 takes it from the gateway's PROXY header
 (see "Gateways and the PROXY protocol"; tested: 5 bots from one address through HAProxy, 2 got in).
 
+**Console lines (counting, no address).** Every refused login, every login that makes a multi-client and every
+refusal of the blocks prints one line, never with the address or a character name:
+`[ChaosMC] <event> reason=<reason> ip=<a.b.x.x#hhhhhh> account=<id> online=<n> allowed=<0|1> dropped=<n>`.
+`event` is `login_refused` (reason `limit`, or `instance` when a character of the IP is inside a dungeon, the tower or a
+rift), `multi_client` (reason `login`) or `refused` (reason `dungeon`, `tower`, `rift`, `pvp`). The mask is the first two
+octets and the first 6 hex digits of the connection's key (below): it tells two connections apart without printing
+either (`multiclient_core.lua` `K.maskIp`). At most one line per IP and reason a minute; the next one says how many
+were `dropped`. The spells' own damage (`ChaosSpell.canAttack`, in the spells' Lua state) refuses without a line; the
+engine's attack check and the Scorched Marches print it.
+
+**Shared connections: `/ipallow` (staff, group 4+).** A family, a flat or a carrier NAT puts several people behind one
+address. A gamemaster names one of their characters online, never an address:
+`/ipallow <online character>, <hours 1-720>, <reason>`; `/ipallow list` shows each allowance as `#hhhhhh` with the
+characters of it online, the hours left, who gave it and why; `/ipallow revoke <online character or #hhhhhh>`. A grant
+on an allowed connection replaces its end and reason. The address stays out of the chat, the replies and the console; a
+typed address is not accepted, and the admin audit line shows it as `<address>`. While it runs, the connection:
+
+- may have `allowMaxPerIp` (4) characters online; the 5th login is refused (the base server's own script allows 4 too);
+- has no multi-client: its characters queue for dungeons, run the Tower and rifts, earn the rewards the multi-client
+  rules withhold (bestiary, bounty, invasion, world boss, factions, party keystones) and fight other players in
+  PvP by choice (O986), the Marches and the siege;
+- still cannot attack itself: no character of the IP may attack another one of it, by melee, spells or in the PvP places
+  (`Chaos.mcAttackRefusal`; `ChaosSpell.canAttack` reads the end from player storage 7100991). The arena keeps its own
+  separation of entries by IP (`arena.lua`).
+
+When 3 or more characters of one allowed connection go into one dungeon run, Tower run or rift together, the console
+says so: `[ChaosMC] allowed_group ip=<mask> count=<n> where=<dungeon|tower|rift> dropped=<n>`. Nothing is blocked: the
+staff see the pattern (one person steering a party of its own) without stopping a family.
+
+**What is kept, and for how long.** `chaos_ip_allow` (`sql/chaos_ip_allow.sql`, also made at startup) keeps no address:
+the key is `ip_hash`, the SHA-1 of `CHAOS_MC_SALT .. "|" .. a.b.c.d` (`K.ipKey`; a SHA-1 of our own in
+`multiclient_core.lua`, the engine has none for Lua), with the end, the staff member who gave it (`by_name`), the reason
+and when. The address itself is only in the memory of the running server, while a character of it is online (the last
+logout drops it, a refused login with nobody of it online too, and a sweep every minute catches a logout the engine
+did not report).
+This is pseudonymisation, not anonymisation: whoever has the salt can hash the 2^32 addresses again in minutes and
+find the one behind a key. So the salt is never in the database or its backups: it is `CHAOS_MC_SALT` in the server's
+environment (`/etc/chaos/chaos.env`, mode 600; `server/deploy/chaos.env.example`, docs/LAUNCH.md section 3). It is made
+once and never replaced by `chaos_update.sh` (every update of the repository layout, also from the admin app: Comandos >
+Ações rápidas > versão por tag; its log says "CHAOS_MC_SALT made once") and by the Linux package's `start-server.sh` at
+each start (an update of the kit, Aplicar e reiniciar, installs it and starts it);
+`launch_check.py` line `mc_salt` fails while it is missing or short (it reads only the length). Without it (or shorter
+than 32 characters) the server makes a random
+salt for the run and says so once in the console: the allowances work, and end at the next restart. A new salt ends every
+allowance. A row lives until its end (30 days at most): it is deleted at startup, at the next login of the connection
+and by `/ipallow list`, and stays in the backups for as long as they are kept (`CHAOS_BACKUP_KEEP_DAYS`). The same holds
+for `by_name`, the staff member's character name. `launch_wipe_tables.json` wipes the table at launch. Every grant and
+revoke prints `[ChaosMC] ip_allow|ip_revoke ip=<mask or #id> ... by=<staff>`. No admin app button yet.
+
+**Abuse risk:** one person with an allowance can play 4 characters at once and take 4 shares of party and event
+rewards, and of a dungeon or the Tower. In the beta the gold and items are wiped at launch, so the rule is the staff's
+judgement, not a lock: grant it only on a ticket that names the players who share the connection, for a short time, and
+revoke it when the `allowed_group` lines or reports show one person steering the characters (docs/GM_HANDBOOK.md
+section 2).
+`tests/multiclient_test.lua`.
+
 ## Weapon styles (`weapon_styles.lua`, `tools/two_handed.py`)
 
 - Two-handed weapons (swords, axes, clubs, bows, crossbows) attack 1.5x slower and hit harder: a two-handed sword, axe or club
@@ -40120,6 +40176,7 @@ never a guess.
 | `database` | counts only: players, accounts, accounts with coins, `players_online`, `chaos_beta_testers` | a count cannot be read | players or coins above 0 (expected before the wipe, not after it) |
 | `backup` | the newest file of the backup folder (`CHAOS_BACKUP_DIR`, `backup.sh`) | none | 24 hours old or more |
 | `checkout` | the checkout of `CHAOS_REPO`: branch, short commit, clean or dirty | not a checkout | dirty, or not on `main` (a detached head at the commit `main` points to counts as main) |
+| `mc_salt` | the length of `CHAOS_MC_SALT` in the env file (the /ipallow salt, "Multi-client"; the value is never read out) | missing, empty or below 32 characters (every allowance would end at the next restart), or no env file | |
 
 The launch is the one value of `launch_config.lua` of the server folder (`launch = "open"` or a date, server local time); `--launch` overrides it. The
 dates are printed as the configs say them, in server local time, so a wrong machine zone is the `timezone` line's job. The client

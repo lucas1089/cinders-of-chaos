@@ -4518,6 +4518,7 @@ def test_launch_check():
     mysql and git; the decisions are launch_check_test.py's. Made-up values only."""
     repo_root = os.path.dirname(os.path.dirname(HERE))
     fake_key = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff'
+    fake_salt = 'feedfacecafebeef' * 4   # CHAOS_MC_SALT (/ipallow), made up
     with tempfile.TemporaryDirectory() as tmp:
         stub = os.path.join(tmp, 'stub')
         repo = os.path.join(tmp, 'repo')
@@ -4563,7 +4564,9 @@ def test_launch_check():
         dump = os.path.join(bdir, 'db', 'chaos-db-x-1.sql.gz')
         put(dump, '')
         env_file = os.path.join(tmp, 'chaos.env')
-        put(env_file, 'CHAOS_DB_USER=chaos\nCHAOS_DB_PASS=secret\nCHAOS_BACKUP_DIR=%s\nCHAOS_CLIENT_KEY=%s\n' % (bdir, fake_key))
+        good_env = 'CHAOS_DB_USER=chaos\nCHAOS_DB_PASS=secret\nCHAOS_BACKUP_DIR=%s\nCHAOS_CLIENT_KEY=%s\nCHAOS_MC_SALT=%s\n' % (
+            bdir, fake_key, fake_salt)
+        put(env_file, good_env)
         penv = os.path.join(tmp, 'payments.env')
         put(penv, 'CHAOS_PAY_PIX_PROVIDER=mercadopago\nCHAOS_PAY_PAYPAL_PROVIDER=off\nCHAOS_MP_ACCESS_TOKEN=APP_USR-1234567890\n')
         none = os.path.join(tmp, 'none')
@@ -4608,9 +4611,9 @@ def test_launch_check():
         before = snapshot()
         r = run('launch-check', '--max-players', '400')
         s = st(r)
-        check(r.returncode == 0 and len(s) == 18 and set(s.values()) == {'OK'},
-              'launch-check: a good installation, 18 OK, exit 0: ' + r.stdout + r.stderr)
-        check(r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 18 OK', 'launch-check: the summary line: ' + r.stdout)
+        check(r.returncode == 0 and len(s) == 19 and set(s.values()) == {'OK'},
+              'launch-check: a good installation, 19 OK, exit 0: ' + r.stdout + r.stderr)
+        check(r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 19 OK', 'launch-check: the summary line: ' + r.stdout)
         check(snapshot() == before, 'launch-check changes nothing on disk')
         c = calls()
         check('SELECT COUNT(*) FROM players' in c and 'FROM chaos_shop_coins WHERE coins > 0' in c
@@ -4631,7 +4634,7 @@ def test_launch_check():
         except ValueError:
             d = {}
             check(False, 'launch-check --json: valid JSON: ' + r.stdout)
-        check(r.returncode == 0 and r.stdout.count('\n') == 1 and d.get('ok') is True and d.get('okCount') == 18
+        check(r.returncode == 0 and r.stdout.count('\n') == 1 and d.get('ok') is True and d.get('okCount') == 19
               and d.get('fail') == 0 and d.get('launch') == '2031-03-14 18:00', 'launch-check --json: one line: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', '--launch', '2031-04-04 18:00')
         s = st(r)
@@ -4642,9 +4645,9 @@ def test_launch_check():
         put(os.path.join(cfg, 'launch_config.lua'), 'return {\n\tlaunch = "open"\n}\n')
         r = run('launch-check', '--max-players', '400')
         s = st(r)
-        check(r.returncode == 0 and len(s) == 18 and s.get('launch_date') == 'WARN' and 'no launch date is set' in r.stdout
+        check(r.returncode == 0 and len(s) == 19 and s.get('launch_date') == 'WARN' and 'no launch date is set' in r.stdout
               and [k for k, v in s.items() if v == 'WARN'] == ['launch_date']
-              and r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 17 OK',
+              and r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 18 OK',
               'launch-check: open, one WARN that says no launch date is set, exit 0: ' + r.stdout)
         r = run('launch-check', '--json', '--max-players', '400')
         try:
@@ -4674,6 +4677,14 @@ def test_launch_check():
         r = run('launch-check', '--max-players', '400')
         check(r.returncode == 0 and st(r).get('payments') == 'WARN', 'launch-check: no payments env: WARN (providers off)')
         put(penv, 'CHAOS_PAY_PIX_PROVIDER=mercadopago\nCHAOS_MP_ACCESS_TOKEN=APP_USR-1234567890\n')
+        put(env_file, good_env.replace('CHAOS_MC_SALT=%s\n' % fake_salt, ''))
+        r = run('launch-check', '--max-players', '400')
+        check(r.returncode == 1 and st(r).get('mc_salt') == 'FAIL' and 'no CHAOS_MC_SALT' in r.stdout,
+              'launch-check: the VPS env without the /ipallow salt: FAIL, exit 1: ' + r.stdout)
+        put(env_file, good_env)
+        r = run('launch-check', '--max-players', '400')
+        check(r.returncode == 0 and st(r).get('mc_salt') == 'OK' and fake_salt not in r.stdout + r.stderr,
+              'launch-check: the salt set: OK, its value never printed')
         r = run('launch-check', '--max-players', '400', extra={'STUB_PLAYERS': '12', 'STUB_COINS': '3', 'STUB_ACCOUNTS': '9'})
         check(r.returncode == 0 and st(r).get('database') == 'WARN' and 'players 12' in r.stdout
               and 'accounts with coins 3' in r.stdout, 'launch-check: players before the wipe: WARN, counts only: ' + r.stdout)
@@ -4681,7 +4692,7 @@ def test_launch_check():
         check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'beta_testers (no-table)' in r.stdout,
               'launch-check: a missing table fails only that count: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_DB_FAIL': '1'})
-        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 18,
+        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 19,
               'launch-check: the database down: FAIL, no crash, every other check ran: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_GIT_DIRTY': '1'})
         check(r.returncode == 0 and st(r).get('checkout') == 'WARN' and 'dirty' in r.stdout,
