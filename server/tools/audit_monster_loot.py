@@ -62,7 +62,7 @@ def legendary_share(roll_chance, chances, level_chance=0.0, legendary_share_pct=
 
 
 def parse_rows(text):
-    """(added rows {lower name: [(source, id, chance)]}, pool {lower name: (level, scaled, notable)}, (roll chance, chances),
+    """(added rows {lower name: [(source, id, chance)]}, pool {lower name: [(level, scaled, notable)] in pool order}, (roll chance, chances),
     (legendaryShare, [(level, percent)]))"""
     rows, pool, stock, lr = {}, {}, (70, [15, 14, 12, 10, 7, 1]), (0.0, [])
     for line in text.splitlines():
@@ -70,7 +70,7 @@ def parse_rows(text):
         if p[0] == "row" and len(p) == 5:
             rows.setdefault(p[2].lower(), []).append((p[1], int(p[3]), int(float(p[4]))))
         elif p[0] == "pool" and len(p) == 5:
-            pool[p[1].lower()] = (float(p[2]), p[3] == "1", float(p[4]))
+            pool.setdefault(p[1].lower(), []).append((float(p[2]), p[3] == "1", float(p[4])))
         elif p[0] == "stock":
             stock = (float(p[1]), [float(x) for x in p[2:]])
         elif p[0] == "levelrarity":
@@ -87,14 +87,18 @@ def level_rarity_chance(points, level):
 
 def legendary_rows(pool, loot_of, added, gear, levels, stock, lr, kph, rate=1.0):
     """one row per pool monster with a loot table: name, level, scaled, spawns, gear per kill, kept share, Legendary share,
-    legendary per kill and per hour, the band median and the ratio. levels: {lower name: (level, scaled, notable)} of the
-    engine (audit_monster_loot_rows.lua); a name without one uses the pool estimate and keeps every drop."""
-    out = []
+    legendary per kill and per hour, the band median and the ratio. levels: {lower name: [(level, scaled, notable)]} of the
+    engine (audit_monster_loot_rows.lua), in pool order (a name the pool lists twice, as Demon, takes its lines in turn); a name
+    without one uses the pool estimate and keeps every drop."""
+    out, seen = [], {}
     for name, plevel, exp, health, spawns, mn, mx in pool:
         loot = loot_of(name)
         if loot is None:
             continue
-        level, scaled, keep = levels.get(name.lower()) or (LB.hunt_level(plevel, exp, health, mn, mx) + (1.0,))
+        mine = levels.get(name.lower()) or []
+        i = seen.get(name.lower(), 0)
+        seen[name.lower()] = i + 1
+        level, scaled, keep = mine[i] if i < len(mine) else (LB.hunt_level(plevel, exp, health, mn, mx) + (1.0,))
         chances = [c for iid, _, c in loot if iid in gear] + [c for _, iid, c in added.get(name.lower(), []) if iid in gear]
         g = sum(min(1.0, c * rate / 100000.0) for c in chances)
         share = legendary_share(stock[0], stock[1], level_rarity_chance(lr[1], level), lr[0])

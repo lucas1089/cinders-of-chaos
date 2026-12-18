@@ -32,7 +32,7 @@ rows, levels, stock, lr = A.parse_rows("row\tclass\tGutworm\t2392\t1308\nrow\tje
                                        "pool\tGutworm\t10\t0\t1\npool\tWyrmling\t640\t1\t0.54\n"
                                        "stock\t70\t15\t14\t12\t10\t7\t1\nlevelrarity\t30\t450:0\t500:4\t1000:6\n")
 check(len(rows["gutworm"]) == 2 and rows["gutworm"][0] == ("class", 2392, 1308), "added rows by lower name")
-check(levels["gutworm"] == (10, False, 1) and levels["wyrmling"] == (640, True, 0.54), "pool lines: level, scaled, notable")
+check(levels["gutworm"] == [(10, False, 1)] and levels["wyrmling"] == [(640, True, 0.54)], "pool lines: level, scaled, notable")
 check(stock[0] == 70 and lr == (30, [(450, 0), (500, 4), (1000, 6)]), "stock and levelrarity lines")
 
 KPH = [(20, 900)]
@@ -69,6 +69,12 @@ check("a bag as loot (bag)" in d and len(d) == 4, "lua named bag, nothing past t
 check(A.loot_defects("m.lua", "monster.loot = {}\nmonster.attacks = {\n\t{id = 1987, chance = 0}\n}", None) == [],
       "an empty loot table stops at its own brace")
 check(A.loot_defects("m.xml", '<loot><item id="2148" chance="50000"/></loot>', {2148}) == [], "a clean table")
+
+# a name the pool lists twice takes its engine lines in turn
+_, twice, _, _ = A.parse_rows("pool\tDemon\t8\t0\t1\npool\tDemon\t137\t0\t0.24\n")
+out = A.legendary_rows([("Demon", 8, 25, 50, 34, 0, 0), ("Demon", 137, 6000, 8200, 396, 0, 0)], lambda n: [(2392, 1, 1000)], {},
+                       {2392}, twice, stock, lr, KPH)
+check([(r["level"], r["keep"]) for r in out] == [(8, 1), (137, 0.24)], "a name listed twice %s" % [(r["level"], r["keep"]) for r in out])
 
 with tempfile.TemporaryDirectory() as tmp:
     os.mkdir(os.path.join(tmp, "data"))
