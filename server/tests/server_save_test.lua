@@ -41,11 +41,32 @@ eq(short.lockAt, 0, "a short stop locks at once"); eq(short.kind, "stop", "stop 
 eq(K.countdown(cfg, 0, -5).saveAt, 0, "negative seconds: now")
 eq(K.lockDelta(220), -220, "the delta holds still"); eq(K.lockDelta(0), 0, "no speed: nothing"); eq(K.lockDelta(nil), 0, "no number")
 
+-- the shorter hold (owner 2026-12-18: 10 + 15 s held still in a hunt was too long): 3-5 s of lock, release 5 s after
+check(cfg.lockSeconds >= 3 and cfg.lockSeconds <= 5, "lock 3-5 s before the save (" .. cfg.lockSeconds .. ")")
+eq(cfg.releaseSeconds, 5, "release 5 s after the save time")
+check(cfg.lockSeconds + cfg.releaseSeconds <= 10, "held at most 10 s in all")
+-- no damage while held (owner 2026-12-18: a held character was hit for 25 s and could die), and never once released
+local PHYS, FIRE, HEAL = 1, 8, 128
+eq(K.immune(-220, cd, cd.lockAt), true, "immune from the lock")
+eq(K.immune(-220, cd, cd.releaseAt - 1), true, "until the release time")
+eq(K.immune(-220, cd, cd.lockAt - 1), false, "not before the lock")
+eq(K.immune(-220, cd, cd.releaseAt), false, "never from the release time on, even with the lock entry left")
+eq(K.immune(nil, cd, cd.lockAt), false, "not held: not immune")
+eq(K.immune(0, cd, cd.lockAt), true, "held at speed 0 (delta 0): immune too")
+eq(K.immune(-220, nil, cd.lockAt), false, "no countdown: not immune")
+local p1, t1, p2, t2 = K.shield(true, 300, PHYS, 40, FIRE, HEAL)
+eq(p1, 0, "immune: no primary damage"); eq(p2, 0, "nor secondary"); eq(t1, PHYS, "types kept"); eq(t2, FIRE, "both")
+p1, t1, p2 = K.shield(true, 500, HEAL, 0, 0, HEAL)
+eq(p1, 500, "immune: healing still heals")
+p1, t1, p2 = K.shield(false, 300, PHYS, 40, FIRE, HEAL)
+eq(p1, 300, "not immune: the hit as it was"); eq(p2, 40, "its second part too")
+
 -- ---------------------------------------------------------------- engine glue
 local registry, sent, events, said = {}, {}, {}, {}
 local clock = 5000
 local realTime = os.time
 os.time = function() return clock end
+COMBAT_HEALING = HEAL
 CreatureEvent = function(name)
 	local e = {name = name}
 	function e:type() end
@@ -86,16 +107,27 @@ events[3].fn()
 eq(a.speed, 0, "a stands still"); eq(b.speed, 0, "b stands still"); eq(sent[#sent].action, "locked", "locked told")
 events[3].fn()
 eq(a.speed, 0, "a second lock changes nothing")
+local hit, hitMana = registry.ChaosServerSaveShield.onHealthChange, registry.ChaosServerSaveShieldMana.onManaChange
+check(a.events.ChaosServerSaveShield and a.events.ChaosServerSaveShieldMana, "the lock puts the shield on a character online before")
+p1, t1, p2 = hit(a, nil, 300, PHYS, 40, FIRE, 0)
+eq(p1, 0, "held: a takes no damage"); eq(p2, 0, "nor its element part")
+eq((hitMana(b, nil, 90, PHYS, 0, 0, 0)), 0, "held: no mana loss either")
+eq((hit(a, nil, 250, HEAL, 0, 0, 0)), 250, "held: a heal still heals")
 -- a player logs in during the lock
 local c = player(3, 150)
 online[3] = c
 registry.ChaosServerSaveLogin.onLogin(c)
 eq(c.speed, 0, "login during the lock: held too"); eq(sent[#sent].action, "locked", "and told")
+check(c.events.ChaosServerSaveShield and c.events.ChaosServerSaveShieldMana, "the shield registered at login")
+eq((hit(c, nil, 300, PHYS, 0, 0, 0)), 0, "login during the lock: no damage")
 -- no shutdown came: the release gives the speed back exactly
 clock = clock + cfg.lockSeconds + cfg.releaseSeconds
 events[4].fn()
 eq(a.speed, 220, "a gets its speed back"); eq(b.speed, 310, "b too"); eq(c.speed, 150, "c too")
 eq(sent[#sent].action, "clear", "clear told"); eq(X.cd, nil, "countdown over")
+eq((hit(a, nil, 300, PHYS, 0, 0, 0)), 300, "released: a takes damage again"); eq((hit(c, nil, 300, PHYS, 0, 0, 0)), 300, "c too")
+eq((hitMana(b, nil, 90, PHYS, 0, 0, 0)), 90, "released: mana loss again")
+eq(X.isImmune(a), false, "released: not immune")
 registry.ChaosServerSaveLogin.onLogin(player(4, 100))
 eq(sent[#sent].action, "clear", "a login after: nothing sent")
 
@@ -139,6 +171,24 @@ Game.broadcastMessage(autosave[1], 18)
 eq(sent[#sent].data["in"], 300, "an autosave during it moves nothing")
 X.release()
 configKeys, configManager = nil, nil
+
+-- the shield always ends: a release that never ran (a lost timer), a logout in the lock, a new countdown
+X.announce(60, "save")
+clock = clock + 60 - cfg.lockSeconds
+X.lock()
+eq(X.isImmune(a), true, "held again in a new lock")
+clock = clock + cfg.lockSeconds + cfg.releaseSeconds
+check(X.locked[a:getId()] ~= nil, "the release timer did not run: the lock entry is still there")
+eq((hit(a, nil, 300, PHYS, 0, 0, 0)), 300, "past the release time the hit lands all the same")
+X.announce(120, "save")
+eq((hit(a, nil, 300, PHYS, 0, 0, 0)), 300, "a new countdown before its lock: not immune with an old entry")
+clock = clock + 120 - cfg.lockSeconds
+X.lock()
+registry.ChaosServerSaveLogout.onLogout(b)
+eq(X.isImmune(b), false, "a logout in the lock ends the shield")
+X.release()
+eq(X.isImmune(a), false, "release: no shield left")
+eq(a.speed, 220, "and a walks at its own speed")
 
 os.time = realTime
 print(string.format("server_save_test: %d checks, %d failures", checks, failures))

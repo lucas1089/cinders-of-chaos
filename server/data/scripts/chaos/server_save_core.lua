@@ -94,6 +94,26 @@ function K.phase(cd, now)
 	return "count"
 end
 
+-- true while a character the lock holds takes no damage (owner 2026-12-18: held still in a hunt it was hit for 25 s and
+-- could die): `locked` is its entry in the lock table, `cd` the countdown. Read at every hit from the live state, so it
+-- ends with the release, the logout or the countdown's own end (phase "over" at releaseAt), never later.
+function K.immune(locked, cd, now)
+	return locked ~= nil and K.phase(cd, now) == "lock"
+end
+
+-- a hit's values (onHealthChange / onManaChange): every part but healing is 0 while `immune`, unchanged otherwise
+function K.shield(immune, primary, primaryType, secondary, secondaryType, healingType)
+	if immune then
+		if primaryType ~= healingType then
+			primary = 0
+		end
+		if secondaryType ~= healingType then
+			secondary = 0
+		end
+	end
+	return primary, primaryType, secondary, secondaryType
+end
+
 -- the speed change that holds a character of `speed` still, and the one that gives it back
 function K.lockDelta(speed)
 	speed = math.floor(tonumber(speed) or 0)

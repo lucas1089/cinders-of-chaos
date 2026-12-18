@@ -47082,9 +47082,15 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
   a live autosave held every character for 40 s in combat behind the overlay. A stop with `--now`
   (`systemctl stop`) sends no warning and has no countdown.
 - **Opcode 175, pushed to every online player.** `save {in, lock, kind}` at every warning and at a login during a
-  countdown. `locked {s}` when the walk lock starts, `lockSeconds` (10) before the save: every online character gets
-  `changeSpeed(-speed)` and stands still. `clear {}` when no shutdown came, `releaseSeconds` (15) after the save time:
+  countdown. `locked {s}` when the walk lock starts, `lockSeconds` (4) before the save: every online character gets
+  `changeSpeed(-speed)` and stands still. `clear {}` when no shutdown came, `releaseSeconds` (5) after the save time:
   the same speed is given back. A logout during the lock forgets that character; a login during it is held too.
+  Owner 2026-12-18: the old 10 + 15 s held a character still in a hunt for about 25 s under attack (seen on a
+  disposable server with `serverSaveShutdown = true`, as `prod_config.py` sets), so the hold is now 4 + 5 s.
+- **No damage while held.** Events `ChaosServerSaveShield` (healthchange) and `ChaosServerSaveShieldMana`
+  (manachange), on every player at login and at the lock: every hit but healing is 0 while `ChaosServerSaveCore.immune`
+  holds, read at each hit from the character's lock entry and the countdown phase. It ends with the release, the logout
+  or the release time itself (phase over), so a lost release timer leaves nobody immune.
 - **Tests:** `tests/server_save_test.lua`, `tests/stop_request_test.lua`; client `game_savewatch/savewatchlogic_test.lua`.
   Not run against a live save.
 

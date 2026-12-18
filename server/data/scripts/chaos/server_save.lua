@@ -52,6 +52,9 @@ local function lockPlayer(player)
 		player:changeSpeed(delta)
 	end
 	X.locked[id] = delta
+	-- the shield too for a character online since before a script reload (a second register is refused, harmless)
+	player:registerEvent("ChaosServerSaveShield")
+	player:registerEvent("ChaosServerSaveShieldMana")
 end
 
 local function unlockPlayer(player)
@@ -157,9 +160,34 @@ if Game and Game.broadcastMessage and not X.wrapped then
 	end
 end
 
+-- no damage while the lock holds the character (K.immune: its lock entry and the lock phase, both read at the hit)
+function X.isImmune(creature)
+	if not creature or not creature.getId then
+		return false
+	end
+	return K.immune(X.locked[creature:getId()], X.cd, now())
+end
+
+local healing = COMBAT_HEALING
+local function shieldHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
+	return K.shield(X.isImmune(creature), primaryDamage, primaryType, secondaryDamage, secondaryType, healing)
+end
+
+local shield = CreatureEvent("ChaosServerSaveShield")
+shield.onHealthChange = shieldHit
+shield:type("healthchange")
+shield:register()
+
+local shieldMana = CreatureEvent("ChaosServerSaveShieldMana")
+shieldMana.onManaChange = shieldHit
+shieldMana:type("manachange")
+shieldMana:register()
+
 local login = CreatureEvent("ChaosServerSaveLogin")
 function login.onLogin(player)
 	player:registerEvent("ChaosServerSaveLogout")
+	player:registerEvent("ChaosServerSaveShield")
+	player:registerEvent("ChaosServerSaveShieldMana")
 	local t = now()
 	local msg = K.message(cfg, X.cd, t)
 	if msg then
