@@ -77,5 +77,17 @@ eq(P(l), 'done', 'result text'); eq(c, V.OK, 'result ok')
 l, c = V.result({ ok = false })
 eq(P(l), '', 'empty result'); eq(c, V.BAD, 'result bad')
 
+-- S2: the Rarity tab stays hidden until the server sends hello (rarityforge_config.lua enabled)
+local fh = io.open(here .. 'rarityforge.lua', 'r')
+if fh then
+  local src = fh:read('*a'); fh:close()
+  eq(src:find("msg.action == 'hello'", 1, true) ~= nil, true, 'rarityforge enables on hello')
+  eq(src:find("setPageVisible, 'rarity', enabled", 1, true) ~= nil, true, 'rarityforge toggles crafting rarity tab')
+  local initFn = src:match('function init%(%)(.-)\nend')
+  eq(initFn ~= nil and initFn:find('setEnabled(false)', 1, true) ~= nil, true, 'rarityforge starts hidden on init')
+  local endFn = src:match('local function onGameEnd%(%)(.-)\nend')
+  eq(endFn ~= nil and endFn:find('setEnabled(false)', 1, true) ~= nil, true, 'rarityforge hides again on logout')
+end
+
 print(string.format('rarityforgeview_test: %d checks, %d failures', checks, failures))
 if failures > 0 then error('rarityforgeview_test failed') end

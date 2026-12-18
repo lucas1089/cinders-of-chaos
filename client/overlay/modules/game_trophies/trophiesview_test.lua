@@ -54,5 +54,17 @@ eq(P(V.emptyLine(state, rows)), '', 'rows')
 l, c = V.result({ ok = true, text = 'done' })
 eq(P(l), 'done', 'result'); eq(c, V.OK, 'result ok')
 
+-- S2: the Trophies tab stays hidden until the server sends hello (trophies_config.lua enabled)
+local fh = io.open(here .. 'trophies.lua', 'r')
+if fh then
+  local src = fh:read('*a'); fh:close()
+  eq(src:find("msg.action == 'hello'", 1, true) ~= nil, true, 'trophies enables on hello')
+  eq(src:find('setTrophiesVisible, enabled', 1, true) ~= nil, true, 'trophies toggles hideout tab')
+  local initFn = src:match('function init%(%)(.-)\nend')
+  eq(initFn ~= nil and initFn:find('setEnabled(false)', 1, true) ~= nil, true, 'trophies starts hidden on init')
+  local endFn = src:match('local function onGameEnd%(%)(.-)\nend')
+  eq(endFn ~= nil and endFn:find('setEnabled(false)', 1, true) ~= nil, true, 'trophies hides again on logout')
+end
+
 print(string.format('trophiesview_test: %d checks, %d failures', checks, failures))
 if failures > 0 then error('trophiesview_test failed') end

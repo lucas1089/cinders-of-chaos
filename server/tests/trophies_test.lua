@@ -291,9 +291,17 @@ eq(X.gradeText(statOf, 9, "trophy_ulthar", "Ann", 4), "A gold trophy of Ann: Gra
 eq(X.gradeText(statOf, 9, "trophy_morwen", "Ann", 1), nil, "no grade: the hideout's own text")
 eq(X.gradeText(statOf, 9, "lamp", "Ann", 1), nil, "not a trophy")
 
--- off: refused, no drop
+-- login hello: sent only when enabled (the client hides the Trophies tab while off)
+local beforeHello = #sent
+events.ChaosTrophiesLogin.onLogin(player)
+check(#sent == beforeHello + 1 and sent[#sent].op == 182 and sent[#sent].action == "hello", "login sends hello while enabled")
+
+-- off: refused, no drop, no hello
 cfg = X.config
 cfg.enabled = false
+beforeHello = #sent
+events.ChaosTrophiesLogin.onLogin(player)
+eq(#sent, beforeHello, "off: no login hello")
 op("open")
 eq(last("result").ok, false, "off: refused")
 local before = bag[bronze]

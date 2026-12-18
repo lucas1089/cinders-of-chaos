@@ -302,6 +302,16 @@ local b = #sent
 events.ChaosRarityForgeExtended.onExtendedOpcode(player, 179, {action = "open", data = {}})
 eq(#sent, b, "another opcode")
 
+-- login hello: sent only when enabled (the client hides the Rarity tab while off)
+b = #sent
+events.ChaosRarityForgeLogin.onLogin(player)
+check(#sent == b + 1 and sent[#sent].op == 180 and sent[#sent].action == "hello", "login sends hello while enabled")
+X.config.enabled = false
+b = #sent
+events.ChaosRarityForgeLogin.onLogin(player)
+eq(#sent, b, "login sends no hello while disabled")
+X.config.enabled = true
+
 print(string.format("rarityforge_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)
