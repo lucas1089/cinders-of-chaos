@@ -92,12 +92,12 @@ def legendary_rows(pool, loot_of, added, gear, levels, stock, lr, kph, rate=1.0)
     without one uses the pool estimate and keeps every drop."""
     out, seen = [], {}
     for name, plevel, exp, health, spawns, mn, mx in pool:
+        mine = levels.get(name.lower()) or []
+        i = seen.get(name.lower(), 0)
+        seen[name.lower()] = i + 1  # before the skip: a line without a loot table still takes its turn
         loot = loot_of(name)
         if loot is None:
             continue
-        mine = levels.get(name.lower()) or []
-        i = seen.get(name.lower(), 0)
-        seen[name.lower()] = i + 1
         level, scaled, keep = mine[i] if i < len(mine) else (LB.hunt_level(plevel, exp, health, mn, mx) + (1.0,))
         chances = [c for iid, _, c in loot if iid in gear] + [c for _, iid, c in added.get(name.lower(), []) if iid in gear]
         g = sum(min(1.0, c * rate / 100000.0) for c in chances)

@@ -3,7 +3,7 @@
 -- Source: world/<mapName>-spawn.xml and the monster definitions of the same data folder.
 -- level = estimated hunting level (middle of <level min max> for level-scaled monsters, else from experience
 -- and health); spawns = spawn entries on the map; look = outfit look type (window preview).
--- hunt: 829 monsters with at least 6 spawns. bosses: 33 (boss flag, respawn up to 14400 s).
+-- hunt: 828 monsters with at least 6 spawns. bosses: 33 (boss flag, respawn up to 14400 s).
 
 return {
 	hunt = {
@@ -31,7 +31,6 @@ return {
 		{name = "Winter Wolf", level = 7, exp = 20, health = 30, spawns = 336, look = 52},
 		{name = "Wolf", level = 7, exp = 18, health = 25, spawns = 661, look = 3180},
 		{name = "Bear", level = 8, exp = 23, health = 80, spawns = 151, look = 16},
-		{name = "Demon", level = 8, exp = 25, health = 50, spawns = 34, look = 2977},
 		{name = "Despair", level = 8, exp = 10, health = 20000, spawns = 6, look = 0},
 		{name = "Frost Troll", level = 8, exp = 23, health = 55, spawns = 369, look = 53},
 		{name = "Goblin", level = 8, exp = 25, health = 50, spawns = 257, look = 61},

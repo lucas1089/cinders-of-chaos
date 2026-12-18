@@ -293,6 +293,11 @@ def build(data_dir, spawn_path):
         reason = ''
         if not m:
             reason = 'no definition'
+        elif m['name'].lower() != key and m['name'].lower() in mons:
+            # registered under another name ("Demon (Goblin)", demon_(goblin).xml) but showing the name of a type the
+            # engine has ("Demon"): every consumer looks the pool name up (MonsterType, the class loot and jewelry rows),
+            # so its line would land on that other type (O1046: the level 137 Demon got the level 8 rows too)
+            reason = 'shows the name of the type %s (registered as %s)' % (m['name'], s['name'])
         elif DENY and DENY.search(m['name']):
             reason = 'name rejected by the name check'
         elif not m['attackable'] or not m['hostile']:
