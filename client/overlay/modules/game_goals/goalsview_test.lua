@@ -254,6 +254,22 @@ V.onMQ(late, { state = 0, step = 2, count = 2,
     { i = 2, key = 'b_rank', ch = 8, level = 525, title = 'Raise a spell to rank 7', hint = 'h', state = 'open' } },
   epilogue = { { key = 'raid', level = 800, title = 'Raid', text = 't' } } })
 eq(V.mqChapter(late.mq), 8, 'the window opens on Chapter 8'); eq(#V.mqSteps(late.mq, 8), 1, 'its step is listed')
+-- the campaign as quest lines of the Quest Log (base patch 0263, owner 2026-12-18 "questline não aparece aqui")
+do
+  local lines = V.mqQuestLines(mqs.mq)
+  eq(#lines, 3, 'one line a chapter with missions: chapter 8 holds the epilogue card')
+  eq(#lines[3].missions, 1, 'chapter 8: no step, the epilogue card'); eq(lines[3].completed, false, '0/0 is not done')
+  eq(lines[1].id, -1, 'a negative id: never a server quest'); eq(lines[1].name, 'Cinder-Born', 'the chapter name')
+  eq(lines[1].completed, false, '2/3: not done'); eq(#lines[1].missions, 3, 'its steps are the missions')
+  eq(lines[1].missions[1].completed, true, 'a done step'); eq(lines[1].missions[3].name, 'Slay 12 Trolls', 'the step title')
+  eq(lines[1].missions[3].description, '(level 8)\nh', 'the level and the hint')
+  eq(lines[1].missions[1].description, 'h', 'a done step: no level')
+  local ll = V.mqQuestLines(late.mq)
+  eq(ll[1].completed, true, '1/1: the chapter is done')
+  eq(#ll[2].missions, 2, 'Chapter 8: its step and the epilogue card')
+  eq(ll[2].missions[2].name, 'Raid (from level 800)', 'the epilogue card')
+  eq(#V.mqQuestLines(nil), 0, 'no data yet: no line')
+end
 -- the quest items of the open step (O553): the held count after the title
 V.onMQ(mqs, { state = 0, step = 1, count = 2, chapters = {}, epilogue = {},
   steps = { { i = 1, key = 'tusks', ch = 1, level = 8, title = 'Collect 6 Troll Tusks', hint = 'h', state = 'open',

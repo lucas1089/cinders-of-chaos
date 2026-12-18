@@ -143,6 +143,39 @@ function V.mqSteps(mq, n)
   return out
 end
 
+-- The campaign as quest lines of the Quest Log (mods/game_questlog, base patch 0263; owner 2026-12-18 "questline não
+-- aparece aqui": the log of the side dock showed only its empty state, the server's quest log has no Chaos line). One
+-- line a chapter (an act of the campaign), its steps as the missions, from the `mq` the Journal already gets.
+-- -> {{id, name, completed, missions = {{name, description, completed}}}}; ids are negative (never a server quest id)
+function V.mqQuestLines(mq)
+  local out = {}
+  if type(mq) ~= 'table' then return out end
+  for _, c in ipairs(mq.chapters or {}) do
+    local n = num(c.n)
+    local missions = {}
+    for _, s in ipairs(V.mqSteps(mq, n)) do
+      local desc = tostring(s.hint or '')
+      local held = V.mqItemText(s)
+      if held then desc = held .. (desc ~= '' and '\n' .. desc or '') end
+      if num(s.level) > 0 and s.state ~= 'done' then
+        desc = tr('(level %d)', num(s.level)) .. (desc ~= '' and '\n' .. desc or '')
+      end
+      missions[#missions + 1] = { name = tostring(s.title or ''), description = desc, completed = s.state == 'done' }
+    end
+    if n >= 8 then
+      for _, e in ipairs(mq.epilogue or {}) do
+        missions[#missions + 1] = { name = tr('%s (from level %d)', tostring(e.title or ''), num(e.level)),
+          description = tostring(e.text or ''), completed = false }
+      end
+    end
+    if #missions > 0 then
+      out[#out + 1] = { id = -(n > 0 and n or #out + 1), name = tostring(c.name or ''),
+        completed = num(c.total) > 0 and num(c.done) >= num(c.total), missions = missions }
+    end
+  end
+  return out
+end
+
 -- the quest items of the open step (server mainquest.lua O553: `item` = {name, held, target}): what the character carries
 function V.mqItemText(s)
   local it = type(s) == 'table' and s.item
