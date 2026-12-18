@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """python3 -I server/tools/install_monster_relook_looks_test.py : install_monster_relook_looks.py (O768; install step `monsterrelooklooks`)
 on the shipped map and on a synthetic server folder: the map (the owner's five picks: Banshee, Werelion, Leaf Golem on the outfits
-3744-3746 of gen_relook_monsters.py, White Lion on the stock look 1041, Hellhound on 3280; each a hunt monster of the committed pool, its
-old look the pool's), the client pair guard end to end (pair 85 or missing: nothing written and a WARNING line; pair 86: a base XML, a
+3744-3746 of gen_relook_monsters.py, White Lion on the stock look 1041, Hellhound on 3280; O768b: Wyrm on 3348, Rustheap Golem on 3119;
+each a hunt monster of the committed pool, its old look the pool's), the client pair guard end to end (pair 85 or missing: nothing written and a WARNING line; pair 86: a base XML, a
 base Lua monster and the pool rows move, colours stay), a monster on its donor or purchased look of an earlier pair moves on, idempotent,
 a file with another look stops the step, a missing file stops it, --dry-run writes nothing, gen_bounty_pool.py turns a new look back to the
 old one, the audits read the map at pair 86 (no shared look, every look moves while it stands or walks in place, none crowded), the step
@@ -91,10 +91,11 @@ def looks(mon):
     return out
 
 
-# ---- the shipped map: the owner's five picks
+# ---- the shipped map: the owner's five picks of O768 and the two of O768b
 rows = M.read_map()
-check([r[0] for r in rows] == ['Banshee', 'Werelion', 'Leaf Golem', 'White Lion', 'Hellhound'], 'the five monsters of the owner, in order')
-check([r[2] for r in rows] == [3744, 3745, 3746, 1041, 3280], 'the new looks: outfits 3744-3746, stock 1041 and 3280')
+check([r[0] for r in rows] == ['Banshee', 'Werelion', 'Leaf Golem', 'White Lion', 'Hellhound', 'Wyrm', 'Rustheap Golem'],
+      'the seven monsters of the owner, in order')
+check([r[2] for r in rows] == [3744, 3745, 3746, 1041, 3280, 3348, 3119], 'the new looks: outfits 3744-3746, stock 1041, 3280, 3348 and 3119')
 check(C.PAIR_RELOOK_MONSTERS == 86 and P.PAIR == 86 and P.FIRST_NEW == 3744, 'the step needs pair 86, whose new outfits start at 3744')
 check([int(r['new']) for r in P.rows()] == [r[2] for r in rows[:3]], 'the outfits are the table rows of gen_relook_monsters.py')
 pool_rows = {r['name']: r for r in S.pool_rows()}
@@ -104,7 +105,8 @@ for name, old, new in rows:
     check(name in lv, '%s: on the hunt list of the pool (no boss)' % name)
 earlier = M.earlier_looks()
 check(earlier.get('Banshee') == {3408} and earlier.get('White Lion') == {3414} and earlier.get('Hellhound') == {3441}
-      and earlier.get('Werelion') == {3444} and earlier.get('Leaf Golem') == {3472}, 'the looks of today: donor and purchased (%s)' % earlier)
+      and earlier.get('Werelion') == {3444} and earlier.get('Leaf Golem') == {3472} and earlier.get('Wyrm') == {3453}
+      and earlier.get('Rustheap Golem') == {3460}, 'the looks of today: donor and purchased (%s)' % earlier)
 
 # ---- the audits read the map: the earlier look below pair 86, the new one from it
 rc_ = S.load_recolour()
@@ -121,21 +123,22 @@ idle = I.load_idle()
 for n in (3744, 3745, 3746):
     check(idle.get(n, (False,))[0] and idle[n][1] == 4, 'look_idle.csv: %d has an idle group of 4 that moves' % n)
 walk = I.load_walklist()
-check(1041 in walk and 3280 in walk, 'the stock looks 1041 and 3280 walk in place while they stand (game_bossanimate, O534)')
+check(all(n in walk for n in (1041, 3280, 3348, 3119)),
+      'the stock looks 1041, 3280, 3348 and 3119 walk in place while they stand (game_bossanimate, O534)')
 at86 = {r['name']: r['look'] for r in I.donor_rows(S.pool_rows(), C.PAIR_RELOOK_MONSTERS)[0]}
 at85 = {r['name']: r['look'] for r in I.donor_rows(S.pool_rows(), 85)[0]}
 check({n for n in at86 if at86[n] != at85[n]} == {r[0] for r in rows} and all(at86[n] == new for n, _o, new in rows),
-      'the pool reads the same at pair 85 and 86 but for the five monsters')
+      'the pool reads the same at pair 85 and 86 but for the seven monsters')
 worn = {}
 for n, lk in at86.items():
     worn.setdefault(lk, []).append(n)
 check(all(worn[new] == [name] for name, _o, new in rows), 'every new look is worn by its monster alone at pair 86')
 
 # ---- the guard and the step end to end (synthetic server: base XML and Lua monsters on today's looks, the committed look, another)
-BX = [('Banshee', 3408), ('Hellhound', 3441), ('Leaf Golem', 567), ('Wilting Leaf Golem', 3473)]
+BX = [('Banshee', 3408), ('Hellhound', 3441), ('Leaf Golem', 567), ('Wilting Leaf Golem', 3473), ('Wyrm', 3453), ('Rustheap Golem', 603)]
 BL = [('White Lion', 3414), ('Werelion', 3444), ('Werelioness', 3446)]
 ptext = pool_text([('Banshee', 3408, ''), ('White Lion', 3414, ''), ('Werelion', 3444, ', head = 58, body = 2'), ('Werelioness', 3446, ''),
-                   ('Leaf Golem', 567, ''), ('Hellhound', 3441, '')])
+                   ('Leaf Golem', 567, ''), ('Hellhound', 3441, ''), ('Wyrm', 3453, ''), ('Rustheap Golem', 603, '')])
 for pair in (None, 81, 85):
     d = server(pair, BX, BL, ptext)
     before = snapshot(d)
@@ -147,19 +150,20 @@ before = snapshot(d)
 rc, out = run(os.path.join(d, 'data'), '--dry-run')
 check(rc == 0 and 'dry run' in out and snapshot(d) == before, 'pair 86 --dry-run writes nothing')
 rc, out = run(os.path.join(d, 'data'))
-check(rc == 0 and '5 moved to their new look' in out and '5 rows moved' in out, 'pair 86: five files and five pool rows move (%s)' % out.strip())
+check(rc == 0 and '7 moved to their new look' in out and '7 rows moved' in out, 'pair 86: seven files and seven pool rows move (%s)' % out.strip())
 mon = os.path.join(d, 'data', 'monster')
-check(looks(mon) == {'Banshee': 3744, 'Werelion': 3745, 'Leaf Golem': 3746, 'White Lion': 1041, 'Hellhound': 3280,
-                     'Wilting Leaf Golem': 3473, 'Werelioness': 3446}, 'the monsters wear their new looks, the others keep theirs: %s' % looks(mon))
+check(looks(mon) == {'Banshee': 3744, 'Werelion': 3745, 'Leaf Golem': 3746, 'White Lion': 1041, 'Hellhound': 3280, 'Wyrm': 3348,
+                     'Rustheap Golem': 3119, 'Wilting Leaf Golem': 3473, 'Werelioness': 3446}, 'the monsters wear their new looks, the others keep theirs: %s' % looks(mon))
 check('head="10"' in open(os.path.join(mon, 'monsters', 'misc', 'banshee.xml')).read(), 'a base XML keeps its colour fields')
 got = open(os.path.join(d, 'data', 'scripts', 'chaos', 'bounty_pool.lua')).read()
-check('look = 3745, head = 58' in got and 'look = 1041}' in got and 'look = 3280}' in got and re.search(r'"Werelioness".*look = 3446\}', got),
+check('look = 3745, head = 58' in got and 'look = 1041}' in got and 'look = 3280}' in got and 'look = 3348}' in got
+      and 'look = 3119}' in got and re.search(r'"Werelioness".*look = 3446\}', got),
       'the pool rows follow')
 after = snapshot(d)
 rc, out = run(os.path.join(d, 'data'))
-check(rc == 0 and '0 moved to their new look, 5 already there' in out and snapshot(d) == after, 'a second run changes nothing')
+check(rc == 0 and '0 moved to their new look, 7 already there' in out and snapshot(d) == after, 'a second run changes nothing')
 rc, out = run(os.path.join(server(90, BX, BL, ptext), 'data'))
-check(rc == 0 and '5 moved' in out, 'pair 90 installs')
+check(rc == 0 and '7 moved' in out, 'pair 90 installs')
 d3 = server(86, [('Banshee', 777)] + BX[1:], BL, ptext)
 b3 = snapshot(d3)
 rc, out = run(os.path.join(d3, 'data'))
@@ -167,7 +171,7 @@ check(rc == 1 and 'ERROR Banshee' in out and 'has look 777' in out and snapshot(
 rc, out = run(os.path.join(server(86, BX, [], ptext), 'data'))
 check(rc == 1 and 'ERROR White Lion: no monster file' in out, 'a missing monster file stops the step')
 rc, out = run(os.path.join(server(86, BX, BL, None), 'data'))
-check(rc == 0 and 'bounty_pool.lua: not installed' in out and '5 moved' in out, 'no installed pool: skipped, the files move')
+check(rc == 0 and 'bounty_pool.lua: not installed' in out and '7 moved' in out, 'no installed pool: skipped, the files move')
 
 # ---- the pool generator gives the committed pool back from a server that wears the new looks
 for name, old, new in rows:

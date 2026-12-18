@@ -994,7 +994,8 @@ for _nl, _ns in sorted(_vcount.items()):
 for msg in drive.problems() + drive.map_problems() + drive.write_map(check=True):
     fail(f'server/data/monster/monster_drive_looks.csv: {msg}')
 # the O768 map (server/data/monster/monster_relook_looks.csv, client pair 86): Banshee, Werelion and Leaf Golem on the outfits 3744..3746
-# (client/tools/sprites/gen_relook_monsters.py), White Lion on the stock look 1041 and Hellhound on 3280 (owner 2026-11-25). Each old look
+# (client/tools/sprites/gen_relook_monsters.py), White Lion on the stock look 1041 and Hellhound on 3280 (owner 2026-11-25), Wyrm on
+# 3348 and Rustheap Golem on 3119 (O768b, owner 2026-12-18). Each old look
 # is the committed pool's; a monster of an earlier pair's map has the same committed look there and its earlier new look is replaced at
 # pair 86; no new look is a player look or worn by another monster (checked above at pair 86: no shared look, moves while it stands or
 # walks in place, not crowded)
