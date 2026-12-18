@@ -11,6 +11,13 @@ sys.path.insert(0, HERE)
 import campaign_boss_model as CB  # noqa: E402
 import survival_model as S  # noqa: E402
 
+# Grael before O1056 (strongest hit 370), the attacks only: the shield of a level 70 Mystic paid about 160 mana a second
+OLD_GRAEL = '''<monster name="Grael"><level min="80" max="80"/><attacks>
+<attack name="melee" interval="2000" min="-180" max="-370"/>
+<attack name="physical" interval="2000" chance="20" length="5" spread="3" min="-200" max="-330"></attack>
+<attack name="physical" interval="2000" chance="15" range="7" target="1" min="-170" max="-280"></attack>
+</attacks></monster>'''
+
 # the Caelith file before O989 (strongest hit 1,130), the attacks only
 OLD_CAELITH = '''<monster name="Caelith"><level min="400" max="400"/><attacks>
 <attack name="melee" interval="2000" min="-560" max="-1130"/>
@@ -95,6 +102,37 @@ class Check(unittest.TestCase):
         self.assertLessEqual(row['markMax'], 0.60)
         self.assertGreater(row['kill'], 120)
         self.assertLess(row['kill'], 180)
+
+
+class Sustain(unittest.TestCase):
+    def test_committed_grael_sustains(self):
+        rows = [x for x in CB.sustain_rows() if x['boss'] == 'Grael']
+        self.assertEqual(sorted({x['level'] for x in rows}), [65, 70])
+        self.assertIn('mystic', {x['class'] for x in rows})
+        for x in rows:
+            self.assertLessEqual(x['drain'], x['budget'], x)
+            self.assertGreater(x['lasts'], x['kill'] * 1.25, x)  # the mana outlasts the kill with the margin
+        s = CB.numbers()['bal']['sustain']['grael']
+        self.assertEqual(s['potion'], [115, 185])  # the strong mana potion: the best below level 80
+        self.assertEqual(s['drinksPerMinute'], 25)  # the live pace
+
+    def test_old_grael_fails(self):
+        real = CB.xml_text
+        try:
+            CB.xml_text = lambda b: OLD_GRAEL if b['name'] == 'Grael' else real(b)
+            rows = [x for x in CB.sustain_rows() if x['boss'] == 'Grael']
+            my = next(x for x in rows if x['level'] == 70 and x['class'] == 'mystic')
+            self.assertGreater(my['drain'], 2 * my['budget'])
+            self.assertLess(my['lasts'], 40)  # the live death: the shield empty well before the kill
+            self.assertTrue(any('shield pays' in b for b in CB.problems()))
+        finally:
+            CB.xml_text = real
+
+    def test_missing_boss(self):
+        import copy
+        n = copy.deepcopy(CB.numbers())
+        n['bal']['sustain'] = {'nobody': n['bal']['sustain']['grael']}
+        self.assertEqual([x.get('missing') for x in CB.sustain_rows(n)], [True])
 
 
 if __name__ == '__main__':

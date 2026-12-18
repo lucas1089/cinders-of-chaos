@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The hits of the act bosses of the campaign against the median class (O989, owner 2026-12-12 "Sim"; computed, not measured).
 
-usage: python3 -I server/tools/campaign_boss_model.py [--check] [--hits] [--nocap] [--level N] [--upgrades | --today]
+usage: python3 -I server/tools/campaign_boss_model.py [--check] [--hits] [--nocap] [--level N] [--sustain] [--upgrades | --today]
 
 The trigger: the live run O981 c. Caelith (the act 6 boss, level 400, planned for one player of level 400) killed a level 500 Mystic tester
 in about 20 s, one hit taking 57% of its health. The kill time of every act boss is held by boss_length_model.py CAMPAIGN_BOSSES (150 s for
@@ -25,6 +25,10 @@ the median class alone at the zone level); nothing held its hits. This model doe
             damage over healing (pressure), survival_model.survive with the median build of each class
   length    the solo kill seconds of the median class: boss_length_model.py (the file health x the level factor x H against the typical
             damage x the uptime)
+
+  sustain   (owner 2026-12-18, live runs AC4 / AC6) the mana a shield class of the Mystic line pays a second for the boss's sustained
+            damage at the levels a player reaches the boss at, against the zone's mana potion at the measured drinking pace plus its mana
+            spread over the solo kill (and the add phase) x a margin: campaign_boss_balance_config.lua `sustain`; --sustain prints it
 
 The limits and their reasons are data/scripts/chaos/campaign_boss_balance_config.lua. --hits prints the table before and after the cap,
 --nocap the model without it, --level N every boss against a player of level N (the live tester's 500 for Caelith: --level 500).
@@ -256,6 +260,46 @@ def boss_row(boss, profile, player_level=None, nocap=False):
             'kill': kill_seconds(boss, 0.85)}
 
 
+def sustain_rows(nums=None):
+    """campaign_boss_balance_config.lua `sustain`: per boss, player level and class of the Mystic line the mana a second the shield pays
+    (the model's sustained damage, plain and marked) against the zone's mana potions and the class's mana spread over the kill x margin"""
+    nums = nums or numbers()
+    out = []
+    by = {b['name'].lower(): b for b in nums['cfg']['bosses']}
+    for key, s in sorted((nums['bal'].get('sustain') or {}).items()):
+        boss = by.get(key)
+        if not boss:
+            out.append({'boss': key, 'missing': True})
+            continue
+        health = BL.committed_health(FOLDER).get(boss['file'], 0) * BL.level_factor(boss['level']) * SU.health(boss['level'])
+        potion = (s['potion'][0] + s['potion'][1]) / 2.0 * s['drinksPerMinute'] / 60.0
+        for level in s['levels']:
+            r = boss_row(boss, nums['profiles'].get(key, {}), level)
+            kill = health / (BL.one_target(level) * 0.85) + s.get('phaseSeconds', 0)
+            for cls in s['classes']:
+                row = next((x for x in r['rows'] if x['class'] == cls), None)
+                if row is None:
+                    out.append({'boss': boss['name'], 'level': level, 'class': cls, 'missing': True})
+                    continue
+                net = row['damage'] - potion
+                out.append({'boss': boss['name'], 'level': level, 'class': cls, 'drain': row['damage'], 'potion': potion,
+                            'budget': potion + row['mana'] / (kill * s['margin']), 'mana': row['mana'], 'kill': kill,
+                            'lasts': row['mana'] / net if net > 0 else float('inf')})
+    return out
+
+
+def print_sustain(rows):
+    print('mana shield against the potions of the zone (campaign_boss_balance_config.lua sustain)')
+    print('boss        level class          drain/s  potions/s  budget/s   mana   lasts s   kill s')
+    for x in rows:
+        if x.get('missing'):
+            print('%-11s %s: not in the model' % (x['boss'], x.get('class', '')))
+            continue
+        lasts = 'never' if x['lasts'] == float('inf') else '%.0f' % x['lasts']
+        print('%-11s %5d %-13s %8.1f %10.1f %9.1f %6.0f %9s %8.0f' % (x['boss'], x['level'], x['class'], x['drain'], x['potion'],
+                                                                     x['budget'], x['mana'], lasts, x['kill']))
+
+
 def table(player_level=None, nocap=False):
     nums = numbers()
     out = []
@@ -332,6 +376,12 @@ def problems(nums=None):
         lo, hi = BL.CAMPAIGN_SECONDS
         if not (lo * (1 - lim['killTol']) <= r['kill'] <= hi * (1 + lim['killTol'])):
             bad.append('%s: the median class kills it in %.0f s, outside %d-%d s' % (name, r['kill'], lo, hi))
+    for x in sustain_rows(nums):
+        if x.get('missing'):
+            bad.append('sustain %s %s: no such act boss or class' % (x['boss'], x.get('class', '')))
+        elif x['drain'] > x['budget'] + 1e-9:
+            bad.append('%s at level %d: the %s\'s shield pays %.1f mana a second, the potions of the zone and its mana give %.1f (the mana '
+                       'lasts %.0f s of a %.0f s kill)' % (x['boss'], x['level'], x['class'], x['drain'], x['budget'], x['lasts'], x['kill']))
     return bad
 
 
@@ -354,6 +404,9 @@ def main(argv):
                   'boss_length_model.py)' % (100 * lim['medianHit'], 100 * numbers()['cfg']['hitCap']['share'],
                                              100 * numbers()['cfg']['hitCap']['telegraph'], lim['medianSeconds']))
         return 1 if bad else 0
+    if '--sustain' in argv:
+        print_sustain(sustain_rows())
+        return 0
     print_table(table(level, nocap), nocap)
     return 0
 

@@ -43,5 +43,19 @@ return {
 		-- the slowest solo fight the multipliers are read at: twice the top of the planned window (360 s); the soft enrage of a profile is
 		-- taken as far as that (Malchior: from 240 s, +8% a minute: x1.16)
 		slowKill = 2.0
+	},
+	-- the mana a mana shield class pays for the boss's damage, against what the potion of the zone gives back (owner 2026-12-18, live runs
+	-- AC4 / AC6: a level 70 Mystic of about 2,160 mana lost about 125 mana a second to Grael under its shield, more than the potions it drank
+	-- gave back, and died; it won from level 79). Per boss: at each player level of `levels` (the levels a player reaches the boss at, below
+	-- the zone's top), each class of `classes` (the Mystic line, whose shield takes the damage) must last the solo kill: the boss's damage a
+	-- second (the model's sustained damage, plain and marked) at most `drinksPerMinute` potions of the zone's mana potion (`potion`, the
+	-- mean of its roll) plus the class's mana spread over the kill x `margin`. The kill: the median class's solo seconds at that player
+	-- level (boss_length_model.py one_target) plus `phaseSeconds` (the Tithe Coffers at 50%: two adds of about 10 s each alone).
+	--   potion           the strong mana potion, 115-185 mana (level 50): the best a level 65-70 character may drink (the great one is level 80)
+	--   drinksPerMinute  25, the pace the live runs measured; a person also casts, so this is no worst case of the drinking
+	--   margin           1.25: the mana lasts a quarter longer than the kill, for the misses, the walk to the coffers and a slower build
+	sustain = {
+		grael = {levels = {65, 70}, classes = {"mystic", "elementalist", "illusionist"}, potion = {115, 185}, drinksPerMinute = 25,
+			margin = 1.25, phaseSeconds = 20}
 	}
 }

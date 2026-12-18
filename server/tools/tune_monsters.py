@@ -281,7 +281,9 @@ for _f, _L, _dspeed in BANANA_BAND:
 # O989: the strongest hit of five of them lowered so the median class's biggest plain hit at the boss's level (after the engine's level
 # bonus, the physical boost and the boss's own multipliers; the pack pace never reaches a boss) is at most 25% of its health
 # (tools/campaign_boss_model.py --check; before: Grael 490, Velkara 630, Malchior 900, Thraxas 1030, Caelith 1130).
-CAMPAIGN_BAND = [('the_well_ghoul', 15, 4861, 200, 80), ('grael', 80, 19258, 140, 370), ('velkara', 180, 31798, 95, 520),
+# O1056 (owner 2026-12-18, live runs AC4 / AC6): Grael 370 -> 140, so the shield of a level 65-70 Mystic pays no more mana a second than
+# the zone's strong mana potions and its pool give over the kill (campaign_boss_balance_config.lua sustain; --sustain prints it).
+CAMPAIGN_BAND = [('the_well_ghoul', 15, 4861, 200, 80), ('grael', 80, 19258, 140, 140), ('velkara', 180, 31798, 95, 520),
                  ('ithrael', 240, 35992, 80, 740), ('malchior', 300, 39371, 70, 580), ('thraxas', 365, 43770, 62, 800),
                  ('caelith', 400, 45868, 60, 1040)]
 for _f, _L, _hp, _sp, _hit in CAMPAIGN_BAND:
