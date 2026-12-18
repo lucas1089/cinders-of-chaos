@@ -66,6 +66,7 @@ look,names,status,reason
 1366,Brinebrute Pyrarch | Malvaroth,kept,stock pair: base server monsters that share a look by the base design (families of one creature); touched when a stock look batch reaches them (README O524 next batches)
 1533,Elite Ice Dragon | Ice Dragon,kept,rank or colour variants of one creature by name (Elite / Scout / Instable / Damaged / family prefix): the same creature by design
 1551,Deaththrower | Flamethrower | Magicthrower | Pillar | Plaguethrower | Shredderthrower,kept,stock pair: base server monsters that share a look by the base design (families of one creature); touched when a stock look batch reaches them (README O524 next batches)
+2977,Demon | Goblin Demon,kept,stock pair: the base quest copy of the Demon (demon_(goblin).xml) wears its look by the base design; renamed to its own type by O1048 (patch_base_goblin_demon.py), the look kept
 22444,Bad Dream | Despair,kept,stock pair: base server monsters that share a look by the base design (families of one creature); touched when a stock look batch reaches them (README O524 next batches)
 3436,Freakish Lost Soul | Mean Lost Soul,kept,rank or colour variants of one creature by name (Elite / Scout / Instable / Damaged / family prefix): the same creature by design
 3297,Elite Ice Dragon | Ice Dragon,kept,rank or colour variants of one creature by name (Elite / Scout / Instable / Damaged / family prefix): the same creature by design

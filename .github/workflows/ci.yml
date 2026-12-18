@@ -618,6 +618,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/craft_fix_test.py
           # sprite forge (O781, docs/SPRITE_FORGE.md): picture to pixel grid, idle loops, pack and wall cut, walk sheets, prompt recipes (synthetic pictures)
           /tmp/fxenv/bin/python -I client/tools/sprites/pixel_grid_test.py
+          # the Gemini redraw pipeline (CLAUDE.md "Redraws with Gemini"): fixed block, 40 colours, art pass, tight sheet, no service
+          /tmp/fxenv/bin/python -I client/tools/sprites/gemini_redraw_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/idle_loop_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/sheet_cut_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/walk_sheet_test.py
@@ -1449,6 +1451,10 @@ jobs:
       - name: Logout saves the side panel layout without a window's title buttons (base patch 0259)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/logout_window_state_patch_test.py
+
+      - name: One folder per character under characterdata, by name and server (base patch 0260)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/character_data_folder_patch_test.py
 
       - name: Continuous walking (base patch 0250, O1003; patch shape and C++ header)
         if: env.CI_ALL == 'true'
@@ -2652,6 +2658,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_all_keepswitch_test.py
 
+      - name: The dry run follows the monster look steps (install_all.py LOOK_STEPS, O1055)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_all_lookchain_test.py
+
       - name: Base monsters take their new looks (patch_base_looks.py, baselooks step)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_base_looks_test.py
@@ -3157,6 +3167,10 @@ jobs:
           python3 -I tools/ci/check_rotation_kit.py
           python3 -I tools/ci/check_rotation_kit_test.py
           python3 -I server/tools/loot_bands_test.py
+          python3 -I server/tools/audit_monster_loot_test.py
+          python3 -I server/tools/monster_loot_bags_test.py
+          python3 -I server/tools/gen_bounty_pool_test.py
+          python3 -I server/tools/patch_base_goblin_demon_test.py
           python3 -I server/tools/loot_bands.py --late --check
           (cd server && luajit tools/loot_model.lua --check)
           (cd server && lua5.3 tools/loot_model.lua --check)

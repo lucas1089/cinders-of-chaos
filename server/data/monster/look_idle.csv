@@ -678,6 +678,7 @@ look,idle,phases,frames,how,walk,walk_frames
 3100,no,1,1,none,8,8
 3103,yes,8,8,idle group,0,0
 3104,yes,8,8,idle group,0,0
+3119,no,1,1,none,8,8
 3127,no,1,1,none,8,8
 3136,no,1,1,none,8,8
 3137,yes,8,8,idle group,0,0
@@ -745,6 +746,7 @@ look,idle,phases,frames,how,walk,walk_frames
 3334,yes,4,3,idle group,0,0
 3337,yes,56,39,animateAlways,56,39
 3345,yes,26,22,idle group,0,0
+3348,no,1,1,none,8,8
 3349,yes,8,8,idle group,0,0
 3351,yes,12,7,idle group,0,0
 3352,yes,12,12,idle group,0,0

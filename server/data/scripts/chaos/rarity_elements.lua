@@ -127,6 +127,12 @@ function R.dealExtra(sourceId, targetId, extra)
 	if target:isPlayer() and ChaosSpell and ChaosSpell.canAttack and not ChaosSpell.canAttack(source, target) then
 		return
 	end
+	-- ORIGIN_NONE runs no damage event, so the server save shield (server_save.lua) is asked here: no extra hit on a
+	-- character the save lock holds, nor from one
+	local save = ChaosServerSave
+	if save and save.isImmune and (save.isImmune(target) or save.attackerImmune(source)) then
+		return
+	end
 	local intelligence = 0
 	if source:isPlayer() and source.getCharacterStat and CHARSTAT_INTELLIGENCE then
 		intelligence = tonumber(source:getCharacterStat(CHARSTAT_INTELLIGENCE)) or 0

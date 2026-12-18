@@ -600,6 +600,7 @@ local function entryProblem(player, id, dg, difficulty)
 		return Chaos.t(player, "You cannot enter a dungeon while you are in a fight.")
 	end
 	if Chaos.isMultiClient(player) then
+		if Chaos.mcReport then Chaos.mcReport(player, "dungeon") end
 		return Chaos.t(player, Chaos.multiClient.msgDungeon)
 	end
 	if player:getLevel() < levelOf(dg) then
@@ -1137,6 +1138,7 @@ local function settleMonsters(id, dg, bossName, monsterList, taken)
 end
 
 local function startRun(dungeonId, difficulty, players, side)
+	if Chaos.mcGroupNote then Chaos.mcGroupNote(players, "dungeon") end
 	local dg = baseDungeons()[dungeonId]
 	local extra = extraOf(dungeonId)
 	local bossName = extra.bossName and extra.bossName:lower() or nil

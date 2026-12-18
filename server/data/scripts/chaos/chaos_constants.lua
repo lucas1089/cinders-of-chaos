@@ -1581,16 +1581,39 @@ Chaos.multiClient = {
 	exemptGroup = 4, -- group id from which on (gamemasters, gods) the limit and the blocks do not apply
 	msgDungeon = "You cannot enter while another character from your connection is online.",
 	msgPvp = "You cannot attack players while another character from your connection is online.",
+	msgSameIp = "You cannot attack a character from your own connection.",
 	-- global storage: 1 turns the multi-client blocks off (events, tests); the login limit stays
 	offStorage = 7100990,
+	-- Staff allowances for shared connections (/ipallow, multiclient.lua, table chaos_ip_allow): an allowed IP may have
+	-- allowMaxPerIp characters online and none of them is a multi-client (dungeons, the Tower, rifts, rewards, PvP
+	-- against others by choice). Its characters still cannot attack one another (Chaos.mcAttackRefusal).
+	-- allowMaxHours caps one allowance.
+	allowMaxPerIp = 4,
+	allowMaxHours = 720,
+	-- player storage: os.time until which the character's IP is allowed, for the spells' Lua state (_common.lua)
+	allowStorage = 7100991,
 }
+
+-- salted SHA-1 of the IP -> {untilTime, by, reason}: the staff allowances, loaded from chaos_ip_allow by multiclient.lua,
+-- which also sets Chaos.mcIpKey(ip) (the IP itself is never kept)
+Chaos.ipAllow = Chaos.ipAllow or {}
+
+-- os.time until which the IP is allowed, 0 when it is not
+function Chaos.mcAllowedUntil(ip)
+	local key = Chaos.mcIpKey and Chaos.mcIpKey(ip)
+	local a = key and Chaos.ipAllow[key]
+	if a and a.untilTime > os.time() then
+		return a.untilTime
+	end
+	return 0
+end
 
 -- other online characters sharing this player's IP (IP 0 = no connection, never matches)
 function Chaos.mcSiblings(player)
 	local list = {}
 	local ip = player:getIp()
 	if ip == 0 or player:getGroup():getId() >= Chaos.multiClient.exemptGroup
-			or Game.getStorageValue(Chaos.multiClient.offStorage) == 1 then
+			or Game.getStorageValue(Chaos.multiClient.offStorage) == 1 or Chaos.mcAllowedUntil(ip) > 0 then
 		return list
 	end
 	-- the tester bots all connect from one address: two testers are never a multi-client of a person (O589: the dungeons and the
@@ -1606,6 +1629,21 @@ end
 
 function Chaos.isMultiClient(player)
 	return #Chaos.mcSiblings(player) > 0
+end
+
+-- The text of a player attack the multi-client rules refuse, or nil: the attacker is a multi-client, or the target
+-- shares its IP (an /ipallow allowance frees the other blocks, never this one). Testers never refuse one another.
+function Chaos.mcAttackRefusal(attacker, target)
+	if Chaos.isMultiClient(attacker) then
+		return Chaos.multiClient.msgPvp
+	end
+	local ip = attacker:getIp()
+	if ip == 0 or target:getIp() ~= ip or attacker:getGroup():getId() >= Chaos.multiClient.exemptGroup
+			or Game.getStorageValue(Chaos.multiClient.offStorage) == 1
+			or (Chaos.isTester(attacker) and Chaos.isTester(target)) then
+		return nil
+	end
+	return Chaos.multiClient.msgSameIp
 end
 
 -- Nesting limit for every json.decode (O220). The base decoder (data/lib/core/json.lua) recurses once per `[` or `{`

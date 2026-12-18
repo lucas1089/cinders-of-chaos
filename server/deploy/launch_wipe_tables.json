@@ -479,6 +479,10 @@
    "action": "wipe",
    "reason": "hideouts, decor and unlocks of beta characters"
   },
+  "chaos_ip_allow": {
+   "action": "wipe",
+   "reason": "staff allowances for shared connections of the beta (salted hashes, no address); each ends within 30 days"
+  },
   "chaos_leaderboard": {
    "action": "wipe",
    "reason": "leaderboards and their titles (BETA.md section 3)"

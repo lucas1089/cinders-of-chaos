@@ -3,7 +3,7 @@
 -- of chaos-ctl O767) reaches this module as extended opcode 175 (data/scripts/chaos/server_save.lua): a toast, a timer
 -- at the top of the map, and in the last seconds a walk lock (the server holds the character; here LocalPlayer:lockWalk
 -- keeps the client from predicting steps) with an overlay "The server is saving". The overlay goes at "clear", at the
--- disconnect of a restart, or 45 s after the save time. Rules: savewatchlogic.lua (savewatchlogic_test.lua).
+-- disconnect of a restart, or 10 s after the save time. Rules: savewatchlogic.lua (savewatchlogic_test.lua).
 -- Not run in a client.
 local L = SaveWatchLogic
 

@@ -9,7 +9,8 @@ local L = SaveWatchLogic
 
 L.OPCODE = 175
 L.TICK_MS = 250
-L.SAVING_MS = 45000     -- the "server is saving" overlay stays at most this long after the save time with no word
+L.SAVING_MS = 10000     -- the "server is saving" overlay stays at most this long after the save time with no word
+                        -- (the server releases at 5 s, server_save_config.lua releaseSeconds; was 20 s, owner 2026-12-18)
 L.TOAST_AT = { 300, 60, 30 }   -- a toast when the countdown first reaches one of these seconds (and at the first warning)
 
 local function num(v)
@@ -25,7 +26,7 @@ function L.apply(state, msg, now)
   if msg.action == 'save' then
     local secs = num(d['in'])
     if not secs or secs < 0 or secs > 4 * 3600 then return state end
-    local lock = math.max(0, math.min(num(d.lock) or 10, secs))
+    local lock = math.max(0, math.min(num(d.lock) or 4, secs))
     local s = {
       saveAt = now + secs * 1000,
       lockAt = now + (secs - lock) * 1000,

@@ -103,6 +103,41 @@ do
   eq(norm.floatSize.height, 280, 'normalize keeps floatSize height')
 end
 
+-- owner 2026-12-18 (1490 x 714): the map panel reached above the screen, the minimap's title row with its size button
+-- was off the screen; its right border, at the map's edge, could not make it bigger
+do
+  local screen = { x = 0, y = 0, width = 1490, height = 714 }
+  local tall = { x = 0, y = -63, width = 1490, height = 840 }
+  local vm = C.visibleMap(tall, screen)
+  eq(vm.y, 0, 'visible map: from the screen top')
+  eq(vm.height, 714, 'visible map: to the screen bottom')
+  eq(vm.width, 1490, 'visible map: its width')
+  eq(C.visibleMap(tall, nil), tall, 'no screen: the map as it is')
+  eq(C.visibleMap(tall, { x = 0, y = 0, width = 0, height = 0 }), tall, 'an empty screen rect: the map as it is')
+  eq(C.visibleMap(nil, screen), nil, 'no map')
+  local p = C.floatPlace(vm, C.FLOAT_DEFAULT)
+  eq(p.y, C.FLOAT_GAP, 'its title row on the screen')
+  eq(p.x, 1490 - C.FLOAT_DEFAULT.width - C.FLOAT_GAP, 'at the right edge')
+  -- 800 x 600: the menu bar reaches the minimap's corner, it stands under the bar
+  local bar = { x = 220, y = 4, width = 316, height = 36 }
+  local small = C.visibleMap({ x = 0, y = -112, width = 800, height = 824 }, { x = 0, y = 0, width = 800, height = 600 })
+  local q = C.floatPlace(small, C.FLOAT_DEFAULT, nil, nil, { bar })
+  eq(q.y, 4 + 36 + C.FLOAT_GAP, 'under the menu bar where it reaches the corner')
+  eq(q.x, 800 - C.FLOAT_DEFAULT.width - C.FLOAT_GAP, 'still at the right edge')
+  eq(C.floatPlace(small, C.FLOAT_DEFAULT, nil, nil, { { x = 0, y = 4, width = 200, height = 36 } }).y, C.FLOAT_GAP,
+    'a bar far from the corner: at the top')
+  local low = C.floatPlace({ x = 0, y = 0, width = 800, height = 200 }, { width = 264, height = 224 })
+  eq(low.y, 0, 'taller than the map: the title row wins')
+  -- a drag of its left edge: left grows it, the height in proportion, inside the limits
+  local d = C.dragFloatSize({ width = 264, height = 224 }, -66, vm)
+  eq(d.width, 330, 'dragged 66 px left: 66 px wider')
+  eq(d.height, 280, 'the height in proportion')
+  eq(C.dragFloatSize({ width = 264, height = 224 }, 40, vm).width, 224, 'dragged right: narrower')
+  eq(C.dragFloatSize({ width = 264, height = 224 }, 500, vm).width, C.FLOAT_MIN.width, 'never under the minimum')
+  eq(C.dragFloatSize({ width = 264, height = 224 }, -5000, vm).width, math.floor(1490 * C.FLOAT_MAX_SHARE.width),
+    'never over its share of the map')
+end
+
 eq(C.newWindow({ 'minimapWindow' }, { 'minimapWindow' }), false, 'nothing new')
 eq(C.newWindow({ 'minimapWindow' }, { 'minimapWindow', 'container3' }), true, 'a corpse opened')
 eq(C.newWindow({ 'a', 'b' }, { 'b' }), false, 'one closed')
@@ -158,7 +193,19 @@ function W:setParent(p)
   if self.parent then self.parent:removeChild(self) end
   if p then p.kids[#p.kids + 1] = self self.parent = p end
 end
-function W:breakAnchors() self.anchored = false end
+function W:breakAnchors() self.anchored = false self.anchors = {} end
+function W:addAnchor(edge, target, to) self.anchors = self.anchors or {} self.anchors[#self.anchors + 1] = { edge, target, to } end
+function W:getTooltip() return self.tooltip end
+function W:getX() return self.x or 0 end
+function W:isPressed() return self.pressed == true end
+function W:recursiveGetChildById(id)
+  for _, k in ipairs(self.kids) do
+    if k.id == id then return k end
+    local f = k:recursiveGetChildById(id)
+    if f then return f end
+  end
+  return nil
+end
 function W:getSize() return { width = self.width, height = self.height or 0 } end
 function W:setSize(sz) self.width, self.height = sz.width, sz.height end
 function W:getHeight() return self.height or 0 end
@@ -177,6 +224,16 @@ panel1.x = 1102
 local minimap = widget('UIMiniWindow', 'minimapWindow', panel1)
 minimap.height = 160
 local expandBtn = widget('UIButton', 'expandMap', minimap)
+expandBtn.tooltip = 'Expand minimap'
+-- the base resize border (minimap.otui): right edge, 5 px, its limits equal in the column (hidden)
+local border = widget('UIResizeBorder', 'resizeBorder', minimap)
+border.width, border.visible = 5, false
+border.anchors = { { 'right', 'parent', 'right' } }
+border.minimum, border.maximum = 178, 178
+function border:getMinimum() return self.minimum end
+function border:getMaximum() return self.maximum end
+function border:setMinimum(v) self.minimum = v end
+function border:setMaximum(v) self.maximum = v end
 local skills = widget('UIMiniWindow', 'skillWindow', panel1)
 skills.visible = false -- the dock keeps the column to the minimap
 local mapPanel = widget('UIWidget', 'gameMapPanel', root)
@@ -208,6 +265,7 @@ _G.g_ui = {
   end,
 }
 _G.tr = function(s) return s end
+_G.AnchorLeft, _G.AnchorRight, _G.AnchorTop, _G.AnchorBottom = 'left', 'right', 'top', 'bottom'
 _G.connect = function(obj, h) if obj == g_game then gameHandlers = h end end
 _G.disconnect = function() end
 _G.scheduleEvent = function(fn) events[#events + 1] = fn return fn end
@@ -289,6 +347,44 @@ eq(minimap.height, 250, 'manual height resize preserved across tick')
 -- reset back to desktop default for subsequent assertions
 minimap:setSize({ width = C.FLOAT_DEFAULT.width, height = C.FLOAT_DEFAULT.height })
 runEvents()
+eq(expandBtn.tooltip, 'Bigger map (click again: back to the smallest)', 'floating: the size button says what it does')
+-- the resize border moves to the left edge while floating: a drag to the left grows the minimap and is saved
+eq(border.visible, true, 'floating: the resize border shows')
+eq(border.anchors[1][1], 'left', 'floating: the border on the left edge')
+eq(border.minimum ~= border.maximum, true, 'floating: its limits differ (the base hides it when equal)')
+border.x = minimap.x
+border.pressed = true
+eq(border:onMouseMove({ x = border.x + 2 - 60, y = 100 }), true, 'a drag of the border is taken')
+border.pressed = false
+eq(minimap.width, C.FLOAT_DEFAULT.width + 60, 'dragged 60 px left: 60 px wider')
+eq(minimap.height, math.floor(C.FLOAT_DEFAULT.height * (C.FLOAT_DEFAULT.width + 60) / C.FLOAT_DEFAULT.width + 0.5),
+  'the height in proportion')
+eq(minimap.x, 1102 - minimap.width - 6, 'still at the map\'s right edge')
+eq(settings[C.NODE].floatSize.width, minimap.width, 'the dragged size is saved')
+eq(border:onMouseMove({ x = 0, y = 0 }), false, 'not pressed: the base move')
+runEvents()
+eq(minimap.width, C.FLOAT_DEFAULT.width + 60, 'the tick keeps the dragged size')
+-- the map panel reaches above the screen (1490 x 714): the minimap's title row stays on the screen, under the menu bar
+-- where the bar reaches its corner
+do
+  local screen = widget('UIWidget', 'screenRoot')
+  screen.x, screen.y, screen.width, screen.height = 0, 0, 1280, 720
+  local bar = widget('UIWidget', 'chaosMenuBar', screen)
+  bar.x, bar.y, bar.width, bar.height, bar.visible = 300, 4, 400, 36, true
+  g_ui.getRootWidget = function() return screen end
+  mapPanel.y, mapPanel.height = -63, 846
+  runEvents()
+  eq(minimap.y, 6, 'map above the screen: the title row on the screen')
+  eq(minimap.y + minimap.height <= 720, true, 'and its bottom too')
+  bar.width = 820
+  runEvents()
+  eq(minimap.y, 4 + 36 + 6, 'the menu bar reaches the corner: under it')
+  g_ui.getRootWidget = nil
+  mapPanel.y, mapPanel.height = 0, 720
+end
+minimap:setSize({ width = C.FLOAT_DEFAULT.width, height = C.FLOAT_DEFAULT.height })
+runEvents()
+eq(minimap.y, 6, 'back at the top')
 local stand = panel1.kids[1]
 eq(stand.id, 'chaosMinimapStandIn', 'the stand-in at its place in the column')
 eq(stand.getType(), 'miniMap', 'the stand-in saves as the minimap')
@@ -445,6 +541,10 @@ M.hide()
 gameHandlers.onGameEnd()
 eq(panel1.visible, true, 'logout: the columns show again for the save')
 eq(minimap.parent, panel1, 'logout: the minimap is back in its column for the save')
+eq(border.anchors[1][1], 'right', 'in its column: the base border on the right edge again')
+eq(border.onMouseMove, nil, 'and the base drag')
+eq(border.minimum == 178 and border.maximum == 178, true, 'and its own limits')
+eq(expandBtn.tooltip, 'Expand minimap', 'the base tooltip back')
 local before = added
 online = true
 gameHandlers.onGameStart()
@@ -458,6 +558,11 @@ M.show()
 gameHandlers.onGameEnd()
 phone, char = true, 'Pia'
 for i = #rp.kids, 2, -1 do table.remove(rp.kids, i) end
+-- the one column kept holds the minimap (the base login restore puts it there)
+local phoneCol = rp.kids[1]
+phoneCol.visible = true
+minimap:setParent(nil)
+phoneCol:insertChild(1, minimap)
 before = added
 gameHandlers.onGameStart()
 runEvents()
@@ -466,8 +571,17 @@ local mobileButton = root:getChildById('chaosRightPanelToggle')
 eq(mobileButton.visible, true, 'phone still has its edge control')
 mobileButton.onClick()
 eq(M.isHidden(), true, 'phone hides columns')
+eq(minimap.parent, root, 'phone hidden: the minimap floats')
+eq(border.anchors[1][1], 'left', 'phone floating: the border on the left edge')
+eq(rawget(border, 'onMouseMove') ~= nil, true, 'phone floating: the border grows the minimap')
 mobileButton.onClick()
 eq(M.isHidden(), false, 'phone restores columns')
+-- the minimap stops floating (sync attaches it, not a logout): the resize border is the base one again
+eq(minimap.parent, phoneCol, 'columns shown: the minimap back in its column')
+eq(border.anchors[1][1], 'right', 'back in its column: the border on the right edge')
+eq(rawget(border, 'onMouseMove'), nil, 'back in its column: no drag of ours on the instance (the class method runs)')
+eq(border.minimum == 178 and border.maximum == 178, true, 'back in its column: its own limits')
+eq(expandBtn.tooltip, 'Expand minimap', 'back in its column: the base tooltip')
 eq(settings[C.NODE].migrated.Pia, true, 'Pia marked all the same')
 M.terminate()
 eq(modules.game_minimap.toggleFullMap, baseToggleFullMap, 'terminate: toggleFullMap unwrapped')

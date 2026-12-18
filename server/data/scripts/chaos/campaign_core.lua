@@ -693,14 +693,15 @@ end
 -- quests.kills monsters in each hunt zone of the act but the last, reach the last zone, defeat the act boss. The act is
 -- complete (its bit of storage +0, the gate after it opens) when the last step is done
 
--- the quest giver of an act: {name, pos, city} of the `quest` NPC of the city whose `serves` holds the act, or nil
+-- the quest giver of an act: {name, pos, city, cityAct} of the `quest` NPC of the city whose `serves` holds the act, or
+-- nil. cityAct = the act the city stands in: an act without a city is served by the last city before it (world_campaign.py)
 function K.questGiver(idx, act)
 	for _, c in ipairs(idx.cities) do
 		for _, a in ipairs(c.serves) do
 			if a == act.id then
 				for _, n in ipairs(idx.npcs or {}) do
 					if n.kind == "quest" and n.city == c.id then
-						return {name = n.name, pos = n.pos, city = c.name}
+						return {name = n.name, pos = n.pos, city = c.name, cityAct = c.act}
 					end
 				end
 			end
@@ -713,7 +714,7 @@ function K.questSteps(idx, act, qcfg)
 	local steps = {}
 	local giver = K.questGiver(idx, act)
 	if giver then
-		steps[#steps + 1] = {kind = "talk", npc = giver.name, city = giver.city, pos = giver.pos}
+		steps[#steps + 1] = {kind = "talk", npc = giver.name, city = giver.city, pos = giver.pos, cityAct = giver.cityAct}
 	end
 	local n = #act.zones
 	-- O1038: a kill or reach step carries the lowest level of its zone's band, the boss step the band's lowest level of the
@@ -890,7 +891,9 @@ end
 -- the guide target of a quest step (the quest guide wisp, questguide.lua source "campaign"): -> {pos, n} or nil.
 -- here = the character's position. The places follow the character's instance (the same copy number when the target
 -- zone has it). A talk step of an act after the first points at the act's entry (O974: the end of the open passage)
--- while the character still stands in the act before; a kill step points nowhere once the character is in its zone
+-- while the character still stands in the act before, when the giver's city lies in the act; the giver of an act
+-- without a city stands behind, in the city of an act before, and the step points at her. A kill step points nowhere
+-- once the character is in its zone
 function K.questTarget(idx, act, step, here, hold)
 	if type(step) ~= "table" then
 		return nil
@@ -914,6 +917,10 @@ function K.questTarget(idx, act, step, here, hold)
 		return {x = p.x + cp.dx - base.dx, y = p.y + cp.dy - base.dy, z = p.z}
 	end
 	if step.kind == "talk" then
+		-- the act gates and entries lead forward: a giver behind them (the city of an earlier act) is not past them
+		if step.pos and step.cityAct ~= nil and step.cityAct ~= act.id then
+			return {pos = step.pos, n = step.npc}
+		end
 		for _, e in ipairs(idx.entries) do
 			if e.act == act.id and cpHere and cpHere.zone.act == e.from_act then
 				return {pos = e.at, n = act.name}

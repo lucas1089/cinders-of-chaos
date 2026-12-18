@@ -1,0 +1,370 @@
+# Chaos: one folder per character for the files under /characterdata (modules/gamelib/core/player.lua and the 17
+# modules that build a path from the creature id; after 0001-0259; client/BASE.md "0260").
+# Seen 2026-12-15 in the lab: the server gives a player a new creature id at every login, so sidebars.json and every
+# other file under /characterdata/<id> was written to a new folder each session and never read back.
+#  * LoadedPlayer:getDataDir(creature) returns /characterdata/<name>@<server>: the character's name in lower case and
+#    the login server (G.host, or the saved host), each byte that is not a letter, digit, - or _ written as _XX.
+#    A creature passed in names it when LoadedPlayer is not set yet; without a name the folder is the old one, by id.
+#  * Every "/characterdata/" .. LoadedPlayer:getId() and "/characterdata/" .. player:getId() becomes
+#    LoadedPlayer:getDataDir() or LoadedPlayer:getDataDir(player). Nothing else changes.
+# The old folders are left as they are. client/tools/character_data_folder_patch_test.py runs getDataDir from this
+# patch in LuaJIT and Lua 5.3: two logins with new ids, two characters, two servers, a name with a space, the path.
+--- a/modules/gamelib/core/player.lua
++++ b/modules/gamelib/core/player.lua
+@@ -10,14 +10,32 @@
+ function LoadedPlayer:getId() return self.playerId end
+ function LoadedPlayer:getName() return self.playerName end
+ function LoadedPlayer:getVocation() return self.playerVocation end
+ function LoadedPlayer:isLoaded()
+   return self.playerId > 0
+ end
+ 
++-- Chaos (base patch 0260): the folder of this character's files. The creature id changes at every login (the server
++-- gives a player a new one), so a folder named by it was never read again. The key is the character's name in lower
++-- case and the login server (G.host, as game_hotkeys keys its file), each byte that is not a letter, digit, - or _
++-- written as _XX: no slash, dot or character Windows reserves gets into the path. A creature passed in names it when
++-- LoadedPlayer is not set yet. Without a name the folder is the old one, by id.
++local function dataKeyPart(text)
++  return (tostring(text or ''):lower():gsub('[^%w%-_]', function(c) return string.format('_%02x', c:byte()) end))
++end
++
++function LoadedPlayer:getDataDir(creature)
++  local name = creature and creature.getName and creature:getName() or self.playerName
++  if type(name) ~= 'string' or name == '' then
++    return '/characterdata/' .. tostring(creature and creature.getId and creature:getId() or self.playerId)
++  end
++  local host = G and G.host or g_settings.getString('host') or ''
++  return '/characterdata/' .. dataKeyPart(name) .. '@' .. dataKeyPart(host)
++end
++
+ function LoadedPlayer:setId(playerId)
+   self.playerId = playerId
+ end
+ 
+ function LoadedPlayer:setName(playerName)
+   self.playerName = playerName
+ end
+--- a/modules/gamelib/items.lua
++++ b/modules/gamelib/items.lua
+@@ -146,7 +146,7 @@
+     g_resources.makeDir("/characterdata/")
+   end
+ 
+-  local directory = "/characterdata/" .. LoadedPlayer:getId() .. "/"
++  local directory = LoadedPlayer:getDataDir() .. "/"
+   if not g_resources.directoryExists(directory) then
+     g_resources.makeDir(directory)
+   end
+--- a/modules/game_npctrade/npctrade.lua
++++ b/modules/game_npctrade/npctrade.lua
+@@ -79,7 +79,7 @@
+ function saveData()
+   if not LoadedPlayer:isLoaded() then return end
+ 
+-  local file = "/characterdata/" .. LoadedPlayer:getId() .. "/sellAllWhitelist.json"
++  local file = LoadedPlayer:getDataDir() .. "/sellAllWhitelist.json"
+   local status, result = pcall(function() return json.encode(sellAllWhitelist, 2) end)
+   if not status then
+     return g_logger.error("Error while saving profile sellAllWhitelist. Data won't be saved. Details: " .. result)
+@@ -95,7 +95,7 @@
+   sellAllWhitelist = {}
+   if not LoadedPlayer:isLoaded() then return end
+ 
+-  local file = "/characterdata/" .. LoadedPlayer:getId() .. "/sellAllWhitelist.json"
++  local file = LoadedPlayer:getDataDir() .. "/sellAllWhitelist.json"
+   if g_resources.fileExists(file) then
+     local status, result = pcall(function()
+       return json.decode(g_resources.readFileContents(file))
+--- a/modules/game_topbar/topbar.lua
++++ b/modules/game_topbar/topbar.lua
+@@ -314,7 +314,7 @@
+ end
+ 
+ local function loadStatusBarData()
+-    statusBarData = loadJsonStruct("/characterdata/" .. LoadedPlayer:getId() .. "/statusBarData.json") or {}
++    statusBarData = loadJsonStruct(LoadedPlayer:getDataDir() .. "/statusBarData.json") or {}
+     if type(statusBarData) ~= 'table' or table.empty(statusBarData) then
+         statusBarData = getDefaultStatusBarData()
+     end
+@@ -480,7 +480,7 @@
+ 
+     if not LoadedPlayer:isLoaded() then return end
+     if table.empty(statusBarData) then return end
+-    saveJsonStruct("/characterdata/" .. LoadedPlayer:getId() .. "/statusBarData.json", statusBarData)
++    saveJsonStruct(LoadedPlayer:getDataDir() .. "/statusBarData.json", statusBarData)
+ end
+ 
+ function toggleIcon(bitChanged)
+--- a/modules/game_outfit/outfit.lua
++++ b/modules/game_outfit/outfit.lua
+@@ -1651,7 +1651,7 @@
+ 
+ function saveSettings()
+   local player = g_game.getLocalPlayer()
+-  local characterDataFolder = "/characterdata/".. player:getId() .."/"
++  local characterDataFolder = LoadedPlayer:getDataDir(player) .. "/"
+   if not g_resources.directoryExists("/characterdata/") then
+     g_resources.makeDir("/characterdata/")
+   end
+@@ -1673,7 +1673,7 @@
+ 
+ function loadSettings()
+   local player = g_game.getLocalPlayer()
+-  local folder = "/characterdata/".. player:getId() .."/outfitdialog.json"
++  local folder = LoadedPlayer:getDataDir(player) .. "/outfitdialog.json"
+   if g_resources.fileExists(folder) then
+ 		local status, result = pcall(function()
+ 			return json.decode(g_resources.readFileContents(folder))
+--- a/modules/client_options/options.lua
++++ b/modules/client_options/options.lua
+@@ -93,8 +93,8 @@
+ 	local benchmark = g_clock.millis()
+ 	-- create character dir
+ 	local player = g_game.getLocalPlayer()
+-	if not g_resources.directoryExists("/characterdata/".. player:getId() .."/") then
+-		g_resources.makeDir("/characterdata/".. player:getId() .."/")
++	if not g_resources.directoryExists(LoadedPlayer:getDataDir(player) .. "/") then
++		g_resources.makeDir(LoadedPlayer:getDataDir(player) .. "/")
+ 	end
+ 	consoleln("Options loaded in " .. (g_clock.millis() - benchmark) / 1000 .. " seconds.")
+ end
+--- a/mods/game_sidebars/sidebars.lua
++++ b/mods/game_sidebars/sidebars.lua
+@@ -168,7 +168,7 @@
+   	return
+   end
+ 
+-  local file = "/characterdata/" .. LoadedPlayer:getId() .. "/sidebars.json"
++  local file = LoadedPlayer:getDataDir() .. "/sidebars.json"
+   if g_resources.fileExists(file) then
+     local status, result = pcall(function()
+       return json.decode(g_resources.readFileContents(file))
+@@ -204,7 +204,7 @@
+   end
+ 
+   local config = SideBars
+-  local file = "/characterdata/" .. LoadedPlayer:getId() .. "/sidebars.json"
++  local file = LoadedPlayer:getDataDir() .. "/sidebars.json"
+   local status, result = pcall(function() return json.encode(config, 2) end)
+   if not status then
+     return g_logger.error("Error while saving profile characterdata sidebars. Data won't be saved. Details: " .. result)
+--- a/mods/game_cyclopedia/classes/items.lua
++++ b/mods/game_cyclopedia/classes/items.lua
+@@ -438,7 +438,7 @@
+ 		return true
+ 	end
+ 
+-	local file = "/characterdata/" .. LoadedPlayer:getId() .. "/itemprices.json"
++	local file = LoadedPlayer:getDataDir() .. "/itemprices.json"
+ 	if g_resources.fileExists(file) then
+ 		local status, result = pcall(function()
+ 			return json.decode(g_resources.readFileContents(file))
+@@ -511,7 +511,7 @@
+ 		end
+ 	end
+ 
+-	local file = "/characterdata/" .. LoadedPlayer:getId() .. "/itemprices.json"
++	local file = LoadedPlayer:getDataDir() .. "/itemprices.json"
+ 	local status, result = pcall(function() return json.encode(itemsData, 2) end)
+ 	if not status then
+ 		return g_logger.error("Error while saving profile itemsData. Data won't be saved. Details: " .. result)
+--- a/mods/game_cyclopedia/classes/magical_archive/magical_archive.lua
++++ b/mods/game_cyclopedia/classes/magical_archive/magical_archive.lua
+@@ -629,7 +629,7 @@
+ function MagicalArchive.loadJson()
+     if not LoadedPlayer:isLoaded() then return end
+ 
+-    local file = "/characterdata/" .. LoadedPlayer:getId() .. "/aimattargetconfigurationstorage.json"
++    local file = LoadedPlayer:getDataDir() .. "/aimattargetconfigurationstorage.json"
+     if g_resources.fileExists(file) then
+         local status, result = pcall(function()
+             return json.decode(g_resources.readFileContents(file))
+@@ -646,7 +646,7 @@
+ end
+ 
+ function MagicalArchive.saveJson()
+-    local file = "/characterdata/" .. LoadedPlayer:getId() .. "/aimattargetconfigurationstorage.json"
++    local file = LoadedPlayer:getDataDir() .. "/aimattargetconfigurationstorage.json"
+     local status, result = pcall(function() return json.encode(MagicalArchive.autoAimStorageData, 2) end)
+     if not status then
+         return g_logger.error("Error while saving auto aim data. Data won't be saved. Details: " .. result)
+--- a/mods/game_wheel/classes/wheelclass.lua
++++ b/mods/game_wheel/classes/wheelclass.lua
+@@ -2869,7 +2869,7 @@
+ 
+ 	local defaultData = { presets = {{ exportString = defaultExportString[translateWheelVocation(LoadedPlayer:getVocation())], name = "Default-Preset" }}} -- default data
+ 
+-	local file = "/characterdata/" .. LoadedPlayer:getId() .. "/wheelOfDestiny.json"
++	local file = LoadedPlayer:getDataDir() .. "/wheelOfDestiny.json"
+ 	if g_resources.fileExists(file) then
+ 		local status, result = pcall(function()
+ 			return json.decode(g_resources.readFileContents(file))
+@@ -2926,7 +2926,7 @@
+     end
+   end
+ 
+-  local file = "/characterdata/" .. LoadedPlayer:getId() .. "/wheelOfDestiny.json"
++  local file = LoadedPlayer:getDataDir() .. "/wheelOfDestiny.json"
+   local status, result = pcall(function() return json.encode(savedData, 2) end)
+   if not status then
+     return g_logger.error("Error while saving wheel of destiny data. Data won't be saved. Details: " .. result)
+--- a/mods/game_quickloot/quickloot.lua
++++ b/mods/game_quickloot/quickloot.lua
+@@ -127,7 +127,7 @@
+ function saveData()
+   if not lootDataLoaded or not LoadedPlayer:isLoaded() then return end
+ 
+-  local file = "/characterdata/" .. LoadedPlayer:getId() .. "/lootBlackWhitelist.json"
++  local file = LoadedPlayer:getDataDir() .. "/lootBlackWhitelist.json"
+   local status, result = pcall(function() return json.encode(lootData, 2) end)
+   if not status then
+       return g_logger.error("Error while saving profile lootData. Data won't be saved. Details: " .. result)
+@@ -143,7 +143,7 @@
+   lootDataLoaded = false
+   if not LoadedPlayer:isLoaded() then return false end
+ 
+-  local file = "/characterdata/" .. LoadedPlayer:getId() .. "/lootBlackWhitelist.json"
++  local file = LoadedPlayer:getDataDir() .. "/lootBlackWhitelist.json"
+   if g_resources.fileExists(file) then
+     local status, result = pcall(function()
+         return json.decode(g_resources.readFileContents(file))
+--- a/mods/game_questlog/questlog.lua
++++ b/mods/game_questlog/questlog.lua
+@@ -740,7 +740,7 @@
+ 		return
+ 	end
+ 	
+-	local file = "/characterdata/" .. LoadedPlayer:getId() .. "/questtracking.json"
++	local file = LoadedPlayer:getDataDir() .. "/questtracking.json"
+ 	if g_resources.fileExists(file) then
+ 		local status, result = pcall(function()
+ 		return json.decode(g_resources.readFileContents(file))
+@@ -757,7 +757,7 @@
+ function saveConfigJson()
+ 	if not LoadedPlayer:isLoaded() then return end
+ 
+-	local file = "/characterdata/" .. LoadedPlayer:getId() .. "/questtracking.json"
++	local file = LoadedPlayer:getDataDir() .. "/questtracking.json"
+ 	local status, result = pcall(function() return json.encode(questOptions, 2) end)
+ 	if not status then
+ 		return g_logger.error("Error while saving profile characterdata questtracking. Data won't be saved. Details: " .. result)
+--- a/mods/game_analyser/analyser.lua
++++ b/mods/game_analyser/analyser.lua
+@@ -389,7 +389,7 @@
+ 
+   if not LoadedPlayer:isLoaded() then return end
+ 
+-  local file = "/characterdata/" .. LoadedPlayer:getId() .. "/gainandwaste.json"
++  local file = LoadedPlayer:getDataDir() .. "/gainandwaste.json"
+   if g_resources.fileExists(file) then
+     local status, result = pcall(function()
+       return json.decode(g_resources.readFileContents(file))
+@@ -422,7 +422,7 @@
+     wasteGraphVisible = SupplyAnalyser:graphIsVisible(),
+   }
+ 
+-  local file = "/characterdata/" .. LoadedPlayer:getId() .. "/gainandwaste.json"
++  local file = LoadedPlayer:getDataDir() .. "/gainandwaste.json"
+   local status, result = pcall(function() return json.encode(config, 2) end)
+   if not status then
+     return g_logger.error("Error while saving profile Analyzer data. Data won't be saved. Details: " .. result)
+--- a/mods/game_analyser/classes/DropTrackerAnalyser.lua
++++ b/mods/game_analyser/classes/DropTrackerAnalyser.lua
+@@ -359,7 +359,7 @@
+ 
+ 	if not LoadedPlayer:isLoaded() then return end
+ 
+-	local file = "/characterdata/" .. LoadedPlayer:getId() .. "/itemtracking.json"
++	local file = LoadedPlayer:getDataDir() .. "/itemtracking.json"
+ 	if g_resources.fileExists(file) then
+ 		local status, result = pcall(function()
+ 			return json.decode(g_resources.readFileContents(file))
+@@ -400,7 +400,7 @@
+ 
+ 	if not LoadedPlayer:isLoaded() then return end
+ 
+-	local file = "/characterdata/" .. LoadedPlayer:getId() .. "/itemtracking.json"
++	local file = LoadedPlayer:getDataDir() .. "/itemtracking.json"
+ 	local status, result = pcall(function() return json.encode(config, 2) end)
+ 	if not status then
+ 		return g_logger.error("Error while saving profile DropTracker data. Data won't be saved. Details: " .. result)
+--- a/mods/game_analyser/classes/HuntingAnalyser.lua
++++ b/mods/game_analyser/classes/HuntingAnalyser.lua
+@@ -633,7 +633,7 @@
+ 	end
+ 
+ 	HuntingAnalyser.showBaseXp = false
+-	local file = "/characterdata/" .. player:getId() .. "/huntingsessionanalyser.json"
++	local file = LoadedPlayer:getDataDir(player) .. "/huntingsessionanalyser.json"
+ 	if g_resources.fileExists(file) then
+ 		local status, result = pcall(function()
+ 			return json.decode(g_resources.readFileContents(file))
+@@ -655,7 +655,7 @@
+ 	}
+ 
+ 	if not LoadedPlayer:isLoaded() then return end
+-	local file = "/characterdata/" .. LoadedPlayer:getId() .. "/huntingsessionanalyser.json"
++	local file = LoadedPlayer:getDataDir() .. "/huntingsessionanalyser.json"
+ 	local status, result = pcall(function() return json.encode(config, 2) end)
+ 	if not status then
+ 		return g_logger.error("Error while saving profile HuntingAnalyzer. Data won't be saved. Details: " .. result)
+--- a/mods/game_analyser/classes/ImpactAnalyser.lua
++++ b/mods/game_analyser/classes/ImpactAnalyser.lua
+@@ -439,7 +439,7 @@
+ 	}
+ 
+ 	local player = g_game.getLocalPlayer()
+-	local file = "/characterdata/" .. player:getId() .. "/impactanalyser.json"
++	local file = LoadedPlayer:getDataDir(player) .. "/impactanalyser.json"
+ 	if g_resources.fileExists(file) then
+ 		local status, result = pcall(function()
+ 			return json.decode(g_resources.readFileContents(file))
+@@ -488,7 +488,7 @@
+ 
+ 	if not LoadedPlayer:isLoaded() then return end
+ 
+-	local file = "/characterdata/" .. LoadedPlayer:getId() .. "/impactanalyser.json"
++	local file = LoadedPlayer:getDataDir() .. "/impactanalyser.json"
+ 	local status, result = pcall(function() return json.encode(config, 2) end)
+ 	if not status then
+ 		return g_logger.error("Error while saving profile ImpactAnalyzer data. Data won't be saved. Details: " .. result)
+--- a/mods/game_analyser/classes/XPAanalyser.lua
++++ b/mods/game_analyser/classes/XPAanalyser.lua
+@@ -309,7 +309,7 @@
+ 	}
+ 
+ 	local player = g_game.getLocalPlayer()
+-	local file = "/characterdata/" .. player:getId() .. "/xpanalyser.json"
++	local file = LoadedPlayer:getDataDir(player) .. "/xpanalyser.json"
+ 	if g_resources.fileExists(file) then
+ 		local status, result = pcall(function()
+ 			return json.decode(g_resources.readFileContents(file))
+@@ -338,7 +338,7 @@
+ 	}
+ 
+ 	if not LoadedPlayer:isLoaded() then return end
+-	local file = "/characterdata/" .. LoadedPlayer:getId() .. "/xpanalyser.json"
++	local file = LoadedPlayer:getDataDir() .. "/xpanalyser.json"
+ 	local status, result = pcall(function() return json.encode(config, 2) end)
+ 	if not status then
+ 		return g_logger.error("Error while saving profile XP Analyzer data. Data won't be saved. Details: " .. result)
+--- a/mods/game_analyser/classes/InputAnalyser.lua
++++ b/mods/game_analyser/classes/InputAnalyser.lua
+@@ -420,7 +420,7 @@
+ 	}
+ 	local player = g_game.getLocalPlayer()
+ 	if not player then return end
+-	local file = "/characterdata/" .. player:getId() .. "/damageinputanalyser.json"
++	local file = LoadedPlayer:getDataDir(player) .. "/damageinputanalyser.json"
+ 	if g_resources.fileExists(file) then
+ 		local status, result = pcall(function()
+ 			return json.decode(g_resources.readFileContents(file))
+@@ -449,7 +449,7 @@
+ 		showSessionValues = false,
+ 	}
+ 
+-	local file = "/characterdata/" .. LoadedPlayer:getId() .. "/damageinputanalyser.json"
++	local file = LoadedPlayer:getDataDir() .. "/damageinputanalyser.json"
+ 	local status, result = pcall(function() return json.encode(config, 2) end)
+ 	if not status then
+ 		return g_logger.error("Error while saving profile itemsData. Data won't be saved. Details: " .. result)

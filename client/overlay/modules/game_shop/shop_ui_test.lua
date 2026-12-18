@@ -43,6 +43,12 @@ function Widget:isChecked() return self.props.checked == true end
 function Widget:setHeight(h) self.props.height = h end
 function Widget:getHeight() return self.props.height or 40 end
 function Widget:getWidth() return self.props.width or 548 end
+function Widget:setWidth(w) self.props.width = w end
+-- a grid's layout: the cell width shop.lua gives it
+function Widget:getLayout()
+  self.layout = self.layout or { setCellWidth = function(l, w) l.cellWidth = w end }
+  return self.layout
+end
 function Widget:setColor(c) self.props.color = c end
 function Widget:setTooltip(t) self.props.tooltip = t end
 function Widget:setId(id) self.id = id end
@@ -103,12 +109,16 @@ end
 
 local sent, scheduled, boxes = {}, {}, {}
 local window
+local rootWidget = newWidget('root', nil)
+rootWidget.props.width = 1920
 local now = 1000
 _G.g_ui = {
+  getRootWidget = function() return rootWidget end,
   displayUI = function(name)
     local w = newWidget(name, nil)
     if name == 'shop' then
       window = w
+      w.props.width, w.props.height = 860, 560 -- shop.otui
       for _, id in ipairs(WINDOW_IDS) do local c = newWidget(id, w); c.id = id end
       w.infoPanel = w:recursiveGetChildById('infoPanel')
       local tp = w:recursiveGetChildById('transferPage')
@@ -135,8 +145,9 @@ _G.g_platform = { openUrl = function() end }
 _G.HTTP = { downloadImage = function() end }
 _G.MouseLeftButton = 1
 _G.AnchorHorizontalCenter = 1
-_G.connect = function() end
-_G.disconnect = function() end
+local rootHooks -- what shop.lua connects to the root widget (the screen's size)
+_G.connect = function(obj, h) if obj == rootWidget then rootHooks = h end end
+_G.disconnect = function(obj) if obj == rootWidget then rootHooks = nil end end
 _G.scheduleEvent = function(fn, ms) scheduled[#scheduled + 1] = { fn = fn, ms = ms } return #scheduled end
 _G.addEvent = function(fn) fn() end
 _G.removeEvent = function() end
@@ -198,6 +209,10 @@ end
 
 createShop()
 eq(window ~= nil, true, 'the window is made')
+-- the cards fill their row (owner 2026-12-18: an empty strip right of them): the offers panel of 548 less the scroll bar
+-- room holds three cards, widened from 168 to 172; the home panel of 552 less the room and a section's padding, three of 168
+eq(id('offers'):getLayout().cellWidth, 172, 'the offers panel of 548: three cards widened to 172')
+id('home').props.width = 552
 toggle() -- opens: init
 eq(sent[#sent].action, 'init', 'opening asks the server for the list')
 feed('category_groups', groups)
@@ -242,6 +257,7 @@ eq(sections[1].props.borderWidth, 1, 'highlighted border width')
 eq(sections[1].props.borderColor, '#7c3a0f', 'highlighted border color')
 eq(sections[1].note:getText(), 'Ends in 1d 01h', 'with its timer')
 eq(#sections[1].grid:getChildren(), 5, 'the five weekly offers')
+eq(sections[1].grid:getLayout().cellWidth, 168, 'three cards of 168 fill 522')
 eq(sections[1].grid:getChildren()[1].oldPrice:isVisible(), true, 'an old price shows')
 eq(sections[1].grid:getChildren()[1].badge:getText(), '-17%', 'a sale badge from the two prices')
 eq(sections[2].title:getText(), 'Starter', 'starter packs after the weekly strip')
@@ -440,6 +456,60 @@ do
   eq(sent[1].data.category, 3, 'the bundles page, the one that did not come')
   feed('category_page', { category = 3, page = 1, offers = { item('Frostborn Set', 400) } })
   eq(#id('home'):getChildren()[3].grid:getChildren(), 1, 'the bundles strip fills when it comes')
+end
+-- the window grows wider (client_chaos_screenfit): the home page takes more columns and its cards widen to fill the row
+do
+  local home = id('home')
+  home.props.width = 1000
+  home:onGeometryChange()
+  local s = home:getChildren()
+  eq(#s, 3, 'laid out again: three sections')
+  eq(s[1].grid:getLayout().cellWidth, 187, '970 wide: five cards of 187')
+  eq(#s[3].grid:getChildren(), 1, 'the bundles kept')
+  home.props.width = 552
+  home:onGeometryChange()
+  eq(home:getChildren()[1].grid:getLayout().cellWidth, 168, 'back to three columns of 168')
+  local offers = id('offers')
+  offers.props.width = 1000
+  offers.onGeometryChange()
+  eq(offers:getLayout().cellWidth, 190, 'the offers panel: five cards of 190')
+  offers.props.width = 300
+  offers.onGeometryChange()
+  eq(offers:getLayout().cellWidth, 232, 'one column: never wider than 232')
+  offers.props.width = nil
+  offers.onGeometryChange()
+end
+-- 800 x 600 (owner 2026-12-18): the 860 Store ran past the right edge with its X; it takes the screen less 4 px each
+-- side, its screen fit record cleared so it is placed and fitted from that size; a wide screen gives the size back
+do
+  hide()
+  rootWidget.props.width = 800
+  window.chaosShare = { designed = { width = 860, height = 560 } }
+  show()
+  eq(window:getWidth(), 792, '800 wide screen: 792, 4 px free each side')
+  eq(window:getHeight(), 560, 'its designed height (the screen fit makes it lower)')
+  eq(window.chaosShare, nil, 'the screen fit takes the new size as designed')
+  window.chaosShare = { designed = { width = 792, height = 560 } }
+  hide()
+  show()
+  eq(window.chaosShare ~= nil, true, 'opened again on the same screen: left to the screen fit')
+  -- the screen changes size while it is open
+  rootWidget.props.width = 1490
+  onScreenResize()
+  eq(window:getWidth(), 860, 'a wider screen while open: the designed width back')
+  eq(window.chaosShare, nil, 'and the screen fit grows it from there')
+  window.props.width = 960 -- grown by the share
+  window.chaosShare = { designed = { width = 860, height = 560 } }
+  hide()
+  show()
+  eq(window:getWidth(), 960, 'a wide screen: the size the screen fit gave it is kept')
+  rootWidget.props.width = 760
+  onScreenResize()
+  eq(window:getWidth(), 760, 'never under 760')
+  rootWidget.props.width = 1920
+  onScreenResize()
+  eq(window:getWidth(), 860, 'wide again')
+  hide()
 end
 -- a refresh while a category is open keeps it (a purchase)
 local pot = id('rail'):getChildren()[5]
