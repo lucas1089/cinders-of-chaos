@@ -85,20 +85,23 @@ function F.applyPreset(name)
 	local s = F.defaults()
 	if name == "leveling" then
 		s.highlight, s.dim = 3, 0
-		s.routes = F.sanitizeRoutes({other = "sell", common = "sell"})
+		s.routes = F.sanitizeRoutes({supplies = "loot", materials = "loot", orbs = "loot", other = "sell", common = "sell",
+			uncommon = "loot", magic = "loot", rare = "explode"})
 		return s
 	elseif name == "endgame" or name == "hunter" then
 		s.highlight, s.dim = 4, 2
-		s.routes = F.sanitizeRoutes({other = "sell", common = "sell", uncommon = "sell", magic = "sell"})
+		s.routes = F.sanitizeRoutes({supplies = "loot", materials = "loot", orbs = "loot", other = "sell", common = "sell",
+			uncommon = "sell", magic = "sell", rare = "explode"})
 		return s
 	elseif name == "strict" then
 		s.highlight, s.dim = 5, 4
 		s.show.supplies, s.show.other = false, false
-		s.routes = F.sanitizeRoutes({other = "hide", common = "hide", uncommon = "hide", magic = "hide"})
+		s.routes = F.sanitizeRoutes({supplies = "loot", materials = "loot", orbs = "loot", other = "hide", common = "hide",
+			uncommon = "hide", magic = "hide", rare = "explode"})
 		return s
 	elseif name == "all" then
 		s.routes = F.sanitizeRoutes({supplies = "show", materials = "show", orbs = "show", other = "show", common = "show",
-			uncommon = "show", magic = "show"})
+			uncommon = "show", magic = "show", rare = "explode"})
 		return s
 	end
 	return nil
@@ -227,10 +230,10 @@ for i, a in ipairs(F.ACTIONS) do
 	ACTION_CODE[a] = i
 end
 
--- the owner's chain: the basics (supplies, materials, orbs, gear below Rare) are autolooted, Rare and better explode, the rest
--- ("other": junk the Loot Buyer takes) stays in the bag
-F.ROUTE_DEFAULTS = {supplies = "loot", materials = "loot", orbs = "loot", other = "show", common = "loot", uncommon = "loot",
-	magic = "loot", rare = "explode"}
+-- Default (owner 2026-12-18): only coins are autolooted by default (gold always goes to the bank);
+-- every configurable row stays in the bag ("show") until the player chooses Autoloot, Explode, Sell or Hide.
+F.ROUTE_DEFAULTS = {supplies = "show", materials = "show", orbs = "show", other = "show", common = "show", uncommon = "show",
+	magic = "show", rare = "show"}
 
 function F.routeDefaults()
 	local out = {}
