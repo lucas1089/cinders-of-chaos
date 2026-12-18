@@ -373,15 +373,25 @@ if [ -n "$APK" ]; then fetch_apk; fi
 if [ -n "$TAG" ]; then
   command -v curl >/dev/null || die "curl is missing"
   if [ "$UNITY" = 1 ]; then dlname=$UNITY_ASSET; else dlname=$ASSET; fi
-  say "download: $dlname of release $TAG"
-  chaos_gh_release_asset "$GHREPO" "$TAG" "$dlname" "$WORK/dl/client.zip" 8589934592 \
-    || die "download failed ($dlname of $TAG): $CHAOS_GH_WHY"
-  ZIP="$WORK/dl/client.zip"
+  if [ "$UNITY" = 0 ] && [ -n "${CHAOS_PREFETCHED_WIN_ZIP:-}" ] && [ -f "$CHAOS_PREFETCHED_WIN_ZIP" ]; then
+    say "download: $dlname of release $TAG (prefetched)"
+    ZIP="$CHAOS_PREFETCHED_WIN_ZIP"
+  else
+    say "download: $dlname of release $TAG"
+    chaos_gh_release_asset "$GHREPO" "$TAG" "$dlname" "$WORK/dl/client.zip" 8589934592 \
+      || die "download failed ($dlname of $TAG): $CHAOS_GH_WHY"
+    ZIP="$WORK/dl/client.zip"
+  fi
 fi
 size=$(stat -c %s "$ZIP")
 if [ "$UNITY" = 1 ]; then MIN_MB=$UNITY_MIN_MB; fi
 [ "$size" -ge $((MIN_MB * 1024 * 1024)) ] || die "$ZIP: $size bytes, below $MIN_MB MB (an error page or a wrong asset?)"
-say "zip: $size bytes, sha256 $(sha256sum "$ZIP" | cut -d' ' -f1)"
+if [ "$UNITY" = 0 ] && [ "$ZIP" = "${CHAOS_PREFETCHED_WIN_ZIP:-}" ] && [ -n "${CHAOS_PREFETCHED_WIN_SHA256:-}" ]; then
+  zip_sha=$CHAOS_PREFETCHED_WIN_SHA256
+else
+  zip_sha=$(sha256sum "$ZIP" | cut -d' ' -f1)
+fi
+say "zip: $size bytes, sha256 $zip_sha"
 
 # safe extract: every entry must stay inside the empty folder; links, devices and odd names are refused
 python3 -I - "$ZIP" "$WORK/x" <<'PY' || die "the zip was refused"

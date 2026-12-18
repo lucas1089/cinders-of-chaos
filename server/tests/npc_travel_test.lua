@@ -5,6 +5,8 @@
 -- data/chaos_poi.lua, data/npc/<name>.xml); the client's key list equals the config's keys; every text has a pt-BR entry;
 -- the pure rules (resolve, the tiles in front of a stall, the refusals, the cooldown); the glue on a mocked engine (combat,
 -- a rift, the cooldown, a stall, a town far away, an NPC that is not placed, a blocked front tile).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("npc_travel_test", "ls", "grep")
 
 local checks, failures = 0, 0
 local function check(cond, label)
@@ -52,9 +54,11 @@ do
 		check(ChaosOpcodes.npcTravel ~= v, "not an opcode of the reference server or client: " .. v)
 	end
 	local others = 0
+	local scanned = 0
 	for _, cmd in ipairs({"ls data/scripts/chaos/*.lua", "ls ../client/overlay/modules/*/*.lua"}) do
 		local ph = io.popen(cmd .. " 2>/dev/null")
 		for file in ph:lines() do
+			scanned = scanned + 1
 			local s = readFile(file)
 			local own = file:find("npc_travel", 1, true) or file:find("game_npctravel", 1, true) or file:find("chaos_constants", 1, true)
 			if s and not own and not file:find("_test.lua", 1, true)
@@ -65,6 +69,7 @@ do
 		end
 		ph:close()
 	end
+	POSIX.found(scanned, "the Chaos scripts and client module scripts")
 	eq(others, 0, "no other script or module on 121")
 	local client = readFile("../client/overlay/modules/game_npctravel/npctravel.lua") or ""
 	check(client:find("local OPCODE = 121", 1, true) ~= nil, "the client sends on 121")

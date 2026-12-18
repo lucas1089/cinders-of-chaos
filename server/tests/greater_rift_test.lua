@@ -420,6 +420,17 @@ do
 	RF._fail(run, "No lives are left!")
 	eq(#keysOf(e), 1, "a key at the bottom"); eq(lastKey(e).greater, nil, "a plain key"); eq(lastKey(e).tier, 15, "of tier 15")
 
+	-- regression: losing the last shared life in playerDeath.onDeath downgrades the Greater key instead of destroying it
+	restart()
+	local ld = newPlayer(39, "LastLife")
+	run = openRun(ld, {}, {tier = 15, greater = 6, mods = {}}, 500, 1260)
+	run.lives = 1
+	events.ChaosRiftPlayerDeath.onDeath(ld)
+	eq(#keysOf(ld), 1, "final life death in Greater Rift still leaves a downgraded key")
+	eq(lastKey(ld).greater, 5, "final life death downgrades Greater key by 1 tier")
+	ok(run.settled, "final life death marks Greater Rift settled")
+	ok(run.ended, "final life death ends the run")
+
 	-- a plain rift that fails keeps losing its key
 	restart()
 	local f = newPlayer(36, "Plain")

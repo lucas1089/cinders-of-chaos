@@ -6,6 +6,8 @@
 -- lookup returns the room. The ways back (cfg.returns): every hunt of tools/hall_hunts.csv without a base teleport has
 -- one, pairing with the hunt's teleport, the tile choice; startup places them, the step sends players in front of the
 -- hunt's teleport and the label floats over them.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("hunt_teleports_test", "find", "sort")
 local checks, fails = 0, 0
 local function ok(cond, what)
 	checks = checks + 1

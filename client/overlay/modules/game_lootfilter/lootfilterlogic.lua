@@ -82,8 +82,8 @@ L.ROUTE_ROWS = {
 }
 L.ACTIONS = { 'hide', 'show', 'loot', 'explode', 'sell' }
 L.ACTION_NAMES = { hide = 'Hide', show = 'Show', loot = 'Autoloot', explode = 'Explode', sell = 'Sell' } -- tr() where shown
-L.ROUTE_DEFAULTS = { supplies = 'loot', materials = 'loot', orbs = 'loot', other = 'show', common = 'loot', uncommon = 'loot',
-  magic = 'loot', rare = 'explode' }
+L.ROUTE_DEFAULTS = { supplies = 'show', materials = 'show', orbs = 'show', other = 'show', common = 'show', uncommon = 'show',
+  magic = 'show', rare = 'show' }
 
 function L.routeDefaults()
   local out = {}

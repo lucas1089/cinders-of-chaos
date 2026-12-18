@@ -39,15 +39,19 @@ end
 
 -- new map phase 2: the campaign's act quests carry the Oath on a campaign map (mainquest_config.lua campaign.replaced)
 -- O1038: a character that finished the campaign (campaign storage +4) plays the quest again from Chapter 8 (campaign.resumeAt)
+local campaignStorage
 local function campaignFinished(player)
 	if not player or not player.getStorageValue then
 		return false
 	end
-	local cc = ChaosCampaign and ChaosCampaign.cfg
-	local st = cc and cc.storage
+	local cc = ChaosCampaign and (ChaosCampaign.config or ChaosCampaign.cfg)
+	local st = cc and cc.storage or campaignStorage
 	if not st then
 		local ok, cfg = pcall(dofile, "data/scripts/chaos/campaign_config.lua")
 		st = ok and type(cfg) == "table" and cfg.storage or nil
+		if st then
+			campaignStorage = st
+		end
 	end
 	return st ~= nil and player:getStorageValue(st.base + st.finished) >= 1
 end
@@ -146,7 +150,7 @@ end
 
 local function vars(lang)
 	return K.vars(C(), playerDefenceCfg(), load("data/scripts/chaos/defence_config.lua"),
-		load("data/scripts/chaos/gentledeath_config.lua"), lang)
+		load("data/scripts/chaos/gentledeath_config.lua"), lang, load("data/scripts/chaos/rift_config.lua"))
 end
 W.vars = vars
 
@@ -534,10 +538,14 @@ function W.resumeAfterCampaign(player)
 		set(player, "state", c.states.done)
 		return true
 	end
+	W.ready[player:getId()] = true
 	local lang = langOf(player)
 	tell(player, K.text(c.texts.reopened, lang))
 	announceStep(player, start, lang)
 	W.refresh(player, true)
+	if ChaosPoi and ChaosPoi.sendMarks then
+		pcall(ChaosPoi.sendMarks, player)
+	end
 	return true
 end
 
@@ -1032,7 +1040,7 @@ end
 -- is out in the field or waits for a level. None on a campaign map (the act quests carry the Oath there, campaign.lua)
 function W.npcMarks(player)
 	local c = C()
-	if not c or not c.enabled or W.replaced() or staff(player) then
+	if not c or not c.enabled or W.replaced(player) or staff(player) then
 		return {}
 	end
 	local name = c.boss.keeper

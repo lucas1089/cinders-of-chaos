@@ -510,6 +510,32 @@ function toggle()
   if isJournalOpen('goals') then hide() else show() end
 end
 
+function getWindow()
+  return window
+end
+
+function showDockedPage(key)
+  if not window or not g_game.isOnline() then return end
+  key = validPage(key) or 'goals'
+  if not pageReady(key) then key = 'goals' end
+  selectPage(key)
+  runHooks(key, 'onShow')
+end
+
+function setDocked(on)
+  if not window then return end
+  on = on == true
+  local tabs = window:getChildById('journalTabs')
+  local pages = window:getChildById('pages')
+  if tabs then
+    tabs:setVisible(not on)
+    tabs:setHeight(on and 0 or (isPhone() and 36 or 28))
+  end
+  if pages then
+    pages:setMarginTop(on and 0 or 8)
+  end
+end
+
 -- the Kill Tasks and Quest Log pages open a window of their own: the hub menu runs its entry (client_chaos_topbar)
 function runEntry(text)
   local top = modules.client_chaos_topbar

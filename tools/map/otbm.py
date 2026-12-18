@@ -13,7 +13,10 @@ Reads OTBM versions 1-3 (and the 4 tag used by newer editors when the node layou
 Only the item id of each item node is decoded, not its attributes (except teleport targets, see
 teleports(), and action ids, see action_items()). Deterministic: the same file always gives the same arrays.
 """
+import hashlib
+import os
 import struct
+import tempfile
 import numpy as np
 
 T_ROOT, T_MAPDATA, T_AREA, T_TILE, T_ITEM, T_TOWNS, T_TOWN, T_HOUSETILE = 0, 2, 4, 5, 6, 12, 13, 14
@@ -94,7 +97,74 @@ def _u32(du, p):
     return _u16(du, p) | (_u16(du, p + 2) << 16)
 
 
+def _cache_key(path):
+    st = os.stat(path)
+    h = hashlib.sha256()
+    h.update(('%s|%d|%d|%d|' % (os.path.realpath(path), st.st_size, st.st_mtime_ns, st.st_ino)).encode('utf-8'))
+    with open(path, 'rb') as f:
+        h.update(f.read(65536))
+        if st.st_size > 65536:
+            f.seek(max(0, st.st_size - 65536))
+            h.update(f.read(65536))
+    return h.hexdigest()
+
+
+def _save_raw_cache(m, path):
+    payload = {'items': m.items, 'towns': np.array(repr(m.towns)), 'header': np.array(repr(m.header)),
+               'key': m.key, 'order': m.order, 'skey': m.skey}
+    for k, v in m.tiles.items():
+        payload['t_' + k] = v
+    raw = getattr(m, '_raw', None)
+    if raw is not None:
+        for i, name in enumerate(('raw_du', 'raw_pay', 'raw_ntype', 'raw_pend', 'raw_ii', 'raw_tile_of')):
+            payload[name] = raw[i]
+    d = os.path.dirname(path)
+    # Keep at most the latest cached map in CHAOS_OTBM_CACHE_DIR to bound /tmp space.
+    try:
+        for n in os.listdir(d):
+            if n.endswith('.npz'):
+                os.remove(os.path.join(d, n))
+    except OSError:
+        pass
+    fd, tmp = tempfile.mkstemp(dir=d, prefix='.otbm_', suffix='.tmp')
+    try:
+        with os.fdopen(fd, 'wb') as f:
+            np.savez(f, **payload)
+        os.replace(tmp, path)
+    except OSError:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
+def _load_raw_cache(path):
+    import ast
+    with np.load(path) as z:
+        tiles = {k[2:]: z[k] for k in z.files if k.startswith('t_')}
+        towns = ast.literal_eval(str(z['towns']))
+        header = ast.literal_eval(str(z['header']))
+        if 'key' in z.files and 'order' in z.files and 'skey' in z.files:
+            m = Map.__new__(Map)
+            m.tiles, m.items, m.towns, m.header = tiles, z['items'], towns, header
+            m.key, m.order, m.skey = z['key'], z['order'], z['skey']
+        else:
+            m = Map(tiles, z['items'], towns, header)
+        if 'raw_du' in z.files:
+            m._raw = tuple(z[k] for k in ('raw_du', 'raw_pay', 'raw_ntype', 'raw_pend', 'raw_ii', 'raw_tile_of'))
+        return m
+
+
 def load_otbm(path):
+    cache_dir = os.environ.get('CHAOS_OTBM_CACHE_DIR')
+    cache_file = None
+    if cache_dir and os.path.isdir(cache_dir):
+        try:
+            cache_file = os.path.join(cache_dir, _cache_key(path) + '.npz')
+            if os.path.isfile(cache_file):
+                return _load_raw_cache(cache_file)
+        except OSError:
+            cache_file = None
     with open(path, 'rb') as f:
         d = f.read()
     if d[:2] == b'\x1f\x8b':
@@ -173,6 +243,8 @@ def load_otbm(path):
             pass
     m = Map(tiles, items, towns, header)
     m._raw = (du, pay, ntype, pend, ii, tile_of)   # kept for teleports(); dropped by drop_raw()
+    if cache_file:
+        _save_raw_cache(m, cache_file)
     return m
 
 

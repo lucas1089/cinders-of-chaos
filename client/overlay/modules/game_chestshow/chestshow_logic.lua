@@ -42,6 +42,28 @@ function L.burstPath(kind)
   return L.KINDS[kind] and ('/modules/game_chestshow/images/burst_' .. kind .. '.png') or nil
 end
 
+-- the owner's elemental chests of pair 122 (client/tools/sprites/gen_elemental_chests.py, 2026-12-17): client id -> its key.
+-- Opening one plays its own strip over it: images/open_KEY.png, OPEN.frames frames of 64 x 128 at OPEN.ms (the lid lifts in three
+-- frames, the open chest with particles rising, the lid back down); the 2 x 2 chest sits on rows 60..123 of a frame.
+L.ELEMENTAL = { [48485] = 'void', [48486] = 'frost', [48487] = 'verdant', [48488] = 'shadow', [48489] = 'ember' }
+L.OPEN = { frames = 17, ms = 100 }
+
+function L.elementalKey(id)
+  return L.ELEMENTAL[tonumber(id) or -1]
+end
+
+function L.openPath(key)
+  return key and ('/modules/game_chestshow/images/open_' .. key .. '.png') or nil
+end
+
+-- the frame of the opening `age` ms after it started, nil when it is over
+function L.openFrame(age)
+  age = math.max(0, tonumber(age) or 0)
+  local f = math.floor(age / L.OPEN.ms)
+  if f >= L.OPEN.frames then return nil end
+  return f
+end
+
 function L.clip(i)
   return string.format('%d 0 %d %d', i * L.ART.w, L.ART.w, L.ART.h)
 end
@@ -77,6 +99,15 @@ function L.box(tw, th, spr, big)
   local shift = big and 0.5 or 0
   local function rnd(v) return math.floor(v + 0.5) end
   return rnd(a.w * sx), rnd(a.h * sy), rnd(tw / 2 - spr - shift * tw), rnd(th / 2 - spr - lift - shift * th), sy
+end
+
+-- the opening strip over a 2 x 2 elemental chest: the light's box at its own scale, half a tile to the left (the engine draws
+-- a 2 x 2 item up and to the left of its tile; the strip already holds the chest half a tile higher)
+function L.openBox(tw, th, spr)
+  local width, height, ml, mt, sy = L.box(tw, th, spr, false)
+  tw = tonumber(tw) or 64
+  if tw <= 0 then tw = 64 end
+  return width, height, ml - math.floor(tw / 2 + 0.5), mt, sy
 end
 
 -- the top margin of the name inside the light's widget: a little over the lid

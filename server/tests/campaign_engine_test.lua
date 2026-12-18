@@ -255,7 +255,8 @@ local function lua(v, ind)
 end
 local DATA = {
 	schema = "chaos-campaign/1", world = MAP, name = "Test Realm",
-	acts = {{id = "a1", name = "Act One", zones = {"z1"}}, {id = "a2", name = "Act Two", zones = {"z2"}}},
+	acts = {{id = "a1", name = "Act One", zones = {"z1"}}, {id = "a2", name = "Act Two", zones = {"z2"}},
+		{id = "a3", name = "Chapter One", zones = {"z4"}, post = true}},
 	zones = {
 		{id = "z1", name = "Ash Fields", act = "a1", level = {8, 20}, start = {100, 100, 7},
 			boss = {name = "The Rot King", room = {104, 104, 110, 110, 7}, at = {107, 107, 7}},
@@ -266,6 +267,10 @@ local DATA = {
 				{copy = 1, area = "z2#1", dx = 100, box = {300, 200, 320, 220}, start = {310, 210, 7}, cap = 2}}},
 		{id = "z3", name = "Cinder Road", act = "a1", level = {12, 20}, start = {410, 410, 7},
 			copies = {{copy = 0, area = "z3", box = {400, 400, 420, 420}, start = {410, 410, 7}, cap = 50}}},
+		-- O1052: a post-campaign act after the last act, sealed by the last act's boss
+		{id = "z4", name = "Broken Coast", act = "a3", level = {400, 450}, start = {610, 610, 7},
+			boss = {name = "Vharzul the Verdant Eye", room = {612, 612, 618, 618, 7}, at = {615, 615, 7}},
+			copies = {{copy = 0, area = "z4", box = {600, 600, 620, 620}, start = {610, 610, 7}, cap = 50}}},
 	},
 	gates = {
 		{id = "g1", aid = 47110, kind = "portal", at = {95, 95, 7}, to = {210, 210, 7}, boss = "The Rot King",
@@ -784,6 +789,31 @@ stepOn(O, {x = 95, y = 95, z = 7}, {x = 95, y = 94, z = 7}, 47110)
 check(O.pos.x == 210 and O.pos.y == 210, "open: an old world's gate portal lets a new character through")
 registry.ChaosCampaignLogout.onLogout(O)
 registry.ChaosCampaignLogout.onLogout(W)
+-- ---------------------------------------------------------------- O1052: a post-campaign act
+do
+	X.accounts[91] = {done = false, at = os.time()}
+	local R = mkPlayer("Reacher", 91, {x = 605, y = 605, z = 7})
+	globals.ChaosCampaignWatch.onThink()
+	check(R.pos.x == 210 and R.pos.y == 210, "on foot into a sealed chapter: back to the last zone of the act before")
+	local named = false
+	for _, m in ipairs(R.msgs) do
+		named = named or m:find("Grael", 1, true) ~= nil
+	end
+	check(named, "the refusal names the boss that opens it")
+	R.storage[actBit] = 3 -- the campaign's two acts done
+	R.pos = Position(605, 605, 7)
+	globals.ChaosCampaignWatch.onThink()
+	check(R.pos.x == 605 and R.pos.y == 605, "an open chapter keeps the character")
+	local vh = mkMonster("Vharzul the Verdant Eye", {x = 615, y = 615, z = 7})
+	callbacks.onSpawn(vh, vh.pos)
+	check(vh.events.ChaosCampaignBossDeath, "the chapter boss gets the death event")
+	vh.damage[R.id] = {total = 100}
+	R.bank = 0
+	registry.ChaosCampaignBossDeath.onDeath(vh, nil, R, R)
+	eq(R.storage[actBit], 7, "the chapter boss completes the chapter (no quest)")
+	eq(R.bank, 0, "a chapter pays no act reward (its point is bosspoints.lua's)")
+	registry.ChaosCampaignLogout.onLogout(R)
+end
 os.remove(file)
 print(string.format("campaign_engine_test: %d checks, %d failures", count, failures))
 if failures > 0 then

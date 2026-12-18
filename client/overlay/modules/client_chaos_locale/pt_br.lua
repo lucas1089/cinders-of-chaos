@@ -8772,6 +8772,8 @@ ChaosLocaleStrings['pt-BR'] = {
   -- campaign waypoints (O965, game_campaign)
   ["Waypoints"] = "Pontos de passagem",
   ["Waypoints of %s"] = "Pontos de passagem de %s",
+  ["The Journey"] = "A Jornada",
+  ["The Reaches"] = "Os Confins",
   ["Instances"] = "Instâncias",
   ["Instances of %s"] = "Instâncias de %s",
   ["Instance %d"] = "Instância %d",

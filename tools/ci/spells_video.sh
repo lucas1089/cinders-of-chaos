@@ -108,6 +108,31 @@ fail() {
   exit 1
 }
 
+# class_fail MESSAGE: one class failed; the others are still filmed, and the script ends with 1 (a long run keeps what it filmed)
+FAILS=0
+class_fail() {
+  echo "$1" >&2
+  echo "FAILED: $1" >> "$REPORT"
+  FAILS=$((FAILS + 1))
+}
+
+# start_client ENVF CLOG: the client of one class in the background (CLIENT is its pid)
+start_client() {
+  (
+    set -a
+    # shellcheck disable=SC1090
+    . "$1"
+    set +a
+    export CHAOS_SPELLTOUR=1 CHAOS_SPELLTOUR_SECONDS="$SECS"
+    export CHAOS_UPDATE_OFF=1 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null HOME="$WORK/home-$CLASS"
+    mkdir -p "$HOME"
+    cd "$GAME"
+    exec ./chaos-client
+  ) > "$2" 2>&1 &
+  CLIENT=$!
+  PIDS+=("$CLIENT")
+}
+
 total=0
 for ENVF in "$@"; do
   CLASS=$(envvalue "$ENVF" CHAOS_SPELLTOUR_CLASS)
@@ -122,33 +147,34 @@ for ENVF in "$@"; do
   CLOG="$WORK/client-$CLASS.log"
   VIDEO="$OUT/$CLASS.mp4"
   echo "== $CLASS"
-  (
-    set -a
-    # shellcheck disable=SC1090
-    . "$ENVF"
-    set +a
-    export CHAOS_SPELLTOUR=1 CHAOS_SPELLTOUR_SECONDS="$SECS"
-    export CHAOS_UPDATE_OFF=1 LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null HOME="$WORK/home-$CLASS"
-    mkdir -p "$HOME"
-    cd "$GAME"
-    exec ./chaos-client
-  ) > "$CLOG" 2>&1 &
-  CLIENT=$!
-  PIDS+=("$CLIENT")
-
-  # the login, the entry and the staff commands that set the ranks: the ready line
+  # the login, the entry and the staff commands that set the ranks: the ready line (a client that leaves before it gets one more try)
   ready=0
-  for i in $(seq 1 $((READY_WAIT / 2))); do
-    if grep -q 'spelltour: ready' "$CLOG" 2>/dev/null; then ready=1; break; fi
-    if grep -q 'spelltour: done' "$CLOG" 2>/dev/null; then break; fi
-    kill -0 "$CLIENT" 2>/dev/null || break
-    if [ $((i % 60)) = 0 ]; then echo "   still waiting for the ready line: $((i * 2)) s"; fi
-    sleep 2
-  done
-  if [ "$ready" != 1 ]; then
+  for attempt in 1 2; do
+    start_client "$ENVF" "$CLOG"
+    for i in $(seq 1 $((READY_WAIT / 2))); do
+      if grep -q 'spelltour: ready' "$CLOG" 2>/dev/null; then ready=1; break; fi
+      if grep -q 'spelltour: done' "$CLOG" 2>/dev/null; then break; fi
+      kill -0 "$CLIENT" 2>/dev/null || break
+      if [ $((i % 60)) = 0 ]; then echo "   still waiting for the ready line: $((i * 2)) s"; fi
+      sleep 2
+    done
+    [ "$ready" = 1 ] && break
     cut_log "$CLOG" "$CLASS"
     tail -n 25 "$OUT/client-log-$CLASS.txt" >&2 || true
-    fail "$CLASS: no ready line in $READY_WAIT s"
+    kill "$CLIENT" 2>/dev/null || true
+    wait "$CLIENT" 2>/dev/null || true
+    if [ "$attempt" = 1 ] && ! kill -0 "$CLIENT" 2>/dev/null && ! grep -q 'spelltour: ready' "$CLOG" 2>/dev/null && [ "$i" -lt $((READY_WAIT / 2)) ]; then
+      echo "   the client left before the ready line: one more try in 15 s"
+      mv "$CLOG" "$CLOG.try1"
+      cut_log "$CLOG.try1" "$CLASS-try1"
+      sleep 15
+      continue
+    fi
+    break
+  done
+  if [ "$ready" != 1 ]; then
+    class_fail "$CLASS: no ready line in $READY_WAIT s"
+    continue
   fi
   echo "   ready: recording at most $SECS s at ${W}x${H}"
 
@@ -184,11 +210,11 @@ for ENVF in "$@"; do
   total=$((total + RECORDED))
 
   cut_log "$CLOG" "$CLASS"
-  grep -q 'spelltour: done ok' "$OUT/client-log-$CLASS.txt" || { tail -n 25 "$OUT/client-log-$CLASS.txt" >&2 || true; fail "$CLASS: the tour did not end ok"; }
+  grep -q 'spelltour: done ok' "$OUT/client-log-$CLASS.txt" || { tail -n 25 "$OUT/client-log-$CLASS.txt" >&2 || true; class_fail "$CLASS: the tour did not end ok"; rm -f "$VIDEO"; continue; }
   if [ "${SV_NO_VIDEO:-0}" != 1 ]; then
-    [ -s "$VIDEO" ] || fail "$CLASS: no video"
+    [ -s "$VIDEO" ] || { class_fail "$CLASS: no video"; continue; }
     dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$VIDEO")
-    awk -v d="$dur" 'BEGIN { exit !(d >= 3) }' || fail "$CLASS: the video is shorter than 3 s: $dur s"
+    awk -v d="$dur" 'BEGIN { exit !(d >= 3) }' || { class_fail "$CLASS: the video is shorter than 3 s: $dur s"; rm -f "$VIDEO"; continue; }
     echo "   video: $(du -h "$VIDEO" | cut -f1), ${dur} s"
   else
     dur=0
@@ -207,3 +233,4 @@ done
 
 echo "  total recorded about $total s" >> "$REPORT"
 cat "$REPORT"
+[ "$FAILS" = 0 ] || { echo "$FAILS class(es) failed: the others are filmed" >&2; exit 1; }

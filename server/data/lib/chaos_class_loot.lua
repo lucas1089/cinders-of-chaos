@@ -118,15 +118,15 @@ L.config = {
 	-- equal"; tools/gear_coverage_config.lua fairTarget and fairRatio). Quivers and spellbooks: 0.8% at level 0 up to 2.4%
 	-- from level 800 (one hand each; they are not weapons)
 	chance = {
-		melee1h = {{100, 1308}, {300, 3150}, {500, 2948}},
-		melee2h = {{100, 1409}, {300, 3547}, {500, 4219}},
-		fist = {{100, 2806}, {300, 2656}, {500, 5551}},
-		bow = {{100, 5389}, {300, 2823}, {500, 3587}},
-		crossbow = {{100, 3981}, {300, 3077}, {500, 3566}},
-		wand = {{100, 2963}, {300, 2891}, {500, 3429}},
-		rod = {{100, 2800}, {300, 2807}, {500, 4588}},
-		quiver = {{0, 800}, {800, 2400}},
-		book = {{0, 800}, {800, 2400}}
+		melee1h = {{10, 375}, {50, 845}, {100, 1308}, {300, 3150}, {500, 2948}},
+		melee2h = {{10, 405}, {50, 910}, {100, 1409}, {300, 3547}, {500, 4219}},
+		fist = {{10, 805}, {50, 1815}, {100, 2806}, {300, 2656}, {500, 5551}},
+		bow = {{10, 1545}, {50, 3485}, {100, 5389}, {300, 2823}, {500, 3587}},
+		crossbow = {{10, 1140}, {50, 2575}, {100, 3981}, {300, 3077}, {500, 3566}},
+		wand = {{10, 850}, {50, 1915}, {100, 2963}, {300, 2891}, {500, 3429}},
+		rod = {{10, 805}, {50, 1810}, {100, 2800}, {300, 2807}, {500, 4588}},
+		quiver = {{10, 230}, {50, 520}, {100, 800}, {800, 2400}},
+		book = {{10, 230}, {50, 520}, {100, 800}, {800, 2400}}
 	},
 	-- a boss of the bounty pool: a third of the sets' boss chance per family, so a boss kill is a real chance
 	bossChance = {melee1h = 4000, melee2h = 4000, fist = 4000, bow = 4000, crossbow = 3000, wand = 2500, rod = 2500,
@@ -252,15 +252,36 @@ function L.lootRows(pool, levelOf, cfg)
 	levelOf = levelOf or function(e) return tonumber(e.level) or 1 end
 	local rows = {}
 	for gi, group in ipairs({pool and pool.hunt or {}, pool and pool.bosses or {}}) do
+		-- deduplicate repeated monster names (e.g. Demon lv 8 vs lv 137 in bounty_pool.lua): keep highest level
+		local order, best = {}, {}
 		for _, e in ipairs(group) do
-			local level = levelOf(e)
+			local lv = levelOf(e)
+			if not best[e.name] then
+				order[#order + 1] = e.name
+				best[e.name] = {e = e, level = lv}
+			elseif lv > best[e.name].level then
+				best[e.name] = {e = e, level = lv}
+			end
+		end
+		for _, name in ipairs(order) do
+			local rec = best[name]
+			local e, level = rec.e, rec.level
+			local seenItem = {} -- avoid duplicate rows for shared wand/rod bases (23719, 23721)
 			for _, kind in ipairs(L.KINDS) do
 				local list = L.eligible(kind, level, cfg)
 				local total = math.floor(gi == 1 and L.chanceAt(kind, level, cfg) or (tonumber(cfg.bossChance[kind]) or 0))
 				if #list > 0 and total > 0 then
 					local each = math.max(cfg.minChance, math.floor(total / #list))
 					for _, b in ipairs(list) do
-						rows[#rows + 1] = {e.name, b[1], each}
+						local idx = seenItem[b[1]]
+						if idx then
+							if each > rows[idx][3] then
+								rows[idx][3] = each
+							end
+						else
+							rows[#rows + 1] = {e.name, b[1], each}
+							seenItem[b[1]] = #rows
+						end
 					end
 				end
 			end

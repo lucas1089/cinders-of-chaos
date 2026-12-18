@@ -29,7 +29,8 @@ V.MESSAGE_TYPES = {
   -- server instance_limits.lua: the warnings before an instance's time runs out (the Infinity Tower's two clocks, O484) and the
   -- waiting line's turn; before 2026-11-25 they came as 'achievement' and showed ACHIEVEMENT UNLOCKED
   timeleft = 'TIME_LEFT',
-  yourturn = 'YOUR_TURN'
+  yourturn = 'YOUR_TURN',
+  spellquest = 'SPELL_QUEST'
 }
 
 function V.typeOfAction(action)

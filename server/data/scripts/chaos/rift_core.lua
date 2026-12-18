@@ -419,7 +419,8 @@ function R.describe(cfg, key)
 	end
 	return string.format("Modifiers: %s. Rewards: %s. Opens a rift of tier %d (level %d+).%s Use it in a protection zone; your party within %d sqm comes along.",
 		#lines > 0 and table.concat(lines, "; ") or "none", #bonus > 0 and table.concat(bonus, ", ") or "normal",
-		key.tier, t.minLevel, rec and string.format(" Recommended: level %d alone, or a party.", rec) or "", cfg.partyRange)
+		key.tier, t.minLevel, rec and string.format(" Recommended: level %d alone, or a party of %d or more.", rec,
+			cfg.warn.partySize or 2) or "", cfg.partyRange)
 end
 
 -- ---------------------------------------------------------------- level warning (O476, rift_config.lua `warn`)

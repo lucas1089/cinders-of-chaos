@@ -8,6 +8,8 @@
 --     (no pack name) or still named in the ids file at that id (the 6 ids the donors did not touch).
 -- A new pack table that names a donor id fails here, whoever writes it (donor_missile_names.py is the fix for the
 -- generated ones).
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("missile_art_source_test", "ls")
 local failures = 0
 local function ok(c, msg)
 	if not c then

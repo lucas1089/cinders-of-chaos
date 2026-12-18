@@ -784,6 +784,7 @@ local function onGameStart()
   stash = { rift = {}, waystone = {} }
   egModel = nil
   deviceOn = false
+  waystoneOn = false
   setEndgame(false)
   page = 'map'
   clearMap()
@@ -792,6 +793,7 @@ local function onGameStart()
 end
 
 local function onGameEnd()
+  waystoneOn = false
   hide()
 end
 

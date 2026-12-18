@@ -116,6 +116,24 @@ for kind in pairs(L.KINDS) do
   eq(bw, L.ART.w * L.ART.burst, 'burst strip width ' .. kind); eq(bh, L.ART.h, 'burst strip height ' .. kind)
 end
 
+
+-- the elemental chests of pair 122: ids, strips, frames, the box half a tile left
+eq(L.elementalKey(48487), 'verdant', 'the quest chest look is the verdant chest')
+eq(L.elementalKey(48488), 'shadow', 'the Cursed Chest look is the shadow chest')
+eq(L.elementalKey(38758), nil, 'an older look is no elemental chest')
+eq(L.openFrame(0), 0, 'the opening starts at frame 0')
+eq(L.openFrame(L.OPEN.ms * L.OPEN.frames - 1), L.OPEN.frames - 1, 'the last frame')
+eq(L.openFrame(L.OPEN.ms * L.OPEN.frames), nil, 'then it is over')
+for _, k in pairs(L.ELEMENTAL) do
+  local ow, oh = pngSize(DIR .. 'images/open_' .. k .. '.png')
+  eq(ow, L.ART.w * L.OPEN.frames, 'open strip width ' .. k); eq(oh, L.ART.h, 'open strip height ' .. k)
+end
+do
+  local w1, h1, ml1, mt1 = L.box(64, 64, 32, false)
+  local w2, h2, ml2, mt2 = L.openBox(64, 64, 32)
+  ok(w1 == w2 and h1 == h2 and mt1 == mt2 and ml2 == ml1 - 32, 'the opening box: the light box half a tile left')
+end
+
 -- ---------------------------------------------------------------- the module on a fake engine
 local function widget()
   local wd = { destroyed = false, children = {}, visible = true }
@@ -202,6 +220,22 @@ eq(getStats().lights, 0, 'off: nothing drawn')
 eq(mutes['102,100,7'], false, 'and the auras are given back')
 onOption('chestShow', true)
 eq(getStats().lights, 1, 'on again')
+
+-- an elemental chest plays its own opening over it, then the widget goes
+tileAt({ x = 103, y = 100, z = 7 }).getItems = function() return { { getId = function() return 48487 end } } end
+local before = #created
+onServer({ action = 'chestopen', data = { p = { 103, 100, 7 }, k = 'quest', g = 0, r = {} } })
+local opening
+for i = before + 1, #created do
+  if created[i]._setImageSource == '/modules/game_chestshow/images/open_verdant.png' then opening = created[i] end
+end
+ok(opening ~= nil and overlays[opening] == '103,100,7', 'the verdant chest opens on its tile')
+clock = clock + L.OPEN.ms * 5
+for _, fn in ipairs(events) do if fn then fn() end end
+eq(opening and opening._setImageClip, L.clip(5), 'frame 5 after 500 ms')
+clock = clock + L.OPEN.ms * L.OPEN.frames
+for _, fn in ipairs(events) do if fn then fn() end end
+ok(opening and opening.destroyed and overlays[opening] == nil, 'the opening is over: its widget is gone')
 terminate()
 
 if fails > 0 then

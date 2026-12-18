@@ -29,12 +29,13 @@ def ok(cond, what):
 
 EX = os.path.join(HERE, 'areaplan', 'examples')
 examples = {f[:-5]: json.load(open(os.path.join(EX, f))) for f in sorted(os.listdir(EX)) if f.endswith('.json')}
-ok(sorted(examples) == ['crypt_boss', 'highland_hunt', 'hollowgate_vault', 'lava_cave', 'river_hunt', 'ruined_hamlet',
+ok(sorted(examples) == ['ashvigil_reliquary', 'cinderwake_canyon', 'crypt_boss', 'duskmarrow_ruins', 'ember_crowns',
+                         'emberbrook_hollow', 'frostmere_drifts', 'highland_hunt', 'hollowgate_vault', 'lava_cave', 'pyreholm_isles', 'river_hunt', 'ruined_hamlet',
                          'swamp_hunt', 'temple_throne', 'village_square', 'waterfall_highland'],
-   'ten example plans: %s' % sorted(examples))
+   'seventeen example plans: %s' % sorted(examples))
 NUMERIC = {'size', 'floors', 'level', 'seed', 'count', 'respawn', 'pack', 'width', 'at', 'x', 'y', 'z', 'gold',
            'experience', 'chest_action', 'floor', 'dx', 'dy', 'radius', 'fords', 'ruin', 'floors_above',
-           'height', 'ramps'}
+           'height', 'ramps', 'shrines', 'plazas', 'galleries', 'treasure', 'gardens'}
 
 
 def numbers_outside(v, key=None):
@@ -695,6 +696,7 @@ for f in ('decor_kits', 'decor_owner_art', 'decor_assets_art', 'decor_pack33_kit
 ok(not kit_bad, 'decor kits hold no ground, border or edge piece as a standalone item: %s' % kit_bad[:6])
 sc_bad = []
 th = cfg[cfg.index('themes = {'):]
+th = th.replace(cfg[cfg.index('\n\tfamilies = {'):cfg.index('\n\tborders = {')], '')    # the ground families are no scatter rows
 for n in _re.findall(r'\{(\d{3,5}), \d+\}', th):
     if int(n) in placing:
         sc_bad.append('%s %s' % (n, placing[int(n)]))

@@ -1,0 +1,37 @@
+{
+  "schema": "chaos-area-plan/1",
+  "id": "emberbrook_hollow",
+  "name": "Emberbrook Hollow",
+  "biome": "forest",
+  "size": [120, 96],
+  "floors": 1,
+  "level": [1, 50],
+  "seed": 61025,
+  "repair_reach": true,
+  "decoration": "normal",
+  "light": "bright",
+  "water": {"lakes": [{"zone": "green", "place": "southwest", "radius": [3, 4]}]},
+  "town": {"style": "village", "gardens": 1},
+  "zones": [
+    {"id": "green", "floor": 1, "shape": "room", "size": [40, 34], "place": "center", "role": "camp", "pz": true, "ragged": true},
+    {"id": "orchard", "floor": 1, "size": [22, 16], "place": "northeast", "ragged": true},
+    {"id": "meadow", "floor": 1, "size": [24, 17], "place": "southwest", "ragged": true}
+  ],
+  "paths": [
+    {"from": "green", "to": "orchard", "width": 4, "style": "wild"},
+    {"from": "green", "to": "meadow", "width": 4, "style": "wild"}
+  ],
+  "buildings": [
+    {"id": "temple", "kind": "temple", "zone": "green",
+     "npc": {"name": "Sister Aldwyn", "new": true, "lines": ["Rest by the water, |PLAYERNAME|."]}},
+    {"id": "depot", "kind": "depot", "zone": "green",
+     "npc": {"name": "Keeper Osric", "new": true, "lines": ["Your goods are safe, |PLAYERNAME|."]}},
+    {"id": "store", "kind": "shop", "zone": "green",
+     "npc": {"name": "Merra the Grocer", "new": true, "lines": ["Bread and rope, |PLAYERNAME|."]}},
+    {"id": "house_north", "kind": "house", "zone": "green"},
+    {"id": "house_east", "kind": "house", "zone": "green", "door": "w"}
+  ],
+  "entry": {"zone": "green"},
+  "exit": {"zone": "green"},
+  "notes": "Example plan of towns (O1054): a village round a square. The town field lays a square with a focal statue, stone trails from every door to the square or a path, a shrine at the far end, a well, a hedged garden, a crate and a barrel by each house and flowers on the shore of the lake."
+}

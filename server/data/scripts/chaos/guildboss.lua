@@ -1708,7 +1708,12 @@ function bossDamage.onHealthChange(creature, attacker, primaryDamage, primaryTyp
 end
 bossDamage:register()
 
-local function scaled(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+local manaScaled = {}
+local function hitNowMs()
+	return os.mtime and os.mtime() or os.time() * 1000
+end
+
+local function scaled(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, viaMana)
 	local run = GB.runOf[creature:getId()]
 	if not run or run.state ~= "running" then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType, nil
@@ -1726,6 +1731,19 @@ local function scaled(creature, attacker, primaryDamage, primaryType, secondaryD
 		return 0, primaryType, 0, secondaryType, run
 	end
 	if fromRun and not run.scripted and run.enraged then
+		local cid = creature:getId()
+		local mark = manaScaled[cid]
+		manaScaled[cid] = nil
+		if mark and not viaMana and mark.attacker == attacker:getId() and math.abs(hitNowMs() - mark.at) <= 10 and creature:getMana() == 0 then
+			return primaryDamage, primaryType, secondaryDamage, secondaryType, run
+		end
+		if viaMana then
+			local m = {attacker = attacker:getId(), at = hitNowMs()}
+			manaScaled[cid] = m
+			if addEvent then
+				addEvent(function(id, mk) if manaScaled[id] == mk then manaScaled[id] = nil end end, 1, cid, m)
+			end
+		end
 		local mult = U.damageMult(C(), true)
 		primaryDamage = math.floor(primaryDamage * mult)
 		if secondaryType ~= COMBAT_HEALING then
@@ -1754,7 +1772,7 @@ function playerHit.onHealthChange(creature, attacker, primaryDamage, primaryType
 	end
 	local run
 	primaryDamage, primaryType, secondaryDamage, secondaryType, run = scaled(creature, attacker, primaryDamage, primaryType,
-		secondaryDamage, secondaryType)
+		secondaryDamage, secondaryType, false)
 	if not run then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
 	end
@@ -1776,7 +1794,7 @@ playerHit:register()
 
 local playerMana = CreatureEvent("ChaosGuildBossPlayerMana")
 function playerMana.onManaChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	local p, pt, s, st = scaled(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+	local p, pt, s, st = scaled(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, true)
 	return p, pt, s, st
 end
 playerMana:register()

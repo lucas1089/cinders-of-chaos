@@ -2,6 +2,8 @@
 -- Live check of O85: Wild Bond cast in the temple said "There is not enough room." ChaosSpell.freeAround never picks a
 -- protection zone tile, so every summon and leap failed there with that line. ChaosSpell.noRoom names the protection
 -- zone instead; this test runs it on a mocked caster and checks that no Chaos spell refuses with the bare room message.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("spell_no_room_test", "find")
 local fails, n = 0, 0
 local function ok(c, m) n = n + 1 if not c then fails = fails + 1; print("FAIL " .. m) end end
 local function read(path) local f = assert(io.open(path, "r")); local t = f:read("*a"); f:close(); return t end

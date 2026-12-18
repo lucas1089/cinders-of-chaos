@@ -4,6 +4,8 @@
 -- module listens on it); the core (name cut, clean, the main quest row, the quest goals, the source order, payload, signature,
 -- the switch); and questguide.lua on a mocked engine: nothing before an `on` hello, the target after it, only changes after
 -- that, `off` stops, staff get nothing, the main quest wins over the goals, a goal when the step names no place, logout clears.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("questguide_test", "ls")
 local fails, checks = 0, 0
 local function ok(cond, what)
 	checks = checks + 1
@@ -61,12 +63,14 @@ end
 local consts = readFile("data/scripts/chaos/chaos_constants.lua")
 local _, named = consts:gsub("ChaosOpcodes[%.%w_]*%s*=%s*123%f[%D]", "")
 eq(named, 1, "the constants file names opcode 123 once")
+local scanned = 0
 local ls = io.popen("ls ../client/overlay/modules 2>/dev/null")
 local others = 0
 for dir in ls:lines() do
 	if dir ~= "game_questguide" then
 		local ph = io.popen("ls ../client/overlay/modules/" .. dir .. "/*.lua 2>/dev/null")
 		for file in ph:lines() do
+			scanned = scanned + 1
 			local s = readFile(file)
 			if s and not file:find("_test.lua", 1, true) and (s:find("[Oo][Pp][Cc][Oo][Dd][Ee][%w_]*%s*=%s*123%f[%D]") or s:find("xtended[%w]*Opcode%(%s*123%f[%D]")) then
 				others = others + 1
@@ -76,6 +80,7 @@ for dir in ls:lines() do
 		ph:close()
 	end
 end
+POSIX.found(scanned, "the client module scripts")
 ls:close()
 eq(others, 0, "no other client module on 123")
 local clientCore = readFile("../client/overlay/modules/game_questguide/questguide_core.lua")

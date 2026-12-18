@@ -80,12 +80,32 @@ local function refresh()
   end
 end
 
+local function sameRows(a, b)
+  if type(a) ~= 'table' or type(b) ~= 'table' or #a ~= #b then
+    return false
+  end
+  for i = 1, #a do
+    if a[i].text ~= b[i].text or a[i].id ~= b[i].id or a[i].heading ~= b[i].heading then
+      return false
+    end
+  end
+  return true
+end
+
 local function fillCombo()
   local combo = child('buildCombo')
   if not combo then
     return
   end
-  rows = AutoBuildView.rows(groups)
+  local nextRows = AutoBuildView.rows(groups)
+  if sameRows(rows, nextRows) and combo.getOptionsCount and combo:getOptionsCount() == #nextRows then
+    return
+  end
+  rows = nextRows
+  if combo.currentMenu and not combo.currentMenu:isDestroyed() then
+    pcall(combo.currentMenu.destroy, combo.currentMenu)
+    combo.currentMenu = nil
+  end
   filling = true
   combo:clearOptions()
   for i, r in ipairs(rows) do
@@ -188,12 +208,17 @@ local function onPick(combo, text, data)
     return
   end
   if r.heading then
-    -- headings are not builds: go back to the previous pick
+    -- headings are not builds: defer restoring previous pick so the popup finishes closing cleanly
     local i = selected and AutoBuildView.indexOf(rows, selected) or AutoBuildView.firstBuild(rows)
     if i then
-      filling = true
-      combo:setCurrentIndex(i)
-      filling = false
+      addEvent(function()
+        local c = child('buildCombo')
+        if c and not c:isDestroyed() then
+          filling = true
+          c:setCurrentIndex(i)
+          filling = false
+        end
+      end)
     end
     return
   end

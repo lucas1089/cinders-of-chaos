@@ -62,6 +62,14 @@ local function now()
 	return os.time()
 end
 
+local function isNoPvp()
+	if Game and Game.getWorldType and WORLD_TYPE_NO_PVP then
+		return Game.getWorldType() == WORLD_TYPE_NO_PVP
+	end
+	return false
+end
+W.isNoPvp = isNoPvp
+
 local function log(text)
 	print("[Chaos guildwar] " .. text)
 end
@@ -471,7 +479,7 @@ function W.declare(player, data)
 		return false, why
 	end
 	local tid, tname = guildByName(data.target)
-	local info = {enabled = c.enabled, guildId = gid, rank = rank, targetId = tid, targetExists = tid ~= nil, stake = terms.stake}
+	local info = {enabled = c.enabled, noPvp = isNoPvp(), guildId = gid, rank = rank, targetId = tid, targetExists = tid ~= nil, stake = terms.stake}
 	if gid and tid and tid ~= gid then
 		info.realm = W.realmOfGuild(gid)
 		info.targetRealm = W.realmOfGuild(tid)
@@ -575,7 +583,7 @@ function W.accept(player, id)
 	local c = cfg()
 	local war = warOf(id)
 	local gid, _, rank = G().guildOf(player)
-	local why = C.answerError({action = "accept", guildId = gid, rank = rank, war = war, bank = gid and bankOf(gid),
+	local why = C.answerError({action = "accept", noPvp = isNoPvp(), guildId = gid, rank = rank, war = war, bank = gid and bankOf(gid),
 		wars = gid and warsOf(gid), seasonBank = seasonBank(player), now = now()}, c)
 	if why then
 		return false, why
@@ -658,7 +666,7 @@ end
 -- reason "limit" | "time" | "surrender" | "disband" | "staff" | "external"; loserSide for surrender / disband
 function W.finish(war, reason, loserSide, byName)
 	local c = cfg()
-	local side = C.outcome(war, reason, loserSide)
+	local side = C.outcome(war, reason, loserSide, isNoPvp())
 	local winner = side == 1 and war.guild1 or side == 2 and war.guild2 or 0
 	local pay = C.settle(war, side, c)
 	local t = now()
@@ -760,7 +768,7 @@ function W.onKill(victim, killer)
 		return
 	end
 	local t = now()
-	local k = {killerGuild = kg:getId(), victimGuild = vg:getId(), killerAccount = killer:getAccountId(),
+	local k = {noPvp = isNoPvp(), killerGuild = kg:getId(), victimGuild = vg:getId(), killerAccount = killer:getAccountId(),
 		victimAccount = victim:getAccountId(), killerIp = killer:getIp(), victimIp = victim:getIp(), killerLevel = killer:getLevel(),
 		victimLevel = victim:getLevel(), killerRealm = W.realmOfPlayer(killer), victimRealm = W.realmOfPlayer(victim), at = t,
 		lastCounted = lastCounted(war, victim:getGuid())}

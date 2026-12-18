@@ -63,22 +63,24 @@ local function backpackOf(player)
 end
 
 local function itemAt(player, path)
-	if type(path) ~= "string" or #path > 32 or not path:match("^%d+[%.%d]*$") then
+	if type(path) ~= "string" or #path == 0 or #path > 32 or not path:match("^%d+(%.%d+)*$") then
 		return nil
 	end
 	local c = backpackOf(player)
-	local item
+	local item, parts = nil, {}
 	for index in path:gmatch("%d+") do
 		if not c then
 			return nil
 		end
-		item = c:getItem(tonumber(index))
+		local n = tonumber(index)
+		item = c:getItem(n)
 		if not item then
 			return nil
 		end
+		parts[#parts + 1] = tostring(n)
 		c = item:isContainer() and item or nil
 	end
-	return item
+	return item, table.concat(parts, ".")
 end
 
 local function walk(player, fn)
@@ -162,18 +164,16 @@ local function slotsOf(player, data)
 	if #slots < 1 or #slots > 3 then
 		return nil, "noRecipe"
 	end
-	local inputs, items, seen = {}, {}, {}
+	local inputs, items, seen, seenItems = {}, {}, {}, {}
 	for i = 1, #slots do
 		local s = type(slots[i]) == "table" and slots[i] or {}
 		local path = tostring(s.path or "")
-		if seen[path] then
+		local item, canon = itemAt(player, path)
+		if not item or not canon or seen[canon] or seenItems[item] or item:getId() ~= tonumber(s.id) then
 			return nil, "noRecipe"
 		end
-		seen[path] = true
-		local item = itemAt(player, path)
-		if not item or item:getId() ~= tonumber(s.id) then
-			return nil, "noRecipe"
-		end
+		seen[canon] = true
+		seenItems[item] = true
 		items[i] = item
 		inputs[i] = K.describe(item, {locked = isLocked})
 	end

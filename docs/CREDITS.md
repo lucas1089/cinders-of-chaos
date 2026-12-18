@@ -1228,7 +1228,7 @@ three steps of each ground class): the same way, one Freesound recording each wh
   - Used for: drawing and animating the boss Vharzul the Verdant Eye and the Ashbound Thrall and Slagback Hound of the Embergut Rift
 - **Google Gemini image model**
   - Licence: the owner's account, under Google's terms for generated content
-  - Used for: redrawing two of our own monsters (the Ice Lich and the Plague Warbringer) as the hunt monsters Crimson Lich and Stormguard of pair 118 (4 directions, an idle and a walk each, from our pictures and text prompts of our own; cleaned and darkened by script, O948), and our two code-drawn chests as the gilded quest chest and the rune-bound event chest of pair 122 (from our pictures and text prompts of our own; cut and cleaned by script, O1032)
+  - Used for: redrawing two of our own monsters (the Ice Lich and the Plague Warbringer) as the hunt monsters Crimson Lich and Stormguard of pair 118 (4 directions, an idle and a walk each, from our pictures and text prompts of our own; cleaned and darkened by script, O948), and our two code-drawn chests as the gilded quest chest and the rune-bound event chest of pair 122 (from our pictures and text prompts of our own; cut and cleaned by script, O1032), and the opening lid of the owner's five elemental chests (three open frames each from the owner's closed pictures and text prompts of our own; cut and aligned by script, art_import/elemental_chests)
 - **Dewral Map Editor**
   - Author: Dewral and the Dewral Map Editor contributors; parts derived from Tibia ImGui Map Editor (its contributors); built-in brush, tileset, item and creature lists derived from OTAcademy/RME
   - Licence: GNU Affero General Public License v3.0 (LICENSE and NOTICE next to the program). Shipped in the Windows package (mapeditor) as our modified build, named Cinders Map Editor: in English, with our speed patches and a self-updater that installs our releases (mapeditor/patches), with the patched source zip of the same build (our patches inside); its About window names this editor, its authors and licence and says that we modified it. Without a build of ours the package ships their release with its source zip and leaves out its self-updater; the package replaces its 10.98 creatures.xml and items.xml with the game's (mapeditor/CHANGES.txt). It brings Qt 6 (LGPL-3.0) and a public-domain part of the LZMA SDK; from patch 0012 (O789) also the JPEG and WebP image plugins of Qt with libjpeg-turbo (IJG and BSD-3-Clause licences) and libwebp (BSD-3-Clause), for the minimap export
@@ -1259,6 +1259,26 @@ three steps of each ground class): the same way, one Freesound recording each wh
   - Licence: Apache-2.0
   - Used for: the Cloudflare tunnel of the game (O826): installed on the server from Cloudflare's package repository by chaos-ctl.sh cf-tunnel-setup; not shipped in the game packages and not kept in this repository
   - Source: https://github.com/cloudflare/cloudflared
+- **Ludo Toolbox**
+  - Author: Ludo AI
+  - Licence: MIT
+  - Used for: reviewing walk cycles of our sprite sheets offline, telemetry and updates off (client/tools/art_studio/magictools/walk.py, test_kit.py); npm package @ludoai/cli 0.4.5, installed by hand for art review; not distributed with the client and not kept in this repository
+  - Source: https://github.com/Ludo-AI/ludo-cli
+- **jfxr**
+  - Author: Thomas ten Cate
+  - Licence: BSD-3-Clause
+  - Used for: sketching interface sound cues (client/tools/art_studio/magictools/cues.cjs); npm package jfxr 0.13.0, installed by hand for review; no rendered sound ships; not distributed with the client and not kept in this repository
+  - Source: https://github.com/ttencate/jfxr
+- **Pixelorama**
+  - Author: Orama Interactive
+  - Licence: MIT
+  - Used for: an optional desktop editor for our sprite sheets with our palette cinders.gpl (client/tools/art_studio/magictools/README.md); not distributed with the client and not kept in this repository
+  - Source: https://pixelorama.org/
+- **MagicTools**
+  - Author: Ellison Leão and the MagicTools contributors
+  - Licence: MIT
+  - Used for: the curated list of game development tools the art review kit was chosen from (client/tools/art_studio/magictools/README.md); not distributed with the client and not kept in this repository
+  - Source: https://github.com/ellisonleao/magictools
 
 <!-- credits:end -->
 

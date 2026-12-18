@@ -28,6 +28,8 @@ ChaosKitDialog
     margin-bottom: 12
     menu-height: 160
     menu-scroll: true
+    menu-scroll-step: 24
+    mouse-scroll: false
 
   ChaosKitButton
     id: cancelButton

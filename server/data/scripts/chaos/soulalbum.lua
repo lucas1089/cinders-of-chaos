@@ -389,6 +389,9 @@ function login.onLogin(player)
 		if not ok then
 			print("[ChaosSoulAlbum] login: " .. tostring(err))
 		end
+		if Chaos.send then
+			Chaos.send(player, OPCODE, "hello", {})
+		end
 	end
 	return true
 end

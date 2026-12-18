@@ -10,6 +10,7 @@ local OPCODE = 179
 local window
 local album, page
 local current -- the key of the page shown
+local enabled = false -- true once the server sends hello or album (soulalbum_config.lua enabled; off in beta S2)
 local handlers = {}
 local bestiaryTab
 
@@ -100,7 +101,7 @@ local function renderPage()
 end
 
 function show()
-  if not alive(window) then return end
+  if not enabled or not alive(window) then return end
   window:show()
   window:raise()
   window:focus()
@@ -120,24 +121,6 @@ function recycle()
   send('recycle', { cards = withCards() })
 end
 
-local function onMessage(protocol, opcode, msg)
-  if type(msg) ~= 'table' then return end
-  local data = type(msg.data) == 'table' and msg.data or nil
-  if msg.action == 'album' then
-    album = data
-    renderAlbum()
-  elseif msg.action == 'page' then
-    page = data
-    current = data and type(data.k) == 'string' and data.k or current
-    renderPage()
-    renderAlbum()
-  elseif msg.action == 'msg' and data and type(data.text) == 'string' and alive(window) then
-    -- the server's answer (already in the player's language) on the caption line until the next album
-    window.titleLabel:setText(data.text:sub(1, 160))
-    window.titleLabel:setColor(data.ok and SoulAlbumView.COLOR_FULL or SoulAlbumView.COLOR_ERROR)
-  end
-end
-
 -- ---------------------------------------------------------------- the Bestiary window's tab
 local function addBestiaryTab()
   if alive(bestiaryTab) then return end
@@ -153,14 +136,53 @@ local function addBestiaryTab()
   tabs:setWidth(tabs:getWidth() + bestiaryTab:getWidth() + bestiaryTab:getMarginRight())
 end
 
+local function removeBestiaryTab()
+  if not alive(bestiaryTab) then
+    bestiaryTab = nil
+    return
+  end
+  local tabs = bestiaryTab:getParent()
+  local w = bestiaryTab:getWidth() + bestiaryTab:getMarginRight()
+  bestiaryTab:destroy()
+  bestiaryTab = nil
+  if tabs then pcall(function() tabs:setWidth(tabs:getWidth() - w) end) end
+end
+
+local function onMessage(protocol, opcode, msg)
+  if type(msg) ~= 'table' then return end
+  if msg.action == 'hello' then
+    enabled = true
+    addBestiaryTab()
+    return
+  end
+  local data = type(msg.data) == 'table' and msg.data or nil
+  if msg.action == 'album' then
+    enabled = true
+    addBestiaryTab()
+    album = data
+    renderAlbum()
+  elseif msg.action == 'page' then
+    page = data
+    current = data and type(data.k) == 'string' and data.k or current
+    renderPage()
+    renderAlbum()
+  elseif msg.action == 'msg' and data and type(data.text) == 'string' and alive(window) then
+    -- the server's answer (already in the player's language) on the caption line until the next album
+    window.titleLabel:setText(data.text:sub(1, 160))
+    window.titleLabel:setColor(data.ok and SoulAlbumView.COLOR_FULL or SoulAlbumView.COLOR_ERROR)
+  end
+end
+
 -- ---------------------------------------------------------------- lifecycle
 local function onGameStart()
   album, page, current = nil, nil, nil
-  addBestiaryTab()
+  if enabled then addBestiaryTab() end
 end
 
 local function onGameEnd()
+  enabled = false
   hide()
+  removeBestiaryTab()
   album, page, current = nil, nil, nil
 end
 
@@ -182,12 +204,8 @@ end
 function terminate()
   if handlers.game then disconnect(g_game, handlers.game) end
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
-  if alive(bestiaryTab) then
-    local tabs = bestiaryTab:getParent()
-    local w = bestiaryTab:getWidth() + bestiaryTab:getMarginRight()
-    bestiaryTab:destroy()
-    if tabs then pcall(function() tabs:setWidth(tabs:getWidth() - w) end) end
-  end
+  enabled = false
+  removeBestiaryTab()
   if alive(window) then window:destroy() end
   window, album, page, current, bestiaryTab = nil, nil, nil, nil, nil
   handlers = {}

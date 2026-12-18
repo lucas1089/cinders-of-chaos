@@ -884,6 +884,36 @@ barTick = function()
   if la:isVisible() ~= (st.bar and not la.chaosHidden) then la:setVisible(st.bar and not la.chaosHidden) end
 end
 
+-- the guard of the sign-in panel: on the login screen with no splash, no game, no character list and no window or
+-- message box of its own, a hidden panel comes back after 3 s (a player saw the scene and no way to sign in,
+-- 2026-12-17); any other visible widget on the root holds it off, so a connecting or error box keeps the screen
+local PANEL_GUARD_S = 3
+local panelGone = 0
+local GUARD_KEEP = { enterGame = true, topMenu = true }
+
+local function otherWindowShown()
+  for _, c in ipairs(root:getChildren()) do
+    if c ~= bg and c:isVisible() and not c:isPhantom() and not GUARD_KEEP[c:getId()] then return true end
+  end
+  return false
+end
+
+local function guardPanel(dt)
+  if state.splash or g_game.isOnline() or g_game.isLogging() or not alive(enterGame) or enterGame:isVisible() or G.characters
+      or (CharSelect and CharSelect.isVisible and CharSelect.isVisible()) or otherWindowShown() then
+    panelGone = 0
+    return
+  end
+  panelGone = panelGone + dt
+  if panelGone < PANEL_GUARD_S then return end
+  panelGone = 0
+  g_logger.warning('[chaos_login] the sign-in panel was hidden with nothing else on screen; showing it again')
+  if EnterGame and EnterGame.show then try(EnterGame.show) end
+  if not enterGame:isVisible() then enterGame:show() end
+  enterGame:raise()
+  try(syncVisibility)
+end
+
 local function tick()
   if not alive(bg) or not bg:isVisible() then
     animEvent = nil -- asleep while the login screen is hidden; its onVisibilityChange wakes it
@@ -891,6 +921,7 @@ local function tick()
   end
   animEvent = scheduleEvent(tick, 50)
   clock = clock + 0.05
+  try(guardPanel, 0.05)
   local artWeight = 1
   if LoginScene and LoginScene.isActive() then
     LoginScene.tick(0.05)
@@ -1007,11 +1038,18 @@ local function reveal()
   -- a login that did not go through the splash (a script, a launcher) leaves it waiting with the keyboard grabbed: the
   -- first key in the game then showed the login panel next to the game
   if inGame() then return end
-  if modules.client_background and modules.client_background.showPanel then modules.client_background.showPanel() end
-  if EnterGame and EnterGame.show then EnterGame.show() end
-  relayout()
-  syncVisibility()
-  fadeIn()
+  -- each step on its own: an error in one of them left the screen with no sign-in panel at all (a player, 2026-12-17)
+  if modules.client_background and modules.client_background.showPanel then try(modules.client_background.showPanel) end
+  if EnterGame and EnterGame.show then try(EnterGame.show) end
+  if alive(enterGame) and not enterGame:isVisible() then
+    g_logger.warning('[chaos_login] EnterGame.show left the panel hidden; showing it directly')
+    enterGame:show()
+    enterGame:raise()
+    try(enterGame.focus, enterGame)
+  end
+  try(relayout)
+  try(syncVisibility)
+  try(fadeIn)
 end
 
 local function startSplash()

@@ -184,7 +184,7 @@ if os.environ.get('STUB_SEEN_SERVER'):
     open(os.environ['STUB_SEEN_SERVER'], 'w').write(os.path.realpath(server) + '\n')
 print('[ok] files')
 '''
-PUBLISH = '#!/usr/bin/env bash\necho "publish $* site=${CHAOS_SITE_DIR:-}" >> "$STUB/calls"\n'
+PUBLISH = '#!/usr/bin/env bash\necho "publish $* site=${CHAOS_SITE_DIR:-} prefetched=${CHAOS_PREFETCHED_WIN_ZIP:-}" >> "$STUB/calls"\n'
 SITE = '#!/usr/bin/env bash\necho "site $*" >> "$STUB/calls"\n'
 BOTCTL = '#!/usr/bin/env bash\necho "ctl $*" >> "$STUB/calls"\n[ -z "${STUB_BOT_FAIL:-}" ]\n'
 
@@ -719,8 +719,10 @@ def test_map():
         check(len(backups) == 1 and backups[0].startswith('map.otbm.')
               and read(os.path.join(w.kit, 'map-backups', backups[0])) == old_map, 'map: the old map kept %r' % backups)
         order = [w.pos('backup'), w.pos('install --no-sql'), w.pos('systemctl stop chaos-server'),
-                 w.pos('systemctl restart chaos-server')]
-        check(all(i >= 0 for i in order) and order == sorted(order), 'map: backup, install, stop, restart %r' % order)
+                 w.pos('systemctl start chaos-server')]
+        check(all(i >= 0 for i in order) and order == sorted(order)
+              and w.pos('install --only sql') == -1 and w.pos('systemctl restart chaos-server') == -1,
+              'map: backup, install, stop, start (no sql/second restart) %r' % order)
         i_map = out.find('map master version 1 in place')
         check(0 <= i_map < out.find('install_all.py (every step') < out.find('stopping chaos-server'),
               'map: replaced on the staging copy before install_all and before the stop', out)
@@ -852,9 +854,10 @@ def test_staging():
         rc = w.run('apply', '--no-client', '--no-downloads', '--no-site', extra={'CHAOS_STAGING': '0'})
         check(rc == 0 and 'RESULT ok' in w.out, 'staging off: apply ok', w.out)
         order = [w.pos('backup'), w.pos('systemctl stop chaos-server'), w.pos('install --no-sql'),
-                 w.pos('systemctl start chaos-server'), w.pos('install --only sql'), w.pos('systemctl restart chaos-server')]
-        check(all(i >= 0 for i in order) and order == sorted(order), 'staging off: backup, stop, install, start, sql, restart '
-              '%r' % order, '\n'.join(w.calls))
+                 w.pos('systemctl start chaos-server')]
+        check(all(i >= 0 for i in order) and order == sorted(order)
+              and w.pos('install --only sql') == -1 and w.pos('systemctl restart chaos-server') == -1,
+              'staging off: server/sql unchanged skips --only sql and second restart %r' % order, '\n'.join(w.calls))
         check(not os.path.exists(live + '.old') and read(os.path.join(live, 'tfs')) == 'engine 47\n',
               'staging off: no second folder, the engine replaced in place')
         w.release(48, 'BROKEN engine 48\n')
@@ -1024,6 +1027,51 @@ def test_shallow():
         shutil.rmtree(w.root, ignore_errors=True)
 
 
+def test_speed_optimizations():
+    """Update speedups: single changelog, single Windows zip download across Steps 8+9, sql skipped unless
+    server/sql/ changed, and staging skips tfs.antes-* while keeping *.otbm.bak."""
+    w = World()
+    try:
+        write(os.path.join(w.server, 'tfs.antes-45'), 'stale engine\n', 0o755)
+        bak_path = os.path.join(w.server, 'data/world/map.otbm.bak')
+        write(bak_path, 'base map\n')
+        bak_ino = os.stat(bak_path).st_ino
+        w.release(47, 'engine 47\n')
+        w.push('First release', {'server/tools/version.txt': 'v2\n'})
+        rc = w.run('apply')
+        check(rc == 0 and 'RESULT ok' in w.out, 'speed: first apply ok', w.out)
+        check(w.out.count('changelog:') == 1, 'speed: changelog runs once per apply', w.out)
+        check(w.out.count('download CindersOfChaos-Client-Windows.zip') == 1
+              and 'reuse CindersOfChaos-Client-Windows.zip' in w.out,
+              'speed: Windows client zip downloaded once across Steps 8 and 9', w.out)
+        check(any(c.startswith('publish -- winpkg-47') and 'prefetched=' in c and not c.endswith('prefetched=')
+                  for c in w.calls),
+              'speed: publish_client_update receives CHAOS_PREFETCHED_WIN_ZIP', '\n'.join(w.calls))
+        check(not os.path.exists(os.path.join(w.server, 'tfs.antes-45')),
+              'speed: staging excludes old tfs.antes-* backups')
+        check(os.path.isfile(bak_path) and os.stat(bak_path).st_ino == bak_ino,
+              'speed: staging hardlinks data/world/*.otbm.bak')
+
+        # Non-SQL code change skips --only sql and the second TFS restart
+        w.push('Lua only tweak', {'server/tools/version.txt': 'v3\n'})
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site')
+        check(rc == 0 and 'RESULT ok' in w.out, 'speed: non-sql apply ok', w.out)
+        check('skipping --only sql and second restart' in w.out
+              and w.pos('install --only sql') == -1 and w.pos('systemctl restart chaos-server') == -1
+              and w.pos('systemctl start chaos-server') >= 0,
+              'speed: unchanged server/sql/ skips --only sql and second restart', w.out)
+
+        # Changing server/sql/ triggers --only sql and systemctl restart again
+        w.push('Add sql table', {'server/sql/chaos_speed_test.sql': '-- test table\n'})
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site')
+        check(rc == 0 and 'RESULT ok' in w.out, 'speed: sql change apply ok', w.out)
+        order = [w.pos('systemctl start chaos-server'), w.pos('install --only sql'), w.pos('systemctl restart chaos-server')]
+        check(all(i >= 0 for i in order) and order == sorted(order),
+              'speed: server/sql/ change runs start -> --only sql -> restart %r' % order, '\n'.join(w.calls))
+    finally:
+        shutil.rmtree(w.root, ignore_errors=True)
+
+
 def main():
     test_rates_tool()
     test_flow()
@@ -1032,6 +1080,7 @@ def main():
     test_at_save()
     test_map()
     test_shallow()
+    test_speed_optimizations()
     print('chaos_kit_update_test: %d failures' % len(FAILS))
     return 1 if FAILS else 0
 

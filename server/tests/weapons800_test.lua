@@ -3,6 +3,8 @@
 -- on the equipment sets' curve of each level, the weapons are class loot bases of their family and NOT in the sets' level gear
 -- pool, the own loot rows reach the monster types once (mocked MonsterType / ItemType / Loot) and are skipped while the items
 -- are not installed (the client pair guard), and the weapon audit counts them.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("weapons800_test", "find", "sort")
 dofile("data/scripts/chaos/chaos_constants.lua")
 local W = dofile("data/lib/chaos_weapons800.lua")
 local CL = dofile("data/lib/chaos_class_loot.lua")
@@ -123,6 +125,7 @@ end
 -- ------------------------------------------------------------------ the weapon audit counts them (every class 6+ from 700 up)
 WEAPON_COVERAGE_NO_MAIN = true
 local C = dofile("tools/weapon_coverage.lua")
+POSIX.found(next(C.chaosMonsterLoot()) and 1 or 0, "the loot of the Chaos monster files")
 local D = C.load(cfg)
 local A = C.audit(cfg, D)
 for _, row in ipairs(A.rows) do

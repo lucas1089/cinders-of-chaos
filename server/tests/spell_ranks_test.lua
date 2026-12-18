@@ -1,6 +1,8 @@
 -- Run from the server/ folder: luajit tests/spell_ranks_test.lua && lua5.3 tests/spell_ranks_test.lua (CI runs both)
 -- O686 phase 2: the spell rank core (spell_ranks_core.lua, numbers in spell_ranks_config.lua), the read API of
 -- data/lib/chaos_spell_ranks.lua, and the places the opcode, the storage block and the table were taken.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("spell_ranks_test", "ls")
 
 local checks, fails = 0, 0
 local function ok(cond, what)
@@ -393,10 +395,12 @@ do
 	end
 	-- no client module and no other script names 168 as an opcode; no script other than ours and the constants names a key of the block
 	local used = {}
+	local scanned = 0
 	local ls = io.popen("ls ../client/overlay/modules 2>/dev/null")
 	for dir in ls:lines() do
 		local ph = io.popen("ls ../client/overlay/modules/" .. dir .. "/*.lua 2>/dev/null")
 		for file in ph:lines() do
+			scanned = scanned + 1
 			local s = read(file)
 			if not file:find("_test.lua", 1, true) and (s:find("[Oo]pcode[%w_]*%s*=%s*168%f[%D]") or s:find("xtended[%w]*Opcode%(%s*168%f[%D]")) then
 				used[#used + 1] = file
@@ -404,9 +408,12 @@ do
 		end
 		ph:close()
 	end
+	POSIX.found(scanned, "the client module scripts")
 	ls:close()
+	local scanned = 0
 	local ps = io.popen("ls data/scripts/chaos/*.lua data/lib/*.lua")
 	for file in ps:lines() do
+		scanned = scanned + 1
 		local s = read(file)
 		if not file:find("chaos_constants.lua", 1, true) and not file:find("spell_ranks", 1, true) and (s:find("[Oo]pcode[%w_]*%s*=%s*168%f[%D]") or s:find("sendExtendedOpcode%(%s*168%f[%D]")) then
 			used[#used + 1] = file
@@ -416,6 +423,7 @@ do
 			used[#used + 1] = file .. " (storage block)"
 		end
 	end
+	POSIX.found(scanned, "the Chaos scripts and libs")
 	ps:close()
 	eq(#used, 0, "168 and the block 7107000 - 7108099 are free: " .. table.concat(used, ", "))
 	-- the storage block is inside the Chaos range and holds the keys of the design

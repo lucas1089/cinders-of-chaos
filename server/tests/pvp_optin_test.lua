@@ -6,6 +6,8 @@
 -- guild war pass whatever the switch says; the switch through the opcode and through the Info & Services command "pvp" waits 10 s, a fight cancels it,
 -- off is refused with a white skull; the name plate carries the mark; ChaosSpell.canAttack of the spell scripts holds the
 -- same rule with and without the ChaosPvpOptIn global (the mirror); enabled = false lets every hit through.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("pvp_optin_test", "grep")
 local nconst = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then
@@ -65,27 +67,33 @@ for line in readme:gmatch("[^\n]+") do
 	end
 end
 -- no other Lua file of the server names a key of the block
+local scanned = 0
 for _, f in ipairs({"data/scripts/chaos", "data/lib", "data/spells/chaos"}) do
 	local pipe = io.popen('grep -rlE "71033[3][0-9]" ' .. f .. ' 2>/dev/null')
 	if pipe then
 		for path in pipe:lines() do
+			scanned = scanned + 1
 			check(path:find("pvp_optin", 1, true) ~= nil or path:find("chaos_constants", 1, true) ~= nil, path .. " names a key of the PvP block")
 		end
 		pipe:close()
 	end
 end
+POSIX.found(scanned, "the files naming the PvP block (pvp_optin at least)")
 check(readme:find("## PvP by choice (O986)", 1, true) ~= nil, "README section")
 check(readme:find("| 105 | `pvpOptIn`", 1, true) ~= nil, "README opcode row")
 do
 	local f = io.open("../client/overlay/modules/game_pvpswitch/pvpswitch.lua")
 	check(f ~= nil and f:read("*a"):find("OPCODE = 105", 1, true) ~= nil, "the client module names 105")
 	-- no other client module names 105 as its opcode
+	local scanned = 0
 	local p = io.popen("grep -rlE 'OPCODE[A-Z_]* = 105\\b' ../client/overlay/modules 2>/dev/null")
 	local others = p and p:read("*a") or ""
 	if p then p:close() end
 	for line in others:gmatch("[^\n]+") do
+		scanned = scanned + 1
 		check(line:find("game_pvpswitch", 1, true) ~= nil, "105 also named by " .. line)
 	end
+	POSIX.found(scanned, "the client modules naming 105 (game_pvpswitch at least)")
 end
 local pt = dofile("data/scripts/chaos/i18n_strings.lua")["pt-BR"]
 for k, v in pairs(cfg.messages) do

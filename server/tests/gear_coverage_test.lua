@@ -1,6 +1,8 @@
 -- Run from the server/ folder: luajit tests/gear_coverage_test.lua (and lua5.3; CI runs both)
 -- The gear coverage audit (tools/gear_coverage.lua, gear_coverage_config.lua): the slots, the flags, the known gaps,
 -- the README markers, the fairness of the weapon drops, and the real data passes.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("gear_coverage_test", "find", "sort")
 
 local n = 0
 local function eq(a, b, m)

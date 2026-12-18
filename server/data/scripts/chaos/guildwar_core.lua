@@ -105,6 +105,9 @@ function C.declareError(info, cfg)
 	if not cfg.enabled or info.enabled == false then
 		return "Guild wars are closed."
 	end
+	if info.noPvp then
+		return "Guild wars are closed on a non-PvP world."
+	end
 	if not info.guildId or info.guildId == 0 then
 		return "You are not in a guild."
 	end
@@ -186,6 +189,9 @@ function C.answerError(info, cfg)
 			return "That offer expired."
 		end
 		if a == "accept" then
+			if info.noPvp then
+				return "Guild wars are closed on a non-PvP world."
+			end
 			if (info.wars or 0) > (cfg.maxWars or 3) then
 				return string.format("Your guild already has %d wars.", cfg.maxWars)
 			end
@@ -246,6 +252,9 @@ function C.killVerdict(k, war, cfg)
 	if C.timeUp(war, k.at or 0) then
 		return false, "war over"
 	end
+	if k.noPvp then
+		return false, "no-pvp"
+	end
 	local r = cfg.kills or {}
 	if r.sameAccount and k.killerAccount and k.killerAccount ~= 0 and k.killerAccount == k.victimAccount then
 		return false, "same account"
@@ -290,8 +299,12 @@ end
 
 -- ---------------------------------------------------------------- the end
 -- reason: "limit" | "time" | "surrender" | "disband" | "staff" | "external"; loserSide: the side that surrendered or
--- disbanded. Returns the winner side (0 = draw) and the reason.
-function C.outcome(war, reason, loserSide)
+-- disbanded; noPvp: true on a non-PvP world (F4 contingency: wars end in a draw with full stake refund on time / staff).
+-- Returns the winner side (0 = draw) and the reason.
+function C.outcome(war, reason, loserSide, noPvp)
+	if noPvp and (reason == "time" or reason == "staff") then
+		return 0, reason
+	end
 	if (reason == "surrender" or reason == "disband") and (loserSide == 1 or loserSide == 2) then
 		return 3 - loserSide, reason
 	end

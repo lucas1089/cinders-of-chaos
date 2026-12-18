@@ -6,7 +6,7 @@ Os 8 posts da fase 1 do calendário pré-lançamento, prontos para copiar. Todos
 
 ## Antes de postar
 
-- **Discord:** troque {DISCORD} pelo link do servidor.
+- **Discord:** o link de convite é https://discord.gg/xmGEdHxFM. Ele expira por volta de 16/01/2027. Depois disso, troque pelo convite novo.
 - **Plataforma:** os textos dizem só PC (Windows e Linux), como o kit do beta, porque o cliente de Android está pausado. O dono confirmou isso em 17/12.
 - **Imagens com data:** use os arquivos com "29jan" no nome, da pasta Kit de mídia do beta (jan 2027). Os posts do kit de novembro (post/beta-1080 e os posters) só trazem a data depois que o PR 687 for mergeado.
 - **Gravações:** terça (timelapse do mapa) e sexta (antes e depois do Ranger) pedem vídeo novo. Cada um tem um vídeo pronto do kit como plano B.
@@ -32,7 +32,7 @@ Por que adiar? Porque o jogo que eu queria mostrar ainda não estava pronto. At�
 
 Até o dia 29 eu mostro tudo sendo feito, aqui e no Discord. O beta continua grátis, sem chave e sem convite, no PC.
 
-Discord: {DISCORD} · www.cindersofchaos.com
+Discord: https://discord.gg/xmGEdHxFM · www.cindersofchaos.com
 
 \#mmorpg #arpg #rpg #fantasiasombria #pixelart #indiegame #gamerbr #opentibia
 
@@ -44,7 +44,7 @@ Why the wait? The game I wanted to show you wasn't ready yet. Until then I'm bui
 
 Until the 29th I'll show it all being made, here and on Discord. The beta stays free, no key and no invite, on PC.
 
-Discord: {DISCORD} · www.cindersofchaos.com
+Discord: https://discord.gg/xmGEdHxFM · www.cindersofchaos.com
 
 \#mmorpg #arpg #rpg #darkfantasy #pixelart #indiegame #opentibia
 
@@ -116,7 +116,7 @@ O que entrou esta semana:
 - Os chefes da campanha batem menos forte, sem mudar vida, fases ou mecânicas.
 - O Ranger leva 18% menos dano de monstros (só PvE).
 
-Grátis, sem chave, no PC (Windows e Linux). Discord: {DISCORD} · www.cindersofchaos.com
+Grátis, sem chave, no PC (Windows e Linux). Discord: https://discord.gg/xmGEdHxFM · www.cindersofchaos.com
 
 **Thread reply (en)**
 
@@ -130,7 +130,7 @@ What landed this week:
 - Campaign bosses hit less hard, with the same health, phases and mechanics.
 - The Ranger takes 18% less damage from monsters (PvE only).
 
-Free, no key, on PC (Windows and Linux). Discord: {DISCORD} · www.cindersofchaos.com
+Free, no key, on PC (Windows and Linux). Discord: https://discord.gg/xmGEdHxFM · www.cindersofchaos.com
 
 **Listas de servidores:** troque o título da página por "Cinders of Chaos | 10.98 | Beta aberto em 29/01 às 15h | 7 classes, árvore passiva, Rifts". Só dê "up" onde a seção permitir.
 
@@ -191,7 +191,7 @@ Cinders of Chaos é um RPG de ação online de fantasia sombria, em pixel art, f
 
 O beta aberto é na sexta, 29/01/2027, às 15h (Brasília): grátis, sem chave, no PC (Windows e Linux). Quem jogar ganha o título Beta Tester no lançamento.
 
-www.cindersofchaos.com · Discord: {DISCORD}
+www.cindersofchaos.com · Discord: https://discord.gg/xmGEdHxFM
 
 ## Dom 20/12: resumo da semana
 

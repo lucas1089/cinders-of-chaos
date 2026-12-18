@@ -8,6 +8,8 @@
 -- the tick, the Celebrant is placed, the buff, the gift once a character and at most accountPerDay of an account, testers
 -- refused, the shop (tokens, owned cosmetic), the boss called once with its options, the window shuts and the tokens turn
 -- into bank gold. Fakes only: no real character or guild.
+local POSIX = dofile("tests/lib/posix.lua")
+POSIX.need("aniversario_test", "grep")
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -57,12 +59,15 @@ for _, op in ipairs({1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 201, 202, 14
 	check(op ~= 148, "148 is a reserved opcode " .. op)
 end
 do
+	local scanned = 0
 	local p = io.popen("grep -rlE 'OPCODE *= *148\\b|registerExtendedOpcode\\(148\\b' ../client/overlay/modules 2>/dev/null")
 	local out = p and p:read("*a") or ""
 	if p then p:close() end
 	for line in out:gmatch("[^\n]+") do
+		scanned = scanned + 1
 		check(line:find("game_aniversario", 1, true) ~= nil, "opcode 148 named by " .. line)
 	end
+	POSIX.found(scanned, "the client modules naming 148 (game_aniversario at least)")
 	local f = io.open("../client/overlay/modules/game_aniversario/aniversariologic.lua")
 	check(f ~= nil, "the client module")
 	if f then

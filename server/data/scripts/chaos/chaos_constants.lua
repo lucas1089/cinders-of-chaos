@@ -676,6 +676,7 @@ Chaos.bank = {
 	starWithdrawMax = 1000, -- the client UI caps a withdraw at 1000 per action; enforced here too
 	maxAmount = 2000000000, -- sanity cap on a single operation
 	transferMinLevel = 1,
+	goldAlert = {minAmount = 100000, maxLevel = 30}, -- staff log only, per transfer; nil disables
 	rateLimitMs = 300 -- one money request (deposit, withdraw, all, transfer) per this many ms; opening has its own key
 }
 
@@ -1952,23 +1953,26 @@ function Chaos.giveOrInbox(player, itemId, count)
 	return given, given < count and Chaos.giveToInbox(player, itemId, count - given) or 0
 end
 
--- Resolve a player name to guid (online or offline). Returns guid, canonicalName or nil.
-function Chaos.findPlayer(name)
+-- Resolve a player name to guid (online or offline). Returns guid, canonicalName, online player and (when requested) level.
+function Chaos.findPlayer(name, withLevel)
+	withLevel = withLevel == true -- a trailing gsub also returns its replacement count
 	if type(name) ~= "string" or name == "" or #name > 29 then
 		return nil
 	end
 	local online = Player(name)
 	if online then
-		return online:getGuid(), online:getName(), online
+		return online:getGuid(), online:getName(), online, withLevel and online:getLevel() or nil
 	end
-	local resultId = db.storeQuery("SELECT `id`, `name` FROM `players` WHERE `name` = " .. db.escapeString(name) .. " LIMIT 1")
+	local fields = withLevel and "`id`, `name`, `level`" or "`id`, `name`"
+	local resultId = db.storeQuery("SELECT " .. fields .. " FROM `players` WHERE `name` = " .. db.escapeString(name) .. " LIMIT 1")
 	if not resultId then
 		return nil
 	end
 	local guid = result.getNumber(resultId, "id")
 	local canonical = result.getString(resultId, "name")
+	local level = withLevel and result.getNumber(resultId, "level") or nil
 	result.free(resultId)
-	return guid, canonical, nil
+	return guid, canonical, nil, level
 end
 
 -- Lazily load a data file that sits next to the scripts (guarded by the file itself).

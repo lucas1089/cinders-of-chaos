@@ -117,6 +117,7 @@ function Widget:getLayout() return nil end
 function Widget:recursiveGetChildByPos() return self._hitChild end
 function Widget:getClassName() return self._class or 'UIWidget' end
 function Widget:setImageSource(s) self._image = s end
+function Widget:getImageSource() return self._image or '' end
 function Widget:setImageClip() end
 function Widget:setClipping(v) self._clip = v end
 function Widget:getChildCount() return #self._children end
@@ -144,6 +145,7 @@ local function buildBase()
     local bar = add(panel, 'actionbar.' .. i, 800, 36)
     bars[i] = bar
     bar._visible = i == 1
+    bar._image = '/images/ui/actionbar_background'
     local tab = add(bar, 'tabBar', 800, 36)
     bar.tabBar = tab
     for n = 1, 50 do
@@ -415,6 +417,7 @@ logout()
 local old = bars[1]
 old:destroy()
 local fresh = add(panel, 'actionbar.1', 800, 36)
+fresh._image = '/images/ui/actionbar_background'
 bars[1] = fresh
 panel:moveChildToIndex(fresh, 1)
 fresh.tabBar = add(fresh, 'tabBar', 800, 36)
@@ -456,6 +459,7 @@ expectWorking('after a cut end chain')
 do
   bars[1]:destroy()
   local fresh2 = add(panel, 'actionbar.1', 800, 36)
+  fresh2._image = '/images/ui/actionbar_background'
   bars[1] = fresh2
   panel:moveChildToIndex(fresh2, 1)
   fresh2.tabBar = add(fresh2, 'tabBar', 800, 36)
@@ -499,6 +503,36 @@ do
   logout()
   check(btn(9):isExplicitlyVisible(), 'row: a slot hidden by the hotbar is shown again when the bar goes back')
   login()
+end
+
+-- detached Q/E frame separation, transparent bar background, and default Everfull potions
+do
+  local frame = frameOf()
+  local body = frame:getChildById('body')
+  check(body._p.width < frame._p.width and body._p.ml > 0, 'detached bar: body excludes outer Q/E pods')
+  check(bars[1]._image == '', 'adopted base bar background cleared so gaps stay transparent')
+  logout()
+  local restoredImg = bars[1]._image
+  check(restoredImg ~= '', 'base bar background restored on logout')
+
+  local setupCalls = 0
+  Options = {
+    currentHotkeySetName = 'Knight',
+    actionBarOptions = { mappings = {} },
+    actionBarMappings = nil,
+    array = { hotkeyOptions = { hotkeySets = { Knight = { chatOn = {}, chatOff = {}, actionBarOptions = { mappings = {} } } } } },
+  }
+  Options.actionBarOptions = Options.array.hotkeyOptions.hotkeySets.Knight.actionBarOptions
+  Options.actionBarMappings = Options.actionBarOptions.mappings
+  modules.game_actionbar = { setupActionBar = function(n) if n == 1 then setupCalls = setupCalls + 1 end end }
+  login()
+  local maps = Options.actionBarMappings
+  check(#maps == 2 and maps[1].actionsetting.useObject == 38645 and maps[2].actionsetting.useObject == 38649,
+    'default Everfull Health (38645) and Mana (38649) potions seeded on Q and E')
+  check(setupCalls >= 1, 'actionbar rebuilt to show default Q/E potions')
+  logout()
+  Options = nil
+  modules.game_actionbar = nil
 end
 
 os.exit(fails == 0 and 0 or 1)
