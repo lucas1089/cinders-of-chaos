@@ -164,6 +164,7 @@ return {
 	-- every kit's backpack also gets these
 	common = {
 		backpackId = 1988, -- backpack
+		backpackSlots = 50, -- containerSize patched into items.xml by tools/patch_starter_backpack.py (owner 2026-12-18)
 		items = {
 			{id = 2789, count = 20}, -- brown mushrooms (light: ham weighs 20 oz a piece)
 			{id = 2120, count = 1}, -- rope

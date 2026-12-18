@@ -155,6 +155,12 @@ local function sendSettings(player, open)
 		counts = countsOf(player)})
 end
 
+function F.openWindow(player)
+	if player then
+		sendSettings(player, true)
+	end
+end
+
 local function saveSettings(player, s)
 	player:setStorageValue(ST.lootFilter, F.pack(s))
 	player:setStorageValue(cfg().routeStorage, F.packRoutes(s.routes))
@@ -753,6 +759,15 @@ function F.flies(item, corpse)
 	return decideItem(item, itemInfo(item), settingsOf(owner), decisionCtx(owner, corpse), corpse) == "explode"
 end
 
+-- pouches.lua (2.7) asks it before moving any corpse item: only items whose loot filter decision is "loot" may be
+-- autolooted into a pouch, even if the hold bag step could not move the item out of the corpse.
+function F.allowsAutoLoot(owner, item, corpse)
+	if not owner or not item or not corpse then
+		return true
+	end
+	return decideItem(item, itemInfo(item), settingsOf(owner), decisionCtx(owner, corpse), corpse) == "loot"
+end
+
 -- 2.5: one action per item. "sell" is sold now (the gold to the bank: autosell.lua A.sellItems); "hide", "show" and "explode" are
 -- held back from every auto step of the chain (the pouches 2.7, the base autoloot list 3, the autoloot pickup 3.5) and put back at
 -- 4.5; "loot" stays for the auto steps. What nobody takes stays in the bag (the fallback); "explode" flies at 98.
@@ -798,7 +813,7 @@ local function snapshot(monster, corpse)
 				end
 				current.bags[#current.bags + 1] = bag
 			end
-			item:moveTo(bag)
+			item:moveTo(bag, FLAG_NOLIMIT or 1)
 		end
 	end
 end
@@ -849,7 +864,7 @@ local function finish(monster, corpse)
 	end
 	for _, bag in ipairs(drop.bags or {}) do
 		for _, item in ipairs(bag:getItems()) do
-			item:moveTo(corpse)
+			item:moveTo(corpse, FLAG_NOLIMIT or 1)
 		end
 		bag:remove()
 	end

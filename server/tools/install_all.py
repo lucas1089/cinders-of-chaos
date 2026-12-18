@@ -238,6 +238,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   depot        tools/patch_base_depot.py         the retired depot: the old depot boxes pickupable in items.otb and named "depot tab n"
                in items.xml, the locker hook (the depot moves into the stash) and the move hook in Player:onMoveItem
                (README "Depot (retired)")
+  starterbackpack tools/patch_starter_backpack.py  starter backpack (newplayer_config.lua common.backpackId, 1988) gets
+               containerSize = backpackSlots (50) in items.xml
   charms       tools/install_charms.py           the charms and the charm shard in items.otb / items.xml (README "Charms")
   craftlayer   tools/install_craftlayer.py       the essences and socket runes of the Recipe Cube in items.otb / items.xml
                (README "Deterministic crafting (O870)")
@@ -1454,6 +1456,13 @@ def step_storefood(server, data, ctx):
 
 def step_depot(server, data, ctx):
     return tool_result(run_tool([tool('patch_base_depot.py'), data], 'patch_base_depot.py'))
+
+
+def step_starterbackpack(server, data, ctx):
+    return tool_result(run_tool([tool('patch_starter_backpack.py'), data], 'patch_starter_backpack.py'))
+
+
+STEPS.insert(STEPS.index('depot') + 1, 'starterbackpack')
 
 
 def step_charms(server, data, ctx):
