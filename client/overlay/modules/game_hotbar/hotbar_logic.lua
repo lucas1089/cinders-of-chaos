@@ -121,6 +121,17 @@ function L.ring(m, socketX)
            covers = m.window <= m.button and m.socket >= m.button and pad >= 0 }
 end
 
+-- the right-click menu of the bar (layout options) opens only off the slots: a slot's own menu (game_actionbar Assign
+-- Spell / Object / Text / Hotkey) returns nothing from its mouse release, so the release went on to the frame, whose
+-- layout menu took the slot menu's place (owner 2026-12-18). `rects` are the slot buttons' rects (x, y, width, height).
+function L.menuOffSlots(pos, rects)
+  if type(pos) ~= 'table' then return false end
+  for _, r in ipairs(rects or {}) do
+    if pos.x >= r.x and pos.x < r.x + r.width and pos.y >= r.y and pos.y < r.y + r.height then return false end
+  end
+  return true
+end
+
 -- The round chat and gear buttons over the right end of the bar: size, top (from the bar's top edge) and the right
 -- margins (from the bar's right edge) of the gear and the chat button. They end CORNER_GAP above the top of the slot
 -- frames, so a square frame never covers a round button (they used to end exactly on the frames' top at 100% and ran

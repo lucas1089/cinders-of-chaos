@@ -602,8 +602,15 @@ local function wireFrame()
   end
   handle.onDoubleClick = function() M.resetPlace() return true end
   frame.onMouseRelease = function(_, pos, button)
-    if button == MouseRightButton then showMenu() return true end
-    return false
+    if button ~= MouseRightButton then return false end
+    -- on a slot the release comes on from the slot's own menu (game_actionbar): keep that one
+    local rects = {}
+    for _, c in ipairs(cells) do
+      if alive(c.button) and shown(c.button) then rects[#rects + 1] = c.button:getRect() end
+    end
+    if not L.menuOffSlots(pos, rects) then return true end
+    showMenu()
+    return true
   end
   frame:getChildById('chatButton').onClick = function()
     local fc = rawget(_G, 'ChaosFloatChat')

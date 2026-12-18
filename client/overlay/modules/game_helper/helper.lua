@@ -700,7 +700,8 @@ local function showSquare(i)
     r.slot:setTooltip(tr('%s: %d carried', potionName(v.id), v.count) .. '\n' .. tip)
   end
   local unit = potionUnit(p)
-  r.unit:setText(unit)
+  -- an empty square says so (the third square had a bare percent box beside it)
+  r.unit:setText(v.empty and tr('(empty)') or unit)
   r.unit:setVisible(not v.spirit)
   r.side:setText(unit)
   r.side:setVisible(v.spirit == true)
@@ -850,6 +851,11 @@ local function buildRows()
     r.plus = r.slot:getChildById('plus')
     r.count = r.slot:getChildById('count')
     r.slot:setId('potionSlot' .. i)
+    -- the percent box is anchored to the square by its style id ('slot'): after the new id that anchor found nothing and
+    -- the box lay over the square at the cell's left edge (owner 2026-12-18). Anchor it to the new id.
+    r.percent:breakAnchors()
+    r.percent:addAnchor(AnchorLeft, r.slot:getId(), AnchorRight)
+    r.percent:addAnchor(AnchorVerticalCenter, 'parent', AnchorVerticalCenter)
     r.slot.onDrop = function(_, dragged)
       local item = itemOfWidget(dragged)
       if not item then return false end

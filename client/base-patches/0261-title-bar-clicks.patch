@@ -1,0 +1,41 @@
+# Chaos: a child takes the mouse where it is drawn (client/BASE.md "0261"; src/framework/ui/uiwidget.h, uiwidget.cpp; after
+# 0001-0258). Owner 2026-12-18: the X of the Rewards window (and of every kit window) did not close it. UIWidget::
+# propagateOnMouseEvent and propagateOnMouseMove looked for a child under the mouse only inside the parent's padding rect.
+# The kit close X (ChaosKitCloseButton, margin-top -39 in a window of padding-top 43), the ? of game_howitworks beside it,
+# the X of the hub, dock and Chaos windows sit on the title bar, in that padding: drawn, never pressed or hovered, so the
+# press went to the window under them (a drag). Now a widget that does not clip (clipping: false, the default) hands the
+# mouse to a child anywhere in its own rect, where the child is drawn; a clipping widget (scroll areas, text lists) keeps the
+# padding rect, so a row scrolled under its border still takes no click. Phantom children still let the mouse through.
+--- a/src/framework/ui/uiwidget.h
++++ b/src/framework/ui/uiwidget.h
+@@ -290,6 +290,10 @@
+     bool hasChildren() { return m_children.size() > 0; }
+     bool containsMarginPoint(const Point& point) { return getMarginRect().contains(point); }
+     bool containsPaddingPoint(const Point& point) { return getPaddingRect().contains(point); }
++    // Cinders (base patch 0261): where a child can take the mouse. A widget that clips draws its children only inside
++    // its padding rect, so only there; one that does not clip draws them anywhere in its rect (the close X and the ? of
++    // a kit window sit on the title bar, in the padding), so they take the mouse where they are drawn.
++    bool containsChildPoint(const Point& point) { return m_clipping ? containsPaddingPoint(point) : containsPoint(point); }
+     bool containsPoint(const Point& point) { return m_rect.contains(point); }
+ 
+     std::string getId() { return m_id; }
+--- a/src/framework/ui/uiwidget.cpp
++++ b/src/framework/ui/uiwidget.cpp
+@@ -1883,7 +1883,7 @@
+ bool UIWidget::propagateOnMouseEvent(const Point& mousePos, UIWidgetList& widgetList)
+ {
+     bool ret = false;
+-    if(containsPaddingPoint(mousePos)) {
++    if(containsChildPoint(mousePos)) {
+         for(auto it = m_children.rbegin(); it != m_children.rend(); ++it) {
+             const UIWidgetPtr& child = *it;
+             if(child->isExplicitlyEnabled() && child->isExplicitlyVisible() && child->containsPoint(mousePos)) {
+@@ -1908,7 +1908,7 @@
+ 
+ bool UIWidget::propagateOnMouseMove(const Point& mousePos, const Point& mouseMoved, UIWidgetList& widgetList)
+ {
+-    if (containsPaddingPoint(mousePos)) {
++    if (containsChildPoint(mousePos)) {
+         for (auto it = m_children.begin(); it != m_children.end(); ++it) {
+             const UIWidgetPtr& child = *it;
+             if (child->isExplicitlyVisible() && child->isExplicitlyEnabled() && child->containsPoint(mousePos))
