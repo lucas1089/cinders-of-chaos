@@ -6646,6 +6646,10 @@ straight distance in the 7 x 5 window and kept the lock on it, even behind a wal
   Owner 2026-12-18 ("deixe o auto target pra funcionar com o mais próximo por default"): Priority targets starts off and
   Only reachable on (`E.DEFAULTS`), so mode F takes the closest monster, the lowest health first. Only the default
   changed: a value already saved in `g_settings`, on or off, is read back as it is.
+  Only a click saves (the overlay panel skips `onCheckChange` while it fills itself). The base panel of patch 0117
+  saved on every refresh (`setChecked` fires its unguarded `@onCheckChange`), so a base helper would write the default
+  the first time it opened; it shipped only between ba611489d and 38e9f7834 (2026-10-23, about 50 minutes, no package
+  tag in between), and assembly retires it. A later change of a default here must check again that no panel writes it.
 - Tests: `autotarget_core_test.lua` (rules: unreachable skipped even when nearest, goblin / boss / special before a nearer
   normal monster, nearest, equal distance lowest health, the lock kept until a better class shows up),
   `autotarget_engine_test.lua` (a mocked map: paths, sight, floors, budgets, options, tier questions).
