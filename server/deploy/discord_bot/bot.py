@@ -408,75 +408,118 @@ class BugBot(discord.Client):
             log.warning('embed image download failed: %s', type(e).__name__)
             return None
 
+    async def read_shots(self, mid, attachments, urls, room):
+        """Download and prepare at most `room` screenshots: the attachments, then the embed images.
+        -> (images, dropped)."""
+        images, dropped = [], 0
+        for i, att in enumerate(attachments):
+            if len(images) >= room:
+                return images, dropped
+            try:
+                raw = await att.read()
+            except Exception as e:
+                dropped += 1
+                log.warning('message %s: attachment %d read failed: %s', mid, i, type(e).__name__)
+                continue
+            shot = await asyncio.to_thread(core.prepare_screenshot, raw)
+            if shot:
+                images.append(shot)
+            else:
+                dropped += 1
+                log.warning('message %s: attachment %d dropped (type=%s size=%d)', mid, i,
+                            att.content_type or '?', len(raw or b''))
+        for url in urls:
+            if len(images) >= room:
+                break
+            raw = await self._fetch_embed_image(url)
+            shot = await asyncio.to_thread(core.prepare_screenshot, raw) if raw else None
+            if shot:
+                images.append(shot)
+            else:
+                dropped += 1
+        return images, dropped
+
+    def bot_role_ids(self, m):
+        """The bot's own role in the server (typing @bot may insert it instead of the bot's user)."""
+        me = getattr(getattr(m, 'guild', None), 'me', None)
+        return [r.id for r in getattr(me, 'roles', None) or () if r.is_bot_managed()]
+
+    async def read_history(self, m, thread):
+        """O1057: the conversation before a message that tags the bot: the message it replies to and the last
+        HISTORY_LIMIT messages of the channel or forum post (core.select_history). [] when Discord refuses."""
+        before, replied = [], None
+        try:
+            before = [h async for h in m.channel.history(limit=core.HISTORY_LIMIT, before=m)]
+        except discord.HTTPException as e:
+            log.warning('message %s: history not readable: %s', m.id, type(e).__name__)
+        ref = getattr(m, 'reference', None)
+        # a reply (not a forward) in the same channel: Discord sends the message along, or the bot fetches it
+        if ref is not None and ref.message_id and ref.channel_id == m.channel.id \
+                and getattr(ref, 'type', discord.MessageReferenceType.default) == discord.MessageReferenceType.default:
+            replied = ref.resolved if isinstance(ref.resolved, discord.Message) else None
+            if replied is None:
+                try:
+                    replied = await m.channel.fetch_message(ref.message_id)
+                except discord.HTTPException as e:
+                    log.info('message %s: replied message not readable: %s', m.id, type(e).__name__)
+        return core.select_history(before, m, self.user.id if self.user else None, replied,
+                                   thread.name if thread else None, thread.id if thread else None,
+                                   self.bot_role_ids(m))
+
     async def handle_report(self, m):
-        """One message of the bugs channel (live or read back at start)."""
+        """One message of the bugs channel (live or read back at start). A message that tags the bot also sends the
+        conversation before it (O1057)."""
         thread = m.channel if isinstance(m.channel, discord.Thread) else None
         core.note_seen(self.store, m.id)
-        # Collect content, attachments and embeds from the message and any Discord forwarded snapshots.
-        parts = [m.content] if (m.content or '').strip() else []
-        attachments = list(m.attachments or [])
-        embeds = list(m.embeds or [])
-        for snap in getattr(m, 'message_snapshots', None) or ():
-            sm = getattr(snap, 'message', snap)
-            sc = getattr(sm, 'content', '') or ''
-            if sc.strip():
-                parts.append(sc)
-            attachments.extend(getattr(sm, 'attachments', None) or [])
-            embeds.extend(getattr(sm, 'embeds', None) or [])
+        # content, attachments and embeds of the message and of any Discord forwarded snapshots
+        body, attachments, embeds = core.message_parts(m)
+        bot_id = self.user.id if self.user else None
+        roles = self.bot_role_ids(m)
+        tagged = core.tags_bot(m.content, bot_id, roles)
+        if tagged:
+            body = core.strip_bot_tag(body, bot_id, roles)
         # a forum post: the starter message has the thread's id; its title goes in front of the text
-        text = core.report_text('\n'.join(parts), thread.name if thread else None, bool(thread) and m.id == thread.id)
+        text = core.report_text(body, thread.name if thread else None, bool(thread) and m.id == thread.id)
         idx = core.pick_images([(a.filename, a.content_type, a.size) for a in attachments])
         embed_urls = core.discord_embed_image_urls(embeds, max(0, core.MAX_IMAGES - len(idx)))
-        if len(text.strip()) < 6 and not idx and not embed_urls:
+        if not tagged and len(text.strip()) < 6 and not idx and not embed_urls:
             return
         if not self.limiter.allow(m.author.id, time.time()):
             log.info('message %s: author over the hourly limit, skipped', m.id)
             return
         async with self.lock:  # one at a time, so two reports of one bug in a row are seen as duplicates
-            images = []
-            dropped = 0
+            history = []
             try:
-                for i in idx:
-                    att = attachments[i]
-                    try:
-                        raw = await att.read()
-                    except Exception as e:
-                        dropped += 1
-                        log.warning('message %s: attachment %d read failed: %s', m.id, i, type(e).__name__)
-                        continue
-                    shot = await asyncio.to_thread(core.prepare_screenshot, raw)
-                    if shot:
-                        images.append(shot)
-                    else:
-                        dropped += 1
-                        log.warning('message %s: attachment %d dropped (type=%s size=%d)', m.id, i,
-                                    att.content_type or '?', len(raw or b''))
-                for url in embed_urls:
-                    if len(images) >= core.MAX_IMAGES:
-                        break
-                    raw = await self._fetch_embed_image(url)
-                    shot = await asyncio.to_thread(core.prepare_screenshot, raw) if raw else None
-                    if shot:
-                        images.append(shot)
-                    else:
-                        dropped += 1
-                if not images and len(text.strip()) < 6:
+                images, dropped = await self.read_shots(m.id, [attachments[i] for i in idx], embed_urls,
+                                                        core.MAX_IMAGES)
+                if tagged:
+                    history = await self.read_history(m, thread)
+                    for h in core.history_image_order(history):  # numbered after the message's own
+                        if len(images) >= core.MAX_IMAGES:
+                            break
+                        shots, d = await self.read_shots(h['id'], h['atts'], h['urls'], core.MAX_IMAGES - len(images))
+                        h['images'] = list(range(len(images) + 1, len(images) + len(shots) + 1))
+                        images += shots
+                        dropped += d
+                if not images and len(text.strip()) < 6 and not history:
                     log.warning('message %s: skipped, %d image(s) dropped and no text', m.id, dropped)
                     return
                 try:
-                    cls = await self.claude.classify(text, images, self.store.list('abertos'))
+                    cls = await self.claude.classify(text, images, self.store.list('abertos'), history, self.tz)
                 except anthropic.BadRequestError as e:
                     log.error('message %s: classify refused (%s): %s', m.id, len(images), getattr(e, 'message', ''))
-                    if not images or len(text.strip()) < 6:
+                    if not images or (len(text.strip()) < 6 and not history):
                         raise
-                    cls = await self.claude.classify(text, [], self.store.list('abertos'))  # the text alone
+                    for h in history:
+                        h['images'] = []
+                    cls = await self.claude.classify(text, [], self.store.list('abertos'), history, self.tz)  # no images
             except Exception as e:
                 log.error('message %s: classify failed: %s', m.id, type(e).__name__)
                 await self.warn_failure(type(e).__name__)
                 return
             result = core.handle_classification(self.store, cls, m.id, m.author.id, m.jump_url)
-        log.info('message %s: kind=%s action=%s bug=%s images=%d dropped=%d', m.id, cls['kind'], result['action'],
-                 result.get('bug_id', '-'), len(images), dropped)
+        log.info('message %s: kind=%s action=%s bug=%s images=%d dropped=%d history=%s', m.id, cls['kind'],
+                 result['action'], result.get('bug_id', '-'), len(images), dropped, len(history) if tagged else '-')
         emoji = {'new': '\U0001F41E', 'duplicate': '\U0001F501'}.get(result['action'])
         if not emoji:
             return

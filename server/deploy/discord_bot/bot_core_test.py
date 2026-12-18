@@ -6,7 +6,8 @@ cleaning of pings, images picked for Claude, the classification parsing (repairs
 a new bug, a duplicate (count, same author counted once, severity raised, critical alert), status changes (allowed and
 refused, duplicate merge, fixed_at, reopening), the list order, export, the daily summary and when it is due, patch
 notes (parsing, the site files in the format of patchnotes_core.lua, never overwriting, embeds within the Discord
-limits, hand-written notes), the copy of new notes and the launcher picture of a patch (O552).
+limits, hand-written notes), the copy of new notes, the launcher picture of a patch (O552) and the conversation read when a
+message tags the bot (O1057).
 
 usage: python3 -I server/deploy/discord_bot/bot_core_test.py
 """
@@ -16,6 +17,7 @@ import os
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace as NS
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bot_core as core  # noqa: E402
@@ -520,6 +522,100 @@ def test_forum():
     check(core.report_text('o baú não abre', None, False) == 'o baú não abre', 'a plain channel message')
 
 
+BOT, ROLE, AUTHOR, OTHER, THIRD, ROBOT = 900, 950, 10, 20, 30, 40
+
+
+def att(name='a.png', ctype='image/png', size=100):
+    return NS(filename=name, content_type=ctype, size=size)
+
+
+def msg(mid, author, content='', minutes=0, bot=False, atts=(), embeds=(), snaps=()):
+    """A discord.Message alike: ids grow with time, `minutes` before 18/12/2026 21:00 UTC."""
+    at = datetime.datetime(2026, 12, 18, 21, 0, tzinfo=datetime.timezone.utc) - datetime.timedelta(minutes=minutes)
+    return NS(id=mid, author=NS(id=author, bot=bot), content=content, created_at=at, attachments=list(atts),
+              embeds=list(embeds), message_snapshots=list(snaps))
+
+
+def test_mention_history():
+    # what counts as tagging the bot (O1057)
+    check(core.tags_bot('<@900> olha', BOT) and core.tags_bot('ei <@!900>', BOT), 'tag by user')
+    check(core.tags_bot('<@&950> aqui', BOT, [ROLE]), 'tag by the bot role')
+    check(not core.tags_bot('@everyone @here', BOT) and not core.tags_bot('<@20> <@&951>', BOT, [ROLE]),
+          'everyone, other users and roles do not tag')
+    check(not core.tags_bot('<@900>', None) and not core.tags_bot('', BOT), 'no bot id, no text')
+    check(core.strip_bot_tag('<@900>  o baú <@20> não abre <@&950>', BOT, [ROLE]) == 'o baú <@20> não abre',
+          'tag stripped: %r' % core.strip_bot_tag('<@900>  o baú <@20> não abre <@&950>', BOT, [ROLE]))
+    check(core.strip_bot_tag('<@900>', BOT) == '', 'only the tag')
+    check(core.name_tags('<@20> <@!900> <@77> <@&950> <@&5>', {20: 'jogador 2'}, BOT, [ROLE])
+          == '@jogador 2 @bot @alguém @bot @cargo', 'mentions become pseudonyms')
+    text, atts, embeds = core.message_parts(msg(1, AUTHOR, 'oi', atts=[att()],
+                                                snaps=[NS(message=NS(content='encaminhado', attachments=[att('b.png')],
+                                                                     embeds=[{'image': {'url': 'x'}}]))]))
+    check(text == 'oi\nencaminhado' and len(atts) == 2 and len(embeds) == 1, 'message parts with a forward')
+
+    m = msg(100, AUTHOR, '<@900> esse bug aí em cima')
+    before = [
+        msg(99, OTHER, 'comigo também, <@10>', minutes=1, atts=[att('c.jpg', 'image/jpeg'), att('log.txt', 'text/plain')]),
+        msg(98, BOT, '<@10> obrigado pelo relato! Registrei como **Bug #7**: Baú (gravidade: alto).', minutes=2, bot=True,
+            atts=[att('own.png')]),
+        msg(97, ROBOT, 'sou outro bot @everyone', minutes=3, bot=True),
+        msg(96, AUTHOR, 'o baú do depot não abre', minutes=4, atts=[att(), att('d.png')]),
+        msg(95, THIRD, '', minutes=5),                                     # a system line: nothing to read
+        msg(94, THIRD, 'mensagem antiga', minutes=core.HISTORY_HOURS * 60 + 5),
+        msg(101, OTHER, 'depois da marcação', minutes=-1),
+    ]
+    replied = msg(50, THIRD, 'o baú some quando eu relogo', minutes=core.HISTORY_HOURS * 60 + 60)
+    h = core.select_history(before + [replied], m, BOT, replied)
+    ids = [e['id'] for e in h]
+    check(ids == [50, 96, 98, 99], 'conversation oldest first, other bots, old, later and empty out: %s' % ids)
+    who = {e['id']: e['who'] for e in h}
+    check(who == {50: 'jogador 2', 96: 'autor', 98: 'bot', 99: 'jogador 3'}, 'pseudonyms: %s' % who)
+    check(h[0]['reply'] and not any(e['reply'] for e in h[1:]), 'the replied message, even past the time window')
+    check('@autor obrigado' in h[2]['text'] and 'comigo também, @autor' in h[3]['text'], 'mentions renamed')
+    check(not any(str(x) in ' '.join(e['text'] for e in h) for x in (AUTHOR, OTHER, THIRD, BOT)), 'no Discord id sent')
+    check(len(h[1]['atts']) == 2 and len(h[3]['atts']) == 1 and h[2]['atts'] == [] and h[2]['urls'] == [],
+          'images of the players only, the bot\'s own left out')
+    check([e['id'] for e in core.history_image_order(h)] == [50, 99, 98, 96], 'screenshots: the reply, then newest first')
+    check(core.select_history([], m, BOT) == [], 'no history')
+    check(core.select_history([msg(99, ROBOT, 'x', bot=True)], m, BOT) == [], 'only another bot: no history')
+    # a forum post: the starter message (the thread's id) gets the post title
+    starter = msg(80, OTHER, 'teste', minutes=10)
+    hf = core.select_history([starter], m, BOT, thread_title='baú não abre', thread_id=80)
+    check(hf[0]['text'] == 'baú não abre\nteste', 'forum title in front of the starter')
+    # the budget: the oldest go first, the replied message stays
+    longs = [msg(10 + i, OTHER, 'x' * 2000, minutes=30 - i) for i in range(20)]
+    old_reply = msg(5, THIRD, 'y' * 2000, minutes=60)
+    hb = core.select_history(longs, m, BOT, old_reply)
+    total = sum(len(e['text']) for e in hb)
+    check(total <= core.HISTORY_MAX_CHARS and hb[0]['id'] == 5 and hb[-1]['id'] == 29
+          and all(len(e['text']) <= core.HISTORY_LINE_CHARS for e in hb), 'history capped: %d chars' % total)
+    many = [msg(60 + i, OTHER, 'p', minutes=30 - i, atts=[att('s%d.png' % j) for j in range(9)]) for i in range(3)]
+    check(all(len(e['atts']) <= core.MAX_IMAGES for e in core.select_history(many, m, BOT)), 'images per message capped')
+
+    # the prompt
+    h[3]['images'] = [2]
+    h[1]['images'] = [3, 4]
+    shots = [('image/png', b'own'), ('image/png', b'a'), ('image/png', b'b'), ('image/png', b'c')]
+    content = core.classify_content('esse bug aí em cima', shots, [], h, datetime.timezone.utc)
+    t = content[0]['text']
+    check(len(content) == 5 and '<history>' in t and t.index('</history>') < t.index('<message>'), 'history before message')
+    check(t.index('o baú some') < t.index('o baú do depot') < t.index('Bug #7') < t.index('comigo também'),
+          'oldest first')
+    check('autor: o baú do depot não abre [screenshot 3, 4]' in t and 'jogador 3: comigo também, @autor [screenshot 2]' in t,
+          'screenshot numbers per line')
+    check('(the message it replies to)' in t and '18/12 ' in t and '1 is the message\'s own' in t, 'reply, time, own')
+    check('tags the bot' in t and 'tag the bot' in core.CLASSIFY_SYSTEM and '"bot" marks' in core.CLASSIFY_SYSTEM,
+          'the prompt explains the conversation')
+    t = core.classify_content('', [], [], h)[0]['text']
+    check('only tagged the bot' in t, 'only the tag: classify the conversation')
+    t = core.classify_content('o jogo travou', [('image/png', b'x')], [], [])[0]['text']
+    check('<history>' not in t and 'The 1 attached screenshot(s) follow.' in t, 'no history: the old prompt')
+    for e in h:
+        e['images'] = []
+    t = core.classify_content('veja', [], [], h)[0]['text']
+    check('screenshot' not in t.split('<history>')[1], 'no screenshot numbers without images')
+
+
 def test_channel_check():
     allp = set(core.PERM_LABEL)
     check(core.missing_permissions(allp, 'bugs', True) == [] and core.missing_permissions(allp, 'patch') == [], 'all granted')
@@ -801,7 +897,7 @@ def test_launcher_image():
 def main():
     for t in (test_config, test_auth_and_limit, test_clean, test_images, test_prompt_and_parse, test_new_and_duplicate,
               test_status, test_lists_and_views, test_daily, test_patch_notes, test_embeds, test_forum,
-              test_channel_check, test_changes, test_outbox, test_launcher_image):
+              test_mention_history, test_channel_check, test_changes, test_outbox, test_launcher_image):
         t()
     print('bot_core_test: %s' % ('ok' if not failures else '%d failure(s)' % failures))
     return 1 if failures else 0
