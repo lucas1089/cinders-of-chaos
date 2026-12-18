@@ -5,7 +5,7 @@ On a push to main and on a manual run every job and every step runs (the scope j
 the scope job lists the files the pull request changes and this script maps each one to what must run:
 
   - a job token (server-tests, art, native, checks, live-pair): the whole job, every step of it (checks also runs
-    models and areaplan, the balance models, audits and area planner / world generator tests split out of it);
+    models, areaplan and mapeditor, the balance models, audits, area planner and map editor C++ tests split out of it);
   - an area token (website, android, desktop, launcher, news): only the steps of a job whose `if:` names that area
     (`contains(env.CI_AREAS, ' website ')`), plus the quick steps;
   - FULL: everything, as on main;
@@ -24,7 +24,7 @@ the message of its head commit (read at the push that starts the run).
   python3 -I tools/ci/ci_scope.py --explain PATH...    (the rule and the tokens of each path)
 
 The jobs read the outputs as `needs.scope.outputs.<name>`: one 'true' / 'false' per job (server_tests, art, native,
-checks, models, areaplan, live_pair: the job runs at all), one per job with `_all` (every step of it), `areas` (' website android ', with
+checks, models, areaplan, mapeditor, live_pair: the job runs at all), one per job with `_all` (every step of it), `areas` (' website android ', with
 spaces round each name for `contains`), `full` and `reason`. ci_scope_test.py holds the table to ci.yml.
 """
 import argparse
@@ -32,7 +32,7 @@ import re
 import sys
 
 FULL = 'FULL'
-JOBS = ('server-tests', 'art', 'native', 'checks', 'models', 'areaplan', 'live-pair')
+JOBS = ('server-tests', 'art', 'native', 'checks', 'models', 'areaplan', 'mapeditor', 'live-pair')
 AREAS = ('website', 'android', 'desktop', 'launcher', 'news')
 # the areas whose steps a job holds: a job runs on a pull request when it runs whole or one of these areas is asked
 JOB_AREAS = {
@@ -42,12 +42,13 @@ JOB_AREAS = {
     'checks': AREAS,
     'models': (),
     'areaplan': (),
+    'mapeditor': (),
     'live-pair': (),
 }
 # the checks job always runs on a pull request: it holds the quick steps
 ALWAYS = ('checks',)
-# models and areaplan hold steps split out of checks: they run whenever checks runs whole, so the rules name checks only
-FOLLOWS = {'models': 'checks', 'areaplan': 'checks'}
+# models, areaplan and mapeditor hold steps split out of checks: they run whenever checks runs whole, so the rules name checks only
+FOLLOWS = {'models': 'checks', 'areaplan': 'checks', 'mapeditor': 'checks'}
 FORCE_LABEL = 'ci-full'
 FORCE_TOKEN = '[ci full]'
 
