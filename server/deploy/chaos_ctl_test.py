@@ -90,7 +90,10 @@ Failsafe (failsafe-status / -set / -install, O830): the status lines of chaos_fa
 writes one line and refusals write nothing, install copies the watchdog unit and timer and the database drop-in only when they
 differ, reloads systemd only then, enables the timer and restarts nothing.
 
-usage: python3 -I server/deploy/chaos_ctl_test.py
+Every test_* function runs in a process of its own (this file with --one NAME), several at once while main()'s own
+checks run; their output is printed in the list's order. --one NAME runs one of them alone.
+
+usage: python3 -I server/deploy/chaos_ctl_test.py [--one test_NAME]
 """
 import json
 import os
@@ -164,7 +167,61 @@ def check(cond, label):
         print('FAIL', label)
 
 
-def main():
+# the test functions main() runs beside its own checks, the slowest first (test_journey ~37 s, test_testers ~18 s,
+# test_auto_update ~14 s of ~140 s in all, 2026-12-18): each is a process of its own, the output printed in this order
+TESTS = ('test_journey', 'test_testers', 'test_auto_update', 'test_engine_build', 'test_admin_commands', 'test_launch_check',
+         'test_discord_bot', 'test_server_user', 'test_discord', 'test_pay', 'test_health_balance', 'test_cf_tunnel',
+         'test_botmap', 'test_minievent_status', 'test_metrics', 'test_botcheck_top', 'test_newplayer', 'test_feedback',
+         'test_pay_refund', 'test_oauth', 'test_github_private', 'test_pair_key', 'test_hardening_status', 'test_timezone',
+         'test_house_fix', 'test_house_store_check', 'test_launch_wipe', 'test_world', 'test_world_fetch',
+         'test_realmwar_swap', 'test_spawn_data', 'test_failsafe', 'test_season_builds')
+
+
+TEST_TIMEOUT = 600  # seconds for one test function (the slowest takes ~40 s); a stuck one fails instead of hanging the run
+
+
+def run_one(name, timeout=TEST_TIMEOUT):
+    """`this file --one NAME`: (exit status, output). The output goes to a file, not a pipe: a test leaves processes
+    behind (a fake engine's sleep 600, the background commands of chaos-ctl.sh) that would hold a pipe open. Past the
+    timeout the test process is killed (what it started may live on) and the run gets a FAIL line with its output"""
+    with tempfile.TemporaryFile('w+') as out:
+        try:
+            code = subprocess.run([sys.executable, '-I', os.path.abspath(__file__), '--one', name],
+                                  stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, timeout=timeout).returncode
+        except subprocess.TimeoutExpired:
+            code = None
+        out.seek(0)
+        text = out.read()
+    if code is None:
+        text += '%sFAIL %s: still running after %d s, killed\n' % ('' if not text or text.endswith('\n') else '\n',
+                                                                   name, timeout)
+        code = 1
+    return code, text
+
+
+def start_tests():
+    """the TESTS through run_one, at most as many at once as there are cores (4 at least: they wait on their bash
+    children most of the time); returns [(name, future of run_one)]"""
+    from concurrent.futures import ThreadPoolExecutor
+    pool = ThreadPoolExecutor(max_workers=max(4, os.cpu_count() or 1))
+    jobs = [(name, pool.submit(run_one, name)) for name in TESTS]
+    pool.shutdown(wait=False)
+    return jobs
+
+
+def main(argv=()):
+    global failures
+    argv = list(argv)
+    if argv[:1] == ['--one']:
+        if len(argv) != 2 or argv[1] not in TESTS:
+            print('usage: chaos_ctl_test.py [--one NAME], NAME one of: ' + ' '.join(TESTS))
+            return 2
+        globals()[argv[1]]()
+        return 1 if failures else 0
+    if argv:
+        print('usage: chaos_ctl_test.py [--one NAME]')
+        return 2
+    jobs = start_tests()
     with tempfile.TemporaryDirectory() as tmp:
         stub = os.path.join(tmp, 'stub')
         server = os.path.join(tmp, 'server')
@@ -703,39 +760,15 @@ def main():
             f.write('%d\n' % os.getpid())
         out, _ = status({'CHAOS_PID_FILE': pidf})
         check(out.get('pid') == '', 'a pid that is not the engine (tfs) is not used')
-    test_admin_commands()
-    test_testers()
-    test_journey()
-    test_botmap()
-    test_minievent_status()
-    test_metrics()
-    test_botcheck_top()
-    test_newplayer()
-    test_health_balance()
-    test_feedback()
-    test_discord()
-    test_discord_bot()
-    test_pay()
-    test_pay_refund()
-    test_oauth()
-    test_engine_build()
-    test_github_private()
-    test_pair_key()
-    test_hardening_status()
-    test_server_user()
-    test_timezone()
-    test_launch_check()
-    test_house_fix()
-    test_house_store_check()
-    test_launch_wipe()
-    test_world()
-    test_world_fetch()
-    test_realmwar_swap()
-    test_spawn_data()
-    test_auto_update()
-    test_cf_tunnel()
-    test_failsafe()
-    test_season_builds()
+    missing = sorted(n for n in globals() if n.startswith('test_') and n not in TESTS)
+    check(not missing, 'every test function is in TESTS (else it never runs): %s' % ' '.join(missing))
+    for name, job in jobs:
+        code, out = job.result()
+        sys.stdout.write(out)
+        if code != 0:
+            # an exception (its traceback is above) or the FAIL lines of the checks
+            failures += max(1, sum(1 for line in out.splitlines() if line.startswith('FAIL ')))
+            print('%s: exit status %d' % (name, code))
     print('chaos_ctl_test: %d failures' % failures)
     return 1 if failures else 0
 
@@ -4518,6 +4551,7 @@ def test_launch_check():
     mysql and git; the decisions are launch_check_test.py's. Made-up values only."""
     repo_root = os.path.dirname(os.path.dirname(HERE))
     fake_key = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff'
+    fake_salt = 'feedfacecafebeef' * 4   # CHAOS_MC_SALT (/ipallow), made up
     with tempfile.TemporaryDirectory() as tmp:
         stub = os.path.join(tmp, 'stub')
         repo = os.path.join(tmp, 'repo')
@@ -4563,7 +4597,9 @@ def test_launch_check():
         dump = os.path.join(bdir, 'db', 'chaos-db-x-1.sql.gz')
         put(dump, '')
         env_file = os.path.join(tmp, 'chaos.env')
-        put(env_file, 'CHAOS_DB_USER=chaos\nCHAOS_DB_PASS=secret\nCHAOS_BACKUP_DIR=%s\nCHAOS_CLIENT_KEY=%s\n' % (bdir, fake_key))
+        good_env = 'CHAOS_DB_USER=chaos\nCHAOS_DB_PASS=secret\nCHAOS_BACKUP_DIR=%s\nCHAOS_CLIENT_KEY=%s\nCHAOS_MC_SALT=%s\n' % (
+            bdir, fake_key, fake_salt)
+        put(env_file, good_env)
         penv = os.path.join(tmp, 'payments.env')
         put(penv, 'CHAOS_PAY_PIX_PROVIDER=mercadopago\nCHAOS_PAY_PAYPAL_PROVIDER=off\nCHAOS_MP_ACCESS_TOKEN=APP_USR-1234567890\n')
         none = os.path.join(tmp, 'none')
@@ -4608,9 +4644,9 @@ def test_launch_check():
         before = snapshot()
         r = run('launch-check', '--max-players', '400')
         s = st(r)
-        check(r.returncode == 0 and len(s) == 18 and set(s.values()) == {'OK'},
-              'launch-check: a good installation, 18 OK, exit 0: ' + r.stdout + r.stderr)
-        check(r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 18 OK', 'launch-check: the summary line: ' + r.stdout)
+        check(r.returncode == 0 and len(s) == 19 and set(s.values()) == {'OK'},
+              'launch-check: a good installation, 19 OK, exit 0: ' + r.stdout + r.stderr)
+        check(r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 19 OK', 'launch-check: the summary line: ' + r.stdout)
         check(snapshot() == before, 'launch-check changes nothing on disk')
         c = calls()
         check('SELECT COUNT(*) FROM players' in c and 'FROM chaos_shop_coins WHERE coins > 0' in c
@@ -4631,7 +4667,7 @@ def test_launch_check():
         except ValueError:
             d = {}
             check(False, 'launch-check --json: valid JSON: ' + r.stdout)
-        check(r.returncode == 0 and r.stdout.count('\n') == 1 and d.get('ok') is True and d.get('okCount') == 18
+        check(r.returncode == 0 and r.stdout.count('\n') == 1 and d.get('ok') is True and d.get('okCount') == 19
               and d.get('fail') == 0 and d.get('launch') == '2031-03-14 18:00', 'launch-check --json: one line: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', '--launch', '2031-04-04 18:00')
         s = st(r)
@@ -4642,9 +4678,9 @@ def test_launch_check():
         put(os.path.join(cfg, 'launch_config.lua'), 'return {\n\tlaunch = "open"\n}\n')
         r = run('launch-check', '--max-players', '400')
         s = st(r)
-        check(r.returncode == 0 and len(s) == 18 and s.get('launch_date') == 'WARN' and 'no launch date is set' in r.stdout
+        check(r.returncode == 0 and len(s) == 19 and s.get('launch_date') == 'WARN' and 'no launch date is set' in r.stdout
               and [k for k, v in s.items() if v == 'WARN'] == ['launch_date']
-              and r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 17 OK',
+              and r.stdout.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 18 OK',
               'launch-check: open, one WARN that says no launch date is set, exit 0: ' + r.stdout)
         r = run('launch-check', '--json', '--max-players', '400')
         try:
@@ -4674,6 +4710,14 @@ def test_launch_check():
         r = run('launch-check', '--max-players', '400')
         check(r.returncode == 0 and st(r).get('payments') == 'WARN', 'launch-check: no payments env: WARN (providers off)')
         put(penv, 'CHAOS_PAY_PIX_PROVIDER=mercadopago\nCHAOS_MP_ACCESS_TOKEN=APP_USR-1234567890\n')
+        put(env_file, good_env.replace('CHAOS_MC_SALT=%s\n' % fake_salt, ''))
+        r = run('launch-check', '--max-players', '400')
+        check(r.returncode == 1 and st(r).get('mc_salt') == 'FAIL' and 'no CHAOS_MC_SALT' in r.stdout,
+              'launch-check: the VPS env without the /ipallow salt: FAIL, exit 1: ' + r.stdout)
+        put(env_file, good_env)
+        r = run('launch-check', '--max-players', '400')
+        check(r.returncode == 0 and st(r).get('mc_salt') == 'OK' and fake_salt not in r.stdout + r.stderr,
+              'launch-check: the salt set: OK, its value never printed')
         r = run('launch-check', '--max-players', '400', extra={'STUB_PLAYERS': '12', 'STUB_COINS': '3', 'STUB_ACCOUNTS': '9'})
         check(r.returncode == 0 and st(r).get('database') == 'WARN' and 'players 12' in r.stdout
               and 'accounts with coins 3' in r.stdout, 'launch-check: players before the wipe: WARN, counts only: ' + r.stdout)
@@ -4681,7 +4725,7 @@ def test_launch_check():
         check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'beta_testers (no-table)' in r.stdout,
               'launch-check: a missing table fails only that count: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_DB_FAIL': '1'})
-        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 18,
+        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 19,
               'launch-check: the database down: FAIL, no crash, every other check ran: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_GIT_DIRTY': '1'})
         check(r.returncode == 0 and st(r).get('checkout') == 'WARN' and 'dirty' in r.stdout,
@@ -6500,4 +6544,4 @@ def test_failsafe():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

@@ -8522,6 +8522,9 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Run an action: its output shows here."] = "Execute uma ação: o resultado aparece aqui.",
   -- game_rightpaneltoggle: the edge button of the right panel
   ["Show panel"] = "Mostrar painel",
+  -- game_rightpaneltoggle: the floating minimap's size button
+  ["Bigger map (click again: back to the smallest)"] = "Mapa maior (clique de novo: volta ao menor)",
+  ["Expand minimap"] = "Expandir o minimapa",
   ["Hide panel"] = "Esconder painel",
   -- base patch 0244 (owner 2026-12-08): the bug report, Quest Log and Loot Splitter windows on the kit
   ["Report a Bug"] = "Reportar um bug",

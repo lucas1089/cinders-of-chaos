@@ -4016,11 +4016,15 @@
       "level": 8
      },
      {
+      "name": "Goblin Demon",
+      "level": 8
+     },
+     {
       "name": "Orc",
       "level": 8
      },
      {
-      "name": "Swamp Troll",
+      "name": "Troll-Trained Salamander",
       "level": 8
      },
      {
@@ -4028,15 +4032,11 @@
       "level": 10
      },
      {
-      "name": "Orc Spearman",
-      "level": 10
-     },
-     {
       "name": "Troll Champion",
       "level": 10
      },
      {
-      "name": "Minotaur Bruiser",
+      "name": "Minotaur",
       "level": 11
      },
      {
@@ -4044,19 +4044,19 @@
       "level": 11
      },
      {
-      "name": "Minotaur Poacher",
+      "name": "Goblin Assassin",
       "level": 12
      },
      {
-      "name": "Minotaur Archer",
-      "level": 13
+      "name": "Minotaur Poacher",
+      "level": 12
      },
      {
       "name": "Minotaur Occultist",
       "level": 16
      },
      {
-      "name": "Orc Shaman",
+      "name": "Orc Rider",
       "level": 17
      },
      {
@@ -4064,11 +4064,11 @@
       "level": 18
      },
      {
-      "name": "Cyclops",
-      "level": 20
+      "name": "Troll Legionnaire",
+      "level": 19
      },
      {
-      "name": "Minotaur Guard",
+      "name": "Cyclops",
       "level": 20
      },
      {
@@ -4076,7 +4076,7 @@
       "level": 20
      },
      {
-      "name": "Orc Berserker",
+      "name": "Furious Troll",
       "level": 22
      },
      {
@@ -4088,7 +4088,7 @@
       "level": 23
      },
      {
-      "name": "Orc Leader",
+      "name": "Cyclops Smith",
       "level": 26
      },
      {
@@ -4096,8 +4096,8 @@
       "level": 40
      },
      {
-      "name": "Orc Warlord",
-      "level": 41
+      "name": "Ogre Shaman",
+      "level": 40
      },
      {
       "name": "Ogre Brute",
@@ -4108,16 +4108,16 @@
       "level": 66
      },
      {
-      "name": "Ogre Rowdy",
-      "level": 104
+      "name": "Minotaur Amazon",
+      "level": 75
      },
      {
       "name": "Ogre Ruffian",
       "level": 113
      },
      {
-      "name": "Orcaruz",
-      "level": 200
+      "name": "Ogre Sage",
+      "level": 119
      },
      {
       "name": "Butcher Ogre",
@@ -4287,10 +4287,6 @@
     "level": 8
    },
    {
-    "name": "Demon",
-    "level": 8
-   },
-   {
     "name": "Despair",
     "level": 8
    },
@@ -4300,6 +4296,10 @@
    },
    {
     "name": "Goblin",
+    "level": 8
+   },
+   {
+    "name": "Goblin Demon",
     "level": 8
    },
    {

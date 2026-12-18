@@ -194,6 +194,28 @@ function V.columns(width, cell, gap)
   return math.max(1, math.floor((width + gap) / (cell + gap)))
 end
 
+-- the cards of a grid `width` pixels wide share the room that is left: the columns of V.columns, each cell widened to
+-- fill the row, never under `cell` nor over `maxCell`. The cards stood at the left with an empty strip on the right
+-- (owner 2026-12-18). -> cell width, columns
+function V.cellWidth(width, cell, gap, maxCell)
+  width, cell, gap = tonumber(width) or 0, tonumber(cell) or 1, tonumber(gap) or 0
+  local cols = V.columns(width, cell, gap)
+  local w = math.floor((width + gap) / cols) - gap
+  if w < cell then w = cell end
+  if tonumber(maxCell) and w > maxCell then w = maxCell end
+  return w, cols
+end
+
+-- the width of a window `width` wide on a screen `screenW` wide: its own, or the screen less `margin` on each side when
+-- narrower, never under `minW`. At 800 x 600 the 860 px Store ran past the right edge with its X (owner 2026-12-18).
+function V.fitWidth(width, screenW, margin, minW)
+  width, screenW = tonumber(width), tonumber(screenW)
+  if not width or not screenW or screenW <= 0 then return width end
+  local room = screenW - 2 * (tonumber(margin) or 0)
+  if width <= room then return width end
+  return math.max(tonumber(minW) or 0, room)
+end
+
 -- the chip area: the height of the rows (at most maxRows) and whether more rows wait behind a scroll bar
 function V.chipsArea(count, columns, cellH, gap, maxRows)
   if count <= 0 then return { height = 0, overflow = false } end

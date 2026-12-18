@@ -45,7 +45,9 @@ g_client = { setInputLockWidget = function(w) g_client.locked = w end }
 local files = {}
 g_resources = { fileExists = function(f) return files[f] ~= nil end, readFileContents = function(f) return files[f] end,
   writeFileContents = function(f, t) files[f] = t end }
-LoadedPlayer = { isLoaded = function() return true end, getId = function() return 7 end }
+-- getDataDir: the character's folder of base patch 0260 (name and server), not the creature id
+LoadedPlayer = { isLoaded = function() return true end, getId = function() return 7 end,
+  getDataDir = function() return '/characterdata/lab_20vigil@127_2e0_2e0_2e1_3a38171' end }
 json = { decode = function(t) return type(t) == 'table' and t or (JSONS or {})[t] end, encode = function(t) return 'list:' .. table.concat(t, ',') end }
 comma_value = function(s) return (tostring(s):reverse():gsub('(%d%d%d)', '%1,'):reverse():gsub('^,', '')) end
 formatShortNumber = function(x) return x >= 1000 and string.format('%.1fk', x / 1000) or tostring(x) end
@@ -258,7 +260,8 @@ local function press(w, key) return keys[w][key]() end
 local keepBlade = rowsPanel.kids[1]:getChildById('keepButton')
 eq(keepBlade.text, 'Never sell', 'the button')
 keepBlade.onClick()
-eq(files['/characterdata/7/sellAllWhitelist.json'], 'list:103', 'the ignore list is saved where the base wrote it')
+eq(files['/characterdata/lab_20vigil@127_2e0_2e0_2e1_3a38171/sellAllWhitelist.json'], 'list:103', 'the ignore list is saved where game_npctrade writes it')
+eq(files['/characterdata/7/sellAllWhitelist.json'], nil, 'not in a folder of the creature id')
 rowsPanel = saWin:recursiveGetChildById('rows')
 eq(#rowsPanel.kids, 2, 'two rows are left'); eq(saWin:recursiveGetChildById('totalLabel').text, '255 items, 450 for Gold Coin', 'the new total')
 eq(saWin:recursiveGetChildById('ignoreTab').text, 'Ignored (1)', 'one ignored')

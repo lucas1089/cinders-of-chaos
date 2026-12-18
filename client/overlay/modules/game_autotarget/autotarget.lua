@@ -1,9 +1,10 @@
 -- game_autotarget: the engine side of ChaosAutoTarget (autotarget_core.lua holds the rules). Global
 -- ChaosAutoTargetEngine; base patch 0117 calls it from modules/game_helper/classes/auto_target.lua. The only engine calls
 -- are here: g_map.findPath and g_map.isSightClear for the reach, the monster bar's cached tier for the class, and
--- g_settings for the two options of the helper's Targeting panel (both on by default):
---   chaosAutoTargetPriority  "Priority targets": loot goblins, bosses and special monsters first
---   chaosAutoTargetReachable "Only reachable": never a monster the character cannot get to or shoot
+-- g_settings for the two options of the helper's Targeting panel:
+--   chaosAutoTargetPriority  "Priority targets": loot goblins, bosses and special monsters first (off by default since
+--                            2026-12-18: the closest monster, the lowest health first; a saved choice is kept)
+--   chaosAutoTargetReachable "Only reachable": never a monster the character cannot get to or shoot (on by default)
 -- Not run in a client yet; the rules are tested in autotarget_core_test.lua.
 ChaosAutoTargetEngine = ChaosAutoTargetEngine or {}
 local E = ChaosAutoTargetEngine
@@ -11,6 +12,7 @@ local T = ChaosAutoTarget
 
 E.PRIORITY_KEY = 'chaosAutoTargetPriority'
 E.REACHABLE_KEY = 'chaosAutoTargetReachable'
+E.DEFAULTS = { priority = false, reachable = true } -- when g_settings has no value saved yet
 E.MODE_CLOSEST_LOWEST = 6 -- the helper's autoTargetMode F, the default
 E.MODE_OWN_LIST = 10      -- mode J: the player's own priority list
 local FLAG_IGNORE_CREATURES = 16 -- Otc::PathFindIgnoreCreatures: other monsters move, they do not wall a monster off
@@ -25,29 +27,29 @@ local function now()
   return g_clock and g_clock.millis() or 0
 end
 
-local function readOption(key)
+local function readOption(key, default)
   local ok, v = pcall(function()
     if g_settings.exists(key) then
       return g_settings.getBoolean(key)
     end
-    return true
+    return default
   end)
-  if not ok then
-    return true
+  if not ok or v == nil then
+    return default
   end
   return v ~= false
 end
 
 function E.priorityEnabled()
   if options.priority == nil then
-    options.priority = readOption(E.PRIORITY_KEY)
+    options.priority = readOption(E.PRIORITY_KEY, E.DEFAULTS.priority)
   end
   return options.priority
 end
 
 function E.reachableEnabled()
   if options.reachable == nil then
-    options.reachable = readOption(E.REACHABLE_KEY)
+    options.reachable = readOption(E.REACHABLE_KEY, E.DEFAULTS.reachable)
   end
   return options.reachable
 end

@@ -39,6 +39,7 @@ def status(r):
 LAUNCH = datetime.datetime(2031, 3, 14, 18, 0)
 LATER = datetime.datetime(2031, 4, 4, 18, 0)
 FAKE_KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff'   # made up, never printed anywhere
+FAKE_SALT = 'feedfacecafebeef' * 4   # the /ipallow salt (CHAOS_MC_SALT), made up, never printed anywhere
 
 # ------------------------------------------------------------------ the Lua reader
 t = L.strip_comments('a = 1 -- note\nb = "x -- y" -- tail\n--[[ block\nc = 2 ]] d = 3\n--[==[ more\n]==] e = 4\n')
@@ -260,7 +261,7 @@ try:
 
     # --------------------------------------------------------------- client guard
     GUARD = 'clientGuardMode = "enforce"\nclientGuardKey = os.getenv("CHAOS_CLIENT_KEY") or ""\nclientGuardAllowDevKey = false\n'
-    ENV_KEY = 'CHAOS_DB_USER=x\nCHAOS_CLIENT_KEY=%s\n' % FAKE_KEY
+    ENV_KEY = 'CHAOS_DB_USER=x\nCHAOS_CLIENT_KEY=%s\nCHAOS_MC_SALT=%s\n' % (FAKE_KEY, FAKE_SALT)
     r = L.check_client_guard(GUARD, ENV_KEY, False)
     ok(status(r) == 'OK' and FAKE_KEY not in r[2] and 'enforce' in r[2], 'enforce with the key in the env file is OK, no key printed')
     ok(status(L.check_client_guard(GUARD, 'CHAOS_CLIENT_KEY="%s"  # secret\n' % FAKE_KEY, False)) == 'OK', 'a quoted key counts')
@@ -278,6 +279,22 @@ try:
     ok(status(L.check_client_guard(GUARD.replace('"enforce"', '"anything"'), ENV_KEY, False)) == 'OK',
        'any other mode value counts as enforce, like the engine')
     ok(status(L.check_client_guard(None, ENV_KEY, False)) == 'FAIL', 'no config.lua: cannot read')
+
+    # --------------------------------------------------------------- the /ipallow salt (CHAOS_MC_SALT)
+    r = L.check_mc_salt(ENV_KEY)
+    ok(status(r) == 'OK' and FAKE_SALT not in r[2], 'mc_salt: set, OK, the value is not printed: ' + r[2])
+    ok(status(L.check_mc_salt('CHAOS_MC_SALT="%s"  # salt\n' % FAKE_SALT)) == 'OK', 'mc_salt: a quoted value counts')
+    r = L.check_mc_salt('CHAOS_DB_USER=x\n')
+    ok(status(r) == 'FAIL' and 'no CHAOS_MC_SALT' in r[2] and 'next restart' in r[2] and 'chaos_update.sh' in r[2],
+       'mc_salt: missing is FAIL and says the fix: ' + r[2])
+    ok(status(L.check_mc_salt('CHAOS_MC_SALT=\n')) == 'FAIL', 'mc_salt: an empty line is FAIL')
+    ok(status(L.check_mc_salt('CHAOS_MC_SALT=   # later\n')) == 'FAIL', 'mc_salt: only a comment is FAIL')
+    r = L.check_mc_salt('CHAOS_MC_SALT=%s\n' % ('a' * 31))
+    ok(status(r) == 'FAIL' and 'shorter than 32' in r[2] and 'a' * 31 not in r[2], 'mc_salt: 31 characters is FAIL, not printed: ' + r[2])
+    ok(status(L.check_mc_salt('CHAOS_MC_SALT=%s\n' % ('a' * 32))) == 'OK', 'mc_salt: 32 characters is OK')
+    ok(status(L.check_mc_salt('CHAOS_MC_SALT=%s\nCHAOS_MC_SALT=\n' % FAKE_SALT)) == 'FAIL', 'mc_salt: the last line wins, as in the shell')
+    r = L.check_mc_salt(None, '/etc/chaos/chaos.env')
+    ok(status(r) == 'FAIL' and 'cannot read /etc/chaos/chaos.env' in r[2], 'mc_salt: no env file is FAIL: ' + r[2])
 
     # --------------------------------------------------------------- patch notes
     r = L.check_patch_notes(server, None)
@@ -441,12 +458,12 @@ try:
 
     rc, out = go()
     st = by_name(out)
-    ok(rc == 0 and set(st.values()) == {'OK'} and len(st) == 18, 'a good installation with a launch date: 18 checks, all OK, exit 0: ' + out)
-    ok(out.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 18 OK', 'the summary line: ' + out.splitlines()[-1])
+    ok(rc == 0 and set(st.values()) == {'OK'} and len(st) == 19, 'a good installation with a launch date: 19 checks, all OK, exit 0: ' + out)
+    ok(out.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 19 OK', 'the summary line: ' + out.splitlines()[-1])
     ok(FAKE_KEY not in out, 'the client key is never printed')
     rc, out = go(['--json'])
     js = json.loads(out)
-    ok(rc == 0 and js['ok'] and js['launch'] == '2031-03-14 18:00' and len(js['checks']) == 18 and [c['name'] for c in js['checks']][:3] == ['beta_config', 'beta_mode', 'beta_cron']
+    ok(rc == 0 and js['ok'] and js['launch'] == '2031-03-14 18:00' and len(js['checks']) == 19 and [c['name'] for c in js['checks']][:3] == ['beta_config', 'beta_mode', 'beta_cron']
        and FAKE_KEY not in out, 'json run')
     rc, out = go(['--launch', '2031-04-04 18:00'])
     st = by_name(out)
@@ -457,9 +474,9 @@ try:
     write(os.path.join(cfg, 'launch_config.lua'), LCFG_OPEN)
     rc, out = go()
     st = by_name(out)
-    ok(rc == 0 and st['launch_date'] == 'WARN' and len(st) == 18 and sorted(set(st.values())) == ['OK', 'WARN']
+    ok(rc == 0 and st['launch_date'] == 'WARN' and len(st) == 19 and sorted(set(st.values())) == ['OK', 'WARN']
        and [n for n, v in st.items() if v == 'WARN'] == ['launch_date'], 'open: only launch_date is WARN, exit 0: ' + out)
-    ok('no launch date is set' in out and out.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 17 OK', 'open: the sentence and the summary: ' + out)
+    ok('no launch date is set' in out and out.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 18 OK', 'open: the sentence and the summary: ' + out)
     ok(all(st[n] == 'OK' for n in ('dates_season', 'dates_pvp', 'dates_founder', 'dates_creator', 'patch_notes')), 'open: the date checks are OK, they wait')
     rc, out = go(['--json'])
     js = json.loads(out)
@@ -520,7 +537,14 @@ try:
     write(envf, 'CHAOS_DB_USER=x\n')
     rc, out = go()
     ok(rc == 1 and by_name(out)['client_guard'] == 'FAIL', 'no key anywhere: exit 1')
+    write(envf, ENV_KEY.replace('CHAOS_MC_SALT=%s\n' % FAKE_SALT, ''))
+    rc, out = go()
+    st = by_name(out)
+    ok(rc == 1 and st['mc_salt'] == 'FAIL' and [n for n, v in st.items() if v != 'OK'] == ['mc_salt'],
+       'no /ipallow salt: only mc_salt FAIL, exit 1: ' + out)
     write(envf, ENV_KEY)
+    rc, out = go()
+    ok(rc == 0 and by_name(out)['mc_salt'] == 'OK' and FAKE_SALT not in out, 'the salt back: OK, never printed')
     os.remove(os.path.join(cfg, 'season_config.lua'))
     rc, out = go()
     ok(rc == 1 and by_name(out)['dates_season'] == 'FAIL' and 'cannot read' in out, 'a missing config: cannot read, exit 1, no crash')
@@ -539,10 +563,11 @@ try:
                         '--backup-dir', bdir, '--cron-file', cron, '--max-players', '400'],
                        input=FACTS, capture_output=True, text=True, env={'PATH': os.environ.get('PATH', ''), 'TZ': 'UTC'})
     outl = p.stdout.splitlines()
-    ok(p.returncode in (0, 1) and len(outl) == 19 and all(l.split()[0] in ('OK', 'WARN', 'FAIL') for l in outl[:-1])
+    ok(p.returncode in (0, 1) and len(outl) == 20 and all(l.split()[0] in ('OK', 'WARN', 'FAIL') for l in outl[:-1])
        and outl[-1].startswith('launch check: '), 'the script runs under -I: ' + p.stdout + p.stderr)
     ok((p.returncode == 1) == any(l.startswith('FAIL') for l in outl), 'the exit code follows the FAIL lines')
     ok(FAKE_KEY not in p.stdout + p.stderr, 'the client key is not in the output of a real run')
+    ok(FAKE_SALT not in p.stdout + p.stderr, 'the /ipallow salt is not in the output of a real run')
 finally:
     shutil.rmtree(tmp)
 
