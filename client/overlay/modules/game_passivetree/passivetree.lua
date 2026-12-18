@@ -484,6 +484,10 @@ function create()
 		window.howButton:setMarginTop(8)
 	end
 	window.onMouseWheel = function (self, mousePos, mouseWheel)
+		local bt = rawget(_G, 'buildToolsWindow') or (window and window:recursiveGetChildById('buildToolsWindow'))
+		if bt and bt:isVisible() and bt:containsPoint(mousePos) then
+			return true
+		end
 		if mouseWheel == MouseWheelUp then
 			zoomPlus()
 		else
