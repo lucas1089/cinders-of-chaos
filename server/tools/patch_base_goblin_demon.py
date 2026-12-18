@@ -11,6 +11,7 @@ achievements, pace, loot by level) took its 34 spawns for the level 137 Demon. T
 1. data/monster/monsters.xml: the registration "Demon (Goblin)" (found by its file) becomes "Goblin Demon";
 2. the monster file it points to: name "Demon" -> "Goblin Demon", nameDescription "a demon" -> "a goblin demon";
 3. the spawn files (data/world/**/*.xml) and raids (data/raids/**/*.xml): <monster name="Demon (Goblin)"> -> "Goblin Demon".
+   A Lua file of the base that names "Demon (Goblin)" in a string is a WARNING (none in the audited base; ours are left out).
 
 Nothing else in the file changes (stats, loot, look). The look follows the Demon's: patch_base_looks.py gives "Goblin Demon"
 the picks.csv row of "Demon" (KEEPS_LOOK_OF). A file named neither "Demon" nor "Goblin Demon", or a "Goblin Demon" already
@@ -30,6 +31,7 @@ OLD_DESCRIPTION = 'a demon'
 NEW_DESCRIPTION = 'a goblin demon'
 KEEPS_LOOK_OF = {NEW: OLD_SHOWN}  # read by patch_base_looks.py: the renamed type keeps the look row of its old shown name
 NAME_DIRS = ('world', 'raids')
+OWN_LUA = (os.path.join('scripts', 'chaos'), os.path.join('monster', 'lua', 'chaos'))  # ours: the repository carries the new name
 
 
 def read(path):
@@ -138,6 +140,19 @@ def run(data):
             notes.append('%s: %d "%s" renamed' % (os.path.relpath(p, data).replace(os.sep, '/'), k, OLD_REGISTERED))
     if not total:
         notes.append('spawns and raids: no "%s" left' % OLD_REGISTERED)
+    # a Lua script of the base naming the old registration (Game.createMonster("Demon (Goblin)"), a Lua raid) would get nil after the
+    # rename: none in the audited base (2026-12-18); reported, not rewritten, so a person looks at it
+    for dirpath, dirs, files in os.walk(data):
+        rel = os.path.relpath(dirpath, data)
+        if any(rel == o or rel.startswith(o + os.sep) for o in OWN_LUA):
+            dirs[:] = []
+            continue
+        dirs.sort()
+        for f in sorted(files):
+            if f.endswith('.lua') and not (rel == 'lib' and f.startswith('chaos_')):
+                q = os.path.join(dirpath, f)
+                if re.search(r'["\']%s["\']' % re.escape(OLD_REGISTERED), read(q), re.I):
+                    warns.append('%s names "%s": rename it by hand' % (os.path.relpath(q, data).replace(os.sep, '/'), OLD_REGISTERED))
     return notes, warns, out
 
 

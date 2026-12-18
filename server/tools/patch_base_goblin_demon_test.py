@@ -135,6 +135,17 @@ try:
     best = B.parse(read(data, 'world', 'map-spawn.xml'))
     check(best['demon']['count'] == 8 and best['goblin demon']['count'] == 10 and 'demon (goblin)' not in best, 'bestiary spawn counts')
 
+    # a base Lua script that names the old registration: warned, not written; our own scripts are left out
+    lua = make(os.path.join(tmp, 'lua'))
+    os.makedirs(os.path.join(lua, 'actions', 'scripts'))
+    os.makedirs(os.path.join(lua, 'scripts', 'chaos'))
+    src = 'Game.createMonster("Demon (Goblin)", pos)\n'
+    for parts in (('actions', 'scripts', 'quest.lua'), ('scripts', 'chaos', 'ours.lua')):
+        with open(os.path.join(lua, *parts), 'w', encoding='utf-8', newline='') as fh:
+            fh.write(src)
+    rc, out = tool(lua)
+    check(rc == 0 and 'WARNING: actions/scripts/quest.lua names "Demon (Goblin)"' in out and 'ours.lua' not in out, 'a base Lua name warned: ' + out)
+    check(read(lua, 'actions', 'scripts', 'quest.lua') == src, 'the Lua file is not rewritten')
     # odd bases: no copy, a copy named otherwise, a second registration -> nothing written, a warning when unsure
     other = os.path.join(tmp, 'other')
     shutil.copytree(make(os.path.join(tmp, 'o')), other)

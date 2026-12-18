@@ -39297,7 +39297,9 @@ Result of 2026-12-18 (826 pool monsters, 3 without a file skipped; rateLoot 1):
   `monsternames` and before every reader of a monster name: the registration "Demon (Goblin)" of monsters.xml (found by name, its
   file read from the line) becomes "Goblin Demon"; in that file only the name ("Demon" -> "Goblin Demon") and the description ("a
   demon" -> "a goblin demon") change, stats, loot and look stay; every `<monster name="Demon (Goblin)">` of the spawn files and
-  raids follows (any case; NPC entries and house files untouched). A file named neither Demon nor Goblin Demon, a second
+  raids follows (any case; NPC entries and house files untouched). A Lua file of the base that names "Demon (Goblin)" in a string (a
+  `Game.createMonster` would get nil) is a WARNING, not rewritten; the audited base has none (2026-12-18: monsters.xml, the spawn file
+  and two of our own scripts only). A file named neither Demon nor Goblin Demon, a second
   registration of either name or a missing file is a WARNING and nothing of it is written; a base without the copy changes nothing.
   Idempotent, `--dry-run`. The look: `patch_base_looks.py` gives "Goblin Demon" the picks.csv row of "Demon" (`KEEPS_LOOK_OF`), the
   look 2977 the copy wore before. The committed tables follow, as `gen_bounty_pool.py` and `gen_bestiary_spawns.py` give them on
