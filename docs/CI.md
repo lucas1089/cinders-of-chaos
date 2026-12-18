@@ -69,6 +69,28 @@ The merge flow counts a check as fine when its conclusion is success or skipped.
   The area must be in `JOB_AREAS` of `ci_scope.py`. The test holds that.
 - A new kind of path gets a rule in `RULES` and a case in the test.
 
+### Compiled plan cache (campaign-audit)
+
+`campaign-audit` keeps the compiled zone plans between runs (`CINDERS_PLAN_CACHE`, `world_gen.compile_or_fail`, O974).
+
+- A compile is a file named by the digest of its plan, its client pair, its plan changes and the floor change ids.
+- It lies in a folder of the planner digest, `world_gen.source_digest()`. The digest covers every file the planner
+  reads (`world_gen.digest_files()`) and the Python, numpy and Lua versions.
+- An edit of any of them makes a new digest. The job then reads none of the old files and compiles all again.
+- The world and campaign layers stay out of the digest (`DIGEST_SKIP`, `DIGEST_SKIP_DIRS`). An edit there keeps the compiles.
+- `server/tools/plan_cache_test.py` (in `areaplan`) traces a compile of the examples in Python and in the Lua
+  generator. Each file it reads must be in the digest. A new input of the planner fails the test until it joins `DIGEST_DATA`.
+
+The job steps:
+
+1. `Planner digest` prints the digest.
+2. `Restore the compiled plans` restores the newest cache of that digest (`campaign-plans-v1-DIGEST-`).
+3. The audit runs with `CINDERS_PLAN_CACHE` set. A compile read from disk gets a new mtime.
+4. `Keep the compiles this run used` drops the other digests and the files the run did not touch.
+5. `Save the compiled plans` saves under the digest and a hash of the kept file names. It skips when the set is the one restored.
+
+A pull request reads the caches of main and of its own branch. To force a cold run, bump `v1` in the keys.
+
 ### Times
 
 Measured on pull request runs of 2026-11-28 and 2026-11-29 (wall time of each job):

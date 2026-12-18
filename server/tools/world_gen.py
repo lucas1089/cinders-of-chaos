@@ -695,41 +695,89 @@ _source_digest = []
 
 # the world and campaign layers, the tests and the tester bots: an edit there leaves every compiled plan as it was
 DIGEST_SKIP = {'world_continent.py', 'world_campaign.py', 'campaign_audit.py', 'world_places.py', 'install_world.py'}
+DIGEST_SKIP_DIRS = {'areaplan/world', 'areaplan/world_profiles'}     # the world specs and profiles: they make plans, compile none
+
+
+# the planner's inputs outside server/tools and data/lib (server/ relative; plan_cache_test.py traces a compile and
+# finds each file it reads here): (folder, file name starts, file name ends, every folder below too)
+DIGEST_DATA = (
+    ('data/scripts/chaos', ('areagen', 'cryptkit', 'campaign', 'rift_config', 'bounty_'), ('.lua',), False),
+    ('data/items', ('',), ('.csv', '.tsv', '.xml', '.json', '.lua'), False),  # art_items, base_item_names, chaos_items
+    ('data/monster/monsters/chaos', ('',), ('.xml',), True),                   # the names and levels of the spawns
+    ('data/npc', ('',), ('.xml', '.csv'), False),                              # the NPC names
+    ('../client/tools/sprites/art_import', ('cliff_art',), ('.csv',), False),  # the cliff pieces (O746)
+    ('.', ('config.lua',), ('config.lua',), False),                            # a live server's chaosClientPair
+)
+
+
+def digest_files():
+    """every file the planner reads, server/ relative and sorted: the tools (but DIGEST_SKIP, the tests and the tester
+    bots, the world specs of DIGEST_SKIP_DIRS) with their plans and tables, data/lib and DIGEST_DATA"""
+    out = []
+    for root in (HERE, os.path.join(SERVER, 'data', 'lib')):
+        for d, dirs, files in os.walk(root):
+            dirs[:] = [x for x in dirs if x != '__pycache__' and os.path.relpath(os.path.join(d, x), HERE).replace(os.sep, '/')
+                       not in DIGEST_SKIP_DIRS]
+            for fn in files:
+                if d == HERE and (fn in DIGEST_SKIP or fn.endswith('_test.py') or fn.startswith('tester_')):
+                    continue
+                if fn.endswith(('.py', '.lua', '.json', '.csv', '.tsv', '.txt')):
+                    out.append(os.path.relpath(os.path.join(d, fn), SERVER))
+    for folder, starts, ends, deep in DIGEST_DATA:
+        base = os.path.normpath(os.path.join(SERVER, folder))
+        for d, dirs, files in os.walk(base) if os.path.isdir(base) else ():
+            if not deep:
+                dirs[:] = []
+            out += [os.path.relpath(os.path.join(d, fn), SERVER) for fn in files if fn.startswith(starts) and fn.endswith(ends)]
+    return sorted(set(p.replace(os.sep, '/') for p in out))
+
+
+def runtime_tag():
+    """the Python, numpy and Lua the planner runs on: a compile cached under one of them is not taken under another"""
+    import subprocess
+    try:
+        import numpy
+        np_v = numpy.__version__
+    except ImportError:
+        np_v = None
+    try:
+        lua_v = subprocess.run([C.lua_bin(), '-v'], capture_output=True, text=True, timeout=30)
+        lua_v = (lua_v.stdout + lua_v.stderr).strip()
+    except (OSError, subprocess.SubprocessError):
+        lua_v = None
+    return json.dumps([list(sys.version_info[:2]), np_v, C.lua_bin(), lua_v])
 
 
 def source_digest():
-    """one digest of every file the planner reads (the tools, their plans and tables, the generator's Lua, the id
-    files): a cached compile is used only while all of them are the same (O974)"""
+    """one digest of every file the planner reads (digest_files) and of the runtime (runtime_tag): a cached compile is
+    used only while all of them are the same (O974)"""
     if not _source_digest:
         import hashlib
-        h = hashlib.sha256()
-        server = os.path.dirname(HERE)
-        roots = [HERE, os.path.join(server, 'data', 'lib')]
-        for root in roots:
-            for d, dirs, files in sorted(os.walk(root)):
-                dirs[:] = sorted(x for x in dirs if x != '__pycache__')
-                for fn in sorted(files):
-                    if d == HERE and (fn in DIGEST_SKIP or fn.endswith('_test.py') or fn.startswith('tester_')):
-                        continue
-                    if fn.endswith(('.py', '.lua', '.json', '.csv', '.tsv', '.txt')):
-                        path = os.path.join(d, fn)
-                        h.update(os.path.relpath(path, server).encode())
-                        with open(path, 'rb') as f:
-                            h.update(f.read())
-        chaos = os.path.join(server, 'data', 'scripts', 'chaos')
-        for fn in sorted(os.listdir(chaos)) if os.path.isdir(chaos) else ():
-            if fn.startswith(('areagen', 'cryptkit', 'campaign')) and fn.endswith('.lua'):
-                with open(os.path.join(chaos, fn), 'rb') as f:
-                    h.update(fn.encode() + f.read())
+        h = hashlib.sha256(runtime_tag().encode())
+        for rel in digest_files():
+            with open(os.path.join(SERVER, rel), 'rb') as f:
+                data = f.read()
+            h.update(b'%s\0%d\0' % (rel.encode(), len(data)))
+            h.update(data)
         _source_digest.append(h.hexdigest())
     return _source_digest[0]
 
 
+def _code_tag(co):
+    """the bytecode, names and constants of a function's code, nested code included (no address in it, a set of
+    constants in one order)"""
+    return [co.co_code.hex(), list(co.co_names),
+            [_code_tag(c) if hasattr(c, 'co_code') else repr(sorted(c, key=repr)) if isinstance(c, frozenset) else repr(c)
+             for c in co.co_consts]]
+
+
 def _cache_key(plan, client_pair, tries):
+    """the digest of one compile: the plan, the client pair, the plan changes of tries (their code and the values they
+    hold), the seed tries and the floor change ids (SPECIAL)"""
     import hashlib
-    tag = [(t.__qualname__, t.__code__.co_firstlineno, repr([c.cell_contents for c in (t.__closure__ or ())]))
+    tag = [(t.__qualname__, _code_tag(t.__code__), repr([c.cell_contents for c in (t.__closure__ or ())]))
            for t in tries]
-    blob = json.dumps([plan, client_pair, tag, SEED_TRIES], sort_keys=True, default=str)
+    blob = json.dumps([plan, client_pair, tag, SEED_TRIES, sorted(SPECIAL)], sort_keys=True, default=str)
     return hashlib.sha256(blob.encode()).hexdigest()
 
 
@@ -749,8 +797,12 @@ def compile_or_fail(plan, client_pair, log, tries=()):
         try:
             with open(path, 'rb') as f:
                 hit = pickle.load(f)
-        except (OSError, EOFError, pickle.UnpicklingError):
+        except (OSError, EOFError, pickle.UnpicklingError, AttributeError, ImportError, ValueError):
             hit = None
+        try:
+            os.utime(path)      # used now: the campaign-audit job of CI keeps only the files its run used
+        except OSError:
+            pass
     if hit is not None:
         p0, res0 = pickle.loads(hit) if isinstance(hit, bytes) else hit
         _compile_cache[key] = hit if isinstance(hit, bytes) else pickle.dumps(hit, protocol=4)

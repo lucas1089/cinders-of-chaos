@@ -3408,6 +3408,7 @@ jobs:
           python3 -I tools/ci/run_parallel.py --name areaplan <<'EOF'
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
           python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops
+          python3 -I server/tools/plan_cache_test.py   # compiled plan cache (O974, campaign-audit job): every file a traced compile reads is in the planner digest, the key, the disk cache
           python3 -I server/tools/area_planner_test.py
           python3 -I server/tools/area_plan_plateau_test.py   # plateaus and cliffs over several floors with ramps (O744): shapes, cliff and lip, the highland example, QA
           python3 -I server/tools/install_world_test.py   # install a generated world in place of the base map (O963): checks, audits, copy, config, marker, backups, revert, install_all step world and the skipped base map steps; the campaign data of O965 (data/lib/chaos_campaign.lua)
@@ -3467,8 +3468,52 @@ jobs:
       - name: Install Lua 5.3, LuaJIT and numpy
         run: bash tools/ci/apt_install.sh lua5.3 luajit python3-numpy
 
+      # The compiled plan cache (CINDERS_PLAN_CACHE, world_gen.compile_or_fail; docs/CI.md "Compiled plan cache").
+      # A file is named by its plan and kept under the planner's digest (world_gen.source_digest: every file the
+      # planner reads, the Python, numpy and Lua versions), so a stale compile is never read: an edit of the planner
+      # misses the whole folder. The cache key holds the digest and the list of compiles the run used.
+      - name: Planner digest
+        id: plans
+        run: |
+          digest=$(python3 -I -c 'import sys; sys.path.insert(0, "server/tools"); import world_gen; print(world_gen.source_digest())')
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "planner digest $digest"
+
+      - name: Restore the compiled plans
+        id: restore
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/plan-cache
+          key: campaign-plans-v1-${{ steps.plans.outputs.digest }}-
+          restore-keys: campaign-plans-v1-${{ steps.plans.outputs.digest }}-
+
       - name: Campaign world audit (campaign_world.json)
-        run: python3 -I server/tools/campaign_audit.py server/tools/areaplan/world/examples/campaign_world.json --check --quiet   # every zone of the campaign example passes the map audits (O968, about 3 min)
+        env:
+          CINDERS_PLAN_CACHE: ${{ runner.temp }}/plan-cache
+        run: |
+          mkdir -p "$CINDERS_PLAN_CACHE"
+          touch "$RUNNER_TEMP/plan-cache.start"
+          echo "restored compiles: $(find "$CINDERS_PLAN_CACHE" -name '*.pickle' | wc -l) (${{ steps.restore.outputs.cache-matched-key || 'none' }})"
+          python3 -I server/tools/campaign_audit.py server/tools/areaplan/world/examples/campaign_world.json --check --quiet   # every zone of the campaign example passes the map audits (O968, about 3 min)
+
+      - name: Keep the compiles this run used
+        id: prune
+        env:
+          DIGEST: ${{ steps.plans.outputs.digest }}
+        run: |
+          cd "$RUNNER_TEMP/plan-cache"
+          find . -mindepth 1 -maxdepth 1 -type d ! -name "${DIGEST:0:16}" -exec rm -rf {} +
+          find . -type f \( -name '*.tmp' -o ! -newer "$RUNNER_TEMP/plan-cache.start" \) -delete
+          used=$(find . -type f -name '*.pickle' | sort | sha256sum | cut -c1-16)
+          echo "key=campaign-plans-v1-$DIGEST-$used" >> "$GITHUB_OUTPUT"
+          echo "kept $(find . -type f -name '*.pickle' | wc -l) compiles, $(du -sh . | cut -f1)"
+
+      - name: Save the compiled plans
+        if: steps.prune.outputs.key != steps.restore.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/plan-cache
+          key: ${{ steps.prune.outputs.key }}
 
   mapeditor:
     # split out of checks: the 41 map editor C++ and brush checks took ~13 min serially; run in parallel on all cores.
