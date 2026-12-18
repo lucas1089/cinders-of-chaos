@@ -23,7 +23,17 @@ if f then
   local text = f:read('*a'); f:close()
   ok(text:find('["in"] =', 1, true) and text:find('lock =', 1, true), 'server message fields in / lock')
 end
-
+-- the overlay's own end comes after the server's release and soon after it (owner 2026-12-18: shorter hold)
+f = io.open(dir .. '../../../../server/data/scripts/chaos/server_save_config.lua', 'r')
+if f then
+  local text = f:read('*a'); f:close()
+  local release = tonumber(text:match('releaseSeconds = (%d+)'))
+  local lock = tonumber(text:match('lockSeconds = (%d+)'))
+  ok(release and L.SAVING_MS >= release * 1000, 'the overlay outlasts the server release')
+  ok(release and L.SAVING_MS <= release * 1000 + 5000, 'and ends at most 5 s after it')
+  local s0 = L.apply(nil, { action = 'save', data = { ['in'] = 60 } }, 0)
+  eq(lock and (s0.saveAt - s0.lockAt) / 1000, lock, 'no lock field: the server lock length')
+end
 eq(L.clock(0), '0:00', 'clock 0'); eq(L.clock(65), '1:05', 'clock 65'); eq(L.clock(300), '5:00', 'clock 300'); eq(L.clock(-3), '0:00', 'clock negative')
 
 local t = 1000000

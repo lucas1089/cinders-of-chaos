@@ -174,8 +174,21 @@ def attr(kind, payload):
     return bytes([kind]) + struct.pack('<H', len(payload)) + payload
 
 
+# the last scan's bytes and result: the installers scan the whole file again after each item they write, and an item
+# already in place leaves the bytes as they were (one items.otb of 40000 nodes: a scan ~0.25 s, 30-40 of them a run)
+_SCAN_LAST = [None, None, None]
+
+
 def scan(data):
     """root children: list of (start, end, server id, client id, group, flags, attributes [(kind, payload)])"""
+    if _SCAN_LAST[0] is not None and len(data) == len(_SCAN_LAST[0]) and data == _SCAN_LAST[0]:
+        return [k[:6] + (list(k[6]),) for k in _SCAN_LAST[1]], _SCAN_LAST[2]
+    kids, i = _scan(data)
+    _SCAN_LAST[:] = [bytes(data), kids, i]
+    return [k[:6] + (list(k[6]),) for k in kids], i
+
+
+def _scan(data):
     assert data[4] == START, 'not an items.otb (no root node)'
     i = 6
     while data[i] != START:

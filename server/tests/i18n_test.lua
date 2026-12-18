@@ -592,6 +592,13 @@ do
 	for k, v in pairs(dofile("data/scripts/chaos/campaign_config.lua").messages) do
 		check(k == "off" or pt[v] ~= nil, "campaign_config.lua message " .. k .. " without pt-BR") -- off: staff, English
 	end
+	-- a campaign waypoint is "ponto de passagem" everywhere (the client's waypoint window says the same)
+	for k, v in pairs(dofile("data/scripts/chaos/campaign_config.lua").messages) do
+		if v:lower():find("waypoint", 1, true) and pt[v] then
+			check(pt[v]:lower():find("ponto de passagem", 1, true) ~= nil, "campaign_config.lua message " .. k ..
+				": a waypoint is \"ponto de passagem\" in pt-BR: " .. pt[v])
+		end
+	end
 end
 for k, v in pairs(dofile("data/scripts/chaos/stash_config.lua").reasons) do
 	check(pt[v] ~= nil, "stash_config.lua reason " .. k .. " without pt-BR")

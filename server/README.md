@@ -1308,7 +1308,13 @@ Deploy: script reload is enough (`/reload scripts`), no restart, no SQL, no clie
   credited only after `player:save()` succeeded (`Chaos.saveCharacter`); a failed save gives it back and credits nothing, as the
   market and the orb exchange do. Otherwise a crash between the two duplicated it. The other way round, value credited to
   a character after a row or another saved character paid it (a gold transfer to an online character, a guild bank
-  withdrawal) is saved at once after the credit, so a crash cannot lose it ("Stress test").
+  withdrawal) is saved at once after the credit, so a crash cannot lose it ("Stress test"). Mail (`mail_save.lua`): the
+  base engine saves an offline receiver as it delivers a parcel or letter, never the sender, so a crash before the
+  sender's next save doubled the parcel. A mail item going onto a mailbox now schedules, before the move (the depot move
+  hook of `Player:onMoveItem`, never a refusal), a save of the sender and of an online receiver for the next tick; the
+  save never reads the item, which the engine frees with an offline receiver. At most one save per sender every 2 s, a
+  request inside the gap joins the save at its end (test `tests/mail_save_test.lua`). Not `onItemMoved`: the engine skips
+  it for a removed item (game.cpp `internalMoveItem`), and mail to an offline receiver leaves the item removed.
 - **Staff talkactions.** `Chaos.staffCommand(player, words, param, economy)`: `/coins`, `/charm give` and `/pact` (all but
   `info`) need group 5 (`Chaos.economyMinGroup`), `/market` and `/orbx` staff access; every staff use goes to `ChaosAdmin.log`.
   Staff never give value (docs/GM_HANDBOOK.md section 2, decided): `/rift key|omen|fragments`, `/ascended sigil|relic|shards`,
@@ -9109,6 +9115,62 @@ dungeon run or the tower. Gamemasters and up are exempt; `Game.setStorageValue(7
 refused entry, a third login was refused.
 The IP is the player's own one behind the gateways too: engine patch 0025 takes it from the gateway's PROXY header
 (see "Gateways and the PROXY protocol"; tested: 5 bots from one address through HAProxy, 2 got in).
+
+**Console lines (counting, no address).** Every refused login, every login that makes a multi-client and every
+refusal of the blocks prints one line, never with the address or a character name:
+`[ChaosMC] <event> reason=<reason> ip=<a.b.x.x#hhhhhh> account=<id> online=<n> allowed=<0|1> dropped=<n>`.
+`event` is `login_refused` (reason `limit`, or `instance` when a character of the IP is inside a dungeon, the tower or a
+rift), `multi_client` (reason `login`) or `refused` (reason `dungeon`, `tower`, `rift`, `pvp`). The mask is the first two
+octets and the first 6 hex digits of the connection's key (below): it tells two connections apart without printing
+either (`multiclient_core.lua` `K.maskIp`). At most one line per IP and reason a minute; the next one says how many
+were `dropped`. The spells' own damage (`ChaosSpell.canAttack`, in the spells' Lua state) refuses without a line; the
+engine's attack check and the Scorched Marches print it.
+
+**Shared connections: `/ipallow` (staff, group 4+).** A family, a flat or a carrier NAT puts several people behind one
+address. A gamemaster names one of their characters online, never an address:
+`/ipallow <online character>, <hours 1-720>, <reason>`; `/ipallow list` shows each allowance as `#hhhhhh` with the
+characters of it online, the hours left, who gave it and why; `/ipallow revoke <online character or #hhhhhh>`. A grant
+on an allowed connection replaces its end and reason. The address stays out of the chat, the replies and the console; a
+typed address is not accepted, and the admin audit line shows it as `<address>`. While it runs, the connection:
+
+- may have `allowMaxPerIp` (4) characters online; the 5th login is refused (the base server's own script allows 4 too);
+- has no multi-client: its characters queue for dungeons, run the Tower and rifts, earn the rewards the multi-client
+  rules withhold (bestiary, bounty, invasion, world boss, factions, party keystones) and fight other players in
+  PvP by choice (O986), the Marches and the siege;
+- still cannot attack itself: no character of the IP may attack another one of it, by melee, spells or in the PvP places
+  (`Chaos.mcAttackRefusal`; `ChaosSpell.canAttack` reads the end from player storage 7100991). The arena keeps its own
+  separation of entries by IP (`arena.lua`).
+
+When 3 or more characters of one allowed connection go into one dungeon run, Tower run or rift together, the console
+says so: `[ChaosMC] allowed_group ip=<mask> count=<n> where=<dungeon|tower|rift> dropped=<n>`. Nothing is blocked: the
+staff see the pattern (one person steering a party of its own) without stopping a family.
+
+**What is kept, and for how long.** `chaos_ip_allow` (`sql/chaos_ip_allow.sql`, also made at startup) keeps no address:
+the key is `ip_hash`, the SHA-1 of `CHAOS_MC_SALT .. "|" .. a.b.c.d` (`K.ipKey`; a SHA-1 of our own in
+`multiclient_core.lua`, the engine has none for Lua), with the end, the staff member who gave it (`by_name`), the reason
+and when. The address itself is only in the memory of the running server, while a character of it is online (the last
+logout drops it, a refused login with nobody of it online too, and a sweep every minute catches a logout the engine
+did not report).
+This is pseudonymisation, not anonymisation: whoever has the salt can hash the 2^32 addresses again in minutes and
+find the one behind a key. So the salt is never in the database or its backups: it is `CHAOS_MC_SALT` in the server's
+environment (`/etc/chaos/chaos.env`, mode 600; `server/deploy/chaos.env.example`, docs/LAUNCH.md section 3). It is made
+once and never replaced by `chaos_update.sh` (every update of the repository layout, also from the admin app: Comandos >
+Ações rápidas > versão por tag; its log says "CHAOS_MC_SALT made once") and by the Linux package's `start-server.sh` at
+each start (an update of the kit, Aplicar e reiniciar, installs it and starts it);
+`launch_check.py` line `mc_salt` fails while it is missing or short (it reads only the length). Without it (or shorter
+than 32 characters) the server makes a random
+salt for the run and says so once in the console: the allowances work, and end at the next restart. A new salt ends every
+allowance. A row lives until its end (30 days at most): it is deleted at startup, at the next login of the connection
+and by `/ipallow list`, and stays in the backups for as long as they are kept (`CHAOS_BACKUP_KEEP_DAYS`). The same holds
+for `by_name`, the staff member's character name. `launch_wipe_tables.json` wipes the table at launch. Every grant and
+revoke prints `[ChaosMC] ip_allow|ip_revoke ip=<mask or #id> ... by=<staff>`. No admin app button yet.
+
+**Abuse risk:** one person with an allowance can play 4 characters at once and take 4 shares of party and event
+rewards, and of a dungeon or the Tower. In the beta the gold and items are wiped at launch, so the rule is the staff's
+judgement, not a lock: grant it only on a ticket that names the players who share the connection, for a short time, and
+revoke it when the `allowed_group` lines or reports show one person steering the characters (docs/GM_HANDBOOK.md
+section 2).
+`tests/multiclient_test.lua`.
 
 ## Weapon styles (`weapon_styles.lua`, `tools/two_handed.py`)
 
@@ -38558,6 +38620,19 @@ damage"). Same percentages.
   With a Mythic Emberbrand (20%) socketed and shown in the supports window: ice 1231 + fire 245 (19.9%), health lost 1476.
   The fire is added; the ice hit is not converted. Nothing to fix.
 
+## Dry run of the monster look steps (O1055, `install_all.py` `LOOK_STEPS`)
+
+The look steps rewrite one another's work. `baselooks` puts the committed look back on a base monster, then every later map moves
+it on: `monsterdonorlooks`, `monsterwstlooks` and the rest up to `campaignbossart`. With `--dry-run` on each of them, a later step
+met the look an earlier one had only reported. The dry run of an installed server then stopped at `monsterdonorlooks` (Banshee on
+3744 of pair 86, Infernal Phantom on 3588 of pair 81), although the real run passed. Now these steps write on the throwaway copy
+of a dry run (`look_dry_flag`), as in a real run. The real folder is never their data folder in a dry run, and it is left as it
+was. Their file counts in the report include the files `baselooks` puts back and a later step moves on again, as a real run's
+do: the dry run's total is a sum over the steps, not the number of distinct files. `make_dry_copy` keeps symbolic links, so a
+copy whose `data/monster`, `data/scripts` or `data/lib` holds a link out of the copy (`look_links_out`) keeps `--dry-run` on the
+look steps and prints one WARNING: they cannot write the real server's files through it. `tools/install_all_lookchain_test.py` holds the chain, the flag and the list. Checked on a copy of an installed pair 121
+server: the whole `install_all.py --dry-run --no-sql` passes, and the copied folder hashes the same before and after.
+
 ## Client pair guard (`config.lua` `chaosClientPair`, `tools/client_pair.py`, `chaos-ctl.sh client-pair`)
 
 Why: the owner's admin app "Update" runs every `install_all.py` step. Steps that write `items.otb` nodes pointing at client
@@ -39657,6 +39732,75 @@ The server only needs the items to exist so the map editor can place them. No sp
 * **Tests.** `tools/install_temple_art_test.py` (39 rows, ids, kinds, flags, names, manifest equal to the generator's, otb and items.xml
   rules on synthetic files, the guard end to end), `tools/client_pair_test.py`, `client/tools/sprites/gen_temple_art_test.py`.
 
+## Monster loot audit (O1046)
+Owner 2026-12-18 (pt-BR): the Gutworms drop Legendary items far more often than other monsters; check the loot of every
+monster. Tool: `python3 -I server/tools/audit_monster_loot.py BASE_DATA [--top N] [--max-ratio R] [--json PATH]` on an installed
+server (`install_all.py`), with `tools/audit_monster_loot_rows.lua` (luajit, from the repository) for the rows the startup scripts
+add with `MonsterType:addLoot` (class loot, jewelry, fist weapons, weapons 800, gear sets, item packs), the hunting level and
+the notable share of every pool monster as the engine computes them (`pace_core.lua` `P.entryLevel`, `P.factors`: max(loot,
+smooth notable)) and the rarity rolls. Legendary per kill = gear chances (table + added rows, x `rateLoot`, at most 100%) x the
+Legendary-or-Divine share (the stock roll 3.21%, plus from hunting level 450 the level roll `gear.levelRarity`: up to 5.5%) x the
+notable share; normal tier, no item find, no pity; per hour x `spawn_tuning.json` `paceKillsPerHour`. An
+outlier is a monster over R x the median of the pool monsters within 15% of its level. It also lists loot table defects of every
+monster file: a chance outside 1..100000, a container with items inside, a bag as loot (by id, or named "bag" / "backpack"),
+an unknown id. Tests:
+`tools/audit_monster_loot_test.py` (synthetic), `tools/monster_loot_bags_test.py` (every monster file of the repository: no bag,
+no container with items, chances in range; CI).
+
+Result of 2026-12-18 (826 pool monsters, 3 without a file skipped; rateLoot 1):
+* **Gutworm is not an outlier.** Level 10, 1,641 spawns (the most spawned hunt of levels 1-15, 7% of them). Gear per kill 0.291:
+  0.075 of its own table (mace 4.5%, sword 3%) and 0.216 of the class loot rows (`chaos_class_loot.lua`: the level 100 anchors hold
+  flat below 100, so a level 10 monster gets the same weapon rows as a level 100 one). Legendary per kill 0.0094, 1.09x the median
+  of its band; about 8.4 Legendary or Divine an hour at the pack model's 900 kills. Nothing in its file or its rows differs from the
+  monsters around it (keep 1 and no level roll at level 10, as in the engine).
+* **What the player sees is the low band as a whole.** Below level 13 the `notable` share is 1 (nothing is thinned) and the class
+  rows are those of level 100, so a level 10 hunt gives a median 18.5 Rare+ gear an hour (7.7 of them Legendary+), level 100
+  gives 10.5 (4.4) and level 300 9.8 (4.1): the progression runs backwards there. The top of levels 1-15: Amazon 36 Legendary+ an hour, Bandit 29.5, Poacher 27, Dwarf 26, Troll 22.
+  A rate is a balance call (owner), not changed here.
+* **Outliers over 4x their band:** Oznik 9.9x, Hodag 9.3x, Infernal Phantom 6.4x, Snallygaster 6.2x, Nightglass Source and Dybuk
+  5.9x, Converter 5.7x, Cleftfiend 5.4x, Courage Leech 5.2x, Spiked Enforcer 4.8x, Amazon and Weeper 4.2x, Burster Spectre and
+  Distorted Phantom 4.1x, Herk the Ironhorn 4.0x (stock tables with 1.3 to 3.4 gear drops a kill).
+* **Defects:** two base Lua monsters with a chance over 100000 (Bone Mage 1000000 on the red crystal fragment, Ink Blob 120000:
+  always dropped, harmless); the base example file `#example.lua` (not loaded) has a bag with items. No monster of the base or of
+  the repository has a bag with items inside or a loot bag as an item.
+* **Pool (fixed):** `bounty_pool.lua` listed `Demon` twice, level 137 (`demon.xml`) and level 8: the base file `demon_(goblin).xml`,
+  registered in monsters.xml as "Demon (Goblin)" but named "Demon" inside. Every consumer looks the pool name up, and the startup rows
+  are built per pool line, so the one Demon type got the class loot and jewelry rows of both levels (221 class rows, 0.45 gear a
+  kill, level 0-20 bases among them). `tools/gen_bounty_pool.py` now leaves out a type whose shown name belongs to another
+  registered type (reason "shows the name of the type ..."; on the installed copy only that Demon line goes, Horse1 / Horse3 and
+  Hollowspire Warden were out already), and the pool line is gone: the Demon has 187 class rows (0.23 gear a kill) and 25 jewelry
+  rows (38); no other monster's rows change. Tests: `tools/gen_bounty_pool_test.py`, `tests/bounty_pool_names_test.lua` (no name
+  twice in the pool).
+  Until O1048 the 34 "Demon (Goblin)" spawns of the map showed the name Demon, and `MonsterType:name()` was "Demon", so every
+  system keyed on the type name (pace, loot by level, bounty, bestiary, achievements) took them for the level 137 Demon: 50 health
+  x0.095 = about 5, experience 25 x0.10 = 2.5, loot x0.106, notable x0.24, and a "Demon" contract, bestiary count or achievement
+  kill completed on that 5-health creature.
+* **Goblin Demon (O1048, owner 2026-12-18: rename it).** Install step `goblindemon`, `tools/patch_base_goblin_demon.py`, right after
+  `monsternames` and before every reader of a monster name: the registration "Demon (Goblin)" of monsters.xml (found by name, its
+  file read from the line) becomes "Goblin Demon"; in that file only the name ("Demon" -> "Goblin Demon") and the description ("a
+  demon" -> "a goblin demon") change, stats, loot and look stay; every `<monster name="Demon (Goblin)">` of the spawn files and
+  raids follows (any case; NPC entries and house files untouched). A Lua file of the base that names "Demon (Goblin)" in a string (a
+  `Game.createMonster` would get nil) is a WARNING, not rewritten; the audited base has none (2026-12-18: monsters.xml, the spawn file
+  and two of our own scripts only). A file named neither Demon nor Goblin Demon, a second
+  registration of either name or a missing file is a WARNING and nothing of it is written; a base without the copy changes nothing.
+  Idempotent, `--dry-run`. The look: `patch_base_looks.py` gives "Goblin Demon" the picks.csv row of "Demon" (`KEEPS_LOOK_OF`), the
+  look 2977 the copy wore before. The committed tables follow, as `gen_bounty_pool.py` and `gen_bestiary_spawns.py` give them on
+  the patched copy: `bounty_pool.lua` lists "Goblin Demon" at level 8 again (25 exp, 50 health, 34 spawns; 829 hunt monsters), the
+  Demon line is the level 137 type alone, and `bestiary_spawns.lua` has the key "goblin demon" instead of "demon (goblin)". Kills of
+  the copy saved before the step stay under "demon" (the bestiary and the achievements cannot tell them apart; the wipe after the
+  beta clears them). Tests: `tools/patch_base_goblin_demon_test.py` (synthetic base: dry run, the rename, CRLF, idempotence, odd
+  bases, the generators after the step, the look, the step order), `tests/bounty_pool_names_test.lua` (one line each, Goblin Demon
+  at level 8, the bestiary key), `tools/patch_base_looks_test.py`.
+
+Loot bags (owner 2026-12-18, pt-BR: "alguns monstros estão dropando bags de loot vazias, e outros com loot. é pra eles não droparem
+bag nenhuma"). No loot table holds a bag: the bag the player sees is the corpse itself. Since O435 every monster corpse is the
+"sack of loot" 6068 (corpse_config.lua, engine src-patch 0089). An engine without 0089 leaves the bag only for the monsters whose
+own corpse is a bag (229 of our files name 6068, 357 base Lua monsters 26691) and bodies for the rest: some monsters with bags,
+some without. An empty bag is a kill the autoloot emptied (it lasts emptySeconds 5, 
+ecroEmptySeconds 20 for the Necromancer
+line); a bag with items is the lean chain's fallback (O869: what the loot filter shows and does not autoloot or explode, the items
+over the explosion caps, kills inside instances). No bag at all reverses O435, O669 and O869 and waits for the owner's choice.
+	ools/monster_loot_bags_test.py (CI) keeps every monster file of the repository free of bags in its loot.
 ## Loot bag instead of corpses
 
 Owner 2026-11-08 (pt-BR): "remover os corpos de criaturas mortos do jogo e deixar so aquela bagzinha, sabe? A que ja tem em alguns dos
@@ -40120,6 +40264,7 @@ never a guess.
 | `database` | counts only: players, accounts, accounts with coins, `players_online`, `chaos_beta_testers` | a count cannot be read | players or coins above 0 (expected before the wipe, not after it) |
 | `backup` | the newest file of the backup folder (`CHAOS_BACKUP_DIR`, `backup.sh`) | none | 24 hours old or more |
 | `checkout` | the checkout of `CHAOS_REPO`: branch, short commit, clean or dirty | not a checkout | dirty, or not on `main` (a detached head at the commit `main` points to counts as main) |
+| `mc_salt` | the length of `CHAOS_MC_SALT` in the env file (the /ipallow salt, "Multi-client"; the value is never read out) | missing, empty or below 32 characters (every allowance would end at the next restart), or no env file | |
 
 The launch is the one value of `launch_config.lua` of the server folder (`launch = "open"` or a date, server local time); `--launch` overrides it. The
 dates are printed as the configs say them, in server local time, so a wrong machine zone is the `timezone` line's job. The client
@@ -44112,11 +44257,18 @@ talath pode ser maior". Options were shown in a video (V5b); the owner's picks:
 | Leaf Golem | 567 | 3472 (purchased, pair 71) | 3746 | our PixelLab bark and leaf golem |
 | White Lion | 1041 | 3414 (donor, pair 70) | 1041 | the stock look |
 | Hellhound | 3183 | 3441 (purchased, pair 71) | 3280 | a stock look |
+| Wyrm | 3332 | 3453 (purchased, pair 71) | 3348 | a stock look: a winged drake (O768b) |
+| Rustheap Golem | 603 | 3460 (purchased, pair 71) | 3119 | a stock look: an armoured golem (O768b) |
+
+O768b, owner 2026-12-18 (pt-BR): "as sprites dos wyrms estão péssimas, mude pra outra", and for the Rustheap Golem "essa
+também". The candidates were free looks of pair 121: worn by no monster file of an installed server, no hunt row and no player.
+They were compared with the look of today and the neighbours of each hunt (Elder Wyrm 3263, Sludgebrass Golem 600). Both stock
+looks have no idle group and walk in place while they stand (`game_bossanimate`, O534).
 
 - **Art.** Outfits 3744-3746 of client pair 86 (`client/tools/sprites/gen_relook_monsters.py`, client/MANIFEST.md
   "Monster looks that match the name (O768)"): PixelLab drawings from our words only, 3x3, idle 4, walk 8.
 - **Map.** `data/monster/monster_relook_looks.csv` (monster, look, new_look; written by `gen_relook_monsters.py looks`): the old
-  look is the committed bounty pool's (all five are base server monsters); White Lion's old and new look are both 1041 (it leaves
+  look is the committed bounty pool's (all seven are base server monsters); White Lion's old and new look are both 1041 (it leaves
   the donor look 3414). Werelioness (3446) and Wilting Leaf Golem (3473) keep theirs.
 - **Step `monsterrelooklooks`** (`tools/install_monster_relook_looks.py`, right after `monsterdrivelooks`: the last look step,
   since a step after it would meet a look it does not know). Guard `client_pair.PAIR_RELOOK_MONSTERS` = 86: below it a
@@ -45876,7 +46028,7 @@ Owner 2026-12-11: the campaign maps bigger, less square, more open, fewer corrid
 
 **Dungeon hill.** The rock square round a dungeon entrance is a hill now: rock 3-9 tiles round the dungeon's tiles, the reach wandering by noise (`HILL`). From client pair 83 our cliff pieces face its south and east edges.
 
-**Open acts.** Owner 2026-12-11: "don't separate the terrains with portals/gates. Leave them all open." No act is sealed and no gate is placed. `act_passage` cuts an open way 5 tiles wide across the ridge between two acts and clears the groves within 4 tiles of both ends (`PASS_HALF`, `PASS_CLEAR`). A street sign (`ACT_SIGN` 1438) stands on the new act's land by the way in. `campaign.lua` writes its pt-BR text at startup, the act and its level band: "Ato II: nível 80-180". The campaign data lists these as `entries` (id, act, from_act, at, sign, text); `gates` is empty. `campaign_config.lua` `sealed = false`: `K.actOpen` and `K.gatePass` say yes to everyone, and the quest guide's talk step points at the act's entry. A world built with sealed gates of O965 still loads (`sealed = true` brings the old rule back). The act quests and their order stay. A Grande Escadaria and A Descida are open on foot from the start.
+**Open acts.** Owner 2026-12-11: "don't separate the terrains with portals/gates. Leave them all open." No act is sealed and no gate is placed. `act_passage` cuts an open way 5 tiles wide across the ridge between two acts and clears the groves within 4 tiles of both ends (`PASS_HALF`, `PASS_CLEAR`). A street sign (`ACT_SIGN` 1438) stands on the new act's land by the way in. `campaign.lua` writes its pt-BR text at startup, the act and its level band: "Ato II: nível 80-180". The campaign data lists these as `entries` (id, act, from_act, at, sign, text); `gates` is empty. `campaign_config.lua` `sealed = false`: `K.actOpen` and `K.gatePass` say yes to everyone, and the quest guide's talk step points at the act's entry. An act without a city (I, IV and VI of the example) takes its quest from the city of the act before, so its talk step points at that giver, behind the entry, from either side. A world built with sealed gates of O965 still loads (`sealed = true` brings the old rule back). The act quests and their order stay. A Grande Escadaria and A Descida are open on foot from the start.
 
 **Less linear.** Owner: "the map is too linear. Make floors going up and down, go to other sides". The layout turns its heading at every act by about 115 degrees to either side (`TURN`, `SPREAD_HEAD`, `SPREAD_NOISE`), so the acts of a continent spread to all sides of the city. The example puts plateaus on five zones (two of height 2, a second tier two floors up) and two floors down on three dungeons (`floors: 2`), and the spec schema takes `plateaus: 2`. The earth has floors 6 to 9 now, the sky 4 and 5, hell 8 to 10.
 
@@ -47103,12 +47255,31 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
 - **Sources.** `Game.broadcastMessage` is wrapped once: the text goes out as before, then a save warning ("Server is
   saving game in N minute(s)", config `patterns`) starts the countdown. The stop file (`stop_request.lua`) calls
   `ChaosServerSave.announce(grace, "stop")`. That covers the daily save, the daily restart of `serverSaveShutdown`
-  and the automatic update at the save (O767, `chaos_update.sh --at-save`). A stop with `--now`
+  and the automatic update at the save (O767, `chaos_update.sh --at-save`). A save that keeps the server open gets no
+  countdown and holds nobody: the hourly autosave (`save.lua`, "you can continue playing", config`n  `keepPlayingPatterns`) and a daily save while `serverSaveShutdown` and `serverSaveClose` are both false. Before this,
+  a live autosave held every character for 40 s in combat behind the overlay. A stop with `--now`
   (`systemctl stop`) sends no warning and has no countdown.
 - **Opcode 175, pushed to every online player.** `save {in, lock, kind}` at every warning and at a login during a
-  countdown. `locked {s}` when the walk lock starts, `lockSeconds` (10) before the save: every online character gets
-  `changeSpeed(-speed)` and stands still. `clear {}` when no shutdown came, `releaseSeconds` (30) after the save time:
+  countdown. `locked {s}` when the walk lock starts, `lockSeconds` (4) before the save: every online character gets
+  `changeSpeed(-speed)` and stands still. `clear {}` when no shutdown came, `releaseSeconds` (5) after the save time:
   the same speed is given back. A logout during the lock forgets that character; a login during it is held too.
+  Owner 2026-12-18: the old 10 + 15 s held a character still in a hunt for about 25 s under attack (seen on a
+  disposable server with `serverSaveShutdown = true`, as `prod_config.py` sets), so the hold is now 4 + 5 s.
+- **No damage while held.** Events `ChaosServerSaveShield` (healthchange) and `ChaosServerSaveShieldMana`
+  (manachange), on every player at login and at the lock: every hit but healing is 0 while `ChaosServerSaveCore.immune`
+  holds, read at each hit from the character's lock entry and the countdown phase. It ends with the release, the logout
+  or the release time itself (phase over), so a lost release timer leaves nobody immune.
+- **A held character deals no damage to players either.** A hit whose attacker, or whose summon's master, is held is
+  0 (`ChaosServerSave.attackerImmune`), so PvP is covered both ways. A monster has no shield event: a held character can
+  still hurt monsters for the few seconds of the lock. No pacify condition: the engine only reads `CONDITION_PACIFIED`
+  with sub id 0, and a sub id 0 one would merge with the monk stun and the stairs delay. The lock re-registers both
+  shield events so they run last, after every other healthchange and manachange event.
+- **Audit (2026-12-18), damage added after the shield or past it.** `supports.lua` brands hits on monsters only.
+  `ORIGIN_NONE` hits (berserker, thief, monk, weapon families, pace, guild boss, uber) come from a player's own hit on a
+  monster and land on monsters. `rarity_elements.lua` `dealExtra` can hit a player, so it checks
+  `ChaosServerSave.isImmune` and `attackerImmune` itself. Rift,
+  wandering paths, waystone mods, monster tier reflect and blood oath costs use the default `ORIGIN_SPELL`, so the
+  shield sees them. The descent shrine cost (`addHealth`) is only taken when the player uses the shrine.
 - **Tests:** `tests/server_save_test.lua`, `tests/stop_request_test.lua`; client `game_savewatch/savewatchlogic_test.lua`.
   Not run against a live save.
 

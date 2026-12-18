@@ -40,8 +40,12 @@ for name, (look, colours) in want.items():
     else:
         # owner 2026-10-22: the pack art looks were bad; the base monsters are back on their stock looks (restore rows).
         # O533: the rows of lib pair50 give a base monster a look of pair 50 (2682-3360) that has an idle animation.
-        lib = next(r['lib'] for r in csv.DictReader(open(P.PICKS, newline='')) if r['family'] == 'base' and r['monsters'] == name)
+        row_of = P.KEEPS_LOOK_OF.get(name, name)  # O1048: a renamed base type (Goblin Demon) wears the row of its old name
+        lib = next(r['lib'] for r in csv.DictReader(open(P.PICKS, newline='')) if r['family'] == 'base' and r['monsters'] == row_of)
         check(look < 2000 if lib == 'stock' else (lib == 'pair50' and 2682 <= look <= 3360), '%s: a stock look or a pair 50 look' % name)
+
+# O1048: the base quest copy renamed to Goblin Demon (patch_base_goblin_demon.py) keeps the look the Demon row gives it
+check(want.get('Goblin Demon') == want.get('Demon') and want.get('Demon'), 'Goblin Demon wears the look of the Demon row')
 
 tmp = tempfile.mkdtemp()
 try:

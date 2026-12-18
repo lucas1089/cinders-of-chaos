@@ -112,11 +112,11 @@ def payload(data, i):
     return bytes(out)
 
 
-def last_real(data, needle, before):
-    """index of the last real occurrence of needle (starting with 0xFE) before `before`, or -1"""
-    i = data.rfind(needle, 0, before)
+def last_real(data, needle, before, start=0):
+    """index of the last real occurrence of needle (starting with 0xFE) in [start, before), or -1"""
+    i = data.rfind(needle, start, before)
     while i >= 0 and not real(data, i):
-        i = data.rfind(needle, 0, i)
+        i = data.rfind(needle, start, i)
     return i
 
 
@@ -129,7 +129,10 @@ def last_node_start(data, before):
 
 def tile_position(data, item_at):
     """absolute (x, y, z) of the tile holding the node at item_at"""
-    t = max(last_real(data, bytes([START, T_TILE]), item_at), last_real(data, bytes([START, T_HOUSETILE]), item_at))
+    # the house tile only after the nearest plain tile: house tiles are rare, an unbounded search went back through most
+    # of the map for every item (patch_spawn_fields.py: 10 s of 11 on the live map, 2026-12-18)
+    t = last_real(data, bytes([START, T_TILE]), item_at)
+    t = max(t, last_real(data, bytes([START, T_HOUSETILE]), item_at, t + 1))
     a = last_real(data, bytes([START, T_AREA]), t if t >= 0 else item_at)
     if t < 0 or a < 0:
         raise PoiError('item at %d is not on a tile' % item_at)

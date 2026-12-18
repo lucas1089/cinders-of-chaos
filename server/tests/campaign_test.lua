@@ -460,6 +460,23 @@ do
 			"the act entry and its sign are read")
 		t = T(qe, qe.actById.ato1, s1[1], {x = 40110, y = 40010, z = 7})
 		check(t and t.pos.x == 40147 and t.pos.y == 40031, "guide: the act's entry while still in the act before")
+		-- an act without a city (acts I, IV and VI of the example) is served by the city of the act before: its giver
+		-- stands behind the entry, so the guide points at her from the act before and from past the entry alike
+		local dn = deep(de)
+		dn.acts[2].city = nil
+		dn.cities[2] = nil
+		dn.cities[1].serves = {"prologo", "ato1"}
+		dn.zones[3].hub = "brenmoor"
+		dn.npcs = {{kind = "quest", npc = "Warden Ysolde", at = {40060, 40500, 7}, city = "brenmoor"}}
+		local qn = assert(K.index(dn, cfg))
+		local sn = K.questSteps(qn, qn.actById.ato1, {kills = 5})
+		check(sn[1].kind == "talk" and sn[1].city == "Acampamento de Brenmoor" and sn[1].cityAct == "prologo",
+			"an act without a city: the talk step names the city of the act before")
+		t = T(qn, qn.actById.ato1, sn[1], {x = 40110, y = 40010, z = 7})
+		check(t and t.pos.x == 40060 and t.pos.y == 40500 and t.n == "Warden Ysolde",
+			"guide: a giver behind the entry, from the act before: the giver, not the entry")
+		t = T(qn, qn.actById.ato1, sn[1], {x = 40170, y = 40060, z = 7})
+		check(t and t.pos.x == 40060 and t.n == "Warden Ysolde", "guide: a giver behind the entry, past the entry: the giver")
 		local dbad = deep(de)
 		dbad.entries[1].act = "nowhere"
 		check(K.index(dbad, cfg) == nil, "an entry of an unknown act is refused")

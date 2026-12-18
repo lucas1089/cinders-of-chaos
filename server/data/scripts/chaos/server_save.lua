@@ -52,6 +52,14 @@ local function lockPlayer(player)
 		player:changeSpeed(delta)
 	end
 	X.locked[id] = delta
+	-- the shield last in the character's event list, so a damage event that runs after it cannot add to the zeroed hit;
+	-- also on a character online since before a script reload
+	for _, name in ipairs({"ChaosServerSaveShield", "ChaosServerSaveShieldMana"}) do
+		if player.unregisterEvent then
+			player:unregisterEvent(name)
+		end
+		player:registerEvent(name)
+	end
 end
 
 local function unlockPlayer(player)
@@ -116,9 +124,27 @@ function X.announce(seconds, kind)
 	return X.cd
 end
 
--- the broadcast hook: the text goes out first, then a save warning starts or moves the countdown
+-- whether the daily save closes the server (config.lua serverSaveShutdown / serverSaveClose); nil when unknown
+local function saveCloses()
+	if not (configManager and configManager.getBoolean and configKeys) then
+		return nil
+	end
+	local ok, closes = pcall(function()
+		return configManager.getBoolean(configKeys.SERVER_SAVE_SHUTDOWN) or configManager.getBoolean(configKeys.SERVER_SAVE_CLOSE)
+	end)
+	if not ok then
+		return nil
+	end
+	return closes and true or false
+end
+
+-- the broadcast hook: the text goes out first, then a save warning starts or moves the countdown. A save that keeps
+-- the server open (the hourly autosave, a daily save without shutdown) is no countdown: nobody is held.
 function X.onBroadcast(text)
 	local m = K.minutesOf(cfg, text)
+	if m and K.keepsPlaying(cfg, text, saveCloses()) then
+		return nil
+	end
 	if m then
 		X.announce(m * 60, "save")
 	end
@@ -139,9 +165,49 @@ if Game and Game.broadcastMessage and not X.wrapped then
 	end
 end
 
+-- no damage while the lock holds the character (K.immune: its lock entry and the lock phase, both read at the hit)
+function X.isImmune(creature)
+	if not creature or not creature.getId then
+		return false
+	end
+	return K.immune(X.locked[creature:getId()], X.cd, now())
+end
+
+-- a hit from a held character or from its summon: no damage to a player either. A monster has no shield event, so a
+-- held character can still hurt monsters for the few seconds of the lock (reviewer 2026-12-18: a pacify with a sub id
+-- stops no attack, the engine only sees CONDITION_PACIFIED with sub id 0, and a sub id 0 one merges with other stuns)
+function X.attackerImmune(attacker)
+	if not attacker then
+		return false
+	end
+	if X.isImmune(attacker) then
+		return true
+	end
+	local master = attacker.getMaster and attacker:getMaster() or nil
+	return master ~= nil and X.isImmune(master)
+end
+
+local healing = COMBAT_HEALING
+local function shieldHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
+	local immune = X.isImmune(creature) or X.attackerImmune(attacker)
+	return K.shield(immune, primaryDamage, primaryType, secondaryDamage, secondaryType, healing)
+end
+
+local shield = CreatureEvent("ChaosServerSaveShield")
+shield.onHealthChange = shieldHit
+shield:type("healthchange")
+shield:register()
+
+local shieldMana = CreatureEvent("ChaosServerSaveShieldMana")
+shieldMana.onManaChange = shieldHit
+shieldMana:type("manachange")
+shieldMana:register()
+
 local login = CreatureEvent("ChaosServerSaveLogin")
 function login.onLogin(player)
 	player:registerEvent("ChaosServerSaveLogout")
+	player:registerEvent("ChaosServerSaveShield")
+	player:registerEvent("ChaosServerSaveShieldMana")
 	local t = now()
 	local msg = K.message(cfg, X.cd, t)
 	if msg then

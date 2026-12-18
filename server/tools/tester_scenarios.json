@@ -14,7 +14,7 @@
   "out": 27,
   "passive": 140,
   "place": 15,
-  "staff": 23
+  "staff": 24
  },
  "effects": [
   {
@@ -18302,6 +18302,17 @@
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
+  "multiclient": {
+   "files": [
+    "multiclient.lua"
+   ],
+   "kind": "staff",
+   "opcodes": [],
+   "talkactions": [
+    "/ipallow"
+   ],
+   "why": "staff command only (/ipallow); testers are never staff"
+  },
   "nameplate": {
    "files": [
     "nameplate.lua",
@@ -18976,6 +18987,7 @@
   },
   "season": {
    "files": [
+    "mail_save.lua",
     "season.lua"
    ],
    "kind": "opcode",

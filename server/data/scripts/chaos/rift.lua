@@ -2471,6 +2471,7 @@ local function openerOk(player, t)
 		return false
 	end
 	if Chaos.isMultiClient(player) then
+		if Chaos.mcReport then Chaos.mcReport(player, "rift") end
 		player:sendCancelMessage(Chaos.t(player, Chaos.multiClient.msgDungeon))
 		return false
 	end
@@ -2556,6 +2557,7 @@ end
 
 -- teleports the group in and registers the run's events
 local function enter(run, group)
+	if Chaos.mcGroupNote then Chaos.mcGroupNote(group, "rift") end
 	local L = run.L
 	for i, m in ipairs(group) do
 		local entryPos = m:getPosition()

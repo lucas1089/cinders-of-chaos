@@ -63,12 +63,33 @@ local function ids(list) local t = {} for _, m in ipairs(list) do t[#t + 1] = m.
 local function nextTick() clock = clock + 1000; E.reset() end
 
 -- ------------------------------------------------------------------------------------------------ options
-eq(E.priorityEnabled(), true, 'priority on by default')
+-- owner 2026-12-18: the closest monster by default, so Priority targets starts off; Only reachable stays on
+eq(E.priorityEnabled(), false, 'priority off by default')
 eq(E.reachableEnabled(), true, 'reach on by default')
+eq(store.chaosAutoTargetPriority, nil, 'the default is not written to the settings')
 eq(E.active(1), true, 'active')
+do
+  local goblin, near = monster(901, 'Gem Goblin', 100, 104), monster(902, 'Orc', 101, 100)
+  nextTick()
+  eq(E.adjust(near, { near, goblin }, me, 6), near, 'default: mode F keeps the closest monster over a goblin')
+  eq(E.keepLock(near, me, 6, function() return { near, goblin } end), true, 'default: the lock on the closest stays')
+end
+E.setPriority(true)
+eq(store.chaosAutoTargetPriority, true, 'priority saved')
+eq(E.priorityEnabled(), true, 'priority on')
 E.setPriority(false)
-eq(store.chaosAutoTargetPriority, false, 'priority saved')
-eq(E.priorityEnabled(), false, 'priority off')
+eq(store.chaosAutoTargetPriority, false, 'priority off saved')
+-- a choice saved before the default changed is read back as it is
+for _, saved in ipairs({ true, false }) do
+  store.chaosAutoTargetPriority = saved
+  dofile(dir .. 'autotarget.lua')
+  eq(E.priorityEnabled(), saved, 'a saved priority choice is kept: ' .. tostring(saved))
+end
+store.chaosAutoTargetReachable = false
+dofile(dir .. 'autotarget.lua')
+eq(E.reachableEnabled(), false, 'a saved reach choice is kept')
+E.setReachable(true)
+-- the sections below were written with the priority rule on
 E.setPriority(true)
 
 -- ------------------------------------------------------------------------------------------------ reach filter

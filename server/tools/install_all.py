@@ -24,6 +24,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   monsternames tools/patch_base_monster_names.py Chaos names of the base monsters (data/monster/base_monster_names.csv,
                keyed by the sha256 of the old name): registrations, monster files, spawns, raids, scripts, a few outfit and
                mount names (README "Base monster names"; before lategame and spawns, which name monsters by the new names)
+  goblindemon  tools/patch_base_goblin_demon.py the base quest copy "Demon (Goblin)" (its file says "Demon") becomes "Goblin Demon":
+               registration, file name and description, spawns and raids, so bounty, bestiary and pace stop taking its 34 spawns for the
+               level 137 Demon (O1048; README "Monster loot audit (O1046)"; after monsternames, before every reader of monster names)
   weapontypes  tools/patch_stock_weapon_types.py  a stock weapon is the kind its name says (O500, owner 2026-11-11: "The item counts as an
                axe, but it is not."): weaponType in items.xml for the ids of data/items/stock_weapon_types.csv (the Twin Hooks become a
                sword, the Dawnforged Great Axe an axe, the Skull Crusher a club, the scythes and sickles swords, the glaive and trident
@@ -756,7 +759,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                the game database (CREATE TABLE IF NOT EXISTS / plain UPDATEs, safe to repeat)
 
 --dry-run runs every step on a temporary copy of SERVER_DIR (config.lua and data/ without *.otbm, logs/, reports/) and
-reports what would change; SERVER_DIR and the database are not touched (the SQL step only lists its files; the towns
+reports what would change (the monster look steps, LOOK_STEPS, write on that copy as in a real run: each reads the look the one
+before it wrote, O1055); SERVER_DIR and the database are not touched (the SQL step only lists its files; the towns
 and worldtexts steps read the real map and only report).
 --quiet prints only the step lines and the changed files, --verbose every line of the tools' own output (else 15 per step).
 
@@ -1012,6 +1016,14 @@ def step_weapontypes(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('monsternames') + 1, 'weapontypes')  # O500: before vocations (which reads the weapon types) and every later reader
+
+
+def step_goblindemon(server, data, ctx):
+    args = [tool('patch_base_goblin_demon.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    return tool_result_warn(run_tool(args, 'patch_base_goblin_demon.py'))
+
+
+STEPS.insert(STEPS.index('monsternames') + 1, 'goblindemon')  # O1048: right after the base names, before every reader of a monster name
 
 
 def step_vocations(server, data, ctx):
@@ -1634,9 +1646,56 @@ def step_debuffs(server, data, ctx):
 STEPS.insert(STEPS.index('monsters') + 1, 'debuffs')  # after the Chaos monsters are registered (base and Chaos files)
 
 
+def look_dry_flag(data, ctx):
+    """The --dry-run flag of a look step (LOOK_STEPS, O1055). The look steps rewrite one another's work: baselooks puts the committed
+    look back, then every later map moves it on. With --dry-run on each of them a later step met the look an earlier one only
+    reported, and the dry run of an installed server stopped where the real run passes (monsterdonorlooks: Banshee on 3744 of
+    pair 86, Infernal Phantom on 3588 of pair 81). So in a dry run they write: DATA_DIR is then the throwaway copy of
+    make_dry_copy, and the change report counts their files as it counts a real run's. A dry run on the real folder keeps the flag,
+    and so does a copy whose look folders lead out of it (look_links_out: make_dry_copy keeps symbolic links)."""
+    if not ctx['dry']:
+        return []
+    real = os.path.realpath(os.path.join(ctx['server'], 'data'))
+    if os.path.realpath(data) == real:
+        return ['--dry-run']
+    if 'look_links_out' not in ctx:
+        ctx['look_links_out'] = look_links_out(data)
+        if ctx['look_links_out']:
+            say('    WARNING: the dry copy links out of itself (%s): the look steps only report, as before O1055, and a later one'
+                ' may stop on a look an earlier one did not write' % ', '.join(ctx['look_links_out'][:3]))
+    return ['--dry-run'] if ctx['look_links_out'] else []
+
+
+LOOK_FOLDERS = ('monster', 'scripts', 'lib')   # what the look steps write: monster files, scripts/chaos/bounty_pool.lua
+
+
+def look_links_out(data):
+    """the paths (relative to data) under LOOK_FOLDERS that are symbolic links resolving outside data: a step that writes through
+    one would write the real server's file"""
+    root = os.path.realpath(data)
+    out = []
+    for top in LOOK_FOLDERS:
+        start = os.path.join(data, top)
+        cands = [start] if os.path.lexists(start) else []
+        if os.path.isdir(start) and not os.path.islink(start):
+            for dp, dn, fs in os.walk(start):
+                cands += [os.path.join(dp, n) for n in dn + fs]
+        for c in cands:
+            if os.path.islink(c):
+                r = os.path.realpath(c)
+                if r != root and not r.startswith(root + os.sep):
+                    out.append(os.path.relpath(c, data).replace(os.sep, '/'))
+    return sorted(out)
+
+
+LOOK_STEPS = ('monsterrecolour', 'baselooks', 'monsterdonorlooks', 'monsterwstlooks', 'funlooks', 'monstercreaturelooks',
+              'monsterswaplooks', 'monstermalgrathlook', 'monsterpixellablooks', 'monsterdrivelooks', 'monsterrelooklooks',
+              'obliquemonsters', 'realmwarbosses', 'campaignbossart')
+
+
 def step_monsterrecolour(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 69) is in the tool; its warning reaches the report
-    args = [tool('install_monster_recolour.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_monster_recolour.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_monster_recolour.py'))
 
 
@@ -1775,7 +1834,7 @@ STEPS.insert(STEPS.index('itemnames') + 1, 'basemonsters')  # after itemnames, w
 
 
 def step_baselooks(server, data, ctx):
-    args = [tool('patch_base_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('patch_base_looks.py'), data] + look_dry_flag(data, ctx)
     return tool_result(run_tool(args, 'patch_base_looks.py'))
 
 
@@ -1784,7 +1843,7 @@ STEPS.insert(STEPS.index('basemonsters') + 1, 'baselooks')  # sheet / kit looks 
 
 def step_monsterdonorlooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 70) is in the tool; its warning reaches the report
-    args = [tool('install_monster_donor_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_monster_donor_looks.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_monster_donor_looks.py'))
 
 
@@ -1793,7 +1852,7 @@ STEPS.insert(STEPS.index('baselooks') + 1, 'monsterdonorlooks')  # the donor loo
 
 def step_monsterwstlooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 71) is in the tool; its warning reaches the report
-    args = [tool('install_monster_wst_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_monster_wst_looks.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_monster_wst_looks.py'))
 
 
@@ -1802,7 +1861,7 @@ STEPS.insert(STEPS.index('monsterdonorlooks') + 1, 'monsterwstlooks')  # the pur
 
 def step_funlooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 72) is in the tool; its warning reaches the report
-    args = [tool('install_fun_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_fun_looks.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_fun_looks.py'))
 
 
@@ -1811,7 +1870,7 @@ STEPS.insert(STEPS.index('monsterwstlooks') + 1, 'funlooks')  # the new Dusk Mot
 
 def step_monstercreaturelooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 73) is in the tool; its warning reaches the report
-    args = [tool('install_monster_creature_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_monster_creature_looks.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_monster_creature_looks.py'))
 
 
@@ -1820,7 +1879,7 @@ STEPS.insert(STEPS.index('funlooks') + 1, 'monstercreaturelooks')  # the creatur
 
 def step_monsterswaplooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 73) is in the tool; its warning reaches the report
-    args = [tool('install_monster_swap_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_monster_swap_looks.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_monster_swap_looks.py'))
 
 
@@ -1829,7 +1888,7 @@ STEPS.insert(STEPS.index('monstercreaturelooks') + 1, 'monsterswaplooks')  # the
 
 def step_monstermalgrathlook(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 74) is in the tool; its warning reaches the report
-    args = [tool('install_monster_malgrath_look.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_monster_malgrath_look.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_monster_malgrath_look.py'))
 
 
@@ -1838,7 +1897,7 @@ STEPS.insert(STEPS.index('monsterswaplooks') + 1, 'monstermalgrathlook')  # Malg
 
 def step_monsterpixellablooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 74) is in the tool; its warning reaches the report
-    args = [tool('install_monster_pixellab_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_monster_pixellab_looks.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_monster_pixellab_looks.py'))
 
 
@@ -1847,7 +1906,7 @@ STEPS.insert(STEPS.index('monstermalgrathlook') + 1, 'monsterpixellablooks')  # 
 
 def step_monsterdrivelooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 81) is in the tool; its warning reaches the report
-    args = [tool('install_monster_drive_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_monster_drive_looks.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_monster_drive_looks.py'))
 
 
@@ -1856,7 +1915,7 @@ STEPS.insert(STEPS.index('monsterpixellablooks') + 1, 'monsterdrivelooks')  # th
 
 def step_monsterrelooklooks(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 86) is in the tool; its warning reaches the report
-    args = [tool('install_monster_relook_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_monster_relook_looks.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_monster_relook_looks.py'))
 
 
@@ -2288,7 +2347,7 @@ STEPS.insert(STEPS.index('apexhunts') + 1, 'ownermonsters')  # the owner's monst
 
 def step_obliquemonsters(server, data, ctx):
     # the client pair guard (config.lua chaosClientPair >= 96) is in the tool; its warning reaches the report
-    args = [tool('install_monster_oblique_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_monster_oblique_looks.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_monster_oblique_looks.py'))
 
 
@@ -2297,7 +2356,7 @@ STEPS.insert(STEPS.index('ownermonsters') + 1, 'obliquemonsters')  # O847 (pair 
 
 def step_realmwarbosses(server, data, ctx):
     # the three Realm War bosses (O864): the client pair guard (config.lua chaosClientPair >= 99) is in the tool
-    args = [tool('install_monster_realmwar_looks.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_monster_realmwar_looks.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_monster_realmwar_looks.py'))
 
 
@@ -2330,7 +2389,7 @@ STEPS.insert(STEPS.index('packmonsters') + 1, 'bananamonsters')  # O948 (pair 11
 
 def step_campaignbossart(server, data, ctx):
     # the seven act bosses of the campaign (O966): the client pair guard (config.lua chaosClientPair >= 120) is in the tool
-    args = [tool('install_campaign_boss_art.py'), data] + (['--dry-run'] if ctx['dry'] else [])
+    args = [tool('install_campaign_boss_art.py'), data] + look_dry_flag(data, ctx)
     return tool_result_warn(run_tool(args, 'install_campaign_boss_art.py'))
 
 

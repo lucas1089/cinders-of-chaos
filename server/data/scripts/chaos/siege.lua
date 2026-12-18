@@ -724,7 +724,7 @@ function S.targetCombat(creature, target)
 	if ap.downedUntil or tp.downedUntil then
 		return RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER
 	end
-	if Chaos.isMultiClient(attacker) then
+	if Chaos.mcAttackRefusal(attacker, target) then
 		return RETURNVALUE_YOUMAYNOTATTACKTHISPLAYER
 	end
 	return RETURNVALUE_NOERROR

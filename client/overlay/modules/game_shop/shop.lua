@@ -46,6 +46,12 @@ local ui = {} -- the widgets of the window by id (nested ones are not fields of 
 local pathEndsAt = nil -- the weekly rotation's end while its category is shown (the path's timer)
 
 local CARD_W, CARD_H, CARD_GAP = 168, 72, 8
+local CARD_MAX_W = 232 -- a card widened to fill its row stops here (ShopView.cellWidth)
+local OFFERS_PAD = 14 -- the scroll bar's room in the offers and home panels (their padding-right)
+local SECTION_PAD = 16 -- a home section's padding, both sides
+local SCREEN_MARGIN, MIN_WIDTH = 4, 760 -- a screen narrower than the Store: its width (ShopView.fitWidth)
+local designSize = nil -- the window's size in shop.otui, read when it is made
+local narrowed = false -- fitScreenWidth gave it the screen's width
 local LOOK_HEIGHT = 190 -- the look preview's room in the details pane (offers that have a look)
 local CHIP_W, CHIP_H, CHIP_GAP, CHIP_CHARS, CHIP_ROWS, CHIP_PAD = 108, 24, 4, 19, 2, 12
 local storePage = 'shop' -- the open tab of the Store: 'shop', 'pay' or 'transfer'
@@ -115,6 +121,8 @@ function init()
   end
   createShop()
   createTransferWindow()
+  local root = g_ui.getRootWidget and g_ui.getRootWidget()
+  if root then connect(root, { onGeometryChange = onScreenResize }) end
 end
 
 function terminate()
@@ -124,6 +132,9 @@ function terminate()
   })
 
   ProtocolGame.unregisterExtendedJSONOpcode(SHOP_EXTENTED_OPCODE, onExtendedJSONOpcode)
+  local root = g_ui.getRootWidget and g_ui.getRootWidget()
+  if root then disconnect(root, { onGeometryChange = onScreenResize }) end
+  designSize, narrowed = nil, false
 
   if shopButton then
     shopButton:destroy()
@@ -171,9 +182,33 @@ function show()
   end
   if lookPreview then lookPreview:refresh() end -- the character may have changed its outfit
   if shop:recursiveGetChildById('shopTab') and not shop:isVisible() then selectStorePage(storePage) end
+  fitScreenWidth()
   shop:show()
   shop:raise()
   shop:focus()
+end
+
+-- a screen narrower than the Store (800 x 600: 860 wide it ran past the right edge with its X, owner 2026-12-18): the
+-- window takes the screen's width less SCREEN_MARGIN each side (ShopView.fitWidth), the cards fewer columns; a wider
+-- screen gives the designed size back. The screen fit (client_chaos_screenfit) then takes the size the window has as
+-- its designed one (its record cleared), and places it and fits its height from there. -> true when the size changed
+function fitScreenWidth()
+  if not shop or not designSize or (g_app.isMobile and g_app.isMobile()) then return false end
+  local root = g_ui.getRootWidget and g_ui.getRootWidget()
+  if not root then return false end
+  local w = ShopView.fitWidth(designSize.width, root:getWidth(), SCREEN_MARGIN, MIN_WIDTH)
+  local narrow = w < designSize.width
+  if narrow == narrowed and (not narrow or shop:getWidth() == w) then return false end
+  narrowed = narrow
+  shop:setWidth(w)
+  shop:setHeight(designSize.height)
+  shop.chaosShare = nil
+  return true
+end
+
+-- the screen changed size with the Store open (client_chaos_screenfit places it again one event later)
+function onScreenResize()
+  if shop and shop:isVisible() then fitScreenWidth() end
 end
 
 function softHide()
@@ -318,8 +353,12 @@ function createShop()
   shop = g_ui.displayUI('shop')
   pcall(function() modules.game_howitworks.attach(shop, 'shop') end) -- game_howitworks: the ? button
   shop:hide()
+  designSize = { width = shop:getWidth(), height = shop:getHeight() }
   for _, id in ipairs(IDS) do ui[id] = shop:recursiveGetChildById(id) end
   createPreview()
+  -- the cards of a category, the search or the history fill the width the offers panel has
+  ui.offers.onGeometryChange = function() fitOffersGrid() end
+  fitOffersGrid()
 
   ui.pageControls:hide()
   local lastHomeW, lastChipsW = 0, 0
@@ -718,8 +757,7 @@ end
 function renderHome()
   if not ui.home or view ~= 'home' then return end
   clearHome()
-  local width = ui.home:getWidth() - 15 - 12 -- the scrollbar room and the section's padding
-  local cols = width > 0 and ShopView.columns(width, CARD_W, CARD_GAP) or 3
+  local cellW, cols = homeCells()
   for _, s in ipairs(HOME) do
     local cat = CATEGORIES[s.index]
     local pageOffers = cat and cat.offers and cat.offers[1] or {}
@@ -738,6 +776,7 @@ function renderHome()
       section.seeAll:setVisible(true)
       section.seeAll.onClick = function() selectCategory(s.index) end
     end
+    setCellWidth(section.grid, cellW)
     for i, offerData in ipairs(pick) do
       addOffer(s.index, offerData, { category = s.index, page = 1, offer = i }, section.grid)
     end
@@ -746,6 +785,28 @@ function renderHome()
     section:setHeight(48 + gridHeight)
   end
   updateRotationLabels()
+end
+
+-- ---------------------------------------------------------------- the width of the cards
+-- the cell width of a grid's layout (shop.otui gives 168)
+function setCellWidth(grid, width)
+  local layout = grid and grid.getLayout and grid:getLayout()
+  if layout and layout.setCellWidth then layout:setCellWidth(width) end
+end
+
+-- the cells of the home page's sections: the home panel less its scroll bar room and a section's padding
+function homeCells()
+  local width = ui.home:getWidth() - OFFERS_PAD - SECTION_PAD
+  if width <= 0 then return CARD_W, 3 end
+  return ShopView.cellWidth(width, CARD_W, CARD_GAP, CARD_MAX_W)
+end
+
+-- the cards of a category, the search or the history fill the width of the offers panel
+function fitOffersGrid()
+  if not ui.offers then return end
+  local width = ui.offers:getWidth() - OFFERS_PAD
+  if width <= 0 then return end
+  setCellWidth(ui.offers, (ShopView.cellWidth(width, CARD_W, CARD_GAP, CARD_MAX_W)))
 end
 
 -- ---------------------------------------------------------------- a category
