@@ -46252,6 +46252,18 @@ last pass asks `world_faults` only for the walkable edge checks in its rounds (`
 builds in about 3 minutes, not 5. Tests: campaign_audit_test.py (the small world, each fault on purpose, SHOP_NPCS against
 service_npcs_config.lua), server/tests/campaign_test.lua and campaign_engine_test.lua.
 
+**Faster serial tail (CI campaign-audit).** After the copies the build is one process. The passes there now cost less;
+the world is the same bytes. Every tile, the walk, the owners, the QA, the campaign data, the audit table and the JSON
+match main. `tile_reach` steps its 8 neighbours inline and builds its links once. With `seen` it walks from many starts
+in one pass (`close_off` of the copies). The QA reach of the zone starts and copy entries walks once forward and once
+backward (`tile_reach_back`) a part. An entry inside both walks reaches the same tiles, so the forward walk serves it.
+`world_faults` keeps the edge rule of each family pair. With `edges_only` it looks at the walk tiles and the tiles with no ground only. The second
+round of `mend_world` looks only at the tiles the first round laid (`only`): `lay` changes the items of its own tile.
+`map_edges` sorts only the tiles that move a player. `enclosed` walks a bytearray. Example, one machine, 4 jobs, both
+runs at once: world built in 296 s before, 204 s now; the tail after the copies 201 s before, 116 s now; the whole
+`--check` run 5.0 min before, 3.5 min now. `area_planner_test.py` compares the new walks with the old one on random
+floors. `world_gen_test.py` checks `enclosed` and the `only` round.
+
 **On the VPS.** Install the regenerated campaign world. Admin app: Comandos > Ações rápidas > Mapa e conteúdo >
 "Mundo gerado" > Instalar mundo. Fallback: `chaos-ctl.sh world-install NOME --write`. The server finds the stalls in
 the world data at the next start.
