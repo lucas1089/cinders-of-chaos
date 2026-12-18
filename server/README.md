@@ -39279,6 +39279,15 @@ Result of 2026-12-18 (826 pool monsters, normal tier, no item find):
   always dropped, harmless); the base example file `#example.lua` (not loaded) has a bag with items. No monster of the base or of
   the repository has a bag with items inside or a loot bag as an item.
 
+Loot bags (owner 2026-12-18, pt-BR: "alguns monstros estão dropando bags de loot vazias, e outros com loot. é pra eles não droparem
+bag nenhuma"). No loot table holds a bag: the bag the player sees is the corpse itself. Since O435 every monster corpse is the
+"sack of loot" 6068 (corpse_config.lua, engine src-patch 0089). An engine without 0089 leaves the bag only for the monsters whose
+own corpse is a bag (229 of our files name 6068, 357 base Lua monsters 26691) and bodies for the rest: some monsters with bags,
+some without. An empty bag is a kill the autoloot emptied (it lasts emptySeconds 5, 
+ecroEmptySeconds 20 for the Necromancer
+line); a bag with items is the lean chain's fallback (O869: what the loot filter shows and does not autoloot or explode, the items
+over the explosion caps, kills inside instances). No bag at all reverses O435, O669 and O869 and waits for the owner's choice.
+	ools/monster_loot_bags_test.py (CI) keeps every monster file of the repository free of bags in its loot.
 ## Loot bag instead of corpses
 
 Owner 2026-11-08 (pt-BR): "remover os corpos de criaturas mortos do jogo e deixar so aquela bagzinha, sabe? A que ja tem em alguns dos
