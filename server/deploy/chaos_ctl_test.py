@@ -90,7 +90,10 @@ Failsafe (failsafe-status / -set / -install, O830): the status lines of chaos_fa
 writes one line and refusals write nothing, install copies the watchdog unit and timer and the database drop-in only when they
 differ, reloads systemd only then, enables the timer and restarts nothing.
 
-usage: python3 -I server/deploy/chaos_ctl_test.py
+Every test_* function runs in a process of its own (this file with --one NAME), several at once while main()'s own
+checks run; their output is printed in the list's order. --one NAME runs one of them alone.
+
+usage: python3 -I server/deploy/chaos_ctl_test.py [--one test_NAME]
 """
 import json
 import os
@@ -164,7 +167,49 @@ def check(cond, label):
         print('FAIL', label)
 
 
-def main():
+# the test functions main() runs beside its own checks, the slowest first (test_journey ~37 s, test_testers ~18 s,
+# test_auto_update ~14 s of ~140 s in all, 2026-12-18): each is a process of its own, the output printed in this order
+TESTS = ('test_journey', 'test_testers', 'test_auto_update', 'test_engine_build', 'test_admin_commands', 'test_launch_check',
+         'test_discord_bot', 'test_server_user', 'test_discord', 'test_pay', 'test_health_balance', 'test_cf_tunnel',
+         'test_botmap', 'test_minievent_status', 'test_metrics', 'test_botcheck_top', 'test_newplayer', 'test_feedback',
+         'test_pay_refund', 'test_oauth', 'test_github_private', 'test_pair_key', 'test_hardening_status', 'test_timezone',
+         'test_house_fix', 'test_house_store_check', 'test_launch_wipe', 'test_world', 'test_world_fetch',
+         'test_realmwar_swap', 'test_spawn_data', 'test_failsafe', 'test_season_builds')
+
+
+def run_one(name):
+    """`this file --one NAME`: (exit status, output). The output goes to a file, not a pipe: a test leaves processes
+    behind (a fake engine's sleep 600, the background commands of chaos-ctl.sh) that would hold a pipe open"""
+    with tempfile.TemporaryFile('w+') as out:
+        code = subprocess.run([sys.executable, '-I', os.path.abspath(__file__), '--one', name], stdin=subprocess.DEVNULL,
+                              stdout=out, stderr=subprocess.STDOUT).returncode
+        out.seek(0)
+        return code, out.read()
+
+
+def start_tests():
+    """the TESTS through run_one, at most as many at once as there are cores (4 at least: they wait on their bash
+    children most of the time); returns [(name, future of run_one)]"""
+    from concurrent.futures import ThreadPoolExecutor
+    pool = ThreadPoolExecutor(max_workers=max(4, os.cpu_count() or 1))
+    jobs = [(name, pool.submit(run_one, name)) for name in TESTS]
+    pool.shutdown(wait=False)
+    return jobs
+
+
+def main(argv=()):
+    global failures
+    argv = list(argv)
+    if argv[:1] == ['--one']:
+        if len(argv) != 2 or argv[1] not in TESTS:
+            print('usage: chaos_ctl_test.py [--one NAME], NAME one of: ' + ' '.join(TESTS))
+            return 2
+        globals()[argv[1]]()
+        return 1 if failures else 0
+    if argv:
+        print('usage: chaos_ctl_test.py [--one NAME]')
+        return 2
+    jobs = start_tests()
     with tempfile.TemporaryDirectory() as tmp:
         stub = os.path.join(tmp, 'stub')
         server = os.path.join(tmp, 'server')
@@ -703,39 +748,15 @@ def main():
             f.write('%d\n' % os.getpid())
         out, _ = status({'CHAOS_PID_FILE': pidf})
         check(out.get('pid') == '', 'a pid that is not the engine (tfs) is not used')
-    test_admin_commands()
-    test_testers()
-    test_journey()
-    test_botmap()
-    test_minievent_status()
-    test_metrics()
-    test_botcheck_top()
-    test_newplayer()
-    test_health_balance()
-    test_feedback()
-    test_discord()
-    test_discord_bot()
-    test_pay()
-    test_pay_refund()
-    test_oauth()
-    test_engine_build()
-    test_github_private()
-    test_pair_key()
-    test_hardening_status()
-    test_server_user()
-    test_timezone()
-    test_launch_check()
-    test_house_fix()
-    test_house_store_check()
-    test_launch_wipe()
-    test_world()
-    test_world_fetch()
-    test_realmwar_swap()
-    test_spawn_data()
-    test_auto_update()
-    test_cf_tunnel()
-    test_failsafe()
-    test_season_builds()
+    missing = sorted(n for n in globals() if n.startswith('test_') and n not in TESTS)
+    check(not missing, 'every test function is in TESTS (else it never runs): %s' % ' '.join(missing))
+    for name, job in jobs:
+        code, out = job.result()
+        sys.stdout.write(out)
+        if code != 0:
+            # an exception (its traceback is above) or the FAIL lines of the checks
+            failures += max(1, sum(1 for line in out.splitlines() if line.startswith('FAIL ')))
+            print('%s: exit status %d' % (name, code))
     print('chaos_ctl_test: %d failures' % failures)
     return 1 if failures else 0
 
@@ -6500,4 +6521,4 @@ def test_failsafe():
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))
