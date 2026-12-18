@@ -343,7 +343,7 @@ local function panelTour(view, done)
   if cfg.only and cfg.only.pouches_preview and view.id == 'desktop' then
     local bag, inventory = modules.game_bagpanel, nil
     local function clickPurse()
-      local window = rootWidget:getChildById('cindersInventory')
+      local window = rootWidget:recursiveGetChildById('cindersInventory')
       assert(window and window:isVisible() and panels.isOpen('I'), 'inventory closed')
       inventory = inventory or window
       assert(window == inventory, 'inventory replaced')

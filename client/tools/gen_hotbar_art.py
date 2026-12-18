@@ -52,7 +52,7 @@ RUST = (92, 52, 36)
 BODY_W, BODY_H, BODY_BORDER = 96, 84, 20
 SLOT_FRAME = 44
 KEY_W, KEY_H, KEY_BORDER = 30, 14, 4
-SOCKET = 44
+SOCKET = 56
 SOCKET_WINDOW = 34  # the round window of the ring over a side slot: smaller than the 36 px base button, so its frame stays behind the ring
 HANDLE_W, HANDLE_H = 64, 14  # the grip tab of the classic chat (game_chatpanel)
 CAP_CLOSED_W, CAP_OPEN_W = 26, 22
@@ -156,42 +156,52 @@ def keybox():
 
 
 def socket():
-    """the round socket of the side slots (potion on the left, utility on the right)"""
+    """the round recessed socket of the standalone Q/E side pods (transparent outside the circle)"""
     s = SOCKET
     img, d = canvas(s, s)
     S = s * SS
     d.ellipse((0, 0, S - 1, S - 1), fill=rgba(INK))
-    d.ellipse((SS, SS, S - SS - 1, S - SS - 1), fill=rgba(GOLD_D))
-    d.ellipse((2 * SS, 2 * SS, S - 2 * SS - 1, S - 2 * SS - 1), fill=rgba(GOLD))
-    d.ellipse((3 * SS, 3 * SS, S - 3 * SS - 1, S - 3 * SS - 1), fill=rgba(IRON_D))
-    d.ellipse((4 * SS, 4 * SS, S - 4 * SS - 1, S - 4 * SS - 1), fill=rgba((10, 8, 10)))
-    d.arc((2 * SS, 2 * SS, S - 2 * SS - 1, S - 2 * SS - 1), 200, 290, fill=rgba(GOLD_L), width=SS)
+    d.ellipse((SS, SS, S - SS - 1, S - SS - 1), fill=rgba(IRON_L))
+    d.ellipse((2 * SS, 2 * SS, S - 2 * SS - 1, S - 2 * SS - 1), fill=rgba(IRON))
+    d.ellipse((4 * SS, 4 * SS, S - 4 * SS - 1, S - 4 * SS - 1), fill=rgba(GOLD_D))
+    d.ellipse((5 * SS, 5 * SS, S - 5 * SS - 1, S - 5 * SS - 1), fill=rgba(GOLD))
+    d.ellipse((7 * SS, 7 * SS, S - 7 * SS - 1, S - 7 * SS - 1), fill=rgba(IRON_D))
+    d.ellipse((8 * SS, 8 * SS, S - 8 * SS - 1, S - 8 * SS - 1), fill=rgba((10, 8, 10)))
+    d.arc((5 * SS, 5 * SS, S - 5 * SS - 1, S - 5 * SS - 1), 200, 290, fill=rgba(GOLD_L), width=SS)
     return down(img, s, s)
 
 
 def ring():
-    """the ring over a side slot (Q, E): drawn OVER the base button, which is a square, so the square's corners and its own
-    frame are hidden. Opaque in the corners (the bar's iron), a gold ring, a round window in the middle that shows the
-    item and the cooldown fill. O558: the squares used to stand in front of the circles."""
+    """standalone circular pod bezel over a side slot (Q, E): covers the 36 px square base button completely while
+    keeping transparent corners outside the circular bezel"""
     s = SOCKET
     img, d = canvas(s, s)
     S = s * SS
-    d.rectangle((0, 0, S - 1, S - 1), fill=rgba(IRON_D))
-    img = grain(img, 31, 9)
-    d = ImageDraw.Draw(img)
     c = S / 2.0
     w = SOCKET_WINDOW * SS / 2.0
 
     def disc(r, fill):
         d.ellipse((c - r, c - r, c + r - 1, c + r - 1), fill=fill)
-    disc(c, rgba(INK))                       # outer outline, r 22
-    disc(c - SS, rgba(GOLD_D))               # r 21
-    disc(c - 2 * SS, rgba(GOLD))             # r 20
-    disc(c - 3 * SS, rgba(IRON_D))           # r 19, the lip between the gold and the window
-    disc(w + SS // 2, rgba(INK))             # a thin dark edge round the window
-    disc(w, (0, 0, 0, 0))                    # the window itself: clear
-    d.arc((2 * SS, 2 * SS, S - 2 * SS - 1, S - 2 * SS - 1), 200, 290, fill=rgba(GOLD_L), width=SS)
-    return down(img, s, s)
+
+    disc(c, rgba(INK))                       # outer outline, r 28
+    disc(c - SS, rgba(IRON_L))               # outer bevel, r 27
+    disc(c - 2 * SS, rgba(IRON))             # forged iron collar, r 26
+    for k in range(4):
+        a = k * math.pi / 2
+        rivet(d, c + math.cos(a) * 24 * SS, c + math.sin(a) * 24 * SS, int(1.3 * SS))
+    disc(c - 4 * SS, rgba(GOLD_D))           # r 24
+    disc(c - 5 * SS, rgba(GOLD))             # r 23
+    disc(c - 7 * SS, rgba(IRON_D))           # r 21, lip between gold and window
+    disc(w + SS // 2, rgba(INK))             # thin dark edge around the window
+    disc(w, (0, 0, 0, 0))                    # clear circular window for item icon + cooldown
+    d.arc((5 * SS, 5 * SS, S - 5 * SS - 1, S - 5 * SS - 1), 200, 290, fill=rgba(GOLD_L), width=SS)
+    out = down(img, s, s)
+    # apply subtle iron grain without breaking pure transparent corners/window
+    grained = grain(out, 31, 9)
+    a_arr = np.asarray(grained).copy()
+    alpha = np.asarray(out)[:, :, 3]
+    a_arr[alpha == 0] = (0, 0, 0, 0)
+    return Image.fromarray(a_arr, 'RGBA')
 
 
 def chat_handle():
@@ -465,47 +475,56 @@ def preview(images, out_path, slots=6, scale=2):
     bar = {k[1]: v for k, v in images.items() if k[0] == 'bar'}
     chat = {k[1]: v for k, v in images.items() if k[0] == 'chat'}
     pitch = SLOT_FRAME + 4
-    body_w = 2 * 14 + slots * pitch - 4 + 2 * (SOCKET + 8)
+    socket_gap = 16
+    pad_x = 12
     orb = 110
     shots = []
     for globes in (True, False):
-        capw = (orb + 6) if globes else CAP_CLOSED_W
-        total = capw * 2 + body_w
+        capw = (orb + 6) if globes else 0
+        body_cap = 0 if globes else CAP_CLOSED_W
+        body_w = 2 * (body_cap + pad_x) + slots * pitch - 4
+        total = capw * 2 + body_w + 2 * (SOCKET + socket_gap)
         w, h = total, orb + 20
         img = Image.new('RGBA', (w, h), (30, 38, 30, 255))
         y0 = h - BODY_H - 4
-        # frame: one nine-slice under everything, the caps over its ends
-        img.alpha_composite(nine(bar['hotbar_body.png'], BODY_BORDER, total - (0 if globes else 0), BODY_H), (0, y0))
-        cl = bar['hotbar_cap_open_l.png' if globes else 'hotbar_cap_closed_l.png']
-        cr = bar['hotbar_cap_open_r.png' if globes else 'hotbar_cap_closed_r.png']
+        socket_lx = capw
+        body_x = socket_lx + SOCKET + socket_gap
+        slots_x = body_x + body_cap + pad_x
+        socket_rx = body_x + body_w + socket_gap
+        # main bar body only behind 1..count (Q and E sit detached in transparent space)
+        img.alpha_composite(nine(bar['hotbar_body.png'], BODY_BORDER, body_w, BODY_H), (body_x, y0))
         if not globes:
-            img.alpha_composite(cl, (0, y0))
-            img.alpha_composite(cr, (total - cr.width, y0))
-        x = capw + 14 + SOCKET + 8
-        sy = y0 + 10
-        for sx in (capw + 14, total - capw - 14 - SOCKET):
-            img.alpha_composite(bar['hotbar_socket.png'], (sx, sy))
-            # a stand-in for the base button (a 36 px square with a gold frame), then the ring over it (O558)
-            ImageDraw.Draw(img).rectangle((sx + 4, sy + 4, sx + 39, sy + 39), fill=(40, 30, 40, 255), outline=(222, 168, 72, 255))
-            img.alpha_composite(bar['hotbar_ring.png'], (sx, sy))
+            cl = bar['hotbar_cap_closed_l.png']
+            cr = bar['hotbar_cap_closed_r.png']
+            img.alpha_composite(cl, (body_x, y0))
+            img.alpha_composite(cr, (body_x + body_w - cr.width, y0))
+        sy = y0 + 14
+        pod_y = sy + (SLOT_FRAME - SOCKET) // 2
+        pad_btn = (SOCKET - 36) // 2
+        for sx, key in ((socket_lx, 'Q'), (socket_rx, 'E')):
+            img.alpha_composite(bar['hotbar_socket.png'], (sx, pod_y))
+            ImageDraw.Draw(img).rectangle((sx + pad_btn, pod_y + pad_btn, sx + pad_btn + 35, pod_y + pad_btn + 35),
+                                          fill=(40, 30, 40, 255), outline=(222, 168, 72, 255))
+            img.alpha_composite(bar['hotbar_ring.png'], (sx, pod_y))
+            kb = nine(bar['hotbar_key.png'], KEY_BORDER, KEY_W, KEY_H)
+            img.alpha_composite(kb, (sx + (SOCKET - KEY_W) // 2, sy + SLOT_FRAME - 4))
+            ImageDraw.Draw(img).text((sx + SOCKET // 2 - 2, sy + SLOT_FRAME - 2), key, fill=(240, 220, 170, 255))
         for i in range(slots):
             ready = i in (0, 2)
-            img.alpha_composite(bar['hotbar_slot_ready.png' if ready else 'hotbar_slot.png'], (x + i * pitch, sy))
+            img.alpha_composite(bar['hotbar_slot_ready.png' if ready else 'hotbar_slot.png'], (slots_x + i * pitch, sy))
             if i == 1:  # a cooldown fill and number
                 ov = Image.new('RGBA', (36, 36), (0, 0, 0, 170))
-                img.alpha_composite(ov, (x + i * pitch + 4, sy + 4))
-                ImageDraw.Draw(img).text((x + i * pitch + 14, sy + 14), '7', fill=(240, 232, 220, 255))
+                img.alpha_composite(ov, (slots_x + i * pitch + 4, sy + 4))
+                ImageDraw.Draw(img).text((slots_x + i * pitch + 14, sy + 14), '7', fill=(240, 232, 220, 255))
             kb = nine(bar['hotbar_key.png'], KEY_BORDER, KEY_W, KEY_H)
-            img.alpha_composite(kb, (x + i * pitch + (SLOT_FRAME - KEY_W) // 2, sy + SLOT_FRAME - 4))
-            ImageDraw.Draw(img).text((x + i * pitch + SLOT_FRAME // 2 - 2, sy + SLOT_FRAME - 2), str(i + 1),
+            img.alpha_composite(kb, (slots_x + i * pitch + (SLOT_FRAME - KEY_W) // 2, sy + SLOT_FRAME - 4))
+            ImageDraw.Draw(img).text((slots_x + i * pitch + SLOT_FRAME // 2 - 2, sy + SLOT_FRAME - 2), str(i + 1),
                                      fill=(240, 220, 170, 255))
         img.alpha_composite(bar['hotbar_gem.png'], (total // 2 - 7, y0 - 5))
         img.alpha_composite(bar['hotbar_handle.png'], (total // 2 - 18, y0 + BODY_H - 6))
         if globes:
             img.alpha_composite(globe(orb, (200, 36, 40), 0.8), (3, h - orb - 2))
             img.alpha_composite(globe(orb, (47, 110, 240), 0.6), (total - orb - 3, h - orb - 2))
-            img.alpha_composite(cl.crop((0, 0, cl.width, cl.height)), (capw - cl.width + 2, y0))
-            img.alpha_composite(cr, (total - capw - 2, y0))
         shots.append(img)
     # the chat window
     cw, ch = 380, 150

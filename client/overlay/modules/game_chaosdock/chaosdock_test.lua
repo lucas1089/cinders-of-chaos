@@ -124,8 +124,14 @@ eq(L.mapMargin(nil, 0), 0, 'no minimap: from the top')
 eq(L.share(5, 170), 30, 'five tabs in a column'); eq(L.share(L.SUB_COLS, 170), 83, 'two sub tabs a row')
 eq(L.share(1, 170), 170, 'one'); eq(L.share(5, 0), 0, 'no room')
 eq(L.subRows(3), 2, 'three windows: two rows'); eq(L.subRows(2), 1, 'two: one row'); eq(L.subRows(1), 0, 'one: none')
+eq(L.subRows(3, 376), 1, 'desktop dock fits three sub tabs on one row')
 eq(L.subsHeight(3), 2 * L.SUB_H + L.TAB_GAP, 'two rows high'); eq(L.subsHeight(1), 0, 'no row')
+eq(L.subsHeight(3, false, 376), L.SUB_H, 'desktop one row high')
 eq(L.subsHeight(3, true), 2 * 32 + L.TAB_GAP, 'phone: two rows of 32 px sub tabs'); eq(L.SUB_H % 4, 0, 'sub tab on the 4 px grid')
+eq(L.DESKTOP_WIDTH, 384, 'desktop dock width matches desktop inventory')
+eq(L.desktopHeight(720, 75, 560, false), 635, 'compact desktop height fits 50-slot inventory')
+eq(L.desktopHeight(720, 75, nil, true), 139, 'compact float-note height on Shop tab')
+eq(L.desktopHeight(1080, 75, 860, false), 680, 'tall content capped cleanly on desktop')
 eq(L.hidesInColumn('minimapWindow'), false, 'the minimap stays'); eq(L.hidesInColumn('bagPanelWindow'), true, 'the bag panel hides')
 eq(L.hidesInColumn('battleWindow'), true, 'any other window hides')
 eq(L.hidesInColumn('skillWindow', { skillWindow = true }), false, 'a window the dock holds stays')
@@ -158,7 +164,8 @@ eq(L.isEntryWindow('container3'), false, 'a chest is no entry window')
 local ep = L.liftPlaces(L.entryRight(1280, false) + L.LIFT_GAP, 140, 716, { { width = 178, height = 60 } })
 eq(ep[1].x, 1280 - 178, 'party list in the right column'); eq(ep[1].y, 140, 'under the minimap')
 eq(L.fitOf(L.TABS[5].windows[1]), 'float', 'Market floats'); eq(L.fitOf(L.TABS[5].windows[2]), 'float', 'Store floats')
-eq(L.fitOf(L.TABS[2].windows[1]), 'column', 'Quest Log in the column'); eq(L.fitOf(L.TABS[5].windows[1], true), 'sheet', 'phone')
+eq(L.fitOf(L.TABS[2].windows[1]), 'column', 'Main Quest in the column'); eq(L.fitOf(L.TABS[5].windows[1], true), 'sheet', 'phone')
+eq(L.tabOf('Main Quest').id, 'quests', 'Main Quest in Quests tab'); eq(select(2, L.tabOf('Next Goals')), 2, 'Next Goals sub 2')
 eq(L.heightIn(COL.layout('Quest Log'), 537), 780, 'stacked Quest Log height'); eq(L.heightIn(nil, 487), 487, 'own height')
 eq(L.TABS[1].windows[1].hidden, true, 'the Inventory panel is taken while hidden')
 
@@ -197,7 +204,7 @@ for entry, layout in pairs(COL.LAYOUTS) do
     end
   end
 end
-eq(layouts, 4, 'four stacked windows (the Main Quest is a Journal page, UI revamp batch 5)')
+eq(layouts, 6, 'six stacked windows (Quest Log, Main Quest, Next Goals, Character Info, Spellbook, Spell Supports)')
 eq(#COL.faults({ rules = { { id = 'a', col = { right = 'parent.right' } } } }), 1, 'an anchor not put back is a fault')
 eq(#COL.faults({ rules = { { id = 'a', col = { wide = 1 } } } }), 1, 'an unknown key is a fault')
 eq(#COL.faults({ rules = { { id = 'a', col = { top = 'b.middle' }, home = { top = false } } } }), 1, 'a bad edge is a fault')
@@ -225,7 +232,7 @@ for entry, file in pairs(hosted) do
   local wide = COL.wideParts(readFile(here .. '../' .. file), COL.layout(entry))
   eq(table.concat(wide, '; '), '', 'nothing wider than the column: ' .. entry)
 end
-eq(seen, 4, 'every column window with an .otui here (the Quest Log is a base module)')
+eq(seen, 6, 'every column window with an .otui here (the Quest Log is a base module)')
 local sample = table.concat({
   'Row < UIWidget', '  width: 300', '  $mobile:', '    width: 900',
   'ChaosMainWindow', '  size: 760 500', '  @onSetup: |', '    self:x()', '    width: 999',
@@ -309,7 +316,7 @@ for _, t in ipairs(L.TABS) do
     end
   end
 end
-eq(hooks, 1, 'the Inventory panel has the docked hook')
+eq(hooks, 5, 'Inventory, Main Quest, Next Goals, Spellbook and Spell Supports have the docked hook')
 
 -- the dock frame is sliced as the kit window (chaos_kit.otui ChaosKitWindow), desktop and phone: a thin side border
 -- tiled the header sockets over the title (UI tour, "Skills" and "Inventory" under the sockets); the title clears the
