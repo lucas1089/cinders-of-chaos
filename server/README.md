@@ -29310,6 +29310,39 @@ Example: `examples/ember_crowns.json` (a volcano hunt, two ring plateaus, veins)
 `python3 -I server/tools/area_plan_veins_test.py` (QA, reach on every floor, border gaps, map tile and look audits, the
 pools, the veins, the same bytes twice, a forest without either, refusals).
 
+## Island hunts (O1054) (`areagen_core.lua` `def.water.sea` and `water.lava`, plan field `islands`)
+
+A lesson of the owner's reference volcano hunts (docs/MAP_GUIDE.md "Island hunt in a lava sea"): a whole hunt as land
+masses in a sea, joined by bridges. Off by default; absent, a plan keeps its bytes.
+
+- `"islands": {"sea": "lava", "floor": 1, "fords": 0}` (all optional): on that floor every tile the zones leave closed
+  opens first (buildFloor), so the floor is one open field, and the water pass floods it. The land is each zone's own
+  cells and a round coast of `water.sea.grow` (2) cells past them, kept two cells off the grid's edge. The plan's paths
+  are the bridges: their cells off the land are bridge tiles, in straight runs (a path on the sea floor takes the
+  corridor style unless the plan names one). Each run of bridge between two pieces of land is one crossing: reserved,
+  no spawn, an INFO chokepoint line. An island no path reaches gets a straight crossing like any cut-off pocket of the
+  water pass. The sea keeps dry only the reserved cells and the required points' own discs.
+- **No straight coast.** Before the flood the coast is checked as it will stand: a cell of sea with fewer than two sea
+  sides turns to land (the water pass's sliver rule), then a run of more than `water.sea.straight` (5) coast cells on
+  one side gets a bump of one cell, or at the grid's margin a bite of two cells. A coast side that faces a bridge is no
+  edge, in this pass and in the outline QA (`area_plan_shape.py` `beside`): a bridge is built, the coasts are the
+  outline.
+- `sea` water (default): the pack's deep water, its sand shore and plank bridges; `fords` adds shallow crossings.
+  `sea` lava: `water.lava`, the stock lava as a family of its own (`water_lavasea`, so the lava pools of other areas
+  keep their borders), bridges of the stock cobbled pavement (724), never a ford, no shore. Over the lava a floor lays
+  its own edge over lava (`like`: the cave floor and the rock floor have one), else its `*` edge, else the mountain's
+  gravel rim (`lip`). The map tile audit reads `water.lava` as it reads the chasms.
+- The view frame past the grid is the sea's ground, so the sea runs on to the edge of the view.
+- Not with `water` or `chasms` in the same plan (one water pass). Warnings: a dungeon biome, one zone on the sea
+  floor, a `tunnel` or `wild` path over the sea (a winding bridge).
+- Ridges (above) on the islands refuse a ridge whose rim would leave a straight walkable edge over `ridges.edge` (7)
+  tiles: a zigzag over two columns leaves one side straight.
+
+Example: `examples/pyreholm_isles.json` (six islands of grey rock in a lava sea, levels 300-480, three ridges). Test:
+`python3 -I server/tools/area_plan_islands_test.py` (QA, reach, border gaps, map tile and look audits, the same bytes
+twice, the lava sea, its edges, the frame, the bridges and islands, a water sea on the forest with shores and a ford,
+a held plan unchanged, refusals and warnings).
+
 ## Ridges and chasms (O1054) (`areagen_core.lua` ridgePass and `water.chasm`, plan fields `ridges`, `chasms`)
 
 Two more lessons of the owner's reference canyon and ice hunts (docs/MAP_GUIDE.md "Ridges that wind", "Chasms crossed

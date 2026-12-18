@@ -265,6 +265,32 @@
         }
       }
     },
+    "islands": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "the zones of one floor as islands in a sea (O1054, server/README.md \"Island hunts (O1054)\"): every tile the zones and paths leave closed is deep water or lava, the paths off the zones are straight bridges, an island no path reaches gets a crossing like a cut-off pocket; not with `water` or `chasms` in the same plan; absent: no sea, a held plan keeps its tiles",
+      "properties": {
+        "sea": {
+          "enum": [
+            "water",
+            "lava"
+          ],
+          "description": "water: the pack's deep water with its sand shore and plank bridges (default); lava: the stock lava, the floors' own edge over it (else the mountain rim), bridges of cobbled pavement"
+        },
+        "floor": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
+          "description": "the floor of the sea (default 1)"
+        },
+        "fords": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4,
+          "description": "shallow walkable crossings beside the bridges, water only (default 0)"
+        }
+      }
+    },
     "repair_reach": {
       "type": "boolean",
       "description": "join walkable pockets cut off from the main region to it by the shortest carved link instead of closing them with rock (O738, server/README.md \"Area planner candidates and reach repair (O738)\"); default false, so a held plan keeps its tiles"

@@ -1336,11 +1336,13 @@ local function plannedLayout(F, r, p, required)
 		end
 		F.rooms[k] = {x1 = x1, y1 = y1, x2 = x2, y2 = y2, cx = cx, cy = cy, kind = z.kind or "hunt"}
 	end
+	F.pathCell = {} -- every cell a path opens (islands, O1054: the bridges keep the paths' own cells)
 	local function open(i)
 		if not F.open[i] then
 			F.corridor[i] = true
 		end
 		F.open[i] = true
+		F.pathCell[i] = true
 	end
 	for _, pa in ipairs(p.paths or {}) do
 		T()
@@ -1388,6 +1390,7 @@ local function plannedLayout(F, r, p, required)
 				for i in pairs(F.open) do
 					if not before[i] then
 						F.corridor[i] = true
+						F.pathCell[i] = true
 					end
 				end
 			else
@@ -1444,6 +1447,132 @@ local function buildFloor(cfg, def, theme, opts, r, F, required, bossWanted)
 		roomsLayout(F, r, lay, required, bossWanted)
 	else
 		caveLayout(F, r, lay, required)
+	end
+	-- islands (O1054, def.water.sea): on the sea's floor every cell the design left closed opens, so the zones stand
+	-- as islands in one open floor that the water pass floods (F.sea: the cells to flood; the paths become bridges)
+	local sea = def.water and def.water.sea
+	if sea and (sea.floor or 1) == F.k and F.roomIdx then
+		-- the land: the zones' cells and a round coast of cfg.water.sea.grow cells round them (a lobed outline fills
+		-- only part of its zone's box)
+		local g = (cfg.water.sea or {}).grow or 0
+		local land = {}
+		for i in pairs(F.roomIdx) do
+			local x, y = xy(F, i)
+			for dy = -g, g do
+				for dx = -g, g do
+					local lx, ly = x + dx, y + dy
+					-- two cells of sea stay at the grid's edge (the edge pieces of a coast lie on the sea inside it)
+					if dx * dx + dy * dy <= g * g and lx > 2 and ly > 2 and lx < F.w - 1 and ly < F.h - 1 then
+						land[idx(F, lx, ly)] = true
+					end
+				end
+			end
+		end
+		-- no straight coast: a run of more than cfg.water.sea.straight coast cells on one side gets a bump of one
+		-- cell somewhere along it (never on a path cell), so the islands read grown
+		local maxRun = (cfg.water.sea or {}).straight or 5
+		local skip = {}
+		local function isPath(i)
+			return F.pathCell and F.pathCell[i]
+		end
+		-- a cell of sea with fewer than two sea sides turns to land in the water pass: do it here first, so the
+		-- coast is checked as it will stand
+		local function fillSlivers()
+			local changed = true
+			while changed do
+				changed = false
+				for y = 3, F.h - 2 do
+					for x = 3, F.w - 2 do
+						local i = idx(F, x, y)
+						if not land[i] and not isPath(i) then
+							local n = 0
+							for _, d in ipairs(D4) do
+								if not land[idx(F, x + d[1], y + d[2])] then
+									n = n + 1
+								end
+							end
+							if n < 2 then
+								land[i], changed = true, true
+							end
+						end
+					end
+				end
+			end
+		end
+		for _ = 1, 600 do
+			fillSlivers()
+			local hit
+			for _, d in ipairs(D4) do
+				local px, py = d[2] ~= 0 and 1 or 0, d[1] ~= 0 and 1 or 0
+				local function edge(x, y)
+					if not inside(F, x, y) or not land[idx(F, x, y)] then
+						return false
+					end
+					local nx, ny = x + d[1], y + d[2]
+					return inside(F, nx, ny) and not land[idx(F, nx, ny)] and not isPath(idx(F, nx, ny))
+				end
+				for y = 1, F.h do
+					for x = 1, F.w do
+						if not hit and edge(x, y) and not edge(x - px, y - py) and not skip[idx(F, x, y) * 4 + (d[1] + 1) * 2 + d[2] + 1] then
+							local n = 0
+							while edge(x + n * px, y + n * py) do
+								n = n + 1
+							end
+							if n > maxRun then
+								hit = {x = x, y = y, d = d, px = px, py = py, n = n}
+							end
+						end
+					end
+				end
+				if hit then
+					break
+				end
+			end
+			if not hit then
+				break
+			end
+			local done = false
+			for _ = 1, 6 do
+				local k = r:int(1, hit.n - 2)
+				local ox, oy = hit.x + k * hit.px + hit.d[1], hit.y + k * hit.py + hit.d[2]
+				local o = idx(F, ox, oy)
+				if not isPath(o) and ox > 2 and oy > 2 and ox < F.w - 1 and oy < F.h - 1 then
+					land[o] = true
+					done = true
+					break
+				end
+				-- at the grid's sea margin: bite two cells in instead (one cell of sea between land would come back as
+				-- land: a water cell keeps two water sides), never a path cell or near a required point
+				local cx, cy = ox - hit.d[1], oy - hit.d[2]
+				local ok = k + 1 <= hit.n - 1
+				for t = 0, 1 do
+					local bx, by = cx + t * hit.px, cy + t * hit.py
+					if isPath(idx(F, bx, by)) then
+						ok = false
+					end
+					for _, q in ipairs(required) do
+						if max(abs(q.x - bx), abs(q.y - by)) <= (q.r or 1) + 1 then
+							ok = false
+						end
+					end
+				end
+				if ok then
+					land[idx(F, cx, cy)], land[idx(F, cx + hit.px, cy + hit.py)] = nil, nil
+					done = true
+					break
+				end
+			end
+			if not done then
+				skip[idx(F, hit.x, hit.y) * 4 + (hit.d[1] + 1) * 2 + hit.d[2] + 1] = true
+			end
+		end
+		F.sea, F.seaLand = {}, land
+		for i = 1, F.w * F.h do
+			if not land[i] and not (F.pathCell and F.pathCell[i]) then
+				F.sea[i] = true
+			end
+			F.open[i] = true
+		end
 	end
 	-- classify() turns the design (F.open) into cells and walkable tiles; run again after a reachability repair
 	local function classify()
@@ -1639,15 +1768,16 @@ local function chamfer(F, r, cells, is, cut, pct)
 	end
 end
 
--- the water table of a def: cfg.water, or for def.water.skin == "chasm" (O1054) cfg.water.chasm read over cfg.water
--- (its own families, kinds, lip and no shore; every other number the water's)
+-- the water table of a def: cfg.water, or for a def.water.skin (O1054: "chasm", "lava") cfg.water[skin] read over
+-- cfg.water (its own families, kinds, lip and shore; every other number the water's)
 local function waterOf(cfg, def)
 	local W = cfg.water
-	if def and def.water and def.water.skin == "chasm" then
-		if getmetatable(W.chasm) == nil then
-			setmetatable(W.chasm, {__index = W})
+	local skin = def and def.water and def.water.skin
+	if skin and type(W[skin]) == "table" and W[skin].fams then
+		if getmetatable(W[skin]) == nil then
+			setmetatable(W[skin], {__index = W})
 		end
-		return W.chasm
+		return W[skin]
 	end
 	return W
 end
@@ -2716,6 +2846,9 @@ end
 -- def.water.fords (cfg.water.spacing apart). Crossing cells and the land around both ends are reserved (no
 -- decoration) and safe (no spawn). Shore pieces (A.shorePieces) go on every water tile next to land.
 -- F.water[i] = "deep" | "ford" | "bridge"; F.waterStats the numbers (model.water).
+-- Islands (O1054): def.water.sea = {floor = k} floods that floor as one sea: the cells the design left closed open
+-- first (buildFloor), then turn to deep water, the plan's paths off the zones to bridges (one crossing each run), and
+-- an island no path reaches gets a straight crossing like any cut-off pocket. def.water.skin = "lava": a lava sea.
 
 -- The shore pieces of one water tile from which of its 8 neighbours are land (the pack shores: pieces named after
 -- the land sides, `in_` pieces for two or more sides, a corner piece for land on a diagonal whose sides are water)
@@ -2769,9 +2902,19 @@ local function waterFamilies(cfg, def)
 		end
 		table.sort(names)
 		for _, name in ipairs(names) do
-			cfg.borders[name] = cfg.borders[name] or {}
-			if not cfg.borders[name][pit] then
-				cfg.borders[name][pit] = W.lip
+			local B = cfg.borders[name]
+			if W.like then
+				-- a lava sea: the floor's own edge over lava, else its "*" edge (read without a rule), else the lip
+				local set = B and B[W.like] or (not (B and B["*"]) and W.lip)
+				if set and not (B and B[pit]) then
+					cfg.borders[name] = B or {}
+					cfg.borders[name][pit] = set
+				end
+			else
+				cfg.borders[name] = B or {}
+				if not cfg.borders[name][pit] then
+					cfg.borders[name][pit] = W.lip
+				end
 			end
 		end
 	end
@@ -3047,6 +3190,36 @@ local function waterPass(cfg, def, F, r, reserved, safe)
 			end)
 		end
 	end
+	-- the sea round island hunts (O1054, def.water.sea): every cell the design left closed is deep water (the grid's
+	-- edge too); the plan's paths between the islands are bridges (their cells off the zones), the land of the zones,
+	-- the required points and the dry cells stays
+	local seaPaths = {}
+	if wd.sea and F.sea then
+		bodies[#bodies + 1] = {kind = "sea", bridges = 0}
+		st.seas = 1
+		local b = #bodies
+		-- the sea keeps dry only the reserved cells and the required points' own discs (the dry squares of the
+		-- rivers would leave square coasts round them)
+		local keep = {}
+		for i in pairs(reserved) do
+			keep[i] = true
+		end
+		for _, q in ipairs(F.req or {}) do
+			ring(F, q.x, q.y, 1, keep)
+		end
+		for i = 1, F.w * F.h do
+			T2048()
+			if F.sea[i] then
+				if F.cell[i] == OPEN and not (F.walk[i] and keep[i]) then
+					F.water[i], F.waterBody[i] = "deep", b
+					blockCell(F, i)
+				end
+			elseif F.pathCell and F.pathCell[i] and not F.seaLand[i] and F.walk[i] and not keep[i] then
+				F.water[i], F.waterBody[i] = "bridge", b
+				seaPaths[i] = true
+			end
+		end
+	end
 	if #bodies == 0 then
 		F.water, F.waterBody = nil, nil
 		return st
@@ -3081,6 +3254,25 @@ local function waterPass(cfg, def, F, r, reserved, safe)
 		local x, y = xy(F, i)
 		ring(F, x, y, 1, reserved)
 		ring(F, x, y, 1, safe)
+	end
+	-- the sea's path bridges: each run of them between two pieces of land is one crossing (reserved, no spawn)
+	if next(seaPaths) then
+		for _, g in ipairs(regions(F, function(i) return seaPaths[i] and F.water[i] == "bridge" end)) do
+			local x1, y1, x2, y2 = F.w, F.h, 1, 1
+			for i in pairs(g.set) do
+				local x, y = xy(F, i)
+				x1, y1, x2, y2 = min(x1, x), min(y1, y), max(x2, x), max(y2, y)
+				protect(i)
+			end
+			local we = x2 - x1 >= y2 - y1
+			local len, wide = we and x2 - x1 + 1 or y2 - y1 + 1, we and y2 - y1 + 1 or x2 - x1 + 1
+			local mx, my = floor((x1 + x2) / 2), floor((y1 + y2) / 2)
+			bodies[F.waterBody[g.first]].bridges = bodies[F.waterBody[g.first]].bridges + 1
+			st.bridges = st.bridges + 1
+			st.crossings[#st.crossings + 1] = {kind = "bridge", x = mx, y = my, length = len,
+				width = min(wide, max(1, floor(g.n / max(1, len)))), body = F.waterBody[g.first], floor = F.k,
+				dir = we and "we" or "ns"}
+		end
 	end
 	-- straight runs of deep water with walkable land at both ends: {cells, a, b, dir, body}
 	local function runs()
@@ -3479,7 +3671,39 @@ local function ridgePass(cfg, def, F, r, reserved)
 						seenAfter[b] = a
 					end
 				end
-				if split or #rock == 0 then
+				-- no straight walkable edge along its rim longer than cfg.ridges.edge (a zigzag over two columns leaves
+				-- one side of the rim straight; the asymmetric outline rule of docs/MAP_GUIDE.md)
+				local straightRun = 0
+				if not split and R.edge then
+					local function open(c)
+						return F.walk[c] and not shut[c]
+					end
+					for c in pairs(shut) do
+						local cx, cy = xy(F, c)
+						for _, d in ipairs(D4) do
+							local wx, wy = cx - d[1], cy - d[2]
+							local px, py = d[2] ~= 0 and 1 or 0, d[1] ~= 0 and 1 or 0
+							local function edge(x, y)
+								if not inside(F, x, y) or not open(idx(F, x, y)) then
+									return false
+								end
+								local nx, ny = x + d[1], y + d[2]
+								return not inside(F, nx, ny) or not open(idx(F, nx, ny))
+							end
+							if edge(wx, wy) then
+								local a, b = 0, 0
+								while edge(wx - (a + 1) * px, wy - (a + 1) * py) do
+									a = a + 1
+								end
+								while edge(wx + (b + 1) * px, wy + (b + 1) * py) do
+									b = b + 1
+								end
+								straightRun = max(straightRun, a + b + 1)
+							end
+						end
+					end
+				end
+				if split or #rock == 0 or (R.edge and straightRun > R.edge) then
 					st.refused = st.refused + 1
 				else
 					for c in pairs(shut) do
@@ -3808,6 +4032,9 @@ generate = function(cfg, def, opts)
 			if s then
 				for _, f in ipairs({"rivers", "lakes", "water", "bridges", "fords", "drowned"}) do
 					ws[f] = ws[f] + s[f]
+				end
+				if s.seas then
+					ws.seas = (ws.seas or 0) + s.seas -- islands (O1054): a floor flooded as the sea
 				end
 				for _, c in ipairs(s.crossings) do
 					local pos = absPos(model, F, c.x, c.y)

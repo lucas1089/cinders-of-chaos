@@ -1093,7 +1093,8 @@ Third batch (20 pictures, same day):
 Fourth and fifth batches (39 pictures, same day):
 - **Island hunt in a lava sea.** A whole hunt as land masses in a lava sea, joined by stone bridges, each mass cut by
   winding ridges into terraces, with a temple, a grate pit and a chasm as landmarks. A clear shape for a full hunt.
-  Today: water as the sea round a world (O855), never lava; no island layout for a hunt.
+  Today: plan field `islands` (O1054) floods a floor as a water or lava sea round the zones, the paths as bridges of
+  planks or cobbled pavement, and ridges cut the large islands; no temple or grate pit yet.
 - **Pits and chasms framed by walls.** Dark chasm or tar fields inside a built floor, ringed by a wall, crossed by
   a plank bridge, logs or a grate. Today: none (joins "Chasms crossed by wood").
 - **Boss on a skull dais.** A huge skull prop over a circle dais at the head of a carpet runner, a pair of crystal

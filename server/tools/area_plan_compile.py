@@ -99,6 +99,11 @@ def job_def(plan, cat, lay):
         c = plan['chasms']   # O1054: the water's rivers and lakes as black pits with plank bridges
         out['water'] = water_def(dict(plan, water=dict(rivers=c.get('rifts', []), lakes=c.get('pits', []))), lay)
         out['water'].update(skin='chasm', fords=0)
+    if plan.get('islands') and not plan.get('water') and not plan.get('chasms'):
+        i_ = plan['islands']   # O1054: the zones of one floor as islands in a sea (water or lava), the paths bridges
+        out['water'] = dict(rivers=[], lakes=[], fords=i_.get('fords', 0), sea=dict(floor=i_.get('floor', 1)))
+        if i_.get('sea', 'water') == 'lava':
+            out['water'].update(skin='lava', fords=0)
     return out
 
 
@@ -453,7 +458,7 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
     near_special = lambda t, d=1: any(max(abs(t[0] - s[0]), abs(t[1] - s[1])) <= d and t[2] == s[2] for s in special)
 
     bprot = set()        # the tiles of the plan's buildings, their doors' outsides and reach tiles (O515): no spawn, chest or NPC pick
-    water_g, crossing = (water_grounds(meta) if plan.get('water') or plan.get('chasms') else {}), set()
+    water_g, crossing = (water_grounds(meta) if plan.get('water') or plan.get('chasms') or plan.get('islands') else {}), set()
     for k, t in tiles.items():
         if water_g.get(t['ground']) in ('ford', 'bridge'):
             crossing.add(k)
@@ -1022,7 +1027,11 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
         if mons and not 1.0 <= 100.0 * mons / max(1, len(hunt)) <= 6.0:
             Wn('floor %d: %.2f monsters per 100 walkable tiles (the guide asks 1.5-5)' % (f, 100.0 * mons / max(1, len(hunt))))
     footprint = walk | dresser.blocked | special | (bres['foot'] if bres else set()) | (pres['foot'] if pres else set()) | (wres['foot'] if wres else set())     # walkable before the trees and bushes took tiles: the outline
-    qa.extend(SH.check_floors(footprint, plan['id'], [oz + f for f in range(plan['floors'])]))
+    beside = set()
+    if plan.get('islands'):
+        # O1054: a bridge over the sea is built: the coasts of the islands are the outline, a coast on a bridge no edge
+        footprint, beside = footprint - crossing, crossing
+    qa.extend(SH.check_floors(footprint, plan['id'], [oz + f for f in range(plan['floors'])], beside=beside))
     stats = dict(tiles=len(tiles), walkable=len(walk), monsters=total_mon, spawn_points=len(spawn_out),
                  per100=round(100.0 * total_mon / max(1, len(walk - pz)), 2), floors=floors,
                  entry_to_boss=boss_steps, zone_steps=zone_steps,
@@ -1031,8 +1040,8 @@ def compile_plan(plan, pair24=None, dark=False, cat=None, dress=True, client_pai
                  decoration=deco_stats(tiles, walk, plain, dresser, oz, plan['floors']), roof_tiles=roofs,
                  checksum=area.get('checksum'), frame_tiles=len(frame))
     reach = reach_stats(meta.get('reach'), len(unreached), len(walk))
-    if plan.get('water') or plan.get('chasms'):
-        stats['chasms' if plan.get('chasms') and not plan.get('water') else 'water'] = water_qa(
+    if plan.get('water') or plan.get('chasms') or plan.get('islands'):
+        stats['water' if plan.get('water') else 'chasms' if plan.get('chasms') else 'islands'] = water_qa(
             meta.get('water'), tiles, spawn_out, boss_out, npc_out, chest_out, water_g, E, qa)
     if plan.get('ridges'):
         stats['ridges'] = meta.get('ridges') or dict(ridges=0, rock=0, gaps=0, refused=0)    # O1054
@@ -1142,7 +1151,8 @@ def tile_rule_errors(back, walk, ground_ids, block_ids, portal):
 
 
 WATER_KINDS = {'water_deep': 'deep', 'water_ford': 'ford', 'water_bridge': 'bridge', 'water_chasm': 'deep',
-               'water_chasmbridge': 'bridge'}     # O1054: a chasm's pit is its deep water, its planks a bridge
+               'water_chasmbridge': 'bridge',     # O1054: a chasm's pit is its deep water, its planks a bridge
+               'water_lavasea': 'deep', 'water_lavabridge': 'bridge'}     # O1054: the lava sea round islands
 
 
 def water_grounds(meta):
@@ -1176,9 +1186,12 @@ def water_qa(gen, tiles, spawns, boss, npcs, chests, water_g, E, qa):
         k = water_g.get(t['ground'])
         if k:
             kinds[k] = kinds.get(k, 0) + 1
-    return dict(rivers=g.get('rivers', 0), lakes=g.get('lakes', 0), deep=kinds.get('deep', 0), ford=kinds.get('ford', 0),
-                bridge=kinds.get('bridge', 0), bridges=g.get('bridges', 0), fords=g.get('fords', 0),
-                drowned=g.get('drowned', 0), crossings=len(g.get('crossings', [])))
+    out = dict(rivers=g.get('rivers', 0), lakes=g.get('lakes', 0), deep=kinds.get('deep', 0), ford=kinds.get('ford', 0),
+               bridge=kinds.get('bridge', 0), bridges=g.get('bridges', 0), fords=g.get('fords', 0),
+               drowned=g.get('drowned', 0), crossings=len(g.get('crossings', [])))
+    if g.get('seas'):
+        out['seas'] = g['seas']     # O1054: floors flooded as the sea round islands
+    return out
 
 
 def reach_stats(gen, unreached, walkable):

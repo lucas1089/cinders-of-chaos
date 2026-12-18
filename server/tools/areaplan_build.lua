@@ -1027,8 +1027,9 @@ local function addFam(name)
 end
 if def.water then
 	-- rivers, lakes, bridges and fords (O739): the water families (no border rule of their own) and the shore set; a
-	-- chasm (O1054): the pit, the planks and the lip of every floor over the pit
-	local W = def.water.skin == "chasm" and cfg.water.chasm or cfg.water
+	-- chasm or a lava sea (O1054): the pit, the planks and the lip (or the own edge) of every floor over the pit
+	local skin = def.water.skin
+	local W = skin and type(cfg.water[skin]) == "table" and cfg.water[skin].fams and cfg.water[skin] or cfg.water
 	local walkable = {}
 	for name, d in pairs(fams) do
 		if d.walk then
@@ -1092,6 +1093,12 @@ if biomeDef.thicket then
 end
 -- the view frame's ground (area_plan_compile.py): bare rock past the rim; in a dungeon earth behind the walls
 local frameFam = def.kind == "dungeon" and "earth" or theme.rock
+if def.water and def.water.sea then
+	-- islands (O1054): the sea runs on past the grid
+	local skin = def.water.skin
+	local W = skin and type(cfg.water[skin]) == "table" and cfg.water[skin].fams and cfg.water[skin] or cfg.water
+	frameFam = W.fams.deep
+end
 local frameDef = frameFam and cfg.families[frameFam]
 local frame = frameDef and {family = frameFam, ground = idOf(frameDef.grounds[1][1]), walk = frameDef.walk ~= false} or nil
 put("J " .. json({allowed = allowed, families = fams, borders = borders, sets = sets, chest = riftCfg.chest.itemId,

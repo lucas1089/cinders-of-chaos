@@ -65,6 +65,7 @@ return {
 		spacing = 10, -- an extra crossing stands at least this far (Chebyshev) from the others
 		dry = 2, -- no water within this many tiles of a zone centre, of a required point's ring and of reserved cells
 		corridorBonus = 25, -- score added to a run with no end on a plan path (lower wins; 10 per water tile)
+		sea = {grow = 2}, -- islands (O1054, def.water.sea): the coast reaches this many cells (round) past a zone's cells
 		-- chasms (O1054, a def with water.skin = "chasm"): the same rivers and lakes as black pits. The pit: the stock
 		-- "pitch black gap" (blocking), below every floor, so each walkable floor lays the `lip` set over it (the stock
 		-- mountain rim, a rock edge round the dark); a crossing: plank bridges of the dock floor, never a ford. Every
@@ -77,6 +78,21 @@ return {
 			fams = {deep = "water_chasm", ford = "water_chasmbridge", bridge = "water_chasmbridge"},
 			lip = "gravel",
 			shore = false
+		},
+		-- a lava sea round island hunts (O1054, a def with water.skin = "lava"; plan field islands.sea = "lava"): the
+		-- stock lava as a family of its own (water_lavasea, the lava's z and grounds: the lava pools of other areas keep
+		-- their borders), bridges of the stock cobbled pavement, never a ford, no shore. Over the sea a floor lays its
+		-- own edge over lava (`like`: the cave floor its edge over lava pools) or its "*" edge; a floor with neither the
+		-- `lip` (the stock mountain rim).
+		lava = {
+			families = {
+				water_lavasea = {z = 50, grounds = {{598, 7}, {599, 1}, {600, 1}, {601, 1}}, walk = false},
+				water_lavabridge = {z = 9010, grounds = {{724, 1}}}
+			},
+			fams = {deep = "water_lavasea", ford = "water_lavabridge", bridge = "water_lavabridge"},
+			like = "lava",
+			lip = "gravel",
+			shore = false
 		}
 	},
 
@@ -85,8 +101,9 @@ return {
 	-- line, so a ridge stands three tiles wide. A ridge is cut open every `gap` tiles (range) for `cut` tiles, and a ridge
 	-- that would cut the floor in two is not laid. `length`: tiles of a ridge (range); `turn`: chance (%) per tile that
 	-- it steps aside one tile, `straight`: tiles at most without a step; `clear`: tiles kept free round a required point, a zone centre, water and another ridge.
+	-- `edge`: the longest straight walkable edge a ridge's rim may leave (the outline rule's limit); a ridge over it is not laid.
 	ridges = {family = "mountain", count = 3, length = {14, 30}, gap = {8, 12}, cut = 4, turn = 30, straight = 4, clear = 3,
-		minLength = 10, tries = 40},
+		minLength = 10, tries = 40, edge = 7},
 
 	-- waterfalls (O943, server/README.md "Waterfalls (O943)"): the six waterfall sets of client pair 116 (O942; ids:
 	-- data/lib/chaos_library_waterfalls_ids.lua, server id = client id + 4000). areagen_core.lua "waterfalls (O943)":

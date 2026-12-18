@@ -206,15 +206,17 @@ def load_tables(config=AREAGEN_CONFIG, dark=None):
                 pid = ident(row[0])
                 if pid is not None:
                     walls[pid] = (brush, kind)
-    # the chasms of O1054 (water.chasm): every walkable floor lays the `lip` set over the pit, so a lip piece on a pit
-    # ground is owned by any walkable ground on the side it names
+    # the chasms and the lava sea of O1054 (water.chasm, water.lava): a walkable floor lays the `lip` set over the pit,
+    # so a lip piece on a pit ground is owned by any walkable ground on the side it names
     chasm = None
-    ch = (cfg.get('water') or {}).get('chasm') or {}
-    if ch.get('lip') and ch.get('fams'):
-        pit = (ch.get('families') or {}).get(ch['fams'].get('deep'), {})
-        chasm = dict(pit={ident(g[0] if isinstance(g, list) else g) for g in pit.get('grounds', [])} - {None},
-                     lip={ident(v): name for name, v in cfg['pieces'].get(ch['lip'], {}).items()
-                          if ident(v) is not None and name in R.PIECE_SIDES})
+    for skin in ('chasm', 'lava'):
+        ch = (cfg.get('water') or {}).get(skin) or {}
+        if ch.get('lip') and ch.get('fams'):
+            pit = (ch.get('families') or {}).get(ch['fams'].get('deep'), {})
+            chasm = chasm or dict(pit=set(), lip={})
+            chasm['pit'] |= {ident(g[0] if isinstance(g, list) else g) for g in pit.get('grounds', [])} - {None}
+            chasm['lip'].update({ident(v): name for name, v in cfg['pieces'].get(ch['lip'], {}).items()
+                                 if ident(v) is not None and name in R.PIECE_SIDES})
     return dict(borders=borders, grounds=grounds, walls=walls, chasm=chasm)
 
 
