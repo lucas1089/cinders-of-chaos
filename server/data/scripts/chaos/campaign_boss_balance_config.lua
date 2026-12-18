@@ -43,5 +43,35 @@ return {
 		-- the slowest solo fight the multipliers are read at: twice the top of the planned window (360 s); the soft enrage of a profile is
 		-- taken as far as that (Malchior: from 240 s, +8% a minute: x1.16)
 		slowKill = 2.0
+	},
+	-- the mana a mana shield class pays for the boss's damage, against what the zone's potions give back (owner 2026-12-18 after the live
+	-- runs AC4 / AC6, where a level 70 Mystic died to Grael). Per boss: at each player level of `levels` (the levels a player reaches the boss
+	-- at), each class of `classes` (the Mystic line, whose shield takes the damage) must last the fight: the boss's damage a second at most
+	-- `drinksPerMinute` potions of `potion` (the mean of its roll) plus the class's mana spread over the fight x `margin`.
+	--   potion           Grael: the strong mana potion, 115-185 mana (level 50), the best below level 80 (the great one is level 80)
+	--   drinksPerMinute  25, about the live pace (AC7: 23)
+	--   margin           1.25: the mana lasts a quarter longer than the fight
+	--   killScale        the live kill over the model's solo kill (boss_length_model one_target); the fight = model kill x killScale +
+	--                    phaseSeconds. Grael, live run AC7 (owhey be676b2e8, 2026-12-18, the 370 file): level 70 Mystic, the two Tithe
+	--                    Coffers 11 s each (phaseSeconds 22), Grael 100% -> 1% in 87 s against the model's 171 s: 87 / 171 = 0.51
+	--   liveScale        the live drain over the model's sustained damage (plain attacks every turn, marks at marksTaken, no miss). AC7:
+	--                    mana at least 10% of about 2,160 over 109 s with 23 potions a minute (57.5 mana a second) -> about 75 mana a second
+	--                    live, the model 163.0: 75 / 163 = 0.46. AC4 / AC6 saw about 125 a second with the bot walking back with Grael
+	--                    behind it (a bot fault, fixed): not the fight
+	--   report           true: printed by --sustain, never a failure of --check (the other act bosses, no live number yet: killScale and
+	--                    liveScale 1, each at levels about 36% and 60% into its zone with the best mana potion of that level)
+	sustain = {
+		grael = {levels = {65, 70}, classes = {"mystic", "elementalist", "illusionist"}, potion = {115, 185}, drinksPerMinute = 25,
+			margin = 1.25, phaseSeconds = 22, killScale = 0.51, liveScale = 0.46},
+		velkara = {report = true, levels = {155, 165}, classes = {"mystic", "elementalist", "illusionist"}, potion = {425, 575},
+			drinksPerMinute = 25, margin = 1.25, phaseSeconds = 20},
+		ithrael = {report = true, levels = {228, 232}, classes = {"mystic", "elementalist", "illusionist"}, potion = {575, 775},
+			drinksPerMinute = 25, margin = 1.25, phaseSeconds = 20},
+		malchior = {report = true, levels = {290, 294}, classes = {"mystic", "elementalist", "illusionist"}, potion = {575, 775},
+			drinksPerMinute = 25, margin = 1.25, phaseSeconds = 20},
+		thraxas = {report = true, levels = {352, 357}, classes = {"mystic", "elementalist", "illusionist"}, potion = {575, 775},
+			drinksPerMinute = 25, margin = 1.25, phaseSeconds = 20},
+		caelith = {report = true, levels = {397, 398}, classes = {"mystic", "elementalist", "illusionist"}, potion = {575, 775},
+			drinksPerMinute = 25, margin = 1.25, phaseSeconds = 20}
 	}
 }

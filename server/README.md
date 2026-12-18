@@ -45733,6 +45733,32 @@ startup (Bestiary section, "Renamed monsters"). A server that installed the camp
   Shares of the maximum health, spell upgrades on (`--today` passes too). Caelith against a level 500 player (the live tester):
   before 20% (Elementalist 48%), after 18% (40% capped, 44% raw). The tester copy of an act boss (`testers_boss_config.lua`
   `actDamageShare` 0.25) is on top of this and is no balance number. Not seen live yet.
+- **Grael's mana drain (O1056).** Owner 2026-12-18 after the live runs AC4 / AC6: the Fortaleza do Dízimo is a 55-80 zone, a player
+  reaches Grael at about 64-70, and a level 70 Mystic died there (about 125 mana a second seen). Grael has no mana drain attack: its
+  three physical attacks and its marks land on the shield. The AC6 death was the bot's (it walked back to the hunt with Grael behind
+  it; fixed in the tester). Live run AC7 (be676b2e8, the 370 file, level 70 Mystic): the two Tithe Coffers in 11 s each, Grael 100% ->
+  1% in 87 s, 23 mana potions a minute, mana at least 10%, health 100%, no death. So Grael is not changed. A new check holds it:
+  `campaign_boss_balance_config.lua` `sustain` (`campaign_boss_model.py --check`, `--sustain` prints it): at levels 65 and 70 the
+  Mystic, Elementalist and Illusionist pay at most 25 strong mana potions a minute (115-185, level 50: the best below level 80) plus
+  their mana spread over the fight x 1.25. The model is calibrated by AC7: the fight = the model's solo kill x `killScale` 0.51 (87 /
+  171 s) + 22 s of coffers, the drain = the model's sustained damage x `liveScale` 0.46 (about 75 live / 163 modelled). The model
+  without them gave 163 mana a second and 191 s, and a shield empty after 24 s: the live run lasted the whole fight.
+
+  | Level, class | drain (live-scaled) | potions + mana | mana lasts | fight |
+  |---|---|---|---|---|
+  | 65 Mystic | 72.3 | 77.6 | 225 s | 117 s |
+  | 65 Illusionist | 72.7 | 75.7 | 187 s | 117 s |
+  | 70 Mystic | 75.0 | 79.8 | 189 s | 109 s |
+  | 70 Illusionist | 73.7 | 77.9 | 189 s | 109 s |
+
+  The margin is short (10% mana live). The calibration is one run of one class, and the bot rose from level 70 to 85 during the fight,
+  so `killScale` partly measures a stronger character at the end: the level 65 rows are optimistic, and the level 65 Illusionist (3 mana
+  a second to spare) is within the noise of one sample; a live run with an Illusionist entering at 65 confirms it. Options for the owner:
+  keep Grael (the code), or a small cut for more margin, its value from this calibrated model. The other act bosses,
+  each at two levels about 36-60% into its zone with the best mana potion of that level, are report rows (`report = true`, never a
+  failure, no live run, so not calibrated): uncalibrated they are all over the same budget, which says nothing until a live run gives
+  their factors. Tests `tools/campaign_boss_model_test.py` (the calibration reproduces AC7, the committed Grael sustains, a Grael x1.35
+  fails, the report rows never fail, a missing boss).
 - **Caelith's phases.** A new field of the profiles: `phases = {{at, element, text, hit}, ...}`. G.update emits `phase` at each
   threshold, once and in order (both at once when the health drops past two). A telegraph or timed mechanic with `phases = {n, ...}`
   runs only in those phases. G.elementOf gives the phase's element to the boss's share hits and to the big hit effect.

@@ -11,6 +11,13 @@ sys.path.insert(0, HERE)
 import campaign_boss_model as CB  # noqa: E402
 import survival_model as S  # noqa: E402
 
+# Grael with every attack x 1.35 (strongest hit 500): over the sustain budget of a level 65-70 shield class
+HARD_GRAEL = '''<monster name="Grael"><level min="80" max="80"/><attacks>
+<attack name="melee" interval="2000" min="-240" max="-500"/>
+<attack name="physical" interval="2000" chance="20" length="5" spread="3" min="-270" max="-450"></attack>
+<attack name="physical" interval="2000" chance="15" range="7" target="1" min="-230" max="-380"></attack>
+</attacks></monster>'''
+
 # the Caelith file before O989 (strongest hit 1,130), the attacks only
 OLD_CAELITH = '''<monster name="Caelith"><level min="400" max="400"/><attacks>
 <attack name="melee" interval="2000" min="-560" max="-1130"/>
@@ -96,6 +103,47 @@ class Check(unittest.TestCase):
         self.assertGreater(row['kill'], 120)
         self.assertLess(row['kill'], 180)
 
+
+class Sustain(unittest.TestCase):
+    def grael(self):
+        return [x for x in CB.sustain_rows() if x['boss'] == 'Grael']
+
+    def test_reproduces_ac7(self):
+        # live run AC7 (the 370 file): level 70 Mystic, Grael in 87 s after the coffers' 22 s, 23 potions a minute, mana at least 10%
+        my = next(x for x in self.grael() if x['level'] == 70 and x['class'] == 'mystic')
+        self.assertAlmostEqual(my['kill'], 87 + 22, delta=5)
+        used = (my['drain'] - 23 * 150 / 60.0) * my['kill'] / 2160.0  # the live pool
+        self.assertAlmostEqual(used, 0.90, delta=0.08)
+
+    def test_committed_grael_sustains(self):
+        rows = self.grael()
+        self.assertEqual(sorted({x['level'] for x in rows}), [65, 70])
+        self.assertIn('mystic', {x['class'] for x in rows})
+        for x in rows:
+            self.assertLessEqual(x['drain'], x['budget'], x)
+        s = CB.numbers()['bal']['sustain']['grael']
+        self.assertEqual(s['potion'], [115, 185])  # the strong mana potion: the best below level 80
+        self.assertAlmostEqual(s['liveScale'], 0.46)
+        self.assertAlmostEqual(s['killScale'], 0.51)
+
+    def test_harder_grael_fails(self):
+        real = CB.xml_text
+        try:
+            CB.xml_text = lambda b: HARD_GRAEL if b['name'] == 'Grael' else real(b)
+            self.assertTrue(any('shield pays' in b for b in CB.problems()))
+        finally:
+            CB.xml_text = real
+
+    def test_report_rows_never_fail(self):
+        rows = [x for x in CB.sustain_rows() if x['report']]
+        self.assertEqual(sorted({x['boss'] for x in rows}), ['Caelith', 'Ithrael', 'Malchior', 'Thraxas', 'Velkara'])
+        self.assertFalse(any('shield pays' in b for b in CB.problems()))
+
+    def test_missing_boss(self):
+        import copy
+        n = copy.deepcopy(CB.numbers())
+        n['bal']['sustain'] = {'nobody': n['bal']['sustain']['grael']}
+        self.assertEqual([x.get('missing') for x in CB.sustain_rows(n)], [True])
 
 if __name__ == '__main__':
     unittest.main()
