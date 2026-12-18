@@ -560,9 +560,11 @@ function X.mailRefusal(player, item, toPosition)
 	return K.mailBlocked(Chaos.isTester(player), receiverOf(item))
 end
 
-if ChaosDepot and ChaosDepot.onMoveItem and not X.rawDepotMove then
+-- /reload scripts runs depot.lua again first (data/scripts loads in path order), and it puts its plain hook back: wrap
+-- whatever hook is there unless it is already this wrapper
+if ChaosDepot and ChaosDepot.onMoveItem and ChaosDepot.onMoveItem ~= X.depotMove then
 	X.rawDepotMove = ChaosDepot.onMoveItem
-	ChaosDepot.onMoveItem = function(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
+	X.depotMove = function(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
 		local ok, why = pcall(X.mailRefusal, player, item, toPosition)
 		if ok and why then
 			player:sendTextMessage(MESSAGE_STATUS_SMALL, Chaos.t and Chaos.t(player, why) or why)
@@ -570,6 +572,7 @@ if ChaosDepot and ChaosDepot.onMoveItem and not X.rawDepotMove then
 		end
 		return X.rawDepotMove(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
 	end
+	ChaosDepot.onMoveItem = X.depotMove
 end
 
 -- Chaos.broadcast (i18n_core.lua) sends one message per player while anyone online reads another language: that path skips
