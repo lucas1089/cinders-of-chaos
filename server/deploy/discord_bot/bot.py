@@ -390,25 +390,79 @@ class BugBot(discord.Client):
             return
         await self.handle_report(m)
 
+    async def _fetch_embed_image(self, url):
+        """Download a Discord-proxied embed image under MAX_IMAGE_BYTES using discord.py's HTTP session."""
+        session = getattr(self.http, '_HTTPClient__session', None)
+        if session is None:
+            return None
+        try:
+            async with session.get(url) as resp:
+                if resp.status != 200:
+                    return None
+                clen = resp.headers.get('Content-Length')
+                if clen and clen.isdigit() and int(clen) > core.MAX_IMAGE_BYTES:
+                    return None
+                data = await resp.read()
+                return data if 0 < len(data) <= core.MAX_IMAGE_BYTES else None
+        except Exception as e:
+            log.warning('embed image download failed: %s', type(e).__name__)
+            return None
+
     async def handle_report(self, m):
         """One message of the bugs channel (live or read back at start)."""
         thread = m.channel if isinstance(m.channel, discord.Thread) else None
         core.note_seen(self.store, m.id)
+        # Collect content, attachments and embeds from the message and any Discord forwarded snapshots.
+        parts = [m.content] if (m.content or '').strip() else []
+        attachments = list(m.attachments or [])
+        embeds = list(m.embeds or [])
+        for snap in getattr(m, 'message_snapshots', None) or ():
+            sm = getattr(snap, 'message', snap)
+            sc = getattr(sm, 'content', '') or ''
+            if sc.strip():
+                parts.append(sc)
+            attachments.extend(getattr(sm, 'attachments', None) or [])
+            embeds.extend(getattr(sm, 'embeds', None) or [])
         # a forum post: the starter message has the thread's id; its title goes in front of the text
-        text = core.report_text(m.content, thread.name if thread else None, bool(thread) and m.id == thread.id)
-        idx = core.pick_images([(a.filename, a.content_type, a.size) for a in m.attachments])
-        if len(text.strip()) < 6 and not idx:
+        text = core.report_text('\n'.join(parts), thread.name if thread else None, bool(thread) and m.id == thread.id)
+        idx = core.pick_images([(a.filename, a.content_type, a.size) for a in attachments])
+        embed_urls = core.discord_embed_image_urls(embeds, max(0, core.MAX_IMAGES - len(idx)))
+        if len(text.strip()) < 6 and not idx and not embed_urls:
             return
         if not self.limiter.allow(m.author.id, time.time()):
             log.info('message %s: author over the hourly limit, skipped', m.id)
             return
         async with self.lock:  # one at a time, so two reports of one bug in a row are seen as duplicates
             images = []
+            dropped = 0
             try:
                 for i in idx:
-                    shot = await asyncio.to_thread(core.prepare_screenshot, await m.attachments[i].read())
+                    att = attachments[i]
+                    try:
+                        raw = await att.read()
+                    except Exception as e:
+                        dropped += 1
+                        log.warning('message %s: attachment %d read failed: %s', m.id, i, type(e).__name__)
+                        continue
+                    shot = await asyncio.to_thread(core.prepare_screenshot, raw)
                     if shot:
                         images.append(shot)
+                    else:
+                        dropped += 1
+                        log.warning('message %s: attachment %d dropped (type=%s size=%d)', m.id, i,
+                                    att.content_type or '?', len(raw or b''))
+                for url in embed_urls:
+                    if len(images) >= core.MAX_IMAGES:
+                        break
+                    raw = await self._fetch_embed_image(url)
+                    shot = await asyncio.to_thread(core.prepare_screenshot, raw) if raw else None
+                    if shot:
+                        images.append(shot)
+                    else:
+                        dropped += 1
+                if not images and len(text.strip()) < 6:
+                    log.warning('message %s: skipped, %d image(s) dropped and no text', m.id, dropped)
+                    return
                 try:
                     cls = await self.claude.classify(text, images, self.store.list('abertos'))
                 except anthropic.BadRequestError as e:
@@ -421,7 +475,8 @@ class BugBot(discord.Client):
                 await self.warn_failure(type(e).__name__)
                 return
             result = core.handle_classification(self.store, cls, m.id, m.author.id, m.jump_url)
-        log.info('message %s: kind=%s action=%s bug=%s', m.id, cls['kind'], result['action'], result.get('bug_id', '-'))
+        log.info('message %s: kind=%s action=%s bug=%s images=%d dropped=%d', m.id, cls['kind'], result['action'],
+                 result.get('bug_id', '-'), len(images), dropped)
         emoji = {'new': '\U0001F41E', 'duplicate': '\U0001F501'}.get(result['action'])
         if not emoji:
             return
