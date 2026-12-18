@@ -1564,6 +1564,34 @@
      "licence": "Apache-2.0",
      "use": "the Cloudflare tunnel of the game (O826): installed on the server from Cloudflare's package repository by chaos-ctl.sh cf-tunnel-setup; not shipped in the game packages and not kept in this repository",
      "source": "https://github.com/cloudflare/cloudflared"
+    },
+    {
+     "name": "Ludo Toolbox",
+     "author": "Ludo AI",
+     "licence": "MIT",
+     "use": "reviewing walk cycles of our sprite sheets offline, telemetry and updates off (client/tools/art_studio/magictools/walk.py, test_kit.py); npm package @ludoai/cli 0.4.5, installed by hand for art review; not distributed with the client and not kept in this repository",
+     "source": "https://github.com/Ludo-AI/ludo-cli"
+    },
+    {
+     "name": "jfxr",
+     "author": "Thomas ten Cate",
+     "licence": "BSD-3-Clause",
+     "use": "sketching interface sound cues (client/tools/art_studio/magictools/cues.cjs); npm package jfxr 0.13.0, installed by hand for review; no rendered sound ships; not distributed with the client and not kept in this repository",
+     "source": "https://github.com/ttencate/jfxr"
+    },
+    {
+     "name": "Pixelorama",
+     "author": "Orama Interactive",
+     "licence": "MIT",
+     "use": "an optional desktop editor for our sprite sheets with our palette cinders.gpl (client/tools/art_studio/magictools/README.md); not distributed with the client and not kept in this repository",
+     "source": "https://pixelorama.org/"
+    },
+    {
+     "name": "MagicTools",
+     "author": "Ellison Leão and the MagicTools contributors",
+     "licence": "MIT",
+     "use": "the curated list of game development tools the art review kit was chosen from (client/tools/art_studio/magictools/README.md); not distributed with the client and not kept in this repository",
+     "source": "https://github.com/ellisonleao/magictools"
     }
    ]
   }
