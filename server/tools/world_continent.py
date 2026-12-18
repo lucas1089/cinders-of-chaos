@@ -370,21 +370,31 @@ def enclosed(free):
     from collections import deque
     H, W = free.shape
     flat = free.ravel()
-    seen = np.zeros(H * W, dtype=bool)
+    # a bytearray walk (a numpy element read is slow in a Python loop): 1 a free cell not reached yet, 0 else
+    todo = bytearray(flat.astype(np.uint8).tobytes())
     q = deque()
     for idx in np.flatnonzero(flat).tolist():
         r, c = divmod(idx, W)
         if r == 0 or c == 0 or r == H - 1 or c == W - 1:
-            seen[idx] = True
+            todo[idx] = 0
             q.append(idx)
+    pop, push = q.popleft, q.append
     while q:
-        i = q.popleft()
+        i = pop()
         r, c = divmod(i, W)
-        for j, ok in ((i - W, r > 0), (i + W, r < H - 1), (i - 1, c > 0), (i + 1, c < W - 1)):
-            if ok and flat[j] and not seen[j]:
-                seen[j] = True
-                q.append(j)
-    return (flat & ~seen).reshape(H, W)
+        if r > 0 and todo[i - W]:
+            todo[i - W] = 0
+            push(i - W)
+        if r < H - 1 and todo[i + W]:
+            todo[i + W] = 0
+            push(i + W)
+        if c > 0 and todo[i - 1]:
+            todo[i - 1] = 0
+            push(i - 1)
+        if c < W - 1 and todo[i + 1]:
+            todo[i + 1] = 0
+            push(i + 1)
+    return np.frombuffer(bytes(todo), dtype=np.uint8).astype(bool).reshape(H, W)
 
 
 def disk(mask, r):

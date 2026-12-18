@@ -1075,11 +1075,14 @@ def route_cells(pts, width):
 
 
 # ================================================================================================= tiles
-def tile_reach(walk, start, links=(), teleports=(), goal=None):
+def tile_reach(walk, start, links=(), teleports=(), goal=None, seen=None):
     """breadth-first steps over walkable tiles (8 neighbours) from start; links = [(hole, ladder, up)] (stepping on a
     hole drops to the ladder tile, using the ladder climbs to `up`; ladder None = a hole only), teleports = [(from, to)].
     walk is a set of (x, y, z). Returns {tile: steps}. With a goal tile the walk stops once it is reached (the
-    answer then holds only the tiles seen so far: use it for `goal in result`)."""
+    answer then holds only the tiles seen so far: use it for `goal in result`).
+    seen (a dict from an earlier walk over the same tiles and links, which holds the whole reach of what it holds): the
+    walk does not enter those tiles again and adds the new ones to it, so a reach from many starts costs one walk; the
+    steps of a seen dict count from the start that first reached each tile, use it for `tile in result`"""
     drop, climb, tele = {}, {}, {}
     for hole, ladder, up in links:
         drop[hole] = ladder
@@ -1087,22 +1090,69 @@ def tile_reach(walk, start, links=(), teleports=(), goal=None):
             climb[ladder] = up
     for a, b in teleports:
         tele[a] = b
-    dist = {start: 0} if start in walk else {}
-    q = deque(dist)
+    # the extra steps of a tile, in the order drop, climb, teleport (D8 first)
+    extra = {}
+    for special in (drop, climb, tele):
+        for t, n in special.items():
+            if n:
+                extra.setdefault(t, []).append(n)
+    if seen is None:
+        dist = {start: 0} if start in walk else {}
+        q = deque(dist)
+    else:
+        dist = seen
+        q = deque()
+        if start in walk and start not in dist:
+            dist[start] = 0
+            q.append(start)
+    pop, push = q.popleft, q.append
     while q:
-        t = q.popleft()
+        t = pop()
+        x, y, z = t
         d = dist[t] + 1
-        nxt = [(t[0] + dx, t[1] + dy, t[2]) for dx, dy in D8]
-        for special in (drop, climb, tele):
-            if t in special and special[t]:
-                nxt.append(special[t])
-        for n in nxt:
+        for n in ((x, y - 1, z), (x + 1, y - 1, z), (x + 1, y, z), (x + 1, y + 1, z), (x, y + 1, z), (x - 1, y + 1, z),
+                  (x - 1, y, z), (x - 1, y - 1, z)):    # D8
             if n in walk and n not in dist:
                 dist[n] = d
                 if n == goal:
                     return dist
-                q.append(n)
+                push(n)
+        if extra and t in extra:
+            for n in extra[t]:
+                if n in walk and n not in dist:
+                    dist[n] = d
+                    if n == goal:
+                        return dist
+                    push(n)
     return dist
+
+
+def tile_reach_back(walk, goal, teleports=()):
+    """the tiles of walk from which tile_reach(walk, tile, (), teleports) reaches goal (goal itself among them): the
+    walk of tile_reach run backwards (its 8 neighbours both ways, a teleport from the tile it lands on; a tile with
+    several teleports keeps the last, as there) -> set"""
+    back = {}
+    for a, b in dict(teleports).items():
+        if b:
+            back.setdefault(b, []).append(a)
+    if goal not in walk:
+        return set()
+    seen = {goal}
+    q = deque(seen)
+    pop, push = q.popleft, q.append
+    while q:
+        t = pop()
+        x, y, z = t
+        for n in ((x, y - 1, z), (x + 1, y - 1, z), (x + 1, y, z), (x + 1, y + 1, z), (x, y + 1, z), (x - 1, y + 1, z),
+                  (x - 1, y, z), (x - 1, y - 1, z)):    # D8
+            if n in walk and n not in seen:
+                seen.add(n)
+                push(n)
+        for n in back.get(t, ()):
+            if n in walk and n not in seen:
+                seen.add(n)
+                push(n)
+    return seen
 
 
 def openings(walk, rect, z):

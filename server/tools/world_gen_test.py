@@ -563,6 +563,38 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(not WCN.coast_runs(solid_, ~solid_ & inner_, WCN.COAST_RUN) and not (~solid_ & inner_ & (n4_ >= 3)).any()
        and not (solid_ & (n4_ <= 1)).any() and solid_.sum() > 300,
        'a square island made a coast with no straight run over %d and no notch: %d tiles' % (WCN.COAST_RUN, solid_.sum()))
+    # the faster passes of the campaign audit: enclosed against a plain 4-way walk from the edge; a world_faults round
+    # over `only` the tiles laid again finds what a whole pass finds
+    import random as rnd_
+    rr_ = rnd_.Random(367)
+    same_ = True
+    for _c in range(20):
+        fr_ = np.array([[rr_.random() < 0.6 for _x in range(23)] for _y in range(17)])
+        H_, W_ = fr_.shape
+        seen_ = {(r, c) for r in range(H_) for c in range(W_) if fr_[r, c] and r in (0, H_ - 1) or fr_[r, c] and c in (0, W_ - 1)}
+        st_ = list(seen_)
+        while st_:
+            r, c = st_.pop()
+            for r2, c2 in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+                if 0 <= r2 < H_ and 0 <= c2 < W_ and fr_[r2, c2] and (r2, c2) not in seen_:
+                    seen_.add((r2, c2))
+                    st_.append((r2, c2))
+        want_ = np.array([[bool(fr_[r, c]) and (r, c) not in seen_ for c in range(W_)] for r in range(H_)])
+        got_ = WCN.enclosed(fr_)
+        same_ = same_ and got_.dtype == bool and got_.shape == fr_.shape and (got_ == want_).all()
+    ok(same_, 'enclosed: the free cells no 4-way walk joins to the edge')
+    ot = {(x, y, 7): dict(ground=17625 if x < 3 else 36378, items=[], flags=0) for x in range(8) for y in range(6)}  # basalt, rock coast
+    ow = set(ot)
+    osurf = WG.Surface(ot, ow, [], 116, stock=True)
+    osurf.both = True
+    o0 = WC_.world_faults(ot, ow, osurf, {7}, keep=1 << 30, edges_only=True)
+    o_todo = [tuple(p) for p in o0['no_piece'][1]]
+    for k in o_todo[::2]:
+        osurf.lay(k)
+    o1 = WC_.world_faults(ot, ow, osurf, {7}, keep=1 << 30, edges_only=True)
+    o2 = WC_.world_faults(ot, ow, osurf, {7}, keep=1 << 30, edges_only=True, only=o_todo)
+    ok(o_todo and o1['no_piece'] == o2['no_piece'] and o1['no_piece'][0] < len(o_todo),
+       'world_faults over the laid tiles only: the same no_piece as a whole pass: %s %s' % (o1['no_piece'], o2['no_piece']))
     order = [z['id'] for c in CAMPAIGN['campaign']['continents'] for a in c['acts'] for z in a['zones']]
     ok([z['id'] for z in cam['zones']] == order, 'the zones in the order of the spec')
     ok([a['id'] for a in cam['acts']] == ['prologo', 'ato1', 'ato5'], 'the acts in order')
