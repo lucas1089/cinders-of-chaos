@@ -685,12 +685,28 @@ end
 death:register()
 
 -- ======================================================================== damage and experience of scaled monsters
-local function scaleHit(attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+local manaScaled = {}
+local function scaleHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, viaMana)
 	local sc = attacker and AG.scaled[attacker:getId()]
 	-- a boss mechanic's hit is a share of the victim's max health: not scaled again (boss_mechanics.lua; seen in a client
 	-- 2026-11-26: Vaelith's Last Hymn x1.4 here on a lone soaker in the circle)
 	if sc and primaryType ~= COMBAT_HEALING and sc.damage ~= 1
 		and not (ChaosBossMech and ChaosBossMech.scriptedHit and ChaosBossMech.scriptedHit(attacker)) then
+		local cid = creature and creature:getId()
+		if cid then
+			local mark = manaScaled[cid]
+			manaScaled[cid] = nil
+			if mark and not viaMana and mark.attacker == attacker:getId() and math.abs(nowMs() - mark.at) <= 10 and creature:getMana() == 0 then
+				return primaryDamage, primaryType, secondaryDamage, secondaryType
+			end
+			if viaMana then
+				local m = {attacker = attacker:getId(), at = nowMs()}
+				manaScaled[cid] = m
+				if addEvent then
+					addEvent(function(id, mk) if manaScaled[id] == mk then manaScaled[id] = nil end end, 1, cid, m)
+				end
+			end
+		end
 		primaryDamage = math.floor(primaryDamage * sc.damage)
 		secondaryDamage = math.floor(secondaryDamage * sc.damage)
 	end
@@ -699,13 +715,13 @@ end
 
 local hit = CreatureEvent("ChaosAreaGenPlayerHit")
 function hit.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	return scaleHit(attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+	return scaleHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, false)
 end
 hit:register()
 
 local mana = CreatureEvent("ChaosAreaGenPlayerMana")
 function mana.onManaChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	return scaleHit(attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+	return scaleHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, true)
 end
 mana:register()
 

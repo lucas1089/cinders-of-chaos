@@ -396,7 +396,7 @@ function WM.monsterTaken(creature, attacker, primaryDamage, primaryType, seconda
 		local amount = math.floor(landed * (fx.reflect or 0) + math.min(elemental, health) * (fx.spite or 0))
 		if amount > 0 then
 			reflecting = true
-			doTargetCombatHealth(creature:getId(), p, (fx.spite or 0) > 0 and COMBAT_ENERGYDAMAGE or COMBAT_PHYSICALDAMAGE,
+			doTargetCombatHealth(0, p, (fx.spite or 0) > 0 and COMBAT_ENERGYDAMAGE or COMBAT_PHYSICALDAMAGE,
 				-amount, -amount, CONST_ME_NONE)
 			reflecting = false
 		end
@@ -404,14 +404,34 @@ function WM.monsterTaken(creature, attacker, primaryDamage, primaryType, seconda
 	return primaryDamage, primaryType, secondaryDamage, secondaryType
 end
 
+local manaScaled = {}
+local function hitNowMs()
+	return os.mtime and os.mtime() or os.time() * 1000
+end
+
 -- damage a player takes from a map monster: Brutality, Dread (the boss), Keen Fangs, brands, hexes, Festering Wounds
-function WM.playerHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+function WM.playerHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, viaMana)
 	if reflecting or not attacker or primaryType == COMBAT_HEALING then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
 	end
 	local run, st = runOfMonsterId(attacker:getId())
 	if not run then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
+	end
+	local cid = creature and creature:getId()
+	if cid then
+		local mark = manaScaled[cid]
+		manaScaled[cid] = nil
+		if mark and not viaMana and mark.attacker == attacker:getId() and math.abs(hitNowMs() - mark.at) <= 10 and creature:getMana() == 0 then
+			return primaryDamage, primaryType, secondaryDamage, secondaryType
+		end
+		if viaMana then
+			local m = {attacker = attacker:getId(), at = hitNowMs()}
+			manaScaled[cid] = m
+			if addEvent then
+				addEvent(function(id, mk) if manaScaled[id] == mk then manaScaled[id] = nil end end, 1, cid, m)
+			end
+		end
 	end
 	local info
 	primaryDamage, primaryType, secondaryDamage, secondaryType, info = W.hit(C(), run.fx,
@@ -772,14 +792,14 @@ if CreatureEvent then
 			end
 			return primaryDamage, primaryType, secondaryDamage, secondaryType
 		end
-		return WM.playerHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+		return WM.playerHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, false)
 	end
 	ph:type("healthchange")
 	ph:register()
 
 	local pm = CreatureEvent("ChaosWaystoneModsPlayerMana")
 	function pm.onManaChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-		return WM.playerHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+		return WM.playerHit(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, true)
 	end
 	pm:type("manachange")
 	pm:register()

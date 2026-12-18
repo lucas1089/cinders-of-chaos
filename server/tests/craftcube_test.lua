@@ -527,4 +527,60 @@ if p then
 end
 POSIX.found(scanned, "the client modules naming 183 (game_craftcube at least)")
 
+-- ---------------------------------------------------------------- Regression: path-aliasing exploit in craftcube.lua
+-- Sending "0", "00", "000" (or "0.", "0..") must not satisfy a 3-item recipe with 1 item.
+do
+	local handlers = {}
+	local origCE = _G.CreatureEvent
+	_G.CreatureEvent = function(name)
+		local ev = {name = name}
+		function ev:type() end
+		function ev:register() handlers[name] = self end
+		return ev
+	end
+	_G.CONST_SLOT_BACKPACK = _G.CONST_SLOT_BACKPACK or 3
+	_G.MESSAGE_INFO_DESCR = _G.MESSAGE_INFO_DESCR or 22
+	local origSend = Chaos.send
+	local origDecode = Chaos.decode
+	local sent = {}
+	Chaos.send = function(_, _, action, data) sent[#sent + 1] = {action = action, data = data} end
+	Chaos.decode = function(buf) return buf end
+	Chaos.canPay = function() return true end
+	Chaos.pay = function() return true end
+	dofile("data/scripts/chaos/craftcube.lua")
+	local onOp = handlers.ChaosCraftCubeExtended and handlers.ChaosCraftCubeExtended.onExtendedOpcode
+	ok(type(onOp) == "function", "craftcube opcode handler registered")
+	local single = unique(2342)
+	local bp = {
+		isContainer = function() return true end,
+		getSize = function() return 1 end,
+		getItem = function(_, idx) return idx == 0 and single or nil end,
+	}
+	local pid = 9000
+	local fakePlayer = {
+		getId = function() return pid end,
+		getLevel = function() return 500 end,
+		getSlotItem = function(_, slot) return slot == CONST_SLOT_BACKPACK and bp or nil end,
+		sendTextMessage = function() end,
+	}
+	for _, aliased in ipairs({{"0", "00", "000"}, {"0", "0.", "0.."}}) do
+		pid = pid + 1
+		sent = {}
+		local payload = {
+			action = "combine",
+			data = {
+				recipe = "unique",
+				slots = {{path = aliased[1], id = 2342}, {path = aliased[2], id = 2342}, {path = aliased[3], id = 2342}},
+			}
+		}
+		onOp(fakePlayer, ChaosOpcodes.craftCube, payload)
+		ok(#sent == 1 and sent[1].action == "result" and sent[1].data.ok == false,
+			"craftcube rejects aliased slot paths " .. table.concat(aliased, ","))
+		eq(G.count(single), 1, "single unique item keeps its 1 socket from aliased paths")
+	end
+	Chaos.send = origSend
+	Chaos.decode = origDecode
+	_G.CreatureEvent = origCE
+end
+
 print("craftcube_test: " .. checks .. " checks OK")

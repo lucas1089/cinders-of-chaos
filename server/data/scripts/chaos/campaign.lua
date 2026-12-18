@@ -313,9 +313,11 @@ function X.completeAct(player, act)
 		player:setStorageValue(ST.base + ST.finished, 1)
 		X.accounts[player:getAccountId()] = {done = true, at = os.time()}
 		say(player, true, M.finished)
-		-- O1038: the main quest's Chapter 8 takes over on this map (mainquest.lua W.resumeAfterCampaign)
+		-- O1038: the main quest's Chapter 8 takes over on this map (mainquest.lua W.resumeAfterCampaign);
+		-- mark the campaign tracker hidden first so the follow-up X.questTick -> X.refresh does not wipe Chapter 8's row
 		local MQ = rawget(_G, "ChaosMainQuest")
 		if MQ and MQ.resumeAfterCampaign then
+			X.sent[player:getId()] = "hidden"
 			try("chapter 8", MQ.resumeAfterCampaign, player)
 		end
 	end

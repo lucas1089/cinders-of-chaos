@@ -1786,8 +1786,13 @@ function bossDeath.onDeath(creature)
 end
 bossDeath:register()
 
+local manaScaled = {}
+local function hitNowMs()
+	return os.mtime and os.mtime() or os.time() * 1000
+end
+
 -- the player's side: the boss's and the adds' hits x the enrage and the party's damage, a lethal hit caught (the fall)
-local function scaled(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+local function scaled(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, viaMana)
 	local run = A.runOf[creature:getId()]
 	if not run or primaryType == COMBAT_HEALING or run.state ~= "running" then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType, nil
@@ -1799,6 +1804,19 @@ local function scaled(creature, attacker, primaryDamage, primaryType, secondaryD
 	end
 	local mult = fromRun and not run.scripted and U.damageMult(C(), run.enraged, run.size) or 1 -- enrage x party
 	if mult ~= 1 then
+		local cid = creature:getId()
+		local mark = manaScaled[cid]
+		manaScaled[cid] = nil
+		if mark and not viaMana and mark.attacker == attacker:getId() and math.abs(hitNowMs() - mark.at) <= 10 and creature:getMana() == 0 then
+			return primaryDamage, primaryType, secondaryDamage, secondaryType, run
+		end
+		if viaMana then
+			local m = {attacker = attacker:getId(), at = hitNowMs()}
+			manaScaled[cid] = m
+			if addEvent then
+				addEvent(function(id, mk) if manaScaled[id] == mk then manaScaled[id] = nil end end, 1, cid, m)
+			end
+		end
 		primaryDamage = math.floor(primaryDamage * mult)
 		if secondaryType ~= COMBAT_HEALING then
 			secondaryDamage = math.floor(secondaryDamage * mult)
@@ -1811,7 +1829,7 @@ local playerHit = CreatureEvent("ChaosAscendedPlayerHit")
 function playerHit.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
 	local run
 	primaryDamage, primaryType, secondaryDamage, secondaryType, run = scaled(creature, attacker, primaryDamage, primaryType,
-		secondaryDamage, secondaryType)
+		secondaryDamage, secondaryType, false)
 	if not run then
 		return primaryDamage, primaryType, secondaryDamage, secondaryType
 	end
@@ -1833,7 +1851,7 @@ playerHit:register()
 
 local playerMana = CreatureEvent("ChaosAscendedPlayerMana")
 function playerMana.onManaChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
-	local p, pt, s, st = scaled(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType)
+	local p, pt, s, st = scaled(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, true)
 	return p, pt, s, st
 end
 playerMana:register()

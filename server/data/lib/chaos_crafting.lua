@@ -296,7 +296,7 @@ end
 -- script that copies an item by hand (the Guild Stash) must copy
 function C.attributeKeys()
 	local out = {"rarity", M.ILVL, "combatPowerLevel", M.QUALITY, M.RUINED, M.EXTRA, M.CORRUPTED, M.IMPLICIT, M.NAME_MARK,
-		M.VERSION, M.WEAPON_BASE}
+		M.VERSION, M.WEAPON_BASE, C.GROWN or "chaos_wgrow"}
 	for _, a in ipairs(C.affixes()) do
 		out[#out + 1] = a.key
 		if a.key2 then

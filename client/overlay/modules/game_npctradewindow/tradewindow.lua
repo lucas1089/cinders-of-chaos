@@ -557,12 +557,13 @@ end
 local function showShop()
   if not (st and session and session.open and alive(window)) then return end
   local panels = modules.game_cinderspanels
-  if panels and panels.closeAll then panels.closeAll() end
+  if panels and panels.closeAll then panels.closeAll(true) end
   L.take(currency, now())
   placeWindow(window)
   window:show()
   window:raise()
   window:focus()
+  if ChaosRightPanel then ChaosRightPanel.refreshWindowCover() end
   view:setHeader(headerSpec())
   view:setSort(prefs.sort)
   view:setOptions(prefs)

@@ -1050,6 +1050,9 @@ local function runEntry(text, raw)
     local allowed = not category.admin or hasAdminAccess()
     for _, item in ipairs(allowed and flatEntries(category.entries) or {}) do
       if item.entry.text == text then
+        if ChaosTopBarUnlocks and ChaosTopBarUnlocks.blockedMessage(text) then
+          return false
+        end
         if raw or not dockRoute(text) then item.action() end
         unlockOpened(text)
         return true
