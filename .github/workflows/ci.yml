@@ -2784,8 +2784,6 @@ jobs:
           python3 -I server/tools/area_plan_ridges_test.py   # ridges and chasms (O1054): winding mountain ridges cut open, black chasm pits with a rock rim and plank bridges, examples/cinderwake_canyon.json audits
           python3 -I server/tools/area_plan_islands_test.py   # island hunts (O1054): the zones as islands in a water or lava sea, the paths as bridges, examples/pyreholm_isles.json audits
           python3 -I server/tools/area_plan_tones_test.py   # tone patches (O1054): big blobs of the biome's second grounds, examples/frostmere_drifts.json audits
-          python3 -I server/tools/area_plan_setpieces_test.py   # small set pieces (O1054): shrines, plazas, galleries, guards at bridges and doors, treasure nooks, examples/ashvigil_reliquary.json audits
-          python3 -I server/tools/area_plan_towns_test.py   # towns (O1054): square, trails, braziers, landmark, well, gardens, yards, pond; examples emberbrook_hollow and duskmarrow_ruins
           python3 -I server/tools/area_plan_buildings2_test.py   # buildings phase 2 (O740): floors above, ruins, camps, cellars, the ruined hamlet example
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
           python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops
@@ -3835,6 +3833,11 @@ jobs:
 
       - name: Install Lua 5.3 and LuaJIT
         run: bash tools/ci/apt_install.sh lua5.3 luajit python3-numpy
+
+      - name: Area planner set pieces and towns (O1054 steps 7 and 8; beside the checks job to keep it under its time limit)
+        run: |
+          python3 -I server/tools/area_plan_setpieces_test.py   # small set pieces (O1054): shrines, plazas, galleries, guards at bridges and doors, treasure nooks, examples/ashvigil_reliquary.json audits
+          python3 -I server/tools/area_plan_towns_test.py   # towns (O1054): square, trails, braziers, landmark, well, gardens, yards, pond; examples emberbrook_hollow and duskmarrow_ruins
 
       - name: Weapon damage per second across styles (weapon_sim.py; the generated weapon_balance_config.lua) and melee items for every melee class
         run: |
