@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Live test of the equip hotkey and the ring slot (src-patches 0023, 0024, 0058; server/README.md "Badge slot").
 
-TEST SERVER ONLY. Needs a running server and its database. Not part of CI. Standard library only.
+TEST SERVER ONLY. Needs a running server and its database. Not part of CI. Standard library only. Named *_live.py,
+not *_test.py: a sweep of the offline tests (server/tools/*_test.py) would fail here for want of a database.
 
   python3 -I server/tools/loadtest.py setup --count 1 --db DB --pos X,Y,Z     # once: the bot "Loadbot Aaa"
-  python3 -I server/tools/ring_hotkey_test.py --db DB [loadtest run options: --host, --port, --key, --dev-key, ...]
+  python3 -I server/tools/ring_hotkey_live.py --db DB [loadtest run options: --host, --port, --key, --dev-key, ...]
   python3 -I server/tools/loadtest.py cleanup --db DB                         # afterwards
 
 The database is reached as loadtest.py reaches it (CHAOS_DB_HOST / _PORT / _USER / _PASS). Each case writes the
