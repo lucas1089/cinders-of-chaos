@@ -2052,6 +2052,8 @@ return {
 		["That is not a valid character name."] = "Esse não é um nome de personagem válido.",
 		["A player with that name does not exist."] = "Não existe jogador com esse nome.",
 		["You cannot transfer to yourself."] = "Você não pode transferir para si mesmo.",
+		["Transfer unconfirmed. Contact support before trying again."] =
+			"Transferência sem confirmação. Fale com o suporte antes de tentar de novo.",
 		["The bank is busy. Try again in a moment."] = "O banco está ocupado. Tente de novo em um instante.",
 		["Stars are not available."] = "Estrelas não estão disponíveis.",
 		["You do not carry that many stars."] = "Você não carrega tantas estrelas.",
