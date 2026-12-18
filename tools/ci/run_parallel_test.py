@@ -68,6 +68,15 @@ class RunTests(unittest.TestCase):
     def test_empty(self):
         self.assertEqual(R.run_tasks([], jobs=4), [])
 
+    def test_cli_sep_dash_value(self):
+        import io
+        old = sys.stdin
+        sys.stdin = io.StringIO("")
+        try:
+            self.assertEqual(R.main(["--sep=---", "--name", "mapeditor"]), 0)
+        finally:
+            sys.stdin = old
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

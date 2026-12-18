@@ -3488,7 +3488,7 @@ jobs:
 
       - name: Map editor cores, tools and brushes (parallel)
         run: |
-          python3 -I tools/ci/run_parallel.py --sep '---' --name mapeditor <<'EOF'
+          python3 -I tools/ci/run_parallel.py --sep=--- --name mapeditor <<'EOF'
           # Map editor tools (mapeditor/tools; the build itself is mapeditor-build.yml)
           python3 -I mapeditor/tools/run_profile_test.py
           python3 -I mapeditor/tools/upstream_test.py
