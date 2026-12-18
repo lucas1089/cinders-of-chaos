@@ -118,6 +118,7 @@ class Dresser:
         self.tiles, self.walk, self.zones, self.kind = tiles, walk, zones, kind
         self.halls_done = False
         self.reach, self.setcount, self.set_at, self.setlog = None, {}, [], None     # O1054 set pieces
+        self.townlog = None      # O1054 towns
         self.protected, self.keep_clear, self.corridor = protected, keep_clear, corridor
         self.plain_ids, self.wall_kind, self.rng, self.boss = plain_ids, wall_kind, rng, boss
         self.dm = DECOR.get(decoration, 1.0)
@@ -818,6 +819,181 @@ class Dresser:
             got += 1
         if got < want:
             self.setlog['refused'].append(dict(kind='treasure', wanted=want, laid=got, why='no free nook left'))
+
+    # ------------------------------------------------------------------------------------------------ towns (O1054)
+    TOWN_GAPS = ('carpets: no carpet piece in the catalogues, the furnished rooms keep their prefab floors',
+                 'tilled fields and fences: no tilled soil or fence piece, a hedge of bushes rings each garden',
+                 'cut logs and woodpiles: no log piece, crates and barrels stand in the yards',
+                 'well and fountain: no well or fountain piece, a stone circle with barrels is the well, a statue the square',
+                 'trail grounds: no ground changes after the border pass, loose stones or cracks mark the trails')
+
+    def town(self, spec, buildings=(), shore=()):
+        """O1054 towns (docs/MAP_GUIDE.md "A village round a square", "Desert town of ruined walls"): a square with a
+        focal statue, trails from every door to the square or a path, crossing braziers (ruins), a landmark, a well,
+        hedged gardens, yards of crates and barrels against the houses, flowers on the shores of a lake. spec: the plan's
+        `town`; buildings: the building records; shore: walkable tiles beside deep water. -> self.townlog (the manifest)"""
+        style = spec.get('style', 'village')
+        log = self.townlog = dict(style=style, zones=[], placed=[], refused=[], gaps=list(self.TOWN_GAPS))
+        if not self.kit:
+            log['refused'].append(dict(kind='all', why='the biome has no decoration kit'))
+            return log
+        recs = [r for r in buildings if r.get('door') and r.get('outside')]
+        zids = spec.get('zones') or sorted({r['zone'] for r in buildings})
+        zs = [z for z in self.zones if z['id'] in zids]
+        log['zones'] = [z['id'] for z in zs]
+        for zid in sorted(set(zids) - {z['id'] for z in zs}):
+            log['refused'].append(dict(kind='zone', zone=zid, why='no such zone'))
+        if not zs:
+            log['refused'].append(dict(kind='all', why='no town zone: name zones or place buildings'))
+            return log
+        mid = lambda z: ((z['rect'][0] + z['rect'][2]) // 2, (z['rect'][1] + z['rect'][3]) // 2)
+
+        def place(kind, z, t, pieces, near_ok=False):
+            why = self._lay(pieces, 'town', near_ok)
+            if why is None:
+                self.setcount[z['id']] = self.setcount.get(z['id'], 0) + 1
+                self.set_at.append(t)
+                log['placed'].append(dict(kind=kind, zone=z['id'], at=list(t), pieces=len(pieces)))
+            return why
+
+        def spots(need, spread, key):
+            return sorted(((t, z) for t, z in self._centres(need, self.set_at, spread) if z in zs), key=key)
+
+        def refuse(kind, why, **kw):
+            log['refused'].append(dict(kind=kind, why=why, **kw))
+
+        # the square: the plaza shape near the middle of each town zone
+        squares = []
+        if spec.get('square', True):
+            for z in zs:
+                m = mid(z)
+                for c, cz in spots(2, 10, lambda r: (abs(r[0][0] - m[0]) + abs(r[0][1] - m[1]), r[0])):
+                    if cz is z and place('square', z, c, self._shape('plaza', c)) is None:
+                        squares.append(c)
+                        break
+                else:
+                    refuse('square', 'no open spot of 5 x 5 tiles near the middle', zone=z['id'])
+        target = set(self.corridor) | {t for t, _i, _g, c in self.placed if c == 'town'}
+        # trails: the shortest walk from each door to the square, a path or an earlier trail, at most 40 tiles
+        inside = {t for r in buildings for t in r.get('interior', ())} | {t for r in buildings for t in r.get('door', ())}
+        trail_g = 'cracks' if style == 'ruins' else 'pebbles'
+        ends = []
+        for r in sorted(recs, key=lambda r: r['id']):
+            if r['zone'] not in zids:
+                continue
+            start = [t for t in r['outside'] if t in self.walk]
+            prev, todo, hit = {t: None for t in start}, list(start), None
+            for t in todo:
+                if t in target:
+                    hit = t
+                    break
+                n_ = 0
+                p = t
+                while prev[p] is not None:
+                    p, n_ = prev[p], n_ + 1
+                if n_ >= 40:
+                    continue
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    n = (t[0] + dx, t[1] + dy, t[2])
+                    if n in self.walk and n not in prev and n not in inside:
+                        prev[n] = t
+                        todo.append(n)
+            if hit is None:
+                refuse('trail', 'no square, path or trail within 40 tiles of the door', building=r['id'])
+                continue
+            way, p = [], prev[hit]
+            while p is not None and prev[p] is not None:
+                way.append(p)
+                p = prev[p]
+            laid = sum(1 for t in way if t not in self.protected and self._lay([(t, trail_g)], 'town', near_ok=True) is None)
+            self.keep_clear.update(way)
+            target.update(way)
+            ends.append(hit)
+            log['placed'].append(dict(kind='trail', building=r['id'], at=list(r['outside'][0]), pieces=laid))
+        # crossing braziers (ruins): a light beside the tile where a trail meets the square or a path
+        if spec.get('braziers', style == 'ruins'):
+            light = self._lights()
+            for e in ends:
+                for dx, dy in ((1, 1), (-1, 1), (1, -1), (-1, -1), (2, 0), (-2, 0), (0, 2), (0, -2)):
+                    t = (e[0] + dx, e[1] + dy, e[2])
+                    if t in self.corridor or t in self.keep_clear or not self.zone_of.get(t) in zs:
+                        continue
+                    if self._lay([(t, light)], 'town', near_ok=True) is None:
+                        log['placed'].append(dict(kind='brazier', zone=self.zone_of[t]['id'], at=list(t), pieces=1))
+                        break
+        # the landmark: a shrine at the far end of the town from its square
+        if spec.get('landmark', True):
+            far = squares[0] if squares else mid(zs[0])
+            for c, z in spots(2, 10, lambda r: (-abs(r[0][0] - far[0]) - abs(r[0][1] - far[1]), r[0])):
+                if place('landmark', z, c, self._shape('shrine', c)) is None:
+                    break
+            else:
+                refuse('landmark', 'no open spot of 5 x 5 tiles left')
+        # the well: a stone circle with a barrel each side, near a square
+        if spec.get('well', True):
+            near = squares[0] if squares else mid(zs[0])
+            for c, z in spots(1, 6, lambda r: (abs(max(abs(r[0][0] - near[0]), abs(r[0][1] - near[1])) - 6), r[0])):
+                if place('well', z, c, [(c, 'stone_circle'), ((c[0] - 1, c[1], c[2]), 'barrels'),
+                                        ((c[0] + 1, c[1], c[2]), 'barrels')]) is None:
+                    break
+            else:
+                refuse('well', 'no open spot of 3 x 3 tiles left')
+        # gardens: a hedge of bushes 5 x 4 with a gate in the south side, plants and flowers in two rows inside
+        want, got = spec.get('gardens', 1), 0
+        for c, z in spots(2, 8, lambda r: (self.setcount.get(r[1]['id'], 0), -self.dist[r[0]], r[0])):
+            if got >= want:
+                break
+            if any(max(abs(c[0] - a[0]), abs(c[1] - a[1])) < 8 and c[2] == a[2] for a in self.set_at):
+                continue
+            pieces = [((c[0] + dx, c[1] + dy, c[2]), 'bushes' if abs(dx) == 2 or dy in (-2, 1) else
+                       'plants' if dy == -1 else 'flowers')
+                      for dy in (-2, -1, 0, 1) for dx in range(-2, 3) if (dx, dy) != (0, 1)]
+            if place('garden', z, c, pieces) is None:
+                self.keep_clear.update((c[0] + dx, c[1] + dy, c[2]) for dx in (-1, 0, 1) for dy in (-1, 0, 2))
+                got += 1
+        if got < want:
+            refuse('garden', 'no open spot of 5 x 4 tiles left', wanted=want, laid=got)
+        # yards: a crate and a barrel against a wall of each house, three tiles or more from its door
+        if spec.get('yards', True):
+            outs = [t for r in buildings for t in r.get('outside', ())]
+            for r in sorted(recs, key=lambda r: r['id']):
+                if r['zone'] not in zids:
+                    continue
+                x1, y1, x2, y2, z = r['rect']
+                ring = [(x, y, z) for x in range(x1, x2 + 1) for y in (y1 - 1, y2 + 1)] + \
+                       [(x, y, z) for y in range(y1, y2 + 1) for x in (x1 - 1, x2 + 1)]
+                done = None
+                for t in sorted(ring):
+                    if t in self.corridor or t in target or any(max(abs(t[0] - o[0]), abs(t[1] - o[1])) < 3 and t[2] == o[2] for o in outs):
+                        continue
+                    for n in ((t[0] + 1, t[1], z), (t[0], t[1] + 1, z)):
+                        if n in ring and n not in self.corridor and n not in target and self._lay(
+                                [(t, 'crates'), (n, 'barrels')], 'town', near_ok=True) is None:
+                            done = t
+                            break
+                    if done:
+                        break
+                if done:
+                    log['placed'].append(dict(kind='yard', building=r['id'], at=list(done), pieces=2))
+                else:
+                    refuse('yard', 'no free tile along the walls', building=r['id'])
+        # the pond: flowers (dry grass in ruins) on the shore of a lake in the town
+        if spec.get('pond', True):
+            flower = 'dry_grass' if style == 'ruins' else 'flowers'
+            n, used = 0, []
+            for t in sorted(shore):
+                if n >= 8 or self.zone_of.get(t) not in zs or t in self.corridor or t in self.keep_clear:
+                    continue
+                if any(max(abs(t[0] - a[0]), abs(t[1] - a[1])) < 2 for a in used):
+                    continue
+                if self._lay([(t, flower)], 'town') is None:
+                    used.append(t)
+                    n += 1
+            if n:
+                log['placed'].append(dict(kind='pond', at=list(used[0]), pieces=n))
+            else:
+                refuse('pond', 'no lake shore in the town zones')
+        return log
 
     def zone_cells(self, z):
         x1, y1, x2, y2, zz = z['rect']

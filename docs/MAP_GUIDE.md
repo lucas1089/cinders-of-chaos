@@ -1038,7 +1038,8 @@ No picture is in git. Each point says what the planner does today.
   (O743) do this; the reference density of small decor is higher than ours.
 - **Towns live.** Tilled fields fenced off, cut logs, a well, a pond with lily pads, dirt trails between the houses,
   every house furnished with a carpet in the middle of its main room. Desert towns: houses with broken walls, cracked
-  darker trails, a pyramid at the end of the main street. Today: buildings and ruins (O515, O740), no fields or trails.
+  darker trails, a pyramid at the end of the main street. Today: plan field `town` (O1054): trails from every door,
+  hedged gardens, a well, yards, flowers on a lake shore; no carpet, tilled soil, fence or log piece yet (manifest `gaps`).
 - **Shores have two edges.** Grass meets sand softly, sand meets water with a bright foam line, and grass on a cliff
   meets water with a brown earth lip. Rocks in the water carry foam too. Today: sand shores (O739); no foam on rocks.
 - **Dark interiors.** A vampire hall is nearly black, lit only by red candles and lamps, with long tables, coffins and
@@ -1063,7 +1064,7 @@ Second batch (19 pictures and a video, same day):
 - **Floating ruins.** Pieces of a built dungeon float over black void, with big crystal spikes sticking out of the void
   around them. Today: the sky kit has a void with a lip (O906); no spikes in the void.
 - **A village round a square.** A small island village: four houses with different roofs round a cobbled crossroads,
-  a fountain or a compass rose in the middle, gardens and rocks to the shore. Today: buildings stand along the paths.
+  a fountain or a compass rose in the middle, gardens and rocks to the shore. Today: plan field `town` (O1054): a square with a statue and pillars, a well, gardens.
 - **Frozen lakes.** Deep dark water with a ring of lighter ice shelf, snow banks on the shelf. Trees stand in dense
   clumps on snow mounds and the rest stays open. Today: lakes have one shore ring.
 
@@ -1121,7 +1122,8 @@ Sixth batch (20 pictures, same day):
   bushes on the stream banks. Today: rivers are wide (O739); no one-tile stream.
 - **Desert town of ruined walls.** Sandstone wall stubs, not whole houses, make rooms along a cracked red trail,
   braziers at the crossings, a pyramid at the top of the main street, palms and the sea at the edges. Same as
-  "Towns live" (desert line).
+  "Towns live" (desert line). Today: `town` style `ruins` (O1054) on the waste with a `ruin` share: cracked trails,
+  braziers, a shrine as the landmark.
 - **Tomb in rings.** A square tomb of nested corridors: an outer ring of alcoves with fires, rubble and plants, an
   inner ring, a treasure room in the centre. Lights at every corner. Same as "Alcoves that repeat".
 - **Temple of three crosses.** Three red cross mosaics in a row on a stone floor, guard statues at the gate. A pattern

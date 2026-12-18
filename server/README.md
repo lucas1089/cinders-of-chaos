@@ -29332,6 +29332,34 @@ Example: `examples/frostmere_drifts.json` (a snow field for levels 900-1000, ice
 twice and in Lua 5.3, two tones, big blobs, no straight blob edge over 8 tiles, the field off, a lava cave with tones,
 the refusals and the dungeon warning).
 
+## Towns (O1054) (`area_plan_decor.py` `Dresser.town`, plan field `town`)
+
+Lessons of the owner's reference pictures (docs/MAP_GUIDE.md "Towns live", "A village round a square", "Desert town
+of ruined walls"): a town with buildings reads as lived in. Off by default; absent, a plan keeps its bytes.
+
+- `"town": {"zones": [...], "style": "village", "square": true, "landmark": true, "well": true, "gardens": 1,
+  "yards": true, "pond": true, "braziers": false}` (all optional, the defaults shown; zones default to every zone with a
+  building, braziers default to true in the `ruins` style). Only decoration kit groups, no new id.
+- Square: a guardian statue near the middle of each town zone, a cracked diamond round it, four pillars of one look.
+- Trails: the shortest walk (at most 40 tiles, never through a building) from each door's outside row to the square,
+  a path or an earlier trail, marked with loose stones (village) or cracks (ruins); the trail stays a lane.
+- Braziers (ruins): a blocking light beside the tile where each trail meets the square or a path.
+- Landmark: a shrine of four at the town tile farthest from the square. Well: a stone circle with a barrel each side,
+  about six tiles from the square.
+- Gardens: a hedge of bushes 5 x 4 with a gate in the south side, a row of plants and a row of flowers inside.
+- Yards: a crate and a barrel against a wall of each building, three tiles or more from any door.
+- Pond: up to eight flowers (dry grass in ruins) on the walkable shore of deep water in a town zone.
+- Every piece as the set pieces: whole or not at all, off protected tiles, and every tile reached before is reached
+  after. A desert town is the waste biome with the plan's `ruin` share (O740) and `"style": "ruins"`.
+- The manifest's `stats.town`: `style`, `zones`, `placed` (kind, zone or building, at, pieces), `refused` (kind, why)
+  and `gaps`: the pieces no catalogue has yet (carpets, tilled soil, fences, logs and woodpiles, a well and a fountain
+  piece, trail grounds after the border pass) and what stands in for them.
+
+Examples: `examples/emberbrook_hollow.json` (a forest village by a lake) and `examples/duskmarrow_ruins.json` (a
+desert town of ruined walls). Test: `python3 -I server/tools/area_plan_towns_test.py` (QA, reach, every door and room
+reached, border gaps, map tile, house and look audits, the same bytes twice and in Lua 5.3, the shape of every piece,
+the held village plans with and without the field, the refusals and the schema).
+
 ## Small set pieces (O1054) (`area_plan_decor.py` `Dresser.set_pieces`, plan field `set_pieces`)
 
 Lessons of the owner's reference pictures (docs/MAP_GUIDE.md "Shrine of four", "Guards at the crossing", "Statue

@@ -333,6 +333,22 @@
         "treasure": {"type": "integer", "minimum": 0, "maximum": 8, "description": "crates and a barrel in nooks off the paths (default 2)"}
       }
     },
+    "town": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "the dressing of a town (O1054, server/README.md \"Towns (O1054)\"): a square, trails from the doors, a landmark, a well, gardens, yards, a pond, braziers; every piece whole or not at all, none cutting a way; placements, refusals and the missing pieces (gaps) go to the manifest's stats.town; absent: none, a held plan keeps its tiles",
+      "properties": {
+        "zones": {"type": "array", "items": {"type": "string"}, "description": "the town zones (default: every zone with a building)"},
+        "style": {"enum": ["village", "ruins"], "description": "village: stone trails, flowers by the water; ruins: cracked trails, braziers where they meet a path (default village)"},
+        "square": {"type": "boolean", "description": "a focal statue ringed by four pillars near the middle of each town zone (default true)"},
+        "landmark": {"type": "boolean", "description": "a shrine at the far end of the town from the square (default true)"},
+        "well": {"type": "boolean", "description": "a stone circle with a barrel each side near the square (default true)"},
+        "gardens": {"type": "integer", "minimum": 0, "maximum": 4, "description": "hedges of bushes 5 x 4 with a gate, plants and flowers inside (default 1)"},
+        "yards": {"type": "boolean", "description": "a crate and a barrel against a wall of each building (default true)"},
+        "pond": {"type": "boolean", "description": "flowers on the shore of a lake in a town zone (default true)"},
+        "braziers": {"type": "boolean", "description": "a light where a trail meets the square or a path (default true in ruins, false in a village)"}
+      }
+    },
     "repair_reach": {
       "type": "boolean",
       "description": "join walkable pockets cut off from the main region to it by the shortest carved link instead of closing them with rock (O738, server/README.md \"Area planner candidates and reach repair (O738)\"); default false, so a held plan keeps its tiles"
