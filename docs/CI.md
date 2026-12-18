@@ -15,8 +15,8 @@ A pull request runs only what its changed files need.
 - A step with an `if:` runs when its job runs whole (`env.CI_ALL`), or when its area is asked (`contains(env.CI_AREAS, ' website ')`).
 - A step with no `if:` runs whenever its job runs.
 
-Jobs: `server-tests`, `art`, `native`, `checks`, `models`, `live-pair`.
-`models` holds the balance models and server audits split out of `checks` (O799). It runs whenever `checks` runs whole.
+Jobs: `server-tests`, `art`, `native`, `checks`, `models`, `areaplan`, `live-pair`.
+`models` holds the balance models and server audits split out of `checks` (O799). `areaplan` holds the area planner and world generator tests split out of `checks` so `checks` stays under its 55-minute limit. Both run whenever `checks` runs whole.
 
 ### Rules
 
@@ -34,8 +34,8 @@ The first rule that matches a path wins. A path no rule names runs everything.
 | `crates/**` | the desktop and launcher steps |
 | `website/**` | the website steps; `website/overlay/**` and `website/setup/**` also `server-tests`; `website/tools/**` also `art` and `live-pair` |
 | `unity/**`, `client/android/**` (out of CI, O842 / O843) | the quick steps only |
-| `mapeditor/**` | `checks`, `models` |
-| docs a check reads: `docs/CLASSES.md`, `BETA.md`, `HUNT_*.md`, `SPELL_UPGRADES.md`, `ROTEIRO_QUEST_PRINCIPAL.md` | `server-tests`, `checks`, `models` |
+| `mapeditor/**` | `checks`, `models`, `areaplan` |
+| docs a check reads: `docs/CLASSES.md`, `BETA.md`, `HUNT_*.md`, `SPELL_UPGRADES.md`, `ROTEIRO_QUEST_PRINCIPAL.md` | `server-tests`, `checks`, `models`, `areaplan` |
 | `docs/SPRITE_STYLE.md` | `art` |
 | `docs/PROMO.md`, `docs/legal/**`, root `README.md` | the website steps (`docs/legal` also `server-tests`) |
 | `ROADMAP.md` | the news page check |
